@@ -74,3 +74,12 @@ artifacts
             assumption SamplingDeclarationTestWillSettleIt
             uuid c2defaf7-2b6f-445b-999c-662beff0ba4a
             summary "未着手。決着させる検査は test_field_trials.py — sampling の無い記録が拒否され、rejectedNotSampled の段の偽陰性が数ではなく『測っていない』として出ること 満期=PATH:core/tests/test_field_trials.py"
+
+        goal HoldIsDerivedFromSignalsInThreeValues
+        uuid 03843e81-3b1a-4afc-8904-fcc2057eb520
+        summary "保持は法線 N とせん断 S の 2 命題に割り、それぞれ T / F / U (K3) で言う。記録には信号 (相対姿勢・握る力・実測の σ・fps) か目視のどちらか 1 つを持ち、N・S・最初に破れた軸は宣言した閾値から導出する。判定の側も 3 値で読み、平行ジョーの保持は U として突き合わせる (D7 — 2026-11-30 改訂)"
+        labels support-exploring
+
+            assumption SignalDerivationTestWillSettleIt
+            uuid d0ffe287-6258-49a3-ae5e-0cd28fe88b17
+            summary "未着手。決着させる検査は test_field_trials.py — 閾値を変えると N・S が変わり記録は変わらないこと、信号と目視を両方持つ記録と未宣言の量の閾値が拒否されること、終わり方と N・S の不整合 (両方 T で failed) が拒否され failed × 両方 U は通ること、平行ジョーの予測が N = U・S = U として 3 × 3 の予測 U の列に入ること 満期=PATH:core/tests/test_field_trials.py"
