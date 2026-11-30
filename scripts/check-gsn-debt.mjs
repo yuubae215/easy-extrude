@@ -447,7 +447,10 @@ const SUPPORT_LABELS = new Map([
 // 2026-11-30: 42 → 47。ADR-173 D7 (保持を信号から 3 値で導出) の goal 1 つと、ADR-174 (Proposed — 保持の実効値を
 // 軸を分ける試行から同定する) の木の 4 goal。満期はどれも PATH (test_field_trials.py / test_hold_identification.py)
 // で機械可読 — G3 は動かない。段 G-10 で 5 つ、G-11 で 4 つ減る。
-const DEBT_BASELINE = 47
+// 2026-11-30: 47 → 48。ADR-175 (Accepted — アイデアは使う側に置く) で ADR-146 の木の
+// TheIdeaAxisTakesPrecedenceOverBeingUniqueAndCheap (exploring) を退役して −1、ADR-175 の木の
+// 2 goal (両側のアイデアの源は 1 つ — DEF-039 と同じ番地 / 確率の判定は決定事実 — PATH) で +2。
+const DEBT_BASELINE = 48
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

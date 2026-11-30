@@ -808,6 +808,12 @@ labels meta-goal, term-profit
                 state ToBeDeveloped
                 labels term-c-rework, admits-governance, admits-boundary
 
+                    solution Adr175Tree
+                    uuid 4d72f4c1-1b58-476f-b352-f5a4e2593bcf
+                    summary "ADR-175 の論証木 (top goal IdeasAreAddedAtTheSpeedOfWhereTheyAreUsed) を吊る。隠す理由の無くなった線 (アイデアは core/ のみ) を外し、アイデアを使う側で足せるようにする — アイデア 1 つごとに core/・契約・BFF・フロントの配線を払う手戻りが消える。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
+                    artifacts
+                    - "docs/gsn/adr-175-an-idea-lives-where-it-is-used.gsn"
+
                     assumption ReworkEvidenceUnset
                     uuid 877510c8-c8a6-4437-855c-402a6577753b
                     summary "プレースホルダ: ADR・GSN・状態台帳による事前の不確実性消費は既に運用中だが、手戻り量の測定は未着手。ADR-091 の『訂正されない既定値』リスクはこの枝にも接続する (既定のまま提出された doc は後工程の手戻りになる)"

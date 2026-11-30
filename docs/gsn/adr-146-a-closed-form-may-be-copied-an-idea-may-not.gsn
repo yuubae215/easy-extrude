@@ -27,15 +27,11 @@ labels adr-146, adr-144, adr-053, adr-060, adr-102, adr-115, adr-141, adr-145, p
     uuid 38a603ff-9c94-4523-80ad-d5ce94c9e571
     summary "アイデア (競争上の知) → 重さ (探索・組合せ) → 一意性 (公知の閉形式) の順に問い、最初に真になった軸が置き場所を決める。3軸のうち機械へ降ろせるのは一意性軸の条件 (導出であること) だけなので、そこを降ろし、降ろせなかったことを数える"
 
-        goal TheIdeaAxisTakesPrecedenceOverBeingUniqueAndCheap
-        uuid 75663d6e-7f88-464e-adb5-25a928dadee2
-        summary "D1/D4: コスト関数・重み・ランキング・キュレーションされた判断知は core/ のみ。一意で軽くてもアイデアなら出さない。却下案C (当事者の最初の言葉どおり『探索か一意か』の1軸だけ) がこの軸を持たず、加重スコアの重み (ADR-076) は一意で軽いがまさに隠したい知なので front へ出てしまう。当事者自身が2度目の発言で『アイデアはサーバ側に隠す』と足したのがこの穴の修正で、本ADRはそれを軸の優先順位として固定した"
-        labels support-exploring
-        state ToBeReviewed
-
-            assumption TheIdeaAxisIsJudgedByPeopleAndCannotBeGrepped
-            uuid 4b2dcd8b-058a-4313-b5cb-26f0a693f8ac
-            summary "この goal は支えを持たない — 『アイデアか』はコードの構文から導出できず、機械に降ろせていない。コスト関数が front に現れても共有フィクスチャを持たないので登録簿に載らず、載らないものは数えられない (原則 #31)。本ADRの最も弱い辺であり、隠さず宣言する。満期=GREP:src/robotics/CrossLanguageDerivation.test.js::DERIVED_DERIVATION_POPULATION (DEF-039 と同じ番地 — 母集団を構文から導出する方法が見つかれば両方が同時に閉じる)"
+        context TheIdeaAxisWasRetiredByAdr175
+        uuid 31eae8fb-f62f-405c-b7f8-4be5b9fc1814
+        summary "2026-11-30: D1 (アイデア軸 — コスト関数・重み・判断知は core/ のみ、他の 2 軸に優先) は ADR-175 で退役した。リポジトリは public で隠す理由が成り立たず、アイデアを試すたびに core/・契約・BFF・フロントの配線を払わせていたため。この位置に在った goal TheIdeaAxisTakesPrecedenceOverBeingUniqueAndCheap (support-exploring — 『アイデアか』は grep できない) は取り除いた。アイデアの置き場所と、両側に要るアイデアの導出の条件は docs/gsn/adr-175-an-idea-lives-where-it-is-used.gsn が持つ"
+        artifacts
+        - "docs/adr/ADR-175-an-idea-lives-where-it-is-used.md"
 
         goal APublishedClosedFormMayLiveOnTheClientAsADerivation
         uuid 76ca7f00-8420-4b91-94d4-1278f6c6bf24

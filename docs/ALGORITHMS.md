@@ -1,7 +1,7 @@
 # Algorithms — いま実際に使っている計算と、その置き場所
 
 **この文書は「何をどう計算しているか」の索引である。**「なぜその設計か」は ADR、
-「どこに置いてよいか」の規則は `CLAUDE.md` §AI 向けガード (ADR-146 の 3 軸) にあり、
+「どこに置いてよいか」の規則は `CLAUDE.md` §AI 向けガード (ADR-146 → ADR-175 の 2 軸) にあり、
 **ここには複製しない** (§1.1)。ここが答えるのは 1 つだけ:
 
 > ある量は**どの式で**、**どのファイルで**、**どちらのレイヤで**計算されているか。
@@ -40,10 +40,10 @@
 | 把持性 (平行ジョー) | 閉じ軸への射影幅 vs 開口。閉じ軸を宣言した仕様では対象 box の閉じ方向の厚み `2·Σ hᵢ·|aᵢ·x|` (ADR-152) | `core/…/engine/feasibility.py: NaiveParallelJawGraspChecker` | core のみ |
 | 深さのゲート | `depth − (toolLength − palm_z) > 0` なら把持性で棄却 (パームが面の下へ潜る) | `core/…/engine/feasibility.py: palm_depth_miss` | core のみ |
 | 把持性 (吸引) | カップ footprint 内の法線の揃い | `core/…/engine/feasibility.py: NaiveSuctionGraspChecker` | core のみ |
-| スコア | 正規化 objective の加重和 | `core/…/engine/scoring.py` + `objectives.py` | **core のみ (アイデア)** |
+| スコア | 正規化 objective の加重和 | `core/…/engine/scoring.py` + `objectives.py` | core (アイデア — 使うのがエンジン) |
 | 吸着の保持 (`suction_hold`) | めくれ・すべりの静力学で利用率 u、物理の両端 (u = 1 → 0 点, u_best → 1 点) で正規化 (ADR-156) — §3.4 | `core/…/engine/objectives.py: suction_utilisation / suction_hold_score` | **core のみ (アイデア — ADR-156 D7)** |
 | 重心の世界座標 | 物体座標の宣言点を物体の姿勢で回して位置を足す。`assumedHomogeneous` は箱の中心 (ADR-121) | `src/domain/targetMass.js: centerOfMassWorld` | front (公知の閉形式・宣言の写像) |
-| 推薦 (propose) | embedding 類似度 | `core/recommendation/` | **core のみ (アイデア)** |
+| 推薦 (propose) | embedding 類似度 | `core/recommendation/` | core (重い + propose-only のレーン — ADR-077) |
 | 判定基準の満たされ具合 J・関心・差し出すもの | J = Σ_u Σ_c 比重share × 平均_e(重み × clip(余裕/scale, −1, 1))、期待値は可行の境界。関心 = 人 u の大項目 c を probe だけ緩めた線での J'(x\*') − J'(x\*) を最大で正規化 (シャドウプライスの有限差分)、差し出すもの = 提案後の線で解き直した案との余裕の減り (ADR-165 §PR4 の俯瞰 4) | `core/…/criteria/assessment.py` (係数は `catalog.py`、案は `cells.py` の `CellSource` — naive 既定は名目セル表) | **core のみ (アイデア — ADR-165 D6)** |
 | ロボットの見た目のメッシュの簡略化 | 位置で頂点を溶接し、meshoptimizer の辺縮約 (二次誤差) を絶対誤差 0.2 mm で、開いた縁は固定 (ADR-166 M8)。元は平面シェーディングなので法線は保存せず、実行時に面法線を作り直す | `scripts/simplify-robot-meshes.mjs` (オフライン・作者の手元で 1 回) → `public/…/visual_lod/*.glb`。実行時の復元は `src/view/robotMeshLod.js` | オフライン (反復・探索なので閲覧者の端末では走らせない — 軸 2。front は導出物を読むだけ、`RobotMeshLod.test.js` が源の SHA-256 で導出を問う) |
 | 期待値と実態の差の顔 (☺ ○ ☹ ?) | `op` の向きの余裕の符号、余裕 < 期待値の 10 % で ○、実態の幅が期待値をまたげば ? (重みを読まない) | `src/view/CriteriaGapMath.js: gapOf` | front (公知の閉形式・表示 — `CriteriaIndicatorCensus.test.js` が重みを読まないことを問う) |
@@ -54,8 +54,9 @@
 **両方 (導出)** の行だけが `src/` に写しを持つ。その 3 行は ADR-146 D3 の条件
 (共有フィクスチャの準拠テスト) を満たしており、登録簿は
 `src/robotics/CrossLanguageDerivation.test.js` の `CROSS_LANGUAGE_DERIVATIONS`。
-**スコアと推薦が `src/` に無いのは偶然ではなく規則** — 3 軸の第 1 軸 (アイデア) は
-一意でも軽くても `core/` に留める。
+スコアと推薦が `src/` に無いのは、いまそれを使うのが判定エンジンだから (アイデアは使う側に置く —
+ADR-175。かつての「アイデアは core/ のみ」= ADR-146 D1 は退役した)。画面で使うアイデアは `src/` に
+置いてよく、両側に要るなら上の導出の条件を満たす。
 
 ---
 
@@ -130,7 +131,7 @@ UR5e: `d1=0.1625, a2=−0.425, a3=−0.3922, d4=0.1333, d5=0.0997, d6=0.0996`。
 - ワイヤの `reachSolution.joints` に載るのは**選ばれた解**。クライアントが自分で解くのは
   `reachSolution` が `undeclared` のとき (core/ が腕を解いていない = 次点探しも無い) だけなので、
   上の「同じ規則」は破れない。
-- 置き場所: `core/` のみ (どの枝を選ぶかはアイデア — ADR-146 軸 1。フロントに写しを置かない)。
+- 置き場所: `core/` (どの枝を選ぶかは判定の中のアイデアで、使うのがエンジン — ADR-175。フロントに写しを置かない — 写すなら導出として)。
 - 実測 (台座テンプレ): 干渉棄却 4 件は 4 件とも次点で通る (肩 −2.35 → −1.05 rad の枝)。
 
 ### 2.5 2 つの gauge と固定の取付け (ADR-147 → ADR-150 D5)
