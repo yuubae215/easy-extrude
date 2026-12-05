@@ -441,7 +441,16 @@ const SUPPORT_LABELS = new Map([
 // 満期を GREP で書いた support-exploring — ADR-172 の実装で 3 つとも solution へ昇格し 38 に戻る。
 // 2026-11-15: 41 → 38。ADR-172 を実装し、3 goal とも support-verified へ (test_stages.py / 契約パッケージ /
 // stub / GraspLadderMath.test.js / e2e のスタブのレーン)。
-const DEBT_BASELINE = 38
+// 2026-11-21: 38 → 42。ADR-173 (Proposed — 判定は予測であり実機の試行で採点される) の木の 4 goal
+// (記録は判定を焼かない / 失敗は段を名指す / 突き合わせはいまのエンジンで導出 / 試さない棄却は宣言)。
+// 満期はどれも core/tests/test_field_trials.py の PATH / GREP で機械可読 — G3 は動かない。段 G-10 の実装で 38 に戻る。
+// 2026-11-30: 42 → 47。ADR-173 D7 (保持を信号から 3 値で導出) の goal 1 つと、ADR-174 (Proposed — 保持の実効値を
+// 軸を分ける試行から同定する) の木の 4 goal。満期はどれも PATH (test_field_trials.py / test_hold_identification.py)
+// で機械可読 — G3 は動かない。段 G-10 で 5 つ、G-11 で 4 つ減る。
+// 2026-11-30: 47 → 48。ADR-175 (Accepted — アイデアは使う側に置く) で ADR-146 の木の
+// TheIdeaAxisTakesPrecedenceOverBeingUniqueAndCheap (exploring) を退役して −1、ADR-175 の木の
+// 2 goal (両側のアイデアの源は 1 つ — DEF-039 と同じ番地 / 確率の判定は決定事実 — PATH) で +2。
+const DEBT_BASELINE = 48
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

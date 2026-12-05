@@ -647,6 +647,18 @@ labels meta-goal, term-profit
                         state UnderReview
                         labels term-q, admits-depiction-parity, admits-quantity, admits-judgement-correctness
 
+                            solution Adr173Tree
+                            uuid 6b0f3e2a-9c41-4d7e-8a35-2f1c7d9e4b80
+                            summary "ADR-173 の論証木 (top goal DisagreementWithRealityIsCountedAndAttributed) を吊る。ずれを潰す 3 本の枝と違い、q そのものを実機の試行で測る — 判定と結果の食い違いを段へ帰属させ、エンジンを直したら同じ試行で数え直す (ADR は Proposed — 吊り先は決まっていても主張はまだ未来形)。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
+                            artifacts
+                            - "docs/gsn/adr-173-a-verdict-is-a-prediction-scored-against-real-trials.gsn"
+
+                            solution Adr174Tree
+                            uuid 4556dd68-b2fc-4b2d-b058-6cfe7efc3b5a
+                            summary "ADR-174 の論証木 (top goal HoldQuantitiesAreKnownInRealityFromFewTrials) を吊る。ADR-173 が q を測るのに対し、こちらは判定の式に入っている保持の量の実物での値と外れ幅を、片方の軸だけが破れる配置の試行から区間で同定する — 次に判定を直すときの数字になる (ADR は Proposed)。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
+                            artifacts
+                            - "docs/gsn/adr-174-hold-parameters-are-identified-from-trials-designed-to-break-one-axis.gsn"
+
                             strategy ByClosingEachGapBetweenVerdictAndReality
                             uuid 43280497-2037-4f2d-be47-5245e9b4fa1f
                             summary "Argument by 判定と現実の間にあるずれの種類ごとの除去 — 絵と判定のずれ (見ている機械と解いている機械が違う)、量のずれ (単位・座標系)、判定そのもののずれ (代理判定・判定されない部分) の 3 種"
@@ -795,6 +807,18 @@ labels meta-goal, term-profit
                 summary "C_rework: 仕様の不確実性が実装前に消費され、実装後の手戻りが最小化されている。支えは 2 本入ったが手戻り量そのものは未測定 (ReworkEvidenceUnset)"
                 state ToBeDeveloped
                 labels term-c-rework, admits-governance, admits-boundary
+
+                    solution Adr176Tree
+                    uuid 58aacf1a-1ced-415d-9288-f4f951f3a18f
+                    summary "ADR-176 の論証木 (top goal AnyComputationStartsWhereItIsLightestToTry) を吊る。置き場所を重さだけで決め、重いと実測でわかったものだけをバックへ移す — 予想でバックの配線を払う手戻りが消える。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
+                    artifacts
+                    - "docs/gsn/adr-176-move-to-the-backend-only-what-is-known-to-be-heavy.gsn"
+
+                    solution Adr175Tree
+                    uuid 4d72f4c1-1b58-476f-b352-f5a4e2593bcf
+                    summary "ADR-175 の論証木 (top goal IdeasAreAddedAtTheSpeedOfWhereTheyAreUsed) を吊る。隠す理由の無くなった線 (アイデアは core/ のみ) を外し、アイデアを使う側で足せるようにする — アイデア 1 つごとに core/・契約・BFF・フロントの配線を払う手戻りが消える。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
+                    artifacts
+                    - "docs/gsn/adr-175-an-idea-lives-where-it-is-used.gsn"
 
                     assumption ReworkEvidenceUnset
                     uuid 877510c8-c8a6-4437-855c-402a6577753b

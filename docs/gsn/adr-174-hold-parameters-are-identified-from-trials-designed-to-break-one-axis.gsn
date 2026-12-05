@@ -1,0 +1,69 @@
+GOALS adr174_hold_parameters_are_identified_from_trials_designed_to_break_one_axis
+
+goal HoldQuantitiesAreKnownInRealityFromFewTrials
+uuid f9b4d090-9e97-4f01-a8e4-69d47bf703aa
+summary "判定の式に入っている保持の量 (保持力・摩擦係数・カップの実効半径・握る力) の実物での値と、判定の式が現実から外れる幅が、少ない試行から区間で分かり、まだ試していない配置で保持できる確率が言える。判定の真偽値はそれに動かされない"
+state UnderReview
+labels adr-174, grasp, field-trials, adr-173, adr-122, adr-156, principle-24, proposed, term-q, change-judgement-correctness
+artifacts
+- "docs/adr/ADR-174-hold-parameters-are-identified-from-trials-designed-to-break-one-axis.md"
+
+    context Adr174Scope
+    uuid 722dcec0-e142-4264-9012-ad9800fb4a9f
+    summary "ADR-174 (Proposed 2026-11-30, 未実装): ρ = u_slip / u_peel で片方の軸だけが境界に来る配置を選び (D1)、重り・位置・面の状態などの代替変数を階段法で振り (D2)、実効値を F_eff → r_eff → μ_eff (平行ジョーは f_grip を測って μ_eff → r_c) の順に区間で同定し (D3)、余裕から保持の確率をプロビットで出して混ぜた配置で検算する (D4)。真空センサは前提にしない (D5)。すべて core/、確率は決定のレーンに混ぜない (D6)"
+
+    context SensorsAvailable
+    uuid 4cf33edf-35bc-4ffe-bcf8-31b53abc3afb
+    summary "当事者 (2026-11-29): 真空センサは無い。調達できるのは指先の 1 次元圧力センサくらい。カメラは使える。この前提が崩れたら (力覚センサが入る等) D3 の順序の必要は弱まるが、計画は反証されない"
+
+    justification MixedFitAndForceSensingWereRejected
+    uuid fa5ad805-5567-46e4-86e9-3cc15f47db21
+    summary "却下: 混ぜた配置を大量に試して一度に当てはめる案は、積で入る未知 (F と μ、μ と f_grip) を分けられず、どちらの軸が破れたかの U が多い。力覚・真空センサで力を直接測る案は調達できない前提。物理シミュレーションで合わせる案は代理で代理を合わせる (ADR-122 / ADR-173 と同じ却下)"
+
+    assumption AxesAreIndependentEnough
+    uuid 94f97301-e0b2-4790-9183-c601a0b6bbf6
+    summary "反証されうる仮説: 保持の N と S は独立とみなせ、原因不明の落下を 1 − P_N · P_S で尤度に入れてよい。反証の形は、同定に使わずに取っておいた混ぜた配置 (1/2 < ρ < 2) の成功率がモデルの予測区間から外れること — そのときは独立を外した形を別の決定にする"
+
+    assumption FifteenToTwentyTrialsPerThresholdAreAffordable
+    uuid f16164ff-89d1-4e40-a0d0-3082dee5ac1a
+    summary "反証されうる仮説: 閾値 1 つにつき 15〜20 試行は現場で払える。払えなければ、区間が広いまま残ることを受け入れるか、同定する閾値の数を減らす (① の F_eff だけ、など)"
+
+    strategy BySeparatingTheAxesThenIdentifyingOneUnknownAtATime
+    uuid dda0f7c0-7204-4a8d-9be7-5a03b053161d
+    summary "判定がすでに計算している 2 つの余裕の比で、片方の軸だけが破れる配置を選び、2 値の結果から未知を 1 つずつ区間で決める。確率のモデルはその上に立て、同定に使わなかった配置で検算する"
+
+        goal TheChosenConfigurationBreaksTheIntendedAxis
+        uuid ebd8706f-a7cf-4f31-832c-97d6e0502168
+        summary "配置の選択は ρ ≥ 2 を S の同定に、ρ ≤ 1/2 を N の同定に、その間を検算だけに振り分け、吸着の ①〜③ と平行ジョーの ④⑤ がそれぞれ宣言した軸の配置として出る (③ は h < r/μ のときだけ S)"
+        labels support-exploring
+
+            assumption ConfigurationSelectionTestWillSettleIt
+            uuid f4dc5743-02f4-4560-a2b8-19e3c4c52b87
+            summary "未着手。決着させる検査は core/tests/test_hold_identification.py — ①〜③ の配置の ρ が式どおりの側に出ること、厚い板の側面 (h > r/μ) が S の同定から外れること、混ぜた配置が同定に使われないこと 満期=PATH:core/tests/test_hold_identification.py"
+
+        goal EachUnknownIsIdentifiedAsAnIntervalInOrder
+        uuid 47287ec6-ee07-47d6-baf5-5c3607ba4f45
+        summary "実効値は F_eff → r_eff → μ_eff (平行ジョーは μ_eff → r_c) の順に、区間打ち切りの結果から区間で出る。指先の圧力が無い平行ジョーは積 μ f_grip だけを同定したと言い、μ を名乗らない"
+        labels support-exploring
+
+            assumption IdentificationTestWillSettleIt
+            uuid cf9ba15c-fc44-46de-9877-c56e457b31b9
+            summary "未着手。決着させる検査は test_hold_identification.py — 既知の F・μ で作った合成の試行から区間が真値を含むこと、成功だけの試行で区間の上側が開いたまま出ること、f_grip の無い記録で μ ではなく積が出ること 満期=PATH:core/tests/test_hold_identification.py"
+
+        goal ProbabilityIsCheckedOnConfigurationsNotUsedToFit
+        uuid 76389afc-7c86-4dc9-ae82-bb4295721db0
+        summary "保持の確率は余裕から Φ((1 − u)/σ) で出し、軸の U は周辺化、原因不明の落下は 1 − P_N · P_S として尤度に入る。同定に使わなかった混ぜた配置での成功率がモデルの予測区間と比べられる"
+        labels support-exploring
+
+            assumption ProbabilityModelTestWillSettleIt
+            uuid 720d280a-e99e-4d3f-a30b-bdb3d63c7c79
+            summary "未着手。決着させる検査は test_hold_identification.py — 合成の試行で σ が真値の近くに戻ること、U の観測が尤度から消えること、検算の配置が当てはめに入らないこと 満期=PATH:core/tests/test_hold_identification.py"
+
+        goal ProbabilityNeverBecomesAVerdict
+        uuid bc8688fa-b19b-4faa-b5c5-2b8169f843cd
+        summary "同定と確率のモデルは区間と確率だけを返し、真偽値を返さない。判定の入口 (grasp-search) の答えは、同定の結果が在っても無くても変わらない"
+        labels support-exploring
+
+            assumption VerdictInvarianceTestWillSettleIt
+            uuid 55428830-7b8e-459a-afaa-0592ac95f283
+            summary "未着手。決着させる検査は test_hold_identification.py — 同定の結果を置いても置かなくても grasp-search の応答が同一であること 満期=PATH:core/tests/test_hold_identification.py"

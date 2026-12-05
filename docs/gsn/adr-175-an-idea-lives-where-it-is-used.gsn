@@ -1,0 +1,56 @@
+GOALS adr175_an_idea_lives_where_it_is_used
+
+goal IdeasAreAddedAtTheSpeedOfWhereTheyAreUsed
+uuid bbc9135e-9cd9-404a-a533-1591a7017a24
+summary "アイデア (コスト関数・重み・ランキング・ヒューリスティック・判断知) を、使う場所のすぐ横で、使う場所の速さで足していける。それでも同じアイデアの源は 1 つで、ワイヤは決定された事実だけを運び、決める語と提案する語は混ざらない"
+state UnderReview
+labels adr-175, adr-146, adr-060, adr-056, adr-077, principle-29, principle-24, accepted, term-c-rework, change-boundary
+artifacts
+- "docs/adr/ADR-175-an-idea-lives-where-it-is-used.md"
+
+    context RequirementCameFromTheOwner
+    uuid b77609e7-0c6e-4d6b-bcc8-4998414fa1c1
+    summary "当事者の言葉 (2026-11-30): 『アイデアはこのリポジトリ外と書いた気がするが、それだと重くて開発が遅くなるため、このリポジトリ内でも良い。どんどんアイデアは入れていきましょう』。確認の問いに『src/ にも置いてよい』、残す線は『決める/提案するの境界』『ワイヤは決定事実のみ』、確率は『場合によっては混ぜてもよい。モンテカルロ法とか』"
+
+    context TheRepositoryIsPublic
+    uuid c5d7e5ea-04a4-405a-8ff9-d69523a3c473
+    summary "実測 (2026-11-30): yuubae215/easy-extrude は public。core/ のソースも誰でも読めるので、ADR-146 D1 が守っていたのは GitHub Pages のバンドルにアイデアを載せないことだけだった。リポジトリが private に戻る (隠す理由が復活する) なら、この木の論拠ごと見直す"
+
+    justification KeepingTheLineWithLighterProcedureWasNotChosen
+    uuid 57bd58f4-4c59-454c-85b1-714cc96db8fe
+    summary "却下: 置き場所は core/ のまま手続きだけ軽くする案は、スタブのレーンでアイデアを試せないまま残る。重さの線まで外す案は計算資源を端末に押し付ける。どちらも当事者が選ばなかった"
+
+    strategy ByRetiringTheHidingLineAndKeepingTheCorrectnessLines
+    uuid c69635cc-528b-4871-b135-68d3afe7f4a3
+    summary "隠すための線 (アイデア軸) だけを外し、正しさのための線 (重さ・源の一つさ・ワイヤは決定事実のみ・決める/提案するの境界) は残す。源の一つさはアイデアにも広げる"
+
+        goal TheHidingLineIsGoneFromEveryPlaceItWasWritten
+        uuid 5979a838-9587-4469-9141-0be2af34e955
+        summary "『アイデアは core/ のみ』を言っていた CLAUDE.md のスコープ境界の行・AI 向けガードの第 1 軸・ALGORITHMS.md の注記が消え、ADR-146 の Status と木が D1 の置き換えを記している"
+        labels support-verified
+
+            solution RetiresAreAbsentUnderAccepted
+            uuid 9384af3d-11f8-4f28-abb8-90d84411f849
+            summary "pnpm test:adr (2026-11-30: 175 本すべて OK) — ADR-175 は Accepted なので Retires: の 3 番地 (CLAUDE.md の『アイデアも重い処理も持たない』『この軸が最優先』、ALGORITHMS.md の『偶然ではなく規則』) が不在であることを問う"
+            artifacts
+            - "scripts/check-adr-status.mjs"
+            - "CLAUDE.md"
+            - "docs/ALGORITHMS.md"
+
+        goal AnIdeaUsedOnBothSidesHasOneSource
+        uuid 9a4cea72-ceb1-4111-b5bf-62bf641c4627
+        summary "1 つのアイデアを src/ と core/ の両方で使うときは源を 1 つに決め、他方は共有フィクスチャの準拠テストを持つ導出である。宣言されない複製も数えられる"
+        labels support-exploring
+
+            assumption UndeclaredCopiesAreStillInvisible
+            uuid 46aea941-4ae1-4c2f-bb23-b74418c60010
+            summary "宣言された複製は CrossLanguageDerivation.test.js の登録簿が問うが、宣言されない複製 (同じ重みを両側に書き写す) は母集団を構文から導出できないので見えない — ADR-146 の DEF-039 と同じ穴が、アイデアを src/ に許したぶん広がった。満期=GREP:src/robotics/CrossLanguageDerivation.test.js::DERIVED_DERIVATION_POPULATION (DEF-039 と同じ番地)"
+
+        goal AProbabilisticVerdictIsStillADecidedFact
+        uuid c2eed17b-b311-4e2c-8fed-6c2bfbfe4bd7
+        summary "確率を使う判定 (モンテカルロ) は、宣言した閾値 p*・試行数 N・乱数の種の下で、同じリクエストに同じ答えを返し、ワイヤには verdict と P̂・N を閉じたスコア層の事実として載せる。記録からの自動較正はしない (ADR-173 D5)"
+        labels support-exploring
+
+            assumption FirstProbabilisticVerdictTestWillSettleIt
+            uuid 6eec155d-3e10-4338-836a-aa9349a1a69f
+            summary "未着手 — 確率を使う判定はまだ 1 つも無い。決着させる検査は、最初にそれを入れる判定の ADR が置く core/tests/test_probabilistic_verdict.py — 同じリクエストを 2 回投げて verdict と P̂ が同一であること、種を変えると P̂ が変わりうること、p* 未宣言で throw すること 満期=PATH:core/tests/test_probabilistic_verdict.py"

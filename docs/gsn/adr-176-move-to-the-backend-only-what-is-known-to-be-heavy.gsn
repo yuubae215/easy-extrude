@@ -1,0 +1,37 @@
+GOALS adr176_move_to_the_backend_only_what_is_known_to_be_heavy
+
+goal AnyComputationStartsWhereItIsLightestToTry
+uuid ce9ea894-fc04-48e5-93b4-857dcdf9eec8
+summary "今の段階では、どんな計算も一番軽く試せる所 (src/) で書き始められ、バックへ移すのは重いという実測の証拠が出た計算だけ。アイデアかどうかで置き場所を分けない"
+state UnderReview
+labels adr-176, adr-175, adr-146, accepted, term-c-rework, change-boundary
+artifacts
+- "docs/adr/ADR-176-move-to-the-backend-only-what-is-known-to-be-heavy.md"
+
+    context RequirementCameFromTheOwner
+    uuid 920a800e-028e-40db-8977-25efdd5f6f7a
+    summary "当事者の言葉 (2026-12-05): 『むしろアイデアの置き場所を分けなくても良い。アイデアだとわからないようにしれっと書いておけばいいわけだし。アイデアというか重い計算をバックに任せるようにだけすればいいと思う。で、それは重いとわかった時だけ。今の段階ではできるだけ軽く試せるようにしたい』"
+
+    justification PredictingHeavinessWasRejected
+    uuid c64a0984-c043-4d4e-b30d-bc3ab7d0cfd4
+    summary "却下: ADR-175 のまま (アイデアは使う側、探索・反復・モンテカルロは予想の時点で core/) は、当事者が要らないと言った手間が残る。重さの線まで外すと、端末で固まる計算を止める理由が無くなる"
+
+    assumption MeasuringHeavinessIsLeftToPeople
+    uuid aec48ebb-9910-4560-b68d-3f3d415539ed
+    summary "反証されうる仮説: 重さの 3 つの判定 (応答 300ms 超・50ms 超の長いタスクの反復・端末で動かせない) は、困ったときに人が測れば足りる。重い計算が端末に残って誰も気づかない例が出たら、測ることを問う機械 (e2e での計時など) を足す"
+
+    strategy ByOneMeasuredAxisWithALightDefault
+    uuid 76a85d94-3634-4ffd-b295-a36c14617a9c
+    summary "置き場所の問いを『重いと実測でわかったか』の 1 つにし、答えが無い計算には既定 (src/) が答える。源の一つさ・ワイヤは決定事実のみ・決める/提案するの境界は ADR-175 から引き継ぐ"
+
+        goal ThePredictiveLinesAreGoneFromTheGuard
+        uuid d1c02ad3-77e2-43b8-8774-48d4df35a87f
+        summary "CLAUDE.md の AI 向けガードから『使う側に置く』『モンテカルロを含む (予想で core/)』『どの軸も真にならない計算はまだ決めていない』が消え、中断は実測でわかった重い計算だけを対象にしている"
+        labels support-verified
+
+            solution RetiresAreAbsentUnderAccepted
+            uuid 5c1548a0-4000-4920-8d1a-acc86167f421
+            summary "pnpm test:adr (2026-12-05: 176 本すべて OK) — ADR-176 は Accepted なので Retires: の 3 番地が CLAUDE.md に不在であることを問う"
+            artifacts
+            - "scripts/check-adr-status.mjs"
+            - "CLAUDE.md"
