@@ -454,7 +454,12 @@ const SUPPORT_LABELS = new Map([
 // 2026-11-30: 47 → 48。ADR-175 (Accepted — アイデアは使う側に置く) で ADR-146 の木の
 // TheIdeaAxisTakesPrecedenceOverBeingUniqueAndCheap (exploring) を退役して −1、ADR-175 の木の
 // 2 goal (両側のアイデアの源は 1 つ — DEF-039 と同じ番地 / 確率の判定は決定事実 — PATH) で +2。
-const DEBT_BASELINE = 48
+// 2026-12-05: 48 → 64。ADR-178 (Proposed — 処理能力は配置が描く旋回角から見積もる) の木の 16 goal
+// (段 3 / 論理の決定 7 / 計算機の決定 2 / 判断待ち 2 / 受け入れた崩れ 2)。起票と同時に吊ったので証拠は未来形。
+// 満期はどれも機械可読 — 12 個は PATH (src/domain/throughputEstimate.test.js・src/view/ThroughputEstimateMath.test.js)、
+// 2 個は GREP schema/layout-1.1.schema.json::ADR-178、判断待ち 2 個と崩れ 1 個は ADR-178 本文の GREP
+// (当事者の回答・3 点目の実測を本文に書いた日に発火) — G3 は動かない。段 S1〜S3 の実装で 50 前後へ戻る。
+const DEBT_BASELINE = 64
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

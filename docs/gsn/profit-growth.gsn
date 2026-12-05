@@ -583,6 +583,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-130-a-search-owns-its-subject.gsn"
 
+                                    solution Adr178Tree
+                                    uuid 5380c95d-dfef-4109-9394-adf216f2e7d8
+                                    summary "ADR-178 の論証木 (top goal ThroughputFollowsTheLayoutAndSaysWhereItCameFrom) を吊る。配置が決める旋回角から処理能力を実測の行で見積もり、評価の場に処理能力を加える。実測の無い所では数を出さず理由を言う"
+                                    artifacts
+                                    - "docs/gsn/adr-178-throughput-is-estimated-from-the-swing-the-layout-draws.gsn"
+
                                 goal ARejectionPointsAtTheSpecToChange
                                 uuid 77065a4f-e469-41cf-9be8-98557107a320
                                 summary "(c) L_blind: 不合格や低い点のとき、どのドメインで・どの仕様のせいで落ちたかが見え、反復間の結果を比べられる。理由の無い不合格は、人に仕様を当て推量で動かさせる"

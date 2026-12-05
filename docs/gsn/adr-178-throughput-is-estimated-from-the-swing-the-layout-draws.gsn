@@ -1,0 +1,286 @@
+GOALS adr178_throughput_is_estimated_from_the_swing_the_layout_draws
+
+goal ThroughputFollowsTheLayoutAndSaysWhereItCameFrom
+uuid 8e50f381-0f32-4f8c-a0ea-ef0b8e37bb30
+summary "ADR-178 は L_hidden を減らす: 配置を変えると処理能力の見積が実測の出所つきで変わり、実測の無い所では無いと言う"
+state UnderReview
+labels schema-adr, computational, adr-178, term-l-hidden, change-judgement-scope
+artifacts
+- "docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md"
+
+    context NowThroughputIsKnownOnlyAfterTheLayoutIsFixed
+    uuid 55dc002f-f4bc-49fd-b752-d0e5b12bf650
+    summary "現状: 旋回角は配置で決まるのに画面は処理能力を言わず、cycleTime は測定値の受け口だけ。取る所・置く所を宣言する語も無い"
+
+    context MeasuredRowsAreTwo
+    uuid d7b6924d-302b-4d3d-b948-fbc1a7c25fbe
+    summary "前提: 実測は協働ロボットのパレタイズ・デパレタイズで 90° 約 18 s、180° 約 21.2〜22.5 s の 2 点 (当事者の実案件)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid f33ce7c6-49be-445a-af22-ee7a85cd7c47
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 4081f9e0-706b-4e60-91a2-79f1a8b4b4ed
+        summary "結論まで安く速く着く: 純粋関数 → 宣言 → 表示の 3 段で、各段を 1〜2 commit"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 6db2dfc9-af97-415c-96cd-8f7a7839c59c
+            summary "段ごとに論じる"
+
+                goal StageS1EstimateIsAPureFunctionOfDeclaredFacts
+                uuid 17eed276-29bd-4720-b105-c686ef88fa5f
+                summary "段 S1 で、旋回角・カメラ構成・補間・4 値の答えが宣言された事実だけの純粋関数で書けることが分かる"
+                labels stage-s1, support-exploring
+
+                    context CostS1EstimateIsAPureFunctionOfDeclaredFacts
+                    uuid abdbc646-b4b4-410d-94c3-2524280a0858
+                    summary "工数: 見積 1 commit (純粋モジュール + 単体テスト + 台帳の行、+300 行前後) / 実績 未着手"
+
+                    assumption PlanS1EstimateIsAPureFunctionOfDeclaredFacts
+                    uuid 0f99a6bc-0507-4cd0-a133-5fcb364613fd
+                    summary "証拠予定: S1 の単体テスト: wrap の ±180° 境界、90°・180° の端点と範囲外、親子の深さ 2 以上のカメラ、4 値すべてを焼く 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                goal StageS2PickAndPlaceCanBeDeclared
+                uuid 4abb8094-533b-4d6e-96ba-b1204a9bcb8e
+                summary "段 S2 で、取る所・置く所をロボットに宣言でき、欠けていればそう言えることが分かる"
+                labels stage-s2, support-exploring
+
+                    context CostS2PickAndPlaceCanBeDeclared
+                    uuid 15c7e971-942e-40cc-b3ff-cede116fde17
+                    summary "工数: 見積 1〜2 commit (レイアウトのスキーマの任意の欄 + リゾルバ + テスト) / 実績 未着手"
+
+                    assumption PlanS2PickAndPlaceCanBeDeclared
+                    uuid c1a3e102-eef0-4edb-a24d-b78b81c36853
+                    summary "証拠予定: S2 のスキーマとリゾルバのテスト: 宣言あり・片方欠け・参照先が無い の 3 形 満期=GREP:schema/layout-1.1.schema.json::ADR-178"
+
+                goal StageS3TheEstimateMovesWithTheLayout
+                uuid a889b042-2b98-45da-b092-e7dd47d9f3bb
+                summary "段 S3 で、配置を動かすと見積と出所がその場で変わって見えることが分かる"
+                labels stage-s3, support-exploring
+
+                    context CostS3TheEstimateMovesWithTheLayout
+                    uuid a34dc83d-cf8f-4441-8548-57342ac0b0fb
+                    summary "工数: 見積 1 commit (表示 1 か所 + 表示の純粋関数のテスト) / 実績 未着手"
+
+                    assumption PlanS3TheEstimateMovesWithTheLayout
+                    uuid 9ede1d35-6db0-40ed-8214-4743745346e0
+                    summary "証拠予定: S3 の画面確認: パレタイズのテンプレでパレットを 90° から 180° へ回し、見積が約 200 から 160〜170 ケース/時へ動く 満期=PATH:src/view/ThroughputEstimateMath.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 2540961e-2cd2-4109-9edb-40c22b9affee
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByLogicAndMachine
+            uuid 696641fd-c5ed-4a33-bdc5-d2953c4ea1da
+            summary "論理と計算機に分けて論じる"
+
+                goal LogicWhatIsEstimated
+                uuid 16bf8f51-e421-4a80-bc76-bffa056ed230
+                summary "論理: 何を見積もるか"
+                labels layer-logic
+
+                    strategy ByDecisionLogic
+                    uuid 4f093140-129b-4e01-bc79-0a628fb25cf7
+                    summary "決定ごとに論じる"
+
+                        goal D1MeasuredRowsCarryTheirConditions
+                        uuid 332f6d9d-0089-4e88-af34-67df7967d99a
+                        summary "実測表の行は作業・ロボットの種類・カメラ構成を条件に持ち、源は 1 つ"
+                        labels decision-D1, support-exploring
+
+                            context D1MeasuredRowsCarryTheirConditionsForm
+                            uuid 3a6eac50-49da-4ccd-ae30-a8dd9114a4aa
+                            summary "一般形: 条件つきの参照表 (適用条件を行が持ち、条件の外では引かない)"
+
+                            justification D1MeasuredRowsCarryTheirConditionsRejected
+                            uuid 7a695603-6e93-474e-9f54-8589f577c7d0
+                            summary "却下: 角度だけを鍵にした表 — 違う機種・違うカメラ構成にも同じ数を出す"
+
+                            assumption D1MeasuredRowsCarryTheirConditionsPlan
+                            uuid 03b3b1c5-05e8-4e71-9352-70de12f433a6
+                            summary "証拠予定: 単体テスト 条件が 1 つでも違う・不明の行は引かれない 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                        goal D2PickAndPlaceAreDeclaredNotGuessed
+                        uuid df3cde13-fdfd-4452-a9c6-703f5501b99a
+                        summary "取る所と置く所はロボットが宣言し、無ければ見積を出さない"
+                        labels decision-D2, support-exploring
+
+                            context D2PickAndPlaceAreDeclaredNotGuessedForm
+                            uuid eb0b9993-6d77-4f54-91ef-0602c03db78e
+                            summary "一般形: 明示宣言 (推論しない — ADR-168 D5 が話し手を推論しないのと同じ形)"
+
+                            justification D2PickAndPlaceAreDeclaredNotGuessedRejected
+                            uuid 8e7d369b-9ff9-4662-ab91-be7e8bb933f3
+                            summary "却下: 最寄りの物から推し量る — 置き場が 2 つある配置で黙って間違える"
+
+                            assumption D2PickAndPlaceAreDeclaredNotGuessedPlan
+                            uuid 345783d2-f227-48c0-bea2-0a710325f375
+                            summary "証拠予定: S2 のテスト 宣言が欠けると notDeclared になる 満期=GREP:schema/layout-1.1.schema.json::ADR-178"
+
+                        goal D3SwingIsTheAzimuthDifference
+                        uuid b396a447-f706-4b16-b9be-2970c893193b
+                        summary "旋回角は base から見た取る所と置く所の方位の差で、0°〜180°"
+                        labels decision-D3, support-exploring
+
+                            context D3SwingIsTheAzimuthDifferenceForm
+                            uuid 48d6cba9-b8d9-4526-bd04-3054946625e3
+                            summary "一般形: 平面上の 2 方向の間の角 (短い向きの回転)"
+
+                            justification D3SwingIsTheAzimuthDifferenceRejected
+                            uuid d76a8ab9-5235-4f14-bd43-bc7c2c97deb6
+                            summary "却下: 2 点間の距離 — 同じ距離でも旋回角は違い、実測が効くのは角度"
+
+                            assumption D3SwingIsTheAzimuthDifferencePlan
+                            uuid c93dabd7-513c-4aa1-bd9f-0e403dac037d
+                            summary "証拠予定: 単体テスト 179° と −179° の差が 2°、取る所と置く所が同じ方位なら 0° 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                        goal D4InterpolateTimeOnlyInsideTheMeasuredRange
+                        uuid a556e5de-ad09-4338-8116-41c83ea9f775
+                        summary "1 ケースあたりの時間を実測の範囲の中だけで補間し、外では数を出さない"
+                        labels decision-D4, support-exploring
+
+                            context D4InterpolateTimeOnlyInsideTheMeasuredRangeForm
+                            uuid fa7738db-1930-4b09-8527-a6d7259c4386
+                            summary "一般形: 区間内の補間 (外挿しない)"
+
+                            justification D4InterpolateTimeOnlyInsideTheMeasuredRangeRejected
+                            uuid 2243fa36-6f6b-4e29-a51c-367757b1574a
+                            summary "却下: ケース/時を直接補間する — 足し算できる量は時間で、逆数を補間すると端点の間で値が歪む"
+
+                            assumption D4InterpolateTimeOnlyInsideTheMeasuredRangePlan
+                            uuid 60cb4541-c31f-4095-9c8e-0b265259f840
+                            summary "証拠予定: 単体テスト 90°・135°・180° の値と、89°・181° で outsideMeasuredRange 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                        goal D5CameraConfigIsDerivedFromParenting
+                        uuid 923d66dd-0a6e-4f17-9df9-477fffe75e92
+                        summary "カメラ構成は親子関係から hand・fixed・none を導き、フラグを持たない"
+                        labels decision-D5, support-exploring
+
+                            context D5CameraConfigIsDerivedFromParentingForm
+                            uuid 1ab9da92-dd30-44cb-a91a-330f9c890c45
+                            summary "一般形: 木の祖先判定 (導出値として持ち、第二の源にしない)"
+
+                            justification D5CameraConfigIsDerivedFromParentingRejected
+                            uuid 6ce6b52b-4adc-4b07-a49b-f4774ea99aad
+                            summary "却下: カメラにハンド／固定のフラグを持たせる — 親子付けと食い違える"
+
+                            assumption D5CameraConfigIsDerivedFromParentingPlan
+                            uuid 8a180a00-4cbf-423f-95c8-fdcccf1a2aef
+                            summary "証拠予定: 単体テスト tcp の孫に付けたカメラも hand、床に置いたカメラは fixed 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                        goal D6TheEstimateIsTheFrontsAnswer
+                        uuid 243228ea-db49-4aff-90e6-ff677bb22b8b
+                        summary "見積は出所つきのフロントの答えで、測定値の受け口にも契約にも書かない"
+                        labels decision-D6, support-exploring
+
+                            context D6TheEstimateIsTheFrontsAnswerForm
+                            uuid ea047054-c691-43ef-89ac-c07a05f1aae3
+                            summary "一般形: 導出値と観測値の分離 (導出を観測の欄に書き戻さない)"
+
+                            justification D6TheEstimateIsTheFrontsAnswerRejected
+                            uuid 998d13b6-b56f-4fff-aab7-26038ec51523
+                            summary "却下: cycleTime の Fact に見積を書く — 測った値と見積った値が同じ欄で区別できなくなる"
+
+                            assumption D6TheEstimateIsTheFrontsAnswerPlan
+                            uuid d7c59d0a-c2ad-4d1a-994f-f76626697e60
+                            summary "証拠予定: 見積のモジュールが Fact の書き込みと契約を import しないことを単体テストで問う 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                        goal D7FourClosedAnswers
+                        uuid b0f90f6d-78ef-4d3b-8773-b7eead32dd24
+                        summary "見積の答えは estimated・outsideMeasuredRange・noMatchingRow・notDeclared の 4 値"
+                        labels decision-D7, support-exploring
+
+                            context D7FourClosedAnswersForm
+                            uuid 992b50dc-0697-49c0-b31a-de8a4f9789a6
+                            summary "一般形: 直和型 (数が無い理由を値の種類で言う)"
+
+                            justification D7FourClosedAnswersRejected
+                            uuid 164e978b-ecf1-416b-a98f-1e842c9b34c0
+                            summary "却下: 数が無いときに null を返す — 範囲外と宣言欠けと条件違いが同じ顔になる"
+
+                            assumption D7FourClosedAnswersPlan
+                            uuid 94e53b9a-7ea7-41fa-8de0-8e9a22c7180e
+                            summary "証拠予定: 単体テスト 4 値それぞれを出す入力を 1 つずつ焼く 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                goal MachineHowItIsComputed
+                uuid b65c28b4-d779-453c-b3c0-5fcdc9b7ea97
+                summary "計算機: どう計算するか"
+                labels layer-machine
+
+                    strategy ByDecisionMachine
+                    uuid ecd03783-a3b9-4659-86a8-59c5b0be56e7
+                    summary "決定ごとに論じる"
+
+                        goal D3MachineAzimuthStandsInForJ1
+                        uuid daee7a66-76e4-4393-ab6d-60c88cb6b5dc
+                        summary "旋回角は方位の差で計算し、J1 の角度の差の代わりに使う"
+                        labels decision-D3, not-homomorphic, support-exploring
+
+                            context D3MachineForm
+                            uuid 078249e2-1431-485d-987c-beba5a0973a2
+                            summary "一般形: J1 の角度差。崩れ: UR の肩のオフセットで J1 は方位からずれ、取る所と置く所の半径が違うとずれが差に残る"
+
+                            assumption D3MachinePlan
+                            uuid ef586e71-634b-4476-b6f0-7ee64d884095
+                            summary "証拠予定: パレタイズのテンプレの姿勢で、方位差と IK の J1 差を S1 のテストで比べる 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                        goal D4MachineTwoPointLinear
+                        uuid feeb0202-5432-4f5a-bc84-9bff588de7b5
+                        summary "時間の幅を 2 点の線形補間で計算する"
+                        labels decision-D4, not-homomorphic, support-exploring
+
+                            context D4MachineForm
+                            uuid 928b8b63-b4fd-4c84-8e5f-1f9081a90f64
+                            summary "一般形: 実測曲線 t(θ)。崩れ: 2 点しか無いので線形で近似し、加減速で曲がる形は表せない"
+
+                            assumption D4MachinePlan
+                            uuid 7be6c24e-8056-44df-be51-fd64cfe8542f
+                            summary "証拠予定: 端点で実測値をそのまま返すことを単体テストで焼く 満期=PATH:src/domain/throughputEstimate.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 4f4d9553-c712-4b9e-abe7-a46624f2db96
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid bde4c39a-0791-4833-8944-d0d54a33d77e
+            summary "残しと崩れごとに論じる"
+
+                goal WhichRobotAndCameraWereMeasured
+                uuid 04acd711-7832-4639-b6fc-961a99306e03
+                summary "2 点の実測のロボットの種類とカメラ構成が未記入 — UR5e と違えば今は見積が出ない"
+                labels owner-decision, support-exploring
+
+                    assumption OwnerNamesTheMeasuredSetup
+                    uuid aecbc046-dc50-4468-9384-2bb1eaa12dd4
+                    summary "証拠予定: 当事者が実測のロボット機種 (可搬) とカメラ構成を答え、表の行の条件欄に書く 満期=GREP:docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md::当事者回答-実測の機種"
+
+                goal BelowNinetyDegreesIsUndecided
+                uuid 30d799ee-633f-434b-8cd9-7bfbafa2d3c9
+                summary "θ が 90° 未満で、数を出さないか「90° の値より速い」という下界を言うかが未決"
+                labels owner-decision, support-exploring
+
+                    assumption OwnerChoosesBelowNinety
+                    uuid 7628d9b1-bd5c-4652-a642-3bbe129220a6
+                    summary "証拠予定: 当事者が 2 案から選び、D4 の範囲外の扱いを確定する 満期=GREP:docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md::当事者回答-90度未満"
+
+                goal AzimuthIsAcceptedForJ1
+                uuid 79d27f12-c350-4f85-8872-1aa62fcfc740
+                summary "J1 の角度差を方位の差で代える近似を受け入れる"
+                labels from-D3, accepted-break, support-exploring
+
+                    assumption AzimuthErrorIsSmallForPalletizing
+                    uuid 519dbbc9-f53d-453e-ae3e-15ce364ac836
+                    summary "反証されうる仮説: 取る所と置く所の半径が近いパレタイズでは、肩のオフセットによるずれは差で打ち消し合う。反証の形: テンプレの姿勢で差が 5° を超える例。そのときは FK・IK の J1 で計算する 満期=PATH:src/domain/throughputEstimate.test.js"
+
+                goal TwoPointLinearIsAccepted
+                uuid 704bb3d5-96c7-4a9d-ba41-dc8e4644675d
+                summary "実測 2 点の間を線形で補間する近似を受け入れる"
+                labels from-D4, accepted-break, support-exploring
+
+                    assumption LinearIsInsideTheBandBetweenTwoPoints
+                    uuid f7ed4dcf-fabe-4343-bba8-726a913d28fa
+                    summary "反証されうる仮説: 90° と 180° の間の時間は線形補間の幅に収まる。反証の形: 135° 前後の実測が補間の幅の外。そのときは行を足して区分線形にする 満期=GREP:docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md::実測行-135度"
