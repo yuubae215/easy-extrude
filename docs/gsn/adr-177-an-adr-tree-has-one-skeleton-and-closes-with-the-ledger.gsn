@@ -36,7 +36,7 @@ artifacts
 
                     solution StageACost
                     uuid 3b5b3f10-425b-47b5-8576-05a8620d4164
-                    summary "工数: 見積 1 commit (パッチ + 指摘 4 点 + 残しの対応) / 実績 @COST"
+                    summary "工数: 見積 1 commit (パッチ + 指摘 4 点 + 残しの対応) / 実績 2026-12-05 の 1 commit (15 ファイル +1569/−189)"
 
                     solution TwoTreesLintClean
                     uuid a78a54c8-f280-4056-a9d4-3e5d65076418
