@@ -1,0 +1,246 @@
+GOALS adr177_an_adr_tree_has_one_skeleton_and_closes_with_the_ledger
+
+goal EveryInvestmentReadsInOneOrderAndClosesWithTheLedger
+uuid a332554c-0db6-475b-ae04-79b4f1fc0704
+summary "ADR-177 は ROI の成立を支える: どの ADR の投資も同じ順で読め、残しは片付いた日に木から消える"
+state Approved
+labels schema-adr, adr-177, term-roi, change-governance
+artifacts
+- "docs/adr/ADR-177-an-adr-tree-has-one-skeleton-and-closes-with-the-ledger.md"
+
+    context NowEachTreeIsReadDifferentlyAndNeverCloses
+    uuid a06539b2-ec39-474f-bab3-b05e9357dd0f
+    summary "現状: 木ごとに戦略の文言と粒度が違い、決着した残し (ADR-157 の DEF-058・059) も木に残り続け、移していない木は数えられていなかった"
+
+    context AlsoShortensTheDeferralStall
+    uuid e04be922-2f4b-4254-83c9-ca342df725a2
+    summary "副次的な寄与: 決着した残しが木に残らないので、d (決着した設計が利用者まで届く率) の滞留の見え方が登録簿と食い違わない"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 089827ea-10f2-41a9-9096-5adad46347a4
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 5d0b3541-dff2-45a5-8c6d-79b32e010925
+        summary "結論まで安く速く着く: 当事者のパッチ 1 本に指摘と残しの対応を足して 1 commit"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 1d755063-81bc-456b-af50-752dae0f8cf1
+            summary "段ごとに論じる"
+
+                goal StageAPutsTwoTreesIntoTheSchema
+                uuid 43708ef4-ae63-4d2f-a3a8-b499ecee3d2d
+                summary "段 a で、型・lint・review を入れ、ADR-157 と ADR-172 の木が型のまま緑になることが分かる"
+                labels stage-a
+
+                    solution StageACost
+                    uuid 3b5b3f10-425b-47b5-8576-05a8620d4164
+                    summary "工数: 見積 1 commit (パッチ + 指摘 4 点 + 残しの対応) / 実績 2026-12-05 の 1 commit (15 ファイル +1569/−189)"
+
+                    solution TwoTreesLintClean
+                    uuid a78a54c8-f280-4056-a9d4-3e5d65076418
+                    summary "gsn_tool.py lint で ADR-157・172・177 の木が error 0・warning 0、pnpm test:gsn と test:gsn-debt が緑"
+                    artifacts
+                    - "docs/gsn/adr-157-interference-is-asked-per-motion-phase.gsn"
+                    - "docs/gsn/adr-172-a-response-says-each-fact-in-one-vocabulary.gsn"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 018061e1-c194-49b3-a5da-e28d0ea04d90
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid fc9ce24f-ddfb-427b-b417-57972a736ccd
+            summary "決定ごとに論じる"
+
+                goal D1OneSkeleton
+                uuid 76d07f67-7374-46eb-b284-eaaa87fe89e7
+                summary "ADR の木は確かめ方・一般性・折り合いの 3 本と、固定の戦略 5 つで書く"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 5b1d4843-b4b9-4e8c-abb6-80ca5fd9012f
+                    summary "一般形: 定型の帳票 (様式を固定し、読み手が欄の位置で読む)"
+
+                    justification D1Rejected
+                    uuid a13c430a-3321-4c81-894e-e7d604f5a968
+                    summary "却下: 書き手が分解の軸を選ぶ旧い形 — 木ごとに読み方を覚え直す"
+
+                    solution D1Evidence
+                    uuid f14567fe-b8d2-4ca5-b530-34742fe5d287
+                    summary "selftest: 固定の 5 つ以外の戦略は error (schema-adr: a strategy outside the fixed five is an error)"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+                goal D2GranularityFollowsReviewedSources
+                uuid f79ca83c-90d6-4cff-8213-718e47c0207b
+                summary "項・段・決定・残しは、既にレビューされた正本 (事業木・段・Decision 節・登録簿) と 1 対 1"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 9f1245dc-6f71-48eb-83dd-8e99d9853747
+                    summary "一般形: 外部キーによる参照整合性 (木は正本を参照し、自分では定義しない)"
+
+                    justification D2Rejected
+                    uuid 6b8e312e-f818-4762-b1a2-e7ff37db3e4b
+                    summary "却下: 書き手が粒度を選ぶ — 同じ ADR でも書き手ごとに goal の数が変わる"
+
+                    solution D2Evidence
+                    uuid f2384470-533b-47d6-a1f3-732ef5965d30
+                    summary "selftest: Decision 節の D2 が木に無いと error (decision goals must match the ADR's Decision section)。ADR-172 は番号の無い決定に D9 を振った"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+                    - "docs/adr/ADR-172-a-response-says-each-fact-in-one-vocabulary.md"
+
+                goal D3DeferralsMatchTheLedgerBothWays
+                uuid d4c046c8-759c-415a-ae2c-ffd97a7f7828
+                summary "開いている def-NNN の集合は、登録簿の行で ticket がこの ADR のものの集合に等しい"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 229405d4-61b7-4f8f-82d2-d9918a21ace4
+                    summary "一般形: 単一の源と双方向の参照整合性 (5NF)。崩れ: 対応は ticket で取り、所在がこの ADR でも ticket が別なら木に出ない"
+
+                    justification D3Rejected
+                    uuid 84fcc162-9c37-469f-a242-68dd6cf0d013
+                    summary "却下: ADR 本文の残し節を源にする (パッチ初版の規則 8) — 本文は動かず、決着しても木から消えない"
+
+                    solution D3Evidence
+                    uuid 48b8bfe7-8b71-49de-8459-2c2720ff1ef6
+                    summary "selftest: 決着した DEF-001 が木に残る形と、開いている DEF-003 が木に無い形の両方が error。ADR-157 は DEF-059 を消し DEF-058 を受け入れた崩れに移して緑"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+                    - "docs/DEFERRAL_LEDGER.md"
+
+                goal D4ThreeClosedTradeoffStates
+                uuid 0865de53-f47d-47ac-b869-9f04df1ad58a
+                summary "折り合いの goal は残し・判断待ち・受け入れた崩れのどれか 1 つで、残しと判断待ちが 0 個なら木は閉じている"
+                labels decision-D4
+
+                    context D4Form
+                    uuid d5a79fb2-9a2b-46b4-afc4-6bc969911fb4
+                    summary "一般形: 直和型 (タグ付きユニオン)。開閉は状態から導出し、別の欄に持たない"
+
+                    justification D4Rejected
+                    uuid 21a6bb18-7737-4332-bbee-589e0ce90128
+                    summary "却下: 決着済みも証拠つきで残す — 折り合いの欄が増えるだけで閉じない"
+
+                    solution D4Evidence
+                    uuid 90f58b64-580d-4e0e-8d7d-9db5287b6488
+                    summary "selftest: 状態を 2 つ持つ goal と、反証の形の無い accepted-break が error。review は 3 欄を空でも出す"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+                    - "docs/STATE_TRANSITIONS.md"
+
+                goal D5CostIsEstimateAndActual
+                uuid d8d43370-4b8a-4c56-ac24-0ea82eead7d9
+                summary "新しい木の段は見積の値を持ち、型より前の木だけが見積の欠落を宣言して通る"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 9ec2a529-0c88-4ebf-ba56-a9b9320912df
+                    summary "一般形: 予実管理 (見積と実績の対で差を読む)"
+
+                    justification D5Rejected
+                    uuid d3ccb902-66d7-4d28-a47a-acfb5dee6305
+                    summary "却下: 「工数:」の接頭辞だけを問う — 新しい木でも見積が記録なしのまま緑になる"
+
+                    solution D5Evidence
+                    uuid 00fc5223-a4f3-4c47-bf3b-acdf37983b60
+                    summary "selftest: 見積 記録なしは error、estimate-predates-schema を付けた木だけが通る"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+                goal D6MigrationIsCounted
+                uuid 95483c5c-1187-4ba8-a213-41a488e4fe57
+                summary "型に移っていない ADR の木の本数を ratchet で縛り、増えても減っても落とす"
+                labels decision-D6
+
+                    context D6Form
+                    uuid c608f4c5-d791-4975-8ee3-141f3274122a
+                    summary "一般形: ratchet (単調な移行を数で固定し、baseline を実測へ下げる)"
+
+                    justification D6Rejected
+                    uuid b9faf398-8826-4ccd-9a76-4066e63e20f3
+                    summary "却下: 触ったときに移すだけ — 移っていない木はノードを持たず、移し終える日が来ない"
+
+                    solution D6Evidence
+                    uuid 5f41b2fc-af61-4ea5-a11d-3de085aa7e03
+                    summary "pnpm test:gsn-debt G7 (未移行 79 本 = baseline)"
+                    artifacts
+                    - "scripts/check-gsn-debt.mjs"
+
+                goal D7FixedFanOutIsNotWarned
+                uuid 33f74aba-e17a-40f9-901d-cf9889b906d7
+                summary "固定の戦略の下に並ぶ数には、推奨の 2〜7 を当てない"
+                labels decision-D7
+
+                    context D7Form
+                    uuid 6d3e974c-c6bd-4128-9047-9706248d72f9
+                    summary "一般形: 正本が決める基数に、書き手向けの既定の範囲を当てない"
+
+                    justification D7Rejected
+                    uuid cd9f3c1d-2e20-4faa-882c-327fcd63c99d
+                    summary "却下: 一律に 2〜7 を警告する — 決定の多い ADR で毎回出て、警告が読まれなくなる"
+
+                    solution D7Evidence
+                    uuid 13e77329-662f-44ac-b672-7308965f0438
+                    summary "selftest: 決定 9 個の木で fans out が出ない。ADR-157 (論理 8) と ADR-172 (9) は warning 0"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+                goal D8OwnerReadsTheReview
+                uuid 0d10ca8c-17d8-4ffe-aaa6-284e3f394180
+                summary "当事者が読むのは review の固定の順の出力で、.gsn は機械と差分のための正本"
+                labels decision-D8
+
+                    context D8Form
+                    uuid 1d3a624d-f835-4b3f-b0f9-5c42489633bc
+                    summary "一般形: 正本と表示の分離 (表示は導出で、保存しない)"
+
+                    justification D8Rejected
+                    uuid f452c9a5-b22d-463e-8935-ce8ae0cfc439
+                    summary "却下: .gsn をそのまま読む — 字下げとノードの種類を読み解く手間が毎回掛かる"
+
+                    solution D8Evidence
+                    uuid bd69dbc4-0312-478e-a33b-553272ce5552
+                    summary "gsn_tool.py review を ADR-157・172 に当て、判断待ち → 現状 → 確かめ方 → 決定 → 折り合いの順で出ることを確認"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+        goal TheTradeoffsAreNamed
+        uuid c81435a4-e296-42c6-a32f-740e9820beb0
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid babd391d-3960-46c6-889d-478b74df058c
+            summary "残しと崩れごとに論じる"
+
+                goal SeventyNineTreesAreStillInTheOldShape
+                uuid 114196d7-3f84-4787-9733-7604a4e5370a
+                summary "型に移っていない 79 本の木は旧い形のまま — 触った木から移す"
+                labels def-083
+
+                    solution Def083IsCounted
+                    uuid 5534cadd-ddb4-4a8f-9da0-5df9b54d8dbd
+                    summary "DEFERRAL_LEDGER の DEF-083 と、本数を数える check-gsn-debt G7"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+                    - "scripts/check-gsn-debt.mjs"
+
+                goal TheTicketDecidesWhichTreeShowsADeferral
+                uuid 61d7964e-a978-472c-8186-faeae0c29f64
+                summary "残しは ticket の ADR の木にだけ出て、所在の ADR の木には出ない — 戻す費用は所在の列の照合"
+                labels from-D3, accepted-break
+
+                    solution TicketIsTheAttributionSource
+                    uuid e5ab1cdf-5bd2-4545-b3d1-28a1901ac3ee
+                    summary "ADR-154: 登録簿の 1 行ずつの帰属は ticket から導出する。2 つ目の帰属の源を作らない"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+
+                    assumption TheTicketIsWhereTheWorkIs
+                    uuid 0482f5a1-ba99-4d4f-8af3-5230035040c4
+                    summary "反証されうる仮説: 残しを片付ける判断は ticket の ADR で起き、当事者はそこで読む。反証の形: 所在の ADR を読んで、別の ADR に ticket された残しを見落とした例。そのときは所在の列でも照合する"

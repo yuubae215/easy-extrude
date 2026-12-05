@@ -878,6 +878,12 @@ labels meta-goal, term-profit
             artifacts
             - "docs/gsn/adr-153-every-investment-hangs-on-one-term-of-the-profit-formula.gsn"
 
+            solution Adr177Tree
+            uuid 7c1d4b0e-5f3a-4e6b-9d2c-8a1f0e3b6c47
+            summary "ADR-177 の論証木 (top goal EveryInvestmentReadsInOneOrderAndClosesWithTheLedger) を吊る。どの ADR の木も 1 つの型で書かれ、段ごとに見積と実績の工数を持ち、残しは登録簿と双方向に照合されて片付いた日に木から消える — ROI_i の分母 I_i が木ごとに同じ形で読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを名指しする"
+            artifacts
+            - "docs/gsn/adr-177-an-adr-tree-has-one-skeleton-and-closes-with-the-ledger.gsn"
+
         goal EveryTermIsMeasured
         uuid f3a0a25f-cae6-4c54-9a68-4c6543a752b9
         summary "式の各項 (N, p_reach, p_operate, d, q, C_miss, K, t_e, t_m, C_rework, C_support, C_run) が測られ、値と測定期間を持つ。測られていない項に吊った投資は、帰属は分かっても効果の大きさが分からない"

@@ -1,135 +1,366 @@
 GOALS adr157_interference_is_asked_per_motion_phase
 
-goal EveryPickPhaseIsJudgedOrSaysWhyNot
+goal NoCandidateThatHitsInAPhaseIsReturnedAsGraspable
 uuid 5fdb96e9-d994-47ee-8d3c-c8c9829c0250
-summary "候補の成立がピック動作の相ごとに問われ、判定していない相は「当たらない」ではなく理由つきの「判定していない」と応答が言う。干渉による棄却は最初に当たった相へ帰属し、求めたときだけ全相を最後まで評価した内訳 (相 × 部位 × 障害物) が、答えを変えずに返る"
+summary "ADR-157 は q を上げる: 動作のどこかの相で当たる候補を「取れる」と返さず、判定しない相はそう言う"
 state Approved
-labels adr-157, adr-145, adr-152, adr-120, grasp, interference, principle-31, principle-33, implemented, term-q, change-judgement-correctness
+labels schema-adr, computational, estimate-predates-schema, adr-157, term-q, change-judgement-correctness
 artifacts
 - "docs/adr/ADR-157-interference-is-asked-per-motion-phase.md"
 
-    context Adr157Scope
-    uuid 54b53896-4bf0-4828-9af5-d68173be60c3
-    summary "ADR-157 (Accepted 2026-09-30、同じ PR で実装): 動作相を 6 つの順序つきの列として名指し (D1)、相ごとの判定を evaluated{rejected} / unevaluated{reason} で応答に 6 行ちょうど載せ (D2)、棄却を最初に当たった相へ帰属させ (D3)、爪を閉じる相を掃引体積で厳密に判定し (D4)、引き上げを Solid の lift として宣言させ (D5)、全相分析を求めたときだけ返す (D6)。契約 v7 → v8 (D7)。理由の文はスマホ幅で折り返す (D8)"
-    artifacts
-    - "core/easy_extrude_core/engine/phases.py"
-    - "packages/grasp-contract/schema/grasp-search-response.schema.json"
+    context NowOnlyTheApproachWasJudged
+    uuid a92108d5-da26-4209-993c-c50d1edde851
+    summary "現状: 3 つのチェッカは進入の相しか見ず、事故の多い引き上げは一切判定されていなかった。判定していないことは応答に現れず、棄却数 1 つが相 × 部位 × 障害物を兼ねていた"
 
-    context RequirementCameFromTheOwner
-    uuid 5cc2a1ab-28b4-4238-8100-4306a7560f8c
-    summary "要件は当事者の言葉で出た: 「干渉の状態遷移は重要だと思う。あったらあったでどの状態で干渉したかも分析できる」。直前の要求「バックエンドの判定を 30fps で共有したい」は解の形だったので、判定の事実を 1 回で受け取り再生はクライアントが導出する形へ持ち上げた (再生そのものは DEF-059)"
+    context AlsoShortensTheBlindLoop
+    uuid 37f4dd3c-5068-414d-bb1a-a93e280222e5
+    summary "副次的な寄与: 棄却の相が見えるので L_blind (どの仕様を変えるかを探すループ) も縮む"
 
-    justification WhyNotOnlyAddTheLiftCheck
-    uuid 6553a235-9bb2-4b4e-9ead-9fea47e51320
-    summary "却下案 B (引き上げの判定だけを既存の干渉チェッカに足す) への反証: 版上げは要らないが棄却が増えた理由が 1 つの数のままで読めず、判定していない相も言えないまま。当事者の「どの状態で干渉したか分析できる」を満たさない"
+    strategy ByProbeGeneralityTradeoff
+    uuid c9650678-102b-4d37-9b17-f85788a5ef3e
+    summary "確かめ方・一般性・折り合いで論じる"
 
-    justification WhyAnalysisIsOnDemand
-    uuid aa0bcb65-7760-48d6-9c1d-6b0db549a241
-    summary "却下案 C (全相分析を常に行う) への反証: 全相を最後まで評価するので最悪で相の数倍の計算になり、編集中に何度も投げる通常の探索を遅くする理由が無い。求めたときだけにしても、答え (候補・ファネル) は同じであることをテストが焼いている"
+        goal ReachedTheAnswerCheaply
+        uuid 7dc6aac5-644b-454f-80cf-957f9bb22146
+        summary "結論まで安く速く着く: 段 G-8 を 1 PR で"
+        labels pillar-probe
 
-    justification WhyNoDefaultLift
-    uuid 900e2b17-8221-4090-b19f-66039df0570b
-    summary "却下案 (引き上げの既定値、例えば真上 50mm を置く) への反証: 既定で埋めると「誰も引き上げを宣言していない」と「判定して問題なかった」が同じ答えになる — ADR-157 が閉じる隙間そのもの (必須入力の欠落に既定値を与えない Yellow Card / 原則 #31)"
+            strategy ByStage
+            uuid 9722f7b5-2fd9-4379-b705-3a98c9342bea
+            summary "段ごとに論じる"
 
-    assumption RestingContactIsNotAMotionCollision
-    uuid e14bbb87-8b61-45f3-9d83-56efc262fc06
-    summary "反証されうる仮説: 対象が元々触れている床・隣のワークとの面一の静止接触は、引き上げが起こした干渉ではない。携行物を相対 1e-6 縮めて置き t = 0 を数えないことで表す。反証されうる形は、面一に密着して並ぶワークを持ち上げると摩擦で隣が連れ上がる現場。そのとき接触を当たりに戻すか、接触の許容を宣言にする"
+                goal StageG8AddsPhasesWithoutChangingTheApproach
+                uuid 01ffcfe0-61f6-4a1d-aabb-fa5eeb381fa8
+                summary "段 G-8 で、相ごとの判定と帰属が既存の進入の答えを変えずに入ることが分かる"
+                labels stage-g8
 
-    assumption SixSamplesAreEnoughForTheLift
-    uuid 75c14343-e8a5-4125-bfa3-ded5cc03510b
-    summary "反証されうる仮説: 引き上げの携行物・手を線分上 6 点で置けば、実務のトレーの壁 (鉛直) は見落とさない — 壁に沿って動く向きでは当たりが連続するため。反証されうる形は、刻みより薄い水平な障害物 (蓋・棚板) を斜めに抜ける引き上げ。そのとき刻みを距離から導出するか、掃引体積 (D4 と同じ手) にする"
+                    solution StageG8Cost
+                    uuid 76c0aee1-bfda-4b84-97be-643d17592a77
+                    summary "工数: 見積 記録なし (この型以前) / 実績 2026-09-30 の 1 コミット (60 ファイル +3029/−93)。論理と計算機を同じ PR で確かめた"
 
-    context BusinessTreeAttachPoint
-    uuid e750ca8a-9897-455b-beb1-7e44241ae8ee
-    summary "事業木へ接続済み (2026-09-30, ADR-153): profit-growth.gsn の goal VerdictsAreDecidedFactsNotProxies の下に solution Adr157Tree としてこの木を吊った。判定されない部分 (引き上げ・爪を閉じる) を減らし、判定していない部分を応答が言うことで q (判定が現実と一致する率) に寄与する。副次的に、棄却の相が見えることは L_blind (どの仕様を変えるかを探すループ) を縮める"
+                    solution ApproachIsUnchanged
+                    uuid 68a06af2-43d8-4667-b4e1-9f81a2023370
+                    summary "test_the_approach_phase_answers_like_the_composed_checkers (手の形あり・腕ありの 2 本)。既存の core テスト 260 件は変更なしで緑"
+                    artifacts
+                    - "core/tests/test_motion_phases.py"
 
-    strategy ByNamingThePhasesAndCountingWhatIsNotJudged
-    uuid 96b8ed7a-2f47-4388-81d7-cb826840e708
-    summary "動作を相の列として名指し、相ごとに判定するか理由を返すかをリクエストの宣言だけで決め、判定していないセルの個数を宣言した表で数える。部位ごとの幾何は既存の唯一の実装を通し、分析は同じ計算を最後まで回すだけにする"
+        goal TheDesignMirrorsGeneralForms
+        uuid 31a3932a-0fac-4359-8ee5-14e9ed05e371
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
 
-        goal EveryPhaseHasARowAndAnUnjudgedOneSaysWhy
-        uuid 98de927a-6be9-4371-9a5f-82b95cf94de3
-        summary "応答は 6 相すべてに行を持ち、判定しなかった相は閉じた語彙の理由を持って数を持たない。評価した相の数の和は rejectedByInterference に等しい"
-        labels support-verified
+            strategy ByLogicAndMachine
+            uuid dba65e3f-1797-4375-a5ac-75da4093d1ea
+            summary "論理と計算機に分けて論じる"
 
-            solution PhaseRowsAreExecuted
-            uuid 4942f4fb-ce08-435f-97c2-5eae3ebbf658
-            summary "core/tests/test_motion_phases.py の test_every_phase_has_a_row_and_undeclared_ones_say_why / test_close_needs_the_hand_shape_and_the_box_to_be_judged と各 fixture の _attribution_holds。スタブ側は mocks/graspStub/conformance.test.js の ADR-157 2 件 (6 行・恒等式・core と同じ宣言の規則)。スキーマ側は server/test/grasp.contract.test.js と packages/grasp-contract/test/contract.test.mjs (未評価の行に数を載せると落ちる / 行が 5 つだと落ちる)"
-            artifacts
-            - "core/tests/test_motion_phases.py"
-            - "mocks/graspStub/conformance.test.js"
-            - "server/test/grasp.contract.test.js"
-            - "packages/grasp-contract/test/contract.test.mjs"
+                goal LogicWhatIsJudged
+                uuid c2692495-609c-44d4-94c8-75309ad84005
+                summary "論理: 何を判定するか"
+                labels layer-logic
 
-        goal ALiftIntoAnObstacleIsRejectedOnlyWhenDeclared
-        uuid 74c342a9-33b9-4823-b769-21ac170743ba
-        summary "引き上げの先に障害物がある候補は、引き上げを宣言したときだけ引き上げ相で棄却され、未宣言では理由つきで判定されない。同じ場面でも向きが違えば通り、床との静止接触は当たりにならない"
-        labels support-verified
+                    strategy ByDecisionLogic
+                    uuid 774a034b-0a22-4611-ab74-9ebd1d8fa2d0
+                    summary "決定ごとに論じる"
 
-            solution LiftFixturesAreExecuted
-            uuid 91ce0deb-b512-45bb-89c8-87a4c28969e9
-            summary "test_a_lift_into_an_overhang_is_rejected_only_when_the_lift_is_declared (未宣言 18 通過 → worldUp で 18 件すべて lift 相で棄却 → reverseApproach で 18 通過) / test_resting_contact_with_the_floor_is_not_a_lift_collision / test_a_malformed_lift_is_a_declaration_error_not_a_default。フロント: src/domain/targetLift.test.js (未宣言はワイヤに乗らない・壊れた宣言は理由つきで止まる・mm → m)、src/controller/GraspController.test.js (lift がリクエストに乗る / 壊れた lift は送らずに止まる)。実機: cell_robotics に棚と lift を足してスマホ幅で操作し、全相分析が「持ったワーク × 棚 — 9」を返すのを確認 (2026-09-30)"
-            artifacts
-            - "core/tests/test_motion_phases.py"
-            - "src/domain/targetLift.test.js"
-            - "src/controller/GraspController.test.js"
+                        goal D1PhasesAreAnOrderedSequence
+                        uuid 3a715576-0f89-45c0-888e-97fe55a6d341
+                        summary "ピック動作は 6 相の順序つきの列で、相 × 部位の被覆は宣言された表が唯一の源"
+                        labels decision-D1
 
-        goal ClosingFingersAreJudgedAlongTheirSweep
-        uuid 5e9df62e-66d8-444f-a9d5-89eb1bb9133a
-        summary "平行ジョーの爪が開いた位置から閉じた位置まで通る体積が障害物を通る候補は、爪を閉じる相で棄却される。仕切りが遠ければ通る"
-        labels support-verified
+                            context D1Form
+                            uuid 8b823a65-7cd2-4105-80d5-eaca8bbbcad6
+                            summary "一般形: 分岐の無い逐次フロー (BPMN のシーケンス) と、相 × 部位の全域関数としての被覆表 (未宣言は throw)"
 
-            solution CloseFixtureIsExecuted
-            uuid 602f15dd-cc4c-4c0c-a56e-1f2f047d0b5f
-            summary "test_closing_fingers_that_sweep_through_a_divider_are_rejected_at_close — 開いた爪は仕切りに触れず (approach 0)、閉じる途中で通る (close = rejectedByInterference > 0)。負の対照で仕切りを遠ざけると通過が出る"
-            artifacts
-            - "core/tests/test_motion_phases.py"
+                            justification D1Rejected
+                            uuid d4683767-a6dd-4069-bcda-30355980f1ed
+                            summary "却下: 案 B — 引き上げの判定だけを既存チェッカに足し、相に名前を付けない。棄却が増えた理由が 1 つの数のまま読めない"
 
-        goal TheAnalysisNamesWhereAndNeverChangesTheAnswer
-        uuid 742365dc-4274-4770-ab22-c223d17b8439
-        summary "全相分析は相 × 部位 × 障害物の当たりを返し、候補・順位・ファネル・相の内訳は求めなかったときと同一。フロントでは探索とは別のスロットで走り、探索をやり直すと結果は捨てられず stale と表示され、スタブ・未接続では理由つきで提示されない"
-        labels support-verified
+                            solution D1Evidence
+                            uuid ceb7279c-1784-49f7-8456-79639ff07401
+                            summary "test_the_coverage_table_declares_every_phase_and_part / test_the_held_body_moves_only_from_lift_on (携行物の基数 0 → 1 が close → lift)"
+                            artifacts
+                            - "core/tests/test_motion_phases.py"
+                            - "core/easy_extrude_core/engine/phases.py"
 
-            solution AnalysisIsExecuted
-            uuid 3db71ce6-8b73-4b04-9865-8434015e1dee
-            summary "core: test_the_analysis_never_changes_the_answer (2 場面 × 2 モードで candidates と diagnostics が一致) / test_the_analysis_names_the_phase_the_part_and_the_obstacle (close で仕切り、同じ候補が lift で棚 — 通常の探索からは見えない 2 つ目の事実) / HTTP 往復がスキーマに準拠。front: GraspController.test.js (別スロット・探索は触られない・走行中に探索をやり直せる・結果は分析した探索に結びついたまま / スタブと未接続は理由つきで拒否 / 分析を返さない応答は失敗)、GraspPhaseMath.test.js (鮮度は同一性から導出・語の表はスキーマの語彙を覆う)"
-            artifacts
-            - "core/tests/test_motion_phases.py"
-            - "src/controller/GraspController.test.js"
-            - "src/view/GraspPhaseMath.test.js"
+                        goal D2AVerdictHasThreeValues
+                        uuid 855b045d-3785-49e8-94eb-0f260b902bfc
+                        summary "相の判定は clear・collides・unevaluated の 3 値で、応答は 6 相すべてに行を持ち、未判定の行は数を持たない"
+                        labels decision-D2
 
-        goal TheApproachPhaseIsTheSameJudgementAsBefore
-        uuid 859699ff-5342-45ad-abed-e6f75902e1fc
-        summary "進入相の判定は、ADR-145 / ADR-152 D5 の合成チェッカ (TCP の線分 + 腕 + 手の形) と候補ごとに同じ答えを返す — 幾何の源は部位ごとに 1 つのまま"
-        labels support-verified
+                            context D2Form
+                            uuid f7566184-a8dd-4f5e-baa8-3d85fbc799ce
+                            summary "一般形: 直和型 (タグ付きユニオン)。「判定していない」を「当たらない」と別の値にする"
 
-            solution EquivalenceIsExecuted
-            uuid f928f3ac-e3df-41cd-b06d-7b36b244c51b
-            summary "test_the_approach_phase_answers_like_the_composed_checkers (手の形あり、2 開口) / test_the_approach_phase_answers_like_the_composed_checkers_with_the_arm (single-arm-pedestal-cell テンプレの解析解 IK、当たる候補と当たらない候補の両方で一致)。既存の core テスト 260 件は変更なしで緑 (チェッカは同じ部位ごとの実装へ委譲)"
-            artifacts
-            - "core/tests/test_motion_phases.py"
-            - "core/easy_extrude_core/engine/feasibility.py"
+                            justification D2Rejected
+                            uuid 34675044-a781-4bcf-888a-6aeaae31c160
+                            summary "却下: 未判定の相を棄却 0 件として返す — 0 と評価不能が同じ数に見える (ADR-120)"
 
-        goal UnjudgedCellsAreCountedNotRemembered
-        uuid 9df55596-1efb-414a-a11b-f731224b2fb0
-        summary "相 × 部位の被覆は宣言された表が唯一の源で、未宣言の相・部位は throw し、判定していないセルの個数は ratchet が超えても下回っても落とす"
-        labels support-verified
+                            solution D2Evidence
+                            uuid c63db805-854a-4a3d-94dd-ca918b5b75b9
+                            summary "test_every_phase_has_a_row_and_undeclared_ones_say_why、契約テスト (未評価の行に数を載せると落ちる / 行が 5 つだと落ちる)"
+                            artifacts
+                            - "core/tests/test_motion_phases.py"
+                            - "packages/grasp-contract/test/contract.test.mjs"
 
-            solution CoverageCensusIsExecuted
-            uuid ea578ff4-86c6-46c5-93ee-824ae4fa810d
-            summary "test_the_coverage_table_declares_every_phase_and_part / test_unevaluated_cells_are_counted_exactly (UNEVALUATED_CELLS = 11、MEASURED_ONLY_CELLS = 1) / test_the_held_body_moves_only_from_lift_on (携行物の基数 0 → 1 が close → lift)。11 個は DEF-057 が受ける。lift × arm (旧 DEF-058) は 2026-10-15 に ADR-158 PR1 で測るだけ (measuredOnly) と決まった"
-            artifacts
-            - "core/tests/test_motion_phases.py"
-            - "docs/DEFERRAL_LEDGER.md"
+                        goal D3ARejectionBelongsToTheFirstPhaseHit
+                        uuid 674d4a77-fd2a-48cc-b0c3-c2a34f8c98aa
+                        summary "棄却は最初に当たった相へ帰属し、評価した相の棄却数の和は rejectedByInterference に等しい"
+                        labels decision-D3
 
-        goal AReasonFitsOnAPhone
-        uuid 26e95b03-ca7b-4981-b3cb-4f475db969d2
-        summary "阻止理由・エラー文はスマホ幅で画面からはみ出さず、全文が折り返して読める"
-        labels support-verified
+                            context D3Form
+                            uuid 813d9d5c-2f17-4301-95aa-bae22d1a91b7
+                            summary "一般形: 最初に当たった相による候補集合の分割と、その上の総和保存"
 
-            solution ToastWrapIsMeasured
-            uuid 06fa719e-aa77-4b8a-8282-0fb28354280d
-            summary "e2e/mobile-reach.spec.js の reasons fit on a phone — 最狭の対応幅で長い阻止理由のトーストを出し、bounding box が左右 16px の余白の内側に収まり、高さが折り返しを示すことを測る。修正前の UIShell.jsx (nowrap + translateX(-50%)) に戻すと左端が -255px になって落ちることを確認した (2026-09-30)。パネル内の理由文は根の overflow-wrap の継承で折り返す (390px 幅の実機スクリーンショットで確認)"
-            artifacts
-            - "e2e/mobile-reach.spec.js"
-            - "src/components/UIShell.jsx"
+                            justification D3Rejected
+                            uuid 2dc366ae-9eeb-4d1a-ba3c-e68354adfb28
+                            summary "却下: 相ごとに独立に数える — 1 候補が複数の相で数えられ、和が全体に戻らない (非排他の数は D6 の分析が持つ)"
+
+                            solution D3Evidence
+                            uuid db53a394-a215-46f6-8e02-72ab8e212906
+                            summary "test_motion_phases.py の各 fixture の _attribution_holds、スタブの準拠テストの恒等式"
+                            artifacts
+                            - "core/tests/test_motion_phases.py"
+                            - "mocks/graspStub/conformance.test.js"
+
+                        goal D4ClosingIsJudgedOnItsSweep
+                        uuid 4dcab96c-4b5f-4352-aad3-2d11e6ce4022
+                        summary "爪を閉じる相は、開いた位置から閉じた位置までの掃引体積が障害物と交わるかで判定する"
+                        labels decision-D4
+
+                            context D4Form
+                            uuid e75f013b-b320-4634-832b-f9ac2dc5ebc7
+                            summary "一般形: 並進する箱の掃引体積は 1 つの箱 (箱と線分のミンコフスキー和)"
+
+                            justification D4Rejected
+                            uuid db3e931e-de05-45ca-9a07-d4b73e6ce456
+                            summary "却下: 爪の位置を刻んで置く — 刻みより薄い仕切りをすり抜ける"
+
+                            solution D4Evidence
+                            uuid 738161a7-c9c1-4d24-aec8-133b6c3d414d
+                            summary "test_closing_fingers_that_sweep_through_a_divider_are_rejected_at_close (仕切りを遠ざける負の対照つき)"
+                            artifacts
+                            - "core/tests/test_motion_phases.py"
+
+                        goal D5ALiftIsDeclared
+                        uuid 8bb7bc6d-9047-43fe-9727-f275c4f77ace
+                        summary "引き上げは宣言された方向と距離で判定し、未宣言なら理由つきで判定しない"
+                        labels decision-D5
+
+                            context D5Form
+                            uuid be7dfe71-2f12-478b-80c0-484f5ed82a56
+                            summary "一般形: 必須入力の欠落に既定値を与えない (未定義を明示的な値として扱う部分関数)"
+
+                            justification D5Rejected
+                            uuid 723a9163-1f29-47ff-bb06-bd4060eeb7b2
+                            summary "却下: 既定の真上 50mm で埋める — 未宣言と「判定して問題なかった」が同じ答えになる"
+
+                            solution D5Evidence
+                            uuid 970d876e-2641-45e9-bf42-7fe8e6e72e0e
+                            summary "test_a_lift_into_an_overhang_is_rejected_only_when_the_lift_is_declared / test_a_malformed_lift_is_a_declaration_error_not_a_default、targetLift.test.js"
+                            artifacts
+                            - "core/tests/test_motion_phases.py"
+                            - "src/domain/targetLift.test.js"
+
+                        goal D6TheAnalysisNeverChangesTheAnswer
+                        uuid f41f9b6b-11c5-418e-8a07-958e6232996b
+                        summary "全相分析は求めたときだけ返り、候補・順位・漏斗は求めなかったときと同一"
+                        labels decision-D6
+
+                            context D6Form
+                            uuid 5903c6ae-a31c-41f2-9dbe-dda2f3c7eec0
+                            summary "一般形: 副作用の無い問い合わせ (観測は答えを変えない — コマンドとクエリの分離)"
+
+                            justification D6Rejected
+                            uuid fdc9d2ef-7207-426f-84f4-ebdb1ed90cd8
+                            summary "却下: 案 C — 常に全相を評価する。編集中に何度も投げる探索を遅くする理由が無い"
+
+                            solution D6Evidence
+                            uuid 6abf29bf-8221-4e16-861f-a95131b5ad6c
+                            summary "test_the_analysis_never_changes_the_answer (2 場面 × 2 モード)、GraspController.test.js (別スロット・探索に触れない・stale 表示)、GraspPhaseMath.test.js (鮮度は同一性から導出・語の表がスキーマの語彙を覆う)"
+                            artifacts
+                            - "core/tests/test_motion_phases.py"
+                            - "src/controller/GraspController.test.js"
+                            - "src/view/GraspPhaseMath.test.js"
+                            - "packages/grasp-contract/schema/grasp-search-response.schema.json"
+
+                        goal D7TheContractIsBumped
+                        uuid 94ac1202-37bf-44ac-a0f2-df8f22562a12
+                        summary "応答の閉じた層に必須欄を足すので、契約を v7 から v8 に版上げする"
+                        labels decision-D7
+
+                            context D7Form
+                            uuid 8b22fe31-7964-4b70-ab7a-10c40f442a93
+                            summary "一般形: 後方互換でない変更は版を上げる (セマンティックバージョニング)"
+
+                            justification D7Rejected
+                            uuid ffa89fce-665e-42e7-9bf0-715836446b06
+                            summary "却下: 欄を optional にして版上げを避ける — 欄の省略が「判定していない」の言い方になる (ADR-135 と同じ選択)"
+
+                            solution D7Evidence
+                            uuid 9da9fec6-54ac-437a-94a9-9a2b9fe8b7ff
+                            summary "server/test/grasp.contract.test.js と packages/grasp-contract/test/contract.test.mjs"
+                            artifacts
+                            - "server/test/grasp.contract.test.js"
+                            - "packages/grasp-contract/test/contract.test.mjs"
+
+                        goal D8AReasonIsNeverCut
+                        uuid 59909ed8-627a-4bd2-97e2-344ce501fbef
+                        summary "阻止理由・エラー文は省略せず折り返し、スマホ幅でも全文が読める"
+                        labels decision-D8
+
+                            context D8Form
+                            uuid cbbfd72a-c49d-4c38-b9c7-75bc13e3595b
+                            summary "一般形: 情報を切り詰めない表示 (幅に応じた折り返し)"
+
+                            justification D8Rejected
+                            uuid a89b3a64-744a-4aac-a32b-2117e81d69d4
+                            summary "却下: 省略記号で切る — 理由は全文が読めて初めて理由である"
+
+                            solution D8Evidence
+                            uuid 14fc3f90-957e-4beb-9d47-19ec9418374c
+                            summary "e2e/mobile-reach.spec.js の reasons fit on a phone (修正前に戻すと左端が -255px で落ちる)"
+                            artifacts
+                            - "e2e/mobile-reach.spec.js"
+
+                goal MachineHowItIsComputed
+                uuid c46aeeb1-69e1-42f4-83f9-754911ab6cad
+                summary "計算機: どう計算するか"
+                labels layer-machine
+
+                    strategy ByDecisionMachine
+                    uuid 8205cbd7-2365-4f39-8e4c-8f2c5db9605c
+                    summary "決定ごとに論じる"
+
+                        goal D1ArmIsJudgedAtTheEndOfApproach
+                        uuid 3c2339e0-b65e-4f80-b63b-327d5a6c446f
+                        summary "進入相の腕は把持姿勢の代表解 1 点だけで判定し、被覆表に atEndOnly と宣言する"
+                        labels decision-D1, not-homomorphic
+
+                            context D1MachineForm
+                            uuid 861bbaf1-4313-4442-8f09-13e3d10d3c50
+                            summary "一般形: 経路に沿った連続的な干渉判定。崩れ: 腕は進入の終点 1 点だけで判定し、途中の姿勢は判定に使わない"
+
+                            solution D1MachineEvidence
+                            uuid 3b59a56b-f55d-48c3-b4c1-e3eff536a41e
+                            summary "phases.py の PHASE_COVERAGE (approach × arm = atEndOnly) と test_unevaluated_cells_are_counted_exactly"
+                            artifacts
+                            - "core/easy_extrude_core/engine/phases.py"
+                            - "core/tests/test_motion_phases.py"
+
+                        goal D3AttributionIsShortCircuited
+                        uuid fb68e200-9607-4b6b-a3b9-9e1708c9724c
+                        summary "帰属は相の順の短絡評価で計算し、進入相は既存の合成チェッカと候補ごとに同じ答えを返す"
+                        labels decision-D3
+
+                            context D3MachineForm
+                            uuid 3e590e13-5e9b-4701-a46e-572359586eca
+                            summary "一般形: 論理積を左から評価する短絡評価。論理の「最初に当たった相」をそのまま計算する"
+
+                            solution D3MachineEvidence
+                            uuid 1f245d70-95d8-4e1c-b8d5-9f5df767b7a8
+                            summary "test_the_approach_phase_answers_like_the_composed_checkers / ..._with_the_arm"
+                            artifacts
+                            - "core/tests/test_motion_phases.py"
+
+                        goal D4TheSweepIsOneClosedFormBox
+                        uuid c1c1c852-7168-400f-b592-78a996ce7707
+                        summary "爪の掃引を閉形式で 1 つの OBB にし、障害物の形ごとの交差判定にそのまま渡す"
+                        labels decision-D4
+
+                            context D4MachineForm
+                            uuid 4ccc7ac6-7678-46de-b143-1a9d3040e290
+                            summary "一般形: 掃引体積を閉形式で表し、形ごとの閉形式の交差判定に渡す。離散化しないので論理を保つ"
+
+                            solution D4MachineEvidence
+                            uuid f550bb15-717a-46bf-8975-8f3c7f3e5ff5
+                            summary "feasibility.py の boxes_obstacle_hits (手の形 vs 障害物の唯一の実装) と閉じる相の fixture"
+                            artifacts
+                            - "core/easy_extrude_core/engine/feasibility.py"
+                            - "core/tests/test_motion_phases.py"
+
+                        goal D5TheLiftIsSampledAtSixPoints
+                        uuid 5da6514c-aec7-49bf-9e3f-2c9c632422ed
+                        summary "引き上げの手と携行物は t ∈ (0, 1] の 6 点に置き、携行物は相対 1e-6 縮めて面一の接触を外す"
+                        labels decision-D5, not-homomorphic
+
+                            context D5MachineForm
+                            uuid f3e5d8fb-d6f0-48b4-9ff0-552b492f7df2
+                            summary "一般形: 掃引体積での連続衝突判定 (CCD)。崩れ: 6 点の離散判定なので刻みより薄い水平な障害物をすり抜けうる。面一の静止接触は許容で外す"
+
+                            solution D5MachineEvidence
+                            uuid bde0a532-55c9-4979-9aca-6976e2bd2529
+                            summary "phases.py の HELD_REST_CONTACT_REL と test_resting_contact_with_the_floor_is_not_a_lift_collision"
+                            artifacts
+                            - "core/easy_extrude_core/engine/phases.py"
+                            - "core/tests/test_motion_phases.py"
+
+                        goal D6TheAnalysisRunsTheSameJudgementToTheEnd
+                        uuid 3dab45d3-ce48-485d-872b-7b5263f78a7d
+                        summary "全相分析は同じ判定を短絡せずに最後まで回すだけで、計算は最悪で相の数倍になる"
+                        labels decision-D6
+
+                            context D6MachineForm
+                            uuid b38fd181-06e4-439c-b48f-3ccf4463343d
+                            summary "一般形: 同じ評価関数の評価戦略だけを変える (短絡評価 → 全評価)。論理を保つ"
+
+                            solution D6MachineEvidence
+                            uuid 0110716d-6beb-45be-96b0-1a08cba407fe
+                            summary "test_the_analysis_never_changes_the_answer / test_the_analysis_names_the_phase_the_part_and_the_obstacle"
+                            artifacts
+                            - "core/tests/test_motion_phases.py"
+
+        goal TheTradeoffsAreNamed
+        uuid 178de5cc-5511-4e6a-bc42-6eea349dd494
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 3e197b74-92dd-4d62-8e46-3705e915a305
+            summary "残しと崩れごとに論じる"
+
+                goal ThreePhasesAwaitAPlannedPath
+                uuid 7fcce2f8-15ae-4ab8-87d2-17ef24ef3bc0
+                summary "transit・transport・place の 3 相は経路が未決のため理由つきで未判定 — 解くには軌道計画が要る"
+                labels def-057
+
+                    solution Def057IsCounted
+                    uuid f2e4cb96-06eb-448c-980e-a757969ae6cc
+                    summary "DEFERRAL_LEDGER の DEF-057 と、未判定セル 11 個を数える test_unevaluated_cells_are_counted_exactly"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+                    - "core/tests/test_motion_phases.py"
+
+                goal TheArmOnThePathIsMeasuredNotJudged
+                uuid 49e8b01a-9072-4d80-8431-f30c2ca5c091
+                summary "進入中・引き上げ中の腕は全相分析で測るだけで、判定は終点 1 点のまま — 戻す費用は経路に沿った腕の判定"
+                labels from-D1, accepted-break
+
+                    solution Def058Settled
+                    uuid 3d76ed18-6c03-4edd-93ae-d59a79fa0890
+                    summary "ADR-158 PR1: 経路の各点で IK を解き直して腕を測る。測定であって判定ではない (当事者合意)"
+                    artifacts
+                    - "docs/adr/ADR-158-a-replay-draws-the-judged-samples-and-derives-the-frames-between.md"
+
+                    assumption TheEndpointArmIsEnough
+                    uuid cae23e15-a87e-4185-9723-b4686d5a8a25
+                    summary "反証されうる仮説: 腕が当たる候補は終点の姿勢でも当たる。反証の形: 全相分析が進入・引き上げの途中だけで腕の当たりを報告する候補。そのときは測定を判定に上げる"
+
+                goal TheLiftCanMissAThinLid
+                uuid 4e9826e7-a66c-4f21-9654-f26affca6dbc
+                summary "引き上げの 6 点の離散判定は薄い水平な障害物を見落としうる — 戻す費用は掃引体積への置き換え"
+                labels def-084, from-D5
+
+                    solution LiftCostIsAccepted
+                    uuid 264152d9-9da7-4f44-aff5-69e9fbe82b0b
+                    summary "DEFERRAL_LEDGER の DEF-084 (満期は 6 点の配置が phases.py から消えたとき)。ADR-157 Consequences の受け入れるコストにも記載"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+                    - "docs/adr/ADR-157-interference-is-asked-per-motion-phase.md"
+
+                    assumption SixSamplesAreEnoughForTheLift
+                    uuid 25457483-59db-4c1f-902b-e7d304615c3d
+                    summary "反証されうる仮説: 実務のトレーの壁は鉛直なので 6 点で見落とさない。反証の形: 刻みより薄い蓋・棚板を斜めに抜ける引き上げ。そのときは D4 と同じ掃引体積にする"
+
+                    assumption RestingContactIsNotAMotionCollision
+                    uuid 20a91b3c-fb21-4acc-b324-ac70dd42f6ea
+                    summary "反証されうる仮説: 面一の静止接触は引き上げが起こした干渉ではない。反証の形: 密着したワークが摩擦で連れ上がる現場。そのときは接触の許容を宣言にする"

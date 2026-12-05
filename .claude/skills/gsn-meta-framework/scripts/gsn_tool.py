@@ -312,7 +312,10 @@ def lint(m, path=None):
             goal_kids = [c for c in n.children if c.ntype == "goal"]
             if not goal_kids:
                 m.warnings.append(f"{where}: strategy has no sub-goals")
-            elif not (2 <= len(goal_kids) <= 7):
+            # A fixed strategy's fan-out is set by its source (the ADR's stages, decisions,
+            # open deferrals), not chosen by the writer — warning on it would only teach
+            # readers to skip warnings.
+            elif n.summary not in FIXED_STRATEGIES and not (2 <= len(goal_kids) <= 7):
                 m.warnings.append(f"{where}: strategy fans out to {len(goal_kids)} goals (recommended 2–7)")
         if n.ntype == "goal":
             check_goal_support(m, n)
@@ -325,10 +328,235 @@ def lint(m, path=None):
     if len(root_goals) > 1:
         m.warnings.append(f"{len(root_goals)} top-level goals; single-rooted trees are easier to review")
 
+    check_schema(m, root)
+
     d = depth(m)
     if d and not (3 <= d <= 5):
         m.warnings.append(f"goal-tree depth is {d} goal level(s) (recommended 3–5)")
     return m
+
+
+
+# --------------------------------------------------------------------------
+# schema-adr — the fixed skeleton of an ADR tree (references/adr-tree-schema.md).
+# Only trees whose top goal carries `schema-adr` are checked, so old trees migrate
+# when they are touched. Granularity is tied to reviewed sources: the profit term,
+# the ADR's stages, its Decision section and its 残し section.
+# --------------------------------------------------------------------------
+
+S_ROOT = "確かめ方・一般性・折り合いで論じる"
+S_STAGE = "段ごとに論じる"
+S_DECISION = "決定ごとに論じる"
+S_SPLIT = "論理と計算機に分けて論じる"
+S_TRADEOFF = "残しと崩れごとに論じる"
+FIXED_STRATEGIES = {S_ROOT, S_STAGE, S_DECISION, S_SPLIT, S_TRADEOFF}
+PILLARS = ("pillar-probe", "pillar-general", "pillar-tradeoff")
+GOAL_SUMMARY_MAX = 100
+DECISION_RE = re.compile(r"^\s*(?:[-*]\s*\*\*|#{2,4}\s*)D(\d+)\b")
+LEDGER = "docs/DEFERRAL_LEDGER.md"
+# A trade-off goal is in exactly one of three states (ADR-177 D3):
+#   def-NNN         open — the ledger has the row, ticketed to this ADR
+#   accepted-break  closed — the generality stays given up; an assumption says what reopens it
+#   owner-decision  waiting — the owner has not chosen between the two above
+TRADEOFF_STATES = ("def-", "accepted-break", "owner-decision")
+ESTIMATE_RE = re.compile(r"見積\s*(?!記録なし)\S")
+
+
+def adr_decisions(path):
+    """{'Dn', ...} numbered in the ADR's Decision section."""
+    decisions, section = set(), ""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("## "):
+                section = line[3:].strip()
+                continue
+            if section.startswith("Decision"):
+                mm = DECISION_RE.match(line)
+                if mm:
+                    decisions.add(f"D{mm.group(1)}")
+    return decisions
+
+
+def open_deferrals(root, adr_number):
+    """{'NNN', ...}: ledger rows still open and ticketed to this ADR, or None without a ledger.
+
+    The ledger, not the ADR's 残し section, is the source: the ADR body is written once,
+    while the ledger deletes a row the day it is settled (DEFERRAL_LEDGER 更新規則). Reading
+    the frozen section kept settled deferrals in the tree forever.
+    """
+    path = os.path.join(root, LEDGER)
+    if not os.path.isfile(path):
+        return None
+    rows = set()
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            line = raw.strip()
+            if not line.startswith("| DEF-"):
+                continue
+            cells = [c.strip() for c in line.split("|")]
+            if len(cells) > 4 and cells[4] == f"ADR-{adr_number}":
+                rows.add(cells[1][len("DEF-"):])
+    return rows
+
+
+def _label(n, prefix):
+    return [l for l in n.labels if l.startswith(prefix)]
+
+
+def _goals_under(n, strategy_text, m, where):
+    """The goals under n's single strategy, after checking its wording."""
+    strats = [c for c in n.children if c.ntype == "strategy"]
+    if len(strats) != 1 or strats[0].summary != strategy_text:
+        got = " / ".join(s.summary for s in strats) or "(none)"
+        m.errors.append(f"{where}: needs exactly one strategy '{strategy_text}' (got: {got})")
+        return [c for s in strats for c in s.children if c.ntype == "goal"]
+    return [c for c in strats[0].children if c.ntype == "goal"]
+
+
+def _decision_goals(goals, m, where, need_rejection):
+    found = {}
+    for g in goals:
+        ids = [l[len("decision-"):] for l in _label(g, "decision-")]
+        gw = f"line {g.line} ({g.ident})"
+        if len(ids) != 1:
+            m.errors.append(f"{gw}: a decision goal carries exactly one 'decision-Dn' label")
+            continue
+        found[ids[0]] = g
+        forms = [c for c in g.children if c.ntype == "context" and c.summary.startswith("一般形:")]
+        if not forms:
+            m.errors.append(f"{gw}: needs a context starting '一般形:' (the general design it mirrors)")
+        if "not-homomorphic" in g.labels and not any("崩れ:" in c.summary for c in forms):
+            m.errors.append(f"{gw}: labelled not-homomorphic but its 一般形 context names no '崩れ:'")
+        if need_rejection and not any(
+            c.ntype == "justification" and c.summary.startswith("却下:") for c in g.children
+        ):
+            m.errors.append(f"{gw}: needs a justification starting '却下:' (the option given up)")
+    return found
+
+
+def check_schema(m, root):
+    top = [r for r in m.roots if r.ntype == "goal"]
+    if not top or "schema-adr" not in top[0].labels:
+        return
+    g0 = top[0]
+    w0 = f"line {g0.line} ({g0.ident})"
+    terms = _label(g0, "term-")
+    if len(terms) != 1:
+        m.errors.append(f"{w0}: schema-adr top goal carries exactly one term-* label (got {len(terms)})")
+    adrs = [p for _, p in g0.artifacts if re.search(r"docs/adr/ADR-\d+.*\.md$", p)]
+    decisions_in_adr, open_defs = None, None
+    if not adrs:
+        m.errors.append(f"{w0}: schema-adr top goal lists its ADR (docs/adr/ADR-*.md) under artifacts")
+    else:
+        if os.path.isfile(os.path.join(root, adrs[0])):
+            decisions_in_adr = adr_decisions(os.path.join(root, adrs[0]))
+        open_defs = open_deferrals(root, re.search(r"ADR-(\d+)", adrs[0]).group(1))
+        if open_defs is None:
+            m.errors.append(f"{w0}: {LEDGER} not found — open deferrals cannot be matched")
+    legacy_estimate = "estimate-predates-schema" in g0.labels
+
+    for n in m.nodes:
+        if n.ntype == "strategy" and n.summary not in FIXED_STRATEGIES:
+            m.errors.append(f"line {n.line} ({n.ident}): strategy wording is not one of the fixed five")
+        if n.ntype == "goal" and len(n.summary) > GOAL_SUMMARY_MAX:
+            m.errors.append(
+                f"line {n.line} ({n.ident}): goal summary is {len(n.summary)} chars "
+                f"(max {GOAL_SUMMARY_MAX}; one claim, no history)"
+            )
+
+    pillars = _goals_under(g0, S_ROOT, m, w0)
+    by_role = {}
+    for p in pillars:
+        roles = [l for l in p.labels if l in PILLARS]
+        if len(roles) == 1:
+            by_role[roles[0]] = p
+    if sorted(by_role) != sorted(PILLARS) or len(pillars) != 3:
+        m.errors.append(f"{w0}: needs exactly three goals labelled {', '.join(PILLARS)}")
+        return
+
+    # G1 — stages, each with its cost
+    probe = by_role["pillar-probe"]
+    stages = _goals_under(probe, S_STAGE, m, f"line {probe.line} ({probe.ident})")
+    if not stages:
+        m.errors.append(f"line {probe.line} ({probe.ident}): needs at least one stage-* goal")
+    for s in stages:
+        if not _label(s, "stage-"):
+            m.errors.append(f"line {s.line} ({s.ident}): a goal under pillar-probe carries a stage-* label")
+        costs = [c.summary for c in s.children if c.ntype in ("solution", "context") and c.summary.startswith("工数:")]
+        if not costs:
+            m.errors.append(f"line {s.line} ({s.ident}): needs a solution or context starting '工数:'")
+        elif not legacy_estimate and not any(ESTIMATE_RE.search(t) for t in costs):
+            m.errors.append(
+                f"line {s.line} ({s.ident}): '工数:' needs an estimate ('見積 …', not '記録なし') — "
+                "only trees moved from before the schema may carry estimate-predates-schema"
+            )
+
+    # G2 — decisions (flat, or split into logic and machine)
+    gen = by_role["pillar-general"]
+    gw = f"line {gen.line} ({gen.ident})"
+    computational = "computational" in g0.labels
+    if computational:
+        layers = _goals_under(gen, S_SPLIT, m, gw)
+        logic = [g for g in layers if "layer-logic" in g.labels]
+        machine = [g for g in layers if "layer-machine" in g.labels]
+        if len(logic) != 1 or len(machine) != 1 or len(layers) != 2:
+            m.errors.append(f"{gw}: computational trees split into one layer-logic and one layer-machine goal")
+            return
+        lg, mg = logic[0], machine[0]
+        decided = _decision_goals(_goals_under(lg, S_DECISION, m, f"line {lg.line} ({lg.ident})"), m, gw, True)
+        refined = _decision_goals(_goals_under(mg, S_DECISION, m, f"line {mg.line} ({mg.ident})"), m, gw, False)
+        for d, g in refined.items():
+            if d not in decided:
+                m.errors.append(f"line {g.line} ({g.ident}): machine goal {d} refines no logic goal of the same decision")
+        everything = list(decided.items()) + list(refined.items())
+    else:
+        decided = _decision_goals(_goals_under(gen, S_DECISION, m, gw), m, gw, True)
+        everything = list(decided.items())
+    if decisions_in_adr is not None and set(decided) != decisions_in_adr:
+        missing = sorted(decisions_in_adr - set(decided), key=lambda x: int(x[1:]))
+        extra = sorted(set(decided) - decisions_in_adr, key=lambda x: int(x[1:]))
+        m.errors.append(
+            f"{gw}: decision goals must match the ADR's Decision section 1:1 "
+            f"(missing {missing or '-'}, not in ADR {extra or '-'})"
+        )
+
+    # G3 — open deferrals match the ledger both ways; every break has a closed state
+    trade = by_role["pillar-tradeoff"]
+    tw = f"line {trade.line} ({trade.ident})"
+    tgoals = _goals_under(trade, S_TRADEOFF, m, tw)
+    tlabels = {l for g in tgoals for l in g.labels}
+    breaks = {d for d, g in everything if "not-homomorphic" in g.labels}
+    for g in tgoals:
+        gw = f"line {g.line} ({g.ident})"
+        defs, froms = _label(g, "def-"), _label(g, "from-D")
+        states = [s for s in TRADEOFF_STATES if (_label(g, s) if s.endswith("-") else s in g.labels)]
+        if len(states) != 1 or len(defs) > 1 or len(froms) > 1:
+            m.errors.append(
+                f"{gw}: a trade-off goal is in exactly one state — def-NNN (open), "
+                "accepted-break (closed) or owner-decision (waiting)"
+            )
+            continue
+        if "accepted-break" in g.labels:
+            if not froms:
+                m.errors.append(f"{gw}: accepted-break names the break it accepts (from-Dn)")
+            if not any(c.ntype == "assumption" for c in g.children):
+                m.errors.append(f"{gw}: accepted-break needs an assumption saying what would reopen it")
+        for f in froms:
+            if f[len("from-"):] not in breaks:
+                m.errors.append(f"{gw}: {f} names a decision that is not labelled not-homomorphic")
+        if defs and open_defs is not None and defs[0][len("def-"):] not in open_defs:
+            m.errors.append(
+                f"{gw}: DEF-{defs[0][len('def-'):]} is not an open ledger row ticketed to this ADR — "
+                "settled: remove the goal (git and the ADR keep the history), or relabel it "
+                "accepted-break if the break stays"
+            )
+    for d in sorted(breaks, key=lambda x: int(x[1:])):
+        if f"from-{d}" not in tlabels:
+            m.errors.append(f"{tw}: break in {d} has no trade-off goal labelled from-{d}")
+    if open_defs is not None:
+        for num in sorted(open_defs):
+            if f"def-{num}" not in tlabels:
+                m.errors.append(f"{tw}: DEF-{num} is open in the ledger (ticket = this ADR) but has no def-{num} goal")
 
 
 def depth(m):
@@ -351,6 +579,100 @@ def cmd_lint(args):
         if m.errors:
             worst = 1
     return worst
+
+
+
+def _dnum(g):
+    ids = _label(g, "decision-D")
+    return int(ids[0][len("decision-D"):]) if ids else 0
+
+
+def _kid(g, ntype, prefix):
+    return [c.summary for c in g.children if c.ntype == ntype and c.summary.startswith(prefix)]
+
+
+def _goals_of(n):
+    return [c for s in n.children if s.ntype == "strategy" for c in s.children if c.ntype == "goal"]
+
+
+def cmd_review(args):
+    """Render a schema-adr tree in the fixed reading order for the owner."""
+    m = lint(parse(args.file), args.file)
+    top = [r for r in m.roots if r.ntype == "goal"]
+    if not top or "schema-adr" not in top[0].labels:
+        print(f"{args.file}: not a schema-adr tree (see references/adr-tree-schema.md)")
+        return 1
+    g0 = top[0]
+    out = [f"# {g0.summary}", ""]
+    pil = {l: p for p in _goals_of(g0) for l in p.labels if l in PILLARS}
+    trade = _goals_of(pil["pillar-tradeoff"]) if "pillar-tradeoff" in pil else []
+    open_ = [t for t in trade if _label(t, "def-")]
+    waiting_t = [t for t in trade if "owner-decision" in t.labels]
+    accepted = [t for t in trade if "accepted-break" in t.labels]
+    closed = "閉じている" if not open_ and not waiting_t else f"残し {len(open_)} · 判断待ち {len(waiting_t)}"
+    out.append(
+        f"項 `{', '.join(_label(g0, 'term-'))}` · 変更 `{', '.join(_label(g0, 'change-'))}` · "
+        f"state {g0.state or '-'} · {closed}"
+    )
+    if m.errors:
+        out.append(f"\n> lint が {len(m.errors)} 件の型違反を報告している — `gsn_tool.py lint` で確認すること")
+    waiting = [n for n in m.nodes if "owner-decision" in n.labels]
+    out += ["", "## 判断待ち"]
+    out += [f"- {n.summary}" for n in waiting] or ["- なし"]
+    now = _kid(g0, "context", "現状:")
+    if now:
+        out += ["", "## 現状"] + [f"- {t[len('現状:'):].strip()}" for t in now]
+    if "pillar-probe" in pil:
+        out += ["", "## 確かめ方 — 結論までの投資"]
+        for s in _goals_of(pil["pillar-probe"]):
+            out.append(f"- **{s.summary}**")
+            out += [f"  - {t}" for t in _kid(s, "solution", "工数:") + _kid(s, "context", "工数:")]
+
+    def decision_lines(goals, heading):
+        lines = [heading] if heading else []
+        for g in sorted(goals, key=_dnum):
+            mark = " ⚠ 崩れ" if "not-homomorphic" in g.labels else ""
+            lines.append(f"- **D{_dnum(g)}**{mark} — {g.summary}")
+            lines += [f"  - {t}" for t in _kid(g, "context", "一般形:")]
+            lines += [f"  - {t}" for t in _kid(g, "justification", "却下:")]
+        return lines
+
+    if "pillar-general" in pil:
+        out += ["", "## 一般性 — 決定と一般形"]
+        layers = _goals_of(pil["pillar-general"])
+        logic = [l for l in layers if "layer-logic" in l.labels]
+        machine = [l for l in layers if "layer-machine" in l.labels]
+        if logic and machine:
+            out += decision_lines(_goals_of(logic[0]), "### 論理 — 何を計算するか")
+            out += [""] + decision_lines(_goals_of(machine[0]), "### 計算機 — どう計算するか")
+        else:
+            out += decision_lines(layers, None)
+
+    def tradeoff_lines(goals, heading):
+        lines = ["", heading]
+        for t in goals:
+            tags = ", ".join(_label(t, "def-") + _label(t, "from-D"))
+            lines.append(f"- **{t.summary}** ({tags})")
+            lines += [f"  - 仮説: {c.summary.removeprefix('反証されうる仮説:').strip()}" for c in t.children if c.ntype == "assumption"]
+        return lines + ([] if goals else ["- なし"])
+
+    if "pillar-tradeoff" in pil:
+        # Fixed slots: the three states always show, so an empty one reads as "none", not as missing.
+        out += ["", "## 折り合い — 捨てたものと戻す費用"]
+        out += tradeoff_lines(open_, "### 残し — 登録簿に行があり、満期で戻す")
+        out += tradeoff_lines(waiting_t, "### 判断待ち — 残しにするか受け入れるか")
+        out += tradeoff_lines(accepted, "### 受け入れた崩れ — 戻さない。仮説が反証されたら開け直す")
+        general = [c for c in pil["pillar-tradeoff"].children if c.ntype == "assumption"]
+        if general:
+            out += ["", "### 木全体の仮説"]
+            out += [f"- {c.summary.removeprefix('反証されうる仮説:').strip()}" for c in general]
+    text = "\n".join(out) + "\n"
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(text)
+    else:
+        print(text, end="")
+    return 0
 
 
 def cmd_uuid(args):
@@ -449,6 +771,11 @@ def _fixture(body):
         else:
             out.append(line)
     return "\n".join(out) + "\n"
+
+
+_SCHEMA_CLEAN = (
+    'GOALS t\ngoal Root\nuuid x\nsummary "ADR-900 は q を上げる"\nlabels schema-adr, term-q\nartifacts\n- "docs/adr/ADR-900-t.md"\n    strategy S0\n    uuid x\n    summary "確かめ方・一般性・折り合いで論じる"\n        goal P\n        uuid x\n        summary "結論まで安く速く着く"\n        labels pillar-probe\n            strategy S1\n            uuid x\n            summary "段ごとに論じる"\n                goal St\n                uuid x\n                summary "段 a で何かが分かる"\n                labels stage-a\n                    solution C\n                    uuid x\n                    summary "工数: 見積 1 コミット / 実績 1 コミット"\n        goal G\n        uuid x\n        summary "設計は一般的な形と準同型"\n        labels pillar-general\n            strategy S2\n            uuid x\n            summary "決定ごとに論じる"\n                goal Da\n                uuid x\n                summary "D1 の性質"\n                labels decision-D1, not-homomorphic\n                    context Fa\n                    uuid x\n                    summary "一般形: 直和型。崩れ: 片側だけ"\n                    justification Ja\n                    uuid x\n                    summary "却下: 別案"\n                    solution Ea\n                    uuid x\n                    summary "ran it"\n                goal Db\n                uuid x\n                summary "D2 の性質"\n                labels decision-D2\n                    context Fb\n                    uuid x\n                    summary "一般形: 分割"\n                    justification Jb\n                    uuid x\n                    summary "却下: 別案"\n                    solution Eb\n                    uuid x\n                    summary "ran it"\n        goal T\n        uuid x\n        summary "折り合いが名指しされている"\n        labels pillar-tradeoff\n            strategy S3\n            uuid x\n            summary "残しと崩れごとに論じる"\n                goal Tr\n                uuid x\n                summary "片側の語を残した"\n                labels def-001, from-D1\n                    solution Er\n                    uuid x\n                    summary "ledger"\n'
+)
 
 
 SELFTESTS = [
@@ -666,6 +993,61 @@ summary "root"
 """,
         {"clean": True, "warnings": ["no strategy naming the argument"]},
     ),
+    (
+        'schema-adr: a tree in the fixed skeleton is clean',
+        _SCHEMA_CLEAN,
+        {'clean': True},
+    ),
+    (
+        "schema-adr: decision goals must match the ADR's Decision section",
+        'GOALS t\ngoal Root\nuuid x\nsummary "ADR-900 は q を上げる"\nlabels schema-adr, term-q\nartifacts\n- "docs/adr/ADR-900-t.md"\n    strategy S0\n    uuid x\n    summary "確かめ方・一般性・折り合いで論じる"\n        goal P\n        uuid x\n        summary "結論まで安く速く着く"\n        labels pillar-probe\n            strategy S1\n            uuid x\n            summary "段ごとに論じる"\n                goal St\n                uuid x\n                summary "段 a で何かが分かる"\n                labels stage-a\n                    solution C\n                    uuid x\n                    summary "工数: 見積 1 コミット / 実績 1 コミット"\n        goal G\n        uuid x\n        summary "設計は一般的な形と準同型"\n        labels pillar-general\n            strategy S2\n            uuid x\n            summary "決定ごとに論じる"\n                goal Da\n                uuid x\n                summary "D1 の性質"\n                labels decision-D1, not-homomorphic\n                    context Fa\n                    uuid x\n                    summary "一般形: 直和型。崩れ: 片側だけ"\n                    justification Ja\n                    uuid x\n                    summary "却下: 別案"\n                    solution Ea\n                    uuid x\n                    summary "ran it"\n\n        goal T\n        uuid x\n        summary "折り合いが名指しされている"\n        labels pillar-tradeoff\n            strategy S3\n            uuid x\n            summary "残しと崩れごとに論じる"\n                goal Tr\n                uuid x\n                summary "片側の語を残した"\n                labels def-001, from-D1\n                    solution Er\n                    uuid x\n                    summary "ledger"\n',
+        {'errors': ["missing ['D2']"]},
+    ),
+    (
+        'schema-adr: a break needs a from-Dn trade-off goal',
+        'GOALS t\ngoal Root\nuuid x\nsummary "ADR-900 は q を上げる"\nlabels schema-adr, term-q\nartifacts\n- "docs/adr/ADR-900-t.md"\n    strategy S0\n    uuid x\n    summary "確かめ方・一般性・折り合いで論じる"\n        goal P\n        uuid x\n        summary "結論まで安く速く着く"\n        labels pillar-probe\n            strategy S1\n            uuid x\n            summary "段ごとに論じる"\n                goal St\n                uuid x\n                summary "段 a で何かが分かる"\n                labels stage-a\n                    solution C\n                    uuid x\n                    summary "工数: 見積 1 コミット / 実績 1 コミット"\n        goal G\n        uuid x\n        summary "設計は一般的な形と準同型"\n        labels pillar-general\n            strategy S2\n            uuid x\n            summary "決定ごとに論じる"\n                goal Da\n                uuid x\n                summary "D1 の性質"\n                labels decision-D1, not-homomorphic\n                    context Fa\n                    uuid x\n                    summary "一般形: 直和型。崩れ: 片側だけ"\n                    justification Ja\n                    uuid x\n                    summary "却下: 別案"\n                    solution Ea\n                    uuid x\n                    summary "ran it"\n                goal Db\n                uuid x\n                summary "D2 の性質"\n                labels decision-D2\n                    context Fb\n                    uuid x\n                    summary "一般形: 分割"\n                    justification Jb\n                    uuid x\n                    summary "却下: 別案"\n                    solution Eb\n                    uuid x\n                    summary "ran it"\n        goal T\n        uuid x\n        summary "折り合いが名指しされている"\n        labels pillar-tradeoff\n            strategy S3\n            uuid x\n            summary "残しと崩れごとに論じる"\n                goal Tr\n                uuid x\n                summary "片側の語を残した"\n                labels def-001, from-D9\n                    solution Er\n                    uuid x\n                    summary "ledger"\n',
+        {'errors': ['no trade-off goal labelled from-D1']},
+    ),
+    (
+        'schema-adr: a strategy outside the fixed five is an error',
+        'GOALS t\ngoal Root\nuuid x\nsummary "ADR-900 は q を上げる"\nlabels schema-adr, term-q\nartifacts\n- "docs/adr/ADR-900-t.md"\n    strategy S0\n    uuid x\n    summary "確かめ方・一般性・折り合いで論じる"\n        goal P\n        uuid x\n        summary "結論まで安く速く着く"\n        labels pillar-probe\n            strategy S1\n            uuid x\n            summary "段ごとに論じる"\n                goal St\n                uuid x\n                summary "段 a で何かが分かる"\n                labels stage-a\n                    solution C\n                    uuid x\n                    summary "工数: 見積 1 コミット / 実績 1 コミット"\n        goal G\n        uuid x\n        summary "設計は一般的な形と準同型"\n        labels pillar-general\n            strategy S2\n            uuid x\n            summary "性質ごとに論じる"\n                goal Da\n                uuid x\n                summary "D1 の性質"\n                labels decision-D1, not-homomorphic\n                    context Fa\n                    uuid x\n                    summary "一般形: 直和型。崩れ: 片側だけ"\n                    justification Ja\n                    uuid x\n                    summary "却下: 別案"\n                    solution Ea\n                    uuid x\n                    summary "ran it"\n                goal Db\n                uuid x\n                summary "D2 の性質"\n                labels decision-D2\n                    context Fb\n                    uuid x\n                    summary "一般形: 分割"\n                    justification Jb\n                    uuid x\n                    summary "却下: 別案"\n                    solution Eb\n                    uuid x\n                    summary "ran it"\n        goal T\n        uuid x\n        summary "折り合いが名指しされている"\n        labels pillar-tradeoff\n            strategy S3\n            uuid x\n            summary "残しと崩れごとに論じる"\n                goal Tr\n                uuid x\n                summary "片側の語を残した"\n                labels def-001, from-D1\n                    solution Er\n                    uuid x\n                    summary "ledger"\n',
+        {'errors': ['not one of the fixed five']},
+    ),
+    (
+        "schema-adr: a settled deferral leaves the tree, an open one must be in it",
+        _SCHEMA_CLEAN.replace("ADR-900-t.md", "ADR-901-t.md"),
+        {"errors": ["DEF-001 is not an open ledger row ticketed to this ADR",
+                    "DEF-003 is open in the ledger (ticket = this ADR) but has no def-003 goal"]},
+    ),
+    (
+        "schema-adr: a stage cost without an estimate fails unless the tree predates the schema",
+        _SCHEMA_CLEAN.replace("工数: 見積 1 コミット / 実績 1 コミット", "工数: 見積 記録なし / 実績 1 コミット"),
+        {"errors": ["needs an estimate"]},
+    ),
+    (
+        "schema-adr: a tree moved from before the schema may lack the estimate",
+        _SCHEMA_CLEAN.replace("工数: 見積 1 コミット / 実績 1 コミット", "工数: 見積 記録なし / 実績 1 コミット")
+        .replace("labels schema-adr, term-q", "labels schema-adr, estimate-predates-schema, term-q"),
+        {"clean": True},
+    ),
+    (
+        "schema-adr: an accepted break says what would reopen it",
+        _SCHEMA_CLEAN.replace("labels def-001, from-D1", "labels from-D1, accepted-break")
+        .replace("    goal Tr", "    goal Tr", 1),
+        {"errors": ["accepted-break needs an assumption", "DEF-001 is open in the ledger"]},
+    ),
+    (
+        "schema-adr: a trade-off goal holds one state only",
+        _SCHEMA_CLEAN.replace("labels def-001, from-D1", "labels def-001, from-D1, owner-decision"),
+        {"errors": ["exactly one state"]},
+    ),
+    (
+        "schema-adr: a fixed strategy's fan-out is set by its source, not warned on",
+        _SCHEMA_CLEAN.replace("        goal T\n", "".join(
+            f"                goal Dx{i}\n                uuid x\n                summary \"D{i} の性質\"\n"
+            f"                labels decision-D{i}\n" for i in range(3, 10)) + "        goal T\n"),
+        {"absent": ["fans out"]},
+    ),
 ]
 
 
@@ -675,6 +1057,14 @@ def cmd_selftest(args):
         os.mkdir(os.path.join(tmp, ".git"))  # makes tmp the repo root for artifact resolution
         with open(os.path.join(tmp, "evidence.txt"), "w", encoding="utf-8") as f:
             f.write("output\n")
+        os.makedirs(os.path.join(tmp, "docs", "adr"))
+        with open(os.path.join(tmp, "docs", "adr", "ADR-900-t.md"), "w", encoding="utf-8") as f:
+            f.write("# 900\n\n## Decision\n\n- **D1 — a.**\n- **D2 — b.**\n")
+        with open(os.path.join(tmp, "docs", "adr", "ADR-901-t.md"), "w", encoding="utf-8") as f:
+            f.write("# 901\n\n## Decision\n\n- **D1 — a.**\n- **D2 — b.**\n")
+        with open(os.path.join(tmp, "docs", "DEFERRAL_LEDGER.md"), "w", encoding="utf-8") as f:
+            f.write("| id | 所在 | 満期 | ticket | lane |\n|---|---|---|---|---|\n"
+                    "| DEF-001 | x | y | ADR-900 | app |\n| DEF-003 | x | y | ADR-901 | app |\n")
         for i, (name, body, expect) in enumerate(SELFTESTS):
             path = os.path.join(tmp, f"case{i}.gsn")
             with open(path, "w", encoding="utf-8") as f:
@@ -719,6 +1109,11 @@ def main():
     ps = sub.add_parser("stats", help="node counts, depth, fan-out, evidence debt (one or more files)")
     ps.add_argument("files", nargs="+")
     ps.set_defaults(func=cmd_stats)
+
+    pr = sub.add_parser("review", help="render a schema-adr tree in the owner's fixed reading order")
+    pr.add_argument("file")
+    pr.add_argument("-o", "--output", help="write to a markdown file instead of stdout")
+    pr.set_defaults(func=cmd_review)
 
     pt = sub.add_parser("selftest", help="run the linter against inline fixtures")
     pt.set_defaults(func=cmd_selftest)

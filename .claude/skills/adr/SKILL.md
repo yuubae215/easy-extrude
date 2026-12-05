@@ -44,8 +44,12 @@ ADR を新規に起こすときは、**同じ PR で `docs/gsn/<adr-slug>.gsn` �
 同じ顔で並ぶ(原則 #31 — 不在は検査対象のノードを持たない)。条件を書き手の自己申告に
 置くと、条件は満たされていても発動しない。
 
-- **top goal は ADR の Goal**(解ではなく性質)。却下案の理由は `justification`、
-  反証されうる前提は `assumption`、前提が崩れたら論拠ごと失効する運用実態は `context`。
+- **骨格は固定 (`schema-adr`)。** top goal は ADR が動かす利益の式の項、その下は確かめ方・一般性・
+  折り合いの 3 本で、段・決定・残しと 1 対 1。計算を含む ADR は一般性を論理と計算機に分ける。
+  正本は gsn-meta-framework の `references/adr-tree-schema.md`、検査は `gsn_tool.py lint` (ADR-177)。
+- **残しは登録簿と双方向に対応させる。** 木の `def-NNN` = 登録簿の行で ticket がこの ADR のもの。
+  登録簿の行を消す (決着させる) commit で、木の goal も消すか `accepted-break` に移す — lint がそこで落ちる。
+- **段の工数は見積と実績の対。** 起票時に見積を書く (`見積 記録なし` は新しい木では通らない)。
 - 支えの無い goal は `support-exploring`(証拠予定を名指しした `assumption` を 1 つ以上持つ)
   か `support-unexplored` を**宣言必須**。`pnpm test:gsn` が未宣言の 0 を落とす。
 - **事業木へは起票と同じ PR で吊る (ADR-153)。** `docs/gsn/profit-growth.gsn` の、この ADR が
