@@ -1,6 +1,6 @@
 # 177. ADR の木は 1 つの型で書き、残しは登録簿と双方向に対応させて閉じる
 
-- Status: Proposed
+- Status: Accepted (2026-12-05 — 当事者「ok。次回以降も同じ判断で運用」。実装は同じ PR)
 - Date: 2026-12-05
 - Deciders: yuubae215 (運用見直しの起案 — 型・lint・review のパッチ。「GSN と ADR を対応させとかないと、一生残しが出たままで閉じないと思う」), Claude (起票・指摘の反映・残しの対応の設計)
 - 状態台帳: 行を追加 — `docs/STATE_LEDGER.md` の「ADR の木の折り合い」(3 状態。状態機械は `docs/STATE_TRANSITIONS.md` §ADR の木の折り合い)

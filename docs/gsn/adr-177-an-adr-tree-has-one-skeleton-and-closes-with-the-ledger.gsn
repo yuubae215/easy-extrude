@@ -3,7 +3,7 @@ GOALS adr177_an_adr_tree_has_one_skeleton_and_closes_with_the_ledger
 goal EveryInvestmentReadsInOneOrderAndClosesWithTheLedger
 uuid a332554c-0db6-475b-ae04-79b4f1fc0704
 summary "ADR-177 は ROI の成立を支える: どの ADR の投資も同じ順で読め、残しは片付いた日に木から消える"
-state UnderReview
+state Approved
 labels schema-adr, adr-177, term-roi, change-governance
 artifacts
 - "docs/adr/ADR-177-an-adr-tree-has-one-skeleton-and-closes-with-the-ledger.md"
