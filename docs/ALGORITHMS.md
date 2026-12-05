@@ -1,7 +1,7 @@
 # Algorithms — いま実際に使っている計算と、その置き場所
 
 **この文書は「何をどう計算しているか」の索引である。**「なぜその設計か」は ADR、
-「どこに置いてよいか」の規則は `CLAUDE.md` §AI 向けガード (ADR-146 → ADR-175 の 2 軸) にあり、
+「どこに置いてよいか」の規則は `CLAUDE.md` §AI 向けガード (ADR-176 — 重さだけ) にあり、
 **ここには複製しない** (§1.1)。ここが答えるのは 1 つだけ:
 
 > ある量は**どの式で**、**どのファイルで**、**どちらのレイヤで**計算されているか。
@@ -40,7 +40,7 @@
 | 把持性 (平行ジョー) | 閉じ軸への射影幅 vs 開口。閉じ軸を宣言した仕様では対象 box の閉じ方向の厚み `2·Σ hᵢ·|aᵢ·x|` (ADR-152) | `core/…/engine/feasibility.py: NaiveParallelJawGraspChecker` | core のみ |
 | 深さのゲート | `depth − (toolLength − palm_z) > 0` なら把持性で棄却 (パームが面の下へ潜る) | `core/…/engine/feasibility.py: palm_depth_miss` | core のみ |
 | 把持性 (吸引) | カップ footprint 内の法線の揃い | `core/…/engine/feasibility.py: NaiveSuctionGraspChecker` | core のみ |
-| スコア | 正規化 objective の加重和 | `core/…/engine/scoring.py` + `objectives.py` | core (アイデア — 使うのがエンジン) |
+| スコア | 正規化 objective の加重和 | `core/…/engine/scoring.py` + `objectives.py` | core |
 | 吸着の保持 (`suction_hold`) | めくれ・すべりの静力学で利用率 u、物理の両端 (u = 1 → 0 点, u_best → 1 点) で正規化 (ADR-156) — §3.4 | `core/…/engine/objectives.py: suction_utilisation / suction_hold_score` | **core のみ (アイデア — ADR-156 D7)** |
 | 重心の世界座標 | 物体座標の宣言点を物体の姿勢で回して位置を足す。`assumedHomogeneous` は箱の中心 (ADR-121) | `src/domain/targetMass.js: centerOfMassWorld` | front (公知の閉形式・宣言の写像) |
 | 推薦 (propose) | embedding 類似度 | `core/recommendation/` | core (重い + propose-only のレーン — ADR-077) |
@@ -54,9 +54,9 @@
 **両方 (導出)** の行だけが `src/` に写しを持つ。その 3 行は ADR-146 D3 の条件
 (共有フィクスチャの準拠テスト) を満たしており、登録簿は
 `src/robotics/CrossLanguageDerivation.test.js` の `CROSS_LANGUAGE_DERIVATIONS`。
-スコアと推薦が `src/` に無いのは、いまそれを使うのが判定エンジンだから (アイデアは使う側に置く —
-ADR-175。かつての「アイデアは core/ のみ」= ADR-146 D1 は退役した)。画面で使うアイデアは `src/` に
-置いてよく、両側に要るなら上の導出の条件を満たす。
+スコアと推薦が `src/` に無いのは、判定エンジンの中で使っているから。置き場所は重さだけで決め、
+重いと実測でわかったものだけを `core/` へ移す (ADR-176)。新しい計算は `src/` で試してよく、
+両側に要るなら上の導出の条件を満たす。
 
 ---
 
@@ -131,7 +131,7 @@ UR5e: `d1=0.1625, a2=−0.425, a3=−0.3922, d4=0.1333, d5=0.0997, d6=0.0996`。
 - ワイヤの `reachSolution.joints` に載るのは**選ばれた解**。クライアントが自分で解くのは
   `reachSolution` が `undeclared` のとき (core/ が腕を解いていない = 次点探しも無い) だけなので、
   上の「同じ規則」は破れない。
-- 置き場所: `core/` (どの枝を選ぶかは判定の中のアイデアで、使うのがエンジン — ADR-175。フロントに写しを置かない — 写すなら導出として)。
+- 置き場所: `core/` (エンジンの探索の中の選択。フロントに写すなら導出として)。
 - 実測 (台座テンプレ): 干渉棄却 4 件は 4 件とも次点で通る (肩 −2.35 → −1.05 rad の枝)。
 
 ### 2.5 2 つの gauge と固定の取付け (ADR-147 → ADR-150 D5)
