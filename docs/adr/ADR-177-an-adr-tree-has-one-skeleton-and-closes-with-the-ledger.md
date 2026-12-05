@@ -135,7 +135,7 @@ top goal に `estimate-predates-schema` を付けて見積の欠落を宣言す�
 
 ## 残し
 
-- **型に移っていない 79 本の木を移す (DEF-083)。** 触った木から移し、G7 の baseline を同じ commit で下げる。
+- **型に移っていない 79 本の木を移す — 未着手 (DEF-083)。** 触った木から移し、G7 の baseline を同じ commit で下げる。
 
 ## Lens notes
 
