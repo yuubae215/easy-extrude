@@ -59,7 +59,7 @@ flowchart LR
 
 ## Options considered
 
-- **A (採用案): 応答 1 本を共有の型で作り直す (契約 v13)。** 下の D1〜D8。
+- **A (採用案): 応答 1 本を共有の型で作り直す (契約 v13)。** 下の D1〜D9。
   — tradeoff: フロントの消費者 (漏斗・ラダー・パネル・メーター・ゴースト) とスタブ・BFF の型・core の
   導出が全部動く。版上げは 1 回で済む。
 - **B: 今の型に最小限を足す** (仕様の行に段別の 5 つの数と導出の行だけ)。
@@ -98,7 +98,7 @@ flowchart LR
   `fallbackRisks: [{domain: 'vision' | 'path' | 'grasp' | 'all', level: 3..6, reason}]`。`reason` は
   閉じた列挙で、文言はフロントが列挙から引く (表示)。階梯の段の名前と費用の目安 (`LADDER`) は表示として
   フロントに残す。問うていない段からリスクは出さない。
-- **関節の配列**は `jointVector6` を 1 つ置き、`reachSolution` と再生の腕が参照する
+- **D9 — 関節の配列は 1 つの型。** `jointVector6` を 1 つ置き、`reachSolution` と再生の腕が参照する
   (`poseJointSpace` は機種を限らないので対象外)。
 
 ## Consequences

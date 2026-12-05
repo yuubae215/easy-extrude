@@ -1531,6 +1531,32 @@ flowchart LR
   同じ / 衝突 / 片方 none / 片方未宣言 / 判定できない (凹) の 5 つに読む (`zoneOverlaps`)。衝突の 2 枚だけ板が琥珀に灯る
   (書き手は `ZoneOwnershipController` ただ 1 つ — 原則 #4)。読みは画面の板から取る — 文書のレイアウトはドラッグに追従しない。
 
+## ADR の木の折り合い — 残し / 判断待ち / 受け入れた崩れ (ADR-177 D4)
+
+`schema-adr` の木の G3 (`pillar-tradeoff`) に並ぶ goal の状態。正本の型は
+`.claude/skills/gsn-meta-framework/references/adr-tree-schema.md`、検査は `gsn_tool.py lint` の `check_schema`。
+核 §1.4 の閾値 (3 状態) を跨いだので、ここへ起こした。残しの開閉の権威は登録簿 (`docs/DEFERRAL_LEDGER.md`) で、
+木の `def-NNN` はそれと照合される導出である (ADR-177 D3)。
+
+```mermaid
+stateDiagram-v2
+    [*] --> 判断待ち: 崩れを名指しした (from-Dn + owner-decision)
+    [*] --> 残し: 登録簿に行を足した (def-NNN)
+    判断待ち --> 残し: 当事者が戻すと決め、登録簿に行を足す
+    判断待ち --> 受け入れた崩れ: 当事者が戻さないと決め、反証の形を assumption に書く
+    残し --> [*]: 登録簿の行を消した (崩れでない残し — goal を消す)
+    残し --> 受け入れた崩れ: 登録簿の行を消したが崩れは残る (from-Dn のまま)
+    受け入れた崩れ --> 残し: 仮説が反証された — 登録簿に行を足して開け直す
+```
+
+- **guard (残し):** `def-NNN` の NNN が登録簿の開いている行で、ticket がこの ADR。
+- **guard (受け入れた崩れ):** `from-Dn` を持ち、Dn は `not-homomorphic` の決定。反証の形を書いた `assumption` を持つ。
+- **禁止:** 2 つの状態を同時に持つこと / 決着した (登録簿に無い) `def-NNN` が木に残ること /
+  開いている登録簿の行が木に無いこと / `from-Dn` の無い崩れ。どれも lint の error。
+- **発火 (原則 #32):** 「残し → 消える / 受け入れた崩れ」は登録簿の行を消す commit で起きる。その commit で lint が
+  落ちるので、木の直しは同じ commit に入る。木を開いて思い出す人を当てにしない。
+- **木の開閉は導出:** 残しも判断待ちも 0 個なら「閉じている」。`review` は見出しの行にそれを出し、3 欄は空でも「なし」を出す。
+
 ## Related ADRs
 
 - **ADR-002**: Two-step Sketch → Extrude workflow

@@ -1,62 +1,272 @@
 GOALS adr172_a_response_says_each_fact_in_one_vocabulary
 
-goal EachFactOnTheResponseHasOneNameAndOneWayToSayNotAsked
+goal TheResponseAloneSaysWhichSpecToChange
 uuid 8bd5e5bd-0a99-4207-8356-2a0c77c65557
-summary "把持探索の応答の利用者は、1 つの事実を 1 つの名前で読み、判定した結果の 0 と問うていないを型で見分け、足してよい数と足してはいけない数を型で見分けられる。仕様ごとの段別の内訳は候補全体を漏れなく分ける行の上に載り、どの手戻りが要りそうかはエンジンが決める"
+summary "ADR-172 は L_blind を縮める: 不合格のあと、どの仕様を変えるかを応答の型だけで読める"
 state UnderReview
-labels adr-172, adr-081, adr-152, adr-120, adr-157, principle-31, principle-33, principle-29, grasp, contract, term-l-blind, change-diagnosis
+labels schema-adr, estimate-predates-schema, adr-172, term-l-blind, change-diagnosis
 artifacts
 - "docs/adr/ADR-172-a-response-says-each-fact-in-one-vocabulary.md"
 
-    context Adr172Scope
-    uuid 4b7dcb28-c943-4e82-bc5b-8eddf76ae630
-    summary "ADR-172 (Accepted 2026-11-15): 把持探索の応答 1 本を共有の型で作り直した (契約 v13)。request 側の語を揃えるのは DEF-082 に残す"
+    context NowOneFactHasManyNames
+    uuid acf65f2f-685e-4d09-acdc-57b858335cef
+    summary "現状: v12 の応答は 1 つの段に 3〜4 個の名前を持ち、空虚な true と 0 が「問うていない」と区別できず、仕様が全滅した探索では生成 40 のうち 36 件がどの行にも入らなかった (2026-11-11 実測)"
 
-    context RequirementCameFromTheOwner
-    uuid df4b50b9-2eff-41b1-a6b0-ca5ec962f4d6
-    summary "当事者の言葉: 『Q4 は現在の型の意味の棚卸しと必要ならリファクタリングを前提に調査してからやりたい』→『全体の型を俎上に上げてからじゃなくていい?』→『(リスク表は) 移しても良いよ エンジンに移して繋ぎ直す?』→『b までやってほしいけど、それは残しにして、a まで』"
+    strategy ByProbeGeneralityTradeoff
+    uuid 3b7501b8-97e4-4052-987e-154ecc34d8e4
+    summary "確かめ方・一般性・折り合いで論じる"
 
-    justification MinimalAdditionWasRejected
-    uuid d0da34ce-65cf-45e5-a8b7-7a1827c96bd0
-    summary "却下: 仕様の行に段別の 5 つの数と導出の行だけを足す案は、0 と問うていないの混同・当たりの型の 4 重・列挙の書き写しを残し、次の欄でまた同じ欠陥を生む"
+        goal ReachedTheAnswerCheaply
+        uuid 4516d728-5a53-4ece-8f42-7db3c2ba1e47
+        summary "結論まで安く速く着く: 俯瞰の合意から 3 日、版上げ 1 回"
+        labels pillar-probe
 
-    strategy ByOneSharedTypePerFact
-    uuid 0eea734b-260e-4d78-98c2-4010e8b9e299
-    summary "段・相・最も惜しい差・障害物の当たり・関節の配列を $defs に 1 つずつ置いてすべての欄が参照し、判定の有無は閉じた kind で、排他かどうかは欄の名前 (rejected / touched) で言う"
+            strategy ByStage
+            uuid 2c0412f3-795f-49fb-bb21-d33b02b957b7
+            summary "段ごとに論じる"
 
-        goal NotAskedIsAKindNeverAZeroOrAVacuousTrue
-        uuid a5d57072-69a2-46d6-9c8f-9f8cce674435
-        summary "カメラ・ハンドを宣言していない段は notAsked {reason} で返り、entered も rejected も持たない。返す候補の 5 つの真偽値は消える"
-        labels support-verified
+                goal TheInventoryShowedOneShapeOfDefect
+                uuid 2aa65885-f6b5-4371-8392-fd48dadaa771
+                summary "棚卸しと俯瞰で、型 24 個の欠陥が 1 つの形にまとまることを当事者と共有できる"
+                labels stage-overview
 
-            solution NotAskedIsExecuted
-            uuid d4240beb-4583-4b88-a719-8b7992a9120c
-            summary "cd core && uv run pytest tests/test_stages.py (2026-11-15) — カメラもハンドも無い探索で 2 段が notAsked、数を持たない。契約パッケージは notAsked に数を付けた応答と v12 の 5 つの真偽値を拒む。スタブも同じ形 (pnpm test:stub 40 pass)"
-            artifacts
-            - "core/tests/test_stages.py"
-            - "packages/grasp-contract/test/contract.test.mjs"
-            - "mocks/graspStub/conformance.test.js"
+                    solution OverviewCost
+                    uuid 6d9bd075-400f-423d-afdd-ae8badac307a
+                    summary "工数: 見積 記録なし (この型以前) / 実績 2026-11-12 の起票 1 コミット (+189/−2)、俯瞰の 4 点は同日に合意"
+                    artifacts
+                    - "docs/adr/ADR-172-a-response-says-each-fact-in-one-vocabulary.md"
 
-        goal BySourceRowsPartitionTheWholeSearch
-        uuid 44ccbff4-93df-4970-ad76-c9fea9e49541
-        summary "出どころの行 (宣言した仕様ごと + 導出) の和が、生成・通過・段ごとの棄却のすべてで全体に一致する。仕様が全滅して導出へ戻った探索にも導出の行が在る (DEF-048 を閉じる)"
-        labels support-verified
+                    solution InventoryIsWritten
+                    uuid 340b9ff2-9831-4862-b2c7-701b1f476ee0
+                    summary "ADR-172 Context の棚卸し: 欠陥 5 つが「1 つの事実の言い方がばらばら」に帰着し、案 B (最小の追加) では 3 つが残ると読めた"
+                    artifacts
+                    - "docs/adr/ADR-172-a-response-says-each-fact-in-one-vocabulary.md"
 
-            solution PartitionIsExecuted
-            uuid fba2582c-dc79-44be-a203-5160d6c21ab8
-            summary "cd core && uv run pytest tests/test_stages.py (2026-11-15) — 仕様が全滅して導出へ戻った探索 (生成 40) で仕様の行 4 + 導出の行 36、通過・段ごとの棄却も行の和 = 全体。e2e のスタブのレーンで仕様ごとの行がどの段で落ちたかを言う (20 pass)"
-            artifacts
-            - "core/tests/test_stages.py"
-            - "e2e/grasp-stub.spec.js"
+                goal StageARebuiltTheResponse
+                uuid f33ae331-48a7-4408-8031-6f77c4eb485b
+                summary "段 a で応答 1 本を v13 に作り直し、行の和 = 全体が core とスタブの両側で成り立つと分かる"
+                labels stage-a
 
-        goal TheFallbackRiskIsDecidedByTheEngine
-        uuid c5b723df-52f6-49ee-be25-428f38b2ad02
-        summary "フォールバックのリスク (ドメイン・段・理由の列挙) は core が段の判定から決めてワイヤに載せ、フロントは列挙から文言を引いて表示するだけ。問うていない段からリスクは出ない"
-        labels support-verified
+                    solution StageACost
+                    uuid bab19e5e-25dc-465f-b6cd-9b249d3d8edd
+                    summary "工数: 見積 記録なし / 実績 2026-11-15 の 2 コミット (core・契約・BFF +1751/−758、フロント +802/−631)"
 
-            solution RiskIsDecidedByTheEngine
-            uuid d7ddaffa-96d9-4995-ba1a-9c97bcf8a302
-            summary "core/easy_extrude_core/engine/stages.py の fallback_risks と test_stages.py (全滅で L5、経路は 3 段の積、問うていないドメインからリスクは出ない)。src/view/GraspLadderMath.js から規則の表が消え、理由の語は契約の閉じた列挙をちょうど覆う (GraspLadderMath.test.js)"
-            artifacts
-            - "core/easy_extrude_core/engine/stages.py"
-            - "src/view/GraspLadderMath.test.js"
+                    solution StageASuitesPass
+                    uuid cee65d3b-b71d-419e-8080-f85512fb9602
+                    summary "pnpm test:core 355 passed / pnpm test:contract / pnpm test 2247 passed / pnpm test:stub 40 passed / e2e grasp-stub 20 passed (2026-11-15)"
+                    artifacts
+                    - "core/tests/test_stages.py"
+                    - "packages/grasp-contract/test/contract.test.mjs"
+                    - "mocks/graspStub/conformance.test.js"
+                    - "e2e/grasp-stub.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid e3921b86-8052-4e40-8526-7f7cdc225d16
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 2ea8973f-ce7e-404a-96c6-1b1fe529acf5
+            summary "決定ごとに論じる"
+
+                goal D1StageAndPhaseAreOneEnumEach
+                uuid 2cdcd8a9-853a-48ec-9925-ba2f81147baa
+                summary "段と相はそれぞれ 1 つの列挙で定義され、応答のすべての欄がそれを参照する"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 4ac507a3-aab9-4abe-8750-1ccd0621d9a0
+                    summary "一般形: 1 つの事実を 1 か所で定義する正規化 (JSON Schema の $defs と $ref)。崩れ: 応答の中だけで、request 側は別の語のまま"
+
+                    justification D1Rejected
+                    uuid f7df4eba-24b1-4404-8e52-592915c937e6
+                    summary "却下: 段ごとに欄の名前を持つ v12 の形 — 1 つの段に 3〜4 個の名前が付き、束ね方もフロントごとに違った"
+
+                    solution D1Evidence
+                    uuid d0e0063c-593e-4376-a89d-48750091cbe1
+                    summary "応答スキーマの $defs に stage と phase が 1 つずつ。v12 の欄を持つ応答は拒まれる (contract.test.mjs の v13 retired fields)"
+                    artifacts
+                    - "packages/grasp-contract/schema/grasp-search-response.schema.json"
+                    - "packages/grasp-contract/test/contract.test.mjs"
+
+                goal D2AStageVerdictIsAClosedKind
+                uuid 3b7fc1e2-d10f-40c7-bcdb-77947e43d1fa
+                summary "段の判定は judged か notAsked の閉じた kind で、notAsked は数を持たない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 80f433c2-7251-477e-96dd-eacbd2f4ad09
+                    summary "一般形: 直和型 (タグ付きユニオン)。「問うていない」を値 0 と別の型にする Option 型と同じ形"
+
+                    justification D2Rejected
+                    uuid 0e4ae610-ddd7-4be7-a1f1-e2e258c3e6a0
+                    summary "却下: 問うていない段を 0 や空虚な true で返す v12 の形 — 「カメラが無いのに seen 100%」の原因だった"
+
+                    solution D2Evidence
+                    uuid 5182561e-ad00-4158-aab6-4c2b0f4ca830
+                    summary "test_a_stage_nobody_asked_is_not_asked_and_carries_no_counts、contract.test.mjs の「a stage nobody asked carries no counts」"
+                    artifacts
+                    - "core/tests/test_stages.py"
+                    - "packages/grasp-contract/test/contract.test.mjs"
+
+                goal D3TheNearestMissSaysWhichFact
+                uuid 8b3f67d4-5afb-476a-b612-f8a1ebaa7460
+                summary "最も惜しい差は measured・unmeasurable・noRejection・noQuantity の閉じた kind で言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 398d21e1-d055-48d8-b64c-47956baeeef1
+                    summary "一般形: 直和型。null に「棄却が無い」と「量を持たない」の 2 つの意味を兼ねさせない"
+
+                    justification D3Rejected
+                    uuid 47ef4e25-166d-4eff-8e39-27ec0dbe5856
+                    summary "却下: null を兼用する v12 の形 — 違う事実が同じ値になる"
+
+                    solution D3Evidence
+                    uuid 1d8786a6-3172-4e2c-be51-03d9fa8af84a
+                    summary "test_the_nearest_miss_says_which_of_four_facts_it_is"
+                    artifacts
+                    - "core/tests/test_stages.py"
+
+                goal D4SourceRowsPartitionTheWhole
+                uuid 2a9a46c3-bf8a-44ad-8b79-32d3f01787b7
+                summary "出どころの行 (仕様ごと + 導出) は候補全体を分割し、行の和が全体に等しい"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 9efeac3e-126f-4c9b-bed5-638eb10b0ff0
+                    summary "一般形: 集合の分割と、その上の加法的な集計 (分割表の周辺和)"
+
+                    justification D4Rejected
+                    uuid 8d156c28-ff5c-4ad8-8b32-3db90f002e3f
+                    summary "却下: 案 B — 仕様の行に段別の数を足すだけでは、導出へ戻った 36 件がどの行にも入らない"
+
+                    solution D4Evidence
+                    uuid bbf05c85-8a63-4b41-aa66-096af69b317e
+                    summary "test_a_derived_fallback_gets_its_own_row_and_the_rows_add_up_to_the_whole / test_the_whole_is_the_sum_of_its_rows、契約の bySource のテスト、e2e のスタブのレーン"
+                    artifacts
+                    - "core/tests/test_stages.py"
+                    - "packages/grasp-contract/test/contract.test.mjs"
+                    - "e2e/grasp-stub.spec.js"
+
+                goal D5AlwaysTrueBooleansAreGone
+                uuid f2852c58-1bf0-48b0-87a1-4f687d05422f
+                summary "返す候補から、常に true になる段の真偽値 5 つを消す"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 8251caff-990e-407c-95b8-715524305fc6
+                    summary "一般形: 定数になる属性を持たない正規化 (情報量の無い欄を載せない)"
+
+                    justification D5Rejected
+                    uuid e452a784-e29b-42ee-b44a-fbc557f47eb8
+                    summary "却下: 真偽値を残す — 問うていなくても true で、ゴーストの線がそれを読んでいた"
+
+                    solution D5Evidence
+                    uuid fa490651-f541-44ad-a924-f25cde39cc14
+                    summary "contract.test.mjs の「the five stage booleans are retired from the score」"
+                    artifacts
+                    - "packages/grasp-contract/test/contract.test.mjs"
+
+                goal D6ObstacleHitsHaveOneType
+                uuid 506f3a28-899f-4847-8e43-fc4bee74ca30
+                summary "障害物の当たりは部位・障害物・候補数を持つ 1 つの型で数える"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 8aa578b3-8921-41c0-bbc0-4acb16439f90
+                    summary "一般形: D1 と同じ正規化 — 同じ事実に型を 1 つ"
+
+                    justification D6Rejected
+                    uuid 65c95cef-306b-4da1-a286-9ef744603599
+                    summary "却下: 型ごとに数え方を持つ v12 の形 — 当たりの型が 4 つ、部位の列挙も型ごとに違った"
+
+                    solution D6Evidence
+                    uuid 37320ef8-690d-4a8c-801f-9a273dec67fd
+                    summary "応答スキーマの $defs/obstacleTally を全欄が参照し、契約テストが形を検査する"
+                    artifacts
+                    - "packages/grasp-contract/schema/grasp-search-response.schema.json"
+                    - "packages/grasp-contract/test/contract.test.mjs"
+
+                goal D7TheFieldNameSaysWhetherCountsAdd
+                uuid b140df44-bc44-4352-b8b2-72d4b23f74b3
+                summary "足すと全体になる数は rejected、足してはいけない数は touched と欄の名前で分ける"
+                labels decision-D7
+
+                    context D7Form
+                    uuid e3ce0208-ffc3-4d68-9357-75d8a99cc3a7
+                    summary "一般形: 次元モデリングの加法的な指標と非加法的な指標の区別"
+
+                    justification D7Rejected
+                    uuid 2c250962-9eb4-4b8a-9070-f5bd1d4b1d25
+                    summary "却下: 排他かどうかを説明文にだけ書く v12 の形 — 型を読んでも足してよいか分からない"
+
+                    solution D7Evidence
+                    uuid 9d1cd736-c579-479c-8f55-8fd1dbbe3424
+                    summary "contract.test.mjs: 組をまたいで重なる数は touched で、rejected と書くと拒まれる"
+                    artifacts
+                    - "packages/grasp-contract/test/contract.test.mjs"
+
+                goal D8TheEngineDecidesTheFallbackRisk
+                uuid 2a3ded7c-3c98-4b31-a21c-3ddf058de9f0
+                summary "フォールバックのリスクは core が段の判定から決め、フロントは列挙から文言を引いて表示する"
+                labels decision-D8
+
+                    context D8Form
+                    uuid fda5ed47-81f7-4356-b08d-d408b0eee5b7
+                    summary "一般形: ドメインの判断はドメイン層に置き、表示層は写像だけにする (依存の向き)"
+
+                    justification D8Rejected
+                    uuid ac929dad-0dfe-460e-8332-48314ae7fc72
+                    summary "却下: RISK_RULES をフロントに残す — キュレーションされた判断知が表示層に住む (ADR-081 の配置)"
+
+                    solution D8Evidence
+                    uuid 82ed7075-a38d-4ffa-800c-174818fc0a23
+                    summary "engine/stages.py の fallback_risks と test_stages.py (全滅で L5、問うていないドメインからリスクは出ない)。GraspLadderMath.js から規則の表が消えた"
+                    artifacts
+                    - "core/easy_extrude_core/engine/stages.py"
+                    - "core/tests/test_stages.py"
+                    - "src/view/GraspLadderMath.test.js"
+
+                goal D9JointVectorsHaveOneType
+                uuid f0bb2dbc-99b9-4c8d-82a3-bb932a78b7fc
+                summary "関節の 6 つの配列は jointVector6 を 1 つ置き、到達解と再生の腕が参照する"
+                labels decision-D9
+
+                    context D9Form
+                    uuid cce235f5-5019-42a0-9972-7c1954f67e47
+                    summary "一般形: D1 と同じ正規化。機種を限らない poseJointSpace は別の事実なので対象外"
+
+                    justification D9Rejected
+                    uuid 00c7ec0a-6eb8-4d0d-9ced-152fa72896bf
+                    summary "却下: 3 か所に書き写す v12 の形 — 「ちょうど 6」の制約の有無が箇所ごとに違った"
+
+                    solution D9Evidence
+                    uuid aaba087a-4ac2-43b5-a7fc-e5ce12eeb986
+                    summary "応答スキーマの $defs/jointVector6 を reachSolution と再生の腕が参照する"
+                    artifacts
+                    - "packages/grasp-contract/schema/grasp-search-response.schema.json"
+
+        goal TheTradeoffsAreNamed
+        uuid 1249da05-b7b2-45f7-bb1a-d308787f98d1
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            assumption StubAndCoreAgree
+            uuid e69e0820-981e-43b0-a0a6-98726cd46ce3
+            summary "反証されうる仮説: スタブと core の一致は準拠テスト (同じ形・同じ恒等式) で担保できている。本物の core を立てる e2e は無い。反証の形: 本物の core で漏斗の数がスタブと食い違う"
+
+            strategy ByDeferralAndBreak
+            uuid c599520a-50fb-4181-b906-959d771d8b63
+            summary "残しと崩れごとに論じる"
+
+                goal RequestVocabularyIsLeftAsIs
+                uuid b16703fe-5636-4804-bfa1-73efa76b85f0
+                summary "request 側の語は応答と別のまま残した — 戻すには利用者の書くテンプレ・文書まで動く"
+                labels def-082, from-D1
+
+                    solution Def082IsLedgered
+                    uuid 47ecb0e9-f59d-4e1f-ac11-994eedd624be
+                    summary "DEFERRAL_LEDGER の DEF-082 (満期: request スキーマに $defs/phase が現れたとき)"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"

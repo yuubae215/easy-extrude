@@ -24,6 +24,8 @@ Classify intent. Do not ask which mode to use unless signals genuinely conflict 
 
 **Whenever the deliverable includes a `.gsn` file** (for the GSN Assurance VS Code extension), additionally read `references/dsl-output.md` and use `scripts/gsn_tool.py` (below) before delivering.
 
+**For a tree beside an ADR**, also read `references/adr-tree-schema.md`: the skeleton is fixed (`schema-adr`) and the linter enforces it. Render it for the owner with `gsn_tool.py review`.
+
 ## Choosing the output format
 
 | Output | When | Modes |
@@ -79,6 +81,7 @@ python scripts/gsn_tool.py uuid --count 12          # batch-generate UUIDs befor
 python scripts/gsn_tool.py lint model.gsn           # validate: indent, required fields, UUID uniqueness/format, depth, fan-out
 python scripts/gsn_tool.py mermaid model.gsn        # emit a Mermaid flowchart (add -o out.md to write a file)
 python scripts/gsn_tool.py stats model.gsn          # node counts, depth, ToBeDeveloped ratio (evidence debt)
+python scripts/gsn_tool.py review adr-tree.gsn      # schema-adr tree → the owner's fixed reading order (Markdown)
 ```
 
 ## Quality bar before finishing (all modes)

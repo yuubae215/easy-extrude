@@ -63,6 +63,10 @@
  *                   同時に書けば一致させられる。問えるのは「吊った場所」と「何を変えたか」が
  *                   食い違う形 — 2026-09-27 にカテゴリを当てた段階で 102 / 105 の 2 本が見つかった
  *                   (予定先どおりに吊ると、どちらも項と種類の両方で落ちる)。
+ *   G7 MIGRATION  — 型 `schema-adr` (ADR-177) に移っていない ADR の木の個数を ratchet で縛る。
+ *                   「旧い木は触ったときに移す」は移っていない木にノードを与えないので、
+ *                   数えなければ移し終わる日が来ない (原則 #31)。**超えても下回っても** fail —
+ *                   新しい木を型の外で書けば増え、1 本移せば baseline を同じ commit で下げる。
  *
  * ## 満期の書き方
  *
@@ -725,6 +729,23 @@ if (categoryErrors.length > 0) {
     categoryErrors.map(e => `      ${e}`).join('\n') + '\n')
 }
 
+// ── G7 MIGRATION (ADR-177 D6) ────────────────────────────────────────────────
+
+// 型の正本は .claude/skills/gsn-meta-framework/references/adr-tree-schema.md、検査は gsn_tool.py lint。
+// ここが数えるのは「型を名乗っていない木」の個数だけ。
+// 2026-12-05: ADR-177 起票時に 157・172・177 の 3 本が型に入り、残り 79 本。
+const UNMIGRATED_BASELINE = 79
+const unmigrated = adrTrees.filter(t => !topGoalLabels(t).includes('schema-adr'))
+if (unmigrated.length !== UNMIGRATED_BASELINE) {
+  const more = unmigrated.length > UNMIGRATED_BASELINE
+  errors.push(
+    `G7 MIGRATION: 型 schema-adr に移っていない ADR の木が ${unmigrated.length} 本 ` +
+    `(baseline ${UNMIGRATED_BASELINE} から${more ? '増えた' : '減った'})。\n` +
+    (more
+      ? '    新しい木は型で書くこと (references/adr-tree-schema.md — top goal の labels に schema-adr)。\n'
+      : '    木を型に移したなら、同じ commit で UNMIGRATED_BASELINE を実測値へ下げること。\n'))
+}
+
 // ── 出力 ─────────────────────────────────────────────────────────────────────
 
 if (errors.length > 0) {
@@ -740,4 +761,5 @@ console.error(
   `(baseline ${PROSE_DEBT_BASELINE}) / 満期切れ 0 件 / ` +
   `事業木に吊られた木 ${adrTrees.length - unhung.length}/${adrTrees.length} 本 · ` +
   `項と種類が一致 ${adrTrees.length - categoryErrors.length}/${adrTrees.length} 本 ` +
-  `(項 ${businessTerms.size} · 種類 ${businessKinds.size})`)
+  `(項 ${businessTerms.size} · 種類 ${businessKinds.size}) / ` +
+  `型に移った木 ${adrTrees.length - unmigrated.length}/${adrTrees.length} 本 (未移行 baseline ${UNMIGRATED_BASELINE})`)
