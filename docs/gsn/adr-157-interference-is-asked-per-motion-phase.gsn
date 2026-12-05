@@ -347,13 +347,14 @@ artifacts
 
                 goal TheLiftCanMissAThinLid
                 uuid 4e9826e7-a66c-4f21-9654-f26affca6dbc
-                summary "引き上げの 6 点の離散判定は薄い水平な障害物を見落としうる — DEF に未登録。戻す費用は掃引体積への置き換え"
-                labels from-D5, owner-decision
+                summary "引き上げの 6 点の離散判定は薄い水平な障害物を見落としうる — 戻す費用は掃引体積への置き換え"
+                labels def-084, from-D5
 
                     solution LiftCostIsAccepted
                     uuid 264152d9-9da7-4f44-aff5-69e9fbe82b0b
-                    summary "ADR-157 Consequences の受け入れるコストに記載 (刻みより薄い水平な障害物はすり抜けうる)"
+                    summary "DEFERRAL_LEDGER の DEF-084 (満期は 6 点の配置が phases.py から消えたとき)。ADR-157 Consequences の受け入れるコストにも記載"
                     artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
                     - "docs/adr/ADR-157-interference-is-asked-per-motion-phase.md"
 
                     assumption SixSamplesAreEnoughForTheLift
