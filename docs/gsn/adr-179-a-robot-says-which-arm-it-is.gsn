@@ -1,7 +1,7 @@
 GOALS adr179_a_robot_says_which_arm_it_is
 
 goal EachRobotSaysWhichArmItIs
-uuid 100dfdb9-526a-48cf-a62b-e02a52d49a2c
+uuid 0078b464-5270-4cac-9a13-cdf512326d5a
 summary "ADR-179 は q を上げる: ロボットは 1 台ずつ自分の機種を言い、運動学・描く鎖・包絡・機種に結ぶ表がその機種から導かれる"
 state UnderReview
 labels schema-adr, adr-179, term-q, change-judgement-correctness
@@ -9,218 +9,209 @@ artifacts
 - "docs/adr/ADR-179-a-robot-says-which-arm-it-is.md"
 
     context NowEveryRobotIsTheOneShippedUR5e
-    uuid 796b279a-7821-4729-a8be-60cfef51ede8
+    uuid 79fb815e-7111-49ff-ae02-6d534a9fc09b
     summary "現状: 機種は UR5e の定数 1 つで、どの腕かを読む所はみな全体の定数と 1 本の URDF を直接読む。20 kg 級の実測 (ADR-178) を結ぶ機種が無い"
 
     context AlsoUnblocksTheThroughputRows
-    uuid 3e6696bc-f117-4e4e-93cf-d2caa2577e0e
+    uuid 1b73a4f4-e5bf-4f41-bae5-7c8a4d4c3218
     summary "副次的な寄与: ADR-178 の実測の行が UR20 の配置で使え、L_hidden (配置と処理能力の依存) も縮む"
 
     strategy ByProbeGeneralityTradeoff
-    uuid d1c1b69e-c653-4b37-8929-3ba7e750568c
+    uuid 30df52ca-4a12-4751-8037-5f1f447aa7ce
     summary "確かめ方・一般性・折り合いで論じる"
 
         goal ReachedTheAnswerCheaply
-        uuid 95da0b3e-b218-4340-80f1-e05ee3dd5ffb
+        uuid 3d84ccca-8c92-4882-9a4a-cc3d27458efd
         summary "結論まで安く速く着く: 行 → 実体の性質 → メニューの 3 段で、契約と core/ を変えない"
         labels pillar-probe
 
             strategy ByStage
-            uuid ce133f2a-b10d-4a9e-abf7-ad944028b64e
+            uuid b504913e-9a44-4a61-88ef-e7db6c9924d4
             summary "段ごとに論じる"
 
                 goal StageS1
-                uuid 0ce0eed7-1198-4ab3-b88b-5f5bc2d2e275
+                uuid 26b5b4c6-82d8-4794-a06d-73819fd84bf3
                 summary "段 S1 で、UR20 の行が DH 帯に入り、core/ の IK と同じ数を src/ が再現することが分かる"
                 labels stage-s1, support-exploring
 
                     context CostS1
-                    uuid ab4270a6-ff4f-4187-9f4e-d8cc4d62ba75
+                    uuid 1e406015-d426-4504-a465-deec33afa08b
                     summary "工数: 見積 1 commit (行 + 帯の検査 + 準拠フィクスチャ、+200 行前後) / 実績 未着手"
 
                     assumption PlanS1
-                    uuid 30506658-069a-4ea2-a2e8-856cc7ca2410
+                    uuid ef1f7b0b-db55-4958-a4b8-8c7dec50571a
                     summary "証拠予定: robotModel.test.js の UR20 の帯と、cross-language の UR20 の IK ケース 満期=GREP:src/domain/robotModel.test.js::UR20"
 
                 goal StageS2
-                uuid 28cd1937-3707-439b-b024-0fd80e6b3411
+                uuid ffb12752-d289-47f5-97cf-76094393c45e
                 summary "段 S2 で、機種の違う 2 台が同じシーンでそれぞれの運動学と包絡を持つことが分かる"
                 labels stage-s2, support-exploring
 
                     context CostS2
-                    uuid d4a66062-e6fa-4b15-9344-5780b3d4395a
+                    uuid a0f9e183-2a4c-4176-be8e-17a40a49263c
                     summary "工数: 見積 2〜3 commit (スキーマ 2 本 + 読む所のたどり直し + 2 台のテスト + 台帳) / 実績 未着手"
 
                     assumption PlanS2
-                    uuid 9eb4fefc-6d1a-4c9d-8fca-e5c4b46625ae
+                    uuid 231b5024-f65b-47b1-8474-ee03da1730f9
                     summary "証拠予定: 機種の違う 2 台のシーンの単体テストと、layout・scene の往復 満期=GREP:schema/layout-1.1.schema.json::robotModel"
 
                 goal StageS3
-                uuid 287a6f11-57c2-4030-899d-abc72cdad8fb
+                uuid bbd05943-c147-4d58-94eb-6429abc20c18
                 summary "段 S3 で、追加メニューから UR20 を足すと UR20 の長さで描かれることが分かる"
                 labels stage-s3, support-exploring
 
                     context CostS3
-                    uuid 9ece1110-2810-4273-a754-5602997c6283
+                    uuid 63e1b596-eec2-4a90-a50c-72595bff25be
                     summary "工数: 見積 1 commit (メニュー + 表示) / 実績 未着手"
 
                     assumption PlanS3
-                    uuid 73315ce0-19f4-456d-a0d1-fc3b889126cf
+                    uuid d877802d-6ebc-4b1e-9b2c-101029729592
                     summary "証拠予定: 画面で UR20 を足し、骨格の上腕・前腕が 862 mm・729 mm で描かれる確認 満期=GREP:src/components/AddMenu/AddMenu.jsx::UR20"
 
         goal TheDesignMirrorsGeneralForms
-        uuid 8ca6d84a-bb06-4be2-bd67-f408c86bc4f7
+        uuid ddd8f637-278f-49e3-a72f-a7d5a2d2e920
         summary "設計は一般的な形と準同型"
         labels pillar-general
 
             strategy ByDecision
-            uuid 2e8f5a57-a942-4d25-9d97-eca6d7d9611c
+            uuid 29a8d718-a8da-4006-9d84-c03fafdd4f52
             summary "決定ごとに論じる"
 
                 goal D1Decision
-                uuid ac3667ac-f33e-4d5f-8ddb-451e82e85b64
+                uuid fd9d22f7-c14a-4610-8b31-3e02acd58019
                 summary "機種はロボットの base フレームの宣言で、ロボット 1 台につきちょうど 1 つ、値は機種カタログの閉じた語彙"
                 labels decision-D1, support-exploring
 
                     context D1Form
-                    uuid 6b4f0e8d-3939-4165-a261-7ba171c7862c
+                    uuid 9163bbf0-e468-4a2e-8212-1985db3e3f16
                     summary "一般形: 外部キー (実体はカタログの行を参照し、行の中身を持たない)"
 
                     justification D1Rejected
-                    uuid 3e5dd4ca-bbb0-451a-95c0-80dceffedb92
+                    uuid 65bbfc48-1788-4861-8075-bc466b05255d
                     summary "却下: アプリ全体の「今の機種」の切り替え — 違う機種が同じシーンに並べない"
 
                     assumption D1Plan
-                    uuid 2ae4285a-1ef1-45b4-9abc-1556ad06a4ae
+                    uuid aa105cde-93a9-4817-91a9-4ed4caf7a6e7
                     summary "証拠予定: layout のスキーマに robotModel の欄と、知らない id を拒むリゾルバのテスト 満期=GREP:schema/layout-1.1.schema.json::robotModel"
 
                 goal D2Decision
-                uuid 5d9462eb-0402-4d4e-a68a-974cd5d0af9c
-                summary "欄の無い旧い文書の読み方は、明示の既定表の 1 行として持ち、宣言された機種と区別して見せる"
+                uuid d248b895-10f4-4c1a-97f7-e9f337e8aa31
+                summary "欄の無い文書の機種は未宣言で、運動学と包絡を出さずに理由を言う"
                 labels decision-D2, support-exploring
 
                     context D2Form
-                    uuid 46499d19-f973-4b95-8cbf-a7fa2729a95b
-                    summary "一般形: 宣言された移行規則 (読み方を表に置き、黙った既定で埋めない — EXPLICIT_DEFAULTS)"
+                    uuid d99e6329-6760-4e7a-a3a0-01001641f1d1
+                    summary "一般形: 不在の宣言 (0 は推論せず状態として言う — 原則 #31)"
 
                     justification D2Rejected
-                    uuid c33a857c-ac02-41f1-a8c6-feb0b6abdff9
-                    summary "却下: 読み込みで ?? UR5e — 宣言された UR5e と誰も書かなかった文書が区別できない"
+                    uuid 517bf8b4-50be-42fc-af27-68cbe1510aa3
+                    summary "却下: 旧い文書を UR5e と読む規則 — 運用開始前に移行規則を持つ費用に見合わない (当事者 2026-12-06)"
 
                     assumption D2Plan
-                    uuid efb15b71-4f33-4669-ae57-b8e9e824a0ec
-                    summary "証拠予定: scene のスキーマの robotModel と、欄の無い旧い scene を読むテスト 満期=GREP:schema/scene-1.4.schema.json::robotModel"
+                    uuid 22b145f5-5e69-4889-8227-dccbab43337c
+                    summary "証拠予定: 欄の無い base フレームで運動学が出ず理由が出るテストと、examples の 5 本に robotModel 満期=GREP:examples/layout_palletizing.json::robotModel"
 
                 goal D3Decision
-                uuid ea874f25-2d22-4fb6-a3e6-71bc6144d8d6
+                uuid 92258654-ecc3-4952-8d73-93a2508bc661
                 summary "UR20 の行は DH・包絡・出所を持ち、包絡の最大は DH から導く帯の中にある"
                 labels decision-D3, support-exploring
 
                     context D3Form
-                    uuid 984b3e26-2a84-44f7-a5c5-6c0d407ad6ed
+                    uuid 154d739e-2208-4a29-b66a-8d06295c327e
                     summary "一般形: 宣言を外部の不変量で縛る (ADR-141 — 自己整合した誤りを通さない)"
 
                     justification D3Rejected
-                    uuid 713cbdb8-197e-4475-b1b0-e00289ab2f4d
+                    uuid 0386ea3f-50bf-4431-a493-f235eecb5393
                     summary "却下: UR5e の reachMin・手首の円錐を流用する — 出所の無い値が測った値に見える"
 
                     assumption D3Plan
-                    uuid 4d00f37d-533f-4468-80b3-3a61a3c7c61d
+                    uuid 0c5646cc-4b6c-4190-a6f4-85726b20e811
                     summary "証拠予定: robotModel.test.js が UR20 の 1.750 m が帯 [1.5907, 1.9043] に入ることを焼く 満期=GREP:src/domain/robotModel.test.js::UR20"
 
                 goal D4Decision
-                uuid 6a07e405-1a80-4705-bb79-4cf558e0cfba
+                uuid e7b79ac8-0a15-485b-a99d-159fd3129081
                 summary "どの腕かを読む所はすべて、対象のロボットの base フレームから機種の行を引く"
                 labels decision-D4, support-exploring
 
                     context D4Form
-                    uuid 1de1282f-5d9e-4aca-9adb-5ab086d2a5f6
+                    uuid 827acc71-45c2-4b0f-b9b6-20c23070cf88
                     summary "一般形: 唯一の入口 (原則 #1 — 機種の解決はちょうど 1 つの関数を通る)"
 
                     justification D4Rejected
-                    uuid 7627534e-7e16-435c-86d9-3cd30850a5b5
+                    uuid 84254b4a-4169-44af-8a3b-9eca67c1fb4d
                     summary "却下: 読む所ごとに全体の定数を残す — 読み落とした所が黙って UR5e を使う"
 
                     assumption D4Plan
-                    uuid b78caef0-50e1-4efd-bb9f-db5c883a491f
+                    uuid e100b4ae-f68a-4dd5-9d56-a0bac46eb795
                     summary "証拠予定: 全体の定数を読む所の個数を数える検査と、機種の違う 2 台のシーンのテスト 満期=PATH:src/RobotModelOwnership.test.js"
 
                 goal D5Decision
-                uuid 5d0c821a-2d55-495b-9d2a-7e7196304a2f
+                uuid 61942ef1-57ac-463d-b9fd-362d6a4a2a65
                 summary "契約と core/ の解法は変えず、src/ の IK は UR20 でも core/ の数を再現する"
                 labels decision-D5, support-exploring
 
                     context D5Form
-                    uuid ab931d03-ae3b-4e75-be28-a43e3a49fcd7
+                    uuid 798b7f9e-c42d-43d6-bf50-d6d27bcdee89
                     summary "一般形: 導出の準拠 (源は core/、src/ は共有フィクスチャで問われる)"
 
                     justification D5Rejected
-                    uuid 53b38985-45ce-40b9-bdfa-c782b695da26
+                    uuid 38816976-ac9f-49e2-8f74-6c73da1473ad
                     summary "却下: 契約に機種名を足す — universalRobots の DH で足りており、閉じた層に兄弟を生やす"
 
                     assumption D5Plan
-                    uuid 650ab088-56df-4855-997a-e6dede2b0ce5
+                    uuid 298d40f5-aa85-44d6-9928-73e5b1bc27e5
                     summary "証拠予定: core/ が数を生む UR20 の逆運動学フィクスチャ 満期=PATH:fixtures/cross-language/ur20-inverse-kinematics.json"
 
                 goal D6Decision
-                uuid 2e718934-da3a-4eb1-badc-fccedf678010
+                uuid 162b7ded-f70b-4604-af4f-fd718ee31cef
                 summary "写実の形の無い機種は骨格で描き、写実が無いことを言う"
                 labels decision-D6, support-exploring
 
                     context D6Form
-                    uuid 176c5eee-c789-4d7c-991e-100f1c130580
+                    uuid b4a1c9b3-7336-4b4b-a4fc-c570e398b6c2
                     summary "一般形: 欠けた資産の明示 (代わりの物を黙って被せない — 原則 #11)"
 
                     justification D6Rejected
-                    uuid 1caead11-f5f1-4d58-886e-84b799471009
+                    uuid 51828a7b-d7cb-4e8c-8061-c783b96e2b14
                     summary "却下: UR5e のメッシュを UR20 に被せる — 描いた腕と判定した腕が違う"
 
                     assumption D6Plan
-                    uuid ff249454-68c7-42b7-a2fd-d0633224be78
+                    uuid 699dd395-c664-4687-9994-4c7a6da7b396
                     summary "証拠予定: 写実の形の選択で UR20 が骨格に落ち、理由を出すテスト 満期=GREP:src/view/realisticRobotAsset.js::UR20"
 
                 goal D7Decision
-                uuid 697854b6-f1a1-4b6d-bfd3-b23b20d95a7e
+                uuid 1439987f-606e-4d93-b8cd-e47d707b1b60
                 summary "追加メニューは機種を選ばせ、足したロボットは機種を宣言として持つ"
                 labels decision-D7, support-exploring
 
                     context D7Form
-                    uuid 487121d0-4098-4619-8f0a-2e283fe70ef6
+                    uuid d34d80b4-75f9-47eb-bf31-444a52630c0f
                     summary "一般形: 作成時の明示選択 (隠れた既定を持たない)"
 
                     justification D7Rejected
-                    uuid c761507b-efd3-4aab-b343-7ad9c0ad2f0b
+                    uuid e0211868-546b-4395-954d-a522320270cd
                     summary "却下: 既定で UR5e を足し、後から変えさせる — 変え忘れが 5 kg 機の判定になる"
 
                     assumption D7Plan
-                    uuid e205f4bf-ad54-4f19-9853-21413c2c4e91
+                    uuid cc8be894-a4c3-43fa-8d8b-42acfdbc437a
                     summary "証拠予定: 追加メニューに UR5e と UR20 が並ぶ 満期=GREP:src/components/AddMenu/AddMenu.jsx::UR20"
 
         goal TheTradeoffsAreNamed
-        uuid 8ea6d1be-2818-4ca2-9067-6bae0b9f2ec7
+        uuid 21fe34e2-9b7c-45e1-bb7d-3253731d40f4
         summary "折り合いが名指しされている"
         labels pillar-tradeoff
 
             strategy ByDeferralAndBreak
-            uuid 0b6ad271-1c6d-437e-b447-be944d74ce0a
+            uuid 7d9267ca-6a81-4bff-81a2-2611ea601bf4
             summary "残しと崩れごとに論じる"
 
                 goal UR20HasNoRealisticMeshYet
-                uuid fc220b08-4acd-4746-8193-98763f9abef2
+                uuid 056257de-60a3-4cb1-963b-5504face675e
                 summary "UR20 の写実の形は同梱しない — 出所と許諾を確かめてから足す"
                 labels def-085
 
                     solution Def085IsRegistered
-                    uuid 1303e0b8-59fd-4aca-94e8-5824762991d7
+                    uuid 177fc471-14bb-441c-bc7d-c70c240742c7
                     summary "DEFERRAL_LEDGER の DEF-085 (満期は ur20_visual の NOTICE が現れたとき)"
                     artifacts
                     - "docs/DEFERRAL_LEDGER.md"
-
-                goal HowOldDocumentsAreReadIsUndecided
-                uuid 2eb5d889-39d8-4651-b360-d6821edb3f05
-                summary "欄の無い旧い文書を UR5e と読むか、機種未宣言として止めるかが未決"
-                labels owner-decision, support-exploring
-
-                    assumption OwnerReadsOldDocuments
-                    uuid 4dc40aa5-a6af-4ba1-b19b-86ab351b2d49
-                    summary "証拠予定: 当事者が 2 案から選び、D2 を確定する 満期=GREP:docs/adr/ADR-179-a-robot-says-which-arm-it-is.md::当事者回答-旧い文書"

@@ -464,7 +464,8 @@ const SUPPORT_LABELS = new Map([
 // 2026-12-06: 63 → 74。ADR-179 (Proposed — ロボットは自分がどの腕かを言う) の木の 11 goal (段 3 / 決定 7 /
 // 判断待ち 1)。満期はどれも機械可読 — スキーマ・robotModel.test.js・AddMenu.jsx・realisticRobotAsset.js の GREP、
 // 未作成の検査とフィクスチャの PATH、判断待ちは ADR-179 本文の GREP — G3 は動かない。段 S1〜S3 で 64 前後へ戻る。
-const DEBT_BASELINE = 74
+// 2026-12-06: 74 → 73。ADR-179 の判断待ち (欄の無い文書の読み方) が当事者の返事で決着し木から消えた。
+const DEBT_BASELINE = 73
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。
