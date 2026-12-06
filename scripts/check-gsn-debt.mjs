@@ -459,7 +459,9 @@ const SUPPORT_LABELS = new Map([
 // 満期はどれも機械可読 — 12 個は PATH (src/domain/throughputEstimate.test.js・src/view/ThroughputEstimateMath.test.js)、
 // 2 個は GREP schema/layout-1.1.schema.json::ADR-178、判断待ち 2 個と崩れ 1 個は ADR-178 本文の GREP
 // (当事者の回答・3 点目の実測を本文に書いた日に発火) — G3 は動かない。段 S1〜S3 の実装で 50 前後へ戻る。
-const DEBT_BASELINE = 64
+// 2026-12-06: 64 → 63。ADR-178 の判断待ち 2 つ (実測の機種とカメラ構成 / 90° 未満の扱い) が当事者の返事で
+// 決着し木から消えて −2、D8 (行の機種条件は機種カタログの id — 満期 GREP src/domain/robotModel.js::UR20) で +1。
+const DEBT_BASELINE = 63
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。
