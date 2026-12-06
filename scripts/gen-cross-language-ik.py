@@ -5,7 +5,10 @@ JS 側はそれを再現できるかを問われる立場に置く (FK のフィ
 権威にしたのと逆向きなのは、それぞれ*源*が違う側に住んでいるため — FK の源は画面に
 出る URDF、IK の源は探索が解く `core/`)。
 
-    cd core && uv run python ../scripts/gen-cross-language-ik.py
+    cd core && uv run python ../scripts/gen-cross-language-ik.py          # ur5e
+    cd core && uv run python ../scripts/gen-cross-language-ik.py ur20     # ADR-179 S1
+
+機種ごとに 1 本。DH は同じ機種の FK フィクスチャから読む (寸法の源は URDF ただ 1 つ)。
 """
 
 import json
@@ -23,8 +26,9 @@ from easy_extrude_core.engine.ur_kinematics import (  # noqa: E402
 )
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT = ROOT / "fixtures" / "cross-language" / "ur5e-inverse-kinematics.json"
-FK_FIXTURE = ROOT / "fixtures" / "cross-language" / "ur5e-forward-kinematics.json"
+MODEL = sys.argv[1] if len(sys.argv) > 1 else "ur5e"
+OUT = ROOT / "fixtures" / "cross-language" / f"{MODEL}-inverse-kinematics.json"
+FK_FIXTURE = ROOT / "fixtures" / "cross-language" / f"{MODEL}-forward-kinematics.json"
 
 # DH は FK フィクスチャと**同じ数を読む** — 寸法の源を 2 つにしない (§1.1)。
 DH_RAW = json.loads(FK_FIXTURE.read_text(encoding="utf-8"))["dh"]
@@ -81,8 +85,9 @@ OUT.write_text(
                 "ADR-147 / ADR-146 D3 の導出準拠フィクスチャ。両言語がこの同じ数を読む。"
                 "生成物であって手書きしない — 再生成は "
                 "cd core && uv run python ../scripts/gen-cross-language-ik.py"
+                + ("" if MODEL == "ur5e" else f" {MODEL}")
             ),
-            "subject": "ur5e-inverse-kinematics",
+            "subject": f"{MODEL}-inverse-kinematics",
             "source": "core/easy_extrude_core/engine/ur_kinematics.py",
             "dh": DH_RAW,
             "tolerance": 1e-9,

@@ -583,6 +583,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-130-a-search-owns-its-subject.gsn"
 
+                                    solution Adr178Tree
+                                    uuid 5380c95d-dfef-4109-9394-adf216f2e7d8
+                                    summary "ADR-178 の論証木 (top goal ThroughputFollowsTheLayoutAndSaysWhereItCameFrom) を吊る。配置が決める旋回角から処理能力を実測の行で見積もり、評価の場に処理能力を加える。実測の無い所では数を出さず理由を言う"
+                                    artifacts
+                                    - "docs/gsn/adr-178-throughput-is-estimated-from-the-swing-the-layout-draws.gsn"
+
                                 goal ARejectionPointsAtTheSpecToChange
                                 uuid 77065a4f-e469-41cf-9be8-98557107a320
                                 summary "(c) L_blind: 不合格や低い点のとき、どのドメインで・どの仕様のせいで落ちたかが見え、反復間の結果を比べられる。理由の無い不合格は、人に仕様を当て推量で動かさせる"
@@ -652,6 +658,12 @@ labels meta-goal, term-profit
                             summary "ADR-173 の論証木 (top goal DisagreementWithRealityIsCountedAndAttributed) を吊る。ずれを潰す 3 本の枝と違い、q そのものを実機の試行で測る — 判定と結果の食い違いを段へ帰属させ、エンジンを直したら同じ試行で数え直す (ADR は Proposed — 吊り先は決まっていても主張はまだ未来形)。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
                             artifacts
                             - "docs/gsn/adr-173-a-verdict-is-a-prediction-scored-against-real-trials.gsn"
+
+                            solution Adr179Tree
+                            uuid 8864a2b4-263b-40aa-af06-27d09e4cae7b
+                            summary "ADR-179 の論証木 (top goal EachRobotSaysWhichArmItIs) を吊る。ロボットが 1 台ずつ自分の機種を言い、運動学・描く鎖・包絡がその機種から導かれる — 判定する腕と画面の腕と現実の腕が同じになる。2 台目は UR20"
+                            artifacts
+                            - "docs/gsn/adr-179-a-robot-says-which-arm-it-is.gsn"
 
                             solution Adr174Tree
                             uuid 4556dd68-b2fc-4b2d-b058-6cfe7efc3b5a

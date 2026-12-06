@@ -99,11 +99,16 @@ test('統一しないものは宣言されている（沈黙ではない）', ()
   }
 })
 
-test('出荷モデルの基数は 1 — 2 台目が来たら「どの腕か」は実体の属性になる', () => {
-  // ADR-141 は `SHIPPED_ROBOT_MODEL_ID` を定数にしている。それが正当なのは
-  // 出荷モデルがちょうど 1 つだからで、2 つ目が入った瞬間にこの検査が落ちて
-  // 「ロボット実体ごとに model を持たせる」判断を強制する。基数が 1 から N へ
-  // 動くことは状態であり、状態に見えない (原則 #31)。
-  assert.equal(Object.keys(ROBOT_MODELS).length, 1,
-    '出荷モデルが複数になった — model はロースタではなくロボット実体の属性に移すこと')
+test('機種の基数は N — 2 台目の義務は ADR-179 の Retires が持つ', () => {
+  // ADR-141 はここで基数 1 を問い、2 台目が来た瞬間に落ちて「機種をロボット実体の
+  // 属性に移す」判断を強制した。その判断は ADR-179 として起票された (UR20)。
+  // 義務 (全体の定数 SHIPPED_ROBOT_MODEL_ID を AppController・robotSkeleton が
+  // 読まなくなること) は ADR-179 の `Retires:` に移り、Accepted の時点で
+  // `pnpm test:adr` が問う — 義務は発火させる事象の側に置く (原則 #32)。
+  // ここに残すのは「その引き継ぎが実在する」ことの検査だけ。
+  assert.ok(Object.keys(ROBOT_MODELS).length >= 2)
+  const adr = readFileSync(
+    join(REPO_ROOT, 'docs/adr/ADR-179-a-robot-says-which-arm-it-is.md'), 'utf8')
+  assert.match(adr, /^- Retires: .*GREP:src\/controller\/AppController\.js::SHIPPED_ROBOT_MODEL_ID/m,
+    'ADR-179 の Retires が全体の定数の退役を持っていない — 2 台目の義務が宙に浮く')
 })

@@ -50,17 +50,18 @@
  */
 
 /** The robot models this app ships. A closed vocabulary (原則 #31). */
-export const ROBOT_MODEL_ID = Object.freeze({ UR5E: 'ur5e' })
+export const ROBOT_MODEL_ID = Object.freeze({ UR5E: 'ur5e', UR20: 'ur20' })
 
 /**
  * The model `Add ▸ Robot` inserts — and, since every robot in a scene is drawn
  * from the one bundled URDF (ADR-090 gives each base frame a stage built from
  * `ROBOT_URDF_TEXT`), the model EVERY robot in the scene is.
  *
- * When a second model is added this stops being a constant and becomes a
- * property of the robot entity. It is a constant today because the cardinality
- * of shipped models is one, and pretending otherwise would be a selector over a
- * set with one member (kernel §5 — no trigger, no lens).
+ * The second model (UR20) arrived with ADR-179 S1 as a catalog row only: no
+ * robot can be one yet. ADR-179 S2 makes the model a property of the robot
+ * entity, and this constant then stops being read outside this module — the
+ * ADR's `Retires:` asks for exactly that when it is Accepted, so the obligation
+ * fires on the ADR rather than living in this comment (原則 #32).
  */
 export const SHIPPED_ROBOT_MODEL_ID = ROBOT_MODEL_ID.UR5E
 
@@ -76,7 +77,14 @@ export const SHIPPED_ROBOT_MODEL_ID = ROBOT_MODEL_ID.UR5E
  *   id: string, label: string, urdf: string,
  *   reach: Readonly<{reachMin: number, reachMax: number, wristConeHalfAngle: number}>,
  *   reachProvenance: string,
+ *   proxyProvenance: string,
  * }>>>}
+ *
+ * `reachProvenance` covers `reachMax` only — the one figure a manufacturer
+ * publishes. `reachMin` and `wristConeHalfAngle` are NOT arm figures: they are
+ * the parameters of the cone proxy the judgement uses when no kinematics are
+ * declared (ADR-127), and no datasheet states them. `proxyProvenance` says so
+ * for every row, so a proxy value cannot pass for a measured one (ADR-179 S1).
  */
 export const ROBOT_MODELS = Object.freeze({
   [ROBOT_MODEL_ID.UR5E]: Object.freeze({
@@ -92,6 +100,24 @@ export const ROBOT_MODELS = Object.freeze({
       wristConeHalfAngle: 1.05,
     }),
     reachProvenance: 'Universal Robots UR5e datasheet — 850 mm working radius',
+    proxyProvenance: 'reachMin / wristConeHalfAngle are declared cone-proxy parameters, not datasheet figures',
+  }),
+  // ADR-179: the second arm. A 20 kg-class cobot, for the measured palletizing
+  // throughput rows (Issue G-1). Its DH is read from `skeleton_ur20.urdf` (whose joint origins come
+  // from Universal Robots' own ROS 2 description), and the band check below
+  // pins this row to that chain exactly as it pins the UR5e: band
+  // [1.5907, 1.9043] m, declared 1.75 m.
+  [ROBOT_MODEL_ID.UR20]: Object.freeze({
+    id:    ROBOT_MODEL_ID.UR20,
+    label: 'UR20 (6-axis)',
+    urdf:  'public/robot/skeleton_ur20.urdf',
+    reach: Object.freeze({
+      reachMin:           0.2,
+      reachMax:           1.75,
+      wristConeHalfAngle: 1.05,
+    }),
+    reachProvenance: 'Universal Robots UR20 published working radius — 1750 mm (not re-read in ADR-179 S1: the vendor site was unreachable; inside the DH band)',
+    proxyProvenance: 'reachMin / wristConeHalfAngle are declared cone-proxy parameters, not datasheet figures — the same values as the UR5e row (ADR-179 S1 Q2)',
   }),
 })
 

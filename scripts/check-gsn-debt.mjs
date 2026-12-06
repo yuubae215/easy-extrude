@@ -454,7 +454,23 @@ const SUPPORT_LABELS = new Map([
 // 2026-11-30: 47 → 48。ADR-175 (Accepted — アイデアは使う側に置く) で ADR-146 の木の
 // TheIdeaAxisTakesPrecedenceOverBeingUniqueAndCheap (exploring) を退役して −1、ADR-175 の木の
 // 2 goal (両側のアイデアの源は 1 つ — DEF-039 と同じ番地 / 確率の判定は決定事実 — PATH) で +2。
-const DEBT_BASELINE = 48
+// 2026-12-05: 48 → 64。ADR-178 (Proposed — 処理能力は配置が描く旋回角から見積もる) の木の 16 goal
+// (段 3 / 論理の決定 7 / 計算機の決定 2 / 判断待ち 2 / 受け入れた崩れ 2)。起票と同時に吊ったので証拠は未来形。
+// 満期はどれも機械可読 — 12 個は PATH (src/domain/throughputEstimate.test.js・src/view/ThroughputEstimateMath.test.js)、
+// 2 個は GREP schema/layout-1.1.schema.json::ADR-178、判断待ち 2 個と崩れ 1 個は ADR-178 本文の GREP
+// (当事者の回答・3 点目の実測を本文に書いた日に発火) — G3 は動かない。段 S1〜S3 の実装で 50 前後へ戻る。
+// 2026-12-06: 64 → 63。ADR-178 の判断待ち 2 つ (実測の機種とカメラ構成 / 90° 未満の扱い) が当事者の返事で
+// 決着し木から消えて −2、D8 (行の機種条件は機種カタログの id — 満期 GREP src/domain/robotModel.js::UR20) で +1。
+// 2026-12-06: 63 → 74。ADR-179 (Proposed — ロボットは自分がどの腕かを言う) の木の 11 goal (段 3 / 決定 7 /
+// 判断待ち 1)。満期はどれも機械可読 — スキーマ・robotModel.test.js・AddMenu.jsx・realisticRobotAsset.js の GREP、
+// 未作成の検査とフィクスチャの PATH、判断待ちは ADR-179 本文の GREP — G3 は動かない。段 S1〜S3 で 64 前後へ戻る。
+// 2026-12-06: 74 → 73。ADR-179 の判断待ち (欄の無い文書の読み方) が当事者の返事で決着し木から消えた。
+// 2026-12-06: 73 → 70。ADR-179 S1 で StageS1・D3・D5 の 3 goal が solution へ (robotModel.test.js の行ごとの帯と UR20 の公表 DH /
+// UR20 の FK・IK 準拠フィクスチャ)。ADR-178 D8 の満期は機種 id の追加ではなく見積の単体テストへ張り替えた (id が入った
+// だけでは「行が UR20 にだけ引かれる」は示されない)。
+// 2026-12-06: 70 → 71。ADR-179 D6 の改訂 (当事者: UR20 の写実はプリミティブで組む) で段 S4 の goal が 1 つ増えた (満期 PATH
+// public/robot/ur20_primitive_visual.urdf)。DEF-085 は残しではなく予定の段になり、登録簿と木から消えた。
+const DEBT_BASELINE = 71
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

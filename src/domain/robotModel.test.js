@@ -133,3 +133,45 @@ test('the envelope the view will publish is the shipped one', () => {
   assert.deepEqual(reachEnvelopeFor(kinematics),
     robotModelById(SHIPPED_ROBOT_MODEL_ID).reach)
 })
+
+// ── ADR-179 S1: every row, not only the shipped one ─────────────────────────
+
+test('every row\'s envelope describes the chain of ITS OWN URDF (ADR-179 D3)', () => {
+  // The assertion above pins the shipped row. With two rows the same pin has to
+  // hold per row, reading each row's own URDF — a UR20 envelope checked against
+  // the UR5e chain would fail for the wrong reason, and one checked against
+  // nothing would pass for no reason (原則 #31: 1 and N are different worlds).
+  const bands = {}
+  for (const model of Object.values(ROBOT_MODELS)) {
+    const urdf = readFileSync(
+      fileURLToPath(new URL(`../../${model.urdf}`, import.meta.url)), 'utf8')
+    const { dh } = readUrKinematics(parseUrdfChain(urdf))
+    assert.deepEqual(reachDisagreements(model.reach, dh), [],
+      `${model.label}'s declared envelope does not fit its own chain`)
+    const band = reachBandFromDh(dh)
+    bands[model.id] = [Math.round(band.lower * 10000), Math.round(band.upper * 10000)]
+  }
+  // The numbers ADR-179 D3 quotes are the numbers the code computes.
+  assert.deepEqual(bands[ROBOT_MODEL_ID.UR20], [15907, 19043])
+})
+
+test('the UR20 chain carries the DH Universal Robots publishes (ADR-179 D3)', () => {
+  // The band check cannot see a wrong DH that happens to bracket 1.75 m; this
+  // pins the six lengths to the published table they were read from
+  // (Universal_Robots_ROS2_Description, config/ur20/default_kinematics.yaml).
+  const urdf = readFileSync(fileURLToPath(
+    new URL(`../../${robotModelById(ROBOT_MODEL_ID.UR20).urdf}`, import.meta.url)), 'utf8')
+  const { dh } = readUrKinematics(parseUrdfChain(urdf))
+  const published = { d1: 0.2363, a2: -0.862, a3: -0.7287, d4: 0.201, d5: 0.1593, d6: 0.1543 }
+  for (const [k, v] of Object.entries(published)) {
+    assert.ok(Math.abs(dh[k] - v) < 1e-9, `UR20 ${k}: ${dh[k]} vs published ${v}`)
+  }
+})
+
+test('the proxy parameters say they are proxies, on every row (ADR-179 S1)', () => {
+  // reachMin / wristConeHalfAngle have no datasheet source for any arm; a row
+  // that stayed silent about it would let a proxy pass for a measured value.
+  for (const model of Object.values(ROBOT_MODELS)) {
+    assert.match(model.proxyProvenance ?? '', /proxy/, `${model.id} has no proxy provenance`)
+  }
+})
