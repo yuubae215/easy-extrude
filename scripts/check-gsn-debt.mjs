@@ -468,7 +468,9 @@ const SUPPORT_LABELS = new Map([
 // 2026-12-06: 73 → 70。ADR-179 S1 で StageS1・D3・D5 の 3 goal が solution へ (robotModel.test.js の行ごとの帯と UR20 の公表 DH /
 // UR20 の FK・IK 準拠フィクスチャ)。ADR-178 D8 の満期は機種 id の追加ではなく見積の単体テストへ張り替えた (id が入った
 // だけでは「行が UR20 にだけ引かれる」は示されない)。
-const DEBT_BASELINE = 70
+// 2026-12-06: 70 → 71。ADR-179 D6 の改訂 (当事者: UR20 の写実はプリミティブで組む) で段 S4 の goal が 1 つ増えた (満期 PATH
+// public/robot/ur20_primitive_visual.urdf)。DEF-085 は残しではなく予定の段になり、登録簿と木から消えた。
+const DEBT_BASELINE = 71
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

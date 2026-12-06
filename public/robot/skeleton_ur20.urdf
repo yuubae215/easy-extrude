@@ -12,7 +12,7 @@
   structure and identical to the UR5e skeleton: a UR model differs only in the
   six lengths (src/robotics/urKinematics.js).
 
-  GEOMETRY: primitive "bone + knuckle" cylinders, no mesh assets (DEF-085 — the
+  GEOMETRY: primitive "bone + knuckle" cylinders, no mesh assets (ADR-179 D6 — the
   UR20 meshes are not shipped). Bone radii are the UR5e skeleton's ×1.5. Where
   the UR5e skeleton places a bone at a height taken from the UR5e mesh (upper
   arm z=0.138, forearm z=0.007), this file scales that height by d4
