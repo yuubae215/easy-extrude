@@ -465,7 +465,10 @@ const SUPPORT_LABELS = new Map([
 // 判断待ち 1)。満期はどれも機械可読 — スキーマ・robotModel.test.js・AddMenu.jsx・realisticRobotAsset.js の GREP、
 // 未作成の検査とフィクスチャの PATH、判断待ちは ADR-179 本文の GREP — G3 は動かない。段 S1〜S3 で 64 前後へ戻る。
 // 2026-12-06: 74 → 73。ADR-179 の判断待ち (欄の無い文書の読み方) が当事者の返事で決着し木から消えた。
-const DEBT_BASELINE = 73
+// 2026-12-06: 73 → 70。ADR-179 S1 で StageS1・D3・D5 の 3 goal が solution へ (robotModel.test.js の行ごとの帯と UR20 の公表 DH /
+// UR20 の FK・IK 準拠フィクスチャ)。ADR-178 D8 の満期は機種 id の追加ではなく見積の単体テストへ張り替えた (id が入った
+// だけでは「行が UR20 にだけ引かれる」は示されない)。
+const DEBT_BASELINE = 70
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

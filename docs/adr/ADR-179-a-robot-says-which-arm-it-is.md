@@ -2,7 +2,7 @@
 
 - Status: Proposed
 - Date: 2026-12-06
-- Deciders: yuubae215 (ADR-178 の判断待ちへの返事 2026-12-06: 「URだけで良いから足しましょう」→ 可搬の大きい UR を足す。次の一手に「B からにしましょう」— この ADR を ADR-178 S1 より先に起票。D2 の判断待ちへの返事 2026-12-06: 「案1が優しくはあるけど、まだ運用開始してないから案2でも良いよ。安い方で」), Claude (起票)
+- Deciders: yuubae215 (S1 の俯瞰の Q1〜Q3 に「推奨で良い」2026-12-06。ADR-178 の判断待ちへの返事 2026-12-06: 「URだけで良いから足しましょう」→ 可搬の大きい UR を足す。次の一手に「B からにしましょう」— この ADR を ADR-178 S1 より先に起票。D2 の判断待ちへの返事 2026-12-06: 「案1が優しくはあるけど、まだ運用開始してないから案2でも良いよ。安い方で」), Claude (起票)
 - 状態台帳: S2 で `docs/STATE_LEDGER.md` に「ロボットの機種」の行を足す (機種の基数がアプリ全体で 1 → N、ロボット 1 台につき機種ちょうど 1 — D1。コードと同じ commit)
 - 段: S1 (機種の行と DH・準拠フィクスチャ) → S2 (機種をロボットの性質に) → S3 (追加メニューと表示)
 - Retires: GREP:src/controller/AppController.js::SHIPPED_ROBOT_MODEL_ID · GREP:src/view/robotSkeleton.js::ROBOT_MODEL_LABEL
@@ -79,16 +79,23 @@ flowchart LR
 
 ### D3. 機種の行は DH・包絡・出所を持ち、包絡は DH 帯に縛る (ADR-141 を行ごとに)
 
-UR20 の行を足す。DH は UR の公表値で S1 で出所と照合する (起票時の値:
-d1=0.2363 / a2=−0.8620 / a3=−0.7287 / d4=0.2010 / d5=0.1593 / d6=0.1543 m)。
-包絡の最大は公表の作業半径 1750 mm で、ADR-141 の帯に入ることを行ごとに検査する:
+UR20 の行を足す。DH は `public/robot/skeleton_ur20.urdf` の関節原点が持ち、その値は Universal Robots
+自身の ROS 2 description (`Universal_Robots_ROS2_Description`、`config/ur20/default_kinematics.yaml`、
+BSD-3) と一致する (S1 で照合 — d1=0.2363 / a2=−0.862 / a3=−0.7287 / d4=0.201 / d5=0.1593 / d6=0.1543 m)。
+関節の限界も同じパッケージの `joint_limits.yaml` から取った。包絡の最大は公表の作業半径 1750 mm で、
+ADR-141 の帯に入ることを行ごとに検査する:
 
 ```
 lower = |a2| + |a3|            = 1.5907 m
 upper = lower + |d5| + |d6|    = 1.9043 m        1.5907 ≤ 1.750 ≤ 1.9043   ✓
 ```
 
-`reachMin`・`wristConeHalfAngle` は S1 で出所つきで決める (UR5e の値を流用しない)。
+1750 mm は S1 の時点で UR のサイトを読めず再照合できていない (行の出所に書いた)。
+
+`reachMin`・`wristConeHalfAngle` は腕の公表値ではない — 運動学を宣言しないときの円錐近似の
+パラメータで (ADR-127)、UR5e の行の値 (0.2 m / 1.05 rad) にも出所が無かった。S1 で両方の行に
+「近似のための宣言値で公表値ではない」と出所 (`proxyProvenance`) を書き、UR20 も同じ値を持つ
+(当事者 2026-12-06 — S1 の俯瞰 Q2 を推奨どおり)。
 
 ### D4. どの腕かを読む所は、ロボットごとにその機種の行から導く
 

@@ -23,6 +23,8 @@ ADR-146 は「**公知の閉形式・一般ロジックはクライアントに�
 |---|---|---|---|
 | `ur5e-forward-kinematics` | `public/robot/skeleton_arm.urdf` | `src/robotics/CrossLanguageDerivation.test.js` | `core/tests/test_ur_kinematics.py` |
 | `ur5e-inverse-kinematics` | `core/easy_extrude_core/engine/ur_kinematics.py` | `src/robotics/CrossLanguageDerivation.test.js` | `core/tests/test_ur_kinematics.py` |
+| `ur20-forward-kinematics` | `public/robot/skeleton_ur20.urdf` | `src/robotics/CrossLanguageDerivation.test.js` | `core/tests/test_ur_kinematics.py` |
+| `ur20-inverse-kinematics` | `core/easy_extrude_core/engine/ur_kinematics.py` | `src/robotics/CrossLanguageDerivation.test.js` | `core/tests/test_ur_kinematics.py` |
 | `ur5e-candidate-to-flange` | `core/easy_extrude_core/engine/pose_codec.py` | `src/robotics/CrossLanguageDerivation.test.js` | `core/tests/test_ur_kinematics.py` |
 | `hand-parts-in-flange` (ADR-152) | `core/easy_extrude_core/engine/pipeline.py` | `src/robotics/CrossLanguageDerivation.test.js` | `core/tests/test_grasp_specs.py` |
 

@@ -1,0 +1,185 @@
+<?xml version="1.0"?>
+<!--
+  UR20-shaped 6-DOF "skeleton" arm (ADR-179). The second row of the robot model
+  catalog (`src/domain/robotModel.js`); the same construction as
+  `skeleton_arm.urdf` (the UR5e), only the six lengths differ.
+
+  KINEMATICS: the joint origins reproduce the Universal Robots UR20 link
+  transforms (the published DH parameters d1=0.2363, a2=-0.862, a3=-0.7287,
+  d4=0.201, d5=0.1593, d6=0.1543 — read from Universal Robots'
+  Universal_Robots_ROS2_Description, config/ur20/default_kinematics.yaml,
+  BSD-3-Clause). The rpy on shoulder_lift / wrist_2 / wrist_3 are the UR
+  structure and identical to the UR5e skeleton: a UR model differs only in the
+  six lengths (src/robotics/urKinematics.js).
+
+  GEOMETRY: primitive "bone + knuckle" cylinders, no mesh assets (DEF-085 — the
+  UR20 meshes are not shipped). Bone radii are the UR5e skeleton's ×1.5. Where
+  the UR5e skeleton places a bone at a height taken from the UR5e mesh (upper
+  arm z=0.138, forearm z=0.007), this file scales that height by d4
+  (0.138/0.1333 and 0.007/0.1333 of d4): there is no UR20 mesh here to read it
+  from, and the joint ORIGINS — the only thing the solver and the fixtures
+  read — do not depend on where the bones are drawn.
+
+  JOINT LIMITS: position / effort / velocity from the same package,
+  config/ur20/joint_limits.yaml (which cites the UR20 e-Series user manual 5.14).
+
+  Joint names match the UR convention, so the same rest pose and joint payloads
+  apply to both models.
+-->
+<robot name="ur20_skeleton">
+
+  <material name="base_gray">
+    <color rgba="0.28 0.30 0.33 1"/>
+  </material>
+  <material name="link_blue">
+    <color rgba="0.38 0.56 0.86 1"/>
+  </material>
+  <material name="joint_dark">
+    <color rgba="0.20 0.22 0.26 1"/>
+  </material>
+  <material name="flange_orange">
+    <color rgba="0.95 0.55 0.15 1"/>
+  </material>
+
+  <!-- ── base_link: mounting can, up to the shoulder-pan joint (d1) ── -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.11815" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.1125" length="0.2363"/></geometry>
+      <material name="base_gray"/>
+    </visual>
+  </link>
+
+  <joint name="shoulder_pan_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="shoulder_link"/>
+    <origin xyz="0 0 0.2363" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.2832" upper="6.2832" effort="738" velocity="2.0944"/>
+  </joint>
+
+  <link name="shoulder_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.093" length="0.21"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+  </link>
+
+  <joint name="shoulder_lift_joint" type="revolute">
+    <parent link="shoulder_link"/>
+    <child link="upper_arm_link"/>
+    <origin xyz="0 0 0" rpy="1.570796327 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.2832" upper="6.2832" effort="738" velocity="2.0944"/>
+  </joint>
+
+  <!-- upper_arm_link: knuckle + bone spanning a2 along -X at z = 0.2081 -->
+  <link name="upper_arm_link">
+    <visual>
+      <origin xyz="0 0 0.1282" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.087" length="0.3167"/></geometry>
+      <material name="joint_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.431 0 0.2081" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.075" length="0.862"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+  </link>
+
+  <joint name="elbow_joint" type="revolute">
+    <parent link="upper_arm_link"/>
+    <child link="forearm_link"/>
+    <origin xyz="-0.862 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.1416" upper="3.1416" effort="433" velocity="2.618"/>
+  </joint>
+
+  <!-- forearm_link: elbow knuckle, bone spanning a3 along -X at z = 0.0106,
+       then the rise to the d4 wrist plane (z = 0.201) at wrist_1 -->
+  <link name="forearm_link">
+    <visual>
+      <origin xyz="0 0 0.1093" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.069" length="0.3393"/></geometry>
+      <material name="joint_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.36435 0 0.0106" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.06" length="0.7287"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.7287 0 0.1058" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.057" length="0.1904"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+  </link>
+
+  <joint name="wrist_1_joint" type="revolute">
+    <parent link="forearm_link"/>
+    <child link="wrist_1_link"/>
+    <origin xyz="-0.7287 0 0.201" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.2832" upper="6.2832" effort="107" velocity="3.6652"/>
+  </joint>
+
+  <!-- wrist_1_link: knuckle + bone spanning d5 along -Y to wrist_2 -->
+  <link name="wrist_1_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.063" length="0.135"/></geometry>
+      <material name="joint_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 -0.07965 0" rpy="1.570796327 0 0"/>
+      <geometry><cylinder radius="0.057" length="0.1593"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+  </link>
+
+  <joint name="wrist_2_joint" type="revolute">
+    <parent link="wrist_1_link"/>
+    <child link="wrist_2_link"/>
+    <origin xyz="0 -0.1593 0" rpy="1.570796327 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.2832" upper="6.2832" effort="107" velocity="3.6652"/>
+  </joint>
+
+  <!-- wrist_2_link: knuckle + bone spanning d6 along +Y to wrist_3 -->
+  <link name="wrist_2_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.06" length="0.1275"/></geometry>
+      <material name="joint_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.07715 0" rpy="1.570796327 0 0"/>
+      <geometry><cylinder radius="0.054" length="0.1543"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+  </link>
+
+  <joint name="wrist_3_joint" type="revolute">
+    <parent link="wrist_2_link"/>
+    <child link="wrist_3_link"/>
+    <origin xyz="0 0.1543 0" rpy="1.570796327 3.141592654 3.141592654"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-6.2832" upper="6.2832" effort="107" velocity="3.6652"/>
+  </joint>
+
+  <!-- wrist_3_link: the tool flange (tool0). +Z points out of the flange face. -->
+  <link name="wrist_3_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.057" length="0.075"/></geometry>
+      <material name="joint_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.045" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0465" length="0.03"/></geometry>
+      <material name="flange_orange"/>
+    </visual>
+  </link>
+
+</robot>

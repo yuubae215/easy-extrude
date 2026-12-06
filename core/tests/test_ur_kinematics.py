@@ -612,24 +612,32 @@ def test_chain_rejects_wrong_joint_count():
 # 単なる回帰テストであって「2 つの実装が一致している」を一度も言わない。
 # フィクスチャは生成物 (`node scripts/gen-cross-language-fk.mjs`)、源は URDF ただ 1 つ。
 
-_FK_FIXTURE = (
-    pathlib.Path(__file__).resolve().parents[2]
-    / "fixtures/cross-language/ur5e-forward-kinematics.json"
-)
+_REPO = pathlib.Path(__file__).resolve().parents[2]
+
+# 機種ごとの FK フィクスチャ (ADR-179 S1)。パスは**字面で**書く — 登録簿
+# (`CrossLanguageDerivation.test.js`) は消費者の本文を grep して「同じファイルを
+# 読んでいる」を問う。
+_FK_FIXTURES = {
+    "ur5e": _REPO / "fixtures/cross-language/ur5e-forward-kinematics.json",
+    "ur20": _REPO / "fixtures/cross-language/ur20-forward-kinematics.json",
+}
+_FK_FIXTURE = _FK_FIXTURES["ur5e"]
+_ARMS = pytest.mark.parametrize("model", sorted(_FK_FIXTURES))
 
 
-def _fk_fixture() -> dict:
-    return json.loads(_FK_FIXTURE.read_text(encoding="utf-8"))
+def _fk_fixture(model: str = "ur5e") -> dict:
+    return json.loads(_FK_FIXTURES[model].read_text(encoding="utf-8"))
 
 
-def test_the_cross_language_fixture_is_present_and_declares_ur5e():
+@_ARMS
+def test_the_cross_language_fixture_is_present_and_declares_its_model(model):
     """フィクスチャの不在は「一致している」ではなく「問うていない」。
 
     ファイルが消えた日に下のテストが**静かに 0 件走る**のを防ぐ (原則 #31 —
     数えない不在は検査を素通りする)。
     """
-    fixture = _fk_fixture()
-    assert fixture["subject"] == "ur5e-forward-kinematics"
+    fixture = _fk_fixture(model)
+    assert fixture["subject"] == f"{model}-forward-kinematics"
     assert len(fixture["cases"]) >= 12
     assert set(fixture["dh"]) == set(_DH_KEYS_FOR_FIXTURE)
 
@@ -637,7 +645,8 @@ def test_the_cross_language_fixture_is_present_and_declares_ur5e():
 _DH_KEYS_FOR_FIXTURE = ("d1", "a2", "a3", "d4", "d5", "d6")
 
 
-def test_dh_forward_kinematics_reproduces_the_urdf_derived_fixture():
+@_ARMS
+def test_dh_forward_kinematics_reproduces_the_urdf_derived_fixture(model):
     """URDF を四元数で解いた JS の答えを、導出された DH を行列で解いた core が再現する。
 
     この 2 つがずれた日に起きるのは表示の乱れではない: **探索が干渉ありと判定して
@@ -645,7 +654,7 @@ def test_dh_forward_kinematics_reproduces_the_urdf_derived_fixture():
     まさにこの DH から腕リンクを組む)。ADR-141 が「画面の腕と探索が解く腕を同じ
     1 台にする」と決めたことの、一段深いところでの同じ主張である。
     """
-    fixture = _fk_fixture()
+    fixture = _fk_fixture(model)
     dh = UrDhParameters(**{k: float(fixture["dh"][k]) for k in _DH_KEYS_FOR_FIXTURE})
     tolerance = float(fixture["tolerance"])
     worst = 0.0
@@ -656,7 +665,8 @@ def test_dh_forward_kinematics_reproduces_the_urdf_derived_fixture():
     assert worst <= tolerance, f"最大差 {worst} > 許容 {tolerance}"
 
 
-def test_the_chain_agrees_with_the_fixture_at_its_last_element():
+@_ARMS
+def test_the_chain_agrees_with_the_fixture_at_its_last_element(model):
     """ADR-145 の腕リンクを組むチェーンも、同じ数に着地する。
 
     腕スイープが使うのは `forward_kinematics_chain` であって
@@ -664,7 +674,7 @@ def test_the_chain_agrees_with_the_fixture_at_its_last_element():
     **「はず」は主張なので問う** — ここが外れると、干渉判定が見る腕だけが
     画面の腕から静かにずれる。
     """
-    fixture = _fk_fixture()
+    fixture = _fk_fixture(model)
     dh = UrDhParameters(**{k: float(fixture["dh"][k]) for k in _DH_KEYS_FOR_FIXTURE})
     for case in fixture["cases"]:
         chain = forward_kinematics_chain(dh, tuple(float(v) for v in case["joints"]))
@@ -683,31 +693,34 @@ def test_the_chain_agrees_with_the_fixture_at_its_last_element():
 # フィクスチャが古いまま JS 側だけが緑になる状態を防ぐ: 生成器を走らせ忘れたまま
 # core/ の IK を変えると、JS は「古い core/」に準拠したまま緑を出し続ける。
 
-_IK_FIXTURE = (
-    pathlib.Path(__file__).resolve().parents[2]
-    / "fixtures/cross-language/ur5e-inverse-kinematics.json"
-)
+_IK_FIXTURES = {
+    "ur5e": _REPO / "fixtures/cross-language/ur5e-inverse-kinematics.json",
+    "ur20": _REPO / "fixtures/cross-language/ur20-inverse-kinematics.json",
+}
+_IK_FIXTURE = _IK_FIXTURES["ur5e"]
 
 
-def _ik_fixture() -> dict:
-    return json.loads(_IK_FIXTURE.read_text(encoding="utf-8"))
+def _ik_fixture(model: str = "ur5e") -> dict:
+    return json.loads(_IK_FIXTURES[model].read_text(encoding="utf-8"))
 
 
-def test_the_inverse_kinematics_fixture_is_present_and_exercises_all_branches():
+@_ARMS
+def test_the_inverse_kinematics_fixture_is_present_and_exercises_all_branches(model):
     """フィクスチャの不在・退化は「一致している」ではなく「問うていない」。
 
     「最大 8 解」を主張するのに 1 解しか出ない姿勢ばかりなら、分岐を 1 本しか
     通らない実装でも緑になる。分岐の網羅を**数で宣言**しておく。
     """
-    fixture = _ik_fixture()
-    assert fixture["subject"] == "ur5e-inverse-kinematics"
+    fixture = _ik_fixture(model)
+    assert fixture["subject"] == f"{model}-inverse-kinematics"
     counts = [len(c["solutions"]) for c in fixture["cases"]]
     assert len(counts) >= 12
     assert 8 in counts, "8 解が出る姿勢が 1 つも無い"
     assert min(counts) >= 2, "解が 1 本以下の姿勢は分岐を問えない"
 
 
-def test_the_fixture_still_matches_what_core_computes_today():
+@_ARMS
+def test_the_fixture_still_matches_what_core_computes_today(model):
     """生成器を走らせ忘れたまま core/ の IK を変えていないか。
 
     これを問わないと、フィクスチャは**古い core/** を固定したまま残り、JS 側は
@@ -715,7 +728,7 @@ def test_the_fixture_still_matches_what_core_computes_today():
     現実から切り離される (ADR-115 の「宣言は在るが読む機械が無い」の変種で、
     ここでは *読む機械は在るが読んでいる数が古い*)。
     """
-    fixture = _ik_fixture()
+    fixture = _ik_fixture(model)
     dh = UrDhParameters(**{k: float(fixture["dh"][k]) for k in _DH_KEYS_FOR_FIXTURE})
     tolerance = float(fixture["tolerance"])
     for case in fixture["cases"]:
@@ -726,13 +739,14 @@ def test_the_fixture_still_matches_what_core_computes_today():
             assert got == pytest.approx(tuple(want), abs=tolerance)
 
 
-def test_every_fixture_solution_round_trips_through_forward_kinematics():
+@_ARMS
+def test_every_fixture_solution_round_trips_through_forward_kinematics(model):
     """FK∘IK = 恒等 (原則 #28 の商の上の fixpoint)。
 
     フィクスチャとの一致は「両方が同じ間違いをしている」でも緑になるので、
     **フィクスチャを使わない独立な性質**を別に問う。
     """
-    fixture = _ik_fixture()
+    fixture = _ik_fixture(model)
     dh = UrDhParameters(**{k: float(fixture["dh"][k]) for k in _DH_KEYS_FOR_FIXTURE})
     for case in fixture["cases"]:
         target = tuple(float(v) for v in case["target"])
