@@ -97,6 +97,7 @@ import { fileURLToPath } from 'node:url'
 
 import { adrStatuses } from './adr-status.mjs'
 import { hasExpiryTrigger, evaluateTriggers, TRIGGER_HELP } from './expiry-trigger.mjs'
+import { summaryText } from './gsn-summary.mjs'
 import { BUSINESS_TREE, TAG, collectHungTrees, collectHangSites, topGoalLabels } from './gsn-attribution.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -571,8 +572,8 @@ function collectDeclaredUnsupported() {
         current.labels.push(...labels[1].split(',').map(s => s.trim()))
         return
       }
-      const summary = /^summary\s+"([\s\S]*)"?$/.exec(text)
-      if (summary && pendingAssumption) pendingAssumption.summary += summary[1]
+      const summary = summaryText(text)
+      if (summary !== null && pendingAssumption) pendingAssumption.summary += summary
     })
     flush()
   }

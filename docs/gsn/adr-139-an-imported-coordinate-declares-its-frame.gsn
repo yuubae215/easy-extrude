@@ -74,7 +74,7 @@ labels adr-139, adr-138, adr-137, adr-136, adr-115, adr-120, adr-018, principle-
 
             assumption LegacyFileMigrationIsDeclaredUndecided
             uuid 9f2a7b41-6c5d-4a8e-b3f7-4e5f6a7b809f
-            summary "既存ファイルは frame 未宣言なので移行の扱いが要る。本 ADR は『旧版は読めるが、読んだ時点で frame を人に尋ねる』と提案するに留め、UI の形は決めていない — ここを今決めると画面設計を先取りする。**『対象外』とは書かない**: 原則 #29 の二状態でいえば契約ありでも明示的対象外でもなく **まだ決めていない** (DEF-034/035 と同じ扱い)。満期=PATH:schema/scene-1.4.schema.json"
+            summary "既存ファイルは frame 未宣言なので移行の扱いが要る。本 ADR は『旧版は読めるが、読んだ時点で frame を人に尋ねる』と提案するに留め、UI の形は決めていない — ここを今決めると画面設計を先取りする。**『対象外』とは書かない**: 原則 #29 の二状態でいえば契約ありでも明示的対象外でもなく **まだ決めていない** (DEF-034/035 と同じ扱い)。起票時の満期 PATH:schema/scene-1.4.schema.json は、scene-1.4 を別の ADR (168・171) が frame ブロック無しで先に使ったため、frame の宣言の語が scene スキーマに現れたときへ張り替えた (2026-12-07)。満期=GREP:schema/scene-1.4.schema.json::handedness"
 
     context ConnectionToProfitTreeDeferred
     uuid 9f2a7b41-6c5d-4a8e-b3f7-4e5f6a7b80a0
