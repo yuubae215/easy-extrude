@@ -60,7 +60,7 @@ export const ROBOT_MODEL_ID = Object.freeze({ UR5E: 'ur5e', UR20: 'ur20' })
  * @returns {boolean}
  */
 export function isRobotModelId(value) {
-  return typeof value === 'string' && Object.hasOwn(ROBOT_MODELS, value)
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ROBOT_MODELS, value)
 }
 
 /**
