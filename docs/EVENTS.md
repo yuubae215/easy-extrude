@@ -80,6 +80,18 @@ emit('robotRoleChanged', id, role)
 | Primary receivers | `AppController` → `OutlinerBridge.setRobotRole()` (the ROBOT badge is role-driven, not name-driven) and `_invalidateRobotRoster()` → `GraspController.refreshRobots()` (the grasp panel's roster read-model) |
 | Note | Identity itself is the base frame's entity **id**; this event announces the *declaration* that makes an entity part of a robot, so views/read-models never poll for it (原則 #5/#18) |
 
+### robotModelChanged
+
+```
+emit('robotModelChanged', id, modelId)
+```
+
+| Item | Description |
+|------|-------------|
+| Payload | `id: string` (the robot base frame), `modelId: string \| null` — WHICH ARM the robot is, a `ROBOT_MODELS` id; null = undeclared (ADR-179 D1/D2) |
+| Fired when | `SceneService.setRobotModel()` — the one writer after birth (the robot panel's model select via `GraspController.setRobotModel` → `SetRobotModelCommand`, and its undo/redo). `addRobot(modelId)` writes the field at birth without the event (the robot is announced by `objectAdded`). Idempotent: an unchanged model emits nothing. A base the DOCUMENT knows is written through `ContextController.declareRobotModel` (a doc-edit that recompiles the scene) instead |
+| Primary receivers | `AppController` → `_invalidateRobotRoster()` (the grasp panel's roster carries each row's model) and `_updateNPanel()`. The drawn arm follows on the next `_syncRobotStage()` (the stage set rebuilds a stage whose arm changed) and the tcp's flange on the next `_updateWorldPoses()` — both derive from the field, so neither keeps a copy |
+
 ### activeChanged
 
 ```

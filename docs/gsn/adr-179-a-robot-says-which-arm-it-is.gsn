@@ -49,15 +49,19 @@ artifacts
                 goal StageS2
                 uuid 4b2c2d64-9f8d-436f-b775-935b57373f36
                 summary "段 S2 で、機種の違う 2 台が同じシーンでそれぞれの運動学と包絡を持つことが分かる"
-                labels stage-s2, support-exploring
+                labels stage-s2
 
-                    context CostS2
+                    solution CostS2
                     uuid 37a923bf-472e-4182-8258-f20ac652dcde
-                    summary "工数: 見積 2〜3 commit (スキーマ 2 本 + 読む所のたどり直し + 2 台のテスト + 台帳) / 実績 未着手"
+                    summary "工数: 見積 2〜3 commit (スキーマ 2 本 + 読む所のたどり直し + 2 台のテスト + 台帳) / 実績 2026-12-07 の 1 commit (スキーマは 3 本 — 当事者回答-3形式)"
 
-                    assumption PlanS2
-                    uuid 56340b58-1189-409a-b686-e0179bb66200
-                    summary "証拠予定: 機種の違う 2 台のシーンの単体テストと、layout・scene の往復 満期=GREP:schema/layout-1.1.schema.json::robotModel"
+                    solution EvidenceS2
+                    uuid 03e9ff12-48f8-4e5e-a7bd-8728d6523b00
+                    summary "node --test 全体が緑 (機種の違う 2 台で探索に載る運動学と行ごとの包絡、未宣言で探索が止まる)。e2e: robot-model 3・tcp-mount 8・robot-appearance 12・grasp-stub 20 が緑"
+                    artifacts
+                    - "src/controller/GraspController.test.js"
+                    - "src/RobotModelAgreement.test.js"
+                    - "e2e/robot-model.spec.js"
 
                 goal StageS4
                 uuid f848537d-fa15-4a31-94cb-8ed1edfe99ea
@@ -97,7 +101,7 @@ artifacts
                 goal D1Decision
                 uuid eac48431-c8fb-4ec3-8702-b6865c70fb4c
                 summary "機種はロボットの base フレームの宣言で、ロボット 1 台につきちょうど 1 つ、値は機種カタログの閉じた語彙"
-                labels decision-D1, support-exploring
+                labels decision-D1
 
                     context D1Form
                     uuid a11915bd-2b5d-4a49-a89b-e955ab545c72
@@ -107,14 +111,18 @@ artifacts
                     uuid 213d7b49-00cf-447b-b753-dc1ebf53e946
                     summary "却下: アプリ全体の「今の機種」の切り替え — 違う機種が同じシーンに並べない"
 
-                    assumption D1Plan
-                    uuid 9c9c87ed-fc65-4dbd-864b-35cf7e0ca6e4
-                    summary "証拠予定: layout のスキーマに robotModel の欄と、知らない id を拒むリゾルバのテスト 満期=GREP:schema/layout-1.1.schema.json::robotModel"
+                    solution D1Evidence
+                    uuid 1d1eb527-cec0-42a4-a9fe-707155b2cc2d
+                    summary "3 つのスキーマに robotModel (enum = カタログの鍵 — RobotModelAgreement.test.js が問う)。知らない id は robotModelOf が throw し、読み込みでも拒む (robotModel.test.js)"
+                    artifacts
+                    - "src/RobotModelAgreement.test.js"
+                    - "src/domain/robotModel.test.js"
+                    - "schema/layout-1.1.schema.json"
 
                 goal D2Decision
                 uuid 0ef97e23-dc9b-4058-9a25-ebb55e6ccae6
                 summary "欄の無い文書の機種は未宣言で、運動学と包絡を出さずに理由を言う"
-                labels decision-D2, support-exploring
+                labels decision-D2
 
                     context D2Form
                     uuid 87f08584-b40d-427e-aba3-165fec2b0af0
@@ -124,9 +132,13 @@ artifacts
                     uuid 1d2ba86d-1d0a-441c-8ba1-b221b7e75bd3
                     summary "却下: 旧い文書を UR5e と読む規則 — 運用開始前に移行規則を持つ費用に見合わない (当事者 2026-12-06)"
 
-                    assumption D2Plan
-                    uuid bb1fe423-d2a6-4285-a4cd-40ad83f115fc
-                    summary "証拠予定: 欄の無い base フレームで運動学が出ず理由が出るテストと、examples の 5 本に robotModel 満期=GREP:examples/layout_palletizing.json::robotModel"
+                    solution D2Evidence
+                    uuid db06329a-fa6a-4638-ae76-1bd82488471c
+                    summary "欄の無い base は未宣言: 探索が理由つきで止まり (GraspController.test.js)、腕を描かずパネルが理由を言う (e2e robot-model)。同梱の 5 本は ur5e を宣言 (RobotModelAgreement.test.js が数える)"
+                    artifacts
+                    - "src/controller/GraspController.test.js"
+                    - "e2e/robot-model.spec.js"
+                    - "src/RobotModelAgreement.test.js"
 
                 goal D3Decision
                 uuid ed552c10-e90e-4552-9253-7cf574c61d07
@@ -151,7 +163,7 @@ artifacts
                 goal D4Decision
                 uuid 94349fd4-2688-4959-aad0-f210dab214d3
                 summary "どの腕かを読む所はすべて、対象のロボットの base フレームから機種の行を引く"
-                labels decision-D4, support-exploring
+                labels decision-D4
 
                     context D4Form
                     uuid 64eeafac-96a7-4443-ab7c-4fea3ae0ba22
@@ -161,9 +173,13 @@ artifacts
                     uuid 0951dbe0-80a0-4987-862e-e6887121ef86
                     summary "却下: 読む所ごとに全体の定数を残す — 読み落とした所が黙って UR5e を使う"
 
-                    assumption D4Plan
-                    uuid 93596f3a-a1a4-49eb-9ded-8e536c012886
-                    summary "証拠予定: 全体の定数を読む所の個数を数える検査と、機種の違う 2 台のシーンのテスト 満期=PATH:src/RobotModelOwnership.test.js"
+                    solution D4Evidence
+                    uuid 21bd6c69-1411-4251-9ab4-8e6a364583ad
+                    summary "全体の定数 (SHIPPED_ROBOT_MODEL_ID・ROBOT_MODEL_LABEL) は消え、Accepted の Retires を pnpm test:adr が以後ずっと問う。読み手の道は robotModelOf → ROBOT_ARMS の 1 本で、機種の違う 2 台が単体 (運動学・包絡) と e2e (描く鎖とフランジ) でそれぞれの行になる"
+                    artifacts
+                    - "scripts/check-adr-status.mjs"
+                    - "src/controller/GraspController.test.js"
+                    - "e2e/robot-model.spec.js"
 
                 goal D5Decision
                 uuid ea6ad4ee-2d89-4d63-be4e-068d2882073c

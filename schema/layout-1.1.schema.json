@@ -419,6 +419,13 @@
             }
           }
         },
+        "robotModel": {
+          "description": "ADR-179 D1: WHICH ARM a robot is — only on a robot base (`robotRole: base`), exactly one per robot: an id of the front's robot model catalog (`src/domain/robotModel.js` ROBOT_MODELS). The drawn chain, the `robot.kinematics` the grasp search sends, the reach envelope and the flange the tcp is composed through are all derived from it. Absent = the model is UNDECLARED (ADR-179 D2): the robot draws no arm and offers no kinematics, and says why — an older document is never read as a UR5e.",
+          "enum": [
+            "ur5e",
+            "ur20"
+          ]
+        },
         "graspFeature": {
           "$ref": "#/$defs/graspFeature"
         },

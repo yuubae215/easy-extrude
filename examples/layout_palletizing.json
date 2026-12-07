@@ -41,6 +41,7 @@
       "name": "robot_base",
       "description": "TF base of the palletizing robot. Bolted to the pedestal top (robot_mount).",
       "robotRole": "base",
+      "robotModel": "ur5e",
       "position": { "x": 0, "y": 0, "z": 700 }
     },
     {

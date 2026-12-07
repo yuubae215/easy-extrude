@@ -12,8 +12,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import {
-  ROBOT_MODEL_ID, ROBOT_MODELS, SHIPPED_ROBOT_MODEL_ID, RETIRED_REACH_PRESETS,
-  robotModelById, reachBandFromDh, reachDisagreements, reachEnvelopeFor,
+  ROBOT_MODEL_ID, ROBOT_MODELS, RETIRED_REACH_PRESETS, ROBOT_MODEL_STATE,
+  robotModelById, robotModelOf, isRobotModelId, reachBandFromDh, reachDisagreements, reachEnvelopeFor,
 } from './robotModel.js'
 import { readUrKinematics, kinematicsDeclarationFromUrdf } from './robotKinematics.js'
 import { parseUrdfChain } from '../robotics/UrdfChain.js'
@@ -29,12 +29,36 @@ test('an undeclared model id throws instead of quietly becoming the UR5e', () =>
   assert.throws(() => robotModelById(undefined), /undeclared robot model/)
 })
 
-test('every declared id has a row, and the shipped model is one of them', () => {
+test('every declared id has a row, and every row a declared id', () => {
   for (const id of Object.values(ROBOT_MODEL_ID)) {
     assert.equal(robotModelById(id).id, id)
   }
   assert.equal(Object.keys(ROBOT_MODELS).length, Object.values(ROBOT_MODEL_ID).length)
-  assert.ok(ROBOT_MODELS[SHIPPED_ROBOT_MODEL_ID], 'the shipped model has no row')
+})
+
+// ── ADR-179 D1/D2: which arm a robot is ─────────────────────────────────────
+
+test('a base with no model is UNDECLARED, with the reason — never read as the UR5e (ADR-179 D2)', () => {
+  for (const base of [{}, { robotModel: null }, null, undefined]) {
+    const r = robotModelOf(base)
+    assert.equal(r.state, ROBOT_MODEL_STATE.UNDECLARED)
+    assert.match(r.reason, /not declared/)
+    assert.equal('model' in r, false)
+  }
+})
+
+test('a declared model resolves to ITS row; an id outside the catalog is refused, not undeclared', () => {
+  assert.equal(robotModelOf({ robotModel: 'ur20' }).model, ROBOT_MODELS.ur20)
+  assert.equal(robotModelOf({ robotModel: 'ur5e' }).model, ROBOT_MODELS.ur5e)
+  assert.throws(() => robotModelOf({ robotModel: 'ur10e' }), /undeclared robot model/)
+  assert.equal(isRobotModelId('ur20'), true)
+  assert.equal(isRobotModelId('toString'), false)   // an own key, not an inherited one
+  assert.equal(isRobotModelId(null), false)
+})
+
+test('an envelope is always SOME model\'s — no global default model to fall back on (ADR-179 D4)', () => {
+  const kinematics = kinematicsDeclarationFromUrdf(URDF)
+  assert.throws(() => reachEnvelopeFor(kinematics), /undeclared robot model/)
 })
 
 test('every row states where its envelope came from', () => {
@@ -101,8 +125,8 @@ test('an inverted envelope is reported even when its max fits the arm', () => {
 })
 
 test('no kinematics ⇒ no envelope offered, rather than a plausible one', () => {
-  assert.equal(reachEnvelopeFor(null), null)
-  assert.equal(reachEnvelopeFor({ kind: 'universalRobots' }), null)   // no dh
+  assert.equal(reachEnvelopeFor(null, ROBOT_MODEL_ID.UR5E), null)
+  assert.equal(reachEnvelopeFor({ kind: 'universalRobots' }, ROBOT_MODEL_ID.UR5E), null)   // no dh
 })
 
 // ── The assertion this file exists for ──────────────────────────────────────
@@ -114,7 +138,7 @@ test('the shipped envelope describes the arm the app DRAWS', () => {
   // other. Swap the URDF for a UR10e and this fails; move reachMax to 1.3 and
   // this fails.
   const { dh } = readUrKinematics(parseUrdfChain(URDF))
-  const { reach, label } = robotModelById(SHIPPED_ROBOT_MODEL_ID)
+  const { reach, label } = robotModelById(ROBOT_MODEL_ID.UR5E)
   assert.deepEqual(reachDisagreements(reach, dh), [],
     `${label}'s declared envelope does not fit the drawn chain`)
 
@@ -130,8 +154,8 @@ test('the envelope the view will publish is the shipped one', () => {
   // `?raw`), so the composition it performs is reproduced from the same inputs.
   const kinematics = kinematicsDeclarationFromUrdf(URDF)
   assert.ok(kinematics, 'the bundled URDF stopped being UR-shaped')
-  assert.deepEqual(reachEnvelopeFor(kinematics),
-    robotModelById(SHIPPED_ROBOT_MODEL_ID).reach)
+  assert.deepEqual(reachEnvelopeFor(kinematics, ROBOT_MODEL_ID.UR5E),
+    robotModelById(ROBOT_MODEL_ID.UR5E).reach)
 })
 
 // ── ADR-179 S1: every row, not only the shipped one ─────────────────────────

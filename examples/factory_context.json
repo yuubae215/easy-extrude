@@ -222,6 +222,7 @@
           "name": "robot_base",
           "description": "TF base of the industrial robot. Bolted to the base plate top (z=830, robot_mount).",
           "robotRole": "base",
+          "robotModel": "ur5e",
           "position": {
             "x": 2650,
             "y": 0,

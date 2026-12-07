@@ -415,6 +415,33 @@ export function setEntityHand(doc, ref, hand) {
 }
 
 /**
+ * Set (or clear) WHICH ARM a robot is — the `robotModel` of a robot base entity
+ * in the document's layout (ADR-179 D1), input-immutable. The document-side
+ * writer for a base the document KNOWS (a scene-only robot is written by
+ * `SceneService.setRobotModel` — the ADR-129 split, as for the hand). Without it
+ * the next document edit recompiles the scene from a layout with no model and
+ * the arm the user chose silently disappears.
+ *
+ * `modelId === null` deletes the key (UNDECLARED — never a default, D2). A ref
+ * with no matching entity is a no-op clone.
+ *
+ * @param {object} doc
+ * @param {string} ref  Layout DSL entity ref of the robot base CoordinateFrame
+ * @param {string|null} modelId  a `ROBOT_MODELS` id
+ * @returns {object} new doc
+ */
+export function setEntityRobotModel(doc, ref, modelId) {
+  const clone    = _clone(doc)
+  const entities = clone.specification?.layout?.entities
+  if (!Array.isArray(entities)) return clone
+  const i = entities.findIndex(e => e?.ref === ref)
+  if (i === -1) return clone
+  if (modelId == null) delete entities[i].robotModel
+  else entities[i].robotModel = modelId
+  return clone
+}
+
+/**
  * Set (or clear) a frame's vision-camera declaration — `camera` on a
  * CoordinateFrame entity in the document's layout (ADR-164 D3), input-immutable.
  * The document-side writer for a frame the document KNOWS (a scene-only frame is

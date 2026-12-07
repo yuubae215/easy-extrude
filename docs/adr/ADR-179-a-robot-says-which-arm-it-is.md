@@ -1,8 +1,8 @@
 # 179. ロボットは自分がどの腕かを言う — 機種を 2 台目 (UR20) からロボットの実体の性質にする
 
-- Status: Proposed
+- Status: Accepted (2026-12-07 — 当事者が S2 の俯瞰で Q1〜Q3 に「推奨で良い」。**段階実装: S1・S2 実装済み、S3 (追加メニュー)・S4 (UR20 の写実の形) は未着手** — 下の「実装メモ (S2)」) — 起票時: Proposed (2026-12-06)
 - Date: 2026-12-06
-- Deciders: yuubae215 (S1 の俯瞰の Q1〜Q3 に「推奨で良い」2026-12-06。ADR-178 の判断待ちへの返事 2026-12-06: 「URだけで良いから足しましょう」→ 可搬の大きい UR を足す。次の一手に「B からにしましょう」— この ADR を ADR-178 S1 より先に起票。D2 の判断待ちへの返事 2026-12-06: 「案1が優しくはあるけど、まだ運用開始してないから案2でも良いよ。安い方で」), Claude (起票)
+- Deciders: yuubae215 (S2 の俯瞰の Q1〜Q3 に「推奨で良い」2026-12-07。S1 の俯瞰の Q1〜Q3 に「推奨で良い」2026-12-06。ADR-178 の判断待ちへの返事 2026-12-06: 「URだけで良いから足しましょう」→ 可搬の大きい UR を足す。次の一手に「B からにしましょう」— この ADR を ADR-178 S1 より先に起票。D2 の判断待ちへの返事 2026-12-06: 「案1が優しくはあるけど、まだ運用開始してないから案2でも良いよ。安い方で」), Claude (起票)
 - 状態台帳: S2 で `docs/STATE_LEDGER.md` に「ロボットの機種」の行を足す (機種の基数がアプリ全体で 1 → N、ロボット 1 台につき機種ちょうど 1 — D1。コードと同じ commit)
 - 段: S1 (機種の行と DH・準拠フィクスチャ) → S2 (機種をロボットの性質に) → S3 (追加メニューと表示) → S4 (UR20 の写実の形をプリミティブで組む — D6)
 - Retires: GREP:src/controller/AppController.js::SHIPPED_ROBOT_MODEL_ID · GREP:src/view/robotSkeleton.js::ROBOT_MODEL_LABEL
@@ -65,7 +65,11 @@ flowchart LR
 
 `robotRole: base` のフレームが `robotModel` (機種カタログの id) を持つ。値は閉じた語彙
 (`ROBOT_MODELS` の鍵) で、知らない id は読み込みで理由つきで拒む (`robotModelById` が throw する
-今の規律のまま)。layout と scene の両方のスキーマに任意の欄として足す (加算的)。
+今の規律のまま)。layout・scene・context の 3 つのスキーマに任意の欄として足す (加算的)。
+
+当事者回答-3形式 (2026-12-07、S2 の俯瞰 Q1): 手 (`hand`) と同じく 3 形式すべてに足す。context が欄を
+持たないと、書き足す同梱の 5 本のうち context 形式の 2 本が保存し直すたびに機種を黙って失う。
+3 つの enum がカタログの鍵と一致することは `src/RobotModelAgreement.test.js` が問う。
 
 ### D2. 欄の無い文書の機種は未宣言で、推し量らない
 
@@ -76,6 +80,10 @@ flowchart LR
 
 当事者回答-旧い文書 (2026-12-06): まだ運用を始めていないので、旧い文書を読む規則 (案 1) は作らず、
 安い方 (未宣言として止める) にする。
+
+当事者回答-未宣言の絵 (2026-12-07、S2 の俯瞰 Q2): 未宣言のロボットには腕を描かない (stage を作らない)。
+土台の座標系は残り、手先は腕なしの位置 (`NO_ARM_FLANGE_POSE` — 土台と一致) に置き、ロボットの
+パネルが理由を言い、そこで機種を選ぶ。機種の無い仮の腕は描かない — 宣言されていない形を見せない。
 
 ### D3. 機種の行は DH・包絡・出所を持ち、包絡は DH 帯に縛る (ADR-141 を行ごとに)
 
@@ -130,6 +138,11 @@ UR20 のメッシュは UR の「Terms and Conditions for use of Graphical Docum
 `Shift+A → Robot` は機種の一覧 (UR5e / UR20) を出す。どちらを足したかはロボットの宣言として
 書かれる。
 
+当事者回答-S3までの追加 (2026-12-07、S2 の俯瞰 Q3): S2 から S3 までのあいだ、`Shift+A → Robot` は
+`robotModel: "ur5e"` を**文書に書く** (`SceneService.addRobot(ROBOT_MODEL_ID.UR5E)`)。読み込み時に
+既定を埋めるのとは違い、書かれた宣言として残る。S3 で機種の一覧に置き換える。既に在るロボットの
+機種を選び直す場所として、S2 でロボットのパネル (`ArmDeclarations`) に機種の選択を置く。
+
 ## Consequences — Evidence と tradeoff
 
 - 肯定的: ADR-178 の実測が UR20 の配置で使える。違う機種が同じシーンに並ぶ。機種を読む所が
@@ -149,3 +162,22 @@ UR20 のメッシュは UR の「Terms and Conditions for use of Graphical Docum
 - 基数 (原則 #31): 機種の基数がアプリ全体で 1 → N。ロボット 1 台あたりは 0 (未宣言 — D2) か 1。
   台帳の基数列に両方を書く。
 - 真実の源は一つ (§1.1): 描く鎖・運動学・包絡を機種の行から導き、ロボットに長さを直接持たせない。
+
+## 実装メモ (S2) — 2026-12-07
+
+- 読み手の道は 1 本: `robotModelOf(baseFrame)` (`src/domain/robotModel.js`) → カタログの行 →
+  `ROBOT_ARMS` (`src/view/robotSkeleton.js` — 機種ごとに URDF から描く鎖・運動学・関節の順・フランジの
+  休止姿勢・包絡を導く)。`SceneService` は機種ごとのフランジの表を受け、tcp をそのロボットの機種の
+  フランジで合成する。`RobotStageSet.sync` はロボットごとに腕を受け、未宣言なら stage を作らず、機種が
+  変わったら作り直す。`GraspController` は探索の主語の機種の運動学を載せ、未宣言なら理由つきで止める。
+- 書き手: `SceneService.addRobot(modelId)` / `setRobotModel()`、文書が知る base は
+  `DocBuilder.setEntityRobotModel` (ADR-129 の分割)。取り消しは `SetRobotModelCommand`。
+- 全体の定数 `SHIPPED_ROBOT_MODEL_ID`・`ROBOT_MODEL_LABEL` は消えた (`Retires:` — Accepted になったので
+  `pnpm test:adr` が以後ずっと不在を問う)。`reachEnvelopeFor` は機種を必須の引数に取る。
+- UR20 で写実を選ぶと、`NoRealisticShapeError` で骨格のまま理由を言う (D6 — S4 まで)。
+- 同梱の `examples/` 5 本に `robotModel: "ur5e"`。ロボットの実体を持たず事実だけで腕を語る
+  `cell_region_context.json` の reach は、カタログのどれかの腕であることを問う (比べる機種が無いため)。
+- 読み違えやすい点: e2e の旧い形式の文書 (`tcp-mount.spec.js` の ADR-151 以前の layout) にも機種を足した。
+  そのテストが問うのは tcp の取付けの軸で、機種が無いと腕が描かれず別の軸で落ちるため。未宣言の場合は
+  `e2e/robot-model.spec.js` が別に問う。
+

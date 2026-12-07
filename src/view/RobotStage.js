@@ -2,7 +2,6 @@
 import * as THREE from 'three'
 import URDFLoader from 'urdf-loader'
 import { jointValuesFor, drawsTranslucent } from '../domain/robotConfig.js'
-import { ROBOT_JOINT_NAMES, ROBOT_URDF_TEXT } from './robotSkeleton.js'
 import { MM_PER_METER } from '../domain/worldUnits.js'
 import {
   ROBOT_RENDER_STYLE, assertRenderStyle, isRedundantStyleRequest, settledStyle,
@@ -95,6 +94,18 @@ function sameHand(a, b) {
  * the same instant (`RobotRevealMath`). Once solid, the arm casts the one
  * stage light's real shadow, like every body (ADR-166 M6).
  */
+/**
+ * The realistic look was asked of a model that has none (ADR-179 D6). A typed
+ * failure so the owner can say WHY the arm stays a skeleton — this is not a
+ * download that failed and might succeed on retry.
+ */
+export class NoRealisticShapeError extends Error {
+  constructor(label) {
+    super(`${label} has no realistic shape yet — it is drawn as the lightweight skeleton.`)
+    this.name = 'NoRealisticShapeError'
+  }
+}
+
 export class RobotStage {
   /**
    * @param {THREE.Scene} scene
@@ -113,6 +124,15 @@ export class RobotStage {
     this.robot = null
     /** The robot's id — the identity the waiting light's phase comes from (ADR-093 D1). */
     this._id = opts.id ?? null
+    /**
+     * WHICH ARM this stage draws (ADR-179 D4) — one `ROBOT_ARMS` row of
+     * `robotSkeleton.js`, decided by the robot's base frame. Required: a stage
+     * with no arm would have to pick one, and picking is the defect ADR-179
+     * removes (a robot whose model is undeclared gets no stage — `RobotStageSet`).
+     * @type {{id: string, label: string, urdfText: string, jointNames: readonly string[], realisticShape: boolean}}
+     */
+    if (!opts.arm?.urdfText) throw new Error('RobotStage: no arm given (ADR-179 D4 — which model is this robot?)')
+    this.arm = opts.arm
     this._reduced = prefersReducedMotion()
     this._unsubReduced = onReducedMotionChange(r => { this._reduced = r })
     /**
@@ -217,9 +237,9 @@ export class RobotStage {
   /** Parses the bundled primitive-geometry skeleton. Synchronous, no network (ADR-088 §1.1). */
   _buildSkeletonRobot() {
     // Parse the SAME bundled URDF string the tcp seed is derived from
-    // (ROBOT_URDF_TEXT, ADR-088 §1.1) — one source drives both the drawn flange
+    // (this model's `urdfText`, ADR-088 §1.1 / ADR-179 D4) — one source drives both the drawn flange
     // and the seed, and no runtime fetch is needed. `parse` is synchronous.
-    return new URDFLoader().parse(ROBOT_URDF_TEXT)
+    return new URDFLoader().parse(this.arm.urdfText)
   }
 
   /**
@@ -525,6 +545,12 @@ export class RobotStage {
     this._pendingStyle = style
     let robot
     try {
+      if (style === ROBOT_RENDER_STYLE.REALISTIC && !this.arm.realisticShape) {
+        // ADR-179 D6: this model has no realistic look yet (UR's meshes are not
+        // shipped; the primitive build is S4). Never dress it in another model's
+        // meshes — keep the skeleton and say so through the rejection below.
+        throw new NoRealisticShapeError(this.arm.label)
+      }
       robot = style === ROBOT_RENDER_STYLE.REALISTIC
         ? await instantiateRealisticRobot()
         : this._buildSkeletonRobot()
@@ -616,7 +642,7 @@ export class RobotStage {
     // only performs the write. Every non-drawable case (null, `undeclared`, a
     // vector of the wrong length) comes back as the COMPLETE rest map, so the
     // arm can never be left half-posed.
-    this.setJointValues(jointValuesFor(preview?.joints ?? null, ROBOT_JOINT_NAMES))
+    this.setJointValues(jointValuesFor(preview?.joints ?? null, this.arm.jointNames))
     // ADR-144 D4: the SAME method that decided which configuration to draw also
     // decides how it looks. An approximation drawn solid is indistinguishable
     // from a solution, which is the one failure mode ADR-144 accepts a cost to
@@ -759,7 +785,7 @@ export class RobotStage {
     if (!this.robot) return null
     /** @type {Record<string, number>} */
     const joints = {}
-    for (const name of ROBOT_JOINT_NAMES) {
+    for (const name of this.arm.jointNames) {
       const joint = this.robot.joints?.[name]
       if (joint) joints[name] = joint.angle
     }

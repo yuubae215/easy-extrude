@@ -137,7 +137,7 @@ const CUP_HAND = DEFAULT_HAND_BY_KIND.suction
 
 function fakeRobotScene(hand = undefined) {
   const objects = new Map([
-    ['f_base', { id: 'f_base', name: 'robot_base', parentId: null }],
+    ['f_base', { id: 'f_base', name: 'robot_base', parentId: null, robotModel: 'ur5e' }],
     ['f_tcp',  { id: 'f_tcp',  name: 'tcp',        parentId: 'f_base', ...mountFields(), ...(hand ? { hand } : {}) }],
   ])
   const poseById = { f_base: ROBOT_POSES.robot_base, f_tcp: ROBOT_POSES.tcp }
@@ -179,6 +179,17 @@ function makeCtrl({ bff = null, layoutDsl = LAYOUT, loaded = true, isNegotiation
       enterNegotiation() { this.isNegotiation = true },
     },
   }
+}
+
+/**
+ * The injected per-model arms (ADR-179 D4) with `kinematics` on the UR5e row —
+ * the shape `robotSkeleton.js` `ROBOT_ARMS` has, minus the URDF-derived parts
+ * these tests do not read.
+ */
+const UR5E_DH_DECLARATION = { kind: 'universalRobots', dh: { d1: 0.1625, a2: -0.425, a3: -0.3922, d4: 0.1333, d5: 0.0997, d6: 0.0996 } }
+
+function armsWith(kinematics) {
+  return { ur5e: { id: 'ur5e', label: 'UR5e (6-axis)', kinematics, reach: null } }
 }
 
 /** Build a controller + fresh fake store; returns both. */
@@ -648,7 +659,7 @@ test('the camera is DERIVED from the camera entity, and the gripper from the tcp
 test('URDF 由来の運動学宣言が request に載る — ADR-127 の解析解が初めて画面に届く経路', async () => {
   const kinematics = { kind: 'universalRobots', dh: { d1: 0.1625, a2: -0.425, a3: -0.3922, d4: 0.1333, d5: 0.0997, d6: 0.0996 } }
   const rec = recordingBff()
-  const { gc } = setup({ bff: rec.bff }, { robotKinematics: kinematics })
+  const { gc } = setup({ bff: rec.bff }, { robotArms: armsWith(kinematics) })
   await gc.runGraspSearch({})
   assert.deepEqual(rec.sent.graspSearch.robot.kinematics, kinematics)
   // ...and it rides ON the robot it describes, not beside it: the base pose and
@@ -828,9 +839,9 @@ test('a robot-less scene lands in no-robot and never reaches the BFF (ADR-090 De
 /** Two robots, each a base + tcp pair carrying declared roles (ADR-090). */
 function fakeTwoRobotScene() {
   const objects = new Map([
-    ['f_base', { id: 'f_base', name: 'robot_base',   parentId: null,    robotRole: 'base' }],
+    ['f_base', { id: 'f_base', name: 'robot_base',   parentId: null,    robotRole: 'base', robotModel: 'ur5e' }],
     ['f_tcp',  { id: 'f_tcp',  name: 'tcp',          parentId: 'f_base', robotRole: 'tcp', ...mountFields() }],
-    ['g_base', { id: 'g_base', name: 'robot_base_2', parentId: null,    robotRole: 'base' }],
+    ['g_base', { id: 'g_base', name: 'robot_base_2', parentId: null,    robotRole: 'base', robotModel: 'ur20' }],
     ['g_tcp',  { id: 'g_tcp',  name: 'tcp_2',        parentId: 'g_base', robotRole: 'tcp', ...mountFields() }],
   ])
   // mm (world-units, ADR-136) — see ROBOT_POSES above.
@@ -908,7 +919,49 @@ test('refreshRobots publishes the roster as a labelled read-model', () => {
   gc.refreshRobots()
   const robots = store.getState().context.robots
   assert.equal(robots.cardinality, 'single')
-  assert.deepEqual(robots.list, [{ id: 'f_base', label: 'robot_base', hasTcp: true, tcpId: 'f_tcp' }])
+  assert.deepEqual(robots.list, [{
+    id: 'f_base', label: 'robot_base', hasTcp: true, tcpId: 'f_tcp',
+    // WHICH ARM, per row (ADR-179 D4). No arms injected here, so no envelope.
+    model: { state: 'declared', id: 'ur5e', label: 'UR5e (6-axis)', reach: null },
+  }])
+})
+
+// ── ADR-179 S2: which arm is a property of each robot ───────────────────────
+
+test('機種が宣言されていないロボットは探索を止め、理由を言う — UR5e として解かない (ADR-179 D2)', async () => {
+  const rec = recordingBff()
+  const { gc, ctrl, grasp } = setup({ bff: rec.bff }, { robotArms: armsWith(UR5E_DH_DECLARATION) })
+  delete ctrl._scene.objects.get('f_base').robotModel   // an older document: no model written
+  await gc.runGraspSearch({})
+  assert.equal(rec.sent, null, 'an undeclared arm must not reach the BFF')
+  assert.equal(grasp().status, 'no-robot')
+  assert.match(grasp().reason, /model is not declared/)
+  assert.match(ctrl._uiView.toasts.at(-1).msg, /model is not declared/)
+  gc.refreshRobots()
+  const row = gc._store.getState().context.robots.list[0]
+  assert.equal(row.model.state, 'undeclared')
+  assert.match(row.model.reason, /choose this robot's model/)
+})
+
+test('機種の違う 2 台 — 探索に載る運動学と、行ごとの包絡は、それぞれの機種の行 (ADR-179 D4 — 原則 #31: 1 台では区別できない)', async () => {
+  const UR20 = { kind: 'universalRobots', dh: { d1: 0.2363, a2: -0.862, a3: -0.7287, d4: 0.201, d5: 0.1593, d6: 0.1543 } }
+  const arms = {
+    ur5e: { id: 'ur5e', label: 'UR5e (6-axis)', kinematics: UR5E_DH_DECLARATION, reach: { reachMin: 0.2, reachMax: 0.85, wristConeHalfAngle: 1.05 } },
+    ur20: { id: 'ur20', label: 'UR20 (6-axis)', kinematics: UR20, reach: { reachMin: 0.2, reachMax: 1.75, wristConeHalfAngle: 1.05 } },
+  }
+  const rec = recordingBff()
+  const { gc, store } = setup({ bff: rec.bff }, { robotArms: arms })
+  useTwoRobots(gc)
+  const byId = Object.fromEntries(store.getState().context.robots.list.map(r => [r.id, r.model]))
+  assert.equal(byId.f_base.reach.reachMax, 0.85)
+  assert.equal(byId.g_base.reach.reachMax, 1.75)
+
+  gc.selectRobot('g_base')
+  await gc.runGraspSearch({})
+  assert.deepEqual(rec.sent.graspSearch.robot.kinematics, UR20, 'the UR20 subject was sent another arm')
+  gc.selectRobot('f_base')
+  await gc.runGraspSearch({})
+  assert.deepEqual(rec.sent.graspSearch.robot.kinematics, UR5E_DH_DECLARATION)
 })
 
 test('a pre-ADR-151 tcp (no mount declared) never reaches the wire — the upgrade is what makes it usable', async () => {
@@ -924,7 +977,7 @@ test('a pre-ADR-151 tcp (no mount declared) never reaches the wire — the upgra
   // than sent with an invented 150 mm (原則 #31). In the app the scene-entry
   // upgrade has already replaced it by the time anyone searches.
   const objects = new Map([
-    ['f_base', { id: 'f_base', name: 'robot_base', parentId: null }],
+    ['f_base', { id: 'f_base', name: 'robot_base', parentId: null, robotModel: 'ur5e' }],
     ['f_tcp',  { id: 'f_tcp',  name: 'tcp',        parentId: null }],
   ])
   const poseById = { f_base: ROBOT_POSES.robot_base, f_tcp: ROBOT_POSES.tcp }
@@ -1302,7 +1355,7 @@ test('undeclared + 運動学の宣言が在る: 腕はクライアントの解�
   const { gc, stages } = armSetup([
     { rank: 1, pose: reachableWirePose([0.4, 0.0, 0.2]),
       score: { totalScore: 0.9, ikSolvable: true, reachSolution: UNDECLARED } },
-  ], { robotKinematics: UR5E_DECLARATION })
+  ], { robotArms: armsWith(UR5E_DECLARATION) })
   gc.selectCandidate(1)
 
   const [id, preview] = stages.calls.at(-1)
@@ -1319,7 +1372,7 @@ test('クライアントの解は候補の姿勢を**厳密に**実現する (�
   const pose = reachableWirePose([0.3, 0.2, 0.3], 0.5)
   const { gc, stages } = armSetup([
     { rank: 1, pose, score: { totalScore: 0.9, reachSolution: UNDECLARED } },
-  ], { robotKinematics: UR5E_DECLARATION })
+  ], { robotArms: armsWith(UR5E_DECLARATION) })
   gc.selectCandidate(1)
 
   const [, preview] = stages.calls.at(-1)
@@ -1348,7 +1401,7 @@ test('solved のときはクライアントが一度も解かない — ゲー�
   const { gc, stages } = armSetup([
     { rank: 1, pose: reachableWirePose([0.4, 0.0, 0.2]),
       score: { totalScore: 0.9, reachSolution: solved(SOLVED_A) } },
-  ], { robotKinematics: UR5E_DECLARATION })
+  ], { robotArms: armsWith(UR5E_DECLARATION) })
   const counter = countingSolve(gc)
   gc.selectCandidate(1)
 
@@ -1361,7 +1414,7 @@ test('届かない候補は解が無い — 宣言が在っても rest のまま
   // どうやっても届かない。「一番近い配置」を出さないことがここの主張。
   const { gc, stages } = armSetup([
     { rank: 1, pose: EE_POSE, score: { totalScore: 0.9, reachSolution: UNDECLARED } },
-  ], { robotKinematics: UR5E_DECLARATION })
+  ], { robotArms: armsWith(UR5E_DECLARATION) })
   const counter = countingSolve(gc)
   gc.selectCandidate(1)
 

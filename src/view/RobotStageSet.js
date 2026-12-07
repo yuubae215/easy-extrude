@@ -117,9 +117,14 @@ export class RobotStageSet {
   ids() { return [...this._stages.keys()] }
 
   /**
-   * Reconcile the live skeletons with the roster: create a stage for each id that
-   * has none, dispose the ones whose robot is gone. Idempotent — an unchanged
+   * Reconcile the live skeletons with the roster: create a stage for each robot
+   * that has none, dispose the ones whose robot is gone. Idempotent — an unchanged
    * roster does no work, so this is safe to call from the animation loop.
+   *
+   * Each entry names the ARM its robot is (ADR-179 D4). A robot whose model is
+   * undeclared (`arm: null`) gets NO stage — no arm is drawn for it, and its
+   * panel says why (ADR-179 D2); a robot whose model changed gets its stage
+   * rebuilt for the new arm (dispose, then create — 原則 #9/#18).
    *
    * A newly created skeleton is VISIBLE; whether it STAYS visible is decided by
    * its base frame's `explicit` visibility axis, which the caller adopts right
@@ -127,18 +132,30 @@ export class RobotStageSet {
    * that axis' DECLARED default for a seeded robot (ADR-096 §Decision 3), not a
    * default chosen here — this class must not hold a second opinion about it.
    *
-   * @param {Iterable<string>} ids  robot ids currently in the scene
+   * @param {Iterable<{id: string, arm: object|null}>} entries  robots currently in
+   *   the scene, each with the `ROBOT_ARMS` row of its declared model (or null)
    * @returns {boolean} true when the set changed (a stage was added or removed)
    */
-  sync(ids) {
-    const wanted = new Set(ids ?? [])
+  sync(entries) {
+    /** @type {Map<string, object>} robots that get an arm drawn */
+    const wanted = new Map()
+    for (const { id, arm } of entries ?? []) if (arm) wanted.set(id, arm)
     let changed = false
 
-    for (const id of wanted) {
+    // A stage drawing a different arm than its robot now declares goes first, so
+    // the loop below creates the right one in its place.
+    for (const [id, stage] of [...this._stages]) {
+      if (!wanted.has(id) || wanted.get(id) === stage.arm) continue
+      stage.dispose()
+      this._stages.delete(id)
+      changed = true
+    }
+
+    for (const [id, arm] of wanted) {
       if (this._stages.has(id)) continue
       // The stage is told the scene's style AT BIRTH (ADR-150 D2), so it can
       // stay hidden until that style lands instead of flashing the skeleton.
-      const stage = new RobotStage(this._scene, { id, declaredStyle: this._renderStyle, createLabel: this._createLabel })
+      const stage = new RobotStage(this._scene, { id, arm, declaredStyle: this._renderStyle, createLabel: this._createLabel })
       this._stages.set(id, stage)
       // The obligation "a new stage draws the style this scene declared" lives
       // HERE, on the event that creates the stage, not next to the declaration

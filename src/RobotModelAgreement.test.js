@@ -33,7 +33,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO_ROOT, readFileSync } from './census/sources.js'
 import {
-  ROBOT_MODELS, SHIPPED_ROBOT_MODEL_ID, robotModelById,
+  ROBOT_MODELS, robotModelById,
 } from './domain/robotModel.js'
 
 /** 統一の対象にしないもの、と理由。 */
@@ -66,10 +66,22 @@ test('母集団が空でない — 走査が壊れたら「不一致 0 件」で
     `examples から reach 宣言を ${found.length} 件しか拾えなかった — 走査が壊れている`)
 })
 
-test('サンプルシーンが語る腕は、Add が挿す腕と同じ 1 台である', () => {
-  const shipped = robotModelById(SHIPPED_ROBOT_MODEL_ID)
-  const expectedMM = shipped.reach.reachMax * MM_PER_M
+/** その文書のロボットの base が宣言している機種 (ADR-179 D1) を全部拾う。 */
+function declaredModelsIn(file) {
+  const models = []
+  const walk = (o) => {
+    if (Array.isArray(o)) { o.forEach(walk); return }
+    if (!o || typeof o !== 'object') return
+    if (o.robotRole === 'base') models.push(o.robotModel ?? null)
+    Object.values(o).forEach(walk)
+  }
+  walk(JSON.parse(readFileSync(join(REPO_ROOT, file), 'utf8')))
+  return models
+}
 
+test('サンプル文書が語る腕は、その文書のロボットが宣言した機種である (ADR-179 D4)', () => {
+  // ADR-141 の「出荷している 1 台」は、機種がロボットの性質になって (ADR-179)
+  // 「その文書のロボットが宣言した機種」になった。比べる相手を文書ごとに引く。
   const disagreeing = []
   for (const decl of declaredReaches()) {
     // 単位は宣言されている (mm / m)。既定で埋めない — 単位の無い数は比較できない。
@@ -80,15 +92,69 @@ test('サンプルシーンが語る腕は、Add が挿す腕と同じ 1 台で�
       disagreeing.push(`${decl.file} :: ${decl.ref} — reach に単位が宣言されていない (${decl.unit})`)
       continue
     }
-    if (Math.abs(mm - expectedMM) > 1) {
+    const fits = (model) => Math.abs(mm - model.reach.reachMax * MM_PER_M) <= 1
+    const models = [...new Set(declaredModelsIn(decl.file))]
+    if (models.length === 0) {
+      // ロボットの実体を持たず、事実としてだけ腕を語る文書 (cell_region_context)。
+      // 比べる機種は無いが、語る腕はこのアプリが描ける腕のどれかでなければならない
+      // — カタログに無い腕を語る reach は、画面のどの腕とも結びつかない。
+      if (!Object.values(ROBOT_MODELS).some(fits)) {
+        disagreeing.push(`${decl.file} :: ${decl.ref} — ${mm} mm はカタログのどの腕でもない`)
+      }
+      continue
+    }
+    if (models.length !== 1 || models[0] === null) {
+      disagreeing.push(`${decl.file} :: ${decl.ref} — reach を語るのに、比べる機種が 1 つに決まらない (${JSON.stringify(models)})`)
+      continue
+    }
+    const model = robotModelById(models[0])
+    if (!fits(model)) {
       disagreeing.push(
-        `${decl.file} :: ${decl.ref} — ${mm} mm は出荷している ${shipped.label} の ` +
-        `${expectedMM} mm ではない`)
+        `${decl.file} :: ${decl.ref} — ${mm} mm は文書のロボット ${model.label} の ` +
+        `${model.reach.reachMax * MM_PER_M} mm ではない`)
     }
   }
 
   assert.deepEqual(disagreeing, [],
     '画面に描かれる腕と、文書が語る腕が違う:\n' + disagreeing.join('\n'))
+})
+
+test('同梱の文書のロボットは、すべて機種を宣言している (ADR-179 D2 — 未宣言は止まるので、同梱物が止まってはいけない)', () => {
+  const dir = join(REPO_ROOT, 'examples')
+  const undeclared = []
+  let bases = 0
+  for (const name of readdirSync(dir).filter(n => n.endsWith('.json'))) {
+    for (const m of declaredModelsIn(`examples/${name}`)) {
+      bases += 1
+      if (m === null) undeclared.push(`examples/${name}`)
+    }
+  }
+  assert.ok(bases >= 5, `examples からロボットの base を ${bases} 台しか拾えなかった — 走査が壊れている`)
+  assert.deepEqual(undeclared, [])
+})
+
+test('機種の語彙は 1 つ — 3 つのスキーマの enum はカタログの鍵そのもの (ADR-179 D1)', () => {
+  const ids = Object.keys(ROBOT_MODELS).sort()
+  const find = (o) => {
+    if (!o || typeof o !== 'object') return null
+    if (o.properties?.robotModel) return o.properties.robotModel
+    for (const v of Object.values(o)) { const r = find(v); if (r) return r }
+    return null
+  }
+  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.4.schema.json', 'schema/context-0.7.schema.json']) {
+    const prop = find(JSON.parse(readFileSync(join(REPO_ROOT, file), 'utf8')))
+    assert.ok(prop, `${file} に robotModel が無い — その形式で保存すると機種が黙って消える`)
+    assert.deepEqual(prop.enum.filter(v => v !== null).sort(), ids, `${file} の enum がカタログとずれている`)
+  }
+})
+
+test('カタログの行ごとの URDF は、描く側 (robotSkeleton.js) に同梱されている (ADR-179 D4)', () => {
+  // robotSkeleton.js は Vite の ?raw を読むので node から import できない — 綴りを読む。
+  const src = readFileSync(join(REPO_ROOT, 'src/view/robotSkeleton.js'), 'utf8')
+  for (const model of Object.values(ROBOT_MODELS)) {
+    const file = model.urdf.replace(/^public\/robot\//, '')
+    assert.ok(src.includes(`'../../public/robot/${file}?raw'`), `${model.id} の URDF (${model.urdf}) が同梱されていない`)
+  }
 })
 
 test('統一しないものは宣言されている（沈黙ではない）', () => {

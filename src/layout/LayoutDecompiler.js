@@ -225,6 +225,8 @@ export function decompileLayout(source) {
         if (o.mountedOn) entity.mountedOn = o.mountedOn
         // ADR-152 D3: what the robot grasps with — the tcp's hand.
         if (o.hand) entity.hand = o.hand
+        // ADR-179 D1: which arm the robot base is.
+        if (o.robotModel) entity.robotModel = o.robotModel
         // ADR-164 D3: the frame is a vision camera.
         if (o.camera) entity.camera = o.camera
         entities.push(entity)

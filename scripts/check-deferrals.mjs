@@ -791,11 +791,6 @@ const DRAFT_WITH_IMPLEMENTATION = [
        + '`FunctionMatcher.js` / `SpatialCommandParser` は 1 つも存在しない。'
        + 'ADR-052 が φ を 5W1H 語彙全体へ一般化した結果、引用だけが増えた。'
        + 'この行が消えるのは ADR-044 の判断が閉じたとき (DEF-017)' },
-  { adr: 'ADR-179',
-    why: '**段の実装中であって、上げ忘れではない。** S1 (UR20 の機種の行・帯の検査・準拠フィクスチャ) '
-       + 'を当事者の俯瞰の合意 (2026-12-06「推奨で良い」) で実装した。`Retires:` は S2 で消える全体の定数 '
-       + '`SHIPPED_ROBOT_MODEL_ID` (AppController・robotSkeleton) を指すので、Accepted にできるのは S2 の後 — '
-       + '今上げると `pnpm test:adr` が落ちる。この行が消えるのは ADR-179 が Accepted になったとき' },
 ]
 
 if (ledger !== null) {
