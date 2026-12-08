@@ -84,6 +84,8 @@ import { flangeTargetInBaseFrame } from '../robotics/graspPoseGauge.js'
 import { axialToolLengthM, axialToolLengthMm, toolMountOf, toolMountGap } from '../domain/robotTool.js'
 import { handOf, handMountGap, wireGripperFromHand, HAND_STATE } from '../domain/robotHand.js'
 import { createSetTcpHandCommand } from '../command/SetTcpHandCommand.js'
+import { createSetRobotModelCommand } from '../command/SetRobotModelCommand.js'
+import { robotModelOf, ROBOT_MODEL_STATE } from '../domain/robotModel.js'
 import {
   CLIENT_ANALYTIC, dhFromDeclaration, inverseKinematics, representativeSolution,
 } from '../robotics/urKinematics.js'
@@ -93,45 +95,30 @@ export class GraspController {
    * @param {import('./AppController.js').AppController} ctrl
    * @param {{ getState: () => any }} store  injected uiStore (useUIStore)
    * @param {{ createGhostView?: () => import('../view/GraspGhostView.js').GraspGhostView,
-   *           robotKinematics?: object|null }} [deps]
+   *           robotArms?: Record<string, object>|null }} [deps]
    *        `createGhostView` — lazy GraspGhostView factory (THREE side; absent in
    *        the THREE-free test lane, where the ghost path degrades to a no-op).
-   *        `robotKinematics` — the `robot.kinematics` declaration derived from the
-   *        bundled URDF (ADR-127 / DEF-030). INJECTED rather than imported because
-   *        its source module reads the URDF through Vite's `?raw`, which the
+   *        `robotArms` — what is derived from each model's bundled URDF
+   *        (`robotSkeleton.js` `ROBOT_ARMS`: the `robot.kinematics` declaration —
+   *        ADR-127 / DEF-030 —, the label and the reach envelope — ADR-141), keyed
+   *        by model id (ADR-179 D4). INJECTED rather than imported because its
+   *        source module reads the URDFs through Vite's `?raw`, which the
    *        THREE-free `node --test` lane cannot execute (ADR-088's browser-only
-   *        boundary). Absent ⇒ the key is omitted ⇒ ADR-127 D3's naive cone
+   *        boundary). Absent ⇒ no kinematics key ⇒ ADR-127 D3's naive cone
    *        judgement, exactly as before.
    */
   constructor(ctrl, store, deps = {}) {
     this._ctrl  = ctrl
     this._store = store
     this._createGhostView = deps.createGhostView ?? null
-    /** @type {object|null} URDF-derived kinematics declaration (ADR-127 D1) */
-    this._robotKinematics = deps.robotKinematics ?? null
     /**
-     * WHICH ARM the scene draws (ADR-141) — `{id, label, reach}` or null.
-     * INJECTED for the same reason `robotKinematics` is: it is derived from the
-     * URDF that only the browser-side module may import (ADR-088). Absent ⇒ the
-     * panel offers no envelope row, which is the honest state, not a fallback.
-     * @type {{id: string, label: string, reach: object|null}|null}
+     * WHICH ARM each model is (ADR-141 / ADR-179 D4) — `ROBOT_ARMS` rows keyed by
+     * model id, or null when not injected. Which row a robot reads is decided by
+     * its base frame (`_armOf`), never by a global "the arm": with two models in
+     * one scene, the arm the search is told about has to be the subject's.
+     * @type {Record<string, {id: string, label: string, kinematics: object|null, reach: object|null}>|null}
      */
-    this._robotModel = deps.robotModel ?? null
-    /**
-     * The DH lengths and joint limits the client solves with, DERIVED from the
-     * very declaration the request carries (ADR-147).
-     *
-     * Derived, never injected separately: the arm the client draws a preview for
-     * has to be the arm the search was asked about (ADR-141), and the only way to
-     * guarantee that is to read one declaration. `null` when nothing was declared
-     * — then no preview is attempted and the arm rests, exactly as before.
-     * A MALFORMED declaration throws rather than degrading to null: "I declared
-     * kinematics and silently got none" is the lie 原則 #11 forbids.
-     * @type {object|null}
-     */
-    this._robotDh = dhFromDeclaration(this._robotKinematics)
-    /** @type {{min:number,max:number}[]|null} declared limits, or null = not asked */
-    this._robotJointLimits = this._robotKinematics?.jointLimits ?? null
+    this._robotArms = deps.robotArms ?? null
     this._createSampleView = deps.createSampleView ?? null
     /**
      * Whether this build answers grasp searches with the stub (ADR-117). The
@@ -212,6 +199,7 @@ export class GraspController {
     registerCallback('onSetMassDeclaration',   (ref, key, value) => this.setMassDeclaration(ref, key, value))
     registerCallback('onPreviewGraspSamples',  () => this.previewGraspSamples())
     registerCallback('onSetRobotHand',         (id, hand) => this.setRobotHand(id, hand))
+    registerCallback('onSetRobotModel',        (id, modelId) => this.setRobotModel(id, modelId))
     registerCallback('onFocusGraspSpec',       (i) => this.focusGraspSpec(i))
     registerCallback('onHoverGraspFace',       (face) => this.hoverGraspFace(face))
     registerCallback('onSelectGraspRelation',  (ref) => this.selectRelation(ref))
@@ -396,6 +384,72 @@ export class GraspController {
   }
 
   /**
+   * WHICH ARM a robot is (ADR-179 D4): its base frame's declaration → the model
+   * row → the arm derived from that model's URDF. `arm` is null when no arms were
+   * injected (headless) — the model is still declared, only its URDF-derived
+   * facts are not available here.
+   * @param {import('../domain/robotFrames.js').Robot} robot
+   * @returns {{state: 'undeclared', reason: string} | {state: 'declared', model: object, arm: object|null}}
+   */
+  _armOf(robot) {
+    const r = robotModelOf(robot.baseFrame)
+    if (r.state === ROBOT_MODEL_STATE.UNDECLARED) return r
+    return { ...r, arm: this._robotArms?.[r.model.id] ?? null }
+  }
+
+  /**
+   * The DH lengths and joint limits the client solves with for ONE robot,
+   * DERIVED from the very declaration its request carries (ADR-147 / ADR-179 D4).
+   * Null when nothing was declared — then no preview is attempted. A MALFORMED
+   * declaration throws rather than degrading to null (原則 #11).
+   * @param {import('../domain/robotFrames.js').Robot} robot
+   * @returns {{dh: object, jointLimits: {min:number,max:number}[]|null}|null}
+   */
+  _solverArmOf(robot) {
+    const a = this._armOf(robot)
+    const kinematics = a.state === ROBOT_MODEL_STATE.DECLARED ? (a.arm?.kinematics ?? null) : null
+    const dh = dhFromDeclaration(kinematics)
+    return dh ? { dh, jointLimits: kinematics.jointLimits ?? null } : null
+  }
+
+  /**
+   * The panel's read-model of a robot's model (ADR-179): which arm, its label and
+   * envelope — or the reason there is none.
+   * @param {import('../domain/robotFrames.js').Robot} robot
+   */
+  _modelProjection(robot) {
+    const a = this._armOf(robot)
+    if (a.state === ROBOT_MODEL_STATE.UNDECLARED) return { state: a.state, reason: a.reason }
+    return { state: a.state, id: a.model.id, label: a.model.label, reach: a.arm?.reach ?? null }
+  }
+
+  /**
+   * Declare (or clear) WHICH ARM a robot is (ADR-179 D1). A base the DOCUMENT
+   * knows is declared there (one doc-edit, undoable); a scene-only robot is
+   * written through the scene's one writer as ONE undoable command. The roster
+   * re-publishes from `robotModelChanged` / the document edit.
+   * @param {string} robotId  base-frame id
+   * @param {string|null} modelId
+   * @returns {boolean} whether it was written
+   */
+  setRobotModel(robotId, modelId) {
+    const robot = this._robots().find(r => r.id === robotId)
+    if (!robot) return false
+    const declared = this._ctrl._ctxCtrl?.declareRobotModel?.(robot.baseFrame.id, modelId) ?? null
+    if (declared) {
+      Promise.resolve(declared).then(() => this.refreshRobots())
+      return true
+    }
+    const service = this._ctrl._service
+    if (typeof service?.setRobotModel !== 'function') return false
+    const before = robot.baseFrame.robotModel ?? null
+    if (!service.setRobotModel(robot.baseFrame.id, modelId)) return false
+    this._ctrl._commandStack?.push(createSetRobotModelCommand(robot.baseFrame.id, before, modelId, service))
+    this.refreshRobots()
+    return true
+  }
+
+  /**
    * Publish the roster as a DERIVED projection for the panel
    * (`context.robots` — sole writer, 原則 #4/#5). The scene stays the authority;
    * this is a read-model refreshed from entity lifecycle events (AppController
@@ -416,21 +470,15 @@ export class GraspController {
     const projection = {
       // `tcpId` (ADR-164 D1): where this robot's hand is declared — the grasp
       // panel links to the tcp's own N panel instead of editing it.
-      list:        robots.map(r => ({ id: r.id, label: r.label, hasTcp: r.hasTcp, tcpId: r.tcpFrame?.id ?? null })),
+      // `model` (ADR-179 D4): WHICH ARM each robot is — per row, because two
+      // robots in one scene can be different arms.
+      list:        robots.map(r => ({ id: r.id, label: r.label, hasTcp: r.hasTcp, tcpId: r.tcpFrame?.id ?? null, model: this._modelProjection(r) })),
       // What the SELECTED robot grasps with (ADR-152 D3) — resolved from its tcp,
       // with the contradiction against its mount (if any) already worded. The
       // Grasped card is a view of this; it holds no copy (§1.1).
       hand:        selected ? this._handProjection(selected) : null,
       selectedId:  selected?.id ?? null,
       cardinality: robotCardinality(robots),
-      // WHICH ARM these are (ADR-141). Every robot in the scene is drawn from
-      // the one bundled URDF, so the model is a property of the roster rather
-      // than of each row; the envelope rides with it so the panel's reach card
-      // describes the arm on screen instead of a catalog entry. Null when the
-      // roster is empty — with no robot there is no arm to describe, and an
-      // envelope offered for a robot nobody placed is exactly the invented
-      // default ADR-120 forbids.
-      model:       robots.length ? this._robotModel : null,
     }
     // Publish only on an actual change: this is called from every entity
     // lifecycle event, and a bulk removal (scene clear / reload) would otherwise
@@ -1114,6 +1162,19 @@ export class GraspController {
       return
     }
 
+    // Guard: WHICH ARM the subject is must be declared (ADR-179 D2). An older
+    // document has no model, and solving it as a UR5e would be the default the
+    // ADR refuses ("declared UR5e" and "nobody wrote it" stay distinct — 原則 #31).
+    // Stop with the reason instead (#11).
+    const subjectArm = this._armOf(robotEntity)
+    if (subjectArm.state === ROBOT_MODEL_STATE.UNDECLARED) {
+      const reason = `Robot "${robotEntity.label}": ${subjectArm.reason}`
+      ui.contextSetGrasp({ status: 'no-robot', layout, reason, robotCount: this._robots().length })
+      ctrl._uiView.showToast(reason, { type: 'warn' })
+      return
+    }
+    const subjectKinematics = subjectArm.arm?.kinematics ?? null
+
     // Guard: the robot/gripper interface must be declared (ADR-151 D7). The tool
     // length is derived from the robot's tcp — its tool mount — so a robot with
     // no tcp has no tool to solve for, and a mount that is not straight along
@@ -1284,8 +1345,8 @@ export class GraspController {
         // property of the same robot the base pose describes. Present only when
         // the bundled URDF is UR-shaped; absent keeps ADR-127 D3's naive cone
         // judgement, which is why wiring this changes answers only where a real
-        // structure is actually declared.
-        robot: this._robotKinematics ? { ...robot, kinematics: this._robotKinematics } : robot,
+        // structure is actually declared. It is the SUBJECT's arm (ADR-179 D4).
+        robot: subjectKinematics ? { ...robot, kinematics: subjectKinematics } : robot,
         // The object being grasped and the bodies around it (ADR-117). Both are
         // DECLARATIONS derived from the same Layout DSL the rest of the request
         // comes from — where the surface is, how big the other bodies are. Every
@@ -1784,8 +1845,9 @@ export class GraspController {
    */
   _clientSolvedArmPose(candidate, robotEntity) {
     if (!robotEntity) return null
-    const dh = this._robotDh
-    if (!dh) return null                       // 運動学が宣言されていない = 解かない
+    const solverArm = this._solverArmOf(robotEntity)   // その対象ロボットの機種の腕 (ADR-179 D4)
+    if (!solverArm) return null                // 運動学が宣言されていない = 解かない
+    const { dh } = solverArm
     const wireFrame = candidate ? renderableEndEffectorFrame(candidate.pose) : null
     if (!wireFrame) return null
     const declaration = this._resolveRobotDeclaration(robotEntity)
@@ -1803,7 +1865,7 @@ export class GraspController {
     // 違う代表を選ぶと画面の腕と探索が解いた腕が「どちらも正しい解」でありながら
     // 別物になる (ADR-141 の再演)。
     const branches = inverseKinematics(dh, target)
-    const joints = representativeSolution(branches, this._robotJointLimits ?? null)
+    const joints = representativeSolution(branches, solverArm.jointLimits)
     if (!joints) return null
     return { origin: CLIENT_ANALYTIC, joints, branches: branches.length }
   }

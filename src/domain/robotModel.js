@@ -50,19 +50,50 @@
  */
 
 /** The robot models this app ships. A closed vocabulary (原則 #31). */
-export const ROBOT_MODEL_ID = Object.freeze({ UR5E: 'ur5e' })
+export const ROBOT_MODEL_ID = Object.freeze({ UR5E: 'ur5e', UR20: 'ur20' })
 
 /**
- * The model `Add ▸ Robot` inserts — and, since every robot in a scene is drawn
- * from the one bundled URDF (ADR-090 gives each base frame a stage built from
- * `ROBOT_URDF_TEXT`), the model EVERY robot in the scene is.
- *
- * When a second model is added this stops being a constant and becomes a
- * property of the robot entity. It is a constant today because the cardinality
- * of shipped models is one, and pretending otherwise would be a selector over a
- * set with one member (kernel §5 — no trigger, no lens).
+ * Is `value` a model id this catalog declares? The guard every reader of a
+ * persisted `robotModel` uses before trusting it, so "what counts as a model" is
+ * decided here and not re-listed at each read site (§1.1).
+ * @param {unknown} value
+ * @returns {boolean}
  */
-export const SHIPPED_ROBOT_MODEL_ID = ROBOT_MODEL_ID.UR5E
+export function isRobotModelId(value) {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(ROBOT_MODELS, value)
+}
+
+/**
+ * The two states of "which arm is this robot" (ADR-179 D1/D2). There is no third:
+ * an id outside the catalog is refused where it is READ (`robotModelById` throws,
+ * the schemas' enum rejects), so it never becomes a robot's state.
+ */
+export const ROBOT_MODEL_STATE = Object.freeze({ UNDECLARED: 'undeclared', DECLARED: 'declared' })
+
+/** What an undeclared robot says instead of kinematics (ADR-179 D2, 原則 #11). */
+export const UNDECLARED_ROBOT_MODEL_REASON =
+  'The robot model is not declared — choose this robot\'s model (UR5e / UR20) in its panel.'
+
+/**
+ * WHICH ARM a robot is — THE one place that answers it (ADR-179 D4). Every
+ * reader (the drawn chain, the kinematics the request carries, the reach
+ * envelope, the flange the tcp is composed through) goes base frame → this →
+ * the catalog row, so two robots of different models can stand in one scene and
+ * none of them can read another's numbers.
+ *
+ * An absent `robotModel` is UNDECLARED and stays so: an older document is not
+ * read as a UR5e (ADR-179 D2 — "declared UR5e" and "nobody wrote it" must stay
+ * distinguishable, 原則 #31).
+ *
+ * @param {{robotModel?: string|null}|null|undefined} baseFrame
+ * @returns {{state: 'undeclared', reason: string} | {state: 'declared', model: (typeof ROBOT_MODELS)[keyof typeof ROBOT_MODELS]}}
+ * @throws {Error} for an id outside the catalog (never silently undeclared)
+ */
+export function robotModelOf(baseFrame) {
+  const id = baseFrame?.robotModel ?? null
+  if (id === null) return { state: ROBOT_MODEL_STATE.UNDECLARED, reason: UNDECLARED_ROBOT_MODEL_REASON }
+  return { state: ROBOT_MODEL_STATE.DECLARED, model: robotModelById(id) }
+}
 
 /**
  * One row per shipped arm.
@@ -76,7 +107,15 @@ export const SHIPPED_ROBOT_MODEL_ID = ROBOT_MODEL_ID.UR5E
  *   id: string, label: string, urdf: string,
  *   reach: Readonly<{reachMin: number, reachMax: number, wristConeHalfAngle: number}>,
  *   reachProvenance: string,
+ *   proxyProvenance: string,
+ *   realisticShape: boolean,
  * }>>>}
+ *
+ * `reachProvenance` covers `reachMax` only — the one figure a manufacturer
+ * publishes. `reachMin` and `wristConeHalfAngle` are NOT arm figures: they are
+ * the parameters of the cone proxy the judgement uses when no kinematics are
+ * declared (ADR-127), and no datasheet states them. `proxyProvenance` says so
+ * for every row, so a proxy value cannot pass for a measured one (ADR-179 S1).
  */
 export const ROBOT_MODELS = Object.freeze({
   [ROBOT_MODEL_ID.UR5E]: Object.freeze({
@@ -92,6 +131,30 @@ export const ROBOT_MODELS = Object.freeze({
       wristConeHalfAngle: 1.05,
     }),
     reachProvenance: 'Universal Robots UR5e datasheet — 850 mm working radius',
+    proxyProvenance: 'reachMin / wristConeHalfAngle are declared cone-proxy parameters, not datasheet figures',
+    // The realistic look (Universal Robots' own visual meshes — ADR-149) exists
+    // for this chain only.
+    realisticShape: true,
+  }),
+  // ADR-179: the second arm. A 20 kg-class cobot, for the measured palletizing
+  // throughput rows (Issue G-1). Its DH is read from `skeleton_ur20.urdf` (whose joint origins come
+  // from Universal Robots' own ROS 2 description), and the band check below
+  // pins this row to that chain exactly as it pins the UR5e: band
+  // [1.5907, 1.9043] m, declared 1.75 m.
+  [ROBOT_MODEL_ID.UR20]: Object.freeze({
+    id:    ROBOT_MODEL_ID.UR20,
+    label: 'UR20 (6-axis)',
+    urdf:  'public/robot/skeleton_ur20.urdf',
+    reach: Object.freeze({
+      reachMin:           0.2,
+      reachMax:           1.75,
+      wristConeHalfAngle: 1.05,
+    }),
+    reachProvenance: 'Universal Robots UR20 published working radius — 1750 mm (not re-read in ADR-179 S1: the vendor site was unreachable; inside the DH band)',
+    proxyProvenance: 'reachMin / wristConeHalfAngle are declared cone-proxy parameters, not datasheet figures — the same values as the UR5e row (ADR-179 S1 Q2)',
+    // No realistic look yet: UR's meshes are not shipped (ADR-179 D6). Until the
+    // primitive build lands (S4) the arm is drawn as the skeleton and says so.
+    realisticShape: false,
   }),
 })
 
@@ -188,10 +251,11 @@ export function reachDisagreements(reach, dh) {
  *
  * @param {{kind: string, dh: object}|null|undefined} kinematics
  *   the `robot.kinematics` declaration derived from the drawn URDF (ADR-127)
- * @param {string} [modelId]
+ * @param {string} modelId  the model the kinematics were read for — required: an
+ *   envelope is always SOME model's (ADR-179 D4), never a global default's
  * @returns {{reachMin: number, reachMax: number, wristConeHalfAngle: number}|null}
  */
-export function reachEnvelopeFor(kinematics, modelId = SHIPPED_ROBOT_MODEL_ID) {
+export function reachEnvelopeFor(kinematics, modelId) {
   if (!kinematics?.dh) return null
   const { reach } = robotModelById(modelId)
   return reachDisagreements(reach, kinematics.dh).length ? null : reach

@@ -105,6 +105,7 @@
       "name": "robot_base",
       "description": "TF base of the single-arm robot. Bolted to the pedestal top (robot_mount).",
       "robotRole": "base",
+      "robotModel": "ur5e",
       "position": {
         "x": -120,
         "y": 0,

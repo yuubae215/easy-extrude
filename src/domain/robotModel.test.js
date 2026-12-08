@@ -12,8 +12,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import {
-  ROBOT_MODEL_ID, ROBOT_MODELS, SHIPPED_ROBOT_MODEL_ID, RETIRED_REACH_PRESETS,
-  robotModelById, reachBandFromDh, reachDisagreements, reachEnvelopeFor,
+  ROBOT_MODEL_ID, ROBOT_MODELS, RETIRED_REACH_PRESETS, ROBOT_MODEL_STATE,
+  robotModelById, robotModelOf, isRobotModelId, reachBandFromDh, reachDisagreements, reachEnvelopeFor,
 } from './robotModel.js'
 import { readUrKinematics, kinematicsDeclarationFromUrdf } from './robotKinematics.js'
 import { parseUrdfChain } from '../robotics/UrdfChain.js'
@@ -29,12 +29,36 @@ test('an undeclared model id throws instead of quietly becoming the UR5e', () =>
   assert.throws(() => robotModelById(undefined), /undeclared robot model/)
 })
 
-test('every declared id has a row, and the shipped model is one of them', () => {
+test('every declared id has a row, and every row a declared id', () => {
   for (const id of Object.values(ROBOT_MODEL_ID)) {
     assert.equal(robotModelById(id).id, id)
   }
   assert.equal(Object.keys(ROBOT_MODELS).length, Object.values(ROBOT_MODEL_ID).length)
-  assert.ok(ROBOT_MODELS[SHIPPED_ROBOT_MODEL_ID], 'the shipped model has no row')
+})
+
+// ── ADR-179 D1/D2: which arm a robot is ─────────────────────────────────────
+
+test('a base with no model is UNDECLARED, with the reason — never read as the UR5e (ADR-179 D2)', () => {
+  for (const base of [{}, { robotModel: null }, null, undefined]) {
+    const r = robotModelOf(base)
+    assert.equal(r.state, ROBOT_MODEL_STATE.UNDECLARED)
+    assert.match(r.reason, /not declared/)
+    assert.equal('model' in r, false)
+  }
+})
+
+test('a declared model resolves to ITS row; an id outside the catalog is refused, not undeclared', () => {
+  assert.equal(robotModelOf({ robotModel: 'ur20' }).model, ROBOT_MODELS.ur20)
+  assert.equal(robotModelOf({ robotModel: 'ur5e' }).model, ROBOT_MODELS.ur5e)
+  assert.throws(() => robotModelOf({ robotModel: 'ur10e' }), /undeclared robot model/)
+  assert.equal(isRobotModelId('ur20'), true)
+  assert.equal(isRobotModelId('toString'), false)   // an own key, not an inherited one
+  assert.equal(isRobotModelId(null), false)
+})
+
+test('an envelope is always SOME model\'s — no global default model to fall back on (ADR-179 D4)', () => {
+  const kinematics = kinematicsDeclarationFromUrdf(URDF)
+  assert.throws(() => reachEnvelopeFor(kinematics), /undeclared robot model/)
 })
 
 test('every row states where its envelope came from', () => {
@@ -101,8 +125,8 @@ test('an inverted envelope is reported even when its max fits the arm', () => {
 })
 
 test('no kinematics ⇒ no envelope offered, rather than a plausible one', () => {
-  assert.equal(reachEnvelopeFor(null), null)
-  assert.equal(reachEnvelopeFor({ kind: 'universalRobots' }), null)   // no dh
+  assert.equal(reachEnvelopeFor(null, ROBOT_MODEL_ID.UR5E), null)
+  assert.equal(reachEnvelopeFor({ kind: 'universalRobots' }, ROBOT_MODEL_ID.UR5E), null)   // no dh
 })
 
 // ── The assertion this file exists for ──────────────────────────────────────
@@ -114,7 +138,7 @@ test('the shipped envelope describes the arm the app DRAWS', () => {
   // other. Swap the URDF for a UR10e and this fails; move reachMax to 1.3 and
   // this fails.
   const { dh } = readUrKinematics(parseUrdfChain(URDF))
-  const { reach, label } = robotModelById(SHIPPED_ROBOT_MODEL_ID)
+  const { reach, label } = robotModelById(ROBOT_MODEL_ID.UR5E)
   assert.deepEqual(reachDisagreements(reach, dh), [],
     `${label}'s declared envelope does not fit the drawn chain`)
 
@@ -130,6 +154,48 @@ test('the envelope the view will publish is the shipped one', () => {
   // `?raw`), so the composition it performs is reproduced from the same inputs.
   const kinematics = kinematicsDeclarationFromUrdf(URDF)
   assert.ok(kinematics, 'the bundled URDF stopped being UR-shaped')
-  assert.deepEqual(reachEnvelopeFor(kinematics),
-    robotModelById(SHIPPED_ROBOT_MODEL_ID).reach)
+  assert.deepEqual(reachEnvelopeFor(kinematics, ROBOT_MODEL_ID.UR5E),
+    robotModelById(ROBOT_MODEL_ID.UR5E).reach)
+})
+
+// ── ADR-179 S1: every row, not only the shipped one ─────────────────────────
+
+test('every row\'s envelope describes the chain of ITS OWN URDF (ADR-179 D3)', () => {
+  // The assertion above pins the shipped row. With two rows the same pin has to
+  // hold per row, reading each row's own URDF — a UR20 envelope checked against
+  // the UR5e chain would fail for the wrong reason, and one checked against
+  // nothing would pass for no reason (原則 #31: 1 and N are different worlds).
+  const bands = {}
+  for (const model of Object.values(ROBOT_MODELS)) {
+    const urdf = readFileSync(
+      fileURLToPath(new URL(`../../${model.urdf}`, import.meta.url)), 'utf8')
+    const { dh } = readUrKinematics(parseUrdfChain(urdf))
+    assert.deepEqual(reachDisagreements(model.reach, dh), [],
+      `${model.label}'s declared envelope does not fit its own chain`)
+    const band = reachBandFromDh(dh)
+    bands[model.id] = [Math.round(band.lower * 10000), Math.round(band.upper * 10000)]
+  }
+  // The numbers ADR-179 D3 quotes are the numbers the code computes.
+  assert.deepEqual(bands[ROBOT_MODEL_ID.UR20], [15907, 19043])
+})
+
+test('the UR20 chain carries the DH Universal Robots publishes (ADR-179 D3)', () => {
+  // The band check cannot see a wrong DH that happens to bracket 1.75 m; this
+  // pins the six lengths to the published table they were read from
+  // (Universal_Robots_ROS2_Description, config/ur20/default_kinematics.yaml).
+  const urdf = readFileSync(fileURLToPath(
+    new URL(`../../${robotModelById(ROBOT_MODEL_ID.UR20).urdf}`, import.meta.url)), 'utf8')
+  const { dh } = readUrKinematics(parseUrdfChain(urdf))
+  const published = { d1: 0.2363, a2: -0.862, a3: -0.7287, d4: 0.201, d5: 0.1593, d6: 0.1543 }
+  for (const [k, v] of Object.entries(published)) {
+    assert.ok(Math.abs(dh[k] - v) < 1e-9, `UR20 ${k}: ${dh[k]} vs published ${v}`)
+  }
+})
+
+test('the proxy parameters say they are proxies, on every row (ADR-179 S1)', () => {
+  // reachMin / wristConeHalfAngle have no datasheet source for any arm; a row
+  // that stayed silent about it would let a proxy pass for a measured value.
+  for (const model of Object.values(ROBOT_MODELS)) {
+    assert.match(model.proxyProvenance ?? '', /proxy/, `${model.id} has no proxy provenance`)
+  }
 })

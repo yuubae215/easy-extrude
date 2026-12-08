@@ -108,7 +108,7 @@ export const DECLARATION_OWNERS = Object.freeze([
   Object.freeze({
     domain: DECLARATION_DOMAIN.ARM,
     owner: 'the robot (its base)',
-    declarations: Object.freeze(['reachEnvelope']),
+    declarations: Object.freeze(['robotModel', 'reachEnvelope']),   // robotModel: which arm it is (ADR-179 D1)
     home: DECLARATION_HOME.ROBOT_PANEL,
     movesWith: null,
   }),

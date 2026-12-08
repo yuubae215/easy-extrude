@@ -117,6 +117,7 @@
           "type": "CoordinateFrame",
           "name": "robot_base",
           "robotRole": "base",
+          "robotModel": "ur5e",
           "position": {
             "x": 0,
             "y": 0,

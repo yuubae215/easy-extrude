@@ -1,118 +1,98 @@
 /**
- * robotSkeleton — the single bundled source of the robot skeleton (ADR-088).
+ * robotSkeleton — the single bundled source of every robot ARM the app can draw
+ * (ADR-088, one row per model since ADR-179).
  *
- * BROWSER-ONLY MODULE. It is the *only* place the URDF text is imported (via
+ * BROWSER-ONLY MODULE. It is the *only* place the URDF texts are imported (via
  * Vite `?raw`), so `import.meta`/`?raw` never leaks into a module the
  * `node --test` lane executes (SceneService is imported by node tests; this
  * module must stay out of that graph — it is imported only by main.js/view).
  *
- * WHY (ADR-088 §1.1): the URDF is the single authority for the arm's
- * kinematics. Bundling it once and having BOTH the render path (`RobotStage`
- * parses `ROBOT_URDF_TEXT`) and the scene's TF composition (`FLANGE_REST_POSE`
- * = its forward kinematics at the shared rest pose) read that one string means
- * the drawn flange and the flange the scene composes the tcp through can never
- * disagree. No runtime fetch; the file rides the bundle.
+ * WHY (ADR-088 §1.1): a URDF is the single authority for its arm's kinematics.
+ * Bundling it once and deriving EVERYTHING the app knows about that arm from the
+ * one string — the drawn chain (`RobotStage` parses `urdfText`), the flange the
+ * scene composes the tcp through (`flangeRestPose`), the `robot.kinematics` the
+ * solver is told about, the joint order, the FK chain of the approximate preview
+ * and the reach envelope — means none of them can describe a different arm.
+ *
+ * ADR-179 D4: there is one such bundle PER MODEL, keyed by the model catalog's
+ * id (`ROBOT_MODELS`). Which bundle a robot reads is decided by its base frame's
+ * declaration (`robotModelOf`), never by a global "the arm" — two models stand
+ * in one scene, and a robot whose model is undeclared reads none.
  */
 
-import urdfText from '../../public/robot/skeleton_arm.urdf?raw'
+import ur5eUrdfText from '../../public/robot/skeleton_arm.urdf?raw'
+import ur20UrdfText from '../../public/robot/skeleton_ur20.urdf?raw'
 import { ROBOT_REST_POSE } from '../domain/robotConfig.js'
 import { deriveFlangeRestPose, parseUrdfChain } from '../robotics/UrdfChain.js'
 import { kinematicsDeclarationFromUrdf } from '../domain/robotKinematics.js'
 import { movableJoints } from '../robotics/Kinematics.js'
 import { mToMM } from '../domain/worldUnits.js'
-import { reachEnvelopeFor, robotModelById, SHIPPED_ROBOT_MODEL_ID } from '../domain/robotModel.js'
-
-/** The skeleton URDF as a bundled string (no runtime fetch). */
-export const ROBOT_URDF_TEXT = urdfText
+import { ROBOT_MODELS, ROBOT_MODEL_ID, reachEnvelopeFor } from '../domain/robotModel.js'
 
 /**
- * The flange (tool0) pose at the shared rest pose, in the robot BASE frame —
- * DERIVED from the bundled URDF (ADR-151, replacing ADR-088's position-only tcp
- * seed). Injected into `SceneService`, which composes each robot's tcp world pose
- * as base ∘ this ∘ tool mount: the scene tree has no arm-joint edges, so this is
- * the one place their rest-pose composition enters it — as a derivation, never
- * as a stored value. Position converted once from the URDF's meters to the
- * mm-scale scene (ADR-136).
- * @type {{ position: {x:number,y:number,z:number}, quaternion: {x:number,y:number,z:number,w:number} }}
+ * The bundled URDF text of each model. Keyed by the catalog id, and checked
+ * against the catalog's own `urdf` paths by `src/RobotModelAgreement.test.js`
+ * (this module cannot be imported there — `?raw`), so a row whose file is not
+ * bundled fails before it can boot.
  */
-export const FLANGE_REST_POSE = (() => {
-  const { position, quaternion } = deriveFlangeRestPose(ROBOT_URDF_TEXT, ROBOT_REST_POSE)
+const URDF_TEXT_BY_MODEL = Object.freeze({
+  [ROBOT_MODEL_ID.UR5E]: ur5eUrdfText,
+  [ROBOT_MODEL_ID.UR20]: ur20UrdfText,
+})
+
+/**
+ * Everything the app derives from ONE model's URDF.
+ *
+ * - `flangeRestPose` — the flange (tool0) pose at the shared rest pose in the
+ *   robot BASE frame (ADR-151), position in the mm-scale scene (ADR-136). The
+ *   scene composes each robot's tcp as base ∘ this ∘ tool mount.
+ * - `chain` — the FK chain of the approximate arm preview (ADR-144).
+ * - `kinematics` — the wire-shaped `robot.kinematics` (ADR-127 / DEF-030); null
+ *   when the URDF stops being UR-shaped (ADR-127 D3's naive cone judgement).
+ * - `jointNames` — the movable joints in chain order (ADR-135 D3), the order the
+ *   solver's bare `joints` array is in.
+ * - `reach` — the model's declared envelope when the drawn chain agrees with it,
+ *   else null (ADR-141 / ADR-120).
+ *
+ * @param {string} id  a `ROBOT_MODELS` id
+ */
+function armOf(id) {
+  const model = ROBOT_MODELS[id]
+  const urdfText = URDF_TEXT_BY_MODEL[id]
+  if (!urdfText) {
+    throw new Error(`robotSkeleton: model "${id}" has a catalog row but no bundled URDF (${model.urdf})`)
+  }
+  const { position, quaternion } = deriveFlangeRestPose(urdfText, ROBOT_REST_POSE)
+  const chain = parseUrdfChain(urdfText)
+  const kinematics = kinematicsDeclarationFromUrdf(urdfText)
   return Object.freeze({
-    position:   Object.freeze({ x: mToMM(position.x), y: mToMM(position.y), z: mToMM(position.z) }),
-    quaternion: Object.freeze({ ...quaternion }),
+    id,
+    label: model.label,
+    urdfText,
+    realisticShape: model.realisticShape,
+    flangeRestPose: Object.freeze({
+      position:   Object.freeze({ x: mToMM(position.x), y: mToMM(position.y), z: mToMM(position.z) }),
+      quaternion: Object.freeze({ ...quaternion }),
+    }),
+    chain,
+    kinematics,
+    jointNames: Object.freeze(movableJoints(chain).map(j => j.name)),
+    reach: reachEnvelopeFor(kinematics, id),
   })
-})()
+}
 
 /**
- * The FK chain of the drawn skeleton (ADR-144) — the FIFTH consumer of the one
- * URDF, after the render path, the flange rest pose, `ROBOT_KINEMATICS` and the reach
- * envelope.
- *
- * It feeds the client's approximate arm preview, which needs to measure where
- * THIS arm's hand lands for a given joint vector. Deriving it from the same
- * string the other four read means the arm the approximation describes cannot be
- * a different arm from the one on screen — the ADR-141 lesson, applied to the
- * one consumer that came after it.
- *
- * @type {{joints: Array<object>}}
+ * One derived arm per catalog row (ADR-179 D4) — every row, so a row added to
+ * the catalog without its URDF throws here at boot rather than drawing nothing.
+ * @type {Readonly<Record<string, ReturnType<typeof armOf>>>}
  */
-export const ROBOT_CHAIN = parseUrdfChain(ROBOT_URDF_TEXT)
+export const ROBOT_ARMS = Object.freeze(
+  Object.fromEntries(Object.keys(ROBOT_MODELS).map(id => [id, armOf(id)])))
 
 /**
- * The wire-shaped `robot.kinematics` declaration for this skeleton (ADR-127 /
- * DEF-030), DERIVED from the very string `RobotStage` parses to draw the arm.
- *
- * The third consumer of the one URDF, joining the render path and the flange rest pose:
- * what the solver is told about the arm and what the user sees on screen cannot
- * be different arms, because there is only one set of numbers. `null` when the
- * bundled URDF stops being UR-shaped — which keeps ADR-127 D3's safe default
- * (naive cone judgement) rather than declaring a structure that is not there.
- *
- * @type {{kind: string, dh: object, jointLimits?: {min:number,max:number}[]}|null}
+ * The flange rest pose per model — the one table `SceneService` is handed
+ * (ADR-151 / ADR-179 D4).
+ * @type {Readonly<Record<string, {position: object, quaternion: object}>>}
  */
-export const ROBOT_KINEMATICS = kinematicsDeclarationFromUrdf(ROBOT_URDF_TEXT)
-
-/**
- * The movable joints' names in CHAIN ORDER (base → flange), read out of the very
- * URDF that draws the arm (ADR-135 D3).
- *
- * **Why derived and not written down**: the wire carries `reachSolution.joints`
- * as a bare array of six numbers, positionally. Turning that array back into
- * `RobotStage.setJointValues`' `{name: value}` map needs an ORDER, and an order
- * hand-copied here would be a second source that drifts the day someone reorders
- * the URDF — silently, because a permuted arm still renders as *an* arm. Reading
- * it from the same string `ROBOT_KINEMATICS` derives its six DH lengths from
- * means the order the solver was told about and the order we draw back cannot
- * disagree.
- *
- * Same list, same order the solver's `joints` are in: `kinematicsDeclarationFromUrdf`
- * builds the DH parameters from `movableJoints(parseUrdfChain(...))`, and so does
- * this.
- *
- * @type {readonly string[]}
- */
-export const ROBOT_JOINT_NAMES = Object.freeze(
-  movableJoints(parseUrdfChain(ROBOT_URDF_TEXT)).map(j => j.name)
-)
-
-/**
- * The reach envelope of the arm this module draws (ADR-141) — the FOURTH
- * consumer of the one URDF, after the render path, the flange rest pose and
- * `ROBOT_KINEMATICS`.
- *
- * Before ADR-141 the envelope was picked from a catalog of three hand-written
- * arms that had no connection to the skeleton on screen, so "declare reach
- * envelope" could describe a robot the user was not looking at. Deriving it here
- * means the arm that is drawn, the arm the solver is told about, and the arm the
- * envelope describes are the same arm by construction.
- *
- * `null` when the bundled URDF no longer agrees with the shipped model's
- * declared envelope — an undeclared envelope is a legitimate state, a wrong one
- * is not (ADR-120).
- *
- * @type {{reachMin: number, reachMax: number, wristConeHalfAngle: number}|null}
- */
-export const ROBOT_REACH_ENVELOPE = reachEnvelopeFor(ROBOT_KINEMATICS)
-
-/** Which shipped model the drawn skeleton is (ADR-141) — a label for the panel. */
-export const ROBOT_MODEL_LABEL = robotModelById(SHIPPED_ROBOT_MODEL_ID).label
+export const FLANGE_REST_POSE_BY_MODEL = Object.freeze(
+  Object.fromEntries(Object.values(ROBOT_ARMS).map(a => [a.id, a.flangeRestPose])))

@@ -162,6 +162,18 @@ export class CoordinateFrame {
     this.hand = null
 
     /**
+     * WHICH ARM this robot is (ADR-179 D1) — only on a robot base
+     * (`robotRole: 'base'`): a `ROBOT_MODELS` id. Exactly one per robot.
+     *
+     * null = UNDECLARED (a document written before ADR-179) — never filled in on
+     * read (D2). Only `domain/robotModel.js` interprets it (`robotModelOf`).
+     * Serialized with the frame (scene JSON + Layout DSL + context DSL). Written
+     * only through `SceneService.setRobotModel` / `addRobot` (原則 #1).
+     * @type {string | null}
+     */
+    this.robotModel = null
+
+    /**
      * The vision camera's declaration (ADR-164 D3) — present only on a frame
      * that IS a camera: `{ fovHalfAngles? }` (rad — ADR-171; pre-ADR-171 `fovHalfAngle`). The frame's own pose is the
      * camera's pose (ROS optical frame: +Z is the line of sight, +Y image-down).

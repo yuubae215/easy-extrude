@@ -72,6 +72,27 @@ const CROSS_LANGUAGE_DERIVATIONS = [
     ],
   },
   {
+    subject: 'ur20-forward-kinematics',
+    fixture: 'fixtures/cross-language/ur20-forward-kinematics.json',
+    // ADR-179 S1: 2 台目の腕。源は同じく画面に出る腕 (機種カタログの行が指す URDF)。
+    source: 'public/robot/skeleton_ur20.urdf',
+    consumers: [
+      'src/robotics/CrossLanguageDerivation.test.js',
+      'core/tests/test_ur_kinematics.py',
+    ],
+  },
+  {
+    subject: 'ur20-inverse-kinematics',
+    fixture: 'fixtures/cross-language/ur20-inverse-kinematics.json',
+    // ADR-179 S1: UR20 の DH でも JS が core/ の 8 解を再現するか。機種差は 6 つの
+    // 長さだけ (urKinematics.js) という主張を、2 台目で初めて実地に問う。
+    source: 'core/easy_extrude_core/engine/ur_kinematics.py',
+    consumers: [
+      'src/robotics/CrossLanguageDerivation.test.js',
+      'core/tests/test_ur_kinematics.py',
+    ],
+  },
+  {
     subject: 'ur5e-candidate-to-flange',
     fixture: 'fixtures/cross-language/ur5e-candidate-to-flange.json',
     // 源は**規約を宣言している側**。FRAME_CONVENTION も FLANGE_Z_IS_APPROACH も
@@ -108,7 +129,7 @@ const CROSS_LANGUAGE_DERIVATIONS = [
 ]
 
 /** 宣言された複製の個数。増減は意図的な行為であること (ratchet — ADR-100 の形)。 */
-const DECLARED_DERIVATION_COUNT = 5
+const DECLARED_DERIVATION_COUNT = 7
 
 describe('cross-language derivations (ADR-146 D3)', () => {
   test('宣言された複製の個数が予算どおり', () => {
@@ -139,10 +160,29 @@ describe('cross-language derivations (ADR-146 D3)', () => {
   }
 })
 
-describe('ur5e-forward-kinematics: JS 側がフィクスチャの数を再現する', () => {
-  const fixture = JSON.parse(
-    read('fixtures/cross-language/ur5e-forward-kinematics.json'),
-  )
+/**
+ * 機種ごとの FK / IK フィクスチャ (ADR-179 S1)。パスは**字面で**書く — 登録簿の
+ * 「消費者が同じファイルを読んでいる」検査はこのファイルの本文を grep する。
+ * `singularBudget` は IK の手首特異点に落ちる姿勢の個数 (下の注釈) を機種ごとに
+ * 実測で宣言したもの。
+ */
+const ARM_FIXTURES = [
+  {
+    model: 'ur5e',
+    fk: 'fixtures/cross-language/ur5e-forward-kinematics.json',
+    ik: 'fixtures/cross-language/ur5e-inverse-kinematics.json',
+    singularBudget: 1,
+  },
+  {
+    model: 'ur20',
+    fk: 'fixtures/cross-language/ur20-forward-kinematics.json',
+    ik: 'fixtures/cross-language/ur20-inverse-kinematics.json',
+    singularBudget: 1,
+  },
+]
+
+for (const arm of ARM_FIXTURES) describe(`${arm.model}-forward-kinematics: JS 側がフィクスチャの数を再現する`, () => {
+  const fixture = JSON.parse(read(arm.fk))
   const chain = parseUrdfChain(read(fixture.source))
 
   test('関節の順序がフィクスチャの宣言と一致する', () => {
@@ -177,10 +217,8 @@ describe('ur5e-forward-kinematics: JS 側がフィクスチャの数を再現す
 })
 
 
-describe('ur5e-inverse-kinematics: JS 側が core/ の 8 解をそのまま再現する', () => {
-  const fixture = JSON.parse(
-    read('fixtures/cross-language/ur5e-inverse-kinematics.json'),
-  )
+for (const arm of ARM_FIXTURES) describe(`${arm.model}-inverse-kinematics: JS 側が core/ の 8 解をそのまま再現する`, () => {
+  const fixture = JSON.parse(read(arm.ik))
   const dh = fixture.dh
   const tol = fixture.tolerance
 
@@ -197,7 +235,7 @@ describe('ur5e-inverse-kinematics: JS 側が core/ の 8 解をそのまま再�
    * 下回っても落ちるので、フィクスチャが静かに特異点だらけになることもない。
    */
   const WRIST_SINGULAR = 1e-7
-  const SINGULAR_CASE_BUDGET = 1
+  const SINGULAR_CASE_BUDGET = arm.singularBudget
 
   const isSingular = solutions =>
     solutions.some(q => Math.abs(Math.sin(q[4])) < WRIST_SINGULAR)

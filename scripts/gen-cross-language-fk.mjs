@@ -9,15 +9,21 @@
  * DH でそれを再現できるかを問われる立場に置く。逆向きにしないのは、画面に出る腕が
  * URDF そのものだから — ずれたときに直すべきは導出のほうである。
  *
- *     node scripts/gen-cross-language-fk.mjs
+ * 機種ごとに 1 本 (ADR-179 S1)。URDF の場所は機種カタログの行が持つ — ここに
+ * 写さない (§1.1)。
+ *
+ *     node scripts/gen-cross-language-fk.mjs          # ur5e
+ *     node scripts/gen-cross-language-fk.mjs ur20
  */
 import fs from 'node:fs'
 import { parseUrdfChain } from '../src/robotics/UrdfChain.js'
 import { forwardKinematics, movableJoints } from '../src/robotics/Kinematics.js'
 import { kinematicsDeclarationFromUrdf } from '../src/domain/robotKinematics.js'
+import { robotModelById } from '../src/domain/robotModel.js'
 
-const URDF_PATH = 'public/robot/skeleton_arm.urdf'
-const OUT_PATH = 'fixtures/cross-language/ur5e-forward-kinematics.json'
+const MODEL = process.argv[2] ?? 'ur5e'
+const URDF_PATH = robotModelById(MODEL).urdf
+const OUT_PATH = `fixtures/cross-language/${MODEL}-forward-kinematics.json`
 
 const urdf = fs.readFileSync(URDF_PATH, 'utf8')
 const chain = parseUrdfChain(urdf)
@@ -45,8 +51,8 @@ fs.writeFileSync(
   JSON.stringify(
     {
       $comment:
-        'ADR-146 D3 の導出準拠フィクスチャ。両言語がこの同じ数を読む。生成物であって手書きしない — 再生成は scripts/gen-cross-language-fk.mjs。',
-      subject: 'ur5e-forward-kinematics',
+        'ADR-146 D3 の導出準拠フィクスチャ。両言語がこの同じ数を読む。生成物であって手書きしない — 再生成は ' + (MODEL === 'ur5e' ? 'scripts/gen-cross-language-fk.mjs' : `node scripts/gen-cross-language-fk.mjs ${MODEL}`) + '。',
+      subject: `${MODEL}-forward-kinematics`,
       source: URDF_PATH,
       dh: declaration.dh,
       jointOrder: movableJoints(chain).map(j => j.name),

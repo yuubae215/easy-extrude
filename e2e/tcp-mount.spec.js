@@ -166,7 +166,12 @@ test('the tcp row mirrors its ARM — the row never says "hidden" over a drawn m
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })
 
-/** A layout written before ADR-151: the tcp's position is the base-relative rest flange. */
+/**
+ * A layout written before ADR-151: the tcp's position is the base-relative rest flange.
+ * The base DECLARES its model (ADR-179): which arm it is is a separate axis, and an
+ * undeclared one would draw no arm at all (ADR-179 D2 — robot-model.spec.js asks
+ * that case) — here the axis under test is the tcp mount, so the arm is declared.
+ */
 function legacyLayout(robots) {
   const entities = [
     { ref: 'box', type: 'Solid', name: 'Box',
@@ -175,7 +180,7 @@ function legacyLayout(robots) {
   for (let i = 0; i < robots; i++) {
     const suffix = i === 0 ? '' : `_${i + 1}`
     entities.push(
-      { ref: `rb${i}`, type: 'CoordinateFrame', name: `robot_base${suffix}`, robotRole: 'base',
+      { ref: `rb${i}`, type: 'CoordinateFrame', name: `robot_base${suffix}`, robotRole: 'base', robotModel: 'ur5e',
         position: { x: -1500, y: 1500 - 1500 * i, z: 0 } },
       { ref: `tcp${i}`, type: 'CoordinateFrame', name: `tcp${suffix}`, robotRole: 'tcp', parentRef: `rb${i}`,
         position: { x: -716.58, y: -133.3, z: 345.56 } },
@@ -219,7 +224,8 @@ test('the oldest shape — a world-parented tcp known only by name — is re-hom
     entities: [
       { ref: 'box', type: 'Solid', name: 'Box',
         dimensions: { x: 400, y: 400, z: 400 }, position: { x: 0, y: 0, z: 200 } },
-      { ref: 'rb', type: 'CoordinateFrame', name: 'robot_base', position: { x: -1500, y: 1500, z: 0 } },
+      // No role (name path) — but the model is declared, for the reason legacyLayout gives.
+      { ref: 'rb', type: 'CoordinateFrame', name: 'robot_base', robotModel: 'ur5e', position: { x: -1500, y: 1500, z: 0 } },
       { ref: 'tcp', type: 'CoordinateFrame', name: 'tcp', position: { x: -2216, y: 1366, z: 345 } },
     ],
   }

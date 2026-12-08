@@ -164,6 +164,9 @@ export function serializeScene(scene) {
         // What the robot grasps with (ADR-152 D3). Without it a reloaded tcp
         // would read as "no hand declared" and the grasp gate would lose it.
         hand:       obj.hand ?? null,
+        // Which arm the robot is (ADR-179 D1). Without it a reloaded robot would
+        // read as "model not declared" and draw no arm.
+        robotModel: obj.robotModel ?? null,
         // The vision camera's declaration (ADR-164 D3). Without it a reloaded
         // camera would be an ordinary frame and the search would stop asking
         // "can it be seen".

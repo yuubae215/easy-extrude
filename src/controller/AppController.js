@@ -106,8 +106,9 @@ import { GraspDeclarationView }       from '../view/GraspDeclarationView.js'
 import { ArrangementStatusView }      from '../view/ArrangementStatusView.js'
 import { ArrangementController }      from './ArrangementController.js'
 import { ZoneOwnershipController }    from './ZoneOwnershipController.js'
-import { ROBOT_KINEMATICS, ROBOT_REACH_ENVELOPE, ROBOT_MODEL_LABEL } from '../view/robotSkeleton.js'
-import { SHIPPED_ROBOT_MODEL_ID }     from '../domain/robotModel.js'
+import { ROBOT_ARMS }                 from '../view/robotSkeleton.js'
+import { ROBOT_MODEL_ID, robotModelOf, ROBOT_MODEL_STATE } from '../domain/robotModel.js'
+import { NoRealisticShapeError }      from '../view/RobotStage.js'
 import { ContextService }             from '../service/ContextService.js'
 import { useUIStore }                 from '../store/uiStore.js'
 import { selectionAfterProjection } from '../domain/selectionAcrossProjection.js'
@@ -231,7 +232,7 @@ export class AppController {
     // Inject the DERIVED flange rest pose (URDF FK at the shared rest pose,
     // ADR-088/151) from the view that renders the skeleton, so the scene composes
     // each tcp — stored as its tool mount — through the drawn flange.
-    this._service = new SceneService(sceneView.scene, { flangeRestPose: sceneView.robotFlangeRestPose })
+    this._service = new SceneService(sceneView.scene, { flangeRestPoseByModel: sceneView.robotFlangeRestPoseByModel })
     this._service.setViewContext({
       camera:    sceneView.camera,
       renderer:  sceneView.renderer,
@@ -368,6 +369,13 @@ export class AppController {
     // ADR-152 D3: a tcp's hand changed — the grasp panel's roster carries it.
     // ADR-164 D1: the hand is edited on the tcp's own N panel, so that panel
     // re-reads too (the event, not the editor, owns the refresh — 原則 #32).
+    // ADR-179 D1: which arm a robot is changed — its drawn chain (the stage set
+    // rebuilds on the next sync), its flange and the grasp roster all re-read
+    // (the event owns the refresh — 原則 #32).
+    this._service.on('robotModelChanged', () => {
+      this._invalidateRobotRoster()
+      this._updateNPanel()
+    })
     this._service.on('tcpHandChanged', () => {
       this._graspCtrl?.refreshRobots()
       this._updateNPanel()
@@ -656,7 +664,6 @@ export class AppController {
       createGhostView: () => new GraspGhostView(this._sceneView.scene, document.body),
       createSampleView: () => new GraspSampleView(this._sceneView.scene),
       createDeclarationView: () => new GraspDeclarationView(this._sceneView.scene),
-      robotKinematics: ROBOT_KINEMATICS,
       // The all-phase interference analysis is offered against the real backend
       // only (ADR-157 D6) — the stub would have to fabricate it.
       stubLane: GRASP_STUB_ENABLED,
@@ -664,13 +671,10 @@ export class AppController {
       // candidate `core/` left `undeclared` can still be previewed — as an
       // explicitly unverified approximation, never as a solution.
       // The same seat, for the same reason, one fact wider (ADR-141): WHICH ARM
-      // the app draws. The reach envelope rides with it so the panel can no
-      // longer offer an envelope belonging to a robot that is not on screen.
-      robotModel: {
-        id:    SHIPPED_ROBOT_MODEL_ID,
-        label: ROBOT_MODEL_LABEL,
-        reach: ROBOT_REACH_ENVELOPE,
-      },
+      // each model is — kinematics, label and reach envelope, one row per model
+      // (ADR-179 D4). Which row a robot reads is its base frame's declaration, so
+      // the panel can no longer offer an envelope belonging to another arm.
+      robotArms: ROBOT_ARMS,
     })
 
     // ── Sketch drawing state (Edit Mode · 2D) ──────────────────────────────
@@ -1020,9 +1024,13 @@ export class AppController {
       if (event.type === 'loading') {
         this._uiView.setRobotAppearanceLoading(event.loading)
       } else if (event.type === 'adoptFailed') {
+        // ADR-179 D6: a model with no realistic shape is not a failed download —
+        // say which it is, so nobody retries a mesh that does not exist.
         this._uiView.showToast(
-          `Could not load the ${event.style} robot mesh — showing the lightweight skeleton instead.`,
-          { type: 'error' })
+          event.error instanceof NoRealisticShapeError
+            ? event.error.message
+            : `Could not load the ${event.style} robot mesh — showing the lightweight skeleton instead.`,
+          { type: event.error instanceof NoRealisticShapeError ? 'info' : 'error' })
         // ADR-164 D5: the automatic fallback is the only way to the skeleton now
         // (the toggle is gone), so the robot's panel keeps saying it happened —
         // the toast above is gone in seconds.
@@ -1302,6 +1310,8 @@ export class AppController {
           robots: this._robots().map(r => ({
             id:        r.id,
             tcpId:     r.tcpFrame?.id ?? null,
+            // WHICH ARM the robot declares (ADR-179 D1) — null = undeclared.
+            model:     r.baseFrame.robotModel ?? null,
             mountedOn: r.tcpFrame?.mountedOn ?? null,
             mount:     toolMountOf(r),
             sceneTcp:  r.tcpFrame ? mm(this._service.worldPoseOf(r.tcpFrame.id)?.position) : null,
@@ -1461,7 +1471,12 @@ export class AppController {
     const stages = this._sceneView?.robotStages
     if (!stages) return
     const robots = this._robots()
-    if (stages.sync(robots.map(r => r.id))) {
+    // Each robot is drawn as the arm its base declares (ADR-179 D4); an
+    // undeclared model draws none (D2 — its panel says why).
+    if (stages.sync(robots.map(r => {
+      const m = robotModelOf(r.baseFrame)
+      return { id: r.id, arm: m.state === ROBOT_MODEL_STATE.DECLARED ? ROBOT_ARMS[m.model.id] : null }
+    }))) {
       // A skeleton that just appeared adopts its base frame's `explicit` axis,
       // so an eye toggled while the robot was absent (undo / redo) is not lost.
       // Asked of the axis' owner rather than of the Outliner row: the row is a
@@ -2022,7 +2037,10 @@ export class AppController {
   _addRobot() {
     if (this._scene.selectionMode === 'edit') this.setMode('object')
 
-    const robot = this._service.addRobot()
+    // WHICH ARM is written into the robot's declaration (ADR-179 S2 Q3): the UR5e,
+    // explicitly, until the Add menu offers the choice (S3 — D7). A written
+    // declaration, not a read-time default: the document says "ur5e".
+    const robot = this._service.addRobot(ROBOT_MODEL_ID.UR5E)
     this._commandStack.push(createAddRobotCommand(
       robot, this._service,
       () => {

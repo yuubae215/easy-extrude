@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { SceneStage } from './SceneStage.js'
 import { RobotStageSet } from './RobotStageSet.js'
 import { EntityLabel } from './EntityLabel.js'
-import { FLANGE_REST_POSE } from './robotSkeleton.js'
+import { FLANGE_REST_POSE_BY_MODEL } from './robotSkeleton.js'
 import { focusPose as computeFocusPose, clipPlanesFor, frustumForDistance, BOOT_VIEW_DIRECTION, BOOT_VIEW_RADIUS } from './CameraMath.js'
 import { mm } from '../domain/worldUnits.js'
 
@@ -142,7 +142,7 @@ export class SceneView {
     // drawn from (ADR-088/151). Handed to SceneService via AppController so the
     // scene composes each tcp (= its tool mount) through the drawn flange — one
     // source, no drift.
-    this.robotFlangeRestPose = FLANGE_REST_POSE
+    this.robotFlangeRestPoseByModel = FLANGE_REST_POSE_BY_MODEL
 
     window.addEventListener('resize', () => this._onResize())
   }

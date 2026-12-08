@@ -4,11 +4,19 @@ import { COLOR } from '../../../theme/tokens.js'
 import { reachPresetsFor } from '../../../context/GraspDeclarationCatalog.js'
 import { NumField } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
+import { ROBOT_MODELS, ROBOT_MODEL_STATE } from '../../../domain/robotModel.js'
 
 /**
  * ArmDeclarations — what is declared about the ARM itself, on the robot's own
- * panel (its base frame): the reach envelope (ADR-164 D1, the ARM domain), and
- * what the arm is drawn as (ADR-164 D5).
+ * panel (its base frame): WHICH ARM it is (ADR-179 D1), the reach envelope
+ * (ADR-164 D1, the ARM domain), and what the arm is drawn as (ADR-164 D5).
+ *
+ * ## Model (ADR-179)
+ *
+ * The robot's model is a declaration on its base frame, chosen here. A robot
+ * whose model is undeclared (an older document — D2) draws no arm and offers no
+ * envelope, and this panel is where it says so and where the choice is made.
+ * The select has no pre-chosen value for an undeclared robot (no hidden default).
  *
  * ## Reach envelope
  *
@@ -36,11 +44,17 @@ export function ArmDeclarations({ robotId }) {
   const fellBack  = useUIStore(s => s.robotMeshFallbacks.includes(robotId))
   const declared  = useUIStore(s => s.robotAppearance)
 
-  const isRobot = !!robotId && (robots?.list ?? []).some(r => r.id === robotId)
+  const callbacks = useUIStore(s => s.callbacks)
+
+  const row = (robots?.list ?? []).find(r => r.id === robotId) ?? null
+  const isRobot = !!robotId && row !== null
+  // WHICH ARM this robot is (ADR-179 D4) — its own row, never the roster's.
+  const model = row?.model ?? null
+  const declaredModel = model?.state === ROBOT_MODEL_STATE.DECLARED ? model : null
   const setReach = useMemo(() => (patch) => write(robotId, patch), [write, robotId])
   const reachPresets = useMemo(
-    () => reachPresetsFor(robots?.model?.reach, robots?.model?.label),
-    [robots?.model?.reach, robots?.model?.label])
+    () => reachPresetsFor(declaredModel?.reach, declaredModel?.label),
+    [declaredModel?.reach, declaredModel?.label])
   const sceneArmReach = reachPresets[0]?.params ?? null
 
   // Seed (and re-seed) from the arm once one is in the scene, but never
@@ -69,11 +83,27 @@ export function ArmDeclarations({ robotId }) {
   const mismatch = reachDecl.enabled && sceneArmReach && reachDecl.reachMax !== ''
     && !(min === sceneArmReach.reachMin && max === sceneArmReach.reachMax)
     ? `declared envelope ${reachDecl.reachMin}–${reachDecl.reachMax} m is not the arm in the ` +
-      `scene (${robots?.model?.label ?? 'the robot'}: ${sceneArmReach.reachMin}–${sceneArmReach.reachMax} m)`
+      `scene (${declaredModel?.label ?? 'the robot'}: ${sceneArmReach.reachMin}–${sceneArmReach.reachMax} m)`
     : null
 
   return (
     <Section title="Declarations (arm)">
+      <label data-declaration="robotModel"
+        style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: COLOR.textSecondary, margin: '0 0 4px' }}>
+        model
+        <select
+          value={declaredModel?.id ?? ''}
+          onChange={e => callbacks.onSetRobotModel?.(robotId, e.target.value || null)}
+        >
+          {!declaredModel && <option value="" disabled>— not declared —</option>}
+          {Object.values(ROBOT_MODELS).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </select>
+      </label>
+      {model?.state === ROBOT_MODEL_STATE.UNDECLARED && (
+        <div data-testid="robot-model-undeclared" style={{ fontSize: '10px', color: COLOR.cautionTone, margin: '0 0 6px' }}>
+          ⚠ {model.reason} No arm is drawn and no kinematics are sent until it is.
+        </div>
+      )}
       <label data-declaration="reachEnvelope"
         style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: COLOR.textSecondary, margin: '0 0 4px' }}>
         <input
@@ -106,6 +136,8 @@ export function ArmDeclarations({ robotId }) {
       <div data-testid="robot-appearance-status" style={{ fontSize: '10px', color: fellBack ? COLOR.cautionTone : COLOR.textSecondary, marginTop: '6px' }}>
         {loading
           ? 'appearance: loading the realistic mesh…'
+          : fellBack && declaredModel && !ROBOT_MODELS[declaredModel.id]?.realisticShape
+            ? `appearance: lightweight skeleton — ${declaredModel.label} has no realistic shape yet (ADR-179 D6)`
           : fellBack
             ? '⚠ appearance: lightweight skeleton — the realistic mesh could not be loaded'
             : declared === 'skeleton'

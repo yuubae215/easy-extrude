@@ -62,6 +62,7 @@ import {
   isFlangeMountedTcp, isLegacyBaseRelativeTcp, isRobotTcpFrame,
   resolveRobots, robotBaseSeedPose, nextRobotBaseName, nextRobotTcpName,
 } from '../domain/robotFrames.js'
+import { isRobotModelId, robotModelById } from '../domain/robotModel.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason } from '../domain/robotTool.js'
 import { DEFAULT_HAND_BY_KIND } from '../domain/robotHand.js'
 import {
@@ -140,21 +141,23 @@ const NO_ARM_FLANGE_POSE = Object.freeze({
 export class SceneService extends EventEmitter {
   /**
    * @param {import('three').Scene} threeScene  Three.js scene used for MeshView creation/disposal
-   * @param {{ flangeRestPose?: {position:{x:number,y:number,z:number},
-   *   quaternion:{x:number,y:number,z:number,w:number}}|null }} [opts]  ADR-151: the
+   * @param {{ flangeRestPoseByModel?: Record<string, {position:{x:number,y:number,z:number},
+   *   quaternion:{x:number,y:number,z:number,w:number}}>|null }} [opts]  ADR-151: the
    *   flange (tool0) pose at the shared rest pose in the robot BASE frame (mm),
    *   DERIVED from the URDF FK and injected by the browser composition root
-   *   (AppController ← view/robotSkeleton.js). Each robot's tcp stores only its
-   *   tool mount (`tool0 → tcp`), and `_updateWorldPoses` composes it through this
-   *   pose. Absent in headless/test contexts, where no arm is drawn: the flange is
-   *   then DECLARED to coincide with the base (`NO_ARM_FLANGE_POSE`) — the same
-   *   "no arm" answer the pre-ADR-151 seed gave. Never a hand-copied constant.
+   *   (AppController ← view/robotSkeleton.js) — ONE PER MODEL (ADR-179 D4): each
+   *   robot's tcp is composed through the flange of the arm ITS base declares.
+   *   Each tcp stores only its tool mount (`tool0 → tcp`). A robot whose model is
+   *   undeclared draws no arm (ADR-179 D2), and headless/test contexts inject no
+   *   table: the flange is then DECLARED to coincide with the base
+   *   (`NO_ARM_FLANGE_POSE`) — the same "no arm" answer the pre-ADR-151 seed
+   *   gave. Never a hand-copied constant.
    */
   constructor(threeScene, opts = {}) {
     super()
     this._threeScene = threeScene
     this._model      = new SceneModel()
-    this._flangeRestPose = opts.flangeRestPose ?? NO_ARM_FLANGE_POSE
+    this._flangeRestPoseByModel = opts.flangeRestPoseByModel ?? null
     /** @type {BffClient|null} */
     this._bff        = null
     /** Server-assigned scene id when synced with the BFF. */
@@ -1134,7 +1137,9 @@ export class SceneService extends EventEmitter {
     if (!isFlangeMountedTcp(frame) || !isRobotBaseFrame(parent)) {
       return { position: parentWorldPos, quaternion: parentWorldQuat }
     }
-    const f = this._flangeRestPose
+    // The flange of the arm THIS robot is (ADR-179 D4) — no arm (undeclared
+    // model, or no table injected) composes the tcp at the base.
+    const f = (parent.robotModel && this._flangeRestPoseByModel?.[parent.robotModel]) || NO_ARM_FLANGE_POSE
     const offset = new Vector3(f.position.x, f.position.y, f.position.z).applyQuaternion(parentWorldQuat)
     const flangeQuat = new Quaternion(f.quaternion.x, f.quaternion.y, f.quaternion.z, f.quaternion.w)
     return {
@@ -4167,6 +4172,29 @@ export class SceneService extends EventEmitter {
   }
 
   /**
+   * Declare (or clear) WHICH ARM a robot is — **the one entry** that writes a
+   * base's `robotModel` after it exists (ADR-179 D1, 原則 #1). The arm's panel and
+   * undo/redo go through here; the drawn chain, the tcp's flange and the grasp
+   * panel's roster re-read from `robotModelChanged`.
+   *
+   * Refuses anything that is not a robot base (returns false) and throws for an
+   * id outside the catalog. `modelId === null` makes the model UNDECLARED again.
+   *
+   * @param {string} frameId
+   * @param {string|null} modelId
+   * @returns {boolean} whether it was written
+   */
+  setRobotModel(frameId, modelId) {
+    const frame = this._model.objects.get(frameId)
+    if (!(frame instanceof CoordinateFrame) || !isRobotBaseFrame(frame)) return false
+    if (modelId !== null) robotModelById(modelId)
+    if ((frame.robotModel ?? null) === modelId) return true
+    frame.robotModel = modelId
+    this.emit('robotModelChanged', frameId, modelId)
+    return true
+  }
+
+  /**
    * Declare (or clear) a frame as a vision camera — **the one entry** that writes
    * a frame's `camera` (ADR-164 D3, 原則 #1). The camera's panel, undo/redo and
    * the Add menu go through here; the grasp panel's camera roster is
@@ -4296,14 +4324,20 @@ export class SceneService extends EventEmitter {
    * (`VisibilityAxes.EXPLICIT_DEFAULTS`). The entry split survives for the day
    * a reason to diverge the two defaults again shows up.
    *
+   * @param {string|null} [modelId]  which arm it is (ADR-179 D1) — a catalog id,
+   *   written as the base's declaration. Omitted = UNDECLARED, never a default
+   *   chosen here (ADR-179 D2/D7): the caller that knows which arm was asked
+   *   for says so.
    * @returns {import('../domain/robotFrames.js').Robot} the added robot
    */
-  addRobot() {
+  addRobot(modelId = null) {
+    if (modelId !== null) robotModelById(modelId)   // refuse an unknown arm before anything is created
     const existing = this.getRobots().length
     const objects  = [...this._model.objects.values()]
 
     const base = this.createWorldFrame(nextRobotBaseName(objects), robotBaseSeedPose(existing))
     this._setRobotRole(base, ROBOT_ROLE.BASE)
+    base.robotModel = modelId
     // Declared AFTER the role is stamped: the role is what makes this a robot
     // base rather than an ordinary frame, and the kind decides the default.
     this.declareExplicitVisible(base, VISIBILITY_ENTRY.USER_ADDED)
@@ -4638,6 +4672,13 @@ function _restoreRobotRole(frame, dto) {
   // one stays absent (never a default filled in on read — 原則 #31).
   if (dto.hand != null && isRobotTcpFrame(frame)) {
     frame.hand = JSON.parse(JSON.stringify(dto.hand))
+  }
+  // ADR-179 D1/D2: which arm the robot is. Absent stays null (UNDECLARED — an
+  // older document is not read as a UR5e). An id outside the catalog is refused
+  // with the reason, never dropped to "undeclared".
+  if (dto.robotModel != null && isRobotBaseFrame(frame)) {
+    if (!isRobotModelId(dto.robotModel)) robotModelById(dto.robotModel)   // throws, with the reason
+    frame.robotModel = dto.robotModel
   }
   // ADR-164 D3: the camera declaration, as stored (a malformed fov stays
   // malformed and the camera's panel says why).

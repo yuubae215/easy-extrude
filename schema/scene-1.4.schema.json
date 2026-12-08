@@ -339,6 +339,14 @@
             }
           }
         },
+        "robotModel": {
+          "description": "ADR-179 D1: WHICH ARM a robot base is — an id of ROBOT_MODELS (`src/domain/robotModel.js`). null/absent = UNDECLARED (ADR-179 D2, never filled in on read).",
+          "enum": [
+            "ur5e",
+            "ur20",
+            null
+          ]
+        },
         "translation": { "$ref": "#/$defs/vec3" },
         "rotation": { "$ref": "#/$defs/quaternion" }
       }

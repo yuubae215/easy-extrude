@@ -66,7 +66,7 @@ import {
 import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
-  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityCamera, setEntityMassDeclaration,
+  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityRobotModel, setEntityCamera, setEntityMassDeclaration,
   adoptSceneEntities, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { planSceneAdoption, adoptionRefusalMessage, adoptionToast } from '../domain/sceneAdoption.js'
@@ -789,6 +789,25 @@ export class ContextController {
     const beforeDoc = this._ctxService.getDoc()
     const afterDoc  = setEntityHand(beforeDoc, ref, hand)
     return this._runDocEdit(beforeDoc, afterDoc, hand == null ? 'Clear hand' : 'Set hand', 'Could not save the hand')
+  }
+
+  /**
+   * Declare (or clear) WHICH ARM a document-known robot is, on the DOCUMENT
+   * (ADR-179 D1) — one undoable doc-edit. Returns `null` when the document does
+   * not know this base (the caller then writes the scene and owns that undo
+   * record — the same split as `declareTcpHand`).
+   *
+   * @param {string} frameId  scene id of the robot base
+   * @param {string|null} modelId  null = undeclared
+   * @returns {Promise|null}
+   */
+  declareRobotModel(frameId, modelId) {
+    if (!this._ctxService.loaded) return null
+    const ref = this._ctxService.refForSceneId(frameId)
+    if (!ref) return null
+    const beforeDoc = this._ctxService.getDoc()
+    const afterDoc  = setEntityRobotModel(beforeDoc, ref, modelId)
+    return this._runDocEdit(beforeDoc, afterDoc, modelId == null ? 'Clear robot model' : 'Set robot model', 'Could not save the robot model')
   }
 
   /**
