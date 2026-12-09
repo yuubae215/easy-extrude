@@ -107,7 +107,7 @@ import { ArrangementStatusView }      from '../view/ArrangementStatusView.js'
 import { ArrangementController }      from './ArrangementController.js'
 import { ZoneOwnershipController }    from './ZoneOwnershipController.js'
 import { ROBOT_ARMS }                 from '../view/robotSkeleton.js'
-import { ROBOT_MODEL_ID, robotModelOf, ROBOT_MODEL_STATE } from '../domain/robotModel.js'
+import { robotModelOf, ROBOT_MODEL_STATE, robotModelById } from '../domain/robotModel.js'
 import { NoRealisticShapeError }      from '../view/RobotStage.js'
 import { ContextService }             from '../service/ContextService.js'
 import { useUIStore }                 from '../store/uiStore.js'
@@ -1316,6 +1316,8 @@ export class AppController {
             mount:     toolMountOf(r),
             sceneTcp:  r.tcpFrame ? mm(this._service.worldPoseOf(r.tcpFrame.id)?.position) : null,
             marker:    this._sceneView?.robotStages?.tcpMarkerWorldPosition(r.id) ?? null,
+            // The drawn joint origins (ADR-179 S3) — link lengths are measured off these.
+            joints:    this._sceneView?.robotStages?.jointWorldPositions(r.id) ?? null,
           })),
           tcpFrames:  frames.length,
           legacyTcpFrames: frames.filter(isLegacyBaseRelativeTcp).length,
@@ -1361,7 +1363,8 @@ export class AppController {
       // views themselves (the 3D fact), by name.
       zoneConflicts: () => [...this._scene.objects.values()]
         .filter(o => o.meshView?.ownerConflict === true).map(o => o.name).sort(),
-      addRobot:  () => this._addRobot(),
+      // Which arm is the caller's to say (ADR-179 D7 / S3 Q2): no model-less add.
+      addRobot:  (modelId) => this._addRobot(modelId),
       addCamera: () => this._addCamera(),
       // Load a Layout DSL through the same path a Home template takes — so an
       // e2e can hand the app a file written BEFORE a format change (ADR-151's
@@ -1956,7 +1959,6 @@ export class AppController {
     if (type === 'sketch')  { this._addProfileObject();    return }
     if (type === 'measure') { this._measureHandler.start(); return }
     if (type === 'frame')   { this._addCoordinateFrame();  return }
-    if (type === 'robot')   { this._addRobot();            return }
     if (type === 'camera')  { this._addCamera();           return }
 
     // Exit Edit Mode cleanly before adding, so the previous object's visual state is cleared
@@ -2033,14 +2035,20 @@ export class AppController {
    * a trap rather than a state (the grasp gate would tell you to add a robot with
    * no way to do it). Undoable like any other add: one command detaches / restores
    * the base + tcp pair together.
+   *
+   * @param {string} modelId  WHICH ARM (ADR-179 D7 / S3): the Add menu lists the
+   *   catalog and the picked row's id arrives here, written as the base's
+   *   declaration. Required — there is no hidden default, so a caller that does
+   *   not say which arm is refused before anything is created (原則 #11/#31).
    */
-  _addRobot() {
+  _addRobot(modelId) {
+    if (typeof modelId !== 'string') {
+      throw new Error('_addRobot: which arm? pass a ROBOT_MODELS id (ADR-179 D7 — no default model)')
+    }
+    robotModelById(modelId)   // refuse an unknown arm before leaving Edit Mode
     if (this._scene.selectionMode === 'edit') this.setMode('object')
 
-    // WHICH ARM is written into the robot's declaration (ADR-179 S2 Q3): the UR5e,
-    // explicitly, until the Add menu offers the choice (S3 — D7). A written
-    // declaration, not a read-time default: the document says "ur5e".
-    const robot = this._service.addRobot(ROBOT_MODEL_ID.UR5E)
+    const robot = this._service.addRobot(modelId)
     this._commandStack.push(createAddRobotCommand(
       robot, this._service,
       () => {
@@ -2060,7 +2068,8 @@ export class AppController {
     // screen shows 0 is the ADR-090/096 defect). Same class as the STEP-import
     // path, which also frames what it just brought in from outside the view.
     this._frameScene()
-    this._uiView.showToast(`Robot "${robot.label}" added — place it with G / R`, { type: 'info' })
+    // The toast names the arm too (S3 Q3): the menu row was the only place it was said.
+    this._uiView.showToast(`Robot "${robot.label}" (${robotModelById(modelId).label}) added — place it with G / R`, { type: 'info' })
   }
 
   /**
@@ -4357,7 +4366,7 @@ export class AppController {
           onFrame:      canAddFrame ? () => this._addObject('frame') : undefined,
           // Robot (ADR-090): always available — this is the way OUT of the 0-robot
           // state, so it must not depend on what is currently selected.
-          onRobot:      () => this._addObject('robot'),
+          onRobot:      (modelId) => this._addRobot(modelId),
           // Camera (ADR-164 D3): the way out of the 0-camera state — never gated.
           onCamera:     () => this._addObject('camera'),
           // The five place types (ADR-103) — annotations are ordinary objects,

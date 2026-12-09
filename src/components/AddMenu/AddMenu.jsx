@@ -5,6 +5,7 @@ import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { popoverEnterMotion, itemEnterMotion } from '../../view/ChromeMath.js'
 import { PLACE_TOOLS } from '../../controller/place/PlaceToolController.js'
 import { PARAMETRIC_CATALOG } from '../../context/ParametricAssets.js'
+import { ROBOT_MODELS } from '../../domain/robotModel.js'
 import { DURATION, EASING } from '../../theme/tokens.js'
 
 export function AddMenu() {
@@ -37,14 +38,20 @@ export function AddMenu() {
     cbs.onBox        && { label: 'Box',          hint: 'Shift+A',   cb: cbs.onBox },
     cbs.onSketch     && { label: 'Sketch',       hint: null,        cb: cbs.onSketch },
     cbs.onFrame      && { label: 'Coordinate Frame', hint: null,    cb: cbs.onFrame },
-    // Robot = base + tcp frame pair (ADR-090). Always offered: it is how a scene
-    // with zero robots gets one, so it cannot be gated on the selection.
-    cbs.onRobot      && { label: 'Robot',        hint: null,        cb: cbs.onRobot },
     // Camera (ADR-164 D3) — the vision camera "can it be seen" is asked from.
     // Always offered for the same reason as Robot: the way out of 0 cameras.
     cbs.onCamera     && { label: 'Camera',       hint: null,        cb: cbs.onCamera },
     cbs.onImportStep && { label: 'Import STEP',  hint: null,        cb: cbs.onImportStep },
   ].filter(Boolean)
+
+  // Robot = base + tcp frame pair (ADR-090), one row per ARM (ADR-179 D7 / S3).
+  // Always offered: it is how a scene with zero robots gets one, so it cannot be
+  // gated on the selection. The list IS the model catalog — the menu keeps no
+  // second copy of which arms exist (§1.1), and no row means "a robot, arm
+  // unspecified": the picked id is written as the robot's declaration.
+  const robotItems = cbs.onRobot
+    ? Object.values(ROBOT_MODELS).map(m => ({ label: m.label, hint: null, cb: () => cbs.onRobot(m.id), model: m.id }))
+    : []
 
   // The five Lynch place types (ADR-103). They used to sit in a Map Mode-only
   // left toolbar; they are ordinary scene objects, so they belong with every
@@ -102,13 +109,17 @@ export function AddMenu() {
       {items.map((item, i) => (
         <Item key={`add-${i}`} item={item} index={i} reduced={reduced} onPick={hideAddMenu} />
       ))}
+      {robotItems.length > 0 && <GroupLabel>Robot</GroupLabel>}
+      {robotItems.map((item, i) => (
+        <Item key={`robot-${item.model}`} item={item} index={items.length + i} reduced={reduced} onPick={hideAddMenu} />
+      ))}
       {placeItems.length > 0 && <GroupLabel>Place</GroupLabel>}
       {placeItems.map((item, i) => (
-        <Item key={`place-${i}`} item={item} index={items.length + i} reduced={reduced} onPick={hideAddMenu} />
+        <Item key={`place-${i}`} item={item} index={items.length + robotItems.length + i} reduced={reduced} onPick={hideAddMenu} />
       ))}
       {assetItems.length > 0 && <GroupLabel>Assets</GroupLabel>}
       {assetItems.map((item, i) => (
-        <Item key={`asset-${i}`} item={item} index={items.length + placeItems.length + i} reduced={reduced} onPick={hideAddMenu} />
+        <Item key={`asset-${i}`} item={item} index={items.length + robotItems.length + placeItems.length + i} reduced={reduced} onPick={hideAddMenu} />
       ))}
     </div>
   )
@@ -132,6 +143,7 @@ function GroupLabel({ children }) {
 function Item({ item, index, reduced, onPick }) {
   return (
     <div
+      data-robot-model={item.model}
       onClick={() => { onPick(); item.cb() }}
       style={{
         padding: '7px 12px',

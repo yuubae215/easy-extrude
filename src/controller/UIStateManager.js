@@ -391,7 +391,7 @@ export class UIStateManager {
                 onMeasure:    () => ctrl._addObject('measure'),
                 onImportStep: () => ctrl._triggerStepImport(),
                 onFrame:      canAddFrame ? () => ctrl._addObject('frame') : undefined,
-                onRobot:      () => ctrl._addObject('robot'),
+                onRobot:      (modelId) => ctrl._addRobot(modelId),
                 onCamera:     () => ctrl._addObject('camera'),
                 onPlace:      (type) => ctrl._placeToolCtrl.setTool(type),
                 // Parametric assets (ADR-106 D3): shaping a jig / conveyor / cell floor

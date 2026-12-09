@@ -233,6 +233,16 @@ export class RobotStageSet {
   }
 
   /**
+   * World positions of one robot's drawn joint origins, or null (no such robot /
+   * no stage — an undeclared model draws none). Read-only, for the e2e (ADR-179 S3).
+   * @param {string} id
+   * @returns {Record<string, {x:number,y:number,z:number}>|null}
+   */
+  jointWorldPositions(id) {
+    return this._stages.get(id)?.jointWorldPositions() ?? null
+  }
+
+  /**
    * **The one entry point deciding which arm is posed into a candidate's
    * solution** (ADR-135 D3, extended to the N-robot seat).
    *

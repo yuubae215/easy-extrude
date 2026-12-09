@@ -162,7 +162,7 @@ export class UIViewBridge {
    * @param {number} x
    * @param {number} y
    * @param {{onBox?:Function, onSketch?:Function, onMeasure?:Function,
-   *          onImportStep?:Function, onFrame?:Function, onRobot?:Function, onCamera?:Function,
+   *          onImportStep?:Function, onFrame?:Function, onRobot?:(modelId:string)=>void, onCamera?:Function,
    *          onPlace?:(type:string)=>void}} cbs
    */
   showAddMenu(x, y, cbs) {

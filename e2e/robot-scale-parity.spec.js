@@ -43,7 +43,7 @@ async function boot(page) {
 async function addRobot(page) {
   await page.locator('#canvas-container canvas').click()
   await page.keyboard.press('Shift+A')
-  await page.getByText('Robot', { exact: true }).click()
+  await page.locator('[data-robot-model="ur5e"]').click()   // Add ▸ Robot ▸ UR5e (ADR-179 S3)
 }
 
 test('boot: the starter cube is mm-sized, rests ON the ground, and is inside the view', async ({ page }) => {

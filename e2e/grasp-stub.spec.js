@@ -67,7 +67,7 @@ async function reachGraspPanel(page, scenario) {
   await page.getByRole('button', { name: /\+ Add/ }).click()   // a second graspable solid
   await page.locator('#canvas-container canvas').click()
   await page.keyboard.press('Shift+A')
-  await page.getByText('Robot', { exact: true }).click()
+  await page.locator('[data-robot-model="ur5e"]').click()   // Add ▸ Robot ▸ UR5e (ADR-179 S3)
   await selectRow(page, 'robot_base')
   await page.keyboard.press('n')
   await page.getByRole('button', { name: /Grasp candidates/ }).click()
@@ -596,7 +596,7 @@ test('S16 — 画面で留めた箱 2 個の片方へ質量を宣言すると、
 
   await page.locator('#canvas-container canvas').click()
   await page.keyboard.press('Shift+A')
-  await page.getByText('Robot', { exact: true }).click()
+  await page.locator('[data-robot-model="ur5e"]').click()   // Add ▸ Robot ▸ UR5e (ADR-179 S3)
   await selectRow(page, 'robot_base')
   await page.keyboard.press('n')
   await page.getByRole('button', { name: /Grasp candidates/ }).click()
