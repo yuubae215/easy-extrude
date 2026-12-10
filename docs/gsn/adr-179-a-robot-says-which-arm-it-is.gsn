@@ -79,15 +79,17 @@ artifacts
                 goal StageS3
                 uuid 6958759f-686c-4106-b4b9-1d874850c20d
                 summary "段 S3 で、追加メニューから UR20 を足すと UR20 の長さで描かれることが分かる"
-                labels stage-s3, support-exploring
+                labels stage-s3
 
-                    context CostS3
+                    solution CostS3
                     uuid 33c1ea52-9258-402c-950d-2ed9a1b517e5
-                    summary "工数: 見積 1 commit (メニュー + 表示) / 実績 未着手"
+                    summary "工数: 見積 1 commit (メニュー + 表示) / 実績 2026-12-09 の 1 commit (加えて、描いた関節原点を読む e2e 用の読み口)"
 
-                    assumption PlanS3
-                    uuid e3b4045b-4495-4705-aff9-d41147d9b1f7
-                    summary "証拠予定: 画面で UR20 を足し、骨格の上腕・前腕が 862 mm・729 mm で描かれる確認 満期=GREP:src/components/AddMenu/AddMenu.jsx::UR20"
+                    solution EvidenceS3
+                    uuid 12989b55-f71c-4401-8fd1-9812bc51c2d2
+                    summary "e2e: 追加メニューから UR20 と UR5e を足し、描いた腕の関節原点の間を測る — UR20 は上腕 862 mm・前腕 hypot(728.7, 201) mm、UR5e は 425 mm・hypot(392.2, 133.3) mm (誤差 0.5 mm、期待値はメーカーの DH から書き、同梱 URDF から読まない)。robot-model 4・tcp-mount・robot-appearance・robot-scale-parity・grasp-scene-source・grasp-stub 20・smoke の追加メニュー経由 14 が緑"
+                    artifacts
+                    - "e2e/robot-model.spec.js"
 
         goal TheDesignMirrorsGeneralForms
         uuid dc4cc2bd-6d4b-4849-9653-0145b4d9d18a
@@ -222,7 +224,7 @@ artifacts
                 goal D7Decision
                 uuid 0f0168a5-21ca-4292-a754-d576f1f07c06
                 summary "追加メニューは機種を選ばせ、足したロボットは機種を宣言として持つ"
-                labels decision-D7, support-exploring
+                labels decision-D7
 
                     context D7Form
                     uuid c5b2cd9b-3895-4576-ba13-7b925e6bd5f3
@@ -232,9 +234,13 @@ artifacts
                     uuid ee5a65bd-833d-45f3-8fb6-72e17f054cc4
                     summary "却下: 既定で UR5e を足し、後から変えさせる — 変え忘れが 5 kg 機の判定になる"
 
-                    assumption D7Plan
+                    solution D7Evidence
                     uuid e25d634e-5f39-43b6-9197-cacbc5ceef86
-                    summary "証拠予定: 追加メニューに UR5e と UR20 が並ぶ 満期=GREP:src/components/AddMenu/AddMenu.jsx::UR20"
+                    summary "追加メニューの Robot 群は機種カタログ ROBOT_MODELS の行そのもの (メニューは機種の写しを持たない) で、機種を言わない Robot の行は無い。_addRobot と e2e 用の addRobot は機種を必須にし、無ければ何も作らず throw する (S2 の暫定 — UR5e を書く — は退いた)"
+                    artifacts
+                    - "src/components/AddMenu/AddMenu.jsx"
+                    - "src/controller/AppController.js"
+                    - "e2e/robot-model.spec.js"
 
         goal TheTradeoffsAreNamed
         uuid 766c17c0-f23c-408b-ad3c-80cf26d19060

@@ -446,6 +446,27 @@ export class RobotStage {
   }
 
   /**
+   * World position of every movable joint's origin on the DRAWN arm, by name —
+   * read-only, for the e2e that measures the drawn link lengths against the
+   * model's published DH (ADR-179 S3). Read from THREE's composed matrices, so
+   * an arm drawn from the wrong model's URDF cannot pass by intent alone; the
+   * tcp marker alone cannot tell two arms of equal reach apart.
+   * @returns {Record<string, {x:number,y:number,z:number}>|null}
+   */
+  jointWorldPositions() {
+    if (!this.robot?.joints) return null
+    this._group.updateWorldMatrix(true, true)
+    const out = {}
+    for (const name of this.arm.jointNames) {
+      const joint = this.robot.joints[name]
+      if (!joint) continue
+      const p = joint.getWorldPosition(new THREE.Vector3())
+      out[name] = { x: p.x, y: p.y, z: p.z }
+    }
+    return out
+  }
+
+  /**
    * The name the TCP label shows — the tcp entity's own name (ADR-155). Cheap
    * when unchanged, so the owner may call it every frame.
    * @param {string|null} name

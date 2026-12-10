@@ -472,7 +472,8 @@ const SUPPORT_LABELS = new Map([
 // 2026-12-06: 70 → 71。ADR-179 D6 の改訂 (当事者: UR20 の写実はプリミティブで組む) で段 S4 の goal が 1 つ増えた (満期 PATH
 // public/robot/ur20_primitive_visual.urdf)。DEF-085 は残しではなく予定の段になり、登録簿と木から消えた。
 // 2026-12-07: 71 → 67。ADR-179 S2 の実装で段 S2 と決定 D1・D2・D4 の 4 個が solution に昇格した (満期 GREP の発火による)。
-const DEBT_BASELINE = 67
+// 2026-12-09: 67 → 65。ADR-179 S3 の実装で段 S3 と決定 D7 の 2 個が solution に昇格した (満期 GREP は一覧を表から作ったので発火しない形だった — 証拠ノードに置き換え)。
+const DEBT_BASELINE = 65
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

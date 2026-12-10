@@ -41,7 +41,7 @@ test('grasp search を開いてもシーンの実体は 1 つも消えない (AD
   const errors = await boot(page)
 
   // ユーザーの作業を模す: ロボットを 1 台足す (Add ▸ Robot と同じ経路)。
-  await page.evaluate(() => window.__easyExtrude.addRobot())
+  await page.evaluate(() => window.__easyExtrude.addRobot('ur5e'))
   const before = await graspSource(page)
   expect(before.robots).toBe(1)
   expect(before.entities.length, 'ロボット (base + tcp) + 起動時の箱').toBeGreaterThanOrEqual(3)

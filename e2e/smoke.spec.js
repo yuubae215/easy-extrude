@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test'
 const deleteButtons = (page) => page.locator('[aria-label="Delete"]')
 
 /**
- * Add one robot through the user's own entry (Shift+A ▸ Robot).
+ * Add one robot through the user's own entry (Shift+A ▸ Robot ▸ UR5e — ADR-179 S3).
  *
  * The boot scene holds ZERO robots since ADR-132 D5 — it used to seed one, hidden,
  * so the scene carried cardinality 1 while presenting cardinality 0. Tests that
@@ -85,7 +85,7 @@ async function placeUserFrame(page) {
 async function addRobot(page) {
   await page.locator('#canvas-container canvas').click()
   await page.keyboard.press('Shift+A')
-  await page.getByText('Robot', { exact: true }).click()
+  await page.locator('[data-robot-model="ur5e"]').click()   // Add ▸ Robot ▸ UR5e (ADR-179 S3)
 }
 
 async function boot(page) {

@@ -125,7 +125,7 @@ export const useUIStore = create((set, get) => ({
   contextMenu: null,
 
   // ── Add Menu (Shift+A) ────────────────────────────────────────────────────
-  // { x, y, cbs: { onBox, onSketch, onMeasure, onImportStep, onFrame, onRobot, onPlace } } | null
+  // { x, y, cbs: { onBox, onSketch, onMeasure, onImportStep, onFrame, onRobot(modelId), onPlace } } | null
   addMenu: null,
 
   // ── Link Type Picker (L-key) ───────────────────────────────────────────────

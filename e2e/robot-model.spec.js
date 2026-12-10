@@ -35,10 +35,11 @@ async function boot(page) {
   return errors
 }
 
-async function addRobot(page, count) {
+/** Add ▸ Robot ▸ <model> — the menu lists one row per catalog arm (ADR-179 S3). */
+async function addRobot(page, count, model = 'ur5e') {
   await page.locator('#canvas-container canvas').click()
   await page.keyboard.press('Shift+A')
-  await page.getByText('Robot', { exact: true }).click()
+  await page.locator(`[data-robot-model="${model}"]`).click()
   await expect.poll(async () => (await tcpState(page)).robots.filter(r => r.marker).length).toBe(count)
 }
 
@@ -59,11 +60,11 @@ async function expectDrawnAgreesWithScene(page) {
   return robots
 }
 
-test('Add ▸ Robot writes the UR5e; choosing UR20 redraws that arm and moves its tcp with it; undo puts it back', async ({ page }) => {
+test('Add ▸ Robot ▸ UR5e writes the UR5e; choosing UR20 redraws that arm and moves its tcp with it; undo puts it back', async ({ page }) => {
   const errors = await boot(page)
   await addRobot(page, 1)
   const [r5] = await expectDrawnAgreesWithScene(page)
-  expect(r5.model).toBe('ur5e')        // written, not a read-time default (S2 Q3)
+  expect(r5.model).toBe('ur5e')        // written, not a read-time default (S2 Q3 / S3)
 
   await openRobotPanel(page)
   await page.locator('[data-declaration="robotModel"] select').selectOption('ur20')
@@ -78,6 +79,55 @@ test('Add ▸ Robot writes the UR5e; choosing UR20 redraws that arm and moves it
   await page.keyboard.press('Control+z')
   await expect.poll(async () => (await tcpState(page)).robots[0].model).toBe('ur5e')
   await expect.poll(async () => dist((await tcpState(page)).robots[0].sceneTcp, r5.sceneTcp)).toBeLessThan(TOL_MM)
+  expect(errors).toEqual([])
+})
+
+/**
+ * The drawn link lengths, measured between the drawn joint origins (mm).
+ *   upper arm = shoulder_lift → elbow       = |a2|
+ *   forearm   = elbow → wrist_1             = hypot(a3, d4)  (d4 is the offset along the joint axis)
+ */
+function drawnLinks(joints) {
+  return {
+    upper:   dist(joints.shoulder_lift_joint, joints.elbow_joint),
+    forearm: dist(joints.elbow_joint, joints.wrist_1_joint),
+  }
+}
+
+/**
+ * Published DH (mm), written here from the VENDOR's figures (Universal Robots'
+ * ROS 2 description, `default_kinematics.yaml` — ADR-179 D3), not read from the
+ * bundled URDF: an arm drawn from the wrong model's URDF must disagree with
+ * something that URDF did not write.
+ */
+const PUBLISHED_DH_MM = {
+  ur5e: { a2: 425,  a3: 392.2,  d4: 133.3 },
+  ur20: { a2: 862,  a3: 728.7,  d4: 201 },
+}
+
+test('Add ▸ Robot lists both arms; picking UR20 draws a UR20 — upper arm 862 mm, forearm 729 mm (ADR-179 S3)', async ({ page }) => {
+  const errors = await boot(page)
+  await page.locator('#canvas-container canvas').click()
+  await page.keyboard.press('Shift+A')
+  // One row per catalog arm, and no model-less "Robot" row (D7 — no hidden default).
+  await expect(page.locator('[data-robot-model]')).toHaveCount(2)
+  await expect(page.locator('[data-robot-model="ur5e"]')).toHaveText('UR5e (6-axis)')
+  await expect(page.locator('[data-robot-model="ur20"]')).toHaveText('UR20 (6-axis)')
+  await page.locator('[data-robot-model="ur20"]').click()
+  await expect.poll(async () => (await tcpState(page)).robots.filter(r => r.joints).length).toBe(1)
+
+  // The second arm, from the same menu: N=2 of different models (原則 #31).
+  await addRobot(page, 2, 'ur5e')
+  const robots = await expectDrawnAgreesWithScene(page)
+  expect(robots.map(r => r.model).sort()).toEqual(['ur20', 'ur5e'])
+  for (const r of robots) {
+    const dh = PUBLISHED_DH_MM[r.model]
+    const { upper, forearm } = drawnLinks(r.joints)
+    expect(Math.abs(upper - dh.a2), `${r.model} upper arm ${upper.toFixed(1)} mm`).toBeLessThan(TOL_MM)
+    expect(Math.abs(forearm - Math.hypot(dh.a3, dh.d4)), `${r.model} forearm ${forearm.toFixed(1)} mm`).toBeLessThan(TOL_MM)
+  }
+  // The toast says which arm was added — the menu row was the only other place it was said.
+  await expect(page.getByText(/\(UR5e \(6-axis\)\) added/)).toBeVisible()
   expect(errors).toEqual([])
 })
 
