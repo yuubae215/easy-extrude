@@ -32,15 +32,17 @@ artifacts
                 goal StageS1EstimateIsAPureFunctionOfDeclaredFacts
                 uuid 09337135-4daf-4556-8e28-c5c3ad14ed7c
                 summary "段 S1 で、旋回角・カメラ構成・補間・4 値の答えが宣言された事実だけの純粋関数で書けることが分かる"
-                labels stage-s1, support-exploring
+                labels stage-s1
 
-                    context CostS1EstimateIsAPureFunctionOfDeclaredFacts
+                    solution CostS1EstimateIsAPureFunctionOfDeclaredFacts
                     uuid 934f6be8-7d13-4205-b8ad-4f66435db83e
-                    summary "工数: 見積 1 commit (純粋モジュール + 単体テスト + 台帳の行、+300 行前後) / 実績 未着手"
+                    summary "工数: 見積 1 commit (純粋モジュール + 単体テスト + 台帳の行、+300 行前後) / 実績 2026-12-10 の 1 commit (モジュール 約 300 行 + テスト 約 290 行)"
 
-                    assumption PlanS1EstimateIsAPureFunctionOfDeclaredFacts
+                    solution EvidenceS1
                     uuid 3925d04d-b4f0-4878-ad54-f571e7941a2c
-                    summary "証拠予定: S1 の単体テスト: wrap の ±180° 境界、90°・180° の端点と範囲外、親子の深さ 2 以上のカメラ、4 値すべてを焼く 満期=PATH:src/domain/throughputEstimate.test.js"
+                    summary "node --test src/domain/throughputEstimate.test.js の 26 件が緑: wrap の ±180° 境界、90°・180° の端点と範囲外、tcp の孫のカメラ、4 値すべて (加えて当事者 2026-12-10 の Q2 の許容差 0.5° と Q3 のロボットごとのカメラ構成)"
+                    artifacts
+                    - "src/domain/throughputEstimate.test.js"
 
                 goal StageS2PickAndPlaceCanBeDeclared
                 uuid 0ad947e7-baab-44a3-9039-21a950afdcfa
@@ -89,7 +91,7 @@ artifacts
                         goal D1MeasuredRowsCarryTheirConditions
                         uuid b1bfa81b-c42c-454a-8f93-8258a2ddb52e
                         summary "実測表の行は作業・ロボットの機種・カメラ構成を条件に持ち、旋回角は任意の値で、源は 1 つ"
-                        labels decision-D1, support-exploring
+                        labels decision-D1
 
                             context D1MeasuredRowsCarryTheirConditionsForm
                             uuid b5f04381-7d88-49b6-8743-ee95ef4f2444
@@ -99,9 +101,11 @@ artifacts
                             uuid e0c6556a-ebc5-466b-a1b9-601f00b89b05
                             summary "却下: 角度だけを鍵にした表 — 違う機種・違うカメラ構成にも同じ数を出す"
 
-                            assumption D1MeasuredRowsCarryTheirConditionsPlan
+                            solution D1MeasuredRowsCarryTheirConditionsEvidence
                             uuid 8893dbd9-dced-42af-9185-31070a9206da
-                            summary "証拠予定: 単体テスト 条件が 1 つでも違う・不明の行は引かれない 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: カメラ構成・作業・機種が 1 つでも違う行と、不明 (unknown) の欄を持つ行は引かれない。表は読み込み時に自分を検査する (知らない語・逆転した幅・同じ条件で 1° 以内の 2 行は throw)"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
                         goal D2PickAndPlaceAreDeclaredNotGuessed
                         uuid 50193ca0-3842-48ef-89d4-4ab6314accd7
@@ -123,7 +127,7 @@ artifacts
                         goal D3SwingIsTheAzimuthDifference
                         uuid 67e2834b-bd44-4191-9ac0-99cc1c6b33ea
                         summary "旋回角は base から見た取る所と置く所の方位の差で、0°〜180°"
-                        labels decision-D3, support-exploring
+                        labels decision-D3
 
                             context D3SwingIsTheAzimuthDifferenceForm
                             uuid 9123ee9c-536b-442f-a5ac-12de142981d1
@@ -133,14 +137,16 @@ artifacts
                             uuid 0ab25da8-136e-4248-b81e-eeca60007a5b
                             summary "却下: 2 点間の距離 — 同じ距離でも旋回角は違い、実測が効くのは角度"
 
-                            assumption D3SwingIsTheAzimuthDifferencePlan
+                            solution D3SwingIsTheAzimuthDifferenceEvidence
                             uuid 4a85cbac-5ef8-4d45-adc3-87d58c9f05bb
-                            summary "証拠予定: 単体テスト 179° と −179° の差が 2°、取る所と置く所が同じ方位なら 0° 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: 179° と −179° の差が 2°、同じ方位なら 0°、真反対で 180°。平行移動と yaw のある base・逆さ付けの base でも base 座標系で読む。旋回軸の真上の点は方位が無いので null"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
                         goal D4InterpolateTimeOnlyInsideTheMeasuredRange
                         uuid 3485f75b-32ce-49c1-bb88-c74274d9fbc0
                         summary "1 ケースあたりの時間を隣り合う行の間だけで補間し、行の範囲の外では数を出さない"
-                        labels decision-D4, support-exploring
+                        labels decision-D4
 
                             context D4InterpolateTimeOnlyInsideTheMeasuredRangeForm
                             uuid 27cced5e-c45e-41f4-87d1-76c2ced172ee
@@ -150,14 +156,16 @@ artifacts
                             uuid 203b6e35-b910-4217-bfe4-455c089fe4cc
                             summary "却下: ケース/時を直接補間する — 足し算できる量は時間で、逆数を補間すると端点の間で値が歪む"
 
-                            assumption D4InterpolateTimeOnlyInsideTheMeasuredRangePlan
+                            solution D4InterpolateTimeOnlyInsideTheMeasuredRangeEvidence
                             uuid 7cb953bc-3963-46d9-95b8-3debd6d7c7ce
-                            summary "証拠予定: 単体テスト 90°・135°・180° の値、3 行の表での折れ線、89°・181° で outsideMeasuredRange 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: 90°・180° で実測値そのまま、135° で時間の幅の中点 (ケース/時は時間から導く)、3 行の表で区間ごとの折れ線、89° と 3 行の表の端の外で outsideMeasuredRange、許容差 0.5° の内は行の角度として読む"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
                         goal D5CameraConfigIsDerivedFromParenting
                         uuid 56a0e450-309c-404a-8120-f3144cccefef
                         summary "カメラ構成は親子関係から hand・fixed・none を導き、フラグを持たない"
-                        labels decision-D5, support-exploring
+                        labels decision-D5
 
                             context D5CameraConfigIsDerivedFromParentingForm
                             uuid 6c5fd29e-afe8-4da7-89d3-871ca9dcc8c6
@@ -167,14 +175,16 @@ artifacts
                             uuid a6083bbf-e17a-4a07-8b3d-d9d536770adf
                             summary "却下: カメラにハンド／固定のフラグを持たせる — 親子付けと食い違える"
 
-                            assumption D5CameraConfigIsDerivedFromParentingPlan
+                            solution D5CameraConfigIsDerivedFromParentingEvidence
                             uuid 6829778a-49d5-42c4-a633-436aacad2e86
-                            summary "証拠予定: 単体テスト tcp の孫に付けたカメラも hand、床に置いたカメラは fixed 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: tcp の孫 (2 段の中継) のカメラは hand、床のポールや base に付けたカメラは fixed、別のロボットの手のカメラはこのロボットには none、親子が循環しても止まる"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
                         goal D6TheEstimateIsTheFrontsAnswer
                         uuid 4323a1b1-3b7c-4997-9132-91e9e26009d2
                         summary "見積は出所つきのフロントの答えで、測定値の受け口にも契約にも書かない"
-                        labels decision-D6, support-exploring
+                        labels decision-D6
 
                             context D6TheEstimateIsTheFrontsAnswerForm
                             uuid 25878511-d262-49cb-9b4e-22ede4902814
@@ -184,14 +194,16 @@ artifacts
                             uuid 6c6ff8ea-737d-4434-bc19-98ab3e8ce89f
                             summary "却下: cycleTime の Fact に見積を書く — 測った値と見積った値が同じ欄で区別できなくなる"
 
-                            assumption D6TheEstimateIsTheFrontsAnswerPlan
+                            solution D6TheEstimateIsTheFrontsAnswerEvidence
                             uuid d27c1acc-e900-417c-9830-58a3d1d34620
-                            summary "証拠予定: 見積のモジュールが Fact の書き込みと契約を import しないことを単体テストで問う 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: モジュールの import は robotModel・robotFrames・visionCamera の 3 つだけで、コードに cycleTime の語が無い。答えは basis (source: measuredRows・行の数・行の角度・出所) を必ず持つ"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
                         goal D8RowsAreKeyedByRobotModelId
                         uuid 3788fc8c-24bd-476f-a3fa-5b344dd6e938
                         summary "行の機種条件はロボット機種カタログの id で持ち、実測の行は UR20 の id を持つ"
-                        labels decision-D8, support-exploring
+                        labels decision-D8
 
                             context D8RowsAreKeyedByRobotModelIdForm
                             uuid e3535684-1b9b-4b90-a63f-a0e0ef5a3dc4
@@ -201,14 +213,16 @@ artifacts
                             uuid 2f24163a-d6aa-4999-914f-59d0bf454494
                             summary "却下: 行を UR5e に付け替える — 20 kg 級の実測を 5 kg 機の見積として出すことになる"
 
-                            assumption D8RowsAreKeyedByRobotModelIdPlan
+                            solution D8RowsAreKeyedByRobotModelIdEvidence
                             uuid c96f3426-c456-4686-aae1-74ffdb12603a
-                            summary "証拠予定: ADR-178 S1 の単体テストで、UR20 の id を持つ行が UR20 にだけ引かれる (機種の id は ADR-179 S1 でカタログに入った) 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: UR20 の行は UR20 にだけ引かれ、UR5e と機種未宣言 (null) には noMatchingRow"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
                         goal D7FourClosedAnswers
                         uuid 25415e68-91a1-4fa1-8716-e17f4d24ac3c
                         summary "見積の答えは estimated・outsideMeasuredRange・noMatchingRow・notDeclared の 4 値"
-                        labels decision-D7, support-exploring
+                        labels decision-D7
 
                             context D7FourClosedAnswersForm
                             uuid aabc6e39-e18b-4b53-9f79-b3bf93d16e94
@@ -218,9 +232,11 @@ artifacts
                             uuid 67b1b45f-a838-467b-ab17-117b13ce9319
                             summary "却下: 数が無いときに null を返す — 範囲外と宣言欠けと条件違いが同じ顔になる"
 
-                            assumption D7FourClosedAnswersPlan
+                            solution D7FourClosedAnswersEvidence
                             uuid 555f8a2a-3f2d-49cc-9a10-dd401efff0af
-                            summary "証拠予定: 単体テスト 4 値それぞれを出す入力を 1 つずつ焼く 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: 4 値それぞれを出す入力を 1 つずつ焼き、5 つ目が無いことを語彙の列挙で問う。理由は欠けた順 (宣言 → 行 → 範囲) の最初の 1 つ"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
                 goal MachineHowItIsComputed
                 uuid af978364-03e6-4383-8a16-3201421e22a7
@@ -234,28 +250,32 @@ artifacts
                         goal D3MachineAzimuthStandsInForJ1
                         uuid dd929df2-0e58-4748-8b50-64ced0f895f0
                         summary "旋回角は方位の差で計算し、J1 の角度の差の代わりに使う"
-                        labels decision-D3, not-homomorphic, support-exploring
+                        labels decision-D3, not-homomorphic
 
                             context D3MachineForm
                             uuid a0558888-1375-4ccf-9613-e585523a074b
                             summary "一般形: J1 の角度差。崩れ: UR の肩のオフセットで J1 は方位からずれ、取る所と置く所の半径が違うとずれが差に残る"
 
-                            assumption D3MachinePlan
+                            solution D3MachineEvidence
                             uuid 1e3ff7d8-2647-4b0e-8f22-9ea1b26b981d
-                            summary "証拠予定: パレタイズのテンプレの姿勢で、方位差と IK の J1 差を S1 のテストで比べる 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: パレタイズのテンプレ (examples/layout_palletizing.json) の 4 箱と、90° 先の取る所 (半径 0.9 m) で、方位差と UR20 の IK の J1 差を比べる — 最大 2.8° (2026-12-10)"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
                         goal D4MachineTwoPointLinear
                         uuid d5587a99-0a2e-49e4-9c95-d633ad60614e
                         summary "時間の幅を隣り合う行の間の線形補間で計算する"
-                        labels decision-D4, not-homomorphic, support-exploring
+                        labels decision-D4, not-homomorphic
 
                             context D4MachineForm
                             uuid 8ed1adba-bafc-4fc0-bf3f-c6fcdd8237ed
                             summary "一般形: 実測曲線 t(θ)。崩れ: 行の間を線形で近似し、加減速で曲がる形は行を足すまで表せない"
 
-                            assumption D4MachinePlan
+                            solution D4MachineEvidence
                             uuid 28ce1f0b-3a3f-4fcf-864e-62da89859fd1
-                            summary "証拠予定: 端点で実測値をそのまま返すことを単体テストで焼く 満期=PATH:src/domain/throughputEstimate.test.js"
+                            summary "単体テスト: 端点 (90°・180°) で実測の幅をそのまま返し、行が 1 つだけでもその角度ちょうどなら見積を出す"
+                            artifacts
+                            - "src/domain/throughputEstimate.test.js"
 
         goal TheTradeoffsAreNamed
         uuid 8dc47d97-217a-425b-af18-ba1e1879f1f5
@@ -269,11 +289,17 @@ artifacts
                 goal AzimuthIsAcceptedForJ1
                 uuid ab670d55-9182-43aa-bebc-52e97dee67d5
                 summary "J1 の角度差を方位の差で代える近似を受け入れる"
-                labels from-D3, accepted-break, support-exploring
+                labels from-D3, accepted-break
 
-                    assumption AzimuthErrorIsSmallForPalletizing
+                    solution AzimuthErrorIsSmallForPalletizingTried
                     uuid 46cb5c44-631c-45a6-a03a-94be81494357
-                    summary "反証されうる仮説: 取る所と置く所の半径が近いパレタイズでは、肩のオフセットによるずれは差で打ち消し合う。反証の形: テンプレの姿勢で差が 5° を超える例。そのときは FK・IK の J1 で計算する 満期=PATH:src/domain/throughputEstimate.test.js"
+                    summary "反証の試行 (2026-12-10): テンプレの 4 箱と取る所で、方位差と IK の J1 差のずれは最大 2.8° (< 5°) — 仮説は保たれた。ずれは取る所と置く所の半径の差から生まれる (J1 = 方位 ± acos(d4/r) + 90°)。半径の差が大きい配置ではまだ反証されうる"
+                    artifacts
+                    - "src/domain/throughputEstimate.test.js"
+
+                    assumption AzimuthErrorReopensWhenRadiiDiffer
+                    uuid 566d5d07-31bc-4194-b860-e50cfc833902
+                    summary "反証されうる仮説 (残る形): 取る所と置く所の半径が大きく違う配置でも、方位差と J1 差のずれは 5° 以内。反証の形: 表示 (S3) で動かした配置で 5° を超える例。そのときは IK の J1 で計算する 満期=PATH:src/view/ThroughputEstimateMath.test.js"
 
                 goal TwoPointLinearIsAccepted
                 uuid 16995c03-2d12-4bb4-ac3d-21e6de80f3f0
