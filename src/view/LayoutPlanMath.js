@@ -155,7 +155,7 @@ function frameWorld(obj, byId, seen = new Set()) {
  * (SVG y grows downward, so y is negated). Every item carries `order` ∈ [0,1]:
  * its distance from the plan's centre over the farthest item's — the light
  * comes on from the middle of the cell outward (choreography is radial, from
- * where the light falls — CLAUDE.md motion identity).
+ * where the light falls — docs/motion/identity.md motion identity).
  *
  * @param {{objects?: object[]}|null|undefined} scene `compileLayout(dsl)` output
  * @returns {null | {

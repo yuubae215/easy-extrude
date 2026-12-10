@@ -25,7 +25,7 @@ export function easeOutCubic(p) {
 
 /**
  * Quadratic ease-out: a quiet decelerating change — the `fade` role of the
- * motion identity (CLAUDE.md「モーション・アイデンティティ」: 不透明度・色 = outQuad).
+ * motion identity (docs/motion/identity.md「モーション・アイデンティティ」: 不透明度・色 = outQuad).
  * Gentler than `easeOutCubic` so an opacity or colour change is never louder
  * than the move it accompanies. f(0)=0, f(1)=1. p ∈ [0,1] → [0,1].
  * @param {number} p
@@ -37,7 +37,7 @@ export function easeOutQuad(p) {
 
 /**
  * Cubic ease-in: leaves slowly, accelerates away — the `exit` role of the
- * motion identity (CLAUDE.md「モーション・アイデンティティ」: 退場 = inCubic). An
+ * motion identity (docs/motion/identity.md「モーション・アイデンティティ」: 退場 = inCubic). An
  * element that is leaving lingers for a beat, then goes; the mirror of
  * `easeOutCubic`. f(0)=0, f(1)=1, zero velocity at the start. p ∈ [0,1] → [0,1].
  * @param {number} p

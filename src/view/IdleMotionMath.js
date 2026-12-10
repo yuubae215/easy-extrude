@@ -3,7 +3,7 @@
  * waits (ADR-166 M4d1).
  *
  * Every idle loop in the app says "this is live / not decided yet" and nothing
- * else, so every one of them obeys the same three rules (CLAUDE.md
+ * else, so every one of them obeys the same three rules (docs/motion/identity.md
  * 「モーション・アイデンティティ」— 時間スケール / 振付パターン, 原則 #30):
  *
  *   - CLOCK, NOT FRAMES. The value is a function of the loop clock `t` alone

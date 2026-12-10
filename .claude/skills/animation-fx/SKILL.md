@@ -124,7 +124,7 @@ easings.net / gl-transitions / LYGIA / three.js examples の設計を下敷き�
 
 - [ ] 品質ゲート5条件をすべて満たしている
 - [ ] アトモスフィアを題材から選んだ (直前の作品と同じ組合せになっていない)
-- [ ] モーション・アイデンティティ5軸が project CLAUDE.md に固定され、直近方向の台帳と2軸以上離れている (Step 1.5)
+- [ ] モーション・アイデンティティ5軸が project の正本 (このリポジトリでは docs/motion/identity.md) に固定され、直近方向の台帳と2軸以上離れている (Step 1.5)
 - [ ] GLSL予約語 (`active` `filter` `input` `output` 等) を変数名に使っていない (integration.md §7)
 - [ ] `prefers-reduced-motion: reduce` で本質機能が保たれる(integration.md §a11y)
 - [ ] CSSアニメは transform/opacity/filter のみ(レイアウトプロパティを動かしていない)

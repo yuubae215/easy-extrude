@@ -5,6 +5,15 @@ notes: |
   これは canonical bundle を本リポジトリへ vendoring したコピー。ドリフト検知用。
   内容を更新するときは canonical 側を直し、本ファイルの version を上げて再配布する。
 changes: |
+  2026-12-10: **意図的なずれ (ADR-180)** — canonical へは戻さない、本リポジトリだけの縮小。
+    毎回読み込む文書を「Claude が既定では取らない振る舞い + 固有の事実」だけにした。
+    - rules/00-kernel.md: §0〜§6 の番号は保ち、5NF・DDD・Clean Architecture・GSN・OODA の説明と
+      §3 のレンズ選択表を削除。§6 の本文は kernel-log.md の冒頭へ移動。
+    - rules/10-principles.md: 一般常識と重なる 22 本は番号と名前だけ、固有の言い回しを持つ 11 本は 1 行。
+      「§このリポジトリでの写像」は docs/PHILOSOPHY.md へ移動 (系譜 header の規約から外れる)。
+    canonical を次に同期するときは、canonical の本文で上書きせず、この縮小を保ったまま合流させる
+    (上限は src/AlwaysLoadedBudget.test.js が問う)。
+
   2026-07-28: canonical 2026-07-28.2 版へ再同期(INSTALL-PORTABLE.md 追補 v4–v7)。
     取り込み(canonical 正本のまま上書き):
     - rules/00-kernel.md: §0 三位一体の表現(テキスト/図/式)、§1.2 gsn-meta-framework

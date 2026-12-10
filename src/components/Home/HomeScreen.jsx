@@ -27,7 +27,7 @@ import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
  *   onToggleHomeSkip(bool)     — persist the Blender-style skip preference
  *   onCloseHome()              — ✕ (close onto whatever scene is loaded)
  *
- * Motion (ADR-166 M4c — the motion identity in CLAUDE.md): the panel enters
+ * Motion (ADR-166 M4c — the motion identity in docs/motion/identity.md): the panel enters
  * via `enterMotion`, the cards follow in reading order (`itemEnterMotion` — no
  * lockstep), and each card's floor plan then lights outward from where the
  * light falls (`LayoutPlanMath` — Tier D delight on the one opening occasion).

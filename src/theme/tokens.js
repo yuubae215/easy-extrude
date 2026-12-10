@@ -21,7 +21,7 @@
  * SATURATION IS SPENT ON STATE (ADR-100 G1). `entityDefault` is neutral so that
  * "carries colour" and "carries meaning" are the same set on screen. The ground
  * (backdrop, grid) is the work cell of the motion identity (ADR-166 M2 — the
- * CLAUDE.md "モーション・アイデンティティ" section); it reports no state either.
+ * docs/motion/identity.md "モーション・アイデンティティ" section); it reports no state either.
  *
  * ONE MEANING, ONE COLOUR (ADR-100 G2/Decision 3). `accent` is the only colour
  * for "this is what you are operating on" — selection, active tool, focus. It
@@ -193,7 +193,7 @@ export const DURATION = Object.freeze({
 /**
  * CSS easing vocabulary for DOM animations — named by ROLE, never by the CSS
  * keyword (ADR-166 M2, the "イージング族" axis of the motion identity in
- * CLAUDE.md). The keywords `ease` / `ease-out` / `ease-in-out` are the
+ * docs/motion/identity.md). The keywords `ease` / `ease-out` / `ease-in-out` are the
  * browser's defaults, i.e. a curve nobody chose; every value here is an
  * explicit cubic-bezier with a MotionMath twin, and `MotionIdentity.test.js`
  * fails if a keyword comes back.

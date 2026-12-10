@@ -1,0 +1,174 @@
+GOALS adr180_always_loaded_files_hold_only_what_claude_would_not_do_by_default
+
+goal EveryAlwaysLoadedLineChangesBehaviour
+uuid d9cc42e3-4060-4035-930a-11300aff55e3
+summary "ADR-180 は C_rework を減らす: 毎回読み込む文書の各行が振る舞いを変え、効く規則が一般論に薄められない"
+state Approved
+labels schema-adr, adr-180, term-c-rework, change-governance
+artifacts
+- "docs/adr/ADR-180-always-loaded-files-hold-only-what-claude-would-not-do-by-default.md"
+
+    context NowHalfOfTheLoadedTextIsGeneralAdvice
+    uuid 2f353e61-1f86-4029-ada4-036d37abe653
+    summary "現状: 毎回読み込む 3 ファイルは 28,245 字で、半分以上が一般的な設計の常識の言い直しと事例・経緯の列挙だった"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid fb08b443-1034-4b37-9fb9-e019b65e0d87
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid ad16512b-8897-4efc-8b9c-65ce21a052f7
+        summary "結論まで安く速く着く: 計測・線引き・移動・上限のテストを 1 commit で"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid fff74972-5ce7-45e9-854f-22262eea4793
+            summary "段ごとに論じる"
+
+                goal StageAShrinksTheLoadedFilesAndBoundsThem
+                uuid 410a88d2-8b05-48c2-bbb4-1c309cb6fd03
+                summary "段 a で、3 ファイルを 6 割縮めても既存のテストと ADR の検査が緑のままだと分かる"
+                labels stage-a
+
+                    solution StageACost
+                    uuid 5e1b3fb0-24b4-4830-85af-60ade4467769
+                    summary "工数: 見積 1 commit (3 ファイルの縮小 + 退避先 + 上限のテスト + ADR) / 実績 2026-12-10 の 1 commit"
+
+                    solution StageAEvidence
+                    uuid fc2a7c0e-7da0-4588-8cfc-044f50a6d0a0
+                    summary "28,245 字から 11,393 字 (−60%)。AlwaysLoadedBudget と MotionIdentity のテスト、pnpm test、test:adr、test:gsn が緑"
+                    artifacts
+                    - "src/AlwaysLoadedBudget.test.js"
+                    - "src/MotionIdentity.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid b1baf027-3b32-4383-a4f5-1fc59e45bb8a
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid d6328042-e99b-45a5-ac08-7bd6183a9691
+            summary "決定ごとに論じる"
+
+                goal D1OnlyNonDefaultBehaviourAndLocalFacts
+                uuid b7778943-614c-436b-8a5a-9f5165c31656
+                summary "毎回読み込む場所には、既定では取らない振る舞いと固有の事実だけを置く"
+                labels decision-D1
+
+                    context D1OnlyNonDefaultBehaviourAndLocalFactsForm
+                    uuid 91cca495-c48c-4726-ae60-ed3b069c2e58
+                    summary "一般形: 作業記憶と参照の分離 (常に要るものだけを手元に置き、他は索引から引く)"
+
+                    justification D1OnlyNonDefaultBehaviourAndLocalFactsRejected
+                    uuid b5ecda6e-d2d0-41bf-bf44-342f9dff9c43
+                    summary "却下: 原則の写像だけを移す — 減るのは 17% で、核と CLAUDE.md の一般論が残る"
+
+                    solution D1OnlyNonDefaultBehaviourAndLocalFactsEvidence
+                    uuid 3ac89a92-4606-474e-89a9-0545cea40380
+                    summary "CLAUDE.md の冒頭と核 §4 が基準を述べ、退避先はすべて Document navigation が名指しする"
+                    artifacts
+                    - "CLAUDE.md"
+                    - ".claude/rules/00-kernel.md"
+
+                goal D2DigestKeepsNamesForCommonPrinciples
+                uuid f93e6bdb-9426-421e-821f-2c9fe8d5fd47
+                summary "一般常識と重なる原則は番号と名前だけにし、写像は正本へ移す"
+                labels decision-D2, not-homomorphic
+
+                    context D2DigestKeepsNamesForCommonPrinciplesForm
+                    uuid fa4eec12-2335-45e8-888d-726a4cca6691
+                    summary "一般形: 正本からの射影 (ダイジェストは正本の導出物)。崩れ: 22 本は 1 行の説明も落ちるので、射影が名前だけになる"
+
+                    justification D2DigestKeepsNamesForCommonPrinciplesRejected
+                    uuid c7400553-3d88-427c-b960-e1109e789a75
+                    summary "却下: 33 本すべてを 1 行のまま残す — 一般論の 22 行が字数だけを払い続ける"
+
+                    solution D2DigestKeepsNamesForCommonPrinciplesEvidence
+                    uuid e7bcc169-e59d-406b-ac2e-82b5b1b630c4
+                    summary "番号 1〜33 がすべてダイジェストに現れ、写像は docs/PHILOSOPHY.md の末尾に在る"
+                    artifacts
+                    - ".claude/rules/10-principles.md"
+                    - "docs/PHILOSOPHY.md"
+
+                goal D3KernelKeepsItsSectionNumbers
+                uuid 0606f788-2d10-44c7-91c4-b535840d8aba
+                summary "核は節番号を保って縮め、canonical とのずれを VERSION に記録する"
+                labels decision-D3
+
+                    context D3KernelKeepsItsSectionNumbersForm
+                    uuid 867e4fc2-ab7c-4de6-ab78-a483c3b0f05f
+                    summary "一般形: vendoring したコピーの意図的なパッチ (差分を版管理の記録に書く)"
+
+                    justification D3KernelKeepsItsSectionNumbersRejected
+                    uuid dd0485d8-a181-487d-909c-2c58adc9e5a5
+                    summary "却下: 核に触らない — 6,249 字の一般論が残る。canonical を先に直すのは他のリポジトリにも波及する"
+
+                    solution D3KernelKeepsItsSectionNumbersEvidence
+                    uuid 52a1e6a4-391e-40cf-9567-61cc402c52d6
+                    summary ".claude/VERSION の changes に 2026-12-10 の行があり、§0〜§6 の見出しが残る"
+                    artifacts
+                    - ".claude/VERSION"
+                    - ".claude/rules/00-kernel.md"
+
+                goal D4ClaudeMdNamesWhereTheRestLives
+                uuid 50b720cc-ba20-4614-94b4-a95aa052a7e0
+                summary "CLAUDE.md は演出と開発手順を名指しした文書へ移し、契約の規則を 1 か所にする"
+                labels decision-D4
+
+                    context D4ClaudeMdNamesWhereTheRestLivesForm
+                    uuid ac3dc5ab-2ab7-435b-9cb6-c9e440ed42dc
+                    summary "一般形: 索引と本文の分離 (索引は名指しだけを持ち、本文は 1 か所)"
+
+                    justification D4ClaudeMdNamesWhereTheRestLivesRejected
+                    uuid dc942b04-7507-492f-afef-68e0be64da6f
+                    summary "却下: 表を CLAUDE.md に残す — 演出の作業でしか読まない 1,569 字を毎回払う"
+
+                    solution D4ClaudeMdNamesWhereTheRestLivesEvidence
+                    uuid ad999ad1-56ce-4e3d-b042-7a7222d68a56
+                    summary "MotionIdentity のテストが docs/motion/identity.md の 5 軸を読み、緑"
+                    artifacts
+                    - "src/MotionIdentity.test.js"
+                    - "docs/motion/identity.md"
+
+                goal D5TheBudgetIsAskedByATest
+                uuid 15d8bc7c-ef72-479d-a512-fa41cf49b193
+                summary "毎回読み込む文書の字数の上限をテストが問い、母集団は読み込まれる場所から導く"
+                labels decision-D5
+
+                    context D5TheBudgetIsAskedByATestForm
+                    uuid 27c39311-9d53-441c-81ee-2df7909caf25
+                    summary "一般形: 予算の上限検査 (性能予算と同じ形)"
+
+                    justification D5TheBudgetIsAskedByATestRejected
+                    uuid f09b279b-ea76-4b62-9687-c5a337b28bb5
+                    summary "却下: 散文で上限を書く — 行を足す瞬間には読み返されない (憲法 Q3)"
+
+                    solution D5TheBudgetIsAskedByATestEvidence
+                    uuid ce30a9b4-2a60-4908-8905-aff8fa7c0e09
+                    summary "node --test src/AlwaysLoadedBudget.test.js が緑 (11,393 字 ≤ 12,500)"
+                    artifacts
+                    - "src/AlwaysLoadedBudget.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid d589c7c6-3d57-45c7-89d5-c024fbf87d16
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid cd83786b-505d-44a4-a0d3-ad2681a1d919
+            summary "残しと崩れごとに論じる"
+
+                goal NamesOnlyForCommonPrinciplesIsAccepted
+                uuid 371dc412-4ee8-4af5-8019-b750ff0399c6
+                summary "一般常識と重なる 22 本の原則は名前だけを毎回読み込む、という崩れを受け入れる"
+                labels from-D2, accepted-break
+
+                    solution EnforcementLivesInTestsAndHooks
+                    uuid 45f06c0b-9b67-45f1-adf4-f63532bcbc7e
+                    summary "原則を守らせているのは文書ではなく src のテストと .claude/hooks で、どちらも変えていない"
+                    artifacts
+                    - "docs/PHILOSOPHY.md"
+
+                    assumption NamesAreEnoughForCommonPrinciples
+                    uuid 0cf470c8-e932-43c3-926b-e23a43d709e4
+                    summary "反証されうる仮説: 名前だけで足りる。反証の形: 名前だけにした原則の違反がレビューで 2 件見つかる。そのときはその原則を 1 行に戻す"
