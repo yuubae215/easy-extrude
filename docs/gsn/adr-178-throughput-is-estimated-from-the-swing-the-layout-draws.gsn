@@ -292,6 +292,22 @@ artifacts
             uuid e855964f-4b55-46b3-a56e-89abee2ef8f4
             summary "残しと崩れごとに論じる"
 
+                goal TaskWordsAreTwoClosedWordsForNow
+                uuid 96737be1-e4b7-437f-8df2-2b5ad3d46751
+                summary "作業の語は当面、実測の行が要る 2 語 (palletize / depalletize) の閉じた語彙で持つ — 組み合わせとして作り直す議論は残す"
+                labels def-086
+
+                    solution TaskWordsDeferralIsRegistered
+                    uuid f47582e7-4e98-40fd-a9d3-ede449052c42
+                    summary "DEFERRAL_LEDGER の DEF-086 (満期は作業の語を組み合わせとして作り直す ADR が索引に載ったとき)。ADR-178 の実装メモ (S2) の残しにも記載"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+                    - "docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md"
+
+                    assumption TwoClosedWordsDoNotBlockTheRework
+                    uuid 0bf3e21a-6850-42de-88e6-3e9eab982950
+                    summary "反証されうる仮説: 閉じた 2 語は語を足しても今の文書を壊さないので、組み合わせの語彙への作り直しを妨げない。反証の形: 作り直しで palletize が 2 つの事実に割れ、既存の文書の task を読み替える規則が要る"
+
                 goal AzimuthIsAcceptedForJ1
                 uuid ab670d55-9182-43aa-bebc-52e97dee67d5
                 summary "J1 の角度差を方位の差で代える近似を受け入れる"
