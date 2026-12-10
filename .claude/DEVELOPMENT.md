@@ -123,3 +123,11 @@ when view/controller files changed.
    - `_cancelX()`: `if (!this._opState.is(S_X)) return` → 復元 → `send('CANCEL')`
 
 **参考**: `src/core/StateMachine.js`, `src/core/editorStates.js`, ADR-039
+
+---
+
+## 5. Build lanes and the contract package (moved from CLAUDE.md — ADR-180)
+
+- WASM build lanes are **not** needed for `pnpm build` (= `vite build` only; both lanes ship committed artifacts in `src/engine/`, and CI/deploy consume those artifacts — ADR-064 Phase 1, ADR-053 §11). To regenerate them run `pnpm setup:toolchain` once (installs wasm-pack + Emscripten SDK + inits `robotics-wasm/vendor` submodules), then `pnpm build:full` (Rust wasm regen + vite build) or the individual lanes `pnpm build:wasm` (Rust) / `pnpm build:robotics-wasm` (C++ KDL+ruckig → `src/engine/robotics-wasm/`). On a fresh clone run `git submodule update --init --recursive` before the C++ build. Editing a lane's sources without regenerating fails CI: each artifact directory carries a `SOURCE_STAMP.json` the build scripts write, and `pnpm test:wasm-freshness` compares it (never hand-edit the stamp).
+- The neutral I/O contract `@easy-extrude/grasp-contract` lives **in-repo** at `packages/grasp-contract` (a pnpm-workspace package the BFF depends on as `workspace:*` — absorbed from the former git submodule, ADR-082; no submodule init needed for it anymore). The BFF only *derives* from it: `pnpm --filter easy-extrude-bff run gen:contract-types` regenerates the committed `.d.ts` from the schema, and `pnpm test:contract` runs the conformance + contractVersion-drift tests.
+- Core API alone: `cd core && uv run python -m easy_extrude_core.api` (port 4001 = the BFF's default upstream).

@@ -132,7 +132,7 @@ export function revealFrame(elapsedMs, reduced = false) {
   if (reduced || !Number.isFinite(elapsedMs)) return { approach: 1, close: 1, score: 1 }
   const { approachMs, closeMs, scoreMs } = REVEAL_TIMELINE
   const seg = (t0, dur) => Math.min(1, Math.max(0, (elapsedMs - t0) / dur))
-  // The motion identity's curves by role (CLAUDE.md §モーション・アイデンティティ,
+  // The motion identity's curves by role (docs/motion/identity.md §モーション・アイデンティティ,
   // ADR-158 R2 / DEF-069): position = `land`, colour = `fade`.
   return {
     approach: easeOutExpo(seg(0, approachMs)),

@@ -4,7 +4,7 @@
  * idle breath of the light pool, and the boot-reveal camera flight.
  *
  * ATMOSPHERE (ADR-166 M2 — the "アトモスフィア" axis of the motion identity in
- * CLAUDE.md): a Studio-type work cell. No fog, no dust. The ground is a radial
+ * docs/motion/identity.md): a Studio-type work cell. No fog, no dust. The ground is a radial
  * backdrop that is brightest where the work is, and a soft pool of warm light
  * lies on the cell floor under the grid. This replaced ADR-067's Void Grid
  * (vertical navy sky + FogExp2 + two dust layers), which the animation-fx

@@ -820,6 +820,12 @@ labels meta-goal, term-profit
                 state ToBeDeveloped
                 labels term-c-rework, admits-governance, admits-boundary
 
+                    solution Adr180Tree
+                    uuid 0fb842ac-e3ee-4333-9226-2a72280db35b
+                    summary "ADR-180 の論証木 (top goal EveryAlwaysLoadedLineChangesBehaviour) を吊る。毎回読み込む文書を既定では取らない振る舞いと固有の事実だけにし、字数の上限をテストが問う — 効く規則が一般論に薄められて守られず、後で直す手戻りを減らす。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
+                    artifacts
+                    - "docs/gsn/adr-180-always-loaded-files-hold-only-what-claude-would-not-do-by-default.gsn"
+
                     solution Adr176Tree
                     uuid 58aacf1a-1ced-415d-9288-f4f951f3a18f
                     summary "ADR-176 の論証木 (top goal AnyComputationStartsWhereItIsLightestToTry) を吊る。置き場所を重さだけで決め、重いと実測でわかったものだけをバックへ移す — 予想でバックの配線を払う手戻りが消える。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"

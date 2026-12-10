@@ -2,7 +2,7 @@
  * LinkMotionMath — how a SpatialLink is seen to bind, strain and break (ADR-166 M4b).
  *
  * Three things a link line says, each with the motion identity's vocabulary
- * (CLAUDE.md「モーション・アイデンティティ」):
+ * (docs/motion/identity.md「モーション・アイデンティティ」):
  *
  *   - BOUND (Tier F, a transient): light leaves both ends, the two beads meet at
  *     the midpoint at the SAME instant (by construction — one progress drives

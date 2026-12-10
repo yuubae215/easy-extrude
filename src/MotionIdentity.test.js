@@ -4,7 +4,8 @@
  *
  * ## なぜ数えるのか
  *
- * 方向性は CLAUDE.md の「モーション・アイデンティティ」節に 1 か所で固定した。だが節は
+ * 方向性は `docs/motion/identity.md` の「モーション・アイデンティティ」節に 1 か所で固定した
+ * (ADR-166 M2。ADR-180 で CLAUDE.md から移した)。だが節は
  * 誰も開かない散文になりうる — 演出が古びた原因は「方向が一度も決まらず、演出ごとに
  * 選ばれてきた」ことだった (ADR-166 §力学)。だから節の 5 軸のうち機械が読める部分を
  * ここで問う:
@@ -45,6 +46,7 @@ import { collectSources, relPath, repoPath, readFileSync, stripComments } from '
 import { EASING } from './theme/tokens.js'
 
 const SECTION_HEADING = '## モーション・アイデンティティ'
+const IDENTITY_DOC = 'docs/motion/identity.md'
 
 /**
  * The axes are NOT listed here: their population is the method that defines
@@ -60,10 +62,10 @@ function axesFromSkill() {
   return m[1].replace(/\([^)]*\)/g, '').split('/').map(a => a.trim()).filter(Boolean)
 }
 
-test('CLAUDE.md fixes the motion identity in one section — every axis of the method, filled, and no other', () => {
-  const md = readFileSync(repoPath('CLAUDE.md'), 'utf8')
+test('docs/motion/identity.md fixes the motion identity in one section — every axis of the method, filled, and no other', () => {
+  const md = readFileSync(repoPath(IDENTITY_DOC), 'utf8')
   const at = md.indexOf(SECTION_HEADING)
-  assert.ok(at >= 0, `CLAUDE.md has no "${SECTION_HEADING}" section (ADR-166 M2)`)
+  assert.ok(at >= 0, `${IDENTITY_DOC} has no "${SECTION_HEADING}" section (ADR-166 M2)`)
   assert.equal(md.indexOf(SECTION_HEADING, at + 1), -1, 'the identity lives in ONE section')
   const next = md.indexOf('\n## ', at + SECTION_HEADING.length)
   const rows = md.slice(at, next < 0 ? undefined : next).split('\n')
@@ -84,7 +86,7 @@ test('EASING carries only explicit curves, named by role — never a CSS default
       `EASING.${role} = '${curve}' — a CSS keyword is the browser's curve, not a chosen one`)
   }
   assert.deepEqual(Object.keys(EASING).sort(), ['exit', 'fade', 'land', 'loop', 'spring'],
-    'the easing family is the five roles of the identity — add a role in CLAUDE.md first')
+    'the easing family is the five roles of the identity — add a role in docs/motion/identity.md first')
 })
 
 // The CSS default easings. `(?<![\w-])…(?![\w-])` keeps `linear-gradient`,

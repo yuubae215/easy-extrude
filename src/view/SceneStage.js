@@ -8,7 +8,7 @@ import { idleClock } from './MotionMath.js'
 
 /**
  * SceneStage — the viewport's ambient stage dressing: the Studio work cell of
- * the motion identity (ADR-166 M2; CLAUDE.md "モーション・アイデンティティ").
+ * the motion identity (ADR-166 M2; docs/motion/identity.md "モーション・アイデンティティ").
  * A radial backdrop lit where the work is, a soft pool of the ONE stage light
  * on the cell floor under the grid, and — since ADR-166 M6 — the same light
  * as the light that actually lights the scene: one warm key from high

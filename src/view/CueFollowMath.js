@@ -19,7 +19,7 @@
  * frames, the persona ghosts and the annotations share one source (§1.1) —
  * `MapVisualMath` keeps its names as adapters over these functions.
  *
- * Curves are picked by ROLE, per the motion identity (CLAUDE.md
+ * Curves are picked by ROLE, per the motion identity (docs/motion/identity.md
  * 「モーション・アイデンティティ」): a cue ARRIVING is the response to an input,
  * so it lands (`land` = outExpo — a near-instant launch inside the ≤300 ms
  * response band); a cue being LET GO fades (`fade` = outQuad — quiet, never
