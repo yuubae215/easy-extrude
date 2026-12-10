@@ -375,6 +375,12 @@ export class AppController {
       this._invalidateRobotRoster()
       this._updateNPanel()
     })
+    // ADR-178 S2: what a robot moves, from where to where, changed — the arm's
+    // panel re-reads its transfers from the roster (the event owns the refresh).
+    this._service.on('robotTransfersChanged', () => {
+      this._graspCtrl?.refreshRobots()
+      this._updateNPanel()
+    })
     this._service.on('tcpHandChanged', () => {
       this._graspCtrl?.refreshRobots()
       this._updateNPanel()

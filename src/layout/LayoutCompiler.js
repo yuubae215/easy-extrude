@@ -326,6 +326,12 @@ function generateObjects(entities, refMap, positions) {
           hand:        entity.hand ?? null,
           // ADR-179 D1: which arm a robot base is (absent = undeclared, D2).
           robotModel:  entity.robotModel ?? null,
+          // ADR-178 S2: what the robot moves, from where to where. Refs → scene
+          // ids; a ref that names nothing is kept as-is so the transfer reads as
+          // broken (shown, never dropped).
+          transfers:   Array.isArray(entity.transfers)
+            ? entity.transfers.map(t => ({ ...t, from: refMap.get(t.from) ?? t.from, to: refMap.get(t.to) ?? t.to }))
+            : null,
           // ADR-164 D3: this frame is a vision camera (optical +Z = line of sight).
           camera:      entity.camera ?? null,
           translation: { x: pos.x ?? 0, y: pos.y ?? 0, z: pos.z ?? 0 },

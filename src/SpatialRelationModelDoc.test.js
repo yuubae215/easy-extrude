@@ -111,3 +111,47 @@ test('each place word names something the code has (ADR-170)', async () => {
     assert.ok(named[w](), `§6 word "${w}" names nothing in code`)
   }
 })
+
+// ── §7 — the transfer words (ADR-178 S2) ─────────────────────────────────────
+// Same discipline as §6, for the words between a robot and two places.
+
+function transferTableWords() {
+  const start = doc.indexOf('## 7.')
+  assert.ok(start >= 0, '§7 (the transfer words) is missing from the model document')
+  const end = doc.indexOf('\n## ', start + 1)
+  return doc.slice(start, end < 0 ? undefined : end)
+    .split('\n')
+    .filter(l => l.startsWith('| ') && !l.startsWith('| 語') && !l.startsWith('|---'))
+    .flatMap(row => [...row.split('|')[1].matchAll(/`([^`]+)`/g)].map(m => m[1]))
+}
+
+test('§7 and the dictionary\'s work category name the same words, both ways (ADR-178 S2)', () => {
+  const docWords  = new Set(transferTableWords())
+  const dictWords = new Set(QUOTIENT_TABLE.filter(e => e.cat === 'work').map(e => e.key))
+  assert.deepEqual([...dictWords].filter(w => !docWords.has(w)), [], 'in the dictionary (cat work) but not in §7')
+  assert.deepEqual([...docWords].filter(w => !dictWords.has(w)), [], 'in §7 but not in the dictionary (cat work)')
+})
+
+test('each transfer word names something the code has (ADR-178 S2)', async () => {
+  const { resolveTransfers, transferKey, TRANSFER_TASKS } = await import('./domain/transfer.js')
+  const sample = resolveTransfers({ transfers: [{ from: 'a', to: 'b' }] }, [])[0]
+  const named = {
+    transfer:    () => typeof resolveTransfers === 'function' && typeof transferKey === 'function',
+    from:        () => 'from' in sample,
+    to:          () => 'to' in sample,
+    palletize:   () => TRANSFER_TASKS.includes('palletize'),
+    depalletize: () => TRANSFER_TASKS.includes('depalletize'),
+  }
+  for (const w of transferTableWords()) {
+    assert.ok(named[w], `§7 word "${w}" has no pin to code here — say what it names`)
+    assert.ok(named[w](), `§7 word "${w}" names nothing in code`)
+  }
+})
+
+test('置く keeps folding onto the verb in the shared lookup; the work words are reached only by category (ADR-178 S2)', async () => {
+  const { canonicalKey, canonicalKeyIn } = await import('./context/SynonymQuotient.js')
+  assert.equal(canonicalKey('置く'), 'place')
+  assert.equal(canonicalKeyIn('置き場', 'work'), 'to')
+  assert.equal(canonicalKeyIn('ピックプレース', 'work'), 'transfer')
+  assert.equal(canonicalKeyIn('取る所', 'work'), 'from')
+})

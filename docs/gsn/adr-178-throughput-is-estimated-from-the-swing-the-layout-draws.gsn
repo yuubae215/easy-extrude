@@ -46,16 +46,20 @@ artifacts
 
                 goal StageS2PickAndPlaceCanBeDeclared
                 uuid 0ad947e7-baab-44a3-9039-21a950afdcfa
-                summary "段 S2 で、取る所・置く所をロボットに宣言でき、欠けていればそう言えることが分かる"
-                labels stage-s2, support-exploring
+                summary "段 S2 で、ロボットが搬送 (from → to と作業) を宣言でき、欠けた端・壊れた端をそう言えることが分かる"
+                labels stage-s2
 
-                    context CostS2PickAndPlaceCanBeDeclared
+                    solution CostS2PickAndPlaceCanBeDeclared
                     uuid 84a3a279-2d12-40a3-b877-ddf58ab84f34
-                    summary "工数: 見積 1〜2 commit (レイアウトのスキーマの任意の欄 + リゾルバ + テスト) / 実績 未着手"
+                    summary "工数: 見積 1〜2 commit (レイアウトのスキーマの任意の欄 + リゾルバ + テスト) / 実績 2026-12-10 の 1 commit — 俯瞰で形が搬送 (辺 from → to、1 台に 0..N、作業は搬送ごと) に変わり、スキーマ 3 本・往復・書き手 2 つ・パネル・e2e まで入って見積より大きい"
 
-                    assumption PlanS2PickAndPlaceCanBeDeclared
-                    uuid ca20ac0f-536f-41d2-a02a-1d96ae677a65
-                    summary "証拠予定: S2 のスキーマとリゾルバのテスト: 宣言あり・片方欠け・参照先が無い の 3 形 満期=GREP:schema/layout-1.1.schema.json::ADR-178"
+                    solution EvidenceS2
+                    uuid 3d6f2a41-7c5e-4b8e-9a0d-2f1c6b7e8a93
+                    summary "src/domain/transfer.test.js 10 件 (形の検査・自分の座標系とロボットに乗る物の拒否・0..N・壊れた端・搬送ごとの 4 値)、src/layout/TransferRoundTrip.test.js 6 件 (レイアウト → シーン → レイアウトの往復と不動点・スキーマ 3 本の作業の語・文書の書き手)、e2e/robot-transfers.spec.js 2 件 (パネルで 2 回足し 2 回作業を変え、取り消しと削除・文書の壊れた行)"
+                    artifacts
+                    - "src/domain/transfer.test.js"
+                    - "src/layout/TransferRoundTrip.test.js"
+                    - "e2e/robot-transfers.spec.js"
 
                 goal StageS3TheEstimateMovesWithTheLayout
                 uuid 37ea960e-a467-46b5-b94b-e2ddb25a051d
@@ -109,8 +113,8 @@ artifacts
 
                         goal D2PickAndPlaceAreDeclaredNotGuessed
                         uuid 50193ca0-3842-48ef-89d4-4ab6314accd7
-                        summary "取る所と置く所はロボットが宣言し、無ければ見積を出さない"
-                        labels decision-D2, support-exploring
+                        summary "取る所と置く所はロボットが搬送 (from → to) として宣言し、無ければ見積を出さない"
+                        labels decision-D2
 
                             context D2PickAndPlaceAreDeclaredNotGuessedForm
                             uuid 153a59f7-32f7-455e-9c3a-13c8fc1383e5
@@ -120,9 +124,11 @@ artifacts
                             uuid e2cfc0e4-ce10-4314-80f6-dc6131b59061
                             summary "却下: 最寄りの物から推し量る — 置き場が 2 つある配置で黙って間違える"
 
-                            assumption D2PickAndPlaceAreDeclaredNotGuessedPlan
+                            solution D2PickAndPlaceAreDeclaredNotGuessedEvidence
                             uuid 9037f3df-88d9-4680-b965-3536e521a7bd
-                            summary "証拠予定: S2 のテスト 宣言が欠けると notDeclared になる 満期=GREP:schema/layout-1.1.schema.json::ADR-178"
+                            summary "単体テスト: 搬送が 0 本なら見積は無く、端が消えた搬送は notDeclared と欠けた端を返し、最寄りの物は読まない (transferEstimates は宣言だけを母集団にする)"
+                            artifacts
+                            - "src/domain/transfer.test.js"
 
                         goal D3SwingIsTheAzimuthDifference
                         uuid 67e2834b-bd44-4191-9ac0-99cc1c6b33ea

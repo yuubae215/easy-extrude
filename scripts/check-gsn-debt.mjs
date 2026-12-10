@@ -475,7 +475,8 @@ const SUPPORT_LABELS = new Map([
 // 2026-12-09: 67 → 65。ADR-179 S3 の実装で段 S3 と決定 D7 の 2 個が solution に昇格した (満期 GREP は一覧を表から作ったので発火しない形だった — 証拠ノードに置き換え)。
 // 2026-12-10: 65 → 54。ADR-178 S1 の実装で段 S1・決定 D1/D3/D4/D5/D6/D7/D8・計算機の D3/D4・受け入れた崩れ (方位で J1 を代える) の 11 個が solution に昇格した (満期 PATH:src/domain/throughputEstimate.test.js の発火による)。崩れの goal には、残る形の仮説を満期 PATH (S3 の表示のテスト) つきで置き直した。
 // 2026-12-10: 54 → 52。ADR-179 S4 の実装で段 S4 と決定 D6 の 2 個が solution に昇格した (満期 PATH:public/robot/ur20_primitive_visual.urdf と GREP:realisticRobotAsset.js::UR20 の発火による)。
-const DEBT_BASELINE = 52
+// 2026-12-10: 52 → 50。ADR-178 S2 の実装で段 S2 と決定 D2 の 2 個が solution に昇格した (搬送の単体テスト・往復テスト・e2e を証拠ノードに置いた)。
+const DEBT_BASELINE = 50
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

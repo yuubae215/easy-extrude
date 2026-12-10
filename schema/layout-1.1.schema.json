@@ -426,6 +426,37 @@
             "ur20"
           ]
         },
+        "transfers": {
+          "description": "ADR-178 S2: WHAT this robot moves, FROM where TO where — only on a robot base (`robotRole: base`). Each item is one directed edge of the material flow: the robot picks at `from` and puts at `to` (pick / place are what happens AT an end, not field names). 0, 1 or many per robot; WHICH transfer is said by its pair of ends, so the same from → to twice is refused (`transferKey`). The swing between the two ends, seen from the base, is what the throughput estimate reads (ADR-178 D3). A ref that names no entity is kept and the transfer is BROKEN (shown, never dropped). Absent = no transfer declared: the estimate says the ends are not declared.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Layout ref of the entity the robot picks at. Not a robot frame, nor anything that moves with this robot (refused when chosen)."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Layout ref of the entity the robot puts to. Differs from `from`."
+              },
+              "task": {
+                "enum": [
+                  "palletize",
+                  "depalletize"
+                ],
+                "description": "ADR-178 S2: what this transfer does — the measured table's task words (`src/domain/transfer.js` TRANSFER_TASKS). Per transfer: one arm may depalletize one line and palletize another. Absent = UNDECLARED (never defaulted): the estimate finds no matching row and says so."
+              }
+            }
+          }
+        },
         "graspFeature": {
           "$ref": "#/$defs/graspFeature"
         },

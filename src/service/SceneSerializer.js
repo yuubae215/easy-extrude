@@ -167,6 +167,9 @@ export function serializeScene(scene) {
         // Which arm the robot is (ADR-179 D1). Without it a reloaded robot would
         // read as "model not declared" and draw no arm.
         robotModel: obj.robotModel ?? null,
+        // What the robot moves, from where to where (ADR-178 S2). Without it a
+        // reloaded robot would have no transfer and no throughput estimate.
+        transfers:  obj.transfers ? obj.transfers.map(t => ({ ...t })) : null,
         // The vision camera's declaration (ADR-164 D3). Without it a reloaded
         // camera would be an ordinary frame and the search would stop asking
         // "can it be seen".

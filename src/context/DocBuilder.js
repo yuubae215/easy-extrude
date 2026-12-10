@@ -15,6 +15,7 @@ import { sideOfCell } from '../domain/relationCells.js'
 import { constraintRef } from './ContextValidator.js'
 import { WHERE_KEYS, RELATION_KEYS } from '../domain/graspFeature.js'
 import { declaresGraspRelation } from '../domain/graspRelation.js'
+import { normalizeTransfers } from '../domain/transfer.js'
 
 /**
  * Create a minimal valid blank context document.
@@ -438,6 +439,32 @@ export function setEntityRobotModel(doc, ref, modelId) {
   if (i === -1) return clone
   if (modelId == null) delete entities[i].robotModel
   else entities[i].robotModel = modelId
+  return clone
+}
+
+/**
+ * Set a robot's transfers — what it moves, from where to where — on a robot
+ * base entity in the document's layout (ADR-178 S2), input-immutable. The
+ * document-side writer for a base the document KNOWS (a scene-only robot is
+ * written by `SceneService.setRobotTransfers` — the ADR-129 split, as for the
+ * model). Ends are layout REFS. A malformed list throws with the reason
+ * (`assertTransfers`); `[]` / null deletes the key (none declared). A ref with
+ * no matching entity is a no-op clone.
+ *
+ * @param {object} doc
+ * @param {string} ref  Layout DSL entity ref of the robot base CoordinateFrame
+ * @param {Array<{from: string, to: string, task?: string|null}>|null} transfers
+ * @returns {object} new doc
+ */
+export function setEntityTransfers(doc, ref, transfers) {
+  const next = normalizeTransfers(transfers ?? [])
+  const clone    = _clone(doc)
+  const entities = clone.specification?.layout?.entities
+  if (!Array.isArray(entities)) return clone
+  const i = entities.findIndex(e => e?.ref === ref)
+  if (i === -1) return clone
+  if (next.length === 0) delete entities[i].transfers
+  else entities[i].transfers = next
   return clone
 }
 

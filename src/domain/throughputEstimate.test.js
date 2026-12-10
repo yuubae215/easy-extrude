@@ -27,7 +27,7 @@ const at = (a, r = 1000, z = 0) => ({ x: r * Math.cos(deg(a)), y: r * Math.sin(d
 const MEASURED = Object.freeze({
   task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
 })
-const facts = (swing, over = {}) => ({ basePose: ORIGIN, pick: at(0), place: at(swing), ...MEASURED, ...over })
+const facts = (swing, over = {}) => ({ basePose: ORIGIN, from: at(0), to: at(swing), ...MEASURED, ...over })
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`)
 
 // ── D3: the swing is the azimuth difference, the short way round ───────────
@@ -194,7 +194,7 @@ test('D4 (Q2): within the declared tolerance of a row\'s angle is that row\'s an
   assert.deepEqual({ ...nearly.secondsPerCase }, { min: 18, max: 18 })
   assert.equal(estimateThroughput(facts(90 - SWING_ANGLE_TOLERANCE_DEG * 1.01)).kind, ESTIMATE_KIND.OUTSIDE_MEASURED_RANGE)
   // Floating point from geometry: a quarter turn built with cos/sin is not exactly 90.
-  assert.equal(estimateThroughput({ ...facts(0), place: { x: 1e-12, y: 1000, z: 0 } }).kind, ESTIMATE_KIND.ESTIMATED)
+  assert.equal(estimateThroughput({ ...facts(0), to: { x: 1e-12, y: 1000, z: 0 } }).kind, ESTIMATE_KIND.ESTIMATED)
 })
 
 test('D4: a three-row table makes a polyline, each piece between its own neighbours', () => {
@@ -264,21 +264,21 @@ test('D7: each of the four answers has an input that produces it, and there is n
   assert.equal(estimateThroughput(facts(135)).kind, ESTIMATE_KIND.ESTIMATED)
   assert.equal(estimateThroughput(facts(45)).kind, ESTIMATE_KIND.OUTSIDE_MEASURED_RANGE)
   assert.equal(estimateThroughput(facts(135, { robotModel: ROBOT_MODEL_ID.UR5E })).kind, ESTIMATE_KIND.NO_MATCHING_ROW)
-  const nd = estimateThroughput(facts(135, { place: null }))
+  const nd = estimateThroughput(facts(135, { to: null }))
   assert.equal(nd.kind, ESTIMATE_KIND.NOT_DECLARED)
-  assert.deepEqual(nd.missing, ['place'])
-  assert.deepEqual(estimateThroughput(facts(135, { pick: null, place: null })).missing, ['pick', 'place'])
+  assert.deepEqual(nd.missing, ['to'])
+  assert.deepEqual(estimateThroughput(facts(135, { from: null, to: null })).missing, ['from', 'to'])
 })
 
 test('D7: the reason given is the first missing thing — declaration, then row, then range', () => {
   // undeclared AND no row → notDeclared
-  assert.equal(estimateThroughput(facts(45, { pick: null, robotModel: null })).kind, ESTIMATE_KIND.NOT_DECLARED)
+  assert.equal(estimateThroughput(facts(45, { from: null, robotModel: null })).kind, ESTIMATE_KIND.NOT_DECLARED)
   // no row AND out of range → noMatchingRow
   assert.equal(estimateThroughput(facts(45, { robotModel: null })).kind, ESTIMATE_KIND.NO_MATCHING_ROW)
 })
 
-test('D7: a pick on the base axis has no swing — outside the measured range with swingDeg null', () => {
-  const e = estimateThroughput({ ...facts(0), pick: { x: 0, y: 0, z: 400 } })
+test('D7: a `from` end on the base axis has no swing — outside the measured range with swingDeg null', () => {
+  const e = estimateThroughput({ ...facts(0), from: { x: 0, y: 0, z: 400 } })
   assert.equal(e.kind, ESTIMATE_KIND.OUTSIDE_MEASURED_RANGE)
   assert.equal(e.swingDeg, null)
 })

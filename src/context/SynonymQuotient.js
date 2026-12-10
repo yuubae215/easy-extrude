@@ -168,6 +168,26 @@ export const QUOTIENT_TABLE = Object.freeze([
     gloss: { says: '地区を変えてよい人として宣言された actor、または「誰のものでもない」(none) の宣言 — 欄が無ければ未宣言', notSays: '誰が描いたか・誰が所属を主張したか (来歴 — 所有者へ推し量らない)・中の物の持ち主' },
     example: { ja: '組立エリアの持ち主は ann', term: '持ち主' } },
 
+  // ── Work (ADR-178 S2 — what a robot moves, from where to where) ────────────
+  // A TRANSFER is one directed edge of the material flow: the robot picks at
+  // its `from` end and puts at its `to` end. "pick" / "place" are NOT keys
+  // here: they name what happens AT an end, and both words are already taken
+  // (verb `place` = move an object; the grasp side's pickable / pick-sequence).
+  // Scoped (CATEGORY_SCOPE): 置く must keep folding onto the verb `place` in the
+  // shared lookup. 積み付け is deliberately absent — loading a roll cage is a
+  // different task from palletizing (owner 2026-12-10). Pinned to the code and
+  // to docs/SPATIAL_RELATION_MODEL.md §7 by src/SpatialRelationModelDoc.test.js.
+  { key: 'transfer', en: 'transfer', ja: '搬送', cat: 'work',
+    synonyms: ['transfer', 'pick and place', 'pick-and-place', '搬送', '移載', 'ピックアンドプレース', 'ピックプレース'] },
+  { key: 'from', en: 'from', ja: '取る所', cat: 'work',
+    synonyms: ['from', 'pick from', 'pick location', 'source', '取る所', '取り出し元', 'ピック位置', '搬送元'] },
+  { key: 'to', en: 'to', ja: '置く所', cat: 'work',
+    synonyms: ['to', 'place to', 'place location', 'destination', '置く所', '置き場', 'プレース位置', '搬送先'] },
+  { key: 'palletize', en: 'palletize', ja: 'パレタイズ', cat: 'work',
+    synonyms: ['palletize', 'palletizing', 'palletise', 'パレタイズ', 'パレタイジング'] },
+  { key: 'depalletize', en: 'depalletize', ja: 'デパレタイズ', cat: 'work',
+    synonyms: ['depalletize', 'depalletizing', 'depalletise', 'デパレタイズ', 'デパレタイジング'] },
+
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both
   // ways by src/SpatialRelationModelDoc.test.js. Scoped: never reached by the
@@ -245,6 +265,7 @@ export const CATEGORY_SCOPE = Object.freeze({
   verb:     'global',
   spatial:  'scoped',
   place:    'scoped',
+  work:     'scoped',
 })
 
 /**

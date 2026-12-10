@@ -14,7 +14,10 @@
  *   estimated            — a time band per case and a cases/hour band, with its basis
  *   outsideMeasuredRange — matching rows exist, the swing is not between them
  *   noMatchingRow        — no row was measured under these conditions
- *   notDeclared          — the place to pick from or to put to is missing
+ *   notDeclared          — the transfer's `from` or `to` end is missing (ADR-178 S2:
+ *                          the ends are named `from` / `to`, never pick / place —
+ *                          those name what happens AT an end, and the grasp side
+ *                          already says pick)
  *
  * ## What it is not (D6)
  *
@@ -190,17 +193,17 @@ const AXIS_EPS = 1e-9
  * positions; the base pose maps them into the base frame.
  *
  * @param {{position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null}} basePose
- * @param {{x:number,y:number,z:number}} pick  world position of the place it picks from
- * @param {{x:number,y:number,z:number}} place world position of the place it puts to
+ * @param {{x:number,y:number,z:number}} from  world position of the transfer's `from` end (where it picks)
+ * @param {{x:number,y:number,z:number}} to    world position of the transfer's `to` end (where it puts)
  * @returns {number|null} degrees in [0, 180]; null when either point stands on
  *   the base's own axis, where no azimuth exists (every swing reaches it)
  */
-export function swingAngleDeg(basePose, pick, place) {
+export function swingAngleDeg(basePose, from, to) {
   const q = basePose.quaternion ?? { x: 0, y: 0, z: 0, w: 1 }
   const local = (p) => rotateByInverse(q, {
     x: p.x - basePose.position.x, y: p.y - basePose.position.y, z: p.z - basePose.position.z,
   })
-  const a = local(pick), b = local(place)
+  const a = local(from), b = local(to)
   if (Math.hypot(a.x, a.y) < AXIS_EPS || Math.hypot(b.x, b.y) < AXIS_EPS) return null
   let d = Math.atan2(b.y, b.x) - Math.atan2(a.y, a.x)
   // wrap into (−π, π]
@@ -275,8 +278,8 @@ const lerp = (a, b, t) => a + (b - a) * t
  *
  * @param {{
  *   basePose: {position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null},
- *   pick: {x:number,y:number,z:number}|null,
- *   place: {x:number,y:number,z:number}|null,
+ *   from: {x:number,y:number,z:number}|null,
+ *   to: {x:number,y:number,z:number}|null,
  *   task: string|null,
  *   robotModel: string|null,
  *   cameraConfiguration: string|null,
@@ -284,7 +287,7 @@ const lerp = (a, b, t) => a + (b - a) * t
  * @param {ReadonlyArray<MeasuredThroughputRow>} [rows]  the table (tests pass their own; the app never does)
  */
 export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
-  const missing = [facts.pick ? null : 'pick', facts.place ? null : 'place'].filter(Boolean)
+  const missing = [facts.from ? null : 'from', facts.to ? null : 'to'].filter(Boolean)
   if (missing.length > 0) return Object.freeze({ kind: ESTIMATE_KIND.NOT_DECLARED, missing })
 
   const conditions = Object.freeze({
@@ -295,7 +298,7 @@ export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
   const matching = rows.filter(r => rowMatches(r, conditions)).sort((a, b) => a.swingDeg - b.swingDeg)
   if (matching.length === 0) return Object.freeze({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions })
 
-  const swingDeg = swingAngleDeg(facts.basePose, facts.pick, facts.place)
+  const swingDeg = swingAngleDeg(facts.basePose, facts.from, facts.to)
   const measuredRangeDeg = Object.freeze({ min: matching[0].swingDeg, max: matching[matching.length - 1].swingDeg })
   const outside = () => Object.freeze({ kind: ESTIMATE_KIND.OUTSIDE_MEASURED_RANGE, swingDeg, measuredRangeDeg })
   if (swingDeg === null) return outside()
