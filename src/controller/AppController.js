@@ -108,7 +108,6 @@ import { ArrangementController }      from './ArrangementController.js'
 import { ZoneOwnershipController }    from './ZoneOwnershipController.js'
 import { ROBOT_ARMS }                 from '../view/robotSkeleton.js'
 import { robotModelOf, ROBOT_MODEL_STATE, robotModelById } from '../domain/robotModel.js'
-import { NoRealisticShapeError }      from '../view/RobotStage.js'
 import { ContextService }             from '../service/ContextService.js'
 import { useUIStore }                 from '../store/uiStore.js'
 import { selectionAfterProjection } from '../domain/selectionAcrossProjection.js'
@@ -1024,13 +1023,9 @@ export class AppController {
       if (event.type === 'loading') {
         this._uiView.setRobotAppearanceLoading(event.loading)
       } else if (event.type === 'adoptFailed') {
-        // ADR-179 D6: a model with no realistic shape is not a failed download —
-        // say which it is, so nobody retries a mesh that does not exist.
         this._uiView.showToast(
-          event.error instanceof NoRealisticShapeError
-            ? event.error.message
-            : `Could not load the ${event.style} robot mesh — showing the lightweight skeleton instead.`,
-          { type: event.error instanceof NoRealisticShapeError ? 'info' : 'error' })
+          `Could not load the ${event.style} robot mesh — showing the lightweight skeleton instead.`,
+          { type: 'error' })
         // ADR-164 D5: the automatic fallback is the only way to the skeleton now
         // (the toggle is gone), so the robot's panel keeps saying it happened —
         // the toast above is gone in seconds.

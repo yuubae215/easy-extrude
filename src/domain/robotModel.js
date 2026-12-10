@@ -96,6 +96,20 @@ export function robotModelOf(baseFrame) {
 }
 
 /**
+ * HOW a model's realistic look is built (ADR-179 D6 / S4). A closed vocabulary:
+ * every model has a realistic look, and the word says where it comes from, so
+ * the one place that loads it (`view/realisticRobotAsset.js`) picks by a
+ * declared table that throws on a word it does not know (原則 #31).
+ *
+ * - `vendorMeshes` — the manufacturer's own visual meshes, fetched at runtime
+ *   (the UR5e's, Apache-2.0 — ADR-149).
+ * - `primitives` — a UR-like silhouette built from cylinders in a bundled URDF
+ *   whose joints are the skeleton's (the UR20 — UR's meshes are not shipped
+ *   because their terms could not be read; owner 2026-12-06).
+ */
+export const REALISTIC_LOOK = Object.freeze({ VENDOR_MESHES: 'vendorMeshes', PRIMITIVES: 'primitives' })
+
+/**
  * One row per shipped arm.
  *
  * `reach` is the wire-shaped `graspSearch.plan` envelope (ADR-084 §4), in the
@@ -108,8 +122,13 @@ export function robotModelOf(baseFrame) {
  *   reach: Readonly<{reachMin: number, reachMax: number, wristConeHalfAngle: number}>,
  *   reachProvenance: string,
  *   proxyProvenance: string,
- *   realisticShape: boolean,
+ *   realisticLook: string,
+ *   realisticUrdf: string|null,
  * }>>>}
+ *
+ * `realisticUrdf` is the bundled URDF a `primitives` look is drawn from (its
+ * joints are asserted equal to `urdf`'s in `RobotVisualStyleAgreement.test.js`);
+ * null for `vendorMeshes`, whose URDF ships with the meshes.
  *
  * `reachProvenance` covers `reachMax` only — the one figure a manufacturer
  * publishes. `reachMin` and `wristConeHalfAngle` are NOT arm figures: they are
@@ -132,9 +151,9 @@ export const ROBOT_MODELS = Object.freeze({
     }),
     reachProvenance: 'Universal Robots UR5e datasheet — 850 mm working radius',
     proxyProvenance: 'reachMin / wristConeHalfAngle are declared cone-proxy parameters, not datasheet figures',
-    // The realistic look (Universal Robots' own visual meshes — ADR-149) exists
-    // for this chain only.
-    realisticShape: true,
+    // The realistic look is Universal Robots' own visual meshes (ADR-149).
+    realisticLook: REALISTIC_LOOK.VENDOR_MESHES,
+    realisticUrdf: null,
   }),
   // ADR-179: the second arm. A 20 kg-class cobot, for the measured palletizing
   // throughput rows (Issue G-1). Its DH is read from `skeleton_ur20.urdf` (whose joint origins come
@@ -152,9 +171,10 @@ export const ROBOT_MODELS = Object.freeze({
     }),
     reachProvenance: 'Universal Robots UR20 published working radius — 1750 mm (not re-read in ADR-179 S1: the vendor site was unreachable; inside the DH band)',
     proxyProvenance: 'reachMin / wristConeHalfAngle are declared cone-proxy parameters, not datasheet figures — the same values as the UR5e row (ADR-179 S1 Q2)',
-    // No realistic look yet: UR's meshes are not shipped (ADR-179 D6). Until the
-    // primitive build lands (S4) the arm is drawn as the skeleton and says so.
-    realisticShape: false,
+    // UR's UR20 meshes are not shipped (ADR-179 D6): the realistic look is a
+    // primitive build on this arm's own joints (S4) — an approximation of the look.
+    realisticLook: REALISTIC_LOOK.PRIMITIVES,
+    realisticUrdf: 'public/robot/ur20_primitive_visual.urdf',
   }),
 })
 

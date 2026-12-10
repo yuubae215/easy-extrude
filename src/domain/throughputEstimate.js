@@ -1,0 +1,328 @@
+/**
+ * throughputEstimate — how many cases an hour THIS layout should do, read off
+ * the measured rows and nothing else (ADR-178 S1).
+ *
+ * ## What it answers
+ *
+ * One robot, the place it picks from, the place it puts to: the swing between
+ * the two (seen from the robot's base) is looked up in a table of MEASURED
+ * rows, each row carrying the conditions it was measured under (task, robot
+ * model, camera configuration). Between two neighbouring rows the time per
+ * case is interpolated linearly; outside the rows nothing is said (D4). The
+ * answer is one of four closed values (D7):
+ *
+ *   estimated            — a time band per case and a cases/hour band, with its basis
+ *   outsideMeasuredRange — matching rows exist, the swing is not between them
+ *   noMatchingRow        — no row was measured under these conditions
+ *   notDeclared          — the place to pick from or to put to is missing
+ *
+ * ## What it is not (D6)
+ *
+ * It is the FRONT's answer, a nominal value derived from measurements. It never
+ * writes the `cycleTime` Fact (ADR-053 — the receiver of a MEASURED cycle time:
+ * one word, one fact, 原則 #33), never rides the contract (ADR-060), poses no
+ * arm and judges no reach (so it is not a second solver — ADR-144). The import
+ * list of this file is pinned by its test so that stays true.
+ *
+ * Pure module (no THREE / no DOM): the `node --test` lane and the browser read
+ * one definition. Placed in `src/` by weight (ADR-176): one angle and one
+ * interpolation.
+ *
+ * @module domain/throughputEstimate
+ */
+
+import { ROBOT_MODEL_ID, isRobotModelId } from './robotModel.js'
+import { isRobotTcpFrame } from './robotFrames.js'
+import { isCameraFrame } from './visionCamera.js'
+
+// ── Vocabulary ──────────────────────────────────────────────────────────────
+
+/**
+ * The task a robot does (ADR-178 S1, owner 2026-12-10 — Q1). A closed
+ * vocabulary that lives HERE until a layout can declare a task (S2 onward —
+ * then the words get their QUOTIENT_TABLE rows, not before: no one writes them
+ * yet). Palletizing and depalletizing are two tasks, not one word for both
+ * (one word, one fact — 原則 #33); a row measured on either says so by listing
+ * both.
+ */
+export const THROUGHPUT_TASK = Object.freeze({
+  PALLETIZE:   'palletize',
+  DEPALLETIZE: 'depalletize',
+})
+
+/** How the robot sees what it picks (D5) — derived from the TF tree, never a flag. */
+export const CAMERA_CONFIGURATION = Object.freeze({
+  /** a camera rides this robot's hand (its frame chains up to this robot's tcp) */
+  HAND:  'hand',
+  /** no camera on this robot's hand, but a camera that rides no robot's hand exists */
+  FIXED: 'fixed',
+  /** no camera serves this robot */
+  NONE:  'none',
+})
+
+/**
+ * A row condition nobody knows. Declared, never defaulted (原則 #31): a row with
+ * an unknown condition cannot be said to match, so it is never drawn (D1).
+ */
+export const CONDITION_UNKNOWN = 'unknown'
+
+/** The four answers (D7). Closed: there is no fifth. */
+export const ESTIMATE_KIND = Object.freeze({
+  ESTIMATED:              'estimated',
+  OUTSIDE_MEASURED_RANGE: 'outsideMeasuredRange',
+  NO_MATCHING_ROW:        'noMatchingRow',
+  NOT_DECLARED:           'notDeclared',
+})
+
+// ── The measured table (D1 — the one source) ────────────────────────────────
+
+/**
+ * A swing within this many degrees of a row's angle IS that row's angle
+ * (ADR-178 S1, owner 2026-12-10 — Q2). Declared next to the table so where the
+ * ends were widened is a fact of the table: a pallet placed "at 90°" comes out
+ * of floating-point arithmetic at 89.9999°, and calling that "outside the
+ * measured range" would be the screen arguing with the user's own placement.
+ */
+export const SWING_ANGLE_TOLERANCE_DEG = 0.5
+
+/**
+ * Measured rows. `swingDeg` may be any angle in [0, 180] (owner 2026-12-06 —
+ * not only multiples of 90°). `secondsPerCase` is a band `[min, max]`; a single
+ * measurement is a band of width 0. Add a row to widen the range or refine the
+ * polyline — never extrapolate in code (D4).
+ *
+ * @typedef {Readonly<{
+ *   tasks: readonly string[], robotModel: string, cameraConfiguration: string,
+ *   swingDeg: number, secondsPerCase: Readonly<{min: number, max: number}>, provenance: string,
+ * }>} MeasuredThroughputRow
+ */
+
+/** @type {ReadonlyArray<MeasuredThroughputRow>} */
+export const MEASURED_THROUGHPUT_ROWS = Object.freeze([
+  Object.freeze({
+    tasks: Object.freeze([THROUGHPUT_TASK.PALLETIZE, THROUGHPUT_TASK.DEPALLETIZE]),
+    robotModel: ROBOT_MODEL_ID.UR20,
+    cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+    swingDeg: 90,
+    secondsPerCase: Object.freeze({ min: 18, max: 18 }),
+    provenance: 'owner\'s production pick-and-place job, 20 kg-class cobot with hand camera — about 200 cases/h at 90° (measured)',
+  }),
+  Object.freeze({
+    tasks: Object.freeze([THROUGHPUT_TASK.PALLETIZE, THROUGHPUT_TASK.DEPALLETIZE]),
+    robotModel: ROBOT_MODEL_ID.UR20,
+    cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+    swingDeg: 180,
+    secondsPerCase: Object.freeze({ min: 21.2, max: 22.5 }),
+    provenance: 'owner\'s production pick-and-place job, 20 kg-class cobot with hand camera — 160–170 cases/h at 180° (measured)',
+  }),
+])
+
+/** @type {Set<string>} */
+const TASKS = new Set(Object.values(THROUGHPUT_TASK))
+/** @type {Set<string>} */
+const CAMERA_CONFIGURATIONS = new Set(Object.values(CAMERA_CONFIGURATION))
+
+/**
+ * Refuse a malformed table where it is written, not where a layout happens to
+ * hit the bad row. Two rows with the same conditions at (nearly) the same
+ * angle would make the polyline two-valued; an unknown vocabulary word would be
+ * a condition that silently never matches.
+ * @param {ReadonlyArray<MeasuredThroughputRow>} rows
+ * @throws {Error}
+ */
+export function assertMeasuredRows(rows) {
+  rows.forEach((row, i) => {
+    const at = `measured throughput row ${i}`
+    if (!Array.isArray(row.tasks) || row.tasks.length === 0) throw new Error(`${at}: tasks must list at least one task`)
+    for (const t of row.tasks) {
+      if (t !== CONDITION_UNKNOWN && !TASKS.has(t)) throw new Error(`${at}: undeclared task "${t}"`)
+    }
+    if (row.robotModel !== CONDITION_UNKNOWN && !isRobotModelId(row.robotModel)) {
+      throw new Error(`${at}: robot model "${row.robotModel}" is not in the catalog`)
+    }
+    if (row.cameraConfiguration !== CONDITION_UNKNOWN && !CAMERA_CONFIGURATIONS.has(row.cameraConfiguration)) {
+      throw new Error(`${at}: undeclared camera configuration "${row.cameraConfiguration}"`)
+    }
+    if (!Number.isFinite(row.swingDeg) || row.swingDeg < 0 || row.swingDeg > 180) {
+      throw new Error(`${at}: swingDeg must be in [0, 180] — got ${row.swingDeg}`)
+    }
+    const { min, max } = row.secondsPerCase ?? {}
+    if (!(Number.isFinite(min) && Number.isFinite(max) && min > 0 && min <= max)) {
+      throw new Error(`${at}: secondsPerCase must be 0 < min ≤ max — got ${JSON.stringify(row.secondsPerCase)}`)
+    }
+    if (typeof row.provenance !== 'string' || row.provenance.length === 0) throw new Error(`${at}: provenance is required`)
+  })
+  rows.forEach((a, i) => rows.forEach((b, j) => {
+    if (j <= i || a.robotModel !== b.robotModel || a.cameraConfiguration !== b.cameraConfiguration) return
+    if (!a.tasks.some(t => b.tasks.includes(t))) return
+    if (Math.abs(a.swingDeg - b.swingDeg) <= 2 * SWING_ANGLE_TOLERANCE_DEG) {
+      throw new Error(`measured throughput rows ${i} and ${j}: same conditions within ${2 * SWING_ANGLE_TOLERANCE_DEG}° of each other — the polyline would be two-valued`)
+    }
+  }))
+}
+assertMeasuredRows(MEASURED_THROUGHPUT_ROWS)
+
+// ── Swing (D3) ──────────────────────────────────────────────────────────────
+
+/** Rotate `v` by the INVERSE of unit quaternion `q` (world → base axes). */
+function rotateByInverse(q, v) {
+  // q* v q, expanded (q unit). Equivalent to rotating by (−x, −y, −z, w).
+  const x = -q.x, y = -q.y, z = -q.z, w = q.w
+  const tx = 2 * (y * v.z - z * v.y)
+  const ty = 2 * (z * v.x - x * v.z)
+  const tz = 2 * (x * v.y - y * v.x)
+  return {
+    x: v.x + w * tx + (y * tz - z * ty),
+    y: v.y + w * ty + (z * tx - x * tz),
+    z: v.z + w * tz + (x * ty - y * tx),
+  }
+}
+
+/** A point this close to the base's Z axis has no azimuth (same length unit as the inputs). */
+const AXIS_EPS = 1e-9
+
+/**
+ * The swing between two points, seen from the robot's base (D3):
+ *
+ *   θ = | wrap( atan2(q_y, q_x) − atan2(p_y, p_x) ) | ,  wrap: (−180°, 180°]
+ *
+ * in the base frame's XY plane — the short way round. Positions are WORLD
+ * positions; the base pose maps them into the base frame.
+ *
+ * @param {{position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null}} basePose
+ * @param {{x:number,y:number,z:number}} pick  world position of the place it picks from
+ * @param {{x:number,y:number,z:number}} place world position of the place it puts to
+ * @returns {number|null} degrees in [0, 180]; null when either point stands on
+ *   the base's own axis, where no azimuth exists (every swing reaches it)
+ */
+export function swingAngleDeg(basePose, pick, place) {
+  const q = basePose.quaternion ?? { x: 0, y: 0, z: 0, w: 1 }
+  const local = (p) => rotateByInverse(q, {
+    x: p.x - basePose.position.x, y: p.y - basePose.position.y, z: p.z - basePose.position.z,
+  })
+  const a = local(pick), b = local(place)
+  if (Math.hypot(a.x, a.y) < AXIS_EPS || Math.hypot(b.x, b.y) < AXIS_EPS) return null
+  let d = Math.atan2(b.y, b.x) - Math.atan2(a.y, a.x)
+  // wrap into (−π, π]
+  while (d <= -Math.PI) d += 2 * Math.PI
+  while (d > Math.PI) d -= 2 * Math.PI
+  return Math.abs(d) * 180 / Math.PI
+}
+
+// ── Camera configuration (D5) ───────────────────────────────────────────────
+
+/**
+ * The robot tcp a frame rides on, walking `parentId` up — or null when the
+ * chain reaches the world without meeting one. Guarded against a cyclic tree
+ * (a malformed scene must not hang the estimate).
+ */
+function tcpUpChain(frame, byId) {
+  const seen = new Set()
+  let node = frame
+  while (node && !seen.has(node.id)) {
+    if (node !== frame && isRobotTcpFrame(node)) return node
+    seen.add(node.id)
+    node = node.parentId == null ? null : byId.get(node.parentId) ?? null
+  }
+  return null
+}
+
+/**
+ * How `robot` sees what it picks, derived from the parenting alone (D5;
+ * owner 2026-12-10 — Q3: per robot, independent of which camera the grasp
+ * search has picked):
+ *
+ *   hand  — some camera's parent chain reaches THIS robot's tcp
+ *   fixed — none does, and some camera rides no robot's tcp at all
+ *   none  — otherwise (no camera, or only cameras on other robots' hands —
+ *           another arm's wrist camera is not fixed for this one)
+ *
+ * @param {{tcpFrame: {id: string}|null}} robot  a `resolveRobots` aggregate
+ * @param {Iterable<{id: string, parentId?: string|null, camera?: unknown}>} objects  the scene
+ * @returns {'hand'|'fixed'|'none'}
+ */
+export function cameraConfigurationFor(robot, objects) {
+  const all = [...(objects ?? [])]
+  const byId = new Map(all.map(o => [o.id, o]))
+  let fixed = false
+  for (const camera of all.filter(isCameraFrame)) {
+    const tcp = tcpUpChain(camera, byId)
+    if (tcp && robot.tcpFrame && tcp.id === robot.tcpFrame.id) return CAMERA_CONFIGURATION.HAND
+    if (!tcp) fixed = true
+  }
+  return fixed ? CAMERA_CONFIGURATION.FIXED : CAMERA_CONFIGURATION.NONE
+}
+
+// ── The estimate (D4 / D7) ──────────────────────────────────────────────────
+
+/**
+ * Does `row` hold under these conditions? An unknown or absent condition never
+ * matches — on either side (D1).
+ */
+function rowMatches(row, { task, robotModel, cameraConfiguration }) {
+  const known = v => v != null && v !== CONDITION_UNKNOWN
+  return known(task) && row.tasks.includes(task)
+    && known(robotModel) && row.robotModel === robotModel
+    && known(cameraConfiguration) && row.cameraConfiguration === cameraConfiguration
+}
+
+const lerp = (a, b, t) => a + (b - a) * t
+
+/**
+ * The estimate from declared facts (D7). Checks run in the order the answers
+ * are listed below, so the reason given is the first missing thing:
+ * a missing declaration before a missing row, a missing row before the range.
+ *
+ * @param {{
+ *   basePose: {position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null},
+ *   pick: {x:number,y:number,z:number}|null,
+ *   place: {x:number,y:number,z:number}|null,
+ *   task: string|null,
+ *   robotModel: string|null,
+ *   cameraConfiguration: string|null,
+ * }} facts
+ * @param {ReadonlyArray<MeasuredThroughputRow>} [rows]  the table (tests pass their own; the app never does)
+ */
+export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
+  const missing = [facts.pick ? null : 'pick', facts.place ? null : 'place'].filter(Boolean)
+  if (missing.length > 0) return Object.freeze({ kind: ESTIMATE_KIND.NOT_DECLARED, missing })
+
+  const conditions = Object.freeze({
+    task: facts.task ?? null,
+    robotModel: facts.robotModel ?? null,
+    cameraConfiguration: facts.cameraConfiguration ?? null,
+  })
+  const matching = rows.filter(r => rowMatches(r, conditions)).sort((a, b) => a.swingDeg - b.swingDeg)
+  if (matching.length === 0) return Object.freeze({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions })
+
+  const swingDeg = swingAngleDeg(facts.basePose, facts.pick, facts.place)
+  const measuredRangeDeg = Object.freeze({ min: matching[0].swingDeg, max: matching[matching.length - 1].swingDeg })
+  const outside = () => Object.freeze({ kind: ESTIMATE_KIND.OUTSIDE_MEASURED_RANGE, swingDeg, measuredRangeDeg })
+  if (swingDeg === null) return outside()
+
+  const estimated = (secondsPerCase, used) => Object.freeze({
+    kind: ESTIMATE_KIND.ESTIMATED,
+    swingDeg,
+    secondsPerCase: Object.freeze({ ...secondsPerCase }),
+    // time adds, cases/hour does not: derive the rate from the time band
+    casesPerHour: Object.freeze({ min: 3600 / secondsPerCase.max, max: 3600 / secondsPerCase.min }),
+    basis: Object.freeze({
+      source: 'measuredRows',   // a nominal value derived from measurements — not a measurement
+      rowCount: used.length,
+      rowSwingDeg: Object.freeze(used.map(r => r.swingDeg)),
+      provenance: Object.freeze([...new Set(used.map(r => r.provenance))]),
+    }),
+  })
+
+  const exact = matching.find(r => Math.abs(r.swingDeg - swingDeg) <= SWING_ANGLE_TOLERANCE_DEG)
+  if (exact) return estimated(exact.secondsPerCase, [exact])
+  if (swingDeg < measuredRangeDeg.min || swingDeg > measuredRangeDeg.max) return outside()
+
+  const i = matching.findIndex((r, k) => k + 1 < matching.length && r.swingDeg < swingDeg && swingDeg < matching[k + 1].swingDeg)
+  const lo = matching[i], hi = matching[i + 1]
+  const t = (swingDeg - lo.swingDeg) / (hi.swingDeg - lo.swingDeg)
+  return estimated({
+    min: lerp(lo.secondsPerCase.min, hi.secondsPerCase.min, t),
+    max: lerp(lo.secondsPerCase.max, hi.secondsPerCase.max, t),
+  }, [lo, hi])
+}

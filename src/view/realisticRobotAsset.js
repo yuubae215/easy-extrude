@@ -1,7 +1,19 @@
 // @ts-nocheck
 /**
- * realisticRobotAsset (view) — the ONE load of Universal Robots' visual meshes
- * shared by every `RobotStage` (ADR-150 D1).
+ * realisticRobotAsset (view) — the ONE place a robot's REALISTIC look is built
+ * (ADR-150 D1; per model since ADR-179 S4).
+ *
+ * Which build a stage gets is its arm's `realisticLook` (the model catalog's
+ * closed vocabulary — `REALISTIC_LOOK`), picked from `INSTANTIATE_BY_LOOK`,
+ * which throws on a word it does not declare (原則 #31 — never fall through to
+ * another model's meshes):
+ *
+ *   - `vendorMeshes` (UR5e) — Universal Robots' visual meshes, loaded once and
+ *     shared, as below;
+ *   - `primitives` (UR20) — the bundled primitive URDF the arm row carries,
+ *     parsed per stage (cylinders only; nothing to fetch, nothing to share).
+ *
+ * ## The shared vendor-mesh load
  *
  * Before this module each stage fetched and parsed its own ~9 MB copy inside
  * `RobotStage._loadRealisticRobot`, so every spawned arm was drawn as the
@@ -27,6 +39,7 @@ import URDFLoader from 'urdf-loader'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { lodMeshUrl, restoreLodScene } from './robotMeshLod.js'
 import { createSharedAsset } from '../domain/robotVisualStyle.js'
+import { REALISTIC_LOOK } from '../domain/robotModel.js'
 import {
   realisticPackages, realisticUrdfUrl, REALISTIC_BASE_YAW_CORRECTION,
 } from './robotVisualStyle.js'
@@ -68,15 +81,41 @@ export function prefetchRealisticRobot() {
   asset.request().catch(() => { /* reported by the stage that asks for it (原則 #11) */ })
 }
 
-/**
- * A stage-private copy of the realistic robot: own joints, shared geometry.
- * @returns {Promise<import('three').Object3D>}
- */
-export async function instantiateRealisticRobot() {
+/** A stage-private copy of the vendor-mesh robot: own joints, shared geometry. */
+async function instantiateVendorMeshes() {
   const template = await asset.request()
   const robot = template.clone()
   robot.userData.sharedGeometry = true
   return robot
+}
+
+/**
+ * A stage-private primitive build: parsed from the arm row's bundled URDF, so
+ * the geometry is the stage's own (released by `RobotStage._disposeTree`). Its
+ * root is the skeleton's own base_link — no yaw correction.
+ * @param {{realisticUrdfText: string|null, label: string}} arm
+ */
+async function instantiatePrimitives(arm) {
+  if (!arm.realisticUrdfText) throw new Error(`realisticRobotAsset: ${arm.label} declares a primitive look but carries no URDF`)
+  return new URDFLoader().parse(arm.realisticUrdfText)
+}
+
+/** How each declared look is built — the declared table (原則 #31). */
+const INSTANTIATE_BY_LOOK = Object.freeze({
+  [REALISTIC_LOOK.VENDOR_MESHES]: instantiateVendorMeshes,
+  [REALISTIC_LOOK.PRIMITIVES]:    instantiatePrimitives,
+})
+
+/**
+ * The realistic robot for ONE arm (a `ROBOT_ARMS` row): a stage-private copy.
+ * @param {{realisticLook: string, realisticUrdfText: string|null, label: string}} arm
+ * @returns {Promise<import('three').Object3D>}
+ */
+export async function instantiateRealisticRobot(arm) {
+  const build = Object.prototype.hasOwnProperty.call(INSTANTIATE_BY_LOOK, arm.realisticLook)
+    ? INSTANTIATE_BY_LOOK[arm.realisticLook] : null
+  if (!build) throw new Error(`realisticRobotAsset: undeclared realistic look "${arm.realisticLook}" for ${arm.label}`)
+  return build(arm)
 }
 
 /** Where the shared asset is in its lifecycle (read-only; e2e / diagnostics). */

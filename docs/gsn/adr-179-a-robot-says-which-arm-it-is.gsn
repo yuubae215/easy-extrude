@@ -66,15 +66,19 @@ artifacts
                 goal StageS4
                 uuid f848537d-fa15-4a31-94cb-8ed1edfe99ea
                 summary "段 S4 で、UR20 の写実の形をプリミティブで組み、骨格と同じ関節原点で描けることが分かる"
-                labels stage-s4, support-exploring
+                labels stage-s4
 
-                    context CostS4
+                    solution CostS4
                     uuid 257e37fa-928f-498b-908a-b9fb57d9ef68
-                    summary "工数: 見積 1〜2 commit (プリミティブの写実 URDF + 描画の選択 + 骨格と外形の一致の検査) / 実績 未着手"
+                    summary "工数: 見積 1〜2 commit (プリミティブの写実 URDF + 描画の選択 + 骨格と外形の一致の検査) / 実績 2026-12-10 の 1 commit"
 
-                    assumption PlanS4
+                    solution EvidenceS4
                     uuid 0a9de72c-e8c3-4d9e-9da8-2b52c2d694fb
-                    summary "証拠予定: 写実を選んで UR20 を描き、関節原点が骨格 URDF と一致する検査 (RobotVisualStyleAgreement の UR20 版) 満期=PATH:public/robot/ur20_primitive_visual.urdf"
+                    summary "node --test: RobotVisualStyleAgreement の UR20 版 (関節の名前・原点・軸・限界が骨格と一致、FK のフランジ姿勢が 1e-12 で一致、mesh 要素 0、フランジ面が tool0) と RobotModelAgreement (写実の URDF が同梱) が緑。e2e: 写実の既定のまま UR20 と UR5e を足し、両方が realistic で描かれ、描いた上腕・前腕がメーカーの DH と 0.5 mm 以内、失敗の通知 0、UR20 のパネルが近似と言う"
+                    artifacts
+                    - "src/RobotVisualStyleAgreement.test.js"
+                    - "e2e/robot-model.spec.js"
+                    - "public/robot/ur20_primitive_visual.urdf"
 
                 goal StageS3
                 uuid 6958759f-686c-4106-b4b9-1d874850c20d
@@ -207,7 +211,7 @@ artifacts
                 goal D6Decision
                 uuid ab69f9b7-6fab-4ec4-9580-fda9baa18304
                 summary "UR20 の写実の形は UR のメッシュを使わずプリミティブで組み、無いあいだは無いと言う"
-                labels decision-D6, support-exploring
+                labels decision-D6
 
                     context D6Form
                     uuid 38752f13-7c36-4f43-9469-bd361b0ae2f0
@@ -217,9 +221,12 @@ artifacts
                     uuid 8c3cf90d-78bc-4803-9614-5671ae1b1904
                     summary "却下: UR の UR20 メッシュを同梱する — 利用条件の本文を確かめられず、公開配信が再配布にあたりうる"
 
-                    assumption D6Plan
+                    solution D6Evidence
                     uuid 721de66a-f49f-49c7-9280-bb51778f86aa
-                    summary "証拠予定: 写実の形の選択で UR20 が骨格に落ち、理由を出すテスト 満期=GREP:src/view/realisticRobotAsset.js::UR20"
+                    summary "写実の作り方は機種カタログの閉じた語彙 realisticLook (vendorMeshes / primitives) で、realisticRobotAsset が語彙ごとの表で選び知らない語は throw。UR20 の写実の URDF は円柱だけ (mesh 要素 0 をテストが問う)。無いあいだの道 (NoRealisticShapeError) は S4 で退き、ADR-179 の Retires が不在を問う"
+                    artifacts
+                    - "src/RobotVisualStyleAgreement.test.js"
+                    - "src/RobotModelAgreement.test.js"
 
                 goal D7Decision
                 uuid 0f0168a5-21ca-4292-a754-d576f1f07c06

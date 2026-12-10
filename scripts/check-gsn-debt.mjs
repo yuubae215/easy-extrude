@@ -473,7 +473,9 @@ const SUPPORT_LABELS = new Map([
 // public/robot/ur20_primitive_visual.urdf)。DEF-085 は残しではなく予定の段になり、登録簿と木から消えた。
 // 2026-12-07: 71 → 67。ADR-179 S2 の実装で段 S2 と決定 D1・D2・D4 の 4 個が solution に昇格した (満期 GREP の発火による)。
 // 2026-12-09: 67 → 65。ADR-179 S3 の実装で段 S3 と決定 D7 の 2 個が solution に昇格した (満期 GREP は一覧を表から作ったので発火しない形だった — 証拠ノードに置き換え)。
-const DEBT_BASELINE = 65
+// 2026-12-10: 65 → 54。ADR-178 S1 の実装で段 S1・決定 D1/D3/D4/D5/D6/D7/D8・計算機の D3/D4・受け入れた崩れ (方位で J1 を代える) の 11 個が solution に昇格した (満期 PATH:src/domain/throughputEstimate.test.js の発火による)。崩れの goal には、残る形の仮説を満期 PATH (S3 の表示のテスト) つきで置き直した。
+// 2026-12-10: 54 → 52。ADR-179 S4 の実装で段 S4 と決定 D6 の 2 個が solution に昇格した (満期 PATH:public/robot/ur20_primitive_visual.urdf と GREP:realisticRobotAsset.js::UR20 の発火による)。
+const DEBT_BASELINE = 52
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

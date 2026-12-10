@@ -94,18 +94,6 @@ function sameHand(a, b) {
  * the same instant (`RobotRevealMath`). Once solid, the arm casts the one
  * stage light's real shadow, like every body (ADR-166 M6).
  */
-/**
- * The realistic look was asked of a model that has none (ADR-179 D6). A typed
- * failure so the owner can say WHY the arm stays a skeleton — this is not a
- * download that failed and might succeed on retry.
- */
-export class NoRealisticShapeError extends Error {
-  constructor(label) {
-    super(`${label} has no realistic shape yet — it is drawn as the lightweight skeleton.`)
-    this.name = 'NoRealisticShapeError'
-  }
-}
-
 export class RobotStage {
   /**
    * @param {THREE.Scene} scene
@@ -129,7 +117,7 @@ export class RobotStage {
      * `robotSkeleton.js`, decided by the robot's base frame. Required: a stage
      * with no arm would have to pick one, and picking is the defect ADR-179
      * removes (a robot whose model is undeclared gets no stage — `RobotStageSet`).
-     * @type {{id: string, label: string, urdfText: string, jointNames: readonly string[], realisticShape: boolean}}
+     * @type {{id: string, label: string, urdfText: string, jointNames: readonly string[], realisticLook: string, realisticUrdfText: string|null}}
      */
     if (!opts.arm?.urdfText) throw new Error('RobotStage: no arm given (ADR-179 D4 — which model is this robot?)')
     this.arm = opts.arm
@@ -526,10 +514,12 @@ export class RobotStage {
   get settledRenderStyle() { return settledStyle(this._renderStyle, this._pendingStyle) }
 
   /**
-   * Swaps the drawn geometry between the bundled primitive skeleton and
-   * Universal Robots' own visual meshes for the SAME UR5e chain (view-layer
-   * only — joints/kinematics are unaffected either way, and both URDFs are
-   * asserted to share them in `RobotVisualStyleAgreement.test.js`).
+   * Swaps the drawn geometry between the bundled primitive skeleton and this
+   * model's realistic look — Universal Robots' own visual meshes for the UR5e,
+   * a primitive UR-like build for the UR20 (ADR-179 S4) — for the SAME chain
+   * (view-layer only — joints/kinematics are unaffected either way, and each
+   * realistic URDF is asserted to share the skeleton's joints in
+   * `RobotVisualStyleAgreement.test.js`).
    *
    * IDEMPOTENT AGAINST THE SETTLED STYLE, NOT THE DRAWN ONE (ADR-148 D1). A
    * request is a no-op only when the stage is already HEADING FOR that style.
@@ -566,14 +556,10 @@ export class RobotStage {
     this._pendingStyle = style
     let robot
     try {
-      if (style === ROBOT_RENDER_STYLE.REALISTIC && !this.arm.realisticShape) {
-        // ADR-179 D6: this model has no realistic look yet (UR's meshes are not
-        // shipped; the primitive build is S4). Never dress it in another model's
-        // meshes — keep the skeleton and say so through the rejection below.
-        throw new NoRealisticShapeError(this.arm.label)
-      }
+      // Each model's own realistic build (ADR-179 S4): the UR5e's vendor
+      // meshes, the UR20's primitives — never another model's.
       robot = style === ROBOT_RENDER_STYLE.REALISTIC
-        ? await instantiateRealisticRobot()
+        ? await instantiateRealisticRobot(this.arm)
         : this._buildSkeletonRobot()
     } catch (err) {
       // Only the request still in flight may clear the pending marker; a later

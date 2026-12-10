@@ -33,7 +33,7 @@ import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO_ROOT, readFileSync } from './census/sources.js'
 import {
-  ROBOT_MODELS, robotModelById,
+  ROBOT_MODELS, REALISTIC_LOOK, robotModelById,
 } from './domain/robotModel.js'
 
 /** 統一の対象にしないもの、と理由。 */
@@ -154,6 +154,19 @@ test('カタログの行ごとの URDF は、描く側 (robotSkeleton.js) に同
   for (const model of Object.values(ROBOT_MODELS)) {
     const file = model.urdf.replace(/^public\/robot\//, '')
     assert.ok(src.includes(`'../../public/robot/${file}?raw'`), `${model.id} の URDF (${model.urdf}) が同梱されていない`)
+  }
+})
+
+test('写実をプリミティブで組む機種は、その URDF が描く側に同梱されている (ADR-179 S4)', () => {
+  const src = readFileSync(join(REPO_ROOT, 'src/view/robotSkeleton.js'), 'utf8')
+  for (const model of Object.values(ROBOT_MODELS)) {
+    assert.ok(Object.values(REALISTIC_LOOK).includes(model.realisticLook), `${model.id} の写実の作り方 "${model.realisticLook}" が語彙に無い`)
+    // プリミティブなら URDF を名指し、メーカーのメッシュなら名指さない — 片方だけの宣言は無い形にする。
+    assert.equal(model.realisticUrdf !== null, model.realisticLook === REALISTIC_LOOK.PRIMITIVES,
+      `${model.id}: realisticUrdf は primitives のときだけ在る`)
+    if (model.realisticUrdf === null) continue
+    const file = model.realisticUrdf.replace(/^public\/robot\//, '')
+    assert.ok(src.includes(`'../../public/robot/${file}?raw'`), `${model.id} の写実の URDF (${model.realisticUrdf}) が同梱されていない`)
   }
 })
 

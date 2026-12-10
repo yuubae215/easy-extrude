@@ -190,3 +190,61 @@ for (const link of ['upper_arm_link', 'forearm_link']) {
       `${link}: skeleton bone plane z=${bone.xyz[2]} vs UR mesh z=${meshOrigin.xyz[2]}`)
   })
 }
+
+// ── ADR-179 S4: the UR20's realistic look is a primitive build on ITS skeleton's joints ──
+//
+// The UR20 has no vendor meshes here (D6), so its realistic URDF is ours — a
+// plain serial chain `parseUrdfChain` reads directly. The claim is the same as
+// above, made per model: the realistic look and the judged arm are ONE arm.
+// Every catalog row with a primitive look is asked, not just the UR20, so a
+// third model cannot ship a look whose joints nobody compared (原則 #31).
+
+import { ROBOT_MODELS, REALISTIC_LOOK } from './domain/robotModel.js'
+
+for (const model of Object.values(ROBOT_MODELS).filter(m => m.realisticLook === REALISTIC_LOOK.PRIMITIVES)) {
+  const skeletonText = readFileSync(path(`../${model.urdf}`), 'utf8')
+  const lookText = readFileSync(path(`../${model.realisticUrdf}`), 'utf8')
+  const skeleton = parseUrdfChain(skeletonText)
+  const look = parseUrdfChain(lookText)
+
+  test(`${model.id}: the primitive look has the skeleton's joints — names, origins, axes and limits`, () => {
+    assert.deepEqual(look.joints.map(j => j.name), skeleton.joints.map(j => j.name))
+    skeleton.joints.forEach((sj, i) => {
+      const lj = look.joints[i]
+      assert.equal(lj.type, sj.type, `${sj.name} type`)
+      assertClose(lj.origin?.xyz ?? [0, 0, 0], sj.origin?.xyz ?? [0, 0, 0], `${sj.name} xyz`, 1e-12)
+      assertClose(lj.origin?.rpy ?? [0, 0, 0], sj.origin?.rpy ?? [0, 0, 0], `${sj.name} rpy`, 1e-12)
+      if (sj.axis) assertClose(lj.axis ?? [0, 0, 0], sj.axis, `${sj.name} axis`, 1e-12)
+      // Limits are text-compared: the parser keeps only lower/upper, and the look
+      // must not carry a different arm's effort/velocity either, even though
+      // nothing reads them from it.
+      const limit = (text) => text.match(new RegExp(`<joint\\s+name="${sj.name}"[\\s\\S]*?(<limit\\b[^>]*>)`))?.[1]
+      assert.equal(limit(lookText), limit(skeletonText), `${sj.name} limit`)
+    })
+  })
+
+  test(`${model.id}: forward kinematics of the primitive look land the flange where the skeleton's does`, () => {
+    const a = forwardKinematics({ joints: movableJoints(skeleton) }, restPoseToQ({ joints: movableJoints(skeleton) }, ROBOT_REST_POSE))
+    const b = forwardKinematics({ joints: movableJoints(look) }, restPoseToQ({ joints: movableJoints(look) }, ROBOT_REST_POSE))
+    assertClose([b.position.x, b.position.y, b.position.z], [a.position.x, a.position.y, a.position.z], 'flange position', 1e-12)
+    const dot = a.quaternion.x * b.quaternion.x + a.quaternion.y * b.quaternion.y + a.quaternion.z * b.quaternion.z + a.quaternion.w * b.quaternion.w
+    assert.ok(Math.abs(Math.abs(dot) - 1) < 1e-12, `flange orientation mismatch (|dot|=${Math.abs(dot)})`)
+  })
+
+  test(`${model.id}: the primitive look ships no mesh — cylinders only (D6: no vendor geometry)`, () => {
+    assert.equal(/<mesh\b/.test(lookText), false)
+    assert.ok((lookText.match(/<cylinder\b/g) ?? []).length > 0)
+  })
+
+  test(`${model.id}: the tool flange's face sits on tool0 — the last link's visuals end at z = 0`, () => {
+    const lastJoint = skeleton.joints[skeleton.joints.length - 1].name
+    const lastLink = lookText.match(new RegExp(`<joint\\s+name="${lastJoint}"[\\s\\S]*?<child\\s+link="([^"]+)"`))[1]
+    const block = lookText.match(new RegExp(`<link\\s+name="${lastLink}"\\s*>([\\s\\S]*?)</link>`))[1]
+    const tops = [...block.matchAll(/<visual>([\s\S]*?)<\/visual>/g)].map(([, v]) => {
+      const z = attrNums(v.match(/<origin\b[^>]*>/)[0], 'xyz')[2]
+      const len = Number(v.match(/length="([^"]+)"/)[1])
+      return z + len / 2
+    })
+    assert.ok(Math.abs(Math.max(...tops)) < 1e-9, `the flange face is at z=${Math.max(...tops)}, not on tool0`)
+  })
+}
