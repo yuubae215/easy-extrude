@@ -1,11 +1,11 @@
 # 179. ロボットは自分がどの腕かを言う — 機種を 2 台目 (UR20) からロボットの実体の性質にする
 
-- Status: Accepted (2026-12-07 — 当事者が S2 の俯瞰で Q1〜Q3 に「推奨で良い」。**段階実装: S1・S2・S3 実装済み、S4 (UR20 の写実の形) は未着手** — 下の「実装メモ (S2)」「実装メモ (S3)」) — 起票時: Proposed (2026-12-06)
+- Status: Accepted (2026-12-07 — 当事者が S2 の俯瞰で Q1〜Q3 に「推奨で良い」。**段階実装: S1〜S4 すべて実装済み** — 下の「実装メモ (S2)」「実装メモ (S3)」「実装メモ (S4)」) — 起票時: Proposed (2026-12-06)
 - Date: 2026-12-06
-- Deciders: yuubae215 (S3 の俯瞰の Q1〜Q4 に「良いよ」2026-12-09。S2 の俯瞰の Q1〜Q3 に「推奨で良い」2026-12-07。S1 の俯瞰の Q1〜Q3 に「推奨で良い」2026-12-06。ADR-178 の判断待ちへの返事 2026-12-06: 「URだけで良いから足しましょう」→ 可搬の大きい UR を足す。次の一手に「B からにしましょう」— この ADR を ADR-178 S1 より先に起票。D2 の判断待ちへの返事 2026-12-06: 「案1が優しくはあるけど、まだ運用開始してないから案2でも良いよ。安い方で」), Claude (起票)
+- Deciders: yuubae215 (S4 の俯瞰の Q4〜Q6 に「推奨で良いです」2026-12-10。S3 の俯瞰の Q1〜Q4 に「良いよ」2026-12-09。S2 の俯瞰の Q1〜Q3 に「推奨で良い」2026-12-07。S1 の俯瞰の Q1〜Q3 に「推奨で良い」2026-12-06。ADR-178 の判断待ちへの返事 2026-12-06: 「URだけで良いから足しましょう」→ 可搬の大きい UR を足す。次の一手に「B からにしましょう」— この ADR を ADR-178 S1 より先に起票。D2 の判断待ちへの返事 2026-12-06: 「案1が優しくはあるけど、まだ運用開始してないから案2でも良いよ。安い方で」), Claude (起票)
 - 状態台帳: S2 で `docs/STATE_LEDGER.md` に「ロボットの機種」の行を足す (機種の基数がアプリ全体で 1 → N、ロボット 1 台につき機種ちょうど 1 — D1。コードと同じ commit)
 - 段: S1 (機種の行と DH・準拠フィクスチャ) → S2 (機種をロボットの性質に) → S3 (追加メニューと表示) → S4 (UR20 の写実の形をプリミティブで組む — D6)
-- Retires: GREP:src/controller/AppController.js::SHIPPED_ROBOT_MODEL_ID · GREP:src/view/robotSkeleton.js::ROBOT_MODEL_LABEL
+- Retires: GREP:src/controller/AppController.js::SHIPPED_ROBOT_MODEL_ID · GREP:src/view/robotSkeleton.js::ROBOT_MODEL_LABEL · GREP:src/view/RobotStage.js::NoRealisticShapeError · GREP:src/controller/AppController.js::NoRealisticShapeError · GREP:src/domain/robotModel.js::realisticShape
 - Supersedes / Superseded by: なし。ADR-141 が予告した分岐 (「2 台目を足した日に、機種は定数ではなくロボットの実体の性質になる」— `src/domain/robotModel.js` の `SHIPPED_ROBOT_MODEL_ID` の注釈) を実行する。ADR-141 の決定 (宣言した包絡を描く鎖の DH 帯に縛る) はそのまま行ごとに適用する
 
 ## Context — Goal と力学
@@ -200,3 +200,25 @@ UR20 のメッシュは UR の「Terms and Conditions for use of Graphical Docum
   機種の違う 2 台で焼く (原則 #31)。手先の一致だけでは、届く距離が同じで比率の違う腕を区別できない。
 - 論証木の満期 (S3・D7 の `GREP:AddMenu.jsx::UR20`) は、一覧を表から作ったので永久に発火しない形だった。
   証拠ノードに置き換えたので満期は無くなった。
+
+## 実装メモ (S4) — 2026-12-10
+
+当事者は S4 の俯瞰の Q4〜Q6 を推奨どおりとした (2026-12-10)。
+
+- **作り方 (Q4):** `public/robot/ur20_primitive_visual.urdf` — 関節 (名前・型・原点・軸・限界) は `skeleton_ur20.urdf` の写しで、
+  違うのは `<visual>` だけ。明るい灰の関節の筐体と管、暗い端の蓋と水色の帯、金属のツールフランジを円柱だけで組む。
+  半径は UR20 の大きさに目で合わせた近似で、図面から読んだ数ではない。フランジ面は wrist_3_link の原点 (tool0) に置いた。
+  円柱だけなので fetch せず `robotSkeleton.js` が `?raw` で同梱する。UR5e のメッシュと違い base の yaw の補正は要らない。
+- **語彙 (Q5):** カタログの `realisticShape: boolean` を、閉じた語彙 `realisticLook` (`vendorMeshes` / `primitives`) と
+  `realisticUrdf` (primitives のときだけ) に置き換えた。読み込みは `realisticRobotAsset.instantiateRealisticRobot(arm)` の 1 か所で、
+  語彙ごとの表 `INSTANTIATE_BY_LOOK` が知らない語で throw する。写実の形を持たない機種が 0 になったので、
+  `NoRealisticShapeError` とその通知・パネルの文言の分岐は消し、`Retires:` に足した (Accepted なので `pnpm test:adr` が以後不在を問う)。
+- **表示 (Q6):** 通知は出さない。UR20 のロボットのパネルの見た目の行が
+  「appearance: realistic — UR20 (6-axis) built from primitive shapes (an approximation; the vendor meshes are not shipped)」と言う。
+- **検証:** `RobotVisualStyleAgreement.test.js` は写実の作り方が `primitives` のすべての機種について、関節が骨格と一致し
+  FK のフランジ姿勢が一致し、mesh 要素が 0 でフランジ面が tool0 にあることを問う (3 台目の機種も素通りしない)。
+  e2e (`robot-model.spec.js`) は起動の既定 (写実) のまま UR20 と UR5e を足し、両方が写実で描かれ、描いた上腕・前腕が
+  メーカーの DH と一致し、失敗の通知が出ないことを問う。
+- **見た目の確認 (目視 1 枚):** UR の形として読める。ただし舞台の光が暖色なので、明るい灰が黄土色寄りに見え、
+  暗い蓋は遠目では目立たない — 色は近似の範囲として受け入れた (判定には何も使わない)。
+

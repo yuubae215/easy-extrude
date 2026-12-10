@@ -4,7 +4,7 @@ import { COLOR } from '../../../theme/tokens.js'
 import { reachPresetsFor } from '../../../context/GraspDeclarationCatalog.js'
 import { NumField } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
-import { ROBOT_MODELS, ROBOT_MODEL_STATE } from '../../../domain/robotModel.js'
+import { ROBOT_MODELS, ROBOT_MODEL_STATE, REALISTIC_LOOK } from '../../../domain/robotModel.js'
 
 /**
  * ArmDeclarations — what is declared about the ARM itself, on the robot's own
@@ -136,13 +136,15 @@ export function ArmDeclarations({ robotId }) {
       <div data-testid="robot-appearance-status" style={{ fontSize: '10px', color: fellBack ? COLOR.cautionTone : COLOR.textSecondary, marginTop: '6px' }}>
         {loading
           ? 'appearance: loading the realistic mesh…'
-          : fellBack && declaredModel && !ROBOT_MODELS[declaredModel.id]?.realisticShape
-            ? `appearance: lightweight skeleton — ${declaredModel.label} has no realistic shape yet (ADR-179 D6)`
           : fellBack
             ? '⚠ appearance: lightweight skeleton — the realistic mesh could not be loaded'
             : declared === 'skeleton'
               ? 'appearance: lightweight skeleton (set from the console)'
-              : 'appearance: realistic mesh'}
+              // ADR-179 S4 (Q6): said here once, not in a toast — the look is
+              // a primitive approximation, and judges nothing.
+              : declaredModel && ROBOT_MODELS[declaredModel.id]?.realisticLook === REALISTIC_LOOK.PRIMITIVES
+                ? `appearance: realistic — ${declaredModel.label} built from primitive shapes (an approximation; the vendor meshes are not shipped)`
+                : 'appearance: realistic mesh'}
       </div>
     </Section>
   )

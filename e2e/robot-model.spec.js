@@ -16,7 +16,9 @@ import { test, expect } from '@playwright/test'
  * "the arm" would make one of the two disagree (原則 #31 — one robot cannot tell).
  *
  * What this cannot see: whether the UR20 LOOKS like a UR20 (only where its hand
- * stands), and the realistic look (UR20 has none until S4 — D6).
+ * stands and how long its drawn links are). The realistic look of the UR20 is
+ * a primitive build (S4 — D6): this file asks that it is drawn, on the same
+ * joints, without falling back; whether it looks UR-like is a screenshot.
  */
 
 const tcpState = (page) => page.evaluate(() => window.__easyExtrude.tcpState())
@@ -128,6 +130,33 @@ test('Add ▸ Robot lists both arms; picking UR20 draws a UR20 — upper arm 862
   }
   // The toast says which arm was added — the menu row was the only other place it was said.
   await expect(page.getByText(/\(UR5e \(6-axis\)\) added/)).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('in the realistic look, a UR20 is drawn from its primitive build on the same joints — no fallback, and the panel says it is an approximation (ADR-179 S4)', async ({ page }) => {
+  const errors = await boot(page)
+  // The boot declares the realistic look (ADR-149), so each added arm adopts it.
+  const appearance = () => page.evaluate(() => window.__easyExtrude.robotAppearance())
+  expect((await appearance()).declared).toBe('realistic')
+  await addRobot(page, 1, 'ur20')
+  await addRobot(page, 2, 'ur5e')
+  await expect.poll(async () => Object.values((await appearance()).drawn).sort().join(), { timeout: 30_000 })
+    .toBe('realistic,realistic')
+
+  // Same joints as the skeleton: the drawn links are the vendor's DH, and each
+  // drawn hand still stands where the scene composes its tcp.
+  const robots = await expectDrawnAgreesWithScene(page)
+  for (const r of robots) {
+    const dh = PUBLISHED_DH_MM[r.model]
+    const { upper, forearm } = drawnLinks(r.joints)
+    expect(Math.abs(upper - dh.a2), `${r.model} upper arm ${upper.toFixed(1)} mm`).toBeLessThan(TOL_MM)
+    expect(Math.abs(forearm - Math.hypot(dh.a3, dh.d4)), `${r.model} forearm ${forearm.toFixed(1)} mm`).toBeLessThan(TOL_MM)
+  }
+  // Nothing fell back: no failure toast, and the UR20's own panel says what it shows (Q6 — the panel, not a toast).
+  await expect(page.getByText(/Could not load the realistic robot mesh/)).toHaveCount(0)
+  await page.locator('[draggable="true"]').filter({ has: page.getByText('robot_base', { exact: true }) }).first().click()
+  await openRobotPanel(page)
+  await expect(page.getByTestId('robot-appearance-status')).toHaveText(/realistic — UR20 \(6-axis\) built from primitive shapes/)
   expect(errors).toEqual([])
 })
 
