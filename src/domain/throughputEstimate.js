@@ -242,6 +242,37 @@ export function swingAngleDeg(basePose, from, to) {
   return s === null ? null : Math.abs(s.sweepDeg)
 }
 
+/**
+ * The line past which the azimuth stops standing in for J1's swing (ADR-178 D3,
+ * the GSN's falsification line — owner 2026-12-11: past it the estimate says so).
+ */
+export const AZIMUTH_J1_TOLERANCE_DEG = 5
+
+/**
+ * How far the azimuth swing misses the arm's J1 swing (ADR-178 D3, S3b's test):
+ * with the flange pointing straight down the wrist centre stands over the point,
+ * and J1 sits off its azimuth by asin(d4 / r), so
+ *
+ *   e = | asin(d4 / r_from) − asin(d4 / r_to) |
+ *
+ * Pinned against the UR20 IK on a grid (≤ 0.05° — throughputEstimate.test.js).
+ * The estimate keeps reading the azimuth; this only measures what that costs.
+ *
+ * @param {number} d4  the arm's shoulder offset (DH d4), in the radii's unit
+ * @param {number} fromRadius  the `from` end's distance from the base's axis
+ * @param {number} toRadius    the `to` end's distance from the base's axis
+ * @returns {{deg: number, beyondTolerance: boolean}|{deg: null, insideOffset: true}|null}
+ *   null when the inputs are not lengths; `insideOffset` when an end is within
+ *   d4 of the axis (no straight-down wrist reaches it, so there is no J1 to
+ *   compare with — said, not silently skipped)
+ */
+export function azimuthJ1Error(d4, fromRadius, toRadius) {
+  if (![d4, fromRadius, toRadius].every(v => Number.isFinite(v) && v > 0)) return null
+  if (fromRadius <= d4 || toRadius <= d4) return Object.freeze({ deg: null, insideOffset: true })
+  const e = Math.abs(Math.asin(d4 / fromRadius) - Math.asin(d4 / toRadius)) * 180 / Math.PI
+  return Object.freeze({ deg: e, beyondTolerance: e > AZIMUTH_J1_TOLERANCE_DEG })
+}
+
 // ── Camera configuration (D5) ───────────────────────────────────────────────
 
 /**

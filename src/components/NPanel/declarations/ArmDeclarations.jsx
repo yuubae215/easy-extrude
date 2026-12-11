@@ -224,6 +224,11 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
                   {t.estimate.basis}
                 </div>
               )}
+              {t.estimate.caution && (
+                <div data-testid="robot-transfer-estimate-caution" style={{ color: COLOR.cautionTone }}>
+                  ⚠ {t.estimate.caution}
+                </div>
+              )}
             </div>
           )}
         </div>

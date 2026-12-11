@@ -127,3 +127,22 @@ test('palletizing template: 90° → about 200 cases/h; turning the pallet to 18
   const after = lineFor(turned)
   assert.match(after.text, /≈ 160–170 cases\/h \(estimated\).*swing 180°/)
 })
+
+// ── D3: the note under an estimate the azimuth may misread (owner 2026-12-11 — (b)) ──
+
+test('a caution only past the 5° line, only under an estimate', () => {
+  const est = estimateThroughput({
+    basePose: { position: { x: 0, y: 0, z: 0 } },
+    from: { x: 1000, y: 0, z: 0 }, to: { x: 0, y: 1000, z: 0 },
+    task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+  })
+  assert.equal(estimateLine(est).caution, null)
+  assert.equal(estimateLine(est, { azimuthError: { deg: 4.1, beyondTolerance: false } }).caution, null)
+  const past = estimateLine(est, { azimuthError: { deg: 11.9, beyondTolerance: true } })
+  assert.match(past.caution, /J1 turns about 12° more or less here.*beyond the 5°/)
+  assert.equal(past.tone, 'estimate')   // the number stays; the note qualifies it
+  assert.match(estimateLine(est, { azimuthError: { deg: null, insideOffset: true } }).caution, /J1 not checked/)
+  // A gap has no number to be off.
+  const gap = estimateLine({ kind: ESTIMATE_KIND.NOT_DECLARED, missing: ['to'] }, { azimuthError: { deg: 20, beyondTolerance: true } })
+  assert.equal(gap.caution, null)
+})

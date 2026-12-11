@@ -321,7 +321,7 @@ artifacts
 
                 goal AzimuthIsAcceptedForJ1
                 uuid ab670d55-9182-43aa-bebc-52e97dee67d5
-                summary "J1 の角度差を方位の差で代える近似を受け入れる"
+                summary "J1 の角度差を方位の差で代える近似を受け入れる — 5° を超える配置では見積に注記を添える (D3 の改訂 2026-12-11)"
                 labels from-D3, accepted-break
 
                     solution AzimuthErrorIsSmallForPalletizingTried
@@ -336,9 +336,18 @@ artifacts
                     artifacts
                     - "src/domain/throughputEstimate.test.js"
 
-                    assumption AzimuthErrorOutsideTheLineAwaitsTheOwner
-                    uuid ea96e2ac-8fe5-4f37-b917-5c9359c9731e
-                    summary "反証の後の扱いは当事者の判断待ち: 事前に書いた対処は「IK の J1 で計算する」(D3 を改める) だが、見積の入力を変えるのは設計判断なので S3b では行わなかった。選択肢は (a) D3 を J1 に改める / (b) 方位のまま、ずれの式が 5° を超える配置では見積に注記を添える / (c) 方位のまま受け入れる範囲を本文に書く 満期=GREP:docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md::D3 の改訂"
+                    solution AzimuthErrorIsSaidWhereItIsLarge
+                    uuid 5153e117-c8a8-4b1c-a8aa-cda757b51b40
+                    summary "D3 の改訂 (2026-12-11、当事者の選択 (b)): 角度は方位のまま、ずれ e = |asin(d4/r_from) − asin(d4/r_to)| が 5° を超える配置では見積の行に注記を添える (4 値と数は不変)。src/domain/throughputEstimate.test.js (azimuthJ1Error の式・5° の線・肩のずれより内側の端)、src/domain/transfer.test.js (見積の横の azimuthError — 等しい半径で 0、0.5/1 m で線の外、見積の無い搬送と d4 の無い腕は null)、src/view/ThroughputEstimateMath.test.js (注記は線の外で、数のある見積の下だけ)、e2e/robot-transfers.spec.js (テンプレのままは注記なし、パレットを同じ 90° で 2.2 m へ出すと約 6° の注記)"
+                    artifacts
+                    - "src/domain/throughputEstimate.test.js"
+                    - "src/domain/transfer.test.js"
+                    - "src/view/ThroughputEstimateMath.test.js"
+                    - "e2e/robot-transfers.spec.js"
+
+                    assumption AzimuthInsideTheLineIsBuriedInTheRows
+                    uuid bf76e1e8-7744-487c-9745-3a3f28d6e88b
+                    summary "反証されうる仮説 (開き直す形): 注記の出ない配置 (e ≤ 5°) では、方位で読んだ見積の外れは実測の行の幅に埋もれる。反証の形: 注記の出ない配置で測った処理能力が見積の幅の外。そのときは D3 を J1 で計算する形 (選択肢 (a)) に改める"
 
                 goal TwoPointLinearIsAccepted
                 uuid 16995c03-2d12-4bb4-ac3d-21e6de80f3f0

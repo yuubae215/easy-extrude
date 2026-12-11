@@ -12,6 +12,7 @@ import {
   THROUGHPUT_TASK, CAMERA_CONFIGURATION, CONDITION_UNKNOWN, ESTIMATE_KIND,
   MEASURED_THROUGHPUT_ROWS, SWING_ANGLE_TOLERANCE_DEG,
   assertMeasuredRows, swingAngleDeg, cameraConfigurationFor, estimateThroughput,
+  azimuthJ1Error, AZIMUTH_J1_TOLERANCE_DEG,
 } from './throughputEstimate.js'
 import { ROBOT_MODEL_ID } from './robotModel.js'
 import { resolveRobots, ROBOT_ROLE } from './robotFrames.js'
@@ -326,4 +327,14 @@ test('D6: the estimate imports only the robot catalog, the robot frames and the 
   // and it never names the measured-cycle-time Fact (ADR-053) in code
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
   assert.equal(/cycleTime/.test(code), false)
+})
+
+test('D3: azimuthJ1Error — the pinned model, the 5° line, and an end inside the shoulder offset', () => {
+  assert.equal(AZIMUTH_J1_TOLERANCE_DEG, 5)
+  assert.deepEqual({ ...azimuthJ1Error(0.201, 1, 1) }, { deg: 0, beyondTolerance: false })
+  const far = azimuthJ1Error(0.201, 0.5, 1.5)
+  assert.ok(far.beyondTolerance && Math.abs(far.deg - 16.0) < 0.1)
+  assert.deepEqual({ ...azimuthJ1Error(201, 150, 1000) }, { deg: null, insideOffset: true })   // any one length unit
+  assert.equal(azimuthJ1Error(0.201, 0, 1), null)
+  assert.equal(azimuthJ1Error(NaN, 1, 1), null)
 })

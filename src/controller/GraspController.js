@@ -456,14 +456,18 @@ export class GraspController {
       .filter(o => !(o instanceof MeasureLine) && !(o instanceof CoordinateFrame && isOriginFrame(o)))
       .filter(o => transferEndpointRefusal(o, robot, objects) === null)
       .map(o => ({ id: o.id, label: (typeof o.name === 'string' && o.name) ? o.name : o.id }))
-    const estimates = new Map(this._transferEstimates(robot, objects).map(e => [e.key, e.estimate]))
+    const estimates = new Map(this._transferEstimates(robot, objects).map(e => [e.key, e]))
     return {
       list: resolveTransfers(robot.baseFrame, objects).map(t => ({
         key: t.key, from: t.from, to: t.to, task: t.task, state: t.state,
         missing: [...t.missing], fromLabel: t.fromLabel, toLabel: t.toLabel,
         // ADR-178 S3a: the front's estimate, worded (never the cycleTime Fact,
         // never on the contract — D6). null only when the scene cannot be read.
-        estimate: estimates.has(t.key) ? estimateLine(estimates.get(t.key)) : null,
+        // …and, under it, whether the azimuth may misread this arm's J1 here
+        // (ADR-178 D3 — owner 2026-12-11 chose to say so, not to change the input).
+        estimate: estimates.has(t.key)
+          ? estimateLine(estimates.get(t.key).estimate, { azimuthError: estimates.get(t.key).azimuthError })
+          : null,
       })),
       endpoints,
     }
@@ -477,7 +481,11 @@ export class GraspController {
    */
   _transferEstimates(robot, objects) {
     const geo = this._swingGeometry(robot)
-    return geo ? transferEstimates(robot, objects, geo) : []
+    if (!geo) return []
+    // The arm's shoulder offset (DH d4, metres) from the kinematics its model
+    // declares — the measure of how far the azimuth misses J1 (ADR-178 D3).
+    const d4 = this._solverArmOf(robot)?.dh?.d4 ?? null
+    return transferEstimates(robot, objects, { ...geo, shoulderOffsetM: d4 })
   }
 
   /**
@@ -513,8 +521,10 @@ export class GraspController {
    *   - the roster (and with it the panel's estimate line) is re-read — the
    *     landing still re-reads too; the per-frame path adds the drag frames,
    *     and nothing heavier than the roster (no grasp search) runs on them;
-   *   - the arcs of the SELECTED robot (its base or tcp is the active object —
-   *     Q2) are redrawn.
+   *   - the arcs are redrawn: every transfer of the SELECTED robot (its base or
+   *     tcp is the active object — Q2), or, when the active object is a
+   *     transfer's end, only the transfers that end belongs to (owner
+   *     2026-12-11 — so dragging the pallet shows the swing it changes).
    * The arcs' presence rides the selection cue inside the view (Tier F).
    * Nothing here is cached beyond "what did the last frame look like" (原則 #24:
    * every frame re-derives from the scene, never from the last answer).
@@ -525,7 +535,8 @@ export class GraspController {
     if (!scene?.objects) return
     const all = [...scene.objects.values()]
     const robots = resolveRobots(all)
-    const active = robotForFrameId(robots, scene.activeId ?? null)
+    const activeId = scene.activeId ?? null
+    const active = robotForFrameId(robots, activeId)
     const parts = []
     const items = []
     for (const robot of robots) {
@@ -539,7 +550,10 @@ export class GraspController {
         )
         const key = `${robot.id}/${tr.key}`
         parts.push(`${key}:${swingArcSignature(pic)}`)
-        if (robot === active && pic) items.push({ key, pic })
+        // The selected robot's every transfer, or — with one of its ends
+        // selected — only the transfers that end belongs to (owner 2026-12-11).
+        const shown = robot === active || (activeId !== null && (tr.from === activeId || tr.to === activeId))
+        if (shown && pic) items.push({ key, pic })
       }
     }
     const sig = parts.join(';')

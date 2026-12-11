@@ -243,10 +243,34 @@ test('the swing arc shows while the robot is selected, and the arc and the estim
   await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)).toEqual(['swing 90°'])
   await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
 
-  // Deselect → the arc fades and is freed.
-  await page.keyboard.press('Escape')
-  await page.locator('#canvas-container canvas').click({ position: { x: 8, y: box.height - 8 } }).catch(() => {})
-  await selectByName(page, 'Pallet')
+  // Select something no transfer names → the arc fades and is freed.
+  await selectByName(page, 'Stacked box 1')
   await expect.poll(async () => (await arcs()).arcs).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('an end selected shows the swing of the transfers it belongs to; far apart radii add a J1 caution (ADR-178 D3 / S3b, owner 2026-12-11)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  const arcs = () => page.evaluate(() => window.__easyExtrude.swingArcState())
+
+  // The pallet is the transfer's `to` end: selecting it shows that transfer's arc.
+  await selectByName(page, 'Pallet')
+  await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)).toEqual(['swing 90°'])
+  // A stacked box belongs to no transfer → no arc.
+  await selectByName(page, 'Stacked box 1')
+  await expect.poll(async () => (await arcs()).arcs).toEqual([])
+
+  // As shipped (conveyor 1.0 m, pallet 0.9 m from the axis) the azimuth is within 5° of J1: no caution.
+  await selectRobot(page)
+  await expect(page.getByTestId('robot-transfer-estimate')).toContainText('≈ 200 cases/h (estimated)')
+  await expect(page.getByTestId('robot-transfer-estimate-caution')).toHaveCount(0)
+
+  // Same 90° swing, pallet pushed out to 2.2 m: J1 now turns ≈ 6° differently → the caution, number kept.
+  await selectByName(page, 'Pallet')
+  await typeLocation(page, 0, 2200)
+  await selectRobot(page)
+  await expect(page.getByTestId('robot-transfer-estimate')).toContainText('≈ 200 cases/h (estimated)')
+  await expect(page.getByTestId('robot-transfer-estimate-caution')).toContainText(/J1 turns about 6° more or less here/)
   expect(errors).toEqual([])
 })

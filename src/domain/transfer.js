@@ -43,7 +43,8 @@
  * @module domain/transfer
  */
 
-import { THROUGHPUT_TASK, estimateThroughput, cameraConfigurationFor } from './throughputEstimate.js'
+import { THROUGHPUT_TASK, ESTIMATE_KIND, estimateThroughput, cameraConfigurationFor, swingOf, azimuthJ1Error } from './throughputEstimate.js'
+import { mToMM } from './worldUnits.js'
 import { isRobotBaseFrame, isRobotTcpFrame } from './robotFrames.js'
 
 /** The task words a transfer may declare — the measured table's own vocabulary (one source). */
@@ -219,23 +220,34 @@ export function resolveTransfers(baseFrame, objects) {
  * @param {{
  *   basePose: {position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null},
  *   positionOf: (id: string) => ({x:number,y:number,z:number}|null),
- * }} geometry  world poses read off the scene (the caller owns the scene)
- * @returns {ReadonlyArray<Readonly<{key: string, estimate: object}>>}
+ *   shoulderOffsetM?: number|null,
+ * }} geometry  world poses read off the scene (the caller owns the scene);
+ *   `shoulderOffsetM` is the arm's DH d4 in metres, when its kinematics are known
+ * @returns {ReadonlyArray<Readonly<{key: string, estimate: object, azimuthError: object|null}>>}
+ *   `azimuthError` (ADR-178 D3, owner 2026-12-11 — (b)): how far the azimuth
+ *   swing the estimate read misses this arm's J1 swing (`azimuthJ1Error`), or
+ *   null when there is no estimate to qualify or no d4 to measure with. It sits
+ *   BESIDE the estimate — the four answers stay four.
  */
-export function transferEstimates(robot, objects, { basePose, positionOf }) {
+export function transferEstimates(robot, objects, { basePose, positionOf, shoulderOffsetM = null }) {
   const all = [...(objects ?? [])]
   const transfers = resolveTransfers(robot.baseFrame, all)
   if (transfers.length === 0) return Object.freeze([])
   const cameraConfiguration = cameraConfigurationFor(robot, all)
-  return Object.freeze(transfers.map(t => Object.freeze({
-    key: t.key,
-    estimate: estimateThroughput({
-      basePose,
-      from: t.missing.includes('from') ? null : positionOf(t.from),
-      to:   t.missing.includes('to') ? null : positionOf(t.to),
+  return Object.freeze(transfers.map(t => {
+    const from = t.missing.includes('from') ? null : positionOf(t.from)
+    const to   = t.missing.includes('to') ? null : positionOf(t.to)
+    const estimate = estimateThroughput({
+      basePose, from, to,
       task: t.task,
       robotModel: robot.baseFrame.robotModel ?? null,
       cameraConfiguration,
-    }),
-  })))
+    })
+    let azimuthError = null
+    if (estimate.kind === ESTIMATE_KIND.ESTIMATED && Number.isFinite(shoulderOffsetM) && from && to) {
+      const s = swingOf(basePose, from, to)
+      if (s) azimuthError = azimuthJ1Error(mToMM(shoulderOffsetM), s.fromRadius, s.toRadius)
+    }
+    return Object.freeze({ key: t.key, estimate, azimuthError })
+  }))
 }
