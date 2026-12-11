@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 /**
  * WHAT a robot moves, FROM where TO where — ADR-178 S2.
@@ -14,9 +16,13 @@ import { test, expect } from '@playwright/test'
  * add must see the first row; the second task change must see the first) —
  * an input that changes every time cannot tell a stale read from a fresh one.
  *
- * What this cannot see: the estimate itself on screen (S3), nor whether a
- * person tells the transfer from the Grasp Search apart (the panel's first line
- * says it; reading it is a person's act).
+ * S3a adds the estimate under each transfer: the shipped palletizing template
+ * is opened and its pallet moved by typed numbers TWICE (90° → 135° → 180°), the
+ * line read after each — a value that never changed would pass a single check.
+ *
+ * What this cannot see: whether a person tells the transfer from the Grasp
+ * Search apart (the panel's first line says it; reading it is a person's act),
+ * nor a dragged move (it lands on the same refresh; the unit lane drives it).
  */
 
 async function boot(page) {
@@ -126,5 +132,51 @@ test('a document\'s transfers are read back on the panel; an end nobody names st
   await expect(rows(page).nth(0).getByTestId('robot-transfer-task')).toHaveValue('palletize')
   await expect(rows(page).nth(1)).toHaveAttribute('data-transfer-state', 'broken')
   await expect(rows(page).nth(1)).toContainText('its to end is not in the scene')
+  expect(errors).toEqual([])
+})
+
+const PALLETIZING = JSON.parse(readFileSync(fileURLToPath(new URL('../examples/layout_palletizing.json', import.meta.url)), 'utf8'))
+
+/** Select an entity by its outliner row. */
+async function selectByName(page, name) {
+  await page.getByText('Scene Collection', { exact: true }).locator('../..').getByText(name, { exact: true }).click()
+}
+
+/** Type the selected Solid's world X and Y into its N panel. */
+async function typeLocation(page, x, y) {
+  const inputs = page.getByText('Location (World)', { exact: true }).locator('..').locator('input[type="number"]')
+  if (!(await inputs.first().isVisible())) await page.keyboard.press('n')
+  for (const [i, v] of [[0, x], [1, y]]) {
+    await inputs.nth(i).fill(String(v))
+    await inputs.nth(i).press('Enter')
+  }
+}
+
+test('the palletizing template shows its transfer\'s estimate, and moving the pallet moves it (ADR-178 S3a)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  const estimate = () => page.getByTestId('robot-transfer-estimate')
+
+  await selectRobot(page)
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page).nth(0)).toContainText('Infeed conveyor')
+  await expect(estimate()).toHaveAttribute('data-estimate-tone', 'estimate')
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+  await expect(estimate()).toContainText('swing 90°')
+  await expect(page.getByTestId('robot-transfer-estimate-basis')).toContainText('measured at 90°')
+
+  // Twice: 135° (between the rows) and then 180° (the far row).
+  await selectByName(page, 'Pallet')
+  await typeLocation(page, -636.4, 636.4)
+  await selectRobot(page)
+  await expect(estimate()).toContainText('≈ 178–184 cases/h (estimated)')
+  await expect(estimate()).toContainText('swing 135°')
+  await expect(page.getByTestId('robot-transfer-estimate-basis')).toContainText('interpolated between the rows measured at 90° and 180°')
+
+  await selectByName(page, 'Pallet')
+  await typeLocation(page, -900, 0)
+  await selectRobot(page)
+  await expect(estimate()).toContainText('≈ 160–170 cases/h (estimated)')
+  await expect(estimate()).toContainText('swing 180°')
   expect(errors).toEqual([])
 })

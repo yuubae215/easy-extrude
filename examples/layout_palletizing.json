@@ -2,7 +2,7 @@
   "version": "layout/1.1",
   "meta": {
     "name": "Palletizing cell",
-    "description": "A palletizing cell where a single-arm robot on a floor pedestal stacks boxes 2×2 onto an adjacent pallet."
+    "description": "A palletizing cell: a UR20 on a floor pedestal takes cases off an infeed conveyor and stacks them 2×2 on a pallet a quarter turn away. A hand camera on the wrist looks where the hand grasps. The robot declares the transfer (conveyor → pallet, palletize), so its panel shows the throughput estimate from the measured rows (ADR-178)."
   },
   "strategy": "manual",
   "entities": [
@@ -39,9 +39,12 @@
       "ref": "robot_base",
       "type": "CoordinateFrame",
       "name": "robot_base",
-      "description": "TF base of the palletizing robot. Bolted to the pedestal top (robot_mount).",
+      "description": "TF base of the palletizing robot (UR20). Bolted to the pedestal top (robot_mount). Declares what it moves: cases from the infeed conveyor to the pallet (ADR-178 S2).",
       "robotRole": "base",
-      "robotModel": "ur5e",
+      "robotModel": "ur20",
+      "transfers": [
+        { "from": "infeed_conveyor", "to": "pallet", "task": "palletize" }
+      ],
       "position": { "x": 0, "y": 0, "z": 700 }
     },
     {
@@ -55,6 +58,15 @@
       "position": { "x": 0, "y": 0, "z": 150 }
     },
     {
+      "ref": "hand_camera",
+      "type": "CoordinateFrame",
+      "name": "hand_camera",
+      "description": "Hand camera on the wrist (ADR-164 D3). A child of the tcp with no rotation, so its line of sight (optical +Z) points the way the hand approaches (tcp +Z): it sees what the hand is about to grasp. Offset 80 mm beside the tool and 120 mm back toward the flange, so the gripper is not in the middle of the image. Riding this robot's tcp makes the camera configuration 'hand' (ADR-178 D5).",
+      "parentRef": "robot_tcp",
+      "position": { "x": 0, "y": 80, "z": -120 },
+      "camera": { "fovHalfAngles": { "horizontal": 0.6, "vertical": 0.45 } }
+    },
+    {
       "ref": "pallet",
       "type": "Solid",
       "name": "Pallet",
@@ -62,6 +74,15 @@
       "ifcClass": "IfcElementComponent",
       "dimensions": { "x": 1100, "y": 900, "z": 140 },
       "position": { "x": 0, "y": 900, "z": 70 }
+    },
+    {
+      "ref": "infeed_conveyor",
+      "type": "Solid",
+      "name": "Infeed conveyor",
+      "description": "Brings cases in to the robot. A quarter turn (90°) from the pallet as seen from the robot base — the swing the measured rows start at.",
+      "ifcClass": "IfcTransportElement",
+      "dimensions": { "x": 800, "y": 500, "z": 750 },
+      "position": { "x": 1000, "y": 0, "z": 375 }
     },
     {
       "ref": "box_1",

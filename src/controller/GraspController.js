@@ -86,7 +86,8 @@ import { handOf, handMountGap, wireGripperFromHand, HAND_STATE } from '../domain
 import { createSetTcpHandCommand } from '../command/SetTcpHandCommand.js'
 import { createSetRobotModelCommand } from '../command/SetRobotModelCommand.js'
 import { createSetRobotTransfersCommand } from '../command/SetRobotTransfersCommand.js'
-import { resolveTransfers, transferEndpointRefusal } from '../domain/transfer.js'
+import { resolveTransfers, transferEndpointRefusal, transferEstimates } from '../domain/transfer.js'
+import { estimateLine } from '../view/ThroughputEstimateMath.js'
 import { isOriginFrame } from '../domain/originFrame.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { MeasureLine } from '../domain/MeasureLine.js'
@@ -443,13 +444,33 @@ export class GraspController {
       .filter(o => !(o instanceof MeasureLine) && !(o instanceof CoordinateFrame && isOriginFrame(o)))
       .filter(o => transferEndpointRefusal(o, robot, objects) === null)
       .map(o => ({ id: o.id, label: (typeof o.name === 'string' && o.name) ? o.name : o.id }))
+    const estimates = new Map(this._transferEstimates(robot, objects).map(e => [e.key, e.estimate]))
     return {
       list: resolveTransfers(robot.baseFrame, objects).map(t => ({
         key: t.key, from: t.from, to: t.to, task: t.task, state: t.state,
         missing: [...t.missing], fromLabel: t.fromLabel, toLabel: t.toLabel,
+        // ADR-178 S3a: the front's estimate, worded (never the cycleTime Fact,
+        // never on the contract — D6). null only when the scene cannot be read.
+        estimate: estimates.has(t.key) ? estimateLine(estimates.get(t.key)) : null,
       })),
       endpoints,
     }
+  }
+
+  /**
+   * Per-transfer estimates from the scene as it stands (ADR-178 S3a). Read at
+   * each roster refresh — which runs on a landed command, not on every drag
+   * frame (owner 2026-12-11 — Q2) — so nothing here is cached (原則 #24).
+   */
+  _transferEstimates(robot, objects) {
+    const service = this._ctrl._service
+    const pose = service?.worldPoseOf?.(robot.baseFrame.id) ?? null
+    if (!pose || !service?.entityWorldPosition) return []
+    const basePose = {
+      position:   { x: pose.position.x, y: pose.position.y, z: pose.position.z },
+      quaternion: { x: pose.quaternion.x, y: pose.quaternion.y, z: pose.quaternion.z, w: pose.quaternion.w },
+    }
+    return transferEstimates(robot, objects, { basePose, positionOf: (id) => service.entityWorldPosition(id) })
   }
 
   /**

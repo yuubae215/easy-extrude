@@ -1079,6 +1079,22 @@ export class SceneService extends EventEmitter {
   }
 
   /**
+   * The world position of any scene entity, mm — the public read of
+   * `_entityWorldCentroid` (ADR-178 S3a: where a transfer's end is). A frame
+   * goes through `worldPoseOf` so a cold cache is filled rather than read as
+   * absent; a Solid reads its primary `_position` (ADR-040); anything else
+   * averages its corners.
+   * @param {string} id
+   * @returns {{x: number, y: number, z: number}|null}  null when unknown or without geometry
+   */
+  entityWorldPosition(id) {
+    const obj = this._model.getObject(id)
+    if (!obj) return null
+    const p = obj instanceof CoordinateFrame ? this.worldPoseOf(id)?.position : this._entityWorldCentroid(id)
+    return p ? { x: p.x, y: p.y, z: p.z } : null
+  }
+
+  /**
    * Returns the world-space quaternion of a CoordinateFrame's parent.
    * For a Solid parent: Solid.bodyRotation.
    * For a CF parent: cache entry quaternion (world).

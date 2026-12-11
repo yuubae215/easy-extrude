@@ -63,16 +63,24 @@ artifacts
 
                 goal StageS3TheEstimateMovesWithTheLayout
                 uuid 37ea960e-a467-46b5-b94b-e2ddb25a051d
-                summary "段 S3 で、配置を動かすと見積と出所がその場で変わって見えることが分かる"
-                labels stage-s3, support-exploring
+                summary "段 S3a で、配置を動かすと見積と出所がパネルの搬送の行でその場で変わって見えることが分かる"
+                labels stage-s3
 
-                    context CostS3TheEstimateMovesWithTheLayout
+                    solution CostS3TheEstimateMovesWithTheLayout
                     uuid 38f2ec22-9be4-4cd3-a0c8-19a48105880d
-                    summary "工数: 見積 1 commit (表示 1 か所 + 表示の純粋関数のテスト) / 実績 未着手"
+                    summary "工数: 見積 1 commit (表示 1 か所 + 表示の純粋関数のテスト) / 実績 2026-12-11 の 1 commit — 俯瞰で S3a (パネルの行) と S3b (3D の弧) に分け、S3a にテンプレの書き直し (UR20・手のカメラ・90° 先のコンベヤ・搬送の宣言) が入った"
 
-                    assumption PlanS3TheEstimateMovesWithTheLayout
-                    uuid 776aed23-1de4-49aa-b1c1-abaada889a73
-                    summary "証拠予定: S3 の画面確認: パレタイズのテンプレでパレットを 90° から 180° へ回し、見積が約 200 から 160〜170 ケース/時へ動く 満期=PATH:src/view/ThroughputEstimateMath.test.js"
+                    solution EvidenceS3a
+                    uuid 938fc43c-e87d-4972-ab75-793c285e8c77
+                    summary "src/view/ThroughputEstimateMath.test.js 10 件 (4 値すべての文・知らない値で throw・合わない条件の名指し・テンプレで 90° の約 200 から 180° の 160〜170)、src/controller/GraspController.test.js 2 件 (搬送の行の見積と、読み直しで変わること・合う行の無い理由)、e2e/robot-transfers.spec.js 1 件 (テンプレを開いて約 200、パレットを数値入力で 135° の 178〜184、180° の 160〜170)"
+                    artifacts
+                    - "src/view/ThroughputEstimateMath.test.js"
+                    - "src/controller/GraspController.test.js"
+                    - "e2e/robot-transfers.spec.js"
+
+                    assumption PlanS3bTheSwingArcIsDrawn
+                    uuid b7125a1a-5430-4aa9-96c0-1a15e9d6693e
+                    summary "証拠予定: 段 S3b で、選んだ搬送の旋回の弧を 3D に描き、パネルの見積と同じ角度を指すことを確かめる (演出の段を実装前に宣言する — 原則 #30) 満期=GREP:docs/adr/README.md::S3b 実装済み"
 
         goal TheDesignMirrorsGeneralForms
         uuid 9f201d2a-6675-4e02-8e49-5514d51375b4
@@ -264,7 +272,7 @@ artifacts
 
                             solution D3MachineEvidence
                             uuid 1e3ff7d8-2647-4b0e-8f22-9ea1b26b981d
-                            summary "単体テスト: パレタイズのテンプレ (examples/layout_palletizing.json) の 4 箱と、90° 先の取る所 (半径 0.9 m) で、方位差と UR20 の IK の J1 差を比べる — 最大 2.8° (2026-12-10)"
+                            summary "単体テスト: パレタイズのテンプレ (examples/layout_palletizing.json) の 4 箱と、90° 先の供給コンベヤの天面 (半径 1.0 m) で、方位差と UR20 の IK の J1 差を比べる — 最大 4.1° (2026-12-11。テンプレにコンベヤを置く前は仮の点 0.9 m で 2.8°)"
                             artifacts
                             - "src/domain/throughputEstimate.test.js"
 
@@ -321,7 +329,7 @@ artifacts
 
                     assumption AzimuthErrorReopensWhenRadiiDiffer
                     uuid 566d5d07-31bc-4194-b860-e50cfc833902
-                    summary "反証されうる仮説 (残る形): 取る所と置く所の半径が大きく違う配置でも、方位差と J1 差のずれは 5° 以内。反証の形: 表示 (S3) で動かした配置で 5° を超える例。そのときは IK の J1 で計算する 満期=PATH:src/view/ThroughputEstimateMath.test.js"
+                    summary "反証されうる仮説 (残る形): 取る所と置く所の半径が大きく違う配置でも、方位差と J1 差のずれは 5° 以内。反証の形: 動かした配置で 5° を超える例。そのときは IK の J1 で計算する。S3a (パネルの行) は方位の差だけを出し J1 と並べないので、この仮説を問えない — 旋回の弧を腕と並べて描く S3b へ満期を移した (2026-12-11) 満期=GREP:docs/adr/README.md::S3b 実装済み"
 
                 goal TwoPointLinearIsAccepted
                 uuid 16995c03-2d12-4bb4-ac3d-21e6de80f3f0

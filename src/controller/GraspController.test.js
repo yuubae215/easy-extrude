@@ -996,6 +996,45 @@ test('a document-known robot declares its transfers on the document (ADR-178 S2)
   assert.deepEqual(seen, [['f_base', [{ from: 'conv', to: 'pal' }]]])
 })
 
+// ── ADR-178 S3a: each transfer carries its throughput estimate, worded ──────
+
+/** Place `conv` / `pal` at the given base-frame azimuths, 1 m out, and give the robot a UR20. */
+function placeAround(ctrl, convDeg, palDeg) {
+  const base = ctrl._service.worldPoseOf('f_base').position
+  const at = (deg) => ({ x: base.x + Math.cos(deg * Math.PI / 180) * 1000, y: base.y + Math.sin(deg * Math.PI / 180) * 1000, z: 0 })
+  const where = { conv: at(convDeg), pal: at(palDeg) }
+  ctrl._service.entityWorldPosition = (id) => where[id] ?? null
+  ctrl._scene.objects.get('f_base').robotModel = 'ur20'
+  ctrl._scene.objects.get('f_base').transfers = [{ from: 'conv', to: 'pal', task: 'palletize' }]
+}
+
+test('a transfer row carries its estimate — and a re-read after a move gives the new one (ADR-178 S3a)', () => {
+  const { gc, ctrl, store } = setup({})
+  withPlaces(ctrl)                    // 'cam' rides the tcp → hand camera
+  placeAround(ctrl, 0, 90)
+  gc.refreshRobots()
+  let [t] = store.getState().context.robots.list[0].transfers.list
+  assert.equal(t.estimate.tone, 'estimate')
+  assert.match(t.estimate.text, /≈ 200 cases\/h \(estimated\).*swing 90°/)
+  assert.match(t.estimate.basis, /^measured at 90°/)
+
+  placeAround(ctrl, 0, 180)           // what a landed move of the pallet does
+  gc.refreshRobots()
+  ;[t] = store.getState().context.robots.list[0].transfers.list
+  assert.match(t.estimate.text, /≈ 160–170 cases\/h \(estimated\).*swing 180°/)
+})
+
+test('a transfer whose conditions have no measured row says which one (ADR-178 S3a)', () => {
+  const { gc, ctrl, store } = setup({})
+  withPlaces(ctrl)
+  placeAround(ctrl, 0, 90)
+  ctrl._scene.objects.get('f_base').robotModel = 'ur5e'
+  gc.refreshRobots()
+  const [t] = store.getState().context.robots.list[0].transfers.list
+  assert.equal(t.estimate.tone, 'gap')
+  assert.match(t.estimate.text, /robot model UR5e \(6-axis\) \(rows exist for: UR20 \(6-axis\)\)/)
+})
+
 // ── ADR-179 S2: which arm is a property of each robot ───────────────────────
 
 test('機種が宣言されていないロボットは探索を止め、理由を言う — UR5e として解かない (ADR-179 D2)', async () => {

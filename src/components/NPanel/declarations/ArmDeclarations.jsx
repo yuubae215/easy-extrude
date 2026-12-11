@@ -165,6 +165,10 @@ const small = { fontSize: '10px', color: COLOR.textSecondary }
  * The ends are chosen from the scene's placed things (the roster's
  * `endpoints` — robot frames and what rides this robot are not offered).
  *
+ * Under each whole transfer, its throughput estimate (ADR-178 S3a) — the
+ * roster's worded `estimate` (`view/ThroughputEstimateMath`), shown as given:
+ * the panel computes nothing. A broken transfer shows its warning instead.
+ *
  * The first line says what this is FOR and what it is not: the throughput
  * estimate reads these; whether the robot can grasp the thing is the Grasp
  * Search's judgement (owner 2026-12-10 — the two read alike on screen).
@@ -207,6 +211,19 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
           {t.state === TRANSFER_STATE.BROKEN && (
             <div style={{ width: '100%', color: COLOR.cautionTone }}>
               ⚠ its {t.missing.join(' and ')} end is not in the scene — deleted or renamed
+            </div>
+          )}
+          {t.state === TRANSFER_STATE.OK && t.estimate && (
+            <div data-testid="robot-transfer-estimate" data-estimate-tone={t.estimate.tone}
+              title={t.estimate.basis ?? undefined}
+              style={{ width: '100%', paddingLeft: '8px',
+                color: t.estimate.tone === 'estimate' ? COLOR.textPrimary : COLOR.textSecondary }}>
+              {t.estimate.text}
+              {t.estimate.basis && (
+                <div data-testid="robot-transfer-estimate-basis" style={{ color: COLOR.textSecondary }}>
+                  {t.estimate.basis}
+                </div>
+              )}
             </div>
           )}
         </div>

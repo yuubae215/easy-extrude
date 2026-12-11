@@ -73,8 +73,9 @@ test('D3 machine: on the palletizing template the azimuth swing is within 5° of
   // offset d4 shifts J1 off the azimuth by acos(d4 / r), so the swing error is
   // the DIFFERENCE of that shift between the pick radius and the place radius.
   // The template (examples/layout_palletizing.json) stands the base at
-  // (0, 0, 700) mm and stacks four boxes at radii 0.74–1.13 m; the pick is a
-  // conveyor a quarter-turn away at 0.9 m. Falsified at > 5°.
+  // (0, 0, 700) mm and stacks four boxes at radii 0.74–1.13 m; the pick is its
+  // infeed conveyor's top, a quarter-turn away at 1.0 m (ADR-178 S3a — it was
+  // an assumed point at 0.9 m before the template had a conveyor). Falsified at > 5°.
   const urdf = readFileSync(fileURLToPath(new URL('../../public/robot/skeleton_ur20.urdf', import.meta.url)), 'utf8')
   const dh = kinematicsDeclarationFromUrdf(urdf).dh
   const layout = JSON.parse(readFileSync(fileURLToPath(new URL('../../examples/layout_palletizing.json', import.meta.url)), 'utf8'))
@@ -83,7 +84,8 @@ test('D3 machine: on the palletizing template the azimuth swing is within 5° of
   assert.equal(boxes.length, 4)
 
   const base = { position: baseAt, quaternion: null }
-  const pick = { x: baseAt.x + 900, y: baseAt.y, z: 300 }
+  const conveyor = layout.entities.find(e => e.ref === 'infeed_conveyor')
+  const pick = { x: conveyor.position.x, y: conveyor.position.y, z: conveyor.position.z + conveyor.dimensions.z / 2 }
   // Flange pointing straight down (approach −Z), in metres, in the base frame.
   const j1 = (p) => {
     const x = (p.x - baseAt.x) / 1000, y = (p.y - baseAt.y) / 1000, z = (p.z - baseAt.z) / 1000 + 0.3
