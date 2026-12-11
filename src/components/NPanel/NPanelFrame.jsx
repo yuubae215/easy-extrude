@@ -6,6 +6,7 @@ import { ROBOT_ROLE } from '../../domain/robotFrames.js'
 import { HandDeclarations } from './declarations/HandDeclarations.jsx'
 import { ArmDeclarations } from './declarations/ArmDeclarations.jsx'
 import { CameraDeclarations } from './declarations/CameraDeclarations.jsx'
+import { parentSelectOptions } from './parentSelectOptions.js'
 
 export function NPanelFrame({ data }) {
   const {
@@ -128,8 +129,8 @@ function ParentSection({ parentOptions, currentParentId, onParentChange }) {
           cursor: 'pointer',
         }}
       >
-        {parentOptions.map(opt => (
-          <option key={opt.id} value={opt.id}>{opt.name}</option>
+        {parentSelectOptions(parentOptions, currentParentId).map(opt => (
+          <option key={opt.value} value={opt.value} disabled={opt.disabled}>{opt.label}</option>
         ))}
       </select>
     </div>

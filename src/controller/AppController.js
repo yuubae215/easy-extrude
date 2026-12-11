@@ -43,6 +43,8 @@ import { createRenameCommand }        from '../command/RenameCommand.js'
 import { createSetIfcClassCommand }   from '../command/SetIfcClassCommand.js'
 import { createSetPlaceTypeCommand }  from '../command/SetPlaceTypeCommand.js'  // N-panel place type change (post-hoc push)
 import { createReparentFrameCommand } from '../command/ReparentFrameCommand.js'
+import { createMoveCommand }          from '../command/MoveCommand.js'         // N-panel typed position (post-hoc push)
+import { createFrameRotateCommand }   from '../command/FrameRotateCommand.js'  // N-panel typed frame rotation (post-hoc push)
 import { downloadSceneJson }          from '../service/SceneExporter.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
@@ -928,13 +930,17 @@ export class AppController {
       if (!(frame instanceof CoordinateFrame) || isOriginFrame(frame)) return
       const mountBlocked = toolMountEditBlockedReason(frame)
       if (mountBlocked) { this._uiView.showToast(mountBlocked, { type: 'warn' }); this._updateNPanel(); return }
+      const start = frame.translation.clone()
       // translation is already in parent-local space (ROS TF) — set directly
       frame.translation[axis] = val
       this._service.invalidateWorldPose(frame.id)
       const newWorldPos = this._service.worldPoseOf(frame.id)?.position
       if (newWorldPos) frame.meshView.updatePosition(newWorldPos)
-      // Typed numbers land on no command, so re-read the estimates here (ADR-178 S3a).
-      this._graspCtrl?.refreshRobots()
+      if (frame.translation.equals(start)) return   // blur without an edit — nothing to record
+      this._recordTypedEdit(frame, 'Move', () => createMoveCommand('Move',
+        new Map([[frame.id, [start]]]),
+        new Map([[frame.id, [frame.translation.clone()]]]),
+        this._scene, this._service))
     })
     uiView.onFrameRotationChange((axis, val) => {
       const frame = this._activeObj
@@ -942,6 +948,7 @@ export class AppController {
       const mountBlocked = toolMountEditBlockedReason(frame)
       if (mountBlocked) { this._uiView.showToast(mountBlocked, { type: 'warn' }); this._updateNPanel(); return }
       if (this._rotateHandler.isFastenedRotationBlocked(frame)) return
+      const startQuat = frame.rotation.clone()
       // rotation is already in parent-local space (ROS TF) — edit directly
       const localEuler = new THREE.Euler().setFromQuaternion(frame.rotation, 'ZYX')
       localEuler[axis] = THREE.MathUtils.degToRad(val)
@@ -949,8 +956,9 @@ export class AppController {
       const parentWorldQuat = this._service._getParentWorldQuat(frame)
       frame.meshView.updateRotation(parentWorldQuat.clone().multiply(frame.rotation))
       this._service.invalidateWorldPose(frame.id)
-      // A base turned by typed numbers turns every swing (ADR-178 S3a).
-      this._graspCtrl?.refreshRobots()
+      if (frame.rotation.equals(startQuat)) return
+      this._recordTypedEdit(frame, 'Rotate Frame', () => createFrameRotateCommand(
+        frame, startQuat, frame.rotation.clone(), this._service, () => this._updateNPanel()))
     })
     uiView.onLocationChange((axis, val) => {
       const obj = this._activeObj
@@ -976,8 +984,11 @@ export class AppController {
       const { refused } = this._service.applyPreviewTranslation(startCorners, startPositions, delta)
       if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel() }
       if (this._objSelected) obj.meshView.updateBoxHelper()
-      // Typed numbers land on no command, so re-read the estimates here (ADR-178 S3a).
-      this._graspCtrl?.refreshRobots()
+      const endCorners = new Map([[obj.id, _grabHandlesOf(obj).map(c => c.clone())]])
+      const unchanged = endCorners.get(obj.id).every((c, i) => c.equals(startCorners.get(obj.id)[i]))
+      if (unchanged) return
+      this._recordTypedEdit(obj, 'Move', () =>
+        createMoveCommand('Move', startCorners, endCorners, this._scene, this._service))
     })
 
     // ── Mobile drawer coordination ─────────────────────────────────────────
@@ -1581,6 +1592,30 @@ export class AppController {
    * @type {boolean}
    */
   get _objSelected() { return this._selMgr.count > 0 }
+
+  /**
+   * Records a value typed into the N panel as ONE committed operation — the
+   * same split the grab / rotate confirm use (ADR-129 D1): an entity the
+   * document owns writes its pose to the document (the doc-edit is the undo
+   * record); any other entity pushes the command `makeCommand` builds, already
+   * applied (post-hoc push). Either way the edit lands on the CommandStack, so
+   * Ctrl+Z reverts it and the landing re-reads what depends on placement (the
+   * throughput estimates — ADR-178 S3a). Before this, typed numbers landed on
+   * nothing: no undo, and every dependant needed its own re-read call here.
+   *
+   * @param {object} obj           the entity the typed value moved / turned
+   * @param {string} label         undo label for a declared entity
+   * @param {() => {label: string, execute(): void, undo(): void}} makeCommand
+   */
+  _recordTypedEdit(obj, label, makeCommand) {
+    const declared = this._ctxCtrl?.declarablePoseIds?.([obj.id]) ?? new Set()
+    if (declared.size > 0) {
+      this._ctxCtrl.recordConfirmedPoses(declared, label)
+      return
+    }
+    this._commandStack.push(makeCommand())
+    this._refreshUndoRedoState()
+  }
 
   /** Returns the grab-handle array for the active object.
    *  Geometry → world-space corners; CoordinateFrame → localOffset. */

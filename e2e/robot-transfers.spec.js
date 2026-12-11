@@ -180,3 +180,32 @@ test('the palletizing template shows its transfer\'s estimate, and moving the pa
   await expect(estimate()).toContainText('swing 180°')
   expect(errors).toEqual([])
 })
+
+test('a typed position is one undo step, and undo moves the estimate back (ADR-178 S3a leftover)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  const estimate = () => page.getByTestId('robot-transfer-estimate')
+
+  await selectByName(page, 'Pallet')
+  await typeLocation(page, -900, 0)            // two fields → two committed edits
+  await selectRobot(page)
+  await expect(estimate()).toContainText('swing 180°')
+
+  // Before: typed numbers landed on no command, so Ctrl+Z skipped them.
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('Control+z')
+  await selectRobot(page)
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+  await expect(estimate()).toContainText('swing 90°')
+  expect(errors).toEqual([])
+})
+
+test('a robot base with no parent says so — not the first object in the list (N panel Parent)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  await selectRobot(page)
+  const parent = page.getByText('Parent', { exact: true }).locator('..').locator('select')
+  await expect(parent).toBeVisible()
+  await expect(parent.locator('option:checked')).toHaveText('— none (world) —')
+  expect(errors).toEqual([])
+})
