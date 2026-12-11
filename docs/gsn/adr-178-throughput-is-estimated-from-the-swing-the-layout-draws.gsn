@@ -235,7 +235,7 @@ artifacts
 
                         goal D7FourClosedAnswers
                         uuid 25415e68-91a1-4fa1-8716-e17f4d24ac3c
-                        summary "見積の答えは estimated・outsideMeasuredRange・noMatchingRow・notDeclared の 4 値"
+                        summary "見積の答えは estimated・outsideMeasuredRange・noMatchingRow・notDeclared (端が無い) の 4 値"
                         labels decision-D7
 
                             context D7FourClosedAnswersForm
@@ -244,7 +244,7 @@ artifacts
 
                             justification D7FourClosedAnswersRejected
                             uuid 67b1b45f-a838-467b-ab17-117b13ce9319
-                            summary "却下: 数が無いときに null を返す — 範囲外と宣言欠けと条件違いが同じ顔になる"
+                            summary "却下: 数が無いときに null を返す — 範囲外と端の欠けと条件違いが同じ顔になる"
 
                             solution D7FourClosedAnswersEvidence
                             uuid 555f8a2a-3f2d-49cc-9a10-dd401efff0af
