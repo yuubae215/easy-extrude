@@ -66,7 +66,7 @@ import {
 import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
-  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityRobotModel, setEntityCamera, setEntityMassDeclaration,
+  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityCamera, setEntityMassDeclaration,
   adoptSceneEntities, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { planSceneAdoption, adoptionRefusalMessage, adoptionToast } from '../domain/sceneAdoption.js'
@@ -808,6 +808,37 @@ export class ContextController {
     const beforeDoc = this._ctxService.getDoc()
     const afterDoc  = setEntityRobotModel(beforeDoc, ref, modelId)
     return this._runDocEdit(beforeDoc, afterDoc, modelId == null ? 'Clear robot model' : 'Set robot model', 'Could not save the robot model')
+  }
+
+  /**
+   * Declare a document-known robot's transfers on the DOCUMENT (ADR-178 S2) —
+   * one undoable doc-edit. Ends arrive as scene ids and are written as layout
+   * refs; an end the document does not know cannot be named there, so it is
+   * refused with the reason (thrown — the caller says it). Returns `null` when
+   * the document does not know this base (the caller then writes the scene and
+   * owns that undo record — the same split as `declareRobotModel`).
+   *
+   * @param {string} frameId  scene id of the robot base
+   * @param {Array<{from: string, to: string, task?: string|null}>} transfers  ends are scene ids
+   * @returns {Promise|null}
+   */
+  declareRobotTransfers(frameId, transfers) {
+    if (!this._ctxService.loaded) return null
+    const ref = this._ctxService.refForSceneId(frameId)
+    if (!ref) return null
+    const toRef = (id) => {
+      const r = this._ctxService.refForSceneId(id)
+      if (r) return r
+      // an end already broken in the document keeps its ref as written
+      const kept = (this._ctxService.getDoc()?.specification?.layout?.entities ?? [])
+        .find(e => e?.ref === ref)?.transfers?.flatMap(t => [t.from, t.to]).includes(id)
+      if (kept) return id
+      throw new Error(`transfers: that end is not in the document — only things the document knows can be named`)
+    }
+    const asRefs = (transfers ?? []).map(t => ({ ...t, from: toRef(t.from), to: toRef(t.to) }))
+    const beforeDoc = this._ctxService.getDoc()
+    const afterDoc  = setEntityTransfers(beforeDoc, ref, asRefs)
+    return this._runDocEdit(beforeDoc, afterDoc, 'Set transfers', 'Could not save the transfers')
   }
 
   /**

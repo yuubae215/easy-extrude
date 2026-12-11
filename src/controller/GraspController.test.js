@@ -923,7 +923,116 @@ test('refreshRobots publishes the roster as a labelled read-model', () => {
     id: 'f_base', label: 'robot_base', hasTcp: true, tcpId: 'f_tcp',
     // WHICH ARM, per row (ADR-179 D4). No arms injected here, so no envelope.
     model: { state: 'declared', id: 'ur5e', label: 'UR5e (6-axis)', reach: null },
+    // WHAT it moves, from where to where, per row (ADR-178 S2) — none declared,
+    // and nothing but the robot's own frames in this scene to offer as an end.
+    transfers: { list: [], endpoints: [] },
   }])
+})
+
+// ── ADR-178 S2: what a robot moves, from where to where ─────────────────────
+
+function withPlaces(ctrl) {
+  ctrl._scene.objects.set('conv', { id: 'conv', name: 'conveyor', parentId: null })
+  ctrl._scene.objects.set('pal', { id: 'pal', name: 'pallet', parentId: null })
+  ctrl._scene.objects.set('cam', { id: 'cam', name: 'wrist cam', parentId: 'f_tcp', camera: {} })
+}
+
+test('搬送の候補は置かれた物だけ — ロボットの座標系と、ロボットと一緒に動く物は出さない (ADR-178 S2)', () => {
+  const { gc, ctrl, store } = setup({})
+  withPlaces(ctrl)
+  gc.refreshRobots()
+  const row = store.getState().context.robots.list[0]
+  assert.deepEqual(row.transfers.endpoints.map(e => e.id).sort(), ['conv', 'pal'])
+})
+
+test('scene-only robot: transfers are written through the scene writer as ONE undoable command (ADR-178 S2)', () => {
+  const { gc, ctrl, store } = setup({})
+  withPlaces(ctrl)
+  const calls = []
+  ctrl._service.setRobotTransfers = (id, list) => {
+    calls.push([id, list])
+    ctrl._scene.objects.get(id).transfers = list && list.length ? list.map(t => ({ ...t })) : null
+    return true
+  }
+  ctrl._commandStack = { pushed: [], push(c) { this.pushed.push(c) } }
+  assert.equal(gc.setRobotTransfers('f_base', [{ from: 'conv', to: 'pal', task: 'palletize' }]), true)
+  assert.equal(ctrl._commandStack.pushed.length, 1)
+  const row = store.getState().context.robots.list[0]
+  assert.deepEqual(row.transfers.list.map(t => [t.key, t.state, t.task, t.fromLabel, t.toLabel]),
+    [['conv→pal', 'ok', 'palletize', 'conveyor', 'pallet']])
+  ctrl._commandStack.pushed[0].undo()
+  assert.deepEqual(calls.at(-1), ['f_base', null])
+})
+
+test('an end that rides the robot is refused and said — nothing is written (ADR-178 S2)', () => {
+  const { gc, ctrl } = setup({})
+  withPlaces(ctrl)
+  let wrote = false
+  ctrl._service.setRobotTransfers = () => { wrote = true; return true }
+  assert.equal(gc.setRobotTransfers('f_base', [{ from: 'cam', to: 'pal' }]), false)
+  assert.equal(wrote, false)
+  assert.match(ctrl._uiView.toasts.at(-1).msg, /moves with this robot/)
+})
+
+test('a deleted end keeps its transfer as a broken row that says which end (ADR-178 S2)', () => {
+  const { gc, ctrl, store } = setup({})
+  withPlaces(ctrl)
+  ctrl._scene.objects.get('f_base').transfers = [{ from: 'conv', to: 'pal' }]
+  ctrl._scene.objects.delete('pal')
+  gc.refreshRobots()
+  const [t] = store.getState().context.robots.list[0].transfers.list
+  assert.equal(t.state, 'broken')
+  assert.deepEqual(t.missing, ['to'])
+  assert.equal(t.toLabel, 'pal')
+})
+
+test('a document-known robot declares its transfers on the document (ADR-178 S2)', () => {
+  const { gc, ctrl } = setup({})
+  withPlaces(ctrl)
+  const seen = []
+  ctrl._ctxCtrl.declareRobotTransfers = (id, list) => { seen.push([id, list]); return Promise.resolve() }
+  ctrl._service.setRobotTransfers = () => { throw new Error('the scene writer must not run for a document-known robot') }
+  assert.equal(gc.setRobotTransfers('f_base', [{ from: 'conv', to: 'pal' }]), true)
+  assert.deepEqual(seen, [['f_base', [{ from: 'conv', to: 'pal' }]]])
+})
+
+// ── ADR-178 S3a: each transfer carries its throughput estimate, worded ──────
+
+/** Place `conv` / `pal` at the given base-frame azimuths, 1 m out, and give the robot a UR20. */
+function placeAround(ctrl, convDeg, palDeg) {
+  const base = ctrl._service.worldPoseOf('f_base').position
+  const at = (deg) => ({ x: base.x + Math.cos(deg * Math.PI / 180) * 1000, y: base.y + Math.sin(deg * Math.PI / 180) * 1000, z: 0 })
+  const where = { conv: at(convDeg), pal: at(palDeg) }
+  ctrl._service.entityWorldPosition = (id) => where[id] ?? null
+  ctrl._scene.objects.get('f_base').robotModel = 'ur20'
+  ctrl._scene.objects.get('f_base').transfers = [{ from: 'conv', to: 'pal', task: 'palletize' }]
+}
+
+test('a transfer row carries its estimate — and a re-read after a move gives the new one (ADR-178 S3a)', () => {
+  const { gc, ctrl, store } = setup({})
+  withPlaces(ctrl)                    // 'cam' rides the tcp → hand camera
+  placeAround(ctrl, 0, 90)
+  gc.refreshRobots()
+  let [t] = store.getState().context.robots.list[0].transfers.list
+  assert.equal(t.estimate.tone, 'estimate')
+  assert.match(t.estimate.text, /≈ 200 cases\/h \(estimated\).*swing 90°/)
+  assert.match(t.estimate.basis, /^measured at 90°/)
+
+  placeAround(ctrl, 0, 180)           // what a landed move of the pallet does
+  gc.refreshRobots()
+  ;[t] = store.getState().context.robots.list[0].transfers.list
+  assert.match(t.estimate.text, /≈ 160–170 cases\/h \(estimated\).*swing 180°/)
+})
+
+test('a transfer whose conditions have no measured row says which one (ADR-178 S3a)', () => {
+  const { gc, ctrl, store } = setup({})
+  withPlaces(ctrl)
+  placeAround(ctrl, 0, 90)
+  ctrl._scene.objects.get('f_base').robotModel = 'ur5e'
+  gc.refreshRobots()
+  const [t] = store.getState().context.robots.list[0].transfers.list
+  assert.equal(t.estimate.tone, 'gap')
+  assert.match(t.estimate.text, /robot model UR5e \(6-axis\) \(rows exist for: UR20 \(6-axis\)\)/)
 })
 
 // ── ADR-179 S2: which arm is a property of each robot ───────────────────────

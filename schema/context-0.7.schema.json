@@ -1239,6 +1239,37 @@
             "ur20"
           ]
         },
+        "transfers": {
+          "description": "ADR-178 S2: WHAT this robot moves, FROM where TO where. Mirrors layout-1.1 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Layout ref of the entity the robot picks at."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Layout ref of the entity the robot puts to. Differs from `from`."
+              },
+              "task": {
+                "enum": [
+                  "palletize",
+                  "depalletize"
+                ],
+                "description": "ADR-178 S2: what this transfer does — the measured table's task words (`src/domain/transfer.js` TRANSFER_TASKS). Per transfer: one arm may depalletize one line and palletize another. Absent = UNDECLARED (never defaulted): the estimate finds no matching row and says so."
+              }
+            }
+          }
+        },
         "graspFeature": {
           "description": "Declares HOW a Solid should be grasped (ADR-119 D2 / ADR-128 / ADR-152 D1). Mirrors layout-1.1 `entity.graspFeature` — changed in the SAME change, because ADR-117 already paid for letting this schema lag behind its layout twin. A closed kind-discriminated union; absence means the front derives the faces from the declared hand (ADR-118) and says so, which is a different state from an explicit `anywhere`. `faces` is the legacy face list, read and migrated to specs, never written. ADR-164 D4: the declaration IS the grasp RELATION (object × hand), and `kind` is only its WHERE — so `kind` is OPTIONAL. A relation that says only which hand (`tcp`) or how it lifts (`lift`) has said nothing about where: it is grasped exactly as with no graspFeature (faces derived from the hand) and the panel says so. At least one field — an empty object says nothing.",
           "type": "object",

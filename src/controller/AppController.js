@@ -375,6 +375,12 @@ export class AppController {
       this._invalidateRobotRoster()
       this._updateNPanel()
     })
+    // ADR-178 S2: what a robot moves, from where to where, changed — the arm's
+    // panel re-reads its transfers from the roster (the event owns the refresh).
+    this._service.on('robotTransfersChanged', () => {
+      this._graspCtrl?.refreshRobots()
+      this._updateNPanel()
+    })
     this._service.on('tcpHandChanged', () => {
       this._graspCtrl?.refreshRobots()
       this._updateNPanel()
@@ -927,6 +933,8 @@ export class AppController {
       this._service.invalidateWorldPose(frame.id)
       const newWorldPos = this._service.worldPoseOf(frame.id)?.position
       if (newWorldPos) frame.meshView.updatePosition(newWorldPos)
+      // Typed numbers land on no command, so re-read the estimates here (ADR-178 S3a).
+      this._graspCtrl?.refreshRobots()
     })
     uiView.onFrameRotationChange((axis, val) => {
       const frame = this._activeObj
@@ -941,6 +949,8 @@ export class AppController {
       const parentWorldQuat = this._service._getParentWorldQuat(frame)
       frame.meshView.updateRotation(parentWorldQuat.clone().multiply(frame.rotation))
       this._service.invalidateWorldPose(frame.id)
+      // A base turned by typed numbers turns every swing (ADR-178 S3a).
+      this._graspCtrl?.refreshRobots()
     })
     uiView.onLocationChange((axis, val) => {
       const obj = this._activeObj
@@ -966,6 +976,8 @@ export class AppController {
       const { refused } = this._service.applyPreviewTranslation(startCorners, startPositions, delta)
       if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel() }
       if (this._objSelected) obj.meshView.updateBoxHelper()
+      // Typed numbers land on no command, so re-read the estimates here (ADR-178 S3a).
+      this._graspCtrl?.refreshRobots()
     })
 
     // ── Mobile drawer coordination ─────────────────────────────────────────
@@ -1112,6 +1124,9 @@ export class AppController {
         this._updateTour(landing)
         // A committed drag / undo may have moved a zone (ADR-170 S3).
         this._zoneOwnershipCtrl?.schedule()
+        // …or a transfer's end or the robot base: re-read the throughput
+        // estimates on the landing, not per drag frame (ADR-178 S3a — Q2).
+        this._graspCtrl?.refreshRobots()
       }))
 
     // Expose console API for role-based provenance (ADR-034 §8.3)

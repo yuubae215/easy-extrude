@@ -347,6 +347,37 @@
             null
           ]
         },
+        "transfers": {
+          "description": "ADR-178 S2: what this robot base moves, from where to where — the layout's `transfers` with refs mapped to scene ids (`src/domain/transfer.js`). null/absent = none declared.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Scene id of the entity the robot picks at (an id that names nothing on the scene is kept: the transfer is broken)."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Scene id of the entity the robot puts to."
+              },
+              "task": {
+                "enum": [
+                  "palletize",
+                  "depalletize"
+                ],
+                "description": "ADR-178 S2: what this transfer does — the measured table's task words (`src/domain/transfer.js` TRANSFER_TASKS). Per transfer: one arm may depalletize one line and palletize another. Absent = UNDECLARED (never defaulted): the estimate finds no matching row and says so."
+              }
+            }
+          }
+        },
         "translation": { "$ref": "#/$defs/vec3" },
         "rotation": { "$ref": "#/$defs/quaternion" }
       }

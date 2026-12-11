@@ -1,10 +1,11 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useUIStore, UNDECLARED_REACH } from '../../../store/uiStore.js'
 import { COLOR } from '../../../theme/tokens.js'
 import { reachPresetsFor } from '../../../context/GraspDeclarationCatalog.js'
 import { NumField } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
 import { ROBOT_MODELS, ROBOT_MODEL_STATE, REALISTIC_LOOK } from '../../../domain/robotModel.js'
+import { TRANSFER_TASKS, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
 
 /**
  * ArmDeclarations — what is declared about the ARM itself, on the robot's own
@@ -87,6 +88,7 @@ export function ArmDeclarations({ robotId }) {
     : null
 
   return (
+    <>
     <Section title="Declarations (arm)">
       <label data-declaration="robotModel"
         style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: COLOR.textSecondary, margin: '0 0 4px' }}>
@@ -145,6 +147,104 @@ export function ArmDeclarations({ robotId }) {
               : declaredModel && ROBOT_MODELS[declaredModel.id]?.realisticLook === REALISTIC_LOOK.PRIMITIVES
                 ? `appearance: realistic — ${declaredModel.label} built from primitive shapes (an approximation; the vendor meshes are not shipped)`
                 : 'appearance: realistic mesh'}
+      </div>
+    </Section>
+    <TransferDeclarations robotId={robotId} transfers={row?.transfers ?? null}
+      onSet={(list) => callbacks.onSetRobotTransfers?.(robotId, list)} />
+    </>
+  )
+}
+
+const TASK_LABEL = Object.freeze({ palletize: 'palletize', depalletize: 'depalletize' })
+const small = { fontSize: '10px', color: COLOR.textSecondary }
+
+/**
+ * TransferDeclarations — what this robot moves, FROM where TO where
+ * (ADR-178 S2). One row per transfer (0..N); each says its two ends and its
+ * task, and a transfer whose end was deleted says which end (never dropped).
+ * The ends are chosen from the scene's placed things (the roster's
+ * `endpoints` — robot frames and what rides this robot are not offered).
+ *
+ * Under each whole transfer, its throughput estimate (ADR-178 S3a) — the
+ * roster's worded `estimate` (`view/ThroughputEstimateMath`), shown as given:
+ * the panel computes nothing. A broken transfer shows its warning instead.
+ *
+ * The first line says what this is FOR and what it is not: the throughput
+ * estimate reads these; whether the robot can grasp the thing is the Grasp
+ * Search's judgement (owner 2026-12-10 — the two read alike on screen).
+ */
+function TransferDeclarations({ robotId, transfers, onSet }) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const list = transfers?.list ?? []
+  const endpoints = transfers?.endpoints ?? []
+  const plain = list.map(t => (t.task ? { from: t.from, to: t.to, task: t.task } : { from: t.from, to: t.to }))
+  const taken = new Set(list.map(t => t.key))
+  const canAdd = from && to && from !== to && !taken.has(transferKey({ from, to }))
+  const label = (id) => endpoints.find(e => e.id === id)?.label ?? id
+
+  return (
+    <Section title="Transfers (from → to)">
+      <div data-declaration="transfers" data-testid="robot-transfers" style={{ ...small, margin: '0 0 6px' }}>
+        What this robot moves, from where to where — read by the throughput estimate.
+        Whether it can grasp the thing is judged in Grasp Search.
+      </div>
+      {list.length === 0 && (
+        <div data-testid="robot-transfers-none" style={{ ...small, marginBottom: '4px' }}>
+          none declared — no throughput estimate until one is
+        </div>
+      )}
+      {list.map((t, i) => (
+        <div key={t.key} data-testid="robot-transfer-row" data-transfer-key={t.key} data-transfer-state={t.state}
+          style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', marginBottom: '3px', flexWrap: 'wrap' }}>
+          <span style={{ color: t.missing.includes('from') ? COLOR.cautionTone : COLOR.textPrimary }}>{t.fromLabel}</span>
+          <span style={{ color: COLOR.textSecondary }}>→</span>
+          <span style={{ color: t.missing.includes('to') ? COLOR.cautionTone : COLOR.textPrimary }}>{t.toLabel}</span>
+          <select aria-label="task" data-testid="robot-transfer-task" value={t.task ?? ''}
+            onChange={e => onSet(plain.map((p, k) => (k !== i ? p
+              : (e.target.value ? { from: p.from, to: p.to, task: e.target.value } : { from: p.from, to: p.to }))))}>
+            <option value="">— task not declared —</option>
+            {TRANSFER_TASKS.map(k => <option key={k} value={k}>{TASK_LABEL[k] ?? k}</option>)}
+          </select>
+          <button type="button" title="Remove this transfer" data-testid="robot-transfer-remove"
+            onClick={() => onSet(plain.filter((_, k) => k !== i))}>✕</button>
+          {t.state === TRANSFER_STATE.BROKEN && (
+            <div style={{ width: '100%', color: COLOR.cautionTone }}>
+              ⚠ its {t.missing.join(' and ')} end is not in the scene — deleted or renamed
+            </div>
+          )}
+          {t.state === TRANSFER_STATE.OK && t.estimate && (
+            <div data-testid="robot-transfer-estimate" data-estimate-tone={t.estimate.tone}
+              title={t.estimate.basis ?? undefined}
+              style={{ width: '100%', paddingLeft: '8px',
+                color: t.estimate.tone === 'estimate' ? COLOR.textPrimary : COLOR.textSecondary }}>
+              {t.estimate.text}
+              {t.estimate.basis && (
+                <div data-testid="robot-transfer-estimate-basis" style={{ color: COLOR.textSecondary }}>
+                  {t.estimate.basis}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
+        <select aria-label="from" data-testid="robot-transfer-from" value={from} onChange={e => setFrom(e.target.value)}>
+          <option value="">from…</option>
+          {endpoints.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
+        </select>
+        <span style={{ color: COLOR.textSecondary }}>→</span>
+        <select aria-label="to" data-testid="robot-transfer-to" value={to} onChange={e => setTo(e.target.value)}>
+          <option value="">to…</option>
+          {endpoints.filter(e => e.id !== from).map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
+        </select>
+        <button type="button" data-testid="robot-transfer-add" disabled={!canAdd}
+          onClick={() => { onSet([...plain, { from, to }]); setFrom(''); setTo('') }}>
+          add transfer
+        </button>
+        {from && to && taken.has(transferKey({ from, to })) && (
+          <span style={{ color: COLOR.cautionTone }}>{label(from)} → {label(to)} is already declared</span>
+        )}
       </div>
     </Section>
   )

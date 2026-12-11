@@ -85,6 +85,12 @@ import { axialToolLengthM, axialToolLengthMm, toolMountOf, toolMountGap } from '
 import { handOf, handMountGap, wireGripperFromHand, HAND_STATE } from '../domain/robotHand.js'
 import { createSetTcpHandCommand } from '../command/SetTcpHandCommand.js'
 import { createSetRobotModelCommand } from '../command/SetRobotModelCommand.js'
+import { createSetRobotTransfersCommand } from '../command/SetRobotTransfersCommand.js'
+import { resolveTransfers, transferEndpointRefusal, transferEstimates } from '../domain/transfer.js'
+import { estimateLine } from '../view/ThroughputEstimateMath.js'
+import { isOriginFrame } from '../domain/originFrame.js'
+import { CoordinateFrame } from '../domain/CoordinateFrame.js'
+import { MeasureLine } from '../domain/MeasureLine.js'
 import { robotModelOf, ROBOT_MODEL_STATE } from '../domain/robotModel.js'
 import {
   CLIENT_ANALYTIC, dhFromDeclaration, inverseKinematics, representativeSolution,
@@ -200,6 +206,7 @@ export class GraspController {
     registerCallback('onPreviewGraspSamples',  () => this.previewGraspSamples())
     registerCallback('onSetRobotHand',         (id, hand) => this.setRobotHand(id, hand))
     registerCallback('onSetRobotModel',        (id, modelId) => this.setRobotModel(id, modelId))
+    registerCallback('onSetRobotTransfers',    (id, transfers) => this.setRobotTransfers(id, transfers))
     registerCallback('onFocusGraspSpec',       (i) => this.focusGraspSpec(i))
     registerCallback('onHoverGraspFace',       (face) => this.hoverGraspFace(face))
     registerCallback('onSelectGraspRelation',  (ref) => this.selectRelation(ref))
@@ -424,6 +431,91 @@ export class GraspController {
   }
 
   /**
+   * The arm panel's read-model of a robot's transfers (ADR-178 S2): each
+   * declared transfer resolved against the scene (broken ends say which), and
+   * the scene objects that may be chosen as an end — every placed thing except
+   * a measuring line, a Solid's own origin frame, and what
+   * `transferEndpointRefusal` refuses (robot frames, things riding this robot).
+   * @param {import('../domain/robotFrames.js').Robot} robot
+   */
+  _transfersProjection(robot) {
+    const objects = [...(this._ctrl._scene?.objects?.values() ?? [])]
+    const endpoints = objects
+      .filter(o => !(o instanceof MeasureLine) && !(o instanceof CoordinateFrame && isOriginFrame(o)))
+      .filter(o => transferEndpointRefusal(o, robot, objects) === null)
+      .map(o => ({ id: o.id, label: (typeof o.name === 'string' && o.name) ? o.name : o.id }))
+    const estimates = new Map(this._transferEstimates(robot, objects).map(e => [e.key, e.estimate]))
+    return {
+      list: resolveTransfers(robot.baseFrame, objects).map(t => ({
+        key: t.key, from: t.from, to: t.to, task: t.task, state: t.state,
+        missing: [...t.missing], fromLabel: t.fromLabel, toLabel: t.toLabel,
+        // ADR-178 S3a: the front's estimate, worded (never the cycleTime Fact,
+        // never on the contract — D6). null only when the scene cannot be read.
+        estimate: estimates.has(t.key) ? estimateLine(estimates.get(t.key)) : null,
+      })),
+      endpoints,
+    }
+  }
+
+  /**
+   * Per-transfer estimates from the scene as it stands (ADR-178 S3a). Read at
+   * each roster refresh — which runs on a landed command, not on every drag
+   * frame (owner 2026-12-11 — Q2) — so nothing here is cached (原則 #24).
+   */
+  _transferEstimates(robot, objects) {
+    const service = this._ctrl._service
+    const pose = service?.worldPoseOf?.(robot.baseFrame.id) ?? null
+    if (!pose || !service?.entityWorldPosition) return []
+    const basePose = {
+      position:   { x: pose.position.x, y: pose.position.y, z: pose.position.z },
+      quaternion: { x: pose.quaternion.x, y: pose.quaternion.y, z: pose.quaternion.z, w: pose.quaternion.w },
+    }
+    return transferEstimates(robot, objects, { basePose, positionOf: (id) => service.entityWorldPosition(id) })
+  }
+
+  /**
+   * Declare a robot's transfers — the whole list (ADR-178 S2). A base the
+   * DOCUMENT knows is declared there (one doc-edit, undoable; every end must be
+   * an entity the document knows); a scene-only robot is written through the
+   * scene's one writer as ONE undoable command. A refusal is said, never silent.
+   * @param {string} robotId  base-frame id
+   * @param {Array<{from: string, to: string, task?: string|null}>} transfers  ends are scene ids
+   * @returns {boolean} whether it was written
+   */
+  setRobotTransfers(robotId, transfers) {
+    const robot = this._robots().find(r => r.id === robotId)
+    if (!robot) return false
+    const ui = this._ctrl._uiView
+    try {
+      // The same refusal on both paths: an end on the scene that cannot be one.
+      const objects = [...(this._ctrl._scene?.objects?.values() ?? [])]
+      for (const t of transfers ?? []) {
+        for (const end of [t.from, t.to]) {
+          const obj = this._ctrl._scene?.objects?.get(end)
+          const why = obj ? transferEndpointRefusal(obj, robot, objects) : null
+          if (why) throw new Error(`"${obj.name ?? end}" cannot be an end — ${why}`)
+        }
+      }
+      const declared = this._ctrl._ctxCtrl?.declareRobotTransfers?.(robot.baseFrame.id, transfers) ?? null
+      if (declared) {
+        Promise.resolve(declared).then(() => this.refreshRobots())
+        return true
+      }
+      const service = this._ctrl._service
+      if (typeof service?.setRobotTransfers !== 'function') return false
+      const before = robot.baseFrame.transfers ? robot.baseFrame.transfers.map(t => ({ ...t })) : null
+      if (!service.setRobotTransfers(robot.baseFrame.id, transfers)) return false
+      const after = robot.baseFrame.transfers ? robot.baseFrame.transfers.map(t => ({ ...t })) : null
+      this._ctrl._commandStack?.push(createSetRobotTransfersCommand(robot.baseFrame.id, before, after, service))
+      this.refreshRobots()
+      return true
+    } catch (e) {
+      ui?.showToast?.(`Transfer not set — ${e.message.replace(/^transfers: /, '')}`, { type: 'warn' })
+      return false
+    }
+  }
+
+  /**
    * Declare (or clear) WHICH ARM a robot is (ADR-179 D1). A base the DOCUMENT
    * knows is declared there (one doc-edit, undoable); a scene-only robot is
    * written through the scene's one writer as ONE undoable command. The roster
@@ -472,7 +564,10 @@ export class GraspController {
       // panel links to the tcp's own N panel instead of editing it.
       // `model` (ADR-179 D4): WHICH ARM each robot is — per row, because two
       // robots in one scene can be different arms.
-      list:        robots.map(r => ({ id: r.id, label: r.label, hasTcp: r.hasTcp, tcpId: r.tcpFrame?.id ?? null, model: this._modelProjection(r) })),
+      list:        robots.map(r => ({ id: r.id, label: r.label, hasTcp: r.hasTcp, tcpId: r.tcpFrame?.id ?? null, model: this._modelProjection(r),
+        // ADR-178 S2: what each robot moves, from where to where — per row,
+        // because each robot declares its own.
+        transfers: this._transfersProjection(r) })),
       // What the SELECTED robot grasps with (ADR-152 D3) — resolved from its tcp,
       // with the contradiction against its mount (if any) already worded. The
       // Grasped card is a view of this; it holds no copy (§1.1).

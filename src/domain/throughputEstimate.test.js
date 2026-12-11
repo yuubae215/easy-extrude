@@ -27,7 +27,7 @@ const at = (a, r = 1000, z = 0) => ({ x: r * Math.cos(deg(a)), y: r * Math.sin(d
 const MEASURED = Object.freeze({
   task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
 })
-const facts = (swing, over = {}) => ({ basePose: ORIGIN, pick: at(0), place: at(swing), ...MEASURED, ...over })
+const facts = (swing, over = {}) => ({ basePose: ORIGIN, from: at(0), to: at(swing), ...MEASURED, ...over })
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`)
 
 // ── D3: the swing is the azimuth difference, the short way round ───────────
@@ -73,8 +73,9 @@ test('D3 machine: on the palletizing template the azimuth swing is within 5° of
   // offset d4 shifts J1 off the azimuth by acos(d4 / r), so the swing error is
   // the DIFFERENCE of that shift between the pick radius and the place radius.
   // The template (examples/layout_palletizing.json) stands the base at
-  // (0, 0, 700) mm and stacks four boxes at radii 0.74–1.13 m; the pick is a
-  // conveyor a quarter-turn away at 0.9 m. Falsified at > 5°.
+  // (0, 0, 700) mm and stacks four boxes at radii 0.74–1.13 m; the pick is its
+  // infeed conveyor's top, a quarter-turn away at 1.0 m (ADR-178 S3a — it was
+  // an assumed point at 0.9 m before the template had a conveyor). Falsified at > 5°.
   const urdf = readFileSync(fileURLToPath(new URL('../../public/robot/skeleton_ur20.urdf', import.meta.url)), 'utf8')
   const dh = kinematicsDeclarationFromUrdf(urdf).dh
   const layout = JSON.parse(readFileSync(fileURLToPath(new URL('../../examples/layout_palletizing.json', import.meta.url)), 'utf8'))
@@ -83,7 +84,8 @@ test('D3 machine: on the palletizing template the azimuth swing is within 5° of
   assert.equal(boxes.length, 4)
 
   const base = { position: baseAt, quaternion: null }
-  const pick = { x: baseAt.x + 900, y: baseAt.y, z: 300 }
+  const conveyor = layout.entities.find(e => e.ref === 'infeed_conveyor')
+  const pick = { x: conveyor.position.x, y: conveyor.position.y, z: conveyor.position.z + conveyor.dimensions.z / 2 }
   // Flange pointing straight down (approach −Z), in metres, in the base frame.
   const j1 = (p) => {
     const x = (p.x - baseAt.x) / 1000, y = (p.y - baseAt.y) / 1000, z = (p.z - baseAt.z) / 1000 + 0.3
@@ -194,7 +196,7 @@ test('D4 (Q2): within the declared tolerance of a row\'s angle is that row\'s an
   assert.deepEqual({ ...nearly.secondsPerCase }, { min: 18, max: 18 })
   assert.equal(estimateThroughput(facts(90 - SWING_ANGLE_TOLERANCE_DEG * 1.01)).kind, ESTIMATE_KIND.OUTSIDE_MEASURED_RANGE)
   // Floating point from geometry: a quarter turn built with cos/sin is not exactly 90.
-  assert.equal(estimateThroughput({ ...facts(0), place: { x: 1e-12, y: 1000, z: 0 } }).kind, ESTIMATE_KIND.ESTIMATED)
+  assert.equal(estimateThroughput({ ...facts(0), to: { x: 1e-12, y: 1000, z: 0 } }).kind, ESTIMATE_KIND.ESTIMATED)
 })
 
 test('D4: a three-row table makes a polyline, each piece between its own neighbours', () => {
@@ -264,21 +266,21 @@ test('D7: each of the four answers has an input that produces it, and there is n
   assert.equal(estimateThroughput(facts(135)).kind, ESTIMATE_KIND.ESTIMATED)
   assert.equal(estimateThroughput(facts(45)).kind, ESTIMATE_KIND.OUTSIDE_MEASURED_RANGE)
   assert.equal(estimateThroughput(facts(135, { robotModel: ROBOT_MODEL_ID.UR5E })).kind, ESTIMATE_KIND.NO_MATCHING_ROW)
-  const nd = estimateThroughput(facts(135, { place: null }))
+  const nd = estimateThroughput(facts(135, { to: null }))
   assert.equal(nd.kind, ESTIMATE_KIND.NOT_DECLARED)
-  assert.deepEqual(nd.missing, ['place'])
-  assert.deepEqual(estimateThroughput(facts(135, { pick: null, place: null })).missing, ['pick', 'place'])
+  assert.deepEqual(nd.missing, ['to'])
+  assert.deepEqual(estimateThroughput(facts(135, { from: null, to: null })).missing, ['from', 'to'])
 })
 
 test('D7: the reason given is the first missing thing — declaration, then row, then range', () => {
   // undeclared AND no row → notDeclared
-  assert.equal(estimateThroughput(facts(45, { pick: null, robotModel: null })).kind, ESTIMATE_KIND.NOT_DECLARED)
+  assert.equal(estimateThroughput(facts(45, { from: null, robotModel: null })).kind, ESTIMATE_KIND.NOT_DECLARED)
   // no row AND out of range → noMatchingRow
   assert.equal(estimateThroughput(facts(45, { robotModel: null })).kind, ESTIMATE_KIND.NO_MATCHING_ROW)
 })
 
-test('D7: a pick on the base axis has no swing — outside the measured range with swingDeg null', () => {
-  const e = estimateThroughput({ ...facts(0), pick: { x: 0, y: 0, z: 400 } })
+test('D7: a `from` end on the base axis has no swing — outside the measured range with swingDeg null', () => {
+  const e = estimateThroughput({ ...facts(0), from: { x: 0, y: 0, z: 400 } })
   assert.equal(e.kind, ESTIMATE_KIND.OUTSIDE_MEASURED_RANGE)
   assert.equal(e.swingDeg, null)
 })

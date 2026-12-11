@@ -45,6 +45,17 @@ import { collectSources, stripComments, relPath, repoPath } from './census/sourc
 /** @type {IdentityRule[]} */
 const IDENTITY_RULES = [
   {
+    // ADR-178 S2。「どの搬送か」は両端の組 (from × to) で決まる。呼び出し側で
+    // 組を作り直したり 2 端を === で並べたりすると、同じ組を 2 度宣言できない規則と
+    // パネルの行の鍵が別々の定義を持つ。
+    name: '搬送の同一性 (from × to の組)',
+    owners: ['src/domain/transfer.js'],
+    use: "transferKey(t)  — import { transferKey } from 'src/domain/transfer.js'",
+    all: [/\.from\}→\$\{[\w.]+\.to\}|\.from\s*===\s*[\w.]+\.from\b.*\.to\s*===\s*[\w.]+\.to\b/],
+    scope: 'all',
+    why: '搬送の鍵が 2 か所で決まると、重複の拒否とパネルの行・取り消しの対象が別の搬送を指しうる',
+  },
+  {
     // ADR-170 S1。「この Region はゾーンか」は所属と床の高さ (D5) の母集団を決める。
     // 呼び出し側で placeType === 'Zone' を書き直すと、名前の付いていない Region を
     // ゾーンと数える判定がいつか生まれ、1 実体 1 高さの検査がその Region を見落とす。

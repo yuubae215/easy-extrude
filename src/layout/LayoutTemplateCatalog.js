@@ -48,7 +48,7 @@ export const LAYOUT_TEMPLATE_CATALOG = [
   {
     id:          'palletizing',
     name:        'Palletizing cell',
-    description: 'A floor-mounted robot stacks boxes 2×2 onto an adjacent pallet.',
+    description: 'A UR20 with a hand camera takes cases off a conveyor and stacks them 2×2 on a pallet a quarter turn away — its panel shows the throughput estimate.',
     category:    'Process Layout',
     source:      { kind: 'example', file: 'layout_palletizing.json' },
   },

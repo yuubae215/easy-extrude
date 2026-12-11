@@ -174,6 +174,18 @@ export class CoordinateFrame {
     this.robotModel = null
 
     /**
+     * WHAT this robot moves, from where to where (ADR-178 S2) — only on a robot
+     * base: `[{ from, to, task? }]` with `from` / `to` SCENE ids (the Layout DSL
+     * carries refs; the compiler maps them). 0..N per robot; which one is its
+     * pair of ends (`transferKey`). An end whose id names nothing is kept — the
+     * transfer is broken and says so. Only `domain/transfer.js` interprets it.
+     * Written only through `SceneService.setRobotTransfers` (原則 #1).
+     * null = none declared.
+     * @type {Array<{from: string, to: string, task?: string}> | null}
+     */
+    this.transfers = null
+
+    /**
      * The vision camera's declaration (ADR-164 D3) — present only on a frame
      * that IS a camera: `{ fovHalfAngles? }` (rad — ADR-171; pre-ADR-171 `fovHalfAngle`). The frame's own pose is the
      * camera's pose (ROS optical frame: +Z is the line of sight, +Y image-down).

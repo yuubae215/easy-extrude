@@ -227,6 +227,15 @@ export function decompileLayout(source) {
         if (o.hand) entity.hand = o.hand
         // ADR-179 D1: which arm the robot base is.
         if (o.robotModel) entity.robotModel = o.robotModel
+        // ADR-178 S2: the robot's transfers, scene ids → refs. An id with no ref
+        // (its entity is gone) is written as-is: the transfer stays broken.
+        if (o.transfers?.length) {
+          entity.transfers = o.transfers.map(t => ({
+            from: idToRef.get(t.from) ?? t.from,
+            to:   idToRef.get(t.to) ?? t.to,
+            ...(t.task ? { task: t.task } : {}),
+          }))
+        }
         // ADR-164 D3: the frame is a vision camera.
         if (o.camera) entity.camera = o.camera
         entities.push(entity)

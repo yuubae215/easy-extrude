@@ -1,0 +1,241 @@
+/**
+ * transfer — what a robot moves, from where to where (ADR-178 S2).
+ *
+ * ## The word
+ *
+ * A TRANSFER is one directed edge of the material flow:
+ *
+ *   from ──(transfer, by this robot)──▶ to
+ *
+ * The robot picks at the `from` end and puts at the `to` end. "pick" and
+ * "place" are not field names: they say what happens AT an end, while
+ * `from` / `to` say which way the edge points — two facts, two words
+ * (原則 #33; owner 2026-12-10, S2 俯瞰 Q1). They are also taken elsewhere:
+ * the verb `place` (move an object) and the grasp side's pickable /
+ * pick-sequence. Chained, transfers are the material-flow graph
+ * (conveyor → robot A → buffer → robot B → pallet).
+ *
+ * ## Where it lives, how many
+ *
+ * Declared on the robot's base frame as `transfers: [{from, to, task?}]` — the
+ * robot owns "I move things from X to Y" (ADR-164: a declaration lives on the
+ * entity that owns the fact). 0, 1 or many per robot (owner 2026-12-10, Q2).
+ * Which one is said by the pair (`from`, `to`): the same pair twice is refused
+ * (`transferKey`). The swing, and so the estimate, is per transfer; nothing
+ * here adds transfers up — no word says whether two transfers alternate or
+ * overlap, and no row was measured that way.
+ *
+ * In the DOCUMENT `from` / `to` are layout refs; on the SCENE they are scene
+ * ids (the compiler maps one to the other, as for `parentRef`). An end whose
+ * id names nothing on the scene is kept, never dropped: the transfer is BROKEN
+ * and says which end (the grasp relation's discipline — ADR-164 D2).
+ *
+ * ## Task
+ *
+ * `task` is per transfer (owner 2026-12-10, R2): one arm may depalletize one
+ * line and palletize another, and the owner's note says a task word is close
+ * to a combination of what the two ends are. Closed vocabulary — the measured
+ * table's (`THROUGHPUT_TASK`); absent = undeclared, never defaulted (原則 #31),
+ * and the estimate then finds no matching row.
+ *
+ * Pure: no THREE, no DOM — loads under bare `node --test`.
+ *
+ * @module domain/transfer
+ */
+
+import { THROUGHPUT_TASK, estimateThroughput, cameraConfigurationFor } from './throughputEstimate.js'
+import { isRobotBaseFrame, isRobotTcpFrame } from './robotFrames.js'
+
+/** The task words a transfer may declare — the measured table's own vocabulary (one source). */
+export const TRANSFER_TASKS = Object.freeze(Object.values(THROUGHPUT_TASK))
+
+/** Is `value` a task a transfer may declare? */
+export function isTransferTask(value) {
+  return TRANSFER_TASKS.includes(value)
+}
+
+/**
+ * A transfer's state — derived, never stored (no transitions: it is read off
+ * the declaration and the scene each time).
+ *
+ *   ok     — both ends are on the scene
+ *   broken — an end names nothing on the scene (deleted); `missing` says which
+ */
+export const TRANSFER_STATE = Object.freeze({
+  OK:     'ok',
+  BROKEN: 'broken',
+})
+
+/**
+ * Which transfer — the identity of a transfer within its robot is its pair of
+ * ends. The one place that says so (src/IdentityContainment.test.js).
+ * @param {{from: string, to: string}} t
+ */
+export function transferKey(t) {
+  return `${t.from}→${t.to}`
+}
+
+/**
+ * What is wrong with a `transfers` declaration, as reasons — empty when it is
+ * well formed. Checks shape only (the ends' existence is a STATE, not an error:
+ * a deleted end makes the transfer broken, it does not make the file unreadable).
+ *
+ * @param {unknown} transfers
+ * @returns {string[]}
+ */
+export function transferDeclarationErrors(transfers) {
+  if (transfers == null) return []
+  if (!Array.isArray(transfers)) return ['transfers must be a list']
+  const errors = []
+  const seen = new Set()
+  transfers.forEach((t, i) => {
+    const at = `transfer ${i + 1}`
+    if (t === null || typeof t !== 'object') { errors.push(`${at}: not an object`); return }
+    const known = new Set(['from', 'to', 'task'])
+    for (const k of Object.keys(t)) if (!known.has(k)) errors.push(`${at}: unknown field "${k}"`)
+    const endOk = v => typeof v === 'string' && v.length > 0
+    if (!endOk(t.from)) errors.push(`${at}: "from" must name the end it picks at`)
+    if (!endOk(t.to)) errors.push(`${at}: "to" must name the end it puts at`)
+    if (endOk(t.from) && t.from === t.to) errors.push(`${at}: "from" and "to" are the same — a transfer moves something somewhere else`)
+    if (t.task != null && !isTransferTask(t.task)) {
+      errors.push(`${at}: unknown task "${t.task}" (known: ${TRANSFER_TASKS.join(', ')})`)
+    }
+    if (endOk(t.from) && endOk(t.to)) {
+      const key = transferKey(t)
+      if (seen.has(key)) errors.push(`${at}: the same from → to is declared twice`)
+      seen.add(key)
+    }
+  })
+  return errors
+}
+
+/**
+ * Throw with every reason when `transfers` is malformed (the writers' gate —
+ * a malformed declaration never reaches the scene or the document).
+ * @param {unknown} transfers
+ */
+export function assertTransfers(transfers) {
+  const errors = transferDeclarationErrors(transfers)
+  if (errors.length > 0) throw new Error(`transfers: ${errors.join('; ')}`)
+}
+
+/**
+ * A copy of a well-formed declaration with absent tasks left absent (never
+ * filled in) — what the writers store.
+ * @param {ReadonlyArray<{from: string, to: string, task?: string|null}>} transfers
+ */
+export function normalizeTransfers(transfers) {
+  assertTransfers(transfers)
+  return (transfers ?? []).map(t => (t.task == null ? { from: t.from, to: t.to } : { from: t.from, to: t.to, task: t.task }))
+}
+
+/** Does `frame` hang (through `parentId`) from `ancestorId`? Guarded against cycles. */
+function hangsFrom(obj, ancestorId, byId) {
+  const seen = new Set()
+  let node = obj
+  while (node && node.parentId != null && !seen.has(node.id)) {
+    if (node.parentId === ancestorId) return true
+    seen.add(node.id)
+    node = byId.get(node.parentId) ?? null
+  }
+  return false
+}
+
+/**
+ * Why `endpoint` cannot be an end of a transfer of `robot`, or null when it can.
+ * Asked when the end is CHOSEN (the panel's list and the writers), not on read.
+ *
+ *   - a robot's own frames (base / tcp of any robot) are not places
+ *   - anything hanging from THIS robot moves with it — its azimuth from the base
+ *     never changes, so no swing could be read off it
+ *
+ * @param {{id: string, parentId?: string|null, name?: string, robotRole?: string|null}|null|undefined} endpoint
+ * @param {{baseFrame: {id: string}}} robot  a `resolveRobots` aggregate
+ * @param {Iterable<{id: string, parentId?: string|null}>} objects  the scene
+ * @returns {string|null}
+ */
+export function transferEndpointRefusal(endpoint, robot, objects) {
+  if (!endpoint) return 'it is not on the scene'
+  if (isRobotBaseFrame(endpoint) || isRobotTcpFrame(endpoint)) return 'a robot\'s own frame is not a place to pick at or put to'
+  const byId = new Map([...(objects ?? [])].map(o => [o.id, o]))
+  if (hangsFrom(endpoint, robot.baseFrame.id, byId)) return 'it moves with this robot, so the robot never swings toward it'
+  return null
+}
+
+/** A scene object's label — its name, or its id when nameless. */
+function labelOf(obj, id) {
+  return (obj && typeof obj.name === 'string' && obj.name) ? obj.name : id
+}
+
+/**
+ * @typedef {Readonly<{
+ *   key: string, from: string, to: string, task: string|null,
+ *   state: 'ok'|'broken', missing: ReadonlyArray<'from'|'to'>,
+ *   fromLabel: string, toLabel: string,
+ * }>} ResolvedTransfer
+ */
+
+/**
+ * The robot's transfers, read off its base frame and the scene. The population
+ * is the DECLARATION (not the scene's entities), so a transfer whose end was
+ * deleted stays a row that says so (原則 #31).
+ *
+ * @param {{transfers?: ReadonlyArray<{from: string, to: string, task?: string|null}>|null}} baseFrame
+ * @param {Iterable<{id: string, name?: string}>} objects  the scene
+ * @returns {ReadonlyArray<ResolvedTransfer>}
+ */
+export function resolveTransfers(baseFrame, objects) {
+  const declared = baseFrame?.transfers ?? []
+  if (declared.length === 0) return Object.freeze([])
+  const byId = new Map([...(objects ?? [])].map(o => [o.id, o]))
+  return Object.freeze(declared.map(t => {
+    const from = byId.get(t.from) ?? null
+    const to   = byId.get(t.to) ?? null
+    /** @type {Array<'from'|'to'>} */
+    const missing = []
+    if (!from) missing.push('from')
+    if (!to) missing.push('to')
+    return Object.freeze({
+      key: transferKey(t),
+      from: t.from,
+      to: t.to,
+      task: t.task ?? null,
+      state: missing.length === 0 ? TRANSFER_STATE.OK : TRANSFER_STATE.BROKEN,
+      missing: Object.freeze(missing),
+      fromLabel: labelOf(from, t.from),
+      toLabel: labelOf(to, t.to),
+    })
+  }))
+}
+
+/**
+ * The estimate of each of the robot's transfers (ADR-178 D7), built from the
+ * declaration and the live scene. A broken end is passed as missing, so the
+ * estimate says `notDeclared` with the missing end — the fifth answer is never
+ * invented; the transfer row says "broken" on its own.
+ *
+ * @param {{baseFrame: any, tcpFrame: any}} robot  a `resolveRobots` aggregate
+ * @param {Iterable<any>} objects  the scene
+ * @param {{
+ *   basePose: {position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null},
+ *   positionOf: (id: string) => ({x:number,y:number,z:number}|null),
+ * }} geometry  world poses read off the scene (the caller owns the scene)
+ * @returns {ReadonlyArray<Readonly<{key: string, estimate: object}>>}
+ */
+export function transferEstimates(robot, objects, { basePose, positionOf }) {
+  const all = [...(objects ?? [])]
+  const transfers = resolveTransfers(robot.baseFrame, all)
+  if (transfers.length === 0) return Object.freeze([])
+  const cameraConfiguration = cameraConfigurationFor(robot, all)
+  return Object.freeze(transfers.map(t => Object.freeze({
+    key: t.key,
+    estimate: estimateThroughput({
+      basePose,
+      from: t.missing.includes('from') ? null : positionOf(t.from),
+      to:   t.missing.includes('to') ? null : positionOf(t.to),
+      task: t.task,
+      robotModel: robot.baseFrame.robotModel ?? null,
+      cameraConfiguration,
+    }),
+  })))
+}

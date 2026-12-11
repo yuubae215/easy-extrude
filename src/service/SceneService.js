@@ -63,6 +63,7 @@ import {
   resolveRobots, robotBaseSeedPose, nextRobotBaseName, nextRobotTcpName,
 } from '../domain/robotFrames.js'
 import { isRobotModelId, robotModelById } from '../domain/robotModel.js'
+import { normalizeTransfers, transferEndpointRefusal } from '../domain/transfer.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason } from '../domain/robotTool.js'
 import { DEFAULT_HAND_BY_KIND } from '../domain/robotHand.js'
 import {
@@ -1075,6 +1076,22 @@ export class SceneService extends EventEmitter {
   worldPoseOf(frameId) {
     if (!this._worldPoseCache.has(frameId)) this._updateWorldPoses()
     return this._worldPoseCache.get(frameId) ?? null
+  }
+
+  /**
+   * The world position of any scene entity, mm — the public read of
+   * `_entityWorldCentroid` (ADR-178 S3a: where a transfer's end is). A frame
+   * goes through `worldPoseOf` so a cold cache is filled rather than read as
+   * absent; a Solid reads its primary `_position` (ADR-040); anything else
+   * averages its corners.
+   * @param {string} id
+   * @returns {{x: number, y: number, z: number}|null}  null when unknown or without geometry
+   */
+  entityWorldPosition(id) {
+    const obj = this._model.getObject(id)
+    if (!obj) return null
+    const p = obj instanceof CoordinateFrame ? this.worldPoseOf(id)?.position : this._entityWorldCentroid(id)
+    return p ? { x: p.x, y: p.y, z: p.z } : null
   }
 
   /**
@@ -4195,6 +4212,44 @@ export class SceneService extends EventEmitter {
   }
 
   /**
+   * Declare a robot's transfers — what it moves, from where to where — **the one
+   * entry** that writes a base's `transfers` (ADR-178 S2, 原則 #1). The arm's
+   * panel and undo/redo go through here; the robot roster re-publishes from
+   * `robotTransfersChanged`.
+   *
+   * Refuses anything that is not a robot base (returns false). Throws, with the
+   * reason, for a malformed list (`assertTransfers`) or for an end on the scene
+   * that cannot be one (a robot frame, or something that moves with this robot —
+   * `transferEndpointRefusal`). An end that names nothing on the scene is NOT
+   * refused: undo may restore a transfer whose end was deleted since, and it
+   * reads as broken. `[]` / null = none declared.
+   *
+   * @param {string} frameId  the robot base
+   * @param {Array<{from: string, to: string, task?: string|null}>|null} transfers  ends are scene ids
+   * @returns {boolean} whether it was written
+   */
+  setRobotTransfers(frameId, transfers) {
+    const frame = this._model.objects.get(frameId)
+    if (!(frame instanceof CoordinateFrame) || !isRobotBaseFrame(frame)) return false
+    const next = normalizeTransfers(transfers ?? [])
+    const objects = [...this._model.objects.values()]
+    const robot = { baseFrame: frame }
+    for (const t of next) {
+      for (const end of [t.from, t.to]) {
+        const obj = this._model.objects.get(end)
+        if (!obj) continue
+        const why = transferEndpointRefusal(obj, robot, objects)
+        if (why) throw new Error(`transfers: "${obj.name ?? end}" cannot be an end — ${why}`)
+      }
+    }
+    const value = next.length > 0 ? next : null
+    if (JSON.stringify(frame.transfers ?? null) === JSON.stringify(value)) return true
+    frame.transfers = value
+    this.emit('robotTransfersChanged', frameId, value)
+    return true
+  }
+
+  /**
    * Declare (or clear) a frame as a vision camera — **the one entry** that writes
    * a frame's `camera` (ADR-164 D3, 原則 #1). The camera's panel, undo/redo and
    * the Add menu go through here; the grasp panel's camera roster is
@@ -4679,6 +4734,13 @@ function _restoreRobotRole(frame, dto) {
   if (dto.robotModel != null && isRobotBaseFrame(frame)) {
     if (!isRobotModelId(dto.robotModel)) robotModelById(dto.robotModel)   // throws, with the reason
     frame.robotModel = dto.robotModel
+  }
+  // ADR-178 S2: the robot's transfers. A malformed list is refused with the
+  // reason (never dropped to "none declared"); a deleted end is NOT malformed —
+  // it stays, and the transfer reads as broken.
+  if (dto.transfers != null && isRobotBaseFrame(frame)) {
+    const transfers = normalizeTransfers(dto.transfers)
+    frame.transfers = transfers.length > 0 ? transfers : null
   }
   // ADR-164 D3: the camera declaration, as stored (a malformed fov stays
   // malformed and the camera's panel says why).

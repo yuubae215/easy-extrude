@@ -46,29 +46,41 @@ artifacts
 
                 goal StageS2PickAndPlaceCanBeDeclared
                 uuid 0ad947e7-baab-44a3-9039-21a950afdcfa
-                summary "段 S2 で、取る所・置く所をロボットに宣言でき、欠けていればそう言えることが分かる"
-                labels stage-s2, support-exploring
+                summary "段 S2 で、ロボットが搬送 (from → to と作業) を宣言でき、欠けた端・壊れた端をそう言えることが分かる"
+                labels stage-s2
 
-                    context CostS2PickAndPlaceCanBeDeclared
+                    solution CostS2PickAndPlaceCanBeDeclared
                     uuid 84a3a279-2d12-40a3-b877-ddf58ab84f34
-                    summary "工数: 見積 1〜2 commit (レイアウトのスキーマの任意の欄 + リゾルバ + テスト) / 実績 未着手"
+                    summary "工数: 見積 1〜2 commit (レイアウトのスキーマの任意の欄 + リゾルバ + テスト) / 実績 2026-12-10 の 1 commit — 俯瞰で形が搬送 (辺 from → to、1 台に 0..N、作業は搬送ごと) に変わり、スキーマ 3 本・往復・書き手 2 つ・パネル・e2e まで入って見積より大きい"
 
-                    assumption PlanS2PickAndPlaceCanBeDeclared
-                    uuid ca20ac0f-536f-41d2-a02a-1d96ae677a65
-                    summary "証拠予定: S2 のスキーマとリゾルバのテスト: 宣言あり・片方欠け・参照先が無い の 3 形 満期=GREP:schema/layout-1.1.schema.json::ADR-178"
+                    solution EvidenceS2
+                    uuid 3d6f2a41-7c5e-4b8e-9a0d-2f1c6b7e8a93
+                    summary "src/domain/transfer.test.js 10 件 (形の検査・自分の座標系とロボットに乗る物の拒否・0..N・壊れた端・搬送ごとの 4 値)、src/layout/TransferRoundTrip.test.js 6 件 (レイアウト → シーン → レイアウトの往復と不動点・スキーマ 3 本の作業の語・文書の書き手)、e2e/robot-transfers.spec.js 2 件 (パネルで 2 回足し 2 回作業を変え、取り消しと削除・文書の壊れた行)"
+                    artifacts
+                    - "src/domain/transfer.test.js"
+                    - "src/layout/TransferRoundTrip.test.js"
+                    - "e2e/robot-transfers.spec.js"
 
                 goal StageS3TheEstimateMovesWithTheLayout
                 uuid 37ea960e-a467-46b5-b94b-e2ddb25a051d
-                summary "段 S3 で、配置を動かすと見積と出所がその場で変わって見えることが分かる"
-                labels stage-s3, support-exploring
+                summary "段 S3a で、配置を動かすと見積と出所がパネルの搬送の行でその場で変わって見えることが分かる"
+                labels stage-s3
 
-                    context CostS3TheEstimateMovesWithTheLayout
+                    solution CostS3TheEstimateMovesWithTheLayout
                     uuid 38f2ec22-9be4-4cd3-a0c8-19a48105880d
-                    summary "工数: 見積 1 commit (表示 1 か所 + 表示の純粋関数のテスト) / 実績 未着手"
+                    summary "工数: 見積 1 commit (表示 1 か所 + 表示の純粋関数のテスト) / 実績 2026-12-11 の 1 commit — 俯瞰で S3a (パネルの行) と S3b (3D の弧) に分け、S3a にテンプレの書き直し (UR20・手のカメラ・90° 先のコンベヤ・搬送の宣言) が入った"
 
-                    assumption PlanS3TheEstimateMovesWithTheLayout
-                    uuid 776aed23-1de4-49aa-b1c1-abaada889a73
-                    summary "証拠予定: S3 の画面確認: パレタイズのテンプレでパレットを 90° から 180° へ回し、見積が約 200 から 160〜170 ケース/時へ動く 満期=PATH:src/view/ThroughputEstimateMath.test.js"
+                    solution EvidenceS3a
+                    uuid 938fc43c-e87d-4972-ab75-793c285e8c77
+                    summary "src/view/ThroughputEstimateMath.test.js 10 件 (4 値すべての文・知らない値で throw・合わない条件の名指し・テンプレで 90° の約 200 から 180° の 160〜170)、src/controller/GraspController.test.js 2 件 (搬送の行の見積と、読み直しで変わること・合う行の無い理由)、e2e/robot-transfers.spec.js 1 件 (テンプレを開いて約 200、パレットを数値入力で 135° の 178〜184、180° の 160〜170)"
+                    artifacts
+                    - "src/view/ThroughputEstimateMath.test.js"
+                    - "src/controller/GraspController.test.js"
+                    - "e2e/robot-transfers.spec.js"
+
+                    assumption PlanS3bTheSwingArcIsDrawn
+                    uuid b7125a1a-5430-4aa9-96c0-1a15e9d6693e
+                    summary "証拠予定: 段 S3b で、選んだ搬送の旋回の弧を 3D に描き、パネルの見積と同じ角度を指すことを確かめる (演出の段を実装前に宣言する — 原則 #30) 満期=GREP:docs/adr/README.md::S3b 実装済み"
 
         goal TheDesignMirrorsGeneralForms
         uuid 9f201d2a-6675-4e02-8e49-5514d51375b4
@@ -109,8 +121,8 @@ artifacts
 
                         goal D2PickAndPlaceAreDeclaredNotGuessed
                         uuid 50193ca0-3842-48ef-89d4-4ab6314accd7
-                        summary "取る所と置く所はロボットが宣言し、無ければ見積を出さない"
-                        labels decision-D2, support-exploring
+                        summary "取る所と置く所はロボットが搬送 (from → to) として宣言し、無ければ見積を出さない"
+                        labels decision-D2
 
                             context D2PickAndPlaceAreDeclaredNotGuessedForm
                             uuid 153a59f7-32f7-455e-9c3a-13c8fc1383e5
@@ -120,9 +132,11 @@ artifacts
                             uuid e2cfc0e4-ce10-4314-80f6-dc6131b59061
                             summary "却下: 最寄りの物から推し量る — 置き場が 2 つある配置で黙って間違える"
 
-                            assumption D2PickAndPlaceAreDeclaredNotGuessedPlan
+                            solution D2PickAndPlaceAreDeclaredNotGuessedEvidence
                             uuid 9037f3df-88d9-4680-b965-3536e521a7bd
-                            summary "証拠予定: S2 のテスト 宣言が欠けると notDeclared になる 満期=GREP:schema/layout-1.1.schema.json::ADR-178"
+                            summary "単体テスト: 搬送が 0 本なら見積は無く、端が消えた搬送は notDeclared と欠けた端を返し、最寄りの物は読まない (transferEstimates は宣言だけを母集団にする)"
+                            artifacts
+                            - "src/domain/transfer.test.js"
 
                         goal D3SwingIsTheAzimuthDifference
                         uuid 67e2834b-bd44-4191-9ac0-99cc1c6b33ea
@@ -221,7 +235,7 @@ artifacts
 
                         goal D7FourClosedAnswers
                         uuid 25415e68-91a1-4fa1-8716-e17f4d24ac3c
-                        summary "見積の答えは estimated・outsideMeasuredRange・noMatchingRow・notDeclared の 4 値"
+                        summary "見積の答えは estimated・outsideMeasuredRange・noMatchingRow・notDeclared (端が無い) の 4 値"
                         labels decision-D7
 
                             context D7FourClosedAnswersForm
@@ -230,7 +244,7 @@ artifacts
 
                             justification D7FourClosedAnswersRejected
                             uuid 67b1b45f-a838-467b-ab17-117b13ce9319
-                            summary "却下: 数が無いときに null を返す — 範囲外と宣言欠けと条件違いが同じ顔になる"
+                            summary "却下: 数が無いときに null を返す — 範囲外と端の欠けと条件違いが同じ顔になる"
 
                             solution D7FourClosedAnswersEvidence
                             uuid 555f8a2a-3f2d-49cc-9a10-dd401efff0af
@@ -258,7 +272,7 @@ artifacts
 
                             solution D3MachineEvidence
                             uuid 1e3ff7d8-2647-4b0e-8f22-9ea1b26b981d
-                            summary "単体テスト: パレタイズのテンプレ (examples/layout_palletizing.json) の 4 箱と、90° 先の取る所 (半径 0.9 m) で、方位差と UR20 の IK の J1 差を比べる — 最大 2.8° (2026-12-10)"
+                            summary "単体テスト: パレタイズのテンプレ (examples/layout_palletizing.json) の 4 箱と、90° 先の供給コンベヤの天面 (半径 1.0 m) で、方位差と UR20 の IK の J1 差を比べる — 最大 4.1° (2026-12-11。テンプレにコンベヤを置く前は仮の点 0.9 m で 2.8°)"
                             artifacts
                             - "src/domain/throughputEstimate.test.js"
 
@@ -286,6 +300,22 @@ artifacts
             uuid e855964f-4b55-46b3-a56e-89abee2ef8f4
             summary "残しと崩れごとに論じる"
 
+                goal TaskWordsAreTwoClosedWordsForNow
+                uuid 96737be1-e4b7-437f-8df2-2b5ad3d46751
+                summary "作業の語は当面、実測の行が要る 2 語 (palletize / depalletize) の閉じた語彙で持つ — 組み合わせとして作り直す議論は残す"
+                labels def-086
+
+                    solution TaskWordsDeferralIsRegistered
+                    uuid f47582e7-4e98-40fd-a9d3-ede449052c42
+                    summary "DEFERRAL_LEDGER の DEF-086 (満期は作業の語を組み合わせとして作り直す ADR が索引に載ったとき)。ADR-178 の実装メモ (S2) の残しにも記載"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+                    - "docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md"
+
+                    assumption TwoClosedWordsDoNotBlockTheRework
+                    uuid 0bf3e21a-6850-42de-88e6-3e9eab982950
+                    summary "反証されうる仮説: 閉じた 2 語は語を足しても今の文書を壊さないので、組み合わせの語彙への作り直しを妨げない。反証の形: 作り直しで palletize が 2 つの事実に割れ、既存の文書の task を読み替える規則が要る"
+
                 goal AzimuthIsAcceptedForJ1
                 uuid ab670d55-9182-43aa-bebc-52e97dee67d5
                 summary "J1 の角度差を方位の差で代える近似を受け入れる"
@@ -299,7 +329,7 @@ artifacts
 
                     assumption AzimuthErrorReopensWhenRadiiDiffer
                     uuid 566d5d07-31bc-4194-b860-e50cfc833902
-                    summary "反証されうる仮説 (残る形): 取る所と置く所の半径が大きく違う配置でも、方位差と J1 差のずれは 5° 以内。反証の形: 表示 (S3) で動かした配置で 5° を超える例。そのときは IK の J1 で計算する 満期=PATH:src/view/ThroughputEstimateMath.test.js"
+                    summary "反証されうる仮説 (残る形): 取る所と置く所の半径が大きく違う配置でも、方位差と J1 差のずれは 5° 以内。反証の形: 動かした配置で 5° を超える例。そのときは IK の J1 で計算する。S3a (パネルの行) は方位の差だけを出し J1 と並べないので、この仮説を問えない — 旋回の弧を腕と並べて描く S3b へ満期を移した (2026-12-11) 満期=GREP:docs/adr/README.md::S3b 実装済み"
 
                 goal TwoPointLinearIsAccepted
                 uuid 16995c03-2d12-4bb4-ac3d-21e6de80f3f0
