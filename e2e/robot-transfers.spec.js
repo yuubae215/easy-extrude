@@ -209,3 +209,44 @@ test('a robot base with no parent says so — not the first object in the list (
   await expect(parent.locator('option:checked')).toHaveText('— none (world) —')
   expect(errors).toEqual([])
 })
+
+test('the swing arc shows while the robot is selected, and the arc and the estimate follow a drag of the base before it lands (ADR-178 S3b)', async ({ page }) => {
+  const errors = await boot(page)
+  // The template bolts the base to its pedestal (a fastened link), which
+  // refuses a grab of the base. Unbolted here, so the base itself can be dragged.
+  const unbolted = { ...PALLETIZING, constraints: PALLETIZING.constraints.filter(c => c.source !== 'robot_base') }
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), unbolted)).toBe(true)
+  const estimate = () => page.getByTestId('robot-transfer-estimate')
+  const arcs = () => page.evaluate(() => window.__easyExtrude.swingArcState())
+
+  // Nothing selected that owns a transfer → no arc.
+  expect((await arcs()).arcs).toEqual([])
+
+  await selectRobot(page)
+  await expect.poll(async () => (await arcs()).level).toBe(1)
+  await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)).toEqual(['swing 90°'])
+  await expect(estimate()).toContainText('swing 90°')
+
+  // Grab the base and move it — no click yet: the drag has not landed.
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  await page.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2 + 60, { steps: 10 })
+  await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)[0], { message: 'the arc did not follow the drag' })
+    .not.toBe('swing 90°')
+  const during = (await arcs()).arcs[0].caption
+  // The panel's number reads the same angle as the arc, before any landing.
+  await expect(estimate()).toContainText(during)
+
+  // Cancel: the base goes back — and so do the arc and the number, with no command.
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)).toEqual(['swing 90°'])
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+
+  // Deselect → the arc fades and is freed.
+  await page.keyboard.press('Escape')
+  await page.locator('#canvas-container canvas').click({ position: { x: 8, y: box.height - 8 } }).catch(() => {})
+  await selectByName(page, 'Pallet')
+  await expect.poll(async () => (await arcs()).arcs).toEqual([])
+  expect(errors).toEqual([])
+})

@@ -103,6 +103,38 @@ test('D3 machine: on the palletizing template the azimuth swing is within 5° of
   assert.ok(worst <= 5, `azimuth vs J1 swing differ by ${worst.toFixed(2)}° (> 5° falsifies the approximation)`)
 })
 
+test('D3 machine (S3b): away from the template, the azimuth misses J1 by |asin(d4/r_from) − asin(d4/r_to)| — over 5° when the radii differ a lot', () => {
+  // The S3a leftover: the template's radii (0.74–1.13 m) kept the error at
+  // 4.1°, but the hypothesis was about radii that differ a lot. With the flange
+  // pointing straight down the wrist centre stands over the tcp, so J1 sits off
+  // the azimuth by asin(d4 / r) — and the swing error is the difference of that
+  // offset between the two ends. This pins the model against the IK on a grid
+  // and records where it crosses the 5° line (GSN: AzimuthErrorIsSmallForPalletizing).
+  const urdf = readFileSync(fileURLToPath(new URL('../../public/robot/skeleton_ur20.urdf', import.meta.url)), 'utf8')
+  const dh = kinematicsDeclarationFromUrdf(urdf).dh
+  const base = { position: { x: 0, y: 0, z: 0 }, quaternion: null }
+  const j1 = (x, y) => {
+    const solutions = inverseKinematics(dh, [1, 0, 0, x, 0, -1, 0, y, 0, 0, -1, 0.3, 0, 0, 0, 1])
+    assert.ok(solutions.length > 0, `UR20 reaches (${x}, ${y})`)
+    return solutions[0][0]
+  }
+  const deg = 180 / Math.PI
+  const model = (ra, rb) => Math.abs(Math.asin(dh.d4 / ra) - Math.asin(dh.d4 / rb)) * deg
+  const errorAt = (ra, rb, swing) => {
+    const a = { x: ra, y: 0, z: 0 }
+    const b = { x: rb * Math.cos(swing / deg), y: rb * Math.sin(swing / deg), z: 0 }
+    let dj = Math.abs(j1(b.x, b.y) - j1(a.x, a.y)) * deg
+    if (dj > 180) dj = 360 - dj
+    return Math.abs(dj - swingAngleDeg(base, a, b))
+  }
+  for (const [ra, rb] of [[1.0, 1.0], [0.8, 1.2], [0.6, 1.4], [0.5, 1.5], [0.4, 1.6]]) {
+    for (const swing of [90, 135]) close(errorAt(ra, rb, swing), model(ra, rb), 0.05)
+  }
+  // Well outside the 5° line for a near and a far end (the template, whose
+  // pairs are closer in radius, stays inside it — the test above).
+  assert.ok(errorAt(0.5, 1.5, 90) > 15, 'a 0.5 m / 1.5 m pair misses J1 by about 16°')
+})
+
 // ── D5: the camera configuration comes from the parenting ──────────────────
 
 const scene = (...extra) => [

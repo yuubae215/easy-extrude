@@ -105,6 +105,7 @@ import { GraspController }            from './GraspController.js'
 import { GraspGhostView }             from '../view/GraspGhostView.js'
 import { GraspSampleView }            from '../view/GraspSampleView.js'
 import { GraspDeclarationView }       from '../view/GraspDeclarationView.js'
+import { SwingArcView }               from '../view/SwingArcView.js'
 import { ArrangementStatusView }      from '../view/ArrangementStatusView.js'
 import { ArrangementController }      from './ArrangementController.js'
 import { ZoneOwnershipController }    from './ZoneOwnershipController.js'
@@ -671,6 +672,8 @@ export class AppController {
       createGhostView: () => new GraspGhostView(this._sceneView.scene, document.body),
       createSampleView: () => new GraspSampleView(this._sceneView.scene),
       createDeclarationView: () => new GraspDeclarationView(this._sceneView.scene),
+      // The swing each transfer of the selected robot makes (ADR-178 S3b — Tier F).
+      createSwingArcView: () => new SwingArcView(this._sceneView.scene),
       // The all-phase interference analysis is offered against the real backend
       // only (ADR-157 D6) — the stub would have to fabricate it.
       stubLane: GRASP_STUB_ENABLED,
@@ -1347,6 +1350,9 @@ export class AppController {
             : null,
         }
       },
+      // The swing arcs on screen (ADR-178 S3b) — read-only, for the e2e:
+      // which transfers have an arc, its caption, and the cue level.
+      swingArcState: () => this._graspCtrl?.swingArcState() ?? null,
       robotState: () => this._robots().map(r => ({
         id: r.id,
         label: r.label,

@@ -88,6 +88,7 @@ import { createSetRobotModelCommand } from '../command/SetRobotModelCommand.js'
 import { createSetRobotTransfersCommand } from '../command/SetRobotTransfersCommand.js'
 import { resolveTransfers, transferEndpointRefusal, transferEstimates } from '../domain/transfer.js'
 import { estimateLine } from '../view/ThroughputEstimateMath.js'
+import { swingArcPicture, swingArcSignature } from '../view/SwingArcMath.js'
 import { isOriginFrame } from '../domain/originFrame.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { MeasureLine } from '../domain/MeasureLine.js'
@@ -126,6 +127,17 @@ export class GraspController {
      */
     this._robotArms = deps.robotArms ?? null
     this._createSampleView = deps.createSampleView ?? null
+    /**
+     * The 3D swing arcs (ADR-178 S3b) — THREE side, so a factory; absent in the
+     * unit lane. Sole owner here; the per-frame reader `_followSwings` feeds it.
+     */
+    this._createSwingArcView = deps.createSwingArcView ?? null
+    /** @type {object|null} */
+    this._swingView = null
+    /** What the transfers' geometry looked like on the last frame (estimate re-read on change). */
+    this._swingSig = null
+    /** What the drawn arcs looked like (redraw on change only). */
+    this._arcSig = null
     /**
      * Whether this build answers grasp searches with the stub (ADR-117). The
      * all-phase analysis is offered only against the real backend (ADR-157 D6),
@@ -459,18 +471,96 @@ export class GraspController {
 
   /**
    * Per-transfer estimates from the scene as it stands (ADR-178 S3a). Read at
-   * each roster refresh — which runs on a landed command, not on every drag
-   * frame (owner 2026-12-11 — Q2) — so nothing here is cached (原則 #24).
+   * each roster refresh — on a landed command, and (S3b, owner 2026-12-11 Q4)
+   * on any frame whose swing geometry changed (`_followSwings`), so the number
+   * follows a drag — nothing here is cached (原則 #24).
    */
   _transferEstimates(robot, objects) {
+    const geo = this._swingGeometry(robot)
+    return geo ? transferEstimates(robot, objects, geo) : []
+  }
+
+  /**
+   * Where a robot's swings are read from: its base's world pose and each end's
+   * world position — the one read both the estimate and the arc use (ADR-178
+   * S3b — so the number and the picture are of the same angle).
+   * @returns {null|{basePose: object, positionOf: (id: string) => object|null}}
+   */
+  _swingGeometry(robot) {
     const service = this._ctrl._service
     const pose = service?.worldPoseOf?.(robot.baseFrame.id) ?? null
-    if (!pose || !service?.entityWorldPosition) return []
-    const basePose = {
-      position:   { x: pose.position.x, y: pose.position.y, z: pose.position.z },
-      quaternion: { x: pose.quaternion.x, y: pose.quaternion.y, z: pose.quaternion.z, w: pose.quaternion.w },
+    if (!pose || !service?.entityWorldPosition) return null
+    return {
+      basePose: {
+        position:   { x: pose.position.x, y: pose.position.y, z: pose.position.z },
+        quaternion: { x: pose.quaternion.x, y: pose.quaternion.y, z: pose.quaternion.z, w: pose.quaternion.w },
+      },
+      positionOf: (id) => service.entityWorldPosition(id),
     }
-    return transferEstimates(robot, objects, { basePose, positionOf: (id) => service.entityWorldPosition(id) })
+  }
+
+  /** What the swing arcs show right now (debug / e2e read — ADR-178 S3b). */
+  swingArcState() {
+    return this._swingView ? this._swingView.state() : { level: 0, arcs: [] }
+  }
+
+  /**
+   * The per-frame reader of the swings (ADR-178 S3b; owner 2026-12-11 Q4: the
+   * arc and the estimate follow a drag, not only its landing).
+   *
+   * Each frame it reads every robot's transfers' geometry into a short
+   * signature. Only when that changes does anything else run:
+   *   - the roster (and with it the panel's estimate line) is re-read — the
+   *     landing still re-reads too; the per-frame path adds the drag frames,
+   *     and nothing heavier than the roster (no grasp search) runs on them;
+   *   - the arcs of the SELECTED robot (its base or tcp is the active object —
+   *     Q2) are redrawn.
+   * The arcs' presence rides the selection cue inside the view (Tier F).
+   * Nothing here is cached beyond "what did the last frame look like" (原則 #24:
+   * every frame re-derives from the scene, never from the last answer).
+   * @param {number} t loop clock (seconds)
+   */
+  _followSwings(t) {
+    const scene = this._ctrl._scene
+    if (!scene?.objects) return
+    const all = [...scene.objects.values()]
+    const robots = resolveRobots(all)
+    const active = robotForFrameId(robots, scene.activeId ?? null)
+    const parts = []
+    const items = []
+    for (const robot of robots) {
+      const geo = this._swingGeometry(robot)
+      if (!geo) continue
+      for (const tr of resolveTransfers(robot.baseFrame, all)) {
+        const pic = swingArcPicture(
+          geo.basePose,
+          tr.missing.includes('from') ? null : geo.positionOf(tr.from),
+          tr.missing.includes('to') ? null : geo.positionOf(tr.to),
+        )
+        const key = `${robot.id}/${tr.key}`
+        parts.push(`${key}:${swingArcSignature(pic)}`)
+        if (robot === active && pic) items.push({ key, pic })
+      }
+    }
+    const sig = parts.join(';')
+    if (sig !== this._swingSig) {
+      const first = this._swingSig === null
+      this._swingSig = sig
+      if (!first) this.refreshRobots()
+    }
+    if (!this._createSwingArcView) return
+    if (!this._swingView) {
+      if (items.length === 0) return
+      this._swingView = this._createSwingArcView()
+    }
+    if (items.length > 0) {
+      const arcSig = items.map(i => `${i.key}:${swingArcSignature(i.pic)}:${i.pic.caption}`).join(';')
+      if (arcSig !== this._arcSig) { this._arcSig = arcSig; this._swingView.show(items) }
+    } else {
+      this._arcSig = null   // the fade runs on the last picture; the next one is drawn afresh
+    }
+    this._swingView.setPresent(items.length > 0, t)
+    this._swingView.tick(t)
   }
 
   /**
@@ -1793,6 +1883,7 @@ export class GraspController {
    */
   tick(t) {
     this._lastTickMs = t * 1000
+    this._followSwings(t)
     this._tickReplay(this._lastTickMs)
     if (!this._ghost) return
     const sv = this._ctrl._sceneView

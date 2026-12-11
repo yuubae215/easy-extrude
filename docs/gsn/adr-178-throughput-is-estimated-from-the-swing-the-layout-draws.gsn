@@ -63,7 +63,7 @@ artifacts
 
                 goal StageS3TheEstimateMovesWithTheLayout
                 uuid 37ea960e-a467-46b5-b94b-e2ddb25a051d
-                summary "段 S3a で、配置を動かすと見積と出所がパネルの搬送の行でその場で変わって見えることが分かる"
+                summary "段 S3 で、配置を動かすと見積と出所がパネルの搬送の行でその場で変わって見え (S3a)、見積が読んだ旋回が 3D の弧として同じ角度で見える (S3b) ことが分かる"
                 labels stage-s3
 
                     solution CostS3TheEstimateMovesWithTheLayout
@@ -78,9 +78,12 @@ artifacts
                     - "src/controller/GraspController.test.js"
                     - "e2e/robot-transfers.spec.js"
 
-                    assumption PlanS3bTheSwingArcIsDrawn
-                    uuid b7125a1a-5430-4aa9-96c0-1a15e9d6693e
-                    summary "証拠予定: 段 S3b で、選んだ搬送の旋回の弧を 3D に描き、パネルの見積と同じ角度を指すことを確かめる (演出の段を実装前に宣言する — 原則 #30) 満期=GREP:docs/adr/README.md::S3b 実装済み"
+                    solution EvidenceS3b
+                    uuid 8ff07b3d-05ce-4e10-9f95-4da41a749903
+                    summary "段 S3b (2026-12-11、演出の段は実装前に Tier F と宣言 — Q1): src/view/SwingArcMath.test.js 7 件 (見積と同じ関数・同じ角度、from の方位から符号つきの短い回り、土台の回転と高さ、角度が無ければ弧も無い、変わったときだけ描き直す署名、選択の手掛かりに乗り reduced で即座に着く)、e2e/robot-transfers.spec.js 1 件 (ロボットを選ぶと弧が出る・土台をグラブで動かすと着地の前に弧と見積が同じ角度へ動く・取り消すと戻る・選択を外すと消える — 毎フレームの読み直しを外すと落ちることを確かめた)。毎フレームの読み手の重さは実測でソフトウェア描画の待機 0.13 ms・ドラッグ中 0.9 ms (ADR-176 の 50 ms の線のはるか内側)"
+                    artifacts
+                    - "src/view/SwingArcMath.test.js"
+                    - "e2e/robot-transfers.spec.js"
 
         goal TheDesignMirrorsGeneralForms
         uuid 9f201d2a-6675-4e02-8e49-5514d51375b4
@@ -327,9 +330,15 @@ artifacts
                     artifacts
                     - "src/domain/throughputEstimate.test.js"
 
-                    assumption AzimuthErrorReopensWhenRadiiDiffer
-                    uuid 566d5d07-31bc-4194-b860-e50cfc833902
-                    summary "反証されうる仮説 (残る形): 取る所と置く所の半径が大きく違う配置でも、方位差と J1 差のずれは 5° 以内。反証の形: 動かした配置で 5° を超える例。そのときは IK の J1 で計算する。S3a (パネルの行) は方位の差だけを出し J1 と並べないので、この仮説を問えない — 旋回の弧を腕と並べて描く S3b へ満期を移した (2026-12-11) 満期=GREP:docs/adr/README.md::S3b 実装済み"
+                    solution AzimuthErrorFalsifiedWhenRadiiDiffer
+                    uuid c1b1df9e-48f7-4b1e-b53a-12088bc951b6
+                    summary "反証の試行 (2026-12-11、S3b): 手先を真下に向けた UR20 で、ずれは |asin(d4/r_from) − asin(d4/r_to)| (d4 = 0.201 m) に格子で 0.05° 以内で一致する。半径 0.5 m と 1.5 m の組では約 16° — 「半径が大きく違っても 5° 以内」の仮説は反証された。テンプレの組 (半径 0.74〜1.13 m・取る所 1.0 m) は最大 4.1° で線の内側のまま。弧は見積と同じ方位の差を描く (当事者 2026-12-11 Q3) ので、画面はこの差を見せない"
+                    artifacts
+                    - "src/domain/throughputEstimate.test.js"
+
+                    assumption AzimuthErrorOutsideTheLineAwaitsTheOwner
+                    uuid ea96e2ac-8fe5-4f37-b917-5c9359c9731e
+                    summary "反証の後の扱いは当事者の判断待ち: 事前に書いた対処は「IK の J1 で計算する」(D3 を改める) だが、見積の入力を変えるのは設計判断なので S3b では行わなかった。選択肢は (a) D3 を J1 に改める / (b) 方位のまま、ずれの式が 5° を超える配置では見積に注記を添える / (c) 方位のまま受け入れる範囲を本文に書く 満期=GREP:docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md::D3 の改訂"
 
                 goal TwoPointLinearIsAccepted
                 uuid 16995c03-2d12-4bb4-ac3d-21e6de80f3f0

@@ -185,9 +185,11 @@ function rotateByInverse(q, v) {
 const AXIS_EPS = 1e-9
 
 /**
- * The swing between two points, seen from the robot's base (D3):
+ * The swing between two points, seen from the robot's base (D3) — signed, with
+ * where it starts, so a picture of it (ADR-178 S3b, the 3D arc) reads the SAME
+ * angle the estimate reads (one source — §1.1):
  *
- *   θ = | wrap( atan2(q_y, q_x) − atan2(p_y, p_x) ) | ,  wrap: (−180°, 180°]
+ *   from = atan2(p_y, p_x) ,  sweep = wrap( atan2(q_y, q_x) − from ) ,  wrap: (−180°, 180°]
  *
  * in the base frame's XY plane — the short way round. Positions are WORLD
  * positions; the base pose maps them into the base frame.
@@ -195,21 +197,49 @@ const AXIS_EPS = 1e-9
  * @param {{position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null}} basePose
  * @param {{x:number,y:number,z:number}} from  world position of the transfer's `from` end (where it picks)
  * @param {{x:number,y:number,z:number}} to    world position of the transfer's `to` end (where it puts)
- * @returns {number|null} degrees in [0, 180]; null when either point stands on
- *   the base's own axis, where no azimuth exists (every swing reaches it)
+ * @returns {null|Readonly<{
+ *   fromAzimuthDeg: number, sweepDeg: number,
+ *   fromRadius: number, toRadius: number,
+ *   fromLocal: {x:number,y:number,z:number}, toLocal: {x:number,y:number,z:number},
+ * }>} `sweepDeg` ∈ (−180, 180] (positive = counter-clockwise seen from the
+ *   base's +Z); radii in the base's XY plane, in the inputs' length unit. null
+ *   when either point stands on the base's own axis, where no azimuth exists
  */
-export function swingAngleDeg(basePose, from, to) {
+export function swingOf(basePose, from, to) {
   const q = basePose.quaternion ?? { x: 0, y: 0, z: 0, w: 1 }
   const local = (p) => rotateByInverse(q, {
     x: p.x - basePose.position.x, y: p.y - basePose.position.y, z: p.z - basePose.position.z,
   })
   const a = local(from), b = local(to)
-  if (Math.hypot(a.x, a.y) < AXIS_EPS || Math.hypot(b.x, b.y) < AXIS_EPS) return null
-  let d = Math.atan2(b.y, b.x) - Math.atan2(a.y, a.x)
+  const ra = Math.hypot(a.x, a.y), rb = Math.hypot(b.x, b.y)
+  if (ra < AXIS_EPS || rb < AXIS_EPS) return null
+  const start = Math.atan2(a.y, a.x)
+  let d = Math.atan2(b.y, b.x) - start
   // wrap into (−π, π]
   while (d <= -Math.PI) d += 2 * Math.PI
   while (d > Math.PI) d -= 2 * Math.PI
-  return Math.abs(d) * 180 / Math.PI
+  return Object.freeze({
+    fromAzimuthDeg: start * 180 / Math.PI,
+    sweepDeg: d * 180 / Math.PI,
+    fromRadius: ra, toRadius: rb,
+    fromLocal: Object.freeze(a), toLocal: Object.freeze(b),
+  })
+}
+
+/**
+ * The swing's size — what the estimate reads (D3):
+ *
+ *   θ = | wrap( atan2(q_y, q_x) − atan2(p_y, p_x) ) |
+ *
+ * @param {Parameters<typeof swingOf>[0]} basePose
+ * @param {{x:number,y:number,z:number}} from
+ * @param {{x:number,y:number,z:number}} to
+ * @returns {number|null} degrees in [0, 180]; null when either point stands on
+ *   the base's own axis, where no azimuth exists (every swing reaches it)
+ */
+export function swingAngleDeg(basePose, from, to) {
+  const s = swingOf(basePose, from, to)
+  return s === null ? null : Math.abs(s.sweepDeg)
 }
 
 // ── Camera configuration (D5) ───────────────────────────────────────────────
