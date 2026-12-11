@@ -12,6 +12,7 @@ import {
   THROUGHPUT_TASK, CAMERA_CONFIGURATION, CONDITION_UNKNOWN, ESTIMATE_KIND,
   MEASURED_THROUGHPUT_ROWS, SWING_ANGLE_TOLERANCE_DEG,
   assertMeasuredRows, swingAngleDeg, cameraConfigurationFor, estimateThroughput,
+  azimuthJ1Error, AZIMUTH_J1_TOLERANCE_DEG,
 } from './throughputEstimate.js'
 import { ROBOT_MODEL_ID } from './robotModel.js'
 import { resolveRobots, ROBOT_ROLE } from './robotFrames.js'
@@ -101,6 +102,38 @@ test('D3 machine: on the palletizing template the azimuth swing is within 5° of
     worst = Math.max(worst, Math.abs(dj - azimuth))
   }
   assert.ok(worst <= 5, `azimuth vs J1 swing differ by ${worst.toFixed(2)}° (> 5° falsifies the approximation)`)
+})
+
+test('D3 machine (S3b): away from the template, the azimuth misses J1 by |asin(d4/r_from) − asin(d4/r_to)| — over 5° when the radii differ a lot', () => {
+  // The S3a leftover: the template's radii (0.74–1.13 m) kept the error at
+  // 4.1°, but the hypothesis was about radii that differ a lot. With the flange
+  // pointing straight down the wrist centre stands over the tcp, so J1 sits off
+  // the azimuth by asin(d4 / r) — and the swing error is the difference of that
+  // offset between the two ends. This pins the model against the IK on a grid
+  // and records where it crosses the 5° line (GSN: AzimuthErrorIsSmallForPalletizing).
+  const urdf = readFileSync(fileURLToPath(new URL('../../public/robot/skeleton_ur20.urdf', import.meta.url)), 'utf8')
+  const dh = kinematicsDeclarationFromUrdf(urdf).dh
+  const base = { position: { x: 0, y: 0, z: 0 }, quaternion: null }
+  const j1 = (x, y) => {
+    const solutions = inverseKinematics(dh, [1, 0, 0, x, 0, -1, 0, y, 0, 0, -1, 0.3, 0, 0, 0, 1])
+    assert.ok(solutions.length > 0, `UR20 reaches (${x}, ${y})`)
+    return solutions[0][0]
+  }
+  const deg = 180 / Math.PI
+  const model = (ra, rb) => Math.abs(Math.asin(dh.d4 / ra) - Math.asin(dh.d4 / rb)) * deg
+  const errorAt = (ra, rb, swing) => {
+    const a = { x: ra, y: 0, z: 0 }
+    const b = { x: rb * Math.cos(swing / deg), y: rb * Math.sin(swing / deg), z: 0 }
+    let dj = Math.abs(j1(b.x, b.y) - j1(a.x, a.y)) * deg
+    if (dj > 180) dj = 360 - dj
+    return Math.abs(dj - swingAngleDeg(base, a, b))
+  }
+  for (const [ra, rb] of [[1.0, 1.0], [0.8, 1.2], [0.6, 1.4], [0.5, 1.5], [0.4, 1.6]]) {
+    for (const swing of [90, 135]) close(errorAt(ra, rb, swing), model(ra, rb), 0.05)
+  }
+  // Well outside the 5° line for a near and a far end (the template, whose
+  // pairs are closer in radius, stays inside it — the test above).
+  assert.ok(errorAt(0.5, 1.5, 90) > 15, 'a 0.5 m / 1.5 m pair misses J1 by about 16°')
 })
 
 // ── D5: the camera configuration comes from the parenting ──────────────────
@@ -294,4 +327,14 @@ test('D6: the estimate imports only the robot catalog, the robot frames and the 
   // and it never names the measured-cycle-time Fact (ADR-053) in code
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
   assert.equal(/cycleTime/.test(code), false)
+})
+
+test('D3: azimuthJ1Error — the pinned model, the 5° line, and an end inside the shoulder offset', () => {
+  assert.equal(AZIMUTH_J1_TOLERANCE_DEG, 5)
+  assert.deepEqual({ ...azimuthJ1Error(0.201, 1, 1) }, { deg: 0, beyondTolerance: false })
+  const far = azimuthJ1Error(0.201, 0.5, 1.5)
+  assert.ok(far.beyondTolerance && Math.abs(far.deg - 16.0) < 0.1)
+  assert.deepEqual({ ...azimuthJ1Error(201, 150, 1000) }, { deg: null, insideOffset: true })   // any one length unit
+  assert.equal(azimuthJ1Error(0.201, 0, 1), null)
+  assert.equal(azimuthJ1Error(NaN, 1, 1), null)
 })

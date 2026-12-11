@@ -266,6 +266,12 @@ const cmd = new SetLynchClassCommand(id, oldClass, newClass, service)
 - **Principle**: `CommandStack.execute(cmd)` calls `cmd.execute()` then pushes to the undo stack. Using it for a just-completed operation double-applies the effect.
 - **Concrete Rule**: All `_confirm*()` handlers (Grab, FaceExtrude, Rotate, ExtrudePhase) and mutation helpers (`_deleteObject`, `_addObject`, `_renameObject`) complete the operation first via their own logic, then call `_commandStack.push(cmd)` to record it — **never** `_commandStack.execute(cmd)`. Use `execute()` only when the command is the single driver of the mutation (currently unused; reserved for future composite operations).
 
+## N-Panel Typed Pose Lands on the CommandStack
+
+- **Principle**: A typed number is the same statement as a confirmed drag — "it is here now". An edit that lands on no command has no undo, fires no landing, and so every reader of placement (the throughput estimates of ADR-178 S3a) had to be re-read by hand beside each handler. Found 2026-12-11 (ADR-178 S3a leftover).
+- **Concrete Rule**: `onFramePositionChange` / `onFrameRotationChange` / `onLocationChange` in `AppController` apply the value, return early if nothing changed (a blur fires `onChange` even without an edit), then call `_recordTypedEdit(obj, label, makeCommand)`. That helper is the one split by what the entity is: a document-declared entity goes through `ContextController.recordConfirmedPoses` (the doc edit is the undo record — ADR-129 D1), anything else pushes `makeCommand()` post-hoc. One field commit = one undo step. Handlers do not re-read dependants themselves; the landing does.
+- **Asked by**: `src/controller/TypedPoseEditLandsOnStack.test.js` — the population is every `uiView.on…` registration whose body writes a pose, so a new numeric-entry handler is checked the day it is written. `e2e/robot-transfers.spec.js` drives type → undo → estimate back.
+
 ## Entity Swap Methods Must Emit Domain Events
 
 - **Principle**: Any SceneService method that swaps one entity for another in `SceneModel` without going through `deleteObject`/`createXxx` bypasses event emission. Subscribers (OutlinerView, AppController) see stale state: the old entity's type icon persists, the new entity is invisible in the Outliner.

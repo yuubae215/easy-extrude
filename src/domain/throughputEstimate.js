@@ -185,9 +185,11 @@ function rotateByInverse(q, v) {
 const AXIS_EPS = 1e-9
 
 /**
- * The swing between two points, seen from the robot's base (D3):
+ * The swing between two points, seen from the robot's base (D3) — signed, with
+ * where it starts, so a picture of it (ADR-178 S3b, the 3D arc) reads the SAME
+ * angle the estimate reads (one source — §1.1):
  *
- *   θ = | wrap( atan2(q_y, q_x) − atan2(p_y, p_x) ) | ,  wrap: (−180°, 180°]
+ *   from = atan2(p_y, p_x) ,  sweep = wrap( atan2(q_y, q_x) − from ) ,  wrap: (−180°, 180°]
  *
  * in the base frame's XY plane — the short way round. Positions are WORLD
  * positions; the base pose maps them into the base frame.
@@ -195,21 +197,80 @@ const AXIS_EPS = 1e-9
  * @param {{position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null}} basePose
  * @param {{x:number,y:number,z:number}} from  world position of the transfer's `from` end (where it picks)
  * @param {{x:number,y:number,z:number}} to    world position of the transfer's `to` end (where it puts)
- * @returns {number|null} degrees in [0, 180]; null when either point stands on
- *   the base's own axis, where no azimuth exists (every swing reaches it)
+ * @returns {null|Readonly<{
+ *   fromAzimuthDeg: number, sweepDeg: number,
+ *   fromRadius: number, toRadius: number,
+ *   fromLocal: {x:number,y:number,z:number}, toLocal: {x:number,y:number,z:number},
+ * }>} `sweepDeg` ∈ (−180, 180] (positive = counter-clockwise seen from the
+ *   base's +Z); radii in the base's XY plane, in the inputs' length unit. null
+ *   when either point stands on the base's own axis, where no azimuth exists
  */
-export function swingAngleDeg(basePose, from, to) {
+export function swingOf(basePose, from, to) {
   const q = basePose.quaternion ?? { x: 0, y: 0, z: 0, w: 1 }
   const local = (p) => rotateByInverse(q, {
     x: p.x - basePose.position.x, y: p.y - basePose.position.y, z: p.z - basePose.position.z,
   })
   const a = local(from), b = local(to)
-  if (Math.hypot(a.x, a.y) < AXIS_EPS || Math.hypot(b.x, b.y) < AXIS_EPS) return null
-  let d = Math.atan2(b.y, b.x) - Math.atan2(a.y, a.x)
+  const ra = Math.hypot(a.x, a.y), rb = Math.hypot(b.x, b.y)
+  if (ra < AXIS_EPS || rb < AXIS_EPS) return null
+  const start = Math.atan2(a.y, a.x)
+  let d = Math.atan2(b.y, b.x) - start
   // wrap into (−π, π]
   while (d <= -Math.PI) d += 2 * Math.PI
   while (d > Math.PI) d -= 2 * Math.PI
-  return Math.abs(d) * 180 / Math.PI
+  return Object.freeze({
+    fromAzimuthDeg: start * 180 / Math.PI,
+    sweepDeg: d * 180 / Math.PI,
+    fromRadius: ra, toRadius: rb,
+    fromLocal: Object.freeze(a), toLocal: Object.freeze(b),
+  })
+}
+
+/**
+ * The swing's size — what the estimate reads (D3):
+ *
+ *   θ = | wrap( atan2(q_y, q_x) − atan2(p_y, p_x) ) |
+ *
+ * @param {Parameters<typeof swingOf>[0]} basePose
+ * @param {{x:number,y:number,z:number}} from
+ * @param {{x:number,y:number,z:number}} to
+ * @returns {number|null} degrees in [0, 180]; null when either point stands on
+ *   the base's own axis, where no azimuth exists (every swing reaches it)
+ */
+export function swingAngleDeg(basePose, from, to) {
+  const s = swingOf(basePose, from, to)
+  return s === null ? null : Math.abs(s.sweepDeg)
+}
+
+/**
+ * The line past which the azimuth stops standing in for J1's swing (ADR-178 D3,
+ * the GSN's falsification line — owner 2026-12-11: past it the estimate says so).
+ */
+export const AZIMUTH_J1_TOLERANCE_DEG = 5
+
+/**
+ * How far the azimuth swing misses the arm's J1 swing (ADR-178 D3, S3b's test):
+ * with the flange pointing straight down the wrist centre stands over the point,
+ * and J1 sits off its azimuth by asin(d4 / r), so
+ *
+ *   e = | asin(d4 / r_from) − asin(d4 / r_to) |
+ *
+ * Pinned against the UR20 IK on a grid (≤ 0.05° — throughputEstimate.test.js).
+ * The estimate keeps reading the azimuth; this only measures what that costs.
+ *
+ * @param {number} d4  the arm's shoulder offset (DH d4), in the radii's unit
+ * @param {number} fromRadius  the `from` end's distance from the base's axis
+ * @param {number} toRadius    the `to` end's distance from the base's axis
+ * @returns {{deg: number, beyondTolerance: boolean}|{deg: null, insideOffset: true}|null}
+ *   null when the inputs are not lengths; `insideOffset` when an end is within
+ *   d4 of the axis (no straight-down wrist reaches it, so there is no J1 to
+ *   compare with — said, not silently skipped)
+ */
+export function azimuthJ1Error(d4, fromRadius, toRadius) {
+  if (![d4, fromRadius, toRadius].every(v => Number.isFinite(v) && v > 0)) return null
+  if (fromRadius <= d4 || toRadius <= d4) return Object.freeze({ deg: null, insideOffset: true })
+  const e = Math.abs(Math.asin(d4 / fromRadius) - Math.asin(d4 / toRadius)) * 180 / Math.PI
+  return Object.freeze({ deg: e, beyondTolerance: e > AZIMUTH_J1_TOLERANCE_DEG })
 }
 
 // ── Camera configuration (D5) ───────────────────────────────────────────────

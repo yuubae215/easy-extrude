@@ -180,3 +180,97 @@ test('the palletizing template shows its transfer\'s estimate, and moving the pa
   await expect(estimate()).toContainText('swing 180°')
   expect(errors).toEqual([])
 })
+
+test('a typed position is one undo step, and undo moves the estimate back (ADR-178 S3a leftover)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  const estimate = () => page.getByTestId('robot-transfer-estimate')
+
+  await selectByName(page, 'Pallet')
+  await typeLocation(page, -900, 0)            // two fields → two committed edits
+  await selectRobot(page)
+  await expect(estimate()).toContainText('swing 180°')
+
+  // Before: typed numbers landed on no command, so Ctrl+Z skipped them.
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('Control+z')
+  await selectRobot(page)
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+  await expect(estimate()).toContainText('swing 90°')
+  expect(errors).toEqual([])
+})
+
+test('a robot base with no parent says so — not the first object in the list (N panel Parent)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  await selectRobot(page)
+  const parent = page.getByText('Parent', { exact: true }).locator('..').locator('select')
+  await expect(parent).toBeVisible()
+  await expect(parent.locator('option:checked')).toHaveText('— none (world) —')
+  expect(errors).toEqual([])
+})
+
+test('the swing arc shows while the robot is selected, and the arc and the estimate follow a drag of the base before it lands (ADR-178 S3b)', async ({ page }) => {
+  const errors = await boot(page)
+  // The template bolts the base to its pedestal (a fastened link), which
+  // refuses a grab of the base. Unbolted here, so the base itself can be dragged.
+  const unbolted = { ...PALLETIZING, constraints: PALLETIZING.constraints.filter(c => c.source !== 'robot_base') }
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), unbolted)).toBe(true)
+  const estimate = () => page.getByTestId('robot-transfer-estimate')
+  const arcs = () => page.evaluate(() => window.__easyExtrude.swingArcState())
+
+  // Nothing selected that owns a transfer → no arc.
+  expect((await arcs()).arcs).toEqual([])
+
+  await selectRobot(page)
+  await expect.poll(async () => (await arcs()).level).toBe(1)
+  await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)).toEqual(['swing 90°'])
+  await expect(estimate()).toContainText('swing 90°')
+
+  // Grab the base and move it — no click yet: the drag has not landed.
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  await page.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2 + 60, { steps: 10 })
+  await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)[0], { message: 'the arc did not follow the drag' })
+    .not.toBe('swing 90°')
+  const during = (await arcs()).arcs[0].caption
+  // The panel's number reads the same angle as the arc, before any landing.
+  await expect(estimate()).toContainText(during)
+
+  // Cancel: the base goes back — and so do the arc and the number, with no command.
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)).toEqual(['swing 90°'])
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+
+  // Select something no transfer names → the arc fades and is freed.
+  await selectByName(page, 'Stacked box 1')
+  await expect.poll(async () => (await arcs()).arcs).toEqual([])
+  expect(errors).toEqual([])
+})
+
+test('an end selected shows the swing of the transfers it belongs to; far apart radii add a J1 caution (ADR-178 D3 / S3b, owner 2026-12-11)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  const arcs = () => page.evaluate(() => window.__easyExtrude.swingArcState())
+
+  // The pallet is the transfer's `to` end: selecting it shows that transfer's arc.
+  await selectByName(page, 'Pallet')
+  await expect.poll(async () => (await arcs()).arcs.map(a => a.caption)).toEqual(['swing 90°'])
+  // A stacked box belongs to no transfer → no arc.
+  await selectByName(page, 'Stacked box 1')
+  await expect.poll(async () => (await arcs()).arcs).toEqual([])
+
+  // As shipped (conveyor 1.0 m, pallet 0.9 m from the axis) the azimuth is within 5° of J1: no caution.
+  await selectRobot(page)
+  await expect(page.getByTestId('robot-transfer-estimate')).toContainText('≈ 200 cases/h (estimated)')
+  await expect(page.getByTestId('robot-transfer-estimate-caution')).toHaveCount(0)
+
+  // Same 90° swing, pallet pushed out to 2.2 m: J1 now turns ≈ 6° differently → the caution, number kept.
+  await selectByName(page, 'Pallet')
+  await typeLocation(page, 0, 2200)
+  await selectRobot(page)
+  await expect(page.getByTestId('robot-transfer-estimate')).toContainText('≈ 200 cases/h (estimated)')
+  await expect(page.getByTestId('robot-transfer-estimate-caution')).toContainText(/J1 turns about 6° more or less here/)
+  expect(errors).toEqual([])
+})

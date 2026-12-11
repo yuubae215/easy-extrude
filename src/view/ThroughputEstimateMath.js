@@ -30,7 +30,7 @@
  * @module view/ThroughputEstimateMath
  */
 
-import { ESTIMATE_KIND, MEASURED_THROUGHPUT_ROWS, CONDITION_UNKNOWN } from '../domain/throughputEstimate.js'
+import { ESTIMATE_KIND, MEASURED_THROUGHPUT_ROWS, CONDITION_UNKNOWN, AZIMUTH_J1_TOLERANCE_DEG } from '../domain/throughputEstimate.js'
 import { robotModelById, isRobotModelId } from '../domain/robotModel.js'
 
 /** The catalog's name for a robot model id (the id itself when it is not in the catalog). */
@@ -87,11 +87,37 @@ export function unmatchedConditions(conditions, rows = MEASURED_THROUGHPUT_ROWS)
  * not an error in the layout).
  *
  * @param {{kind: string} & Record<string, any>} estimate  an `estimateThroughput` answer
- * @param {{rows?: ReadonlyArray<any>}} [opts]  `rows`: the table (tests pass their own; the app never does)
- * @returns {{tone: 'estimate'|'gap', text: string, basis: string|null}}
+ * @param {{rows?: ReadonlyArray<any>, azimuthError?: object|null}} [opts]  `rows`: the table (tests
+ *   pass their own; the app never does). `azimuthError`: `transferEstimates`' measure of how far
+ *   the azimuth misses J1 here (ADR-178 D3 — owner 2026-12-11 chose (b): say it under the number)
+ * @returns {{tone: 'estimate'|'gap', text: string, basis: string|null, caution: string|null}}
+ *   `caution` only ever qualifies an estimate (a gap has no number to be off)
  * @throws {Error} on an answer kind this module has no sentence for
  */
-export function estimateLine(estimate, { rows = MEASURED_THROUGHPUT_ROWS } = {}) {
+export function estimateLine(estimate, { rows = MEASURED_THROUGHPUT_ROWS, azimuthError = null } = {}) {
+  const line = wordAnswer(estimate, rows)
+  return { ...line, caution: line.tone === 'estimate' ? azimuthCaution(azimuthError) : null }
+}
+
+/**
+ * The note under an estimate whose swing the azimuth may misread (ADR-178 D3):
+ * nothing inside the line, a sentence past it, and a sentence when an end is
+ * too close to the axis to compare at all (said, not skipped — 原則 #11).
+ * @param {{deg: number|null, beyondTolerance?: boolean, insideOffset?: boolean}|null} e
+ * @returns {string|null}
+ */
+export function azimuthCaution(e) {
+  if (!e) return null
+  if (e.insideOffset) {
+    return 'J1 not checked — an end is closer to the robot\'s axis than its shoulder offset, so the swing is read as the azimuth difference only'
+  }
+  if (!e.beyondTolerance) return null
+  return `The swing is read as the azimuth difference; for this arm J1 turns about ${deg(e.deg)} more or less here `
+    + `(the two ends are at very different distances from the axis) — beyond the ${AZIMUTH_J1_TOLERANCE_DEG}° the estimate is accepted for, so it may be off`
+}
+
+/** The one sentence per answer kind (D7). */
+function wordAnswer(estimate, rows) {
   switch (estimate?.kind) {
     case ESTIMATE_KIND.ESTIMATED: {
       const { swingDeg, secondsPerCase: s, casesPerHour: c, basis } = estimate

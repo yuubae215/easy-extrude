@@ -133,3 +133,24 @@ test('the robot\'s own model and camera configuration are what the rows are matc
   assert.equal(estimate.conditions.robotModel, ROBOT_MODEL_ID.UR5E)
   assert.equal(estimate.conditions.cameraConfiguration, 'hand')
 })
+
+test('beside each estimate: how far the azimuth misses J1 for this arm (ADR-178 D3 — owner chose (b))', () => {
+  const objects = scene([
+    { from: 'conv', to: 'p1', task: 'palletize' },   // equal radii (1 m / 1 m) → inside the line
+    { from: 'near', to: 'p1', task: 'palletize' },   // 0.5 m / 1 m → beyond it
+    { from: 'conv', to: 'p1' },                      // no estimate → nothing to qualify
+  ]).concat([{ id: 'near', parentId: null }])
+  const pos = { ...POS, near: { x: 500, y: 0, z: 0 } }
+  const [robot] = resolveRobots(objects)
+  const geo = { ...geometry, positionOf: id => pos[id] ?? null, shoulderOffsetM: 0.201 }
+  const [same, near, none] = transferEstimates(robot, objects, geo)
+  assert.equal(same.azimuthError.deg, 0)
+  assert.equal(same.azimuthError.beyondTolerance, false)
+  assert.ok(near.azimuthError.beyondTolerance)
+  assert.ok(Math.abs(near.azimuthError.deg - (Math.asin(0.201 / 0.5) - Math.asin(0.201)) * 180 / Math.PI) < 1e-9)
+  assert.equal(none.azimuthError, null)
+  // Without the arm's d4 there is nothing to measure with — null, not a guess.
+  assert.equal(transferEstimates(robot, objects, { ...geometry, positionOf: id => pos[id] ?? null })[1].azimuthError, null)
+  // The four answers stay four: the estimate itself is unchanged.
+  assert.equal(near.estimate.kind, ESTIMATE_KIND.ESTIMATED)
+})
