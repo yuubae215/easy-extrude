@@ -30,7 +30,7 @@ import { SWING_ARC_CUE } from './SwingArcMath.js'
 /** Caption height as a share of the viewport — a constant screen size (原則 #27). */
 const CAPTION_HEIGHT = 0.024
 /** Full-level opacities; the cue level scales them (0 = gone). */
-const OPACITY = Object.freeze({ arc: 0.95, spoke: 0.55, caption: 1 })
+const OPACITY = Object.freeze({ arc: 0.95, spoke: 0.7, sector: 0.22, caption: 1 })
 const RENDER_ORDER = 18
 
 export class SwingArcView {
@@ -42,6 +42,9 @@ export class SwingArcView {
     scene.add(this._group)
     const color = new THREE.Color(COLOR.measure)
     this._arcMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false })
+    // A faint sector between the arc and the axis: a 1 px line over a pale box
+    // was all but invisible (2026-12-11 screenshot) — the angle reads as an area.
+    this._sectorMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, side: THREE.DoubleSide })
     this._spokeMat = new THREE.LineDashedMaterial({ color, transparent: true, opacity: 0, depthTest: false, depthWrite: false, dashSize: 40, gapSize: 25 })
     /** @type {Map<string, {arc: THREE.Line, spokes: THREE.LineSegments, caption: THREE.Sprite|null, text: string|null}>} */
     this._byKey = new Map()
@@ -88,15 +91,18 @@ export class SwingArcView {
         e = {
           arc: new THREE.Line(new THREE.BufferGeometry(), this._arcMat),
           spokes: new THREE.LineSegments(new THREE.BufferGeometry(), this._spokeMat),
+          sector: new THREE.Mesh(new THREE.BufferGeometry(), this._sectorMat),
           caption: null,
           text: null,
         }
+        e.sector.renderOrder = RENDER_ORDER - 1
         e.arc.renderOrder = RENDER_ORDER
         e.spokes.renderOrder = RENDER_ORDER
-        this._group.add(e.arc, e.spokes)
+        this._group.add(e.sector, e.arc, e.spokes)
         this._byKey.set(key, e)
       }
       writePoints(e.arc.geometry, pic.arc)
+      writeFan(e.sector.geometry, pic.center, pic.arc)
       writePoints(e.spokes.geometry, [...pic.spokes[0], ...pic.spokes[1]])
       e.spokes.computeLineDistances()
       if (e.text !== pic.caption) this._caption(e, pic.caption)
@@ -127,6 +133,7 @@ export class SwingArcView {
     const l = this._level
     this._arcMat.opacity = OPACITY.arc * l
     this._spokeMat.opacity = OPACITY.spoke * l
+    this._sectorMat.opacity = OPACITY.sector * l
     for (const e of this._byKey.values()) if (e.caption) e.caption.material.opacity = OPACITY.caption * l
     this._group.visible = l > 0 && this._byKey.size > 0
   }
@@ -166,7 +173,8 @@ export class SwingArcView {
   }
 
   _drop(key, e) {
-    this._group.remove(e.arc, e.spokes)
+    this._group.remove(e.sector, e.arc, e.spokes)
+    e.sector.geometry.dispose()
     e.arc.geometry.dispose()
     e.spokes.geometry.dispose()
     this._freeCaption(e)
@@ -179,8 +187,24 @@ export class SwingArcView {
     for (const [key, e] of [...this._byKey]) this._drop(key, e)
     this._arcMat.dispose()
     this._spokeMat.dispose()
+    this._sectorMat.dispose()
     this._scene.remove(this._group)
   }
+}
+
+/** Rewrite a triangle fan (center + arc points) in place — the sector under the arc. */
+function writeFan(geometry, center, arc) {
+  writePoints(geometry, [center, ...arc])
+  const tris = Math.max(0, arc.length - 1)
+  let index = geometry.getIndex()
+  if (!index || index.count < tris * 3) {
+    index = new THREE.Uint16BufferAttribute(new Uint16Array(Math.max(tris, 8) * 3), 1)
+    geometry.setIndex(index)
+  }
+  const a = index.array
+  for (let i = 0; i < tris; i++) { a[3 * i] = 0; a[3 * i + 1] = i + 1; a[3 * i + 2] = i + 2 }
+  index.needsUpdate = true
+  geometry.setDrawRange(0, tris * 3)
 }
 
 /** Rewrite a line geometry's points in place (grows the buffer only when needed). */

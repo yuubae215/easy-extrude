@@ -29,7 +29,7 @@ import { swingOf } from '../domain/throughputEstimate.js'
 import { SELECTION_CUE } from './CueFollowMath.js'
 
 /** The arc's radius as a share of the nearer end's radius (inside both spokes). */
-export const ARC_RADIUS_FRACTION = 0.45
+export const ARC_RADIUS_FRACTION = 0.7
 /** Arc segments per 180° (a polyline; at least 2 for any non-zero sweep). */
 export const ARC_SEGMENTS_PER_HALF_TURN = 48
 /** How far the caption sits outside the arc, as a share of the arc's radius. */
