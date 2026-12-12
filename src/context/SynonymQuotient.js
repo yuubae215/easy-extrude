@@ -215,6 +215,17 @@ export const QUOTIENT_TABLE = Object.freeze([
     synonyms: ['arranged', 'aligned', 'single file', 'in a row', '整列', '1列', '一列', '整列済み'] },
   { key: 'moving', en: 'moving', ja: '動いている', cat: 'materialFlow',
     synonyms: ['moving', 'tracking', 'conveyor tracking', '動いている', '流れている', 'トラッキング', 'コンベヤトラッキング'] },
+  // ADR-181 S2 — what stands BETWEEN a transfer's two nodes, in order (D4).
+  // Read as IPO: the from node is the input, the to node the output, and each
+  // step a transformation between — inspect yields information (the item is
+  // unchanged), process changes the item. 入荷検査 / 出荷検査 are not words of
+  // their own: an entry check is an inspect before the first process.
+  { key: 'steps', en: 'steps between', ja: '間の工程', cat: 'materialFlow',
+    synonyms: ['steps', 'steps between', 'in-between steps', '間の工程', '途中の工程', '工程'] },
+  { key: 'inspect', en: 'inspect', ja: '検査', cat: 'materialFlow',
+    synonyms: ['inspect', 'inspection', 'check', '検査', '検品', '外観検査', '入荷検査', '出荷検査'] },
+  { key: 'process', en: 'process', ja: '加工', cat: 'materialFlow',
+    synonyms: ['process', 'processing', 'machining', '加工', '処理', '組付け', 'マーキング'] },
 
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both

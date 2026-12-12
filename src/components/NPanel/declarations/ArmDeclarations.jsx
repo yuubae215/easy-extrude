@@ -5,7 +5,7 @@ import { reachPresetsFor } from '../../../context/GraspDeclarationCatalog.js'
 import { NumField } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
 import { ROBOT_MODELS, ROBOT_MODEL_STATE, REALISTIC_LOOK } from '../../../domain/robotModel.js'
-import { TRANSFER_TASKS, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
+import { TRANSFER_TASKS, TRANSFER_STEP, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
 
 /**
  * ArmDeclarations — what is declared about the ARM itself, on the robot's own
@@ -169,16 +169,76 @@ const small = { fontSize: '10px', color: COLOR.textSecondary }
  * roster's worded `estimate` (`view/ThroughputEstimateMath`), shown as given:
  * the panel computes nothing. A broken transfer shows its warning instead.
  *
+ * Each transfer also says the steps between pick and put (ADR-181 S2 / D4) —
+ * in order, appended at the end and removed one at a time (owner 2026-12-12
+ * Q3 (a): no reorder yet). Not declared ≠ "nothing between" (原則 #31): the
+ * row says which, and "nothing between" is its own button.
+ *
  * The first line says what this is FOR and what it is not: the throughput
  * estimate reads these; whether the robot can grasp the thing is the Grasp
  * Search's judgement (owner 2026-12-10 — the two read alike on screen).
  */
+const STEP_LABEL = Object.freeze({
+  [TRANSFER_STEP.INSPECT]: 'inspect',
+  [TRANSFER_STEP.PROCESS]: 'process',
+})
+
+/**
+ * The steps between one transfer's pick and put (ADR-181 S2): undeclared /
+ * nothing between / an ordered list of chips. `steps` is the roster's list of
+ * kinds (null = undeclared); `onChange` gets the new list or null.
+ */
+function StepsLine({ steps, onChange }) {
+  const declared = Array.isArray(steps)
+  return (
+    <div data-testid="robot-transfer-steps" data-steps={declared ? steps.join(',') || 'none' : 'undeclared'}
+      style={{ width: '100%', paddingLeft: '8px', display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
+      <span style={{ color: COLOR.textSecondary }}>between:</span>
+      {!declared && <span style={{ color: COLOR.textSecondary }}>not declared</span>}
+      {declared && steps.length === 0 && <span>nothing (a plain move)</span>}
+      {declared && steps.map((kind, j) => (
+        <span key={j} data-testid="robot-transfer-step" data-step-kind={kind}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+          {j > 0 && <span style={{ color: COLOR.textSecondary }}>→</span>}
+          {STEP_LABEL[kind] ?? kind}
+          <button type="button" title={`Remove this ${STEP_LABEL[kind] ?? kind}`} data-testid="robot-transfer-step-remove"
+            onClick={() => onChange(steps.filter((_, k) => k !== j))}>✕</button>
+        </span>
+      ))}
+      {Object.values(TRANSFER_STEP).map(kind => (
+        <button key={kind} type="button" data-testid={`robot-transfer-step-add-${kind}`}
+          title={`Add ${STEP_LABEL[kind]} at the end`}
+          onClick={() => onChange([...(steps ?? []), kind])}>+ {STEP_LABEL[kind]}</button>
+      ))}
+      {!(declared && steps.length === 0) && (
+        <button type="button" data-testid="robot-transfer-steps-none" title="Declare: nothing between pick and put"
+          onClick={() => onChange([])}>nothing between</button>
+      )}
+      {declared && (
+        <button type="button" data-testid="robot-transfer-steps-clear" title="Undeclare the steps"
+          onClick={() => onChange(null)}>undeclare</button>
+      )}
+    </div>
+  )
+}
+
 function TransferDeclarations({ robotId, transfers, onSet }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const list = transfers?.list ?? []
   const endpoints = transfers?.endpoints ?? []
-  const plain = list.map(t => (t.task ? { from: t.from, to: t.to, task: t.task } : { from: t.from, to: t.to }))
+  // The declared value of one row, as `transfers` holds it (no derived fields).
+  const plainOf = (t, change = {}) => {
+    const task = 'task' in change ? change.task : t.task
+    const steps = 'steps' in change ? change.steps : t.steps
+    return {
+      from: t.from, to: t.to,
+      ...(task ? { task } : {}),
+      ...(Array.isArray(steps) ? { steps: steps.map(kind => ({ kind })) } : {}),
+    }
+  }
+  const plain = list.map(t => plainOf(t))
+  const setRow = (i, change) => onSet(list.map((t, k) => (k !== i ? plain[k] : plainOf(t, change))))
   const taken = new Set(list.map(t => t.key))
   const canAdd = from && to && from !== to && !taken.has(transferKey({ from, to }))
   const label = (id) => endpoints.find(e => e.id === id)?.label ?? id
@@ -201,13 +261,13 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
           <span style={{ color: COLOR.textSecondary }}>→</span>
           <span style={{ color: t.missing.includes('to') ? COLOR.cautionTone : COLOR.textPrimary }}>{t.toLabel}</span>
           <select aria-label="task" data-testid="robot-transfer-task" value={t.task ?? ''}
-            onChange={e => onSet(plain.map((p, k) => (k !== i ? p
-              : (e.target.value ? { from: p.from, to: p.to, task: e.target.value } : { from: p.from, to: p.to }))))}>
+            onChange={e => setRow(i, { task: e.target.value || null })}>
             <option value="">— task not declared —</option>
             {TRANSFER_TASKS.map(k => <option key={k} value={k}>{TASK_LABEL[k] ?? k}</option>)}
           </select>
           <button type="button" title="Remove this transfer" data-testid="robot-transfer-remove"
             onClick={() => onSet(plain.filter((_, k) => k !== i))}>✕</button>
+          <StepsLine steps={t.steps ?? null} onChange={(steps) => setRow(i, { steps })} />
           {t.state === TRANSFER_STATE.BROKEN && (
             <div style={{ width: '100%', color: COLOR.cautionTone }}>
               ⚠ its {t.missing.join(' and ')} end is not in the scene — deleted or renamed

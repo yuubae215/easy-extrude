@@ -15,14 +15,15 @@ import { compileLayout } from './LayoutCompiler.js'
 import { decompileLayout } from './LayoutDecompiler.js'
 import { validateLayoutDsl } from './LayoutValidator.js'
 import { setEntityTransfers } from '../context/DocBuilder.js'
-import { TRANSFER_TASKS } from '../domain/transfer.js'
+import { TRANSFER_TASKS, TRANSFER_STEPS } from '../domain/transfer.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const readJson = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'))
 
 const TRANSFERS = [
   { from: 'container_a', to: 'container_b', task: 'palletize' },
-  { from: 'container_b', to: 'workbench' },              // task undeclared
+  { from: 'container_b', to: 'workbench', steps: [] },   // task undeclared; nothing between (ADR-181 S2)
+  { from: 'workbench', to: 'container_a', steps: [{ kind: 'inspect' }, { kind: 'process' }, { kind: 'inspect' }] },
   { from: 'ghost', to: 'container_b', task: 'depalletize' }, // an end nothing names: broken, kept
 ]
 
@@ -38,11 +39,12 @@ test('layout → scene: refs become scene ids; an unresolved ref is kept, so the
   const base = objects.find(o => o.robotRole === 'base')
   const idOf = ref => objects.find(o => o.id && readJson('examples/factory_layout.json').entities
     .find(e => e.ref === ref)?.name === o.name)?.id
-  assert.equal(base.transfers.length, 3)
+  assert.equal(base.transfers.length, 4)
   assert.equal(base.transfers[0].from, idOf('container_a'))
   assert.equal(base.transfers[0].to, idOf('container_b'))
   assert.equal(base.transfers[0].task, 'palletize')
-  assert.equal(base.transfers[2].from, 'ghost')
+  assert.deepEqual(base.transfers[2].steps.map(s => s.kind), ['inspect', 'process', 'inspect'])
+  assert.equal(base.transfers[3].from, 'ghost')
   assert.ok(!byName.has('ghost'))
 })
 
@@ -67,6 +69,8 @@ test('the layout schema accepts transfers and refuses a malformed one', () => {
     [{ from: 'container_a' }],                                   // no `to`
     [{ from: 'container_a', to: 'container_b', task: 'stack' }],  // unknown task
     [{ from: 'container_a', to: 'container_b', pick: 'x' }],      // pick is not a field
+    [{ from: 'container_a', to: 'container_b', steps: [{ kind: 'weld' }] }],  // unknown step
+    [{ from: 'container_a', to: 'container_b', steps: ['inspect'] }],          // a step is { kind }
   ]) {
     const dsl = readJson('examples/factory_layout.json')
     dsl.entities.find(e => e.ref === 'robot_base').transfers = bad
@@ -99,4 +103,27 @@ test('document writer: sets, normalizes and clears the transfers; refuses a malf
   const cleared = setEntityTransfers(set, 'robot_base', [])
   assert.equal('transfers' in cleared.specification.layout.entities.find(e => e.ref === 'robot_base'), false)
   assert.throws(() => setEntityTransfers(doc, 'robot_base', [{ from: 'a', to: 'a' }]), /the same/)
+})
+
+test('the three schemas\' step words are the domain\'s one vocabulary (ADR-181 S2)', () => {
+  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.4.schema.json', 'schema/context-0.7.schema.json']) {
+    const found = []
+    JSON.stringify(readJson(file), (k, v) => {
+      if (k === 'transfers') found.push(v.items.properties.steps.items.properties.kind.enum)
+      return v
+    })
+    assert.equal(found.length, 1, file)
+    assert.deepEqual([...found[0]].sort(), [...TRANSFER_STEPS].sort(), file)
+  }
+})
+
+test('document writer keeps the steps, in order, and [] as declared', () => {
+  const doc = { specification: { layout: readJson('examples/factory_layout.json') } }
+  const set = setEntityTransfers(doc, 'robot_base', [
+    { from: 'container_a', to: 'container_b', steps: [{ kind: 'process' }, { kind: 'inspect' }] },
+    { from: 'container_b', to: 'workbench', steps: [] },
+  ])
+  const base = set.specification.layout.entities.find(e => e.ref === 'robot_base')
+  assert.deepEqual(base.transfers[0].steps, [{ kind: 'process' }, { kind: 'inspect' }])
+  assert.deepEqual(base.transfers[1].steps, [])
 })

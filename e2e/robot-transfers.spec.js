@@ -274,3 +274,54 @@ test('an end selected shows the swing of the transfers it belongs to; far apart 
   await expect(page.getByTestId('robot-transfer-estimate-caution')).toContainText(/J1 turns about 6° more or less here/)
   expect(errors).toEqual([])
 })
+
+test('the steps between pick and put: added in order, removed one at a time, "nothing between" ≠ undeclared; a step turns the estimate into a named gap, undo and save keep them (ADR-181 S2)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  const estimate = () => page.getByTestId('robot-transfer-estimate')
+  const steps = () => rows(page).nth(0).getByTestId('robot-transfer-steps')
+
+  await selectRobot(page)
+  await expect(steps()).toHaveAttribute('data-steps', 'undeclared')
+  await expect(steps()).toContainText('not declared')
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+
+  // Twice, so the second append must see the first: inspect → process.
+  await rows(page).nth(0).getByTestId('robot-transfer-step-add-inspect').click()
+  await expect(steps()).toHaveAttribute('data-steps', 'inspect')
+  await rows(page).nth(0).getByTestId('robot-transfer-step-add-process').click()
+  await expect(steps()).toHaveAttribute('data-steps', 'inspect,process')
+  await expect(estimate()).toHaveAttribute('data-estimate-tone', 'gap')
+  await expect(estimate()).toContainText('steps between inspect → process')
+
+  // Remove the first: the order of what is left is kept.
+  await rows(page).nth(0).getByTestId('robot-transfer-step-remove').nth(0).click()
+  await expect(steps()).toHaveAttribute('data-steps', 'process')
+
+  // "nothing between" is a declaration, and the plain move's number comes back.
+  await rows(page).nth(0).getByTestId('robot-transfer-steps-none').click()
+  await expect(steps()).toHaveAttribute('data-steps', 'none')
+  await expect(steps()).toContainText('nothing (a plain move)')
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+
+  // Undo takes back the last act only.
+  const canvas = page.locator('#canvas-container canvas')
+  const box = await canvas.boundingBox()
+  await canvas.click({ position: { x: box.width / 2, y: box.height - 40 } })
+  await page.keyboard.press('Control+z')
+  await selectRobot(page)
+  await expect(steps()).toHaveAttribute('data-steps', 'process')
+
+  // Saved and read back: the steps ride the layout.
+  const saved = await page.evaluate(() => window.__easyExtrude.layoutSnapshot())
+  const base = saved.entities.find(e => e.robotRole === 'base')
+  expect(base.transfers[0].steps).toEqual([{ kind: 'process' }])
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), saved)).toBe(true)
+  await selectRobot(page)
+  await expect(steps()).toHaveAttribute('data-steps', 'process')
+
+  // Undeclare: back to saying nothing.
+  await rows(page).nth(0).getByTestId('robot-transfer-steps-clear').click()
+  await expect(steps()).toHaveAttribute('data-steps', 'undeclared')
+  expect(errors).toEqual([])
+})

@@ -49,15 +49,19 @@ artifacts
                 goal StageS2
                 uuid 471eb3a8-dff6-47f0-88bf-0e5ba5a74066
                 summary "段 S2 で、搬送が間の工程を順序つきの列で宣言でき、未宣言と空の列が区別されることが分かる"
-                labels stage-s2, support-exploring
+                labels stage-s2
 
                     context CostS2
                     uuid 8537c364-5edb-4b86-ae4b-b07330f1be27
-                    summary "工数: 見積 1 commit (搬送の欄 steps + 3 スキーマ + 搬送の行の入力 + 台帳の行)"
+                    summary "工数: 見積 1 commit (搬送の欄 steps + 3 スキーマ + 搬送の行の入力 + 台帳の行) / 実績 2026-12-12 の 1 commit"
 
-                    assumption StepsTestWillSettleIt
+                    solution StepsTestSettledIt
                     uuid 3db2e287-67c8-4523-9909-8b03a33ac71a
-                    summary "証拠予定: 単体テストが欄なし・空の列・検査を前後に持つ列を別々に読み、知らない工程の語を拒む 満期=GREP:schema/layout-1.1.schema.json::"inspect""
+                    summary "transfer.test.js が欄なし・空の列・[inspect, process, inspect] を別々に読み、知らない工程の語・欄・形を理由つきで拒む。ThroughputEstimateMath.test.js: 工程 1 つ以上で合う行が無いと言い、[] と未宣言は今の数のまま。e2e robot-transfers: 2 度足し・1 つ外す・nothing between・取り消し・保存して開き直し"
+                    artifacts
+                    - "src/domain/transfer.test.js"
+                    - "src/view/ThroughputEstimateMath.test.js"
+                    - "e2e/robot-transfers.spec.js"
 
                 goal StageS3
                 uuid 04a94363-60fb-4ad0-ab8e-63043ba92d31
@@ -157,7 +161,7 @@ artifacts
                 goal D4Decision
                 uuid 3586e6de-6ae4-47f6-b453-a6646f863510
                 summary "間の工程は搬送の順序つきの列で、検査と加工を何度でも、どの位置にでも置ける"
-                labels decision-D4, support-exploring
+                labels decision-D4
 
                     context D4Form
                     uuid 50d5a49b-d518-46aa-8be7-0d65e09c8610
@@ -167,9 +171,11 @@ artifacts
                     uuid 656f2fda-19ea-454f-9476-dbdcc99c82c2
                     summary "却下: 「検査が主か」の真偽 — 工程の前と後の 2 回の検査を言えない"
 
-                    assumption D4SequenceTestWillSettleIt
+                    solution D4SequenceTestSettledIt
                     uuid 39d04e43-cfa7-40f5-88db-38e0dc482ff4
-                    summary "証拠予定: S2 の単体テストが [inspect, process, inspect] を順序のまま往復させる 満期=GREP:schema/layout-1.1.schema.json::"inspect""
+                    summary "TransferRoundTrip.test.js が [inspect, process, inspect] を文書 → シーン → 文書で順序のまま往復させ (不動点)、3 スキーマの工程の語が TRANSFER_STEPS と一致すると問う"
+                    artifacts
+                    - "src/layout/TransferRoundTrip.test.js"
 
                 goal D5Decision
                 uuid 286e3339-3335-45db-be6c-fb2a3893b1e7

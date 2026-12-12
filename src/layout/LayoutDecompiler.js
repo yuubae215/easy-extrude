@@ -236,6 +236,8 @@ export function decompileLayout(source) {
             from: idToRef.get(t.from) ?? t.from,
             to:   idToRef.get(t.to) ?? t.to,
             ...(t.task ? { task: t.task } : {}),
+            // ADR-181 S2: [] (declared nothing between) is written; absent stays absent.
+            ...(Array.isArray(t.steps) ? { steps: t.steps.map(s => ({ kind: s.kind })) } : {}),
           }))
         }
         // ADR-164 D3: the frame is a vision camera.

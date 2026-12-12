@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  TRANSFER_TASKS, TRANSFER_STATE, isTransferTask, transferKey,
+  TRANSFER_TASKS, TRANSFER_STEPS, TRANSFER_STATE, isTransferTask, transferKey, stepsIssues,
   transferDeclarationErrors, assertTransfers, normalizeTransfers,
   transferEndpointRefusal, resolveTransfers, transferEstimates,
 } from './transfer.js'
@@ -64,6 +64,34 @@ test('normalize keeps an undeclared task undeclared (never a default)', () => {
   assert.deepEqual(normalizeTransfers([{ from: 'a', to: 'b', task: null }, { from: 'b', to: 'c', task: 'palletize' }]),
     [{ from: 'a', to: 'b' }, { from: 'b', to: 'c', task: 'palletize' }])
   assert.throws(() => normalizeTransfers([{ from: 'a', to: 'a' }]))
+})
+
+// ── ADR-181 S2 (D4): the steps between pick and put ─────────────────────────
+
+test('steps: absent is undeclared, [] is "nothing between", and order is kept', () => {
+  assert.deepEqual([...TRANSFER_STEPS], ['inspect', 'process'])
+  const steps = [{ kind: 'inspect' }, { kind: 'process' }, { kind: 'inspect' }]
+  const [absent, none, three] = normalizeTransfers([
+    { from: 'a', to: 'b' },
+    { from: 'b', to: 'c', steps: [] },
+    { from: 'c', to: 'd', steps },
+  ])
+  assert.equal('steps' in absent, false, 'absent stays absent (never [])')
+  assert.deepEqual(none.steps, [])
+  assert.deepEqual(three.steps, steps, 'in order — entry inspect, process, exit inspect')
+  assert.notEqual(three.steps, steps, 'a copy')
+})
+
+test('steps: an unknown kind, an extra field or a non-list is refused with its reason', () => {
+  assert.deepEqual(stepsIssues(undefined), [])
+  assert.deepEqual(stepsIssues([]), [])
+  assert.deepEqual(stepsIssues({ kind: 'inspect' }), ['"steps" must be a list (in order, from → to)'])
+  const issues = stepsIssues([{ kind: 'weld' }, { kind: 'inspect', by: 'camera' }, 'process'])
+  assert.equal(issues.length, 3, issues.join('\n'))
+  assert.match(issues[0], /step 1: unknown step "weld"/)
+  assert.match(issues[1], /step 2: unknown field "by"/)
+  assert.match(issues[2], /step 3: not an object/)
+  assert.throws(() => normalizeTransfers([{ from: 'a', to: 'b', steps: [{ kind: 'weld' }] }]), /unknown step/)
 })
 
 test('an end may not be a robot frame or something that moves with this robot', () => {

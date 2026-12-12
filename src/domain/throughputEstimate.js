@@ -344,6 +344,7 @@ const lerp = (a, b, t) => a + (b - a) * t
  *   task: string|null,
  *   robotModel: string|null,
  *   cameraConfiguration: string|null,
+ *   steps?: ReadonlyArray<string>|null,
  * }} facts
  * @param {ReadonlyArray<MeasuredThroughputRow>} [rows]  the table (tests pass their own; the app never does)
  */
@@ -355,7 +356,15 @@ export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
     task: facts.task ?? null,
     robotModel: facts.robotModel ?? null,
     cameraConfiguration: facts.cameraConfiguration ?? null,
+    steps: Array.isArray(facts.steps) ? Object.freeze([...facts.steps]) : null,
   })
+  // ADR-181 S2 (owner 2026-12-12, Q2 (a)) — interim, until S3 writes the row
+  // conditions as combinations (D7): every measured row is a transfer that only
+  // MOVES, so a transfer that declares a step between finds no row. Undeclared
+  // steps still match here; S3 decides them together with `moving`.
+  if (conditions.steps !== null && conditions.steps.length > 0) {
+    return Object.freeze({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions })
+  }
   const matching = rows.filter(r => rowMatches(r, conditions)).sort((a, b) => a.swingDeg - b.swingDeg)
   if (matching.length === 0) return Object.freeze({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions })
 

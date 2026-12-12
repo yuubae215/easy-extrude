@@ -1266,6 +1266,26 @@
                   "depalletize"
                 ],
                 "description": "ADR-178 S2: what this transfer does — the measured table's task words (`src/domain/transfer.js` TRANSFER_TASKS). Per transfer: one arm may depalletize one line and palletize another. Absent = UNDECLARED (never defaulted): the estimate finds no matching row and says so."
+              },
+              "steps": {
+                "type": "array",
+                "description": "ADR-181 S2 (D4): the steps between pick and put, IN ORDER — an inspection or a process the item passes through on its way from `from` to `to` (`src/domain/transfer.js` TRANSFER_STEPS). Order is the meaning: an inspect before the first process is an entry check, one after the last is an exit check. Absent = UNDECLARED (says nothing); [] = declared NOTHING between (a plain move). Until the measured table has rows with steps (ADR-181 S3/D7), a transfer with one or more steps finds no matching row and says so.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "inspect",
+                        "process"
+                      ],
+                      "description": "inspect = the item is checked (yields information; the item is unchanged). process = the item is changed (machined, assembled, labelled…)."
+                    }
+                  }
+                }
               }
             }
           }

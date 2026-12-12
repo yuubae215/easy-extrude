@@ -56,6 +56,21 @@ import { isRobotBaseFrame, isRobotTcpFrame } from './robotFrames.js'
 /** The task words a transfer may declare — the measured table's own vocabulary (one source). */
 export const TRANSFER_TASKS = Object.freeze(Object.values(THROUGHPUT_TASK))
 
+/**
+ * What may happen between `from` and `to` (ADR-181 D4) — closed. An ordered
+ * list of these is the transfer's `steps`: inspection can come before a
+ * process, after it, or both (owner 2026-12-11). Read in IPO terms (owner
+ * 2026-12-12): the `from` node is the input, the `to` node the output, and the
+ * steps are what stands between them, in order.
+ */
+export const TRANSFER_STEP = Object.freeze({
+  /** look at the thing — it comes out unchanged */
+  INSPECT: 'inspect',
+  /** change the thing (which change — screwing, deburring — is not said yet: DEF-088) */
+  PROCESS: 'process',
+})
+export const TRANSFER_STEPS = Object.freeze(Object.values(TRANSFER_STEP))
+
 /** Is `value` a task a transfer may declare? */
 export function isTransferTask(value) {
   return TRANSFER_TASKS.includes(value)
@@ -98,7 +113,7 @@ export function transferDeclarationErrors(transfers) {
   transfers.forEach((t, i) => {
     const at = `transfer ${i + 1}`
     if (t === null || typeof t !== 'object') { errors.push(`${at}: not an object`); return }
-    const known = new Set(['from', 'to', 'task'])
+    const known = new Set(['from', 'to', 'task', 'steps'])
     for (const k of Object.keys(t)) if (!known.has(k)) errors.push(`${at}: unknown field "${k}"`)
     const endOk = v => typeof v === 'string' && v.length > 0
     if (!endOk(t.from)) errors.push(`${at}: "from" must name the end it picks at`)
@@ -107,6 +122,7 @@ export function transferDeclarationErrors(transfers) {
     if (t.task != null && !isTransferTask(t.task)) {
       errors.push(`${at}: unknown task "${t.task}" (known: ${TRANSFER_TASKS.join(', ')})`)
     }
+    for (const issue of stepsIssues(t.steps)) errors.push(`${at}: ${issue}`)
     if (endOk(t.from) && endOk(t.to)) {
       const key = transferKey(t)
       if (seen.has(key)) errors.push(`${at}: the same from → to is declared twice`)
@@ -129,11 +145,36 @@ export function assertTransfers(transfers) {
 /**
  * A copy of a well-formed declaration with absent tasks left absent (never
  * filled in) — what the writers store.
- * @param {ReadonlyArray<{from: string, to: string, task?: string|null}>} transfers
+ * @param {ReadonlyArray<{from: string, to: string, task?: string|null, steps?: ReadonlyArray<{kind: string}>|null}>} transfers
  */
 export function normalizeTransfers(transfers) {
   assertTransfers(transfers)
-  return (transfers ?? []).map(t => (t.task == null ? { from: t.from, to: t.to } : { from: t.from, to: t.to, task: t.task }))
+  return (transfers ?? []).map(t => ({
+    from: t.from,
+    to: t.to,
+    ...(t.task == null ? {} : { task: t.task }),
+    // absent = UNDECLARED, [] = nothing between (declared) — kept apart (原則 #31)
+    ...(t.steps == null ? {} : { steps: t.steps.map(s => ({ kind: s.kind })) }),
+  }))
+}
+
+/**
+ * What is wrong with a transfer's `steps` (ADR-181 D4), as reasons — empty when
+ * well formed. Absent (`null` / `undefined`) is well formed: undeclared.
+ * @param {unknown} steps
+ * @returns {string[]}
+ */
+export function stepsIssues(steps) {
+  if (steps == null) return []
+  if (!Array.isArray(steps)) return ['"steps" must be a list (in order, from → to)']
+  const out = []
+  steps.forEach((s, i) => {
+    const at = `step ${i + 1}`
+    if (s === null || typeof s !== 'object' || Array.isArray(s)) { out.push(`${at}: not an object { kind }`); return }
+    for (const k of Object.keys(s)) if (k !== 'kind') out.push(`${at}: unknown field "${k}"`)
+    if (!TRANSFER_STEPS.includes(s.kind)) out.push(`${at}: unknown step "${s.kind}" (known: ${TRANSFER_STEPS.join(', ')})`)
+  })
+  return out
 }
 
 /** Does `frame` hang (through `parentId`) from `ancestorId`? Guarded against cycles. */
@@ -177,6 +218,7 @@ function labelOf(obj, id) {
 /**
  * @typedef {Readonly<{
  *   key: string, from: string, to: string, task: string|null,
+ *   steps: ReadonlyArray<string>|null,
  *   state: 'ok'|'broken', missing: ReadonlyArray<'from'|'to'>,
  *   fromLabel: string, toLabel: string,
  * }>} ResolvedTransfer
@@ -187,7 +229,7 @@ function labelOf(obj, id) {
  * is the DECLARATION (not the scene's entities), so a transfer whose end was
  * deleted stays a row that says so (原則 #31).
  *
- * @param {{transfers?: ReadonlyArray<{from: string, to: string, task?: string|null}>|null}} baseFrame
+ * @param {{transfers?: ReadonlyArray<{from: string, to: string, task?: string|null, steps?: ReadonlyArray<{kind: string}>|null}>|null}} baseFrame
  * @param {Iterable<{id: string, name?: string}>} objects  the scene
  * @returns {ReadonlyArray<ResolvedTransfer>}
  */
@@ -207,6 +249,8 @@ export function resolveTransfers(baseFrame, objects) {
       from: t.from,
       to: t.to,
       task: t.task ?? null,
+      // null = UNDECLARED; [] = nothing between; otherwise the step kinds in order
+      steps: t.steps == null ? null : Object.freeze(t.steps.map(s => s.kind)),
       state: missing.length === 0 ? TRANSFER_STATE.OK : TRANSFER_STATE.BROKEN,
       missing: Object.freeze(missing),
       fromLabel: labelOf(from, t.from),
@@ -246,6 +290,7 @@ export function transferEstimates(robot, objects, { basePose, positionOf, should
     const estimate = estimateThroughput({
       basePose, from, to,
       task: t.task,
+      steps: t.steps,
       robotModel: robot.baseFrame.robotModel ?? null,
       cameraConfiguration,
     })

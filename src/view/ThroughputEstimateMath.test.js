@@ -146,3 +146,18 @@ test('a caution only past the 5° line, only under an estimate', () => {
   const gap = estimateLine({ kind: ESTIMATE_KIND.NOT_DECLARED, missing: ['to'] }, { azimuthError: { deg: 20, beyondTolerance: true } })
   assert.equal(gap.caution, null)
 })
+
+test('ADR-181 S2: a declared step between misses every row and says so; [] and undeclared do not', () => {
+  const base = { basePose: { position: { x: 0, y: 0, z: 0 }, quaternion: null },
+    from: { x: 1000, y: 0, z: 0 }, to: { x: 0, y: 1000, z: 0 },
+    task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND }
+  const plain = estimateThroughput(base)
+  assert.equal(plain.kind, ESTIMATE_KIND.ESTIMATED)
+  assert.deepEqual(estimateThroughput({ ...base, steps: [] }), plain, '[] = nothing between = the plain move')
+  assert.deepEqual(estimateThroughput({ ...base, steps: null }), plain, 'undeclared keeps today\'s answer until S3')
+  const withSteps = estimateThroughput({ ...base, steps: Object.freeze(['inspect', 'process']) })
+  assert.equal(withSteps.kind, ESTIMATE_KIND.NO_MATCHING_ROW)
+  const line = estimateLine(withSteps)
+  assert.match(line.text, /steps between inspect → process/)
+  assert.match(line.text, /nothing between/)
+})

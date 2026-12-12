@@ -41,6 +41,7 @@ const CONDITION_LABEL = Object.freeze({
   task:                'task',
   robotModel:          'robot model',
   cameraConfiguration: 'camera',
+  steps:               'steps between',
 })
 
 /** Words for a condition's value on screen. Unlisted values are shown as they are. */
@@ -72,7 +73,14 @@ export function unmatchedConditions(conditions, rows = MEASURED_THROUGHPUT_ROWS)
     cameraConfiguration: rows.map(r => r.cameraConfiguration),
   }
   const out = []
+  // ADR-181 S2 (interim — S3 makes it a row condition): declared steps between
+  // miss every row, which all only move. Undeclared steps are not a miss yet.
+  const steps = conditions.steps ?? null
+  if (Array.isArray(steps) && steps.length > 0) {
+    out.push({ condition: 'steps', value: steps.join(' → '), tableHas: ['nothing between'] })
+  }
   for (const condition of Object.keys(CONDITION_LABEL)) {
+    if (condition === 'steps') continue
     const value = conditions[condition] ?? null
     const tableHas = [...new Set(valuesOf[condition])].filter(v => v !== CONDITION_UNKNOWN)
     const known = value !== null && value !== CONDITION_UNKNOWN

@@ -133,7 +133,7 @@ test('§7 and the dictionary\'s materialFlow category name the same words, both 
 })
 
 test('each material-flow word names something the code has (ADR-178 S2 / ADR-181 S1)', async () => {
-  const { resolveTransfers, transferKey, TRANSFER_TASKS } = await import('./domain/transfer.js')
+  const { resolveTransfers, transferKey, TRANSFER_TASKS, TRANSFER_STEPS } = await import('./domain/transfer.js')
   const { flowNodeOf, FLOW_NODE_KINDS, FLOW_NODE_ARRANGEMENTS, FLOW_NODE_FIELDS } = await import('./domain/flowNode.js')
   const sample = resolveTransfers({ transfers: [{ from: 'a', to: 'b' }] }, [])[0]
   const named = {
@@ -146,6 +146,9 @@ test('each material-flow word names something the code has (ADR-178 S2 / ADR-181
     ...Object.fromEntries(FLOW_NODE_KINDS.map(k => [k, () => FLOW_NODE_KINDS.includes(k)])),
     ...Object.fromEntries(FLOW_NODE_ARRANGEMENTS.map(k => [k, () => FLOW_NODE_ARRANGEMENTS.includes(k)])),
     moving:      () => FLOW_NODE_FIELDS.includes('moving'),
+    steps:       () => 'steps' in sample,
+    inspect:     () => TRANSFER_STEPS.includes('inspect'),
+    process:     () => TRANSFER_STEPS.includes('process'),
   }
   for (const w of transferTableWords()) {
     assert.ok(named[w], `§7 word "${w}" has no pin to code here — say what it names`)
