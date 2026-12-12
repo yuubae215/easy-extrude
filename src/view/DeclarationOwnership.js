@@ -31,7 +31,7 @@
 
 /** The six domains (ADR-164 D1). */
 export const DECLARATION_DOMAIN = Object.freeze({
-  WORK:   'work',
+  WORKPIECE: 'workpiece',
   HAND:   'hand',
   GRASP:  'grasp',
   VISION: 'vision',
@@ -45,7 +45,7 @@ export const DECLARATION_DOMAIN = Object.freeze({
  */
 export const DECLARATION_HOME = Object.freeze({
   /** the N panel body for a selected Solid */
-  WORK_PANEL:  'work-panel',
+  SOLID_PANEL: 'solid-panel',
   /** the N panel body for a selected robot tcp frame */
   TCP_PANEL:   'tcp-panel',
   /** the N panel body for a selected robot base frame */
@@ -72,10 +72,10 @@ export const DECLARATION_HOME = Object.freeze({
 /** @type {readonly DeclarationOwnerRow[]} */
 export const DECLARATION_OWNERS = Object.freeze([
   Object.freeze({
-    domain: DECLARATION_DOMAIN.WORK,
+    domain: DECLARATION_DOMAIN.WORKPIECE,
     owner: 'the object to be grasped (Solid)',
     declarations: Object.freeze(['mass', 'centerOfMass']),
-    home: DECLARATION_HOME.WORK_PANEL,
+    home: DECLARATION_HOME.SOLID_PANEL,
     movesWith: null,
   }),
   Object.freeze({

@@ -127,7 +127,7 @@ function transferTableWords() {
 
 test('§7 and the dictionary\'s work category name the same words, both ways (ADR-178 S2)', () => {
   const docWords  = new Set(transferTableWords())
-  const dictWords = new Set(QUOTIENT_TABLE.filter(e => e.cat === 'work').map(e => e.key))
+  const dictWords = new Set(QUOTIENT_TABLE.filter(e => e.cat === 'materialFlow').map(e => e.key))
   assert.deepEqual([...dictWords].filter(w => !docWords.has(w)), [], 'in the dictionary (cat work) but not in §7')
   assert.deepEqual([...docWords].filter(w => !dictWords.has(w)), [], 'in §7 but not in the dictionary (cat work)')
 })
@@ -151,7 +151,7 @@ test('each transfer word names something the code has (ADR-178 S2)', async () =>
 test('置く keeps folding onto the verb in the shared lookup; the work words are reached only by category (ADR-178 S2)', async () => {
   const { canonicalKey, canonicalKeyIn } = await import('./context/SynonymQuotient.js')
   assert.equal(canonicalKey('置く'), 'place')
-  assert.equal(canonicalKeyIn('置き場', 'work'), 'to')
-  assert.equal(canonicalKeyIn('ピックプレース', 'work'), 'transfer')
-  assert.equal(canonicalKeyIn('取る所', 'work'), 'from')
+  assert.equal(canonicalKeyIn('置き場', 'materialFlow'), 'to')
+  assert.equal(canonicalKeyIn('ピックプレース', 'materialFlow'), 'transfer')
+  assert.equal(canonicalKeyIn('取る所', 'materialFlow'), 'from')
 })

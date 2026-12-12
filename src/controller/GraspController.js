@@ -1033,7 +1033,7 @@ export class GraspController {
 
   /**
    * What the object with this scene id declares about itself — its mass and
-   * centre of mass (the WORK domain). `null` when the entity is not a body the
+   * centre of mass (the WORKPIECE domain). `null` when the entity is not a body the
    * search can express (not a Solid, a zero-extent one, or a scene the
    * decompiler could not read): there is then nothing to declare on it, which is
    * different from "declared nothing" (原則 #31).

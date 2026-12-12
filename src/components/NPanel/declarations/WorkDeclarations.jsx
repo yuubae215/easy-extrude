@@ -9,7 +9,7 @@ import { Section } from '../npanelShared.jsx'
 
 /**
  * WorkDeclarations — what the selected OBJECT declares about itself: its mass
- * and where that mass sits (ADR-164 D1, the WORK domain).
+ * and where that mass sits (ADR-164 D1, the WORKPIECE domain).
  *
  * These used to be edited inside the grasp-search panel opened from the selected
  * ROBOT — a workpiece's facts under a subject that is not the workpiece. They are

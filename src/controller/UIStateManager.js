@@ -206,7 +206,7 @@ export class UIStateManager {
       onAddFrame,
       onSelectFrame,
       // What this object declares about itself — mass and centre of mass (ADR-164
-      // D1: the WORK domain lives on the object's own panel). null when it is not
+      // D1: the WORKPIECE domain lives on the object's own panel). null when it is not
       // something a grasp can be for.
       work: obj instanceof Solid ? (ctrl._graspCtrl?.workDeclarationsOf(obj.id) ?? null) : null,
       // A zone's owner and the zones it overlaps (ADR-170 S3). null for anything
