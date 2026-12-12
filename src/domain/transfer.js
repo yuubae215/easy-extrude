@@ -7,6 +7,12 @@
  *
  *   from ──(transfer, by this robot)──▶ to
  *
+ * The objects on either side are the edge's NODES (ADR-181 D1 — not
+ * "terminals": a buffer is one transfer's `to` and the next one's `from`).
+ * What a node IS — pallet, conveyor, how things lie on it, whether it moves —
+ * is the node's own declaration (`src/domain/flowNode.js`), never the edge's.
+ * Below, "end" means "the node on that side".
+ *
  * The robot picks at the `from` end and puts at the `to` end. "pick" and
  * "place" are not field names: they say what happens AT an end, while
  * `from` / `to` say which way the edge points — two facts, two words

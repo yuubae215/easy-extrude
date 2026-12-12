@@ -168,7 +168,7 @@ export const QUOTIENT_TABLE = Object.freeze([
     gloss: { says: '地区を変えてよい人として宣言された actor、または「誰のものでもない」(none) の宣言 — 欄が無ければ未宣言', notSays: '誰が描いたか・誰が所属を主張したか (来歴 — 所有者へ推し量らない)・中の物の持ち主' },
     example: { ja: '組立エリアの持ち主は ann', term: '持ち主' } },
 
-  // ── Work (ADR-178 S2 — what a robot moves, from where to where) ────────────
+  // ── Material flow (ADR-178 S2 — what a robot moves, from where to where) ────────────
   // A TRANSFER is one directed edge of the material flow: the robot picks at
   // its `from` end and puts at its `to` end. "pick" / "place" are NOT keys
   // here: they name what happens AT an end, and both words are already taken
@@ -177,16 +177,44 @@ export const QUOTIENT_TABLE = Object.freeze([
   // shared lookup. 積み付け is deliberately absent — loading a roll cage is a
   // different task from palletizing (owner 2026-12-10). Pinned to the code and
   // to docs/SPATIAL_RELATION_MODEL.md §7 by src/SpatialRelationModelDoc.test.js.
-  { key: 'transfer', en: 'transfer', ja: '搬送', cat: 'work',
+  { key: 'transfer', en: 'transfer', ja: '搬送', cat: 'materialFlow',
     synonyms: ['transfer', 'pick and place', 'pick-and-place', '搬送', '移載', 'ピックアンドプレース', 'ピックプレース'] },
-  { key: 'from', en: 'from', ja: '取る所', cat: 'work',
+  { key: 'from', en: 'from', ja: '取る所', cat: 'materialFlow',
     synonyms: ['from', 'pick from', 'pick location', 'source', '取る所', '取り出し元', 'ピック位置', '搬送元'] },
-  { key: 'to', en: 'to', ja: '置く所', cat: 'work',
+  { key: 'to', en: 'to', ja: '置く所', cat: 'materialFlow',
     synonyms: ['to', 'place to', 'place location', 'destination', '置く所', '置き場', 'プレース位置', '搬送先'] },
-  { key: 'palletize', en: 'palletize', ja: 'パレタイズ', cat: 'work',
+  { key: 'palletize', en: 'palletize', ja: 'パレタイズ', cat: 'materialFlow',
     synonyms: ['palletize', 'palletizing', 'palletise', 'パレタイズ', 'パレタイジング'] },
-  { key: 'depalletize', en: 'depalletize', ja: 'デパレタイズ', cat: 'work',
+  { key: 'depalletize', en: 'depalletize', ja: 'デパレタイズ', cat: 'materialFlow',
     synonyms: ['depalletize', 'depalletizing', 'depalletise', 'デパレタイズ', 'デパレタイジング'] },
+  // ADR-181 S1 — a NODE of the material flow: the object a transfer picks from
+  // or puts to (a vertex — the same word as Lynch's node, of a different graph:
+  // the place type Hub is a vertex of the graph things move ALONG, where a
+  // conveyor is a Route). Its kind, how things lie on it, and whether it moves
+  // are three facts, three fields (`src/domain/flowNode.js`). Conveyor tracking
+  // folds onto `moving` — a fact of the node, not a task (ADR-181 力学 2).
+  { key: 'flowNode', en: 'node', ja: 'ノード', cat: 'materialFlow',
+    synonyms: ['node', 'flow node', 'ノード', '物流ノード'] },
+  { key: 'pallet', en: 'pallet', ja: 'パレット', cat: 'materialFlow',
+    synonyms: ['pallet', 'パレット'] },
+  { key: 'conveyor', en: 'conveyor', ja: 'コンベヤ', cat: 'materialFlow',
+    synonyms: ['conveyor', 'conveyer', 'belt conveyor', 'コンベヤ', 'コンベア', 'ベルトコンベヤ'] },
+  { key: 'container', en: 'container', ja: 'コンテナ', cat: 'materialFlow',
+    synonyms: ['container', 'bin', 'tote', 'コンテナ', 'ビン', '通い箱', 'ばら箱'] },
+  { key: 'cageCart', en: 'cage cart', ja: 'かご車', cat: 'materialFlow',
+    synonyms: ['cage cart', 'roll cage', 'roll container', 'かご車', 'カゴ車', 'ロールボックスパレット'] },
+  { key: 'fixture', en: 'fixture', ja: '治具', cat: 'materialFlow',
+    synonyms: ['fixture', 'jig', 'tray', '治具', 'ジグ', 'トレイ', 'トレー'] },
+  { key: 'machine', en: 'machine', ja: '加工機', cat: 'materialFlow',
+    synonyms: ['machine', 'machine tool', '加工機', '工作機械', '設備'] },
+  { key: 'stacked', en: 'stacked', ja: '段積み', cat: 'materialFlow',
+    synonyms: ['stacked', 'in layers', '段積み', '積み付け済み', '積層'] },
+  { key: 'bulk', en: 'bulk', ja: 'ばら積み', cat: 'materialFlow',
+    synonyms: ['bulk', 'loose', 'random', 'ばら積み', 'バラ積み', 'ランダム'] },
+  { key: 'arranged', en: 'arranged', ja: '整列', cat: 'materialFlow',
+    synonyms: ['arranged', 'aligned', 'single file', 'in a row', '整列', '1列', '一列', '整列済み'] },
+  { key: 'moving', en: 'moving', ja: '動いている', cat: 'materialFlow',
+    synonyms: ['moving', 'tracking', 'conveyor tracking', '動いている', '流れている', 'トラッキング', 'コンベヤトラッキング'] },
 
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both
@@ -265,7 +293,7 @@ export const CATEGORY_SCOPE = Object.freeze({
   verb:     'global',
   spatial:  'scoped',
   place:    'scoped',
-  work:     'scoped',
+  materialFlow: 'scoped',
 })
 
 /**

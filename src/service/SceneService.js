@@ -24,6 +24,7 @@
  *   'objectRenamed'             (id: string, name: string)
  *   'objectIfcClassChanged'     (id: string, ifcClass: string|null)
  *   'innerDimensionsRejected'   (id: string, reason: string, name: string) — a tray's cavity did not fit its outer size (ADR-155 D2)
+ *   'flowNodeChanged'           (id: string, flowNode: object|null) — a Solid's node declaration (ADR-181 S1)
  *   'objectPlaceTypeChanged'    (id: string, placeType: string|null)
  *   'activeChanged'             (id: string|null)
  *   'spatialLinkAdded'          (link: SpatialLink)
@@ -64,6 +65,7 @@ import {
 } from '../domain/robotFrames.js'
 import { isRobotModelId, robotModelById } from '../domain/robotModel.js'
 import { normalizeTransfers, transferEndpointRefusal } from '../domain/transfer.js'
+import { normalizeFlowNode } from '../domain/flowNode.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason } from '../domain/robotTool.js'
 import { DEFAULT_HAND_BY_KIND } from '../domain/robotHand.js'
 import {
@@ -564,6 +566,8 @@ export class SceneService extends EventEmitter {
         solid.description = dto.description ?? ''
         solid.ifcClass    = dto.ifcClass    ?? null
         if (dto.innerDimensions) this.setInnerDimensions(solid, dto.innerDimensions)
+        // ADR-181 S1: restored AS DECLARED; a malformed one is refused with the reason.
+        solid.flowNode = normalizeFlowNode(dto.flowNode)
         this._syncIdentityVisuals(solid)
         // Geometry is rebuilt asynchronously by batchRebuildSolids() after all
         // entities are created — see loadScene() / importFromJson().
@@ -850,6 +854,7 @@ export class SceneService extends EventEmitter {
       solid.description = dto.description ?? ''
       solid.ifcClass    = dto.ifcClass    ?? null
       if (dto.innerDimensions) this.setInnerDimensions(solid, dto.innerDimensions)
+      solid.flowNode = normalizeFlowNode(dto.flowNode)   // ADR-181 S1
       this._syncIdentityVisuals(solid)
       // Geometry is rebuilt asynchronously by batchRebuildSolids() — see importFromJson().
       return solid
@@ -3820,6 +3825,28 @@ export class SceneService extends EventEmitter {
   }
 
   /**
+   * Declare (or clear) a Solid as a node of the material flow — **the one entry**
+   * that writes a Solid's `flowNode` (ADR-181 S1, 原則 #1). A Solid the DOCUMENT
+   * knows is declared there instead (`ContextController.declareFlowNode`) and
+   * reaches the scene through the compiler — the ADR-129 split, as for transfers.
+   * Emits `flowNodeChanged`.
+   *
+   * @param {string} solidId
+   * @param {{kind?: string, arrangement?: string, moving?: boolean}|null} flowNode  null = not a node
+   * @returns {boolean} whether it was written (false: not a Solid)
+   * @throws when the value is malformed (an unknown word) — with the reason
+   */
+  setFlowNode(solidId, flowNode) {
+    const solid = this._model.objects.get(solidId)
+    if (!(solid instanceof Solid)) return false
+    const next = normalizeFlowNode(flowNode)
+    if (JSON.stringify(solid.flowNode ?? null) === JSON.stringify(next)) return true
+    solid.flowNode = next
+    this.emit('flowNodeChanged', solidId, next)
+    return true
+  }
+
+  /**
    * THE writer of a Solid's cavity (ADR-155 D2, 原則 #4): validates it against the
    * body's outer size and hands the shell to the view, so the drawn tray and the
    * obstacles `core/` receives come from one declaration. A declaration
@@ -3873,6 +3900,8 @@ export class SceneService extends EventEmitter {
     const solid = new Solid(newId, newName, vertices, this._newMeshView())
     // A copy of a tray is a tray (ADR-155 D2) — the cavity is part of the body.
     if (src.innerDimensions) this.setInnerDimensions(solid, src.innerDimensions)
+    // A copy of a pallet is a pallet (ADR-181 S1) — what the thing is travels with it.
+    solid.flowNode = src.flowNode ?? null
     solid.meshView.updateGeometry(solid.corners)
     this._syncIdentityVisuals(solid)
     this._model.addObject(solid)

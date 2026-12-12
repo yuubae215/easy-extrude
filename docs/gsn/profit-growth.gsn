@@ -559,6 +559,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-168-a-spatial-relation-is-three-axes.gsn"
 
+                                    solution Adr181Tree
+                                    uuid eceda2f9-de5c-4263-9d65-ac4753fbf17b
+                                    summary "ADR-181 の論証木 (top goal TaskIsNamedFromTheNodesAndStepsItJoins) を吊る。作業をノードの種類・置かれ方と間の工程の組み合わせで宣言でき、名前はそこから導かれる — 言えない作業は評価の外で決められ、後から依存が見つかる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-181-a-task-is-a-combination-of-nodes-and-steps.gsn"
+
                                 goal OneRequestJudgesEveryDomainTogether
                                 uuid 5286f3f3-0817-4f70-b284-e8546f4b5c50
                                 summary "(b) L_hidden: 1 回の評価がリーチ・IK・把持性・可視性・干渉を同時に判定し、どの問いも他の問いを塞がない。ドメインごとに別々に評価すると、あるドメインで決めた仕様が別のドメインで覆る"

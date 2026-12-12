@@ -6,10 +6,11 @@ import { CENTER_OF_MASS_KIND, MASS_DECLARATION_STATE, suctionHoldMissing } from 
 import { centerOfMassPresentation } from '../../../view/GraspDeclarationMath.js'
 import { CommitField, NumField, FaceChip } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
+import { FLOW_NODE_KINDS, FLOW_NODE_ARRANGEMENTS } from '../../../domain/flowNode.js'
 
 /**
  * WorkDeclarations — what the selected OBJECT declares about itself: its mass
- * and where that mass sits (ADR-164 D1, the WORK domain).
+ * and where that mass sits (ADR-164 D1, the WORKPIECE domain).
  *
  * These used to be edited inside the grasp-search panel opened from the selected
  * ROBOT — a workpiece's facts under a subject that is not the workpiece. They are
@@ -30,6 +31,83 @@ export function WorkDeclarations({ work }) {
         onSet={(ref, key, value) => callbacks.onSetMassDeclaration?.(ref, key, value)}
       />
       <GraspRelationLink objectRef={work.ref} onSelect={(ref) => callbacks.onSelectGraspRelation?.(ref)} />
+    </Section>
+  )
+}
+
+/** How the panel words each node word (the words themselves stay as stored). */
+const KIND_LABEL = Object.freeze({
+  pallet: 'pallet', conveyor: 'conveyor', container: 'container (loose)', cageCart: 'cage cart',
+  fixture: 'fixture / tray', machine: 'machine',
+})
+const ARRANGEMENT_LABEL = Object.freeze({
+  stacked: 'stacked (layers)', bulk: 'bulk (loose)', arranged: 'arranged (one by one)',
+})
+
+/**
+ * FlowNodeDeclarations — what the selected Solid is as a NODE of the material
+ * flow: the pallet, conveyor or container a robot's transfer picks from or puts
+ * to (ADR-181 S1). Its own row in the ownership table (the material-flow
+ * domain), on the Solid's own panel.
+ *
+ * Two nothings are kept apart (原則 #31): not declared a node (one button to
+ * declare it) and a node whose field is not declared (each field says
+ * "not declared" until chosen — the kind never fills in the others).
+ *
+ * `flowNode` is null when the selection is not a Solid; the section is then
+ * absent.
+ */
+export function FlowNodeDeclarations({ flowNode }) {
+  const callbacks = useUIStore(s => s.callbacks)
+  if (!flowNode) return null
+  const { id, declared } = flowNode
+  const set = (field, value) => callbacks.onSetFlowNodeField?.(id, field, value)
+  const row = { display: 'flex', alignItems: 'center', gap: '6px', margin: '3px 0', fontSize: '11px' }
+  const label = { width: '76px', color: COLOR.textSecondary }
+  return (
+    <Section title="Flow node">
+      <div data-testid="flow-node-editor" data-declaration="flowNode" data-node={declared ? 'declared' : 'none'}>
+        {!declared && (
+          <div style={row}>
+            <span style={{ color: COLOR.textSecondary }}>not declared a node</span>
+            <button type="button" data-testid="flow-node-declare" onClick={() => set(null, {})}>Declare as a node</button>
+          </div>
+        )}
+        {declared && (
+          <>
+            <label style={row}>
+              <span style={label}>kind</span>
+              <select aria-label="node kind" data-testid="flow-node-kind" value={declared.kind ?? ''}
+                onChange={e => set('kind', e.target.value || null)}>
+                <option value="">— not declared —</option>
+                {FLOW_NODE_KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k] ?? k}</option>)}
+              </select>
+            </label>
+            <label style={row}>
+              <span style={label}>arrangement</span>
+              <select aria-label="node arrangement" data-testid="flow-node-arrangement" value={declared.arrangement ?? ''}
+                onChange={e => set('arrangement', e.target.value || null)}>
+                <option value="">— not declared —</option>
+                {FLOW_NODE_ARRANGEMENTS.map(k => <option key={k} value={k}>{ARRANGEMENT_LABEL[k] ?? k}</option>)}
+              </select>
+            </label>
+            <label style={row}>
+              <span style={label}>moving</span>
+              <select aria-label="node moving" data-testid="flow-node-moving"
+                value={declared.moving == null ? '' : String(declared.moving)}
+                onChange={e => set('moving', e.target.value === '' ? null : e.target.value === 'true')}>
+                <option value="">— not declared —</option>
+                <option value="true">moving (tracked)</option>
+                <option value="false">stopped</option>
+              </select>
+            </label>
+            <div style={row}>
+              <button type="button" data-testid="flow-node-clear" title="This Solid is not a node of the material flow"
+                onClick={() => set(null, null)}>Not a node</button>
+            </div>
+          </>
+        )}
+      </div>
     </Section>
   )
 }
