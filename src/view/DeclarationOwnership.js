@@ -14,7 +14,7 @@
  * `data-declaration="…"` in the components and fails when one sits outside the
  * home this table names, or when a declaration here has no editor at all.
  *
- * ## The six rows are the population
+ * ## The rows are the population (ADR-164 D1's six + ADR-181 S1's material flow)
  *
  * A declaration not in this table is not to be built (ADR-164 D1). Adding one is
  * adding a row — a decision about its owner — before adding a field.
@@ -29,7 +29,7 @@
  * must drop its `movesWith` in the same change.
  */
 
-/** The six domains (ADR-164 D1). */
+/** The domains: ADR-164 D1's six, and the material flow (ADR-181 S1). */
 export const DECLARATION_DOMAIN = Object.freeze({
   WORKPIECE: 'workpiece',
   HAND:   'hand',
@@ -37,6 +37,8 @@ export const DECLARATION_DOMAIN = Object.freeze({
   VISION: 'vision',
   ARM:    'arm',
   USER:   'user',
+  /** the object as a node of the material flow (ADR-181 S1) */
+  MATERIAL_FLOW: 'materialFlow',
 })
 
 /**
@@ -112,6 +114,16 @@ export const DECLARATION_OWNERS = Object.freeze([
     // where to where (ADR-178 S2 — the robot owns that fact, ADR-164)
     declarations: Object.freeze(['robotModel', 'reachEnvelope', 'transfers']),
     home: DECLARATION_HOME.ROBOT_PANEL,
+    movesWith: null,
+  }),
+  Object.freeze({
+    domain: DECLARATION_DOMAIN.MATERIAL_FLOW,
+    // ADR-181 S1: what a Solid is as a node of the material flow (pallet,
+    // conveyor …). Not the WORKPIECE row: a pallet is not grasped — one row, one
+    // owner. Same panel (the Solid's), its own section.
+    owner: 'the object as a node of the material flow (Solid)',
+    declarations: Object.freeze(['flowNode']),
+    home: DECLARATION_HOME.SOLID_PANEL,
     movesWith: null,
   }),
   Object.freeze({

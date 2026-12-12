@@ -1525,6 +1525,36 @@
             }
           ]
         },
+        "flowNode": {
+          "description": "ADR-181 S1: mirrors layout-1.1 `entity.flowNode` — this Solid as a node of the material flow. Absent = not declared a node.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "description": "ADR-181 D2: what the node is (`src/domain/flowNode.js` FLOW_NODE_KINDS). Absent = UNDECLARED.",
+              "enum": [
+                "pallet",
+                "conveyor",
+                "container",
+                "cageCart",
+                "fixture",
+                "machine"
+              ]
+            },
+            "arrangement": {
+              "description": "ADR-181 D3: how things lie on it — stacked (layers), bulk (loose), arranged (one by one at known places). Absent = UNDECLARED, never filled in from the kind.",
+              "enum": [
+                "stacked",
+                "bulk",
+                "arranged"
+              ]
+            },
+            "moving": {
+              "description": "ADR-181 D3: whether it moves (a tracked conveyor). Absent = UNDECLARED — never read as stopped.",
+              "type": "boolean"
+            }
+          }
+        },
         "lift": {
           "type": "object",
           "additionalProperties": false,

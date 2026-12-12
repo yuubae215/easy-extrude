@@ -125,15 +125,16 @@ function transferTableWords() {
     .flatMap(row => [...row.split('|')[1].matchAll(/`([^`]+)`/g)].map(m => m[1]))
 }
 
-test('§7 and the dictionary\'s work category name the same words, both ways (ADR-178 S2)', () => {
+test('§7 and the dictionary\'s materialFlow category name the same words, both ways (ADR-178 S2 / ADR-181 S1)', () => {
   const docWords  = new Set(transferTableWords())
   const dictWords = new Set(QUOTIENT_TABLE.filter(e => e.cat === 'materialFlow').map(e => e.key))
-  assert.deepEqual([...dictWords].filter(w => !docWords.has(w)), [], 'in the dictionary (cat work) but not in §7')
-  assert.deepEqual([...docWords].filter(w => !dictWords.has(w)), [], 'in §7 but not in the dictionary (cat work)')
+  assert.deepEqual([...dictWords].filter(w => !docWords.has(w)), [], 'in the dictionary (cat materialFlow) but not in §7')
+  assert.deepEqual([...docWords].filter(w => !dictWords.has(w)), [], 'in §7 but not in the dictionary (cat materialFlow)')
 })
 
-test('each transfer word names something the code has (ADR-178 S2)', async () => {
+test('each material-flow word names something the code has (ADR-178 S2 / ADR-181 S1)', async () => {
   const { resolveTransfers, transferKey, TRANSFER_TASKS } = await import('./domain/transfer.js')
+  const { flowNodeOf, FLOW_NODE_KINDS, FLOW_NODE_ARRANGEMENTS, FLOW_NODE_FIELDS } = await import('./domain/flowNode.js')
   const sample = resolveTransfers({ transfers: [{ from: 'a', to: 'b' }] }, [])[0]
   const named = {
     transfer:    () => typeof resolveTransfers === 'function' && typeof transferKey === 'function',
@@ -141,6 +142,10 @@ test('each transfer word names something the code has (ADR-178 S2)', async () =>
     to:          () => 'to' in sample,
     palletize:   () => TRANSFER_TASKS.includes('palletize'),
     depalletize: () => TRANSFER_TASKS.includes('depalletize'),
+    flowNode:    () => flowNodeOf({ flowNode: {} }) !== null,
+    ...Object.fromEntries(FLOW_NODE_KINDS.map(k => [k, () => FLOW_NODE_KINDS.includes(k)])),
+    ...Object.fromEntries(FLOW_NODE_ARRANGEMENTS.map(k => [k, () => FLOW_NODE_ARRANGEMENTS.includes(k)])),
+    moving:      () => FLOW_NODE_FIELDS.includes('moving'),
   }
   for (const w of transferTableWords()) {
     assert.ok(named[w], `§7 word "${w}" has no pin to code here — say what it names`)

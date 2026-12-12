@@ -86,6 +86,9 @@ import { handOf, handMountGap, wireGripperFromHand, HAND_STATE } from '../domain
 import { createSetTcpHandCommand } from '../command/SetTcpHandCommand.js'
 import { createSetRobotModelCommand } from '../command/SetRobotModelCommand.js'
 import { createSetRobotTransfersCommand } from '../command/SetRobotTransfersCommand.js'
+import { Solid } from '../domain/Solid.js'
+import { createSetFlowNodeCommand } from '../command/SetFlowNodeCommand.js'
+import { normalizeFlowNode, withFlowNodeField } from '../domain/flowNode.js'
 import { resolveTransfers, transferEndpointRefusal, transferEstimates } from '../domain/transfer.js'
 import { estimateLine } from '../view/ThroughputEstimateMath.js'
 import { swingArcPicture, swingArcSignature } from '../view/SwingArcMath.js'
@@ -219,6 +222,7 @@ export class GraspController {
     registerCallback('onSetRobotHand',         (id, hand) => this.setRobotHand(id, hand))
     registerCallback('onSetRobotModel',        (id, modelId) => this.setRobotModel(id, modelId))
     registerCallback('onSetRobotTransfers',    (id, transfers) => this.setRobotTransfers(id, transfers))
+    registerCallback('onSetFlowNodeField',     (id, field, value) => this.setFlowNodeField(id, field, value))
     registerCallback('onFocusGraspSpec',       (i) => this.focusGraspSpec(i))
     registerCallback('onHoverGraspFace',       (face) => this.hoverGraspFace(face))
     registerCallback('onSelectGraspRelation',  (ref) => this.selectRelation(ref))
@@ -615,6 +619,37 @@ export class GraspController {
       return true
     } catch (e) {
       ui?.showToast?.(`Transfer not set — ${e.message.replace(/^transfers: /, '')}`, { type: 'warn' })
+      return false
+    }
+  }
+
+  /**
+   * Set one field of a Solid's node declaration (ADR-181 S1) — or the whole
+   * declaration: `field === null` with `value` an object / null (null = not a
+   * node). A Solid the DOCUMENT knows is declared there (one doc-edit,
+   * undoable); a scene-only Solid is written through the scene's one writer as
+   * ONE undoable command. A refusal is said, never silent.
+   * @param {string} solidId
+   * @param {'kind'|'arrangement'|'moving'|null} field
+   * @param {string|boolean|object|null} value
+   * @returns {boolean} whether it was written
+   */
+  setFlowNodeField(solidId, field, value) {
+    const solid = this._ctrl._scene?.objects?.get(solidId)
+    if (!(solid instanceof Solid)) return false
+    const ui = this._ctrl._uiView
+    try {
+      const before = solid.flowNode ?? null
+      const after = field == null ? normalizeFlowNode(value) : withFlowNodeField(before, field, value)
+      const declared = this._ctrl._ctxCtrl?.declareFlowNode?.(solidId, after) ?? null
+      if (declared) return true
+      const service = this._ctrl._service
+      if (typeof service?.setFlowNode !== 'function') return false
+      if (!service.setFlowNode(solidId, after)) return false
+      this._ctrl._commandStack?.push(createSetFlowNodeCommand(solidId, before, solid.flowNode ?? null, service))
+      return true
+    } catch (e) {
+      ui?.showToast?.(`Node not set — ${e.message}`, { type: 'warn' })
       return false
     }
   }

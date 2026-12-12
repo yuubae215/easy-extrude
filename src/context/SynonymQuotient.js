@@ -187,6 +187,34 @@ export const QUOTIENT_TABLE = Object.freeze([
     synonyms: ['palletize', 'palletizing', 'palletise', 'パレタイズ', 'パレタイジング'] },
   { key: 'depalletize', en: 'depalletize', ja: 'デパレタイズ', cat: 'materialFlow',
     synonyms: ['depalletize', 'depalletizing', 'depalletise', 'デパレタイズ', 'デパレタイジング'] },
+  // ADR-181 S1 — a NODE of the material flow: the object a transfer picks from
+  // or puts to (a vertex — the same word as Lynch's node, of a different graph:
+  // the place type Hub is a vertex of the graph things move ALONG, where a
+  // conveyor is a Route). Its kind, how things lie on it, and whether it moves
+  // are three facts, three fields (`src/domain/flowNode.js`). Conveyor tracking
+  // folds onto `moving` — a fact of the node, not a task (ADR-181 力学 2).
+  { key: 'flowNode', en: 'node', ja: 'ノード', cat: 'materialFlow',
+    synonyms: ['node', 'flow node', 'ノード', '物流ノード'] },
+  { key: 'pallet', en: 'pallet', ja: 'パレット', cat: 'materialFlow',
+    synonyms: ['pallet', 'パレット'] },
+  { key: 'conveyor', en: 'conveyor', ja: 'コンベヤ', cat: 'materialFlow',
+    synonyms: ['conveyor', 'conveyer', 'belt conveyor', 'コンベヤ', 'コンベア', 'ベルトコンベヤ'] },
+  { key: 'container', en: 'container', ja: 'コンテナ', cat: 'materialFlow',
+    synonyms: ['container', 'bin', 'tote', 'コンテナ', 'ビン', '通い箱', 'ばら箱'] },
+  { key: 'cageCart', en: 'cage cart', ja: 'かご車', cat: 'materialFlow',
+    synonyms: ['cage cart', 'roll cage', 'roll container', 'かご車', 'カゴ車', 'ロールボックスパレット'] },
+  { key: 'fixture', en: 'fixture', ja: '治具', cat: 'materialFlow',
+    synonyms: ['fixture', 'jig', 'tray', '治具', 'ジグ', 'トレイ', 'トレー'] },
+  { key: 'machine', en: 'machine', ja: '加工機', cat: 'materialFlow',
+    synonyms: ['machine', 'machine tool', '加工機', '工作機械', '設備'] },
+  { key: 'stacked', en: 'stacked', ja: '段積み', cat: 'materialFlow',
+    synonyms: ['stacked', 'in layers', '段積み', '積み付け済み', '積層'] },
+  { key: 'bulk', en: 'bulk', ja: 'ばら積み', cat: 'materialFlow',
+    synonyms: ['bulk', 'loose', 'random', 'ばら積み', 'バラ積み', 'ランダム'] },
+  { key: 'arranged', en: 'arranged', ja: '整列', cat: 'materialFlow',
+    synonyms: ['arranged', 'aligned', 'single file', 'in a row', '整列', '1列', '一列', '整列済み'] },
+  { key: 'moving', en: 'moving', ja: '動いている', cat: 'materialFlow',
+    synonyms: ['moving', 'tracking', 'conveyor tracking', '動いている', '流れている', 'トラッキング', 'コンベヤトラッキング'] },
 
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both

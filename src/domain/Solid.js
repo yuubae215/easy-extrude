@@ -69,6 +69,12 @@ export class Solid {
      * @type {{x:number,y:number,z:number}|null}
      */
     this.innerDimensions = null
+    /**
+     * This Solid as a node of the material flow (ADR-181 S1) — `{ kind?, arrangement?, moving? }`,
+     * frozen, or null when not declared a node. Written only by `SceneService.setFlowNode`;
+     * read through `flowNodeOf()` (`src/domain/flowNode.js`).
+     */
+    this.flowNode = null
     /** @type {import('../graph/Vertex.js').Vertex[]} */
     this.vertices    = vertices
 

@@ -520,6 +520,36 @@
             "$ref": "#/$defs/vec2"
           }
         },
+        "flowNode": {
+          "description": "ADR-181 S1: this Solid as a NODE of the material flow — the object a robot's transfer picks from or puts to (pallet, conveyor, container …). Absent = not declared a node (it can still be a transfer's end). `{}` = a node whose kind, arrangement and moving are all UNDECLARED. Only on a Solid.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "description": "ADR-181 D2: what the node is (`src/domain/flowNode.js` FLOW_NODE_KINDS). Absent = UNDECLARED.",
+              "enum": [
+                "pallet",
+                "conveyor",
+                "container",
+                "cageCart",
+                "fixture",
+                "machine"
+              ]
+            },
+            "arrangement": {
+              "description": "ADR-181 D3: how things lie on it — stacked (layers), bulk (loose), arranged (one by one at known places). Absent = UNDECLARED, never filled in from the kind.",
+              "enum": [
+                "stacked",
+                "bulk",
+                "arranged"
+              ]
+            },
+            "moving": {
+              "description": "ADR-181 D3: whether it moves (a tracked conveyor). Absent = UNDECLARED — never read as stopped.",
+              "type": "boolean"
+            }
+          }
+        },
         "innerDimensions": {
           "$ref": "#/$defs/vec3",
           "description": "Inner (cavity) full extents of a HOLLOW body such as a tray, bin or tote (ADR-133 D1). Wall and floor thicknesses are DERIVED from this and `dimensions` -- (outer-inner)/2 per horizontal axis, outer.z-inner.z for the floor -- rather than declared, so the two cannot disagree (§1.1). Absent means the body is solid; it is never defaulted to zero, which would make \"no cavity declared\" and \"a cavity of zero size\" the same value (原則 #31). The cavity is open at the top: a lid is a separate body."

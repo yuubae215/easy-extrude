@@ -32,15 +32,19 @@ artifacts
                 goal StageS1
                 uuid 4477869f-14ec-47b2-a5ed-3a181778b4a7
                 summary "段 S1 で、物がノードの種類・置かれ方・動くかを宣言でき、未宣言と区別されることが分かる"
-                labels stage-s1, support-exploring
+                labels stage-s1
 
                     context CostS1
                     uuid 555a8c61-a31e-4852-8f11-66f6152a4e8e
-                    summary "工数: 見積 1〜2 commit (ドメインの語 + 3 スキーマ + N パネルの入力 + 台帳の行 + 語の表)"
+                    summary "工数: 見積 1〜2 commit (ドメインの語 + 3 スキーマ + N パネルの入力 + 台帳の行 + 語の表) / 実績 2026-12-12 の 2 commit (語の衝突 work を割る言い直し 1 + S1 本体 1)"
 
-                    assumption NodeDeclarationTestWillSettleIt
-                    uuid f87dc495-be13-4805-97d7-96eaa936d473
-                    summary "証拠予定: ドメインの単体テストが 6 種類・3 つの置かれ方・未宣言を数え、知らない語を拒み、e2e でパネルから宣言して保存し直しても残る 満期=GREP:schema/layout-1.1.schema.json::cageCart"
+                    solution EvidenceS1
+                    uuid 787c5519-8627-4e96-9d3a-56a8c356783f
+                    summary "node --test: flowNode 6・FlowNodeRoundTrip 5・SpatialRelationModelDoc が緑。e2e flow-node 2: パネルで 1 欄ずつ宣言し、種類を 2 度変え、取り消しで 1 手ずつ戻り、レイアウトとして保存して開き直しても残る"
+                    artifacts
+                    - "src/domain/flowNode.test.js"
+                    - "src/layout/FlowNodeRoundTrip.test.js"
+                    - "e2e/flow-node.spec.js"
 
                 goal StageS2
                 uuid 471eb3a8-dff6-47f0-88bf-0e5ba5a74066
@@ -93,7 +97,7 @@ artifacts
                 goal D1Decision
                 uuid 0517c026-b2c3-4365-bc72-9aafaba85656
                 summary "搬送は物の流れのグラフの辺で、両側の物はノード、from / to は向きだけを言う"
-                labels decision-D1, support-exploring
+                labels decision-D1
 
                     context D1Form
                     uuid 081bfc35-b1cb-447a-9725-ced792889ece
@@ -103,14 +107,17 @@ artifacts
                     uuid 1ea9ec04-9b4c-4ffe-a4a1-77ccadd47c43
                     summary "却下: ターミナル — バッファのように to でも from でもある物を行き止まりに見せる"
 
-                    assumption D1VocabularyCensusWillSettleIt
-                    uuid f0e30144-8508-44f1-9b6d-e1b9aeaedea1
-                    summary "証拠予定: 語の表 (SPATIAL_RELATION_MODEL §7) にノードの行があり、S1 で搬送の語の文書・コメントから「端」が消える 満期=GREP:schema/layout-1.1.schema.json::cageCart"
+                    solution D1Evidence
+                    uuid 7d18a09f-3963-4059-996e-d87fa70b9dc3
+                    summary "語の表 §7 に flowNode の行があり、リンチの node (Hub) と同じ頂点の語で別のグラフだと書いた。§7 と辞書の両向きの照合と、語ごとのコードへの釘を SpatialRelationModelDoc.test.js が問う"
+                    artifacts
+                    - "docs/SPATIAL_RELATION_MODEL.md"
+                    - "src/SpatialRelationModelDoc.test.js"
 
                 goal D2Decision
                 uuid 563b6f3f-2307-4109-bf0c-b9bf98ef751d
                 summary "ノードの種類は物自身の宣言で、6 つの閉じた一覧、欄が無ければ未宣言"
-                labels decision-D2, support-exploring
+                labels decision-D2
 
                     context D2Form
                     uuid a160a550-2c0f-4f8a-884b-52323ef8da0c
@@ -120,14 +127,17 @@ artifacts
                     uuid 85f041f8-6ac1-469b-94df-7f06ce166180
                     summary "却下: 形や名前から種類を推し量る — 箱はパレットにもコンテナにも見え、推測が宣言の顔をする"
 
-                    assumption D2EnumTestWillSettleIt
-                    uuid f478a605-7bab-48a0-b6d1-10ecf9ef930d
-                    summary "証拠予定: 3 スキーマの enum とドメインの一覧の一致テスト、知らない種類の読み込みが理由つきで拒まれる 満期=GREP:schema/layout-1.1.schema.json::cageCart"
+                    solution D2Evidence
+                    uuid 6e6cbc19-2364-45c6-8e07-515d97cc12d3
+                    summary "3 スキーマの kind の語がドメインの FLOW_NODE_KINDS と一致し (FlowNodeRoundTrip.test.js)、知らない種類と箱以外への宣言はバリデータ・文書の書き手・シーンの読み込みが理由つきで拒む"
+                    artifacts
+                    - "src/layout/FlowNodeRoundTrip.test.js"
+                    - "src/domain/flowNode.test.js"
 
                 goal D3Decision
                 uuid a9e83d5e-1060-4474-8740-b8f975b35512
                 summary "置かれ方と動くかはノードの欄で、種類から既定を埋めない"
-                labels decision-D3, support-exploring
+                labels decision-D3
 
                     context D3Form
                     uuid 9c45a4f6-728b-46ea-9767-4fb97d5c3501
@@ -137,9 +147,12 @@ artifacts
                     uuid 1d63b723-e7a6-4af0-94f8-c3ba4245cc3a
                     summary "却下: 搬送の欄にする — 同じパレットの置かれ方を 2 か所に書けて食い違える"
 
-                    assumption D3IndependenceTestWillSettleIt
-                    uuid 4192bdce-d950-4887-9ef9-841ce3e065b4
-                    summary "証拠予定: コンベヤ・ばら積み・動くの組が宣言でき、種類だけを宣言した物の置かれ方は未宣言と読まれる 満期=GREP:schema/layout-1.1.schema.json::"bulk""
+                    solution D3Evidence
+                    uuid 43531c4e-8a95-40d8-abdb-6ce9cb7f24f7
+                    summary "種類だけを宣言した物の置かれ方と動くかは未宣言と読まれ、コンベヤ・ばら積み・動くの組が宣言できる (flowNode.test.js)。e2e で種類を選んでも置かれ方は空のまま"
+                    artifacts
+                    - "src/domain/flowNode.test.js"
+                    - "e2e/flow-node.spec.js"
 
                 goal D4Decision
                 uuid 3586e6de-6ae4-47f6-b453-a6646f863510

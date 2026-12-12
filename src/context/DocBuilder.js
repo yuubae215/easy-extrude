@@ -16,6 +16,7 @@ import { constraintRef } from './ContextValidator.js'
 import { WHERE_KEYS, RELATION_KEYS } from '../domain/graspFeature.js'
 import { declaresGraspRelation } from '../domain/graspRelation.js'
 import { normalizeTransfers } from '../domain/transfer.js'
+import { normalizeFlowNode } from '../domain/flowNode.js'
 
 /**
  * Create a minimal valid blank context document.
@@ -708,4 +709,29 @@ function _upsertByRef(arr, entry) {
 /** Deep clone via JSON round-trip (Context DSL docs are JSON-serializable). */
 function _clone(doc) {
   return JSON.parse(JSON.stringify(doc))
+}
+
+/**
+ * Declare (or clear) a Solid as a node of the material flow (ADR-181 S1) on its
+ * entity in the document's layout, input-immutable. The document-side writer for
+ * a Solid the document KNOWS (a scene-only Solid is written by
+ * `SceneService.setFlowNode` — the ADR-129 split). A malformed value throws with
+ * the reason; null deletes the key (not a node). A ref that names no Solid is a
+ * no-op clone.
+ *
+ * @param {object} doc
+ * @param {string} ref  Layout DSL entity ref of the Solid
+ * @param {{kind?: string, arrangement?: string, moving?: boolean}|null} flowNode
+ * @returns {object} new doc
+ */
+export function setEntityFlowNode(doc, ref, flowNode) {
+  const next = normalizeFlowNode(flowNode)
+  const clone    = _clone(doc)
+  const entities = clone.specification?.layout?.entities
+  if (!Array.isArray(entities)) return clone
+  const i = entities.findIndex(e => e?.ref === ref && e?.type === 'Solid')
+  if (i === -1) return clone
+  if (next == null) delete entities[i].flowNode
+  else entities[i].flowNode = { ...next }
+  return clone
 }

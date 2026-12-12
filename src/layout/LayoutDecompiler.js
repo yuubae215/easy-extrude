@@ -177,6 +177,8 @@ export function decompileLayout(source) {
         if (o.ifcClass != null) entity.ifcClass = o.ifcClass
         entity.dimensions = dimsFromCorners(o.localCorners ?? [])
         if (o.innerDimensions) entity.innerDimensions = vec(o.innerDimensions)
+        // ADR-181 S1: the node declaration rides back as declared.
+        if (o.flowNode != null) entity.flowNode = { ...o.flowNode }
         entity.position   = vec(o.position ?? { x: 0, y: 0, z: 0 })
         if (!isIdentityQuat(o.orientation)) entity.rotation = quat(o.orientation)
 
