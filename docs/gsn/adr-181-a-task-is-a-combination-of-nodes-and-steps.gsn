@@ -1,0 +1,258 @@
+GOALS adr181_a_task_is_a_combination_of_nodes_and_steps
+
+goal TaskIsNamedFromTheNodesAndStepsItJoins
+uuid f851e027-3e32-4c92-9472-53dd1916c074
+summary "ADR-181 は L_hidden を下げる: 作業はノードの種類・置かれ方と間の工程の組み合わせで宣言でき、名前はそこから導かれる"
+state UnderReview
+labels schema-adr, adr-181, proposed, term-l-hidden, change-declaration
+artifacts
+- "docs/adr/ADR-181-a-task-is-a-combination-of-nodes-and-steps.md"
+
+    context NowTaskIsOneOfTwoClosedWords
+    uuid 5e357151-2894-49db-9c56-11fd209cd0f9
+    summary "現状: 作業は搬送ごとの閉じた 2 語 (palletize / depalletize) で、ノードは種類も置かれ方も言えず、間の検査・加工を書く欄も無い"
+
+    context AlsoNarrowsTheThroughputRowConditions
+    uuid ab7590f1-886c-4afa-9bb8-ed5ae824781e
+    summary "副次的な寄与: ADR-178 の実測表の行を作業の語ではなく組み合わせで引けるので、名前の無い構成にも実測の行を足せる"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 9a11f4c8-3edb-40ee-b7b1-efc1914a67a9
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 3d9e15f1-fcce-4aab-af0c-9355bcb87015
+        summary "結論まで安く速く着く: ノードの語 → 間の工程 → 名前の導出 → 移行の 4 段で、契約と core/ を変えない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 307fdb8c-fb5f-4bf5-9278-422785ab1dec
+            summary "段ごとに論じる"
+
+                goal StageS1
+                uuid 4477869f-14ec-47b2-a5ed-3a181778b4a7
+                summary "段 S1 で、物がノードの種類・置かれ方・動くかを宣言でき、未宣言と区別されることが分かる"
+                labels stage-s1, support-exploring
+
+                    context CostS1
+                    uuid 555a8c61-a31e-4852-8f11-66f6152a4e8e
+                    summary "工数: 見積 1〜2 commit (ドメインの語 + 3 スキーマ + N パネルの入力 + 台帳の行 + 語の表)"
+
+                    assumption NodeDeclarationTestWillSettleIt
+                    uuid f87dc495-be13-4805-97d7-96eaa936d473
+                    summary "証拠予定: ドメインの単体テストが 6 種類・3 つの置かれ方・未宣言を数え、知らない語を拒み、e2e でパネルから宣言して保存し直しても残る 満期=GREP:schema/layout-1.1.schema.json::cageCart"
+
+                goal StageS2
+                uuid 471eb3a8-dff6-47f0-88bf-0e5ba5a74066
+                summary "段 S2 で、搬送が間の工程を順序つきの列で宣言でき、未宣言と空の列が区別されることが分かる"
+                labels stage-s2, support-exploring
+
+                    context CostS2
+                    uuid 8537c364-5edb-4b86-ae4b-b07330f1be27
+                    summary "工数: 見積 1 commit (搬送の欄 steps + 3 スキーマ + 搬送の行の入力 + 台帳の行)"
+
+                    assumption StepsTestWillSettleIt
+                    uuid 3db2e287-67c8-4523-9909-8b03a33ac71a
+                    summary "証拠予定: 単体テストが欄なし・空の列・検査を前後に持つ列を別々に読み、知らない工程の語を拒む 満期=GREP:schema/layout-1.1.schema.json::"inspect""
+
+                goal StageS3
+                uuid 04a94363-60fb-4ad0-ab8e-63043ba92d31
+                summary "段 S3 で、搬送の作業の名がノードの組から導かれ、task との食い違いと名前の無い組が言われることが分かる"
+                labels stage-s3, support-exploring
+
+                    context CostS3
+                    uuid 701f9e44-126e-4175-9259-bde6f02310fc
+                    summary "工数: 見積 2 commit (名前の表と導出 + 食い違いの文 + 実測表の行の条件を組へ + パネルの表示)"
+
+                    assumption DerivationTestWillSettleIt
+                    uuid bebbdd3f-2a71-4737-80e1-a0b7b5e07a29
+                    summary "証拠予定: 名前の表の 5 行・名前の無い組・未宣言のノード・task との食い違いの単体テスト、実測表の既存の見積が組で引いても同じ数になる回帰 満期=GREP:src/domain/transfer.js::cageCartLoading"
+
+                goal StageS4
+                uuid 8e62fe32-4d15-4f6f-9d92-ce18a0aa7363
+                summary "段 S4 で、同梱の文書がノードの宣言だけで同じ作業の名を導き、task の欄が消えても見積が変わらないことが分かる"
+                labels stage-s4, support-exploring
+
+                    context CostS4
+                    uuid 514c66e1-8a8d-4288-b005-71098c30b009
+                    summary "工数: 見積 1 commit (examples の書き直し + task の欄の削除 + Retires の確認)"
+
+                    assumption RetirementTestWillSettleIt
+                    uuid 47de0e50-39c8-4538-9460-ccf4c5287261
+                    summary "証拠予定: pnpm test:adr が Accepted の Retires の不在を問い、パレタイズのテンプレの見積の e2e が書き直し前と同じ数を出す 満期=ADR-181"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid fabbc7c6-e530-46e2-a695-efdbd18ad3e7
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 20ccc922-3fd5-4406-8b70-f72e09e7b795
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 0517c026-b2c3-4365-bc72-9aafaba85656
+                summary "搬送は物の流れのグラフの辺で、両側の物はノード、from / to は向きだけを言う"
+                labels decision-D1, support-exploring
+
+                    context D1Form
+                    uuid 081bfc35-b1cb-447a-9725-ced792889ece
+                    summary "一般形: 有向グラフ (ノードと辺。ある辺の終点が次の辺の始点になれる)"
+
+                    justification D1Rejected
+                    uuid 1ea9ec04-9b4c-4ffe-a4a1-77ccadd47c43
+                    summary "却下: ターミナル — バッファのように to でも from でもある物を行き止まりに見せる"
+
+                    assumption D1VocabularyCensusWillSettleIt
+                    uuid f0e30144-8508-44f1-9b6d-e1b9aeaedea1
+                    summary "証拠予定: 語の表 (SPATIAL_RELATION_MODEL §7) にノードの行があり、S1 で搬送の語の文書・コメントから「端」が消える 満期=GREP:schema/layout-1.1.schema.json::cageCart"
+
+                goal D2Decision
+                uuid 563b6f3f-2307-4109-bf0c-b9bf98ef751d
+                summary "ノードの種類は物自身の宣言で、6 つの閉じた一覧、欄が無ければ未宣言"
+                labels decision-D2, support-exploring
+
+                    context D2Form
+                    uuid a160a550-2c0f-4f8a-884b-52323ef8da0c
+                    summary "一般形: 閉じた列挙型 + 不在の宣言 (原則 #31)"
+
+                    justification D2Rejected
+                    uuid 85f041f8-6ac1-469b-94df-7f06ce166180
+                    summary "却下: 形や名前から種類を推し量る — 箱はパレットにもコンテナにも見え、推測が宣言の顔をする"
+
+                    assumption D2EnumTestWillSettleIt
+                    uuid f478a605-7bab-48a0-b6d1-10ecf9ef930d
+                    summary "証拠予定: 3 スキーマの enum とドメインの一覧の一致テスト、知らない種類の読み込みが理由つきで拒まれる 満期=GREP:schema/layout-1.1.schema.json::cageCart"
+
+                goal D3Decision
+                uuid a9e83d5e-1060-4474-8740-b8f975b35512
+                summary "置かれ方と動くかはノードの欄で、種類から既定を埋めない"
+                labels decision-D3, support-exploring
+
+                    context D3Form
+                    uuid 9c45a4f6-728b-46ea-9767-4fb97d5c3501
+                    summary "一般形: 1 事実 1 か所 (核 §1.1 — 2 本の搬送が同じノードを使っても欄は 1 つ)"
+
+                    justification D3Rejected
+                    uuid 1d63b723-e7a6-4af0-94f8-c3ba4245cc3a
+                    summary "却下: 搬送の欄にする — 同じパレットの置かれ方を 2 か所に書けて食い違える"
+
+                    assumption D3IndependenceTestWillSettleIt
+                    uuid 4192bdce-d950-4887-9ef9-841ce3e065b4
+                    summary "証拠予定: コンベヤ・ばら積み・動くの組が宣言でき、種類だけを宣言した物の置かれ方は未宣言と読まれる 満期=GREP:schema/layout-1.1.schema.json::"bulk""
+
+                goal D4Decision
+                uuid 3586e6de-6ae4-47f6-b453-a6646f863510
+                summary "間の工程は搬送の順序つきの列で、検査と加工を何度でも、どの位置にでも置ける"
+                labels decision-D4, support-exploring
+
+                    context D4Form
+                    uuid 50d5a49b-d518-46aa-8be7-0d65e09c8610
+                    summary "一般形: 語の列 (順序を持つ有限列。欄なし・空の列・N 個は別の値)"
+
+                    justification D4Rejected
+                    uuid 656f2fda-19ea-454f-9476-dbdcc99c82c2
+                    summary "却下: 「検査が主か」の真偽 — 工程の前と後の 2 回の検査を言えない"
+
+                    assumption D4SequenceTestWillSettleIt
+                    uuid 39d04e43-cfa7-40f5-88db-38e0dc482ff4
+                    summary "証拠予定: S2 の単体テストが [inspect, process, inspect] を順序のまま往復させる 満期=GREP:schema/layout-1.1.schema.json::"inspect""
+
+                goal D5Decision
+                uuid 286e3339-3335-45db-be6c-fb2a3893b1e7
+                summary "作業の名はノードの組の正規形から引き、表に無い組は名前の無い組み合わせとして言う"
+                labels decision-D5, support-exploring
+
+                    context D5Form
+                    uuid bf6b4e54-770d-42d7-8511-03656d34e7bd
+                    summary "一般形: 商と正規形 (原則 #28 — 名前は正規形の類に付いたラベル)"
+
+                    justification D5Rejected
+                    uuid eaab9943-4c16-4735-9495-c35f5e02c59d
+                    summary "却下: 作業の語の一覧を 6 語へ広げる — 組み合わせの数だけ語が伸び、トラッキングと他の作業を同時に言えない"
+
+                    assumption D5NameTableTestWillSettleIt
+                    uuid 17dcb07b-db85-4e08-9bdc-0f951cdee774
+                    summary "証拠予定: 名前の表は QUOTIENT_TABLE の分類 work から導かれ、表の 5 行と名前の無い組と未宣言の 3 通りを単体テストが数える 満期=GREP:src/domain/transfer.js::cageCartLoading"
+
+                goal D6Decision
+                uuid 9583c8b5-a473-455b-9cc3-4d1c0b9843e8
+                summary "移行のあいだ task は宣言として読み、導出と違えば食い違いと言い、S4 で欄を退かせる"
+                labels decision-D6, support-exploring
+
+                    context D6Form
+                    uuid 123c6c54-8f6d-4d10-9080-865432adb640
+                    summary "一般形: 2 つの源の突き合わせ (黙ってどちらかを取らない — 原則 #11) と期限つきの退役"
+
+                    justification D6Rejected
+                    uuid 3170f46b-c735-4211-bb67-0fa7f7da419e
+                    summary "却下: task を今すぐ消す — 同梱の文書がノードを宣言するまで見積の行が引けなくなる"
+
+                    assumption D6ConflictTestWillSettleIt
+                    uuid 2b288d73-d8cc-4d6f-9c3f-ddab6b428a5e
+                    summary "証拠予定: task と導出が食い違う搬送で行が食い違いを言う単体テスト、S4 で Retires を pnpm test:adr が問う 満期=ADR-181"
+
+                goal D7Decision
+                uuid be09cab6-f691-4ef8-aa14-e786256e3716
+                summary "実測表の行の作業の条件はノードの組で書き、工程と動きのある搬送には合う行が無いと言う"
+                labels decision-D7, support-exploring
+
+                    context D7Form
+                    uuid 375fc523-d2ea-4395-bd8c-56eb8342c4e4
+                    summary "一般形: 条件つきの表引き (条件の欄を持たない行は違う構成に数を出さない — ADR-178 力学 3)"
+
+                    justification D7Rejected
+                    uuid b221530e-2f10-4c50-ace4-e1c932e7e606
+                    summary "却下: 行を作業の名で引き続ける — 名前の無い組に実測を足せない"
+
+                    assumption D7RegressionTestWillSettleIt
+                    uuid ce098d51-eb1c-475f-87c2-38bda346a6f9
+                    summary "証拠予定: 既存の見積のテストが組で引いても同じ 4 値と数を返し、検査を 1 つ足すと noMatchingRow になる 満期=GREP:src/domain/throughputEstimate.js::stacked"
+
+                goal D8Decision
+                uuid 733f2e9a-ecf4-4f78-83bd-c4a242535e3b
+                summary "ノードと間の工程の宣言は文書と src/ のドメインに置き、契約と core/ は変えない"
+                labels decision-D8, support-exploring
+
+                    context D8Form
+                    uuid a7c80c17-b9b3-4164-ab8e-029ef72d7c07
+                    summary "一般形: 判定に要らない事実はワイヤに載せない (原則 #29)"
+
+                    justification D8Rejected
+                    uuid bb0c74cb-e806-4254-b1c6-b3a01311d44b
+                    summary "却下: 契約の request に作業を足す — 把持の判定は作業の名を読まない"
+
+                    assumption D8ContractUnchangedWillSettleIt
+                    uuid 926cdead-072b-43c5-a52f-c0cf8ac5deec
+                    summary "証拠予定: 各段の commit で packages/grasp-contract と core/ に差分が無く、pnpm test:contract が緑 満期=ADR-181"
+
+        goal TheTradeoffsAreNamed
+        uuid caebe1e8-4157-402e-8110-00eeb5e71e89
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 4cce1bdf-52a4-4366-949e-4fd2291b1ed0
+            summary "残しと崩れごとに論じる"
+
+                goal InspectionDoesNotSplitTheDestinationYet
+                uuid ab5678eb-d2bf-433d-ae37-f6f787abc408
+                summary "初版の搬送は置く所が 1 つで、検査の結果で良品・不良品の行き先に分かれる流れは言わない"
+                labels def-087
+
+                    solution InspectionBranchDeferralIsRegistered
+                    uuid 2a578912-e700-43be-a08b-aa88577b3f89
+                    summary "DEFERRAL_LEDGER の DEF-087 (満期は分岐を言う語が語の表に載ったとき)"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+
+                goal ProcessIsOneWordForNow
+                uuid bbd8d66c-51d6-42ab-8456-8e04fac7d7bc
+                summary "初版の加工は process の 1 語で、ねじ締め・バリ取りなどの種類は言わない"
+                labels def-088
+
+                    solution ProcessKindsDeferralIsRegistered
+                    uuid 4ca7157f-473c-408d-b2b6-c1aa10ff74d6
+                    summary "DEFERRAL_LEDGER の DEF-088 (満期は実測表の行が加工の種類を条件に持ったとき)"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"

@@ -477,7 +477,8 @@ const SUPPORT_LABELS = new Map([
 // 2026-12-10: 54 → 52。ADR-179 S4 の実装で段 S4 と決定 D6 の 2 個が solution に昇格した (満期 PATH:public/robot/ur20_primitive_visual.urdf と GREP:realisticRobotAsset.js::UR20 の発火による)。
 // 2026-12-10: 52 → 50。ADR-178 S2 の実装で段 S2 と決定 D2 の 2 個が solution に昇格した (搬送の単体テスト・往復テスト・e2e を証拠ノードに置いた)。
 // 2026-12-11: 50 → 49。ADR-178 S3a の実装で段 S3 の goal が solution に昇格した (表示の純粋関数のテスト・コントローラのテスト・e2e を証拠ノードに置いた)。S3b (3D の弧) は満期 GREP つきの証拠予定として残し、方位で J1 を代える仮説の満期も S3b へ移した (S3a のパネルは J1 と並べないので問えない)。
-const DEBT_BASELINE = 49
+// 2026-12-12: 49 → 61。ADR-181 (Proposed・起票のみ — 判断は決着済みで、着手は段ごとの俯瞰の合意を待つ) の段 4 個と決定 8 個が support-exploring で入った。12 個とも機械可読な満期 (スキーマの語・導出の語・ADR-181 の Accepted) を持つので PROSE_DEBT_BASELINE は動かない。段の実装で solution に昇格するたびに下げる。
+const DEBT_BASELINE = 61
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。
