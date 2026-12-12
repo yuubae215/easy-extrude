@@ -56,10 +56,13 @@ export const FLOW_NODE_ARRANGEMENT = Object.freeze({
   ARRANGED: 'arranged',
 })
 
+/** @type {readonly string[]} */
 export const FLOW_NODE_KINDS = Object.freeze(Object.values(FLOW_NODE_KIND))
+/** @type {readonly string[]} */
 export const FLOW_NODE_ARRANGEMENTS = Object.freeze(Object.values(FLOW_NODE_ARRANGEMENT))
 
 /** The fields a node declaration may carry — the population the panel shows. */
+/** @type {readonly string[]} */
 export const FLOW_NODE_FIELDS = Object.freeze(['kind', 'arrangement', 'moving'])
 
 /**
@@ -71,17 +74,18 @@ export const FLOW_NODE_FIELDS = Object.freeze(['kind', 'arrangement', 'moving'])
 export function flowNodeIssues(value) {
   if (value == null) return []
   if (typeof value !== 'object' || Array.isArray(value)) return ['flowNode must be an object { kind?, arrangement?, moving? }']
+  const v = /** @type {Record<string, unknown>} */ (value)
   const issues = []
-  for (const key of Object.keys(value)) {
+  for (const key of Object.keys(v)) {
     if (!FLOW_NODE_FIELDS.includes(key)) issues.push(`flowNode has no field "${key}" (it says ${FLOW_NODE_FIELDS.join(', ')})`)
   }
-  if (value.kind != null && !FLOW_NODE_KINDS.includes(value.kind)) {
-    issues.push(`flowNode.kind "${value.kind}" is not a node kind (${FLOW_NODE_KINDS.join(', ')})`)
+  if (v.kind != null && !FLOW_NODE_KINDS.includes(/** @type {string} */ (v.kind))) {
+    issues.push(`flowNode.kind "${v.kind}" is not a node kind (${FLOW_NODE_KINDS.join(', ')})`)
   }
-  if (value.arrangement != null && !FLOW_NODE_ARRANGEMENTS.includes(value.arrangement)) {
-    issues.push(`flowNode.arrangement "${value.arrangement}" is not an arrangement (${FLOW_NODE_ARRANGEMENTS.join(', ')})`)
+  if (v.arrangement != null && !FLOW_NODE_ARRANGEMENTS.includes(/** @type {string} */ (v.arrangement))) {
+    issues.push(`flowNode.arrangement "${v.arrangement}" is not an arrangement (${FLOW_NODE_ARRANGEMENTS.join(', ')})`)
   }
-  if (value.moving != null && typeof value.moving !== 'boolean') {
+  if (v.moving != null && typeof v.moving !== 'boolean') {
     issues.push('flowNode.moving must be true or false')
   }
   return issues
@@ -99,8 +103,9 @@ export function normalizeFlowNode(value) {
   const issues = flowNodeIssues(value)
   if (issues.length > 0) throw new Error(issues.join('; '))
   if (value == null) return null
+  const v = /** @type {Record<string, any>} */ (value)
   const out = {}
-  for (const key of FLOW_NODE_FIELDS) if (value[key] != null) out[key] = value[key]
+  for (const key of FLOW_NODE_FIELDS) if (v[key] != null) out[key] = v[key]
   return Object.freeze(out)
 }
 
