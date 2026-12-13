@@ -1,0 +1,205 @@
+GOALS adr184_a_robot_base_is_a_point_a_relation_can_name
+
+goal ARobotBaseIsAPointARelationCanName
+uuid b5528503-50fe-4c6a-a6bc-3eb3ce635f6e
+summary "ADR-184 は p_operate を上げる: 台座を動かせば台座の関係も帯で差し出され、受けた主張は一致と読まれ、横の面には見る人からの向きが表示だけ添わる"
+state UnderReview
+labels schema-adr, adr-184, term-p-operate, change-manipulation
+artifacts
+- "docs/adr/ADR-184-a-robot-base-is-a-point-a-relation-can-name.md"
+
+    context NowOnlySolidsAreOffered
+    uuid 9f917a34-97bc-44b6-9848-b15c9bf1084a
+    summary "現状: 関係の提案は Solid を動かしたときだけ出て、主張の検査は主語・相手とも Solid だけを許し、提案の面語は見る人の言い方に直されない"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 80ea9ac4-443a-4112-8974-6c6be55f6458
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 075bd2a3-5019-4a77-8658-6b370d251dbd
+        summary "結論まで安く速く着く: 物の形を読む関数 1 つと主語の検査の拡張で、契約・core/・文書のスキーマを変えない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 573df085-b5f1-4983-b80b-a4d90cb855e5
+            summary "段ごとに論じる"
+
+                goal StageS3
+                uuid d14a1b7e-b498-4d11-83ec-06b6373cf41c
+                summary "段 S3 で、台座を G キーで台から机へ動かすと机に載っている提案が台座の名前で出て、受けると一致と読まれ、undo 1 回で戻ることが分かる"
+                labels stage-s3
+
+                    context CostS3
+                    uuid 2192dcd9-45a8-4e4c-8973-0d7a9ef56f5d
+                    summary "工数: 見積 1 commit (物の形の関数 + 主語の検査 + 点の足元 + 見る人の語 + ADR・木・台帳・残し) / 実績 2026-12-13 の 1 commit"
+
+                    solution EvidenceS3
+                    uuid 6f679d5e-a77a-42c5-a31c-fa04dd36acaf
+                    summary "node --test relationBody・SemanticInferencer・arrangement・ArrangementReport・zone・OfferChoice が緑。e2e arrangement-status の台座の 1 本が緑: 着地で差し出され、受けると接触も向きも一致、undo 1 回で主張ごと戻る"
+                    artifacts
+                    - "src/domain/relationBody.test.js"
+                    - "src/service/SemanticInferencer.test.js"
+                    - "src/layout/ArrangementReport.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 66d55f46-f001-4844-a73b-6612cf3d1d96
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 6bcd0659-45b4-4461-9db2-9bf94abeac6c
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 04dfe732-8c40-4944-8421-a8e593c0a6e2
+                summary "主張の主語に、親を持たない台座を書ける。tcp・カメラ・見る人・普通のフレームは書けない。検査の入口は arrangementIssues の 1 つのまま"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 6f43e572-ba17-42a3-a713-4ccf048e9989
+                    summary "一般形: 型の和で表した主語の定義域 (Solid ∪ 台座)"
+
+                    justification D1Rejected
+                    uuid e8baa788-a7cc-4375-83a4-608050a94567
+                    summary "却下: 主張には書かず所属だけ差し出す — 「台座は机に載っている」が言えないまま"
+
+                    solution D1Evidence
+                    uuid fce866f6-f36f-4f42-bd9a-f053fc4bf7db
+                    summary "台座の主語が通り、tcp・未知の物が理由つきで拒まれることを arrangement.test.js と ArrangementReport.test.js が問う"
+                    artifacts
+                    - "src/domain/arrangement.test.js"
+                    - "src/layout/ArrangementReport.test.js"
+
+                goal D2Decision
+                uuid 68855ef4-d77b-4bbc-99dc-a7c82292a8ae
+                summary "台座は原点の 1 点として読み、物の形を読む関数は relationBodyOf の 1 つ。台座の接触は箱と同じ observeContact で読み、スタックの着地は並びにだけ使う"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 250afe74-4a62-4adc-9309-74b729204175
+                    summary "一般形: 単一の読み手 (提案と状態が同じ関数から導く)"
+
+                    justification D2Rejected
+                    uuid 11da359c-56de-420b-a054-8b1734526a5e
+                    summary "却下: 機種ごとの土台の箱として読む — 置き方の表の「原点の 1 点」と 2 つの答えが並ぶ"
+
+                    solution D2Evidence
+                    uuid 157c6213-24e4-4cbc-be5e-db4b494af0ab
+                    summary "箱・1 点・形の無い物を relationBody.test.js が、台座のスタック・前から接していた・床を SemanticInferencer.test.js が、受けた主張が一致と読まれることを ArrangementReport.test.js と e2e が問う"
+                    artifacts
+                    - "src/domain/relationBody.test.js"
+                    - "src/service/SemanticInferencer.test.js"
+                    - "src/layout/ArrangementReport.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+                goal D3Decision
+                uuid 9c439bfb-f261-47ff-922e-02f37de4326f
+                summary "相手は Solid のまま。点には面が無いので台座は相手にならない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid caf835fc-64c4-4d93-a6bf-dec4dc6161f4
+                    summary "一般形: 二項関係の非対称な定義域"
+
+                    justification D3Rejected
+                    uuid fd48c9b0-c51e-47ff-91ff-6726f84e268a
+                    summary "却下: 台座も相手にする — 面の無い物の「面に接する」は言えない"
+
+                    solution D3Evidence
+                    uuid de72039f-75e8-4d3b-8f87-cc3635f64b90
+                    summary "台座が相手に出ないことを SemanticInferencer.test.js が、相手にした主張が拒まれることを ArrangementReport.test.js が問う"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+                    - "src/layout/ArrangementReport.test.js"
+
+                goal D4Decision
+                uuid 15127896-2600-4625-83fd-5ce5ed87bfc4
+                summary "上の面の相手は providesSupportSurface が true の種だけ。取り込み形状は文書が名前を持つまで相手にしない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 5c157c90-dd57-4f9f-bfe2-c1ffe6ab0b00
+                    summary "一般形: 種ごとの宣言表による絞り込み"
+
+                    justification D4Rejected
+                    uuid 977656c0-bf09-4209-96ba-ff04cc08831f
+                    summary "却下: 名前の無い取り込み形状も差し出す — 受けても書けない提案になる"
+
+                    solution D4Evidence
+                    uuid c2267470-8bb9-4b89-9fa9-19591ec34ca6
+                    summary "形の無い物 (取り込み形状) に形が無いことを relationBody.test.js が問う。今の相手は Solid だけで絞りは結果を変えない"
+                    artifacts
+                    - "src/domain/relationBody.test.js"
+
+                goal D5Decision
+                uuid 623a3766-b335-4a60-8aac-919248b0c29e
+                summary "台座の所属は原点がゾーンの板の中にあるかで読む。足元は relationFootprintOf が言う"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 246a18a3-57b7-4df2-829f-91a3a825c09e
+                    summary "一般形: 面積の共有の、点への退化 (点の多角形内判定)"
+
+                    justification D5Rejected
+                    uuid f3c7e7a6-373b-4d41-a2b3-942f4710c8bc
+                    summary "却下: 台座に既定の足元の広さを与える — 誰も決めていない大きさを作る"
+
+                    solution D5Evidence
+                    uuid ea589962-0839-4d8d-9bf2-3d205d5fca1b
+                    summary "点の足元を zone.test.js が、台座の所属の提案を SemanticInferencer.test.js が問う"
+                    artifacts
+                    - "src/domain/zone.test.js"
+                    - "src/service/SemanticInferencer.test.js"
+
+                goal D6Decision
+                uuid 49b310fb-589d-402e-889a-8725b98664c8
+                summary "見る人の言い方は横の面の提案に表示だけ添え、文書に書かない。0 人なら何も足さず、N 人なら名前の順に全員を名指す"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 17d2e0c2-6a1b-40be-845a-404af91bf6a6
+                    summary "一般形: 導出された注釈 (保存しない表示)"
+
+                    justification D6Rejected
+                    uuid f9397ea8-ef66-42ea-8d54-8c77ed296e1f
+                    summary "却下: 見る人が 1 人なら暗黙にその人で言う — 主張者と見る人は別の事実"
+
+                    solution D6Evidence
+                    uuid ea30b4db-a402-4bff-8d33-7f8edca8bf7f
+                    summary "見る人 0/N・面のままを SemanticInferencer.test.js が、語を OfferChoice.test.js が問う"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+                    - "src/service/OfferChoice.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 109587aa-8ffe-4215-a03b-cb30118f9878
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 09491eea-0a64-4da0-866a-ea847efbb1b8
+            summary "残しと崩れごとに論じる"
+
+                goal ImportedMeshIsNoPartnerYet
+                uuid f8c13696-8a06-4a4b-992a-6fcce5a6df2a
+                summary "取り込み形状は文書に名前を持たないので、文書に書けるようになるまで提案の相手にならない"
+                labels def-093
+
+                    solution ImportedMeshDeferralIsRegistered
+                    uuid b6e8624d-85bd-4195-99a9-98f7ced6d64b
+                    summary "DEFERRAL_LEDGER の DEF-093 (満期は LayoutDecompiler の書けない種類から ImportedMesh が外れたとき)"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+
+                goal ARobotBaseHasNoSize
+                uuid c8b6300d-a407-4e8b-b867-b9507af98811
+                summary "台座の大きさは言わず 1 点として読み、台座は相手になれないことを受け入れる (S3 の俯瞰 Q1・Q3、当事者 2026-12-13)"
+                labels owner-decision
+
+                    solution ARobotBaseHasNoSizeIsRecorded
+                    uuid 7892649a-18b6-4787-950e-42837ae0ca09
+                    summary "ADR-184 の Deciders 欄が当事者の返事を記録し、D2・D3 が受け入れた側を書く"
+                    artifacts
+                    - "docs/adr/ADR-184-a-robot-base-is-a-point-a-relation-can-name.md"

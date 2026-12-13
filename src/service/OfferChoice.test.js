@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  OFFER_CAP, becauseWords, offerChoice, selectedOffer, selectOffer, stepOffer,
+  OFFER_CAP, becauseWords, seenFromWords, offerChoice, selectedOffer, selectOffer, stepOffer,
   offerPhase, takeOffer, withoutClaimed, followOffers, dismissalKey, DismissalMemory,
 } from './OfferChoice.js'
 
@@ -101,6 +101,15 @@ test('follow: show on first offers and on any change of list or selection, updat
 test('evidence words: one per kind, unknown kind throws', () => {
   for (const k of ['snap', 'stack', 'new-contact', 'kept-contact']) assert.equal(typeof becauseWords(k), 'string')
   assert.throws(() => becauseWords('magic'))
+})
+
+test('viewer words (ADR-184 D6): 0 viewers add nothing; N are each named, none picked', () => {
+  assert.equal(seenFromWords([]), null)
+  assert.equal(seenFromWords(undefined), null)
+  assert.equal(seenFromWords([{ viewer: 'operator', dirs: ['left'] }]), 'left as seen from operator')
+  assert.equal(
+    seenFromWords([{ viewer: 'operator', dirs: ['front', 'left'] }, { viewer: 'reviewer', dirs: ['right'] }]),
+    'front and left as seen from operator; right as seen from reviewer')
 })
 
 test('dismissal identity is (subject, partner, cell); a link is not remembered', () => {

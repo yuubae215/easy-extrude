@@ -477,3 +477,59 @@ test('Esc で閉じた提案は、同じ場所に置き直しても出ず、離�
 
   expect(errors).toEqual([])
 })
+
+// ── Issue #477 S3 / ADR-184 — a robot base is a point a relation can name ─────
+
+test('台座を G キーで台から机へ動かすと「机に載っている」が台座の名前で差し出され、受けると一致と読まれる (ADR-184)', async ({ page }) => {
+  const errors = await boot(page)
+  // The template bolts the base to its pedestal (fastened → a guarded move);
+  // unbolted, the base is free to be put somewhere else.
+  const doc = await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    window.__ui = useUIStore
+    const { docFromLayout } = await import('/easy-extrude/src/context/DocBuilder.js')
+    const layout = JSON.parse(JSON.stringify((await import('/easy-extrude/examples/layout_pick_place_cell.json')).default))
+    layout.constraints = layout.constraints.filter(c => c.source !== 'robot_base')
+    const d = docFromLayout(layout, 'Robot base e2e')
+    d.actors = [{ ref: 'ann' }]
+    return d
+  })
+  const chooser = page.waitForEvent('filechooser')
+  await page.evaluate(() => window.__ui.getState().callbacks.onImportCtxJson())
+  await (await chooser).setFiles({ name: 'robot-base.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude.arrangements()?.model?.kind)).toBe('none-declared')
+
+  if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
+  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('robot_base'))
+  await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['robot_base'])
+  await page.getByTestId('relation-speaker').selectOption('ann')
+
+  // Off the pedestal (y −150..150) onto the bench beside it: the stack assist
+  // lands the base's origin on the bench top (z 800).
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  await page.keyboard.press('y')
+  for (const k of '200') await page.keyboard.press(k)
+  await expect.poll(() => page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion ?? null))
+    .toMatchObject({ subjectRef: 'robot_base', partnerRef: 'worktable', because: 'stack', cell: 'touching:+z' })
+  // Confirm with a click: the banner is the main path (ADR-183).
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  const claim = page.getByRole('button', { name: 'Claim as ann' })
+  await expect(claim).toBeVisible()
+  await expect(page.getByTestId('offer-chip-1')).toContainText('landed on it')
+  await claim.click()
+
+  const row = async () => (await snap(page)).model.rows?.find(r => r.by === 'ann' && r.subject === 'robot_base')
+  await expect.poll(async () => Boolean(await row())).toBe(true)
+  const r = await row()
+  expect(r.sides[0].of).toBe('worktable')
+  expect(r.sides[0].toward).toMatchObject({ declared: '+z', status: 'match' })
+  expect(r.sides[0].contact).toMatchObject({ declared: 'touching', status: 'match' })
+
+  // One undo takes back the move and the claim together (決定 Q6).
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => Boolean(await row())).toBe(false)
+
+  expect(errors).toEqual([])
+})

@@ -51,6 +51,18 @@ export function becauseWords(because) {
 }
 
 /**
+ * The words for how the declared viewers see an offer's side face (ADR-184 D6) —
+ * shown beside the face word, never written. 0 viewers → null (nothing is
+ * added); N viewers → each named, in the order given (no one is picked).
+ * @param {ReadonlyArray<{viewer: string, dirs: ReadonlyArray<string>}>|null|undefined} seenFrom
+ * @returns {string|null}
+ */
+export function seenFromWords(seenFrom) {
+  if (!seenFrom || seenFrom.length === 0) return null
+  return seenFrom.map(v => `${v.dirs.join(' and ')} as seen from ${v.viewer}`).join('; ')
+}
+
+/**
  * @typedef {{offers: ReadonlyArray<object>, selected: number, pinned: boolean}} Choice
  * @typedef {'hidden'|'ready'|'needs-speaker'} OfferPhase
  */

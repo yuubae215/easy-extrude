@@ -10,8 +10,9 @@ import { Vector3 } from 'three'
 import { Solid } from '../domain/Solid.js'
 import { Vertex } from '../graph/Vertex.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
+import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import {
-  inferSuggestions, bodyOfSolid, computeApproachWarmth, touchingSolidIds, EVIDENCE_ORDER, evidenceRank,
+  inferSuggestions, computeApproachWarmth, touchingSolidIds, EVIDENCE_ORDER, evidenceRank,
 } from './SemanticInferencer.js'
 
 /** An axis-aligned box Solid (mm) from its min and max corners. */
@@ -188,12 +189,6 @@ test('no belonging is offered for a memo Region or for a zone at another height 
   assert.deepEqual(inferSuggestions(bin, [plate('ground', 0), bin], ctx()), [], 'the bin stands at 800, the zone at 0')
 })
 
-test('bodyOfSolid reads the live pose in the shape the geometry takes', () => {
-  const b = bodyOfSolid(bin)
-  assert.deepEqual(b.center, { x: 200, y: 150, z: 875 })
-  assert.deepEqual(b.size, { x: 200, y: 150, z: 150 })
-})
-
 test('approach warmth starts within 3 × the contact tolerance (mm), not the metre-era 0.45', () => {
   const near = boxSolid('bin', [100, 75, 802], [300, 225, 952])   // 2 mm above the bench
   const far = boxSolid('bin', [100, 75, 810], [300, 225, 960])    // 10 mm above
@@ -209,4 +204,111 @@ test('the offered side is complete: the domain accepts it as written (what is of
     { actorRefs: new Set(['operator']), solidRefs: new Set(['part_bin', 'worktable']), viewers: new Map(), kinematicLinks: [] },
   )
   assert.deepEqual(issues, [])
+})
+
+// ── ADR-184 — a robot base is a point a relation can name ───────────────────
+
+/** A world-parented robot base frame standing at `at` (its origin = its body). */
+function robotBase(id, at) {
+  const f = new CoordinateFrame(id, id, null, null)
+  f.robotRole = 'base'
+  f.translation.set(...at)
+  return f
+}
+/** A world-parented viewer at `at`, facing along `yawDeg` (0 = +X). */
+function viewer(id, at, yawDeg = 0) {
+  const f = new CoordinateFrame(id, id, null, null)
+  f.frameRole = 'viewer'
+  f.translation.set(...at)
+  const h = (yawDeg * Math.PI / 180) / 2
+  f.rotation.set(0, 0, Math.sin(h), Math.cos(h))
+  return f
+}
+const baseRefs = { bench: 'worktable', base: 'robot_base', bin: 'part_bin' }
+const baseCtx = (over = {}) => ctx({ refOf: (id) => baseRefs[id] ?? null, ...over })
+
+test('a robot base stacked on the bench is offered as resting on its +z face, because stack (ADR-184 D2)', () => {
+  const base = robotBase('base', [0, 0, 800])
+  const out = inferSuggestions(base, [bench, base], baseCtx({ evidence: ev({ stackPartnerId: 'bench' }) }))
+  assert.equal(out.length, 1)
+  const [s] = out
+  assert.equal(s.kind, 'arrangement')
+  assert.equal(s.subjectRef, 'robot_base')
+  assert.deepEqual(s.side, { of: 'worktable', contact: 'touching', toward: '+z' })
+  assert.equal(s.because, 'stack')
+  assert.deepEqual(s.seenFrom, [], 'a top face has no left or right')
+})
+
+test('a robot base slid along the same top: still offered, as kept contact — the same reader as a Solid (Q3)', () => {
+  const base = robotBase('base', [0, 0, 800])
+  const [s] = inferSuggestions(base, [bench, base], baseCtx({ evidence: ev({ touchingAtStart: new Set(['bench']) }) }))
+  assert.equal(s.cell, 'touching:+z')
+  assert.equal(s.because, 'kept-contact')
+  assert.deepEqual(touchingSolidIds(base, [bench, base]), new Set(['bench']))
+})
+
+test('a robot base on the floor touches no Solid: nothing is offered; 1 mm above the bench: apart', () => {
+  const onFloor = robotBase('base', [1000, 0, 0])
+  assert.deepEqual(inferSuggestions(onFloor, [bench, onFloor], baseCtx()), [])
+  const above = robotBase('base', [0, 0, 802])
+  assert.deepEqual(inferSuggestions(above, [bench, above], baseCtx()), [])
+})
+
+test('a robot base that is a TF child, a plain frame and a camera have no body: nothing is offered', () => {
+  const child = robotBase('base', [0, 0, 800]); child.parentId = 'bench'
+  const plainFrame = new CoordinateFrame('base', 'base', null, null); plainFrame.translation.set(0, 0, 800)
+  for (const moved of [child, plainFrame]) {
+    assert.deepEqual(inferSuggestions(moved, [bench, moved], baseCtx()), [])
+    assert.deepEqual(touchingSolidIds(moved, [bench, moved]), new Set())
+  }
+})
+
+test('a robot base is never a partner — a point has no face to be against', () => {
+  const base = robotBase('base', [200, 150, 950])   // the bin's top centre
+  assert.deepEqual(inferSuggestions(bin, [bench, bin, base], baseCtx()).map(s => s.partnerRef), ['worktable'])
+})
+
+test('a robot base whose origin lies in a zone is offered belonging; outside it, not (ADR-184 D5)', () => {
+  const inside = robotBase('base', [250, 250, 0])
+  const [link, ...rest] = inferSuggestions(inside, [plate('cell', 0), inside], baseCtx())
+  assert.equal(rest.length, 0)
+  assert.equal(link.kind, 'link')
+  assert.equal(link.targetId, 'base')
+  const outside = robotBase('base', [5000, 5000, 0])
+  assert.deepEqual(inferSuggestions(outside, [plate('cell', 0), outside], baseCtx()), [])
+})
+
+test('a side face: each declared viewer\'s reading is shown, named — 0 viewers add nothing (ADR-184 D6)', () => {
+  const beside = boxSolid('bin', [300, -50, 0], [400, 50, 100])   // against the bench's +x face
+  const none = inferSuggestions(beside, [bench, beside], baseCtx())
+  assert.deepEqual(none[0].seenFrom, [], '0 viewers → nothing; the camera is not a viewer')
+
+  // Facing +X from the bench's -x side: the bin is behind the bench. Facing +Y
+  // from the -y side: the bin is on the viewer's right.
+  const op = viewer('operator', [-2000, 0, 0], 0)
+  const rv = viewer('reviewer', [0, -2000, 0], 90)
+  // Given as the scene gives it — an iterator, read once (found by the e2e).
+  const [s] = inferSuggestions(beside, new Map([bench, beside, rv, op].map(o => [o.id, o])).values(), baseCtx())
+  assert.equal(s.side.toward, '+x')
+  assert.deepEqual(s.seenFrom, [
+    { viewer: 'operator', dirs: ['back'] },
+    { viewer: 'reviewer', dirs: ['right'] },
+  ], 'N viewers → each by name, in name order; none is picked')
+})
+
+test('the viewer reading is shown, never written: the offered side keeps the face only', () => {
+  const beside = boxSolid('bin', [300, -50, 0], [400, 50, 100])
+  const [s] = inferSuggestions(beside, [bench, beside, viewer('operator', [-2000, 0, 0])], baseCtx())
+  assert.deepEqual(s.side, { of: 'worktable', contact: 'touching', toward: '+x' })
+})
+
+test('a robot base\'s offer is complete: the domain accepts it as written (ADR-184 D1)', async () => {
+  const { arrangementIssues } = await import('../domain/arrangement.js')
+  const base = robotBase('base', [0, 0, 800])
+  const [s] = inferSuggestions(base, [bench, base], baseCtx())
+  const errors = arrangementIssues([{ ref: 'r1', by: 'operator', subject: s.subjectRef, sides: [s.side] }], {
+    actorRefs: new Set(['operator']), solidRefs: new Set(['worktable']), robotBaseRefs: new Set(['robot_base']),
+    viewers: new Map(), kinematicLinks: [],
+  })
+  assert.deepEqual(errors, [])
 })

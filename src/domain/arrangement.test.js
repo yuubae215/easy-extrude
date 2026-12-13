@@ -43,8 +43,15 @@ test('D5: a claim names WHO claims it, and that actor exists', () => {
 })
 
 test('subject and sides are Solids of the layout, never the subject itself', () => {
-  has(issues([arr({ subject: 'ghost' })]), /subject "ghost" does not reference a Solid/)
+  has(issues([arr({ subject: 'ghost' })]), /subject "ghost" does not reference a Solid or a robot base/)
   has(issues([arr({ sides: [{ of: 'work' }] })]), /of is the subject itself/)
+})
+
+test('ADR-184 D1/D3: a robot base may be the subject, never a side', () => {
+  const w = world({ robotBaseRefs: new Set(['robot']) })
+  assert.deepEqual(issues([arr({ subject: 'robot', sides: [{ of: 'table', contact: 'touching', toward: '+z' }] })], w), [])
+  has(issues([arr({ sides: [{ of: 'robot' }] })], w), /of "robot" does not reference a Solid/)
+  has(issues([arr({ subject: 'robot' })]), /subject "robot" does not reference a Solid or a robot base/)
 })
 
 test('sides: 0 is not a relation, 3 is not decided yet', () => {

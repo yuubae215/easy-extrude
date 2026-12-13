@@ -34,6 +34,7 @@
  * @module domain/viewerFrame
  */
 import { isCameraFrame } from './visionCamera.js'
+import { CoordinateFrame } from './CoordinateFrame.js'
 
 /** Declared roles a CoordinateFrame may carry through `frameRole` (closed). */
 export const FRAME_ROLE = Object.freeze({ VIEWER: 'viewer' })
@@ -52,13 +53,15 @@ export function isFrameRole(value) {
 }
 
 /**
- * Is this entity a declared viewer? Works on a Layout DSL entity and on a scene
- * CoordinateFrame alike (both carry `type` + `frameRole`).
+ * Is this entity a declared viewer? Works on a Layout DSL entity, a compiled
+ * scene object (both carry `type`) and a live `CoordinateFrame` (which does
+ * not — ADR-184 D6 reads the live scene's viewers).
  * @param {{type?: string, frameRole?: unknown}|null|undefined} obj
  * @returns {boolean}
  */
 export function isViewerFrame(obj) {
-  return obj?.type === 'CoordinateFrame' && obj.frameRole === FRAME_ROLE.VIEWER
+  const isFrame = obj instanceof CoordinateFrame || obj?.type === 'CoordinateFrame'
+  return isFrame && obj.frameRole === FRAME_ROLE.VIEWER
 }
 
 /**

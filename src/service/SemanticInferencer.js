@@ -1,5 +1,6 @@
 /**
- * SemanticInferencer — what to offer after a Solid is moved (ADR-041, ADR-168 S2-1, ADR-182).
+ * SemanticInferencer — what to offer after a Solid or a robot base is moved
+ * (ADR-041, ADR-168 S2-1, ADR-182, ADR-184).
  *
  * Pure computation: no DOM, no Three.js scene mutations, no I/O.
  * All inputs are read-only; no argument is mutated.
@@ -30,18 +31,28 @@
  * offer with that face comes first and the contact-only offer second
  * (Issue #477 決定 Q4). Without such evidence, saying either face would choose.
  *
+ * What moves (ADR-184): a Solid, or a robot base read as its origin point —
+ * the one body reader `domain/relationBody.js`, which the relation's status also
+ * reads. A partner is a Solid (a point has no faces), and resting on it (+z)
+ * needs a partner that offers a top (`providesSupportSurface`). An imported mesh
+ * has no name in the document yet, so it is no partner (DEF-093). Beside a side
+ * face, each declared viewer's reading is shown (`seenFrom` — never written).
+ *
  * Until S2-1 the first kind was SpatialLinks `above` / `adjacent` with a
  * confidence — two words that each carried two facts (ADR-168 力学 1).
  *
  * @see ADR-041
  * @see docs/adr/ADR-168-a-spatial-relation-is-three-axes-and-three-slots.md
  * @see docs/adr/ADR-182-a-relation-offer-is-ranked-by-what-the-move-showed.md
+ * @see docs/adr/ADR-184-a-robot-base-is-a-point-a-relation-can-name.md
  */
 import { Box3 } from 'three'
 import { Solid }           from '../domain/Solid.js'
 import { isZone, overlapsZone, OVERLAP } from '../domain/zone.js'
-import { observeContact, CONTACT_TOLERANCE_MM, OBSERVED_CONTACT } from '../domain/arrangementGeometry.js'
-import { sizeOfCorners } from '../domain/hollowBody.js'
+import { observeContact, observeRelative, CONTACT_TOLERANCE_MM, OBSERVED_CONTACT } from '../domain/arrangementGeometry.js'
+import { relationBodyOf, relationFootprintOf } from '../domain/relationBody.js'
+import { providesSupportSurface } from '../domain/placement.js'
+import { isViewerFrame } from '../domain/viewerFrame.js'
 import { cellOfSide } from '../domain/relationCells.js'
 import { PHRASE_TABLE, phraseKind } from '../context/SynonymQuotient.js'
 
@@ -89,27 +100,12 @@ export function evidenceRank(kind) {
  * @typedef {{kind: 'arrangement', key: string, subjectId: string, partnerId: string,
  *            subjectRef: string, partnerRef: string, by: string|null,
  *            side: {of: string, contact: 'touching', toward?: string}, cell: string, label: string,
- *            because: 'snap'|'stack'|'new-contact'|'kept-contact'}} ArrangementSuggestion
+ *            because: 'snap'|'stack'|'new-contact'|'kept-contact',
+ *            seenFrom: Array<{viewer: string, dirs: string[]}>}} ArrangementSuggestion
  * @typedef {{kind: 'link', key: string, sourceId: string, targetId: string, jointType: null,
  *            semanticType: 'contains', label: string}} LinkSuggestion
  * @typedef {ArrangementSuggestion | LinkSuggestion} Suggestion
  */
-
-/**
- * The geometry body of a live Solid, in the shape `domain/arrangementGeometry`
- * reads (the same fields `layout/ArrangementReport` takes from a compiled one).
- * @param {Solid} solid
- */
-export function bodyOfSolid(solid) {
-  const p = solid._position
-  const q = solid.orientation
-  return {
-    center:   { x: p.x, y: p.y, z: p.z },
-    size:     sizeOfCorners(solid.localCorners),
-    rotation: { x: q.x, y: q.y, z: q.z, w: q.w },
-    inner:    solid.innerDimensions ?? null,
-  }
-}
 
 /** The words a suggested side is shown in: a combination's name if the cell has one. */
 function sideLabel(side) {
@@ -136,19 +132,59 @@ function _solidBox(solid) {
  * form the offers read (`observeContact`, the one 1 mm tolerance). Taken when a
  * gesture starts, so a contact the move made can be told from one it kept.
  *
- * @param {Solid} moved
+ * @param {any} moved  a Solid or a robot base (ADR-184); anything else touches nothing
  * @param {Iterable<any>} sceneObjects
  * @returns {Set<string>}
  */
 export function touchingSolidIds(moved, sceneObjects) {
   const out = new Set()
-  if (!(moved instanceof Solid)) return out
-  const mBody = bodyOfSolid(moved)
+  const mBody = relationBodyOf(moved)
+  if (!mBody) return out
   for (const entity of sceneObjects) {
     if (entity.id === moved.id || !(entity instanceof Solid)) continue
-    if (observeContact(mBody, bodyOfSolid(entity)).contact === OBSERVED_CONTACT.TOUCHING) out.add(entity.id)
+    if (observeContact(mBody, relationBodyOf(entity)).contact === OBSERVED_CONTACT.TOUCHING) out.add(entity.id)
   }
   return out
+}
+
+/** The relative directions a horizontal face can be seen as (ADR-168 D2). */
+const HORIZONTAL_FACES = new Set(['+x', '-x', '+y', '-y'])
+
+/**
+ * How each declared viewer sees the subject against the partner (ADR-184 D6) —
+ * shown beside a horizontal face word, never written: the claim keeps the face
+ * (`touching` is said by the partner's face — ADR-168 D1). Read by the same
+ * closed form a relative claim's status is read by (`observeRelative`).
+ *
+ * 0 viewers → [] (nothing is added; the camera is not a viewer). N viewers →
+ * one entry each, by name, in name order — no viewer is picked for the person.
+ * A viewer for whom no direction holds (inside the dead band) is left out.
+ *
+ * @param {object} subjectBody
+ * @param {object} partnerBody
+ * @param {Array<{name: string, position: object, rotation: object}>} viewers
+ * @returns {Array<{viewer: string, dirs: string[]}>}
+ */
+function seenFrom(subjectBody, partnerBody, viewers) {
+  return viewers
+    .map(v => ({ viewer: v.name, dirs: observeRelative(subjectBody, partnerBody, v) }))
+    .filter(v => v.dirs.length > 0)
+}
+
+/**
+ * The declared viewers of the scene, with the pose `observeRelative` reads. A
+ * viewer is a world-parented frame (a TF child is refused as a viewer — ADR-168
+ * S1, `viewerFrameGap`), so its translation and rotation are its world pose.
+ * @param {Iterable<any>} sceneObjects
+ */
+function viewersOf(sceneObjects) {
+  const out = []
+  for (const e of sceneObjects) {
+    if (!isViewerFrame(e) || (e.parentId ?? null) !== null) continue
+    const t = e.translation, q = e.rotation
+    out.push({ name: e.name, position: { x: t.x, y: t.y, z: t.z }, rotation: { x: q.x, y: q.y, z: q.z, w: q.w } })
+  }
+  return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
 /**
@@ -167,7 +203,7 @@ function evidenceFor(partnerId, evidence) {
 /**
  * What to offer for the moved entity against the other scene objects.
  *
- * @param {Solid} moved                 entity that was just repositioned
+ * @param {any} moved                   entity that was just repositioned (a Solid or a robot base — ADR-184)
  * @param {Iterable<any>} sceneObjects  all scene entities (read-only)
  * @param {{
  *   existingPairs: Set<string>,          "sourceId|targetId" of existing SpatialLinks
@@ -183,37 +219,50 @@ export function inferSuggestions(moved, sceneObjects, { existingPairs, refOf, sp
     // No default: "touching when grabbed" unknown would make every contact read as new (原則 #31).
     throw new TypeError('inferSuggestions: evidence.touchingAtStart must be the Set taken when the gesture started')
   }
-  if (!(moved instanceof Solid)) return []
+  // A Solid, or a robot base read as its origin point (ADR-184 D1/D2); nothing else moves into a relation.
+  const movedBody = relationBodyOf(moved)
+  if (!movedBody) return []
   // No speaker still offers (ADR-183 D3): the offer is what the move showed; who
   // claims it is asked when it is taken, not guessed here (`by: null`).
   const movedRef = refOf(moved.id)
-  const mBody = movedRef ? bodyOfSolid(moved) : null
+  const mBody = movedRef ? movedBody : null
+  // Read twice (viewers, then partners): an iterator would be spent by the first.
+  const objects = [...sceneObjects]
+  const viewers = mBody ? viewersOf(objects) : []
+  const footprint = relationFootprintOf(moved)
   /** @type {ArrangementSuggestion[]} */
   const arrangements = []
   /** @type {LinkSuggestion[]} */
   const links = []
 
-  for (const entity of sceneObjects) {
+  for (const entity of objects) {
     if (entity.id === moved.id) continue
 
     if (entity instanceof Solid && mBody) {
       const ref = refOf(entity.id)
       if (ref && !claimedPairs.has(`${movedRef}|${ref}`) && !claimedPairs.has(`${ref}|${movedRef}`)) {
-        const c = observeContact(mBody, bodyOfSolid(entity))
-        if (c.contact === OBSERVED_CONTACT.TOUCHING) {
+        const pBody = relationBodyOf(entity)
+        const c = observeContact(mBody, pBody)
+        // Resting ON a partner (+z) needs a partner that offers a top (ADR-102 —
+        // the one declared answer, `providesSupportSurface`). ADR-184 D4.
+        const faces = c.faces.filter(f => f !== '+z' || providesSupportSurface(entity))
+        if (c.contact === OBSERVED_CONTACT.TOUCHING && faces.length > 0) {
           const { kind: because, face } = evidenceFor(entity.id, evidence)
           // Complete, declarable sides — what is offered is what gets written.
           // One face: said. An edge: the face the evidence chose first, then
           // contact only (決定 Q4); with no chosen face, contact only.
           /** @type {Array<{of: string, contact: 'touching', toward?: string}>} */
-          const sides = c.faces.length === 1 ? [{ of: ref, contact: 'touching', toward: c.faces[0] }]
-            : face && c.faces.includes(face) ? [{ of: ref, contact: 'touching', toward: face }, { of: ref, contact: 'touching' }]
+          const sides = faces.length === 1 ? [{ of: ref, contact: 'touching', toward: faces[0] }]
+            : face && faces.includes(face) ? [{ of: ref, contact: 'touching', toward: face }, { of: ref, contact: 'touching' }]
             : [{ of: ref, contact: 'touching' }]
+          // Shown, never written (ADR-184 D6): how each viewer sees a side face.
+          const seen = sides.some(sd => HORIZONTAL_FACES.has(sd.toward)) ? seenFrom(mBody, pBody, viewers) : []
           for (const side of sides) {
             const cell = cellOfSide(side)
             arrangements.push({
               kind: 'arrangement', key: `arrangement|${entity.id}|${cell}`, subjectId: moved.id, partnerId: entity.id,
               subjectRef: movedRef, partnerRef: ref, by: speaker, side, cell, label: sideLabel(side), because,
+              seenFrom: HORIZONTAL_FACES.has(side.toward) ? seen : [],
             })
           }
         }
@@ -223,7 +272,7 @@ export function inferSuggestions(moved, sceneObjects, { existingPairs, refOf, sp
     // ── belonging (ADR-170 D3 / S3) — zone (source) contains solid (target) ──
     if (isZone(entity)
         && !existingPairs.has(`${entity.id}|${moved.id}`) && !existingPairs.has(`${moved.id}|${entity.id}`)
-        && overlapsZone({ thing: moved, zone: entity }) === OVERLAP.YES) {
+        && overlapsZone({ thing: footprint, zone: entity }) === OVERLAP.YES) {
       links.push({
         kind: 'link', key: `link|contains|${entity.id}`, sourceId: entity.id, targetId: moved.id,
         jointType: null, semanticType: 'contains', label: 'Belongs to',

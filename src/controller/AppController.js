@@ -72,7 +72,8 @@ import { EndpointDragState } from '../core/states/EndpointDragState.js'
 import { SketchDrawState }   from '../core/states/SketchDrawState.js'
 import { QuickDragState }    from '../core/states/QuickDragState.js'
 import { RectSelectState }   from '../core/states/RectSelectState.js'
-import { inferSuggestions, touchingSolidIds, bodyOfSolid } from '../service/SemanticInferencer.js'
+import { inferSuggestions, touchingSolidIds } from '../service/SemanticInferencer.js'
+import { relationBodyOf } from '../domain/relationBody.js'
 import { faceCorners } from '../view/ArrangementStatusMath.js'
 import { ClaimFaceEffect } from '../view/ClaimFaceEffect.js'
 import { OFFER_CAP, offerPhase, selectedOffer } from '../service/OfferChoice.js'
@@ -1940,7 +1941,8 @@ export class AppController {
     if (this._selectedIds.size !== 1) return []
     const [movedId] = this._selectedIds
     const moved = this._scene.getObject(movedId)
-    if (!(moved instanceof Solid)) return []
+    // A Solid or a robot base (ADR-184) — what has a body a relation reads.
+    if (!relationBodyOf(moved)) return []
     this._releaseDismissals()
     const offers = inferSuggestions(moved, this._scene.objects.values(), {
       existingPairs: new Set(this._service.getLinks().map(l => `${l.sourceId}|${l.targetId}`)),
@@ -1960,12 +1962,12 @@ export class AppController {
   _releaseDismissals() {
     const memory = this._arrangementCtrl?.dismissals
     if (!memory || memory.size === 0) return
-    const solidOf = (ref) => {
+    const bodyOf = (ref) => {
       const obj = this._scene.getObject(this._ctxService.sceneIdForRef(ref) ?? '')
-      return obj instanceof Solid ? obj : null
+      return relationBodyOf(obj) ? obj : null
     }
     memory.releaseApart((subjectRef, partnerRef) => {
-      const subject = solidOf(subjectRef), partner = solidOf(partnerRef)
+      const subject = bodyOf(subjectRef), partner = bodyOf(partnerRef)
       return !!subject && !!partner && touchingSolidIds(subject, [partner]).has(partner.id)
     })
   }
@@ -2009,7 +2011,7 @@ export class AppController {
       `Claimed: ${name(subject, claim.subjectRef)} ${claim.label.toLowerCase()} ${name(partner, claim.partnerRef)} (${claim.by})`)
     const face = claim.side?.toward
     if (!face || !(partner instanceof Solid)) return
-    const corners = faceCorners(bodyOfSolid(partner), face)
+    const corners = faceCorners(relationBodyOf(partner), face)
     this._motion.spawn(reduced => new ClaimFaceEffect(this._sceneView.scene, corners, { reduced }))
   }
 

@@ -145,7 +145,7 @@ export function mobilityBetween(kinematicLinks, a, b) {
  * preconditions (原則 #25), one place — the Context validator (R15) asks this.
  *
  * @param {object[]} arrangements
- * @param {{actorRefs: Set<string>, solidRefs: Set<string>,
+ * @param {{actorRefs: Set<string>, solidRefs: Set<string>, robotBaseRefs?: Set<string>,
  *          viewers: Map<string, object>, kinematicLinks: Array<{a:string,b:string,jointType:unknown}>,
  *          viewerGap?: (entity: object) => string|null}} world
  * @returns {string[]}
@@ -164,7 +164,10 @@ export function arrangementIssues(arrangements, world) {
     if (typeof arr.by !== 'string') errors.push(`${where}: by (who claims it) is required — a claim with no claimant cannot be told apart from a fact (ADR-168 D5)`)
     else if (!world.actorRefs.has(arr.by)) errors.push(`${where}: by "${arr.by}" does not reference any actor`)
 
-    if (!world.solidRefs.has(arr.subject)) errors.push(`${where}: subject "${arr.subject}" does not reference a Solid of specification.layout`)
+    // ADR-184 D1: a subject is a Solid or a world-parented robot base (read as its
+    // origin point — domain/relationBody.js). A partner stays a Solid (D3).
+    const subjectHasBody = world.solidRefs.has(arr.subject) || !!world.robotBaseRefs?.has(arr.subject)
+    if (!subjectHasBody) errors.push(`${where}: subject "${arr.subject}" does not reference a Solid or a robot base of specification.layout`)
 
     const sides = Array.isArray(arr.sides) ? arr.sides : []
     if (sides.length < MIN_SIDES || sides.length > MAX_SIDES) {
@@ -205,7 +208,7 @@ export function arrangementIssues(arrangements, world) {
 
       // Mobility is looked up, not declared — but a document that says two
       // things about it is still an error worth naming here.
-      if (world.solidRefs.has(arr.subject) && world.solidRefs.has(side?.of)) {
+      if (subjectHasBody && world.solidRefs.has(side?.of)) {
         const m = mobilityBetween(world.kinematicLinks, arr.subject, side.of)
         if (m.kind === MOBILITY.CONTRADICTION) {
           errors.push(`${at}: ${m.count} kinematic links join "${arr.subject}" and "${side.of}" — mobility between two things is one fact (ADR-168 D1)`)

@@ -156,6 +156,13 @@ test('a thing overlaps a zone when its foot is at the zone\'s height and they sh
   assert.equal(overlapsZone({ thing: box(2000, 100, 0), zone: z }), OVERLAP.NO)
 })
 
+test('a footprint that is one point (a robot base — ADR-184 D5) belongs when the point lies in the plate', () => {
+  const z = plate('z', 0, square(0, 0, 1000))
+  assert.equal(overlapsZone({ thing: { corners: [{ x: 500, y: 500, z: 0 }] }, zone: z }), OVERLAP.YES)
+  assert.equal(overlapsZone({ thing: { corners: [{ x: 1500, y: 500, z: 0 }] }, zone: z }), OVERLAP.NO)
+  assert.equal(overlapsZone({ thing: { corners: [{ x: 500, y: 500, z: 800 }] }, zone: z }), OVERLAP.NO, 'standing higher (on a pedestal) is not at the zone\'s height')
+})
+
 test('a thing at another height does not overlap — the 2F zone above, or stacked on a box', () => {
   assert.equal(overlapsZone({ thing: box(100, 100, 0), zone: plate('up', 4000, square(0, 0, 1000)) }), OVERLAP.NO)
   assert.equal(overlapsZone({ thing: box(100, 100, 100), zone: plate('z', 0, square(0, 0, 1000)) }), OVERLAP.NO)

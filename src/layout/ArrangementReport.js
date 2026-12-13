@@ -19,7 +19,8 @@ import {
 } from '../domain/arrangement.js'
 import { observeContact, observeFaceSides, observeVertical, observeRelative } from '../domain/arrangementGeometry.js'
 import { isViewerFrame, viewerFrameGap } from '../domain/viewerFrame.js'
-import { sizeOfCorners } from '../domain/hollowBody.js'
+import { relationBodyOf } from '../domain/relationBody.js'
+import { isRobotBaseFrame } from '../domain/robotFrames.js'
 
 /**
  * Which entity each ref of the layout belongs to: an entity is its own host,
@@ -53,6 +54,10 @@ export function arrangementWorldOf(layout, actors) {
   return {
     actorRefs: new Set((actors ?? []).map(a => a?.ref).filter(r => typeof r === 'string')),
     solidRefs: new Set(entities.filter(e => e?.type === 'Solid').map(e => e.ref)),
+    // ADR-184 D1: a world-parented robot base may be a subject (its origin point).
+    robotBaseRefs: new Set(entities
+      .filter(e => e?.type === 'CoordinateFrame' && isRobotBaseFrame(e) && e.parentRef == null)
+      .map(e => e.ref)),
     viewers:   new Map(entities.filter(isViewerFrame).map(e => [e.ref, e])),
     kinematicLinks: (layout?.constraints ?? [])
       .filter(c => c && c.jointType != null)
@@ -98,13 +103,7 @@ export function reportArrangements(layoutDsl, arrangements, actors) {
   /** @param {string} ref */
   const bodyOf = (ref) => {
     if (bodies[ref]) return bodies[ref]
-    const o = byId.get(refMap.get(ref))
-    return (bodies[ref] = {
-      center:   o.position,
-      size:     sizeOfCorners(o.localCorners),
-      rotation: o.orientation,
-      inner:    o.innerDimensions ?? null,
-    })
+    return (bodies[ref] = relationBodyOf(byId.get(refMap.get(ref))))
   }
   /** @param {string} ref */
   const viewerOf = (ref) => {

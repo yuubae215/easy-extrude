@@ -103,6 +103,16 @@ const IDENTITY_RULES = [
     why: '見る人の判定が散ると、前後左右を測る基準が経路ごとに食い違う (ADR-168 D2)',
   },
   {
+    // ADR-184 D2。関係が物をどんな形として読むか (Solid は箱、台座は原点の 1 点、他は無し)
+    // は 1 か所で決まる。提案と状態の読みがそれぞれ形の式を持つと、提案どおり受けた主張が
+    // 「不一致」と読まれうる (ADR-184 力学 3 — 以前は 2 か所に同じ式があった)。
+    name: '関係の物の形 (body の size を寸法から組む)',
+    owners: ['src/domain/relationBody.js'],
+    use: "relationBodyOf(entity) / relationFootprintOf(entity)  — import from 'src/domain/relationBody.js'",
+    all: [/\bsize:\s*sizeOfCorners\(/],
+    why: '形の読みが散ると、差し出した関係と状態の読みが別の形を見る (ADR-184 D2)',
+  },
+  {
     // ADR-168 S2-2。持ち主のいない旧主張は (subject, of, cell) で 1 つに決まる
     // (旧語 `was` は同一性に入らない)。鍵を呼び出し側で組み直すと、引き取りと重複除去が
     // 別の同一性を使い、引き取ったものが残るか、別物を消す。

@@ -77,6 +77,7 @@ export function SemanticSuggestion() {
               {' '}{o.label.toLowerCase()}{' '}
               <span style={{ fontWeight: 600, color: '#e8e8e8' }}>{o.targetName}</span>
             </span>
+            {o.seen && <span data-testid={`offer-seen-${i + 1}`} style={{ color: COLOR.textSecondary }}>({o.seen})</span>}
             {o.because && <span style={{ color: COLOR.textSecondary }}>· {o.because}</span>}
           </button>
         ))}

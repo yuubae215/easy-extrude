@@ -20,7 +20,7 @@
  * @module controller/OfferBannerController
  */
 import {
-  offerChoice, selectOffer, stepOffer, offerPhase, takeOffer, withoutClaimed, becauseWords,
+  offerChoice, selectOffer, stepOffer, offerPhase, takeOffer, withoutClaimed, becauseWords, seenFromWords,
 } from '../service/OfferChoice.js'
 
 export class OfferBannerController {
@@ -141,6 +141,7 @@ export class OfferBannerController {
       offers: this._choice.offers.map(o => ({
         key: o.key, kind: o.kind, label: o.label, sourceName: o.sourceName, targetName: o.targetName,
         because: o.because ? becauseWords(o.because) : null,
+        seen: seenFromWords(o.seenFrom),
       })),
       selected: this._choice.selected,
       phase: offerPhase(this._choice, speaker),
