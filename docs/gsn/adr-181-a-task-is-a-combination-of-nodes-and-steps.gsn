@@ -185,7 +185,7 @@ artifacts
                 goal D5Decision
                 uuid 286e3339-3335-45db-be6c-fb2a3893b1e7
                 summary "作業の名はノードの組の正規形から引き、表に無い組は名前の無い組み合わせとして言う"
-                labels decision-D5, support-exploring
+                labels decision-D5
 
                     context D5Form
                     uuid bf6b4e54-770d-42d7-8511-03656d34e7bd
@@ -195,9 +195,12 @@ artifacts
                     uuid eaab9943-4c16-4735-9495-c35f5e02c59d
                     summary "却下: 作業の語の一覧を 6 語へ広げる — 組み合わせの数だけ語が伸び、トラッキングと他の作業を同時に言えない"
 
-                    assumption D5NameTableTestWillSettleIt
-                    uuid 17dcb07b-db85-4e08-9bdc-0f951cdee774
-                    summary "証拠予定: 名前の表は QUOTIENT_TABLE の分類 work から導かれ、表の 5 行と名前の無い組と未宣言の 3 通りを単体テストが数える 満期=GREP:src/domain/transfer.js::cageCartLoading"
+                    solution D5NameTableTestSettledIt
+                    uuid a605aca7-bc2a-4fcf-a12a-287ea93ed9dd
+                    summary "transferTask.test.js が名前の表の 5 つ (コンベヤ／治具の両方)・名前の無い組・未宣言の欄の名指しを別々に数え、逆引きの往復と重なる行の拒否を問う。名前は辞書の分類 materialFlow の語で、SpatialRelationModelDoc.test.js が §7 ⇄ 辞書 ⇄ 名前の表を両向きで縛る"
+                    artifacts
+                    - "src/domain/transferTask.test.js"
+                    - "src/SpatialRelationModelDoc.test.js"
 
                 goal D6Decision
                 uuid 9583c8b5-a473-455b-9cc3-4d1c0b9843e8
@@ -219,7 +222,7 @@ artifacts
                 goal D7Decision
                 uuid be09cab6-f691-4ef8-aa14-e786256e3716
                 summary "実測表の行の作業の条件はノードの組で書き、工程と動きのある搬送には合う行が無いと言う"
-                labels decision-D7, support-exploring
+                labels decision-D7
 
                     context D7Form
                     uuid 375fc523-d2ea-4395-bd8c-56eb8342c4e4
@@ -229,9 +232,12 @@ artifacts
                     uuid b221530e-2f10-4c50-ace4-e1c932e7e606
                     summary "却下: 行を作業の名で引き続ける — 名前の無い組に実測を足せない"
 
-                    assumption D7RegressionTestWillSettleIt
-                    uuid ce098d51-eb1c-475f-87c2-38bda346a6f9
-                    summary "証拠予定: 既存の見積のテストが組で引いても同じ 4 値と数を返し、検査を 1 つ足すと noMatchingRow になる 満期=GREP:src/domain/throughputEstimate.js::stacked"
+                    solution D7RegressionTestSettledIt
+                    uuid aa4c0ec3-e43a-466e-b454-0acaf72bcf5c
+                    summary "transferTask.test.js: 組で引いた見積が task で引いた見積と同じ値 (回帰)、名前の無い組にも行を足せる、動くと宣言したノードは合う行が無い。ThroughputEstimateMath.test.js: 工程 1 つ以上で合う行が無いと言い、パレタイズのテンプレは 90° で毎時 200 ケースのまま"
+                    artifacts
+                    - "src/domain/transferTask.test.js"
+                    - "src/view/ThroughputEstimateMath.test.js"
 
                 goal D8Decision
                 uuid 733f2e9a-ecf4-4f78-83bd-c4a242535e3b

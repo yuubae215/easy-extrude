@@ -253,6 +253,7 @@ ADR-178 D1 の行の条件「パレタイズ／デパレタイズ」を、ノー
 - **確かめたこと:** `transferTask.test.js` (14)、`TransferTaskMath.test.js` (5)、`ThroughputEstimateMath.test.js` (組・名前の
   無い組・動くノードの文)、`SpatialRelationModelDoc.test.js` (§7 ⇄ 辞書 ⇄ 名前の表)、`e2e/transfer-task-name.spec.js`
   (パレットの種類を 2 度変えて名前が追いかける・食い違い・提案はノードへ書かない)。
+- **論証木:** 段 S3 と決定 D5・D7 を証拠つきに改めた (未支持の goal の基準 55 → 52)。D6 は `task` の退役 (S4) を待つ。
 
 ## 語の保留 — 「ピックプレース」(PR #475 のレビュー、2026-12-13 — 同日に決着)
 
