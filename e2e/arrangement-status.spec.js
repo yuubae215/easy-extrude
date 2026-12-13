@@ -215,3 +215,88 @@ test('旧 above / adjacent の文書を開くと持ち主のいない旧主張�
 
   expect(errors).toEqual([])
 })
+
+// ── Issue #477 S0 — accepting an offer while moving ───────────────────────────
+// Two paths reached the claim without going through the one accept entry: the
+// G-key Enter called `createDirect` with a relation offer's (absent) link ends,
+// and the mouse drag never wrote its move to the document, so the doc-edit the
+// claim triggered re-placed the moved thing where the document still had it.
+
+const trayFootprint = async (page) => (await page.evaluate(() => window.__easyExtrude.placementState()))
+  .find(p => p.name === 'Output tray').footprint
+
+async function selectTrayAsAnn(page) {
+  if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
+  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('output_tray'))
+  await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['output_tray'])
+  await page.getByTestId('relation-speaker').selectOption('ann')
+  await expect.poll(async () => (await snap(page)).speaker).toBe('ann')
+}
+
+const annClaimsTray = async (page) => (await snap(page)).model.rows.some(r => r.by === 'ann' && r.subject === 'output_tray')
+
+test('G キーで掴んだまま Enter で受けた接触の提案は、壊れたリンクではなく主張として文書に入る (Issue #477 S0-1)', async ({ page }) => {
+  const errors = await boot(page)
+  await importDoc(page)
+  await selectTrayAsAnn(page)
+  const before = await trayFootprint(page)
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  // A few pointer moves: the live offer is computed on move (ADR-041 Phase 3).
+  for (let i = 1; i <= 4; i++) await page.mouse.move(box.x + box.width / 2 + i * 3, box.y + box.height / 2)
+  await expect.poll(() => page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion?.kind ?? null)).toBe('arrangement')
+  await page.keyboard.press('Enter')
+
+  await expect.poll(() => annClaimsTray(page)).toBe(true)
+  const after = await trayFootprint(page)
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(1)
+
+  // One undo takes back the move AND the claim (決定 Q6).
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => annClaimsTray(page)).toBe(false)
+  const undone = await trayFootprint(page)
+  expect(undone.x).toBeCloseTo(before.x, 3)
+  expect(undone.y).toBeCloseTo(before.y, 3)
+
+  expect(errors).toEqual([])
+})
+
+test('マウスで動かしてから受けた主張は、動かした位置のまま文書に残り、undo 1 回で移動ごと戻る (Issue #477 S0-2)', async ({ page }) => {
+  const errors = await boot(page)
+  await importDoc(page)
+  await selectTrayAsAnn(page)
+  // Frame on the tray so it is big enough to press on.
+  await page.keyboard.press('f')
+  await page.waitForTimeout(1500)
+  const before = await trayFootprint(page)
+  // Framed, the tray fills the middle of the view. Press beside the centre:
+  // the tray's own Origin frame sits there and wins the press (ADR-140).
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  const at = { x: box.x + box.width / 2 - 130, y: box.y + 340 }
+
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 8; i++) await page.mouse.move(at.x + i * 4, at.y)
+  await page.mouse.up()
+  const moved = await trayFootprint(page)
+  expect(Math.hypot(moved.x - before.x, moved.y - before.y)).toBeGreaterThan(1)
+
+  const claim = page.getByRole('button', { name: 'Claim as ann' })
+  await expect(claim).toBeVisible()
+  await claim.click()
+  await expect.poll(() => annClaimsTray(page)).toBe(true)
+  // The regeneration the claim triggered must not put the tray back.
+  const kept = await trayFootprint(page)
+  expect(kept.x).toBeCloseTo(moved.x, 3)
+  expect(kept.y).toBeCloseTo(moved.y, 3)
+
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => annClaimsTray(page)).toBe(false)
+  const undone = await trayFootprint(page)
+  expect(undone.x).toBeCloseTo(before.x, 3)
+  expect(undone.y).toBeCloseTo(before.y, 3)
+
+  expect(errors).toEqual([])
+})

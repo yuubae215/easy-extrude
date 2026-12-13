@@ -133,7 +133,7 @@ test('確定移動の書き手は、運ばれた物 (N=2) の姿勢も同じ doc
   let askedFor = null
   scene.fixedJointFollowersOf = ids => { askedFor = [...ids]; return new Set(['solid_work_1', 'solid_work_2']) }
 
-  await cc.recordConfirmedPoses(['solid_part_bin'], 'Move')
+  await cc.recordConfirmedPoses(['solid_part_bin'], 'Move')?.settled
 
   assert.deepEqual(askedFor, ['solid_part_bin'], '運ばれた物を、動かした物について問うていない')
   const pos = ref => svc.getDoc().specification.layout.entities.find(e => e.ref === ref)?.position

@@ -294,8 +294,13 @@ export class GrabOperationHandler {
   /**
    * Confirms the current grab and exits grab mode.
    * Records an undo command and runs semantic inference.
+   *
+   * @param {{accept?: object|null}} [opts]  `accept` = the live offer the person
+   *   took with Enter. It goes through the one accept entry
+   *   (`AppController._acceptSuggestion`) on the record of this move, so a claim
+   *   and the move come back with one undo (Issue #477 S0-1 / 決定 Q6).
    */
-  confirm() {
+  confirm({ accept = null } = {}) {
     const { _ctrl: ctrl } = this
     if (!ctrl._opState.is(S_GRAB_ACTIVE)) return
     const s = this.state
@@ -380,15 +385,18 @@ export class GrabOperationHandler {
     ctrl._hideAxisGuide()
 
     // ── Semantic inference (ADR-041) ─────────────────────────────────────
-    // Suggest a SpatialLink when a single Solid lands near another object.
-    ctrl._runSemanticInference()
+    // What to offer is read from the scene NOW, before the write below tears it
+    // down; it is shown (or the accepted one taken) once the move is recorded.
+    const offer = accept ? null : ctrl._offerAfterMove()
 
     // ── The declaration, LAST (ADR-129 D1) ───────────────────────────────
     // The write recompiles and re-imports, and `_clearScene` runs synchronously
     // inside that — so everything above would be operating on views this call
     // destroys. Placing it here is not tidiness: running it earlier crashed on
     // `clearPivotDisplay` with the meshView already gone.
-    ctrl._ctxCtrl?.recordConfirmedPoses?.(declaredPoseIds, declaredPoseLabel)
+    const moveRecord = ctrl._ctxCtrl?.recordConfirmedPoses?.(declaredPoseIds, declaredPoseLabel) ?? null
+    if (accept) ctrl._acceptSuggestion(accept, moveRecord)
+    else        ctrl._showOffer(offer, moveRecord)
   }
 
   /**

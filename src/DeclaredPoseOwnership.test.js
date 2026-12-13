@@ -32,7 +32,7 @@ import { setEntityPose } from './context/DocBuilder.js'
 import { declaredPoseOf, DECLARED_POSE_KINDS, POSE_ENTITY_KIND } from './domain/declaredPose.js'
 import { compileContext } from './context/ContextCompiler.js'
 import { compileLayout } from './layout/LayoutCompiler.js'
-import { stripCommentsFlat, repoPath } from './census/sources.js'
+import { stripCommentsFlat, repoPath, methodsOf } from './census/sources.js'
 import { assertDeclarationsExist } from './census/partition.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -178,4 +178,39 @@ test('書き込みはジェスチャの後片付けより後に呼ばれる', ()
     '\n`recordConfirmedPoses` が後片付けより前に呼ばれている。\n' +
     '  書き込みは再インポートを同期的に起こすので、直後の後片付けは破棄済みの\n' +
     '  view を触る (ADR-129 D1 実装時に実測で出た落ち方)。\n')
+})
+
+// ── Issue #477 S0 — the mouse drag records its move; every accept has one entry ──
+
+/** One method's body, comment-stripped (census/sources.js `methodsOf`). */
+function methodBody(file, name) {
+  const m = methodsOf(readFileSync(repoPath(file), 'utf8')).get(name)
+  assert.ok(m, `${name} が ${file} に見つからない — 名前を変えたならこの問いも追うこと`)
+  return m.body.join('\n')
+}
+
+test('マウスドラッグの確定も、G キーの確定と同じく移動を記録する (Issue #477 S0-2)', () => {
+  // 記録しない確定経路があると、次の doc-edit (受けた主張) の再生成で物が文書の
+  // 位置へ戻る。確定経路が増えたら、ここに足して同じことを問う。
+  const body = methodBody('src/controller/AppController.js', '_confirmQuickDrag')
+  assert.match(body, /declarablePoseIds/, 'マウスドラッグの確定が宣言済み実体を分類していない')
+  assert.match(body, /createMoveCommand\(label, undeclaredStart, undeclared/,
+    'MoveCommand が宣言済みぶんも含んで作られている — 文書とシーンに書き手が 2 つできる')
+  const cleanup = body.indexOf("send('CONFIRM')")
+  const write   = body.indexOf('recordConfirmedPoses')
+  assert.ok(cleanup > 0 && write > cleanup, '`recordConfirmedPoses` がジェスチャの後片付けより前に呼ばれている (ADR-129 D1)')
+})
+
+test('提案を受ける入口は _acceptSuggestion の 1 つだけ (Issue #477 S0-1)', () => {
+  // G キー Enter が `createDirect` を直に呼んでいたため、関係の提案 (sourceId を
+  // 持たない) で壊れたリンクができた。提案を受ける経路は入口を通る。
+  const app = stripCommentsFlat(readFileSync(repoPath('src/controller/AppController.js'), 'utf8'))
+  const accept = methodBody('src/controller/AppController.js', '_acceptSuggestion')
+  const outside = app.replace(accept, '')
+  assert.doesNotMatch(outside, /createDirect\([^)]*[Ss]uggestion/,
+    '提案から直接リンクを作っている — `_acceptSuggestion(suggestion, moveRecord)` を通すこと')
+  assert.doesNotMatch(outside, /claimArrangement\(/,
+    '提案から直接主張している — `_acceptSuggestion(suggestion, moveRecord)` を通すこと')
+  const grab = stripCommentsFlat(readFileSync(repoPath('src/controller/handler/GrabOperationHandler.js'), 'utf8'))
+  assert.doesNotMatch(grab, /createDirect\(|claimArrangement\(/, 'grab の確定が入口を通らずに提案を受けている')
 })

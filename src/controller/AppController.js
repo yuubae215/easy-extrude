@@ -1769,16 +1769,11 @@ export class AppController {
         this._uiView.hideDragSuggestionTooltip()
       },
 
-      // Confirm the drag and immediately create the inferred SpatialLink.
+      // Confirm the drag and take the offer on it (one undo — Issue #477 Q6).
       // Sets _activeDragPointerId=null so the subsequent pointerup is a no-op.
       acceptSuggestion: (suggestion) => {
-        this._objCtrlDrag = false
-        this._quickDragHandler.confirm(this._quickDragCtx)
-        this._opState.send('CONFIRM')
         this._activeDragPointerId = null
-        this._service.setLinkDragging(new Set(), false)
-        this._service.updateLinkSelectionHighlight(this._selectedIds)
-        this._acceptSuggestion(suggestion)
+        this._confirmQuickDrag({ accept: suggestion })
       },
     }
   }
@@ -1827,22 +1822,73 @@ export class AppController {
   }
 
   /**
-   * Runs semantic inference after a grab/drag confirms, showing a SpatialLink
-   * suggestion banner when the moved Solid lands near another object (ADR-041).
+   * What to offer once a grab / drag confirms (ADR-041): the first suggestion for
+   * the moved Solid, with the names the banner prints. Read from the scene, so a
+   * confirm calls this BEFORE writing the move — the write tears the scene down
+   * (ADR-129 D1) — and shows it with `_showOffer` after.
+   * @returns {{suggestion: object, shown: object}|null}
    */
-  _runSemanticInference() {
+  _offerAfterMove() {
     const top = this._suggestionsForSelection()[0]
-    if (!top) return
+    if (!top) return null
     const nameOf = (id) => this._scene.getObject(id)?.name ?? '?'
     const [sourceId, targetId] = top.kind === 'arrangement' ? [top.subjectId, top.partnerId] : [top.sourceId, top.targetId]
-    this._uiView.showSemanticSuggestion({
-      ...top,
-      sourceName: nameOf(sourceId),
-      targetName: nameOf(targetId),
-    }, () => {
+    return { suggestion: top, shown: { ...top, sourceName: nameOf(sourceId), targetName: nameOf(targetId) } }
+  }
+
+  /**
+   * Show the banner for an offer computed by `_offerAfterMove`. Accepting it
+   * goes through the one accept entry on `moveRecord`, so the claim folds into
+   * the move it was offered on (Issue #477 決定 Q6).
+   * @param {{suggestion: object, shown: object}|null} offer
+   * @param {{command: object, beforeDoc: object, settled: Promise}|null} moveRecord
+   */
+  _showOffer(offer, moveRecord) {
+    if (!offer) return
+    this._uiView.showSemanticSuggestion(offer.shown, () => {
       this._quickDragCtx.hideDragSuggestion()
-      this._acceptSuggestion(top)
+      this._acceptSuggestion(offer.suggestion, moveRecord)
     })
+  }
+
+  /**
+   * Confirm a mouse drag (S_QUICK_DRAG) — the same record a G-key grab confirm
+   * makes (ADR-129 D1): an entity the document owns writes its pose to the
+   * document, any other entity gets a MoveCommand. Before Issue #477 S0-2 this
+   * path recorded nothing at all, so the next doc-edit (a claim accepted on the
+   * drop) re-placed the dragged thing where the document still had it.
+   *
+   * @param {{accept?: object|null}} [opts]  the live offer taken with Enter
+   */
+  _confirmQuickDrag({ accept = null } = {}) {
+    this._objCtrlDrag = false
+    this._quickDragHandler.confirm(this._quickDragCtx)
+    this._opState.send('CONFIRM')
+    this._service.setLinkDragging(new Set(), false)
+    this._service.updateLinkSelectionHighlight(this._selectedIds)
+    for (const obj of this._scene.objects.values()) {
+      if (obj instanceof Solid) obj.meshView?.setApproachWarmth(0)
+    }
+
+    // Classify first, write LAST (ADR-129 D1 — the write tears the scene down).
+    const start = this._objDragAllStartCorners
+    const label = start.size === 1 ? 'Move' : `Move ${start.size} objects`
+    const declaredPoseIds = this._ctxCtrl?.declarablePoseIds?.([...start.keys()]) ?? new Set()
+    const undeclared = new Map()
+    for (const id of start.keys()) {
+      const obj = this._scene.getObject(id)
+      if (obj && !declaredPoseIds.has(id)) undeclared.set(id, obj.corners.map(c => c.clone()))
+    }
+    if (undeclared.size > 0) {
+      const undeclaredStart = new Map([...start].filter(([id]) => undeclared.has(id)))
+      this._commandStack.push(createMoveCommand(label, undeclaredStart, undeclared, this._scene, this._service))
+      this._refreshUndoRedoState()
+    }
+
+    const offer = accept ? null : this._offerAfterMove()
+    const moveRecord = this._ctxCtrl?.recordConfirmedPoses?.(declaredPoseIds, label) ?? null
+    if (accept) this._acceptSuggestion(accept, moveRecord)
+    else        this._showOffer(offer, moveRecord)
   }
 
   /**
@@ -1863,13 +1909,26 @@ export class AppController {
     })
   }
 
-  /** Accept an offer: a link is created; a relation is claimed into the document. */
-  _acceptSuggestion(suggestion) {
+  /**
+   * The one accept entry (原則 #1): a link is created; a relation is claimed
+   * into the document. Every way of taking an offer — the banner, Enter during
+   * a mouse drag, Enter during a G-key grab — comes here (Issue #477 S0-1).
+   *
+   * @param {object} suggestion
+   * @param {{command: object, beforeDoc: object, settled: Promise}|null} [moveRecord]
+   *   the record of the move the offer was made on (`recordConfirmedPoses`). A
+   *   claim folds into it — one undo takes back both (決定 Q6). A link waits for
+   *   it: the write re-imports the scene, and the link's ends are scene ids.
+   */
+  _acceptSuggestion(suggestion, moveRecord = null) {
+    this._uiView.dismissSemanticSuggestion()
     if (suggestion.kind === 'arrangement') {
-      this._ctxCtrl.claimArrangement(suggestion.by, suggestion.subjectRef, suggestion.side)
-    } else {
-      this._linkHandler.createDirect(suggestion.sourceId, suggestion.targetId, suggestion)
+      this._ctxCtrl.claimArrangement(suggestion.by, suggestion.subjectRef, suggestion.side, { after: moveRecord })
+      return
     }
+    const link = () => this._linkHandler.createDirect(suggestion.sourceId, suggestion.targetId, suggestion)
+    if (moveRecord) moveRecord.settled.then(link)
+    else link()
   }
 
   /**
@@ -4085,15 +4144,7 @@ export class AppController {
       return
     }
     if (this._opState.is(S_QUICK_DRAG) && wasDragging) {
-      this._objCtrlDrag = false
-      this._quickDragHandler.confirm(this._quickDragCtx)
-      this._opState.send('CONFIRM')
-      this._service.setLinkDragging(new Set(), false)
-      this._service.updateLinkSelectionHighlight(this._selectedIds)
-      for (const obj of this._scene.objects.values()) {
-        if (obj instanceof Solid) obj.meshView?.setApproachWarmth(0)
-      }
-      this._runSemanticInference()
+      this._confirmQuickDrag()
     }
   }
 
@@ -4207,14 +4258,10 @@ export class AppController {
         case 'z': case 'Z': gh.setAxis('z'); return
         case 's': case 'S': gh.toggleStackMode(); return
         case 'Enter':
-          if (gh.isSuggesting && gh.currentSuggestion) {
-            this._linkHandler.createDirect(
-              gh.currentSuggestion.sourceId,
-              gh.currentSuggestion.targetId,
-              gh.currentSuggestion,
-            )
-          }
-          gh.confirm()
+          // The live offer goes through the one accept entry with the move's
+          // record — this used to call `createDirect` with a relation offer's
+          // (absent) link ends (Issue #477 S0-1).
+          gh.confirm({ accept: gh.isSuggesting ? gh.currentSuggestion : null })
           return
         case 'Escape':       gh.cancel();     return
         // NOTE (found while writing the ADR-098 regression): '1'/'2'/'3' used to
