@@ -185,16 +185,21 @@ export class UIViewBridge {
     useUIStore.getState().actions.hideLinkTypePicker()
   }
 
-  showSemanticSuggestion(suggestion, onAccept) {
-    useUIStore.getState().actions.showSemanticSuggestion({ suggestion, onAccept })
+  /** The offer banner after a drop — written only by OfferBannerController (ADR-183). */
+  showOfferBanner(model) {
+    useUIStore.getState().actions.showOfferBanner(model)
   }
 
-  dismissSemanticSuggestion() {
-    useUIStore.getState().actions.dismissSemanticSuggestion()
+  hideOfferBanner() {
+    useUIStore.getState().actions.hideOfferBanner()
   }
 
-  showDragSuggestionTooltip(suggestion) {
-    useUIStore.getState().actions.showDragTooltip({ suggestion })
+  /**
+   * @param {object} suggestion  the selected offer
+   * @param {{index: number, count: number, needsSpeaker: boolean}} at  which of the gesture's offers
+   */
+  showDragSuggestionTooltip(suggestion, { index = 0, count = 1, needsSpeaker = false } = {}) {
+    useUIStore.getState().actions.showDragTooltip({ suggestion, index, count, needsSpeaker })
   }
 
   hideDragSuggestionTooltip() {

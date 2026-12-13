@@ -72,7 +72,10 @@ import { EndpointDragState } from '../core/states/EndpointDragState.js'
 import { SketchDrawState }   from '../core/states/SketchDrawState.js'
 import { QuickDragState }    from '../core/states/QuickDragState.js'
 import { RectSelectState }   from '../core/states/RectSelectState.js'
-import { inferSuggestions } from '../service/SemanticInferencer.js'
+import { inferSuggestions, touchingSolidIds, bodyOfSolid } from '../service/SemanticInferencer.js'
+import { faceCorners } from '../view/ArrangementStatusMath.js'
+import { ClaimFaceEffect } from '../view/ClaimFaceEffect.js'
+import { OFFER_CAP, offerPhase, selectedOffer } from '../service/OfferChoice.js'
 import { SpatialLinkView, LINK_TYPE_COLORS } from '../view/SpatialLinkView.js'
 import { RotateSectorPreview }        from '../view/RotateSectorPreview.js'
 import { MotionGovernor }             from '../view/MotionGovernor.js'
@@ -108,6 +111,7 @@ import { GraspDeclarationView }       from '../view/GraspDeclarationView.js'
 import { SwingArcView }               from '../view/SwingArcView.js'
 import { ArrangementStatusView }      from '../view/ArrangementStatusView.js'
 import { ArrangementController }      from './ArrangementController.js'
+import { OfferBannerController }      from './OfferBannerController.js'
 import { ZoneOwnershipController }    from './ZoneOwnershipController.js'
 import { ROBOT_ARMS }                 from '../view/robotSkeleton.js'
 import { robotModelOf, ROBOT_MODEL_STATE, robotModelById } from '../domain/robotModel.js'
@@ -598,7 +602,7 @@ export class AppController {
     // ── Declared relations on screen (ADR-168 S1b) ────────────────────────
     // Re-reads on the document edge itself; the focus follows the selection
     // through `_syncArrangementFocus` (SelectionManager step 8). App lifetime.
-    this._arrangementCtrl = new ArrangementController({
+    const arrangement = this._arrangementCtrl = new ArrangementController({
       ctxService: this._ctxService,
       store:      useUIStore,
       createView: () => new ArrangementStatusView(this._sceneView.scene),
@@ -617,6 +621,19 @@ export class AppController {
       const id = this._ctxService.sceneIdForRef(ref)
       if (id) this._selMgr.selectOnly(id)
       else this._uiView.showToast(`"${ref}" has no object in the scene`, { type: 'warn' })
+    })
+    // The banner after a drop (ADR-183) — sole writer of its state. Taking an
+    // offer goes through the one accept entry, on the move it was offered on.
+    this._offerBanner = new OfferBannerController({
+      uiView:   this._uiView,
+      speakers: {
+        get speaker()  { return arrangement.speaker },
+        setSpeaker:    (ref) => arrangement.setSpeaker(ref),
+        claimedPairs:  () => arrangement.claimedPairs(),
+        choices:       () => arrangement.speakerChoices(),
+        get dismissals() { return arrangement.dismissals },
+      },
+      onTake: (offer, moveRecord) => this._acceptSuggestion(offer, moveRecord),
     })
     // Who is speaking — the claimant a drag's offer would carry (ADR-168 S2-1).
     useUIStore.getState().actions.registerCallback('onSetRelationSpeaker', (ref) => {
@@ -1138,6 +1155,13 @@ export class AppController {
     this._tourLastLanding = null
     this._commandStack.setLandingListener(landing =>
       queueMicrotask(() => {
+        // Undo / redo changes what the banner was offered on: close it, and let
+        // a pair that undo parted be offered again (ADR-183 D5). A push is the
+        // move the banner was opened for — it stays.
+        if (landing.phase !== 'push') {
+          this._offerBanner?.close()
+          this._releaseDismissals()
+        }
         this._spawnLandingFx(landing)
         this._updateTour(landing)
         // A committed drag / undo may have moved a zone (ADR-170 S3).
@@ -1734,9 +1758,14 @@ export class AppController {
 
       // ── Live semantic inference during drag (ADR-041 Phase 2) ────────────
 
-      runInference: () => this._suggestionsForSelection()[0] ?? null,
+      runInference: () => this._suggestionsForSelection(),
+      speaker:      () => this._arrangementCtrl?.speaker ?? null,
+      closeOfferBanner: () => this._offerBanner?.close(),
 
-      showDragSuggestion: (suggestion) => {
+      // The selected one of the gesture's offers (ADR-183): Tab steps, the
+      // tooltip says which of how many.
+      showDragSuggestion: (choice) => {
+        const suggestion = selectedOffer(choice)
         if (this._ghostLinkView) {
           this._ghostLinkView.dispose(this._sceneView.scene)
           this._ghostLinkView = null
@@ -1752,10 +1781,15 @@ export class AppController {
           )
           this._ghostLinkView.setHighlighted(true)
         }
-        this._uiView.showDragSuggestionTooltip(suggestion)
+        this._uiView.showDragSuggestionTooltip(suggestion, {
+          index: choice.selected,
+          count: choice.offers.length,
+          needsSpeaker: offerPhase(choice, this._arrangementCtrl?.speaker ?? null) === 'needs-speaker',
+        })
       },
 
-      updateDragSuggestion: (suggestion) => {
+      updateDragSuggestion: (choice) => {
+        const suggestion = selectedOffer(choice)
         if (!this._ghostLinkView || suggestion.kind !== 'link') return
         const srcPos = this._dragSuggestionCentroid(suggestion.sourceId)
         const tgtPos = this._dragSuggestionCentroid(suggestion.targetId)
@@ -1823,33 +1857,32 @@ export class AppController {
   }
 
   /**
-   * What to offer once a grab / drag confirms (ADR-041): the first suggestion for
-   * the moved Solid, with the names the banner prints. Read from the scene, so a
-   * confirm calls this BEFORE writing the move — the write tears the scene down
-   * (ADR-129 D1) — and shows it with `_showOffer` after.
-   * @returns {{suggestion: object, shown: object}|null}
+   * What to offer once a grab / drag confirms (ADR-041 → ADR-183): the moved
+   * Solid's first `OFFER_CAP` offers, with the names the banner prints. Read
+   * from the scene, so a confirm calls this BEFORE writing the move — the write
+   * tears the scene down (ADR-129 D1) — and shows them with `_showOffer` after.
+   * @returns {{offers: object[], subject: {ref: string|null, id: string|null}}|null}
    */
   _offerAfterMove() {
-    const top = this._suggestionsForSelection()[0]
-    if (!top) return null
     const nameOf = (id) => this._scene.getObject(id)?.name ?? '?'
-    const [sourceId, targetId] = top.kind === 'arrangement' ? [top.subjectId, top.partnerId] : [top.sourceId, top.targetId]
-    return { suggestion: top, shown: { ...top, sourceName: nameOf(sourceId), targetName: nameOf(targetId) } }
+    const offers = this._suggestionsForSelection().slice(0, OFFER_CAP).map(o => {
+      const [sourceId, targetId] = o.kind === 'arrangement' ? [o.subjectId, o.partnerId] : [o.sourceId, o.targetId]
+      return { ...o, sourceName: nameOf(sourceId), targetName: nameOf(targetId) }
+    })
+    if (offers.length === 0) return null
+    const [id] = this._selectedIds
+    return { offers, subject: { ref: this._ctxService.refForSceneId(id) ?? null, id } }
   }
 
   /**
-   * Show the banner for an offer computed by `_offerAfterMove`. Accepting it
-   * goes through the one accept entry on `moveRecord`, so the claim folds into
-   * the move it was offered on (Issue #477 決定 Q6).
-   * @param {{suggestion: object, shown: object}|null} offer
+   * Open the banner on the offers `_offerAfterMove` computed. Taking one goes
+   * through the one accept entry on `moveRecord`, so a claim folds into the
+   * move it was offered on (Issue #477 決定 Q6).
+   * @param {{offers: object[], subject: {ref: string|null, id: string|null}}|null} offer
    * @param {{command: object, beforeDoc: object, settled: Promise}|null} moveRecord
    */
   _showOffer(offer, moveRecord) {
-    if (!offer) return
-    this._uiView.showSemanticSuggestion(offer.shown, () => {
-      this._quickDragCtx.hideDragSuggestion()
-      this._acceptSuggestion(offer.suggestion, moveRecord)
-    })
+    if (offer) this._offerBanner.open(offer.offers, moveRecord, offer.subject)
   }
 
   /**
@@ -1908,12 +1941,32 @@ export class AppController {
     const [movedId] = this._selectedIds
     const moved = this._scene.getObject(movedId)
     if (!(moved instanceof Solid)) return []
-    return inferSuggestions(moved, this._scene.objects.values(), {
+    this._releaseDismissals()
+    const offers = inferSuggestions(moved, this._scene.objects.values(), {
       existingPairs: new Set(this._service.getLinks().map(l => `${l.sourceId}|${l.targetId}`)),
       refOf:         (id) => this._ctxService.refForSceneId(id),
       speaker:       this._arrangementCtrl?.speaker ?? null,
       claimedPairs:  this._arrangementCtrl?.claimedPairs() ?? new Set(),
       evidence,
+    })
+    // What the person closed is not offered again until the two part (ADR-183 D5).
+    return this._arrangementCtrl?.dismissals.filter(offers) ?? offers
+  }
+
+  /**
+   * Forget the closed offers whose two things are no longer touching (ADR-183
+   * D5) — asked on every inference and on undo / redo, the two ways a pair parts.
+   */
+  _releaseDismissals() {
+    const memory = this._arrangementCtrl?.dismissals
+    if (!memory || memory.size === 0) return
+    const solidOf = (ref) => {
+      const obj = this._scene.getObject(this._ctxService.sceneIdForRef(ref) ?? '')
+      return obj instanceof Solid ? obj : null
+    }
+    memory.releaseApart((subjectRef, partnerRef) => {
+      const subject = solidOf(subjectRef), partner = solidOf(partnerRef)
+      return !!subject && !!partner && touchingSolidIds(subject, [partner]).has(partner.id)
     })
   }
 
@@ -1929,14 +1982,35 @@ export class AppController {
    *   it: the write re-imports the scene, and the link's ends are scene ids.
    */
   _acceptSuggestion(suggestion, moveRecord = null) {
-    this._uiView.dismissSemanticSuggestion()
+    this._offerBanner.close()
     if (suggestion.kind === 'arrangement') {
-      this._ctxCtrl.claimArrangement(suggestion.by, suggestion.subjectRef, suggestion.side, { after: moveRecord })
+      const claimed = this._ctxCtrl.claimArrangement(suggestion.by, suggestion.subjectRef, suggestion.side, { after: moveRecord })
+      // Say what was claimed once it is written (ADR-183 D4) — a refusal already said why.
+      Promise.resolve(claimed).then(ok => { if (ok === true) this._showClaimed(suggestion) })
       return
     }
     const link = () => this._linkHandler.createDirect(suggestion.sourceId, suggestion.targetId, suggestion)
     if (moveRecord) moveRecord.settled.then(link)
     else link()
+  }
+
+  /**
+   * Say what was just claimed (ADR-183 D4): a toast in words, and the face the
+   * subject rests against lit for a moment (Tier F). Read after the write, so the
+   * names and the face are the re-imported scene's. A contact-only claim names
+   * no face — it is said, not lit.
+   * @param {object} claim  the taken relation offer (`by` filled)
+   */
+  _showClaimed(claim) {
+    const objOf = (ref) => this._scene.getObject(this._ctxService.sceneIdForRef(ref) ?? '')
+    const subject = objOf(claim.subjectRef), partner = objOf(claim.partnerRef)
+    const name = (obj, ref) => obj?.name ?? ref
+    this._uiView.showToast(
+      `Claimed: ${name(subject, claim.subjectRef)} ${claim.label.toLowerCase()} ${name(partner, claim.partnerRef)} (${claim.by})`)
+    const face = claim.side?.toward
+    if (!face || !(partner instanceof Solid)) return
+    const corners = faceCorners(bodyOfSolid(partner), face)
+    this._motion.spawn(reduced => new ClaimFaceEffect(this._sceneView.scene, corners, { reduced }))
   }
 
   /**
@@ -2500,6 +2574,14 @@ export class AppController {
   _syncArrangementFocus() {
     const ids = this._objSelected ? [...this._selectedIds] : []
     this._arrangementCtrl?.setFocus(ids.map(id => this._ctxService.refForSceneId(id)))
+    // Selecting something else closes the banner (ADR-183). By ref, so the
+    // re-selection a document write makes of the same thing does not.
+    const subject = this._offerBanner?.subject
+    if (subject) {
+      const refs = ids.map(id => this._ctxService.refForSceneId(id))
+      const same = ids.length === 1 && (subject.ref ? refs[0] === subject.ref : ids[0] === subject.id)
+      if (!same) this._offerBanner.close()
+    }
   }
 
   /**
@@ -3063,6 +3145,7 @@ export class AppController {
 
     // Leaving the plain object-mode pointer surface: drop any hover cue (#4).
     this._setHoveredEntity(null)
+    this._offerBanner?.close()   // an offer is about the last move (ADR-183)
 
     // ── Cancel all in-progress operations ──────────────────────────────────
     if (this._opState.is(S_GRAB_ACTIVE))      this._grabHandler.cancel()
@@ -4212,6 +4295,11 @@ export class AppController {
       return
     }
 
+    // ── The offer banner after a drop (ADR-183 — docs/EVENTS.md §提案の帯) ──
+    // Open only between gestures; keys it does not know fall through (G starts
+    // the next grab, which closes it).
+    if (this._offerBanner.isOpen && this._offerBanner.onKeyDown(e)) return
+
     // ── Keys active during quick drag (ADR-041 Phase 2) ───────────────────
     if (this._opState.is(S_QUICK_DRAG)) {
       if (this._quickDragHandler.onKeyDown(this._quickDragCtx, e)) return
@@ -4271,7 +4359,14 @@ export class AppController {
           // The live offer goes through the one accept entry with the move's
           // record — this used to call `createDirect` with a relation offer's
           // (absent) link ends (Issue #477 S0-1).
-          gh.confirm({ accept: gh.isSuggesting ? gh.currentSuggestion : null })
+          // Nobody speaking for a relation: Enter just confirms the move, and
+          // the banner asks who speaks (ADR-183 D3).
+          gh.confirm({ accept: gh.takeableOffer() })
+          return
+        case 'Tab':
+          // Step through the live offers (ADR-183). Only while offering — Tab
+          // is otherwise Object ⇄ Edit, which a grab never reaches.
+          if (gh.isSuggesting) { e.preventDefault(); gh.stepOffer(e.shiftKey ? -1 : 1) }
           return
         case 'Escape':       gh.cancel();     return
         // NOTE (found while writing the ADR-098 regression): '1'/'2'/'3' used to

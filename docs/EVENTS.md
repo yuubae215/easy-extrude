@@ -314,7 +314,7 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 
 | Key | Condition | Action |
 |-----|-----------|--------|
-| `Tab` | Not in grab.active / faceExtrude.active | Toggle mode (object ↔ edit) |
+| `Tab` | Not in grab.active / faceExtrude.active | Toggle mode (object ↔ edit) — while a grab or drag shows live offers, Tab steps them instead (§提案の帯) |
 | `F` / `Home` | Not in an operation | `focusSelection()` — smooth camera flight framing the selection (or whole scene), ADR-068 |
 | `Escape` | During any operation | Cancel (grab, faceExtrude, rectSel, sketch, rotate, measure) |
 | `Enter` | During any operation | Confirm (grab → `_confirmGrab()`, faceExtrude → `_confirmFaceExtrude()`, 2d-sketch → `_enterExtrudePhase()`) |
@@ -356,6 +356,23 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 | `V` | Enable Pivot selection mode |
 | `S` | Toggle Stack assist (default **ON**, ADR-071 — S disables for free / below-grade placement) |
 | `0`–`9` / `.` | Numeric input mode (requires axis lock) |
+| `Tab` / `Shift+Tab` | Next / previous live offer (only while one is showing — ADR-183). Never reaches the Object ⇄ Edit toggle: a grab is never in Edit Mode's key path |
+| `Enter` | Confirm; if the selected live offer can be taken (a link, or a relation with someone speaking) it is taken with the move — one undo. With nobody speaking, only the move is confirmed and the banner asks (ADR-183 D3) |
+
+### 提案の帯 — the offer banner after a drop (ADR-183)
+
+Open only between gestures, in Object Mode, after a grab / drag that had offers. Checked before every
+operation's keys in `_onKeyDown` (`OfferBannerController.onKeyDown`); keys it does not know fall through, so `G`
+still starts the next grab (which closes the banner). Modifier chords (`Ctrl+Z` …) are never taken.
+
+| Key | Action | Overlaps checked |
+|-----|--------|------------------|
+| `1` / `2` / `3` | Select that offer (a number past the list does nothing) | Edit Mode's `1`/`2`/`3` and grab's numeric input / pivot `1`/`2`/`3` — the banner is never open in either (a new grab or a mode change closes it first) |
+| `←` / `→` | Previous / next offer, wrapping | No other Object Mode binding |
+| `Enter` | Take the selected offer — refused in `needs-speaker` (the banner stays) | Grab's Enter — not open during a grab |
+| `Escape` | Close, and do not offer these relations again until the two are seen apart | Operation cancel — no operation is running while the banner is open |
+
+During a quick drag (mouse): `Tab` / `Shift+Tab` step the live offers, `Enter` takes the selected one (same refusal with nobody speaking).
 
 ### Face Extrude Active
 

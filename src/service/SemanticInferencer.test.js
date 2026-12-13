@@ -53,8 +53,12 @@ test('no numeric score: an offer carries no confidence — its rank is the kind 
   assert.equal('confidence' in s, false)
 })
 
-test('nobody speaking → no arrangement is offered (a claim needs a claimant — ADR-168 D5)', () => {
-  assert.deepEqual(inferSuggestions(bin, [bench, bin], ctx({ speaker: null })), [])
+test('nobody speaking → still offered, with no claimant (`by: null`) — who claims is asked when taken (ADR-183 D3)', () => {
+  const [s, ...rest] = inferSuggestions(bin, [bench, bin], ctx({ speaker: null }))
+  assert.equal(rest.length, 0)
+  assert.equal(s.kind, 'arrangement')
+  assert.equal(s.by, null)
+  assert.equal(s.cell, 'touching:+z')
 })
 
 test('a thing outside the document is never a subject or a partner', () => {

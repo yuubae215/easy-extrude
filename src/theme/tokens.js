@@ -182,6 +182,7 @@ export const DURATION = Object.freeze({
   celebration:  1600, // ADR-065 Phase 4 celebration burst (DOM banner + 3D field)
   regionResolve: 700, // ADR-065 Phase 5 region-conflict resolve: recolor → dissolve (3D)
   snapFlash:     260, // ADR-065 Phase 2 snap engagement flash (micro band ≤300 — machine-tested)
+  claimFace:     700, // ADR-183 D4 the claimed face lights then fades (Tier F — lit within the 300ms response band)
   bootReveal:   1800, // ADR-067 boot camera fly-in (Tier D — one occasion per session)
   cameraFocus:   620, // ADR-068 focus/frame fly-to-selection (interruptible; user always wins)
   popoverEnter:  150, // ADR-080 Phase 1 popover/menu scale-fade entry (Tier A)

@@ -113,6 +113,15 @@ const IDENTITY_RULES = [
     why: '同一性が 2 つあると、引き取りと重複除去が別の旧主張を指す (ADR-168 S2-2)',
   },
   {
+    // ADR-183 D5。閉じた提案は (subject, partner, cell) で 1 つに決まる。鍵を呼び出し側で
+    // 組み直すと、覚える側と出さない側が別の同一性を使い、閉じた提案がまた出るか、別の提案を黙らせる。
+    name: '閉じた提案の同一性 (subjectRef + partnerRef + cell)',
+    owners: ['src/service/OfferChoice.js'],
+    use: "dismissalKey(offer) / DismissalMemory  — import from 'src/service/OfferChoice.js'",
+    all: [/\.subjectRef\b/, /\.partnerRef\b/, /\.cell\b/],
+    why: '同一性が 2 つあると、閉じた提案がまた出るか、閉じていない提案が出なくなる (ADR-183 D5)',
+  },
+  {
     // ADR-094 §波及 が先行 PR として名指しした未移行分。ADR-090 が robot_base に対して
     // 閉じた欠陥 (同一性を呼び出し側で再導出する) が、Origin CF では 16 箇所 / 10 ファイルに
     // 残っていた。robot 規則と違い `all` が 1 本なのは、この名前には**正当な住所が
