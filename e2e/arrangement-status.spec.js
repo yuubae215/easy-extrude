@@ -29,13 +29,14 @@ async function boot(page) {
   return errors
 }
 
-async function importDoc(page) {
-  const doc = await page.evaluate(async () => {
+async function importDoc(page, trayAt = null) {
+  const doc = await page.evaluate(async (trayAt) => {
     const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
     window.__ui = useUIStore
     const { docFromLayout } = await import('/easy-extrude/src/context/DocBuilder.js')
     const layout = (await import('/easy-extrude/examples/layout_pick_place_cell.json')).default
     const withViewer = JSON.parse(JSON.stringify(layout))
+    if (trayAt) withViewer.entities.find(e => e.ref === 'output_tray').position = trayAt
     // Added BEFORE the document is built, so the viewer gets its trace like every
     // other template entity (an untraced entity is an orphan spec — ADR-046).
     withViewer.entities.push({
@@ -51,7 +52,7 @@ async function importDoc(page) {
       { ref: 'work_ben',     by: 'ben', subject: 'work_1',   sides: [{ of: 'part_bin', contact: 'apart' }] },
     ]
     return d
-  })
+  }, trayAt)
   const chooser = page.waitForEvent('filechooser')
   await page.evaluate(() => window.__ui.getState().callbacks.onImportCtxJson())
   await (await chooser).setFiles({ name: 'relations.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
@@ -225,12 +226,12 @@ test('旧 above / adjacent の文書を開くと持ち主のいない旧主張�
 const trayFootprint = async (page) => (await page.evaluate(() => window.__easyExtrude.placementState()))
   .find(p => p.name === 'Output tray').footprint
 
-async function selectTrayAsAnn(page) {
+async function selectTrayAsAnn(page, speaker = 'ann') {
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
   await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('output_tray'))
   await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['output_tray'])
-  await page.getByTestId('relation-speaker').selectOption('ann')
-  await expect.poll(async () => (await snap(page)).speaker).toBe('ann')
+  await page.getByTestId('relation-speaker').selectOption(speaker)
+  await expect.poll(async () => (await snap(page)).speaker).toBe(speaker)
 }
 
 const annClaimsTray = async (page) => (await snap(page)).model.rows.some(r => r.by === 'ann' && r.subject === 'output_tray')
@@ -297,6 +298,66 @@ test('マウスで動かしてから受けた主張は、動かした位置の�
   const undone = await trayFootprint(page)
   expect(undone.x).toBeCloseTo(before.x, 3)
   expect(undone.y).toBeCloseTo(before.y, 3)
+
+  expect(errors).toEqual([])
+})
+
+// ── Issue #477 S1 / ADR-182 — offers ranked by what the move showed ───────────
+
+test('スタックで机に着地させると、隣の箱に触れていても「机に載っている」が先に出る (ADR-182)', async ({ page }) => {
+  const errors = await boot(page)
+  // The tray on the floor beside the bench, lined up so that on the bench top it
+  // will touch the bin's -y face. By name the bin (part_bin) comes before the
+  // bench (worktable); by evidence the bench, where it was stacked, comes first.
+  await importDoc(page, { x: 500, y: 0, z: 20 })
+  // Ben speaks: in Ann's name the bin–tray pair is already claimed (`bin_left`),
+  // so the bin would not be offered at all and the order would prove nothing.
+  await selectTrayAsAnn(page, 'ben')
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  await page.keyboard.press('x')
+  for (const k of '-300') await page.keyboard.press(k)
+  await expect.poll(() => page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion ?? null))
+    .toMatchObject({ partnerRef: 'worktable', because: 'stack', cell: 'touching:+z' })
+  await page.keyboard.press('Enter')
+
+  // Enter took the first offer: the claim is "resting on the bench", not "touching the bin".
+  const benRow = async () => (await snap(page)).model.rows.find(r => r.by === 'ben' && r.subject === 'output_tray')
+  await expect.poll(async () => Boolean(await benRow())).toBe(true)
+  const row = await benRow()
+  expect(row.sides[0].of).toBe('worktable')
+  expect(row.sides[0].toward).toMatchObject({ declared: '+z', status: 'match' })
+
+  expect(errors).toEqual([])
+})
+
+test('掴んだときから接していた相手は「前から接している」と言われ、新しく接した相手が先に来る (ADR-182 決定 Q3)', async ({ page }) => {
+  const errors = await boot(page)
+  await importDoc(page)
+  // Ben speaks: Ann already claims something about the bin and the tray
+  // (`bin_left`), so in her name that pair is not offered again.
+  await selectTrayAsAnn(page, 'ben')
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  // Slide along the bench top until the tray meets the bin's -y face.
+  await page.keyboard.press('y')
+  for (const k of '150') await page.keyboard.press(k)
+  await expect.poll(() => page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion ?? null))
+    .toMatchObject({ partnerRef: 'part_bin', because: 'new-contact' })
+  // The bench was under it when grabbed: a kept contact, offered after the new one.
+  await page.keyboard.press('Escape')
+
+  // Small slide that meets nothing new: the only offer is the bench, kept.
+  await page.keyboard.press('g')
+  await page.keyboard.press('x')
+  for (const k of '-10') await page.keyboard.press(k)
+  await expect.poll(() => page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion ?? null))
+    .toMatchObject({ partnerRef: 'worktable', because: 'kept-contact' })
+  await page.keyboard.press('Escape')
 
   expect(errors).toEqual([])
 })

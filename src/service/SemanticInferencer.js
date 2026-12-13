@@ -1,35 +1,41 @@
 /**
- * SemanticInferencer — what to offer after a Solid is moved (ADR-041, ADR-168 S2-1).
+ * SemanticInferencer — what to offer after a Solid is moved (ADR-041, ADR-168 S2-1, ADR-182).
  *
  * Pure computation: no DOM, no Three.js scene mutations, no I/O.
  * All inputs are read-only; no argument is mutated.
  *
- * Two kinds of suggestion, neither scored nor ranked (ADR-146 axis 1 — a
- * graded preference is an idea and lives in core/):
+ * Two kinds of suggestion:
  *
  *   arrangement  the moved Solid TOUCHES another: offered as a claim in the
  *                speaker's name — `{contact: touching, toward: <the face>}` —
  *                read by the domain's own closed form (`observeContact`), so
- *                what is offered is what the relation's status will read. The
- *                face is said only when exactly one is touched (an edge touches
- *                two; saying either would choose). Offered only while someone
- *                is speaking and both things are in the document; a claim
- *                needs a claimant (ADR-168 D5) and a subject the document has.
+ *                what is offered is what the relation's status will read.
+ *                Offered only while someone is speaking and both things are in
+ *                the document; a claim needs a claimant (ADR-168 D5) and a
+ *                subject the document has.
  *   link         the moved Solid OVERLAPS a zone (ADR-170 D1 — its foot is at the
  *                zone's height and shares area with it): belonging, offered as
- *                a `contains` SpatialLink labelled "Belongs to". Until S3 any
- *                Region whose plan held the Solid's centre was offered, a memo
- *                Region included and the height unread (heuristic C).
+ *                a `contains` SpatialLink labelled "Belongs to".
+ *
+ * Order (ADR-182): arrangements come first, ranked by the KIND of evidence the
+ * move gave for the partner — `EVIDENCE_ORDER`, a dictionary order, not a
+ * numeric score — and by partner ref within one kind; then links by region id
+ * (ADR-182 Q2). Each arrangement carries its evidence as `because`. Until
+ * ADR-182 the arrangements carried no rank at all (ADR-146 axis 1, replaced by
+ * ADR-175/176: a ranking may live in src/), which threw away what the gesture
+ * knew — that the bin was stacked on the bench, not merely touching the wall.
+ *
+ * The face: `observeContact` says one face, or two on an edge. On an edge the
+ * face is said only when the evidence chose it (a stack lands on +z): then the
+ * offer with that face comes first and the contact-only offer second
+ * (Issue #477 決定 Q4). Without such evidence, saying either face would choose.
  *
  * Until S2-1 the first kind was SpatialLinks `above` / `adjacent` with a
- * confidence — two words that each carried two facts (ADR-168 力学 1); those
- * heuristics (A / B) and their metre-era 0.15 threshold are gone.
- *
- * Order is deterministic (arrangements by partner ref, then links by region
- * id); a caller showing one shows the first.
+ * confidence — two words that each carried two facts (ADR-168 力学 1).
  *
  * @see ADR-041
  * @see docs/adr/ADR-168-a-spatial-relation-is-three-axes-and-three-slots.md
+ * @see docs/adr/ADR-182-a-relation-offer-is-ranked-by-what-the-move-showed.md
  */
 import { Box3 } from 'three'
 import { Solid }           from '../domain/Solid.js'
@@ -40,13 +46,50 @@ import { cellOfSide } from '../domain/relationCells.js'
 import { PHRASE_TABLE, phraseKind } from '../context/SynonymQuotient.js'
 
 /**
+ * What the move showed about a partner, best first (ADR-182). A dictionary
+ * order over kinds — two offers are compared by the kind of their evidence,
+ * never by a number. The words are not written to the document; they say why
+ * an offer is where it is.
+ *
+ *   snap          the move snapped onto the partner (the grab's snap target). 未実装:
+ *                 no gesture produces it until face snapping (Issue #477 S4 — DEF-092)
+ *   stack         the stack assist landed the moved thing on the partner's top
+ *   new-contact   the move brought it into contact (not touching when grabbed)
+ *   kept-contact  it was already touching when grabbed (offered, last — 決定 Q3)
+ */
+export const EVIDENCE_ORDER = Object.freeze(['snap', 'stack', 'new-contact', 'kept-contact'])
+
+/**
+ * Rank of an evidence kind in `EVIDENCE_ORDER`. Throws on a kind nobody declared
+ * — falling through to "last" would rank a new kind silently (原則 #31).
+ * @param {string} kind
+ */
+export function evidenceRank(kind) {
+  const i = EVIDENCE_ORDER.indexOf(kind)
+  if (i < 0) throw new Error(`evidence kind "${kind}" has no place in EVIDENCE_ORDER — declare it there (ADR-182)`)
+  return i
+}
+
+/**
+ * What one gesture collected, read by `inferSuggestions`. Owned by the grab
+ * handler for the length of a gesture (G-key grab and mouse drag alike).
+ * `touchingAtStart` = scene ids the moved Solid touched when grabbed (0..N);
+ * `stackPartnerId` = the surface the stack assist last landed it on (0..1);
+ * `snapped` = the snap target and the face it chose (0..1).
+ *
+ * @typedef {{touchingAtStart: Set<string>, stackPartnerId: string|null,
+ *            snapped: {partnerId: string, face: string|null}|null}} MoveEvidence
+ */
+
+/**
  * Each carries `key`: the same offer on consecutive drag frames has the same
  * key, so a preview is kept rather than rebuilt (the drag states compare keys
  * and stay dependency-free).
  *
  * @typedef {{kind: 'arrangement', key: string, subjectId: string, partnerId: string,
  *            subjectRef: string, partnerRef: string, by: string,
- *            side: {of: string, contact: 'touching', toward?: string}, cell: string, label: string}} ArrangementSuggestion
+ *            side: {of: string, contact: 'touching', toward?: string}, cell: string, label: string,
+ *            because: 'snap'|'stack'|'new-contact'|'kept-contact'}} ArrangementSuggestion
  * @typedef {{kind: 'link', key: string, sourceId: string, targetId: string, jointType: null,
  *            semanticType: 'contains', label: string}} LinkSuggestion
  * @typedef {ArrangementSuggestion | LinkSuggestion} Suggestion
@@ -89,6 +132,39 @@ function _solidBox(solid) {
 
 
 /**
+ * The scene ids of the Solids the given Solid touches now — the same closed
+ * form the offers read (`observeContact`, the one 1 mm tolerance). Taken when a
+ * gesture starts, so a contact the move made can be told from one it kept.
+ *
+ * @param {Solid} moved
+ * @param {Iterable<any>} sceneObjects
+ * @returns {Set<string>}
+ */
+export function touchingSolidIds(moved, sceneObjects) {
+  const out = new Set()
+  if (!(moved instanceof Solid)) return out
+  const mBody = bodyOfSolid(moved)
+  for (const entity of sceneObjects) {
+    if (entity.id === moved.id || !(entity instanceof Solid)) continue
+    if (observeContact(mBody, bodyOfSolid(entity)).contact === OBSERVED_CONTACT.TOUCHING) out.add(entity.id)
+  }
+  return out
+}
+
+/**
+ * The kind of evidence the move gave for one partner, and the face it chose (if any).
+ * @param {string} partnerId
+ * @param {MoveEvidence} evidence
+ * @returns {{kind: string, face: string|null}}
+ */
+function evidenceFor(partnerId, evidence) {
+  if (evidence.snapped?.partnerId === partnerId) return { kind: 'snap', face: evidence.snapped.face ?? null }
+  if (evidence.stackPartnerId === partnerId)     return { kind: 'stack', face: '+z' }
+  if (evidence.touchingAtStart.has(partnerId))   return { kind: 'kept-contact', face: null }
+  return { kind: 'new-contact', face: null }
+}
+
+/**
  * What to offer for the moved entity against the other scene objects.
  *
  * @param {Solid} moved                 entity that was just repositioned
@@ -98,10 +174,15 @@ function _solidBox(solid) {
  *   refOf: (sceneId: string) => string|null,  the document ref of a scene object (null = not in the document)
  *   speaker: string|null,                who is speaking (an actor ref) — null offers no arrangement
  *   claimedPairs: Set<string>,           "subjectRef|ofRef" the speaker already claims (either order is checked)
+ *   evidence: MoveEvidence,              what the gesture collected — required: an offer is about a move
  * }} ctx
  * @returns {Suggestion[]}
  */
-export function inferSuggestions(moved, sceneObjects, { existingPairs, refOf, speaker, claimedPairs }) {
+export function inferSuggestions(moved, sceneObjects, { existingPairs, refOf, speaker, claimedPairs, evidence }) {
+  if (!(evidence?.touchingAtStart instanceof Set)) {
+    // No default: "touching when grabbed" unknown would make every contact read as new (原則 #31).
+    throw new TypeError('inferSuggestions: evidence.touchingAtStart must be the Set taken when the gesture started')
+  }
   if (!(moved instanceof Solid)) return []
   const movedRef = speaker ? refOf(moved.id) : null
   const mBody = movedRef ? bodyOfSolid(moved) : null
@@ -118,14 +199,21 @@ export function inferSuggestions(moved, sceneObjects, { existingPairs, refOf, sp
       if (ref && !claimedPairs.has(`${movedRef}|${ref}`) && !claimedPairs.has(`${ref}|${movedRef}`)) {
         const c = observeContact(mBody, bodyOfSolid(entity))
         if (c.contact === OBSERVED_CONTACT.TOUCHING) {
-          // A complete, declarable side — what is offered is what gets written.
-          /** @type {{of: string, contact: 'touching', toward?: string}} */
-          const side = c.faces.length === 1 ? { of: ref, contact: 'touching', toward: c.faces[0] } : { of: ref, contact: 'touching' }
-          const cell = cellOfSide(side)
-          arrangements.push({
-            kind: 'arrangement', key: `arrangement|${entity.id}|${cell}`, subjectId: moved.id, partnerId: entity.id,
-            subjectRef: movedRef, partnerRef: ref, by: speaker, side, cell, label: sideLabel(side),
-          })
+          const { kind: because, face } = evidenceFor(entity.id, evidence)
+          // Complete, declarable sides — what is offered is what gets written.
+          // One face: said. An edge: the face the evidence chose first, then
+          // contact only (決定 Q4); with no chosen face, contact only.
+          /** @type {Array<{of: string, contact: 'touching', toward?: string}>} */
+          const sides = c.faces.length === 1 ? [{ of: ref, contact: 'touching', toward: c.faces[0] }]
+            : face && c.faces.includes(face) ? [{ of: ref, contact: 'touching', toward: face }, { of: ref, contact: 'touching' }]
+            : [{ of: ref, contact: 'touching' }]
+          for (const side of sides) {
+            const cell = cellOfSide(side)
+            arrangements.push({
+              kind: 'arrangement', key: `arrangement|${entity.id}|${cell}`, subjectId: moved.id, partnerId: entity.id,
+              subjectRef: movedRef, partnerRef: ref, by: speaker, side, cell, label: sideLabel(side), because,
+            })
+          }
         }
       }
     }
@@ -141,8 +229,11 @@ export function inferSuggestions(moved, sceneObjects, { existingPairs, refOf, sp
     }
   }
 
-  const byKey = (k) => (a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0)
-  return [...arrangements.sort(byKey('partnerRef')), ...links.sort(byKey('sourceId'))]
+  const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+  // Stable sort: a partner's face-chosen offer stays ahead of its contact-only one.
+  arrangements.sort((a, b) => (evidenceRank(a.because) - evidenceRank(b.because)) || cmp(a.partnerRef, b.partnerRef))
+  links.sort((a, b) => cmp(a.sourceId, b.sourceId))
+  return [...arrangements, ...links]
 }
 
 /** Outer radius (mm) for approach warmth visualization — 3× the one contact tolerance. */

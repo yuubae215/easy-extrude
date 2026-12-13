@@ -1,0 +1,208 @@
+GOALS adr182_a_relation_offer_is_ranked_by_what_the_move_showed
+
+goal OfferOrderFollowsWhatTheMoveShowed
+uuid 3aabc1cc-1a8d-4030-9799-6c75cff25ede
+summary "ADR-182 は p_operate を上げる: 動かした後の関係の提案が、その移動が相手について示したことの順に並び、なぜそこにいるかを自分で言う"
+state UnderReview
+labels schema-adr, adr-182, term-p-operate, change-manipulation
+artifacts
+- "docs/adr/ADR-182-a-relation-offer-is-ranked-by-what-the-move-showed.md"
+
+    context NowOffersAreInRefOrder
+    uuid d2ebca13-a908-4b74-bb33-3f2c83c69cc5
+    summary "現状: 提案は相手の ref の文字順で、画面は先頭 1 件だけを見せる — スタックで机に載せた箱が隣の壁にも触れていれば、先頭は壁になる"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 3e57f731-da18-4c41-a36c-db9b575065dc
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 000b2491-9888-4e3a-9392-3b0d37d1295f
+        summary "結論まで安く速く着く: 純粋な並びの関数と、ジェスチャがすでに持つ証拠の受け渡しだけで、契約と core/ を変えない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 5557e825-673d-4902-8c54-c660d105ac99
+            summary "段ごとに論じる"
+
+                goal StageS1
+                uuid 756d1f75-2ec4-4ee7-9980-5f9771355e28
+                summary "段 S1 で、スタックで着地させた相手が名前の順より先に来て、前から接していた相手が最後に来ることが分かる"
+                labels stage-s1
+
+                    context CostS1
+                    uuid fdceeb26-62ac-4402-aee3-f398f63f5597
+                    summary "工数: 見積 1 commit (並びの関数 + 証拠の持ち主 + 着地先の id + ADR・台帳・語の表) / 実績 2026-12-13 の 1 commit"
+
+                    solution EvidenceS1
+                    uuid 52597400-1cf6-4a9d-ba8f-4ac9796f70f9
+                    summary "node --test SemanticInferencer 23 が緑 (種類ごとの順・同じ種類は ref 順・辺の 2 件・未宣言の種類と証拠なしで throw)。e2e arrangement-status: スタックで机へ着地させると箱 (名前では先) より机が先で Enter がそれを主張する — 並びを ref 順に戻すと落ちることを確認。前から接していた机は kept-contact"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid da73a4da-f618-47a8-9d4f-e73d5437c7ab
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 66f4d4c1-8dcd-4148-9fa3-4f168aa0826b
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid bc9ffffa-9490-460e-93f1-4363021447d3
+                summary "並びは証拠の種類の辞書順で、同じ種類は ref 順。表に無い種類は throw"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 27e293bc-4689-4f7c-adc2-7dcb4f2cc890
+                    summary "一般形: 辞書式順序 (キーの組を先頭から比べる)。数値の重みの和ではない"
+
+                    justification D1Rejected
+                    uuid 317375d8-332b-4627-936b-f02ecbca3d90
+                    summary "却下: 証拠ごとの重みの和 — 重みに根拠が無く、2 つの弱い証拠が 1 つの強い証拠を超えるかを誰も決めていない"
+
+                    solution D1Evidence
+                    uuid 33401ee2-169d-45e2-b44e-76f26e597a36
+                    summary "evidenceRank と EVIDENCE_ORDER の 1 か所。種類ごとの順と未宣言の throw を SemanticInferencer.test.js が問う"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+
+                goal D2Decision
+                uuid a41ded6c-81bc-469c-a1f1-1af9dcc090f9
+                summary "提案は証拠を because として運び、文書にも同義語辞書にも書かない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 395042ba-0463-4c5d-9041-b32adea6b7f1
+                    summary "一般形: 導出された注記 (説明は値と一緒に運ぶが、正本の事実にはしない)"
+
+                    justification D2Rejected
+                    uuid 47a870aa-addf-42e3-8c0d-e83de8ae9ec6
+                    summary "却下: 証拠を文書の主張に残す — 移動の事実を関係の事実に混ぜ、1 語 2 事実になる"
+
+                    solution D2Evidence
+                    uuid 9696f041-0494-4e80-9611-125f9ef6819d
+                    summary "語の表 §8 に 4 語があり、どの提案も宣言済みの語を持つことをテストが問う"
+                    artifacts
+                    - "docs/SPATIAL_RELATION_MODEL.md"
+                    - "src/service/SemanticInferencer.test.js"
+
+                goal D3Decision
+                uuid 27b5f8e3-a326-4b86-a213-7af404e46bee
+                summary "辺で 2 面に触れたとき、証拠が面を選んでいれば選んだ面を先に、接触だけを次に出す"
+                labels decision-D3
+
+                    context D3Form
+                    uuid ffe34616-0256-411f-a415-0356b4de10e6
+                    summary "一般形: 既定と代替の組 (第 1 候補と、選ばなかった場合の安全な候補)"
+
+                    justification D3Rejected
+                    uuid 91cc8607-d970-43cc-b450-2ed919df9ea2
+                    summary "却下: 証拠があっても接触だけ — 操作が選んだ面を推論の曖昧さとして捨てる"
+
+                    solution D3Evidence
+                    uuid 127dbcd7-71e6-435c-ad48-6ee1c81b6c60
+                    summary "スタックで辺に置いた物が +z と接触だけの 2 件 (別の key) を出し、証拠なしでは接触だけの 1 件になることをテストが問う"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+
+                goal D4Decision
+                uuid c0fe38ed-52f7-4c83-8456-fa2eeaa9a16a
+                summary "前から接していた相手も出し、最後に置く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 33939c5d-6513-450d-836e-5e795b2ebf3c
+                    summary "一般形: 新しさによる並び (変化を先に、保たれた状態を後に)"
+
+                    justification D4Rejected
+                    uuid ace4e6c8-47ab-4658-9cc0-ea8d2a50b72a
+                    summary "却下: 前から接していた相手を出さない — 動かした後も机に載っていることを主張する道が消える"
+
+                    solution D4Evidence
+                    uuid d3be3ffe-b2ea-49e7-a75f-96b0518fbd75
+                    summary "前から接していた相手が新しく接した相手の後に来ることを、単体と e2e が問う"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+                goal D5Decision
+                uuid 3b1f8abc-49f2-41b4-b835-299753f2c58a
+                summary "証拠はジェスチャ 1 回のもので既定値を持たず、外では提案 0 件"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 60e134a1-e3bd-4737-91a0-59878d953430
+                    summary "一般形: スコープつきの資源 (開始で確保し、終了で解放する)"
+
+                    justification D5Rejected
+                    uuid 77b288a2-73b1-4695-8fd4-32330738de9e
+                    summary "却下: 掴んだときの接触が無ければ空集合で埋める — すべての接触が新しく見える"
+
+                    solution D5Evidence
+                    uuid d9a43964-8ada-4cd1-b9f5-6c248605e5a0
+                    summary "証拠なしで inferSuggestions が throw することをテストが問い、持ち主と書き手 3 動詞を状態台帳の行が名指す"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+                    - "docs/STATE_LEDGER.md"
+
+                goal D6Decision
+                uuid e0748025-6952-4cc4-a4cf-c5635adcee42
+                summary "スナップの証拠は語と並びにだけ置き、出どころは S4 の面合わせスナップ"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 42ac46a9-86e1-444e-827d-63f002f098bc
+                    summary "一般形: 宣言先行 (語を先に置き、供給者は後で繋ぐ)"
+
+                    justification D6Rejected
+                    uuid c87d99f1-a17a-4a5e-933c-8b974d46df1a
+                    summary "却下: 今のスナップを繋ぐ — 有効にする場所が無く、点・辺のスナップは面を言えない"
+
+                    solution D6Evidence
+                    uuid ba2540db-332b-4439-b03c-885c4ea17a72
+                    summary "並びのテストが snap をスタックより先に置く。出どころの無いことは DEF-092 が満期つきで持つ"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+                    - "docs/DEFERRAL_LEDGER.md"
+
+                goal D7Decision
+                uuid 20a5b402-bc4b-47fd-bd59-ed83ba2371c0
+                summary "所属 (ゾーン) の提案は今のまま接触の後、領域 id 順"
+                labels decision-D7
+
+                    context D7Form
+                    uuid b9fa4f39-a759-456c-8b45-5388c416b15d
+                    summary "一般形: 層別の並び (種類の層ごとに並べ、層の間は固定)"
+
+                    justification D7Rejected
+                    uuid ada9af36-bc0e-4bb6-9769-c7ab2b33b52c
+                    summary "却下: 所属にも証拠の種類を与える — 誰も決めていない順を作る"
+
+                    solution D7Evidence
+                    uuid 8178b297-ed6d-4fd4-af08-d48a271813d5
+                    summary "所属の提案が接触の後に来ることを既存のテストが問う"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 20158041-61c2-4c1e-8569-0bcadfe625a4
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 8a9890b3-35a6-40c7-9b80-120bff8d21be
+            summary "残しと崩れごとに論じる"
+
+                goal SnapEvidenceHasNoSourceYet
+                uuid b781f29d-f52f-4ce2-bbbc-575db15ad021
+                summary "スナップの証拠はどのジェスチャも出さず、S4 の面合わせスナップまで並びの表の上にだけ在る"
+                labels def-092
+
+                    solution SnapEvidenceDeferralIsRegistered
+                    uuid 75b95316-2eb0-4930-8571-9eab56de2000
+                    summary "DEFERRAL_LEDGER の DEF-092 (満期は beginMoveEvidence が snappedTarget を読むようになったとき)"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"

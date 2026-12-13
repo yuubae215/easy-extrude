@@ -791,6 +791,8 @@ The offer is read by `_offerAfterMove()` at the end of the grab confirm and of `
 
 **One accept entry, one gesture record (Issue #477 S0).** Every way of taking an offer — the banner button, Enter during a mouse drag, Enter during a G-key grab — calls `AppController._acceptSuggestion(suggestion, moveRecord)`; no path calls `createDirect` / `claimArrangement` for an offer itself (a relation offer has no `sourceId`/`targetId`, so the G-key path that did made a broken link). Both gesture confirms (grab and `_confirmQuickDrag`) record the move the same way: `declarablePoseIds` → `MoveCommand` for the undeclared rest → `recordConfirmedPoses` LAST, which returns the move record `{command, beforeDoc, settled}`. A claim accepted on that record folds into it (`CommandStack.supersedeTop`), so one undo takes back the move and the claim (決定 Q6); if another step landed in between, the claim is recorded alone. Asked by `src/DeclaredPoseOwnership.test.js` and `e2e/arrangement-status.spec.js` (Issue #477 S0-1 / S0-2).
 
+**The order is the evidence's kind (ADR-182).** Offers are ranked by `EVIDENCE_ORDER` (snap > stack > new-contact > kept-contact, then partner ref) — never by a numeric score, never by a second sort at the call site. The evidence is one gesture's (`GrabOperationHandler.state.moveEvidence`, written only by `beginMoveEvidence` / `noteStackLanding` / `endMoveEvidence`); between gestures there is none and nothing is offered. Every gesture that can reach `_suggestionsForSelection` must call `beginMoveEvidence` when it starts, or `inferSuggestions` throws.
+
 ---
 
 ## Drag Suggestion Lifecycle (ADR-041 Phase 2)
