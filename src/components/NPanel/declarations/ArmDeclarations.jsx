@@ -293,7 +293,13 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
           )}
         </div>
       ))}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
+      {/* The add form is NOT an editor of the rows above (owner 2026-12-13: the
+          two selects under a row read as that row's ends, and the row's 90° as
+          their answer). Its own heading and a rule set it apart; a choice not yet
+          added says so — nothing is written until "add transfer". */}
+      <div data-testid="robot-transfer-new" style={{ borderTop: `1px solid ${COLOR.border}`, marginTop: '6px', paddingTop: '5px',
+        display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', flexWrap: 'wrap' }}>
+        <div style={{ width: '100%', color: COLOR.textSecondary }}>New transfer — choose both ends, then add</div>
         <select aria-label="from" data-testid="robot-transfer-from" value={from} onChange={e => setFrom(e.target.value)}>
           <option value="">from…</option>
           {endpoints.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
@@ -309,6 +315,11 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
         </button>
         {from && to && taken.has(transferKey({ from, to })) && (
           <span style={{ color: COLOR.cautionTone }}>{label(from)} → {label(to)} is already declared</span>
+        )}
+        {canAdd && (
+          <span data-testid="robot-transfer-pending" style={{ width: '100%', color: COLOR.cautionTone }}>
+            {label(from)} → {label(to)} is not added yet — no estimate until you press "add transfer"
+          </span>
         )}
       </div>
     </Section>

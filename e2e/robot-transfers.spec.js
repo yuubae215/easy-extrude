@@ -66,7 +66,10 @@ async function selectRobot(page) {
 async function addTransfer(page, from, to) {
   await page.getByTestId('robot-transfer-from').selectOption({ label: from })
   await page.getByTestId('robot-transfer-to').selectOption({ label: to })
+  // Chosen but not added: the form says so (owner 2026-12-13 — read as an edit of the row above).
+  await expect(page.getByTestId('robot-transfer-pending')).toContainText('not added yet')
   await page.getByTestId('robot-transfer-add').click()
+  await expect(page.getByTestId('robot-transfer-pending')).toHaveCount(0)
 }
 
 test('the robot panel declares transfers from → to, sets each task, and undo takes the last act back (ADR-178 S2)', async ({ page }) => {
@@ -323,5 +326,25 @@ test('the steps between pick and put: added in order, removed one at a time, "no
   // Undeclare: back to saying nothing.
   await rows(page).nth(0).getByTestId('robot-transfer-steps-clear').click()
   await expect(steps()).toHaveAttribute('data-steps', 'undeclared')
+  expect(errors).toEqual([])
+})
+
+test('choosing the ends of a new transfer changes no row until "add transfer" — the form says so (owner 2026-12-13)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  await selectRobot(page)
+  await expect(page.getByTestId('robot-transfer-new')).toContainText('New transfer')
+  await page.getByTestId('robot-transfer-from').selectOption({ label: 'Stacked box 1' })
+  await page.getByTestId('robot-transfer-to').selectOption({ label: 'Stacked box 2' })
+  await expect(page.getByTestId('robot-transfer-pending')).toContainText('Stacked box 1 → Stacked box 2 is not added yet')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(page.getByTestId('robot-transfer-estimate')).toContainText('swing 90°')   // the template's own row, unchanged
+
+  await page.getByTestId('robot-transfer-add').click()
+  await expect(rows(page)).toHaveCount(2)
+  await expect(page.getByTestId('robot-transfer-pending')).toHaveCount(0)
+  await rows(page).nth(1).getByTestId('robot-transfer-task').selectOption('depalletize')
+  await expect(rows(page).nth(1).getByTestId('robot-transfer-estimate')).toContainText('swing 39°')
+  await expect(rows(page).nth(0).getByTestId('robot-transfer-estimate')).toContainText('swing 90°')
   expect(errors).toEqual([])
 })
