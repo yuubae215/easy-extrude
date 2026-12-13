@@ -3,7 +3,8 @@
 **Status**: Accepted  
 **Date**: 2026-05-17  
 **Supersedes**: —  
-**Related**: ADR-030 (SpatialLink), ADR-038 (URDF Link Taxonomy), ADR-039 (Operation State Machine)
+**Related**: ADR-030 (SpatialLink), ADR-038 (URDF Link Taxonomy), ADR-039 (Operation State Machine)  
+**Partly superseded by**: ADR-183 (2026-12-13) — the post-drag banner shows up to 3 offers, waits for the person (no 6 s timer) and is closed by their next action; constraint 5 (no batch accept) is kept
 
 ---
 

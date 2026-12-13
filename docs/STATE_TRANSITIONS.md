@@ -1557,6 +1557,50 @@ stateDiagram-v2
   落ちるので、木の直しは同じ commit に入る。木を開いて思い出す人を当てにしない。
 - **木の開閉は導出:** 残しも判断待ちも 0 個なら「閉じている」。`review` は見出しの行にそれを出し、3 欄は空でも「なし」を出す。
 
+## 提案の帯 — hidden / ready / needs-speaker (ADR-183)
+
+実装は `src/controller/OfferBannerController.js` (唯一の書き手) と純粋な `src/service/OfferChoice.js`。
+台帳に 3 状態が積もったので、クラスより先にここへ起こした (核 §1.4)。**段階は保存しない** — 帯が持つのは
+選択 (`{offers, selected, pinned}`) と移動の記録だけで、段階は選択と話し手から `offerPhase` が導く。
+だから「話し手が変わったのに段階が古い」状態は表現できない。
+
+```
+                 落とす (提案 ≥1)
+   hidden ─────────────────────────┬──────────────────────────┐
+     ▲                             ▼                          ▼
+     │                 ┌──────── ready ◄──── 話し手を選ぶ ─── needs-speaker
+     │                 │           │  ────  選択を関係へ ──►   (選択が関係で、誰も話していない)
+     │  Enter・ボタン   │           │        (話し手なし)          │
+     ├─────────────────┘           │                             │ Enter: 受けない (禁止)
+     │  Esc・× (覚える) ◄───────────┴─────────────────────────────┤
+     └─ 掴む・モード・選択・undo/redo (覚えない) ◄────────────────┘
+```
+
+- **入口:** `open(offers, moveRecord, subject)` — 掴みの確定とマウスドラッグの確定の 2 つだけ (`_showOffer`)。
+  提案 0 件なら hidden のまま。
+- **選択の動詞:** `pick(i)` (1/2/3) / `step(±1)` (←/→、端で回る) — 段階は選択に従って ready ⇄ needs-speaker を
+  行き来する (リンクの提案は話し手が要らない)。
+- **guard (受ける):** `takeOffer` が ready のときだけ受け、主張の名義を**受けた瞬間の話し手**にする。
+  needs-speaker では `{ok: false, reason: 'needs-speaker'}` を返し、帯は開いたまま (禁止遷移 — ADR-168 D5)。
+- **話し手を選ぶ:** `chooseSpeaker(ref)` → `ArrangementController.setSpeaker` (その場の話し手になる)。その人が
+  すでに主張している対は帯から外れ、0 件になれば hidden。
+- **閉じる 2 種:** `dismiss` (Esc・×) は出ていた関係の提案を「閉じた提案」へ覚える。`close` は覚えない —
+  次に掴む (`GrabOperationHandler.start` / `QuickDragState.enter`)・`setMode`・選択の変更
+  (`_syncArrangementFocus` が layout ref で比べる — 文書の書き込みが同じ物を選び直しても閉じない)・undo / redo
+  (landing listener の `undo` / `redo`)。移動の記録の `push` では閉じない。
+- **時間では閉じない** (ADR-041 の 6 秒を外した)。
+- **基数:** 帯は `0..1`、開いた帯の提案は `1..3`、選択はちょうど 1 つ。
+
+### 閉じた提案 — 覚えている / 忘れた (ADR-183 D5)
+
+```
+  (なし) ── Esc・× で帯を閉じる ──► 覚えている ── 二つが接していないと見えた ──► (なし)
+                                      (推論のたび・undo/redo のたびに問う)
+```
+
+- 同一性は (主語, 相手, セル) (`dismissalKey`)。所属 (リンク) の提案は覚えない。
+- 覚えている提案は `inferSuggestions` の後で外す (`DismissalMemory.filter`) — 推論そのものは変えない。
+
 ## Related ADRs
 
 - **ADR-002**: Two-step Sketch → Extrude workflow
@@ -1971,7 +2015,7 @@ Parallel FSM to `_opState`, scoped to operations within Edit Mode.
 | Sub-state | Entry condition | Exit condition |
 |-----------|----------------|----------------|
 | DRAGGING | `enter()` | inference found → SUGGESTING |
-| SUGGESTING | `inferSemanticRelationships()` returns a result | inference lost → DRAGGING; Enter key → confirm + link; pointerup → confirm (Phase 1 banner) |
+| SUGGESTING | the inference returns ≥1 offer (`_choice` — at most 3, ADR-183) | inference lost → DRAGGING; Tab → next offer (stays SUGGESTING); Enter → confirm + take the selected offer (refused for a relation with nobody speaking — ADR-183 D3); pointerup → confirm (the banner — §提案の帯) |
 
 Ghost `SpatialLinkView` + tooltip are shown in SUGGESTING and disposed on any exit (confirm, cancel, inference lost).
 See ADR-041 for the full two-tier suggestion system.

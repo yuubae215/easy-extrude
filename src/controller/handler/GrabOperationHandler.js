@@ -32,6 +32,7 @@ import {
 } from '../../model/CuboidModel.js'
 import { resolveDragPlaneNormal } from '../dragPlaneNormal.js'
 import { computeApproachWarmth, touchingSolidIds } from '../../service/SemanticInferencer.js'
+import { followOffers, selectedOffer, stepOffer, takeOffer } from '../../service/OfferChoice.js'
 import { projectToScreen, pickBestSnapTarget } from '../snap/SnapSystem.js'
 import { boundsOf } from '../../view/CommandFeedbackMath.js'
 import {
@@ -129,10 +130,12 @@ export class GrabOperationHandler {
       stackContact:    null,
       /** Last delta applied via _applyDeltaToAll; used for live coordinate display. */
       lastDelta:       new THREE.Vector3(),
-      /** True when a live semantic suggestion is showing during G-key grab (ADR-041 Phase 3). */
-      isSuggesting:    false,
-      /** The suggestion currently displayed, or null. @type {object|null} */
-      currentSuggestion: null,
+      /**
+       * The live offers during the G-key grab and which is selected (ADR-041
+       * Phase 3 → ADR-183) — null = none showing. Tab steps it.
+       * @type {import('../../service/OfferChoice.js').Choice|null}
+       */
+      offerChoice:     null,
       /**
        * What this gesture showed about the moved Solid's partners (ADR-182) —
        * read by the offer ranking. Exists from a gesture's start to its
@@ -161,8 +164,26 @@ export class GrabOperationHandler {
   get stackMode()      { return this.state.stackMode }
   get pivotSelectMode(){ return this.state.pivotSelectMode }
   get hoveredPivotIdx(){ return this.state.hoveredPivotIdx }
-  get isSuggesting()   { return this.state.isSuggesting }
-  get currentSuggestion() { return this.state.currentSuggestion }
+  get isSuggesting()   { return this.state.offerChoice !== null }
+  get currentSuggestion() { return selectedOffer(this.state.offerChoice) }
+
+  /**
+   * The selected live offer, if it can be taken now — null with nobody speaking
+   * for a relation (ADR-183 D3: Enter then just confirms the move, and the
+   * banner asks who speaks).
+   * @returns {object|null}
+   */
+  takeableOffer() {
+    const t = takeOffer(this.state.offerChoice, this._ctrl._arrangementCtrl?.speaker ?? null)
+    return t.ok ? t.offer : null
+  }
+
+  /** Tab during the grab: the next live offer (Shift+Tab: the previous). */
+  stepOffer(step) {
+    if (!this.state.offerChoice) return
+    this.state.offerChoice = stepOffer(this.state.offerChoice, step)
+    this._ctrl._quickDragCtx.showDragSuggestion(this.state.offerChoice)
+  }
 
   /**
    * Cycles the Ctrl-snap grid size through GRID_SIZES (Ctrl+Wheel during grab).
@@ -189,7 +210,7 @@ export class GrabOperationHandler {
    */
   start() {
     const { _ctrl: ctrl } = this
-    ctrl._uiView.dismissSemanticSuggestion()
+    ctrl._offerBanner?.close()
     if (!ctrl._objSelected) return
     // SpatialLink has no geometry — cannot be grabbed (ADR-030)
     if (ctrl._activeObj instanceof SpatialLink) {
@@ -272,8 +293,7 @@ export class GrabOperationHandler {
     s.lastDelta.set(0, 0, 0)
     s.pivotLabel       = 'Centroid'
     s.autoSnap         = false
-    s.isSuggesting     = false
-    s.currentSuggestion = null
+    s.offerChoice      = null
     this._snapFxPrev   = { geometry: null, stack: null } // fresh gesture — no engagement carried over
 
     // Drag plane follows the DECLARED PLACEMENT, not the entity's class
@@ -350,17 +370,18 @@ export class GrabOperationHandler {
     if (!ctrl._opState.is(S_GRAB_ACTIVE)) return
     const s = this.state
     if (s.pivotSelectMode) { this.cancelPivotSelect(); return }
-    // Clear live suggestion ghost before final state is committed (Drag Suggestion Lifecycle).
-    if (s.isSuggesting) {
-      s.isSuggesting      = false
-      s.currentSuggestion = null
-      ctrl._quickDragCtx.hideDragSuggestion()
-    }
     // Clear approach warmth on all Solids.
     for (const obj of ctrl._scene.objects.values()) {
       if (obj instanceof Solid) obj.meshView?.setApproachWarmth(0)
     }
     this.apply()
+    // Clear the live offer AFTER the last apply — apply runs the inference, and
+    // clearing before it re-showed the tooltip, which then outlived the grab
+    // (found by the ADR-183 e2e; Drag Suggestion Lifecycle).
+    if (s.offerChoice) {
+      s.offerChoice = null
+      ctrl._quickDragCtx.hideDragSuggestion()
+    }
 
     // ADR-032 §6: after grab on mounted Annotated* entities, sync local positions
     // so _updateMountedAnnotations uses the new world positions going forward.
@@ -453,9 +474,8 @@ export class GrabOperationHandler {
     if (!ctrl._opState.is(S_GRAB_ACTIVE)) return
     const s = this.state
     if (s.pivotSelectMode) { s.pivotSelectMode = false }
-    if (s.isSuggesting) {
-      s.isSuggesting      = false
-      s.currentSuggestion = null
+    if (s.offerChoice) {
+      s.offerChoice = null
       ctrl._quickDragCtx.hideDragSuggestion()
     }
     this.endMoveEvidence()
@@ -588,23 +608,12 @@ export class GrabOperationHandler {
 
     // Live inference preview during G-key grab (ADR-041 Phase 3 — mirrors QuickDragState sub-state).
     if (ctrl._selectedIds.size === 1) {
-      const ctx        = ctrl._quickDragCtx
-      const suggestion = ctx.runInference()
-      const key        = suggestion?.key ?? null
-      const prevKey    = s.currentSuggestion?.key ?? null
-      if (suggestion) {
-        if (!s.isSuggesting || key !== prevKey) {
-          s.isSuggesting      = true
-          s.currentSuggestion = suggestion
-          ctx.showDragSuggestion(suggestion)
-        } else {
-          ctx.updateDragSuggestion(suggestion)
-        }
-      } else if (s.isSuggesting) {
-        s.isSuggesting      = false
-        s.currentSuggestion = null
-        ctx.hideDragSuggestion()
-      }
+      const ctx = ctrl._quickDragCtx
+      const { choice, change } = followOffers(s.offerChoice, ctx.runInference())
+      s.offerChoice = choice
+      if (change === 'show')   ctx.showDragSuggestion(choice)
+      if (change === 'update') ctx.updateDragSuggestion(choice)
+      if (change === 'hide')   ctx.hideDragSuggestion()
     }
 
     // Approach gradient: warm wireframe of nearby Solids before the snap threshold is reached.

@@ -1007,6 +1007,7 @@ export class ContextController {
 
   /**
    * Execute a doc-edit, then record it (post-hoc — CODE_CONTRACTS push vs execute).
+   * Resolves `true` once recorded, `false` when it failed (and said so).
    * With `supersede`, the record takes that entry's place on the stack instead of
    * landing on top of it; if it is no longer on top, `unfolded()` is pushed — a
    * record of this edit alone, so undo never reaches past a step that came between.
@@ -1018,10 +1019,12 @@ export class ContextController {
         const folded = supersede && ctrl._commandStack.supersedeTop(supersede, cmd)
         if (!folded) ctrl._commandStack.push(supersede && unfolded ? unfolded() : cmd)
         ctrl._refreshUndoRedoState()
+        return true
       })
       .catch(err => {
         ctrl._uiView.showToast(`${failMsg}: ${err.message}`, { type: 'error' })
         console.error('[ContextController]', err)
+        return false
       })
   }
 

@@ -87,7 +87,7 @@ export function evidenceRank(kind) {
  * and stay dependency-free).
  *
  * @typedef {{kind: 'arrangement', key: string, subjectId: string, partnerId: string,
- *            subjectRef: string, partnerRef: string, by: string,
+ *            subjectRef: string, partnerRef: string, by: string|null,
  *            side: {of: string, contact: 'touching', toward?: string}, cell: string, label: string,
  *            because: 'snap'|'stack'|'new-contact'|'kept-contact'}} ArrangementSuggestion
  * @typedef {{kind: 'link', key: string, sourceId: string, targetId: string, jointType: null,
@@ -172,7 +172,7 @@ function evidenceFor(partnerId, evidence) {
  * @param {{
  *   existingPairs: Set<string>,          "sourceId|targetId" of existing SpatialLinks
  *   refOf: (sceneId: string) => string|null,  the document ref of a scene object (null = not in the document)
- *   speaker: string|null,                who is speaking (an actor ref) — null offers no arrangement
+ *   speaker: string|null,                who is speaking (an actor ref) — null offers with `by: null` (ADR-183 D3)
  *   claimedPairs: Set<string>,           "subjectRef|ofRef" the speaker already claims (either order is checked)
  *   evidence: MoveEvidence,              what the gesture collected — required: an offer is about a move
  * }} ctx
@@ -184,7 +184,9 @@ export function inferSuggestions(moved, sceneObjects, { existingPairs, refOf, sp
     throw new TypeError('inferSuggestions: evidence.touchingAtStart must be the Set taken when the gesture started')
   }
   if (!(moved instanceof Solid)) return []
-  const movedRef = speaker ? refOf(moved.id) : null
+  // No speaker still offers (ADR-183 D3): the offer is what the move showed; who
+  // claims it is asked when it is taken, not guessed here (`by: null`).
+  const movedRef = refOf(moved.id)
   const mBody = movedRef ? bodyOfSolid(moved) : null
   /** @type {ArrangementSuggestion[]} */
   const arrangements = []

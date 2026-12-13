@@ -451,7 +451,7 @@ export function speakerPanel(doc, speaker, lost) {
   let note = null
   if (choices.length === 0) note = 'The document has no actors — add one to claim relations.'
   else if (lost) note = `"${lost}" is no longer an actor of the document — choose who is speaking.`
-  else if (!speaker) note = 'Nobody is speaking — moving a thing offers no relation until you choose who claims it.'
+  else if (!speaker) note = 'Nobody is speaking — a move still offers its relations, and asks who claims one when you take it.'
   return { current: speaker, choices, note }
 }
 

@@ -132,12 +132,15 @@ export const useUIStore = create((set, get) => ({
   // { x, y, options: [{jointType, semanticType, label}], onSelect } | null
   linkTypePicker: null,
 
-  // ── Semantic Suggestion (post-drag ADR-041) ────────────────────────────────
-  // { suggestion: {sourceId,targetId,semanticType,label,sourceName,targetName}, onAccept } | null
-  semanticSuggestion: null,
+  // ── Offer banner (post-drop — ADR-041, ADR-183) ────────────────────────────
+  // Sole writer: OfferBannerController. 0..1.
+  // { offers: [{key,kind,label,sourceName,targetName,because}], selected, phase: 'ready'|'needs-speaker',
+  //   speaker, speakerChoices: [{ref,label}], onPick, onTake, onDismiss, onChooseSpeaker } | null
+  offerBanner: null,
 
   // ── Drag Suggestion Tooltip (during drag, non-interactive) ────────────────
-  // { suggestion: {semanticType, label, sourceName, targetName} } | null
+  // { suggestion, index, count, needsSpeaker } | null — index/count: which of the
+  // gesture's offers is selected (Tab steps — ADR-183)
   dragTooltip: null,
 
   // ── Import Progress ────────────────────────────────────────────────────────
@@ -478,8 +481,8 @@ export const useUIStore = create((set, get) => ({
     showLinkTypePicker:  (cfg) => set({ linkTypePicker: cfg }),
     hideLinkTypePicker:  ()    => set({ linkTypePicker: null }),
 
-    showSemanticSuggestion:   (cfg) => set({ semanticSuggestion: cfg }),
-    dismissSemanticSuggestion: ()   => set({ semanticSuggestion: null }),
+    showOfferBanner: (model) => set({ offerBanner: model }),
+    hideOfferBanner: ()      => set({ offerBanner: null }),
 
     showDragTooltip:   (cfg) => set({ dragTooltip: cfg }),
     hideDragTooltip:   ()    => set({ dragTooltip: null }),

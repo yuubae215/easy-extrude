@@ -1,5 +1,6 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
+import { COLOR } from '../../theme/tokens.js'
 
 const COLOR_MAP = {
   contains: '#8B5CF6',
@@ -26,8 +27,8 @@ export function DragSuggestionTooltip() {
 
   if (!dragTooltip) return null
 
-  const { suggestion } = dragTooltip
-  const color  = getColor(suggestion.semanticType)
+  const { suggestion, index = 0, count = 1, needsSpeaker = false } = dragTooltip
+  const color  = suggestion.kind === 'arrangement' ? COLOR.infoTone : getColor(suggestion.semanticType)
   const bottom = isMobile() ? '120px' : '88px'
 
   return (
@@ -58,6 +59,11 @@ export function DragSuggestionTooltip() {
         flexShrink: 0,
       }} />
       <span>{suggestion.label}</span>
+      {count > 1 && (
+        <span data-testid="drag-offer-count" style={{ color: COLOR.textSecondary }}>
+          {index + 1}/{count} <kbd style={{ background: COLOR.surfaceRaised, padding: '1px 5px', borderRadius: '4px', fontSize: '10px', fontFamily: 'monospace' }}>Tab</kbd>
+        </span>
+      )}
       <kbd style={{
         background: '#334155',
         padding: '2px 6px',
@@ -65,7 +71,11 @@ export function DragSuggestionTooltip() {
         fontSize: '11px',
         fontFamily: 'monospace',
       }}>↵</kbd>
-      <span style={{ color: '#94a3b8' }}>{suggestion.kind === 'arrangement' ? `to claim as ${suggestion.by}` : 'to link'}</span>
+      <span style={{ color: '#94a3b8' }}>
+        {suggestion.kind !== 'arrangement' ? 'to link'
+          : needsSpeaker ? '— who is speaking? (choose after the drop)'
+          : `to claim as ${suggestion.by}`}
+      </span>
     </div>
   )
 }

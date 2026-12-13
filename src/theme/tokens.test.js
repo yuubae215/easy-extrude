@@ -432,7 +432,9 @@ const DECLARED_VOCABULARIES = {
 // 2026-11-15: 686 → 682. ADR-172 D5 retired the per-candidate stage chips in the
 // grasp panel (the five booleans were always true) — four hex literals went with them;
 // distinct 187 → 183 (#1f3a1f / #3a1f1f / #357035 / #703535 had no other user).
-const UNDECLARED_OCCURRENCE_BASELINE = 682
+// 2026-12-13: 682 → 674. ADR-183 rewrote the offer banner on chrome tokens — its
+// eight-entry link-type colour table (only `contains` is ever offered) went with it.
+const UNDECLARED_OCCURRENCE_BASELINE = 674
 const UNDECLARED_DISTINCT_BASELINE   = 183
 
 const HEX_LITERAL = /#[0-9a-fA-F]{6}\b|\b0x[0-9a-fA-F]{6}\b/g

@@ -113,7 +113,7 @@ test('関係の宣言が画面に出る — 不一致は何も選ばなくても
   expect(errors).toEqual([])
 })
 
-test('動かした物の関係は、話している人の名前でだけ差し出され、受けると文書に主張として入る (ADR-168 S2-1)', async ({ page }) => {
+test('動かした物の関係は、話している人がいなくても差し出され、帯で話し手を選んで受けると文書に主張として入る (ADR-168 S2-1 → ADR-183 D3)', async ({ page }) => {
   const errors = await boot(page)
   await importDoc(page)
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
@@ -132,15 +132,22 @@ test('動かした物の関係は、話している人の名前でだけ差し�
     await page.keyboard.press('Enter')
   }
 
-  // Nobody speaking: a drop offers no relation (a claim needs a claimant — D5).
+  // Nobody speaking: the drop still offers "resting on" — but asks who speaks
+  // first, and Enter does not take it (a claim needs a claimant — ADR-168 D5,
+  // none is guessed — ADR-183 D3).
   await grabAndDrop()
-  await page.waitForTimeout(300)
-  await expect(page.getByRole('button', { name: /^Claim as/ })).toHaveCount(0)
+  const banner = page.getByTestId('offer-banner')
+  await expect(banner).toHaveAttribute('data-phase', 'needs-speaker')
+  await expect(page.getByTestId('offer-take')).toBeDisabled()
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(200)
+  await expect(banner).toBeVisible()
+  expect((await snap(page)).model.rows.some(r => r.subject === 'output_tray' && r.by)).toBe(false)
 
-  // Ann speaks: the same drop offers "resting on" in her name.
-  await speaker.selectOption('ann')
+  // Choosing in the banner makes Ann the session's speaker (ADR-183 D3).
+  await page.getByTestId('offer-speaker').selectOption('ann')
   await expect.poll(async () => (await snap(page)).speaker).toBe('ann')
-  await grabAndDrop()
+  await expect(speaker).toHaveValue('ann')
   const claim = page.getByRole('button', { name: 'Claim as ann' })
   await expect(claim).toBeVisible()
   // The offer's own words (the Relations section also lists the template's
@@ -358,6 +365,115 @@ test('掴んだときから接していた相手は「前から接している�
   await expect.poll(() => page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion ?? null))
     .toMatchObject({ partnerRef: 'worktable', because: 'kept-contact' })
   await page.keyboard.press('Escape')
+
+  expect(errors).toEqual([])
+})
+
+// ── Issue #477 S2 / ADR-183 — choosing among the offers, and closing them ─────
+
+test('落とした後の帯で 2 番目を選んで受けられ、undo 1 回で移動ごと戻る。掴んでいる間は Tab で選び直せる (ADR-183)', async ({ page }) => {
+  const errors = await boot(page)
+  await importDoc(page)
+  await selectTrayAsAnn(page, 'ben')
+  const before = await trayFootprint(page)
+  const tooltip = () => page.evaluate(() => window.__ui.getState().dragTooltip ?? null)
+  const bannerOf = () => page.evaluate(() => {
+    const b = window.__ui.getState().offerBanner
+    return b ? { partners: b.offers.map(o => o.targetName), selected: b.selected, phase: b.phase } : null
+  })
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  await page.keyboard.press('y')
+  for (const k of '150') await page.keyboard.press(k)
+  // Two offers while moving: the bin it just met (first), the bench it stayed on.
+  await expect.poll(tooltip).toMatchObject({ index: 0, count: 2, suggestion: { partnerRef: 'part_bin' } })
+  await expect(page.getByTestId('drag-offer-count')).toHaveText(/1\/2/)
+  await page.keyboard.press('Tab')
+  await expect.poll(tooltip).toMatchObject({ index: 1, suggestion: { partnerRef: 'worktable' } })
+  await page.keyboard.press('Tab')
+  await expect.poll(tooltip).toMatchObject({ index: 0, suggestion: { partnerRef: 'part_bin' } })
+
+  // Drop with a click, not Enter (Enter would take the selected offer): the banner opens.
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect.poll(bannerOf).toMatchObject({ selected: 0, phase: 'ready' })
+  const shown = (await bannerOf()).partners
+  expect(shown).toHaveLength(2)
+  await expect(page.getByTestId('offer-banner')).toContainText('moved into contact')
+  await expect(page.getByTestId('offer-banner')).toContainText('kept in contact')
+
+  // 2 picks the second; ← twice comes back round to it.
+  await page.keyboard.press('2')
+  await expect.poll(async () => (await bannerOf())?.selected).toBe(1)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(async () => (await bannerOf())?.selected).toBe(1)
+  await expect(page.getByTestId('offer-chip-2')).toHaveAttribute('aria-pressed', 'true')
+  const moved = await trayFootprint(page)
+  await page.keyboard.press('Enter')
+
+  // The second offer — the bench — is claimed in Ben's name, and said back.
+  const benRow = async () => (await snap(page)).model.rows.find(r => r.by === 'ben' && r.subject === 'output_tray')
+  await expect.poll(async () => Boolean(await benRow())).toBe(true)
+  expect((await benRow()).sides[0].of).toBe('worktable')
+  await expect(page.getByText(/Claimed: .* \(ben\)/)).toBeVisible()
+  expect(await bannerOf()).toBeNull()
+  const kept = await trayFootprint(page)
+  expect(kept.y).toBeCloseTo(moved.y, 3)
+
+  // One undo takes back the claim and the move together (Issue #477 決定 Q6).
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => Boolean(await benRow())).toBe(false)
+  const undone = await trayFootprint(page)
+  expect(undone.y).toBeCloseTo(before.y, 3)
+
+  expect(errors).toEqual([])
+})
+
+test('Esc で閉じた提案は、同じ場所に置き直しても出ず、離してから付け直すとまた出る (ADR-183 D5)', async ({ page }) => {
+  const errors = await boot(page)
+  await importDoc(page)
+  await selectTrayAsAnn(page, 'ben')
+  const tooltip = () => page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion ?? null)
+  const banner = () => page.evaluate(() => window.__ui.getState().offerBanner?.offers.map(o => o.key) ?? null)
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  const drop = async () => { await page.mouse.down(); await page.mouse.up() }
+  const slide = async (axis, by) => {
+    await page.keyboard.press('g')
+    await page.keyboard.press(axis)
+    for (const k of by) await page.keyboard.press(k)
+  }
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+
+  // Meet the bin; close what is offered with Esc.
+  await slide('y', '150')
+  await expect.poll(tooltip).toMatchObject({ partnerRef: 'part_bin' })
+  await drop()
+  await expect.poll(async () => (await banner())?.length).toBe(2)
+  await page.keyboard.press('Escape')
+  await expect.poll(banner).toBeNull()
+
+  // A small slide keeps both contacts: nothing is offered again.
+  await slide('x', '-10')
+  await page.waitForTimeout(200)
+  expect(await tooltip()).toBeNull()
+  await drop()
+  await page.waitForTimeout(300)
+  expect(await banner()).toBeNull()
+
+  // Apart from the bin (still on the bench), then back: the bin is offered
+  // again — the bench, never left, stays closed.
+  await slide('y', '-150')
+  await page.waitForTimeout(200)
+  expect(await tooltip()).toBeNull()
+  await drop()
+  await slide('y', '150')
+  await expect.poll(tooltip).toMatchObject({ partnerRef: 'part_bin', because: 'new-contact' })
+  await drop()
+  await expect.poll(banner).toEqual([expect.stringMatching(/^arrangement\|/)])
 
   expect(errors).toEqual([])
 })

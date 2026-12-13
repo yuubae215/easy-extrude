@@ -14,6 +14,9 @@
  *       else the scene's (`unclaimedRelationsChanged`) — listed with what may
  *       claim them; claiming goes through `ContextController.claimUnclaimed`.
  *
+ *   the offers the person closed (ADR-183 D5) — `dismissals`, session-only like
+ *       the speaker: who sits here said "no" to these, the document did not.
+ *
  *   → the Relations section's model (`context.arrangements` — sole writer)
  *   → the 3D picture (`ArrangementStatusView` — sole owner)
  *   → the declared supports by scene id (`supports()` — ADR-168 S3), and a
@@ -29,6 +32,7 @@
  */
 import { arrangementPanel, arrangementPicture, speakerPanel, unclaimedPanel } from '../view/ArrangementStatusMath.js'
 import { supportsOf } from '../domain/support.js'
+import { DismissalMemory } from '../service/OfferChoice.js'
 
 export class ArrangementController {
   /**
@@ -58,6 +62,8 @@ export class ArrangementController {
     this._speaker = null
     /** @type {string|null} a speaker the document dropped, named once in the panel */
     this._lostSpeaker = null
+    /** The relation offers closed with Esc / × (ADR-183 D5) — 0..N, not saved. */
+    this._dismissed = new DismissalMemory()
     ctxService.on('contextLoaded',  () => this.refresh())
     ctxService.on('contextChanged', () => this.refresh())
     scene?.on('unclaimedRelationsChanged', () => {
@@ -95,6 +101,14 @@ export class ArrangementController {
     this._speaker = ref
     this._lostSpeaker = null
     this._render()
+  }
+
+  /** The closed offers (ADR-183 D5). Read and released by the offer path. */
+  get dismissals() { return this._dismissed }
+
+  /** Who may speak — the document's actors, as the speaker picker lists them. */
+  speakerChoices() {
+    return speakerPanel(this._doc(), this._speaker, null)?.choices ?? []
   }
 
   /**

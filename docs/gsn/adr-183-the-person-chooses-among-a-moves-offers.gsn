@@ -1,0 +1,215 @@
+GOALS adr183_the_person_chooses_among_a_moves_offers
+
+goal ThePersonChoosesAmongTheOffers
+uuid e8b2b4ad-8af3-4778-bd62-dd41e9a880f9
+summary "ADR-183 は p_operate を上げる: 移動が示した関係を、人が並びの中から選んで受けられ、受けるまで提案が待ち、受けたら何を主張したかが見え、断った提案は離すまで戻らない"
+state UnderReview
+labels schema-adr, adr-183, term-p-operate, change-manipulation
+artifacts
+- "docs/adr/ADR-183-the-person-chooses-among-a-moves-offers.md"
+
+    context NowOnlyTheFirstOfferIsShown
+    uuid 540a5e2d-4683-4315-875c-8c872572c5db
+    summary "現状: 画面は先頭の 1 件だけを見せ、帯は 6 秒で消え、話している人を選んでいなければ関係は何も出ない"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 8bd600b3-481c-4d24-bae4-323b8c9c0f88
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 01fe0931-6b55-4124-8025-c66a24e2f5cc
+        summary "結論まで安く速く着く: 純粋な選択の模型と帯の書き手 1 つで、契約と core/ を変えない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid d9a7f962-4193-4f24-aa3c-7e7265888908
+            summary "段ごとに論じる"
+
+                goal StageS2
+                uuid 62b340d6-7de2-455c-af6a-c02e1f3f62e7
+                summary "段 S2 で、人が 2 番目の提案を選んで受けられ、話し手が居なくても帯で選んで受けられ、閉じた提案が離すまで戻らないことが分かる"
+                labels stage-s2
+
+                    context CostS2
+                    uuid 6eaaeb7f-7586-40fc-a3a4-7e3206c21454
+                    summary "工数: 見積 1 commit (選択の模型 + 帯の書き手 + 吹き出しの Tab + 受けた後の表示 + ADR・台帳・状態機械・キー表) / 実績 2026-12-13 の 1 commit"
+
+                    solution EvidenceS2
+                    uuid fab92b4c-701f-4632-b9b3-8295059e53e5
+                    summary "node --test OfferChoice 13・OfferBannerController 8・ClaimFaceMath 3 が緑。e2e arrangement-status 9 が緑: 2 で 2 番目を受けて undo 1 回で移動ごと戻る / ← 2 回 / Tab / 話し手なしで Enter が受けず帯で選ぶ / Esc の後は置き直しても出ず、離して付け直すと出る"
+                    artifacts
+                    - "src/service/OfferChoice.test.js"
+                    - "src/controller/OfferBannerController.test.js"
+                    - "src/view/ClaimFaceMath.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 8b315b36-8e22-4ef7-9724-278b87fe8ddf
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 508e5687-8e81-4040-82d4-393c71b6c2cd
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid b4b73087-dd4c-401e-a82e-9981842d48ec
+                summary "最大 3 件を並べ、選ばれた 1 件を受ける。選択は人が選ぶまで並びに追従し、選んだら保つ。全部受けるは置かない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid b2b299ef-87ca-423c-912a-026f02b19e82
+                    summary "一般形: 単一選択のリスト (選択は 1 つ、既定は先頭、明示の選択は固定)"
+
+                    justification D1Rejected
+                    uuid dbe2739d-ab2c-483e-80db-9f34ebe84bf7
+                    summary "却下: 全部まとめて受ける — 人が読んでいない主張を人の名前で書く (ADR-041 制約 5)"
+
+                    solution D1Evidence
+                    uuid d151dcd9-6868-4299-8036-caa360702453
+                    summary "上限 3・番号・回る移動・追従と保持 (pinned) を OfferChoice.test.js が、2 で 2 番目を受け ← 2 回で戻り Tab で選び直せることを e2e が問う"
+                    artifacts
+                    - "src/service/OfferChoice.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+                goal D2Decision
+                uuid f1dc81bd-dc78-4ba5-8637-702f00e8f7da
+                summary "帯は時間で消えず、人の操作 (Esc・掴む・モード・選択・undo) で閉じる。移動の記録では閉じない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid f8f81ca8-7e86-4c6e-9335-85cbf3ee2a66
+                    summary "一般形: モードレスの通知 (人の次の操作が閉じる)"
+
+                    justification D2Rejected
+                    uuid 7dc716a4-cdab-4c71-b0bf-5dbc24473854
+                    summary "却下: 時間で消す — 読む速さを人に課し、その秒数は誰も決めていない"
+
+                    solution D2Evidence
+                    uuid 06ee9da4-780d-4996-afd2-71b9961988ba
+                    summary "帯のキーと閉じ方を OfferBannerController.test.js が、undo 1 回で帯の主張と移動が戻ることを e2e が問う"
+                    artifacts
+                    - "src/controller/OfferBannerController.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+                goal D3Decision
+                uuid 635d4501-ec21-451d-b813-5511ce3f9cec
+                summary "話し手が居なくても差し出し、受けるときに問う。帯で選んだ人がその場の話し手になる。既定の話し手は置かない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 30fc1688-92b0-41b7-ab33-5ed1690dc24e
+                    summary "一般形: 遅延束縛 (主体は使う時点で決める)"
+
+                    justification D3Rejected
+                    uuid 7f6ed758-802b-4c0b-9f88-2b76215f3b69
+                    summary "却下: 既定の話し手で埋める — 誰も言っていないことを誰かの名前で書く"
+
+                    solution D3Evidence
+                    uuid 4f8ec4ba-37ee-407c-8cba-a612c9acd6dd
+                    summary "by:null の提案を SemanticInferencer.test.js が、needs-speaker で Enter が受けず帯で選ぶと受けられることを OfferChoice・OfferBannerController の単体と e2e が問う"
+                    artifacts
+                    - "src/service/SemanticInferencer.test.js"
+                    - "src/controller/OfferBannerController.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+                goal D4Decision
+                uuid b55a0736-192d-4866-bc82-f110e5ec6ff4
+                summary "受けたら言葉 (トースト) と面 (Tier F の灯り) で何を主張したかを見せる。接触だけは言葉だけ"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 6c72f29d-19f0-46a8-a24f-d186a22805e4
+                    summary "一般形: 操作の結果の確認 (書いたことを、書いた場所で見せる)"
+
+                    justification D4Rejected
+                    uuid 2c64bd15-7ae7-45a0-bd20-e9d9ea676ddc
+                    summary "却下: 何も見せない — 帯が閉じるだけでは受けたのか閉じたのか見分けられない"
+
+                    solution D4Evidence
+                    uuid 9340c993-05a6-425e-9115-5ce1a8224d5f
+                    summary "灯りの曲線 (300ms 以内に灯り、単調に消え、reduced は静止) を ClaimFaceMath.test.js が、トーストを e2e が問う"
+                    artifacts
+                    - "src/view/ClaimFaceMath.test.js"
+                    - "e2e/arrangement-status.spec.js"
+                    - "docs/motion/inventory.md"
+
+                goal D5Decision
+                uuid 88741d8f-7d22-447e-a5a3-ac1887a2827c
+                summary "閉じた提案を (主語, 相手, セル) で会話の間だけ覚え、二つが離れたら忘れる"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 6e5634a6-9fff-4b3f-bcb0-f0dcbc296348
+                    summary "一般形: 失効つきのキャッシュ (鍵と、無効にする事象)"
+
+                    justification D5Rejected
+                    uuid 9d18c6c9-0193-46e9-a8af-b5b7aaea5aed
+                    summary "却下: 覚えっぱなし — 離して付け直したときの新しい事実も黙らせる"
+
+                    solution D5Evidence
+                    uuid 349afd26-ab95-4b01-9189-8b4b6155ac3f
+                    summary "同一性と解放を OfferChoice.test.js が、同一性の書き手が 1 つであることを IdentityContainment.test.js が、置き直しでは出ず離して付け直すと出ることを e2e が問う"
+                    artifacts
+                    - "src/service/OfferChoice.test.js"
+                    - "src/IdentityContainment.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+                goal D6Decision
+                uuid d46a78a0-6283-4176-b77a-e838b460cc45
+                summary "各候補は証拠を言葉で添える。語の表は 1 か所で、表に無い種類は throw"
+                labels decision-D6
+
+                    context D6Form
+                    uuid d37a0153-c039-4242-b848-218d0d5340af
+                    summary "一般形: 列挙と表示名の全域写像"
+
+                    justification D6Rejected
+                    uuid affef1b2-b4ce-4ea3-ac7b-c8125db44b12
+                    summary "却下: 証拠の種類名をそのまま見せる — 内部の語を画面に出す"
+
+                    solution D6Evidence
+                    uuid a6f4d217-ffa1-4bd3-ac92-b795b67d8163
+                    summary "4 種類すべてに語があり未知の種類で throw することを OfferChoice.test.js が問う"
+                    artifacts
+                    - "src/service/OfferChoice.test.js"
+
+                goal D7Decision
+                uuid baa46e7a-32d7-4c0e-8cdd-6bd0a2e59653
+                summary "選択の模型は純粋な OfferChoice の 1 つで吹き出しと帯が共有し、帯の書き手は OfferBannerController の 1 つ"
+                labels decision-D7
+
+                    context D7Form
+                    uuid c10ed866-2e7a-44a6-8ff0-6e5431f39d09
+                    summary "一般形: 単一の状態源と、そこから導出される表示"
+
+                    justification D7Rejected
+                    uuid 320b3d47-1e5e-4ab0-81db-326ecddef79c
+                    summary "却下: 吹き出しと帯がそれぞれ選択を持つ — 掴んでいる間と落とした後で選択の規則が分かれる"
+
+                    solution D7Evidence
+                    uuid e82c8b37-1faf-44d2-bdfd-c78281439f52
+                    summary "段階が選択と話し手から導かれることを OfferChoice.test.js が問い、帯の状態機械を STATE_TRANSITIONS の節が持つ"
+                    artifacts
+                    - "src/service/OfferChoice.test.js"
+                    - "docs/STATE_TRANSITIONS.md"
+
+        goal TheTradeoffsAreNamed
+        uuid 86d6cfa3-d4ac-454d-b9f2-3a997c4355f3
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid beb306e8-a5a8-47a5-ba44-07dc882d165e
+            summary "残しと崩れごとに論じる"
+
+                goal NoSpeakerIsGuessed
+                uuid c383d217-8573-492c-8cf0-d2d5e7043425
+                summary "話し手が居なければ受けるたびに問う手間を受け入れ、既定の話し手で埋めない (S2 の俯瞰 Q2・Q3、当事者 2026-12-13)"
+                labels owner-decision
+
+                    solution NoSpeakerIsGuessedIsRecorded
+                    uuid 0ce4a13e-1ce7-4eab-a3ff-464c248fd752
+                    summary "ADR-183 の Deciders 欄が当事者の返事を記録し、D3 が手間の側を書く"
+                    artifacts
+                    - "docs/adr/ADR-183-the-person-chooses-among-a-moves-offers.md"
