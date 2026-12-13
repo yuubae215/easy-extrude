@@ -316,22 +316,22 @@ Hover text: `Endpoint 1 — Drag to reposition`
 | Field | Content |
 |-------|---------|
 | Axis | X / Y / Z / Free |
-| Snap | Off / Geometry |
-| Stack | On (default) / Off |
+| Snap | Off / Geometry / Face (`Snap: +x face of <partner>` — ADR-185: a hand-driven move that approaches a partner's side face within 12 px, capped at 50 mm, is laid flat on it) |
+| Stack | On (default) / Off — the same switch turns the face snap off (ADR-185 D1) |
 | Delta | Δx, Δy, Δz (current displacement) |
 
 #### [E] Status Bar
 ```
-X/Y/Z = Axis lock   V = Pivot select   Ctrl = Snap   S = Free place (stack off)   Enter = Confirm
+X/Y/Z = Axis lock   V = Pivot select   Ctrl = Snap   S = Free place (assists off)   Enter = Confirm
 ```
-Stack-off shows `Free (S: stack)`; dragging below grade fires a one-shot warning
+Assists-off shows `Free (S: assist)` (stack assist and face snap — ADR-185 D1); dragging below grade fires a one-shot warning
 toast (never a clamp — footings/piles stay possible, ADR-071).
 
 #### [F] Mobile Toolbar
 | Slot | Button | State |
 |------|--------|-------|
 | 1 | ✓ Confirm | enabled |
-| 2 | Stack | enabled |
+| 2 | Assist / Free (stack assist + face snap — ADR-185 D1) | enabled |
 | 3 | ✕ Cancel | enabled |
 
 ---

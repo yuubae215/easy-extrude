@@ -163,10 +163,10 @@ artifacts
 
                     solution D6Evidence
                     uuid ba2540db-332b-4439-b03c-885c4ea17a72
-                    summary "並びのテストが snap をスタックより先に置く。出どころの無いことは DEF-092 が満期つきで持つ"
+                    summary "並びのテストが snap をスタックより先に置く。出どころは ADR-185 の面合わせスナップで、DEF-092 は満期で閉じた (e2e arrangement-status が、横の面に寄せると先頭が snap の接触になることを問う)"
                     artifacts
                     - "src/service/SemanticInferencer.test.js"
-                    - "docs/DEFERRAL_LEDGER.md"
+                    - "e2e/arrangement-status.spec.js"
 
                 goal D7Decision
                 uuid 20a5b402-bc4b-47fd-bd59-ed83ba2371c0
@@ -196,13 +196,15 @@ artifacts
             uuid 8a9890b3-35a6-40c7-9b80-120bff8d21be
             summary "残しと崩れごとに論じる"
 
-                goal SnapEvidenceHasNoSourceYet
-                uuid b781f29d-f52f-4ce2-bbbc-575db15ad021
-                summary "スナップの証拠はどのジェスチャも出さず、S4 の面合わせスナップまで並びの表の上にだけ在る"
-                labels def-092
+                goal SnapEvidenceWaitedForItsSource
+                uuid 4fdf849b-1ad1-44ce-a931-ae8e5a83c5bb
+                summary "S1 ではスナップの証拠を語と並びにだけ置き、出どころを S4 まで待った (S1 の俯瞰 Q1、当事者 2026-12-13)。ADR-185 で繋がった"
+                labels owner-decision
 
-                    solution SnapEvidenceDeferralIsRegistered
-                    uuid 75b95316-2eb0-4930-8571-9eab56de2000
-                    summary "DEFERRAL_LEDGER の DEF-092 (満期は beginMoveEvidence が snappedTarget を読むようになったとき)"
+                    solution SnapEvidenceWaitedForItsSourceIsRecorded
+                    uuid 188bb0df-87e0-4078-9b32-f968e610d028
+                    summary "ADR-182 の Deciders 欄と D6 の追記、ADR-185 の Retires 欄 (DEF-092)"
                     artifacts
-                    - "docs/DEFERRAL_LEDGER.md"
+                    - "docs/adr/ADR-182-a-relation-offer-is-ranked-by-what-the-move-showed.md"
+                    - "docs/adr/ADR-185-a-move-that-approaches-a-side-face-is-laid-flat-on-it.md"
+

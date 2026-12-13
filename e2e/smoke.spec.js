@@ -418,7 +418,7 @@ test('grab + stack mode engages the snap and its flash wiring stays live', async
 
   // S now DISABLES the assist (ADR-071) — the escaped state is visible.
   await page.keyboard.press('s')
-  await expect(page.getByText('Free (S: stack)')).toBeVisible()
+  await expect(page.getByText('Free (S: assist)')).toBeVisible()
 
   await page.keyboard.press('Escape') // cancel — scene state untouched
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
@@ -824,7 +824,7 @@ test('S は床の無い物には何も宣言しない — 補助を切るだけ 
   await page.mouse.move(cx, cy)
   await page.keyboard.press('g')
   await page.keyboard.press('s')                       // Free = 補助を切る (床が無いので宣言はしない)
-  await expect(page.getByText('Free (S: stack)')).toBeVisible()
+  await expect(page.getByText('Free (S: assist)')).toBeVisible()
   await page.keyboard.press('z')
   await page.mouse.move(cx, cy + 400, { steps: 15 })
   await page.keyboard.press('Enter')                   // ジェスチャ終了
@@ -837,7 +837,7 @@ test('S は床の無い物には何も宣言しない — 補助を切るだけ 
   // 宣言が無いので、次のジェスチャは既定の Stack から始まる。
   await page.mouse.move(cx, cy)
   await page.keyboard.press('g')
-  await expect(page.getByText('Free (S: stack)')).toHaveCount(0)
+  await expect(page.getByText('Free (S: assist)')).toHaveCount(0)
   await page.keyboard.press('Escape')
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])

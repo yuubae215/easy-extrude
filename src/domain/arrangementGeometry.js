@@ -281,3 +281,134 @@ export function observeRelative(subject, partner, viewer) {
   if (s.y < p.y - db) out.push('right')
   return out
 }
+
+// ── Face snap (ADR-185 — Issue #477 S4) ─────────────────────────────────────
+
+/**
+ * How near a face must come for the snap to take it (ADR-185 D2 — 原則 #27): a
+ * reach on screen, capped in the world so a zoomed-out view does not pull from
+ * across the room.
+ */
+export const FACE_SNAP_REACH_PX = 12
+export const FACE_SNAP_CAP_MM = 50
+
+/**
+ * The capture distance (mm) for a view where one screen pixel spans
+ * `mmPerPixel` at the moved thing's depth.
+ * @param {number} mmPerPixel
+ * @returns {number}
+ */
+export function faceSnapCapture(mmPerPixel) {
+  if (!(mmPerPixel > 0)) return 0
+  return Math.min(FACE_SNAP_REACH_PX * mmPerPixel, FACE_SNAP_CAP_MM)
+}
+
+/** Faces the snap aligns: the partner's side faces, in its own frame (ADR-185 D3). */
+const SNAP_AXES = Object.freeze(['x', 'y'])
+
+/** cos 1° — two axes this close are parallel for the snap (ADR-185 D3). */
+const PARALLEL_COS = Math.cos(Math.PI / 180)
+
+const AXIS_UNIT = Object.freeze({
+  x: Object.freeze({ x: 1, y: 0, z: 0 }),
+  y: Object.freeze({ x: 0, y: 1, z: 0 }),
+  z: Object.freeze({ x: 0, y: 0, z: 1 }),
+})
+
+const qmul = (a, b) => ({
+  w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
+  x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+  y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+  z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+})
+
+/**
+ * Are the subject's box axes parallel to the partner's (each subject axis lies
+ * along one partner axis within 1°)? Only then do two faces lie flat on each
+ * other — a tilted box would meet the face with an edge, and sliding it does
+ * not make a face contact (ADR-185 D3).
+ */
+function axesParallel(subjectRot, partnerRot) {
+  const rel = qmul(conj(partnerRot), subjectRot)
+  for (const a of AXES) {
+    const v = rotateVec3(AXIS_UNIT[a], rel)
+    if (Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) < PARALLEL_COS) return false
+  }
+  return true
+}
+
+/**
+ * The face snap (ADR-185): the translation that puts the subject's facing side
+ * flat on the nearest partner side face within `capture` mm, or null.
+ *
+ * Read with the SAME separations `observeContact` reads (`partReadings`), so a
+ * snapped subject is `touching` on exactly the face named here — the snap and
+ * the contact cannot disagree about where the face is (§1.1). A partner is read
+ * as its outer box (`inner: null`): a container's inner walls are not snapped to
+ * (ADR-185 D3).
+ *
+ * Per partner and side axis a ∈ {x, y} of the partner's frame, a face qualifies when
+ *   - the subject's axes are parallel to the partner's,
+ *   - the other two axes overlap by more than ε (a face meets a face, not an edge),
+ *   - the subject's centre lies outside the face's plane (a thing inside a box
+ *     is not pushed out through its wall), and
+ *   - |d_a| ≤ capture, and
+ *   - the move APPROACHED it: d_a is smaller now than where the gesture started
+ *     (`from`, the subject's centre at the segment start, on the same side). A
+ *     face already within reach when the thing was grabbed is not taken — just
+ *     grabbing and letting go must not move anything (ADR-185 D2).
+ * The correction moves the subject along the partner's axis a by −d_a toward the
+ * face (signed by the side it is on). With `along` (an axis-constrained grab),
+ * only a face whose normal is that axis qualifies. Among qualifying faces the
+ * smallest |d_a| wins; equal ones go by partner id — one snap, never two (0..1).
+ *
+ * @param {Body} subject            the moved body where the request puts it
+ * @param {Iterable<{id: string, body: Body}>} partners
+ * @param {{capture: number, from: Vec3, along?: Vec3|null}} opts  `from` is required:
+ *        "approached" has no meaning without where the move began (原則 #31)
+ * @returns {{delta: Vec3, outward: Vec3, partnerId: string, face: string, gap: number}|null}
+ *          `delta` is the world correction to add to the request; `outward` the
+ *          face's world normal (from the partner toward the subject); `face` the
+ *          partner's face word (the same word `observeContact` will say).
+ */
+export function faceSnapDelta(subject, partners, { capture, from, along = null }) {
+  if (!from || ![from.x, from.y, from.z].every(Number.isFinite)) {
+    throw new TypeError('faceSnapDelta: `from` (the centre where the gesture started) is required')
+  }
+  if (!(capture > 0)) return null
+  const hasExtent = (b) => b.size.x > 0 && b.size.y > 0 && b.size.z > 0
+  if (!hasExtent(subject)) return null   // a point has no face to lay flat
+  const eps = CONTACT_TOLERANCE_MM
+  const sRot = subject.rotation ?? IDENTITY
+  let best = null
+  for (const { id, body } of partners) {
+    if (!body || !hasExtent(body)) continue
+    const pRot = body.rotation ?? IDENTITY
+    if (!axesParallel(sRot, pRot)) continue
+    const outer = { center: body.center, size: body.size, rotation: pRot, inner: null }
+    const [{ d, side, part }] = partReadings(subject, outer).parts
+    const [atStart] = partReadings({ ...subject, center: from }, outer).parts
+    const local = rotateVec3(sub(subject.center, body.center), conj(pRot))
+    for (const a of SNAP_AXES) {
+      if (!AXES.every(b => b === a || d[b] < -eps)) continue
+      if (Math.abs(local[a]) <= part.half[a]) continue
+      if (Math.abs(d[a]) > capture) continue
+      if (atStart.side[a] !== side[a] || !(d[a] < atStart.d[a])) continue   // approached, not merely near
+      const normal = rotateVec3(AXIS_UNIT[a], pRot)
+      if (along) {
+        const dot = normal.x * along.x + normal.y * along.y + normal.z * along.z
+        if (Math.abs(dot) < PARALLEL_COS) continue
+      }
+      const gap = Math.abs(d[a])
+      if (best && (gap > best.gap || (gap === best.gap && id >= best.partnerId))) continue
+      const k = side[a] === '+' ? -d[a] : d[a]
+      const out = side[a] === '+' ? 1 : -1
+      best = {
+        delta: { x: normal.x * k, y: normal.y * k, z: normal.z * k },
+        outward: { x: normal.x * out, y: normal.y * out, z: normal.z * out },
+        partnerId: id, face: `${side[a]}${a}`, gap,
+      }
+    }
+  }
+  return best
+}

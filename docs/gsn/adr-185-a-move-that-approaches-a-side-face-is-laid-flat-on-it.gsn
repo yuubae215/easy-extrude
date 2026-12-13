@@ -1,0 +1,187 @@
+GOALS adr185_a_move_that_approaches_a_side_face_is_laid_flat_on_it
+
+goal AMoveThatApproachesASideFaceIsLaidFlatOnIt
+uuid 242a95bd-5af8-4551-86f6-7597802b8cf1
+summary "ADR-185 は p_operate を上げる: 手で横の面に近づけた箱はその面に接し、提案の先頭がスナップの横の接触になる。数値や欄の位置は入れたとおり"
+state UnderReview
+labels schema-adr, adr-185, term-p-operate, change-manipulation
+artifacts
+- "docs/adr/ADR-185-a-move-that-approaches-a-side-face-is-laid-flat-on-it.md"
+
+    context NowSideContactIsOutOfReach
+    uuid bc657fa2-994c-4ec2-8056-44960755fce3
+    summary "現状: 横の面に 1mm の許容で付けるのは手では事実上できず、横の接触の提案がほとんど出ない。提案の並びの snap は出どころが無い (DEF-092)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid bee5ddd7-fe36-4cc3-9131-5d75739b060a
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 9f3e0f04-fe52-41e0-a870-fa4b833e19c1
+        summary "結論まで安く速く着く: 純粋関数 1 つと移動の入口の引数 1 つで、契約・core/・文書の形・接触の許容値を変えない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 3ef095d6-3920-425b-9c36-d986b2d44728
+            summary "段ごとに論じる"
+
+                goal StageS4
+                uuid a2f83a25-5edf-4fdf-aab2-854b61349bae
+                summary "段 S4 で、トレーを箱の横へ近づけると面に寄り、提案の先頭が snap の touching:-y になり、受けると一致と読まれ、数値で入れた移動は寄らないことが分かる"
+                labels stage-s4
+
+                    context CostS4
+                    uuid 9f405931-3bf7-4657-93e2-f29ef8cf616b
+                    summary "工数: 見積 1 commit (純粋関数 + 入口の引数 + 掴みとドラッグの配線 + 光と状態バー + ADR・木・台帳・残しを閉じる) / 実績 2026-12-13 の 1 commit"
+
+                    solution EvidenceS4
+                    uuid a47ce73a-459a-491a-bf6c-bb3c2df3e18f
+                    summary "node --test faceSnap・SnapFeedbackMath を含む全体が緑。e2e arrangement-status の S4 の 2 本が緑で、寄せを切ると 1 本目が落ちることを確かめた"
+                    artifacts
+                    - "src/domain/faceSnap.test.js"
+                    - "src/view/SnapFeedbackMath.test.js"
+                    - "e2e/arrangement-status.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 4a038b19-16c1-4b2e-85c4-8dfdf7193bf5
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 171a7bcf-00ce-4bf6-bc07-905c82c9682f
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 43674135-9ba6-4016-ba04-c459360e6acd
+                summary "手の移動だけが寄せる。外すのはスタック補助と同じ S (Free) で、文言は Free (S: assist)"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 12230b64-0ef6-4a85-8f09-156dd809ebf1
+                    summary "一般形: 入力の出どころによる補助の適用 (直接操作には補助、記号入力には補助なし)"
+
+                    justification D1Rejected
+                    uuid 7bf4adca-0a83-4155-af34-ffd865f73443
+                    summary "却下: 面合わせ用に別のキーを足す — 「自由に置きたい」という 1 つの意図に外し方が 2 つできる"
+
+                    solution D1Evidence
+                    uuid 789e1d89-28ac-4f34-accf-248882cdfb77
+                    summary "数値で入れた移動は寄らず打った位置に行くことを e2e arrangement-status が、Free の文言を e2e smoke と zone-elevation が問う"
+                    artifacts
+                    - "e2e/arrangement-status.spec.js"
+                    - "e2e/smoke.spec.js"
+
+                goal D2Decision
+                uuid 55bb700f-42d5-4369-a126-f10a83b50b90
+                summary "届く範囲は画面 12px・上限 50mm。この移動が近づいた面だけを取り、掴んだだけでは動かない。from が無ければ throw"
+                labels decision-D2
+
+                    context D2Form
+                    uuid e82a42df-3ec0-4a6d-8b3b-466a7eeda732
+                    summary "一般形: 画面上の大きさ + 実寸の上限 (原則 #27) と、運動の向きによる捕捉 (近づく面だけ)"
+
+                    justification D2Rejected
+                    uuid 8fc23b93-ff91-4a5b-962d-302dacb09766
+                    summary "却下: 実寸だけで決める — 遠くから見ると届く範囲が画面上で消え、近くから見ると広すぎる"
+
+                    solution D2Evidence
+                    uuid 4c9ef725-33f5-4712-8e4d-4c8c319a28bf
+                    summary "届く範囲と上限、掴んだだけ・離れる移動では寄らないこと、from の必須を faceSnap.test.js が問う"
+                    artifacts
+                    - "src/domain/faceSnap.test.js"
+
+                goal D3Decision
+                uuid d01b3245-ab05-4792-baf0-d77c4127e19c
+                summary "相手の外側の箱の横の 4 面だけ、軸が平行なときだけ、平行移動だけ。面が面に向かい合い、中心が面の外にあること"
+                labels decision-D3
+
+                    context D3Form
+                    uuid eae74450-f58d-475a-bd2f-56641f09d071
+                    summary "一般形: 平行な平面どうしの面接触 (分離軸の 1 軸への射影)"
+
+                    justification D3Rejected
+                    uuid 71c70944-142d-496e-b47d-be38c7e2cf43
+                    summary "却下: 容器の内壁・下の面にも寄せ、向きも揃える — 中に入れる操作と回転の確定が絡み、段の外"
+
+                    solution D3Evidence
+                    uuid 27566b15-c352-4c7a-b471-5043de8327ec
+                    summary "上の面・辺・傾き・容器の中・点を取らないこと、回った相手の面語と方向を faceSnap.test.js が問う"
+                    artifacts
+                    - "src/domain/faceSnap.test.js"
+
+                goal D4Decision
+                uuid fb3a6d3a-3471-4899-b9c1-7489bbcc792d
+                summary "寄せるのは要求で、置き方の政策とスタック補助はその後。計算は faceSnapDelta の 1 つで observeContact と同じ読み"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 2e8b8b43-4aca-40d8-9d79-33a539a2f80e
+                    summary "一般形: 単一の読み手 (寄せと接触の判定が同じ分離から導く) と、要求の関数としての補助 (原則 #24)"
+
+                    justification D4Rejected
+                    uuid 33077260-5e8a-49ce-9892-4949d713521b
+                    summary "却下: 書いた位置から寄せを測る — 前のフレームの結果が次の入力になり振動する (ADR-101)"
+
+                    solution D4Evidence
+                    uuid 12f57100-0b52-4e18-a639-c7c765a74ca2
+                    summary "寄せた後に observeContact が寄せた面で touching になる往復と、同じ要求 2 回で同じ答えを faceSnap.test.js が問う"
+                    artifacts
+                    - "src/domain/faceSnap.test.js"
+
+                goal D5Decision
+                uuid d89154c9-37d7-4e76-a498-10bfb9f135eb
+                summary "証拠は移動を終えたときに寄っていた相手と面。引き離してから確定した移動はスナップと言わない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid ac3e47b6-dd33-40e3-9125-99308f821db0
+                    summary "一般形: 終状態の事実 (経路の履歴ではなく)"
+
+                    justification D5Rejected
+                    uuid 469f85da-bdbf-4551-b11d-ffe840f1638a
+                    summary "却下: 途中で最後に寄った相手を保つ — 寄っている間は毎フレーム返るので、保つ理由 (スタックの「もう載っている」) が無い"
+
+                    solution D5Evidence
+                    uuid 12a84e48-b046-4a8c-85f4-6664d1550533
+                    summary "寄せたまま確定すると先頭が because snap になり、受けた主張が一致と読まれることを e2e arrangement-status が問う"
+                    artifacts
+                    - "e2e/arrangement-status.spec.js"
+
+                goal D6Decision
+                uuid 95cdc9cb-78c0-4220-8e84-153e2f7eaf1f
+                summary "候補が複数なら、すき間の小さい順、同じなら相手の id 順で 1 つ。2 面に同時には寄せない"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 2536d457-93ee-4854-b5f9-30ad8ef37dcc
+                    summary "一般形: 全順序による決定的な選択"
+
+                    justification D6Rejected
+                    uuid 707a9034-e9aa-4359-af06-6e5582407623
+                    summary "却下: 2 面に同時に寄せる — 隅に入れる操作は便利だが、証拠が 2 つになり ADR-182 の「相手ごとに証拠 1 つ」が 2 相手で崩れる"
+
+                    solution D6Evidence
+                    uuid 37d4fd87-8a2c-47e2-8cfc-7415a6a14745
+                    summary "すき間の順と id 順を faceSnap.test.js が問う"
+                    artifacts
+                    - "src/domain/faceSnap.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 4d438791-e6ea-4cf5-8ba3-ca6635cebc9f
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 5638a0ec-ec3b-463f-a2df-9bd2bb749e84
+            summary "残しと崩れごとに論じる"
+
+                goal NearPlacementNeedsFree
+                uuid 05587827-9fd9-4a18-b102-4ffe36650806
+                summary "横に少しだけ離して置きたいときは、届く範囲を通るたびに寄るので Free (S) にする必要がある (S4 の俯瞰 Q1・Q2、当事者 2026-12-13)"
+                labels owner-decision
+
+                    solution NearPlacementNeedsFreeIsRecorded
+                    uuid 06a8a841-d11b-485d-97a5-f1809867c765
+                    summary "ADR-185 の Deciders 欄が当事者の返事を記録し、D1・D2 が受け入れた側を書く"
+                    artifacts
+                    - "docs/adr/ADR-185-a-move-that-approaches-a-side-face-is-laid-flat-on-it.md"

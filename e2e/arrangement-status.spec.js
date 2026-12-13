@@ -533,3 +533,76 @@ test('台座を G キーで台から机へ動かすと「机に載っている�
 
   expect(errors).toEqual([])
 })
+
+// ── Issue #477 S4 / ADR-185 — the face snap is where "snap" evidence comes from ──
+
+/**
+ * Slide the grabbed tray along +y with the mouse (axis-constrained grab) until
+ * the live offer says the move snapped. Which screen direction is +y depends on
+ * the camera, so it is probed first, never assumed.
+ */
+async function slideTowardBinUntilSnap(page) {
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2
+  const y = async () => (await trayFootprint(page)).y
+  const y0 = await y()
+  await page.mouse.move(cx + 20, cy)
+  const dx = (await y()) - y0
+  await page.mouse.move(cx, cy - 20)
+  const dy = (await y()) - y0
+  const len = Math.hypot(dx, dy)
+  expect(len).toBeGreaterThan(0)
+  const ux = dx / len, uy = -dy / len   // screen step that increases world y
+  const offer = () => page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion ?? null)
+  for (let i = 1; i <= 200; i++) {
+    await page.mouse.move(cx + ux * i * 2, cy + uy * i * 2)
+    const o = await offer()
+    if (o?.because === 'snap') return o
+    if ((await y()) > 100) break
+  }
+  return offer()
+}
+
+test('横の面に近づけると面に寄り、提案の先頭が「スナップ」の横の接触になる (ADR-185 / Issue #477 S4)', async ({ page }) => {
+  const errors = await boot(page)
+  await importDoc(page)
+  // Ben speaks: in Ann's name the bin–tray pair is already claimed (`bin_left`).
+  await selectTrayAsAnn(page, 'ben')
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  await page.keyboard.press('y')
+  // The tray's +y side (y = −75) faces the bin's −y face (y = 75) on the bench top.
+  const o = await slideTowardBinUntilSnap(page)
+  expect(o).toMatchObject({ partnerRef: 'part_bin', because: 'snap', cell: 'touching:-y' })
+  // Snapped means flat on the face: the tray's centre is 75 + 75 below the bin face.
+  expect((await trayFootprint(page)).y).toBeCloseTo(0, 3)
+  await page.keyboard.press('Enter')
+
+  const benRow = async () => (await snap(page)).model.rows.find(r => r.by === 'ben' && r.subject === 'output_tray')
+  await expect.poll(async () => Boolean(await benRow())).toBe(true)
+  const row = await benRow()
+  expect(row.sides[0].of).toBe('part_bin')
+  expect(row.sides[0].toward).toMatchObject({ declared: '-y', status: 'match' })
+  expect(errors).toEqual([])
+})
+
+test('数値で入れた移動は面に寄らない — 打った位置にそのまま行く (ADR-185 D1)', async ({ page }) => {
+  const errors = await boot(page)
+  await importDoc(page)
+  await selectTrayAsAnn(page, 'ben')
+  const before = await trayFootprint(page)
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  await page.keyboard.press('y')
+  // 140 leaves 10 mm to the bin's face — inside any reach the snap would use.
+  for (const k of '140') await page.keyboard.press(k)
+  await expect.poll(async () => (await trayFootprint(page)).y).toBeCloseTo(before.y + 140, 3)
+  const o = await page.evaluate(() => window.__ui.getState().dragTooltip?.suggestion ?? null)
+  expect(o?.partnerRef ?? null).not.toBe('part_bin')
+  await page.keyboard.press('Escape')
+  expect(errors).toEqual([])
+})

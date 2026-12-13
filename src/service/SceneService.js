@@ -41,6 +41,8 @@ import { EventEmitter } from '../core/EventEmitter.js'
 import { SceneModel } from '../model/SceneModel.js'
 import { MeshView } from '../view/MeshView.js'
 import { Solid }   from '../domain/Solid.js'
+import { relationBodyOf } from '../domain/relationBody.js'
+import { faceSnapDelta } from '../domain/arrangementGeometry.js'
 import { Profile } from '../domain/Profile.js'
 import { createInitialCorners } from '../model/CuboidModel.js'
 import { Vertex } from '../graph/Vertex.js'
@@ -3432,15 +3434,26 @@ export class SceneService extends EventEmitter {
    *   (ADR-071's remaining value: "put it on top of that", never "make a floor").
    *   Which entities that reaches is decided by their declared policy, not by
    *   their type (ADR-098 §Decision 1).
-   * @returns {{stacking: boolean, stackContact: {x:number,y:number,z:number,entityId:string|null}|null, refused: string|null}}
+   *   faceAssist — the face snap (ADR-185): `{capture}` in mm (the caller turns
+   *   its screen-space reach into mm — it owns the camera), and `along` for an
+   *   axis-constrained grab. Only the hand's gestures pass it — a typed number or
+   *   the N-panel fields go exactly where they say (ADR-185 D1).
+   * @returns {{stacking: boolean, stackContact: {x:number,y:number,z:number,entityId:string|null}|null, refused: string|null,
+   *            faceSnap: {partnerId: string, face: string, x:number, y:number, z:number}|null}}
    *   the stack-assist outcome, for the caller's snap FX (the handler owns the
    *   feedback, the service owns the geometry), and the reason the policy kept
    *   part of the request from happening — today only a zone height that would
    *   put a member on two floors (ADR-170 D5). The caller shows it (原則 #11).
    */
   applyPreviewTranslation(segStartCorners, segStartPositions, worldDelta, options = {}) {
-    const { stackAssist = false, activeId = null } = options
+    const { stackAssist = false, activeId = null, faceAssist = null } = options
     const movingIds = new Set(segStartCorners.keys())
+    // The face snap adjusts the REQUEST, before the policy reads it: the floor
+    // and the stack assist still have their say on the snapped delta (ADR-185 D4).
+    const faceSnap = faceAssist
+      ? this._faceSnap(activeId, segStartPositions, worldDelta, movingIds, faceAssist)
+      : null
+    if (faceSnap) worldDelta = worldDelta.clone().add(faceSnap.correction)
 
     // What the policy actually allowed, per entity. The assist reads this rather
     // than measuring the entities afterwards: the pose it would measure is the
@@ -3468,7 +3481,58 @@ export class SceneService extends EventEmitter {
     const stackContact = stackAssist
       ? this._applyStackAssist(segStartCorners, segStartPositions, appliedDeltas, activeId, movingIds, elevationOf)
       : null
-    return { stacking: stackContact !== null, stackContact, refused: refusals[0] ?? null }
+    return {
+      stacking: stackContact !== null, stackContact, refused: refusals[0] ?? null,
+      faceSnap: faceSnap ? { partnerId: faceSnap.partnerId, face: faceSnap.face, ...faceSnap.point } : null,
+    }
+  }
+
+  /**
+   * The face snap for the active thing (ADR-185) — read from the segment start
+   * plus the request, never from the pose the previous frame wrote (原則 #24),
+   * against every Solid that is not moving in this gesture. The arithmetic is
+   * `faceSnapDelta`'s (the same reading as `observeContact`); this only gathers
+   * the bodies and says where the faces met (for the snap flash).
+   *
+   * @param {string|null} activeId
+   * @param {Map<string, Vector3>|null} segStartPositions
+   * @param {Vector3} worldDelta
+   * @param {Set<string>} movingIds
+   * @param {{capture: number, along?: {x:number,y:number,z:number}|null}} faceAssist
+   * @returns {{correction: Vector3, partnerId: string, face: string, point: {x:number,y:number,z:number}}|null}
+   */
+  _faceSnap(activeId, segStartPositions, worldDelta, movingIds, { capture, along = null }) {
+    // The shape is the relation's reading (`relationBodyOf` — ADR-184), so the
+    // snap and the contact read the same body; a point (a robot base) has no
+    // face, and `faceSnapDelta` declines a body without extent (ADR-185 D3).
+    const active = activeId ? this._model.getObject(activeId) : null
+    const start = activeId ? segStartPositions?.get(activeId) : null
+    const shape = active && start ? relationBodyOf(active) : null
+    if (!shape) return null
+    const center = { x: start.x + worldDelta.x, y: start.y + worldDelta.y, z: start.z + worldDelta.z }
+    const subject = { ...shape, center }
+    const partners = []
+    for (const obj of this._model.objects.values()) {
+      if (movingIds.has(obj.id)) continue
+      const body = relationBodyOf(obj)
+      if (body) partners.push({ id: obj.id, body })
+    }
+    const hit = faceSnapDelta(subject, partners, { capture, along, from: { x: start.x, y: start.y, z: start.z } })
+    if (!hit) return null
+    // Where the faces meet: the snapped centre, stepped back toward the partner
+    // by the subject's half extent along the face normal (its axes are parallel — D3).
+    const q = new Quaternion(shape.rotation.x, shape.rotation.y, shape.rotation.z, shape.rotation.w)
+    const outward = new Vector3(hit.outward.x, hit.outward.y, hit.outward.z)
+    let half = 0
+    for (const [axis, size] of [[new Vector3(1, 0, 0), shape.size.x], [new Vector3(0, 1, 0), shape.size.y], [new Vector3(0, 0, 1), shape.size.z]]) {
+      half += Math.abs(axis.applyQuaternion(q).dot(outward)) * size / 2
+    }
+    const point = {
+      x: center.x + hit.delta.x - outward.x * half,
+      y: center.y + hit.delta.y - outward.y * half,
+      z: center.z + hit.delta.z - outward.z * half,
+    }
+    return { correction: new Vector3(hit.delta.x, hit.delta.y, hit.delta.z), partnerId: hit.partnerId, face: hit.face, point }
   }
 
   /**

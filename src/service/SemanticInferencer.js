@@ -62,8 +62,8 @@ import { PHRASE_TABLE, phraseKind } from '../context/SynonymQuotient.js'
  * never by a number. The words are not written to the document; they say why
  * an offer is where it is.
  *
- *   snap          the move snapped onto the partner (the grab's snap target). 未実装:
- *                 no gesture produces it until face snapping (Issue #477 S4 — DEF-092)
+ *   snap          the move ended flat on the partner's face by the face snap
+ *                 (ADR-185 — the snap holding when the gesture ends; it names the face)
  *   stack         the stack assist landed the moved thing on the partner's top
  *   new-contact   the move brought it into contact (not touching when grabbed)
  *   kept-contact  it was already touching when grabbed (offered, last — 決定 Q3)

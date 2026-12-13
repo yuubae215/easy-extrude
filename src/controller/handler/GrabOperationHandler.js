@@ -37,11 +37,13 @@ import { projectToScreen, pickBestSnapTarget } from '../snap/SnapSystem.js'
 import { boundsOf } from '../../view/CommandFeedbackMath.js'
 import {
   geometrySnapshot,
+  faceSnapshot,
   stackSnapshot,
   snapTransition,
   snapFlashDescriptor,
 } from '../../view/SnapFeedbackMath.js'
 import { COLOR } from '../../theme/tokens.js'
+import { faceSnapCapture } from '../../domain/arrangementGeometry.js'
 import { SUBELEMENT_COLORS } from '../../theme/semantic.js'
 
 /**
@@ -128,6 +130,13 @@ export class GrabOperationHandler {
       refusalShown:    null,
       /** Bottom-face centre at the landing surface while stacking (flash anchor). @type {{x:number,y:number,z:number}|null} */
       stackContact:    null,
+      /**
+       * The face snap holding this frame (ADR-185): which partner's face the
+       * moved Solid lies flat on, and where the faces meet (flash anchor).
+       * 0..1 per frame — null when no face is within reach or the assist is off.
+       * @type {{partnerId: string, face: string, x:number, y:number, z:number}|null}
+       */
+      faceSnap:        null,
       /** Last delta applied via _applyDeltaToAll; used for live coordinate display. */
       lastDelta:       new THREE.Vector3(),
       /**
@@ -293,6 +302,7 @@ export class GrabOperationHandler {
     s.lastDelta.set(0, 0, 0)
     s.pivotLabel       = 'Centroid'
     s.autoSnap         = false
+    s.faceSnap         = null
     s.offerChoice      = null
     this._snapFxPrev   = { geometry: null, stack: null } // fresh gesture — no engagement carried over
 
@@ -331,11 +341,13 @@ export class GrabOperationHandler {
     const { _ctrl: ctrl } = this
     const [only] = ctrl._selectedIds.size === 1 ? ctrl._selectedIds : []
     const moved = only ? ctrl._scene.getObject(only) : null
+    this.state.faceSnap = null
     this.state.moveEvidence = {
       touchingAtStart: touchingSolidIds(moved, ctrl._scene.objects.values()),
       stackPartnerId:  null,
-      // E1 has no source until face snapping (Issue #477 S4 — DEF-092): the
-      // geometry snap's switch is never turned on, and a point snap says no face.
+      // E1 — the face snap holding when the gesture ends (ADR-185 D5); written
+      // every frame by noteFaceSnap. The point/edge geometry snap says no face,
+      // so it is not evidence.
       snapped:         null,
     }
   }
@@ -351,9 +363,47 @@ export class GrabOperationHandler {
     if (ev && stackContact?.entityId) ev.stackPartnerId = stackContact.entityId
   }
 
+  /**
+   * The face snap this frame (ADR-185 D5). Unlike the stack landing, the snap
+   * that counts is the one holding NOW: a held snap reports itself every frame,
+   * so a null here means the thing was pulled off the face — saying "snapped"
+   * after that would not be what the move showed.
+   * @param {{partnerId: string, face: string}|null} faceSnap
+   */
+  noteFaceSnap(faceSnap) {
+    const s = this.state
+    s.faceSnap = faceSnap ?? null
+    const ev = s.moveEvidence
+    if (ev) ev.snapped = faceSnap ? { partnerId: faceSnap.partnerId, face: faceSnap.face } : null
+  }
+
+  /**
+   * The face snap's request for this frame (ADR-185), or null when it does not
+   * apply: the assists are off (Free — S, ADR-185 D1), Ctrl's grid or the
+   * point snap is driving, or the active thing is not a Solid. The reach is on
+   * screen (FACE_SNAP_REACH_PX at the thing's depth), capped in mm (D2).
+   * @param {import('three').Vector3|null} along  the constrained axis, if any
+   * @returns {{capture: number, along: {x:number,y:number,z:number}|null}|null}
+   */
+  faceAssist(along = null) {
+    const { _ctrl: ctrl } = this
+    const s = this.state
+    const obj = ctrl._activeObj
+    if (!s.stackMode || s.autoSnap || ctrl._ctrlHeld || !(obj instanceof Solid)) return null
+    const cam = ctrl._camera
+    if (!cam?.isPerspectiveCamera) return null
+    const depth = cam.position.distanceTo(obj._position)
+    const screenH = ctrl._sceneView?.renderer?.domElement?.clientHeight || 0
+    if (!(depth > 0) || !(screenH > 0)) return null
+    const mmPerPixel = (2 * depth * Math.tan((cam.fov * Math.PI) / 360)) / screenH
+    const capture = faceSnapCapture(mmPerPixel)
+    return capture > 0 ? { capture, along: along ? { x: along.x, y: along.y, z: along.z } : null } : null
+  }
+
   /** The gesture is over: its evidence goes with it. */
   endMoveEvidence() {
     this.state.moveEvidence = null
+    this.state.faceSnap = null   // the snap is a fact of the gesture too (ADR-185)
   }
 
   /**
@@ -432,6 +482,7 @@ export class GrabOperationHandler {
     s.axis          = null
     s.autoSnap      = false
     s.snappedTarget = null
+    s.faceSnap      = null
     s.stackMode     = true   // back to the assistive default (ADR-071)
     s.stacking      = false
     s.groundWarned  = false
@@ -502,6 +553,7 @@ export class GrabOperationHandler {
     s.axis          = null
     s.autoSnap      = false
     s.snappedTarget = null
+    s.faceSnap      = null
     s.stackMode     = true   // back to the assistive default (ADR-071)
     s.stacking      = false
     s.groundWarned  = false
@@ -645,7 +697,7 @@ export class GrabOperationHandler {
     const s    = this.state
     const prev = this._snapFxPrev
     const next = {
-      geometry: geometrySnapshot(s.snapping, s.snappedTarget),
+      geometry: geometrySnapshot(s.snapping, s.snappedTarget) ?? faceSnapshot(s.faceSnap),
       stack:    stackSnapshot(s.stacking, s.stackContact),
     }
     this._snapFxPrev = next
@@ -676,7 +728,7 @@ export class GrabOperationHandler {
     const where = clearance.floorZ === null
       ? 'Below ground level (Z < 0)'
       : `Below its zone floor (Z < ${Math.round(clearance.floorZ)} mm)`
-    ctrl._uiView.showToast(`${where} — fine for footings/piles; S re-enables stack assist`, { type: 'warn' })
+    ctrl._uiView.showToast(`${where} — fine for footings/piles; S turns the assists back on`, { type: 'warn' })
   }
 
   /**
@@ -750,10 +802,13 @@ export class GrabOperationHandler {
     } else {
       // Stack assist is the default (ADR-071) — the escaped state must be
       // visible, or free placement reads as a broken snap (#11).
-      parts.push({ text: 'Free (S: stack)', color: '#9e9e9e' })
+      parts.push({ text: 'Free (S: assist)', color: '#9e9e9e' })
     }
     if (s.snapping && s.snappedTarget) {
       parts.push({ text: `Snap: ${s.snappedTarget.label}`, bold: true, color: COLOR.snapTone })
+    } else if (s.faceSnap) {
+      const partner = ctrl._scene.getObject(s.faceSnap.partnerId)
+      parts.push({ text: `Snap: ${s.faceSnap.face} face of ${partner?.name ?? s.faceSnap.partnerId}`, bold: true, color: COLOR.snapTone })
     } else if (s.autoSnap) {
       parts.push({ text: 'Auto Snap [World]', color: '#80cbc4' })
       parts.push({ text: 'Origin / X / Y / Z', color: '#444' })
@@ -914,21 +969,28 @@ export class GrabOperationHandler {
    * Uses each object's own startCorners snapshot from `state.allStartCorners`.
    * @param {import('three').Vector3} delta
    */
-  _applyDeltaToAll(delta) {
+  _applyDeltaToAll(delta, faceAssist = null) {
     const { _ctrl: ctrl } = this
     const s = this.state
-    s.lastDelta.copy(delta)
     // The handler asks; the entry decides. Every clamp this method used to run
     // afterwards now lives inside applyPreviewTranslation (ADR-097 §Decision 3).
-    const { stacking, stackContact, refused } = ctrl._service.applyPreviewTranslation(
+    // The face snap is asked for only by the hand's paths (ADR-185 D1).
+    const { stacking, stackContact, refused, faceSnap } = ctrl._service.applyPreviewTranslation(
       s.segmentStartCorners,
       s.segmentStartPositions,
       delta,
-      { stackAssist: s.stackMode && s.axis !== 'z', activeId: ctrl._activeObj?.id ?? null },
+      { stackAssist: s.stackMode && s.axis !== 'z', activeId: ctrl._activeObj?.id ?? null, faceAssist },
     )
+    // The coordinate readout shows where the thing went, snap included.
+    s.lastDelta.copy(delta)
+    if (faceSnap) {
+      const start = s.segmentStartPositions?.get(ctrl._activeObj?.id)
+      if (start && ctrl._activeObj instanceof Solid) s.lastDelta.copy(ctrl._activeObj._position).sub(start)
+    }
     s.stacking = stacking
     if (stackContact) s.stackContact = stackContact
     this.noteStackLanding(stackContact)
+    this.noteFaceSnap(faceSnap)
     // The entry kept part of the request from happening (a zone height that
     // would put a member on two floors — ADR-170 D5): say why, once per
     // gesture, never a silent stop (原則 #11).
@@ -977,7 +1039,7 @@ export class GrabOperationHandler {
       const _fgTension = ctrl._service.getLinkDragTension()
       if (_fgTension > 0) delta.multiplyScalar(Math.max(0.15, 1.0 - Math.min(_fgTension, 1.0) * 0.85))
     }
-    this._applyDeltaToAll(delta)
+    this._applyDeltaToAll(delta, this.faceAssist(null))
   }
 
   /**
@@ -1040,7 +1102,7 @@ export class GrabOperationHandler {
       s.snappedTarget = null
       const _acTension = ctrl._service.getLinkDragTension()
       const _acDist    = _acTension > 0 ? dist * Math.max(0.15, 1.0 - Math.min(_acTension, 1.0) * 0.85) : dist
-      this._applyDeltaToAll(axisVec.clone().multiplyScalar(_acDist))
+      this._applyDeltaToAll(axisVec.clone().multiplyScalar(_acDist), this.faceAssist(axisVec))
     }
   }
 

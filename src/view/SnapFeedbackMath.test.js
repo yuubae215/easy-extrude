@@ -181,3 +181,15 @@ test('every snap opacity decays on `fade` (outQuad read 1 → 0), never a line (
   const ep = 0.5, p = 0.22 + 0.78 * ep
   assert.ok(Math.abs(snapFlashFrame(p).echoOpacity - 0.35 * (1 - easeOutQuad(ep))) < 1e-12)
 })
+
+test('faceSnapshot: the key is the partner and face — sliding along a face holds the lock (ADR-185)', async () => {
+  const { faceSnapshot, snapTransition: tr } = await import('./SnapFeedbackMath.js')
+  const a = faceSnapshot({ partnerId: 'p', face: '+x', x: 1, y: 2, z: 3 })
+  const b = faceSnapshot({ partnerId: 'p', face: '+x', x: 1, y: 9, z: 3 })
+  const c = faceSnapshot({ partnerId: 'p', face: '-y', x: 1, y: 9, z: 3 })
+  assert.equal(tr(null, a), 'engage')
+  assert.equal(tr(a, b), null)
+  assert.equal(tr(b, c), 'retarget')
+  assert.equal(faceSnapshot(null), null)
+  assert.equal(faceSnapshot({ partnerId: 'p', face: '+x', x: NaN, y: 0, z: 0 }), null)
+})

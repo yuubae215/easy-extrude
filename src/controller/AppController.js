@@ -1731,16 +1731,18 @@ export class AppController {
             // This path used to reach into `_grabHandler._applyStackSnap(...)` —
             // another handler's private method — which was the most direct
             // expression of there being no one authoritative entry point (#1).
-            const { stacking, stackContact } = this._service.applyPreviewTranslation(
+            const { stacking, stackContact, faceSnap } = this._service.applyPreviewTranslation(
               this._objDragAllStartCorners,
               this._objDragAllStartPositions,
               delta,
-              { stackAssist: this._grabHandler.stackMode, activeId: this._activeObj?.id ?? null },
+              { stackAssist: this._grabHandler.stackMode, activeId: this._activeObj?.id ?? null,
+                faceAssist: this._grabHandler.faceAssist(null) },   // the hand's path (ADR-185 D1)
             )
             this._grabHandler.state.stacking = stacking
             if (stackContact) this._grabHandler.state.stackContact = stackContact
             this._grabHandler.noteStackLanding(stackContact)
-            if (stacking) {
+            this._grabHandler.noteFaceSnap(faceSnap)
+            if (stacking || faceSnap) {
               // Snap engagement flash: the quick-drag stack path shares the
               // handler's snap state, so it shares the same diff/spawn too.
               this._grabHandler._syncSnapFx()
