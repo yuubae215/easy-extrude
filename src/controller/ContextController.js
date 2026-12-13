@@ -69,6 +69,7 @@ import {
   setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
   adoptSceneEntities, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
+import { assertTransferEndpoints } from '../domain/transfer.js'
 import { planSceneAdoption, adoptionRefusalMessage, adoptionToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
@@ -826,6 +827,8 @@ export class ContextController {
     if (!this._ctxService.loaded) return null
     const ref = this._ctxService.refForSceneId(frameId)
     if (!ref) return null
+    // The same refusal as the scene's writer — the domain's one check (原則 #25).
+    assertTransferEndpoints(transfers, { baseFrame: { id: frameId } }, this._ctrl._scene.objects.values())
     const toRef = (id) => {
       const r = this._ctxService.refForSceneId(id)
       if (r) return r

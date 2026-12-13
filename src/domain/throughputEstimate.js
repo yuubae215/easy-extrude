@@ -96,6 +96,7 @@ export const SWING_ANGLE_TOLERANCE_DEG = 0.5
  *
  * @typedef {Readonly<{
  *   tasks: readonly string[], robotModel: string, cameraConfiguration: string,
+ *   steps: readonly string[],
  *   swingDeg: number, secondsPerCase: Readonly<{min: number, max: number}>, provenance: string,
  * }>} MeasuredThroughputRow
  */
@@ -106,6 +107,7 @@ export const MEASURED_THROUGHPUT_ROWS = Object.freeze([
     tasks: Object.freeze([THROUGHPUT_TASK.PALLETIZE, THROUGHPUT_TASK.DEPALLETIZE]),
     robotModel: ROBOT_MODEL_ID.UR20,
     cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+    steps: Object.freeze([]),
     swingDeg: 90,
     secondsPerCase: Object.freeze({ min: 18, max: 18 }),
     provenance: 'owner\'s production pick-and-place job, 20 kg-class cobot with hand camera — about 200 cases/h at 90° (measured)',
@@ -114,6 +116,7 @@ export const MEASURED_THROUGHPUT_ROWS = Object.freeze([
     tasks: Object.freeze([THROUGHPUT_TASK.PALLETIZE, THROUGHPUT_TASK.DEPALLETIZE]),
     robotModel: ROBOT_MODEL_ID.UR20,
     cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+    steps: Object.freeze([]),
     swingDeg: 180,
     secondsPerCase: Object.freeze({ min: 21.2, max: 22.5 }),
     provenance: 'owner\'s production pick-and-place job, 20 kg-class cobot with hand camera — 160–170 cases/h at 180° (measured)',
@@ -146,6 +149,12 @@ export function assertMeasuredRows(rows) {
     if (row.cameraConfiguration !== CONDITION_UNKNOWN && !CAMERA_CONFIGURATIONS.has(row.cameraConfiguration)) {
       throw new Error(`${at}: undeclared camera configuration "${row.cameraConfiguration}"`)
     }
+    // ADR-181 S2: what stood between pick and put when the row was measured
+    // ([] = it only moved). Its words are pinned to TRANSFER_STEPS by
+    // transfer.test.js (this module cannot import transfer.js — it imports us).
+    if (!Array.isArray(row.steps) || row.steps.some(k => typeof k !== 'string' || k.length === 0)) {
+      throw new Error(`${at}: steps must be a list of step words ([] = nothing between)`)
+    }
     if (!Number.isFinite(row.swingDeg) || row.swingDeg < 0 || row.swingDeg > 180) {
       throw new Error(`${at}: swingDeg must be in [0, 180] — got ${row.swingDeg}`)
     }
@@ -158,6 +167,7 @@ export function assertMeasuredRows(rows) {
   rows.forEach((a, i) => rows.forEach((b, j) => {
     if (j <= i || a.robotModel !== b.robotModel || a.cameraConfiguration !== b.cameraConfiguration) return
     if (!a.tasks.some(t => b.tasks.includes(t))) return
+    if (stepsKey(a.steps) !== stepsKey(b.steps)) return
     if (Math.abs(a.swingDeg - b.swingDeg) <= 2 * SWING_ANGLE_TOLERANCE_DEG) {
       throw new Error(`measured throughput rows ${i} and ${j}: same conditions within ${2 * SWING_ANGLE_TOLERANCE_DEG}° of each other — the polyline would be two-valued`)
     }
@@ -323,11 +333,23 @@ export function cameraConfigurationFor(robot, objects) {
  * Does `row` hold under these conditions? An unknown or absent condition never
  * matches — on either side (D1).
  */
-function rowMatches(row, { task, robotModel, cameraConfiguration }) {
+function rowMatches(row, { task, robotModel, cameraConfiguration, steps = null }) {
   const known = v => v != null && v !== CONDITION_UNKNOWN
   return known(task) && row.tasks.includes(task)
     && known(robotModel) && row.robotModel === robotModel
     && known(cameraConfiguration) && row.cameraConfiguration === cameraConfiguration
+    // ADR-181 S2 (owner 2026-12-12, Q2 (a)): declared steps must be the row's,
+    // in order. UNDECLARED steps do not constrain yet — S3 decides them together
+    // with `moving` when rows are keyed by the node pair (D7).
+    && (steps == null || stepsKey(row.steps) === stepsKey(steps))
+}
+
+/**
+ * One sequence of steps as one comparable value (order is the meaning).
+ * @param {ReadonlyArray<string>} steps
+ */
+export function stepsKey(steps) {
+  return steps.join(' → ')
 }
 
 const lerp = (a, b, t) => a + (b - a) * t
@@ -358,13 +380,6 @@ export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
     cameraConfiguration: facts.cameraConfiguration ?? null,
     steps: Array.isArray(facts.steps) ? Object.freeze([...facts.steps]) : null,
   })
-  // ADR-181 S2 (owner 2026-12-12, Q2 (a)) — interim, until S3 writes the row
-  // conditions as combinations (D7): every measured row is a transfer that only
-  // MOVES, so a transfer that declares a step between finds no row. Undeclared
-  // steps still match here; S3 decides them together with `moving`.
-  if (conditions.steps !== null && conditions.steps.length > 0) {
-    return Object.freeze({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions })
-  }
   const matching = rows.filter(r => rowMatches(r, conditions)).sort((a, b) => a.swingDeg - b.swingDeg)
   if (matching.length === 0) return Object.freeze({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions })
 

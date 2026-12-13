@@ -64,7 +64,7 @@ import {
   resolveRobots, robotBaseSeedPose, nextRobotBaseName, nextRobotTcpName,
 } from '../domain/robotFrames.js'
 import { isRobotModelId, robotModelById } from '../domain/robotModel.js'
-import { normalizeTransfers, transferEndpointRefusal } from '../domain/transfer.js'
+import { normalizeTransfers, assertTransferEndpoints } from '../domain/transfer.js'
 import { normalizeFlowNode } from '../domain/flowNode.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason } from '../domain/robotTool.js'
 import { DEFAULT_HAND_BY_KIND } from '../domain/robotHand.js'
@@ -4261,16 +4261,7 @@ export class SceneService extends EventEmitter {
     const frame = this._model.objects.get(frameId)
     if (!(frame instanceof CoordinateFrame) || !isRobotBaseFrame(frame)) return false
     const next = normalizeTransfers(transfers ?? [])
-    const objects = [...this._model.objects.values()]
-    const robot = { baseFrame: frame }
-    for (const t of next) {
-      for (const end of [t.from, t.to]) {
-        const obj = this._model.objects.get(end)
-        if (!obj) continue
-        const why = transferEndpointRefusal(obj, robot, objects)
-        if (why) throw new Error(`transfers: "${obj.name ?? end}" cannot be an end — ${why}`)
-      }
-    }
+    assertTransferEndpoints(next, { baseFrame: frame }, this._model.objects.values())
     const value = next.length > 0 ? next : null
     if (JSON.stringify(frame.transfers ?? null) === JSON.stringify(value)) return true
     frame.transfers = value

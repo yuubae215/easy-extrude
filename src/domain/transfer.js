@@ -210,6 +210,31 @@ export function transferEndpointRefusal(endpoint, robot, objects) {
   return null
 }
 
+/**
+ * Refuse a transfer list whose ends cannot be ends on this scene — **the one
+ * check both writers run** (the scene's `SceneService.setRobotTransfers` and the
+ * document's `ContextController.declareRobotTransfers` — ADR-129 split, 原則 #25).
+ * An end that names nothing on the scene is NOT refused: undo may restore a
+ * transfer whose end was deleted since, and it reads as broken.
+ *
+ * @param {ReadonlyArray<{from: string, to: string}>|null|undefined} transfers  ends are scene ids
+ * @param {{baseFrame: {id: string}}} robot
+ * @param {Iterable<{id: string, parentId?: string|null, name?: string}>} objects  the scene
+ * @throws {Error} `transfers: "<name>" cannot be an end — <why>`
+ */
+export function assertTransferEndpoints(transfers, robot, objects) {
+  const all = [...(objects ?? [])]
+  const byId = new Map(all.map(o => [o.id, o]))
+  for (const t of transfers ?? []) {
+    for (const end of [t.from, t.to]) {
+      const obj = byId.get(end)
+      if (!obj) continue
+      const why = transferEndpointRefusal(obj, robot, all)
+      if (why) throw new Error(`transfers: "${obj.name ?? end}" cannot be an end — ${why}`)
+    }
+  }
+}
+
 /** A scene object's label — its name, or its id when nameless. */
 function labelOf(obj, id) {
   return (obj && typeof obj.name === 'string' && obj.name) ? obj.name : id

@@ -178,7 +178,11 @@ export const QUOTIENT_TABLE = Object.freeze([
   // different task from palletizing (owner 2026-12-10). Pinned to the code and
   // to docs/SPATIAL_RELATION_MODEL.md §7 by src/SpatialRelationModelDoc.test.js.
   { key: 'transfer', en: 'transfer', ja: '搬送', cat: 'materialFlow',
-    synonyms: ['transfer', 'pick and place', 'pick-and-place', '搬送', '移載', 'ピックアンドプレース', 'ピックプレース'] },
+    // Not "pick and place" / ピックプレース (review of PR #475, 2026-12-13): the
+    // owner's words use it both for this edge and inside a task name (ばら積み
+    // ピックプレース = bulkPicking, ADR-181 D5). Which one it says is decided
+    // before S3; until then it folds onto nothing (ADR-181 §語の保留).
+    synonyms: ['transfer', '搬送', '移載'] },
   { key: 'from', en: 'from', ja: '取る所', cat: 'materialFlow',
     synonyms: ['from', 'pick from', 'pick location', 'source', '取る所', '取り出し元', 'ピック位置', '搬送元'] },
   { key: 'to', en: 'to', ja: '置く所', cat: 'materialFlow',
@@ -206,7 +210,7 @@ export const QUOTIENT_TABLE = Object.freeze([
   { key: 'fixture', en: 'fixture', ja: '治具', cat: 'materialFlow',
     synonyms: ['fixture', 'jig', 'tray', '治具', 'ジグ', 'トレイ', 'トレー'] },
   { key: 'machine', en: 'machine', ja: '加工機', cat: 'materialFlow',
-    synonyms: ['machine', 'machine tool', '加工機', '工作機械', '設備'] },
+    synonyms: ['machine', 'machine tool', '加工機', '工作機械'] },
   { key: 'stacked', en: 'stacked', ja: '段積み', cat: 'materialFlow',
     synonyms: ['stacked', 'in layers', '段積み', '積み付け済み', '積層'] },
   { key: 'bulk', en: 'bulk', ja: 'ばら積み', cat: 'materialFlow',
@@ -225,7 +229,9 @@ export const QUOTIENT_TABLE = Object.freeze([
   { key: 'inspect', en: 'inspect', ja: '検査', cat: 'materialFlow',
     synonyms: ['inspect', 'inspection', 'check', '検査', '検品', '外観検査', '入荷検査', '出荷検査'] },
   { key: 'process', en: 'process', ja: '加工', cat: 'materialFlow',
-    synonyms: ['process', 'processing', 'machining', '加工', '処理', '組付け', 'マーキング'] },
+    // Kinds of process (組付け, マーキング …) are DEF-088's: not folded here, so
+    // adding them later moves no word's destination.
+    synonyms: ['process', 'processing', '加工', '処理'] },
 
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both

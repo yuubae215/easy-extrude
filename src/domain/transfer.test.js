@@ -6,9 +6,9 @@ import assert from 'node:assert/strict'
 import {
   TRANSFER_TASKS, TRANSFER_STEPS, TRANSFER_STATE, isTransferTask, transferKey, stepsIssues,
   transferDeclarationErrors, assertTransfers, normalizeTransfers,
-  transferEndpointRefusal, resolveTransfers, transferEstimates,
+  transferEndpointRefusal, assertTransferEndpoints, resolveTransfers, transferEstimates,
 } from './transfer.js'
-import { THROUGHPUT_TASK, ESTIMATE_KIND } from './throughputEstimate.js'
+import { THROUGHPUT_TASK, ESTIMATE_KIND, MEASURED_THROUGHPUT_ROWS, assertMeasuredRows } from './throughputEstimate.js'
 import { resolveRobots } from './robotFrames.js'
 import { ROBOT_MODEL_ID } from './robotModel.js'
 
@@ -82,6 +82,15 @@ test('steps: absent is undeclared, [] is "nothing between", and order is kept', 
   assert.notEqual(three.steps, steps, 'a copy')
 })
 
+test('steps: the measured rows say theirs in the same words, and a row without them is refused', () => {
+  for (const row of MEASURED_THROUGHPUT_ROWS) {
+    assert.ok(Array.isArray(row.steps), 'every row says what stood between when it was measured')
+    for (const k of row.steps) assert.ok(TRANSFER_STEPS.includes(k), k)
+  }
+  const { steps, ...noSteps } = MEASURED_THROUGHPUT_ROWS[0]
+  assert.throws(() => assertMeasuredRows([noSteps]), /steps must be a list/)
+})
+
 test('steps: an unknown kind, an extra field or a non-list is refused with its reason', () => {
   assert.deepEqual(stepsIssues(undefined), [])
   assert.deepEqual(stepsIssues([]), [])
@@ -103,6 +112,14 @@ test('an end may not be a robot frame or something that moves with this robot', 
   assert.match(transferEndpointRefusal(byId('tcp'), robot, objects), /robot's own frame/)
   assert.match(transferEndpointRefusal(byId('cam'), robot, objects), /moves with this robot/)
   assert.match(transferEndpointRefusal(undefined, robot, objects), /not on the scene/)
+})
+
+test('the one endpoint check both writers run: refuses a robot frame and what rides the robot, passes an end not on the scene', () => {
+  const objects = scene([])
+  const robot = { baseFrame: { id: 'base' } }
+  assert.doesNotThrow(() => assertTransferEndpoints([{ from: 'conv', to: 'gone' }], robot, objects), 'a deleted end reads as broken, it is not refused')
+  assert.doesNotThrow(() => assertTransferEndpoints(null, robot, objects))
+  assert.throws(() => assertTransferEndpoints([{ from: 'conv', to: 'tcp' }], robot, objects), /^Error: transfers: ".*" cannot be an end — a robot's own frame/)
 })
 
 test('0 transfers is a declared absence, not an error', () => {

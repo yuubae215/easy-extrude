@@ -595,15 +595,8 @@ export class GraspController {
     if (!robot) return false
     const ui = this._ctrl._uiView
     try {
-      // The same refusal on both paths: an end on the scene that cannot be one.
-      const objects = [...(this._ctrl._scene?.objects?.values() ?? [])]
-      for (const t of transfers ?? []) {
-        for (const end of [t.from, t.to]) {
-          const obj = this._ctrl._scene?.objects?.get(end)
-          const why = obj ? transferEndpointRefusal(obj, robot, objects) : null
-          if (why) throw new Error(`"${obj.name ?? end}" cannot be an end — ${why}`)
-        }
-      }
+      // Both writers refuse an end that cannot be one, through the domain's one
+      // check (`assertTransferEndpoints`); a refusal throws to the toast below.
       const declared = this._ctrl._ctxCtrl?.declareRobotTransfers?.(robot.baseFrame.id, transfers) ?? null
       if (declared) {
         Promise.resolve(declared).then(() => this.refreshRobots())

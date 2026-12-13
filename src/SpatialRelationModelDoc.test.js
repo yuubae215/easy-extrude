@@ -160,6 +160,8 @@ test('置く keeps folding onto the verb in the shared lookup; the work words ar
   const { canonicalKey, canonicalKeyIn } = await import('./context/SynonymQuotient.js')
   assert.equal(canonicalKey('置く'), 'place')
   assert.equal(canonicalKeyIn('置き場', 'materialFlow'), 'to')
-  assert.equal(canonicalKeyIn('ピックプレース', 'materialFlow'), 'transfer')
+  // Held back until ADR-181 decides whether it names the edge or a task name (PR #475 review).
+  for (const w of ['ピックプレース', 'pick and place']) assert.equal(canonicalKeyIn(w, 'materialFlow'), null, w)
+  assert.equal(canonicalKeyIn('移載', 'materialFlow'), 'transfer')
   assert.equal(canonicalKeyIn('取る所', 'materialFlow'), 'from')
 })

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { estimateLine, unmatchedConditions } from './ThroughputEstimateMath.js'
-import { ESTIMATE_KIND, estimateThroughput, THROUGHPUT_TASK, CAMERA_CONFIGURATION } from '../domain/throughputEstimate.js'
+import { ESTIMATE_KIND, estimateThroughput, THROUGHPUT_TASK, CAMERA_CONFIGURATION, MEASURED_THROUGHPUT_ROWS } from '../domain/throughputEstimate.js'
 import { ROBOT_MODEL_ID } from '../domain/robotModel.js'
 import { resolveRobots } from '../domain/robotFrames.js'
 import { transferEstimates } from '../domain/transfer.js'
@@ -160,4 +160,17 @@ test('ADR-181 S2: a declared step between misses every row and says so; [] and u
   const line = estimateLine(withSteps)
   assert.match(line.text, /steps between inspect → process/)
   assert.match(line.text, /nothing between/)
+})
+
+test('ADR-181 S2 (PR #475 review): the steps condition is read off the rows, not written beside them', () => {
+  const base = { basePose: { position: { x: 0, y: 0, z: 0 }, quaternion: null },
+    from: { x: 1000, y: 0, z: 0 }, to: { x: 0, y: 1000, z: 0 },
+    task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND }
+  // A table that HAS measured an inspect between: the same steps now match, and
+  // the gap's wording names what the table has — nothing here knows the words.
+  const rows = MEASURED_THROUGHPUT_ROWS.map(r => ({ ...r, steps: ['inspect'], provenance: 'test row' }))
+  assert.equal(estimateThroughput({ ...base, steps: ['inspect'] }, rows).kind, ESTIMATE_KIND.ESTIMATED)
+  const plain = estimateThroughput({ ...base, steps: [] }, rows)
+  assert.equal(plain.kind, ESTIMATE_KIND.NO_MATCHING_ROW)
+  assert.deepEqual(unmatchedConditions(plain.conditions, rows), [{ condition: 'steps', value: 'nothing between', tableHas: ['inspect'] }])
 })
