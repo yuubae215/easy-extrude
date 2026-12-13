@@ -31,7 +31,7 @@ import {
   collectWorldSnapTargets,
 } from '../../model/CuboidModel.js'
 import { resolveDragPlaneNormal } from '../dragPlaneNormal.js'
-import { computeApproachWarmth } from '../../service/SemanticInferencer.js'
+import { computeApproachWarmth, touchingSolidIds } from '../../service/SemanticInferencer.js'
 import { projectToScreen, pickBestSnapTarget } from '../snap/SnapSystem.js'
 import { boundsOf } from '../../view/CommandFeedbackMath.js'
 import {
@@ -133,6 +133,14 @@ export class GrabOperationHandler {
       isSuggesting:    false,
       /** The suggestion currently displayed, or null. @type {object|null} */
       currentSuggestion: null,
+      /**
+       * What this gesture showed about the moved Solid's partners (ADR-182) —
+       * read by the offer ranking. Exists from a gesture's start to its
+       * confirm/cancel (G-key grab and mouse drag alike); null between gestures,
+       * and then nothing is offered (an offer is about a move).
+       * @type {import('../../service/SemanticInferencer.js').MoveEvidence|null}
+       */
+      moveEvidence:    null,
     }
 
     /**
@@ -241,6 +249,7 @@ export class GrabOperationHandler {
       const selObj = ctrl._scene.getObject(id)
       if (selObj) s.allStartCorners.set(id, _grabHandlesOf(selObj).map(c => c.clone()))
     }
+    this.beginMoveEvidence()
     // segmentStartCorners tracks the start of each individual drag segment (touch).
     // Initially identical to allStartCorners; re-snapshotted on each touch re-down.
     s.segmentStartCorners = new Map(
@@ -289,6 +298,42 @@ export class GrabOperationHandler {
     ctrl._uiView.setCursor('grabbing')
     this.updateStatus()
     ctrl._updateMobileToolbar()
+  }
+
+  // ── Move evidence (ADR-182) — one per gesture, owned here ────────────────
+
+  /**
+   * Start collecting what this gesture shows. The contacts the moved Solid has
+   * NOW are what lets a later contact be told new from kept. Called at the
+   * start of a G-key grab and of a mouse drag (the drag shares this state).
+   */
+  beginMoveEvidence() {
+    const { _ctrl: ctrl } = this
+    const [only] = ctrl._selectedIds.size === 1 ? ctrl._selectedIds : []
+    const moved = only ? ctrl._scene.getObject(only) : null
+    this.state.moveEvidence = {
+      touchingAtStart: touchingSolidIds(moved, ctrl._scene.objects.values()),
+      stackPartnerId:  null,
+      // E1 has no source until face snapping (Issue #477 S4 — DEF-092): the
+      // geometry snap's switch is never turned on, and a point snap says no face.
+      snapped:         null,
+    }
+  }
+
+  /**
+   * The stack assist landed the moved thing on a surface this frame. The last
+   * landing is kept: sliding along the same top reports nothing ("already
+   * resting") and must not erase where it landed.
+   * @param {{entityId?: string|null}|null} stackContact
+   */
+  noteStackLanding(stackContact) {
+    const ev = this.state.moveEvidence
+    if (ev && stackContact?.entityId) ev.stackPartnerId = stackContact.entityId
+  }
+
+  /** The gesture is over: its evidence goes with it. */
+  endMoveEvidence() {
+    this.state.moveEvidence = null
   }
 
   /**
@@ -388,6 +433,7 @@ export class GrabOperationHandler {
     // What to offer is read from the scene NOW, before the write below tears it
     // down; it is shown (or the accepted one taken) once the move is recorded.
     const offer = accept ? null : ctrl._offerAfterMove()
+    this.endMoveEvidence()
 
     // ── The declaration, LAST (ADR-129 D1) ───────────────────────────────
     // The write recompiles and re-imports, and `_clearScene` runs synchronously
@@ -412,6 +458,7 @@ export class GrabOperationHandler {
       s.currentSuggestion = null
       ctrl._quickDragCtx.hideDragSuggestion()
     }
+    this.endMoveEvidence()
     for (const obj of ctrl._scene.objects.values()) {
       if (obj instanceof Solid) obj.meshView?.setApproachWarmth(0)
     }
@@ -872,6 +919,7 @@ export class GrabOperationHandler {
     )
     s.stacking = stacking
     if (stackContact) s.stackContact = stackContact
+    this.noteStackLanding(stackContact)
     // The entry kept part of the request from happening (a zone height that
     // would put a member on two floors — ADR-170 D5): say why, once per
     // gesture, never a silent stop (原則 #11).

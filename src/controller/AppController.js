@@ -1714,6 +1714,7 @@ export class AppController {
             )
             this._grabHandler.state.stacking = stacking
             if (stackContact) this._grabHandler.state.stackContact = stackContact
+            this._grabHandler.noteStackLanding(stackContact)
             if (stacking) {
               // Snap engagement flash: the quick-drag stack path shares the
               // handler's snap state, so it shares the same diff/spawn too.
@@ -1886,6 +1887,7 @@ export class AppController {
     }
 
     const offer = accept ? null : this._offerAfterMove()
+    this._grabHandler.endMoveEvidence()
     const moveRecord = this._ctxCtrl?.recordConfirmedPoses?.(declaredPoseIds, label) ?? null
     if (accept) this._acceptSuggestion(accept, moveRecord)
     else        this._showOffer(offer, moveRecord)
@@ -1893,10 +1895,15 @@ export class AppController {
 
   /**
    * What to offer for the single selected Solid (SemanticInferencer): relation
-   * offers in the speaker's name (ADR-168 S2-1), then `contains` links.
+   * offers in the speaker's name (ADR-168 S2-1), ranked by what the gesture
+   * showed (ADR-182), then `contains` links.
    * @returns {import('../service/SemanticInferencer.js').Suggestion[]}
    */
   _suggestionsForSelection() {
+    // An offer is about a move: between gestures there is no evidence and
+    // nothing to offer (ADR-182 — no default for "touching when grabbed").
+    const evidence = this._grabHandler.state.moveEvidence
+    if (!evidence) return []
     if (this._selectedIds.size !== 1) return []
     const [movedId] = this._selectedIds
     const moved = this._scene.getObject(movedId)
@@ -1906,6 +1913,7 @@ export class AppController {
       refOf:         (id) => this._ctxService.refForSceneId(id),
       speaker:       this._arrangementCtrl?.speaker ?? null,
       claimedPairs:  this._arrangementCtrl?.claimedPairs() ?? new Set(),
+      evidence,
     })
   }
 
@@ -3064,6 +3072,7 @@ export class AppController {
     if (this._opState.is(S_MOUNT_PICKING))    this._cancelMountPicking()
     if (this._opState.is(S_QUICK_DRAG)) {
       this._quickDragHandler.cancel(this._quickDragCtx)
+      this._grabHandler.endMoveEvidence()
       for (const obj of this._scene.objects.values()) {
         if (obj instanceof Solid) obj.meshView?.setApproachWarmth(0)
       }
@@ -4001,6 +4010,7 @@ export class AppController {
         }
 
         if (this._opState.send('BEGIN_QUICK_DRAG')) {
+          this._grabHandler.beginMoveEvidence()   // the drag shares the grab's gesture state (ADR-182)
           this._quickDragHandler.enter(this._quickDragCtx)
           this._activeDragPointerId = e.pointerId
           this._service.setLinkDragging(this._selectedIds, true)

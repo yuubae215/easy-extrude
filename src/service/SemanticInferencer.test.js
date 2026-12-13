@@ -1,7 +1,8 @@
 /**
- * SemanticInferencer — what is offered after a move (ADR-041, ADR-168 S2-1).
- * The arrangement offers are read by the domain's closed form, carry no score,
- * and are made only in someone's name.
+ * SemanticInferencer — what is offered after a move (ADR-041, ADR-168 S2-1, ADR-182).
+ * The arrangement offers are read by the domain's closed form, carry no numeric
+ * score, are ranked by the kind of evidence the move gave, and are made only in
+ * someone's name.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -9,7 +10,9 @@ import { Vector3 } from 'three'
 import { Solid } from '../domain/Solid.js'
 import { Vertex } from '../graph/Vertex.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
-import { inferSuggestions, bodyOfSolid, computeApproachWarmth } from './SemanticInferencer.js'
+import {
+  inferSuggestions, bodyOfSolid, computeApproachWarmth, touchingSolidIds, EVIDENCE_ORDER, evidenceRank,
+} from './SemanticInferencer.js'
 
 /** An axis-aligned box Solid (mm) from its min and max corners. */
 function boxSolid(id, [x0, y0, z0], [x1, y1, z1]) {
@@ -29,6 +32,8 @@ const ctx = (over = {}) => ({
   refOf: (id) => refs[id] ?? null,
   speaker: 'operator',
   claimedPairs: new Set(),
+  // A gesture that started with nothing touched and gave no snap or stack.
+  evidence: { touchingAtStart: new Set(), stackPartnerId: null, snapped: null },
   ...over,
 })
 
@@ -43,7 +48,7 @@ test('a bin standing on the bench is offered as resting on its +z face, in the s
   assert.equal(s.label, 'Resting on', 'the combination\'s own name')
 })
 
-test('no score and no ranking: an offer carries no confidence', () => {
+test('no numeric score: an offer carries no confidence — its rank is the kind of its evidence (ADR-182)', () => {
   const [s] = inferSuggestions(bin, [bench, bin], ctx())
   assert.equal('confidence' in s, false)
 })
@@ -81,13 +86,78 @@ test('on an edge two faces touch: contact only — saying either face would choo
   assert.equal(s.cell, 'touching:_')
 })
 
-test('several touched partners come out in partner-ref order (deterministic, not ranked)', () => {
+test('several touched partners with the same evidence come out in partner-ref order', () => {
   const left = boxSolid('left', [-100, -50, 0], [0, 50, 100])
   const right = boxSolid('right', [100, -50, 0], [200, 50, 100])
   const mid = boxSolid('mid', [0, -50, 0], [100, 50, 100])
   const r = { left: 'z_left', right: 'a_right', mid: 'mid' }
   const out = inferSuggestions(mid, [left, right, mid], ctx({ refOf: (id) => r[id] }))
   assert.deepEqual(out.map(s => s.partnerRef), ['a_right', 'z_left'])
+})
+
+// ── ADR-182 — ranked by the kind of evidence the move gave ───────────────────
+
+// A box standing on the bench AND against a wall that also stands on the bench.
+const wall = boxSolid('wall', [-300, -250, 800], [-200, 250, 1200])
+const box = boxSolid('box', [-200, -50, 800], [-100, 50, 900])
+const r3 = { bench: 'worktable', wall: 'a_wall', box: 'box' }
+const ev = (over = {}) => ({ touchingAtStart: new Set(), stackPartnerId: null, snapped: null, ...over })
+const offers = (evidence) => inferSuggestions(box, [bench, wall, box], ctx({ refOf: (id) => r3[id], evidence }))
+
+test('no evidence beyond contact: both new contacts, in partner-ref order — the old order', () => {
+  const out = offers(ev())
+  assert.deepEqual(out.map(s => [s.partnerRef, s.because]), [['a_wall', 'new-contact'], ['worktable', 'new-contact']])
+})
+
+test('stacked on the bench: the bench comes first, said resting on +z, because stack', () => {
+  const [first, second] = offers(ev({ stackPartnerId: 'bench' }))
+  assert.equal(first.partnerRef, 'worktable')
+  assert.equal(first.because, 'stack')
+  assert.equal(first.cell, 'touching:+z')
+  assert.equal(second.because, 'new-contact')
+})
+
+test('a contact kept from the grab comes last, after a new one (決定 Q3)', () => {
+  const out = offers(ev({ touchingAtStart: new Set(['wall']) }))
+  assert.deepEqual(out.map(s => [s.partnerRef, s.because]), [['worktable', 'new-contact'], ['a_wall', 'kept-contact']])
+})
+
+test('a snap target outranks a stack landing (the order is a dictionary order, not a sum)', () => {
+  const out = offers(ev({ stackPartnerId: 'bench', snapped: { partnerId: 'wall', face: '+x' } }))
+  assert.deepEqual(out.map(s => [s.partnerRef, s.because]), [['a_wall', 'snap'], ['worktable', 'stack']])
+  assert.equal(out[0].cell, 'touching:+x')
+})
+
+test('on an edge, the face the evidence chose comes first and contact only second (決定 Q4)', () => {
+  // Standing on the bench's top edge: +z and +x both touch.
+  const onEdge = boxSolid('bin', [300, -50, 800], [400, 50, 900])   // the bin, so it has a ref
+  const stacked = inferSuggestions(onEdge, [bench, onEdge], ctx({ evidence: ev({ stackPartnerId: 'bench' }) }))
+  assert.deepEqual(stacked.map(s => [s.cell, s.because]), [['touching:+z', 'stack'], ['touching:_', 'stack']])
+  assert.notEqual(stacked[0].key, stacked[1].key, 'two offers, two keys')
+  // No evidence chose a face: contact only, one offer (saying either face would choose).
+  const plain = inferSuggestions(onEdge, [bench, onEdge], ctx())
+  assert.deepEqual(plain.map(s => s.cell), ['touching:_'])
+})
+
+test('every offer says why it is where it is, in a declared kind', () => {
+  for (const s of offers(ev({ stackPartnerId: 'bench', touchingAtStart: new Set(['wall']) }))) {
+    assert.ok(EVIDENCE_ORDER.includes(s.because))
+  }
+})
+
+test('an undeclared evidence kind throws rather than ranking last (原則 #31)', () => {
+  assert.deepEqual(EVIDENCE_ORDER, ['snap', 'stack', 'new-contact', 'kept-contact'])
+  assert.throws(() => evidenceRank('guess'), /no place in EVIDENCE_ORDER/)
+})
+
+test('no gesture evidence → throws: "touching when grabbed" has no default (原則 #31)', () => {
+  assert.throws(() => inferSuggestions(bin, [bench, bin], ctx({ evidence: undefined })), /touchingAtStart/)
+})
+
+test('touchingSolidIds reads the same closed form as the offers', () => {
+  assert.deepEqual([...touchingSolidIds(box, [bench, wall, box])].sort(), ['bench', 'wall'])
+  const lifted = boxSolid('box', [-150, -50, 850], [-100, 50, 900])
+  assert.deepEqual([...touchingSolidIds(lifted, [bench, lifted])], [])
 })
 
 /** A plate (mm) at height z; placeType 'Zone' makes it a zone, null a memo. */

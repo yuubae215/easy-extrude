@@ -3432,7 +3432,7 @@ export class SceneService extends EventEmitter {
    *   (ADR-071's remaining value: "put it on top of that", never "make a floor").
    *   Which entities that reaches is decided by their declared policy, not by
    *   their type (ADR-098 §Decision 1).
-   * @returns {{stacking: boolean, stackContact: {x:number,y:number,z:number}|null, refused: string|null}}
+   * @returns {{stacking: boolean, stackContact: {x:number,y:number,z:number,entityId:string|null}|null, refused: string|null}}
    *   the stack-assist outcome, for the caller's snap FX (the handler owns the
    *   feedback, the service owns the geometry), and the reason the policy kept
    *   part of the request from happening — today only a zone height that would
@@ -3543,7 +3543,7 @@ export class SceneService extends EventEmitter {
    * @param {Map<string, import('three').Vector3>} appliedDeltas  per-entity post-policy deltas
    * @param {string|null} activeId
    * @param {Set<string>} movingIds
-   * @returns {{x:number,y:number,z:number}|null} contact point, or null when not stacking
+   * @returns {{x:number,y:number,z:number,entityId:string|null}|null} contact point and the surface landed on, or null when not stacking
    */
   _applyStackAssist(segStartCorners, segStartPositions, appliedDeltas, activeId, movingIds, elevationOf = null) {
     const grabbed = activeId ? this._model.getObject(activeId) : null
@@ -3562,7 +3562,9 @@ export class SceneService extends EventEmitter {
     const samples = this._destinationSamples(grabbed, startCorners, applied)
     if (samples.length === 0) return null
 
-    const highestHitZ = this.highestSurfaceZAt(samples, movingIds)
+    // The surface's id is evidence for what to offer after the move (ADR-182:
+    // "landed on it by stacking") — the same probe, so not a second reading.
+    const { z: highestHitZ, entityId: surfaceId } = this.highestSurfaceAt(samples, movingIds)
     // The Z delta that would seat the grabbed entity's declared bottom on that
     // surface, measured from the segment start — an absolute target, not a
     // correction to whatever the entity's Z happens to be right now.
@@ -3586,7 +3588,7 @@ export class SceneService extends EventEmitter {
     // footprint, which for an origin-point probe is that single point.
     const cx = samples.reduce((a, s) => a + s.x, 0) / samples.length
     const cy = samples.reduce((a, s) => a + s.y, 0) / samples.length
-    return { x: cx, y: cy, z: highestHitZ }
+    return { x: cx, y: cy, z: highestHitZ, entityId: surfaceId }
   }
 
   /**
