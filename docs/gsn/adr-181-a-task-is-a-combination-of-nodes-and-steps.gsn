@@ -276,14 +276,3 @@ artifacts
                     artifacts
                     - "docs/DEFERRAL_LEDGER.md"
 
-                goal PickAndPlaceNamesNothingYet
-                uuid 5e0c9c56-5c0a-49c7-9448-7e663e13ae5a
-                summary "「ピックプレース」は辺の語にも作業の名の語にも引かず、どちらかは S3 の俯瞰で当事者が決める"
-                labels def-089
-
-                    solution PickAndPlaceDeferralIsRegistered
-                    uuid 242b786b-d6da-4f4e-955e-d1f8b4b486d8
-                    summary "DEFERRAL_LEDGER の DEF-089 (満期は辞書がその語をどちらかに置いたとき)。外したことは SpatialRelationModelDoc.test.js が問う"
-                    artifacts
-                    - "docs/DEFERRAL_LEDGER.md"
-                    - "src/SpatialRelationModelDoc.test.js"

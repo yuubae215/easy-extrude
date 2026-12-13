@@ -178,11 +178,10 @@ export const QUOTIENT_TABLE = Object.freeze([
   // different task from palletizing (owner 2026-12-10). Pinned to the code and
   // to docs/SPATIAL_RELATION_MODEL.md §7 by src/SpatialRelationModelDoc.test.js.
   { key: 'transfer', en: 'transfer', ja: '搬送', cat: 'materialFlow',
-    // Not "pick and place" / ピックプレース (review of PR #475, 2026-12-13): the
-    // owner's words use it both for this edge and inside a task name (ばら積み
-    // ピックプレース = bulkPicking, ADR-181 D5). Which one it says is decided
-    // before S3; until then it folds onto nothing (ADR-181 §語の保留).
-    synonyms: ['transfer', '搬送', '移載'] },
+    // "pick and place" / ピックプレース is the general word for this edge — owner
+    // 2026-12-13 (DEF-089 closed): bulkPicking is ばら積みピッキング, so no task
+    // name claims it (ADR-181, PR #475 review).
+    synonyms: ['transfer', 'pick and place', 'pick-and-place', '搬送', '移載', 'ピックアンドプレース', 'ピックプレース'] },
   { key: 'from', en: 'from', ja: '取る所', cat: 'materialFlow',
     synonyms: ['from', 'pick from', 'pick location', 'source', '取る所', '取り出し元', 'ピック位置', '搬送元'] },
   { key: 'to', en: 'to', ja: '置く所', cat: 'materialFlow',
