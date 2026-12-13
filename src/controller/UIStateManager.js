@@ -19,6 +19,7 @@ import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { isZone }          from '../domain/zone.js'
 import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
 import { sizeOfCorners } from '../domain/hollowBody.js'
+import { flowNodeOf } from '../domain/flowNode.js'
 import { SpatialLink }     from '../domain/SpatialLink.js'
 import { getCentroid }     from '../model/CuboidModel.js'
 import { ICONS }           from '../view/UIView.js'
@@ -206,9 +207,13 @@ export class UIStateManager {
       onAddFrame,
       onSelectFrame,
       // What this object declares about itself — mass and centre of mass (ADR-164
-      // D1: the WORK domain lives on the object's own panel). null when it is not
+      // D1: the WORKPIECE domain lives on the object's own panel). null when it is not
       // something a grasp can be for.
       work: obj instanceof Solid ? (ctrl._graspCtrl?.workDeclarationsOf(obj.id) ?? null) : null,
+      // This Solid as a node of the material flow (ADR-181 S1). `declared: null` =
+      // not declared a node (the editor offers to declare it). null for anything
+      // that is not a Solid — only a Solid declares itself a node (Q1).
+      flowNode: obj instanceof Solid ? { id: obj.id, declared: flowNodeOf(obj) } : null,
       // A zone's owner and the zones it overlaps (ADR-170 S3). null for anything
       // that is not a zone — a memo Region is not a place.
       zone: isZone(obj) ? (ctrl._zoneOwnershipCtrl?.panelFor(obj.id) ?? null) : null,

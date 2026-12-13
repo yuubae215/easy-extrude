@@ -211,6 +211,9 @@ function generateObjects(entities, refMap, positions) {
           ...(entity.innerDimensions
             ? { innerDimensions: { x: entity.innerDimensions.x, y: entity.innerDimensions.y, z: entity.innerDimensions.z } }
             : {}),
+          // ADR-181 S1: this Solid as a node of the material flow, as declared
+          // (absent = not a node; never filled in on read).
+          ...(entity.flowNode != null ? { flowNode: { ...entity.flowNode } } : {}),
         })
 
         // Auto-generated Origin CoordinateFrame (ADR-037)

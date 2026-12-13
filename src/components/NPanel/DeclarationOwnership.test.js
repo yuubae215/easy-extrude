@@ -32,7 +32,7 @@ const COMPONENTS = join(ROOT, 'src/components')
 
 /** The ONE file allowed to hold each home's editors. */
 const HOME_FILE = Object.freeze({
-  [DECLARATION_HOME.WORK_PANEL]:  'src/components/NPanel/declarations/WorkDeclarations.jsx',
+  [DECLARATION_HOME.SOLID_PANEL]:  'src/components/NPanel/declarations/WorkDeclarations.jsx',
   [DECLARATION_HOME.TCP_PANEL]:   'src/components/NPanel/declarations/HandDeclarations.jsx',
   [DECLARATION_HOME.ROBOT_PANEL]: 'src/components/NPanel/declarations/ArmDeclarations.jsx',
   [DECLARATION_HOME.RELATION_PANEL]: 'src/components/NPanel/declarations/GraspDeclarations.jsx',
@@ -99,8 +99,8 @@ test('every declaration in the table has an editor on screen — declarations wi
 })
 
 test('the robot\'s panel and the tcp\'s panel carry no workpiece declaration (Phase 7 完了条件)', () => {
-  const work = new Set(DECLARATION_OWNERS.find(r => r.domain === DECLARATION_DOMAIN.WORK).declarations)
-  const elsewhere = editorsOnScreen().filter(e => work.has(e.key) && e.file !== HOME_FILE[DECLARATION_HOME.WORK_PANEL])
+  const work = new Set(DECLARATION_OWNERS.find(r => r.domain === DECLARATION_DOMAIN.WORKPIECE).declarations)
+  const elsewhere = editorsOnScreen().filter(e => work.has(e.key) && e.file !== HOME_FILE[DECLARATION_HOME.SOLID_PANEL])
   assert.deepEqual(elsewhere, [])
 })
 

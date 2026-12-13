@@ -339,3 +339,26 @@ test('declaring a zone owner is one doc-edit command; undo takes it back; a seco
   await pushed[0].undo()
   assert.equal(svc.getDoc().owners, undefined, 'undo returns the zone to undeclared')
 })
+
+test('a document-known robot refuses an end that rides it, through the same check as the scene\'s writer — nothing is edited (PR #475 review, 原則 #25)', () => {
+  const ctrl = makeCtrl()
+  const scene = new Map([
+    ['f_base', { id: 'f_base', name: 'robot_base', parentId: null, robotRole: 'base' }],
+    ['f_tcp',  { id: 'f_tcp', name: 'tcp', parentId: 'f_base', robotRole: 'tcp' }],
+    ['cam',    { id: 'cam', name: 'wrist cam', parentId: 'f_tcp', camera: {} }],
+    ['pal',    { id: 'pal', name: 'pallet', parentId: null }],
+  ])
+  ctrl._scene = { objects: scene }
+  ctrl._ctxService = {
+    on() {}, loaded: true,
+    refForSceneId: (id) => ({ f_base: 'rb', cam: 'cam', pal: 'pal' })[id] ?? null,
+    getDoc: () => { throw new Error('refused before the document is read') },
+  }
+  const cc = new ContextController(ctrl)
+  let edited = false
+  cc._runDocEdit = () => { edited = true }
+  assert.throws(() => cc.declareRobotTransfers('f_base', [{ from: 'cam', to: 'pal' }]),
+    /transfers: "wrist cam" cannot be an end — it moves with this robot/)
+  assert.equal(edited, false)
+  assert.throws(() => cc.declareRobotTransfers('f_base', [{ from: 'pal', to: 'f_tcp' }]), /a robot's own frame/)
+})

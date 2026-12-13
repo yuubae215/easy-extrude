@@ -66,7 +66,10 @@ async function selectRobot(page) {
 async function addTransfer(page, from, to) {
   await page.getByTestId('robot-transfer-from').selectOption({ label: from })
   await page.getByTestId('robot-transfer-to').selectOption({ label: to })
+  // Chosen but not added: the form says so (owner 2026-12-13 — read as an edit of the row above).
+  await expect(page.getByTestId('robot-transfer-pending')).toContainText('not added yet')
   await page.getByTestId('robot-transfer-add').click()
+  await expect(page.getByTestId('robot-transfer-pending')).toHaveCount(0)
 }
 
 test('the robot panel declares transfers from → to, sets each task, and undo takes the last act back (ADR-178 S2)', async ({ page }) => {
@@ -272,5 +275,76 @@ test('an end selected shows the swing of the transfers it belongs to; far apart 
   await selectRobot(page)
   await expect(page.getByTestId('robot-transfer-estimate')).toContainText('≈ 200 cases/h (estimated)')
   await expect(page.getByTestId('robot-transfer-estimate-caution')).toContainText(/J1 turns about 6° more or less here/)
+  expect(errors).toEqual([])
+})
+
+test('the steps between pick and put: added in order, removed one at a time, "nothing between" ≠ undeclared; a step turns the estimate into a named gap, undo and save keep them (ADR-181 S2)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  const estimate = () => page.getByTestId('robot-transfer-estimate')
+  const steps = () => rows(page).nth(0).getByTestId('robot-transfer-steps')
+
+  await selectRobot(page)
+  await expect(steps()).toHaveAttribute('data-steps', 'undeclared')
+  await expect(steps()).toContainText('not declared')
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+
+  // Twice, so the second append must see the first: inspect → process.
+  await rows(page).nth(0).getByTestId('robot-transfer-step-add-inspect').click()
+  await expect(steps()).toHaveAttribute('data-steps', 'inspect')
+  await rows(page).nth(0).getByTestId('robot-transfer-step-add-process').click()
+  await expect(steps()).toHaveAttribute('data-steps', 'inspect,process')
+  await expect(estimate()).toHaveAttribute('data-estimate-tone', 'gap')
+  await expect(estimate()).toContainText('steps between inspect → process')
+
+  // Remove the first: the order of what is left is kept.
+  await rows(page).nth(0).getByTestId('robot-transfer-step-remove').nth(0).click()
+  await expect(steps()).toHaveAttribute('data-steps', 'process')
+
+  // "nothing between" is a declaration, and the plain move's number comes back.
+  await rows(page).nth(0).getByTestId('robot-transfer-steps-none').click()
+  await expect(steps()).toHaveAttribute('data-steps', 'none')
+  await expect(steps()).toContainText('nothing (a plain move)')
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+
+  // Undo takes back the last act only.
+  const canvas = page.locator('#canvas-container canvas')
+  const box = await canvas.boundingBox()
+  await canvas.click({ position: { x: box.width / 2, y: box.height - 40 } })
+  await page.keyboard.press('Control+z')
+  await selectRobot(page)
+  await expect(steps()).toHaveAttribute('data-steps', 'process')
+
+  // Saved and read back: the steps ride the layout.
+  const saved = await page.evaluate(() => window.__easyExtrude.layoutSnapshot())
+  const base = saved.entities.find(e => e.robotRole === 'base')
+  expect(base.transfers[0].steps).toEqual([{ kind: 'process' }])
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), saved)).toBe(true)
+  await selectRobot(page)
+  await expect(steps()).toHaveAttribute('data-steps', 'process')
+
+  // Undeclare: back to saying nothing.
+  await rows(page).nth(0).getByTestId('robot-transfer-steps-clear').click()
+  await expect(steps()).toHaveAttribute('data-steps', 'undeclared')
+  expect(errors).toEqual([])
+})
+
+test('choosing the ends of a new transfer changes no row until "add transfer" — the form says so (owner 2026-12-13)', async ({ page }) => {
+  const errors = await boot(page)
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
+  await selectRobot(page)
+  await expect(page.getByTestId('robot-transfer-new')).toContainText('New transfer')
+  await page.getByTestId('robot-transfer-from').selectOption({ label: 'Stacked box 1' })
+  await page.getByTestId('robot-transfer-to').selectOption({ label: 'Stacked box 2' })
+  await expect(page.getByTestId('robot-transfer-pending')).toContainText('Stacked box 1 → Stacked box 2 is not added yet')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(page.getByTestId('robot-transfer-estimate')).toContainText('swing 90°')   // the template's own row, unchanged
+
+  await page.getByTestId('robot-transfer-add').click()
+  await expect(rows(page)).toHaveCount(2)
+  await expect(page.getByTestId('robot-transfer-pending')).toHaveCount(0)
+  await rows(page).nth(1).getByTestId('robot-transfer-task').selectOption('depalletize')
+  await expect(rows(page).nth(1).getByTestId('robot-transfer-estimate')).toContainText('swing 39°')
+  await expect(rows(page).nth(0).getByTestId('robot-transfer-estimate')).toContainText('swing 90°')
   expect(errors).toEqual([])
 })

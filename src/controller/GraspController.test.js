@@ -23,6 +23,7 @@ import { DEFAULT_HAND_BY_KIND, wireGripperFromHand } from '../domain/robotHand.j
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 import { BffUnavailableError } from '../service/BffClient.js'
+import { assertTransferEndpoints } from '../domain/transfer.js'
 
 /**
  * Two entities, exactly one of them graspable (ADR-117). The entity COUNT (2) is
@@ -964,14 +965,21 @@ test('scene-only robot: transfers are written through the scene writer as ONE un
   assert.deepEqual(calls.at(-1), ['f_base', null])
 })
 
-test('an end that rides the robot is refused and said — nothing is written (ADR-178 S2)', () => {
+test('a writer\'s refusal of an end is said, and nothing is recorded — the controller itself checks nothing (ADR-178 S2, PR #475 review)', () => {
   const { gc, ctrl } = setup({})
   withPlaces(ctrl)
-  let wrote = false
-  ctrl._service.setRobotTransfers = () => { wrote = true; return true }
+  ctrl._commandStack = { pushed: [], push(c) { this.pushed.push(c) } }
+  // The real writer refuses through the domain's one check (assertTransferEndpoints).
+  ctrl._service.setRobotTransfers = (id, list) => {
+    assertTransferEndpoints(list, { baseFrame: { id } }, ctrl._scene.objects.values())
+    return true
+  }
   assert.equal(gc.setRobotTransfers('f_base', [{ from: 'cam', to: 'pal' }]), false)
-  assert.equal(wrote, false)
-  assert.match(ctrl._uiView.toasts.at(-1).msg, /moves with this robot/)
+  assert.equal(ctrl._commandStack.pushed.length, 0)
+  assert.match(ctrl._uiView.toasts.at(-1).msg, /Transfer not set — "wrist cam" cannot be an end — it moves with this robot/)
+  const src = readFileSync(new URL('./GraspController.js', import.meta.url), 'utf8')
+  const body = src.slice(src.indexOf('  setRobotTransfers(robotId, transfers) {'), src.indexOf('\n  }\n', src.indexOf('  setRobotTransfers(robotId, transfers) {')))
+  assert.doesNotMatch(body, /transferEndpointRefusal/, 'the refusal lives in the domain, run by both writers — not here')
 })
 
 test('a deleted end keeps its transfer as a broken row that says which end (ADR-178 S2)', () => {

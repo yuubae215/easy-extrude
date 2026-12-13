@@ -120,6 +120,7 @@ export function serializeScene(scene) {
         localCorners: obj.localCorners.map(lc => ({ x: lc.x, y: lc.y, z: lc.z })),
         // Absent key = a solid body (ADR-155 D2) — not written as null/zero.
         ...(obj.innerDimensions ? { innerDimensions: { ...obj.innerDimensions } } : {}),
+        ...(obj.flowNode ? { flowNode: { ...obj.flowNode } } : {}),
       })
     } else if (obj instanceof Profile) {
       const sr = obj.sketchRect

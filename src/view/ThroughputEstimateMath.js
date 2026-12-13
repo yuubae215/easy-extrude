@@ -30,7 +30,7 @@
  * @module view/ThroughputEstimateMath
  */
 
-import { ESTIMATE_KIND, MEASURED_THROUGHPUT_ROWS, CONDITION_UNKNOWN, AZIMUTH_J1_TOLERANCE_DEG } from '../domain/throughputEstimate.js'
+import { ESTIMATE_KIND, MEASURED_THROUGHPUT_ROWS, CONDITION_UNKNOWN, AZIMUTH_J1_TOLERANCE_DEG, stepsKey } from '../domain/throughputEstimate.js'
 import { robotModelById, isRobotModelId } from '../domain/robotModel.js'
 
 /** The catalog's name for a robot model id (the id itself when it is not in the catalog). */
@@ -41,6 +41,7 @@ const CONDITION_LABEL = Object.freeze({
   task:                'task',
   robotModel:          'robot model',
   cameraConfiguration: 'camera',
+  steps:               'steps between',
 })
 
 /** Words for a condition's value on screen. Unlisted values are shown as they are. */
@@ -61,8 +62,8 @@ const band = (min, max, fmt) => (fmt(min) === fmt(max) ? fmt(min) : `${fmt(min)}
  * values the table does have — or `[]` when every condition is in the table
  * on its own and only the combination is missing.
  *
- * @param {{task: string|null, robotModel: string|null, cameraConfiguration: string|null}} conditions
- * @param {ReadonlyArray<{tasks: readonly string[], robotModel: string, cameraConfiguration: string}>} rows
+ * @param {{task: string|null, robotModel: string|null, cameraConfiguration: string|null, steps?: ReadonlyArray<string>|null}} conditions
+ * @param {ReadonlyArray<{tasks: readonly string[], robotModel: string, cameraConfiguration: string, steps?: readonly string[]}>} rows
  * @returns {Array<{condition: string, value: string|null, tableHas: string[]}>}
  */
 export function unmatchedConditions(conditions, rows = MEASURED_THROUGHPUT_ROWS) {
@@ -72,7 +73,16 @@ export function unmatchedConditions(conditions, rows = MEASURED_THROUGHPUT_ROWS)
     cameraConfiguration: rows.map(r => r.cameraConfiguration),
   }
   const out = []
+  // ADR-181 S2: the steps between, read off the rows (each row says what stood
+  // between when it was measured — [] reads "nothing between"). Undeclared
+  // steps are not a miss until S3.
+  const steps = conditions.steps ?? null
+  const stepsWords = (list) => (list.length === 0 ? 'nothing between' : stepsKey(list))
+  if (Array.isArray(steps) && !rows.some(r => stepsKey(r.steps ?? []) === stepsKey(steps))) {
+    out.push({ condition: 'steps', value: stepsWords(steps), tableHas: [...new Set(rows.map(r => stepsWords(r.steps ?? [])))] })
+  }
   for (const condition of Object.keys(CONDITION_LABEL)) {
+    if (condition === 'steps') continue
     const value = conditions[condition] ?? null
     const tableHas = [...new Set(valuesOf[condition])].filter(v => v !== CONDITION_UNKNOWN)
     const known = value !== null && value !== CONDITION_UNKNOWN

@@ -791,6 +791,11 @@ const DRAFT_WITH_IMPLEMENTATION = [
        + '`FunctionMatcher.js` / `SpatialCommandParser` は 1 つも存在しない。'
        + 'ADR-052 が φ を 5W1H 語彙全体へ一般化した結果、引用だけが増えた。'
        + 'この行が消えるのは ADR-044 の判断が閉じたとき (DEF-017)' },
+  { adr: 'ADR-181',
+    why: '**段の実装中であって、上げ忘れではない。** S1 (ノードの語 — 種類・置かれ方・動くか) '
+       + 'を当事者の俯瞰の合意 (2026-12-12「Q1〜Q3 は推奨で良い」) で実装した。`Retires:` は S4 で消える '
+       + '搬送の `task` の欄 (`TRANSFER_TASKS` とスキーマの記述) を指すので、Accepted にできるのは S4 の後 — '
+       + '今上げると `pnpm test:adr` が落ちる。この行が消えるのは ADR-181 が Accepted になったとき' },
 ]
 
 if (ledger !== null) {

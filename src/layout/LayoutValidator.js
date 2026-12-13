@@ -16,6 +16,7 @@ import {
 } from './LayoutDslSchema.js'
 import { hollowBodyGap, trayNormalFormGap } from '../domain/hollowBody.js'
 import { viewerFrameGap } from '../domain/viewerFrame.js'
+import { flowNodeIssues } from '../domain/flowNode.js'
 import { isRetiredRelationWord, unclaimedIssues } from './LegacyRelations.js'
 import { isZonePlaceType, plateElevationOf, zoneElevationConflicts } from '../domain/zone.js'
 
@@ -72,6 +73,15 @@ export function validateLayoutDsl(dsl) {
 
     if (!entity.name || typeof entity.name !== 'string') {
       errors.push(`entities[${i}] must have a non-empty string "name"`)
+    }
+
+    // ADR-181 S1: a node of the material flow is a Solid's declaration (Q1), and
+    // an unknown word is refused with the reason (never dropped to "not a node").
+    if (entity.flowNode !== undefined && entity.flowNode !== null) {
+      if (entity.type !== 'Solid') {
+        errors.push(`entities[${i}] ("${entity.ref}") flowNode: only a Solid declares itself a node of the material flow`)
+      }
+      for (const issue of flowNodeIssues(entity.flowNode)) errors.push(`entities[${i}] ("${entity.ref}") ${issue}`)
     }
 
     if (entity.type === 'Solid') {

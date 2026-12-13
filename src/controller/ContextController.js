@@ -66,9 +66,10 @@ import {
 import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
-  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityCamera, setEntityMassDeclaration,
+  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
   adoptSceneEntities, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
+import { assertTransferEndpoints } from '../domain/transfer.js'
 import { planSceneAdoption, adoptionRefusalMessage, adoptionToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
@@ -826,6 +827,8 @@ export class ContextController {
     if (!this._ctxService.loaded) return null
     const ref = this._ctxService.refForSceneId(frameId)
     if (!ref) return null
+    // The same refusal as the scene's writer — the domain's one check (原則 #25).
+    assertTransferEndpoints(transfers, { baseFrame: { id: frameId } }, this._ctrl._scene.objects.values())
     const toRef = (id) => {
       const r = this._ctxService.refForSceneId(id)
       if (r) return r
@@ -839,6 +842,25 @@ export class ContextController {
     const beforeDoc = this._ctxService.getDoc()
     const afterDoc  = setEntityTransfers(beforeDoc, ref, asRefs)
     return this._runDocEdit(beforeDoc, afterDoc, 'Set transfers', 'Could not save the transfers')
+  }
+
+  /**
+   * Declare (or clear) a document-known Solid as a node of the material flow
+   * (ADR-181 S1) — one undoable doc-edit. Returns `null` when the document does
+   * not know this Solid (the caller then writes the scene and owns that undo
+   * record — the same split as `declareRobotTransfers`).
+   *
+   * @param {string} solidId  scene id
+   * @param {object|null} flowNode  null = not a node
+   * @returns {Promise|null}
+   */
+  declareFlowNode(solidId, flowNode) {
+    if (!this._ctxService.loaded) return null
+    const ref = this._ctxService.refForSceneId(solidId)
+    if (!ref) return null
+    const beforeDoc = this._ctxService.getDoc()
+    const afterDoc  = setEntityFlowNode(beforeDoc, ref, flowNode)
+    return this._runDocEdit(beforeDoc, afterDoc, flowNode == null ? 'Clear node' : 'Set node', 'Could not save the node')
   }
 
   /**

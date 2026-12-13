@@ -125,15 +125,16 @@ function transferTableWords() {
     .flatMap(row => [...row.split('|')[1].matchAll(/`([^`]+)`/g)].map(m => m[1]))
 }
 
-test('§7 and the dictionary\'s work category name the same words, both ways (ADR-178 S2)', () => {
+test('§7 and the dictionary\'s materialFlow category name the same words, both ways (ADR-178 S2 / ADR-181 S1)', () => {
   const docWords  = new Set(transferTableWords())
-  const dictWords = new Set(QUOTIENT_TABLE.filter(e => e.cat === 'work').map(e => e.key))
-  assert.deepEqual([...dictWords].filter(w => !docWords.has(w)), [], 'in the dictionary (cat work) but not in §7')
-  assert.deepEqual([...docWords].filter(w => !dictWords.has(w)), [], 'in §7 but not in the dictionary (cat work)')
+  const dictWords = new Set(QUOTIENT_TABLE.filter(e => e.cat === 'materialFlow').map(e => e.key))
+  assert.deepEqual([...dictWords].filter(w => !docWords.has(w)), [], 'in the dictionary (cat materialFlow) but not in §7')
+  assert.deepEqual([...docWords].filter(w => !dictWords.has(w)), [], 'in §7 but not in the dictionary (cat materialFlow)')
 })
 
-test('each transfer word names something the code has (ADR-178 S2)', async () => {
-  const { resolveTransfers, transferKey, TRANSFER_TASKS } = await import('./domain/transfer.js')
+test('each material-flow word names something the code has (ADR-178 S2 / ADR-181 S1)', async () => {
+  const { resolveTransfers, transferKey, TRANSFER_TASKS, TRANSFER_STEPS } = await import('./domain/transfer.js')
+  const { flowNodeOf, FLOW_NODE_KINDS, FLOW_NODE_ARRANGEMENTS, FLOW_NODE_FIELDS } = await import('./domain/flowNode.js')
   const sample = resolveTransfers({ transfers: [{ from: 'a', to: 'b' }] }, [])[0]
   const named = {
     transfer:    () => typeof resolveTransfers === 'function' && typeof transferKey === 'function',
@@ -141,6 +142,13 @@ test('each transfer word names something the code has (ADR-178 S2)', async () =>
     to:          () => 'to' in sample,
     palletize:   () => TRANSFER_TASKS.includes('palletize'),
     depalletize: () => TRANSFER_TASKS.includes('depalletize'),
+    flowNode:    () => flowNodeOf({ flowNode: {} }) !== null,
+    ...Object.fromEntries(FLOW_NODE_KINDS.map(k => [k, () => FLOW_NODE_KINDS.includes(k)])),
+    ...Object.fromEntries(FLOW_NODE_ARRANGEMENTS.map(k => [k, () => FLOW_NODE_ARRANGEMENTS.includes(k)])),
+    moving:      () => FLOW_NODE_FIELDS.includes('moving'),
+    steps:       () => 'steps' in sample,
+    inspect:     () => TRANSFER_STEPS.includes('inspect'),
+    process:     () => TRANSFER_STEPS.includes('process'),
   }
   for (const w of transferTableWords()) {
     assert.ok(named[w], `§7 word "${w}" has no pin to code here — say what it names`)
@@ -151,7 +159,9 @@ test('each transfer word names something the code has (ADR-178 S2)', async () =>
 test('置く keeps folding onto the verb in the shared lookup; the work words are reached only by category (ADR-178 S2)', async () => {
   const { canonicalKey, canonicalKeyIn } = await import('./context/SynonymQuotient.js')
   assert.equal(canonicalKey('置く'), 'place')
-  assert.equal(canonicalKeyIn('置き場', 'work'), 'to')
-  assert.equal(canonicalKeyIn('ピックプレース', 'work'), 'transfer')
-  assert.equal(canonicalKeyIn('取る所', 'work'), 'from')
+  assert.equal(canonicalKeyIn('置き場', 'materialFlow'), 'to')
+  // The edge's general word (owner 2026-12-13, DEF-089 closed) — no task name claims it.
+  for (const w of ['ピックプレース', 'pick and place']) assert.equal(canonicalKeyIn(w, 'materialFlow'), 'transfer', w)
+  assert.equal(canonicalKeyIn('移載', 'materialFlow'), 'transfer')
+  assert.equal(canonicalKeyIn('取る所', 'materialFlow'), 'from')
 })

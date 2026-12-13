@@ -384,6 +384,10 @@ export class AppController {
       this._graspCtrl?.refreshRobots()
       this._updateNPanel()
     })
+    // ADR-181 S1: a Solid's node declaration changed — its own panel re-reads.
+    this._service.on('flowNodeChanged', () => {
+      this._updateNPanel()
+    })
     this._service.on('tcpHandChanged', () => {
       this._graspCtrl?.refreshRobots()
       this._updateNPanel()
@@ -1397,6 +1401,14 @@ export class AppController {
       // e2e can hand the app a file written BEFORE a format change (ADR-151's
       // base-relative tcp) and watch the scene-entry upgrade meet it.
       loadLayout: (dsl) => this._loadLayoutTemplateDsl(dsl),
+      // Read-only (ADR-181 S1): each Solid's node declaration as the scene holds it,
+      // and the live scene as a Layout DSL — the e2e saves with the second and
+      // reopens it through `loadLayout`, so "survives saving" is asked of the
+      // real formats, not of the panel's own state.
+      flowNodes: () => [...this._scene.objects.values()]
+        .filter(o => o instanceof Solid)
+        .map(o => ({ name: o.name, flowNode: o.flowNode ? { ...o.flowNode } : null })),
+      layoutSnapshot: () => this._service.decompileToLayoutDsl().dsl,
       // Read-only visibility snapshot (ADR-096) — the E2E guard for the claim
       // this ADR rests on: what the row says and what is DRAWN never disagree.
       // Both axes plus the pixel are reported per entity, because the defect was
