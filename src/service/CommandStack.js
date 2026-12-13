@@ -55,6 +55,33 @@ export class CommandStack {
   }
 
   /**
+   * Whether `command` is the entry the next undo would take back.
+   * @param {object} command
+   */
+  isTop(command) {
+    return this._undo.length > 0 && this._undo[this._undo.length - 1] === command
+  }
+
+  /**
+   * Record an already-executed command IN PLACE OF the one on top, so the two
+   * steps come back with one undo (a move and the claim made on it — Issue #477
+   * 決定 Q6). The replacement must undo to where `expected` started; that is
+   * the caller's to build. Refuses (returns false, changes nothing) when
+   * `expected` is no longer on top — another step landed in between, and
+   * folding across it would take that step back too.
+   * @param {object} expected     the entry being folded into
+   * @param {{label: string, execute(): void, undo(): void}} replacement
+   * @returns {boolean}
+   */
+  supersedeTop(expected, replacement) {
+    if (!this.isTop(expected)) return false
+    this._undo[this._undo.length - 1] = replacement
+    this._redo = []
+    this._notifyLanding('push', replacement.label)
+    return true
+  }
+
+  /**
    * Undo the most recent command.
    * @returns {{label: string} | null} The undone command, or null if stack is empty.
    */

@@ -552,21 +552,41 @@ export class ContextController {
    * @param {string} by          the claimant (an actor ref)
    * @param {string} subjectRef  Layout DSL ref of the moved Solid
    * @param {{of: string, contact?: string, toward?: unknown}} side
+   * @param {{after?: {command: object, beforeDoc: object, settled: Promise}|null}} [opts]
+   *        `after` = the record of the move this claim was offered on
+   *        (`recordConfirmedPoses`); the claim folds into it.
    */
-  claimArrangement(by, subjectRef, side) {
+  claimArrangement(by, subjectRef, side, { after = null } = {}) {
     if (!this._ctxService.loaded) {
       this._ctrl._uiView.showToast('Open a context first — a relation is claimed in a document.', { type: 'warn' })
       return null
     }
-    const beforeDoc = this._ctxService.getDoc()
-    let afterDoc
-    try {
-      afterDoc = claimArrangement(beforeDoc, { by, subject: subjectRef, side })
-    } catch (err) {
-      this._ctrl._uiView.showToast(err.message, { type: 'warn' })
-      return null
+    // A claim made on a move folds into that move's record (Issue #477 決定 Q6):
+    // one undo takes back "moved it, and said it rests there" together. The move
+    // must have landed first — the claim is written on the document it produced.
+    const claim = () => {
+      const stack     = this._ctrl._commandStack
+      const foldInto  = after && stack.isTop(after.command) ? after : null
+      const claimFrom = this._ctxService.getDoc()
+      let afterDoc
+      try {
+        afterDoc = claimArrangement(claimFrom, { by, subject: subjectRef, side })
+      } catch (err) {
+        this._ctrl._uiView.showToast(err.message, { type: 'warn' })
+        return null
+      }
+      const failMsg = 'Could not record the relation'
+      if (!foldInto) return this._runDocEdit(claimFrom, afterDoc, `Claim relation (${by})`, failMsg)
+      const folded = createDocEditCommand(
+        this._ctxService, foldInto.beforeDoc, afterDoc, `${foldInto.command.label} + claim relation (${by})`, this._viewContext(),
+      )
+      return this._executeAndRecord(folded, failMsg, {
+        supersede: foldInto.command,
+        // Another step landed while the claim was written: fold nothing across it.
+        unfolded: () => createDocEditCommand(this._ctxService, claimFrom, afterDoc, `Claim relation (${by})`, this._viewContext()),
+      })
     }
-    return this._runDocEdit(beforeDoc, afterDoc, `Claim relation (${by})`, 'Could not record the relation')
+    return after ? Promise.resolve(after.settled).then(claim) : claim()
   }
 
   /**
@@ -938,9 +958,14 @@ export class ContextController {
    * だから呼び手は**ジェスチャの後片付けを終えてから**これを呼ぶ。分類 (どれを
    * 文書に書くか) は先に要るが、書き込み自体は最後でよい。
    *
+   * 返すのは移動の記録 (`MoveRecord`) — 文書へ書いた doc-edit とその前の文書。
+   * この移動の上で受けた主張は、記録が stack の一番上にある限りそこへ畳まれ、
+   * undo 1 回で両方戻る (Issue #477 決定 Q6 — `claimArrangement` の `after`)。
+   *
    * @param {Iterable<string>} ids  `declarablePoseIds` が返した id
    * @param {string} label  undo ラベル
-   * @returns {Promise|null}
+   * @returns {{command: object, beforeDoc: object, settled: Promise}|null}
+   *          null = 文書に書いた物が無い
    */
   recordConfirmedPoses(ids, label) {
     const moved = [...(ids ?? [])]
@@ -965,7 +990,8 @@ export class ContextController {
       written++
     }
     if (written === 0) return null
-    return this._runDocEdit(beforeDoc, afterDoc, label, 'Could not save the placement')
+    const command = createDocEditCommand(this._ctxService, beforeDoc, afterDoc, label, this._viewContext())
+    return { command, beforeDoc, settled: this._executeAndRecord(command, 'Could not save the placement') }
   }
 
   /**
@@ -975,11 +1001,22 @@ export class ContextController {
    * rather than guessing when the new layout exists (原則 #23).
    */
   _runDocEdit(beforeDoc, afterDoc, label, failMsg) {
-    const ctrl = this._ctrl
     const cmd = createDocEditCommand(this._ctxService, beforeDoc, afterDoc, label, this._viewContext())
+    return this._executeAndRecord(cmd, failMsg)
+  }
+
+  /**
+   * Execute a doc-edit, then record it (post-hoc — CODE_CONTRACTS push vs execute).
+   * With `supersede`, the record takes that entry's place on the stack instead of
+   * landing on top of it; if it is no longer on top, `unfolded()` is pushed — a
+   * record of this edit alone, so undo never reaches past a step that came between.
+   */
+  _executeAndRecord(cmd, failMsg, { supersede = null, unfolded = null } = {}) {
+    const ctrl = this._ctrl
     return Promise.resolve(cmd.execute())
       .then(() => {
-        ctrl._commandStack.push(cmd)   // post-hoc record (CODE_CONTRACTS push vs execute)
+        const folded = supersede && ctrl._commandStack.supersedeTop(supersede, cmd)
+        if (!folded) ctrl._commandStack.push(supersede && unfolded ? unfolded() : cmd)
         ctrl._refreshUndoRedoState()
       })
       .catch(err => {
