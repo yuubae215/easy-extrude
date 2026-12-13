@@ -190,6 +190,17 @@ export const QUOTIENT_TABLE = Object.freeze([
     synonyms: ['palletize', 'palletizing', 'palletise', 'パレタイズ', 'パレタイジング'] },
   { key: 'depalletize', en: 'depalletize', ja: 'デパレタイズ', cat: 'materialFlow',
     synonyms: ['depalletize', 'depalletizing', 'depalletise', 'デパレタイズ', 'デパレタイジング'] },
+  // ADR-181 S3 — the other task NAMES the owner gave (2026-12-10). A name is
+  // DERIVED from the transfer's two nodes (`src/domain/transferTask.js` — the
+  // table of which node pair each name is); `task` still declares only the
+  // two above until S4 retires it. "bin picking" stays out: the grasp side
+  // names its scene layer so (ADR-078) — one word, one fact.
+  { key: 'repalletize', en: 'repalletize', ja: 'リパレタイズ', cat: 'materialFlow',
+    synonyms: ['repalletize', 'repalletizing', 'repalletise', 'リパレタイズ', 'リパレタイジング'] },
+  { key: 'bulkPicking', en: 'bulk picking', ja: 'ばら積みピッキング', cat: 'materialFlow',
+    synonyms: ['bulk picking', 'random picking', 'ばら積みピッキング', 'バラ積みピッキング'] },
+  { key: 'cageCartLoading', en: 'cage-cart loading', ja: 'かご車への積み付け', cat: 'materialFlow',
+    synonyms: ['cage-cart loading', 'cage cart loading', 'roll cage loading', 'かご車への積み付け', 'かご車積み付け', 'カゴ車積み付け'] },
   // ADR-181 S1 — a NODE of the material flow: the object a transfer picks from
   // or puts to (a vertex — the same word as Lynch's node, of a different graph:
   // the place type Hub is a vertex of the graph things move ALONG, where a

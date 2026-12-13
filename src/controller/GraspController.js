@@ -91,6 +91,7 @@ import { createSetFlowNodeCommand } from '../command/SetFlowNodeCommand.js'
 import { normalizeFlowNode, withFlowNodeField } from '../domain/flowNode.js'
 import { resolveTransfers, transferEndpointRefusal, transferEstimates } from '../domain/transfer.js'
 import { estimateLine } from '../view/ThroughputEstimateMath.js'
+import { taskNameLine } from '../view/TransferTaskMath.js'
 import { swingArcPicture, swingArcSignature } from '../view/SwingArcMath.js'
 import { isOriginFrame } from '../domain/originFrame.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
@@ -465,6 +466,9 @@ export class GraspController {
       list: resolveTransfers(robot.baseFrame, objects).map(t => ({
         key: t.key, from: t.from, to: t.to, task: t.task, steps: t.steps, state: t.state,
         missing: [...t.missing], fromLabel: t.fromLabel, toLabel: t.toLabel,
+        // ADR-181 S3: the task name derived from the two nodes, worded — its
+        // disagreement with the declared task, and the reverse suggestion
+        taskName: taskNameLine(t),
         // ADR-178 S3a: the front's estimate, worded (never the cycleTime Fact,
         // never on the contract — D6). null only when the scene cannot be read.
         // …and, under it, whether the azimuth may misread this arm's J1 here

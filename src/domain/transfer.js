@@ -39,10 +39,14 @@
  * ## Task
  *
  * `task` is per transfer (owner 2026-12-10, R2): one arm may depalletize one
- * line and palletize another, and the owner's note says a task word is close
- * to a combination of what the two ends are. Closed vocabulary — the measured
- * table's (`THROUGHPUT_TASK`); absent = undeclared, never defaulted (原則 #31),
- * and the estimate then finds no matching row.
+ * line and palletize another. Closed vocabulary (`THROUGHPUT_TASK`); absent =
+ * undeclared, never defaulted (原則 #31).
+ *
+ * Since ADR-181 S3 the task's NAME is derived from the two nodes
+ * (`taskNameOf` — `src/domain/transferTask.js`), and the declared `task` is a
+ * migration-time field: read only when the nodes cannot name the transfer,
+ * and when both are there and differ the transfer says so (`agreement`) —
+ * neither is taken silently (ADR-181 D6). S4 retires `task`.
  *
  * Pure: no THREE, no DOM — loads under bare `node --test`.
  *
@@ -52,6 +56,7 @@
 import { THROUGHPUT_TASK, ESTIMATE_KIND, estimateThroughput, cameraConfigurationFor, swingOf, azimuthJ1Error } from './throughputEstimate.js'
 import { mToMM } from './worldUnits.js'
 import { isRobotBaseFrame, isRobotTcpFrame } from './robotFrames.js'
+import { taskNameOf, taskAgreement, movingOf, TASK_NAME_STATE } from './transferTask.js'
 
 /** The task words a transfer may declare — the measured table's own vocabulary (one source). */
 export const TRANSFER_TASKS = Object.freeze(Object.values(THROUGHPUT_TASK))
@@ -244,6 +249,7 @@ function labelOf(obj, id) {
  * @typedef {Readonly<{
  *   key: string, from: string, to: string, task: string|null,
  *   steps: ReadonlyArray<string>|null,
+ *   taskName: ReturnType<typeof taskNameOf>, agreement: string, moving: boolean|null,
  *   state: 'ok'|'broken', missing: ReadonlyArray<'from'|'to'>,
  *   fromLabel: string, toLabel: string,
  * }>} ResolvedTransfer
@@ -255,7 +261,7 @@ function labelOf(obj, id) {
  * deleted stays a row that says so (原則 #31).
  *
  * @param {{transfers?: ReadonlyArray<{from: string, to: string, task?: string|null, steps?: ReadonlyArray<{kind: string}>|null}>|null}} baseFrame
- * @param {Iterable<{id: string, name?: string}>} objects  the scene
+ * @param {Iterable<{id: string, name?: string, flowNode?: object|null}>} objects  the scene
  * @returns {ReadonlyArray<ResolvedTransfer>}
  */
 export function resolveTransfers(baseFrame, objects) {
@@ -269,11 +275,17 @@ export function resolveTransfers(baseFrame, objects) {
     const missing = []
     if (!from) missing.push('from')
     if (!to) missing.push('to')
+    const taskName = taskNameOf(from, to)
     return Object.freeze({
       key: transferKey(t),
       from: t.from,
       to: t.to,
       task: t.task ?? null,
+      // ADR-181 S3: the name derived from the two nodes, whether it agrees with
+      // the declared task (D6), and whether a node moves (a modifier — D5)
+      taskName,
+      agreement: taskAgreement(taskName, t.task ?? null),
+      moving: movingOf(from, to),
       // null = UNDECLARED; [] = nothing between; otherwise the step kinds in order
       steps: t.steps == null ? null : Object.freeze(t.steps.map(s => s.kind)),
       state: missing.length === 0 ? TRANSFER_STATE.OK : TRANSFER_STATE.BROKEN,
@@ -314,8 +326,12 @@ export function transferEstimates(robot, objects, { basePose, positionOf, should
     const to   = t.missing.includes('to') ? null : positionOf(t.to)
     const estimate = estimateThroughput({
       basePose, from, to,
+      // ADR-181 D7: the declared node pair when the nodes name one; the task
+      // is read only without it (D6, S3 Q3 (a))
+      nodePair: t.taskName.state === TASK_NAME_STATE.UNDERIVABLE ? null : t.taskName.pair,
       task: t.task,
       steps: t.steps,
+      moving: t.moving,
       robotModel: robot.baseFrame.robotModel ?? null,
       cameraConfiguration,
     })

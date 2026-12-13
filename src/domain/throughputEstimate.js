@@ -6,8 +6,9 @@
  *
  * One robot, the place it picks from, the place it puts to: the swing between
  * the two (seen from the robot's base) is looked up in a table of MEASURED
- * rows, each row carrying the conditions it was measured under (task, robot
- * model, camera configuration). Between two neighbouring rows the time per
+ * rows, each row carrying the conditions it was measured under (the node
+ * pairs it stands for — ADR-181 D7, robot model, camera configuration, what
+ * stood between, whether a node moved). Between two neighbouring rows the time per
  * case is interpolated linearly; outside the rows nothing is said (D4). The
  * answer is one of four closed values (D7):
  *
@@ -37,20 +38,19 @@
 import { ROBOT_MODEL_ID, isRobotModelId } from './robotModel.js'
 import { isRobotTcpFrame } from './robotFrames.js'
 import { isCameraFrame } from './visionCamera.js'
+import { TRANSFER_TASK_NAME, pairPatternOfName, pairMatches, patternsOverlap, pairPatternKey, pairPatternIssues } from './transferTask.js'
 
 // ── Vocabulary ──────────────────────────────────────────────────────────────
 
 /**
- * The task a robot does (ADR-178 S1, owner 2026-12-10 — Q1). A closed
- * vocabulary that lives HERE until a layout can declare a task (S2 onward —
- * then the words get their QUOTIENT_TABLE rows, not before: no one writes them
- * yet). Palletizing and depalletizing are two tasks, not one word for both
- * (one word, one fact — 原則 #33); a row measured on either says so by listing
- * both.
+ * The words a transfer's migration-time `task` may declare (ADR-178 S1/S2).
+ * Rows are no longer keyed by them (ADR-181 D7 — rows hold node-pair
+ * patterns); a `task` is read through its name's pattern only when the nodes
+ * cannot name the transfer (ADR-181 D6, S3 Q3 (a)). S4 retires the field.
  */
 export const THROUGHPUT_TASK = Object.freeze({
-  PALLETIZE:   'palletize',
-  DEPALLETIZE: 'depalletize',
+  PALLETIZE:   TRANSFER_TASK_NAME.PALLETIZE,
+  DEPALLETIZE: TRANSFER_TASK_NAME.DEPALLETIZE,
 })
 
 /** How the robot sees what it picks (D5) — derived from the TF tree, never a flag. */
@@ -94,37 +94,49 @@ export const SWING_ANGLE_TOLERANCE_DEG = 0.5
  * measurement is a band of width 0. Add a row to widen the range or refine the
  * polyline — never extrapolate in code (D4).
  *
+ * `nodePairs` (ADR-181 D7): the node pairs the row was measured on, as
+ * patterns — written through the name table for the named ones, literal for
+ * a pair that has no name. `moving`: whether a node moved when it was
+ * measured (the owner's rows: a stopped conveyor).
+ *
  * @typedef {Readonly<{
- *   tasks: readonly string[], robotModel: string, cameraConfiguration: string,
- *   steps: readonly string[],
+ *   nodePairs: ReadonlyArray<import('./transferTask.js').PairPattern>,
+ *   robotModel: string, cameraConfiguration: string,
+ *   steps: readonly string[], moving: boolean,
  *   swingDeg: number, secondsPerCase: Readonly<{min: number, max: number}>, provenance: string,
  * }>} MeasuredThroughputRow
  */
 
+/** The owner's rows were measured palletizing and depalletizing (ADR-178 S1 — Q1). */
+const PALLETIZE_OR_DEPALLETIZE = Object.freeze([
+  pairPatternOfName(TRANSFER_TASK_NAME.PALLETIZE),
+  pairPatternOfName(TRANSFER_TASK_NAME.DEPALLETIZE),
+])
+
 /** @type {ReadonlyArray<MeasuredThroughputRow>} */
 export const MEASURED_THROUGHPUT_ROWS = Object.freeze([
   Object.freeze({
-    tasks: Object.freeze([THROUGHPUT_TASK.PALLETIZE, THROUGHPUT_TASK.DEPALLETIZE]),
+    nodePairs: PALLETIZE_OR_DEPALLETIZE,
     robotModel: ROBOT_MODEL_ID.UR20,
     cameraConfiguration: CAMERA_CONFIGURATION.HAND,
     steps: Object.freeze([]),
+    moving: false,
     swingDeg: 90,
     secondsPerCase: Object.freeze({ min: 18, max: 18 }),
     provenance: 'owner\'s production pick-and-place job, 20 kg-class cobot with hand camera — about 200 cases/h at 90° (measured)',
   }),
   Object.freeze({
-    tasks: Object.freeze([THROUGHPUT_TASK.PALLETIZE, THROUGHPUT_TASK.DEPALLETIZE]),
+    nodePairs: PALLETIZE_OR_DEPALLETIZE,
     robotModel: ROBOT_MODEL_ID.UR20,
     cameraConfiguration: CAMERA_CONFIGURATION.HAND,
     steps: Object.freeze([]),
+    moving: false,
     swingDeg: 180,
     secondsPerCase: Object.freeze({ min: 21.2, max: 22.5 }),
     provenance: 'owner\'s production pick-and-place job, 20 kg-class cobot with hand camera — 160–170 cases/h at 180° (measured)',
   }),
 ])
 
-/** @type {Set<string>} */
-const TASKS = new Set(Object.values(THROUGHPUT_TASK))
 /** @type {Set<string>} */
 const CAMERA_CONFIGURATIONS = new Set(Object.values(CAMERA_CONFIGURATION))
 
@@ -139,10 +151,13 @@ const CAMERA_CONFIGURATIONS = new Set(Object.values(CAMERA_CONFIGURATION))
 export function assertMeasuredRows(rows) {
   rows.forEach((row, i) => {
     const at = `measured throughput row ${i}`
-    if (!Array.isArray(row.tasks) || row.tasks.length === 0) throw new Error(`${at}: tasks must list at least one task`)
-    for (const t of row.tasks) {
-      if (t !== CONDITION_UNKNOWN && !TASKS.has(t)) throw new Error(`${at}: undeclared task "${t}"`)
-    }
+    // ADR-181 D7: the node pairs the row stands for, as patterns
+    if (!Array.isArray(row.nodePairs) || row.nodePairs.length === 0) throw new Error(`${at}: nodePairs must list at least one node pair`)
+    row.nodePairs.forEach((p, k) => {
+      const issues = pairPatternIssues(p)
+      if (issues.length > 0) throw new Error(`${at}: node pair ${k}: ${issues.join('; ')}`)
+    })
+    if (typeof row.moving !== 'boolean') throw new Error(`${at}: moving must say whether a node moved when it was measured`)
     if (row.robotModel !== CONDITION_UNKNOWN && !isRobotModelId(row.robotModel)) {
       throw new Error(`${at}: robot model "${row.robotModel}" is not in the catalog`)
     }
@@ -166,7 +181,8 @@ export function assertMeasuredRows(rows) {
   })
   rows.forEach((a, i) => rows.forEach((b, j) => {
     if (j <= i || a.robotModel !== b.robotModel || a.cameraConfiguration !== b.cameraConfiguration) return
-    if (!a.tasks.some(t => b.tasks.includes(t))) return
+    if (!a.nodePairs.some(p => b.nodePairs.some(q => patternsOverlap(p, q)))) return
+    if (a.moving !== b.moving) return
     if (stepsKey(a.steps) !== stepsKey(b.steps)) return
     if (Math.abs(a.swingDeg - b.swingDeg) <= 2 * SWING_ANGLE_TOLERANCE_DEG) {
       throw new Error(`measured throughput rows ${i} and ${j}: same conditions within ${2 * SWING_ANGLE_TOLERANCE_DEG}° of each other — the polyline would be two-valued`)
@@ -332,15 +348,30 @@ export function cameraConfigurationFor(robot, objects) {
 /**
  * Does `row` hold under these conditions? An unknown or absent condition never
  * matches — on either side (D1).
+ *
+ * The nodes (ADR-181 D7): a declared pair is looked up in the row's patterns.
+ * Only when the nodes cannot name the transfer is the migration-time `task`
+ * read, through its name's pattern (ADR-181 D6, S3 Q3 (a)). A declared pair
+ * wins over a `task` that says otherwise (S3 Q2 (a) — the disagreement is said
+ * beside the estimate, by the transfer).
  */
-function rowMatches(row, { task, robotModel, cameraConfiguration, steps = null }) {
+export function rowMatchesNodes(row, { nodePair = null, task = null }) {
+  if (nodePair) return row.nodePairs.some(p => pairMatches(p, nodePair))
+  const p = task == null ? null : pairPatternOfName(task)
+  return p != null && row.nodePairs.some(q => pairPatternKey(q) === pairPatternKey(p))
+}
+
+function rowMatches(row, { nodePair = null, task = null, robotModel, cameraConfiguration, steps = null, moving = null }) {
   const known = v => v != null && v !== CONDITION_UNKNOWN
-  return known(task) && row.tasks.includes(task)
+  return rowMatchesNodes(row, { nodePair, task })
+    // ADR-181 S3 Q4 (a): a DECLARED moving must be the row's; undeclared does
+    // not constrain until S4 (the bundled documents declare their nodes then).
+    && (moving == null || row.moving === moving)
     && known(robotModel) && row.robotModel === robotModel
     && known(cameraConfiguration) && row.cameraConfiguration === cameraConfiguration
     // ADR-181 S2 (owner 2026-12-12, Q2 (a)): declared steps must be the row's,
-    // in order. UNDECLARED steps do not constrain yet — S3 decides them together
-    // with `moving` when rows are keyed by the node pair (D7).
+    // in order. UNDECLARED steps do not constrain yet (S3 Q4 (a), with
+    // `moving`): S4 turns that on, once the bundled documents declare them.
     && (steps == null || stepsKey(row.steps) === stepsKey(steps))
 }
 
@@ -363,11 +394,14 @@ const lerp = (a, b, t) => a + (b - a) * t
  *   basePose: {position: {x:number,y:number,z:number}, quaternion?: {x:number,y:number,z:number,w:number}|null},
  *   from: {x:number,y:number,z:number}|null,
  *   to: {x:number,y:number,z:number}|null,
- *   task: string|null,
+ *   nodePair?: import('./transferTask.js').NodePair|null,
+ *   task?: string|null,
  *   robotModel: string|null,
  *   cameraConfiguration: string|null,
  *   steps?: ReadonlyArray<string>|null,
- * }} facts
+ *   moving?: boolean|null,
+ * }} facts  `nodePair`: the two nodes' declared (kind, arrangement), when both
+ *   are declared (ADR-181 D7); `task`: read only without one (D6)
  * @param {ReadonlyArray<MeasuredThroughputRow>} [rows]  the table (tests pass their own; the app never does)
  */
 export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
@@ -375,10 +409,12 @@ export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
   if (missing.length > 0) return Object.freeze({ kind: ESTIMATE_KIND.NOT_DECLARED, missing })
 
   const conditions = Object.freeze({
+    nodePair: facts.nodePair ?? null,
     task: facts.task ?? null,
     robotModel: facts.robotModel ?? null,
     cameraConfiguration: facts.cameraConfiguration ?? null,
     steps: Array.isArray(facts.steps) ? Object.freeze([...facts.steps]) : null,
+    moving: typeof facts.moving === 'boolean' ? facts.moving : null,
   })
   const matching = rows.filter(r => rowMatches(r, conditions)).sort((a, b) => a.swingDeg - b.swingDeg)
   if (matching.length === 0) return Object.freeze({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions })

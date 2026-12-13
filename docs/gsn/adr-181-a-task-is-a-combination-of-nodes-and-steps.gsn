@@ -66,15 +66,20 @@ artifacts
                 goal StageS3
                 uuid 04a94363-60fb-4ad0-ab8e-63043ba92d31
                 summary "段 S3 で、搬送の作業の名がノードの組から導かれ、task との食い違いと名前の無い組が言われることが分かる"
-                labels stage-s3, support-exploring
+                labels stage-s3
 
                     context CostS3
                     uuid 701f9e44-126e-4175-9259-bde6f02310fc
-                    summary "工数: 見積 2 commit (名前の表と導出 + 食い違いの文 + 実測表の行の条件を組へ + パネルの表示)"
+                    summary "工数: 見積 2 commit (名前の表と導出 + 食い違いの文 + 実測表の行の条件を組へ + パネルの表示) / 実績 2026-12-13 の 1 commit"
 
-                    assumption DerivationTestWillSettleIt
-                    uuid bebbdd3f-2a71-4737-80e1-a0b7b5e07a29
-                    summary "証拠予定: 名前の表の 5 行・名前の無い組・未宣言のノード・task との食い違いの単体テスト、実測表の既存の見積が組で引いても同じ数になる回帰 満期=GREP:src/domain/transfer.js::cageCartLoading"
+                    solution DerivationTestSettledIt
+                    uuid 36400c9a-17c7-413f-9028-4305e8958c66
+                    summary "transferTask.test.js: 名前の表の 5 つ (コンベヤ／治具の両方)・名前の無い組・未宣言の欄の名指し・逆引きの往復・重なる行の拒否・task との一致 3 値・組で引いた見積が task で引いた見積と同じ数 (回帰)・食い違えば組が勝つ・動くノードは合う行なし。TransferTaskMath.test.js: 行の文と提案。e2e transfer-task-name: パレットの種類を 2 度変え、名前が追いかけ、食い違いが言われ、提案はノードへ何も書かない"
+                    artifacts
+                    - "src/domain/transferTask.test.js"
+                    - "src/view/TransferTaskMath.test.js"
+                    - "src/view/ThroughputEstimateMath.test.js"
+                    - "e2e/transfer-task-name.spec.js"
 
                 goal StageS4
                 uuid 8e62fe32-4d15-4f6f-9d92-ce18a0aa7363

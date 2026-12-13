@@ -155,6 +155,7 @@ ticket と同じ事実の第二の源になる。
 | DEF-084 | `docs/adr/ADR-157-interference-is-asked-per-motion-phase.md` · `core/easy_extrude_core/engine/phases.py` | **引き上げの携行物 (と閉じた手) が、線分上 6 点の離散配置ではなく掃引体積で判定されるようになったとき**: 満期=GONE:core/easy_extrude_core/engine/phases.py::path_points\(start,\send,\spath_steps 。ADR-157 D5 (計算機) の崩れ — 6 点の刻みより薄い水平な障害物 (蓋・棚板) を斜めに抜ける引き上げは見落としうる。戻す手は爪を閉じる相 (D4) と同じ閉形式の掃引 OBB。当事者「6点判定はDEFに登録して残しにして」(2026-12-05) | ADR-157 | core |
 | DEF-087 | `docs/adr/ADR-181-a-task-is-a-combination-of-nodes-and-steps.md` | **検査の結果で置く所が分かれる搬送 (良品・不良品の行き先) を言う語を足したとき**: 満期=GREP:src/domain/transfer.js::inspectionOutcome 。初版 (D4) の搬送は置く所が 1 つで、間の工程の検査は列の要素として位置と回数だけを言う。分岐には「結果が何なら、どこへ」を言う語が要り、それだけで 1 つの決定になる (当事者 2026-12-12、推奨どおり) | ADR-181 | app |
 | DEF-088 | `docs/adr/ADR-181-a-task-is-a-combination-of-nodes-and-steps.md` | **実測表の行が加工の種類を条件に持つようになったとき**: 満期=GREP:src/domain/throughputEstimate.js::processKind 。初版 (D4) の加工は `process` の 1 語で、種類 (ねじ締め・バリ取りなど) は言わない。語は、種類ごとに行を分ける実測が来た日に足す (当事者 2026-12-12、推奨どおり) | ADR-181 | app |
+| DEF-090 | `docs/adr/ADR-181-a-task-is-a-combination-of-nodes-and-steps.md` | **同梱の文書がノードと間の工程を宣言したとき (S4)**: 満期=GREP:src/domain/throughputEstimate.js::UNDECLARED_IS_A_MISS 。S3 では、見積は未宣言の間の工程・動くかを「合う行が無い」と読まない (S3 Q4 (a) — 同梱のパレタイズの例の数を残すため)。実測の行は「止まったコンベヤ・間に何も無い」で測ったものなので、S4 で文書が宣言を持ったら未宣言を外れとして言う (当事者 2026-12-13、推奨どおり) | ADR-181 S4 | app |
 
 ## 覆えていないもの (限界の宣言 — 推論させない)
 
