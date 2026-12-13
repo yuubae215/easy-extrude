@@ -372,6 +372,12 @@ labels meta-goal, term-profit
                                     - "src/domain/placement.js"
                                     - "e2e/smoke.spec.js"
 
+                                    solution Adr184Tree
+                                    uuid e43f2df9-9b3d-439f-bf15-41c889a70ae1
+                                    summary "ADR-184 の論証木 (top goal ARobotBaseIsAPointARelationCanName) を吊る。台座を動かせば台座の関係も同じ帯で差し出され、受けた主張は差し出したとおり一致と読まれる — 動かせるのに関係を言えない物は、触った結果を人の言葉で言わせない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-184-a-robot-base-is-a-point-a-relation-can-name.gsn"
+
                                     solution Adr183Tree
                                     uuid a269a6f3-61c4-47aa-b4b5-959c263899d3
                                     summary "ADR-183 の論証木 (top goal ThePersonChoosesAmongTheOffers) を吊る。移動が示した関係を人が並びの中から選んで受け、受けるまで提案が待ち、断った提案は離すまで戻らない — 先頭しか受けられない帯や読む前に消える帯は、触った結果を人の言葉で言わせない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

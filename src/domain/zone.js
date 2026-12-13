@@ -38,7 +38,7 @@
 
 import { AnnotatedRegion } from './AnnotatedRegion.js'
 import { mm } from './worldUnits.js'
-import { convexHullXY, convexOverlapAreaXY, isConvexXY } from './planar.js'
+import { convexHullXY, convexOverlapAreaXY, isConvexXY, pointInPolygonXY } from './planar.js'
 
 /** The placeType value that makes a Region a zone. */
 export const ZONE_PLACE_TYPE = 'Zone'
@@ -274,7 +274,13 @@ export function overlapsZone({ thing, zone }) {
   const bottom = Math.min(...thing.corners.map(c => c.z))
   if (Math.abs(bottom - elevation) > ELEVATION_TOLERANCE) return OVERLAP.NO
   if (zone.corners.length >= 3 && !isConvexXY(zone.corners)) return OVERLAP.UNDECIDABLE
-  return planOverlap(convexHullXY(thing.corners), zone.corners)
+  const hull = convexHullXY(thing.corners)
+  // A footprint that is one point (a robot base — ADR-184 D5) has no area to
+  // share: it belongs when the point lies in the plate.
+  if (hull.length === 1) {
+    return zone.corners.length >= 3 && pointInPolygonXY(hull[0].x, hull[0].y, zone.corners) ? OVERLAP.YES : OVERLAP.NO
+  }
+  return planOverlap(hull, zone.corners)
 }
 
 /** The owner of a zone as the overlap reading needs it (O2). The context side maps its value onto these. */

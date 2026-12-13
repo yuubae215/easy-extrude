@@ -81,6 +81,27 @@ test('a shape error stops the reading and is returned — nothing is dropped sil
   assert.ok(r.errors.some(e => /needs the viewer it is seen from/.test(e)))
 })
 
+test('ADR-184: the robot base claimed as resting on its pedestal reads as a match — its origin is the point that stands there', () => {
+  const r = reportArrangements(template, [
+    { ref: 'r1', by: 'ann', subject: 'robot_base', sides: [{ of: 'robot_pedestal', contact: 'touching', toward: '+z' }] },
+  ], actors)
+  assert.deepEqual(r.errors, [])
+  assert.deepEqual(side(r.reports[0]).status, { contact: 'match', toward: 'match' })
+  assert.deepEqual(side(r.reports[0]).state.faces, ['+z'])
+  // robot_base → robot_mount (fixed): the mount is a frame of the pedestal.
+  assert.deepEqual(side(r.reports[0]).mobility, { kind: 'declared', jointType: 'fixed' })
+  assert.deepEqual(r.bodies.robot_base.size, { x: 0, y: 0, z: 0 }, 'a point — the body the picture is drawn from too')
+})
+
+test('ADR-184: a robot base is never a partner, and a tcp is never a subject', () => {
+  const r = reportArrangements(template, [
+    { ref: 'r1', by: 'ann', subject: 'part_bin', sides: [{ of: 'robot_base', contact: 'touching' }] },
+    { ref: 'r2', by: 'ann', subject: 'robot_tcp', sides: [{ of: 'worktable' }] },
+  ], actors)
+  assert.ok(r.errors.some(e => /of "robot_base" does not reference a Solid/.test(e)), r.errors.join('\n'))
+  assert.ok(r.errors.some(e => /subject "robot_tcp" does not reference a Solid or a robot base/.test(e)), r.errors.join('\n'))
+})
+
 test('hostByRef: an Origin and a user frame belong to their Solid', () => {
   const h = hostByRef(template.entities)
   assert.equal(h.get('work_1_origin'), 'work_1')
