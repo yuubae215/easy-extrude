@@ -43,7 +43,7 @@
       "robotRole": "base",
       "robotModel": "ur20",
       "transfers": [
-        { "from": "infeed_conveyor", "to": "pallet", "task": "palletize" }
+        { "from": "infeed_conveyor", "to": "pallet", "steps": [] }
       ],
       "position": { "x": 0, "y": 0, "z": 700 }
     },
@@ -73,7 +73,8 @@
       "description": "Target pallet for stacking. 1100×900mm.",
       "ifcClass": "IfcElementComponent",
       "dimensions": { "x": 1100, "y": 900, "z": 140 },
-      "position": { "x": 0, "y": 900, "z": 70 }
+      "position": { "x": 0, "y": 900, "z": 70 },
+      "flowNode": { "kind": "pallet", "arrangement": "stacked", "moving": false }
     },
     {
       "ref": "infeed_conveyor",
@@ -82,7 +83,8 @@
       "description": "Brings cases in to the robot. A quarter turn (90°) from the pallet as seen from the robot base — the swing the measured rows start at.",
       "ifcClass": "IfcTransportElement",
       "dimensions": { "x": 800, "y": 500, "z": 750 },
-      "position": { "x": 1000, "y": 0, "z": 375 }
+      "position": { "x": 1000, "y": 0, "z": 375 },
+      "flowNode": { "kind": "conveyor", "arrangement": "arranged", "moving": false }
     },
     {
       "ref": "box_1",

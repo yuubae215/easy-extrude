@@ -1,16 +1,17 @@
 import { test, expect } from '@playwright/test'
 
 /**
- * A transfer's task NAME, derived from its two nodes — ADR-181 S3.
+ * A transfer's task NAME, derived from its two nodes — ADR-181 S3/S4.
  *
  * WHY THIS LANE: the name is derived in the domain (`transferTask.test.js`) and
  * worded in the view (`TransferTaskMath.test.js`) under `node --test`; this
  * proves the ROBOT's panel re-derives it after the NODES — other objects,
  * edited from their own panels — change.
  *
- * The pallet's kind is changed TWICE (pallet → container → cage cart): a name
- * that never followed the node would pass a single check. Each change lands a
- * different line (named → unnamed with a caution → another name).
+ * The suggestion (S4 Q2 (a)) is narrowed TWICE before the name appears (nothing
+ * declared → the from node declared → both): a suggestion that never followed
+ * the nodes would pass a single check. The pallet's kind is then changed twice
+ * (pallet → container → cage cart): each lands a different line.
  *
  * What this cannot see: whether the suggestion reads well to a person.
  */
@@ -31,7 +32,7 @@ const LAYOUT = {
   version: 'layout/1.1', strategy: 'manual',
   entities: [
     { ref: 'rb', type: 'CoordinateFrame', name: 'robot_base', robotRole: 'base', robotModel: 'ur20', position: { x: 0, y: 0, z: 0 },
-      transfers: [{ from: 'conv', to: 'p1', task: 'palletize' }] },
+      transfers: [{ from: 'conv', to: 'p1', steps: [] }] },
     { ref: 'tcp', type: 'CoordinateFrame', name: 'tcp', robotRole: 'tcp', parentRef: 'rb', mountedOn: 'flange', position: { x: 0, y: 0, z: 150 } },
     { ref: 'cam', type: 'CoordinateFrame', name: 'hand_camera', parentRef: 'tcp', position: { x: 0, y: 80, z: -120 },
       camera: { fovHalfAngles: { horizontal: 0.6, vertical: 0.45 } } },
@@ -67,45 +68,65 @@ async function declareNode(page, name, fields) {
 
 const nameLine = (page) => page.getByTestId('robot-transfer-task-name')
 
-test('the task name follows the nodes; a task that disagrees is said; only the task → a suggestion (ADR-181 S3)', async ({ page }) => {
+test('the suggestion narrows as the nodes are declared, then the name follows them; the estimate needs every field (ADR-181 S3/S4)', async ({ page }) => {
   const errors = await boot(page)
   expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), LAYOUT)).toBe(true)
+  const suggestion = () => page.getByTestId('robot-transfer-task-name-suggestion')
+  const estimate = () => page.getByTestId('robot-transfer-estimate')
 
-  // Nodes undeclared, task declared: no name, and the reverse lookup is offered.
+  // Nothing declared: no name, no list of names (all would fit), and no number.
   await selectRobot(page)
   await expect(nameLine(page)).toHaveAttribute('data-task-name-state', 'underivable')
   await expect(nameLine(page)).toContainText('undeclared: from node, to node')
-  await expect(page.getByTestId('robot-transfer-task-name-suggestion'))
-    .toContainText('palletize would be: from conveyor or fixture (arranged) → to pallet (stacked)')
-  // nothing was written into the nodes by the suggestion
-  expect(await page.evaluate(() => window.__easyExtrude.flowNodes().filter(o => o.flowNode).length)).toBe(0)
-  await expect(page.getByTestId('robot-transfer-estimate')).toHaveAttribute('data-estimate-tone', 'estimate')
+  await expect(suggestion()).toContainText('declare kind and arrangement on both nodes')
+  await expect(estimate()).toHaveAttribute('data-estimate-tone', 'gap')
+  await expect(estimate()).toContainText('node pair not declared')
 
-  // Declare both nodes on their own panels: the name comes from them, and agrees.
+  // Narrow 1: the conveyor alone — two names still fit.
   await declareNode(page, 'conveyor', { kind: 'conveyor', arrangement: 'arranged' })
+  await selectRobot(page)
+  await expect(nameLine(page)).toHaveAttribute('data-task-name-state', 'underivable')
+  await expect(suggestion()).toContainText('could be palletize (from conveyor or fixture (arranged) → to pallet (stacked)), or cage-cart loading')
+  // the suggestion wrote nothing into the undeclared node
+  expect(await page.evaluate(() => window.__easyExtrude.flowNodes().filter(o => o.flowNode).length)).toBe(1)
+
+  // Narrow 2: the pallet — the name, and no suggestion.
   await declareNode(page, 'pallet 1', { kind: 'pallet', arrangement: 'stacked' })
   await selectRobot(page)
   await expect(nameLine(page)).toHaveAttribute('data-task-name-state', 'named')
   await expect(nameLine(page)).toContainText('palletize — from the nodes')
-  await expect(page.getByTestId('robot-transfer-task-name-caution')).toHaveCount(0)
-  await expect(page.getByTestId('robot-transfer-task-name-suggestion')).toHaveCount(0)
-  await expect(page.getByTestId('robot-transfer-estimate')).toHaveAttribute('data-estimate-tone', 'estimate')
+  await expect(suggestion()).toHaveCount(0)
+  // …but whether the nodes move is not declared: still no number, and it says so (S4 — DEF-090)
+  await expect(estimate()).toHaveAttribute('data-estimate-tone', 'gap')
+  await expect(estimate()).toContainText('moving nodes not declared')
 
-  // Change 1: the pallet becomes a container — an unnamed pair, disagreeing with the task.
+  await declareNode(page, 'conveyor', { moving: 'false' })
+  await declareNode(page, 'pallet 1', { moving: 'false' })
+  await selectRobot(page)
+  await expect(estimate()).toHaveAttribute('data-estimate-tone', 'estimate')
+  await expect(estimate()).toContainText('≈ 200 cases/h')
+
+  // Change 1: the pallet becomes a container — an unnamed pair, said as the combination.
   await declareNode(page, 'pallet 1', { kind: 'container' })
   await selectRobot(page)
   await expect(nameLine(page)).toHaveAttribute('data-task-name-state', 'unnamed')
   await expect(nameLine(page)).toContainText('no name for conveyor (arranged) → container (stacked)')
-  await expect(page.getByTestId('robot-transfer-task-name-caution'))
-    .toContainText('the task says palletize — the estimate reads the nodes')
-  await expect(page.getByTestId('robot-transfer-estimate')).toHaveAttribute('data-estimate-tone', 'gap')
+  await expect(suggestion()).toHaveCount(0)
+  await expect(estimate()).toHaveAttribute('data-estimate-tone', 'gap')
 
-  // Change 2: a cage cart — another name, still disagreeing.
+  // Change 2: a cage cart — another name.
   await declareNode(page, 'pallet 1', { kind: 'cageCart' })
   await selectRobot(page)
   await expect(nameLine(page)).toHaveAttribute('data-task-name-state', 'named')
   await expect(nameLine(page)).toContainText('cage-cart loading — from the nodes')
-  await expect(page.getByTestId('robot-transfer-task-name-caution'))
-    .toContainText('the nodes say cage-cart loading, the task says palletize')
+  expect(errors).toEqual([])
+})
+
+test('a layout whose transfer still says "task" is refused on load, with what to declare instead (ADR-181 S4 Q1 (a))', async ({ page }) => {
+  const errors = await boot(page)
+  const old = structuredClone(LAYOUT)
+  old.entities[0].transfers = [{ from: 'conv', to: 'p1', task: 'palletize' }]
+  expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), old)).toBe(false)
+  await expect(page.getByText(/"task" is retired \(ADR-181 S4\)/).first()).toBeVisible()
   expect(errors).toEqual([])
 })

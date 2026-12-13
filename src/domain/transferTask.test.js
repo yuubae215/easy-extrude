@@ -1,12 +1,13 @@
 /**
- * transferTask — the task NAME derived from a transfer's two nodes (ADR-181 S3).
+ * transferTask — the task NAME derived from a transfer's two nodes (ADR-181 S3),
+ * and the names still possible when the nodes cannot name it yet (S4 Q2 (a)).
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  TRANSFER_TASK_NAMES, TRANSFER_NAME_TABLE, TASK_NAME_STATE, TASK_AGREEMENT,
-  taskNameOf, taskAgreement, movingOf, nameOfPair, pairPatternOfName, nameOfPattern,
+  TRANSFER_TASK_NAMES, TRANSFER_NAME_TABLE, TASK_NAME_STATE,
+  taskNameOf, namesStillPossible, movingOf, nameOfPair, pairPatternOfName, nameOfPattern,
   pairMatches, assertNameTable, patternOfPair,
 } from './transferTask.js'
 import { estimateThroughput, ESTIMATE_KIND, CAMERA_CONFIGURATION, MEASURED_THROUGHPUT_ROWS } from './throughputEstimate.js'
@@ -89,15 +90,28 @@ test('the names are the dictionary\'s words (category materialFlow) — Q1 (a): 
   for (const name of TRANSFER_TASK_NAMES) assert.ok(dict.has(name), `${name} has no dictionary row`)
 })
 
-// ── Against the migration-time task (D6) ────────────────────────────────────
+// ── What a name could still become (S4 Q2 (a)) ─────────────────────────────
 
-test('D6: the derived name and the declared task — agrees, disagrees, or not comparable', () => {
-  const named = taskNameOf(node('pallet', 'stacked'), node('pallet', 'stacked'))
-  assert.equal(taskAgreement(named, 'repalletize'), TASK_AGREEMENT.AGREES)
-  assert.equal(taskAgreement(named, 'palletize'), TASK_AGREEMENT.DISAGREES)
-  assert.equal(taskAgreement(taskNameOf(node('conveyor', 'bulk'), node('pallet', 'stacked')), 'palletize'), TASK_AGREEMENT.DISAGREES)
-  assert.equal(taskAgreement(named, null), TASK_AGREEMENT.NOT_COMPARABLE)
-  assert.equal(taskAgreement(taskNameOf(null, null), 'palletize'), TASK_AGREEMENT.NOT_COMPARABLE)
+test('S4 Q2 (a): the names still possible are those every declared field allows — undeclared rules nothing out', () => {
+  const names = (a, b) => namesStillPossible(a, b).map(n => n.name)
+  assert.deepEqual(names(null, null), [...TRANSFER_TASK_NAMES])
+  assert.deepEqual(names({ flowNode: {} }, { name: 'not a node' }), [...TRANSFER_TASK_NAMES])
+  assert.deepEqual(names(node('conveyor', 'arranged'), null), ['palletize', 'cageCartLoading'])
+  assert.deepEqual(names({ flowNode: { kind: 'pallet' } }, null), ['depalletize', 'repalletize'])
+  assert.deepEqual(names(null, { flowNode: { arrangement: 'stacked' } }), ['palletize', 'repalletize', 'cageCartLoading'])
+  // a declared field no row allows: nothing fits — an unnamed combination in the making
+  assert.deepEqual(names({ flowNode: { kind: 'machine' } }, null), [])
+  // each comes with what it needs (the pattern), read off the same table
+  const [pal] = namesStillPossible(node('conveyor', 'arranged'), null)
+  assert.deepEqual(pal.pattern, pairPatternOfName('palletize'))
+})
+
+test('S4 Q2 (a): a fully declared pair narrows to its own name or to none (agrees with the forward direction)', () => {
+  for (const row of TRANSFER_NAME_TABLE) {
+    const a = node(row.from.kinds[0], row.from.arrangement), b = node(row.to.kinds[0], row.to.arrangement)
+    assert.deepEqual(namesStillPossible(a, b).map(n => n.name), [taskNameOf(a, b).name])
+  }
+  assert.deepEqual(namesStillPossible(node('conveyor', 'bulk'), node('pallet', 'stacked')), [])
 })
 
 // ── The measured rows, looked up by pair (D7) ───────────────────────────────
@@ -106,22 +120,18 @@ const facts = (over = {}) => ({
   basePose: { position: { x: 0, y: 0, z: 0 }, quaternion: null },
   from: { x: 1000, y: 0, z: 0 }, to: { x: 0, y: 1000, z: 0 },
   robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+  steps: [], moving: false,
   ...over,
 })
 const pairOf = (a, b) => taskNameOf(a, b).pair
 
-test('D7: a declared pair finds the rows — the same number as the task did (regression)', () => {
-  const byTask = estimateThroughput(facts({ task: 'palletize' }))
-  const byPair = estimateThroughput(facts({ nodePair: pairOf(node('fixture', 'arranged'), node('pallet', 'stacked')) }))
-  assert.equal(byTask.kind, ESTIMATE_KIND.ESTIMATED)
-  assert.deepEqual(byPair, byTask)
-})
-
-test('D7 / S3 Q2 (a): a declared pair wins over a task that says otherwise', () => {
+test('D7: every pair in a row\'s pattern finds it — a fixture feeds the pallet like a conveyor does', () => {
+  const byConveyor = estimateThroughput(facts({ nodePair: pairOf(node('conveyor', 'arranged'), node('pallet', 'stacked')) }))
+  const byFixture = estimateThroughput(facts({ nodePair: pairOf(node('fixture', 'arranged'), node('pallet', 'stacked')) }))
+  assert.equal(byConveyor.kind, ESTIMATE_KIND.ESTIMATED)
+  assert.deepEqual(byFixture, byConveyor)
   const repal = pairOf(node('pallet', 'stacked'), node('pallet', 'stacked'))
-  assert.equal(estimateThroughput(facts({ nodePair: repal, task: 'palletize' })).kind, ESTIMATE_KIND.NO_MATCHING_ROW)
-  const pal = pairOf(node('conveyor', 'arranged'), node('pallet', 'stacked'))
-  assert.equal(estimateThroughput(facts({ nodePair: pal, task: 'depalletize' })).kind, ESTIMATE_KIND.ESTIMATED)
+  assert.equal(estimateThroughput(facts({ nodePair: repal })).kind, ESTIMATE_KIND.NO_MATCHING_ROW)
 })
 
 test('D7: an unnamed pair can have a row — rows are keyed by pairs, not names', () => {
@@ -132,18 +142,18 @@ test('D7: an unnamed pair can have a row — rows are keyed by pairs, not names'
   assert.ok(rows[0].nodePairs.every(p => pairMatches(p, pair)))
 })
 
-test('S3 Q4 (a): a node declared moving finds no row (the rows were measured still); undeclared does not constrain yet', () => {
+test('a node declared moving finds no row (the rows were measured still); since S4 undeclared finds none either', () => {
   const pal = pairOf(node('conveyor', 'arranged'), node('pallet', 'stacked'))
   assert.equal(estimateThroughput(facts({ nodePair: pal, moving: true })).kind, ESTIMATE_KIND.NO_MATCHING_ROW)
   assert.equal(estimateThroughput(facts({ nodePair: pal, moving: false })).kind, ESTIMATE_KIND.ESTIMATED)
-  assert.equal(estimateThroughput(facts({ nodePair: pal, moving: null })).kind, ESTIMATE_KIND.ESTIMATED)
+  assert.equal(estimateThroughput(facts({ nodePair: pal, moving: null })).kind, ESTIMATE_KIND.NO_MATCHING_ROW)
 })
 
 // ── Through the transfer (what the panel reads) ─────────────────────────────
 
 const scene = (fromNode, toNode) => [
   { id: 'base', name: 'base', parentId: null, robotRole: 'base', robotModel: ROBOT_MODEL_ID.UR20,
-    transfers: [{ from: 'a', to: 'b', task: 'palletize' }] },
+    transfers: [{ from: 'a', to: 'b', steps: [] }] },
   { id: 'tcp', name: 'tcp', parentId: 'base', robotRole: 'tcp' },
   { id: 'cam', name: 'cam', parentId: 'tcp', camera: { fovHalfAngle: 0.5 } },
   { id: 'a', name: 'a', parentId: null, ...(fromNode ?? {}) },
@@ -155,24 +165,23 @@ const geometry = {
   positionOf: id => ({ a: { x: 1000, y: 0, z: 0 }, b: { x: 0, y: 1000, z: 0 } })[id] ?? null,
 }
 
-test('resolveTransfers carries the derived name and its agreement with the task', () => {
-  const [agreeing] = resolveTransfers(scene(node('conveyor', 'arranged'), node('pallet', 'stacked'))[0], scene(node('conveyor', 'arranged'), node('pallet', 'stacked')))
-  assert.equal(agreeing.taskName.name, 'palletize')
-  assert.equal(agreeing.agreement, TASK_AGREEMENT.AGREES)
-  const objs = scene(node('pallet', 'stacked'), node('pallet', 'stacked'))
+test('resolveTransfers carries the derived name — and, only when it cannot be derived, the names still possible', () => {
+  const still = (k, a) => node(k, a, { moving: false })
+  const objs = scene(still('conveyor', 'arranged'), still('pallet', 'stacked'))
   const [t] = resolveTransfers(objs[0], objs)
-  assert.equal(t.taskName.name, 'repalletize')
-  assert.equal(t.agreement, TASK_AGREEMENT.DISAGREES)
+  assert.equal(t.taskName.name, 'palletize')
+  assert.equal(t.possibleNames, null)
+  assert.equal('agreement' in t, false)
+  assert.equal(transferEstimates(robotOf(objs), objs, geometry)[0].estimate.kind, ESTIMATE_KIND.ESTIMATED)
+  const half = scene(still('conveyor', 'arranged'), null)
+  const [u] = resolveTransfers(half[0], half)
+  assert.equal(u.taskName.state, TASK_NAME_STATE.UNDERIVABLE)
+  assert.deepEqual(u.possibleNames.map(n => n.name), ['palletize', 'cageCartLoading'])
 })
 
-test('S3 Q3 (a): nodes undeclared → the task is read through its name\'s pattern (the shipped example keeps its number)', () => {
+test('S4: nodes undeclared → no estimate (the task no longer stands in for them)', () => {
   const objs = scene(null, null)
-  const [t] = resolveTransfers(objs[0], objs)
-  assert.equal(t.taskName.state, TASK_NAME_STATE.UNDERIVABLE)
-  assert.equal(t.agreement, TASK_AGREEMENT.NOT_COMPARABLE)
   const [e] = transferEstimates(robotOf(objs), objs, geometry)
-  assert.equal(e.estimate.kind, ESTIMATE_KIND.ESTIMATED)
-  // a pair the nodes DO name overrides the task
-  const repal = scene(node('pallet', 'stacked'), node('pallet', 'stacked'))
-  assert.equal(transferEstimates(robotOf(repal), repal, geometry)[0].estimate.kind, ESTIMATE_KIND.NO_MATCHING_ROW)
+  assert.equal(e.estimate.kind, ESTIMATE_KIND.NO_MATCHING_ROW)
+  assert.equal(e.estimate.conditions.nodePair, null)
 })

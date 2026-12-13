@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { estimateLine, unmatchedConditions } from './ThroughputEstimateMath.js'
-import { ESTIMATE_KIND, estimateThroughput, THROUGHPUT_TASK, CAMERA_CONFIGURATION, MEASURED_THROUGHPUT_ROWS } from '../domain/throughputEstimate.js'
+import { ESTIMATE_KIND, estimateThroughput, CAMERA_CONFIGURATION, MEASURED_THROUGHPUT_ROWS } from '../domain/throughputEstimate.js'
 import { pairPatternOfName } from '../domain/transferTask.js'
 import { ROBOT_MODEL_ID } from '../domain/robotModel.js'
 import { resolveRobots } from '../domain/robotFrames.js'
@@ -17,8 +17,11 @@ import { transferEstimates } from '../domain/transfer.js'
 import { compileLayout } from '../layout/LayoutCompiler.js'
 
 const BASE = { position: { x: 0, y: 0, z: 0 }, quaternion: null }
+/** The declared node pair of a palletizing transfer (ADR-181 D7). */
+const PALLETIZE_PAIR = { from: { kind: 'conveyor', arrangement: 'arranged' }, to: { kind: 'pallet', arrangement: 'stacked' } }
+/** The conditions the shipped rows were measured under: declared nodes, still, nothing between. */
 const MATCHING = {
-  task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+  nodePair: PALLETIZE_PAIR, steps: [], moving: false, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
 }
 const at = (deg) => ({ x: Math.cos(deg * Math.PI / 180) * 1000, y: Math.sin(deg * Math.PI / 180) * 1000, z: 0 })
 const estimate = (swing, over = {}) => estimateThroughput({ basePose: BASE, from: at(0), to: at(swing), ...MATCHING, ...over })
@@ -82,9 +85,9 @@ test('no matching row: names the robot model the table lacks, with the models it
   assert.equal(line.text, 'No estimate — no measured row for robot model UR5e (6-axis) (rows exist for: UR20 (6-axis))')
 })
 
-test('no matching row: an undeclared node pair (no nodes, no task) and a fixed camera are both named', () => {
-  const line = estimateLine(estimate(90, { task: null, cameraConfiguration: CAMERA_CONFIGURATION.FIXED }))
-  assert.match(line.text, /an undeclared node pair \(rows need: palletize, depalletize\)/)
+test('no matching row: an undeclared node pair and a fixed camera are both named', () => {
+  const line = estimateLine(estimate(90, { nodePair: null, cameraConfiguration: CAMERA_CONFIGURATION.FIXED }))
+  assert.match(line.text, /node pair not declared \(rows need: palletize, depalletize\)/)
   assert.match(line.text, /camera fixed \(rows exist for: on the hand\)/)
 })
 
@@ -93,8 +96,10 @@ test('no matching row: every condition is in the table, only not together', () =
     { nodePairs: [pairPatternOfName('palletize')], robotModel: 'ur20', cameraConfiguration: 'hand', moving: false },
     { nodePairs: [pairPatternOfName('depalletize')], robotModel: 'ur5e', cameraConfiguration: 'hand', moving: false },
   ]
-  assert.deepEqual(unmatchedConditions({ task: 'depalletize', robotModel: 'ur20', cameraConfiguration: 'hand' }, rows), [])
-  const line = estimateLine({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions: { task: 'depalletize', robotModel: 'ur20', cameraConfiguration: 'hand' } }, { rows })
+  const depal = { from: { kind: 'pallet', arrangement: 'stacked' }, to: { kind: 'conveyor', arrangement: 'arranged' } }
+  const conditions = { nodePair: depal, robotModel: 'ur20', cameraConfiguration: 'hand', steps: [], moving: false }
+  assert.deepEqual(unmatchedConditions(conditions, rows), [])
+  const line = estimateLine({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions }, { rows })
   assert.match(line.text, /no measured row for this node pair, robot model and camera together/)
 })
 
@@ -135,7 +140,7 @@ test('a caution only past the 5° line, only under an estimate', () => {
   const est = estimateThroughput({
     basePose: { position: { x: 0, y: 0, z: 0 } },
     from: { x: 1000, y: 0, z: 0 }, to: { x: 0, y: 1000, z: 0 },
-    task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+    ...MATCHING,
   })
   assert.equal(estimateLine(est).caution, null)
   assert.equal(estimateLine(est, { azimuthError: { deg: 4.1, beyondTolerance: false } }).caution, null)
@@ -148,14 +153,16 @@ test('a caution only past the 5° line, only under an estimate', () => {
   assert.equal(gap.caution, null)
 })
 
-test('ADR-181 S2: a declared step between misses every row and says so; [] and undeclared do not', () => {
+test('ADR-181 S2/S4: a declared step between misses every row and says so; [] does not; undeclared does since S4', () => {
   const base = { basePose: { position: { x: 0, y: 0, z: 0 }, quaternion: null },
     from: { x: 1000, y: 0, z: 0 }, to: { x: 0, y: 1000, z: 0 },
-    task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND }
+    ...MATCHING }
   const plain = estimateThroughput(base)
   assert.equal(plain.kind, ESTIMATE_KIND.ESTIMATED)
   assert.deepEqual(estimateThroughput({ ...base, steps: [] }), plain, '[] = nothing between = the plain move')
-  assert.deepEqual(estimateThroughput({ ...base, steps: null }), plain, 'undeclared keeps today\'s answer until S3')
+  const undeclared = estimateThroughput({ ...base, steps: null })
+  assert.equal(undeclared.kind, ESTIMATE_KIND.NO_MATCHING_ROW, 'undeclared is a miss (ADR-181 S4 — DEF-090)')
+  assert.match(estimateLine(undeclared).text, /steps between not declared \(rows need: nothing between\)/)
   const withSteps = estimateThroughput({ ...base, steps: Object.freeze(['inspect', 'process']) })
   assert.equal(withSteps.kind, ESTIMATE_KIND.NO_MATCHING_ROW)
   const line = estimateLine(withSteps)
@@ -166,7 +173,7 @@ test('ADR-181 S2: a declared step between misses every row and says so; [] and u
 test('ADR-181 S2 (PR #475 review): the steps condition is read off the rows, not written beside them', () => {
   const base = { basePose: { position: { x: 0, y: 0, z: 0 }, quaternion: null },
     from: { x: 1000, y: 0, z: 0 }, to: { x: 0, y: 1000, z: 0 },
-    task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND }
+    ...MATCHING }
   // A table that HAS measured an inspect between: the same steps now match, and
   // the gap's wording names what the table has — nothing here knows the words.
   const rows = MEASURED_THROUGHPUT_ROWS.map(r => ({ ...r, steps: ['inspect'], provenance: 'test row' }))
@@ -184,18 +191,19 @@ test('ADR-181 S3: an unnamed pair is said as its combination, with the names the
   assert.equal(nodePairText(pair), 'conveyor (bulk) → pallet (stacked)')
   assert.equal(nodePairText({ from: { kind: 'container', arrangement: 'bulk' }, to: { kind: 'fixture', arrangement: 'arranged' } }), 'bulk picking')
   assert.equal(pairPatternText(pairPatternOfName('palletize')), 'palletize')
-  const line = estimateLine(estimate(90, { task: null, nodePair: pair }))
+  const line = estimateLine(estimate(90, { nodePair: pair }))
   assert.match(line.text, /node pair conveyor \(bulk\) → pallet \(stacked\) \(rows exist for: palletize, depalletize\)/)
 })
 
-test('ADR-181 S3: a declared pair disagreeing with the task is looked up by the pair, and the line says the pair', () => {
+test('ADR-181 S3: a declared named pair no row has is said by its name', () => {
   const repal = { from: { kind: 'pallet', arrangement: 'stacked' }, to: { kind: 'pallet', arrangement: 'stacked' } }
   const line = estimateLine(estimate(90, { nodePair: repal }))
   assert.match(line.text, /node pair repalletize \(rows exist for: palletize, depalletize\)/)
 })
 
 test('ADR-181 S3 Q4 (a): a moving node is named — the rows were measured still', () => {
-  const pal = { from: { kind: 'conveyor', arrangement: 'arranged' }, to: { kind: 'pallet', arrangement: 'stacked' } }
-  const line = estimateLine(estimate(90, { nodePair: pal, moving: true }))
+  const line = estimateLine(estimate(90, { moving: true }))
   assert.match(line.text, /moving nodes a node moving \(rows exist for: still nodes\)/)
+  // ADR-181 S4: undeclared is named too, never read as "still"
+  assert.match(estimateLine(estimate(90, { moving: null })).text, /moving nodes not declared \(rows need: still nodes\)/)
 })

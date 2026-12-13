@@ -23,7 +23,7 @@
  *
  * ## Where it lives, how many
  *
- * Declared on the robot's base frame as `transfers: [{from, to, task?}]` — the
+ * Declared on the robot's base frame as `transfers: [{from, to, steps?}]` — the
  * robot owns "I move things from X to Y" (ADR-164: a declaration lives on the
  * entity that owns the fact). 0, 1 or many per robot (owner 2026-12-10, Q2).
  * Which one is said by the pair (`from`, `to`): the same pair twice is refused
@@ -36,30 +36,25 @@
  * id names nothing on the scene is kept, never dropped: the transfer is BROKEN
  * and says which end (the grasp relation's discipline — ADR-164 D2).
  *
- * ## Task
+ * ## Task name
  *
- * `task` is per transfer (owner 2026-12-10, R2): one arm may depalletize one
- * line and palletize another. Closed vocabulary (`THROUGHPUT_TASK`); absent =
- * undeclared, never defaulted (原則 #31).
- *
- * Since ADR-181 S3 the task's NAME is derived from the two nodes
- * (`taskNameOf` — `src/domain/transferTask.js`), and the declared `task` is a
- * migration-time field: read only when the nodes cannot name the transfer,
- * and when both are there and differ the transfer says so (`agreement`) —
- * neither is taken silently (ADR-181 D6). S4 retires `task`.
+ * What a transfer does is not declared on it: its NAME is derived from the two
+ * nodes (`taskNameOf` — `src/domain/transferTask.js`, ADR-181 D5). The steps
+ * between are the transfer's own (`steps`, D4). Until ADR-181 S4 a transfer
+ * also carried a declared `task` word (ADR-178 S2); S4 retired it — a
+ * document that still has one is refused with the reason and what to declare
+ * on the nodes instead (S4 Q1 (a)): there is no migration rule, as nothing
+ * was in operation yet (ADR-181 D6, the same judgement as ADR-179 D2).
  *
  * Pure: no THREE, no DOM — loads under bare `node --test`.
  *
  * @module domain/transfer
  */
 
-import { THROUGHPUT_TASK, ESTIMATE_KIND, estimateThroughput, cameraConfigurationFor, swingOf, azimuthJ1Error } from './throughputEstimate.js'
+import { ESTIMATE_KIND, estimateThroughput, cameraConfigurationFor, swingOf, azimuthJ1Error } from './throughputEstimate.js'
 import { mToMM } from './worldUnits.js'
 import { isRobotBaseFrame, isRobotTcpFrame } from './robotFrames.js'
-import { taskNameOf, taskAgreement, movingOf, TASK_NAME_STATE } from './transferTask.js'
-
-/** The task words a transfer may declare — the measured table's own vocabulary (one source). */
-export const TRANSFER_TASKS = Object.freeze(Object.values(THROUGHPUT_TASK))
+import { taskNameOf, namesStillPossible, movingOf, pairPatternOfName, TASK_NAME_STATE } from './transferTask.js'
 
 /**
  * What may happen between `from` and `to` (ADR-181 D4) — closed. An ordered
@@ -75,11 +70,6 @@ export const TRANSFER_STEP = Object.freeze({
   PROCESS: 'process',
 })
 export const TRANSFER_STEPS = Object.freeze(Object.values(TRANSFER_STEP))
-
-/** Is `value` a task a transfer may declare? */
-export function isTransferTask(value) {
-  return TRANSFER_TASKS.includes(value)
-}
 
 /**
  * A transfer's state — derived, never stored (no transitions: it is read off
@@ -103,6 +93,20 @@ export function transferKey(t) {
 }
 
 /**
+ * Why a transfer's `task` field is refused (ADR-181 S4 Q1 (a)): the field is
+ * retired, and the reason says what to declare instead — on the nodes, read
+ * through the name table when the word is one of its names.
+ * @param {unknown} task
+ */
+export function retiredTaskReason(task) {
+  const p = typeof task === 'string' ? pairPatternOfName(task) : null
+  const side = (s) => `${s.kinds.join(' or ')} (${s.arrangement})`
+  return '"task" is retired (ADR-181 S4) — the task name is derived from the two nodes; '
+    + (p ? `for ${task}, declare flowNode on the from node as ${side(p.from)} and on the to node as ${side(p.to)}, then remove "task"`
+      : 'declare flowNode (kind, arrangement) on the from and to nodes, then remove "task"')
+}
+
+/**
  * What is wrong with a `transfers` declaration, as reasons — empty when it is
  * well formed. Checks shape only (the ends' existence is a STATE, not an error:
  * a deleted end makes the transfer broken, it does not make the file unreadable).
@@ -118,15 +122,15 @@ export function transferDeclarationErrors(transfers) {
   transfers.forEach((t, i) => {
     const at = `transfer ${i + 1}`
     if (t === null || typeof t !== 'object') { errors.push(`${at}: not an object`); return }
-    const known = new Set(['from', 'to', 'task', 'steps'])
-    for (const k of Object.keys(t)) if (!known.has(k)) errors.push(`${at}: unknown field "${k}"`)
+    const known = new Set(['from', 'to', 'steps'])
+    for (const k of Object.keys(t)) {
+      if (k === 'task') errors.push(`${at}: ${retiredTaskReason(t.task)}`)
+      else if (!known.has(k)) errors.push(`${at}: unknown field "${k}"`)
+    }
     const endOk = v => typeof v === 'string' && v.length > 0
     if (!endOk(t.from)) errors.push(`${at}: "from" must name the end it picks at`)
     if (!endOk(t.to)) errors.push(`${at}: "to" must name the end it puts at`)
     if (endOk(t.from) && t.from === t.to) errors.push(`${at}: "from" and "to" are the same — a transfer moves something somewhere else`)
-    if (t.task != null && !isTransferTask(t.task)) {
-      errors.push(`${at}: unknown task "${t.task}" (known: ${TRANSFER_TASKS.join(', ')})`)
-    }
     for (const issue of stepsIssues(t.steps)) errors.push(`${at}: ${issue}`)
     if (endOk(t.from) && endOk(t.to)) {
       const key = transferKey(t)
@@ -148,16 +152,15 @@ export function assertTransfers(transfers) {
 }
 
 /**
- * A copy of a well-formed declaration with absent tasks left absent (never
+ * A copy of a well-formed declaration with absent steps left absent (never
  * filled in) — what the writers store.
- * @param {ReadonlyArray<{from: string, to: string, task?: string|null, steps?: ReadonlyArray<{kind: string}>|null}>} transfers
+ * @param {ReadonlyArray<{from: string, to: string, steps?: ReadonlyArray<{kind: string}>|null}>} transfers
  */
 export function normalizeTransfers(transfers) {
   assertTransfers(transfers)
   return (transfers ?? []).map(t => ({
     from: t.from,
     to: t.to,
-    ...(t.task == null ? {} : { task: t.task }),
     // absent = UNDECLARED, [] = nothing between (declared) — kept apart (原則 #31)
     ...(t.steps == null ? {} : { steps: t.steps.map(s => ({ kind: s.kind })) }),
   }))
@@ -247,9 +250,10 @@ function labelOf(obj, id) {
 
 /**
  * @typedef {Readonly<{
- *   key: string, from: string, to: string, task: string|null,
+ *   key: string, from: string, to: string,
  *   steps: ReadonlyArray<string>|null,
- *   taskName: ReturnType<typeof taskNameOf>, agreement: string, moving: boolean|null,
+ *   taskName: ReturnType<typeof taskNameOf>, moving: boolean|null,
+ *   possibleNames: ReturnType<typeof namesStillPossible>|null,
  *   state: 'ok'|'broken', missing: ReadonlyArray<'from'|'to'>,
  *   fromLabel: string, toLabel: string,
  * }>} ResolvedTransfer
@@ -260,7 +264,7 @@ function labelOf(obj, id) {
  * is the DECLARATION (not the scene's entities), so a transfer whose end was
  * deleted stays a row that says so (原則 #31).
  *
- * @param {{transfers?: ReadonlyArray<{from: string, to: string, task?: string|null, steps?: ReadonlyArray<{kind: string}>|null}>|null}} baseFrame
+ * @param {{transfers?: ReadonlyArray<{from: string, to: string, steps?: ReadonlyArray<{kind: string}>|null}>|null}} baseFrame
  * @param {Iterable<{id: string, name?: string, flowNode?: object|null}>} objects  the scene
  * @returns {ReadonlyArray<ResolvedTransfer>}
  */
@@ -280,12 +284,13 @@ export function resolveTransfers(baseFrame, objects) {
       key: transferKey(t),
       from: t.from,
       to: t.to,
-      task: t.task ?? null,
-      // ADR-181 S3: the name derived from the two nodes, whether it agrees with
-      // the declared task (D6), and whether a node moves (a modifier — D5)
+      // ADR-181 S3: the name derived from the two nodes, and whether a node
+      // moves (a modifier — D5)
       taskName,
-      agreement: taskAgreement(taskName, t.task ?? null),
       moving: movingOf(from, to),
+      // ADR-181 S4 Q2 (a): when the nodes cannot name it yet, the names that
+      // what they DO declare still allows (a suggestion — never written)
+      possibleNames: taskName.state === TASK_NAME_STATE.UNDERIVABLE ? namesStillPossible(from, to) : null,
       // null = UNDECLARED; [] = nothing between; otherwise the step kinds in order
       steps: t.steps == null ? null : Object.freeze(t.steps.map(s => s.kind)),
       state: missing.length === 0 ? TRANSFER_STATE.OK : TRANSFER_STATE.BROKEN,
@@ -326,10 +331,8 @@ export function transferEstimates(robot, objects, { basePose, positionOf, should
     const to   = t.missing.includes('to') ? null : positionOf(t.to)
     const estimate = estimateThroughput({
       basePose, from, to,
-      // ADR-181 D7: the declared node pair when the nodes name one; the task
-      // is read only without it (D6, S3 Q3 (a))
+      // ADR-181 D7: the declared node pair (undeclared finds no row — S4)
       nodePair: t.taskName.state === TASK_NAME_STATE.UNDERIVABLE ? null : t.taskName.pair,
-      task: t.task,
       steps: t.steps,
       moving: t.moving,
       robotModel: robot.baseFrame.robotModel ?? null,

@@ -23,7 +23,9 @@
  * "No measured row" alone leaves the reader to guess which declaration to
  * change. The sentence names each condition that no row of the table has
  * (e.g. robot model UR5e — rows exist for UR20), and, when every condition is
- * in the table on its own but no row has them together, says so.
+ * in the table on its own but no row has them together, says so. An
+ * undeclared node pair, steps between or moving is named as not declared
+ * (ADR-181 S4 — never read as the rows' own value by default).
  *
  * Pure (no THREE / no DOM): node --test runs it.
  *
@@ -90,7 +92,7 @@ const band = (min, max, fmt) => (fmt(min) === fmt(max) ? fmt(min) : `${fmt(min)}
  * values the table does have — or `[]` when every condition is in the table
  * on its own and only the combination is missing.
  *
- * @param {{nodePair?: any, task?: string|null, robotModel: string|null, cameraConfiguration: string|null, steps?: ReadonlyArray<string>|null, moving?: boolean|null}} conditions
+ * @param {{nodePair?: any, robotModel: string|null, cameraConfiguration: string|null, steps?: ReadonlyArray<string>|null, moving?: boolean|null}} conditions
  * @param {ReadonlyArray<{nodePairs: ReadonlyArray<any>, robotModel: string, cameraConfiguration: string, steps?: readonly string[], moving?: boolean}>} rows
  * @returns {Array<{condition: string, value: string|null, tableHas: string[]}>}
  */
@@ -100,29 +102,23 @@ export function unmatchedConditions(conditions, rows = MEASURED_THROUGHPUT_ROWS)
     cameraConfiguration: rows.map(r => r.cameraConfiguration),
   }
   const out = []
-  // ADR-181 S3 (D7): the node pair, read off the rows' patterns. Without a
-  // declared pair the migration-time task stands in (D6); with neither, the
-  // pair is undeclared.
-  const nodes = { nodePair: conditions.nodePair ?? null, task: conditions.task ?? null }
-  if (!rows.some(r => rowMatchesNodes(r, nodes))) {
-    const value = nodes.nodePair ? nodePairText(nodes.nodePair)
-      : nodes.task != null ? `${localize(nodes.task, 'en')} (from the task — the nodes do not name it)`
-        : null
-    out.push({ condition: 'nodes', value, tableHas: [...new Set(rows.flatMap(r => r.nodePairs.map(pairPatternText)))] })
+  // ADR-181 D7: the node pair, read off the rows' patterns. Undeclared (the
+  // nodes do not name a pair) is a miss and is said as undeclared (S4 —
+  // `UNDECLARED_IS_A_MISS`), as are the steps between and whether a node moves.
+  const nodePair = conditions.nodePair ?? null
+  if (!rows.some(r => rowMatchesNodes(r, { nodePair }))) {
+    out.push({ condition: 'nodes', value: nodePair ? nodePairText(nodePair) : null,
+      tableHas: [...new Set(rows.flatMap(r => r.nodePairs.map(pairPatternText)))] })
   }
-  // ADR-181 S3 Q4 (a): a declared moving node, when no row moved
   const moving = conditions.moving ?? null
-  if (moving != null && !rows.some(r => r.moving === moving)) {
-    const said = (m) => (m ? 'a node moving' : 'still nodes')
-    out.push({ condition: 'moving', value: said(moving), tableHas: [...new Set(rows.map(r => said(r.moving)))] })
+  const movingWords = (m) => (m ? 'a node moving' : 'still nodes')
+  if (moving == null || !rows.some(r => r.moving === moving)) {
+    out.push({ condition: 'moving', value: moving == null ? null : movingWords(moving), tableHas: [...new Set(rows.map(r => movingWords(r.moving)))] })
   }
-  // ADR-181 S2: the steps between, read off the rows (each row says what stood
-  // between when it was measured — [] reads "nothing between"). Undeclared
-  // steps are not a miss until S3.
   const steps = conditions.steps ?? null
   const stepsWords = (list) => (list.length === 0 ? 'nothing between' : stepsKey(list))
-  if (Array.isArray(steps) && !rows.some(r => stepsKey(r.steps ?? []) === stepsKey(steps))) {
-    out.push({ condition: 'steps', value: stepsWords(steps), tableHas: [...new Set(rows.map(r => stepsWords(r.steps ?? [])))] })
+  if (!Array.isArray(steps) || !rows.some(r => stepsKey(r.steps ?? []) === stepsKey(steps))) {
+    out.push({ condition: 'steps', value: Array.isArray(steps) ? stepsWords(steps) : null, tableHas: [...new Set(rows.map(r => stepsWords(r.steps ?? [])))] })
   }
   for (const condition of Object.keys(CONDITION_LABEL)) {
     if (condition === 'steps' || condition === 'nodes' || condition === 'moving') continue
@@ -200,7 +196,7 @@ function wordAnswer(estimate, rows) {
           const label = CONDITION_LABEL[condition]
           const has = tableHas.map(v => shown(condition, v)).join(', ')
           return value === null
-            ? `an undeclared ${label} (rows need: ${has})`
+            ? `${label} not declared (rows need: ${has})`
             : `${label} ${shown(condition, value)} (rows exist for: ${has})`
         }).join('; ')
       return { tone: 'gap', text, basis: null }

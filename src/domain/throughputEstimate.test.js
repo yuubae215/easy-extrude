@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import {
-  THROUGHPUT_TASK, CAMERA_CONFIGURATION, CONDITION_UNKNOWN, ESTIMATE_KIND,
+  CAMERA_CONFIGURATION, UNDECLARED_IS_A_MISS, CONDITION_UNKNOWN, ESTIMATE_KIND,
   MEASURED_THROUGHPUT_ROWS, SWING_ANGLE_TOLERANCE_DEG,
   assertMeasuredRows, swingAngleDeg, cameraConfigurationFor, estimateThroughput,
   azimuthJ1Error, AZIMUTH_J1_TOLERANCE_DEG,
@@ -24,9 +24,14 @@ const ORIGIN = { position: { x: 0, y: 0, z: 0 }, quaternion: null }
 /** A point at azimuth `a` degrees, radius `r`, in the base frame of ORIGIN. */
 const at = (a, r = 1000, z = 0) => ({ x: r * Math.cos(deg(a)), y: r * Math.sin(deg(a)), z })
 
-/** UR20 · palletize · hand camera — the conditions the shipped rows were measured under. */
+/** A declared node pair (ADR-181 D7). */
+const pair = (fk, fa, tk, ta) => ({ from: { kind: fk, arrangement: fa }, to: { kind: tk, arrangement: ta } })
+const PALLETIZE_PAIR = pair('conveyor', 'arranged', 'pallet', 'stacked')
+const DEPALLETIZE_PAIR = pair('pallet', 'stacked', 'conveyor', 'arranged')
+/** UR20 · palletize (still nodes, nothing between) · hand camera — the conditions the shipped rows were measured under. */
 const MEASURED = Object.freeze({
-  task: THROUGHPUT_TASK.PALLETIZE, robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
+  nodePair: PALLETIZE_PAIR, steps: [], moving: false,
+  robotModel: ROBOT_MODEL_ID.UR20, cameraConfiguration: CAMERA_CONFIGURATION.HAND,
 })
 const facts = (swing, over = {}) => ({ basePose: ORIGIN, from: at(0), to: at(swing), ...MEASURED, ...over })
 const close = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`)
@@ -254,15 +259,26 @@ test('D4: a single matching row answers only at its own angle', () => {
 // ── D1 / D8: rows carry their conditions; a different or unknown one is never drawn ──
 
 test('D1: a row is drawn only when every condition matches', () => {
-  assert.equal(estimateThroughput(facts(135, { task: THROUGHPUT_TASK.DEPALLETIZE })).kind, ESTIMATE_KIND.ESTIMATED)
+  assert.equal(estimateThroughput(facts(135, { nodePair: DEPALLETIZE_PAIR })).kind, ESTIMATE_KIND.ESTIMATED)
   for (const over of [
     { cameraConfiguration: CAMERA_CONFIGURATION.FIXED },
     { cameraConfiguration: CAMERA_CONFIGURATION.NONE },
-    { task: null },
+    { nodePair: null },
     { cameraConfiguration: null },
   ]) {
     const e = estimateThroughput(facts(135, over))
     assert.equal(e.kind, ESTIMATE_KIND.NO_MATCHING_ROW, JSON.stringify(over))
+  }
+})
+
+test('ADR-181 S4 (DEF-090): an undeclared node pair, steps between or moving finds no row — never read as the rows\' own value', () => {
+  assert.deepEqual([...UNDECLARED_IS_A_MISS], ['nodePair', 'steps', 'moving'])
+  assert.equal(estimateThroughput(facts(90)).kind, ESTIMATE_KIND.ESTIMATED)
+  for (const k of UNDECLARED_IS_A_MISS) {
+    for (const absent of [null, undefined]) {
+      const e = estimateThroughput(facts(90, { [k]: absent }))
+      assert.equal(e.kind, ESTIMATE_KIND.NO_MATCHING_ROW, `${k} = ${absent}`)
+    }
   }
 })
 

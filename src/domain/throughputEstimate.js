@@ -43,15 +43,15 @@ import { TRANSFER_TASK_NAME, pairPatternOfName, pairMatches, patternsOverlap, pa
 // ── Vocabulary ──────────────────────────────────────────────────────────────
 
 /**
- * The words a transfer's migration-time `task` may declare (ADR-178 S1/S2).
- * Rows are no longer keyed by them (ADR-181 D7 — rows hold node-pair
- * patterns); a `task` is read through its name's pattern only when the nodes
- * cannot name the transfer (ADR-181 D6, S3 Q3 (a)). S4 retires the field.
+ * The conditions whose ABSENCE is a miss (ADR-181 S4 — DEF-090, owner
+ * 2026-12-13, S4 Q3 (a)). Every measured row was taken on a declared node
+ * pair, with nothing between and the nodes still; a transfer that does not
+ * declare one of these cannot be said to be that row, so it finds no row and
+ * the line says which is undeclared — never read as "still" or "nothing
+ * between" by default (原則 #31). The answer stays `noMatchingRow`: the four
+ * answers stay four (ADR-178 D7).
  */
-export const THROUGHPUT_TASK = Object.freeze({
-  PALLETIZE:   TRANSFER_TASK_NAME.PALLETIZE,
-  DEPALLETIZE: TRANSFER_TASK_NAME.DEPALLETIZE,
-})
+export const UNDECLARED_IS_A_MISS = Object.freeze(['nodePair', 'steps', 'moving'])
 
 /** How the robot sees what it picks (D5) — derived from the TF tree, never a flag. */
 export const CAMERA_CONFIGURATION = Object.freeze({
@@ -347,32 +347,23 @@ export function cameraConfigurationFor(robot, objects) {
 
 /**
  * Does `row` hold under these conditions? An unknown or absent condition never
- * matches — on either side (D1).
+ * matches — on either side (D1; for the node pair, the steps between and
+ * whether a node moves: `UNDECLARED_IS_A_MISS`).
  *
  * The nodes (ADR-181 D7): a declared pair is looked up in the row's patterns.
- * Only when the nodes cannot name the transfer is the migration-time `task`
- * read, through its name's pattern (ADR-181 D6, S3 Q3 (a)). A declared pair
- * wins over a `task` that says otherwise (S3 Q2 (a) — the disagreement is said
- * beside the estimate, by the transfer).
  */
-export function rowMatchesNodes(row, { nodePair = null, task = null }) {
-  if (nodePair) return row.nodePairs.some(p => pairMatches(p, nodePair))
-  const p = task == null ? null : pairPatternOfName(task)
-  return p != null && row.nodePairs.some(q => pairPatternKey(q) === pairPatternKey(p))
+export function rowMatchesNodes(row, { nodePair = null }) {
+  return nodePair != null && row.nodePairs.some(p => pairMatches(p, nodePair))
 }
 
-function rowMatches(row, { nodePair = null, task = null, robotModel, cameraConfiguration, steps = null, moving = null }) {
+function rowMatches(row, { nodePair = null, robotModel, cameraConfiguration, steps = null, moving = null }) {
   const known = v => v != null && v !== CONDITION_UNKNOWN
-  return rowMatchesNodes(row, { nodePair, task })
-    // ADR-181 S3 Q4 (a): a DECLARED moving must be the row's; undeclared does
-    // not constrain until S4 (the bundled documents declare their nodes then).
-    && (moving == null || row.moving === moving)
+  return rowMatchesNodes(row, { nodePair })
+    && moving != null && row.moving === moving
     && known(robotModel) && row.robotModel === robotModel
     && known(cameraConfiguration) && row.cameraConfiguration === cameraConfiguration
-    // ADR-181 S2 (owner 2026-12-12, Q2 (a)): declared steps must be the row's,
-    // in order. UNDECLARED steps do not constrain yet (S3 Q4 (a), with
-    // `moving`): S4 turns that on, once the bundled documents declare them.
-    && (steps == null || stepsKey(row.steps) === stepsKey(steps))
+    // ADR-181 S2 (owner 2026-12-12, Q2 (a)): the steps must be the row's, in order
+    && steps != null && stepsKey(row.steps) === stepsKey(steps)
 }
 
 /**
@@ -395,13 +386,13 @@ const lerp = (a, b, t) => a + (b - a) * t
  *   from: {x:number,y:number,z:number}|null,
  *   to: {x:number,y:number,z:number}|null,
  *   nodePair?: import('./transferTask.js').NodePair|null,
- *   task?: string|null,
  *   robotModel: string|null,
  *   cameraConfiguration: string|null,
  *   steps?: ReadonlyArray<string>|null,
  *   moving?: boolean|null,
  * }} facts  `nodePair`: the two nodes' declared (kind, arrangement), when both
- *   are declared (ADR-181 D7); `task`: read only without one (D6)
+ *   are declared (ADR-181 D7). `nodePair`, `steps` and `moving` left undeclared
+ *   find no row (`UNDECLARED_IS_A_MISS`)
  * @param {ReadonlyArray<MeasuredThroughputRow>} [rows]  the table (tests pass their own; the app never does)
  */
 export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
@@ -410,7 +401,6 @@ export function estimateThroughput(facts, rows = MEASURED_THROUGHPUT_ROWS) {
 
   const conditions = Object.freeze({
     nodePair: facts.nodePair ?? null,
-    task: facts.task ?? null,
     robotModel: facts.robotModel ?? null,
     cameraConfiguration: facts.cameraConfiguration ?? null,
     steps: Array.isArray(facts.steps) ? Object.freeze([...facts.steps]) : null,

@@ -1,25 +1,24 @@
 /**
  * TransferTaskMath — the task-name line under a transfer's row on the robot's
- * panel (ADR-181 S3). Words only: the name, its state, its agreement with the
- * declared `task` and the reverse suggestion all come from
- * `domain/transferTask` (via `resolveTransfers`).
+ * panel (ADR-181 S3/S4). Words only: the name, its state and the names still
+ * possible all come from `domain/transferTask` (via `resolveTransfers`).
  *
  *   named        "palletize — from the nodes"  (+ modifiers: a node moves, steps between)
  *   unnamed      "no name for conveyor (bulk) → pallet (stacked) — said as the combination"
- *   underivable  "no name yet — undeclared: from kind, to arrangement"
+ *   underivable  "no name from the nodes — undeclared: from kind, to arrangement"
  *
- * Beside it, when the declared `task` disagrees with the nodes, a caution that
- * says both and which one the estimate reads (ADR-181 D6, S3 Q2 (a) — the
- * nodes). When the nodes cannot name the transfer but a `task` is declared,
- * the reverse lookup is offered as a SUGGESTION of what to declare on the
- * nodes (owner 2026-12-13) — never written into them (原則 #31).
+ * Beside an underivable name, the names that what the nodes DO declare still
+ * allows, each with what it would need (ADR-181 S4 Q2 (a); owner 2026-12-13:
+ * "both directions, at suggestion-level confidence") — a suggestion, never
+ * written into a node (原則 #31). When no name fits, it says so: the pair may
+ * be an unnamed combination.
  *
  * Pure (no THREE / no DOM): node --test runs it.
  *
  * @module view/TransferTaskMath
  */
 
-import { TASK_NAME_STATE, TASK_AGREEMENT, pairPatternOfName } from '../domain/transferTask.js'
+import { TASK_NAME_STATE, TRANSFER_TASK_NAMES } from '../domain/transferTask.js'
 import { nodePairText } from './ThroughputEstimateMath.js'
 import { localize } from '../context/SynonymQuotient.js'
 
@@ -31,13 +30,14 @@ const missingText = (m) => (m.includes('.') ? m.replace('.', ' ') : `${m} node`)
 /**
  * @param {{
  *   taskName: {state: string, name: string|null, pair?: any, missing?: ReadonlyArray<string>},
- *   agreement: string, task: string|null, moving: boolean|null, steps: ReadonlyArray<string>|null,
+ *   possibleNames?: ReadonlyArray<{name: string, pattern: any}>|null,
+ *   moving: boolean|null, steps: ReadonlyArray<string>|null,
  * }} t  a `resolveTransfers` row
- * @returns {{state: string, text: string, caution: string|null, suggestion: string|null}}
+ * @returns {{state: string, text: string, suggestion: string|null}}
  * @throws {Error} on a name state this module has no sentence for (原則 #31)
  */
 export function taskNameLine(t) {
-  const { taskName, agreement, task } = t
+  const { taskName } = t
   const modifiers = [
     t.moving === true ? 'a node moves' : null,
     Array.isArray(t.steps) && t.steps.length > 0 ? `${t.steps.map(en).join(' → ')} between` : null,
@@ -56,15 +56,15 @@ export function taskNameLine(t) {
       throw new Error(`TransferTaskMath: no sentence for task name state "${taskName.state}"`)
   }
 
-  const caution = agreement === TASK_AGREEMENT.DISAGREES
-    ? `the nodes say ${taskName.name ? en(taskName.name) : `an unnamed combination (${nodePairText(taskName.pair)})`}, `
-      + `the task says ${en(task)} — the estimate reads the nodes`
-    : null
+  const possible = taskName.state === TASK_NAME_STATE.UNDERIVABLE ? (t.possibleNames ?? []) : null
+  const suggestion = possible == null ? null
+    : possible.length === 0
+      ? 'no task name fits what the nodes declare — once declared, it is said as the combination (suggestion)'
+      // nothing declared rules any name out: listing all of them says nothing
+      : possible.length === TRANSFER_TASK_NAMES.length
+        ? 'declare kind and arrangement on both nodes to derive the name — any of the task names could fit (suggestion)'
+      : `could be ${possible.map(p => `${en(p.name)} (from ${sideText(p.pattern.from)} → to ${sideText(p.pattern.to)})`).join(', or ')}`
+        + ' — declare it on the nodes to derive the name (suggestion)'
 
-  const pattern = taskName.state === TASK_NAME_STATE.UNDERIVABLE && task != null ? pairPatternOfName(task) : null
-  const suggestion = pattern
-    ? `${en(task)} would be: from ${sideText(pattern.from)} → to ${sideText(pattern.to)} — declare it on the nodes to derive the name (suggestion)`
-    : null
-
-  return { state: taskName.state, text, caution, suggestion }
+  return { state: taskName.state, text, suggestion }
 }

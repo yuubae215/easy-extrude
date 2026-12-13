@@ -956,11 +956,12 @@ test('scene-only robot: transfers are written through the scene writer as ONE un
     return true
   }
   ctrl._commandStack = { pushed: [], push(c) { this.pushed.push(c) } }
-  assert.equal(gc.setRobotTransfers('f_base', [{ from: 'conv', to: 'pal', task: 'palletize' }]), true)
+  assert.equal(gc.setRobotTransfers('f_base', [{ from: 'conv', to: 'pal', steps: [] }]), true)
   assert.equal(ctrl._commandStack.pushed.length, 1)
   const row = store.getState().context.robots.list[0]
-  assert.deepEqual(row.transfers.list.map(t => [t.key, t.state, t.task, t.fromLabel, t.toLabel]),
-    [['conv→pal', 'ok', 'palletize', 'conveyor', 'pallet']])
+  assert.deepEqual(row.transfers.list.map(t => [t.key, t.state, [...t.steps], t.fromLabel, t.toLabel]),
+    [['conv→pal', 'ok', [], 'conveyor', 'pallet']])
+  assert.equal('task' in row.transfers.list[0], false, 'ADR-181 S4: no task on the row')
   ctrl._commandStack.pushed[0].undo()
   assert.deepEqual(calls.at(-1), ['f_base', null])
 })
@@ -1013,7 +1014,10 @@ function placeAround(ctrl, convDeg, palDeg) {
   const where = { conv: at(convDeg), pal: at(palDeg) }
   ctrl._service.entityWorldPosition = (id) => where[id] ?? null
   ctrl._scene.objects.get('f_base').robotModel = 'ur20'
-  ctrl._scene.objects.get('f_base').transfers = [{ from: 'conv', to: 'pal', task: 'palletize' }]
+  // ADR-181 S4: the nodes and the steps are declared as the measured rows were taken
+  ctrl._scene.objects.get('conv').flowNode = { kind: 'conveyor', arrangement: 'arranged', moving: false }
+  ctrl._scene.objects.get('pal').flowNode = { kind: 'pallet', arrangement: 'stacked', moving: false }
+  ctrl._scene.objects.get('f_base').transfers = [{ from: 'conv', to: 'pal', steps: [] }]
 }
 
 test('a transfer row carries its estimate — and a re-read after a move gives the new one (ADR-178 S3a)', () => {
