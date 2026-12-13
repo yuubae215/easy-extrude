@@ -393,8 +393,13 @@ const UNDECLARED_BASELINE = 7
  * DEF-010 を消したら ADR-110/111/112 の木が「DEF-010 と同じレーン」に相乗りしていた
  * 接続の保留が受け皿を失ったので、DEF-051〜053 として `GREP:` trigger つきで登録した
  * (散文ではないのでこの数には入らない)。
+ *
+ * **2026-12-13: 11 → 12。** ADR-181 S4 が足した DEF-091 (名前の無い組み合わせの発見を
+ * 返す道) の満期は「**それを決める ADR が起票されたとき**」で、DEF-020/034 と同じ形
+ * — 番号が未定なので `満期=ADR-NNN` が書けない。上げる前に既存の散文 11 行の満期を
+ * 1 行ずつ見た: どれもこの変更では来ていない (外部条件か、未起票の ADR か、未着手の段)。
  */
-const PROSE_EXPIRY_BASELINE = 11
+const PROSE_EXPIRY_BASELINE = 12
 
 /**
  * 登録簿の満期欄に置く機械可読な trigger。**3 形**ある (ADR-123 D5)。
@@ -791,11 +796,6 @@ const DRAFT_WITH_IMPLEMENTATION = [
        + '`FunctionMatcher.js` / `SpatialCommandParser` は 1 つも存在しない。'
        + 'ADR-052 が φ を 5W1H 語彙全体へ一般化した結果、引用だけが増えた。'
        + 'この行が消えるのは ADR-044 の判断が閉じたとき (DEF-017)' },
-  { adr: 'ADR-181',
-    why: '**段の実装中であって、上げ忘れではない。** S1 (ノードの語 — 種類・置かれ方・動くか) '
-       + 'を当事者の俯瞰の合意 (2026-12-12「Q1〜Q3 は推奨で良い」) で実装した。`Retires:` は S4 で消える '
-       + '搬送の `task` の欄 (`TRANSFER_TASKS` とスキーマの記述) を指すので、Accepted にできるのは S4 の後 — '
-       + '今上げると `pnpm test:adr` が落ちる。この行が消えるのは ADR-181 が Accepted になったとき' },
 ]
 
 if (ledger !== null) {

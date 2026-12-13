@@ -227,7 +227,7 @@ e = |asin(d4/r_from) − asin(d4/r_to)| だけ外す (手先を真下に向け�
 - **個数 (Q2):** ロボット 1 台に 0・1・N 本。どれかは両端の組 (`transferKey`) で言い、同じ組の 2 度目は書く時点で拒む
   (`src/IdentityContainment.test.js` に登録)。見積は搬送ごとで、複数の搬送の合計は出さない — 交互か並行かを言う語も、
   そう測った行も無い。
-- **作業 (R2):** 搬送ごとの欄 `task`。語は実測表と同じ 2 語 (`TRANSFER_TASKS` は `THROUGHPUT_TASK` から導く — 源は 1 つ)。
+- **作業 (R2):** 搬送ごとの欄 `task`。語は実測表と同じ 2 語 (`TRANSFER_TASKS` は `THROUGHPUT_TASK` から導く — 源は 1 つ)。(ADR-181 S4 で欄ごと退いた — 作業の名はノードの組から導く)
   欄が無ければ未宣言で、見積は合う行が無いと言う。辞書 (`QUOTIENT_TABLE`) に分類 `work` (分類内でだけ引ける — 「置く」は
   共有の引き方では動詞 `place` のまま) を足し、`transfer` / `from` / `to` / `palletize` / `depalletize` を置いた。語の表は
   `docs/SPATIAL_RELATION_MODEL.md` §7。

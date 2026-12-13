@@ -464,10 +464,10 @@ export class GraspController {
     const estimates = new Map(this._transferEstimates(robot, objects).map(e => [e.key, e]))
     return {
       list: resolveTransfers(robot.baseFrame, objects).map(t => ({
-        key: t.key, from: t.from, to: t.to, task: t.task, steps: t.steps, state: t.state,
+        key: t.key, from: t.from, to: t.to, steps: t.steps, state: t.state,
         missing: [...t.missing], fromLabel: t.fromLabel, toLabel: t.toLabel,
-        // ADR-181 S3: the task name derived from the two nodes, worded — its
-        // disagreement with the declared task, and the reverse suggestion
+        // ADR-181 S3/S4: the task name derived from the two nodes, worded —
+        // and, when they cannot name it yet, the names still possible
         taskName: taskNameLine(t),
         // ADR-178 S3a: the front's estimate, worded (never the cycleTime Fact,
         // never on the contract — D6). null only when the scene cannot be read.

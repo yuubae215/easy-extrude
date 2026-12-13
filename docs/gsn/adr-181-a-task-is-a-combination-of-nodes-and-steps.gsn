@@ -84,15 +84,20 @@ artifacts
                 goal StageS4
                 uuid 8e62fe32-4d15-4f6f-9d92-ce18a0aa7363
                 summary "段 S4 で、同梱の文書がノードの宣言だけで同じ作業の名を導き、task の欄が消えても見積が変わらないことが分かる"
-                labels stage-s4, support-exploring
+                labels stage-s4
 
                     context CostS4
                     uuid 514c66e1-8a8d-4288-b005-71098c30b009
-                    summary "工数: 見積 1 commit (examples の書き直し + task の欄の削除 + Retires の確認)"
+                    summary "工数: 見積 1 commit (examples の書き直し + task の欄の削除 + Retires の確認) / 実績 2026-12-13 の 1 commit (未宣言を外れにする DEF-090 と、名前が導けない行の提案を含む)"
 
-                    assumption RetirementTestWillSettleIt
-                    uuid 47de0e50-39c8-4538-9460-ccf4c5287261
-                    summary "証拠予定: pnpm test:adr が Accepted の Retires の不在を問い、パレタイズのテンプレの見積の e2e が書き直し前と同じ数を出す 満期=ADR-181"
+                    solution RetirementTestSettledIt
+                    uuid a3f58dcd-4047-44b1-bb6c-fe82125d4724
+                    summary "pnpm test:adr が Accepted の Retires (TRANSFER_TASKS と layout スキーマの task の説明) の不在を確かめる。ThroughputEstimateMath.test.js: 同梱のパレタイズの例が ノードと steps: [] だけで 90° 毎時 200 ケース・180° で 160–170 (書き直し前と同じ数)。TransferRoundTrip.test.js: 例の宣言と往復、3 スキーマに task が無い。throughputEstimate.test.js: 未宣言の組・工程・動くかはそれぞれ合う行なし"
+                    artifacts
+                    - "src/view/ThroughputEstimateMath.test.js"
+                    - "src/layout/TransferRoundTrip.test.js"
+                    - "src/domain/throughputEstimate.test.js"
+                    - "scripts/check-adr-status.mjs"
 
         goal TheDesignMirrorsGeneralForms
         uuid fabbc7c6-e530-46e2-a695-efdbd18ad3e7
@@ -205,7 +210,7 @@ artifacts
                 goal D6Decision
                 uuid 9583c8b5-a473-455b-9cc3-4d1c0b9843e8
                 summary "移行のあいだ task は宣言として読み、導出と違えば食い違いと言い、S4 で欄を退かせる"
-                labels decision-D6, support-exploring
+                labels decision-D6
 
                     context D6Form
                     uuid 123c6c54-8f6d-4d10-9080-865432adb640
@@ -215,9 +220,12 @@ artifacts
                     uuid 3170f46b-c735-4211-bb67-0fa7f7da419e
                     summary "却下: task を今すぐ消す — 同梱の文書がノードを宣言するまで見積の行が引けなくなる"
 
-                    assumption D6ConflictTestWillSettleIt
-                    uuid 2b288d73-d8cc-4d6f-9c3f-ddab6b428a5e
-                    summary "証拠予定: task と導出が食い違う搬送で行が食い違いを言う単体テスト、S4 で Retires を pnpm test:adr が問う 満期=ADR-181"
+                    solution D6RetirementSettledIt
+                    uuid c5c9504e-398b-4e82-9e29-63611b4302d3
+                    summary "S3 のあいだ task と導出の食い違いは行が言った (S3 の transferTask.test.js)。S4 で欄を退かせた: transfer.test.js が task を空でも拒み、理由に名前の表から引いた宣言の仕方を書くことを問い、TransferRoundTrip.test.js が Layout の検証と文書の書き手の拒否を問う。移行規則は持たない (D6)"
+                    artifacts
+                    - "src/domain/transfer.test.js"
+                    - "src/layout/TransferRoundTrip.test.js"
 
                 goal D7Decision
                 uuid be09cab6-f691-4ef8-aa14-e786256e3716
@@ -242,7 +250,7 @@ artifacts
                 goal D8Decision
                 uuid 733f2e9a-ecf4-4f78-83bd-c4a242535e3b
                 summary "ノードと間の工程の宣言は文書と src/ のドメインに置き、契約と core/ は変えない"
-                labels decision-D8, support-exploring
+                labels decision-D8
 
                     context D8Form
                     uuid a7c80c17-b9b3-4164-ab8e-029ef72d7c07
@@ -252,9 +260,12 @@ artifacts
                     uuid bb0c74cb-e806-4254-b1c6-b3a01311d44b
                     summary "却下: 契約の request に作業を足す — 把持の判定は作業の名を読まない"
 
-                    assumption D8ContractUnchangedWillSettleIt
-                    uuid 926cdead-072b-43c5-a52f-c0cf8ac5deec
-                    summary "証拠予定: 各段の commit で packages/grasp-contract と core/ に差分が無く、pnpm test:contract が緑 満期=ADR-181"
+                    solution D8ContractUnchangedSettledIt
+                    uuid 2bae82e4-f5ca-4124-85a3-a5eb864d81cf
+                    summary "S1〜S4 (起票の commit 9bea7a4 から S4 まで) で packages/grasp-contract・core/・server/ の差分は 0 行。pnpm test:contract は緑 (contractVersion=13 のまま)。ノードと工程の宣言は 3 スキーマ (layout / scene / context) と src/domain に在る"
+                    artifacts
+                    - "packages/grasp-contract/test/contract.test.mjs"
+                    - "src/layout/TransferRoundTrip.test.js"
 
         goal TheTradeoffsAreNamed
         uuid caebe1e8-4157-402e-8110-00eeb5e71e89
@@ -284,6 +295,17 @@ artifacts
                     solution ProcessKindsDeferralIsRegistered
                     uuid 4ca7157f-473c-408d-b2b6-c1aa10ff74d6
                     summary "DEFERRAL_LEDGER の DEF-088 (満期は実測表の行が加工の種類を条件に持ったとき)"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+
+                goal UnnamedPairFeedbackIsNotDecidedYet
+                uuid 6e17f3d1-acce-4eff-bdee-cf44309e2985
+                summary "名前の無い組み合わせは搬送の行で組み合わせのまま言われるだけで、シーンの中の一覧も正規形を持ち運ぶ形も無い — 発見を返す道は未決"
+                labels def-091
+
+                    solution UnnamedPairFeedbackDeferralIsRegistered
+                    uuid 37c97ea7-d11e-49e7-af28-d0fae0f8b325
+                    summary "DEFERRAL_LEDGER の DEF-091 (満期はそれを決める ADR の起票 — 名前の源を閉じたまま返すか、別の返す先も持つか)"
                     artifacts
                     - "docs/DEFERRAL_LEDGER.md"
 

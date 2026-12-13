@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
  * them and reads back what was written.
  *
  * Each act is done TWICE where a one-frame-stale read would hide (the second
- * add must see the first row; the second task change must see the first) —
+ * add must see the first row; the second steps change must see the first) —
  * an input that changes every time cannot tell a stale read from a fresh one.
  *
  * S3a adds the estimate under each transfer: the shipped palletizing template
@@ -72,7 +72,7 @@ async function addTransfer(page, from, to) {
   await expect(page.getByTestId('robot-transfer-pending')).toHaveCount(0)
 }
 
-test('the robot panel declares transfers from → to, sets each task, and undo takes the last act back (ADR-178 S2)', async ({ page }) => {
+test('the robot panel declares transfers from → to, sets each one\'s steps, and undo takes the last act back (ADR-178 S2 / ADR-181 S4)', async ({ page }) => {
   const errors = await boot(page)
   expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), LAYOUT)).toBe(true)
   await selectRobot(page)
@@ -98,21 +98,25 @@ test('the robot panel declares transfers from → to, sets each task, and undo t
   await page.getByTestId('robot-transfer-to').selectOption({ label: 'pallet 1' })
   await expect(page.getByTestId('robot-transfer-add')).toBeDisabled()
 
-  // Twice: each task change must keep the other row's task.
-  await rows(page).nth(0).getByTestId('robot-transfer-task').selectOption('palletize')
-  await expect(rows(page).nth(0).getByTestId('robot-transfer-task')).toHaveValue('palletize')
-  await rows(page).nth(1).getByTestId('robot-transfer-task').selectOption('depalletize')
-  await expect(rows(page).nth(1).getByTestId('robot-transfer-task')).toHaveValue('depalletize')
-  await expect(rows(page).nth(0).getByTestId('robot-transfer-task')).toHaveValue('palletize')
+  // ADR-181 S4: there is no task to choose — the name comes from the nodes.
+  await expect(page.getByTestId('robot-transfer-task')).toHaveCount(0)
+  const stepsOf = (i) => rows(page).nth(i).getByTestId('robot-transfer-steps')
 
-  // Undo takes back the last task change only.
+  // Twice: each steps change must keep the other row's steps.
+  await rows(page).nth(0).getByTestId('robot-transfer-steps-none').click()
+  await expect(stepsOf(0)).toHaveAttribute('data-steps', 'none')
+  await rows(page).nth(1).getByTestId('robot-transfer-step-add-inspect').click()
+  await expect(stepsOf(1)).toHaveAttribute('data-steps', 'inspect')
+  await expect(stepsOf(0)).toHaveAttribute('data-steps', 'none')
+
+  // Undo takes back the last steps change only.
   const canvas = page.locator('#canvas-container canvas')
   const box = await canvas.boundingBox()
   await canvas.click({ position: { x: box.width / 2, y: box.height - 40 } })
   await page.keyboard.press('Control+z')
   await selectRobot(page)
-  await expect(rows(page).nth(1).getByTestId('robot-transfer-task')).toHaveValue('')
-  await expect(rows(page).nth(0).getByTestId('robot-transfer-task')).toHaveValue('palletize')
+  await expect(stepsOf(1)).toHaveAttribute('data-steps', 'undeclared')
+  await expect(stepsOf(0)).toHaveAttribute('data-steps', 'none')
 
   // Remove: the row goes; the other stays.
   await rows(page).nth(0).getByTestId('robot-transfer-remove').click()
@@ -125,14 +129,14 @@ test('a document\'s transfers are read back on the panel; an end nobody names st
   const errors = await boot(page)
   const dsl = JSON.parse(JSON.stringify(LAYOUT))
   dsl.entities[0].transfers = [
-    { from: 'conv', to: 'p1', task: 'palletize' },
+    { from: 'conv', to: 'p1', steps: [] },
     { from: 'conv', to: 'gone' },
   ]
   expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), dsl)).toBe(true)
   await selectRobot(page)
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).nth(0)).toHaveAttribute('data-transfer-state', 'ok')
-  await expect(rows(page).nth(0).getByTestId('robot-transfer-task')).toHaveValue('palletize')
+  await expect(rows(page).nth(0).getByTestId('robot-transfer-steps')).toHaveAttribute('data-steps', 'none')
   await expect(rows(page).nth(1)).toHaveAttribute('data-transfer-state', 'broken')
   await expect(rows(page).nth(1)).toContainText('its to end is not in the scene')
   expect(errors).toEqual([])
@@ -278,16 +282,23 @@ test('an end selected shows the swing of the transfers it belongs to; far apart 
   expect(errors).toEqual([])
 })
 
-test('the steps between pick and put: added in order, removed one at a time, "nothing between" ≠ undeclared; a step turns the estimate into a named gap, undo and save keep them (ADR-181 S2)', async ({ page }) => {
+test('the steps between pick and put: added in order, removed one at a time, "nothing between" ≠ undeclared; a step or undeclared steps turn the estimate into a named gap, undo and save keep them (ADR-181 S2/S4)', async ({ page }) => {
   const errors = await boot(page)
   expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
   const estimate = () => page.getByTestId('robot-transfer-estimate')
   const steps = () => rows(page).nth(0).getByTestId('robot-transfer-steps')
 
+  // The shipped example declares "nothing between" (ADR-181 S4) — the plain move's number.
   await selectRobot(page)
+  await expect(steps()).toHaveAttribute('data-steps', 'none')
+  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+
+  // Undeclared is not "nothing between": no number, and the line says so (ADR-181 S4 — DEF-090).
+  await rows(page).nth(0).getByTestId('robot-transfer-steps-clear').click()
   await expect(steps()).toHaveAttribute('data-steps', 'undeclared')
   await expect(steps()).toContainText('not declared')
-  await expect(estimate()).toContainText('≈ 200 cases/h (estimated)')
+  await expect(estimate()).toHaveAttribute('data-estimate-tone', 'gap')
+  await expect(estimate()).toContainText('steps between not declared')
 
   // Twice, so the second append must see the first: inspect → process.
   await rows(page).nth(0).getByTestId('robot-transfer-step-add-inspect').click()
@@ -343,8 +354,8 @@ test('choosing the ends of a new transfer changes no row until "add transfer" �
   await page.getByTestId('robot-transfer-add').click()
   await expect(rows(page)).toHaveCount(2)
   await expect(page.getByTestId('robot-transfer-pending')).toHaveCount(0)
-  await rows(page).nth(1).getByTestId('robot-transfer-task').selectOption('depalletize')
-  await expect(rows(page).nth(1).getByTestId('robot-transfer-estimate')).toContainText('swing 39°')
+  // the new row's ends are not declared nodes: no number, and it says why (ADR-181 S4)
+  await expect(rows(page).nth(1).getByTestId('robot-transfer-estimate')).toContainText('node pair not declared')
   await expect(rows(page).nth(0).getByTestId('robot-transfer-estimate')).toContainText('swing 90°')
   expect(errors).toEqual([])
 })

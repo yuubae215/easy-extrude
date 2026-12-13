@@ -481,7 +481,8 @@ const SUPPORT_LABELS = new Map([
 // 2026-12-12 (同日・S1): 61 → 57。ADR-181 S1 の実装で段 S1 と決定 D1・D2・D3 の 4 個が solution に昇格した (語の単体テスト・往復テスト・語の表の照合・e2e)。
 // 2026-12-12 (同日・S2): 57 → 55。ADR-181 S2 の実装で段 S2 と決定 D4 の 2 個が solution に昇格した (搬送の工程の単体テスト・往復テスト・e2e)。
 // 2026-12-13 (S3): 55 → 52。ADR-181 S3 の実装で段 S3 と決定 D5・D7 の 3 個が solution に昇格した (名前の表の単体テスト・組で引いた見積の回帰・e2e)。D6 は退役 (S4) を待つので残す。
-const DEBT_BASELINE = 52
+// 2026-12-13 (S4): 52 → 49。ADR-181 S4 の実装で段 S4 と決定 D6 (task の退役)・D8 (契約と core/ に差分 0 行) の 3 個が solution に昇格した。ADR-181 の未支持 goal は 0。
+const DEBT_BASELINE = 49
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

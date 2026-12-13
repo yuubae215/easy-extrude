@@ -14,11 +14,12 @@
  * The forward direction decides the name (one pair falls in at most one row:
  * `assertNameTable` refuses overlapping rows). The reverse direction never
  * decides anything about a scene: it says which pairs a name stands for — the
- * measured table's rows are written with it, a transfer that only carries the
- * migration-time `task` is looked up with it (ADR-181 D6, S3 Q3 (a)), and the
- * panel offers it as what to declare (owner 2026-12-13: "both directions, at
- * suggestion-level confidence"). It is never written into a node on its own
- * (原則 #31 — no default fills an undeclared field).
+ * measured table's rows are written with it, and the panel offers it as what
+ * to declare when a transfer's nodes do not name it yet (`namesStillPossible`;
+ * owner 2026-12-13: "both directions, at suggestion-level confidence"). It is
+ * never written into a node on its own (原則 #31 — no default fills an
+ * undeclared field). (Until ADR-181 S4 the reverse direction also read a
+ * transfer's declared `task`; S4 retired that field.)
  *
  * ## What the name is made of — and what it is not
  *
@@ -240,27 +241,31 @@ export function nameOfPattern(p) {
   return TRANSFER_NAME_TABLE.find(r => pairPatternKey(r) === key)?.name ?? null
 }
 
-// ── Against the migration-time `task` (D6) ──────────────────────────────────
+// ── What a name could still become (S4 Q2 (a)) ─────────────────────────────
 
 /**
- * Does the derived name agree with a declared `task`? (ADR-181 D6 — said,
- * never settled silently, 原則 #11)
+ * The names a transfer could still take, given what its nodes DO declare —
+ * the suggestion beside a transfer whose name cannot be derived yet (ADR-181
+ * S4 Q2 (a); owner 2026-12-13: "both directions, at suggestion-level
+ * confidence"). A field that is not declared (or a node that is not declared
+ * a node) rules nothing out; a declared field rules out every name whose
+ * pattern does not allow it. Read off the name table only — no similarity,
+ * no guess (the decide side of ADR-056/077) — and never written into a node
+ * (原則 #31).
  *
- *   agrees        — both there, the same
- *   disagrees     — both there, different (an unnamed pair disagrees with any task)
- *   notComparable — one of them is not there
+ * @param {{flowNode?: object|null}|null} fromObj
+ * @param {{flowNode?: object|null}|null} toObj
+ * @returns {ReadonlyArray<Readonly<{name: string, pattern: PairPattern}>>} in table order;
+ *   empty when no name fits what is declared
  */
-export const TASK_AGREEMENT = Object.freeze({
-  AGREES:         'agrees',
-  DISAGREES:      'disagrees',
-  NOT_COMPARABLE: 'notComparable',
-})
-
-/**
- * @param {{state: string, name: string|null}} derived  a `taskNameOf` answer
- * @param {string|null} task  the declared task
- */
-export function taskAgreement(derived, task) {
-  if (task == null || derived.state === TASK_NAME_STATE.UNDERIVABLE) return TASK_AGREEMENT.NOT_COMPARABLE
-  return derived.name === task ? TASK_AGREEMENT.AGREES : TASK_AGREEMENT.DISAGREES
+export function namesStillPossible(fromObj, toObj) {
+  const fits = (pattern, obj) => {
+    const n = obj ? flowNodeOf(obj) : null
+    if (!n) return true
+    return (n.kind == null || pattern.kinds.includes(n.kind))
+      && (n.arrangement == null || pattern.arrangement === n.arrangement)
+  }
+  return Object.freeze(TRANSFER_NAME_TABLE
+    .filter(row => fits(row.from, fromObj) && fits(row.to, toObj))
+    .map(row => Object.freeze({ name: row.name, pattern: Object.freeze({ from: row.from, to: row.to }) })))
 }

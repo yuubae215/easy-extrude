@@ -1,44 +1,48 @@
 /**
- * TransferTaskMath — the task-name line under a transfer's row (ADR-181 S3).
+ * TransferTaskMath — the task-name line under a transfer's row (ADR-181 S3/S4).
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import { taskNameLine } from './TransferTaskMath.js'
-import { taskNameOf, taskAgreement } from '../domain/transferTask.js'
+import { taskNameOf, namesStillPossible, TASK_NAME_STATE } from '../domain/transferTask.js'
 
 const node = (kind, arrangement) => ({ flowNode: { kind, arrangement } })
-const row = (from, to, task = null, extra = {}) => {
+/** A row as `resolveTransfers` makes it: the possible names only when the name cannot be derived. */
+const row = (from, to, extra = {}) => {
   const taskName = taskNameOf(from, to)
-  return { taskName, agreement: taskAgreement(taskName, task), task, moving: null, steps: null, ...extra }
+  const possibleNames = taskName.state === TASK_NAME_STATE.UNDERIVABLE ? namesStillPossible(from, to) : null
+  return { taskName, possibleNames, moving: null, steps: null, ...extra }
 }
 
-test('named: the name, said as derived, with its modifiers beside it', () => {
-  const l = taskNameLine(row(node('conveyor', 'arranged'), node('pallet', 'stacked'), 'palletize', { moving: true, steps: ['inspect'] }))
+test('named: the name, said as derived, with its modifiers beside it — no suggestion', () => {
+  const l = taskNameLine(row(node('conveyor', 'arranged'), node('pallet', 'stacked'), { moving: true, steps: ['inspect'] }))
   assert.equal(l.text, 'palletize — from the nodes · a node moves · inspect between')
-  assert.equal(l.caution, null)
+  assert.equal(l.suggestion, null)
+  assert.equal('caution' in l, false, 'no task to disagree with since ADR-181 S4')
+})
+
+test('unnamed: said as the combination — no suggestion (the pair is declared; there is nothing to fill in)', () => {
+  const l = taskNameLine(row(node('conveyor', 'bulk'), node('pallet', 'stacked')))
+  assert.equal(l.text, 'no name for conveyor (bulk) → pallet (stacked) — said as the combination')
   assert.equal(l.suggestion, null)
 })
 
-test('unnamed: said as the combination', () => {
-  assert.equal(taskNameLine(row(node('conveyor', 'bulk'), node('pallet', 'stacked'))).text,
-    'no name for conveyor (bulk) → pallet (stacked) — said as the combination')
-})
-
-test('underivable: names what is undeclared; with a task, the reverse lookup is offered as a suggestion', () => {
-  const l = taskNameLine(row({ id: 'a' }, { flowNode: { kind: 'pallet' } }, 'palletize'))
+test('S4 Q2 (a) underivable: names what is undeclared, and the names what IS declared still allows', () => {
+  const l = taskNameLine(row({ id: 'a' }, { flowNode: { kind: 'pallet' } }))
   assert.equal(l.text, 'no name from the nodes — undeclared: from node, to arrangement')
-  assert.equal(l.suggestion, 'palletize would be: from conveyor or fixture (arranged) → to pallet (stacked) — declare it on the nodes to derive the name (suggestion)')
-  assert.equal(taskNameLine(row(null, null)).suggestion, null)
+  assert.equal(l.suggestion,
+    'could be palletize (from conveyor or fixture (arranged) → to pallet (stacked)), or repalletize (from pallet (stacked) → to pallet (stacked))'
+    + ' — declare it on the nodes to derive the name (suggestion)')
 })
 
-test('a task that disagrees with the nodes is said, with which one the estimate reads', () => {
-  assert.equal(taskNameLine(row(node('pallet', 'stacked'), node('pallet', 'stacked'), 'palletize')).caution,
-    'the nodes say repalletize, the task says palletize — the estimate reads the nodes')
-  assert.match(taskNameLine(row(node('conveyor', 'bulk'), node('pallet', 'stacked'), 'palletize')).caution,
-    /the nodes say an unnamed combination \(conveyor \(bulk\) → pallet \(stacked\)\), the task says palletize/)
+test('S4 Q2 (a) underivable: nothing declared lists no names; a declaration no name allows says so', () => {
+  assert.equal(taskNameLine(row(null, null)).suggestion,
+    'declare kind and arrangement on both nodes to derive the name — any of the task names could fit (suggestion)')
+  assert.equal(taskNameLine(row({ flowNode: { kind: 'machine' } }, null)).suggestion,
+    'no task name fits what the nodes declare — once declared, it is said as the combination (suggestion)')
 })
 
 test('a state with no sentence throws (原則 #31)', () => {
-  assert.throws(() => taskNameLine({ taskName: { state: 'guessed' }, agreement: 'notComparable', task: null }), /no sentence/)
+  assert.throws(() => taskNameLine({ taskName: { state: 'guessed' }, possibleNames: null }), /no sentence/)
 })

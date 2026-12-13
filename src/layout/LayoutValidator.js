@@ -17,6 +17,7 @@ import {
 import { hollowBodyGap, trayNormalFormGap } from '../domain/hollowBody.js'
 import { viewerFrameGap } from '../domain/viewerFrame.js'
 import { flowNodeIssues } from '../domain/flowNode.js'
+import { transferDeclarationErrors } from '../domain/transfer.js'
 import { isRetiredRelationWord, unclaimedIssues } from './LegacyRelations.js'
 import { isZonePlaceType, plateElevationOf, zoneElevationConflicts } from '../domain/zone.js'
 
@@ -82,6 +83,12 @@ export function validateLayoutDsl(dsl) {
         errors.push(`entities[${i}] ("${entity.ref}") flowNode: only a Solid declares itself a node of the material flow`)
       }
       for (const issue of flowNodeIssues(entity.flowNode)) errors.push(`entities[${i}] ("${entity.ref}") ${issue}`)
+    }
+
+    // ADR-178 S2 / ADR-181 S4: a malformed transfer list is refused with the
+    // reason — a retired `task` among them, with what to declare instead (Q1 (a)).
+    for (const issue of transferDeclarationErrors(entity.transfers)) {
+      errors.push(`entities[${i}] ("${entity.ref}") transfers: ${issue}`)
     }
 
     if (entity.type === 'Solid') {

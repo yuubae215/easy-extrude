@@ -5,7 +5,7 @@ import { reachPresetsFor } from '../../../context/GraspDeclarationCatalog.js'
 import { NumField } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
 import { ROBOT_MODELS, ROBOT_MODEL_STATE, REALISTIC_LOOK } from '../../../domain/robotModel.js'
-import { TRANSFER_TASKS, TRANSFER_STEP, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
+import { TRANSFER_STEP, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
 
 /**
  * ArmDeclarations — what is declared about the ARM itself, on the robot's own
@@ -155,13 +155,12 @@ export function ArmDeclarations({ robotId }) {
   )
 }
 
-const TASK_LABEL = Object.freeze({ palletize: 'palletize', depalletize: 'depalletize' })
 const small = { fontSize: '10px', color: COLOR.textSecondary }
 
 /**
  * TransferDeclarations — what this robot moves, FROM where TO where
- * (ADR-178 S2). One row per transfer (0..N); each says its two ends and its
- * task, and a transfer whose end was deleted says which end (never dropped).
+ * (ADR-178 S2). One row per transfer (0..N); each says its two ends, and a
+ * transfer whose end was deleted says which end (never dropped).
  * The ends are chosen from the scene's placed things (the roster's
  * `endpoints` — robot frames and what rides this robot are not offered).
  *
@@ -171,9 +170,9 @@ const small = { fontSize: '10px', color: COLOR.textSecondary }
  *
  * Each transfer says its task NAME derived from its two nodes (ADR-181 S3 —
  * the roster's worded `taskName`, `view/TransferTaskMath`): the name, an
- * unnamed combination, or what is undeclared; a caution when the declared
- * task disagrees; and, when only the task is there, what it would need on the
- * nodes (a suggestion — nothing is written).
+ * unnamed combination, or what is undeclared — and then which names what the
+ * nodes do declare still allows (ADR-181 S4 Q2 (a); a suggestion — nothing is
+ * written). The task is not chosen here: ADR-181 S4 retired the `task` field.
  *
  * Each transfer also says the steps between pick and put (ADR-181 S2 / D4) —
  * in order, appended at the end and removed one at a time (owner 2026-12-12
@@ -235,11 +234,9 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
   const endpoints = transfers?.endpoints ?? []
   // The declared value of one row, as `transfers` holds it (no derived fields).
   const plainOf = (t, change = {}) => {
-    const task = 'task' in change ? change.task : t.task
     const steps = 'steps' in change ? change.steps : t.steps
     return {
       from: t.from, to: t.to,
-      ...(task ? { task } : {}),
       ...(Array.isArray(steps) ? { steps: steps.map(kind => ({ kind })) } : {}),
     }
   }
@@ -266,11 +263,6 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
           <span style={{ color: t.missing.includes('from') ? COLOR.cautionTone : COLOR.textPrimary }}>{t.fromLabel}</span>
           <span style={{ color: COLOR.textSecondary }}>→</span>
           <span style={{ color: t.missing.includes('to') ? COLOR.cautionTone : COLOR.textPrimary }}>{t.toLabel}</span>
-          <select aria-label="task" data-testid="robot-transfer-task" value={t.task ?? ''}
-            onChange={e => setRow(i, { task: e.target.value || null })}>
-            <option value="">— task not declared —</option>
-            {TRANSFER_TASKS.map(k => <option key={k} value={k}>{TASK_LABEL[k] ?? k}</option>)}
-          </select>
           <button type="button" title="Remove this transfer" data-testid="robot-transfer-remove"
             onClick={() => onSet(plain.filter((_, k) => k !== i))}>✕</button>
           <StepsLine steps={t.steps ?? null} onChange={(steps) => setRow(i, { steps })} />
@@ -278,11 +270,6 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
             <div data-testid="robot-transfer-task-name" data-task-name-state={t.taskName.state}
               style={{ width: '100%', paddingLeft: '8px', color: COLOR.textSecondary }}>
               task name: {t.taskName.text}
-              {t.taskName.caution && (
-                <div data-testid="robot-transfer-task-name-caution" style={{ color: COLOR.cautionTone }}>
-                  ⚠ {t.taskName.caution}
-                </div>
-              )}
               {t.taskName.suggestion && (
                 <div data-testid="robot-transfer-task-name-suggestion">{t.taskName.suggestion}</div>
               )}
