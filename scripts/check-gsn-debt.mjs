@@ -480,7 +480,8 @@ const SUPPORT_LABELS = new Map([
 // 2026-12-12: 49 → 61。ADR-181 (Proposed・起票のみ — 判断は決着済みで、着手は段ごとの俯瞰の合意を待つ) の段 4 個と決定 8 個が support-exploring で入った。12 個とも機械可読な満期 (スキーマの語・導出の語・ADR-181 の Accepted) を持つので PROSE_DEBT_BASELINE は動かない。段の実装で solution に昇格するたびに下げる。
 // 2026-12-12 (同日・S1): 61 → 57。ADR-181 S1 の実装で段 S1 と決定 D1・D2・D3 の 4 個が solution に昇格した (語の単体テスト・往復テスト・語の表の照合・e2e)。
 // 2026-12-12 (同日・S2): 57 → 55。ADR-181 S2 の実装で段 S2 と決定 D4 の 2 個が solution に昇格した (搬送の工程の単体テスト・往復テスト・e2e)。
-const DEBT_BASELINE = 55
+// 2026-12-13 (S3): 55 → 52。ADR-181 S3 の実装で段 S3 と決定 D5・D7 の 3 個が solution に昇格した (名前の表の単体テスト・組で引いた見積の回帰・e2e)。D6 は退役 (S4) を待つので残す。
+const DEBT_BASELINE = 52
 
 /**
  * G3 — 満期 trigger を持たない exploring goal の個数 (実測値)。

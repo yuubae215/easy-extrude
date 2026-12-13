@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 import { estimateLine, unmatchedConditions } from './ThroughputEstimateMath.js'
 import { ESTIMATE_KIND, estimateThroughput, THROUGHPUT_TASK, CAMERA_CONFIGURATION, MEASURED_THROUGHPUT_ROWS } from '../domain/throughputEstimate.js'
+import { pairPatternOfName } from '../domain/transferTask.js'
 import { ROBOT_MODEL_ID } from '../domain/robotModel.js'
 import { resolveRobots } from '../domain/robotFrames.js'
 import { transferEstimates } from '../domain/transfer.js'
@@ -81,20 +82,20 @@ test('no matching row: names the robot model the table lacks, with the models it
   assert.equal(line.text, 'No estimate — no measured row for robot model UR5e (6-axis) (rows exist for: UR20 (6-axis))')
 })
 
-test('no matching row: an undeclared task and a fixed camera are both named', () => {
+test('no matching row: an undeclared node pair (no nodes, no task) and a fixed camera are both named', () => {
   const line = estimateLine(estimate(90, { task: null, cameraConfiguration: CAMERA_CONFIGURATION.FIXED }))
-  assert.match(line.text, /an undeclared task \(rows need: palletize, depalletize\)/)
+  assert.match(line.text, /an undeclared node pair \(rows need: palletize, depalletize\)/)
   assert.match(line.text, /camera fixed \(rows exist for: on the hand\)/)
 })
 
 test('no matching row: every condition is in the table, only not together', () => {
   const rows = [
-    { tasks: ['palletize'], robotModel: 'ur20', cameraConfiguration: 'hand' },
-    { tasks: ['depalletize'], robotModel: 'ur5e', cameraConfiguration: 'hand' },
+    { nodePairs: [pairPatternOfName('palletize')], robotModel: 'ur20', cameraConfiguration: 'hand', moving: false },
+    { nodePairs: [pairPatternOfName('depalletize')], robotModel: 'ur5e', cameraConfiguration: 'hand', moving: false },
   ]
   assert.deepEqual(unmatchedConditions({ task: 'depalletize', robotModel: 'ur20', cameraConfiguration: 'hand' }, rows), [])
   const line = estimateLine({ kind: ESTIMATE_KIND.NO_MATCHING_ROW, conditions: { task: 'depalletize', robotModel: 'ur20', cameraConfiguration: 'hand' } }, { rows })
-  assert.match(line.text, /no measured row for this task, robot model and camera together/)
+  assert.match(line.text, /no measured row for this node pair, robot model and camera together/)
 })
 
 test('not declared: names the missing end(s)', () => {
@@ -173,4 +174,28 @@ test('ADR-181 S2 (PR #475 review): the steps condition is read off the rows, not
   const plain = estimateThroughput({ ...base, steps: [] }, rows)
   assert.equal(plain.kind, ESTIMATE_KIND.NO_MATCHING_ROW)
   assert.deepEqual(unmatchedConditions(plain.conditions, rows), [{ condition: 'steps', value: 'nothing between', tableHas: ['inspect'] }])
+})
+
+// ── ADR-181 S3: the node pair and moving nodes, worded ──────────────────────
+
+test('ADR-181 S3: an unnamed pair is said as its combination, with the names the rows have', async () => {
+  const { pairPatternText, nodePairText } = await import('./ThroughputEstimateMath.js')
+  const pair = { from: { kind: 'conveyor', arrangement: 'bulk' }, to: { kind: 'pallet', arrangement: 'stacked' } }
+  assert.equal(nodePairText(pair), 'conveyor (bulk) → pallet (stacked)')
+  assert.equal(nodePairText({ from: { kind: 'container', arrangement: 'bulk' }, to: { kind: 'fixture', arrangement: 'arranged' } }), 'bulk picking')
+  assert.equal(pairPatternText(pairPatternOfName('palletize')), 'palletize')
+  const line = estimateLine(estimate(90, { task: null, nodePair: pair }))
+  assert.match(line.text, /node pair conveyor \(bulk\) → pallet \(stacked\) \(rows exist for: palletize, depalletize\)/)
+})
+
+test('ADR-181 S3: a declared pair disagreeing with the task is looked up by the pair, and the line says the pair', () => {
+  const repal = { from: { kind: 'pallet', arrangement: 'stacked' }, to: { kind: 'pallet', arrangement: 'stacked' } }
+  const line = estimateLine(estimate(90, { nodePair: repal }))
+  assert.match(line.text, /node pair repalletize \(rows exist for: palletize, depalletize\)/)
+})
+
+test('ADR-181 S3 Q4 (a): a moving node is named — the rows were measured still', () => {
+  const pal = { from: { kind: 'conveyor', arrangement: 'arranged' }, to: { kind: 'pallet', arrangement: 'stacked' } }
+  const line = estimateLine(estimate(90, { nodePair: pal, moving: true }))
+  assert.match(line.text, /moving nodes a node moving \(rows exist for: still nodes\)/)
 })

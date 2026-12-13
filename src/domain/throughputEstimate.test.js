@@ -282,7 +282,12 @@ test('D8: the UR20 rows are drawn for a UR20 only — a UR5e or an undeclared mo
 
 test('D1: the table refuses itself when malformed — unknown words, bad bands, a two-valued polyline', () => {
   const row = MEASURED_THROUGHPUT_ROWS[0]
-  assert.throws(() => assertMeasuredRows([{ ...row, tasks: ['weld'] }]), /undeclared task/)
+  // ADR-181 D7: rows are keyed by node-pair patterns of known words
+  assert.throws(() => assertMeasuredRows([{ ...row, nodePairs: [] }]), /at least one node pair/)
+  assert.throws(() => assertMeasuredRows([{ ...row, nodePairs: [{ from: { kinds: ['robotArm'], arrangement: 'stacked' }, to: row.nodePairs[0].to }] }]), /not a node kind/)
+  assert.throws(() => assertMeasuredRows([{ ...row, moving: undefined }]), /moving must say/)
+  // a row on a still node and a row on a moving one are different conditions
+  assert.doesNotThrow(() => assertMeasuredRows([row, { ...row, swingDeg: 90.5, moving: true }]))
   assert.throws(() => assertMeasuredRows([{ ...row, robotModel: 'ur10e' }]), /not in the catalog/)
   assert.throws(() => assertMeasuredRows([{ ...row, cameraConfiguration: 'drone' }]), /camera configuration/)
   assert.throws(() => assertMeasuredRows([{ ...row, secondsPerCase: { min: 20, max: 18 } }]), /secondsPerCase/)
@@ -320,10 +325,12 @@ test('D7: a `from` end on the base axis has no swing — outside the measured ra
 
 // ── D6: the front's answer — writes no Fact, rides no contract ─────────────
 
-test('D6: the estimate imports only the robot catalog, the robot frames and the camera identity', () => {
+test('D6: the estimate imports only the robot catalog, the robot frames, the camera identity and the task-name table', () => {
   const src = readFileSync(fileURLToPath(new URL('./throughputEstimate.js', import.meta.url)), 'utf8')
   const imports = [...src.matchAll(/^import\s[^;]*?from\s+['"]([^'"]+)['"]/gm)].map(m => m[1]).sort()
-  assert.deepEqual(imports, ['./robotFrames.js', './robotModel.js', './visionCamera.js'])
+  // ./transferTask.js — the node-pair patterns rows are keyed by (ADR-181 D7):
+  // a pure table of words, no solver
+  assert.deepEqual(imports, ['./robotFrames.js', './robotModel.js', './transferTask.js', './visionCamera.js'])
   // and it never names the measured-cycle-time Fact (ADR-053) in code
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
   assert.equal(/cycleTime/.test(code), false)

@@ -169,6 +169,12 @@ const small = { fontSize: '10px', color: COLOR.textSecondary }
  * roster's worded `estimate` (`view/ThroughputEstimateMath`), shown as given:
  * the panel computes nothing. A broken transfer shows its warning instead.
  *
+ * Each transfer says its task NAME derived from its two nodes (ADR-181 S3 —
+ * the roster's worded `taskName`, `view/TransferTaskMath`): the name, an
+ * unnamed combination, or what is undeclared; a caution when the declared
+ * task disagrees; and, when only the task is there, what it would need on the
+ * nodes (a suggestion — nothing is written).
+ *
  * Each transfer also says the steps between pick and put (ADR-181 S2 / D4) —
  * in order, appended at the end and removed one at a time (owner 2026-12-12
  * Q3 (a): no reorder yet). Not declared ≠ "nothing between" (原則 #31): the
@@ -268,6 +274,20 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
           <button type="button" title="Remove this transfer" data-testid="robot-transfer-remove"
             onClick={() => onSet(plain.filter((_, k) => k !== i))}>✕</button>
           <StepsLine steps={t.steps ?? null} onChange={(steps) => setRow(i, { steps })} />
+          {t.taskName && (
+            <div data-testid="robot-transfer-task-name" data-task-name-state={t.taskName.state}
+              style={{ width: '100%', paddingLeft: '8px', color: COLOR.textSecondary }}>
+              task name: {t.taskName.text}
+              {t.taskName.caution && (
+                <div data-testid="robot-transfer-task-name-caution" style={{ color: COLOR.cautionTone }}>
+                  ⚠ {t.taskName.caution}
+                </div>
+              )}
+              {t.taskName.suggestion && (
+                <div data-testid="robot-transfer-task-name-suggestion">{t.taskName.suggestion}</div>
+              )}
+            </div>
+          )}
           {t.state === TRANSFER_STATE.BROKEN && (
             <div style={{ width: '100%', color: COLOR.cautionTone }}>
               ⚠ its {t.missing.join(' and ')} end is not in the scene — deleted or renamed
