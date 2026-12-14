@@ -126,9 +126,9 @@ block-beta
 The toolbar maintains a **fixed slot count** per state.
 Empty slots are filled with `{spacer: true}` to prevent layout shifts.
 
-| App State | Slot 1 | Slot 2 | Slot 3 | Slot 4 | Slot 5 |
-|-----------|--------|--------|--------|--------|--------|
-| grab.active | ✕ Cancel | Stack | — | ✓ Confirm | — |
+| App State | Slot 1 | Slot 2 | Slot 3 | Slot 4 | Slot 5 | Slot 6 |
+|-----------|--------|--------|--------|--------|--------|--------|
+| grab.active | ✕ Cancel | X | Y | Z | Snap / No snap (spacer when not a Solid — ADR-185 D1) | ✓ Confirm |
 | faceExtrude.active | ✓ Confirm | ✕ Cancel | — | — | — |
 | **Object Mode** (no selection) | + Add | Edit (disabled) | Delete (disabled) | — | — |
 | **Object Mode** (selection) | + Add | Edit | Delete | — | — |

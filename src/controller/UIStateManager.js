@@ -332,6 +332,12 @@ export class UIStateManager {
         { icon: 'X', label: 'X', onClick: () => ctrl._grabHandler.setAxis('x'), active: ctrl._grabHandler.axis === 'x' },
         { icon: 'Y', label: 'Y', onClick: () => ctrl._grabHandler.setAxis('y'), active: ctrl._grabHandler.axis === 'y' },
         { icon: 'Z', label: 'Z', onClick: () => ctrl._grabHandler.setAxis('z'), active: ctrl._grabHandler.axis === 'z' },
+        // The face snap's own switch for touch (ADR-185 D1 — Alt on a keyboard).
+        // A fixed 6th slot in this state, a spacer when the grabbed thing has no
+        // faces to lay flat (原則 #15 — the slot count does not shift).
+        ctrl._activeObj instanceof Solid
+          ? { icon: ICONS.stack, label: ctrl._grabHandler.state.faceSnapOff ? 'No snap' : 'Snap', onClick: () => ctrl._grabHandler.toggleFaceSnap(), active: !ctrl._grabHandler.state.faceSnapOff }
+          : { spacer: true },
         { icon: ICONS.confirm, label: 'Confirm', onClick: () => ctrl._grabHandler.confirm() },
       ])
       return

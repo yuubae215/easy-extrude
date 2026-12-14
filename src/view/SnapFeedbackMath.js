@@ -78,6 +78,21 @@ export function stackSnapshot(stacking, contact) {
 }
 
 /**
+ * Normalize the face snap (ADR-185) into a geometry-channel snapshot. The key is
+ * the partner and its face only: sliding along a face keeps the same lock, so it
+ * must not re-flash every frame (holding a lock is silent by the volume design).
+ *
+ * @param {{partnerId: string, face: string, x:number, y:number, z:number}|null|undefined} faceSnap
+ *   handler `state.faceSnap`
+ * @returns {{key: string, x: number, y: number, z: number}|null}
+ */
+export function faceSnapshot(faceSnap) {
+  if (!faceSnap || typeof faceSnap.partnerId !== 'string' || typeof faceSnap.face !== 'string') return null
+  if (![faceSnap.x, faceSnap.y, faceSnap.z].every(Number.isFinite)) return null
+  return { key: `f:${faceSnap.partnerId}${faceSnap.face}`, x: faceSnap.x, y: faceSnap.y, z: faceSnap.z }
+}
+
+/**
  * Detect the engagement transition between two per-frame snapshots of one
  * channel. Same-key hold and disengagement are silent by the volume design.
  *
