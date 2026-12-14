@@ -22,7 +22,7 @@ export function MobileToolbar() {
   if (!isMobile) return null
 
   return (
-    <div style={{
+    <div data-testid="mobile-toolbar" style={{
       position:            'fixed',
       // InfoBar の直上 — 場はこのツールバーの**上に**開く (ADR-106 D6)。
       bottom:              `${bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.ABOVE_INFOBAR })}px`,

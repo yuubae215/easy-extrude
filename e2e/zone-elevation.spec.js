@@ -149,7 +149,7 @@ test('S2: a member stands on its zone\'s floor — a Z grab stops there, and S d
   expect(under.belowGradeIntent).toBe(true)
   expect(under.bottomZ).toBeCloseTo(3500, 3)
   await page.keyboard.press('g')
-  await expect(page.getByText('Free (S: assist)')).toBeVisible()
+  await expect(page.getByText('Free (S: stack)')).toBeVisible()
   await page.keyboard.press('Escape')
 
   expect(errors, errors.join(' | ')).toEqual([])

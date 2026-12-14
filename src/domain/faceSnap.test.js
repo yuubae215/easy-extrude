@@ -81,14 +81,31 @@ test('with an axis constraint only a face whose normal is that axis snaps', () =
   assert.equal(faceSnapDelta(s, [{ id: 'shelf', body: shelf }], { capture: 50, from: f, along: { x: -1, y: 0, z: 0 } }).face, '+x')
 })
 
-test('several approached faces: the smallest gap wins; an equal gap goes by partner id', () => {
+test('several approached faces: the smallest gap wins (ADR-185 D6)', () => {
   const s = moved(0)                                                          // x, y −50..50
   const left  = box({ x: -160, y: 0, z: 100 }, { x: 200, y: 200, z: 200 })   // its +x at −60: 10 mm
   const front = box({ x: 0, y: -165, z: 100 }, { x: 200, y: 200, z: 200 })   // its +y at −65: 15 mm
   const f = { x: 30, y: 30, z: 100 }   // came in diagonally: both gaps shrank
   assert.equal(faceSnapDelta(s, [{ id: 'a', body: front }, { id: 'b', body: left }], { capture: 50, from: f }).partnerId, 'b')
-  const front10 = box({ x: 0, y: -160, z: 100 }, { x: 200, y: 200, z: 200 }) // its +y at −60: 10 mm too
-  assert.equal(faceSnapDelta(s, [{ id: 'z', body: left }, { id: 'c', body: front10 }], { capture: 50, from: f }).partnerId, 'c')
+})
+
+test('two faces in one plane (gaps within 1 mm): the one the box mostly faces wins, not the id (ADR-185 D6)', () => {
+  // Two boxes side by side make one wall at x = −60; the moved box (y −50..50)
+  // faces 80 mm of "z_big" (y −80..30 → overlap −50..30) and 20 mm of "a_small".
+  const s = moved(0)
+  const big   = box({ x: -160, y: -25, z: 100 }, { x: 200, y: 110, z: 200 })      // y −80..30, face at −60
+  const small = box({ x: -160.4, y: 80, z: 100 }, { x: 200, y: 100, z: 200 })     // y 30..130, face at −60.4
+  const r = faceSnapDelta(s, [{ id: 'a_small', body: small }, { id: 'z_big', body: big }], { capture: 50, from: { x: 30, y: 0, z: 100 } })
+  assert.equal(r.partnerId, 'z_big')
+  near(r.area, 80 * 200)
+})
+
+test('same plane and the same facing area: the partner id decides, as the last resort', () => {
+  const s = moved(0)
+  const lower = box({ x: -160, y: -50, z: 100 }, { x: 200, y: 100, z: 200 })   // y −100..0 → overlaps 50
+  const upper = box({ x: -160, y: 50, z: 100 }, { x: 200, y: 100, z: 200 })    // y 0..100 → overlaps 50
+  const f = { x: 30, y: 0, z: 100 }
+  assert.equal(faceSnapDelta(s, [{ id: 'q', body: upper }, { id: 'c', body: lower }], { capture: 50, from: f }).partnerId, 'c')
 })
 
 test('only an approached face is taken: grabbing in reach without moving, or moving away, snaps nothing (ADR-185 D2)', () => {

@@ -354,7 +354,8 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 | `Y` | Lock to Y axis |
 | `Z` | Lock to Z axis |
 | `V` | Enable Pivot selection mode |
-| `S` | Toggle the assists — stack (ADR-071) and face snap (ADR-185) — default **ON**; S disables both for free / below-grade placement |
+| `S` | Toggle Stack assist (default **ON**, ADR-071 — S disables for free / below-grade placement) |
+| `Alt` (hold) | No face snap while held (ADR-185 D1 — momentary, nothing stored; released on window blur) |
 | `0`–`9` / `.` | Numeric input mode (requires axis lock) |
 | `Tab` / `Shift+Tab` | Next / previous live offer (only while one is showing — ADR-183). Never reaches the Object ⇄ Edit toggle: a grab is never in Edit Mode's key path |
 | `Enter` | Confirm; if the selected live offer can be taken (a link, or a relation with someone speaking) it is taken with the move — one undo. With nobody speaking, only the move is confirmed and the banner asks (ADR-183 D3) |
@@ -469,7 +470,8 @@ Lift finger (pointerup, wasDragging=true) → _confirmFaceExtrude()
 | State | Button | Event | Action |
 |-------|--------|-------|--------|
 | grab.active | ✓ Confirm | `click` | `_confirmGrab()` |
-| grab.active | Assist | `click` | Toggle the assists — stack (ADR-071) and face snap (ADR-185) — default ON; the object-mode Assist/Free button is the disable toggle |
+| grab.active | Stack | `click` | Toggle Stack assist (default ON, ADR-071 — the object-mode Stack/Free button is the disable toggle) |
+| grab.active | Snap | `click` | Turn the face snap off / on for this gesture (ADR-185 D1 — touch has no Alt; the slot is a spacer when the grabbed thing is not a Solid) |
 | grab.active | ✕ Cancel | `click` | `_cancelGrab()` |
 | faceExtrude.active | ✓ Confirm | `click` | `_confirmFaceExtrude()` |
 | faceExtrude.active | ✕ Cancel | `click` | `_cancelFaceExtrude()` |

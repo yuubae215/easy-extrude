@@ -53,7 +53,7 @@ artifacts
 
                 goal D1Decision
                 uuid 43674135-9ba6-4016-ba04-c459360e6acd
-                summary "手の移動だけが寄せる。外すのはスタック補助と同じ S (Free) で、文言は Free (S: assist)"
+                summary "手の移動だけが寄せる。外すのは Alt とスマホの Snap の枠で、S (スタック補助と床下の宣言) とは分ける"
                 labels decision-D1
 
                     context D1Form
@@ -62,14 +62,13 @@ artifacts
 
                     justification D1Rejected
                     uuid 7bf4adca-0a83-4155-af34-ffd865f73443
-                    summary "却下: 面合わせ用に別のキーを足す — 「自由に置きたい」という 1 つの意図に外し方が 2 つできる"
+                    summary "却下: S に面合わせも載せる (初版) — S は床下の宣言を書くので 1 つのキーが 3 つの事実を運び、スマホでは箱に S の枠が無い (PR #494 レビュー)"
 
                     solution D1Evidence
                     uuid 789e1d89-28ac-4f34-accf-248882cdfb77
-                    summary "数値で入れた移動は寄らず打った位置に行くことを e2e arrangement-status が、Free の文言を e2e smoke と zone-elevation が問う"
+                    summary "数値で入れた移動は寄らないこと、Alt を押している間は寄らず離すと寄ること (S の文言は変わらない)、スマホ幅でツールバーの Snap を切ると寄らず 6 枠が 375px に収まることを e2e arrangement-status が問う"
                     artifacts
                     - "e2e/arrangement-status.spec.js"
-                    - "e2e/smoke.spec.js"
 
                 goal D2Decision
                 uuid 55bb700f-42d5-4369-a126-f10a83b50b90
@@ -149,7 +148,7 @@ artifacts
 
                 goal D6Decision
                 uuid 95cdc9cb-78c0-4220-8e84-153e2f7eaf1f
-                summary "候補が複数なら、すき間の小さい順、同じなら相手の id 順で 1 つ。2 面に同時には寄せない"
+                summary "候補が複数ならすき間の小さい順。1mm 以内は同じ平面とみなし向かい合う面積の大きい相手、id は最後。2 面に同時には寄せない"
                 labels decision-D6
 
                     context D6Form
@@ -162,7 +161,7 @@ artifacts
 
                     solution D6Evidence
                     uuid 37d4fd87-8a2c-47e2-8cfc-7415a6a14745
-                    summary "すき間の順と id 順を faceSnap.test.js が問う"
+                    summary "すき間の順、同じ平面なら面積の大きい相手 (小さいすき間・若い id の相手に勝つ)、面積も同じなら id 順を faceSnap.test.js が問う"
                     artifacts
                     - "src/domain/faceSnap.test.js"
 
@@ -177,7 +176,7 @@ artifacts
 
                 goal NearPlacementNeedsFree
                 uuid 05587827-9fd9-4a18-b102-4ffe36650806
-                summary "横に少しだけ離して置きたいときは、届く範囲を通るたびに寄るので Free (S) にする必要がある (S4 の俯瞰 Q1・Q2、当事者 2026-12-13)"
+                summary "横に少しだけ離して置きたいときは、届く範囲を通るたびに寄るので Alt を押す (スマホは Snap の枠) 必要がある (当事者 2026-12-13・14)"
                 labels owner-decision
 
                     solution NearPlacementNeedsFreeIsRecorded

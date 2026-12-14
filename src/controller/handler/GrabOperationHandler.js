@@ -137,6 +137,12 @@ export class GrabOperationHandler {
        * @type {{partnerId: string, face: string, x:number, y:number, z:number}|null}
        */
       faceSnap:        null,
+      /**
+       * The face snap switched off for this gesture by the mobile toolbar's Snap
+       * button (ADR-185 D1 revised — touch has no Alt). Reset at every gesture
+       * start; nothing is stored on the entity.
+       */
+      faceSnapOff:     false,
       /** Last delta applied via _applyDeltaToAll; used for live coordinate display. */
       lastDelta:       new THREE.Vector3(),
       /**
@@ -303,6 +309,7 @@ export class GrabOperationHandler {
     s.pivotLabel       = 'Centroid'
     s.autoSnap         = false
     s.faceSnap         = null
+    s.faceSnapOff      = false
     s.offerChoice      = null
     this._snapFxPrev   = { geometry: null, stack: null } // fresh gesture — no engagement carried over
 
@@ -379,9 +386,11 @@ export class GrabOperationHandler {
 
   /**
    * The face snap's request for this frame (ADR-185), or null when it does not
-   * apply: the assists are off (Free — S, ADR-185 D1), Ctrl's grid or the
-   * point snap is driving, or the active thing is not a Solid. The reach is on
-   * screen (FACE_SNAP_REACH_PX at the thing's depth), capped in mm (D2).
+   * apply: Alt is held or the mobile Snap button turned it off for this gesture
+   * (D1 — its own switch, apart from S, which keeps meaning "stack off + below
+   * grade"), Ctrl's grid or the point snap is driving, or the active thing is
+   * not a Solid. The reach is on screen (FACE_SNAP_REACH_PX at the thing's
+   * depth), capped in mm (D2).
    * @param {import('three').Vector3|null} along  the constrained axis, if any
    * @returns {{capture: number, along: {x:number,y:number,z:number}|null}|null}
    */
@@ -389,7 +398,7 @@ export class GrabOperationHandler {
     const { _ctrl: ctrl } = this
     const s = this.state
     const obj = ctrl._activeObj
-    if (!s.stackMode || s.autoSnap || ctrl._ctrlHeld || !(obj instanceof Solid)) return null
+    if (ctrl._altHeld || s.faceSnapOff || s.autoSnap || ctrl._ctrlHeld || !(obj instanceof Solid)) return null
     const cam = ctrl._camera
     if (!cam?.isPerspectiveCamera) return null
     const depth = cam.position.distanceTo(obj._position)
@@ -398,6 +407,18 @@ export class GrabOperationHandler {
     const mmPerPixel = (2 * depth * Math.tan((cam.fov * Math.PI) / 360)) / screenH
     const capture = faceSnapCapture(mmPerPixel)
     return capture > 0 ? { capture, along: along ? { x: along.x, y: along.y, z: along.z } : null } : null
+  }
+
+  /**
+   * The mobile toolbar's Snap button (ADR-185 D1): turn the face snap off — or
+   * back on — for the rest of this gesture. Touch has no Alt to hold.
+   */
+  toggleFaceSnap() {
+    const s = this.state
+    s.faceSnapOff = !s.faceSnapOff
+    this.apply()
+    this.updateStatus()
+    this._ctrl._updateMobileToolbar()
   }
 
   /** The gesture is over: its evidence goes with it. */
@@ -728,7 +749,7 @@ export class GrabOperationHandler {
     const where = clearance.floorZ === null
       ? 'Below ground level (Z < 0)'
       : `Below its zone floor (Z < ${Math.round(clearance.floorZ)} mm)`
-    ctrl._uiView.showToast(`${where} — fine for footings/piles; S turns the assists back on`, { type: 'warn' })
+    ctrl._uiView.showToast(`${where} — fine for footings/piles; S re-enables stack assist`, { type: 'warn' })
   }
 
   /**
@@ -802,13 +823,19 @@ export class GrabOperationHandler {
     } else {
       // Stack assist is the default (ADR-071) — the escaped state must be
       // visible, or free placement reads as a broken snap (#11).
-      parts.push({ text: 'Free (S: assist)', color: '#9e9e9e' })
+      parts.push({ text: 'Free (S: stack)', color: '#9e9e9e' })
     }
     if (s.snapping && s.snappedTarget) {
       parts.push({ text: `Snap: ${s.snappedTarget.label}`, bold: true, color: COLOR.snapTone })
     } else if (s.faceSnap) {
+      // Why it moved and how not to, where it happened (原則 #16 / #11). The
+      // partner-local face word stays in the offer banner, which can say it as
+      // the viewers see it (ADR-184 D6) — not here (ADR-185 D1 revised).
       const partner = ctrl._scene.getObject(s.faceSnap.partnerId)
-      parts.push({ text: `Snap: ${s.faceSnap.face} face of ${partner?.name ?? s.faceSnap.partnerId}`, bold: true, color: COLOR.snapTone })
+      parts.push({ text: `Snap: side of ${partner?.name ?? s.faceSnap.partnerId}`, bold: true, color: COLOR.snapTone })
+      parts.push({ text: window.matchMedia?.('(pointer: coarse)').matches ? 'Snap button: no snap' : 'Alt: no snap', color: COLOR.textSecondary })
+    } else if (ctrl._altHeld && ctrl._activeObj instanceof Solid) {
+      parts.push({ text: 'No snap (Alt)', color: COLOR.textSecondary })
     } else if (s.autoSnap) {
       parts.push({ text: 'Auto Snap [World]', color: '#80cbc4' })
       parts.push({ text: 'Origin / X / Y / Z', color: '#444' })

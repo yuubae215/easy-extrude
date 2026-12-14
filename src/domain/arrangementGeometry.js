@@ -338,6 +338,17 @@ function axesParallel(subjectRot, partnerRot) {
 }
 
 /**
+ * Does candidate `c` beat `best`? Smaller gap, where gaps within `eps` are the
+ * same plane; then the larger facing area; then the smaller partner id (the
+ * last resort — an id is not something a person sees). ADR-185 D6.
+ */
+function isBetterSnap(c, best, eps) {
+  if (Math.abs(c.gap - best.gap) > eps) return c.gap < best.gap
+  if (c.area !== best.area) return c.area > best.area
+  return c.id < best.partnerId
+}
+
+/**
  * The face snap (ADR-185): the translation that puts the subject's facing side
  * flat on the nearest partner side face within `capture` mm, or null.
  *
@@ -360,13 +371,16 @@ function axesParallel(subjectRot, partnerRot) {
  * The correction moves the subject along the partner's axis a by −d_a toward the
  * face (signed by the side it is on). With `along` (an axis-constrained grab),
  * only a face whose normal is that axis qualifies. Among qualifying faces the
- * smallest |d_a| wins; equal ones go by partner id — one snap, never two (0..1).
+ * smallest |d_a| wins; gaps within ε of each other count as equal (two partners
+ * whose faces line up in one plane), and then the LARGER FACING AREA wins — the
+ * partner the box mostly faces — with the partner id only as the last resort
+ * (ADR-185 D6 revised). One snap, never two (0..1).
  *
  * @param {Body} subject            the moved body where the request puts it
  * @param {Iterable<{id: string, body: Body}>} partners
  * @param {{capture: number, from: Vec3, along?: Vec3|null}} opts  `from` is required:
  *        "approached" has no meaning without where the move began (原則 #31)
- * @returns {{delta: Vec3, outward: Vec3, partnerId: string, face: string, gap: number}|null}
+ * @returns {{delta: Vec3, outward: Vec3, partnerId: string, face: string, gap: number, area: number}|null}
  *          `delta` is the world correction to add to the request; `outward` the
  *          face's world normal (from the partner toward the subject); `face` the
  *          partner's face word (the same word `observeContact` will say).
@@ -386,7 +400,7 @@ export function faceSnapDelta(subject, partners, { capture, from, along = null }
     const pRot = body.rotation ?? IDENTITY
     if (!axesParallel(sRot, pRot)) continue
     const outer = { center: body.center, size: body.size, rotation: pRot, inner: null }
-    const [{ d, side, part }] = partReadings(subject, outer).parts
+    const { s: span, parts: [{ d, side, part }] } = partReadings(subject, outer)
     const [atStart] = partReadings({ ...subject, center: from }, outer).parts
     const local = rotateVec3(sub(subject.center, body.center), conj(pRot))
     for (const a of SNAP_AXES) {
@@ -400,13 +414,19 @@ export function faceSnapDelta(subject, partners, { capture, from, along = null }
         if (Math.abs(dot) < PARALLEL_COS) continue
       }
       const gap = Math.abs(d[a])
-      if (best && (gap > best.gap || (gap === best.gap && id >= best.partnerId))) continue
+      // The facing area: the overlap of the two boxes on the face's plane.
+      let area = 1
+      for (const b of AXES) {
+        if (b === a) continue
+        area *= Math.max(0, Math.min(span[b].max, part.center[b] + part.half[b]) - Math.max(span[b].min, part.center[b] - part.half[b]))
+      }
+      if (best && !isBetterSnap({ gap, area, id }, best, eps)) continue
       const k = side[a] === '+' ? -d[a] : d[a]
       const out = side[a] === '+' ? 1 : -1
       best = {
         delta: { x: normal.x * k, y: normal.y * k, z: normal.z * k },
         outward: { x: normal.x * out, y: normal.y * out, z: normal.z * out },
-        partnerId: id, face: `${side[a]}${a}`, gap,
+        partnerId: id, face: `${side[a]}${a}`, gap, area,
       }
     }
   }

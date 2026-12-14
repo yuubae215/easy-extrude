@@ -835,6 +835,8 @@ export class AppController {
     this._rotateHandler = new RotationHandler(this)
 
     this._ctrlHeld  = false
+    /** Alt held: no face snap this frame (ADR-185 D1). */
+    this._altHeld   = false
 
     this._raycaster = new THREE.Raycaster()
     this._mouse     = new THREE.Vector2()
@@ -2701,6 +2703,9 @@ export class AppController {
       pointerup:   e => this._onPointerUp(e),
       keydown:     e => this._onKeyDown(e),
       keyup:       e => this._onKeyUp(e),
+      // A key released while the window is away (Alt+Tab) never sends keyup —
+      // a held Alt would silently keep the face snap off (ADR-185 D1, 原則 #11).
+      blur:        () => this._setAltHeld(false),
       wheel:       e => this._onWheel(e),
       contextmenu: e => {
         e.preventDefault()
@@ -2726,6 +2731,7 @@ export class AppController {
     window.addEventListener('pointerup',   this._handlers.pointerup)
     window.addEventListener('keydown',     this._handlers.keydown)
     window.addEventListener('keyup',       this._handlers.keyup)
+    window.addEventListener('blur',        this._handlers.blur)
     window.addEventListener('wheel',       this._handlers.wheel, { passive: false })
     window.addEventListener('contextmenu', this._handlers.contextmenu)
     window.addEventListener('dblclick',    this._handlers.dblclick)
@@ -2821,6 +2827,7 @@ export class AppController {
     window.removeEventListener('pointerup',   this._handlers.pointerup)
     window.removeEventListener('keydown',     this._handlers.keydown)
     window.removeEventListener('keyup',       this._handlers.keyup)
+    window.removeEventListener('blur',        this._handlers.blur)
     window.removeEventListener('wheel',       this._handlers.wheel)
     window.removeEventListener('contextmenu', this._handlers.contextmenu)
     window.removeEventListener('dblclick',    this._handlers.dblclick)
@@ -4246,6 +4253,7 @@ export class AppController {
   }
 
   _onKeyUp(e) {
+    if (e.key === 'Alt') this._setAltHeld(false, e)
     if (e.key === 'Control') {
       this._ctrlHeld = false
       if (this._opState.is(S_GRAB_ACTIVE) && !this._grabHandler.pivotSelectMode) this._grabHandler.updateStatus()
@@ -4257,7 +4265,25 @@ export class AppController {
     }
   }
 
+  /**
+   * Alt held = the face snap steps aside (ADR-185 D1). Momentary: nothing is
+   * stored. During a grab the browser's own Alt (menu focus) is kept out, and
+   * the grab re-reads the request so the release is immediate.
+   */
+  _setAltHeld(held, e) {
+    if (this._altHeld === held) return
+    this._altHeld = held
+    const grabbing = this._opState.is(S_GRAB_ACTIVE)
+    if (!grabbing && !this._opState.is(S_QUICK_DRAG)) return
+    e?.preventDefault?.()
+    if (grabbing && !this._grabHandler.pivotSelectMode) {
+      this._grabHandler.apply()
+      this._grabHandler.updateStatus()
+    }
+  }
+
   _onKeyDown(e) {
+    if (e.key === 'Alt') this._setAltHeld(true, e)
     if (e.key === 'Control') {
       this._ctrlHeld = true
       if (this._opState.is(S_ROTATE_ACTIVE) && !this._rotateHandler.state.hasInput) {

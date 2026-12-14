@@ -13,7 +13,7 @@
  * declared viewer and three relations — one holding, one broken, and two people
  * disagreeing — imported through the File → Import path a person uses.
  */
-import { test, expect } from '@playwright/test'
+import { test, expect, devices } from '@playwright/test'
 
 async function boot(page) {
   const errors = []
@@ -541,7 +541,7 @@ test('台座を G キーで台から机へ動かすと「机に載っている�
  * the live offer says the move snapped. Which screen direction is +y depends on
  * the camera, so it is probed first, never assumed.
  */
-async function slideTowardBinUntilSnap(page) {
+async function slideTowardBinUntilSnap(page, { stopAtY = 100 } = {}) {
   const box = await page.locator('#canvas-container canvas').boundingBox()
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2
   const y = async () => (await trayFootprint(page)).y
@@ -558,7 +558,7 @@ async function slideTowardBinUntilSnap(page) {
     await page.mouse.move(cx + ux * i * 2, cy + uy * i * 2)
     const o = await offer()
     if (o?.because === 'snap') return o
-    if ((await y()) > 100) break
+    if ((await y()) > stopAtY) break
   }
   return offer()
 }
@@ -605,4 +605,70 @@ test('数値で入れた移動は面に寄らない — 打った位置にその
   expect(o?.partnerRef ?? null).not.toBe('part_bin')
   await page.keyboard.press('Escape')
   expect(errors).toEqual([])
+})
+
+test('Alt を押している間は寄らず、離すと寄る — S を押さずに外せる (ADR-185 D1 改訂)', async ({ page }) => {
+  const errors = await boot(page)
+  await importDoc(page)
+  await selectTrayAsAnn(page, 'ben')
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  await page.keyboard.press('y')
+  await page.keyboard.down('Alt')
+  // Slide to within ~20 mm of the bin's face: inside the reach, but Alt holds the snap off.
+  const o = await slideTowardBinUntilSnap(page, { stopAtY: -20 })
+  expect(o?.because ?? null).not.toBe('snap')
+  const held = (await trayFootprint(page)).y
+  expect(held, `stopped at y = ${held}`).toBeLessThan(-1)   // not on the face: the tray went where the hand put it
+  await expect(page.getByText('No snap (Alt)')).toBeVisible()
+  // Releasing Alt re-reads the same request: now it is laid on the face.
+  await page.keyboard.up('Alt')
+  await expect.poll(async () => (await trayFootprint(page)).y).toBeCloseTo(0, 3)
+  await expect(page.getByText(/^Snap: side of Supply bin/)).toBeVisible()
+  await expect(page.getByText('Alt: no snap')).toBeVisible()
+  // S kept its own meaning: the stack assist is still on.
+  await expect(page.getByText('Free (S: stack)')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  expect(errors).toEqual([])
+})
+
+test('スマホ幅でも、掴んでいる間のツールバーの Snap で寄せを外せる — 6 枠が画面に収まる (ADR-185 D1 改訂)', async ({ browser }, testInfo) => {
+  // A touch phone at the width the toolbar is drawn for: a finger's tap is a
+  // fresh pointer, which is how the Snap button is reached during a grab.
+  const context = await browser.newContext({
+    ...devices['Pixel 5'], viewport: { width: 375, height: 720 }, baseURL: testInfo.project.use.baseURL,
+  })
+  const page = await context.newPage()
+  const errors = await boot(page)
+  await importDoc(page)
+  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('output_tray'))
+  await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['output_tray'])
+
+  const box = await page.locator('#canvas-container canvas').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.keyboard.press('g')
+  const snapButton = page.getByRole('button', { name: 'Snap', exact: true })
+  await expect(snapButton).toBeVisible()
+  // Every slot of the grab toolbar is a press a finger can reach.
+  const slots = await page.evaluate(() => window.__ui.getState().toolbar.map(b => b.label ?? null))
+  expect(slots).toEqual(['Cancel', 'X', 'Y', 'Z', 'Snap', 'Confirm'])
+  const boxes = await page.evaluate(() => [...document.querySelectorAll('[data-testid="mobile-toolbar"] button')]
+    .map(el => { const r = el.getBoundingClientRect(); return { text: el.textContent.trim(), left: r.left, right: r.right } }))
+  expect(boxes).toHaveLength(6)
+  for (const b of boxes) {
+    expect(b.left, b.text).toBeGreaterThanOrEqual(0)
+    expect(b.right, b.text).toBeLessThanOrEqual(375)
+  }
+  await snapButton.tap()
+  await expect(page.getByRole('button', { name: 'No snap', exact: true })).toBeVisible()
+  await page.keyboard.press('y')
+  const o = await slideTowardBinUntilSnap(page, { stopAtY: -20 })
+  expect(o?.because ?? null).not.toBe('snap')
+  const held = (await trayFootprint(page)).y
+  expect(held, `stopped at y = ${held}`).toBeLessThan(-1)
+  await page.keyboard.press('Escape')
+  expect(errors).toEqual([])
+  await context.close()
 })

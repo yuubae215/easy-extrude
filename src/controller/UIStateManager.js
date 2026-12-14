@@ -332,6 +332,12 @@ export class UIStateManager {
         { icon: 'X', label: 'X', onClick: () => ctrl._grabHandler.setAxis('x'), active: ctrl._grabHandler.axis === 'x' },
         { icon: 'Y', label: 'Y', onClick: () => ctrl._grabHandler.setAxis('y'), active: ctrl._grabHandler.axis === 'y' },
         { icon: 'Z', label: 'Z', onClick: () => ctrl._grabHandler.setAxis('z'), active: ctrl._grabHandler.axis === 'z' },
+        // The face snap's own switch for touch (ADR-185 D1 — Alt on a keyboard).
+        // A fixed 6th slot in this state, a spacer when the grabbed thing has no
+        // faces to lay flat (原則 #15 — the slot count does not shift).
+        ctrl._activeObj instanceof Solid
+          ? { icon: ICONS.stack, label: ctrl._grabHandler.state.faceSnapOff ? 'No snap' : 'Snap', onClick: () => ctrl._grabHandler.toggleFaceSnap(), active: !ctrl._grabHandler.state.faceSnapOff }
+          : { spacer: true },
         { icon: ICONS.confirm, label: 'Confirm', onClick: () => ctrl._grabHandler.confirm() },
       ])
       return
@@ -410,10 +416,10 @@ export class UIStateManager {
         { icon: ICONS.delete,    label: 'Delete', onClick: () => ctrl._deleteObject(ctrl._scene.activeId), danger: hasObj,         disabled: !gDelete.enabled, reason: gDelete.reason },
         canRotate
           ? { icon: ICONS.rotate, label: 'Rotate', onClick: () => ctrl._rotateHandler.start(true) }
-          // The assists (stack — ADR-071, face snap — ADR-185) are ON by default;
-          // the button is the DISABLE toggle — its label names the current mode
-          // so the escape state is legible ('Free' = assists off, tap to restore).
-          : { icon: ICONS.stack,  label: ctrl._grabHandler.stackMode ? 'Assist' : 'Free', onClick: () => { ctrl._grabHandler.toggleStackMode(); this.updateMobileToolbar() }, active: ctrl._grabHandler.stackMode, disabled: !gStack.enabled, reason: gStack.reason },
+          // Stack assist is ON by default (ADR-071); the button is the DISABLE
+          // toggle — its label names the current mode so the escape state is
+          // legible ('Free' = assist off, tap to restore).
+          : { icon: ICONS.stack,  label: ctrl._grabHandler.stackMode ? 'Stack' : 'Free', onClick: () => { ctrl._grabHandler.toggleStackMode(); this.updateMobileToolbar() }, active: ctrl._grabHandler.stackMode, disabled: !gStack.enabled, reason: gStack.reason },
       ])
       return
     }
