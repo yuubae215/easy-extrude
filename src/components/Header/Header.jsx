@@ -12,7 +12,7 @@ import { iconFor } from './HeaderIcons.js'
 import {
   HEADER_VERB, SURFACE, surfaceToggleFor, availabilityOf,
 } from '../../view/HeaderEntrances.js'
-import { svgMarkup } from '../../view/SvgMarkup.js'
+import { iconMarkup } from '../../view/IconMarkup.js'
 
 /**
  * Header — React replacement for UIView's 40px top bar.
@@ -217,7 +217,7 @@ function IconBtn({ icon, label, onClick, border = false, disabled = false, reaso
           ? (border ? lockedStyle() : { cursor: 'help' })
           : tierAMotion({ hovered, pressed, reduced })),
       }}
-      dangerouslySetInnerHTML={svgMarkup(iconFor(icon))}
+      dangerouslySetInnerHTML={iconMarkup(iconFor(icon))}
     />
   )
 }
@@ -250,7 +250,7 @@ function SmallBtn({ onClick, title, children, active = false, icon, disabled = f
         ...(disabled ? lockedStyle() : tierAMotion({ hovered, pressed, reduced })),
       }}
     >
-      {icon && <span dangerouslySetInnerHTML={svgMarkup(iconFor(icon))} style={{ display: 'flex', opacity: disabled ? 0.5 : 1 }} />}
+      {icon && <span dangerouslySetInnerHTML={iconMarkup(iconFor(icon))} style={{ display: 'flex', opacity: disabled ? 0.5 : 1 }} />}
       {children}
     </button>
   )

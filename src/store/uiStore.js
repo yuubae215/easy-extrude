@@ -26,7 +26,7 @@ export const UNDECLARED_REACH = Object.freeze({
 export const useUIStore = create((set, get) => ({
   // ── Toolbar ────────────────────────────────────────────────────────────────
   toolbar: [],
-  /** 今の列が操作の出口か (Confirm / Cancel / Done) — `showsOperationToolbar` が読む (Issue #491) */
+  /** 今の列が操作の出口か (Confirm / Cancel / Done) — `toolbarPresence` が読む (Issue #491) */
   toolbarExit: false,
 
   // ── Status line ────────────────────────────────────────────────────────────

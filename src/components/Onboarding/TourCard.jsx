@@ -5,7 +5,7 @@ import { tourStepDescriptor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { BOTTOM_TIER, bottomEdgeOffset, leftEdgeOffset } from '../../view/EdgeOccupancy.js'
-import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
  * TourCard — the desktop onboarding tour's quest card (ADR-065 Phase 6).
@@ -41,6 +41,7 @@ export function TourCard() {
   // Laid out for the wide layout only — in a narrow window it would cover the
   // operation toolbar and take its clicks (Issue #497).
   const narrow        = useIsNarrowViewport()
+  const toolbar       = useToolbarPresence()
 
   if (!tourVisible(tour, { contextActive, demoActive, galleryOpen, homeOpen, narrow })) return null
   const step = tourStepDescriptor(tour)
@@ -55,7 +56,7 @@ export function TourCard() {
       style={{
         position: 'fixed',
         left: leftEdgeOffset({ isMobile: false }),   // desktop-only card (ADR-065 Phase 6)
-        bottom: bottomEdgeOffset({ isMobile: false, tier: BOTTOM_TIER.FLOATING }),
+        bottom: bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING }),
         width: 248,
         zIndex: Z.overlay,
         background: COLOR.surface,

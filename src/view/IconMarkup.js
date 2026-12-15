@@ -1,5 +1,5 @@
 /**
- * SvgMarkup — the one way a component hands inline SVG to React's
+ * IconMarkup — the one way a component hands an **icon's** inline SVG to React's
  * `dangerouslySetInnerHTML` (Issue #497).
  *
  * React 19 decides whether to rewrite `innerHTML` by the **identity** of the
@@ -10,11 +10,17 @@
  * gone, and the browser fired no `click`. With a mouse that was every press on
  * the icon of a mobile toolbar button — Confirm during a grab included.
  *
- * Icons are a small, fixed set of strings, so one frozen object per string is
- * kept for the life of the page. Same string → same object → React leaves the
- * DOM alone.
+ * ## The input is a closed set (PR #500 review, point 3 — 原則 #9)
  *
- * `src/SvgMarkupCensus.test.js` counts the inline `{{ __html` objects in
+ * One frozen object per string is kept **for the life of the page** and never
+ * released. That is sound only because the input is the fixed set of icons
+ * (`ICONS` / `iconFor()` / a module's own SVG constants): the cache holds at
+ * most that many entries. Markup built at run time — a colour or an id spliced
+ * in, a fragment of the document — must NOT come here; it would grow the cache
+ * without bound. Hoist such markup to a module constant, or memoize it in the
+ * component that owns it (`useMemo(() => ({ __html }), [html])`).
+ *
+ * `src/IconMarkupCensus.test.js` counts the inline `{{ __html` objects in
  * `src/components/` — the expected count is 0.
  */
 
@@ -22,10 +28,10 @@
 const MARKUP = new Map()
 
 /**
- * @param {string} html
+ * @param {string} html one of the app's fixed icon strings
  * @returns {{readonly __html: string}} the same object for the same string
  */
-export function svgMarkup(html) {
+export function iconMarkup(html) {
   let m = MARKUP.get(html)
   if (!m) {
     m = Object.freeze({ __html: html })

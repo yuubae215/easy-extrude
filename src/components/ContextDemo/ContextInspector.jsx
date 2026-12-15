@@ -5,6 +5,7 @@ import { FeedbackDefs, useReducedMotion } from '../Feedback/FeedbackPrimitives.j
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
 import { attentionBreath } from '../../view/ChromeMath.js'
+import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
  * ContextInspector — requirement tree panel for the Context DSL demo (ADR-047).
@@ -55,6 +56,7 @@ export function ContextInspector() {
   const setFilter = useUIStore(s => s.actions.demoSetPersonaFilter)
 
   const isMobile      = isNarrowViewport()
+  const toolbar       = useToolbarPresence()
   const isNegotiation = !!demo.conflictMatrix
   // Story/authoring inspector pairs with the 3D scene → desktop only. The
   // negotiation overlay is 3D-independent → allowed full-width on mobile.
@@ -70,7 +72,7 @@ export function ContextInspector() {
       // owner of the bottom edge's occupancy (原則 #26 / D6).
       left:       '0',
       right:      '0',
-      bottom:     `${bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.FLOOR })}px`,
+      bottom:     `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR })}px`,
       height:     `${floorHeight({ isMobile })}px`,
       background: 'rgba(30, 30, 30, 0.96)',
       borderTop:  '1px solid #3a3a3a',

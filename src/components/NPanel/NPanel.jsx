@@ -10,7 +10,7 @@ import { GraspSearchPanel } from '../Grasp/GraspSearchPanel.jsx'
 import { ParametricAssetPanel } from '../Context/ParametricAssetPanel.jsx'
 import { BOTTOM_TIER, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
 import { floorIsOpen } from '../../view/FloorTabs.js'
-import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { drawerMotion } from '../../view/ChromeMath.js'
 
@@ -51,7 +51,8 @@ export function NPanel() {
   const isMobile       = useIsNarrowViewport()
   const reduced        = useReducedMotion()
 
-  const bottom = bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.DOCK, floorOpen })
+  const toolbar = useToolbarPresence()
+  const bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen })
 
   const panelStyle = {
     position:    'fixed',

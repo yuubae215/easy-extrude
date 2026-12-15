@@ -38,7 +38,7 @@ import { npanelBodyFor } from '../view/SelectionKinds.js'
 /**
  * The row ends an operation (Confirm / Cancel / Done). On a touch device it is
  * the only way out — a finger's release does not confirm (ADR-023 §6) — so it is
- * drawn at any width (`showsOperationToolbar`, Issue #491). Every other row is the
+ * drawn at any width (`toolbarPresence`, Issue #491). Every other row is the
  * narrow layout's standing action row and is drawn only there.
  */
 const EXIT_ROW = Object.freeze({ exit: true })

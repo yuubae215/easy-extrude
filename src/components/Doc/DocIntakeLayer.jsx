@@ -7,6 +7,7 @@ import { DOC_INTAKE_TAB, DOC_INTAKE_TABS, mayCoverRole } from '../../view/DocInt
 import { NAVIGATOR_ROLES } from '../../view/NavigatorSides.js'
 import { floorIsOpen } from '../../view/FloorTabs.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
+import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
  * DocIntakeLayer — 文書の入口 (Wizard / Intake) の**恒久住所** (ADR-112)。
@@ -39,10 +40,13 @@ export function DocIntakeLayer() {
   const floorOpen = useUIStore(floorIsOpen)
   const setTab    = useUIStore(s => s.actions.setDocIntake)
 
+  // Hooks run before the guard (React rule) — the toolbar presence is read every render.
+  const toolbar  = useToolbarPresence()
+
   if (!docIntake) return null
 
   const isMobile = isNarrowViewport()
-  const bottom   = bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.DOCK, floorOpen })
+  const bottom   = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen })
   // 未宣言の役割は throw する — 3 つ目の役割が生まれた日に「覆ってよい」へ
   // 黙って落ちない (原則 #31)。
   const left     = transientOverlayLeft({

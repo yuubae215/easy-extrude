@@ -14,7 +14,7 @@ import { test, expect } from '@playwright/test'
  *   not drawn at all, so a grab started from the long-press menu could not end.
  *
  * Each test drives the real input of its device (a mouse click, a finger tap)
- * and asks that the grab ends. `showsOperationToolbar` (unit-tested) owns the
+ * and asks that the grab ends. `toolbarPresence` (unit-tested) owns the
  * rule; this lane asks the rendered result, which is where the card's z-order
  * hid the button from every unit test.
  */
@@ -56,6 +56,16 @@ async function tapMenuGrab(page, at) {
   await page.touchscreen.tap(p.x, p.y)
 }
 
+/** Nothing sits on top of the button: the point under its centre is inside it. */
+async function expectUncovered(button) {
+  const covered = await button.evaluate(el => {
+    const r = el.getBoundingClientRect()
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+    return !el.contains(top)
+  })
+  expect(covered, 'no overlay covers the exit button').toBe(false)
+}
+
 test.describe('narrow window with a mouse (#497)', () => {
   test.use({ viewport: { width: 375, height: 667 }, hasTouch: false, isMobile: false })
 
@@ -66,13 +76,7 @@ test.describe('narrow window with a mouse (#497)', () => {
     await page.mouse.move(cube.x + 40, cube.y + 30)
     await expect(confirmButton(page)).toBeVisible()
 
-    // Nothing sits on top of the button: the point under its centre is inside it.
-    const covered = await confirmButton(page).evaluate(el => {
-      const r = el.getBoundingClientRect()
-      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-      return !el.contains(top)
-    })
-    expect(covered, 'no overlay covers the Confirm button').toBe(false)
+    await expectUncovered(confirmButton(page))
 
     await confirmButton(page).click()
     await expect(confirmButton(page)).toHaveCount(0)
@@ -99,6 +103,8 @@ for (const [name, viewport] of [
 
       await expect(confirmButton(page)).toBeVisible()
       await expect(toolbar(page).getByRole('button', { name: /cancel/i })).toBeVisible()
+      // The transient row is lifted past by the bottom-edge surfaces (EdgeOccupancy).
+      await expectUncovered(confirmButton(page))
 
       const r = await confirmButton(page).boundingBox()
       await page.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2)

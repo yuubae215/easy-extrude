@@ -1,6 +1,7 @@
 /**
- * ToolbarPresence — 下端の操作ツールバー (`MobileToolbar`) を描くかどうかの
- * **唯一の述語** (原則 #25 / #4)。
+ * ToolbarPresence — 下端の操作ツールバー (`MobileToolbar`) が**どう出ているか**の
+ * **唯一の述語** (原則 #25 / #4)。描く側 (`MobileToolbar`) も、下端の占有量を
+ * 計算する側 (`EdgeOccupancy.bottomEdgeOffset`) も、ここの答えを読む (原則 #26)。
  *
  * ## なぜ幅だけでは決まらないか (Issue #491)
  *
@@ -18,13 +19,31 @@
  * `hasFinePointer`)。ここはその 2 つの答えと「今の列は出口か」を受け取って
  * 合成するだけで、どちらの問いも自分では答えない。
  *
+ * ## なぜ真偽値ではなく 3 値か (PR #500 のレビュー指摘 1)
+ *
+ * 下端の隣人にとって「出ている」は 1 通りではない。狭いレイアウトでは**常設**
+ * (いつも 60px 占める — 隣は持ち上がって住む)、広いタッチでは操作のあいだだけの
+ * **一時** (隣の常設パネルが操作のたびに上下すると、それ自体が雑音になる)。
+ * どちらの出方で持ち上がるかは段ごとに `EdgeOccupancy` が宣言する。
+ */
+
+export const TOOLBAR = Object.freeze({
+  /** 描かれていない — 広いレイアウトで待機中、またはマウスの端末 (Enter / Esc が出口)。 */
+  NONE: 'none',
+  /** 狭いレイアウトの常設の列。狭いこと ⇔ STANDING。 */
+  STANDING: 'standing',
+  /** 広いレイアウト × タッチ × 出口の列 — 操作のあいだだけ出る。 */
+  TRANSIENT: 'transient',
+})
+
+/**
  * @param {{ narrow: boolean, finePointer: boolean, exitRow: boolean }} facts
  *   narrow      — 狭いレイアウトか (`isNarrowViewport`)
  *   finePointer — 精密ポインタを持つか (`hasFinePointer`)
  *   exitRow     — 今の列が操作の出口か (`UIStateManager.updateMobileToolbar` が宣言する)
- * @returns {boolean}
+ * @returns {string} `TOOLBAR` のいずれか
  */
-export function showsOperationToolbar({ narrow, finePointer, exitRow }) {
-  if (narrow) return true
-  return exitRow && !finePointer
+export function toolbarPresence({ narrow, finePointer, exitRow }) {
+  if (narrow) return TOOLBAR.STANDING
+  return exitRow && !finePointer ? TOOLBAR.TRANSIENT : TOOLBAR.NONE
 }

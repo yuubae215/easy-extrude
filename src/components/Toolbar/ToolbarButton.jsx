@@ -2,7 +2,7 @@ import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { tierAMotion, activeGlow, lockedStyle } from '../../view/ChromeMath.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { useHoverPress } from '../Chrome/ChromePrimitives.jsx'
-import { svgMarkup } from '../../view/SvgMarkup.js'
+import { iconMarkup } from '../../view/IconMarkup.js'
 
 /**
  * ToolbarButton — one slot in the mobile toolbar.
@@ -109,7 +109,7 @@ function IconSlot({ icon }) {
     width: '20px', height: '20px',
   }
   if (typeof icon === 'string' && icon.startsWith('<svg')) {
-    return <span style={style} dangerouslySetInnerHTML={svgMarkup(icon)} />
+    return <span style={style} dangerouslySetInnerHTML={iconMarkup(icon)} />
   }
   return <span style={{ ...style, fontSize: '18px' }}>{icon}</span>
 }

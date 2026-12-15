@@ -16,12 +16,11 @@
 #3 Pure / Side-Effect Separation · #5 Events, Not References · #6 Transformations Return New Instances ·
 #7 Locking Strategy Before Code (`docs/CONCURRENCY.md`) · #8 Await at Its Layer · #9 Symmetric Alloc/Dealloc ·
 #10 Delete Softly, Dispose Late (undo 生存のため) · #11 No Silent Failures · #12 One Continuous Gesture ·
-#13 Touch Has No Hover · #14 Disable Shared Controls Only on True Conflict (OrbitControls) · #15 Fixed Slots ·
+#13 Touch Has No Hover · #14 Disable Shared Controls Only on True Conflict (OrbitControls; 奪ったら続け・終える手段を全入力に返す — 出口は幅でなく入力で決める) · #15 Fixed Slots ·
 #16 Discovery Is a Deliverable · #17 Complete Polymorphic Interfaces (no-op 可) · #18 Emit the Event, Then Swap
 (`objectRemoved`/`objectAdded`) · #19 Documentation Drift Is a Bug · #20 Narrow Focus Beats Broad Scans ·
 #21 Coordinate Spaces Statically Distinguished · #23 Accessors Own Freshness · #25 Guard Logic in Named Predicates ·
-#26 A Screen Edge Is a Shared Resource · #27 Screen-Space Size, World-Space Cap ·
-#34 An Exit Is Owed on Every Input (出口は入力の有無で決め、幅で決めない)
+#26 A Screen Edge Is a Shared Resource · #27 Screen-Space Size, World-Space Cap
 
 ## このリポジトリ固有の言い回しを持つ原則
 

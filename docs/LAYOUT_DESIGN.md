@@ -286,17 +286,23 @@ Scene checks HUD)。占有オフセットの計算は **`src/view/EdgeOccupancy.
 
 **下端の占有 (ADR-106 D6):** 下端も共有資源であり、右端で起きたことを繰り返さないため
 **器を移す前に**所有者を置いた。占有量の計算は `src/view/EdgeOccupancy.js` の
-`bottomEdgeOffset({ isMobile, tier, floorOpen })` ただ 1 箇所。下端は占有物が
+`bottomEdgeOffset({ toolbar, tier, floorOpen })` ただ 1 箇所。下端は占有物が
 **積み重なる**ので 1 つの数ではなく**段の関数**になっており、段は `BOTTOM_TIER` に
 列挙して**未宣言の段では throw する** (原則 #31):
 
-| 段 | 誰が名乗るか | 場が開いたとき |
-|---|---|---|
-| `above-infobar` | モバイルツールバー | 動かない (InfoBar は下端の基準 — 位置も高さも変えない) |
-| `floor` | 場の器そのもの (production / tutorial) | 自分の高さは数えない |
-| `dock` | Outliner · N パネル · 文書の入口 | 場の高さだけ退く |
-| `floating` | LINK NETWORK · StoryBar · TourCard | 同上 + 余白 |
-| `toast` | Toast | 同上 + 中央下の帯 (StoryBar / 場のヘッダ) の予約分 |
+| 段 | 誰が名乗るか | 場が開いたとき | 一時のツールバー (広い画面のタッチ) |
+|---|---|---|---|
+| `above-infobar` | 操作ツールバー | 動かない (InfoBar は下端の基準 — 位置も高さも変えない) | — (自分自身) |
+| `floor` | 場の器そのもの (production / tutorial) | 自分の高さは数えない | 下に入る (z 85 < 95) |
+| `dock` | Outliner · N パネル · 文書の入口 | 場の高さだけ退く | 下に入る (z 90 < 95) |
+| `floating` | LINK NETWORK · StoryBar · TourCard | 同上 + 余白 | 持ち上がる (StoryBar z 100 — 重なるとタップを奪う) |
+| `toast` | Toast | 同上 + 中央下の帯 (StoryBar / 場のヘッダ) の予約分 | 持ち上がる |
+
+操作ツールバーの出方は `toolbarPresence` (`src/view/ToolbarPresence.js`) の 3 値で、
+`bottomEdgeOffset` は幅ではなくこの値を受け取る。狭いレイアウトでは**常設** (どの段も持ち上がる)、
+広いレイアウトでもタッチで操作の出口の列のあいだは**一時**に出る (Issue #491)。一時のときに
+常設のパネルまで上下させると操作のたびに画面が揺れるので、z が下の段は下に入り、z が上の
+浮遊物だけが持ち上がる (PR #500 のレビュー指摘 1)。
 
 場は 3D を**覆わない** (`d_ref` は空間量なので隠して交渉できない)。覆うなら場ではなく
 モーダルであり、それは v1 で却下済み。

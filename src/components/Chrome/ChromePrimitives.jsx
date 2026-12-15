@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { CHROME_CSS } from '../../view/ChromeMath.js'
-import { isNarrowViewport, NARROW_MEDIA_QUERY } from '../../view/Viewport.js'
+import { isNarrowViewport, hasFinePointer, NARROW_MEDIA_QUERY } from '../../view/Viewport.js'
+import { toolbarPresence } from '../../view/ToolbarPresence.js'
+import { useUIStore } from '../../store/uiStore.js'
 
 /**
  * ChromePrimitives — the shared Tier A (affordance-motion) vocabulary for the
@@ -54,4 +56,15 @@ export function useIsNarrowViewport() {
     return () => mq.removeEventListener('change', handler)
   }, [])
   return narrow
+}
+
+/**
+ * 操作ツールバーが今どう出ているか (`TOOLBAR`) — **React 側の唯一の購読口**。
+ * 描く側 (`MobileToolbar`) と下端の住人 (`bottomEdgeOffset({ toolbar })`) が同じ答えを
+ * 読む (原則 #26 — 下端は共有資源。Issue #491 / PR #500 指摘 1)。
+ */
+export function useToolbarPresence() {
+  const narrow  = useIsNarrowViewport()
+  const exitRow = useUIStore(s => s.toolbarExit)
+  return toolbarPresence({ narrow, finePointer: hasFinePointer(), exitRow })
 }

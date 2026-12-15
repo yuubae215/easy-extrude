@@ -22,7 +22,7 @@ import { ContextLayer } from './Context/ContextLayer.jsx'
 import { TemplateGallery } from './Context/TemplateGallery.jsx'
 import { DocIntakeLayer } from './Doc/DocIntakeLayer.jsx'
 import { HomeScreen } from './Home/HomeScreen.jsx'
-import { ChromeDefs } from './Chrome/ChromePrimitives.jsx'
+import { ChromeDefs, useToolbarPresence } from './Chrome/ChromePrimitives.jsx'
 import { SceneChecksHud } from './Chrome/SceneChecksHud.jsx'
 import { useReducedMotion } from './Feedback/FeedbackPrimitives.jsx'
 import { enterMotion, exitMotion } from '../view/ChromeMath.js'
@@ -106,6 +106,7 @@ function ToastStack({ toasts }) {
   // and it lives in one place, or the fact acquires a copy per reader (§1.1).
   const floorOpen = useUIStore(floorIsOpen)
   const isMobile  = isNarrowViewport()
+  const toolbar   = useToolbarPresence()
 
   // Keep a toast mounted through its exit fade after it leaves the live list
   // (manual dismiss OR auto-expire), so it fades out instead of popping (ADR-068
@@ -137,7 +138,7 @@ function ToastStack({ toasts }) {
       // forbids, and ADR-106's GSN predicted finding exactly one of them at the
       // bottom edge. The owner computes it now (Toast rides above the StoryBar /
       // floor header, hence its own tier).
-      bottom: `${bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.TOAST, floorOpen })}px`,
+      bottom: `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.TOAST, floorOpen })}px`,
       // Spans the screen minus a 16px gutter each side and centres its toasts
       // inside, rather than centring a box as wide as its text (ADR-157 D8): with
       // `left:50%` + `translateX(-50%)` a long reason ("The object "…": lift.along
