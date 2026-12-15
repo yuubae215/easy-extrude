@@ -37,6 +37,7 @@ import { HEADER_METRICS } from '../../view/EdgeOccupancy.js'
 import {
   CLOSED, isMenuOpen, toggleMenu, closeMenu, descendTo, ascend, verbOf,
 } from '../../view/OverflowMenuState.js'
+import { svgMarkup } from '../../view/SvgMarkup.js'
 
 // ── shared dropdown plumbing ──────────────────────────────────────────────
 
@@ -148,7 +149,7 @@ function MenuRow({ index, icon, label, shortcut, enabled, reason, trailing, onSe
       onMouseEnter={e => { e.currentTarget.style.background = '#3a3a3a' }}
       onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
     >
-      <span dangerouslySetInnerHTML={{ __html: iconFor(icon) }} style={{ display: 'flex', opacity: enabled ? 1 : 0.5 }} />
+      <span dangerouslySetInnerHTML={svgMarkup(iconFor(icon))} style={{ display: 'flex', opacity: enabled ? 1 : 0.5 }} />
       <span style={{ flex: '1' }}>{label}</span>
       {shortcut && <span style={{ color: COLOR.textSecondary, fontSize: '11px' }}>{shortcut}</span>}
       {trailing && <span style={{ color: COLOR.textSecondary, fontSize: '11px' }}>{trailing}</span>}
@@ -202,7 +203,7 @@ function MenuTrigger({ btnRef, open, onClick, icon, label, title, ariaLabel }) {
         ...tierAMotion({ hovered, pressed, reduced }),
       }}
     >
-      <span dangerouslySetInnerHTML={{ __html: iconFor(icon) }} style={{ display: 'flex' }} />
+      <span dangerouslySetInnerHTML={svgMarkup(iconFor(icon))} style={{ display: 'flex' }} />
       <span>{label} ▾</span>
     </button>
   )
@@ -297,7 +298,7 @@ export function MoreMenu() {
           flexShrink: '0', borderRadius: '6px', pointerEvents: 'auto',
           ...tierAMotion({ hovered: false, pressed: false, reduced }),
         }}
-        dangerouslySetInnerHTML={{ __html: iconFor('more') }}
+        dangerouslySetInnerHTML={svgMarkup(iconFor('more'))}
       />
       {open && (
         <MenuSurface pos={pos} minWidth="220px" surfaceRef={surfaceRef}>

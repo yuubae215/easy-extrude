@@ -149,6 +149,10 @@ test('tourVisible suppresses under any overlay without touching the state', () =
   assert.equal(tourVisible(state, { contextActive: true }), false)
   assert.equal(tourVisible(state, { demoActive: true }), false)
   assert.equal(tourVisible(state, { galleryOpen: true }), false)
+  assert.equal(tourVisible(state, { homeOpen: true }), false)
+  // The narrow layout: the card would sit on the operation toolbar (Issue #497).
+  assert.equal(tourVisible(state, { narrow: true }), false)
+  assert.equal(tourVisible({ status: 'done' }, { narrow: true }), false)
   assert.equal(tourVisible({ status: 'done' }), true)
   assert.equal(tourVisible(null), false)
   assert.equal(tourVisible({ status: 'weird' }), false)

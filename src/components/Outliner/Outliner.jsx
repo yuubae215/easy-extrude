@@ -526,10 +526,10 @@ export function Outliner() {
   const selectedRelations = selection.kind === SELECTION_KIND.RELATIONS
     ? new Set(selection.members)
     : new Set()
-  const pulseAdd = tourVisible(tour, { contextActive, demoActive, galleryOpen })
-    && tourAnchor(tour) === 'outliner-add'
-
   const isMobile = useIsNarrowViewport()
+
+  const pulseAdd = tourVisible(tour, { contextActive, demoActive, galleryOpen, narrow: isMobile })
+    && tourAnchor(tour) === 'outliner-add'
   const [draggingId, setDraggingId] = useState(null)
 
   const orderedItems = buildOrderedItems(items)

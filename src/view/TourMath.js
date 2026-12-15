@@ -184,11 +184,18 @@ export function tourAnchor(state) {
  * quest resumes where it was when the overlay closes. Shared by TourCard and
  * every anchor consumer so the two cannot disagree (§1.1).
  *
+ * The narrow layout suppresses it the same way (Issue #497). The tour is seeded
+ * by the input (`hasFinePointer` — a mouse), but the card is laid out for the
+ * wide layout: past the Outliner, above the InfoBar alone. In a narrow window
+ * with a mouse it landed on the operation toolbar, above it in z-order, and
+ * swallowed the clicks meant for Confirm. Widening the window brings it back
+ * where it was.
+ *
  * @param {TourState|null} state
- * @param {{contextActive?:boolean, demoActive?:boolean, galleryOpen?:boolean}} [overlays]
+ * @param {{contextActive?:boolean, demoActive?:boolean, galleryOpen?:boolean, homeOpen?:boolean, narrow?:boolean}} [overlays]
  * @returns {boolean}
  */
 export function tourVisible(state, overlays = {}) {
   if (!state || (state.status !== 'active' && state.status !== 'done')) return false
-  return !(overlays.contextActive || overlays.demoActive || overlays.galleryOpen || overlays.homeOpen)
+  return !(overlays.contextActive || overlays.demoActive || overlays.galleryOpen || overlays.homeOpen || overlays.narrow)
 }

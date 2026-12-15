@@ -5,6 +5,7 @@ import { tourStepDescriptor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { BOTTOM_TIER, bottomEdgeOffset, leftEdgeOffset } from '../../view/EdgeOccupancy.js'
+import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 
 /**
  * TourCard — the desktop onboarding tour's quest card (ADR-065 Phase 6).
@@ -37,8 +38,11 @@ export function TourCard() {
   const homeOpen      = useUIStore(s => stageIs(s.stage, SCREEN_CLAIM.LAUNCH_HOME))
   const callbacks     = useUIStore(s => s.callbacks)
   const reduced       = useReducedMotion()
+  // Laid out for the wide layout only — in a narrow window it would cover the
+  // operation toolbar and take its clicks (Issue #497).
+  const narrow        = useIsNarrowViewport()
 
-  if (!tourVisible(tour, { contextActive, demoActive, galleryOpen, homeOpen })) return null
+  if (!tourVisible(tour, { contextActive, demoActive, galleryOpen, homeOpen, narrow })) return null
   const step = tourStepDescriptor(tour)
   const done = tour.status === 'done'
   if (!step && !done) return null

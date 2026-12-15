@@ -2,13 +2,16 @@ import { useUIStore } from '../../store/uiStore.js'
 import { ToolbarButton } from './ToolbarButton.jsx'
 import { BOTTOM_TIER, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { hasFinePointer } from '../../view/Viewport.js'
+import { showsOperationToolbar } from '../../view/ToolbarPresence.js'
 
 /**
  * MobileToolbar — React replacement for UIView's native mobile toolbar.
  *
  * Reads button descriptors from the Zustand store (set by AppController via
- * UIViewBridge.setMobileToolbar). Only visible on mobile (<768px), matching
- * UIView's _isMobile() breakpoint.
+ * UIViewBridge.setMobileToolbar). Visible on the narrow layout (<768px), and on
+ * a touch device of any width while the row is an operation's exit — there the
+ * row is the only way to confirm or cancel (`showsOperationToolbar`, Issue #491).
  *
  * Layout: position:fixed, sits directly on the InfoBar (EdgeOccupancy owns the
  * offset — 原則 #26), height 60px.
@@ -17,9 +20,10 @@ import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 export function MobileToolbar() {
   const toolbar = useUIStore(s => s.toolbar)
   const pushToast = useUIStore(s => s.actions.pushToast)
+  const exitRow  = useUIStore(s => s.toolbarExit)
   const isMobile = useIsNarrowViewport()
 
-  if (!isMobile) return null
+  if (!showsOperationToolbar({ narrow: isMobile, finePointer: hasFinePointer(), exitRow })) return null
 
   return (
     <div data-testid="mobile-toolbar" style={{

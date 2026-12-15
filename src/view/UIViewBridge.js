@@ -70,8 +70,13 @@ export class UIViewBridge {
 
   // ── Mobile toolbar ────────────────────────────────────────────────────────
 
-  setMobileToolbar(buttons) {
-    useUIStore.getState().actions.setToolbar(buttons)
+  /**
+   * @param {object[]} buttons
+   * @param {{ exit?: boolean }} [opts] exit — この列が操作の出口 (Confirm / Cancel / Done)。
+   *   タッチ端末では幅に関係なく描かれる (`showsOperationToolbar` — Issue #491)。
+   */
+  setMobileToolbar(buttons, opts) {
+    useUIStore.getState().actions.setToolbar(buttons, opts)
   }
 
   // ── Mode / info bar ───────────────────────────────────────────────────────

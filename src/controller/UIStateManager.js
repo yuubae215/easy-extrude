@@ -35,6 +35,14 @@ import {
 } from '../core/editorStates.js'
 import { npanelBodyFor } from '../view/SelectionKinds.js'
 
+/**
+ * The row ends an operation (Confirm / Cancel / Done). On a touch device it is
+ * the only way out — a finger's release does not confirm (ADR-023 §6) — so it is
+ * drawn at any width (`showsOperationToolbar`, Issue #491). Every other row is the
+ * narrow layout's standing action row and is drawn only there.
+ */
+const EXIT_ROW = Object.freeze({ exit: true })
+
 export class UIStateManager {
   /** @param {import('./AppController.js').AppController} ctrl */
   constructor(ctrl) {
@@ -291,7 +299,7 @@ export class UIStateManager {
         { spacer: true },
         { spacer: true },
         { spacer: true },
-      ])
+      ], EXIT_ROW)
       return
     }
 
@@ -301,7 +309,7 @@ export class UIStateManager {
         { spacer: true },
         { spacer: true },
         { spacer: true },
-      ])
+      ], EXIT_ROW)
       return
     }
 
@@ -311,7 +319,7 @@ export class UIStateManager {
         { spacer: true },
         { spacer: true },
         { spacer: true },
-      ])
+      ], EXIT_ROW)
       return
     }
 
@@ -322,7 +330,7 @@ export class UIStateManager {
         { icon: 'Y', label: 'Y', onClick: () => ctrl._rotateHandler.setAxis('y'), active: ctrl._rotateHandler.axis === 'y' },
         { icon: 'Z', label: 'Z', onClick: () => ctrl._rotateHandler.setAxis('z'), active: ctrl._rotateHandler.axis === 'z' },
         { icon: ICONS.confirm, label: 'Confirm', onClick: () => ctrl._rotateHandler.confirm() },
-      ])
+      ], EXIT_ROW)
       return
     }
 
@@ -339,7 +347,7 @@ export class UIStateManager {
           ? { icon: ICONS.stack, label: ctrl._grabHandler.state.faceSnapOff ? 'No snap' : 'Snap', onClick: () => ctrl._grabHandler.toggleFaceSnap(), active: !ctrl._grabHandler.state.faceSnapOff }
           : { spacer: true },
         { icon: ICONS.confirm, label: 'Confirm', onClick: () => ctrl._grabHandler.confirm() },
-      ])
+      ], EXIT_ROW)
       return
     }
 
@@ -434,7 +442,7 @@ export class UIStateManager {
         { spacer: true },
         { spacer: true },
         { icon: ICONS.extrude, label: 'Extrude', onClick: () => ctrl._enterExtrudePhase(), disabled: !gExtrude.enabled, reason: gExtrude.reason },
-      ])
+      ], EXIT_ROW)
       return
     }
 
@@ -444,7 +452,7 @@ export class UIStateManager {
         { spacer: true },
         { spacer: true },
         { icon: ICONS.confirm, label: 'Confirm', onClick: () => ctrl._confirmExtrudePhase() },
-      ])
+      ], EXIT_ROW)
       return
     }
 
