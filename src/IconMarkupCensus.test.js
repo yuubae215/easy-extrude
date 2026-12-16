@@ -31,6 +31,49 @@ test('no component builds an inline { __html } object', () => {
     'constant, or useMemo(() => ({ __html }), [html]) in its owner — iconMarkup keeps its entries for the page\'s life')
 })
 
+// iconMarkup never frees an entry; that is safe only while its input is the
+// closed set of fixed icons (PR #500 review). Every argument is a name, a member
+// reference, or iconFor(…) — never a template literal or a `+` concatenation,
+// which would grow the cache with each new string built at run time.
+const CLOSED_ARG = /^(?:[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*|iconFor\([^`+()]*\))$/
+
+function iconMarkupArgs(src) {
+  const args = []
+  let at = 0
+  while ((at = src.indexOf('iconMarkup(', at)) !== -1) {
+    let depth = 1, i = at + 'iconMarkup('.length
+    const start = i
+    for (; i < src.length && depth > 0; i++) {
+      if (src[i] === '(') depth++
+      else if (src[i] === ')') depth--
+    }
+    args.push({ arg: src.slice(start, i - 1).trim(), line: src.slice(0, at).split('\n').length })
+    at = i
+  }
+  return args
+}
+
+test('iconMarkup is called only with a fixed icon, never a string built at run time', () => {
+  const offenders = []
+  let calls = 0
+  for (const file of jsxFiles(new URL('.', import.meta.url).pathname)) {
+    if (file.endsWith('IconMarkup.js')) continue
+    for (const { arg, line } of iconMarkupArgs(readFileSync(file, 'utf8'))) {
+      calls++
+      if (!CLOSED_ARG.test(arg)) offenders.push(`${file}:${line} iconMarkup(${arg})`)
+    }
+  }
+  assert.ok(calls > 0, 'the census found no call — its scan is broken (原則 #31)')
+  assert.deepEqual(offenders, [],
+    'iconMarkup keeps its entries for the page\'s life: pass a fixed icon (a name, a member, iconFor(…)). ' +
+    'Markup built at run time: hoist it to a module constant, or useMemo(() => ({ __html }), [html]) in its owner')
+})
+
+test('the closed-argument check refuses strings built at run time', () => {
+  for (const ok of ['icon', 'svg', 'ICONS.add', "iconFor(icon)", "iconFor('more')"]) assert.ok(CLOSED_ARG.test(ok), ok)
+  for (const bad of ['`<svg fill="${c}"/>`', "'<svg>' + body", 'make(svg)', "iconFor('a' + b)"]) assert.ok(!CLOSED_ARG.test(bad), bad)
+})
+
 test('iconMarkup returns one frozen object per string', () => {
   const a = iconMarkup('<svg id="a"/>')
   assert.equal(iconMarkup('<svg id="a"/>'), a)
