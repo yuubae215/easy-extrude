@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useUIStore } from '../../store/uiStore.js'
 import { WorkDeclarations, FlowNodeDeclarations } from './declarations/WorkDeclarations.jsx'
-import { IFC_CLASSES } from '../../domain/IFCClassRegistry.js'
+import { IFC_CLASSES, IFC_GROUPS, getIFCClassEntry, ifcQuickPicks } from '../../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP, getPlaceTypesByGeometry } from '../../domain/PlaceTypeRegistry.js'
 import { Section, NumRow, EditRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
 import { pickerPlacement } from '../../view/PickerPlacement.js'
@@ -79,6 +79,7 @@ export function NPanelGeneric({ data }) {
       {showIfcClass && (
         <IfcClassSection
           ifcClass={ifcClass}
+          objectName={name}
           onIfcClassChange={v => callbacks.onNPanelIfcClassChange?.(v)}
         />
       )}
@@ -132,9 +133,16 @@ export function NPanelGeneric({ data }) {
 
 // ── IFC Class section ─────────────────────────────────────────────────────
 
-function IfcClassSection({ ifcClass, onIfcClassChange }) {
+function IfcClassSection({ ifcClass, objectName, onIfcClassChange }) {
   const [open, setOpen] = useState(false)
-  const entry = ifcClass ? IFC_CLASSES.find(e => e.name === ifcClass) : null
+  const entry = getIFCClassEntry(ifcClass)
+  const recent = useUIStore(s => s.ifcRecent)
+  const noteUsed = useUIStore(s => s.actions.noteIfcClassUsed)
+  const narrow = useIsNarrowViewport()
+  // One tap instead of opening the picker (ADR-186): what the name suggests,
+  // then the recently used, then the everyday classes.
+  const picks = ifcQuickPicks({ current: ifcClass ?? null, name: objectName, recent })
+  const choose = (cls) => { onIfcClassChange(cls); noteUsed(cls) }
 
   return (
     <div style={{ padding: '8px 10px 6px', borderBottom: '1px solid #3a3a3a', position: 'relative' }}>
@@ -150,9 +158,35 @@ function IfcClassSection({ ifcClass, onIfcClassChange }) {
           <SmallBtn title="Clear IFC class" onClick={() => { onIfcClassChange(null) }}>✕</SmallBtn>
         )}
       </div>
+      {picks.length > 0 && (
+        <div data-testid="ifc-quick-picks" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+          {picks.map(({ name, suggested }) => {
+            const e = getIFCClassEntry(name)
+            return (
+              <button
+                key={name}
+                type="button"
+                title={suggested ? `${name} — suggested by the object's name` : name}
+                onClick={() => choose(name)}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '4px',
+                  minHeight: narrow ? '32px' : '22px', padding: '0 7px',
+                  background: suggested ? e.color + '22' : 'transparent',
+                  border: `1px ${suggested ? 'solid' : 'dashed'} ${e.color}`,
+                  borderRadius: '11px', color: '#ddd', fontSize: '11px',
+                  fontFamily: 'sans-serif', cursor: 'pointer',
+                }}
+              >
+                <span style={{ width: '7px', height: '7px', borderRadius: '2px', background: e.color, display: 'inline-block' }} />
+                {suggested ? `${e.label}?` : e.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
       {open && (
         <IfcPicker
-          onSelect={name => { onIfcClassChange(name); setOpen(false) }}
+          onSelect={name => { choose(name); setOpen(false) }}
           onClose={() => setOpen(false)}
         />
       )}
@@ -205,13 +239,18 @@ function IfcPicker({ onSelect, onClose }) {
   // what a finger reaches for, so the search field waits for a tap.
   useEffect(() => { if (!narrow) inputRef.current?.focus() }, [narrow])
 
+  const [unfolded, setUnfolded] = useState(() => new Set())
   const lc = filter.toLowerCase()
-  const groups = new Map()
-  for (const e of IFC_CLASSES) {
-    if (lc && !e.label.toLowerCase().includes(lc) && !e.name.toLowerCase().includes(lc)) continue
-    if (!groups.has(e.group)) groups.set(e.group, [])
-    groups.get(e.group).push(e)
+  // Groups in IFC_GROUPS order (ADR-186). A folded group shows its rows only
+  // when opened — or when the search finds something inside it.
+  const groups = []
+  for (const g of IFC_GROUPS) {
+    const entries = IFC_CLASSES.filter(e => e.group === g.id &&
+      (!lc || e.label.toLowerCase().includes(lc) || e.name.toLowerCase().includes(lc)))
+    if (entries.length === 0) continue
+    groups.push({ ...g, entries, shut: g.folded && !lc && !unfolded.has(g.id) })
   }
+  const toggle = id => setUnfolded(u => { const n = new Set(u); n.has(id) ? n.delete(id) : n.add(id); return n })
 
   return (
     <PickerSurface width={220} maxHeight={420} label="IFC class" onClose={onClose}>
@@ -231,16 +270,25 @@ function IfcPicker({ onSelect, onClose }) {
         onBlur={e => { e.target.style.borderColor = '#555' }}
       />
       <div style={{ overflowY: 'auto', flex: '1', padding: '0 4px 6px' }}>
-        {groups.size === 0 ? (
+        {groups.length === 0 ? (
           <div style={{ padding: '8px', color: '#666', fontSize: `${row.fontSize}px`, textAlign: 'center' }}>No results</div>
-        ) : [...groups].map(([groupName, entries]) => (
-          <div key={groupName}>
-            {!lc && (
+        ) : groups.map(({ id, label, folded, entries, shut }) => (
+          <div key={id}>
+            {!lc && (folded ? (
+              <button type="button" aria-expanded={!shut} onClick={() => toggle(id)} style={{
+                display: 'flex', width: '100%', alignItems: 'center', gap: '6px',
+                minHeight: narrow ? `${row.minHeight}px` : '22px', padding: '4px 8px', marginTop: '4px',
+                background: 'transparent', border: 'none', color: '#888', cursor: 'pointer',
+                fontSize: narrow ? '12px' : '10px', textTransform: 'uppercase', letterSpacing: '0.07em', fontFamily: 'sans-serif',
+              }}>
+                <span>{shut ? '▸' : '▾'}</span>{label}<span style={{ marginLeft: 'auto', textTransform: 'none' }}>{entries.length}</span>
+              </button>
+            ) : (
               <div style={{ padding: '6px 8px 2px', color: '#888', fontSize: narrow ? '12px' : '10px', textTransform: 'uppercase', letterSpacing: '0.07em', marginTop: '4px' }}>
-                {groupName}
+                {label}
               </div>
-            )}
-            {entries.map(entry => (
+            ))}
+            {!shut && entries.map(entry => (
               <PickerRow key={entry.name} row={row} color={entry.color} onSelect={() => onSelect(entry.name)}
                 title={entry.label}
                 sub={<span style={{ fontFamily: 'monospace' }}>{entry.name}</span>} />

@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { IFC_CLASSES, getIFCClassEntry, getIFCClassesByGroup } from './IFCClassRegistry.js'
+import {
+  IFC_CLASSES, IFC_GROUPS, IFC_NAME_WORDS, IFC_EVERYDAY,
+  getIFCClassEntry, getIFCClassesByGroup, ifcClassFromName, ifcQuickPicks, rememberIfcClass,
+} from './IFCClassRegistry.js'
 
 test('every IFC class appears once, with its own badge colour', () => {
   const names = IFC_CLASSES.map(e => e.name)
@@ -9,12 +12,57 @@ test('every IFC class appears once, with its own badge colour', () => {
   assert.equal(new Set(colors).size, colors.length, 'two classes share a badge colour')
 })
 
-// A line models only the equipment around its automation in detail; the
-// neighbouring process steps stay as context. These two classes are how they
-// are classified — a zone for the step's footprint, an assembly for a station.
-test('the classes for neighbouring process steps are offered', () => {
-  assert.equal(getIFCClassEntry('IfcSpatialZone')?.group, 'Site')
-  assert.equal(getIFCClassEntry('IfcElementAssembly')?.group, 'Equipment')
-  const grouped = [...getIFCClassesByGroup().values()].flat()
-  assert.equal(grouped.length, IFC_CLASSES.length)
+// 原則 #31: enumerate the declared groups and count — an empty group is a
+// heading over nothing, and a group nobody declared would never be shown.
+test('every declared group holds at least one class, in declared order', () => {
+  const grouped = getIFCClassesByGroup()
+  assert.deepEqual([...grouped.keys()], IFC_GROUPS.map(g => g.id))
+  for (const [id, entries] of grouped) assert.ok(entries.length > 0, `group ${id} is empty`)
+  assert.equal([...grouped.values()].flat().length, IFC_CLASSES.length)
+})
+
+// ADR-186: the line's own classes open first; the building elements fold away.
+test('the line equipment is offered first, unfolded; building elements are folded', () => {
+  assert.equal(IFC_GROUPS[0].id, 'Line')
+  assert.equal(IFC_GROUPS[0].folded, false)
+  for (const id of ['Structural', 'Architectural', 'Site', 'Legacy']) {
+    assert.equal(IFC_GROUPS.find(g => g.id === id).folded, true, id)
+  }
+  for (const cls of [...IFC_EVERYDAY, 'IfcSpatialZone', 'IfcElementAssembly']) {
+    assert.equal(getIFCClassEntry(cls)?.group === 'Line' || getIFCClassEntry(cls)?.group === 'Zone', true, cls)
+  }
+})
+
+test('a scene saved with the IFC2x3 Equipment class still resolves to a badge', () => {
+  assert.equal(getIFCClassEntry('IfcEquipmentElement')?.group, 'Legacy')
+})
+
+test('the name decides a class from the word table, or says nothing', () => {
+  assert.equal(ifcClassFromName('安全柵 北'), 'IfcRailing')
+  assert.equal(ifcClassFromName('Safety Fence 2'), 'IfcRailing')
+  assert.equal(ifcClassFromName('光電センサ'), 'IfcSensor')
+  assert.equal(ifcClassFromName('制御盤'), 'IfcElectricDistributionBoard')
+  assert.equal(ifcClassFromName('PLC盤'), 'IfcElectricDistributionBoard')
+  assert.equal(ifcClassFromName('PLC'), 'IfcController')
+  assert.equal(ifcClassFromName('Cube'), null)
+  assert.equal(ifcClassFromName(''), null)
+  for (const [word, cls] of IFC_NAME_WORDS) {
+    assert.equal(word, word.toLowerCase(), `word "${word}" must be lower-case (the name is lower-cased)`)
+    assert.ok(getIFCClassEntry(cls), cls)
+  }
+})
+
+test('quick picks: suggestion first, then recent, then everyday — unique, not the current, at most 4', () => {
+  assert.deepEqual(ifcQuickPicks({ current: null, name: 'Cube' }).map(p => p.name), IFC_EVERYDAY)
+  const p = ifcQuickPicks({ current: 'IfcSensor', name: '制御盤', recent: ['IfcSpatialZone', 'IfcElectricDistributionBoard'] })
+  assert.deepEqual(p.map(x => x.name), ['IfcElectricDistributionBoard', 'IfcSpatialZone', 'IfcRailing'])
+  assert.deepEqual(p.map(x => x.suggested), [true, false, false])
+  assert.ok(ifcQuickPicks({ current: null, recent: ['IfcBeam', 'IfcSlab', 'IfcWall', 'IfcRoof', 'IfcDoor'] }).length <= 4)
+  assert.deepEqual(ifcQuickPicks({ current: null, recent: ['IfcNotAClass'] }).map(x => x.name), IFC_EVERYDAY)
+})
+
+test('remembering a class moves it to the front, once, within the cap', () => {
+  assert.deepEqual(rememberIfcClass(['a', 'b', 'c'], 'b'), ['b', 'a', 'c'])
+  assert.deepEqual(rememberIfcClass(['a'], null), ['a'])
+  assert.equal(rememberIfcClass(['1', '2', '3', '4', '5', '6'], '7').length, 6)
 })

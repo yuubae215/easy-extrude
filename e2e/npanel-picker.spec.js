@@ -86,3 +86,46 @@ test.describe('desktop', () => {
     await expect(picker(page)).toHaveCount(0)
   })
 })
+
+test.describe('IFC quick picks (ADR-186)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('the everyday classes are one tap away, and the name suggests one', async ({ page }) => {
+    const cube = await boot(page)
+    await page.touchscreen.tap(cube.x, cube.y)
+    await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
+
+    const chips = page.getByTestId('ifc-quick-picks')
+    await chips.scrollIntoViewIfNeeded()
+    await expect(chips.getByRole('button')).toHaveText([/Fence \/ Guard/, /Sensor/, /Control Panel/])
+
+    // A name that says what it is puts that class first, marked as a suggestion.
+    const nameField = page.locator('input[value="Cube"]').first()
+    await nameField.fill('制御盤 A')
+    await nameField.press('Enter')
+    await expect(chips.getByRole('button').first()).toHaveText(/Control Panel\?/)
+
+    await chips.getByRole('button').first().tap()
+    await expect(page.getByText('Control Panel', { exact: true }).first()).toBeVisible()
+    // The class now set is not offered again.
+    await expect(chips.getByRole('button', { name: /Control Panel/ })).toHaveCount(0)
+  })
+
+  test('the picker opens on the line equipment; building elements are folded', async ({ page }) => {
+    const cube = await boot(page)
+    await page.touchscreen.tap(cube.x, cube.y)
+    await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
+    const set = page.getByRole('button', { name: /^Set$/ }).first()
+    await set.scrollIntoViewIfNeeded()
+    await set.tap()
+
+    const options = picker(page).getByRole('option')
+    await expect(options.first()).toContainText('IfcRailing')
+    await expect(options.filter({ hasText: 'IfcColumn' })).toHaveCount(0)
+    await picker(page).getByRole('button', { name: /Structural/ }).tap()
+    await expect(options.filter({ hasText: 'IfcColumn' })).toHaveCount(1)
+    // A search reaches inside a folded group without opening it.
+    await picker(page).locator('input').fill('stair')
+    await expect(options.filter({ hasText: 'IfcStairFlight' })).toHaveCount(1)
+  })
+})
