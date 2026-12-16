@@ -60,6 +60,8 @@
  * 文字列で幅を決め、誰も合計を見ない形には戻さない。
  */
 
+import { TOOLBAR } from './ToolbarPresence.js'
+
 /** desktop の Outliner サイドバー幅 (常設・不透明・z:90)。 */
 const OUTLINER_WIDTH = 180
 /** 端に張り付いた要素と占有物のあいだの余白。 */
@@ -68,7 +70,10 @@ const EDGE_GAP = 8
 const HEADER_HEIGHT = 40
 /** InfoBar (fixed bottom, h:26px)。場が開いても**動かない** (ADR-106 D1 / 原則 #15)。 */
 const INFOBAR_HEIGHT = 26
-/** モバイルツールバー (InfoBar の直上, h:60px)。desktop には存在しない。 */
+/**
+ * 操作ツールバー (InfoBar の直上, h:60px)。狭いレイアウトでは常設、広いレイアウトでも
+ * タッチで操作の出口の列のあいだは一時的に出る (`ToolbarPresence` — Issue #491)。
+ */
 const MOBILE_TOOLBAR_HEIGHT = 60
 /**
  * 中央に浮く StoryBar / 場のヘッダが要求する縦の余地。Toast はこれを跨いで
@@ -223,17 +228,34 @@ export const BOTTOM_TIER = Object.freeze({
 })
 
 /**
- * 段ごとの**追加の持ち上げ量** (px) と、その段が場の高さを含むか。
+ * 段ごとの**追加の持ち上げ量** (px) と、その段が場の高さ・ツールバーの高さを含むか。
+ *
+ * ツールバーは出方ごとに宣言する (PR #500 のレビュー指摘 1):
+ *
+ * - `standing` — 狭いレイアウトの常設の列。InfoBar の上の段はすべて持ち上がって住む。
+ * - `transient` — 広いレイアウト × タッチで、操作のあいだだけ出る列 (z 95)。
+ *   **下に入る段** (`false`) は z がツールバーより下の常設の住人 — DOCK (Outliner /
+ *   N パネル、z 90) と FLOOR (場、z 85)。操作のたびに常設パネルが上下するのは雑音で、
+ *   一時のツールバーが上に重なっても、操作が終われば消える (原則 #26 の「一時で上」の道)。
+ *   **持ち上がる段** (`true`) は z がツールバーより上の浮遊物 — FLOATING (StoryBar z 100 /
+ *   LINK NETWORK) と TOAST。持ち上げないと Confirm の上に重なってタップを奪う (#497 と同じ形)。
  *
  * `EXPLICIT_DEFAULTS` / `PLACEMENT_BY_KIND` と同じ既定表の規律: 表に無い段は
  * 既定へ落ちず throw する。
  */
 const BOTTOM_TIER_LIFT = Object.freeze({
-  [BOTTOM_TIER.ABOVE_INFOBAR]: { toolbar: false, floor: false, gap: 0 },
-  [BOTTOM_TIER.FLOOR]:         { toolbar: true,  floor: false, gap: 0 },
-  [BOTTOM_TIER.DOCK]:          { toolbar: true,  floor: true,  gap: 0 },
-  [BOTTOM_TIER.FLOATING]:      { toolbar: true,  floor: true,  gap: EDGE_GAP },
-  [BOTTOM_TIER.TOAST]:         { toolbar: true,  floor: true,  gap: EDGE_GAP + CENTRE_BAR_RESERVE },
+  [BOTTOM_TIER.ABOVE_INFOBAR]: { toolbar: { standing: false, transient: false }, floor: false, gap: 0 },
+  [BOTTOM_TIER.FLOOR]:         { toolbar: { standing: true,  transient: false }, floor: false, gap: 0 },
+  [BOTTOM_TIER.DOCK]:          { toolbar: { standing: true,  transient: false }, floor: true,  gap: 0 },
+  [BOTTOM_TIER.FLOATING]:      { toolbar: { standing: true,  transient: true  }, floor: true,  gap: EDGE_GAP },
+  [BOTTOM_TIER.TOAST]:         { toolbar: { standing: true,  transient: true  }, floor: true,  gap: EDGE_GAP + CENTRE_BAR_RESERVE },
+})
+
+/** `TOOLBAR` の値 → 段の宣言のどちらを読むか。`NONE` は持ち上げない。 */
+const LIFT_KEY_BY_PRESENCE = Object.freeze({
+  [TOOLBAR.NONE]:      null,
+  [TOOLBAR.STANDING]:  'standing',
+  [TOOLBAR.TRANSIENT]: 'transient',
 })
 
 /**
@@ -249,13 +271,17 @@ export function floorHeight({ isMobile }) {
 /**
  * 下端に張り付く要素の `bottom` (px) — **下端の占有量を計算する唯一の場所**。
  *
+ * レイアウトの幅は `toolbar` から読む: 狭いこと ⇔ `TOOLBAR.STANDING`
+ * (`toolbarPresence`)。幅とツールバーを別々の引数にすると、2 つが食い違う呼び手を
+ * 表現できてしまう — 広いタッチのツールバーを知らなかったのがまさにその形だった。
+ *
  * @param {object} occupancy
- * @param {boolean} occupancy.isMobile
+ * @param {string}  occupancy.toolbar    `TOOLBAR` のいずれか (`toolbarPresence` の答え)
  * @param {string}  occupancy.tier       `BOTTOM_TIER` のいずれか
  * @param {boolean} [occupancy.floorOpen=false]  下部の場が開いているか (`context.active`)
  * @returns {number}
  */
-export function bottomEdgeOffset({ isMobile, tier, floorOpen = false }) {
+export function bottomEdgeOffset({ toolbar, tier, floorOpen = false }) {
   const lift = BOTTOM_TIER_LIFT[tier]
   if (!lift) {
     // 未宣言の段では throw する (原則 #31)。既定で埋めると、誰も考えなかった
@@ -264,8 +290,15 @@ export function bottomEdgeOffset({ isMobile, tier, floorOpen = false }) {
       `EdgeOccupancy: 未宣言の下端の段 "${tier}" — BOTTOM_TIER に段を足すこと。` +
       'bottom に literal を書くのは原則 #26 違反 (下端は共有資源で、占有量の計算は 1 箇所)')
   }
+  if (!(toolbar in LIFT_KEY_BY_PRESENCE)) {
+    // 既定で NONE にすると、ツールバーの出方を知らない呼び手が沈黙で通る (原則 #31)。
+    throw new Error(
+      `EdgeOccupancy: ツールバーの出方 "${toolbar}" は TOOLBAR のいずれでもない — ` +
+      'toolbarPresence() の答えを渡すこと (Issue #491)')
+  }
+  const key = LIFT_KEY_BY_PRESENCE[toolbar]
   return INFOBAR_HEIGHT
-    + (lift.toolbar && isMobile ? MOBILE_TOOLBAR_HEIGHT : 0)
-    + (lift.floor && floorOpen ? floorHeight({ isMobile }) : 0)
+    + (key && lift.toolbar[key] ? MOBILE_TOOLBAR_HEIGHT : 0)
+    + (lift.floor && floorOpen ? floorHeight({ isMobile: toolbar === TOOLBAR.STANDING }) : 0)
     + lift.gap
 }

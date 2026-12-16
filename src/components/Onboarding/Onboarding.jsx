@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { SCREEN_TIER, tierZIndex } from '../../view/ScreenClaim.js'
+import { iconMarkup } from '../../view/IconMarkup.js'
 
 const HINTS = [
   {
@@ -69,7 +70,7 @@ export function Onboarding() {
         >
           <div
             style={{ flexShrink: 0 }}
-            dangerouslySetInnerHTML={{ __html: svg }}
+            dangerouslySetInnerHTML={iconMarkup(svg)}
           />
           <span style={{ fontSize: 15, lineHeight: 1.4 }}>{text}</span>
         </div>

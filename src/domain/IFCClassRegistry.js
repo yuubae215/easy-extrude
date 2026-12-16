@@ -3,7 +3,9 @@
  *
  * Each entry describes one IFC class that a Solid or ImportedMesh can be assigned to.
  * The list is intentionally selective: it covers the classes most commonly encountered
- * in architectural and structural design.  The full IFC schema (800+ classes) is not
+ * in architectural and structural design, plus the two that a production line
+ * needs to keep its neighbouring process steps as context (IfcSpatialZone,
+ * IfcElementAssembly).  The full IFC schema (800+ classes) is not
  * exposed — discoverability and usability take priority over completeness.
  *
  * Schema per entry:
@@ -44,10 +46,17 @@ export const IFC_CLASSES = [
   { name: 'IfcBuilding',             label: 'Building',        group: 'Site',          color: '#4878A0' },
   { name: 'IfcBuildingStorey',       label: 'Building Storey', group: 'Site',          color: '#507888' },
   { name: 'IfcSpace',                label: 'Space',           group: 'Site',          color: '#88C8E8' },
+  // A zone that is not a room: the footprint of a neighbouring process step that
+  // is kept only as context (not modelled in detail) — put the step's name in
+  // the object's name. IFC4 IfcSpatialZone.
+  { name: 'IfcSpatialZone',          label: 'Spatial Zone',    group: 'Site',          color: '#5FB3A0' },
 
   // ── Furniture & Equipment ──────────────────────────────────────────────────
   { name: 'IfcFurniture',            label: 'Furniture',       group: 'Equipment',     color: '#78A858' },
   { name: 'IfcEquipmentElement',     label: 'Equipment',       group: 'Equipment',     color: '#98A040' },
+  // A group of elements that act as one unit — a station or a cell, or an
+  // abstract block that stands for the equipment of another process step.
+  { name: 'IfcElementAssembly',      label: 'Assembly',        group: 'Equipment',     color: '#B07CC8' },
 
   // ── Generic ───────────────────────────────────────────────────────────────
   { name: 'IfcBuildingElementProxy', label: 'Proxy (Generic)', group: 'Generic',       color: '#888888' },

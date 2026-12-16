@@ -2,6 +2,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { BOTTOM_TIER, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
 import { floorIsOpen } from '../../view/FloorTabs.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
+import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
  * StoryBar — step navigation for the Context DSL demo (ADR-047).
@@ -20,6 +21,7 @@ export function StoryBar() {
   const floorOpen = useUIStore(floorIsOpen)
 
   const isMobile = isNarrowViewport()
+  const toolbar  = useToolbarPresence()
 
   const last     = demo.steps.length - 1
   const stepInfo = demo.steps[demo.step] ?? { title: '', narration: '' }
@@ -39,7 +41,7 @@ export function StoryBar() {
       transform:    'translateX(-50%)',
       // 下端の占有量は EdgeOccupancy ただ 1 箇所が計算する (原則 #26 / ADR-106 D6)。
       // チュートリアルの Inspector も下部の器へ移ったので、StoryBar はその上に乗る。
-      bottom:       `${bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.FLOATING, floorOpen })}px`,
+      bottom:       `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING, floorOpen })}px`,
       width:        'min(620px, calc(100vw - 24px))',
       background:   'rgba(24, 26, 30, 0.96)',
       border:       '1px solid #3a3a3a',

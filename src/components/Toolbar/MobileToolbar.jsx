@@ -1,14 +1,16 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { ToolbarButton } from './ToolbarButton.jsx'
 import { BOTTOM_TIER, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
-import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { TOOLBAR } from '../../view/ToolbarPresence.js'
 
 /**
  * MobileToolbar — React replacement for UIView's native mobile toolbar.
  *
  * Reads button descriptors from the Zustand store (set by AppController via
- * UIViewBridge.setMobileToolbar). Only visible on mobile (<768px), matching
- * UIView's _isMobile() breakpoint.
+ * UIViewBridge.setMobileToolbar). Visible on the narrow layout (<768px), and on
+ * a touch device of any width while the row is an operation's exit — there the
+ * row is the only way to confirm or cancel (`toolbarPresence`, Issue #491).
  *
  * Layout: position:fixed, sits directly on the InfoBar (EdgeOccupancy owns the
  * offset — 原則 #26), height 60px.
@@ -17,15 +19,15 @@ import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 export function MobileToolbar() {
   const toolbar = useUIStore(s => s.toolbar)
   const pushToast = useUIStore(s => s.actions.pushToast)
-  const isMobile = useIsNarrowViewport()
+  const presence = useToolbarPresence()
 
-  if (!isMobile) return null
+  if (presence === TOOLBAR.NONE) return null
 
   return (
     <div data-testid="mobile-toolbar" style={{
       position:            'fixed',
       // InfoBar の直上 — 場はこのツールバーの**上に**開く (ADR-106 D6)。
-      bottom:              `${bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.ABOVE_INFOBAR })}px`,
+      bottom:              `${bottomEdgeOffset({ toolbar: presence, tier: BOTTOM_TIER.ABOVE_INFOBAR })}px`,
       left:                '0',
       right:               '0',
       height:              '60px',

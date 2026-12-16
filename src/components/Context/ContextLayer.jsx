@@ -11,6 +11,7 @@ import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { FLOOR_TAB, FLOOR_TABS } from '../../view/FloorTabs.js'
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
+import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
  * ContextLayer — the floor: where claims are settled, and where the record of
@@ -82,6 +83,9 @@ export function ContextLayer() {
   const conflictDelta = listDelta(prevLiveRefs, liveConflictRefs)
   const clearedNow    = (settledRefs(prevLiveRefs, liveConflictRefs) ?? []).length > 0
 
+  // Hooks run before the guard (React rule) — the toolbar presence is read every render.
+  const toolbar  = useToolbarPresence()
+
   if (!ctx.active) return null
 
   const isMobile = isNarrowViewport()
@@ -103,7 +107,7 @@ export function ContextLayer() {
       // InfoBar は位置も高さも変えず、場はその上に開く (原則 #15 Fixed Slots)。
       left:       '0',
       right:      '0',
-      bottom:     `${bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.FLOOR })}px`,
+      bottom:     `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR })}px`,
       height:     `${floorHeight({ isMobile })}px`,
       background: 'rgba(30, 30, 30, 0.96)',
       borderTop:  '1px solid #3a3a3a',

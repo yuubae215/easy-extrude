@@ -417,11 +417,15 @@ export class LinkNetworkView {
    * instead, which is why negotiating while reading the relation graph is possible
    * at all.
    *
-   * @param {{isMobile: boolean, floorOpen?: boolean}} occupancy
+   * The operation toolbar is a bottom occupant too (Issue #491): it is read as
+   * `toolbar` (`toolbarPresence`), so the panel also steps over the transient
+   * toolbar a touch grab raises on a wide layout.
+   *
+   * @param {{isMobile: boolean, toolbar: string, floorOpen?: boolean}} occupancy
    */
-  setEdgeOffsets({ isMobile, floorOpen = false }) {
+  setEdgeOffsets({ isMobile, toolbar, floorOpen = false }) {
     this._panelEl.style.bottom =
-      `${bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.FLOATING, floorOpen })}px`
+      `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING, floorOpen })}px`
     this._panelEl.style.left   = `${leftEdgeOffset({ isMobile })}px`
   }
 

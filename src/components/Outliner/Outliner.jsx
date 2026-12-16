@@ -10,7 +10,7 @@ import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { ROBOT_ROLE } from '../../domain/robotFrames.js'
 import { BOTTOM_TIER, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
-import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { floorIsOpen } from '../../view/FloorTabs.js'
 import { documentAdopted } from '../../view/DocPresence.js'
 import { SELECTION_KIND } from '../../domain/selection.js'
@@ -526,10 +526,11 @@ export function Outliner() {
   const selectedRelations = selection.kind === SELECTION_KIND.RELATIONS
     ? new Set(selection.members)
     : new Set()
-  const pulseAdd = tourVisible(tour, { contextActive, demoActive, galleryOpen })
-    && tourAnchor(tour) === 'outliner-add'
-
   const isMobile = useIsNarrowViewport()
+  const toolbar  = useToolbarPresence()
+
+  const pulseAdd = tourVisible(tour, { contextActive, demoActive, galleryOpen, narrow: isMobile })
+    && tourAnchor(tour) === 'outliner-add'
   const [draggingId, setDraggingId] = useState(null)
 
   const orderedItems = buildOrderedItems(items)
@@ -547,7 +548,7 @@ export function Outliner() {
       width: 180,
       // 下端は共有資源 (原則 #26 / ADR-106 D6)。場が下部に開いたら**退く** —
       // 覆われるのでも、消されるのでもない (右端で起きた 3 つの回避策の再演を避ける)。
-      bottom: bottomEdgeOffset({ isMobile, tier: BOTTOM_TIER.DOCK, floorOpen }),
+      bottom: bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen }),
       background: '#1c1c1c',
       borderRight: '1px solid #111',
       color: '#e8e8e8',

@@ -279,6 +279,54 @@ Export/Import hidden on mobile; replaced by `_moreMenuBtn` (⋯) dropdown. `_hea
 粗いポインタの広いタブレットは狭くないし、狭くしたデスクトップ窓は粗くない。
 
 
+## An Operation's Exit Row Shows on Touch at Any Width (Issue #491 / #497 — 原則 #14 の後半)
+
+**具体的な規則:**
+
+1. 操作を終わらせる列 (Grab / Rotate の Confirm・Cancel、測定・フレーム配置の Cancel、
+   配置ツールの Done、スケッチの Extrude、押し出しの Confirm・Cancel) は
+   `setMobileToolbar(buttons, EXIT_ROW)` で**出口であることを宣言する**。
+   出方は `toolbarPresence({ narrow, finePointer, exitRow })` ただ 1 つが答える —
+   `TOOLBAR.STANDING` (狭いレイアウトでは常に) / `TOOLBAR.TRANSIENT` (広いレイアウトで、タッチ
+   (精密ポインタなし) かつ出口の列のときだけ) / `TOOLBAR.NONE`。下端の持ち上げ
+   (`bottomEdgeOffset({ toolbar, tier, floorOpen })`) も同じ値を受け取り、段ごとに standing /
+   transient のどちらで避けるかを宣言する — 一時のツールバーを StoryBar・トーストが覆わない。
+   タッチでは指を離しても確定しないので (ADR-023 §6)、キーボードの無い端末ではこの列が唯一の出口。
+2. **入力で出す飾りも幅を問う。** クエストカードの種はマウスのときに撒かれる (`hasFinePointer`) が、
+   置き方は広いレイアウトのもの。狭い窓ではツールバーより上の z に重なり、Confirm のクリックを
+   奪った。`tourVisible` は `narrow` を受け取って隠す (状態は変えない — 窓を広げると戻る)。
+
+### なぜ (実際に起きたこと)
+
+幅だけで出していたので、横向きのスマホ (844×390) とタブレット (1024×768) で長押しメニューから
+Grab を始めると、確定も取消もできなかった (#491)。幅 375px のマウスでは、ツールバーは在るのに
+カードが覆っていた (#497)。
+
+### 機械側の問い所
+
+`src/view/ToolbarPresence.test.js` (8 通りを列挙)、`src/view/TourMath.test.js` (`narrow`)、
+`e2e/operation-exit.spec.js` (狭い窓 + マウスのクリック、広い画面 + タッチのタップ — どちらも Grab が終わる)。
+
+
+## Inline SVG Goes Through `iconMarkup` (Issue #497)
+
+**具体的な規則:** アイコンの SVG を `dangerouslySetInnerHTML` に渡すときは `iconMarkup(html)` の返り値を使う。
+`iconMarkup` は文字列ごとのオブジェクトをページの寿命のあいだ持ち続けるので、入力は**固定の集合** (アイコン) に限る
+(原則 #9 — PR #500 の指摘 3)。実行時に組み立てる HTML (色や id を埋めた SVG、文書の断片) は、モジュールの定数に
+持ち上げるか、持ち主のコンポーネントで `useMemo(() => ({ __html }), [html])` にする。どちらにしても**インラインの
+オブジェクトは書かない**。
+問い所: `src/IconMarkupCensus.test.js` がインラインの `{{ __html` を数え (0)、`iconMarkup(` の引数が
+名前・メンバ参照・`iconFor(…)` のどれかであること (テンプレート文字列や `+` の連結でないこと) を問う。
+インラインの `{{ __html: … }}` は描くたびに新しいオブジェクトになり、React 19 はその**同一性**で
+`innerHTML` を書き直す。自分の押下で再描画するボタン (押下のばね、hover の色) は
+`pointerdown` と `pointerup` のあいだに押された `<svg>` を作り直され、ブラウザは `click` を出さない。
+指のタップでは起きないので、マウスだけの故障に見えた。
+
+### 機械側の問い所
+
+`src/IconMarkupCensus.test.js` — `src/components/` のインラインの `{{ __html` の個数 (期待値 0)。
+
+
 ## Outside-Click Dismissal: One Predicate, and `pointerdown` (ADR-113 D1)
 
 A popup that escapes `overflow:hidden` by rendering `position:fixed` is **not a

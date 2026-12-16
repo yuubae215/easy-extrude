@@ -50,6 +50,11 @@ export default defineConfig({
   webServer: {
     command: 'pnpm dev --port 5173',
     url: BASE,
+    // Locally an already-running `pnpm dev` is reused. One that lived through a
+    // `git stash` / branch switch can serve a half-updated module graph (HMR),
+    // and specs then fail for reasons main does not have (PR #500: two specs
+    // looked broken on main until a fresh server ran them green). Stop your own
+    // dev server before a run whose verdict you will report.
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // Forwarded so `VITE_GRASP_STUB=1 pnpm test:e2e` boots the dev server in the

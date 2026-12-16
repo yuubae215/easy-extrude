@@ -142,6 +142,7 @@ import { HitTestService } from './HitTestService.js'
 import { acceptDoubleTap } from '../view/TapGesture.js'
 import { TOUCH_DOF_ASSIGNMENT } from '../view/CameraGestures.js'
 import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
+import { toolbarPresence } from '../view/ToolbarPresence.js'
 import { isContainer, CONTAINER_EDIT_DEFERRED_REASON } from '../domain/hollowBody.js'
 
 // ── Module-level helpers ──────────────────────────────────────────────────────
@@ -1108,7 +1109,8 @@ export class AppController {
     useUIStore.subscribe((s, prev) => {
       if (s.nPanelVisible !== prev.nPanelVisible) this._updateGizmoOffset()
       if (s.context.active !== prev.context.active ||
-          s.demo.inspectorTab !== prev.demo.inspectorTab) {
+          s.demo.inspectorTab !== prev.demo.inspectorTab ||
+          s.toolbarExit !== prev.toolbarExit) {
         this._updateLinkNetworkEdges()
       }
     })
@@ -2465,6 +2467,9 @@ export class AppController {
       // 広いタブレットで「描かれていないモバイルツールバーの分だけ退く」、狭くした
       // デスクトップ窓で「描かれているのに退かない」が起きていた。
       isMobile:  isNarrowViewport(),
+      // The operation toolbar is read as its presence, not as the width: a touch
+      // grab raises it on a wide layout too (Issue #491).
+      toolbar:   toolbarPresence({ narrow: isNarrowViewport(), finePointer: hasFinePointer(), exitRow: s.toolbarExit }),
       floorOpen: floorIsOpen(s),
     })
   }
