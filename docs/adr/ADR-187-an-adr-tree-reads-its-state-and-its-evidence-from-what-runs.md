@@ -1,6 +1,6 @@
 # 187. ADR の木は state と証拠を、走っているものから読む
 
-- Status: Accepted (2026-12-17 — 当事者が Issue #485 / #486 / #487 の対応を依頼し、移っていない木は「凍結を宣言」、形の警告は「ADR の木では出さない」を選んだ。実装は同じ PR)
+- Status: Accepted (2026-12-17 — 当事者が Issue #485 / #486 / #487 の対応を依頼し、移っていない木は「凍結を宣言」、形の警告は「ADR の木では出さない」を選んだ。実装は同じ PR。採択は当事者のマージをもって確定する — PR #502 で当事者が決めた運用)
 - Date: 2026-12-17
 - Deciders: yuubae215 (Issue #485・#486・#487 の起案、凍結と警告の扱いの選択), Claude (起票・実装)
 - 状態台帳: 行を追加 — `docs/STATE_LEDGER.md` の「ADR の木の最上位の state」(5 状態。状態機械は `docs/STATE_TRANSITIONS.md` §ADR の木の最上位の state) 、「当事者の実利用待ち」(`owner-trial`)、「ADR の木の型」(型 / 凍結)
@@ -75,6 +75,12 @@
   入ることもない。
   `gsn_tool.py review --open docs/gsn/*.gsn` が判断待ちと実利用待ちを木をまたいで 1 つの一覧に出し、
   PR のひな形の「論証木」節にその冒頭を貼る。
+  **判断待ち (`owner-decision`) にも満期を付ける** (lint が求める)。満期は「もう一度知らせる日」の意味。
+  **毎朝の定期ジョブ** (`.github/workflows/gsn-owner-digest.yml`) が一覧を固定の Issue 1 つ (ラベル
+  `gsn-owner-digest`) の本文に書き写す。Issue の書き込み権限 (`issues: write`) を持つのはこの workflow だけで、
+  ci.yml / deploy.yml の権限は変えない。本文の書き換えは通知を出さず、コメントは新しい判断待ちか満期切れが
+  出た朝だけ足す (`scripts/gsn-owner-digest.mjs`) — 通知が来るのは当事者が動く理由ができた日だけ
+  (PR #502 当事者コメント)。GSN を触る PR が無い週も、一覧は当事者に届く。
 - **D4 — `却下:` は任意にする。** 却下した案と理由の正本は ADR 本文。木の決定の goal が必ず持つのは
   `一般形:` (と崩れ) だけ。`review` は `却下:` があれば今までどおり出す。
 - **D5 — 移っていない 79 本は凍結を宣言し、ADR の木では形の警告を出さない。**
@@ -94,6 +100,7 @@ flowchart LR
   Trial --> D3["review --open → PR の論証木の節<br/>満期切れは知らせるだけ (G10)"]
   Decision["owner-decision"] --> Open
   Decision --> D3
+  D3 --> Issue["毎朝の固定 Issue<br/>(本文を書き換え・変化の日だけコメント)"]
 ```
 
 ## Consequences — Evidence と tradeoff
@@ -101,6 +108,7 @@ flowchart LR
 - 70 本の木の最上位の state を導いた値へ書き換えた (Accepted で閉じている木は `Approved`、残しや判断待ちの
   ある木は `ToBeDeveloped`)。23 本から Status の写しのラベルを外した。
 - lint の警告は 87 件 → 0 件。消えた 1 件は凍結した木の context が退役したファイル (`SelectPulse.js`) を指していたもの。
+- 判断待ち 5 件 (ADR-182〜186) に満期 2027-01-31 を付けた。
 - 事業木の 3 goal (環境の再現・LINK NETWORK の読みやすさ・載っている物が壊れない) に `owner-trial` と
   満期 2027-01-31 を付けた。満期を過ぎると `review --open` の先頭と `check-gsn-debt` の印字が知らせる (gate は落とさない) —
   当事者に聞いて結果を書くか、理由を書いて延ばす。

@@ -76,6 +76,8 @@ ADR を新規に起こすときは、**同じ PR で `docs/gsn/<adr-slug>.gsn` �
 ## Status ライフサイクル
 `Proposed → Accepted → (Superseded by ADR-NNNN | Deprecated)`
 新規作成時の既定は **Proposed**。ユーザが採択を明言したら Accepted。
+**実装者は PR で Accepted と書いてよい。当事者のマージをもって採択とする** (PR #502 で当事者が決めた運用 —
+Proposed に戻してマージ後に書き換える手間と、その書き忘れによるずれを作らない)。
 
 ## `Retires:` — この ADR が殺すもの(ADR-125。**ADR-125 以降は必須**)
 

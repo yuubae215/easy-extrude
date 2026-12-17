@@ -198,6 +198,10 @@ artifacts
                 summary "台座の大きさは言わず 1 点として読み、台座は相手になれないことを受け入れる (S3 の俯瞰 Q1・Q3、当事者 2026-12-13)"
                 labels owner-decision
 
+                    context ARobotBaseHasNoSizeAskAgain
+                    uuid 924dbad7-ce98-4364-bd8e-9a277231e623
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+
                     solution ARobotBaseHasNoSizeIsRecorded
                     uuid 7892649a-18b6-4787-950e-42837ae0ca09
                     summary "ADR-184 の Deciders 欄が当事者の返事を記録し、D2・D3 が受け入れた側を書く"

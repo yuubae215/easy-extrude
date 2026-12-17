@@ -55,6 +55,9 @@ STATUS_LABELS = {"proposed", "draft", "accepted", "implemented", "partially-impl
 # ADR-187: waiting for the owner to use the thing for real. The wait leaves no trace in
 # the repo, so its expiry is a date (`満期=DATE:YYYY-MM-DD`, evaluated by check-gsn-debt).
 OWNER_TRIAL = "owner-trial"
+# Both waits carry a date (ADR-187 D3). The date never fails the gate; it is the day the
+# owner is told again (the daily digest issue, `review --open`).
+OWNER_WAITS = ("owner-decision", OWNER_TRIAL)
 EXPIRY_DATE_RE = re.compile(r"満期=DATE:\d{4}-\d{2}-\d{2}")
 URL_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://")
 UUID_RE = re.compile(
@@ -314,14 +317,17 @@ def lint(m, path=None):
         for label in n.labels:
             if label in SUPPORT_LABELS and n.ntype != "goal":
                 m.errors.append(f"{where}: support label '{label}' is only meaningful on a goal")
-        if OWNER_TRIAL in n.labels:
+        for wait in OWNER_WAITS:
+            if wait not in n.labels:
+                continue
             if n.ntype != "goal":
-                m.errors.append(f"{where}: '{OWNER_TRIAL}' is only meaningful on a goal")
+                m.errors.append(f"{where}: '{wait}' is only meaningful on a goal")
             elif not any(c.ntype in ("assumption", "context") and EXPIRY_DATE_RE.search(c.summary)
                          for c in n.children):
                 m.errors.append(
-                    f"{where}: '{OWNER_TRIAL}' needs a child assumption or context saying what the owner "
-                    "will try and when it is due ('満期=DATE:YYYY-MM-DD') — a wait without a date is never asked again"
+                    f"{where}: '{wait}' needs a child assumption or context saying what the owner "
+                    "is to decide or try and when to ask again ('満期=DATE:YYYY-MM-DD') — "
+                    "a wait without a date is never asked again"
                 )
 
         check_artifacts(m, n, root)
@@ -663,36 +669,62 @@ def _expiry_of(n):
     return None
 
 
-def cmd_review_open(files, output):
+def owner_waits(files, today=None):
+    """Every goal waiting on the owner, across trees, as plain records (ADR-187 D3)."""
+    today = today or date.today().isoformat()
+    items = []
+    for path in files:
+        m = parse(path)
+        for n in m.nodes:
+            if n.ntype != "goal":
+                continue
+            for wait in OWNER_WAITS:
+                if wait in n.labels:
+                    due = _expiry_of(n)
+                    items.append({
+                        "kind": wait, "file": os.path.basename(path), "ident": n.ident,
+                        "summary": n.summary, "due": due, "overdue": bool(due) and due <= today,
+                    })
+    items.sort(key=lambda i: (i["due"] or "9999", i["file"], i["ident"]))
+    return items
+
+
+def render_owner_waits(items):
+    """The digest the owner reads — the one renderer for `review --open` and the daily issue."""
+    decisions = [i for i in items if i["kind"] == "owner-decision"]
+    trials = [i for i in items if i["kind"] == OWNER_TRIAL]
+    overdue = [i for i in items if i["overdue"]]
+    out = [f"# 当事者を待っている枝 — 判断 {len(decisions)} 件 · 実利用 {len(trials)} 件"
+           + (f" (うち満期切れ {len(overdue)} 件)" if overdue else ""), ""]
+
+    def line(i):
+        # A date never fails the gate (the same commit would turn red tomorrow and stop an
+        # unrelated PR), so this list is where an overdue wait is told.
+        mark = "⚠ 満期切れ" if i["overdue"] else "満期"
+        return f"- {mark} {i['due'] or '未記入'} — {i['summary']} — `{i['file']}` ({i['ident']})"
+
+    out.append("## 判断待ち (owner-decision) — 残しにするか受け入れるかを決める")
+    out += [line(i) for i in decisions] or ["- なし"]
+    out += ["", "## 実利用待ち (owner-trial) — 使ってみて、結果を木に書く"]
+    out += [line(i) for i in trials] or ["- なし"]
+    return "\n".join(out) + "\n"
+
+
+def cmd_review_open(files, output, as_json=False, today=None):
     """Every goal waiting on the owner, across trees (ADR-187 D3).
 
     The two waits are what only the owner can close: a decision (owner-decision) and a
     trial in real use (owner-trial). Read in one list so they reach the owner instead of
     staying in trees nobody but Claude and CI opens.
     """
-    decisions, trials = [], []
-    for path in files:
-        m = parse(path)
-        for n in m.nodes:
-            if n.ntype != "goal":
-                continue
-            if "owner-decision" in n.labels:
-                decisions.append((path, n))
-            if OWNER_TRIAL in n.labels:
-                trials.append((path, n))
-    out = [f"# 当事者を待っている枝 — 判断 {len(decisions)} 件 · 実利用 {len(trials)} 件", ""]
-    out.append("## 判断待ち (owner-decision) — 残しにするか受け入れるかを決める")
-    out += [f"- {n.summary} — `{os.path.basename(p)}` ({n.ident})" for p, n in decisions] or ["- なし"]
-    # Overdue waits come first: a date never fails the gate (the same commit would turn red
-    # tomorrow and stop an unrelated PR), so this list is where an overdue wait is told.
-    today = date.today().isoformat()
-    trials.sort(key=lambda pn: _expiry_of(pn[1]) or "9999")
-    overdue = [(p, n) for p, n in trials if (_expiry_of(n) or "9999") <= today]
-    out[0] += f" (うち満期切れ {len(overdue)} 件)" if overdue else ""
-    out += ["", "## 実利用待ち (owner-trial) — 使ってみて、結果を木に書く"]
-    out += [f"- {'⚠ 満期切れ' if (p, n) in overdue else '満期'} {_expiry_of(n) or '未記入'} — {n.summary} — "
-            f"`{os.path.basename(p)}` ({n.ident})" for p, n in trials] or ["- なし"]
-    text = "\n".join(out) + "\n"
+    today = today or date.today().isoformat()
+    items = owner_waits(files, today)
+    if as_json:
+        import json
+        text = json.dumps({"today": today, "markdown": render_owner_waits(items), "items": items},
+                          ensure_ascii=False, indent=2) + "\n"
+    else:
+        text = render_owner_waits(items)
     if output:
         with open(output, "w", encoding="utf-8") as f:
             f.write(text)
@@ -704,7 +736,7 @@ def cmd_review_open(files, output):
 def cmd_review(args):
     """Render a schema-adr tree in the fixed reading order for the owner."""
     if args.open:
-        return cmd_review_open(args.files, args.output)
+        return cmd_review_open(args.files, args.output, args.json, args.today)
     if len(args.files) != 1:
         print("review takes one tree (or --open with any number of trees)", file=sys.stderr)
         return 1
@@ -1203,6 +1235,19 @@ labels frozen
         {"clean": True, "absent": ["fans out"]},
     ),
     (
+        "owner-decision needs a dated ask-again too (ADR-187 D3)",
+        _SCHEMA_CLEAN.replace("labels def-001, from-D1", "labels from-D1, owner-decision")
+        .replace('                    summary "ledger"\n', '                    summary "ledger"\n'
+                 '                    context Ask\n                    uuid x\n'
+                 '                    summary "決める 満期=DATE:2027-01-31"\n'),
+        {"errors": ["DEF-001 is open in the ledger"], "absent": ["'owner-decision' needs a child"]},
+    ),
+    (
+        "owner-decision without a date is an error",
+        _SCHEMA_CLEAN.replace("labels def-001, from-D1", "labels from-D1, owner-decision"),
+        {"errors": ["(goal Tr): 'owner-decision' needs a child"]},
+    ),
+    (
         "frozen and schema-adr exclude each other",
         _SCHEMA_CLEAN.replace("labels schema-adr, term-q", "labels schema-adr, frozen, term-q"),
         {"errors": ["'frozen' and 'schema-adr' exclude each other"]},
@@ -1317,6 +1362,9 @@ def main():
     pr.add_argument("files", nargs="+")
     pr.add_argument("--open", action="store_true",
                     help="list owner-decision / owner-trial goals across all given trees")
+    pr.add_argument("--json", action="store_true",
+                    help="with --open: emit {markdown, items} for the daily digest (scripts/gsn-owner-digest.mjs)")
+    pr.add_argument("--today", help="with --open: YYYY-MM-DD to judge overdue against (default: today)")
     pr.add_argument("-o", "--output", help="write to a markdown file instead of stdout")
     pr.set_defaults(func=cmd_review)
 

@@ -201,6 +201,10 @@ artifacts
                 summary "S1 ではスナップの証拠を語と並びにだけ置き、出どころを S4 まで待った (S1 の俯瞰 Q1、当事者 2026-12-13)。ADR-185 で繋がった"
                 labels owner-decision
 
+                    context SnapEvidenceWaitedForItsSourceAskAgain
+                    uuid bd152b6a-989a-438e-9674-4bb1783f1157
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+
                     solution SnapEvidenceWaitedForItsSourceIsRecorded
                     uuid 188bb0df-87e0-4078-9b32-f968e610d028
                     summary "ADR-182 の Deciders 欄と D6 の追記、ADR-185 の Retires 欄 (DEF-092)"

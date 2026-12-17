@@ -905,6 +905,14 @@ for (const { tree, n } of trials) {
     overdue.push(`${tree}:${n.line} ${n.ident} (満期 ${dates[0].what}) — 「${n.summary.slice(0, 60)}…」`)
   }
 }
+// 判断待ちの満期も同じく「もう一度知らせる日」 (lint が 1 つ在ることを問う)。数えるのは実利用待ちだけ。
+for (const tree of trees) {
+  for (const n of readGsn(join(GSN_DIR, tree))) {
+    if (n.kind !== 'goal' || !n.labels.includes('owner-decision')) continue
+    const due = n.children.map(c => evaluateDate(c.summary)).find(Boolean)
+    if (due?.due) overdue.push(`${tree}:${n.line} ${n.ident} (判断待ち・満期 ${due.what}) — 「${n.summary.slice(0, 60)}…」`)
+  }
+}
 
 // ── 出力 ─────────────────────────────────────────────────────────────────────
 
@@ -913,7 +921,7 @@ if (FIX_STATE) console.error(`check-gsn-debt --fix-state: ${stateFixed} 本の�
 if (overdue.length > 0) {
   // 知らせるだけ — gate は落とさない (G10 の注記)。
   console.error(
-    `check-gsn-debt: 満期を過ぎた実利用待ち ${overdue.length} 個 (gate は落とさない — 当事者に聞く)\n` +
+    `check-gsn-debt: 満期を過ぎた当事者の待ち ${overdue.length} 個 (gate は落とさない — 当事者に聞く)\n` +
     overdue.map(d => `  · ${d}`).join('\n') + '\n' +
     '  成り立ったなら結果を solution に書いて owner-trial を外す。成り立たなければ goal を Disapproved に。\n' +
     '  まだ試せていないなら、理由を書いて満期を延ばす。\n')

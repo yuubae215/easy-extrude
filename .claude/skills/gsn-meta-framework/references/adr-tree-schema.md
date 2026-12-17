@@ -88,6 +88,7 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
 - **context** は前提となる事実と範囲だけ。当事者の発言は ADR 本文に置く。
 - **assumption** は反証されうる仮説と、反証の形。
 - **`owner-decision`** ラベル: 当事者の判断を待っている goal。`gsn_tool.py review` が冒頭に集める。
+  子の assumption か context に `満期=DATE:YYYY-MM-DD` (もう一度知らせる日) を書く (無ければ lint のエラー — ADR-187 D3)。
 - **`owner-trial`** ラベル: 当事者の実利用を待っている goal (ADR-187 D3)。子の assumption か context に
   何を試すかと `満期=DATE:YYYY-MM-DD` を書く (無ければ lint のエラー)。個数は G10 の ratchet。満期を過ぎても
   gate は落とさず、`review --open` の先頭 (⚠ 満期切れ) と `check-gsn-debt` の印字で知らせる (日付で落とすと同じ commit が
@@ -108,7 +109,9 @@ Markdown を出す。当事者が読むのはこれで、`.gsn` は機械と差�
 
 当事者を待っている枝を木をまたいで 1 つの一覧にするのは
 `python3 .claude/skills/gsn-meta-framework/scripts/gsn_tool.py review --open docs/gsn/*.gsn`
-(判断待ち → 実利用待ち (満期の近い順))。PR のひな形の「論証木」節にこの冒頭を貼る (ADR-187 D3)。
+(判断待ち → 実利用待ち、それぞれ満期の近い順)。PR のひな形の「論証木」節にこの冒頭を貼る (ADR-187 D3)。
+同じ一覧を毎朝の `gsn-owner-digest` workflow が固定の Issue (ラベル `gsn-owner-digest`) に書き写す — 本文は毎朝
+書き換え、コメントは新しい判断待ちか満期切れが出た朝だけ。
 
 手本: `docs/gsn/adr-172-a-response-says-each-fact-in-one-vocabulary.gsn` (平置き)、
 `docs/gsn/adr-157-interference-is-asked-per-motion-phase.gsn` (論理と計算機)、

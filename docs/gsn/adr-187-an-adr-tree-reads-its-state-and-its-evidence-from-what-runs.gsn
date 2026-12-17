@@ -83,7 +83,7 @@ artifacts
 
                 goal D3Decision
                 uuid 16357c2b-8720-4eea-9b95-6b79cf788930
-                summary "当事者を待つ枝は owner-trial と満期=DATE で宣言し、review --open と PR の節で届く"
+                summary "当事者を待つ枝は満期=DATE を持ち、review --open・PR の節・毎朝の固定 Issue で届く"
                 labels decision-D3, not-homomorphic
 
                     context D3Form
@@ -95,6 +95,8 @@ artifacts
                     summary "DATE が gate の満期に入らないことと due・壊れを gsn-summary.test.mjs が、満期の無い owner-trial を lint が、個数を G10 が問う"
                     artifacts
                     - "scripts/gsn-summary.test.mjs"
+                    - "scripts/gsn-owner-digest.test.mjs"
+                    - ".github/workflows/gsn-owner-digest.yml"
                     - ".github/pull_request_template.md"
 
                 goal D4Decision
