@@ -103,7 +103,7 @@ test.describe('IFC quick picks (ADR-186)', () => {
     const nameField = page.locator('input[value="Cube"]').first()
     await nameField.fill('制御盤 A')
     await nameField.press('Enter')
-    await expect(chips.getByRole('button').first()).toHaveText(/Control Panel\?/)
+    await expect(chips.getByRole('button').first()).toHaveText(/From name: Control Panel/)
 
     await chips.getByRole('button').first().tap()
     await expect(page.getByText('Control Panel', { exact: true }).first()).toBeVisible()

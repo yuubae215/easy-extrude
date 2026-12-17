@@ -38,8 +38,10 @@
   (`IfcElectricDistributionBoard`)、Controller (PLC)、Actuator、Transport、Assembly、Table / Shelf
   (`IfcFurniture`)。`IfcEquipmentElement` は消さずに Legacy へ — 保存済みのシーンのバッジを保つ。
 - **D3 — 名前の語からクラスを 1 つ勧める。** `IFC_NAME_WORDS` (`src/domain/IFCNameWords.js` — 入力の語彙
-  なので UI 言語の census には理由つきで宣言) の最初に当たった行。**自動では付けない**: 勧めは下の
-  チップの先頭に「?」付きで出し、人が押したときだけ付く。
+  なので UI 言語の census には理由つきで宣言) の最初に当たった行。ラテン文字の語は**単語として**だけ当たり (`cell` は parcel に当たらない)、
+  日本語の語は区切りが無いので部分一致。**自動では付けない**: 勧めは下のチップの先頭に
+  「From name: …」と**見える言葉**で出し (タッチに hover は無い — 原則 #13)、人が押したときだけ付く。
+  (改訂 2026-12-17 — PR #501 レビュー 2・3: 初版は末尾の「?」と hover の説明、語は部分一致だった)
 - **D4 — 1 タップのチップ。** IFC 欄の下に最大 4 つ: 名前の勧め → 最近使ったもの → 日常の 3 つ
   (`IFC_EVERYDAY` = 柵・センサー・制御盤)。今付いているクラスは出さない。並べ方は純粋関数
   `ifcQuickPicks()` ただ 1 つ。
@@ -49,15 +51,15 @@
 ## Consequences
 
 - ピッカーを開くと柵・センサー・制御盤が先頭に見え、柱や階段は「▸ Structural」の中。
-- 名前が「安全柵 北」なら、チップの先頭が「Fence / Guard?」になる。名前に語が無ければ日常の 3 つ。
+- 名前が「安全柵 北」なら、チップの先頭が「From name: Fence / Guard」になる。名前に語が無ければ日常の 3 つ。
 - 語の追加は `IFC_NAME_WORDS` に行を足すだけ (長い・特定的な語を先に)。
 
 ## 正直な限界
 
 - PredefinedType (FENCE / MOTORCONTROLCENTRE など) は持たない — 分類はクラス名だけ (ADR-025 のまま)。
 - 「最近使った」はタブを閉じると消える。残したくなったら別の決定 (端末ごとの保存先を選ぶこと) になる。
-- 語は部分一致なので、「turntable」は Table / Shelf を勧める。勧めは押すまで付かないので、誤りの費用は
-  チップ 1 つ分に留まる。
+- 日本語の語は部分一致なので、語を含む別の語にも当たる (「棚卸し」は Table / Shelf を勧める)。勧めは
+  押すまで付かないので、誤りの費用はチップ 1 つ分に留まる。
 
 ## 検証
 
@@ -66,5 +68,5 @@ goal ごとの支えの正本は論証木 `docs/gsn/adr-186-ifc-classes-for-the-
 - `src/domain/IFCClassRegistry.test.js` — 群の宣言と個数 (空の群が 0)、ラインが先頭で建築が畳まれる、
   名前の語の決定、チップの並びと上限、最近使ったものの更新。
 - `e2e/npanel-picker.spec.js` — スマホでチップが日常の 3 つ、名前を「制御盤 A」にすると先頭が
-  「Control Panel?」、押すと付いてチップから消える。ピッカーはラインから開き、Structural は畳まれ、
+  「From name: Control Panel」、押すと付いてチップから消える。ピッカーはラインから開き、Structural は畳まれ、
   検索は畳んだ群の中まで届く。

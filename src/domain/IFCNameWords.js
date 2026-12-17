@@ -8,14 +8,15 @@
 /**
  * Field words → class (ADR-186). DECIDES, it does not rank: a word in an
  * object's name either names a class here or it does not (verb boundary
- * ADR-056/077 — no similarity, no corpus). Matching is on the lower-cased name;
+ * ADR-056/077 — no similarity, no corpus). Matching is on the lower-cased name —
+ * a Latin word as a whole word only, a Japanese word anywhere;
  * the first row whose word appears wins, so longer / more specific words come
  * first. A new word is a new row.
  * @type {ReadonlyArray<readonly [string, string]>}
  */
 export const IFC_NAME_WORDS = Object.freeze([
   ['plc盤', 'IfcElectricDistributionBoard'], ['制御盤', 'IfcElectricDistributionBoard'], ['操作盤', 'IfcElectricDistributionBoard'],
-  ['control panel', 'IfcElectricDistributionBoard'], ['cabinet', 'IfcElectricDistributionBoard'],
+  ['control panel', 'IfcElectricDistributionBoard'], ['control cabinet', 'IfcElectricDistributionBoard'],
   ['plc', 'IfcController'], ['controller', 'IfcController'], ['コントローラ', 'IfcController'],
   ['安全柵', 'IfcRailing'], ['柵', 'IfcRailing'], ['フェンス', 'IfcRailing'], ['fence', 'IfcRailing'],
   ['guard', 'IfcRailing'], ['ガード', 'IfcRailing'],

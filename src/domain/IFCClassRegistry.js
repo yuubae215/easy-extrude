@@ -138,9 +138,20 @@ for (const [word, cls] of IFC_NAME_WORDS) {
 export function ifcClassFromName(name) {
   if (!name) return null
   const lc = String(name).toLowerCase()
-  for (const [word, cls] of IFC_NAME_WORDS) if (lc.includes(word)) return cls
+  for (const m of WORD_MATCHERS) if (m.re ? m.re.test(lc) : lc.includes(m.word)) return m.cls
   return null
 }
+
+// A Latin word matches only as a whole word ("cell" is not in "parcel",
+// "guard" is not in "safeguard"); a word in Japanese has no spaces to bound it,
+// so it matches anywhere (PR #501 review 3). The table decides; it does not guess.
+const LATIN = /^[a-z0-9 ]+$/
+/** @type {{ word: string, re: RegExp|null, cls: string }[]} */
+const WORD_MATCHERS = IFC_NAME_WORDS.map(([word, cls]) => ({
+  word,
+  re: LATIN.test(word) ? new RegExp(`(^|[^a-z0-9])${word}([^a-z0-9]|$)`) : null,
+  cls,
+}))
 
 /** The classes the person named as their everyday ones (2026-12-16) — the chips' floor. */
 export const IFC_EVERYDAY = Object.freeze(['IfcRailing', 'IfcSensor', 'IfcElectricDistributionBoard'])

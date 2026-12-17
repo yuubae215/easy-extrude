@@ -166,7 +166,7 @@ function IfcClassSection({ ifcClass, objectName, onIfcClassChange }) {
               <button
                 key={name}
                 type="button"
-                title={suggested ? `${name} — suggested by the object's name` : name}
+                title={name}
                 onClick={() => choose(name)}
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: '4px',
@@ -178,7 +178,7 @@ function IfcClassSection({ ifcClass, objectName, onIfcClassChange }) {
                 }}
               >
                 <span style={{ width: '7px', height: '7px', borderRadius: '2px', background: e.color, display: 'inline-block' }} />
-                {suggested ? `${e.label}?` : e.label}
+                {suggested ? `From name: ${e.label}` : e.label}
               </button>
             )
           })}

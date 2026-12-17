@@ -45,6 +45,14 @@ test('the name decides a class from the word table, or says nothing', () => {
   assert.equal(ifcClassFromName('PLC盤'), 'IfcElectricDistributionBoard')
   assert.equal(ifcClassFromName('PLC'), 'IfcController')
   assert.equal(ifcClassFromName('Cube'), null)
+  // A Latin word is a whole word (PR #501 review 3); a Japanese word matches inside.
+  assert.equal(ifcClassFromName('parcel box'), null)
+  assert.equal(ifcClassFromName('safeguard plate'), null)
+  assert.equal(ifcClassFromName('turntable'), null)
+  assert.equal(ifcClassFromName('tool cabinet'), null)
+  assert.equal(ifcClassFromName('Cell 2'), 'IfcElementAssembly')
+  assert.equal(ifcClassFromName('guard-3'), 'IfcRailing')
+  assert.equal(ifcClassFromName('北側安全柵'), 'IfcRailing')
   assert.equal(ifcClassFromName(''), null)
   for (const [word, cls] of IFC_NAME_WORDS) {
     assert.equal(word, word.toLowerCase(), `word "${word}" must be lower-case (the name is lower-cased)`)
