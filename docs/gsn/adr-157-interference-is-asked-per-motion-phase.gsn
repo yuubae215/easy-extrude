@@ -3,7 +3,7 @@ GOALS adr157_interference_is_asked_per_motion_phase
 goal NoCandidateThatHitsInAPhaseIsReturnedAsGraspable
 uuid 5fdb96e9-d994-47ee-8d3c-c8c9829c0250
 summary "ADR-157 は q を上げる: 動作のどこかの相で当たる候補を「取れる」と返さず、判定しない相はそう言う"
-state Approved
+state ToBeDeveloped
 labels schema-adr, computational, estimate-predates-schema, adr-157, term-q, change-judgement-correctness
 artifacts
 - "docs/adr/ADR-157-interference-is-asked-per-motion-phase.md"

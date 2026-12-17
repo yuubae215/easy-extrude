@@ -41,7 +41,7 @@ summary "..."
 
 ## Optional properties
 
-- `state Approved` — one of `Approved`, `Disapproved`, `UnderReview`, `ToBeReviewed`, `ToBeDeveloped`. Use `ToBeDeveloped` for goals still resting on assumptions. `state` tracks **freshness of evidence**, not whether support exists at all — see the support labels below.
+- `state Approved` — one of `Approved`, `Disapproved`, `UnderReview`, `ToBeReviewed`, `ToBeDeveloped`. Use `ToBeDeveloped` for goals still resting on assumptions. `state` tracks **freshness of evidence**, not whether support exists at all — see the support labels below. **Exception — the top goal of an ADR tree (`docs/gsn/adr-*.gsn`):** its `state` is not written by hand but derived from the ADR's Status and the count of open branches, and `pnpm test:gsn-debt` G8 checks it (ADR-187 D1; table in `references/adr-tree-schema.md` rule 11).
 - `artifacts` — a list of supporting document paths/URLs, each on a `- "…"` line. Paths are resolved **relative to the repo root** and must exist; the linter errors on a dangling path under a `solution` (a solution asserts the evidence is there) and warns under other node types (a context may cite a document still to be written).
 - `labels safety-critical, automotive` — classification tags. Two values are **reserved and linted** — see below.
 - `groups module-A, phase-1` — grouping.

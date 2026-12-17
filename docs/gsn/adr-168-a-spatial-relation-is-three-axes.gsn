@@ -3,8 +3,8 @@ GOALS adr168_a_spatial_relation_is_three_axes
 goal RelationsAreSaidOneFactPerWord
 uuid 98a6717e-8bd7-4643-8b31-e80f80106416
 summary "2 つ (または 3 つ) の物の関係を、向き・接触・可動性のどれについても 1 語 1 事実で言え、言ったこと (宣言) と在ること (state) の一致が画面で読める。前後左右は誰から見ての話かが語の一部になる"
-state ToBeDeveloped
-labels adr-168, principle-33, term-l-hidden, change-declaration
+state Approved
+labels adr-168, principle-33, term-l-hidden, change-declaration, frozen
 artifacts
 - "docs/adr/ADR-168-a-spatial-relation-is-three-axes-and-three-slots.md"
 

@@ -3,8 +3,8 @@ GOALS adr167_link_network_is_a_top_down_tree
 goal TheTfTreeIsSeenBranchingTopDown
 uuid ba3880a9-356c-42a1-927e-8253ac73f275
 summary "LINK NETWORK パネルで、TF ツリーの親子が上から下への枝分かれとして見える。ラベルは兄弟の数で縮まず (ADR-095 G1)、深さは辺を辿らずに分かる (G2)"
-state ToBeReviewed
-labels adr-167, adr-095, link-network, term-p-operate, change-presentation
+state Approved
+labels adr-167, adr-095, link-network, term-p-operate, change-presentation, frozen
 artifacts
 - "docs/adr/ADR-167-link-network-is-a-top-down-tree-that-scrolls.md"
 

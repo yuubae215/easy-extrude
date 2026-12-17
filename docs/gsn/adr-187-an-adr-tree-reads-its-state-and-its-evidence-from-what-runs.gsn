@@ -1,0 +1,170 @@
+GOALS adr187_an_adr_tree_reads_its_state_and_its_evidence_from_what_runs
+
+goal TreesReadTheirStateFromWhatRuns
+uuid 7fac1de9-1457-4b37-abb0-73eacfc1d8a1
+summary "ADR-187 は ROI の成立を支える: 木の state と証拠と当事者への待ちを、ADR の Status・CI・満期から読める"
+state Approved
+labels schema-adr, adr-187, term-roi, change-governance
+artifacts
+- "docs/adr/ADR-187-an-adr-tree-reads-its-state-and-its-evidence-from-what-runs.md"
+
+    context NowStatesAreHandWrittenAndStale
+    uuid 9bf60553-fe11-4173-b02f-cbf4b4b852ee
+    summary "現状: Accepted の ADR 80 本のうち木も Approved は 21 本。刻印は 538 件中 11 件。lint の警告 87 件。実利用待ち 3 goal に満期が無い (2026-12-17、Issue #485〜#487)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid ad8fbe23-e13a-402a-81b2-2104ea590431
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid ea094e83-102f-4e7b-91ab-06d9b4c22936
+        summary "結論まで安く速く着く: 既存の Status の読みと満期の文法と lint に足し、新しい台帳を作らない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 860608ee-438a-4460-8a2d-dffd6a6a1591
+            summary "段ごとに論じる"
+
+                goal StageA
+                uuid f05ecaa7-4f38-4c18-aa79-7ad754b0de25
+                summary "段 a で、91 本の state が導出と一致し、警告 0 件・テストの証拠がすべて CI の範囲内と分かる"
+                labels stage-a
+
+                    context CostStageA
+                    uuid a1f40755-49e1-4ca0-b53b-b3d5c1ab5b08
+                    summary "工数: 見積 1 PR (検査 2 本・木の一括書き換え・ADR・文書) / 実績 2026-12-17 の 1 PR"
+
+                    solution EvidenceStageA
+                    uuid c36f31b8-2216-4f97-b8ac-14198786f79b
+                    summary "pnpm test:gsn (selftest 25 件・lint 0 警告) と pnpm test:gsn-debt (gsn-tree.test.mjs と G7〜G10) が緑"
+                    artifacts
+                    - "scripts/gsn-tree.test.mjs"
+                    - "scripts/check-gsn-debt.mjs"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 108d2e44-1527-4b67-8bb6-a0c00d04040a
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid dcb0d83f-5602-47e1-a60d-ce7e4003c368
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 5ce4ac4e-2f8b-4759-b1d1-731f1d7848e0
+                summary "最上位の state は ADR の Status と未決の枝の数から導き、書いた値と照合する"
+                labels decision-D1
+
+                    context D1Form
+                    uuid a1f841ef-57be-4957-925a-6081285adfef
+                    summary "一般形: 導出属性は保存せず計算し、保存した写しは正本と照合する"
+
+                    solution D1Evidence
+                    uuid f9065cc6-d1f3-4daa-94b8-e50b5576bcbc
+                    summary "導き方の表と throw を gsn-tree.test.mjs が、91 本の照合を G8 が、Status の写しのラベルを lint が問う"
+                    artifacts
+                    - "scripts/gsn-tree.test.mjs"
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+                goal D2Decision
+                uuid 0d41bf30-4e24-404f-aa67-e9eacdd69ad8
+                summary "証拠のテストは CI が走らせる範囲に入っており、範囲の表は CI の実物と一致する"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 97f52249-ac27-4794-896c-94b8a48421f3
+                    summary "一般形: 継続的検証 — 鮮度は毎回の実行が持ち、手で刻まない"
+
+                    solution D2Evidence
+                    uuid 7b28f808-1dea-44a6-90be-54c777492185
+                    summary "範囲の判定と表と ci.yml・package.json の照合を gsn-tree.test.mjs が、全 solution を G9 が問う"
+                    artifacts
+                    - "scripts/gsn-tree.test.mjs"
+
+                goal D3Decision
+                uuid 16357c2b-8720-4eea-9b95-6b79cf788930
+                summary "当事者を待つ枝は満期=DATE を持ち、review --open・PR の節・毎朝の固定 Issue で届く"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 149fca6b-0d8b-4174-bc37-502a87973eb0
+                    summary "一般形: 義務は起きる事象の側に書く (原則 #32)。崩れ: 実利用は repo に事象を残さないので日付で待つ"
+
+                    solution D3Evidence
+                    uuid 58831e86-fc6b-48e6-800d-b45d42923386
+                    summary "DATE が gate の満期に入らないことと due・壊れを gsn-summary.test.mjs が、満期の無い owner-trial を lint が、個数を G10 が問う"
+                    artifacts
+                    - "scripts/gsn-summary.test.mjs"
+                    - "scripts/gsn-owner-digest.test.mjs"
+                    - ".github/workflows/gsn-owner-digest.yml"
+                    - ".github/pull_request_template.md"
+
+                goal D4Decision
+                uuid 434e25d4-5378-4730-9bc3-621b238a3db8
+                summary "決定の goal に却下は要らず、一般形と崩れだけを必ず持つ"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 1ee2d64a-6c76-466e-9db0-60bdadcef95e
+                    summary "一般形: 1 つの事実に 1 つの正本 — 却下した案は ADR 本文が持つ"
+
+                    solution D4Evidence
+                    uuid 137a4504-9dcf-47ae-870e-f367a42fc353
+                    summary "却下の無い型の木が clean であることを gsn_tool.py selftest が問う。この木自身も却下を持たない"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+                goal D5Decision
+                uuid bedc74fd-68e2-42a4-a26a-cbf88b21fad3
+                summary "移っていない木は凍結を宣言し、ADR の木では形の警告を出さない"
+                labels decision-D5, not-homomorphic
+
+                    context D5Form
+                    uuid 74f4c979-424a-442b-bd3d-1a1571d571a0
+                    summary "一般形: 移行は ratchet で 0 へ縮める。崩れ: 凍結した木は移さずに残り、触ったら移すことは強制しない"
+
+                    solution D5Evidence
+                    uuid 4bba01d1-d93d-43fb-a70d-04795a6288a5
+                    summary "凍結した木の形の警告の消え方と frozen と schema-adr の排他を selftest が、型も凍結も無い木 0 本と凍結の本数を G7 が問う"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+                    - "scripts/check-gsn-debt.mjs"
+
+        goal TheTradeoffsAreNamed
+        uuid 0be20e63-3ec0-483c-a8dc-2c9d789c0dff
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 25dc0f95-65cb-47df-9c85-1930c42debb2
+            summary "残しと崩れごとに論じる"
+
+                goal TrialsWaitOnADate
+                uuid 66acc17a-530a-4f3b-9fac-6984b3437da7
+                summary "実利用待ちは repo の事象ではなく日付で待つ"
+                labels from-D3, accepted-break
+
+                    assumption TrialsWaitOnADateReopens
+                    uuid d0ca058d-1976-45f2-9907-d17bb1c31bc5
+                    summary "反証されうる仮説: 当事者の実利用は repo に跡を残さない。docs/dogfooding/ に試した記録を書く形が出来たら PATH / GREP の満期へ移す"
+
+                    solution TrialsWaitOnADateIsRecorded
+                    uuid bb0265ef-afb8-4601-986b-4942d5c0d93a
+                    summary "ADR-187 の Consequences が崩れとして書く"
+                    artifacts
+                    - "docs/adr/ADR-187-an-adr-tree-reads-its-state-and-its-evidence-from-what-runs.md"
+
+                goal FrozenTreesStayInTheOldShape
+                uuid 4afd3043-9184-4d6b-9046-31d924fd958e
+                summary "凍結した 79 本は旧い形のまま残り、触ったら移すことは機械で強制しない"
+                labels from-D5, accepted-break
+
+                    assumption FrozenTreesStayInTheOldShapeReopens
+                    uuid aeaf95cc-fcb2-4d82-beb9-f4d69cde679b
+                    summary "反証されうる仮説: 凍結した木は読むだけで書き換えない。凍結した木の主張を直す変更が続いたら、編集を検出して型へ移すことを求める"
+
+                    solution FrozenTreesStayInTheOldShapeIsRecorded
+                    uuid bc31e729-6583-42db-bb4f-b66cb37320b5
+                    summary "ADR-187 の Consequences が崩れとして書く"
+                    artifacts
+                    - "docs/adr/ADR-187-an-adr-tree-reads-its-state-and-its-evidence-from-what-runs.md"

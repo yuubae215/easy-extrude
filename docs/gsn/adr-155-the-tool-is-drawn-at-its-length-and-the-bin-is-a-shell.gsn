@@ -4,7 +4,7 @@ goal DepthToolAndPartReadBeforeRun
 uuid d57c4e1c-7373-47a5-b967-84c97cbe3d45
 summary "ビンの底のワークを狙うとき、ツール長・ビンの深さ・ワークの高さの関係が探索を走らせる前に画面で読める。容器は 1 つの実体として外寸と内寸で言え、画面の容器と判定の容器は同じ形をしている。ワークは容器の子として容器と一緒に動く。画面の名札はどれも同じ仕組みで同じ大きさに読め、実体の名前を言う"
 state Approved
-labels adr-155, adr-151, adr-128, adr-133, adr-070, adr-038, principle-27, principle-28, principle-31, principle-33, principle-9, app, view, term-q, change-depiction-parity
+labels adr-155, adr-151, adr-128, adr-133, adr-070, adr-038, principle-27, principle-28, principle-31, principle-33, principle-9, app, view, term-q, change-depiction-parity, frozen
 artifacts
 - "docs/adr/ADR-155-the-tool-is-drawn-at-its-length-and-the-bin-is-a-shell.md"
 

@@ -3,7 +3,7 @@ GOALS adr182_a_relation_offer_is_ranked_by_what_the_move_showed
 goal OfferOrderFollowsWhatTheMoveShowed
 uuid 3aabc1cc-1a8d-4030-9799-6c75cff25ede
 summary "ADR-182 は p_operate を上げる: 動かした後の関係の提案が、その移動が相手について示したことの順に並び、なぜそこにいるかを自分で言う"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-182, term-p-operate, change-manipulation
 artifacts
 - "docs/adr/ADR-182-a-relation-offer-is-ranked-by-what-the-move-showed.md"
@@ -200,6 +200,10 @@ artifacts
                 uuid 4fdf849b-1ad1-44ce-a931-ae8e5a83c5bb
                 summary "S1 ではスナップの証拠を語と並びにだけ置き、出どころを S4 まで待った (S1 の俯瞰 Q1、当事者 2026-12-13)。ADR-185 で繋がった"
                 labels owner-decision
+
+                    context SnapEvidenceWaitedForItsSourceAskAgain
+                    uuid bd152b6a-989a-438e-9674-4bb1783f1157
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
 
                     solution SnapEvidenceWaitedForItsSourceIsRecorded
                     uuid 188bb0df-87e0-4078-9b32-f968e610d028

@@ -3,7 +3,7 @@ GOALS adr186_ifc_classes_for_the_line_come_first
 goal IfcClassesForTheLineComeFirst
 uuid 0370bd29-1d88-4bda-a33f-06d270ab52f7
 summary "ADR-186 は p_operate を上げる: 柵・センサー・制御盤のようなラインのクラスが 1 タップで付き、ピッカーはラインの機器から開く。建築の部材は必要なときだけ開く"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-186, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"
@@ -160,6 +160,10 @@ artifacts
                 uuid 789e57f3-c84e-4bfc-ae68-c0b18cc05590
                 summary "最近使ったものはタブを閉じると消え、PredefinedType (FENCE など) は持たない"
                 labels owner-decision
+
+                    context RecentIsLostOnReloadAskAgain
+                    uuid b65d7d72-9d09-4408-8c40-b1d64986a392
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
 
                     solution RecentIsLostOnReloadIsRecorded
                     uuid 4f3a6f71-f04e-4105-a21f-0d726dd1e775

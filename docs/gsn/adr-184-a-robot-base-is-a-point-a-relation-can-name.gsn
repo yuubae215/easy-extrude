@@ -3,7 +3,7 @@ GOALS adr184_a_robot_base_is_a_point_a_relation_can_name
 goal ARobotBaseIsAPointARelationCanName
 uuid b5528503-50fe-4c6a-a6bc-3eb3ce635f6e
 summary "ADR-184 は p_operate を上げる: 台座を動かせば台座の関係も帯で差し出され、受けた主張は一致と読まれ、横の面には見る人からの向きが表示だけ添わる"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-184, term-p-operate, change-manipulation
 artifacts
 - "docs/adr/ADR-184-a-robot-base-is-a-point-a-relation-can-name.md"
@@ -197,6 +197,10 @@ artifacts
                 uuid c8b6300d-a407-4e8b-b867-b9507af98811
                 summary "台座の大きさは言わず 1 点として読み、台座は相手になれないことを受け入れる (S3 の俯瞰 Q1・Q3、当事者 2026-12-13)"
                 labels owner-decision
+
+                    context ARobotBaseHasNoSizeAskAgain
+                    uuid 924dbad7-ce98-4364-bd8e-9a277231e623
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
 
                     solution ARobotBaseHasNoSizeIsRecorded
                     uuid 7892649a-18b6-4787-950e-42837ae0ca09

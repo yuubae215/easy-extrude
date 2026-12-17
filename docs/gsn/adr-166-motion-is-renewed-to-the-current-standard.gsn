@@ -4,7 +4,7 @@ goal MotionMeetsTodaysStandardAndAnnotationsReadInAnyView
 uuid 0077f1c2-1fbe-4b1a-8c69-def6fa8c9b2d
 summary "アプリの演出が、今の Claude が作れる水準で揃っている。マップ注釈は、どの投影・どの角度から見ても読め、実写のロボットと同じ空間にいるように見える"
 state Approved
-labels adr-166, adr-093, adr-103, adr-149, adr-155, adr-160, motion, principle-30, principle-31, principle-27, implemented, term-p-operate, change-presentation
+labels adr-166, adr-093, adr-103, adr-149, adr-155, adr-160, motion, principle-30, principle-31, principle-27, term-p-operate, change-presentation, frozen
 artifacts
 - "docs/adr/ADR-166-motion-is-renewed-to-the-current-standard-and-map-annotations-become-light-on-the-floor.md"
 

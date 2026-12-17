@@ -1,0 +1,65 @@
+# 当事者を待っている枝 (判断待ち owner-decision・実利用待ち owner-trial) を、固定の Issue 1 つに
+# 毎朝書き写す (ADR-187 D3)。一覧の正本は docs/gsn/*.gsn、描き方は gsn_tool.py review --open。
+#
+# - Issue の書き込み権限 (issues: write) を持つのはこの workflow だけ。ci.yml / deploy.yml の権限は変えない。
+# - 本文は毎朝書き換える (本文の編集は通知を出さない)。コメントは新しい判断待ちか満期切れが
+#   出た朝だけ (scripts/gsn-owner-digest.mjs — 判定は scripts/gsn-owner-digest.test.mjs が問う)。
+# - 日付の満期は gate を落とさない。満期を知らせる場所はここと review --open の先頭。
+name: gsn-owner-digest
+
+on:
+  schedule:
+    - cron: '41 22 * * *'   # 毎朝 07:41 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: gsn-owner-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: gsn-owner-digest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: List the waits (today in JST — the owner's morning)
+        run: |
+          python3 .claude/skills/gsn-meta-framework/scripts/gsn_tool.py review --open --json \
+            --today "$(TZ=Asia/Tokyo date +%F)" docs/gsn/*.gsn -o waits.json
+
+      - name: Update the digest issue
+        run: |
+          set -euo pipefail
+          gh label create "$LABEL" --color 5319e7 \
+            --description '当事者を待っている論証木の枝 (毎朝自動更新 — ADR-187)' 2>/dev/null || true
+          num="$(gh issue list --label "$LABEL" --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [ -n "$num" ]; then
+            gh issue view "$num" --json body --jq .body > previous.md
+          else
+            : > previous.md
+          fi
+          node scripts/gsn-owner-digest.mjs --waits waits.json --previous previous.md \
+            --body body.md --comment comment.md
+          if [ -z "$num" ]; then
+            gh issue create --title '当事者を待っている枝 (判断待ち・実利用待ち)' --label "$LABEL" --body-file body.md
+          else
+            gh issue edit "$num" --body-file body.md
+            if [ -s comment.md ]; then
+              gh issue comment "$num" --body-file comment.md
+            fi
+          fi

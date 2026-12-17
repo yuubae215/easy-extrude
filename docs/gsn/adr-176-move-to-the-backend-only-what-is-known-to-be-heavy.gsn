@@ -3,8 +3,8 @@ GOALS adr176_move_to_the_backend_only_what_is_known_to_be_heavy
 goal AnyComputationStartsWhereItIsLightestToTry
 uuid ce9ea894-fc04-48e5-93b4-857dcdf9eec8
 summary "今の段階では、どんな計算も一番軽く試せる所 (src/) で書き始められ、バックへ移すのは重いという実測の証拠が出た計算だけ。アイデアかどうかで置き場所を分けない"
-state UnderReview
-labels adr-176, adr-175, adr-146, accepted, term-c-rework, change-boundary
+state Approved
+labels adr-176, adr-175, adr-146, term-c-rework, change-boundary, frozen
 artifacts
 - "docs/adr/ADR-176-move-to-the-backend-only-what-is-known-to-be-heavy.md"
 

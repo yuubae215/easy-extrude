@@ -3,8 +3,8 @@ GOALS adr154_a_deferral_stalls_exactly_one_term
 goal EveryDeferralStallsExactlyOneTerm
 uuid a047ce03-2667-4176-8940-772f64695da6
 summary "宣言された残しは 1 行ずつ、利益の式のちょうど 1 項に帰属していることが機械に見え、帰属していない行は個数として数えられる"
-state UnderReview
-labels adr-154, adr-153, adr-109, adr-126, principle-31, principle-33, gsn, deferral, term-delivery, change-governance
+state Approved
+labels adr-154, adr-153, adr-109, adr-126, principle-31, principle-33, gsn, deferral, term-delivery, change-governance, frozen
 artifacts
 - "docs/adr/ADR-154-a-deferral-stalls-exactly-one-term.md"
 

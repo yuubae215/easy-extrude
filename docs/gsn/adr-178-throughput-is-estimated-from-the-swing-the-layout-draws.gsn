@@ -3,7 +3,7 @@ GOALS adr178_throughput_is_estimated_from_the_swing_the_layout_draws
 goal ThroughputFollowsTheLayoutAndSaysWhereItCameFrom
 uuid f0df00e7-509c-4577-b312-20015d87a120
 summary "ADR-178 は L_hidden を減らす: 配置を変えると処理能力の見積が実測の出所つきで変わり、実測の無い所では無いと言う"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, computational, adr-178, term-l-hidden, change-judgement-scope
 artifacts
 - "docs/adr/ADR-178-throughput-is-estimated-from-the-swing-the-layout-draws.md"

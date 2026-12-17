@@ -5,7 +5,8 @@ ADR に併設する `.gsn` の**骨格を固定する**。目的は当事者の�
 既にレビューされている正本 (利益の式の項・ADR の段・ADR の決定・残し) に 1 対 1 で結ぶ。
 
 top goal の `labels` に `schema-adr` を書いた木だけが、この型で検査される
-(`gsn_tool.py lint`)。旧い木は触ったときに移す。
+(`gsn_tool.py lint`)。型より前の 79 本は `frozen` (凍結 — 読むだけの記録) を宣言している (ADR-187 D5)。
+凍結した木を直すときは型へ移し、`frozen` を外して `FROZEN_BASELINE` を下げる。新しい木は必ず型で書く。
 
 ## 骨格
 
@@ -21,7 +22,7 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
    S  "決定ごとに論じる"                        (計算を含まない ADR)
     goal decision-Dn   決定 Dn が成り立たせる性質 (1 文 1 主張)
        ├ context        "一般形: …"           (崩れがあれば "崩れ: …" も)
-       ├ justification  "却下: …"
+       ├ justification  "却下: …"             (任意 — 正本は ADR 本文。ADR-187 D4)
        └ solution       証拠
    ─ または、計算を含む ADR (root に computational) では ─
    S  "論理と計算機に分けて論じる"
@@ -53,8 +54,8 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
    差分行数で足りる) 書く。型より前に起票された木を移すときだけ、G0 に `estimate-predates-schema` を付ける。
 5. **決定**: `decision-Dn` の集合 = ADR の Decision 節の `Dn` の集合 (平置き、または論理層)。
    計算機層の `decision-Dn` は論理層に同じ Dn があること。番号の無い決定は ADR 側に番号を振る。
-6. 平置き・論理層の決定は `一般形:` の context と `却下:` の justification を持つ。
-   計算機層の決定は `一般形:` の context を持つ (却下は任意)。
+6. 決定は `一般形:` の context を持つ。`却下:` の justification は任意 — 却下した案と理由の正本は
+   ADR 本文 (ADR-187 D4)。木にしか無いのは一般形と崩れなので、そちらを必ず書く。
 7. **崩れ**: 一般形と対応しない決定には `not-homomorphic` を付け、`一般形:` の context に
    `崩れ:` を書き、G3 に同じ Dn の `from-Dn` を持つ goal を置く。`from-Dn` は `not-homomorphic` の
    決定だけを指す。近似・許容誤差・打ち切り・離散化は計算機層の崩れの典型。
@@ -64,7 +65,18 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
    それを源にすると木が閉じない — ADR-177 D3)。
 9. **折り合いの状態はちょうど 1 つ**: `def-NNN` / `owner-decision` / `accepted-break`。`accepted-break` は
     `from-Dn` と、何が反証すれば開け直すかを書いた `assumption` を持つ。
-10. goal の summary は 100 字以内の 1 文 1 主張。経緯・起票時の記述・議事録は書かない
+10. goal の summary は 100 字以内の 1 文 1 主張。
+11. **最上位の state は書かずに導く** (ADR-187 D1)。ADR の Status と未決の枝 (`def-NNN` / `owner-decision` /
+   `owner-trial` / `support-*` の goal) の個数から: Proposed/Draft → `UnderReview`、Accepted で未決 0 →
+   `Approved`・未決あり → `ToBeDeveloped`、Superseded/Deprecated → `ToBeReviewed`、Rejected → `Disapproved`。
+   `pnpm test:gsn-debt` G8 が照合し、`node scripts/check-gsn-debt.mjs --fix-state` が書く。Status の写しの
+   ラベル (`proposed` / `accepted` / `implemented` など) を top goal に置かない (lint のエラー)。
+   この規則は凍結した木にも当たる。
+12. **段・決定・折り合いの goal は最後の goal の段** (ADR-187 D5)。その下に goal / strategy を置かない —
+   形の警告を出さない代わりに、深さが型の外で伸びないことを lint が問う。
+13. **証拠は CI が走らせるテストを指す** (ADR-187 D2)。テストのファイルを指す solution は、そのファイルが
+   CI の範囲 (`scripts/gsn-tree.mjs` `CI_SCOPES`) に入っていること (G9)。刻印 `(commit <hash>, <date>)` は
+   CI で走らない証拠 (手の実測・実機) にだけ書く。経緯・起票時の記述・議事録は書かない
    (経緯は git と ADR が持つ。状態が変わったら summary を書き換え、state を動かす)。
 
 ## 書き分け
@@ -76,9 +88,17 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
 - **context** は前提となる事実と範囲だけ。当事者の発言は ADR 本文に置く。
 - **assumption** は反証されうる仮説と、反証の形。
 - **`owner-decision`** ラベル: 当事者の判断を待っている goal。`gsn_tool.py review` が冒頭に集める。
+  子の assumption か context に `満期=DATE:YYYY-MM-DD` (もう一度知らせる日) を書く (無ければ lint のエラー — ADR-187 D3)。
+- **`owner-trial`** ラベル: 当事者の実利用を待っている goal (ADR-187 D3)。子の assumption か context に
+  何を試すかと `満期=DATE:YYYY-MM-DD` を書く (無ければ lint のエラー)。個数は G10 の ratchet。満期を過ぎても
+  gate は落とさず、`review --open` の先頭 (⚠ 満期切れ) と `check-gsn-debt` の印字で知らせる (日付で落とすと同じ commit が
+  翌日赤になる) — 当事者に結果を聞いて solution を書き `owner-trial` を外すか、理由を書いて延ばす。
+  repo に跡が残る待ちなら DATE ではなく PATH / GREP の満期を使う。
+- **形の警告** (深さ・fan-out・strategy の無い goal→goal・根が複数) は型の木と凍結した木では出さない
+  (ADR-187 D5 — 骨格が型で決まるか、読むだけの記録なので、誰も直さない警告が新しい警告を埋める)。
 - **固定の戦略の fan-out** は正本 (段・決定・開いている残し) が決めるので、推奨の 2〜7 で警告しない。
-- **移行の数**: 型を名乗らない ADR の木の本数は `pnpm test:gsn-debt` G7 が ratchet で数える。移したら
-  同じ commit で `UNMIGRATED_BASELINE` を下げる (DEF-083)。
+- **移行の数**: 型も凍結も名乗らない ADR の木は 0 本、凍結の本数は `pnpm test:gsn-debt` G7 が ratchet で
+  数える。凍結した木を移したら同じ commit で `FROZEN_BASELINE` を下げる (ADR-187 D5)。
 
 ## レビューの読み方
 
@@ -86,6 +106,12 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
 は、どの木も同じ順 (判断待ち → 項と開閉 → 確かめ方と工数 → 決定と一般形・崩れ → 折り合い: 残し / 判断待ち /
 受け入れた崩れ) の
 Markdown を出す。当事者が読むのはこれで、`.gsn` は機械と差分のための正本。
+
+当事者を待っている枝を木をまたいで 1 つの一覧にするのは
+`python3 .claude/skills/gsn-meta-framework/scripts/gsn_tool.py review --open docs/gsn/*.gsn`
+(判断待ち → 実利用待ち、それぞれ満期の近い順)。PR のひな形の「論証木」節にこの冒頭を貼る (ADR-187 D3)。
+同じ一覧を毎朝の `gsn-owner-digest` workflow が固定の Issue (ラベル `gsn-owner-digest`) に書き写す — 本文は毎朝
+書き換え、コメントは新しい判断待ちか満期切れが出た朝だけ。
 
 手本: `docs/gsn/adr-172-a-response-says-each-fact-in-one-vocabulary.gsn` (平置き)、
 `docs/gsn/adr-157-interference-is-asked-per-motion-phase.gsn` (論理と計算機)、

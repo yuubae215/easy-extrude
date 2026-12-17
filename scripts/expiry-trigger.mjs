@@ -11,7 +11,7 @@
  * **満期の意味も 1 か所に置く:** trigger が発火する = **検査が落ちる** であって
  * 「片付く」ではない (ADR-124 §力学 3)。「片付いたかを問うべき時が来た」を機械が言う。
  *
- * ## 4 形
+ * ## 4 形 (gate を落とす満期) + 日付 (知らせるだけの満期)
  *
  * | 形 | 満期の意味 |
  * |---|---|
@@ -19,6 +19,14 @@
  * | `満期=PATH:<path>`          | そのパスが**存在するようになった**とき |
  * | `満期=GREP:<path>::<regex>` | そのファイルにパターンが**現れた**とき |
  * | `満期=GONE:<path>::<regex>` | そのファイルからパターンが**消えた**とき |
+ *
+ * gate を落とすのは上の 4 形だけ — どれも **repo の事象** で決まるので、同じ commit は明日も同じ色になる
+ * (原則 #32 — 義務は事象の側に書く)。
+ *
+ * `満期=DATE:YYYY-MM-DD` (ADR-187 D3) は**別の種**で、`hasExpiryTrigger` も `evaluateTriggers` も読まない。
+ * 当事者の実利用待ちのように repo に決着の跡が残らない待ちに使い、`evaluateDate` で読んで**知らせる**
+ * (`check-gsn-debt` の印字と `gsn_tool.py review --open` の先頭)。日付で gate を落とすと、同じ commit が
+ * 翌日赤になり、止まるのは待ちと無関係な PR を出した側になる (PR #502 レビュー)。
  *
  * 正規表現に**リテラル空白と `|` を書けない** — 登録簿は Markdown の表なので `|` は
  * セル区切りとして食われ、空白は token の終わりとして食われる。`\s` と `[^x]` は
@@ -35,12 +43,18 @@ export const EXPIRY_ADR = /満期=(ADR-\d{3})/
 export const EXPIRY_PATH = /満期=PATH:([^\s|`]+)/
 export const EXPIRY_GREP = /満期=GREP:([^\s:|`]+)::([^\s|`]+)/
 export const EXPIRY_GONE = /満期=GONE:([^\s:|`]+)::([^\s|`]+)/
+export const EXPIRY_DATE = /満期=DATE:(\d{4}-\d{2}-\d{2})/
 
 /** @returns {boolean} 機械が読める満期 trigger を 1 つでも持つか。 */
 export function hasExpiryTrigger(text) {
   const s = text ?? ''
   return EXPIRY_ADR.test(s) || EXPIRY_PATH.test(s) ||
          EXPIRY_GREP.test(s) || EXPIRY_GONE.test(s)
+}
+
+/** 今日の日付 (UTC の YYYY-MM-DD)。CI の時計で読む — 端末ごとに満期がずれないように。 */
+export function todayIso(now = new Date()) {
+  return now.toISOString().slice(0, 10)
 }
 
 /**
@@ -88,6 +102,23 @@ export function evaluateTriggers(text, { root, statuses }) {
   }
 
   return out
+}
+
+/**
+ * 日付の満期を読む (ADR-187 D3)。gate を落とすためではなく、知らせるために使う。
+ *
+ * @param {string} text
+ * @param {string} [today] `YYYY-MM-DD` (省略時は今日 — テストは固定値を渡す)
+ * @returns {{what: string, due: boolean, broken: string|null}|null} 日付の満期が無ければ null
+ */
+export function evaluateDate(text, today = todayIso()) {
+  const d = EXPIRY_DATE.exec(text ?? '')
+  if (!d) return null
+  // 実在しない日付 (2027-02-30 など) は書き手の意図ではない — 壊れた満期として言う
+  // (壊れは repo の中の事実なので、こちらは gate を落としてよい)。
+  const valid = !Number.isNaN(Date.parse(`${d[1]}T00:00:00Z`)) &&
+    new Date(`${d[1]}T00:00:00Z`).toISOString().slice(0, 10) === d[1]
+  return { what: d[1], due: valid && today >= d[1], broken: valid ? null : `${d[1]} は実在する日付ではない` }
 }
 
 /** 失敗メッセージで使う 4 形の案内 (文面も 1 か所)。 */

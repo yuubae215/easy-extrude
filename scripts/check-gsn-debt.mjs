@@ -67,6 +67,17 @@
  *                   「旧い木は触ったときに移す」は移っていない木にノードを与えないので、
  *                   数えなければ移し終わる日が来ない (原則 #31)。**超えても下回っても** fail —
  *                   新しい木を型の外で書けば増え、1 本移せば baseline を同じ commit で下げる。
+ *                   **ADR-187 D5 以後:** 移っていない木は `frozen` (凍結 — 読むだけの記録) を宣言する。
+ *                   型も凍結も名乗らない木は 0 本、凍結の本数は ratchet (増えたら fail)。
+ *   G8 STATE      — ADR の木の最上位の `state` が、ADR の Status と未決の枝の数から導いた値と
+ *                   一致する (ADR-187 D1)。`--fix-state` で導いた値を書き込む。
+ *   G9 EVIDENCE   — solution がテストのファイルを指すなら、そのファイルは CI が走らせる範囲に
+ *                   入っている (ADR-187 D2)。範囲の表は scripts/gsn-tree.mjs の CI_SCOPES。
+ *   G10 TRIAL     — 当事者の実利用待ち (`owner-trial`) の個数を ratchet で縛り、満期
+ *                   (`満期=DATE:YYYY-MM-DD`) がちょうど 1 つ実在する日付であることを問う (ADR-187 D3)。
+ *                   **満期を過ぎても gate は落とさない** — 日付で落とすと同じ commit が翌日赤になり、
+ *                   止まるのは無関係な PR を出した側になる (PR #502 レビュー)。過ぎた待ちは印字と
+ *                   `gsn_tool.py review --open` の先頭で知らせる。
  *
  * ## 満期の書き方
  *
@@ -96,9 +107,11 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { adrStatuses } from './adr-status.mjs'
-import { hasExpiryTrigger, evaluateTriggers, TRIGGER_HELP } from './expiry-trigger.mjs'
+import { hasExpiryTrigger, evaluateTriggers, evaluateDate, TRIGGER_HELP } from './expiry-trigger.mjs'
 import { summaryText } from './gsn-summary.mjs'
 import { BUSINESS_TREE, TAG, collectHungTrees, collectHangSites, topGoalLabels } from './gsn-attribution.mjs'
+import { readGsn, topGoal, countOpenBranches, derivedTopState, ciScopeOf, ciScopeDrift, CI_SCOPES } from './gsn-tree.mjs'
+import { writeFileSync } from 'node:fs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const GSN_DIR = join(ROOT, 'docs', 'gsn')
@@ -757,24 +770,162 @@ if (categoryErrors.length > 0) {
     categoryErrors.map(e => `      ${e}`).join('\n') + '\n')
 }
 
-// ── G7 MIGRATION (ADR-177 D6) ────────────────────────────────────────────────
+// ── G7 MIGRATION (ADR-177 D6 → ADR-187 D5) ───────────────────────────────────
 
 // 型の正本は .claude/skills/gsn-meta-framework/references/adr-tree-schema.md、検査は gsn_tool.py lint。
-// ここが数えるのは「型を名乗っていない木」の個数だけ。
 // 2026-12-05: ADR-177 起票時に 157・172・177 の 3 本が型に入り、残り 79 本。
-const UNMIGRATED_BASELINE = 79
-const unmigrated = adrTrees.filter(t => !topGoalLabels(t).includes('schema-adr'))
-if (unmigrated.length !== UNMIGRATED_BASELINE) {
-  const more = unmigrated.length > UNMIGRATED_BASELINE
+// 2026-12-17: ADR-187 D5 — 「触ったときに移す」では触らない木が移らないので、移っていない 79 本に
+// `frozen` (凍結 — 読むだけの記録。型の検査と形の警告の対象外) を宣言した。以後、型も凍結も名乗らない
+// 木は 0 本でなければならない (新しい木は型で書く)。凍結の本数は増えたら fail、移したら下げる。
+const FROZEN_BASELINE = 79
+const frozen = adrTrees.filter(t => topGoalLabels(t).includes('frozen'))
+const unmigrated = adrTrees.filter(t => !topGoalLabels(t).includes('schema-adr') && !topGoalLabels(t).includes('frozen'))
+if (unmigrated.length > 0) {
   errors.push(
-    `G7 MIGRATION: 型 schema-adr に移っていない ADR の木が ${unmigrated.length} 本 ` +
-    `(baseline ${UNMIGRATED_BASELINE} から${more ? '増えた' : '減った'})。\n` +
+    `G7 MIGRATION: 型 schema-adr も凍結 frozen も名乗らない ADR の木が ${unmigrated.length} 本 — ` +
+    `${unmigrated.join(', ')}\n` +
+    '    新しい木は型で書くこと (references/adr-tree-schema.md — top goal の labels に schema-adr)。\n' +
+    '    凍結は ADR-187 の時点で移っていなかった木だけの宣言で、新しい木には使わない。\n')
+}
+if (frozen.length !== FROZEN_BASELINE) {
+  const more = frozen.length > FROZEN_BASELINE
+  errors.push(
+    `G7 MIGRATION: 凍結した ADR の木が ${frozen.length} 本 (baseline ${FROZEN_BASELINE} から${more ? '増えた' : '減った'})。\n` +
     (more
-      ? '    新しい木は型で書くこと (references/adr-tree-schema.md — top goal の labels に schema-adr)。\n'
-      : '    木を型に移したなら、同じ commit で UNMIGRATED_BASELINE を実測値へ下げること。\n'))
+      ? '    凍結を新しく宣言しない — 触った木は型へ移す (ADR-187 D5)。\n'
+      : '    木を型に移したなら、同じ commit で FROZEN_BASELINE を実測値へ下げること。\n'))
+}
+
+// ── G8 STATE (ADR-187 D1) ────────────────────────────────────────────────────
+
+const FIX_STATE = process.argv.includes('--fix-state')
+const stateDrift = []
+let stateFixed = 0
+for (const tree of adrTrees) {
+  const path = join(GSN_DIR, tree)
+  const nodes = readGsn(path)
+  const top = topGoal(nodes)
+  const adr = `ADR-${tree.slice(4, 7)}`
+  const status = statuses.get(adr)
+  if (!top || status === undefined) {
+    stateDrift.push(`${tree}: ${top ? `${adr} の Status が読めない` : '最上位の goal が無い'}`)
+    continue
+  }
+  let want
+  try {
+    want = derivedTopState(status, countOpenBranches(nodes))
+  } catch (e) {
+    stateDrift.push(`${tree}: ${e.message} — scripts/gsn-tree.mjs の TOP_STATE_BY_STATUS に種を宣言すること`)
+    continue
+  }
+  if (top.state === want) continue
+  if (FIX_STATE) {
+    const lines = readFileSync(path, 'utf8').split('\n')
+    // 最上位の goal の節の中 (次の節より前) の state 行を書き換える。無ければ summary の後に足す。
+    let i = top.line
+    let at = -1
+    for (; i < lines.length && !/^\s*(goal|strategy|solution|context|assumption|justification)\s/.test(lines[i]); i++) {
+      if (/^state\s/.test(lines[i])) at = i
+    }
+    if (at >= 0) lines[at] = `state ${want}`
+    else lines.splice(lines.findIndex((l, j) => j >= top.line && /^summary\s/.test(l)) + 1, 0, `state ${want}`)
+    writeFileSync(path, lines.join('\n'))
+    stateFixed++
+    continue
+  }
+  stateDrift.push(`${tree}: state ${top.state || '(無し)'} → ${want} (${adr} ${status.split(/\s/)[0]}・未決の枝 ${countOpenBranches(nodes)})`)
+}
+if (stateDrift.length > 0) {
+  errors.push(
+    `G8 STATE: 最上位の state が ADR の Status と未決の枝から導いた値と違う木が ${stateDrift.length} 本\n` +
+    stateDrift.map(d => `    · ${d}`).join('\n') + '\n' +
+    '    state は手で決めない (ADR-187 D1)。`node scripts/check-gsn-debt.mjs --fix-state` が導いた値を書く。\n' +
+    '    導き方: Proposed/Draft → UnderReview、Accepted で未決 0 → Approved・未決あり → ToBeDeveloped、\n' +
+    '    Superseded/Deprecated → ToBeReviewed、Rejected → Disapproved。\n' +
+    '    未決の枝 = def-NNN / owner-decision / owner-trial / support-exploring / support-unexplored の goal。\n')
+}
+
+// ── G9 EVIDENCE (ADR-187 D2) ─────────────────────────────────────────────────
+
+const scopeDrift = ciScopeDrift(ROOT)
+if (scopeDrift.length > 0) {
+  errors.push(
+    `G9 EVIDENCE: CI の範囲の表 (scripts/gsn-tree.mjs CI_SCOPES) が実物と食い違う — ${scopeDrift.join(' / ')}\n` +
+    '    テストの走らせ方を変えたなら、同じ commit で表を直すこと。\n')
+}
+const outsideCi = []
+let testEvidence = 0
+for (const tree of trees) {
+  for (const n of readGsn(join(GSN_DIR, tree))) {
+    if (n.kind !== 'solution') continue
+    for (const a of n.artifacts) {
+      const scope = ciScopeOf(a)
+      if (scope === 'not-a-test') continue
+      testEvidence++
+      if (scope === null) outsideCi.push(`${tree}:${n.line} ${n.ident} → ${a}`)
+    }
+  }
+}
+if (outsideCi.length > 0) {
+  errors.push(
+    `G9 EVIDENCE: CI が走らせないテストを証拠に指す solution が ${outsideCi.length} 件\n` +
+    outsideCi.map(d => `    · ${d}`).join('\n') + '\n' +
+    `    証拠のテストは CI が毎回走らせる範囲 (${CI_SCOPES.map(s => s.id).join(' / ')}) に置くこと。\n` +
+    '    CI で走らせない証拠 (手の実測・実機) は summary に (commit <hash>, <date>) を刻んで、テストのファイルは指さない。\n')
+}
+
+// ── G10 TRIAL (ADR-187 D3) ───────────────────────────────────────────────────
+
+// 2026-12-17: ADR-187 — 事業木で実利用を待っていた 3 goal (環境の再現・LINK NETWORK の読みやすさ・
+// 載っている物が壊れない) に owner-trial と満期を付けた。
+const OWNER_TRIAL_BASELINE = 3
+const trials = []
+for (const tree of trees) {
+  for (const n of readGsn(join(GSN_DIR, tree))) {
+    if (n.kind === 'goal' && n.labels.includes('owner-trial')) trials.push({ tree, n })
+  }
+}
+if (trials.length !== OWNER_TRIAL_BASELINE) {
+  const more = trials.length > OWNER_TRIAL_BASELINE
+  errors.push(
+    `G10 TRIAL: 当事者の実利用待ち (owner-trial) が ${trials.length} 個 (baseline ${OWNER_TRIAL_BASELINE} から${more ? '増えた' : '減った'})。\n` +
+    (more
+      ? '    待ちを足したなら、同じ commit で OWNER_TRIAL_BASELINE を上げ、PR の「論証木」節に載せること。\n'
+      : '    決着した待ちを外したなら、同じ commit で OWNER_TRIAL_BASELINE を下げること。\n'))
+}
+const overdue = []
+for (const { tree, n } of trials) {
+  const notes = n.children.filter(c => c.kind === 'assumption' || c.kind === 'context')
+  const dates = notes.map(c => evaluateDate(c.summary)).filter(Boolean)
+  if (dates.length !== 1) {
+    errors.push(`G10 TRIAL: ${tree}:${n.line} ${n.ident} の満期 (満期=DATE:YYYY-MM-DD) が ${dates.length} 個 — ちょうど 1 個書くこと。\n`)
+  } else if (dates[0].broken) {
+    errors.push(`G10 TRIAL: ${tree}:${n.line} ${n.ident} の満期が壊れている — ${dates[0].broken}\n`)
+  } else if (dates[0].due) {
+    overdue.push(`${tree}:${n.line} ${n.ident} (満期 ${dates[0].what}) — 「${n.summary.slice(0, 60)}…」`)
+  }
+}
+// 判断待ちの満期も同じく「もう一度知らせる日」 (lint が 1 つ在ることを問う)。数えるのは実利用待ちだけ。
+for (const tree of trees) {
+  for (const n of readGsn(join(GSN_DIR, tree))) {
+    if (n.kind !== 'goal' || !n.labels.includes('owner-decision')) continue
+    const due = n.children.map(c => evaluateDate(c.summary)).find(Boolean)
+    if (due?.due) overdue.push(`${tree}:${n.line} ${n.ident} (判断待ち・満期 ${due.what}) — 「${n.summary.slice(0, 60)}…」`)
+  }
 }
 
 // ── 出力 ─────────────────────────────────────────────────────────────────────
+
+if (FIX_STATE) console.error(`check-gsn-debt --fix-state: ${stateFixed} 本の最上位の state を書き換えた`)
+
+if (overdue.length > 0) {
+  // 知らせるだけ — gate は落とさない (G10 の注記)。
+  console.error(
+    `check-gsn-debt: 満期を過ぎた当事者の待ち ${overdue.length} 個 (gate は落とさない — 当事者に聞く)\n` +
+    overdue.map(d => `  · ${d}`).join('\n') + '\n' +
+    '  成り立ったなら結果を solution に書いて owner-trial を外す。成り立たなければ goal を Disapproved に。\n' +
+    '  まだ試せていないなら、理由を書いて満期を延ばす。\n')
+}
 
 if (errors.length > 0) {
   console.error(`check-gsn-debt: ${errors.length} 件\n`)
@@ -790,4 +941,6 @@ console.error(
   `事業木に吊られた木 ${adrTrees.length - unhung.length}/${adrTrees.length} 本 · ` +
   `項と種類が一致 ${adrTrees.length - categoryErrors.length}/${adrTrees.length} 本 ` +
   `(項 ${businessTerms.size} · 種類 ${businessKinds.size}) / ` +
-  `型に移った木 ${adrTrees.length - unmigrated.length}/${adrTrees.length} 本 (未移行 baseline ${UNMIGRATED_BASELINE})`)
+  `型の木 ${adrTrees.length - frozen.length - unmigrated.length}/${adrTrees.length} 本 · 凍結 ${frozen.length} 本 (baseline ${FROZEN_BASELINE}) / ` +
+  `最上位の state が導出と一致 ${adrTrees.length}/${adrTrees.length} 本 / ` +
+  `テストの証拠 ${testEvidence} 件すべて CI の範囲内 / 実利用待ち ${trials.length} 個 (満期切れ ${overdue.length} — 知らせるだけ)`)

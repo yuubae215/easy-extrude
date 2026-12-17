@@ -4,7 +4,7 @@ goal DisagreementWithRealityIsCountedAndAttributed
 uuid 48af2f5a-58d7-4ff0-9bb3-0dcd33110785
 summary "判定と実機の試行の食い違いが数えられ、食い違いはどの段・どの近似を見直すべきかへ帰属できる。エンジンを直したあとの食い違いは、記録を取り直さずに数え直せる"
 state UnderReview
-labels adr-173, grasp, field-trials, adr-122, adr-081, principle-24, principle-31, proposed, term-q, change-judgement-correctness
+labels adr-173, grasp, field-trials, adr-122, adr-081, principle-24, principle-31, term-q, change-judgement-correctness, frozen
 artifacts
 - "docs/adr/ADR-173-a-verdict-is-a-prediction-scored-against-real-trials.md"
 

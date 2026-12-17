@@ -3,7 +3,7 @@ GOALS adr185_a_move_that_approaches_a_side_face_is_laid_flat_on_it
 goal AMoveThatApproachesASideFaceIsLaidFlatOnIt
 uuid 242a95bd-5af8-4551-86f6-7597802b8cf1
 summary "ADR-185 は p_operate を上げる: 手で横の面に近づけた箱はその面に接し、提案の先頭がスナップの横の接触になる。数値や欄の位置は入れたとおり"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-185, term-p-operate, change-manipulation
 artifacts
 - "docs/adr/ADR-185-a-move-that-approaches-a-side-face-is-laid-flat-on-it.md"
@@ -178,6 +178,10 @@ artifacts
                 uuid 05587827-9fd9-4a18-b102-4ffe36650806
                 summary "横に少しだけ離して置きたいときは、届く範囲を通るたびに寄るので Alt を押す (スマホは Snap の枠) 必要がある (当事者 2026-12-13・14)"
                 labels owner-decision
+
+                    context NearPlacementNeedsFreeAskAgain
+                    uuid 7e91ae1e-7e6c-4a84-9ec0-56c082237860
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
 
                     solution NearPlacementNeedsFreeIsRecorded
                     uuid 06a8a841-d11b-485d-97a5-f1809867c765

@@ -4,7 +4,7 @@ goal AnythingOnTheScreenEntersTheCanonicalModelWithItsRelations
 uuid f99548d6-ad88-4901-9324-8955223db1d5
 summary "画面にある物はどれでも、親子・リンクを保ったまま文書の Layout (カノニカルなモデル) に入れられる。入れられないのは Layout の語で言えない物だけで、そのときは理由を言う"
 state Approved
-labels adr-163, adr-159, adr-162, adr-055, adr-129, adr-131, declaration, mutual, principle-28, principle-31, principle-11, implemented, term-p-reach, change-entrance
+labels adr-163, adr-159, adr-162, adr-055, adr-129, adr-131, declaration, mutual, principle-28, principle-31, principle-11, term-p-reach, change-entrance, frozen
 artifacts
 - "docs/adr/ADR-163-adopting-from-the-screen-reads-the-whole-scene-and-cuts-a-component.md"
 

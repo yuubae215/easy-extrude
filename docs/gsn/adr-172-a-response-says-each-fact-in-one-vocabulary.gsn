@@ -3,7 +3,7 @@ GOALS adr172_a_response_says_each_fact_in_one_vocabulary
 goal TheResponseAloneSaysWhichSpecToChange
 uuid 8bd5e5bd-0a99-4207-8356-2a0c77c65557
 summary "ADR-172 は L_blind を縮める: 不合格のあと、どの仕様を変えるかを応答の型だけで読める"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, estimate-predates-schema, adr-172, term-l-blind, change-diagnosis
 artifacts
 - "docs/adr/ADR-172-a-response-says-each-fact-in-one-vocabulary.md"

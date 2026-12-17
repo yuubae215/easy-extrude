@@ -4,7 +4,7 @@ goal SuctionHoldScoreReadsInPhysicalTerms
 uuid 54abba72-8e02-4d5b-ad9f-df3a0c8a8ab3
 summary "吸着ハンドの候補ごとに、その位置で吸ったとき対象が外れないかがスコアに現れる。外れる位置は 0、この対象とこのハンドの組で物理的に最良の位置は 1 で、値は宣言された質量・重心・保持力だけから決まり、欠けた量は推測で埋めない"
 state Approved
-labels adr-156, adr-121, adr-120, adr-075, grasp, suction, principle-31, principle-33, implemented, term-q, change-judgement-correctness
+labels adr-156, adr-121, adr-120, adr-075, grasp, suction, principle-31, principle-33, term-q, change-judgement-correctness, frozen
 artifacts
 - "docs/adr/ADR-156-suction-hold-is-scored-from-declared-mass-and-hold.md"
 

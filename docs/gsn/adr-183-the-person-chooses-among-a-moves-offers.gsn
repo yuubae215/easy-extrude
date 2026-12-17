@@ -3,7 +3,7 @@ GOALS adr183_the_person_chooses_among_a_moves_offers
 goal ThePersonChoosesAmongTheOffers
 uuid e8b2b4ad-8af3-4778-bd62-dd41e9a880f9
 summary "ADR-183 は p_operate を上げる: 移動が示した関係を、人が並びの中から選んで受けられ、受けるまで提案が待ち、受けたら何を主張したかが見え、断った提案は離すまで戻らない"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-183, term-p-operate, change-manipulation
 artifacts
 - "docs/adr/ADR-183-the-person-chooses-among-a-moves-offers.md"
@@ -207,6 +207,10 @@ artifacts
                 uuid c383d217-8573-492c-8cf0-d2d5e7043425
                 summary "話し手が居なければ受けるたびに問う手間を受け入れ、既定の話し手で埋めない (S2 の俯瞰 Q2・Q3、当事者 2026-12-13)"
                 labels owner-decision
+
+                    context NoSpeakerIsGuessedAskAgain
+                    uuid de823db3-bf68-434f-9a44-4670261482fe
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
 
                     solution NoSpeakerIsGuessedIsRecorded
                     uuid 0ce4a13e-1ce7-4eab-a3ff-464c248fd752

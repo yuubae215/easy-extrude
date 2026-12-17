@@ -133,6 +133,11 @@ labels meta-goal, term-profit
                                 summary "当事者は自分の手でフルスタック (コアAPI → BFF → フロント) を起動し、grasp-search を通した探索を再現できる"
                                 state ToBeReviewed
                                 groups dogfooding
+                                labels owner-trial
+
+                                    assumption TrialStackOnTheOwnersMachine
+                                    uuid 691d723e-9424-4732-a9f8-6229b35f7dbc
+                                    summary "当事者の実利用待ち: 当事者が自分の端末で pnpm dev:stack を起動し、grasp-search を通した探索を 1 回再現する。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
 
                                     solution StackBootEvidence
                                     uuid 1c956ca9-6b77-4f45-999e-5b3914b9ceeb
@@ -294,6 +299,11 @@ labels meta-goal, term-profit
                                 summary "モバイルで唯一の常設構造ビュー (LINK NETWORK パネル) が、TF ツリー上の位置と制約の相手を同時に読ませる。当事者はモバイルで見ていることが多く Outliner はドロワー・NodeEditor はほぼ未使用なので、この 220x160px が構造理解の全帯域である — 読めないことは採用障壁そのもの"
                                 state ToBeReviewed
                                 groups adr-094, adr-095, adr-167
+                                labels owner-trial
+
+                                    assumption TrialLinkNetworkOnThePhone
+                                    uuid 7b4441e7-d89a-435a-a326-05e9cb5f0b02
+                                    summary "当事者の実利用待ち: 当事者がスマホで LINK NETWORK パネルを使い、TF ツリー上の位置と制約の相手が同時に読めるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
 
                                     solution LinkNetworkTfTreeRegression
                                     uuid 7f2c6b48-3e91-4a5d-9c07-52b8d1e4f6a3
@@ -361,6 +371,11 @@ labels meta-goal, term-profit
                                 summary "実体を動かしたとき、どの入力経路を通っても『何の上に載っているか』が壊れない。床を抜けるか抜けないかがジェスチャの種類・実体の種類・カメラの向きによって変わらず、床下は事故ではなく宣言として起きる"
                                 state ToBeReviewed
                                 groups adr-097
+                                labels owner-trial
+
+                                    assumption TrialPlacementInDailyUse
+                                    uuid d5ade8b3-e4a8-4a86-b6ad-efc6d6564342
+                                    summary "当事者の実利用待ち: 当事者が普段の操作 (Grab・数値入力・タッチ) で物を動かし、何の上に載るかが予想どおりかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
 
                                     solution PlacementPolicyAtOneEntry
                                     uuid 2b754e6c-7a01-4555-a145-64867d56425c
@@ -937,6 +952,12 @@ labels meta-goal, term-profit
             summary "ADR-177 の論証木 (top goal EveryInvestmentReadsInOneOrderAndClosesWithTheLedger) を吊る。どの ADR の木も 1 つの型で書かれ、段ごとに見積と実績の工数を持ち、残しは登録簿と双方向に照合されて片付いた日に木から消える — ROI_i の分母 I_i が木ごとに同じ形で読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを名指しする"
             artifacts
             - "docs/gsn/adr-177-an-adr-tree-has-one-skeleton-and-closes-with-the-ledger.gsn"
+
+            solution Adr187Tree
+            uuid 998ad715-82d8-498b-a822-70a0c0a69a87
+            summary "ADR-187 の論証木 (top goal TreesReadTheirStateFromWhatRuns) を吊る。木の最上位の state を ADR の Status と未決の枝から導き、証拠のテストが CI の範囲に入っていることを数え、当事者を待つ枝を満期と一覧で当事者へ届ける — 木を開いた人が投資の成否 (ROI_i の分子) をいまの事実で読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを名指しする"
+            artifacts
+            - "docs/gsn/adr-187-an-adr-tree-reads-its-state-and-its-evidence-from-what-runs.gsn"
 
         goal EveryTermIsMeasured
         uuid f3a0a25f-cae6-4c54-9a68-4c6543a752b9

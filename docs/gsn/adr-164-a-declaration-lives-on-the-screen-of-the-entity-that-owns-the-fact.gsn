@@ -3,8 +3,8 @@ GOALS adr164_a_declaration_lives_on_the_screen_of_the_entity_that_owns_the_fact
 goal EveryDeclarationIsShownUnderTheEntityThatOwnsIt
 uuid e6ae031e-a0c3-4f74-a2eb-e725805e127f
 summary "画面のある場所に出ている宣言は、その場所が指す実体の事実だけである。どの宣言にも持ち主の実体があり、その実体を選べば宣言に届く。持ち主のいない宣言は無い"
-state UnderReview
-labels adr-164, adr-110, adr-129, adr-149, adr-152, adr-157, ia-redesign, principle-33, principle-31, proposed, term-p-operate, change-presentation
+state Approved
+labels adr-164, adr-110, adr-129, adr-149, adr-152, adr-157, ia-redesign, principle-33, principle-31, term-p-operate, change-presentation, frozen
 artifacts
 - "docs/adr/ADR-164-a-declaration-lives-on-the-screen-of-the-entity-that-owns-the-fact.md"
 

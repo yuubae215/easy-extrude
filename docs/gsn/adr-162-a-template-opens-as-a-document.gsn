@@ -4,7 +4,7 @@ goal AnObjectBornFromADocumentIsDeclarableWithoutReDerivingIt
 uuid c94433f8-04b1-40e1-ab5a-f8699bbdd137
 summary "Home テンプレから生まれた物へ質量・重心・把持仕様を宣言する押下は、画面からの取り込み (ADR-159) を経ずに普通の doc edit として通り、物の id もリンクも変わらず、undo 1 回で戻る"
 state Approved
-labels adr-162, adr-159, adr-129, adr-089, adr-046, declaration, ssot, principle-23, principle-31, implemented, term-p-reach, change-entrance
+labels adr-162, adr-159, adr-129, adr-089, adr-046, declaration, ssot, principle-23, principle-31, term-p-reach, change-entrance, frozen
 artifacts
 - "docs/adr/ADR-162-a-template-opens-as-a-document.md"
 

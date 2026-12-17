@@ -4,7 +4,7 @@ goal ADeclarationAboutAnObjectOnTheScreenLandsInTheDocumentInOnePress
 uuid 5fb0a372-a19e-4c84-8a34-7a728d2fbb71
 summary "画面に置いた物へ把持仕様・質量・重心を宣言する押下は、文書を作る・読む手順を挟まずに通り、宣言は文書の事実として undo・エクスポート・再生成を ADR-129 と同じ経路で通る。通せないときは理由が出て、何も変わらない"
 state Approved
-labels adr-159, adr-129, adr-131, adr-132, adr-152, grasp, declaration, principle-11, principle-31, principle-1, implemented, term-p-reach, change-entrance
+labels adr-159, adr-129, adr-131, adr-132, adr-152, grasp, declaration, principle-11, principle-31, principle-1, term-p-reach, change-entrance, frozen
 artifacts
 - "docs/adr/ADR-159-declaring-on-the-screen-brings-the-object-into-the-document.md"
 

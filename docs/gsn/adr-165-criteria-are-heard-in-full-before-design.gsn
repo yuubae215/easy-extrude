@@ -3,8 +3,8 @@ GOALS adr165_criteria_are_heard_in_full_before_design
 goal EveryEndUsersCriteriaAreHeardAndAgreedBeforeDesign
 uuid 7de39dd9-aa35-4c18-a864-2fc21b686523
 summary "設計が始まる時点で、すべてのエンドユーザの、すべての要素の期待値と重みが文書にあり、全員が合意している。合意の後に線が動いたなら、誰が・何を見て・誰の承認で動かしたかが残っている"
-state UnderReview
-labels adr-165, adr-063, adr-104, adr-146, ia-redesign, principle-31, principle-33, principle-29, proposed, term-l-hidden, change-declaration
+state Approved
+labels adr-165, adr-063, adr-104, adr-146, ia-redesign, principle-31, principle-33, principle-29, term-l-hidden, change-declaration, frozen
 artifacts
 - "docs/adr/ADR-165-criteria-are-heard-in-full-before-design-and-the-agreed-line-moves-only-by-proposal.md"
 - "docs/ia-redesign/criteria-charamake-flow-v4.html"

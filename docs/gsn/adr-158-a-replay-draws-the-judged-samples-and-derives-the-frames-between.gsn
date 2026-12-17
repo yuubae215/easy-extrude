@@ -3,8 +3,8 @@ GOALS adr158_a_replay_draws_the_judged_samples
 goal AReplayShowsWhereItHitsFromJudgedSamples
 uuid 0a7730f5-4bfe-431d-b9a5-4dffe4b7c49b
 summary "棄却された候補について、どの相のどの時点で・どの部位が・何に当たるかが再生で見え、当たりとして見えるフレームは core が判定した標本そのものである。再生の長さ・速さ・フレームレートは通信量にも core の負荷にも効かない"
-state UnderReview
-labels adr-158, adr-157, adr-146, adr-150, grasp, replay, principle-29, principle-30, accepted, term-l-blind, change-diagnosis
+state ToBeDeveloped
+labels adr-158, adr-157, adr-146, adr-150, grasp, replay, principle-29, principle-30, term-l-blind, change-diagnosis, frozen
 artifacts
 - "docs/adr/ADR-158-a-replay-draws-the-judged-samples-and-derives-the-frames-between.md"
 
