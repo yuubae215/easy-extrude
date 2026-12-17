@@ -61,6 +61,8 @@
 
 ## 検証
 
+goal ごとの支えの正本は論証木 `docs/gsn/adr-186-ifc-classes-for-the-line-come-first.gsn` (事業木では p_operate の `OtherAdoptionBranchesCovered` に吊る)。
+
 - `src/domain/IFCClassRegistry.test.js` — 群の宣言と個数 (空の群が 0)、ラインが先頭で建築が畳まれる、
   名前の語の決定、チップの並びと上限、最近使ったものの更新。
 - `e2e/npanel-picker.spec.js` — スマホでチップが日常の 3 つ、名前を「制御盤 A」にすると先頭が

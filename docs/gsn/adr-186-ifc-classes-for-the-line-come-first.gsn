@@ -1,0 +1,168 @@
+GOALS adr186_ifc_classes_for_the_line_come_first
+
+goal IfcClassesForTheLineComeFirst
+uuid 0370bd29-1d88-4bda-a33f-06d270ab52f7
+summary "ADR-186 は p_operate を上げる: 柵・センサー・制御盤のようなラインのクラスが 1 タップで付き、ピッカーはラインの機器から開く。建築の部材は必要なときだけ開く"
+state UnderReview
+labels schema-adr, adr-186, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"
+
+    context NowTheListIsForBuildings
+    uuid b4365c96-0ceb-4734-ae8a-e73eefc808c8
+    summary "現状: IFC の一覧は柱・梁・壁・階段が中心の 22 クラスで、ラインの機器を表すクラスが無く、付けるたびにピッカーを開いて探す必要があった (当事者 2026-12-16)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 0849733a-a09a-4237-9b9c-f429a4b8b1f0
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid c68d7d74-3040-4af5-bac1-1f42e0639ba9
+        summary "結論まで安く速く着く: レジストリの並べ替えと語表と純粋関数 2 つで、Solid.ifcClass・コマンド・ティント・契約を変えない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 1e653a1e-40e1-42d5-9544-7c59b971219b
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid db13e5c2-486d-4749-9b9b-12f497581256
+                summary "1 段で、スマホのチップが日常の 3 つを出し、名前から勧めが先頭に来て押すと付き、ピッカーがラインから開いて建築が畳まれることが分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 359b6a0b-8303-46ca-a229-3815f4d2dab9
+                    summary "工数: 見積 1 commit (レジストリ・語表・チップ・ピッカーの畳み・ADR・木・台帳) / 実績 2026-12-16 の 1 commit と GSN の追補 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid a9db43c5-6db0-4d2b-8539-a7d4268cd487
+                    summary "node --test IFCClassRegistry.test.js (7 件) を含む全体が緑。e2e npanel-picker の ADR-186 の 2 本が緑"
+                    artifacts
+                    - "src/domain/IFCClassRegistry.test.js"
+                    - "e2e/npanel-picker.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 3c0d2ed0-5aef-4be9-827f-073b56298f44
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 0b56e7a6-6563-4ad6-9a72-22b1f763ee9b
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 43229474-b503-4e80-8c99-aacdb14dd4ba
+                summary "群を用途の順に宣言し、建築の群は畳む。宣言の無い群は読み込みで throw。検索は畳んだ群の中まで届く"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 4ef90196-054c-4f01-a2c0-b89d723015e1
+                    summary "一般形: 頻度による段階的開示 (progressive disclosure)"
+
+                    justification D1Rejected
+                    uuid 9d5b9032-46f0-45cb-a7fd-d16a7ca4af3c
+                    summary "却下: 建築のクラスを消す — 隣の工程を壁や柱で置く使い方と保存済みのシーンを壊す"
+
+                    solution D1Evidence
+                    uuid e242db4c-f92d-4e12-ab01-dc5c77f24643
+                    summary "群の宣言と個数 (空の群が 0)、ラインが先頭で建築が畳まれることを IFCClassRegistry.test.js が、畳みと検索を e2e npanel-picker が問う"
+                    artifacts
+                    - "src/domain/IFCClassRegistry.test.js"
+                    - "e2e/npanel-picker.spec.js"
+
+                goal D2Decision
+                uuid 8623bf59-83cb-469b-8707-f83ff9e8e3e2
+                summary "ラインのクラスを IFC 4.3 で実在を確かめて足す。IfcEquipmentElement は消さずに Legacy へ"
+                labels decision-D2
+
+                    context D2Form
+                    uuid f3e104fc-32a4-4a85-bd1c-dbefd66ceeee
+                    summary "一般形: 外部の標準の語彙に揃える (独自のクラス名を作らない)"
+
+                    justification D2Rejected
+                    uuid 365a2376-0af9-41e7-afde-a829e3e0283f
+                    summary "却下: IfcBuildingElementProxy + 名前で済ませる — IFC を読む側に何も伝わらない"
+
+                    solution D2Evidence
+                    uuid 35c72358-3003-4892-a94f-4892a0335287
+                    summary "保存済みの IfcEquipmentElement がバッジに解決されることと、クラス名と色の重複なしを IFCClassRegistry.test.js が問う"
+                    artifacts
+                    - "src/domain/IFCClassRegistry.test.js"
+
+                goal D3Decision
+                uuid 01e6cd87-941b-4b10-9ffb-f92dec426148
+                summary "名前の語表から 1 つを決定的に勧め、自動では付けない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid a1065b47-cfe5-49bc-a776-b5a9a1e2dfa0
+                    summary "一般形: 決定的な辞書引き (動詞境界 ADR-056/077 — 類似度で提案しない)"
+
+                    justification D3Rejected
+                    uuid c1f728a3-c8c9-4181-ad6b-3d9e1e00b9a5
+                    summary "却下: 資産を置いたときに付ける — 資産のコミットは箱を置かない (ADR-063)。名前で自動に付ける — 部分一致の誤りが黙って残る"
+
+                    solution D3Evidence
+                    uuid 86c54875-d806-48ba-8bc6-19fce0ca0d79
+                    summary "語の決定 (安全柵・制御盤・PLC盤・PLC・語なし) を IFCClassRegistry.test.js が、「制御盤 A」で先頭が勧めになり押すと付くことを e2e npanel-picker が問う"
+                    artifacts
+                    - "src/domain/IFCClassRegistry.test.js"
+                    - "e2e/npanel-picker.spec.js"
+
+                goal D4Decision
+                uuid 4a23adfc-d640-4f29-b77c-b50238d7b46c
+                summary "チップは最大 4 つ: 勧め → 最近使った → 日常の 3 つ。今のクラスは出さない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 1d33640c-7f2a-451f-8cce-66cc85f7c21d
+                    summary "一般形: 最近使ったものの一覧 (MRU) に既定の床を敷く"
+
+                    justification D4Rejected
+                    uuid dd17ab2f-bbcc-4c48-935c-bd29361e4564
+                    summary "却下: 使用回数で並べる — 回数を数えて保つ状態が増え、並びが読めなくなる"
+
+                    solution D4Evidence
+                    uuid 2da21f94-05f4-458a-a1df-ef48f60472cc
+                    summary "並び・一意・上限・今のクラスの除外を IFCClassRegistry.test.js が問う"
+                    artifacts
+                    - "src/domain/IFCClassRegistry.test.js"
+
+                goal D5Decision
+                uuid 582f1e01-9edc-4ec2-9b01-1c5072672fba
+                summary "最近使ったものは表示状態で、シーンにも契約にも載せない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid e60a6f5d-7387-4ff4-841f-788bb3af5c6a
+                    summary "一般形: 表示状態と文書の事実の分離 (原則 #29)"
+
+                    justification D5Rejected
+                    uuid 09467db5-2fec-459b-ba68-dd2c9ce850b5
+                    summary "却下: シーンに保存する — 人の癖が共有する文書に混ざる"
+
+                    solution D5Evidence
+                    uuid 7dfdfbc3-e64e-4c8f-82eb-035140d87425
+                    summary "STATE_LEDGER の「最近使った IFC クラス」行が書き手と基数 0..6 を宣言する"
+                    artifacts
+                    - "docs/STATE_LEDGER.md"
+
+        goal TheTradeoffsAreNamed
+        uuid 28814f9d-cd0f-431b-8fcf-072a617c58ab
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 1e09cfdb-8a25-4135-9ff3-2c8a2637038c
+            summary "残しと崩れごとに論じる"
+
+                goal RecentIsLostOnReload
+                uuid 789e57f3-c84e-4bfc-ae68-c0b18cc05590
+                summary "最近使ったものはタブを閉じると消え、PredefinedType (FENCE など) は持たない"
+                labels owner-decision
+
+                    solution RecentIsLostOnReloadIsRecorded
+                    uuid 4f3a6f71-f04e-4105-a21f-0d726dd1e775
+                    summary "ADR-186 の「正直な限界」が受け入れた側を書く"
+                    artifacts
+                    - "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"
