@@ -42,6 +42,7 @@ import re
 import sys
 import tempfile
 import uuid as uuidlib
+from datetime import date
 from dataclasses import dataclass, field
 
 TYPES = {"goal", "strategy", "solution", "context", "assumption", "justification"}
@@ -470,6 +471,23 @@ def _decision_goals(goals, m, where):
     return found
 
 
+def _leaf_tier(goals, m):
+    """Stage, decision and trade-off goals are the skeleton's last goal tier.
+
+    The skeleton fixes depth and fan-out, which is why schema-adr trees get no shape advice
+    (ADR-187 D5). That holds only if nothing grows below this tier: a sub-goal or strategy
+    here would be a new decomposition axis outside the fixed five (rule 2).
+    """
+    for g in goals:
+        grown = [c for c in g.children if c.ntype in ("goal", "strategy")]
+        if grown:
+            m.errors.append(
+                f"line {g.line} ({g.ident}): stage / decision / trade-off goals are the last goal tier — "
+                f"{len(grown)} {'/'.join(sorted({c.ntype for c in grown}))} below it adds an axis the "
+                "schema does not have; support it with solution / context / assumption, or cut the ADR differently"
+            )
+
+
 def check_schema(m, root):
     top = [r for r in m.roots if r.ntype == "goal"]
     if not top or "schema-adr" not in top[0].labels:
@@ -527,6 +545,8 @@ def check_schema(m, root):
                 "only trees moved from before the schema may carry estimate-predates-schema"
             )
 
+    _leaf_tier(stages, m)
+
     # G2 — decisions (flat, or split into logic and machine)
     gen = by_role["pillar-general"]
     gw = f"line {gen.line} ({gen.ident})"
@@ -556,10 +576,13 @@ def check_schema(m, root):
             f"(missing {missing or '-'}, not in ADR {extra or '-'})"
         )
 
+    _leaf_tier([g for _, g in everything], m)
+
     # G3 — open deferrals match the ledger both ways; every break has a closed state
     trade = by_role["pillar-tradeoff"]
     tw = f"line {trade.line} ({trade.ident})"
     tgoals = _goals_under(trade, S_TRADEOFF, m, tw)
+    _leaf_tier(tgoals, m)
     tlabels = {l for g in tgoals for l in g.labels}
     breaks = {d for d, g in everything if "not-homomorphic" in g.labels}
     for g in tgoals:
@@ -660,10 +683,15 @@ def cmd_review_open(files, output):
     out = [f"# 当事者を待っている枝 — 判断 {len(decisions)} 件 · 実利用 {len(trials)} 件", ""]
     out.append("## 判断待ち (owner-decision) — 残しにするか受け入れるかを決める")
     out += [f"- {n.summary} — `{os.path.basename(p)}` ({n.ident})" for p, n in decisions] or ["- なし"]
-    out += ["", "## 実利用待ち (owner-trial) — 使ってみて、結果を木に書く"]
+    # Overdue waits come first: a date never fails the gate (the same commit would turn red
+    # tomorrow and stop an unrelated PR), so this list is where an overdue wait is told.
+    today = date.today().isoformat()
     trials.sort(key=lambda pn: _expiry_of(pn[1]) or "9999")
-    out += [f"- 満期 {_expiry_of(n) or '未記入'} — {n.summary} — `{os.path.basename(p)}` ({n.ident})"
-            for p, n in trials] or ["- なし"]
+    overdue = [(p, n) for p, n in trials if (_expiry_of(n) or "9999") <= today]
+    out[0] += f" (うち満期切れ {len(overdue)} 件)" if overdue else ""
+    out += ["", "## 実利用待ち (owner-trial) — 使ってみて、結果を木に書く"]
+    out += [f"- {'⚠ 満期切れ' if (p, n) in overdue else '満期'} {_expiry_of(n) or '未記入'} — {n.summary} — "
+            f"`{os.path.basename(p)}` ({n.ident})" for p, n in trials] or ["- なし"]
     text = "\n".join(out) + "\n"
     if output:
         with open(output, "w", encoding="utf-8") as f:
@@ -1153,6 +1181,26 @@ labels frozen
         - "no/such/file.txt"
 """,
         {"errors": ["artifact does not exist"], "absent": ["no strategy naming", "goal-tree depth"]},
+    ),
+    (
+        "schema-adr: a goal grown below a decision is an error — the skeleton fixes depth (ADR-187 D5)",
+        _SCHEMA_CLEAN.replace(
+            '                    solution Eb\n                    uuid x\n                    summary "ran it"\n',
+            '                    goal Deeper\n                    uuid x\n                    summary "a deeper claim"\n'
+            '                        solution Eb\n                        uuid x\n                        summary "ran it"\n'),
+        {"errors": ["(Db): stage / decision / trade-off goals are the last goal tier"],
+         "absent": ["goal-tree depth", "no strategy naming"]},
+    ),
+    (
+        "schema-adr: a pillar decomposed goal→goal without its fixed strategy is an error, not shape advice",
+        _SCHEMA_CLEAN.replace(
+            '            strategy S2\n            uuid x\n            summary "決定ごとに論じる"\n', ""),
+        {"errors": ["needs exactly one strategy '決定ごとに論じる'"], "absent": ["no strategy naming"]},
+    ),
+    (
+        "schema-adr: a fixed strategy fanning out to one goal is not warned on — its source decides",
+        _SCHEMA_CLEAN.replace("summary \"結論まで安く速く着く\"", "summary \"結論まで安く速く着く\""),
+        {"clean": True, "absent": ["fans out"]},
     ),
     (
         "frozen and schema-adr exclude each other",

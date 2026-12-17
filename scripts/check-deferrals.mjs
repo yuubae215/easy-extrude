@@ -554,7 +554,7 @@ if (ledger !== null && proseExpiry.length !== PROSE_EXPIRY_BASELINE) {
     `Q5 REACH: 機械が読める満期 trigger を持たない行が ${proseExpiry.length} 件 ` +
     `(baseline ${PROSE_EXPIRY_BASELINE} から ${dir}) — ${proseExpiry.map(r => r.id).join(', ')}\n` +
     (proseExpiry.length > PROSE_EXPIRY_BASELINE
-      ? '    満期欄に trigger を書けるなら書くこと — 5 形ある (ADR-123 D5 + ADR-187 の DATE):\n' +
+      ? '    満期欄に trigger を書けるなら書くこと — 4 形ある (ADR-123 D5):\n' +
         TRIGGER_HELP +
         '    どれでも書けない満期 — 外部条件 (「nightly Rust が安定化したとき」等) — なら\n' +
         '    baseline を上げ、理由を登録簿に宣言すること。\n' +

@@ -67,7 +67,12 @@
 - **D3 — 当事者を待つ枝は、ラベル・満期・一覧・PR の節で当事者に届ける。**
   実利用待ちを `owner-trial` で宣言し、子の assumption か context に `満期=DATE:YYYY-MM-DD` を書く
   (満期の文法に DATE を足した — `scripts/expiry-trigger.mjs`。repo に跡が残らない待ちだけに使う)。
-  lint は満期の無い `owner-trial` を落とし、G10 は個数を ratchet で縛って満期切れを落とす。
+  lint は満期の無い `owner-trial` を落とし、G10 は個数を ratchet で縛る。**満期を過ぎても gate は落とさない**
+  (PR #502 レビューで改訂): 日付で落とすと同じ commit が翌日赤になり、止まるのは待ちと無関係な PR を出した側で、
+  知らせは当事者に届かない。gate を落とす満期は repo の事象で決まる 4 形だけ (原則 #32)。日付の満期は
+  `evaluateDate` が別の種として読み、`check-gsn-debt` の印字と `review --open` の先頭 (⚠ 満期切れ) で知らせる —
+  `hasExpiryTrigger` / `evaluateTriggers` は DATE を読まないので、登録簿 (`check-deferrals`) や G4 で日付が gate に
+  入ることもない。
   `gsn_tool.py review --open docs/gsn/*.gsn` が判断待ちと実利用待ちを木をまたいで 1 つの一覧に出し、
   PR のひな形の「論証木」節にその冒頭を貼る。
 - **D4 — `却下:` は任意にする。** 却下した案と理由の正本は ADR 本文。木の決定の goal が必ず持つのは
@@ -75,7 +80,9 @@
 - **D5 — 移っていない 79 本は凍結を宣言し、ADR の木では形の警告を出さない。**
   最上位の goal に `frozen` を付けた木は読むだけの記録で、型の検査 (規則 1〜10) と形の警告 (深さ・fan-out・
   strategy の無い goal→goal・根が複数) の対象外。エラー (uuid・artifact の実在・支えの宣言) は今までどおり。
-  `schema-adr` の木も骨格が型で決まるので形の警告を出さない。G7 は「型も凍結も名乗らない木 = 0 本」と
+  `schema-adr` の木も骨格が型で決まるので形の警告を出さない。その前提を lint が問う: 段・決定・折り合いの goal は
+  最後の goal の段で、その下に goal や strategy を置くとエラー (深さが型の外で伸びない)。pillar を固定の戦略
+  抜きで goal→goal に分けてもエラー (PR #502 レビュー — 「外した」のではなく「型が保証する」ことを selftest で問う)。G7 は「型も凍結も名乗らない木 = 0 本」と
   「凍結の本数は増えない」を問う。凍結した木を直すときは型へ移し、`frozen` を外して baseline を下げる。
 
 ```mermaid
@@ -84,7 +91,7 @@ flowchart LR
   Open["未決の枝の個数<br/>def / owner-* / support-*"] --> D1
   CI["CI の範囲<br/>(CI_SCOPES — ci.yml と照合)"] --> D2["証拠のテスト<br/>(G9)"]
   Trial["owner-trial + 満期=DATE"] --> Open
-  Trial --> D3["review --open → PR の論証木の節<br/>満期切れ (G10)"]
+  Trial --> D3["review --open → PR の論証木の節<br/>満期切れは知らせるだけ (G10)"]
   Decision["owner-decision"] --> Open
   Decision --> D3
 ```
@@ -95,7 +102,8 @@ flowchart LR
   ある木は `ToBeDeveloped`)。23 本から Status の写しのラベルを外した。
 - lint の警告は 87 件 → 0 件。消えた 1 件は凍結した木の context が退役したファイル (`SelectPulse.js`) を指していたもの。
 - 事業木の 3 goal (環境の再現・LINK NETWORK の読みやすさ・載っている物が壊れない) に `owner-trial` と
-  満期 2027-01-31 を付けた。満期を過ぎると CI が落ちる — 当事者に聞いて結果を書くか、理由を書いて延ばす。
+  満期 2027-01-31 を付けた。満期を過ぎると `review --open` の先頭と `check-gsn-debt` の印字が知らせる (gate は落とさない) —
+  当事者に聞いて結果を書くか、理由を書いて延ばす。
 - **崩れ (D3):** 義務は起きる事象の側に書くのが原則 #32 だが、当事者の実利用は repo に事象を残さないので
   日付で待つ。repo に跡を残す形 (たとえば `docs/dogfooding/` の記録) が出来たら、その待ちは PATH / GREP の満期へ移す。
 - **崩れ (D5):** 凍結した木は「触ったら移す」を機械では強制しない (凍結した木への編集を検出しない)。

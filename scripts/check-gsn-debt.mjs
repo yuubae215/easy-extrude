@@ -74,7 +74,10 @@
  *   G9 EVIDENCE   — solution がテストのファイルを指すなら、そのファイルは CI が走らせる範囲に
  *                   入っている (ADR-187 D2)。範囲の表は scripts/gsn-tree.mjs の CI_SCOPES。
  *   G10 TRIAL     — 当事者の実利用待ち (`owner-trial`) の個数を ratchet で縛り、満期
- *                   (`満期=DATE:YYYY-MM-DD`) を過ぎたものを落とす (ADR-187 D3)。
+ *                   (`満期=DATE:YYYY-MM-DD`) がちょうど 1 つ実在する日付であることを問う (ADR-187 D3)。
+ *                   **満期を過ぎても gate は落とさない** — 日付で落とすと同じ commit が翌日赤になり、
+ *                   止まるのは無関係な PR を出した側になる (PR #502 レビュー)。過ぎた待ちは印字と
+ *                   `gsn_tool.py review --open` の先頭で知らせる。
  *
  * ## 満期の書き方
  *
@@ -104,7 +107,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { adrStatuses } from './adr-status.mjs'
-import { hasExpiryTrigger, evaluateTriggers, TRIGGER_HELP } from './expiry-trigger.mjs'
+import { hasExpiryTrigger, evaluateTriggers, evaluateDate, TRIGGER_HELP } from './expiry-trigger.mjs'
 import { summaryText } from './gsn-summary.mjs'
 import { BUSINESS_TREE, TAG, collectHungTrees, collectHangSites, topGoalLabels } from './gsn-attribution.mjs'
 import { readGsn, topGoal, countOpenBranches, derivedTopState, ciScopeOf, ciScopeDrift, CI_SCOPES } from './gsn-tree.mjs'
@@ -890,24 +893,31 @@ if (trials.length !== OWNER_TRIAL_BASELINE) {
       ? '    待ちを足したなら、同じ commit で OWNER_TRIAL_BASELINE を上げ、PR の「論証木」節に載せること。\n'
       : '    決着した待ちを外したなら、同じ commit で OWNER_TRIAL_BASELINE を下げること。\n'))
 }
+const overdue = []
 for (const { tree, n } of trials) {
   const notes = n.children.filter(c => c.kind === 'assumption' || c.kind === 'context')
-  const dates = notes.flatMap(c => evaluateTriggers(c.summary, { root: ROOT, statuses }).filter(t => t.kind === 'DATE'))
+  const dates = notes.map(c => evaluateDate(c.summary)).filter(Boolean)
   if (dates.length !== 1) {
     errors.push(`G10 TRIAL: ${tree}:${n.line} ${n.ident} の満期 (満期=DATE:YYYY-MM-DD) が ${dates.length} 個 — ちょうど 1 個書くこと。\n`)
   } else if (dates[0].broken) {
     errors.push(`G10 TRIAL: ${tree}:${n.line} ${n.ident} の満期が壊れている — ${dates[0].broken}\n`)
-  } else if (dates[0].fired) {
-    errors.push(
-      `G10 TRIAL: ${tree}:${n.line} ${n.ident} の実利用待ちが満期 ${dates[0].what} を過ぎた — 「${n.summary.slice(0, 60)}…」\n` +
-      '    当事者に結果を聞き、成り立ったなら結果を solution に書いて owner-trial を外す。成り立たなければ\n' +
-      '    goal を Disapproved にして ADR の再検討へ。まだ試せていないなら、理由を書いて満期を延ばす。\n')
+  } else if (dates[0].due) {
+    overdue.push(`${tree}:${n.line} ${n.ident} (満期 ${dates[0].what}) — 「${n.summary.slice(0, 60)}…」`)
   }
 }
 
 // ── 出力 ─────────────────────────────────────────────────────────────────────
 
 if (FIX_STATE) console.error(`check-gsn-debt --fix-state: ${stateFixed} 本の最上位の state を書き換えた`)
+
+if (overdue.length > 0) {
+  // 知らせるだけ — gate は落とさない (G10 の注記)。
+  console.error(
+    `check-gsn-debt: 満期を過ぎた実利用待ち ${overdue.length} 個 (gate は落とさない — 当事者に聞く)\n` +
+    overdue.map(d => `  · ${d}`).join('\n') + '\n' +
+    '  成り立ったなら結果を solution に書いて owner-trial を外す。成り立たなければ goal を Disapproved に。\n' +
+    '  まだ試せていないなら、理由を書いて満期を延ばす。\n')
+}
 
 if (errors.length > 0) {
   console.error(`check-gsn-debt: ${errors.length} 件\n`)
@@ -925,4 +935,4 @@ console.error(
   `(項 ${businessTerms.size} · 種類 ${businessKinds.size}) / ` +
   `型の木 ${adrTrees.length - frozen.length - unmigrated.length}/${adrTrees.length} 本 · 凍結 ${frozen.length} 本 (baseline ${FROZEN_BASELINE}) / ` +
   `最上位の state が導出と一致 ${adrTrees.length}/${adrTrees.length} 本 / ` +
-  `テストの証拠 ${testEvidence} 件すべて CI の範囲内 / 実利用待ち ${trials.length} 個 (満期切れ 0)`)
+  `テストの証拠 ${testEvidence} 件すべて CI の範囲内 / 実利用待ち ${trials.length} 個 (満期切れ ${overdue.length} — 知らせるだけ)`)

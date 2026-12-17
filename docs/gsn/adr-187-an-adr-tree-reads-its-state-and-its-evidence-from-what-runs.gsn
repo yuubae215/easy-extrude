@@ -92,7 +92,7 @@ artifacts
 
                     solution D3Evidence
                     uuid 58831e86-fc6b-48e6-800d-b45d42923386
-                    summary "DATE の発火と壊れを gsn-summary.test.mjs が、満期の無い owner-trial を lint が、個数と満期切れを G10 が問う"
+                    summary "DATE が gate の満期に入らないことと due・壊れを gsn-summary.test.mjs が、満期の無い owner-trial を lint が、個数を G10 が問う"
                     artifacts
                     - "scripts/gsn-summary.test.mjs"
                     - ".github/pull_request_template.md"

@@ -72,7 +72,9 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
    `pnpm test:gsn-debt` G8 が照合し、`node scripts/check-gsn-debt.mjs --fix-state` が書く。Status の写しの
    ラベル (`proposed` / `accepted` / `implemented` など) を top goal に置かない (lint のエラー)。
    この規則は凍結した木にも当たる。
-12. **証拠は CI が走らせるテストを指す** (ADR-187 D2)。テストのファイルを指す solution は、そのファイルが
+12. **段・決定・折り合いの goal は最後の goal の段** (ADR-187 D5)。その下に goal / strategy を置かない —
+   形の警告を出さない代わりに、深さが型の外で伸びないことを lint が問う。
+13. **証拠は CI が走らせるテストを指す** (ADR-187 D2)。テストのファイルを指す solution は、そのファイルが
    CI の範囲 (`scripts/gsn-tree.mjs` `CI_SCOPES`) に入っていること (G9)。刻印 `(commit <hash>, <date>)` は
    CI で走らない証拠 (手の実測・実機) にだけ書く。経緯・起票時の記述・議事録は書かない
    (経緯は git と ADR が持つ。状態が変わったら summary を書き換え、state を動かす)。
@@ -87,8 +89,9 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
 - **assumption** は反証されうる仮説と、反証の形。
 - **`owner-decision`** ラベル: 当事者の判断を待っている goal。`gsn_tool.py review` が冒頭に集める。
 - **`owner-trial`** ラベル: 当事者の実利用を待っている goal (ADR-187 D3)。子の assumption か context に
-  何を試すかと `満期=DATE:YYYY-MM-DD` を書く (無ければ lint のエラー)。個数は G10 の ratchet、満期を過ぎたら
-  CI が落ちる — 当事者に結果を聞いて solution を書き `owner-trial` を外すか、理由を書いて延ばす。
+  何を試すかと `満期=DATE:YYYY-MM-DD` を書く (無ければ lint のエラー)。個数は G10 の ratchet。満期を過ぎても
+  gate は落とさず、`review --open` の先頭 (⚠ 満期切れ) と `check-gsn-debt` の印字で知らせる (日付で落とすと同じ commit が
+  翌日赤になる) — 当事者に結果を聞いて solution を書き `owner-trial` を外すか、理由を書いて延ばす。
   repo に跡が残る待ちなら DATE ではなく PATH / GREP の満期を使う。
 - **形の警告** (深さ・fan-out・strategy の無い goal→goal・根が複数) は型の木と凍結した木では出さない
   (ADR-187 D5 — 骨格が型で決まるか、読むだけの記録なので、誰も直さない警告が新しい警告を埋める)。
