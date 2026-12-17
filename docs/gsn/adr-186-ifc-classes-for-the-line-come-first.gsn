@@ -3,7 +3,7 @@ GOALS adr186_ifc_classes_for_the_line_come_first
 goal IfcClassesForTheLineComeFirst
 uuid 0370bd29-1d88-4bda-a33f-06d270ab52f7
 summary "ADR-186 は p_operate を上げる: 柵・センサー・制御盤のようなラインのクラスが 1 タップで付き、ピッカーはラインの機器から開く。建築の部材は必要なときだけ開く"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-186, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"

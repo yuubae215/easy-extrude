@@ -3,8 +3,8 @@ GOALS adr169_the_floor_holds_for_rotation_and_extrusion_too
 goal NoGestureLeavesTheFloorBrokenForTheNextGrab
 uuid 5861941c-f6b9-4421-92ef-60d59d9ae88a
 summary "回転・面押し出し・スケッチ押し出しのどれを通っても、grounded の実体は床を割らず、載っていた物は載ったままになる。次の Grab が床 clamp / stack assist で跳ねる・落ちることが無い"
-state UnderReview
-labels adr-169, placement, term-p-operate, change-manipulation
+state Approved
+labels adr-169, placement, term-p-operate, change-manipulation, frozen
 artifacts
 - "docs/adr/ADR-169-the-floor-holds-for-rotation-and-extrusion-too.md"
 - "docs/adr/ADR-097-support-is-entity-state-not-gesture-side-effect.md"

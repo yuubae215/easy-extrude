@@ -6,7 +6,7 @@
 - 状態台帳: 行を追加 — `docs/STATE_LEDGER.md` の「ADR の木の折り合い」(3 状態。状態機械は `docs/STATE_TRANSITIONS.md` §ADR の木の折り合い)
 - 段: a (型・lint・review を入れ、ADR-157 と ADR-172 の木を移す — この commit)
 - Retires: なし — 旧い形の木は消すのではなく移す。移っていない本数は G7 の ratchet が数え (D6)、移し終える義務は DEF-083 が持つ
-- Supersedes / Superseded by: なし。ADR-153 (事業木へ吊る) と ADR-126 (主張である残しは GSN に住む) を前提に、木の内側の形を決める
+- Supersedes / Superseded by: なし。ADR-153 (事業木へ吊る) と ADR-126 (主張である残しは GSN に住む) を前提に、木の内側の形を決める — **D6 (触ったときに移す) と規則 6 の `却下:` 必須は ADR-187 (D4・D5) が置き換えた** (2026-12-17)
 
 ## Context — Goal と力学
 
@@ -135,7 +135,7 @@ top goal に `estimate-predates-schema` を付けて見積の欠落を宣言す�
 
 ## 残し
 
-- **型に移っていない 79 本の木を移す — 未着手 (DEF-083)。** 触った木から移し、G7 の baseline を同じ commit で下げる。
+- **型に移っていない 79 本の木を移す (旧 DEF-083) — 決着 (2026-12-17 — ADR-187 D5):** 移さずに凍結 (`frozen`) を宣言した。DEF-083 は登録簿から消した。
 
 ## Lens notes
 

@@ -122,6 +122,8 @@ ADR-101 で別途起票することになった)。逆向きも同じ問いの�
 1〜5 の答えが「非自明・不可逆な設計選択を含む」なら ADR を起こす。その場合
 **同じ PR で GSN 論証木も起こす (無条件)** — 規律の正本は adr skill
 (`.claude/skills/adr/SKILL.md` §GSN 併設) にあるので、ここには写さない (核 §1.1)。
+木に当事者の判断待ち (`owner-decision`) や実利用待ち (`owner-trial`) が生まれるなら、その 1 行をここに書く
+(当事者に届く道 — 一覧は `gsn_tool.py review --open docs/gsn/*.gsn`、ADR-187 D3)。
 
 ## 出したあと
 

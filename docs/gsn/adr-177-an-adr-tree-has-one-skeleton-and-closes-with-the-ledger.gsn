@@ -218,18 +218,6 @@ artifacts
             uuid babd391d-3960-46c6-889d-478b74df058c
             summary "残しと崩れごとに論じる"
 
-                goal SeventyNineTreesAreStillInTheOldShape
-                uuid 114196d7-3f84-4787-9733-7604a4e5370a
-                summary "型に移っていない 79 本の木は旧い形のまま — 触った木から移す"
-                labels def-083
-
-                    solution Def083IsCounted
-                    uuid 5534cadd-ddb4-4a8f-9da0-5df9b54d8dbd
-                    summary "DEFERRAL_LEDGER の DEF-083 と、本数を数える check-gsn-debt G7"
-                    artifacts
-                    - "docs/DEFERRAL_LEDGER.md"
-                    - "scripts/check-gsn-debt.mjs"
-
                 goal TheTicketDecidesWhichTreeShowsADeferral
                 uuid 61d7964e-a978-472c-8186-faeae0c29f64
                 summary "残しは ticket の ADR の木にだけ出て、所在の ADR の木には出ない — 戻す費用は所在の列の照合"

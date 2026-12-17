@@ -4,7 +4,7 @@ goal ADemoOfTheProductIsRedeclaredNotReshot
 uuid e34d5098-7551-47a7-8c62-810cb3255961
 summary "製品の操作を、手で撮り直さずに何度でも同じ品質で動画にできる。撮る内容を変えるときに書き換えるのはシナリオ (何をするか) の宣言だけで、録画の機構には触らない"
 state Approved
-labels adr-160, principle-3, principle-29, principle-30, implemented, term-p-reach, change-first-view
+labels adr-160, principle-3, principle-29, principle-30, term-p-reach, change-first-view, frozen
 artifacts
 - "docs/adr/ADR-160-screencasts-are-declared-scenarios-recorded-on-virtual-time.md"
 

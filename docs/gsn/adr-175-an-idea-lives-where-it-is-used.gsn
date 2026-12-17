@@ -3,8 +3,8 @@ GOALS adr175_an_idea_lives_where_it_is_used
 goal IdeasAreAddedAtTheSpeedOfWhereTheyAreUsed
 uuid bbc9135e-9cd9-404a-a533-1591a7017a24
 summary "アイデア (コスト関数・重み・ランキング・ヒューリスティック・判断知) を、使う場所のすぐ横で、使う場所の速さで足していける。それでも同じアイデアの源は 1 つで、ワイヤは決定された事実だけを運び、決める語と提案する語は混ざらない"
-state UnderReview
-labels adr-175, adr-146, adr-060, adr-056, adr-077, principle-29, principle-24, accepted, term-c-rework, change-boundary
+state ToBeDeveloped
+labels adr-175, adr-146, adr-060, adr-056, adr-077, principle-29, principle-24, term-c-rework, change-boundary, frozen
 artifacts
 - "docs/adr/ADR-175-an-idea-lives-where-it-is-used.md"
 

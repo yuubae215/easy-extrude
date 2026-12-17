@@ -3,8 +3,8 @@ GOALS adr170_the_floor_comes_from_belonging_to_a_district
 goal WhereAThingStandsIsDeclaredByPlace
 uuid 3244f147-eeb7-40cc-b5ca-57a17a9aca86
 summary "物がどこに属し、どの床に立つかが場所 (地区) の宣言として文書に残り、何も定義していないシーンでも最初の一手が詰まらない"
-state UnderReview
-labels adr-170, placement, term-p-operate, change-manipulation
+state Approved
+labels adr-170, placement, term-p-operate, change-manipulation, frozen
 artifacts
 - "docs/adr/ADR-170-the-floor-comes-from-belonging-to-a-district.md"
 

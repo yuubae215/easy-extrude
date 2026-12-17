@@ -4,7 +4,7 @@ goal HoldQuantitiesAreKnownInRealityFromFewTrials
 uuid f9b4d090-9e97-4f01-a8e4-69d47bf703aa
 summary "判定の式に入っている保持の量 (保持力・摩擦係数・カップの実効半径・握る力) の実物での値と、判定の式が現実から外れる幅が、少ない試行から区間で分かり、まだ試していない配置で保持できる確率が言える。判定の真偽値はそれに動かされない"
 state UnderReview
-labels adr-174, grasp, field-trials, adr-173, adr-122, adr-156, principle-24, proposed, term-q, change-judgement-correctness
+labels adr-174, grasp, field-trials, adr-173, adr-122, adr-156, principle-24, term-q, change-judgement-correctness, frozen
 artifacts
 - "docs/adr/ADR-174-hold-parameters-are-identified-from-trials-designed-to-break-one-axis.md"
 

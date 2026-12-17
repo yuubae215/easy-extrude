@@ -3,7 +3,7 @@ GOALS adr184_a_robot_base_is_a_point_a_relation_can_name
 goal ARobotBaseIsAPointARelationCanName
 uuid b5528503-50fe-4c6a-a6bc-3eb3ce635f6e
 summary "ADR-184 は p_operate を上げる: 台座を動かせば台座の関係も帯で差し出され、受けた主張は一致と読まれ、横の面には見る人からの向きが表示だけ添わる"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-184, term-p-operate, change-manipulation
 artifacts
 - "docs/adr/ADR-184-a-robot-base-is-a-point-a-relation-can-name.md"

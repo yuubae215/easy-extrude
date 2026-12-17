@@ -4,7 +4,7 @@ goal TheScreenSpeaksOneLanguage
 uuid 4aa6708e-c4fb-4546-8417-0edf9f6561dc
 summary "画面に出る文言の言語が 1 つ (英語) に決まっていて、決まっていることを機械が問う。入力は日英どちらも受ける"
 state Approved
-labels adr-161, principle-31, implemented, term-p-operate, change-presentation
+labels adr-161, principle-31, term-p-operate, change-presentation, frozen
 artifacts
 - "docs/adr/ADR-161-the-ui-speaks-english.md"
 

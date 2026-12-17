@@ -1557,6 +1557,30 @@ stateDiagram-v2
   落ちるので、木の直しは同じ commit に入る。木を開いて思い出す人を当てにしない。
 - **木の開閉は導出:** 残しも判断待ちも 0 個なら「閉じている」。`review` は見出しの行にそれを出し、3 欄は空でも「なし」を出す。
 
+## ADR の木の最上位の state — 導出 (ADR-187 D1)
+
+ADR の木 (`docs/gsn/adr-*.gsn`) の top goal の `state`。**保存せず導く**: 正本は ADR の Status と木の
+未決の枝 (`def-NNN` / `owner-decision` / `owner-trial` / `support-*` の goal) の個数で、木に書いた値は
+`pnpm test:gsn-debt` G8 が照合する写し。導き方の表は `scripts/gsn-tree.mjs` `TOP_STATE_BY_STATUS` ただ 1 つ。
+
+```mermaid
+stateDiagram-v2
+    [*] --> UnderReview: ADR を Proposed で起票
+    UnderReview --> ToBeDeveloped: Accepted (未決の枝が残る)
+    UnderReview --> Approved: Accepted (未決 0)
+    UnderReview --> Disapproved: Rejected
+    ToBeDeveloped --> Approved: 最後の未決の枝が閉じた (残しが決着・判断が出た・実利用の結果を書いた)
+    Approved --> ToBeDeveloped: 未決の枝が増えた (残し・判断待ち・実利用待ちを足した)
+    ToBeDeveloped --> ToBeReviewed: Superseded / Deprecated
+    Approved --> ToBeReviewed: Superseded / Deprecated
+```
+
+- **guard:** 遷移の条件は Status と未決の枝の個数だけ。証拠の鮮度は state に載せない — CI が毎回走らせる (D2)。
+- **禁止:** 導いた値と違う state を書くこと / Status の写しをラベルに置くこと (`proposed` など — lint のエラー) /
+  表に無い Status (throw)。
+- **発火 (原則 #32):** 遷移は Status を書き換える commit か、未決の枝のラベルを足し外しする commit で起きる。
+  その commit で G8 が落ちるので、`--fix-state` の書き換えは同じ commit に入る。
+
 ## 提案の帯 — hidden / ready / needs-speaker (ADR-183)
 
 実装は `src/controller/OfferBannerController.js` (唯一の書き手) と純粋な `src/service/OfferChoice.js`。

@@ -3,7 +3,7 @@ GOALS adr179_a_robot_says_which_arm_it_is
 goal EachRobotSaysWhichArmItIs
 uuid 3a0a5f7e-60c3-44bd-b2c6-b3c60be439f3
 summary "ADR-179 は q を上げる: ロボットは 1 台ずつ自分の機種を言い、運動学・描く鎖・包絡・機種に結ぶ表がその機種から導かれる"
-state UnderReview
+state Approved
 labels schema-adr, adr-179, term-q, change-judgement-correctness
 artifacts
 - "docs/adr/ADR-179-a-robot-says-which-arm-it-is.md"

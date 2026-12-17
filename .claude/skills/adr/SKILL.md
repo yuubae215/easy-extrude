@@ -55,7 +55,7 @@ ADR を新規に起こすときは、**同じ PR で `docs/gsn/<adr-slug>.gsn` �
 - **事業木へは起票と同じ PR で吊る (ADR-153)。** `docs/gsn/profit-growth.gsn` の、この ADR が
   動かす利益の式の項 (context `ProfitFormula`) の goal の下に `solution Adr<NNN>Tree` を 1 つ足し、
   `artifacts` に木のパスを書く。Proposed でも吊る — solution は goal を増やさないので事業木の
-  `ToBeDeveloped` は増えず、成熟度は木の側の state が持つ。**ちょうど 1 回**(主たる寄与先 1 つ。
+  `ToBeDeveloped` は増えず、成熟度は木の側の state が持つ (最上位の state は手で書かず、ADR の Status と未決の枝から導く — ADR-187、`node scripts/check-gsn-debt.mjs --fix-state`)。**ちょうど 1 回**(主たる寄与先 1 つ。
   副次的な寄与は木の側の `context` に書く)。吊り先の項が無いときは木を吊らずに置くのではなく、
   式を 1 段分解して項を足す。`pnpm test:gsn-debt` の G5 が吊られていない木・二重に吊られた木を落とす
   (2026-09-26 までは「保留してよい」とし、57 本中 52 本が吊られないまま溜まった)。

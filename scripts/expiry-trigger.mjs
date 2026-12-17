@@ -11,7 +11,7 @@
  * **満期の意味も 1 か所に置く:** trigger が発火する = **検査が落ちる** であって
  * 「片付く」ではない (ADR-124 §力学 3)。「片付いたかを問うべき時が来た」を機械が言う。
  *
- * ## 4 形
+ * ## 5 形
  *
  * | 形 | 満期の意味 |
  * |---|---|
@@ -19,6 +19,8 @@
  * | `満期=PATH:<path>`          | そのパスが**存在するようになった**とき |
  * | `満期=GREP:<path>::<regex>` | そのファイルにパターンが**現れた**とき |
  * | `満期=GONE:<path>::<regex>` | そのファイルからパターンが**消えた**とき |
+ * | `満期=DATE:YYYY-MM-DD`      | その日付に**なった**とき (ADR-187 — 当事者の実利用待ちのように、repo の中に
+ * |                             | 決着の跡が現れない待ちに使う。repo の何かで言えるなら上の 4 形を使う) |
  *
  * 正規表現に**リテラル空白と `|` を書けない** — 登録簿は Markdown の表なので `|` は
  * セル区切りとして食われ、空白は token の終わりとして食われる。`\s` と `[^x]` は
@@ -35,23 +37,30 @@ export const EXPIRY_ADR = /満期=(ADR-\d{3})/
 export const EXPIRY_PATH = /満期=PATH:([^\s|`]+)/
 export const EXPIRY_GREP = /満期=GREP:([^\s:|`]+)::([^\s|`]+)/
 export const EXPIRY_GONE = /満期=GONE:([^\s:|`]+)::([^\s|`]+)/
+export const EXPIRY_DATE = /満期=DATE:(\d{4}-\d{2}-\d{2})/
 
 /** @returns {boolean} 機械が読める満期 trigger を 1 つでも持つか。 */
 export function hasExpiryTrigger(text) {
   const s = text ?? ''
   return EXPIRY_ADR.test(s) || EXPIRY_PATH.test(s) ||
-         EXPIRY_GREP.test(s) || EXPIRY_GONE.test(s)
+         EXPIRY_GREP.test(s) || EXPIRY_GONE.test(s) || EXPIRY_DATE.test(s)
+}
+
+/** 今日の日付 (UTC の YYYY-MM-DD)。CI の時計で読む — 端末ごとに満期がずれないように。 */
+export function todayIso(now = new Date()) {
+  return now.toISOString().slice(0, 10)
 }
 
 /**
  * trigger を評価する (純粋計算 + ファイル読みだけ。判定文は呼び手が書く)。
  *
  * @param {string} text  満期欄 / assumption の summary など、trigger を含みうる文字列
- * @param {{root: string, statuses: Map<string, string>}} env
+ * @param {{root: string, statuses: Map<string, string>, today?: string}} env
+ *   `today` は `YYYY-MM-DD` (省略時は今日 — テストは固定値を渡す)
  * @returns {{kind: string, what: string, fired: boolean, broken: string|null}[]}
  *   `fired` = 満期が来た。`broken` = trigger 自体が壊れている理由 (指す先が無い等)。
  */
-export function evaluateTriggers(text, { root, statuses }) {
+export function evaluateTriggers(text, { root, statuses, today = todayIso() }) {
   const s = text ?? ''
   const out = []
 
@@ -87,12 +96,27 @@ export function evaluateTriggers(text, { root, statuses }) {
     out.push({ kind, what, fired: kind === 'GREP' ? found : !found, broken: null })
   }
 
+  const d = EXPIRY_DATE.exec(s)
+  if (d) {
+    // 実在しない日付 (2027-02-30 など) は満期が永久に来ないか即座に来るかのどちらかで、
+    // どちらも書き手の意図ではない — 壊れた trigger として言う。
+    const valid = !Number.isNaN(Date.parse(`${d[1]}T00:00:00Z`)) &&
+      new Date(`${d[1]}T00:00:00Z`).toISOString().slice(0, 10) === d[1]
+    out.push({
+      kind: 'DATE',
+      what: d[1],
+      fired: valid && today >= d[1],
+      broken: valid ? null : `${d[1]} は実在する日付ではない`,
+    })
+  }
+
   return out
 }
 
-/** 失敗メッセージで使う 4 形の案内 (文面も 1 か所)。 */
+/** 失敗メッセージで使う 5 形の案内 (文面も 1 か所)。 */
 export const TRIGGER_HELP =
   '      · `満期=ADR-NNN`              その ADR が Accepted になったとき\n' +
   '      · `満期=PATH:<path>`          そのパスが存在するようになったとき\n' +
   '      · `満期=GREP:<path>::<regex>` そのファイルにパターンが現れたとき\n' +
-  '      · `満期=GONE:<path>::<regex>` そのファイルからパターンが消えたとき\n'
+  '      · `満期=GONE:<path>::<regex>` そのファイルからパターンが消えたとき\n' +
+  '      · `満期=DATE:YYYY-MM-DD`      その日付になったとき (repo に跡が現れない待ちだけ)\n'

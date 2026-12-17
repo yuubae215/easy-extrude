@@ -3,8 +3,8 @@ GOALS adr153_every_investment_hangs_on_one_term_of_the_profit_formula
 goal EveryInvestmentHangsOnOneTermOfTheProfitFormula
 uuid c2670927-e16c-4211-8961-19572c8b4b8b
 summary "開発投資 (ADR とその論証木) はすべて、利益の式のちょうど 1 項に帰属しており、帰属していない投資と二重に帰属した投資が機械に見える。事業木の goal は話題ではなく式の項から導出されているので、項を持たない goal も、吊り先を持たない木も生まれない。解でなく性質: 『事業木に接続する』『grasp の枝を足す』は解の形"
-state UnderReview
-labels adr-153, adr-109, adr-126, principle-31, principle-32, kernel-1-2, kernel-0, gsn, term-roi, change-governance
+state Approved
+labels adr-153, adr-109, adr-126, principle-31, principle-32, kernel-1-2, kernel-0, gsn, term-roi, change-governance, frozen
 artifacts
 - "docs/adr/ADR-153-every-investment-hangs-on-one-term-of-the-profit-formula.md"
 

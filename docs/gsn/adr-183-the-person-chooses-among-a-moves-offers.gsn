@@ -3,7 +3,7 @@ GOALS adr183_the_person_chooses_among_a_moves_offers
 goal ThePersonChoosesAmongTheOffers
 uuid e8b2b4ad-8af3-4778-bd62-dd41e9a880f9
 summary "ADR-183 は p_operate を上げる: 移動が示した関係を、人が並びの中から選んで受けられ、受けるまで提案が待ち、受けたら何を主張したかが見え、断った提案は離すまで戻らない"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-183, term-p-operate, change-manipulation
 artifacts
 - "docs/adr/ADR-183-the-person-chooses-among-a-moves-offers.md"

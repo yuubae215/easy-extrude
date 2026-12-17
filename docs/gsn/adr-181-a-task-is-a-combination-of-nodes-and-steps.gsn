@@ -3,8 +3,8 @@ GOALS adr181_a_task_is_a_combination_of_nodes_and_steps
 goal TaskIsNamedFromTheNodesAndStepsItJoins
 uuid f851e027-3e32-4c92-9472-53dd1916c074
 summary "ADR-181 は L_hidden を下げる: 作業はノードの種類・置かれ方と間の工程の組み合わせで宣言でき、名前はそこから導かれる"
-state UnderReview
-labels schema-adr, adr-181, proposed, term-l-hidden, change-declaration
+state ToBeDeveloped
+labels schema-adr, adr-181, term-l-hidden, change-declaration
 artifacts
 - "docs/adr/ADR-181-a-task-is-a-combination-of-nodes-and-steps.md"
 

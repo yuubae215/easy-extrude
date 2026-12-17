@@ -39,6 +39,17 @@
 - [ ] `pnpm test:context` / `pnpm test:contract` / `pnpm test:core`（該当時）
 - [ ] 追加/更新したテスト:
 
+## 論証木（GSN — ADR-187）
+
+<!-- ADR / .gsn を触った PR は、触った木の `gsn_tool.py review` の冒頭（判断待ち・残し・工数の見積と実績）と、
+     当事者を待っている枝の一覧を貼る。ADR も .gsn も触らない PR は「N/A」。
+       python3 .claude/skills/gsn-meta-framework/scripts/gsn_tool.py review docs/gsn/<木>.gsn
+       python3 .claude/skills/gsn-meta-framework/scripts/gsn_tool.py review --open docs/gsn/*.gsn
+     判断待ち（owner-decision）と実利用待ち（owner-trial — 満期つき）は、ここに載せないと当事者の目に入らない。 -->
+
+- 触った木:
+- 判断待ち / 実利用待ち:
+
 ## Docs / Rules drift（#19）
 
 <!-- バグ修正・設計判断のたび、欠けていた暗黙ルール/理由を反映してから commit。 -->

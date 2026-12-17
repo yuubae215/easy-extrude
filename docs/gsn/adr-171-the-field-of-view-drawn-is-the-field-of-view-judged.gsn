@@ -3,8 +3,8 @@ GOALS adr171_the_field_of_view_drawn_is_the_field_of_view_judged
 goal WhatIsDrawnAsVisibleIsWhatIsJudgedVisible
 uuid 5f68dcca-8cce-499e-852f-0b0c1e7683e6
 summary "画面に描かれたカメラの視錐台の内側と、判定エンジンが『視野の内』とする範囲が一致する。半角 1 つで円錐を宣言していた既存のワイヤ利用者の答えは 1 つも動かない"
-state UnderReview
-labels adr-171, grasp, vision, term-q, change-depiction-parity
+state Approved
+labels adr-171, grasp, vision, term-q, change-depiction-parity, frozen
 artifacts
 - "docs/adr/ADR-171-the-field-of-view-drawn-is-the-field-of-view-judged.md"
 - "docs/adr/ADR-164-a-declaration-lives-on-the-screen-of-the-entity-that-owns-the-fact.md"

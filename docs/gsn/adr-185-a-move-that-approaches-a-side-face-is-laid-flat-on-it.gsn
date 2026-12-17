@@ -3,7 +3,7 @@ GOALS adr185_a_move_that_approaches_a_side_face_is_laid_flat_on_it
 goal AMoveThatApproachesASideFaceIsLaidFlatOnIt
 uuid 242a95bd-5af8-4551-86f6-7597802b8cf1
 summary "ADR-185 は p_operate を上げる: 手で横の面に近づけた箱はその面に接し、提案の先頭がスナップの横の接触になる。数値や欄の位置は入れたとおり"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-185, term-p-operate, change-manipulation
 artifacts
 - "docs/adr/ADR-185-a-move-that-approaches-a-side-face-is-laid-flat-on-it.md"

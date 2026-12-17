@@ -47,6 +47,14 @@ from dataclasses import dataclass, field
 TYPES = {"goal", "strategy", "solution", "context", "assumption", "justification"}
 STATES = {"Approved", "Disapproved", "UnderReview", "ToBeReviewed", "ToBeDeveloped"}
 SUPPORT_LABELS = {"support-exploring", "support-unexplored"}
+# ADR-187: the ADR's Status is read from the ADR. A copy on the top goal is a second
+# source that drifts (ADR-181 kept `proposed` after it was Accepted).
+STATUS_LABELS = {"proposed", "draft", "accepted", "implemented", "partially-implemented",
+                 "superseded", "deprecated", "rejected"}
+# ADR-187: waiting for the owner to use the thing for real. The wait leaves no trace in
+# the repo, so its expiry is a date (`満期=DATE:YYYY-MM-DD`, evaluated by check-gsn-debt).
+OWNER_TRIAL = "owner-trial"
+EXPIRY_DATE_RE = re.compile(r"満期=DATE:\d{4}-\d{2}-\d{2}")
 URL_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*://")
 UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
@@ -91,6 +99,10 @@ class Model:
     nodes: list = field(default_factory=list)
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
+    # Shape advice (depth, fan-out, goal→goal). Dropped for ADR trees (ADR-187 D5): their
+    # skeleton is fixed by schema-adr or frozen as a record, so nobody acts on it and it
+    # only buries the warnings someone would act on.
+    advisory: list = field(default_factory=list)
 
 
 def parse(path):
@@ -270,7 +282,7 @@ def check_goal_support(m, n):
         )
 
     if subgoals and not strategies:
-        m.warnings.append(
+        m.advisory.append(
             f"{where}: decomposes into {subgoals} sub-goal(s) with no strategy naming the argument "
             "(GSN permits goal→goal; the justification chain Goal ← Strategy ← Evidence does not)"
         )
@@ -301,6 +313,15 @@ def lint(m, path=None):
         for label in n.labels:
             if label in SUPPORT_LABELS and n.ntype != "goal":
                 m.errors.append(f"{where}: support label '{label}' is only meaningful on a goal")
+        if OWNER_TRIAL in n.labels:
+            if n.ntype != "goal":
+                m.errors.append(f"{where}: '{OWNER_TRIAL}' is only meaningful on a goal")
+            elif not any(c.ntype in ("assumption", "context") and EXPIRY_DATE_RE.search(c.summary)
+                         for c in n.children):
+                m.errors.append(
+                    f"{where}: '{OWNER_TRIAL}' needs a child assumption or context saying what the owner "
+                    "will try and when it is due ('満期=DATE:YYYY-MM-DD') — a wait without a date is never asked again"
+                )
 
         check_artifacts(m, n, root)
 
@@ -311,12 +332,12 @@ def lint(m, path=None):
         if n.ntype == "strategy":
             goal_kids = [c for c in n.children if c.ntype == "goal"]
             if not goal_kids:
-                m.warnings.append(f"{where}: strategy has no sub-goals")
+                m.advisory.append(f"{where}: strategy has no sub-goals")
             # A fixed strategy's fan-out is set by its source (the ADR's stages, decisions,
             # open deferrals), not chosen by the writer — warning on it would only teach
             # readers to skip warnings.
             elif n.summary not in FIXED_STRATEGIES and not (2 <= len(goal_kids) <= 7):
-                m.warnings.append(f"{where}: strategy fans out to {len(goal_kids)} goals (recommended 2–7)")
+                m.advisory.append(f"{where}: strategy fans out to {len(goal_kids)} goals (recommended 2–7)")
         if n.ntype == "goal":
             check_goal_support(m, n)
 
@@ -326,13 +347,30 @@ def lint(m, path=None):
     if m.nodes and not root_goals:
         m.errors.append("no top-level goal found")
     if len(root_goals) > 1:
-        m.warnings.append(f"{len(root_goals)} top-level goals; single-rooted trees are easier to review")
+        m.advisory.append(f"{len(root_goals)} top-level goals; single-rooted trees are easier to review")
+
+    top_labels = root_goals[0].labels if root_goals else []
+    if root_goals:
+        w0 = f"line {root_goals[0].line} ({root_goals[0].ident})"
+        copied = sorted(set(top_labels) & STATUS_LABELS)
+        if copied:
+            m.errors.append(
+                f"{w0}: top goal copies the ADR's status as a label ({', '.join(copied)}) — "
+                "the Status is read from the ADR and the top state is derived from it (ADR-187 D1)"
+            )
+        if "frozen" in top_labels and "schema-adr" in top_labels:
+            m.errors.append(
+                f"{w0}: 'frozen' and 'schema-adr' exclude each other — a tree moved into the schema "
+                "is no longer frozen; drop 'frozen'"
+            )
 
     check_schema(m, root)
 
     d = depth(m)
     if d and not (3 <= d <= 5):
-        m.warnings.append(f"goal-tree depth is {d} goal level(s) (recommended 3–5)")
+        m.advisory.append(f"goal-tree depth is {d} goal level(s) (recommended 3–5)")
+    if not ({"schema-adr", "frozen"} & set(top_labels)):
+        m.warnings.extend(m.advisory)
     return m
 
 
@@ -413,7 +451,7 @@ def _goals_under(n, strategy_text, m, where):
     return [c for c in strats[0].children if c.ntype == "goal"]
 
 
-def _decision_goals(goals, m, where, need_rejection):
+def _decision_goals(goals, m, where):
     found = {}
     for g in goals:
         ids = [l[len("decision-"):] for l in _label(g, "decision-")]
@@ -427,10 +465,8 @@ def _decision_goals(goals, m, where, need_rejection):
             m.errors.append(f"{gw}: needs a context starting '一般形:' (the general design it mirrors)")
         if "not-homomorphic" in g.labels and not any("崩れ:" in c.summary for c in forms):
             m.errors.append(f"{gw}: labelled not-homomorphic but its 一般形 context names no '崩れ:'")
-        if need_rejection and not any(
-            c.ntype == "justification" and c.summary.startswith("却下:") for c in g.children
-        ):
-            m.errors.append(f"{gw}: needs a justification starting '却下:' (the option given up)")
+        # '却下:' is optional (ADR-187 D4): the options given up and why are the ADR's
+        # to say. The tree keeps what only the tree has — the general form and its break.
     return found
 
 
@@ -503,14 +539,14 @@ def check_schema(m, root):
             m.errors.append(f"{gw}: computational trees split into one layer-logic and one layer-machine goal")
             return
         lg, mg = logic[0], machine[0]
-        decided = _decision_goals(_goals_under(lg, S_DECISION, m, f"line {lg.line} ({lg.ident})"), m, gw, True)
-        refined = _decision_goals(_goals_under(mg, S_DECISION, m, f"line {mg.line} ({mg.ident})"), m, gw, False)
+        decided = _decision_goals(_goals_under(lg, S_DECISION, m, f"line {lg.line} ({lg.ident})"), m, gw)
+        refined = _decision_goals(_goals_under(mg, S_DECISION, m, f"line {mg.line} ({mg.ident})"), m, gw)
         for d, g in refined.items():
             if d not in decided:
                 m.errors.append(f"line {g.line} ({g.ident}): machine goal {d} refines no logic goal of the same decision")
         everything = list(decided.items()) + list(refined.items())
     else:
-        decided = _decision_goals(_goals_under(gen, S_DECISION, m, gw), m, gw, True)
+        decided = _decision_goals(_goals_under(gen, S_DECISION, m, gw), m, gw)
         everything = list(decided.items())
     if decisions_in_adr is not None and set(decided) != decisions_in_adr:
         missing = sorted(decisions_in_adr - set(decided), key=lambda x: int(x[1:]))
@@ -595,8 +631,56 @@ def _goals_of(n):
     return [c for s in n.children if s.ntype == "strategy" for c in s.children if c.ntype == "goal"]
 
 
+def _expiry_of(n):
+    for c in n.children:
+        if c.ntype in ("assumption", "context"):
+            mm = re.search(r"満期=DATE:(\d{4}-\d{2}-\d{2})", c.summary)
+            if mm:
+                return mm.group(1)
+    return None
+
+
+def cmd_review_open(files, output):
+    """Every goal waiting on the owner, across trees (ADR-187 D3).
+
+    The two waits are what only the owner can close: a decision (owner-decision) and a
+    trial in real use (owner-trial). Read in one list so they reach the owner instead of
+    staying in trees nobody but Claude and CI opens.
+    """
+    decisions, trials = [], []
+    for path in files:
+        m = parse(path)
+        for n in m.nodes:
+            if n.ntype != "goal":
+                continue
+            if "owner-decision" in n.labels:
+                decisions.append((path, n))
+            if OWNER_TRIAL in n.labels:
+                trials.append((path, n))
+    out = [f"# 当事者を待っている枝 — 判断 {len(decisions)} 件 · 実利用 {len(trials)} 件", ""]
+    out.append("## 判断待ち (owner-decision) — 残しにするか受け入れるかを決める")
+    out += [f"- {n.summary} — `{os.path.basename(p)}` ({n.ident})" for p, n in decisions] or ["- なし"]
+    out += ["", "## 実利用待ち (owner-trial) — 使ってみて、結果を木に書く"]
+    trials.sort(key=lambda pn: _expiry_of(pn[1]) or "9999")
+    out += [f"- 満期 {_expiry_of(n) or '未記入'} — {n.summary} — `{os.path.basename(p)}` ({n.ident})"
+            for p, n in trials] or ["- なし"]
+    text = "\n".join(out) + "\n"
+    if output:
+        with open(output, "w", encoding="utf-8") as f:
+            f.write(text)
+    else:
+        print(text, end="")
+    return 0
+
+
 def cmd_review(args):
     """Render a schema-adr tree in the fixed reading order for the owner."""
+    if args.open:
+        return cmd_review_open(args.files, args.output)
+    if len(args.files) != 1:
+        print("review takes one tree (or --open with any number of trees)", file=sys.stderr)
+        return 1
+    args.file = args.files[0]
     m = lint(parse(args.file), args.file)
     top = [r for r in m.roots if r.ntype == "goal"]
     if not top or "schema-adr" not in top[0].labels:
@@ -619,6 +703,10 @@ def cmd_review(args):
     waiting = [n for n in m.nodes if "owner-decision" in n.labels]
     out += ["", "## 判断待ち"]
     out += [f"- {n.summary}" for n in waiting] or ["- なし"]
+    trials = [n for n in m.nodes if OWNER_TRIAL in n.labels]
+    if trials:
+        out += ["", "## 実利用待ち"]
+        out += [f"- 満期 {_expiry_of(n) or '未記入'} — {n.summary}" for n in trials]
     now = _kid(g0, "context", "現状:")
     if now:
         out += ["", "## 現状"] + [f"- {t[len('現状:'):].strip()}" for t in now]
@@ -1042,6 +1130,72 @@ summary "root"
         {"errors": ["exactly one state"]},
     ),
     (
+        "schema-adr: a decision without '却下:' is clean — the ADR keeps what was given up (ADR-187 D4)",
+        _SCHEMA_CLEAN.replace('                    justification Ja\n                    uuid x\n                    summary "却下: 別案"\n', "")
+        .replace('                    justification Jb\n                    uuid x\n                    summary "却下: 別案"\n', ""),
+        {"clean": True},
+    ),
+    (
+        "a frozen tree drops shape advice (depth, goal→goal) but keeps errors (ADR-187 D5)",
+        """
+GOALS t
+goal Root
+uuid x
+summary "root"
+labels frozen
+    goal Sub
+    uuid x
+    summary "sub"
+        solution E
+        uuid x
+        summary "ran it"
+        artifacts
+        - "no/such/file.txt"
+""",
+        {"errors": ["artifact does not exist"], "absent": ["no strategy naming", "goal-tree depth"]},
+    ),
+    (
+        "frozen and schema-adr exclude each other",
+        _SCHEMA_CLEAN.replace("labels schema-adr, term-q", "labels schema-adr, frozen, term-q"),
+        {"errors": ["'frozen' and 'schema-adr' exclude each other"]},
+    ),
+    (
+        "the top goal does not copy the ADR's status as a label (ADR-187 D1)",
+        _SCHEMA_CLEAN.replace("labels schema-adr, term-q", "labels schema-adr, proposed, term-q"),
+        {"errors": ["copies the ADR's status as a label (proposed)"]},
+    ),
+    (
+        "owner-trial needs a dated expiry (ADR-187 D3)",
+        """
+GOALS t
+goal Root
+uuid x
+summary "root"
+labels frozen
+    strategy S
+    uuid x
+    summary "Argument by trial"
+        goal Trial
+        uuid x
+        summary "the owner finds it readable"
+        labels owner-trial
+            solution E
+            uuid x
+            summary "ran it"
+        goal Dated
+        uuid x
+        summary "the owner finds it fast"
+        labels owner-trial
+            solution E2
+            uuid x
+            summary "ran it"
+            assumption A2
+            uuid x
+            summary "当事者がスマホで試す 満期=DATE:2027-01-31"
+""",
+        {"errors": ["line 9 (goal Trial): 'owner-trial' needs a child"], "absent": ["goal Dated"]},
+    ),
+    (
         "schema-adr: a fixed strategy's fan-out is set by its source, not warned on",
         _SCHEMA_CLEAN.replace("        goal T\n", "".join(
             f"                goal Dx{i}\n                uuid x\n                summary \"D{i} の性質\"\n"
@@ -1110,8 +1264,11 @@ def main():
     ps.add_argument("files", nargs="+")
     ps.set_defaults(func=cmd_stats)
 
-    pr = sub.add_parser("review", help="render a schema-adr tree in the owner's fixed reading order")
-    pr.add_argument("file")
+    pr = sub.add_parser("review", help="render a schema-adr tree in the owner's fixed reading order "
+                                      "(--open: every goal waiting on the owner, across trees)")
+    pr.add_argument("files", nargs="+")
+    pr.add_argument("--open", action="store_true",
+                    help="list owner-decision / owner-trial goals across all given trees")
     pr.add_argument("-o", "--output", help="write to a markdown file instead of stdout")
     pr.set_defaults(func=cmd_review)
 

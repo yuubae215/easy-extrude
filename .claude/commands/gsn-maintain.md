@@ -30,7 +30,16 @@ ADR を Supersede したとき。対象の絞り込み: $ARGUMENTS
    `support-exploring` は「名指しされた検査を走らせれば閉じる枝」、
    `support-unexplored` は「何を走らせるか決める段から要る枝」で、手順 3 の対象は前者のみ。
 
-2. **鮮度判定.** 各 `.gsn` の Solution ノードは `summary` にコマンド、末尾に
+   当事者を待っている枝は `python3 $TOOL review --open docs/gsn/*.gsn` で一覧にする
+   (判断待ち `owner-decision` と実利用待ち `owner-trial`)。満期の近い実利用待ちはレポートの先頭へ。
+
+   **ADR の木 (`docs/gsn/adr-*.gsn`) では手順 2〜3 は要らない (ADR-187 D2)。** 証拠のテストは CI が毎回
+   走らせ (`pnpm test:gsn-debt` G9 が範囲を数える)、落ちれば PR が通らない — 鮮度は CI が持つ。最上位の
+   state も ADR の Status と未決の枝から導かれる (G8 — 手順 4)。手順 2〜3 が当たるのは、CI で走らない
+   証拠 (手の実測・実機・外部サービス) を刻印つきで書いた solution と、`docs/assurance/` 等の ADR に
+   併設しない検証木だけ。
+
+2. **鮮度判定 (CI で走らない証拠だけ).** その Solution ノードは `summary` にコマンド、末尾に
    `(commit <hash>, <date>)` を刻んでいる(verification-mode の規約)。
    現 HEAD (`git rev-parse --short HEAD`) と突き合わせ:
    - 刻印コミット以降に、その論証の blast radius 内のファイルが変わっていれば **stale**。
@@ -49,9 +58,10 @@ ADR を Supersede したとき。対象の絞り込み: $ARGUMENTS
      対応する ADR の再検討(Supersede 候補)としてレポートに載せる。
    - **実行不能:** 理由を assumption の summary に追記し `ToBeDeveloped` を維持。
 
-4. **Status 同期.** ADR 相棒の場合、ADR の Status と .gsn 最上位 state の対応
-   (adr skill の対応表)がずれていないか確認し、ずれは .gsn 側でなく**判断が要る差分として報告**する
-   (Status の変更は人の採択事項 — 勝手に Accepted にしない)。
+4. **Status 同期.** ADR の木の最上位 state は ADR の Status と未決の枝の数から**導く** (ADR-187 D1 —
+   `pnpm test:gsn-debt` G8 が照合、`node scripts/check-gsn-debt.mjs --fix-state` が書く)。手で合わせない。
+   Status そのものの変更は人の採択事項 — 勝手に Accepted にしない。ずれが「Status のほうが古い」
+   (実装済みなのに Proposed のまま等) なら、判断が要る差分として報告する。
 
 5. **レポート → 承認後に Write.** 変更予定の全ファイルと差分を提示し、承認を得てから書く。
    レポートは `.claude/READABLE-OUTPUT.md` の形で出す — 先頭に要約 (3 行以内: 見た木の数 /

@@ -3,8 +3,8 @@ GOALS adr105_unexamined_is_not_clear
 goal UnexaminedNeverReadsAsClear
 uuid 35632e1e-3d56-4879-97f5-83a054aa2e22
 summary "「まだ検証していない」が「問題が無い」と同じ見え方をしない。かつ、場に入る必要があるかは場に入らずに分かる。発見の集約は場の開閉・文書の有無と独立に存在し、そこに出る 0 は必ず 3 種のいずれかとして宣言されている"
-state UnderReview
-labels adr-105, discovery, principle-31, zero-state, ia-phase-2, term-p-operate, change-presentation
+state Approved
+labels adr-105, discovery, principle-31, zero-state, ia-phase-2, term-p-operate, change-presentation, frozen
 artifacts
 - "docs/adr/ADR-105-unexamined-is-not-clear.md"
 - "docs/ia-redesign/03-implementation-order.md"

@@ -3,8 +3,8 @@ GOALS adr102_census_tables_need_a_denominator
 goal CensusToolsDoNotSilentlyGoStale
 uuid 685b33c9-f201-4e54-a5bc-ed4fdcc550f8
 summary "原則 #31 の道具 (列挙して 0 個を数える検査) それ自体が鮮度を持つ。『この列挙表は現実を覆っているか』が人の記憶ではなく機械に問われ、表が古びたときに静かに緑のまま通ることが無い"
-state UnderReview
-labels adr-102, census, principle-31, self-application, term-c-rework, change-governance
+state Approved
+labels adr-102, census, principle-31, self-application, term-c-rework, change-governance, frozen
 artifacts
 - "docs/adr/ADR-102-census-tables-need-a-denominator.md"
 - "src/CensusCoverage.test.js"
@@ -28,7 +28,6 @@ artifacts
     summary "この木の出発点は仮説ではなく実測である: 母集団を導出させた初回の実行で、手書き表の外に 3 件が落ちた。(1) highestSurfaceAt が !(o instanceof MeasureLine) で『支える側』を種で門番していた (PROBE_METHODS 7 行の外)。(2) _getParentWorldPos / _getParentWorldQuat が pose 決定閉包の 1 hop 内側で _worldPoseCache を読んでいた (POSE_COMPUTING_METHODS 4 行の外)。(3) SelectPulse.js が選択の tap cue を塗っていた (SELECTION_PAINTERS 9 行の外)。『8 つ目』は増えたのではなく最初から表の外に在った"
     artifacts
     - "src/service/SceneService.js"
-    - "src/view/SelectPulse.js"
 
     context BusinessTreeAttachPoint
     uuid b9acd2be-4c6c-4673-a0dc-95eacdc6101c
