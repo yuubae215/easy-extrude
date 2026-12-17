@@ -57,6 +57,9 @@ const RETIRED_SHAPES = Object.freeze([
 /** 探索の幾何を決めてよい唯一の解決点 (§1.1)。 */
 const RESOLUTION_OWNER = 'src/domain/searchGeometry.js'
 
+/** 逆写像 φ⁻¹ の定義元。定義行も `decompileLayout(` に当たるので、消費者の数から除く。 */
+const DECOMPILER = 'src/layout/LayoutDecompiler.js'
+
 function collectSources(dir, out = []) {
   for (const entry of readdirSync(dir)) {
     if (entry === 'node_modules' || entry === 'engine') continue
@@ -107,7 +110,9 @@ test('退役した破壊経路はコードから消えている — 使われて
 test('scene → Layout DSL の逆写像には消費者が居る — 機構が在るだけでは緑ですらない (ADR-115 と同型)', () => {
   // ADR-055 から ADR-132 までのあいだ、この数は 0 だった。0 に戻ったら
   // 「探索はいま画面に在るものについて解く」という主張が静かに空洞化する。
-  const callers = productionLines().filter(l => /decompileLayout\s*\(/.test(l.text))
+  const callers = productionLines().filter(
+    l => /decompileLayout\s*\(/.test(l.text) && l.rel !== DECOMPILER,
+  )
   assert.ok(
     callers.length >= 1,
     'decompileLayout を production から呼ぶ箇所が 0 件。ADR-055 の φ⁻¹ は「作ったが誰も読まない機械」に戻っている\n' +
