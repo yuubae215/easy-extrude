@@ -1,3 +1,4 @@
+import { rememberIfcClass } from '../domain/IFCClassRegistry.js'
 import { create } from 'zustand'
 import { FLOOR_TAB, floorTabOrThrow } from '../view/FloorTabs.js'
 import { docIntakeTabOrThrow } from '../view/DocIntake.js'
@@ -28,6 +29,10 @@ export const useUIStore = create((set, get) => ({
   toolbar: [],
   /** 今の列が操作の出口か (Confirm / Cancel / Done) — `toolbarPresence` が読む (Issue #491) */
   toolbarExit: false,
+  // IFC classes this person used, most recent first (ADR-186). Feeds the
+  // one-tap chips under the IFC field. Presentation only — not saved with the
+  // scene and not on any wire (原則 #29); a reload starts from the everyday set.
+  ifcRecent: [],
 
   // ── Status line ────────────────────────────────────────────────────────────
   statusParts: [],
@@ -424,6 +429,7 @@ export const useUIStore = create((set, get) => ({
 
   actions: {
     setToolbar: (buttons, { exit = false } = {}) => set({ toolbar: buttons, toolbarExit: exit }),
+    noteIfcClassUsed: (cls) => set(st => ({ ifcRecent: rememberIfcClass(st.ifcRecent, cls) })),
 
     setStatus: (text) => set({ statusParts: text ? [{ text }] : [] }),
     setStatusRich: (parts) => set({ statusParts: parts }),

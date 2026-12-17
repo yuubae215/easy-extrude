@@ -308,6 +308,25 @@ Grab を始めると、確定も取消もできなかった (#491)。幅 375px �
 `e2e/operation-exit.spec.js` (狭い窓 + マウスのクリック、広い画面 + タッチのタップ — どちらも Grab が終わる)。
 
 
+## A Picker Opened From a Drawer Leaves the Drawer (Issue #498)
+
+**具体的な規則:** N パネル (幅 200px、`transform` で出入りし、`overflow-y: auto` で巻く引き出し) の
+中から開く選択肢の一覧は、`createPortal(…, document.body)` で引き出しの外に描く。置き場所は
+`pickerPlacement({ narrow, width, maxHeight })` (`src/view/PickerPlacement.js`) ただ 1 つが答える —
+広いレイアウトではパネルの左に浮く窓、狭いレイアウトでは全幅のボトムシート (行の高さ 44px 以上、
+正式名は 2 行目に省略せず出す、検索欄は自動でフォーカスしない — 画面キーボードがシートの半分を覆うため)。
+IFC クラスと Place Type のピッカーは `PickerSurface` / `PickerRow` (`NPanelGeneric.jsx`) を共有する。
+
+### なぜ (実際に起きたこと)
+`transform` を持つ要素は、子孫の `position: fixed` の基準になる。引き出しの中の 220px のピッカーは
+窓ではなく 200px の引き出しに対して置かれ、その巻き取りの箱で切られた — スマホで検索欄の「S」と
+「STRUCTURAL」の頭が欠け、`IfcBuildingElementProxy` などの正式名は「…」で省略され、行は約 22px だった。
+z-index をいくら上げても祖先の切り取りは越えられない。
+
+問い所: `src/DrawerPortalCensus.test.js` (引き出しの子が `fixed` を描くなら `createPortal` を通す)、
+`src/view/PickerPlacement.test.js`、`e2e/npanel-picker.spec.js` (スマホでピッカーの全体が窓の内にあり、
+切れた文字が 0 個、行が 44px 以上、タップで分類が付く)。
+
 ## Inline SVG Goes Through `iconMarkup` (Issue #497)
 
 **具体的な規則:** アイコンの SVG を `dangerouslySetInnerHTML` に渡すときは `iconMarkup(html)` の返り値を使う。

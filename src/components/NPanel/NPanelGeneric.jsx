@@ -1,11 +1,13 @@
 import { COLOR } from '../../theme/tokens.js'
 import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useUIStore } from '../../store/uiStore.js'
 import { WorkDeclarations, FlowNodeDeclarations } from './declarations/WorkDeclarations.jsx'
-import { IFC_CLASSES } from '../../domain/IFCClassRegistry.js'
+import { IFC_CLASSES, IFC_GROUPS, getIFCClassEntry, ifcQuickPicks } from '../../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP, getPlaceTypesByGeometry } from '../../domain/PlaceTypeRegistry.js'
 import { Section, NumRow, EditRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
-import { isNarrowViewport } from '../../view/Viewport.js'
+import { pickerPlacement } from '../../view/PickerPlacement.js'
+import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { DIMENSION_WORDS } from '../../domain/hollowBody.js'
 
 export function NPanelGeneric({ data }) {
@@ -77,6 +79,7 @@ export function NPanelGeneric({ data }) {
       {showIfcClass && (
         <IfcClassSection
           ifcClass={ifcClass}
+          objectName={name}
           onIfcClassChange={v => callbacks.onNPanelIfcClassChange?.(v)}
         />
       )}
@@ -130,9 +133,16 @@ export function NPanelGeneric({ data }) {
 
 // ── IFC Class section ─────────────────────────────────────────────────────
 
-function IfcClassSection({ ifcClass, onIfcClassChange }) {
+function IfcClassSection({ ifcClass, objectName, onIfcClassChange }) {
   const [open, setOpen] = useState(false)
-  const entry = ifcClass ? IFC_CLASSES.find(e => e.name === ifcClass) : null
+  const entry = getIFCClassEntry(ifcClass)
+  const recent = useUIStore(s => s.ifcRecent)
+  const noteUsed = useUIStore(s => s.actions.noteIfcClassUsed)
+  const narrow = useIsNarrowViewport()
+  // One tap instead of opening the picker (ADR-186): what the name suggests,
+  // then the recently used, then the everyday classes.
+  const picks = ifcQuickPicks({ current: ifcClass ?? null, name: objectName, recent })
+  const choose = (cls) => { onIfcClassChange(cls); noteUsed(cls) }
 
   return (
     <div style={{ padding: '8px 10px 6px', borderBottom: '1px solid #3a3a3a', position: 'relative' }}>
@@ -148,9 +158,35 @@ function IfcClassSection({ ifcClass, onIfcClassChange }) {
           <SmallBtn title="Clear IFC class" onClick={() => { onIfcClassChange(null) }}>✕</SmallBtn>
         )}
       </div>
+      {picks.length > 0 && (
+        <div data-testid="ifc-quick-picks" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+          {picks.map(({ name, suggested }) => {
+            const e = getIFCClassEntry(name)
+            return (
+              <button
+                key={name}
+                type="button"
+                title={name}
+                onClick={() => choose(name)}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '4px',
+                  minHeight: narrow ? '32px' : '22px', padding: '0 7px',
+                  background: suggested ? e.color + '22' : 'transparent',
+                  border: `1px ${suggested ? 'solid' : 'dashed'} ${e.color}`,
+                  borderRadius: '11px', color: '#ddd', fontSize: '11px',
+                  fontFamily: 'sans-serif', cursor: 'pointer',
+                }}
+              >
+                <span style={{ width: '7px', height: '7px', borderRadius: '2px', background: e.color, display: 'inline-block' }} />
+                {suggested ? `From name: ${e.label}` : e.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
       {open && (
         <IfcPicker
-          onSelect={name => { onIfcClassChange(name); setOpen(false) }}
+          onSelect={name => { choose(name); setOpen(false) }}
           onClose={() => setOpen(false)}
         />
       )}
@@ -196,93 +232,136 @@ function ClassBadge({ entry }) {
 function IfcPicker({ onSelect, onClose }) {
   const [filter, setFilter] = useState('')
   const inputRef = useRef(null)
+  const narrow = useIsNarrowViewport()
+  const { row } = pickerPlacement({ narrow, width: 220, maxHeight: 420 })
 
-  useEffect(() => { inputRef.current?.focus() }, [])
+  // On a phone the on-screen keyboard would cover half the sheet: the list is
+  // what a finger reaches for, so the search field waits for a tap.
+  useEffect(() => { if (!narrow) inputRef.current?.focus() }, [narrow])
+
+  const [unfolded, setUnfolded] = useState(() => new Set())
+  const lc = filter.toLowerCase()
+  // Groups in IFC_GROUPS order (ADR-186). A folded group shows its rows only
+  // when opened — or when the search finds something inside it.
+  const groups = []
+  for (const g of IFC_GROUPS) {
+    const entries = IFC_CLASSES.filter(e => e.group === g.id &&
+      (!lc || e.label.toLowerCase().includes(lc) || e.name.toLowerCase().includes(lc)))
+    if (entries.length === 0) continue
+    groups.push({ ...g, entries, shut: g.folded && !lc && !unfolded.has(g.id) })
+  }
+  const toggle = id => setUnfolded(u => { const n = new Set(u); n.has(id) ? n.delete(id) : n.add(id); return n })
+
+  return (
+    <PickerSurface width={220} maxHeight={420} label="IFC class" onClose={onClose}>
+      <input
+        ref={inputRef}
+        type="text"
+        placeholder="Search IFC class…"
+        value={filter}
+        onChange={e => setFilter(e.target.value)}
+        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') onClose() }}
+        style={{
+          margin: '8px', padding: narrow ? '8px 10px' : '4px 8px', flexShrink: '0',
+          background: '#383838', border: '1px solid #555', borderRadius: '3px',
+          color: '#e8e8e8', fontSize: narrow ? '16px' : '12px', fontFamily: 'sans-serif', outline: 'none',
+        }}
+        onFocus={e => { e.target.style.borderColor = COLOR.accent }}
+        onBlur={e => { e.target.style.borderColor = '#555' }}
+      />
+      <div style={{ overflowY: 'auto', flex: '1', padding: '0 4px 6px' }}>
+        {groups.length === 0 ? (
+          <div style={{ padding: '8px', color: '#666', fontSize: `${row.fontSize}px`, textAlign: 'center' }}>No results</div>
+        ) : groups.map(({ id, label, folded, entries, shut }) => (
+          <div key={id}>
+            {!lc && (folded ? (
+              <button type="button" aria-expanded={!shut} onClick={() => toggle(id)} style={{
+                display: 'flex', width: '100%', alignItems: 'center', gap: '6px',
+                minHeight: narrow ? `${row.minHeight}px` : '22px', padding: '4px 8px', marginTop: '4px',
+                background: 'transparent', border: 'none', color: '#888', cursor: 'pointer',
+                fontSize: narrow ? '12px' : '10px', textTransform: 'uppercase', letterSpacing: '0.07em', fontFamily: 'sans-serif',
+              }}>
+                <span>{shut ? '▸' : '▾'}</span>{label}<span style={{ marginLeft: 'auto', textTransform: 'none' }}>{entries.length}</span>
+              </button>
+            ) : (
+              <div style={{ padding: '6px 8px 2px', color: '#888', fontSize: narrow ? '12px' : '10px', textTransform: 'uppercase', letterSpacing: '0.07em', marginTop: '4px' }}>
+                {label}
+              </div>
+            ))}
+            {!shut && entries.map(entry => (
+              <PickerRow key={entry.name} row={row} color={entry.color} onSelect={() => onSelect(entry.name)}
+                title={entry.label}
+                sub={<span style={{ fontFamily: 'monospace' }}>{entry.name}</span>} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </PickerSurface>
+  )
+}
+
+/**
+ * The surface every N-panel picker opens on (Issue #498). Portalled to <body>:
+ * the panel is a transformed, scrolling drawer, and a fixed child of it is
+ * placed against — and clipped by — the drawer. Where it sits is
+ * `pickerPlacement` alone: a floating window when wide, a bottom sheet when narrow.
+ */
+function PickerSurface({ width, maxHeight, label, onClose, children }) {
+  const narrow = useIsNarrowViewport()
+  const { box } = pickerPlacement({ narrow, width, maxHeight })
 
   useEffect(() => {
-    const handler = (e) => {
-      if (e.key === 'Escape') onClose()
-    }
+    const handler = (e) => { if (e.key === 'Escape') onClose() }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
   }, [onClose])
 
-  const lc = filter.toLowerCase()
-  const groups = new Map()
-  for (const e of IFC_CLASSES) {
-    if (lc && !e.label.toLowerCase().includes(lc) && !e.name.toLowerCase().includes(lc)) continue
-    if (!groups.has(e.group)) groups.set(e.group, [])
-    groups.get(e.group).push(e)
-  }
-
-  return (
+  return createPortal(
     <>
       {/* Backdrop to close picker */}
       <div
         onClick={onClose}
-        style={{ position: 'fixed', inset: '0', zIndex: '199', pointerEvents: 'auto' }}
+        style={{ position: 'fixed', inset: '0', zIndex: '199', pointerEvents: 'auto', background: narrow ? 'rgba(0,0,0,0.4)' : 'transparent' }}
       />
-      <div style={{
-        position: 'fixed',
-        top: '40px',
-        right: isNarrowViewport() ? '0' : '200px',
-        width: '220px',
-        maxHeight: '420px',
+      <div role="dialog" aria-label={label} data-testid="npanel-picker" style={{
+        ...box,
         background: '#252525',
         border: '1px solid #555',
-        borderRadius: '5px',
         zIndex: '200',
         display: 'flex',
         flexDirection: 'column',
         boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
         overflow: 'hidden',
         pointerEvents: 'auto',
+        paddingBottom: narrow ? 'env(safe-area-inset-bottom)' : undefined,
+        // Portalled out of the panel, so its font is not inherited.
+        fontFamily: 'sans-serif',
+        color: '#e8e8e8',
       }}>
-        <input
-          ref={inputRef}
-          type="text"
-          placeholder="Search IFC class…"
-          value={filter}
-          onChange={e => setFilter(e.target.value)}
-          onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') onClose() }}
-          style={{
-            margin: '8px', padding: '4px 8px', flexShrink: '0',
-            background: '#383838', border: '1px solid #555', borderRadius: '3px',
-            color: '#e8e8e8', fontSize: '12px', fontFamily: 'sans-serif', outline: 'none',
-          }}
-          onFocus={e => { e.target.style.borderColor = COLOR.accent }}
-          onBlur={e => { e.target.style.borderColor = '#555' }}
-        />
-        <div style={{ overflowY: 'auto', flex: '1', padding: '0 4px 6px' }}>
-          {groups.size === 0 ? (
-            <div style={{ padding: '8px', color: '#666', fontSize: '12px', textAlign: 'center' }}>No results</div>
-          ) : [...groups].map(([groupName, entries]) => (
-            <div key={groupName}>
-              {!lc && (
-                <div style={{ padding: '4px 6px 2px', color: '#777', fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.07em', marginTop: '4px' }}>
-                  {groupName}
-                </div>
-              )}
-              {entries.map(entry => (
-                <div
-                  key={entry.name}
-                  onClick={() => onSelect(entry.name)}
-                  style={{ display: 'flex', alignItems: 'center', gap: '7px', padding: '4px 8px', borderRadius: '3px', cursor: 'pointer' }}
-                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.07)' }}
-                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-                >
-                  <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: entry.color, flexShrink: '0', border: '1px solid rgba(255,255,255,0.15)', display: 'inline-block' }} />
-                  <span style={{ color: '#e0e0e0', fontSize: '12px', fontFamily: 'sans-serif' }}>{entry.label}</span>
-                  <span style={{ color: '#666', fontSize: '10px', fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '1', textAlign: 'right' }}>
-                    {entry.name}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
+        {children}
       </div>
-    </>
+    </>,
+    document.body,
+  )
+}
+
+/** One choice: a swatch, the label, and its second line in full (never ellipsised). */
+function PickerRow({ row, color, title, titleColor = '#e0e0e0', sub, onSelect }) {
+  return (
+    <div
+      role="option"
+      aria-selected="false"
+      onClick={onSelect}
+      style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 8px', minHeight: `${row.minHeight}px`, borderRadius: '3px', cursor: 'pointer' }}
+      onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.07)' }}
+      onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
+    >
+      <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: color, flexShrink: '0', border: '1px solid rgba(255,255,255,0.15)', display: 'inline-block' }} />
+      <div style={{ flex: '1', minWidth: '0' }}>
+        <div style={{ color: titleColor, fontSize: `${row.fontSize}px`, fontFamily: 'sans-serif' }}>{title}</div>
+        <div style={{ color: '#888', fontSize: `${row.nameFontSize}px`, fontFamily: 'sans-serif', overflowWrap: 'anywhere' }}>{sub}</div>
+      </div>
+    </div>
   )
 }
 
@@ -354,52 +433,23 @@ function PlaceTypeBadge({ entry }) {
 
 function PlaceTypePicker({ geometry, onSelect, onClose }) {
   const entries = geometry ? getPlaceTypesByGeometry(geometry) : []
+  const narrow = useIsNarrowViewport()
+  const { row } = pickerPlacement({ narrow, width: 230, maxHeight: 320 })
   return (
-    <>
-      <div
-        onClick={onClose}
-        style={{ position: 'fixed', inset: '0', zIndex: '199', pointerEvents: 'auto' }}
-      />
-      <div style={{
-        position: 'fixed',
-        top: '40px',
-        right: isNarrowViewport() ? '0' : '200px',
-        width: '230px',
-        maxHeight: '320px',
-        background: '#252525',
-        border: '1px solid #555',
-        borderRadius: '5px',
-        zIndex: '200',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
-        overflow: 'hidden',
-        pointerEvents: 'auto',
-      }}>
-        <div style={{ padding: '8px 10px 6px', color: '#ccc', fontSize: '12px', fontFamily: 'sans-serif', borderBottom: '1px solid #3a3a3a', flexShrink: '0' }}>
-          Place Type
-        </div>
-        <div style={{ overflowY: 'auto', flex: '1', padding: '4px 6px 8px' }}>
-          {entries.length === 0 ? (
-            <div style={{ color: '#666', fontSize: '11px', padding: '8px 4px' }}>No types available for this geometry type.</div>
-          ) : entries.map(entry => (
-            <div
-              key={entry.name}
-              onClick={() => onSelect(entry.name)}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 6px', borderRadius: '3px', cursor: 'pointer' }}
-              onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.07)' }}
-              onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-            >
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: entry.color, flexShrink: '0', display: 'inline-block' }} />
-              <div style={{ flex: '1', minWidth: '0' }}>
-                <div style={{ color: entry.color, fontSize: '12px', fontWeight: 'bold', fontFamily: 'sans-serif' }}>{entry.label}</div>
-                <div style={{ color: '#777', fontSize: '10px', fontFamily: 'sans-serif', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{entry.description}</div>
-              </div>
-            </div>
-          ))}
-        </div>
+    <PickerSurface width={230} maxHeight={320} label="Place type" onClose={onClose}>
+      <div style={{ padding: '8px 10px 6px', color: '#ccc', fontSize: `${row.fontSize}px`, fontFamily: 'sans-serif', borderBottom: '1px solid #3a3a3a', flexShrink: '0' }}>
+        Place Type
       </div>
-    </>
+      <div style={{ overflowY: 'auto', flex: '1', padding: '4px 6px 8px' }}>
+        {entries.length === 0 ? (
+          <div style={{ color: '#666', fontSize: `${row.nameFontSize}px`, padding: '8px 4px' }}>No types available for this geometry type.</div>
+        ) : entries.map(entry => (
+          <PickerRow key={entry.name} row={row} color={entry.color} titleColor={entry.color}
+            onSelect={() => onSelect(entry.name)}
+            title={<b>{entry.label}</b>} sub={entry.description} />
+        ))}
+      </div>
+    </PickerSurface>
   )
 }
 
