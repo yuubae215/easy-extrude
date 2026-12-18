@@ -36,19 +36,20 @@ import { intersectBoxes, AXIS_ORDER } from './RegionGeometry.js'
  * is approved" (`resolved`).
  *
  *   no resolvedBy                         → 'unresolved' (live conflict)
- *   resolvedBy, `approvedRefs` omitted    → 'resolved'   (backward compat: the
- *                                            story/authoring callers pass no gate
- *                                            and treat any resolvedBy as settled)
  *   resolvedBy, approved                  → 'resolved'
  *   resolvedBy, not approved              → 'proposed'
+ *   resolvedBy, gate declared absent      → 'resolved'   (`NO_APPROVAL_GATE` —
+ *                                            a caller with no approval step says
+ *                                            so; it is never the default)
  *
  * @param {string|null|undefined} resolvedBy
- * @param {Set<string>|undefined} approvedRefs — approved Decision refs, or omit for no gate
+ * @param {Set<string>|null} approvedRefs — approved Decision refs, or null when
+ *   the caller declared `NO_APPROVAL_GATE` (see `gateOf`)
  * @returns {'unresolved'|'proposed'|'resolved'}
  */
-export function resolutionState(resolvedBy, approvedRefs) {
+function resolutionState(resolvedBy, approvedRefs) {
   if (!resolvedBy) return RESOLUTION.UNRESOLVED
-  if (!approvedRefs) return RESOLUTION.RESOLVED
+  if (approvedRefs === null) return RESOLUTION.RESOLVED
   return approvedRefs.has(resolvedBy) ? RESOLUTION.RESOLVED : RESOLUTION.PROPOSED
 }
 
@@ -85,8 +86,28 @@ export function approvedDecisionRefs(doc) {
 }
 
 /**
+ * The explicit "this caller has no approval step" value (the tutorial story).
+ * Omitting the gate used to mean the same thing silently, which is how a
+ * proposal came to read as settled (#483 review) — so omission now throws.
+ */
+export const NO_APPROVAL_GATE = Object.freeze({ gate: 'none' })
+
+/**
+ * Read a projection's gate option: `{ approvedRefs: Set }` or `NO_APPROVAL_GATE`.
+ * Anything else throws (原則 #11 / #31 — no default reading of "done").
+ *
+ * @returns {Set<string>|null} the approved refs, or null for a declared no-gate
+ */
+function gateOf(opts, who) {
+  if (opts?.approvedRefs instanceof Set) return opts.approvedRefs
+  if (opts?.gate === NO_APPROVAL_GATE.gate) return null
+  throw new Error(`${who}: pass { approvedRefs: Set } or NO_APPROVAL_GATE — an omitted gate would read every proposal as resolved (#483)`)
+}
+
+/**
  * THE completion predicate (原則 #25, #483): a resolution step (one R6 conflict
- * or one R7 cluster, as `projectResolutionOrder` emits it) is settled exactly
+ * or one R7 cluster, as `projectResolutionOrder` emits it) — or an in-conflict
+ * matrix `variableSummary` row, which carries the same `resolution` — is settled exactly
  * when its resolving Decision is approved. A proposal alone is not settled.
  * An undeclared `resolution` value throws (原則 #31 — no silent default).
  *
@@ -126,9 +147,8 @@ export function settlementCensus(order) {
  *
  * @param {object} ctx — raw Context DSL object (reads actors/variables/requirements)
  * @param {{ conflicts: object[] }} validatorResult — validateContext() output
- * @param {{ approvedRefs?: Set<string> }} [opts] — approved Decision refs; when
- *   omitted, any `resolvedBy` reads `resolved` (backward compat). When provided,
- *   an unapproved resolving Decision reads `proposed` instead.
+ * @param {{ approvedRefs: Set<string> }|typeof NO_APPROVAL_GATE} opts — the
+ *   approval gate (required): an unapproved resolving Decision reads `proposed`.
  * @returns {{
  *   actors: string[],
  *   variables: string[],
@@ -145,7 +165,7 @@ export function settlementCensus(order) {
  *     gap: any,
  *     between: string[],
  *     resolvedBy: string|null,
- *     approved: boolean,
+ *     resolution: 'unresolved'|'proposed'|'resolved'|null,  — null when not in conflict; read via isSettled
  *     actors: string[],
  *   }>,
  * }}
@@ -153,7 +173,8 @@ export function settlementCensus(order) {
  * Cell key is `"<actorRef>|<varRef>"`. A cell exists for every (actor, variable)
  * pair, but only populated cells carry requirements; empty ones are `state:'none'`.
  */
-export function projectConflictMatrix(ctx, validatorResult, { approvedRefs } = {}) {
+export function projectConflictMatrix(ctx, validatorResult, opts) {
+  const approvedRefs = gateOf(opts, 'projectConflictMatrix')
   const actorRefs = (ctx?.actors ?? []).map(a => a.ref)
   const varRefs   = (ctx?.variables ?? []).map(v => v.ref)
   const reqs      = ctx?.requirements ?? []
@@ -221,7 +242,7 @@ export function projectConflictMatrix(ctx, validatorResult, { approvedRefs } = {
       gap:         conflict?.gap ?? null,
       between,
       resolvedBy:  conflict?.resolvedBy ?? null,
-      approved:    resolutionState(conflict?.resolvedBy, approvedRefs) === 'resolved',
+      resolution:  conflict ? resolutionState(conflict.resolvedBy, approvedRefs) : null,
       actors:      [...new Set(between.map(r => reqByRef.get(r)?.by).filter(Boolean))].sort(),
     }
   }
@@ -242,8 +263,8 @@ export function projectConflictMatrix(ctx, validatorResult, { approvedRefs } = {
  *
  * @param {object} ctx — raw Context DSL object (reads requirements for authors)
  * @param {{ conflicts: object[], negotiationClusters: object[] }} validatorResult
- * @param {{ approvedRefs?: Set<string> }} [opts] — approved Decision refs; gates
- *   each step's `approved` flag (omit → any `resolvedBy` reads approved).
+ * @param {{ approvedRefs: Set<string> }|typeof NO_APPROVAL_GATE} opts — the
+ *   approval gate (required); gates each step's `resolution`.
  * @returns {{
  *   kind: 'conflict'|'cluster',
  *   order: number,
@@ -253,12 +274,12 @@ export function projectConflictMatrix(ctx, validatorResult, { approvedRefs } = {
  *   requirements: string[],
  *   decisionKind: 'single'|'n-ary',
  *   resolvedBy: string|null,
- *   resolution: 'unresolved'|'proposed'|'resolved',
- *   approved: boolean,   — derived: resolution === 'resolved' (read via isSettled)
+ *   resolution: 'unresolved'|'proposed'|'resolved',   — read via isSettled
  *   dependsOn: string[],
  * }[]}
  */
-export function projectResolutionOrder(ctx, validatorResult, { approvedRefs } = {}) {
+export function projectResolutionOrder(ctx, validatorResult, opts) {
+  const approvedRefs = gateOf(opts, 'projectResolutionOrder')
   const reqByRef  = new Map((ctx?.requirements ?? []).map(r => [r.ref, r]))
   const conflicts = validatorResult?.conflicts ?? []
   const clusters  = validatorResult?.negotiationClusters ?? []
@@ -276,7 +297,7 @@ export function projectResolutionOrder(ctx, validatorResult, { approvedRefs } = 
       actors: [...new Set(between.map(r => reqByRef.get(r)?.by).filter(Boolean))].sort(),
       decisionKind: 'single',
       resolvedBy: c.resolvedBy ?? null,
-      ...resolutionFields(c.resolvedBy, approvedRefs),
+      resolution: resolutionState(c.resolvedBy, approvedRefs),
       dependsOn: [],
     })
   }
@@ -296,18 +317,12 @@ export function projectResolutionOrder(ctx, validatorResult, { approvedRefs } = 
       actors: nc.actors ?? [],
       decisionKind: 'n-ary',
       resolvedBy: nc.resolvedBy ?? null,
-      ...resolutionFields(nc.resolvedBy, approvedRefs),
+      resolution: resolutionState(nc.resolvedBy, approvedRefs),
       dependsOn,
     })
   }
 
   return topoSort([...steps.values()])
-}
-
-/** A step's `resolution` and its derived `approved` flag, from one read. */
-function resolutionFields(resolvedBy, approvedRefs) {
-  const resolution = resolutionState(resolvedBy, approvedRefs)
-  return { resolution, approved: resolution === RESOLUTION.RESOLVED }
 }
 
 /**
@@ -378,11 +393,11 @@ function topoSort(stepList) {
  * The `state` field mirrors `projectConflictMatrix`: an R6 region conflict reads
  * `conflict` while unresolved, `proposed` once a Decision references it (under an
  * `approvedRefs` gate), and `resolved` once approved (or whenever `resolvedBy` is
- * set with the gate omitted — the backward-compat seam).
+ * set under the declared `NO_APPROVAL_GATE`).
  *
  * @param {object} ctx — raw Context DSL object (reads variables/requirements/actors/decisions)
  * @param {{ conflicts: object[] }} validatorResult — validateContext() output
- * @param {{ approvedRefs?: Set<string> }} [opts]
+ * @param {{ approvedRefs: Set<string> }|typeof NO_APPROVAL_GATE} opts — required gate
  * @returns {{
  *   variable: string,
  *   unit: string|null,
@@ -397,7 +412,8 @@ function topoSort(stepList) {
  *   nominal: object|number|null,
  * }[]}
  */
-export function projectRegionGhosts(ctx, validatorResult, { approvedRefs } = {}) {
+export function projectRegionGhosts(ctx, validatorResult, opts) {
+  const approvedRefs = gateOf(opts, 'projectRegionGhosts')
   const actorRefs   = (ctx?.actors ?? []).map(a => a.ref)
   const variables   = ctx?.variables ?? []
   const reqs        = ctx?.requirements ?? []

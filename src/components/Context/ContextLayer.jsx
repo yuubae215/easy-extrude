@@ -11,7 +11,7 @@ import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { FLOOR_TAB, FLOOR_TABS } from '../../view/FloorTabs.js'
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
-import { settlementCensus, RESOLUTION } from '../../context/PersonaProjection.js'
+import { settlementCensus, isSettled, RESOLUTION } from '../../context/PersonaProjection.js'
 import { settlementLine } from '../../view/SettlementLine.js'
 import { COLOR } from '../../theme/tokens.js'
 import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
@@ -160,7 +160,7 @@ export function ContextLayer() {
           {tabs.map(tab => {
             const active = ctx.inspectorTab === tab.id
             const badge =
-              tab.id === FLOOR_TAB.MATRIX    ? (ctx.conflictMatrix ? Object.values(ctx.conflictMatrix.variableSummary).filter(s => s.inConflict && !s.approved).length : 0) :
+              tab.id === FLOOR_TAB.MATRIX    ? (ctx.conflictMatrix ? Object.values(ctx.conflictMatrix.variableSummary).filter(s => s.inConflict && !isSettled(s)).length : 0) :
               tab.id === FLOOR_TAB.CLUSTER   ? census.open :
               tab.id === FLOOR_TAB.QUESTIONS ? (ctx.form?.length ?? 0) :
               tab.id === FLOOR_TAB.AGENDA    ? (ctx.agendaRows?.filter(r => !r.settled).length ?? 0) :
@@ -198,7 +198,7 @@ export function ContextLayer() {
         style={{ padding: '4px 8px 0', fontSize: '10px', color: headline.settled ? '#22C55E' : '#cc6666' }}>
         {headline.text}
         {' '}
-        <DeltaChip value={conflictDelta} goodWhenPositive={false} label="conflicts" />
+        <DeltaChip value={conflictDelta} goodWhenPositive={false} label="resolution steps" />
       </LandingFlash>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>

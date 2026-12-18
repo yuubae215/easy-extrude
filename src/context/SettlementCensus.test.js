@@ -23,7 +23,7 @@ import { dirname, join } from 'node:path'
 
 import { validateContext } from './ContextValidator.js'
 import {
-  projectResolutionOrder, approvedDecisionRefs, isSettled, settlementCensus, RESOLUTION,
+  projectResolutionOrder, projectConflictMatrix, approvedDecisionRefs, isSettled, settlementCensus, RESOLUTION,
 } from './PersonaProjection.js'
 import { settlementLine } from '../view/SettlementLine.js'
 import { pickCelebration } from '../view/CelebrationMath.js'
@@ -57,7 +57,7 @@ test('#483 repro: proposed Decisions stamp resolvedBy, yet nothing is settled', 
   const line = settlementLine(census)
   assert.equal(line.settled, false, 'no ✓ while Decisions are only proposed')
   assert.doesNotMatch(line.text, /✓/)
-  assert.equal(line.text, '2 of 2 conflicts awaiting approval')
+  assert.equal(line.text, '2 of 2 resolution steps awaiting approval')
 })
 
 test('approving one Decision settles exactly its step; approving both settles all', () => {
@@ -65,24 +65,24 @@ test('approving one Decision settles exactly its step; approving both settles al
   const one = settlementCensus(orderOf(withStatus(doc, { d_standoff: 'agreed' })))
   assert.deepEqual([one.resolved, one.proposed, one.open], [1, 1, 1])
   assert.deepEqual(one.openRefs, ['nc_v_camera_standoff+v_robot_base_x'])
-  assert.equal(settlementLine(one).text, '1 of 2 conflicts awaiting approval')
+  assert.equal(settlementLine(one).text, '1 of 2 resolution steps awaiting approval')
 
   const all = settlementCensus(orderOf(withStatus(doc, { d_standoff: 'agreed', d_cell_joint: 'signed' })))
   assert.deepEqual([all.resolved, all.open], [2, 0])
-  assert.deepEqual(settlementLine(all), { settled: true, text: '✓ All 2 conflicts resolved' })
+  assert.deepEqual(settlementLine(all), { settled: true, text: '✓ All 2 resolution steps approved' })
 })
 
 test('no Decision at all: every step reads unresolved, and a mix names both readings', () => {
   const bare = settlementCensus(orderOf({ ...loadScenario(), decisions: [] }))
   assert.deepEqual([bare.unresolved, bare.proposed, bare.open], [2, 0, 2])
-  assert.equal(settlementLine(bare).text, '2 of 2 conflicts unresolved')
+  assert.equal(settlementLine(bare).text, '2 of 2 resolution steps unresolved')
 
   const mixed = settlementCensus([
     { ref: 'a', resolution: RESOLUTION.UNRESOLVED },
     { ref: 'b', resolution: RESOLUTION.PROPOSED },
     { ref: 'c', resolution: RESOLUTION.RESOLVED },
   ])
-  assert.equal(settlementLine(mixed).text, '2 of 3 conflicts open · 1 unresolved · 1 awaiting approval')
+  assert.equal(settlementLine(mixed).text, '2 of 3 resolution steps open · 1 unresolved · 1 awaiting approval')
 })
 
 // ── Census: 0 and N (原則 #31) ────────────────────────────────────────────────
@@ -91,11 +91,11 @@ test('census: 0 steps is the declared "nothing to settle" state, not a silent al
   for (const empty of [[], null, undefined]) {
     const c = settlementCensus(empty)
     assert.deepEqual([c.total, c.open, c.openRefs.length], [0, 0, 0])
-    assert.deepEqual(settlementLine(c), { settled: true, text: '✓ No conflicts' })
+    assert.deepEqual(settlementLine(c), { settled: true, text: '✓ No conflicts or negotiation clusters' })
   }
   // N = 1 has its own sentence too (no "All 1").
   const single = settlementCensus([{ ref: 'x', resolution: RESOLUTION.RESOLVED }])
-  assert.equal(settlementLine(single).text, '✓ The conflict is resolved')
+  assert.equal(settlementLine(single).text, '✓ The resolution step is approved')
 })
 
 test('census: every declared reading is counted into exactly one bucket, buckets sum to total', () => {
@@ -116,12 +116,14 @@ test('census: an undeclared reading throws instead of defaulting (原則 #31)', 
   assert.throws(() => isSettled({ ref: 'typo', resolution: 'settled' }), /undeclared resolution/)
 })
 
-test('every projected step carries a declared resolution, and `approved` is derived from it', () => {
+test('every projected step carries a declared resolution and no second "approved" name (原則 #33)', () => {
   const doc = withStatus(loadScenario(), { d_standoff: 'agreed' })
   for (const step of orderOf(doc)) {
     assert.ok(Object.values(RESOLUTION).includes(step.resolution), step.ref)
-    assert.equal(step.approved, isSettled(step), step.ref)
+    assert.ok(!('approved' in step), `${step.ref} must not carry a derived "approved" alongside resolution`)
   }
+  const matrix = projectConflictMatrix(doc, validateContext(doc), { approvedRefs: approvedDecisionRefs(doc) })
+  for (const s of Object.values(matrix.variableSummary)) assert.ok(!('approved' in s))
 })
 
 // ── The celebration reads the same predicate ─────────────────────────────────
@@ -153,4 +155,15 @@ test('the floor header, Cluster badge and celebration read settlementCensus, nev
   }
   // The Cluster badge reads the census, not its own `!s.approved` filter.
   assert.doesNotMatch(codeOf('components/Context/ContextLayer.jsx'), /resolutionOrder\?\.filter/)
+})
+
+test('no reader names a second "approved" for the same fact — every done-display goes through isSettled', () => {
+  for (const rel of [
+    'components/Context/ContextLayer.jsx', 'components/ContextDemo/NegotiationClusterView.jsx',
+    'components/ContextDemo/ConflictMatrix.jsx', 'components/ContextDemo/ContextInspector.jsx',
+    'components/NPanel/NPanelVariable.jsx',
+  ]) {
+    assert.doesNotMatch(codeOf(rel), /\.approved\b/, `${rel} reads .approved — use isSettled (#483 review)`)
+    assert.match(codeOf(rel), /isSettled|settlementCensus/, `${rel} must read through the predicate`)
+  }
 })

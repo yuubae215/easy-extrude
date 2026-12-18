@@ -1,5 +1,6 @@
 import { Section } from './npanelShared.jsx'
 import { COLOR } from '../../theme/tokens.js'
+import { isSettled } from '../../context/PersonaProjection.js'
 
 /**
  * NPanelVariable — the N panel body for a `variables` selection (ADR-107 D6).
@@ -79,8 +80,8 @@ export function NPanelVariable({ data }) {
                 between: {(v.summary.between ?? []).join(', ') || '—'}
               </div>
               {v.summary.resolvedBy && (
-                <div style={{ color: v.summary.approved ? COLOR.factTone : COLOR.cautionTone, fontSize: '10px', marginTop: '3px' }}>
-                  {v.summary.approved ? '✓ resolved by ' : '◐ awaiting approval — '}{v.summary.resolvedBy}
+                <div style={{ color: isSettled(v.summary) ? COLOR.factTone : COLOR.cautionTone, fontSize: '10px', marginTop: '3px' }}>
+                  {isSettled(v.summary) ? '✓ resolved by ' : '◐ awaiting approval — '}{v.summary.resolvedBy}
                 </div>
               )}
             </Section>

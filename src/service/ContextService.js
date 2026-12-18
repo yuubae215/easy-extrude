@@ -802,6 +802,9 @@ export class ContextService extends EventEmitter {
     // Join the R6 Gap by variable ref (validateContext owns the gap; this is glue,
     // not pure logic). A resolved conflict (Decision-settled) is flagged so the UI
     // can render it green rather than as a live gap.
+    // 申し送り (DEF-094): `resolved` here still reads `resolvedBy` alone, so a
+    // merely *proposed* Decision counts as resolved on the Why tab. The floor
+    // reads `isSettled` (#483); this record surface is left for its own change.
     const byVar = new Map((this._validatorResult?.conflicts ?? []).map(c => [c.variable, c]))
     const gaps = prov.variables
       .map(v => byVar.get(v))

@@ -1,6 +1,7 @@
 import { Badge, Ref } from './ContextInspector.jsx'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
+import { isSettled, settlementCensus } from '../../context/PersonaProjection.js'
 
 /**
  * NegotiationClusterView — resolution-order ("meeting design") visualization
@@ -32,7 +33,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
   // CommandStack and re-projects this order; the flash on a freshly-settled
   // step and the unsettled-count delta chip only display that fact. Hooks run
   // before the empty-guard (React rule); previous snapshot is component-local.
-  const openSteps = Array.isArray(order) ? order.filter(s => !s.approved).map(s => s.ref) : null
+  const openSteps = Array.isArray(order) ? settlementCensus(order).openRefs : null
   const { prev: prevOpenSteps, tick } = usePrevOnChange(openSteps)
   const openDelta    = listDelta(prevOpenSteps, openSteps)
   const settledSteps = settledRefs(prevOpenSteps, openSteps) ?? []
@@ -44,8 +45,8 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
   // A step can only be approved once every upstream step it depends on is
   // approved — the n-ary cluster waits for its single-variable conflicts to
   // settle first (ADR-049 invariant 8, DSM partitioning order).
-  const approvedByRef = Object.fromEntries(order.map(s => [s.ref, s.approved]))
-  const allApproved   = order.every(s => s.approved)
+  const approvedByRef = Object.fromEntries(order.map(s => [s.ref, isSettled(s)]))
+  const allApproved   = order.every(isSettled)
   const approve = (ref) => onApprove?.(ref)
 
   return (
@@ -108,7 +109,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
               )}
 
               <div style={{ marginTop: '3px' }}>
-                {step.approved ? (
+                {isSettled(step) ? (
                   <Badge color="#22C55E">resolved · {step.resolvedBy} ✓</Badge>
                 ) : step.resolvedBy ? (
                   (() => {

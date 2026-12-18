@@ -2,6 +2,7 @@ import { Badge, Ref } from './ContextInspector.jsx'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
+import { isSettled } from '../../context/PersonaProjection.js'
 
 /**
  * ConflictMatrix — actor × variable grid (ADR-049 Phase 4, §5.3).
@@ -60,7 +61,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
   // `approved`); the previous snapshot is component-local presentation state.
   // Hooks run before the null-guard (React rule); a null matrix records no history.
   const openVars = matrix
-    ? matrix.variables.filter(v => matrix.variableSummary[v].inConflict && !matrix.variableSummary[v].approved)
+    ? matrix.variables.filter(v => matrix.variableSummary[v].inConflict && !isSettled(matrix.variableSummary[v]))
     : null
   const { prev: prevOpenVars, tick } = usePrevOnChange(openVars)
   const openDelta   = listDelta(prevOpenVars, openVars)
@@ -172,7 +173,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
                 background: '#262626', border: '1px solid #333', lineHeight: '1.5',
               }}>
               <div>
-                {s.approved
+                {isSettled(s)
                   ? <Badge color="#22C55E">resolved</Badge>
                   : s.resolvedBy
                     ? <Badge color="#f0b030" pulse={v}>proposed</Badge>
