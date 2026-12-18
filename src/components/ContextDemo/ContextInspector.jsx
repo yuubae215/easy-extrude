@@ -1,5 +1,6 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { ConflictMatrix } from './ConflictMatrix.jsx'
+import { isSettled, settlementCensus } from '../../context/PersonaProjection.js'
 import { NegotiationClusterView } from './NegotiationClusterView.jsx'
 import { FeedbackDefs, useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
@@ -102,8 +103,8 @@ export function ContextInspector() {
             tab.id === 'openQuestions' ? demo.openQuestions.length :
             tab.id === 'acceptance'    ? demo.blockedChecks.length :
             tab.id === 'conflicts'     ? (demo.conflicts?.filter(c => !c.resolvedBy).length ?? 0) :
-            tab.id === 'matrix'        ? (demo.conflictMatrix ? Object.values(demo.conflictMatrix.variableSummary).filter(s => s.inConflict && !s.approved).length : 0) :
-            tab.id === 'cluster'       ? (demo.resolutionOrder?.filter(s => !s.approved).length ?? 0) : 0
+            tab.id === 'matrix'        ? (demo.conflictMatrix ? Object.values(demo.conflictMatrix.variableSummary).filter(s => s.inConflict && !isSettled(s)).length : 0) :
+            tab.id === 'cluster'       ? settlementCensus(demo.resolutionOrder).open : 0
           return (
             <button
               key={tab.id}

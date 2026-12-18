@@ -38,6 +38,7 @@ import {
   projectConflictMatrix,
   projectResolutionOrder,
   projectRegionGhosts,
+  approvedDecisionRefs,
 } from '../context/PersonaProjection.js'
 import { projectForm } from '../context/FormProjection.js'
 import {
@@ -76,8 +77,6 @@ import { SCENE_JSON_VERSION, LAYOUT_DSL_VERSION } from '../layout/LayoutDslSchem
 import { migrateDocRelations } from '../layout/LegacyRelations.js'
 import { reportArrangements } from '../layout/ArrangementReport.js'
 
-/** Decision statuses that count as "approved" for the persona-projection gate. */
-const APPROVED_STATUS = new Set(['agreed', 'signed'])
 
 export class ContextService extends EventEmitter {
   /**
@@ -803,6 +802,9 @@ export class ContextService extends EventEmitter {
     // Join the R6 Gap by variable ref (validateContext owns the gap; this is glue,
     // not pure logic). A resolved conflict (Decision-settled) is flagged so the UI
     // can render it green rather than as a live gap.
+    // 申し送り (DEF-094): `resolved` here still reads `resolvedBy` alone, so a
+    // merely *proposed* Decision counts as resolved on the Why tab. The floor
+    // reads `isSettled` (#483); this record surface is left for its own change.
     const byVar = new Map((this._validatorResult?.conflicts ?? []).map(c => [c.variable, c]))
     const gaps = prov.variables
       .map(v => byVar.get(v))
@@ -910,11 +912,7 @@ export class ContextService extends EventEmitter {
 
   /** Refs of Decisions currently approved (agreed/signed) — the projection gate. */
   _approvedRefs() {
-    return new Set(
-      (this._doc?.decisions ?? [])
-        .filter(d => APPROVED_STATUS.has(d.status))
-        .map(d => d.ref),
-    )
+    return approvedDecisionRefs(this._doc)
   }
 }
 

@@ -11,6 +11,9 @@ import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { FLOOR_TAB, FLOOR_TABS } from '../../view/FloorTabs.js'
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
+import { settlementCensus, isSettled, RESOLUTION } from '../../context/PersonaProjection.js'
+import { settlementLine } from '../../view/SettlementLine.js'
+import { COLOR } from '../../theme/tokens.js'
 import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
@@ -74,14 +77,17 @@ export function ContextLayer() {
   const setTab    = useUIStore(s => s.actions.contextSetTab)
   const setFilter = useUIStore(s => s.actions.contextSetPersonaFilter)
 
-  // Proof-feedback wiring (ADR-062 Phase 3): the header conflict count gets a
-  // run-over-run delta chip + a green flash when conflicts just cleared. Facts
-  // come from validator-owned `ctx.conflicts` (`resolvedBy` included); hooks run
-  // before the active-guard (React rule); history is component-local.
-  const liveConflictRefs = ctx.active ? (ctx.conflicts ?? []).filter(c => !c.resolvedBy).map(c => c.ref) : null
-  const { prev: prevLiveRefs, tick: conflictTick } = usePrevOnChange(liveConflictRefs)
-  const conflictDelta = listDelta(prevLiveRefs, liveConflictRefs)
-  const clearedNow    = (settledRefs(prevLiveRefs, liveConflictRefs) ?? []).length > 0
+  // Proof-feedback wiring (ADR-062 Phase 3): the header count gets a run-over-run
+  // delta chip + a green flash when the last open step just settled. "Open" is
+  // read through the ONE completion predicate (`settlementCensus` → `isSettled`,
+  // #483): a Decision that is only proposed keeps its step open — `resolvedBy`
+  // alone is never read as done. Hooks run before the active-guard (React rule);
+  // history is component-local.
+  const census          = ctx.active ? settlementCensus(ctx.resolutionOrder) : null
+  const openRefs        = census ? census.openRefs : null
+  const { prev: prevOpenRefs, tick: conflictTick } = usePrevOnChange(openRefs)
+  const conflictDelta = listDelta(prevOpenRefs, openRefs)
+  const clearedNow    = (settledRefs(prevOpenRefs, openRefs) ?? []).length > 0
 
   // Hooks run before the guard (React rule) — the toolbar presence is read every render.
   const toolbar  = useToolbarPresence()
@@ -89,7 +95,7 @@ export function ContextLayer() {
   if (!ctx.active) return null
 
   const isMobile = isNarrowViewport()
-  const liveConflicts = liveConflictRefs.length
+  const headline = settlementLine(census)
   // negotiate shows the resolution + record tabs (Questions only when the doc has
   // open ones); ghost shows matrix only (read-only persona filter); author has no
   // tabs at all — the 3-D widgets do the editing and the panel is a readout.
@@ -154,8 +160,8 @@ export function ContextLayer() {
           {tabs.map(tab => {
             const active = ctx.inspectorTab === tab.id
             const badge =
-              tab.id === FLOOR_TAB.MATRIX    ? (ctx.conflictMatrix ? Object.values(ctx.conflictMatrix.variableSummary).filter(s => s.inConflict && !s.approved).length : 0) :
-              tab.id === FLOOR_TAB.CLUSTER   ? (ctx.resolutionOrder?.filter(s => !s.approved).length ?? 0) :
+              tab.id === FLOOR_TAB.MATRIX    ? (ctx.conflictMatrix ? Object.values(ctx.conflictMatrix.variableSummary).filter(s => s.inConflict && !isSettled(s)).length : 0) :
+              tab.id === FLOOR_TAB.CLUSTER   ? census.open :
               tab.id === FLOOR_TAB.QUESTIONS ? (ctx.form?.length ?? 0) :
               tab.id === FLOOR_TAB.AGENDA    ? (ctx.agendaRows?.filter(r => !r.settled).length ?? 0) :
               tab.id === FLOOR_TAB.WHY       ? (ctx.provenance?.gaps?.filter(g => !g.resolved).length ?? 0) : 0
@@ -189,17 +195,17 @@ export function ContextLayer() {
       )}
 
       <LandingFlash tick={conflictTick} active={clearedNow}
-        style={{ padding: '4px 8px 0', fontSize: '10px', color: liveConflicts ? '#cc6666' : '#22C55E' }}>
-        {liveConflicts ? `${liveConflicts} unresolved conflict${liveConflicts > 1 ? 's' : ''}` : '✓ All conflicts resolved'}
+        style={{ padding: '4px 8px 0', fontSize: '10px', color: headline.settled ? '#22C55E' : '#cc6666' }}>
+        {headline.text}
         {' '}
-        <DeltaChip value={conflictDelta} goodWhenPositive={false} label="conflicts" />
+        <DeltaChip value={conflictDelta} goodWhenPositive={false} label="resolution steps" />
       </LandingFlash>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>
         {/* Authoring is where a drag on someone else's claim becomes a proposal,
             so the floor is rendered here too — otherwise the proposal a gesture
             just created would have nowhere to appear (PHILOSOPHY #11). */}
-        {ctx.mode === 'author' && <><AuthorConflicts conflicts={ctx.conflicts} /><AgendaPanel /></>}
+        {ctx.mode === 'author' && <><AuthorConflicts conflicts={ctx.conflicts} order={ctx.resolutionOrder} /><AgendaPanel /></>}
 
         {ctx.mode === 'negotiate' && ctx.inspectorTab === FLOOR_TAB.AGENDA && <AgendaPanel />}
 
@@ -238,7 +244,15 @@ export function ContextLayer() {
 }
 
 /** Live R6 conflict list for the authoring overlay — the 3-D widgets do the edit. */
-function AuthorConflicts({ conflicts = [] }) {
+function AuthorConflicts({ conflicts = [], order = [] }) {
+  // Each row's badge reads the step's projected resolution (the same gate the
+  // header counts through), not `resolvedBy` — a proposal is not "resolved" (#483).
+  const resolutionByRef = new Map((order ?? []).map(s => [s.ref, s.resolution]))
+  const BADGE = {
+    [RESOLUTION.UNRESOLVED]: { label: 'conflict',          tone: '#cc3333', bg: 'rgba(204,51,51,0.10)', border: '#cc333366' },
+    [RESOLUTION.PROPOSED]:   { label: 'awaiting approval', tone: COLOR.cautionTone, bg: 'rgba(217,178,60,0.08)', border: `${COLOR.cautionTone}66` },
+    [RESOLUTION.RESOLVED]:   { label: 'resolved',          tone: '#22C55E', bg: 'rgba(34,197,94,0.08)', border: '#22C55E55' },
+  }
   return (
     <>
       <div style={{ color: '#999', marginBottom: '6px', fontSize: '11px', lineHeight: 1.5 }}>
@@ -248,18 +262,21 @@ function AuthorConflicts({ conflicts = [] }) {
       {conflicts.length === 0 && (
         <div style={{ color: '#22C55E', fontSize: '11px' }}>✓ No conflicts — all admissible regions intersect</div>
       )}
-      {conflicts.map(c => (
+      {conflicts.map(c => {
+        // A row the order does not (yet) carry reads as the live conflict it is.
+        const badge = BADGE[resolutionByRef.get(c.ref) ?? RESOLUTION.UNRESOLVED]
+        return (
         <div key={c.ref} style={{
           padding: '6px 8px', marginBottom: '5px', borderRadius: '4px',
-          background: c.resolvedBy ? 'rgba(34,197,94,0.08)' : 'rgba(204,51,51,0.10)',
-          border: `1px solid ${c.resolvedBy ? '#22C55E55' : '#cc333366'}`,
+          background: badge.bg,
+          border: `1px solid ${badge.border}`,
         }}>
           <div>
             <span style={{
-              background: c.resolvedBy ? '#22C55E' : '#cc3333', color: '#fff',
+              background: badge.tone, color: '#fff',
               borderRadius: '3px', padding: '0 5px', fontSize: '9px', fontWeight: 'bold',
             }}>
-              {c.resolvedBy ? 'resolved' : 'conflict'}
+              {badge.label}
             </span>
             <span style={{ marginLeft: '5px' }}>{c.variable}</span>
           </div>
@@ -268,7 +285,8 @@ function AuthorConflicts({ conflicts = [] }) {
           </div>
           <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>{(c.between ?? []).join('  ×  ')}</div>
         </div>
-      ))}
+        )
+      })}
     </>
   )
 }

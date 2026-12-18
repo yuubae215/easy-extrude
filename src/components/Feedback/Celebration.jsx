@@ -2,6 +2,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { useReducedMotion, usePrevOnChange } from './FeedbackPrimitives.jsx'
 import { checkStatusKeys } from '../../view/CheckFeedbackMath.js'
 import { pickCelebration } from '../../view/CelebrationMath.js'
+import { settlementCensus } from '../../context/PersonaProjection.js'
 import { voxelDelay, STAGGER_SPREAD } from '../../view/CommandFeedbackMath.js'
 import { COLOR, EASING, rgba } from '../../theme/tokens.js'
 
@@ -121,21 +122,23 @@ export function CelebrationBurst({ descriptor, tick }) {
  * the pure `pickCelebration`).
  */
 export function ContextCelebration() {
-  const conflicts = useUIStore(s => s.context.conflicts)
+  // Read through the one completion predicate (#483): a step leaves this list
+  // only when its Decision is APPROVED — proposing one never fires the burst.
+  const order     = useUIStore(s => s.context.resolutionOrder)
   const form      = useUIStore(s => s.context.form)
   const checks    = useUIStore(s => s.context.checks)
 
-  const liveConflictRefs = (conflicts ?? []).filter(c => !c.resolvedBy).map(c => c.ref)
+  const openStepRefs     = settlementCensus(order).openRefs
   const questionRefs     = (form ?? []).map(q => q.ref)
   const checkKeys        = checkStatusKeys(checks)
 
-  const conflictHist = usePrevOnChange(liveConflictRefs)
+  const conflictHist = usePrevOnChange(openStepRefs)
   const questionHist = usePrevOnChange(questionRefs)
   const checkHist    = usePrevOnChange(checkKeys)
 
   const descriptor = pickCelebration({
     checks:    { prev: checkHist.prev,    cur: checkKeys },
-    conflicts: { prev: conflictHist.prev, cur: liveConflictRefs },
+    conflicts: { prev: conflictHist.prev, cur: openStepRefs },
     questions: { prev: questionHist.prev, cur: questionRefs },
   })
 
