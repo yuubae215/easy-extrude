@@ -46,10 +46,79 @@ import { intersectBoxes, AXIS_ORDER } from './RegionGeometry.js'
  * @param {Set<string>|undefined} approvedRefs — approved Decision refs, or omit for no gate
  * @returns {'unresolved'|'proposed'|'resolved'}
  */
-function resolutionState(resolvedBy, approvedRefs) {
-  if (!resolvedBy) return 'unresolved'
-  if (!approvedRefs) return 'resolved'
-  return approvedRefs.has(resolvedBy) ? 'resolved' : 'proposed'
+export function resolutionState(resolvedBy, approvedRefs) {
+  if (!resolvedBy) return RESOLUTION.UNRESOLVED
+  if (!approvedRefs) return RESOLUTION.RESOLVED
+  return approvedRefs.has(resolvedBy) ? RESOLUTION.RESOLVED : RESOLUTION.PROPOSED
+}
+
+/**
+ * The three readings of "is this negotiation done?" (#483). `resolvedBy` on a
+ * validator conflict only says a Decision *references* it; done means that
+ * Decision is approved. Everything that shows completion reads this through
+ * `isSettled` / `settlementCensus` below — never `resolvedBy` directly.
+ */
+export const RESOLUTION = Object.freeze({
+  UNRESOLVED: 'unresolved', // no Decision on the table
+  PROPOSED:   'proposed',   // a Decision references it, not yet approved
+  RESOLVED:   'resolved',   // the referencing Decision is approved
+})
+const RESOLUTION_VALUES = new Set(Object.values(RESOLUTION))
+
+/** Decision statuses that count as "approved" for the projection gate. */
+export const APPROVED_DECISION_STATUS = Object.freeze(new Set(['agreed', 'signed']))
+
+/**
+ * Refs of the doc's approved Decisions — the `approvedRefs` gate every
+ * projection takes. One derivation shared by ContextService (canonical doc)
+ * and the authoring overlay (its live edit copy).
+ *
+ * @param {object} doc — Context DSL document
+ * @returns {Set<string>}
+ */
+export function approvedDecisionRefs(doc) {
+  return new Set(
+    (doc?.decisions ?? [])
+      .filter(d => APPROVED_DECISION_STATUS.has(d.status))
+      .map(d => d.ref),
+  )
+}
+
+/**
+ * THE completion predicate (原則 #25, #483): a resolution step (one R6 conflict
+ * or one R7 cluster, as `projectResolutionOrder` emits it) is settled exactly
+ * when its resolving Decision is approved. A proposal alone is not settled.
+ * An undeclared `resolution` value throws (原則 #31 — no silent default).
+ *
+ * @param {{ref: string, resolution: string}} step
+ * @returns {boolean}
+ */
+export function isSettled(step) {
+  if (!RESOLUTION_VALUES.has(step?.resolution)) {
+    throw new Error(`isSettled: step ${step?.ref ?? '?'} has undeclared resolution ${JSON.stringify(step?.resolution)}`)
+  }
+  return step.resolution === RESOLUTION.RESOLVED
+}
+
+/**
+ * Census of a resolution order (原則 #31): every step is counted into exactly
+ * one of the three readings, and `total` is the sum — 0 is a declared state
+ * (`total === 0`: nothing to settle), not an empty list that reads as "all done".
+ *
+ * @param {object[]|null|undefined} order — projectResolutionOrder() output
+ * @returns {{ total: number, unresolved: number, proposed: number, resolved: number,
+ *             open: number, openRefs: string[] }}
+ */
+export function settlementCensus(order) {
+  const census = { total: 0, unresolved: 0, proposed: 0, resolved: 0, open: 0, openRefs: [] }
+  for (const step of order ?? []) {
+    const settled = isSettled(step) // throws on an undeclared reading
+    census.total += 1
+    census[step.resolution] += 1
+    if (!settled) census.openRefs.push(step.ref)
+  }
+  census.open = census.openRefs.length
+  return census
 }
 
 /**
@@ -184,7 +253,8 @@ export function projectConflictMatrix(ctx, validatorResult, { approvedRefs } = {
  *   requirements: string[],
  *   decisionKind: 'single'|'n-ary',
  *   resolvedBy: string|null,
- *   approved: boolean,
+ *   resolution: 'unresolved'|'proposed'|'resolved',
+ *   approved: boolean,   — derived: resolution === 'resolved' (read via isSettled)
  *   dependsOn: string[],
  * }[]}
  */
@@ -206,7 +276,7 @@ export function projectResolutionOrder(ctx, validatorResult, { approvedRefs } = 
       actors: [...new Set(between.map(r => reqByRef.get(r)?.by).filter(Boolean))].sort(),
       decisionKind: 'single',
       resolvedBy: c.resolvedBy ?? null,
-      approved: resolutionState(c.resolvedBy, approvedRefs) === 'resolved',
+      ...resolutionFields(c.resolvedBy, approvedRefs),
       dependsOn: [],
     })
   }
@@ -226,12 +296,18 @@ export function projectResolutionOrder(ctx, validatorResult, { approvedRefs } = 
       actors: nc.actors ?? [],
       decisionKind: 'n-ary',
       resolvedBy: nc.resolvedBy ?? null,
-      approved: resolutionState(nc.resolvedBy, approvedRefs) === 'resolved',
+      ...resolutionFields(nc.resolvedBy, approvedRefs),
       dependsOn,
     })
   }
 
   return topoSort([...steps.values()])
+}
+
+/** A step's `resolution` and its derived `approved` flag, from one read. */
+function resolutionFields(resolvedBy, approvedRefs) {
+  const resolution = resolutionState(resolvedBy, approvedRefs)
+  return { resolution, approved: resolution === RESOLUTION.RESOLVED }
 }
 
 /**

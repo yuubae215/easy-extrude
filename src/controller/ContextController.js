@@ -52,6 +52,7 @@ import { EDIT_PERMISSION, TARGET_KIND, isOwnerlessDeclared, declareZoneOwner } f
 import { makeProposal, PROPOSAL_REF_PREFIX } from '../context/Proposal.js'
 import { AGENDA_REF_PREFIX, AGENDA_SOURCE } from '../context/Agenda.js'
 import { validateContext } from '../context/ContextValidator.js'
+import { projectResolutionOrder, approvedDecisionRefs } from '../context/PersonaProjection.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
 import { applyQuestionAnswer } from '../context/FormApplication.js'
 import { withEndUserStance, endUsersOf } from '../context/ActorStance.js'
@@ -1684,11 +1685,23 @@ export class ContextController {
     this._recolourAuthoring(validateContext(this._editCtx))
   }
 
-  /** Recolour widgets + publish conflicts from a validator result. */
+  /**
+   * Recolour widgets + publish conflicts from a validator result — and the
+   * gated resolution order of the live edit copy, because the floor header and
+   * the celebration read "done" only through it (#483). Without it the author
+   * floor would show the order left over from the previous mode (`contextStart`
+   * merges, it does not reset).
+   */
   _recolourAuthoring(result) {
     const conflictVars = new Set(result.conflicts.map(c => c.variable))
     for (const w of this._authorWidgets) w.widget.setConflict(conflictVars.has(w.varRef))
-    useUIStore.getState().actions.contextSetConflicts(result.conflicts)
+    const ui = useUIStore.getState().actions
+    ui.contextSetMatrix(
+      null, // the author floor shows no matrix
+      result.negotiationClusters,
+      projectResolutionOrder(this._editCtx, result, { approvedRefs: approvedDecisionRefs(this._editCtx) }),
+    )
+    ui.contextSetConflicts(result.conflicts)
   }
 
   // Pointer delegation from AppController (returns true when the event is consumed).

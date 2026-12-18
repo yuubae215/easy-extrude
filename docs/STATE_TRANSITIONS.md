@@ -1240,6 +1240,28 @@ stateDiagram-v2
 
 ---
 
+## 解消の段の読み — unresolved / proposed / resolved (#483)
+
+場で解く 1 段 (R6 衝突 1 件、または R7 クラスタ 1 件) が「済んだか」。**保存しない** — 検証器が付ける
+`resolvedBy` (どの決定が参照しているか) と、文書の決定の status から毎回導く。
+
+```mermaid
+stateDiagram-v2
+    [*] --> unresolved
+    unresolved --> proposed: 決定が段を参照する (resolvedBy が付く)
+    proposed --> resolved: 参照する決定が承認される (agreed / signed)
+    resolved --> proposed: 承認の undo
+    proposed --> unresolved: 決定の削除 / 参照を外す
+```
+
+- **済んだ = `resolved` だけ。** 述語は `isSettled` (`src/context/PersonaProjection.js`) ただ 1 つで、
+  場のヘッダー・Cluster のバッジ・祝いの演出・author の衝突行はすべてこれを数えた `settlementCensus` を読む。
+  `resolvedBy` の有無を「済んだ」に読む 2 つ目の読みが #483 の欠陥だった (提案しただけで ✓ と祝いが出た)。
+- **禁止**: `proposed` を済んだと数えること (ヘッダーの ✓ / `conflicts-cleared` の祝い)。
+- **基数**: 段は `0..N`。0 は「解く物が無い」と宣言して言う (「✓ No conflicts」)。
+
+---
+
 ## 判定基準の線 — 聞き取り中 / 合意済み vN / 変更提案中 (ADR-165 D5)
 
 実装は `src/context/CriteriaLine.js` (PR2 — 状態・版・drift・履歴はすべて導出、保存するのは人の行為だけ:

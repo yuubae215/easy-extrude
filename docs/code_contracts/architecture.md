@@ -829,6 +829,12 @@ The Emscripten C++ lane (`robotics-wasm/`, ADR-053 §11) compiles KDL `v1.5.1` +
 
 ---
 
+## "Done" Is Read Through `isSettled`, Never `resolvedBy` (#483)
+
+`resolvedBy` on a validator conflict / cluster means *a Decision references it* — the validator stamps it the moment a Decision is written, approved or not (see the section above). It is **not** "settled". A step is settled exactly when its resolving Decision is approved (`agreed` / `signed`), and the one predicate that says so is `isSettled(step)` in `src/context/PersonaProjection.js`; `settlementCensus(order)` counts a resolution order into `unresolved` / `proposed` / `resolved` (+ `openRefs`), and `approvedDecisionRefs(doc)` is the one derivation of the gate (ContextService and the author overlay both call it). Every surface that shows completion — the floor header line (`view/SettlementLine.js`), the Cluster tab badge, the `conflicts-cleared` celebration, the author-mode conflict rows — reads the census over `context.resolutionOrder`. The author overlay therefore publishes its own gated order from the live edit copy (`_recolourAuthoring`), because `contextStart` merges into the slice and would otherwise leave the previous mode's order behind. The failure this rule prevents: counting `!c.resolvedBy` made "✓ All conflicts resolved" (and the celebration) appear when the Decisions were only *proposed*, while the Cluster badge still said 2. Asked by `src/context/SettlementCensus.test.js` (the repro on `examples/cell_conflict_context.json`, the 0/N census, and a source check that the header and celebration contain no `resolvedBy`).
+
+---
+
 ## ContextService Owns the Canonical Doc; Scene Is Derived (ADR-050)
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
