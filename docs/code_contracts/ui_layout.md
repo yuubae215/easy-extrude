@@ -464,3 +464,16 @@ Context テンプレ / 物語 / クエスト / 誘導フォーム) は入口で�
 JSX 要素を**構文で**導出する (手書きの入口リストを持たない — ADR-102)。常設入口の個数は
 desktop 7 / mobile 7 の ratchet で、**超えても下回っても** fail する。
 `src/InventoryCoverage.test.js` — `01-inventory.md` の 48 行のうち住所を持たない行が 0 個。
+
+---
+
+## The Boot Gate Owns "3D Is Unavailable" (Issue #482)
+
+`src/main.js` creates the `SceneView` **before** mounting the React shell, through `createSceneViewOrNull()` — the one place that decides whether the editor can start. When three's `WebGLRenderer` throws, the gate asks `canCreateWebGL2Context()` (`src/view/RenderCapability.js`): if the browser refuses a WebGL 2 context, it logs the error and renders `RenderUnavailableNotice` **instead of** the shell; if 3D *is* available, the throw is a bug and is re-thrown. Rules:
+
+- Do not mount editor chrome before the scene exists. A shell whose controller never started shows menus that do nothing — worse than no menus.
+- Do not catch the renderer failure anywhere else (a second catch would be a second answer to "can the editor start?" — PHILOSOPHY #1).
+- The notice speaks to the user (what happened, what to try). Exception text stays in the console (#481).
+
+**Bug history (2026-12, Issue #482):** with `--disable-webgl`, `new SceneView()` threw `Error creating WebGL context.` after `UIShell` had already been mounted. The viewport stayed black, Home and the Outliner never appeared, the header menus did nothing, and the only trace was a console exception. **Asked at:** `e2e/render-unavailable.spec.js` (launches Chromium with `--disable-webgl`; fails on the pre-fix code) + `src/view/RenderCapability.test.js`.
+
