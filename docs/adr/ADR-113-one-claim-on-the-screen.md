@@ -209,6 +209,7 @@ null | { claim: 'launch-home' | 'context-template-gallery' }
 
 ## References
 
+- ADR-188 (新しい語は 1 度だけ図つきで示す) — COACH 段に 2 面目 (`term-coach`) を宣言。段の 0..1 は `coachToShow()` が保つ
 - ADR-089 (起動ホーム画面) — `home` の出所。中身は不変、欄だけが `stage` へ移る
 - ADR-051 (Context テンプレギャラリー) — `templateGalleryOpen` の出所
 - ADR-108 (入口は動詞であって対象ではない) — `⋯` の 2 段構造を作った ADR

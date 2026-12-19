@@ -38,6 +38,10 @@
  *   そこはマウント順に戻る。今日 `STAGE` 段は 1 欄なので同時に立てず、
  *   `DIALOG` 段は `uiStore.modal` が判別 union なので同時に立たない —
  *   つまり「同段の同時 2 枚」は**構造で**不可能であって、検査で防いではいない。
+ *   **例外: `COACH` 段** (ADR-188) — 初回ジェスチャヒントと初出の語の説明の 2 面が住む。
+ *   2 つは別々の欄 (flag と導出) なので構造では排他にならず、`coachToShow`
+ *   (view/TermCoach.js) の 1 つの導出がヒントを先にし語を待たせる。下の COACH の
+ *   test がその導出と、語の面がそれを通ることを問う。
  *   3 枚目の面を同じ段に足す変更は、この不可能性を壊しうる。
  *
  * @see docs/adr/ADR-113-one-claim-on-the-screen.md
@@ -54,6 +58,7 @@ import {
   claimDeclaration, claimsInTier, tierZIndex,
   claimStage, releaseStage, stageClaim, stageIs, NO_STAGE_CLAIM,
 } from './view/ScreenClaim.js'
+import { coachToShow } from './view/TermCoach.js'
 
 /** 全画面オーバーレイの style オブジェクトを 1 つ切り出す窓の大きさ (文字)。 */
 const STYLE_WINDOW = 420
@@ -183,6 +188,20 @@ test('stage 段でない面を stage スロットに入れられない', () => {
   assert.throws(() => claimStage(SCREEN_CLAIM.DIALOG), /段の面なので stage スロットに入らない/)
   assert.throws(() => claimStage(SCREEN_CLAIM.GESTURE_HINT), /段の面なので stage スロットに入らない/)
   assert.throws(() => claimStage('splash'), /undeclared screen claim/)
+})
+
+test('COACH 段の 2 面は同時に立たない — ヒントが先、語は待つ (ADR-188)', () => {
+  assert.deepEqual([...claimsInTier(SCREEN_TIER.COACH)].sort(),
+    [SCREEN_CLAIM.GESTURE_HINT, SCREEN_CLAIM.TERM_COACH].sort(),
+    'COACH 段に 3 面目を足すなら coachToShow がそれも順序づけること')
+  const term = 'requirements-panel'
+  // ヒントが出ている間、語は出ない (両方 true の組み合わせが返り値に無い)。
+  assert.deepEqual(coachToShow({ term, seen: new Set(), gestureHintVisible: true }), { kind: 'gesture-hint' })
+  assert.deepEqual(coachToShow({ term, seen: new Set(), gestureHintVisible: false }), { kind: 'term', term })
+  // 語の面は自分の flag で立たず、この導出を通る (ヒントの flag を読む)。
+  const coach = stripCommentsFlat(readFileSync('src/components/Onboarding/TermCoach.jsx', 'utf8'))
+  assert.match(coach, /coachToShow\(/, 'TermCoach は coachToShow で立つかを決める')
+  assert.match(coach, /onboardingVisible/, 'TermCoach はジェスチャヒントの表示を読む (待つため)')
 })
 
 test('宣言表は SCREEN_CLAIM の全枝を覆い、各面はちょうど 1 段に属する', () => {

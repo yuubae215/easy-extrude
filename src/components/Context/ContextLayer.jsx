@@ -17,6 +17,8 @@ import { COLOR } from '../../theme/tokens.js'
 import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { glossary, TERM } from '../../view/Glossary.js'
 import { CounterLegend } from './CounterLegend.jsx'
+import { TermHint } from '../Chrome/TermHint.jsx'
+import { coachTermFor } from '../../view/TermCoach.js'
 
 /**
  * ContextLayer — the floor: where claims are settled, and where the record of
@@ -139,8 +141,12 @@ export function ContextLayer() {
           watcher would lose its history on tab switch), and mounting exactly
           one enforces the budget of 1 concurrent celebration structurally. */}
       <ContextCelebration />
-      <div style={{ padding: '8px 10px 4px', fontWeight: 'bold', display: 'flex', alignItems: 'baseline' }}>
+      <div style={{ padding: '8px 10px 4px', fontWeight: 'bold', display: 'flex', flexWrap: 'wrap', alignItems: 'baseline' }}>
         <span style={{ color: '#c8c8c8' }}>{TITLE[ctx.mode] ?? 'Context'}</span>
+        {/* The word this mode's first-time card explained (ADR-188), one tap away
+            again — the card says so. */}
+        {/* `order: 1` puts the opened line under the whole row, so the name and ✕ stay up. */}
+        {coachTermFor(ctx) && <TermHint term={coachTermFor(ctx)} noteStyle={{ order: 1 }} />}
         <span style={{ marginLeft: '6px', fontWeight: 'normal', fontSize: '10px', color: '#888' }}>
           {ctx.docMeta?.name ?? 'Context'}
         </span>

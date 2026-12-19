@@ -16,6 +16,7 @@ import { DragSuggestionTooltip } from './SemanticSuggestion/DragSuggestionToolti
 import { ImportProgress } from './ImportUI/ImportProgress.jsx'
 import { Outliner } from './Outliner/Outliner.jsx'
 import { Onboarding } from './Onboarding/Onboarding.jsx'
+import { TermCoach } from './Onboarding/TermCoach.jsx'
 import { TourCard } from './Onboarding/TourCard.jsx'
 import { ContextDemoLayer } from './ContextDemo/ContextDemoLayer.jsx'
 import { ContextLayer } from './Context/ContextLayer.jsx'
@@ -55,6 +56,7 @@ import { isNarrowViewport } from '../view/Viewport.js'
  * 16. ImportProgress: file import progress bar
  * 17. Outliner: scene collection left sidebar
  * 18. Onboarding: mobile first-visit gesture hint overlay
+ *     TermCoach: a new word explained once with a figure (COACH tier, after the hint — ADR-188)
  * 19. TourCard: desktop onboarding tour quest card (ADR-065 Phase 6)
  * 20. DocIntakeLayer: document intake (Wizard / Intake) — the provisional address
  *     of the two input panels that left the floor (ADR-106 D3)
@@ -87,6 +89,7 @@ export function UIShell() {
       <ImportProgress />
       <Outliner />
       <Onboarding />
+      <TermCoach />
       <TourCard />
       <ContextDemoLayer />
       <ContextLayer />

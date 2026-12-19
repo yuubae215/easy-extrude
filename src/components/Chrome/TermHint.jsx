@@ -12,9 +12,11 @@ import { glossary } from '../../view/Glossary.js'
  *
  * It is a sibling of the thing it explains, never nested inside a button.
  *
- * @param {{ term: string }} props  a `TERM` value
+ * @param {{ term: string, noteStyle?: object }} props  `term` — a `TERM` value;
+ *   `noteStyle` — extra style for the opened line (e.g. `order` in a wrapping row
+ *   whose other items must stay on the first line)
  */
-export function TermHint({ term }) {
+export function TermHint({ term, noteStyle }) {
   const [open, setOpen] = useState(false)
   const row = glossary(term)
   return (
@@ -35,7 +37,7 @@ export function TermHint({ term }) {
         ⓘ
       </button>
       {open && (
-        <span role="note" style={{ display: 'block', flexBasis: '100%', color: COLOR.textSecondary, fontSize: '10px', lineHeight: 1.4, margin: '2px 0' }}>
+        <span role="note" style={{ display: 'block', flexBasis: '100%', color: COLOR.textSecondary, fontSize: '10px', fontWeight: 'normal', lineHeight: 1.4, margin: '2px 0', ...noteStyle }}>
           {row.explain}
         </span>
       )}

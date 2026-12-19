@@ -1198,7 +1198,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 問い所: `src/GlossaryCensus.test.js` (退役語・ADR 番号が UI に出うる文字列に残っていない /
 `showToast` が `err.message` を直接出さない / label を変えたら旧 label が退役語に入っている / 説明が title だけに無い)、
-`src/HeaderEntranceCensus.test.js` (メニューの行ごとのアイコン — 語から読む)。初出時の図つき説明 (COACH 欄) は未着手。
+`src/HeaderEntranceCensus.test.js` (メニューの行ごとのアイコン — 語から読む)。初出時の図つき説明は ADR-188: Context ▾ の 3 語 (Requirements panel / Adjust ranges in 3D / Undecided ranges) を、その場を初めて開いたときに暗くした中央のカードで 1 度だけ図と対訳の 1 行で示す (`src/components/Onboarding/TermCoach.jsx`、COACH 段を初回のヒントと分け合いヒントが先)。見直しは Context パネル見出しの ⓘ。
 
 ## Related Documents
 

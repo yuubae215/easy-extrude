@@ -97,6 +97,8 @@ export const SCREEN_CLAIM = Object.freeze({
   CONTEXT_TEMPLATE_GALLERY: 'context-template-gallery',
   /** 初回ジェスチャヒント (touch のみ、4 秒で自動退場)。 */
   GESTURE_HINT:             'gesture-hint',
+  /** 初出の語の図つき説明 (語ごとに 1 度だけ — ADR-188)。 */
+  TERM_COACH:               'term-coach',
   /** rename / confirm / import ダイアログ (`uiStore.modal` の union)。 */
   DIALOG:                   'dialog',
 })
@@ -126,6 +128,13 @@ export const CLAIM_DECLARATION = Object.freeze({
     component: 'src/components/Onboarding/Onboarding.jsx',
     why: '始め方ではなく**操作の指導**で、4 秒で自動退場する。stage と排他にすると '
        + '起動時 (mobile) にホームが指導に食われて戻ってこない — 段が別である理由。',
+  }),
+  [SCREEN_CLAIM.TERM_COACH]: Object.freeze({
+    tier: SCREEN_TIER.COACH,
+    component: 'src/components/Onboarding/TermCoach.jsx',
+    why: '始め方ではなく**語の指導** (ADR-188)。ジェスチャヒントと同じ段に住み、同時には立たない — '
+       + '`coachToShow` (view/TermCoach.js) がヒントを先にし、語は待つ。段に 2 面が住むので、'
+       + '0..1 は欄の構造ではなくこの 1 つの導出が保つ (ScreenClaimCensus が問う)。',
   }),
   [SCREEN_CLAIM.DIALOG]: Object.freeze({
     tier: SCREEN_TIER.DIALOG,

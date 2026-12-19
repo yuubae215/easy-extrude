@@ -1,3 +1,4 @@
+import { SEEN_KEY, COACH_BY_FLOOR_MODE, serializeSeen } from './src/view/TermCoach.js'
 import { defineConfig, devices } from '@playwright/test'
 
 /**
@@ -26,6 +27,22 @@ import { defineConfig, devices } from '@playwright/test'
  * `PW_CHROMIUM` without a download.
  */
 const BASE = 'http://localhost:5173/easy-extrude/'
+
+/**
+ * Every lane starts with the term coach's words already seen (ADR-188). The coach
+ * dims the screen the first time the requirements panel opens in each mode, and
+ * most lanes open it to test something else — they would have to click through a
+ * popup that is not what they test. `e2e/term-coach.spec.js` starts empty instead
+ * (its own `test.use({ storageState })`), so the first appearance is still tested.
+ * The key and the words are read from the module, not copied (§1.1).
+ */
+const COACHED_SEEN = {
+  cookies: [],
+  origins: [{
+    origin: 'http://localhost:5173',
+    localStorage: [{ name: SEEN_KEY, value: serializeSeen(new Set(Object.values(COACH_BY_FLOOR_MODE).filter(Boolean))) }],
+  }],
+}
 const executablePath = process.env.PW_CHROMIUM || undefined
 
 export default defineConfig({
@@ -42,6 +59,7 @@ export default defineConfig({
   use: {
     baseURL: BASE,
     headless: true,
+    storageState: COACHED_SEEN,
     launchOptions: executablePath ? { executablePath } : {},
   },
   projects: [
