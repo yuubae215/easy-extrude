@@ -58,7 +58,8 @@ export function isNarrowViewport(width = globalThis.window?.innerWidth ?? MOBILE
  * この環境は精密ポインタ (マウス / トラックパッド) を持つか。
  *
  * **幅の問いではない。** hover 前提の affordance (原則 #13) や、ドラッグ精度を
- * 要求する操作の可否だけがこれを読む。レイアウトの寸法計算に渡してはならない。
+ * 要求する操作の可否、および起動失敗の案内で端末に在る設定を選ぶこと (S-22 — タッチ端末に
+ * デスクトップの描画設定は無い) だけがこれを読む。レイアウトの寸法計算に渡してはならない。
  *
  * @returns {boolean}
  */

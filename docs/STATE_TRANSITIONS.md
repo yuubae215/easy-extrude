@@ -1603,6 +1603,39 @@ stateDiagram-v2
 - **発火 (原則 #32):** 遷移は Status を書き換える commit か、未決の枝のラベルを足し外しする commit で起きる。
   その commit で G8 が落ちるので、`--fix-state` の書き換えは同じ commit に入る。
 
+## 起動の結末 — STARTED / NO_3D / EDITOR_ERROR (Issue #482)
+
+実装は `src/main.js` の起動ゲート (唯一の書き手) と純粋な `src/view/BootFailure.js` (`BOOT_OUTCOME` と文言)。
+台帳に 3 状態が積もったので、ここへ起こした (核 §1.4)。結末は**保存しない** — 起動の同期区間で 1 度だけ
+決まり、どの React の根を描くかとして現れるだけ。
+
+```mermaid
+stateDiagram-v2
+    [*] --> booting
+    booting --> STARTED: new SceneView() と startEditor() が投げない
+    booting --> NO_3D: 投げた ∧ ¬canCreateWebGL2Context()
+    booting --> EDITOR_ERROR: 投げた ∧ canCreateWebGL2Context()
+    STARTED --> [*]
+    NO_3D --> [*]: Reload (ページの読み直し)
+    EDITOR_ERROR --> [*]: Reload / Report a problem
+```
+
+| 結末 | 画面 | 後始末 |
+|------|------|--------|
+| `STARTED` | editor shell (`UIShell`) | — |
+| `NO_3D` | `BootFailureNotice` (S-22, 環境の案内。タッチ端末とデスクトップで行動を分ける) | `console.error` に元の例外 |
+| `EDITOR_ERROR` | `BootFailureNotice` (S-22, アプリの不具合の案内。ブラウザのせいにしない) | 元の例外を**再 throw** (コンソール・エラー収集へは従来どおり届く) |
+
+**guard の決め手はエラー文ではない。** three の例外文で分岐すると、文言の変更で静かに分類が変わる
+(原則 #2 — タグで分岐しない)。ブラウザに WebGL 2 の文脈を実際に問う。
+
+**禁止遷移:** 結末どうしの遷移は無い (`NO_3D → STARTED` は再読み込みでしか起きない)。
+editor shell と案内が同じ画面に並ぶ状態は表現できない — 同じ React の根に `render` するので、後の
+`render` が前の木を置き換える。
+
+**範囲外:** 非同期の失敗 (`controller.start()` の後に起きる例外、Wasm の初期化失敗) はこのゲートを
+通らない。起動の同期区間だけが対象。
+
 ## 提案の帯 — hidden / ready / needs-speaker (ADR-183)
 
 実装は `src/controller/OfferBannerController.js` (唯一の書き手) と純粋な `src/service/OfferChoice.js`。

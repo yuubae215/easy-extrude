@@ -28,7 +28,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-17` | Context DSL Demo overlay (ADR-047) | Header **Demo** button / `?demo=context` / `window.__easyExtrude.demoContext()` |
 | `S-18` | Onboarding tour quest card (ADR-065 Phase 6, desktop only) | First run on a fine pointer (no `ee_tour` localStorage flag); advances from scene facts; suppressed while any Context/demo/gallery overlay is active |
 | `S-19` | Home / Launch screen (ADR-089) | On startup when no `ee_home='skip'` flag; reopened via Header **Layout gallery** slot |
-| `S-22` | 3D を描けない案内 (Issue #482) | 起動時に `new SceneView()` が失敗し、かつブラウザが WebGL 2 の文脈を出さない (起動ゲート `src/main.js`)。editor shell の**代わり**に出る |
+| `S-22` | 起動できなかった案内 (Issue #482) | 起動の同期区間が投げた (起動ゲート `src/main.js`)。3D を描けない (`NO_3D`) とアプリの不具合 (`EDITOR_ERROR`) で文言を分ける。editor shell の**代わり**に出る |
 | `S-21` | 共有変数を選んでいる (ADR-107) | 場の行列の変数見出しセルをクリック (選択の種が `variables` になる。同じセルの再クリックで `empty` へ) |
 
 ---
@@ -1137,20 +1137,23 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 ---
 
-### S-22: 3D を描けない案内 (Issue #482)
+### S-22: 起動できなかった案内 (Issue #482)
 
-**editor shell の代わりに出る唯一の画面。** 3D の描画先が作れない環境では、ギズモ・コントローラ・
-React の各パネルが依存する `SceneView` が存在しない (STATE_LEDGER「3D ビュー (起動時の存在)」の 0)。
-shell を出すと見た目だけのメニューが残り、押しても何も起きない — #482 が報告した「黙っている」状態そのもの。
-だから shell は出さず、中央のカード 1 枚だけを出す (`RenderUnavailableNotice.jsx`, `role="alert"`)。
+**editor shell の代わりに出る唯一の画面。** 起動の同期区間が投げたとき、起動ゲート (`src/main.js`) が
+`BootFailureNotice.jsx` (`role="alert"`) を出す。shell を出すと見た目だけのメニューが残り、押しても何も起きない —
+#482 が報告した「黙っている」状態そのもの。結末と遷移は STATE_TRANSITIONS §起動の結末、文言の正本は
+`bootFailureCopy()` (`src/view/BootFailure.js`)。
 
-| 欄 | 中身 |
-|----|------|
-| 見出し | 何が起きたか — "This browser can’t show 3D right now" |
-| 本文 | 3D で描くアプリであること、エディタが開けなかったこと、何も変わっていない/失われていないこと |
-| 取れる行動 | ハードウェアアクセラレーションを有効にする (Chrome/Edge の設定の場所つき) / 別のブラウザ / 社内 PC・VM なら管理者に聞く |
-| 補足 (淡色) | 検索用の技術名 "WebGL 2" — 例外の文や内部名は出さない (#481。例外はコンソールへ) |
-| ボタン | Reload (設定を変えた後に戻る手段) |
+| 欄 | `NO_3D` (3D を描けない) | `EDITOR_ERROR` (3D は描けるが起動が投げた) |
+|----|------|------|
+| 見出し | "This browser can’t show 3D right now" | "The editor couldn’t open" |
+| 本文 | 3D で描くアプリであること、開けなかったこと、何も失われていないこと | アプリ側の問題でブラウザのせいではないこと、何も失われていないこと |
+| 取れる行動 | デスクトップ: ハードウェアアクセラレーション (Chrome/Edge の設定の場所) / 別のブラウザ / 社内 PC・VM なら管理者。タッチ端末: ブラウザと OS の更新 / 別のブラウザ / 可能ならコンピュータで | 再読み込み / 繰り返すなら報告 |
+| 補足 | 検索用の技術名 "WebGL 2" (淡色) | — |
+| ボタン | Reload | Reload · Report a problem (GitHub Issues) |
+
+例外の文や内部名は出さない (#481。例外はコンソールへ)。タッチ端末かどうかは `hasFinePointer()` で決める
+(デスクトップの描画設定はタッチ端末に無い)。
 
 **範囲 (意図して狭い):** 文書・交渉パネルなど 3D 以外の部分はこの状態では出さない。それらは
 `AppController` 経由で配線され、`AppController` は `SceneView` を必須とする。3D なしで動く版は
