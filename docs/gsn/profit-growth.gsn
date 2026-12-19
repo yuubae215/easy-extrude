@@ -204,6 +204,17 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-160-screencasts-are-declared-scenarios-recorded-on-virtual-time.gsn"
 
+                                goal OpenedFeatureNamesItsWords
+                                uuid c044118f-4d1a-4811-81aa-4823762ba9a6
+                                summary "機能を初めて開いたとき、そこで使われる語が何を指すかが見える。指すものの分からない語の画面は、入力の手前で利用者を止める"
+                                state UnderReview
+
+                                    solution Adr188Tree
+                                    uuid 5d1f3e2a-7b94-4c06-a8e1-2f6b9d0c4a71
+                                    summary "ADR-188 の論証木 (top goal ANewWordIsShownOnceWithAFigure) を吊る。Context ▾ の機能を初めて開いた人が、語の指す実物 (パネル / 3D の範囲) を照らした画面と 1 行で一度だけ見て、見直しはパネル見出しの ⓘ で引ける。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-188-a-new-word-is-shown-once-with-a-figure.gsn"
+
                                 goal EveryEntranceLeadsWhereItSays
                                 uuid b977d432-293e-4bb2-bcde-aad2e6a4fc6a
                                 summary "入口を押したら名指しした先へ着き、入口の数は対象の種類で増えず、タッチでも全部に届く。押しても何も起きない入口・画面外に消えた入口は、到達の手前で利用者を落とす"
