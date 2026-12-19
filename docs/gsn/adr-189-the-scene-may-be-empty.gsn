@@ -1,0 +1,153 @@
+GOALS adr189_the_scene_may_be_empty
+
+goal TheSceneMayBeEmpty
+uuid f48dc3e8-fb39-4d88-be7e-aba5a00c967a
+summary "ADR-189 は p_reach を上げる: 物を全部消した人が中央で次の一手を選べ、空のシーンでもどの操作もエラーを出さない"
+state ToBeDeveloped
+labels schema-adr, adr-189, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-189-the-scene-may-be-empty.md"
+
+    context NowTheEmptySceneCannotHappen
+    uuid 5337b311-148f-45a2-b3fe-64b04ab06f07
+    summary "現状: 最後の物の削除は拒まれ (Scene must contain at least one object)、空のプロジェクトも Cube で始まるので、Issue #482 の案 2 (空の状態で最初の一手を示す) が答える状態が存在しなかった"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 35df26a2-8766-4d8f-b049-f0e55fc1236b
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid bed0b1ad-3900-4dba-802c-642469c36348
+        summary "結論まで安く速く着く: 拒否を外し、次の選択先の集合を直し、純粋関数 1 つとカード 1 枚を足すだけで、既存の入口の呼び出しを使い回す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 3b20896e-cad4-4857-9a67-41cbb3d4ddac
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 7d4d6676-d8ff-4fbc-b50a-baf187d303e2
+                summary "1 段で、最後の箱を消すと中央に一手が出て押せば効き、空のシーンで選択が 0・キーとクリックがエラーを出さず、Undo で戻ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid f4570fd1-ea2d-4538-bdc6-0926a41438d4
+                    summary "工数: 見積 1 commit (カード・純粋関数・e2e・ADR・木・台帳) / 実績 2026-12-19 の 1 commit (途中で空の状態が起きないと分かり、当事者が拒否を外す案を選んだ)"
+
+                    solution EvidenceStageOne
+                    uuid a74b40ac-4ed0-427b-a219-604f43d8c565
+                    summary "node --test EmptyScenePrompt.test.js (3 件) を含む全体が緑。e2e empty-scene の 3 本が緑で、D2 を外すと選択の 1 本が落ちる"
+                    artifacts
+                    - "src/view/EmptyScenePrompt.test.js"
+                    - "e2e/empty-scene.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid f0e1c85b-ea4e-4bb1-9e49-903c4872742f
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid f5f2f179-d53b-4bf9-91a1-12b94d45908f
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 5f5adf64-4091-4477-995b-8b752afcc008
+                summary "最後の物も消せる。Origin フレームの規則とロボット削除の確認はそのまま"
+                labels decision-D1
+
+                    context D1Form
+                    uuid bc679ab2-1314-4280-9853-1d9f79ce7847
+                    summary "一般形: 空の集合を正当な値として扱う (原則 #31 — 0 は状態)"
+
+                    justification D1Rejected
+                    uuid e41765d9-82df-4062-ac30-482ddea648e6
+                    summary "却下: 拒否を残し、既定シーン (Cube 1 つ) で案内を出す — 消したい物が消せないことを隠し、空の状態を表現できないまま"
+
+                    solution D1Evidence
+                    uuid 68c1efda-e97a-4e10-8d64-402b28c57bed
+                    summary "最後の箱を消すと物が 0 個になり、Undo / Redo で行き来できることを e2e empty-scene が問う"
+                    artifacts
+                    - "e2e/empty-scene.spec.js"
+
+                goal D2Decision
+                uuid 56d0a3b4-1304-4c41-a99c-31406cc7dbc2
+                summary "次の選択先は消える物とその子孫フレームの外から選び、無ければ選択は空"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 3722c65a-37cd-4645-8d3e-b99e5311f238
+                    summary "一般形: 削除後の選択は残る集合の上で決める (消えるものを指す参照を作らない)"
+
+                    justification D2Rejected
+                    uuid 5e6e20d6-ba8e-44d0-8dab-ca4b76773a4a
+                    summary "却下: 選択の読み手ごとに null を守る — 読み手は数十か所あり、守り忘れが残る。根は「消える物を選ぶ」こと"
+
+                    solution D2Evidence
+                    uuid e5d8e1a8-c17e-4d76-a90f-8c1c89ce30d3
+                    summary "空のシーンで選択が 0、G / R / Tab / N / F / クリックがエラーを出さないことを e2e empty-scene が問う (leaving から子孫を外すと落ちる)"
+                    artifacts
+                    - "e2e/empty-scene.spec.js"
+
+                goal D3Decision
+                uuid 0f4374f5-d515-43fa-9ed8-03a43702ea84
+                summary "物が 0 個で何も開いていないとき、中央に 3 つの一手を出す。ツアーが動いている間と狭い画面ではツアーを出さない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 6099b6dc-7699-45b8-a514-316ae4b513a4
+                    summary "一般形: 空の状態の画面 (empty state) に最初の行動を置く"
+
+                    justification D3Rejected
+                    uuid 24774598-72ea-449d-a681-a5d61dc8cce8
+                    summary "却下: Outliner の + Add だけに任せる — 小さく隅にあり、暗い空間だけの画面は壊れたように見える (Issue #482)"
+
+                    solution D3Evidence
+                    uuid 0cb8e69f-f80d-4792-8f72-a992b5822394
+                    summary "出る条件・一手の並び・コールバックの登録・語を EmptyScenePrompt.test.js が、押した結果を e2e empty-scene が、スマホでツアーを出さないことを e2e empty-scene-phone が問う"
+                    artifacts
+                    - "src/view/EmptyScenePrompt.test.js"
+                    - "e2e/empty-scene.spec.js"
+                    - "e2e/empty-scene-phone.spec.js"
+
+                goal D4Decision
+                uuid b8a0a187-0261-4c0b-afef-bec6f345e30a
+                summary "カード自身だけが押下を受け、画面の段には宣言しない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 94e509d5-25b9-4b8d-9680-d9028c78093c
+                    summary "一般形: 全面を覆わない案内は画面の調停の外 (ADR-113 の段は全面を占める面を数える)"
+
+                    justification D4Rejected
+                    uuid 9d9f47ad-3888-4c38-968f-4e3bd0e505ea
+                    summary "却下: STAGE 段に置く — ホームと同じ段になり、周りの 3D を回せなくなる"
+
+                    solution D4Evidence
+                    uuid 7b0edc1d-8f4e-4e59-b4ef-4368325bc42e
+                    summary "カードが中央にあり、周りでキーとクリックが効くことを e2e empty-scene が問う"
+                    artifacts
+                    - "e2e/empty-scene.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 4e05d0da-7261-4b53-a8e1-c75bb2e7bcb5
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid c1321c18-cc01-4906-8e20-6c0528b4c415
+            summary "残しと崩れごとに論じる"
+
+                goal OtherEntrancesMayAssumeAnObject
+                uuid 7b5d2a1b-6129-414c-aa9a-326737cdba1c
+                summary "空のシーンで試したのは主な操作まで。ほかの入口に物が在る前提が残っている可能性がある"
+                labels owner-decision
+
+                    context OtherEntrancesAskAgain
+                    uuid 230ecf69-3797-427e-8f6f-7902d61a54c2
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+
+                    solution OtherEntrancesAreRecorded
+                    uuid 305d8b55-29fe-40c5-83ea-47db63444d4c
+                    summary "ADR-189 の「正直な限界」が受け入れた側を書く"
+                    artifacts
+                    - "docs/adr/ADR-189-the-scene-may-be-empty.md"

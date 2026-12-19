@@ -215,6 +215,17 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-188-a-new-word-is-shown-once-with-a-figure.gsn"
 
+                                goal AnEmptySceneSaysWhatToDoNext
+                                uuid 2b51a7e0-94cc-45b1-93ca-bac0802dd216
+                                summary "物を全部消した画面が次の一手を示す。暗い空間だけの画面は壊れたのか待つのか分からず、到達の手前で利用者を止める"
+                                state UnderReview
+
+                                    solution Adr189Tree
+                                    uuid f8a5ba61-a383-47e7-8d87-9e41450b9198
+                                    summary "ADR-189 の論証木 (top goal TheSceneMayBeEmpty) を吊る。最後の物も消せ、空のシーンの中央に Add a box / Start from a layout template / Take the quest tour が出て、空でもどの操作もエラーを出さない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-189-the-scene-may-be-empty.gsn"
+
                                 goal EveryEntranceLeadsWhereItSays
                                 uuid b977d432-293e-4bb2-bcde-aad2e6a4fc6a
                                 summary "入口を押したら名指しした先へ着き、入口の数は対象の種類で増えず、タッチでも全部に届く。押しても何も起きない入口・画面外に消えた入口は、到達の手前で利用者を落とす"

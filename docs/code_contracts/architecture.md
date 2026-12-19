@@ -1274,3 +1274,11 @@ drawn order a derivation for `reachSolution.joints`. This entry names the agreem
 **Why.** Editing `wasm-engine/src/lib.rs` or `robotics-wasm/src/bindings.cpp` and forgetting to regenerate left every
 check green and shipped the old binary; the pairing lived only in the author's memory.
 
+## The Next Selection After a Delete Is Chosen From What Stays (ADR-189)
+
+When the active object is deleted, the next active object is chosen **outside the set that leaves with it**: the object and its descendant frames (`leaving` in `_execDeleteObject`). With nothing left, the selection is empty.
+
+**Bug history (2026-12, Issue #482):** the next selection was "any object but the deleted one", which included the deleted box's own Origin frame. While other objects existed one of them came first, so nothing showed. Once the last object could be deleted (ADR-189), the selection was left on a detached frame — "1 selected" with no active object — and G started a grab on nothing; every pointer move then threw on `clearSnapDisplay` / `clearPivotDisplay`.
+
+**Asked at:** `e2e/empty-scene.spec.js` ("an emptied scene stays sound") — removing the descendants from `leaving` fails it (selection count 1).
+

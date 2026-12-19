@@ -2069,14 +2069,10 @@ export class AppController {
       return
     }
 
-    if (!(target instanceof CoordinateFrame)) {
-      const geometryCount = [...this._scene.objects.values()]
-        .filter(o => !(o instanceof CoordinateFrame)).length
-      if (geometryCount <= 1) {
-        this._uiView.showToast('Scene must contain at least one object', { type: 'warn' })
-        return
-      }
-    }
+    // The last object may go: an empty scene is a state of its own, and the
+    // screen says what to do next (EmptyScenePrompt — Issue #482). It used to be
+    // refused ("Scene must contain at least one object"), which left the empty
+    // state unreachable and the first-move guidance with nothing to answer.
 
     if (target instanceof CoordinateFrame && !RoleService.canEdit(target)) {
       this._uiView.showToast(
@@ -2140,18 +2136,25 @@ export class AppController {
     // to be, one of them reading the claim's size to decide whether to release it.
     this._selMgr.forget(id)
 
+    const childrenRefs = [...this._selMgr.collectAllDescendantFrames(id)]
+      .map(fid => this._scene.getObject(fid)).filter(Boolean)
+
+    // The next active object is one that stays: never the deleted object's own
+    // frames, which leave with it. Before the last object could be deleted
+    // (Issue #482) there was always another object to land on, so picking its
+    // Origin frame went unnoticed; with the scene emptied it left the selection
+    // pointing at a detached frame — "selected", with no active object — and
+    // G then started a grab on nothing.
+    const leaving = new Set([id, ...childrenRefs.map(c => c.id)])
     const nextId = wasActive
       ? (
           [...this._scene.objects.entries()].find(
-            ([k, o]) => k !== id && !(o instanceof CoordinateFrame),
+            ([k, o]) => !leaving.has(k) && !(o instanceof CoordinateFrame),
           )?.[0]
-          ?? [...this._scene.objects.keys()].find(k => k !== id)
+          ?? [...this._scene.objects.keys()].find(k => !leaving.has(k))
           ?? null
         )
       : null
-
-    const childrenRefs = [...this._selMgr.collectAllDescendantFrames(id)]
-      .map(fid => this._scene.getObject(fid)).filter(Boolean)
 
     for (let i = childrenRefs.length - 1; i >= 0; i--) {
       this._service.detachObject(childrenRefs[i].id)
