@@ -65,7 +65,7 @@ export function StoryBar() {
           ))}
         </div>
         <span style={{ fontSize: '10px', color: '#777', marginRight: '10px', fontFamily: 'monospace' }}>
-          {demo.step + 1}/{demo.steps.length} · ADR-046
+          {demo.step + 1}/{demo.steps.length}
         </span>
         <button
           aria-label="Exit demo"

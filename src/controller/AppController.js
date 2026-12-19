@@ -144,6 +144,7 @@ import { TOUCH_DOF_ASSIGNMENT } from '../view/CameraGestures.js'
 import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
 import { toolbarPresence } from '../view/ToolbarPresence.js'
 import { isContainer, CONTAINER_EDIT_DEFERRED_REASON } from '../domain/hollowBody.js'
+import { toastReason } from '../view/ToastReason.js'
 
 // ── Module-level helpers ──────────────────────────────────────────────────────
 
@@ -5066,7 +5067,7 @@ export class AppController {
     try {
       await this._ctxService.adoptDoc(createBlankDoc(name), viewContext)
     } catch (err) {
-      this._uiView.showToast(`Empty project failed: ${err.message}`, { type: 'error' })
+      this._uiView.showToast(`Empty project failed: ${toastReason(err)}`, { type: 'error' })
       console.error('[AppController] empty project', err)
       return false
     }
@@ -5124,7 +5125,7 @@ export class AppController {
     try {
       await this._ctxService.loadContext(docFromLayout(dsl, name), viewContext)
     } catch (err) {
-      this._uiView.showToast(`Layout load failed: ${err.message}`, { type: 'error' })
+      this._uiView.showToast(`Layout load failed: ${toastReason(err)}`, { type: 'error' })
       console.error('[AppController] layout template load', err)
       return false
     }
@@ -5353,7 +5354,7 @@ export class AppController {
     try {
       parsed = parseImportJson(jsonText)
     } catch (err) {
-      this._uiView.showToast(`Import failed: ${err.message}`, { type: 'error' })
+      this._uiView.showToast(`Import failed: ${toastReason(err)}`, { type: 'error' })
       return
     }
 

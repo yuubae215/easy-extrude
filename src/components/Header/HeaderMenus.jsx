@@ -124,7 +124,7 @@ function MenuSurface({ pos, minWidth = '230px', surfaceRef, children }) {
  * return value (`availabilityOf`) — the row cannot show a lock without also
  * being able to say why (原則 #11 / #25).
  */
-function MenuRow({ index, icon, label, shortcut, enabled, reason, trailing, onSelect }) {
+function MenuRow({ index, icon, label, hint, shortcut, enabled, reason, trailing, onSelect }) {
   const pushToast = useUIStore(s => s.actions.pushToast)
   const reduced = useReducedMotion()
   return (
@@ -132,7 +132,7 @@ function MenuRow({ index, icon, label, shortcut, enabled, reason, trailing, onSe
       key={label}
       onClick={() => { if (enabled) { onSelect() } else if (reason) { pushToast(reason, 'info') } }}
       aria-disabled={!enabled || undefined}
-      title={enabled ? undefined : reason ?? undefined}
+      title={enabled ? hint ?? undefined : reason ?? undefined}
       style={{
         display: 'flex', alignItems: 'center', gap: '8px', width: '100%',
         padding: '9px 14px', background: 'transparent',
@@ -150,7 +150,13 @@ function MenuRow({ index, icon, label, shortcut, enabled, reason, trailing, onSe
       onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
     >
       <span dangerouslySetInnerHTML={iconMarkup(iconFor(icon))} style={{ display: 'flex', opacity: enabled ? 1 : 0.5 }} />
-      <span style={{ flex: '1' }}>{label}</span>
+      {/* The one-line meaning sits under the label, not only in a tooltip:
+          touch has no hover (PHILOSOPHY #13), and a menu item whose words mean
+          nothing is not pressed (#481). */}
+      <span style={{ flex: '1' }}>
+        <span>{label}</span>
+        {hint && <span style={{ display: 'block', marginTop: '2px', color: COLOR.textSecondary, fontSize: '11px', lineHeight: 1.3 }}>{hint}</span>}
+      </span>
       {shortcut && <span style={{ color: COLOR.textSecondary, fontSize: '11px' }}>{shortcut}</span>}
       {trailing && <span style={{ color: COLOR.textSecondary, fontSize: '11px' }}>{trailing}</span>}
     </button>
@@ -237,7 +243,7 @@ export function VerbMenu({ verb }) {
           {menu.items.map((item, i) => {
             const { enabled, reason } = availabilityOf(item, facts)
             return (
-              <MenuRow key={item.key} index={i} icon={menu.icon} label={item.label}
+              <MenuRow key={item.key} index={i} icon={menu.icon} label={item.label} hint={item.hint}
                        shortcut={item.shortcut} enabled={enabled} reason={reason}
                        onSelect={() => { setOpen(false); callbacks[item.callback]?.() }} />
             )
@@ -317,7 +323,7 @@ export function MoreMenu() {
                 {menu.items.map((item, i) => {
                   const { enabled, reason } = availabilityOf(item, facts)
                   return (
-                    <MenuRow key={item.key} index={i + 1} icon={menu.icon} label={item.label}
+                    <MenuRow key={item.key} index={i + 1} icon={menu.icon} label={item.label} hint={item.hint}
                              shortcut={item.shortcut} enabled={enabled} reason={reason}
                              onSelect={() => { close(); callbacks[item.callback]?.() }} />
                   )

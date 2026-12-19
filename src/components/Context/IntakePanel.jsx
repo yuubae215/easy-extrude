@@ -236,7 +236,7 @@ function SeedChips({ kind, entries, describe, onPick, hint }) {
             </div>
           ))}
           <div style={{ fontSize: '8px', color: '#776a4a', marginTop: '2px' }}>
-            click to flood the form with these values
+            click to fill the form with these values
           </div>
         </div>
       )}
@@ -400,7 +400,7 @@ function DualRange({ domain, lo, hi, onLo, onHi }) {
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '8px', color: '#666' }}>
         <span>{dLo}</span>
-        <span>variable domain</span>
+        <span>possible values</span>
         <span>{dHi}</span>
       </div>
     </div>
@@ -615,7 +615,7 @@ export function ActorForm({ mode = 'create', initial = null, actors, seedActors 
           <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: COLOR.textPrimary }}>
             <input type="checkbox" checked={endUser} onChange={e => setEndUser(e.target.checked)}
               data-testid="actor-end-user" />
-            stands as an end user (their criteria are heard before design)
+            is an end user (their criteria are collected before design)
           </label>
         </Field>
         <Field label="discipline (optional)">
@@ -916,7 +916,7 @@ export function RequirementForm({ mode = 'create', initial = null, actors, varia
             style={tintOf('neg', neg)} />
         </Field>
         <div style={{ fontSize: '9px', color: '#777', margin: '2px 0 1px' }}>
-          Admissible interval — stroke the slider and the 3D uncertainty band follows live
+          Allowed range — drag the slider and the undecided range in 3D follows
         </div>
         {constVar && isInterval(constVar.domain) && (
           <DualRange domain={constVar.domain} lo={admLo} hi={admHi}

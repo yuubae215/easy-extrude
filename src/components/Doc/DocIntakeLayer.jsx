@@ -77,7 +77,7 @@ export function DocIntakeLayer() {
       <div style={{ padding: '8px 10px 4px', display: 'flex', alignItems: 'baseline' }}>
         <span style={{ fontWeight: 'bold', color: COLOR.textPrimary }}>Document intake</span>
         <span style={{ marginLeft: '6px', fontSize: '10px', color: COLOR.textSecondary }}>
-          build the context the floor negotiates over
+          fill in the requirements the layout is checked against
         </span>
         <button
           onClick={() => callbacks.onCloseDocIntake?.()}

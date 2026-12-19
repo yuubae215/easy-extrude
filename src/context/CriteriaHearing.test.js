@@ -48,7 +48,7 @@ const say = (doc, who, elements) =>
 
 test('Step 1 is refused with no end user — a hearing with no one to hear does not start', () => {
   const gaps = hearingStepGaps(HEARING_STEP.END_USERS, { actors: [{ ref: 'x', role: 'maintainer' }] }, null)
-  assert.match(gaps.join(' '), /at least one person who stands as an end user/)
+  assert.match(gaps.join(' '), /at least one end user/)
   assert.deepEqual(hearingStepGaps(HEARING_STEP.END_USERS, heard(['a']), 'a'), [])
   assert.match(hearingStepGaps(HEARING_STEP.END_USERS, heard(['a']), null).join(' '), /pick who is answering/)
 })
@@ -112,9 +112,9 @@ test('a trial is refused with blanks, for a non-end-user, and after agreement �
   blank.requirements.pop()
   assert.match(trialGuards(blank, 'a').reasons.join(' '), /still blank/)
   assert.throws(() => recordTrial(blank, 'a'), /cannot record a trial/)
-  assert.match(trialGuards(heard(['a']), 'zz').reasons.join(' '), /does not stand as an end user/)
+  assert.match(trialGuards(heard(['a']), 'zz').reasons.join(' '), /is not an end user/)
   const agreed = agreeToLine(heard(['a']), 'a')
-  assert.match(trialGuards(agreed, 'a').reasons.join(' '), /agreed to the line/)
+  assert.match(trialGuards(agreed, 'a').reasons.join(' '), /agreed to the criteria/)
 })
 
 // ── PR4: what was seen is kept as it was shown, and the pick is the person's ─

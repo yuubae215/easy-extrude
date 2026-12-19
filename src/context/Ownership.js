@@ -224,7 +224,7 @@ export function editPermission(keyring, ctx, target) {
   if (isDerivedTarget(target)) {
     return {
       permission: EDIT_PERMISSION.READ_ONLY,
-      reason: 'This is derived from the document on every validate — it is not a claim anyone owns (ADR-104 D4).',
+      reason: 'This is recomputed from the file every time it changes — nobody owns it.',
     }
   }
 
@@ -235,7 +235,7 @@ export function editPermission(keyring, ctx, target) {
   if (isFrozenLineTarget(ctx, target)) {
     return {
       permission: EDIT_PERMISSION.PROPOSE_ONLY,
-      reason: `"${target.ref}" is part of the agreed criteria line (v${lineVersion(ctx)}) — it moves only by a proposal the other end users approve, even for its owner (ADR-165 D5).`,
+      reason: `"${target.ref}" is part of the agreed criteria (v${lineVersion(ctx)}) — it changes only by a proposal the other end users approve, even for its owner.`,
     }
   }
 

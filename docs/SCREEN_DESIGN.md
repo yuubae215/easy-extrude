@@ -1059,7 +1059,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 状態 (`context.discovery.kind`) | 表示 | クリックの行き先 |
 |---|---|---|
 | `unexamined` | `◌ Not checked yet` (mobile: `◌` のみ — 語は aria-label / title に在る) | Template Gallery (要求の文書を選ぶ) |
-| `examined` | `≈ n conflicts · ⚑ n on the floor · ◇ n unowned` (mobile: glyph + 数) | 場を開く (negotiate) |
+| `examined` | `≈ n conflicts · ⚑ n awaiting decision · ◇ n no owner` (mobile: glyph + 数。3 記号の凡例はボタンの title に 1 行ずつ — #481) | 場を開く (negotiate)。aria-label `Requirement counts — open the requirements panel` |
 
 3 数は**合算しない** (ADR-104 D4)。**0 は印字する** — 0 で消えるカウンタは、
 誰も配線していないカウンタと区別がつかない (原則 #31)。文書が無いときに `0 0 0` と
@@ -1070,9 +1070,9 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 状態 (`context.checksSummary.kind`) | 表示 | 次の一手 |
 |---|---|---|
 | `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | ボタン `Choose a requirements template` (テンプレートの一覧を開く) |
-| `none-declared` | `◌ No checks yet` — 本文で Start ▾ → Guided intake を案内 | ボタン `Open the requirements` (場を開く) |
+| `none-declared` | `◌ No checks yet` — 本文で Start ▾ → Guided intake を案内 | ボタン `Open the requirements panel` (場を開く) |
 | `all-pass` | `✓ All pass · n checks` | **無し** (出口を持たない唯一の種) |
-| `failing` | `! Not clear · n failed · n blocked · n/n pass` | 場を開く → Checks |
+| `failing` | `! Not clear · n failed · n blocked · n/n pass` | ボタン `Open the requirements panel` (場を開く) |
 
 `✓` を名乗れるのは `all-pass` だけである。検査 0 件で「全部パス」と出すのは嘘であり、
 何も出さないのは原則 #15 (Fixed Slots) 違反 — スロットは常に在り、変わるのは中の文である。
@@ -1167,6 +1167,27 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 `AppController` 経由で配線され、`AppController` は `SceneView` を必須とする。3D なしで動く版は
 アプリ全体に「シーンなし」状態を持ち込むことになり、#482 の「黙らない」を直す範囲を超える。
 演出なし (静的な事実 — 原則 #30 の削減対象を持たない)。
+
+## 画面の言葉 — 用語の対訳 (Issue #481)
+
+設計の語彙 (場 = the floor・鍵・receipt・criteria line・context document・Region ghosts …) は
+コードと docs に残し、**画面には出さない**。対訳 (内部名 → 画面の言い方 → 一行の説明) の正本は
+`src/view/Glossary.js` で、この文書には写さない (§1.1)。画面が守ること:
+
+- **ラベルは `label`、tooltip は `explain`** を使う。`Context ▾` の各項目は説明を**ラベルの下の 2 行目**に
+  出す — タッチには hover が無い (原則 #13)。
+- **記号だけの表示には凡例を付ける。** 発見カウンタ `≈ ⚑ ◇` は狭い画面で記号だけになるので、ボタンの
+  title に 1 記号 1 行の凡例を載せる (S-20)。
+- **内部の識別子を行に出さない。** Questions の行は規則 id (`R12:no-end-user`) と質問 ref (`oq_…`) ではなく、
+  答えの種の言い方 (`end user` / `criteria` / `owner` …) を出す。
+- **実装の言葉を出さない。** ADR 番号・`BFF`・ポート番号・`pnpm` は画面に出さない。サーバが要る機能は
+  「server version でのみ使える — オンラインデモでは使えない」と利用者が取れる行動で書く。
+- **例外の文はトーストにそのまま出さない。** `toastReason(err)` を通す: ADR 番号を落とし、開発者の言語
+  (日本語) の文は平易な代わりの文にしてコンソールへ送る。
+- ロボット分野の語 (TCP・reach envelope・parallel jaw・frustum …) は対象ユーザーの語なので**残し**、tooltip で補う。
+
+問い所: `src/GlossaryCensus.test.js` (退役語・ADR 番号が UI に出うる文字列に残っていない /
+`showToast` が `err.message` を直接出さない)。初出時の図つき説明 (COACH 欄) と項目ごとのアイコンは未着手。
 
 ## Related Documents
 

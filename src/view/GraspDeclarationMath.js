@@ -329,7 +329,8 @@ export const CONFIRMATION_BY_FIELD = Object.freeze({
   'target.mass':                     { picture: 'panel',       where: 'the object card (kg) — a quantity, not a place' },
   'target.centerOfMass':             { picture: 'centerOfMass', where: 'a marker at the point, solid = measured / hollow = assumed, captioned' },
   'target.lift':                     { picture: 'lift',        where: 'an arrow from the object at the declared direction and distance, captioned' },
-  'graspFeature.tcp':                { picture: 'selection', paint: 'relationPair', where: 'selecting the grasp relation row lights the object and the named tcp together (ADR-164 D2)' },
+  // ADR-164 D2 — the relation's body is the pair it relates.
+  'graspFeature.tcp':                { picture: 'selection', paint: 'relationPair', where: 'selecting the grasp relation row lights the object and the named tcp together' },
   // ADR-164 D3 — the camera's field of view, drawn on the camera itself (its
   // frame view, from `visionCamera.frustumCorners`): the rectangle that is
   // judged (ADR-171), with an image-up tick. `fovHalfAngle` is the pre-ADR-171

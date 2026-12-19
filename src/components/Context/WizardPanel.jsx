@@ -89,10 +89,10 @@ function StartScreen({ onStart, onStartHearing }) {
       </div>
       <button onClick={onStart} style={btnStyle(true)}>▶ Start guided intake</button>
       <div style={{ fontSize: '10px', color: COLOR.textSecondary, lineHeight: 1.6, margin: '14px 0 6px' }}>
-        Before designing, hear every end user out: what they expect of speed,
-        quality, cost and safety, and how much each matters — then agree on the line.
+        Before designing, ask every end user what they expect of speed,
+        quality, cost and safety, and how much each matters — then agree on the criteria.
       </div>
-      <button onClick={onStartHearing} style={btnStyle(false)}>▶ Hear the criteria</button>
+      <button onClick={onStartHearing} style={btnStyle(false)}>▶ Collect the criteria</button>
     </div>
   )
 }
@@ -261,11 +261,11 @@ function HearingReviewScreen({ doc, callbacks }) {
   return (
     <div>
       <div style={{ fontSize: '12px', fontWeight: 'bold', color: COLOR.textPrimary, marginBottom: '3px' }}>
-        Heard in full? → Agree
+        Everyone answered? → Agree
       </div>
       <div style={{ fontSize: '10px', color: COLOR.textSecondary, lineHeight: 1.6, marginBottom: '8px' }}>
         When every end user has answered everything, each of them agrees to the
-        line. After that, the line moves only by a proposal the others approve.
+        criteria. After that, the criteria change only by a proposal the others approve.
       </div>
       <AgreementReview doc={doc} callbacks={callbacks} />
       <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>

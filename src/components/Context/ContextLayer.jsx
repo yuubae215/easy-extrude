@@ -15,6 +15,7 @@ import { settlementCensus, isSettled, RESOLUTION } from '../../context/PersonaPr
 import { settlementLine } from '../../view/SettlementLine.js'
 import { COLOR } from '../../theme/tokens.js'
 import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { glossary, TERM } from '../../view/Glossary.js'
 
 /**
  * ContextLayer — the floor: where claims are settled, and where the record of
@@ -61,9 +62,9 @@ import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
  */
 
 const TITLE = {
-  negotiate: 'Negotiate',
-  author:    'Author',
-  ghost:     'Region Ghosts',
+  negotiate: glossary(TERM.RESOLVE_CONFLICTS).label,
+  author:    glossary(TERM.ADJUST_RANGES).label,
+  ghost:     glossary(TERM.UNDECIDED_RANGES).label,
 }
 
 const fmtGap = (gap) => Array.isArray(gap)

@@ -1725,7 +1725,7 @@ test('the analysis is refused in the stub lane and without a backend — with th
   const offline = setup({ bff: rec.bff })
   await offline.gc.runGraspSearch({})
   await offline.gc.runInterferenceAnalysis()
-  assert.match(offline.ctrl._uiView.toasts.at(-1).msg, /backend/)
+  assert.match(offline.ctrl._uiView.toasts.at(-1).msg, /server version/)
 })
 
 test('a backend that ignores the ask is a failure, not "no hits"', async () => {

@@ -140,19 +140,19 @@ export function settlementGuards(ctx, item, conflict, keyring) {
   const reasons = []
 
   if (item.state !== AGENDA_STATE.OPEN) {
-    reasons.push(`This item is already ${item.state} — a settled item is not re-settled. Table a new one that supersedes it.`)
+    reasons.push(`This item is already ${item.state} — a decided item is not decided again. Raise a new one that replaces it.`)
   }
 
   if (!conflict) {
-    reasons.push(`R6 no longer derives "${item.conflict}" from the document — the disagreement is gone, so close the item as undecided rather than settling a conflict that no longer exists.`)
+    reasons.push(`"${item.conflict}" is no longer a conflict in the file — the disagreement is gone, so close the item without deciding rather than deciding a conflict that no longer exists.`)
   }
 
   const required = conflict ? involvedOwners(ctx, conflict) : []
   const missing  = required.filter(owner => !hasKey(keys, owner))
   if (conflict && required.length === 0) {
-    reasons.push('None of the requirements in this conflict has a declared owner, so there is no set of keys that can settle it. Declare owners first.')
+    reasons.push('None of the requirements in this conflict has a declared owner, so nobody can approve a decision. Declare owners first.')
   } else if (missing.length) {
-    reasons.push(`Settling needs every involved party's key — missing ${missing.join(', ')}.`)
+    reasons.push(`Deciding needs approval from everyone involved — missing ${missing.join(', ')}.`)
   }
 
   return { ok: reasons.length === 0, reasons, required, held: required.filter(o => hasKey(keys, o)) }

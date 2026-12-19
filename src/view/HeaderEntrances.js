@@ -47,6 +47,8 @@
  * 現れない — 対象は引数であって動詞ではない。ここに行を足すことがヘッダを
  * 伸ばす唯一の正当な経路であり、そのとき D2 の ratchet に当たる。
  */
+import { glossary, TERM } from './Glossary.js'
+
 export const HEADER_VERB = Object.freeze({
   /** モードを切り替える (Object / Edit — ADR-008)。 */
   SWITCH_MODE: 'switch-mode',
@@ -97,8 +99,8 @@ export const REQUIRES = Object.freeze({
  * 「無言で押せないボタン」になり、原則 #11 が名指しする最悪の形になる。
  */
 const REQUIREMENT_REASON = Object.freeze({
-  [REQUIRES.BFF]:          'Not connected to the geometry server — start the BFF to use this target.',
-  [REQUIRES.CONTEXT_DOC]:  'No context document adopted yet — start from a template or import one first.',
+  [REQUIRES.BFF]:          'Needs the server version — not available in the online demo.',
+  [REQUIRES.CONTEXT_DOC]:  'No requirements file yet — start from a template or import a .ctx.json first.',
   [REQUIRES.FINE_POINTER]: 'The quest tour is a fine-pointer surface — on touch the one-shot gesture overlay covers it.',
 })
 
@@ -142,7 +144,7 @@ export const FILE_TARGETS_BY_VERB = Object.freeze({
       why: '同じ「持ち出す」で、宛先がファイルではなく BFF。動詞は同じなので入口も同じ。',
     }),
     Object.freeze({
-      object: FILE_OBJECT.CONTEXT, label: 'Context document (.ctx.json)', callback: 'onExportCtxJson',
+      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', callback: 'onExportCtxJson',
       shortcut: null, requires: REQUIRES.CONTEXT_DOC,
       why: '.ctx.json が正準 (ADR-050)。UI の都合でシーンと統合しない — 却下案 C。',
     }),
@@ -159,7 +161,7 @@ export const FILE_TARGETS_BY_VERB = Object.freeze({
       why: 'BFF 未接続でも**消さない** — 消える入口は入口の個数を接続状態の関数にする。',
     }),
     Object.freeze({
-      object: FILE_OBJECT.CONTEXT, label: 'Context document (.ctx.json)', callback: 'onImportCtxJson',
+      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', callback: 'onImportCtxJson',
       shortcut: null, requires: null,
       why: '文書の採択そのものなので、文書が無い状態こそが正しい起点 (前提を持たない)。',
     }),
@@ -220,7 +222,7 @@ export const START_ENTRY_BY_KIND = Object.freeze({
        + 'ここに在るのは、スキップ設定を有効にした人のための**再入口**である。',
   }),
   [START_KIND.CONTEXT_TEMPLATE]: Object.freeze({
-    label: 'From a context template (New Project)', callback: 'onOpenTemplateGallery', shortcut: null, requires: null,
+    label: 'From a requirements template (New Project)', callback: 'onOpenTemplateGallery', shortcut: null, requires: null,
     adr: 'ADR-051',
     why: '文書を採択して始める。発見カウンタの `unexamined` が名指しする出口と同じ先 (ADR-105)。',
   }),
@@ -244,7 +246,7 @@ export const START_ENTRY_BY_KIND = Object.freeze({
        + '**入口はここ 1 つのまま**である — 器が動いても入口は増えない、が両 ADR の接点。',
   }),
   [START_KIND.CRITERIA_HEARING]: Object.freeze({
-    label: 'Hear the criteria (end users)', callback: 'onCriteriaHearingStart', shortcut: null, requires: REQUIRES.CONTEXT_DOC,
+    label: 'Collect the criteria (end users)', callback: 'onCriteriaHearingStart', shortcut: null, requires: REQUIRES.CONTEXT_DOC,
     adr: 'ADR-165',
     why: '設計の前にエンドユーザ全員の期待値と重みを聞き切る順序つきの器 (D3)。誘導インテークと同じ '
        + '文書の入口 (`DocIntakeLayer`) に載るが、**別の問い**なので別の入口を持つ — 誘導インテークの '
@@ -289,11 +291,14 @@ export function startEntryFor(kind) {
  * の呼び出し閉包を辿り、`contextStart(` に到達するかを数える。
  */
 export const FLOOR_TARGETS = Object.freeze([
-  Object.freeze({ object: 'negotiate',     label: 'Negotiate',      callback: 'onContextNegotiate',   shortcut: null, requires: null,
+  Object.freeze({ object: 'negotiate',     label: glossary(TERM.RESOLVE_CONFLICTS).label, hint: glossary(TERM.RESOLVE_CONFLICTS).explain,
+    callback: 'onContextNegotiate',   shortcut: null, requires: null,
     why: '衝突の解消 = 場そのもの (ADR-049 Phase 4)。' }),
-  Object.freeze({ object: 'author',        label: 'Author regions', callback: 'onContextAuthor',      shortcut: null, requires: null,
+  Object.freeze({ object: 'author',        label: glossary(TERM.ADJUST_RANGES).label, hint: glossary(TERM.ADJUST_RANGES).explain,
+    callback: 'onContextAuthor',      shortcut: null, requires: null,
     why: '許容領域を 3D で動かしながら交渉する (ADR-049 Phase 3)。' }),
-  Object.freeze({ object: 'region-ghosts', label: 'Region ghosts',  callback: 'onContextRegionGhost', shortcut: null, requires: null,
+  Object.freeze({ object: 'region-ghosts', label: glossary(TERM.UNDECIDED_RANGES).label, hint: glossary(TERM.UNDECIDED_RANGES).explain,
+    callback: 'onContextRegionGhost', shortcut: null, requires: null,
     why: '未確定帯の表示 (ADR-050 §5.3)。ADR-107 で変数選択の 3D の姿にもなった。' }),
 ])
 
@@ -446,10 +451,10 @@ export const MULTI_ENTRANCE_VERBS = Object.freeze({
  * `menuFor()` が正準表から導出する (§1.1 第二の源にしない)。
  */
 const MENU_TRIGGER_BY_VERB = Object.freeze({
-  [HEADER_VERB.START]:      Object.freeze({ label: 'Start',   icon: 'layouts', title: 'Start something — layout / context template, tutorial, tour, guided intake' }),
-  [HEADER_VERB.EXPORT]:     Object.freeze({ label: 'Export',  icon: 'export',  title: 'Take it out — scene JSON, server, context document' }),
-  [HEADER_VERB.IMPORT]:     Object.freeze({ label: 'Import',  icon: 'import',  title: 'Bring it in — scene JSON, server, context document' }),
-  [HEADER_VERB.OPEN_FLOOR]: Object.freeze({ label: 'Context', icon: 'demo',    title: 'Requirements — what the cell must satisfy, where they conflict, and the negotiation; the 3D layout is checked against them' }),
+  [HEADER_VERB.START]:      Object.freeze({ label: 'Start',   icon: 'layouts', title: 'Start something — layout / requirements template, tutorial, tour, guided intake' }),
+  [HEADER_VERB.EXPORT]:     Object.freeze({ label: 'Export',  icon: 'export',  title: 'Save a copy — scene JSON, server, requirements file' }),
+  [HEADER_VERB.IMPORT]:     Object.freeze({ label: 'Import',  icon: 'import',  title: 'Open a file — scene JSON, server, requirements file' }),
+  [HEADER_VERB.OPEN_FLOOR]: Object.freeze({ label: 'Context', icon: 'demo',    title: 'Requirements — what the cell must satisfy and where requirements conflict; the 3D layout is checked against them' }),
 })
 
 /** 動詞ごとの引数の**出所** (正準表を指すだけ — 中身を写さない)。 */

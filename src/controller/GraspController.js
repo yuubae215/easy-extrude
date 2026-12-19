@@ -100,6 +100,8 @@ import { robotModelOf, ROBOT_MODEL_STATE } from '../domain/robotModel.js'
 import {
   CLIENT_ANALYTIC, dhFromDeclaration, inverseKinematics, representativeSolution,
 } from '../robotics/urKinematics.js'
+import { glossary, TERM } from '../view/Glossary.js'
+import { toastReason } from '../view/ToastReason.js'
 
 export class GraspController {
   /**
@@ -1516,8 +1518,8 @@ export class GraspController {
       bff = ctrl._service.bff
     }
     if (!bff) {
-      ui.contextSetGrasp({ status: 'error', stage: 'bff', httpStatus: null, message: 'BFF unavailable', details: [] })
-      ctrl._uiView.showToast('BFF unavailable — start the server on :3001', { type: 'error' })
+      ui.contextSetGrasp({ status: 'error', stage: 'bff', httpStatus: null, message: glossary(TERM.SERVER_VERSION).explain, details: [] })
+      ctrl._uiView.showToast(`Grasp search is not available here. ${glossary(TERM.SERVER_VERSION).explain}`, { type: 'error' })
       return
     }
 
@@ -1682,7 +1684,7 @@ export class GraspController {
     }
     const bff = ctrl._service.bff
     if (!bff) {
-      ctrl._uiView.showToast('BFF unavailable — start the server on :3001', { type: 'error' })
+      ctrl._uiView.showToast(`Grasp search is not available here. ${glossary(TERM.SERVER_VERSION).explain}`, { type: 'error' })
       return
     }
     const searched = grasp.request
@@ -2216,15 +2218,17 @@ export class GraspController {
     const finalStage = err?.name === 'BffUnavailableError' ? 'bff' : stage
     ui.contextSetGrasp({ status: 'error', stage: finalStage, httpStatus, message: err.message, details })
 
-    const label = finalStage === 'compile' ? 'Layout compile (BFF)'
-      : finalStage === 'solve' ? 'grasp-search'
-      : 'BFF'
+    // The stage names stay in the store (`stage`) for the panel and tests; the
+    // toast says what failed in the user's words (#481).
+    const label = finalStage === 'compile' ? 'Layout compile'
+      : finalStage === 'solve' ? 'Grasp search'
+      : 'Server connection'
     const hint =
-      finalStage === 'bff' ? ' (BFF unreachable)' :
-      httpStatus === 503 ? ' (grasp-search service unreachable)' :
-      httpStatus === 502 ? ' (upstream contract drift / non-conformance)' :
-      httpStatus === 400 ? ' (contract mismatch)' : ''
-    this._ctrl._uiView.showToast(`${label} failed: ${err.message}${hint}`, { type: 'error' })
+      finalStage === 'bff' ? ` — ${glossary(TERM.SERVER_VERSION).explain}` :
+      httpStatus === 503 ? ' (the grasp search service is not reachable)' :
+      httpStatus === 502 ? ' (the server sent an answer this app does not understand)' :
+      httpStatus === 400 ? ' (the request did not match what the server expects)' : ''
+    this._ctrl._uiView.showToast(`${label} failed: ${toastReason(err)}${hint}`, { type: 'error' })
   }
 
   /**

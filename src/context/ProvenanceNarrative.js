@@ -35,7 +35,7 @@ export function narrateProvenance(prov, opts = {}) {
   const lang = opts.lang === 'ja' ? 'ja' : 'en'
   if (!prov || !prov.found) {
     return lang === 'en'
-      ? 'This entity is not derived from the context document, so it has no recoverable Why.'
+      ? 'This entity does not come from the requirements file, so there is no reason to trace it back to.'
       : 'このエンティティは Context ドキュメントから導出されていないため、遡れる Why はありません。'
   }
 
@@ -85,7 +85,7 @@ export function narrateWhyTree(tree, opts = {}) {
     const apex = intents > 0
       ? `${intents} intent${plural(intents)}`
       : `${reqs} requirement${plural(reqs)}`
-    return `${roots} Why root${plural(roots)} (${apex}) drive ${whats} derived What-node${plural(whats)} through the 5W1H tree.`
+    return `${roots} top-level requirement${plural(roots)} (${apex}) lead to ${whats} placed object${plural(whats)} through the Why trail.`
   }
   const apex = intents > 0 ? `目的 ${intents} 件` : `要求 ${reqs} 件`
   return `${roots} 個の Why ルート（${apex}）が、5W1H ツリーを通じて ${whats} 件の What ノードを導いています。`

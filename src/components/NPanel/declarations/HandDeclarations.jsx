@@ -8,6 +8,7 @@ import { defaultHandFor, HAND_BODY_KIND, wireGripperFromHand } from '../../../do
 import { mToMM } from '../../../domain/worldUnits.js'
 import { CommitField, NumField, PresetChips, FaceChip } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
+import { explainTerm, TERM } from '../../../view/Glossary.js'
 
 /**
  * HandDeclarations — what this robot grasps with, declared on its tcp
@@ -83,6 +84,7 @@ function HandEditor({ handProj, onSet }) {
       <div style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
         {DECLARED_GRIPPER_KINDS.map(k => (
           <FaceChip key={k} label={k === GRIPPER_KIND.SUCTION ? 'suction' : 'parallel jaw'}
+            title={explainTerm(k === GRIPPER_KIND.SUCTION ? TERM.SUCTION : TERM.PARALLEL_JAW)}
             active={hand.kind === k} grow
             onClick={() => { if (hand.kind !== k) onSet(defaultHandFor(k)) }} />
         ))}
@@ -106,7 +108,7 @@ function HandEditor({ handProj, onSet }) {
         onSet(hold ? { ...rest, hold } : rest)
       }} />}
 
-      <div style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '3px' }}>
+      <div style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '3px' }} title={explainTerm(TERM.TCP)}>
         shape {body ? '' : '— not declared: judged and drawn as the flange→TCP rod'}
       </div>
       {body ? (
@@ -185,7 +187,7 @@ function HoldEditor({ hold, onSet }) {
   return (
     <div data-declaration="hand.hold" style={{ marginBottom: '6px' }}>
       <div style={{ fontSize: '10px', color: '#778', marginBottom: '3px' }}>
-        hold — not declared: suction hold is NOT MEASURED (never a default)
+        hold — not declared: suction hold is not checked (never assumed)
       </div>
       <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <NumField label="hold force (N)" value={draft.force} step="1" min="0" onChange={(v) => setDraft(d => ({ ...d, force: v }))} />

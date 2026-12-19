@@ -116,6 +116,8 @@ import conflictContext from '../../examples/cell_conflict_context.json' with { t
 import regionContext from '../../examples/cell_region_context.json' with { type: 'json' }
 import phase2Context from '../../examples/cell_phase2_context.json' with { type: 'json' }
 import roboticsContext from '../../examples/cell_robotics_context.json' with { type: 'json' }
+import { glossary, TERM } from '../view/Glossary.js'
+import { toastReason } from '../view/ToastReason.js'
 
 /**
  * Bundled example docs the template gallery (ADR-051 Phase 2) can seed from,
@@ -386,7 +388,7 @@ export class ContextController {
           if (meta.wizard) this.startWizard()
         })
         .catch(err => {
-          this._ctrl._uiView.showToast(`Failed to load template: ${err.message}`, { type: 'error' })
+          this._ctrl._uiView.showToast(`Failed to load template: ${toastReason(err)}`, { type: 'error' })
           console.error('[ContextController]', err)
         })
       return
@@ -492,7 +494,7 @@ export class ContextController {
         ctrl._refreshUndoRedoState()
       })
       .catch(err => {
-        ctrl._uiView.showToast(`Could not add entry: ${err.message}`, { type: 'error' })
+        ctrl._uiView.showToast(`Could not add entry: ${toastReason(err)}`, { type: 'error' })
         console.error('[ContextController]', err)
       })
   }
@@ -573,7 +575,7 @@ export class ContextController {
       try {
         afterDoc = claimArrangement(claimFrom, { by, subject: subjectRef, side })
       } catch (err) {
-        this._ctrl._uiView.showToast(err.message, { type: 'warn' })
+        this._ctrl._uiView.showToast(toastReason(err), { type: 'warn' })
         return null
       }
       const failMsg = 'Could not record the relation'
@@ -609,7 +611,7 @@ export class ContextController {
     try {
       afterDoc = declareZoneOwner(beforeDoc, zoneRef, owner)
     } catch (err) {
-      this._ctrl._uiView.showToast(err.message, { type: 'warn' })
+      this._ctrl._uiView.showToast(toastReason(err), { type: 'warn' })
       return null
     }
     const label = isOwnerlessDeclared(owner) ? `Declare ${zoneRef} ownerless` : `Own ${zoneRef} as ${owner}`
@@ -636,7 +638,7 @@ export class ContextController {
     try {
       afterDoc = claimUnclaimed(beforeDoc, { by, key })
     } catch (err) {
-      this._ctrl._uiView.showToast(err.message, { type: 'warn' })
+      this._ctrl._uiView.showToast(toastReason(err), { type: 'warn' })
       return null
     }
     return this._runDocEdit(beforeDoc, afterDoc, `Claim unclaimed relation (${by})`, 'Could not record the relation')
@@ -788,7 +790,7 @@ export class ContextController {
         ui.showToast(adoptionToast(plan, beforeDoc != null), { type: 'info' })
       })
       .catch(err => {
-        ui.showToast(`${failMsg}: ${err.message}`, { type: 'error' })
+        ui.showToast(`${failMsg}: ${toastReason(err)}`, { type: 'error' })
         console.error('[ContextController]', err)
       })
   }
@@ -1023,7 +1025,7 @@ export class ContextController {
         return true
       })
       .catch(err => {
-        ctrl._uiView.showToast(`${failMsg}: ${err.message}`, { type: 'error' })
+        ctrl._uiView.showToast(`${failMsg}: ${toastReason(err)}`, { type: 'error' })
         console.error('[ContextController]', err)
         return false
       })
@@ -1059,7 +1061,7 @@ export class ContextController {
         )
       })
       .catch(err => {
-        ctrl._uiView.showToast(`NL intake failed: ${err.message}`, { type: 'error' })
+        ctrl._uiView.showToast(`NL intake failed: ${toastReason(err)}`, { type: 'error' })
         console.error('[ContextController]', err)
       })
   }
@@ -1200,7 +1202,7 @@ export class ContextController {
     try {
       afterDoc = transform(beforeDoc)
     } catch (err) {
-      ctrl._uiView.showToast(err.message, { type: 'warn' })
+      ctrl._uiView.showToast(toastReason(err), { type: 'warn' })
       return
     }
     if (afterDoc === beforeDoc) return
@@ -1211,7 +1213,7 @@ export class ContextController {
         ctrl._refreshUndoRedoState()
       })
       .catch((err) => {
-        ctrl._uiView.showToast(`Could not record: ${err.message}`, { type: 'error' })
+        ctrl._uiView.showToast(`Could not record: ${toastReason(err)}`, { type: 'error' })
         console.error('[ContextController]', err)
       })
   }
@@ -1222,7 +1224,7 @@ export class ContextController {
     if (!state || state.defId !== CRITERIA_HEARING_WIZARD.id) return
     const doc = this._ctxService.getDoc()
     if (!endUsersOf(doc).some(u => u.ref === ref)) {
-      this._ctrl._uiView.showToast(`"${ref}" does not stand as an end user — declare the stance first.`, { type: 'warn' })
+      this._ctrl._uiView.showToast(`"${ref}" is not an end user — mark them as one first.`, { type: 'warn' })
       return
     }
     useUIStore.getState().actions.contextSetWizard({ ...state, respondent: ref })
@@ -1246,7 +1248,7 @@ export class ContextController {
 
   /** Step 1: an existing actor stands as an end user (the floor's R12 answer, same transform). */
   hearingStandAsEndUser(ref) {
-    this._commitHearing('Stand as end user', doc =>
+    this._commitHearing('Mark as end user', doc =>
       applyQuestionAnswer(doc, { ref: 'hearing', target: ref, answerKind: 'endUserStance' }, { actorRef: ref }))
     const state = useUIStore.getState().context.wizard
     if (state?.defId === CRITERIA_HEARING_WIZARD.id && !state.respondent) {
@@ -1337,7 +1339,7 @@ export class ContextController {
       bff = svc.bff ?? null
     }
     if (!bff) {
-      return { ok: false, kind: 'unavailable', message: 'The solver is not reachable (BFF unavailable — start the stack with `pnpm dev:stack`).' }
+      return { ok: false, kind: 'unavailable', message: `The solver is not reachable. ${glossary(TERM.SERVER_VERSION).explain}` }
     }
     try {
       return { ok: true, body: await bff.criteriaTrial(request) }
@@ -1432,7 +1434,7 @@ export class ContextController {
     // document" is ContextService — never a UI mirror (ADR-106 D4).
     if (!this._ctxService.loaded) {
       this._ctrl._uiView.showToast(
-        'Committing writes variables into a context document — start one from New Project or import a .ctx.json first.',
+        'Committing writes variables into a requirements file — start one from New Project or import a .ctx.json first.',
         { type: 'warn' },
       )
       return
@@ -1787,7 +1789,7 @@ export class ContextController {
       this._recolourAuthoring(validateContext(this._editCtx))
 
       useUIStore.getState().actions.contextSetProposalDraft({ target, from: before, to: after, reason })
-      ctrl._uiView.showToast(`${reason} Write a reason to put it on the floor.`, { type: 'info' })
+      ctrl._uiView.showToast(`${reason} Write a reason to propose the change.`, { type: 'info' })
       return
     }
 
@@ -1798,7 +1800,7 @@ export class ContextController {
         ctrl._refreshUndoRedoState()
       })
       .catch((err) => {
-        ctrl._uiView.showToast(`Could not apply region edit: ${err.message}`, { type: 'error' })
+        ctrl._uiView.showToast(`Could not apply region edit: ${toastReason(err)}`, { type: 'error' })
         console.error('[ContextController]', err)
         const entry = this._authorWidgets.find(w => w.reqRef === reqRef)
         entry?.widget.setRegion(before.region)
@@ -2003,7 +2005,7 @@ export class ContextController {
     } catch (err) {
       // A diffless or reasonless proposal is refused loudly, never dropped
       // (PHILOSOPHY #11 — the input was consumed, so something must be said).
-      ctrl._uiView.showToast(err.message, { type: 'error' })
+      ctrl._uiView.showToast(toastReason(err), { type: 'error' })
       return null
     }
 
@@ -2020,7 +2022,7 @@ export class ContextController {
       ctrl._commandStack.push(cmd)
       ctrl._refreshUndoRedoState()
       ctrl._uiView.showToast(
-        `Proposed a change to ${target.ref} — it is on the floor for its owner to approve`, { type: 'info' })
+        `Proposed a change to ${target.ref} — it is awaiting its owner's approval`, { type: 'info' })
       return proposal.ref
     })
   }
@@ -2117,11 +2119,11 @@ export class ContextController {
         !moved
           ? `Approved ${proposalRef} as ${signature.decidedBy.join(', ')} — still waiting on ${after.outstanding.join(', ')}`
           : signature.noApproversRequired
-            ? `Recorded ${proposalRef} — no other end user to approve, so the line moved with the change on record`
-            : `Approved ${proposalRef} — the claim moved and the receipt is in the Why trail`,
+            ? `Recorded ${proposalRef} — no other end user to approve, so the criteria changed and the change is on record`
+            : `Approved ${proposalRef} — the value changed and its decision record is in the Why trail`,
         { type: 'info' })
     }).catch(err => {
-      ctrl._uiView.showToast(`Could not approve: ${err.message}`, { type: 'error' })
+      ctrl._uiView.showToast(`Could not approve: ${toastReason(err)}`, { type: 'error' })
       console.error('[ContextController]', err)
     })
   }
@@ -2180,7 +2182,7 @@ export class ContextController {
     return Promise.resolve(cmd.execute()).then(() => {
       ctrl._commandStack.push(cmd)
       ctrl._refreshUndoRedoState()
-      ctrl._uiView.showToast(`Rejected ${proposalRef} as ${guards.by.join(', ')} — kept in the record`, { type: 'info' })
+      ctrl._uiView.showToast(`Rejected ${proposalRef} as ${guards.by.join(', ')} — the rejection stays in the history`, { type: 'info' })
     })
   }
 
@@ -2267,7 +2269,7 @@ export class ContextController {
         ctrl._refreshUndoRedoState()
       })
       .catch((err) => {
-        ctrl._uiView.showToast(`Could not apply answer: ${err.message}`, { type: 'error' })
+        ctrl._uiView.showToast(`Could not apply answer: ${toastReason(err)}`, { type: 'error' })
         console.error('[ContextController]', err)
       })
   }
@@ -2527,7 +2529,7 @@ export class ContextController {
       // scene-side housekeeping (clear undo/selection, frame the camera).
       await this._ctxService.loadContext(doc, this._viewContext())
     } catch (err) {
-      this._ctrl._uiView.showToast(`Context load failed: ${err.message}`, { type: 'error' })
+      this._ctrl._uiView.showToast(`Context load failed: ${toastReason(err)}`, { type: 'error' })
       console.error('[ContextController]', err)
       return
     }

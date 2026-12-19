@@ -119,7 +119,7 @@ async function boot(page) {
 // entrances and is now an ARGUMENT of the single `Start ▾` verb.
 async function startFromContextTemplate(page) {
   await page.getByRole('button', { name: /Start/ }).click()
-  await page.getByText('From a context template (New Project)', { exact: true }).click()
+  await page.getByText('From a requirements template (New Project)', { exact: true }).click()
   await expect(page.getByText(/Start from a blank project/)).toBeVisible()
 }
 
@@ -135,7 +135,7 @@ async function loadTemplateIntoNegotiate(page) {
   const asked = await replaceButton.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)
   if (asked) await replaceButton.click()
   // ContextLayer negotiate header + its Matrix tab.
-  await expect(page.getByText('Negotiate', { exact: true })).toBeVisible()
+  await expect(page.getByText('Resolve conflicts', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Matrix' })).toBeVisible()
 }
 
@@ -1339,7 +1339,7 @@ test('文書を採ると集約は数へ変わり、場を閉じても消えな�
 
   // 採ったので「未検証」は消え、3 数が出る。
   await expect(page.getByRole('button', { name: /^Not checked yet/ })).toHaveCount(0)
-  const counted = page.getByRole('button', { name: 'Open the floor' })
+  const counted = page.getByRole('button', { name: 'Requirement counts — open the requirements panel' })
   await expect(counted).toBeVisible()
   const whileOpen = (await counted.textContent()).trim()
 
@@ -1490,7 +1490,7 @@ test('ロボットでない実体では grasp の入口が理由つきで閉じ�
 async function loadRegionTemplateIntoMatrix(page) {
   await startFromContextTemplate(page)
   await page.getByRole('button', { name: 'Robot Cell — Regions' }).click()
-  await expect(page.getByText('Negotiate', { exact: true })).toBeVisible()
+  await expect(page.getByText('Resolve conflicts', { exact: true })).toBeVisible()
   // 読み込み直後のタブは文書側の事情で決まる (Why / Questions)。行列は明示的に開く。
   await page.getByRole('button', { name: 'Matrix' }).click()
 }
@@ -1564,7 +1564,7 @@ test('始める 5 種すべてが 1 つの入口から到達できる (ADR-108 D
   await page.getByRole('button', { name: /Start/ }).click()
   const labels = [
     'From a layout template',
-    'From a context template (New Project)',
+    'From a requirements template (New Project)',
     'Guided story (tutorial)',
     'Quest tour (5 quests)',
     'Guided intake (wizard)',
@@ -1577,7 +1577,7 @@ test('始める 5 種すべてが 1 つの入口から到達できる (ADR-108 D
   // (原則 #11 / #15) — 消えていたら「5 種ある」は接続状態の関数になってしまう。
   const wizard = page.getByRole('button', { name: 'Guided intake (wizard)', exact: true })
   await expect(wizard).toHaveAttribute('aria-disabled', 'true')
-  await expect(wizard).toHaveAttribute('title', /No context document adopted/)
+  await expect(wizard).toHaveAttribute('title', /No requirements file yet/)
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })
@@ -1592,14 +1592,14 @@ test('持ち出す / 持ち込む が 2 入口 × 3 対象になっている (AD
     await page.getByRole('button', { name: new RegExp(`^${verb}`) }).click()
     // exact ではなく部分一致 — 行のアクセシブル名にはショートカット表示が入る
     // (`Scene as JSON Ctrl+E`)。名前の完全一致を要求すると、近道を出したこと自体で落ちる。
-    for (const target of [sceneLabel, serverLabel, 'Context document (.ctx.json)']) {
+    for (const target of [sceneLabel, serverLabel, 'Requirements file (.ctx.json)']) {
       await expect(page.getByRole('button', { name: target })).toBeVisible()
     }
     // BFF 未接続でもサーバ対象は**消えない** — 消える入口は入口の個数を接続状態の
     // 関数にする。消さずに理由を運ぶ (原則 #11 / #15)。
     const server = page.getByRole('button', { name: serverLabel })
     await expect(server).toHaveAttribute('aria-disabled', 'true')
-    await expect(server).toHaveAttribute('title', /Not connected to the geometry server/)
+    await expect(server).toHaveAttribute('title', /Needs the server version/)
     // 熟練者の近道は畳んでも残る — 対象を選ぶ手が 1 つ増えるコストの受け皿 (ADR-108)。
     await expect(page.getByRole('button', { name: sceneLabel }))
       .toContainText(verb === 'Export' ? 'Ctrl+E' : 'Ctrl+I')
@@ -1713,7 +1713,7 @@ test('把持探索は Context ▾ から消え、選択の隣に理由つきで�
 
   // ① 元の住所から消えた — `場を開く` の引数は全部 3 行とも器を開く。
   await page.getByRole('button', { name: /Context/ }).click()
-  await expect(page.getByText('Negotiate', { exact: true })).toBeVisible()
+  await expect(page.getByText('Resolve conflicts', { exact: true })).toBeVisible()
   await expect(page.getByText('Grasp search…', { exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
@@ -1758,7 +1758,7 @@ test('文書が無いとき、意味側は「空」ではなく「文書がま�
   await expect(semantic).toBeVisible()
   await semantic.click()
 
-  await expect(page.getByText('No context document yet')).toBeVisible()
+  await expect(page.getByText('No requirements file yet')).toBeVisible()
   // 行き止まりにしない — 0 は出口を名指しする (原則 #11 / #16)。
   await expect(page.getByRole('button', { name: /Start from a template/ })).toBeVisible()
 

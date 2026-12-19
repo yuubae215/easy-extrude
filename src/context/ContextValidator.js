@@ -144,7 +144,7 @@ export function validateContext(ctx) {
           ref:        `oq_unknown_${fact.ref}_${key}`,
           raisedBy:   'R1:unknown-attr',
           about:      `${fact.ref}.attrs.${key}`,
-          summary:    `${key} of "${fact.subject}" is unconfirmed (status: ${fact.status})`,
+          summary:    `${key} of "${fact.subject}" is not confirmed yet (marked ${fact.status})`,
         })
       }
     }
@@ -267,7 +267,7 @@ export function validateContext(ctx) {
         ref:      `oq_kpi_${req.ref}`,
         raisedBy: 'R9:stated-without-kpi',
         about:    req.ref,
-        summary:  `Requirement "${req.ref}" (${req.by}) has a stated admissible region only — its underlying KPI and criterion are missing, so it cannot be compared quantitatively during relaxation`,
+        summary:  `Requirement "${req.ref}" (${req.by}) gives only an allowed range — the KPI and pass/fail criterion behind it are missing, so it cannot be weighed against other requirements`,
       })
     }
   }
@@ -472,7 +472,7 @@ export function validateContext(ctx) {
       ref:      'oq_criteria_no_end_user',
       raisedBy: 'R12:no-end-user',
       about:    'actors',
-      summary:  'No one stands as an end user yet — hearing the criteria cannot start until at least one actor is declared endUser: true',
+      summary:  'There are no end users yet — collecting the criteria cannot start until at least one person is marked as an end user',
     })
   }
   for (const ref of census.endUsers) {
@@ -485,7 +485,7 @@ export function validateContext(ctx) {
       ref:      `oq_criteria_${ref}`,
       raisedBy: 'R12:unheard-criteria',
       about:    ref,
-      summary:  `${mine.length} of ${CRITERIA_CATEGORIES.length + 2 * CRITERIA_ELEMENTS.length} criteria answers are still unheard from end user "${ref}": ${words.join(', ')}`,
+      summary:  `${mine.length} of ${CRITERIA_CATEGORIES.length + 2 * CRITERIA_ELEMENTS.length} criteria answers are still blank for end user "${ref}": ${words.join(', ')}`,
     })
   }
   for (const d of census.duplicates) {
@@ -503,8 +503,8 @@ export function validateContext(ctx) {
       raisedBy: 'R12:unagreed-criteria',
       about:    'criteria',
       summary:  line.rehearing
-        ? `The end users changed since the line was agreed (v${line.version}) — everyone re-agrees with the newcomer. Still to agree: ${line.awaiting.join(', ')}`
-        : `Every criterion is heard — the line becomes v1 when every end user agrees. Still to agree: ${line.awaiting.join(', ')}${line.pendingStale ? ' (earlier agreements were to a line that has since changed)' : ''}`,
+        ? `The end users changed since the criteria were agreed (v${line.version}) — everyone agrees again with the newcomer. Still to agree: ${line.awaiting.join(', ')}`
+        : `Every criterion is answered — the criteria become v1 when every end user agrees. Still to agree: ${line.awaiting.join(', ')}${line.pendingStale ? ' (earlier agreements were to criteria that have since changed)' : ''}`,
     })
   }
 
@@ -537,7 +537,7 @@ export function validateContext(ctx) {
         ref:      `oq_function_${actor.ref}`,
         raisedBy: 'R13:undeclared-function',
         about:    actor.ref,
-        summary:  `End user "${actor.ref}" has no declared job function — who they are (maintainer, approver, production engineering, …) is a separate fact from standing as an end user (ADR-165 D1)`,
+        summary:  `End user "${actor.ref}" has no declared job — who they are (maintainer, approver, production engineering, …) is a separate fact from being an end user`,
       })
     }
   }

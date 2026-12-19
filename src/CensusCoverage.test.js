@@ -244,6 +244,15 @@ const CENSUS_REGISTRY = [
        + '日本語が残るファイル。入力の語彙として理由つきで宣言したものだけが残ってよく、'
        + '画面の文言が足された日から母集団に入る' },
 
+  // ── 用語の対訳 (#481) ──
+  { file: 'src/GlossaryCensus.test.js',      table: 'IMPLEMENTATION_WORDS',        kind: KIND.SHAPE_CENSUS,
+    why: '画面に出してはいけない実装の言葉 (ADR 番号) の形を並べ、src/** の UI に出うる文字列を走査する' },
+  { file: 'src/GlossaryCensus.test.js',      table: 'NOT_SCREEN_TEXT',             kind: KIND.DERIVED_PARTITION,
+    why: '母集団 = src/** で退役した内部用語 (Glossary の retired) か ADR 番号が残るファイル。'
+       + '画面に出ない文 (検証メッセージ・入力語彙・ログ) として理由つきで宣言したものだけが残ってよい' },
+  { file: 'src/GlossaryCensus.test.js',      table: 'NOT_SCREEN_KEYS',             kind: KIND.DECLARED_EXCEPTION,
+    why: 'ADR 番号を値に持つが画面に描かれない鍵の宣言。鍵が消えたら宣言も消す (実在の逆向き検査)' },
+
   // ── 登録簿そのもの (自己適用) ──
   // ── 宣言された姿勢 (ADR-129 D1 / D5) ──
   { file: 'src/DeclaredPoseOwnership.test.js', table: 'DECLARED_POSE_WRITERS',    kind: KIND.DECLARED_EXCEPTION,

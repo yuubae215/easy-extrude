@@ -193,7 +193,7 @@ function MassEditor({ work, onSet }) {
       ))}
       {missing.length > 0 && (
         <div data-testid="suction-hold-missing" style={{ fontSize: '10px', color: '#778', marginTop: '4px' }}>
-          suction hold NOT MEASURED — needs {missing.join(', ')}
+          suction hold not checked — needs {missing.join(', ')}
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ import { DISCOVERY_KIND, discoveryDeclaration } from '../../context/DiscoverySum
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { tierAMotion } from '../../view/ChromeMath.js'
 import { useHoverPress } from './ChromePrimitives.jsx'
+import { glossary, TERM } from '../../view/Glossary.js'
 
 /**
  * DiscoveryCounters — the discovery aggregate, **outside the floor** (ADR-105 D1).
@@ -29,15 +30,22 @@ import { useHoverPress } from './ChromePrimitives.jsx'
  * document-less by design) — so it is drawn in the quiet role, never in caution.
  *
  * Both branches name their exit (PHILOSOPHY #11): unexamined opens the template
- * gallery (adopt a document), counted opens the floor (settle what is open).
+ * gallery (adopt a document), counted opens the floor (the requirements panel).
  */
 
 /** The three counters' presentation. Moved here from `AgendaPanel` (D1). */
 const COUNTER_META = [
-  { key: 'conflicts', glyph: '≈', label: 'conflicts',    hint: 'Derived from the document every time it is validated — never stored. Ignoring one does not make it go away.' },
-  { key: 'agenda',    glyph: '⚑', label: 'on the floor', hint: 'Tabled conflicts plus live proposals. Ignoring a proposal simply leaves the current value standing.' },
-  { key: 'unowned',   glyph: '◇', label: 'unowned',      hint: 'Claims nobody has declared an owner for. Until someone does, changing them can only be proposed.' },
-]
+  { key: 'conflicts', glyph: '≈', term: TERM.CONFLICT },
+  { key: 'agenda',    glyph: '⚑', term: TERM.AWAITING_DECISION },
+  { key: 'unowned',   glyph: '◇', term: TERM.NO_OWNER },
+].map(c => ({ ...c, label: glossary(c.term).label, hint: glossary(c.term).explain }))
+
+/**
+ * The legend the glyph-only (compact) header cannot print: one line per counter,
+ * `≈ conflicts — …`. It rides on the button's tooltip so the three symbols are
+ * never shown without a way to read them (#481).
+ */
+const LEGEND = COUNTER_META.map(c => `${c.glyph} ${c.label} — ${c.hint}`).join('\n')
 
 const TONE = {
   quiet: COLOR.textSecondary,
@@ -82,8 +90,8 @@ export function DiscoveryCounters({ compact = false }) {
   return (
     <button
       onClick={() => onClick?.()}
-      title={`${decl.headline} — ${decl.detail}${decl.exit ? `\n→ ${decl.exit}` : ''}`}
-      aria-label={unexamined ? 'Not checked yet — choose a requirements template' : 'Open the floor'}
+      title={`${decl.headline} — ${decl.detail}${unexamined ? '' : `\n\n${LEGEND}`}${decl.exit ? `\n\n→ ${decl.exit}` : ''}`}
+      aria-label={unexamined ? 'Not checked yet — choose a requirements template' : 'Requirement counts — open the requirements panel'}
       {...handlers}
       style={{
         display:       'flex',
