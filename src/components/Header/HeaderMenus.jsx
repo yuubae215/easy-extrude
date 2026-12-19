@@ -243,7 +243,7 @@ export function VerbMenu({ verb }) {
           {menu.items.map((item, i) => {
             const { enabled, reason } = availabilityOf(item, facts)
             return (
-              <MenuRow key={item.key} index={i} icon={menu.icon} label={item.label} hint={item.hint}
+              <MenuRow key={item.key} index={i} icon={item.icon} label={item.label} hint={item.hint}
                        shortcut={item.shortcut} enabled={enabled} reason={reason}
                        onSelect={() => { setOpen(false); callbacks[item.callback]?.() }} />
             )
@@ -323,7 +323,7 @@ export function MoreMenu() {
                 {menu.items.map((item, i) => {
                   const { enabled, reason } = availabilityOf(item, facts)
                   return (
-                    <MenuRow key={item.key} index={i + 1} icon={menu.icon} label={item.label} hint={item.hint}
+                    <MenuRow key={item.key} index={i + 1} icon={item.icon} label={item.label} hint={item.hint}
                              shortcut={item.shortcut} enabled={enabled} reason={reason}
                              onSelect={() => { close(); callbacks[item.callback]?.() }} />
                   )

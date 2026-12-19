@@ -56,6 +56,14 @@ export const TERM = Object.freeze({
   // ── implementation leaks ──
   SERVER_VERSION:     'server-version',
   NOT_CHECKED:        'not-checked',
+  // ── things the header menus start or move (named so their icon has one owner) ──
+  LAYOUT_TEMPLATE:       'layout-template',
+  REQUIREMENTS_TEMPLATE: 'requirements-template',
+  GUIDED_STORY:          'guided-story',
+  QUEST_TOUR:            'quest-tour',
+  GUIDED_INTAKE:         'guided-intake',
+  SCENE_JSON:            'scene-json',
+  SERVER_SCENE:          'server-scene',
   // ── robotics (kept as is, explained) ──
   TCP:                'tcp',
   REACH_ENVELOPE:     'reach-envelope',
@@ -205,6 +213,48 @@ export const GLOSSARY = Object.freeze({
     explain:  'Not enough is declared to check this yet. It is not assumed to pass.',
     retired:  [/\bNOT MEASURED\b/],
   },
+  [TERM.LAYOUT_TEMPLATE]: {
+    internal: 'layout gallery (Home, ADR-089)',
+    label:    'layout template',
+    explain:  'A ready-made cell layout to start from: robots, conveyors and work areas already placed.',
+    retired:  [],
+  },
+  [TERM.REQUIREMENTS_TEMPLATE]: {
+    internal: 'context template (TemplateGallery, ADR-051)',
+    label:    'requirements template',
+    explain:  'A starter project that comes with a requirements file, so checking starts at once.',
+    retired:  [],
+  },
+  [TERM.GUIDED_STORY]: {
+    internal: 'Context demo story (ADR-047)',
+    label:    'guided story',
+    explain:  'A six-step walkthrough of how requirements, conflicts and decisions fit together.',
+    retired:  [],
+  },
+  [TERM.QUEST_TOUR]: {
+    internal: 'tour quests (ADR-065)',
+    label:    'quest tour',
+    explain:  'Five short tasks that teach the editor by doing.',
+    retired:  [],
+  },
+  [TERM.GUIDED_INTAKE]: {
+    internal: 'wizard (ADR-063)',
+    label:    'guided intake',
+    explain:  'Fill in the requirements file one question at a time.',
+    retired:  [],
+  },
+  [TERM.SCENE_JSON]: {
+    internal: 'scene JSON export / import',
+    label:    'scene JSON',
+    explain:  'The 3D layout alone, as a .json file \u2014 without its requirements.',
+    retired:  [],
+  },
+  [TERM.SERVER_SCENE]: {
+    internal: 'scene saved through the BFF',
+    label:    'scene on the server',
+    explain:  'A scene kept on the app\u2019s server \u2014 only in the server version, not in the online demo.',
+    retired:  [],
+  },
   [TERM.TCP]: {
     internal: 'TCP',
     label:    'TCP',
@@ -254,6 +304,40 @@ export function glossary(term) {
   const row = GLOSSARY[term]
   if (!row) throw new Error(`Glossary: 未宣言の語 "${term}" — GLOSSARY に行を足すこと (#481 / 原則 #31)`)
   return row
+}
+
+/**
+ * The icon that stands for a term, wherever the screen draws one (#481 / PR #510
+ * review). An icon is part of the screen vocabulary: the same thing gets the same
+ * glyph on every screen, so the glyph is chosen here, once, per term — a menu row
+ * (or any later surface) names its term and reads the icon from this table.
+ * Values are keys of `components/Header/HeaderIcons.js` `ICON` (the markup); this
+ * module stays free of markup.
+ *
+ * Terms without an icon have no row. One icon stands for one term
+ * (`GlossaryCensus` asks), so a glyph never means two things.
+ */
+export const TERM_ICON = Object.freeze({
+  [TERM.LAYOUT_TEMPLATE]:       'layout-plan',
+  [TERM.REQUIREMENTS_TEMPLATE]: 'requirements-template',
+  [TERM.GUIDED_STORY]:          'story',
+  [TERM.QUEST_TOUR]:            'quest-flag',
+  [TERM.GUIDED_INTAKE]:         'wizard-steps',
+  [TERM.COLLECT_CRITERIA]:      'end-users',
+  [TERM.RESOLVE_CONFLICTS]:     'resolve-conflicts',
+  [TERM.ADJUST_RANGES]:         'adjust-range',
+  [TERM.UNDECIDED_RANGES]:      'undecided-range',
+  [TERM.SCENE_JSON]:            'scene-json',
+  [TERM.SERVER_SCENE]:          'server',
+  [TERM.REQUIREMENTS_FILE]:     'requirements-file',
+})
+
+/** A term's icon key. Throws when the term has no icon — a silent blank glyph would look undeclared (#31). */
+export function termIcon(term) {
+  glossary(term)
+  const icon = TERM_ICON[term]
+  if (!icon) throw new Error(`Glossary: "${term}" にアイコンが無い — TERM_ICON に行を足すこと (#481)`)
+  return icon
 }
 
 /** The tooltip text for a term: `label — explain`. */
