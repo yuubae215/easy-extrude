@@ -72,7 +72,7 @@ export const NAVIGATOR_SIDES = Object.freeze({
   }),
   [NAVIGATOR_SIDE.SEMANTIC]: Object.freeze({
     label: 'Document',
-    title: 'What the context document declares — shared design variables',
+    title: 'What the requirements file declares — shared design variables',
     role:  SURFACE_ROLE.INPUT_MIRROR,
     why:   '文書の住人。**いま入力している文書を映す面**なので、文書の入力オーバーレイは '
          + 'これを覆えない (ADR-112 D2 — 3D のゴーストを覆えないのと同じ理屈)。',
@@ -211,20 +211,21 @@ export const SEMANTIC_SIDE_KIND = Object.freeze({
  */
 const SEMANTIC_SIDE_DECLARATION = Object.freeze({
   [SEMANTIC_SIDE_KIND.NO_DOCUMENT]: Object.freeze({
-    headline: 'No context document yet',
-    detail:   'Shared design variables live in a context document. Start one to give this side residents.',
+    headline: 'No requirements file yet',
+    detail:   'Shared design variables live in a requirements file. Start one to see them here.',
     exit:     'Start from a template',
     exitCallback: 'onOpenTemplateGallery',
   }),
   [SEMANTIC_SIDE_KIND.NO_VARIABLES]: Object.freeze({
     headline: 'This document declares no shared variables',
-    detail:   'The document exists, but nothing in it is negotiated as a shared number yet.',
+    detail:   'The file exists, but nothing in it is a shared number yet.',
     exit:     'Add one in the document intake',
     exitCallback: 'onWizardStart',
   }),
   [SEMANTIC_SIDE_KIND.VARIABLES]: Object.freeze({
     headline: 'Shared design variables',
-    detail:   'Selecting one swaps the right panel and draws its undecided band in 3-D (ADR-107).',
+    // The 3D band is ADR-107's selection picture.
+    detail:   'Selecting one shows it in the right panel and draws its undecided range in 3D.',
     exit:     null,
     exitCallback: null,
   }),

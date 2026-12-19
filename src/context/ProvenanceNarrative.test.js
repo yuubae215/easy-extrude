@@ -95,8 +95,8 @@ describe('narrateWhyTree — whole-doc overview', () => {
   it('summarises the cell tree (requirement-rooted) in English', () => {
     const tree = buildWhyTree(cell)
     const text = narrateWhyTree(tree, { lang: 'en' })
-    assert.ok(/Why root/.test(text))
-    assert.ok(/requirement/.test(text), 'cell apex is requirements')
+    assert.ok(/top-level requirement/.test(text))
+    assert.ok(/\(\d+ requirements?\)/.test(text), 'cell apex is requirements')
   })
 
   it('handles an empty tree', () => {

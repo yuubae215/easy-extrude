@@ -47,7 +47,8 @@ export const SELECTION_SHAPE_BY_KIND = Object.freeze({
   }),
   [SELECTION_KIND.VARIABLES]: Object.freeze({
     paint: 'undecidedBand',
-    shape: 'the undecided band (region ghost, ADR-050) + the entities the variable ' +
+    // The undecided band is the region ghost of ADR-050.
+    shape: 'the undecided band + the entities the variable ' +
            'constrains, at DIMMED',
     why:   'A shared design variable is an interval, not a thing — but a SPATIAL interval: ' +
            'the band its claims span IS its body (v8 注釈⑤). When the variable is scalar ' +

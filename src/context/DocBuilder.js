@@ -556,7 +556,8 @@ export function adoptSceneEntities(doc, { entities, constraints = [] }, name = '
       ref:     ON_SCREEN_FACT_REF,
       subject: 'objects placed on the screen',
       status:  'asserted',
-      note:    'Brought into this document from the screen when something was declared about them (ADR-159).',
+      // ADR-159: objects enter the document when something is declared about them.
+      note:    'Brought into this document from the screen when something was declared about them.',
     })
   }
   const spec = clone.specification = clone.specification ?? {}
@@ -602,7 +603,8 @@ export function docFromLayout(layoutDsl, name) {
     ref:     TEMPLATE_FACT_REF,
     subject: 'the layout template this project was started from',
     status:  'asserted',
-    note:    'Every object and constraint of the template derives from it (ADR-162).',
+    // ADR-162: the template is the given every derived object rests on.
+    note:    'Every object and constraint of the template derives from it.',
   })
   const targets = [
     ...(layout.entities ?? []).map(e => e.ref),

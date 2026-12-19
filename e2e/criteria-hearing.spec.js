@@ -29,16 +29,16 @@ test('the hearing is walked step by step and a change after a trial is kept', as
 
   // A blank document (the hearing writes into a document).
   await page.getByRole('button', { name: 'Start ▾' }).click()
-  await page.getByText('From a context template (New Project)', { exact: true }).click()
+  await page.getByText('From a requirements template (New Project)', { exact: true }).click()
   await page.getByRole('button', { name: /^Empty Project/ }).click()
   const replace = page.locator('button:text-is("Replace")')
   if (await replace.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)) await replace.click()
 
   // The hearing's own door (ADR-165 D3).
   await page.getByRole('button', { name: 'Start ▾' }).click()
-  await page.getByText('Hear the criteria (end users)', { exact: true }).click()
+  await page.getByText('Collect the criteria (end users)', { exact: true }).click()
   await expect(page.getByText('Who is asked?', { exact: true })).toBeVisible()
-  await expect(page.getByText(/at least one person who stands as an end user/)).toBeVisible()
+  await expect(page.getByText(/at least one end user/)).toBeVisible()
 
   // Step 1 — one end user.
   await page.getByLabel('end user name').fill('Sato')
@@ -93,7 +93,7 @@ test('the hearing is walked step by step and a change after a trial is kept', as
 
   // Step 5 — the review names who still has to agree, and why they cannot yet press it.
   await page.getByRole('button', { name: 'Review →' }).click()
-  await expect(page.getByTestId('hearing-review')).toContainText('Everything is heard')
+  await expect(page.getByTestId('hearing-review')).toContainText('Everything is answered')
   await expect(page.getByTestId('hearing-review')).toContainText('safety was cut')
 
   expect(errors).toEqual([])
@@ -125,13 +125,13 @@ test('"Try it" shows core/\'s candidates with faces against the expectation, the
   await expect(page.locator('#canvas-container canvas')).toBeVisible()
 
   await page.getByRole('button', { name: 'Start ▾' }).click()
-  await page.getByText('From a context template (New Project)', { exact: true }).click()
+  await page.getByText('From a requirements template (New Project)', { exact: true }).click()
   await page.getByRole('button', { name: /^Empty Project/ }).click()
   const replace = page.locator('button:text-is("Replace")')
   if (await replace.waitFor({ state: 'visible', timeout: 2000 }).then(() => true).catch(() => false)) await replace.click()
 
   await page.getByRole('button', { name: 'Start ▾' }).click()
-  await page.getByText('Hear the criteria (end users)', { exact: true }).click()
+  await page.getByText('Collect the criteria (end users)', { exact: true }).click()
   await page.getByLabel('end user name').fill('Sato')
   await page.getByLabel('job function').selectOption('ehs')
   await page.getByRole('button', { name: 'add end user' }).click()

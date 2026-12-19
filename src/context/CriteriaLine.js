@@ -354,13 +354,14 @@ export function agreementGuards(ctx, actorRef, keyring) {
   const reasons = []
   const actor = (ctx?.actors ?? []).find(a => a.ref === actorRef)
   if (!actor || !isEndUser(actor)) {
-    reasons.push(`"${actorRef}" does not stand as an end user — only end users agree to the line (ADR-165 D1).`)
+    // ADR-165 D1: only end users agree.
+    reasons.push(`"${actorRef}" is not an end user — only end users agree to the criteria.`)
   }
   const census = countUnheard(ctx)
   if (!census.complete) {
     reasons.push(census.started
-      ? `${census.count} criteria answers are still unheard${census.duplicates.length ? ` and ${census.duplicates.length} are duplicated` : ''} — the line can be agreed only once everything has been heard (ADR-165).`
-      : 'No one stands as an end user yet, so there is no line to agree to.')
+      ? `${census.count} criteria answers are still blank${census.duplicates.length ? ` and ${census.duplicates.length} are duplicated` : ''} — the criteria can be agreed only once everything is answered.`
+      : 'There are no end users yet, so there are no criteria to agree to.')
   }
   const s = lineStatus(ctx)
   if (s.status !== LINE_STATUS.HEARING) {
@@ -446,7 +447,7 @@ export function lineApprovalGuards(ctx, proposal, keyring) {
     const read = marginReadBy(ctx, proposal)
     const unread = approvers.filter(r => !read.includes(r))
     if (unread.length) {
-      reasons.push(`${marginSentence(proposal, ctx)} — ${unread.join(', ')} must read what it gives up before approving (ADR-165 D5).`)
+      reasons.push(`${marginSentence(proposal, ctx)} — ${unread.join(', ')} must read what it gives up before approving.`)
     }
   }
   return { ok: reasons.length === 0, reasons, approvers, outstanding, required }

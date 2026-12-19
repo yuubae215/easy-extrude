@@ -84,11 +84,13 @@ export function trialGuards(ctx, actorRef) {
   const reasons = []
   const actor = (ctx?.actors ?? []).find(a => a.ref === actorRef)
   if (!actor || !isEndUser(actor)) {
-    reasons.push(`"${actorRef}" does not stand as an end user — only end users are heard (ADR-165 D1).`)
+    // ADR-165 D1: only end users are heard.
+    reasons.push(`"${actorRef}" is not an end user — only end users answer the criteria.`)
     return { ok: false, reasons }
   }
   if (isRespondentFrozen(ctx, actorRef)) {
-    reasons.push(`"${actorRef}" has agreed to the line — changes after agreement are proposals, recorded on the floor (ADR-165 D5).`)
+    // ADR-165 D5: after agreement, a change is a proposal.
+    reasons.push(`"${actorRef}" has agreed to the criteria — a change after agreement is a proposal for the other end users to approve.`)
   }
   const b = respondentBlanks(ctx, actorRef)
   const blanks = b.mix.length + b.elements.length
@@ -234,7 +236,7 @@ export const HEARING_STEP = Object.freeze({
 export function hearingStepGaps(stepId, docLike, respondent) {
   const endUsers = endUsersOf(docLike).map(u => u.ref)
   if (stepId === HEARING_STEP.END_USERS) {
-    if (endUsers.length === 0) return ['declare at least one person who stands as an end user — a hearing with no one to hear does not start']
+    if (endUsers.length === 0) return ['add at least one end user — there is no one to ask yet']
     if (!endUsers.includes(respondent)) return ['pick who is answering']
     return []
   }

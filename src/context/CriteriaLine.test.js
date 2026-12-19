@@ -57,7 +57,7 @@ test('the line cannot be agreed while anything is unheard, and the reason is nam
   doc.requirements = doc.requirements.filter(r => r.kpi.name !== 'humanClearance')
   const g = agreementGuards(doc, 'a', ['a'])
   assert.equal(g.ok, false)
-  assert.match(g.reasons.join(' '), /2 criteria answers are still unheard/)
+  assert.match(g.reasons.join(' '), /2 criteria answers are still blank/)
   assert.throws(() => agreeToLine(doc, 'a'), /cannot agree/)
 })
 
@@ -118,7 +118,7 @@ test('after agreement even the owner\'s key gives PROPOSE_ONLY on a line field',
   for (const target of [takt('a'), { kind: TARGET_KIND.REQUIREMENT_WEIGHT, ref: 'crit_a_takt' }, { kind: TARGET_KIND.ACTOR_MIX, ref: 'a' }]) {
     const p = editPermission(['a'], doc, target)
     assert.equal(p.permission, EDIT_PERMISSION.PROPOSE_ONLY, target.kind)
-    assert.match(p.reason, /agreed criteria line \(v1\)/)
+    assert.match(p.reason, /agreed criteria \(v1\)/)
   }
   // before agreement the owner edits directly
   assert.equal(editPermission(['a'], heard(['a', 'b']), takt('a')).permission, EDIT_PERMISSION.DIRECT)
@@ -376,7 +376,7 @@ test('a newcomer drops the line to hearing; old rows stay frozen; re-agreement k
   assert.equal(s.rehearing, true)
   assert.equal(isFrozenLineTarget(doc, takt('a')), true, '再聴取中も合意済みの行は凍ったまま')
   assert.equal(isFrozenLineTarget(doc, takt('c')), false, '新しい人の行はまだ答えの途中')
-  assert.ok(validateContext(doc).openQuestions.some(q => q.raisedBy === 'R12:unagreed-criteria' && /re-agrees/.test(q.summary)))
+  assert.ok(validateContext(doc).openQuestions.some(q => q.raisedBy === 'R12:unagreed-criteria' && /agrees again/.test(q.summary)))
 
   doc = agreedBy(doc, ['a', 'b', 'c'])
   assert.equal(lineStatus(doc).status, LINE_STATUS.AGREED)

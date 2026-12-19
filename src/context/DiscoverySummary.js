@@ -134,14 +134,15 @@ const DISCOVERY_DECLARATION = Object.freeze({
     headline: 'Not checked yet',
     // 色の役割は caution ではなく secondary。
     tone:     'quiet',
-    detail:   'There is no requirements document yet, so nothing has been checked or counted. This is not an error.',
-    exit:     'Choose one: Start ▾ → From a context template.',
+    detail:   'There is no requirements file yet, so nothing has been checked or counted. This is not an error.',
+    exit:     'Choose one: Start ▾ → From a requirements template.',
   }),
   [DISCOVERY_KIND.EXAMINED]: Object.freeze({
     headline: 'Counted',
     tone:     'live',
-    detail:   'Three numbers, never summed (ADR-104 D4).',
-    exit:     'Open the floor to settle what is open.',
+    // Three numbers, never summed (ADR-104 D4) — each has its own next move.
+    detail:   'Conflicts, items awaiting decision, and values with no owner — counted separately.',
+    exit:     'Open the requirements panel to decide what is open.',
   }),
 })
 
@@ -149,8 +150,8 @@ const CHECKS_DECLARATION = Object.freeze({
   [CHECKS_KIND.UNEXAMINED]: Object.freeze({
     headline: 'Not checked yet',
     tone:     'quiet',
-    detail:   'Checks come from a requirements document, and none is open yet — this is not an error. '
-            + 'Templates are under Start ▾ → From a context template.',
+    detail:   'Checks come from a requirements file, and none is open yet — this is not an error. '
+            + 'Templates are under Start ▾ → From a requirements template.',
     // `exit` is the label of a button that DOES the move (it opens the template
     // gallery) — so it names the action, not a menu path to follow by hand.
     exit:     'Choose a requirements template',
@@ -158,10 +159,10 @@ const CHECKS_DECLARATION = Object.freeze({
   [CHECKS_KIND.NONE_DECLARED]: Object.freeze({
     headline: 'No checks yet',
     tone:     'quiet',
-    detail:   'The requirements document has no acceptance checks, so nothing was judged. '
+    detail:   'The requirements file declares no checks, so nothing was judged. '
             + 'Add one with Start ▾ → Guided intake (wizard).',
-    // The button opens the requirements (the floor) — its label says that.
-    exit:     'Open the requirements',
+    // The button opens the requirements panel (the floor) — its label says that.
+    exit:     'Open the requirements panel',
   }),
   [CHECKS_KIND.ALL_PASS]: Object.freeze({
     headline: 'All pass',
@@ -173,7 +174,7 @@ const CHECKS_DECLARATION = Object.freeze({
     headline: 'Not clear',
     tone:     'caution',
     detail:   'Some declared checks did not pass.',
-    exit:     'Open the floor → Checks.',
+    exit:     'Open the requirements panel',
   }),
 })
 

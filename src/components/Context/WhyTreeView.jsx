@@ -1,5 +1,7 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { narrateWhyTree } from '../../context/ProvenanceNarrative.js'
+import { explainTerm, TERM } from '../../view/Glossary.js'
+import { TermHint } from '../Chrome/TermHint.jsx'
 
 /**
  * WhyTreeView — bird's-eye view of the whole Why-rooted 5W1H tree
@@ -85,8 +87,8 @@ export function WhyTreeView() {
       </div>
 
       <div style={{ color: '#999', marginBottom: '8px', lineHeight: 1.5 }}>
-        The scene is a What/How projection that drops the Why. This tree is the
-        <b style={{ color: '#aaa' }}> full provenance structure</b> kept on the document side; each edge points from derived (What) to source (Why).
+        The 3D scene shows what is placed and how, not why. This tree is the
+        <b style={{ color: '#aaa' }}> full Why trail</b> kept in the requirements file; each line points from a placed object (What) to the requirement behind it (Why).
       </div>
 
       {['why', 'how', 'what'].map(layer => {
@@ -104,13 +106,13 @@ export function WhyTreeView() {
                     <Tag color={accent}>{KIND_LABEL[n.kind] ?? n.kind}</Tag>
                     {isRoot && (
                       <span
-                        title="Why root — no requirement can be traced above this"
+                        title={explainTerm(TERM.TOP_REQUIREMENT)}
                         style={{
                           marginLeft: '4px', background: '#3a5a8a', color: '#cfe2ff',
                           borderRadius: '3px', padding: '0 4px', fontSize: '8px', fontWeight: 'bold',
                         }}
                       >
-                        ▲ root
+                        ▲ top level
                       </span>
                     )}
                     <span style={{ marginLeft: '5px', fontWeight: isRoot ? 'bold' : 'normal' }}>{n.label}</span>
@@ -132,7 +134,7 @@ export function WhyTreeView() {
       })}
 
       <div style={{ color: '#666', fontSize: '9px', marginTop: '6px' }}>
-        {tree.nodes.length} nodes · {tree.edges.length} edges · {tree.roots.length} Why root{tree.roots.length > 1 ? 's' : ''}
+        {tree.nodes.length} nodes · {tree.edges.length} edges · {tree.roots.length} top-level requirement{tree.roots.length > 1 ? 's' : ''}<TermHint term={TERM.TOP_REQUIREMENT} />
       </div>
     </div>
   )

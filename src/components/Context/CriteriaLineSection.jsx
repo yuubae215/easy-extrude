@@ -14,7 +14,7 @@ const TONE = {
 }
 
 const STATUS_LABEL = {
-  [LINE_STATUS.HEARING]:         'hearing',
+  [LINE_STATUS.HEARING]:         'collecting',
   [LINE_STATUS.AGREED]:          'agreed',
   [LINE_STATUS.CHANGE_PROPOSED]: 'change proposed',
 }
@@ -63,7 +63,7 @@ export function CriteriaLineSection({ line, actors, keyring, onPropose }) {
   return (
     <div style={{ padding: '6px 10px', borderBottom: `1px solid ${TONE.border}` }} data-testid="criteria-line">
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-        <span style={{ fontSize: '11px', color: TONE.text }}>Criteria line</span>
+        <span style={{ fontSize: '11px', color: TONE.text }}>End users&apos; criteria</span>
         <span data-testid="criteria-line-status" style={{ marginLeft: 'auto', fontSize: '10px', color: statusColor }}>
           {STATUS_LABEL[line.status]}{line.version !== null ? ` · v${line.version}` : ''}
         </span>
@@ -71,8 +71,8 @@ export function CriteriaLineSection({ line, actors, keyring, onPropose }) {
       <div style={{ fontSize: '10px', color: TONE.muted, marginTop: '2px' }}>
         {line.status === LINE_STATUS.HEARING
           ? (line.heardInFull
-              ? `Heard in full — agreed by ${line.agreedBy.length} of ${line.endUsers.length}${line.rehearing ? ' (the end users changed — everyone re-agrees)' : ''}`
-              : 'Still hearing — the line can be agreed once nothing is unheard')
+              ? `All answered — agreed by ${line.agreedBy.length} of ${line.endUsers.length}${line.rehearing ? ' (the end users changed — everyone re-agrees)' : ''}`
+              : 'Still collecting — the criteria can be agreed once every end user has answered')
           : `Agreed by ${line.agreedBy.join(', ')}. A change needs every other end user's approval.`}
       </div>
 
@@ -86,7 +86,7 @@ export function CriteriaLineSection({ line, actors, keyring, onPropose }) {
               onClick={() => setOpen(true)} data-testid="line-propose-open"
               style={{ marginTop: '4px', background: 'transparent', border: `1px solid ${TONE.border}`, color: TONE.muted, borderRadius: '3px', padding: '2px 8px', fontSize: '11px', cursor: 'pointer' }}
             >
-              Propose a line change…
+              Propose a change to the criteria…
             </button>
           )
       )}
@@ -151,11 +151,11 @@ function ProposeForm({ line, actors, keyring, onSubmit, onCancel }) {
         {actors.map(a => <option key={a.ref} value={a.ref}>{a.ref}</option>)}
       </select>
       <textarea value={why} onChange={e => setWhy(e.target.value)} rows={2} data-testid="line-propose-why"
-        placeholder="Why move the line? (becomes the receipt's rationale)" style={{ ...input, resize: 'vertical' }} />
+        placeholder="Why change it? (saved with the decision as its reason)" style={{ ...input, resize: 'vertical' }} />
       <div style={{ display: 'flex', gap: '6px' }}>
         <button
           disabled={!ready} data-testid="line-propose-submit"
-          title={ready ? 'Put this on the floor for the other end users' : 'A line change needs a new value and a reason'}
+          title={ready ? 'Propose this change to the other end users' : 'A change needs a new value and a reason'}
           onClick={() => onSubmit({ target: t.target, from: t.value, to, rationale: why, by })}
           style={{
             flex: 1, borderRadius: '3px', padding: '3px', fontSize: '11px',

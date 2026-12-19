@@ -19,6 +19,8 @@
  * @module view/GraspPhaseMath
  */
 
+import { glossary, TERM } from './Glossary.js'
+
 /** The motion phases in motion order — the contract's closed vocabulary. */
 export const MOTION_PHASES = Object.freeze(['transit', 'approach', 'close', 'lift', 'transport', 'place'])
 
@@ -175,7 +177,7 @@ export function analysisFreshness(analysisState, grasp) {
  */
 export function analysisAvailability({ stubLane, bffConnected, grasp, analysisState }) {
   if (stubLane) return { enabled: false, reason: 'Needs the real backend — this build answers locally with stubbed numbers.' }
-  if (!bffConnected) return { enabled: false, reason: 'Needs the backend — start the stack (pnpm dev:stack).' }
+  if (!bffConnected) return { enabled: false, reason: `Needs the server version. ${glossary(TERM.SERVER_VERSION).explain}` }
   if (grasp?.status !== 'results') return { enabled: false, reason: 'Run a search first — the analysis re-checks that search.' }
   if (analysisState?.status === 'running') return { enabled: false, reason: 'Analysing in the background…' }
   return { enabled: true, reason: null }

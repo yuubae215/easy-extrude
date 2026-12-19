@@ -27,6 +27,7 @@ import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { RippleEffect } from '../view/RippleEffect.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import factoryContext from '../../examples/factory_context.json'
+import { toastReason } from '../view/ToastReason.js'
 
 /** Inspector tab shown for each story step (null = inspector closed). */
 const TAB_BY_STEP = [null, 'facts', 'openQuestions', 'decisions', 'trace', 'acceptance']
@@ -116,7 +117,7 @@ export class ContextDemoController {
       scene    = compileLayout(compiled.layoutDsl)
     } catch (err) {
       // Never a silent no-op (PHILOSOPHY #11)
-      this._ctrl._uiView.showToast(`Context compile failed: ${err.message}`, { type: 'error' })
+      this._ctrl._uiView.showToast(`Context compile failed: ${toastReason(err)}`, { type: 'error' })
       console.error('[ContextDemoController]', err)
       return
     }
@@ -139,7 +140,7 @@ export class ContextDemoController {
     try {
       await ctrl._service.importFromJson(scene, viewContext, { clear: true })
     } catch (err) {
-      ctrl._uiView.showToast(`Demo scene load failed: ${err.message}`, { type: 'error' })
+      ctrl._uiView.showToast(`Demo scene load failed: ${toastReason(err)}`, { type: 'error' })
       console.error('[ContextDemoController]', err)
       return
     }

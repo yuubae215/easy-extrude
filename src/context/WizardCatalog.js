@@ -85,7 +85,7 @@ export const CELL_INTAKE_WIZARD = Object.freeze({
       id:    'requirements',
       kind:  'requirement',
       title: 'What must hold?',
-      prompt: 'Pick a KPI expression asset from the catalog chips, then tweak only its parameters (threshold, target variable). The admissible slider drives the 3D band live.',
+      prompt: 'Pick a KPI expression asset from the catalog chips, then tweak only its parameters (threshold, target variable). The allowed-range slider moves the undecided range in 3D.',
       formGaps:   requirementGaps,
       minEntries: 1,
     }),
@@ -116,7 +116,7 @@ export const CRITERIA_HEARING_WIZARD = Object.freeze({
       id:    HEARING_STEP.END_USERS,
       kind:  HEARING_STEP.END_USERS,
       title: 'Who is asked?',
-      prompt: 'Pick the people who stand as end users of this cell — one or more. Who they are (maintenance, EHS, approver…) is a separate fact from standing as an end user. Each of them answers Steps 2–4.',
+      prompt: 'Pick the end users of this cell — one or more. Who they are (maintenance, EHS, approver…) is a separate fact from being an end user. Each of them answers Steps 2–4.',
       gaps: (docLike, state) => hearingStepGaps(HEARING_STEP.END_USERS, docLike, state?.respondent ?? null),
     }),
     Object.freeze({

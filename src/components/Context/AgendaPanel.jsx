@@ -3,7 +3,9 @@ import { useUIStore } from '../../store/uiStore.js'
 import { AGENDA_SOURCE, AGENDA_STATE } from '../../context/Agenda.js'
 import { CRITERIA_ELEMENTS } from '../../context/CriteriaCatalog.js'
 import { CriteriaLineSection } from './CriteriaLineSection.jsx'
+import { glossary, explainTerm, TERM } from '../../view/Glossary.js'
 import { COLOR } from '../../theme/tokens.js'
+import { TermHint } from '../Chrome/TermHint.jsx'
 
 // Roles, not literals (ADR-100): a settled item and a passing check are the same
 // state and must not drift apart because two panels each picked their own green.
@@ -40,8 +42,8 @@ const ALPHA = { settled: 'rgba(34,197,94,0.15)', pending: 'rgba(217,178,60,0.06)
  */
 
 const STATE_STYLE = {
-  [AGENDA_STATE.OPEN]:             { label: 'on the floor', color: TONE.pending },
-  [AGENDA_STATE.SETTLED]:          { label: 'settled',      color: TONE.settled },
+  [AGENDA_STATE.OPEN]:             { label: 'awaiting decision', color: TONE.pending },
+  [AGENDA_STATE.SETTLED]:          { label: 'decided',      color: TONE.settled },
   [AGENDA_STATE.CLOSED_UNDECIDED]: { label: 'undecided',    color: TONE.muted },
 }
 
@@ -57,8 +59,9 @@ function Keyring({ actors, keyring, onGrant, onRevoke }) {
   return (
     <div style={{ padding: '6px 10px', borderBottom: `1px solid ${TONE.border}` }}>
       <div style={{ fontSize: '10px', color: TONE.muted, marginBottom: '4px' }}>
-        Keys you hold{' '}
-        <span title="A guard against changing a colleague's claim by accident — not authentication. The document is readable and editable outside this app (ADR-104 D6).">ⓘ</span>
+        Approval rights you hold{' '}
+        {/* Not authentication (ADR-104 D6) — the explanation says "not a login". */}
+        <TermHint term={TERM.APPROVAL_RIGHT} />
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
         {actors.map(a => {
@@ -67,7 +70,7 @@ function Keyring({ actors, keyring, onGrant, onRevoke }) {
             <button
               key={a.ref}
               onClick={() => (held ? onRevoke(a.ref) : onGrant(a.ref))}
-              title={held ? `Release ${a.ref}'s key` : `Take ${a.ref}'s key`}
+              title={held ? `Stop approving as ${a.ref}` : `Approve as ${a.ref}`}
               style={{
                 background: held ? ALPHA.settled : 'transparent',
                 border: `1px solid ${held ? `${TONE.settled}77` : TONE.border}`,
@@ -83,7 +86,7 @@ function Keyring({ actors, keyring, onGrant, onRevoke }) {
       {keyring.length === 0 && (
         // Not an error, and not silently corrected: the honest third answer.
         <div style={{ fontSize: '10px', color: TONE.pending, marginTop: '4px' }}>
-          No keys held — changes to owned claims become proposals.
+          You hold no approval rights — a change to a value someone owns becomes a proposal.
         </div>
       )}
     </div>
@@ -113,7 +116,7 @@ function DraftForm({ draft, actors, keyring, onSubmit, onDiscard }) {
       </select>
       <textarea
         value={why} onChange={e => setWhy(e.target.value)}
-        placeholder="Why do you want this? (becomes the receipt's rationale)"
+        placeholder="Why do you want this? (saved with the decision as its reason)"
         rows={2}
         style={{ width: '100%', boxSizing: 'border-box', background: TONE.sunken, color: TONE.text, border: `1px solid ${TONE.border}`, fontSize: '11px', padding: '3px', resize: 'vertical' }}
       />
@@ -122,7 +125,7 @@ function DraftForm({ draft, actors, keyring, onSubmit, onDiscard }) {
           onClick={() => onSubmit(why, by)}
           disabled={!why.trim()}
           // The disabled state names its own cure rather than just going grey.
-          title={why.trim() ? 'Put this on the floor' : 'A proposal carries a reason — it becomes the receipt (ADR-104 D3)'}
+          title={why.trim() ? 'Propose this change for approval' : 'A proposal needs a reason — it is saved with the decision (decision record)'}
           style={{
             flex: 1, background: why.trim() ? ALPHA.settled : 'transparent',
             border: `1px solid ${why.trim() ? `${TONE.settled}77` : TONE.border}`,
@@ -207,7 +210,7 @@ function AgendaRow({ row, guards, actors, callbacks }) {
         <span style={{ marginLeft: 'auto', fontSize: '10px', color: style.color }}>{style.label}</span>
       </div>
       <div style={{ fontSize: '10px', color: TONE.muted, marginTop: '2px' }}>
-        {isProposal ? 'proposed by' : 'tabled by'} {row.by ?? '—'}
+        {isProposal ? 'proposed by' : 'raised by'} {row.by ?? '—'}
         {row.supersedes && <> · supersedes {row.supersedes}</>}
         {/* A tabled conflict R6 no longer derives stays on the floor: tabling it
             was a human act. What changed is that there is nothing left to settle. */}
@@ -215,18 +218,18 @@ function AgendaRow({ row, guards, actors, callbacks }) {
         {row.line && (
           <> · <span data-testid={`line-approvals-${row.ref}`} style={{ color: TONE.pending }}>
             {row.line.required.length === 0
-              ? 'criteria line · no other end user — recorded only'
-              : `criteria line · approved ${row.line.approvals.length} of ${row.line.required.length}`}
+              ? 'agreed criteria · no other end user — recorded only'
+              : `agreed criteria · approved ${row.line.approvals.length} of ${row.line.required.length}`}
           </span></>
         )}
       </div>
 
       {open && (
-        <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
           <button
             onClick={() => (isProposal ? callbacks.onProposalApprove?.(row.ref) : callbacks.onAgendaSettle?.(row.ref))}
             disabled={blocked}
-            title={blocked ? reason : (isProposal ? 'Approve: the claim moves and the receipt is written together' : 'Settle: needs every involved party’s key')}
+            title={blocked ? reason : (isProposal ? 'Approve: the value changes and the decision record is saved with it' : 'Decide: needs approval from everyone involved')}
             style={{
               background: blocked ? 'transparent' : ALPHA.settled,
               border: `1px solid ${blocked ? TONE.border : `${TONE.settled}77`}`,
@@ -235,21 +238,23 @@ function AgendaRow({ row, guards, actors, callbacks }) {
               cursor: blocked ? 'not-allowed' : 'pointer',
             }}
           >
-            {isProposal ? 'Approve' : 'Settle'}
+            {isProposal ? 'Approve' : 'Decide'}
           </button>
           <button
             onClick={() => (isProposal
               ? callbacks.onProposalWithdraw?.(row.ref)
               : callbacks.onAgendaClose?.(row.ref, actors[0]?.ref))}
-            title={isProposal ? 'Withdraw — kept in the record' : 'Close undecided — not concluding is also a conclusion, and is recorded'}
+            title={isProposal ? explainTerm(TERM.WITHDRAW) : explainTerm(TERM.CLOSE_UNDECIDED)}
             style={{ background: 'transparent', border: `1px solid ${TONE.border}`, color: TONE.muted, borderRadius: '3px', padding: '2px 8px', fontSize: '11px', cursor: 'pointer' }}
           >
-            {isProposal ? 'Withdraw' : 'Close undecided'}
+            {isProposal ? 'Withdraw' : glossary(TERM.CLOSE_UNDECIDED).label}
           </button>
+          {/* What the button leaves behind, readable on touch too (PHILOSOPHY #13). */}
+          <TermHint term={isProposal ? TERM.WITHDRAW : TERM.CLOSE_UNDECIDED} />
           {isProposal && (
             <button
               onClick={() => callbacks.onProposalReject?.(row.ref)}
-              title="Reject — kept in the record; the claim stays where it is"
+              title="Reject — the value stays as it is, and the rejection stays in the history"
               style={{ background: 'transparent', border: `1px solid ${TONE.border}`, color: TONE.muted, borderRadius: '3px', padding: '2px 8px', fontSize: '11px', cursor: 'pointer' }}
             >
               Reject
@@ -306,9 +311,9 @@ export function AgendaPanel() {
         // entirely would make an empty floor indistinguishable from a broken
         // projection (PHILOSOPHY #15 / #31).
         <div style={{ padding: '12px 10px', color: TONE.muted, fontSize: '11px', textAlign: 'center' }}>
-          Nothing on the floor.<br />
+          Nothing awaiting decision.<br />
           <span style={{ fontSize: '10px' }}>
-            Conflicts are derived, not recorded — they start being history when somebody tables one.
+            Conflicts are recomputed, not stored — one enters the history when somebody raises it for a decision.
           </span>
         </div>
       ) : rows.map(row => (

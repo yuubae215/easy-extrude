@@ -101,23 +101,44 @@ export function FormPanel() {
   )
 }
 
+/**
+ * What kind of answer a question asks for, in the user's words. The rule id
+ * (`R12:no-end-user`) and the question ref (`oq_…`) are internal — they used to
+ * be printed on every row (#481). An undeclared kind throws (PHILOSOPHY #31):
+ * a new kind must not reach the screen as a blank badge.
+ */
+const ANSWER_KIND_LABEL = Object.freeze({
+  [ANSWER_KIND.QUANTITY]:      'missing value',
+  [ANSWER_KIND.ACTOR_REF]:     'who is responsible',
+  [ANSWER_KIND.KPI_CRITERION]: 'how it is measured',
+  [ANSWER_KIND.REQUIREMENT]:   'missing requirement',
+  [ANSWER_KIND.OWNER]:         'owner',
+  [ANSWER_KIND.END_USER]:      'end user',
+  [ANSWER_KIND.CRITERIA]:      'criteria',
+  [ANSWER_KIND.JOB_FUNCTION]:  'job',
+  [ANSWER_KIND.AGREEMENT]:     'agreement',
+})
+
+function answerKindLabel(kind) {
+  const label = ANSWER_KIND_LABEL[kind]
+  if (!label) throw new Error(`FormPanel: answerKind "${kind}" に画面の言い方が無い — ANSWER_KIND_LABEL に行を足すこと (#481 / 原則 #31)`)
+  return label
+}
+
 function QuestionItem({ question, actors, onAnswer }) {
   return (
     <div style={{
       padding: '8px', marginBottom: '8px', borderRadius: '4px',
       background: 'rgba(255,255,255,0.04)', border: '1px solid #3a3a3a',
     }}>
-      <div style={{ marginBottom: '4px' }}>
+      <div style={{ marginBottom: '6px' }}>
         <span style={{
           background: '#4a3a20', color: '#f0a040', borderRadius: '3px',
           padding: '0 5px', fontSize: '9px', fontWeight: 'bold', marginRight: '6px',
         }}>
-          {question.raisedBy}
+          {answerKindLabel(question.answerKind)}
         </span>
         <span style={{ fontSize: '11px', color: '#c8c8c8' }}>{question.prompt}</span>
-      </div>
-      <div style={{ fontSize: '9px', color: '#666', marginBottom: '6px', fontFamily: 'monospace' }}>
-        {question.ref}
       </div>
       {question.answerKind === ANSWER_KIND.QUANTITY && (
         <QuantityWidget onAnswer={onAnswer} />

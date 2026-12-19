@@ -117,7 +117,7 @@ export function ArmDeclarations({ robotId }) {
       </label>
       {!reachDecl.enabled && (
         <div style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '4px' }}>
-          undeclared, so reach margin is NOT MEASURED
+          undeclared, so reach margin is not checked
         </div>
       )}
       {reachDecl.enabled && (

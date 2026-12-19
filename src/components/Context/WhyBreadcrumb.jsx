@@ -45,7 +45,7 @@ export function WhyBreadcrumb() {
         climbing upward, <b style={{ color: '#aaa' }}>which KPI, criterion, or Intent</b>
         the placement exists to satisfy (its Why).
         <div style={{ marginTop: '6px', color: '#666' }}>
-          The scene is a What/How projection that drops the Why; this recovery is its inverse.
+          The 3D scene shows what is placed and how, not why — this traces it back.
         </div>
       </div>
     )

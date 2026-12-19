@@ -483,3 +483,20 @@ Rules:
 - The notice speaks to the user; the exception stays in the console (#481). Each outcome declares its copy in `bootFailureCopy()`, which throws for one without copy.
 
 **Bug history (2026-12, Issue #482):** with `--disable-webgl`, `new SceneView()` threw `Error creating WebGL context.` after `UIShell` had already been mounted. The viewport stayed black, Home and the Outliner never appeared, the header menus did nothing, and the only trace was a console exception. **Asked at:** `e2e/render-unavailable.spec.js` (`--disable-webgl`, desktop and phone), `e2e/boot-failure.spec.js` (3D works, the renderer's own context request throws), `src/view/BootFailure.test.js`, `src/view/RenderCapability.test.js`.
+
+---
+
+## Screen Words Come From the Glossary (Issue #481)
+
+The design vocabulary is precise inside the ADRs and opaque on screen: a first-time user met "the floor", "keys", "receipt", "criteria line", "Region ghosts", "context document", `(ADR-104 D3)` in tooltips, `R12:no-end-user` on Questions rows, and `BFF unavailable — start the server on :3001` in a toast. A control whose words mean nothing is not pressed.
+
+- `src/view/Glossary.js` is the one table: internal term → `label` (the screen's words) → `explain` (one sentence for the tooltip) → `retired` (phrasings that must not reach the screen). Internal names stay in code, docs and the `internal` column.
+- Use `glossary(TERM.X).label` / `explainTerm(TERM.X)` where a term is a label or tooltip; prose on screen uses the label's words. An undeclared term throws.
+- **Changing a label:** append the new label to `LABEL_HISTORY` (in the census) and put a phrase matching the old one into the same row's `retired`. The new wording is copied as text into many places; retiring the old label is what lets the census find the copies left behind (#508 review).
+- **An explanation is never hover-only.** Next to a term whose explanation would otherwise sit in `title` only, render `<TermHint term={TERM.X} />` (`src/components/Chrome/TermHint.jsx`): hover shows the tooltip, a tap opens the same sentence inline. Touch has no hover (PHILOSOPHY #13).
+- Robotics terms are the target users' own words: they keep their name and get an `explain` only (no `retired`).
+- Menu items may carry a `hint` (rendered as a second line, not only a tooltip — touch has no hover).
+- A toast that reports an exception goes through `toastReason(err)` (`src/view/ToastReason.js`): it drops ADR citations, and replaces a message whose own words are in the developer's script with a plain fallback that works on a phone (try again / report), logging the error. Quoted spans are set aside first — a Japanese name the message quotes is the user's word, not developer prose.
+
+**Asked at:** `src/GlossaryCensus.test.js` — every UI-facing string in `src/**` (comments, throw arguments and `why:` removed by `census/uiText.js`) is scanned for the retired phrases and ADR numbers; files whose text never reaches the screen are declared with a reason (`NOT_SCREEN_TEXT`; `ContextValidator`'s `summary:` lines are still scanned because Questions rows draw them). The same file fails on `showToast(… err.message …)`.
+

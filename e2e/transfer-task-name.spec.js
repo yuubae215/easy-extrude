@@ -127,6 +127,6 @@ test('a layout whose transfer still says "task" is refused on load, with what to
   const old = structuredClone(LAYOUT)
   old.entities[0].transfers = [{ from: 'conv', to: 'p1', task: 'palletize' }]
   expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), old)).toBe(false)
-  await expect(page.getByText(/"task" is retired \(ADR-181 S4\)/).first()).toBeVisible()
+  await expect(page.getByText(/"task" is retired — the task name is derived/).first()).toBeVisible()
   expect(errors).toEqual([])
 })

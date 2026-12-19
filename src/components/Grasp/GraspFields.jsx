@@ -88,12 +88,13 @@ export function PresetChips({ presets, activeId, onPick }) {
 }
 
 /** A small toggle chip — the face vocabulary and the two declaration verbs. */
-export function FaceChip({ label, active, onClick, disabled, grow }) {
+export function FaceChip({ label, active, onClick, disabled, grow, title }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
+      title={title}
       style={{
         flex: grow ? 1 : undefined,
         fontSize: '10px', padding: '3px 6px', borderRadius: '4px',

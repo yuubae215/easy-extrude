@@ -83,16 +83,16 @@ export function EndUsersStep({ doc, respondent, callbacks }) {
       <RespondentBar doc={doc} respondent={respondent} callbacks={callbacks} />
       {others.length > 0 && (
         <div style={{ marginBottom: '8px' }}>
-          <div style={text('9px')}>Already in the document — does this person stand as an end user here?</div>
+          <div style={text('9px')}>Already in the file — is this person an end user here?</div>
           {others.map(a => (
             <div key={a.ref} style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '3px' }}>
               <span style={text('10px', COLOR.textPrimary)}>{a.name ?? a.ref} <span style={text('9px')}>({jobFunctionOf(a) ?? 'job not declared'})</span></span>
-              <button style={button(false)} onClick={() => callbacks.onHearingStandAsEndUser?.(a.ref)}>Stands as end user</button>
+              <button style={button(false)} onClick={() => callbacks.onHearingStandAsEndUser?.(a.ref)}>Is an end user</button>
             </div>
           ))}
         </div>
       )}
-      <div style={text('9px')}>Add a person who stands as an end user:</div>
+      <div style={text('9px')}>Add an end user:</div>
       <div style={{ display: 'flex', gap: '4px', marginTop: '3px' }}>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="name" style={{ ...input, flex: 2 }} aria-label="end user name" />
         <select value={role} onChange={e => setRole(e.target.value)} style={{ ...input, flex: 1 }} aria-label="job function">
@@ -111,7 +111,7 @@ export function EndUsersStep({ doc, respondent, callbacks }) {
 function FrozenNote({ who }) {
   return (
     <div style={{ ...text('10px'), border: `1px dashed ${COLOR.border}`, borderRadius: '4px', padding: '5px 7px' }}>
-      {who}'s line is agreed. A change now is a proposal the other end users approve — raise it on the floor (Agenda → criteria line).
+      {who}'s criteria are agreed. A change now is a proposal the other end users approve — propose it in the requirements panel (Agenda → agreed criteria).
     </div>
   )
 }
@@ -331,7 +331,7 @@ function InterestPanel({ doc, indicator }) {
   const users = endUsersOf(doc)
   return (
     <div style={{ marginTop: '8px' }} data-testid="interest-panel">
-      <div style={text('9px')}>Whose line is deciding the outcome now (the solver&apos;s indicator — each row is vouched for by its person):</div>
+      <div style={text('9px')}>Whose criteria are deciding the outcome now (the solver&apos;s indicator — each row is vouched for by its person):</div>
       {users.map(u => {
         const rows = indicator.interest.filter(r => r.actor === u.ref)
         if (rows.length === 0) {
@@ -384,11 +384,11 @@ export function TrialStep({ doc, respondent, callbacks }) {
       <RespondentBar doc={doc} respondent={respondent} callbacks={callbacks} />
       <div style={{ ...text('10px'), border: `1px dashed ${COLOR.border}`, borderRadius: '4px', padding: '6px 8px' }} data-testid="trial-candidates">
         {mine?.status === 'loading'
-          ? 'Asking the solver for candidates for this line…'
+          ? 'Asking the solver for candidates for these criteria…'
           : mine && mine.status !== 'results'
             ? `No candidates to compare — ${mine.message}`
             : seen.length === 0 && last
-              ? 'The solver has no candidate to show for this line.'
+              ? 'The solver has no candidate to show for these criteria.'
               : null}
         {last && (
           <span>
@@ -414,10 +414,10 @@ export function AgreementReview({ doc, callbacks }) {
   return (
     <div data-testid="hearing-review">
       <div style={text('10px', COLOR.textPrimary)}>
-        {agreed ? `The line is agreed (v${line.version}). A change is now a proposal on the floor.`
-          : census.complete ? 'Everything is heard. The line becomes v1 when every end user agrees.'
-          : census.started ? `${census.count} answers are still blank — the line cannot be agreed yet.`
-          : 'No one stands as an end user yet.'}
+        {agreed ? `The criteria are agreed (v${line.version}). A change is now a proposal for the other end users to approve.`
+          : census.complete ? 'Everything is answered. The criteria become v1 when every end user agrees.'
+          : census.started ? `${census.count} answers are still blank — the criteria cannot be agreed yet.`
+          : 'No end users yet.'}
       </div>
       {endUsersOf(doc).map(u => {
         const blanks = census.blanks.filter(b => b.actor === u.ref).length
@@ -426,7 +426,7 @@ export function AgreementReview({ doc, callbacks }) {
         return (
           <div key={u.ref} style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '4px', flexWrap: 'wrap' }}>
             <span style={{ ...text('10px', COLOR.textPrimary), flex: 1 }}>
-              {u.name ?? u.ref} — {blanks ? `${blanks} blank` : 'heard'}{done ? ' · agreed' : ''}
+              {u.name ?? u.ref} — {blanks ? `${blanks} blank` : 'answered'}{done ? ' · agreed' : ''}
             </span>
             {g && (
               <button style={button(!g.ok)} disabled={!g.ok} title={g.reasons.join(' ')} onClick={() => callbacks.onHearingAgree?.(u.ref)}>

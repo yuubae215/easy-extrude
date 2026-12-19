@@ -378,7 +378,7 @@ export const PANEL_KIND = Object.freeze({
 })
 
 const PANEL_HEADLINE = Object.freeze({
-  [PANEL_KIND.NO_DOCUMENT]:   () => 'No document — relations are declared in a context document (arrangements).',
+  [PANEL_KIND.NO_DOCUMENT]:   () => 'No requirements file — relations between objects are declared in a requirements file.',
   [PANEL_KIND.NONE_DECLARED]: () => 'The document declares no relations.',
   [PANEL_KIND.INVALID]:       (m) => `${m.errors.length} relation error${m.errors.length === 1 ? '' : 's'} — not read against the layout.`,
   [PANEL_KIND.LISTED]:        (m) => `${m.summary.relations} relation${m.summary.relations === 1 ? '' : 's'} · ${m.summary.mismatched} mismatched · ${m.summary.conflicts} conflict${m.summary.conflicts === 1 ? '' : 's'}`,
