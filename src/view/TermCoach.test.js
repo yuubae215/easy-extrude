@@ -5,6 +5,8 @@ import {
   parseSeen, serializeSeen, coachToShow, screenRectOfNdc, placeCoachCard,
 } from './TermCoach.js'
 import { GLOSSARY, TERM } from './Glossary.js'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 
 test('every floor mode declares its coached word (or null) — no mode is undecided (#31)', () => {
   assert.deepEqual(Object.keys(COACH_BY_FLOOR_MODE).sort(), Object.values(FLOOR_MODE).sort())
@@ -79,4 +81,33 @@ test('the card goes beside the light on the side with room, inside the viewport'
   // No side has room: centred, still inside.
   const full = placeCoachCard({ left: 0, top: 0, width: 400, height: 800 }, vp, card)
   assert.deepEqual(full, { left: 50, top: 300 })
+})
+
+test('the panel is only ever opened in a FLOOR_MODE member — a new mode fails here, not on the screen (PR #511 review)', () => {
+  // The source files that open the panel (`contextStart(`) or set the controller's mode.
+  const files = []
+  const walk = (d) => { for (const n of readdirSync(d)) { const f = join(d, n); if (statSync(f).isDirectory()) walk(f); else if (/\.jsx?$/.test(n) && !/\.test\./.test(n)) files.push(f) } }
+  walk('src')
+  const written = new Set()
+  let calls = 0
+  for (const f of files) {
+    const src = readFileSync(f, 'utf8')
+    for (const m of src.matchAll(/\.contextStart\(\{([\s\S]*?)\n\s*\}\)/g)) {
+      calls++
+      const mode = m[1].match(/\bmode:\s*([^,\n]+)/)
+      assert.ok(mode, `${f}: contextStart({...}) without a mode`)
+      const member = mode[1].trim().match(/^FLOOR_MODE\.([A-Z_]+)$/)
+      assert.ok(member, `${f}: contextStart mode is "${mode[1].trim()}" — write a FLOOR_MODE member (src/view/FloorMode.js), not a string`)
+      assert.ok(member[1] in FLOOR_MODE, `${f}: FLOOR_MODE.${member[1]} does not exist`)
+      written.add(FLOOR_MODE[member[1]])
+    }
+    // The controller's own mirror of the open mode (other classes' `_mode` is unrelated).
+    if (!f.endsWith(join('controller', 'ContextController.js'))) continue
+    for (const m of src.matchAll(/this\._mode = ([^\n;]+)/g)) {
+      const v = m[1].trim()
+      assert.ok(v === 'null' || /^FLOOR_MODE\.[A-Z_]+$/.test(v), `${f}: this._mode = ${v} — write a FLOOR_MODE member or null`)
+    }
+  }
+  assert.ok(calls > 0, 'no contextStart call found — the scan has lost its population')
+  assert.deepEqual([...written].sort(), Object.values(FLOOR_MODE).sort(), 'every declared mode is opened somewhere, and only declared modes are')
 })

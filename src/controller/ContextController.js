@@ -119,6 +119,7 @@ import roboticsContext from '../../examples/cell_robotics_context.json' with { t
 import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
 import { screenRectOfNdc } from '../view/TermCoach.js'
+import { FLOOR_MODE } from '../view/FloorMode.js'
 
 /**
  * Bundled example docs the template gallery (ADR-051 Phase 2) can seed from,
@@ -1565,7 +1566,7 @@ export class ContextController {
     const form = this._ctxService.projectForm()
     const ui = useUIStore.getState().actions
     ui.contextStart({
-      mode:                'negotiate',
+      mode:                FLOOR_MODE.NEGOTIATE,
       docMeta:             { name: doc?.meta?.name ?? 'Context', version: doc?.version },
       decisions:           doc?.decisions ?? [],
       actors:              doc?.actors ?? [],
@@ -1597,7 +1598,7 @@ export class ContextController {
     // the floor over an empty document without saying so would be a room with
     // nothing to agree on (原則 #11).
     if ((doc?.actors?.length ?? 0) === 0) ui.setDocIntake(DOC_INTAKE_TAB.WIZARD)
-    this._mode = 'negotiate'
+    this._mode = FLOOR_MODE.NEGOTIATE
     this._provenanceSceneId = null
   }
 
@@ -1697,12 +1698,12 @@ export class ContextController {
 
     const ui = useUIStore.getState().actions
     ui.contextStart({
-      mode:     'author',
+      mode:     FLOOR_MODE.AUTHOR,
       docMeta:  { name: doc?.meta?.name ?? 'Context', version: doc?.version },
       conflicts: [],
     })
     ui.contextSetTab(FLOOR_TAB.CONFLICTS)
-    this._mode = 'author'
+    this._mode = FLOOR_MODE.AUTHOR
     this._authorDrag = null
     this._recolourAuthoring(validateContext(this._editCtx))
   }
@@ -1860,7 +1861,7 @@ export class ContextController {
 
     const ui = useUIStore.getState().actions
     ui.contextStart({
-      mode:                'ghost',
+      mode:                FLOOR_MODE.GHOST,
       docMeta:             { name: doc?.meta?.name ?? 'Context', version: doc?.version },
       decisions:           doc?.decisions ?? [],
       conflicts:           result.conflicts,
@@ -1870,7 +1871,7 @@ export class ContextController {
     })
     ui.contextSetPersonaFilter(null)
     ui.contextSetTab(FLOOR_TAB.MATRIX)
-    this._mode = 'ghost'
+    this._mode = FLOOR_MODE.GHOST
     this._ghostFilter = null
   }
 

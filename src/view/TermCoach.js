@@ -31,12 +31,13 @@
  * @module view/TermCoach
  */
 import { glossary, TERM } from './Glossary.js'
+import { FLOOR_MODE } from './FloorMode.js'
+
+export { FLOOR_MODE }
 
 /** localStorage key for the words already explained. */
 export const SEEN_KEY = 'ee_terms_seen'
 
-/** The floor modes (`uiStore.context.mode`, ADR-050 §4.3). */
-export const FLOOR_MODE = Object.freeze({ NEGOTIATE: 'negotiate', AUTHOR: 'author', GHOST: 'ghost' })
 
 /**
  * Floor mode → the word whose first appearance that mode is. Every mode has a row;

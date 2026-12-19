@@ -30,7 +30,10 @@
 
 - **D1 — 語は場のモードから決める。** `COACH_BY_FLOOR_MODE` (`src/view/TermCoach.js`) が
   negotiate → Requirements panel、author → Adjust ranges in 3D、ghost → Undecided ranges を宣言する。
-  宣言の無いモードは throw (原則 #31)。場が開いた瞬間がその機能を開いた瞬間。
+  宣言の無いモードは throw (原則 #31)。場が開いた瞬間がその機能を開いた瞬間。モードの値の源は
+  `FLOOR_MODE` (`src/view/FloorMode.js`) ただ 1 つで、`ContextController` は `contextStart({ mode })` と
+  `this._mode` にその member だけを書く — 文字列の直書きは `TermCoach.test.js` が落とすので、新しいモードは
+  利用者の画面ではなく CI で throw する (PR #511 レビュー)。
 - **D2 — 実画面の実物を照らす。** `COACH_TARGET` が語ごとに照らす先を宣言する: Requirements panel →
   パネルの要素 (`data-coach-target="panel"`)、2 つの範囲の語 → 開いたモードの範囲。範囲は
   `ContextController.regionsScreenRect()` が各ビューの `worldCorners()` をカメラで投影して画面の矩形にし
@@ -45,7 +48,9 @@
 - **D4 — COACH 段を初回のヒントと分け合い、ヒントが先。** 純粋関数 `coachToShow()` ただ 1 つが
   どちらを出すかを決める。ヒントが出ている間、語は待つ。`CLAIM_DECLARATION` に `term-coach` を宣言。
 - **D5 — 閉じるまで残る。** 「Got it」・Esc・暗い所 (照らした所を含む) を押すと閉じる。照らした実物は
-  この間は押せない — 説明と操作を混ぜない。時間では消さない — 読む速さは人による。
+  この間は押せない — 説明と操作を混ぜない。カードは `aria-modal` を名乗るので、Tab / Shift+Tab もカードの
+  中に留め、下のパネルやアプリの Tab キー (Object ⇄ Edit) へは届かせない (PR #511 レビュー)。
+  時間では消さない — 読む速さは人による。
 - **D6 — 見直す場所を名指しする。** カードは「パネルの上の ⓘ でもう一度説明する」と言うので、Context の
   パネルの見出しに、その語の `TermHint` (ⓘ) を置く。
 - **D7 — e2e は既定で全部を「見た」状態にする。** `playwright.config.js` の `storageState` が全語を

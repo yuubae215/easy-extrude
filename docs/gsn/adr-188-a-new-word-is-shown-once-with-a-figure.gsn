@@ -65,7 +65,7 @@ artifacts
 
                     solution D1Evidence
                     uuid b0b5339b-caa0-4696-8a2d-d766fd1332a8
-                    summary "全モードの宣言・未宣言の throw・語ごとの対訳と図の存在を TermCoach.test.js が問う"
+                    summary "全モードの宣言・未宣言の throw・語ごとの対訳と照らす先、コントローラが FLOOR_MODE の member だけで場を開くことを TermCoach.test.js が問う"
                     artifacts
                     - "src/view/TermCoach.test.js"
 

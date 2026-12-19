@@ -39,7 +39,7 @@ const BASE = 'http://localhost:5173/easy-extrude/'
 const COACHED_SEEN = {
   cookies: [],
   origins: [{
-    origin: 'http://localhost:5173',
+    origin: new URL(BASE).origin,   // derived, so a port change cannot silently un-see the words
     localStorage: [{ name: SEEN_KEY, value: serializeSeen(new Set(Object.values(COACH_BY_FLOOR_MODE).filter(Boolean))) }],
   }],
 }
@@ -66,7 +66,7 @@ export default defineConfig({
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: {
-    command: 'pnpm dev --port 5173',
+    command: `pnpm dev --port ${new URL(BASE).port}`,
     url: BASE,
     // Locally an already-running `pnpm dev` is reused. One that lived through a
     // `git stash` / branch switch can serve a half-updated module graph (HMR),

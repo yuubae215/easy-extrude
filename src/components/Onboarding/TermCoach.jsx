@@ -97,11 +97,17 @@ export function TermCoach() {
     // Storage denied: the word is still seen for this session.
     try { localStorage.setItem(SEEN_KEY, serializeSeen(next)) } catch { /* session only */ }
   }, [term, seen])
+  const gotItRef = useRef(null)
 
   useEffect(() => {
     if (!term) return
-    // Capture phase, so Esc closes the card and nothing under it.
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); dismiss() } }
+    // Capture phase, so Esc closes the card and nothing under it. The card says
+    // aria-modal, so Tab stays in it too: its one control is "Got it" — focus
+    // cannot walk out to the dimmed panel or the 3D buttons behind it.
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); dismiss() }
+      else if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); gotItRef.current?.focus() }
+    }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [term, dismiss])
@@ -171,6 +177,7 @@ export function TermCoach() {
         </p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
           <button
+            ref={gotItRef}
             type="button"
             autoFocus
             onClick={dismiss}

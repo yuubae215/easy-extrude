@@ -94,6 +94,16 @@ test('each Context ▾ word has its own first time: Undecided ranges lights the 
   expect(contains(canvas, lit), 'the ranges are lit where the 3D view draws them').toBe(true)
   expect(lit.y < panel.y, 'the light is in the 3D view, not on the panel').toBe(true)
   expect(overlaps(card, lit), 'the card does not hide what it explains').toBe(false)
+  // The card says aria-modal: Tab and Shift+Tab stay on its one control, and do
+  // nothing behind it (Tab is otherwise the app's Object ⇄ Edit key).
+  const gotIt = coach.getByRole('button', { name: 'Got it' })
+  const modeBefore = await page.getByText(/^(Object|Edit) Mode$/).first().textContent()
+  await expect(gotIt).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(gotIt).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(gotIt).toBeFocused()
+  await expect(page.getByText(/^(Object|Edit) Mode$/).first()).toHaveText(modeBefore)
   await page.keyboard.press('Escape')
   await expect(coach).toHaveCount(0)
   // Esc closed the card only — the panel it explained is still open.
