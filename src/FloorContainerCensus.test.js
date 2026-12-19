@@ -461,7 +461,9 @@ test('下端に張り付く要素はすべて所有者から offset を引いて
   // TourCard (原則 #26 をコメントで引用しながら left/bottom を literal で書いていた)。
   const population = bottomEdgeOccupants()
   const bodies = new Map(SOURCES.map(s => [s.file, s.body]))
-  const declared = population.filter(f => /\bbottomEdgeOffset\s*\(/.test(bodies.get(f)))
+  // `leftCornerBottom` は同じ所有者 (EdgeOccupancy) の中で bottomEdgeOffset から
+  // 導出される左下の角の積み上げ (Issue #479) — 呼ぶのは所有者を引くことと同じ。
+  const declared = population.filter(f => /\b(?:bottomEdgeOffset|leftCornerBottom)\s*\(/.test(bodies.get(f)))
 
   assertCoversPopulation({
     what:       '下端に張り付く fixed 要素',

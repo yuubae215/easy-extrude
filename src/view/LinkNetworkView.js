@@ -82,7 +82,7 @@
  */
 import { LINK_TYPE_COLORS, NODE_TYPE_COLORS } from '../theme/semantic.js'
 import { COLOR, Z } from '../theme/tokens.js'
-import { leftEdgeOffset, bottomEdgeOffset, BOTTOM_TIER } from './EdgeOccupancy.js'
+import { leftEdgeOffset, leftCornerBottom } from './EdgeOccupancy.js'
 import {
   computeLayout, layoutSignature, treeSegments, arcPath, labelLines,
   PANEL_W, MIN_PANEL_H, LEGEND_H, NODE_R, SLOT_W, LABEL_DY,
@@ -108,8 +108,16 @@ export class LinkNetworkView {
   /**
    * @param {(id: string) => void} onSelectEntity  Called when a node is clicked.
    */
-  constructor(onSelectEntity) {
+  /**
+   * @param {(entityId: string) => void} onSelectEntity
+   * @param {(heightPx: number) => void} [onScreenHeight] told the panel's height
+   *   on screen (0 while not shown) whenever it changes — the corner it shares
+   *   with the tour card stacks on it (`EdgeOccupancy.leftCornerBottom`, #479).
+   */
+  constructor(onSelectEntity, onScreenHeight = null) {
     this._onSelect    = onSelectEntity
+    this._onScreenHeight = onScreenHeight
+    this._screenHeight   = 0
     /** @type {Map<string, import('./LinkNetworkLayout.js').LayoutNode>} laid-out nodes */
     this._nodes       = new Map()
     /** @type {Map<string, object>} resolved cotree edges with lane assignments */
@@ -156,6 +164,12 @@ export class LinkNetworkView {
     this._edgeEls     = new Map()
 
     this._buildDOM()
+    // The height on screen changes with content, collapse, the force-hidden flag
+    // and the viewport — one observer reports all of them (0 while display:none).
+    if (typeof ResizeObserver !== 'undefined') {
+      this._resizeObs = new ResizeObserver(() => this._reportScreenHeight())
+      this._resizeObs.observe(this._panelEl)
+    }
   }
 
   // ── DOM construction ────────────────────────────────────────────────────────
@@ -424,12 +438,22 @@ export class LinkNetworkView {
    * @param {{isMobile: boolean, toolbar: string, floorOpen?: boolean}} occupancy
    */
   setEdgeOffsets({ isMobile, toolbar, floorOpen = false }) {
+    // The lowest occupant of the bottom-left corner: nothing below it to stack on.
     this._panelEl.style.bottom =
-      `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING, floorOpen })}px`
+      `${leftCornerBottom({ occupant: 'link-network', toolbar, floorOpen, heights: {} })}px`
     this._panelEl.style.left   = `${leftEdgeOffset({ isMobile })}px`
   }
 
+  /** Tell the owner the panel's height on screen when it changed (0 = not shown). */
+  _reportScreenHeight() {
+    const h = this._panelEl.style.display === 'none' ? 0 : Math.round(this._panelEl.offsetHeight)
+    if (h === this._screenHeight) return
+    this._screenHeight = h
+    this._onScreenHeight?.(h)
+  }
+
   dispose() {
+    this._resizeObs?.disconnect()
     this._panelEl.remove()
   }
 

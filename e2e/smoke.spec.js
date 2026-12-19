@@ -439,7 +439,8 @@ test('desktop onboarding tour derives its quest from scene facts', async ({ page
   // (ADR-065 Phase 6; the tour never blocks input — it is a corner card).
   await boot(page)
   await expect(page.getByText('Getting started · 1/5')).toBeVisible()
-  await expect(page.getByText('Add a box')).toBeVisible()
+  // The boot scene already holds the Cube, so the quest says "another" (#479).
+  await expect(page.getByText('Add another box')).toBeVisible()
 
   // Completing the quest through the real affordance advances the trail:
   // the added box is auto-selected, so "select" is skipped and "grab" opens.
@@ -1307,23 +1308,24 @@ test('場に入らずに「未検証」と分かる — 0 件ではなく未検�
   const errors = await boot(page)
 
   // ヘッダの集約: 3 つのゼロではなく「未検証」の語。
-  const aggregate = page.getByRole('button', { name: /Unexamined/ })
+  // 語は「まだ検査していない」と読める形 (#479 — Unexamined はエラーに読まれた)。
+  const aggregate = page.getByRole('button', { name: /Not checked yet/ })
   await expect(aggregate).toBeVisible()
 
   // 3D 左上の KPI HUD も同じ判断を持つ。「✓ 全部パス」は**出ていない** —
   // 検査していないことと検査して通ったことは別の事実である。
   // Scoped to the visible ones: ADR-110 made the N panel's Checks slot permanent,
-  // so its own `Unexamined` headline is in the DOM from boot — hidden, because
+  // so its own `Not checked yet` headline is in the DOM from boot — hidden, because
   // the panel itself is (desktop `display:none` until toggled). "First in DOM
   // order" stopped meaning "the HUD" the day a second declared zero appeared.
-  const hud = page.getByText('Unexamined', { exact: true })
+  const hud = page.getByText('Not checked yet', { exact: true })
   await expect(hud.locator('visible=true').first()).toBeVisible()
   await expect(page.getByText('All pass')).toHaveCount(0)
 
   // 0 は宣言され、出口が名指しされている (原則 #11 / #15)。
   // 同じ出口は N パネルの常設 Checks スロットにも在る (ADR-110) が、パネルが
   // 閉じているあいだは hidden なので、可視のものへ絞る。
-  await expect(page.getByText(/Adopt a context document/).locator('visible=true').first()).toBeVisible()
+  await expect(page.getByText('Choose a requirements template').locator('visible=true').first()).toBeVisible()
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })
@@ -1336,7 +1338,7 @@ test('文書を採ると集約は数へ変わり、場を閉じても消えな�
   await loadTemplateIntoNegotiate(page)
 
   // 採ったので「未検証」は消え、3 数が出る。
-  await expect(page.getByRole('button', { name: 'Unexamined — adopt a context document' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Not checked yet/ })).toHaveCount(0)
   const counted = page.getByRole('button', { name: 'Open the floor' })
   await expect(counted).toBeVisible()
   const whileOpen = (await counted.textContent()).trim()
@@ -1675,12 +1677,12 @@ test('画面を占める面は同時に 1 枚 — 起動ホームと New Project
   const homeHeading = page.getByText('Start from a process layout')
   await expect(homeHeading).toBeVisible()
 
-  // 起動ホームを閉じてから Unexamined → New Project (報告 1 行目の経路)。
+  // 起動ホームを閉じてから Not checked yet → New Project (報告 1 行目の経路)。
   // title で引く: ✕ ボタンのアクセシブル名は本文の「✕」なので name では引けない。
   await page.locator('button[title="Close (keep the current scene)"]').click()
   await expect(homeHeading).toHaveCount(0)
 
-  await page.getByRole('button', { name: /^Unexamined/ }).click()
+  await page.getByRole('button', { name: /^Not checked yet/ }).click()
   await expect(page.getByText('New Project')).toBeVisible()
   // **背後に居ない**こと — 2 枚同時が表現不能になったことの目に見える帰結。
   await expect(homeHeading).toHaveCount(0)

@@ -4,7 +4,7 @@ import { enterMotion } from '../../view/ChromeMath.js'
 import { tourStepDescriptor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
-import { BOTTOM_TIER, bottomEdgeOffset, leftEdgeOffset } from '../../view/EdgeOccupancy.js'
+import { leftCornerBottom, leftEdgeOffset } from '../../view/EdgeOccupancy.js'
 import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
@@ -30,6 +30,8 @@ import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimiti
  */
 export function TourCard() {
   const tour          = useUIStore(s => s.tour)
+  const tourFacts     = useUIStore(s => s.tourFacts)
+  const linkNetworkH  = useUIStore(s => s.linkNetworkHeight)
   const contextActive = useUIStore(s => s.context.active)
   const demoActive    = useUIStore(s => s.demo.active)
   // Both "is a full-screen starting point up?" questions read the ONE stage
@@ -44,7 +46,7 @@ export function TourCard() {
   const toolbar       = useToolbarPresence()
 
   if (!tourVisible(tour, { contextActive, demoActive, galleryOpen, homeOpen, narrow })) return null
-  const step = tourStepDescriptor(tour)
+  const step = tourStepDescriptor(tour, tourFacts)
   const done = tour.status === 'done'
   if (!step && !done) return null
 
@@ -56,7 +58,9 @@ export function TourCard() {
       style={{
         position: 'fixed',
         left: leftEdgeOffset({ isMobile: false }),   // desktop-only card (ADR-065 Phase 6)
-        bottom: bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING }),
+        // Shares the bottom-left corner with the LINK NETWORK panel and sits on
+        // top of it when it is shown (Issue #479 — they used to overlap).
+        bottom: leftCornerBottom({ occupant: 'tour-card', toolbar, heights: { 'link-network': linkNetworkH } }),
         width: 248,
         zIndex: Z.overlay,
         background: COLOR.surface,
@@ -103,9 +107,12 @@ export function TourCard() {
           <div style={{ marginTop: 6, fontWeight: 'bold', fontSize: 13 }}>
             {step.title}
           </div>
+          {/* The step's own instruction, or — when the scene as it is now makes
+              that impossible — the detour to it (Issue #482 / #479 / #498).
+              Progress does not move back; only the words follow the scene. */}
           <div style={{ marginTop: 4, lineHeight: 1.5, color: '#c9c9c9' }}>
-            {step.text}
-            {step.keys.map(k => <Kbd key={k}>{k}</Kbd>)}
+            {(step.detour ?? step).text}
+            {(step.detour ?? step).keys.map(k => <Kbd key={k}>{k}</Kbd>)}
           </div>
           <div style={{ marginTop: 8, display: 'flex', gap: 4 }}>
             {Array.from({ length: step.total }, (_, i) => (

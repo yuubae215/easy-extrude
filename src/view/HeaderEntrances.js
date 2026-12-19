@@ -449,7 +449,7 @@ const MENU_TRIGGER_BY_VERB = Object.freeze({
   [HEADER_VERB.START]:      Object.freeze({ label: 'Start',   icon: 'layouts', title: 'Start something — layout / context template, tutorial, tour, guided intake' }),
   [HEADER_VERB.EXPORT]:     Object.freeze({ label: 'Export',  icon: 'export',  title: 'Take it out — scene JSON, server, context document' }),
   [HEADER_VERB.IMPORT]:     Object.freeze({ label: 'Import',  icon: 'import',  title: 'Bring it in — scene JSON, server, context document' }),
-  [HEADER_VERB.OPEN_FLOOR]: Object.freeze({ label: 'Context', icon: 'demo',    title: 'Context-first — requirements / conflicts / negotiation' }),
+  [HEADER_VERB.OPEN_FLOOR]: Object.freeze({ label: 'Context', icon: 'demo',    title: 'Requirements — what the cell must satisfy, where they conflict, and the negotiation; the 3D layout is checked against them' }),
 })
 
 /** 動詞ごとの引数の**出所** (正準表を指すだけ — 中身を写さない)。 */

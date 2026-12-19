@@ -109,6 +109,11 @@ export function HomeScreen() {
             <div style={{ fontSize: '18px', fontWeight: 'bold', color: COLOR.textPrimary, letterSpacing: '0.01em' }}>
               easy-extrude
             </div>
+            {/* What the tool is for, before how to start (#479): the README opens
+                with the same sentence, so the two cannot tell different stories. */}
+            <div style={{ marginTop: '6px', fontSize: '13px', color: COLOR.textPrimary, lineHeight: 1.45 }}>
+              Lay out a robot work cell in 3D, write down what it must satisfy, and check the layout against it.
+            </div>
             <div style={{ marginTop: '4px', fontSize: '12px', color: COLOR.textSecondary }}>
               Start from a process layout — pick the closest setup, then adjust
             </div>

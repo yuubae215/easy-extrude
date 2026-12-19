@@ -184,6 +184,16 @@ export const useUIStore = create((set, get) => ({
   // The done/dismissed flag persists to localStorage as a display SETTING
   // (Widening 3); the progression itself persists nowhere.
   tour: null,
+  // The scene facts the open quest is worded against (TourMath.TourFacts) — a
+  // display copy, written by the same sole writer in the same call as `tour`,
+  // so the card's detour ("press Tab to go back to Object Mode first") follows
+  // the scene without a second reader of the scene (Issue #482 / #479 / #498).
+  // null until the controller has written one.
+  tourFacts: null,
+  // The LINK NETWORK panel's height on screen (px; 0 while it is not shown) — the
+  // bottom-left corner stacks the tour card on it (EdgeOccupancy.leftCornerBottom,
+  // Issue #479). A display copy: sole writer AppController, told by the panel.
+  linkNetworkHeight: 0,
 
   // ── The STAGE claim — who owns the whole screen (ADR-113) ─────────────────
   // ONE slot, so "two full-screen starting points at once" is unrepresentable:
@@ -549,6 +559,8 @@ export const useUIStore = create((set, get) => ({
     // ADR-065 Phase 6 — tour FSM state, replaced wholesale (sole writer
     // AppController; transitions computed by the pure TourMath functions).
     setTour: (tour) => set({ tour }),
+    setTourFacts: (tourFacts) => set({ tourFacts }),
+    setLinkNetworkHeight: (linkNetworkHeight) => set({ linkNetworkHeight }),
 
     // ADR-113 — the stage claim. ONE entry point for taking the screen and one
     // for giving it back (原則 #1). `releaseStage` names WHICH claim is letting
