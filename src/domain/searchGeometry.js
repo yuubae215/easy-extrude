@@ -182,13 +182,17 @@ export const DECLARATION_KEYS = Object.freeze(['graspFeature', 'mass', 'centerOf
  * |----------|--------|----------|--------------|-------------------------------|
  * | yes      | yes    | scene    | document     | the normal case once loaded   |
  * | yes      | no     | scene    | none         | a hand-built scene — now legal|
+ * | empty    | any    | scene (0)| none         | the user emptied the scene    |
+ * |          |        |          |              | (ADR-189) — dsl null; never   |
+ * |          |        |          |              | the document's bodies         |
  * | no       | yes    | document | document     | no serializable scene (test   |
  * |          |        |          |              | lane / headless) — declared,  |
  * |          |        |          |              | not a silent fallback         |
  * | no       | no     | none     | none         | dsl null; the caller guides   |
  *
- * The third row is why this returns the source rather than just the DSL: a rule
- * that quietly degrades is indistinguishable from one that never ran.
+ * The "no scene" row is why this returns the source rather than just the DSL: a
+ * rule that quietly degrades is indistinguishable from one that never ran. It is
+ * for a missing scene only (test lane / headless) — an EMPTY scene stops there.
  *
  * @param {{ sceneDsl?: object|null, docDsl?: object|null,
  *           warnings?: {id:string,type:string,reason:string}[] }} inputs
@@ -197,6 +201,16 @@ export const DECLARATION_KEYS = Object.freeze(['graspFeature', 'mass', 'centerOf
 export function resolveSearchLayout({ sceneDsl = null, docDsl = null, warnings = [] } = {}) {
   const sceneOk = isRenderable(sceneDsl)
   const docOk   = isRenderable(docDsl)
+
+  // "No scene" and "a scene with nothing in it" are different states (原則 #31).
+  // An empty scene is a legal state since ADR-189: the user deleted everything,
+  // so there is nothing on the screen to search. Falling to the document here
+  // would solve on bodies that are not on the screen — the opposite of ADR-132
+  // D1. The geometry source is the scene (it was consulted and is empty); the
+  // warnings stay, so a scene of only inexpressible bodies can say so.
+  if (!sceneOk && sceneDsl != null && Array.isArray(sceneDsl.entities)) {
+    return { dsl: null, geometrySource: SOURCE.SCENE, declarationSource: SOURCE.NONE, warnings: warnings ?? [] }
+  }
 
   if (!sceneOk && !docOk) {
     return { dsl: null, geometrySource: SOURCE.NONE, declarationSource: SOURCE.NONE, warnings: [] }

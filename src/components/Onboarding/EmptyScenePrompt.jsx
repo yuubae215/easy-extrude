@@ -87,7 +87,7 @@ export function EmptyScenePrompt() {
         </div>
         {fine && (
           <p style={{ margin: '8px 0 0', fontSize: 11, color: COLOR.textSecondary }}>
-            Shift+A lists everything you can add — robots, conveyors, cameras.
+            Shift+A lists everything you can add.
           </p>
         )}
       </section>

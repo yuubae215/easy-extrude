@@ -1306,10 +1306,7 @@ export class GraspController {
   _openGraspPanel() {
     const layout = this._layoutMeta()
     if (!layout) {
-      this._ctrl._uiView.showToast(
-        'Nothing to search — the scene is empty. Add a solid (Shift+A) or load a project first.',
-        { type: 'warn' },
-      )
+      this._ctrl._uiView.showToast(this._nothingToSearchMessage(this._searchLayout()), { type: 'warn' })
       return
     }
 
@@ -1363,7 +1360,7 @@ export class GraspController {
     const dsl = resolved.dsl
     if (!dsl) {
       ui.contextSetGrasp({ status: 'no-layout' })
-      ctrl._uiView.showToast('Nothing to search — the scene is empty. Add a solid (Shift+A) first.', { type: 'warn' })
+      ctrl._uiView.showToast(this._nothingToSearchMessage(resolved), { type: 'warn' })
       return
     }
     const layout = {
@@ -2275,6 +2272,23 @@ export class GraspController {
     // panel can find its row without re-deriving refs (ADR-164 D1). Absent when
     // the geometry came from the document instead of the scene.
     return { ...layout, refOf: layout.geometrySource === SOURCE.SCENE ? (refOf ?? null) : null }
+  }
+
+  /**
+   * Why there is nothing to search, from the same resolution that found nothing.
+   * A scene whose only bodies the search cannot read (imported meshes …) is not
+   * "empty" to the user, who can see them — so it is said differently (原則 #11).
+   * An emptied scene never falls back to the document's bodies (ADR-189).
+   *
+   * @param {import('../domain/searchGeometry.js').SearchLayout} resolved
+   * @returns {string}
+   */
+  _nothingToSearchMessage(resolved) {
+    const unreadable = resolved?.warnings?.length ?? 0
+    if (unreadable > 0) {
+      return `Nothing to search — the grasp search cannot read the ${unreadable === 1 ? 'object' : `${unreadable} objects`} on the screen. Add a solid (Shift+A).`
+    }
+    return 'Nothing to search — the scene is empty. Add a solid (Shift+A) or load a project first.'
   }
 
   /** The Layout DSL this search is built from, or null when nothing is renderable. */

@@ -128,6 +128,26 @@ artifacts
                     artifacts
                     - "e2e/empty-scene.spec.js"
 
+                goal D5Decision
+                uuid 2f218e7f-3f1e-4d39-97c6-d9d9ebbb4d1c
+                summary "掴みの探索は、物が 0 個のシーンを「シーンが無い」と分け、文書の物へ倒れずに止まる"
+                labels decision-D5
+
+                    context D5Form
+                    uuid dd692849-0f6e-4b52-8c72-0d22234dab08
+                    summary "一般形: 空の集合と値の欠如を別の状態として扱う (原則 #31 — 0 は状態)"
+
+                    justification D5Rejected
+                    uuid 4feaedf7-5ba2-4055-bc4d-9147e5fef852
+                    summary "却下: 文書へ倒れる行のまま、ヘッダーの source で知らせる — 消したはずの物を掴みに行く答えが出る (ADR-132 D1 の逆)"
+
+                    solution D5Evidence
+                    uuid dfd0fcdf-296b-4328-b743-37a239a79423
+                    summary "空のシーン + 文書で dsl が null・源がシーンになることを searchGeometry.test.js が、パネルを開かずリクエストも組まないことを GraspController.test.js が問う (修正を外すと 4 件落ちる)"
+                    artifacts
+                    - "src/domain/searchGeometry.test.js"
+                    - "src/controller/GraspController.test.js"
+
         goal TheTradeoffsAreNamed
         uuid 4e05d0da-7261-4b53-a8e1-c75bb2e7bcb5
         summary "折り合いが名指しされている"

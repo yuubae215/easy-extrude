@@ -524,6 +524,32 @@ test('no BFF (and connectBff cannot reach one) → error{stage:bff}', async () =
   assert.equal(grasp().stage, 'bff')
 })
 
+test('空のシーン + 開いている要件ファイル → 探索しない。文書の物を相手にしない (ADR-189)', async () => {
+  const empty = { version: 'layout/1.0', entities: [] }
+  const rec = recordingBff()
+  const { gc, ctrl, store, grasp } = setup({ bff: rec.bff, sceneDsl: empty, layoutDsl: LAYOUT })
+
+  gc.openGrasp()
+  assert.equal(grasp(), null, '空のシーンで探索の状態を作らない')
+  assert.equal(store.getState().nPanelVisible, false, '空のシーンでパネルを開かない')
+  assert.match(ctrl._uiView.toasts.at(-1).msg, /the scene is empty/)
+
+  await gc.runGraspSearch({})
+  assert.equal(grasp().status, 'no-layout')
+  assert.equal(rec.sent, null, '文書の物でリクエストを組まない')
+})
+
+test('読めない物だけのシーン → 「空」とは言わず、読めない物があると言う', () => {
+  const { gc, ctrl } = setup({
+    sceneDsl: { version: 'layout/1.0', entities: [] },
+    sceneWarnings: [{ id: 'm1', type: 'ImportedMesh', reason: 'not expressible' }],
+  })
+  gc.openGrasp()
+  const msg = ctrl._uiView.toasts.at(-1).msg
+  assert.doesNotMatch(msg, /empty/)
+  assert.match(msg, /cannot read the object on the screen/)
+})
+
 test('no renderable layout → no-layout state, never compiling', async () => {
   const { gc, grasp } = setup({ bff: okBff, layoutDsl: null })
   await gc.runGraspSearch({})

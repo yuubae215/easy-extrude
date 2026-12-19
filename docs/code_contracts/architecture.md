@@ -1282,3 +1282,11 @@ When the active object is deleted, the next active object is chosen **outside th
 
 **Asked at:** `e2e/empty-scene.spec.js` ("an emptied scene stays sound") — removing the descendants from `leaving` fails it (selection count 1).
 
+
+## An Empty Scene Is Not a Missing Scene (ADR-189 D5)
+
+A function that takes the live scene must tell **"no scene"** (`null` — the scene could not be serialized: test lane / headless) apart from **"a scene with nothing in it"** (`entities: []` — the user emptied it, legal since ADR-189). A fallback written for the first must not fire on the second.
+
+**Bug history (2026-12, PR #512 review):** `resolveSearchLayout` treated both as "not renderable" and fell to the loaded document as the geometry. With the scene emptied and a requirements file open, the grasp search solved on the document's bodies — bodies that were not on the screen (the opposite of ADR-132 D1) — and "Nothing to search — the scene is empty" never showed. The fallback row predates ADR-189, when an empty browser scene could not happen.
+
+**Asked at:** `src/domain/searchGeometry.test.js` and `src/controller/GraspController.test.js` (the ADR-189 cases) — reverting the split fails 4 tests.

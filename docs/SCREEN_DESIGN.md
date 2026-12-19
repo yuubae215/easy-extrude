@@ -1179,7 +1179,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 見出し | The scene is empty |
 | 本文 | アプリの目的の 1 文 (`APP_PURPOSE`) + "Start with one of these:" |
 | 一手 | Add a box (`outlinerOnAdd`) · Start from a layout template (`onOpenHome`) · Take the quest tour (`onTourRestart` — ツアーが動いている間と、ツアーのカードを描かない狭い画面では出さない) |
-| 補足 (マウスのとき) | Shift+A lists everything you can add — robots, conveyors, cameras. |
+| 補足 (マウスのとき) | Shift+A lists everything you can add. (例は書かない — 種類の一覧は追加メニューが持つ) |
 
 物が 1 つでも置かれる、または何かが開くと消える。入場は `enterMotion` (Affordance — ツアーカードと同じ)。
 
