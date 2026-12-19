@@ -1,6 +1,8 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { TEMPLATE_CATALOG } from '../../context/TemplateCatalog.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
+import { COLOR } from '../../theme/tokens.js'
+import { UNEXAMINED_GLYPH } from '../../view/DiscoveryLegend.js'
 
 /**
  * TemplateGallery — starter-template picker modal (ADR-051 Phase 2, Entry B).
@@ -117,6 +119,12 @@ export function TemplateGallery() {
           >
             ✕
           </button>
+        </div>
+        {/* What the header's ◌ means, printed — the counter button opens this
+            gallery while nothing is checked, and a phone cannot hover it (#481). */}
+        <div data-unexamined-legend style={{ padding: '6px 18px', borderBottom: CARD_BORDER, fontSize: '11px', color: COLOR.textSecondary }}>
+          <span aria-hidden="true" style={{ color: COLOR.textPrimary, marginRight: '4px' }}>{UNEXAMINED_GLYPH}</span>
+          in the header means not checked yet — checks start once a template with requirements is open.
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px' }}>

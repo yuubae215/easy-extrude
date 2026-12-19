@@ -16,6 +16,7 @@ import { settlementLine } from '../../view/SettlementLine.js'
 import { COLOR } from '../../theme/tokens.js'
 import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { glossary, TERM } from '../../view/Glossary.js'
+import { CounterLegend } from './CounterLegend.jsx'
 
 /**
  * ContextLayer — the floor: where claims are settled, and where the record of
@@ -155,6 +156,10 @@ export function ContextLayer() {
           ✕
         </button>
       </div>
+      {/* The header counters' legend, printed: a phone cannot hover the
+          counters, and tapping them opens this panel (#481). Static — the
+          floor still does not count (ADR-105). */}
+      <CounterLegend />
 
       {tabs.length > 1 && (
         <div style={{ display: 'flex', borderBottom: '1px solid #3a3a3a' }}>
