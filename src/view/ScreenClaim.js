@@ -97,7 +97,7 @@ export const SCREEN_CLAIM = Object.freeze({
   CONTEXT_TEMPLATE_GALLERY: 'context-template-gallery',
   /** 初回ジェスチャヒント (touch のみ、4 秒で自動退場)。 */
   GESTURE_HINT:             'gesture-hint',
-  /** 初出の語の図つき説明 (語ごとに 1 度だけ — ADR-188)。 */
+  /** 初出の語の説明 — 実画面の該当箇所を照らす (語ごとに 1 度だけ — ADR-188)。 */
   TERM_COACH:               'term-coach',
   /** rename / confirm / import ダイアログ (`uiStore.modal` の union)。 */
   DIALOG:                   'dialog',

@@ -118,6 +118,7 @@ import phase2Context from '../../examples/cell_phase2_context.json' with { type:
 import roboticsContext from '../../examples/cell_robotics_context.json' with { type: 'json' }
 import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
+import { screenRectOfNdc } from '../view/TermCoach.js'
 
 /**
  * Bundled example docs the template gallery (ADR-051 Phase 2) can seed from,
@@ -273,8 +274,27 @@ export class ContextController {
     // deriving the reason separately is how a flag and its explanation drift).
     registerCallback('onAgendaGuards',           (row)        => this.guardsFor(row))
     registerCallback('onContextExit',            ()           => this.exit())
+    // A read, not a command: where the open mode's ranges are on screen now, for
+    // the first-time coach's light (ADR-188). Asked each frame, so it follows the camera.
+    registerCallback('onCoachRegionsRect',       ()           => this.regionsScreenRect())
     registerCallback('onImportCtxJson',          ()           => this.importContextFile())
     registerCallback('onExportCtxJson',          ()           => this.exportContextFile())
+  }
+
+  /**
+   * The open mode's ranges on screen — author: the editable ranges, ghost: the
+   * persona ranges — as one rectangle clipped to the canvas, or null (none, or
+   * none in view). Read by the first-time coach (ADR-188).
+   * @returns {{left:number, top:number, width:number, height:number}|null}
+   */
+  regionsScreenRect() {
+    const views = this._mode === 'author' ? this._authorWidgets.map(w => w.widget)
+      : this._mode === 'ghost' ? this._regionGhosts : []
+    const cam = this._ctrl._sceneView?.activeCamera
+    const rdr = this._ctrl._sceneView?.renderer
+    if (views.length === 0 || !cam || !rdr) return null
+    const ndc = views.flatMap(v => v.worldCorners()).map(p => p.project(cam))
+    return screenRectOfNdc(ndc, rdr.domElement.getBoundingClientRect())
   }
 
   /** True while any context overlay is active. */

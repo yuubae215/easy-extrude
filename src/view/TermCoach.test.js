@@ -1,11 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  FLOOR_MODE, COACH_BY_FLOOR_MODE, COACH_FIGURE, coachTermFor, coachCard,
-  parseSeen, serializeSeen, coachToShow,
+  FLOOR_MODE, COACH_BY_FLOOR_MODE, COACH_TARGET, SPOTLIGHT, coachTermFor, coachCard,
+  parseSeen, serializeSeen, coachToShow, screenRectOfNdc, placeCoachCard,
 } from './TermCoach.js'
 import { GLOSSARY, TERM } from './Glossary.js'
-import { FIGURE } from '../components/Onboarding/TermFigures.js'
 
 test('every floor mode declares its coached word (or null) — no mode is undecided (#31)', () => {
   assert.deepEqual(Object.keys(COACH_BY_FLOOR_MODE).sort(), Object.values(FLOOR_MODE).sort())
@@ -20,18 +19,18 @@ test('the coached word is the open feature\'s; a closed floor coaches nothing', 
   assert.equal(coachTermFor({ active: true, mode: null }), null)
 })
 
-test('every coached word has a glossary row, a figure, and the figure has markup', () => {
+test('every coached word has a glossary row and lights up a declared target', () => {
   for (const term of Object.values(COACH_BY_FLOOR_MODE).filter(Boolean)) {
     assert.ok(GLOSSARY[term], `${term} is not in the glossary`)
     const card = coachCard(term)
     assert.equal(card.label, GLOSSARY[term].label, 'the card\'s words are the glossary\'s')
     assert.equal(card.explain, GLOSSARY[term].explain)
-    assert.ok(FIGURE[card.figure], `figure "${card.figure}" has no markup`)
+    assert.ok(Object.values(SPOTLIGHT).includes(card.target), `${term} lights up "${card.target}"`)
   }
-  assert.deepEqual(Object.keys(COACH_FIGURE).sort(),
+  assert.deepEqual(Object.keys(COACH_TARGET).sort(),
     [...new Set(Object.values(COACH_BY_FLOOR_MODE).filter(Boolean))].sort(),
-    'a figure for a word nothing coaches is dead; a coached word without one throws')
-  assert.throws(() => coachCard(TERM.TCP), /has no figure/)
+    'a target for a word nothing coaches is dead; a coached word without one throws')
+  assert.throws(() => coachCard(TERM.TCP), /lights up nothing/)
 })
 
 test('seen words round-trip; unreadable storage is an empty set, never a throw', () => {
@@ -49,4 +48,35 @@ test('the COACH slot holds one at a time: the gesture hint first, the word waits
   assert.deepEqual(coachToShow({ term, seen: new Set(), gestureHintVisible: false }), { kind: 'term', term })
   assert.equal(coachToShow({ term, seen: new Set([term]), gestureHintVisible: false }), null)
   assert.equal(coachToShow({ term: null, seen: new Set(), gestureHintVisible: false }), null)
+})
+
+test('the lit rectangle is the projected points\' bounds, clipped to the canvas; nothing in front → null', () => {
+  const canvas = { left: 0, top: 0, width: 200, height: 100 }
+  // NDC (-1,-1)…(0,1) → x 0…100, y 100…0
+  assert.deepEqual(screenRectOfNdc([{ x: -1, y: -1, z: 0.5 }, { x: 0, y: 1, z: 0.5 }], canvas),
+    { left: 0, top: 0, width: 100, height: 100 })
+  // Half off the right edge: clipped.
+  assert.deepEqual(screenRectOfNdc([{ x: 0.5, y: 0, z: 0 }, { x: 2, y: 0.5, z: 0 }], canvas),
+    { left: 150, top: 25, width: 50, height: 25 })
+  assert.equal(screenRectOfNdc([{ x: 0, y: 0, z: 1.5 }], canvas), null, 'behind the camera')
+  assert.equal(screenRectOfNdc([{ x: 3, y: 0, z: 0 }, { x: 4, y: 1, z: 0 }], canvas), null, 'off screen')
+  assert.equal(screenRectOfNdc([], canvas), null)
+})
+
+test('the card goes beside the light on the side with room, inside the viewport', () => {
+  const vp = { width: 400, height: 800 }
+  const card = { width: 300, height: 200 }
+  // A bottom strip (the panel): the card sits above it.
+  const above = placeCoachCard({ left: 0, top: 600, width: 400, height: 200 }, vp, card)
+  assert.equal(above.top, 600 - 12 - 200)
+  assert.equal(above.left, 50)
+  // Something near the top: the card sits below it.
+  const below = placeCoachCard({ left: 100, top: 20, width: 100, height: 100 }, vp, card)
+  assert.equal(below.top, 132)
+  assert.ok(below.left >= 12 && below.left + card.width <= vp.width - 12)
+  // Nothing lit: centred.
+  assert.deepEqual(placeCoachCard(null, vp, card), { left: 50, top: 300 })
+  // No side has room: centred, still inside.
+  const full = placeCoachCard({ left: 0, top: 0, width: 400, height: 800 }, vp, card)
+  assert.deepEqual(full, { left: 50, top: 300 })
 })

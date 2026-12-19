@@ -124,6 +124,12 @@ export class RegionGhostView {
     this._rebuild()
   }
 
+  /** Every persona range's 4 corners (world) — what a first-time coach lights up (ADR-188). */
+  worldCorners() {
+    return this._ghost.regions.flatMap(({ region: { x: [x0, x1], y: [y0, y1] } }) =>
+      [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, y, Z_FILL_BASE)))
+  }
+
   _buildIntersection(ghost) {
     const { intersection: x } = ghost
     if (!x.empty) {

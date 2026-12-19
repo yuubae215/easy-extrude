@@ -108,6 +108,12 @@ export class RegionAuthoringWidget {
 
   getRegion() { return { x: [...this._region.x], y: [...this._region.y] } }
 
+  /** The range's 4 corners at handle height (world) — what a first-time coach lights up (ADR-188). */
+  worldCorners() {
+    const [x0, x1] = this._region.x, [y0, y1] = this._region.y
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => new THREE.Vector3(x, y, Z_HANDLE))
+  }
+
   setRegion(region) {
     this._region = { x: [...region.x], y: [...region.y] }
     this._rebuild()

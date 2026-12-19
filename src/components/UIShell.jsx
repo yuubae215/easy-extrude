@@ -56,7 +56,7 @@ import { isNarrowViewport } from '../view/Viewport.js'
  * 16. ImportProgress: file import progress bar
  * 17. Outliner: scene collection left sidebar
  * 18. Onboarding: mobile first-visit gesture hint overlay
- *     TermCoach: a new word explained once with a figure (COACH tier, after the hint — ADR-188)
+ *     TermCoach: a new word explained once, its real thing lit up (COACH tier, after the hint — ADR-188)
  * 19. TourCard: desktop onboarding tour quest card (ADR-065 Phase 6)
  * 20. DocIntakeLayer: document intake (Wizard / Intake) — the provisional address
  *     of the two input panels that left the floor (ADR-106 D3)

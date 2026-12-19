@@ -2,7 +2,7 @@ GOALS adr188_a_new_word_is_shown_once_with_a_figure
 
 goal ANewWordIsShownOnceWithAFigure
 uuid 68a2a3ec-247a-41d8-add3-5c84750e42d9
-summary "ADR-188 は p_reach を上げる: Context ▾ の機能を初めて開いた人が語の意味を図と 1 行で一度だけ見て、見直しはパネル見出しの ⓘ で引ける"
+summary "ADR-188 は p_reach を上げる: Context ▾ の機能を初めて開いた人が、語の指す実物を照らした画面と 1 行で一度だけ見て、見直しは ⓘ で引ける"
 state ToBeDeveloped
 labels schema-adr, adr-188, term-p-reach, change-first-view
 artifacts
@@ -18,7 +18,7 @@ artifacts
 
         goal ReachedTheAnswerCheaply
         uuid 29c0730f-6e08-43e1-8d46-e653bc170b41
-        summary "結論まで安く速く着く: 純粋関数 1 つと図 3 枚とカード 1 枚で、対訳 (Glossary.js) と画面の段 (ADR-113) を作り直さない"
+        summary "結論まで安く速く着く: 純粋関数 1 つと照らすカード 1 枚と各ビューの角の読み出しで、対訳 (Glossary.js) と画面の段 (ADR-113) を作り直さない"
         labels pillar-probe
 
             strategy ByStage
@@ -27,16 +27,16 @@ artifacts
 
                 goal StageOne
                 uuid 2fd6236f-1e9b-44df-a552-0c137b998c66
-                summary "1 段で、テンプレートを開くと要件パネルの図つきカードが出て、閉じれば再読み込みしても出ず、Undecided ranges は Esc で閉じてもパネルが開いたままと分かる"
+                summary "1 段で、テンプレートを開くと要件パネルが照らされて隣にカードが出て、閉じれば再読み込みしても出ず、Undecided ranges は Esc で閉じてもパネルが開いたままと分かる"
                 labels stage-1
 
                     context CostStageOne
                     uuid 13685b93-8a68-4dc8-8518-bd482e147795
-                    summary "工数: 見積 1 commit (純粋関数・図・カード・段の宣言・e2e・ADR・木・台帳) / 実績 2026-12-19 の 1 commit"
+                    summary "工数: 見積 1 commit (純粋関数・図・カード・段の宣言・e2e・ADR・木・台帳) / 実績 2026-12-19 の 2 commit (描いた図の初版 → PR #511 で実画面の照らしに改訂)"
 
                     solution EvidenceStageOne
                     uuid 95185411-6bac-4bdb-b3e8-1a134999256b
-                    summary "node --test TermCoach.test.js (5 件) と ScreenClaimCensus.test.js を含む全体が緑。e2e term-coach の 2 本が緑で、変更を外すと 2 本とも赤"
+                    summary "node --test TermCoach.test.js (7 件) と ScreenClaimCensus.test.js を含む全体が緑。e2e term-coach の 2 本 (光がパネル / 3D の範囲を覆い、カードが重ならない) が緑"
                     artifacts
                     - "src/view/TermCoach.test.js"
                     - "e2e/term-coach.spec.js"
@@ -71,20 +71,20 @@ artifacts
 
                 goal D2Decision
                 uuid 641e69b1-db53-4dd0-a65c-4026273c6e8c
-                summary "図は語ごとに 1 枚の SVG で、色はトークンから。強調は revealTone で accent を使わない"
+                summary "実画面の実物を照らす: パネルは要素から、範囲は毎フレームの投影から。カードは光の隣。枠は revealTone"
                 labels decision-D2
 
                     context D2Form
                     uuid 6c4eb49c-f432-47da-8266-e2de790beb31
-                    summary "一般形: デザイントークンから描く図 (色の正本は theme/tokens 1 つ)"
+                    summary "一般形: コーチマークのスポットライト (実物を指す — 対象の位置はレイアウトとカメラから毎回読む)"
 
                     justification D2Rejected
                     uuid ccb4a435-8c5d-4a5d-95f0-58c651c46dd3
-                    summary "却下: 画像ファイルを置く — 色がトークンから外れ、テーマとコントラストの検査が届かない"
+                    summary "却下: 描いた図 (初版) — 実物と見た目が違う。撮った画像 — 画面が変わるたびに古くなり、スマホとデスクトップの配置の違いに 1 枚では合わない"
 
                     solution D2Evidence
                     uuid deaf2b79-57bc-49a0-8247-865ddaafbdf4
-                    summary "語ごとに図とその markup が在ることを TermCoach.test.js が、accent の使い手と hex の数を tokens.test.js が、図の文字を e2e term-coach が問う"
+                    summary "投影の矩形 (切り取り・カメラの後ろ) とカードの置き場所を TermCoach.test.js が、光がパネル / 3D の範囲を覆いカードが重ならないことを e2e term-coach が問う"
                     artifacts
                     - "src/view/TermCoach.test.js"
                     - "e2e/term-coach.spec.js"
@@ -131,7 +131,7 @@ artifacts
 
                 goal D5Decision
                 uuid dff8578d-50e3-4608-9a48-839080e7917d
-                summary "閉じるまで残る暗いカードで、見たことは端末に覚え、二度目は出ない"
+                summary "閉じるまで残り、照らした実物はその間押せない。見たことは端末に覚え、二度目は出ない"
                 labels decision-D5
 
                     context D5Form
@@ -198,7 +198,7 @@ artifacts
 
                 goal SeenIsPerDevice
                 uuid 35a7b636-57ec-46b0-a474-5fa2f90cbcf2
-                summary "見たことは端末・ブラウザごとで、別の端末ではもう一度出る。説明は Context ▾ の 3 語だけで、図は静止画"
+                summary "見たことは端末・ブラウザごとで、別の端末ではもう一度出る。説明は 3 語だけで、範囲が画面外なら照らす物が無い"
                 labels owner-decision
 
                     context SeenIsPerDeviceAskAgain

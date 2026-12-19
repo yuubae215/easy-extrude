@@ -18,7 +18,7 @@ import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { glossary, TERM } from '../../view/Glossary.js'
 import { CounterLegend } from './CounterLegend.jsx'
 import { TermHint } from '../Chrome/TermHint.jsx'
-import { coachTermFor } from '../../view/TermCoach.js'
+import { coachTermFor, SPOTLIGHT } from '../../view/TermCoach.js'
 
 /**
  * ContextLayer — the floor: where claims are settled, and where the record of
@@ -110,7 +110,8 @@ export function ContextLayer() {
     : []
 
   return (
-    <div style={{
+    // `data-coach-target` — what the first-time coach lights up for this panel's word (ADR-188).
+    <div data-coach-target={SPOTLIGHT.PANEL} style={{
       position:   'fixed',
       // 下部の展開パネル (ADR-106 D1)。3D を覆わず、常設しない。
       // 下端の占有量は EdgeOccupancy ただ 1 箇所が計算する (原則 #26 / D6) —

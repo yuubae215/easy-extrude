@@ -211,7 +211,7 @@ labels meta-goal, term-profit
 
                                     solution Adr188Tree
                                     uuid 5d1f3e2a-7b94-4c06-a8e1-2f6b9d0c4a71
-                                    summary "ADR-188 の論証木 (top goal ANewWordIsShownOnceWithAFigure) を吊る。Context ▾ の機能を初めて開いた人が語を図と 1 行で一度だけ見て、見直しはパネル見出しの ⓘ で引ける。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    summary "ADR-188 の論証木 (top goal ANewWordIsShownOnceWithAFigure) を吊る。Context ▾ の機能を初めて開いた人が、語の指す実物 (パネル / 3D の範囲) を照らした画面と 1 行で一度だけ見て、見直しはパネル見出しの ⓘ で引ける。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
                                     artifacts
                                     - "docs/gsn/adr-188-a-new-word-is-shown-once-with-a-figure.gsn"
 
