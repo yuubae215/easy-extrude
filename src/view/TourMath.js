@@ -48,6 +48,9 @@ export const TOUR_SELECTION = Object.freeze({
  * @property {string|null} lastLabel committed label of the most recent
  *                                   CommandStack landing (null before any)
  * @property {string|null} lastPhase 'push'|'undo'|'redo' of that landing
+ * @property {string} lastAdded      what that landing ADDED, as a `TOUR_SELECTION`
+ *                                   value (`none` unless it was a push of an
+ *                                   add command; `box` = a Solid, by type)
  */
 
 /**
@@ -56,8 +59,12 @@ export const TOUR_SELECTION = Object.freeze({
  * member of the union at the store level.
  */
 
-/** A box-adding command landed (AddSolid / AddProfile: `Add "<name>"`). */
-const isAddLanding = (f) => f.lastPhase === 'push' && /^Add "/.test(f.lastLabel ?? '')
+/**
+ * The user's own add of a BOX just landed. Decided by type in the controller
+ * (`command.addedEntity instanceof Solid`), not by the label: annotations and
+ * sketches land as `Add "…"` too (PR #507 review — PHILOSOPHY #2).
+ */
+const isBoxAdded = (f) => f.lastAdded === TOUR_SELECTION.BOX
 
 /**
  * The ordered quest trail (desktop core-modeling loop, S-01…S-06).
@@ -86,7 +93,7 @@ export const TOUR_STEPS = Object.freeze([
     needsBox: false,
     // The user's own add, not the count: a loaded layout brings boxes without
     // anyone having used “+ Add”, and the boot Cube is one nobody added.
-    done:     isAddLanding,
+    done:     isBoxAdded,
   }),
   Object.freeze({
     id:       'select',
@@ -140,6 +147,7 @@ function isTourFacts(f) {
   return !!f && typeof f === 'object' &&
     Number.isFinite(f.solidCount) && f.solidCount >= 0 &&
     SELECTIONS.has(f.selection) &&
+    SELECTIONS.has(f.lastAdded) &&
     typeof f.mode === 'string' && f.mode.length > 0 &&
     (f.lastLabel === null || typeof f.lastLabel === 'string') &&
     (f.lastPhase === null || f.lastPhase === 'push' ||

@@ -14,7 +14,7 @@ export class CommandStack {
     this._undo = []
     /** @type {Array<{label: string, execute(): void, undo(): void}>} */
     this._redo = []
-    /** @type {((landing: {phase: 'push'|'undo'|'redo', label: string}) => void)|null} */
+    /** @type {((landing: {phase: 'push'|'undo'|'redo', label: string, command: object}) => void)|null} */
     this._onLanding = null
   }
 
@@ -25,17 +25,20 @@ export class CommandStack {
    * (PHILOSOPHY #1), so presentation (landing effects) subscribes here instead
    * of patching every push call site. Presentation-only: a listener error is
    * contained (warn, never break the domain operation).
-   * @param {(landing: {phase: 'push'|'undo'|'redo', label: string}) => void} fn
+   * The landing also carries the command itself, so a listener can ask what the
+   * operation DID by type (e.g. `command.addedEntity instanceof Solid`) instead
+   * of parsing the display label (PHILOSOPHY #2 — PR #507 review).
+   * @param {(landing: {phase: 'push'|'undo'|'redo', label: string, command: object}) => void} fn
    */
   setLandingListener(fn) {
     this._onLanding = fn
   }
 
-  /** @param {'push'|'undo'|'redo'} phase @param {string} label */
-  _notifyLanding(phase, label) {
+  /** @param {'push'|'undo'|'redo'} phase @param {{label: string}} command */
+  _notifyLanding(phase, command) {
     if (!this._onLanding) return
     try {
-      this._onLanding({ phase, label })
+      this._onLanding({ phase, label: command.label, command })
     } catch (err) {
       console.warn('[CommandStack] landing listener failed:', err)
     }
@@ -51,7 +54,7 @@ export class CommandStack {
     this._undo.push(command)
     if (this._undo.length > CommandStack.MAX) this._undo.shift()
     this._redo = []
-    this._notifyLanding('push', command.label)
+    this._notifyLanding('push', command)
   }
 
   /**
@@ -77,7 +80,7 @@ export class CommandStack {
     if (!this.isTop(expected)) return false
     this._undo[this._undo.length - 1] = replacement
     this._redo = []
-    this._notifyLanding('push', replacement.label)
+    this._notifyLanding('push', replacement)
     return true
   }
 
@@ -90,7 +93,7 @@ export class CommandStack {
     if (cmd) {
       cmd.undo()
       this._redo.push(cmd)
-      this._notifyLanding('undo', cmd.label)
+      this._notifyLanding('undo', cmd)
     }
     return cmd ?? null
   }
@@ -104,7 +107,7 @@ export class CommandStack {
     if (cmd) {
       cmd.execute()
       this._undo.push(cmd)
-      this._notifyLanding('redo', cmd.label)
+      this._notifyLanding('redo', cmd)
     }
     return cmd ?? null
   }

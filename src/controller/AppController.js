@@ -220,7 +220,8 @@ function _computeLinkOptions(source, target) {
 /** Field-wise equality of two TourFacts snapshots (skips a store write per event). */
 function sameTourFacts(a, b) {
   return !!a && !!b && a.solidCount === b.solidCount && a.selection === b.selection &&
-    a.mode === b.mode && a.lastLabel === b.lastLabel && a.lastPhase === b.lastPhase
+    a.mode === b.mode && a.lastLabel === b.lastLabel && a.lastPhase === b.lastPhase &&
+    a.lastAdded === b.lastAdded
 }
 
 export class AppController {
@@ -4894,6 +4895,7 @@ export class AppController {
       mode: this._scene.selectionMode,
       lastLabel: this._tourLastLanding?.label ?? null,
       lastPhase: this._tourLastLanding?.phase ?? null,
+      lastAdded: this._tourLastLanding?.added ?? TOUR_SELECTION.NONE,
     }
   }
 
@@ -4911,7 +4913,18 @@ export class AppController {
    * @param {{phase: string, label: string}|null} [landing]
    */
   _updateTour(landing = null) {
-    if (landing) this._tourLastLanding = landing
+    if (landing) {
+      // What the landing ADDED, by type — a box is a Solid (PHILOSOPHY #2). The
+      // label is display text: an annotation or a sketch lands as `Add "…"` too
+      // (PR #507 review). Only a push adds; undo / redo of an add is not the user
+      // adding something new. The command itself is not kept.
+      const added = landing.phase === 'push' ? landing.command?.addedEntity : null
+      this._tourLastLanding = {
+        label: landing.label,
+        phase: landing.phase,
+        added: !added ? TOUR_SELECTION.NONE : added instanceof Solid ? TOUR_SELECTION.BOX : TOUR_SELECTION.OTHER,
+      }
+    }
     const store = useUIStore.getState()
     const cur = store.tour
     if (!cur || cur.status !== 'active') return

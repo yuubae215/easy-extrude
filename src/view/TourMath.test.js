@@ -10,7 +10,7 @@ const { NONE, BOX, OTHER } = TOUR_SELECTION
 // Fresh desktop boot: one solid, selected, object mode, nothing committed.
 const bootFacts = () => ({
   solidCount: 1, selection: BOX, mode: 'object',
-  lastLabel: null, lastPhase: null,
+  lastLabel: null, lastPhase: null, lastAdded: NONE,
 })
 
 // ── Catalog shape ────────────────────────────────────────────────────────────
@@ -52,6 +52,15 @@ test('a scene that already has boxes (boot Cube / loaded layout) does not count 
   assert.equal(nextTourState(state, { ...bootFacts(), solidCount: 12 }), state)
 })
 
+test('add completes on a BOX added by the user — not on an annotation or sketch with the same label (PR #507 review)', () => {
+  const state = { status: 'active', step: 'add' }
+  const landed = (lastAdded) => ({ ...bootFacts(), lastLabel: 'Add "Thing"', lastPhase: 'push', lastAdded })
+  assert.equal(nextTourState(state, landed(OTHER)), state)
+  assert.equal(nextTourState(state, landed(NONE)), state)
+  assert.notEqual(nextTourState(state, landed(BOX)), state)
+  assert.equal(startTour({ ...bootFacts(), lastAdded: 'robot' }), null, 'malformed lastAdded derives nothing')
+})
+
 test('the add step speaks about the scene that is there', () => {
   const words = (n) => tourStepDescriptor({ status: 'active', step: 'add' }, { ...bootFacts(), solidCount: n, selection: NONE }).title
   assert.equal(words(0), 'Add a box')
@@ -61,7 +70,7 @@ test('the add step speaks about the scene that is there', () => {
 test('startTour opens the first quest the facts leave open', () => {
   const facts = {
     solidCount: 3, selection: BOX, mode: 'object',
-    lastLabel: 'Add "Box.003"', lastPhase: 'push',
+    lastLabel: 'Add "Box.003"', lastPhase: 'push', lastAdded: BOX,
   }
   // add and select are demonstrated by these facts; grab wants a Move landing.
   assert.deepEqual(startTour(facts), { status: 'active', step: 'grab' })
@@ -88,7 +97,7 @@ test('nextTourState returns the SAME reference while the quest is open', () => {
 test('nextTourState advances when the open quest completes, skipping satisfied steps', () => {
   const state = { status: 'active', step: 'add' }
   // Adding a box auto-selects it → select is skipped, grab opens.
-  const facts = { ...bootFacts(), solidCount: 2, lastLabel: 'Add "Box.002"', lastPhase: 'push' }
+  const facts = { ...bootFacts(), solidCount: 2, lastLabel: 'Add "Box.002"', lastPhase: 'push', lastAdded: BOX }
   assert.deepEqual(nextTourState(state, facts), { status: 'active', step: 'grab' })
 })
 
@@ -113,7 +122,7 @@ test('the last quest completion lands on done', () => {
   const state = { status: 'active', step: 'extrude' }
   const facts = {
     solidCount: 2, selection: BOX, mode: 'edit',
-    lastLabel: 'Face Extrude', lastPhase: 'push',
+    lastLabel: 'Face Extrude', lastPhase: 'push', lastAdded: NONE,
   }
   assert.deepEqual(nextTourState(state, facts), { status: 'done' })
 })

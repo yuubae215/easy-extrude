@@ -1022,7 +1022,7 @@ entry, distinct from the **Context DSL** `New Project` gallery (S-17 [N], ADR-05
 #### [P] Home overlay
 | Element | Content |
 |---------|---------|
-| Title | App name, then **what the tool is for** — "Lay out a robot work cell in 3D, write down what it must satisfy, and check the layout against it." (the README opens with the same sentence — #479), then how to start ("Start from a process layout — pick the closest setup, then adjust") |
+| Title | App name, then **what the tool is for** — the `APP_PURPOSE` sentence (`src/view/AppPurpose.js`; the README's tagline is a copy checked by `AppPurpose.test.js` — #479), then how to start ("Start from a process layout — pick the closest setup, then adjust") |
 | Layout template cards | One card per `examples/layout_*.json` (Starter: **Pick & Place Cell** / **Conveyor Line** / **Palletizing** / **Factory Cell**) + an **Empty Project** card (escape hatch). Each card: name + one-line description; hover = Tier B affordance. |
 | Selecting a layout card | `onSelectLayoutTemplate(id)` → `compileLayout(dsl)` → `SceneService.importFromJson(scene, {clear:true})` (the single authoritative load path — PHILOSOPHY #1) → close overlay → land in **S-01**. |
 | Empty Project card | `onStartEmptyProject()` → close overlay onto the default boot scene → **S-01** (no scene replacement). The default boot scene is a tidy starter: one 1 m Cube resting on the ground plane, with the robot skeleton hidden by default (frames kept for grasp; revealed via the `robot_base` Outliner eye — ADR-089 follow-up). |

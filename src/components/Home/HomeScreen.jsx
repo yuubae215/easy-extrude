@@ -7,6 +7,7 @@ import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/Scree
 import { PLAN_FRAME, planLightDelay, planTones, poolBreathTiming } from '../../view/LayoutPlanMath.js'
 import { BACKDROP } from '../../view/StageMath.js'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
+import { APP_PURPOSE } from '../../view/AppPurpose.js'
 
 /**
  * HomeScreen — the app's launch / Home overlay (ADR-089, screen S-19).
@@ -109,10 +110,10 @@ export function HomeScreen() {
             <div style={{ fontSize: '18px', fontWeight: 'bold', color: COLOR.textPrimary, letterSpacing: '0.01em' }}>
               easy-extrude
             </div>
-            {/* What the tool is for, before how to start (#479): the README opens
-                with the same sentence, so the two cannot tell different stories. */}
+            {/* What the tool is for, before how to start (#479). One source
+                (APP_PURPOSE); the README's copy is checked against it. */}
             <div style={{ marginTop: '6px', fontSize: '13px', color: COLOR.textPrimary, lineHeight: 1.45 }}>
-              Lay out a robot work cell in 3D, write down what it must satisfy, and check the layout against it.
+              {APP_PURPOSE}
             </div>
             <div style={{ marginTop: '4px', fontSize: '12px', color: COLOR.textSecondary }}>
               Start from a process layout — pick the closest setup, then adjust

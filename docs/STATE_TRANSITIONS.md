@@ -573,7 +573,9 @@ done
   `none` / `box` / `other` — decided by `instanceof Solid`), `selectionMode`, and
   the last CommandStack landing `{label, phase}` (a landing is a committed
   operation — optimistic previews never land).
-- `add` is completed by the user's own add (`Add "<name>"` landing), **not** by
+- `add` is completed by the user's own add **of a box** — a push landing whose
+  command's `addedEntity` is a `Solid` (by type; the `Add "…"` label is shared by
+  annotations and sketches — PR #507 review), **not** by
   the Solid count: the boot Cube and a loaded layout's boxes were not added by
   anyone (Issue #482 / #479 — a layout used to open at "2/5 Select it").
   `select` / `grab` / `edit` act on a **box**; a selected robot satisfies none.

@@ -41,3 +41,20 @@ test('supersedeTop on an empty stack refuses (0 is a state — 原則 #31)', () 
   assert.equal(s.supersedeTop({}, cmd('x', [])), false)
   assert.equal(s.depth, 0)
 })
+
+test('a landing carries the command, so readers ask what it did by type, not by label (PR #507 review)', () => {
+  const stack = new CommandStack()
+  const seen = []
+  stack.setLandingListener(l => seen.push(l))
+  const entity = { kind: 'added' }
+  const c = { label: 'Add "Box"', addedEntity: entity, execute() {}, undo() {} }
+  stack.push(c)
+  stack.undo()
+  stack.redo()
+  assert.deepEqual(seen.map(l => l.phase), ['push', 'undo', 'redo'])
+  for (const l of seen) {
+    assert.equal(l.command, c)
+    assert.equal(l.label, 'Add "Box"')
+  }
+  assert.equal(seen[0].command.addedEntity, entity)
+})

@@ -15,11 +15,14 @@
  * @param {import('../service/SceneService.js').SceneService} sceneService
  * @param {() => void}           onAfterUndo  Called after undo to update AppController state
  * @param {(id: string) => void} onAfterRedo  Called with profileRef.id after redo
- * @returns {{label: string, execute(): void, undo(): void}}
+ * @returns {{label: string, addedEntity: object, execute(): void, undo(): void}}
  */
 export function createAddProfileCommand(profileRef, sceneService, onAfterUndo, onAfterRedo) {
   return {
     label: `Add "${profileRef.name}"`,
+    // What this command added, for readers that ask by type (the tour: a box is
+    // a Solid) — never by parsing `label` (PHILOSOPHY #2, PR #507 review).
+    addedEntity: profileRef,
 
     execute() {
       // Redo: restore the Profile. The cuboid mesh stays hidden (no geometry
