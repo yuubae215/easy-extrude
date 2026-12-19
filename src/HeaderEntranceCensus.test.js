@@ -52,6 +52,7 @@ import {
 } from './view/HeaderEntrances.js'
 import { TOP_EDGE_OCCUPANTS, topEdgeFits } from './view/EdgeOccupancy.js'
 import { MIN_SUPPORTED_WIDTH } from './view/Viewport.js'
+import { ICON } from './components/Header/HeaderIcons.js'
 
 const HEADER_FILE = 'src/components/Header/Header.jsx'
 
@@ -317,6 +318,32 @@ test('menuFor throws for a verb whose objects are not arguments', () => {
     const menu = menuFor(verb)
     assert.ok(menu.items.length >= 1, `${verb} のメニューが空`)
   }
+})
+
+test('every menu row has its own icon — no two rows of one menu share a glyph, and none borrows the trigger\'s (#481)', () => {
+  // Before #481 every row drew its MENU's icon: `Start ▾` showed the same grid
+  // six times and `Context ▾` the same ▷ three times, so the icon told the rows
+  // apart from nothing. A row's icon is declared on the row (the entrance
+  // tables), and is asked here for every menu the header renders.
+  const problems = []
+  for (const verb of OVERFLOW_VERBS) {
+    const menu = menuFor(verb)
+    const seen = new Map()
+    for (const item of menu.items) {
+      if (!item.icon) { problems.push(`${verb}/${item.key}: icon が無い`); continue }
+      if (!ICON[item.icon]) problems.push(`${verb}/${item.key}: icon "${item.icon}" が HeaderIcons の ICON に無い`)
+      if (item.icon === menu.icon) problems.push(`${verb}/${item.key}: 引金と同じ icon "${item.icon}" — 行を見分けない`)
+      if (seen.has(item.icon)) problems.push(`${verb}: ${seen.get(item.icon)} と ${item.key} が同じ icon "${item.icon}"`)
+      seen.set(item.icon, item.key)
+    }
+  }
+  assert.deepEqual(problems, [], '\n  ' + problems.join('\n  ') +
+    '\n  → 行の宣言 (src/view/HeaderEntrances.js) に、その行の中身を表す icon を足す (markup は HeaderIcons.js)。\n')
+
+  // …and the rows draw the row's icon, not the menu's.
+  const menus = stripCommentsFlat(readFileSync(repoPath('src/components/Header/HeaderMenus.jsx'), 'utf8'))
+  assert.doesNotMatch(menus, /<MenuRow key=\{item\.key\}[^>]*icon=\{menu\.icon\}/,
+    'HeaderMenus の行が menu.icon を描いている — item.icon を描く')
 })
 
 test('the mobile overflow offers exactly the verbs the desktop header keeps as menus', () => {
