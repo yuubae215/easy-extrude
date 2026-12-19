@@ -1,0 +1,212 @@
+GOALS adr188_a_new_word_is_shown_once_with_a_figure
+
+goal ANewWordIsShownOnceWithAFigure
+uuid 68a2a3ec-247a-41d8-add3-5c84750e42d9
+summary "ADR-188 は p_reach を上げる: Context ▾ の機能を初めて開いた人が、語の指す実物を照らした画面と 1 行で一度だけ見て、見直しは ⓘ で引ける"
+state ToBeDeveloped
+labels schema-adr, adr-188, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-188-a-new-word-is-shown-once-with-a-figure.md"
+
+    context NowTheWordIsBehindAnUnpressedHint
+    uuid 00b25eba-a061-41b5-9e5f-bd55ee4001fe
+    summary "現状: 語の対訳は ⓘ を押せば開くが、初めて開いた人はそこに説明があることを知らず、Requirements panel / Adjust ranges in 3D / Undecided ranges が何を指すかを知らないまま操作する (Issue #481)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid d6324c2d-8238-480a-85e3-795769a92c7c
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 29c0730f-6e08-43e1-8d46-e653bc170b41
+        summary "結論まで安く速く着く: 純粋関数 1 つと照らすカード 1 枚と各ビューの角の読み出しで、対訳 (Glossary.js) と画面の段 (ADR-113) を作り直さない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 770dadef-6b8f-43a7-af49-74298e984dc6
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 2fd6236f-1e9b-44df-a552-0c137b998c66
+                summary "1 段で、テンプレートを開くと要件パネルが照らされて隣にカードが出て、閉じれば再読み込みしても出ず、Undecided ranges は Esc で閉じてもパネルが開いたままと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 13685b93-8a68-4dc8-8518-bd482e147795
+                    summary "工数: 見積 1 commit (純粋関数・図・カード・段の宣言・e2e・ADR・木・台帳) / 実績 2026-12-19 の 2 commit (描いた図の初版 → PR #511 で実画面の照らしに改訂)"
+
+                    solution EvidenceStageOne
+                    uuid 95185411-6bac-4bdb-b3e8-1a134999256b
+                    summary "node --test TermCoach.test.js (7 件) と ScreenClaimCensus.test.js を含む全体が緑。e2e term-coach の 2 本 (光がパネル / 3D の範囲を覆い、カードが重ならない) が緑"
+                    artifacts
+                    - "src/view/TermCoach.test.js"
+                    - "e2e/term-coach.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c298b82b-3d57-49b2-a4ad-5b4dec6ad24f
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid bab7deae-38fe-4f1a-a2e0-3cb7083a9440
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid cd2e530c-2fa4-42cf-b44a-7936049ee620
+                summary "語は場のモードから宣言で決め、宣言の無いモードは throw。語と 1 行は Glossary.js から引く"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 8dc17c86-eec3-459b-a831-cc4b15a57c69
+                    summary "一般形: 文脈に応じた初回のコーチマーク (just-in-time onboarding)"
+
+                    justification D1Rejected
+                    uuid 48159c2b-b12f-4183-bde7-1ba7f060f3e7
+                    summary "却下: 起動時にまとめて説明する — まだ開いていない機能の語は、その場で読まれず覚えられない"
+
+                    solution D1Evidence
+                    uuid b0b5339b-caa0-4696-8a2d-d766fd1332a8
+                    summary "全モードの宣言・未宣言の throw・語ごとの対訳と照らす先、コントローラが FLOOR_MODE の member だけで場を開くことを TermCoach.test.js が問う"
+                    artifacts
+                    - "src/view/TermCoach.test.js"
+
+                goal D2Decision
+                uuid 641e69b1-db53-4dd0-a65c-4026273c6e8c
+                summary "実画面の実物を照らす: パネルは要素から、範囲は毎フレームの投影から。カードは光の隣。枠は revealTone"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 6c4eb49c-f432-47da-8266-e2de790beb31
+                    summary "一般形: コーチマークのスポットライト (実物を指す — 対象の位置はレイアウトとカメラから毎回読む)"
+
+                    justification D2Rejected
+                    uuid ccb4a435-8c5d-4a5d-95f0-58c651c46dd3
+                    summary "却下: 描いた図 (初版) — 実物と見た目が違う。撮った画像 — 画面が変わるたびに古くなり、スマホとデスクトップの配置の違いに 1 枚では合わない"
+
+                    solution D2Evidence
+                    uuid deaf2b79-57bc-49a0-8247-865ddaafbdf4
+                    summary "投影の矩形 (切り取り・カメラの後ろ) とカードの置き場所を TermCoach.test.js が、光がパネル / 3D の範囲を覆いカードが重ならないことを e2e term-coach が問う"
+                    artifacts
+                    - "src/view/TermCoach.test.js"
+                    - "e2e/term-coach.spec.js"
+
+                goal D3Decision
+                uuid f86a177c-11a3-466c-a3f4-5753b6da8003
+                summary "見たことは localStorage の語の集合に覚え、壊れた値は空として読み、書けなければこのタブの間だけ覚える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 41f385dd-861e-4835-83c2-71affcb892bc
+                    summary "一般形: 端末ローカルな既読の集合 (寛容な読み・正規化した書き)"
+
+                    justification D3Rejected
+                    uuid 14c30c9e-a437-463e-a756-442063dcc447
+                    summary "却下: 語ごとに別の鍵 — 鍵の数が語の数で増え、まとめて消せない"
+
+                    solution D3Evidence
+                    uuid 4d534eeb-529d-48df-aef8-2fd1de6f8120
+                    summary "集合の往復と壊れた値を TermCoach.test.js が、再読み込みで出ないことを e2e term-coach が問う"
+                    artifacts
+                    - "src/view/TermCoach.test.js"
+                    - "e2e/term-coach.spec.js"
+
+                goal D4Decision
+                uuid e5b8fb69-abd2-4f50-92c2-63b563827a25
+                summary "COACH 段を初回のジェスチャーのヒントと分け合い、ヒントが先で語は待つ。決めるのは coachToShow ただ 1 つ"
+                labels decision-D4
+
+                    context D4Form
+                    uuid aa3071a4-8feb-4b42-8c3a-b90255530e51
+                    summary "一般形: 共有資源への単一の調停者 (画面の段は 0..1 — ADR-113)"
+
+                    justification D4Rejected
+                    uuid 15b067a7-91c6-4784-85e8-f71edc5784d7
+                    summary "却下: 新しい段を足す — 段は画面を占める面の数を数える単位で、同時に 2 つのコーチを出せば両方読まれない"
+
+                    solution D4Evidence
+                    uuid 80a6a0a4-44ba-4224-b8e4-2a9353615cfc
+                    summary "段の優先を TermCoach.test.js が、COACH 段の 2 面と TermCoach.jsx が coachToShow を通ることを ScreenClaimCensus.test.js が問う"
+                    artifacts
+                    - "src/view/TermCoach.test.js"
+                    - "src/ScreenClaimCensus.test.js"
+
+                goal D5Decision
+                uuid dff8578d-50e3-4608-9a48-839080e7917d
+                summary "閉じるまで残り、照らした実物はその間押せない。見たことは端末に覚え、二度目は出ない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 852cd115-bf31-48bd-b0da-49fae5c01c7d
+                    summary "一般形: 一度だけのモーダル説明と、既読の端末ローカルな記録"
+
+                    justification D5Rejected
+                    uuid c106cab3-c73d-4153-80f4-e8ba8a033889
+                    summary "却下: 数秒で消えるトースト — 図を読む速さは人によるので、読む前に消える。シーンに記録する — 人の既読が共有する文書に混ざる (原則 #29)"
+
+                    solution D5Evidence
+                    uuid 20a84971-d692-4415-a72c-f09890258c24
+                    summary "Got it で閉じて再読み込みでも出ないこと・Esc で閉じてパネルが残ることを e2e term-coach が、見た集合の往復と壊れた値を TermCoach.test.js が問う"
+                    artifacts
+                    - "e2e/term-coach.spec.js"
+                    - "src/view/TermCoach.test.js"
+
+                goal D6Decision
+                uuid 09d2fbb9-43c0-497f-8c1e-fb6058783ba6
+                summary "カードが名指す見直しの場所として、Context パネルの見出しにその語の ⓘ を置く"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 9bb027cf-ffb9-41e6-bebb-8174958671b5
+                    summary "一般形: 一度きりの説明の後に常設の見直し口を残す"
+
+                    justification D6Rejected
+                    uuid 87ed754f-1f67-4880-a590-4f5c31e12d87
+                    summary "却下: 見直し口を置かない — 閉じた後に語を忘れたら引く場所が無い"
+
+                    solution D6Evidence
+                    uuid 8aa1a710-512c-479f-98a5-78cfeae20039
+                    summary "見出しの ⓘ の語が場のモードの語と一致することを TermCoach.test.js の対応表が問う (ContextLayer は coachTermFor を引く)"
+                    artifacts
+                    - "src/view/TermCoach.test.js"
+
+                goal D7Decision
+                uuid 42a92ab4-2250-4acc-abc2-0ea3dbe1126b
+                summary "e2e は既定で全語を見た状態にし、外すのは term-coach の spec だけ"
+                labels decision-D7
+
+                    context D7Form
+                    uuid c7d4e22d-d321-4e65-859f-ccae207d9fb7
+                    summary "一般形: テストの既定の前提を設定の 1 か所で宣言する"
+
+                    justification D7Rejected
+                    uuid e94c7431-b4c9-43af-9f8b-d52b09817696
+                    summary "却下: spec ごとにカードを閉じる — 新しい spec が閉じ忘れると、無関係な操作がカードに隠されて落ちる"
+
+                    solution D7Evidence
+                    uuid f987a3b1-da60-4397-981d-e4ca6cde1d42
+                    summary "全 e2e が既定の storageState で緑で、term-coach の spec だけが空の状態から初回のカードを見る"
+                    artifacts
+                    - "e2e/term-coach.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 9e6ea21c-05da-4e5d-be62-2c7eda6ab6a4
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 16a90e29-d4ee-40cc-9262-f73d5307af07
+            summary "残しと崩れごとに論じる"
+
+                goal SeenIsPerDevice
+                uuid 35a7b636-57ec-46b0-a474-5fa2f90cbcf2
+                summary "見たことは端末・ブラウザごとで、別の端末ではもう一度出る。説明は 3 語だけで、範囲が画面外なら照らす物が無い"
+                labels owner-decision
+
+                    context SeenIsPerDeviceAskAgain
+                    uuid 9426773f-51b4-47b9-aa42-2823711298f1
+                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+
+                    solution SeenIsPerDeviceIsRecorded
+                    uuid 0028e413-b4b4-40ba-91c2-b800c5b32a55
+                    summary "ADR-188 の「正直な限界」が受け入れた側を書く"
+                    artifacts
+                    - "docs/adr/ADR-188-a-new-word-is-shown-once-with-a-figure.md"
