@@ -4,7 +4,7 @@ import { DISCOVERY_KIND, discoveryDeclaration } from '../../context/DiscoverySum
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { tierAMotion } from '../../view/ChromeMath.js'
 import { useHoverPress } from './ChromePrimitives.jsx'
-import { glossary, TERM } from '../../view/Glossary.js'
+import { DISCOVERY_LEGEND, UNEXAMINED_GLYPH, legendLines } from '../../view/DiscoveryLegend.js'
 
 /**
  * DiscoveryCounters — the discovery aggregate, **outside the floor** (ADR-105 D1).
@@ -33,19 +33,16 @@ import { glossary, TERM } from '../../view/Glossary.js'
  * gallery (adopt a document), counted opens the floor (the requirements panel).
  */
 
-/** The three counters' presentation. Moved here from `AgendaPanel` (D1). */
-const COUNTER_META = [
-  { key: 'conflicts', glyph: '≈', term: TERM.CONFLICT },
-  { key: 'agenda',    glyph: '⚑', term: TERM.AWAITING_DECISION },
-  { key: 'unowned',   glyph: '◇', term: TERM.NO_OWNER },
-].map(c => ({ ...c, label: glossary(c.term).label, hint: glossary(c.term).explain }))
-
 /**
- * The legend the glyph-only (compact) header cannot print: one line per counter,
- * `≈ conflicts — …`. It rides on the button's tooltip so the three symbols are
- * never shown without a way to read them (#481).
+ * The three counters' presentation (moved here from `AgendaPanel` — D1). The
+ * glyph ↔ term pairs live in `view/DiscoveryLegend.js`, shared with the printed
+ * legend in the requirements panel: a mouse reads this button's tooltip, a phone
+ * taps the button and reads the panel (#481 — touch has no hover).
  */
-const LEGEND = COUNTER_META.map(c => `${c.glyph} ${c.label} — ${c.hint}`).join('\n')
+const COUNTER_META = DISCOVERY_LEGEND.map(r => ({ ...r, hint: r.explain }))
+
+/** The tooltip legend the glyph-only (compact) header cannot print. */
+const LEGEND = legendLines()
 
 const TONE = {
   quiet: COLOR.textSecondary,
@@ -91,7 +88,7 @@ export function DiscoveryCounters({ compact = false }) {
     <button
       onClick={() => onClick?.()}
       title={`${decl.headline} — ${decl.detail}${unexamined ? '' : `\n\n${LEGEND}`}${decl.exit ? `\n\n→ ${decl.exit}` : ''}`}
-      aria-label={unexamined ? 'Not checked yet — choose a requirements template' : 'Requirement counts — open the requirements panel'}
+      aria-label={unexamined ? `${decl.headline} — choose a requirements template` : 'Requirement counts — open the requirements panel'}
       {...handlers}
       style={{
         display:       'flex',
@@ -116,8 +113,8 @@ export function DiscoveryCounters({ compact = false }) {
         // 狭レイアウトではグリフだけになるが、`◌` は `≈0 ⚑0 ◇0` と**形が違う**ので
         // D2 が守っている区別 (未検証 ≠ 測って 0) は残る。語は aria-label と title に在る。
         <span style={{ color: TONE.quiet, whiteSpace: 'nowrap' }}>
-          <span style={{ marginRight: compact ? '0' : '5px' }}>◌</span>
-          {compact ? '' : 'Not checked yet'}
+          <span style={{ marginRight: compact ? '0' : '5px' }}>{UNEXAMINED_GLYPH}</span>
+          {compact ? '' : decl.headline}
         </span>
       ) : (
         COUNTER_META.map(c => (

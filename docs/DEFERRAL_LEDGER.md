@@ -77,6 +77,11 @@ ticket と同じ事実の第二の源になる。
 
 - 残しを**書いたら**行を足す。`未着手` と書いて行を足さなければ Q1 の ratchet が上がる。
 - 残しを**片付けたら**行を消し、`UNDECLARED_BASELINE` を実測値へ**下げる**。
+- **満期が発火していない行を消すなら、何がそれを置き換えたかをコミットに書く** —
+  `Retires-DEF: DEF-NNN — <今それを問う検査>` の行 (Q9 REMOVAL、`scripts/deferral-removal.mjs`)。
+  直し方が満期の想定と違う形になる (満期の条件が古くなる) のは正当だが、宣言した閉じ方と
+  実際に閉じた理由のずれを黙って消さない (原則 #32)。1 例目 = DEF-095 (PR #509)。
+  散文だけの満期の行は機械が発火を判定できないので対象外 (削除そのものが宣言になる)。
   下回りも fail するのは、baseline が古いままだと「今いくつ残っているか」が再び
   記憶の中の数になるから (ADR-103 — 退役の腐敗は違反を*見逃す*のではなく緑を出す)。
 - **満期は条件で書く。日付でも「次の段」でもない。** 満期を*他人の判断*に相乗りさせると
@@ -157,7 +162,6 @@ ticket と同じ事実の第二の源になる。
 | DEF-091 | `docs/adr/ADR-181-a-task-is-a-combination-of-nodes-and-steps.md` | **名前の無い組み合わせを見つけたとき、その発見を返す道を決める ADR が起票されたとき** (番号が未定なので `満期=ADR-NNN` は書けない — DEF-020 / DEF-034 と同じ形)。名前の無い組は今、搬送の行で「組み合わせのまま」言われるだけで、シーンの中に何個あるか・どの組かを 1 か所で見る場所も、正規形を持ち運ぶ形も無い。名前の源は名前の表 (`TRANSFER_NAME_TABLE`) と辞書の 1 つに閉じたまま返すのか、実測の依頼や議題など別の返す先も持つのかは、元に戻しにくい設計判断なので S4 に混ぜなかった。名前が無いことと実測の行が無いことは別の発見 (行は名前ではなく組で引く — D7)。類似で名前を推し量る提案は `core/recommendation/` の役目で、`src/` には置かない (当事者 2026-12-13「価値ある発見だと思うけど」→ 俯瞰の Q4 (a)、推奨どおり) | ADR-181 | app |
 | DEF-093 | `docs/adr/ADR-184-a-robot-base-is-a-point-a-relation-can-name.md` | **取り込み形状 (ImportedMesh) が文書に書けるようになったとき** (Issue #477 S3 の「ImportedMesh を相手に加える」): 満期=GREP:src/layout/LayoutDecompiler.js::case\s+'ImportedMesh' 。取り込み形状は文書に名前を持たないので主張に名指せない — 名前の無い物を差し出すと受けても書けない提案になる (俯瞰の Q2 (a))。相手の絞り (`providesSupportSurface`) は S3 で入れてあり、相手に加えるときに効く | ADR-184 | app |
 | DEF-094 | `src/service/ContextService.js` (`recoverProvenance`) | **Why タブの gap が「済んだ」を承認の門で読むようになったとき**: 満期=GONE:src/service/ContextService.js::resolved:\s*!!c\.resolvedBy 。#483 の修正 (PR #505) は場の完了表示 (ヘッダー・Cluster・祝い・author の行) を `isSettled` に寄せたが、Why タブの gap は今も `resolvedBy` の有無を resolved と読む — Decision を提案しただけで Why バッジから消える。場ではなく記録の面なので同じ PR では直さず、ここに義務として置く (Why タブは ADR-106 D3 の「記録」の面) | ADR-106 · #483 | app |
-| DEF-095 | `src/GlossaryCensus.test.js` (`TITLE_ONLY_EXPLANATIONS`) | **発見カウンタ (≈ ⚑ ◇) の凡例がタッチでも読めるようになったとき**: 満期=GONE:src/GlossaryCensus.test.js::key:\s*'src/components/Chrome/DiscoveryCounters\.jsx' 。凡例は今ボタンの title にだけあり、タッチでは読めない (原則 #13)。ボタン自体が要求パネルを開くので ⓘ (`TermHint`) を中に置けず、置き場所 (パネル側の凡例か、ボタンの外か) は配置の判断なので #508 では決めなかった。#481 の残りとして記録済み | ADR-105 · #481 | app |
 
 ## 覆えていないもの (限界の宣言 — 推論させない)
 

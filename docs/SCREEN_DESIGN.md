@@ -1059,7 +1059,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 状態 (`context.discovery.kind`) | 表示 | クリックの行き先 |
 |---|---|---|
 | `unexamined` | `◌ Not checked yet` (mobile: `◌` のみ — 語は aria-label / title に在る) | Template Gallery (要求の文書を選ぶ) |
-| `examined` | `≈ n conflicts · ⚑ n awaiting decision · ◇ n no owner` (mobile: glyph + 数。3 記号の凡例はボタンの title に 1 行ずつ — #481) | 場を開く (negotiate)。aria-label `Requirement counts — open the requirements panel` |
+| `examined` | `≈ n conflicts · ⚑ n awaiting decision · ◇ n no owner` (mobile: glyph + 数。3 記号の凡例はボタンの title に 1 行ずつ (マウス用)。タッチではボタンが開く要求パネルの先頭に印刷した凡例 `CounterLegend` (各記号に ⓘ) を読む。この行は精密ポインタの無い端末だけに出す (マウスは tooltip で読めるので、パネルの縦を払わせない — PR #509) — #481) | 場を開く (negotiate)。aria-label `Requirement counts — open the requirements panel` |
 
 3 数は**合算しない** (ADR-104 D4)。**0 は印字する** — 0 で消えるカウンタは、
 誰も配線していないカウンタと区別がつかない (原則 #31)。文書が無いときに `0 0 0` と
@@ -1177,7 +1177,10 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 - **ラベルは `label`、tooltip は `explain`** を使う。`Context ▾` の各項目は説明を**ラベルの下の 2 行目**に
   出す — タッチには hover が無い (原則 #13)。
 - **記号だけの表示には凡例を付ける。** 発見カウンタ `≈ ⚑ ◇` は狭い画面で記号だけになるので、ボタンの
-  title に 1 記号 1 行の凡例を載せる (S-20)。
+  title に 1 記号 1 行の凡例を載せ (マウス用)、精密ポインタの無い端末では、タップで開く要求パネルの
+  先頭にも同じ凡例を印刷する (`CounterLegend` — 記号 + 名前 + ⓘ。表は `src/view/DiscoveryLegend.js`
+  の 1 つ)。凡例は数を読まない (ADR-105)。未検査の `◌` はテンプレート一覧の 1 行が意味を述べ、その文は
+  ボタン自身と同じ UNEXAMINED の宣言 (`DiscoverySummary.js`) から読む (S-20)。
 - **内部の識別子を行に出さない。** Questions の行は規則 id (`R12:no-end-user`) と質問 ref (`oq_…`) ではなく、
   答えの種の言い方 (`end user` / `criteria` / `owner` …) を出す。
 - **実装の言葉を出さない。** ADR 番号・`BFF`・ポート番号・`pnpm` は画面に出さない。サーバが要る機能は
@@ -1189,7 +1192,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 - README の「What it's for」も同じ言葉で書く (census が数える)。
 
 問い所: `src/GlossaryCensus.test.js` (退役語・ADR 番号が UI に出うる文字列に残っていない /
-`showToast` が `err.message` を直接出さない / label を変えたら旧 label が退役語に入っている / 説明が title だけに無い)。初出時の図つき説明 (COACH 欄)・項目ごとのアイコン・タッチでの発見カウンタの凡例は未着手。
+`showToast` が `err.message` を直接出さない / label を変えたら旧 label が退役語に入っている / 説明が title だけに無い)。初出時の図つき説明 (COACH 欄)・項目ごとのアイコンは未着手。
 
 ## Related Documents
 
