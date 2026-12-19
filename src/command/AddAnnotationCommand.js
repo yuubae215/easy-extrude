@@ -19,11 +19,14 @@
  * @param {import('../service/SceneService.js').SceneService} sceneService
  * @param {(() => void)|null} [onAfterUndo]  called after undo so the
  *   controller can clear a stale selection of the vanished entity
- * @returns {{label: string, execute(): void, undo(): void}}
+ * @returns {{label: string, addedEntity: object, execute(): void, undo(): void}}
  */
 export function createAddAnnotationCommand(entityRef, sceneService, onAfterUndo = null) {
   return {
     label: `Add "${entityRef.name}"`,
+    // What this command added, for readers that ask by type (the tour: a box is
+    // a Solid) — never by parsing `label` (PHILOSOPHY #2, PR #507 review).
+    addedEntity: entityRef,
 
     execute() {
       // Redo: re-insert and show. Geometry is unchanged while detached

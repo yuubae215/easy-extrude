@@ -569,13 +569,29 @@ done
 
 - Quest trail (pure `TOUR_STEPS` in `src/view/TourMath.js`): add → select →
   grab → edit → extrude. Every `done` predicate reads only **committed** facts:
-  Solid count, the committed selection, `selectionMode`, and the last
-  CommandStack landing `{label, phase}` (a landing is a committed operation —
-  optimistic previews never land).
+  Solid count, the committed selection **by kind** (`TOUR_SELECTION`:
+  `none` / `box` / `other` — decided by `instanceof Solid`), `selectionMode`, and
+  the last CommandStack landing `{label, phase}` (a landing is a committed
+  operation — optimistic previews never land).
+- `add` is completed by the user's own add **of a box** — a push landing whose
+  command's `addedEntity` is a `Solid` (by type; the `Add "…"` label is shared by
+  annotations and sketches — PR #507 review), **not** by
+  the Solid count: the boot Cube and a loaded layout's boxes were not added by
+  anyone (Issue #482 / #479 — a layout used to open at "2/5 Select it").
+  `select` / `grab` / `edit` act on a **box**; a selected robot satisfies none.
+- **The words follow the scene; progress does not.** Each step declares its
+  `mode` and whether it `needsBox`. When the current facts break either, the
+  card shows `tourDetour(step, facts)` in place of the step's instruction (e.g.
+  "You are in Edit Mode. Go back to Object Mode first — press Tab"), and the
+  anchor pulse is suppressed (`tourAnchor` → `null`). The open step itself does
+  not change. The facts the card reads are `uiStore.tourFacts`, a display copy
+  written by the same writer in the same call (`_updateTour()` writes it on every
+  fact event, even when the state does not move).
 - Progress only moves FORWARD (`nextTourState` never regresses — undoing the
   added box does not resurrect the add quest; the affordance was demonstrated).
 - Fact sources → `AppController._updateTour()`: CommandStack landing listener,
-  `objectAdded`, `activeChanged`, `setMode()`. Sole writer: AppController
+  `objectAdded`, `objectRemoved`, `activeChanged`, every selection transition
+  (`SelectionManager._apply`), `setMode()`. Sole writer: AppController
   (PHILOSOPHY #5); `TourCard` and the Outliner anchor pulse only read.
 - An active overlay (Context / demo / template gallery) suppresses rendering
   via the shared `tourVisible` predicate WITHOUT mutating the FSM — the quest

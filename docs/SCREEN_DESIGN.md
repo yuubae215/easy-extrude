@@ -979,14 +979,22 @@ Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の�
 
 ### S-18: Onboarding tour quest card (ADR-065 Phase 6, desktop only)
 
-A small fixed card in the bottom-left corner (offset past the Outliner and the InfoBar —
-PHILOSOPHY #26) that renders the **open quest** of the desktop onboarding tour: label
+A small fixed card in the bottom-left corner (offset past the Outliner and the InfoBar,
+and stacked **above the LINK NETWORK panel** when that is shown — `LEFT_CORNER_STACK`,
+Issue #479; PHILOSOPHY #26) that renders the **open quest** of the desktop onboarding tour: label
 `GETTING STARTED · n/5`, quest title + one-line instruction (with `kbd` chips for keys),
 progress dots, and a ✕ **Skip tour** button. The trail is the core-modeling loop:
 **add → select → move (G) → Edit Mode (Tab) → face extrude**. Step eligibility derives
 from committed scene facts via the pure `TourMath` (object count, selection, mode, last
 CommandStack landing) — a step the user already satisfied is skipped, progress never
-regresses, and malformed facts render nothing (#11: no hint beats a wrong hint). While the
+regresses, and malformed facts render nothing (#11: no hint beats a wrong hint).
+**The words follow the scene as it is now** (Issue #482 / #479 / #498): the add quest reads
+"Add a box" on an empty scene and "Add another box" when boxes exist, and is completed only by
+the user's own add (a loaded layout does not count); select / move / edit act on a *box*
+(a selected robot does not satisfy them). When the open quest cannot be done in the current
+state — an Object Mode step while in Edit Mode, extrude outside Edit Mode, a box step with no
+box (or not a box) selected — the card shows the detour instead ("You are in Edit Mode. Go back
+to Object Mode first — press Tab"), keeps `n/5`, and nothing pulses. While the
 open quest is **add**, the Outliner "+ Add" button breathes (`activeGlow` — Tier A
 affordance motion pointing at the same anchor the card names). Completing the last quest
 shows the green `TOUR COMPLETE` banner (✕ **Close tour**). The card never blocks input
@@ -1014,7 +1022,7 @@ entry, distinct from the **Context DSL** `New Project` gallery (S-17 [N], ADR-05
 #### [P] Home overlay
 | Element | Content |
 |---------|---------|
-| Title | App name / short tagline |
+| Title | App name, then **what the tool is for** — the `APP_PURPOSE` sentence (`src/view/AppPurpose.js`; the README's tagline is a copy checked by `AppPurpose.test.js` — #479), then how to start ("Start from a process layout — pick the closest setup, then adjust") |
 | Layout template cards | One card per `examples/layout_*.json` (Starter: **Pick & Place Cell** / **Conveyor Line** / **Palletizing** / **Factory Cell**) + an **Empty Project** card (escape hatch). Each card: name + one-line description; hover = Tier B affordance. |
 | Selecting a layout card | `onSelectLayoutTemplate(id)` → `compileLayout(dsl)` → `SceneService.importFromJson(scene, {clear:true})` (the single authoritative load path — PHILOSOPHY #1) → close overlay → land in **S-01**. |
 | Empty Project card | `onStartEmptyProject()` → close overlay onto the default boot scene → **S-01** (no scene replacement). The default boot scene is a tidy starter: one 1 m Cube resting on the ground plane, with the robot skeleton hidden by default (frames kept for grasp; revealed via the `robot_base` Outliner eye — ADR-089 follow-up). |
@@ -1050,7 +1058,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 | 状態 (`context.discovery.kind`) | 表示 | クリックの行き先 |
 |---|---|---|
-| `unexamined` | `◌ Unexamined — no context adopted` (mobile: `◌ Unexamined`) | Template Gallery (文書を採る) |
+| `unexamined` | `◌ Not checked yet` (mobile: `◌` のみ — 語は aria-label / title に在る) | Template Gallery (要求の文書を選ぶ) |
 | `examined` | `≈ n conflicts · ⚑ n on the floor · ◇ n unowned` (mobile: glyph + 数) | 場を開く (negotiate) |
 
 3 数は**合算しない** (ADR-104 D4)。**0 は印字する** — 0 で消えるカウンタは、
@@ -1061,8 +1069,8 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 | 状態 (`context.checksSummary.kind`) | 表示 | 次の一手 |
 |---|---|---|
-| `unexamined` | `◌ Unexamined` | 文書を採る |
-| `none-declared` | `◌ No checks declared` | 検査を宣言する (Intake / Wizard) |
+| `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | ボタン `Choose a requirements template` (テンプレートの一覧を開く) |
+| `none-declared` | `◌ No checks yet` — 本文で Start ▾ → Guided intake を案内 | ボタン `Open the requirements` (場を開く) |
 | `all-pass` | `✓ All pass · n checks` | **無し** (出口を持たない唯一の種) |
 | `failing` | `! Not clear · n failed · n blocked · n/n pass` | 場を開く → Checks |
 

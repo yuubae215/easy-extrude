@@ -302,3 +302,51 @@ export function bottomEdgeOffset({ toolbar, tier, floorOpen = false }) {
     + (lift.floor && floorOpen ? floorHeight({ isMobile: toolbar === TOOLBAR.STANDING }) : 0)
     + lift.gap
 }
+
+// ── 左下の角 (Issue #479) — 浮遊物が同じ角に 2 つ住む ─────────────────────────
+
+/**
+ * 左下の角に住む浮遊物と、その**積み順** (下から)。
+ *
+ * LINK NETWORK とツアーカードは、どちらも `leftEdgeOffset` × `BOTTOM_TIER.FLOATING`
+ * — **同じ住所**を、互いを知らずに名乗っていた。レイアウトを読むと両方が出て、
+ * どちらも下が隠れた (#479 の追記)。段 (`BOTTOM_TIER`) は「何の上に座るか」を
+ * 端全体で言うが、同じ角に 2 つ住むときの順は言わない — だからここで宣言する。
+ *
+ * 下が LINK NETWORK なのは、シーンに属する常設のパネルだからである。ツアーカードは
+ * 一時の案内で、上へ逃げても失うものが無い。
+ */
+export const LEFT_CORNER_STACK = Object.freeze(['link-network', 'tour-card'])
+
+/**
+ * 左下の角に住む浮遊物の `bottom` (px) — その角の積み上げを計算する唯一の場所。
+ *
+ * 自分より下に積まれた住人の、**いま画面に在る高さ** (`heights`, 不在は 0) の上に
+ * 座る。未宣言の住人と、高さを渡されなかった下の住人では throw する — 既定 0 で
+ * 埋めると、高さを報告し忘れた住人が「居ない」と区別できない (原則 #31)。
+ *
+ * @param {object} occupancy
+ * @param {string} occupancy.occupant  `LEFT_CORNER_STACK` のいずれか
+ * @param {string} occupancy.toolbar   `TOOLBAR` のいずれか
+ * @param {boolean} [occupancy.floorOpen=false]
+ * @param {Record<string, number>} occupancy.heights  下の住人ごとの、画面上の高さ (px)
+ * @returns {number}
+ */
+export function leftCornerBottom({ occupant, toolbar, floorOpen = false, heights }) {
+  const at = LEFT_CORNER_STACK.indexOf(occupant)
+  if (at === -1) {
+    throw new Error(
+      `EdgeOccupancy: 未宣言の左下の住人 "${occupant}" — LEFT_CORNER_STACK に積み順を足すこと (原則 #26 / #31)`)
+  }
+  let bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING, floorOpen })
+  for (const below of LEFT_CORNER_STACK.slice(0, at)) {
+    const h = heights?.[below]
+    if (!Number.isFinite(h) || h < 0) {
+      throw new Error(
+        `EdgeOccupancy: 左下の "${below}" の高さが渡されていない — 不在なら 0 を渡すこと (原則 #31)`)
+    }
+    if (h > 0) bottom += h + EDGE_GAP
+  }
+  return bottom
+}
+

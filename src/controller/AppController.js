@@ -90,7 +90,7 @@ import { lifecycleDescriptor, boundsOf } from '../view/CommandFeedbackMath.js'
 import { SnapFlash }                  from '../view/SnapFlash.js'
 import { CelebrationField }           from '../view/CelebrationField.js'
 import { commandMilestone, celebrationDescriptor } from '../view/CelebrationMath.js'
-import { startTour, nextTourState }   from '../view/TourMath.js'
+import { startTour, nextTourState, TOUR_SELECTION } from '../view/TourMath.js'
 // Launch / Home screen (ADR-089): the Layout DSL entry. The catalog is pure
 // metadata; the controller owns the file → DSL import map (a static JSON import
 // side effect, PHILOSOPHY #3), and the load opens the DSL as a Context
@@ -215,6 +215,13 @@ function _computeLinkOptions(source, target) {
   options.push({ jointType: null, semanticType: 'represents', label: 'Represents' })
 
   return options
+}
+
+/** Field-wise equality of two TourFacts snapshots (skips a store write per event). */
+function sameTourFacts(a, b) {
+  return !!a && !!b && a.solidCount === b.solidCount && a.selection === b.selection &&
+    a.mode === b.mode && a.lastLabel === b.lastLabel && a.lastPhase === b.lastPhase &&
+    a.lastAdded === b.lastAdded
 }
 
 export class AppController {
@@ -364,6 +371,9 @@ export class AppController {
       }
       outlinerView?.removeObject(id)
       this._updateLinkNetwork()
+      // Onboarding tour: the solid count words the add quest ("Add a box" /
+      // "Add another box") and decides whether a box can still be selected.
+      this._updateTour()
       // A removed base frame drops a robot from the roster (ADR-090) — including
       // to ZERO, which is a legal state nothing silently repairs. The entity
       // payload is additive (older emitters omit it), so an absent `obj` also
@@ -1097,7 +1107,12 @@ export class AppController {
     // runs in the animation loop via _syncRobotStage().
 
     // ── CF Link Network Overlay ───────────────────────────────────────────
-    this._linkNetworkView = new LinkNetworkView(id => this._selMgr.selectOnly(id))
+    this._linkNetworkView = new LinkNetworkView(
+      id => this._selMgr.selectOnly(id),
+      // The bottom-left corner is shared with the tour card, which stacks on the
+      // panel's on-screen height (EdgeOccupancy.leftCornerBottom — Issue #479).
+      h => useUIStore.getState().actions.setLinkNetworkHeight(h),
+    )
     this._updateLinkNetworkEdges()
 
     // ── Edge occupancy (right + bottom) ───────────────────────────────────
@@ -4826,8 +4841,12 @@ export class AppController {
     let flag = null
     try { flag = localStorage.getItem('ee_tour') } catch { /* storage denied */ }
     if (flag) return
-    const tour = startTour(this._tourFacts())
-    if (tour) useUIStore.getState().actions.setTour(tour)
+    const facts = this._tourFacts()
+    const tour = startTour(facts)
+    if (tour) {
+      useUIStore.getState().actions.setTourFacts(facts)
+      useUIStore.getState().actions.setTour(tour)
+    }
   }
 
   /**
@@ -4843,8 +4862,10 @@ export class AppController {
    */
   _restartTour() {
     try { localStorage.removeItem('ee_tour') } catch { /* storage denied — session-only tour */ }
-    const tour = startTour(this._tourFacts())
+    const facts = this._tourFacts()
+    const tour = startTour(facts)
     if (tour) {
+      useUIStore.getState().actions.setTourFacts(facts)
       useUIStore.getState().actions.setTour(tour)
     } else {
       // Never a silent no-op (原則 #11): the tour predicates can decide there is
@@ -4862,12 +4883,19 @@ export class AppController {
     for (const o of this._scene.objects.values()) {
       if (o instanceof Solid) solidCount++
     }
+    // What is selected, by type (PHILOSOPHY #2): the tour teaches the box loop,
+    // so a selected robot is not "a box is selected" (Issue #498).
+    const active = this._objSelected ? this._activeObj : null
+    const selection = !active ? TOUR_SELECTION.NONE
+      : active instanceof Solid ? TOUR_SELECTION.BOX
+      : TOUR_SELECTION.OTHER
     return {
       solidCount,
-      hasSelection: !!(this._objSelected && this._activeObj),
+      selection,
       mode: this._scene.selectionMode,
       lastLabel: this._tourLastLanding?.label ?? null,
       lastPhase: this._tourLastLanding?.phase ?? null,
+      lastAdded: this._tourLastLanding?.added ?? TOUR_SELECTION.NONE,
     }
   }
 
@@ -4875,16 +4903,34 @@ export class AppController {
    * Run the pure tour transition against fresh facts and write the result —
    * AppController is the sole writer of `uiStore.tour` (PHILOSOPHY #5).
    * Called from the fact sources: CommandStack landings (with the landing),
-   * objectAdded, activeChanged, and setMode. Identity-compare skips the
+   * objectAdded / objectRemoved, activeChanged, every selection transition
+   * (`SelectionManager._apply`), and setMode. Identity-compare skips the
    * store write on the (frequent) no-change path.
+   *
+   * The facts are written too, even when the quest does not advance: the card's
+   * words follow the scene as it is now (a detour when the step cannot be done
+   * in the current mode / selection — Issue #482 / #479 / #498).
    * @param {{phase: string, label: string}|null} [landing]
    */
   _updateTour(landing = null) {
-    if (landing) this._tourLastLanding = landing
+    if (landing) {
+      // What the landing ADDED, by type — a box is a Solid (PHILOSOPHY #2). The
+      // label is display text: an annotation or a sketch lands as `Add "…"` too
+      // (PR #507 review). Only a push adds; undo / redo of an add is not the user
+      // adding something new. The command itself is not kept.
+      const added = landing.phase === 'push' ? landing.command?.addedEntity : null
+      this._tourLastLanding = {
+        label: landing.label,
+        phase: landing.phase,
+        added: !added ? TOUR_SELECTION.NONE : added instanceof Solid ? TOUR_SELECTION.BOX : TOUR_SELECTION.OTHER,
+      }
+    }
     const store = useUIStore.getState()
     const cur = store.tour
     if (!cur || cur.status !== 'active') return
-    const next = nextTourState(cur, this._tourFacts())
+    const facts = this._tourFacts()
+    if (!sameTourFacts(store.tourFacts, facts)) store.actions.setTourFacts(facts)
+    const next = nextTourState(cur, facts)
     if (next === cur) return
     store.actions.setTour(next)
     if (next?.status === 'done') this._persistTourFlag('done')

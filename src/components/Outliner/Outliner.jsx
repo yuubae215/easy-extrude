@@ -501,6 +501,7 @@ export function Outliner() {
   // derived from the SAME tour state + visibility predicate as the TourCard
   // so the card and the pulsed control cannot disagree (§1.1).
   const tour          = useUIStore(s => s.tour)
+  const tourFacts     = useUIStore(s => s.tourFacts)
   const contextActive = useUIStore(s => s.context.active)
   const floorOpen     = useUIStore(floorIsOpen)
   const demoActive    = useUIStore(s => s.demo.active)
@@ -530,7 +531,7 @@ export function Outliner() {
   const toolbar  = useToolbarPresence()
 
   const pulseAdd = tourVisible(tour, { contextActive, demoActive, galleryOpen, narrow: isMobile })
-    && tourAnchor(tour) === 'outliner-add'
+    && tourAnchor(tour, tourFacts) === 'outliner-add'
   const [draggingId, setDraggingId] = useState(null)
 
   const orderedItems = buildOrderedItems(items)

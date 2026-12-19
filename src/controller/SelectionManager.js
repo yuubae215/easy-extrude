@@ -356,6 +356,9 @@ export class SelectionManager {
     // 8. Everything downstream that reads the selection.
     ctrl._refreshObjectModeStatus()
     ctrl._updateNPanel()
+    // The tour's words follow what is selected (Issue #498 — "Move it" said "box"
+    // while a robot was selected); the controller re-derives and writes them.
+    ctrl._updateTour?.()
     ctrl._updateMobileToolbar()
     ctrl._syncContextProvenance?.()
     ctrl._syncArrangementFocus?.()

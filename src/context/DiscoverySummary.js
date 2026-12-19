@@ -128,11 +128,14 @@ export function checksSummary({ loaded = false, checks = null } = {}) {
  */
 const DISCOVERY_DECLARATION = Object.freeze({
   [DISCOVERY_KIND.UNEXAMINED]: Object.freeze({
-    headline: 'Unexamined',
-    // 未検証は失敗ではない (ADR-105 D2) ので、色の役割は caution ではなく secondary。
+    // 未検証は失敗ではない (ADR-105 D2)。語も「何かが足りない」ではなく「まだ」と
+    // 読める形にする — "Unexamined / Adopt a context document" は初見でエラーに
+    // 読まれた (#479)。内部の語 (adopt / context document) は画面に出さない (#481)。
+    headline: 'Not checked yet',
+    // 色の役割は caution ではなく secondary。
     tone:     'quiet',
-    detail:   'No document adopted yet — nothing has been counted.',
-    exit:     'Adopt one from Layouts / New Project / Import.',
+    detail:   'There is no requirements document yet, so nothing has been checked or counted. This is not an error.',
+    exit:     'Choose one: Start ▾ → From a context template.',
   }),
   [DISCOVERY_KIND.EXAMINED]: Object.freeze({
     headline: 'Counted',
@@ -144,16 +147,21 @@ const DISCOVERY_DECLARATION = Object.freeze({
 
 const CHECKS_DECLARATION = Object.freeze({
   [CHECKS_KIND.UNEXAMINED]: Object.freeze({
-    headline: 'Unexamined',
+    headline: 'Not checked yet',
     tone:     'quiet',
-    detail:   'No document adopted — whether checks exist is unknown.',
-    exit:     'Adopt a context document.',
+    detail:   'Checks come from a requirements document, and none is open yet — this is not an error. '
+            + 'Templates are under Start ▾ → From a context template.',
+    // `exit` is the label of a button that DOES the move (it opens the template
+    // gallery) — so it names the action, not a menu path to follow by hand.
+    exit:     'Choose a requirements template',
   }),
   [CHECKS_KIND.NONE_DECLARED]: Object.freeze({
-    headline: 'No checks declared',
+    headline: 'No checks yet',
     tone:     'quiet',
-    detail:   'The document declares no acceptance checks, so nothing was judged.',
-    exit:     'Declare one in Intake / Wizard.',
+    detail:   'The requirements document has no acceptance checks, so nothing was judged. '
+            + 'Add one with Start ▾ → Guided intake (wizard).',
+    // The button opens the requirements (the floor) — its label says that.
+    exit:     'Open the requirements',
   }),
   [CHECKS_KIND.ALL_PASS]: Object.freeze({
     headline: 'All pass',

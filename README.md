@@ -2,7 +2,7 @@
 
 # easy-extrude
 
-**Sketch, extrude, and lay out a robot work cell — right in your browser.**
+**Lay out a robot work cell in 3D, write down what it must satisfy, and check the layout against it — right in your browser.**
 
 [![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=githubpages)](https://yuubae215.github.io/easy-extrude/)
 [![License](https://img.shields.io/github/license/yuubae215/easy-extrude?style=for-the-badge)](LICENSE)
@@ -12,6 +12,21 @@
 <sub>Recorded from the real app with <a href="tools/screencast/README.md"><code>pnpm screencast</code></a>.</sub>
 
 </div>
+
+---
+
+## What it's for
+
+For people planning a robot work cell — where the robot, the parts and the stations go, and whether that layout does what the cell needs.
+
+```mermaid
+flowchart LR
+  A["Lay out the cell in 3D<br/>boxes, robot, zones"] --> B["Write down the requirements<br/>a context document"]
+  B --> C["Check the layout<br/>conflicts, reach, open questions"]
+  C -- adjust --> A
+```
+
+You can start from either end: model first and add requirements later, or pick a requirements template and lay the cell out to meet it. Until a requirements document is open, the app shows **Not checked yet** — that is the normal starting state, not an error.
 
 ---
 

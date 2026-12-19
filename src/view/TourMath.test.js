@@ -1,14 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  TOUR_STEPS, startTour, nextTourState, tourStepDescriptor,
-  tourAnchor, tourVisible,
+  TOUR_STEPS, TOUR_SELECTION, startTour, nextTourState, tourStepDescriptor,
+  tourAnchor, tourVisible, tourDetour,
 } from './TourMath.js'
+
+const { NONE, BOX, OTHER } = TOUR_SELECTION
 
 // Fresh desktop boot: one solid, selected, object mode, nothing committed.
 const bootFacts = () => ({
-  solidCount: 1, hasSelection: true, mode: 'object',
-  lastLabel: null, lastPhase: null,
+  solidCount: 1, selection: BOX, mode: 'object',
+  lastLabel: null, lastPhase: null, lastAdded: NONE,
 })
 
 // ── Catalog shape ────────────────────────────────────────────────────────────
@@ -20,8 +22,10 @@ test('TOUR_STEPS is a frozen ordered trail with unique ids and total predicates'
   assert.equal(new Set(ids).size, ids.length)
   for (const s of TOUR_STEPS) {
     assert.ok(Object.isFrozen(s))
-    assert.equal(typeof s.title, 'string')
-    assert.equal(typeof s.text, 'string')
+    assert.ok(['string', 'function'].includes(typeof s.title))
+    assert.ok(['string', 'function'].includes(typeof s.text))
+    assert.ok(['object', 'edit'].includes(s.mode), `${s.id} declares its mode`)
+    assert.equal(typeof s.needsBox, 'boolean')
     assert.equal(typeof s.anchor, 'string')
     assert.equal(typeof s.done, 'function')
     // every done predicate is total on valid facts (no throw, boolean-ish)
@@ -40,24 +44,36 @@ test('startTour on fresh boot facts opens the add quest', () => {
   assert.deepEqual(startTour(bootFacts()), { status: 'active', step: 'add' })
 })
 
-test('startTour skips steps the facts already satisfy', () => {
-  // Two solids and a selection → add and select are already demonstrated.
-  const facts = { ...bootFacts(), solidCount: 2 }
-  assert.deepEqual(startTour(facts), { status: 'active', step: 'grab' })
+test('a scene that already has boxes (boot Cube / loaded layout) does not count as "added"', () => {
+  // Issue #482 second half / #479: a loaded layout used to open at "2/5 Select it"
+  // because the add step counted solids. Only the user's own add completes it.
+  assert.deepEqual(startTour({ ...bootFacts(), solidCount: 12 }), { status: 'active', step: 'add' })
+  const state = { status: 'active', step: 'add' }
+  assert.equal(nextTourState(state, { ...bootFacts(), solidCount: 12 }), state)
+})
+
+test('add completes on a BOX added by the user — not on an annotation or sketch with the same label (PR #507 review)', () => {
+  const state = { status: 'active', step: 'add' }
+  const landed = (lastAdded) => ({ ...bootFacts(), lastLabel: 'Add "Thing"', lastPhase: 'push', lastAdded })
+  assert.equal(nextTourState(state, landed(OTHER)), state)
+  assert.equal(nextTourState(state, landed(NONE)), state)
+  assert.notEqual(nextTourState(state, landed(BOX)), state)
+  assert.equal(startTour({ ...bootFacts(), lastAdded: 'robot' }), null, 'malformed lastAdded derives nothing')
+})
+
+test('the add step speaks about the scene that is there', () => {
+  const words = (n) => tourStepDescriptor({ status: 'active', step: 'add' }, { ...bootFacts(), solidCount: n, selection: NONE }).title
+  assert.equal(words(0), 'Add a box')
+  assert.equal(words(1), 'Add another box')
 })
 
 test('startTour opens the first quest the facts leave open', () => {
   const facts = {
-    solidCount: 3, hasSelection: true, mode: 'edit',
-    lastLabel: 'Face Extrude', lastPhase: 'push',
+    solidCount: 3, selection: BOX, mode: 'object',
+    lastLabel: 'Add "Box.003"', lastPhase: 'push', lastAdded: BOX,
   }
-  // add/select/edit/extrude are satisfied; grab still wants a Move landing
-  // (one lastLabel cannot satisfy both grab and extrude — the trail is
-  // honest about which affordance remains undemonstrated).
+  // add and select are demonstrated by these facts; grab wants a Move landing.
   assert.deepEqual(startTour(facts), { status: 'active', step: 'grab' })
-  assert.deepEqual(
-    startTour({ ...facts, lastLabel: 'Move', lastPhase: 'push' }),
-    { status: 'active', step: 'extrude' })
 })
 
 test('startTour degrades to null on malformed facts — no wrong hint (#11)', () => {
@@ -65,7 +81,8 @@ test('startTour degrades to null on malformed facts — no wrong hint (#11)', ()
   assert.equal(startTour({}), null)
   assert.equal(startTour({ ...bootFacts(), solidCount: NaN }), null)
   assert.equal(startTour({ ...bootFacts(), solidCount: -1 }), null)
-  assert.equal(startTour({ ...bootFacts(), hasSelection: 1 }), null)
+  assert.equal(startTour({ ...bootFacts(), selection: true }), null)
+  assert.equal(startTour({ ...bootFacts(), selection: 'robot' }), null)
   assert.equal(startTour({ ...bootFacts(), mode: '' }), null)
   assert.equal(startTour({ ...bootFacts(), lastPhase: 'preview' }), null)
 })
@@ -80,7 +97,7 @@ test('nextTourState returns the SAME reference while the quest is open', () => {
 test('nextTourState advances when the open quest completes, skipping satisfied steps', () => {
   const state = { status: 'active', step: 'add' }
   // Adding a box auto-selects it → select is skipped, grab opens.
-  const facts = { ...bootFacts(), solidCount: 2, lastLabel: 'Add "Box.002"', lastPhase: 'push' }
+  const facts = { ...bootFacts(), solidCount: 2, lastLabel: 'Add "Box.002"', lastPhase: 'push', lastAdded: BOX }
   assert.deepEqual(nextTourState(state, facts), { status: 'active', step: 'grab' })
 })
 
@@ -94,11 +111,18 @@ test('grab completes only on a committed Move push, not undo or another label', 
     { status: 'active', step: 'edit' })
 })
 
+test('select and grab are about a BOX — a selected robot satisfies neither (Issue #498)', () => {
+  const select = { status: 'active', step: 'select' }
+  assert.equal(nextTourState(select, { ...bootFacts(), selection: OTHER }), select)
+  const grab = { status: 'active', step: 'grab' }
+  assert.equal(nextTourState(grab, { ...bootFacts(), selection: OTHER, lastLabel: 'Move', lastPhase: 'push' }), grab)
+})
+
 test('the last quest completion lands on done', () => {
   const state = { status: 'active', step: 'extrude' }
   const facts = {
-    solidCount: 2, hasSelection: true, mode: 'edit',
-    lastLabel: 'Face Extrude', lastPhase: 'push',
+    solidCount: 2, selection: BOX, mode: 'edit',
+    lastLabel: 'Face Extrude', lastPhase: 'push', lastAdded: NONE,
   }
   assert.deepEqual(nextTourState(state, facts), { status: 'done' })
 })
@@ -125,21 +149,59 @@ test('a corrupt state (unknown step id) degrades to null — no wrong hint (#11)
 // ── Rendering projections ────────────────────────────────────────────────────
 
 test('tourStepDescriptor projects the open quest with its trail position', () => {
-  const d = tourStepDescriptor({ status: 'active', step: 'grab' })
+  const d = tourStepDescriptor({ status: 'active', step: 'grab' }, bootFacts())
   assert.equal(d.id, 'grab')
   assert.equal(d.index, 3)
   assert.equal(d.total, TOUR_STEPS.length)
   assert.ok(Array.isArray(d.keys))
-  assert.equal(tourStepDescriptor(null), null)
-  assert.equal(tourStepDescriptor({ status: 'done' }), null)
-  assert.equal(tourStepDescriptor({ status: 'active', step: 'fly' }), null)
+  assert.equal(d.detour, null)
+  assert.equal(tourStepDescriptor(null, bootFacts()), null)
+  assert.equal(tourStepDescriptor({ status: 'done' }, bootFacts()), null)
+  assert.equal(tourStepDescriptor({ status: 'active', step: 'fly' }, bootFacts()), null)
+})
+
+// ── Detours: the words follow the scene as it is now ─────────────────────────
+
+test('in Edit Mode an Object Mode step shows the way back instead of its instruction (#498)', () => {
+  const d = tourStepDescriptor({ status: 'active', step: 'add' }, { ...bootFacts(), mode: 'edit' })
+  assert.match(d.detour.text, /Edit Mode/)
+  assert.deepEqual([...d.detour.keys], ['Tab'])
+  assert.equal(d.index, 1, 'progress does not move — only the words')
+})
+
+test('the extrude step outside Edit Mode says to enter it first', () => {
+  const step = TOUR_STEPS.find(s => s.id === 'extrude')
+  assert.match(tourDetour(step, { ...bootFacts(), mode: 'object' }).text, /Enter Edit Mode/)
+  assert.match(tourDetour(step, { ...bootFacts(), mode: 'object', selection: NONE }).text, /Select a box/)
+  assert.equal(tourDetour(step, { ...bootFacts(), mode: 'edit' }), null)
+})
+
+test('a step that acts on a box says so when no box — or not a box — is selected', () => {
+  const grab = TOUR_STEPS.find(s => s.id === 'grab')
+  assert.match(tourDetour(grab, { ...bootFacts(), selection: NONE }).text, /Select a box first/)
+  assert.match(tourDetour(grab, { ...bootFacts(), selection: OTHER }).text, /not a box/)
+  assert.match(tourDetour(grab, { ...bootFacts(), selection: NONE, solidCount: 0 }).text, /no box/)
+  assert.equal(tourDetour(grab, bootFacts()), null)
+})
+
+test('the add and select steps can be done from any Object Mode selection', () => {
+  for (const id of ['add', 'select']) {
+    const step = TOUR_STEPS.find(s => s.id === id)
+    for (const selection of [NONE, BOX, OTHER]) {
+      assert.equal(tourDetour(step, { ...bootFacts(), selection }), null, `${id}/${selection}`)
+    }
+  }
 })
 
 test('tourAnchor derives from the same descriptor (one state, one anchor — §1.1)', () => {
-  assert.equal(tourAnchor({ status: 'active', step: 'add' }), 'outliner-add')
-  assert.equal(tourAnchor({ status: 'active', step: 'grab' }), 'canvas')
-  assert.equal(tourAnchor({ status: 'done' }), null)
-  assert.equal(tourAnchor(null), null)
+  assert.equal(tourAnchor({ status: 'active', step: 'add' }, bootFacts()), 'outliner-add')
+  assert.equal(tourAnchor({ status: 'active', step: 'grab' }, bootFacts()), 'canvas')
+  assert.equal(tourAnchor({ status: 'done' }, bootFacts()), null)
+  assert.equal(tourAnchor(null, bootFacts()), null)
+})
+
+test('nothing pulses while a detour is shown — the step\'s control is not the next move', () => {
+  assert.equal(tourAnchor({ status: 'active', step: 'add' }, { ...bootFacts(), mode: 'edit' }), null)
 })
 
 test('tourVisible suppresses under any overlay without touching the state', () => {

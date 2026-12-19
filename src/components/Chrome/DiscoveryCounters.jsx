@@ -83,7 +83,7 @@ export function DiscoveryCounters({ compact = false }) {
     <button
       onClick={() => onClick?.()}
       title={`${decl.headline} — ${decl.detail}${decl.exit ? `\n→ ${decl.exit}` : ''}`}
-      aria-label={unexamined ? 'Unexamined — adopt a context document' : 'Open the floor'}
+      aria-label={unexamined ? 'Not checked yet — choose a requirements template' : 'Open the floor'}
       {...handlers}
       style={{
         display:       'flex',
@@ -109,7 +109,7 @@ export function DiscoveryCounters({ compact = false }) {
         // D2 が守っている区別 (未検証 ≠ 測って 0) は残る。語は aria-label と title に在る。
         <span style={{ color: TONE.quiet, whiteSpace: 'nowrap' }}>
           <span style={{ marginRight: compact ? '0' : '5px' }}>◌</span>
-          {compact ? '' : 'Unexamined — no context adopted'}
+          {compact ? '' : 'Not checked yet'}
         </span>
       ) : (
         COUNTER_META.map(c => (
