@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { DISCOVERY_LEGEND } from '../../view/DiscoveryLegend.js'
 import { TermHint } from '../Chrome/TermHint.jsx'
 import { COLOR } from '../../theme/tokens.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 
 /**
  * CounterLegend — the printed legend for the header's counters (`≈ ⚑ ◇`), at
@@ -14,8 +15,16 @@ import { COLOR } from '../../theme/tokens.js'
  *
  * Static on purpose: it names the glyphs and never reads the counts, so the
  * panel still does not count (ADR-105 — `DiscoveryOutsideTheFloor.test.js`).
+ *
+ * Only where there is no fine pointer (PR #509 review). A mouse already reads the
+ * same legend in the counters' tooltip, so printing it there too would make every
+ * desktop user pay a row of panel height for a reader they do not need — and the
+ * panel's height is tightest on small screens (#492). The question asked is the
+ * input's, not the width's (`hasFinePointer`, not `isNarrowViewport`): a wide
+ * tablet has no hover either.
  */
 export function CounterLegend() {
+  if (hasFinePointer()) return null
   return (
     <div
       data-counter-legend

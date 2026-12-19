@@ -459,6 +459,9 @@ test('desktop onboarding tour derives its quest from scene facts', async ({ page
 test('template load opens the negotiate tab (production Context overlay)', async ({ page }) => {
   await boot(page)
   await loadTemplateIntoNegotiate(page)
+  // A mouse reads the counters' legend in their tooltip, so the panel does not
+  // spend a row printing it (the touch lane asserts the opposite — PR #509).
+  await expect(page.locator('[data-counter-legend]')).toHaveCount(0)
 })
 
 test('launch Home screen loads a process-layout template (ADR-089)', async ({ page }) => {

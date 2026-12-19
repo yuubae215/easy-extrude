@@ -88,7 +88,7 @@ export function DiscoveryCounters({ compact = false }) {
     <button
       onClick={() => onClick?.()}
       title={`${decl.headline} — ${decl.detail}${unexamined ? '' : `\n\n${LEGEND}`}${decl.exit ? `\n\n→ ${decl.exit}` : ''}`}
-      aria-label={unexamined ? 'Not checked yet — choose a requirements template' : 'Requirement counts — open the requirements panel'}
+      aria-label={unexamined ? `${decl.headline} — choose a requirements template` : 'Requirement counts — open the requirements panel'}
       {...handlers}
       style={{
         display:       'flex',
@@ -114,7 +114,7 @@ export function DiscoveryCounters({ compact = false }) {
         // D2 が守っている区別 (未検証 ≠ 測って 0) は残る。語は aria-label と title に在る。
         <span style={{ color: TONE.quiet, whiteSpace: 'nowrap' }}>
           <span style={{ marginRight: compact ? '0' : '5px' }}>{UNEXAMINED_GLYPH}</span>
-          {compact ? '' : 'Not checked yet'}
+          {compact ? '' : decl.headline}
         </span>
       ) : (
         COUNTER_META.map(c => (

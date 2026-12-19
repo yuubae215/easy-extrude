@@ -28,7 +28,10 @@ test('tapping the counters shows what each glyph means, and ⓘ opens the explan
 
   // ◌ — nothing checked yet. The tap opens the template gallery, which says what ◌ means.
   await page.getByRole('button', { name: 'Not checked yet — choose a requirements template' }).tap()
-  await expect(page.getByText(/in the header means not checked yet/)).toBeVisible()
+  const unexamined = page.locator('[data-unexamined-legend]')
+  await expect(unexamined).toContainText('◌')
+  await expect(unexamined).toContainText('Not checked yet')
+  await expect(unexamined).toContainText('There is no requirements file yet')
 
   await page.getByRole('button', { name: 'Robot Cell — Simple' }).tap()
   const replace = page.locator('button:text-is("Replace")')

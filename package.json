@@ -28,7 +28,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.js\"",
     "test:adr": "node scripts/check-adr-status.mjs",
-    "test:deferrals": "node scripts/check-deferrals.mjs",
+    "test:deferrals": "node --test scripts/deferral-removal.test.mjs && node scripts/check-deferrals.mjs",
     "test:commit-meta": "node --test scripts/commit-meta.test.mjs",
     "test:trailers": "node --test scripts/check-commit-trailers.test.mjs scripts/prepare-commit-msg.test.mjs && node scripts/check-commit-trailers.mjs",
     "metrics:commits": "node scripts/commit-meta.mjs report",

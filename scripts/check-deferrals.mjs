@@ -29,7 +29,7 @@
  * それを直すために作った成果物の中で再生産されていた — 満期を*書く欄*を作ったことと、
  * その欄を*読む機械*が在ることは別の事実である。Q5 はその差を数える。
  *
- * ## 8 つの問い (Q6 / Q7 は ADR-123 / ADR-124、Q8 は ADR-154 で追加)
+ * ## 9 つの問い (Q6 / Q7 は ADR-123 / ADR-124、Q8 は ADR-154、Q9 は PR #509 レビューで追加)
  *
  *   Q1 RATCHET   — 登録簿に覆われていない残しの箇所数。**超えても下回っても** fail。
  *                  下回りも落とすのは、債務を払ったのに baseline が古いままだと
@@ -59,6 +59,9 @@
  *                  帰属なしは ratchet (木の無い cutoff 前 ADR = DEF-028 の配下)、2 項以上は fail。
  *                  残し全体は既に項 `d` の分母として事業木に吊られている (ADR-109 の木) —
  *                  欠けていたのは**1 行ずつの**帰属で、どの項の価値が止まっているかが言えなかった。
+ *   Q9 REMOVAL   — 満期 trigger が発火していない行を登録簿から消したら、base..HEAD の
+ *                  コミットに `Retires-DEF: DEF-NNN — <置き換えた検査>` が要る。Q2 は行が
+ *                  在るあいだしか見ないので、手で消す経路が素通りだった (scripts/deferral-removal.mjs)。
  *
  * ## 母集団の作り方 (ここが要点)
  *
@@ -96,6 +99,8 @@ import { fileURLToPath } from 'node:url'
 
 import { adrStatuses } from './adr-status.mjs'
 import { hasExpiryTrigger, evaluateTriggers, TRIGGER_HELP } from './expiry-trigger.mjs'
+import { unprovenRemovals } from './deferral-removal.mjs'
+import { execFileSync } from 'node:child_process'
 import { collectHangSites, treeOfAdr } from './gsn-attribution.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -545,6 +550,39 @@ for (const row of ledger ?? []) {
   }
 }
 
+// ── Q9 REMOVAL (PR #509 レビュー — 詳細は scripts/deferral-removal.mjs) ──────────
+//
+// Q2 は行が在るあいだだけ満期を見る。満期が発火していない行を手で消す経路は、
+// base (分岐点) の登録簿と比べなければ見えない。base が読めない環境 (浅い clone 等) では
+// 黙って通さず「未検査」と印字する (原則 #11)。CI は fetch-depth: 0 で base を持つ。
+
+let removalNote = ''
+const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+let base = process.env.DEFERRAL_BASE ?? null
+try { base ??= git('merge-base', 'HEAD', 'origin/main').trim() } catch { base = null }
+if (base === null) {
+  removalNote = 'Q9 未検査 (base が読めない — origin/main が無い)'
+} else if (ledger !== null) {
+  let baseText = null
+  try { baseText = git('show', `${base}:${LEDGER}`) } catch { /* base に登録簿が無い */ }
+  if (baseText !== null) {
+    const baseRows = baseText.split('\n').map(l => l.trim()).filter(l => l.startsWith('| DEF-'))
+      .map(l => { const c = l.split('|').map(x => x.trim()); return { id: c[1], expiry: c[3] } })
+    const messages = git('log', '--format=%B', `${base}..HEAD`)
+    const unproven = unprovenRemovals(baseRows, ledger, messages,
+      (expiry) => evaluateTriggers(expiry, { root: ROOT, statuses }))
+    for (const r of unproven) {
+      errors.push(
+        `Q9 REMOVAL: ${r.id} を登録簿から消したが、その満期 (${r.triggers}) はまだ発火していない。\n` +
+        '    宣言した閉じ方と実際に閉じた理由がずれている (原則 #32)。どちらかにすること:\n' +
+        '      · 満期の条件が古くなっていて、別の検査が今それを問うなら — コミットメッセージに\n' +
+        `        「Retires-DEF: ${r.id} — <その検査の名前>」の行を書く\n` +
+        '      · まだ片付いていないなら — 行を戻す')
+    }
+    removalNote = `Q9 削除 ${baseRows.filter(r => !ledger.some(h => h.id === r.id)).length} 件を検査`
+  }
+}
+
 // ── Q5 REACH ─────────────────────────────────────────────────────────────────
 
 const proseExpiry = (ledger ?? []).filter(r => !hasExpiryTrigger(r.expiry))
@@ -867,4 +905,5 @@ console.error(
   `帰属なし ${unattributed.length} 件 (baseline ${UNATTRIBUTED_BASELINE})\n` +
   '  項ごとの滞留 (ADR-154): ' +
   [...stallByTerm].sort((a, b) => b[1].length - a[1].length)
-    .map(([t, ids]) => `${t} ${ids.length}`).join(' · '))
+    .map(([t, ids]) => `${t} ${ids.length}`).join(' · ') +
+  (removalNote ? `\n  ${removalNote}` : ''))
