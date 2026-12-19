@@ -91,7 +91,12 @@ function overlayFiles() {
  * **対象外として宣言した**全画面オーバーレイ。理由なしの除外は、忘れられた
  * 除外と区別がつかない (だから空でも配列は残す — 0 は宣言させる)。
  */
-const NOT_A_SCREEN_CLAIM = []
+const NOT_A_SCREEN_CLAIM = [
+  { key: 'src/components/Boot/BootFailureNotice.jsx',
+    why: '起動に失敗したとき (3D を描けない / 起動中の例外) editor shell の**代わりに**描かれる (起動ゲート src/main.js — Issue #482)。'
+       + 'UIShell も uiStore の stage も存在しない状態でしか立たないので、他の面と同じ画面に居ることが'
+       + '構造上起きず、順序を競う相手が 0 枚 — 段を持つ理由が無い' },
+]
 
 // ─── 1. 宣言を持たない面の個数 ───────────────────────────────────────────────
 
