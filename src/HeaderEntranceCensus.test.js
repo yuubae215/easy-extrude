@@ -323,8 +323,9 @@ test('menuFor throws for a verb whose objects are not arguments', () => {
 test('every menu row has its own icon — no two rows of one menu share a glyph, and none borrows the trigger\'s (#481)', () => {
   // Before #481 every row drew its MENU's icon: `Start ▾` showed the same grid
   // six times and `Context ▾` the same ▷ three times, so the icon told the rows
-  // apart from nothing. A row's icon is declared on the row (the entrance
-  // tables), and is asked here for every menu the header renders.
+  // apart from nothing. A row names its glossary TERM and its icon is that
+  // term's (`TERM_ICON` — same thing, same glyph on every screen); asked here
+  // for every menu the header renders.
   const problems = []
   for (const verb of OVERFLOW_VERBS) {
     const menu = menuFor(verb)
@@ -338,7 +339,17 @@ test('every menu row has its own icon — no two rows of one menu share a glyph,
     }
   }
   assert.deepEqual(problems, [], '\n  ' + problems.join('\n  ') +
-    '\n  → 行の宣言 (src/view/HeaderEntrances.js) に、その行の中身を表す icon を足す (markup は HeaderIcons.js)。\n')
+    '\n  → 行に term を宣言し、その語のアイコンを src/view/Glossary.js の TERM_ICON に置く (markup は HeaderIcons.js)。\n')
+
+  // The icon is the term's, never the row's own (PR #510 review): a row that wrote
+  // `icon:` itself could give the same thing a different glyph than another screen.
+  const raw = [
+    ...Object.entries(START_ENTRY_BY_KIND).map(([k, r]) => [`start/${k}`, r]),
+    ...Object.entries(FILE_TARGETS_BY_VERB).flatMap(([v, rows]) => rows.map(r => [`${v}/${r.object}`, r])),
+    ...FLOOR_TARGETS.map(r => [`floor/${r.object}`, r]),
+  ]
+  const own = raw.filter(([, r]) => 'icon' in r || !r.term).map(([k]) => k)
+  assert.deepEqual(own, [], '行が自分で icon を持つか term が無い — term を宣言し、icon は TERM_ICON から読む')
 
   // …and the rows draw the row's icon, not the menu's.
   const menus = stripCommentsFlat(readFileSync(repoPath('src/components/Header/HeaderMenus.jsx'), 'utf8'))

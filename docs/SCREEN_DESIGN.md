@@ -1188,17 +1188,17 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 - **例外の文はトーストにそのまま出さない。** `toastReason(err)` を通す: ADR 番号を落とし、開発者の言語
   (日本語) の文は平易な代わりの文にしてコンソールへ送る。
 - **メニューの行は行ごとのアイコンを持つ。** `Start ▾` は 6 行すべてが引金と同じグリッド、`Context ▾` は
-  3 行すべてが ▷ で、アイコンが行を見分けていなかった。今は行の宣言 (`src/view/HeaderEntrances.js` の
-  `icon`) がその行の中身を表す図を名指す — 配置の縮図・クリップボード・本・旗・手順・人 / 天秤・範囲の
-  つまみ・点線の範囲 / JSON・サーバ・要求ファイル。1 つのメニューの中で同じ図を 2 行に使わず、引金の図も
-  借りない。
+  3 行すべてが ▷ で、アイコンが行を見分けていなかった。今は各行が対訳表の語 (`term`) を名指し、図は
+  **語の側**に置く (`src/view/Glossary.js` の `TERM_ICON`) — 配置の縮図・クリップボード・本・旗・手順・人 /
+  天秤・範囲のつまみ・点線の範囲 / JSON・サーバ・要求ファイル。同じ物はどの画面でも同じ図になり、1 つの
+  図は 1 つの語だけを表す。1 つのメニューの中で同じ図を 2 行に使わず、引金の図も借りない。
 - **説明を hover だけに置かない。** title だけの説明はタッチで読めないので、語の隣にタップで開く ⓘ (`TermHint`) を置く。
 - ロボット分野の語 (TCP・reach envelope・parallel jaw・frustum …) は対象ユーザーの語なので**残し**、ⓘ で補う。
 - README の「What it's for」も同じ言葉で書く (census が数える)。
 
 問い所: `src/GlossaryCensus.test.js` (退役語・ADR 番号が UI に出うる文字列に残っていない /
 `showToast` が `err.message` を直接出さない / label を変えたら旧 label が退役語に入っている / 説明が title だけに無い)、
-`src/HeaderEntranceCensus.test.js` (メニューの行ごとのアイコン)。初出時の図つき説明 (COACH 欄) は未着手。
+`src/HeaderEntranceCensus.test.js` (メニューの行ごとのアイコン — 語から読む)。初出時の図つき説明 (COACH 欄) は未着手。
 
 ## Related Documents
 

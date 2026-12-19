@@ -31,7 +31,8 @@ import assert from 'node:assert/strict'
 import { collectSources, readFileSync, relPath, repoPath } from './census/sources.js'
 import { assertCoversPopulation, assertDeclarationsExist } from './census/partition.js'
 import { userFacingSource, JAPANESE } from './census/uiText.js'
-import { GLOSSARY, TERM, glossary, explainTerm } from './view/Glossary.js'
+import { GLOSSARY, TERM, TERM_ICON, glossary, explainTerm, termIcon } from './view/Glossary.js'
+import { ICON } from './components/Header/HeaderIcons.js'
 import { DEVELOPER_SCRIPT } from './view/ToastReason.js'
 
 /** 用語ではないが、画面に出してはいけない実装の言葉。 */
@@ -129,6 +130,13 @@ const LABEL_HISTORY = {
   [TERM.TOP_REQUIREMENT]: ['top-level requirement'],
   [TERM.SERVER_VERSION]: ['server version'],
   [TERM.NOT_CHECKED]: ['not checked'],
+  [TERM.LAYOUT_TEMPLATE]: ['layout template'],
+  [TERM.REQUIREMENTS_TEMPLATE]: ['requirements template'],
+  [TERM.GUIDED_STORY]: ['guided story'],
+  [TERM.QUEST_TOUR]: ['quest tour'],
+  [TERM.GUIDED_INTAKE]: ['guided intake'],
+  [TERM.SCENE_JSON]: ['scene JSON'],
+  [TERM.SERVER_SCENE]: ['scene on the server'],
   [TERM.TCP]: ['TCP'],
   [TERM.REACH_ENVELOPE]: ['reach envelope'],
   [TERM.PARALLEL_JAW]: ['parallel jaw'],
@@ -184,6 +192,23 @@ test('対訳表: label を変えたら、古い言い方は退役語に入って
     howDerived: 'GLOSSARY の全行',
     onNew: 'LABEL_HISTORY に [label] の行を足す',
   })
+})
+
+test('語のアイコン: 宣言された語にだけ付き、実在し、1 つのアイコンは 1 つの語だけを表す (PR #510 レビュー)', () => {
+  // The icon belongs to the word, so "same thing, same glyph" is decided here once.
+  // The converse is asked too: a glyph that stood for two words would make the
+  // icon say nothing about which one it is.
+  const problems = []
+  const byIcon = new Map()
+  for (const [term, icon] of Object.entries(TERM_ICON)) {
+    if (!GLOSSARY[term]) problems.push(`${term}: GLOSSARY に無い語にアイコンがある`)
+    if (!ICON[icon]) problems.push(`${term}: "${icon}" が HeaderIcons の ICON に無い`)
+    if (byIcon.has(icon)) problems.push(`"${icon}" が ${byIcon.get(icon)} と ${term} の 2 語を表している`)
+    byIcon.set(icon, term)
+  }
+  assert.deepEqual(problems, [], '\n' + problems.join('\n'))
+  assert.throws(() => termIcon(TERM.TCP), /アイコンが無い/)
+  assert.throws(() => termIcon('no-such-term'), /未宣言の語/)
 })
 
 test('対訳表: 未宣言の語は throw する (原則 #31)', () => {

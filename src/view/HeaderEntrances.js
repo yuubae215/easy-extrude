@@ -47,7 +47,7 @@
  * 現れない — 対象は引数であって動詞ではない。ここに行を足すことがヘッダを
  * 伸ばす唯一の正当な経路であり、そのとき D2 の ratchet に当たる。
  */
-import { glossary, TERM } from './Glossary.js'
+import { glossary, termIcon, TERM } from './Glossary.js'
 
 export const HEADER_VERB = Object.freeze({
   /** モードを切り替える (Object / Edit — ADR-008)。 */
@@ -134,34 +134,34 @@ export function requirementReason(requirement) {
 export const FILE_TARGETS_BY_VERB = Object.freeze({
   [HEADER_VERB.EXPORT]: Object.freeze([
     Object.freeze({
-      object: FILE_OBJECT.SCENE, label: 'Scene as JSON', icon: 'scene-json', callback: 'onExportJson',
+      object: FILE_OBJECT.SCENE, label: 'Scene as JSON', term: TERM.SCENE_JSON, callback: 'onExportJson',
       shortcut: 'Ctrl+E', requires: null,
       why: 'raw ジオメトリの持ち出し。ADR-050 が「Context を伴わないシーンは .json」と決めた対象。',
     }),
     Object.freeze({
-      object: FILE_OBJECT.SERVER, label: 'Scene to server', icon: 'server', callback: 'onSaveScene',
+      object: FILE_OBJECT.SERVER, label: 'Scene to server', term: TERM.SERVER_SCENE, callback: 'onSaveScene',
       shortcut: null, requires: REQUIRES.BFF,
       why: '同じ「持ち出す」で、宛先がファイルではなく BFF。動詞は同じなので入口も同じ。',
     }),
     Object.freeze({
-      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', icon: 'requirements-file', callback: 'onExportCtxJson',
+      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', term: TERM.REQUIREMENTS_FILE, callback: 'onExportCtxJson',
       shortcut: null, requires: REQUIRES.CONTEXT_DOC,
       why: '.ctx.json が正準 (ADR-050)。UI の都合でシーンと統合しない — 却下案 C。',
     }),
   ]),
   [HEADER_VERB.IMPORT]: Object.freeze([
     Object.freeze({
-      object: FILE_OBJECT.SCENE, label: 'Scene from JSON', icon: 'scene-json', callback: 'onImportJson',
+      object: FILE_OBJECT.SCENE, label: 'Scene from JSON', term: TERM.SCENE_JSON, callback: 'onImportJson',
       shortcut: 'Ctrl+I', requires: null,
       why: '持ち出しの逆写像。対象が同じなので同じ引数名で並ぶ。',
     }),
     Object.freeze({
-      object: FILE_OBJECT.SERVER, label: 'Scene from server', icon: 'server', callback: 'onLoadScene',
+      object: FILE_OBJECT.SERVER, label: 'Scene from server', term: TERM.SERVER_SCENE, callback: 'onLoadScene',
       shortcut: null, requires: REQUIRES.BFF,
       why: 'BFF 未接続でも**消さない** — 消える入口は入口の個数を接続状態の関数にする。',
     }),
     Object.freeze({
-      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', icon: 'requirements-file', callback: 'onImportCtxJson',
+      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', term: TERM.REQUIREMENTS_FILE, callback: 'onImportCtxJson',
       shortcut: null, requires: null,
       why: '文書の採択そのものなので、文書が無い状態こそが正しい起点 (前提を持たない)。',
     }),
@@ -216,37 +216,37 @@ export const START_KIND = Object.freeze({
  */
 export const START_ENTRY_BY_KIND = Object.freeze({
   [START_KIND.LAYOUT_TEMPLATE]: Object.freeze({
-    label: 'From a layout template', icon: 'layout-plan', callback: 'onOpenHome', shortcut: null, requires: null,
+    label: 'From a layout template', term: TERM.LAYOUT_TEMPLATE, callback: 'onOpenHome', shortcut: null, requires: null,
     adr: 'ADR-089',
     why: '起動時のホーム画面と同じギャラリー。ADR-089 の**起動経路は畳まない** (D5) — '
        + 'ここに在るのは、スキップ設定を有効にした人のための**再入口**である。',
   }),
   [START_KIND.CONTEXT_TEMPLATE]: Object.freeze({
-    label: 'From a requirements template (New Project)', icon: 'requirements-template', callback: 'onOpenTemplateGallery', shortcut: null, requires: null,
+    label: 'From a requirements template (New Project)', term: TERM.REQUIREMENTS_TEMPLATE, callback: 'onOpenTemplateGallery', shortcut: null, requires: null,
     adr: 'ADR-051',
     why: '文書を採択して始める。発見カウンタの `unexamined` が名指しする出口と同じ先 (ADR-105)。',
   }),
   [START_KIND.STORY]: Object.freeze({
-    label: 'Guided story (tutorial)', icon: 'story', callback: 'onContextDemoClick', shortcut: null, requires: null,
+    label: 'Guided story (tutorial)', term: TERM.GUIDED_STORY, callback: 'onContextDemoClick', shortcut: null, requires: null,
     adr: 'ADR-047',
     why: '6 ステップの物語。`Context ▾` の奥に居たので「始める」として数えられていなかった '
        + '(03-implementation-order.md が「4 重導線」と書いた誤りの出所)。',
   }),
   [START_KIND.QUESTS]: Object.freeze({
-    label: 'Quest tour (5 quests)', icon: 'quest-flag', callback: 'onTourRestart', shortcut: null, requires: REQUIRES.FINE_POINTER,
+    label: 'Quest tour (5 quests)', term: TERM.QUEST_TOUR, callback: 'onTourRestart', shortcut: null, requires: REQUIRES.FINE_POINTER,
     adr: 'ADR-065',
     why: '左下のカードは**初回だけ**種が撒かれ、✕ を押すと二度と戻らなかった = 入口が無かった。 '
        + '畳むにあたって再入口 (`onTourRestart`) を作った — 畳むことは消すことではない (原則 #16)。',
   }),
   [START_KIND.GUIDED_INTAKE]: Object.freeze({
-    label: 'Guided intake (wizard)', icon: 'wizard-steps', callback: 'onWizardStart', shortcut: null, requires: REQUIRES.CONTEXT_DOC,
+    label: 'Guided intake (wizard)', term: TERM.GUIDED_INTAKE, callback: 'onWizardStart', shortcut: null, requires: REQUIRES.CONTEXT_DOC,
     adr: 'ADR-063',
     why: '文書の中を埋める順序つきの器なので、文書が要る。器は ADR-106 (Phase 3) で '
        + '`ContextLayer` のタブから `DocIntakeLayer` (ADR-112 で**恒久住所**) へ移ったが、'
        + '**入口はここ 1 つのまま**である — 器が動いても入口は増えない、が両 ADR の接点。',
   }),
   [START_KIND.CRITERIA_HEARING]: Object.freeze({
-    label: 'Collect the criteria (end users)', icon: 'end-users', callback: 'onCriteriaHearingStart', shortcut: null, requires: REQUIRES.CONTEXT_DOC,
+    label: 'Collect the criteria (end users)', term: TERM.COLLECT_CRITERIA, callback: 'onCriteriaHearingStart', shortcut: null, requires: REQUIRES.CONTEXT_DOC,
     adr: 'ADR-165',
     why: '設計の前にエンドユーザ全員の期待値と重みを聞き切る順序つきの器 (D3)。誘導インテークと同じ '
        + '文書の入口 (`DocIntakeLayer`) に載るが、**別の問い**なので別の入口を持つ — 誘導インテークの '
@@ -291,13 +291,13 @@ export function startEntryFor(kind) {
  * の呼び出し閉包を辿り、`contextStart(` に到達するかを数える。
  */
 export const FLOOR_TARGETS = Object.freeze([
-  Object.freeze({ object: 'negotiate',     label: glossary(TERM.RESOLVE_CONFLICTS).label, hint: glossary(TERM.RESOLVE_CONFLICTS).explain, icon: 'resolve-conflicts',
+  Object.freeze({ object: 'negotiate',     label: glossary(TERM.RESOLVE_CONFLICTS).label, hint: glossary(TERM.RESOLVE_CONFLICTS).explain, term: TERM.RESOLVE_CONFLICTS,
     callback: 'onContextNegotiate',   shortcut: null, requires: null,
     why: '衝突の解消 = 場そのもの (ADR-049 Phase 4)。' }),
-  Object.freeze({ object: 'author',        label: glossary(TERM.ADJUST_RANGES).label, hint: glossary(TERM.ADJUST_RANGES).explain, icon: 'adjust-range',
+  Object.freeze({ object: 'author',        label: glossary(TERM.ADJUST_RANGES).label, hint: glossary(TERM.ADJUST_RANGES).explain, term: TERM.ADJUST_RANGES,
     callback: 'onContextAuthor',      shortcut: null, requires: null,
     why: '許容領域を 3D で動かしながら交渉する (ADR-049 Phase 3)。' }),
-  Object.freeze({ object: 'region-ghosts', label: glossary(TERM.UNDECIDED_RANGES).label, hint: glossary(TERM.UNDECIDED_RANGES).explain, icon: 'undecided-range',
+  Object.freeze({ object: 'region-ghosts', label: glossary(TERM.UNDECIDED_RANGES).label, hint: glossary(TERM.UNDECIDED_RANGES).explain, term: TERM.UNDECIDED_RANGES,
     callback: 'onContextRegionGhost', shortcut: null, requires: null,
     why: '未確定帯の表示 (ADR-050 §5.3)。ADR-107 で変数選択の 3D の姿にもなった。' }),
 ])
@@ -459,14 +459,17 @@ const MENU_TRIGGER_BY_VERB = Object.freeze({
 
 /** 動詞ごとの引数の**出所** (正準表を指すだけ — 中身を写さない)。 */
 function itemsForVerb(verb) {
+  // A row names its TERM; its icon is the term's, read from the glossary (#481 /
+  // PR #510 review) — the same thing draws the same glyph on every screen.
+  const withIcon = row => ({ ...row, icon: termIcon(row.term) })
   if (verb === HEADER_VERB.START) {
-    return Object.entries(START_ENTRY_BY_KIND).map(([kind, entry]) => ({ key: kind, ...entry }))
+    return Object.entries(START_ENTRY_BY_KIND).map(([kind, entry]) => withIcon({ key: kind, ...entry }))
   }
   if (verb === HEADER_VERB.EXPORT || verb === HEADER_VERB.IMPORT) {
-    return fileTargetsFor(verb).map(t => ({ key: t.object, ...t }))
+    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, ...t }))
   }
   if (verb === HEADER_VERB.OPEN_FLOOR) {
-    return FLOOR_TARGETS.map(t => ({ key: t.object, ...t }))
+    return FLOOR_TARGETS.map(t => withIcon({ key: t.object, ...t }))
   }
   return null
 }
