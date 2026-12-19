@@ -9,6 +9,7 @@ import { mToMM } from '../../../domain/worldUnits.js'
 import { CommitField, NumField, PresetChips, FaceChip } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
 import { explainTerm, TERM } from '../../../view/Glossary.js'
+import { TermHint } from '../../Chrome/TermHint.jsx'
 
 /**
  * HandDeclarations — what this robot grasps with, declared on its tcp
@@ -89,6 +90,10 @@ function HandEditor({ handProj, onSet }) {
             onClick={() => { if (hand.kind !== k) onSet(defaultHandFor(k)) }} />
         ))}
       </div>
+      {/* The chips' meaning, reachable without hover (PHILOSOPHY #13). */}
+      <div style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '4px', display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px' }}>
+        parallel jaw<TermHint term={TERM.PARALLEL_JAW} /> · suction<TermHint term={TERM.SUCTION} />
+      </div>
       <PresetChips presets={presets} activeId={matchingPresetId(presets, wire)} onPick={applyPreset} />
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
         {jaw ? (
@@ -108,8 +113,8 @@ function HandEditor({ handProj, onSet }) {
         onSet(hold ? { ...rest, hold } : rest)
       }} />}
 
-      <div style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '3px' }} title={explainTerm(TERM.TCP)}>
-        shape {body ? '' : '— not declared: judged and drawn as the flange→TCP rod'}
+      <div style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '3px' }}>
+        shape {body ? '' : '— not declared: judged and drawn as the flange→TCP rod'}<TermHint term={TERM.TCP} />
       </div>
       {body ? (
         <>

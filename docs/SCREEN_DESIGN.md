@@ -1184,10 +1184,12 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
   「server version でのみ使える — オンラインデモでは使えない」と利用者が取れる行動で書く。
 - **例外の文はトーストにそのまま出さない。** `toastReason(err)` を通す: ADR 番号を落とし、開発者の言語
   (日本語) の文は平易な代わりの文にしてコンソールへ送る。
-- ロボット分野の語 (TCP・reach envelope・parallel jaw・frustum …) は対象ユーザーの語なので**残し**、tooltip で補う。
+- **説明を hover だけに置かない。** title だけの説明はタッチで読めないので、語の隣にタップで開く ⓘ (`TermHint`) を置く。
+- ロボット分野の語 (TCP・reach envelope・parallel jaw・frustum …) は対象ユーザーの語なので**残し**、ⓘ で補う。
+- README の「What it's for」も同じ言葉で書く (census が数える)。
 
 問い所: `src/GlossaryCensus.test.js` (退役語・ADR 番号が UI に出うる文字列に残っていない /
-`showToast` が `err.message` を直接出さない)。初出時の図つき説明 (COACH 欄) と項目ごとのアイコンは未着手。
+`showToast` が `err.message` を直接出さない / label を変えたら旧 label が退役語に入っている / 説明が title だけに無い)。初出時の図つき説明 (COACH 欄)・項目ごとのアイコン・タッチでの発見カウンタの凡例は未着手。
 
 ## Related Documents
 

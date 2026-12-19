@@ -27,3 +27,13 @@ test('empty or non-Error values get the fallback, never "undefined"', () => {
     assert.equal(toastReason('plain words'), 'plain words')
   } finally { console.error = orig }
 })
+
+test('an English message that quotes a Japanese name is shown, not replaced (#508 review)', () => {
+  assert.equal(toastReason(new Error('entity "作業台" has no footprint (ADR-170 D4)')), 'entity "作業台" has no footprint')
+  assert.equal(toastReason(new Error("could not read 「レイアウト案.json」 — it is not a layout")), "could not read 「レイアウト案.json」 — it is not a layout")
+})
+
+test('the fallback names a move that works without a console', () => {
+  assert.doesNotMatch(FALLBACK_REASON, /console/)
+  assert.match(FALLBACK_REASON, /try again|report/)
+})

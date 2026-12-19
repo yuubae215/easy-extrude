@@ -161,7 +161,7 @@ export const GLOSSARY = Object.freeze({
     internal: 'context document (.ctx.json)',
     label:    'requirements file',
     explain:  'The .ctx.json file that holds the requirements, the shared design variables and who owns each value.',
-    retired:  [/\bcontext document\b/i, /\bcontext template\b/i, /\badopt (?:a|one) (?:context )?document\b/i],
+    retired:  [/\bcontext document\b/i, /\brequirements document\b/i, /\bcontext template\b/i, /\badopt (?:a|one) (?:context )?document\b/i],
   },
   [TERM.UNDECIDED_RANGES]: {
     internal: 'Region ghosts (ADR-050 \u00a75.3)',

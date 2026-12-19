@@ -11,16 +11,30 @@
  *
  *   - ADR citations are dropped — an index into design records is not something
  *     the user can act on.
- *   - A message written in the developer's script is not shown at all; the user
- *     gets a plain fallback and the full error goes to the console, so nothing
- *     is lost (PHILOSOPHY #11 — the failure is still announced).
+ *   - A message whose own words are in the developer's script is not shown; the
+ *     user gets a plain fallback and the full error goes to the console, so
+ *     nothing is lost (PHILOSOPHY #11 — the failure is still announced). A
+ *     Japanese name the message only QUOTES does not count — that is the user's
+ *     word, not the developer's prose.
  */
 
 /** The developer's script (same range as `census/uiText.js` JAPANESE — a test pins the two together). */
 export const DEVELOPER_SCRIPT = /[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/
 
-/** What the user reads when the error text was not written for them. */
-export const FALLBACK_REASON = 'an error this app cannot describe in plain words yet (details are in the browser console)'
+/**
+ * What the user reads when the error text was not written for them. It names a
+ * move that works on a phone too — there is no console to open there (#508 review).
+ * The full error still goes to the console for whoever can read it.
+ */
+export const FALLBACK_REASON = 'an error this app cannot describe in plain words yet — try again, or report it with what you were doing'
+
+/**
+ * Quoted spans: `"…"`, `'…'`, corner brackets (U+300C/U+300D), `` `…` ``. They hold names the user wrote
+ * (an object's name, a file name), not the developer's prose, so they are set aside
+ * before asking which script the message is in. A message is the developer's when
+ * its OWN words are Japanese — not when it quotes a Japanese name (#508 review).
+ */
+const QUOTED = /"[^"\n]*"|'[^'\n]*'|\u300c[^\u300d\n]*\u300d|`[^`\n]*`/g
 
 /** `(ADR-104 D3)`, `(see ADR-050 §5.3 / ADR-107)`, `— ADR-059 stage 2`. */
 const ADR_PAREN = /\s*\([^()]*\bADR-\d+[^()]*\)/g
@@ -32,7 +46,7 @@ const ADR_TAIL  = /\s*[—–-]\s*ADR-\d+[^,.;:)]*/g
  */
 export function toastReason(err) {
   const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : ''
-  if (!raw.trim() || DEVELOPER_SCRIPT.test(raw)) {
+  if (!raw.trim() || DEVELOPER_SCRIPT.test(raw.replace(QUOTED, ''))) {
     console.error('[toast]', err)
     return FALLBACK_REASON
   }

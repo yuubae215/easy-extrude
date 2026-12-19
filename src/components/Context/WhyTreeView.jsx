@@ -1,6 +1,7 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { narrateWhyTree } from '../../context/ProvenanceNarrative.js'
 import { explainTerm, TERM } from '../../view/Glossary.js'
+import { TermHint } from '../Chrome/TermHint.jsx'
 
 /**
  * WhyTreeView — bird's-eye view of the whole Why-rooted 5W1H tree
@@ -133,7 +134,7 @@ export function WhyTreeView() {
       })}
 
       <div style={{ color: '#666', fontSize: '9px', marginTop: '6px' }}>
-        {tree.nodes.length} nodes · {tree.edges.length} edges · {tree.roots.length} top-level requirement{tree.roots.length > 1 ? 's' : ''}
+        {tree.nodes.length} nodes · {tree.edges.length} edges · {tree.roots.length} top-level requirement{tree.roots.length > 1 ? 's' : ''}<TermHint term={TERM.TOP_REQUIREMENT} />
       </div>
     </div>
   )

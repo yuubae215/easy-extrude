@@ -3,7 +3,8 @@ import { COLOR } from '../../../theme/tokens.js'
 import { DEFAULT_CAMERA_DECLARATION, CAMERA_STATE, withFieldOfView } from '../../../domain/visionCamera.js'
 import { CommitField, FaceChip } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
-import { explainTerm, TERM } from '../../../view/Glossary.js'
+import { TERM } from '../../../view/Glossary.js'
+import { TermHint } from '../../Chrome/TermHint.jsx'
 
 const fmt = (v) => (Math.round(v * 1000) / 1000).toString()
 const fullDeg = (half) => Math.round((2 * half * 180) / Math.PI)
@@ -78,10 +79,10 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
           <FaceChip label="no field of view" active={false} onClick={() => onSet({})} />
         )}
       </div>
-      <div style={{ marginBottom: '6px' }} title={explainTerm(TERM.FRUSTUM)}>
+      <div style={{ marginBottom: '6px' }}>
         {fov != null
-          ? <>≈ {fullDeg(fov.horizontal)}° across × {fullDeg(fov.vertical)}° up-down. The frustum drawn is the rectangle that is judged.</>
-          : !malformed && <>no field of view declared — only the line of sight is judged, and no frustum is drawn. The first number entered declares both ways.</>}
+          ? <>≈ {fullDeg(fov.horizontal)}° across × {fullDeg(fov.vertical)}° up-down. The frustum<TermHint term={TERM.FRUSTUM} /> drawn is the rectangle that is judged.</>
+          : !malformed && <>no field of view declared — only the line of sight is judged, and no frustum<TermHint term={TERM.FRUSTUM} /> is drawn. The first number entered declares both ways.</>}
       </div>
 
       <button

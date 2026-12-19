@@ -24,7 +24,8 @@ import { DeltaChip, useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { barMotion } from '../../view/ChromeMath.js'
 import { NumField, SortChip, PICKER } from './GraspFields.jsx'
 import { COLOR } from '../../theme/tokens.js'
-import { explainTerm, TERM } from '../../view/Glossary.js'
+import { TERM } from '../../view/Glossary.js'
+import { TermHint } from '../Chrome/TermHint.jsx'
 
 // A data bar's fill glides to its new fraction — `barMotion` (ChromeMath, the
 // one source since ADR-166 M4d4). Presentation only; the fraction still comes
@@ -582,7 +583,7 @@ function OwnerDeclarationLinks({ targets, robots, handProj, reachDecl, relations
     subject && {
       key: 'reach', label: 'reach envelope',
       word: reachDecl?.enabled ? `${reachDecl.reachMin}–${reachDecl.reachMax} m` : 'not declared (reach margin not checked)',
-      hint: explainTerm(TERM.REACH_ENVELOPE),
+      term: TERM.REACH_ENVELOPE,
       owner: subject.label, id: subject.id,
     },
   ].filter(Boolean)
@@ -591,7 +592,7 @@ function OwnerDeclarationLinks({ targets, robots, handProj, reachDecl, relations
     <div style={{ fontSize: '10px', color: COLOR.textSecondary, margin: '4px 0 6px' }}>
       {rows.map(r => (
         <div key={r.key} style={{ display: 'flex', gap: '4px', alignItems: 'baseline', flexWrap: 'wrap' }}>
-          <span title={r.hint}>{r.label}: {r.word}</span>
+          <span>{r.label}{r.term && <TermHint term={r.term} />}: {r.word}</span>
           {r.relationRef ? (
             <button type="button" onClick={() => onSelectRelation(r.relationRef)}
               data-testid={`owner-link-${r.key}`}
@@ -784,7 +785,7 @@ function InterferencePhaseRows({ rows }) {
   if (!rows) return null
   return (
     <div style={{ marginTop: '8px', fontSize: '10px', color: COLOR.textSecondary }}>
-      <div style={{ marginBottom: '2px' }} title={explainTerm(TERM.CLEARANCE_BY_PHASE)}>clearance by motion phase (rejected first here)</div>
+      <div style={{ marginBottom: '2px' }}>clearance by motion phase<TermHint term={TERM.CLEARANCE_BY_PHASE} /> (rejected first here)</div>
       {rows.map(r => (
         <div key={r.phase} style={{ display: 'flex', gap: '6px', alignItems: 'baseline', marginBottom: '3px' }}>
           <span style={{ minWidth: '110px', color: r.evaluated ? COLOR.textPrimary : COLOR.textSecondary }}>{r.label}</span>

@@ -28,7 +28,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { collectSources, readFileSync, relPath } from './census/sources.js'
+import { collectSources, readFileSync, relPath, repoPath } from './census/sources.js'
 import { assertCoversPopulation, assertDeclarationsExist } from './census/partition.js'
 import { userFacingSource, JAPANESE } from './census/uiText.js'
 import { GLOSSARY, TERM, glossary, explainTerm } from './view/Glossary.js'
@@ -96,6 +96,47 @@ function retiredRules() {
   return [...rules, ...IMPLEMENTATION_WORDS]
 }
 
+/**
+ * 各語の画面の言い方の**履歴**。最後の要素が今の `label`、それより前は過去の言い方。
+ *
+ * 新しい言い方は画面の多くの箇所に文字列で写される (散文の中の言い方まで `glossary()`
+ * 経由にはしない)。だから label を変えた日に古い写しが画面に残る。census がその写しを
+ * 捕まえられるのは、古い言い方が `retired` に入っているときだけ — 下の test は、label を
+ * 変えるならここに新しい言い方を足し、古い言い方を同じ行の `retired` に入れることを強いる
+ * (#508 レビュー: 表が正本でも、写しは漂流する)。
+ */
+const LABEL_HISTORY = {
+  [TERM.REQUIREMENTS_PANEL]: ['Requirements panel'],
+  [TERM.RESOLVE_CONFLICTS]: ['Resolve conflicts'],
+  [TERM.AWAITING_DECISION]: ['awaiting decision'],
+  [TERM.RAISE]: ['raise'],
+  [TERM.APPROVAL_RIGHT]: ['approval right'],
+  [TERM.OWNED_VALUE]: ['owned value'],
+  [TERM.DECIDE]: ['Decide'],
+  [TERM.DECISION_RECORD]: ['decision record'],
+  [TERM.CLOSE_UNDECIDED]: ['Close without deciding'],
+  [TERM.WITHDRAW]: ['Withdraw'],
+  [TERM.NO_OWNER]: ['no owner'],
+  [TERM.CONFLICT]: ['conflicts'],
+  [TERM.AGREED_CRITERIA]: ['agreed criteria'],
+  [TERM.END_USER]: ['end user'],
+  [TERM.COLLECT_CRITERIA]: ['Collect the criteria'],
+  [TERM.REQUIREMENTS_FILE]: ['requirements file'],
+  [TERM.UNDECIDED_RANGES]: ['Undecided ranges'],
+  [TERM.ADJUST_RANGES]: ['Adjust ranges in 3D'],
+  [TERM.ALLOWED_RANGE]: ['allowed range'],
+  [TERM.WHY_TRAIL]: ['Why trail'],
+  [TERM.TOP_REQUIREMENT]: ['top-level requirement'],
+  [TERM.SERVER_VERSION]: ['server version'],
+  [TERM.NOT_CHECKED]: ['not checked'],
+  [TERM.TCP]: ['TCP'],
+  [TERM.REACH_ENVELOPE]: ['reach envelope'],
+  [TERM.PARALLEL_JAW]: ['parallel jaw'],
+  [TERM.SUCTION]: ['suction'],
+  [TERM.FRUSTUM]: ['frustum'],
+  [TERM.CLEARANCE_BY_PHASE]: ['clearance by motion phase'],
+}
+
 // ─── 対訳表そのもの ─────────────────────────────────────────────────────────
 
 test('対訳表: すべての語に画面の言い方と一行の説明がある', () => {
@@ -118,6 +159,31 @@ test('対訳表: 画面の言い方と説明が、退役させた言い方その
       assert.ok(!r.re.test(row.explain), `${term}: explain が退役語 ${r.re} に当たる`)
     }
   }
+})
+
+test('対訳表: label を変えたら、古い言い方は退役語に入っている (写しの漂流を census が捕まえる)', () => {
+  const problems = []
+  for (const [term, row] of Object.entries(GLOSSARY)) {
+    const history = LABEL_HISTORY[term]
+    if (!history) { problems.push(`${term}: LABEL_HISTORY に行が無い`); continue }
+    const current = history.at(-1)
+    if (current !== row.label) {
+      problems.push(`${term}: label が "${current}" → "${row.label}" に変わった。LABEL_HISTORY の末尾に "${row.label}" を足し、`
+        + `"${current}" に当たる句を GLOSSARY[${term}].retired に入れる`)
+    }
+    for (const old of history.slice(0, -1)) {
+      if (!row.retired.some(re => re.test(old))) problems.push(`${term}: 過去の言い方 "${old}" が retired に当たらない — 画面に残る古い写しを census が数えない`)
+    }
+  }
+  assert.deepEqual(problems, [], '\n' + problems.join('\n'))
+  assertCoversPopulation({
+    what: '画面の言い方の履歴',
+    population: Object.keys(GLOSSARY),
+    declared: Object.keys(LABEL_HISTORY),
+    excluded: [],
+    howDerived: 'GLOSSARY の全行',
+    onNew: 'LABEL_HISTORY に [label] の行を足す',
+  })
 })
 
 test('対訳表: 未宣言の語は throw する (原則 #31)', () => {
@@ -172,6 +238,19 @@ test('src/** の UI に出うる文字列に、退役した内部用語と ADR �
   })
 })
 
+test('README の「What it\'s for」も画面と同じ言葉で書く (#479 の初見の入口 — #508 レビュー)', () => {
+  // README は src/** の外だが、初見の利用者が最初に読む説明で、画面と語が割れると
+  // 目的が伝わらない。数えるのは利用者向けの節だけ (開発手順の節は pnpm 等を正当に含む)。
+  const readme = readFileSync(repoPath('README.md'), 'utf8')
+  const start = readme.indexOf("## What it's for")
+  assert.ok(start >= 0, "README に「## What it's for」節が無い — 節の名前が変わったならここを追う")
+  const end = readme.indexOf('\n## ', start + 1)
+  const section = readme.slice(start, end === -1 ? undefined : end)
+  const hits = section.split('\n').flatMap((line, i) =>
+    retiredRules().filter(r => r.re.test(line)).map(r => `  ${i + 1}: ${line.trim()}\n      ↳ ${r.what}`))
+  assert.deepEqual(hits, [], '\n[対訳 #481] README の利用者向けの節に退役した言い方がある:\n' + hits.join('\n'))
+})
+
 test('NOT_SCREEN_KEYS の鍵は実在する (直したのに宣言が残らない)', () => {
   const all = collectSources().map(abs => userFacingSource(readFileSync(abs, 'utf8'))).join('\n')
   assertDeclarationsExist({
@@ -193,6 +272,45 @@ test('NOT_SCREEN_KEYS の鍵は UI が読まない (宣言が嘘になってい�
     }
   }
   assert.deepEqual(readers, [], 'ADR 番号を持つ鍵を UI が読んでいる — 画面に出るなら NOT_SCREEN_KEYS から外し、値を平易な文にする')
+})
+
+// ─── 説明は hover だけに置かない (原則 #13 — #508 レビュー) ─────────────────
+
+/**
+ * 対訳表の説明を `title` に載せているが、同じファイルに `<TermHint` (タップで開く ⓘ) を
+ * 持たなくてよいファイルと理由。title だけの説明はタッチ端末で読めない。
+ */
+const TITLE_ONLY_EXPLANATIONS = [
+  { key: 'src/components/Chrome/DiscoveryCounters.jsx',
+    why: '発見カウンタの凡例 (≈ ⚑ ◇) はボタンの title にある。ボタンを押すと要求パネルが開くので ⓘ を中に置けず、'
+       + 'タッチでの凡例は未着手 — #481 に残りとして記録' },
+  { key: 'src/components/Header/HeaderMenus.jsx',
+    why: 'メニューの hint はラベルの下の 2 行目に常に描いている。title は同じ文の重ね (マウス用)' },
+  { key: 'src/components/Chrome/TermHint.jsx',
+    why: 'ⓘ そのもの。title はマウス用で、タップで同じ文を開く' },
+]
+
+test('対訳表の説明を title だけで出さない — 同じファイルにタップで開く ⓘ (TermHint) がある', () => {
+  const titleOnly = []
+  const population = []
+  for (const abs of collectSources()) {
+    const rel = relPath(abs)
+    const code = userFacingSource(readFileSync(abs, 'utf8'))
+    if (!/title=\{[^}]*(?:explainTerm\(|\.explain\b|\bc\.hint\b|\bhint \?\?)/.test(code)) continue
+    population.push(rel)
+    if (!code.includes('<TermHint')) titleOnly.push(rel)
+  }
+  const declared = new Set(TITLE_ONLY_EXPLANATIONS.map(e => e.key))
+  assert.deepEqual(titleOnly.filter(f => !declared.has(f)), [],
+    '\n[対訳 #481] 説明が title だけにある (タッチでは読めない) — <TermHint term={TERM.X} /> を隣に置く')
+  assertCoversPopulation({
+    what: '説明を title に載せるファイル',
+    population,
+    declared: population.filter(f => !declared.has(f)),
+    excluded: TITLE_ONLY_EXPLANATIONS,
+    howDerived: 'collectSources() のうち、title に glossary の説明を載せるファイル',
+    onNew: '<TermHint> を隣に置くか、title だけでよい理由を TITLE_ONLY_EXPLANATIONS に宣言する',
+  })
 })
 
 // ─── トースト: 例外の文をそのまま画面に出さない ─────────────────────────────

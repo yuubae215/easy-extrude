@@ -21,12 +21,12 @@ For people planning a robot work cell — where the robot, the parts and the sta
 
 ```mermaid
 flowchart LR
-  A["Lay out the cell in 3D<br/>boxes, robot, zones"] --> B["Write down the requirements<br/>a context document"]
+  A["Lay out the cell in 3D<br/>boxes, robot, zones"] --> B["Write down the requirements<br/>a requirements file"]
   B --> C["Check the layout<br/>conflicts, reach, open questions"]
   C -- adjust --> A
 ```
 
-You can start from either end: model first and add requirements later, or pick a requirements template and lay the cell out to meet it. Until a requirements document is open, the app shows **Not checked yet** — that is the normal starting state, not an error.
+You can start from either end: model first and add requirements later, or pick a requirements template and lay the cell out to meet it. Until a requirements file is open, the app shows **Not checked yet** — that is the normal starting state, not an error.
 
 ---
 

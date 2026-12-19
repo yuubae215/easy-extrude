@@ -250,6 +250,10 @@ const CENSUS_REGISTRY = [
   { file: 'src/GlossaryCensus.test.js',      table: 'NOT_SCREEN_TEXT',             kind: KIND.DERIVED_PARTITION,
     why: '母集団 = src/** で退役した内部用語 (Glossary の retired) か ADR 番号が残るファイル。'
        + '画面に出ない文 (検証メッセージ・入力語彙・ログ) として理由つきで宣言したものだけが残ってよい' },
+  { file: 'src/GlossaryCensus.test.js',      table: 'TITLE_ONLY_EXPLANATIONS',     kind: KIND.DERIVED_PARTITION,
+    why: '母集団 = title に glossary の説明を載せるファイル。タップで開く ⓘ を持つか、title だけでよい理由を宣言する (原則 #13)' },
+  { file: 'src/GlossaryCensus.test.js',      table: 'LABEL_HISTORY',               kind: KIND.DERIVED_PARTITION,
+    why: '母集団 = GLOSSARY の全行。各行の言い方の履歴で、過去の言い方が retired に当たることを問う' },
   { file: 'src/GlossaryCensus.test.js',      table: 'NOT_SCREEN_KEYS',             kind: KIND.DECLARED_EXCEPTION,
     why: 'ADR 番号を値に持つが画面に描かれない鍵の宣言。鍵が消えたら宣言も消す (実在の逆向き検査)' },
 

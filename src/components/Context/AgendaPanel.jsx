@@ -5,6 +5,7 @@ import { CRITERIA_ELEMENTS } from '../../context/CriteriaCatalog.js'
 import { CriteriaLineSection } from './CriteriaLineSection.jsx'
 import { glossary, explainTerm, TERM } from '../../view/Glossary.js'
 import { COLOR } from '../../theme/tokens.js'
+import { TermHint } from '../Chrome/TermHint.jsx'
 
 // Roles, not literals (ADR-100): a settled item and a passing check are the same
 // state and must not drift apart because two panels each picked their own green.
@@ -59,8 +60,8 @@ function Keyring({ actors, keyring, onGrant, onRevoke }) {
     <div style={{ padding: '6px 10px', borderBottom: `1px solid ${TONE.border}` }}>
       <div style={{ fontSize: '10px', color: TONE.muted, marginBottom: '4px' }}>
         Approval rights you hold{' '}
-        {/* Not authentication (ADR-104 D6): the file stays readable and editable outside this app. */}
-        <span title={`${glossary(TERM.APPROVAL_RIGHT).explain} The file itself can still be edited outside this app.`}>ⓘ</span>
+        {/* Not authentication (ADR-104 D6) — the explanation says "not a login". */}
+        <TermHint term={TERM.APPROVAL_RIGHT} />
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
         {actors.map(a => {
@@ -224,7 +225,7 @@ function AgendaRow({ row, guards, actors, callbacks }) {
       </div>
 
       {open && (
-        <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
           <button
             onClick={() => (isProposal ? callbacks.onProposalApprove?.(row.ref) : callbacks.onAgendaSettle?.(row.ref))}
             disabled={blocked}
@@ -248,6 +249,8 @@ function AgendaRow({ row, guards, actors, callbacks }) {
           >
             {isProposal ? 'Withdraw' : glossary(TERM.CLOSE_UNDECIDED).label}
           </button>
+          {/* What the button leaves behind, readable on touch too (PHILOSOPHY #13). */}
+          <TermHint term={isProposal ? TERM.WITHDRAW : TERM.CLOSE_UNDECIDED} />
           {isProposal && (
             <button
               onClick={() => callbacks.onProposalReject?.(row.ref)}
