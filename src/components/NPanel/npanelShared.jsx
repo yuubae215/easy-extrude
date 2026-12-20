@@ -1,11 +1,28 @@
 import { COLOR } from '../../theme/tokens.js'
 import { useRef } from 'react'
+import { panelNumber } from '../../view/PanelNumbers.js'
 
 // ── Shared building blocks for NPanel components ──────────────────────────
 
-export function Section({ title, children, noBorder = false }) {
+/**
+ * A heading's unit is set apart from the uppercase title, so "mm" never reads
+ * "MM" (#496): "Location (World" + ", mm" + ")" or "Size" + " (mm)".
+ */
+function SectionTitle({ title, unit }) {
+  if (!unit) return title
+  const closes = typeof title === 'string' && title.endsWith(')')
   return (
-    <div style={{
+    <>
+      {closes ? title.slice(0, -1) : title}
+      <span data-section-unit={unit} style={{ textTransform: 'none' }}>{closes ? `, ${unit}` : ` (${unit})`}</span>
+      {closes ? ')' : null}
+    </>
+  )
+}
+
+export function Section({ title, unit, children, noBorder = false }) {
+  return (
+    <div data-section-title={typeof title === 'string' ? title : undefined} style={{
       padding: '8px 10px 6px',
       borderBottom: noBorder ? 'none' : '1px solid #3a3a3a',
     }}>
@@ -16,7 +33,7 @@ export function Section({ title, children, noBorder = false }) {
         letterSpacing: '0.05em',
         marginBottom: '6px',
       }}>
-        {title}
+        <SectionTitle title={title} unit={unit} />
       </div>
       {children}
     </div>
@@ -44,7 +61,7 @@ export function NumRow({ axis, color, value }) {
         textAlign: 'right',
         fontFamily: 'monospace',
       }}>
-        {value.toFixed(3)}
+        {panelNumber(value)}
       </span>
     </div>
   )
@@ -62,7 +79,7 @@ export function EditRow({ axis, color, value, onChange }) {
 
   function handleKeyDown(e) {
     if (e.key === 'Enter') { inputRef.current.blur(); e.stopPropagation() }
-    if (e.key === 'Escape') { inputRef.current.value = value.toFixed(3); inputRef.current.blur(); e.stopPropagation() }
+    if (e.key === 'Escape') { inputRef.current.value = panelNumber(value); inputRef.current.blur(); e.stopPropagation() }
     e.stopPropagation()
   }
 
@@ -79,7 +96,7 @@ export function EditRow({ axis, color, value, onChange }) {
         ref={inputRef}
         type="number"
         step="0.001"
-        defaultValue={value.toFixed(3)}
+        defaultValue={panelNumber(value)}
         key={value}
         onFocus={e => { e.target.style.borderColor = COLOR.accent }}
         onBlur={handleBlur}

@@ -1,0 +1,136 @@
+GOALS adr191_properties_speaks_in_units_and_words
+
+goal PropertiesSpeaksInUnitsAndWords
+uuid 3652f032-67fb-43a9-a735-1be4c7777fcf
+summary "ADR-191 は p_reach を上げる: Properties の数字は単位つきで読め、範囲・譲れる度合い・隙間が記法でなく言葉で出る"
+state Approved
+labels schema-adr, adr-191, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-191-properties-speaks-in-units-and-words.md"
+
+    context NowTheNumbersHaveNoUnits
+    uuid 746fb024-8e1c-4016-8cea-40293052d77f
+    summary "現状: 位置・大きさが 250.000 と単位なしで出て、大きさの箱は理由なく入力できない。変数は [300, 600) / (must) / gap [600, 800) と数学の記法で出る (Issue #496)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 8cf07353-4a51-43a4-aaa4-f46605edc00a
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid bdc28708-2b04-4cbf-8e3b-98c778bb251f
+        summary "結論まで安く速く着く: 純粋な関数 2 つ (数字と区間の言葉)、対訳表に 2 行、見出しの単位 1 つで済み、保存する値は変えない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid de676dce-d5a5-4f1f-b749-bcc7f5dcddb2
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid f0b23924-9a91-4fa3-94b9-c7d3ecd0f0c8
+                summary "1 段で、Cube の位置が mm で末尾の 0 なしに出て、衝突中の変数の範囲・firm / flexible・隙間が言葉で出ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 96125184-d920-42ec-b43a-1b0304c24e15
+                    summary "工数: 見積 1 commit (数字・言葉・対訳・e2e・ADR・木) / 実績 2026-12-20 の 1 commit (途中で fmtGap の写しが 5 つと分かり、正本を 1 つにした)"
+
+                    solution EvidenceStageOne
+                    uuid cdde572f-9b5d-40b6-9f20-53d4ee98d4fe
+                    summary "node --test PanelNumbers.test.js / RangeWords.test.js / GlossaryCensus.test.js を含む全体が緑。e2e properties-numbers の 2 本が緑"
+                    artifacts
+                    - "src/view/RangeWords.test.js"
+                    - "e2e/properties-numbers.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 4490975a-8935-44e6-bae3-a5186687780b
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid d7519944-6304-4afc-a587-a7ebcae08fc7
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 06e99a03-0d84-4cc0-ae70-6bd47cf23238
+                summary "数字は 3 桁まで・末尾の 0 を落とし、単位は見出しに 1 度 (大文字にしない)。大きさの箱は変え方を添える"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 04d6767b-2af4-477f-bb81-18bcb3b4a98d
+                    summary "一般形: 表の単位は列の見出しに 1 度書く (表の慣習)。読めない欄は理由と行き先を言う (原則 #11)"
+
+                    justification D1Rejected
+                    uuid 423d2998-3019-4e05-9df3-7615555a216d
+                    summary "却下: 数字の 1 つずつに単位 — 200px の入力欄で数字と単位が場所を取り合う。3 桁のまま単位だけ — 整数か丸めた値かが分からないまま残る"
+
+                    solution D1Evidence
+                    uuid b1cef976-f9ed-49c8-a625-4a6c6d356abe
+                    summary "丸めと -0 を PanelNumbers.test.js が、位置が 50・単位が大文字でない・変え方が出ることを e2e properties-numbers が問う"
+                    artifacts
+                    - "src/view/PanelNumbers.test.js"
+                    - "e2e/properties-numbers.spec.js"
+
+                goal D2Decision
+                uuid 0d063e1d-fcc1-4e46-92b4-c7e846fd1d61
+                summary "半開区間と衝突の隙間は RangeWords 1 か所で言葉にする。components に括弧の template を書くと落ちる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 4baeb96b-588f-47cb-93ae-de9d79e4c7dc
+                    summary "一般形: 表示の書式は 1 つの関数が持ち、画面はそれを呼ぶ (§1.1 — 5 つあった fmtGap の写しを 1 つに)"
+
+                    justification D2Rejected
+                    uuid 6a68f113-dd63-493e-9206-26217810017a
+                    summary "却下: 記法を残して凡例を添える — 読み手に記法を覚えさせる。各コンポーネントで言い換える — 写しが 5 つのまま言葉が割れる"
+
+                    solution D2Evidence
+                    uuid c4c3bf04-089a-4aa5-9e96-94519d1a5e48
+                    summary "区間・片側が開いた区間・領域・隙間・接する場合と template の census を RangeWords.test.js が、パネルに言葉で出ることを e2e properties-numbers が問う"
+                    artifacts
+                    - "src/view/RangeWords.test.js"
+                    - "e2e/properties-numbers.spec.js"
+
+                goal D3Decision
+                uuid dc03c219-2b1c-439a-8ff3-3404d6521fc5
+                summary "譲れる度合いは画面では firm / flexible、ファイルの値は must / should のまま。写しは対訳表から"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 9fb82878-b140-4706-a804-08afb805d9be
+                    summary "一般形: 画面の語は対訳表から読み、内部の値と分ける (#481 / 原則 #33)。崩れ: ファイルを書く人は must / should、画面は firm / flexible — 同じ値に 2 つの語"
+
+                    justification D3Rejected
+                    uuid b665bc51-8b16-4229-945a-968ac7b7ee8a
+                    summary "却下: required / preferred — 当事者が firm / flexible を選んだ。must / should のまま — ファイルとはそろうが、語を知らない読み手には読めないまま"
+
+                    solution D3Evidence
+                    uuid 5dbaca50-1da6-408e-bc0d-e88e0cc2ede9
+                    summary "スキーマの全ての値に語があり未宣言で throw することを RangeWords.test.js が、(must) / (should) が画面に無いことを GlossaryCensus.test.js と e2e properties-numbers が問う"
+                    artifacts
+                    - "src/view/RangeWords.test.js"
+                    - "src/GlossaryCensus.test.js"
+                    - "e2e/properties-numbers.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 025d476c-4822-4c5c-9e90-b364786ba2c8
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 813c3171-a470-4d4d-b4bb-238b7f4ee43b
+            summary "残しと崩れごとに論じる"
+
+                goal TwoWordsForOneValue
+                uuid 8c783559-12dd-457e-b1e3-a90107f500ed
+                summary "ファイルは must / should、画面は firm / flexible のまま受け入れる。画面の語をファイルに書けば検証が止める"
+                labels from-D3, accepted-break
+
+                    assumption TwoWordsReopensWhen
+                    uuid 495abebd-ade5-4734-ba0d-61a40ed5eb66
+                    summary "開き直す条件: ファイルを手で書く人が画面の語 (firm / flexible) を書き、検証で止まる誤りが実際に起きたら、ファイルに別名を許すか画面に両方を出すかを決め直す"
+
+                    solution TwoWordsIsRecorded
+                    uuid 94618e6d-573b-4183-ad9d-c11e6fb9edea
+                    summary "ADR-191 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-191-properties-speaks-in-units-and-words.md"

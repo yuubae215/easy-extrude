@@ -237,6 +237,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-190-the-properties-panel-can-be-found-and-has-one-name.gsn"
 
+                                    solution Adr191Tree
+                                    uuid a512800f-6c59-4a02-8bef-a249cfbbf782
+                                    summary "ADR-191 の論証木 (top goal PropertiesSpeaksInUnitsAndWords) を吊る。Properties の数字が単位つきで読め、範囲・譲れる度合い・衝突の隙間が言葉で出る。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-191-properties-speaks-in-units-and-words.gsn"
+
                                 goal EveryEntranceLeadsWhereItSays
                                 uuid b977d432-293e-4bb2-bcde-aad2e6a4fc6a
                                 summary "入口を押したら名指しした先へ着き、入口の数は対象の種類で増えず、タッチでも全部に届く。押しても何も起きない入口・画面外に消えた入口は、到達の手前で利用者を落とす"

@@ -19,6 +19,7 @@ import { glossary, TERM } from '../../view/Glossary.js'
 import { CounterLegend } from './CounterLegend.jsx'
 import { TermHint } from '../Chrome/TermHint.jsx'
 import { coachTermFor, SPOTLIGHT } from '../../view/TermCoach.js'
+import { gapWords, unitOfVariable } from '../../view/RangeWords.js'
 
 /**
  * ContextLayer — the floor: where claims are settled, and where the record of
@@ -69,10 +70,6 @@ const TITLE = {
   author:    glossary(TERM.ADJUST_RANGES).label,
   ghost:     glossary(TERM.UNDECIDED_RANGES).label,
 }
-
-const fmtGap = (gap) => Array.isArray(gap)
-  ? `[${gap[0]}, ${gap[1]})`
-  : Object.entries(gap ?? {}).map(([ax, g]) => `${ax}: [${g[0]}, ${g[1]})`).join('  ')
 
 export function ContextLayer() {
   const ctx       = useUIStore(s => s.context)
@@ -258,6 +255,8 @@ export function ContextLayer() {
 
 /** Live R6 conflict list for the authoring overlay — the 3-D widgets do the edit. */
 function AuthorConflicts({ conflicts = [], order = [] }) {
+  const docVariables = useUIStore(s => s.context.variables)
+  const unitOf = (ref) => unitOfVariable(docVariables, ref)
   // Each row's badge reads the step's projected resolution (the same gate the
   // header counts through), not `resolvedBy` — a proposal is not "resolved" (#483).
   const resolutionByRef = new Map((order ?? []).map(s => [s.ref, s.resolution]))
@@ -294,7 +293,7 @@ function AuthorConflicts({ conflicts = [], order = [] }) {
             <span style={{ marginLeft: '5px' }}>{c.variable}</span>
           </div>
           <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#cc6666', marginTop: '2px' }}>
-            gap {fmtGap(c.gap)}
+            {gapWords(c.gap, unitOf(c.variable))}
           </div>
           <div style={{ fontSize: '10px', color: '#888', marginTop: '2px' }}>{(c.between ?? []).join('  ×  ')}</div>
         </div>

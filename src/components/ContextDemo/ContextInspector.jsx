@@ -7,6 +7,7 @@ import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccup
 import { isNarrowViewport } from '../../view/Viewport.js'
 import { attentionBreath } from '../../view/ChromeMath.js'
 import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { gapWords } from '../../view/RangeWords.js'
 
 /**
  * ContextInspector — requirement tree panel for the Context DSL demo (ADR-047).
@@ -305,9 +306,6 @@ function TraceTab({ demo, select }) {
 
 function ConflictsTab({ demo, select }) {
   const conflicts = demo.conflicts ?? []
-  const fmtGap = (gap) => Array.isArray(gap)
-    ? `[${gap[0]}, ${gap[1]})`
-    : Object.entries(gap).map(([ax, g]) => `${ax}: [${g[0]}, ${g[1]})`).join('  ')
   return (
     <>
       <div style={{ color: '#999', marginBottom: '6px', fontSize: '11px' }}>
@@ -326,7 +324,7 @@ function ConflictsTab({ demo, select }) {
             <span style={{ marginLeft: '5px' }}>{c.variable}</span>
           </div>
           <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#cc6666' }}>
-            gap {fmtGap(c.gap)}
+            {gapWords(c.gap)}
           </div>
           <div style={{ fontSize: '10px', color: '#888' }}>{c.between.join('  ×  ')}</div>
           <Ref>{c.ref}{c.resolvedBy ? ` · by ${c.resolvedBy}` : ''}</Ref>

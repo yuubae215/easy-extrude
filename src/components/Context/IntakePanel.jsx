@@ -31,6 +31,7 @@ import {
   UNITS,
 } from '../../context/IntakeVocabulary.js'
 import { FeedbackDefs, flashAnim, useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
+import { negotiabilityWord } from '../../view/RangeWords.js'
 
 /**
  * IntakePanel — direct entry addition UI for blank-doc authoring (ADR-051 Phase 1).
@@ -911,8 +912,9 @@ export function RequirementForm({ mode = 'create', initial = null, actors, varia
                 placeholder="v_reach" style={{ ...inputStyle, ...tintOf('const', constrains) }} />
           }
         </Field>
-        <Field label="negotiability">
-          <Select value={neg} onChange={setNeg} options={NEGOTIABILITY}
+        <Field label="how firm">
+          <Select value={neg} onChange={setNeg}
+            options={NEGOTIABILITY.map(n => ({ value: n, label: negotiabilityWord(n) }))}
             style={tintOf('neg', neg)} />
         </Field>
         <div style={{ fontSize: '9px', color: '#777', margin: '2px 0 1px' }}>
