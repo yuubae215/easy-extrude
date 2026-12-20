@@ -1298,3 +1298,12 @@ State derived from scene objects — a search's results, its ghost, its replay �
 **Bug history (2026-12, ADR-189's open branch):** after a grasp search, deleting every object left the results on the panel, and the interference analysis — which re-checks the results' own request — answered "Interference analysis ready" for an empty scene. `_endSearchOnEmptyScene` now returns the search to `no-layout` when the scene empties.
 
 **Asked at:** `src/controller/GraspController.test.js` ("シーンが空になると…") and, for every no-argument entrance on an emptied scene, `e2e/empty-scene-sweep.spec.js` (the population is the registered callbacks, not a list).
+
+## A File Leaves Through `downloadBlob`, Under a Name the Browser Keeps (#496)
+
+Handing a file to the browser goes through `src/service/BrowserDownload.js` `downloadBlob(blob, baseName, suffix, fallback)` — the one module that assigns an anchor's `download`. It folds the human name with `downloadBaseName` (`src/service/DownloadName.js`): ASCII letters, digits, `.`, `-`, `_`, every other run as one `_`, at most 80 characters, the fallback when nothing is left.
+
+**Bug history (2026-12, Issue #496):** the requirements file was saved as `<meta.name>-<timestamp>.ctx.json`. The bundled example names hold an em dash ("… — conflict & …"), and Chromium saved such a blob download as `download`, without `.json`, so the file could not be found or reopened by its type. Found when the "No checks yet" exit in Properties was pointed at this save.
+
+**Asked at:** `src/service/DownloadName.test.js` — the folding, and a census that no other module under `src/` writes `.download =`; `e2e/properties-dead-ends.spec.js` — the saved file name ends in `.json`.
+

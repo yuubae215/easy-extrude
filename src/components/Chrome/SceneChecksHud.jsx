@@ -75,9 +75,7 @@ export function SceneChecksHud() {
   }
 
   const tone = TONE[decl.tone] ?? TONE.quiet
-  const onExit = summary.kind === CHECKS_KIND.UNEXAMINED
-    ? callbacks.onOpenTemplateGallery
-    : callbacks.onContextNegotiate
+  const onExit = decl.exitCallback ? callbacks[decl.exitCallback] : null
   const hasDetail = summary.kind === CHECKS_KIND.ALL_PASS || summary.kind === CHECKS_KIND.FAILING
   const open = expanded && hasDetail
 

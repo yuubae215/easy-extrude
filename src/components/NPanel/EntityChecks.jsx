@@ -111,14 +111,14 @@ export function EntityChecks() {
         {' — '}
         {/* Reach / interference are DECLARED checks, so an absent check is not a
             passing one. The union says which zero this is (ADR-105 D3). */}
-        Reach / interference come from the document’s acceptance checks.
+        {decl.detail}
         {decl.exit && (
           <>
             {' '}
             <button
-              onClick={() => (summary.kind === CHECKS_KIND.UNEXAMINED
-                ? callbacks.onOpenTemplateGallery?.()
-                : callbacks.onContextNegotiate?.())}
+              // The declaration names the move with its label (#496) — one table,
+              // not a ternary per surface.
+              onClick={() => callbacks[decl.exitCallback]?.()}
               style={{
                 padding: 0, background: 'transparent', border: 'none',
                 color: COLOR.textSecondary, fontSize: '10px', fontFamily: 'inherit',

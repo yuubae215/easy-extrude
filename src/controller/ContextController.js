@@ -120,6 +120,7 @@ import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
 import { screenRectOfNdc } from '../view/TermCoach.js'
 import { FLOOR_MODE } from '../view/FloorMode.js'
+import { downloadBlob } from '../service/BrowserDownload.js'
 
 /**
  * Bundled example docs the template gallery (ADR-051 Phase 2) can seed from,
@@ -2339,14 +2340,10 @@ export class ContextController {
     }
     const name      = doc?.meta?.name ?? 'context'
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-    const filename  = `${name.replace(/\s+/g, '_')}-${timestamp}.ctx.json`
     const blob      = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
-    const url       = URL.createObjectURL(blob)
-    const a         = document.createElement('a')
-    a.href          = url
-    a.download      = filename
-    a.click()
-    URL.revokeObjectURL(url)
+    // The name is folded to what the browser keeps (#496 — "… — …" was saved as
+    // "download"); BrowserDownload is the one place that hands a file over.
+    const filename  = downloadBlob(blob, name, `-${timestamp}.ctx.json`, 'context')
     this._ctrl._uiView.showToast(`Saved: ${filename}`)
   }
 
