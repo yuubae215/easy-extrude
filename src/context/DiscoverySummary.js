@@ -155,26 +155,33 @@ const CHECKS_DECLARATION = Object.freeze({
     // `exit` is the label of a button that DOES the move (it opens the template
     // gallery) — so it names the action, not a menu path to follow by hand.
     exit:     'Choose a requirements template',
+    exitCallback: 'onOpenTemplateGallery',
   }),
   [CHECKS_KIND.NONE_DECLARED]: Object.freeze({
     headline: 'No checks yet',
     tone:     'quiet',
+    // Checks live in the file's `acceptance` list, and no form in the app adds
+    // one — the guided intake this used to name asks for actors, variables and
+    // requirements only (#496). Say where they are written instead of naming a
+    // door that does not lead there; the button saves the file to edit.
     detail:   'The requirements file declares no checks, so nothing was judged. '
-            + 'Add one with Start ▾ → Guided intake (wizard).',
-    // The button opens the requirements panel (the floor) — its label says that.
-    exit:     'Open the requirements panel',
+            + 'Checks are written in the file\u2019s acceptance list; the app has no form for them yet.',
+    exit:     'Save the requirements file',
+    exitCallback: 'onExportCtxJson',
   }),
   [CHECKS_KIND.ALL_PASS]: Object.freeze({
     headline: 'All pass',
     tone:     'settled',
     detail:   'Every declared check was judged and passed.',
     exit:     null,   // 出口が無いのが正しい唯一の種 — 何もしなくてよい
+    exitCallback: null,
   }),
   [CHECKS_KIND.FAILING]: Object.freeze({
     headline: 'Not clear',
     tone:     'caution',
     detail:   'Some declared checks did not pass.',
     exit:     'Open the requirements panel',
+    exitCallback: 'onContextNegotiate',
   }),
 })
 

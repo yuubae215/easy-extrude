@@ -34,7 +34,7 @@ const BODY_MOUNT_TIERS = {
 
 /** Files that mount on `document.body` but are not a layer this rule is about. */
 const BODY_MOUNT_EXCLUDED = [
-  { key: 'src/service/SceneExporter.js', why: 'a temporary <a download> clicked and removed in the same tick — never painted' },
+  { key: 'src/service/BrowserDownload.js', why: 'a temporary <a download> clicked and removed in the same tick — never painted (the one download path, #496)' },
   { key: 'src/controller/AppController.js', why: 'the rectangle-selection outline: a transient gesture over the canvas, drawn only while dragging there' },
 ]
 

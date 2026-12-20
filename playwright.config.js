@@ -44,6 +44,11 @@ const COACHED_SEEN = {
   }],
 }
 const executablePath = process.env.PW_CHROMIUM || undefined
+// Chromium on Linux writes a download's name in the locale's encoding; under
+// the C locale of a bare container it cannot, and saves every non-ASCII name
+// as "download". People's systems are UTF-8, so the browser runs as theirs do
+// (PR #516: a Japanese file name must come back as typed).
+const browserEnv = { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' }
 
 export default defineConfig({
   testDir: './e2e',
@@ -60,7 +65,7 @@ export default defineConfig({
     baseURL: BASE,
     headless: true,
     storageState: COACHED_SEEN,
-    launchOptions: executablePath ? { executablePath } : {},
+    launchOptions: { env: browserEnv, ...(executablePath ? { executablePath } : {}) },
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

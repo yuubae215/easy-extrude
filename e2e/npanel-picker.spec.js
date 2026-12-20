@@ -13,6 +13,9 @@ import { test, expect } from '@playwright/test'
  */
 
 async function boot(page) {
+  // The sections under test sit in the Declarations group, folded by default
+  // (#496): open it as someone who unfolded it before would find it.
+  await page.addInitScript(() => { try { localStorage.setItem('ee_properties_groups', JSON.stringify({ declarations: true })) } catch { /* denied */ } })
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* denied */ } })
   await page.goto('/easy-extrude/')
   await expect(page.locator('#canvas-container canvas')).toBeVisible()

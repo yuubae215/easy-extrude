@@ -18,6 +18,8 @@ import { TermHint } from '../Chrome/TermHint.jsx'
 import { propertiesTabSubject } from '../../view/PropertiesTab.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { COLOR, Z } from '../../theme/tokens.js'
+import { PROPERTIES_GROUP, groupsFor } from '../../view/PropertiesGroups.js'
+import { PropertiesGroup, usePropertiesGroups } from './PropertiesGroup.jsx'
 
 
 /**
@@ -61,6 +63,7 @@ export function NPanel() {
   const outlinerItems  = useUIStore(s => s.outlinerItems)
   const relations      = useUIStore(s => s.context.graspRelations?.list)
   const term           = glossary(TERM.PROPERTIES_PANEL)
+  const [groupsOpen, toggleGroup] = usePropertiesGroups()
 
   const toolbar = useToolbarPresence()
   const bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen })
@@ -155,8 +158,10 @@ export function NPanel() {
           </button>
         </div>
 
-        {/* Content — swapped based on entity type */}
-        {nPanelData?.type === 'generic'  && <NPanelGeneric  data={nPanelData} />}
+        {/* Content — swapped based on entity type. An object's body is split
+            across the four groups (#496 / view/PropertiesGroups.js); every other
+            body sits above the two permanent groups, Checks and Relations. */}
+        {nPanelData?.type === 'generic'  && <NPanelGeneric  data={nPanelData} part="head" />}
         {nPanelData?.type === 'frame'    && <NPanelFrame    data={nPanelData} />}
         {nPanelData?.type === 'link'     && <NPanelLink     data={nPanelData} />}
         {/* A shared design variable is the second selectable kind (ADR-107):
@@ -168,39 +173,42 @@ export function NPanel() {
             is its own declarations (how to grasp, how to lift, which hand). */}
         {nPanelData?.type === 'relation' && <RelationDeclarations objectRef={nPanelData.objectRef} />}
 
-        {/* Entity-scope validation, beside the thing it is about (ADR-105 D5).
-            Availability follows the SELECTION — not `ctx.active`, not whether a
-            document exists — so `place → see if it reaches → place again` closes
-            without a detour through the floor.
+        {groupsFor(nPanelData?.type ?? null).map(id => (
+          <PropertiesGroup key={id} id={id} open={groupsOpen[id]} onToggle={toggleGroup}>
+            {id === PROPERTIES_GROUP.SHAPE && (
+              <>
+                <NPanelGeneric data={nPanelData} part="shape" />
+                {/* Parametric asset viewer (ADR-063 Phase 4) — the sliders shape
+                    the object, so they sit with its size. */}
+                {assetViewer && <ParametricAssetPanel />}
+              </>
+            )}
+            {id === PROPERTIES_GROUP.CHECKS && (
+              <>
+                {/* Entity-scope validation, beside the thing it is about (ADR-105 D5).
+                    PERMANENT slot, selection or not (ADR-110 D2 / 原則 #15) — the
+                    path from "nothing selected" into grasp search stays visible,
+                    disabled with its reason. */}
+                <EntityChecks />
+                {/* Grasp-search results, beside the robot they are about (ADR-105 D5 /
+                    ADR-106 D3). `context.grasp` is non-null only once the FSM has
+                    been seeded, so the section is its own availability. */}
+                {grasp && <GraspSearchPanel />}
+              </>
+            )}
+            {id === PROPERTIES_GROUP.RELATIONS && (
+              <>
+                {nPanelData?.type === 'generic' && <NPanelGeneric data={nPanelData} part="relations" />}
+                {/* The declared relations (ADR-168 S1b) — also a permanent slot. */}
+                <EntityRelations />
+              </>
+            )}
+            {id === PROPERTIES_GROUP.DECLARATIONS && <NPanelGeneric data={nPanelData} part="declarations" />}
+          </PropertiesGroup>
+        ))}
 
-            PERMANENT slot, selection or not (ADR-110 D2 / 原則 #15). This is
-            where the header's retired `Context ▾ → Grasp search…` argument
-            landed: the path from "nothing selected" into grasp search was the
-            only one that did not require a subject, and removing it would have
-            been a silent deletion rather than a move (原則 #16). Disabled with
-            its reason instead — and because the entrance now sits behind a
-            selection, a grasp search WITHOUT a subject stopped being
-            constructible, which is what closes the door on a second selection
-            surface growing inside the panel (ADR-110 §力学 3). */}
-        <EntityChecks />
-
-        {/* The declared relations (ADR-168 S1b) — also a permanent slot: with
-            nothing selected it lists every relation and its counts, so a
-            mismatch is readable without knowing what to click (D4). */}
-        <EntityRelations />
-
-        {/* Grasp-search results, beside the robot they are about (ADR-105 D5 /
-            ADR-106 D3). This was the `grasp` tab of the floor, which meant
-            "can this robot pick this up" required opening a negotiation first —
-            a question with a single owner routed through a room built for
-            questions with several. `context.grasp` is non-null only once the
-            FSM has been seeded, so the section is its own availability. */}
-        {grasp && <GraspSearchPanel />}
-
-        {/* Parametric asset viewer (ADR-063 Phase 4). The catalog moved to the
-            AddMenu — shaping a jig / conveyor / cell floor is *placing a thing* —
-            and the sliders land here, beside what they are shaping. */}
-        {assetViewer && <ParametricAssetPanel />}
+        {/* Outside an object, the asset sliders keep their own place below. */}
+        {assetViewer && nPanelData?.type !== 'generic' && <ParametricAssetPanel />}
       </div>
     </>
   )

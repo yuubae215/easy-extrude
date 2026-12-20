@@ -1,0 +1,155 @@
+GOALS adr192_properties_is_grouped_and_has_no_dead_ends
+
+goal PropertiesIsGroupedAndHasNoDeadEnds
+uuid f9f6c987-5f59-4567-a787-6b8be075d358
+summary "ADR-192 は p_reach を上げる: Properties で今の作業に要る段がすぐ見つかり、衝突や検査の無さから次の一手へ進める"
+state ToBeDeveloped
+labels schema-adr, adr-192, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-192-properties-is-grouped-and-has-no-dead-ends.md"
+
+    context NowOneLongColumnAndDeadEnds
+    uuid c5949de1-6169-4066-93d9-4ea004dffd15
+    summary "現状: 幅 200px の 1 列に全部が並び折りたためず、Checks が下。衝突中の変数から決める場所へ道が無く、検査が無いときの文は足せない入口を名指していた (Issue #496)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid fe83b996-1a4c-4f37-a5ce-9f39cd56cbdf
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 595c7d1a-4c13-48d6-b569-bd9c15bf9a3b
+        summary "結論まで安く速く着く: 群の表 1 つ・群の見出し 1 つ・物の本体を 4 部に分けるだけで、本体の中身は動かさない。出口は既存のコールバックを名指す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid a7f7e4f6-35a9-462b-a999-de9c0dfc571b
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 2590fa8b-4a2f-40e9-a88c-ccf20833da7e
+                summary "1 段で、物が 4 群に並び検査が 2 番目、開閉が残り、衝突と検査の無さから次へ進めると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid f59ea15d-4e36-48bc-bd3c-c56961a166f0
+                    summary "工数: 見積 1 commit / 実績 2026-12-20 の 2 commit (行き止まり・群)。途中で、ゾーンと話し手が別の群に分かれる行き止まりを見つけた。保存名を ASCII に畳んだのはコンテナのロケールを製品の欠陥と取り違えたもので、レビューで 1 commit 足して戻した"
+
+                    solution EvidenceStageOne
+                    uuid 769584c9-d7d3-40e4-8139-8d058edddeee
+                    summary "node --test PropertiesGroups.test.js / DiscoverySummary.test.js / DownloadName.test.js を含む全体が緑。e2e properties-groups の 3 本と properties-dead-ends の 2 本が緑"
+                    artifacts
+                    - "src/view/PropertiesGroups.test.js"
+                    - "e2e/properties-groups.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 099b60f8-e2b7-4600-a2fe-b058bce5874b
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 8987fc44-9751-4a07-b062-1d7195bd4377
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 8d092a9a-0fb2-4bec-9adf-71242fc0a4ef
+                summary "物は 4 群 (形と位置・検査・関係・宣言) で検査が 2 番目。ほかの本体は常設の 2 群。種ごとの群は宣言表で未宣言なら throw"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 33eec551-5eeb-4662-897b-773435c14a88
+                    summary "一般形: インスペクタの折りたためる群 (property group)。群の並びは 1 表、母集団は書き手 (setNPanelData) から導く (原則 #31)"
+
+                    justification D1Rejected
+                    uuid cedf8384-7ad8-4d6f-8cf5-4f479636822f
+                    summary "却下: 並びはそのまま各節を畳めるだけ — Checks が下のまま。状況で並びが変わる — 場の形が変わり、どこに何があるかを覚えられない"
+
+                    solution D1Evidence
+                    uuid 9069d473-96f1-4bb0-8eb4-0df8adaa5665
+                    summary "群の順・種ごとの群・書き手の網羅を PropertiesGroups.test.js が、画面の順と検査が宣言より上であることを e2e properties-groups が問う"
+                    artifacts
+                    - "src/view/PropertiesGroups.test.js"
+                    - "e2e/properties-groups.spec.js"
+
+                goal D2Decision
+                uuid e0fef918-c654-494d-a5eb-8f70e4eeb58d
+                summary "形と検査は最初から開き、開閉は表示の設定として残る。閉じた見出しは中身を列挙する"
+                labels decision-D2
+
+                    context D2Form
+                    uuid ef27320c-447f-4cee-8ba3-a289e4cf292d
+                    summary "一般形: 開閉は利用者の設定 (ee_terms_seen と同じ localStorage)。畳んだものは名前を残す (原則 #11)"
+
+                    justification D2Rejected
+                    uuid 0a2e94c1-2edd-47f0-b2be-a8c1afe7bf20
+                    summary "却下: 全部開いて覚える — 最初の見た目が今の長い 1 列のまま。選ぶたびに戻す — 畳んだ手間が毎回消える"
+
+                    solution D2Evidence
+                    uuid 63eb9654-9760-4834-824f-ed0c754f8c29
+                    summary "既定と読み書き (未知・壊れた値は既定) を PropertiesGroups.test.js が、次の選択と再読み込みを越えて残ることを e2e properties-groups が問う"
+                    artifacts
+                    - "src/view/PropertiesGroups.test.js"
+                    - "e2e/properties-groups.spec.js"
+
+                goal D3Decision
+                uuid df97dc89-059c-4db0-b398-8ec16e3549e9
+                summary "衝突中の変数に Resolve conflicts を置き、変数を選んだまま要件パネルを開く"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 0a7835e1-2ccc-4bda-8bb5-b71436527260
+                    summary "一般形: 状態を告げる場所は、その状態を終わらせる場所への出口を持つ (原則 #11 / 原則 #14)"
+
+                    justification D3Rejected
+                    uuid 43a1a6ae-a102-4439-be46-1ad14f87bac1
+                    summary "却下: 文で道順を書く — 読んでから探させる。パネル内で決めさせる — 決める場所が 2 つになる (§1.1)"
+
+                    solution D3Evidence
+                    uuid 1208da70-1be5-41bf-900c-d96ea49589a9
+                    summary "押すと要件パネルが開き選択が変数のままであることを e2e properties-dead-ends が問う"
+                    artifacts
+                    - "e2e/properties-dead-ends.spec.js"
+
+                goal D4Decision
+                uuid 48f53b1e-96f8-4f19-83f2-066d9b29b79c
+                summary "検査の出口は本当の行き先を言い、文言と行き先を同じ宣言の行に置く。検査が無いときは在り処を言いファイルを保存する"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid d28e78fd-f375-4546-89c9-85535f369c9a
+                    summary "一般形: 空の状態は次の一手を名指す (empty state with a call to action)。崩れ: 次の一手 (検査を足すフォーム) がアプリに無いので、在り処と保存までしか示せない"
+
+                    justification D4Rejected
+                    uuid 018b43a2-3b8b-458c-b8b8-38e26098a9bb
+                    summary "却下: 出口を消す — 原則 #11 の無言の行き止まり。テンプレートへ送る — 今の文書を置き換える一手で、足す手段ではない"
+
+                    solution D4Evidence
+                    uuid 6bdecfbb-a258-47eb-b185-7c78218dd138
+                    summary "種ごとに文言と行き先が揃うことを DiscoverySummary.test.js が、文とボタンと保存名を e2e properties-dead-ends が、日本語の名前が残り拒まれる記号だけが替わることと 1 か所性を DownloadName.test.js が問う"
+                    artifacts
+                    - "src/context/DiscoverySummary.test.js"
+                    - "e2e/properties-dead-ends.spec.js"
+                    - "src/service/DownloadName.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 84e7b721-180d-4879-84d0-d0f5c03d24e2
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 1207398a-3d45-4f0c-b0fc-d70a4a173694
+            summary "残しと崩れごとに論じる"
+
+                goal NoFormAddsACheck
+                uuid c2757f02-54f9-44af-91f5-ad70e3bd2d20
+                summary "検査を足すフォームがアプリに無い。D4 は在り処を言いファイルを保存させるまで"
+                labels from-D4, owner-decision
+
+                    context NoFormAddsACheckAsk
+                    uuid 210d7b08-e745-4ae5-a6cb-98100086e423
+                    summary "当事者の判断待ち: 検査を足すフォームを作るか (どこに置き、どの述語の種から選ばせるか)、ファイルを手で書く道のままにするかを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+
+                    solution NoFormAddsACheckIsRecorded
+                    uuid ddaa82d7-6338-479f-a451-9ad6dcac54ba
+                    summary "ADR-192 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-192-properties-is-grouped-and-has-no-dead-ends.md"

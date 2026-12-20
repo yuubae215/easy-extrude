@@ -2,6 +2,9 @@ import { Section } from './npanelShared.jsx'
 import { COLOR } from '../../theme/tokens.js'
 import { isSettled } from '../../context/PersonaProjection.js'
 import { rangeWords, gapWords, negotiabilityWord } from '../../view/RangeWords.js'
+import { useUIStore } from '../../store/uiStore.js'
+import { glossary, explainTerm, TERM } from '../../view/Glossary.js'
+import { TermHint } from '../Chrome/TermHint.jsx'
 
 /**
  * NPanelVariable — the N panel body for a `variables` selection (ADR-107 D6).
@@ -30,6 +33,7 @@ const SHAPE_NOTE = {
 
 
 export function NPanelVariable({ data }) {
+  const callbacks = useUIStore(s => s.callbacks)
   const variables = data?.variables ?? []
   if (variables.length === 0) return null
 
@@ -80,6 +84,25 @@ export function NPanelVariable({ data }) {
                   {isSettled(v.summary) ? '✓ resolved by ' : '◐ awaiting approval — '}{v.summary.resolvedBy}
                 </div>
               )}
+              {/* The way out of "in conflict" (#496): the requirements panel is
+                  where a conflict is decided. The variable stays selected, so the
+                  panel opens on its row. */}
+              {!isSettled(v.summary) && (
+                <button
+                  type="button"
+                  data-resolve-conflict={v.ref}
+                  title={explainTerm(TERM.RESOLVE_CONFLICTS)}
+                  onClick={() => callbacks.onContextNegotiate?.()}
+                  style={{
+                    marginTop: '6px', padding: '3px 8px', fontSize: '11px', cursor: 'pointer',
+                    background: 'transparent', color: COLOR.textPrimary,
+                    border: `1px solid ${COLOR.dangerTone}`, borderRadius: '3px',
+                  }}
+                >
+                  {glossary(TERM.RESOLVE_CONFLICTS).label} ▸
+                </button>
+              )}
+              {!isSettled(v.summary) && <TermHint term={TERM.RESOLVE_CONFLICTS} />}
             </Section>
           )}
 

@@ -38,6 +38,7 @@ import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { ImportedMesh }    from '../domain/ImportedMesh.js'
 import { FACES, computeOutwardFaceNormal, getCentroid } from '../model/CuboidModel.js'
 import { f32ToBase64, u32ToBase64 } from './SceneSerializer.js'
+import { downloadBlob } from './BrowserDownload.js'
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
@@ -281,12 +282,6 @@ export function downloadSceneJson(scene, worldPoseOf, filename = 'scene.json') {
   const payload = exportScene(scene, worldPoseOf)
   const json    = JSON.stringify(payload, null, 2)
   const blob    = new Blob([json], { type: 'application/json' })
-  const url     = URL.createObjectURL(blob)
-  const a       = document.createElement('a')
-  a.href        = url
-  a.download    = filename
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  const dot     = filename.lastIndexOf('.')
+  downloadBlob(blob, dot > 0 ? filename.slice(0, dot) : filename, dot > 0 ? filename.slice(dot) : '', 'scene')
 }

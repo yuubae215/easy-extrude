@@ -1298,3 +1298,12 @@ State derived from scene objects — a search's results, its ghost, its replay �
 **Bug history (2026-12, ADR-189's open branch):** after a grasp search, deleting every object left the results on the panel, and the interference analysis — which re-checks the results' own request — answered "Interference analysis ready" for an empty scene. `_endSearchOnEmptyScene` now returns the search to `no-layout` when the scene empties.
 
 **Asked at:** `src/controller/GraspController.test.js` ("シーンが空になると…") and, for every no-argument entrance on an emptied scene, `e2e/empty-scene-sweep.spec.js` (the population is the registered callbacks, not a list).
+
+## A File Leaves Through `downloadBlob`, Under a Name the Browser Keeps (#496)
+
+Handing a file to the browser goes through `src/service/BrowserDownload.js` `downloadBlob(blob, baseName, suffix, fallback)` — the one module that assigns an anchor's `download`. It passes the human name through `downloadBaseName` (`src/service/DownloadName.js`), which keeps letters and digits of every script, spaces and dashes, and replaces only what a file system refuses — `/ \ : * ? " < > |` and control characters, each run as one `_` — trims spaces, dots and `_` at the ends, and caps the name at 80 characters (counted as characters, never splitting a surrogate pair). The fallback is used only when nothing else is left. **Never fold a name to ASCII:** a Japanese `meta.name` would become the bare fallback and the person could no longer tell their files apart.
+
+**History (2026-12, Issue #496 → PR #516 review):** the first version folded names to ASCII because the working container's Chromium saved an em-dash name as `download`. That was the container's C locale, not the product: Chromium on Linux saves every non-ASCII download name as `download` when the locale cannot encode it, and keeps all of them under `C.UTF-8`. The e2e browser now runs with a UTF-8 locale (`playwright.config.js` `launchOptions.env`).
+
+**Asked at:** `src/service/DownloadName.test.js` — names in any script survive, refused signs are replaced, and a census that no other module under `src/` writes `.download =`; `e2e/properties-dead-ends.spec.js` — a requirements file named `セル配置案 — 衝突/交渉` is saved as `セル配置案 — 衝突_交渉-<timestamp>.ctx.json`.
+

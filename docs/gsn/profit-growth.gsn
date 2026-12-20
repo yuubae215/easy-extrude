@@ -243,6 +243,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-191-properties-speaks-in-units-and-words.gsn"
 
+                                    solution Adr192Tree
+                                    uuid 1f688273-3486-4f67-ab08-684aa39e4e93
+                                    summary "ADR-192 の論証木 (top goal PropertiesIsGroupedAndHasNoDeadEnds) を吊る。Properties が 4 群に畳め検査が 2 番目に来て、衝突中の変数と検査の無いファイルから次の一手へ進める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-192-properties-is-grouped-and-has-no-dead-ends.gsn"
+
                                 goal EveryEntranceLeadsWhereItSays
                                 uuid b977d432-293e-4bb2-bcde-aad2e6a4fc6a
                                 summary "入口を押したら名指しした先へ着き、入口の数は対象の種類で増えず、タッチでも全部に届く。押しても何も起きない入口・画面外に消えた入口は、到達の手前で利用者を落とす"

@@ -105,3 +105,12 @@ test('出口が無いのは「全部パス」だけ — 他の種は次の一手
   assert.deepEqual(withoutExit, [CHECKS_KIND.ALL_PASS],
     '「何もしなくてよい」以外の種が出口を持たないのは原則 #11 (無言の no-op) 側の欠陥')
 })
+
+test('出口の文言と行き先は同じ行に宣言され、片方だけの種は無い (#496 — 行き先の違う出口)', () => {
+  for (const kind of DECLARED_CHECKS_KINDS) {
+    const d = checksDeclaration({ kind })
+    assert.equal(!!d.exit, !!d.exitCallback, `${kind}: exit と exitCallback は揃って在るか揃って無い`)
+  }
+  // 「足し方」を名乗る種は、足せない入口 (guided intake) を名指さない。
+  assert.doesNotMatch(checksDeclaration({ kind: CHECKS_KIND.NONE_DECLARED }).detail, /Guided intake/)
+})
