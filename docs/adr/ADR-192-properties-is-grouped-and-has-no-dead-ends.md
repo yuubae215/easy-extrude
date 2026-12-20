@@ -43,9 +43,15 @@
   保存する。検査の種ごとの宣言 (`CHECKS_DECLARATION`) に `exitCallback` を足し、Properties と画面の
   検査表示はそこから行き先を読む (種ごとの三項演算子を消した)。文言と行き先の片方だけの種は
   テストが落とす。
-  - 作る途中の欠陥: 要件ファイルの保存が、名前に em dash を含むと Chromium で `download` (拡張子なし)
-    になっていた。ブラウザへファイルを渡すのを `BrowserDownload.downloadBlob` の 1 か所にし、名前を
-    ASCII に畳む (`downloadBaseName`)。`.download =` を書くのはそこだけ、と census が問う。
+  - 保存名: ブラウザへファイルを渡すのは `BrowserDownload.downloadBlob` の 1 か所 (`.download =` を
+    書くのはそこだけ、と census が問う)。名前はどの言語の文字も残し、ファイルシステムが拒む記号
+    (`/ \ : * ? " < > |` と制御文字) だけを `_` に替える (`downloadBaseName`)。
+  - 訂正 (PR #516 レビュー): 最初は名前を ASCII に畳んでいた。作業用コンテナの Chromium が em dash を
+    含む名前を `download` で保存したのを、製品の欠陥と取り違えたため。原因はコンテナのロケール (C)
+    で、Linux の Chromium は名前をロケールの符号化で書けないと非 ASCII の名前をすべて `download` に
+    する — 日本語・`café`・絵文字も同じ。UTF-8 では全部そのまま残る。ASCII に畳むと日本語の名前は
+    丸ごと代わりの名前になり、名前でファイルを見分けられない (原則 #11)。e2e のブラウザは UTF-8 の
+    ロケールで動かす (`playwright.config.js`)。
 
 ## Consequences
 
@@ -70,8 +76,8 @@ goal ごとの支えの正本は論証木 `docs/gsn/adr-192-properties-is-groupe
   物は 4 群・ほかは 2 群、`setNPanelData` が書く種がすべて表に在る。
 - `src/context/DiscoverySummary.test.js` — 検査の種ごとに文言と行き先が揃い、検査が無いときの文が
   足せない入口を名指さない。
-- `src/service/DownloadName.test.js` — 名前の畳み方と、`.download =` を書くのが 1 か所だけ。
+- `src/service/DownloadName.test.js` — どの言語の名前も残り拒まれる記号だけが替わる、`.download =` を書くのが 1 か所だけ。
 - `e2e/properties-groups.spec.js` — 4 群の順・既定の開閉・閉じた見出しの中身・検査が宣言より上、
   開閉が次の選択と再読み込みを越えて残る、変数では本体の下に 2 群。
 - `e2e/properties-dead-ends.spec.js` — 衝突中の変数から要件パネルがその変数のまま開く、検査が無い
-  ファイルで在り処が出てボタンが `.json` を保存する。
+  ファイルで在り処が出てボタンが `.json` を保存する、日本語の名前の要件ファイルがその名前で保存される。

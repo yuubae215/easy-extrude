@@ -1,28 +1,35 @@
 /**
- * DownloadName — a file name the browser keeps (#496).
+ * DownloadName — a file name that keeps the name the person gave (#496).
  *
- * A requirements file is saved under its own `meta.name`, and example names
- * carry an em dash ("… — conflict & …"). Chromium drops a blob download's name
- * that holds such a character and saves it as "download", without `.json` —
- * so the file could not be found or reopened by its type. Keep ASCII letters,
- * digits, `.`, `-`, `_` and fold every other run into one `_`.
+ * A requirements file is saved under its own `meta.name`, which may be in any
+ * language ("セル配置案", "… — conflict & …"). Only what a file system refuses
+ * is replaced: the separators and reserved signs `/ \ : * ? " < > |` and the
+ * control characters, each run as one `_`. Letters and digits of every script,
+ * spaces and dashes stay — folding them away would leave a Japanese name as the
+ * bare fallback, and the person could no longer tell their files apart by name
+ * (PR #516 review; 原則 #11).
+ *
+ * Leading and trailing spaces, dots and `_` are trimmed (Windows drops a
+ * trailing dot or space itself). The length is counted in characters, so a cut
+ * never splits a surrogate pair.
  *
  * Pure.
  */
 
-/** The longest base name kept (the timestamp and extension come after it). */
+/** The longest base name kept, in characters (the timestamp and extension come after it). */
 export const MAX_BASE_LENGTH = 80
+
+// The signs no common file system accepts in a name, and the C0/C1 controls.
+const REFUSED = /[/\\:*?"<>|\u0000-\u001f\u007f-\u009f]+/gu
+const EDGES   = /^[\s._]+|[\s._]+$/gu
 
 /**
  * @param {string|null|undefined} name  a human name (any characters)
- * @param {string} fallback  used when nothing printable is left
- * @returns {string} ASCII `[A-Za-z0-9._-]`, no leading/trailing `_`, at most MAX_BASE_LENGTH
+ * @param {string} fallback  used when nothing but refused signs is left
+ * @returns {string} the name with refused signs as `_`, edges trimmed, at most MAX_BASE_LENGTH characters
  */
 export function downloadBaseName(name, fallback) {
-  const safe = String(name ?? '')
-    .replace(/[^A-Za-z0-9._-]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, MAX_BASE_LENGTH)
-    .replace(/_+$/, '')
+  const kept = String(name ?? '').replace(REFUSED, '_').replace(EDGES, '')
+  const safe = Array.from(kept).slice(0, MAX_BASE_LENGTH).join('').replace(EDGES, '')
   return safe || fallback
 }

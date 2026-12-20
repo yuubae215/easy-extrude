@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
 /**
  * Properties does not stop at a dead end — #496 (fourth part).
@@ -52,4 +53,20 @@ test('a file with no checks says where checks are written, and the button saves 
   const saved = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save the requirements file' }).first().click()
   expect((await saved).suggestedFilename()).toMatch(/\.json$/)
+})
+
+test('a requirements file named in Japanese is saved under that name', async ({ page }) => {
+  await boot(page)
+  // The bundled example, renamed as someone would name their own cell, with the
+  // signs a file system refuses in it too.
+  const doc = JSON.parse(readFileSync(new URL('../examples/cell_conflict_context.json', import.meta.url), 'utf8'))
+  doc.meta.name = 'セル配置案 — 衝突/交渉'
+  const chooser = page.waitForEvent('filechooser')
+  await store(page, `s.callbacks.onImportCtxJson()`)
+  await (await chooser).setFiles({ name: 'cell.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  await expect.poll(() => store(page, 'return s.context.docMeta?.name ?? null')).toBe('セル配置案 — 衝突/交渉')
+
+  const saved = page.waitForEvent('download')
+  await store(page, `s.callbacks.onExportCtxJson()`)
+  expect((await saved).suggestedFilename()).toMatch(/^セル配置案 — 衝突_交渉-\d{4}-\d{2}-\d{2}T[\d-]+\.ctx\.json$/)
 })

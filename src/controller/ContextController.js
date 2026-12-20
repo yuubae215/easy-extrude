@@ -2341,8 +2341,8 @@ export class ContextController {
     const name      = doc?.meta?.name ?? 'context'
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     const blob      = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
-    // The name is folded to what the browser keeps (#496 — "… — …" was saved as
-    // "download"); BrowserDownload is the one place that hands a file over.
+    // BrowserDownload is the one place that hands a file over; it keeps the
+    // name in any script and replaces only what a file system refuses (#496).
     const filename  = downloadBlob(blob, name, `-${timestamp}.ctx.json`, 'context')
     this._ctrl._uiView.showToast(`Saved: ${filename}`)
   }

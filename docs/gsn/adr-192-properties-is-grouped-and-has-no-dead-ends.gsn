@@ -32,7 +32,7 @@ artifacts
 
                     context CostStageOne
                     uuid f59ea15d-4e36-48bc-bd3c-c56961a166f0
-                    summary "工数: 見積 1 commit / 実績 2026-12-20 の 2 commit (行き止まり・群)。途中で保存名の欠陥と、ゾーンと話し手が別の群に分かれる行き止まりを見つけた"
+                    summary "工数: 見積 1 commit / 実績 2026-12-20 の 2 commit (行き止まり・群)。途中で、ゾーンと話し手が別の群に分かれる行き止まりを見つけた。保存名を ASCII に畳んだのはコンテナのロケールを製品の欠陥と取り違えたもので、レビューで 1 commit 足して戻した"
 
                     solution EvidenceStageOne
                     uuid 769584c9-d7d3-40e4-8139-8d058edddeee
@@ -124,7 +124,7 @@ artifacts
 
                     solution D4Evidence
                     uuid 6bdecfbb-a258-47eb-b185-7c78218dd138
-                    summary "種ごとに文言と行き先が揃うことを DiscoverySummary.test.js が、文とボタンと保存名を e2e properties-dead-ends が、保存名の畳み方と 1 か所性を DownloadName.test.js が問う"
+                    summary "種ごとに文言と行き先が揃うことを DiscoverySummary.test.js が、文とボタンと保存名を e2e properties-dead-ends が、日本語の名前が残り拒まれる記号だけが替わることと 1 か所性を DownloadName.test.js が問う"
                     artifacts
                     - "src/context/DiscoverySummary.test.js"
                     - "e2e/properties-dead-ends.spec.js"
