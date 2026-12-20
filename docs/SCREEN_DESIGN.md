@@ -142,6 +142,17 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   are words from `src/view/RangeWords.js`: `200–350 mm (350 excluded) · flexible`,
   `No overlap: 30 mm apart (350–380 mm)`; firmness is `firm` / `flexible` on screen
   (glossary `TERM.FIRM` / `TERM.FLEXIBLE`) while the file keeps `must` / `should`.
+- **Groups (ADR-192 / Issue #496):** under the name, an object's panel is four
+  foldable groups — `Shape & position` → `Checks` → `Relations` (zone owner and
+  overlaps, links, frames, declared relations) → `Declarations` (IFC class, place
+  type, mass, flow node, description). Other bodies (frame, link, variable,
+  relation) keep their body on top and show the two permanent groups, Checks and
+  Relations. Shape and Checks start open; a closed header lists what it holds; the
+  folded state is remembered (`localStorage.ee_properties_groups`). Table:
+  `src/view/PropertiesGroups.js`.
+- **No dead ends (ADR-192):** a variable in conflict shows `Resolve conflicts ▸`
+  (opens the requirements panel on it). With no checks in the file, Checks says
+  they are written in the file's acceptance list and its button saves the file.
 
 #### [E] Status Bar
 ```

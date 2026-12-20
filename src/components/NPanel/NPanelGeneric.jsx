@@ -12,7 +12,17 @@ import { pickerPlacement } from '../../view/PickerPlacement.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { DIMENSION_WORDS } from '../../domain/hollowBody.js'
 
-export function NPanelGeneric({ data }) {
+const GENERIC_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations'])
+
+/**
+ * The object's body, in the parts the Properties groups place (#496 /
+ * `view/PropertiesGroups.js`): `head` (the name, above every group), `shape`,
+ * `relations` and `declarations`. One component, so the data is read once;
+ * the panel decides where each part goes.
+ *
+ * @param {{ data: object, part: 'head'|'shape'|'relations'|'declarations' }} props
+ */
+export function NPanelGeneric({ data, part }) {
   const {
     centroid, dimensions, bodySize, innerSize, name, description,
     locationEditable,
@@ -25,7 +35,9 @@ export function NPanelGeneric({ data }) {
 
   const callbacks = useUIStore(s => s.callbacks)
 
-  return (
+  if (!GENERIC_PARTS.includes(part)) throw new Error(`NPanelGeneric: undeclared part "${part}"`)
+
+  if (part === 'head') return (
     <div>
       {/* Name */}
       <div style={{ padding: '8px 10px 6px', borderBottom: '1px solid #3a3a3a' }}>
@@ -34,7 +46,11 @@ export function NPanelGeneric({ data }) {
         </div>
         <NameInput name={name} onCommit={v => callbacks.onNPanelNameChange?.(v)} />
       </div>
+    </div>
+  )
 
+  if (part === 'shape') return (
+    <div>
       {/* Location */}
       <Section title="Location (World)" unit={WORLD_LENGTH_UNIT}>
         {locationEditable ? (
@@ -81,26 +97,15 @@ export function NPanelGeneric({ data }) {
           <NumRow axis="Z" color={AXIS_COLORS.Z} value={dimensions.z} />
         </Section>
       )}
+    </div>
+  )
 
-      {/* IFC Class */}
-      {showIfcClass && (
-        <IfcClassSection
-          ifcClass={ifcClass}
-          objectName={name}
-          onIfcClassChange={v => callbacks.onNPanelIfcClassChange?.(v)}
-        />
-      )}
-
-      {/* Place Type */}
-      {showPlaceType && (
-        <PlaceTypeSection
-          placeType={placeType}
-          geometry={placeTypeGeometry}
-          onPlaceTypeChange={v => callbacks.onNPanelPlaceTypeChange?.(v)}
-        />
-      )}
-
-      {/* Zone owner and overlaps (ADR-170 S3) — only a zone is a place */}
+  if (part === 'relations') return (
+    <div>
+      {/* Zone owner and overlaps (ADR-170 S3) — only a zone is a place. In the
+          Relations group (#496): the owner is declared in the name of the
+          speaker chosen in the same group, so the two never sit in groups that
+          fold apart. */}
       {zone && <ZoneSection zone={zone} onDeclare={owner => callbacks.onDeclareZoneOwner?.(owner)} />}
 
       {/* Spatial Links */}
@@ -121,6 +126,29 @@ export function NPanelGeneric({ data }) {
           onSelectFrame={onSelectFrame}
         />
       )}
+    </div>
+  )
+
+  return (
+    <div>
+      {/* IFC Class */}
+      {showIfcClass && (
+        <IfcClassSection
+          ifcClass={ifcClass}
+          objectName={name}
+          onIfcClassChange={v => callbacks.onNPanelIfcClassChange?.(v)}
+        />
+      )}
+
+      {/* Place Type */}
+      {showPlaceType && (
+        <PlaceTypeSection
+          placeType={placeType}
+          geometry={placeTypeGeometry}
+          onPlaceTypeChange={v => callbacks.onNPanelPlaceTypeChange?.(v)}
+        />
+      )}
+
 
       {/* The object's own declarations — mass and centre of mass (ADR-164 D1).
           Absent when the object is not something a grasp can be for. */}

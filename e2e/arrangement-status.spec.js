@@ -16,6 +16,9 @@
 import { test, expect, devices } from '@playwright/test'
 
 async function boot(page) {
+  // The speaker picker sits in the Relations group, folded by default (#496):
+  // open it as someone who unfolded it before would find it.
+  await page.addInitScript(() => { try { localStorage.setItem('ee_properties_groups', JSON.stringify({ relations: true })) } catch { /* denied */ } })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() => {

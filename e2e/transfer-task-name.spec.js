@@ -17,6 +17,9 @@ import { test, expect } from '@playwright/test'
  */
 
 async function boot(page) {
+  // The sections under test sit in the Declarations group, folded by default
+  // (#496): open it as someone who unfolded it before would find it.
+  await page.addInitScript(() => { try { localStorage.setItem('ee_properties_groups', JSON.stringify({ declarations: true })) } catch { /* denied */ } })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
