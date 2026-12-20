@@ -3,7 +3,7 @@ GOALS adr193_a_variable_reads_the_same_in_every_panel_and_leads_to_its_row
 goal AVariableReadsTheSameInEveryPanelAndLeadsToItsRow
 uuid 9fec1eb8-deb4-4909-9815-55a97f0e8cfb
 summary "ADR-193 は p_reach を上げる: 衝突中の変数をどのパネルから見ても同じものと分かり、決める行へ 1 押しで着き、決着が全部のパネルで分かる"
-state UnderReview
+state ToBeDeveloped
 labels schema-adr, adr-193, term-p-reach, change-first-view
 artifacts
 - "docs/adr/ADR-193-a-variable-reads-the-same-in-every-panel-and-leads-to-its-row.md"

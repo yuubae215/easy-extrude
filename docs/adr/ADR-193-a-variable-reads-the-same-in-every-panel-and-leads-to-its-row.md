@@ -1,6 +1,6 @@
 # 193. 変数はどのパネルでも同じ語で立ち位置を言い、決める行へ 1 押しで着く
 
-- Status: Proposed (2026-12-20 — Issue #483 の追記「パネルの間を行き来できない」を、Issue の案どおりに直した。D4 のデスクトップ側だけ Issue の案と違う形 (開かずにタブが名指す) を選んだので、当事者の確認待ち)
+- Status: Accepted (2026-12-20 — Issue #483 の追記「パネルの間を行き来できない」を、Issue の案どおりに直した。当事者が PR #517 の作成を頼んだ。D4 のデスクトップ側だけ Issue の案と違う形 (開かずにタブが名指す) なので、そこは論証木の判断待ち `DesktopDoesNotOpenOnMatrixSelect` として残す — ADR-192 の `NoFormAddsACheck` と同じ形)
 - Date: 2026-12-20
 - Deciders: yuubae215 (要件 — Issue #483 の 12/14 の追記と、それを確かめる手順 Issue #514), Claude (起票)
 - 状態台帳: `docs/STATE_LEDGER.md` に「変数の立ち位置」と「Properties で待っている選択」の行を足した
