@@ -97,7 +97,7 @@ export function ContextLayer() {
   if (!ctx.active) return null
 
   const isMobile = isNarrowViewport()
-  const headline = settlementLine(census)
+  const headline = settlementLine(census, ctx.conflictMatrix ? openVariableCount(standingsOf(ctx.conflictMatrix.variableSummary)) : undefined)
   // negotiate shows the resolution + record tabs (Questions only when the doc has
   // open ones); ghost shows matrix only (read-only persona filter); author has no
   // tabs at all — the 3-D widgets do the editing and the panel is a readout.
@@ -207,7 +207,7 @@ export function ContextLayer() {
 
       <LandingFlash tick={conflictTick} active={clearedNow}
         style={{ padding: '4px 8px 0', fontSize: '10px', color: headline.settled ? '#22C55E' : '#cc6666' }}>
-        {headline.text}
+        <span data-settlement-line>{headline.text}</span>
         {' '}
         <DeltaChip value={conflictDelta} goodWhenPositive={false} label="resolution steps" />
       </LandingFlash>

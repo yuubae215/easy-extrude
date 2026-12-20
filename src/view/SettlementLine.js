@@ -17,12 +17,26 @@
  * mismatch (原則 #33, #483 review). The 0 sentence is the Cluster tab's own
  * empty text, so the two never disagree.
  */
+import { variablesToDecideWords } from './VariableStanding.js'
 
 /**
+ * The line names its noun (resolution steps), and when variables are still to
+ * decide it adds that count in the Document tab's own words — the two numbers
+ * on screen then say what each counts, and the variable count agrees with the
+ * Document tab and the Matrix badge (PR #517 review). A cluster belongs to no
+ * single variable, so the two counts differ by design.
+ *
  * @param {{ total: number, unresolved: number, proposed: number, open: number }} census
+ * @param {number} [openVariables]  `openVariableCount()`; omitted = not stated
  * @returns {{ settled: boolean, text: string }}
  */
-export function settlementLine(census) {
+export function settlementLine(census, openVariables) {
+  const line = stepsLine(census)
+  if (line.settled || !(openVariables > 0)) return line
+  return { settled: false, text: `${line.text} · ${variablesToDecideWords(openVariables)}` }
+}
+
+function stepsLine(census) {
   const { total, unresolved, proposed, open } = census
   const noun = n => (n === 1 ? 'resolution step' : 'resolution steps')
   if (total === 0) return { settled: true, text: '✓ No conflicts or negotiation clusters' }

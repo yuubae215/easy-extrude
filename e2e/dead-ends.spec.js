@@ -58,6 +58,11 @@ test('a variable reads the same in the Document tab, Properties and the Matrix',
   await expect(header).toHaveText('v_camera_standoff')
   await expect(page.getByText('◐ awaiting approval', { exact: false }).last()).toBeVisible()
   await expect(matrixBadge(page)).toHaveText(open)
+  // The top line counts steps (clusters too) and says so; the variable count it
+  // adds is the Document tab's, word for word (PR #517 review).
+  const docWords = await page.locator('[data-variables-open]').innerText()
+  await expect(page.locator('[data-settlement-line]')).toContainText('resolution steps')
+  await expect(page.locator('[data-settlement-line]')).toContainText(docWords.replace(/^·\s*/, '').trim())
 })
 
 test('Resolve lands on the variable\'s Matrix row — from closed, and from another tab', async ({ page }) => {

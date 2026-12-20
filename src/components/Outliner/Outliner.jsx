@@ -20,7 +20,7 @@ import {
   relationSectionSummary, RELATION_SECTION_KIND,
 } from '../../view/NavigatorSides.js'
 import { relationWordsFor } from '../../domain/graspRelation.js'
-import { STANDING, standingWords } from '../../view/VariableStanding.js'
+import { STANDING, standingWords, variablesToDecideWords } from '../../view/VariableStanding.js'
 
 // ── Robot placement frames (ADR-084 §2, TF tree ADR-085) ─────────────────────
 // A robot's placement lives in a PAIR of CoordinateFrames (the single source
@@ -419,7 +419,7 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
             (ADR-193 D2), so the two never disagree. */}
         {summary.open != null && (
           <span data-variables-open={summary.open} style={{ color: summary.open > 0 ? standingWords(STANDING.IN_CONFLICT).tone : COLOR.textSecondary }}>
-            {' · '}{summary.open > 0 ? `${summary.open} to decide` : 'nothing to decide'}
+            {' · '}{variablesToDecideWords(summary.open)}
           </span>
         )}
       </div>

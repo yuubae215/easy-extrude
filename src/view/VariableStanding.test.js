@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import {
-  STANDING, STANDING_WORDS, variableStanding, standingWords, standingsOf, openVariableCount,
+  STANDING, STANDING_WORDS, variableStanding, standingWords, standingsOf, openVariableCount, variablesToDecideWords,
 } from './VariableStanding.js'
 
 test('variableStanding: the four standings, read through isSettled (ADR-193 D1)', () => {
@@ -37,6 +37,7 @@ test('openVariableCount counts what is still to decide — the Matrix badge and 
   })
   assert.equal(openVariableCount(standings), 2)
   assert.equal(openVariableCount({}), 0)
+  assert.deepEqual([0, 1, 2].map(variablesToDecideWords), ['no variable to decide', '1 variable to decide', '2 variables to decide'])
 })
 
 // 書く瞬間に問う場所 (#19 Q3): 変数の立ち位置を言う 3 枚のパネルは、この表から語を引く。

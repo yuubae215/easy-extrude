@@ -76,3 +76,15 @@ export function standingsOf(variableSummary) {
 export function openVariableCount(standings) {
   return Object.values(standings ?? {}).filter(s => standingWords(s).open).length
 }
+
+/**
+ * The variable count in words — the Document tab's headline and the
+ * requirements panel's top line both say it this way, so the two numbers on
+ * screen name what they count (PR #517 review — 原則 #33).
+ * @param {number} n  `openVariableCount()` output
+ * @returns {string}
+ */
+export function variablesToDecideWords(n) {
+  if (n === 0) return 'no variable to decide'
+  return n === 1 ? '1 variable to decide' : `${n} variables to decide`
+}

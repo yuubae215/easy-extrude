@@ -157,7 +157,9 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   Properties and the Matrix say where a shared variable stands in one set of
   words (`✕ in conflict` / `◐ awaiting approval` / `✓ resolved` / `· no
   conflict` — `src/view/VariableStanding.js`). The Document tab's headline
-  counts what is left to decide with the Matrix badge's own count. The open
+  counts what is left to decide with the Matrix badge's own count ("1 variable
+  to decide"); the requirements panel's top line counts resolution steps and
+  adds the same variable count in the same words. The open
   words and `Resolve conflicts ▸` take the variable to its Matrix row (opened,
   switched to Matrix, scrolled into view). The Properties header is sticky. On a
   phone, the header's Properties button carries a dot while a selection waits.

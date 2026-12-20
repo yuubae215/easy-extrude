@@ -33,7 +33,8 @@
   語を手で書かないことをテストが問う。
 - **D2 — Document タブの行が立ち位置を言い、決める数を数える。** 各行の右に立ち位置。決めることが
   残る行 (衝突中・承認待ち) では語がボタンで、押すと D3 の動詞で要件パネルのその行へ。見出しは
-  「N to decide」— Matrix タブのバッジと同じ関数 (`openVariableCount`) で数えるので食い違わない。
+  「N variables to decide」— Matrix タブのバッジと同じ関数 (`openVariableCount`) で数えるので食い違わない。
+  要件パネルの上の行も、段の数の後ろに同じ語で同じ数を言う。
   立ち位置は文書の縁 (`_refreshDocReadModels`) で導き、要件パネルが閉じていても在る。変数の一覧と
   同じ 1 回の書き込みで置く。
 - **D3 — 変数をその行へ連れて行く動詞は 1 つ。** `openVariableInRequirements(ref)`: 閉じていれば開き、
@@ -49,15 +50,18 @@
 ## Consequences
 
 - Multi-party Conflict を読むと、Document タブに `v_camera_standoff ◐ awaiting approval ▸` が並び、
-  見出しが「1 to decide」と言う。押すと要件パネルが Matrix で開き、その行が選ばれて見える。
+  見出しが「1 variable to decide」と言う。押すと要件パネルが Matrix で開き、その行が選ばれて見える。
 - 承認すると、3 つのパネルが同時に `✓ resolved` に変わり、Document タブの数が減る。
 - スマホで Matrix の見出しを押すと、Properties ボタンに点が付く。
 
 ## 正直な限界
 
-- **要件パネルの上の行とは数が違う。** 上の行は「解消の段」(R6 の衝突 + R7 の交渉クラスタ) を数え、
-  Document タブと Matrix のバッジは変数を数える。クラスタは変数 1 つに属さないので、同じ数には
-  ならない。Issue #514 の「上の行の件数と合う」は、Matrix のバッジと合うことで読む。
+- **要件パネルの上の行は別のものを数える。** 上の行は「解消の段」(R6 の衝突 + R7 の交渉クラスタ) を
+  数える。クラスタは変数 1 つに属さないので、変数の数とは一致しない。同じ画面に 2 つの数が並んでも
+  迷わないよう (PR #517 のレビュー)、上の行は名詞 (`resolution steps`) を言い、変数が残る間は
+  Document タブと同じ語の変数の数を後ろに足す (`2 of 2 resolution steps awaiting approval · 1 variable
+  to decide` — `variablesToDecideWords` の 1 か所)。Issue #514 の「上の行の件数と合う」は、この後ろの
+  数と合うことで読む。
 - **デスクトップは選んでも開かない (D4)。** Issue #483 の案は「閉じていれば開く」だった。開くと 3D の
   右 200px を毎回覆うので、ADR-190 のタブが名指す形を残した。開く形にするかは当事者の判断待ち。
 - **Checks の段から check を足し始めることはまだできない。** #514 の行き止まり 2 は ADR-192 の判断待ち
