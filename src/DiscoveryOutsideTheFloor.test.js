@@ -168,14 +168,35 @@ test('集約スライスを書くストア入口が 1 個', () => {
 // 文書の事実 (要件パネルの中身ではない) を閉じる側が消さないこと。ADR-105 D4 (集約)、
 // ADR-111 (変数) に続く 3 度目が check の判定の一覧だった (ADR-194): 閉じると空になり、
 // 別の書き手の見出しは Not clear のまま — HUD の引き出しが「check が無い」と言った。
-const DOCUMENT_FACTS = ['discovery', 'checksSummary', 'variables', 'variableStandings', 'checks']
+// 文書の事実の集合は手で並べない (原則 #31 / ADR-102): 文書の縁 `_refreshDocReadModels` が呼ぶ
+// store の setter を引き、その setter が `context` に書く鍵を集めたものが母集団。
+function documentFactKeys() {
+  const ctrl = stripCommentsFlat(readFileSync(repoPath('src/controller/ContextController.js'), 'utf8'))
+  const store = stripCommentsFlat(readFileSync(repoPath('src/store/uiStore.js'), 'utf8'))
+  const at = ctrl.indexOf('_refreshDocReadModels() {')
+  assert.ok(at > 0, '_refreshDocReadModels が見つからない — 問いが空回りしている')
+  const edge = ctrl.slice(at, ctrl.indexOf('\n  }', at))
+  const setters = [...new Set([...edge.matchAll(/ui\.(context\w+)\(/g)].map(m => m[1]))]
+  const keys = new Set()
+  for (const name of setters) {
+    const m = store.match(new RegExp(`\\b${name}:[\\s\\S]*?context:\\s*\\{\\s*\\.\\.\\.state\\.context,([^}]*)\\}`))
+    assert.ok(m, `${name} の書く鍵が読めない`)
+    for (const k of m[1].split(',').map(x => x.trim().split(/[\s:]/)[0]).filter(Boolean)) keys.add(k)
+  }
+  return [...keys]
+}
 
 test('場を閉じても文書の事実を消さない — contextEnd はそれらを書かない (ADR-194)', () => {
+  const facts = documentFactKeys()
+  // 0 個は状態に見えない: 既知の 5 つが母集団に入っていることを先に問う。
+  for (const k of ['discovery', 'checksSummary', 'variables', 'variableStandings', 'checks']) {
+    assert.ok(facts.includes(k), `文書の事実の導出が ${k} を拾っていない (得た: ${facts.join(', ')})`)
+  }
   const store = stripCommentsFlat(readFileSync(repoPath('src/store/uiStore.js'), 'utf8'))
   const start = store.indexOf('contextEnd:')
   assert.ok(start > 0, 'contextEnd が見つからない — 問いが空回りしている')
   const body = store.slice(start, store.indexOf('})),', start))
-  const written = DOCUMENT_FACTS.filter(k => new RegExp(`\\b${k}\\s*:`).test(body))
+  const written = facts.filter(k => new RegExp(`\\b${k}\\s*:`).test(body))
   assert.deepEqual(written, [],
     `contextEnd が文書の事実を書いている: ${written.join(', ')} — 書き手は文書の縁 (_refreshDocReadModels) ただ 1 つ`)
   // 判定の一覧の書き手も 1 箇所 (文書の縁)。
