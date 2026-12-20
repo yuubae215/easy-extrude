@@ -68,9 +68,11 @@ export function FlowNodeDeclarations({ flowNode }) {
     <Section title="Flow node">
       <div data-testid="flow-node-editor" data-declaration="flowNode" data-node={declared ? 'declared' : 'none'}>
         {!declared && (
-          <div style={row}>
+          // Wraps instead of clipping: the 200px panel cut the button's text (#496).
+          <div style={{ ...row, flexWrap: 'wrap' }}>
             <span style={{ color: COLOR.textSecondary }}>not declared a node</span>
-            <button type="button" data-testid="flow-node-declare" onClick={() => set(null, {})}>Declare as a node</button>
+            <button type="button" data-testid="flow-node-declare" onClick={() => set(null, {})}
+              style={{ maxWidth: '100%', whiteSpace: 'normal' }}>Declare as a node</button>
           </div>
         )}
         {declared && (

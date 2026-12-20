@@ -1,4 +1,5 @@
 import { useUIStore } from '../../store/uiStore.js'
+import { gapWords, unitOfVariable } from '../../view/RangeWords.js'
 
 /**
  * WhyBreadcrumb — φ⁻¹ provenance presentation for a selected scene entity
@@ -18,10 +19,6 @@ import { useUIStore } from '../../store/uiStore.js'
  * (ProvenanceTree). Empty state nudges the user to click a derived entity.
  */
 
-const fmtGap = (gap) => Array.isArray(gap)
-  ? `[${gap[0]}, ${gap[1]})`
-  : Object.entries(gap ?? {}).map(([ax, g]) => `${ax}: [${g[0]}, ${g[1]})`).join('  ')
-
 const KIND_LABEL = {
   intent:      'Intent',
   requirement: 'Requirement',
@@ -37,6 +34,8 @@ const KIND_LABEL = {
 
 export function WhyBreadcrumb() {
   const prov = useUIStore(s => s.context.provenance)
+  const docVariables = useUIStore(s => s.context.variables)
+  const unitOf = (ref) => unitOfVariable(docVariables, ref)
 
   if (!prov) {
     return (
@@ -114,7 +113,7 @@ export function WhyBreadcrumb() {
             <div key={g.variable} style={cardStyle(g.resolved ? '#22C55E' : '#cc3333')}>
               <Tag color={g.resolved ? '#226644' : '#7a3030'}>{g.resolved ? 'resolved' : 'conflict'}</Tag>
               <span style={{ marginLeft: '5px' }}>{g.variable}</span>
-              <div style={{ ...mono, color: g.resolved ? '#8c8' : '#cc6666' }}>gap {fmtGap(g.gap)}</div>
+              <div style={{ ...mono, color: g.resolved ? '#8c8' : '#cc6666' }}>{gapWords(g.gap, unitOf(g.variable))}</div>
             </div>
           ))}
         </Layer>

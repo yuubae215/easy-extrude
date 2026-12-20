@@ -1,6 +1,7 @@
 import { Section } from './npanelShared.jsx'
 import { COLOR } from '../../theme/tokens.js'
 import { isSettled } from '../../context/PersonaProjection.js'
+import { rangeWords, gapWords, negotiabilityWord } from '../../view/RangeWords.js'
 
 /**
  * NPanelVariable — the N panel body for a `variables` selection (ADR-107 D6).
@@ -27,11 +28,6 @@ const SHAPE_NOTE = {
   none:     { color: COLOR.textSecondary, text: '3D: this variable has no presence in space yet (no region, no constrained entities)' },
 }
 
-const fmtSet = (set) => Array.isArray(set)
-  ? `[${set[0]}, ${set[1]})`
-  : Object.entries(set ?? {}).map(([ax, s]) => `${ax}: [${s[0]}, ${s[1]})`).join('  ')
-
-const fmtGap = fmtSet
 
 export function NPanelVariable({ data }) {
   const variables = data?.variables ?? []
@@ -61,11 +57,11 @@ export function NPanelVariable({ data }) {
               : v.claims.map(c => (
                 <div key={c.requirement} style={{ fontSize: '11px', padding: '2px 0', lineHeight: 1.5 }}>
                   <span style={{ color: '#aaa' }}>{c.actor ?? '—'}</span>
-                  <span style={{ color: COLOR.textPrimary, fontFamily: 'monospace', marginLeft: '4px' }}>
-                    {c.admissible ? fmtSet(c.admissible) : '—'}
+                  <span data-claim-range style={{ color: COLOR.textPrimary, marginLeft: '4px' }}>
+                    {c.admissible ? rangeWords(c.admissible, v.unit ?? undefined) : 'no range stated'}
                   </span>
                   {c.negotiability && (
-                    <span style={{ color: '#888', marginLeft: '4px' }}>({c.negotiability})</span>
+                    <span data-claim-firmness style={{ color: '#888', marginLeft: '4px' }}>· {negotiabilityWord(c.negotiability)}</span>
                   )}
                 </div>
               ))}
@@ -74,7 +70,7 @@ export function NPanelVariable({ data }) {
           {v.summary?.inConflict && (
             <Section title="Conflict">
               <div style={{ color: COLOR.dangerTone, fontSize: '11px', lineHeight: 1.5 }}>
-                No overlap — gap {fmtGap(v.summary.gap)}
+                No overlap: {gapWords(v.summary.gap, v.unit ?? undefined)}
               </div>
               <div style={{ color: '#888', fontSize: '10px', marginTop: '3px' }}>
                 between: {(v.summary.between ?? []).join(', ') || '—'}

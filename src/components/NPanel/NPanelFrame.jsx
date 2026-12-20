@@ -2,6 +2,7 @@ import { COLOR } from '../../theme/tokens.js'
 import { useRef } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { Section, NumRow, EditRow, NameInput, AXIS_COLORS } from './npanelShared.jsx'
+import { WORLD_LENGTH_UNIT, ANGLE_UNIT } from '../../view/PanelNumbers.js'
 import { ROBOT_ROLE } from '../../domain/robotFrames.js'
 import { HandDeclarations } from './declarations/HandDeclarations.jsx'
 import { ArmDeclarations } from './declarations/ArmDeclarations.jsx'
@@ -39,7 +40,7 @@ export function NPanelFrame({ data }) {
       )}
 
       {/* Location */}
-      <Section title={locked ? 'Location (World)' : 'Location (Local)'}>
+      <Section title={locked ? 'Location (World)' : 'Location (Local)'} unit={WORLD_LENGTH_UNIT}>
         {locked ? (
           <>
             <NumRow axis="X" color={AXIS_COLORS.X} value={pos.x} />
@@ -56,7 +57,7 @@ export function NPanelFrame({ data }) {
       </Section>
 
       {/* Rotation */}
-      <Section title="Rotation (Local · RPY)">
+      <Section title="Rotation (Local · RPY)" unit={ANGLE_UNIT}>
         {locked ? (
           <>
             <NumRow axis="X" color={AXIS_COLORS.X} value={eulerDeg.x} />

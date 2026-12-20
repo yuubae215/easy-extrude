@@ -151,7 +151,8 @@ async function selectByName(page, name) {
 
 /** Type the selected Solid's world X and Y into its N panel. */
 async function typeLocation(page, x, y) {
-  const inputs = page.getByText('Location (World)', { exact: true }).locator('..').locator('input[type="number"]')
+  // The heading's text now carries its unit (ADR-191), so the section is found by its title attribute.
+  const inputs = page.locator('[data-section-title="Location (World)"] input[type="number"]')
   if (!(await inputs.first().isVisible())) await page.keyboard.press('n')
   for (const [i, v] of [[0, x], [1, y]]) {
     await inputs.nth(i).fill(String(v))

@@ -134,6 +134,14 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   it (`Cube` / `2 objects` / a variable's ref / `Grasp: <object>` (word from `TERM.GRASP_RELATION`, same as the panel's section heading) —
   `src/view/PropertiesTab.js`). Click or N opens the panel; selecting does **not**
   open it. Narrow layout: no tab — the header's properties button opens it.
+- **Numbers and words (ADR-191 / Issue #496):** positions and sizes keep up to 3
+  decimals with trailing zeros dropped (`panelNumber()` in `src/view/PanelNumbers.js`);
+  the unit is stated once in the heading — `Location (World, mm)`, `Rotation (Local · RPY, °)`
+  — and is not uppercased with it. The size boxes are read-only and say how to change
+  the size (Edit mode → face → Extrude). A variable's ranges, firmness and conflict gap
+  are words from `src/view/RangeWords.js`: `200–350 mm (350 excluded) · flexible`,
+  `No overlap: 30 mm apart (350–380 mm)`; firmness is `firm` / `flexible` on screen
+  (glossary `TERM.FIRM` / `TERM.FLEXIBLE`) while the file keeps `must` / `should`.
 
 #### [E] Status Bar
 ```
@@ -169,7 +177,7 @@ G = Grab   M = Measure   Shift+A = Add   Ctrl+Z = Undo
 |-------|---------|
 | Name | Text input (editable on double-click) |
 | Description | Textarea |
-| Location (World) | X / Y / Z (read-only numbers) |
+| Location (World, mm) | X / Y / Z (read-only numbers, trailing zeros dropped — ADR-191) |
 | Rotation (RPY) | R / P / Y, unit: deg (read-only, ZYX Euler order) |
 
 #### [E] Status Bar
@@ -679,7 +687,7 @@ UI における §1.1 違反でもある (「場はどこにあるか」が 2 �
 | Decision | resolves/nominal/rationale/decidedBy; status flips proposed → agreed on approval |
 | Trace | from —kind→ to rows; click highlights the derived 3D entity |
 | Accept | acceptance checks; blocked rows show the `blockedBy` chain in red |
-| Conflict | live R6 output (ADR-049): per shared variable, `gap` (scalar `[hi,lo)` or per-axis map), the conflicting requirements, and `resolved`/`conflict` badge. Unresolved-count badge on the tab. Populated live during region authoring. |
+| Conflict | live R6 output (ADR-049): per shared variable, the gap in words (`200 mm apart (600–800 mm)`, per axis for a region — `RangeWords.gapWords`, ADR-191), the conflicting requirements, and `resolved`/`conflict` badge. Unresolved-count badge on the tab. Populated live during region authoring. |
 | Matrix | (ADR-049 Phase 4) actor × variable grid. Cell mark/colour by state: ✕赤=未解決衝突 / ◐琥珀=承認待ち(Decision 提案済) / ✓緑=確定済 / ●緑=主張あり / 空=関与なし、↔=多変数結合。**列ヘッダクリック → ペルソナ射影**(`personaFilter`: 選択 actor 以外を減光)。下部に変数ごとの衝突サマリ(gap・between・resolvedBy + `conflict`/`proposed`/`resolved` バッジ)。バッジ=未承認衝突変数数。 |
 | Cluster | (ADR-049 Phase 4) 交渉クラスター解消順序(DSM partitioning)。番号付き縦リストで single/n-ary バッジ・変数・関与 actor・`← after`(dependsOn)。各 step の解消行は **承認ボタン**(single=「確定」、n-ary=「合同確定」)/ 承認済は `resolved · d_ref ✓`。n-ary 合同確定は上流の単一衝突がすべて承認済みのときのみ有効(無効時「← 先に X を確定」)。全承認で上部に完了バナー。バッジ=未承認 step 数。 |
 
@@ -1138,8 +1146,8 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 節 | 中身 |
 |---|---|
 | Shared variable | `ref` / 単位 / 説明 / **3D の答えの宣言行** |
-| Claims (n) | 誰が (actor) どの区間を主張しているか。0 件なら「誰も主張を置いていない」と述べる |
-| Conflict | 共通部分が空なら gap・between・決着の状態 (`◐ 承認待ち` / `✓ resolved`) |
+| Claims (n) | 誰が (actor) どの区間を主張しているか — 区間は言葉と単位 (`200–350 mm (350 excluded)`)、譲れる度合いは `firm` / `flexible` (ADR-191)。0 件なら「誰も主張を置いていない」と述べる |
+| Conflict | 共通部分が空なら隙間を言葉で (`No overlap: 30 mm apart (350–380 mm)`)・between・決着の状態 (`◐ 承認待ち` / `✓ resolved`) |
 | Constrains (n) | この変数が束縛している実体。クリックで**実体の選択へ戻る** (種が入れ替わる、混ざらない) |
 
 `Checks (this entity)` の grasp 入口は**消えず**、「変数は身体ではない」という理由を運ぶ

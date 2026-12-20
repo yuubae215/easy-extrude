@@ -3,6 +3,8 @@ import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPr
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { isSettled } from '../../context/PersonaProjection.js'
+import { gapWords, unitOfVariable } from '../../view/RangeWords.js'
+import { useUIStore } from '../../store/uiStore.js'
 
 /**
  * ConflictMatrix — actor × variable grid (ADR-049 Phase 4, §5.3).
@@ -49,11 +51,9 @@ const CELL = {
 
 const shortActor = (ref) => ref.split('_')[0]
 
-const fmtGap = (gap) => Array.isArray(gap)
-  ? `[${gap[0]}, ${gap[1]})`
-  : Object.entries(gap).map(([ax, g]) => `${ax}: [${g[0]}, ${g[1]})`).join('  ')
-
 export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables = [], onSelectVariable = null }) {
+  const docVariables = useUIStore(s => s.context.variables)
+  const unitOf = (ref) => unitOfVariable(docVariables, ref)
   // Proof-feedback wiring (ADR-062 Phase 3): an approval / region edit already
   // re-validates and re-projects this matrix; the delta chip and the green
   // flash on a freshly-settled variable card only make that fact FELT. The
@@ -182,7 +182,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
               </div>
               {s.gap && (
                 <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#cc6666' }}>
-                  gap {fmtGap(s.gap)}
+                  {gapWords(s.gap, unitOf(v))}
                 </div>
               )}
               <div style={{ fontSize: '10px', color: '#888' }}>{s.between.join('  ×  ')}</div>

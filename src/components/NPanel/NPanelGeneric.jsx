@@ -6,6 +6,10 @@ import { WorkDeclarations, FlowNodeDeclarations } from './declarations/WorkDecla
 import { IFC_CLASSES, IFC_GROUPS, getIFCClassEntry, ifcQuickPicks } from '../../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP, getPlaceTypesByGeometry } from '../../domain/PlaceTypeRegistry.js'
 import { Section, NumRow, EditRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
+import { WORLD_LENGTH_UNIT } from '../../view/PanelNumbers.js'
+
+/** Why the size boxes do not take typing, and the way that does change it (#496). */
+const SIZE_READONLY_NOTE = 'To change the size: Edit mode (Tab), pick a face, then Extrude (E).'
 import { pickerPlacement } from '../../view/PickerPlacement.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { DIMENSION_WORDS } from '../../domain/hollowBody.js'
@@ -34,7 +38,7 @@ export function NPanelGeneric({ data }) {
       </div>
 
       {/* Location */}
-      <Section title="Location (World)">
+      <Section title="Location (World)" unit={WORLD_LENGTH_UNIT}>
         {locationEditable ? (
           <>
             <EditRow axis="X" color={AXIS_COLORS.X} value={centroid.x} onChange={v => callbacks.onNPanelLocationChange?.('x', v)} />
@@ -54,13 +58,18 @@ export function NPanelGeneric({ data }) {
           ADR-155 D4); a tray adds its cavity. Others keep the world box. */}
       {bodySize ? (
         <>
-          <Section title={innerSize ? 'Outer size (W × D × H)' : 'Size (W × D × H)'}>
+          <Section title={innerSize ? 'Outer size (W × D × H)' : 'Size (W × D × H)'} unit={WORLD_LENGTH_UNIT}>
             {DIMENSION_WORDS.map(({ word, axis }) => (
               <NumRow key={word} axis={word} color={AXIS_COLORS[axis.toUpperCase()]} value={bodySize[axis]} />
             ))}
+            {/* Size is read-only here; say how to change it instead of a grey box
+                that just refuses (#496). */}
+            <div data-size-readonly-note style={{ color: '#888', fontSize: '10px', marginTop: '4px', lineHeight: 1.4 }}>
+              {SIZE_READONLY_NOTE}
+            </div>
           </Section>
           {innerSize && (
-            <Section title="Inner size (W × D × H)">
+            <Section title="Inner size (W × D × H)" unit={WORLD_LENGTH_UNIT}>
               {DIMENSION_WORDS.map(({ word, axis }) => (
                 <NumRow key={word} axis={word} color={AXIS_COLORS[axis.toUpperCase()]} value={innerSize[axis]} />
               ))}
@@ -68,7 +77,7 @@ export function NPanelGeneric({ data }) {
           )}
         </>
       ) : (
-        <Section title="Dimensions">
+        <Section title="Dimensions" unit={WORLD_LENGTH_UNIT}>
           <NumRow axis="X" color={AXIS_COLORS.X} value={dimensions.x} />
           <NumRow axis="Y" color={AXIS_COLORS.Y} value={dimensions.y} />
           <NumRow axis="Z" color={AXIS_COLORS.Z} value={dimensions.z} />

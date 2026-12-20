@@ -67,6 +67,9 @@ export const TERM = Object.freeze({
   // ── the editor's own surfaces (#496) ──
   PROPERTIES_PANEL:      'properties-panel',
   GRASP_RELATION:        'grasp-relation',
+  // How firmly a requirement holds its range (the DSL's negotiability — #496)
+  FIRM:                  'firm',
+  FLEXIBLE:              'flexible',
   // ── robotics (kept as is, explained) ──
   TCP:                'tcp',
   REACH_ENVELOPE:     'reach-envelope',
@@ -271,6 +274,19 @@ export const GLOSSARY = Object.freeze({
     label:    'Grasp',
     explain:  'One object paired with the hand meant to pick it up; the search looks for ways to hold it.',
     retired:  [],
+  },
+  [TERM.FIRM]: {
+    internal: "negotiability: 'must'",
+    label:    'firm',
+    explain:  'Its owner will not give this range up; in a conflict, the other side has to move.',
+    // The panel printed the file's word in brackets — "(must)" (#496).
+    retired:  [/\(must\)/],
+  },
+  [TERM.FLEXIBLE]: {
+    internal: "negotiability: 'should'",
+    label:    'flexible',
+    explain:  'Its owner prefers this range but can move it to settle a conflict.',
+    retired:  [/\(should\)/],
   },
   [TERM.TCP]: {
     internal: 'TCP',
