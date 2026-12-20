@@ -18,6 +18,7 @@ import { Outliner } from './Outliner/Outliner.jsx'
 import { Onboarding } from './Onboarding/Onboarding.jsx'
 import { TermCoach } from './Onboarding/TermCoach.jsx'
 import { TourCard } from './Onboarding/TourCard.jsx'
+import { EmptyScenePrompt } from './Onboarding/EmptyScenePrompt.jsx'
 import { ContextDemoLayer } from './ContextDemo/ContextDemoLayer.jsx'
 import { ContextLayer } from './Context/ContextLayer.jsx'
 import { TemplateGallery } from './Context/TemplateGallery.jsx'
@@ -57,6 +58,7 @@ import { isNarrowViewport } from '../view/Viewport.js'
  * 17. Outliner: scene collection left sidebar
  * 18. Onboarding: mobile first-visit gesture hint overlay
  *     TermCoach: a new word explained once, its real thing lit up (COACH tier, after the hint — ADR-188)
+ *     EmptyScenePrompt: the first moves, in the middle, when the scene holds nothing (Issue #482)
  * 19. TourCard: desktop onboarding tour quest card (ADR-065 Phase 6)
  * 20. DocIntakeLayer: document intake (Wizard / Intake) — the provisional address
  *     of the two input panels that left the floor (ADR-106 D3)
@@ -91,6 +93,7 @@ export function UIShell() {
       <Onboarding />
       <TermCoach />
       <TourCard />
+      <EmptyScenePrompt />
       <ContextDemoLayer />
       <ContextLayer />
       <TemplateGallery />

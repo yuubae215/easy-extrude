@@ -134,3 +134,23 @@ test('宣言を持たない文書実体は join の母集団に入らない (「
   assert.equal(census.joined, 0)
   assert.deepEqual(census.orphaned, [])
 })
+
+// ── 空のシーンは「シーンが無い」ではない (ADR-189 / 原則 #31) ───────────────
+
+test('空のシーンは文書へ倒れない — 画面に無い物で解かない (ADR-189 / ADR-132 D1)', () => {
+  const empty = { version: 'layout/1.0', entities: [] }
+  const r = resolveSearchLayout({ sceneDsl: empty, docDsl: DOC })
+  assert.equal(r.dsl, null, '利用者が全部消したシーンで、文書の物を相手に探索してはいけない')
+  assert.equal(r.geometrySource, SOURCE.SCENE, 'シーンは読んだ — そして空だった')
+  assert.equal(r.declarationSource, SOURCE.NONE)
+
+  // 対照: シーンそのものが無い (test lane / headless) ときは今までどおり文書へ倒れる
+  assert.equal(resolveSearchLayout({ sceneDsl: null, docDsl: DOC }).geometrySource, SOURCE.DOCUMENT)
+})
+
+test('読めない物だけのシーンも文書へ倒れず、読めなかった物を warnings に残す', () => {
+  const warnings = [{ id: 'm1', type: 'ImportedMesh', reason: 'not expressible' }]
+  const r = resolveSearchLayout({ sceneDsl: { version: 'layout/1.0', entities: [] }, docDsl: DOC, warnings })
+  assert.equal(r.dsl, null)
+  assert.deepEqual(r.warnings, warnings, '画面に見えている物が探索に入らない理由は黙らない (原則 #11)')
+})

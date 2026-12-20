@@ -29,6 +29,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-18` | Onboarding tour quest card (ADR-065 Phase 6, desktop only) | First run on a fine pointer (no `ee_tour` localStorage flag); advances from scene facts; suppressed while any Context/demo/gallery overlay is active |
 | `S-19` | Home / Launch screen (ADR-089) | On startup when no `ee_home='skip'` flag; reopened via Header **Layout gallery** slot |
 | `S-22` | 起動できなかった案内 (Issue #482) | 起動の同期区間が投げた (起動ゲート `src/main.js`)。3D を描けない (`NO_3D`) とアプリの不具合 (`EDITOR_ERROR`) で文言を分ける。editor shell の**代わり**に出る |
+| `S-23` | 空のシーンの案内 (ADR-189 / Issue #482) | 物が 0 個 (最後の物を消した) で、ホーム・テンプレートの一覧・要件パネル・案内ストーリーのどれも出ていない。400 ms 空のままのとき画面の中央に出る |
 | `S-21` | 共有変数を選んでいる (ADR-107) | 場の行列の変数見出しセルをクリック (選択の種が `variables` になる。同じセルの再クリックで `empty` へ) |
 
 ---
@@ -1167,6 +1168,20 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 `AppController` 経由で配線され、`AppController` は `SceneView` を必須とする。3D なしで動く版は
 アプリ全体に「シーンなし」状態を持ち込むことになり、#482 の「黙らない」を直す範囲を超える。
 演出なし (静的な事実 — 原則 #30 の削減対象を持たない)。
+
+### S-23: 空のシーンの案内 (ADR-189 / Issue #482)
+
+最後の物を消すと、画面の中央 (上から 38%) に 1 枚のカードが出る。カード自身だけが押下を受け、周りの 3D は
+回せる。
+
+| 要素 | 内容 |
+|------|------|
+| 見出し | The scene is empty |
+| 本文 | アプリの目的の 1 文 (`APP_PURPOSE`) + "Start with one of these:" |
+| 一手 | Add a box (`outlinerOnAdd`) · Start from a layout template (`onOpenHome`) · Take the quest tour (`onTourRestart` — ツアーが動いている間と、ツアーのカードを描かない狭い画面では出さない) |
+| 補足 (マウスのとき) | Shift+A lists everything you can add. (例は書かない — 種類の一覧は追加メニューが持つ) |
+
+物が 1 つでも置かれる、または何かが開くと消える。入場は `enterMotion` (Affordance — ツアーカードと同じ)。
 
 ## 画面の言葉 — 用語の対訳 (Issue #481)
 
