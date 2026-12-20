@@ -66,6 +66,7 @@ export const TERM = Object.freeze({
   SERVER_SCENE:          'server-scene',
   // ── the editor's own surfaces (#496) ──
   PROPERTIES_PANEL:      'properties-panel',
+  GRASP_RELATION:        'grasp-relation',
   // ── robotics (kept as is, explained) ──
   TCP:                'tcp',
   REACH_ENVELOPE:     'reach-envelope',
@@ -264,6 +265,12 @@ export const GLOSSARY = Object.freeze({
     // The same panel was "Item" (its heading), "N-panel" (tooltips) and "the right
     // panel" (the Outliner's prose) — four names for one thing (#496).
     retired:  [/^\s*Item\s*$/, /\bN-panel\b/, /\bthe right panel\b/i],
+  },
+  [TERM.GRASP_RELATION]: {
+    internal: 'grasp relation (object × tcp — ADR-164 D2)',
+    label:    'Grasp',
+    explain:  'One object paired with the hand meant to pick it up; the search looks for ways to hold it.',
+    retired:  [],
   },
   [TERM.TCP]: {
     internal: 'TCP',

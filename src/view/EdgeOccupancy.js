@@ -363,8 +363,6 @@ export const RIGHT_CORNER_STACK = Object.freeze([
   { occupant: 'properties-tab', height: 40 },
 ])
 
-/** gizmo の上端 (ヘッダー 40px + 6px)。 */
-const RIGHT_CORNER_TOP = 46
 /** 積み上げの住人どうしの隙間。 */
 const RIGHT_CORNER_GAP = 8
 
@@ -387,5 +385,7 @@ export function rightCornerHeight(occupant) {
 export function rightCornerTop(occupant) {
   const at = RIGHT_CORNER_STACK.findIndex(r => r.occupant === occupant)
   if (at === -1) throw new Error(`EdgeOccupancy: 未宣言の右上の住人 "${occupant}" — RIGHT_CORNER_STACK に足すこと (原則 #26 / #31)`)
-  return RIGHT_CORNER_STACK.slice(0, at).reduce((top, r) => top + r.height + RIGHT_CORNER_GAP, RIGHT_CORNER_TOP)
+  // 起点 (gizmo の上端) はヘッダーの真下 — belowHeaderOffset() から読む。手で 46 と書くと
+  // ヘッダーの高さを変えたとき右上の角だけ取り残される (§1.1 / PR #513 レビュー)。
+  return RIGHT_CORNER_STACK.slice(0, at).reduce((top, r) => top + r.height + RIGHT_CORNER_GAP, belowHeaderOffset())
 }

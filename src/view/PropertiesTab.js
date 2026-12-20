@@ -14,8 +14,13 @@
  */
 
 import { SELECTION_KIND } from '../domain/selection.js'
+import { glossary, TERM } from './Glossary.js'
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+
+// A grasp relation is named by the glossary, the same word the Properties panel's
+// section heading uses (#508 / PR #513 review) — never spelled here.
+const graspWord = () => glossary(TERM.GRASP_RELATION).label
 
 /** How each selection kind names its subject. */
 const SUBJECT_BY_KIND = Object.freeze({
@@ -28,8 +33,8 @@ const SUBJECT_BY_KIND = Object.freeze({
     ? members[0]
     : plural(members.length, 'variable', 'variables'),
   [SELECTION_KIND.RELATIONS]: (members, { relations }) => members.length === 1
-    ? `grasp: ${relations.find(r => r.objectRef === members[0])?.objectLabel ?? members[0]}`
-    : plural(members.length, 'grasp', 'grasps'),
+    ? `${graspWord()}: ${relations.find(r => r.objectRef === members[0])?.objectLabel ?? members[0]}`
+    : plural(members.length, graspWord().toLowerCase(), `${graspWord().toLowerCase()}s`),
 })
 
 /** The selection kinds the tab declares a subject for (the census reads this). */

@@ -14,7 +14,7 @@ test('the closed tab names what is selected, in the Outliner\u2019s words', () =
   assert.equal(propertiesTabSubject({
     selection: { kind: SELECTION_KIND.RELATIONS, members: ['pallet'] },
     relations: [{ objectRef: 'pallet', objectLabel: 'Pallet' }],
-  }), 'grasp: Pallet')
+  }), 'Grasp: Pallet')
 })
 
 test('every selection kind has a subject row; an undeclared kind throws (\u539f\u5247 #31)', () => {
