@@ -85,6 +85,20 @@ test('no Decision at all: every step reads unresolved, and a mix names both read
   assert.equal(settlementLine(mixed).text, '2 of 3 resolution steps open · 1 unresolved · 1 awaiting approval')
 })
 
+// The top line names both counts in their own nouns (PR #517 review — 原則 #33):
+// steps (conflicts + clusters) and, while any is open, variables in the
+// Document tab's words. Settled lines add nothing.
+test('the top line adds the variable count in the Document tab\'s words, only while variables are open', () => {
+  const doc = loadScenario()
+  const census = settlementCensus(orderOf(doc))
+  assert.equal(settlementLine(census, 1).text, '2 of 2 resolution steps awaiting approval · 1 variable to decide')
+  assert.equal(settlementLine(census, 3).text, '2 of 2 resolution steps awaiting approval · 3 variables to decide')
+  assert.equal(settlementLine(census, 0).text, '2 of 2 resolution steps awaiting approval')
+  assert.equal(settlementLine(census).text, '2 of 2 resolution steps awaiting approval')
+  const all = settlementCensus(orderOf(withStatus(doc, { d_standoff: 'agreed', d_cell_joint: 'signed' })))
+  assert.deepEqual(settlementLine(all, 0), { settled: true, text: '✓ All 2 resolution steps approved' })
+})
+
 // ── Census: 0 and N (原則 #31) ────────────────────────────────────────────────
 
 test('census: 0 steps is the declared "nothing to settle" state, not a silent all-done', () => {
@@ -164,6 +178,7 @@ test('no reader names a second "approved" for the same fact — every done-displ
     'components/NPanel/NPanelVariable.jsx',
   ]) {
     assert.doesNotMatch(codeOf(rel), /\.approved\b/, `${rel} reads .approved — use isSettled (#483 review)`)
-    assert.match(codeOf(rel), /isSettled|settlementCensus/, `${rel} must read through the predicate`)
+    // `variableStanding` / `standingsOf` read through isSettled (view/VariableStanding.js — ADR-193).
+    assert.match(codeOf(rel), /isSettled|settlementCensus|variableStanding|standingsOf/, `${rel} must read through the predicate`)
   }
 })

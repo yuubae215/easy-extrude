@@ -153,6 +153,16 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - **No dead ends (ADR-192):** a variable in conflict shows `Resolve conflicts ▸`
   (opens the requirements panel on it). With no checks in the file, Checks says
   they are written in the file's acceptance list and its button saves the file.
+- **A variable reads the same everywhere (ADR-193 / #483):** the Document tab,
+  Properties and the Matrix say where a shared variable stands in one set of
+  words (`✕ in conflict` / `◐ awaiting approval` / `✓ resolved` / `· no
+  conflict` — `src/view/VariableStanding.js`). The Document tab's headline
+  counts what is left to decide with the Matrix badge's own count ("1 variable
+  to decide"); the requirements panel's top line counts resolution steps and
+  adds the same variable count in the same words. The open
+  words and `Resolve conflicts ▸` take the variable to its Matrix row (opened,
+  switched to Matrix, scrolled into view). The Properties header is sticky. On a
+  phone, the header's Properties button carries a dot while a selection waits.
 
 #### [E] Status Bar
 ```

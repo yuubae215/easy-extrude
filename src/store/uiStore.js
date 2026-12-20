@@ -261,6 +261,16 @@ export const useUIStore = create((set, get) => ({
     negotiationClusters: [], // validatorResult.negotiationClusters (R7 output)
     conflictMatrix: null,    // ContextService.projectMatrix() | null
     resolutionOrder: [],     // ContextService.projectOrder() — DSM meeting order
+    // Where each shared variable stands (ADR-193 — `view/VariableStanding.js`),
+    // keyed by ref. On the DOCUMENT edge, not the floor's: the Document tab and
+    // Properties read it while the requirements panel is closed. `null` = no
+    // document. Written with `variables` (`contextSetVars`), whose sole caller is
+    // `ContextController._refreshDocReadModels`.
+    variableStandings: null,
+    // A request to bring a variable's Matrix row into view (ADR-193 D3):
+    // `{ ref, tick }` — the tick makes a second request for the same ref land
+    // again. Sole writer `ContextController.openVariableInRequirements`.
+    variableFocus: null,
     personaFilter: null,     // actorRef | null
     // ── ADR-104: ownership / proposals / agenda ──────────────────────────────
     // `keyring` is SESSION state, not document state: which actors you may write
@@ -696,8 +706,13 @@ export const useUIStore = create((set, get) => ({
     contextSetActors: (actors) => set(state => ({
       context: { ...state.context, actors },
     })),
-    contextSetVars: (variables) => set(state => ({
-      context: { ...state.context, variables },
+    // The variables and where each stands are written together, so a render
+    // never sees a variable list from one document and standings from another.
+    contextSetVars: (variables, variableStandings = null) => set(state => ({
+      context: { ...state.context, variables, variableStandings },
+    })),
+    contextFocusVariable: (ref) => set(state => ({
+      context: { ...state.context, variableFocus: { ref, tick: (state.context.variableFocus?.tick ?? 0) + 1 } },
     })),
     // Full requirement objects — supplied by _startNegotiation / _reproject; used
     // for the ref-uniqueness check + Why-first trail and the click-to-edit cards.

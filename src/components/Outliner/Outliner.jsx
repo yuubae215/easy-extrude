@@ -20,6 +20,7 @@ import {
   relationSectionSummary, RELATION_SECTION_KIND,
 } from '../../view/NavigatorSides.js'
 import { relationWordsFor } from '../../domain/graspRelation.js'
+import { STANDING, standingWords, variablesToDecideWords } from '../../view/VariableStanding.js'
 
 // ── Robot placement frames (ADR-084 §2, TF tree ADR-085) ─────────────────────
 // A robot's placement lives in a PAIR of CoordinateFrames (the single source
@@ -412,18 +413,30 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
 
   return (
     <>
-      <div style={{ padding: '6px 10px 2px', color: COLOR.textSecondary, fontSize: 10 }}>
+      <div data-variables-headline style={{ padding: '6px 10px 2px', color: COLOR.textSecondary, fontSize: 10 }}>
         {decl.headline}
+        {/* The same count as the Matrix tab's badge — one function counts both
+            (ADR-193 D2), so the two never disagree. */}
+        {summary.open != null && (
+          <span data-variables-open={summary.open} style={{ color: summary.open > 0 ? standingWords(STANDING.IN_CONFLICT).tone : COLOR.textSecondary }}>
+            {' · '}{variablesToDecideWords(summary.open)}
+          </span>
+        )}
       </div>
       {summary.rows.map(row => {
         const active = selectedRefs.has(row.ref)
+        const standing = row.standing ? standingWords(row.standing) : null
         return (
           <div
             key={row.ref}
+            data-variable-row={row.ref}
+            data-variable-standing={row.standing ?? undefined}
             onClick={() => callbacks.onSelectVariable?.(row.ref)}
             title={row.description ?? row.ref}
             style={{
-              display: 'flex', alignItems: 'baseline', gap: 6,
+              // Wraps (ADR-193): the standing drops under the ref in the 180px drawer
+              // instead of widening the row and scrolling the tab sideways.
+              display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px',
               padding: '3px 10px',
               // Selection is painted with the ONE accent, exactly as the geometry
               // rows are (ADR-100 — colour says state, not kind). A variable row
@@ -437,8 +450,30 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
             {/* A shared variable is a number under negotiation, not a body — so
                 it gets the constraint hue rather than an entity glyph. */}
             <span style={{ color: COLOR.snapTone, fontSize: 11 }} aria-hidden>ƒ</span>
-            <span style={{ fontFamily: 'monospace', fontSize: 11 }}>{row.ref}</span>
+            <span style={{ fontFamily: 'monospace', fontSize: 11, overflowWrap: 'anywhere', minWidth: 0 }}>{row.ref}</span>
             {row.unit && <span style={{ color: COLOR.textSecondary, fontSize: 10 }}>[{row.unit}]</span>}
+            {/* Where it stands, in the words Properties and the Matrix use
+                (ADR-193 D1). While there is something to decide the word is the
+                way there: it opens the requirements panel on this variable. */}
+            {standing && (standing.open ? (
+              <button
+                type="button"
+                data-open-in-requirements={row.ref}
+                title={`Open the requirements panel on ${row.ref}`}
+                onClick={e => { e.stopPropagation(); callbacks.onOpenVariableInRequirements?.(row.ref) }}
+                style={{
+                  marginLeft: 'auto', padding: '0 4px', background: 'transparent',
+                  border: `1px solid ${standing.tone}`, borderRadius: 3,
+                  color: standing.tone, fontSize: 10, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap',
+                }}
+              >
+                {standing.mark} {standing.word} ▸
+              </button>
+            ) : (
+              <span style={{ marginLeft: 'auto', color: standing.tone, fontSize: 10, whiteSpace: 'nowrap' }}>
+                {standing.mark} {standing.word}
+              </span>
+            ))}
           </div>
         )
       })}
@@ -516,12 +551,13 @@ export function Outliner() {
   // gates read, so the two cannot disagree (原則 #25 / §1.1).
   const docPresent = useUIStore(documentAdopted)
   const variables  = useUIStore(s => s.context.variables)
+  const standings  = useUIStore(s => s.context.variableStandings)
   // The DISPLAY COPY of the selection (ADR-107) — never the authority.
   const selection  = useUIStore(s => s.selection)
   const selectedRefs = selection.kind === SELECTION_KIND.VARIABLES
     ? new Set(selection.members)
     : new Set()
-  const semantic = semanticSideSummary({ docPresent, variables: docPresent ? variables : null })
+  const semantic = semanticSideSummary({ docPresent, variables: docPresent ? variables : null, standings })
   const graspRelations = useUIStore(s => s.context.graspRelations)
   const relationSection = relationSectionSummary({ docPresent, relations: graspRelations })
   const selectedRelations = selection.kind === SELECTION_KIND.RELATIONS

@@ -11,7 +11,7 @@ import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { FLOOR_TAB, FLOOR_TABS } from '../../view/FloorTabs.js'
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
-import { settlementCensus, isSettled, RESOLUTION } from '../../context/PersonaProjection.js'
+import { settlementCensus, RESOLUTION } from '../../context/PersonaProjection.js'
 import { settlementLine } from '../../view/SettlementLine.js'
 import { COLOR } from '../../theme/tokens.js'
 import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
@@ -20,6 +20,7 @@ import { CounterLegend } from './CounterLegend.jsx'
 import { TermHint } from '../Chrome/TermHint.jsx'
 import { coachTermFor, SPOTLIGHT } from '../../view/TermCoach.js'
 import { gapWords, unitOfVariable } from '../../view/RangeWords.js'
+import { openVariableCount, standingsOf } from '../../view/VariableStanding.js'
 
 /**
  * ContextLayer — the floor: where claims are settled, and where the record of
@@ -96,7 +97,7 @@ export function ContextLayer() {
   if (!ctx.active) return null
 
   const isMobile = isNarrowViewport()
-  const headline = settlementLine(census)
+  const headline = settlementLine(census, ctx.conflictMatrix ? openVariableCount(standingsOf(ctx.conflictMatrix.variableSummary)) : undefined)
   // negotiate shows the resolution + record tabs (Questions only when the doc has
   // open ones); ghost shows matrix only (read-only persona filter); author has no
   // tabs at all — the 3-D widgets do the editing and the panel is a readout.
@@ -170,7 +171,7 @@ export function ContextLayer() {
           {tabs.map(tab => {
             const active = ctx.inspectorTab === tab.id
             const badge =
-              tab.id === FLOOR_TAB.MATRIX    ? (ctx.conflictMatrix ? Object.values(ctx.conflictMatrix.variableSummary).filter(s => s.inConflict && !isSettled(s)).length : 0) :
+              tab.id === FLOOR_TAB.MATRIX    ? (ctx.conflictMatrix ? openVariableCount(standingsOf(ctx.conflictMatrix.variableSummary)) : 0) :   // the Document tab's count too (ADR-193 D2)
               tab.id === FLOOR_TAB.CLUSTER   ? census.open :
               tab.id === FLOOR_TAB.QUESTIONS ? (ctx.form?.length ?? 0) :
               tab.id === FLOOR_TAB.AGENDA    ? (ctx.agendaRows?.filter(r => !r.settled).length ?? 0) :
@@ -206,7 +207,7 @@ export function ContextLayer() {
 
       <LandingFlash tick={conflictTick} active={clearedNow}
         style={{ padding: '4px 8px 0', fontSize: '10px', color: headline.settled ? '#22C55E' : '#cc6666' }}>
-        {headline.text}
+        <span data-settlement-line>{headline.text}</span>
         {' '}
         <DeltaChip value={conflictDelta} goodWhenPositive={false} label="resolution steps" />
       </LandingFlash>

@@ -1,0 +1,155 @@
+GOALS adr193_a_variable_reads_the_same_in_every_panel_and_leads_to_its_row
+
+goal AVariableReadsTheSameInEveryPanelAndLeadsToItsRow
+uuid 9fec1eb8-deb4-4909-9815-55a97f0e8cfb
+summary "ADR-193 は p_reach を上げる: 衝突中の変数をどのパネルから見ても同じものと分かり、決める行へ 1 押しで着き、決着が全部のパネルで分かる"
+state ToBeDeveloped
+labels schema-adr, adr-193, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-193-a-variable-reads-the-same-in-every-panel-and-leads-to-its-row.md"
+
+    context NowEachPanelSaysItDifferently
+    uuid 5862b64e-212f-4183-a142-e127d9210b32
+    summary "現状: Document タブは立ち位置を言わず、Matrix は conflict / proposed (v_ を外し 78px で切る)、Properties は No overlap / awaiting approval / resolved by。Resolve は要件パネルが開いていると何もせず、Matrix で選んでもスマホでは何も起きないように見えた (Issue #483 の追記、#514)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid c3e12cdc-263b-40b9-b303-30b049a8e49b
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 08888100-64e6-43fe-919b-3799ceb409c8
+        summary "結論まで安く速く着く: 立ち位置の表 1 つ、動詞 1 つ、文書の縁で導く立ち位置 1 つ。3 つのパネルはその表を引くだけで、新しいパネルは作らない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 2753ae06-5e02-4735-b967-6be1e40204aa
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 37528c76-7e00-40f4-a90b-4825e46a881f
+                summary "1 段で、3 つのパネルが同じ語を言い、Document タブと Properties から決める行へ着き、承認が全部に効き、スマホで待っている選択が見えると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 119f1085-8f6f-47c2-97cd-bad938b9e1cb
+                    summary "工数: 見積 1 commit / 実績 2026-12-20 の 1 commit。途中で、Resolve が開いた要件パネルでは何もしない欠陥と、スマホで押したあと閉じるボタンがスクロールで消える欠陥を e2e が見つけた"
+
+                    solution EvidenceStageOne
+                    uuid 2b9d086b-4f51-4001-bef9-5af0ce777390
+                    summary "node --test VariableStanding.test.js を含む全体が緑。e2e dead-ends の 4 本と dead-ends-phone の 2 本が緑"
+                    artifacts
+                    - "src/view/VariableStanding.test.js"
+                    - "e2e/dead-ends.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid daf023cf-be59-44af-a309-04683e270ac1
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid f9adec2a-b9ab-49d8-8c2d-4bc9f3cfd01f
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid a42cfaa3-f7c8-4e1c-8554-332c7a1dbb3d
+                summary "変数の立ち位置は 1 つの表 (4 つ・語・印・色) で言い、読みは isSettled を通す。3 つのパネルはそこから語を引く"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 57e428c1-a592-4a87-8f71-6be986fdd432
+                    summary "一般形: 1 語 1 事実の対訳表 (#481 / 原則 #33)。状態の語は 1 か所、表示はそれを引く (原則 #4)"
+
+                    justification D1Rejected
+                    uuid 4c0b9441-7239-413a-9ce3-2a12c4e9a54d
+                    summary "却下: パネルごとに今の語のまま — 同じものか分からない。対訳表 (Glossary) に入れる — 立ち位置は説明の要る語ではなく状態の読みで、印と色と決める数の判定を伴う"
+
+                    solution D1Evidence
+                    uuid cd3f7a25-0815-4d0d-b074-83dbc2722957
+                    summary "4 つの読みと未宣言の throw、3 つのファイルが表を引き語を手で書かないことを VariableStanding.test.js が、画面で同じ語が出ることを e2e dead-ends が問う"
+                    artifacts
+                    - "src/view/VariableStanding.test.js"
+                    - "e2e/dead-ends.spec.js"
+
+                goal D2Decision
+                uuid 87eefa54-b081-4fba-8391-0b3b4d71c661
+                summary "Document タブの行が立ち位置を言い、決める行の語は決める行へのボタン。見出しの数は Matrix のバッジと同じ関数で数える"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 939afded-bc24-4772-9bc2-79605e062e7c
+                    summary "一般形: 一覧の行に状態の印 (status column) と、そこから詳細へ (master-detail)。同じ数は 1 つの関数で数える (原則 #24)"
+
+                    justification D2Rejected
+                    uuid a52b8feb-ef5c-486c-a78e-6b669f3ed5a9
+                    summary "却下: 印だけで押せない — 手を付ける順は分かるが着けない。行そのものを押したら開く — 行の押下は選ぶ窓 (ADR-111 D2) で、意味が 2 つになる"
+
+                    solution D2Evidence
+                    uuid edda6afb-2568-4dc1-b7e7-4966918df4eb
+                    summary "数え方を VariableStanding.test.js が、行の立ち位置・数とバッジの一致・承認で変わることを e2e dead-ends が問う"
+                    artifacts
+                    - "src/view/VariableStanding.test.js"
+                    - "e2e/dead-ends.spec.js"
+
+                goal D3Decision
+                uuid fdb4cac9-42a3-465a-bd38-e320463c789c
+                summary "変数をその行へ連れて行く動詞は 1 つ: 閉じていれば開き、別のタブからは Matrix へ、選んで (切り替えずに)、行を画面に入れる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 9c8cc42d-99a0-4a6b-bad3-43450d7c04ab
+                    summary "一般形: 深いリンク (deep link) — 行き先の今の状態に依らず、同じ場所へ着く。入口はちょうど一つ (原則 #1)"
+
+                    justification D3Rejected
+                    uuid f8b62786-b846-46ae-ad36-02050f9149c5
+                    summary "却下: 既存の enterNegotiation を呼ぶ — 開いていると何もしない。選ぶのに onSelectVariable を使う — 切り替えなので 2 回目で外れる"
+
+                    solution D3Evidence
+                    uuid ba8aa08a-6c29-48fe-8e75-3b9708e98a18
+                    summary "閉じた状態・別のタブから着いて行が画面に入り、2 回目でも選ばれたままであることを e2e dead-ends が、スマホで閉じるボタンが見えることを dead-ends-phone が問う"
+                    artifacts
+                    - "e2e/dead-ends.spec.js"
+                    - "e2e/dead-ends-phone.spec.js"
+
+                goal D4Decision
+                uuid 0825890e-bfd1-4755-8737-f5426a376d7b
+                summary "Matrix で選んだものが閉じた Properties で待っていると見える: デスクトップは右端のタブ、スマホはヘッダーのボタンの点"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid fba0dcef-05ca-4811-94fb-7c115c2e7c21
+                    summary "一般形: 閉じた面に新しい中身があることの印 (badge / indicator)。対象はタブと同じ関数 (propertiesTabSubject) で、2 つの画面が同じことを言う。崩れ: Issue の案は「閉じていれば開く」で、デスクトップは開かずに印で済ませた"
+
+                    justification D4Rejected
+                    uuid d97cc205-f69d-4f8d-a15b-d47731d5c26d
+                    summary "却下: スマホで Properties を開く — 要件パネルを覆う。何もしない — 選んだことが見えない (原則 #11)"
+
+                    solution D4Evidence
+                    uuid 4d994afd-2d40-43a0-9abf-51d2a89f0579
+                    summary "閉じたタブが名指すことを e2e dead-ends が、点が付き開くと消えることを dead-ends-phone が問う"
+                    artifacts
+                    - "e2e/dead-ends.spec.js"
+                    - "e2e/dead-ends-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid ab9aed4c-0068-4e9d-b331-413abda99b8b
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 3116278d-9f1c-4005-a6ad-7c2d05fecb15
+            summary "残しと崩れごとに論じる"
+
+                goal DesktopDoesNotOpenOnMatrixSelect
+                uuid 036ebae5-c40c-4167-806d-b0152b12d2c8
+                summary "デスクトップでは Matrix で選んでも Properties を開かず、右端のタブが名指すだけ。Issue #483 の案 (閉じていれば開く) と違う"
+                labels from-D4, owner-decision
+
+                    context DesktopDoesNotOpenOnMatrixSelectAsk
+                    uuid 3fae5d7d-3219-433e-80b7-e350e1fa478c
+                    summary "当事者の判断待ち: 開くと 3D の右 200px を選ぶたびに覆う。タブが名指す形のままか、選んだら開く形にするかを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+
+                    solution DesktopDoesNotOpenOnMatrixSelectIsRecorded
+                    uuid 144765ee-efd4-43dd-924e-b81c1ae626cd
+                    summary "ADR-193 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-193-a-variable-reads-the-same-in-every-panel-and-leads-to-its-row.md"

@@ -145,8 +145,8 @@ test('住人の投影は doc の欄をそのまま運ぶ — 欠けた欄は nul
     variables: [{ ref: 'd_ref', unit: 'm', description: 'clearance' }, { ref: 'cycle' }],
   })
   assert.deepEqual(rows, [
-    { ref: 'd_ref', unit: 'm',  description: 'clearance' },
-    { ref: 'cycle', unit: null, description: null },
+    { ref: 'd_ref', unit: 'm',  description: 'clearance', standing: null },
+    { ref: 'cycle', unit: null, description: null,        standing: null },
   ])
 })
 

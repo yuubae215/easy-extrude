@@ -30,6 +30,7 @@
  */
 
 import { SELECTION_KIND, SELECTABLE_KINDS } from '../domain/selection.js'
+import { openVariableCount } from './VariableStanding.js'
 
 // ── 側 (基数は常に 1 — 側を持たないナビゲータは無い) ───────────────────────
 
@@ -245,10 +246,12 @@ export const DECLARED_SEMANTIC_SIDE_KINDS = Object.freeze(Object.keys(SEMANTIC_S
  * @param {boolean} input.docPresent   文書を採ったか
  * @param {Array<{ref: string, unit?: string, description?: string}>} [input.variables]
  *        `doc.variables`。`docPresent` のとき**必須** (0 件は空配列で渡す)
+ * @param {Object<string, string>|null} [input.standings]  where each variable stands (`standingsOf()`), or null
  * @returns {{kind: 'no-document'} | {kind: 'no-variables'} |
- *           {kind: 'variables', rows: Array<{ref: string, unit: string|null, description: string|null}>}}
+ *           {kind: 'variables', open: number|null,
+ *            rows: Array<{ref: string, unit: string|null, description: string|null, standing: string|null}>}}
  */
-export function semanticSideSummary({ docPresent = false, variables = null } = {}) {
+export function semanticSideSummary({ docPresent = false, variables = null, standings = null } = {}) {
   if (!docPresent) return { kind: SEMANTIC_SIDE_KIND.NO_DOCUMENT }
   if (!Array.isArray(variables)) {
     // 文書は在るのに変数の配列が来ていない = 配線がまだ来ていない。ここで [] を
@@ -261,13 +264,18 @@ export function semanticSideSummary({ docPresent = false, variables = null } = {
     )
   }
   if (variables.length === 0) return { kind: SEMANTIC_SIDE_KIND.NO_VARIABLES }
+  // Where each stands (ADR-193). `null` standings = not projected yet; the row
+  // then shows no mark rather than a guessed "no conflict".
+  const rows = variables.map(v => ({
+    ref:         v.ref,
+    unit:        v.unit ?? null,
+    description: v.description ?? null,
+    standing:    standings?.[v.ref] ?? null,
+  }))
   return {
     kind: SEMANTIC_SIDE_KIND.VARIABLES,
-    rows: variables.map(v => ({
-      ref:         v.ref,
-      unit:        v.unit ?? null,
-      description: v.description ?? null,
-    })),
+    rows,
+    open: standings ? openVariableCount(standings) : null,
   }
 }
 

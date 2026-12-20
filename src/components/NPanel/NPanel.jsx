@@ -130,7 +130,12 @@ export function NPanel() {
             tooltips and "the right panel" in the Outliner's prose). The close
             button is the way out that is not a key (原則 #14 — every input gets
             an exit); N still toggles. */}
+        {/* Sticky (#514): the panel scrolls, and after a press far down — the
+            Resolve button on a phone — the close button must still be on screen. */}
         <div style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 1,
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
