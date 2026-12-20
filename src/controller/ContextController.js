@@ -111,6 +111,7 @@ import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
+import { standingsOf } from '../view/VariableStanding.js'
 import { DOC_INTAKE_TAB } from '../view/DocIntake.js'
 import conflictContext from '../../examples/cell_conflict_context.json' with { type: 'json' }
 import regionContext from '../../examples/cell_region_context.json' with { type: 'json' }
@@ -225,6 +226,7 @@ export class ContextController {
     // window uses, with the ref wrapped in its namespace token so it can never
     // be confused with an entity id (D3).
     registerCallback('onSelectVariable',         (ref)        => this.selectVariable(ref))
+    registerCallback('onOpenVariableInRequirements', (ref)    => this.openVariableInRequirements(ref))
     registerCallback('onContextNegotiate',       ()           => this.enterNegotiation())
     registerCallback('onContextAuthor',          ()           => this.enterAuthoring())
     registerCallback('onContextRegionGhost',     ()           => this.enterRegionGhost())
@@ -1645,6 +1647,26 @@ export class ContextController {
    *
    * @param {string} ref — a `variables[].ref`
    */
+  /**
+   * Take a variable to where its conflict is decided (ADR-193 D3): the
+   * requirements panel opens (from closed, or from the region view that has no
+   * Matrix), the variable is selected — never toggled off — and its Matrix row
+   * is brought into view.
+   * @param {string} ref
+   */
+  openVariableInRequirements(ref) {
+    if (!this._ctxService.loaded) { this.enterNegotiation(); return }   // says why
+    if (this.isAuthoring) this.exit()
+    if (!this.isActive) this._startNegotiation()
+    const sel = this._ctrl._selMgr
+    const already = sel.selection.kind === SELECTION_KIND.VARIABLES
+      && sel.variableRefs.size === 1 && sel.variableRefs.has(ref)
+    if (!already) sel.selectOnly(variableRef(ref))
+    const ui = useUIStore.getState().actions
+    ui.contextSetTab(FLOOR_TAB.MATRIX)
+    ui.contextFocusVariable(ref)
+  }
+
   selectVariable(ref) {
     const sel = this._ctrl._selMgr
     if (sel.selection.kind === SELECTION_KIND.VARIABLES && sel.variableRefs.has(ref)) {
@@ -2436,7 +2458,12 @@ export class ContextController {
       this._ctxService.discoverySummary(),
       this._ctxService.checksSummary(),
     )
-    ui.contextSetVars(this._ctxService.getDoc()?.variables ?? [])
+    // With where each variable stands, for the Document tab and Properties while
+    // the requirements panel is closed (ADR-193) — same edge, one write.
+    ui.contextSetVars(
+      this._ctxService.getDoc()?.variables ?? [],
+      this._ctxService.loaded ? standingsOf(this._ctxService.projectMatrix().variableSummary) : null,
+    )
     // The criteria hearing reads from outside the floor (ADR-165 D3) — same
     // edge, same reason as `variables`.
     const doc = this._ctxService.getDoc()

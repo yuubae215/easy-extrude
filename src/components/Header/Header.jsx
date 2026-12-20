@@ -13,6 +13,7 @@ import {
   HEADER_VERB, SURFACE, surfaceToggleFor, availabilityOf,
 } from '../../view/HeaderEntrances.js'
 import { iconMarkup } from '../../view/IconMarkup.js'
+import { propertiesTabSubject } from '../../view/PropertiesTab.js'
 
 /**
  * Header — React replacement for UIView's 40px top bar.
@@ -88,6 +89,7 @@ function MobileHeaderContents() {
   // come from the same gate-predicate return value.
   const gUndo = gateUndo(undoEnabled)
   const gRedo = gateRedo(redoEnabled)
+  const propertiesWaiting = usePropertiesWaiting()
   return (
     <>
       <IconBtn icon="hamburger" label="Toggle outliner"       onClick={() => callbacks.onOutlinerToggle?.()} narrow />
@@ -102,9 +104,25 @@ function MobileHeaderContents() {
           go looking (ADR-105 D1). */}
       <DiscoveryCounters compact />
       <MoreMenu />
-      <IconBtn icon="npanel" label="Toggle properties panel" onClick={() => callbacks.onNPanelToggle?.()} narrow />
+      <IconBtn icon="npanel" label="Toggle properties panel" onClick={() => callbacks.onNPanelToggle?.()} narrow waiting={propertiesWaiting} />
     </>
   )
+}
+
+/**
+ * A dot on the phone's Properties button while something selected waits in the
+ * closed panel (ADR-193 D4). The desktop has the right-edge tab that names it;
+ * the phone has no room for a tab, so a selection made in the requirements
+ * panel's Matrix looked like nothing happened (#483 / #514). Same subject as the
+ * tab (`propertiesTabSubject`), so the two layouts say the same thing. Adds no
+ * width: the dot sits on the button.
+ */
+function usePropertiesWaiting() {
+  const visible       = useUIStore(s => s.nPanelVisible)
+  const selection     = useUIStore(s => s.selection)
+  const outlinerItems = useUIStore(s => s.outlinerItems)
+  const relations     = useUIStore(s => s.context.graspRelations?.list)
+  return visible ? null : propertiesTabSubject({ selection, outlinerItems, relations: relations ?? [] })
 }
 
 // ── Desktop header ────────────────────────────────────────────────────────
@@ -178,7 +196,7 @@ function HeaderStatus() {
   )
 }
 
-function IconBtn({ icon, label, onClick, border = false, disabled = false, reason = null, onLockedTap = null, narrow = false }) {
+function IconBtn({ icon, label, onClick, border = false, disabled = false, reason = null, onLockedTap = null, narrow = false, waiting = null }) {
   const reduced = useReducedMotion()
   const { hovered, pressed, handlers } = useHoverPress()
   // 横 padding は自分で決めない — 上端の幅は共有資源で、予算と描画は同じ数を読む
@@ -193,7 +211,7 @@ function IconBtn({ icon, label, onClick, border = false, disabled = false, reaso
     }
     onClick?.()
   }
-  return (
+  const button = (
     <button
       aria-label={label}
       aria-disabled={disabled || undefined}
@@ -219,6 +237,18 @@ function IconBtn({ icon, label, onClick, border = false, disabled = false, reaso
       }}
       dangerouslySetInnerHTML={iconMarkup(iconFor(icon))}
     />
+  )
+  if (!waiting) return button
+  // Something waits behind this button (ADR-193 D4): a dot on it, and the
+  // subject named for hover and for tests. The dot adds no width.
+  return (
+    <span data-properties-waiting={waiting} title={`Properties: ${waiting}`} style={{ position: 'relative', display: 'flex', flexShrink: 0 }}>
+      {button}
+      <span aria-hidden style={{
+        position: 'absolute', top: 2, right: 1, width: 7, height: 7, borderRadius: '50%',
+        background: COLOR.accent, boxShadow: `0 0 0 2px ${COLOR.surface}`, pointerEvents: 'none',
+      }} />
+    </span>
   )
 }
 

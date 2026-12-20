@@ -164,6 +164,7 @@ test('no reader names a second "approved" for the same fact — every done-displ
     'components/NPanel/NPanelVariable.jsx',
   ]) {
     assert.doesNotMatch(codeOf(rel), /\.approved\b/, `${rel} reads .approved — use isSettled (#483 review)`)
-    assert.match(codeOf(rel), /isSettled|settlementCensus/, `${rel} must read through the predicate`)
+    // `variableStanding` / `standingsOf` read through isSettled (view/VariableStanding.js — ADR-193).
+    assert.match(codeOf(rel), /isSettled|settlementCensus|variableStanding|standingsOf/, `${rel} must read through the predicate`)
   }
 })

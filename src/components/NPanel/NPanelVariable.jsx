@@ -1,6 +1,6 @@
 import { Section } from './npanelShared.jsx'
 import { COLOR } from '../../theme/tokens.js'
-import { isSettled } from '../../context/PersonaProjection.js'
+import { STANDING, standingWords, variableStanding } from '../../view/VariableStanding.js'
 import { rangeWords, gapWords, negotiabilityWord } from '../../view/RangeWords.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { glossary, explainTerm, TERM } from '../../view/Glossary.js'
@@ -39,7 +39,12 @@ export function NPanelVariable({ data }) {
 
   return (
     <>
-      {variables.map(v => (
+      {variables.map(v => {
+        // Where it stands, in the words the Document tab and the Matrix use
+        // (ADR-193 D1 — one table, `view/VariableStanding.js`).
+        const standingKey = variableStanding(v.summary)
+        const standing    = standingWords(standingKey)
+        return (
         <div key={v.ref}>
           <Section title="Shared variable">
             <div style={{ fontFamily: 'monospace', color: COLOR.textPrimary, fontSize: '12px' }}>
@@ -53,6 +58,11 @@ export function NPanelVariable({ data }) {
             <div style={{ color: SHAPE_NOTE[v.shape].color, fontSize: '10px', marginTop: '6px' }}>
               {SHAPE_NOTE[v.shape].text}
             </div>
+            {!v.summary?.inConflict && (
+              <div data-npanel-standing={standingKey} style={{ color: standing.tone, fontSize: '11px', marginTop: '6px' }}>
+                {standing.mark} {standing.word}
+              </div>
+            )}
           </Section>
 
           <Section title={`Claims (${v.claims.length})`}>
@@ -73,36 +83,42 @@ export function NPanelVariable({ data }) {
 
           {v.summary?.inConflict && (
             <Section title="Conflict">
-              <div style={{ color: COLOR.dangerTone, fontSize: '11px', lineHeight: 1.5 }}>
+              <div data-npanel-standing={standingKey} style={{ color: standing.tone, fontSize: '11px', fontWeight: 600 }}>
+                {standing.mark} {standing.word}
+                {v.summary.resolvedBy && <span style={{ fontWeight: 400 }}> — {v.summary.resolvedBy}</span>}
+              </div>
+              <div style={{ color: COLOR.dangerTone, fontSize: '11px', lineHeight: 1.5, marginTop: '3px' }}>
                 No overlap: {gapWords(v.summary.gap, v.unit ?? undefined)}
               </div>
               <div style={{ color: '#888', fontSize: '10px', marginTop: '3px' }}>
                 between: {(v.summary.between ?? []).join(', ') || '—'}
               </div>
-              {v.summary.resolvedBy && (
-                <div style={{ color: isSettled(v.summary) ? COLOR.factTone : COLOR.cautionTone, fontSize: '10px', marginTop: '3px' }}>
-                  {isSettled(v.summary) ? '✓ resolved by ' : '◐ awaiting approval — '}{v.summary.resolvedBy}
+              {/* Settled: say there is nothing left to do here (#514), rather
+                  than leaving a conflict section that reads as still open. */}
+              {standingKey === STANDING.RESOLVED && (
+                <div data-nothing-to-decide style={{ color: COLOR.textSecondary, fontSize: '10px', marginTop: '3px' }}>
+                  The decision is approved; nothing is left to decide here.
                 </div>
               )}
               {/* The way out of "in conflict" (#496): the requirements panel is
-                  where a conflict is decided. The variable stays selected, so the
-                  panel opens on its row. */}
-              {!isSettled(v.summary) && (
+                  where a conflict is decided. It opens on this variable's Matrix
+                  row, from closed or from another tab (ADR-193 D3). */}
+              {standing.open && (
                 <button
                   type="button"
                   data-resolve-conflict={v.ref}
                   title={explainTerm(TERM.RESOLVE_CONFLICTS)}
-                  onClick={() => callbacks.onContextNegotiate?.()}
+                  onClick={() => callbacks.onOpenVariableInRequirements?.(v.ref)}
                   style={{
                     marginTop: '6px', padding: '3px 8px', fontSize: '11px', cursor: 'pointer',
                     background: 'transparent', color: COLOR.textPrimary,
-                    border: `1px solid ${COLOR.dangerTone}`, borderRadius: '3px',
+                    border: `1px solid ${standing.tone}`, borderRadius: '3px',
                   }}
                 >
                   {glossary(TERM.RESOLVE_CONFLICTS).label} ▸
                 </button>
               )}
-              {!isSettled(v.summary) && <TermHint term={TERM.RESOLVE_CONFLICTS} />}
+              {standing.open && <TermHint term={TERM.RESOLVE_CONFLICTS} />}
             </Section>
           )}
 
@@ -130,7 +146,8 @@ export function NPanelVariable({ data }) {
               ))}
           </Section>
         </div>
-      ))}
+        )
+      })}
     </>
   )
 }

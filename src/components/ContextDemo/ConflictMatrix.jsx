@@ -5,6 +5,8 @@ import { COLOR, rgba } from '../../theme/tokens.js'
 import { isSettled } from '../../context/PersonaProjection.js'
 import { gapWords, unitOfVariable } from '../../view/RangeWords.js'
 import { useUIStore } from '../../store/uiStore.js'
+import { useEffect, useRef } from 'react'
+import { STANDING, standingWords, variableStanding } from '../../view/VariableStanding.js'
 
 /**
  * ConflictMatrix — actor × variable grid (ADR-049 Phase 4, §5.3).
@@ -53,6 +55,15 @@ const shortActor = (ref) => ref.split('_')[0]
 
 export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables = [], onSelectVariable = null }) {
   const docVariables = useUIStore(s => s.context.variables)
+  // "Take me to this variable" (ADR-193 D3): bring its row into view, so the
+  // person who pressed Resolve does not have to scroll to find where they are.
+  const focus   = useUIStore(s => s.context.variableFocus)
+  const bodyRef = useRef(null)
+  useEffect(() => {
+    if (!focus?.ref || !bodyRef.current) return
+    const row = [...bodyRef.current.querySelectorAll('[data-variable-header]')].find(el => el.dataset.variableHeader === focus.ref)
+    row?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [focus?.tick])   // only a new request scrolls — a re-projection after an approval does not
   const unitOf = (ref) => unitOfVariable(docVariables, ref)
   // Proof-feedback wiring (ADR-062 Phase 3): an approval / region edit already
   // re-validates and re-projects this matrix; the delta chip and the green
@@ -76,9 +87,11 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
   return (
     <>
       <div style={{ color: '#999', marginBottom: '6px', fontSize: '11px' }}>
-        Shared design variables (rows) × actors (columns). <span style={{ color: '#ff6b6b' }}>✕ in conflict</span> /
-        <span style={{ color: '#f0b030' }}> ◐ awaiting approval</span> /
-        <span style={{ color: '#22C55E' }}> ✓ resolved</span> /
+        Shared design variables (rows) × actors (columns).{' '}
+        {/* The standing words are the Document tab's and Properties' (ADR-193 D1). */}
+        {[STANDING.IN_CONFLICT, STANDING.AWAITING_APPROVAL, STANDING.RESOLVED].map(k => (
+          <span key={k} style={{ color: standingWords(k).tone }}>{standingWords(k).mark} {standingWords(k).word} / </span>
+        ))}
         <span style={{ color: '#22C55E' }}> ● claimed</span> / ↔ = multi-variable coupling.
         Click a column header for the persona projection.
         <DeltaChip value={openDelta} goodWhenPositive={false} label="unsettled" />
@@ -109,7 +122,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
             })}
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={bodyRef}>
           {variables.map(v => {
             const varSelected = selectedVariables.includes(v)
             return (
@@ -127,11 +140,12 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
                   color: varSelected ? COLOR.accent : '#aaa',
                   background: varSelected ? rgba(COLOR.accent, 0.14) : 'transparent',
                   cursor: onSelectVariable ? 'pointer' : 'default',
-                  whiteSpace: 'nowrap', maxWidth: '78px', overflow: 'hidden',
-                  textOverflow: 'ellipsis', borderRight: '1px solid #3a3a3a',
+                  // The whole ref, as the Document tab and Properties write it
+                  // (#514): a dropped `v_` or a cut name read as another thing.
+                  whiteSpace: 'nowrap', borderRight: '1px solid #3a3a3a',
                 }}
               >
-                {v.replace(/^v_/, '')}
+                {v}
               </td>
               {actors.map(a => {
                 const cell = cells[`${a}|${v}`]
@@ -164,6 +178,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
       <div style={{ marginTop: '10px' }}>
         {variables.filter(v => variableSummary[v].inConflict).map(v => {
           const s = variableSummary[v]
+          const standing = standingWords(variableStanding(s))
           return (
             // The cell "goes out" visibly: a variable that just left the
             // unsettled set replays the green landing flash (ADR-062 Phase 3).
@@ -173,11 +188,8 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
                 background: '#262626', border: '1px solid #333', lineHeight: '1.5',
               }}>
               <div>
-                {isSettled(s)
-                  ? <Badge color="#22C55E">resolved</Badge>
-                  : s.resolvedBy
-                    ? <Badge color="#f0b030" pulse={v}>proposed</Badge>
-                    : <Badge color="#cc3333" pulse={v}>conflict</Badge>}
+                {/* The Document tab's and Properties' word for it (ADR-193 D1). */}
+                <Badge color={standing.tone} pulse={standing.open ? v : undefined}>{standing.mark} {standing.word}</Badge>
                 <span style={{ marginLeft: '5px' }}>{v}</span>
               </div>
               {s.gap && (

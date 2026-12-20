@@ -1299,6 +1299,14 @@ State derived from scene objects — a search's results, its ghost, its replay �
 
 **Asked at:** `src/controller/GraspController.test.js` ("シーンが空になると…") and, for every no-argument entrance on an emptied scene, `e2e/empty-scene-sweep.spec.js` (the population is the registered callbacks, not a list).
 
+## A "Take Me There" Verb Lands From Every State of Its Destination (#514)
+
+A button that takes the person somewhere (`Resolve conflicts ▸`, a row's `◐ awaiting approval ▸`) calls one verb that reaches the destination from **each** state it can be in: closed, open on another tab, open in a mode without the target. For a shared variable that verb is `ContextController.openVariableInRequirements(ref)`: it opens the requirements panel if needed, leaves the region-editing mode, switches to Matrix, selects the variable with `selectOnly` (never the toggling `selectVariable` — a second press must not deselect), and asks the Matrix to scroll the row into view (`context.variableFocus`). Do not reuse an entrance like `enterNegotiation()` for this: an entrance returns early when its panel is already open.
+
+**Bug history (2026-12, Issue #483 / #514):** `Resolve conflicts ▸` called `enterNegotiation()`, which returns at once when the requirements panel is active — so with the panel open on Cluster the button did nothing, and from closed the panel could open on Questions with the variable's row out of view. Found by `e2e/dead-ends.spec.js` while writing ADR-193.
+
+**Asked at:** `e2e/dead-ends.spec.js` ("Resolve lands on the variable's Matrix row — from closed, and from another tab") and `e2e/dead-ends-phone.spec.js`.
+
 ## A File Leaves Through `downloadBlob`, Under a Name the Browser Keeps (#496)
 
 Handing a file to the browser goes through `src/service/BrowserDownload.js` `downloadBlob(blob, baseName, suffix, fallback)` — the one module that assigns an anchor's `download`. It passes the human name through `downloadBaseName` (`src/service/DownloadName.js`), which keeps letters and digits of every script, spaces and dashes, and replaces only what a file system refuses — `/ \ : * ? " < > |` and control characters, each run as one `_` — trims spaces, dots and `_` at the ends, and caps the name at 80 characters (counted as characters, never splitting a surrogate pair). The fallback is used only when nothing else is left. **Never fold a name to ASCII:** a Japanese `meta.name` would become the bare fallback and the person could no longer tell their files apart.
