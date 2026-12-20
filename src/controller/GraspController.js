@@ -846,6 +846,7 @@ export class GraspController {
   refreshGraspTargets(layout = this._searchLayout()) {
     // One resolution of the scene for both the bodies and their scene ids, so a
     // row's link and its body cannot come from two different reads (ADR-132 D1).
+    this._endSearchOnEmptyScene(layout)
     const targets = this._graspTargets(layout?.dsl ?? null)
     if (this._selectedTargetRef && !targets.some(t => t.ref === this._selectedTargetRef)) {
       this._selectedTargetRef = null
@@ -859,6 +860,30 @@ export class GraspController {
     if (signature === this._targetsSignature) return
     this._targetsSignature = signature
     this._store.getState().actions.contextSetGraspTargets?.(projection)
+  }
+
+  /**
+   * A search on screen ends when the scene it was about becomes empty (ADR-189 D6).
+   *
+   * The results, the ghost and the replay describe objects that are no longer on
+   * the screen, and the interference analysis re-checks the results' own request —
+   * so without this, "Interference analysis ready" came back for a scene with
+   * nothing in it. The slice goes to the same `no-layout` a Run would reach now;
+   * the analysis needs `results`, so it stops being offered (its freshness is
+   * derived from the request, nothing else to clear). Only an EMPTIED scene
+   * (geometry source = scene, no dsl — ADR-189 D5), never the document lane.
+   * Called from `refreshGraspTargets`, which every add / remove burst and every
+   * document edge already run (the event owns the refresh — 原則 #32).
+   *
+   * @param {{dsl: object|null, geometrySource?: string}|null|undefined} layout
+   */
+  _endSearchOnEmptyScene(layout) {
+    if (layout?.dsl || layout?.geometrySource !== SOURCE.SCENE) return
+    const cur = this._store.getState().context.grasp
+    if (!cur || cur.status === 'no-layout') return
+    this._clearGhost()
+    this._endReplay()
+    this._store.getState().actions.contextSetGrasp({ status: 'no-layout' })
   }
 
   // ── Grasp relations (ADR-164 D2) ─────────────────────────────────────────────

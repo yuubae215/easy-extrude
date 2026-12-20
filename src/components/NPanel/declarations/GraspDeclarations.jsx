@@ -12,6 +12,7 @@ import { FaceChip, PICKER, CommitField, NumField } from '../../Grasp/GraspFields
 import { useUIStore } from '../../../store/uiStore.js'
 import { GRASP_RELATION_STATE, relationWordsFor } from '../../../domain/graspRelation.js'
 import { Section } from '../npanelShared.jsx'
+import { glossary, TERM } from '../../../view/Glossary.js'
 
 /**
  * GraspDeclarations — what the grasp RELATION (object × hand) declares: HOW the
@@ -492,7 +493,7 @@ export function RelationDeclarations({ objectRef }) {
   const select = (id) => { if (id) callbacks.outlinerOnSelect?.(id) }
 
   return (
-    <Section title="Grasp (object × hand)">
+    <Section title={`${glossary(TERM.GRASP_RELATION).label} (object × hand)`}>
       <div data-testid="grasp-relation-title" style={{ fontSize: '11px', color: COLOR.textPrimary, marginBottom: '4px' }}>
         {words?.broken ? '⚠ ' : ''}{objectLabel} × {relation?.tcpLabel ?? 'hand not declared'}
       </div>

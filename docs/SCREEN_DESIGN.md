@@ -125,6 +125,15 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 
 #### [D] N Panel
 - Empty (no object selected; hidden or blank)
+- **On screen it is called `Properties`** — the one name (ADR-190 / Issue #496; the
+  glossary row `TERM.PROPERTIES_PANEL`, census `GlossaryCensus.test.js`). The heading
+  reads `Properties ⓘ` with a `▸` close button.
+- **Closed (desktop):** a `◂ Properties` tab stays on the right edge, under the axis
+  gizmo and the `PERSP` toggle (the corner's stack is `RIGHT_CORNER_STACK` in
+  `src/view/EdgeOccupancy.js`). With something selected, the tab's second line names
+  it (`Cube` / `2 objects` / a variable's ref / `Grasp: <object>` (word from `TERM.GRASP_RELATION`, same as the panel's section heading) —
+  `src/view/PropertiesTab.js`). Click or N opens the panel; selecting does **not**
+  open it. Narrow layout: no tab — the header's properties button opens it.
 
 #### [E] Status Bar
 ```
@@ -575,7 +584,7 @@ G = Grab   X = Delete   Lynch class: Node / Landmark
 | `PERSP` (地味) | 透視投影 (既定) | 正射へ |
 | `ORTHO` (accent 枠) | 正射投影 | 透視へ |
 
-- 位置: `top:182px` (ギズモ 46px + 128px + 8px)、`right` は
+- 位置: `top` は `rightCornerTop('projection')` (182px — 起点はヘッダーの真下 `belowHeaderOffset()` 46px、ギズモ 128px + 8px。積み順の正本は `RIGHT_CORNER_STACK`、ADR-190 D4)、`right` は
   `AppController._updateGizmoOffset()` が計算した**同一のオフセット**を読む
   (画面端は共有資源 — 原則 #26)。
 - **カメラを動かさない。** 向きの入口は従来どおり**軸ギズモ** (Z 軸クリックで

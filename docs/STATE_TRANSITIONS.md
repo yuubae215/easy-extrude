@@ -1457,6 +1457,8 @@ stateDiagram-v2
 - 鮮度 `fresh` / `stale` は状態ではなく**導出** — `analysisFreshness()` が分析した
   リクエストと今の `grasp.request` の同一性から毎回求める (原則 #23)。探索をやり直すと
   保存された何も書き換えずに `stale` になる。
+- シーンが空になると探索が `no-layout` に戻るので (ADR-189 D6)、述語は「探索結果なし」で
+  disabled を返す — 空のシーンを解析しない。分析のスロットは書き換えない (鮮度と同じく導出で止まる)。
 
 ### Grasp replay subject — 何を再生しているか (ADR-158 R3)
 

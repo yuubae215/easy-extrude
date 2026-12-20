@@ -1398,7 +1398,7 @@ test('場を開いてもギズモ・投影トグル・N パネル・LINK NETWORK
   // 場に入る前の状態を控える (差分ペア — 「元から出ていない」を通してしまわない)。
   await selectRow(page, 'Cube')
   await page.keyboard.press('n')
-  const nPanel = page.getByText('Item', { exact: true })
+  const nPanel = page.locator('[data-properties-heading]')
   await expect(nPanel).toBeVisible()
   const projection = page.getByRole('button', { name: /projection — switch to/ })
   await expect(projection).toBeVisible()

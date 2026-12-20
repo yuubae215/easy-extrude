@@ -225,7 +225,7 @@ const SEMANTIC_SIDE_DECLARATION = Object.freeze({
   [SEMANTIC_SIDE_KIND.VARIABLES]: Object.freeze({
     headline: 'Shared design variables',
     // The 3D band is ADR-107's selection picture.
-    detail:   'Selecting one shows it in the right panel and draws its undecided range in 3D.',
+    detail:   'Selecting one shows it in Properties and draws its undecided range in 3D.',
     exit:     null,
     exitCallback: null,
   }),

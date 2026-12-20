@@ -3,7 +3,7 @@ GOALS adr189_the_scene_may_be_empty
 goal TheSceneMayBeEmpty
 uuid f48dc3e8-fb39-4d88-be7e-aba5a00c967a
 summary "ADR-189 は p_reach を上げる: 物を全部消した人が中央で次の一手を選べ、空のシーンでもどの操作もエラーを出さない"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-189, term-p-reach, change-first-view
 artifacts
 - "docs/adr/ADR-189-the-scene-may-be-empty.md"
@@ -148,6 +148,26 @@ artifacts
                     - "src/domain/searchGeometry.test.js"
                     - "src/controller/GraspController.test.js"
 
+                goal D6Decision
+                uuid dab5372d-b7bc-4643-9bd8-7d0ee0967b50
+                summary "シーンが空になると画面の掴みの探索は終わり、引数なしの入口はすべて空のシーンで総当たりされる"
+                labels decision-D6, not-homomorphic
+
+                    context D6Form
+                    uuid 9e0b6323-8ba5-494d-9fa8-f63bb736acb9
+                    summary "一般形: 結果はその主語と同じ寿命を持つ。入口の母集団は登録から導き、手で列挙しない (原則 #31)。崩れ: 引数を取る入口は母集団に入れない"
+
+                    justification D6Rejected
+                    uuid 7888aea0-3c82-4c11-b800-8decf55a5461
+                    summary "却下: 判断待ちのまま残す — 空のシーンで解析が「ready」と言う欠陥が既に 1 つ在った。入口を手で並べた検査 — 忘れた入口で永久に通る"
+
+                    solution D6Evidence
+                    uuid 1f1ed05f-03ca-40c2-9ce2-56a8f6e0ba78
+                    summary "空にしたシーンで探索の結果が no-layout に戻り解析を出さないことを GraspController.test.js が、登録された引数なしの入口すべてがエラーを出さず黙ってシーンを埋めないことを e2e empty-scene-sweep が (文書あり・なしの 2 通りで) 問う"
+                    artifacts
+                    - "src/controller/GraspController.test.js"
+                    - "e2e/empty-scene-sweep.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid 4e05d0da-7261-4b53-a8e1-c75bb2e7bcb5
         summary "折り合いが名指しされている"
@@ -157,17 +177,17 @@ artifacts
             uuid c1321c18-cc01-4906-8e20-6c0528b4c415
             summary "残しと崩れごとに論じる"
 
-                goal OtherEntrancesMayAssumeAnObject
-                uuid 7b5d2a1b-6129-414c-aa9a-326737cdba1c
-                summary "空のシーンで試したのは主な操作まで。ほかの入口に物が在る前提が残っている可能性がある"
-                labels owner-decision
+                goal ArgumentEntrancesAreNotSwept
+                uuid 05d06d08-8dfc-431b-8721-887a5d801c4d
+                summary "引数を取る入口 (行のクリック・パネルの値の変更など) は空のシーンで総当たりしない、という崩れを受け入れる"
+                labels from-D6, accepted-break
 
-                    context OtherEntrancesAskAgain
-                    uuid 230ecf69-3797-427e-8f6f-7902d61a54c2
-                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    assumption ArgumentEntrancesNeedAnObject
+                    uuid de2d2469-65e4-4722-b70a-51488b71b83f
+                    summary "反証されうる仮説: 引数を取る入口は、引数になる物の行・パネルが画面に在るときしか押せない。反証の形: 物の無いシーンで引数つきの入口からエラーが出たら、その入口を総当たりの母集団に足す"
 
-                    solution OtherEntrancesAreRecorded
-                    uuid 305d8b55-29fe-40c5-83ea-47db63444d4c
+                    solution ArgumentEntrancesAreRecorded
+                    uuid a13292de-07ff-41bd-8671-e2829a67e4f1
                     summary "ADR-189 の「正直な限界」が受け入れた側を書く"
                     artifacts
                     - "docs/adr/ADR-189-the-scene-may-be-empty.md"

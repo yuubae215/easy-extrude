@@ -192,3 +192,16 @@ test('左下の角: 未宣言の住人と、高さを渡されない下の住人
   assert.throws(() => leftCornerBottom({ occupant: 'toast', toolbar: TOOLBAR.NONE, heights: {} }))
   assert.throws(() => leftCornerBottom({ occupant: 'tour-card', toolbar: TOOLBAR.NONE, heights: {} }))
 })
+
+test('右上の角: gizmo → PERSP → Properties のタブが重ならずに積まれ、未宣言の住人で throw する (#496)', async () => {
+  const { RIGHT_CORNER_STACK, rightCornerTop, rightCornerHeight } = await import('./EdgeOccupancy.js')
+  assert.equal(rightCornerTop('gizmo'), 46, 'ヘッダー (40px) のすぐ下')
+  for (let i = 1; i < RIGHT_CORNER_STACK.length; i++) {
+    const above = RIGHT_CORNER_STACK[i - 1].occupant
+    const here  = RIGHT_CORNER_STACK[i].occupant
+    assert.ok(rightCornerTop(here) >= rightCornerTop(above) + rightCornerHeight(above),
+      `${here} が ${above} に重なる`)
+  }
+  assert.throws(() => rightCornerTop('toast'), /未宣言の右上の住人/)
+  assert.throws(() => rightCornerHeight('toast'), /未宣言の右上の住人/)
+})

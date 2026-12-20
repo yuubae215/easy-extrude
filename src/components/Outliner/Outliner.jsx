@@ -33,8 +33,8 @@ import { relationWordsFor } from '../../domain/graspRelation.js'
 // names are no longer unique (`robot_base_2`, a user rename), so a name-keyed
 // badge silently stopped marking the second robot's rows.
 const ROBOT_FRAME_HINT = {
-  [ROBOT_ROLE.BASE]: 'Robot base — where the arm stands. Select and move with G / R or the N-panel to place the robot.',
-  [ROBOT_ROLE.TCP]:  'Robot TCP — how the gripper is aimed (drives the grasp wrist-cone). Select and rotate with R or the N-panel.',
+  [ROBOT_ROLE.BASE]: 'Robot base — where the arm stands. Select and move with G / R or in Properties to place the robot.',
+  [ROBOT_ROLE.TCP]:  'Robot TCP — how the gripper is aimed (drives the grasp wrist-cone). Select and rotate with R or in Properties.',
 }
 
 // ── Icon config per row type (the retired DOM OutlinerView carried a copy) ──────────────────────────

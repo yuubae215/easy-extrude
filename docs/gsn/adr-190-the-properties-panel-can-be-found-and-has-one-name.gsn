@@ -1,0 +1,156 @@
+GOALS adr190_the_properties_panel_can_be_found_and_has_one_name
+
+goal ThePropertiesPanelCanBeFound
+uuid e2c10378-a855-49c7-af75-610487aa78ec
+summary "ADR-190 は p_reach を上げる: Properties が N キーなしで見つかり、名前は 1 つで、選んだものが閉じた側で待つ"
+state ToBeDeveloped
+labels schema-adr, adr-190, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-190-the-properties-panel-can-be-found-and-has-one-name.md"
+
+    context NowTheOnlyDoorIsTheNKey
+    uuid e086fe08-6323-4b69-9c30-58edd773dddf
+    summary "現状: デスクトップでは閉じて始まり、開く方法は N キーだけ。同じパネルが Item / Properties / N-panel / the right panel の 4 つの名前で呼ばれる (Issue #496)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 37365720-214b-444e-9d3f-92860a33c30c
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid e6f48a87-c499-4aef-a402-187b74c3f12c
+        summary "結論まで安く速く着く: 対訳表に 1 行、純粋関数 1 つ、パネルの閉じた姿 1 つ、角の積み順の表 1 つで済み、開閉は既存の onNPanelToggle を使い回す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 7e64593b-8042-4ded-b2a3-2b0b5cf9f177
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 7d0ad00b-219c-4877-af34-9a1fb02416e5
+                summary "1 段で、右端のタブが選んだ物を名指し、押せば開き、▸ で閉じ、名前が Properties にそろうと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid ff5ce502-426e-409a-8f36-5dc0d7e3b9b7
+                    summary "工数: 見積 1 commit (タブ・名前・閉じるボタン・e2e・ADR・木) / 実績 2026-12-20 の 1 commit (途中でタブが PERSP に重なり、角の積み順を表にした)"
+
+                    solution EvidenceStageOne
+                    uuid 431fb472-dde1-421e-8361-de3ddea95a0f
+                    summary "node --test PropertiesTab.test.js / GlossaryCensus.test.js / EdgeOccupancy.test.js を含む全体が緑。e2e properties-tab の 2 本と properties-tab-phone の 1 本が緑"
+                    artifacts
+                    - "src/view/PropertiesTab.test.js"
+                    - "e2e/properties-tab.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 64a99bbe-d34e-405a-8d84-2ccd01746ab5
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 7028d13f-b2dd-4da7-aaed-9a7858a28599
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid e3e99cc7-036d-4876-a062-8454e7224a63
+                summary "名前は Properties の 1 つ。Item / N-panel / the right panel は退役語で、census が数える"
+                labels decision-D1
+
+                    context D1Form
+                    uuid afb00c8b-679b-439b-b7bc-0a5f2c1b1ec2
+                    summary "一般形: 1 つの物に 1 つの名前 (語の正規形を先に置く — 原則 #33)"
+
+                    justification D1Rejected
+                    uuid 358c21c2-a6bc-457d-829f-58ce6b92b7c5
+                    summary "却下: Details / Inspector — Inspector は交渉パネルの旧名と紛らわしく、Properties は画面下の N Properties が既に使っていた"
+
+                    solution D1Evidence
+                    uuid 04613b16-d2cc-47ca-9509-9206e519d92c
+                    summary "画面に出る文字列に古い 3 つの言い方が無いことを GlossaryCensus.test.js が、見出しが Properties であることを e2e properties-tab が問う"
+                    artifacts
+                    - "src/GlossaryCensus.test.js"
+                    - "e2e/properties-tab.spec.js"
+
+                goal D2Decision
+                uuid 3cba5c07-c28f-4605-bbbc-76f6d96d227c
+                summary "閉じている間、右端のタブが残り、選んだものを名指す。選んでも自動では開かない。狭い画面では出さない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 70bc3929-c1d2-4666-8c85-bf4725bdb129
+                    summary "一般形: 畳んだパネルは縁のつまみとして残る (drawer handle)。選択の種ごとの名指しは宣言表で、未宣言の種で throw (原則 #31)"
+
+                    justification D2Rejected
+                    uuid 492c43cf-c6cb-4151-a59f-3327bddd1e5f
+                    summary "却下: 選ぶと自動で開く — 選ぶたびに 3D の右 200px を覆う。設定で切り替え — 置き場所が要り、既定の利用者には何も変わらない"
+
+                    solution D2Evidence
+                    uuid c3ac030e-deaa-46bf-bd83-d8f102465699
+                    summary "名指しの規則と種の網羅を PropertiesTab.test.js が、タブが見えて名指し押すと開くことを e2e properties-tab が、スマホで出ないことを e2e properties-tab-phone が問う"
+                    artifacts
+                    - "src/view/PropertiesTab.test.js"
+                    - "e2e/properties-tab.spec.js"
+                    - "e2e/properties-tab-phone.spec.js"
+
+                goal D3Decision
+                uuid 6fda5958-1c2a-4f97-bfea-fb4b29b2746b
+                summary "開いたパネルの見出しに閉じるボタンを置く"
+                labels decision-D3
+
+                    context D3Form
+                    uuid f7799aa4-4db6-4915-8d69-cbd21a20af4d
+                    summary "一般形: 開いた面は自分の閉じる手段を持つ (原則 #14 — 終える手段を全入力に返す)"
+
+                    justification D3Rejected
+                    uuid dd6cfc95-629c-455a-9049-db1bd1a6f637
+                    summary "却下: タブだけで開閉する — 開いている間タブは隠れるので、閉じる手段が N キーだけに戻る"
+
+                    solution D3Evidence
+                    uuid f5f49dce-fc6d-4f18-8c63-9557c3555621
+                    summary "▸ で閉じてタブが戻ることを e2e properties-tab が、スマホで ▸ が閉じることを e2e properties-tab-phone が問う"
+                    artifacts
+                    - "e2e/properties-tab.spec.js"
+                    - "e2e/properties-tab-phone.spec.js"
+
+                goal D4Decision
+                uuid 2b0130e5-8e27-447e-b61e-9a779662cbc1
+                summary "右上の角の積み順 (ギズモ → PERSP → タブ) と高さを 1 つの表に置き、3 つとも top をそこから読む"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 0b8b9ee9-a873-40c4-98a3-ce855331f446
+                    summary "一般形: 画面の端は共有資源で、積み順は 1 か所で宣言する (原則 #26 / §1.1)"
+
+                    justification D4Rejected
+                    uuid ea1b240d-d4dc-460e-be77-49c8ac4b8aa6
+                    summary "却下: タブの top を数字で足す — PERSP がギズモの寸法を写していた形の 3 つ目の写しになる (最初の版はそれで PERSP に重なった)"
+
+                    solution D4Evidence
+                    uuid 69cbb389-a55d-4c9d-90a8-dbb1cc796a83
+                    summary "住人が重ならず未宣言で throw することを EdgeOccupancy.test.js が、タブが PERSP の下にあることを e2e properties-tab が問う"
+                    artifacts
+                    - "src/view/EdgeOccupancy.test.js"
+                    - "e2e/properties-tab.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 682a89a9-9dfa-4aee-b79e-9100dab31f86
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 1a94e88e-a4a7-4434-8ac5-2590279f6ba1
+            summary "残しと崩れごとに論じる"
+
+                goal TheTabMayGetInTheWay
+                uuid 3bbef2b2-9a7c-4f40-8372-eabbadd3b66e
+                summary "タブは 3D の右端の上に重なる (幅 90〜180px・高さ 40px)。右端で物を掴む操作の邪魔になるかは使ってみないと分からない"
+                labels owner-decision
+
+                    context TheTabMayGetInTheWayAsk
+                    uuid 98de03ff-9205-41fa-a144-1c1a26e1a29b
+                    summary "当事者の判断待ち: 右端の近くで物を掴む・回すときにタブが邪魔にならないかを使って確かめ、受け入れた崩れ (反証の形を書く) か残し (登録簿に行を足し、位置か大きさを変える) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+
+                    solution TheTabMayGetInTheWayIsRecorded
+                    uuid da5a730d-9b81-4b1a-bd84-a927982e6b82
+                    summary "ADR-190 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-190-the-properties-panel-can-be-found-and-has-one-name.md"

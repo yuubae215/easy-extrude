@@ -3,6 +3,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { tierAMotion } from '../../view/ChromeMath.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
+import { rightCornerHeight, rightCornerTop } from '../../view/EdgeOccupancy.js'
 
 /**
  * ProjectionToggle — the orthographic / perspective switch, parked directly
@@ -51,9 +52,11 @@ export function ProjectionToggle() {
       onPointerDown={() => setPressed(true)}
       onPointerUp={() => setPressed(false)}
       style={{
-        // 46px (gizmo top) + 128px (gizmo size) + 8px gap
+        // Under the gizmo — the stack is declared in EdgeOccupancy (#496).
         position:     'fixed',
-        top:          '182px',
+        top:          `${rightCornerTop('projection')}px`,
+        height:       `${rightCornerHeight('projection')}px`,
+        boxSizing:    'border-box',
         right:        `${offset}px`,
         width:        '128px',
         padding:      '4px 0',
