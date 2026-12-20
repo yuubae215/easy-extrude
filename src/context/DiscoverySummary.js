@@ -165,7 +165,7 @@ const CHECKS_DECLARATION = Object.freeze({
     // requirements only (#496). Say where they are written instead of naming a
     // door that does not lead there; the button saves the file to edit.
     detail:   'The requirements file declares no checks, so nothing was judged. '
-            + 'Checks are written in the file\u2019s acceptance list; the app has no form for them yet.',
+            + 'The app has no form for adding a check yet \u2014 they are written into the saved file by hand.',
     exit:     'Save the requirements file',
     exitCallback: 'onExportCtxJson',
   }),
@@ -180,8 +180,10 @@ const CHECKS_DECLARATION = Object.freeze({
     headline: 'Not clear',
     tone:     'caution',
     detail:   'Some declared checks did not pass.',
-    exit:     'Open the requirements panel',
-    exitCallback: 'onContextNegotiate',
+    // The failing checks and their reasons are drawn under the checks HUD; the
+    // requirements panel shows none of them (ADR-194 D4).
+    exit:     'Show what did not pass',
+    exitCallback: 'onShowFailingChecks',
   }),
 })
 

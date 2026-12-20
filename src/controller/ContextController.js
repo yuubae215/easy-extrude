@@ -96,6 +96,8 @@ function poseKindOf(obj) {
 import { getTemplateMeta, exampleFiles } from '../context/TemplateCatalog.js'
 import { canonicalForm } from '../context/CanonicalForm.js'
 import { structurePreview } from '../view/TemplatePreviewMath.js'
+import { layoutCountOf } from '../view/LayoutPresence.js'
+import { compileContext } from '../context/ContextCompiler.js'
 import {
   WIZARD_CATALOG, CELL_INTAKE_WIZARD, CRITERIA_HEARING_WIZARD,
   startWizard, nextWizardState, prevWizardState, wizardStepGaps,
@@ -227,6 +229,8 @@ export class ContextController {
     // be confused with an entity id (D3).
     registerCallback('onSelectVariable',         (ref)        => this.selectVariable(ref))
     registerCallback('onOpenVariableInRequirements', (ref)    => this.openVariableInRequirements(ref))
+    registerCallback('onOpenRequirementsTab',    (tab)        => this.openRequirementsTab(tab))
+    registerCallback('onShowFailingChecks',      ()           => this.showFailingChecks())
     registerCallback('onContextNegotiate',       ()           => this.enterNegotiation())
     registerCallback('onContextAuthor',          ()           => this.enterAuthoring())
     registerCallback('onContextRegionGhost',     ()           => this.enterRegionGhost())
@@ -342,7 +346,8 @@ export class ContextController {
     const previews = {}
     for (const [file, doc] of Object.entries(TEMPLATE_DOCS)) {
       try {
-        previews[file] = structurePreview(canonicalForm(doc))
+        // How many things the file puts in 3D, said on its card (ADR-194 D3).
+        previews[file] = { ...structurePreview(canonicalForm(doc)), layoutCount: layoutCountOf(compileContext(doc)) }
       } catch (err) {
         console.error(`[ContextController] structure preview failed for ${file}`, err)
         previews[file] = null
@@ -350,6 +355,20 @@ export class ContextController {
     }
     this._templatePreviewCache = previews
     return previews
+  }
+
+  /**
+   * The loaded file's name and version, plus how many things its layout puts in
+   * the 3D view — so a blank view after loading a requirements-only file can say
+   * why (ADR-194 D3). One builder for every mode's `contextStart`.
+   * @param {object|null} doc
+   */
+  _docMeta(doc) {
+    return {
+      name:        doc?.meta?.name ?? 'Context',
+      version:     doc?.version,
+      layoutCount: layoutCountOf(this._ctxService.getCompiled()),
+    }
   }
 
   /** Close the starter-template picker modal (releases the stage it holds). */
@@ -1570,7 +1589,7 @@ export class ContextController {
     const ui = useUIStore.getState().actions
     ui.contextStart({
       mode:                FLOOR_MODE.NEGOTIATE,
-      docMeta:             { name: doc?.meta?.name ?? 'Context', version: doc?.version },
+      docMeta:             this._docMeta(doc),
       decisions:           doc?.decisions ?? [],
       actors:              doc?.actors ?? [],
       variables:           doc?.variables ?? [],
@@ -1580,7 +1599,8 @@ export class ContextController {
       conflictMatrix:      this._ctxService.projectMatrix(),
       resolutionOrder:     this._ctxService.projectOrder(),
       form,
-      checks:              this._ctxService.projectChecks(),
+      // `checks` is not projected here: it is a fact of the document, written on
+      // the document edge by `_refreshDocReadModels` (ADR-194 D4).
       // The floor's read models are projected on the way in, not on the first
       // later edit: the agreement question (R12 unagreed) renders its buttons
       // from `criteriaLine`, and a browser run of ADR-165 PR2 found it empty on
@@ -1667,6 +1687,30 @@ export class ContextController {
     ui.contextFocusVariable(ref)
   }
 
+  /**
+   * Open the requirements panel on one tab, from any state of the panel (ADR-194
+   * D4 — the "take me there" contract of ADR-193): not loaded → say why; authoring
+   * → leave it; closed → open; open on another tab → switch. A blocked check's
+   * "Answer it" lands on Questions this way, where its question is.
+   * @param {string} tab — a `FLOOR_TAB` id
+   */
+  openRequirementsTab(tab) {
+    if (!this._ctxService.loaded) { this.enterNegotiation(); return }   // says why
+    if (this.isAuthoring) this.exit()
+    if (!this.isActive) this._startNegotiation()
+    useUIStore.getState().actions.contextSetTab(tab)
+  }
+
+  /**
+   * "Not clear" → the failing checks and their reasons (ADR-194 D4). They are
+   * drawn in one place, under the checks HUD on the 3D view; this asks it to open.
+   * It used to open the requirements panel, which shows no checks at all — on the
+   * Questions tab, with the failing check nowhere on screen (2026-12-20).
+   */
+  showFailingChecks() {
+    useUIStore.getState().actions.contextRevealChecks()
+  }
+
   selectVariable(ref) {
     const sel = this._ctrl._selMgr
     if (sel.selection.kind === SELECTION_KIND.VARIABLES && sel.variableRefs.has(ref)) {
@@ -1722,7 +1766,7 @@ export class ContextController {
     const ui = useUIStore.getState().actions
     ui.contextStart({
       mode:     FLOOR_MODE.AUTHOR,
-      docMeta:  { name: doc?.meta?.name ?? 'Context', version: doc?.version },
+      docMeta:  this._docMeta(doc),
       conflicts: [],
     })
     ui.contextSetTab(FLOOR_TAB.CONFLICTS)
@@ -1885,7 +1929,7 @@ export class ContextController {
     const ui = useUIStore.getState().actions
     ui.contextStart({
       mode:                FLOOR_MODE.GHOST,
-      docMeta:             { name: doc?.meta?.name ?? 'Context', version: doc?.version },
+      docMeta:             this._docMeta(doc),
       decisions:           doc?.decisions ?? [],
       conflicts:           result.conflicts,
       negotiationClusters: result.negotiationClusters,
@@ -2394,11 +2438,9 @@ export class ContextController {
       // Also refresh actors and variables so IntakePanel dropdowns stay current.
       if (this._mode === 'negotiate') {
         ui.contextSetForm(this._ctxService.projectForm())
-        // Acceptance verdicts refresh through the same one path — a form answer
-        // that unblocks a robotics check flips blocked→pass here, and the panel's
-        // component-local snapshot turns that fact into the landing flash
-        // (ADR-062 Phase 4; PHILOSOPHY #5).
-        ui.contextSetChecks(this._ctxService.projectChecks())
+        // The check verdicts are not written here any more: a form answer that
+        // unblocks a check changes the document, and `_refreshDocReadModels`
+        // writes them on that edge whether or not the panel is open (ADR-194 D4).
         const doc = this._ctxService.getDoc()
         ui.contextSetActors(doc?.actors ?? [])
         // `contextSetVars` is NOT called here any more (ADR-111): its sole
@@ -2458,6 +2500,13 @@ export class ContextController {
       this._ctxService.discoverySummary(),
       this._ctxService.checksSummary(),
     )
+    // **The per-check verdicts joined this set in ADR-194.** They were written
+    // only while the requirements panel was open and blanked when it closed, but
+    // the checks HUD reads them from outside it: with the panel closed it said
+    // "Not clear" (the summary, written here) over a drawer that said "declares
+    // no checks" (the blanked list). Same edge as their summary, so the two
+    // cannot disagree.
+    ui.contextSetChecks(this._ctxService.loaded ? this._ctxService.projectChecks() : [])
     // With where each variable stands, for the Document tab and Properties while
     // the requirements panel is closed (ADR-193) — same edge, one write.
     ui.contextSetVars(

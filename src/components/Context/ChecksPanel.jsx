@@ -1,6 +1,8 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { DeltaChip, LandingFlash, usePrevOnChange, useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { barMotion } from '../../view/ChromeMath.js'
+import { FLOOR_TAB } from '../../view/FloorTabs.js'
+import { COLOR } from '../../theme/tokens.js'
 import { checkStatusKeys, checkTransitions, unsettledCount, checkMeter } from '../../view/CheckFeedbackMath.js'
 
 /**
@@ -44,7 +46,7 @@ export function ChecksPanel() {
   if (!checks || checks.length === 0) {
     return (
       <div style={{ padding: '12px 8px', textAlign: 'center', color: '#888', fontSize: '11px' }}>
-        This document declares no acceptance checks.
+        This requirements file declares no checks.
       </div>
     )
   }
@@ -52,9 +54,8 @@ export function ChecksPanel() {
   return (
     <div>
       <div style={{ padding: '4px 0 8px', fontSize: '10px', color: '#999', lineHeight: 1.5 }}>
-        Acceptance verdicts decided by the validator over measured operands
-        (reach margins, contact clearances). A blocked check waits for a fact —
-        answer it on the Questions tab and the verdict lands here.
+        Each check is judged on measured values (reach margins, clearances).
+        A blocked check is waiting for an answer — answer it and its result lands here.
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '6px', fontSize: '10px', color: '#c8c8c8' }}>
         <span>
@@ -73,6 +74,7 @@ export function ChecksPanel() {
 }
 
 function CheckCard({ check, tick, flash }) {
+  const callbacks = useUIStore(s => s.callbacks)
   const s = STATUS_STYLE[check.status] ?? STATUS_STYLE.blocked
   // No meter while blocked — the operands were never evaluated (#11).
   const meter = check.status === 'blocked' ? null : checkMeter(check.kind, check.predicate)
@@ -101,6 +103,19 @@ function CheckCard({ check, tick, flash }) {
         {check.status === 'blocked' && check.blockedBy.length > 0 && (
           <div style={{ fontSize: '10px', color: '#d5a23a', marginTop: '3px' }}>
             waiting on {check.blockedBy.join(', ')}
+            {' '}
+            {/* The question it waits on is on the Questions tab — one press,
+                from any state of the panel (ADR-194 D4). */}
+            <button
+              data-answer-blocking={check.ref}
+              onClick={() => callbacks.onOpenRequirementsTab?.(FLOOR_TAB.QUESTIONS)}
+              style={{
+                padding: 0, background: 'transparent', border: 'none', color: COLOR.cautionTone,
+                fontSize: '10px', fontFamily: 'inherit', cursor: 'pointer', textDecoration: 'underline dotted',
+              }}
+            >
+              Answer it on the Questions tab ▸
+            </button>
           </div>
         )}
 

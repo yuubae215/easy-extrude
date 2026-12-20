@@ -2,6 +2,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { TEMPLATE_CATALOG } from '../../context/TemplateCatalog.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
 import { COLOR } from '../../theme/tokens.js'
+import { layoutWords } from '../../view/LayoutPresence.js'
 import { UNEXAMINED_LEGEND } from '../../view/DiscoveryLegend.js'
 
 /**
@@ -167,6 +168,14 @@ export function TemplateGallery() {
                         <span style={{ fontSize: '11px', color: '#aaa', lineHeight: 1.5 }}>
                           {t.description}
                         </span>
+                        {/* What loading it shows in 3D — Simple shows nothing, and a blank
+                            view read as broken until the card said so (ADR-194 D3). */}
+                        {t.source.kind === 'example' && Number.isInteger(previews?.[t.source.file]?.layoutCount) && (
+                          <span data-layout-words={previews[t.source.file].layoutCount}
+                            style={{ fontSize: '10px', color: previews[t.source.file].layoutCount === 0 ? COLOR.cautionTone : COLOR.infoTone }}>
+                            {layoutWords(previews[t.source.file].layoutCount)}
+                          </span>
+                        )}
                         {t.source.kind === 'example' && (
                           <StructurePreview preview={previews?.[t.source.file]} />
                         )}

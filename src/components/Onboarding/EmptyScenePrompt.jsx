@@ -7,6 +7,7 @@ import { hasFinePointer } from '../../view/Viewport.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { APP_PURPOSE } from '../../view/AppPurpose.js'
 import { EMPTY_SCENE_SETTLE_MS, emptyScenePromptVisible, emptySceneMoves } from '../../view/EmptyScenePrompt.js'
+import { NO_LAYOUT_NOTE, noLayoutNoteVisible } from '../../view/LayoutPresence.js'
 
 /**
  * EmptyScenePrompt — with nothing in the scene, the middle of the screen offers
@@ -90,6 +91,36 @@ export function EmptyScenePrompt() {
             Shift+A lists everything you can add.
           </p>
         )}
+      </section>
+    </div>
+  )
+}
+
+/**
+ * NoLayoutNote — the 3D view's sentence when the loaded requirements file has no
+ * layout and the scene holds nothing (ADR-194 D3). Robot Cell — Simple puts
+ * nothing in 3D by design; with the requirements panel open the empty-scene
+ * prompt stands down, so the view was blank with no word, and read as broken
+ * (2026-12-20). Text only — it takes no clicks, so the view around it still orbits.
+ */
+export function NoLayoutNote() {
+  const itemCount      = useUIStore(s => s.outlinerItems.length)
+  const contextActive  = useUIStore(s => s.context.active)
+  const docLayoutCount = useUIStore(s => s.context.docMeta?.layoutCount)
+  if (!contextActive || !noLayoutNoteVisible({ docLayoutCount, itemCount })) return null
+  return (
+    <div style={{
+      position: 'fixed', left: 0, right: 0, top: '22%',
+      display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: Z.overlay,
+    }}>
+      <section data-no-layout-note style={{
+        width: 'min(320px, calc(100vw - 32px))', boxSizing: 'border-box',
+        background: 'rgba(30, 30, 30, 0.82)', border: `1px solid ${COLOR.border}`, borderRadius: 8,
+        padding: '10px 14px', color: COLOR.textPrimary,
+        fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: 12,
+      }}>
+        <strong style={{ fontSize: 13 }}>{NO_LAYOUT_NOTE.headline}</strong>
+        <p style={{ margin: '4px 0 0', lineHeight: 1.5, color: COLOR.textSecondary }}>{NO_LAYOUT_NOTE.detail}</p>
       </section>
     </div>
   )

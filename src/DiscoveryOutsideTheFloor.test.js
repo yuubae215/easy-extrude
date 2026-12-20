@@ -165,6 +165,25 @@ test('集約スライスを書くストア入口が 1 個', () => {
     '  (原則 #4 / #24)。文書を手放したなら unexamined へ*遷移*させること — 0 で埋めない。\n')
 })
 
+// 文書の事実 (要件パネルの中身ではない) を閉じる側が消さないこと。ADR-105 D4 (集約)、
+// ADR-111 (変数) に続く 3 度目が check の判定の一覧だった (ADR-194): 閉じると空になり、
+// 別の書き手の見出しは Not clear のまま — HUD の引き出しが「check が無い」と言った。
+const DOCUMENT_FACTS = ['discovery', 'checksSummary', 'variables', 'variableStandings', 'checks']
+
+test('場を閉じても文書の事実を消さない — contextEnd はそれらを書かない (ADR-194)', () => {
+  const store = stripCommentsFlat(readFileSync(repoPath('src/store/uiStore.js'), 'utf8'))
+  const start = store.indexOf('contextEnd:')
+  assert.ok(start > 0, 'contextEnd が見つからない — 問いが空回りしている')
+  const body = store.slice(start, store.indexOf('})),', start))
+  const written = DOCUMENT_FACTS.filter(k => new RegExp(`\\b${k}\\s*:`).test(body))
+  assert.deepEqual(written, [],
+    `contextEnd が文書の事実を書いている: ${written.join(', ')} — 書き手は文書の縁 (_refreshDocReadModels) ただ 1 つ`)
+  // 判定の一覧の書き手も 1 箇所 (文書の縁)。
+  const ctrl = stripCommentsFlat(readFileSync(repoPath('src/controller/ContextController.js'), 'utf8'))
+  assert.equal((ctrl.match(/contextSetChecks\(/g) ?? []).length, 1, 'contextSetChecks の呼び手が 1 箇所でない')
+  assert.doesNotMatch(ctrl, /\bchecks:\s+this\._ctxService\.projectChecks/, 'contextStart の積荷で check を書く形が戻った')
+})
+
 test('退役した形が復活していない', () => {
   const all = SOURCES.map(s => s.body).join('\n')
   assertDeclarationsExist({

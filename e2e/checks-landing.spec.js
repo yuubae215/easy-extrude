@@ -1,0 +1,86 @@
+import { test, expect } from '@playwright/test'
+
+/**
+ * "Not clear" lands on what did not pass, and a template says what it puts in
+ * 3D — ADR-194 D3 / D4 (yuki's phone run of #514, 2026-12-20).
+ *
+ * The failing checks and their reasons are drawn under the checks HUD; pressing
+ * "Show what did not pass" there or in Properties opens that drawer, and a
+ * blocked check's "Answer it" opens the Questions tab from any panel state. A
+ * requirements-only file says so on its card and in the empty 3D view, and the
+ * panel names the file as its card does.
+ */
+
+async function boot(page) {
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
+}
+
+const store = (page, body) => page.evaluate(async (body) => {
+  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+  return new Function('s', body)(useUIStore.getState())
+}, body)
+
+async function load(page, template) {
+  await store(page, `return s.callbacks.onSelectTemplate('${template}')`)
+  await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
+}
+
+test('"Not clear" opens the failing checks with their reasons, from the HUD and from Properties', async ({ page }) => {
+  await boot(page)
+  await load(page, 'cell_robotics')
+  await expect(page.getByText(/1 failed · 1 blocked/)).toBeVisible()
+
+  // From the HUD.
+  await page.getByRole('button', { name: 'Show what did not pass' }).first().click()
+  await expect(page.getByText('a_fence_clearance', { exact: true })).toBeVisible()
+  await expect(page.getByText(/3 short/)).toBeVisible()
+  // No internal words in the drawer's sentence.
+  await expect(page.getByText(/Acceptance verdicts|operands/)).toHaveCount(0)
+
+  // From Properties, with the drawer closed again.
+  await page.getByText(/1 failed · 1 blocked/).click()
+  await expect(page.getByText('a_fence_clearance', { exact: true })).toHaveCount(0)
+  await page.getByText('Workpiece', { exact: true }).first().click()
+  if (await page.locator('[data-properties-tab]').count()) await page.locator('[data-properties-tab]').click()
+  const inProperties = page.getByRole('button', { name: 'Show what did not pass' })
+  await inProperties.last().click()
+  await expect(page.getByText('a_fence_clearance', { exact: true })).toBeVisible()
+})
+
+test('a blocked check is one press from its question — with the panel closed or on another tab', async ({ page }) => {
+  await boot(page)
+  await load(page, 'cell_robotics')
+  await store(page, 's.callbacks.onContextExit()')
+  await expect.poll(() => store(page, 'return s.context.mode')).toBe(null)
+  // With the panel closed the drawer still lists the verdicts — it used to say
+  // "declares no checks" under "Not clear" (the list was blanked on close).
+  await page.getByRole('button', { name: 'Show what did not pass' }).first().click()
+  await expect(page.getByText('This requirements file declares no checks.')).toHaveCount(0)
+
+  await page.locator('[data-answer-blocking="a_gripper_env"]').click()
+  await expect.poll(() => store(page, 'return [s.context.mode, s.context.inspectorTab]')).toEqual(['negotiate', 'questions'])
+
+  await store(page, "s.actions.contextSetTab('matrix')")
+  await page.locator('[data-answer-blocking="a_gripper_env"]').click()
+  await expect.poll(() => store(page, 'return s.context.inspectorTab')).toBe('questions')
+})
+
+test('each template card says what it puts in 3D, and an empty view says why', async ({ page }) => {
+  await boot(page)
+  await store(page, 's.callbacks.onOpenTemplateGallery()')
+  await expect(page.locator('[data-layout-words="0"]')).toHaveText('No 3D layout — requirements only')
+  await expect(page.locator('[data-layout-words="8"]')).toHaveText('3D: 8 things to show')
+  await page.getByText('Robot Cell — Simple', { exact: true }).click()
+
+  await expect.poll(() => store(page, 'return s.context.docMeta?.layoutCount')).toBe(0)
+  await expect(page.locator('[data-no-layout-note]')).toContainText('Nothing to show in 3D')
+  // The panel names the file as its card did — no ADR numbers.
+  await expect(page.locator('[data-floor-doc-name]')).toHaveText('Robot Cell — Simple')
+
+  // A file with a layout does not get the note.
+  await load(page, 'cell_conflict')
+  await expect.poll(() => store(page, 'return s.context.docMeta?.layoutCount')).toBe(1)
+  await expect(page.locator('[data-no-layout-note]')).toHaveCount(0)
+})

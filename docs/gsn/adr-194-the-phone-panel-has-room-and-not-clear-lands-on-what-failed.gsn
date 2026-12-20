@@ -1,0 +1,156 @@
+GOALS adr194_the_phone_panel_has_room_and_not_clear_lands_on_what_failed
+
+goal ThePhonePanelHasRoomAndNotClearLandsOnWhatFailed
+uuid 0d0ecaed-97ba-4203-9717-2f08257c2b0d
+summary "ADR-194 は p_reach を上げる: スマホの要件パネルに読む余地があり、3D が空でも理由が分かり、Not clear が通らなかった check へ着く"
+state ToBeDeveloped
+labels schema-adr, adr-194, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-194-the-phone-panel-has-room-and-not-clear-lands-on-what-failed.md"
+
+    context NowThePhonePanelShowsOneItem
+    uuid 2c9ec474-92da-44aa-90b7-49e1fad661b0
+    summary "現状: スマホの要件パネルは 1 項目ぶん、タブが見切れ、名前に (ADR-049)。Simple は 3D に何も出ず理由も無い。Not clear は check の出ない Questions に着き、閉じると引き出しが空になった (2026-12-20 の指摘)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 7b6b80ef-a69d-4e4a-90b4-862bcf1dfef1
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 48347f4c-c1e9-4ec3-abf5-b06c0461a8f3
+        summary "結論まで安く速く着く: ツールバーの出方に 1 値、3D の数の関数 1 つ、引き出しを開く頼み 1 つ、タブへ連れて行く動詞 1 つ。新しいパネルは作らない"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 41c5b14f-c4cb-40b5-8909-810b76c53a37
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 62a235b6-2fcb-4aa9-87a0-d2d580e6cb96
+                summary "1 段で、スマホの要件パネルが 280px になり全タブに届き、カードと 3D が 3D の中身を言い、Not clear と待ちの check が答えへ着くと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid cfd45616-3d34-43fe-a446-524baeec7f9c
+                    summary "工数: 見積 1 commit / 実績 2026-12-20 の 1 commit。途中で、要件パネルを閉じると check の一覧が空になり HUD と食い違う欠陥を e2e が見つけた"
+
+                    solution EvidenceStageOne
+                    uuid 40b77047-6658-4c62-a13b-c1ca13b877f1
+                    summary "node --test の全体が緑。e2e phone-panel-room の 2 本と checks-landing の 3 本が緑"
+                    artifacts
+                    - "src/view/ToolbarPresence.test.js"
+                    - "e2e/phone-panel-room.spec.js"
+                    - "e2e/checks-landing.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 018cf0ec-832f-4bca-8f59-f9370fce4ec5
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 01a98d83-eaaa-4fb3-8e60-e066168348a2
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid f24b90d7-322c-48c1-991b-b3b9ed8a8618
+                summary "スマホで要件パネルが開いているあいだ、操作の列は要件パネルに高さを譲る。出口の列は譲らない"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 0ac9a1a2-58e7-439e-b67f-be7d79543fc3
+                    summary "一般形: 文脈に応じた道具の列 (contextual toolbar) — 今の作業で使わない操作は退き、場所を中身に渡す。崩れ: 要件パネルを開いたまま Add を押す道が無くなる"
+
+                    justification D1Rejected
+                    uuid 284b1b91-3a78-44c9-8f47-2414334e076a
+                    summary "却下: 列を消すだけ — 場が下へずれるだけで中身は増えない。要件パネルを高くする — 3D がさらに狭くなる (#492)。出口の列も譲る — Grab から抜けられなくなる (#491)"
+
+                    solution D1Evidence
+                    uuid 119e1822-3c02-4033-83b0-595f39111522
+                    summary "16 通りの出方と出口が譲らないことを ToolbarPresence.test.js が、場が 60px を受け取り上端が動かないことを EdgeOccupancy.test.js が、列が消え戻ることを e2e phone-panel-room が問う"
+                    artifacts
+                    - "src/view/ToolbarPresence.test.js"
+                    - "src/view/EdgeOccupancy.test.js"
+                    - "e2e/phone-panel-room.spec.js"
+
+                goal D2Decision
+                uuid 1c5c042f-377d-48d1-aac0-277f39a8253c
+                summary "要件パネルのタブは横に流れ、スマホでは名前が 1 行。見本の名前はカードの名前と同じで、開発の札を持たない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 1eaa3660-757a-4fd8-abb5-bb225fbee0dd
+                    summary "一般形: 溢れるタブ列は横スクロール (scrollable tabs)。利用者に見せる名前は利用者が選んだ名前と同じ (原則 #33 — 1 語 1 事実)"
+
+                    justification D2Rejected
+                    uuid 28ffa541-4fa7-4a98-9492-2e35d4c9846a
+                    summary "却下: タブを折り返す — 列が 2 段になり余地をさらに食う。名前から札だけ外す — カードと別の名前のまま"
+
+                    solution D2Evidence
+                    uuid 6ba5efaf-d62e-4014-8c54-b0e385ea6764
+                    summary "名前と札を TemplateCatalog.test.js が、Overview に届き名前が 1 行であることを e2e phone-panel-room が問う"
+                    artifacts
+                    - "src/context/TemplateCatalog.test.js"
+                    - "e2e/phone-panel-room.spec.js"
+
+                goal D3Decision
+                uuid bf4ef17f-c318-4750-b471-0a27cf719dc3
+                summary "テンプレートはカードで 3D に出す物の数を言い、レイアウトの無いファイルを読んで 3D が空なら 3D がその理由を言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 13b36573-32cf-4886-b5f0-21a121f4a0e8
+                    summary "一般形: 空の状態の説明 (empty state) — 空なのが正しいときも、なぜ空かを言う (原則 #31 — 0 は状態に見えない)"
+
+                    justification D3Rejected
+                    uuid cf7dc1a6-9177-4f3f-9850-e250a35bd46e
+                    summary "却下: Simple に 3D の物を足す — 要求だけの見本という役が消える。何もしない — 3D が壊れたと読まれた (当事者が検証を止めた)"
+
+                    solution D3Evidence
+                    uuid ed69c4e1-f075-46da-9a75-6d3d8a33a9f4
+                    summary "4 テンプレートの数と語と注記の条件を LayoutPresence.test.js が、カードの語と 3D の注記を e2e checks-landing が問う"
+                    artifacts
+                    - "src/view/LayoutPresence.test.js"
+                    - "e2e/checks-landing.spec.js"
+
+                goal D4Decision
+                uuid ef5339de-2907-427e-9128-751d7bf8ac15
+                summary "Not clear は check の判定を描く唯一の場所 (HUD の引き出し) へ着き、待ちの check は Questions へ着く。判定の一覧は文書の縁でだけ書く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid c1653f19-b725-4475-8de0-f540df9aa5e8
+                    summary "一般形: 深いリンク (deep link) — 押した先に答えがある。派生した事実は 1 つの書き手が文書の縁で書き、画面の開閉では消さない (原則 #4 / ADR-105 D4)"
+
+                    justification D4Rejected
+                    uuid a67b247b-3805-4415-8de9-abea8c0c22a1
+                    summary "却下: 要件パネルに Checks タブを戻す — ADR-106 D3 が退役させた二重の置き場所。Properties に一覧を複製する — 描く場所が 2 つになる"
+
+                    solution D4Evidence
+                    uuid ec182984-f33e-436f-8aa3-0f44ac721b7f
+                    summary "HUD と Properties から通らなかった check と理由へ着くこと、閉じても引き出しが空にならないこと、待ちの check から Questions へ着くことを e2e checks-landing が問う"
+                    artifacts
+                    - "e2e/checks-landing.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 03251387-81f0-4e5d-aab4-104cef3cd5ad
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 08b5dfa2-fb3f-4760-a3e4-42cbfba05178
+            summary "残しと崩れごとに論じる"
+
+                goal PhoneHidesAddWhileThePanelIsOpen
+                uuid 8f5022e4-5910-4a26-8122-f5db3278c6a2
+                summary "スマホでは要件パネルを開いているあいだ Add / Grab の列が出ない。物を足すには要件パネルを閉じる"
+                labels from-D1, owner-decision
+
+                    context PhoneHidesAddWhileThePanelIsOpenAsk
+                    uuid a4ba5527-1c66-49fa-9195-235f55d51f09
+                    summary "当事者の判断待ち: 当事者の指摘に沿ったが、要件パネルを見ながら物を足したい場面があるかを使って確かめる。このままか、列を細くして残すかを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+
+                    solution PhoneHidesAddWhileThePanelIsOpenIsRecorded
+                    uuid ca9933d7-01dc-4190-869a-156a3114aeb6
+                    summary "ADR-194 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-194-the-phone-panel-has-room-and-not-clear-lands-on-what-failed.md"

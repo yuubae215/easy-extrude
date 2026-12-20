@@ -985,6 +985,29 @@ A が起きた日に誰も読み返さない。B は自分がいつ死ぬべき�
 「語 → 確かめる絵」の対応は `CONFIRMATION_BY_FIELD` がスキーマを母集団にして数える
 (`src/view/GraspDeclarationConfirmation.test.js` — 検査 4 の機械版)。
 
+### 34. A Way There Lands on the Answer — 入口は道ではない。「そこへ」のボタンは答えが見える所へ着く
+
+「X へ連れて行く」ボタンが押す先は、**X に関する答えが画面に見えている状態**でなければならない。
+既存の入口 (パネルを開く動詞) を流用すると、2 つの形で行き止まりになる:
+
+1. **既に開いていると何もしない。** 入口は「閉じている → 開く」だけを知っていて、行き先の他の
+   状態 (開いている・別のタブ・別のモード) から着く道を持たない。
+2. **開いても答えが無い所に着く。** 入口が開く既定のタブ・位置に、押した人が探していた答え
+   (その変数の行、通らなかった check とその理由) が無い。
+
+したがって「そこへ」のボタンは、**行き先の各状態から着く専用の動詞**を呼び、その動詞は答えが
+描かれている場所 (行・タブ・引き出し) まで連れて行く。答えを描く場所が 1 つなら、ボタンが何個
+在っても行き先は同じ 1 つ — 答えを各ボタンの近くに複製しない (§1.1)。
+
+観測 (無関係な 2 文脈):
+
+| 文脈 | 流用した入口 | 現れ方 |
+|---|---|---|
+| ADR-193 (変数) | Properties の `Resolve conflicts ▸` が `enterNegotiation()` を呼んだ | 要件パネルが開いていると何もせず、閉じていると Questions に着いて変数の行が画面の外 |
+| ADR-194 (check) | `Not clear` の `Open the requirements panel` が同じ `enterNegotiation()` を呼んだ | 要件パネルには check が 1 つも出ない。通らなかった check と理由は HUD の引き出しにだけ在った |
+
+**このリポジトリでの写像:** 写像の節の #34 を引く。
+
 ## Yellow Cards — Pending Elevation
 
 Single-context violations that do not yet meet the 2+ threshold for a named principle.
@@ -999,7 +1022,6 @@ principle once 2+ contexts exist (remove the row); remove stale rows made imposs
 
 | Candidate Principle | First Context (date · file · what happened) | CODE_CONTRACTS Rule |
 |---------------------|---------------------------------------------|---------------------|
-| An entrance is not a way there — a verb that opens a place returns early when the place is already open, so a button that means "take me to X" needs its own verb that lands from every state | 2026-12-20 · `src/components/NPanel/NPanelVariable.jsx` (Issue #483 / #514) · `Resolve conflicts ▸` reused `enterNegotiation()`; with the requirements panel already open (on Cluster) it did nothing, and from closed it could land on Questions with the row out of view. Fixed by `openVariableInRequirements` (open if needed → Matrix → `selectOnly` → scroll). In the same pass the Properties close button scrolled out of a phone's view after a press far down — a second "the way back is off screen" case, fixed with a sticky header. Promote when a second, unrelated "go to" button reuses an entrance verb. | [A "Take Me There" Verb Lands From Every State of Its Destination](code_contracts/architecture.md#a-take-me-there-verb-lands-from-every-state-of-its-destination-514) |
 | A browser behaviour seen only in the working container is first the container's — vary its environment (locale, fonts, GPU) before changing the product | 2026-12-20 · `src/service/DownloadName.js` (Issue #496, PR #516 review) · The container's Chromium saved a requirements file named with an em dash as `download`; it was taken for a product defect and every name was folded to ASCII, which turned Japanese names into the bare fallback. The cause was the container's C locale: under `C.UTF-8` every non-ASCII name is kept. Fixed by replacing only the signs a file system refuses, and running the e2e browser under a UTF-8 locale. Promote when a second, unrelated fix turns out to answer the container rather than people's machines (a missing font, a software-rendered WebGL limit). | [A File Leaves Through `downloadBlob`, Under a Name the Browser Keeps](code_contracts/architecture.md#a-file-leaves-through-downloadblob-under-a-name-the-browser-keeps-496) |
 | A field that says "someone has acted on it" must not be read as "it is done" — name the completion predicate once and make every done-display read it | 2026-12-18 · `src/components/Context/ContextLayer.jsx` / `Feedback/Celebration.jsx` (Issue #483) · The validator stamps `resolvedBy` when a Decision *references* a conflict. The floor header and the celebration counted `!c.resolvedBy` as open, so proposing a Decision showed "✓ All conflicts resolved" while the Cluster badge (which read the approval gate) still said 2. Fixed by `isSettled` / `settlementCensus` (`context/PersonaProjection.js`) as the only reading | "Done" Is Read Through `isSettled`, Never `resolvedBy` (#483) |
 | A census that counts uses of a name must not count the name's own definition — the definition line matches the call pattern too, so the count never reaches 0 | 2026-12-17 · `src/SearchGeometryOwnership.test.js` · 「逆写像には消費者が居る」 counted lines matching `/decompileLayout\s*\(/`; `export function decompileLayout(source) {` matched, so removing both production callers (`SceneService.js`, `sceneAdoption.js`) left it green. Found by a hand-made mutation pass over the structural tests; the sibling check on `resolveSearchLayout` already excluded its owner file. Fixed by excluding `src/layout/LayoutDecompiler.js`. Promote when a second, unrelated census counts its own definition. | — (the check is the test; the fix was verified by removing every caller and seeing it fail) |
@@ -1074,6 +1096,7 @@ principle once 2+ contexts exist (remove the row); remove stale rows made imposs
 | 30 | Motion Tier — 動きは事実・能力・歓びを担う (delight tier 2026-07-12) | Design | MotionGovernor single owner (ADR-065 Phase 1); CommandStack landing effects (ADR-065 Phase 2); reduced-motion static cue (ADR-064 Phase 4) |
 | 31 | Zero Is a State That Does Not Look Like One (2026-07-25) | Design | State Ledger cardinality column (核 §1.4); GSN support cardinality (`pnpm test:gsn`); absent required declaration rejected not defaulted (ADR-090); animation phase derived from entity identity so 1-of-N is represented, not inferred (ADR-093, `MapVisualMath.test.js`); **count what is NOT declared** — undeclared colour literals ratcheted, selection painters enumerated by kind (ADR-100, `src/theme/tokens.test.js`); **an unevaluated measurement has no field**, so its population is what was REQUESTED, not what came back (ADR-120, `src/view/GraspScoreMath.js` — enumerating the response's keys can never surface the key that is missing) |
 | 33 | Vocabulary Before Mechanism — 言えないことは作れない (2026-09-26) | Design | `/whiteboard` §0 語彙の充足; CONFIRMATION_BY_FIELD census (ADR-152 D6); gripper kind union (ADR-118); grasp spec / strategy vocabulary (ADR-152 D1) |
+| 34 | A Way There Lands on the Answer (2026-12-20) | Design | A "Take Me There" Verb Lands From Every State of Its Destination (ADR-193 / ADR-194) |
 
 ---
 
@@ -1092,6 +1115,7 @@ principle once 2+ contexts exist (remove the row); remove stale rows made imposs
 - #22: `CLICK_SCOPE_RANK` / `chooseClickTarget()` (rank → 奥行き) — 問い所 = `src/ClickTargetOwnership.test.js` (優先順位を決める場所の個数。ADR-140。**宣言されていて一度も具体化されていない原則**は、違反を見逃すのではなく「守られていることになっている」 — 原則の行が無いあいだ、3 つの写しは #22 を名乗りながら距離を一度も見ていなかった)
 - #19: ルール台帳 = `docs/CODE_CONTRACTS.md` (+ `docs/code_contracts/*.md`)、原則集 = `docs/PHILOSOPHY.md`
 - #33: 書く瞬間の問い所 = `/whiteboard` §0「語彙の充足」と「辞書を先に整備する」(語の正規形と言い方を `QUOTIENT_TABLE` に置いてから機構を書く — 当事者 2026-10-24。衝突は辞書の読み込みが throw で問う)。検査 4 (語 → 確かめる絵) の機械版 = `CONFIRMATION_BY_FIELD` (`src/view/GraspDeclarationConfirmation.test.js` — 母集団はスキーマ)。先例 = ADR-152 (面が進入面と接触面を兼ねていた / 把持仕様・把持戦略に名前が無かった / `+x` が物体のどこか見えなかった)
+- #34: 「そこへ」の動詞 = `ContextController.openVariableInRequirements` (変数の行、ADR-193) / `openRequirementsTab` (タブ、ADR-194) / `showFailingChecks` (check の引き出し、ADR-194)。問い所 = `e2e/dead-ends.spec.js` と `e2e/checks-landing.spec.js`
 - #30: motion 削減境界 = `src/theme/motion.js`、transient 所有者 = `MotionGovernor`
 - #32: ADR ヘッダの `Retires:` 欄 (ADR-125 — ADR-125 以降必須、「なし」も宣言)。発火は Status 遷移で `pnpm test:adr` が両方向を問う (Accepted なら在ってはならず、Proposed/Draft なら在らねばならない)。発火事象がまだ ADR として無いときは `docs/DEFERRAL_LEDGER.md` が受け、満期を「その ADR が起票されたとき」にする (DEF-020)。手書きの先例 = `RETIRED_MODE_SHAPES` (ADR-103) / `RETIRED_SELECTION_COLORS` (ADR-100) — 仕組みは在ったが**思い出した人だけが書いていた**
 - #31 (GSN 側): **宣言された未支持ゴールの個数** = `scripts/check-gsn-debt.mjs` (ADR-126)。`pnpm test:gsn` が問うのは*未宣言*のゼロだけで、**宣言済みの未支持は永久に緑**だった — 満期も個数も無く、`report` の集計は走らせていないので印字ですらなかった。数えるときは `support-` prefix ではなく**種を列挙**する (`support-verified` は逆の意味で、prefix 版は 30 を 57 と報告した — prefix は符号を持たない)

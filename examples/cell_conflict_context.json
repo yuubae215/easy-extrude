@@ -1,7 +1,7 @@
 {
   "version": "context/0.2",
   "meta": {
-    "name": "Robot cell, multi-party requirements — conflict & negotiation-cluster scenario (ADR-049)",
+    "name": "Robot Cell — Multi-party Conflict",
     "baseline": null
   },
 

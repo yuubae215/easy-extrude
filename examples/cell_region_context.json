@@ -1,7 +1,7 @@
 {
   "version": "context/0.3",
   "meta": {
-    "name": "Robot cell — region Variable, conflict and acceptance-predicate scenario (ADR-049 Phase 3)",
+    "name": "Robot Cell — Regions",
     "baseline": null
   },
 

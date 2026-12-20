@@ -2488,7 +2488,7 @@ export class AppController {
       isMobile:  isNarrowViewport(),
       // The operation toolbar is read as its presence, not as the width: a touch
       // grab raises it on a wide layout too (Issue #491).
-      toolbar:   toolbarPresence({ narrow: isNarrowViewport(), finePointer: hasFinePointer(), exitRow: s.toolbarExit }),
+      toolbar:   toolbarPresence({ narrow: isNarrowViewport(), finePointer: hasFinePointer(), exitRow: s.toolbarExit, floorOpen: floorIsOpen(s) }),
       floorOpen: floorIsOpen(s),
     })
   }

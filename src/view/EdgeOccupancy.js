@@ -60,7 +60,7 @@
  * 文字列で幅を決め、誰も合計を見ない形には戻さない。
  */
 
-import { TOOLBAR } from './ToolbarPresence.js'
+import { TOOLBAR, isNarrowPresence } from './ToolbarPresence.js'
 
 /** desktop の Outliner サイドバー幅 (常設・不透明・z:90)。 */
 const OUTLINER_WIDTH = 180
@@ -256,22 +256,32 @@ const LIFT_KEY_BY_PRESENCE = Object.freeze({
   [TOOLBAR.NONE]:      null,
   [TOOLBAR.STANDING]:  'standing',
   [TOOLBAR.TRANSIENT]: 'transient',
+  // 譲った列は描かれないので何も持ち上げない — その高さは場が受け取る (floorHeight)。
+  [TOOLBAR.YIELDED]:   null,
 })
 
 /**
  * 下部の場の高さ (px)。場の器自身も、場の上に乗る要素も、同じここを読む。
  *
- * @param {{isMobile: boolean}} viewport
+ * 幅はツールバーの出方から読む (`isNarrowPresence`)。狭いレイアウトでツールバーが
+ * 場に譲ったときは (`TOOLBAR.YIELDED` — ADR-194 D1)、その 60px を場が受け取る —
+ * 列を消すだけでは場は下へずれるだけで、中身の見える量は増えない。
+ *
+ * @param {{toolbar: string}} occupancy  `TOOLBAR` のいずれか (`toolbarPresence` の答え)
  * @returns {number}
  */
-export function floorHeight({ isMobile }) {
-  return isMobile ? FLOOR_HEIGHT.mobile : FLOOR_HEIGHT.desktop
+export function floorHeight({ toolbar }) {
+  if (!(toolbar in LIFT_KEY_BY_PRESENCE)) {
+    throw new Error(`EdgeOccupancy: ツールバーの出方 "${toolbar}" は TOOLBAR のいずれでもない (原則 #31)`)
+  }
+  if (toolbar === TOOLBAR.YIELDED) return FLOOR_HEIGHT.mobile + MOBILE_TOOLBAR_HEIGHT
+  return isNarrowPresence(toolbar) ? FLOOR_HEIGHT.mobile : FLOOR_HEIGHT.desktop
 }
 
 /**
  * 下端に張り付く要素の `bottom` (px) — **下端の占有量を計算する唯一の場所**。
  *
- * レイアウトの幅は `toolbar` から読む: 狭いこと ⇔ `TOOLBAR.STANDING`
+ * レイアウトの幅は `toolbar` から読む: 狭いこと ⇔ `STANDING` か `YIELDED` (`isNarrowPresence`)
  * (`toolbarPresence`)。幅とツールバーを別々の引数にすると、2 つが食い違う呼び手を
  * 表現できてしまう — 広いタッチのツールバーを知らなかったのがまさにその形だった。
  *
@@ -299,7 +309,7 @@ export function bottomEdgeOffset({ toolbar, tier, floorOpen = false }) {
   const key = LIFT_KEY_BY_PRESENCE[toolbar]
   return INFOBAR_HEIGHT
     + (key && lift.toolbar[key] ? MOBILE_TOOLBAR_HEIGHT : 0)
-    + (lift.floor && floorOpen ? floorHeight({ isMobile: toolbar === TOOLBAR.STANDING }) : 0)
+    + (lift.floor && floorOpen ? floorHeight({ toolbar }) : 0)
     + lift.gap
 }
 

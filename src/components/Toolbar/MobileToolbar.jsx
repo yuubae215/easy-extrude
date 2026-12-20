@@ -21,7 +21,10 @@ export function MobileToolbar() {
   const pushToast = useUIStore(s => s.actions.pushToast)
   const presence = useToolbarPresence()
 
-  if (presence === TOOLBAR.NONE) return null
+  // Not drawn while waiting on a wide layout, nor while a narrow layout has
+  // yielded the row's height to the requirements panel (ADR-194 D1) — an exit
+  // row never yields, so a Grab started there can still be confirmed.
+  if (presence === TOOLBAR.NONE || presence === TOOLBAR.YIELDED) return null
 
   return (
     <div data-testid="mobile-toolbar" style={{

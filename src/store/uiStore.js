@@ -254,7 +254,7 @@ export const useUIStore = create((set, get) => ({
     // floor is closed" is legitimate — and after ADR-105 it is the normal case.
     active: false,           // the bottom floor is open (negotiate / author / ghost)
     mode: null,              // 'negotiate' | 'author' | 'ghost' | null (ADR-050 §4.3)
-    docMeta: null,           // { name, version } of the loaded doc
+    docMeta: null,           // { name, version, layoutCount } of the loaded doc (layoutCount — ADR-194 D3)
     decisions: [],           // doc.decisions (for detail lookups)
     actors: [],              // doc.actors (for actorRef form widgets — Phase 4)
     conflicts: [],           // validatorResult.conflicts (R6 output)
@@ -271,6 +271,11 @@ export const useUIStore = create((set, get) => ({
     // `{ ref, tick }` — the tick makes a second request for the same ref land
     // again. Sole writer `ContextController.openVariableInRequirements`.
     variableFocus: null,
+    // A request to open the per-check verdicts under the checks HUD (ADR-194 D4):
+    // `{ tick }`. "Not clear" pressed anywhere lands there — the one place the
+    // failing check and its reason are drawn. Sole writer
+    // `ContextController.showFailingChecks`; the HUD keeps its open/closed itself.
+    checksReveal: null,
     personaFilter: null,     // actorRef | null
     // ── ADR-104: ownership / proposals / agenda ──────────────────────────────
     // `keyring` is SESSION state, not document state: which actors you may write
@@ -697,9 +702,9 @@ export const useUIStore = create((set, get) => ({
     contextSetForm: (form) => set(state => ({
       context: { ...state.context, form },
     })),
-    // Acceptance-check verdicts + baked predicates (ADR-062 Phase 4). Pushed by
-    // ContextController on negotiate enter + every re-projection; ChecksPanel
-    // only reads (transition history stays component-local — ADR-062 §2).
+    // Acceptance-check verdicts + baked predicates (ADR-062 Phase 4). Sole writer
+    // `ContextController._refreshDocReadModels`, on the document edge (ADR-194 D4);
+    // ChecksPanel only reads (transition history stays component-local — ADR-062 §2).
     contextSetChecks: (checks) => set(state => ({
       context: { ...state.context, checks },
     })),
@@ -710,6 +715,9 @@ export const useUIStore = create((set, get) => ({
     // never sees a variable list from one document and standings from another.
     contextSetVars: (variables, variableStandings = null) => set(state => ({
       context: { ...state.context, variables, variableStandings },
+    })),
+    contextRevealChecks: () => set(state => ({
+      context: { ...state.context, checksReveal: { tick: (state.context.checksReveal?.tick ?? 0) + 1 } },
     })),
     contextFocusVariable: (ref) => set(state => ({
       context: { ...state.context, variableFocus: { ref, tick: (state.context.variableFocus?.tick ?? 0) + 1 } },
@@ -826,7 +834,11 @@ export const useUIStore = create((set, get) => ({
       // closing the floor emptied the semantic side, which is the exact shape
       // ADR-105 D4 named: a lifecycle reducer writing a derived fact it does not
       // own. The e2e ("場を閉じたまま意味側から変数を選べる") is what caught it.
-      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], checks: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], criteriaLine: null },
+      //
+      // **`checks` joined it in ADR-194**, the same shape a third time: the checks
+      // HUD reads the verdicts from outside the floor, and blanking them here made
+      // its drawer say "declares no checks" under a headline of "Not clear".
+      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], criteriaLine: null },
     })),
   },
 }))

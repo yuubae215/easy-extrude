@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
@@ -65,6 +65,11 @@ export function SceneChecksHud() {
   // `unexamined` HUD has nothing to show, and offering an empty drawer is the
   // silent no-op #11 forbids.
   const [expanded, setExpanded] = useState(false)
+  // "Show what did not pass", pressed here or in Properties, lands on this
+  // drawer — the one place the failing checks and their reasons are drawn
+  // (ADR-194 D4). The request is a tick; the open/closed stays local (ADR-062 §2).
+  const revealTick = useUIStore(s => s.context.checksReveal?.tick)
+  useEffect(() => { if (revealTick) setExpanded(true) }, [revealTick])
 
   // Throws on an undeclared kind (PHILOSOPHY #31) — the declaration table is the
   // single place that decides what each branch says and where it points.
