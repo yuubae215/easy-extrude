@@ -64,6 +64,8 @@ export const TERM = Object.freeze({
   GUIDED_INTAKE:         'guided-intake',
   SCENE_JSON:            'scene-json',
   SERVER_SCENE:          'server-scene',
+  // ── the editor's own surfaces (#496) ──
+  PROPERTIES_PANEL:      'properties-panel',
   // ── robotics (kept as is, explained) ──
   TCP:                'tcp',
   REACH_ENVELOPE:     'reach-envelope',
@@ -254,6 +256,14 @@ export const GLOSSARY = Object.freeze({
     label:    'scene on the server',
     explain:  'A scene kept on the app\u2019s server \u2014 only in the server version, not in the online demo.',
     retired:  [],
+  },
+  [TERM.PROPERTIES_PANEL]: {
+    internal: 'N panel (NPanel.jsx — the right dock)',
+    label:    'Properties',
+    explain:  'The panel on the right: the name, position and declarations of what you selected. Open it with N or the Properties tab on the right edge.',
+    // The same panel was "Item" (its heading), "N-panel" (tooltips) and "the right
+    // panel" (the Outliner's prose) — four names for one thing (#496).
+    retired:  [/^\s*Item\s*$/, /\bN-panel\b/, /\bthe right panel\b/i],
   },
   [TERM.TCP]: {
     internal: 'TCP',

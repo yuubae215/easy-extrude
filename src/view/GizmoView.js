@@ -19,6 +19,7 @@
  */
 import * as THREE from 'three'
 import { COLOR, Z, rgba } from '../theme/tokens.js'
+import { rightCornerHeight, rightCornerTop } from './EdgeOccupancy.js'
 
 const UP_Y = new THREE.Vector3(0, 1, 0)
 
@@ -31,7 +32,7 @@ const AXES = [
   { label: 'Z', dir: new THREE.Vector3(0, 0, 1), color: COLOR.axisZ, negColor: rgba(COLOR.axisZ, 0.4) },
 ]
 
-const SIZE    = 128
+const SIZE    = rightCornerHeight('gizmo')
 const HALF    = SIZE / 2
 const ARM_LEN = 44
 const DOT_R   = 9
@@ -57,7 +58,7 @@ export class GizmoView {
     this._canvas.setAttribute('aria-label', 'World orientation gizmo: click an axis to snap the camera')
     Object.assign(this._canvas.style, {
       position:     'fixed',
-      top:          '46px',
+      top:          `${rightCornerTop('gizmo')}px`,
       right:        '16px',
       borderRadius: '50%',
       background:   'rgba(24, 24, 40, 0.55)',

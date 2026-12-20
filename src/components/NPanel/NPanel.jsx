@@ -8,11 +8,17 @@ import { EntityChecks }  from './EntityChecks.jsx'
 import { EntityRelations } from './EntityRelations.jsx'
 import { GraspSearchPanel } from '../Grasp/GraspSearchPanel.jsx'
 import { ParametricAssetPanel } from '../Context/ParametricAssetPanel.jsx'
-import { BOTTOM_TIER, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
+import { BOTTOM_TIER, bottomEdgeOffset, rightCornerTop, rightCornerHeight } from '../../view/EdgeOccupancy.js'
 import { floorIsOpen } from '../../view/FloorTabs.js'
 import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { drawerMotion } from '../../view/ChromeMath.js'
+import { glossary, TERM } from '../../view/Glossary.js'
+import { TermHint } from '../Chrome/TermHint.jsx'
+import { propertiesTabSubject } from '../../view/PropertiesTab.js'
+import { hasFinePointer } from '../../view/Viewport.js'
+import { COLOR, Z } from '../../theme/tokens.js'
+
 
 /**
  * NPanel — the right dock: what you selected, and what you can do to it.
@@ -50,6 +56,11 @@ export function NPanel() {
   const floorOpen      = useUIStore(floorIsOpen)
   const isMobile       = useIsNarrowViewport()
   const reduced        = useReducedMotion()
+  const callbacks      = useUIStore(s => s.callbacks)
+  const selection      = useUIStore(s => s.selection)
+  const outlinerItems  = useUIStore(s => s.outlinerItems)
+  const relations      = useUIStore(s => s.context.graspRelations?.list)
+  const term           = glossary(TERM.PROPERTIES_PANEL)
 
   const toolbar = useToolbarPresence()
   const bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen })
@@ -95,10 +106,32 @@ export function NPanel() {
         />
       )}
 
+      {/* Closed, the panel keeps a tab on the right edge (#496): the panel is
+          discoverable without the N key, and the tab names what it would show,
+          so a selection visibly waits there — without the panel covering the
+          right 200px of the 3D view on every click. Desktop only: the narrow
+          layout has the header's Properties button, and a tab would take width
+          the small screen does not have (#492). Rendered HERE, as the panel's
+          own closed state, so the right edge keeps one resident (ADR-106 D2). */}
+      {!isMobile && !nPanelVisible && (
+        <PropertiesTab
+          label={term.label}
+          explain={term.explain}
+          subject={propertiesTabSubject({ selection, outlinerItems, relations: relations ?? [] })}
+          onOpen={() => callbacks.onNPanelToggle?.()}
+        />
+      )}
+
       <div style={panelStyle}>
-        {/* Tab header — static "Item" label matching UIView */}
+        {/* The panel's one name (#496 — it was "Item" here, "N-panel" in
+            tooltips and "the right panel" in the Outliner's prose). The close
+            button is the way out that is not a key (原則 #14 — every input gets
+            an exit); N still toggles. */}
         <div style={{
-          padding: '6px 10px',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          padding: '4px 4px 4px 10px',
           background: '#3a3a3a',
           borderBottom: '1px solid #1a1a1a',
           fontSize: '12px',
@@ -106,7 +139,20 @@ export function NPanel() {
           color: '#e8e8e8',
           letterSpacing: '0.05em',
         }}>
-          Item
+          <span data-properties-heading style={{ flex: 1 }}>{term.label}<TermHint term={TERM.PROPERTIES_PANEL} /></span>
+          <button
+            type="button"
+            data-properties-close
+            aria-label={`Close ${term.label}`}
+            title={`Close ${term.label}${hasFinePointer() ? ' (N)' : ''}`}
+            onClick={() => callbacks.onNPanelToggle?.()}
+            style={{
+              background: 'none', border: 'none', color: COLOR.textSecondary,
+              cursor: 'pointer', fontSize: '14px', lineHeight: 1, padding: '2px 6px',
+            }}
+          >
+            ▸
+          </button>
         </div>
 
         {/* Content — swapped based on entity type */}
@@ -157,6 +203,57 @@ export function NPanel() {
         {assetViewer && <ParametricAssetPanel />}
       </div>
     </>
+  )
+}
+
+/**
+ * The closed panel's tab. A button, so it is reachable by Tab and announced as
+ * collapsed (`aria-expanded`).
+ */
+function PropertiesTab({ label, explain, subject, onOpen }) {
+  return (
+    <button
+      type="button"
+      data-properties-tab
+      aria-expanded="false"
+      title={`${explain}${hasFinePointer() ? ' (N)' : ''}`}
+      onClick={onOpen}
+      style={{
+        position:     'fixed',
+        // Under the gizmo and the PERSP toggle — the stack is EdgeOccupancy's.
+        top:          `${rightCornerTop('properties-tab')}px`,
+        minHeight:    `${rightCornerHeight('properties-tab')}px`,
+        boxSizing:    'border-box',
+        right:        '0',
+        zIndex:       Z.edgePanel,
+        maxWidth:     '180px',
+        display:      'flex',
+        flexDirection: 'column',
+        alignItems:   'flex-start',
+        gap:          '1px',
+        padding:      '5px 8px 5px 10px',
+        background:   COLOR.surfaceRaised,
+        border:       `1px solid ${COLOR.border}`,
+        borderRight:  'none',
+        borderRadius: '6px 0 0 6px',
+        color:        COLOR.textPrimary,
+        fontFamily:   'sans-serif',
+        fontSize:     '12px',
+        cursor:       'pointer',
+        textAlign:    'left',
+        pointerEvents: 'auto',
+      }}
+    >
+      <span style={{ fontWeight: 'bold' }}>◂ {label}</span>
+      {subject && (
+        <span
+          data-properties-tab-subject
+          style={{ color: COLOR.textSecondary, fontSize: '11px', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+        >
+          {subject}
+        </span>
+      )}
+    </button>
   )
 }
 

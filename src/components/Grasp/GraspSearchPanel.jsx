@@ -370,7 +370,7 @@ export function GraspSearchPanel() {
         <div style={{ fontSize: '10px', color: '#889', marginBottom: '5px' }}>
           robot placement follows its <code style={{ color: '#9ad' }}>base</code> /{' '}
           <code style={{ color: '#9ad' }}>tcp</code> frames
-          <span style={{ color: '#667' }}> — move / aim them in the viewport (G / R) or the N-panel</span>
+          <span style={{ color: '#667' }}> — move / aim them in the viewport (G / R) or in Properties</span>
           {/* 据付姿勢の仮定を**述べる** (ADR-129 D2)。`jointLimits` の不在を「無限」と
               読ませなかったのと同じ判断だが (ADR-127 D4)、違いは*仮定を消せない*こと —
               向き無しでは解けないので core/ は恒等で解くしかなく、だから言うしかない。

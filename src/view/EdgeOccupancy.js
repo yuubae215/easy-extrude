@@ -350,3 +350,42 @@ export function leftCornerBottom({ occupant, toolbar, floorOpen = false, heights
   return bottom
 }
 
+
+/**
+ * 右上の角の積み上げ (#496) — 上から gizmo → 投影の切り替え (PERSP) → 閉じた
+ * Properties のタブ。それぞれの高さはここが正本で、3 つの住人は自分の `top` を
+ * `rightCornerTop()` から読む。以前は gizmo の 46 + 128 を PERSP が自分のコメントの
+ * 中で写していた — 写しは片方だけ動く (§1.1)。
+ */
+export const RIGHT_CORNER_STACK = Object.freeze([
+  { occupant: 'gizmo',          height: 128 },
+  { occupant: 'projection',     height: 20 },
+  { occupant: 'properties-tab', height: 40 },
+])
+
+/** gizmo の上端 (ヘッダー 40px + 6px)。 */
+const RIGHT_CORNER_TOP = 46
+/** 積み上げの住人どうしの隙間。 */
+const RIGHT_CORNER_GAP = 8
+
+/**
+ * 右上の角の住人の高さ (px)。未宣言の住人では throw する (原則 #31)。
+ * @param {string} occupant  `RIGHT_CORNER_STACK` の occupant
+ * @returns {number}
+ */
+export function rightCornerHeight(occupant) {
+  const row = RIGHT_CORNER_STACK.find(r => r.occupant === occupant)
+  if (!row) throw new Error(`EdgeOccupancy: 未宣言の右上の住人 "${occupant}" — RIGHT_CORNER_STACK に足すこと (原則 #26 / #31)`)
+  return row.height
+}
+
+/**
+ * 右上の角の住人の `top` (px) — 上に積まれた住人の高さと隙間の和。
+ * @param {string} occupant  `RIGHT_CORNER_STACK` の occupant
+ * @returns {number}
+ */
+export function rightCornerTop(occupant) {
+  const at = RIGHT_CORNER_STACK.findIndex(r => r.occupant === occupant)
+  if (at === -1) throw new Error(`EdgeOccupancy: 未宣言の右上の住人 "${occupant}" — RIGHT_CORNER_STACK に足すこと (原則 #26 / #31)`)
+  return RIGHT_CORNER_STACK.slice(0, at).reduce((top, r) => top + r.height + RIGHT_CORNER_GAP, RIGHT_CORNER_TOP)
+}
