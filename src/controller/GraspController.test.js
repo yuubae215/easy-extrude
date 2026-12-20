@@ -16,6 +16,7 @@ import { basisFromZ, flangeTargetInBaseFrame } from '../robotics/graspPoseGauge.
 import { forwardKinematics as urForwardKinematics } from '../robotics/urKinematics.js'
 import { renderableEndEffectorFrame } from '../view/GraspGhostMath.js'
 import { GraspController } from './GraspController.js'
+import { analysisAvailability } from '../view/GraspPhaseMath.js'
 import {
   TOOL_LENGTH_M, DEFAULT_TOOL_MOUNT, TOOL_MOUNT_UNDECLARED_REASON, TOOL_MOUNT_NOT_AXIAL_REASON,
 } from '../domain/robotTool.js'
@@ -537,6 +538,26 @@ test('空のシーン + 開いている要件ファイル → 探索しない。
   await gc.runGraspSearch({})
   assert.equal(grasp().status, 'no-layout')
   assert.equal(rec.sent, null, '文書の物でリクエストを組まない')
+})
+
+test('シーンが空になると、画面の探索の結果は終わる — 空のシーンを解析しない (ADR-189 D6)', () => {
+  const { gc, ctrl, store, grasp } = setup({ sceneDsl: LAYOUT })
+  store.getState().actions.contextSetGrasp({ status: 'results', layout: { version: 'layout/1.0', entities: 2 }, request: { graspSearch: {} }, candidates: [] })
+  gc.refreshGraspTargets()
+  assert.equal(grasp().status, 'results', '物が在る間は結果を残す (対照)')
+
+  ctrl._service.decompileToLayoutDsl = () => ({ dsl: { version: 'layout/1.0', entities: [] }, warnings: [], refOf: new Map() })
+  gc.refreshGraspTargets()
+  assert.equal(grasp().status, 'no-layout', '消えた物についての結果を画面に残さない')
+  assert.equal(analysisAvailability({ stubLane: false, bffConnected: true, grasp: grasp(), analysisState: null }).enabled, false,
+    '解析は結果の request を再検査する — 結果が終われば解析も出さない')
+})
+
+test('文書の幾何 (シーンが無い lane) では、探索の結果を終わらせない', () => {
+  const { gc, store, grasp } = setup({})
+  store.getState().actions.contextSetGrasp({ status: 'results', layout: { version: 'layout/1.0', entities: 2 }, request: { graspSearch: {} }, candidates: [] })
+  gc.refreshGraspTargets()
+  assert.equal(grasp().status, 'results')
 })
 
 test('読めない物だけのシーン → 「空」とは言わず、読めない物があると言う', () => {

@@ -1290,3 +1290,11 @@ A function that takes the live scene must tell **"no scene"** (`null` — the sc
 **Bug history (2026-12, PR #512 review):** `resolveSearchLayout` treated both as "not renderable" and fell to the loaded document as the geometry. With the scene emptied and a requirements file open, the grasp search solved on the document's bodies — bodies that were not on the screen (the opposite of ADR-132 D1) — and "Nothing to search — the scene is empty" never showed. The fallback row predates ADR-189, when an empty browser scene could not happen.
 
 **Asked at:** `src/domain/searchGeometry.test.js` and `src/controller/GraspController.test.js` (the ADR-189 cases) — reverting the split fails 4 tests.
+
+## A Result Lives as Long as Its Subject (ADR-189 D6)
+
+State derived from scene objects — a search's results, its ghost, its replay — ends when the objects it was about leave. Clear it on the event that removes them (`refreshGraspTargets`, run on every add / remove burst), not where it is next read: the readers are many, the event is one (原則 #32).
+
+**Bug history (2026-12, ADR-189's open branch):** after a grasp search, deleting every object left the results on the panel, and the interference analysis — which re-checks the results' own request — answered "Interference analysis ready" for an empty scene. `_endSearchOnEmptyScene` now returns the search to `no-layout` when the scene empties.
+
+**Asked at:** `src/controller/GraspController.test.js` ("シーンが空になると…") and, for every no-argument entrance on an emptied scene, `e2e/empty-scene-sweep.spec.js` (the population is the registered callbacks, not a list).
