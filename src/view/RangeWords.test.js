@@ -19,6 +19,10 @@ test('gapWords: 衝突の隙間 [hi, lo] を「離れている距離」で', () 
   assert.equal(gapWords([600, 800], 'mm'), '200 mm apart (600–800 mm)')
   assert.equal(gapWords([600, 600], 'mm'), 'touch at 600 mm but do not overlap', '半開区間は接しても重ならない')
   assert.equal(gapWords({ x: [500, 650] }), 'x: 150 mm apart (500–650 mm)')
+  // A negative or non-finite gap is not "touching" — it throws (PR #515 review).
+  assert.throws(() => gapWords([800, 600], 'mm'), /hi ≤ lo/)
+  assert.throws(() => gapWords([600, NaN], 'mm'), /hi ≤ lo/)
+  assert.throws(() => gapWords({ x: [null, 600] }), /hi ≤ lo/)
 })
 
 test('negotiabilityWord: スキーマのすべての値に画面の語がある — 未宣言は throw (原則 #31)', () => {

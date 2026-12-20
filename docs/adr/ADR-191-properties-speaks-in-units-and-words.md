@@ -29,11 +29,14 @@
 - **D1 — 数字は 3 桁まで・末尾の 0 を落とし、単位は見出しに 1 度。** `src/view/PanelNumbers.js` の
   `panelNumber()` が `250` / `12.5` / `1.235` と書き、`-0` を出さない。位置・大きさの見出しは
   `Location (World, mm)` / `Size (W × D × H, mm)`、回転は `°`。見出しは大文字で描かれるので、単位は
-  大文字にしない (`MM` はメガメートルに読める)。大きさの箱の下に変え方を一言添える:
-  「To change the size: Edit mode (Tab), pick a face, then Extrude (E).」
+  大文字にしない (`MM` はメガメートルに読める)。大きさの箱の下に変え方を一言添える — 端末の入力の
+  言葉で (原則 #13): マウスなら「To change the size: Edit mode (Tab), pick a face, then Extrude (E).」、
+  タッチなら「To change the size: tap Edit, then Face, then drag a face.」(タッチでは面を叩くと押し出しが
+  始まる)。出し分けは `hasFinePointer()` で、文は `PanelNumbers.js` の `SIZE_CHANGE_NOTE` 1 表。
 - **D2 — 区間と隙間は言葉にする、正本は 1 つ。** `src/view/RangeWords.js` が、半開区間 `[600, 1200)` を
   `600–1200 mm (1200 excluded)`、片側が開いていれば `600 mm or more` / `under 50 kg`、衝突の隙間
-  `[hi, lo]` を `200 mm apart (600–800 mm)` (接していれば `touch at 600 mm but do not overlap`) と書く。
+  `[hi, lo]` を `200 mm apart (600–800 mm)` (ちょうど 0 なら `touch at 600 mm but do not overlap`) と書く。
+  負や有限でない隙間は「重ならない」と言わずに throw する (重なりか壊れた値 — 原則 #11)。
   単位は変数が宣言したもの。領域 (region) の軸は世界の軸なので、宣言が無ければ mm。
   5 つの `fmtGap` の写しを消してここから読む。`src/components/**` に半開区間の括弧の template を
   書くと `RangeWords.test.js` が落とす (書く瞬間に問う場所 — #19 Q3)。
@@ -62,8 +65,8 @@
 
 goal ごとの支えの正本は論証木 `docs/gsn/adr-191-properties-speaks-in-units-and-words.gsn` (事業木では p_reach の `ByRemovingDeadEndsBeforeTheVerdict` に吊る)。
 
-- `src/view/PanelNumbers.test.js` — 3 桁まで・末尾の 0 を落とす・`-0` を出さない。
-- `src/view/RangeWords.test.js` — 区間・片側が開いた区間・領域・隙間・接する場合の言葉、スキーマの全ての
+- `src/view/PanelNumbers.test.js` — 3 桁まで・末尾の 0 を落とす・`-0` を出さない。タッチの文にキーの名前が無い。
+- `src/view/RangeWords.test.js` — 区間・片側が開いた区間・領域・隙間・接する場合の言葉、負や有限でない隙間で throw、スキーマの全ての
   negotiability に語があり未宣言で throw、`src/components/**` に半開区間の template が無い。
 - `src/GlossaryCensus.test.js` — `(must)` / `(should)` が画面の文字列に無い。
 - `e2e/properties-numbers.spec.js` — Cube の位置が `50`、見出しの単位が大文字にならず、大きさの変え方が

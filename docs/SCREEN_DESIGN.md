@@ -138,7 +138,7 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   decimals with trailing zeros dropped (`panelNumber()` in `src/view/PanelNumbers.js`);
   the unit is stated once in the heading — `Location (World, mm)`, `Rotation (Local · RPY, °)`
   — and is not uppercased with it. The size boxes are read-only and say how to change
-  the size (Edit mode → face → Extrude). A variable's ranges, firmness and conflict gap
+  the size in the device's words (keys with a mouse, Edit → Face → drag on touch — `SIZE_CHANGE_NOTE`). A variable's ranges, firmness and conflict gap
   are words from `src/view/RangeWords.js`: `200–350 mm (350 excluded) · flexible`,
   `No overlap: 30 mm apart (350–380 mm)`; firmness is `firm` / `flexible` on screen
   (glossary `TERM.FIRM` / `TERM.FLEXIBLE`) while the file keeps `must` / `should`.

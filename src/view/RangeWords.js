@@ -32,7 +32,13 @@ function intervalWords([lo, hi], unit) {
 /** A conflict gap `[hi, lo]` in words: "200 mm apart (600–800 mm)". */
 function gapPairWords([hi, lo], unit) {
   const apart = lo - hi
-  if (!(apart > 0)) return `touch at ${withUnit(panelNumber(hi), unit)} but do not overlap`
+  // Only an exact 0 is "touching"; a negative or non-finite gap would be an
+  // overlap or broken upstream data, and saying "do not overlap" would state the
+  // opposite (原則 #11 / PR #515 review) — so it throws instead of reading.
+  if (!Number.isFinite(hi) || !Number.isFinite(lo) || apart < 0) {
+    throw new Error(`RangeWords: a conflict gap must be [hi, lo] with hi ≤ lo — got [${hi}, ${lo}]`)
+  }
+  if (apart === 0) return `touch at ${withUnit(panelNumber(hi), unit)} but do not overlap`
   return `${withUnit(panelNumber(apart), unit)} apart (${withUnit(`${panelNumber(hi)}–${panelNumber(lo)}`, unit)})`
 }
 

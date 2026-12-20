@@ -6,10 +6,8 @@ import { WorkDeclarations, FlowNodeDeclarations } from './declarations/WorkDecla
 import { IFC_CLASSES, IFC_GROUPS, getIFCClassEntry, ifcQuickPicks } from '../../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP, getPlaceTypesByGeometry } from '../../domain/PlaceTypeRegistry.js'
 import { Section, NumRow, EditRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
-import { WORLD_LENGTH_UNIT } from '../../view/PanelNumbers.js'
-
-/** Why the size boxes do not take typing, and the way that does change it (#496). */
-const SIZE_READONLY_NOTE = 'To change the size: Edit mode (Tab), pick a face, then Extrude (E).'
+import { WORLD_LENGTH_UNIT, sizeChangeNote } from '../../view/PanelNumbers.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { pickerPlacement } from '../../view/PickerPlacement.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { DIMENSION_WORDS } from '../../domain/hollowBody.js'
@@ -65,7 +63,7 @@ export function NPanelGeneric({ data }) {
             {/* Size is read-only here; say how to change it instead of a grey box
                 that just refuses (#496). */}
             <div data-size-readonly-note style={{ color: '#888', fontSize: '10px', marginTop: '4px', lineHeight: 1.4 }}>
-              {SIZE_READONLY_NOTE}
+              {sizeChangeNote(hasFinePointer())}
             </div>
           </Section>
           {innerSize && (

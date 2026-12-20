@@ -23,3 +23,18 @@ export function panelNumber(value) {
   const rounded = Number(value.toFixed(3))
   return Object.is(rounded, -0) ? '0' : String(rounded)
 }
+
+/**
+ * How the read-only size boxes say the size is changed — in the words of the
+ * input the device has (原則 #13 / PR #515 review). A fine pointer has the Tab
+ * and E keys; on touch, Edit and Face are toolbar buttons and a tapped face
+ * starts the extrude by itself (AppController's face-tap auto-start), so the
+ * drag is the whole gesture.
+ */
+export const SIZE_CHANGE_NOTE = Object.freeze({
+  fine:   'To change the size: Edit mode (Tab), pick a face, then Extrude (E).',
+  coarse: 'To change the size: tap Edit, then Face, then drag a face.',
+})
+
+/** @param {boolean} finePointer  `hasFinePointer()` */
+export const sizeChangeNote = (finePointer) => SIZE_CHANGE_NOTE[finePointer ? 'fine' : 'coarse']
