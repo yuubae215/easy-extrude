@@ -69,3 +69,49 @@ export function mixShares(mix) {
   if (total === 0) return null
   return Object.fromEntries(CRITERIA_CATEGORIES.map((c, i) => [c, Math.round((vals[i] / total) * 100)]))
 }
+
+/**
+ * How far (in the radar's own units) a press must travel before it pulls an
+ * axis (PR #521 review): a tap or the start of a scroll must not overwrite a
+ * ratio. A pull is a drag; a tap sets a value only on an axis (`axisUnderPress`).
+ */
+export const PULL_SLOP = 3
+
+/** Around the centre no direction is meant — a press there names no axis. */
+const DEAD_ZONE = 0.15
+/** How near the axis line a tap must land (the radar's units ≈ px at 180 wide). */
+const TAP_REACH = 10
+
+/**
+ * The axis whose direction is nearest the point — for a drag, where a finger
+ * lands anywhere, not on a 6 px dot. Null in the dead zone at the centre.
+ * @param {{x: number, y: number}} point
+ * @param {{cx: number, cy: number, r: number}} box
+ * @returns {string|null}
+ */
+export function axisToward({ x, y }, { cx, cy, r }) {
+  if (Math.hypot(x - cx, y - cy) < r * DEAD_ZONE) return null
+  let best = null, top = -Infinity
+  for (const [c, [dx, dy]] of Object.entries(DIR)) {
+    const cos = ((x - cx) * dx + (y - cy) * dy) / Math.hypot(x - cx, y - cy)
+    if (cos > top) { top = cos; best = c }
+  }
+  return best
+}
+
+/**
+ * The axis a tap (a press that did not move) lands on: within `TAP_REACH` of the
+ * axis line, between the dead zone and just past the tip. Elsewhere — the empty
+ * corners, the labels, the centre — a tap sets nothing.
+ * @param {{x: number, y: number}} point
+ * @param {{cx: number, cy: number, r: number}} box
+ * @returns {string|null}
+ */
+export function axisUnderPress({ x, y }, { cx, cy, r }) {
+  for (const [c, [dx, dy]] of Object.entries(DIR)) {
+    const along = (x - cx) * dx + (y - cy) * dy
+    const across = Math.abs((x - cx) * dy - (y - cy) * dx)
+    if (across <= TAP_REACH && along >= r * DEAD_ZONE && along <= r + TAP_REACH) return c
+  }
+  return null
+}

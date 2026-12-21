@@ -31,6 +31,8 @@ Step 2 (比率 D/Q/C/S) と Step 3 (全要素の期待値と重み) — 比べ�
   指・マウスで軸の近くを押して引くと、その軸の値が押した点の軸への射影になる (`MixRadarMath.valueAt`)。
   各軸の脇に「値 · 占める割合 %」を出す (割合は導出 `mixShares`、空欄があるか合計 0 なら出さない)。
   合計を 100 に保つ自動の書き換えはしない — 書く値は今までどおり 4 つの比率で、割合は絵。
+  押しただけでは何も書かない (PR #521 のレビュー): 引くのは主ボタンで `PULL_SLOP` 動かしてから。動かさない
+  タップは軸の線の上 (`axisUnderPress`) だけが値を置き、中心・隅・ラベル・右ボタンは何も変えない。
 - **D2 — 期待値と重みは、項目ごとのスライダーで置く。範囲は 1 枚の表から。** `CriteriaScale.EXPECTATION_SCALE`
   (タクト 1〜60 s、位置精度 0〜2 mm、… 停止距離 0〜400 mm) と `WEIGHT_SLIDER` (0〜10、1 刻み)。図
   (`CriteriaFigureMath`) も同じ表を読む。表に無い要素は throw (原則 #31)。箱に打った値がスライダーの外なら、
@@ -61,7 +63,8 @@ Step 2 (比率 D/Q/C/S) と Step 3 (全要素の期待値と重み) — 比べ�
 goal ごとの支えの正本は論証木 `docs/gsn/adr-196-criteria-are-set-by-feel-and-say-they-are-provisional.gsn` (事業木では p_reach の
 `AnUnknownSizeIsDecidedByLooking` に、ADR-195 の木と並べて吊る)。
 
-- `src/view/MixRadarMath.test.js` — 頂点の位置、軸への射影と端での止まり、割合 (空欄・合計 0 は出さない)。
+- `src/view/MixRadarMath.test.js` — 頂点の位置、軸への射影と端での止まり、割合 (空欄・合計 0 は出さない)、
+  引く向きの軸と、タップが軸の線の上だけで効くこと。
 - `src/view/CriteriaScale.test.js` — 表が要素の目録と一致、重みが 0〜10、スライダー外の値の止まり方。
 - `src/view/LineStance.test.js` — 3 状態の写しと、宣言の無い状態で throw。
 - `src/view/LayoutPresence.test.js` — 引き出しが開いている間は空の 3D の言葉を出さない、渡し忘れは throw。

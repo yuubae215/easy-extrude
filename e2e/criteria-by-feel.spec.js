@@ -57,6 +57,25 @@ test('pulling an axis fills only that axis, the others stay; Save makes it a pro
   await expect(page.getByText(/still blank: D, Q, C, S/)).toHaveCount(0)
 })
 
+test('a tap off the axes, at the centre or with the right button changes nothing; a tap on an axis sets it (PR #521 review)', async ({ page }) => {
+  await openHearing(page)
+  await page.getByTestId('mix-archetypes').getByRole('button', { name: 'Never stop the line' }).click()
+  const before = { D: '40', Q: '25', C: '15', S: '20' }
+  const box = await page.getByTestId('mix-radar').boundingBox()
+  const s = box.width / 180
+  const at = (x, y) => [box.x + x * s, box.y + y * s]
+  const unchanged = async () => { for (const [c, v] of Object.entries(before)) await expect(page.getByLabel(`ratio ${c}`)).toHaveValue(v) }
+
+  await page.mouse.click(...at(90, 90))                         // the centre
+  await page.mouse.click(...at(130, 50))                        // the empty corner between D and Q
+  await page.mouse.click(...at(90 - 62 * 0.9, 90), { button: 'right' })   // on S, but the right button
+  await unchanged()
+
+  await page.mouse.click(...at(90, 90 - 62 * 0.5))              // on the D line, half way
+  await expect(page.getByLabel('ratio D')).toHaveValue('50')
+  await expect(page.getByLabel('ratio Q')).toHaveValue('25')
+})
+
 test('an expectation and a weight are set on their sliders, and the box and the picture follow', async ({ page }) => {
   await openHearing(page)
   await page.getByTestId('mix-archetypes').getByRole('button', { name: 'Never stop the line' }).click()
