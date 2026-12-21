@@ -3,7 +3,7 @@ GOALS adr185_a_move_that_approaches_a_side_face_is_laid_flat_on_it
 goal AMoveThatApproachesASideFaceIsLaidFlatOnIt
 uuid 242a95bd-5af8-4551-86f6-7597802b8cf1
 summary "ADR-185 は p_operate を上げる: 手で横の面に近づけた箱はその面に接し、提案の先頭がスナップの横の接触になる。数値や欄の位置は入れたとおり"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-185, term-p-operate, change-manipulation
 artifacts
 - "docs/adr/ADR-185-a-move-that-approaches-a-side-face-is-laid-flat-on-it.md"
@@ -54,11 +54,11 @@ artifacts
                 goal D1Decision
                 uuid 43674135-9ba6-4016-ba04-c459360e6acd
                 summary "手の移動だけが寄せる。外すのは Alt とスマホの Snap の枠で、S (スタック補助と床下の宣言) とは分ける"
-                labels decision-D1
+                labels decision-D1, not-homomorphic
 
                     context D1Form
                     uuid 12230b64-0ef6-4a85-8f09-156dd809ebf1
-                    summary "一般形: 入力の出どころによる補助の適用 (直接操作には補助、記号入力には補助なし)"
+                    summary "一般形: 入力の出どころによる補助の適用 (直接操作には補助、記号入力には補助なし)。崩れ: 届く範囲を通るたびに寄るので、少しだけ離して置くには Alt (スマホは Snap の枠) が要る"
 
                     justification D1Rejected
                     uuid 7bf4adca-0a83-4155-af34-ffd865f73443
@@ -176,12 +176,12 @@ artifacts
 
                 goal NearPlacementNeedsFree
                 uuid 05587827-9fd9-4a18-b102-4ffe36650806
-                summary "横に少しだけ離して置きたいときは、届く範囲を通るたびに寄るので Alt を押す (スマホは Snap の枠) 必要がある (当事者 2026-12-13・14)"
-                labels owner-decision
+                summary "少しだけ離して置くには Alt (スマホは Snap の枠) で外す手間を受け入れる (PR #494 のレビュー、当事者 2026-12-14)"
+                labels from-D1, accepted-break
 
-                    context NearPlacementNeedsFreeAskAgain
+                    assumption NearPlacementNeedsFreeReopensWhen
                     uuid 7e91ae1e-7e6c-4a84-9ec0-56c082237860
-                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    summary "開き直す条件: 少し離して置く操作が多く外すのが手間だと分かったら、届く範囲 (12px・50mm) か外し方を決め直す"
 
                     solution NearPlacementNeedsFreeIsRecorded
                     uuid 06a8a841-d11b-485d-97a5-f1809867c765

@@ -3,7 +3,7 @@ GOALS adr188_a_new_word_is_shown_once_with_a_figure
 goal ANewWordIsShownOnceWithAFigure
 uuid 68a2a3ec-247a-41d8-add3-5c84750e42d9
 summary "ADR-188 は p_reach を上げる: Context ▾ の機能を初めて開いた人が、語の指す実物を照らした画面と 1 行で一度だけ見て、見直しは ⓘ で引ける"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-188, term-p-reach, change-first-view
 artifacts
 - "docs/adr/ADR-188-a-new-word-is-shown-once-with-a-figure.md"
@@ -92,11 +92,11 @@ artifacts
                 goal D3Decision
                 uuid f86a177c-11a3-466c-a3f4-5753b6da8003
                 summary "見たことは localStorage の語の集合に覚え、壊れた値は空として読み、書けなければこのタブの間だけ覚える"
-                labels decision-D3
+                labels decision-D3, not-homomorphic
 
                     context D3Form
                     uuid 41f385dd-861e-4835-83c2-71affcb892bc
-                    summary "一般形: 端末ローカルな既読の集合 (寛容な読み・正規化した書き)"
+                    summary "一般形: 端末ローカルな既読の集合 (寛容な読み・正規化した書き)。崩れ: 見たことは端末・ブラウザごとで、別の端末ではもう一度出る"
 
                     justification D3Rejected
                     uuid 14c30c9e-a437-463e-a756-442063dcc447
@@ -198,12 +198,12 @@ artifacts
 
                 goal SeenIsPerDevice
                 uuid 35a7b636-57ec-46b0-a474-5fa2f90cbcf2
-                summary "見たことは端末・ブラウザごとで、別の端末ではもう一度出る。説明は 3 語だけで、範囲が画面外なら照らす物が無い"
-                labels owner-decision
+                summary "見たことは端末・ブラウザごとに覚え、別の端末ではもう一度出ることを受け入れる"
+                labels from-D3, accepted-break
 
-                    context SeenIsPerDeviceAskAgain
+                    assumption SeenIsPerDeviceReopensWhen
                     uuid 9426773f-51b4-47b9-aa42-2823711298f1
-                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    summary "開き直す条件: 端末を替えるたびに同じ説明が出て邪魔だと分かったら、見たことをアカウントかファイルに持たせるかを決め直す"
 
                     solution SeenIsPerDeviceIsRecorded
                     uuid 0028e413-b4b4-40ba-91c2-b800c5b32a55

@@ -97,11 +97,11 @@ artifacts
                 goal D3Decision
                 uuid 9c439bfb-f261-47ff-922e-02f37de4326f
                 summary "相手は Solid のまま。点には面が無いので台座は相手にならない"
-                labels decision-D3
+                labels decision-D3, not-homomorphic
 
                     context D3Form
                     uuid caf835fc-64c4-4d93-a6bf-dec4dc6161f4
-                    summary "一般形: 二項関係の非対称な定義域"
+                    summary "一般形: 二項関係の非対称な定義域。崩れ: 台座は大きさの無い 1 点で、主張の相手になれない"
 
                     justification D3Rejected
                     uuid fd48c9b0-c51e-47ff-91ff-6726f84e268a
@@ -195,12 +195,12 @@ artifacts
 
                 goal ARobotBaseHasNoSize
                 uuid c8b6300d-a407-4e8b-b867-b9507af98811
-                summary "台座の大きさは言わず 1 点として読み、台座は相手になれないことを受け入れる (S3 の俯瞰 Q1・Q3、当事者 2026-12-13)"
-                labels owner-decision
+                summary "台座は大きさを言わず 1 点として読み、相手になれないことを受け入れる (S3 の俯瞰、当事者 2026-12-13)"
+                labels from-D3, accepted-break
 
-                    context ARobotBaseHasNoSizeAskAgain
+                    assumption ARobotBaseHasNoSizeReopensWhen
                     uuid 924dbad7-ce98-4364-bd8e-9a277231e623
-                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    summary "開き直す条件: 台座の横や上に物を置く主張を書きたい場面が出たら、台座の形を宣言させるかを決め直す"
 
                     solution ARobotBaseHasNoSizeIsRecorded
                     uuid 7892649a-18b6-4787-950e-42837ae0ca09

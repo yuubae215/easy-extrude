@@ -3,7 +3,7 @@ GOALS adr194_the_phone_panel_has_room_and_not_clear_lands_on_what_failed
 goal ThePhonePanelHasRoomAndNotClearLandsOnWhatFailed
 uuid 0d0ecaed-97ba-4203-9717-2f08257c2b0d
 summary "ADR-194 は p_reach を上げる: スマホの要件パネルに読む余地があり、3D が空でも理由が分かり、Not clear が通らなかった check へ着く"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-194, term-p-reach, change-first-view
 artifacts
 - "docs/adr/ADR-194-the-phone-panel-has-room-and-not-clear-lands-on-what-failed.md"
@@ -142,12 +142,12 @@ artifacts
 
                 goal PhoneHidesAddWhileThePanelIsOpen
                 uuid 8f5022e4-5910-4a26-8122-f5db3278c6a2
-                summary "スマホでは要件パネルを開いているあいだ Add / Grab の列が出ない。物を足すには要件パネルを閉じる"
-                labels from-D1, owner-decision
+                summary "スマホでは要件パネルを開いているあいだ Add の列を出さないことを受け入れる (当事者の指摘に沿った)"
+                labels from-D1, accepted-break
 
-                    context PhoneHidesAddWhileThePanelIsOpenAsk
+                    assumption PhoneHidesAddWhileThePanelIsOpenReopensWhen
                     uuid a4ba5527-1c66-49fa-9195-235f55d51f09
-                    summary "当事者の判断待ち: 当事者の指摘に沿ったが、要件パネルを見ながら物を足したい場面があるかを使って確かめる。このままか、列を細くして残すかを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    summary "開き直す条件: 要件パネルを見ながら物を足したい場面があると分かったら、列を細くして残すかを決め直す"
 
                     solution PhoneHidesAddWhileThePanelIsOpenIsRecorded
                     uuid ca9933d7-01dc-4190-869a-156a3114aeb6

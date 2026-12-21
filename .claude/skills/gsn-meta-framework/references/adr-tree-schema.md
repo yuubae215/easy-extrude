@@ -88,6 +88,10 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
 - **context** は前提となる事実と範囲だけ。当事者の発言は ADR 本文に置く。
 - **assumption** は反証されうる仮説と、反証の形。
 - **`owner-decision`** ラベル: 当事者の判断を待っている goal。`gsn_tool.py review` が冒頭に集める。
+  **俯瞰 (`/whiteboard` の「決めてほしいこと」) や PR のレビューで当事者が答えた折り合いには使わない** —
+  答えが受け入れなら最初から `accepted-break`、戻すなら `def-NNN` で書く。「使ってみないと分からない」も
+  判断待ちにせず、`accepted-break` の開き直す条件に「使って〜と分かったら」と書く。`owner-decision` は、
+  当事者にまだ一度も問うていない判断だけに残す (一覧に決定済みの項目が混ざると、一覧が読まれなくなる)。
   子の assumption か context に `満期=DATE:YYYY-MM-DD` (もう一度知らせる日) を書く (無ければ lint のエラー — ADR-187 D3)。
 - **`owner-trial`** ラベル: 当事者の実利用を待っている goal (ADR-187 D3)。子の assumption か context に
   何を試すかと `満期=DATE:YYYY-MM-DD` を書く (無ければ lint のエラー)。個数は G10 の ratchet。満期を過ぎても

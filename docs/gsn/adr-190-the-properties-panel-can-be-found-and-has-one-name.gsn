@@ -3,7 +3,7 @@ GOALS adr190_the_properties_panel_can_be_found_and_has_one_name
 goal ThePropertiesPanelCanBeFound
 uuid e2c10378-a855-49c7-af75-610487aa78ec
 summary "ADR-190 は p_reach を上げる: Properties が N キーなしで見つかり、名前は 1 つで、選んだものが閉じた側で待つ"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-190, term-p-reach, change-first-view
 artifacts
 - "docs/adr/ADR-190-the-properties-panel-can-be-found-and-has-one-name.md"
@@ -73,11 +73,11 @@ artifacts
                 goal D2Decision
                 uuid 3cba5c07-c28f-4605-bbbc-76f6d96d227c
                 summary "閉じている間、右端のタブが残り、選んだものを名指す。選んでも自動では開かない。狭い画面では出さない"
-                labels decision-D2
+                labels decision-D2, not-homomorphic
 
                     context D2Form
                     uuid 70bc3929-c1d2-4666-8c85-bf4725bdb129
-                    summary "一般形: 畳んだパネルは縁のつまみとして残る (drawer handle)。選択の種ごとの名指しは宣言表で、未宣言の種で throw (原則 #31)"
+                    summary "一般形: 畳んだパネルは縁のつまみとして残る (drawer handle)。選択の種ごとの名指しは宣言表で、未宣言の種で throw (原則 #31)。崩れ: タブは 3D の右端の上に重なる (幅 90〜180px・高さ 40px)"
 
                     justification D2Rejected
                     uuid 492c43cf-c6cb-4151-a59f-3327bddd1e5f
@@ -142,12 +142,12 @@ artifacts
 
                 goal TheTabMayGetInTheWay
                 uuid 3bbef2b2-9a7c-4f40-8372-eabbadd3b66e
-                summary "タブは 3D の右端の上に重なる (幅 90〜180px・高さ 40px)。右端で物を掴む操作の邪魔になるかは使ってみないと分からない"
-                labels owner-decision
+                summary "タブが 3D の右端の上に重なることを受け入れる (当事者が開かずにつまみで示す形を選んだ)"
+                labels from-D2, accepted-break
 
-                    context TheTabMayGetInTheWayAsk
+                    assumption TheTabMayGetInTheWayReopensWhen
                     uuid 98de03ff-9205-41fa-a144-1c1a26e1a29b
-                    summary "当事者の判断待ち: 右端の近くで物を掴む・回すときにタブが邪魔にならないかを使って確かめ、受け入れた崩れ (反証の形を書く) か残し (登録簿に行を足し、位置か大きさを変える) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    summary "開き直す条件: 右端の近くで物を掴む・回すときにタブに当たると分かったら、タブの位置か大きさを変える"
 
                     solution TheTabMayGetInTheWayIsRecorded
                     uuid da5a730d-9b81-4b1a-bd84-a927982e6b82

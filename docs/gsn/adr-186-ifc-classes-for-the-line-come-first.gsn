@@ -3,7 +3,7 @@ GOALS adr186_ifc_classes_for_the_line_come_first
 goal IfcClassesForTheLineComeFirst
 uuid 0370bd29-1d88-4bda-a33f-06d270ab52f7
 summary "ADR-186 は p_operate を上げる: 柵・センサー・制御盤のようなラインのクラスが 1 タップで付き、ピッカーはラインの機器から開く。建築の部材は必要なときだけ開く"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-186, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"
@@ -131,11 +131,11 @@ artifacts
                 goal D5Decision
                 uuid 582f1e01-9edc-4ec2-9b01-1c5072672fba
                 summary "最近使ったものは表示状態で、シーンにも契約にも載せない"
-                labels decision-D5
+                labels decision-D5, not-homomorphic
 
                     context D5Form
                     uuid e60a6f5d-7387-4ff4-841f-788bb3af5c6a
-                    summary "一般形: 表示状態と文書の事実の分離 (原則 #29)"
+                    summary "一般形: 表示状態と文書の事実の分離 (原則 #29)。崩れ: 最近使ったものは表示状態なので、タブを閉じると消える"
 
                     justification D5Rejected
                     uuid 09467db5-2fec-459b-ba68-dd2c9ce850b5
@@ -158,12 +158,12 @@ artifacts
 
                 goal RecentIsLostOnReload
                 uuid 789e57f3-c84e-4bfc-ae68-c0b18cc05590
-                summary "最近使ったものはタブを閉じると消え、PredefinedType (FENCE など) は持たない"
-                labels owner-decision
+                summary "最近使ったクラスはタブを閉じると消えることを受け入れる"
+                labels from-D5, accepted-break
 
-                    context RecentIsLostOnReloadAskAgain
+                    assumption RecentIsLostOnReloadReopensWhen
                     uuid b65d7d72-9d09-4408-8c40-b1d64986a392
-                    summary "当事者の判断待ち: 残し (登録簿に行を足して満期で戻す) か受け入れた崩れ (反証の形を書く) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    summary "開き直す条件: 開き直すたびに同じクラスを探していると分かったら、端末ごとの保存先を選ぶ別の決定を起こす"
 
                     solution RecentIsLostOnReloadIsRecorded
                     uuid 4f3a6f71-f04e-4105-a21f-0d726dd1e775
