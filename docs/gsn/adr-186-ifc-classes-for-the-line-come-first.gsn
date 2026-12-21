@@ -3,7 +3,7 @@ GOALS adr186_ifc_classes_for_the_line_come_first
 goal IfcClassesForTheLineComeFirst
 uuid 0370bd29-1d88-4bda-a33f-06d270ab52f7
 summary "ADR-186 は p_operate を上げる: 柵・センサー・制御盤のようなラインのクラスが 1 タップで付き、ピッカーはラインの機器から開く。建築の部材は必要なときだけ開く"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-186, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"
@@ -130,12 +130,12 @@ artifacts
 
                 goal D5Decision
                 uuid 582f1e01-9edc-4ec2-9b01-1c5072672fba
-                summary "最近使ったものは表示状態で、シーンにも契約にも載せない"
+                summary "最近使ったものは表示状態で、この端末に残し、シーンにも契約にも載せない"
                 labels decision-D5, not-homomorphic
 
                     context D5Form
                     uuid e60a6f5d-7387-4ff4-841f-788bb3af5c6a
-                    summary "一般形: 表示状態と文書の事実の分離 (原則 #29)。崩れ: 最近使ったものは表示状態なので、タブを閉じると消える"
+                    summary "一般形: 表示状態と文書の事実の分離 (原則 #29)、端末ローカルな設定 (寛容な読み)。崩れ: 端末・ブラウザごとで、別の端末では空から始まる"
 
                     justification D5Rejected
                     uuid 09467db5-2fec-459b-ba68-dd2c9ce850b5
@@ -143,9 +143,11 @@ artifacts
 
                     solution D5Evidence
                     uuid 7dfdfbc3-e64e-4c8f-82eb-035140d87425
-                    summary "STATE_LEDGER の「最近使った IFC クラス」行が書き手と基数 0..6 を宣言する"
+                    summary "STATE_LEDGER の行が書き手と基数 0..6 を宣言し、寛容な読みを単体テストが、再読み込みで残ることを e2e が問う"
                     artifacts
                     - "docs/STATE_LEDGER.md"
+                    - "src/domain/IFCClassRegistry.test.js"
+                    - "e2e/npanel-picker.spec.js"
 
         goal TheTradeoffsAreNamed
         uuid 28814f9d-cd0f-431b-8fcf-072a617c58ab
@@ -156,13 +158,17 @@ artifacts
             uuid 1e09cfdb-8a25-4135-9ff3-2c8a2637038c
             summary "残しと崩れごとに論じる"
 
-                goal RecentIsLostOnReload
+                goal RecentIsPerDevice
                 uuid 789e57f3-c84e-4bfc-ae68-c0b18cc05590
-                summary "最近使ったクラスはタブを閉じると消える。当事者は残したい (当事者 2026-12-21) — 端末に残す形は未決"
-                labels from-D5, def-096
+                summary "最近使ったクラスは端末・ブラウザごとに残り、別の端末では空から始まることを受け入れる (当事者 2026-12-21)"
+                labels from-D5, accepted-break
 
-                    solution RecentIsLostOnReloadIsRecorded
+                    assumption RecentIsPerDeviceReopensWhen
+                    uuid 8c730553-7721-4206-8f5d-984ff9780da8
+                    summary "開き直す条件: 端末を替えるたびに同じクラスを探していると分かったら、並びをアカウントに持たせるかを決め直す"
+
+                    solution RecentIsPerDeviceIsRecorded
                     uuid 4f3a6f71-f04e-4105-a21f-0d726dd1e775
-                    summary "DEFERRAL_LEDGER の DEF-096 (満期は最近使ったクラスを端末の localStorage に書くようになったとき)"
+                    summary "ADR-186 D5 の改訂と「正直な限界」が受け入れた側を書く"
                     artifacts
-                    - "docs/DEFERRAL_LEDGER.md"
+                    - "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"

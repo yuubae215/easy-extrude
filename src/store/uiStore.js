@@ -1,4 +1,4 @@
-import { rememberIfcClass } from '../domain/IFCClassRegistry.js'
+import { IFC_RECENT_KEY, parseIfcRecent, rememberIfcClass, serializeIfcRecent } from '../domain/IFCClassRegistry.js'
 import { create } from 'zustand'
 import { FLOOR_TAB, floorTabOrThrow } from '../view/FloorTabs.js'
 import { docIntakeTabOrThrow } from '../view/DocIntake.js'
@@ -6,6 +6,11 @@ import { NAVIGATOR_SIDE, navigatorSideOrThrow } from '../view/NavigatorSides.js'
 import { claimStage, releaseStage } from '../view/ScreenClaim.js'
 
 let _toastId = 0
+
+/** The recently used IFC classes kept on this device (ADR-186 D5); [] if none or denied. */
+function readIfcRecent() {
+  try { return parseIfcRecent(localStorage.getItem(IFC_RECENT_KEY)) } catch { return [] }
+}
 
 /**
  * An arm's reach envelope before anyone declared it (ADR-164 D1 / ADR-120):
@@ -30,11 +35,11 @@ export const useUIStore = create((set, get) => ({
   /** 今の列が操作の出口か (Confirm / Cancel / Done) — `toolbarPresence` が読む (Issue #491) */
   toolbarExit: false,
   // IFC classes this person used, most recent first (ADR-186). Feeds the
-  // one-tap chips under the IFC field. Presentation only — not saved with the
-  // scene and not on any wire (原則 #29); a reload starts from the everyday set.
-  // 申し送り (DEF-096): the owner wants the list to survive a reload (PR #522).
-  // Keeping it on this device (localStorage) is a decision of its own.
-  ifcRecent: [],
+  // one-tap chips under the IFC field. A display SETTING kept on this device
+  // (localStorage `ee_ifc_recent`, ADR-186 D5 revised) — not saved with the
+  // scene and not on any wire (原則 #29). Read once here; written only by
+  // `noteIfcClassUsed`. Storage denied → kept for this tab only.
+  ifcRecent: readIfcRecent(),
 
   // ── Status line ────────────────────────────────────────────────────────────
   statusParts: [],
@@ -457,7 +462,11 @@ export const useUIStore = create((set, get) => ({
 
   actions: {
     setToolbar: (buttons, { exit = false } = {}) => set({ toolbar: buttons, toolbarExit: exit }),
-    noteIfcClassUsed: (cls) => set(st => ({ ifcRecent: rememberIfcClass(st.ifcRecent, cls) })),
+    noteIfcClassUsed: (cls) => set(st => {
+      const ifcRecent = rememberIfcClass(st.ifcRecent, cls)
+      try { localStorage.setItem(IFC_RECENT_KEY, serializeIfcRecent(ifcRecent)) } catch { /* session only */ }
+      return { ifcRecent }
+    }),
 
     setStatus: (text) => set({ statusParts: text ? [{ text }] : [] }),
     setStatusRich: (parts) => set({ statusParts: parts }),

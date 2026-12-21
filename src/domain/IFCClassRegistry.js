@@ -176,8 +176,44 @@ export function ifcQuickPicks({ current, name = null, recent = [], max = 4 }) {
   return out
 }
 
+/** How many recently used classes are kept (ADR-186 D5). */
+export const IFC_RECENT_MAX = 6
+
+/**
+ * localStorage key for the recently used classes — a display SETTING kept on
+ * this device (ADR-186 D5, revised 2026-12-21), like `ee_terms_seen` (ADR-188).
+ * Not in the scene and not on any wire (原則 #29).
+ */
+export const IFC_RECENT_KEY = 'ee_ifc_recent'
+
 /** Most-recent-first list after using `cls` (pure — the caller stores it). */
-export function rememberIfcClass(recent, cls, max = 6) {
+export function rememberIfcClass(recent, cls, max = IFC_RECENT_MAX) {
   if (!cls) return recent
   return [cls, ...recent.filter(r => r !== cls)].slice(0, max)
+}
+
+/**
+ * Read the stored list tolerantly: a missing or broken value is an empty list;
+ * names that are not (or are no longer) IFC classes, repeats and anything past
+ * the limit are dropped, so a stale value never reaches the chips.
+ * @param {string|null} raw  localStorage value
+ * @returns {string[]} most recent first
+ */
+export function parseIfcRecent(raw) {
+  if (!raw) return []
+  let list
+  try { list = JSON.parse(raw) } catch { return [] }
+  if (!Array.isArray(list)) return []
+  const out = []
+  for (const cls of list) {
+    if (typeof cls !== 'string' || !IFC_CLASS_MAP.has(cls) || out.includes(cls)) continue
+    out.push(cls)
+    if (out.length >= IFC_RECENT_MAX) break
+  }
+  return out
+}
+
+/** @param {string[]} recent most recent first @returns {string} */
+export function serializeIfcRecent(recent) {
+  return JSON.stringify(recent)
 }

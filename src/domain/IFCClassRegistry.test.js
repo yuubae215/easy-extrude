@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   IFC_CLASSES, IFC_GROUPS, IFC_NAME_WORDS, IFC_EVERYDAY,
   getIFCClassEntry, getIFCClassesByGroup, ifcClassFromName, ifcQuickPicks, rememberIfcClass,
+  IFC_RECENT_KEY, IFC_RECENT_MAX, parseIfcRecent, serializeIfcRecent,
 } from './IFCClassRegistry.js'
 
 test('every IFC class appears once, with its own badge colour', () => {
@@ -73,4 +74,25 @@ test('remembering a class moves it to the front, once, within the cap', () => {
   assert.deepEqual(rememberIfcClass(['a', 'b', 'c'], 'b'), ['b', 'a', 'c'])
   assert.deepEqual(rememberIfcClass(['a'], null), ['a'])
   assert.equal(rememberIfcClass(['1', '2', '3', '4', '5', '6'], '7').length, 6)
+})
+
+test('the recently used classes survive a reload on this device (ADR-186 D5, DEF-096)', () => {
+  assert.equal(IFC_RECENT_KEY, 'ee_ifc_recent')
+  const recent = ['IfcSensor', 'IfcRailing']
+  assert.deepEqual(parseIfcRecent(serializeIfcRecent(recent)), recent, 'round trip keeps the order')
+  // Remembering then reading back is the same list.
+  const after = rememberIfcClass(recent, 'IfcElectricDistributionBoard')
+  assert.deepEqual(parseIfcRecent(serializeIfcRecent(after)), after)
+})
+
+test('a stored list is read tolerantly — nothing stale or broken reaches the chips', () => {
+  for (const raw of [null, '', 'not json', '{"a":1}', '"IfcSensor"', '42', 'null']) {
+    assert.deepEqual(parseIfcRecent(raw), [], `raw=${raw}`)
+  }
+  // Unknown names (a class removed from the registry), non-strings and repeats are dropped.
+  assert.deepEqual(parseIfcRecent(JSON.stringify(['IfcNotAClass', 7, 'IfcSensor', 'IfcSensor', 'IfcRailing'])),
+    ['IfcSensor', 'IfcRailing'])
+  // Never more than the cap, keeping the most recent.
+  const many = IFC_CLASSES.slice(0, IFC_RECENT_MAX + 3).map(e => e.name)
+  assert.deepEqual(parseIfcRecent(JSON.stringify(many)), many.slice(0, IFC_RECENT_MAX))
 })
