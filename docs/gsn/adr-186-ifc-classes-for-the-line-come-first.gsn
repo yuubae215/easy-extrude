@@ -3,7 +3,7 @@ GOALS adr186_ifc_classes_for_the_line_come_first
 goal IfcClassesForTheLineComeFirst
 uuid 0370bd29-1d88-4bda-a33f-06d270ab52f7
 summary "ADR-186 は p_operate を上げる: 柵・センサー・制御盤のようなラインのクラスが 1 タップで付き、ピッカーはラインの機器から開く。建築の部材は必要なときだけ開く"
-state Approved
+state ToBeDeveloped
 labels schema-adr, adr-186, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"
@@ -158,15 +158,11 @@ artifacts
 
                 goal RecentIsLostOnReload
                 uuid 789e57f3-c84e-4bfc-ae68-c0b18cc05590
-                summary "最近使ったクラスはタブを閉じると消えることを受け入れる"
-                labels from-D5, accepted-break
-
-                    assumption RecentIsLostOnReloadReopensWhen
-                    uuid b65d7d72-9d09-4408-8c40-b1d64986a392
-                    summary "開き直す条件: 開き直すたびに同じクラスを探していると分かったら、端末ごとの保存先を選ぶ別の決定を起こす"
+                summary "最近使ったクラスはタブを閉じると消える。当事者は残したい (当事者 2026-12-21) — 端末に残す形は未決"
+                labels from-D5, def-096
 
                     solution RecentIsLostOnReloadIsRecorded
                     uuid 4f3a6f71-f04e-4105-a21f-0d726dd1e775
-                    summary "ADR-186 の「正直な限界」が受け入れた側を書く"
+                    summary "DEFERRAL_LEDGER の DEF-096 (満期は最近使ったクラスを端末の localStorage に書くようになったとき)"
                     artifacts
-                    - "docs/adr/ADR-186-ifc-classes-for-the-line-come-first.md"
+                    - "docs/DEFERRAL_LEDGER.md"

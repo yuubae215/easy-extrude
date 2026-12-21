@@ -141,7 +141,7 @@ artifacts
 
                 goal DesktopDoesNotOpenOnMatrixSelect
                 uuid 036ebae5-c40c-4167-806d-b0152b12d2c8
-                summary "デスクトップでは Matrix で選んでも開かず、右端のタブが名指す (ADR-190 で当事者が選んだ形に揃えた)"
+                summary "デスクトップでは Matrix で選んでも開かず、右端のタブが名指す (ADR-190 の形に揃えた。当事者 2026-12-21)"
                 labels from-D4, accepted-break
 
                     assumption DesktopDoesNotOpenOnMatrixSelectReopensWhen

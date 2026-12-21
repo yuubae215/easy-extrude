@@ -35,11 +35,12 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
     goal  速さのために捨てた一般性と、後で戻す費用 — 状態はちょうど 1 つ:
           def-NNN         残し        登録簿に行があり (ticket = この ADR)、満期で戻す     開
           owner-decision  判断待ち    残しにするか受け入れるかを当事者が決めていない       開
+          owner-trial     実利用待ち  当事者が使ってみないと決まらない (満期つき)          開
           accepted-break  受け入れた崩れ  戻さない。反証の形を書いた assumption を持つ    閉
           (崩れから来た goal は from-Dn も持つ)
 ```
 
-**木が閉じる = 残しも判断待ちも 0 個。** 決着した残しは木から消える (経緯は git と ADR 本文が持つ)。
+**木が閉じる = 残しも判断待ちも実利用待ちも 0 個。** 決着した残しは木から消える (経緯は git と ADR 本文が持つ)。
 状態機械は `docs/STATE_TRANSITIONS.md` §ADR の木の折り合い、決定の正本は ADR-177。
 
 ## 規則 (lint が落とすもの)
@@ -63,8 +64,8 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
    ticket がこの ADR のもの。登録簿から行を消した (決着した) ら、同じ commit で goal を消すか、崩れが残るなら
    `accepted-break` に移す。ADR 本文の「残し」節は起票時の記録で、照合には使わない (本文は動かないので、
    それを源にすると木が閉じない — ADR-177 D3)。
-9. **折り合いの状態はちょうど 1 つ**: `def-NNN` / `owner-decision` / `accepted-break`。`accepted-break` は
-    `from-Dn` と、何が反証すれば開け直すかを書いた `assumption` を持つ。
+9. **折り合いの状態はちょうど 1 つ**: `def-NNN` / `owner-decision` / `owner-trial` / `accepted-break`。`accepted-break` は
+    `from-Dn` と、何が反証すれば開け直すかを書いた `assumption` を持つ。折り合いの `owner-trial` は `from-Dn` を持つ。
 10. goal の summary は 100 字以内の 1 文 1 主張。
 11. **最上位の state は書かずに導く** (ADR-187 D1)。ADR の Status と未決の枝 (`def-NNN` / `owner-decision` /
    `owner-trial` / `support-*` の goal) の個数から: Proposed/Draft → `UnderReview`、Accepted で未決 0 →
@@ -89,9 +90,11 @@ G0  ADR-n は〈利益の式の項〉を動かす: 〈何が変わるか〉     
 - **assumption** は反証されうる仮説と、反証の形。
 - **`owner-decision`** ラベル: 当事者の判断を待っている goal。`gsn_tool.py review` が冒頭に集める。
   **俯瞰 (`/whiteboard` の「決めてほしいこと」) や PR のレビューで当事者が答えた折り合いには使わない** —
-  答えが受け入れなら最初から `accepted-break`、戻すなら `def-NNN` で書く。「使ってみないと分からない」も
-  判断待ちにせず、`accepted-break` の開き直す条件に「使って〜と分かったら」と書く。`owner-decision` は、
-  当事者にまだ一度も問うていない判断だけに残す (一覧に決定済みの項目が混ざると、一覧が読まれなくなる)。
+  答えが受け入れなら最初から `accepted-break`、戻すなら `def-NNN` で書く。「使ってみないと分からない」は
+  判断待ちにせず `owner-trial` (満期つき) で書く — `accepted-break` には満期が無く一覧にも出ないので、確かめる
+  はずの項目が知らされずに閉じる。答えた場所 (俯瞰・PR のコメント・当事者の日付) を summary に書けないものは
+  `owner-decision` に残す。`owner-decision` は、当事者がまだ答えていない判断だけに使う (一覧に決定済みの
+  項目が混ざると、一覧が読まれなくなる — ADR-187 D3)。
   子の assumption か context に `満期=DATE:YYYY-MM-DD` (もう一度知らせる日) を書く (無ければ lint のエラー — ADR-187 D3)。
 - **`owner-trial`** ラベル: 当事者の実利用を待っている goal (ADR-187 D3)。子の assumption か context に
   何を試すかと `満期=DATE:YYYY-MM-DD` を書く (無ければ lint のエラー)。個数は G10 の ratchet。満期を過ぎても

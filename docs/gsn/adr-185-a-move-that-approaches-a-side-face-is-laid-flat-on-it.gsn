@@ -176,7 +176,7 @@ artifacts
 
                 goal NearPlacementNeedsFree
                 uuid 05587827-9fd9-4a18-b102-4ffe36650806
-                summary "少しだけ離して置くには Alt (スマホは Snap の枠) で外す手間を受け入れる (PR #494 のレビュー、当事者 2026-12-14)"
+                summary "少しだけ離して置くには Alt (スマホは Snap の枠) で外す手間を受け入れる (当事者 2026-12-21)"
                 labels from-D1, accepted-break
 
                     assumption NearPlacementNeedsFreeReopensWhen

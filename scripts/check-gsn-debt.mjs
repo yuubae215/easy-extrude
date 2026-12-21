@@ -878,7 +878,9 @@ if (outsideCi.length > 0) {
 
 // 2026-12-17: ADR-187 — 事業木で実利用を待っていた 3 goal (環境の再現・LINK NETWORK の読みやすさ・
 // 載っている物が壊れない) に owner-trial と満期を付けた。
-const OWNER_TRIAL_BASELINE = 3
+// 2026-12-21: PR #522 — ADR-190 (タブが邪魔か) と ADR-194 (パネルを見ながら足すか) の折り合いを、使って確かめる
+// 実利用待ちにした (accepted-break には満期も一覧も無い)。
+const OWNER_TRIAL_BASELINE = 5
 const trials = []
 for (const tree of trees) {
   for (const n of readGsn(join(GSN_DIR, tree))) {

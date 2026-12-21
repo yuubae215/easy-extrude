@@ -399,11 +399,12 @@ PILLARS = ("pillar-probe", "pillar-general", "pillar-tradeoff")
 GOAL_SUMMARY_MAX = 100
 DECISION_RE = re.compile(r"^\s*(?:[-*]\s*\*\*|#{2,4}\s*)D(\d+)\b")
 LEDGER = "docs/DEFERRAL_LEDGER.md"
-# A trade-off goal is in exactly one of three states (ADR-177 D3):
+# A trade-off goal is in exactly one of four states (ADR-177 D3, ADR-187 D3):
 #   def-NNN         open — the ledger has the row, ticketed to this ADR
 #   accepted-break  closed — the generality stays given up; an assumption says what reopens it
-#   owner-decision  waiting — the owner has not chosen between the two above
-TRADEOFF_STATES = ("def-", "accepted-break", "owner-decision")
+#   owner-decision  waiting — the owner has not answered which of the two above
+#   owner-trial     waiting — only the owner's real use can tell; a dated child says what to try
+TRADEOFF_STATES = ("def-", "accepted-break", "owner-decision", "owner-trial")
 ESTIMATE_RE = re.compile(r"見積\s*(?!記録なし)\S")
 
 
@@ -598,7 +599,7 @@ def check_schema(m, root):
         if len(states) != 1 or len(defs) > 1 or len(froms) > 1:
             m.errors.append(
                 f"{gw}: a trade-off goal is in exactly one state — def-NNN (open), "
-                "accepted-break (closed) or owner-decision (waiting)"
+                "accepted-break (closed), owner-decision or owner-trial (waiting)"
             )
             continue
         if "accepted-break" in g.labels:
@@ -606,6 +607,8 @@ def check_schema(m, root):
                 m.errors.append(f"{gw}: accepted-break names the break it accepts (from-Dn)")
             if not any(c.ntype == "assumption" for c in g.children):
                 m.errors.append(f"{gw}: accepted-break needs an assumption saying what would reopen it")
+        if "owner-trial" in g.labels and not froms:
+            m.errors.append(f"{gw}: owner-trial on a trade-off names the break it tries (from-Dn)")
         for f in froms:
             if f[len("from-"):] not in breaks:
                 m.errors.append(f"{gw}: {f} names a decision that is not labelled not-homomorphic")
@@ -1183,6 +1186,16 @@ summary "root"
         _SCHEMA_CLEAN.replace("labels def-001, from-D1", "labels from-D1, accepted-break")
         .replace("    goal Tr", "    goal Tr", 1),
         {"errors": ["accepted-break needs an assumption", "DEF-001 is open in the ledger"]},
+    ),
+    (
+        "schema-adr: a break the owner must try in real use waits as owner-trial (ADR-187 D3)",
+        _SCHEMA_CLEAN.replace("labels def-001, from-D1", "labels from-D1, owner-trial"),
+        {"errors": ["DEF-001 is open in the ledger"], "absent": ["exactly one state", "names the break it tries"]},
+    ),
+    (
+        "schema-adr: an owner-trial trade-off names its break",
+        _SCHEMA_CLEAN.replace("labels def-001, from-D1", "labels owner-trial"),
+        {"errors": ["owner-trial on a trade-off names the break it tries"]},
     ),
     (
         "schema-adr: a trade-off goal holds one state only",
