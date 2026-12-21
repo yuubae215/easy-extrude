@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS } from '../../context/CriteriaCatalog.js'
 import { LINE_STATUS, LINE_CHANGE } from '../../context/CriteriaLine.js'
+import { stanceOfStatus, STANCE_WORDS } from '../../view/LineStance.js'
 import { COLOR } from '../../theme/tokens.js'
 
 const TONE = {
@@ -13,11 +14,13 @@ const TONE = {
   sunken:  COLOR.surfaceSunken,
 }
 
+// The status's own word, after its stance (Provisional / Final — ADR-196 D3, LineStance).
 const STATUS_LABEL = {
   [LINE_STATUS.HEARING]:         'collecting',
   [LINE_STATUS.AGREED]:          'agreed',
   [LINE_STATUS.CHANGE_PROPOSED]: 'change proposed',
 }
+const statusWords = (status) => `${STANCE_WORDS[stanceOfStatus(status)].label} — ${STATUS_LABEL[status]}`
 
 const CHANGE_LABEL = {
   [LINE_CHANGE.LOOSENED]:       'loosened',
@@ -65,7 +68,7 @@ export function CriteriaLineSection({ line, actors, keyring, onPropose }) {
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
         <span style={{ fontSize: '11px', color: TONE.text }}>End users&apos; criteria</span>
         <span data-testid="criteria-line-status" style={{ marginLeft: 'auto', fontSize: '10px', color: statusColor }}>
-          {STATUS_LABEL[line.status]}{line.version !== null ? ` · v${line.version}` : ''}
+          {statusWords(line.status)}{line.version !== null ? ` · v${line.version}` : ''}
         </span>
       </div>
       <div style={{ fontSize: '10px', color: TONE.muted, marginTop: '2px' }}>

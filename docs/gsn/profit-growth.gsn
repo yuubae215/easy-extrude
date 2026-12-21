@@ -263,7 +263,7 @@ labels meta-goal, term-profit
 
                                 goal AnUnknownSizeIsDecidedByLooking
                                 uuid 67780650-1d24-4ab0-86ae-592f3db8448b
-                                summary "大きさを持つ値の質問に、比べる 3D の物と並べて見て答えられる。数値を打つしかない質問は、想起の手前で利用者を止める"
+                                summary "値の質問に、数値を打たずに見て・感覚で答えられる — 大きさを持つ値は比べる 3D の物と並べて、大きさを持たない値 (判定基準) はレーダーとスライダーで。数値を打つしかない質問は、想起の手前で利用者を止める"
                                 state UnderReview
 
                                     solution Adr195Tree
@@ -271,6 +271,12 @@ labels meta-goal, term-profit
                                     summary "ADR-195 の論証木 (top goal ASizeIsDecidedAgainstTheThingItMustFit) を吊る。グリッパーの開き幅の質問に、スライダーと 3D の顎でワークと見比べて答えられる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
                                     artifacts
                                     - "docs/gsn/adr-195-a-size-is-decided-against-the-thing-it-must-fit.gsn"
+
+                                    solution Adr196Tree
+                                    uuid 249197d3-6e59-44ec-bb6e-3bfa53a706ac
+                                    summary "ADR-196 の論証木 (top goal CriteriaAreSetByFeelAndSayTheyAreProvisional) を吊る。比率をレーダーで、期待値と重みをスライダーで置き、線の状態から Provisional / Final を言う。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-196-criteria-are-set-by-feel-and-say-they-are-provisional.gsn"
 
                                 goal EveryEntranceLeadsWhereItSays
                                 uuid b977d432-293e-4bb2-bcde-aad2e6a4fc6a

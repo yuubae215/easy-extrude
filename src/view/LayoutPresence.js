@@ -55,11 +55,14 @@ export function noLayoutNote(toolbar) {
 }
 
 /**
- * Whether the 3D view says the note: a file is loaded, it brings no layout, and
- * the scene holds nothing (things added by hand make the note untrue).
- * @param {{docLayoutCount: number|null|undefined, itemCount: number}} facts
+ * Whether the 3D view says the note: a file is loaded, it brings no layout, the
+ * scene holds nothing (things added by hand make the note untrue), and no
+ * document drawer is over the view (the Document intake covers the 3D view on a
+ * phone, and the note showed through it — found on 2026-12-21's phone shots).
+ * @param {{docLayoutCount: number|null|undefined, itemCount: number, docIntakeOpen: boolean}} facts
  * @returns {boolean}
  */
-export function noLayoutNoteVisible({ docLayoutCount, itemCount }) {
-  return docLayoutCount === 0 && itemCount === 0
+export function noLayoutNoteVisible({ docLayoutCount, itemCount, docIntakeOpen }) {
+  if (typeof docIntakeOpen !== 'boolean') throw new Error('noLayoutNoteVisible: docIntakeOpen must be declared (true/false)')
+  return docLayoutCount === 0 && itemCount === 0 && !docIntakeOpen
 }

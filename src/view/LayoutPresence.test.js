@@ -28,10 +28,14 @@ test('the words for zero, one and many', () => {
 })
 
 test('the note stands only for a loaded file with no layout and an empty scene', () => {
-  assert.equal(noLayoutNoteVisible({ docLayoutCount: 0, itemCount: 0 }), true)
-  assert.equal(noLayoutNoteVisible({ docLayoutCount: 0, itemCount: 1 }), false)   // a box added by hand
-  assert.equal(noLayoutNoteVisible({ docLayoutCount: 1, itemCount: 0 }), false)   // its zone was deleted — another fact
-  assert.equal(noLayoutNoteVisible({ docLayoutCount: null, itemCount: 0 }), false) // no file: the empty-scene prompt speaks
+  const closed = { docIntakeOpen: false }
+  assert.equal(noLayoutNoteVisible({ docLayoutCount: 0, itemCount: 0, ...closed }), true)
+  assert.equal(noLayoutNoteVisible({ docLayoutCount: 0, itemCount: 1, ...closed }), false)   // a box added by hand
+  assert.equal(noLayoutNoteVisible({ docLayoutCount: 1, itemCount: 0, ...closed }), false)   // its zone was deleted — another fact
+  assert.equal(noLayoutNoteVisible({ docLayoutCount: null, itemCount: 0, ...closed }), false) // no file: the empty-scene prompt speaks
+  // The Document intake drawer covers the view: the note does not show through it.
+  assert.equal(noLayoutNoteVisible({ docLayoutCount: 0, itemCount: 0, docIntakeOpen: true }), false)
+  assert.throws(() => noLayoutNoteVisible({ docLayoutCount: 0, itemCount: 0 }))
 })
 
 test('the note points at + Add only where + Add is drawn (PR #519 review)', () => {

@@ -12,6 +12,9 @@ import { hearingHistory, isRespondentFrozen, trialsOfActor } from '../../context
 import { gapOf, GAP, GAP_FACE } from '../../view/CriteriaGapMath.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
+import { MixRadar } from './MixRadar.jsx'
+import { expectationScaleOf, sliderRest, WEIGHT_SLIDER } from '../../view/CriteriaScale.js'
+import { LINE_STANCE, STANCE_WORDS } from '../../view/LineStance.js'
 
 /**
  * CriteriaHearingSteps — the step bodies of the criteria hearing (ADR-165 D3,
@@ -110,9 +113,42 @@ export function EndUsersStep({ doc, respondent, callbacks }) {
 
 function FrozenNote({ who }) {
   return (
-    <div style={{ ...text('10px'), border: `1px dashed ${COLOR.border}`, borderRadius: '4px', padding: '5px 7px' }}>
+    <div data-stance={LINE_STANCE.FINAL} style={{ ...text('10px'), border: `1px dashed ${COLOR.border}`, borderRadius: '4px', padding: '5px 7px' }}>
+      <strong style={{ color: COLOR.textPrimary, marginRight: '5px' }}>{STANCE_WORDS[LINE_STANCE.FINAL].label}.</strong>
       {who}'s criteria are agreed. A change now is a proposal the other end users approve — propose it in the requirements panel (Agenda → agreed criteria).
     </div>
+  )
+}
+
+/**
+ * Says that what this step saves is provisional (ADR-196 D3): the line is still
+ * being heard, so a value pulled by feel can be moved again freely. The frozen
+ * case says Final in `FrozenNote`.
+ */
+function ProvisionalNote() {
+  const w = STANCE_WORDS[LINE_STANCE.PROVISIONAL]
+  return (
+    <div data-stance={LINE_STANCE.PROVISIONAL} style={{ ...text('9px'), marginBottom: '6px' }}>
+      <span style={{ border: `1px dashed ${COLOR.cautionTone}`, color: COLOR.cautionTone, borderRadius: '8px', padding: '0 6px', marginRight: '5px' }}>{w.label}</span>
+      {w.detail}
+    </div>
+  )
+}
+
+/**
+ * A slider beside a number box (ADR-196 D2): it moves the same draft. A typed
+ * value past the slider's reach rests the slider at its end and says so.
+ */
+function DraftSlider({ label, value, range, onChange }) {
+  const v = value === '' || !Number.isFinite(Number(value)) ? null : Number(value)
+  const rest = v === null ? { at: range.min, beyond: null } : sliderRest(v, range)
+  return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: '4px', flex: 1, minWidth: 0 }}>
+      <input type="range" min={range.min} max={range.max} step={range.step} value={rest.at} aria-label={label}
+        onChange={e => onChange(e.target.value)}
+        style={{ flex: 1, minWidth: 0, minHeight: '24px', accentColor: COLOR.infoTone, opacity: v === null ? 0.5 : 1 }} />
+      {rest.beyond && <span style={text('9px', COLOR.cautionTone)}>{rest.beyond === 'above' ? 'past →' : '← past'}</span>}
+    </span>
   )
 }
 
@@ -130,6 +166,11 @@ export function MixStep({ doc, respondent, callbacks }) {
       <RespondentBar doc={doc} respondent={respondent} callbacks={callbacks} />
       {frozen ? <FrozenNote who={actor.name ?? actor.ref} /> : (
         <>
+          <ProvisionalNote />
+          {/* Pull an axis (ADR-196 D1): it fills the same draft as the boxes below. */}
+          <MixRadar
+            mix={Object.fromEntries(CRITERIA_CATEGORIES.map(c => [c, ok(value(c)) ? Number(value(c)) : null]))}
+            onChange={(c, v) => setDraft(d => ({ ...d, [c]: String(v) }))} />
           {/* Start from a type (flow v4 Step 2). Picking one only fills the
               draft — the ratio is the person's answer once they save it. */}
           <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '6px' }} data-testid="mix-archetypes">
@@ -201,6 +242,7 @@ export function ExpectationsStep({ doc, respondent, callbacks }) {
       <RespondentBar doc={doc} respondent={respondent} callbacks={callbacks} />
       {frozen ? <FrozenNote who={actor.name ?? actor.ref} /> : (
         <>
+          <ProvisionalNote />
           {CRITERIA_ELEMENTS.map(e => {
             const blank = field(e, 'value') === '' || field(e, 'weight') === ''
             return (
@@ -215,6 +257,14 @@ export function ExpectationsStep({ doc, respondent, callbacks }) {
                   <input type="number" value={field(e, 'value')} onChange={ev => set(e.key, 'value', ev.target.value)} style={{ ...input, width: '70px' }} aria-label={`${e.key} expectation`} />
                   <span style={text('9px')}>weight</span>
                   <input type="number" min="0" value={field(e, 'weight')} onChange={ev => set(e.key, 'weight', ev.target.value)} style={{ ...input, width: '52px' }} aria-label={`${e.key} weight`} />
+                </div>
+                {/* Set it by feel (ADR-196 D2): the same draft as the boxes above. */}
+                <div style={{ display: 'flex', gap: '8px', marginTop: '2px', alignItems: 'center' }}>
+                  <DraftSlider label={`${e.key} — set the expectation by feel`} value={field(e, 'value')}
+                    range={expectationScaleOf(e.key)} onChange={v => { setFocus(e.key); set(e.key, 'value', v) }} />
+                  <span style={text('9px')}>weight</span>
+                  <DraftSlider label={`${e.key} — set the weight by feel`} value={field(e, 'weight')}
+                    range={WEIGHT_SLIDER} onChange={v => set(e.key, 'weight', v)} />
                 </div>
                 {focus === e.key && (
                   <div style={{ marginTop: '4px' }}>

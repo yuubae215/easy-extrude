@@ -1,0 +1,137 @@
+GOALS adr196_criteria_are_set_by_feel_and_say_they_are_provisional
+
+goal CriteriaAreSetByFeelAndSayTheyAreProvisional
+uuid 49d4b94e-f6c3-4ef5-8a60-f52f140f1197
+summary "ADR-196 は p_reach を上げる: 判定基準の比率・期待値・重みを、数値を打たずレーダーとスライダーで置け、仮か確定かが画面で分かる"
+state Approved
+labels schema-adr, adr-196, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-196-criteria-are-set-by-feel-and-say-they-are-provisional.md"
+
+    context NowCriteriaAreOnlyTyped
+    uuid 9d1d444b-4626-41c5-be51-57efffdd5108
+    summary "現状: 聞き取りの比率・期待値・重みは数値の箱だけで、範囲も画面に無い。置いた値が仮か確定かも言われない (2026-12-20 の指摘、#518)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid bae1a72b-49b2-44b4-90b6-6707b2e4888f
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid c4c5af9a-07df-43ab-b6d8-228148f7c37a
+        summary "結論まで安く速く着く: 純粋な計算 3 つ (レーダー・範囲の表・仮と確定の写し) と部品 2 つ。書く道は既存の下書きと Save"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 3c89fc21-4e55-4845-8a8e-59d48eaf02c2
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 9fdb2010-bcad-48f8-a496-2b439c8b1046
+                summary "1 段で、聞き取りの Step 2 をレーダーで、Step 3 をスライダーで置け、Provisional / Final が線の状態から出ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 5585725f-7887-4e54-a6b9-ecc3234d62de
+                    summary "工数: 見積 1 commit / 実績 2026-12-21 の 1 commit。スマホの絵で ADR-194 の空の 3D の言葉が引き出しの上に透けるのを見つけ、同じ commit で直した"
+
+                    solution EvidenceStageOne
+                    uuid 4ac3c712-1b92-491b-b46b-81314d4dc3fa
+                    summary "node --test の全体が緑。e2e criteria-by-feel の 2 本と criteria-by-feel-phone の 1 本が緑"
+                    artifacts
+                    - "src/view/MixRadarMath.test.js"
+                    - "e2e/criteria-by-feel.spec.js"
+                    - "e2e/criteria-by-feel-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c2dee1f1-b43c-4248-a0f0-df7f73a5024e
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid bccb4bfc-c736-4410-b9e3-b4fbaef504cd
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 88006eb9-4c27-46ac-b37e-223313f15063
+                summary "比率はレーダーで置く。引いた軸だけが動き、他の軸は動かない。割合は導出して脇に出す"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 35151d49-5266-403a-b7d4-32127250c1b1
+                    summary "一般形: 構成比の直接操作 (合計を保つ単体上の操作 — 1 つを増やせば他が減る)。崩れ: 他の軸は動かさず、合計は保たない。割合は絵として出す"
+
+                    justification D1Rejected
+                    uuid c1f2b012-cfbf-4bde-a01c-478738ca0b33
+                    summary "却下: 合計を 100 に保ち他の軸を比例で減らす — 触っていない値を書き換え、空欄の軸に値が入る。4 つの箱のまま — 感覚を数に直す手間が残る"
+
+                    solution D1Evidence
+                    uuid 3985607b-9cbb-4373-a583-463e198e2371
+                    summary "射影と割合を MixRadarMath.test.js が、S を引いて他の軸が動かないことを e2e criteria-by-feel が、指で引けることを e2e criteria-by-feel-phone が問う"
+                    artifacts
+                    - "src/view/MixRadarMath.test.js"
+                    - "e2e/criteria-by-feel.spec.js"
+                    - "e2e/criteria-by-feel-phone.spec.js"
+
+                goal D2Decision
+                uuid caf62827-2a23-4261-987a-9e17e0df523c
+                summary "期待値と重みは項目ごとのスライダー。範囲は 1 枚の表で、図も同じ表を読む。範囲外の打った値は端で止まり言葉で言う"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 1359d559-6c88-4a53-884e-cd75965a1ba9
+                    summary "一般形: 単一の正本と導出 (single source) — 範囲の表を 1 つ持ち、スライダーと図はそこから導く。表に無い要素は throw (原則 #31)"
+
+                    justification D2Rejected
+                    uuid 224bc1e1-3059-4103-88e1-c26fae5a2db8
+                    summary "却下: スライダーごとに範囲を書く — 図の範囲と 2 つの源になる。範囲外の値をスライダーの端へ丸めて書く — 打った値が黙って変わる"
+
+                    solution D2Evidence
+                    uuid 60ecf84b-0c5a-40ee-8b3f-ffe40a89e457
+                    summary "表と目録の一致・重み 0〜10・端の止まり方を CriteriaScale.test.js が、スライダーが図の言葉に届くことを e2e criteria-by-feel が問う"
+                    artifacts
+                    - "src/view/CriteriaScale.test.js"
+                    - "e2e/criteria-by-feel.spec.js"
+
+                goal D3Decision
+                uuid f90741ec-fbf2-49a3-a2c6-82df55fda9f0
+                summary "仮・確定は新しい印を足さず、線の状態から言う: 聞き取り中 = Provisional、合意済み・変更提案中 = Final"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 412a979d-489a-453d-b3f7-89ec205c744e
+                    summary "一般形: 導出された見え方 (derived presentation) — 状態の集合は増やさず、既存の状態に呼び名を写す (原則 #24)"
+
+                    justification D3Rejected
+                    uuid 81c23cff-e4cf-4d43-9f9d-f658d7f26a17
+                    summary "却下: 値ごとに仮の印をファイルに書く — 線の状態と同じ事実の第二の源になり、合意との食い違いを生む"
+
+                    solution D3Evidence
+                    uuid 584c1106-58eb-495c-a3f1-0ee815b2e21f
+                    summary "3 状態の写しと未宣言の throw を LineStance.test.js が、Provisional の言葉が段に出ることを e2e criteria-by-feel が問う"
+                    artifacts
+                    - "src/view/LineStance.test.js"
+                    - "e2e/criteria-by-feel.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid dbf9f358-c4fd-4a64-be72-6ff63e513797
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 0656dab4-f1cc-49cd-b571-cd70d67a39eb
+            summary "残しと崩れごとに論じる"
+
+                goal TheRadarPullsOneAxisOnly
+                uuid c8da94fa-f22f-498a-85fa-673c445bce11
+                summary "レーダーは引いた軸だけを動かし、合計を保たないことを受け入れる (当事者が #518 の俯瞰で選んだ)"
+                labels from-D1, accepted-break
+
+                    assumption TheRadarPullsOneAxisOnlyReopensWhen
+                    uuid c51d8f3d-fc14-4c6b-b2ae-174ab84e88bc
+                    summary "開き直す条件: 割合が引くたびに全軸で変わって分かりにくいという声が出るか、比率を合計 100 で読む判定が足されたら、合計を保つ引き方を決め直す"
+
+                    solution TheRadarPullsOneAxisOnlyIsRecorded
+                    uuid 66aa549c-0330-479b-9051-08c4a9789bcf
+                    summary "ADR-196 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-196-criteria-are-set-by-feel-and-say-they-are-provisional.md"
