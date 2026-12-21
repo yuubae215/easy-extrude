@@ -198,7 +198,7 @@ artifacts
 
                 goal SeenIsPerDevice
                 uuid 35a7b636-57ec-46b0-a474-5fa2f90cbcf2
-                summary "見たことは端末・ブラウザごとに覚え、別の端末ではもう一度出ることを受け入れる"
+                summary "見たことは端末・ブラウザごとに覚え、別の端末ではもう一度出ることを受け入れる (当事者 2026-12-19)"
                 labels from-D3, accepted-break
 
                     assumption SeenIsPerDeviceReopensWhen
