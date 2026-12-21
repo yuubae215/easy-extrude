@@ -73,11 +73,11 @@ artifacts
                 goal D2Decision
                 uuid 3cba5c07-c28f-4605-bbbc-76f6d96d227c
                 summary "閉じている間、右端のタブが残り、選んだものを名指す。選んでも自動では開かない。狭い画面では出さない"
-                labels decision-D2
+                labels decision-D2, not-homomorphic
 
                     context D2Form
                     uuid 70bc3929-c1d2-4666-8c85-bf4725bdb129
-                    summary "一般形: 畳んだパネルは縁のつまみとして残る (drawer handle)。選択の種ごとの名指しは宣言表で、未宣言の種で throw (原則 #31)"
+                    summary "一般形: 畳んだパネルは縁のつまみとして残る (drawer handle)。選択の種ごとの名指しは宣言表で、未宣言の種で throw (原則 #31)。崩れ: タブは 3D の右端の上に重なる (幅 90〜180px・高さ 40px)"
 
                     justification D2Rejected
                     uuid 492c43cf-c6cb-4151-a59f-3327bddd1e5f
@@ -142,12 +142,12 @@ artifacts
 
                 goal TheTabMayGetInTheWay
                 uuid 3bbef2b2-9a7c-4f40-8372-eabbadd3b66e
-                summary "タブは 3D の右端の上に重なる (幅 90〜180px・高さ 40px)。右端で物を掴む操作の邪魔になるかは使ってみないと分からない"
-                labels owner-decision
+                summary "タブは 3D の右端の上に重なる。右端で物を掴む・回す邪魔になるかは、当事者が使って確かめる"
+                labels from-D2, owner-trial
 
-                    context TheTabMayGetInTheWayAsk
+                    assumption TheTabMayGetInTheWayTrial
                     uuid 98de03ff-9205-41fa-a144-1c1a26e1a29b
-                    summary "当事者の判断待ち: 右端の近くで物を掴む・回すときにタブが邪魔にならないかを使って確かめ、受け入れた崩れ (反証の形を書く) か残し (登録簿に行を足し、位置か大きさを変える) かを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    summary "当事者の実利用待ち: 右端の近くで物を掴む・回すときにタブに当たらないかを使って答える。当たるならタブの位置か大きさを変える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
 
                     solution TheTabMayGetInTheWayIsRecorded
                     uuid da5a730d-9b81-4b1a-bd84-a927982e6b82

@@ -3,7 +3,7 @@ GOALS adr193_a_variable_reads_the_same_in_every_panel_and_leads_to_its_row
 goal AVariableReadsTheSameInEveryPanelAndLeadsToItsRow
 uuid 9fec1eb8-deb4-4909-9815-55a97f0e8cfb
 summary "ADR-193 は p_reach を上げる: 衝突中の変数をどのパネルから見ても同じものと分かり、決める行へ 1 押しで着き、決着が全部のパネルで分かる"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-193, term-p-reach, change-first-view
 artifacts
 - "docs/adr/ADR-193-a-variable-reads-the-same-in-every-panel-and-leads-to-its-row.md"
@@ -141,12 +141,12 @@ artifacts
 
                 goal DesktopDoesNotOpenOnMatrixSelect
                 uuid 036ebae5-c40c-4167-806d-b0152b12d2c8
-                summary "デスクトップでは Matrix で選んでも Properties を開かず、右端のタブが名指すだけ。Issue #483 の案 (閉じていれば開く) と違う"
-                labels from-D4, owner-decision
+                summary "デスクトップでは Matrix で選んでも開かず、右端のタブが名指す (ADR-190 の形に揃えた。当事者 2026-12-21)"
+                labels from-D4, accepted-break
 
-                    context DesktopDoesNotOpenOnMatrixSelectAsk
+                    assumption DesktopDoesNotOpenOnMatrixSelectReopensWhen
                     uuid 3fae5d7d-3219-433e-80b7-e350e1fa478c
-                    summary "当事者の判断待ち: 開くと 3D の右 200px を選ぶたびに覆う。タブが名指す形のままか、選んだら開く形にするかを決める。もう一度知らせる日 満期=DATE:2027-01-31"
+                    summary "開き直す条件: Matrix で選ぶたびに Properties を開き直していると分かったら、選んだら開く形にするかを決め直す"
 
                     solution DesktopDoesNotOpenOnMatrixSelectIsRecorded
                     uuid 144765ee-efd4-43dd-924e-b81c1ae626cd

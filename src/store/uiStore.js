@@ -32,6 +32,8 @@ export const useUIStore = create((set, get) => ({
   // IFC classes this person used, most recent first (ADR-186). Feeds the
   // one-tap chips under the IFC field. Presentation only — not saved with the
   // scene and not on any wire (原則 #29); a reload starts from the everyday set.
+  // 申し送り (DEF-096): the owner wants the list to survive a reload (PR #522).
+  // Keeping it on this device (localStorage) is a decision of its own.
   ifcRecent: [],
 
   // ── Status line ────────────────────────────────────────────────────────────
