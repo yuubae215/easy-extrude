@@ -99,6 +99,7 @@ import { isEndUser, jobFunctionOf, writesLegacyStanceRole } from './ActorStance.
 import { lineStatus, lineDrift, LINE_STATUS, agreementOf } from './CriteriaLine.js'
 import { arrangementIssues, claimConflicts } from '../domain/arrangement.js'
 import { arrangementWorldOf } from '../layout/ArrangementReport.js'
+import { againstErrors } from './ValueAgainst.js'
 
 /**
  * @param {object} ctx — Context DSL object
@@ -586,6 +587,12 @@ export function validateContext(ctx) {
       errors.push('specification.layout must be an object (layout/1.0 shape, $fact/$decision/$expr refs allowed)')
     }
   }
+
+  // ── R0'': a size read against a 3D thing (ADR-195 D1) ─────────────────────
+  // `fact.against.<attr>` names the layout thing and the axis the value is
+  // compared along. A dangling ref / bad axis / missing attr is an error, never
+  // a silently absent picture.
+  errors.push(...againstErrors(ctx))
 
   // ── R15: arrangements (ADR-168 S1) ──────────────────────────────────────────
   // Claims about how things stand to each other. The rules live in the domain

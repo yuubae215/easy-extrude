@@ -358,6 +358,19 @@
           "description": "Domain-open attribute bag (measured/asserted attributes). Kept open on purpose.",
           "additionalProperties": true
         },
+        "against": {
+          "type": "object",
+          "description": "Per attribute: the layout thing its value is read against, and the axis (ADR-195 D1). Optional; axis bound to AGAINST_AXES.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ref", "axis"],
+            "properties": {
+              "ref": { "type": "string" },
+              "axis": { "enum": ["x", "y", "z"] }
+            }
+          }
+        },
         "quantity": {
           "type": "object",
           "additionalProperties": false,

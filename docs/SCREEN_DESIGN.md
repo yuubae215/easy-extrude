@@ -171,6 +171,12 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   the panel closes. Each template card says what it puts in 3D (`No 3D layout —
   requirements only` / `3D: 8 things to show`), and a loaded file with no layout
   says `Nothing to show in 3D` over the empty view.
+- **A size decided by looking (ADR-195):** a quantity question whose fact
+  declares what it is read against (`given[].against`) gets a slider in its
+  card. Moving it draws two jaw plates on either side of that 3D thing (blue when
+  wider, amber when as wide or narrower) and the card says the difference in mm.
+  The first move frames the camera on the thing once. Nothing is written until
+  Answer; the number box stays beside it as `or type it`.
 
 #### Requirements panel on a phone (ADR-194)
 - While the panel is open, the Mobile Toolbar (below) yields its 60px to the

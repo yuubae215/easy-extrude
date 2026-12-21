@@ -98,6 +98,9 @@ import { canonicalForm } from '../context/CanonicalForm.js'
 import { structurePreview } from '../view/TemplatePreviewMath.js'
 import { layoutCountOf } from '../view/LayoutPresence.js'
 import { compileContext } from '../context/ContextCompiler.js'
+import { buildRefMap } from '../layout/LayoutCompiler.js'
+import { OpeningPreviewView, frameOfCorners } from '../view/OpeningPreviewView.js'
+import { openingFit, openingRange } from '../view/OpeningMath.js'
 import {
   WIZARD_CATALOG, CELL_INTAKE_WIZARD, CRITERIA_HEARING_WIZARD,
   startWizard, nextWizardState, prevWizardState, wizardStepGaps,
@@ -186,6 +189,8 @@ export class ContextController {
     // ── Live intake preview (ADR-051 Phase 3, Entry D) ─────────────────────────
     /** @type {UncertaintyGhostView|null} live admissible-interval ghost (sole owner) */
     this._intakeGhost = null
+    /** Jaw plates for the opening being decided (ADR-195 D2) — 0..1, sole owner here. */
+    this._openingPreview = null
 
     // ── Parametric asset viewer (ADR-063 Phase 4) ──────────────────────────────
     /** @type {ParametricPreviewView|null} live asset ghost preview (sole owner) */
@@ -231,6 +236,7 @@ export class ContextController {
     registerCallback('onOpenVariableInRequirements', (ref)    => this.openVariableInRequirements(ref))
     registerCallback('onOpenRequirementsTab',    (tab)        => this.openRequirementsTab(tab))
     registerCallback('onShowFailingChecks',      ()           => this.showFailingChecks())
+    registerCallback('onPreviewQuantity',        (ref, value) => this.previewQuantity(ref, value))
     registerCallback('onContextNegotiate',       ()           => this.enterNegotiation())
     registerCallback('onContextAuthor',          ()           => this.enterAuthoring())
     registerCallback('onContextRegionGhost',     ()           => this.enterRegionGhost())
@@ -1559,6 +1565,63 @@ export class ContextController {
     this._intakeGhost = null
   }
 
+  // ── Deciding a size against a 3D thing (ADR-195 D2) ─────────────────────────
+
+  /**
+   * Draw the draft of a quantity answer against the 3D thing its fact declares
+   * (`against` — ADR-195 D1): two jaw plates on either side of the workpiece, as
+   * far apart as the slider says. Nothing is written to the document until the
+   * person presses Answer (the same `answerQuestion` as the number box).
+   * `value === null` ends the draft.
+   *
+   * The plates take the thing's size from the document (the source the check is
+   * judged on) and its centre and orientation from the live Solid, so a moved
+   * workpiece still gets its jaws. Sole owner of `_openingPreview` (原則 #4/#9):
+   * created here, disposed here, in `exit()` and when the question closes.
+   *
+   * @param {string} questionRef
+   * @param {number|null} value — mm
+   */
+  previewQuantity(questionRef, value) {
+    const ui = useUIStore.getState()
+    const q = this.isNegotiation ? ui.context.form.find(f => f.ref === questionRef) : null
+    if (value == null || !q?.against) { this._endOpeningPreview(); return }
+    const entities = this._ctxService.getCompiled()?.layoutDsl?.entities ?? []
+    const solid = this._ctrl._scene.objects.get(buildRefMap(entities).get(q.against.ref))
+    if (!(solid instanceof Solid)) {
+      this._endOpeningPreview()
+      this._ctrl._uiView.showToast(`${q.against.name} is not in the 3D view — the opening cannot be shown against it.`, { type: 'warn' })
+      return
+    }
+    const across = q.against.size[q.against.axis]
+    if (!this._openingPreview || this._openingPreview.questionRef !== questionRef) {
+      this._disposeOpeningPreview()
+      const { center, quaternion } = frameOfCorners(solid.corners, solid.orientation)
+      this._openingPreview = new OpeningPreviewView(this._ctrl._sceneView.scene,
+        { center, quaternion, size: q.against.size, axis: q.against.axis })
+      this._openingPreview.questionRef = questionRef
+      // Frame the workpiece once, when the jaws first appear (the Robotics view
+      // opens on the whole cell, where a 40 mm part and its jaws are a few pixels;
+      // the phone check of 2026-12-21 showed them off screen). Later moves of the
+      // slider do not move the camera — re-framing per step would be disorienting.
+      const reach = Math.max(q.against.size.x, q.against.size.y, q.against.size.z, openingRange(across).max)
+      this._ctrl.flyToSphere(center, reach * 2.2)
+    }
+    this._openingPreview.setOpening(value, openingFit(value, across))
+    ui.actions.contextSetQuantityDraft({ questionRef, value })
+  }
+
+  _endOpeningPreview() {
+    this._disposeOpeningPreview()
+    if (useUIStore.getState().context.quantityDraft) useUIStore.getState().actions.contextSetQuantityDraft(null)
+  }
+
+  _disposeOpeningPreview() {
+    if (!this._openingPreview) return
+    this._openingPreview.dispose()
+    this._openingPreview = null
+  }
+
   // ── Negotiation (Phase 2, data only) ─────────────────────────────────────────
 
   /**
@@ -2439,7 +2502,11 @@ export class ContextController {
       // Update the form so answered questions disappear immediately (PHILOSOPHY #5).
       // Also refresh actors and variables so IntakePanel dropdowns stay current.
       if (this._mode === 'negotiate') {
-        ui.contextSetForm(this._ctxService.projectForm())
+        const form = this._ctxService.projectForm()
+        ui.contextSetForm(form)
+        // An answered (or removed) question takes its draft and jaws with it.
+        const draft = useUIStore.getState().context.quantityDraft
+        if (draft && !form.some(q => q.ref === draft.questionRef)) this._endOpeningPreview()
         // The check verdicts are not written here any more: a form answer that
         // unblocks a check changes the document, and `_refreshDocReadModels`
         // writes them on that edge whether or not the panel is open (ADR-194 D4).
@@ -2539,6 +2606,7 @@ export class ContextController {
     const ui = useUIStore.getState().actions
 
     this._disposeIntakeGhost()   // live intake preview is only valid inside an overlay
+    this._disposeOpeningPreview() // the draft's jaws live as long as the questions do (ADR-195 D2)
     // The asset preview is NOT disposed here any more: the viewer no longer lives
     // in this container (ADR-106 D3), so its allocation and release are the one
     // symmetric pair openAssetViewer / closeAssetViewer (原則 #9).

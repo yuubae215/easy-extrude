@@ -334,6 +334,7 @@ export const useUIStore = create((set, get) => ({
     // value that has been retired for three releases still reads as legal in it.
     inspectorTab: FLOOR_TAB.MATRIX,
     form: [],                // projectForm() output — open intake questions (Phase 4)
+    quantityDraft: null,     // {questionRef, value} — a size being decided on its slider, not yet answered (ADR-195 D2). Writer: ContextController.previewQuantity
     checks: [],              // ContextService.projectChecks() — acceptance verdicts + baked predicates (ADR-062 Phase 4)
     variables: [],           // doc.variables — for IntakePanel requirement constrains dropdown (Phase 1)
     requirements: [],        // doc.requirements — ref-uniqueness live check + Why-first trail (ADR-058 UX) + click-to-edit cards (ADR-058 Phase 2)
@@ -705,6 +706,9 @@ export const useUIStore = create((set, get) => ({
     // Acceptance-check verdicts + baked predicates (ADR-062 Phase 4). Sole writer
     // `ContextController._refreshDocReadModels`, on the document edge (ADR-194 D4);
     // ChecksPanel only reads (transition history stays component-local — ADR-062 §2).
+    contextSetQuantityDraft: (quantityDraft) => set(state => ({
+      context: { ...state.context, quantityDraft },
+    })),
     contextSetChecks: (checks) => set(state => ({
       context: { ...state.context, checks },
     })),
@@ -838,7 +842,7 @@ export const useUIStore = create((set, get) => ({
       // **`checks` joined it in ADR-194**, the same shape a third time: the checks
       // HUD reads the verdicts from outside the floor, and blanking them here made
       // its drawer say "declares no checks" under a headline of "Not clear".
-      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], criteriaLine: null },
+      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], criteriaLine: null, quantityDraft: null },
     })),
   },
 }))

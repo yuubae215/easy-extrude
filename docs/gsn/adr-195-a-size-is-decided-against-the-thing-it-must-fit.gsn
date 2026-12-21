@@ -1,0 +1,137 @@
+GOALS adr195_a_size_is_decided_against_the_thing_it_must_fit
+
+goal ASizeIsDecidedAgainstTheThingItMustFit
+uuid dd15ed5e-0c5a-4cd4-b866-ca2a1bb1ad6e
+summary "ADR-195 は p_reach を上げる: グリッパーの開き幅の質問に、数値を打たずワークと並べて見て答えられる"
+state Approved
+labels schema-adr, adr-195, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-195-a-size-is-decided-against-the-thing-it-must-fit.md"
+
+    context NowASizeIsOnlyTyped
+    uuid aa81014c-39ce-4312-9725-4fe9bf93888e
+    summary "現状: 質問の答えは数値と単位の箱だけ。開き幅をワークと見比べる手段が画面に無く、ファイルにはグリッパーとワークのつながりも無い (2026-12-20 の指摘、#518)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 0f537a9e-a8e3-45da-97a1-0dd939b31a66
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 74905946-712e-41f1-acc0-317b90006f49
+        summary "結論まで安く速く着く: 事実に 1 欄、質問に 1 欄、下書き 1 つ、顎の絵 1 つ。答えは既存の answerQuestion を通る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid f08fef3b-6b4a-40cb-a159-373ebe175eed
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 14870d9f-f40c-4a16-a5ed-700ff8e3f60d
+                summary "1 段で、Robotics のグリッパーの質問にスライダーで答え、3D の顎がワークの脇で開き幅を示し、答えると blocked が消えると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 29f1bf5e-1a86-41cd-9702-d2ac5c730d8f
+                    summary "工数: 見積 1 commit / 実績 2026-12-21 の 1 commit。スマホの絵で、顎が出てもカメラが全体を向いていて見えないことが分かり、初回だけワークへ寄せた"
+
+                    solution EvidenceStageOne
+                    uuid a5993e80-7304-4745-8e46-4229881037fa
+                    summary "node --test の全体が緑。e2e opening-against の 2 本と opening-against-phone の 1 本が緑"
+                    artifacts
+                    - "src/context/ValueAgainst.test.js"
+                    - "e2e/opening-against.spec.js"
+                    - "e2e/opening-against-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 68da8df2-9386-4c21-b58b-4741f54e649a
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 61a85de9-bafe-458d-b290-f9025b3ca156
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid f218cc11-7f8f-46a2-99da-164d51dfd6b2
+                summary "比べる相手と向きは、ファイルの事実に書く。書いていない質問は数値の箱だけで、何も推し量らない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 9702cc35-c775-47a2-a3c2-873cd252b463
+                    summary "一般形: 明示の参照 (explicit reference) — 関係は推論せず宣言し、宣言の誤りは検証が止める (原則 #31 — 無いことを推し量りで埋めない)"
+
+                    justification D1Rejected
+                    uuid 8651487a-afb0-47d9-9272-7187973d656e
+                    summary "却下: 名前や距離からアプリが推し量る — 外れることがあり、外れた理由が画面に出ない。向きを画面で選ばせる — 使う人の知る事実が毎回の操作になる"
+
+                    solution D1Evidence
+                    uuid 5e4d7e4b-58d3-4bcb-85a1-8cf1a405f584
+                    summary "宣言の読み、宣言の無い質問、4 種の誤りを ValueAgainst.test.js が、列挙の一致を ContextSchema.test.js が問う"
+                    artifacts
+                    - "src/context/ValueAgainst.test.js"
+                    - "src/schema/ContextSchema.test.js"
+
+                goal D2Decision
+                uuid f5960e5e-0d43-4ac9-9e99-e09bb0832b73
+                summary "カードのスライダーを動かすと 3D のワークの両脇に顎が出る。動かす間は下書きで、Answer が数値の箱と同じ道で書く"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid c329fafe-890e-4d34-9707-a97924c2761d
+                    summary "一般形: 直接操作 (direct manipulation) と下書きの確定 — 見ている物を動かし、確定までは元に影響しない。崩れ: 3D の顎は直接つまめず、カードのスライダーで動かす"
+
+                    justification D2Rejected
+                    uuid b116024b-0b9a-4a13-80c9-0508c6e911e1
+                    summary "却下: 3D で顎をつまむ — スマホで視点の操作と取り合う (原則 #14)。動かすたびにファイルへ書く — 下書きが undo の履歴を埋め、判定が揺れる"
+
+                    solution D2Evidence
+                    uuid 0deb3fc1-4a39-4dea-843d-f8c1e3c55cd6
+                    summary "顎の位置と言葉を OpeningMath.test.js が、下書きが判定を変えず Answer で消えることを e2e opening-against が、スマホで届くことを e2e opening-against-phone が問う"
+                    artifacts
+                    - "src/view/OpeningMath.test.js"
+                    - "e2e/opening-against.spec.js"
+                    - "e2e/opening-against-phone.spec.js"
+
+                goal D3Decision
+                uuid fa6bd51e-c7c4-4c72-9ee8-a42f13fbf3b1
+                summary "顎の大きさはファイルの値、置き場所は今の 3D の物の中心と向き。差の言葉はクライアントの絵で、何も判定しない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 594df28c-3d55-4b8e-acc9-c7ecbce2d68d
+                    summary "一般形: 正本と導出 (single source, derived view) — 判定と同じ値で比べ、絵は導出する (原則 #29)"
+
+                    justification D3Rejected
+                    uuid f57a5e94-a519-479a-8691-ecffa0e6da90
+                    summary "却下: 3D の物の今の大きさで比べる — 判定が使う値と食い違う。置き場所もファイルから — ワークを動かすと顎が離れる"
+
+                    solution D3Evidence
+                    uuid eced83bb-125f-4acf-997f-c8e18390d32f
+                    summary "顎の内側の間が値であることを OpeningMath.test.js が、3D に顎が在ることを e2e opening-against が問う"
+                    artifacts
+                    - "src/view/OpeningMath.test.js"
+                    - "e2e/opening-against.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid bec78e1d-0429-4f4c-9467-bc80889de18b
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 08d538e3-b677-4285-99b2-c5cabb4dccec
+            summary "残しと崩れごとに論じる"
+
+                goal TheJawsAreMovedByASlider
+                uuid 6bff0f8d-3b13-4997-b257-01c75ce0ff82
+                summary "3D の顎は直接つまめず、カードのスライダーで動かすことを受け入れる (当事者が #518 の俯瞰で選んだ)"
+                labels from-D2, accepted-break
+
+                    assumption TheJawsAreMovedByASliderReopensWhen
+                    uuid c64cf6cd-851c-4f0e-8bb2-4a666108a19b
+                    summary "開き直す条件: デスクトップで顎をつまみたい声が出るか、スライダーでは細かい値が合わせにくいと分かったら、3D のつまみを足すかを決め直す"
+
+                    solution TheJawsAreMovedByASliderIsRecorded
+                    uuid fc52bd6a-892c-4951-86b3-7658ce481936
+                    summary "ADR-195 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-195-a-size-is-decided-against-the-thing-it-must-fit.md"

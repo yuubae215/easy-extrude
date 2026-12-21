@@ -10,7 +10,7 @@ shape contract with `additionalProperties:false` and a version field
 | Schema | Wire form | Source of vocabulary |
 |--------|-----------|----------------------|
 | `layout-1.1.schema.json`  | `layout/1.0`–`layout/1.1` (ADR-045, ADR-055, ADR-168 S2-2) | `src/layout/LayoutDslSchema.js` |
-| `context-0.7.schema.json` | `context/0.1`–`context/0.7` (ADR-046, ADR-049, ADR-053, ADR-104, ADR-165, ADR-168) | `src/context/ContextDslSchema.js` |
+| `context-0.7.schema.json` | `context/0.1`–`context/0.7` (ADR-046, ADR-049, ADR-053, ADR-104, ADR-165, ADR-168, ADR-195) | `src/context/ContextDslSchema.js` |
 
 ## Shape vs. meaning
 

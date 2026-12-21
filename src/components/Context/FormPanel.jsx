@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { ANSWER_KIND } from '../../context/FormProjection.js'
 import { OWNER_NONE_DECLARED } from '../../context/Ownership.js'
@@ -9,6 +9,7 @@ import { jobFunctionOf } from '../../context/ActorStance.js'
 import { COLOR } from '../../theme/tokens.js'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
+import { openingRange, openingWords, OPENING_FIT } from '../../view/OpeningMath.js'
 
 /**
  * FormPanel — dynamic intake form driven by `projectForm()` output (ADR-050 §4.4).
@@ -141,7 +142,10 @@ function QuestionItem({ question, actors, onAnswer }) {
         <span style={{ fontSize: '11px', color: '#c8c8c8' }}>{question.prompt}</span>
       </div>
       {question.answerKind === ANSWER_KIND.QUANTITY && (
-        <QuantityWidget onAnswer={onAnswer} />
+        <>
+          {question.against && <AgainstWidget question={question} onAnswer={onAnswer} />}
+          <QuantityWidget onAnswer={onAnswer} label={question.against ? 'or type it' : null} />
+        </>
       )}
       {question.answerKind === ANSWER_KIND.ACTOR_REF && (
         <ActorRefWidget actors={actors} onAnswer={onAnswer} />
@@ -173,13 +177,50 @@ function QuestionItem({ question, actors, onAnswer }) {
 
 // ── Answer widgets ─────────────────────────────────────────────────────────────
 
-function QuantityWidget({ onAnswer }) {
+/**
+ * Decide a size by looking (ADR-195 D2, Issue #518): a slider over the size of
+ * the 3D thing the fact declares (`question.against`), the jaws drawn in 3D as
+ * it moves, and the comparison in words. Answer writes the same `{value, unit}`
+ * as the number box below — the slider sits beside typing, it does not replace it.
+ */
+function AgainstWidget({ question, onAnswer }) {
+  const callbacks = useUIStore(s => s.callbacks)
+  const draft = useUIStore(s => s.context.quantityDraft)
+  const { name, axis, size } = question.against
+  const across = size[axis]
+  const range = openingRange(across)
+  const value = draft?.questionRef === question.ref ? draft.value : null
+  // Leaving the card (answered, panel closed) ends the draft and its jaws.
+  useEffect(() => () => callbacks.onPreviewQuantity?.(question.ref, null), [question.ref])   // eslint-disable-line react-hooks/exhaustive-deps
+  const words = openingWords({ opening: value ?? across, across, name, axis })
+  return (
+    <div data-against={question.against.ref} style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>
+      <div style={{ fontSize: '10px', color: COLOR.textSecondary }}>
+        Decide it against the {name.toLowerCase()} — move the slider and watch the jaws in 3D. {words.thing}.
+      </div>
+      <input type="range" min={range.min} max={range.max} step={range.step}
+        value={value ?? across} aria-label={`${question.ref} against ${name}`}
+        onChange={e => callbacks.onPreviewQuantity?.(question.ref, Number(e.target.value))}
+        style={{ width: '100%', minHeight: '28px', accentColor: COLOR.infoTone }} />
+      <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+        <span data-opening-words style={{ flex: 1, fontSize: '10px', color: value == null ? COLOR.textSecondary
+          : words.fit === OPENING_FIT.WIDER ? COLOR.infoTone : COLOR.cautionTone }}>
+          {value == null ? 'Move the slider to see the opening in 3D.' : words.compare}
+        </span>
+        <AnswerButton disabled={value == null} onClick={() => onAnswer({ value, unit: 'mm' })} />
+      </div>
+    </div>
+  )
+}
+
+function QuantityWidget({ onAnswer, label = null }) {
   const [value, setValue] = useState('')
   const [unit,  setUnit]  = useState('')
   const valid = value !== '' && !isNaN(Number(value))
 
   return (
     <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+      {label && <span style={{ fontSize: '10px', color: COLOR.textSecondary, whiteSpace: 'nowrap' }}>{label}</span>}
       <input
         type="number"
         value={value}
