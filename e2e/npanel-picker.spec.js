@@ -114,6 +114,29 @@ test.describe('IFC quick picks (ADR-186)', () => {
     await expect(chips.getByRole('button', { name: /Control Panel/ })).toHaveCount(0)
   })
 
+  test('a class used here is still a chip after a reload (ADR-186 D5, DEF-096)', async ({ page }) => {
+    const cube = await boot(page)
+    await page.touchscreen.tap(cube.x, cube.y)
+    await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
+    const set = page.getByRole('button', { name: /^Set$/ }).first()
+    await set.scrollIntoViewIfNeeded()
+    await set.tap()
+    const zone = picker(page).getByRole('option').filter({ hasText: 'IfcSpatialZone' })
+    await zone.scrollIntoViewIfNeeded()
+    await zone.tap()
+    await expect(picker(page)).toHaveCount(0)
+
+    await page.reload()
+    await expect(page.locator('#canvas-container canvas')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude === 'object' && window.__easyExtrude !== null)).toBe(true)
+    await page.touchscreen.tap(cube.x, cube.y)
+    await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
+    const chips = page.getByTestId('ifc-quick-picks')
+    await chips.scrollIntoViewIfNeeded()
+    // The reloaded scene is the default one, so the cube has no class: the used one leads the chips.
+    await expect(chips.getByRole('button').first()).toHaveText(/Spatial Zone/)
+  })
+
   test('the picker opens on the line equipment; building elements are folded', async ({ page }) => {
     const cube = await boot(page)
     await page.touchscreen.tap(cube.x, cube.y)
