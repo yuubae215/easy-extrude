@@ -10,6 +10,8 @@
  * this one place.
  */
 
+import { TOOLBAR } from './ToolbarPresence.js'
+
 /**
  * The number of things the compiled file puts in the 3D view.
  * @param {{layoutDsl?: {entities?: unknown[]}}|null|undefined} compiled — `compileContext()` output
@@ -30,12 +32,27 @@ export function layoutWords(n) {
   return n === 1 ? '3D: 1 thing to show' : `3D: ${n} things to show`
 }
 
-/** The 3D view's note when a loaded file has no layout and nothing is in the scene. */
-export const NO_LAYOUT_NOTE = Object.freeze({
-  headline: 'Nothing to show in 3D',
-  detail:   'This requirements file has no 3D layout — its requirements are in the panel below. '
-          + 'Add things with + Add, or choose a template with a layout (Robotics Checks has a whole cell).',
-})
+/**
+ * The 3D view's note when a loaded file has no layout and nothing is in the scene.
+ * Where to find + Add follows how the toolbar stands (PR #519 review): on a phone
+ * the Add row yields to the open requirements panel (ADR-194 D1), so the note
+ * must not point at a row that is not drawn — it says how to get it back. The
+ * words come from the toolbar's presence, so if ADR-194's open decision
+ * (PhoneHidesAddWhileThePanelIsOpen) changes, the note follows the screen.
+ * @param {string} toolbar — a `TOOLBAR` value
+ * @returns {{headline: string, detail: string}}
+ */
+export function noLayoutNote(toolbar) {
+  if (!Object.values(TOOLBAR).includes(toolbar)) throw new Error(`noLayoutNote: unknown toolbar presence: ${toolbar}`)
+  const add = toolbar === TOOLBAR.YIELDED
+    ? 'Close the requirements panel to get + Add back'
+    : 'Add things with + Add'
+  return {
+    headline: 'Nothing to show in 3D',
+    detail:   'This requirements file has no 3D layout — its requirements are in the panel below. '
+            + `${add}, or choose a template with a layout (Robotics Checks has a whole cell).`,
+  }
+}
 
 /**
  * Whether the 3D view says the note: a file is loaded, it brings no layout, and

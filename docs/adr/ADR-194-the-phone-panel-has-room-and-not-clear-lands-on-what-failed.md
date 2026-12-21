@@ -43,12 +43,16 @@
   (`LayoutPresence.layoutCountOf`)。カードは「No 3D layout — requirements only」/「3D: 8 things to show」。
   読み込んだファイルにレイアウトが無く、シーンも空のとき、3D の中央上に「Nothing to show in 3D — この
   ファイルにはレイアウトが無い。要件は下のパネル」と出す (クリックは取らない)。手で足した物があれば
-  出さない。
+  出さない。+ Add の在り処は Add の列の出方から引く (`noLayoutNote(toolbar)`): スマホで列が要件パネルに
+  譲っている (D1) あいだは「要件パネルを閉じると + Add が戻る」と言う — 描かれていない列を指さない
+  (PR #519 のレビュー)。
 - **D4 — `Not clear` は通らなかった check とその理由へ着く。** 行き先は 1 つ: check の判定を描く唯一の
   場所である HUD の引き出し。`Show what did not pass` (HUD と Properties の Checks の段の両方) が
   `showFailingChecks` で引き出しを開く頼み (`{tick}`) を出し、開閉は HUD が持つ (ADR-062 §2)。待ちの
   check は「Answer it on the Questions tab ▸」で、要件パネルのどの状態からでも Questions へ着く
-  (`openRequirementsTab` — ADR-193 の「連れて行く動詞」の契約)。check の判定の一覧は文書の縁
+  (`openRequirementsTab` — ADR-193 の「連れて行く動詞」の契約)。author と領域ビュー (ghost) は要件の
+  タブを描かないので、先に抜けてから開く (ghost は Matrix しか描かず、着くと空のパネルが残った —
+  PR #519 のレビュー)。check の判定の一覧は文書の縁
   (`_refreshDocReadModels`) でだけ書き、要件パネルを閉じても消さない — 見出し (`checksSummary`) と
   同じ縁なので食い違わない。引き出しと `No checks yet` の文から内部の語 (`Acceptance verdicts`、
   `operands`、`acceptance list`) を外す。

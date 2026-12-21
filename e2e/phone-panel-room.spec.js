@@ -56,3 +56,11 @@ test('every tab is reachable, and the file name takes one line', async ({ page }
   const nameBox = await name.boundingBox()
   expect(nameBox.height).toBeLessThan(20)   // one line of 10px text
 })
+
+test('with the Add row yielded, the empty-3D note says how to get + Add back (PR #519 review)', async ({ page }) => {
+  await boot(page)
+  await store(page, "return s.callbacks.onSelectTemplate('cell_simple')")
+  await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
+  await expect(page.getByTestId('mobile-toolbar')).toHaveCount(0)
+  await expect(page.locator('[data-no-layout-note]')).toContainText('Close the requirements panel to get + Add back')
+})

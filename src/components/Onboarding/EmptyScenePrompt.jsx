@@ -4,10 +4,10 @@ import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { enterMotion } from '../../view/ChromeMath.js'
 import { COLOR, Z } from '../../theme/tokens.js'
 import { hasFinePointer } from '../../view/Viewport.js'
-import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { APP_PURPOSE } from '../../view/AppPurpose.js'
 import { EMPTY_SCENE_SETTLE_MS, emptyScenePromptVisible, emptySceneMoves } from '../../view/EmptyScenePrompt.js'
-import { NO_LAYOUT_NOTE, noLayoutNoteVisible } from '../../view/LayoutPresence.js'
+import { noLayoutNote, noLayoutNoteVisible } from '../../view/LayoutPresence.js'
 
 /**
  * EmptyScenePrompt — with nothing in the scene, the middle of the screen offers
@@ -107,7 +107,11 @@ export function NoLayoutNote() {
   const itemCount      = useUIStore(s => s.outlinerItems.length)
   const contextActive  = useUIStore(s => s.context.active)
   const docLayoutCount = useUIStore(s => s.context.docMeta?.layoutCount)
+  const toolbar        = useToolbarPresence()
   if (!contextActive || !noLayoutNoteVisible({ docLayoutCount, itemCount })) return null
+  // Where + Add is depends on how the toolbar stands — on a phone it yields to
+  // the open panel (ADR-194 D1), so the note says how to get it back.
+  const note = noLayoutNote(toolbar)
   return (
     <div style={{
       position: 'fixed', left: 0, right: 0, top: '22%',
@@ -119,8 +123,8 @@ export function NoLayoutNote() {
         padding: '10px 14px', color: COLOR.textPrimary,
         fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: 12,
       }}>
-        <strong style={{ fontSize: 13 }}>{NO_LAYOUT_NOTE.headline}</strong>
-        <p style={{ margin: '4px 0 0', lineHeight: 1.5, color: COLOR.textSecondary }}>{NO_LAYOUT_NOTE.detail}</p>
+        <strong style={{ fontSize: 13 }}>{note.headline}</strong>
+        <p style={{ margin: '4px 0 0', lineHeight: 1.5, color: COLOR.textSecondary }}>{note.detail}</p>
       </section>
     </div>
   )

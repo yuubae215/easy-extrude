@@ -1690,13 +1690,15 @@ export class ContextController {
   /**
    * Open the requirements panel on one tab, from any state of the panel (ADR-194
    * D4 — the "take me there" contract of ADR-193): not loaded → say why; authoring
-   * → leave it; closed → open; open on another tab → switch. A blocked check's
+   * or the regions view → leave it (neither draws the requirements tabs — the
+   * regions view draws Matrix only, so landing there left an empty panel; PR #519
+   * review); closed → open; open on another tab → switch. A blocked check's
    * "Answer it" lands on Questions this way, where its question is.
    * @param {string} tab — a `FLOOR_TAB` id
    */
   openRequirementsTab(tab) {
     if (!this._ctxService.loaded) { this.enterNegotiation(); return }   // says why
-    if (this.isAuthoring) this.exit()
+    if (this.isActive && !this.isNegotiation) this.exit()   // author / ghost
     if (!this.isActive) this._startNegotiation()
     useUIStore.getState().actions.contextSetTab(tab)
   }

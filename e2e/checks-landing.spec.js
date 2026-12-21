@@ -67,6 +67,16 @@ test('a blocked check is one press from its question — with the panel closed o
   await expect.poll(() => store(page, 'return s.context.inspectorTab')).toBe('questions')
 })
 
+test('from the regions view, "Answer it" leaves it and lands on Questions (PR #519 review)', async ({ page }) => {
+  await boot(page)
+  await load(page, 'cell_region')
+  await store(page, 's.callbacks.onContextExit()')
+  await store(page, 's.callbacks.onContextRegionGhost()')
+  await expect.poll(() => store(page, 'return s.context.mode')).toBe('ghost')
+  await store(page, "s.callbacks.onOpenRequirementsTab('questions')")
+  await expect.poll(() => store(page, 'return [s.context.mode, s.context.inspectorTab]')).toEqual(['negotiate', 'questions'])
+})
+
 test('each template card says what it puts in 3D, and an empty view says why', async ({ page }) => {
   await boot(page)
   await store(page, 's.callbacks.onOpenTemplateGallery()')
