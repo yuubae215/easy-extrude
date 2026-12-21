@@ -19,11 +19,15 @@
  * @module view/CriteriaFigureMath
  */
 
+import { expectationScaleOf } from './CriteriaScale.js'
+
 export const FIGURE_W = 150
 export const FIGURE_H = 110
 
 /** Where `v` sits in [lo, hi], clamped to [0, 1] (the box is finite). */
 const unit = (v, lo, hi) => Math.min(1, Math.max(0, (v - lo) / (hi - lo)))
+/** Where `v` sits on an element's declared scale (CriteriaScale — the slider's range too). */
+const scaled = (key, v) => { const { min, max } = expectationScaleOf(key); return unit(v, min, max) }
 
 /**
  * Per element: how the expectation becomes a picture.
@@ -37,7 +41,7 @@ const FIGURE_BY_ELEMENT = Object.freeze({
     return { shapes, caption: `${perMinute} per minute — one every ${v} s` }
   },
   positionAccuracy: (v) => {
-    const r = 4 + unit(v, 0, 2) * 36
+    const r = 4 + scaled('positionAccuracy', v) * 36
     return {
       shapes: [
         { kind: 'circle', cx: 75, cy: 52, r: 42, tone: 'neutral' },
@@ -49,7 +53,7 @@ const FIGURE_BY_ELEMENT = Object.freeze({
     }
   },
   holdMargin: (v) => {
-    const h = 10 + unit(v, 0, 5) * 70
+    const h = 10 + scaled('holdMargin', v) * 70
     return {
       shapes: [
         { kind: 'rect', x: 62, y: 20, w: 26, h: 12, tone: 'neutral', fill: true },  // gripper
@@ -61,22 +65,23 @@ const FIGURE_BY_ELEMENT = Object.freeze({
     }
   },
   equipmentCost: (v) => ({
-    shapes: [{ kind: 'rect', x: 10, y: 44, w: 10 + unit(v, 0, 20_000_000) * 120, h: 16, tone: 'reveal', fill: true }],
+    shapes: [{ kind: 'rect', x: 10, y: 44, w: 10 + scaled('equipmentCost', v) * 120, h: 16, tone: 'reveal', fill: true }],
     caption: `up to ${Math.round(v).toLocaleString('en-US')} JPY`,
   }),
   maintainability: (v) => {
-    const m = Math.min(120, Math.max(0, v))
-    const a = (m / 120) * 2 * Math.PI
+    const { max } = expectationScaleOf('maintainability')
+    const m = Math.min(max, Math.max(0, v))
+    const a = (m / max) * 2 * Math.PI
     return {
       shapes: [
         { kind: 'circle', cx: 75, cy: 50, r: 32, tone: 'neutral', width: 6 },
-        { kind: 'arc', cx: 75, cy: 50, r: 32, end: a, large: m > 60, tone: 'reveal', width: 6 },
+        { kind: 'arc', cx: 75, cy: 50, r: 32, end: a, large: m > max / 2, tone: 'reveal', width: 6 },
       ],
       caption: `a part swapped in ${v} min`,
     }
   },
   humanClearance: (v) => {
-    const r = 14 + unit(v, 0, 1500) * 38
+    const r = 14 + scaled('humanClearance', v) * 38
     return {
       shapes: [
         { kind: 'circle', cx: 58, cy: 55, r, tone: 'danger', fill: true, dash: true }, // the margin
@@ -88,7 +93,7 @@ const FIGURE_BY_ELEMENT = Object.freeze({
     }
   },
   stoppingDistance: (v) => {
-    const d = 10 + unit(v, 0, 400) * 110
+    const d = 10 + scaled('stoppingDistance', v) * 110
     return {
       shapes: [
         { kind: 'rect', x: 8, y: 44, w: 14, h: 14, tone: 'neutral', fill: true },

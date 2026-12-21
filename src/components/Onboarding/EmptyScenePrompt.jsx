@@ -108,7 +108,8 @@ export function NoLayoutNote() {
   const contextActive  = useUIStore(s => s.context.active)
   const docLayoutCount = useUIStore(s => s.context.docMeta?.layoutCount)
   const toolbar        = useToolbarPresence()
-  if (!contextActive || !noLayoutNoteVisible({ docLayoutCount, itemCount })) return null
+  const docIntakeOpen  = useUIStore(s => s.docIntake !== null)
+  if (!contextActive || !noLayoutNoteVisible({ docLayoutCount, itemCount, docIntakeOpen })) return null
   // Where + Add is depends on how the toolbar stands — on a phone it yields to
   // the open panel (ADR-194 D1), so the note says how to get it back.
   const note = noLayoutNote(toolbar)

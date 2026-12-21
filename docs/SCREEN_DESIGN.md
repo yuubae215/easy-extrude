@@ -179,6 +179,15 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   Answer; the number box stays beside it as `or type it`.
   If that thing is not in 3D (deleted), the card shows no slider: it says so in
   one line and keeps only the number box.
+- **Criteria set by feel (ADR-196):** in the criteria hearing, Step 2 shows a
+  D/Q/C/S radar (D up, Q right, C down, S left, 0–100). Pulling near an axis moves
+  that axis only; each axis says `value · share %`. Step 3 gives every element an
+  expectation slider (ranges from `CriteriaScale`) and a weight slider (0–10);
+  a typed value past the slider rests the thumb at its end with `past →` /
+  `← past`. Both steps say `Provisional` while the line is in hearing; the line
+  status reads `Provisional — …` / `Final — …`. Nothing is written until Save.
+- The empty-3D note (`Nothing to show in 3D`) is hidden while the Document intake
+  drawer is open.
 
 #### Requirements panel on a phone (ADR-194)
 - While the panel is open, the Mobile Toolbar (below) yields its 60px to the
