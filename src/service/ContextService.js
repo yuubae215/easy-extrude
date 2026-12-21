@@ -709,7 +709,7 @@ export class ContextService extends EventEmitter {
     return projectRegionGhosts(this._doc, this._validatorResult, { approvedRefs: this._approvedRefs() })
   }
   projectForm() {
-    return projectForm(this._validatorResult)
+    return projectForm(this._validatorResult, this._doc)
   }
 
   /**

@@ -1489,6 +1489,12 @@ export class AppController {
       // `contextualDimmed` reports the claim a variable selection makes, so the
       // regression can ask that selecting a number does NOT make the entities it
       // constrains vanish (D5) rather than merely that it did not crash.
+      // The jaws drawn for a size being decided (ADR-195 D2) — a WebGL picture a
+      // test cannot read off the canvas, so its one owner reports what it drew.
+      openingPreviewState: () => {
+        const v = this._ctxCtrl?._openingPreview
+        return v ? { questionRef: v.questionRef, opening: v.opening, inScene: !!this._sceneView.scene.getObjectByName('opening-preview') } : null
+      },
       selectionState: () => ({
         kind:        this._selMgr.selection.kind,
         count:       this._selMgr.count,
@@ -2883,7 +2889,18 @@ export class AppController {
   focusSelection() {
     const sphere = this._focusSphere()
     if (!sphere) return
-    const end = this._sceneView.focusPose(sphere.center, sphere.radius)
+    this.flyToSphere(sphere.center, sphere.radius)
+  }
+
+  /**
+   * The flight `focusSelection` makes, to any sphere — for a caller that frames
+   * something it is about to draw rather than the selection (ADR-195 D2: the
+   * jaws of the opening being decided). Same entry, same governor, same rules.
+   * @param {THREE.Vector3} center
+   * @param {number} radius
+   */
+  flyToSphere(center, radius) {
+    const end = this._sceneView.focusPose(center, radius)
     this._finishBootReveal()   // a deliberate reframe supersedes the boot fly-in
     this._finishCameraFlight() // never stack two flights
     this._cameraFlight = this._motion.spawn(reduced =>

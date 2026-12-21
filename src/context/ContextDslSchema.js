@@ -114,6 +114,12 @@
  *   owners[]                who may change a zone: `{of: <zone ref>, owner:
  *                           <actor ref> | "none"}`. No row = undeclared (the
  *                           counted zero, never filled in). R16 asks it.
+ *
+ * ADR-195 D1 additive field (optional, still context/0.7 — same precedent):
+ *   given[].against         per attribute, the layout thing its value is read
+ *                           against and the axis: `{stroke: {ref: "workpiece",
+ *                           axis: "y"}}`. Meaning (ref resolves to a sized
+ *                           thing, the attribute exists) in context/ValueAgainst.js.
  */
 
 import { PROPOSAL_STATE, PROPOSAL_REF_PREFIX } from './Proposal.js'

@@ -15,6 +15,7 @@
  * in ContextValidator.js and is exercised by the ContextCompiler/Conflict/
  * Phase2-4 suites — the schema is the shape, the validator is the meaning.
  */
+import { AGAINST_AXES } from '../context/ValueAgainst.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -167,6 +168,10 @@ test('a mix key outside QCD + S, or a negative weight, is rejected', () => {
 
 test('schema fact status enum matches VALID_FACT_STATUS', () => {
   assert.deepEqual(schema.$defs.fact.properties.status.enum, VALID_FACT_STATUS)
+})
+
+test('schema fact against axis enum matches AGAINST_AXES (ADR-195 D1)', () => {
+  assert.deepEqual(schema.$defs.fact.properties.against.additionalProperties.properties.axis.enum, [...AGAINST_AXES])
 })
 
 test('schema check mode enum matches VALID_CHECK_MODES', () => {

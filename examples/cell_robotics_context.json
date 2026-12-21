@@ -43,6 +43,12 @@
       "attrs": {
         "stroke": "unknown"
       },
+      "against": {
+        "stroke": {
+          "ref": "workpiece",
+          "axis": "y"
+        }
+      },
       "status": "asserted",
       "evidence": [
         "src_teach_session"

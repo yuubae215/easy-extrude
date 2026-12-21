@@ -17,6 +17,8 @@
  * @module context/FormProjection
  */
 
+import { againstOf } from './ValueAgainst.js'
+
 /**
  * Answer kinds tell a form renderer what input widget each question needs and
  * what shape the answer must take to satisfy the raising rule.
@@ -60,11 +62,17 @@ const KIND_BY_RULE = {
 /**
  * Project a validator result's OpenQuestions into structured form questions.
  *
+ * A quantity question whose fact declares what its value is read against
+ * (`fact.against` — ADR-195 D1) carries `against`: the 3D thing, its axis and
+ * size, so the form can offer a slider and the 3D view the jaws. Without a
+ * declaration the field is absent and the question keeps its number box.
+ *
  * @param {{ openQuestions: object[] }} result — output of validateContext()
- * @returns {Array<{ ref: string, raisedBy: string, target: string, prompt: string, answerKind: string }>}
+ * @param {object} [doc] — the document (for `against`); omitted → no `against`
+ * @returns {Array<{ ref: string, raisedBy: string, target: string, prompt: string, answerKind: string, against?: object }>}
  *          sorted by ref (deterministic)
  */
-export function projectForm(result) {
+export function projectForm(result, doc = null) {
   const questions = (result?.openQuestions ?? []).map(oq => {
     const answerKind = KIND_BY_RULE[oq.raisedBy]
     if (!answerKind) {
@@ -74,12 +82,14 @@ export function projectForm(result) {
         'Add the rule to KIND_BY_RULE (and its application to FormApplication) — a default here ' +
         'would render an input that cannot clear the question (PHILOSOPHY #31).')
     }
+    const against = answerKind === ANSWER_KIND.QUANTITY ? againstOf(doc, oq.about) : null
     return {
       ref:      oq.ref,
       raisedBy: oq.raisedBy,
       target:   oq.about,
       prompt:   oq.summary,
       answerKind,
+      ...(against ? { against } : {}),
     }
   })
 
