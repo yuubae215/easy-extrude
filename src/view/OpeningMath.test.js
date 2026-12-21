@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { openingRange, jawsFor, openingFit, openingWords, OPENING_FIT, JAW_THICKNESS_MM } from './OpeningMath.js'
+import { openingRange, jawsFor, openingFit, openingWords, OPENING_FIT, JAW_THICKNESS_MM, againstInView, againstMissingWords } from './OpeningMath.js'
 
 test('the slider runs from closed to well past the thing', () => {
   assert.deepEqual(openingRange(40), { min: 0, max: 90, step: 1 })     // 40 + 50
@@ -27,4 +27,13 @@ test('wider / exact / narrower each have their own words', () => {
   assert.equal(w.compare, 'Opening 52 mm — 12 mm wider than the workpiece')
   assert.match(openingWords({ opening: 32, across: 40, name: 'Workpiece', axis: 'y' }).compare, /8 mm narrower: it cannot open around/)
   assert.match(openingWords({ opening: 40, across: 40, name: 'Workpiece', axis: 'y' }).compare, /exactly as wide/)
+})
+
+test('the slider is offered only while the thing is in 3D (PR #520 review)', () => {
+  const against = { objectId: 'solid_workpiece' }
+  assert.equal(againstInView(against, [{ id: 'solid_table' }, { id: 'solid_workpiece' }]), true)
+  assert.equal(againstInView(against, [{ id: 'solid_table' }]), false)
+  assert.equal(againstInView(against, []), false)                  // an emptied scene (ADR-189)
+  assert.throws(() => againstInView({}, []))                       // no id → not silently "missing"
+  assert.match(againstMissingWords('Workpiece'), /^Workpiece is not in the 3D view.*type the value/)
 })

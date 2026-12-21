@@ -48,6 +48,11 @@
 - Robotics の Questions で、グリッパーの質問にスライダーが出る。動かすと 3D のワークの両脇に青い顎が出る
   (ワークより狭いと黄色)。Answer を押すと質問が消え、顎も消え、`a_gripper_env` が blocked から判定に変わる。
 - 要件パネルを閉じる・質問に答える・別のファイルを読むと、下書きと顎は消える。
+- **比べる物が 3D に無いとき (消した — ADR-189 で空にできる)、カードはスライダーを出さない。** 理由を 1 行書き
+  (「Workpiece is not in the 3D view … type the value below」)、「or type it」の数値の箱だけを残す。有無はカードを
+  描くときに問う (`OpeningMath.againstInView` — Outliner の項目に `against.objectId` が在るか)。PR #520 のレビューで、
+  スライダーの刻みごとに警告のトーストが積み上がり、スライダーは使えないまま残ると指摘されたのを直した。
+  コントローラ側の守りも残すが、言うのは質問ごとに 1 回。
 
 ## 正直な限界
 
@@ -69,5 +74,6 @@ goal ごとの支えの正本は論証木 `docs/gsn/adr-195-a-size-is-decided-ag
 - `src/view/OpeningMath.test.js` — スライダーの範囲、顎の位置 (内側の間 = 値)、広い / ちょうど / 狭いの言葉。
 - `src/schema/ContextSchema.test.js` — `against.axis` の列挙が `AGAINST_AXES` と同じ。
 - `e2e/opening-against.spec.js` — スライダーで顎が出て値が変わり、下書きは判定を変えず、Answer で質問と顎が消え
-  blocked が消える。要件パネルを閉じると下書きと顎が消える。
+  blocked が消える。要件パネルを閉じると下書きと顎が消える。ワークを消すとスライダーが消えて理由を言い、顎と
+  下書きも消え、トーストは出ない。
 - `e2e/opening-against-phone.spec.js` — スマホで指の太さのスライダーに届き、タップで値が決まり、顎が出る。

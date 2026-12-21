@@ -61,3 +61,31 @@ test('closing the panel ends the draft and takes the jaws away', async ({ page }
   await expect.poll(() => preview(page)).toBe(null)
   expect(await store(page, 'return s.context.quantityDraft')).toBe(null)
 })
+
+test('with the workpiece deleted, the card offers no slider and says why — no toasts pile up (PR #520 review)', async ({ page }) => {
+  await boot(page)
+  await store(page, "return s.callbacks.onSelectTemplate('cell_robotics')")
+  await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
+  await store(page, "s.actions.contextSetTab('questions')")
+  const card = page.locator('[data-against="workpiece"]')
+  await expect(card.getByRole('slider')).toBeVisible()
+  await card.getByRole('slider').fill('60')
+  await expect.poll(() => preview(page).then(p => p?.opening)).toBe(60)
+
+  // Delete the workpiece the way an Outliner row click + the Delete key does.
+  expect(await store(page, "return s.outlinerItems.some(i => i.id === 'solid_workpiece')")).toBe(true)
+  await store(page, "s.callbacks.outlinerOnSelect('solid_workpiece')")
+  await page.locator('#canvas-container canvas').hover()
+  await page.keyboard.press('Delete')
+  await expect.poll(() => store(page, "return s.outlinerItems.some(i => i.id === 'solid_workpiece')")).toBe(false)
+
+  // Selecting a thing turns the panel to its Why tab (ADR-190); go back to the question.
+  await store(page, "s.actions.contextSetTab('questions')")
+  await expect(card).toHaveAttribute('data-against-missing', 'true')
+  await expect(card).toHaveText(/Workpiece is not in the 3D view.*type the value below/)
+  await expect(card.getByRole('slider')).toHaveCount(0)
+  await expect(page.getByText('or type it')).toBeVisible()        // the number box stays
+  await expect.poll(() => preview(page)).toBe(null)                // the jaws went with the workpiece
+  expect(await store(page, 'return s.context.quantityDraft')).toBe(null)
+  expect(await store(page, "return s.toasts.filter(t => /not in the 3D view/.test(t.msg)).length")).toBe(0)
+})

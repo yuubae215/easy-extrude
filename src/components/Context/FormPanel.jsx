@@ -9,7 +9,7 @@ import { jobFunctionOf } from '../../context/ActorStance.js'
 import { COLOR } from '../../theme/tokens.js'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
-import { openingRange, openingWords, OPENING_FIT } from '../../view/OpeningMath.js'
+import { openingRange, openingWords, OPENING_FIT, againstInView, againstMissingWords } from '../../view/OpeningMath.js'
 
 /**
  * FormPanel — dynamic intake form driven by `projectForm()` output (ADR-050 §4.4).
@@ -186,12 +186,25 @@ function QuestionItem({ question, actors, onAnswer }) {
 function AgainstWidget({ question, onAnswer }) {
   const callbacks = useUIStore(s => s.callbacks)
   const draft = useUIStore(s => s.context.quantityDraft)
+  // Asked when the card is drawn (PR #520 review): with the thing gone from 3D
+  // the slider would only warn on every step and never draw the jaws.
+  const inView = useUIStore(s => againstInView(question.against, s.outlinerItems))
   const { name, axis, size } = question.against
   const across = size[axis]
   const range = openingRange(across)
   const value = draft?.questionRef === question.ref ? draft.value : null
-  // Leaving the card (answered, panel closed) ends the draft and its jaws.
+  // Leaving the card (answered, panel closed) — or the thing leaving 3D — ends
+  // the draft and its jaws.
   useEffect(() => () => callbacks.onPreviewQuantity?.(question.ref, null), [question.ref])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!inView) callbacks.onPreviewQuantity?.(question.ref, null) }, [inView])   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!inView) {
+    return (
+      <div data-against={question.against.ref} data-against-missing
+        style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '6px' }}>
+        {againstMissingWords(name)}
+      </div>
+    )
+  }
   const words = openingWords({ opening: value ?? across, across, name, axis })
   return (
     <div data-against={question.against.ref} style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>

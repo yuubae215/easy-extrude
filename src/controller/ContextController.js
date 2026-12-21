@@ -191,6 +191,8 @@ export class ContextController {
     this._intakeGhost = null
     /** Jaw plates for the opening being decided (ADR-195 D2) — 0..1, sole owner here. */
     this._openingPreview = null
+    /** @type {string|null} the question whose missing thing was already told (PR #520 review) */
+    this._openingMissingToldFor = null
 
     // ── Parametric asset viewer (ADR-063 Phase 4) ──────────────────────────────
     /** @type {ParametricPreviewView|null} live asset ghost preview (sole owner) */
@@ -1589,10 +1591,17 @@ export class ContextController {
     const entities = this._ctxService.getCompiled()?.layoutDsl?.entities ?? []
     const solid = this._ctrl._scene.objects.get(buildRefMap(entities).get(q.against.ref))
     if (!(solid instanceof Solid)) {
+      // The card offers no slider while the thing is out of 3D (`againstInView`),
+      // so this is a race at most. Say it once per question, not once per step
+      // (PR #520 review — a drag would stack dozens of the same toast).
       this._endOpeningPreview()
-      this._ctrl._uiView.showToast(`${q.against.name} is not in the 3D view — the opening cannot be shown against it.`, { type: 'warn' })
+      if (this._openingMissingToldFor !== questionRef) {
+        this._openingMissingToldFor = questionRef
+        this._ctrl._uiView.showToast(`${q.against.name} is not in the 3D view — the opening cannot be shown against it.`, { type: 'warn' })
+      }
       return
     }
+    this._openingMissingToldFor = null
     const across = q.against.size[q.against.axis]
     if (!this._openingPreview || this._openingPreview.questionRef !== questionRef) {
       this._disposeOpeningPreview()

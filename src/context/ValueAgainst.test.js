@@ -10,7 +10,7 @@ const robotics = () => JSON.parse(readFileSync(new URL('../../examples/cell_robo
 test('Robotics Checks reads the gripper opening against the workpiece across y (ADR-195 D1)', () => {
   const doc = robotics()
   assert.deepEqual(againstOf(doc, 'f_gripper.attrs.stroke'),
-    { ref: 'workpiece', axis: 'y', name: 'Workpiece', size: { x: 80, y: 40, z: 60 } })
+    { ref: 'workpiece', axis: 'y', name: 'Workpiece', size: { x: 80, y: 40, z: 60 }, objectId: 'solid_workpiece' })
   assert.deepEqual(againstErrors(doc), [])
 })
 

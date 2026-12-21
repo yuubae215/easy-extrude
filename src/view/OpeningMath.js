@@ -67,3 +67,23 @@ export function openingWords({ opening, across, name, axis }) {
     : `Opening ${opening} mm — ${diff} mm narrower: it cannot open around the ${name.toLowerCase()}`
   return { thing: `${name} is ${across} mm across (${axis})`, compare, fit }
 }
+
+/**
+ * Whether the thing a size is read against is in the 3D view now (PR #520
+ * review). The slider draws jaws beside that thing, so with the thing gone
+ * (deleted — the scene may be empty, ADR-189) the card offers no slider: it
+ * says why and keeps the number box. Asked when the card is drawn, not on each
+ * slider step.
+ * @param {{objectId: string}} against
+ * @param {Array<{id: string}>} sceneItems — the outliner's items (one per 3D object)
+ * @returns {boolean}
+ */
+export function againstInView(against, sceneItems) {
+  if (typeof against?.objectId !== 'string') throw new Error('againstInView: against.objectId is required')
+  return sceneItems.some(i => i.id === against.objectId)
+}
+
+/** What the card says when the thing is not in 3D. */
+export function againstMissingWords(name) {
+  return `${name} is not in the 3D view, so the opening cannot be shown against it — type the value below.`
+}

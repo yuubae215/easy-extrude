@@ -177,6 +177,8 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   wider, amber when as wide or narrower) and the card says the difference in mm.
   The first move frames the camera on the thing once. Nothing is written until
   Answer; the number box stays beside it as `or type it`.
+  If that thing is not in 3D (deleted), the card shows no slider: it says so in
+  one line and keeps only the number box.
 
 #### Requirements panel on a phone (ADR-194)
 - While the panel is open, the Mobile Toolbar (below) yields its 60px to the

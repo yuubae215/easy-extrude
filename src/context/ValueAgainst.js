@@ -19,6 +19,8 @@
  * @module context/ValueAgainst
  */
 
+import { buildRefMap } from '../layout/LayoutCompiler.js'
+
 /** The axes a value can be read along — the keys of a Solid's `dimensions`. */
 export const AGAINST_AXES = Object.freeze(['x', 'y', 'z'])
 
@@ -31,7 +33,10 @@ function layoutEntities(doc) {
  * The declared comparison for one question target, or null when none is declared.
  * @param {object} doc — a Context DSL document
  * @param {string} about — the OpenQuestion's `about`, `"<factRef>.attrs.<key>"`
- * @returns {{ref: string, axis: string, name: string, size: {x:number,y:number,z:number}}|null}
+ * `objectId` is the id the layout compiler gives that thing in the scene, so the
+ * card can ask whether it is in 3D now (it may be deleted — ADR-189) before it
+ * offers a slider that would draw jaws beside it.
+ * @returns {{ref: string, axis: string, name: string, size: {x:number,y:number,z:number}, objectId: string}|null}
  */
 export function againstOf(doc, about) {
   const [factRef, seg, key] = String(about ?? '').split('.')
@@ -41,7 +46,8 @@ export function againstOf(doc, about) {
   if (!row) return null
   const entity = layoutEntities(doc).find(e => e.ref === row.ref)
   if (!entity?.dimensions || !AGAINST_AXES.includes(row.axis)) return null   // the validator reports it
-  return { ref: row.ref, axis: row.axis, name: entity.name ?? row.ref, size: { ...entity.dimensions } }
+  return { ref: row.ref, axis: row.axis, name: entity.name ?? row.ref, size: { ...entity.dimensions },
+    objectId: buildRefMap([entity]).get(row.ref) }
 }
 
 /**
