@@ -20,10 +20,9 @@ import {
   LEFT_CORNER_STACK, leftCornerBottom,
 } from './EdgeOccupancy.js'
 import { MIN_SUPPORTED_WIDTH } from './Viewport.js'
-import { TOOLBAR } from './ToolbarPresence.js'
+import { TOOLBAR, isNarrowPresence } from './ToolbarPresence.js'
 
 const PRESENCES = Object.values(TOOLBAR)
-const narrowOf = toolbar => toolbar === TOOLBAR.STANDING
 
 test('未宣言の下端の段では throw する — 既定へ落ちない (原則 #31)', () => {
   assert.throws(() => bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier: 'somewhere-new' }),
@@ -52,7 +51,7 @@ test('一時のツールバー (広い画面のタッチ) — z が上の浮遊�
   assert.equal(
     bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier: BOTTOM_TIER.DOCK, floorOpen: true })
       - bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier: BOTTOM_TIER.DOCK }),
-    floorHeight({ isMobile: false }))
+    floorHeight({ toolbar: TOOLBAR.NONE }))
 })
 
 test('宣言された段はすべて計算できる (宣言と実装が揃っている)', () => {
@@ -91,7 +90,7 @@ test('場が開くと下端の住人はちょうど場の高さだけ退く — 
     for (const toolbar of PRESENCES) {
       const closed = bottomEdgeOffset({ toolbar, tier, floorOpen: false })
       const open   = bottomEdgeOffset({ toolbar, tier, floorOpen: true })
-      assert.equal(open - closed, floorHeight({ isMobile: narrowOf(toolbar) }),
+      assert.equal(open - closed, floorHeight({ toolbar }),
         `段 ${tier} (toolbar=${toolbar}) の退き量が場の高さと一致しない`)
     }
   }
@@ -119,12 +118,25 @@ test('段は単調 — 上の段ほど高い (重なりを算術で禁じる)', 
           > bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier: BOTTOM_TIER.FLOATING }) + 40)
 })
 
+test('譲られたツールバーの高さは場が受け取る — 3D の高さは変わらず、場の中身が増える (ADR-194 D1)', () => {
+  const standingTop = bottomEdgeOffset({ toolbar: TOOLBAR.STANDING, tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar: TOOLBAR.STANDING })
+  const yieldedTop  = bottomEdgeOffset({ toolbar: TOOLBAR.YIELDED,  tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar: TOOLBAR.YIELDED })
+  assert.equal(yieldedTop, standingTop, '場の上端が動くと 3D の見える量が変わってしまう')
+  assert.equal(floorHeight({ toolbar: TOOLBAR.YIELDED }) - floorHeight({ toolbar: TOOLBAR.STANDING }), 60)
+  // 譲ったあいだ、端に密着する住人 (N パネル) も動かない。
+  assert.equal(
+    bottomEdgeOffset({ toolbar: TOOLBAR.YIELDED,  tier: BOTTOM_TIER.DOCK, floorOpen: true }),
+    bottomEdgeOffset({ toolbar: TOOLBAR.STANDING, tier: BOTTOM_TIER.DOCK, floorOpen: true }))
+  assert.ok(isNarrowPresence(TOOLBAR.YIELDED))
+  assert.throws(() => floorHeight({ toolbar: 'somewhere' }), /TOOLBAR のいずれでもない/)
+})
+
 test('場は 3D を覆い切らない高さである (ADR-106 D1 の禁止事項)', () => {
   // 覆うなら場ではなくモーダルであり、それは v1 で却下されている。ここで問えるのは
   // 「器の高さがビューポートに対して支配的でない」ことまで — 実際に 3D が読めるかは
   // e2e の側 (境界は宣言であって推論ではない)。
   for (const toolbar of PRESENCES) {
-    const h = floorHeight({ isMobile: narrowOf(toolbar) })
+    const h = floorHeight({ toolbar })
     assert.ok(h >= 180, `場が低すぎて actor × variable の表が読めない (${h}px)`)
     assert.ok(h <= 320, `場が高すぎる — 3D を覆い切る器はモーダルであって場ではない (${h}px)`)
   }

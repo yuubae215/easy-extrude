@@ -34,16 +34,28 @@ export const TOOLBAR = Object.freeze({
   STANDING: 'standing',
   /** 広いレイアウト × タッチ × 出口の列 — 操作のあいだだけ出る。 */
   TRANSIENT: 'transient',
+  /**
+   * 狭いレイアウトで、要求パネル (場) が開いていて、今の列が出口ではない —
+   * 列は**場に高さを譲って**描かれない (ADR-194 D1)。Add / Grab … は場で話している
+   * あいだ使わない一方、場はスマホで 1 項目ぶんしか見えなかった (2026-12-20 の指摘)。
+   * 出口の列 (Confirm / Cancel) は譲らない — 出口は幅ではなく入力で決める (原則 #14)。
+   */
+  YIELDED: 'yielded',
 })
 
+/** 狭いレイアウトか — `STANDING` と `YIELDED` のどちらか (幅の答えは出方から読む)。 */
+export const isNarrowPresence = presence =>
+  presence === TOOLBAR.STANDING || presence === TOOLBAR.YIELDED
+
 /**
- * @param {{ narrow: boolean, finePointer: boolean, exitRow: boolean }} facts
+ * @param {{ narrow: boolean, finePointer: boolean, exitRow: boolean, floorOpen?: boolean }} facts
  *   narrow      — 狭いレイアウトか (`isNarrowViewport`)
  *   finePointer — 精密ポインタを持つか (`hasFinePointer`)
  *   exitRow     — 今の列が操作の出口か (`UIStateManager.updateMobileToolbar` が宣言する)
+ *   floorOpen   — 下部の要求パネル (場) が開いているか (`floorIsOpen`)
  * @returns {string} `TOOLBAR` のいずれか
  */
-export function toolbarPresence({ narrow, finePointer, exitRow }) {
-  if (narrow) return TOOLBAR.STANDING
+export function toolbarPresence({ narrow, finePointer, exitRow, floorOpen = false }) {
+  if (narrow) return floorOpen && !exitRow ? TOOLBAR.YIELDED : TOOLBAR.STANDING
   return exitRow && !finePointer ? TOOLBAR.TRANSIENT : TOOLBAR.NONE
 }

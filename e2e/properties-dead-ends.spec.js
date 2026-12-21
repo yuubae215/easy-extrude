@@ -47,7 +47,7 @@ test('a file with no checks says where checks are written, and the button saves 
   await openProperties(page)
 
   await expect(page.getByText('No checks yet').first()).toBeVisible()
-  await expect(page.getByText(/acceptance list; the app has no form for them yet/).first()).toBeVisible()
+  await expect(page.getByText(/The app has no form for adding a check yet/).first()).toBeVisible()
   await expect(page.getByText(/Guided intake \(wizard\)/)).toHaveCount(0)
 
   const saved = page.waitForEvent('download')

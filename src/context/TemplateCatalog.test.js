@@ -60,3 +60,20 @@ describe('exampleFiles', () => {
     assert.ok(files.every(f => /\.json$/.test(f)))
   })
 })
+
+// The name the requirements panel shows is the loaded file's own `meta.name`, so
+// an example's name is a user-facing string: it reads as the card the user
+// pressed, and carries no ADR numbers or phase labels (ADR-194 D2 — a phone
+// showed "(ADR-049)" under the panel's title, 2026-12-20).
+describe('example templates name themselves as their card does', () => {
+  it('meta.name equals the catalog name, with no internal labels', async () => {
+    const { readFileSync } = await import('node:fs')
+    const examples = TEMPLATE_CATALOG.filter(t => t.source.kind === 'example')
+    assert.ok(examples.length >= 4)
+    for (const t of examples) {
+      const doc = JSON.parse(readFileSync(new URL(`../../examples/${t.source.file}`, import.meta.url), 'utf8'))
+      assert.equal(doc.meta?.name, t.name, `${t.source.file} meta.name`)
+      assert.doesNotMatch(t.name, /ADR-\d|Phase \d/, `${t.id} name carries an internal label`)
+    }
+  })
+})

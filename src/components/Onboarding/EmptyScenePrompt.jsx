@@ -4,9 +4,10 @@ import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { enterMotion } from '../../view/ChromeMath.js'
 import { COLOR, Z } from '../../theme/tokens.js'
 import { hasFinePointer } from '../../view/Viewport.js'
-import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { APP_PURPOSE } from '../../view/AppPurpose.js'
 import { EMPTY_SCENE_SETTLE_MS, emptyScenePromptVisible, emptySceneMoves } from '../../view/EmptyScenePrompt.js'
+import { noLayoutNote, noLayoutNoteVisible } from '../../view/LayoutPresence.js'
 
 /**
  * EmptyScenePrompt — with nothing in the scene, the middle of the screen offers
@@ -90,6 +91,40 @@ export function EmptyScenePrompt() {
             Shift+A lists everything you can add.
           </p>
         )}
+      </section>
+    </div>
+  )
+}
+
+/**
+ * NoLayoutNote — the 3D view's sentence when the loaded requirements file has no
+ * layout and the scene holds nothing (ADR-194 D3). Robot Cell — Simple puts
+ * nothing in 3D by design; with the requirements panel open the empty-scene
+ * prompt stands down, so the view was blank with no word, and read as broken
+ * (2026-12-20). Text only — it takes no clicks, so the view around it still orbits.
+ */
+export function NoLayoutNote() {
+  const itemCount      = useUIStore(s => s.outlinerItems.length)
+  const contextActive  = useUIStore(s => s.context.active)
+  const docLayoutCount = useUIStore(s => s.context.docMeta?.layoutCount)
+  const toolbar        = useToolbarPresence()
+  if (!contextActive || !noLayoutNoteVisible({ docLayoutCount, itemCount })) return null
+  // Where + Add is depends on how the toolbar stands — on a phone it yields to
+  // the open panel (ADR-194 D1), so the note says how to get it back.
+  const note = noLayoutNote(toolbar)
+  return (
+    <div style={{
+      position: 'fixed', left: 0, right: 0, top: '22%',
+      display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: Z.overlay,
+    }}>
+      <section data-no-layout-note style={{
+        width: 'min(320px, calc(100vw - 32px))', boxSizing: 'border-box',
+        background: 'rgba(30, 30, 30, 0.82)', border: `1px solid ${COLOR.border}`, borderRadius: 8,
+        padding: '10px 14px', color: COLOR.textPrimary,
+        fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: 12,
+      }}>
+        <strong style={{ fontSize: 13 }}>{note.headline}</strong>
+        <p style={{ margin: '4px 0 0', lineHeight: 1.5, color: COLOR.textSecondary }}>{note.detail}</p>
       </section>
     </div>
   )

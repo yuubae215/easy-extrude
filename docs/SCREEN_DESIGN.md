@@ -152,7 +152,8 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   `src/view/PropertiesGroups.js`.
 - **No dead ends (ADR-192):** a variable in conflict shows `Resolve conflicts ▸`
   (opens the requirements panel on it). With no checks in the file, Checks says
-  they are written in the file's acceptance list and its button saves the file.
+  the app has no form for one yet (they are written into the saved file by
+  hand) and its button saves the file.
 - **A variable reads the same everywhere (ADR-193 / #483):** the Document tab,
   Properties and the Matrix say where a shared variable stands in one set of
   words (`✕ in conflict` / `◐ awaiting approval` / `✓ resolved` / `· no
@@ -163,6 +164,20 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   words and `Resolve conflicts ▸` take the variable to its Matrix row (opened,
   switched to Matrix, scrolled into view). The Properties header is sticky. On a
   phone, the header's Properties button carries a dot while a selection waits.
+- **Answers where the press lands (ADR-194):** `Not clear` → `Show what did not
+  pass` (in the checks HUD and in Properties) opens the HUD's drawer, where each
+  failing check shows its reason; a blocked check's `Answer it on the Questions
+  tab ▸` opens the requirements panel there. The drawer keeps its verdicts when
+  the panel closes. Each template card says what it puts in 3D (`No 3D layout —
+  requirements only` / `3D: 8 things to show`), and a loaded file with no layout
+  says `Nothing to show in 3D` over the empty view.
+
+#### Requirements panel on a phone (ADR-194)
+- While the panel is open, the Mobile Toolbar (below) yields its 60px to the
+  panel (220 → 280px); it comes back when the panel closes. An exit row
+  (Confirm / Cancel) never yields.
+- The tab row scrolls sideways; the file name takes one line (full name in its
+  title). Example files are named as their template cards.
 
 #### [E] Status Bar
 ```

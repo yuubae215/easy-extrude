@@ -1305,7 +1305,9 @@ A button that takes the person somewhere (`Resolve conflicts ▸`, a row's `◐ 
 
 **Bug history (2026-12, Issue #483 / #514):** `Resolve conflicts ▸` called `enterNegotiation()`, which returns at once when the requirements panel is active — so with the panel open on Cluster the button did nothing, and from closed the panel could open on Questions with the variable's row out of view. Found by `e2e/dead-ends.spec.js` while writing ADR-193.
 
-**Asked at:** `e2e/dead-ends.spec.js` ("Resolve lands on the variable's Matrix row — from closed, and from another tab") and `e2e/dead-ends-phone.spec.js`.
+**Second case (2026-12-20, ADR-194 — promoted to PHILOSOPHY #34):** `Not clear`'s `Open the requirements panel` called the same `enterNegotiation()`. It opened on Questions, and the requirements panel shows no check at all — the failing check and its reason were only in the checks HUD's drawer. The button is now `Show what did not pass` → `showFailingChecks()`, which asks that drawer to open (`context.checksReveal {tick}`); a blocked check's `Answer it on the Questions tab ▸` calls `openRequirementsTab(FLOOR_TAB.QUESTIONS)`, which lands from closed, from another tab and from region editing. The destination is where the answer is drawn — one place, however many buttons lead there.
+
+**Asked at:** `e2e/dead-ends.spec.js` ("Resolve lands on the variable's Matrix row — from closed, and from another tab"), `e2e/dead-ends-phone.spec.js`, and `e2e/checks-landing.spec.js` ("Not clear" from the HUD and from Properties; a blocked check from closed and from another tab).
 
 ## A File Leaves Through `downloadBlob`, Under a Name the Browser Keeps (#496)
 

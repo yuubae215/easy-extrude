@@ -117,7 +117,7 @@ export function ContextLayer() {
       left:       '0',
       right:      '0',
       bottom:     `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR })}px`,
-      height:     `${floorHeight({ isMobile })}px`,
+      height:     `${floorHeight({ toolbar })}px`,
       background: 'rgba(30, 30, 30, 0.96)',
       borderTop:  '1px solid #3a3a3a',
       // Below the edge docks (Outliner / N panel, z:90 → they keep their own
@@ -146,7 +146,12 @@ export function ContextLayer() {
             again — the card says so. */}
         {/* `order: 1` puts the opened line under the whole row, so the name and ✕ stay up. */}
         {coachTermFor(ctx) && <TermHint term={coachTermFor(ctx)} noteStyle={{ order: 1 }} />}
-        <span style={{ marginLeft: '6px', fontWeight: 'normal', fontSize: '10px', color: '#888' }}>
+        {/* One line on a phone — the full name is one press away in its title
+            (ADR-194 D2: the name took two of the panel's few lines). */}
+        <span data-floor-doc-name title={ctx.docMeta?.name ?? 'Context'} style={{
+          marginLeft: '6px', fontWeight: 'normal', fontSize: '10px', color: '#888',
+          ...(isMobile ? { flex: '1 1 0', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
+        }}>
           {ctx.docMeta?.name ?? 'Context'}
         </span>
         <button
@@ -167,7 +172,9 @@ export function ContextLayer() {
       <CounterLegend />
 
       {tabs.length > 1 && (
-        <div style={{ display: 'flex', borderBottom: '1px solid #3a3a3a' }}>
+        // The row scrolls sideways when the tabs are wider than the screen — a
+        // phone cut "Overview" off with no way to reach it (ADR-194 D2).
+        <div data-floor-tabs style={{ display: 'flex', borderBottom: '1px solid #3a3a3a', overflowX: 'auto', flexShrink: 0, scrollbarWidth: 'thin' }}>
           {tabs.map(tab => {
             const active = ctx.inspectorTab === tab.id
             const badge =

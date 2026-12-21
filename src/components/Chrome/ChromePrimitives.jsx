@@ -3,6 +3,7 @@ import { CHROME_CSS } from '../../view/ChromeMath.js'
 import { isNarrowViewport, hasFinePointer, NARROW_MEDIA_QUERY } from '../../view/Viewport.js'
 import { toolbarPresence } from '../../view/ToolbarPresence.js'
 import { useUIStore } from '../../store/uiStore.js'
+import { floorIsOpen } from '../../view/FloorTabs.js'
 
 /**
  * ChromePrimitives — the shared Tier A (affordance-motion) vocabulary for the
@@ -66,5 +67,7 @@ export function useIsNarrowViewport() {
 export function useToolbarPresence() {
   const narrow  = useIsNarrowViewport()
   const exitRow = useUIStore(s => s.toolbarExit)
-  return toolbarPresence({ narrow, finePointer: hasFinePointer(), exitRow })
+  // The requirements panel takes the row's height on a narrow layout (ADR-194 D1).
+  const floorOpen = useUIStore(floorIsOpen)
+  return toolbarPresence({ narrow, finePointer: hasFinePointer(), exitRow, floorOpen })
 }

@@ -75,7 +75,7 @@ export function ContextInspector() {
       left:       '0',
       right:      '0',
       bottom:     `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR })}px`,
-      height:     `${floorHeight({ isMobile })}px`,
+      height:     `${floorHeight({ toolbar })}px`,
       background: 'rgba(30, 30, 30, 0.96)',
       borderTop:  '1px solid #3a3a3a',
       zIndex:     85,
@@ -97,7 +97,7 @@ export function ContextInspector() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #3a3a3a' }}>
+      <div style={{ display: 'flex', borderBottom: '1px solid #3a3a3a', overflowX: 'auto', flexShrink: 0, scrollbarWidth: 'thin' }}>
         {TABS.map(tab => {
           const active = demo.inspectorTab === tab.id
           const badge =
