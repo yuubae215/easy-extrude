@@ -57,5 +57,8 @@ test('the drawer shows seen / not grippable / needs a declaration, from the layo
   await page.getByRole('button', { name: 'Show what did not pass' }).first().click()
   await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('declares no resolution')
   await expect(page.locator('[data-answer-blocking="a_pixels"]')).toHaveCount(0)
+  // The panel names both reasons a check can be blocked, and where this one is set.
+  await expect(page.getByText(/or for a value\s+on the camera, hand, part or check itself/)).toBeVisible()
+  await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('written in the saved file')
   await expect(page.getByText(/no_side_fits_stroke/)).toBeVisible()
 })
