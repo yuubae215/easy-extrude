@@ -1,0 +1,235 @@
+GOALS adr197_the_camera_and_the_hand_have_checks_of_their_own
+
+goal TheCameraAndTheHandHaveChecksOfTheirOwn
+uuid 8fb5f76c-8be8-4101-8a96-63964578827c
+summary "ADR-197 は L_hidden を下げる: カメラに見えるか・ハンドで掴めるかを、把持探索より前に、配置と同じ文書の検査として問える"
+state ToBeDeveloped
+labels schema-adr, computational, adr-197, term-l-hidden, change-judgement-scope
+artifacts
+- "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"
+
+    context NowOnlyTheArmHasChecks
+    uuid 6a61b76c-6670-4e27-9ad2-4891aea96f63
+    summary "現状: 検査の種類はアームと領域の 5 つだけで、カメラとハンドの前提は探索を回して全候補が落ちて初めて分かる (当事者 2026-12-22)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 78b900cd-d860-41cb-a6c5-4a98c96d98fa
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 17c9012d-f39b-4154-904b-d9ef9210ed00
+        summary "結論まで安く速く着く: 純粋な判定 1 つを既存の検証器に挿し、画面は 1 行。差し出しと入力欄は次の段"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 96b26118-73ae-4171-ac57-ad79a87c3c0d
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid da3a2c8a-ddc1-4f04-af94-07a35617ec3e
+                summary "S1 で、ファイルに書いた見えるか・掴めるかが配置から判定され、足りない宣言が言葉で出ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid d2000b49-da1e-44a3-b40f-0469db698f8f
+                    summary "工数: 見積 1 PR / 実績 2026-12-22 の 1 PR。足りない宣言を質問と同じ欄に入れると Questions タブへの違う出口が出ると画面の部品を読んで気づき、欄を分けた"
+
+                    solution EvidenceStageOne
+                    uuid ae746819-2e70-4fd6-a2c1-0e9929f90cc3
+                    summary "node --test の全体と e2e sensing-checks が緑"
+                    artifacts
+                    - "src/context/SensingPreconditions.test.js"
+                    - "e2e/sensing-checks.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid f7f411bd-ad28-45de-88ac-f9c7e0f4f313
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByLayer
+            uuid df256307-37f1-4169-97e3-539f8ffd3429
+            summary "論理と計算機に分けて論じる"
+
+                goal LogicWhatIsAsked
+                uuid 604c1925-6fe8-4af6-bc26-9fd8ea34b33a
+                summary "論理: 何を問うか"
+                labels layer-logic
+
+                    strategy ByDecisionLogic
+                    uuid 89ee44dc-9661-4aa5-8ec6-96f1421daa00
+                    summary "決定ごとに論じる"
+
+                        goal D1Decision
+                        uuid e73edbd3-5f43-4dff-a0e3-c977d01b1bc3
+                        summary "カメラは画素数と深度の範囲を宣言できる。無い宣言は無いまま"
+                        labels decision-D1
+
+                            context D1Form
+                            uuid 5b1c13c3-5e2f-4aa7-a39e-82e39b5fea66
+                            summary "一般形: 機器の仕様は機器に、要求は要求に置く (5NF) — 何画素要るかは検査の側"
+
+                            justification D1Rejected
+                            uuid a000b7e7-01cb-4a65-a6e6-1b76ef21f593
+                            summary "却下: 要る画素数もカメラに書く — ワークが替わるたびにカメラの宣言が変わる。既定の解像度で埋める — 誰も決めていない数で判定する"
+
+                            solution D1Evidence
+                            uuid 718c2138-7ac4-42d8-a065-9ee10d4c40ed
+                            summary "宣言・未宣言・壊れた宣言の 3 通りを SensingPreconditions.test.js が問う"
+                            artifacts
+                            - "src/context/SensingPreconditions.test.js"
+
+                        goal D2Decision
+                        uuid 2546c7e4-74be-4842-9b22-b3bae4e69a85
+                        summary "平行グリッパーはストロークの下端 minOpening を宣言できる。無ければ下端は問わず、問わなかったと言う"
+                        labels decision-D2
+
+                            context D2Form
+                            uuid 8c9cafa1-71b9-446c-b431-7d2fab573e97
+                            summary "一般形: 閉区間 [min, max]。片側だけの宣言は片側だけの判定"
+
+                            justification D2Rejected
+                            uuid aea395ed-9467-4d1b-bc7c-776693bd4fcc
+                            summary "却下: 無い下端を 0 と読む — 埋めた既定値になる"
+
+                            solution D2Evidence
+                            uuid a5fd7a96-506c-42c8-bf3f-0311982ea9c0
+                            summary "端の ≤ / ≥ と、下端を問わなかった印を SensingPreconditions.test.js が問う"
+                            artifacts
+                            - "src/context/SensingPreconditions.test.js"
+
+                        goal D3Decision
+                        uuid 07e15de2-4218-4dc2-9280-148b1210c4a0
+                        summary "検査の種類 camera_sees と hand_fits は配置の物を名前で指し、検証器が文書の配置から引いて判定する"
+                        labels decision-D3
+
+                            context D3Form
+                            uuid 03dccfbc-e4f0-4c60-97ac-c1b6bddfc8ff
+                            summary "一般形: ピンホール投影と視錐台の包含、区間の包含。測った数は保存せず毎回導出 (原則 #24)"
+
+                            justification D3Rejected
+                            uuid d1820ecb-7469-454f-b176-6b3b77bdabdb
+                            summary "却下: 測った数を検査に書く (robot_reach の形) — 物を動かすと古くなる。core の探索の門を使い回す — 候補ごとの問いで、前提の問いではない"
+
+                            solution D3Evidence
+                            uuid c0636cf2-5a6b-47b2-9ca5-9ad7945d7a99
+                            summary "視野の内外・後ろ・画素数・深度・ストローク・指・カップの境界を SensingPreconditions.test.js が、読み込んだファイルの判定を e2e が問う"
+                            artifacts
+                            - "src/context/SensingPreconditions.test.js"
+                            - "e2e/sensing-checks.spec.js"
+
+                        goal D4Decision
+                        uuid 75ef8884-5c79-4d67-ada9-a7f8373ff836
+                        summary "宣言が足りない検査は blocked で、何を宣言するかを質問とは別の欄 needs で言う"
+                        labels decision-D4
+
+                            context D4Form
+                            uuid 360c1247-6b04-4f2a-84f2-d28c7209f77a
+                            summary "一般形: 三値の判定 (真・偽・不明)。不明は理由を持つ"
+
+                            justification D4Rejected
+                            uuid f963a6df-bc49-4c5c-a805-6fc46a065cf4
+                            summary "却下: fail にする — 満たさないことと分からないことが混ざる。blockedBy に入れる — Questions タブへの違う出口が出る (原則 #34)"
+
+                            solution D4Evidence
+                            uuid 4bff6030-de19-4da6-8a99-44a6fddc90e5
+                            summary "needs の文と blockedBy が空であることを SensingPreconditions.test.js が、ボタンが出ないことを e2e が問う"
+                            artifacts
+                            - "src/context/SensingPreconditions.test.js"
+                            - "e2e/sensing-checks.spec.js"
+
+                        goal D5Decision
+                        uuid d99d9237-4996-4d37-9642-fc9a23ebbac1
+                        summary "検査の語は辞書の check 区分に置き、種類と両向きで一致させる"
+                        labels decision-D5
+
+                            context D5Form
+                            uuid deed268e-b626-49b5-9cdd-e4f616dcbd41
+                            summary "一般形: 同義語の商 (多対一) と、語と型の両向きの全単射"
+
+                            justification D5Rejected
+                            uuid d3d4e53c-fda0-425b-b579-4c82b7947b99
+                            summary "却下: 画面の文言に散らして書く — 語の第二の源になる"
+
+                            solution D5Evidence
+                            uuid 5ac52563-d44e-4c43-8db9-b975fed70b20
+                            summary "両向きの一致と、当事者の文の畳みを CheckVocabulary.test.js が問う"
+                            artifacts
+                            - "src/context/CheckVocabulary.test.js"
+
+                        goal D6Decision
+                        uuid c18a3c34-7801-4136-a9dd-e72d8cff1453
+                        summary "段は S1 語と判定、S1b 差し出しと入力欄とプリセット、S2 アームをシーンから測る、S3 人の居る所"
+                        labels decision-D6
+
+                            context D6Form
+                            uuid 0aad950c-bb51-4685-8158-fec53aa202e7
+                            summary "一般形: 語彙が先、仕組みが後 (原則 #33)"
+
+                            justification D6Rejected
+                            uuid 1340dec3-bad5-4f0f-bff5-a925ef2138a5
+                            summary "却下: 画面から作る — 差し出す先の判定が無いまま部品だけができる"
+
+                            solution D6Evidence
+                            uuid 838191df-2b75-48ad-9293-5893fba8d527
+                            summary "S1 の語と判定が画面の入力欄なしで動くことを e2e が問う"
+                            artifacts
+                            - "e2e/sensing-checks.spec.js"
+
+                goal MachineHowItIsComputed
+                uuid 5c7c8171-552d-4bf2-9262-c1be148131c6
+                summary "計算機: どう計算するか"
+                labels layer-machine
+
+                    strategy ByDecisionMachine
+                    uuid 8f16754a-6930-4663-85d7-6231f1754745
+                    summary "決定ごとに論じる"
+
+                        goal D3MachineTheShapeIsReadAsItsBox
+                        uuid b5b48f7a-f62a-4ec3-9c40-13dd5e3cab86
+                        summary "ワークの形の代わりに箱の 8 隅と 3 辺で計算する"
+                        labels decision-D3, not-homomorphic
+
+                            context D3MachineForm
+                            uuid 041dd897-51ae-4a7d-8e8d-004b0fa84094
+                            summary "一般形: 凸形の視錐台の包含は頂点の包含と同じ。崩れ: 箱でない形は箱に置き換えるので、見える・掴めるの両側に誤る"
+
+                            solution D3MachineEvidence
+                            uuid 63799fca-58b8-4f5f-b8fe-75965bfa8a58
+                            summary "箱の大きさが無い物を blocked にし、箱の寸法で境界を判定することを SensingPreconditions.test.js が問う"
+                            artifacts
+                            - "src/context/SensingPreconditions.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid ec5c5a7e-573b-4714-928d-484465f75ebf
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid b34bb993-f139-45f4-baed-9d893c2e23ed
+            summary "残しと崩れごとに論じる"
+
+                goal ChecksAreStillWrittenInTheFile
+                uuid 439e1a19-0e72-4fe4-9cc4-8dd2666460f0
+                summary "S1 では検査もカメラ・ハンドの新しい宣言もファイルに書く。画面から足す道とプリセットは S1b"
+                labels def-097
+
+                    solution ChecksAreStillWrittenInTheFileIsRecorded
+                    uuid 9ca12828-622d-45d0-b7e3-d4c72d29a72c
+                    summary "登録簿の DEF-097 が満期を持つ"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"
+
+                goal TheShapeIsReadAsItsBox
+                uuid 6c301aa0-8b0f-4aca-b4c6-010db3c2062a
+                summary "ワークを箱として判定し、凹凸・穴・掴む面の向きを見ないことを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption TheShapeIsReadAsItsBoxReopensWhen
+                    uuid 1a4e5212-5b2a-40e3-baab-72bbdb0fdfde
+                    summary "開き直す条件: 検査が通ったのに把持探索や現場で、形が箱でないことが理由で見えない・掴めない例が 1 件出たら、形で判定する"
+
+                    solution TheShapeIsReadAsItsBoxIsRecorded
+                    uuid 9af5bbeb-155f-4d9d-a08a-5214f2037ae2
+                    summary "ADR-197 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"

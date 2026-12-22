@@ -54,8 +54,9 @@ export function ChecksPanel() {
   return (
     <div>
       <div style={{ padding: '4px 0 8px', fontSize: '10px', color: '#999', lineHeight: 1.5 }}>
-        Each check is judged on measured values (reach margins, clearances).
-        A blocked check is waiting for an answer — answer it and its result lands here.
+        Each check is judged on measured values (reach margins, clearances) or on the layout.
+        A blocked check waits for an answer on the Questions tab, or for a value
+        on the camera, hand, part or check itself — its “needs” line says which.
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '6px', fontSize: '10px', color: '#c8c8c8' }}>
         <span>
@@ -116,6 +117,19 @@ function CheckCard({ check, tick, flash }) {
             >
               Answer it on the Questions tab ▸
             </button>
+          </div>
+        )}
+
+        {/* ADR-197 D4: a declaration the check needs is set on the camera / hand /
+            part itself — not a question, so no Questions-tab button here.
+            申し送り (DEF-097): offering such a check from the scene, and the fields
+            that set these declarations, are ADR-197 S1b. */}
+        {check.status === 'blocked' && (check.needs?.length ?? 0) > 0 && (
+          <div data-check-needs={check.ref} style={{ fontSize: '10px', color: COLOR.cautionTone, marginTop: '3px' }}>
+            {check.needs.map((n, i) => <div key={i}>needs: {n}</div>)}
+            {/* The field of view and the hand have fields; resolution, depth
+                range, min opening and min pixels do not until S1b (DEF-097). */}
+            <div style={{ color: '#999' }}>Set it in Properties; a value with no field there yet is written in the saved file.</div>
           </div>
         )}
 

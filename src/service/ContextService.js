@@ -731,6 +731,7 @@ export class ContextService extends EventEmitter {
         status:     r.status,
         violations: r.violations ?? [],
         blockedBy:  r.blockedBy ?? [],
+        needs:      r.needs ?? [],      // ADR-197 D4 — declarations to set on the thing, not questions
         kind:       check?.predicate?.kind ?? null,
         predicate:  check?.predicate ?? null,
       }

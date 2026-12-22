@@ -319,6 +319,8 @@ export const CONFIRMATION_BY_FIELD = Object.freeze({
   'graspStrategy.fallback':          { picture: 'panel',       where: 'the strategy chips' },
   'hand.kind':                       { picture: 'preview',     where: 'the hand drawn on the arm and on the object' },
   'hand.maxOpening':                 { picture: 'fingers',     where: 'finger cross-sections, inner faces this far apart' },
+  // ADR-197 D2 — the lower end of the stroke, a number on the hand card (no picture of a closed jaw yet).
+  'hand.minOpening':                 { picture: 'panel',       where: 'the hand card (mm) — the stroke the "can it grip" check reads' },
   'hand.fingerClearance':            { picture: 'fingers',     where: 'clearance band beside each finger section' },
   'hand.cupDiameter':                { picture: 'cup',         where: 'the cup circle on the approach face' },
   'hand.sealTiltTolerance':          { picture: 'cup',         where: 'the seal cone at the cup' },
@@ -337,6 +339,9 @@ export const CONFIRMATION_BY_FIELD = Object.freeze({
   // one-number form, read as the square with that half angle both ways.
   'camera.fovHalfAngles':            { picture: 'frustum',     where: 'the frustum on the camera, its side planes at ±horizontal (left-right) and ±vertical (up-down); image-up ticked' },
   'camera.fovHalfAngle':             { picture: 'frustum',     where: 'the square frustum on the camera, all four side planes at ±the half angle; image-up ticked' },
+  // ADR-197 D1 — what the camera can sense: capabilities of the device, numbers on the camera card.
+  'camera.resolution':               { picture: 'panel',       where: 'the camera card (width × height px) — read by the "can it be seen" check' },
+  'camera.depthRange':               { picture: 'panel',       where: 'the camera card (near–far mm) — read by the "can it be seen" check' },
 })
 
 /** Where a field is confirmed. **Throws on an unregistered field** (原則 #31). */

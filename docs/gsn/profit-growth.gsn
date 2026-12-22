@@ -714,6 +714,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-178-throughput-is-estimated-from-the-swing-the-layout-draws.gsn"
 
+                                    solution Adr197Tree
+                                    uuid 268a616d-d47f-4844-9646-57d5fd68598c
+                                    summary "ADR-197 の論証木 (top goal TheCameraAndTheHandHaveChecksOfTheirOwn) を吊る。カメラに見えるか・ハンドで掴めるかが、配置と同じ文書の検査として探索の前に判定される。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-197-the-camera-and-the-hand-have-checks-of-their-own.gsn"
+
                                 goal ARejectionPointsAtTheSpecToChange
                                 uuid 77065a4f-e469-41cf-9be8-98557107a320
                                 summary "(c) L_blind: 不合格や低い点のとき、どのドメインで・どの仕様のせいで落ちたかが見え、反復間の結果を比べられる。理由の無い不合格は、人に仕様を当て推量で動かさせる"

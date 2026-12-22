@@ -93,6 +93,7 @@ import { detectConflicts, detectNegotiationClusters } from './RequirementGraph.j
 import { promoteAdmissible } from './AdmissiblePromotion.js'
 import { requiredKpis } from './RoleKpiCatalog.js'
 import { evaluatePredicate, MalformedPredicate } from './PredicateEngine.js'
+import { SENSING_PREDICATE_KINDS, resolveSensingOperands, MalformedSensingPredicate } from './SensingPreconditions.js'
 import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS, criteriaElementOf } from './CriteriaCatalog.js'
 import { countUnheard, BLANK_FIELD } from './CriteriaElicitation.js'
 import { isEndUser, jobFunctionOf, writesLegacyStanceRole } from './ActorStance.js'
@@ -652,10 +653,28 @@ export function validateContext(ctx) {
         checkResults.push({ check: check.ref, status: 'blocked', blockedBy })
       } else {
         try {
-          const res = evaluatePredicate(check.predicate)
-          checkResults.push({ check: check.ref, status: res.pass ? 'pass' : 'fail', violations: res.violations })
+          // ADR-197: a sensing check names things of the layout. Resolve them
+          // here; a missing declaration blocks the check with what to declare.
+          // Those sentences ride in `needs`, NOT `blockedBy`: blockedBy holds the
+          // facts / questions a check waits on (answered on the Questions tab);
+          // a missing declaration is set on the thing itself, so it is not a
+          // blocked-by-question and not in `blockedChecks`.
+          let predicate = check.predicate
+          let unresolved = null
+          if (SENSING_PREDICATE_KINDS.includes(predicate.kind)) {
+            const r = resolveSensingOperands(predicate, ctx.specification?.layout)
+            if (r.blockedBy) unresolved = r.blockedBy
+            else predicate = { ...predicate, resolved: r.operands }
+          }
+          if (unresolved) {
+            checkResults.push({ check: check.ref, status: 'blocked', blockedBy: [], needs: unresolved })
+          } else {
+            const res = evaluatePredicate(predicate)
+            checkResults.push({ check: check.ref, status: res.pass ? 'pass' : 'fail', violations: res.violations,
+              ...(res.detail ? { detail: res.detail } : {}) })
+          }
         } catch (err) {
-          if (err instanceof MalformedPredicate) {
+          if (err instanceof MalformedPredicate || err instanceof MalformedSensingPredicate) {
             errors.push(`acceptance "${check.ref}": ${err.message}`)
           } else {
             throw err

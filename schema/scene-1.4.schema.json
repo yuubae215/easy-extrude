@@ -252,6 +252,44 @@
                   "exclusiveMaximum": 1.5707963267948966
                 }
               }
+            },
+            "resolution": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "width",
+                "height"
+              ],
+              "description": "ADR-197 D1 (additive): how many pixels the camera images — width × height px, across the same width/height the field of view's half angles are. A fact of the device, read by the 'camera_sees' check to count the pixels on a part. Absent = undeclared (a check that needs it is blocked, never filled in). Never on the grasp wire.",
+              "properties": {
+                "width": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "depthRange": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "near",
+                "far"
+              ],
+              "description": "ADR-197 D1 (additive): the depth the camera can measure, mm along the line of sight (near ≥ 0, far > near). A fact of the device, read by the 'camera_sees' check. Absent = a 2D camera or undeclared (depth is not asked). Never on the grasp wire.",
+              "properties": {
+                "near": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "far": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
             }
           }
         },
@@ -276,6 +314,11 @@
               "type": "number",
               "minimum": 0,
               "description": "Jaw: maximum opening (mm). The fingers are drawn and judged OPEN at this width."
+            },
+            "minOpening": {
+              "type": "number",
+              "minimum": 0,
+              "description": "ADR-197 D2 (additive): Jaw: minimum opening (mm) — the stroke is minOpening..maxOpening. Absent = undeclared: the 'hand_fits' check does not ask the lower bound and says so (never read as 0). Never on the grasp wire."
             },
             "fingerClearance": {
               "type": "number",
