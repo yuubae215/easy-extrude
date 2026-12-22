@@ -138,6 +138,8 @@ test('a robot brings the ends of its transfers, and names the ones the document 
   const tool = idOf(scene, 'tool'), part = idOf(scene, 'part'), pallet = idOf(scene, 'pallet')
   const all = planAdoptionOf(scene, [tool])
   assert.deepEqual(all.entities.map(e => e.name).sort(), ['base', 'pallet', 'part', 'tool'])
+  // The edge has no direction: adopting an end brings the robot and the other end.
+  assert.deepEqual(planAdoptionOf(scene, [pallet]).entities.map(e => e.name).sort(), ['base', 'pallet', 'part', 'tool'])
   const ends = all.entities.find(e => e.name === 'base').transfers[0]
   assert.deepEqual([ends.from, ends.to], [all.refOf.get(part), all.refOf.get(pallet)])
 

@@ -61,7 +61,7 @@ export const ADOPTION_REFUSAL = Object.freeze({
  * they are counted as part of the Solid with no rule of their own. Held objects
  * stop the walk — they are already in the document.
  *
- * E also joins a robot to the ends of its transfers (ADR-197 S1b): a transfer
+ * E also joins a robot to the ends of its transfers (ADR-163 D2, revised 2026-12-22): a transfer
  * names its ends, and entering the document renames whatever enters, so leaving
  * one side behind would break the robot's declaration.
  *
