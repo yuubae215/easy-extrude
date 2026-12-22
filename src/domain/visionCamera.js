@@ -143,6 +143,45 @@ export function withFieldOfView(camera, fov) {
   return fov ? { ...rest, fovHalfAngles: { horizontal: fov.horizontal, vertical: fov.vertical } } : rest
 }
 
+/**
+ * Read what the camera can sense (ADR-197 D1): how many pixels it images
+ * (`resolution` — width × height px, across the same width/height the field of
+ * view's half angles are) and how far it can measure depth (`depthRange` — near
+ * to far, mm, along the line of sight). Both are facts of the device, so they sit
+ * on the camera beside the field of view; how many pixels the PART needs is the
+ * requirement's, on the check. Either may be absent — an undeclared fact stays
+ * undeclared and the check that needs it says so; nothing is filled in on read.
+ *
+ * A separate reader from `cameraDeclarationOf` because none of the search's
+ * callers reads these (they never ride the grasp wire — `wireCameraOf` writes
+ * the field of view only).
+ *
+ * @param {{camera?: object}|null} frame
+ * @returns {{state: 'declared'|'malformed', resolution: {width: number, height: number}|null,
+ *            depthRange: {near: number, far: number}|null, errors: string[]}|null}
+ *          null when the frame is not a camera
+ */
+export function cameraSensingOf(frame) {
+  if (!isCameraFrame(frame)) return null
+  const { resolution = null, depthRange = null } = frame.camera
+  const errors = []
+  const isPixels = (v) => Number.isInteger(v) && v > 0
+  if (resolution !== null && (typeof resolution !== 'object' || !isPixels(resolution.width) || !isPixels(resolution.height))) {
+    errors.push(`resolution must be two whole numbers of pixels > 0 (width, height) — got ${JSON.stringify(resolution)}`)
+  }
+  if (depthRange !== null && (typeof depthRange !== 'object' || !isFiniteNumber(depthRange.near) || !isFiniteNumber(depthRange.far)
+      || depthRange.near < 0 || depthRange.far <= depthRange.near)) {
+    errors.push(`depth range must be near ≥ 0 and far > near (mm) — got ${JSON.stringify(depthRange)}`)
+  }
+  if (errors.length) return { state: CAMERA_STATE.MALFORMED, resolution: null, depthRange: null, errors }
+  return {
+    state: CAMERA_STATE.DECLARED,
+    resolution: resolution ? { width: resolution.width, height: resolution.height } : null,
+    depthRange: depthRange ? { near: depthRange.near, far: depthRange.far } : null,
+    errors: [],
+  }
+}
+
 /** One camera — the typed aggregate the roster is made of. Identity = the frame's entity id. */
 export class VisionCamera {
   /** @param {{id: string, name?: string, camera: object}} frame */

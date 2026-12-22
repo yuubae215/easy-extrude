@@ -24,6 +24,8 @@
 | 閉じ軸 → ロール | 閉じ軸を進入に直交な面へ射影し `_basis_from_z` と同じ gauge で `atan2` | `core/…/engine/pose_codec.py: roll_aligning_x` | core のみ |
 | 手の干渉 (形) | 筐体 + 開いた爪 / カップを flange 座標の OBB に置き、進入線分上 6 点で障害物と分離軸判定 (15 軸) (ADR-152 D5) | `core/…/engine/feasibility.py: NaiveHandCollisionChecker` / `types.py: obb_overlap` | core のみ |
 | 面の世界向きの語 | 局所面の法線を物体の四元数で回し、最も近い世界軸 (ROS: 前/後/左/右/上/下)、30° 超は `tilted` (ADR-152 D2) | `src/domain/graspFeature.js: faceWorldWord` | front (公知の閉形式・表示) |
+| 見えるか (検査 `camera_sees`) | ワークの箱の 8 隅をカメラの光学座標へ回し、`\|x/z\| ≤ tan(半角)` の矩形視野・ピンホール写像の外接の短い辺 (px)・視線方向の深さの範囲を比べる (ADR-197 D3) | `src/context/SensingPreconditions.js: judgeCameraSees` | front |
+| 掴めるか (検査 `hand_fits`) | どれか 1 辺がストロークに入る / 指の長さ ≥ 掴む深さ / いちばん広い面の短い辺 ≥ カップの直径。候補ごとの門 (core) とは別の問い (ADR-197 D3) | `src/context/SensingPreconditions.js: judgeHandFits` | front |
 | 宣言の確認の絵 | 面領域の角・深さ面・爪の断面・手のプレビューを局所 → 世界へ置く (判定しない) | `src/view/GraspDeclarationMath.js` | front (公知の閉形式・表示) |
 | リーチ判定 | 球殻 `[reach_min, reach_max]` の距離比較 | `core/…/engine/feasibility.py: within_reach` | core のみ |
 | 干渉 (進入経路) | 線分 vs 障害物の表面距離 | `core/…/engine/feasibility.py: NaivePathCollisionChecker` | core のみ |

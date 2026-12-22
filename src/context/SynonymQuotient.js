@@ -243,6 +243,32 @@ export const QUOTIENT_TABLE = Object.freeze([
     // adding them later moves no word's destination.
     synonyms: ['process', 'processing', '加工', '処理'] },
 
+  // ── Check kinds (ADR-197 — what an acceptance check asks) ──────────────────
+  // key === a predicate kind (`VALID_PREDICATE_KINDS`), pinned both ways by
+  // src/context/CheckVocabulary.test.js. The words are how a person says what
+  // they want to confirm about the cell (当事者 2026-12-21: 「人に当たらないか」
+  // 「ほかの設備に当たらないか」「ワークに届く姿勢が取れるか」, 2026-12-22: 「見え
+  // るか、掴めるか」) — so a check can be offered and named in those words, not
+  // in the kind's. Scoped: 届く / 当たる must not change how the 5W1H lookup reads.
+  // 届く (reach a point) and 姿勢が取れる (reach it in a given orientation) are two
+  // facts: only 届く is here — the orientation is a later stage of ADR-197.
+  { key: 'no_overlap', en: 'do not overlap', ja: '重ならない', cat: 'check',
+    synonyms: ['no overlap', 'do not overlap', '重ならない', '重ならないか', '被らない'] },
+  { key: 'reach_covers', en: 'inside the reach', ja: '届く範囲に入る', cat: 'check',
+    synonyms: ['reach covers', 'inside the reach', 'within reach', '届く範囲に入る', '可動範囲に入る'] },
+  { key: 'swept_volume', en: 'the path stays clear', ja: '通り道が空いている', cat: 'check',
+    synonyms: ['swept volume', 'path clearance', 'the path stays clear', '通り道が空いている', '通過空間'] },
+  { key: 'robot_reach', en: 'reaches', ja: '届く', cat: 'check',
+    synonyms: ['robot reach', 'reaches', 'reachable', '届く', '届くか', 'リーチ'] },
+  { key: 'collision_free', en: 'does not hit', ja: '当たらない', cat: 'check',
+    synonyms: ['collision free', 'collision-free', 'does not hit', 'no collision', '当たらない', '当たらないか',
+      'ぶつからない', '干渉しない', '干渉'] },
+  { key: 'camera_sees', en: 'can be seen', ja: '見える', cat: 'check',
+    synonyms: ['camera sees', 'can be seen', 'visible', 'in view', '見える', '見えるか', '写る', '撮れる', '視野に入る'] },
+  { key: 'hand_fits', en: 'can be gripped', ja: '掴める', cat: 'check',
+    synonyms: ['hand fits', 'can be gripped', 'can be picked', 'graspable', '掴める', '掴めるか', 'つかめる',
+      '挟める', '吸える', '吸着できる', '把持できる'] },
+
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both
   // ways by src/SpatialRelationModelDoc.test.js. Scoped: never reached by the
@@ -321,6 +347,7 @@ export const CATEGORY_SCOPE = Object.freeze({
   spatial:  'scoped',
   place:    'scoped',
   materialFlow: 'scoped',
+  check:    'scoped',
 })
 
 /**

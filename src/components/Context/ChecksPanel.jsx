@@ -119,6 +119,16 @@ function CheckCard({ check, tick, flash }) {
           </div>
         )}
 
+        {/* ADR-197 D4: a declaration the check needs is set on the camera / hand /
+            part itself — not a question, so no Questions-tab button here.
+            申し送り (DEF-097): offering such a check from the scene, and the fields
+            that set these declarations, are ADR-197 S1b. */}
+        {check.status === 'blocked' && (check.needs?.length ?? 0) > 0 && (
+          <div data-check-needs={check.ref} style={{ fontSize: '10px', color: COLOR.cautionTone, marginTop: '3px' }}>
+            {check.needs.map((n, i) => <div key={i}>needs: {n}</div>)}
+          </div>
+        )}
+
         {check.status === 'fail' && check.violations.map((v, i) => (
           <div key={i} style={{ fontFamily: 'monospace', fontSize: '10px', color: '#cc6666', marginTop: '2px' }}>
             {violationLine(v)}

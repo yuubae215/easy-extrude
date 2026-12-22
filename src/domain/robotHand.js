@@ -134,6 +134,12 @@ export function resolveHand(raw) {
   if (raw.kind === GRIPPER_KIND.PARALLEL_JAW) {
     if (!isNonNeg(raw.maxOpening)) errors.push('hand.maxOpening must be a number ≥ 0 (mm)')
     if (raw.fingerClearance != null && !isNonNeg(raw.fingerClearance)) errors.push('hand.fingerClearance must be a number ≥ 0 (mm)')
+    // ADR-197 D2: the stroke is minOpening..maxOpening. Absent = undeclared: the
+    // "can it grip" check then does not ask the lower bound and says it did not
+    // (it is never read as 0 — that would be a filled-in default).
+    if (raw.minOpening != null && (!isNonNeg(raw.minOpening) || (isNonNeg(raw.maxOpening) && raw.minOpening > raw.maxOpening))) {
+      errors.push('hand.minOpening must be a number ≥ 0 and ≤ maxOpening (mm)')
+    }
     let fingers = null
     if (raw.fingers != null) {
       const f = raw.fingers
@@ -141,7 +147,8 @@ export function resolveHand(raw) {
       fingers = { length: f.length, thickness: f.thickness, width: f.width }
     }
     if ((body === null) !== (fingers === null)) errors.push('hand: declare body and fingers together (or neither) — half a shape cannot be placed')
-    hand = { kind: raw.kind, maxOpening: raw.maxOpening, ...(raw.fingerClearance != null ? { fingerClearance: raw.fingerClearance } : {}),
+    hand = { kind: raw.kind, maxOpening: raw.maxOpening, ...(raw.minOpening != null ? { minOpening: raw.minOpening } : {}),
+      ...(raw.fingerClearance != null ? { fingerClearance: raw.fingerClearance } : {}),
       ...(body ? { body } : {}), ...(fingers ? { fingers } : {}) }
   } else {
     if (!isPos(raw.cupDiameter)) errors.push('hand.cupDiameter must be a number > 0 (mm)')

@@ -37,6 +37,7 @@
  * @module context/PredicateEngine
  */
 
+import { judgeCameraSees, judgeHandFits } from './SensingPreconditions.js'
 import {
   aabbClearance,
   pointAabbDistance,
@@ -45,7 +46,7 @@ import {
 } from './RegionGeometry.js'
 
 /** Predicate kinds the engine can execute. */
-export const PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free']
+export const PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits']
 
 /** Samples per path segment for the swept-volume capsule-chain approximation. */
 const SWEPT_SAMPLES_PER_SEGMENT = 16
@@ -75,9 +76,21 @@ export function evaluatePredicate(predicate) {
     case 'swept_volume':   return evalSweptVolume(predicate)
     case 'robot_reach':    return evalRobotReach(predicate)
     case 'collision_free': return evalCollisionFree(predicate)
+    // ADR-197: these name things of the layout; the validator resolves them
+    // (`SensingPreconditions.resolveSensingOperands`) and hands the operands in.
+    case 'camera_sees':    return judgeCameraSees(resolvedOf(predicate))
+    case 'hand_fits':      return judgeHandFits(resolvedOf(predicate))
     default:
       throw new MalformedPredicate(`unknown predicate kind "${predicate.kind}" — use one of: ${PREDICATE_KINDS.join(', ')}`)
   }
+}
+
+/** The operands a layout-naming predicate was resolved to (ADR-197). */
+function resolvedOf(predicate) {
+  if (!predicate.resolved || typeof predicate.resolved !== 'object') {
+    throw new MalformedPredicate(`${predicate.kind}: names things of the layout — resolve it first (SensingPreconditions.resolveSensingOperands)`)
+  }
+  return predicate.resolved
 }
 
 // ── no_overlap ────────────────────────────────────────────────────────────────
