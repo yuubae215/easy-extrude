@@ -62,29 +62,43 @@ for (const withDocument of [false, true]) {
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     await boot(page)
-    if (withDocument) {
-      await store(page, `return s.callbacks.onSelectTemplate('cell_simple')`)
-      await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
-    }
-    await emptyTheScene(page)
-
-    const names = await store(page, `return Object.keys(s.callbacks).filter(k => typeof s.callbacks[k] === 'function' && s.callbacks[k].length === 0).sort()`)
-    expect(names.length).toBeGreaterThan(30)   // the population is real, not an empty loop
-
-    for (const name of names) {
-      if (NEEDS_A_PERSON.has(name)) continue
-      const before = errors.length
-      await store(page, `
-        const r = s.callbacks[arg]()
-        if (r && typeof r.then === 'function') return Promise.race([r.catch(() => {}), new Promise(ok => setTimeout(ok, 2000))])`, name)
-      await page.waitForTimeout(100)
-      expect(errors.slice(before), `${name} on an emptied scene`).toEqual([])
-      const left = await store(page, 'return s.outlinerItems.length')
-      if (left > 0) {
-        expect(FILLS_THE_SCENE.has(name), `${name} put ${left} object(s) back — declare it in FILLS_THE_SCENE if that is its job`).toBe(true)
-        await emptyTheScene(page)
+    // No entrance may leave the page. Playwright only says "Execution context was
+    // destroyed" when one does, so say which entrance it followed and where it went.
+    let current = '(before the sweep)'
+    const departures = []
+    page.on('framenavigated', f => { if (f === page.mainFrame()) departures.push(`after ${current} → ${f.url()}`) })
+    page.on('console', m => { if (m.text().startsWith('[vite]')) departures.push(`after ${current}: ${m.text()}`) })
+    let names = []
+    try {
+      if (withDocument) {
+        await store(page, `return s.callbacks.onSelectTemplate('cell_simple')`)
+        await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
       }
+      await emptyTheScene(page)
+
+      names = await store(page, `return Object.keys(s.callbacks).filter(k => typeof s.callbacks[k] === 'function' && s.callbacks[k].length === 0).sort()`)
+      expect(names.length).toBeGreaterThan(30)   // the population is real, not an empty loop
+
+      for (const name of names) {
+        if (NEEDS_A_PERSON.has(name)) continue
+        current = name
+        const before = errors.length
+        await store(page, `
+          const r = s.callbacks[arg]()
+          if (r && typeof r.then === 'function') return Promise.race([r.catch(() => {}), new Promise(ok => setTimeout(ok, 2000))])`, name)
+        await page.waitForTimeout(100)
+        expect(errors.slice(before), `${name} on an emptied scene`).toEqual([])
+        const left = await store(page, 'return s.outlinerItems.length')
+        if (left > 0) {
+          expect(FILLS_THE_SCENE.has(name), `${name} put ${left} object(s) back — declare it in FILLS_THE_SCENE if that is its job`).toBe(true)
+          await emptyTheScene(page)
+        }
+      }
+    } catch (e) {
+      if (departures.length) e.message += `\nThe page left or its dev server spoke during the sweep:\n  ${departures.join('\n  ')}`
+      throw e
     }
+    expect(departures.filter(l => l.includes('→')), 'an entrance navigated the page away').toEqual([])
     // The other direction: a declared name that is no longer a callback is a stale
     // row. (Whether a declared one fills the scene can depend on state — see
     // onStartEmptyProject — so the check is on the name, not on the effect.)
