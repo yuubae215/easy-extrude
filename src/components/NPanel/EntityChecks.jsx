@@ -2,6 +2,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { Section } from './npanelShared.jsx'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
+import { SensingChecks } from './SensingChecks.jsx'
 import { graspEntryFor, graspEntryRow } from '../../view/EntityScopeChecks.js'
 
 /**
@@ -97,6 +98,9 @@ export function EntityChecks() {
           {row.caption}
         </div>
       )}
+
+      {/* ── Asked of the selected part: seen, gripped (ADR-197 S1b) ──────── */}
+      <SensingChecks sensing={nPanelData?.sensing ?? null} />
 
       {/* ── Document-declared checks (reach / interference / …) ───────────── */}
       <div style={{ marginTop: '7px', fontSize: '10px', color: COLOR.textSecondary, lineHeight: '1.45' }}>

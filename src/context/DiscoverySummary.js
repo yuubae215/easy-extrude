@@ -160,12 +160,12 @@ const CHECKS_DECLARATION = Object.freeze({
   [CHECKS_KIND.NONE_DECLARED]: Object.freeze({
     headline: 'No checks yet',
     tone:     'quiet',
-    // Checks live in the file's `acceptance` list, and no form in the app adds
-    // one — the guided intake this used to name asks for actors, variables and
-    // requirements only (#496). Say where they are written instead of naming a
-    // door that does not lead there; the button saves the file to edit.
+    // Two kinds are added from the selected part (ADR-197 S1b); the others live in
+    // the file's `acceptance` list and no form adds them (#496) — say which is
+    // which, and the button saves the file to edit.
     detail:   'The requirements file declares no checks, so nothing was judged. '
-            + 'The app has no form for adding a check yet \u2014 they are written into the saved file by hand.',
+            + 'To ask whether a part can be seen or gripped, select it and add the check under Properties \u2192 Checks. '
+            + 'Other checks are written into the saved file by hand.',
     exit:     'Save the requirements file',
     exitCallback: 'onExportCtxJson',
   }),

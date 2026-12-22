@@ -59,6 +59,94 @@ test('the drawer shows seen / not grippable / needs a declaration, from the layo
   await expect(page.locator('[data-answer-blocking="a_pixels"]')).toHaveCount(0)
   // The panel names both reasons a check can be blocked, and where this one is set.
   await expect(page.getByText(/or for a value\s+on the camera, hand, part or check itself/)).toBeVisible()
-  await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('written in the saved file')
+  await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('set it in Properties')
   await expect(page.getByText(/no_side_fits_stroke/)).toBeVisible()
+})
+
+async function openProperties(page) {
+  if (await page.locator('[data-properties-tab]').count()) await page.locator('[data-properties-tab]').click()
+}
+const pick = (page, name) => store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems.find(i => i.name === ${JSON.stringify(name)}).id)`)
+const names = (page) => store(page, 'return s.outlinerItems.map(i => i.name)')
+
+/**
+ * The same questions with no file at all — a box and a camera placed on the
+ * screen, the check added from the box, the device picked from the list
+ * (ADR-197 S1b).
+ */
+test('a check is added from the selected part, and a device preset makes it answerable', async ({ page }) => {
+  await boot(page)
+  const partName = (await names(page))[0]
+  await page.locator('#canvas-container canvas').click()
+  await page.keyboard.press('Shift+A')
+  await page.getByText('Camera', { exact: true }).click()
+  await expect.poll(() => names(page)).toContain('camera')
+
+  await pick(page, partName)
+  await openProperties(page)
+  const row = page.locator('[data-sensing-row="camera_sees:camera"]')
+  await row.getByRole('button', { name: 'Can “camera” see it?' }).click()
+  await expect.poll(() => store(page, 'return s.context.checks.map(c => [c.kind, c.status])')).toEqual([['camera_sees', 'blocked']])
+  // Still the same part, now asked: nothing was filled in, so it says what it lacks.
+  await expect(row.locator('[data-sensing-verdict]')).toHaveText('cannot tell yet')
+  await expect(row).toContainText('say what "enough" means')
+
+  const pixels = row.getByLabel(/pixels needed/)
+  await pixels.fill('40')
+  await pixels.press('Enter')
+  await expect(row).toContainText('declares no resolution')
+
+  await pick(page, 'camera')
+  await page.getByRole('button', { name: 'RealSense D435' }).click()
+  await expect(page.locator('[data-device-presets]')).toContainText('ideal range')
+  await expect(page.getByLabel('image width (px)')).toHaveValue('1280')
+
+  await pick(page, partName)
+  await expect(row.locator('[data-sensing-verdict]')).toHaveText('yes')
+
+  await row.getByRole('button', { name: 'remove this check' }).click()
+  await expect(row.getByRole('button', { name: 'Can “camera” see it?' })).toBeVisible()
+})
+
+test('one of two pixel numbers is not written, and editing the field of view keeps the others', async ({ page }) => {
+  await boot(page)
+  await page.locator('#canvas-container canvas').click()
+  await page.keyboard.press('Shift+A')
+  await page.getByText('Camera', { exact: true }).click()
+  await expect.poll(() => names(page)).toContain('camera')
+  await pick(page, 'camera')
+  await openProperties(page)
+  const stored = () => store(page, 'return s.nPanelData.camera?.stored')
+
+  await page.getByLabel('image width (px)').fill('1920')
+  await page.getByLabel('image width (px)').press('Enter')
+  await expect(page.getByText('Type both — one alone is not written.')).toBeVisible()
+  expect((await stored()).resolution).toBeUndefined()
+  await page.getByLabel('image height (px)').fill('1200')
+  await page.getByLabel('image height (px)').press('Enter')
+  await expect.poll(async () => (await stored()).resolution).toEqual({ width: 1920, height: 1200 })
+
+  await page.getByLabel('half angle across (rad)').fill('0.5')
+  await page.getByLabel('half angle across (rad)').press('Enter')
+  await expect.poll(async () => (await stored()).fovHalfAngles.horizontal).toBe(0.5)
+  expect((await stored()).resolution).toEqual({ width: 1920, height: 1200 })
+})
+
+test('a hand is asked too, with a robot only on the screen', async ({ page }) => {
+  await boot(page)
+  const partName = (await names(page))[0]
+  await page.locator('#canvas-container canvas').click()
+  await page.keyboard.press('Shift+A')
+  await page.locator('[data-robot-model="ur5e"]').click()
+  await expect.poll(() => names(page)).toContain('robot_base')
+  await pick(page, partName)
+  await openProperties(page)
+  const row = page.locator('[data-sensing-row^="hand_fits:"]')
+  await row.getByRole('button', { name: /grip it/ }).click()
+  await expect(row.locator('[data-sensing-verdict]')).toBeVisible()
+  expect(await store(page, 'return s.context.robots.list.length')).toBe(1)
+  // One undo takes back the check and gives the screen its own objects back.
+  await page.locator('#canvas-container canvas').click()
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => store(page, 'return [s.context.checks.length, s.context.robots.list.length]')).toEqual([0, 1])
 })

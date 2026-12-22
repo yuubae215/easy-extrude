@@ -121,15 +121,11 @@ function CheckCard({ check, tick, flash }) {
         )}
 
         {/* ADR-197 D4: a declaration the check needs is set on the camera / hand /
-            part itself — not a question, so no Questions-tab button here.
-            申し送り (DEF-097): offering such a check from the scene, and the fields
-            that set these declarations, are ADR-197 S1b. */}
+            part itself — not a question, so no Questions-tab button here. */}
         {check.status === 'blocked' && (check.needs?.length ?? 0) > 0 && (
           <div data-check-needs={check.ref} style={{ fontSize: '10px', color: COLOR.cautionTone, marginTop: '3px' }}>
             {check.needs.map((n, i) => <div key={i}>needs: {n}</div>)}
-            {/* The field of view and the hand have fields; resolution, depth
-                range, min opening and min pixels do not until S1b (DEF-097). */}
-            <div style={{ color: '#999' }}>Set it in Properties; a value with no field there yet is written in the saved file.</div>
+            <div style={{ color: '#999' }}>Select the camera, the hand or the part, and set it in Properties.</div>
           </div>
         )}
 

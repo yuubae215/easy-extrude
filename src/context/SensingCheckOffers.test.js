@@ -1,0 +1,150 @@
+/**
+ * ADR-197 S1b — checks offered from the selected part, the device rows, and the
+ * joint adoption of a part and the camera or hand asked about it.
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { sensingCheckFor, sensingCheckRows, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
+import { SENSING_PREDICATE_KINDS } from './SensingPreconditions.js'
+import {
+  CAMERA_DEVICE_PRESETS, HAND_DEVICE_PRESETS_BY_KIND, handDevicePresetsFor, withDevice, matchingDevice,
+} from './DevicePresets.js'
+import { DECLARED_GRIPPER_KINDS } from './GraspDeclarationCatalog.js'
+import { addCheck, setCheckValue, removeDocEntry, createBlankDoc } from './DocBuilder.js'
+import { cameraDeclarationOf, cameraSensingOf, withSensing, CAMERA_STATE } from '../domain/visionCamera.js'
+import { resolveHand, defaultHandFor, HAND_STATE } from '../domain/robotHand.js'
+import { planAdoptionOf, adoptionToast, ADOPTION_REFUSAL } from '../domain/sceneAdoption.js'
+import { compileLayout } from '../layout/LayoutCompiler.js'
+
+const CAMERA = { kind: 'camera_sees', id: 'c1', ref: 'cam', label: 'camera' }
+const HAND = { kind: 'hand_fits', id: 't1', ref: 'tcp', label: 'robot_base' }
+
+test('every check the engine judges about sensing is offered, and nothing else', () => {
+  assert.deepEqual([...OFFERED_CHECK_KINDS].sort(), [...SENSING_PREDICATE_KINDS].sort())
+  assert.throws(() => sensingCheckFor('robot_reach', 'a', 'b'), /undeclared check kind/)
+})
+
+test('rows: one per device; a check is matched by what it names, whoever wrote it', () => {
+  const part = { partId: 'p', partRef: 'box' }
+  assert.deepEqual(sensingCheckRows({ ...part, devices: [] }, []), [])
+  const mine = { ref: 'hand_written', status: 'pass', kind: 'camera_sees', needs: [], predicate: { kind: 'camera_sees', camera: 'cam', target: 'box', minPixels: 40 } }
+  const others = { ref: 'x', status: 'pass', kind: 'camera_sees', needs: [], predicate: { kind: 'camera_sees', camera: 'cam', target: 'other' } }
+  const rows = sensingCheckRows({ ...part, devices: [CAMERA, HAND] }, [others, mine])
+  assert.deepEqual(rows.map(r => [r.kind, r.check?.ref ?? null, r.value]), [['camera_sees', 'hand_written', 40], ['hand_fits', null, null]])
+  // Two checks about one pair stay two rows; a thing only on the screen has none.
+  assert.equal(sensingCheckRows({ ...part, devices: [CAMERA] }, [mine, { ...mine, ref: 'second' }]).length, 2)
+  assert.equal(sensingCheckRows({ ...part, partRef: null, devices: [CAMERA] }, [mine])[0].check, null)
+})
+
+test('a new check asks only the relation; its value is set, taken off, and the check removed', () => {
+  const blank = createBlankDoc('d')
+  const one = addCheck(blank, sensingCheckFor('camera_sees', 'cam', 'box'))
+  assert.deepEqual(one.acceptance, [{ ref: 'a_seen_cam_box', mode: 'static', predicate: { kind: 'camera_sees', camera: 'cam', target: 'box' }, requires: [] }])
+  assert.equal(blank.acceptance?.length ?? 0, 0)
+  const two = addCheck(one, sensingCheckFor('camera_sees', 'cam', 'box'))
+  assert.equal(two.acceptance[1].ref, 'a_seen_cam_box_2')
+  const asked = setCheckValue(one, 'a_seen_cam_box', 'minPixels', 40)
+  assert.equal(asked.acceptance[0].predicate.minPixels, 40)
+  assert.deepEqual(setCheckValue(asked, 'a_seen_cam_box', 'minPixels', null), one)
+  assert.equal(removeDocEntry(one, 'check', 'a_seen_cam_box').acceptance.length, 0)
+})
+
+test('withSensing writes one fact over the stored camera and keeps the rest', () => {
+  const stored = { fovHalfAngles: { horizontal: 0.5, vertical: 0.4 }, resolution: { width: 10, height: 20 } }
+  assert.deepEqual(withSensing(stored, { depthRange: { near: 1, far: 2 } }), { ...stored, depthRange: { near: 1, far: 2 } })
+  assert.deepEqual(withSensing(stored, { resolution: null }), { fovHalfAngles: stored.fovHalfAngles })
+})
+
+// ── devices ──────────────────────────────────────────────────────────────────
+
+test('every device row is a valid declaration, names its source, and says what it leaves empty', () => {
+  for (const p of CAMERA_DEVICE_PRESETS) {
+    const frame = { camera: withDevice('camera', {}, p) }
+    assert.equal(cameraDeclarationOf(frame).state, CAMERA_STATE.DECLARED, p.id)
+    const sensing = cameraSensingOf(frame)
+    assert.equal(sensing.state, CAMERA_STATE.DECLARED, p.id)
+    assert.equal(sensing.resolution === null, /Resolution is left empty/.test(p.missing ?? ''), p.id)
+  }
+  for (const kind of DECLARED_GRIPPER_KINDS) for (const p of handDevicePresetsFor(kind)) {
+    const r = resolveHand(withDevice(kind, defaultHandFor(kind), p))
+    assert.equal(r.state, HAND_STATE.DECLARED, `${p.id}: ${r.errors}`)
+    if (kind === 'parallelJaw') assert.equal(p.facts.minOpening === undefined, /Min opening is left empty/.test(p.missing ?? ''), p.id)
+  }
+  for (const p of [...CAMERA_DEVICE_PRESETS, ...Object.values(HAND_DEVICE_PRESETS_BY_KIND).flat()]) {
+    assert.match(p.source.url, /^https:\/\//, p.id)
+    assert.match(p.source.read, /^\d{4}-\d\d-\d\d$/, p.id)
+  }
+  assert.throws(() => handDevicePresetsFor('magnet'), /undeclared hand kind/)
+})
+
+test('the numbers are the sources’ own, converted', () => {
+  const by = id => CAMERA_DEVICE_PRESETS.find(p => p.id === id).facts
+  const deg = rad => Math.round(rad * 2 * 1800 / Math.PI) / 10
+  assert.deepEqual(['horizontal', 'vertical'].map(k => deg(by('realsense-d435').fovHalfAngles[k])), [87, 58])
+  // 570 × 460 mm at 600 mm.
+  const m60 = by('zivid-2plus-m60').fovHalfAngles
+  assert.deepEqual([m60.horizontal, m60.vertical].map(a => Math.round(2 * 600 * Math.tan(a))), [570, 460])
+})
+
+test('picking a device drops the last device’s facts, keeps ours, and is read back from the values', () => {
+  const [d435, , m60] = CAMERA_DEVICE_PRESETS
+  const first = withDevice('camera', { fovHalfAngle: 0.6 }, d435)
+  assert.equal('fovHalfAngle' in first, false)
+  assert.equal(matchingDevice('camera', first, CAMERA_DEVICE_PRESETS), d435)
+  const second = withDevice('camera', first, m60)
+  assert.equal('resolution' in second, false, 'the D435’s pixels must not stay on the M60')
+  assert.equal(matchingDevice('camera', withSensing(second, { resolution: { width: 1, height: 1 } }), CAMERA_DEVICE_PRESETS), null)
+
+  const jaws = handDevicePresetsFor('parallelJaw')
+  const rg2 = withDevice('parallelJaw', { ...defaultHandFor('parallelJaw'), fingerClearance: 7 }, jaws.find(p => p.id === 'onrobot-rg2'))
+  assert.deepEqual([rg2.minOpening, rg2.maxOpening, rg2.fingerClearance], [0, 110, 7])
+  assert.equal('minOpening' in withDevice('parallelJaw', rg2, jaws[0]), false)
+})
+
+// ── joint adoption ───────────────────────────────────────────────────────────
+
+/** A part, a camera and a robot carrying the part to a pallet, under screen ids (not the compiler's). */
+function screenCell() {
+  const at = (x) => ({ x, y: 0, z: 0 })
+  const size = { x: 40, y: 40, z: 40 }
+  const text = JSON.stringify(compileLayout({
+    version: 'layout/1.1', strategy: 'manual',
+    entities: [
+      { ref: 'part', type: 'Solid', name: 'part', dimensions: size, position: at(0) },
+      { ref: 'pallet', type: 'Solid', name: 'pallet', dimensions: size, position: at(500) },
+      { ref: 'other', type: 'Solid', name: 'other', dimensions: size, position: at(900) },
+      { ref: 'eye', type: 'CoordinateFrame', name: 'eye', position: { x: 0, y: 0, z: 900 }, camera: {} },
+      { ref: 'base', type: 'CoordinateFrame', name: 'base', robotRole: 'base', position: at(-500), transfers: [{ from: 'part', to: 'pallet' }] },
+      { ref: 'tool', type: 'CoordinateFrame', name: 'tool', robotRole: 'tcp', parentRef: 'base', position: { x: 0, y: 0, z: 300 } },
+    ],
+  }))
+  return JSON.parse(text)
+}
+const idOf = (scene, name) => scene.objects.find(o => o.name === name).id
+
+test('a part and a camera enter together, each once; what is not asked about stays out', () => {
+  const scene = screenCell()
+  scene.objects.find(o => o.name === 'base').transfers = null
+  const ids = [idOf(scene, 'eye'), idOf(scene, 'part')]
+  const plan = planAdoptionOf(scene, ids)
+  assert.ok(plan.ok, JSON.stringify(plan))
+  assert.deepEqual(plan.entities.map(e => e.ref).sort(), ids.map(id => plan.refOf.get(id)).sort())
+  assert.equal(adoptionToast(plan, true), '"eye" and "part" were added to the document from the screen.')
+  assert.equal(planAdoptionOf(scene, [ids[0], 'gone']).reason, ADOPTION_REFUSAL.NOT_ON_SCREEN)
+})
+
+test('a robot brings the ends of its transfers, and names the ones the document holds by their refs there', () => {
+  const scene = screenCell()
+  const tool = idOf(scene, 'tool'), part = idOf(scene, 'part'), pallet = idOf(scene, 'pallet')
+  const all = planAdoptionOf(scene, [tool])
+  assert.deepEqual(all.entities.map(e => e.name).sort(), ['base', 'pallet', 'part', 'tool'])
+  const ends = all.entities.find(e => e.name === 'base').transfers[0]
+  assert.deepEqual([ends.from, ends.to], [all.refOf.get(part), all.refOf.get(pallet)])
+
+  const origin = scene.objects.find(o => o.parentId === pallet).id
+  const held = planAdoptionOf(scene, [tool], {
+    held: new Set([pallet, origin]), docRefOf: id => (id === pallet ? 'pallet-1' : null),
+  })
+  assert.deepEqual(held.entities.map(e => e.name).sort(), ['base', 'part', 'tool'])
+  assert.equal(held.entities.find(e => e.name === 'base').transfers[0].to, 'pallet-1')
+})

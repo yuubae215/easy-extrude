@@ -3,7 +3,7 @@ GOALS adr197_the_camera_and_the_hand_have_checks_of_their_own
 goal TheCameraAndTheHandHaveChecksOfTheirOwn
 uuid 8fb5f76c-8be8-4101-8a96-63964578827c
 summary "ADR-197 は L_hidden を下げる: カメラに見えるか・ハンドで掴めるかを、把持探索より前に、配置と同じ文書の検査として問える"
-state ToBeDeveloped
+state Approved
 labels schema-adr, computational, adr-197, term-l-hidden, change-judgement-scope
 artifacts
 - "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"
@@ -18,7 +18,7 @@ artifacts
 
         goal ReachedTheAnswerCheaply
         uuid 17c9012d-f39b-4154-904b-d9ef9210ed00
-        summary "結論まで安く速く着く: 純粋な判定 1 つを既存の検証器に挿し、画面は 1 行。差し出しと入力欄は次の段"
+        summary "結論まで安く速く着く: 純粋な判定 1 つを既存の検証器に挿し、画面は 1 行。差し出しと入力欄は判定が動いてから足した"
         labels pillar-probe
 
             strategy ByStage
@@ -39,6 +39,22 @@ artifacts
                     summary "node --test の全体と e2e sensing-checks が緑"
                     artifacts
                     - "src/context/SensingPreconditions.test.js"
+                    - "e2e/sensing-checks.spec.js"
+
+                goal StageOneB
+                uuid 1798750a-954e-4180-a73d-793fb712f592
+                summary "S1b で、ファイルを開かずに画面だけで検査を足し、プリセットで答えが出ると分かる"
+                labels stage-1b
+
+                    context CostStageOneB
+                    uuid f13a36fa-5106-4786-aaff-0b8fd832785d
+                    summary "工数: 見積 1 PR / 実績 2026-12-22 の 1 PR。メーカーの資料は環境のネットワークの許可が要り、2 機種は値を確かめられず空欄か不採用にした"
+
+                    solution EvidenceStageOneB
+                    uuid 225aed91-a317-48fa-8ccc-81429eda490e
+                    summary "画面だけで検査を足して答えが変わる e2e と、単体テストが緑"
+                    artifacts
+                    - "src/context/SensingCheckOffers.test.js"
                     - "e2e/sensing-checks.spec.js"
 
         goal TheDesignMirrorsGeneralForms
@@ -175,6 +191,26 @@ artifacts
                             artifacts
                             - "e2e/sensing-checks.spec.js"
 
+                        goal D7Decision
+                        uuid 7e917dae-51ef-40e9-92ce-b9f3799ad4a3
+                        summary "検査は選んだワークの Properties から足し、プリセットは資料に書いてある値だけを出典つきで持つ"
+                        labels decision-D7
+
+                            context D7Form
+                            uuid 64cf79d3-0e4c-488a-98c4-71b7a6192752
+                            summary "一般形: 直積 (ワーク × 機器) の各組に高々数個の関係。出典つきの値は、値と来歴の対"
+
+                            justification D7Rejected
+                            uuid 6c0c5fe8-a8e8-4958-b586-c5bfdb2686f3
+                            summary "却下: 検査の一覧に空のフォームを置く — 何を選べばよいか分からない (当事者 2026-12-21)。資料に無い値を記憶や検索結果で埋める — 誰も確かめていない数で判定する"
+
+                            solution D7Evidence
+                            uuid a69b9447-a208-4449-883d-f51f65d605e4
+                            summary "行と検査の突き合わせ・出典と空欄の理由・2 つ同時の取り込みを単体テストが、画面の通しを e2e が問う"
+                            artifacts
+                            - "src/context/SensingCheckOffers.test.js"
+                            - "e2e/sensing-checks.spec.js"
+
                 goal MachineHowItIsComputed
                 uuid 5c7c8171-552d-4bf2-9262-c1be148131c6
                 summary "計算機: どう計算するか"
@@ -207,17 +243,6 @@ artifacts
             strategy ByDeferralAndBreak
             uuid b34bb993-f139-45f4-baed-9d893c2e23ed
             summary "残しと崩れごとに論じる"
-
-                goal ChecksAreStillWrittenInTheFile
-                uuid 439e1a19-0e72-4fe4-9cc4-8dd2666460f0
-                summary "S1 では検査もカメラ・ハンドの新しい宣言もファイルに書く。画面から足す道とプリセットは S1b"
-                labels def-097
-
-                    solution ChecksAreStillWrittenInTheFileIsRecorded
-                    uuid 9ca12828-622d-45d0-b7e3-d4c72d29a72c
-                    summary "登録簿の DEF-097 が満期を持つ"
-                    artifacts
-                    - "docs/DEFERRAL_LEDGER.md"
 
                 goal TheShapeIsReadAsItsBox
                 uuid 6c301aa0-8b0f-4aca-b4c6-010db3c2062a

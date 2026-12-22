@@ -354,6 +354,7 @@ export class UIViewBridge {
       onAddFrame:           options.onAddFrame          ?? null,
       onSelectFrame:        options.onSelectFrame       ?? null,
       work:                 options.work                ?? null,
+      sensing:              options.sensing             ?? null,
       flowNode:             options.flowNode            ?? null,
       zone:                 options.zone                ?? null,
     })
