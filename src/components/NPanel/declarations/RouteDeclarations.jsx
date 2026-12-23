@@ -20,7 +20,7 @@ export function RouteDeclarations({ route }) {
     <Section title="What passes here">
       <div data-declaration="traffic" data-testid="route-traffic" style={{ fontSize: '11px' }}>
         <select aria-label="what passes" value={kind ?? ''} onChange={e => set('kind', e.target.value || null)}
-          style={{ maxWidth: '100%', marginBottom: '4px' }}>
+          style={{ maxWidth: '100%', marginBottom: '4px', fontSize: '11px', fontFamily: 'inherit', background: COLOR.surface, color: COLOR.textPrimary, border: `1px solid ${COLOR.border}` }}>
           <option value="">— not said —</option>
           {TRAFFIC_KINDS.map(k => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
         </select>
