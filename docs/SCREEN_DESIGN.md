@@ -124,7 +124,8 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   loop, a thing has no one parent and stays at the top. Derived from the links; `parentId` is untouched.
 - **Rows open and close with a triangle** (`foldRows`, Issue #495). Every row starts closed: inside an
   object is mostly its `Origin`, which every object has. A row that holds nothing has no
-  triangle. A closed row wears the chain when something inside it is linked. A selection made elsewhere, or a
+  triangle. A closed row wears the chain when something inside it is linked, and a small struck-through eye when
+  an object or a robot inside it is hidden (not for a frame, which is undrawn until asked for). A selection made elsewhere, or a
   reparent, opens the way to its row; while a link target is picked every row is shown. Session only, not saved.
 - **Nothing in a row takes a press while it cannot be seen** (Issue #495): ✕ is pressable only on hover /
   keyboard focus. Where there is no hover (touch) the ✕ is absent — Delete is the object toolbar's — and

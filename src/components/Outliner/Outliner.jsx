@@ -105,7 +105,7 @@ function WordBadge({ color, dimStyle, children }) {
 // robot through the base frame's id; its name is the arm's model, so it is not renamed.
 // `open`: null when the row holds nothing; the triangle calls `onToggle` (absent while
 // a link target is picked — everything is shown then).
-function OutlinerRow({ item, depth, robot, open, linkedInside, onToggle, active, callbacks, draggingId, setDraggingId }) {
+function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onToggle, active, callbacks, draggingId, setDraggingId }) {
   const [hovered, setHovered] = useState(false)
   const [deleteFocused, setDeleteFocused] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -162,6 +162,7 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, onToggle, active,
     !robot && linked.asSource && 'Links to another object',
     !robot && linked.asTarget && 'Another object links to this',
     linkedInside && 'Something inside is linked',
+    hiddenInside && 'Something inside is hidden',
   ].filter(Boolean).join('\n')
 
   // ── Rename handlers ────────────────────────────────────────────────────────
@@ -306,6 +307,13 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, onToggle, active,
       {ifcEntry && <WordBadge color={ifcEntry.color} dimStyle={dimStyle}>{ifcEntry.label}</WordBadge>}
       {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
       </div>
+
+      {/* Something hidden is inside this closed row (#11). Not the row's own eye. */}
+      {hiddenInside && (
+        <span data-row-hidden-inside style={{ color: COLOR.textSecondary, flexShrink: 0, height: ROW_LINE, display: 'flex', alignItems: 'center', ...dimStyle }}>
+          <EyeIcon open={false} size={15} />
+        </span>
+      )}
 
       {/* Linked — one chain whichever way the links run (`LINK_MARK`). */}
       {(linkedInside || (!robot && (linked.asSource || linked.asTarget))) && (
@@ -638,13 +646,14 @@ export function Outliner() {
       {/* Body — the residents of the current side */}
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {side === NAVIGATOR_SIDE.GEOMETRY
-          ? rows.map(({ key, item, depth, robot, open, linkedInside }) => (
+          ? rows.map(({ key, item, depth, robot, open, linkedInside, hiddenInside }) => (
             <OutlinerRow
               key={key}
               item={item}
               robot={robot}
               open={open}
               linkedInside={linkedInside}
+              hiddenInside={hiddenInside}
               onToggle={picking ? null : () => actions.outlinerToggleRow(key, !open)}
               depth={depth}
               active={item.id === activeId}

@@ -271,7 +271,8 @@ export const TOGGLE_PATH = Object.freeze({ open: 'M3.5 6 8 10.5 12.5 6', closed:
  * The rows on screen: `outlinerRows` without those inside a closed one.
  * Every row starts closed (#495): inside an object is mostly its `Origin`, which
  * every object has. `open` is null for a row that holds nothing. A closed row says so when something
- * inside it is linked (`linkedInside`), since the link's own row is out of sight.
+ * inside it is linked (`linkedInside`) or hidden (`hiddenInside`), since the row that
+ * would say it is out of sight.
  *
  * @param {ReturnType<typeof outlinerRows>} rows
  * @param {Record<string, boolean>} openByKey  what the user opened / closed (`outlinerOpenRows`)
@@ -284,11 +285,13 @@ export function foldRows(rows, openByKey, showAll = false) {
     if (closed && row.depth > closed.depth) {
       const { asSource, asTarget } = row.item.linked ?? {}
       if (asSource || asTarget) closed.linkedInside = true
+      // A frame is undrawn until asked for, so only a thing or a robot counts as hidden.
+      if (row.item.visible === false && (row.robot || row.item.type !== 'frame')) closed.hiddenInside = true
       return
     }
     const holds = rows[i + 1]?.depth > row.depth
     const open = holds ? showAll || (openByKey[row.key] ?? false) : null
-    const out = { ...row, open, linkedInside: false }
+    const out = { ...row, open, linkedInside: false, hiddenInside: false }
     closed = open === false ? out : null
     shown.push(out)
   })

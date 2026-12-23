@@ -195,3 +195,18 @@ test('a thing sits under the frame it is fixed to; in two places or in a loop it
   assert.deepEqual(tree(box('a', ['gone'])), ['a', '-a.o'])
   assert.deepEqual(tree(box('a', ['a'])), ['a', '-a.o'])
 })
+
+test('a closed row says when a thing or a robot inside it is hidden; an undrawn frame does not count', () => {
+  const n = (id, type, parentId, visible, poseFrom = []) => ({ id, name: id, type, parentId, visible, linked: { asSource: false, asTarget: false, poseFrom } })
+  const scene = (part, base) => outlinerRows([
+    n('bin', 'cuboid', null, true), n('o', 'frame', 'bin', false),
+    n('part', 'cuboid', null, part), n('po', 'frame', 'part', false, ['o']),
+    n('base', 'frame', null, base, ['o']),
+  ], [{ id: 'base' }])
+  const told = (rows, open = {}) => foldRows(rows, open).filter(r => r.hiddenInside).map(r => r.key)
+  assert.deepEqual(told(scene(true, true)), [])
+  assert.deepEqual(told(scene(false, true)), ['bin'])
+  assert.deepEqual(told(scene(true, false)), ['bin'])
+  assert.deepEqual(told(scene(false, true), { bin: true }), ['o'])
+  assert.deepEqual(told(scene(false, true), { bin: true, o: true }), [], 'its own row says it')
+})

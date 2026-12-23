@@ -238,3 +238,23 @@ test('what is fixed to another sits under it; picking the robot in 3D opens the 
   expect(open.slice(open.indexOf('Supply bin inner floor center'), open.indexOf('Output tray')).filter(n => n !== 'Origin'))
     .toEqual(['Supply bin inner floor center', 'Workpiece 1', 'Workpiece 2', 'Workpiece 3'])
 })
+
+test('a part hidden inside a closed row is told by that row, until it is shown again', async ({ page }) => {
+  await boot(page)
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
+  const told = page.locator('[data-row-hidden-inside]')
+  await expect(told).toHaveCount(0)
+  await call(page, 'outlinerOnVisible', 'Workpiece 1', false)
+  await expect(told).toHaveCount(1)
+  const bin = told.locator('..')
+  await expect(bin.locator('[data-row-name]')).toHaveText('Supply bin (bulk workpieces)')
+  await expect(bin).toHaveAttribute('title', /Something inside is hidden/)
+  await page.mouse.move(700, 500)
+  await call(page, 'outlinerOnVisible', 'Workpiece 1', true)
+  await expect(told).toHaveCount(0)
+})
