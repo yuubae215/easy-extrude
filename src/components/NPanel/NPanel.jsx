@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
-import { NPanelGeneric } from './NPanelGeneric.jsx'
+import { NPanelGeneric, SpatialLinksSection } from './NPanelGeneric.jsx'
 import { NPanelFrame }   from './NPanelFrame.jsx'
 import { NPanelLink }    from './NPanelLink.jsx'
 import { NPanelVariable } from './NPanelVariable.jsx'
@@ -207,6 +207,14 @@ export function NPanel() {
             {id === PROPERTIES_GROUP.RELATIONS && (
               <>
                 {nPanelData?.type === 'generic' && <NPanelGeneric data={nPanelData} part="relations" />}
+                {nPanelData?.type === 'frame' && nPanelData.spatialLinks && (
+                  <SpatialLinksSection
+                    links={nPanelData.spatialLinks}
+                    currentEntityId={nPanelData.currentEntityId}
+                    getEntityName={nPanelData.getEntityName}
+                    onDelete={nPanelData.onDeleteSpatialLink}
+                  />
+                )}
                 {/* The declared relations (ADR-168 S1b) — also a permanent slot. */}
                 <EntityRelations />
               </>

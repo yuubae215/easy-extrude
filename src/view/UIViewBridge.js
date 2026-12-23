@@ -391,6 +391,11 @@ export class UIViewBridge {
       hand:      opts.hand ?? null,
       // ADR-164 D3 — the frame's vision-camera declaration (null when not a camera).
       camera:    opts.camera ?? null,
+      // Links that start or end at this frame, for the Relations group.
+      spatialLinks:        opts.spatialLinks ?? null,
+      currentEntityId:     opts.currentEntityId ?? null,
+      onDeleteSpatialLink: opts.onDeleteSpatialLink ?? null,
+      getEntityName:       opts.getEntityName ?? null,
     })
   }
 

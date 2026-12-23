@@ -76,14 +76,23 @@ export class UIStateManager {
     if (!obj) return
 
     if (obj instanceof CoordinateFrame) {
-      const frameUnreferenced = ctrl._service.getLinksOf(obj.id).length === 0
+      const frameLinks = ctrl._service.getLinksOf(obj.id)
+      const frameUnreferenced = frameLinks.length === 0
+      // The row says only that a frame is linked; which way each link runs is here.
+      const linkOpts = {
+        spatialLinks: frameLinks.length > 0 ? frameLinks : null,
+        currentEntityId: obj.id,
+        onDeleteSpatialLink: (linkId) => this._deleteLinkFromPanel(linkId),
+        getEntityName: (id) => ctrl._scene.getObject(id)?.name ?? id,
+      }
       if (isOriginFrame(obj)) {
         const wp = ctrl._service.worldPoseOf(obj.id)?.position ?? obj.translation
         ctrl._uiView.updateNPanelForFrame(
           { x: wp.x, y: wp.y, z: wp.z },
           { x: 0, y: 0, z: 0 },
           obj.name,
-          true, null, null, frameUnreferenced
+          true, null, null, frameUnreferenced,
+          null, null, null, linkOpts,
         )
         return
       }
@@ -108,6 +117,7 @@ export class UIStateManager {
         () => ctrl._promptAddFrame(obj.id),
         (fid) => ctrl._selMgr.selectOnly(fid),
         {
+          ...linkOpts,
           robotRole: obj.robotRole ?? null,
           entityId:  obj.id,
           // The tcp's own declaration — what this robot grasps with (ADR-164 D1:
@@ -160,14 +170,7 @@ export class UIStateManager {
       : obj instanceof AnnotatedPoint  ? 'point'
       : null
     const spatialLinks    = ctrl._service.getLinksOf(obj.id)
-    const onDeleteSpatialLink = (linkId) => {
-      const link = ctrl._scene.getLink(linkId)
-      if (!link) return
-      ctrl._service.detachSpatialLink(linkId)
-      ctrl._commandStack.push(createDeleteSpatialLinkCommand(link, ctrl._service))
-      ctrl._uiView.showToast('Link deleted')
-      ctrl._updateNPanel()
-    }
+    const onDeleteSpatialLink = (linkId) => this._deleteLinkFromPanel(linkId)
 
     const showFrames = obj instanceof Solid || obj instanceof AnnotatedLine ||
       obj instanceof AnnotatedRegion || obj instanceof AnnotatedPoint
@@ -231,6 +234,17 @@ export class UIStateManager {
       // that is not a zone — a memo Region is not a place.
       zone: isZone(obj) ? (ctrl._zoneOwnershipCtrl?.panelFor(obj.id) ?? null) : null,
     })
+  }
+
+  /** The ✕ of a link listed in Properties: one undo step, then the list again. */
+  _deleteLinkFromPanel(linkId) {
+    const ctrl = this._ctrl
+    const link = ctrl._scene.getLink(linkId)
+    if (!link) return
+    ctrl._service.detachSpatialLink(linkId)
+    ctrl._commandStack.push(createDeleteSpatialLinkCommand(link, ctrl._service))
+    ctrl._uiView.showToast('Link deleted')
+    ctrl._updateNPanel()
   }
 
   /**

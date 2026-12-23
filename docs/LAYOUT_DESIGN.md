@@ -67,7 +67,7 @@ block-beta
 
 **Drawers (overlay, not in main flow):**
 
-- **Outliner Drawer** — slides in from left: `fixed top:40px bottom:0 left:0`, w:200px, z:110
+- **Outliner Drawer** — slides in from left: `fixed top:40px bottom:0 left:0`, w:260px, z:110
 - **N Panel Drawer** — slides in from right: `fixed top:40px bottom:0 right:0`, w:240px, z:110
 
 ### Component Dimensions (Mobile)
@@ -78,7 +78,7 @@ block-beta
 | 3D Canvas | w:100vw, h:calc(100vh-126px) | top:40px | 0 |
 | Info bar | w:100vw, h:26px | fixed bottom:60px left:0 | 100 |
 | Mobile toolbar | w:100vw, h:60px | fixed bottom:0 left:0 | 100 |
-| Outliner drawer | w:200px, h:calc(100vh-40px) | fixed top:40px left:0 | 110 |
+| Outliner drawer | w:260px, h:calc(100vh-40px) | fixed top:40px left:0 | 110 |
 | N Panel drawer | w:240px, h:calc(100vh-40px) | fixed top:40px right:0 | 110 |
 | Toast | w:auto, max-w:280px | fixed centered、`bottom` は `EdgeOccupancy` の `toast` 段が計算する (ADR-106 D6)。かつては `96px` の literal で、**mobile でも同じ値**だった (ツールバーだけで 86px 食う) | 150 |
 | Context menu | w:auto | absolute (tap position) | 200 |
@@ -250,7 +250,7 @@ z:0    ── 3D canvas (Three.js renderer)
 
 - Icon legend: the boxes above are schematic; the marks are declared in `src/view/OutlinerRowMath.js` (`ROW_MARKS`)
 - Indent: CoordinateFrame indented 12px under its parent
-- Row height: 24px for one line; grows when the name wraps or a badge goes to the next line (Issue #495)
+- Row height: 24px for one line; grows when the name wraps or a badge goes to the next line. 44px on touch (Issue #495)
 - Active row: `background: #3d3d6b`
 
 ---

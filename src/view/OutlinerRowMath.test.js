@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { visibilityAffordance, deleteAffordance, rowMark, ROW_MARKS } from './OutlinerRowMath.js'
+import { visibilityAffordance, deleteAffordance, rowMark, ROW_MARKS, ROBOT_MARK, LINK_MARK, rowMetrics } from './OutlinerRowMath.js'
 
 // ── The glyph is the state ───────────────────────────────────────────────────
 
@@ -96,7 +96,7 @@ test('delete is shown only on hover or keyboard focus, and is absent without hov
 
 test('every row kind has a title and a mark no other kind has, colour aside', () => {
   const seen = new Map()
-  for (const [type, m] of Object.entries(ROW_MARKS)) {
+  for (const [type, m] of Object.entries({ ...ROW_MARKS, robot: ROBOT_MARK, link: LINK_MARK })) {
     assert.ok(m.title, `${type} has no title`)
     assert.ok(!!m.glyph !== !!m.paths, `${type} declares a glyph or paths, not both`)
     const shape = m.glyph ?? m.paths.join('|')
@@ -112,4 +112,15 @@ test('every row type AppController declares has a mark, and an undeclared one th
   const types = [...chain.matchAll(/[?:]\s*'([a-z-]+)'/g)].map(m => m[1])
   assert.deepEqual([...types].sort(), Object.keys(ROW_MARKS).sort())
   assert.throws(() => rowMark('spline'), /undeclared/)
+})
+
+test('a robot base wears the arm, its tcp the axes of any frame', () => {
+  assert.equal(rowMark('frame', 'base'), ROBOT_MARK)
+  assert.equal(rowMark('frame', 'tcp'), ROW_MARKS.frame)
+  assert.equal(rowMark('frame', null), ROW_MARKS.frame)
+})
+
+test('on touch the row and its eye are at least 44px', () => {
+  const m = rowMetrics(false)
+  assert.ok(m.minHeight >= 44 && m.eyeWidth >= 44 && m.eyeHeight >= 44)
 })

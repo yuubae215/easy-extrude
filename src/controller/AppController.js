@@ -318,8 +318,8 @@ export class AppController {
       if (obj instanceof CoordinateFrame && isOriginFrame(obj)) {
         outlinerView?.setObjectLocked(obj.id, true)
       }
-      // The row's link marks come from the links themselves. A new entity has none
-      // (so a new frame starts unreferenced — ADR-033 Phase C-4), but one brought
+      // The row's link mark comes from the links themselves. A new entity has none,
+      // but one brought
       // back by undo still has its own: a deletion leaves the links in place (#495).
       this._refreshLinkBadge(obj.id)
       if (obj instanceof CoordinateFrame) {
@@ -2740,11 +2740,6 @@ export class AppController {
     const asSource = links.some(l => l.sourceId === entityId)
     const asTarget = links.some(l => l.targetId === entityId)
     this._outlinerView.setObjectLinked(entityId, asSource, asTarget)
-    // Also refresh the "unreferenced" badge for CoordinateFrames (ADR-033 Phase C-4)
-    const obj = this._scene.getObject(entityId)
-    if (obj instanceof CoordinateFrame) {
-      this._outlinerView.setFrameUnreferenced(entityId, links.length === 0)
-    }
   }
 
   /** Rebuilds the Link Network Overlay from current scene state. */
@@ -2765,19 +2760,6 @@ export class AppController {
     const links = [...this._scene.links.values()]
     this._linkNetworkView.update(entityInfos, links, this._arrangementCtrl?.supports() ?? null)
     this._linkNetworkView.setSelection(this._selectedIds)
-  }
-
-  /**
-   * Refreshes the outliner "unreferenced" badge for a single CoordinateFrame.
-   * No-op for non-CoordinateFrame entities. (ADR-033 Phase C-4)
-   * @param {string} frameId
-   */
-  _refreshFrameUnreferencedBadge(frameId) {
-    if (!this._outlinerView) return
-    const obj = this._scene.getObject(frameId)
-    if (!(obj instanceof CoordinateFrame)) return
-    const hasLinks = this._service.getLinksOf(frameId).length > 0
-    this._outlinerView.setFrameUnreferenced(frameId, !hasLinks)
   }
 
   // ─── Event binding ─────────────────────────────────────────────────────────

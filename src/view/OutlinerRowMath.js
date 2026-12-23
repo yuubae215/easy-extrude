@@ -24,6 +24,7 @@
  *     per visual flag).
  */
 import { COLOR } from '../theme/tokens.js'
+import { ROBOT_ROLE } from '../domain/robotFrames.js'
 
 /**
  * Row-name colour when the row is the active/selected one.
@@ -102,6 +103,40 @@ export function deleteAffordance({ hovered = false, focused = false, canHover = 
   return { present: canHover, shown: canHover && (hovered || focused) }
 }
 
+const FRAME_TINT = '#a0c8ff'
+
+/** A robot's base stands for the robot: an arm, not one more set of axes. */
+export const ROBOT_MARK = Object.freeze({
+  paths: Object.freeze(['M2.5 14h6', 'M5.5 14V9.5', 'M5.5 9.5 9 4.5', 'M9 4.5l3.5 2', 'M12.2 4.8l1.8 1-1 2.6']),
+  color: FRAME_TINT, title: 'Robot',
+})
+
+/** Declared robot roles that replace their row kind's mark (a tcp keeps the axes). */
+const MARK_OF_ROLE = Object.freeze({ [ROBOT_ROLE.BASE]: ROBOT_MARK })
+
+/**
+ * "Something is linked to this" — a chain. One mark for both directions: which way
+ * each link runs is the Properties panel's list (Relations → Spatial Links).
+ */
+export const LINK_MARK = Object.freeze({
+  paths: Object.freeze([
+    'M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.3-2.3a2.6 2.6 0 0 0-3.7-3.7L8 4.3',
+    'M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.2 9.1a2.6 2.6 0 0 0 3.7 3.7L8 11.7',
+  ]),
+  color: '#F59E0B', title: 'Linked',
+})
+
+/**
+ * The row's sizes by input. A finger needs 44px, so on touch the row is that tall
+ * and the eye is a 44px square at its end; with a mouse the tree stays dense.
+ * @param {boolean} canHover
+ */
+export function rowMetrics(canHover) {
+  return canHover
+    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, dockWidth: 180 }
+    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, dockWidth: 260 }
+}
+
 /**
  * The mark of each row kind: a typed glyph, or drawn paths (16×16 viewBox).
  * Colour is not enough to tell kinds apart — a box, a sketch, an imported shape
@@ -122,7 +157,10 @@ export const ROW_MARKS = Object.freeze({
     color: '#888888', title: 'Imported shape (read-only)',
   }),
   measure:        Object.freeze({ glyph: '↔', color: COLOR.measure, title: 'Measure line' }),
-  frame:          Object.freeze({ glyph: '⊕', color: '#a0c8ff', title: 'Coordinate frame' }),
+  frame: Object.freeze({
+    paths: Object.freeze(['M5 11V2.5', 'M3.3 4.2 5 2.5 6.7 4.2', 'M5 11h8.5', 'M11.8 9.3l1.7 1.7-1.7 1.7', 'M5 11 2 14']),
+    color: FRAME_TINT, title: 'Coordinate frame',
+  }),
   'annot-line':   Object.freeze({ glyph: '⟿', color: '#888888', title: 'Annotated line (Route / Boundary)' }),
   'annot-region': Object.freeze({
     paths: Object.freeze(['M2 4h12v8H2Z']), dashed: true,
@@ -133,11 +171,12 @@ export const ROW_MARKS = Object.freeze({
 
 /**
  * @param {string} type  row type, as `AppController` declares it on `objectAdded`
+ * @param {string|null} [robotRole]  the frame's declared robot role (ADR-090)
  * @throws for an undeclared type (原則 #31 — a silent default is how four kinds
  *   came to share one mark)
  */
-export function rowMark(type) {
-  const mark = ROW_MARKS[type]
+export function rowMark(type, robotRole = null) {
+  const mark = MARK_OF_ROLE[robotRole] ?? ROW_MARKS[type]
   if (!mark) throw new Error(`rowMark: undeclared Outliner row type "${type}"`)
   return mark
 }

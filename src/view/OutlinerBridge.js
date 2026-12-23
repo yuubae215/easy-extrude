@@ -113,12 +113,6 @@ export class OutlinerBridge {
       useUIStore.getState().actions.outlinerUpdateItem(id, { linked: { asSource, asTarget } })
   }
 
-  setFrameUnreferenced(id, unreferenced) {
-    if (this._native) this._native.setFrameUnreferenced(id, unreferenced)
-    if (this._reactEnabled)
-      useUIStore.getState().actions.outlinerUpdateItem(id, { unreferenced })
-  }
-
   reparentObject(id, newParentId) {
     if (this._native) this._native.reparentObject(id, newParentId)
     if (this._reactEnabled)

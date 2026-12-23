@@ -77,7 +77,7 @@ export function NPanelFrame({ data }) {
       {unreferenced && (
         <div style={{ padding: '8px 10px 6px', borderTop: '1px solid #3a3a3a' }}>
           <div style={{ fontSize: '11px', color: '#666', fontStyle: 'italic', fontFamily: 'sans-serif' }}>
-            ⊡ No SpatialLink references this frame
+            Nothing is linked to this frame
           </div>
         </div>
       )}
@@ -166,7 +166,7 @@ function FrameRow({ frame, onSelect }) {
         {frame.name}
       </span>
       {frame.unreferenced && (
-        <span title="No SpatialLink references this frame" style={{ color: '#888', fontSize: '11px', flexShrink: '0' }}>⊡</span>
+        <span style={{ color: '#888', fontSize: '10px', flexShrink: '0' }}>not linked</span>
       )}
       {onSelect && (
         <SmallBtn onClick={() => onSelect(frame.id)} title={`Select frame "${frame.name}"`}>Select</SmallBtn>

@@ -122,11 +122,30 @@ test('no name is shortened for a badge, and hovering moves nothing', async ({ pa
 
   const row = page.locator('[draggable]').filter({ hasText: 'Power inlet (100V)' })
   // The meaning of the badges is readable from anywhere on the row.
-  await expect(row).toHaveAttribute('title', /^Power inlet \(100V\)\n[^]*Sends spatial links/)
+  await expect(row).toHaveAttribute('title', /^Power inlet \(100V\)\n[^]*Links to another object/)
   const box = () => row.evaluate(el => [el, el.querySelector('[data-row-name]')].map(e => { const b = e.getBoundingClientRect(); return [b.width, b.height] }))
   const rest = await box()
   await expect(row.locator('[data-row-controls]')).toHaveCSS('pointer-events', 'none')
   await row.hover()
   await expect(row.locator('[data-row-controls]')).toHaveCSS('opacity', '1')
   expect(await box()).toEqual(rest)
+})
+
+test('a linked frame wears one chain, and Properties says which way each link runs', async ({ page }) => {
+  await boot(page)
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  await expect(page.locator('[data-row-mark][title="Robot"]')).toHaveCount(1)
+
+  const row = page.locator('[draggable]').filter({ hasText: 'Supply bin inner floor center' })
+  await expect(row.locator('[data-row-linked]')).toHaveCount(1)
+  await row.click()
+  if (!await page.locator('[data-properties-heading]').isVisible()) await page.keyboard.press('n')
+  const relations = page.locator('[data-properties-group="relations"]')
+  await relations.locator('> button').click()
+  await expect(relations.getByText('Linked from', { exact: true })).toBeVisible()
+  await expect(relations.getByText('Links to', { exact: true })).toHaveCount(0)
 })
