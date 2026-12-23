@@ -6,8 +6,9 @@
  * are spread evenly over it (a Fibonacci lattice — no random numbers) and the hand
  * is turned to `ROLLS` angles about each. A direction is REACHED when the closed
  * form gives at least one joint solution inside the limits. The share of the
- * sphere that is reached is the reachability index of the literature (Zacharias
- * et al. 2007) restricted to this one part; "reaches" means the share is not 0.
+ * sphere that is reached is the reachability index of a capability map (Zacharias,
+ * Borst, Hirzinger) asked of this one part, counting directions and not rolls;
+ * "reaches" means the share is not 0. ADR-197 compares the two.
  *
  * The tool point goes to where the ray from the part's centre along the direction
  * leaves the part's box — a point ON the part, never inside it.
