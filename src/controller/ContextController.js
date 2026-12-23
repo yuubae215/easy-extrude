@@ -936,7 +936,7 @@ export class ContextController {
   }
 
   /**
-   * A body appeared on or left the screen: "touches nothing" may no longer be known
+   * A body appeared on, moved on or left the screen: "touches nothing" may no longer be known
    * (ADR-197 D9). Read once after the burst — a projection adds every object in turn.
    */
   noteSceneBodiesChanged() {

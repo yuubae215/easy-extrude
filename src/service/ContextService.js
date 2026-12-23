@@ -67,7 +67,7 @@ import {
   findAgendaItem,
   AGENDA_STATE,
 } from '../context/Agenda.js'
-import { withUnseenBodies } from '../context/ArmPreconditions.js'
+import { judgeArmPredicate, withUnseenBodies } from '../context/ArmPreconditions.js'
 import { discoverySummary, checksSummary } from '../context/DiscoverySummary.js'
 import { declareOwner, undeclaredOwners, editPermission } from '../context/Ownership.js'
 import { keyCardinality, signatureFor } from '../context/Keyring.js'
@@ -87,7 +87,7 @@ export class ContextService extends EventEmitter {
    * @param {object} [reads]  injected for the same reason
    * @param {((modelId: string) => import('../context/ArmPreconditions.js').Arm)|null} [reads.armOf]
    *   the arm's shape, for checks that name a robot (ADR-197 D9); null = those are blocked
-   * @param {(obj: object) => {name: string, writable: boolean}|null} [reads.bodyOf]
+   * @param {(obj: object) => {name: string, writable: boolean, corners?: object[]}|null} [reads.bodyOf]
    *   what a scene object is as a thing an arm can touch; null = it is not one
    */
   constructor(sceneService, { armOf = null, bodyOf = () => null } = {}) {
@@ -95,6 +95,8 @@ export class ContextService extends EventEmitter {
     this._scene = sceneService
     this._armOf = armOf
     this._bodyOf = bodyOf
+    /** @type {WeakMap<object, {key: string, result: object}>} see `_judgedOnScreen` */
+    this._onScreen = new WeakMap()
 
     /** @type {object|null} canonical Context DSL document (the project artifact) */
     this._doc = null
@@ -158,7 +160,7 @@ export class ContextService extends EventEmitter {
 
   /**
    * The bodies on the screen the document does not hold (ADR-197 D9).
-   * @returns {Array<{id: string, name: string, writable: boolean}>}
+   * @returns {Array<{id: string, name: string, writable: boolean, corners?: object[]}>}
    */
   bodiesOnlyOnScreen() {
     return [...this._undeclaredIds()].flatMap(id => {
@@ -749,7 +751,7 @@ export class ContextService extends EventEmitter {
     const unseen = this.bodiesOnlyOnScreen()
     return (this._validatorResult?.checkResults ?? []).map(judged => {
       const check = byRef.get(judged.check)
-      const r = withUnseenBodies(judged, check?.predicate, unseen)
+      const r = this._judgedOnScreen(judged, check?.predicate, unseen)
       return {
         ref:        r.check,
         status:     r.status,
@@ -762,6 +764,20 @@ export class ContextService extends EventEmitter {
         predicate:  check?.predicate ?? null,
       }
     })
+  }
+
+  /**
+   * `withUnseenBodies`, kept while neither the verdict nor what is on the screen
+   * changed: the panel and the summary both read it, and judging again costs a survey.
+   */
+  _judgedOnScreen(judged, predicate, unseen) {
+    const key = JSON.stringify(unseen)
+    const kept = this._onScreen.get(judged)
+    if (kept?.key === key) return kept.result
+    const result = withUnseenBodies(judged, predicate, unseen,
+      more => judgeArmPredicate(predicate, this._doc?.specification?.layout, this._armOf, more))
+    this._onScreen.set(judged, { key, result })
+    return result
   }
 
   /**

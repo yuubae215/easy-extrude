@@ -95,6 +95,7 @@ export function armCheckLines(check) {
     }
   }
   if (d.obstacles?.length === 0) lines.push('there is nothing else in the requirements to touch')
+  for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
   for (const n of d.notJudged ?? []) lines.push(`not looked at: ${n}`)
   return lines
 }

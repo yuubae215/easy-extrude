@@ -213,3 +213,49 @@ test('the arm is asked from the screen, follows what moves, and agrees with the 
   await expect(clear).not.toContainText('is only on the screen')
   await expect(clear.locator('[data-sensing-verdict]')).toHaveText(/^(yes|no)$/)
 })
+
+/**
+ * An imported shape cannot enter the document, so "touches nothing" looks at the box
+ * around it (ADR-197 D9). Moving it writes no document, so nothing else re-reads the
+ * check — moved in and out TWICE, an answer left from the last place would show.
+ */
+test('an imported shape far away does not stop the answer, and moving it changes it', async ({ page }) => {
+  await boot(page)
+  const doc = JSON.parse(readFileSync(new URL('../examples/cell_robotics_context.json', import.meta.url), 'utf8'))
+  doc.meta.name = 'imported shape'
+  doc.acceptance = [{ ref: 'a_clear', mode: 'static', predicate: { kind: 'collision_free', robot: 'robot_base', target: 'workpiece' }, requires: [] }]
+  const part = doc.specification.layout.entities.find(e => e.ref === 'workpiece').position
+  const docChooser = page.waitForEvent('filechooser')
+  await store(page, `s.callbacks.onImportCtxJson()`)
+  await (await docChooser).setFiles({ name: 'cell.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  const verdict = () => store(page, 'return s.context.checks[0]?.status ?? null')
+  await expect.poll(verdict).toBe('pass')
+
+  // A 400 mm tetrahedron, nine metres off.
+  const b64 = (a) => Buffer.from(a.buffer).toString('base64')
+  const far = part.x + 9000
+  const scene = { version: '1.3', links: [], objects: [{
+    id: 'press', type: 'ImportedMesh', name: 'press', offset: { x: far, y: part.y, z: part.z },
+    geometry: { positions: b64(new Float32Array([-200, -200, -200, 200, -200, -200, -200, 200, -200, -200, -200, 200])), indices: b64(new Uint32Array([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3])) },
+  }] }
+  const sceneChooser = page.waitForEvent('filechooser')
+  await store(page, `s.callbacks.onImportJson()`)
+  await (await sceneChooser).setFiles({ name: 'press.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(scene)) })
+  await page.getByRole('button', { name: /merge/i }).click()
+  const asBox = () => store(page, 'return s.context.checks[0]?.detail?.asBox ?? null')
+  await expect.poll(asBox).toEqual(['press'])
+  expect(await verdict()).toBe('pass')
+
+  await pick(page, 'press')
+  await openProperties(page)
+  const x = page.locator('[data-section-title="Location (World)"] input[type="number"]').first()
+  for (let round = 0; round < 2; round++) {
+    await x.fill(String(part.x)); await x.press('Enter')
+    await expect.poll(verdict).toBe('blocked')
+    expect(await store(page, 'return s.context.checks[0].needs.join()')).toMatch(/"press" is in the way/)
+    await x.fill(String(far)); await x.press('Enter')
+    await expect.poll(verdict).toBe('pass')
+  }
+  await page.keyboard.press('Control+z')
+  await expect.poll(verdict).toBe('blocked')
+})

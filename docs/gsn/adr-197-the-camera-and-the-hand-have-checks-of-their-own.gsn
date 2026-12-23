@@ -390,3 +390,19 @@ artifacts
                     summary "ADR-197 の「正直な限界」が書く"
                     artifacts
                     - "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"
+
+                goal ImportedShapesAreJudgedByTheirBox
+                uuid c0696070-e8a1-4496-9d01-943c8aea721a
+                summary "取り込んだ形を、囲む箱 1 つで見ることを受け入れる"
+                labels from-D9, accepted-break
+
+                    assumption ImportedShapesAreJudgedByTheirBoxReopensWhen
+                    uuid a1725e8e-b921-4554-a737-429d88979ba3
+                    summary "開き直す条件: 本当は当たらないのに、囲む箱のせいで「まだ分からない」になった実際の配置が 1 件出たら、形を分けて箱を複数にするか、三角形で見る"
+
+                    solution ImportedShapesAreJudgedByTheirBoxIsRecorded
+                    uuid c3bfedf3-ee60-4005-94b3-c1d68f71dc2d
+                    summary "ADR-197 の「正直な限界」が書き、箱に当たったときは不合格と言わないことをテストが問う"
+                    artifacts
+                    - "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"
+                    - "src/context/ArmPreconditions.test.js"

@@ -473,6 +473,7 @@ export class AppController {
     })
 
     this._service.on('geometryApplied', ({ objectId }) => {
+      this._ctxCtrl?.noteSceneBodiesChanged()
       this._importProgressUnsub?.(); this._importProgressUnsub = null
       this._uiView.hideImportProgress()
       const obj = this._scene.getObject(objectId)
@@ -590,7 +591,7 @@ export class AppController {
     this._ctxService = new ContextService(this._service, {
       armOf: judgedArmOf,
       bodyOf: obj => (obj instanceof Solid ? { name: obj.name, writable: true }
-        : obj instanceof ImportedMesh ? { name: obj.name, writable: false } : null),
+        : obj instanceof ImportedMesh ? { name: obj.name, writable: false, corners: obj.corners.map(({ x, y, z }) => ({ x, y, z })) } : null),
     })
     this._ctxService.on('contextLoaded', ({ compiled }) => this._onContextLoaded(compiled))
     // The grasp roster is a projection of the document's declarations (ADR-129),
@@ -1193,6 +1194,8 @@ export class AppController {
         this._updateTour(landing)
         // A committed drag / undo may have moved a zone (ADR-170 S3).
         this._zoneOwnershipCtrl?.schedule()
+        // … or an imported shape, which no document edit reports (ADR-197 D9).
+        this._ctxCtrl?.noteSceneBodiesChanged()
         // …or a transfer's end or the robot base: re-read the throughput
         // estimates on the landing, not per drag frame (ADR-178 S3a — Q2).
         this._graspCtrl?.refreshRobots()

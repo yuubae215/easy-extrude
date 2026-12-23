@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { armBodyFromUrdf, posedParts, touches, toolBody, axesOf } from './armBody.js'
+import { armBodyFromUrdf, posedParts, touches, toolBody, axesOf, farthestOf } from './armBody.js'
 import { parseUrdfChain } from './UrdfChain.js'
 import { forwardKinematics, quatFromRpy } from './Kinematics.js'
 import { toolParts } from '../domain/robotTool.js'
@@ -70,6 +70,23 @@ test('a cylinder that really enters a box is never missed, and one clearly away 
     assert.equal(touches(turned, box), said, `case ${i}: turning a cylinder changed the answer`)
   }
   assert.ok(hits > 500 && clear > 300, `both sides are asked: ${hits} hits, ${clear} clear`)
+})
+
+test('no pose puts any part of the arm beyond `farthestOf`', () => {
+  const r = random(3)
+  for (const name of ['skeleton_arm', 'skeleton_ur20']) {
+    const arm = armBodyFromUrdf(urdf(name), ROBOT_REST_POSE)
+    const tool = toolBody(toolParts(null, 0.15))
+    const limit = farthestOf(arm, tool)
+    let seen = 0
+    for (let i = 0; i < 2000; i++) {
+      const w = posedParts(arm, tool, HOME, Array.from({ length: 6 }, () => r(-3.1, 3.1)))
+      const t = w.turning(0)
+      for (const p of [...w.fixed, ...t.arm, ...t.tool]) seen = Math.max(seen, Math.hypot(...p.center) + Math.hypot(...p.half))
+    }
+    assert.ok(seen <= limit, `${name}: ${seen} > ${limit}`)
+    assert.ok(limit < seen * 2, `${name}: ${limit} is no bound worth asking against ${seen}`)
+  }
 })
 
 test('touching is a hit, and the clearance is kept around the part', () => {

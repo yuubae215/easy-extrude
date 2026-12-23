@@ -65,6 +65,8 @@ export function sphereDirections(n) {
  * @property {object[]} tool                                `armBody.toolBody(...)`
  * @property {{center: object, rotation: object, size: object, box: object}} target  mm
  * @property {Array<{ref: string, box: object}>|null} obstacles  null = ask the reach only
+ * @property {number[]|null} [only]  ask these directions alone (as in `okAt`): adding a
+ *   thing can only take directions away, so the ones that failed need no second try
  * @property {number} clearance                             mm
  * @property {number|null} preGraspDistance                 mm; null = the pose at the part only
  */
@@ -74,6 +76,7 @@ export function sphereDirections(n) {
  * @returns {{directions: number, rolls: number, reached: number, ok: number,
  *   example: {from: object, joints: number[]}|null,
  *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number}>}}
+ *   `okAt` = which directions those of `ok` are (their place in `sphereDirections`);
  *   `reached` = directions with a pose at the part; `ok` = those where everything asked
  *   holds; `stopped` = why the others failed, each direction counted once at the
  *   attempt that got furthest (`by: null` = no joint solution along the line)
@@ -83,12 +86,15 @@ export function surveyApproaches(o) {
   let ok = 0
   let example = null
   const stopped = new Map()
-  for (const from of sphereDirections(DIRECTIONS)) {
+  const okAt = []
+  for (const [i, from] of sphereDirections(DIRECTIONS).entries()) {
+    if (o.only && !o.only.includes(i)) continue
     const r = tryDirection(o, from)
     if (r === null) continue
     reached++
     if (r.joints) {
       ok++
+      okAt.push(i)
       example ??= { from, joints: r.joints }
     } else {
       const key = JSON.stringify([r.phase, r.by, r.part])
@@ -97,7 +103,7 @@ export function surveyApproaches(o) {
       stopped.set(key, row)
     }
   }
-  return { directions: DIRECTIONS, rolls: ROLLS, reached, ok, example,
+  return { directions: DIRECTIONS, rolls: ROLLS, reached, ok, okAt, example,
     stopped: [...stopped.values()].sort((a, b) => b.directions - a.directions) }
 }
 

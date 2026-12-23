@@ -11,7 +11,7 @@
  * capsule within reach of the box, and is there no direction in which the cylinder
  * and the box lie apart. Either "no" is a proof, so a real contact is never missed.
  * The last direction asked is between the nearest points found by going back and
- * forth, which leaves a false contact only within a fraction of a mm. The width of a
+ * forth, which leaves false contacts within a few mm (3.4 at worst in 20 000 random pairs). The width of a
  * cylinder is its own, not a box's around it, so turning it changes nothing.
  *
  * Units: meters inside the URDF, millimetres for everything posed in the world.
@@ -156,7 +156,31 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
  * @param {number} [clearance]  mm
  */
 export function touches(part, box, clearance = 0) {
-  return boxesTouch(part, box, clearance) && (!part.round || capsuleTouches(part, box, clearance))
+  return spheresMeet(part, box, clearance) && boxesTouch(part, box, clearance) && (!part.round || capsuleTouches(part, box, clearance))
+}
+
+/** The cheapest proof first: the balls around the two lie apart. */
+function spheresMeet(a, b, clearance) {
+  const x = b.center[0] - a.center[0], y = b.center[1] - a.center[1], z = b.center[2] - a.center[2]
+  const r = Math.sqrt(dot(a.half, a.half)) + Math.sqrt(dot(b.half, b.half)) + clearance
+  return x * x + y * y + z * z <= r * r
+}
+
+/**
+ * No part of the arm or its tool is ever farther than this from the base, mm: every
+ * link stretched out in one line. A thing beyond it cannot be touched in any pose.
+ * @param {ReturnType<typeof armBodyFromUrdf>} arm
+ * @param {LocalPart[]} tool
+ */
+export function farthestOf(arm, tool) {
+  let out = 0
+  let far = 0
+  const outer = (/** @type {LocalPart} */ p) => Math.hypot(...p.center) + Math.hypot(...p.half)
+  arm.chain.joints.forEach((j, i) => {
+    out += Math.hypot(...(j.origin?.xyz ?? [0, 0, 0]))
+    far = Math.max(far, ...arm.links[i].map(p => out + outer(p)))
+  })
+  return mToMM(Math.max(far, ...tool.map(p => out + outer(p))))
 }
 
 /**

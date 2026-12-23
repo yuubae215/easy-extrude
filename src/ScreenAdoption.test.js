@@ -227,7 +227,7 @@ test('Layout の語で言えない物とつながっていれば理由つきで�
 // ── ADR-197 D9: 「当たらない」は、画面の物を全部文書に入れてから問う ─────────────
 
 const armOf = id => armFromUrdf(id, readFileSync(new URL(`../${robotModelById(id).urdf}`, import.meta.url), 'utf8'))
-const bodyOf = o => (o.type === 'Solid' ? { name: o.name, writable: true } : o.type === 'ImportedMesh' ? { name: o.name, writable: false } : null)
+const bodyOf = o => (o.type === 'Solid' ? { name: o.name, writable: true } : o.type === 'ImportedMesh' ? { name: o.name, writable: false, corners: o.corners ?? [] } : null)
 
 /** 箱 2 つに、ロボットを 1 台足したシーン。 */
 function screenWithRobot() {
@@ -269,4 +269,20 @@ test('「届く」は周りの物を取り込まない — 後から 1 押しで
   await cc.takeInScreenBodies()
   assert.deepEqual(svc.bodiesOnlyOnScreen(), [])
   assert.ok(entity(svc, 'obj_b_1'))
+})
+
+test('取り込んだ形は文書に入れられないので、囲む箱で見る — 遠ければ合格、近づけると「まだ分からない」', async () => {
+  const { scene, svc, cc } = setup(screenWithRobot(), { armOf, bodyOf })
+  const base = [...scene.objects.values()].find(o => o.robotRole === 'base').id
+  await cc.addSensingCheck('collision_free', base, 'obj_a_1')
+  const around = (c) => [-200, 200].flatMap(x => [-200, 200].flatMap(y => [-200, 200].map(z => ({ x: c.x + x, y: c.y + y, z: c.z + z }))))
+  scene.place([{ id: 'step', type: 'ImportedMesh', name: 'press', corners: around({ x: 9000, y: 0, z: 0 }) }])
+  assert.equal(svc.projectChecks()[0].status, 'pass')
+  assert.deepEqual(svc.projectChecks()[0].detail.asBox, ['press'])
+  const part = entity(svc, 'obj_a_1').position
+  scene.objects.get('step').corners = around(part)
+  assert.equal(svc.projectChecks()[0].status, 'blocked', '動かした後の場所で見る')
+  assert.equal(svc.projectChecks()[0].takeIn, false)
+  scene.objects.get('step').corners = around({ x: 9000, y: 0, z: 0 })
+  assert.equal(svc.projectChecks()[0].status, 'pass')
 })

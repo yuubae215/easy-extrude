@@ -35,7 +35,7 @@ import { kinematicsDeclarationFromUrdf } from '../domain/robotKinematics.js'
 import { axialToolLengthM, toolParts, TOOL_MOUNT_NOT_AXIAL_REASON } from '../domain/robotTool.js'
 import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
-import { armBodyFromUrdf, toolBody, axesOf } from '../robotics/armBody.js'
+import { armBodyFromUrdf, toolBody, axesOf, farthestOf } from '../robotics/armBody.js'
 import { surveyApproaches, PHASE } from '../robotics/approachSurvey.js'
 import { readTarget, MalformedSensingPredicate } from './SensingPreconditions.js'
 
@@ -62,6 +62,7 @@ export function isNamedArmPredicate(p) {
 }
 
 /**
+ * @typedef {{x: number, y: number, z: number}} Vec3
  * @typedef {{dh: object, jointLimits: object[]|null, body: object}} Arm
  * The arm of a robot model, from its skeleton URDF.
  * @param {string} modelId
@@ -79,10 +80,13 @@ export function armFromUrdf(modelId, urdfText) {
  * @param {object} p  a predicate for which `isNamedArmPredicate` holds
  * @param {object|null|undefined} layout  `specification.layout`
  * @param {((modelId: string) => Arm)|null} armOf  null where the arm's shape is not at hand
+ * @param {{enclosed: Array<{name: string, corners: Vec3[]}>, only: number[]|null}} [more]
+ *   more things for `collision_free` to miss, each known only by corners of a box
+ *   around it, asked of the directions `only` (`detail.okAt` of the answer without them)
  * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
  * @throws {MalformedSensingPredicate}
  */
-export function judgeArmPredicate(p, layout, armOf) {
+export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclosed: [], only: null }) {
   const { kind } = p
   const isDistance = (/** @type {unknown} */ n) => typeof n === 'number' && Number.isFinite(n)
   if (typeof p.robot !== 'string' || p.robot === '') throw new MalformedSensingPredicate(`${kind}: robot must name a robot base of specification.layout`)
@@ -107,7 +111,8 @@ export function judgeArmPredicate(p, layout, armOf) {
   const survey = surveyApproaches({
     arm: armOf(r.modelId), base: r.base, toolLength: r.toolLength, tool: r.tool,
     target: { ...t.target, box: boxOf(t.target.center, t.target.rotation, t.target.size) },
-    obstacles: around?.obstacles ?? null,
+    obstacles: around ? [...around.obstacles, ...enclosed.map(e => ({ ref: e.name, box: enclosingBox(e.corners) }))] : null,
+    only,
     clearance: p.clearance ?? 0,
     preGraspDistance: p.preGraspDistance ?? null,
   })
@@ -116,11 +121,14 @@ export function judgeArmPredicate(p, layout, armOf) {
     rolls: survey.rolls,
     reached: survey.reached,
     ok: survey.ok,
+    okAt: survey.okAt,
     example: survey.example,
     // The reach asks no obstacle, and a joint move with nothing in the way always works.
     asked: p.preGraspDistance == null ? [PHASE.AT_PART] : asksHits ? [PHASE.AT_PART, PHASE.LINE, PHASE.JOINT_MOVE] : [PHASE.AT_PART, PHASE.LINE],
     ...(asksHits ? {
       obstacles: around.refs,
+      // No pose puts any of the arm outside this ball: what lies beyond needs no survey.
+      within: { center: r.base.position, radius: farthestOf(armOf(r.modelId).body, r.tool) + (p.clearance ?? 0) },
       stopped: survey.stopped,
       // Said, not skipped: an arm is not a Solid, so nothing above stands for it.
       notJudged: entities.filter(e => isRobotBaseFrame(asFrame(e)) && e.ref !== p.robot).map(e => `the arm of robot "${e.ref}"`),
@@ -145,18 +153,48 @@ export const NO_ARM_HANDED_REASON = 'the arm\'s shape, which this reading of the
  * a pass becomes blocked, naming what nobody looked at. A fail stays — more things
  * cannot make the arm fit. Every other check comes back as it was.
  *
+ * An imported shape cannot enter the document, so it is judged by the box around it.
+ * The box holds the whole shape: missing the box is missing the shape, and the pass
+ * stands. Meeting the box says nothing about the shape, so that is blocked, never a fail.
+ *
  * @template {{status: string}} R
  * @param {R} result  one of `validateContext().checkResults`
  * @param {object|null|undefined} predicate  that check's predicate
- * @param {Array<{name: string, writable: boolean}>} unseen  bodies only on the screen;
- *   `writable` = it could enter the document
+ * @param {Array<{name: string, writable: boolean, corners?: Vec3[]}>} unseen
+ *   bodies only on the screen; `writable` = it could enter the document, otherwise
+ *   `corners` are of a box around it (none = its shape has not arrived)
+ * @param {(more: {enclosed: Array<{name: string, corners: Vec3[]}>, only: number[]|null}) => ReturnType<typeof judgeArmPredicate>} judgeWith
+ *   the same check, asked again with these things added
  * @returns {R & {needs?: string[], takeIn?: boolean}}
  */
-export function withUnseenBodies(result, predicate, unseen) {
+export function withUnseenBodies(result, predicate, unseen, judgeWith) {
   if (result.status !== 'pass' || unseen.length === 0 || predicate?.kind !== 'collision_free' || !isNamedArmPredicate(predicate)) return result
-  return { ...result, status: 'blocked', takeIn: unseen.some(b => b.writable), needs: unseen.map(b => (b.writable
-    ? `"${b.name}" is only on the screen — add it to the requirements so the arm is checked against it`
-    : `"${b.name}" is an imported shape — only boxes are judged yet, so nobody can tell whether the arm touches it`)) }
+  const writable = unseen.filter(b => b.writable)
+  const imported = unseen.filter(b => !b.writable)
+  const enclosed = imported.flatMap(b => (b.corners?.length ? [{ name: b.name, corners: b.corners }] : []))
+  const needs = [
+    ...writable.map(b => `"${b.name}" is only on the screen — add it to the requirements so the arm is checked against it`),
+    ...imported.filter(b => !b.corners?.length).map(b => `the shape of "${b.name}", which has not arrived yet`),
+  ]
+  const ball = result.detail?.within
+  const near = enclosed.filter(e => !ball || distanceToBox(ball.center, e.corners) <= ball.radius)
+  const judged = near.length ? judgeWith({ enclosed: near, only: result.detail?.okAt ?? null }) : null
+  if (judged && !judged.pass) {
+    const met = new Set((judged.violations ?? []).map(v => v.by))
+    needs.push(...near.filter(e => met.has(e.name)).map(e =>
+      `the box around the imported shape "${e.name}" is in the way, and only that box is judged — move it, or delete it and put boxes in its place`))
+  }
+  if (needs.length) return { ...result, status: 'blocked', takeIn: writable.length > 0, needs }
+  const { ok, okAt, example } = (judged ?? result).detail
+  return { ...result, detail: { ...result.detail, ok, okAt, example, asBox: enclosed.map(e => e.name) } }
+}
+
+/** From a point to the axis-aligned box around these corners. */
+function distanceToBox(p, corners) {
+  return Math.hypot(...['x', 'y', 'z'].map(a => {
+    const along = corners.map(c => c[a])
+    return Math.max(Math.min(...along) - p[a], 0, p[a] - Math.max(...along))
+  }))
 }
 
 /** The layout names its frames by `ref`/`parentRef`; the frame predicates read the scene's words. */
@@ -212,6 +250,14 @@ function readObstacles(entities, targetRef) {
     })
   })
   return { obstacles, blockedBy, refs: bodies.map(b => b.ref) }
+}
+
+function enclosingBox(corners) {
+  const along = a => corners.map(c => c[a])
+  const min = { x: Math.min(...along('x')), y: Math.min(...along('y')), z: Math.min(...along('z')) }
+  const max = { x: Math.max(...along('x')), y: Math.max(...along('y')), z: Math.max(...along('z')) }
+  return boxOf({ x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 }, IDENTITY,
+    { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z })
 }
 
 function boxOf(center, rotation, size) {
