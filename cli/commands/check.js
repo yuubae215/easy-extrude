@@ -1,0 +1,182 @@
+/**
+ * check command — judge the checks of a requirements file, or ask about one robot
+ * and one part of any layout, without a screen (ADR-197 S2).
+ *
+ *   check cell.ctx.json                          every check the file holds
+ *   check layout.json --target box_1             can the robot reach it, and does it touch anything there?
+ *   check layout.json --target box_1 --pre-grasp 100 --clearance 10
+ *   check layout.json --target box_1 --move box_1=50,0,0     the same, with the box 50 mm further
+ *
+ * Options:
+ *   --target <ref>         ask these two questions about this part instead of the file's checks
+ *   --robot <ref>          which robot; may be left out when the layout has exactly one
+ *   --pre-grasp <mm>       also ask the MOVL over this distance, and the MOVJ from the rest pose to its start
+ *   --clearance <mm>       how far the arm must stay from everything (default: it may not touch)
+ *   --move <ref>=dx,dy,dz  move a thing by this many mm first; repeatable; the file is not written
+ *   --json                 the whole answer as JSON on stdout
+ *
+ * Exit code: 0 all pass · 1 the file could not be judged · 2 something fails ·
+ * 3 nothing fails, but something is blocked.
+ *
+ * The judging is the app's own (`validateContext` / `judgeArmPredicate`) — nothing is
+ * decided here.
+ */
+import { readFileSync } from 'node:fs'
+import { validateContext } from '../../src/context/ContextValidator.js'
+import { ARM_PREDICATE_KINDS, armFromUrdf, isNamedArmPredicate, judgeArmPredicate } from '../../src/context/ArmPreconditions.js'
+import { isRobotBaseFrame } from '../../src/domain/robotFrames.js'
+import { PHASE } from '../../src/robotics/approachSurvey.js'
+import { robotModelById } from '../../src/domain/robotModel.js'
+import { migrateDocRelations, migrateLayoutRelations } from '../../src/layout/LegacyRelations.js'
+import { LAYOUT_DSL_VERSION } from '../../src/layout/LayoutDslSchema.js'
+import { validateLayoutDsl } from '../../src/layout/LayoutValidator.js'
+
+const EXIT = Object.freeze({ pass: 0, fail: 2, blocked: 3 })
+
+function parseArgs(args) {
+  const opts = { input: null, json: false, target: null, robot: null, preGrasp: null, clearance: null, moves: [] }
+  const value = (i, name) => {
+    const v = args[i]
+    if (v === undefined || v.startsWith('--')) throw new Error(`${name} needs a value`)
+    return v
+  }
+  const number = (i, name) => {
+    const text = value(i, name)
+    const n = Number(text)
+    if (text.trim() === '' || !Number.isFinite(n)) throw new Error(`${name} needs a number of mm — got "${text}"`)
+    return n
+  }
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if      (a === '--json')      opts.json = true
+    else if (a === '--target')    opts.target = value(++i, a)
+    else if (a === '--robot')     opts.robot = value(++i, a)
+    else if (a === '--pre-grasp') opts.preGrasp = number(++i, a)
+    else if (a === '--clearance') opts.clearance = number(++i, a)
+    else if (a === '--move')      opts.moves.push(parseMove(value(++i, a)))
+    else if (a.startsWith('--'))  throw new Error(`unknown option ${a}`)
+    else if (opts.input === null) opts.input = a
+    else throw new Error(`one file at a time — got "${opts.input}" and "${a}"`)
+  }
+  if (opts.input === null) throw new Error('usage: check <input.json> [--target <ref>] [--json] …')
+  if (opts.target === null && (opts.robot !== null || opts.preGrasp !== null || opts.clearance !== null)) {
+    throw new Error('--robot, --pre-grasp and --clearance go with --target; the file\'s own checks carry their own values')
+  }
+  return opts
+}
+
+function parseMove(text) {
+  const m = text.match(/^(.+)=([^,=]+),([^,=]+),([^,=]+)$/)
+  const by = m ? m.slice(2).map(Number) : []
+  if (!m || by.some(n => !Number.isFinite(n))) throw new Error(`--move needs <ref>=<dx>,<dy>,<dz> in mm — got "${text}"`)
+  return { ref: m[1], by }
+}
+
+/** @returns {{doc: object|null, layout: object}} `doc` null when the file is a layout alone */
+function readInput(path) {
+  let source
+  try {
+    source = JSON.parse(readFileSync(path, 'utf8'))
+  } catch (err) {
+    throw new Error(`cannot read ${path}: ${err.message}`)
+  }
+  if (source?.specification) {
+    const { doc } = migrateDocRelations(source, LAYOUT_DSL_VERSION)
+    return { doc, layout: doc.specification.layout ?? { entities: [] } }
+  }
+  if (Array.isArray(source?.entities)) {
+    const { dsl } = migrateLayoutRelations(source, LAYOUT_DSL_VERSION)
+    const { valid, errors } = validateLayoutDsl(dsl)
+    if (!valid) throw Object.assign(new Error('the layout is not valid'), { errors })
+    return { doc: null, layout: dsl }
+  }
+  throw new Error(`${path} is neither a requirements file (specification) nor a layout (entities)`)
+}
+
+function move(layout, { ref, by }) {
+  const e = layout.entities.find(x => x?.ref === ref)
+  if (!e) throw new Error(`--move: "${ref}" is not in the layout`)
+  if (![e.position?.x, e.position?.y, e.position?.z].every(Number.isFinite)) throw new Error(`--move: "${ref}" has no position written in the layout`)
+  e.position = { x: e.position.x + by[0], y: e.position.y + by[1], z: e.position.z + by[2] }
+}
+
+function theRobot(layout, asked) {
+  if (asked !== null) return asked
+  const bases = layout.entities.filter(e => e?.type === 'CoordinateFrame' && isRobotBaseFrame({ ...e, parentId: e.parentRef ?? null }))
+  if (bases.length !== 1) throw new Error(`the layout has ${bases.length} robots — say which with --robot <ref>${bases.length ? ` (${bases.map(b => b.ref).join(', ')})` : ''}`)
+  return bases[0].ref
+}
+
+/** The arm's shape, read from the URDF the app draws. */
+function armReader() {
+  const read = new Map()
+  return (modelId) => {
+    if (!read.has(modelId)) read.set(modelId, armFromUrdf(modelId, readFileSync(new URL(`../../${robotModelById(modelId).urdf}`, import.meta.url), 'utf8')))
+    return read.get(modelId)
+  }
+}
+
+/** One answer per check, whichever way it was asked. */
+function judge(opts) {
+  const { doc, layout } = readInput(opts.input)
+  for (const m of opts.moves) move(layout, m)
+  const armOf = armReader()
+
+  if (opts.target !== null) {
+    const robot = theRobot(layout, opts.robot)
+    return ARM_PREDICATE_KINDS.map(kind => {
+      const predicate = { kind, robot, target: opts.target,
+        ...(opts.preGrasp !== null ? { preGraspDistance: opts.preGrasp } : {}),
+        ...(kind === 'collision_free' && opts.clearance !== null ? { clearance: opts.clearance } : {}) }
+      const r = judgeArmPredicate(predicate, layout, armOf)
+      return r.blockedBy
+        ? { check: kind, kind, from: 'layout', status: 'blocked', needs: r.blockedBy }
+        : { check: kind, kind, from: 'layout', status: r.pass ? 'pass' : 'fail', violations: r.violations, detail: r.detail }
+    })
+  }
+
+  if (doc === null) throw new Error('a layout alone holds no checks — ask about a part with --target <ref>')
+  const result = validateContext(doc, { armOf })
+  if (!result.valid) throw Object.assign(new Error('the requirements file is not valid'), { errors: result.errors })
+  if (result.checkResults.length === 0) throw new Error('the file holds no check that can be judged — add one, or ask about a part with --target <ref>')
+  const predicateOf = new Map(doc.acceptance.map(a => [a.ref, a.predicate]))
+  return result.checkResults.map(r => {
+    const p = predicateOf.get(r.check)
+    // Numbers written in the file do not follow a --move: say which these are.
+    const recorded = ARM_PREDICATE_KINDS.includes(p.kind) && !isNamedArmPredicate(p)
+    return { check: r.check, kind: p.kind, from: recorded ? 'numbersInFile' : 'layout', ...r }
+  })
+}
+
+const ASKED = Object.freeze({
+  [PHASE.AT_PART]: 'the pose at the part',
+  [PHASE.LINE]: 'MOVL to it',
+  [PHASE.JOINT_MOVE]: 'MOVJ from the rest pose',
+})
+const share = (n, of) => `${Math.round(100 * n / of)}%`
+
+function describe(r) {
+  const head = `${{ pass: 'PASS   ', fail: 'FAIL   ', blocked: 'BLOCKED' }[r.status]} ${r.check}${r.check === r.kind ? '' : ` (${r.kind})`}`
+  const lines = []
+  const d = r.detail
+  if (d?.directions) {
+    lines.push(`reached from ${share(d.reached, d.directions)} of ${d.directions} directions${r.kind === 'collision_free' ? `, without touching anything from ${share(d.ok, d.directions)}` : d.asked.length > 1 ? `, on the straight line too from ${share(d.ok, d.directions)}` : ''}`)
+    lines.push(`asked: ${d.asked.map(phase => ASKED[phase]).join(', ')}${d.asked.length === 1 ? ' only' : ''}`)
+    if (d.obstacles?.length === 0) lines.push('there is nothing else in the layout to touch')
+    if (d.notJudged?.length) lines.push(`not judged: ${d.notJudged.join(', ')}`)
+  }
+  if (r.from === 'numbersInFile') lines.push('from numbers written in the file, not measured from the layout')
+  for (const x of r.violations ?? []) lines.push(JSON.stringify(x))
+  for (const n of r.needs ?? []) lines.push(`needs: ${n}`)
+  if (r.blockedBy?.length) lines.push(`waits on: ${r.blockedBy.map(b => (typeof b === 'string' ? b : JSON.stringify(b))).join(', ')}`)
+  return [head, ...lines.map(l => `          ${l}`)].join('\n')
+}
+
+export async function check(args) {
+  const opts = parseArgs(args)
+  const results = judge(opts)
+  const status = ['fail', 'blocked'].find(s => results.some(r => r.status === s)) ?? 'pass'
+  if (opts.json) process.stdout.write(JSON.stringify({ status, moved: opts.moves, results }, null, 2) + '\n')
+  else process.stdout.write(results.map(describe).join('\n') + '\n')
+  process.exitCode = EXIT[status]
+}

@@ -250,8 +250,9 @@ export const QUOTIENT_TABLE = Object.freeze([
   // 「ほかの設備に当たらないか」「ワークに届く姿勢が取れるか」, 2026-12-22: 「見え
   // るか、掴めるか」) — so a check can be offered and named in those words, not
   // in the kind's. Scoped: 届く / 当たる must not change how the 5W1H lookup reads.
-  // 届く (reach a point) and 姿勢が取れる (reach it in a given orientation) are two
-  // facts: only 届く is here — the orientation is a later stage of ADR-197.
+  // 「届く」and「届く姿勢が取れる」are one fact here (ADR-197 S2): some pose of the arm
+  // puts the tool point on the part, from any direction. Reaching it in ONE GIVEN
+  // orientation is another fact and has no word yet.
   { key: 'no_overlap', en: 'do not overlap', ja: '重ならない', cat: 'check',
     synonyms: ['no overlap', 'do not overlap', '重ならない', '重ならないか', '被らない'] },
   { key: 'reach_covers', en: 'inside the reach', ja: '届く範囲に入る', cat: 'check',
@@ -259,7 +260,7 @@ export const QUOTIENT_TABLE = Object.freeze([
   { key: 'swept_volume', en: 'the path stays clear', ja: '通り道が空いている', cat: 'check',
     synonyms: ['swept volume', 'path clearance', 'the path stays clear', '通り道が空いている', '通過空間'] },
   { key: 'robot_reach', en: 'reaches', ja: '届く', cat: 'check',
-    synonyms: ['robot reach', 'reaches', 'reachable', '届く', '届くか', 'リーチ'] },
+    synonyms: ['robot reach', 'reaches', 'reachable', '届く', '届くか', '届く姿勢が取れる', '届く姿勢が取れるか', 'リーチ'] },
   { key: 'collision_free', en: 'does not hit', ja: '当たらない', cat: 'check',
     synonyms: ['collision free', 'collision-free', 'does not hit', 'no collision', '当たらない', '当たらないか',
       'ぶつからない', '干渉しない', '干渉'] },

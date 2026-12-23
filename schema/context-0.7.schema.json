@@ -1856,7 +1856,16 @@
         },
         "target": {
           "type": "string",
-          "description": "ADR-197: camera_sees / hand_fits — the ref of the part, a Solid with box dimensions (specification.layout)."
+          "description": "ADR-197: camera_sees / hand_fits, and the named form of robot_reach / collision_free — the ref of the part, a Solid with box dimensions (specification.layout)."
+        },
+        "robot": {
+          "type": "string",
+          "description": "ADR-197 S2: robot_reach / collision_free, named form — the ref of the robot's base frame (specification.layout). With `target` the check is measured from the layout; it may not also carry recorded numbers (targets / marginMin / contacts / scope)."
+        },
+        "preGraspDistance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "ADR-197 S2: robot_reach / collision_free, named form — how far before the part the straight approach starts, mm. With it the MOVJ from the rest pose to there and the MOVL to the part are asked too; without it only the pose at the part."
         },
         "minPixels": {
           "type": "number",

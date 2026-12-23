@@ -42,7 +42,7 @@ easy-extrude/
   examples/          # Layout/Context DSL gallery seeds (factory, cell_* scenarios)
   templates/         # Hand-written complete DSL templates = backend acceptance
                      #   fixtures (consumed by core/tests/test_templates.py)
-  cli/               # `pnpm layout` CLI: compile / import / interpret (ADR-045)
+  cli/               # `pnpm layout` CLI: compile / import / interpret (ADR-045), check (ADR-197 D8)
   server/            # BFF (Node/Express): scenes DB, STEP import, WS geometry,
                      #   grasp proxy → core API (ADR-015/017/074)
   core/              # Python judgement engine + FastAPI HTTP boundary

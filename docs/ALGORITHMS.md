@@ -26,6 +26,8 @@
 | 面の世界向きの語 | 局所面の法線を物体の四元数で回し、最も近い世界軸 (ROS: 前/後/左/右/上/下)、30° 超は `tilted` (ADR-152 D2) | `src/domain/graspFeature.js: faceWorldWord` | front (公知の閉形式・表示) |
 | 見えるか (検査 `camera_sees`) | ワークの箱の 8 隅をカメラの光学座標へ回し、`\|x/z\| ≤ tan(半角)` の矩形視野・ピンホール写像の外接の短い辺 (px)・視線方向の深さの範囲を比べる (ADR-197 D3) | `src/context/SensingPreconditions.js: judgeCameraSees` | front |
 | 掴めるか (検査 `hand_fits`) | どれか 1 辺がストロークに入る / 指の長さ ≥ 掴む深さ / いちばん広い面の短い辺 ≥ カップの直径。候補ごとの門 (core) とは別の問い (ADR-197 D3) | `src/context/SensingPreconditions.js: judgeHandFits` | front |
+| 届くか (検査 `robot_reach`、名前で指す形) | ワークを囲む球に Fibonacci 格子で均等に置いた 100 方向 × ロール 8 で UR の閉形式 IK を解き、解の在る方向の割合。手先は「中心からその方向へ出る点」。`preGraspDistance` があれば 20 mm 刻みの MOVL を、関節の飛び ≤ 0.6 rad で辿れるか (ADR-197 D8) | `src/robotics/approachSurvey.js: surveyApproaches` / `src/context/ArmPreconditions.js` | front |
+| 当たらないか (検査 `collision_free`、名前で指す形) | 骨組みの円柱を、包むカプセルと包む箱 (分離軸 15) の**両方**が障害物の箱に触れたら当たり。MOVJ は待機姿勢から関節空間の直線を 3° 刻み (ADR-197 D8) | `src/robotics/armBody.js: touches` / 同上 | front (腕に太さが在る。core は線分 — ADR-145) |
 | 宣言の確認の絵 | 面領域の角・深さ面・爪の断面・手のプレビューを局所 → 世界へ置く (判定しない) | `src/view/GraspDeclarationMath.js` | front (公知の閉形式・表示) |
 | リーチ判定 | 球殻 `[reach_min, reach_max]` の距離比較 | `core/…/engine/feasibility.py: within_reach` | core のみ |
 | 干渉 (進入経路) | 線分 vs 障害物の表面距離 | `core/…/engine/feasibility.py: NaivePathCollisionChecker` | core のみ |
