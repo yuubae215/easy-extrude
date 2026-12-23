@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { NPanelGeneric } from './NPanelGeneric.jsx'
 import { NPanelFrame }   from './NPanelFrame.jsx'
@@ -63,7 +64,8 @@ export function NPanel() {
   const outlinerItems  = useUIStore(s => s.outlinerItems)
   const relations      = useUIStore(s => s.context.graspRelations?.list)
   const term           = glossary(TERM.PROPERTIES_PANEL)
-  const [groupsOpen, toggleGroup] = usePropertiesGroups()
+  const panelRef = useRef(null)
+  const [groupsOpen, toggleGroup] = usePropertiesGroups(panelRef)
 
   const toolbar = useToolbarPresence()
   const bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen })
@@ -81,6 +83,7 @@ export function NPanel() {
     zIndex:      '90',
     bottom:      `${bottom}px`,
     overflowY:   'auto',
+    scrollPaddingTop: '40px',   // the sticky heading covers the first ~30px
     pointerEvents: 'auto',
     ...(isMobile ? {
       display:    'block',
@@ -125,7 +128,7 @@ export function NPanel() {
         />
       )}
 
-      <div style={panelStyle}>
+      <div ref={panelRef} style={panelStyle}>
         {/* The panel's one name (#496 — it was "Item" here, "N-panel" in
             tooltips and "the right panel" in the Outliner's prose). The close
             button is the way out that is not a key (原則 #14 — every input gets

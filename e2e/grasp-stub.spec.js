@@ -547,7 +547,6 @@ test('S15 — サンプルのワーク 1 (ビンの床に留まる) にその場
   // 取り込み (ADR-159) へ回り、ビンの床へ fastened のワークは毎回 DEF-060 で拒否された。
   // いまテンプレは文書として開くので、宣言は普通の doc edit — 警告が出ないことを焼く。
   const errors = []
-  page.on('console', m => { if (m.text().startsWith('DBG')) console.log(m.text().slice(0, 700)) })
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/easy-extrude/?graspStub=solve')
   await page.getByText('Single-arm pick & place cell', { exact: true }).click({ timeout: 20_000 })
@@ -781,6 +780,42 @@ test('S19 — カメラはシーンの実体: 足すと見えるかを問い、�
   const r3 = await runAndRequest()
   expect(r3.status).toBe('results')
   expect(r3.camera).toBeNull()
+
+  expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
+})
+
+test('S21 — 把持探索の ▸ は、持ち主を選ぶだけでなく宣言の欄が見える所に着く (原則 #34)', async ({ page }) => {
+  // ADR-192 が Properties を畳める群にしたとき、質量の ▸ は閉じた Declarations の手前で
+  // 止まっていた。どの ▸ も、押した直後にその欄がパネルの中に見えていること。
+  const errors = await boot(page, 'solve')
+  await page.locator('#canvas-container canvas').click()
+  await page.keyboard.press('Shift+A')
+  await page.locator('[data-robot-model="ur5e"]').click()
+  const openSearch = async () => {
+    await selectRow(page, 'robot_base')
+    const run = page.getByRole('button', { name: /Run grasp search/ })
+    if (!await page.locator('[data-properties-heading]').isVisible()) await page.keyboard.press('n')
+    if (!await run.isVisible()) await page.getByRole('button', { name: /Grasp candidates/ }).click()
+    await expect(run).toBeVisible({ timeout: 30_000 })
+  }
+  await openSearch()
+  await pickAnObjectIfAsked(page)
+
+  for (const [link, declaration] of [['grasp', 'graspFeature'], ['mass', 'mass'], ['hand', 'hand'], ['reach', 'reachEnvelope']]) {
+    await openSearch()
+    await page.getByTestId(`owner-link-${link}`).click()
+    await expect(page.locator(`[data-declaration="${declaration}"]`).first(), link).toBeInViewport()
+  }
+
+  // リンクが開いた分は、覚えてある開閉に書かない。
+  await openSearch()
+  await page.getByTestId('owner-link-mass').click()
+  const declarations = page.locator('[data-properties-group="declarations"]')
+  await expect(declarations).toHaveAttribute('data-open', 'true')
+  expect(await page.evaluate(() => localStorage.getItem('ee_properties_groups'))).toBeNull()
+  // 見出しを押せば、1 回で畳める。
+  await declarations.locator('> button').click()
+  await expect(declarations).toHaveAttribute('data-open', 'false')
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })

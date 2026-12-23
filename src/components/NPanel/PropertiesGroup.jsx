@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
 import {
-  GROUPS_KEY, propertiesGroup, parseGroupsOpen, serializeGroupsOpen, withGroupToggled,
+  GROUPS_KEY, propertiesGroup, parseGroupsOpen, serializeGroupsOpen, withGroupToggled, groupOfDeclaration,
 } from '../../view/PropertiesGroups.js'
 
 /**
@@ -9,18 +10,60 @@ import {
  * written back on every fold. One owner: the panel holds it and hands each
  * group its flag (原則 #4).
  *
+ * A ▸ link to a declaration (`declarationReveal`) also opens the group its editor
+ * is in and scrolls to it — selecting the owner alone left the editor folded away
+ * (原則 #34). A group opened this way stays open until its header is pressed or the
+ * page reloads, and is never written to storage. It is not tied to the selection:
+ * declaring on a scene with no document rebuilds the object under a new id, and
+ * the editor must not fold away under the person using it.
+ *
+ * @param {{current: HTMLElement|null}} panelRef  the scrolling panel
  * @returns {[Record<string, boolean>, (id: string) => void]}
  */
-export function usePropertiesGroups() {
+export function usePropertiesGroups(panelRef) {
   const [open, setOpen] = useState(() => {
     try { return parseGroupsOpen(localStorage.getItem(GROUPS_KEY)) } catch { return parseGroupsOpen(null) }
   })
-  const toggle = (id) => setOpen(prev => {
-    const next = withGroupToggled(prev, id)
-    try { localStorage.setItem(GROUPS_KEY, serializeGroupsOpen(next)) } catch { /* session only */ }
-    return next
+  const reveal    = useUIStore(s => s.declarationReveal)
+  const selection = useUIStore(s => s.selection)
+  const subject   = JSON.stringify([selection.kind, selection.members])
+  const [revealed, setRevealed] = useState(() => new Set())   // groups a link opened
+  const seenTick   = useRef(reveal?.tick ?? 0)
+  const pendingRef = useRef(null)                  // { declaration, subject } | null
+
+  useEffect(() => {
+    if (!reveal || reveal.tick === seenTick.current) return
+    seenTick.current   = reveal.tick
+    pendingRef.current = { declaration: reveal.declaration, subject }
+    const group = groupOfDeclaration(reveal.declaration)
+    if (group) setRevealed(prev => new Set(prev).add(group))
+  }, [reveal, subject])
+
+  // After every render until the editor is drawn: the owner's body and the opened
+  // group arrive in later renders than the request.
+  useEffect(() => {
+    const pending = pendingRef.current
+    if (!pending) return
+    // Something else was selected first: the request is over, not late.
+    if (pending.subject !== subject) { pendingRef.current = null; return }
+    const editor = [...(panelRef.current?.querySelectorAll('[data-declaration]') ?? [])]
+      .find(el => el.dataset.declaration === pending.declaration)
+    if (!editor) return
+    pendingRef.current = null
+    editor.scrollIntoView({ block: 'start' })
   })
-  return [open, toggle]
+
+  const shown = { ...open, ...Object.fromEntries([...revealed].map(g => [g, true])) }
+  const toggle = (id) => {
+    // Pressing a header is the person's own folding, whatever a link had opened.
+    // Only this group's row changes, so a link's opening elsewhere is not stored.
+    const next = { ...open, [id]: withGroupToggled(shown, id)[id] }
+    setRevealed(prev => { const rest = new Set(prev); rest.delete(id); return rest })
+    pendingRef.current = null
+    try { localStorage.setItem(GROUPS_KEY, serializeGroupsOpen(next)) } catch { /* session only */ }
+    setOpen(next)
+  }
+  return [shown, toggle]
 }
 
 /**

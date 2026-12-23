@@ -207,7 +207,13 @@ export function GraspSearchPanel() {
   // (ADR-164 D1 — the ARM domain, `ArmDeclarations`); Run only reads it.
   // Read for the search SUBJECT — each arm declares its own (no row = undeclared).
   const reachDecl = useUIStore(s => s.context.reachDeclarations[s.context.robots.selectedId] ?? UNDECLARED_REACH)
-  const selectEntity = (id) => { if (id) callbacks.outlinerOnSelect?.(id) }
+  // ▸ to a declaration: select its owner, then land on the editor itself (原則 #34).
+  const revealDeclaration = useUIStore(s => s.actions.revealDeclaration)
+  const editDeclaration = (id, declaration) => {
+    if (!id) return
+    callbacks.outlinerOnSelect?.(id)
+    revealDeclaration(declaration)
+  }
 
   const planParams = useMemo(() => ({
     reachMin:           parseNum(reachDecl.reachMin),
@@ -340,7 +346,7 @@ export function GraspSearchPanel() {
             is a scene entity; its pose and field of view are declared on its own
             panel (▸). 0 cameras = visibility is not asked — a state, said here. */}
         <CameraPicker cameras={cameras} onSelect={(id) => callbacks.onSelectCamera?.(id)} />
-        <CameraOwnerLine cameras={cameras} onSelect={selectEntity} />
+        <CameraOwnerLine cameras={cameras} onSelect={(id) => editDeclaration(id, 'camera')} />
       </DomainCard>
 
       <DomainCard title="Reached" domain="path" alwaysOn
@@ -364,8 +370,8 @@ export function GraspSearchPanel() {
           reachDecl={reachDecl}
           relations={graspRelations}
           handKind={handKind}
-          onSelect={selectEntity}
-          onSelectRelation={(ref) => callbacks.onSelectGraspRelation?.(ref)}
+          onSelect={editDeclaration}
+          onSelectRelation={(ref, declaration) => { callbacks.onSelectGraspRelation?.(ref); revealDeclaration(declaration) }}
         />
         <div style={{ fontSize: '10px', color: '#889', marginBottom: '5px' }}>
           robot placement follows its <code style={{ color: '#9ad' }}>base</code> /{' '}
@@ -548,7 +554,7 @@ function DomainCard({ title, domain, declaration, enabled, onToggle, alwaysOn, o
  * The check (this panel) stays beside its subject (ADR-110) but no longer holds
  * the declarations of three other entities: each line states the declaration's
  * state — never a default (ADR-120) — and `▸` selects the entity that owns it,
- * whose N panel carries the editor. A line whose owner is not on screen says so
+ * whose N panel carries the editor, and lands on that editor. A line whose owner is not on screen says so
  * instead of offering a link that lands nowhere (原則 #11).
  */
 function OwnerDeclarationLinks({ targets, robots, handProj, reachDecl, relations, handKind, onSelect, onSelectRelation }) {
@@ -566,7 +572,7 @@ function OwnerDeclarationLinks({ targets, robots, handProj, reachDecl, relations
   const relation = targetRow ? (relations?.list ?? []).find(r => r.objectRef === targetRow.ref) ?? null : null
   const derivedFaces = (() => { try { return [...facesForGripperKind(handKind ?? null)] } catch { return [] } })()
   const graspRow = targetRow && {
-    key: 'grasp', label: 'how to grasp',
+    key: 'grasp', declaration: 'graspFeature', label: 'how to grasp',
     // The summary already says "not declared — sampling …" for the silent state.
     word: graspFeatureSummary(targets?.feature ?? null, derivedFaces),
     // An object with no grasp declaration has no relation yet: the way in is the
@@ -578,10 +584,10 @@ function OwnerDeclarationLinks({ targets, robots, handProj, reachDecl, relations
   }
   const rows = [
     graspRow,
-    targetRow && massWord && { key: 'mass', label: 'object mass', word: massWord, owner: targetRow.label, id: targetRow.sceneId },
-    subject && handWord && { key: 'hand', label: 'hand', word: handWord, owner: `${subject.label} tcp`, id: subject.tcpId },
+    targetRow && massWord && { key: 'mass', declaration: 'mass', label: 'object mass', word: massWord, owner: targetRow.label, id: targetRow.sceneId },
+    subject && handWord && { key: 'hand', declaration: 'hand', label: 'hand', word: handWord, owner: `${subject.label} tcp`, id: subject.tcpId },
     subject && {
-      key: 'reach', label: 'reach envelope',
+      key: 'reach', declaration: 'reachEnvelope', label: 'reach envelope',
       word: reachDecl?.enabled ? `${reachDecl.reachMin}–${reachDecl.reachMax} m` : 'not declared (reach margin not checked)',
       term: TERM.REACH_ENVELOPE,
       owner: subject.label, id: subject.id,
@@ -594,14 +600,14 @@ function OwnerDeclarationLinks({ targets, robots, handProj, reachDecl, relations
         <div key={r.key} style={{ display: 'flex', gap: '4px', alignItems: 'baseline', flexWrap: 'wrap' }}>
           <span>{r.label}{r.term && <TermHint term={r.term} />}: {r.word}</span>
           {r.relationRef ? (
-            <button type="button" onClick={() => onSelectRelation(r.relationRef)}
+            <button type="button" onClick={() => onSelectRelation(r.relationRef, r.declaration)}
               data-testid={`owner-link-${r.key}`}
               title={`edit on ${r.owner}'s panel`}
               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: COLOR.infoTone, fontSize: '10px' }}>
               ▸ {r.owner}
             </button>
           ) : r.id ? (
-            <button type="button" onClick={() => onSelect(r.id)}
+            <button type="button" onClick={() => onSelect(r.id, r.declaration)}
               data-testid={`owner-link-${r.key}`}
               title={`edit on ${r.owner}'s panel`}
               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: COLOR.infoTone, fontSize: '10px' }}>

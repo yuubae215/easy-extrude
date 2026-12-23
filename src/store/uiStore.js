@@ -76,6 +76,10 @@ export const useUIStore = create((set, get) => ({
   // (場の行列の列ヘッダ) は写しを読むだけ (§1.1 / 原則 #5)。名前を権威と変えて
   // あるのは、同名の写しが grep でも規則でも権威と区別できなくなるため。
   selection: { kind: 'empty', members: [] },
+  // A request to land on a declaration's editor in Properties: null, or
+  // `{ declaration, tick }`. Written by `revealDeclaration` alone (a ▸ link that
+  // has just selected the owner); the panel answers it once per tick.
+  declarationReveal: null,
   // Backdrop overlay callback — set by showBackdrop(), cleared by hideBackdrop()
   backdropCallback: null,
 
@@ -496,6 +500,9 @@ export const useUIStore = create((set, get) => ({
     toggleNPanel: () => set(state => ({ nPanelVisible: !state.nPanelVisible })),
     setNPanelData: (descriptor) => set({ nPanelData: descriptor }),
     setSelectionSummary: (summary) => set({ selection: summary }),
+    revealDeclaration: (declaration) => set(state => ({
+      declarationReveal: { declaration, tick: (state.declarationReveal?.tick ?? 0) + 1 },
+    })),
     setBackdrop: (cb) => set({ backdropCallback: cb }),
 
     setExtrusionLabel: (text, x, y) => set({ extrusionLabel: text != null ? { text, x, y } : null }),
