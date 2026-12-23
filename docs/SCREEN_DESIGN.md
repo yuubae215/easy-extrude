@@ -102,6 +102,11 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
     `src/NavigatorAddressCensus.test.js` counts selectable kinds with no address (0).
 - Geometry side lists all objects in the scene
 - Each row: mark + name + badges + visibility toggle (eye) + delete
+- **The name comes first** (Issue #495): it is not shortened for a badge. A word badge (robot, camera, IFC
+  class, place type) that does not fit beside the name goes to the next line; a name longer than the panel
+  wraps, up to three lines. Eye and ✕ revealed by hover lie over the row's end and take no width at rest
+  (a hidden row, and touch, keep a place for them), so a row's size never changes on hover. The row's
+  tooltip is the full name and what each badge means.
 - **A row's mark tells its kind without colour** (`OutlinerRowMath.ROW_MARKS`, Issue #495): box = cube,
   sketch = pencil, imported shape = triangulated mesh, zone = dashed plate; no two kinds share a mark and
   each has a title. A root row carries no `▶` — the tree does not open and close.

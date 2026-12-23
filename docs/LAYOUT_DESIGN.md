@@ -250,7 +250,7 @@ z:0    ── 3D canvas (Three.js renderer)
 
 - Icon legend: the boxes above are schematic; the marks are declared in `src/view/OutlinerRowMath.js` (`ROW_MARKS`)
 - Indent: CoordinateFrame indented 12px under its parent
-- Row height: 28px
+- Row height: 24px for one line; grows when the name wraps or a badge goes to the next line (Issue #495)
 - Active row: `background: #3d3d6b`
 
 ---

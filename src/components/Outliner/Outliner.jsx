@@ -102,6 +102,26 @@ function buildOrderedItems(items) {
   return result
 }
 
+/** Height of a row's first line — the mark, the name and the controls share it. */
+const ROW_LINE = '17px'
+
+/** A row's word badge (robot / camera / IFC class / place type). Never wider than the row. */
+function WordBadge({ color, dimStyle, children }) {
+  return (
+    <span style={{
+      display: 'inline-block', fontSize: 9, fontWeight: 'bold',
+      padding: '1px 4px', borderRadius: 2, flexShrink: 0,
+      maxWidth: '100%', boxSizing: 'border-box',
+      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+      lineHeight: 1.4,
+      background: rgba(color, 0.13), border: `1px solid ${color}`, color,
+      ...dimStyle,
+    }}>
+      {children}
+    </span>
+  )
+}
+
 // ── Individual row ────────────────────────────────────────────────────────────
 function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId }) {
   const [hovered, setHovered] = useState(false)
@@ -149,6 +169,17 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
   const vis = visibilityAffordance({ visible, hovered, active, canHover })
   const del = deleteAffordance({ hovered, focused: deleteFocused, canHover })
   const dimStyle = { opacity: vis.contentOpacity, transition: iconTransition }
+  const pinned = vis.hidden || !canHover
+  const controlsShown = hovered || deleteFocused
+  // One tooltip for the whole row: the full name, then what each badge means.
+  const rowTitle = [
+    name, robotHint,
+    isCamera && 'Vision camera — the grasp search asks "can it be seen" from a camera',
+    ifcEntry?.name, ptEntry?.label,
+    linked.asSource && '⟡→ Sends spatial links to other entities (source / child role)',
+    linked.asTarget && '←⟡ Other entities spatially link to this (target / parent role)',
+    type === 'frame' && unreferenced && '⊡ No SpatialLink references this frame',
+  ].filter(Boolean).join('\n')
 
   // ── Rename handlers ────────────────────────────────────────────────────────
   const startEdit = () => {
@@ -188,9 +219,12 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
   return (
     <div
       ref={rowRef}
+      title={rowTitle}
       style={{
+        position: 'relative',
         display: 'flex',
-        alignItems: 'center',
+        alignItems: 'flex-start',
+        lineHeight: ROW_LINE,
         padding: `3px 4px 3px ${16 + depth * 12}px`,
         cursor: 'pointer',
         gap: 4,
@@ -217,17 +251,22 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
       {/* Child connector. A root row carries no mark here: it used to show ▶,
           which reads as "opens and closes" while the tree does neither (#495). */}
       {depth > 0 && (
-        <span style={{ color: '#555', fontSize: 10, marginLeft: -14, marginRight: 2, flexShrink: 0, lineHeight: 1 }}>
+        <span style={{ color: '#555', fontSize: 10, marginLeft: -14, marginRight: 2, flexShrink: 0 }}>
           └
         </span>
       )}
 
       {/* Icon */}
-      <span style={{ color: iconColor, fontSize: 12, flexShrink: 0, lineHeight: 1, ...dimStyle }}
+      <span style={{ color: iconColor, fontSize: 12, flexShrink: 0, height: ROW_LINE, display: 'flex', alignItems: 'center', ...dimStyle }}
             title={iconDef.title} data-row-mark={type}>
         <RowMark mark={iconDef} />
       </span>
 
+      {/* Name, then badges. The name is the row's first duty (#495): a badge that
+          does not fit beside it goes to the next line instead of squeezing it, and
+          a name longer than the panel wraps. The link glyphs run on after the
+          name, so they never take a line of their own. */}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, rowGap: 1 }}>
       {/* Name or inline rename input */}
       {editing ? (
         <input
@@ -249,96 +288,57 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
         />
       ) : (
         <span
+          data-row-name
           style={{
-            flex: 1, color: vis.nameColor, fontStyle: vis.nameStyle, fontSize: 12,
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            minWidth: 0, color: vis.nameColor, fontStyle: vis.nameStyle, fontSize: 12,
+            overflow: 'hidden', overflowWrap: 'anywhere',
+            display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3,
             transition: rowTransition,
           }}
           onDoubleClick={e => { e.stopPropagation(); startEdit() }}
         >
-          {name}
+          <span>{name}</span>
+          {/* SpatialLink source badge */}
+          {linked.asSource && (
+            <span style={{ fontSize: 10, color: '#F59E0B', cursor: 'default', marginLeft: 4, whiteSpace: 'nowrap', ...dimStyle }}>
+              ⟡→
+            </span>
+          )}
+          {/* SpatialLink target badge */}
+          {linked.asTarget && (
+            <span style={{ fontSize: 10, color: '#14B8A6', cursor: 'default', marginLeft: 4, whiteSpace: 'nowrap', ...dimStyle }}>
+              ←⟡
+            </span>
+          )}
+          {/* Unreferenced frame badge */}
+          {type === 'frame' && unreferenced && (
+            <span style={{ fontSize: 10, color: '#666', cursor: 'default', marginLeft: 4, whiteSpace: 'nowrap', ...dimStyle }}>
+              ⊡
+            </span>
+          )}
         </span>
       )}
 
-      {/* Robot placement frame badge (ADR-084 §2, declared role — ADR-090) */}
-      {robotHint && (
-        <span title={robotHint} style={{
-          display: 'inline-block', fontSize: 9, fontWeight: 'bold',
-          padding: '1px 4px', borderRadius: 2, flexShrink: 0,
-          lineHeight: 1.4, cursor: 'default',
-          background: '#5a9bf522', border: '1px solid #5a9bf5', color: '#5a9bf5',
-          ...dimStyle,
-        }}>
-          ROBOT
-        </span>
-      )}
+      {/* What a badge means is in the row's tooltip (`rowTitle`). Robot placement
+          frame (ADR-084 §2, declared role — ADR-090); vision camera (ADR-164 D3). */}
+      {robotHint && <WordBadge color="#5a9bf5" dimStyle={dimStyle}>ROBOT</WordBadge>}
+      {isCamera && <WordBadge color={COLOR.revealTone} dimStyle={dimStyle}>CAMERA</WordBadge>}
+      {ifcEntry && <WordBadge color={ifcEntry.color} dimStyle={dimStyle}>{ifcEntry.label}</WordBadge>}
+      {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
+      </div>
 
-      {/* Vision camera badge (ADR-164 D3) — "can it be seen" is asked from here */}
-      {isCamera && (
-        <span title="Vision camera — the grasp search asks &quot;can it be seen&quot; from a camera" style={{
-          display: 'inline-block', fontSize: 9, fontWeight: 'bold',
-          padding: '1px 4px', borderRadius: 2, flexShrink: 0,
-          lineHeight: 1.4, cursor: 'default',
-          background: rgba(COLOR.revealTone, 0.13), border: `1px solid ${COLOR.revealTone}`, color: COLOR.revealTone,
-          ...dimStyle,
-        }}>
-          CAMERA
-        </span>
-      )}
-
-      {/* IFC badge */}
-      {ifcEntry && (
-        <span title={ifcEntry.name} style={{
-          display: 'inline-block', fontSize: 9, fontWeight: 'bold',
-          padding: '1px 4px', borderRadius: 2, flexShrink: 0,
-          maxWidth: 52, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          lineHeight: 1.4, cursor: 'default',
-          background: ifcEntry.color + '22', border: `1px solid ${ifcEntry.color}`, color: ifcEntry.color,
-          ...dimStyle,
-        }}>
-          {ifcEntry.label}
-        </span>
-      )}
-
-      {/* Place type badge */}
-      {ptEntry && (
-        <span title={ptEntry.label} style={{
-          display: 'inline-block', fontSize: 9, fontWeight: 'bold',
-          padding: '1px 4px', borderRadius: 2, flexShrink: 0,
-          maxWidth: 52, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          lineHeight: 1.4, cursor: 'default',
-          background: ptEntry.color + '22', border: `1px solid ${ptEntry.color}`, color: ptEntry.color,
-          ...dimStyle,
-        }}>
-          {ptEntry.name}
-        </span>
-      )}
-
-      {/* SpatialLink source badge */}
-      {linked.asSource && (
-        <span title="Sends spatial links to other entities (source / child role)"
-              style={{ fontSize: 10, color: '#F59E0B', flexShrink: 0, cursor: 'default', ...dimStyle }}>
-          ⟡→
-        </span>
-      )}
-
-      {/* SpatialLink target badge */}
-      {linked.asTarget && (
-        <span title="Other entities spatially link to this (target / parent role)"
-              style={{ fontSize: 10, color: '#14B8A6', flexShrink: 0, cursor: 'default', ...dimStyle }}>
-          ←⟡
-        </span>
-      )}
-
-      {/* Unreferenced frame badge */}
-      {type === 'frame' && unreferenced && (
-        <span title="No SpatialLink references this frame"
-              style={{ fontSize: 10, color: '#666', flexShrink: 0, cursor: 'default', ...dimStyle }}>
-          ⊡
-        </span>
-      )}
-
-      {/* Eye — always in DOM to avoid layout shift. On a VISIBLE row it stays a
+      {/* The row's controls. Revealed by hover they lie OVER the row's end, so at
+          rest they take no width from the name; always shown (hidden row, touch)
+          they have their own place. Neither moves anything on hover. */}
+      <div data-row-controls style={{
+        display: 'flex', alignItems: 'center', flexShrink: 0, height: ROW_LINE,
+        ...(pinned ? null : {
+          position: 'absolute', right: 0, top: 0, padding: '3px 4px 3px 6px',
+          background: COLOR.surfaceRaised, opacity: controlsShown ? 1 : 0,
+          pointerEvents: controlsShown ? 'auto' : 'none', transition: iconTransition,
+        }),
+      }}>
+      {/* Eye. On a VISIBLE row it stays a
           hover-revealed control; on a HIDDEN row it is pinned on as the status
           glyph, because nothing else on screen says the entity is not drawn
           (#11). Opacity/colour/glyph all come from the one derivation (#4). */}
@@ -375,6 +375,7 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
       >
         ✕
       </button>}
+      </div>
     </div>
   )
 }

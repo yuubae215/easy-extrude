@@ -106,3 +106,27 @@ test('a deleted end of a link comes back with its link mark', async ({ page }) =
   await undoButton(page).click()
   await expect.poll(linked).toEqual({ asSource: true, asTarget: false })
 })
+
+test('no name is shortened for a badge, and hovering moves nothing', async ({ page }) => {
+  await boot(page)
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  const names = page.locator('[data-row-name]')
+  await expect(names.filter({ hasText: 'Supply bin inner floor center' })).toHaveCount(1)
+  const cut = await names.evaluateAll(els => els
+    .filter(e => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight).map(e => e.textContent))
+  expect(cut).toEqual([])
+
+  const row = page.locator('[draggable]').filter({ hasText: 'Power inlet (100V)' })
+  // The meaning of the badges is readable from anywhere on the row.
+  await expect(row).toHaveAttribute('title', /^Power inlet \(100V\)\n[^]*Sends spatial links/)
+  const box = () => row.evaluate(el => [el, el.querySelector('[data-row-name]')].map(e => { const b = e.getBoundingClientRect(); return [b.width, b.height] }))
+  const rest = await box()
+  await expect(row.locator('[data-row-controls]')).toHaveCSS('pointer-events', 'none')
+  await row.hover()
+  await expect(row.locator('[data-row-controls]')).toHaveCSS('opacity', '1')
+  expect(await box()).toEqual(rest)
+})
