@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { robotRow } from './outlinerRows.js'
 
 /**
  * A transfer's task NAME, derived from its two nodes — ADR-181 S3/S4.
@@ -45,7 +46,7 @@ const LAYOUT = {
 }
 
 async function selectRobot(page) {
-  await page.locator('[draggable="true"]').filter({ has: page.getByText('robot_base', { exact: true }) }).first().click()
+  await robotRow(page).click()
   const section = page.getByTestId('robot-transfers')
   if (!(await section.isVisible())) await page.keyboard.press('n')
   await expect(section).toBeVisible()

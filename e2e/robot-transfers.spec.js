@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { robotRow } from './outlinerRows.js'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
@@ -58,7 +59,7 @@ const LAYOUT = {
 }
 
 async function selectRobot(page) {
-  await page.locator('[draggable="true"]').filter({ has: page.getByText('robot_base', { exact: true }) }).first().click()
+  await robotRow(page).click()
   await openRobotPanel(page)
 }
 
