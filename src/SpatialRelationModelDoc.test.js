@@ -98,6 +98,7 @@ test('each place word names something the code has (ADR-170)', async () => {
   const { zoneOwnerOf } = await import('./context/Ownership.js')
   const { SEMANTIC_TYPES } = await import('./domain/SpatialLink.js')
   const { PLACE_TYPE_MAP } = await import('./domain/PlaceTypeRegistry.js')
+  const { routeTrafficOf, TRAFFIC_KINDS, TRAFFIC_FIELDS } = await import('./domain/traffic.js')
   const named = {
     zone:      () => PLACE_TYPE_MAP.has(ZONE_PLACE_TYPE),
     contains:  () => SEMANTIC_TYPES.includes('contains'),
@@ -105,6 +106,10 @@ test('each place word names something the code has (ADR-170)', async () => {
     floor:     () => typeof floorOf === 'function',
     overlaps:  () => typeof overlapsZone === 'function' && typeof zoneOverlaps === 'function',
     owner:     () => typeof zoneOwnerOf === 'function',
+    traffic:   () => typeof routeTrafficOf === 'function',
+    people:    () => TRAFFIC_KINDS.includes('people'),
+    things:    () => TRAFFIC_KINDS.includes('things'),
+    width:     () => TRAFFIC_FIELDS.includes('width'),
   }
   for (const w of placeTableWords()) {
     assert.ok(named[w], `§6 word "${w}" has no pin to code here — say what it names`)

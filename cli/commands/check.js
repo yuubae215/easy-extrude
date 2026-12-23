@@ -12,6 +12,7 @@
  *   --robot <ref>          which robot; may be left out when the layout has exactly one
  *   --pre-grasp <mm>       also ask the MOVL over this distance, and the MOVJ from the rest pose to its start
  *   --clearance <mm>       how far the arm must stay from everything (default: it may not touch)
+ *   --people-clearance <mm> how far it must stay from where people walk (default: the same)
  *   --move <ref>=dx,dy,dz  move a thing by this many mm first; repeatable; the file is not written
  *   --json                 the whole answer as JSON on stdout
  *
@@ -24,6 +25,7 @@
 import { readFileSync } from 'node:fs'
 import { validateContext } from '../../src/context/ContextValidator.js'
 import { ARM_PREDICATE_KINDS, armFromUrdf, isNamedArmPredicate, judgeArmPredicate } from '../../src/context/ArmPreconditions.js'
+import { peopleLines } from '../../src/context/SensingCheckOffers.js'
 import { isRobotBaseFrame } from '../../src/domain/robotFrames.js'
 import { PHASE } from '../../src/robotics/approachSurvey.js'
 import { robotModelById } from '../../src/domain/robotModel.js'
@@ -34,7 +36,7 @@ import { validateLayoutDsl } from '../../src/layout/LayoutValidator.js'
 const EXIT = Object.freeze({ pass: 0, fail: 2, blocked: 3 })
 
 function parseArgs(args) {
-  const opts = { input: null, json: false, target: null, robot: null, preGrasp: null, clearance: null, moves: [] }
+  const opts = { input: null, json: false, target: null, robot: null, preGrasp: null, clearance: null, peopleClearance: null, moves: [] }
   const value = (i, name) => {
     const v = args[i]
     if (v === undefined || v.startsWith('--')) throw new Error(`${name} needs a value`)
@@ -53,14 +55,15 @@ function parseArgs(args) {
     else if (a === '--robot')     opts.robot = value(++i, a)
     else if (a === '--pre-grasp') opts.preGrasp = number(++i, a)
     else if (a === '--clearance') opts.clearance = number(++i, a)
+    else if (a === '--people-clearance') opts.peopleClearance = number(++i, a)
     else if (a === '--move')      opts.moves.push(parseMove(value(++i, a)))
     else if (a.startsWith('--'))  throw new Error(`unknown option ${a}`)
     else if (opts.input === null) opts.input = a
     else throw new Error(`one file at a time — got "${opts.input}" and "${a}"`)
   }
   if (opts.input === null) throw new Error('usage: check <input.json> [--target <ref>] [--json] …')
-  if (opts.target === null && (opts.robot !== null || opts.preGrasp !== null || opts.clearance !== null)) {
-    throw new Error('--robot, --pre-grasp and --clearance go with --target; the file\'s own checks carry their own values')
+  if (opts.target === null && (opts.robot !== null || opts.preGrasp !== null || opts.clearance !== null || opts.peopleClearance !== null)) {
+    throw new Error('--robot, --pre-grasp, --clearance and --people-clearance go with --target; the file\'s own checks carry their own values')
   }
   return opts
 }
@@ -96,6 +99,11 @@ function readInput(path) {
 function move(layout, { ref, by }) {
   const e = layout.entities.find(x => x?.ref === ref)
   if (!e) throw new Error(`--move: "${ref}" is not in the layout`)
+  if (Array.isArray(e.vertices)) {
+    if (!e.vertices.every(v => Number.isFinite(v?.x) && Number.isFinite(v?.y))) throw new Error(`--move: "${ref}" has no line written in the layout`)
+    e.vertices = e.vertices.map(v => ({ x: v.x + by[0], y: v.y + by[1], z: (v.z ?? 0) + by[2] }))
+    return
+  }
   if (![e.position?.x, e.position?.y, e.position?.z].every(Number.isFinite)) throw new Error(`--move: "${ref}" has no position written in the layout`)
   e.position = { x: e.position.x + by[0], y: e.position.y + by[1], z: e.position.z + by[2] }
 }
@@ -127,7 +135,8 @@ function judge(opts) {
     return ARM_PREDICATE_KINDS.map(kind => {
       const predicate = { kind, robot, target: opts.target,
         ...(opts.preGrasp !== null ? { preGraspDistance: opts.preGrasp } : {}),
-        ...(kind === 'collision_free' && opts.clearance !== null ? { clearance: opts.clearance } : {}) }
+        ...(kind === 'collision_free' && opts.clearance !== null ? { clearance: opts.clearance } : {}),
+        ...(kind === 'collision_free' && opts.peopleClearance !== null ? { peopleClearance: opts.peopleClearance } : {}) }
       const r = judgeArmPredicate(predicate, layout, armOf)
       return r.blockedBy
         ? { check: kind, kind, from: 'layout', status: 'blocked', needs: r.blockedBy }
@@ -163,6 +172,7 @@ function describe(r) {
     lines.push(`reached from ${share(d.reached, d.directions)} of ${d.directions} directions${r.kind === 'collision_free' ? `, without touching anything from ${share(d.ok, d.directions)}` : d.asked.length > 1 ? `, on the straight line too from ${share(d.ok, d.directions)}` : ''}`)
     lines.push(`asked: ${d.asked.map(phase => ASKED[phase]).join(', ')}${d.asked.length === 1 ? ' only' : ''}`)
     if (d.obstacles?.length === 0) lines.push('there is nothing else in the layout to touch')
+    lines.push(...peopleLines(d))
     if (d.notJudged?.length) lines.push(`not judged: ${d.notJudged.join(', ')}`)
   }
   if (r.from === 'numbersInFile') lines.push('from numbers written in the file, not measured from the layout')

@@ -10,7 +10,7 @@
  * Nothing is filled in: a new check asks only the relation. How many pixels are
  * enough (`minPixels`), how deep the grip must be (`gripDepth`), how far before the
  * part the straight approach starts (`preGraspDistance`) and how far the arm must stay
- * away (`clearance`) are the user's.
+ * away from things (`clearance`) and from people (`peopleClearance`) are the user's.
  */
 
 import { PHASE } from '../robotics/approachSurvey.js'
@@ -23,7 +23,8 @@ const ROW_BY_KIND = Object.freeze({
   hand_fits:   Object.freeze({ deviceKey: 'hand', refWord: 'grip', question: l => `Can the hand of “${l}” grip it?`, values: Object.freeze([{ key: 'gripDepth', label: 'grip depth needed (mm)' }]) }),
   robot_reach: Object.freeze({ deviceKey: 'robot', refWord: 'reach', question: l => `Can “${l}” reach it?`, values: Object.freeze([PRE_GRASP]) }),
   collision_free: Object.freeze({ deviceKey: 'robot', refWord: 'clear', question: l => `Can “${l}” get there without touching anything?`,
-    values: Object.freeze([PRE_GRASP, { key: 'clearance', label: 'stay away from things by (mm)' }]) }),
+    values: Object.freeze([PRE_GRASP, { key: 'clearance', label: 'stay away from things by (mm)' },
+      { key: 'peopleClearance', label: 'stay away from people by (mm)' }]) }),
 })
 
 /** @param {string} kind */
@@ -91,10 +92,11 @@ export function armCheckLines(check) {
   if (d.ok === 0) {
     for (const s of (d.stopped ?? []).slice(0, 3)) {
       lines.push(s.by === null ? `${s.directions}: the arm cannot follow the straight approach`
-        : `${s.directions}: ${s.part.replaceAll('_', ' ')} touches “${s.by}” ${PHASE_WORDS[s.phase]}`)
+        : `${s.directions}: ${meets(s, d)} ${PHASE_WORDS[s.phase]}`)
     }
   }
   if (d.obstacles?.length === 0) lines.push('there is nothing else in the requirements to touch')
+  lines.push(...peopleLines(d))
   for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
   for (const n of d.notJudged ?? []) lines.push(`not looked at: ${n}`)
   return lines
@@ -118,7 +120,33 @@ export function armCheckPose(check) {
   const s = check.status === 'fail' ? d.stopped?.[0] : null
   if (!s) return null
   return { robot, target, joints: s.joints, words: s.by === null ? 'where the arm cannot follow the straight approach any further'
-    : `where the ${s.part.replaceAll('_', ' ')} touches “${s.by}” ${PHASE_WORDS[s.phase] ?? undeclaredPhase(s.phase)}` }
+    : `where the ${meets(s, d)} ${PHASE_WORDS[s.phase] ?? undeclaredPhase(s.phase)}` }
+}
+
+/** What stopped the arm: a thing it touches, or a place people walk. */
+function meets(s, d) {
+  const part = s.part.replaceAll('_', ' ')
+  return d.people?.routes.includes(s.by) ? `${part} comes into “${s.by}”, where people walk,` : `${part} touches “${s.by}”`
+}
+
+const quoted = refs => refs.map(r => `“${r}”`).join(', ')
+
+/**
+ * What the answer says about people (ADR-197 D11) — also when it says nothing about them.
+ * @param {object} d  a check's `detail`
+ * @returns {string[]}
+ */
+export function peopleLines(d) {
+  if (!d.people) return []
+  const { routes, within } = d.people
+  const far = routes.filter(r => !within.includes(r))
+  return [
+    ...(routes.length === 0 ? ['people are not looked at: no route says that people walk on it'] : []),
+    ...(within.length ? [`looked at where people walk: ${quoted(within)}`] : []),
+    ...(far.length ? [`no pose of the arm reaches ${quoted(far)}, where people walk`] : []),
+    ...((d.unsaid ?? []).length ? [`not said whether people walk on ${quoted(d.unsaid)}`] : []),
+    ...(routes.length ? ['only the way to the part is looked at — this is not a safety assessment'] : []),
+  ]
 }
 
 function undeclaredPhase(p) { throw new Error(`armCheckLines: undeclared phase "${p}"`) }

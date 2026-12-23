@@ -7,7 +7,7 @@
  *   recorded — `targets` / `contacts`: numbers somebody measured elsewhere and wrote
  *              down (ADR-053). They do not change when a thing is moved.
  *   named    — `robot` + `target` (refs), optionally `preGraspDistance` (mm), and for
- *              `collision_free` a `clearance` (mm). Judged here, from where the
+ *              `collision_free` a `clearance` and a `peopleClearance` (mm). Judged here, from where the
  *              things are, each time the document is read.
  *
  * What is asked: the pose with the tool point at the part, from any direction. With
@@ -16,6 +16,10 @@
  *
  * As in `SensingPreconditions`: a missing declaration is `blockedBy` (sentences that
  * say what to declare), never a default; a ref that names nothing throws.
+ *
+ * `collision_free` keeps the arm out of where people walk too (ADR-197 D11): one question,
+ * because equipment missed from above and people missed from the side is no motion that
+ * misses both.
  *
  * This is the front's answer, not the solver's: `core/` judges grasp candidates, with
  * an arm of zero thickness, and may pass what is stopped here.
@@ -27,6 +31,7 @@
  */
 
 import { resolveBodies } from '../domain/graspTargets.js'
+import { routeTrafficOf, floorStrips, ROUTE_USE } from '../domain/traffic.js'
 import { isContainer, hollowBodyGap, shellParts } from '../domain/hollowBody.js'
 import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
 import { isRobotModelId, robotModelById, UNDECLARED_ROBOT_MODEL_REASON } from '../domain/robotModel.js'
@@ -91,8 +96,11 @@ export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclo
   const isDistance = (/** @type {unknown} */ n) => typeof n === 'number' && Number.isFinite(n)
   if (typeof p.robot !== 'string' || p.robot === '') throw new MalformedSensingPredicate(`${kind}: robot must name a robot base of specification.layout`)
   if (p.preGraspDistance != null && !(isDistance(p.preGraspDistance) && p.preGraspDistance > 0)) throw new MalformedSensingPredicate(`${kind}: preGraspDistance must be a number > 0 (mm) — got ${JSON.stringify(p.preGraspDistance)}`)
-  if (kind === 'robot_reach' && p.clearance != null) throw new MalformedSensingPredicate('robot_reach: clearance is asked by collision_free, not by the reach')
-  if (p.clearance != null && !(isDistance(p.clearance) && p.clearance >= 0)) throw new MalformedSensingPredicate(`${kind}: clearance must be a number ≥ 0 (mm) — got ${JSON.stringify(p.clearance)}`)
+  for (const field of ['clearance', 'peopleClearance']) {
+    if (p[field] == null) continue
+    if (kind === 'robot_reach') throw new MalformedSensingPredicate(`robot_reach: ${field} is asked by collision_free, not by the reach`)
+    if (!(isDistance(p[field]) && p[field] >= 0)) throw new MalformedSensingPredicate(`${kind}: ${field} must be a number ≥ 0 (mm) — got ${JSON.stringify(p[field])}`)
+  }
 
   const entities = Array.isArray(layout?.entities) ? layout.entities.filter(Boolean) : []
   const byRef = new Map(entities.map(e => [e.ref, e]))
@@ -105,13 +113,18 @@ export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclo
   const asksHits = kind === 'collision_free'
   const around = asksHits ? readObstacles(entities, p.target) : null
   if (around?.blockedBy.length) blockedBy.push(...around.blockedBy)
+  const routes = asksHits ? readRoutes(entities) : null
+  if (routes) blockedBy.push(...routes.blockedBy)
   if (blockedBy.length === 0 && !armOf) blockedBy.push(NO_ARM_HANDED_REASON)
   if (blockedBy.length) return { blockedBy }
 
+  const farthest = asksHits ? farthestOf(armOf(r.modelId).body, r.tool) : 0
+  const people = routes ? whereArmMeets(routes.people, r.base.position, farthest, p.peopleClearance ?? p.clearance ?? 0) : null
   const survey = surveyApproaches({
     arm: armOf(r.modelId), base: r.base, toolLength: r.toolLength, tool: r.tool,
     target: { ...t.target, box: boxOf(t.target.center, t.target.rotation, t.target.size) },
-    obstacles: around ? [...around.obstacles, ...enclosed.map(e => ({ ref: e.name, box: enclosingBox(e.corners) }))] : null,
+    // People first: where one pose meets both, that is the one to be told.
+    obstacles: around ? [...people, ...around.obstacles, ...enclosed.map(e => ({ ref: e.name, box: enclosingBox(e.corners) }))] : null,
     only,
     clearance: p.clearance ?? 0,
     preGraspDistance: p.preGraspDistance ?? null,
@@ -128,8 +141,11 @@ export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclo
     ...(asksHits ? {
       obstacles: around.refs,
       // No pose puts any of the arm outside this ball: what lies beyond needs no survey.
-      within: { center: r.base.position, radius: farthestOf(armOf(r.modelId).body, r.tool) + (p.clearance ?? 0) },
+      within: { center: r.base.position, radius: farthest + (p.clearance ?? 0) },
       stopped: survey.stopped,
+      // `within` = of those, the ones some pose of the arm might reach.
+      people: { routes: routes.people.map(w => w.ref), within: [...new Set(people.map(w => w.ref))] },
+      unsaid: routes.unsaid,
       // Said, not skipped: an arm is not a Solid, so nothing above stands for it.
       notJudged: entities.filter(e => isRobotBaseFrame(asFrame(e)) && e.ref !== p.robot).map(e => `the arm of robot "${e.ref}"`),
     } : {}),
@@ -160,8 +176,9 @@ export const NO_ARM_HANDED_REASON = 'the arm\'s shape, which this reading of the
  * @template {{status: string}} R
  * @param {R} result  one of `validateContext().checkResults`
  * @param {object|null|undefined} predicate  that check's predicate
- * @param {Array<{name: string, writable: boolean, corners?: Vec3[]}>} unseen
- *   bodies only on the screen; `writable` = it could enter the document, otherwise
+ * @param {Array<{name: string, writable: boolean, corners?: Vec3[], unsaid?: boolean}>} unseen
+ *   bodies, and Routes people may walk on, only on the screen; `unsaid` = a Route nobody
+ *   said it of, which the answer names and does not wait for; `writable` = it could enter the document, otherwise
  *   `corners` are of a box around it (none = its shape has not arrived)
  * @param {(more: {enclosed: Array<{name: string, corners: Vec3[]}>, only: number[]|null}) => ReturnType<typeof judgeArmPredicate>} judgeWith
  *   the same check, asked again with these things added
@@ -169,6 +186,13 @@ export const NO_ARM_HANDED_REASON = 'the arm\'s shape, which this reading of the
  */
 export function withUnseenBodies(result, predicate, unseen, judgeWith) {
   if (result.status !== 'pass' || unseen.length === 0 || predicate?.kind !== 'collision_free' || !isNamedArmPredicate(predicate)) return result
+  const unsaid = unseen.filter(b => b.unsaid).map(b => b.name)
+  const said = unsaid.length ? { ...result, detail: { ...result.detail, unsaid: [...(result.detail?.unsaid ?? []), ...unsaid] } } : result
+  return withUnseenThings(said, unseen.filter(b => !b.unsaid), judgeWith)
+}
+
+function withUnseenThings(result, unseen, judgeWith) {
+  if (unseen.length === 0) return result
   const writable = unseen.filter(b => b.writable)
   const imported = unseen.filter(b => !b.writable)
   const enclosed = imported.flatMap(b => (b.corners?.length ? [{ name: b.name, corners: b.corners }] : []))
@@ -250,6 +274,42 @@ function readObstacles(entities, targetRef) {
     })
   })
   return { obstacles, blockedBy, refs: bodies.map(b => b.ref) }
+}
+
+/**
+ * The Routes people walk on, and those nobody said it of. A people Route without a width
+ * or a place blocks: leaving it out would say "keeps out of where people walk" unlooked.
+ */
+function readRoutes(entities) {
+  const people = [], unsaid = [], blockedBy = []
+  for (const e of entities) {
+    const route = e.type === 'AnnotatedLine' ? routeTrafficOf(e) : null
+    if (route?.use === ROUTE_USE.UNSAID) unsaid.push(e.ref)
+    if (route?.use !== ROUTE_USE.PEOPLE) continue
+    if (route.width === null) { blockedBy.push(`the width of "${e.ref}", where people walk`); continue }
+    const points = Array.isArray(e.vertices) ? e.vertices : []
+    const strips = points.every(v => Number.isFinite(v?.x) && Number.isFinite(v?.y)) ? floorStrips(points, route.width) : []
+    if (strips.length === 0) blockedBy.push(`"${e.ref}", where people walk, has no line written in the layout`)
+    else people.push({ ref: e.ref, strips })
+  }
+  return { people, unsaid, blockedBy }
+}
+
+/**
+ * Where people walk, as boxes the arm must miss: each floor strip, up and down as far as
+ * the arm goes. A strip farther than any of its poses is left out.
+ */
+function whereArmMeets(people, base, farthest, clearance) {
+  const reach = farthest + clearance
+  return people.flatMap(({ ref, strips }) => strips.flatMap(s => {
+    const dx = base.x - s.x, dy = base.y - s.y
+    const outside = Math.hypot(
+      Math.max(0, Math.abs(dx * s.along.x + dy * s.along.y) - s.halfLength),
+      Math.max(0, Math.abs(dy * s.along.x - dx * s.along.y) - s.halfWidth))
+    if (outside > reach) return []
+    return [{ ref, clearance, box: { center: [s.x, s.y, base.z], half: [s.halfLength, s.halfWidth, reach],
+      axes: [[s.along.x, s.along.y, 0], [-s.along.y, s.along.x, 0], [0, 0, 1]] } }]
+  }))
 }
 
 function enclosingBox(corners) {

@@ -103,6 +103,22 @@ artifacts
                     artifacts
                     - "e2e/arm-check-pose.spec.js"
 
+                goal StageThree
+                uuid faa86c85-b6ee-443a-9880-0138432edf9f
+                summary "S3 で、床の線に人が通ると幅を書けば、当たらないかの検査が人の通り道も避け、線を動かすと答えが付いて来ると分かる"
+                labels stage-3
+
+                    context CostStageThree
+                    uuid 2b3fec0f-d40e-4993-a79d-64fef2c5a322
+                    summary "工数: 見積 1 PR / 実績 2026-12-23 の 1 PR。文書の線を画面で動かしても座標が書かれない欠けが見つかり、同じ PR で直した"
+
+                    solution EvidenceStageThree
+                    uuid 1b081f5a-dfb6-4ce9-886b-cabdf7ef7ae0
+                    summary "線を 2 回動かして答えが変わる e2e と、設備と人を 1 つの動きで避けることを問う単体テストが緑"
+                    artifacts
+                    - "e2e/people-route.spec.js"
+                    - "src/context/ArmPreconditions.test.js"
+
         goal TheDesignMirrorsGeneralForms
         uuid f7f411bd-ad28-45de-88ac-f9c7e0f4f313
         summary "設計は一般的な形と準同型"
@@ -220,7 +236,7 @@ artifacts
 
                         goal D6Decision
                         uuid c18a3c34-7801-4136-a9dd-e72d8cff1453
-                        summary "段は S1 語と判定、S1b 差し出しと入力欄とプリセット、S2 アームをシーンから測る (S2a 判定と CLI、S2b 画面)、S3 人の居る所"
+                        summary "段は S1 語と判定、S1b 差し出しと入力欄とプリセット、S2 アームをシーンから測る (S2a 判定と CLI、S2b 画面)、S3 人の居る所の語 (床の線)"
                         labels decision-D6
 
                             context D6Form
@@ -315,6 +331,25 @@ artifacts
                             summary "答えが 2 回変わっても腕が追うこと、候補と検査を行き来して混ざらないこと、2 台で名指した腕だけ動くことを単体テストが問う"
                             artifacts
                             - "src/controller/GraspController.test.js"
+
+                        goal D11Decision
+                        uuid e6e3ffb3-6e12-4d69-aa01-66f377807930
+                        summary "人の居る所は、床の線に人が通ると幅を書いて言い、当たらないかの検査が設備と一緒に問う。高さは聞かない"
+                        labels decision-D11
+
+                            context D11Form
+                            uuid 2f498a51-cf6f-4ef0-b27a-ebd94c3fb253
+                            summary "一般形: 存在の主張は 1 つの証人で満たす。避ける物ごとに別の証人を許すと、それぞれは真でも全体を満たす動きが無い"
+
+                            justification D11Rejected
+                            uuid e75b2f37-fe27-4aba-ba50-71dcb82cd824
+                            summary "却下: 人だけの検査に分ける — 別々の動きで yes になる。どの姿勢でも届かないことを求める — 通路が腕の範囲に入るだけで no になる (届かないときはそう添える)。Route を全部人とみなす — コンベヤの線も人になる (当事者 2026-12-23)"
+
+                            solution D11Evidence
+                            uuid 9b347bc9-3624-4a4e-8431-d8a42d402458
+                            summary "壁だけでも通路だけでも通れるのに、両方では通れない配置を単体テストが問う"
+                            artifacts
+                            - "src/context/ArmPreconditions.test.js"
 
                 goal MachineHowItIsComputed
                 uuid 5c7c8171-552d-4bf2-9262-c1be148131c6

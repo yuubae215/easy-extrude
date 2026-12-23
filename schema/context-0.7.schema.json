@@ -1051,6 +1051,9 @@
                   },
                   "y": {
                     "$ref": "#/$defs/numOrRef"
+                  },
+                  "z": {
+                    "$ref": "#/$defs/numOrRef"
                   }
                 }
               }
@@ -1594,6 +1597,7 @@
             }
           ]
         },
+        "traffic": { "description": "ADR-197 D11: what passes along this Route, and how wide it is (mm, centred on the line). `kind` people = the arm's `collision_free` check keeps out of the strip at any height. Absent = nobody said, never read as no people. Only on an AnnotatedLine.", "type": "object", "additionalProperties": false, "properties": { "kind": { "enum": ["people", "things"] }, "width": { "type": "number", "exclusiveMinimum": 0 } } },
         "flowNode": {
           "description": "ADR-181 S1: mirrors layout-1.1 `entity.flowNode` — this Solid as a node of the material flow. Absent = not declared a node.",
           "type": "object",
@@ -1866,6 +1870,10 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "description": "ADR-197 S2: robot_reach / collision_free, named form — how far before the part the straight approach starts, mm. With it the MOVJ from the rest pose to there and the MOVL to the part are asked too; without it only the pose at the part."
+        },
+        "peopleClearance": {
+          "description": "`collision_free` that names a robot: how far the arm stays from where people walk (a Route whose traffic is people), mm. Absent = the same as `clearance`.",
+          "type": "number"
         },
         "minPixels": {
           "type": "number",

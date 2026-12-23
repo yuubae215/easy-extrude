@@ -45,6 +45,15 @@ import { collectSources, stripComments, relPath, repoPath } from './census/sourc
 /** @type {IdentityRule[]} */
 const IDENTITY_RULES = [
   {
+    // ADR-197 D11。「ここは人が通る所か」は、種類が Route で、かつ人が通ると宣言されていること。
+    name: '人が通る経路の同一性 (traffic.kind の読み)',
+    owners: ['src/domain/traffic.js'],
+    use: "routeTrafficOf(line).use  — import from 'src/domain/traffic.js'",
+    all: [/traffic\??\.kind/],
+    scope: 'all',
+    why: '帯を描く所と腕の検査が別々の線を人の通り道と読むと、描かれていない所で止まるか、描かれた所を見落とす',
+  },
+  {
     // ADR-178 S2。「どの搬送か」は両端の組 (from × to) で決まる。呼び出し側で
     // 組を作り直したり 2 端を === で並べたりすると、同じ組を 2 度宣言できない規則と
     // パネルの行の鍵が別々の定義を持つ。

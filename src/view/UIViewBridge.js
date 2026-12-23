@@ -356,6 +356,7 @@ export class UIViewBridge {
       work:                 options.work                ?? null,
       sensing:              options.sensing             ?? null,
       flowNode:             options.flowNode            ?? null,
+      route:                options.route               ?? null,
       zone:                 options.zone                ?? null,
     })
   }

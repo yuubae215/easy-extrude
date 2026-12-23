@@ -259,6 +259,7 @@ export function decompileLayout(source) {
         const entity = { ref: idToRef.get(o.id), type: o.type, name: o.name }
         if (o.description) entity.description = o.description
         if (o.placeType != null) entity.placeType = o.placeType
+        if (o.traffic != null) entity.traffic = { ...o.traffic }   // a line's (ADR-197 D11)
         entity.vertices = (o.vertices ?? []).map(vec)
         entities.push(entity)
         break

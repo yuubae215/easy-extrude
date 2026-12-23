@@ -24,6 +24,7 @@
  *   'objectRenamed'             (id: string, name: string)
  *   'objectIfcClassChanged'     (id: string, ifcClass: string|null)
  *   'innerDimensionsRejected'   (id: string, reason: string, name: string) — a tray's cavity did not fit its outer size (ADR-155 D2)
+ *   'routeTrafficChanged'       (id: string, traffic: object|null) — what passes along a Route (ADR-197 D11)
  *   'flowNodeChanged'           (id: string, flowNode: object|null) — a Solid's node declaration (ADR-181 S1)
  *   'objectPlaceTypeChanged'    (id: string, placeType: string|null)
  *   'activeChanged'             (id: string|null)
@@ -68,6 +69,7 @@ import {
 import { isRobotModelId, robotModelById } from '../domain/robotModel.js'
 import { normalizeTransfers, assertTransferEndpoints } from '../domain/transfer.js'
 import { normalizeFlowNode } from '../domain/flowNode.js'
+import { normalizeTraffic } from '../domain/traffic.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason } from '../domain/robotTool.js'
 import { DEFAULT_HAND_BY_KIND } from '../domain/robotHand.js'
 import {
@@ -641,6 +643,8 @@ export class SceneService extends EventEmitter {
         entity.description = dto.description ?? ''
         entity.placeType   = dto.placeType   ?? null
         if (entity.placeType) meshView.setPlaceType(entity.placeType)
+        entity.traffic = normalizeTraffic(dto.traffic)
+        if (entity.traffic) meshView.setTraffic(entity.traffic)
         entities.push(entity)
       } else if (dto.type === 'AnnotatedRegion') {
         const { camera = null, renderer = null, container = document.body } = viewContext
@@ -950,6 +954,8 @@ export class SceneService extends EventEmitter {
       entity.description = dto.description ?? ''
       entity.placeType   = dto.placeType   ?? null
       if (entity.placeType) meshView.setPlaceType(entity.placeType)
+      entity.traffic = normalizeTraffic(dto.traffic)
+      if (entity.traffic) meshView.setTraffic(entity.traffic)
       return entity
     }
 
@@ -2556,6 +2562,23 @@ export class SceneService extends EventEmitter {
         !(obj instanceof AnnotatedPoint)) return
     obj.placeType = placeType ?? null
     this.emit('objectPlaceTypeChanged', id, obj.placeType)
+  }
+
+  /**
+   * Say what passes along a line — the one entry that writes a line's `traffic`
+   * (ADR-197 D11). A line the DOCUMENT knows is declared there instead.
+   * Emits `routeTrafficChanged`.
+   * @param {string} id
+   * @param {{kind?: string, width?: number}|null} traffic
+   * @returns {boolean} whether it was written (false: not a line)
+   * @throws when the value is malformed — with the reason
+   */
+  setRouteTraffic(id, traffic) {
+    const line = this._model.getObject(id)
+    if (!(line instanceof AnnotatedLine)) return false
+    line.traffic = normalizeTraffic(traffic)
+    this.emit('routeTrafficChanged', id, line.traffic)
+    return true
   }
 
   /**

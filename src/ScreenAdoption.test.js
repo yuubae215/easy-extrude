@@ -12,6 +12,7 @@
  *      文書の物へのリンクは制約として入り、文書の物の $fact / $decision は変わらない。
  *   6. (ADR-163) Layout の語で言えない物とつながっていれば理由つきで拒否、何も変わらない。
  */
+import { routeOnScreen } from './domain/traffic.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ContextController } from './controller/ContextController.js'
@@ -285,4 +286,30 @@ test('取り込んだ形は文書に入れられないので、囲む箱で見�
   assert.equal(svc.projectChecks()[0].takeIn, false)
   scene.objects.get('step').corners = around({ x: 9000, y: 0, z: 0 })
   assert.equal(svc.projectChecks()[0].status, 'pass')
+})
+
+// ── ADR-197 D11: 人の通り道 ───────────────────────────────────────────────────
+
+const routeBodyOf = o => bodyOf(o) ?? (o.type === 'AnnotatedLine' ? routeOnScreen(o) : null)
+const route = (traffic) => ({ id: 'r1', type: 'AnnotatedLine', name: '通路', placeType: 'Route', ...(traffic ? { traffic } : {}),
+  vertices: [{ id: 'a', x: 9000, y: -1000, z: 0 }, { id: 'b', x: 9000, y: 1000, z: 0 }] })
+
+test('画面にだけ在る人の通り道は「まだ分からない」にし、1 押しで入る。誰も言っていない線は名前を挙げるだけ', async () => {
+  const { scene, svc, cc } = setup(screenWithRobot(), { armOf, bodyOf: routeBodyOf })
+  const base = [...scene.objects.values()].find(o => o.robotRole === 'base').id
+  await cc.addSensingCheck('collision_free', base, 'obj_a_1')
+  const check = () => svc.projectChecks()[0]
+  assert.equal(check().status, 'pass')
+
+  scene.place([route(null)])
+  assert.equal(check().status, 'pass')
+  assert.deepEqual(check().detail.unsaid, ['通路'])
+
+  scene.objects.get('r1').traffic = { kind: 'people', width: 800 }
+  assert.deepEqual([check().status, check().takeIn], ['blocked', true])
+  await cc.takeInScreenBodies()
+  assert.equal(check().status, 'pass')
+  assert.equal(check().detail.people.routes.length, 1)
+  const line = svc.getDoc().specification.layout.entities.find(e => e.type === 'AnnotatedLine')
+  assert.deepEqual(line.traffic, { kind: 'people', width: 800 })
 })

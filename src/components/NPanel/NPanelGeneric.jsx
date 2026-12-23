@@ -2,6 +2,7 @@ import { COLOR } from '../../theme/tokens.js'
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useUIStore } from '../../store/uiStore.js'
+import { RouteDeclarations } from './declarations/RouteDeclarations.jsx'
 import { WorkDeclarations, FlowNodeDeclarations } from './declarations/WorkDeclarations.jsx'
 import { IFC_CLASSES, IFC_GROUPS, getIFCClassEntry, ifcQuickPicks } from '../../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP, getPlaceTypesByGeometry } from '../../domain/PlaceTypeRegistry.js'
@@ -30,7 +31,7 @@ export function NPanelGeneric({ data, part }) {
     showPlaceType, placeType, placeTypeGeometry,
     spatialLinks, currentEntityId, onDeleteSpatialLink, getEntityName,
     frames, onAddFrame, onSelectFrame,
-    work, flowNode, zone,
+    work, flowNode, route, zone,
   } = data
 
   const callbacks = useUIStore(s => s.callbacks)
@@ -97,6 +98,8 @@ export function NPanelGeneric({ data, part }) {
           <NumRow axis="Z" color={AXIS_COLORS.Z} value={dimensions.z} />
         </Section>
       )}
+      {/* How wide a Route is and what passes: open from the start, a check waits for it. */}
+      <RouteDeclarations route={route ?? null} />
     </div>
   )
 

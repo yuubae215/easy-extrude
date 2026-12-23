@@ -20,6 +20,7 @@ import { isZone }          from '../domain/zone.js'
 import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
 import { sizeOfCorners } from '../domain/hollowBody.js'
 import { flowNodeOf } from '../domain/flowNode.js'
+import { routeTrafficOf } from '../domain/traffic.js'
 import { SpatialLink }     from '../domain/SpatialLink.js'
 import { getCentroid }     from '../model/CuboidModel.js'
 import { ICONS }           from '../view/UIView.js'
@@ -224,6 +225,8 @@ export class UIStateManager {
       // not declared a node (the editor offers to declare it). null for anything
       // that is not a Solid — only a Solid declares itself a node (Q1).
       flowNode: obj instanceof Solid ? { id: obj.id, declared: flowNodeOf(obj) } : null,
+      // What passes along a Route (ADR-197 D11). null for anything that is not one.
+      route: obj instanceof AnnotatedLine && routeTrafficOf(obj) ? { id: obj.id, ...routeTrafficOf(obj) } : null,
       // A zone's owner and the zones it overlaps (ADR-170 S3). null for anything
       // that is not a zone — a memo Region is not a place.
       zone: isZone(obj) ? (ctrl._zoneOwnershipCtrl?.panelFor(obj.id) ?? null) : null,

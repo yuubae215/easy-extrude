@@ -55,6 +55,7 @@ test('what cannot be judged says why, exit 1', () => {
     [[PALLET, '--target', 'box_1', '--move', 'box_1=5'], /--move needs/],
     [[PALLET, '--target', 'box_1', '--pre-grasp', 'far'], /number of mm/],
     [[PALLET, '--clearance', '5'], /go with --target/],
+    [[PALLET, '--people-clearance', '5'], /go with --target/],
     [['no/such/file.json'], /cannot read/],
   ]) {
     const r = run(...args)
@@ -62,4 +63,19 @@ test('what cannot be judged says why, exit 1', () => {
     assert.match(r.err, why)
     assert.equal(r.out, '')
   }
+})
+
+test('a line people walk on is part of the answer, and --move moves the line (ADR-197 D11)', () => {
+  const layout = JSON.parse(readFileSync(join(ROOT, PALLET), 'utf8'))
+  const { x, y } = layout.entities.find(e => e.ref === 'box_1').position
+  layout.entities.push({ ref: 'aisle', type: 'AnnotatedLine', name: 'aisle', placeType: 'Route', traffic: { kind: 'people', width: 800 },
+    vertices: [{ x: x - 2000, y: y + 9000 }, { x: x + 2000, y: y + 9000 }] })
+  const file = join(mkdtempSync(join(tmpdir(), 'ee-check-')), 'cell.json')
+  writeFileSync(file, JSON.stringify(layout))
+  const far = run(file, '--target', 'box_1')
+  assert.equal(far.code, 0, far.err)
+  assert.match(far.out, /no pose of the arm reaches “aisle”, where people walk/)
+  const over = answer(run(file, '--target', 'box_1', '--people-clearance', '50', '--move', 'aisle=0,-9000,0', '--json'))
+  assert.equal(over.status, 'fail')
+  assert.ok(over.results[1].violations.some(v => v.by === 'aisle'))
 })

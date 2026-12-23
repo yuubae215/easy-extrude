@@ -17,6 +17,7 @@ import {
 import { hollowBodyGap, trayNormalFormGap } from '../domain/hollowBody.js'
 import { viewerFrameGap } from '../domain/viewerFrame.js'
 import { flowNodeIssues } from '../domain/flowNode.js'
+import { trafficIssues } from '../domain/traffic.js'
 import { transferDeclarationErrors } from '../domain/transfer.js'
 import { isRetiredRelationWord, unclaimedIssues } from './LegacyRelations.js'
 import { isZonePlaceType, plateElevationOf, zoneElevationConflicts } from '../domain/zone.js'
@@ -83,6 +84,12 @@ export function validateLayoutDsl(dsl) {
         errors.push(`entities[${i}] ("${entity.ref}") flowNode: only a Solid declares itself a node of the material flow`)
       }
       for (const issue of flowNodeIssues(entity.flowNode)) errors.push(`entities[${i}] ("${entity.ref}") ${issue}`)
+    }
+
+    // ADR-197 D11: what passes along a Route is the line's to say.
+    if (entity.traffic !== undefined && entity.traffic !== null) {
+      if (entity.type !== 'AnnotatedLine') errors.push(`entities[${i}] ("${entity.ref}") traffic: only an AnnotatedLine says what passes along it`)
+      for (const issue of trafficIssues(entity.traffic)) errors.push(`entities[${i}] ("${entity.ref}") ${issue}`)
     }
 
     // ADR-178 S2 / ADR-181 S4: a malformed transfer list is refused with the

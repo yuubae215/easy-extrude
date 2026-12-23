@@ -17,6 +17,7 @@ import { WHERE_KEYS, RELATION_KEYS } from '../domain/graspFeature.js'
 import { declaresGraspRelation } from '../domain/graspRelation.js'
 import { normalizeTransfers } from '../domain/transfer.js'
 import { normalizeFlowNode } from '../domain/flowNode.js'
+import { normalizeTraffic } from '../domain/traffic.js'
 
 /**
  * Create a minimal valid blank context document.
@@ -175,7 +176,8 @@ export function updateRequirement(doc, requirement) {
  * @param {object} doc
  * @param {string} ref  Layout DSL entity ref
  * @param {{position?: {x:number,y:number,z:number},
- *          rotation?: {x:number,y:number,z:number,w:number}}} pose
+ *          rotation?: {x:number,y:number,z:number,w:number},
+ *          vertices?: Array<{x:number,y:number,z:number}>}} pose  `vertices` = a line's
  * @returns {object} new doc
  */
 export function setEntityPose(doc, ref, pose) {
@@ -192,6 +194,7 @@ export function setEntityPose(doc, ref, pose) {
     const q = pose.rotation
     entities[i].rotation = { x: q.x, y: q.y, z: q.z, w: q.w }
   }
+  if (pose?.vertices) entities[i].vertices = pose.vertices.map(v => ({ x: v.x, y: v.y, z: v.z }))
   return clone
 }
 
@@ -749,6 +752,28 @@ function _upsertByRef(arr, entry) {
 /** Deep clone via JSON round-trip (Context DSL docs are JSON-serializable). */
 function _clone(doc) {
   return JSON.parse(JSON.stringify(doc))
+}
+
+/**
+ * Say what passes along a Route (ADR-197 D11), or its place type, on the line's entity
+ * in the document's layout; `null` takes the field off. A ref that names no line is a
+ * no-op clone.
+ *
+ * @param {object} doc
+ * @param {string} ref
+ * @param {{traffic?: object|null, placeType?: string|null}} fields  only the given ones are written
+ * @returns {object} new doc
+ */
+export function setLineFields(doc, ref, fields) {
+  const clone = _clone(doc)
+  const line = clone.specification?.layout?.entities?.find?.(e => e?.ref === ref && e?.type === 'AnnotatedLine')
+  if (!line) return clone
+  const next = { ...fields, ...('traffic' in fields ? { traffic: normalizeTraffic(fields.traffic) } : {}) }
+  for (const [key, value] of Object.entries(next)) {
+    if (value == null) delete line[key]
+    else line[key] = value
+  }
+  return clone
 }
 
 /**
