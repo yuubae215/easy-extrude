@@ -57,7 +57,7 @@ export class ContextMenuHandler {
             ctrl._uiView.showToast('Unmounted')
             ctrl._updateNPanel()
           }}]
-        : [{ label: 'Mount on frame ⊕', onClick: () => ctrl._startMountPicking(id) }])
+        : [{ label: 'Mount on frame', onClick: () => ctrl._startMountPicking(id) }])
       : []
 
     // ADR-032 §2: unfasten item for CoordinateFrame that is the source of a fastened link

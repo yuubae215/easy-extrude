@@ -970,7 +970,7 @@ world ──▶ base (robotRole:'base', parentId=null) ──▶ tcp (robotRole:
   起こす (値は既定の取付けへ置換・件数を `robotTcpMountReset` で警告)。2 状態・一方向なので
   図は起こさない (台帳の行 `tcp の取付けの形` が累積器)。
 - 書き手は `SceneService._setRobotRole()` の 1 箇所で、`robotRoleChanged` を発行する
-  (Outliner の ROBOT バッジと grasp パネルの roster は購読側 — 原則 #5/#18)。
+  (Outliner のロボットの行と grasp パネルの roster は購読側 — 原則 #5/#18)。
 - レガシー経路: role 欄を持たない scene / DSL は名前 (`robot_base` + `parentId===null`)
   で 1 台だけ解決し、シーン入口で role を刻む (`_upgradeLegacyRobotFrames`) ので
   名前解決は移行ランプに留まる。

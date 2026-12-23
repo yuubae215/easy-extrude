@@ -493,7 +493,7 @@ function PlaceTypePicker({ geometry, onSelect, onClose }) {
 
 // ── Spatial Links section ─────────────────────────────────────────────────
 
-function SpatialLinksSection({ links, onDelete, getEntityName, currentEntityId }) {
+export function SpatialLinksSection({ links, onDelete, getEntityName, currentEntityId }) {
   const outgoing = currentEntityId ? links.filter(l => l.sourceId === currentEntityId) : []
   const incoming = currentEntityId ? links.filter(l => l.targetId === currentEntityId) : []
   const unknown  = currentEntityId ? [] : links
@@ -507,7 +507,7 @@ function SpatialLinksSection({ links, onDelete, getEntityName, currentEntityId }
         <>
           {outgoing.length > 0 && (
             <>
-              <SubHeader label="⟡→ Links to (source role)" color="#F59E0B" />
+              <SubHeader label="Links to" color="#F59E0B" />
               {outgoing.map(link => (
                 <SpatialLinkRow key={link.id} link={link} glyph="→" otherId={link.targetId} getEntityName={getEntityName} onDelete={onDelete} />
               ))}
@@ -515,7 +515,7 @@ function SpatialLinksSection({ links, onDelete, getEntityName, currentEntityId }
           )}
           {incoming.length > 0 && (
             <>
-              <SubHeader label="←⟡ Linked by (target role)" color="#14B8A6" />
+              <SubHeader label="Linked from" color="#14B8A6" />
               {incoming.map(link => (
                 <SpatialLinkRow key={link.id} link={link} glyph="←" otherId={link.sourceId} getEntityName={getEntityName} onDelete={onDelete} />
               ))}
@@ -625,7 +625,7 @@ function FrameRow({ frame, onSelect }) {
         {frame.name}
       </span>
       {frame.unreferenced && (
-        <span title="No SpatialLink references this frame" style={{ color: '#888', fontSize: '11px', flexShrink: '0' }}>⊡</span>
+        <span style={{ color: '#888', fontSize: '10px', flexShrink: '0' }}>not linked</span>
       )}
       {onSelect && (
         <SmallBtn onClick={() => onSelect(frame.id)} title={`Select frame "${frame.name}"`}>Select</SmallBtn>

@@ -106,3 +106,74 @@ test('a deleted end of a link comes back with its link mark', async ({ page }) =
   await undoButton(page).click()
   await expect.poll(linked).toEqual({ asSource: true, asTarget: false })
 })
+
+test('no name is shortened for a badge, and hovering moves nothing', async ({ page }) => {
+  await boot(page)
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  const names = page.locator('[data-row-name]')
+  await expect(names.filter({ hasText: 'Supply bin inner floor center' })).toHaveCount(1)
+  const cut = await names.evaluateAll(els => els
+    .filter(e => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight).map(e => e.textContent))
+  expect(cut).toEqual([])
+
+  const row = page.locator('[draggable]').filter({ hasText: 'Power inlet (100V)' })
+  // The meaning of the badges is readable from anywhere on the row.
+  await expect(row).toHaveAttribute('title', /^Power inlet \(100V\)\n[^]*Links to another object/)
+  const box = () => row.evaluate(el => [el, el.querySelector('[data-row-name]')].map(e => { const b = e.getBoundingClientRect(); return [b.width, b.height] }))
+  const rest = await box()
+  await expect(row.locator('[data-row-controls]')).toHaveCSS('pointer-events', 'none')
+  await row.hover()
+  await expect(row.locator('[data-row-controls]')).toHaveCSS('opacity', '1')
+  expect(await box()).toEqual(rest)
+})
+
+test('a linked frame wears one chain, and Properties says which way each link runs', async ({ page }) => {
+  await boot(page)
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  await expect(page.locator('[data-row-mark][title="Robot"]')).toHaveCount(1)
+
+  const row = page.locator('[draggable]').filter({ hasText: 'Supply bin inner floor center' })
+  await expect(row.locator('[data-row-linked]')).toHaveCount(1)
+  await row.click()
+  if (!await page.locator('[data-properties-heading]').isVisible()) await page.keyboard.press('n')
+  const relations = page.locator('[data-properties-group="relations"]')
+  await relations.locator('> button').click()
+  await expect(relations.getByText('Linked from', { exact: true })).toBeVisible()
+  await expect(relations.getByText('Links to', { exact: true })).toHaveCount(0)
+})
+
+test('a robot is one row above its frames: hiding and deleting it act on the whole robot', async ({ page }) => {
+  await boot(page)
+  await page.keyboard.press('Shift+A')
+  await page.locator('[data-robot-model="ur5e"]').click()
+  const mark = page.locator('[data-row-mark="robot"]')
+  await expect(mark).toHaveCount(1)
+  const row = mark.locator('..')
+  await expect(row.locator('[data-row-name]')).toHaveText('UR5e')
+  const order = await page.locator('[data-row-name]').allTextContents()
+  expect(order.slice(order.indexOf('UR5e'))).toEqual(['UR5e', 'robot_base', 'tcp'])
+
+  const drawn = () => page.evaluate(() => window.__easyExtrude.robotState().map(r => r.skeletonVisible))
+  await row.hover()
+  await row.getByLabel('Hide').click()
+  await expect.poll(drawn).toEqual([false])
+  await row.getByLabel('Show').click()
+  await expect.poll(drawn).toEqual([true])
+
+  await row.click()
+  await expect(page.locator('[data-properties-heading]').or(page.locator('[data-properties-tab]')).first()).toBeVisible()
+  await row.getByLabel('Delete').click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).filter({ hasText: 'Delete' }).click()
+  await expect(mark).toHaveCount(0)
+  await expect.poll(drawn).toEqual([])
+  await undoButton(page).click()
+  await expect(mark).toHaveCount(1)
+})

@@ -80,8 +80,8 @@
 
 | # | 操作 | 期待結果 |
 |---|------|----------|
-| 1 | Outliner を確認 | A と B の行に `⟡` アイコンが表示されている |
-| 2 | リンクをすべて削除 | `⟡` アイコンが消える |
+| 1 | Outliner を確認 | A と B の行に 鎖のアイコンが表示されている |
+| 2 | リンクをすべて削除 | 鎖のアイコンが消える |
 
 **Pass / Fail**: ⬜
 
@@ -96,7 +96,7 @@
 | 1 | B を選択 → N パネル「Spatial Links」セクションを開く | リンクが 1 件リスト表示されている |
 | 2 | リンク行の削除ボタンを押す | リンクが N パネルから消える |
 | 3 | ビューポートを確認 | 点線が消える |
-| 4 | Outliner を確認 | `⟡` バッジが消える |
+| 4 | Outliner を確認 | 鎖のアイコンが消える |
 
 **Pass / Fail**: ⬜
 
@@ -165,8 +165,8 @@
 
 | # | 操作 | 期待結果 |
 |---|------|----------|
-| 1 | Route を長押し（≥ 400 ms） | コンテキストメニューが「Mount on frame ⊕」を含む |
-| 2 | 「Mount on frame ⊕」をタップ | ステータスバーに「Tap target frame (or empty space to cancel)」が表示 |
+| 1 | Route を長押し（≥ 400 ms） | コンテキストメニューが「Mount on frame」を含む |
+| 2 | 「Mount on frame」をタップ | ステータスバーに「Tap target frame (or empty space to cancel)」が表示 |
 | 3 | 対象 CF をタップ | `mounts` リンクが作成される；SpatialLinkView が表示 |
 
 **Pass / Fail**: ⬜

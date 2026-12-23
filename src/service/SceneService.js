@@ -4530,8 +4530,8 @@ export class SceneService extends EventEmitter {
 
   /**
    * The single writer of a frame's declared robot role (原則 #4), announcing the
-   * change so the views that show it (the Outliner's ROBOT badge) and the read
-   * models that derive from it (the grasp panel's roster) update through events
+   * change so the views that show it (the Outliner row's tooltip) and the read
+   * models that derive from it (the roster the robot rows and the grasp panel read) update through events
    * rather than polling (原則 #5/#18 — emit the event, then swap). Idempotent: an
    * unchanged role emits nothing.
    *

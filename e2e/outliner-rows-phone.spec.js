@@ -16,8 +16,15 @@ test('a tap at a row\'s end deletes nothing; the toolbar deletes, and Undo resto
   await expect(row).toBeInViewport()
   await expect(row.getByLabel('Delete')).toHaveCount(0)
   await expect(row.getByLabel('Hide')).toHaveCSS('opacity', '1')
+  // A finger's size, and it works.
+  const eye = await row.getByLabel('Hide').boundingBox()
+  expect(Math.min(eye.width, eye.height)).toBeGreaterThanOrEqual(44)
+  await page.touchscreen.tap(eye.x + 4, eye.y + eye.height - 4)
+  await expect(row.getByLabel('Show')).toHaveCount(1)
+  await row.getByLabel('Show').tap()
+  await expect(row.getByLabel('Hide')).toHaveCount(1)
 
-  // Where the ✕ used to be: the last few pixels of the row.
+  // Where the ✕ used to be: the last few pixels of the row (the eye's square now).
   const box = await row.boundingBox()
   await page.touchscreen.tap(box.x + box.width - 3, box.y + box.height / 2)
   await expect(page.locator('[data-row-mark="cuboid"]')).toHaveCount(1)

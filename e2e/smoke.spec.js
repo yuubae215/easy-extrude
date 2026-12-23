@@ -589,12 +589,12 @@ test('a second robot can be added and is a distinct entity (ADR-090 G1)', async 
   await addRobot(page)
   await addRobot(page)
 
-  // Two robots now: distinct rows, each wearing the ROBOT badge that is keyed off
-  // the DECLARED role (a name-keyed badge would have missed this second base).
+  // Two robots now: each has its own row (ROBOT badge) above its base and tcp, from
+  // the roster (a name-keyed badge would have missed this second base).
   // (the active-object header echoes the name too, hence first())
   await expect(page.getByText('robot_base_2', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('tcp_2', { exact: true }).first()).toBeVisible()
-  expect(await page.getByText('ROBOT', { exact: true }).count()).toBe(4)
+  expect(await page.getByText('ROBOT', { exact: true }).count()).toBe(2)
 
   // Both are DRAWN — a robot the user asked for appears (ADR-096 §Decision 3 /
   // 原則 #11). Before ADR-132 the first row here was the boot seed and shipped

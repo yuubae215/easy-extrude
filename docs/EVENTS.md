@@ -77,7 +77,7 @@ emit('robotRoleChanged', id, role)
 |------|-------------|
 | Payload | `id: string`, `role: 'base' \| 'tcp' \| null` — the frame's declared robot TF role (ADR-090) |
 | Fired when | `SceneService._setRobotRole()` — the sole writer of the field: `addRobot()` and `_upgradeLegacyRobotFrames()` (legacy scene entry). Idempotent: an unchanged role emits nothing |
-| Primary receivers | `AppController` → `OutlinerBridge.setRobotRole()` (the ROBOT badge is role-driven, not name-driven) and `_invalidateRobotRoster()` → `GraspController.refreshRobots()` (the grasp panel's roster read-model) |
+| Primary receivers | `AppController` → `OutlinerBridge.setRobotRole()` (the row tooltip is role-driven, not name-driven) and `_invalidateRobotRoster()` → `GraspController.refreshRobots()` (the grasp panel's roster read-model) |
 | Note | Identity itself is the base frame's entity **id**; this event announces the *declaration* that makes an entity part of a robot, so views/read-models never poll for it (原則 #5/#18) |
 
 ### robotModelChanged

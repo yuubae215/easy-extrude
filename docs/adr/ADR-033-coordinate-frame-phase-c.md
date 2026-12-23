@@ -133,6 +133,10 @@ CoordinateFrame を参照している SpatialLink が存在する場合、削除
 CoordinateFrame を参照する SpatialLink がなくなっても、フレームは残る。
 ただし N パネル・Outliner に「参照なし」バッジを表示する。
 
+> **2026-12-23 改訂 (Issue #495 / PR #532):** Outliner は「参照なし」の印 (`⊡`) を出さない。
+> 代わりに参照が**ある**行に鎖の印を出し、印の無い行が参照なしを表す。N パネルは
+> 「Nothing is linked to this frame」と言葉で示し続ける。フレームが残ることは変わらない。
+
 ### 5. CoordinateFrame の作成 UI
 
 #### PC

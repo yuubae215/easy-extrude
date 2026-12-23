@@ -168,7 +168,7 @@ export const useUIStore = create((set, get) => ({
   // ── Outliner ───────────────────────────────────────────────────────────────
   // Flat array in insertion order; React renders via DFS pre-order traversal.
   // Item shape: { id, name, type, parentId, visible, locked,
-  //               ifcClass, placeType, linked:{asSource,asTarget}, unreferenced,
+  //               ifcClass, placeType, linked:{asSource,asTarget},
   //               robotRole:'base'|'tcp'|null }
   outlinerItems: [],
   outlinerActiveId: null,
@@ -562,9 +562,8 @@ export const useUIStore = create((set, get) => ({
         id, name, type, parentId: parentId ?? null,
         visible, locked: false,
         ifcClass: null, placeType: null,
-        robotRole: null,   // ADR-090 — declared robot TF role; drives the ROBOT badge
+        robotRole: null,   // ADR-090 — declared robot TF role; drives the row's tooltip (the ROBOT row comes from `context.robots.list`)
         linked: { asSource: false, asTarget: false },
-        unreferenced: false,
       }],
     })),
 
