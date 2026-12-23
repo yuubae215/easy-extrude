@@ -139,7 +139,7 @@ export function judgeArmPredicate(p, layout, armOf) {
 
 /** 暫定 (DEF-098): until the screen hands the arm's shape to the judge (ADR-197 S2b). */
 export const ARM_NOT_AT_HAND_REASON =
-  'this check is measured by the command line for now: node cli/index.js check <file>'
+  'the command line — the screen does not measure this check yet: node cli/index.js check <file>'
 
 /** The layout names its frames by `ref`/`parentRef`; the frame predicates read the scene's words. */
 const asFrame = (e) => (e?.type === 'CoordinateFrame' ? { ...e, parentId: e.parentRef ?? null } : null)

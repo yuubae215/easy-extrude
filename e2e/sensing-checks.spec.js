@@ -20,7 +20,7 @@ const store = (page, body) => page.evaluate(async (body) => {
   return new Function('s', body)(useUIStore.getState())
 }, body)
 
-/** The bundled robot cell with a camera above the workpiece, a hand, and four checks. */
+/** The bundled robot cell with a camera above the workpiece, a hand, and its checks. */
 function cellWithSensingChecks() {
   const doc = JSON.parse(readFileSync(new URL('../examples/cell_robotics_context.json', import.meta.url), 'utf8'))
   doc.meta.name = 'sensing checks'
@@ -40,6 +40,7 @@ function cellWithSensingChecks() {
     { ref: 'a_seen',   mode: 'static', predicate: { kind: 'camera_sees', camera: 'overhead_camera', target: 'workpiece' }, requires: [] },
     { ref: 'a_pixels', mode: 'static', predicate: { kind: 'camera_sees', camera: 'overhead_camera', target: 'workpiece', minPixels: 40 }, requires: [] },
     { ref: 'a_grip',   mode: 'static', predicate: { kind: 'hand_fits', hand: 'tcp', target: 'workpiece' }, requires: [] },
+    { ref: 'a_reach',  mode: 'static', predicate: { kind: 'robot_reach', robot: 'robot_base', target: 'workpiece' }, requires: [] },
   ]
   return doc
 }
@@ -52,7 +53,7 @@ test('the drawer shows seen / not grippable / needs a declaration, from the layo
   await expect.poll(() => store(page, 'return s.context.docMeta?.name ?? null')).toBe('sensing checks')
 
   const verdicts = await store(page, 'return s.context.checks.map(c => [c.ref, c.status])')
-  expect(Object.fromEntries(verdicts)).toEqual({ a_seen: 'pass', a_pixels: 'blocked', a_grip: 'fail' })
+  expect(Object.fromEntries(verdicts)).toEqual({ a_seen: 'pass', a_pixels: 'blocked', a_grip: 'fail', a_reach: 'blocked' })
 
   await page.getByRole('button', { name: 'Show what did not pass' }).first().click()
   await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('declares no resolution')
@@ -60,6 +61,9 @@ test('the drawer shows seen / not grippable / needs a declaration, from the layo
   // The panel names both reasons a check can be blocked, and where this one is set.
   await expect(page.getByText(/or for a value\s+on the camera, hand, part or check itself/)).toBeVisible()
   await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('set it in Properties')
+  // The arm's check is not set anywhere in Properties: it names the command, and only that.
+  await expect(page.locator('[data-check-needs="a_reach"]')).toContainText('node cli/index.js check')
+  await expect(page.locator('[data-check-needs="a_reach"]')).not.toContainText('Properties')
   await expect(page.getByText(/no_side_fits_stroke/)).toBeVisible()
 })
 
