@@ -99,7 +99,7 @@ test('文書に居ない ref へは書かれない — 運び手のいない姿�
 // ── 種ごとの読み方 (未宣言の種で throw) ──────────────────────────────────────
 
 test('姿勢の読み方は種ごとに宣言され、未宣言の種では throw する', () => {
-  assert.deepEqual(DECLARED_POSE_KINDS, ['Solid', 'CoordinateFrame', 'AnnotatedPoint'])
+  assert.deepEqual(DECLARED_POSE_KINDS, ['Solid', 'CoordinateFrame', 'AnnotatedPoint', 'AnnotatedLine'])
   assert.throws(() => declaredPoseOf('Profile', {}), /未宣言の実体種/)
 
   // Solid は世界座標の重心、CF は (親を持つなら) 局所オフセット。同じ値を同じ欄に
@@ -115,6 +115,10 @@ test('姿勢の読み方は種ごとに宣言され、未宣言の種では thro
   // 点は向きを持たない — 欄が無いものは書かない。
   const point = { position: { x: 5, y: 6, z: 7 } }
   assert.equal('rotation' in declaredPoseOf(POSE_ENTITY_KIND.ANNOTATED_POINT, point), false)
+
+  // 線は position を持たず、頂点の並びがそのまま世界座標。
+  assert.deepEqual(declaredPoseOf(POSE_ENTITY_KIND.ANNOTATED_LINE, { corners: [{ x: 1, y: 2, z: 0 }, { x: 3, y: 4, z: 0 }] }),
+    { vertices: [{ x: 1, y: 2, z: 0 }, { x: 3, y: 4, z: 0 }] })
 })
 
 // ── D5-3 入口の個数 ──────────────────────────────────────────────────────────

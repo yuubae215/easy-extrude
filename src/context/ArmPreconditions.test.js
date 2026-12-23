@@ -205,3 +205,57 @@ test('a stopped direction keeps the pose it stopped in, and that pose does touch
     assert.ok([...w.fixed, ...w.turning(0).arm].some(p => p.part === s.part && touches(p, lid)), `${s.part}`)
   }
 })
+
+// ── ADR-197 D11: where people walk ───────────────────────────────────────────
+
+const aisle = (x, more = {}) => ({ ref: 'aisle', type: 'AnnotatedLine', name: 'aisle', placeType: 'Route',
+  traffic: { kind: 'people', width: 800 }, vertices: [{ x, y: -3000 }, { x, y: 3000 }], ...more })
+
+test('one way must miss both: a wall alone and an aisle alone each leave a way, together none', () => {
+  const wall = box('wall', at(400, 0, 250), at(60, 800, 500))
+  assert.equal(ask(hits(), layout(wall)).pass, true)
+  assert.equal(ask(hits(), layout(aisle(900))).pass, true)
+  const both = ask(hits(), layout(wall, aisle(900)))
+  assert.equal(both.pass, false)
+  assert.deepEqual([...new Set(both.violations.map(v => v.by))].sort(), ['aisle', 'wall'])
+})
+
+test('an aisle over the part stops every way; moved away and back the answer follows', () => {
+  const answer = x => ask(hits(), layout(aisle(x)))
+  for (const x of [500, 500]) {
+    assert.equal(answer(x).pass, false)
+    const far = answer(3000)
+    assert.equal(far.pass, true)
+    assert.deepEqual(far.detail.people, { routes: ['aisle'], within: [] })
+  }
+})
+
+test('the height is not asked: a line drawn on another floor height is the same column', () => {
+  const up = aisle(500, { vertices: [{ x: 500, y: -3000, z: 5000 }, { x: 500, y: 3000, z: 5000 }] })
+  assert.deepEqual(ask(hits(), layout(up)), ask(hits(), layout(aisle(500))))
+})
+
+test('the distance from people is its own number, and follows the one for things when absent', () => {
+  const l = layout(aisle(1000))
+  const ok = more => ask(hits(more), l).detail.ok
+  assert.ok(ok({ peopleClearance: 40 }) < ok({}))
+  assert.ok(ok({ clearance: 40, peopleClearance: 0 }) > ok({ clearance: 40 }))
+  assert.throws(() => ask(reach({ peopleClearance: 5 }), l), /asked by collision_free/)
+  assert.throws(() => ask(hits({ peopleClearance: -1 }), l), /≥ 0/)
+})
+
+test('nothing said is said, never read as "no people"', () => {
+  const none = ask(hits())
+  assert.deepEqual([none.detail.people.routes, none.detail.unsaid], [[], []])
+  const unsaid = ask(hits(), layout(aisle(500, { traffic: undefined })))
+  assert.equal(unsaid.pass, true)
+  assert.deepEqual(unsaid.detail.unsaid, ['aisle'])
+  const things = ask(hits(), layout(aisle(500, { traffic: { kind: 'things' } })))
+  assert.deepEqual([things.pass, things.detail.unsaid], [true, []])
+  assert.deepEqual(ask(hits(), layout(aisle(500, { placeType: 'Boundary' }))).detail.people.routes, [])
+  for (const [more, why] of [[{ traffic: { kind: 'people' } }, /the width of "aisle"/], [{ vertices: { $ref: 'v' } }, /no line written/]]) {
+    assert.match(ask(hits(), layout(aisle(500, more))).blockedBy.join(), why)
+  }
+  // The reach asks nothing about people.
+  assert.equal(ask(reach(), layout(aisle(500, { traffic: { kind: 'people' } }))).pass, true)
+})

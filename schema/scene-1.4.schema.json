@@ -496,6 +496,7 @@
         "name": { "type": "string" },
         "description": { "type": "string" },
         "placeType": { "type": ["string", "null"] },
+        "traffic": { "description": "ADR-197 D11: what passes along this Route, and how wide it is (mm, centred on the line). `kind` people = the arm's `collision_free` check keeps out of the strip at any height. Absent = nobody said, never read as no people. Only on an AnnotatedLine.", "type": "object", "additionalProperties": false, "properties": { "kind": { "enum": ["people", "things"] }, "width": { "type": "number", "exclusiveMinimum": 0 } } },
         "vertices": { "type": "array", "items": { "$ref": "#/$defs/idVertex" } }
       }
     },

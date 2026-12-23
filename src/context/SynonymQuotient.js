@@ -168,6 +168,25 @@ export const QUOTIENT_TABLE = Object.freeze([
     gloss: { says: '地区を変えてよい人として宣言された actor、または「誰のものでもない」(none) の宣言 — 欄が無ければ未宣言', notSays: '誰が描いたか・誰が所属を主張したか (来歴 — 所有者へ推し量らない)・中の物の持ち主' },
     example: { ja: '組立エリアの持ち主は ann', term: '持ち主' } },
 
+  // What passes along a Route (ADR-197 D11, `domain/traffic.js`). A Route says that
+  // something moves here, not what: people and things are what the line must say.
+  { key: 'traffic', en: 'what passes', ja: '通るもの', cat: 'place',
+    synonyms: ['traffic', 'what passes', '通るもの', '何が通るか'],
+    gloss: { says: 'その経路 (Route) を通るのが人か物かの宣言。欄が無ければ誰も言っていない', notSays: '人が通らないこと (未宣言を「人は通らない」と読まない)・どれだけ通るか' },
+    example: { ja: 'この線を通るものは人だ', term: '通るもの' } },
+  { key: 'people', en: 'people walk here', ja: '人が通る', cat: 'place',
+    synonyms: ['people', 'people walk here', 'walkway', 'aisle', '人が通る', '人の通り道', '通路', '歩行通路', '人の動線'],
+    gloss: { says: '人がここを歩く。線を中心に幅の分だけ、床から上の全部が人の場所', notSays: 'いま人が居るか・人が立って作業する場所 (面)' },
+    example: { ja: 'この線は人が通る', term: '人が通る' } },
+  { key: 'things', en: 'things pass here', ja: '物が通る', cat: 'place',
+    synonyms: ['things', 'things pass here', '物が通る', '物の通り道', '物の動線'],
+    gloss: { says: '物だけが通る経路 (コンベヤの線、搬送車の線)', notSays: 'その物の種類・コンベヤの箱そのもの (箱は当たる物として別に見る)' },
+    example: { ja: 'コンベヤの線は物が通る', term: '物が通る' } },
+  { key: 'width', en: 'route width', ja: '通路の幅', cat: 'place',
+    synonyms: ['route width', 'aisle width', '通路の幅', '経路の幅', '通路幅'],
+    gloss: { says: '経路の幅 (mm)。線を中心に左右へ半分ずつ', notSays: '人との離隔 (それは検査が問う距離)' },
+    example: { ja: '通路の幅は 800 mm', term: '通路の幅' } },
+
   // ── Material flow (ADR-178 S2 — what a robot moves, from where to where) ────────────
   // A TRANSFER is one directed edge of the material flow: the robot picks at
   // its `from` end and puts at its `to` end. "pick" / "place" are NOT keys

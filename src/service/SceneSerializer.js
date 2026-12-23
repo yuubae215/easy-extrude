@@ -208,6 +208,7 @@ export function serializeScene(scene) {
         name:        obj.name,
         description: obj.description ?? '',
         placeType:   obj.placeType ?? null,
+        ...(obj.traffic ? { traffic: { ...obj.traffic } } : {}),
         vertices: obj.vertices.map(v => ({
           id: v.id,
           x:  v.position.x,

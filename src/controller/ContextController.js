@@ -67,7 +67,7 @@ import {
 import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
-  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
+  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
   adoptSceneEntities, addCheck, setCheckValue, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
@@ -78,6 +78,9 @@ import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
 import { Solid }            from '../domain/Solid.js'
 import { CoordinateFrame }  from '../domain/CoordinateFrame.js'
 import { AnnotatedPoint }   from '../domain/AnnotatedPoint.js'
+import { AnnotatedLine }    from '../domain/AnnotatedLine.js'
+import { withTrafficField } from '../domain/traffic.js'
+import { createSetRouteTrafficCommand } from '../command/SetRouteTrafficCommand.js'
 
 /**
  * シーン実体 → Layout DSL の種名 (ADR-129 D1)。
@@ -92,6 +95,7 @@ function poseKindOf(obj) {
   if (obj instanceof Solid)           return POSE_ENTITY_KIND.SOLID
   if (obj instanceof CoordinateFrame) return POSE_ENTITY_KIND.COORDINATE_FRAME
   if (obj instanceof AnnotatedPoint)  return POSE_ENTITY_KIND.ANNOTATED_POINT
+  if (obj instanceof AnnotatedLine)   return POSE_ENTITY_KIND.ANNOTATED_LINE
   return null
 }
 import { getTemplateMeta, exampleFiles } from '../context/TemplateCatalog.js'
@@ -296,6 +300,7 @@ export class ContextController {
     registerCallback('onCoachRegionsRect',       ()           => this.regionsScreenRect())
     registerCallback('onImportCtxJson',          ()           => this.importContextFile())
     // ── ADR-197 S1b: checks offered from the selected part ────────────────────
+    registerCallback('onSetRouteTraffic',        (id, field, value) => this.setRouteTraffic(id, field, value))
     registerCallback('onTakeInScreenBodies',     () => this.takeInScreenBodies())
     registerCallback('onAddSensingCheck',        (kind, deviceId, partId) => this.addSensingCheck(kind, deviceId, partId))
     registerCallback('onSetCheckValue',          (ref, key, value) => this.setCheckValue(ref, key, value))
@@ -960,6 +965,41 @@ export class ContextController {
     const beforeDoc = this._ctxService.getDoc()
     if (!beforeDoc) return
     return this._runDocEdit(beforeDoc, removeDocEntry(beforeDoc, 'check', ref), 'Remove check', 'Could not remove the check')
+  }
+
+  /**
+   * Say one thing about what passes along a Route (ADR-197 D11): on the document when it
+   * knows the line, else on the screen — one undo either way.
+   * @param {string} lineId
+   * @param {'kind'|'width'} field
+   * @param {string|number|null} value
+   */
+  setRouteTraffic(lineId, field, value) {
+    const line = this._ctrl._scene.getObject(lineId)
+    if (!(line instanceof AnnotatedLine)) return
+    const before = line.traffic ?? null
+    const after = withTrafficField(before, field, value)
+    if (this._declareLine(lineId, { traffic: after }, 'Set what passes')) return
+    const service = this._ctrl._service
+    if (service.setRouteTraffic(lineId, after)) this._ctrl._commandStack.push(createSetRouteTrafficCommand(lineId, before, after, service))
+  }
+
+  /**
+   * Give a line the document knows its place type there, so that it is still a Route when
+   * the scene is made again. `null` = the document does not know it: the caller writes the
+   * screen and owns the undo (the ADR-129 split).
+   * @returns {Promise|null}
+   */
+  declareLinePlaceType(lineId, placeType) {
+    return this._declareLine(lineId, { placeType }, 'Set place type')
+  }
+
+  _declareLine(lineId, fields, label) {
+    const ref = this._ctxService.loaded && this._ctrl._scene.getObject(lineId) instanceof AnnotatedLine
+      ? this._ctxService.refForSceneId(lineId) : null
+    if (!ref) return null
+    const beforeDoc = this._ctxService.getDoc()
+    return this._runDocEdit(beforeDoc, setLineFields(beforeDoc, ref, fields), label, 'Could not save the line')
   }
 
   /**

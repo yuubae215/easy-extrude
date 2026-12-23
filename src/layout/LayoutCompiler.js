@@ -265,6 +265,7 @@ function generateObjects(entities, refMap, positions) {
           name:        entity.name,
           description: entity.description ?? '',
           placeType:   entity.placeType ?? null,
+          ...(entity.traffic != null ? { traffic: { ...entity.traffic } } : {}),
           vertices:    (entity.vertices ?? []).map((v, i) => ({
             id: `vtx_${id}_${i}`,
             x:  v.x ?? 0,

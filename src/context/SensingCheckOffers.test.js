@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sensingCheckFor, sensingCheckRows, armCheckLines, armCheckPose, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
+import { sensingCheckFor, sensingCheckRows, armCheckLines, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
 import { SENSING_PREDICATE_KINDS } from './SensingPreconditions.js'
 import { ARM_PREDICATE_KINDS, isNamedArmPredicate } from './ArmPreconditions.js'
 import {
@@ -173,4 +173,16 @@ test('a robot brings the ends of its transfers, and names the ones the document 
   })
   assert.deepEqual(held.entities.map(e => e.name).sort(), ['base', 'part', 'tool'])
   assert.equal(held.entities.find(e => e.name === 'base').transfers[0].to, 'pallet-1')
+})
+
+test('what the answer says about people: none declared, near, out of reach, not said', () => {
+  const lines = (routes, within, unsaid = []) => peopleLines({ people: { routes, within }, unsaid }).join('\n')
+  assert.match(lines([], []), /^people are not looked at/)
+  assert.match(lines(['a', 'b'], ['a']), /looked at where people walk: “a”\nno pose of the arm reaches “b”/)
+  assert.match(lines(['a'], []), /not a safety assessment/)
+  assert.match(lines([], [], ['r']), /not said whether people walk on “r”/)
+  assert.deepEqual(peopleLines({}), [], 'an answer that never asked it says nothing')
+  const p = armCheckPose({ status: 'fail', predicate: { robot: 'rb', target: 'part' }, detail: { directions: 100, people: { routes: ['aisle'], within: ['aisle'] },
+    stopped: [{ phase: 'atPart', by: 'aisle', part: 'wrist_1_link', directions: 4, joints: [1] }] } })
+  assert.equal(p.words, 'where the wrist 1 link comes into “aisle”, where people walk, at the part')
 })

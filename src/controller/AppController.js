@@ -48,6 +48,7 @@ import { createFrameRotateCommand }   from '../command/FrameRotateCommand.js'  /
 import { downloadSceneJson }          from '../service/SceneExporter.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
+import { routeOnScreen }   from '../domain/traffic.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
 import { getPlaceTypeEntry } from '../domain/PlaceTypeRegistry.js'
@@ -407,6 +408,11 @@ export class AppController {
     this._service.on('flowNodeChanged', () => {
       this._updateNPanel()
     })
+    this._service.on('routeTrafficChanged', (id, traffic) => {
+      this._scene.getObject(id)?.meshView.setTraffic(traffic)
+      this._ctxCtrl?.noteSceneBodiesChanged()
+      this._updateNPanel()
+    })
     this._service.on('tcpHandChanged', () => {
       this._graspCtrl?.refreshRobots()
       this._updateNPanel()
@@ -451,6 +457,7 @@ export class AppController {
       // Update view color when place type changes
       const obj = this._scene.getObject(id)
       if (obj?.meshView?.setPlaceType) obj.meshView.setPlaceType(placeType, obj.name)
+      this._ctxCtrl?.noteSceneBodiesChanged()   // a Route may be where people walk (ADR-197 D11)
       // Refresh N panel if this is the active object
       if (id === this._scene.activeId) this._updateNPanel()
     })
@@ -591,7 +598,8 @@ export class AppController {
     this._ctxService = new ContextService(this._service, {
       armOf: judgedArmOf,
       bodyOf: obj => (obj instanceof Solid ? { name: obj.name, writable: true }
-        : obj instanceof ImportedMesh ? { name: obj.name, writable: false, corners: obj.corners.map(({ x, y, z }) => ({ x, y, z })) } : null),
+        : obj instanceof ImportedMesh ? { name: obj.name, writable: false, corners: obj.corners.map(({ x, y, z }) => ({ x, y, z })) }
+        : obj instanceof AnnotatedLine ? routeOnScreen(obj) : null),
     })
     this._ctxService.on('contextLoaded', ({ compiled }) => this._onContextLoaded(compiled))
     // The grasp roster is a projection of the document's declarations (ADR-129),
@@ -966,6 +974,7 @@ export class AppController {
       // Becoming a zone makes what the region contains belong to it (ADR-170 D5).
       const refused = this._service.placeTypeRefusal(obj.id, placeType)
       if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel(); return }
+      if (this._ctxCtrl?.declareLinePlaceType(obj.id, placeType)) return
       this._service.setPlaceType(obj.id, placeType)        // apply first (post-hoc push pattern)
       const cmd = createSetPlaceTypeCommand(obj.id, oldType, placeType ?? null, this._service)
       this._commandStack.push(cmd)

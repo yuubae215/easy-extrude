@@ -14,7 +14,7 @@
  * `data-declaration="…"` in the components and fails when one sits outside the
  * home this table names, or when a declaration here has no editor at all.
  *
- * ## The rows are the population (ADR-164 D1's six + ADR-181 S1's material flow)
+ * ## The rows are the population (ADR-164 D1's six + ADR-181 S1's material flow + ADR-197 D11's Route)
  *
  * A declaration not in this table is not to be built (ADR-164 D1). Adding one is
  * adding a row — a decision about its owner — before adding a field.
@@ -39,6 +39,8 @@ export const DECLARATION_DOMAIN = Object.freeze({
   USER:   'user',
   /** the object as a node of the material flow (ADR-181 S1) */
   MATERIAL_FLOW: 'materialFlow',
+  /** what passes along a Route (ADR-197 D11) */
+  ROUTE: 'route',
 })
 
 /**
@@ -56,6 +58,8 @@ export const DECLARATION_HOME = Object.freeze({
   RELATION_PANEL: 'relation-panel',
   /** the N panel body for a selected vision camera frame (ADR-164 D3) */
   CAMERA_PANEL: 'camera-panel',
+  /** the N panel body for a selected Route (ADR-197 D11) */
+  ROUTE_PANEL: 'route-panel',
   /** the grasp-search panel — a CHECK beside its subject (ADR-110), and the
    *  interim home of the rows whose owner is not on screen yet */
   GRASP_PANEL: 'grasp-panel',
@@ -124,6 +128,13 @@ export const DECLARATION_OWNERS = Object.freeze([
     owner: 'the object as a node of the material flow (Solid)',
     declarations: Object.freeze(['flowNode']),
     home: DECLARATION_HOME.SOLID_PANEL,
+    movesWith: null,
+  }),
+  Object.freeze({
+    domain: DECLARATION_DOMAIN.ROUTE,
+    owner: 'the Route (AnnotatedLine)',
+    declarations: Object.freeze(['traffic']),
+    home: DECLARATION_HOME.ROUTE_PANEL,
     movesWith: null,
   }),
   Object.freeze({

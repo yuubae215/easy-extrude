@@ -9,6 +9,7 @@
  *   - `CoordinateFrame` — 親を持つなら**親からの局所オフセット** (`translation`)、
  *     親が無いならそれがそのまま世界姿勢 (`LayoutCompiler` の CF 分岐)
  *   - `AnnotatedPoint` — 世界座標の点
+ *   - `AnnotatedLine` — `position` を持たず、世界座標の頂点の並び (`vertices`)
  *
  * 呼び出し側で `obj._position ?? obj.translation` と書くと、この違いが *偶然*
  * 吸収される。偶然は次の種が来た日に破れ、しかも**破れたことが値として妥当に見える**
@@ -35,6 +36,7 @@ export const POSE_ENTITY_KIND = Object.freeze({
   SOLID:            'Solid',
   COORDINATE_FRAME: 'CoordinateFrame',
   ANNOTATED_POINT:  'AnnotatedPoint',
+  ANNOTATED_LINE:   'AnnotatedLine',
 })
 
 /**
@@ -55,6 +57,10 @@ const DECLARED_POSE_BY_KIND = Object.freeze({
     why:  '世界座標の点。向きを持たないので rotation は述べられない',
     read: (obj) => sparse(obj?.position ?? obj?._position, null),
   }),
+  [POSE_ENTITY_KIND.ANNOTATED_LINE]: Object.freeze({
+    why:  '頂点が世界座標そのもの。書かないと、動かした線を検査が元の場所で読む (ADR-197 D11)',
+    read: (obj) => ({ vertices: obj.corners.map(c => ({ x: c.x, y: c.y, z: c.z })) }),
+  }),
 })
 
 /** 宣言表が覆っている種 (検査が母集団として引く)。 */
@@ -66,7 +72,8 @@ export const DECLARED_POSE_KINDS = Object.freeze(Object.keys(DECLARED_POSE_BY_KI
  * @param {string} kind `POSE_ENTITY_KIND` の値
  * @param {object} obj  シーン実体
  * @returns {{position?: {x:number,y:number,z:number},
- *            rotation?: {x:number,y:number,z:number,w:number}}}
+ *            rotation?: {x:number,y:number,z:number,w:number},
+ *            vertices?: Array<{x:number,y:number,z:number}>}}
  * @throws {Error} 未宣言の種
  */
 export function declaredPoseOf(kind, obj) {

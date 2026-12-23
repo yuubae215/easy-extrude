@@ -64,7 +64,8 @@ export function sphereDirections(n) {
  * @property {number} toolLength                            m, straight along the flange +Z
  * @property {object[]} tool                                `armBody.toolBody(...)`
  * @property {{center: object, rotation: object, size: object, box: object}} target  mm
- * @property {Array<{ref: string, box: object}>|null} obstacles  null = ask the reach only
+ * @property {Array<{ref: string, box: object, clearance?: number}>|null} obstacles  null = ask the
+ *   reach only; `clearance` = this thing's own, instead of the one below
  * @property {number[]|null} [only]  ask these directions alone (as in `okAt`): adding a
  *   thing can only take directions away, so the ones that failed need no second try
  * @property {number} clearance                             mm
@@ -229,7 +230,7 @@ function continueFrom(q, solutions, limits) {
 function firstHit(o, avoidsPart, mayTouchPart) {
   for (const obs of o.obstacles) {
     for (const list of [avoidsPart, mayTouchPart]) for (const p of list) {
-      if (touches(p, obs.box, o.clearance)) return { by: obs.ref, part: p.part }
+      if (touches(p, obs.box, obs.clearance ?? o.clearance)) return { by: obs.ref, part: p.part }
     }
   }
   for (const p of avoidsPart) if (touches(p, o.target.box)) return { by: o.target.ref, part: p.part }

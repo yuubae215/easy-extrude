@@ -148,6 +148,10 @@
         },
         "y": {
           "type": "number"
+        },
+        "z": {
+          "description": "height of the floor the line or region lies on; absent = 0",
+          "type": "number"
         }
       }
     },
@@ -576,6 +580,7 @@
             "$ref": "#/$defs/vec2"
           }
         },
+        "traffic": { "description": "ADR-197 D11: what passes along this Route, and how wide it is (mm, centred on the line). `kind` people = the arm's `collision_free` check keeps out of the strip at any height. Absent = nobody said, never read as no people. Only on an AnnotatedLine.", "type": "object", "additionalProperties": false, "properties": { "kind": { "enum": ["people", "things"] }, "width": { "type": "number", "exclusiveMinimum": 0 } } },
         "flowNode": {
           "description": "ADR-181 S1: this Solid as a NODE of the material flow — the object a robot's transfer picks from or puts to (pallet, conveyor, container …). Absent = not declared a node (it can still be a transfer's end). `{}` = a node whose kind, arrangement and moving are all UNDECLARED. Only on a Solid.",
           "type": "object",

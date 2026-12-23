@@ -37,6 +37,7 @@ const HOME_FILE = Object.freeze({
   [DECLARATION_HOME.ROBOT_PANEL]: 'src/components/NPanel/declarations/ArmDeclarations.jsx',
   [DECLARATION_HOME.RELATION_PANEL]: 'src/components/NPanel/declarations/GraspDeclarations.jsx',
   [DECLARATION_HOME.CAMERA_PANEL]: 'src/components/NPanel/declarations/CameraDeclarations.jsx',
+  [DECLARATION_HOME.ROUTE_PANEL]: 'src/components/NPanel/declarations/RouteDeclarations.jsx',
   [DECLARATION_HOME.GRASP_PANEL]: 'src/components/Grasp/GraspSearchPanel.jsx',
 })
 

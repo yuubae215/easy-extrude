@@ -42,6 +42,8 @@ export class AnnotatedLine {
      * @see ADR-029, PlaceTypeRegistry
      */
     this.placeType   = null
+    /** @type {{kind?: string, width?: number}|null} what passes along a Route (`domain/traffic.js`) */
+    this.traffic     = null
     /** @type {Vertex[]} */
     this.vertices    = vertices
     /** @type {Edge[]} */

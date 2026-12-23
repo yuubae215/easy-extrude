@@ -13,6 +13,9 @@
  *            carries that view) and stands up into view as the camera drops —
  *            `MapVisualMath.floorLightGains`.
  *
+ *  - a Route people walk on: the strip of floor it covers, as wide as declared — the
+ *            same rectangles the arm's check keeps out of (ADR-197 D11)
+ *
  * Selection (ADR-166 M3b) is the light rising on the `land` curve — the line
  * thickens, the beads / the wall brighten and grow — plus the label's
  * highlight; the white BoxHelper is retired. A soft delete keeps the meshes
@@ -45,6 +48,7 @@ import { Line2 }         from 'three/addons/lines/Line2.js'
 import { LineGeometry }  from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial }  from 'three/addons/lines/LineMaterial.js'
 import { getPlaceTypeEntry } from '../domain/PlaceTypeRegistry.js'
+import { routeTrafficOf, floorStrips, ROUTE_USE } from '../domain/traffic.js'
 import { prefersReducedMotion, onReducedMotionChange } from '../theme/motion.js'
 import { EntityLabel } from './EntityLabel.js'
 import { idleClock } from './MotionMath.js'
@@ -64,6 +68,7 @@ const PARTICLE_RADIUS    = 0.12       // world-unit radius; visible at default f
 const WALL_HEIGHT_FRAC   = 0.04       // Boundary light-wall height as a fraction of the
                                       // polyline length — scale-invariant by construction (#27)
 const WALL_PEAK          = 0.8        // light-wall opacity at full gain
+const STRIP_OPACITY      = 0.22       // the floor strip people walk on
 const VIOLATION_COLOR    = 0xEF4444
 const PENDING_OPACITY    = 0.90       // while awaiting confirm (pending state)
 const CONFIRMED_OPACITY  = 1.00       // after entity is committed
@@ -163,6 +168,16 @@ export class AnnotatedLineView {
     this._wall = null
     /** @type {Float32Array} arc-length fraction of each floor/top vertex pair */
     this._wallArcs = new Float32Array(0)
+
+    // ── The floor strip people walk on (static) ────────────────────────────
+    this._stripMat = new THREE.MeshBasicMaterial({
+      color: this._colorForType(placeType), transparent: true, opacity: STRIP_OPACITY,
+      depthWrite: false, side: THREE.DoubleSide,
+    })
+    /** @type {THREE.Mesh|null} */
+    this._strip = null
+    /** @type {{kind?: string, width?: number}|null} */
+    this._traffic = null
     /**
      * Pre-computed segment data for the current polyline.
      * @type {Array<{ a: THREE.Vector3, b: THREE.Vector3, len: number }>}
@@ -234,6 +249,7 @@ export class AnnotatedLineView {
   _rebuildParticles(points) {
     this._disposeBeads()
     this._disposeWall()
+    this._rebuildStrip(points)
     this._segments = []
     this._totalLen = 0
 
@@ -359,6 +375,36 @@ export class AnnotatedLineView {
     this._wallArcs = new Float32Array(0)
   }
 
+  /** What passes along the line changed: the strip people walk on follows it. */
+  setTraffic(traffic) {
+    this._traffic = traffic
+    this._rebuildStrip(this._points)
+  }
+
+  /** The strip, where the line is a Route people walk on and its width is known. */
+  _rebuildStrip(points) {
+    if (this._strip) {
+      this._scene.remove(this._strip)
+      this._strip.geometry.dispose()
+      this._strip = null
+    }
+    const route = routeTrafficOf({ placeType: this._placeType, traffic: this._traffic })
+    if (route?.use !== ROUTE_USE.PEOPLE || route.width === null || !points?.length) return
+    const z = points[0].z
+    const at = (s, u, v) => [s.x + s.along.x * u - s.along.y * v, s.y + s.along.y * u + s.along.x * v, z]
+    const corners = floorStrips(points, route.width).flatMap(s => {
+      const [a, b, c, d] = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => at(s, i * s.halfLength, j * s.halfWidth))
+      return [...a, ...b, ...c, ...a, ...c, ...d]
+    })
+    if (corners.length === 0) return
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3))
+    this._strip = new THREE.Mesh(geo, this._stripMat)
+    this._strip.renderOrder = 1
+    this._strip.visible = this._drawn
+    this._scene.add(this._strip)
+  }
+
   /**
    * Returns the arc-length midpoint of the polyline for label placement.
    * @param {THREE.Vector3[]} points
@@ -403,6 +449,7 @@ export class AnnotatedLineView {
     const fact = this._colorForType(this._placeType)
     this._lineMat.color.setHex(fact)
     this._dotMat.color.setHex(fact)
+    this._stripMat.color.setHex(fact)
     this._wallMat.color.setHex(lightTint(fact))
     this._partMat.color.setHex(lightTint(this._tactViolated ? VIOLATION_COLOR : fact))
   }
@@ -447,6 +494,7 @@ export class AnnotatedLineView {
     // Selection thickens the line on the land curve (was an instant 3 → 4 px).
     this._lineMat.linewidth = UNSELECTED_WIDTH + (SELECTED_WIDTH - UNSELECTED_WIDTH) * sel
     for (const d of this._dots) d.scale.setScalar(entry.scale)
+    this._stripMat.opacity = STRIP_OPACITY * entry.opacity
 
     if (this._placeType === 'Route') {
       // One shared material: the beads' brightness is the role's gain, capped
@@ -579,6 +627,7 @@ export class AnnotatedLineView {
     for (const d of this._dots) d.visible = drawn
     if (this._beads) this._beads.visible = drawn
     if (this._wall) this._wall.visible = drawn
+    if (this._strip) this._strip.visible = drawn
   }
 
   /**
@@ -630,6 +679,9 @@ export class AnnotatedLineView {
     for (const d of this._dots) scene.remove(d)
     this._disposeBeads()
     this._disposeWall()
+    this._traffic = null
+    this._rebuildStrip([])
+    this._stripMat.dispose()
     this._lineGeo.dispose()
     this._lineMat.dispose()
     this._dotGeo.dispose()
