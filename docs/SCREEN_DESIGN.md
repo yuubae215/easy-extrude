@@ -118,8 +118,8 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - **A row's mark tells its kind without colour** (`OutlinerRowMath.ROW_MARKS`, Issue #495): box = cube,
   sketch = pencil, coordinate frame = three axes, robot = an arm, each place type its own (`PLACE_MARKS`), imported shape = triangulated mesh, zone = dashed plate; no two kinds share a mark and
   each has a title.
-- **Rows open and close with a triangle** (`foldRows`, Issue #495). An object starts closed, because inside is
-  its `Origin`, which every object has; a robot and a frame start open. A row that holds nothing has no
+- **Rows open and close with a triangle** (`foldRows`, Issue #495). Every row starts closed: inside an
+  object is mostly its `Origin`, which every object has. A row that holds nothing has no
   triangle. A closed row wears the chain when something inside it is linked. A selection made elsewhere, or a
   reparent, opens the way to its row; while a link target is picked every row is shown. Session only, not saved.
 - **Nothing in a row takes a press while it cannot be seen** (Issue #495): ✕ is pressable only on hover /

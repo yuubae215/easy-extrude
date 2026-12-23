@@ -174,8 +174,8 @@ export const useUIStore = create((set, get) => ({
   outlinerItems: [],
   outlinerActiveId: null,
   outlinerDrawerOpen: false,
-  // Which rows the user opened or closed, by row key; a row not in it has its kind's
-  // default (`foldRows`). Written by the triangle, and by a selection / reparent that
+  // Which rows the user opened or closed, by row key; a row not in it is
+  // closed (`foldRows`). Written by the triangle, and by a selection / reparent that
   // would otherwise land on a row out of sight. Session only, never saved.
   outlinerOpenRows: {},
   // A link target is being picked: every row is a candidate, so none is folded.

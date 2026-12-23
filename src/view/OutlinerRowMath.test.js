@@ -149,19 +149,21 @@ const treeOf = () => {
 }
 const seen = rows => rows.map(r => r.key)
 
-test('objects start closed, robots and frames open; a row that holds nothing has no triangle', () => {
+test('every row starts closed; a row that holds nothing has no triangle', () => {
   const rows = foldRows(treeOf(), {})
   assert.deepEqual(rows.map(r => [r.key, r.open]), [
-    ['zone', null], ['bench', false], ['box', false], ['robot:base', true], ['base', true], ['tcp', null],
+    ['zone', null], ['bench', false], ['box', false], ['robot:base', false],
   ])
   // A link inside a closed row is told by that row, and only by it.
   assert.deepEqual(rows.filter(r => r.linkedInside).map(r => r.key), ['bench'])
-  assert.ok(foldRows(treeOf(), { bench: true }).every(r => !r.linkedInside))
+  // Opened one level, the row still closed is the one that tells it.
+  assert.deepEqual(foldRows(treeOf(), { bench: true }).filter(r => r.linkedInside).map(r => r.key), ['o1'])
+  assert.ok(foldRows(treeOf(), { bench: true, o1: true }).every(r => !r.linkedInside))
   assert.deepEqual(foldRows([], {}), [])
 })
 
-test('the user can close what starts open; picking a link target shows every row', () => {
-  assert.deepEqual(seen(foldRows(treeOf(), { 'robot:base': false })), ['zone', 'bench', 'box', 'robot:base'])
+test('an opened row shows one level; picking a link target shows every row', () => {
+  assert.deepEqual(seen(foldRows(treeOf(), { 'robot:base': true })), ['zone', 'bench', 'box', 'robot:base', 'base'])
   assert.equal(foldRows(treeOf(), { 'robot:base': false }, true).length, treeOf().length)
 })
 

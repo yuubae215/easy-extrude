@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test'
+import { expandAll } from './outlinerRows.js'
 
 /**
  * The left panel's rows (Issue #495): a deletion says what it removed and offers
  * the way back, the Undo never takes back something else, and the marks tell the
- * kinds apart. Objects start closed; a triangle, a selection or a link pick opens them.
+ * kinds apart. Rows start closed; a triangle, a selection or a link pick opens them.
  */
 async function boot(page) {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
@@ -24,11 +25,6 @@ const call = (page, cb, name, ...args) => page.evaluate(async ([cb, name, args])
 const addBox = async (page) => {
   await page.keyboard.press('Shift+A')
   await page.getByText('Box', { exact: true }).click()
-}
-const expandAll = async (page) => {
-  const closed = page.getByRole('button', { name: 'Expand', exact: true })
-  for (let n = await closed.count(); n > 0; n--) await closed.first().click()
-  await expect(closed).toHaveCount(0)
 }
 const undoButton = (page) => page.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' })
 
@@ -166,6 +162,8 @@ test('a robot is one row above its frames: hiding and deleting it act on the who
   await expect(mark).toHaveCount(1)
   const row = mark.locator('..')
   await expect(row.locator('[data-row-name]')).toHaveText('UR5e')
+  await expect(page.locator('[data-row-name]').filter({ hasText: /^(robot_base|tcp)$/ })).toHaveCount(0)
+  await expandAll(page)
   const order = await page.locator('[data-row-name]').allTextContents()
   expect(order.slice(order.indexOf('UR5e'))).toEqual(['UR5e', 'robot_base', 'tcp'])
 
@@ -186,7 +184,7 @@ test('a robot is one row above its frames: hiding and deleting it act on the who
   await expect(mark).toHaveCount(1)
 })
 
-test('an object starts closed; its triangle, a selection elsewhere and a link pick open it', async ({ page }) => {
+test('a row starts closed; its triangle, a selection elsewhere and a link pick open it', async ({ page }) => {
   await boot(page)
   await addBox(page)
   const names = page.locator('[data-row-name]')

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { expandAll } from './outlinerRows.js'
 
 /**
  * Smoke E2E — ADR-064 Phase 4.
@@ -11,7 +12,8 @@ import { test, expect } from '@playwright/test'
  * rather than internal ids.
  */
 
-const deleteButtons = (page) => page.locator('[aria-label="Delete"]')
+/** How many objects the scene holds. Not a count of rows: those open and close (#495). */
+const objectCount = (page) => page.evaluate(() => window.__easyExtrude.visibilityState().length)
 
 /**
  * Add one robot through the user's own entry (Shift+A ▸ Robot ▸ UR5e — ADR-179 S3).
@@ -86,6 +88,7 @@ async function addRobot(page) {
   await page.locator('#canvas-container canvas').click()
   await page.keyboard.press('Shift+A')
   await page.locator('[data-robot-model="ur5e"]').click()   // Add ▸ Robot ▸ UR5e (ADR-179 S3)
+  await expandAll(page)   // its frames' rows
 }
 
 async function boot(page) {
@@ -147,17 +150,17 @@ test('boots the 3D scene and the React overlay without a page error', async ({ p
 test('box add then undo round-trips through the command stack', async ({ page }) => {
   await boot(page)
 
-  const before = await deleteButtons(page).count()
+  const before = await objectCount(page)
 
   // The Outliner footer "+ Add" adds a Box directly (_addObject defaults to
   // 'box'); the Shift+A menu is the alternative path.
   await page.getByRole('button', { name: /\+ Add/ }).click()
 
-  await expect.poll(() => deleteButtons(page).count()).toBeGreaterThan(before)
+  await expect.poll(() => objectCount(page)).toBeGreaterThan(before)
 
   // Undo (Ctrl+Z) removes the just-added entity/entities.
   await page.keyboard.press('Control+z')
-  await expect.poll(() => deleteButtons(page).count()).toBe(before)
+  await expect.poll(() => objectCount(page)).toBe(before)
 })
 
 test('F frames the selection via the camera flight without a page error', async ({ page }) => {
@@ -265,7 +268,7 @@ test('正射のまま Edit Mode に入れる — 旧 Map モードでは表現�
 
 test('place tool: Anchor は + Add から置け、undo で消える (ADR-103 / ADR-073)', async ({ page }) => {
   const errors = await boot(page)
-  const before = await deleteButtons(page).count()
+  const before = await objectCount(page)
   await page.locator('#canvas-container canvas').click()
   await page.waitForTimeout(700)
 
@@ -281,7 +284,7 @@ test('place tool: Anchor は + Add から置け、undo で消える (ADR-103 / A
 
   // ADR-073: クリックで即生成 — 命名フォームも Confirm も無い。
   await page.locator('#canvas-container canvas').click({ position: { x: 480, y: 320 } })
-  await expect.poll(() => deleteButtons(page).count()).toBeGreaterThan(before)
+  await expect.poll(() => objectCount(page)).toBeGreaterThan(before)
 
   // ESC はツールを解除するだけ (抜けるモードが無い)。
   await page.keyboard.press('Escape')
@@ -298,7 +301,7 @@ test('place tool: Anchor は + Add から置け、undo で消える (ADR-103 / A
 
   // 配置は CommandStack に載っている: undo で消える。
   await page.keyboard.press('Control+z')
-  await expect.poll(() => deleteButtons(page).count()).toBe(before)
+  await expect.poll(() => objectCount(page)).toBe(before)
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })
@@ -387,10 +390,10 @@ test('sketch add auto-enters draw mode, drag draws the rect, Enter extrudes', as
   await expect(page.getByText(/1 Vertex\s+2 Edge\s+3 Face/)).toBeVisible()
 
   // Undo chain: extrude → add; the scene returns to its boot state.
-  const before = await deleteButtons(page).count()
+  const before = await objectCount(page)
   await page.keyboard.press('Control+z')
   await page.keyboard.press('Control+z')
-  await expect.poll(() => deleteButtons(page).count()).toBeLessThan(before)
+  await expect.poll(() => objectCount(page)).toBeLessThan(before)
 })
 
 test('grab + stack mode engages the snap and its flash wiring stays live', async ({ page }) => {
@@ -405,7 +408,7 @@ test('grab + stack mode engages the snap and its flash wiring stays live', async
 
   // Add a second box (auto-selected) so the initial cube is a stack target.
   await page.getByRole('button', { name: /\+ Add/ }).click()
-  await expect.poll(() => deleteButtons(page).count()).toBeGreaterThan(1)
+  await expect.poll(() => objectCount(page)).toBeGreaterThan(1)
 
   // G grab (stack default ON), then sweep across the initial cube at centre.
   const canvas = await page.locator('#canvas-container canvas').boundingBox()
@@ -709,6 +712,7 @@ test('the row never lies: no CF ships shown, one click reveals, and the selectio
   // "hide" to something already hidden: the input was consumed, nothing moved.
   // Scoped to the Outliner row: once the frame is drawn it also owns a floating
   // 3D label with the same text, so a bare text lookup stops being unique.
+  await expandAll(page)
   const frameRow = outlinerRow(page, frameName)
   await frameRow.click()                    // select it → the CONTEXT draws it …
   await expect.poll(async () => (await state()).find(o => o.name === frameName)?.drawn).toBe(true)
@@ -941,6 +945,7 @@ async function numericGrab(page, axis, distance, { escapeAssist = false } = {}) 
  * 「何も起きなかった」ではなく「見つからない」で落ちる (ADR-099 実装時に踏んだ)。
  */
 async function selectRow(page, name) {
+  await expandAll(page)
   await page.locator('[draggable]').filter({ hasText: name }).first().click()
 }
 
@@ -1108,7 +1113,7 @@ test('同じ不変条件が corners で測る実体にも成り立つ (ADR-101 �
   const errors = await boot(page)
 
   await page.getByRole('button', { name: /\+ Add/ }).click()
-  await expect.poll(() => deleteButtons(page).count()).toBeGreaterThan(1)
+  await expect.poll(() => objectCount(page)).toBeGreaterThan(1)
   // 追加ボタンにフォーカスが残ると Grab のキー入力がボタンへ行く (新しい箱は
   // 追加時点で選択済みなので、選び直す必要はない)。
   await page.evaluate(() => document.activeElement?.blur())

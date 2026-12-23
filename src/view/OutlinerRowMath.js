@@ -233,16 +233,10 @@ export function outlinerRows(items, robots = []) {
 /** The triangle of a row that holds others: it points at them when open. */
 export const TOGGLE_PATH = Object.freeze({ open: 'M3.5 6 8 10.5 12.5 6', closed: 'M6 3.5 10.5 8 6 12.5' })
 
-/** Whether a row that holds others is open: what the user last did, else its kind's
- *  default. An object starts closed — inside is its `Origin`, which every object has
- *  (#495). A robot and a frame start open: their children are what one works with. */
-function rowIsOpen(row, openByKey) {
-  return openByKey[row.key] ?? (row.robot || row.item.type === 'frame')
-}
-
 /**
  * The rows on screen: `outlinerRows` without those inside a closed one.
- * `open` is null for a row that holds nothing. A closed row says so when something
+ * Every row starts closed (#495): inside an object is mostly its `Origin`, which
+ * every object has. `open` is null for a row that holds nothing. A closed row says so when something
  * inside it is linked (`linkedInside`), since the link's own row is out of sight.
  *
  * @param {ReturnType<typeof outlinerRows>} rows
@@ -259,7 +253,7 @@ export function foldRows(rows, openByKey, showAll = false) {
       return
     }
     const holds = rows[i + 1]?.depth > row.depth
-    const open = holds ? showAll || rowIsOpen(row, openByKey) : null
+    const open = holds ? showAll || (openByKey[row.key] ?? false) : null
     const out = { ...row, open, linkedInside: false }
     closed = open === false ? out : null
     shown.push(out)
