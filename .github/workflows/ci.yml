@@ -253,12 +253,52 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # The grasp stub lane (ADR-117). Its scenarios skip in the shards above
+  # because the lane is a build flag, so for a while nothing ran them and two
+  # stood red unseen after ADR-192. Separate from the shards: the flag changes
+  # what the dev server serves to every spec.
+  e2e-grasp-stub:
+    name: e2e (grasp stub)
+    runs-on: ubuntu-24.04   # pinned for the same reason as e2e-shard
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Grasp stub scenarios
+        env:
+          VITE_GRASP_STUB: '1'
+        run: pnpm test:e2e grasp-stub
+
+      - name: Upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-grasp-stub
+          path: playwright-report/
+          retention-days: 7
+
   # One stable check name for branch protection — the matrix rows are
   # `e2e (i/4)`, so a required `e2e` would otherwise wait forever.
   e2e:
-    needs: e2e-shard
+    needs: [e2e-shard, e2e-grasp-stub]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: All shards passed
-        run: test "${{ needs.e2e-shard.result }}" = success
+      - name: All shards and the grasp stub lane passed
+        run: test "${{ needs.e2e-shard.result }}" = success && test "${{ needs.e2e-grasp-stub.result }}" = success

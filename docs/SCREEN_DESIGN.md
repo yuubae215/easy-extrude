@@ -158,7 +158,9 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   relation) keep their body on top and show the two permanent groups, Checks and
   Relations. Shape and Checks start open; a closed header lists what it holds; the
   folded state is remembered (`localStorage.ee_properties_groups`). Table:
-  `src/view/PropertiesGroups.js`.
+  `src/view/PropertiesGroups.js`. A `▸` link from the grasp search to a declaration
+  selects its owner, opens the group the editor is in and scrolls to the editor; a
+  group opened by a link stays open until its header is pressed, and is not remembered.
 - **No dead ends (ADR-192):** a variable in conflict shows `Resolve conflicts ▸`
   (opens the requirements panel on it). With no checks in the file, Checks says
   how to add the kinds below, and that others are written into the saved file

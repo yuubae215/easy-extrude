@@ -1308,7 +1308,9 @@ A button that takes the person somewhere (`Resolve conflicts ▸`, a row's `◐ 
 
 **Second case (2026-12-20, ADR-194 — promoted to PHILOSOPHY #34):** `Not clear`'s `Open the requirements panel` called the same `enterNegotiation()`. It opened on Questions, and the requirements panel shows no check at all — the failing check and its reason were only in the checks HUD's drawer. The button is now `Show what did not pass` → `showFailingChecks()`, which asks that drawer to open (`context.checksReveal {tick}`); a blocked check's `Answer it on the Questions tab ▸` calls `openRequirementsTab(FLOOR_TAB.QUESTIONS)`, which lands from closed, from another tab and from region editing. The destination is where the answer is drawn — one place, however many buttons lead there.
 
-**Asked at:** `e2e/dead-ends.spec.js` ("Resolve lands on the variable's Matrix row — from closed, and from another tab"), `e2e/dead-ends-phone.spec.js`, and `e2e/checks-landing.spec.js` ("Not clear" from the HUD and from Properties; a blocked check from closed and from another tab).
+**Third case (2026-12-23):** the grasp search's `▸` to an object's mass only selected the object. Since ADR-192 the mass editor sits in the Declarations group, closed by default, so the press showed nothing. Every `▸` to a declaration now selects its owner and calls `revealDeclaration(declaration)`; `usePropertiesGroups` opens the group named by `groupOfDeclaration` and scrolls to the editor. Folding an editor away means giving its home a row in `GROUP_OF_HOME`. S15 / S16 had been failing on this for days, unseen, because CI never ran the grasp stub lane; the job `e2e (grasp stub)` runs it now.
+
+**Asked at:** `e2e/grasp-stub.spec.js` S21 (each `▸` lands on its editor), `src/view/PropertiesGroups.test.js` (every home has a row), `e2e/dead-ends.spec.js` ("Resolve lands on the variable's Matrix row — from closed, and from another tab"), `e2e/dead-ends-phone.spec.js`, and `e2e/checks-landing.spec.js` ("Not clear" from the HUD and from Properties; a blocked check from closed and from another tab).
 
 ## A File Leaves Through `downloadBlob`, Under a Name the Browser Keeps (#496)
 

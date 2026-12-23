@@ -21,6 +21,8 @@
  * writes the storage.
  */
 
+import { DECLARATION_HOME, ownerOfDeclaration } from './DeclarationOwnership.js'
+
 export const PROPERTIES_GROUP = Object.freeze({
   SHAPE:        'shape',
   CHECKS:       'checks',
@@ -117,4 +119,29 @@ export function groupsFor(bodyType) {
   const groups = GROUPS_BY_BODY[key]
   if (!groups) throw new Error(`PropertiesGroups: undeclared body type "${key}" — add a row to GROUPS_BY_BODY`)
   return groups
+}
+
+/**
+ * Which group folds the editors of each declaration home away, or null when the
+ * home is a body of its own above the groups. Every home has a row.
+ */
+export const GROUP_OF_HOME = Object.freeze({
+  [DECLARATION_HOME.SOLID_PANEL]:    PROPERTIES_GROUP.DECLARATIONS,
+  [DECLARATION_HOME.ROUTE_PANEL]:    PROPERTIES_GROUP.SHAPE,
+  [DECLARATION_HOME.GRASP_PANEL]:    PROPERTIES_GROUP.CHECKS,
+  [DECLARATION_HOME.TCP_PANEL]:      null,
+  [DECLARATION_HOME.ROBOT_PANEL]:    null,
+  [DECLARATION_HOME.RELATION_PANEL]: null,
+  [DECLARATION_HOME.CAMERA_PANEL]:   null,
+})
+
+/**
+ * The group a link to this declaration has to open to land on it (原則 #34).
+ * @param {string} declaration  a key of `DECLARATION_OWNERS` (throws otherwise)
+ * @returns {string|null}
+ */
+export function groupOfDeclaration(declaration) {
+  const { home } = ownerOfDeclaration(declaration)
+  if (!Object.hasOwn(GROUP_OF_HOME, home)) throw new Error(`PropertiesGroups: home "${home}" has no group row`)
+  return GROUP_OF_HOME[home]
 }
