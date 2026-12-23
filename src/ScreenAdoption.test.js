@@ -19,6 +19,8 @@ import { ContextService } from './service/ContextService.js'
 import { compileLayout } from './layout/LayoutCompiler.js'
 import { ON_SCREEN_FACT_REF } from './context/DocBuilder.js'
 import { readFileSync } from 'node:fs'
+import { armFromUrdf } from './context/ArmPreconditions.js'
+import { robotModelById } from './domain/robotModel.js'
 
 /** importFromJson が id を保つ fake (SceneService の clear+preserve 意味論と同じ)。 */
 function fakeScene(initial) {
@@ -64,9 +66,9 @@ function screenOnly() {
   return scene
 }
 
-function setup(initial = screenOnly()) {
+function setup(initial = screenOnly(), reads = {}) {
   const scene = fakeScene(initial)
-  const svc = new ContextService(scene)
+  const svc = new ContextService(scene, reads)
   const stack = []
   const redo = []
   const ctrl = {
@@ -220,4 +222,51 @@ test('Layout の語で言えない物とつながっていれば理由つきで�
   assert.deepEqual([...scene.objects.keys()].sort(), before)
   assert.ok(ctrl._uiView.toasts.some(t => t.opt?.type === 'warn' && /"scan".*ImportedMesh/.test(t.msg)))
   assert.ok(!ctrl._uiView.toasts.some(t => /DEF-060/.test(t.msg)))
+})
+
+// ── ADR-197 D9: 「当たらない」は、画面の物を全部文書に入れてから問う ─────────────
+
+const armOf = id => armFromUrdf(id, readFileSync(new URL(`../${robotModelById(id).urdf}`, import.meta.url), 'utf8'))
+const bodyOf = o => (o.type === 'Solid' ? { name: o.name, writable: true } : o.type === 'ImportedMesh' ? { name: o.name, writable: false } : null)
+
+/** 箱 2 つに、ロボットを 1 台足したシーン。 */
+function screenWithRobot() {
+  const scene = screenOnly()
+  const robot = compileLayout({ version: 'layout/1.1', strategy: 'manual', entities: [
+    { ref: 'rb', type: 'CoordinateFrame', name: 'rb', robotRole: 'base', robotModel: 'ur5e', position: { x: 0, y: 0, z: 0 } },
+    { ref: 'rt', type: 'CoordinateFrame', name: 'rt', robotRole: 'tcp', mountedOn: 'flange', parentRef: 'rb', position: { x: 0, y: 0, z: 150 } },
+  ] })
+  return { ...scene, objects: [...scene.objects, ...robot.objects.map(o => ({ ...o, id: `s_${o.id}`, ...(o.parentId ? { parentId: `s_${o.parentId}` } : {}) }))] }
+}
+
+test('「当たらない」を足すと周りの物も一緒に入り、後から置いた物は「まだ分からない」にする', async () => {
+  const { scene, svc, cc, stack, undo } = setup(screenWithRobot(), { armOf, bodyOf })
+  const base = [...scene.objects.values()].find(o => o.robotRole === 'base').id
+  const answer = () => svc.projectChecks().map(c => [c.status, c.takeIn])
+
+  await cc.addSensingCheck('collision_free', base, 'obj_a_1')
+  assert.equal(stack.length, 1, '1 回の操作で undo 1 つ')
+  assert.deepEqual(answer(), [['pass', false]], JSON.stringify(svc.projectChecks()))
+  assert.deepEqual(svc.projectChecks()[0].detail.obstacles, ['obj_b_1'])
+
+  scene.place([{ id: 'late', type: 'Solid', name: '棚', corners: [], dimensions: { x: 10, y: 10, z: 10 } }])
+  assert.deepEqual(answer(), [['blocked', true]])
+  assert.match(svc.projectChecks()[0].needs[0], /"棚" is only on the screen/)
+  assert.equal(svc.checksSummary().kind, 'failing', '要約も同じ答えを読む')
+  scene.objects.delete('late')
+  assert.deepEqual(answer(), [['pass', false]])
+
+  await undo()
+  assert.equal(svc.loaded, false)
+})
+
+test('「届く」は周りの物を取り込まない — 後から 1 押しで入れられる', async () => {
+  const { scene, svc, cc } = setup(screenWithRobot(), { armOf, bodyOf })
+  const base = [...scene.objects.values()].find(o => o.robotRole === 'base').id
+  await cc.addSensingCheck('robot_reach', base, 'obj_a_1')
+  assert.equal(svc.projectChecks()[0].status, 'pass')
+  assert.deepEqual(svc.bodiesOnlyOnScreen().map(b => b.id), ['obj_b_1'])
+  await cc.takeInScreenBodies()
+  assert.deepEqual(svc.bodiesOnlyOnScreen(), [])
+  assert.ok(entity(svc, 'obj_b_1'))
 })

@@ -4,6 +4,7 @@ import { barMotion } from '../../view/ChromeMath.js'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { COLOR } from '../../theme/tokens.js'
 import { SENSING_PREDICATE_KINDS } from '../../context/SensingPreconditions.js'
+import { armCheckLines } from '../../context/SensingCheckOffers.js'
 import { checkStatusKeys, checkTransitions, unsettledCount, checkMeter } from '../../view/CheckFeedbackMath.js'
 
 /**
@@ -77,6 +78,7 @@ export function ChecksPanel() {
 
 function CheckCard({ check, tick, flash }) {
   const callbacks = useUIStore(s => s.callbacks)
+  const armLines = armCheckLines(check)
   const s = STATUS_STYLE[check.status] ?? STATUS_STYLE.blocked
   // No meter while blocked — the operands were never evaluated (#11).
   const meter = check.status === 'blocked' ? null : checkMeter(check.kind, check.predicate)
@@ -124,21 +126,30 @@ function CheckCard({ check, tick, flash }) {
         {/* ADR-197 D4: a declaration the check needs is set on the camera / hand /
             part itself — not a question, so no Questions-tab button here. Only the
             camera's and the hand's checks are set in Properties; the arm's say in
-            their own line where to go (ADR-197 D8, 原則 #34). */}
+            their own line where to go (ADR-197 D8, 原則 #34), with the press that
+            does it when there is one (D9). */}
         {check.status === 'blocked' && (check.needs?.length ?? 0) > 0 && (
           <div data-check-needs={check.ref} style={{ fontSize: '10px', color: COLOR.cautionTone, marginTop: '3px' }}>
             {check.needs.map((n, i) => <div key={i}>needs: {n}</div>)}
             {SENSING_PREDICATE_KINDS.includes(check.kind) && (
               <div style={{ color: '#999' }}>Select the camera, the hand or the part, and set it in Properties.</div>
             )}
+            {check.takeIn && (
+              <button
+                onClick={() => callbacks.onTakeInScreenBodies?.()}
+                style={{ padding: 0, background: 'transparent', border: 'none', color: COLOR.textPrimary, font: 'inherit', cursor: 'pointer', textDecoration: 'underline dotted' }}
+              >Add what is on the screen to the requirements</button>
+            )}
           </div>
         )}
 
-        {check.status === 'fail' && check.violations.map((v, i) => (
+        {check.status === 'fail' && armLines.length === 0 && check.violations.map((v, i) => (
           <div key={i} style={{ fontFamily: 'monospace', fontSize: '10px', color: '#cc6666', marginTop: '2px' }}>
             {violationLine(v)}
           </div>
         ))}
+
+        {armLines.map((l, i) => <div key={i} style={{ fontSize: '10px', color: COLOR.textSecondary }}>{l}</div>)}
 
         {meter && <MarginMeter meter={meter} status={check.status} />}
       </div>

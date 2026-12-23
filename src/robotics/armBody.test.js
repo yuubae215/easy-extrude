@@ -35,7 +35,8 @@ test('the parts ride the same joints as the forward kinematics the screen uses',
     for (let i = 0; i < 20; i++) {
       const q = Array.from({ length: 6 }, () => r(-3, 3))
       const flange = forwardKinematics(parseUrdfChain(text), q)
-      const [rod] = posedParts(arm, tool, HOME, q).tool
+      const roll = r(-3, 3)
+      const [rod] = posedParts(arm, tool, HOME, q.with(5, q[5] - roll)).turning(roll).tool
       // the rod runs from the flange along its +Z
       for (const [k, a] of ['x', 'y', 'z'].entries()) {
         assert.ok(Math.abs(rod.center[k] - rod.axes[2][k] * rod.half[2] - flange.position[a] * 1000) < 1e-6)
@@ -44,7 +45,7 @@ test('the parts ride the same joints as the forward kinematics the screen uses',
   }
 })
 
-test('a cylinder that really enters a box is never missed, and one 3 cm away is never reported', () => {
+test('a cylinder that really enters a box is never missed, and one clearly away is never reported', () => {
   const r = random(42)
   let hits = 0
   let clear = 0
@@ -61,7 +62,12 @@ test('a cylinder that really enters a box is never missed, and one 3 cm away is 
     }
     const said = touches(cyl, box)
     if (nearest === 0) { hits++; assert.ok(said, `case ${i}: inside the box, reported clear`) }
-    if (nearest > 30) { clear++; assert.ok(!said, `case ${i}: ${nearest} mm away, reported touching`) }
+    if (nearest > 12) { clear++; assert.ok(!said, `case ${i}: ${nearest} mm away, reported touching`) }
+    // Turned about its own axis it is the same cylinder.
+    const [x, y, z] = cyl.axes
+    const c = Math.cos(1), n = Math.sin(1)
+    const turned = { ...cyl, axes: [x.map((v, j) => v * c + y[j] * n), y.map((v, j) => v * c - x[j] * n), z] }
+    assert.equal(touches(turned, box), said, `case ${i}: turning a cylinder changed the answer`)
   }
   assert.ok(hits > 500 && clear > 300, `both sides are asked: ${hits} hits, ${clear} clear`)
 })

@@ -7,10 +7,12 @@
  * arm. `core/` judges the same links as lines of zero thickness (ADR-145): the two
  * can disagree, and this one is the stricter.
  *
- * A cylinder is judged by two shapes that both contain it — its capsule and its
- * bounding box — and touches only if BOTH touch. That is tighter than either and
- * never misses a real contact. (It can report one that is not there, by a few mm
- * at a rim.)
+ * A cylinder is judged by two questions, and touches only if BOTH say so: is its
+ * capsule within reach of the box, and is there no direction in which the cylinder
+ * and the box lie apart. Either "no" is a proof, so a real contact is never missed.
+ * The last direction asked is between the nearest points found by going back and
+ * forth, which leaves a false contact only within a fraction of a mm. The width of a
+ * cylinder is its own, not a box's around it, so turning it changes nothing.
  *
  * Units: meters inside the URDF, millimetres for everything posed in the world.
  *
@@ -104,26 +106,44 @@ export function axesOf(q) {
  * @param {LocalPart[]} tool
  * @param {{position: {x:number,y:number,z:number}, rotation: Quat}} base  world pose of the base, mm
  * @param {number[]} q
- * @returns {{arm: WorldPart[], tool: WorldPart[]}}
+ * @returns {{fixed: WorldPart[], turning: (roll: number) => {arm: WorldPart[], tool: WorldPart[]}}}
+ *   `fixed` = what the last joint does not carry; `turning(roll)` = what it does, the
+ *   joint turned `roll` further — so one solution answers for every turn of the hand
  */
 export function posedParts(arm, tool, base, q) {
   let pos = arr(base.position)
   let quat = base.rotation
-  const place = (/** @type {LocalPart} */ p) => {
+  const placeAt = (/** @type {Quat} */ quat) => (/** @type {LocalPart} */ p) => {
     const c = quatRotateVec(quat, v(p.center.map(mToMM)))
     return { part: p.part, round: p.round, half: /** @type {V3} */ (p.half.map(mToMM)),
       center: /** @type {V3} */ ([pos[0] + c.x, pos[1] + c.y, pos[2] + c.z]), axes: axesOf(quatMul(quat, p.rotation)) }
   }
-  const out = []
+  const fixed = []
+  const last = arm.chain.joints.findLastIndex(j => j.type !== 'fixed')
   let k = 0
-  arm.chain.joints.forEach((j, i) => {
+  const step = (/** @type {number} */ i, /** @type {number} */ more) => {
+    const j = arm.chain.joints[i]
     const o = quatRotateVec(quat, v((j.origin?.xyz ?? [0, 0, 0]).map(mToMM)))
     pos = [pos[0] + o.x, pos[1] + o.y, pos[2] + o.z]
     if (j.origin?.rpy) quat = quatMul(quat, quatFromRpy(...j.origin.rpy))
-    if (j.type !== 'fixed') quat = quatMul(quat, quatFromAxisAngle(j.axis, q[k++]))
-    out.push(...arm.links[i].map(place))
-  })
-  return { arm: out, tool: tool.map(place) }
+    if (j.type !== 'fixed') quat = quatMul(quat, quatFromAxisAngle(j.axis, q[k++] + more))
+    return arm.links[i].map(placeAt(quat))
+  }
+  for (let i = 0; i < last; i++) fixed.push(...step(i, 0))
+  const at = { pos, quat, k }
+  return { fixed, turning: (roll) => {
+    ({ pos, quat, k } = at)
+    const links = []
+    for (let i = last; i < arm.chain.joints.length; i++) links.push(...step(i, i === last ? roll : 0))
+    return { arm: links, tool: tool.map(placeAt(quat)) }
+  } }
+}
+
+/** True when turning the last joint changes nothing: every part it carries is a cylinder on its axis (+Z of the flange). */
+export function looksTheSameTurned(arm, tool) {
+  const last = arm.chain.joints.findLastIndex(j => j.type !== 'fixed')
+  const onAxis = (/** @type {LocalPart} */ p) => p.round && Math.hypot(p.center[0], p.center[1]) < 1e-9 && Math.abs(Math.abs(axesOf(p.rotation)[2][2]) - 1) < 1e-9
+  return Math.abs(Math.abs(arm.chain.joints[last].axis[2]) - 1) < 1e-9 && [...arm.links.slice(last).flat(), ...tool].every(onAxis)
 }
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -139,18 +159,60 @@ export function touches(part, box, clearance = 0) {
   return boxesTouch(part, box, clearance) && (!part.round || capsuleTouches(part, box, clearance))
 }
 
-/** Separating axes of two boxes (3 + 3 face normals, 9 edge pairs). */
+/**
+ * Is there NO direction, of those asked, in which the two lie apart? A box is asked by
+ * its face normals and edge pairs; a cylinder by its axis, across it, toward the box, and
+ * between the nearest points.
+ */
 function boxesTouch(a, b, clearance) {
   const d = [b.center[0] - a.center[0], b.center[1] - a.center[1], b.center[2] - a.center[2]]
   const apart = (axis) => {
     const len = Math.sqrt(dot(axis, axis))
     if (len < 1e-9) return false   // parallel edges: the face normals already asked this
     let r = clearance * len
-    for (let i = 0; i < 3; i++) r += a.half[i] * Math.abs(dot(a.axes[i], axis)) + b.half[i] * Math.abs(dot(b.axes[i], axis))
+    for (let i = 0; i < 3; i++) r += b.half[i] * Math.abs(dot(b.axes[i], axis))
+    if (a.round) {
+      const along = dot(a.axes[2], axis)
+      r += a.half[2] * Math.abs(along) + a.half[0] * Math.sqrt(Math.max(0, len * len - along * along))
+    } else for (let i = 0; i < 3; i++) r += a.half[i] * Math.abs(dot(a.axes[i], axis))
     return Math.abs(dot(d, axis)) > r + 1e-9
   }
-  if (b.axes.some(apart) || a.axes.some(apart)) return false
+  if (b.axes.some(apart)) return false
+  if (a.round) {
+    const w = a.axes[2]
+    const along = dot(d, w)
+    return !(apart(w) || apart(d.map((x, i) => x - along * w[i])) || b.axes.some(y => apart(cross(w, y))) || apartAtNearest(a, b, clearance, apart))
+  }
+  if (a.axes.some(apart)) return false
   return !a.axes.some(x => b.axes.some(y => apart(cross(x, y))))
+}
+
+/**
+ * Go back and forth between the nearest point of the box and of the cylinder; the
+ * line between them turns toward the direction that separates the two, if one does.
+ * Only a direction that `apart` proves counts, so stopping early errs to "touches".
+ */
+function apartAtNearest(cyl, box, clearance, apart) {
+  let p = cyl.center
+  for (let k = 0; k < NEAREST_ROUNDS; k++) {
+    const onBox = nearestIn(box, p, l => l.map((x, i) => Math.min(box.half[i], Math.max(-box.half[i], x))))
+    p = nearestIn(cyl, onBox, l => {
+      const h = Math.hypot(l[0], l[1])
+      const s = h > cyl.half[0] ? cyl.half[0] / h : 1
+      return [l[0] * s, l[1] * s, Math.min(cyl.half[2], Math.max(-cyl.half[2], l[2]))]
+    })
+    const gap = p.map((x, i) => x - onBox[i])
+    if (Math.hypot(...gap) <= clearance + 1e-6) return false
+    if (apart(gap)) return true
+  }
+  return false
+}
+const NEAREST_ROUNDS = 40
+
+/** `p` in the body's own axes, moved by `clamp`, back in the world. */
+function nearestIn({ center, axes }, p, clamp) {
+  const l = clamp(axes.map(a => dot(a, p.map((x, i) => x - center[i]))))
+  return [0, 1, 2].map(i => center[i] + axes[0][i] * l[0] + axes[1][i] * l[1] + axes[2][i] * l[2])
 }
 
 /** The cylinder's axis segment against the box; the distance is convex along it. */

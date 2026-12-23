@@ -73,6 +73,21 @@ artifacts
                     - "src/CliCheck.test.js"
                     - "src/context/ArmPreconditions.test.js"
 
+                goal StageTwoB
+                uuid b0279da6-4b3f-4d40-adca-32bfd65a6774
+                summary "S2b で、ファイルもコマンドも使わずに画面だけで届くか・当たらないかを問え、物を動かすと答えが変わり、戻すと元に戻ると分かる"
+                labels stage-2b
+
+                    context CostStageTwoB
+                    uuid 429eafb4-aba1-41e6-b351-efa006c2f8e9
+                    summary "工数: 見積 1 PR / 実績 2026-12-23 の 1 PR。Web Worker を置くつもりだったが、測ると要らなかった。回転をまとめる途中で、円柱の判定が回し方で変わる誤りに気づいて直した"
+
+                    solution EvidenceStageTwoB
+                    uuid 97bf9a16-46e8-4a09-a6b8-0fd2e5c64194
+                    summary "画面で足して 2 回動かし、CLI と同じ答えになる e2e が緑"
+                    artifacts
+                    - "e2e/sensing-checks.spec.js"
+
         goal TheDesignMirrorsGeneralForms
         uuid f7f411bd-ad28-45de-88ac-f9c7e0f4f313
         summary "設計は一般的な形と準同型"
@@ -247,6 +262,26 @@ artifacts
                             - "src/context/ArmPreconditions.test.js"
                             - "src/context/CheckVocabulary.test.js"
 
+                        goal D9Decision
+                        uuid 959c851e-fdb1-4902-a9bb-2987d597b33a
+                        summary "選んだワークの Properties から問い、文書に無い物が画面に在るあいだは当たらないと言わない。計算は同期で、Web Worker を置かない"
+                        labels decision-D9
+
+                            context D9Form
+                            uuid 0dbd9ae9-a939-4d59-9b64-235dc747ab7d
+                            summary "一般形: 閉世界仮定は、世界を全部読んだときだけ否定を言える。読んでいない物が在れば「無い」は「分からない」"
+
+                            justification D9Rejected
+                            uuid 4d763ee8-7789-4d2c-b8b1-a6976b25e993
+                            summary "却下: 答えに「見ていない」と添えるだけ — 合格の字が先に読まれる。最初から止めてボタンを押させる — 毎回の手間が増える (当事者 2026-12-23)。Web Worker — 1/4 の速さでも 300 ms 以内で、測定中という状態と古い答えの扱いが増えるだけ"
+
+                            solution D9Evidence
+                            uuid fa5f33a1-8ace-4a01-8eb8-68257f4b76ed
+                            summary "後から置いた物で blocked になり消えると戻ること、合格でない答えと数を書いた検査は変えないことを単体テストが問う"
+                            artifacts
+                            - "src/ScreenAdoption.test.js"
+                            - "src/context/ArmPreconditions.test.js"
+
                 goal MachineHowItIsComputed
                 uuid 5c7c8171-552d-4bf2-9262-c1be148131c6
                 summary "計算機: どう計算するか"
@@ -287,6 +322,21 @@ artifacts
                             - "src/robotics/armBody.test.js"
                             - "src/context/ArmPreconditions.test.js"
 
+                        goal D9MachineEveryEditMeasuresAll
+                        uuid 74c6e545-af2c-4970-8858-98e37d80cd10
+                        summary "文書を採用するたびに、全部の検査を画面の処理の中で同期に測り直す"
+                        labels decision-D9, not-homomorphic
+
+                            context D9MachineForm
+                            uuid 3cb7e6bf-5d06-4f3b-8881-7d4bb0ed54d3
+                            summary "一般形: 依存の変わった計算だけをやり直す増分計算。崩れ: 関係の無い編集でも測り直すので、時間が検査の数に比例する"
+
+                            solution D9MachineEvidence
+                            uuid eb16a56f-248b-496b-be17-af0fcc657a89
+                            summary "同じ画面で 2 回動かしても、古い答えが残らず元に戻ることを e2e が問う"
+                            artifacts
+                            - "e2e/sensing-checks.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid ec5c5a7e-573b-4714-928d-484465f75ebf
         summary "折り合いが名指しされている"
@@ -323,5 +373,20 @@ artifacts
                     solution TheDirectionsAreSampledIsRecorded
                     uuid 6127d940-4594-4bcd-8e27-70d5b177a291
                     summary "ADR-197 の「正直な限界」が書き、答えは試した数を持つ"
+                    artifacts
+                    - "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"
+
+                goal EveryCheckIsMeasuredOnEveryEdit
+                uuid 0e648a57-73d3-4419-ba07-184e0ef26b22
+                summary "文書を直すたびに全部の検査を同期で測り直すことを受け入れる"
+                labels from-D9, accepted-break
+
+                    assumption EveryCheckIsMeasuredOnEveryEditReopensWhen
+                    uuid 48efc810-3a85-47c6-8736-775a25b79f84
+                    summary "開き直す条件: 物を放してから答えが出るまで 300 ms を超える文書が実測で 1 件出たら、入力の変わらない検査を測り直さないか、Web Worker に移す"
+
+                    solution EveryCheckIsMeasuredOnEveryEditIsRecorded
+                    uuid 86af9d09-633a-45c6-9884-c573c31e3aaa
+                    summary "ADR-197 の「正直な限界」が書く"
                     artifacts
                     - "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"

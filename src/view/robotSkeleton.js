@@ -25,6 +25,7 @@ import ur20UrdfText from '../../public/robot/skeleton_ur20.urdf?raw'
 import ur20PrimitiveVisualUrdfText from '../../public/robot/ur20_primitive_visual.urdf?raw'
 import { ROBOT_REST_POSE } from '../domain/robotConfig.js'
 import { deriveFlangeRestPose, parseUrdfChain } from '../robotics/UrdfChain.js'
+import { armFromUrdf } from '../context/ArmPreconditions.js'
 import { kinematicsDeclarationFromUrdf } from '../domain/robotKinematics.js'
 import { movableJoints } from '../robotics/Kinematics.js'
 import { mToMM } from '../domain/worldUnits.js'
@@ -118,3 +119,14 @@ export const ROBOT_ARMS = Object.freeze(
  */
 export const FLANGE_REST_POSE_BY_MODEL = Object.freeze(
   Object.fromEntries(Object.values(ROBOT_ARMS).map(a => [a.id, a.flangeRestPose])))
+
+/** The arm as the checks judge it (ADR-197 D9) — from the same URDF as the drawn one. */
+const JUDGED_ARMS = Object.freeze(
+  Object.fromEntries(Object.values(ROBOT_ARMS).map(a => [a.id, armFromUrdf(a.id, a.urdfText)])))
+
+/** @param {string} modelId  a `ROBOT_MODELS` id */
+export function judgedArmOf(modelId) {
+  const arm = JUDGED_ARMS[modelId]
+  if (!arm) throw new Error(`judgedArmOf: no arm for model "${modelId}"`)
+  return arm
+}

@@ -152,13 +152,18 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   `src/view/PropertiesGroups.js`.
 - **No dead ends (ADR-192):** a variable in conflict shows `Resolve conflicts ▸`
   (opens the requirements panel on it). With no checks in the file, Checks says
-  how to add the two kinds below, and that others are written into the saved file
+  how to add the kinds below, and that others are written into the saved file
   by hand; its button saves the file.
 - **Checks asked of the selected part (ADR-197 D7):** one row per camera ("Can … see
-  it?") and per robot ("Can the hand of … grip it?") — a button that adds the
+  it?") and three per robot ("Can … reach it?", "Can … get there without touching
+  anything?", "Can the hand of … grip it?") — a button that adds the
   check, then the same row with the verdict (`yes` / `no` / `cannot tell yet`),
   what it needs, its optional number and `remove this check`
-  (`src/components/NPanel/SensingChecks.jsx`). The camera and the hand offer real
+  (`src/components/NPanel/SensingChecks.jsx`). A robot's rows also say from how many
+  of the 100 directions it works, what was asked, and — on a "no" — what touches what
+  (ADR-197 D9). "Without touching anything" brings what else is on the screen into the
+  document with it; a thing put down later turns its "yes" into "cannot tell yet" with a
+  button that takes it in, here and in the checks list. The camera and the hand offer real
   devices as chips; the active one prints its source and what it leaves empty
   (`src/context/DevicePresets.js`).
 - **A variable reads the same everywhere (ADR-193 / #483):** the Document tab,
@@ -1148,7 +1153,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 状態 (`context.checksSummary.kind`) | 表示 | 次の一手 |
 |---|---|---|
 | `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | ボタン `Choose a requirements template` (テンプレートの一覧を開く) |
-| `none-declared` | `◌ No checks yet` — 本文で、ワークを選んで Properties → Checks から「見えるか・掴めるか」を足せると言い、残りはファイルに書くと言う (ADR-197 D7) | ボタン `Save the requirements file` (ファイルを保存する) |
+| `none-declared` | `◌ No checks yet` — 本文で、ワークを選んで Properties → Checks から「見えるか・届くか・掴めるか」を足せると言い、残りはファイルに書くと言う (ADR-197 D7) | ボタン `Save the requirements file` (ファイルを保存する) |
 | `all-pass` | `✓ All pass · n checks` | **無し** (出口を持たない唯一の種) |
 | `failing` | `! Not clear · n failed · n blocked · n/n pass` | ボタン `Open the requirements panel` (場を開く) |
 

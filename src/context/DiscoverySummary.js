@@ -164,7 +164,7 @@ const CHECKS_DECLARATION = Object.freeze({
     // the file's `acceptance` list and no form adds them (#496) — say which is
     // which, and the button saves the file to edit.
     detail:   'The requirements file declares no checks, so nothing was judged. '
-            + 'To ask whether a part can be seen or gripped, select it and add the check under Properties \u2192 Checks. '
+            + 'To ask whether a part can be seen, reached or gripped, select it and add the check under Properties \u2192 Checks. '
             + 'Other checks are written into the saved file by hand.',
     exit:     'Save the requirements file',
     exitCallback: 'onExportCtxJson',

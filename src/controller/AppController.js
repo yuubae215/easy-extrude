@@ -114,7 +114,7 @@ import { ArrangementStatusView }      from '../view/ArrangementStatusView.js'
 import { ArrangementController }      from './ArrangementController.js'
 import { OfferBannerController }      from './OfferBannerController.js'
 import { ZoneOwnershipController }    from './ZoneOwnershipController.js'
-import { ROBOT_ARMS }                 from '../view/robotSkeleton.js'
+import { ROBOT_ARMS, judgedArmOf }     from '../view/robotSkeleton.js'
 import { robotModelOf, ROBOT_MODEL_STATE, robotModelById } from '../domain/robotModel.js'
 import { ContextService }             from '../service/ContextService.js'
 import { useUIStore }                 from '../store/uiStore.js'
@@ -281,6 +281,7 @@ export class AppController {
 
     // ── Domain event subscriptions — keep View in sync with domain state ──
     this._service.on('objectAdded',   obj       => {
+      this._ctxCtrl?.noteSceneBodiesChanged()
       this._exitingAnnotations.delete(obj)
       // The lifecycle voxels are cut from the entity's declared shape
       // (ADR-166 M5 — by type, not by corner count).
@@ -364,6 +365,7 @@ export class AppController {
       if (id === this._scene.activeId) this._updateNPanel()
     })
     this._service.on('objectRemoved', (id, obj) => {
+      this._ctxCtrl?.noteSceneBodiesChanged()
       const lifecycleBounds = boundsOf(obj?.corners)
       if (lifecycleBounds) this._lifecycleAnchors.removed = { ...lifecycleBounds, shape: lifecycleShapeOf(obj) }
       if ((obj instanceof AnnotatedPoint || obj instanceof AnnotatedLine || obj instanceof AnnotatedRegion)
@@ -585,7 +587,11 @@ export class AppController {
     // ── Context-first project model (ADR-050) ─────────────────────────────
     // Owns the canonical Context DSL document and drives scene regeneration.
     // Phase 1 wires the load pipeline; UI entry points arrive in later phases.
-    this._ctxService = new ContextService(this._service)
+    this._ctxService = new ContextService(this._service, {
+      armOf: judgedArmOf,
+      bodyOf: obj => (obj instanceof Solid ? { name: obj.name, writable: true }
+        : obj instanceof ImportedMesh ? { name: obj.name, writable: false } : null),
+    })
     this._ctxService.on('contextLoaded', ({ compiled }) => this._onContextLoaded(compiled))
     // The grasp roster is a projection of the document's declarations (ADR-129),
     // so it re-derives on the document edge — not only after the panel's own

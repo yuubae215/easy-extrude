@@ -101,7 +101,7 @@ export function judgeArmPredicate(p, layout, armOf) {
   const asksHits = kind === 'collision_free'
   const around = asksHits ? readObstacles(entities, p.target) : null
   if (around?.blockedBy.length) blockedBy.push(...around.blockedBy)
-  if (blockedBy.length === 0 && !armOf) blockedBy.push(ARM_NOT_AT_HAND_REASON)
+  if (blockedBy.length === 0 && !armOf) blockedBy.push(NO_ARM_HANDED_REASON)
   if (blockedBy.length) return { blockedBy }
 
   const survey = surveyApproaches({
@@ -137,9 +137,27 @@ export function judgeArmPredicate(p, layout, armOf) {
   })) }
 }
 
-/** 暫定 (DEF-098): until the screen hands the arm's shape to the judge (ADR-197 S2b). */
-export const ARM_NOT_AT_HAND_REASON =
-  'the command line — the screen does not measure this check yet: node cli/index.js check <file>'
+/** A reading that was handed no arm (a draft being typed, the compiler) judges none. */
+export const NO_ARM_HANDED_REASON = 'the arm\'s shape, which this reading of the file was not given'
+
+/**
+ * "Touches nothing" about a scene that shows more than the document holds (ADR-197 D9):
+ * a pass becomes blocked, naming what nobody looked at. A fail stays — more things
+ * cannot make the arm fit. Every other check comes back as it was.
+ *
+ * @template {{status: string}} R
+ * @param {R} result  one of `validateContext().checkResults`
+ * @param {object|null|undefined} predicate  that check's predicate
+ * @param {Array<{name: string, writable: boolean}>} unseen  bodies only on the screen;
+ *   `writable` = it could enter the document
+ * @returns {R & {needs?: string[], takeIn?: boolean}}
+ */
+export function withUnseenBodies(result, predicate, unseen) {
+  if (result.status !== 'pass' || unseen.length === 0 || predicate?.kind !== 'collision_free' || !isNamedArmPredicate(predicate)) return result
+  return { ...result, status: 'blocked', takeIn: unseen.some(b => b.writable), needs: unseen.map(b => (b.writable
+    ? `"${b.name}" is only on the screen — add it to the requirements so the arm is checked against it`
+    : `"${b.name}" is an imported shape — only boxes are judged yet, so nobody can tell whether the arm touches it`)) }
+}
 
 /** The layout names its frames by `ref`/`parentRef`; the frame predicates read the scene's words. */
 const asFrame = (e) => (e?.type === 'CoordinateFrame' ? { ...e, parentId: e.parentRef ?? null } : null)
@@ -160,9 +178,9 @@ function readRobot(byRef, entities, ref, kind) {
   if (!isTurn(rotation)) blockedBy.push(`robot "${ref}" has a rotation that is not a quaternion`)
 
   const tcp = entities.find(e => e.parentRef === ref && isRobotTcpFrame(asFrame(e)))
-  if (!tcp) return { blockedBy: [...blockedBy, `robot "${ref}" has no tcp — the tool's length is read from it`] }
+  if (!tcp) return { blockedBy: [...blockedBy, `robot "${ref}" has no tcp — the tool's length is read from it; add one to the robot`] }
   if (!isTcpMountedOn(tcp.mountedOn) || !isPlace(tcp.position)) {
-    return { blockedBy: [...blockedBy, `the tcp "${tcp.ref}" does not say where it sits on the flange (mountedOn: "flange" and its position)`] }
+    return { blockedBy: [...blockedBy, `the tcp "${tcp.ref}" does not say where it sits on the flange (mountedOn: "flange" and its position) — write it in the file`] }
   }
   const toolLength = axialToolLengthM({ translation: tcp.position, rotation: tcp.rotation ?? IDENTITY })
   if (toolLength === null) blockedBy.push(`"${tcp.ref}": ${TOOL_MOUNT_NOT_AXIAL_REASON}`)
@@ -182,7 +200,7 @@ function readObstacles(entities, targetRef) {
   const others = entities.filter(e => e.type === 'Solid' && e.ref !== targetRef)
   const bodies = resolveBodies(others)
   const known = new Set(bodies.map(b => b.ref))
-  const blockedBy = others.filter(e => !known.has(e.ref)).map(e => `"${e.ref}" has no size or no position written in the layout — it cannot be told whether the arm touches it`)
+  const blockedBy = others.filter(e => !known.has(e.ref)).map(e => `"${e.ref}" has no size or no position written in the layout — it cannot be told whether the arm touches it; move it once, or write them`)
   const obstacles = bodies.flatMap(b => {
     if (!isContainer(b)) return [{ ref: b.ref, box: boxOf(b.position, b.rotation, b.dimensions) }]
     const gap = hollowBodyGap(b.dimensions, b.innerDimensions)

@@ -239,6 +239,15 @@ export function inverseKinematics(dh, target) {
 }
 
 /**
+ * 手首が一直線で、θ6 が目標から定まらない解か (その解では θ6 = 0 を選んである)。
+ * ここでは手先を回すと θ6 だけでなく腕も動く。
+ * @param {number[]} joints
+ */
+export function isWristSingular(joints) {
+  return Math.abs(Math.sin(joints[4])) < WRIST_SINGULAR
+}
+
+/**
  * 関節値が宣言された限界の内側か。
  *
  * **`limits` が null なら true を返すが、それは「限界が無い」ではなく「限界が

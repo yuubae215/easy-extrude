@@ -296,6 +296,7 @@ export class ContextController {
     registerCallback('onCoachRegionsRect',       ()           => this.regionsScreenRect())
     registerCallback('onImportCtxJson',          ()           => this.importContextFile())
     // ── ADR-197 S1b: checks offered from the selected part ────────────────────
+    registerCallback('onTakeInScreenBodies',     () => this.takeInScreenBodies())
     registerCallback('onAddSensingCheck',        (kind, deviceId, partId) => this.addSensingCheck(kind, deviceId, partId))
     registerCallback('onSetCheckValue',          (ref, key, value) => this.setCheckValue(ref, key, value))
     registerCallback('onRemoveCheck',            (ref)        => this.removeCheck(ref))
@@ -879,8 +880,11 @@ export class ContextController {
    * is only on the screen enters it in the same press (ADR-159) — one undo.
    * Nothing is filled in: how many pixels are enough stays unasked until typed.
    *
-   * @param {'camera_sees'|'hand_fits'} kind
-   * @param {string} deviceId  scene id of the camera frame, or of the hand's tcp
+   * "Without touching anything" is about everything around, so what else is on the
+   * screen enters with it (ADR-197 D9).
+   *
+   * @param {'camera_sees'|'hand_fits'|'robot_reach'|'collision_free'} kind
+   * @param {string} deviceId  scene id of the camera frame, the hand's tcp, or the robot's base
    * @param {string} partId    scene id of the Solid
    */
   addSensingCheck(kind, deviceId, partId) {
@@ -890,15 +894,58 @@ export class ContextController {
     const failMsg = 'Could not add the check'
     const writeWith = refOf => doc => addCheck(doc, sensingCheckFor(kind, refOf(deviceId), refOf(partId)))
     const missing = ids.filter(id => known.get(id) == null)
-    if (missing.length === 0) {
+    const around = kind === 'collision_free' ? this._ctxService.bodiesOnlyOnScreen().filter(b => b.writable && !ids.includes(b.id)).map(b => b.id) : []
+    if (missing.length + around.length === 0) {
       const beforeDoc = this._ctxService.getDoc()
       return this._runDocEdit(beforeDoc, writeWith(id => known.get(id))(beforeDoc), label, failMsg)
     }
     const sceneJson = this._ctrl._service?.snapshotJson?.()
     if (!sceneJson) return
-    const plan = planAdoptionOf(sceneJson, missing, this._documentReading())
+    const plan = this._planWith(sceneJson, missing, around)
+    if (plan === null) {
+      // Nothing around could enter: the check is still asked, and it names them.
+      const beforeDoc = this._ctxService.getDoc()
+      return this._runDocEdit(beforeDoc, writeWith(id => known.get(id))(beforeDoc), label, failMsg)
+    }
     const refOf = id => known.get(id) ?? (plan.ok ? plan.refOf.get(id) : null)
     return this._adoptAndWrite(sceneJson, plan, writeWith(refOf), label, failMsg)
+  }
+
+  /**
+   * A plan for `needed` and as many of `wanted` as can enter. One that cannot be
+   * written in a layout stays out — its check says so — rather than refusing the rest.
+   * @returns {import('../domain/sceneAdoption.js').AdoptionPlan|null}  null = nothing to bring in
+   */
+  _planWith(sceneJson, needed, wanted) {
+    const planOf = ids => planAdoptionOf(sceneJson, ids, this._documentReading())
+    const all = [...needed, ...wanted]
+    if (all.length === 0) return null
+    const whole = planOf(all)
+    if (whole.ok) return whole
+    const able = [...needed, ...wanted.filter(id => planOf([id]).ok)]
+    return able.length === 0 ? null : planOf(able)
+  }
+
+  /** Bring every body that is only on the screen into the document — one undo (ADR-197 D9). */
+  takeInScreenBodies() {
+    const ids = this._ctxService.bodiesOnlyOnScreen().filter(b => b.writable).map(b => b.id)
+    const sceneJson = this._ctrl._service?.snapshotJson?.()
+    if (!sceneJson || ids.length === 0) return
+    const plan = this._planWith(sceneJson, [], ids) ?? planAdoptionOf(sceneJson, ids, this._documentReading())
+    return this._adoptAndWrite(sceneJson, plan, doc => doc, 'Add to the requirements', 'Could not add them')
+  }
+
+  /**
+   * A body appeared on or left the screen: "touches nothing" may no longer be known
+   * (ADR-197 D9). Read once after the burst — a projection adds every object in turn.
+   */
+  noteSceneBodiesChanged() {
+    if (this._bodiesNoted || !this._ctxService.loaded) return
+    this._bodiesNoted = true
+    queueMicrotask(() => {
+      this._bodiesNoted = false
+      this._refreshDocReadModels()
+    })
   }
 
   /** Set (or, with null, take off) one value a check asks (ADR-197 S1b). */

@@ -4,8 +4,9 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sensingCheckFor, sensingCheckRows, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
+import { sensingCheckFor, sensingCheckRows, armCheckLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
 import { SENSING_PREDICATE_KINDS } from './SensingPreconditions.js'
+import { ARM_PREDICATE_KINDS, isNamedArmPredicate } from './ArmPreconditions.js'
 import {
   CAMERA_DEVICE_PRESETS, HAND_DEVICE_PRESETS_BY_KIND, handDevicePresetsFor, withDevice, matchingDevice,
 } from './DevicePresets.js'
@@ -19,9 +20,10 @@ import { compileLayout } from '../layout/LayoutCompiler.js'
 const CAMERA = { kind: 'camera_sees', id: 'c1', ref: 'cam', label: 'camera' }
 const HAND = { kind: 'hand_fits', id: 't1', ref: 'tcp', label: 'robot_base' }
 
-test('every check the engine judges about sensing is offered, and nothing else', () => {
-  assert.deepEqual([...OFFERED_CHECK_KINDS].sort(), [...SENSING_PREDICATE_KINDS].sort())
-  assert.throws(() => sensingCheckFor('robot_reach', 'a', 'b'), /undeclared check kind/)
+test('every check that names a device and a part is offered, and nothing else', () => {
+  assert.deepEqual([...OFFERED_CHECK_KINDS].sort(), [...SENSING_PREDICATE_KINDS, ...ARM_PREDICATE_KINDS].sort())
+  for (const kind of ARM_PREDICATE_KINDS) assert.ok(isNamedArmPredicate(sensingCheckFor(kind, 'a', 'b').predicate), kind)
+  assert.throws(() => sensingCheckFor('swept_volume', 'a', 'b'), /undeclared check kind/)
 })
 
 test('rows: one per device; a check is matched by what it names, whoever wrote it', () => {
@@ -30,10 +32,19 @@ test('rows: one per device; a check is matched by what it names, whoever wrote i
   const mine = { ref: 'hand_written', status: 'pass', kind: 'camera_sees', needs: [], predicate: { kind: 'camera_sees', camera: 'cam', target: 'box', minPixels: 40 } }
   const others = { ref: 'x', status: 'pass', kind: 'camera_sees', needs: [], predicate: { kind: 'camera_sees', camera: 'cam', target: 'other' } }
   const rows = sensingCheckRows({ ...part, devices: [CAMERA, HAND] }, [others, mine])
-  assert.deepEqual(rows.map(r => [r.kind, r.check?.ref ?? null, r.value]), [['camera_sees', 'hand_written', 40], ['hand_fits', null, null]])
+  assert.deepEqual(rows.map(r => [r.kind, r.check?.ref ?? null, r.values[0].value]), [['camera_sees', 'hand_written', 40], ['hand_fits', null, null]])
   // Two checks about one pair stay two rows; a thing only on the screen has none.
   assert.equal(sensingCheckRows({ ...part, devices: [CAMERA] }, [mine, { ...mine, ref: 'second' }]).length, 2)
   assert.equal(sensingCheckRows({ ...part, partRef: null, devices: [CAMERA] }, [mine])[0].check, null)
+})
+
+test('an arm\'s check says from how many directions, what was asked, and what stopped it', () => {
+  const detail = { directions: 100, rolls: 8, reached: 90, ok: 3, asked: ['atPart'], obstacles: ['shelf'], stopped: [{ phase: 'atPart', by: 'shelf', part: 'forearm_link', directions: 87 }], notJudged: [] }
+  assert.deepEqual(armCheckLines({ detail }), ['works from 3 of 100 directions around the part (90 reach it)', 'asked at the part only'])
+  assert.ok(armCheckLines({ detail: { ...detail, ok: 0 } }).includes('87: forearm link touches “shelf” at the part'))
+  assert.ok(armCheckLines({ detail: { ...detail, obstacles: [] } }).some(l => /nothing else/.test(l)))
+  assert.deepEqual(armCheckLines({ detail: null }), [])
+  assert.throws(() => armCheckLines({ detail: { ...detail, asked: ['later'] } }), /undeclared phase/)
 })
 
 test('a new check asks only the relation; its value is set, taken off, and the check removed', () => {

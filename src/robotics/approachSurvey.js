@@ -4,7 +4,8 @@
  *
  * The directions around the part are the points of a sphere. `DIRECTIONS` points
  * are spread evenly over it (a Fibonacci lattice — no random numbers) and the hand
- * is turned to `ROLLS` angles about each. A direction is REACHED when the closed
+ * is turned to `ROLLS` angles about each — once is enough where turning it changes
+ * nothing (a round tool, or the reach alone). A direction is REACHED when the closed
  * form gives at least one joint solution inside the limits. The share of the
  * sphere that is reached is the reachability index of a capability map (Zacharias,
  * Borst, Hirzinger) asked of this one part, counting directions and not rolls;
@@ -25,9 +26,9 @@
  * @module robotics/approachSurvey
  */
 
-import { inverseKinematics, withinJointLimits, wrapAngle } from './urKinematics.js'
+import { inverseKinematics, isWristSingular, withinJointLimits, wrapAngle } from './urKinematics.js'
 import { flangeTarget } from './graspPoseGauge.js'
-import { posedParts, touches } from './armBody.js'
+import { posedParts, touches, looksTheSameTurned } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { mmToM } from '../domain/worldUnits.js'
 
@@ -104,49 +105,93 @@ export function surveyApproaches(o) {
 function tryDirection(o, from) {
   const point = exitPoint(o.target, from)
   let furthest = null
-  for (let k = 0; k < ROLLS; k++) {
-    const roll = k * 2 * Math.PI / ROLLS
-    for (const q of solutionsAt(o, point, from, roll, 0)) {
-      const stop = attempt(o, point, from, roll, q)
-      if (stop === null) return { joints: q }
-      if (furthest === null || ORDER.indexOf(stop.phase) > ORDER.indexOf(furthest.phase)) furthest = stop
+  const follow = (/** @type {number[]} */ q, /** @type {number} */ roll) => {
+    const r = attempt(o, point, from, q, roll)
+    if (furthest === null || ORDER.indexOf(r.phase) > ORDER.indexOf(furthest.phase)) furthest = r
+    return r.joints ? r : null
+  }
+  let way = null
+  const found = solutionsAt(o, point, from, 0, 0)
+  for (const q of found) if ((way = follow(q, 0))) return way
+  // With the wrist in line the last joint does not turn the hand alone: the arm
+  // moves with it, so there each turn is a pose of its own.
+  if (o.obstacles !== null && found.some(isWristSingular)) {
+    for (let k = 1; k < ROLLS; k++) {
+      const roll = k * 2 * Math.PI / ROLLS
+      for (const q of solutionsAt(o, point, from, 0, roll).filter(isWristSingular)) if ((way = follow(q, roll))) return way
     }
   }
   return furthest
 }
 
-/** One joint solution at the part, followed as far as asked. null = it holds. */
-function attempt(o, point, from, roll, q) {
-  const atPart = firstHit(o, q, false)
-  if (atPart) return { phase: PHASE.AT_PART, ...atPart }
-  if (o.preGraspDistance === null) return null
+/**
+ * One joint solution at the part, followed as far as asked, for every turn of the
+ * hand at once: the tool sits straight on the flange, so turning it is the last
+ * joint alone and the rest of the arm stands where it stood. A turn that hits is
+ * dropped; when the last one drops, that is how far this attempt got.
+ * @returns {{joints: number[]}|{phase: string, by: string|null, part: string|null}}
+ */
+function attempt(o, point, from, q, solvedRoll) {
+  const last = q.length - 1
+  const limit = o.arm.jointLimits?.[last] ?? null
+  const inRange = (x) => limit === null || (x >= limit.min && x <= limit.max)
+  // Each turn keeps the last joint's own angle, a full turn away where the limits need it.
+  let turns = (o.obstacles === null || looksTheSameTurned(o.arm.body, o.tool) ? [0]
+    : Array.from({ length: ROLLS }, (_, k) => k * 2 * Math.PI / ROLLS))
+    .map(roll => (inRange(q[last] + roll) ? roll : roll - 2 * Math.PI)).filter(roll => inRange(q[last] + roll))
+  let hit = null
+  /** Drops the turns that touch something at `joints`; true while one is left. */
+  const clear = (joints, toolAvoidsPart, turnOf = (/** @type {number} */ roll) => roll) => {
+    if (o.obstacles === null) return turns.length > 0
+    const parts = posedParts(o.arm.body, o.tool, o.base, joints)
+    hit = firstHit(o, parts.fixed, [])
+    if (hit) return false
+    turns = turns.filter(roll => {
+      const t = parts.turning(turnOf(roll))
+      const h = toolAvoidsPart ? firstHit(o, [...t.arm, ...t.tool], []) : firstHit(o, t.arm, t.tool)
+      hit = h ?? hit
+      return h === null
+    })
+    return turns.length > 0
+  }
+
+  if (!clear(q, false)) return { phase: PHASE.AT_PART, ...(hit ?? NO_WAY) }
+  const holds = () => ({ joints: q.map((x, i) => (i === last ? x + turns[0] : x)) })
+  if (o.preGraspDistance === null) return holds()
 
   let at = q
   const steps = Math.max(1, Math.ceil(o.preGraspDistance / LINE_STEP_MM))
   for (let i = 1; i <= steps; i++) {
-    const next = continueFrom(at, solutionsAt(o, point, from, roll, o.preGraspDistance * i / steps), o.arm.jointLimits)
-    if (!next) return { phase: PHASE.LINE, by: null, part: null }
+    const next = continueFrom(at, solutionsAt(o, point, from, o.preGraspDistance * i / steps, solvedRoll), o.arm.jointLimits)
+    if (!next) return { phase: PHASE.LINE, ...NO_WAY }
     at = next
-    const hit = firstHit(o, at, false)
-    if (hit) return { phase: PHASE.LINE, ...hit }
+    turns = turns.filter(roll => inRange(at[last] + roll))
+    if (!clear(at, false)) return { phase: PHASE.LINE, ...(hit ?? NO_WAY) }
   }
-  if (o.obstacles === null) return null
+  if (o.obstacles === null) return holds()
 
   // The same pose is reached a full turn away; MOVJ takes the shorter one the limits allow.
   const rest = o.arm.body.rest
   const near = at.map((x, i) => rest[i] + wrapAngle(x - rest[i]))
   const end = withinJointLimits(near, o.arm.jointLimits) ? near : at
-  const n = Math.max(1, Math.ceil(Math.max(...end.map((x, i) => Math.abs(x - rest[i]))) / JOINT_STEP))
+  const endTurn = (/** @type {number} */ roll) => {
+    const x = rest[last] + wrapAngle(at[last] + roll - rest[last])
+    return (inRange(x) ? x : at[last] + roll) - end[last]
+  }
+  const longest = Math.max(...end.slice(0, last).map((x, i) => Math.abs(x - rest[i])), ...turns.map(r => Math.abs(end[last] + endTurn(r) - rest[last])))
+  const n = Math.max(1, Math.ceil(longest / JOINT_STEP))
   for (let i = 0; i <= n; i++) {
     // On the way the tool must not touch the part either.
-    const hit = firstHit(o, end.map((x, j) => rest[j] + (x - rest[j]) * i / n), true)
-    if (hit) return { phase: PHASE.JOINT_MOVE, ...hit }
+    if (!clear(end.map((x, j) => rest[j] + (x - rest[j]) * i / n), true, roll => endTurn(roll) * i / n)) return { phase: PHASE.JOINT_MOVE, ...(hit ?? NO_WAY) }
   }
-  return null
+  return holds()
 }
 
+/** Nothing was touched, but no joint solution carries on. */
+const NO_WAY = Object.freeze({ by: null, part: null })
+
 /** Joint solutions with the tool point `back` mm before the part. */
-function solutionsAt(o, point, from, roll, back) {
+function solutionsAt(o, point, from, back, roll) {
   const inBase = conj(o.base.rotation)
   const p = rotateVec3({
     x: point.x + from.x * back - o.base.position.x,
@@ -170,15 +215,17 @@ function continueFrom(q, solutions, limits) {
   return bestTurn <= LINE_MAX_TURN ? best : null
 }
 
-/** The first thing the arm touches at `q`, or null. The arm's links may never touch the part itself. */
-function firstHit(o, q, toolAvoidsPart) {
-  if (o.obstacles === null) return null
-  const parts = posedParts(o.arm.body, o.tool, o.base, q)
-  const all = [...parts.arm, ...parts.tool]
+/**
+ * The first thing these parts touch, or null. `avoidsPart` may not touch the asked
+ * part either; `mayTouchPart` (the tool, once it is there) may.
+ */
+function firstHit(o, avoidsPart, mayTouchPart) {
   for (const obs of o.obstacles) {
-    for (const p of all) if (touches(p, obs.box, o.clearance)) return { by: obs.ref, part: p.part }
+    for (const list of [avoidsPart, mayTouchPart]) for (const p of list) {
+      if (touches(p, obs.box, o.clearance)) return { by: obs.ref, part: p.part }
+    }
   }
-  for (const p of toolAvoidsPart ? all : parts.arm) if (touches(p, o.target.box)) return { by: o.target.ref, part: p.part }
+  for (const p of avoidsPart) if (touches(p, o.target.box)) return { by: o.target.ref, part: p.part }
   return null
 }
 
