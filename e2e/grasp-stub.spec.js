@@ -121,6 +121,9 @@ async function pickAnObjectIfAsked(page) {
   return values[0]
 }
 
+/** A point of the canvas right of the open document's form, which covers the centre. */
+const CLEAR_OF_FORM = { x: 900, y: 360 }
+
 test('S1 — バックエンド無しで、起動から候補まで到達する', async ({ page }) => {
   // これが成立しない限り他のシナリオは意味を持たない。ADR-117 以前は、
   // ここまで来ても答えは常に「0 件生成」だった。
@@ -650,7 +653,7 @@ test('S17 — 把持は関係の行: 手を名指し、ワークが消えると 
   // 行を選ぶ = 第 3 の選択の種。パネルは関係を語り、ワークと tcp を同時に光らせる。
   await row.click()
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.selectionState().kind)).toBe('relations')
-  await page.locator('#canvas-container canvas').hover()
+  await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
   await expect(page.getByTestId('grasp-relation-title')).toContainText('hand not declared')
   await page.getByRole('button', { name: /^name / }).click()
@@ -665,7 +668,7 @@ test('S17 — 把持は関係の行: 手を名指し、ワークが消えると 
   // ワークを消す → 行は落ちずに ⚠ 壊れた行として残る (DEF-035)。undo で戻る。
   const objectId = (await rel()).list[0].objectSceneId
   await page.evaluate((id) => window.__ui.getState().callbacks.outlinerOnSelect(id), objectId)
-  await page.locator('#canvas-container canvas').hover()
+  await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   await page.keyboard.press('Delete')
   await expect(row).toHaveAttribute('data-relation-state', 'broken-object')
   await expect(row).toContainText('⚠')
@@ -696,7 +699,7 @@ test('S18 — 引き上げは関係のパネルで宣言し、where を言わな
 
   // 宣言の無いワークの関係を開く (最初の宣言の入口 — ADR-164 D2)。
   await page.evaluate(() => window.__ui.getState().callbacks.onSelectGraspRelation('workpiece'))
-  await page.locator('#canvas-container canvas').hover()
+  await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
   const editor = page.getByTestId('lift-editor')
   await expect(editor).toContainText('not declared')
@@ -713,7 +716,7 @@ test('S18 — 引き上げは関係のパネルで宣言し、where を言わな
   expect(await page.evaluate(() => window.__ui.getState().context.graspTargets?.feature?.state)).toBe('derived')
 
   // undo で関係ごと戻る (宣言は 1 回の doc edit)。
-  await page.locator('#canvas-container canvas').hover()
+  await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   await page.keyboard.press('Control+z')
   await expect.poll(async () => (await rel()).total).toBe(0)
 
@@ -744,12 +747,12 @@ test('S19 — カメラはシーンの実体: 足すと見えるかを問い、�
   expect(r0.camera).toBeNull()
 
   // 足す: Add メニューから。行に CAMERA の札、カメラのパネルに宣言の欄。
-  await page.locator('#canvas-container canvas').hover()
+  await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   await page.keyboard.press('Shift+A')
   await page.getByText('Camera', { exact: true }).click()
   await expect.poll(async () => (await cams()).cardinality).toBe('single')
   await expect(page.getByText('CAMERA', { exact: true })).toBeVisible()
-  await page.locator('#canvas-container canvas').hover()
+  await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   if (!(await page.getByText('Declarations (vision camera)').isVisible())) await page.keyboard.press('n')
   await expect(page.getByText('Declarations (vision camera)')).toBeVisible()
 
@@ -775,7 +778,7 @@ test('S19 — カメラはシーンの実体: 足すと見えるかを問い、�
   expect(r2b.camera).toEqual(r2.camera)
 
   // undo ×2 (写した視点 → 追加) で 0 台へ戻り、camera は再び載らない。
-  await page.locator('#canvas-container canvas').hover()
+  await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   await page.keyboard.press('Control+z')
   await expect.poll(async () => (await cams()).selected?.wire?.position?.[2]).toBe(1.2)
   await page.keyboard.press('Control+z')
