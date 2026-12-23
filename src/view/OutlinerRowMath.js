@@ -105,9 +105,10 @@ export function deleteAffordance({ hovered = false, focused = false, canHover = 
 
 const FRAME_TINT = '#a0c8ff'
 
-/** The robot row (`outlinerRows`): the arm its frames belong to. */
+/** The robot row (`outlinerRows`): the arm its frames belong to, with an open
+ * C for a hand. */
 export const ROBOT_MARK = Object.freeze({
-  paths: Object.freeze(['M2.5 14h6', 'M5.5 14V9.5', 'M5.5 9.5 9 4.5', 'M9 4.5l3.5 2', 'M12.2 4.8l1.8 1-1 2.6']),
+  paths: Object.freeze(['M1.5 14h6', 'M4.5 14V9.2L7.6 3.6l3 1.7', 'M14.7 6.8A2.4 2.4 0 1 0 12.1 9.4']),
   color: FRAME_TINT, title: 'Robot',
 })
 
