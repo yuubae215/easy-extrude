@@ -57,6 +57,7 @@ import {
   cameraPoseFromViewport, CAMERA_STATE,
 } from '../domain/visionCamera.js'
 import { createSetCameraCommand } from '../command/SetCameraCommand.js'
+import { armCheckPose } from '../context/SensingCheckOffers.js'
 import { resolveRobots, selectRobot, robotCardinality, robotForFrameId } from '../domain/robotFrames.js'
 import {
   resolveGraspTargets, resolveBodies, selectTarget, targetProjection,
@@ -208,6 +209,8 @@ export class GraspController {
     registerCallback('onRunInterferenceAnalysis', () => this.runInterferenceAnalysis())
     registerCallback('onSelectGraspCandidate', (rank)  => this.selectCandidate(rank))
     registerCallback('onHoverGraspCandidate',  (rank)  => this.hoverCandidate(rank))
+    registerCallback('onShowArmCheck',         (ref)   => this.showArmCheck(ref))
+    registerCallback('onShowHiddenRobot',      (id)    => this._ctrl._setObjectVisible(id, true))
     registerCallback('onReplayPlay',           ()      => this.playReplay())
     registerCallback('onReplayPause',          ()      => this.pauseReplay())
     registerCallback('onReplayScrub',          (at)    => this.scrubReplay(at))
@@ -1759,6 +1762,68 @@ export class GraspController {
     }
   }
 
+  // ── The pose behind an arm check's answer (ADR-197 D10) ─────────────────────
+
+  /**
+   * Show the pose behind one arm check's answer, or put the arm back (`null`). The
+   * last thing asked of the arm wins: this ends a replay, and pointing at a
+   * candidate ends this.
+   * @param {string|null} ref  the check
+   */
+  showArmCheck(ref) {
+    if (ref !== null) { this._endReplay(); this._hoverRank = null }
+    this._store.getState().actions.contextSetArmCheck?.(ref === null ? null : { ref, hiddenRobotId: null })
+    this.syncArmCheck()
+    this._syncGhost()
+  }
+
+  /** What is shown, read from the check as it stands now: `pose` is null while its answer has none. */
+  _shownArmCheck() {
+    const { armCheck, checks } = this._store.getState().context
+    if (!armCheck) return null
+    const check = (checks ?? []).find(c => c.ref === armCheck.ref)
+    if (!check) return null
+    const pose = armCheckPose(check)
+    // By the robot the CHECK names, not the one the search is about: with two arms they differ.
+    const robotId = pose && robotForFrameId(this._robots(), this._ctrl._ctxService?.sceneIdForRef?.(pose.robot))?.id
+    return { pose: robotId ? pose : null, robotId: robotId ?? null }
+  }
+
+  /**
+   * Bring the arm to what the shown check says now — called when the checks were
+   * read again, an arm was rebuilt, or a robot's eye was pressed.
+   */
+  syncArmCheck() {
+    const { armCheck } = this._store.getState().context
+    if (!armCheck) return
+    const shown = this._shownArmCheck()
+    if (!shown) { this._endArmCheck(); this._syncGhost(); return }
+    const hiddenRobotId = shown.robotId && this._ctrl._sceneView?.robotStages?.isVisible?.(shown.robotId) === false ? shown.robotId : null
+    if (hiddenRobotId !== armCheck.hiddenRobotId) this._store.getState().actions.contextSetArmCheck({ ...armCheck, hiddenRobotId })
+    this._syncArmPreview(this._shownCandidate())
+  }
+
+  /** Something else than this part is selected: the row that shows it is gone, so is the pose. */
+  endArmCheckUnless(selectedRefs) {
+    const { armCheck, checks } = this._store.getState().context
+    if (!armCheck) return
+    const target = (checks ?? []).find(c => c.ref === armCheck.ref)?.predicate?.target
+    if (selectedRefs.length === 1 && selectedRefs[0] === target) return
+    this.showArmCheck(null)
+  }
+
+  _endArmCheck() {
+    if (this._store.getState().context.armCheck) this._store.getState().actions.contextSetArmCheck(null)
+  }
+
+  /** The candidate the ghost is about: the hovered one, else the selected one, or null. */
+  _shownCandidate() {
+    const cur = this._store.getState().context.grasp
+    if (cur?.status !== 'results') return null
+    const rank = this._hoverRank ?? cur.selectedRank
+    return rank == null ? null : (cur.candidates ?? []).find(c => c.rank === rank) ?? null
+  }
+
   // ── Replay of the judged samples (ADR-158 replay stage R2) ───────────────────
 
   /**
@@ -1857,6 +1922,7 @@ export class GraspController {
   }
 
   _writeReplay(next) {
+    this._endArmCheck()
     this._store.getState().actions.contextSetGraspReplay?.(next)
     this._appliedAt = null
     this._tickReplay(this._lastTickMs)
@@ -1950,6 +2016,7 @@ export class GraspController {
     if (cur?.status !== 'results') return
     // Selecting another candidate ends the replay of the previous one (#32).
     if (!sameSubject(this._store.getState().context.graspReplay?.subject, returnedSubject(rank))) this._endReplay()
+    this._endArmCheck()
     this._store.getState().actions.contextSetGrasp({ ...cur, selectedRank: rank })
     this._syncGhost()
   }
@@ -1966,6 +2033,7 @@ export class GraspController {
     if (this._store.getState().context.grasp?.status !== 'results') return
     if (rank === this._hoverRank) return
     this._hoverRank = rank
+    if (rank != null) this._endArmCheck()
     this._syncGhost()
   }
 
@@ -2015,7 +2083,7 @@ export class GraspController {
     if (this._store.getState().context.graspReplay) { this._appliedAt = null; return this._tickReplay(this._lastTickMs) }
 
     const rank = this._hoverRank ?? cur.selectedRank
-    const candidate = rank == null ? null : (cur.candidates ?? []).find(c => c.rank === rank)
+    const candidate = this._shownCandidate()
 
     // ADR-135 D4 — BEFORE any early return below. The skeleton and the ghost
     // answer different questions ("does the arm reach it" vs "where is the
@@ -2085,6 +2153,12 @@ export class GraspController {
   _syncArmPreview(candidate) {
     const stages = this._ctrl._sceneView?.robotStages
     if (!stages) return false        // THREE-free lane: no skeletons to pose
+    // An arm check on screen has the arm until something else is asked of it (ADR-197 D10).
+    const shown = this._shownArmCheck()
+    if (shown?.pose) {
+      stages.previewSolution(shown.robotId, { authority: 'checked', joints: shown.pose.joints })
+      return false
+    }
     const reach = candidate?.score?.reachSolution
     // `_selectedRobot()` is the ONE place the subject is resolved (原則 #25 /
     // §1.1) — re-deriving `selectRobot(...)` here would be a second source that

@@ -1587,6 +1587,7 @@ export class AppController {
       for (const robot of robots) {
         if (!this._service.isExplicitVisible(robot.id)) stages.setVisible(robot.id, false)
       }
+      this._graspCtrl?.syncArmCheck()   // a rebuilt arm stands at rest
     }
     for (const robot of robots) {
       const pose = this._service.worldPoseOf(robot.baseFrame.id)
@@ -2375,6 +2376,7 @@ export class AppController {
     // furniture, so selecting something else must not make an arm appear.
     if (this._sceneView?.robotStages?.has(id)) {
       this._sceneView.robotStages.setVisible(id, visible)
+      this._graspCtrl?.syncArmCheck()
     }
     // …and the Outliner row, which is where the USER reads the state off (its eye
     // glyph + grey-out). The row DISPLAYS the axis: it no longer flips its own
@@ -2618,12 +2620,13 @@ export class AppController {
    */
   _syncArrangementFocus() {
     const ids = this._objSelected ? [...this._selectedIds] : []
-    this._arrangementCtrl?.setFocus(ids.map(id => this._ctxService.refForSceneId(id)))
+    const refs = ids.map(id => this._ctxService.refForSceneId(id))
+    this._arrangementCtrl?.setFocus(refs)
+    this._graspCtrl?.endArmCheckUnless(refs)
     // Selecting something else closes the banner (ADR-183). By ref, so the
     // re-selection a document write makes of the same thing does not.
     const subject = this._offerBanner?.subject
     if (subject) {
-      const refs = ids.map(id => this._ctxService.refForSceneId(id))
       const same = ids.length === 1 && (subject.ref ? refs[0] === subject.ref : ids[0] === subject.id)
       if (!same) this._offerBanner.close()
     }

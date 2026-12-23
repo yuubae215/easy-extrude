@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sensingCheckFor, sensingCheckRows, armCheckLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
+import { sensingCheckFor, sensingCheckRows, armCheckLines, armCheckPose, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
 import { SENSING_PREDICATE_KINDS } from './SensingPreconditions.js'
 import { ARM_PREDICATE_KINDS, isNamedArmPredicate } from './ArmPreconditions.js'
 import {
@@ -45,6 +45,19 @@ test('an arm\'s check says from how many directions, what was asked, and what st
   assert.ok(armCheckLines({ detail: { ...detail, obstacles: [] } }).some(l => /nothing else/.test(l)))
   assert.deepEqual(armCheckLines({ detail: null }), [])
   assert.throws(() => armCheckLines({ detail: { ...detail, asked: ['later'] } }), /undeclared phase/)
+})
+
+test('an answer is shown with the pose behind it; "cannot tell yet" has none to show', () => {
+  const predicate = { kind: 'collision_free', robot: 'rb', target: 'part' }
+  const detail = { directions: 100, ok: 3, example: { joints: [1] }, stopped: [{ phase: 'approachLine', by: 'shelf', part: 'forearm_link', directions: 40, joints: [2] }, { phase: 'approachLine', by: null, part: null, directions: 5, joints: [3] }] }
+  const pose = (status, d = detail) => armCheckPose({ status, predicate, detail: d })
+  assert.deepEqual(pose('pass'), { robot: 'rb', target: 'part', joints: [1], words: 'one of the 3 directions that work' })
+  assert.deepEqual(pose('fail').joints, [2])
+  assert.equal(pose('fail').words, 'where the forearm link touches “shelf” on the straight approach')
+  assert.match(pose('fail', { ...detail, stopped: detail.stopped.slice(1) }).words, /cannot follow/)
+  assert.equal(pose('blocked'), null)
+  assert.equal(pose('fail', { ...detail, stopped: [] }), null, 'nothing reaches: no pose exists')
+  assert.equal(armCheckPose({ status: 'pass', predicate: { kind: 'camera_sees' }, detail: null }), null)
 })
 
 test('a new check asks only the relation; its value is set, taken off, and the check removed', () => {

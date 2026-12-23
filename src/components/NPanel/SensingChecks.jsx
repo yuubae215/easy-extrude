@@ -1,11 +1,12 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
-import { sensingCheckRows, armCheckLines } from '../../context/SensingCheckOffers.js'
+import { sensingCheckRows, armCheckLines, armCheckPose } from '../../context/SensingCheckOffers.js'
 import { CommitField } from '../Grasp/GraspFields.jsx'
 
 /**
  * SensingChecks — can this camera see it, can this robot reach it, get there without
  * touching anything, and grip it — asked of the selected part (ADR-197 S1b / S2b).
+ * An arm's answer can be shown on the arm itself (D10).
  * One row per question and device in the scene: an
  * offer to add the check, or the check with its verdict.
  */
@@ -57,6 +58,7 @@ function AskedRow({ row, callbacks }) {
         <button style={linkButton} onClick={() => callbacks.onRemoveCheck?.(check.ref)}>remove this check</button>
       </div>
       {armCheckLines(check).map((l, i) => <div key={i} data-arm-check-line>{l}</div>)}
+      <ShownPose check={check} callbacks={callbacks} />
       {check.needs.map((n, i) => <div key={i} style={{ color: COLOR.cautionTone }}>needs: {n}</div>)}
       {check.takeIn && (
         <button style={linkButton} onClick={() => callbacks.onTakeInScreenBodies?.()}>Add what is on the screen to the requirements</button>
@@ -75,5 +77,26 @@ function AskedRow({ row, callbacks }) {
         />
       ))}
     </>
+  )
+}
+
+/** The press that puts the arm into the pose behind the answer, and what is then on screen. */
+function ShownPose({ check, callbacks }) {
+  const armCheck = useUIStore(s => s.context.armCheck)
+  const pose = armCheckPose(check)
+  if (!pose) return null
+  const shown = armCheck?.ref === check.ref
+  return (
+    <div data-shown-pose={shown}>
+      {shown && armCheck.hiddenRobotId === null && <span style={{ color: COLOR.textPrimary }}>The arm shows {pose.words}. </span>}
+      {shown && armCheck.hiddenRobotId !== null && (
+        <span style={{ color: COLOR.cautionTone }}>The robot is hidden.{' '}
+          <button style={linkButton} onClick={() => callbacks.onShowHiddenRobot?.(armCheck.hiddenRobotId)}>Show the robot</button>{' · '}
+        </span>
+      )}
+      <button style={linkButton} aria-pressed={shown} onClick={() => callbacks.onShowArmCheck?.(shown ? null : check.ref)}>
+        {shown ? 'Put the arm back' : 'Show this pose'}
+      </button>
+    </div>
   )
 }

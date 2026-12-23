@@ -380,6 +380,10 @@ export const useUIStore = create((set, get) => ({
     //                                 stub lane, nothing selected — the card says why)
     //   { rank, at, playing }       — `at` is the position on `phaseTimeline`'s axis
     graspReplay: null,
+    // ADR-197 D10 — the arm check whose pose the arm shows (sole writer
+    // GraspController). null = none, the usual state; else { ref, hiddenRobotId }
+    // (`hiddenRobotId` = its arm is hidden, so there is nothing to see). Never saved.
+    armCheck: null,
     // ADR-090 — the scene's robot roster as a DERIVED read-model for the grasp
     // panel's selector. Sole writer GraspController.refreshRobots() (原則 #4);
     // the SCENE stays the authority on which robots exist (§1.1 — nothing writes
@@ -768,6 +772,9 @@ export const useUIStore = create((set, get) => ({
     // (sole writer GraspController). Never saved, never on the wire (D4).
     contextSetGraspReplay: (graspReplay) => set(state => ({
       context: { ...state.context, graspReplay },
+    })),
+    contextSetArmCheck: (armCheck) => set(state => ({
+      context: { ...state.context, armCheck },
     })),
     // ADR-090 — replace the derived robot roster wholesale (sole writer
     // GraspController; the scene is the authority, this is the panel's read-model).

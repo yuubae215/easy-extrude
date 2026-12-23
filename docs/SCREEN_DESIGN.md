@@ -164,7 +164,9 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   (ADR-197 D9). "Without touching anything" brings what else is on the screen into the
   document with it; a thing put down later turns its "yes" into "cannot tell yet" with a
   button that takes it in, here and in the checks list. An imported shape is looked at
-  as the box around it: clear of the box is a "yes" that says so, in it is "cannot tell yet". The camera and the hand offer real
+  as the box around it: clear of the box is a "yes" that says so, in it is "cannot tell yet".
+  An answer that has a pose offers `Show this pose` (D10): the robot the check names goes
+  there, translucent, and the row says what it shows and offers `Put the arm back`. The camera and the hand offer real
   devices as chips; the active one prints its source and what it leaves empty
   (`src/context/DevicePresets.js`).
 - **A variable reads the same everywhere (ADR-193 / #483):** the Document tab,

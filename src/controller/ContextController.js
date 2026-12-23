@@ -2711,6 +2711,8 @@ export class ContextController {
     // edge, same reason as `variables`.
     const doc = this._ctxService.getDoc()
     ui.contextSetCriteriaDoc(doc ? criteriaSliceOf(doc) : null)
+    // An arm showing a check's pose follows the answer (ADR-197 D10).
+    this._ctrl._graspCtrl?.syncArmCheck?.()
   }
 
   /** Resync widget regions to the canonical doc (after undo / redo of an edit). */

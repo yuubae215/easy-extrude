@@ -147,11 +147,13 @@ export function previewPayloadFor(reachSolution, approximation = null) {
  *                  the replay interpolated / held it between judged samples:
  *                  translucent, the same look (当事者合意 2026-11-01 ② — no new
  *                  colour, ADR-100; the caption says which).
+ * - `checked`    — the client's own answer to an arm check (ADR-197 D10): translucent,
+ *                  because solid says the engine decided it. The row says what it shows.
  *
  * Throws on an authority nobody declared (原則 #31): a new producer of joints
  * must say how it is drawn rather than fall through to solid.
  */
-export const TRANSLUCENT_BY_AUTHORITY = Object.freeze({ solved: false, unverified: true, measured: true })
+export const TRANSLUCENT_BY_AUTHORITY = Object.freeze({ solved: false, unverified: true, measured: true, checked: true })
 
 /** @param {{authority: string}|null|undefined} preview @returns {boolean} */
 export function drawsTranslucent(preview) {
