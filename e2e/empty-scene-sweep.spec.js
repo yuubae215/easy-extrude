@@ -29,11 +29,33 @@ const FILLS_THE_SCENE = new Set([
 /** Callbacks a sweep cannot call bare: they open a native file picker. */
 const NEEDS_A_PERSON = new Set(['onImportJson', 'onImportCtxJson'])
 
-const store = (page, fn, arg) => page.evaluate(async ([src, arg]) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+/**
+ * Read or press through the store, without a promise pending in the browser.
+ * Chromium 141 (CI's) can garbage-collect the promise an evaluate waits on: the
+ * call fails with "Promise was collected", which Playwright rewords, like every
+ * protocol failure, as "Execution context was destroyed, most likely because of a
+ * navigation". No navigation happened. So `boot` puts the store on the page once,
+ * every read here is synchronous, and `press` polls a flag for an async callback.
+ */
+const store = (page, fn, arg) => page.evaluate(([src, arg]) => {
   // eslint-disable-next-line no-new-func
-  return new Function('s', 'arg', src)(useUIStore.getState(), arg)
+  const out = new Function('s', 'arg', src)(globalThis.__sweepStore.getState(), arg)
+  if (typeof out?.then === 'function') throw new Error('store() reads synchronously; use press() for an async callback')
+  return out
 }, [fn, arg])
+
+/** Press one callback; give an async one up to 2 s to settle. */
+async function press(page, name, ...args) {
+  await store(page, `
+    globalThis.__sweepBusy = false
+    const r = s.callbacks[arg.name](...arg.args)
+    if (typeof r?.then === 'function') {
+      globalThis.__sweepBusy = true
+      const done = () => { globalThis.__sweepBusy = false }
+      r.then(done, done)
+    }`, { name, args })
+  for (let i = 0; i < 40 && await page.evaluate(() => globalThis.__sweepBusy); i++) await page.waitForTimeout(50)
+}
 
 async function emptyTheScene(page) {
   for (let i = 0; i < 40; i++) {
@@ -54,6 +76,10 @@ async function boot(page) {
   await page.route('**/api/auth/token', r => r.fulfill({ status: 503, body: '' }))
   await page.goto('./')
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
+  await page.addScriptTag({ type: 'module', content: `
+    import { useUIStore } from '/easy-extrude/src/store/uiStore.js'
+    globalThis.__sweepStore = useUIStore` })
+  await expect.poll(() => page.evaluate(() => !!globalThis.__sweepStore)).toBe(true)
 }
 
 for (const withDocument of [false, true]) {
@@ -62,8 +88,8 @@ for (const withDocument of [false, true]) {
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     await boot(page)
-    // No entrance may leave the page. Playwright only says "Execution context was
-    // destroyed" when one does, so say which entrance it followed and where it went.
+    // No entrance may leave the page. Record it here, with the entrance it followed:
+    // Playwright's own words for it also cover failures that are not navigations.
     let current = '(before the sweep)'
     const departures = []
     page.on('framenavigated', f => { if (f === page.mainFrame()) departures.push(`after ${current} → ${f.url()}`) })
@@ -71,7 +97,7 @@ for (const withDocument of [false, true]) {
     let names = []
     try {
       if (withDocument) {
-        await store(page, `return s.callbacks.onSelectTemplate('cell_simple')`)
+        await press(page, 'onSelectTemplate', 'cell_simple')
         await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
       }
       await emptyTheScene(page)
@@ -83,9 +109,7 @@ for (const withDocument of [false, true]) {
         if (NEEDS_A_PERSON.has(name)) continue
         current = name
         const before = errors.length
-        await store(page, `
-          const r = s.callbacks[arg]()
-          if (r && typeof r.then === 'function') return Promise.race([r.catch(() => {}), new Promise(ok => setTimeout(ok, 2000))])`, name)
+        await press(page, name)
         await page.waitForTimeout(100)
         expect(errors.slice(before), `${name} on an emptied scene`).toEqual([])
         const left = await store(page, 'return s.outlinerItems.length')
