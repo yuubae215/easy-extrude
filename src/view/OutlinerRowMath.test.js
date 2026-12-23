@@ -175,3 +175,23 @@ test('a selection opens the way to its row, and only what is needed', () => {
   assert.equal(revealRow(treeOf(), now, 'gone'), now)
   assert.equal(revealRow(treeOf(), now, null), now)
 })
+
+// ── What moves together is nested (#495) ─────────────────────────────────────
+test('a thing sits under the frame it is fixed to; in two places or in a loop it stays a root', () => {
+  const box = (id, poseFrom = []) => [
+    { id, name: id, type: 'cuboid', parentId: null },
+    { id: `${id}.o`, name: 'Origin', type: 'frame', parentId: id, linked: { asSource: poseFrom.length > 0, asTarget: false, poseFrom } },
+  ]
+  const tree = (items, robots) => outlinerRows(items, robots).map(r => `${'-'.repeat(r.depth)}${r.key}`)
+  // The part comes first in the scene, and the bin's own frames stay above it.
+  assert.deepEqual(tree([...box('part', ['bin.o']), ...box('bin'), { id: 'floor', name: 'floor', type: 'frame', parentId: 'bin.o' }]),
+    ['bin', '-bin.o', '--floor', '--part', '---part.o'])
+  // A robot is fixed through its base, and its own row comes with it.
+  const base = { id: 'base', name: 'base', type: 'frame', parentId: null, linked: { asSource: true, asTarget: false, poseFrom: ['bin.o'] } }
+  assert.deepEqual(tree([...box('bin'), base], [{ id: 'base' }]), ['bin', '-bin.o', '--robot:base', '---base'])
+
+  assert.deepEqual(tree([...box('a'), ...box('b'), ...box('c', ['a.o', 'b.o'])]), ['a', '-a.o', 'b', '-b.o', 'c', '-c.o'])
+  assert.deepEqual(tree([...box('a', ['b.o']), ...box('b', ['a.o']), ...box('c', ['a.o'])]), ['a', '-a.o', '--c', '---c.o', 'b', '-b.o'])
+  assert.deepEqual(tree(box('a', ['gone'])), ['a', '-a.o'])
+  assert.deepEqual(tree(box('a', ['a'])), ['a', '-a.o'])
+})

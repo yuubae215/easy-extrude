@@ -200,12 +200,44 @@ export function rowMark(type, placeType = null) {
 }
 
 /**
+ * Where each root thing sits when it takes its position from another (fixed to it, or
+ * mounted on it): the frame it is fixed to. Moving that frame's object moves it too, so
+ * the tree says so. Fixed in two places it has no one parent, and in a loop none at all;
+ * then it stays a root, and the chain on its row is what tells of the links.
+ * @returns {Map<string, string>} root item id → frame id
+ */
+function carriedUnder(items) {
+  const byId = new Map(items.map(i => [i.id, i]))
+  const rootOf = (id) => {
+    let at = byId.get(id)
+    while (at?.parentId && byId.has(at.parentId)) at = byId.get(at.parentId)
+    return at.id
+  }
+  const targets = new Map()
+  for (const item of items) for (const target of item.linked?.poseFrom ?? []) {
+    if (!byId.has(target)) continue   // its other end was deleted
+    const root = rootOf(item.id)
+    targets.set(root, [...(targets.get(root) ?? []), target])
+  }
+  const under = new Map([...targets].filter(([, t]) => t.length === 1).map(([root, [t]]) => [root, t]))
+  const loops = [...under.keys()].filter(root => {
+    const seen = new Set()
+    let at = root
+    while (under.has(at) && !seen.has(at)) { seen.add(at); at = rootOf(under.get(at)) }
+    return at === root
+  })
+  loops.forEach(root => under.delete(root))
+  return under
+}
+
+/**
  * The rows of the geometry side, parents before children, with a row for each
  * robot above its frames: the scene has no robot entity — a robot is its base
  * frame (ADR-090) — so without this the robot was the one thing whose parts had
  * no whole. The robot row is DERIVED here and stored nowhere: it carries the base
  * frame's id, so selecting, hiding or deleting it does that to the robot. Its name
  * is the arm's model, or `Robot` while none is declared.
+ * A thing that moves with another sits under the frame it is fixed to (`carriedUnder`).
  *
  * @param {ReadonlyArray<{id: string, parentId: string|null, name: string}>} items
  * @param {ReadonlyArray<{id: string, model?: {id: string|null}|null}>} robots  the roster (`context.robots.list`)
@@ -213,9 +245,11 @@ export function rowMark(type, placeType = null) {
  */
 export function outlinerRows(items, robots = []) {
   const robotById = new Map(robots.map(r => [r.id, r]))
+  const under = carriedUnder(items)
   const byParent = new Map()
-  for (const item of items) {
-    const key = item.parentId ?? null
+  // A frame's own children first, then what is fixed to it.
+  for (const item of [...items.filter(i => !under.has(i.id)), ...items.filter(i => under.has(i.id))]) {
+    const key = under.get(item.id) ?? item.parentId ?? null
     if (!byParent.has(key)) byParent.set(key, [])
     byParent.get(key).push(item)
   }

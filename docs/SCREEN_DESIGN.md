@@ -118,6 +118,10 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - **A row's mark tells its kind without colour** (`OutlinerRowMath.ROW_MARKS`, Issue #495): box = cube,
   sketch = pencil, coordinate frame = three axes, robot = an arm, each place type its own (`PLACE_MARKS`), imported shape = triangulated mesh, zone = dashed plate; no two kinds share a mark and
   each has a title.
+- **What moves together is nested** (`carriedUnder`): a thing fixed to a frame (`jointType: fixed`) or mounted on it
+  sits under that frame, so `Supply bin` → `Origin` → `inner floor` → `Workpiece 1`. A link that carries no position
+  (`connects`, `references` …) and a thing merely resting on another do not nest. Fixed in two places, or in a
+  loop, a thing has no one parent and stays at the top. Derived from the links; `parentId` is untouched.
 - **Rows open and close with a triangle** (`foldRows`, Issue #495). Every row starts closed: inside an
   object is mostly its `Origin`, which every object has. A row that holds nothing has no
   triangle. A closed row wears the chain when something inside it is linked. A selection made elsewhere, or a

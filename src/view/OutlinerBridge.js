@@ -114,10 +114,11 @@ export class OutlinerBridge {
       useUIStore.getState().actions.outlinerUpdateItem(id, { ifcClass })
   }
 
-  setObjectLinked(id, asSource, asTarget) {
+  /** @param {string[]} poseFrom  the frames this one takes its position from (`inheritsPose`) */
+  setObjectLinked(id, asSource, asTarget, poseFrom) {
     if (this._native) this._native.setObjectLinked(id, asSource, asTarget)
     if (this._reactEnabled)
-      useUIStore.getState().actions.outlinerUpdateItem(id, { linked: { asSource, asTarget } })
+      useUIStore.getState().actions.outlinerUpdateItem(id, { linked: { asSource, asTarget, poseFrom } })
   }
 
   reparentObject(id, newParentId) {

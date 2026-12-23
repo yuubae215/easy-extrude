@@ -23,6 +23,7 @@ import { MeasureLine }       from '../domain/MeasureLine.js'
 import { CoordinateFrame }   from '../domain/CoordinateFrame.js'
 import { CONTEXTUAL }        from '../view/VisibilityAxes.js'
 import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
+import { inheritsPose } from '../domain/fixedJointFollowers.js'
 import { isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp } from '../domain/robotFrames.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason, toolMountOf } from '../domain/robotTool.js'
 import { handOf } from '../domain/robotHand.js'
@@ -2739,7 +2740,9 @@ export class AppController {
     const links = this._service.getLinksOf(entityId)
     const asSource = links.some(l => l.sourceId === entityId)
     const asTarget = links.some(l => l.targetId === entityId)
-    this._outlinerView.setObjectLinked(entityId, asSource, asTarget)
+    // What it moves with: the panel nests it there.
+    const poseFrom = links.filter(l => l.sourceId === entityId && inheritsPose(l)).map(l => l.targetId)
+    this._outlinerView.setObjectLinked(entityId, asSource, asTarget, poseFrom)
   }
 
   /** Rebuilds the Link Network Overlay from current scene state. */

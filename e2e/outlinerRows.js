@@ -4,5 +4,8 @@ export async function expandAll(page) {
   while (await closed.count()) await closed.first().click()
 }
 
-/** The first robot's own row: always in sight, and pressing it selects the robot. */
-export const robotRow = (page) => page.locator('[data-row-mark="robot"]').first().locator('..')
+/** Select the first robot by its own row — it may sit inside what it is fixed to. */
+export async function selectRobotRow(page) {
+  await expandAll(page)
+  await page.locator('[data-row-mark="robot"]').first().locator('..').click()
+}

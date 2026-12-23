@@ -169,7 +169,7 @@ export const useUIStore = create((set, get) => ({
   // ── Outliner ───────────────────────────────────────────────────────────────
   // Flat array in insertion order; React renders via DFS pre-order traversal.
   // Item shape: { id, name, type, parentId, visible, locked,
-  //               ifcClass, placeType, linked:{asSource,asTarget},
+  //               ifcClass, placeType, linked:{asSource,asTarget,poseFrom},
   //               robotRole:'base'|'tcp'|null }
   outlinerItems: [],
   outlinerActiveId: null,
@@ -570,7 +570,7 @@ export const useUIStore = create((set, get) => ({
         visible, locked: false,
         ifcClass: null, placeType: null,
         robotRole: null,   // ADR-090 — declared robot TF role; drives the row's tooltip (the ROBOT row comes from `context.robots.list`)
-        linked: { asSource: false, asTarget: false },
+        linked: { asSource: false, asTarget: false, poseFrom: [] },
       }],
     })),
 
@@ -598,9 +598,14 @@ export const useUIStore = create((set, get) => ({
     outlinerToggleRow:  (key, open) => set(state => ({ outlinerOpenRows: { ...state.outlinerOpenRows, [key]: open } })),
     outlinerSetPicking: (picking)   => set({ outlinerPicking: picking }),
     outlinerClearActive:  ()           => set({ outlinerActiveId: null }),
-    outlinerUpdateItem:   (id, patch)  => set(state => ({
-      outlinerItems: state.outlinerItems.map(i => i.id === id ? { ...i, ...patch } : i),
-    })),
+    outlinerUpdateItem:   (id, patch)  => set(state => {
+      const outlinerItems = state.outlinerItems.map(i => i.id === id ? { ...i, ...patch } : i)
+      // Fixing the selected thing to another moves its row there: keep it in sight.
+      const moved = patch.linked && String(patch.linked.poseFrom) !== String(state.outlinerItems.find(i => i.id === id)?.linked.poseFrom)
+      return moved
+        ? { outlinerItems, outlinerOpenRows: revealRow(outlinerRows(outlinerItems, state.context.robots.list), state.outlinerOpenRows, state.outlinerActiveId) }
+        : { outlinerItems }
+    }),
     outlinerReparentItem: (id, newParentId) => set(state => {
       const outlinerItems = state.outlinerItems.map(i => i.id === id ? { ...i, parentId: newParentId ?? null } : i)
       return { outlinerItems, outlinerOpenRows: revealRow(outlinerRows(outlinerItems, state.context.robots.list), state.outlinerOpenRows, id) }
