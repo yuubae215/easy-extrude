@@ -182,6 +182,25 @@ export function cameraSensingOf(frame) {
   }
 }
 
+/**
+ * The stored declaration with new sensing facts (ADR-197 S1b) — THE writer's
+ * shape. A key given as `null` is taken off (undeclared); a key not given is kept,
+ * and so is everything else on the camera.
+ *
+ * @param {object|null|undefined} camera
+ * @param {{resolution?: {width: number, height: number}|null, depthRange?: {near: number, far: number}|null}} facts
+ * @returns {object}
+ */
+export function withSensing(camera, facts) {
+  const next = { ...(camera ?? {}) }
+  for (const key of ['resolution', 'depthRange']) {
+    if (!(key in facts)) continue
+    if (facts[key] == null) delete next[key]
+    else next[key] = { ...facts[key] }
+  }
+  return next
+}
+
 /** One camera — the typed aggregate the roster is made of. Identity = the frame's entity id. */
 export class VisionCamera {
   /** @param {{id: string, name?: string, camera: object}} frame */

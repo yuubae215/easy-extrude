@@ -218,6 +218,8 @@ export class UIStateManager {
       // D1: the WORKPIECE domain lives on the object's own panel). null when it is not
       // something a grasp can be for.
       work: obj instanceof Solid ? (ctrl._graspCtrl?.workDeclarationsOf(obj.id) ?? null) : null,
+      // The cameras and hands this part can be asked about (ADR-197 S1b).
+      sensing: obj instanceof Solid ? (ctrl._graspCtrl?.sensingDevicesFor(obj.id) ?? null) : null,
       // This Solid as a node of the material flow (ADR-181 S1). `declared: null` =
       // not declared a node (the editor offers to declare it). null for anything
       // that is not a Solid — only a Solid declares itself a node (Q1).

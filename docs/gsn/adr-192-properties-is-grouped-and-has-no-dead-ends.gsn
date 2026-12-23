@@ -141,12 +141,12 @@ artifacts
 
                 goal NoFormAddsACheck
                 uuid c2757f02-54f9-44af-91f5-ad70e3bd2d20
-                summary "検査を足すフォームがアプリに無い。D4 は在り処を言いファイルを保存させるまで"
+                summary "画面から足せる検査は「見えるか」「掴めるか」の 2 種類だけ (ADR-197 D7)。残りの種類は在り処を言いファイルを保存させるまで"
                 labels from-D4, accepted-break
 
                     assumption NoFormAddsACheckReopensWhen
                     uuid 210d7b08-e745-4ae5-a6cb-98100086e423
-                    summary "開き直す条件: 当事者は作ると答え (2026-12-22)、作る義務は ADR-197 の登録簿 DEF-097 が持つ。DEF-097 が作らずに取り下げられたら、ここへ戻す"
+                    summary "開き直す条件: 当事者が残りの種類 (届く・当たる など) を画面から足したいと言うか、ADR-197 の S2 がアームの検査をシーンから測るようになったら、足す行を増やす"
 
                     solution NoFormAddsACheckIsRecorded
                     uuid ddaa82d7-6338-479f-a451-9ad6dcac54ba

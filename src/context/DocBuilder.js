@@ -495,12 +495,50 @@ export function setEntityCamera(doc, ref, camera, pose = null) {
   return clone
 }
 
+/**
+ * Add a check — one `acceptance` entry (ADR-197 S1b), input-immutable. The ref is
+ * made unique among the document's checks.
+ *
+ * @param {object} doc
+ * @param {{ref: string, predicate: object}} check
+ * @returns {object} new doc
+ */
+export function addCheck(doc, { ref, predicate }) {
+  const clone = _clone(doc)
+  const list = clone.acceptance ?? []
+  const taken = new Set(list.map(c => c?.ref))
+  let unique = ref
+  for (let i = 2; taken.has(unique); i++) unique = `${ref}_${i}`
+  clone.acceptance = [...list, { ref: unique, mode: 'static', predicate: _clone(predicate), requires: [] }]
+  return clone
+}
+
+/**
+ * Set (or, with `null`, take off) one value a check asks — `minPixels`,
+ * `gripDepth` (ADR-197 S1b). A ref with no check is a no-op clone.
+ *
+ * @param {object} doc
+ * @param {string} ref
+ * @param {string} key
+ * @param {number|null} value
+ * @returns {object} new doc
+ */
+export function setCheckValue(doc, ref, key, value) {
+  const clone = _clone(doc)
+  const check = (clone.acceptance ?? []).find(c => c?.ref === ref)
+  if (!check || typeof check.predicate !== 'object') return clone
+  if (value == null) delete check.predicate[key]
+  else check.predicate[key] = value
+  return clone
+}
+
 /** Entity kinds → their doc array key (mirrors SeedAnchor's map). */
 const KIND_ARRAY = {
   actor:       'actors',
   variable:    'variables',
   requirement: 'requirements',
   fact:        'given',
+  check:       'acceptance',
 }
 
 /**

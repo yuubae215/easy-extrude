@@ -10,7 +10,7 @@ artifacts
 
     context Adr163Scope
     uuid 9a2e45fc-ddb0-42e3-a735-79500baa5c62
-    summary "ADR-163 (Accepted・実装済み 2026-10-04): 取り込みはシーン全体を逆変換 (decompileLayout = ADR-055 の φ⁻¹) してから (D1)、頼まれた物から文書に無い物だけを親子・リンクで辿った連結成分を切り出し (D2)、文書の物へのリンクは ref の制約として入れ (D3)、拒否は Layout の語で言えない種だけにする (D4)。undo は ADR-159 D3 のまま (D5)。DEF-060 を決着する案"
+    summary "ADR-163 (Accepted・実装済み 2026-10-04): 取り込みはシーン全体を逆変換 (decompileLayout = ADR-055 の φ⁻¹) してから (D1)、頼まれた物から文書に無い物だけを親子・リンク・運搬の両端 (2026-12-22 の改訂) で辿った連結成分を切り出し (D2)、文書の物へのリンクは ref の制約として入れ (D3)、拒否は Layout の語で言えない種だけにする (D4)。undo は ADR-159 D3 のまま (D5)。DEF-060 を決着する案"
 
     context RequirementCameFromTheOwner
     uuid 8b3bebdf-e5a0-4dbb-8c21-8e697f05f654
@@ -38,14 +38,15 @@ artifacts
 
         goal TheComponentIsAdoptedWithItsLinks
         uuid 621638b8-aa82-4965-8b53-6e730e40e4a4
-        summary "頼まれた物と、文書に無い物の中で親子・リンクでつながる物 (N≥2) が、制約ごと文書に入る。無関係な物は入らない。文書の物へのリンクは ref の制約として入り、文書の物は読み戻されない"
+        summary "頼まれた物と、文書に無い物の中で親子・リンク・運搬でつながる物 (N≥2) が、制約ごと文書に入る。無関係な物は入らない。文書の物へのリンクは ref の制約として入り、文書の物は読み戻されない"
         labels support-verified
 
             solution ComponentIsExecuted
             uuid 9715b6ab-cfa1-48e5-bae7-8ca1785c10dc
-            summary "src/domain/sceneAdoption.test.js (2026-10-04, 15 pass): リンクでつながった画面の物 2 個がリンクごと入り compileLayout が同じリンクへ戻す / 子の先のリンクの先まで推移 / つながっていない物は入らない / 文書の物で歩みが止まり読み戻さない / 文書の物への端は文書の map の ref (slug 済みの ref ではない) / 文書の物にぶら下がる frame は parentRef が文書の ref。切り出しは adoptionComponent 1 箇所"
+            summary "src/domain/sceneAdoption.test.js (2026-10-04, 15 pass): リンクでつながった画面の物 2 個がリンクごと入り compileLayout が同じリンクへ戻す / 子の先のリンクの先まで推移 / つながっていない物は入らない / 文書の物で歩みが止まり読み戻さない / 文書の物への端は文書の map の ref (slug 済みの ref ではない) / 文書の物にぶら下がる frame は parentRef が文書の ref。切り出しは adoptionComponent 1 箇所。src/context/SensingCheckOffers.test.js (2026-12-22): ロボットからも運搬の端からも両端ごと入り、文書が持つ端は文書の ref で書く"
             artifacts
             - "src/domain/sceneAdoption.test.js"
+            - "src/context/SensingCheckOffers.test.js"
             - "src/domain/sceneAdoption.js"
 
         goal OnlyTheUnsayableIsRefused

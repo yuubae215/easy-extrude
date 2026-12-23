@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
  * Properties does not stop at a dead end — #496 (fourth part).
  *
  * A variable in conflict offers the way to where a conflict is decided; a file
- * with no checks says where checks are written, and its button does that move
+ * with no checks says how one is added, and its button saves the file to edit
  * (it used to name the guided intake, which cannot add a check).
  */
 
@@ -39,7 +39,7 @@ test('a variable in conflict opens the requirements panel on itself', async ({ p
   expect(await store(page, 'return s.selection')).toEqual({ kind: 'variables', members: ['v_camera_standoff'] })
 })
 
-test('a file with no checks says where checks are written, and the button saves the file', async ({ page }) => {
+test('a file with no checks says how a check is added, and the button saves the file', async ({ page }) => {
   await boot(page)
   await store(page, `return s.callbacks.onSelectTemplate('cell_conflict')`)   // declares no acceptance checks
   await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
@@ -47,7 +47,7 @@ test('a file with no checks says where checks are written, and the button saves 
   await openProperties(page)
 
   await expect(page.getByText('No checks yet').first()).toBeVisible()
-  await expect(page.getByText(/The app has no form for adding a check yet/).first()).toBeVisible()
+  await expect(page.getByText(/add the check under Properties/).first()).toBeVisible()
   await expect(page.getByText(/Guided intake \(wizard\)/)).toHaveCount(0)
 
   const saved = page.waitForEvent('download')

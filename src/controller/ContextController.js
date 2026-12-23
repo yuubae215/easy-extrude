@@ -68,10 +68,11 @@ import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
   setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
-  adoptSceneEntities, docDeclaresEntity, claimArrangement, claimUnclaimed,
+  adoptSceneEntities, addCheck, setCheckValue, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
-import { planSceneAdoption, adoptionRefusalMessage, adoptionToast } from '../domain/sceneAdoption.js'
+import { sensingCheckFor } from '../context/SensingCheckOffers.js'
+import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
 import { Solid }            from '../domain/Solid.js'
@@ -294,6 +295,10 @@ export class ContextController {
     // the first-time coach's light (ADR-188). Asked each frame, so it follows the camera.
     registerCallback('onCoachRegionsRect',       ()           => this.regionsScreenRect())
     registerCallback('onImportCtxJson',          ()           => this.importContextFile())
+    // ── ADR-197 S1b: checks offered from the selected part ────────────────────
+    registerCallback('onAddSensingCheck',        (kind, deviceId, partId) => this.addSensingCheck(kind, deviceId, partId))
+    registerCallback('onSetCheckValue',          (ref, key, value) => this.setCheckValue(ref, key, value))
+    registerCallback('onRemoveCheck',            (ref)        => this.removeCheck(ref))
     registerCallback('onExportCtxJson',          ()           => this.exportContextFile())
   }
 
@@ -818,12 +823,34 @@ export class ContextController {
     if (clearing) return
     const service = this._ctrl._service
     if (typeof service?.snapshotJson !== 'function') return
-    const ui = this._ctrl._uiView
     const sceneJson = service.snapshotJson()
-    const plan = planSceneAdoption(sceneJson, ref, {
+    return this._adoptAndWrite(sceneJson, planSceneAdoption(sceneJson, ref, this._documentReading()), write, label, failMsg)
+  }
+
+  /** The document ref of a scene thing, or null when only the screen has it. */
+  refForSceneId(id) {
+    return this._ctxService.refForSceneId(id)
+  }
+
+  /** What the document already holds, as the adoption planner reads it. */
+  _documentReading() {
+    return {
       held:     this._ctxService.getProjectedIds(),
       docRefOf: id => this._ctxService.refForSceneId(id),
-    })
+    }
+  }
+
+  /**
+   * Carry out an adoption plan and write the declaration, as ONE undoable step.
+   * @param {object} sceneJson  the snapshot the plan was made from
+   * @param {import('../domain/sceneAdoption.js').AdoptionPlan} plan
+   * @param {(doc: object) => object} write
+   * @param {string} label
+   * @param {string} failMsg
+   */
+  _adoptAndWrite(sceneJson, plan, write, label, failMsg) {
+    const beforeDoc = this._ctxService.getDoc()
+    const ui = this._ctrl._uiView
     if (!plan.ok) {
       ui.showToast(adoptionRefusalMessage(plan), { type: 'warn' })
       return
@@ -844,6 +871,48 @@ export class ContextController {
         ui.showToast(`${failMsg}: ${toastReason(err)}`, { type: 'error' })
         console.error('[ContextController]', err)
       })
+  }
+
+  /**
+   * Add "can this camera see it" / "can this hand grip it" about a part
+   * (ADR-197 S1b). A check names things of the document, so whichever of the two
+   * is only on the screen enters it in the same press (ADR-159) — one undo.
+   * Nothing is filled in: how many pixels are enough stays unasked until typed.
+   *
+   * @param {'camera_sees'|'hand_fits'} kind
+   * @param {string} deviceId  scene id of the camera frame, or of the hand's tcp
+   * @param {string} partId    scene id of the Solid
+   */
+  addSensingCheck(kind, deviceId, partId) {
+    const ids = [deviceId, partId]
+    const known = new Map(ids.map(id => [id, this._ctxService.refForSceneId(id)]))
+    const label = 'Add check'
+    const failMsg = 'Could not add the check'
+    const writeWith = refOf => doc => addCheck(doc, sensingCheckFor(kind, refOf(deviceId), refOf(partId)))
+    const missing = ids.filter(id => known.get(id) == null)
+    if (missing.length === 0) {
+      const beforeDoc = this._ctxService.getDoc()
+      return this._runDocEdit(beforeDoc, writeWith(id => known.get(id))(beforeDoc), label, failMsg)
+    }
+    const sceneJson = this._ctrl._service?.snapshotJson?.()
+    if (!sceneJson) return
+    const plan = planAdoptionOf(sceneJson, missing, this._documentReading())
+    const refOf = id => known.get(id) ?? (plan.ok ? plan.refOf.get(id) : null)
+    return this._adoptAndWrite(sceneJson, plan, writeWith(refOf), label, failMsg)
+  }
+
+  /** Set (or, with null, take off) one value a check asks (ADR-197 S1b). */
+  setCheckValue(ref, key, value) {
+    const beforeDoc = this._ctxService.getDoc()
+    if (!beforeDoc) return
+    return this._runDocEdit(beforeDoc, setCheckValue(beforeDoc, ref, key, value), 'Change check', 'Could not change the check')
+  }
+
+  /** Take a check off the document (ADR-197 S1b) — one undo brings it back. */
+  removeCheck(ref) {
+    const beforeDoc = this._ctxService.getDoc()
+    if (!beforeDoc) return
+    return this._runDocEdit(beforeDoc, removeDocEntry(beforeDoc, 'check', ref), 'Remove check', 'Could not remove the check')
   }
 
   /**

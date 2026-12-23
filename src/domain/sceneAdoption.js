@@ -61,6 +61,10 @@ export const ADOPTION_REFUSAL = Object.freeze({
  * they are counted as part of the Solid with no rule of their own. Held objects
  * stop the walk — they are already in the document.
  *
+ * E also joins a robot to the ends of its transfers (ADR-163 D2, revised 2026-12-22): a transfer
+ * names its ends, and entering the document renames whatever enters, so leaving
+ * one side behind would break the robot's declaration.
+ *
  * @param {object[]} objects  serialized scene objects
  * @param {object[]} links    serialized SpatialLinks
  * @param {Set<string>} held  scene ids the document projects
@@ -77,6 +81,11 @@ export function adoptionComponent(objects, links, held, startId) {
   }
   for (const o of objects) if (o.parentId) join(o.id, o.parentId)
   for (const l of links) join(l.sourceId, l.targetId)
+  const known = new Set(objects.map(o => o.id))
+  for (const o of objects) {
+    // An end already gone is a broken transfer (ADR-178) — nothing to bring along.
+    for (const t of o.transfers ?? []) for (const end of [t.from, t.to]) if (known.has(end)) join(o.id, end)
+  }
 
   const component = new Set([startId])
   const queue = [startId]
@@ -91,7 +100,7 @@ export function adoptionComponent(objects, links, held, startId) {
 }
 
 /**
- * @typedef {{ ok: true, entities: object[], constraints: object[], sceneIds: string[], name: string }
+ * @typedef {{ ok: true, entities: object[], constraints: object[], sceneIds: string[], name: string, names: string[], refOf: Map<string, string> }
  *         | { ok: false, reason: string, name: string|null, detail: string }} AdoptionPlan
  */
 
@@ -111,20 +120,40 @@ export function adoptionComponent(objects, links, held, startId) {
  */
 export function planSceneAdoption(sceneJson, ref, { held = new Set(), docRefOf = () => null } = {}) {
   const objects = Array.isArray(sceneJson?.objects) ? sceneJson.objects : []
-  const links   = Array.isArray(sceneJson?.links)   ? sceneJson.links   : []
-
   const solid = objects.find(o => o.type === 'Solid' && !held.has(o.id) && solidRefOfSceneId(o.id) === ref)
   if (!solid) {
     return { ok: false, reason: ADOPTION_REFUSAL.NOT_ON_SCREEN, name: null,
       detail: `no object "${ref}" is on the screen` }
   }
-  const name = solid.name ?? ref
+  return planAdoptionOf(sceneJson, [solid.id], { held, docRefOf })
+}
+
+/**
+ * Plan adopting several screen things at once, by scene id — a check about a
+ * part AND a camera needs both in the document, in one step (ADR-197 S1b). What
+ * enters is the union of their components, each brought in once. The same
+ * refusals as `planSceneAdoption`, which is this with one start.
+ *
+ * @param {{objects?: object[], links?: object[]}} sceneJson
+ * @param {string[]} startIds  scene ids, none of them held by the document
+ * @param {{ held?: Set<string>, docRefOf?: (sceneId: string) => string|null }} [doc]
+ * @returns {AdoptionPlan}  `refOf` = the document ref each adopted scene id gets
+ */
+export function planAdoptionOf(sceneJson, startIds, { held = new Set(), docRefOf = () => null } = {}) {
+  const objects = Array.isArray(sceneJson?.objects) ? sceneJson.objects : []
+  const links   = Array.isArray(sceneJson?.links)   ? sceneJson.links   : []
+  const missing = startIds.find(id => held.has(id) || !objects.some(o => o.id === id))
+  if (startIds.length === 0 || missing !== undefined) {
+    return { ok: false, reason: ADOPTION_REFUSAL.NOT_ON_SCREEN, name: null,
+      detail: `no object "${missing ?? ''}" is on the screen` }
+  }
+  const name = objects.find(o => o.id === startIds[0])?.name ?? startIds[0]
   /** @param {string} detail @returns {AdoptionPlan} */
   const refuse = detail => ({ ok: /** @type {false} */ (false), reason: ADOPTION_REFUSAL.UNCONVERTIBLE, name, detail })
   const byId = new Map(objects.map(o => [o.id, o]))
   const label = id => `"${byId.get(id)?.name ?? id}"`
 
-  const component = adoptionComponent(objects, links, held, solid.id)
+  const component = new Set(startIds.flatMap(id => [...adoptionComponent(objects, links, held, id)]))
 
   // D1 — the whole scene, inverted once.
   const { dsl, refOf } = decompileLayout(sceneJson)
@@ -151,7 +180,7 @@ export function planSceneAdoption(sceneJson, ref, { held = new Set(), docRefOf =
     return refuse(`${label(folded[0])} belongs to an object already in the document`)
   }
   if (entities.length !== new Set(entities.map(e => e.ref)).size) {
-    throw new Error(`planSceneAdoption: the component of "${ref}" decompiles to duplicate refs`)
+    throw new Error(`planSceneAdoption: the component of "${name}" decompiles to duplicate refs`)
   }
 
   // D3 — an edge leaving the component ends at a held object: name it by the
@@ -160,7 +189,13 @@ export function planSceneAdoption(sceneJson, ref, { held = new Set(), docRefOf =
   // like "bin-1".
   const memberOfRef = new Map([...component].map(id => [refOf.get(id), id]))
   const written = []
-  for (const e of entities) {
+  for (const e0 of entities) {
+    // A transfer end the document already holds is named by the document's ref.
+    const from = e0.transfers ? byId.get(memberOfRef.get(e0.ref))?.transfers ?? [] : []
+    const endRef = (id, kept) => (held.has(id) ? docRefOf(id) ?? kept : kept)
+    const e = e0.transfers
+      ? { ...e0, transfers: e0.transfers.map((t, i) => ({ ...t, from: endRef(from[i]?.from, t.from), to: endRef(from[i]?.to, t.to) })) }
+      : e0
     const parentId = e.type === 'CoordinateFrame' ? byId.get(memberOfRef.get(e.ref))?.parentId : null
     if (!parentId || component.has(parentId)) { written.push(e); continue }
     const docRef = docRefOf(parentId)
@@ -195,26 +230,31 @@ export function planSceneAdoption(sceneJson, ref, { held = new Set(), docRefOf =
     && !(refOf.has(l.sourceId) && refOf.has(l.targetId)))
   if (lost) return refuse(`a link from ${label(component.has(lost.sourceId) ? lost.sourceId : lost.targetId)} cannot be written in a layout`)
 
-  return { ok: true, entities: written, constraints, sceneIds: [...component], name }
+  return { ok: true, entities: written, constraints, sceneIds: [...component], name, names: startIds.map(id => byId.get(id)?.name ?? id),
+    refOf: new Map([...component].map(id => [id, /** @type {string} */ (refOf.get(id))])) }
 }
 
 /**
  * The sentence the user reads when an adoption happened (原則 #11). When the
  * component carried more than the pressed object, it says how many entered — one
  * press moved N objects into the document and gave them new ids (ADR-163 D2).
- * @param {{entities: object[], constraints: object[], name: string}} plan  an ok plan
+ * Things asked for together are all named; only what came along is "attached".
+ * @param {{entities: object[], constraints: object[], name: string, names?: string[]}} plan  an ok plan
  * @param {boolean} hadDocument  the document existed before the press
  * @returns {string}
  */
 export function adoptionToast(plan, hadDocument) {
-  const others = plan.entities.length - 1
+  const names = plan.names ?? [plan.name]
+  const who = names.map(n => `"${n}"`).join(' and ')
+  const [was, is] = names.length > 1 ? ['were', 'are'] : ['was', 'is']
+  const others = plan.entities.length - names.length
   const links = plan.constraints.length
   const withWhat = others > 0
     ? ` together with ${others} attached object${others === 1 ? '' : 's'}${links > 0 ? ` and ${links} link${links === 1 ? '' : 's'}` : ''}`
     : links > 0 ? ` with ${links} link${links === 1 ? '' : 's'}` : ''
   return hadDocument
-    ? `"${plan.name}" was added to the document from the screen${withWhat}.`
-    : `Started a document from the screen — "${plan.name}" is now declared in it${withWhat}.`
+    ? `${who} ${was} added to the document from the screen${withWhat}.`
+    : `Started a document from the screen — ${who} ${is} now declared in it${withWhat}.`
 }
 
 /**

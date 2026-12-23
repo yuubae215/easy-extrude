@@ -53,7 +53,7 @@
 import { renderableEndEffectorFrame, nearestTargetIndex } from '../view/GraspGhostMath.js'
 import { defaultObjectiveWeights } from '../context/GraspDeclarationCatalog.js'
 import {
-  resolveCameras, selectCamera, cameraCardinality, cameraDeclarationOf, wireCameraOf, withFieldOfView,
+  resolveCameras, selectCamera, cameraCardinality, cameraDeclarationOf, cameraSensingOf, wireCameraOf, withFieldOfView,
   cameraPoseFromViewport, CAMERA_STATE,
 } from '../domain/visionCamera.js'
 import { createSetCameraCommand } from '../command/SetCameraCommand.js'
@@ -298,6 +298,10 @@ export class GraspController {
       id: frameId,
       label: frame.name ?? 'camera',
       ...declaration,
+      // What it can sense (ADR-197 D1), and the declaration as stored — an edit of
+      // one fact is written over it, so the others stay.
+      sensing: cameraSensingOf(frame),
+      stored: { ...frame.camera },
       // "Copy the current view" writes a WORLD pose; a parented camera's pose is
       // local to its parent, so the button says why it is off instead (原則 #11).
       parented: frame.parentId != null,
@@ -1117,6 +1121,26 @@ export class GraspController {
       ref,
       massProperties: body.massProperties,
       hand: subject ? handOf(subject).hand : null,
+    }
+  }
+
+  /**
+   * What can be asked of this part — every camera ("can it see it") and every
+   * robot's hand ("can it grip it") in the scene, by scene id with the document
+   * ref when it has one (ADR-197 S1b). The panel joins them with the document's
+   * checks. An empty list is "no camera and no robot", which the panel says.
+   *
+   * @param {string} partId  scene id of a Solid
+   */
+  sensingDevicesFor(partId) {
+    const refOf = id => this._ctrl._ctxCtrl?.refForSceneId?.(id) ?? null
+    return {
+      partId,
+      partRef: refOf(partId),
+      devices: [
+        ...this._cameras().map(c => ({ kind: 'camera_sees', id: c.id, ref: refOf(c.id), label: c.label })),
+        ...this._robots().filter(r => r.hasTcp).map(r => ({ kind: 'hand_fits', id: r.tcpFrame.id, ref: refOf(r.tcpFrame.id), label: r.label })),
+      ],
     }
   }
 

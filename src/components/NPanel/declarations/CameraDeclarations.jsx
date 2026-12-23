@@ -1,7 +1,8 @@
 import { useUIStore } from '../../../store/uiStore.js'
 import { COLOR } from '../../../theme/tokens.js'
-import { DEFAULT_CAMERA_DECLARATION, CAMERA_STATE, withFieldOfView } from '../../../domain/visionCamera.js'
-import { CommitField, FaceChip } from '../../Grasp/GraspFields.jsx'
+import { DEFAULT_CAMERA_DECLARATION, CAMERA_STATE, withFieldOfView, withSensing } from '../../../domain/visionCamera.js'
+import { CAMERA_DEVICE_PRESETS, matchingDevice, withDevice } from '../../../context/DevicePresets.js'
+import { CommitField, PairField, DeviceChips, FaceChip } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
 import { TERM } from '../../../view/Glossary.js'
 import { TermHint } from '../../Chrome/TermHint.jsx'
@@ -15,7 +16,8 @@ const fullDeg = (half) => Math.round((2 * half * 180) / Math.PI)
  * grasp panel and belonged to no entity (DEF-033); now it is a frame carrying a
  * `camera` declaration, and this is its panel.
  *
- * What is declared here is only what the pose cannot say: the field of view.
+ * What is declared here is only what the pose cannot say: the field of view, and
+ * what the camera can sense — its pixels and its depth range (ADR-197).
  * Where it stands and which way it looks ARE the frame's pose (Location /
  * Rotation above — ROS optical frame: +Z is the line of sight, +Y image-down),
  * moved with G / R or by "copy the current view". The wire's viewAxis is read
@@ -53,7 +55,7 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
   const commit = (axis) => (v) => {
     if (!(v > 0 && v < Math.PI / 2)) return
     const base = fov ?? { horizontal: v, vertical: v }
-    onSet(withFieldOfView(null, { ...base, [axis]: v }))
+    onSet(withFieldOfView(camera.stored, { ...base, [axis]: v }))
   }
   return (
     <div data-declaration="camera" style={{ fontSize: '10px', color: COLOR.textSecondary }}>
@@ -62,6 +64,12 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
           {(camera.errors ?? []).map((e, i) => <div key={i}>· {e}</div>)}
         </div>
       )}
+      {(camera.sensing?.errors ?? []).map((e, i) => <div key={i} style={{ color: COLOR.cautionTone }}>· {e}</div>)}
+      <DeviceChips
+        presets={CAMERA_DEVICE_PRESETS}
+        active={matchingDevice('camera', camera.stored, CAMERA_DEVICE_PRESETS)}
+        onPick={(p) => onSet(withDevice('camera', camera.stored, p))}
+      />
       <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '4px' }}>
         <CommitField
           label="half angle across (rad)"
@@ -76,7 +84,7 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
           onCommit={commit('vertical')}
         />
         {fov != null && (
-          <FaceChip label="no field of view" active={false} onClick={() => onSet({})} />
+          <FaceChip label="no field of view" active={false} onClick={() => onSet(withFieldOfView(camera.stored, null))} />
         )}
       </div>
       <div style={{ marginBottom: '6px' }}>
@@ -84,6 +92,7 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
           ? <>≈ {fullDeg(fov.horizontal)}° across × {fullDeg(fov.vertical)}° up-down. The frustum<TermHint term={TERM.FRUSTUM} /> drawn is the rectangle that is judged.</>
           : !malformed && <>no field of view declared — only the line of sight is judged, and no frustum<TermHint term={TERM.FRUSTUM} /> is drawn. The first number entered declares both ways.</>}
       </div>
+      <SensingFields camera={camera} onSet={onSet} />
 
       <button
         type="button"
@@ -106,6 +115,30 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
         </div>
       )}
       <SearchLine camera={camera} frameId={frameId} callbacks={callbacks} />
+    </div>
+  )
+}
+
+/** Pixels and depth range (ADR-197 D1). Empty = not declared, and it stays that way. */
+function SensingFields({ camera, onSet }) {
+  const { resolution, depthRange } = camera.sensing
+  return (
+    <div data-camera-sensing style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>
+      <PairField
+        labels={['image width (px)', 'image height (px)']}
+        values={resolution && [resolution.width, resolution.height]}
+        refuse={([w, h]) => (Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0 ? null : 'pixels are whole numbers above 0')}
+        onCommit={([width, height]) => onSet(withSensing(camera.stored, { resolution: { width, height } }))}
+        onClear={() => onSet(withSensing(camera.stored, { resolution: null }))}
+      />
+      <PairField
+        labels={['depth from (mm)', 'depth to (mm)']}
+        values={depthRange && [depthRange.near, depthRange.far]}
+        refuse={([n, f]) => (n >= 0 && f > n ? null : '“to” must be more than “from”')}
+        onCommit={([near, far]) => onSet(withSensing(camera.stored, { depthRange: { near, far } }))}
+        onClear={() => onSet(withSensing(camera.stored, { depthRange: null }))}
+      />
+      <div>Used by the check “can this camera see it” — add it from the part’s Properties, under Checks.</div>
     </div>
   )
 }

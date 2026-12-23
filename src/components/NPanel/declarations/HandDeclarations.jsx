@@ -6,7 +6,8 @@ import {
 } from '../../../context/GraspDeclarationCatalog.js'
 import { defaultHandFor, HAND_BODY_KIND, wireGripperFromHand } from '../../../domain/robotHand.js'
 import { mToMM } from '../../../domain/worldUnits.js'
-import { CommitField, NumField, PresetChips, FaceChip } from '../../Grasp/GraspFields.jsx'
+import { handDevicePresetsFor, matchingDevice, withDevice } from '../../../context/DevicePresets.js'
+import { CommitField, NumField, PresetChips, DeviceChips, FaceChip } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
 import { explainTerm, TERM } from '../../../view/Glossary.js'
 import { TermHint } from '../../Chrome/TermHint.jsx'
@@ -79,6 +80,7 @@ function HandEditor({ handProj, onSet }) {
   const applyPreset = (p) => put(jaw
     ? { maxOpening: mToMM(p.params.maxOpening), fingerClearance: mToMM(p.params.fingerClearance) }
     : { cupDiameter: mToMM(p.params.cupDiameter), sealTiltTolerance: p.params.sealTiltTolerance })
+  const devices = handDevicePresetsFor(hand.kind)
   const body = hand.body ?? null
   return (
     <div data-declaration="hand">
@@ -95,10 +97,16 @@ function HandEditor({ handProj, onSet }) {
         parallel jaw<TermHint term={TERM.PARALLEL_JAW} /> · suction<TermHint term={TERM.SUCTION} />
       </div>
       <PresetChips presets={presets} activeId={matchingPresetId(presets, wire)} onPick={applyPreset} />
+      <DeviceChips presets={devices} active={matchingDevice(hand.kind, hand, devices)}
+        onPick={(p) => onSet(withDevice(hand.kind, hand, p))} />
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
         {jaw ? (
           <>
-            <CommitField label="max opening (mm)" value={hand.maxOpening} onCommit={(v) => put({ maxOpening: v })} />
+            <CommitField label="max opening (mm)" value={hand.maxOpening} onCommit={(v) => put({ maxOpening: v })}
+              refuse={(v) => (hand.minOpening != null && v < hand.minOpening ? 'must not be less than min opening' : null)} />
+            <CommitField label="min opening (mm) — optional" value={hand.minOpening ?? null} onCommit={(v) => put({ minOpening: v })}
+              refuse={(v) => (v > hand.maxOpening ? 'must not be more than max opening' : null)}
+              onClear={() => { const { minOpening: _m, ...rest } = hand; onSet(rest) }} />
             <CommitField label="finger clearance (mm)" value={hand.fingerClearance} onCommit={(v) => put({ fingerClearance: v })} />
           </>
         ) : (
