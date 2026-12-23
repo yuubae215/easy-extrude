@@ -108,7 +108,7 @@ full specification in ADR-030.
 |------|---------|-----|
 | Two-phase `L`-key link creation | Select source → `L` key → click target → linkType picker overlay → confirm | ADR-030 |
 | N-panel "Spatial Links" section | List all links for selected entity with delete button per link | ADR-030 |
-| Outliner badge for linked entities | Small `⟡` icon when entity participates in ≥ 1 SpatialLink | ADR-030 |
+| Outliner badge for linked entities | Small link icon (`⟡` at first, a chain since #495) when entity participates in ≥ 1 SpatialLink | ADR-030 |
 | `AppController` guards | Block Grab / Edit / Stack / Dup for `SpatialLink`; `showToast()` on blocked ops | ADR-030 |
 
 ---
@@ -148,7 +148,7 @@ Solid 作成時の auto-Origin 生成を廃止し、**SpatialLink の端点と�
 
 | Task | Details | ADR |
 |------|---------|-----|
-| Outliner / N パネルの「参照なし」バッジ | 参照 SpatialLink が 0 件の CoordinateFrame に `⊡` バッジを表示 | ADR-033 §4 |
+| Outliner / N パネルの「参照なし」バッジ | 参照 SpatialLink が 0 件の CoordinateFrame に `⊡` バッジを表示。Outliner 側は廃止し、参照が**ある**行の鎖の印に置き換えた (#495) | ADR-033 §4 |
 | 削除警告ダイアログ | 参照 SpatialLink がある CF を削除しようとすると確認ダイアログ表示 | ADR-033 §4 |
 
 ---

@@ -337,8 +337,8 @@ export class AppController {
       this._updateTour()
     })
     // A frame's declared robot role was set (add / legacy upgrade — ADR-090): the
-    // Outliner's ROBOT badge is role-driven, and the roster the grasp panel picks
-    // from just changed.
+    // Outliner row's tooltip is role-driven, and the roster — which the robot's own
+    // row (ROBOT) and the grasp panel both read — just changed.
     this._service.on('robotRoleChanged', (id, role) => {
       outlinerView?.setRobotRole(id, role)
       this._invalidateRobotRoster()

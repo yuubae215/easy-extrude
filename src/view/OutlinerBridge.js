@@ -63,10 +63,11 @@ export class OutlinerBridge {
   // `SceneService.isExplicitVisible(id)`.
 
   /**
-   * Declared robot TF role of a row (ADR-090) → the Outliner's ROBOT badge. The
-   * badge used to key off the frame's NAME, which stopped identifying anything
+   * Declared robot TF role of a row (ADR-090) → the row's tooltip (the
+   * ROBOT row itself is derived from the roster, `outlinerRows`). The
+   * role used to be read off the frame's NAME, which stopped identifying anything
    * the moment a second robot existed; the role travels with the entity instead.
-   * The native (pre-React) outliner carries no robot badge, hence the optional call.
+   * The native (pre-React) outliner does not show it, hence the optional call.
    * @param {string} id
    * @param {'base'|'tcp'|null} robotRole
    */
