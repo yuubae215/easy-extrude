@@ -219,6 +219,8 @@ export const REGION_AXES = ['x', 'y', 'z']
  * robot_reach / collision_free — ADR-053 Phase 1: evaluate pre-baked robotics
  * measurement operands (the measurement instrument bakes the operands; the
  * predicate is the pure formal evaluation — see PredicateEngine.js / ADR-053 §2).
+ *   Either also has a NAMED form, `robot` + `target` refs (and `preGraspDistance`),
+ *   measured from the layout by `ArmPreconditions.js` — ADR-197 S2.
  * camera_sees / hand_fits — ADR-197: sensing / holding preconditions that NAME
  * things of the layout (`camera` / `hand` / `target` refs); the validator resolves
  * them (`SensingPreconditions.js`), a missing declaration blocks the check.

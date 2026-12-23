@@ -3,6 +3,7 @@ import { DeltaChip, LandingFlash, usePrevOnChange, useReducedMotion } from '../F
 import { barMotion } from '../../view/ChromeMath.js'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { COLOR } from '../../theme/tokens.js'
+import { SENSING_PREDICATE_KINDS } from '../../context/SensingPreconditions.js'
 import { checkStatusKeys, checkTransitions, unsettledCount, checkMeter } from '../../view/CheckFeedbackMath.js'
 
 /**
@@ -56,7 +57,7 @@ export function ChecksPanel() {
       <div style={{ padding: '4px 0 8px', fontSize: '10px', color: '#999', lineHeight: 1.5 }}>
         Each check is judged on measured values (reach margins, clearances) or on the layout.
         A blocked check waits for an answer on the Questions tab, or for a value
-        on the camera, hand, part or check itself — its “needs” line says which.
+        on the camera, hand, part or check itself, or for something its “needs” line names.
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '6px', fontSize: '10px', color: '#c8c8c8' }}>
         <span>
@@ -121,11 +122,15 @@ function CheckCard({ check, tick, flash }) {
         )}
 
         {/* ADR-197 D4: a declaration the check needs is set on the camera / hand /
-            part itself — not a question, so no Questions-tab button here. */}
+            part itself — not a question, so no Questions-tab button here. Only the
+            camera's and the hand's checks are set in Properties; the arm's say in
+            their own line where to go (ADR-197 D8, 原則 #34). */}
         {check.status === 'blocked' && (check.needs?.length ?? 0) > 0 && (
           <div data-check-needs={check.ref} style={{ fontSize: '10px', color: COLOR.cautionTone, marginTop: '3px' }}>
             {check.needs.map((n, i) => <div key={i}>needs: {n}</div>)}
-            <div style={{ color: '#999' }}>Select the camera, the hand or the part, and set it in Properties.</div>
+            {SENSING_PREDICATE_KINDS.includes(check.kind) && (
+              <div style={{ color: '#999' }}>Select the camera, the hand or the part, and set it in Properties.</div>
+            )}
           </div>
         )}
 

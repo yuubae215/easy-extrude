@@ -94,6 +94,7 @@ import { promoteAdmissible } from './AdmissiblePromotion.js'
 import { requiredKpis } from './RoleKpiCatalog.js'
 import { evaluatePredicate, MalformedPredicate } from './PredicateEngine.js'
 import { SENSING_PREDICATE_KINDS, resolveSensingOperands, MalformedSensingPredicate } from './SensingPreconditions.js'
+import { isNamedArmPredicate, judgeArmPredicate } from './ArmPreconditions.js'
 import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS, criteriaElementOf } from './CriteriaCatalog.js'
 import { countUnheard, BLANK_FIELD } from './CriteriaElicitation.js'
 import { isEndUser, jobFunctionOf, writesLegacyStanceRole } from './ActorStance.js'
@@ -104,11 +105,13 @@ import { againstErrors } from './ValueAgainst.js'
 
 /**
  * @param {object} ctx — Context DSL object
+ * @param {{armOf?: ((modelId: string) => import('./ArmPreconditions.js').Arm)|null}} [options]
+ *   `armOf` — the arm's shape, for the checks that name a robot (ADR-197 S2); without it they are blocked and say so
  * @returns {{ valid: boolean, errors: string[], openQuestions: object[], blockedChecks: object[],
  *             conflicts: object[], negotiationClusters: object[], promoted: string[],
  *             checkResults: object[], arrangementConflicts: object[] }}
  */
-export function validateContext(ctx) {
+export function validateContext(ctx, { armOf = null } = {}) {
   const errors        = []
   const openQuestions = []
   const blockedChecks = []
@@ -661,15 +664,20 @@ export function validateContext(ctx) {
           // blocked-by-question and not in `blockedChecks`.
           let predicate = check.predicate
           let unresolved = null
+          let judged = null
           if (SENSING_PREDICATE_KINDS.includes(predicate.kind)) {
             const r = resolveSensingOperands(predicate, ctx.specification?.layout)
             if (r.blockedBy) unresolved = r.blockedBy
             else predicate = { ...predicate, resolved: r.operands }
+          } else if (isNamedArmPredicate(predicate)) {
+            // ADR-197 S2: a robot and a part by name, measured from the layout.
+            judged = judgeArmPredicate(predicate, ctx.specification?.layout, armOf)
+            unresolved = judged.blockedBy ?? null
           }
           if (unresolved) {
             checkResults.push({ check: check.ref, status: 'blocked', blockedBy: [], needs: unresolved })
           } else {
-            const res = evaluatePredicate(predicate)
+            const res = judged ?? evaluatePredicate(predicate)
             checkResults.push({ check: check.ref, status: res.pass ? 'pass' : 'fail', violations: res.violations,
               ...(res.detail ? { detail: res.detail } : {}) })
           }

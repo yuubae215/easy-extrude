@@ -1,0 +1,138 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { armFromUrdf, isNamedArmPredicate, judgeArmPredicate } from './ArmPreconditions.js'
+import { validateContext } from './ContextValidator.js'
+import { robotModelById } from '../domain/robotModel.js'
+import { forwardKinematics } from '../robotics/Kinematics.js'
+import { DIRECTIONS, sphereDirections } from '../robotics/approachSurvey.js'
+
+const armOf = (id) => armFromUrdf(id, readFileSync(new URL(`../../${robotModelById(id).urdf}`, import.meta.url), 'utf8'))
+const at = (x, y, z) => ({ x, y, z })
+const box = (ref, position, dimensions, more = {}) => ({ ref, type: 'Solid', name: ref, position, dimensions, ...more })
+const robot = (more = {}) => [
+  { ref: 'base', type: 'CoordinateFrame', name: 'base', robotRole: 'base', robotModel: 'ur5e', position: at(0, 0, 0), ...more },
+  { ref: 'tcp', type: 'CoordinateFrame', name: 'tcp', robotRole: 'tcp', mountedOn: 'flange', parentRef: 'base', position: at(0, 0, 150) },
+]
+const PART = box('part', at(500, 0, 200), at(60, 60, 60))
+const layout = (...things) => ({ entities: [...robot(), PART, ...things] })
+const reach = (more = {}) => ({ kind: 'robot_reach', robot: 'base', target: 'part', ...more })
+const hits = (more = {}) => ({ kind: 'collision_free', robot: 'base', target: 'part', ...more })
+const ask = (p, l = layout()) => judgeArmPredicate(p, l, armOf)
+const moved = (l, ref, position) => ({ entities: l.entities.map(e => (e.ref === ref ? { ...e, position } : e)) })
+
+test('the directions cover the sphere evenly and are the same every time', () => {
+  const d = sphereDirections(DIRECTIONS)
+  assert.deepEqual(d, sphereDirections(DIRECTIONS))
+  for (const a of ['x', 'y', 'z']) assert.ok(Math.abs(d.reduce((s, v) => s + v[a], 0) / d.length) < 0.01, a)
+  assert.ok(d.every(v => Math.abs(Math.hypot(v.x, v.y, v.z) - 1) < 1e-12))
+})
+
+test('reaches: near yes, far no, and moving the part changes the answer and back', () => {
+  const l = layout()
+  const near = ask(reach(), l)
+  assert.equal(near.pass, true)
+  const far = ask(reach(), moved(l, 'part', at(1500, 0, 200)))
+  assert.equal(far.pass, false)
+  assert.deepEqual(far.violations.map(v => v.kind), ['no_direction_reaches'])
+  assert.deepEqual(ask(reach(), moved(moved(l, 'part', at(1500, 0, 200)), 'part', PART.position)), near)
+})
+
+test('the example joints really put the tool point on the part, for a turned base too', () => {
+  const half = Math.SQRT1_2
+  for (const rotation of [undefined, { x: 0, y: 0, z: half, w: half }]) {
+    const { detail } = ask(reach(), { entities: [...robot(rotation ? { rotation } : {}), PART] })
+    const f = forwardKinematics({ ...armOf('ur5e').body.chain, tcp: { xyz: [0, 0, 0.15] } }, detail.example.joints)
+    const p = rotation ? at(-f.position.y, f.position.x, f.position.z) : f.position
+    // on the part's surface: the furthest axis is exactly half a side from the centre
+    const off = ['x', 'y', 'z'].map(a => Math.abs(p[a] * 1000 - PART.position[a]))
+    assert.ok(Math.abs(Math.max(...off) - 30) < 1e-3, JSON.stringify({ rotation, off }))
+  }
+})
+
+test('touches nothing: a clear cell passes; a wall hugging the part on every side fails and names it', () => {
+  const free = ask(hits())
+  assert.equal(free.pass, true)
+  assert.deepEqual(free.detail.obstacles, [])
+  const shut = ask(hits(), layout(box('block', PART.position, at(200, 200, 200))))
+  assert.equal(shut.pass, false)
+  assert.ok(shut.violations.every(v => v.kind === 'touches' && v.by === 'block'))
+  // each reached direction is counted once
+  assert.equal(shut.violations.reduce((n, v) => n + v.directions, 0), shut.detail.reached)
+})
+
+test('a tray is walls and a floor: from above into it is clear, into the same solid block is not', () => {
+  const outer = at(400, 400, 200)
+  const place = at(500, 0, 200)
+  const tray = box('tray', place, outer, { innerDimensions: at(380, 380, 190) })
+  assert.equal(ask(hits(), layout(tray)).pass, true)
+  assert.equal(ask(hits(), layout(box('tray', place, outer))).pass, false)
+})
+
+test('the clearance is asked of the arm: the same cell fails when it must stay far away', () => {
+  const l = layout(box('table', at(500, 0, 85), at(600, 600, 170)))
+  assert.equal(ask(hits(), l).pass, true)
+  assert.equal(ask(hits({ clearance: 400 }), l).pass, false)
+})
+
+test('MOVJ and MOVL are asked only when the check gives a pre-grasp distance', () => {
+  // The rest pose looks along +X. The part is behind a wall that only the way there crosses.
+  const l = moved(layout(box('wall', at(350, 350, 600), at(700, 30, 1200), { rotation: { x: 0, y: 0, z: Math.sin(Math.PI / 8), w: Math.cos(Math.PI / 8) } }),
+    box('wall2', at(-350, -350, 600), at(700, 30, 1200), { rotation: { x: 0, y: 0, z: Math.sin(Math.PI / 8), w: Math.cos(Math.PI / 8) } })), 'part', at(0, 550, 200))
+  const pose = ask(hits(), l)
+  assert.equal(pose.pass, true)
+  assert.deepEqual(pose.detail.asked, ['atPart'])
+  const motion = ask(hits({ preGraspDistance: 100 }), l)
+  assert.deepEqual(motion.detail.asked, ['atPart', 'approachLine', 'jointMove'])
+  assert.equal(motion.pass, false)
+  assert.ok(motion.violations.some(v => v.phase === 'jointMove' && v.by.startsWith('wall')), JSON.stringify(motion.violations))
+  // with the walls away the same motion works
+  assert.equal(ask(hits({ preGraspDistance: 100 }), moved(layout(), 'part', at(0, 550, 200))).pass, true)
+})
+
+test('what is not declared blocks the check and says what to declare; nothing is filled in', () => {
+  const needs = (p, entities) => judgeArmPredicate(p, { entities }, armOf).blockedBy?.join('\n') ?? 'not blocked'
+  const [base, tcp] = robot()
+  assert.match(needs(reach(), [{ ...base, robotModel: undefined }, tcp, PART]), /base/)
+  assert.match(needs(reach(), [base, PART]), /no tcp/)
+  assert.match(needs(reach(), [base, { ...tcp, mountedOn: undefined }, PART]), /flange/)
+  assert.match(needs(reach(), [base, { ...tcp, position: at(20, 0, 150) }, PART]), /straight/)
+  assert.match(needs(reach(), [base, tcp, { ...PART, dimensions: undefined }]), /box size/)
+  // an obstacle nobody can place is not left out in silence — but the reach does not ask it
+  const unplaced = { ...box('shelf', at(0, 0, 0), at(1, 1, 1)), position: undefined }
+  assert.match(needs(hits(), [base, tcp, PART, unplaced]), /shelf/)
+  assert.equal(needs(reach(), [base, tcp, PART, unplaced]), 'not blocked')
+  assert.match(needs(hits(), [base, tcp, { ...PART, position: at(3000, 0, 0) }]), /does not reach/)
+})
+
+test('another robot\'s arm is said not to be judged', () => {
+  const second = robot({ ref: 'base2', position: at(2000, 0, 0) })[0]
+  assert.deepEqual(ask(hits(), { entities: [...robot(), second, PART] }).detail.notJudged, ['the arm of robot "base2"'])
+})
+
+test('a check that is written wrong is an error of the document', () => {
+  assert.throws(() => ask(reach({ robot: 'part' })), /not a robot base/)
+  assert.throws(() => ask(reach({ robot: 'nobody' })), /not an entity/)
+  assert.throws(() => ask(reach({ target: 'nobody' })), /not an entity/)
+  assert.throws(() => ask(reach({ clearance: 5 })), /collision_free/)
+  assert.throws(() => ask(hits({ preGraspDistance: 0 })), /preGraspDistance/)
+  assert.throws(() => isNamedArmPredicate(reach({ targets: [] })), /not both/)
+  assert.throws(() => isNamedArmPredicate(hits({ contacts: [] })), /not both/)
+  assert.equal(isNamedArmPredicate({ kind: 'robot_reach', targets: [] }), false)
+})
+
+test('through the validator: judged with the arm at hand, blocked with the way to ask without it', () => {
+  const doc = JSON.parse(readFileSync(new URL('../../examples/cell_robotics_context.json', import.meta.url), 'utf8'))
+  const named = { ...doc, acceptance: [...doc.acceptance, { ref: 'a_named', mode: 'static', predicate: { kind: 'robot_reach', robot: 'robot_base', target: 'workpiece' } }] }
+  const resultOf = (options) => {
+    const r = validateContext(named, options)
+    assert.deepEqual(r.errors, [])
+    return r.checkResults.find(c => c.check === 'a_named')
+  }
+  assert.equal(resultOf({ armOf }).status, 'pass')
+  assert.equal(resultOf().status, 'blocked')
+  assert.match(resultOf().needs[0], /cli\/index\.js check/)
+  // the recorded checks of the same file read as before
+  const others = (d) => validateContext(d).checkResults.filter(c => c.check !== 'a_named')
+  assert.deepEqual(others(named), others(doc))
+})

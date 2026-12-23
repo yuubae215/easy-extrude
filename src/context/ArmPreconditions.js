@@ -1,0 +1,201 @@
+/**
+ * ArmPreconditions — "does this robot reach it" and "does it touch anything there",
+ * asked of a robot and a part BY NAME and measured from the layout (ADR-197 S2).
+ *
+ * `robot_reach` and `collision_free` have two forms, never mixed in one check:
+ *
+ *   recorded — `targets` / `contacts`: numbers somebody measured elsewhere and wrote
+ *              down (ADR-053). They do not change when a thing is moved.
+ *   named    — `robot` + `target` (refs), optionally `preGraspDistance` (mm), and for
+ *              `collision_free` a `clearance` (mm). Judged here, from where the
+ *              things are, each time the document is read.
+ *
+ * What is asked: the pose with the tool point at the part, from any direction. With
+ * a `preGraspDistance`, also the MOVL over that distance to the part and — for
+ * `collision_free` — the MOVJ from the rest pose to where it starts. See `robotics/approachSurvey`.
+ *
+ * As in `SensingPreconditions`: a missing declaration is `blockedBy` (sentences that
+ * say what to declare), never a default; a ref that names nothing throws.
+ *
+ * This is the front's answer, not the solver's: `core/` judges grasp candidates, with
+ * an arm of zero thickness, and may pass what is stopped here.
+ *
+ * Pure. The arm's shape is handed in (`armOf`), because reading a file is not this
+ * module's to do — the CLI reads it from disk, the browser bundles it.
+ *
+ * @module context/ArmPreconditions
+ */
+
+import { resolveBodies } from '../domain/graspTargets.js'
+import { isContainer, hollowBodyGap, shellParts } from '../domain/hollowBody.js'
+import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
+import { isRobotModelId, robotModelById, UNDECLARED_ROBOT_MODEL_REASON } from '../domain/robotModel.js'
+import { ROBOT_REST_POSE } from '../domain/robotConfig.js'
+import { kinematicsDeclarationFromUrdf } from '../domain/robotKinematics.js'
+import { axialToolLengthM, toolParts, TOOL_MOUNT_NOT_AXIAL_REASON } from '../domain/robotTool.js'
+import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
+import { rotateVec3 } from '../domain/rotateVec3.js'
+import { armBodyFromUrdf, toolBody, axesOf } from '../robotics/armBody.js'
+import { surveyApproaches, PHASE } from '../robotics/approachSurvey.js'
+import { readTarget, MalformedSensingPredicate } from './SensingPreconditions.js'
+
+/** The kinds that have a named form. */
+export const ARM_PREDICATE_KINDS = Object.freeze(['robot_reach', 'collision_free'])
+
+/** Per kind: the fields that belong to the recorded form only. */
+const RECORDED_FIELDS = Object.freeze({ robot_reach: Object.freeze(['targets', 'marginMin']), collision_free: Object.freeze(['contacts', 'scope']) })
+
+/**
+ * True when the check names a robot and a part, false when it carries recorded numbers.
+ * @param {object} p  a predicate
+ * @returns {boolean}
+ * @throws {MalformedSensingPredicate} when it does both
+ */
+export function isNamedArmPredicate(p) {
+  if (!ARM_PREDICATE_KINDS.includes(p?.kind)) return false
+  if (p.robot == null && p.target == null && p.preGraspDistance == null) return false
+  const recorded = RECORDED_FIELDS[p.kind].filter(f => p[f] != null)
+  if (recorded.length) {
+    throw new MalformedSensingPredicate(`${p.kind}: names a robot and a part, and also carries ${recorded.join(' and ')} — a check is measured from the layout or holds recorded numbers, not both`)
+  }
+  return true
+}
+
+/**
+ * @typedef {{dh: object, jointLimits: object[]|null, body: object}} Arm
+ * The arm of a robot model, from its skeleton URDF.
+ * @param {string} modelId
+ * @param {string} urdfText
+ * @returns {Arm}
+ */
+export function armFromUrdf(modelId, urdfText) {
+  const kin = kinematicsDeclarationFromUrdf(urdfText)
+  if (!kin) throw new Error(`armFromUrdf: the URDF of "${modelId}" is not an arm the closed form can solve`)
+  return { dh: kin.dh, jointLimits: kin.jointLimits ?? null, body: armBodyFromUrdf(urdfText, ROBOT_REST_POSE) }
+}
+
+/**
+ * Judge a named `robot_reach` / `collision_free`.
+ * @param {object} p  a predicate for which `isNamedArmPredicate` holds
+ * @param {object|null|undefined} layout  `specification.layout`
+ * @param {((modelId: string) => Arm)|null} armOf  null where the arm's shape is not at hand
+ * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
+ * @throws {MalformedSensingPredicate}
+ */
+export function judgeArmPredicate(p, layout, armOf) {
+  const { kind } = p
+  const isDistance = (/** @type {unknown} */ n) => typeof n === 'number' && Number.isFinite(n)
+  if (typeof p.robot !== 'string' || p.robot === '') throw new MalformedSensingPredicate(`${kind}: robot must name a robot base of specification.layout`)
+  if (p.preGraspDistance != null && !(isDistance(p.preGraspDistance) && p.preGraspDistance > 0)) throw new MalformedSensingPredicate(`${kind}: preGraspDistance must be a number > 0 (mm) — got ${JSON.stringify(p.preGraspDistance)}`)
+  if (kind === 'robot_reach' && p.clearance != null) throw new MalformedSensingPredicate('robot_reach: clearance is asked by collision_free, not by the reach')
+  if (p.clearance != null && !(isDistance(p.clearance) && p.clearance >= 0)) throw new MalformedSensingPredicate(`${kind}: clearance must be a number ≥ 0 (mm) — got ${JSON.stringify(p.clearance)}`)
+
+  const entities = Array.isArray(layout?.entities) ? layout.entities.filter(Boolean) : []
+  const byRef = new Map(entities.map(e => [e.ref, e]))
+  const blockedBy = []
+
+  const t = readTarget(byRef, p.target, kind)
+  if (t.blocked) blockedBy.push(t.blocked)
+  const r = readRobot(byRef, entities, p.robot, kind)
+  if (r.blockedBy) blockedBy.push(...r.blockedBy)
+  const asksHits = kind === 'collision_free'
+  const around = asksHits ? readObstacles(entities, p.target) : null
+  if (around?.blockedBy.length) blockedBy.push(...around.blockedBy)
+  if (blockedBy.length === 0 && !armOf) blockedBy.push(ARM_NOT_AT_HAND_REASON)
+  if (blockedBy.length) return { blockedBy }
+
+  const survey = surveyApproaches({
+    arm: armOf(r.modelId), base: r.base, toolLength: r.toolLength, tool: r.tool,
+    target: { ...t.target, box: boxOf(t.target.center, t.target.rotation, t.target.size) },
+    obstacles: around?.obstacles ?? null,
+    clearance: p.clearance ?? 0,
+    preGraspDistance: p.preGraspDistance ?? null,
+  })
+  const detail = {
+    directions: survey.directions,
+    rolls: survey.rolls,
+    reached: survey.reached,
+    ok: survey.ok,
+    example: survey.example,
+    // The reach asks no obstacle, and a joint move with nothing in the way always works.
+    asked: p.preGraspDistance == null ? [PHASE.AT_PART] : asksHits ? [PHASE.AT_PART, PHASE.LINE, PHASE.JOINT_MOVE] : [PHASE.AT_PART, PHASE.LINE],
+    ...(asksHits ? {
+      obstacles: around.refs,
+      stopped: survey.stopped,
+      // Said, not skipped: an arm is not a Solid, so nothing above stands for it.
+      notJudged: entities.filter(e => isRobotBaseFrame(asFrame(e)) && e.ref !== p.robot).map(e => `the arm of robot "${e.ref}"`),
+    } : {}),
+  }
+  if (survey.reached === 0) {
+    if (asksHits) return { blockedBy: [`robot "${p.robot}" does not reach "${p.target}" — whether it touches something there can be asked once it does`] }
+    return { pass: false, detail, violations: [{ kind: 'no_direction_reaches', robot: p.robot, target: p.target, directionsTried: survey.directions }] }
+  }
+  if (survey.ok > 0) return { pass: true, violations: [], detail }
+  return { pass: false, detail, violations: survey.stopped.map(s => ({
+    kind: s.by === null ? 'line_not_followed' : 'touches', robot: p.robot, target: p.target,
+    phase: s.phase, ...(s.by === null ? {} : { by: s.by, part: s.part }), directions: s.directions,
+  })) }
+}
+
+/** 暫定 (DEF-098): until the screen hands the arm's shape to the judge (ADR-197 S2b). */
+export const ARM_NOT_AT_HAND_REASON =
+  'the command line — the screen does not measure this check yet: node cli/index.js check <file>'
+
+/** The layout names its frames by `ref`/`parentRef`; the frame predicates read the scene's words. */
+const asFrame = (e) => (e?.type === 'CoordinateFrame' ? { ...e, parentId: e.parentRef ?? null } : null)
+
+const isPlace = (v) => !!v && ['x', 'y', 'z'].every(a => Number.isFinite(v[a]))
+const isTurn = (q) => isPlace(q) && Number.isFinite(q.w)
+const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 })
+
+function readRobot(byRef, entities, ref, kind) {
+  const base = byRef.get(ref)
+  if (!base) throw new MalformedSensingPredicate(`${kind}: robot "${ref}" is not an entity of specification.layout`)
+  if (!isRobotBaseFrame(asFrame(base))) throw new MalformedSensingPredicate(`${kind}: "${ref}" is not a robot base (a CoordinateFrame with robotRole "base")`)
+  const blockedBy = []
+  if (!isRobotModelId(base.robotModel)) blockedBy.push(`robot "${ref}": ${UNDECLARED_ROBOT_MODEL_REASON}`)
+  if (base.parentRef != null) blockedBy.push(`robot "${ref}" stands on frame "${base.parentRef}" — only a base placed in the world is judged yet`)
+  if (!isPlace(base.position)) blockedBy.push(`robot "${ref}" has no position written in the layout`)
+  const rotation = base.rotation ?? IDENTITY
+  if (!isTurn(rotation)) blockedBy.push(`robot "${ref}" has a rotation that is not a quaternion`)
+
+  const tcp = entities.find(e => e.parentRef === ref && isRobotTcpFrame(asFrame(e)))
+  if (!tcp) return { blockedBy: [...blockedBy, `robot "${ref}" has no tcp — the tool's length is read from it`] }
+  if (!isTcpMountedOn(tcp.mountedOn) || !isPlace(tcp.position)) {
+    return { blockedBy: [...blockedBy, `the tcp "${tcp.ref}" does not say where it sits on the flange (mountedOn: "flange" and its position)`] }
+  }
+  const toolLength = axialToolLengthM({ translation: tcp.position, rotation: tcp.rotation ?? IDENTITY })
+  if (toolLength === null) blockedBy.push(`"${tcp.ref}": ${TOOL_MOUNT_NOT_AXIAL_REASON}`)
+  const hand = resolveHand(tcp.hand)
+  if (hand.state === HAND_STATE.MALFORMED) blockedBy.push(`the hand on "${tcp.ref}": ${hand.errors.join('; ')}`)
+  if (blockedBy.length) return { blockedBy }
+  return { modelId: robotModelById(base.robotModel).id, base: { position: base.position, rotation }, toolLength,
+    tool: toolBody(toolParts(hand.state === HAND_STATE.DECLARED ? hand.hand : null, toolLength)) }
+}
+
+/**
+ * Every body except the part. A tray is its floor and four walls. A Solid whose size
+ * or place is not known blocks the check: leaving it out would say "touches nothing"
+ * about a thing nobody looked at.
+ */
+function readObstacles(entities, targetRef) {
+  const others = entities.filter(e => e.type === 'Solid' && e.ref !== targetRef)
+  const bodies = resolveBodies(others)
+  const known = new Set(bodies.map(b => b.ref))
+  const blockedBy = others.filter(e => !known.has(e.ref)).map(e => `"${e.ref}" has no size or no position written in the layout — it cannot be told whether the arm touches it`)
+  const obstacles = bodies.flatMap(b => {
+    if (!isContainer(b)) return [{ ref: b.ref, box: boxOf(b.position, b.rotation, b.dimensions) }]
+    const gap = hollowBodyGap(b.dimensions, b.innerDimensions)
+    if (gap) { blockedBy.push(`"${b.ref}": ${gap}`); return [] }
+    return shellParts(b.dimensions, b.innerDimensions).map(({ center, half }) => {
+      const c = rotateVec3(center, b.rotation)
+      return { ref: b.ref, box: boxOf({ x: b.position.x + c.x, y: b.position.y + c.y, z: b.position.z + c.z }, b.rotation,
+        { x: half.x * 2, y: half.y * 2, z: half.z * 2 }) }
+    })
+  })
+  return { obstacles, blockedBy, refs: bodies.map(b => b.ref) }
+}
+
+function boxOf(center, rotation, size) {
+  return { center: [center.x, center.y, center.z], axes: axesOf(rotation), half: [size.x / 2, size.y / 2, size.z / 2] }
+}

@@ -34,6 +34,9 @@
  * boolean (the characteristic function of the admissible set — ADR-053 §1.1).
  * No THREE, no geometry solving here.
  *
+ * Both also have a NAMED form (`robot` + `target` refs, ADR-197 S2) that is measured
+ * from the layout. It never comes here: the validator hands it to `ArmPreconditions`.
+ *
  * @module context/PredicateEngine
  */
 

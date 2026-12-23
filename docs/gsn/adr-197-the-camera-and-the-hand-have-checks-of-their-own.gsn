@@ -57,6 +57,22 @@ artifacts
                     - "src/context/SensingCheckOffers.test.js"
                     - "e2e/sensing-checks.spec.js"
 
+                goal StageTwoA
+                uuid ab9faa9f-6b61-464b-970d-aa8c1ade2466
+                summary "S2a で、数を書かずに名前だけで届くか・当たらないかが配置から測られ、画面なしに CLI で動かして問い直せると分かる"
+                labels stage-2a
+
+                    context CostStageTwoA
+                    uuid 40b93a13-4c3d-45ea-8cf0-1677756844f5
+                    summary "工数: 見積 1 PR / 実績 2026-12-23 の 1 PR。先に使い捨ての試作をサンプルに当て、方向の数と重さを測ってから決めた。先行研究は当事者が渡した 2 本と照合し、200 方向 × 回転 12 でもサンプル 6 つの合否が変わらないことを測った"
+
+                    solution EvidenceStageTwoA
+                    uuid 17ac977c-10b6-4ea7-bce1-d04fe04fcdff
+                    summary "CLI の通しと、判定の単体テストが緑"
+                    artifacts
+                    - "src/CliCheck.test.js"
+                    - "src/context/ArmPreconditions.test.js"
+
         goal TheDesignMirrorsGeneralForms
         uuid f7f411bd-ad28-45de-88ac-f9c7e0f4f313
         summary "設計は一般的な形と準同型"
@@ -174,7 +190,7 @@ artifacts
 
                         goal D6Decision
                         uuid c18a3c34-7801-4136-a9dd-e72d8cff1453
-                        summary "段は S1 語と判定、S1b 差し出しと入力欄とプリセット、S2 アームをシーンから測る、S3 人の居る所"
+                        summary "段は S1 語と判定、S1b 差し出しと入力欄とプリセット、S2 アームをシーンから測る (S2a 判定と CLI、S2b 画面)、S3 人の居る所"
                         labels decision-D6
 
                             context D6Form
@@ -211,6 +227,26 @@ artifacts
                             - "src/context/SensingCheckOffers.test.js"
                             - "e2e/sensing-checks.spec.js"
 
+                        goal D8Decision
+                        uuid 2db51ebf-5dd9-45cf-8838-455221d85ee8
+                        summary "届く・当たらないは、ロボットとワークを名前で指し、ワークのまわりの全方向から配置で測る。動きは手前の距離を宣言したときだけ問う"
+                        labels decision-D8
+
+                            context D8Form
+                            uuid 8d53e887-bdd1-468c-88ca-f8373bba2d2e
+                            summary "一般形: 方向の球面のうち逆運動学の解を持つ部分集合の測度。空でなければ届く。当たらないはその部分集合の部分集合"
+
+                            justification D8Rejected
+                            uuid 111975c7-e46c-456b-9819-df83972a8f5a
+                            summary "却下: 上と横 4 面に限る — 斜めからしか届かない配置を不合格にする (当事者 2026-12-23)。腕を太さの無い線で見る — 当たる配置を通す。新しい検査の種類を足す — 届くという 1 つの事実に語が 2 つになる。先に MCP — 接続の設定が要り、CI から使えない"
+
+                            solution D8Evidence
+                            uuid ee6b8d70-212c-4533-8123-75672e7054fd
+                            summary "答えの関節角が手先をワークの表面へ置くこと、囲む物の名指し、壁と MOVJ、宣言不足の blocked を単体テストが問う"
+                            artifacts
+                            - "src/context/ArmPreconditions.test.js"
+                            - "src/context/CheckVocabulary.test.js"
+
                 goal MachineHowItIsComputed
                 uuid 5c7c8171-552d-4bf2-9262-c1be148131c6
                 summary "計算機: どう計算するか"
@@ -235,6 +271,22 @@ artifacts
                             artifacts
                             - "src/context/SensingPreconditions.test.js"
 
+                        goal D8MachineTheSphereIsSampled
+                        uuid 8098f9b1-1e2d-4141-878d-a9a64b29ad0e
+                        summary "方向の球を 100 点 × 回転 8 で試し、腕の円柱をカプセルと箱の共通部分で包んで箱と比べる"
+                        labels decision-D8, not-homomorphic
+
+                            context D8MachineForm
+                            uuid 501f7722-4ab2-4b30-9535-5f6d7da24ba3
+                            summary "一般形: 球面の等分布の標本による測度の近似と、包む形の交わりによる保守的な交差判定。崩れ: 測度が正でも標本が 0 になりうる (狭い通り道の見落とし)"
+
+                            solution D8MachineEvidence
+                            uuid 0ed5c682-1e57-46af-b218-cc5993b1bc50
+                            summary "標本が球を均等に覆い毎回同じであること、実際に入り込む円柱を見落とさないことを単体テストが問う"
+                            artifacts
+                            - "src/robotics/armBody.test.js"
+                            - "src/context/ArmPreconditions.test.js"
+
         goal TheTradeoffsAreNamed
         uuid ec5c5a7e-573b-4714-928d-484465f75ebf
         summary "折り合いが名指しされている"
@@ -256,5 +308,20 @@ artifacts
                     solution TheShapeIsReadAsItsBoxIsRecorded
                     uuid 9af5bbeb-155f-4d9d-a08a-5214f2037ae2
                     summary "ADR-197 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"
+
+                goal TheDirectionsAreSampled
+                uuid 944649ac-7010-4017-b9a8-f7a8503ef712
+                summary "約 11° より狭い通り道を見落とし、把持探索より厳しい太さで判定することを受け入れる"
+                labels from-D8, accepted-break
+
+                    assumption TheDirectionsAreSampledReopensWhen
+                    uuid 16d3dc88-9278-407b-aef0-8738c8d7cdc7
+                    summary "開き直す条件: 不合格と出た配置で、把持探索か現場が太さのせいでなく通る姿勢を見つけた例が 1 件出たら、方向の数を増やすか、見つかった近くを細かく探す"
+
+                    solution TheDirectionsAreSampledIsRecorded
+                    uuid 6127d940-4594-4bcd-8e27-70d5b177a291
+                    summary "ADR-197 の「正直な限界」が書き、答えは試した数を持つ"
                     artifacts
                     - "docs/adr/ADR-197-the-camera-and-the-hand-have-checks-of-their-own.md"

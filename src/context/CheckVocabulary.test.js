@@ -14,6 +14,7 @@ test('the owner\'s sentences fold onto the check they ask (当事者 2026-12-21 
   assert.equal(canonicalKeyIn('当たらない', 'check'), 'collision_free')
   assert.equal(canonicalKeyIn('干渉しない', 'check'), 'collision_free')
   assert.equal(canonicalKeyIn('届く', 'check'), 'robot_reach')
+  assert.equal(canonicalKeyIn('届く姿勢が取れるか', 'check'), 'robot_reach')
   assert.equal(canonicalKeyIn('見えるか', 'check'), 'camera_sees')
   assert.equal(canonicalKeyIn('掴めるか', 'check'), 'hand_fits')
   assert.equal(canonicalKeyIn('吸着できる', 'check'), 'hand_fits')

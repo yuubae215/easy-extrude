@@ -67,14 +67,15 @@ const isQuat = (q) => !!q && isNum(q.x) && isNum(q.y) && isNum(q.z) && isNum(q.w
 const conj = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w })
 
 /**
- * The part: a Solid with box `dimensions`. Returns its 8 world corners and its
- * size, or a blocking sentence.
+ * The part: a Solid with box `dimensions`. Returns its 8 world corners, its size
+ * and its pose, or a blocking sentence. Read by the arm's checks too
+ * (`ArmPreconditions`).
  */
-function readTarget(byRef, ref, kind) {
+export function readTarget(byRef, ref, kind) {
   if (typeof ref !== 'string' || ref === '') throw new MalformedSensingPredicate(`${kind}: target must name a thing of specification.layout`)
   const e = byRef.get(ref)
   if (!e) throw new MalformedSensingPredicate(`${kind}: target "${ref}" is not an entity of specification.layout`)
-  if (e.type !== 'Solid') throw new MalformedSensingPredicate(`${kind}: target "${ref}" is a ${e.type}, not a Solid — only a body can be seen or gripped`)
+  if (e.type !== 'Solid') throw new MalformedSensingPredicate(`${kind}: target "${ref}" is a ${e.type}, not a Solid — only a body can be seen, gripped or reached`)
   const d = e.dimensions
   if (!d || !isPos(d.x) || !isPos(d.y) || !isPos(d.z)) {
     return { blocked: `"${ref}" has no box size (dimensions x, y, z in mm) — only a box part is judged yet` }
@@ -88,7 +89,7 @@ function readTarget(byRef, ref, kind) {
     const r = rotateVec3(local, rot)
     corners.push({ x: e.position.x + r.x, y: e.position.y + r.y, z: e.position.z + r.z })
   }
-  return { target: { ref, size: { x: d.x, y: d.y, z: d.z }, corners } }
+  return { target: { ref, size: { x: d.x, y: d.y, z: d.z }, center: { ...e.position }, rotation: { ...rot }, corners } }
 }
 
 /**
