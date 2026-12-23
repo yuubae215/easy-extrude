@@ -104,7 +104,7 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - Each row: mark + name + badges + visibility toggle (eye) + delete
 - **The name comes first** (Issue #495): it is not shortened for a badge. A word badge (robot, camera, IFC
   class, place type) that does not fit beside the name goes to the next line; a name longer than the panel
-  wraps, up to three lines. Eye and ✕ revealed by hover lie over the row's end and take no width at rest
+  wraps, up to four lines. Eye and ✕ revealed by hover lie over the row's end and take no width at rest
   (a hidden row, and touch, keep a place for them), so a row's size never changes on hover. The row's
   tooltip is the full name and what each badge means.
 - **A robot has a row of its own** above its frames: `UR5e  ROBOT` → `robot_base` → `tcp`. The row is derived
@@ -113,11 +113,15 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - Marks are drawn, never emoji or typed characters.
 - **One chain means "linked"** (`LINK_MARK`), whichever way the links run; the direction is in Properties →
   Relations → Spatial Links (`Links to` / `Linked from`), for frames too. "Not linked" has no mark.
-- **On touch a row is 44px high and the eye is a 44px square** at its end; the drawer is 260px wide so the
+- **On touch a row is 44px high and the eye and the triangle are 44px squares** at its two ends; the drawer is 260px wide so the
   name keeps its room (`rowMetrics`).
 - **A row's mark tells its kind without colour** (`OutlinerRowMath.ROW_MARKS`, Issue #495): box = cube,
   sketch = pencil, coordinate frame = three axes, robot = an arm, each place type its own (`PLACE_MARKS`), imported shape = triangulated mesh, zone = dashed plate; no two kinds share a mark and
-  each has a title. A root row carries no `▶` — the tree does not open and close.
+  each has a title.
+- **Rows open and close with a triangle** (`foldRows`, Issue #495). An object starts closed, because inside is
+  its `Origin`, which every object has; a robot and a frame start open. A row that holds nothing has no
+  triangle. A closed row wears the chain when something inside it is linked. A selection made elsewhere, or a
+  reparent, opens the way to its row; while a link target is picked every row is shown. Session only, not saved.
 - **Nothing in a row takes a press while it cannot be seen** (Issue #495): ✕ is pressable only on hover /
   keyboard focus. Where there is no hover (touch) the ✕ is absent — Delete is the object toolbar's — and
   the eye is always shown.

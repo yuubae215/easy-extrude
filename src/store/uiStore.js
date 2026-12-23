@@ -1,3 +1,4 @@
+import { outlinerRows, revealRow } from '../view/OutlinerRowMath.js'
 import { IFC_RECENT_KEY, parseIfcRecent, rememberIfcClass, serializeIfcRecent } from '../domain/IFCClassRegistry.js'
 import { create } from 'zustand'
 import { FLOOR_TAB, floorTabOrThrow } from '../view/FloorTabs.js'
@@ -173,6 +174,12 @@ export const useUIStore = create((set, get) => ({
   outlinerItems: [],
   outlinerActiveId: null,
   outlinerDrawerOpen: false,
+  // Which rows the user opened or closed, by row key; a row not in it has its kind's
+  // default (`foldRows`). Written by the triangle, and by a selection / reparent that
+  // would otherwise land on a row out of sight. Session only, never saved.
+  outlinerOpenRows: {},
+  // A link target is being picked: every row is a candidate, so none is folded.
+  outlinerPicking: false,
   // ADR-111 — which SIDE of the navigator is showing. The geometry side lists
   // entities with a body; the semantic side lists the context document's shared
   // variables, which are selectable (ADR-107) but have no body and therefore no
@@ -576,18 +583,28 @@ export const useUIStore = create((set, get) => ({
       collect(id)
       return {
         outlinerItems: state.outlinerItems.filter(i => !toRemove.has(i.id)),
+        outlinerOpenRows: Object.fromEntries(Object.entries(state.outlinerOpenRows)
+          .filter(([key]) => !toRemove.has(key.replace(/^robot:/, '')))),
         outlinerActiveId: toRemove.has(state.outlinerActiveId) ? null : state.outlinerActiveId,
       }
     }),
 
-    outlinerSetActive:    (id)         => set({ outlinerActiveId: id }),
+    // A selection made elsewhere (3D, Properties) opens the way to its row.
+    outlinerSetActive: (id) => set(state => ({
+      outlinerActiveId: id,
+      outlinerOpenRows: id === state.outlinerActiveId ? state.outlinerOpenRows
+        : revealRow(outlinerRows(state.outlinerItems, state.context.robots.list), state.outlinerOpenRows, id),
+    })),
+    outlinerToggleRow:  (key, open) => set(state => ({ outlinerOpenRows: { ...state.outlinerOpenRows, [key]: open } })),
+    outlinerSetPicking: (picking)   => set({ outlinerPicking: picking }),
     outlinerClearActive:  ()           => set({ outlinerActiveId: null }),
     outlinerUpdateItem:   (id, patch)  => set(state => ({
       outlinerItems: state.outlinerItems.map(i => i.id === id ? { ...i, ...patch } : i),
     })),
-    outlinerReparentItem: (id, newParentId) => set(state => ({
-      outlinerItems: state.outlinerItems.map(i => i.id === id ? { ...i, parentId: newParentId ?? null } : i),
-    })),
+    outlinerReparentItem: (id, newParentId) => set(state => {
+      const outlinerItems = state.outlinerItems.map(i => i.id === id ? { ...i, parentId: newParentId ?? null } : i)
+      return { outlinerItems, outlinerOpenRows: revealRow(outlinerRows(outlinerItems, state.context.robots.list), state.outlinerOpenRows, id) }
+    }),
     outlinerSetDrawerOpen: (open) => set({ outlinerDrawerOpen: open }),
     // The domain lives in ONE place (view/NavigatorSides.js) and is enforced at
     // the write, exactly like `contextSetTab` / `setDocIntake` — a JSDoc union is

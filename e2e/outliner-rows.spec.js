@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 /**
  * The left panel's rows (Issue #495): a deletion says what it removed and offers
  * the way back, the Undo never takes back something else, and the marks tell the
- * kinds apart without promising a tree that opens and closes.
+ * kinds apart. Objects start closed; a triangle, a selection or a link pick opens them.
  */
 async function boot(page) {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
@@ -24,6 +24,11 @@ const call = (page, cb, name, ...args) => page.evaluate(async ([cb, name, args])
 const addBox = async (page) => {
   await page.keyboard.press('Shift+A')
   await page.getByText('Box', { exact: true }).click()
+}
+const expandAll = async (page) => {
+  const closed = page.getByRole('button', { name: 'Expand', exact: true })
+  for (let n = await closed.count(); n > 0; n--) await closed.first().click()
+  await expect(closed).toHaveCount(0)
 }
 const undoButton = (page) => page.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' })
 
@@ -114,6 +119,8 @@ test('no name is shortened for a badge, and hovering moves nothing', async ({ pa
     useUIStore.getState().callbacks.onOpenHome()
   })
   await page.getByText(/Single-arm/).first().click()
+  await expect(page.locator('[data-row-mark][title="Robot"]')).toHaveCount(1)
+  await expandAll(page)
   const names = page.locator('[data-row-name]')
   await expect(names.filter({ hasText: 'Supply bin inner floor center' })).toHaveCount(1)
   const cut = await names.evaluateAll(els => els
@@ -140,6 +147,7 @@ test('a linked frame wears one chain, and Properties says which way each link ru
   await page.getByText(/Single-arm/).first().click()
   await expect(page.locator('[data-row-mark][title="Robot"]')).toHaveCount(1)
 
+  await expandAll(page)
   const row = page.locator('[draggable]').filter({ hasText: 'Supply bin inner floor center' })
   await expect(row.locator('[data-row-linked]')).toHaveCount(1)
   await row.click()
@@ -176,4 +184,36 @@ test('a robot is one row above its frames: hiding and deleting it act on the who
   await expect.poll(drawn).toEqual([])
   await undoButton(page).click()
   await expect(mark).toHaveCount(1)
+})
+
+test('an object starts closed; its triangle, a selection elsewhere and a link pick open it', async ({ page }) => {
+  await boot(page)
+  await addBox(page)
+  const names = page.locator('[data-row-name]')
+  const origins = names.filter({ hasText: /^Origin$/ })
+  await expect(names).toHaveCount(2)
+  await expect(origins).toHaveCount(0)
+
+  // The triangle opens and closes, and does not select.
+  const selected = () => page.evaluate(() => window.__easyExtrude.selectionState().activeName)
+  const before = await selected()
+  const first = page.locator('[data-row-mark="cuboid"]').first().locator('..')
+  await first.getByRole('button', { name: 'Expand' }).click()
+  await expect(origins).toHaveCount(1)
+  expect(await selected()).toBe(before)
+  await first.getByRole('button', { name: 'Collapse' }).click()
+  await expect(origins).toHaveCount(0)
+
+  // Picking a link target shows every candidate, then the rows fold back.
+  await page.locator('#canvas-container canvas').hover()
+  await names.first().click()
+  await page.keyboard.press('l')
+  await expect(origins).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(origins).toHaveCount(0)
+
+  // Selected from outside the panel: the way to its row opens.
+  await call(page, 'outlinerOnSelect', 'Origin')
+  await expect(origins).toHaveCount(1)
+  await expect(origins).toBeInViewport()
 })

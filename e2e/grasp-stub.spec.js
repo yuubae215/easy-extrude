@@ -587,6 +587,7 @@ test('S16 — 画面で留めた箱 2 個の片方へ質量を宣言すると、
 
   // 本物の Fasten: Cube の Origin を選び、L、Cube.001 の Origin の行、Fixed · Fastened。
   const origins = page.locator('[draggable]').filter({ hasText: 'Origin' })
+  await page.getByRole('button', { name: 'Expand', exact: true }).first().click()   // rows start closed (#495)
   await origins.nth(0).click()
   await page.keyboard.press('l')
   await origins.nth(1).click()

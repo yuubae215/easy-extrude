@@ -126,13 +126,13 @@ export const LINK_MARK = Object.freeze({
 
 /**
  * The row's sizes by input. A finger needs 44px, so on touch the row is that tall
- * and the eye is a 44px square at its end; with a mouse the tree stays dense.
+ * and the eye and the triangle are 44px squares at its two ends; with a mouse the tree stays dense.
  * @param {boolean} canHover
  */
 export function rowMetrics(canHover) {
   return canHover
-    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, dockWidth: 180 }
-    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, dockWidth: 260 }
+    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, toggleWidth: 16, indent: 10, dockWidth: 180 }
+    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, toggleWidth: 44, indent: 12, dockWidth: 260 }
 }
 
 /**
@@ -228,4 +228,59 @@ export function outlinerRows(items, robots = []) {
   }
   for (const root of byParent.get(null) ?? []) visit(root, 0)
   return rows
+}
+
+/** The triangle of a row that holds others: it points at them when open. */
+export const TOGGLE_PATH = Object.freeze({ open: 'M3.5 6 8 10.5 12.5 6', closed: 'M6 3.5 10.5 8 6 12.5' })
+
+/** Whether a row that holds others is open: what the user last did, else its kind's
+ *  default. An object starts closed — inside is its `Origin`, which every object has
+ *  (#495). A robot and a frame start open: their children are what one works with. */
+function rowIsOpen(row, openByKey) {
+  return openByKey[row.key] ?? (row.robot || row.item.type === 'frame')
+}
+
+/**
+ * The rows on screen: `outlinerRows` without those inside a closed one.
+ * `open` is null for a row that holds nothing. A closed row says so when something
+ * inside it is linked (`linkedInside`), since the link's own row is out of sight.
+ *
+ * @param {ReturnType<typeof outlinerRows>} rows
+ * @param {Record<string, boolean>} openByKey  what the user opened / closed (`outlinerOpenRows`)
+ * @param {boolean} [showAll]  every row is a possible pick (link target), so nothing is folded
+ */
+export function foldRows(rows, openByKey, showAll = false) {
+  const shown = []
+  let closed = null   // the closed row we are inside
+  rows.forEach((row, i) => {
+    if (closed && row.depth > closed.depth) {
+      const { asSource, asTarget } = row.item.linked ?? {}
+      if (asSource || asTarget) closed.linkedInside = true
+      return
+    }
+    const holds = rows[i + 1]?.depth > row.depth
+    const open = holds ? showAll || rowIsOpen(row, openByKey) : null
+    const out = { ...row, open, linkedInside: false }
+    closed = open === false ? out : null
+    shown.push(out)
+  })
+  return shown
+}
+
+/**
+ * `openByKey` with every row above `id` open, so that its row can be seen; the same
+ * object when it already can (a robot's own row stands for its base frame).
+ * @param {ReturnType<typeof outlinerRows>} rows
+ * @param {Record<string, boolean>} openByKey
+ * @param {string|null} id
+ */
+export function revealRow(rows, openByKey, id) {
+  const at = rows.findIndex(r => r.item.id === id)
+  if (at < 0 || foldRows(rows, openByKey).some(r => r.item.id === id)) return openByKey
+  const next = { ...openByKey }
+  let depth = rows[at].depth
+  for (let i = at - 1; i >= 0 && depth > 0; i--) {
+    if (rows[i].depth < depth) { next[rows[i].key] = true; depth = rows[i].depth }
+  }
+  return next
 }

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { visibilityAffordance, deleteAffordance, rowMark, ROW_MARKS, ROBOT_MARK, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows } from './OutlinerRowMath.js'
+import { visibilityAffordance, deleteAffordance, rowMark, ROW_MARKS, ROBOT_MARK, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows, foldRows, revealRow } from './OutlinerRowMath.js'
 import { PLACE_TYPES } from '../domain/PlaceTypeRegistry.js'
 
 // ── The glyph is the state ───────────────────────────────────────────────────
@@ -139,4 +139,37 @@ test('each robot has one row above its frames, named by its arm; 0 robots add no
 test('on touch the row and its eye are at least 44px', () => {
   const m = rowMetrics(false)
   assert.ok(m.minHeight >= 44 && m.eyeWidth >= 44 && m.eyeHeight >= 44)
+})
+// ── Folding (#495) ───────────────────────────────────────────────────────────
+const treeOf = () => {
+  const n = (id, type, parentId = null, linked = false) => ({ id, name: id, type, parentId, linked: { asSource: linked, asTarget: false } })
+  const items = [n('zone', 'annot-region'), n('bench', 'cuboid'), n('o1', 'frame', 'bench'), n('top', 'frame', 'o1', true),
+    n('box', 'cuboid'), n('o2', 'frame', 'box'), n('base', 'frame'), n('tcp', 'frame', 'base')]
+  return outlinerRows(items, [{ id: 'base', model: { id: 'ur5e' } }])
+}
+const seen = rows => rows.map(r => r.key)
+
+test('objects start closed, robots and frames open; a row that holds nothing has no triangle', () => {
+  const rows = foldRows(treeOf(), {})
+  assert.deepEqual(rows.map(r => [r.key, r.open]), [
+    ['zone', null], ['bench', false], ['box', false], ['robot:base', true], ['base', true], ['tcp', null],
+  ])
+  // A link inside a closed row is told by that row, and only by it.
+  assert.deepEqual(rows.filter(r => r.linkedInside).map(r => r.key), ['bench'])
+  assert.ok(foldRows(treeOf(), { bench: true }).every(r => !r.linkedInside))
+  assert.deepEqual(foldRows([], {}), [])
+})
+
+test('the user can close what starts open; picking a link target shows every row', () => {
+  assert.deepEqual(seen(foldRows(treeOf(), { 'robot:base': false })), ['zone', 'bench', 'box', 'robot:base'])
+  assert.equal(foldRows(treeOf(), { 'robot:base': false }, true).length, treeOf().length)
+})
+
+test('a selection opens the way to its row, and only what is needed', () => {
+  assert.deepEqual(revealRow(treeOf(), {}, 'top'), { bench: true, o1: true })
+  const now = { 'robot:base': false }
+  assert.equal(revealRow(treeOf(), now, 'base'), now, "the robot's own row stands for its base")
+  assert.deepEqual(revealRow(treeOf(), now, 'tcp'), { 'robot:base': true, base: true })
+  assert.equal(revealRow(treeOf(), now, 'gone'), now)
+  assert.equal(revealRow(treeOf(), now, null), now)
 })

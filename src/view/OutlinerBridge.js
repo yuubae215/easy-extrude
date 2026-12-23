@@ -50,6 +50,12 @@ export class OutlinerBridge {
       useUIStore.getState().actions.outlinerSetActive(id)
   }
 
+  /** While a link target is picked every row is a candidate, so none is folded. */
+  setPicking(picking) {
+    if (this._reactEnabled)
+      useUIStore.getState().actions.outlinerSetPicking(picking)
+  }
+
   setObjectVisible(id, visible) {
     if (this._native) this._native.setObjectVisible(id, visible)
     if (this._reactEnabled)
