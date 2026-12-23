@@ -438,8 +438,8 @@ const DECLARED_VOCABULARIES = {
 // distinct 187 → 183 (#1f3a1f / #3a1f1f / #357035 / #703535 had no other user).
 // 2026-12-13: 682 → 674. ADR-183 rewrote the offer banner on chrome tokens — its
 // eight-entry link-type colour table (only `contains` is ever offered) went with it.
-const UNDECLARED_OCCURRENCE_BASELINE = 668   // ADR-193: the Matrix legend, its badges and the phone's dot read declared tones
-const UNDECLARED_DISTINCT_BASELINE   = 183
+const UNDECLARED_OCCURRENCE_BASELINE = 667   // Issue #495: the root-row triangle and its colours are gone
+const UNDECLARED_DISTINCT_BASELINE   = 182
 
 const HEX_LITERAL = /#[0-9a-fA-F]{6}\b|\b0x[0-9a-fA-F]{6}\b/g
 

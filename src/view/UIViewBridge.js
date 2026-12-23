@@ -106,7 +106,11 @@ export class UIViewBridge {
   // ── Toasts ────────────────────────────────────────────────────────────────
 
   showToast(msg, opts = {}) {
-    useUIStore.getState().actions.pushToast(msg, opts.type ?? 'info')
+    return useUIStore.getState().actions.pushToast(msg, opts.type ?? 'info', { action: opts.action ?? null })
+  }
+
+  dismissToast(id) {
+    useUIStore.getState().actions.dismissToast(id)
   }
 
   // ── N-Panel visibility ────────────────────────────────────────────────────

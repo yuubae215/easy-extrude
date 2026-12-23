@@ -5,7 +5,8 @@ import { PLACE_TYPE_MAP } from '../../domain/PlaceTypeRegistry.js'
 import { tourAnchor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { activeGlow, drawerMotion } from '../../view/ChromeMath.js'
-import { visibilityAffordance } from '../../view/OutlinerRowMath.js'
+import { visibilityAffordance, deleteAffordance, rowMark } from '../../view/OutlinerRowMath.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { ROBOT_ROLE } from '../../domain/robotFrames.js'
@@ -38,18 +39,20 @@ const ROBOT_FRAME_HINT = {
   [ROBOT_ROLE.TCP]:  'Robot TCP — how the gripper is aimed (drives the grasp wrist-cone). Select and rotate with R or in Properties.',
 }
 
-// ── Icon config per row type (the retired DOM OutlinerView carried a copy) ──────────────────────────
-const TYPE_ICON = {
-  cuboid:       { glyph: '⬡', color: COLOR.entityDefault, title: '' },
-  sketch:       { glyph: '⬡', color: '#80cbc4', title: '' },
-  imported:     { glyph: '⬡', color: '#888888', title: 'Imported mesh (read-only)' },
-  measure:      { glyph: '↔', color: COLOR.measure, title: 'Measure line' },
-  frame:        { glyph: '⊕', color: '#a0c8ff', title: 'Coordinate frame' },
-  'annot-line':   { glyph: '⟿', color: '#888888', title: 'Annotated line (Route / Boundary)' },
-  'annot-region': { glyph: '⬡', color: '#888888', title: 'Annotated region (Zone)' },
-  'annot-point':  { glyph: '⬤', color: '#888888', title: 'Annotated point (Hub / Anchor)' },
+// ── Row mark ─────────────────────────────────────────────────────────────────
+// What each kind looks like is declared in `OutlinerRowMath` (`rowMark`); this
+// only draws it. `currentColor`, so the row owns the tint.
+function RowMark({ mark }) {
+  if (mark.glyph) return mark.glyph
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+         strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round"
+         strokeDasharray={mark.dashed ? '2.4 2.2' : undefined}
+         style={{ display: 'block' }} aria-hidden="true">
+      {mark.paths.map(d => <path key={d} d={d} />)}
+    </svg>
+  )
 }
-const DEFAULT_ICON = { glyph: '⬡', color: COLOR.entityDefault, title: '' }
 
 // ── Eye glyph ─────────────────────────────────────────────────────────────────
 // Drawn rather than typed: there is no closed-eye counterpart to 👁 that renders
@@ -100,8 +103,9 @@ function buildOrderedItems(items) {
 }
 
 // ── Individual row ────────────────────────────────────────────────────────────
-function OutlinerRow({ item, depth, active, hasChildren, callbacks, draggingId, setDraggingId }) {
+function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId }) {
   const [hovered, setHovered] = useState(false)
+  const [deleteFocused, setDeleteFocused] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editValue, setEditValue] = useState('')
   const inputRef = useRef(null)
@@ -135,19 +139,16 @@ function OutlinerRow({ item, depth, active, hasChildren, callbacks, draggingId, 
 
   // ── Place type badge + icon color override ────────────────────────────────
   const ptEntry = placeType ? PLACE_TYPE_MAP.get(placeType) : null
-  const iconDef = TYPE_ICON[type] ?? DEFAULT_ICON
+  const iconDef = rowMark(type)
   const iconColor = ptEntry ? ptEntry.color : iconDef.color
 
   // ── Visibility affordance (eye glyph + grey-out) ──────────────────────────
   // Single derivation point for "this row is hidden" (#4); a hidden row states
   // so without needing hover (#11) — see OutlinerRowMath.
-  const vis = visibilityAffordance({ visible, hovered, active })
+  const canHover = hasFinePointer()
+  const vis = visibilityAffordance({ visible, hovered, active, canHover })
+  const del = deleteAffordance({ hovered, focused: deleteFocused, canHover })
   const dimStyle = { opacity: vis.contentOpacity, transition: iconTransition }
-
-  // ── Triangle / connector glyph ────────────────────────────────────────────
-  const triStyle = depth > 0
-    ? { color: '#555', fontSize: 10, marginLeft: -14, marginRight: 2, flexShrink: 0, lineHeight: 1 }
-    : { color: hasChildren ? '#cc7a00' : '#444', fontSize: hasChildren ? 9 : 8, flexShrink: 0, lineHeight: 1 }
 
   // ── Rename handlers ────────────────────────────────────────────────────────
   const startEdit = () => {
@@ -213,15 +214,18 @@ function OutlinerRow({ item, depth, active, hasChildren, callbacks, draggingId, 
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      {/* Triangle / connector */}
-      <span style={triStyle}>
-        {depth > 0 ? '└' : '▶'}
-      </span>
+      {/* Child connector. A root row carries no mark here: it used to show ▶,
+          which reads as "opens and closes" while the tree does neither (#495). */}
+      {depth > 0 && (
+        <span style={{ color: '#555', fontSize: 10, marginLeft: -14, marginRight: 2, flexShrink: 0, lineHeight: 1 }}>
+          └
+        </span>
+      )}
 
       {/* Icon */}
       <span style={{ color: iconColor, fontSize: 12, flexShrink: 0, lineHeight: 1, ...dimStyle }}
-            title={iconDef.title}>
-        {iconDef.glyph}
+            title={iconDef.title} data-row-mark={type}>
+        <RowMark mark={iconDef} />
       </span>
 
       {/* Name or inline rename input */}
@@ -354,20 +358,23 @@ function OutlinerRow({ item, depth, active, hasChildren, callbacks, draggingId, 
         <EyeIcon open={vis.eyeOpen} />
       </span>
 
-      {/* Delete */}
-      <button
+      {/* Delete — reachable only while it can be seen (#495). Without hover it is
+          not drawn at all: on touch the object toolbar's Delete does this. */}
+      {del.present && <button
         title="Delete"
         aria-label="Delete"
+        onFocus={() => setDeleteFocused(true)}
+        onBlur={() => setDeleteFocused(false)}
         onClick={e => { e.stopPropagation(); callbacks.outlinerOnDelete?.(id) }}
         style={{
           color: '#888', fontSize: 10, flexShrink: 0,
-          opacity: hovered ? 1 : 0, transition: iconTransition,
+          opacity: del.shown ? 1 : 0, pointerEvents: del.shown ? 'auto' : 'none', transition: iconTransition,
           lineHeight: 1, padding: '0 2px', cursor: 'pointer',
           background: 'none', border: 'none',
         }}
       >
         ✕
-      </button>
+      </button>}
     </div>
   )
 }
@@ -572,9 +579,6 @@ export function Outliner() {
 
   const orderedItems = buildOrderedItems(items)
 
-  // Compute which ids have children (for triangle color)
-  const parentIds = new Set(items.map(i => i.parentId).filter(Boolean))
-
   const translate = (!isMobile || drawerOpen) ? 'translateX(0)' : 'translateX(-100%)'
 
   return (
@@ -648,7 +652,6 @@ export function Outliner() {
               item={item}
               depth={depth}
               active={item.id === activeId}
-              hasChildren={parentIds.has(item.id)}
               callbacks={callbacks}
               draggingId={draggingId}
               setDraggingId={setDraggingId}

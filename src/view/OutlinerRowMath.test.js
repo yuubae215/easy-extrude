@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { visibilityAffordance } from './OutlinerRowMath.js'
+import { readFileSync } from 'node:fs'
+import { visibilityAffordance, deleteAffordance, rowMark, ROW_MARKS } from './OutlinerRowMath.js'
 
 // ── The glyph is the state ───────────────────────────────────────────────────
 
@@ -77,4 +78,38 @@ test('every field is populated for all 8 input combinations', () => {
       }
     }
   }
+})
+
+// ── Issue #495: no control that takes a press while it cannot be seen ────────
+
+test('without hover the eye is always on — nothing could reveal it', () => {
+  assert.equal(visibilityAffordance({ visible: true, canHover: false }).eyeOpacity, 1)
+})
+
+test('delete is shown only on hover or keyboard focus, and is absent without hover', () => {
+  assert.deepEqual(deleteAffordance({}), { present: true, shown: false })
+  assert.equal(deleteAffordance({ hovered: true }).shown, true)
+  assert.equal(deleteAffordance({ focused: true }).shown, true)
+  // A tap makes the browser report hover; that must not bring the button back.
+  assert.deepEqual(deleteAffordance({ hovered: true, canHover: false }), { present: false, shown: false })
+})
+
+test('every row kind has a title and a mark no other kind has, colour aside', () => {
+  const seen = new Map()
+  for (const [type, m] of Object.entries(ROW_MARKS)) {
+    assert.ok(m.title, `${type} has no title`)
+    assert.ok(!!m.glyph !== !!m.paths, `${type} declares a glyph or paths, not both`)
+    const shape = m.glyph ?? m.paths.join('|')
+    assert.ok(!seen.has(shape), `${type} looks like ${seen.get(shape)}`)
+    seen.set(shape, type)
+  }
+})
+
+test('every row type AppController declares has a mark, and an undeclared one throws', () => {
+  const src = readFileSync(new URL('../controller/AppController.js', import.meta.url), 'utf8')
+  const start = src.indexOf('const type = obj instanceof ImportedMesh')
+  const chain = src.slice(start, src.indexOf('outlinerView?.addObject', start))
+  const types = [...chain.matchAll(/[?:]\s*'([a-z-]+)'/g)].map(m => m[1])
+  assert.deepEqual([...types].sort(), Object.keys(ROW_MARKS).sort())
+  assert.throws(() => rowMark('spline'), /undeclared/)
 })

@@ -101,7 +101,16 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
     (`view/NavigatorSides.js`); an undeclared kind throws, and
     `src/NavigatorAddressCensus.test.js` counts selectable kinds with no address (0).
 - Geometry side lists all objects in the scene
-- Each row: icon + name + badges + visibility toggle (eye) + delete
+- Each row: mark + name + badges + visibility toggle (eye) + delete
+- **A row's mark tells its kind without colour** (`OutlinerRowMath.ROW_MARKS`, Issue #495): box = cube,
+  sketch = pencil, imported shape = triangulated mesh, zone = dashed plate; no two kinds share a mark and
+  each has a title. A root row carries no `▶` — the tree does not open and close.
+- **Nothing in a row takes a press while it cannot be seen** (Issue #495): ✕ is pressable only on hover /
+  keyboard focus. Where there is no hover (touch) the ✕ is absent — Delete is the object toolbar's — and
+  the eye is always shown.
+- **A deletion says so and offers the way back**, from every entrance (✕ / X / toolbar / long-press):
+  toast `Deleted "<name>"  [Undo]`, 7 s. The Undo is the history's own step, so the toast leaves as soon
+  as the deletion is no longer the newest entry.
 - Active row: highlighted
 - CoordinateFrames displayed indented under their parent object
 - **Hidden rows announce themselves without hover** (`OutlinerRowMath`): the eye
