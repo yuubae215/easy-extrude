@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { selectRobotRow } from './outlinerRows.js'
 
 /**
  * WHICH ARM a robot is, per robot — ADR-179 S2.
@@ -154,7 +155,7 @@ test('in the realistic look, a UR20 is drawn from its primitive build on the sam
   }
   // Nothing fell back: no failure toast, and the UR20's own panel says what it shows (Q6 — the panel, not a toast).
   await expect(page.getByText(/Could not load the realistic robot mesh/)).toHaveCount(0)
-  await page.locator('[draggable="true"]').filter({ has: page.getByText('robot_base', { exact: true }) }).first().click()
+  await selectRobotRow(page)
   await openRobotPanel(page)
   await expect(page.getByTestId('robot-appearance-status')).toHaveText(/realistic — UR20 \(6-axis\) built from primitive shapes/)
   expect(errors).toEqual([])
@@ -189,7 +190,7 @@ test('a document whose robot declares no model draws no arm and says why — nev
   expect(r.marker, 'an arm was drawn for a robot whose model nobody declared').toBeNull()
 
   // The robot's own panel says why, and is where the choice is made.
-  await page.locator('[draggable="true"]').filter({ has: page.getByText('robot_base', { exact: true }) }).first().click()
+  await selectRobotRow(page)
   await openRobotPanel(page)
   await expect(page.getByTestId('robot-model-undeclared')).toContainText('not declared')
   await page.locator('[data-declaration="robotModel"] select').selectOption('ur5e')

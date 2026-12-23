@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { expandAll } from './outlinerRows.js'
 
 /**
  * The TCP is the robot/gripper interface, derived from the tool mount — ADR-151.
@@ -47,6 +48,7 @@ async function addRobot(page) {
   await page.keyboard.press('Shift+A')
   await page.locator('[data-robot-model="ur5e"]').click()   // Add ▸ Robot ▸ UR5e (ADR-179 S3)
   await expect.poll(async () => (await tcpState(page)).robots.filter(r => r.marker).length).toBeGreaterThan(0)
+  await expandAll(page)   // its frames' rows
 }
 
 function outlinerRow(page, name) {

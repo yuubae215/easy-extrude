@@ -28,6 +28,16 @@ export function drivesSourcePose(link) {
 }
 
 /**
+ * True when the link's source takes its position from its target, whichever way:
+ * a fixed joint, or a `mounts` (an annotation placed on a frame).
+ * @param {{jointType?: string|null, semanticType?: string|null}} link
+ * @returns {boolean}
+ */
+export function inheritsPose(link) {
+  return drivesSourcePose(link) || link?.semanticType === 'mounts'
+}
+
+/**
  * The root objects carried along when `movedIds` move, NOT including the moved
  * ones themselves.
  *

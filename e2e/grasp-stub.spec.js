@@ -20,6 +20,7 @@
  * The suite SKIPS (not passes) when the lane is off, and the skip says why.
  */
 import { test, expect } from '@playwright/test'
+import { expandAll } from './outlinerRows.js'
 
 const STUB_ON = process.env.VITE_GRASP_STUB === '1'
 
@@ -41,6 +42,7 @@ async function boot(page, scenario) {
 }
 
 async function selectRow(page, name) {
+  await expandAll(page)
   await page.locator('[draggable]').filter({ hasText: name }).first().click()
 }
 
@@ -587,6 +589,7 @@ test('S16 — 画面で留めた箱 2 個の片方へ質量を宣言すると、
 
   // 本物の Fasten: Cube の Origin を選び、L、Cube.001 の Origin の行、Fixed · Fastened。
   const origins = page.locator('[draggable]').filter({ hasText: 'Origin' })
+  await expandAll(page)
   await origins.nth(0).click()
   await page.keyboard.press('l')
   await origins.nth(1).click()

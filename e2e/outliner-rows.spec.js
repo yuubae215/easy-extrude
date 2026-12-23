@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test'
+import { expandAll } from './outlinerRows.js'
 
 /**
  * The left panel's rows (Issue #495): a deletion says what it removed and offers
  * the way back, the Undo never takes back something else, and the marks tell the
- * kinds apart without promising a tree that opens and closes.
+ * kinds apart. Rows start closed; a triangle, a selection or a link pick opens them.
  */
 async function boot(page) {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
@@ -96,7 +97,7 @@ test('a deleted end of a link comes back with its link mark', async ({ page }) =
     const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
     return useUIStore.getState().outlinerItems.find(i => i.name.startsWith('Power inlet'))?.linked ?? null
   })
-  await expect.poll(linked).toEqual({ asSource: true, asTarget: false })
+  await expect.poll(linked).toMatchObject({ asSource: true, asTarget: false })
   await page.evaluate(async () => {
     const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
     const s = useUIStore.getState()
@@ -104,7 +105,7 @@ test('a deleted end of a link comes back with its link mark', async ({ page }) =
   })
   await expect.poll(linked).toBe(null)
   await undoButton(page).click()
-  await expect.poll(linked).toEqual({ asSource: true, asTarget: false })
+  await expect.poll(linked).toMatchObject({ asSource: true, asTarget: false })
 })
 
 test('no name is shortened for a badge, and hovering moves nothing', async ({ page }) => {
@@ -114,6 +115,8 @@ test('no name is shortened for a badge, and hovering moves nothing', async ({ pa
     useUIStore.getState().callbacks.onOpenHome()
   })
   await page.getByText(/Single-arm/).first().click()
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
+  await expandAll(page)
   const names = page.locator('[data-row-name]')
   await expect(names.filter({ hasText: 'Supply bin inner floor center' })).toHaveCount(1)
   const cut = await names.evaluateAll(els => els
@@ -138,8 +141,9 @@ test('a linked frame wears one chain, and Properties says which way each link ru
     useUIStore.getState().callbacks.onOpenHome()
   })
   await page.getByText(/Single-arm/).first().click()
-  await expect(page.locator('[data-row-mark][title="Robot"]')).toHaveCount(1)
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
 
+  await expandAll(page)
   const row = page.locator('[draggable]').filter({ hasText: 'Supply bin inner floor center' })
   await expect(row.locator('[data-row-linked]')).toHaveCount(1)
   await row.click()
@@ -158,6 +162,8 @@ test('a robot is one row above its frames: hiding and deleting it act on the who
   await expect(mark).toHaveCount(1)
   const row = mark.locator('..')
   await expect(row.locator('[data-row-name]')).toHaveText('UR5e')
+  await expect(page.locator('[data-row-name]').filter({ hasText: /^(robot_base|tcp)$/ })).toHaveCount(0)
+  await expandAll(page)
   const order = await page.locator('[data-row-name]').allTextContents()
   expect(order.slice(order.indexOf('UR5e'))).toEqual(['UR5e', 'robot_base', 'tcp'])
 
@@ -176,4 +182,79 @@ test('a robot is one row above its frames: hiding and deleting it act on the who
   await expect.poll(drawn).toEqual([])
   await undoButton(page).click()
   await expect(mark).toHaveCount(1)
+})
+
+test('a row starts closed; its triangle, a selection elsewhere and a link pick open it', async ({ page }) => {
+  await boot(page)
+  await addBox(page)
+  const names = page.locator('[data-row-name]')
+  const origins = names.filter({ hasText: /^Origin$/ })
+  await expect(names).toHaveCount(2)
+  await expect(origins).toHaveCount(0)
+
+  // The triangle opens and closes, and does not select.
+  const selected = () => page.evaluate(() => window.__easyExtrude.selectionState().activeName)
+  const before = await selected()
+  const first = page.locator('[data-row-mark="cuboid"]').first().locator('..')
+  await first.getByRole('button', { name: 'Expand' }).click()
+  await expect(origins).toHaveCount(1)
+  expect(await selected()).toBe(before)
+  await first.getByRole('button', { name: 'Collapse' }).click()
+  await expect(origins).toHaveCount(0)
+
+  // Picking a link target shows every candidate, then the rows fold back.
+  await page.locator('#canvas-container canvas').hover()
+  await names.first().click()
+  await page.keyboard.press('l')
+  await expect(origins).toHaveCount(2)
+  await page.keyboard.press('Escape')
+  await expect(origins).toHaveCount(0)
+
+  // Selected from outside the panel: the way to its row opens.
+  await call(page, 'outlinerOnSelect', 'Origin')
+  await expect(origins).toHaveCount(1)
+  await expect(origins).toBeInViewport()
+})
+
+test('what is fixed to another sits under it; picking the robot in 3D opens the way to its row', async ({ page }) => {
+  await boot(page)
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
+  const names = page.locator('[data-row-name]')
+  await expect(names).toHaveText(['Cell footprint', 'Power inlet (100V)', 'Workbench', 'Robot pedestal', 'Supply bin (bulk workpieces)', 'Output tray'])
+
+  await call(page, 'outlinerOnSelect', 'robot_base')
+  await expect(names.filter({ hasText: /^UR5e$/ })).toBeInViewport()
+  const all = await names.allTextContents()
+  expect(all.slice(all.indexOf('Robot pedestal'), all.indexOf('UR5e') + 1))
+    .toEqual(['Robot pedestal', 'Origin', 'Robot mounting surface', 'UR5e'])
+
+  await expandAll(page)
+  const open = await names.allTextContents()
+  expect(open.slice(open.indexOf('Supply bin inner floor center'), open.indexOf('Output tray')).filter(n => n !== 'Origin'))
+    .toEqual(['Supply bin inner floor center', 'Workpiece 1', 'Workpiece 2', 'Workpiece 3'])
+})
+
+test('a part hidden inside a closed row is told by that row, until it is shown again', async ({ page }) => {
+  await boot(page)
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
+  const told = page.locator('[data-row-hidden-inside]')
+  await expect(told).toHaveCount(0)
+  await call(page, 'outlinerOnVisible', 'Workpiece 1', false)
+  await expect(told).toHaveCount(1)
+  const bin = told.locator('..')
+  await expect(bin.locator('[data-row-name]')).toHaveText('Supply bin (bulk workpieces)')
+  await expect(bin).toHaveAttribute('title', /Something inside is hidden/)
+  await page.mouse.move(700, 500)
+  await call(page, 'outlinerOnVisible', 'Workpiece 1', true)
+  await expect(told).toHaveCount(0)
 })

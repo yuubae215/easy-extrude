@@ -5,7 +5,7 @@ import { PLACE_TYPE_MAP } from '../../domain/PlaceTypeRegistry.js'
 import { tourAnchor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { activeGlow, drawerMotion } from '../../view/ChromeMath.js'
-import { visibilityAffordance, deleteAffordance, rowMark, rowMetrics, outlinerRows, LINK_MARK, ROBOT_MARK } from '../../view/OutlinerRowMath.js'
+import { visibilityAffordance, deleteAffordance, rowMark, rowMetrics, outlinerRows, foldRows, TOGGLE_PATH, LINK_MARK, ROBOT_MARK } from '../../view/OutlinerRowMath.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
@@ -103,7 +103,9 @@ function WordBadge({ color, dimStyle, children }) {
 // ── Individual row ────────────────────────────────────────────────────────────
 // `robot`: the derived row above a robot's frames (`outlinerRows`). It acts on the
 // robot through the base frame's id; its name is the arm's model, so it is not renamed.
-function OutlinerRow({ item, depth, robot, active, callbacks, draggingId, setDraggingId }) {
+// `open`: null when the row holds nothing; the triangle calls `onToggle` (absent while
+// a link target is picked — everything is shown then).
+function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onToggle, active, callbacks, draggingId, setDraggingId }) {
   const [hovered, setHovered] = useState(false)
   const [deleteFocused, setDeleteFocused] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -159,6 +161,8 @@ function OutlinerRow({ item, depth, robot, active, callbacks, draggingId, setDra
     ifcEntry?.name, ptEntry?.label,
     !robot && linked.asSource && 'Links to another object',
     !robot && linked.asTarget && 'Another object links to this',
+    linkedInside && 'Something inside is linked',
+    hiddenInside && 'Something inside is hidden',
   ].filter(Boolean).join('\n')
 
   // ── Rename handlers ────────────────────────────────────────────────────────
@@ -206,7 +210,7 @@ function OutlinerRow({ item, depth, robot, active, callbacks, draggingId, setDra
         alignItems: canHover ? 'flex-start' : 'center',
         minHeight: size.minHeight,
         lineHeight: ROW_LINE,
-        padding: `${size.padY}px ${canHover ? 4 : 0}px ${size.padY}px ${(canHover ? 8 : 10) + depth * 14}px`,
+        padding: `${size.padY}px ${canHover ? 4 : 0}px ${size.padY}px ${(canHover ? 2 : 0) + depth * size.indent}px`,
         cursor: 'pointer',
         gap: 4,
         background: active
@@ -229,12 +233,27 @@ function OutlinerRow({ item, depth, robot, active, callbacks, draggingId, setDra
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
-      {/* Child connector. A root row carries no mark here: it used to show ▶,
-          which reads as "opens and closes" while the tree does neither (#495). */}
-      {depth > 0 && (
-        <span style={{ color: '#555', fontSize: 10, marginLeft: -11, marginRight: -3, flexShrink: 0 }}>
-          └
-        </span>
+      {/* Opens and closes what the row holds. A row that holds nothing keeps the
+          place, so marks line up; it carries no triangle (#495: one that does
+          nothing when pressed is a lie). */}
+      {open === null ? <span style={{ width: size.toggleWidth, flexShrink: 0 }} /> : (
+        <button
+          type="button"
+          aria-label={open ? 'Collapse' : 'Expand'} aria-expanded={open}
+          title={open ? 'Collapse' : 'Expand'}
+          disabled={!onToggle}
+          onClick={e => { e.stopPropagation(); onToggle?.() }}
+          style={{
+            width: size.toggleWidth, height: size.eyeHeight, flexShrink: 0, padding: 0,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: 'none', border: 'none', color: '#aaa', cursor: onToggle ? 'pointer' : 'default',
+          }}
+        >
+          <svg width={canHover ? 11 : 16} height={canHover ? 11 : 16} viewBox="0 0 16 16" fill="none" stroke="currentColor"
+               strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+            <path d={open ? TOGGLE_PATH.open : TOGGLE_PATH.closed} />
+          </svg>
+        </button>
       )}
 
       {/* Icon */}
@@ -272,7 +291,7 @@ function OutlinerRow({ item, depth, robot, active, callbacks, draggingId, setDra
           style={{
             minWidth: 0, color: vis.nameColor, fontStyle: vis.nameStyle, fontSize: 12,
             overflow: 'hidden', overflowWrap: 'anywhere',
-            display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3,
+            display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4,
             transition: rowTransition,
           }}
           onDoubleClick={e => { e.stopPropagation(); if (!robot) startEdit() }}
@@ -289,8 +308,15 @@ function OutlinerRow({ item, depth, robot, active, callbacks, draggingId, setDra
       {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
       </div>
 
+      {/* Something hidden is inside this closed row (#11). Not the row's own eye. */}
+      {hiddenInside && (
+        <span data-row-hidden-inside style={{ color: COLOR.textSecondary, flexShrink: 0, height: ROW_LINE, display: 'flex', alignItems: 'center', ...dimStyle }}>
+          <EyeIcon open={false} size={15} />
+        </span>
+      )}
+
       {/* Linked — one chain whichever way the links run (`LINK_MARK`). */}
-      {!robot && (linked.asSource || linked.asTarget) && (
+      {(linkedInside || (!robot && (linked.asSource || linked.asTarget))) && (
         <span data-row-linked style={{ color: LINK_MARK.color, flexShrink: 0, height: ROW_LINE, display: 'flex', alignItems: 'center', ...dimStyle }}>
           <RowMark mark={LINK_MARK} />
         </span>
@@ -549,7 +575,9 @@ export function Outliner() {
   const [draggingId, setDraggingId] = useState(null)
 
   const robots = useUIStore(s => s.context.robots.list)
-  const rows = outlinerRows(items, robots)
+  const picking = useUIStore(s => s.outlinerPicking)
+  const actions = useUIStore(s => s.actions)
+  const rows = foldRows(outlinerRows(items, robots), useUIStore(s => s.outlinerOpenRows), picking)
 
   const translate = (!isMobile || drawerOpen) ? 'translateX(0)' : 'translateX(-100%)'
 
@@ -618,11 +646,15 @@ export function Outliner() {
       {/* Body — the residents of the current side */}
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {side === NAVIGATOR_SIDE.GEOMETRY
-          ? rows.map(({ key, item, depth, robot }) => (
+          ? rows.map(({ key, item, depth, robot, open, linkedInside, hiddenInside }) => (
             <OutlinerRow
               key={key}
               item={item}
               robot={robot}
+              open={open}
+              linkedInside={linkedInside}
+              hiddenInside={hiddenInside}
+              onToggle={picking ? null : () => actions.outlinerToggleRow(key, !open)}
               depth={depth}
               active={item.id === activeId}
               callbacks={callbacks}

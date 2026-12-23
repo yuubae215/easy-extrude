@@ -126,13 +126,13 @@ export const LINK_MARK = Object.freeze({
 
 /**
  * The row's sizes by input. A finger needs 44px, so on touch the row is that tall
- * and the eye is a 44px square at its end; with a mouse the tree stays dense.
+ * and the eye and the triangle are 44px squares at its two ends; with a mouse the tree stays dense.
  * @param {boolean} canHover
  */
 export function rowMetrics(canHover) {
   return canHover
-    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, dockWidth: 180 }
-    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, dockWidth: 260 }
+    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, toggleWidth: 16, indent: 10, dockWidth: 180 }
+    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, toggleWidth: 44, indent: 12, dockWidth: 260 }
 }
 
 /**
@@ -200,12 +200,44 @@ export function rowMark(type, placeType = null) {
 }
 
 /**
+ * Where each root thing sits when it takes its position from another (fixed to it, or
+ * mounted on it): the frame it is fixed to. Moving that frame's object moves it too, so
+ * the tree says so. Fixed in two places it has no one parent, and in a loop none at all;
+ * then it stays a root, and the chain on its row is what tells of the links.
+ * @returns {Map<string, string>} root item id → frame id
+ */
+function carriedUnder(items) {
+  const byId = new Map(items.map(i => [i.id, i]))
+  const rootOf = (id) => {
+    let at = byId.get(id)
+    while (at?.parentId && byId.has(at.parentId)) at = byId.get(at.parentId)
+    return at.id
+  }
+  const targets = new Map()
+  for (const item of items) for (const target of item.linked?.poseFrom ?? []) {
+    if (!byId.has(target)) continue   // its other end was deleted
+    const root = rootOf(item.id)
+    targets.set(root, [...(targets.get(root) ?? []), target])
+  }
+  const under = new Map([...targets].filter(([, t]) => t.length === 1).map(([root, [t]]) => [root, t]))
+  const loops = [...under.keys()].filter(root => {
+    const seen = new Set()
+    let at = root
+    while (under.has(at) && !seen.has(at)) { seen.add(at); at = rootOf(under.get(at)) }
+    return at === root
+  })
+  loops.forEach(root => under.delete(root))
+  return under
+}
+
+/**
  * The rows of the geometry side, parents before children, with a row for each
  * robot above its frames: the scene has no robot entity — a robot is its base
  * frame (ADR-090) — so without this the robot was the one thing whose parts had
  * no whole. The robot row is DERIVED here and stored nowhere: it carries the base
  * frame's id, so selecting, hiding or deleting it does that to the robot. Its name
  * is the arm's model, or `Robot` while none is declared.
+ * A thing that moves with another sits under the frame it is fixed to (`carriedUnder`).
  *
  * @param {ReadonlyArray<{id: string, parentId: string|null, name: string}>} items
  * @param {ReadonlyArray<{id: string, model?: {id: string|null}|null}>} robots  the roster (`context.robots.list`)
@@ -213,9 +245,11 @@ export function rowMark(type, placeType = null) {
  */
 export function outlinerRows(items, robots = []) {
   const robotById = new Map(robots.map(r => [r.id, r]))
+  const under = carriedUnder(items)
   const byParent = new Map()
-  for (const item of items) {
-    const key = item.parentId ?? null
+  // A frame's own children first, then what is fixed to it.
+  for (const item of [...items.filter(i => !under.has(i.id)), ...items.filter(i => under.has(i.id))]) {
+    const key = under.get(item.id) ?? item.parentId ?? null
     if (!byParent.has(key)) byParent.set(key, [])
     byParent.get(key).push(item)
   }
@@ -228,4 +262,56 @@ export function outlinerRows(items, robots = []) {
   }
   for (const root of byParent.get(null) ?? []) visit(root, 0)
   return rows
+}
+
+/** The triangle of a row that holds others: it points at them when open. */
+export const TOGGLE_PATH = Object.freeze({ open: 'M3.5 6 8 10.5 12.5 6', closed: 'M6 3.5 10.5 8 6 12.5' })
+
+/**
+ * The rows on screen: `outlinerRows` without those inside a closed one.
+ * Every row starts closed (#495): inside an object is mostly its `Origin`, which
+ * every object has. `open` is null for a row that holds nothing. A closed row says so when something
+ * inside it is linked (`linkedInside`) or hidden (`hiddenInside`), since the row that
+ * would say it is out of sight.
+ *
+ * @param {ReturnType<typeof outlinerRows>} rows
+ * @param {Record<string, boolean>} openByKey  what the user opened / closed (`outlinerOpenRows`)
+ * @param {boolean} [showAll]  every row is a possible pick (link target), so nothing is folded
+ */
+export function foldRows(rows, openByKey, showAll = false) {
+  const shown = []
+  let closed = null   // the closed row we are inside
+  rows.forEach((row, i) => {
+    if (closed && row.depth > closed.depth) {
+      const { asSource, asTarget } = row.item.linked ?? {}
+      if (asSource || asTarget) closed.linkedInside = true
+      // A frame is undrawn until asked for, so only a thing or a robot counts as hidden.
+      if (row.item.visible === false && (row.robot || row.item.type !== 'frame')) closed.hiddenInside = true
+      return
+    }
+    const holds = rows[i + 1]?.depth > row.depth
+    const open = holds ? showAll || (openByKey[row.key] ?? false) : null
+    const out = { ...row, open, linkedInside: false, hiddenInside: false }
+    closed = open === false ? out : null
+    shown.push(out)
+  })
+  return shown
+}
+
+/**
+ * `openByKey` with every row above `id` open, so that its row can be seen; the same
+ * object when it already can (a robot's own row stands for its base frame).
+ * @param {ReturnType<typeof outlinerRows>} rows
+ * @param {Record<string, boolean>} openByKey
+ * @param {string|null} id
+ */
+export function revealRow(rows, openByKey, id) {
+  const at = rows.findIndex(r => r.item.id === id)
+  if (at < 0 || foldRows(rows, openByKey).some(r => r.item.id === id)) return openByKey
+  const next = { ...openByKey }
+  let depth = rows[at].depth
+  for (let i = at - 1; i >= 0 && depth > 0; i--) {
+    if (rows[i].depth < depth) { next[rows[i].key] = true; depth = rows[i].depth }
+  }
+  return next
 }

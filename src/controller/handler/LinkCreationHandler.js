@@ -120,6 +120,7 @@ export class LinkCreationHandler {
         .filter(obj => obj instanceof CoordinateFrame)
         .map(obj => [obj.id, CONTEXTUAL.FULL]),
     )
+    ctrl._outlinerView?.setPicking(true)
     ctrl._uiView.setStatus('Click target entity  [Esc: cancel]')
     ctrl._uiView.setCursor('crosshair')
   }
@@ -133,6 +134,7 @@ export class LinkCreationHandler {
     this.state.sourceId        = null
     this.state.pendingTargetId = null
     this._restoreCFVisibility()
+    ctrl._outlinerView?.setPicking(false)
     ctrl._uiView.setCursor('default')
     ctrl._refreshObjectModeStatus()
   }
