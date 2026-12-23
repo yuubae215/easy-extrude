@@ -102,18 +102,18 @@ test('入力を映す面は覆えず、在るものの構造は覆える (ADR-11
     '意味側が覆える — いま入力している文書の変数が隠れる (3D のゴーストを覆うのと同じ欠陥)')
 
   // 覆えない側では左端を空ける。空けないなら規則は宣言だけで効いていない。
-  assert.ok(transientOverlayLeft({ isMobile: false, clearLeftDock: true }) > 0,
+  assert.ok(transientOverlayLeft({ isMobile: false, clearLeftDock: true, dockWidth: 240 }) > 0,
     '覆えない面が在るのにオーバーレイが左端に張り付いている')
-  assert.equal(transientOverlayLeft({ isMobile: false, clearLeftDock: false }), 0)
+  assert.equal(transientOverlayLeft({ isMobile: false, clearLeftDock: false, dockWidth: 240 }), 0)
   // mobile の Outliner はドロワーなので、覆う覆わない以前に端に居ない。
-  assert.equal(transientOverlayLeft({ isMobile: true, clearLeftDock: true }), 0)
+  assert.equal(transientOverlayLeft({ isMobile: true, clearLeftDock: true, dockWidth: 240 }), 0)
 })
 
 test('空ける幅は左端の所有者が持つ — オーバーレイは幅を知らない (原則 #26)', () => {
   // 幅の literal がオーバーレイ側へ写ると、Outliner の幅が変わった日に片方だけが
   // 直る。所有者は 1 つで、ここが答えるのは「空けるなら何 px か」だけである。
-  const cleared = transientOverlayLeft({ isMobile: false, clearLeftDock: true })
-  const beside  = leftEdgeOffset({ isMobile: false })
+  const cleared = transientOverlayLeft({ isMobile: false, clearLeftDock: true, dockWidth: 240 })
+  const beside  = leftEdgeOffset({ isMobile: false, dockWidth: 240 })
   assert.ok(cleared < beside && beside - cleared <= 16,
     `空ける幅 (${cleared}) が左端の占有 (${beside}) と同じ定数から出ていない`)
 

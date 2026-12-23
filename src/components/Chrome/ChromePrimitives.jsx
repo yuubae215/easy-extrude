@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { CHROME_CSS } from '../../view/ChromeMath.js'
 import { isNarrowViewport, hasFinePointer, NARROW_MEDIA_QUERY } from '../../view/Viewport.js'
+import { leftDockWidth } from '../../view/EdgeOccupancy.js'
 import { toolbarPresence } from '../../view/ToolbarPresence.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { floorIsOpen } from '../../view/FloorTabs.js'
@@ -57,6 +58,19 @@ export function useIsNarrowViewport() {
     return () => mq.removeEventListener('change', handler)
   }, [])
   return narrow
+}
+
+/** The left panel's width on screen — the one React reader of the store's choice and the window. */
+export function useLeftDockWidth() {
+  const chosen = useUIStore(s => s.outlinerWidth)
+  const [viewport, setViewport] = useState(() => window.innerWidth)
+  useEffect(() => {
+    const onResize = () => setViewport(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    onResize()
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return leftDockWidth({ chosen, viewport })
 }
 
 /**

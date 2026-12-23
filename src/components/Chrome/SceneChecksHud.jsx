@@ -4,7 +4,7 @@ import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
 import { leftEdgeOffset, belowHeaderOffset } from '../../view/EdgeOccupancy.js'
 import { ChecksPanel } from '../Context/ChecksPanel.jsx'
-import { useIsNarrowViewport } from './ChromePrimitives.jsx'
+import { useLeftDockWidth, useIsNarrowViewport } from './ChromePrimitives.jsx'
 
 /**
  * SceneChecksHud — scene-scope acceptance verdicts, on the 3-D view (ADR-105 D1 / D3).
@@ -60,6 +60,7 @@ export function SceneChecksHud() {
   const summary   = useUIStore(s => s.context.checksSummary)
   const callbacks = useUIStore(s => s.callbacks)
   const isMobile  = useIsNarrowViewport()
+  const dockWidth = useLeftDockWidth()
   // Expansion is presentation history, so it is component-local, never a store
   // field (ADR-062 §2). Only kinds that HAVE verdicts can expand — an
   // `unexamined` HUD has nothing to show, and offering an empty drawer is the
@@ -91,7 +92,7 @@ export function SceneChecksHud() {
         // The left edge's occupancy is computed by ONE owner (原則 #26 / D6):
         // desktop sits beside the Outliner, mobile owns the edge (drawer).
         top:           `${belowHeaderOffset()}px`,
-        left:          `${leftEdgeOffset({ isMobile })}px`,
+        left:          `${leftEdgeOffset({ isMobile, dockWidth })}px`,
         maxWidth:      open ? '340px' : '244px',
         maxHeight:     open ? '52vh' : undefined,
         overflowY:     open ? 'auto' : undefined,

@@ -15,6 +15,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   leftEdgeOffset, belowHeaderOffset,
+  LEFT_DOCK, clampDockWidth, parseDockWidth, leftDockWidth,
   BOTTOM_TIER, bottomEdgeOffset, floorHeight,
   TOP_EDGE_OCCUPANTS, HEADER_METRICS, topEdgeWidth, topEdgeFits,
   LEFT_CORNER_STACK, leftCornerBottom,
@@ -143,7 +144,7 @@ test('場は 3D を覆い切らない高さである (ADR-106 D1 の禁止事項
 })
 
 test('左端と上端は場の開閉に反応しない (端ごとに所有者は 1 つ / ADR-105 D6)', () => {
-  assert.equal(leftEdgeOffset({ isMobile: false }), 188)   // Outliner 180 + 余白
+  assert.equal(leftEdgeOffset({ isMobile: false, dockWidth: 240 }), 248)   // 左パネル + 余白
   assert.equal(leftEdgeOffset({ isMobile: true }), 8)      // mobile はドロワー = 端が空く
   assert.equal(belowHeaderOffset(), 46)
 })
@@ -216,4 +217,16 @@ test('右上の角: gizmo → PERSP → Properties のタブが重ならずに�
   }
   assert.throws(() => rightCornerTop('toast'), /未宣言の右上の住人/)
   assert.throws(() => rightCornerHeight('toast'), /未宣言の右上の住人/)
+})
+
+test('左パネルの幅: 範囲に収め、読めない保存値は既定、狭い窓では半分まで退く', () => {
+  assert.equal(clampDockWidth(10), LEFT_DOCK.min)
+  assert.equal(clampDockWidth(9999), LEFT_DOCK.max)
+  assert.equal(clampDockWidth(300.4), 300)
+  for (const raw of [null, '', 'wide', 'NaN', 'Infinity']) assert.equal(parseDockWidth(raw), LEFT_DOCK.initial, String(raw))
+  assert.equal(parseDockWidth('300'), 300)
+  assert.equal(parseDockWidth('50'), LEFT_DOCK.min)
+  assert.equal(leftDockWidth({ chosen: 480, viewport: 1280 }), 480)
+  assert.equal(leftDockWidth({ chosen: 480, viewport: 800 }), 400)
+  assert.equal(leftDockWidth({ chosen: 240, viewport: 800 }), 240)
 })

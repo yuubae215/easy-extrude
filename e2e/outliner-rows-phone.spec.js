@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { expandAll } from './outlinerRows.js'
 
 /**
  * On a phone the row's ✕ was transparent but still took a tap (Issue #495): a tap
@@ -38,4 +39,17 @@ test('a tap at a row\'s end deletes nothing; the toolbar deletes, and Undo resto
   expect((await undo.boundingBox()).height).toBeGreaterThanOrEqual(44)
   await undo.tap()
   await expect(page.locator('[data-row-mark="cuboid"]')).toHaveCount(1)
+})
+
+test('on a phone a long name wraps, whole, and the panel has no edge to drag', async ({ page }) => {
+  await page.goto('./')
+  await page.getByText('Single-arm pick & place cell', { exact: true }).tap()
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude?.robotState?.().length)).toBe(1)
+  await page.getByRole('button', { name: 'Toggle outliner' }).tap()
+  await expandAll(page)
+  const names = page.locator('[data-row-name]')
+  await expect(names.filter({ hasText: 'Supply bin inner floor center' })).toHaveCount(1)
+  expect(await names.evaluateAll(els => els
+    .filter(e => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight).map(e => e.textContent))).toEqual([])
+  await expect(page.getByRole('separator', { name: 'Panel width' })).toHaveCount(0)
 })

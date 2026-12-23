@@ -26,6 +26,14 @@ const addBox = async (page) => {
   await page.keyboard.press('Shift+A')
   await page.getByText('Box', { exact: true }).click()
 }
+const panelEdge = (page) => page.getByRole('separator', { name: 'Panel width' })
+const dragPanelEdge = async (page, dx) => {
+  const box = await panelEdge(page).boundingBox()
+  await page.mouse.move(box.x + 4, 300)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 4 + dx, 310, { steps: 6 })
+  await page.mouse.up()
+}
 const undoButton = (page) => page.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' })
 
 test('✕ deletes, the toast names it, and its Undo brings it back', async ({ page }) => {
@@ -119,9 +127,14 @@ test('no name is shortened for a badge, and hovering moves nothing', async ({ pa
   await expandAll(page)
   const names = page.locator('[data-row-name]')
   await expect(names.filter({ hasText: 'Supply bin inner floor center' })).toHaveCount(1)
-  const cut = await names.evaluateAll(els => els
-    .filter(e => e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight).map(e => e.textContent))
-  expect(cut).toEqual([])
+  // One line each. A name may run out of panel (…), never out of room a badge took,
+  // and the row's tooltip has all of it. A wider panel shows them all.
+  const cut = () => names.evaluateAll(els => els.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent))
+  expect(await cut()).toEqual(['Robot mounting surface', 'Supply bin inner floor center'])
+  expect(new Set(await names.evaluateAll(els => els.map(e => e.getBoundingClientRect().height))).size).toBe(1)
+  await expect(page.locator('[draggable]').filter({ hasText: 'Supply bin inner floor center' })).toHaveAttribute('title', /^Supply bin inner floor center/)
+  await dragPanelEdge(page, 60)
+  await expect.poll(cut).toEqual([])
 
   const row = page.locator('[draggable]').filter({ hasText: 'Power inlet (100V)' })
   // The meaning of the badges is readable from anywhere on the row.
@@ -257,4 +270,28 @@ test('a part hidden inside a closed row is told by that row, until it is shown a
   await page.mouse.move(700, 500)
   await call(page, 'outlinerOnVisible', 'Workpiece 1', true)
   await expect(told).toHaveCount(0)
+})
+
+test('the panel edge changes the width: neighbours move with it, it is kept, a narrow window takes less', async ({ page }) => {
+  await boot(page)
+  const width = async () => Number(await panelEdge(page).getAttribute('aria-valuenow'))
+  const left = () => page.getByText('GETTING STARTED').locator('xpath=ancestor::div[contains(@style,"fixed")][1]').evaluate(e => e.getBoundingClientRect().left)
+  expect(await width()).toBe(240)
+  expect(await left()).toBe(248)
+  await dragPanelEdge(page, 80)
+  expect(await width()).toBe(320)
+  await expect.poll(left).toBe(328)
+
+  await page.reload()
+  await expect(panelEdge(page)).toHaveAttribute('aria-valuenow', '320')
+  await page.setViewportSize({ width: 800, height: 720 })
+  await dragPanelEdge(page, 300)
+  expect(await width()).toBe(400)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect.poll(width).toBe(480)
+
+  await panelEdge(page).press('ArrowLeft')
+  expect(await width()).toBe(470)
+  await panelEdge(page).dblclick()
+  expect(await width()).toBe(240)
 })

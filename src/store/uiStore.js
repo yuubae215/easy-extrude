@@ -1,6 +1,7 @@
 import { outlinerRows, revealRow } from '../view/OutlinerRowMath.js'
 import { IFC_RECENT_KEY, parseIfcRecent, rememberIfcClass, serializeIfcRecent } from '../domain/IFCClassRegistry.js'
 import { create } from 'zustand'
+import { LEFT_DOCK, LEFT_DOCK_KEY, clampDockWidth, parseDockWidth } from '../view/EdgeOccupancy.js'
 import { FLOOR_TAB, floorTabOrThrow } from '../view/FloorTabs.js'
 import { docIntakeTabOrThrow } from '../view/DocIntake.js'
 import { NAVIGATOR_SIDE, navigatorSideOrThrow } from '../view/NavigatorSides.js'
@@ -11,6 +12,11 @@ let _toastId = 0
 /** The recently used IFC classes kept on this device (ADR-186 D5); [] if none or denied. */
 function readIfcRecent() {
   try { return parseIfcRecent(localStorage.getItem(IFC_RECENT_KEY)) } catch { return [] }
+}
+
+/** The left panel's width kept on this device; the default if none or denied. */
+function readDockWidth() {
+  try { return parseDockWidth(localStorage.getItem(LEFT_DOCK_KEY)) } catch { return LEFT_DOCK.initial }
 }
 
 /**
@@ -174,6 +180,10 @@ export const useUIStore = create((set, get) => ({
   outlinerItems: [],
   outlinerActiveId: null,
   outlinerDrawerOpen: false,
+  // The width the user chose for the wide layout's left panel. What is on screen is
+  // `leftDockWidth` of it (a narrow window takes less). A display SETTING kept on this
+  // device; storage denied → this tab only. Sole writer `outlinerSetWidth`.
+  outlinerWidth: readDockWidth(),
   // Which rows the user opened or closed, by row key; a row not in it is
   // closed (`foldRows`). Written by the triangle, and by a selection / reparent that
   // would otherwise land on a row out of sight. Session only, never saved.
@@ -596,6 +606,11 @@ export const useUIStore = create((set, get) => ({
         : revealRow(outlinerRows(state.outlinerItems, state.context.robots.list), state.outlinerOpenRows, id),
     })),
     outlinerToggleRow:  (key, open) => set(state => ({ outlinerOpenRows: { ...state.outlinerOpenRows, [key]: open } })),
+    outlinerSetWidth: (px) => {
+      const outlinerWidth = clampDockWidth(px)
+      try { localStorage.setItem(LEFT_DOCK_KEY, String(outlinerWidth)) } catch { /* session only */ }
+      set({ outlinerWidth })
+    },
     outlinerSetPicking: (picking)   => set({ outlinerPicking: picking }),
     outlinerClearActive:  ()           => set({ outlinerActiveId: null }),
     outlinerUpdateItem:   (id, patch)  => set(state => {

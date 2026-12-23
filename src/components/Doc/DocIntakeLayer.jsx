@@ -7,7 +7,7 @@ import { DOC_INTAKE_TAB, DOC_INTAKE_TABS, mayCoverRole } from '../../view/DocInt
 import { NAVIGATOR_ROLES } from '../../view/NavigatorSides.js'
 import { floorIsOpen } from '../../view/FloorTabs.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
-import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { useLeftDockWidth, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
  * DocIntakeLayer — 文書の入口 (Wizard / Intake) の**恒久住所** (ADR-112)。
@@ -42,6 +42,7 @@ export function DocIntakeLayer() {
 
   // Hooks run before the guard (React rule) — the toolbar presence is read every render.
   const toolbar  = useToolbarPresence()
+  const dockWidth = useLeftDockWidth()
 
   if (!docIntake) return null
 
@@ -51,6 +52,7 @@ export function DocIntakeLayer() {
   // 黙って落ちない (原則 #31)。
   const left     = transientOverlayLeft({
     isMobile,
+    dockWidth,
     clearLeftDock: NAVIGATOR_ROLES.some(role => !mayCoverRole(role)),
   })
 

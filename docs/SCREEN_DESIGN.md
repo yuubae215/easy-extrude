@@ -102,11 +102,15 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
     `src/NavigatorAddressCensus.test.js` counts selectable kinds with no address (0).
 - Geometry side lists all objects in the scene
 - Each row: mark + name + badges + visibility toggle (eye) + delete
-- **The name comes first** (Issue #495): it is not shortened for a badge. A word badge (robot, camera, IFC
-  class, place type) that does not fit beside the name goes to the next line; a name longer than the panel
+- **The name comes first** (Issue #495): it is not shortened for a badge. With a mouse a row is one line: a word
+  badge (robot, camera, IFC class, place type) that does not fit beside the name is not shown, and a name longer
+  than the panel ends in `…`. On touch, where there is no tooltip, the badge goes to the next line and the name
   wraps, up to four lines. Eye and ✕ revealed by hover lie over the row's end and take no width at rest
   (a hidden row, and touch, keep a place for them), so a row's size never changes on hover. The row's
   tooltip is the full name and what each badge means.
+- **The panel's right edge changes its width** (wide layout): 240px at first, 160–480px, never more than half the
+  window; double-click resets it, ←/→ move it when focused. What sits beside the panel moves with it
+  (`EdgeOccupancy.leftDockWidth`). Kept on the device, not in the scene. The narrow layout's drawer stays 260px.
 - **A robot has a row of its own** above its frames: `UR5e  ROBOT` → `robot_base` → `tcp`. The row is derived
   (`outlinerRows`) and carries the base frame's id, because the scene has no robot entity (ADR-090): selecting,
   hiding or deleting it does that to the robot. Its name is the arm's model, `Robot` while undeclared.

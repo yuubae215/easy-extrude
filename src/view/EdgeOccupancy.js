@@ -62,8 +62,33 @@
 
 import { TOOLBAR, isNarrowPresence } from './ToolbarPresence.js'
 
-/** desktop の Outliner サイドバー幅 (常設・不透明・z:90)。 */
-const OUTLINER_WIDTH = 180
+/** desktop の Outliner サイドバー幅 (常設・不透明・z:90)。使う人が縁を引いて変える (#495)。 */
+export const LEFT_DOCK = Object.freeze({ initial: 240, min: 160, max: 480 })
+/** 狭いレイアウトのドロワーの幅。上に重なるので端の予算には入らず、変えられない。 */
+export const LEFT_DRAWER_WIDTH = 260
+/** localStorage の鍵。表示の設定なのでシーンにもワイヤにも載せない (原則 #29)。 */
+export const LEFT_DOCK_KEY = 'ee_left_dock_width'
+
+/** 使う人が選べる幅へ丸める。 @param {number} px */
+export function clampDockWidth(px) {
+  return Math.round(Math.min(LEFT_DOCK.max, Math.max(LEFT_DOCK.min, px)))
+}
+
+/** 保存してあった幅。無い・読めない値は既定。 @param {string|null} raw */
+export function parseDockWidth(raw) {
+  const px = raw ? Number(raw) : NaN
+  return Number.isFinite(px) ? clampDockWidth(px) : LEFT_DOCK.initial
+}
+
+/**
+ * 画面に出ている幅。窓が狭くなったら半分まで退き、選んだ幅そのものは書き換えない
+ * (窓を戻せば戻る)。
+ * @param {{chosen: number, viewport: number}} p
+ */
+export function leftDockWidth({ chosen, viewport }) {
+  return Math.max(LEFT_DOCK.min, Math.min(clampDockWidth(chosen), Math.floor(viewport / 2)))
+}
+
 /** 端に張り付いた要素と占有物のあいだの余白。 */
 const EDGE_GAP = 8
 /** ヘッダ (fixed top, h:40px)。 */
@@ -90,11 +115,11 @@ const FLOOR_HEIGHT = { desktop: 260, mobile: 220 }
  * desktop は Outliner の**隣**に座る (後ろではない — Outliner は不透明)。
  * mobile の Outliner はドロワーなので端そのものが空いている。
  *
- * @param {{isMobile: boolean}} occupancy
+ * @param {{isMobile: boolean, dockWidth: number}} occupancy  dockWidth は `leftDockWidth` の値
  * @returns {number}
  */
-export function leftEdgeOffset({ isMobile }) {
-  return isMobile ? EDGE_GAP : OUTLINER_WIDTH + EDGE_GAP
+export function leftEdgeOffset({ isMobile, dockWidth }) {
+  return isMobile ? EDGE_GAP : dockWidth + EDGE_GAP
 }
 
 /**
@@ -108,12 +133,12 @@ export function leftEdgeOffset({ isMobile }) {
  *
  * mobile の Outliner はドロワーなので、覆う覆わない以前に端に居ない → 0。
  *
- * @param {{isMobile: boolean, clearLeftDock: boolean}} occupancy
+ * @param {{isMobile: boolean, clearLeftDock: boolean, dockWidth: number}} occupancy
  * @returns {number}
  */
-export function transientOverlayLeft({ isMobile, clearLeftDock }) {
+export function transientOverlayLeft({ isMobile, clearLeftDock, dockWidth }) {
   if (isMobile || !clearLeftDock) return 0
-  return OUTLINER_WIDTH
+  return dockWidth
 }
 
 /**

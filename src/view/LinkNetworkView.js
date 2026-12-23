@@ -437,11 +437,11 @@ export class LinkNetworkView {
    *
    * @param {{isMobile: boolean, toolbar: string, floorOpen?: boolean}} occupancy
    */
-  setEdgeOffsets({ isMobile, toolbar, floorOpen = false }) {
+  setEdgeOffsets({ isMobile, dockWidth, toolbar, floorOpen = false }) {
     // The lowest occupant of the bottom-left corner: nothing below it to stack on.
     this._panelEl.style.bottom =
       `${leftCornerBottom({ occupant: 'link-network', toolbar, floorOpen, heights: {} })}px`
-    this._panelEl.style.left   = `${leftEdgeOffset({ isMobile })}px`
+    this._panelEl.style.left   = `${leftEdgeOffset({ isMobile, dockWidth })}px`
   }
 
   /** Tell the owner the panel's height on screen when it changed (0 = not shown). */
