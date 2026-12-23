@@ -75,11 +75,12 @@ export function sphereDirections(n) {
  * @param {SurveyInput} o
  * @returns {{directions: number, rolls: number, reached: number, ok: number,
  *   example: {from: object, joints: number[]}|null,
- *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number}>}}
+ *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number, joints: number[]}>}}
  *   `okAt` = which directions those of `ok` are (their place in `sphereDirections`);
  *   `reached` = directions with a pose at the part; `ok` = those where everything asked
  *   holds; `stopped` = why the others failed, each direction counted once at the
- *   attempt that got furthest (`by: null` = no joint solution along the line)
+ *   attempt that got furthest (`by: null` = no joint solution along the line);
+ *   its `joints` = the pose where the first of those directions stopped
  */
 export function surveyApproaches(o) {
   let reached = 0
@@ -98,7 +99,7 @@ export function surveyApproaches(o) {
       example ??= { from, joints: r.joints }
     } else {
       const key = JSON.stringify([r.phase, r.by, r.part])
-      const row = stopped.get(key) ?? { phase: r.phase, by: r.by, part: r.part, directions: 0 }
+      const row = stopped.get(key) ?? { phase: r.phase, by: r.by, part: r.part, directions: 0, joints: r.stoppedAt }
       row.directions++
       stopped.set(key, row)
     }
@@ -135,7 +136,7 @@ function tryDirection(o, from) {
  * hand at once: the tool sits straight on the flange, so turning it is the last
  * joint alone and the rest of the arm stands where it stood. A turn that hits is
  * dropped; when the last one drops, that is how far this attempt got.
- * @returns {{joints: number[]}|{phase: string, by: string|null, part: string|null}}
+ * @returns {{joints: number[]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]}}
  */
 function attempt(o, point, from, q, solvedRoll) {
   const last = q.length - 1
@@ -146,22 +147,25 @@ function attempt(o, point, from, q, solvedRoll) {
     : Array.from({ length: ROLLS }, (_, k) => k * 2 * Math.PI / ROLLS))
     .map(roll => (inRange(q[last] + roll) ? roll : roll - 2 * Math.PI)).filter(roll => inRange(q[last] + roll))
   let hit = null
+  /** Nothing was touched, but no joint solution carries on past `joints`. */
+  const noWay = (/** @type {number[]} */ joints) => ({ by: null, part: null, stoppedAt: joints.map((x, i) => (i === last ? x + (turns[0] ?? 0) : x)) })
   /** Drops the turns that touch something at `joints`; true while one is left. */
   const clear = (joints, toolAvoidsPart, turnOf = (/** @type {number} */ roll) => roll) => {
     if (o.obstacles === null) return turns.length > 0
     const parts = posedParts(o.arm.body, o.tool, o.base, joints)
+    const at = (/** @type {number} */ roll) => joints.map((x, i) => (i === last ? x + turnOf(roll) : x))
     hit = firstHit(o, parts.fixed, [])
-    if (hit) return false
+    if (hit) { hit = { ...hit, stoppedAt: at(turns[0]) }; return false }
     turns = turns.filter(roll => {
       const t = parts.turning(turnOf(roll))
       const h = toolAvoidsPart ? firstHit(o, [...t.arm, ...t.tool], []) : firstHit(o, t.arm, t.tool)
-      hit = h ?? hit
+      if (h) hit = { ...h, stoppedAt: at(roll) }
       return h === null
     })
     return turns.length > 0
   }
 
-  if (!clear(q, false)) return { phase: PHASE.AT_PART, ...(hit ?? NO_WAY) }
+  if (!clear(q, false)) return { phase: PHASE.AT_PART, ...(hit ?? noWay(q)) }
   const holds = () => ({ joints: q.map((x, i) => (i === last ? x + turns[0] : x)) })
   if (o.preGraspDistance === null) return holds()
 
@@ -169,10 +173,10 @@ function attempt(o, point, from, q, solvedRoll) {
   const steps = Math.max(1, Math.ceil(o.preGraspDistance / LINE_STEP_MM))
   for (let i = 1; i <= steps; i++) {
     const next = continueFrom(at, solutionsAt(o, point, from, o.preGraspDistance * i / steps, solvedRoll), o.arm.jointLimits)
-    if (!next) return { phase: PHASE.LINE, ...NO_WAY }
+    if (!next) return { phase: PHASE.LINE, ...noWay(at) }
     at = next
     turns = turns.filter(roll => inRange(at[last] + roll))
-    if (!clear(at, false)) return { phase: PHASE.LINE, ...(hit ?? NO_WAY) }
+    if (!clear(at, false)) return { phase: PHASE.LINE, ...(hit ?? noWay(at)) }
   }
   if (o.obstacles === null) return holds()
 
@@ -188,13 +192,10 @@ function attempt(o, point, from, q, solvedRoll) {
   const n = Math.max(1, Math.ceil(longest / JOINT_STEP))
   for (let i = 0; i <= n; i++) {
     // On the way the tool must not touch the part either.
-    if (!clear(end.map((x, j) => rest[j] + (x - rest[j]) * i / n), true, roll => endTurn(roll) * i / n)) return { phase: PHASE.JOINT_MOVE, ...(hit ?? NO_WAY) }
+    if (!clear(end.map((x, j) => rest[j] + (x - rest[j]) * i / n), true, roll => endTurn(roll) * i / n)) return { phase: PHASE.JOINT_MOVE, ...(hit ?? noWay(end)) }
   }
   return holds()
 }
-
-/** Nothing was touched, but no joint solution carries on. */
-const NO_WAY = Object.freeze({ by: null, part: null })
 
 /** Joint solutions with the tool point `back` mm before the part. */
 function solutionsAt(o, point, from, back, roll) {

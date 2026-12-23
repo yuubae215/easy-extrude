@@ -88,6 +88,21 @@ artifacts
                     artifacts
                     - "e2e/sensing-checks.spec.js"
 
+                goal ThePoseIsSeen
+                uuid b415ac45-bd60-44ea-ac00-252478622a25
+                summary "答えの行を 1 回押すと、そのロボットの腕が答えの姿勢になり、答えが変われば付いて来て、もう 1 回で戻る"
+                labels stage-pose
+
+                    context CostThePoseIsSeen
+                    uuid 7420391c-7322-46e4-a4e3-6da0f7a45e9b
+                    summary "工数: 見積 1 PR / 実績 2026-12-23 の 1 PR"
+
+                    solution EvidenceThePoseIsSeen
+                    uuid bfa9d7b6-28b0-4109-aed1-57f066a90f03
+                    summary "描かれた工具の先がワークの表面に在ることを、2 回動かして測る e2e が緑"
+                    artifacts
+                    - "e2e/arm-check-pose.spec.js"
+
         goal TheDesignMirrorsGeneralForms
         uuid f7f411bd-ad28-45de-88ac-f9c7e0f4f313
         summary "設計は一般的な形と準同型"
@@ -281,6 +296,25 @@ artifacts
                             artifacts
                             - "src/ScreenAdoption.test.js"
                             - "src/context/ArmPreconditions.test.js"
+
+                        goal D10Decision
+                        uuid cb008d68-c25e-471b-8605-533b98522438
+                        summary "答えの姿勢は押したときだけ、検査が名指すロボットの腕で見せる。持つのは検査の名前だけで、姿勢は今の答えから読む"
+                        labels decision-D10
+
+                            context D10Form
+                            uuid a5216d97-0b52-4f8c-a73a-33fb78b76196
+                            summary "一般形: 選択は同一性 (名前) を持ち、中身は源から導出する。中身の写しを持つと、源が変わったとき古い絵が残る"
+
+                            justification D10Rejected
+                            uuid 1eae1020-b4a6-41a9-bc86-2beef45ab45c
+                            summary "却下: ワークを選んだら自動で動かす — 答えが何行もあり、どれの姿勢か分からない。yes のときだけ描く — 直す必要があるのは no のとき (当事者 2026-12-23)"
+
+                            solution D10Evidence
+                            uuid 2a56d6bb-1b29-4a41-b413-76d267afa650
+                            summary "答えが 2 回変わっても腕が追うこと、候補と検査を行き来して混ざらないこと、2 台で名指した腕だけ動くことを単体テストが問う"
+                            artifacts
+                            - "src/controller/GraspController.test.js"
 
                 goal MachineHowItIsComputed
                 uuid 5c7c8171-552d-4bf2-9262-c1be148131c6

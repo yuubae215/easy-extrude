@@ -100,4 +100,25 @@ export function armCheckLines(check) {
   return lines
 }
 
+/**
+ * The arm pose an answer can be shown with (ADR-197 D10), or null when it has none:
+ * a "yes" shows a pose that works, a "no" the one where the most directions stopped.
+ * "Cannot tell yet" shows none, even where a pose was found on the way — it is no answer.
+ * @param {object|null|undefined} check  a row of `ContextService.projectChecks()`
+ * @returns {{robot: string, target: string, joints: number[], words: string}|null}
+ *   `robot` / `target` = the refs the check names
+ */
+export function armCheckPose(check) {
+  const d = check?.detail
+  if (!Number.isFinite(d?.directions)) return null
+  const { robot, target } = check.predicate
+  if (check.status === 'pass' && d.example) {
+    return { robot, target, joints: d.example.joints, words: `one of the ${d.ok} directions that work` }
+  }
+  const s = check.status === 'fail' ? d.stopped?.[0] : null
+  if (!s) return null
+  return { robot, target, joints: s.joints, words: s.by === null ? 'where the arm cannot follow the straight approach any further'
+    : `where the ${s.part.replaceAll('_', ' ')} touches “${s.by}” ${PHASE_WORDS[s.phase] ?? undeclaredPhase(s.phase)}` }
+}
+
 function undeclaredPhase(p) { throw new Error(`armCheckLines: undeclared phase "${p}"`) }

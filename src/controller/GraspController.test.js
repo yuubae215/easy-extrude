@@ -70,6 +70,8 @@ function fakeStore() {
       contextSetGraspAnalysis(a) { state.context.graspAnalysis = a },
       // ADR-158 R2 — the replay's display state (same sole writer).
       contextSetGraspReplay(r) { state.context.graspReplay = r },
+      // ADR-197 D10 — the arm check whose pose the arm shows (same sole writer).
+      contextSetArmCheck(c) { state.context.armCheck = c },
       // ADR-164 D2 — the derived grasp relations (same sole writer).
       contextSetGraspRelations(r) { state.context.graspRelations = r },
       // ADR-164 D3 — the derived camera roster (same sole writer).
@@ -2027,4 +2029,74 @@ test('replay: without an analysis the step says why instead of doing nothing (�
   assert.equal(store.getState().context.graspReplay ?? null, null)
   assert.match(toasts.at(-1), /Analyse all phases/)
   void ctrl
+})
+
+// ── ADR-197 D10: 検査の答えの姿勢を腕で見せる ─────────────────────────────────
+
+const armCheckOf = (ref, robot, joints, status = 'pass') => ({ ref, status, predicate: { kind: 'robot_reach', robot, target: 'part' },
+  detail: { directions: 100, ok: 1, reached: 1, example: { joints }, stopped: [], asked: ['atPart'] } })
+
+function checkSetup() {
+  const s = armSetup([{ rank: 1, pose: EE_POSE, score: { totalScore: 0.9, reachSolution: solved(SOLVED_A) } }])
+  useTwoRobots(s.gc)
+  s.gc.selectRobot('f_base')
+  s.gc._ctrl._ctxService.sceneIdForRef = ref => ({ rb1: 'f_base', rb2: 'g_base' })[ref] ?? null
+  const context = s.store.getState().context
+  context.checks = [armCheckOf('c1', 'rb2', SOLVED_B)]
+  return { ...s, context, last: () => s.stages.calls.at(-1) }
+}
+const asChecked = joints => ({ authority: 'checked', joints })
+
+test('検査が名指すロボットの腕を動かす — 探索で選んでいるロボットではない (N=2)', () => {
+  const { gc, last } = checkSetup()
+  gc.showArmCheck('c1')
+  assert.deepEqual(last(), ['g_base', asChecked(SOLVED_B)])
+})
+
+test('最後に求めたものが腕を持つ: 検査 → 候補 → 検査 → 戻す', () => {
+  const { gc, last, context } = checkSetup()
+  gc.selectCandidate(1)
+  assert.deepEqual(last(), ['f_base', drawn(SOLVED_A)])
+  gc.showArmCheck('c1')
+  assert.deepEqual(last(), ['g_base', asChecked(SOLVED_B)])
+  gc.hoverCandidate(null)
+  assert.ok(context.armCheck, '候補から離れただけでは終わらない')
+  gc.hoverCandidate(1)
+  assert.equal(context.armCheck, null)
+  assert.deepEqual(last(), ['f_base', drawn(SOLVED_A)])
+  gc.showArmCheck('c1')
+  gc.showArmCheck(null)
+  assert.deepEqual(last(), ['f_base', drawn(SOLVED_A)], '選んでいた候補の姿勢へ戻る')
+})
+
+test('答えが変われば腕も変わる (2 回)。姿勢の無い答えでは休み、検査が消えれば終わる', () => {
+  const { gc, last, context } = checkSetup()
+  gc.showArmCheck('c1')
+  for (const joints of [SOLVED_A, SOLVED_B]) {
+    context.checks = [armCheckOf('c1', 'rb2', joints)]
+    gc.syncArmCheck()
+    assert.deepEqual(last(), ['g_base', asChecked(joints)])
+  }
+  context.checks = [armCheckOf('c1', 'rb2', SOLVED_B, 'blocked')]
+  gc.syncArmCheck()
+  assert.equal(last()[1], null)
+  assert.ok(context.armCheck)
+  context.checks = []
+  gc.syncArmCheck()
+  assert.equal(context.armCheck, null)
+})
+
+test('腕が隠れていれば、どのロボットかを言う。別の物を選べば終わる', () => {
+  const { gc, stages, context, last } = checkSetup()
+  stages.hidden.add('g_base')
+  gc.showArmCheck('c1')
+  assert.equal(context.armCheck.hiddenRobotId, 'g_base')
+  stages.hidden.clear()
+  gc.syncArmCheck()
+  assert.equal(context.armCheck.hiddenRobotId, null)
+  gc.endArmCheckUnless(['part'])
+  assert.ok(context.armCheck, '同じ物の選び直しでは終わらない')
+  gc.endArmCheckUnless(['shelf'])
+  assert.equal(context.armCheck, null)
+  assert.equal(last()[1], null)
 })

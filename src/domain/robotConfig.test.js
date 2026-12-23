@@ -169,7 +169,7 @@ test('drawsTranslucent: solved is solid; unverified and the replay\'s measured a
   assert.equal(drawsTranslucent({ authority: 'unverified', joints: [] }), true)
   assert.equal(drawsTranslucent({ authority: 'measured', joints: [] }), true)
   assert.equal(drawsTranslucent(null), false)
-  assert.deepEqual(Object.keys(TRANSLUCENT_BY_AUTHORITY).sort(), ['measured', 'solved', 'unverified'])
+  assert.deepEqual(Object.keys(TRANSLUCENT_BY_AUTHORITY).sort(), ['checked', 'measured', 'solved', 'unverified'])
 })
 
 test('drawsTranslucent throws on an authority nobody declared — never falls through to solid (原則 #31)', () => {

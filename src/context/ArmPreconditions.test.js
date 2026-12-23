@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { posedParts, touches } from '../robotics/armBody.js'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { armFromUrdf, isNamedArmPredicate, judgeArmPredicate, withUnseenBodies } from './ArmPreconditions.js'
@@ -189,4 +190,18 @@ test('a round hand and a flat one: turning is asked where it matters', () => {
   assert.equal(rod.pass, true)
   assert.ok(flat.detail.ok <= rod.detail.ok)
   assert.equal(flat.detail.reached, rod.detail.reached)
+})
+
+test('a stopped direction keeps the pose it stopped in, and that pose does touch', () => {
+  const l = layout(box('lid', at(500, 0, 300), at(400, 400, 400)))
+  const r = ask(hits(), l)
+  assert.equal(r.pass, false)
+  const robot = l.entities.find(e => e.robotRole === 'base')
+  const arm = armOf(robot.robotModel)
+  for (const s of r.detail.stopped.filter(s => s.by === 'lid' && !s.part.startsWith('tool'))) {
+    assert.equal(s.joints.length, 6)
+    const w = posedParts(arm.body, [], { position: robot.position, rotation: robot.rotation ?? { x: 0, y: 0, z: 0, w: 1 } }, s.joints)
+    const lid = { center: [500, 0, 300], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: [200, 200, 200] }
+    assert.ok([...w.fixed, ...w.turning(0).arm].some(p => p.part === s.part && touches(p, lid)), `${s.part}`)
+  }
 })
