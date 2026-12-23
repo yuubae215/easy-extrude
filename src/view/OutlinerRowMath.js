@@ -24,7 +24,7 @@
  *     per visual flag).
  */
 import { COLOR } from '../theme/tokens.js'
-import { ROBOT_ROLE } from '../domain/robotFrames.js'
+import { robotModelById } from '../domain/robotModel.js'
 
 /**
  * Row-name colour when the row is the active/selected one.
@@ -105,14 +105,11 @@ export function deleteAffordance({ hovered = false, focused = false, canHover = 
 
 const FRAME_TINT = '#a0c8ff'
 
-/** A robot's base stands for the robot: an arm, not one more set of axes. */
+/** The robot row (`outlinerRows`): the arm its frames belong to. */
 export const ROBOT_MARK = Object.freeze({
   paths: Object.freeze(['M2.5 14h6', 'M5.5 14V9.5', 'M5.5 9.5 9 4.5', 'M9 4.5l3.5 2', 'M12.2 4.8l1.8 1-1 2.6']),
   color: FRAME_TINT, title: 'Robot',
 })
-
-/** Declared robot roles that replace their row kind's mark (a tcp keeps the axes). */
-const MARK_OF_ROLE = Object.freeze({ [ROBOT_ROLE.BASE]: ROBOT_MARK })
 
 /**
  * "Something is linked to this" — a chain. One mark for both directions: which way
@@ -138,7 +135,8 @@ export function rowMetrics(canHover) {
 }
 
 /**
- * The mark of each row kind: a typed glyph, or drawn paths (16×16 viewBox).
+ * The mark of each row kind, drawn (16×16 viewBox) — never a typed character or
+ * emoji, whose look and size belong to the device's fonts.
  * Colour is not enough to tell kinds apart — a box, a sketch, an imported shape
  * and a zone all used to be `⬡` (Issue #495) — so no two marks are alike, and
  * each has a title.
@@ -156,27 +154,77 @@ export const ROW_MARKS = Object.freeze({
     paths: Object.freeze(['M8 2 14.2 13.5H1.8Z', 'M4.9 7.75h6.2L8 13.5Z']),
     color: '#888888', title: 'Imported shape (read-only)',
   }),
-  measure:        Object.freeze({ glyph: '↔', color: COLOR.measure, title: 'Measure line' }),
+  measure: Object.freeze({
+    paths: Object.freeze(['M2 4.5v7', 'M14 4.5v7', 'M2 8h12', 'M4.4 5.8 2 8l2.4 2.2', 'M11.6 5.8 14 8l-2.4 2.2']),
+    color: COLOR.measure, title: 'Measure line',
+  }),
   frame: Object.freeze({
     paths: Object.freeze(['M5 11V2.5', 'M3.3 4.2 5 2.5 6.7 4.2', 'M5 11h8.5', 'M11.8 9.3l1.7 1.7-1.7 1.7', 'M5 11 2 14']),
     color: FRAME_TINT, title: 'Coordinate frame',
   }),
-  'annot-line':   Object.freeze({ glyph: '⟿', color: '#888888', title: 'Annotated line (Route / Boundary)' }),
+  'annot-line': Object.freeze({
+    paths: Object.freeze(['M2 12.5 6 6l4 3.5 4-6']), color: '#888888', title: 'Annotated line (Route / Boundary)',
+  }),
   'annot-region': Object.freeze({
     paths: Object.freeze(['M2 4h12v8H2Z']), dashed: true,
     color: '#888888', title: 'Annotated region (Zone)',
   }),
-  'annot-point':  Object.freeze({ glyph: '⬤', color: '#888888', title: 'Annotated point (Hub / Anchor)' }),
+  'annot-point': Object.freeze({
+    paths: Object.freeze(['M8 14S3.5 9.6 3.5 6.3a4.5 4.5 0 0 1 9 0C12.5 9.6 8 14 8 14Z']), color: '#888888', title: 'Annotated point (Hub / Anchor)',
+  }),
+})
+
+/**
+ * A place type draws its own mark in place of its geometry's: Hub and Anchor used
+ * to be the same disc in two colours. Its colour is the registry's.
+ */
+export const PLACE_MARKS = Object.freeze({
+  Route:    Object.freeze({ paths: Object.freeze(['M2.5 13.5c0-6 8-2.5 8-8.5V3', 'M7.8 5.4 10.5 2.6l2.7 2.8']), title: 'Route' }),
+  Boundary: Object.freeze({ paths: Object.freeze(['M3 3v10.5', 'M8 3v10.5', 'M13 3v10.5', 'M1.5 6h13', 'M1.5 10.5h13']), title: 'Boundary' }),
+  Zone:     Object.freeze({ paths: Object.freeze(['M2 4h12v8H2Z']), dashed: true, title: 'Zone' }),
+  Hub:      Object.freeze({ paths: Object.freeze(['M8 5.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Z', 'M8 1.5v3.9', 'M8 10.6v3.9', 'M1.5 8h3.9', 'M10.6 8h3.9']), title: 'Hub' }),
+  Anchor:   Object.freeze({ paths: Object.freeze(['M8 1.8a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4Z', 'M8 5.2v9', 'M5 7.6h6', 'M2.6 9.6c.3 2.7 2.4 4.6 5.4 4.6s5.1-1.9 5.4-4.6']), title: 'Anchor' }),
 })
 
 /**
  * @param {string} type  row type, as `AppController` declares it on `objectAdded`
- * @param {string|null} [robotRole]  the frame's declared robot role (ADR-090)
+ * @param {string|null} [placeType]  the declared place type, when it has one
  * @throws for an undeclared type (原則 #31 — a silent default is how four kinds
  *   came to share one mark)
  */
-export function rowMark(type, robotRole = null) {
-  const mark = MARK_OF_ROLE[robotRole] ?? ROW_MARKS[type]
+export function rowMark(type, placeType = null) {
+  const mark = (placeType && PLACE_MARKS[placeType]) || ROW_MARKS[type]
   if (!mark) throw new Error(`rowMark: undeclared Outliner row type "${type}"`)
   return mark
+}
+
+/**
+ * The rows of the geometry side, parents before children, with a row for each
+ * robot above its frames: the scene has no robot entity — a robot is its base
+ * frame (ADR-090) — so without this the robot was the one thing whose parts had
+ * no whole. The robot row is DERIVED here and stored nowhere: it carries the base
+ * frame's id, so selecting, hiding or deleting it does that to the robot. Its name
+ * is the arm's model, or `Robot` while none is declared.
+ *
+ * @param {ReadonlyArray<{id: string, parentId: string|null, name: string}>} items
+ * @param {ReadonlyArray<{id: string, model?: {id: string|null}|null}>} robots  the roster (`context.robots.list`)
+ * @returns {Array<{key: string, item: any, depth: number, robot: boolean}>}
+ */
+export function outlinerRows(items, robots = []) {
+  const robotById = new Map(robots.map(r => [r.id, r]))
+  const byParent = new Map()
+  for (const item of items) {
+    const key = item.parentId ?? null
+    if (!byParent.has(key)) byParent.set(key, [])
+    byParent.get(key).push(item)
+  }
+  const rows = []
+  const visit = (item, depth) => {
+    const robot = robotById.get(item.id)
+    if (robot) rows.push({ key: `robot:${item.id}`, item: { ...item, name: robot.model?.id ? robotModelById(robot.model.id).name : 'Robot' }, depth: depth++, robot: true })
+    rows.push({ key: item.id, item, depth, robot: false })
+    for (const child of byParent.get(item.id) ?? []) visit(child, depth + 1)
+  }
+  for (const root of byParent.get(null) ?? []) visit(root, 0)
+  return rows
 }

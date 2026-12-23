@@ -107,12 +107,16 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   wraps, up to three lines. Eye and ✕ revealed by hover lie over the row's end and take no width at rest
   (a hidden row, and touch, keep a place for them), so a row's size never changes on hover. The row's
   tooltip is the full name and what each badge means.
+- **A robot has a row of its own** above its frames: `UR5e  ROBOT` → `robot_base` → `tcp`. The row is derived
+  (`outlinerRows`) and carries the base frame's id, because the scene has no robot entity (ADR-090): selecting,
+  hiding or deleting it does that to the robot. Its name is the arm's model, `Robot` while undeclared.
+- Marks are drawn, never emoji or typed characters.
 - **One chain means "linked"** (`LINK_MARK`), whichever way the links run; the direction is in Properties →
   Relations → Spatial Links (`Links to` / `Linked from`), for frames too. "Not linked" has no mark.
 - **On touch a row is 44px high and the eye is a 44px square** at its end; the drawer is 260px wide so the
   name keeps its room (`rowMetrics`).
 - **A row's mark tells its kind without colour** (`OutlinerRowMath.ROW_MARKS`, Issue #495): box = cube,
-  sketch = pencil, coordinate frame = three axes, robot base = an arm, imported shape = triangulated mesh, zone = dashed plate; no two kinds share a mark and
+  sketch = pencil, coordinate frame = three axes, robot = an arm, each place type its own (`PLACE_MARKS`), imported shape = triangulated mesh, zone = dashed plate; no two kinds share a mark and
   each has a title. A root row carries no `▶` — the tree does not open and close.
 - **Nothing in a row takes a press while it cannot be seen** (Issue #495): ✕ is pressable only on hover /
   keyboard focus. Where there is no hover (touch) the ✕ is absent — Delete is the object toolbar's — and

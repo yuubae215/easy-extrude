@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { visibilityAffordance, deleteAffordance, rowMark, ROW_MARKS, ROBOT_MARK, LINK_MARK, rowMetrics } from './OutlinerRowMath.js'
+import { visibilityAffordance, deleteAffordance, rowMark, ROW_MARKS, ROBOT_MARK, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows } from './OutlinerRowMath.js'
+import { PLACE_TYPES } from '../domain/PlaceTypeRegistry.js'
 
 // ── The glyph is the state ───────────────────────────────────────────────────
 
@@ -96,10 +97,11 @@ test('delete is shown only on hover or keyboard focus, and is absent without hov
 
 test('every row kind has a title and a mark no other kind has, colour aside', () => {
   const seen = new Map()
-  for (const [type, m] of Object.entries({ ...ROW_MARKS, robot: ROBOT_MARK, link: LINK_MARK })) {
+  const { Zone: _plate, ...places } = PLACE_MARKS   // Zone is the only region, so it keeps the region's plate
+  for (const [type, m] of Object.entries({ ...ROW_MARKS, ...places, robot: ROBOT_MARK, link: LINK_MARK })) {
     assert.ok(m.title, `${type} has no title`)
-    assert.ok(!!m.glyph !== !!m.paths, `${type} declares a glyph or paths, not both`)
-    const shape = m.glyph ?? m.paths.join('|')
+    assert.ok(m.paths?.length > 0 && !('glyph' in m), `${type} is drawn, never typed`)
+    const shape = m.paths.join('|')
     assert.ok(!seen.has(shape), `${type} looks like ${seen.get(shape)}`)
     seen.set(shape, type)
   }
@@ -114,10 +116,24 @@ test('every row type AppController declares has a mark, and an undeclared one th
   assert.throws(() => rowMark('spline'), /undeclared/)
 })
 
-test('a robot base wears the arm, its tcp the axes of any frame', () => {
-  assert.equal(rowMark('frame', 'base'), ROBOT_MARK)
-  assert.equal(rowMark('frame', 'tcp'), ROW_MARKS.frame)
-  assert.equal(rowMark('frame', null), ROW_MARKS.frame)
+test('every declared place type has its own mark', () => {
+  assert.deepEqual(Object.keys(PLACE_MARKS).sort(), PLACE_TYPES.map(p => p.name).sort())
+  assert.equal(rowMark('annot-point', 'Hub'), PLACE_MARKS.Hub)
+  assert.equal(rowMark('annot-point', null), ROW_MARKS['annot-point'])
+})
+
+test('each robot has one row above its frames, named by its arm; 0 robots add none', () => {
+  const f = (id, parentId = null) => ({ id, name: id, parentId })
+  const items = [f('box'), f('b1'), f('b2'), f('t1', 'b1'), f('t2', 'b2')]
+  const robots = [{ id: 'b1', model: { id: 'ur5e' } }, { id: 'b2', model: { id: null } }]
+  assert.deepEqual(outlinerRows(items, robots).map(r => [r.item.name, r.depth, r.robot]), [
+    ['box', 0, false],
+    ['UR5e', 0, true], ['b1', 1, false], ['t1', 2, false],
+    ['Robot', 0, true], ['b2', 1, false], ['t2', 2, false],
+  ])
+  // It acts on the robot, whose identity is the base frame.
+  assert.equal(outlinerRows(items, robots)[1].item.id, 'b1')
+  assert.deepEqual(outlinerRows(items, []).map(r => [r.item.id, r.depth]), [['box', 0], ['b1', 0], ['t1', 1], ['b2', 0], ['t2', 1]])
 })
 
 test('on touch the row and its eye are at least 44px', () => {

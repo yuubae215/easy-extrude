@@ -5,7 +5,7 @@ import { PLACE_TYPE_MAP } from '../../domain/PlaceTypeRegistry.js'
 import { tourAnchor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { activeGlow, drawerMotion } from '../../view/ChromeMath.js'
-import { visibilityAffordance, deleteAffordance, rowMark, rowMetrics, LINK_MARK } from '../../view/OutlinerRowMath.js'
+import { visibilityAffordance, deleteAffordance, rowMark, rowMetrics, outlinerRows, LINK_MARK, ROBOT_MARK } from '../../view/OutlinerRowMath.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
@@ -27,7 +27,7 @@ import { STANDING, standingWords, variablesToDecideWords } from '../../view/Vari
 // A robot's placement lives in a PAIR of CoordinateFrames (the single source
 // grasp-search declares against): the base is world-parented, the tcp is its TF
 // child (world → base → tcp), so moving the base carries the tcp. They look like
-// any other frame in the tree, so a badge + tooltip tells the user what they are
+// any other frame in the tree, so the robot row above them + a tooltip tells the user what they are
 // and how to move them — otherwise "how do I place the robot?" has no visible
 // answer.
 //
@@ -43,7 +43,6 @@ const ROBOT_FRAME_HINT = {
 // What each kind looks like is declared in `OutlinerRowMath` (`rowMark`); this
 // only draws it. `currentColor`, so the row owns the tint.
 function RowMark({ mark }) {
-  if (mark.glyph) return mark.glyph
   return (
     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
          strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"
@@ -81,25 +80,6 @@ function EyeIcon({ open, size }) {
   )
 }
 
-// ── DFS pre-order traversal ───────────────────────────────────────────────────
-function buildOrderedItems(items) {
-  const byParent = new Map()
-  for (const item of items) {
-    const key = item.parentId ?? '__root__'
-    if (!byParent.has(key)) byParent.set(key, [])
-    byParent.get(key).push(item)
-  }
-  const result = []
-  const visit = (item, depth) => {
-    result.push({ item, depth })
-    const children = byParent.get(item.id) ?? []
-    children.forEach(c => visit(c, depth + 1))
-  }
-  const roots = byParent.get('__root__') ?? []
-  roots.forEach(r => visit(r, 0))
-  return result
-}
-
 /** Height of a row's first line — the mark, the name and the controls share it. */
 const ROW_LINE = '17px'
 
@@ -121,7 +101,9 @@ function WordBadge({ color, dimStyle, children }) {
 }
 
 // ── Individual row ────────────────────────────────────────────────────────────
-function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId }) {
+// `robot`: the derived row above a robot's frames (`outlinerRows`). It acts on the
+// robot through the base frame's id; its name is the arm's model, so it is not renamed.
+function OutlinerRow({ item, depth, robot, active, callbacks, draggingId, setDraggingId }) {
   const [hovered, setHovered] = useState(false)
   const [deleteFocused, setDeleteFocused] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -157,7 +139,7 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
 
   // ── Place type badge + icon color override ────────────────────────────────
   const ptEntry = placeType ? PLACE_TYPE_MAP.get(placeType) : null
-  const iconDef = rowMark(type, robotRole)
+  const iconDef = robot ? ROBOT_MARK : rowMark(type, placeType)
   const iconColor = ptEntry ? ptEntry.color : iconDef.color
 
   // ── Visibility affordance (eye glyph + grey-out) ──────────────────────────
@@ -175,8 +157,8 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
     name, robotHint,
     isCamera && 'Vision camera — the grasp search asks "can it be seen" from a camera',
     ifcEntry?.name, ptEntry?.label,
-    linked.asSource && 'Links to another object',
-    linked.asTarget && 'Another object links to this',
+    !robot && linked.asSource && 'Links to another object',
+    !robot && linked.asTarget && 'Another object links to this',
   ].filter(Boolean).join('\n')
 
   // ── Rename handlers ────────────────────────────────────────────────────────
@@ -241,7 +223,7 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onClick={() => callbacks.outlinerOnSelect?.(id)}
-      draggable={type === 'frame' && !locked}
+      draggable={type === 'frame' && !locked && !robot}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragOver={handleDragOver}
@@ -257,7 +239,7 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
 
       {/* Icon */}
       <span style={{ color: iconColor, fontSize: 12, flexShrink: 0, height: ROW_LINE, display: 'flex', alignItems: 'center', ...dimStyle }}
-            title={iconDef.title} data-row-mark={type}>
+            title={iconDef.title} data-row-mark={robot ? 'robot' : type}>
         <RowMark mark={iconDef} />
       </span>
 
@@ -293,22 +275,22 @@ function OutlinerRow({ item, depth, active, callbacks, draggingId, setDraggingId
             display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3,
             transition: rowTransition,
           }}
-          onDoubleClick={e => { e.stopPropagation(); startEdit() }}
+          onDoubleClick={e => { e.stopPropagation(); if (!robot) startEdit() }}
         >
           {name}
         </span>
       )}
 
-      {/* What a badge means is in the row's tooltip (`rowTitle`). Robot placement
-          frame (ADR-084 §2, declared role — ADR-090); vision camera (ADR-164 D3). */}
-      {robotHint && <WordBadge color="#5a9bf5" dimStyle={dimStyle}>ROBOT</WordBadge>}
+      {/* What a badge means is in the row's tooltip (`rowTitle`). ROBOT is on the
+          robot's own row — its frames sit under it; vision camera (ADR-164 D3). */}
+      {robot && <WordBadge color="#5a9bf5" dimStyle={dimStyle}>ROBOT</WordBadge>}
       {isCamera && <WordBadge color={COLOR.revealTone} dimStyle={dimStyle}>CAMERA</WordBadge>}
       {ifcEntry && <WordBadge color={ifcEntry.color} dimStyle={dimStyle}>{ifcEntry.label}</WordBadge>}
       {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
       </div>
 
       {/* Linked — one chain whichever way the links run (`LINK_MARK`). */}
-      {(linked.asSource || linked.asTarget) && (
+      {!robot && (linked.asSource || linked.asTarget) && (
         <span data-row-linked style={{ color: LINK_MARK.color, flexShrink: 0, height: ROW_LINE, display: 'flex', alignItems: 'center', ...dimStyle }}>
           <RowMark mark={LINK_MARK} />
         </span>
@@ -566,7 +548,8 @@ export function Outliner() {
     && tourAnchor(tour, tourFacts) === 'outliner-add'
   const [draggingId, setDraggingId] = useState(null)
 
-  const orderedItems = buildOrderedItems(items)
+  const robots = useUIStore(s => s.context.robots.list)
+  const rows = outlinerRows(items, robots)
 
   const translate = (!isMobile || drawerOpen) ? 'translateX(0)' : 'translateX(-100%)'
 
@@ -635,10 +618,11 @@ export function Outliner() {
       {/* Body — the residents of the current side */}
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {side === NAVIGATOR_SIDE.GEOMETRY
-          ? orderedItems.map(({ item, depth }) => (
+          ? rows.map(({ key, item, depth, robot }) => (
             <OutlinerRow
-              key={item.id}
+              key={key}
               item={item}
+              robot={robot}
               depth={depth}
               active={item.id === activeId}
               callbacks={callbacks}

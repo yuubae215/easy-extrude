@@ -118,7 +118,7 @@ export const REALISTIC_LOOK = Object.freeze({ VENDOR_MESHES: 'vendorMeshes', PRI
  * envelope with no stated origin is indistinguishable from one somebody guessed.
  *
  * @type {Readonly<Record<string, Readonly<{
- *   id: string, label: string, urdf: string,
+ *   id: string, name: string, label: string, urdf: string,
  *   reach: Readonly<{reachMin: number, reachMax: number, wristConeHalfAngle: number}>,
  *   reachProvenance: string,
  *   proxyProvenance: string,
@@ -139,6 +139,7 @@ export const REALISTIC_LOOK = Object.freeze({ VENDOR_MESHES: 'vendorMeshes', PRI
 export const ROBOT_MODELS = Object.freeze({
   [ROBOT_MODEL_ID.UR5E]: Object.freeze({
     id:    ROBOT_MODEL_ID.UR5E,
+    name:  'UR5e',
     label: 'UR5e (6-axis)',
     urdf:  'public/robot/skeleton_arm.urdf',
     reach: Object.freeze({
@@ -162,6 +163,7 @@ export const ROBOT_MODELS = Object.freeze({
   // [1.5907, 1.9043] m, declared 1.75 m.
   [ROBOT_MODEL_ID.UR20]: Object.freeze({
     id:    ROBOT_MODEL_ID.UR20,
+    name:  'UR20',
     label: 'UR20 (6-axis)',
     urdf:  'public/robot/skeleton_ur20.urdf',
     reach: Object.freeze({
