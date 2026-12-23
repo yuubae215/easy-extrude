@@ -1,0 +1,108 @@
+import { test, expect } from '@playwright/test'
+
+/**
+ * The left panel's rows (Issue #495): a deletion says what it removed and offers
+ * the way back, the Undo never takes back something else, and the marks tell the
+ * kinds apart without promising a tree that opens and closes.
+ */
+async function boot(page) {
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect(page.locator('#canvas-container canvas')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude === 'object' && window.__easyExtrude !== null)).toBe(true)
+}
+
+const names = (page) => page.evaluate(async () => {
+  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+  return useUIStore.getState().outlinerItems.map(i => i.name)
+})
+const call = (page, cb, name, ...args) => page.evaluate(async ([cb, name, args]) => {
+  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+  const s = useUIStore.getState()
+  s.callbacks[cb](s.outlinerItems.find(i => i.name === name).id, ...args)
+}, [cb, name, args])
+const addBox = async (page) => {
+  await page.keyboard.press('Shift+A')
+  await page.getByText('Box', { exact: true }).click()
+}
+const undoButton = (page) => page.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' })
+
+test('✕ deletes, the toast names it, and its Undo brings it back', async ({ page }) => {
+  await boot(page)
+  const row = page.locator('[data-row-mark="cuboid"]').first().locator('..')
+  // Not hovered: the button exists but takes no press.
+  await expect(row.getByLabel('Delete')).toHaveCSS('pointer-events', 'none')
+  await row.hover()
+  await row.getByLabel('Delete').click()
+  await expect(page.getByText('Deleted "Cube"')).toBeVisible()
+  expect(await names(page)).not.toContain('Cube')
+
+  await undoButton(page).click()
+  await expect.poll(() => names(page)).toContain('Cube')
+  await expect(page.getByText('Deleted "Cube"')).toHaveCount(0)
+})
+
+test('the offer goes away once the deletion is no longer the last step', async ({ page }) => {
+  await boot(page)
+  await addBox(page)
+  await call(page, 'outlinerOnDelete', 'Cube')
+  await expect(undoButton(page)).toHaveCount(1)
+  // Counted, not named: the freed name goes to the new box.
+  const boxes = page.locator('[data-row-mark="cuboid"]')
+  await expect(boxes).toHaveCount(1)
+  await addBox(page)
+  await expect(undoButton(page)).toHaveCount(0)
+  await expect(boxes).toHaveCount(2)
+})
+
+test('two deletions leave one offer, for the second', async ({ page }) => {
+  await boot(page)
+  await addBox(page)
+  const second = (await names(page)).find(n => /^Cube.+/.test(n))
+  await call(page, 'outlinerOnDelete', 'Cube')
+  await call(page, 'outlinerOnDelete', second)
+  await expect(undoButton(page)).toHaveCount(1)
+  await undoButton(page).click()
+  await expect.poll(() => names(page)).toContain(second)
+  expect(await names(page)).not.toContain('Cube')
+})
+
+test('a hidden object comes back hidden, as its eye says', async ({ page }) => {
+  await boot(page)
+  await call(page, 'outlinerOnVisible', 'Cube', false)
+  const state = () => page.evaluate(() => window.__easyExtrude.visibilityState().find(o => o.name === 'Cube'))
+  const before = await state()
+  await call(page, 'outlinerOnDelete', 'Cube')
+  await undoButton(page).click()
+  await expect.poll(() => names(page)).toContain('Cube')
+  expect(await state()).toEqual(before)
+})
+
+test('no row shows an arrow that does not open anything', async ({ page }) => {
+  await boot(page)
+  await expect(page.locator('[data-row-mark="cuboid"]').first()).toHaveAttribute('title', 'Box')
+  const panel = page.getByText('Scene Collection', { exact: true }).locator('../..')
+  await expect(panel).not.toContainText('▶')
+})
+
+test('a deleted end of a link comes back with its link mark', async ({ page }) => {
+  await boot(page)
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  const linked = () => page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    return useUIStore.getState().outlinerItems.find(i => i.name.startsWith('Power inlet'))?.linked ?? null
+  })
+  await expect.poll(linked).toEqual({ asSource: true, asTarget: false })
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    const s = useUIStore.getState()
+    s.callbacks.outlinerOnDelete(s.outlinerItems.find(i => i.name.startsWith('Power inlet')).id)
+  })
+  await expect.poll(linked).toBe(null)
+  await undoButton(page).click()
+  await expect.poll(linked).toEqual({ asSource: true, asTarget: false })
+})

@@ -248,7 +248,7 @@ z:0    ── 3D canvas (Three.js renderer)
 └─────────────────────────────────┘
 ```
 
-- Icon legend: `□` Solid / `⊡` Profile / `──` MeasureLine / `⊕` CoordinateFrame / `▲` ImportedMesh
+- Icon legend: the boxes above are schematic; the marks are declared in `src/view/OutlinerRowMath.js` (`ROW_MARKS`)
 - Indent: CoordinateFrame indented 12px under its parent
 - Row height: 28px
 - Active row: `background: #3d3d6b`
@@ -399,7 +399,7 @@ All transient 3D effects run through `MotionGovernor` (budget 8, reduced-motion
 | Drawer slide in/out | `transform: translateX()` | 200ms ease (`drawer`) |
 | Dropdown show/hide (Context ▾ / ⋯ menus) | `eaChromeEnter` slide-fade on open / none when reduced (ADR-065 Phase 3) | 180ms (`chromeEnter`) |
 | Toast appear | `eaChromeEnter` slide-fade / in place when reduced (ADR-065 Phase 3) | 150ms (`toastIn`) |
-| Toast disappear | after 5000ms: `opacity: 1 → 0` | 300ms (`toastOut`) |
+| Toast disappear | after 3000ms (7000ms when it carries an action): `opacity: 1 → 0` | 300ms (`toastOut`) |
 | Button hover (header chrome) | `background`/`border` brighten + 1px lift (`tierAMotion`); colour only when reduced | 150ms (`hover`) |
 | Button press (chrome, Tier A) | scale 0.94 down / spring back (`EASING.spring`); none when reduced | 90ms down (`press`), 260ms back (`pressRelease`) |
 | Active tool glow (mobile toolbar) | `eaBreatheGlow` breathing box-shadow / static midpoint glow when reduced | 2600ms loop (`breathe`) |

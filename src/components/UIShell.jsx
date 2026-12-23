@@ -31,7 +31,7 @@ import { enterMotion, exitMotion } from '../view/ChromeMath.js'
 import { BOTTOM_TIER, bottomEdgeOffset } from '../view/EdgeOccupancy.js'
 import { floorIsOpen } from '../view/FloorTabs.js'
 import { COLOR, DURATION } from '../theme/tokens.js'
-import { isNarrowViewport } from '../view/Viewport.js'
+import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
 
 /**
  * React UI root — Phase 2d–2g + Phase 3 + Phase 4.
@@ -171,6 +171,7 @@ function ToastStack({ toasts }) {
                       : toast.type === 'warn'  ? '#5a4a1a'
                       : '#1e1e1e',
             color: COLOR.textPrimary,
+            fontFamily: 'sans-serif',
             padding: '6px 14px',
             borderRadius: '4px',
             fontSize: '13px',
@@ -191,6 +192,22 @@ function ToastStack({ toasts }) {
           }}
         >
           {toast.msg}
+          {toast.action && (
+            <button
+              onClick={(e) => { e.stopPropagation(); if (!isExiting) toast.action.run() }}
+              style={{
+                marginLeft: 12, padding: '3px 10px',
+                minHeight: hasFinePointer() ? undefined : 44,
+                minWidth:  hasFinePointer() ? undefined : 44,
+                background: 'transparent', color: COLOR.infoTone,
+                border: `1px solid ${COLOR.infoTone}`, borderRadius: 3,
+                fontSize: 'inherit', fontFamily: 'inherit', fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
         </div>
         )
       })}

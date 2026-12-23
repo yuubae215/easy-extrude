@@ -479,12 +479,16 @@ export const useUIStore = create((set, get) => ({
 
     updateMode: (mode, editSubtype = null) => set({ mode, editSubtype }),
 
-    pushToast: (msg, type = 'info') => {
+    // `action` = one thing the toast lets you do, `{label, run}`. A toast with an
+    // action stays longer: it has to be read AND reached. Returns the id so the
+    // owner can take it back when the action stops being true.
+    pushToast: (msg, type = 'info', { action = null, duration = action ? 7000 : 3000 } = {}) => {
       const id = ++_toastId
-      set(state => ({ toasts: [...state.toasts, { id, msg, type }] }))
+      set(state => ({ toasts: [...state.toasts, { id, msg, type, action }] }))
       setTimeout(() => {
         set(state => ({ toasts: state.toasts.filter(t => t.id !== id) }))
-      }, 3000)
+      }, duration)
+      return id
     },
     dismissToast: (id) => set(state => ({ toasts: state.toasts.filter(t => t.id !== id) })),
 

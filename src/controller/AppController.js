@@ -318,9 +318,11 @@ export class AppController {
       if (obj instanceof CoordinateFrame && isOriginFrame(obj)) {
         outlinerView?.setObjectLocked(obj.id, true)
       }
-      // New CoordinateFrame always starts unreferenced (ADR-033 Phase C-4)
+      // The row's link marks come from the links themselves. A new entity has none
+      // (so a new frame starts unreferenced — ADR-033 Phase C-4), but one brought
+      // back by undo still has its own: a deletion leaves the links in place (#495).
+      this._refreshLinkBadge(obj.id)
       if (obj instanceof CoordinateFrame) {
-        outlinerView?.setFrameUnreferenced(obj.id, true)
         // Robot rows wear their DECLARED role, not their name (ADR-090), and a
         // new base/tcp changes the roster the grasp panel selects from.
         if (obj.robotRole) outlinerView?.setRobotRole(obj.id, obj.robotRole)
@@ -1070,18 +1072,8 @@ export class AppController {
       this._toggleNPanel()
     })
 
-    uiView.onUndoClick(() => {
-      if (this._opState.is(S_GRAB_ACTIVE) || this._opState.is(S_ROTATE_ACTIVE) || this._opState.is(S_FACE_EXTRUDE)) return
-      const cmd = this._commandStack.undo()
-      if (cmd) this._uiView.showToast(`Undo: ${cmd.label}`)
-      this._refreshUndoRedoState()
-    })
-    uiView.onRedoClick(() => {
-      if (this._opState.is(S_GRAB_ACTIVE) || this._opState.is(S_ROTATE_ACTIVE) || this._opState.is(S_FACE_EXTRUDE)) return
-      const cmd = this._commandStack.redo()
-      if (cmd) this._uiView.showToast(`Redo: ${cmd.label}`)
-      this._refreshUndoRedoState()
-    })
+    uiView.onUndoClick(() => this._stepHistory('undo'))
+    uiView.onRedoClick(() => this._stepHistory('redo'))
 
     // ── Projection axis (ADR-103) ─────────────────────────────────────────
     // A view setting, not a mode: it never touches `setMode()` and never moves
@@ -1199,6 +1191,8 @@ export class AppController {
           this._offerBanner?.close()
           this._releaseDismissals()
         }
+        // Not every push refreshes the history's screen state by itself.
+        this._refreshUndoRedoState()
         this._spawnLandingFx(landing)
         this._updateTour(landing)
         // A committed drag / undo may have moved a zone (ADR-170 S3).
@@ -2203,6 +2197,47 @@ export class AppController {
     if (wasActive && nextId) {
       this._selMgr.selectOnly(nextId)
     }
+    this._offerDeleteUndo(cmd, target.name)
+  }
+
+  /**
+   * One step of the history — the one body behind the header buttons, the keys
+   * and the delete toast's Undo.
+   * @param {'undo'|'redo'} dir
+   * @returns {boolean} false while an operation is in progress (nothing was done)
+   */
+  _stepHistory(dir) {
+    if (this._opState.is(S_GRAB_ACTIVE) || this._opState.is(S_ROTATE_ACTIVE) || this._opState.is(S_FACE_EXTRUDE)) return false
+    const cmd = dir === 'undo' ? this._commandStack.undo() : this._commandStack.redo()
+    if (cmd) this._uiView.showToast(`${dir === 'undo' ? 'Undo' : 'Redo'}: ${cmd.label}`)
+    this._refreshUndoRedoState()
+    return true
+  }
+
+  /**
+   * Says what was deleted, with the way back on the same toast (Issue #495).
+   * The Undo is the history's own step, so it is only true while the deletion is
+   * the newest entry: `_retireStaleDeleteUndo()` takes the toast away otherwise.
+   */
+  _offerDeleteUndo(cmd, name) {
+    const id = this._uiView.showToast(`Deleted "${name}"`, {
+      action: {
+        label: 'Undo',
+        run: () => {
+          if (!this._stepHistory('undo')) this._uiView.showToast('Finish or cancel the current operation first', { type: 'warn' })
+        },
+      },
+    })
+    if (this._deleteUndo) this._uiView.dismissToast(this._deleteUndo.id)
+    this._deleteUndo = { cmd, id }
+    this._refreshUndoRedoState()
+  }
+
+  /** Called on every history refresh: push, undo, redo and clear all land there. */
+  _retireStaleDeleteUndo() {
+    if (!this._deleteUndo || this._commandStack.isTop(this._deleteUndo.cmd)) return
+    this._uiView.dismissToast(this._deleteUndo.id)
+    this._deleteUndo = null
   }
 
   // ─── Object management ────────────────────────────────────────────────────
@@ -4359,17 +4394,7 @@ export class AppController {
     // key handlers so they don't mis-fire as grab-axis or rotate-axis keys.
     if (e.ctrlKey && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
       e.preventDefault()
-      if (!this._opState.is(S_GRAB_ACTIVE) && !this._opState.is(S_ROTATE_ACTIVE) && !this._opState.is(S_FACE_EXTRUDE)) {
-        const isUndo = e.key === 'z' && !e.shiftKey
-        if (isUndo) {
-          const cmd = this._commandStack.undo()
-          if (cmd) this._uiView.showToast(`Undo: ${cmd.label}`)
-        } else {
-          const cmd = this._commandStack.redo()
-          if (cmd) this._uiView.showToast(`Redo: ${cmd.label}`)
-        }
-        this._refreshUndoRedoState()
-      }
+      this._stepHistory(e.key === 'z' && !e.shiftKey ? 'undo' : 'redo')
       return
     }
 

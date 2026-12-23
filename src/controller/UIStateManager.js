@@ -287,6 +287,7 @@ export class UIStateManager {
       ctrl._commandStack.canUndo,
       ctrl._commandStack.canRedo,
     )
+    ctrl._retireStaleDeleteUndo()
   }
 
   updateMobileToolbar() {
