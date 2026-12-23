@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 
 /**
  * "Can it be seen" and "can it be gripped" as checks — ADR-197 D3 / D4.
@@ -53,7 +54,7 @@ test('the drawer shows seen / not grippable / needs a declaration, from the layo
   await expect.poll(() => store(page, 'return s.context.docMeta?.name ?? null')).toBe('sensing checks')
 
   const verdicts = await store(page, 'return s.context.checks.map(c => [c.ref, c.status])')
-  expect(Object.fromEntries(verdicts)).toEqual({ a_seen: 'pass', a_pixels: 'blocked', a_grip: 'fail', a_reach: 'blocked' })
+  expect(Object.fromEntries(verdicts)).toEqual({ a_seen: 'pass', a_pixels: 'blocked', a_grip: 'fail', a_reach: 'pass' })
 
   await page.getByRole('button', { name: 'Show what did not pass' }).first().click()
   await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('declares no resolution')
@@ -61,9 +62,8 @@ test('the drawer shows seen / not grippable / needs a declaration, from the layo
   // The panel names both reasons a check can be blocked, and where this one is set.
   await expect(page.getByText(/or for a value\s+on the camera, hand, part or check itself/)).toBeVisible()
   await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('set it in Properties')
-  // The arm's check is not set anywhere in Properties: it names the command, and only that.
-  await expect(page.locator('[data-check-needs="a_reach"]')).toContainText('node cli/index.js check')
-  await expect(page.locator('[data-check-needs="a_reach"]')).not.toContainText('Properties')
+  // The arm's check is judged here from the layout, and says from how many directions.
+  await expect(page.getByText(/works from \d+ of 100 directions/)).toBeVisible()
   await expect(page.getByText(/no_side_fits_stroke/)).toBeVisible()
 })
 
@@ -153,4 +153,109 @@ test('a hand is asked too, with a robot only on the screen', async ({ page }) =>
   await page.locator('#canvas-container canvas').click()
   await page.keyboard.press('Control+z')
   await expect.poll(() => store(page, 'return [s.context.checks.length, s.context.robots.list.length]')).toEqual([0, 1])
+})
+
+/**
+ * The arm, from the screen alone (ADR-197 S2b): both questions are added from the
+ * part, moving equipment changes the answer and moving it back restores it — TWICE,
+ * so a verdict left from one move earlier would show — and the command line gives
+ * the same answer on the same document.
+ */
+test('the arm is asked from the screen, follows what moves, and agrees with the command', async ({ page }, info) => {
+  await boot(page)
+  const doc = JSON.parse(readFileSync(new URL('../examples/cell_robotics_context.json', import.meta.url), 'utf8'))
+  doc.meta.name = 'arm checks'
+  const partName = doc.specification.layout.entities.find(e => e.ref === 'workpiece').name
+  doc.acceptance = []
+  const chooser = page.waitForEvent('filechooser')
+  await store(page, `s.callbacks.onImportCtxJson()`)
+  await (await chooser).setFiles({ name: 'arm.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  await expect.poll(() => store(page, 'return s.context.docMeta?.name ?? null')).toBe('arm checks')
+
+  await pick(page, partName)
+  await openProperties(page)
+  const reach = page.locator('[data-sensing-row^="robot_reach:"]')
+  const clear = page.locator('[data-sensing-row^="collision_free:"]')
+  await reach.getByRole('button', { name: /reach it/ }).click()
+  await expect(reach.locator('[data-sensing-verdict]')).toHaveText('yes')
+  await clear.getByRole('button', { name: /without touching anything/ }).click()
+  await expect(clear.locator('[data-sensing-verdict]')).toHaveText('yes')
+  await expect(clear).toContainText(/works from \d+ of 100 directions/)
+
+  const answers = () => store(page, 'return s.context.checks.map(c => [c.kind, c.status, c.detail?.reached ?? null, c.detail?.ok ?? null])')
+  const home = await answers()
+  const x = page.locator('[data-section-title="Location (World)"] input[type="number"]').first()
+  const x0 = Number(await x.inputValue())
+  const setX = async (v) => { await x.fill(String(v)); await x.press('Enter') }
+  for (let round = 0; round < 2; round++) {
+    await setX(x0 + 3000)
+    await expect(reach.locator('[data-sensing-verdict]')).toHaveText('no')
+    await expect(clear.locator('[data-sensing-verdict]')).toHaveText('cannot tell yet')
+    await setX(x0)
+    await expect(reach.locator('[data-sensing-verdict]')).toHaveText('yes')
+    expect(await answers()).toEqual(home)
+  }
+
+  const file = info.outputPath('arm.ctx.json')
+  writeFileSync(file, JSON.stringify(doc))
+  const cli = spawnSync(process.execPath, ['cli/index.js', 'check', file, '--target', 'workpiece', '--json'], { encoding: 'utf8' })
+  expect(JSON.parse(cli.stdout).results.map(r => [r.kind, r.status, r.detail.reached, r.detail.ok])).toEqual(home)
+
+  // Something put down later has not been looked at: no "yes" until it is taken in.
+  await page.locator('#canvas-container canvas').click()
+  await page.keyboard.press('Shift+A')
+  await page.getByText('Box', { exact: true }).click()
+  await expect.poll(() => store(page, 'return s.context.checks.find(c => c.kind === "collision_free").status')).toBe('blocked')
+  await pick(page, partName)
+  await expect(clear).toContainText('is only on the screen')
+  await expect(reach.locator('[data-sensing-verdict]')).toHaveText('yes')
+  await clear.getByRole('button', { name: 'Add what is on the screen to the requirements' }).click()
+  await expect(clear).not.toContainText('is only on the screen')
+  await expect(clear.locator('[data-sensing-verdict]')).toHaveText(/^(yes|no)$/)
+})
+
+/**
+ * An imported shape cannot enter the document, so "touches nothing" looks at the box
+ * around it (ADR-197 D9). Moving it writes no document, so nothing else re-reads the
+ * check — moved in and out TWICE, an answer left from the last place would show.
+ */
+test('an imported shape far away does not stop the answer, and moving it changes it', async ({ page }) => {
+  await boot(page)
+  const doc = JSON.parse(readFileSync(new URL('../examples/cell_robotics_context.json', import.meta.url), 'utf8'))
+  doc.meta.name = 'imported shape'
+  doc.acceptance = [{ ref: 'a_clear', mode: 'static', predicate: { kind: 'collision_free', robot: 'robot_base', target: 'workpiece' }, requires: [] }]
+  const part = doc.specification.layout.entities.find(e => e.ref === 'workpiece').position
+  const docChooser = page.waitForEvent('filechooser')
+  await store(page, `s.callbacks.onImportCtxJson()`)
+  await (await docChooser).setFiles({ name: 'cell.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  const verdict = () => store(page, 'return s.context.checks[0]?.status ?? null')
+  await expect.poll(verdict).toBe('pass')
+
+  // A 400 mm tetrahedron, nine metres off.
+  const b64 = (a) => Buffer.from(a.buffer).toString('base64')
+  const far = part.x + 9000
+  const scene = { version: '1.3', links: [], objects: [{
+    id: 'press', type: 'ImportedMesh', name: 'press', offset: { x: far, y: part.y, z: part.z },
+    geometry: { positions: b64(new Float32Array([-200, -200, -200, 200, -200, -200, -200, 200, -200, -200, -200, 200])), indices: b64(new Uint32Array([0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3])) },
+  }] }
+  const sceneChooser = page.waitForEvent('filechooser')
+  await store(page, `s.callbacks.onImportJson()`)
+  await (await sceneChooser).setFiles({ name: 'press.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(scene)) })
+  await page.getByRole('button', { name: /merge/i }).click()
+  const asBox = () => store(page, 'return s.context.checks[0]?.detail?.asBox ?? null')
+  await expect.poll(asBox).toEqual(['press'])
+  expect(await verdict()).toBe('pass')
+
+  await pick(page, 'press')
+  await openProperties(page)
+  const x = page.locator('[data-section-title="Location (World)"] input[type="number"]').first()
+  for (let round = 0; round < 2; round++) {
+    await x.fill(String(part.x)); await x.press('Enter')
+    await expect.poll(verdict).toBe('blocked')
+    expect(await store(page, 'return s.context.checks[0].needs.join()')).toMatch(/"press" is in the way/)
+    await x.fill(String(far)); await x.press('Enter')
+    await expect.poll(verdict).toBe('pass')
+  }
+  await page.keyboard.press('Control+z')
+  await expect.poll(verdict).toBe('blocked')
 })

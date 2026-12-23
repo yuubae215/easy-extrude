@@ -67,6 +67,7 @@ import {
   findAgendaItem,
   AGENDA_STATE,
 } from '../context/Agenda.js'
+import { judgeArmPredicate, withUnseenBodies } from '../context/ArmPreconditions.js'
 import { discoverySummary, checksSummary } from '../context/DiscoverySummary.js'
 import { declareOwner, undeclaredOwners, editPermission } from '../context/Ownership.js'
 import { keyCardinality, signatureFor } from '../context/Keyring.js'
@@ -83,10 +84,19 @@ export class ContextService extends EventEmitter {
    * @param {import('./SceneService.js').SceneService} sceneService — the scene
    *   coordinator whose `importFromJson` regenerates the derived scene. Injected
    *   (not imported) so unit tests can mock it and run THREE-free.
+   * @param {object} [reads]  injected for the same reason
+   * @param {((modelId: string) => import('../context/ArmPreconditions.js').Arm)|null} [reads.armOf]
+   *   the arm's shape, for checks that name a robot (ADR-197 D9); null = those are blocked
+   * @param {(obj: object) => {name: string, writable: boolean, corners?: object[]}|null} [reads.bodyOf]
+   *   what a scene object is as a thing an arm can touch; null = it is not one
    */
-  constructor(sceneService) {
+  constructor(sceneService, { armOf = null, bodyOf = () => null } = {}) {
     super()
     this._scene = sceneService
+    this._armOf = armOf
+    this._bodyOf = bodyOf
+    /** @type {WeakMap<object, {key: string, result: object}>} see `_judgedOnScreen` */
+    this._onScreen = new WeakMap()
 
     /** @type {object|null} canonical Context DSL document (the project artifact) */
     this._doc = null
@@ -143,6 +153,20 @@ export class ContextService extends EventEmitter {
    */
   _sceneObjectIds() {
     return this._scene?.scene?.objects?.keys() ?? []
+  }
+
+  /** The one reading of a document this service adopts — with the arms at hand. */
+  _validate(doc) { return validateContext(doc, { armOf: this._armOf }) }
+
+  /**
+   * The bodies on the screen the document does not hold (ADR-197 D9).
+   * @returns {Array<{id: string, name: string, writable: boolean, corners?: object[]}>}
+   */
+  bodiesOnlyOnScreen() {
+    return [...this._undeclaredIds()].flatMap(id => {
+      const body = this._bodyOf(this._scene.scene.objects.get(id))
+      return body ? [{ id, ...body }] : []
+    })
   }
 
   _undeclaredIds() {
@@ -212,7 +236,7 @@ export class ContextService extends EventEmitter {
     // an unclaimed relation, its trace following it (ADR-168 S2-2). The document
     // held from here on is the moved one, so a save writes the new form.
     const { doc } = migrateDocRelations(source, LAYOUT_DSL_VERSION)
-    const validatorResult = validateContext(doc)
+    const validatorResult = this._validate(doc)
     if (!validatorResult.valid) {
       throw new Error(`Context DSL validation failed:\n  - ${validatorResult.errors.join('\n  - ')}`)
     }
@@ -252,7 +276,7 @@ export class ContextService extends EventEmitter {
    * @returns {Promise<object>} the new validator result
    */
   async applyContextDoc(newDoc, viewContext, { regenerate = false } = {}) {
-    const validatorResult = validateContext(newDoc)
+    const validatorResult = this._validate(newDoc)
 
     let compiled = this._compiled
     let scene    = null
@@ -356,7 +380,7 @@ export class ContextService extends EventEmitter {
     await this._projectScene(sceneJson, viewContext, { preserveUndeclared: false })
     this._projectedIds    = new Set(projectedIds)
     this._doc             = doc
-    this._validatorResult = doc ? validateContext(doc) : null
+    this._validatorResult = doc ? this._validate(doc) : null
     this._compiled        = compiled
     if (compiled) {
       this._rebuildDerivation(compiled)
@@ -386,7 +410,7 @@ export class ContextService extends EventEmitter {
    * @returns {Promise<{imported:number, skipped:number}>}
    */
   async adoptDoc(doc, viewContext) {
-    const validatorResult = validateContext(doc)
+    const validatorResult = this._validate(doc)
     if (!validatorResult.valid) {
       throw new Error(`Context DSL validation failed:\n  - ${validatorResult.errors.join('\n  - ')}`)
     }
@@ -724,18 +748,36 @@ export class ContextService extends EventEmitter {
    */
   projectChecks() {
     const byRef = new Map((this._doc?.acceptance ?? []).map(c => [c.ref, c]))
-    return (this._validatorResult?.checkResults ?? []).map(r => {
-      const check = byRef.get(r.check)
+    const unseen = this.bodiesOnlyOnScreen()
+    return (this._validatorResult?.checkResults ?? []).map(judged => {
+      const check = byRef.get(judged.check)
+      const r = this._judgedOnScreen(judged, check?.predicate, unseen)
       return {
         ref:        r.check,
         status:     r.status,
         violations: r.violations ?? [],
         blockedBy:  r.blockedBy ?? [],
         needs:      r.needs ?? [],      // ADR-197 D4 — declarations to set on the thing, not questions
+        takeIn:     r.takeIn ?? false,  // ADR-197 D9 — a press can bring what is unseen into the document
+        detail:     r.detail ?? null,
         kind:       check?.predicate?.kind ?? null,
         predicate:  check?.predicate ?? null,
       }
     })
+  }
+
+  /**
+   * `withUnseenBodies`, kept while neither the verdict nor what is on the screen
+   * changed: the panel and the summary both read it, and judging again costs a survey.
+   */
+  _judgedOnScreen(judged, predicate, unseen) {
+    const key = JSON.stringify(unseen)
+    const kept = this._onScreen.get(judged)
+    if (kept?.key === key) return kept.result
+    const result = withUnseenBodies(judged, predicate, unseen,
+      more => judgeArmPredicate(predicate, this._doc?.specification?.layout, this._armOf, more))
+    this._onScreen.set(judged, { key, result })
+    return result
   }
 
   /**

@@ -1125,8 +1125,8 @@ export class GraspController {
   }
 
   /**
-   * What can be asked of this part — every camera ("can it see it") and every
-   * robot's hand ("can it grip it") in the scene, by scene id with the document
+   * What can be asked of this part — every camera ("can it see it"), every
+   * robot ("can it reach it", "without touching anything") and its hand ("can it grip it") in the scene, by scene id with the document
    * ref when it has one (ADR-197 S1b). The panel joins them with the document's
    * checks. An empty list is "no camera and no robot", which the panel says.
    *
@@ -1139,6 +1139,7 @@ export class GraspController {
       partRef: refOf(partId),
       devices: [
         ...this._cameras().map(c => ({ kind: 'camera_sees', id: c.id, ref: refOf(c.id), label: c.label })),
+        ...this._robots().flatMap(r => ['robot_reach', 'collision_free'].map(kind => ({ kind, id: r.baseFrame.id, ref: refOf(r.baseFrame.id), label: r.label }))),
         ...this._robots().filter(r => r.hasTcp).map(r => ({ kind: 'hand_fits', id: r.tcpFrame.id, ref: refOf(r.tcpFrame.id), label: r.label })),
       ],
     }

@@ -2,19 +2,28 @@
  * SensingCheckOffers — the checks a selected part can be asked, joined with the
  * ones the document already asks (ADR-197 S1b). Pure.
  *
- * One row per camera and per robot hand in the scene. A row whose check exists
- * carries the verdict; one without it is an offer to add. A row is matched by what
+ * One row per camera, two per robot (its reach, what it touches) and one per hand.
+ * A row whose check exists carries the verdict; one without it is an offer to add. A row is matched by what
  * the check NAMES (its predicate's refs), so a check written in the file by hand is
  * the same row as one added here — there is no "added from the screen" mark.
  *
  * Nothing is filled in: a new check asks only the relation. How many pixels are
- * enough (`minPixels`) and how deep the grip must be (`gripDepth`) are the user's.
+ * enough (`minPixels`), how deep the grip must be (`gripDepth`), how far before the
+ * part the straight approach starts (`preGraspDistance`) and how far the arm must stay
+ * away (`clearance`) are the user's.
  */
 
-/** Per kind: the predicate key that names the device, and the value it may ask. */
+import { PHASE } from '../robotics/approachSurvey.js'
+
+const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight approach over (mm)' })
+
+/** Per kind: the predicate key that names the device, the question, and the values it may ask. */
 const ROW_BY_KIND = Object.freeze({
-  camera_sees: Object.freeze({ deviceKey: 'camera', refWord: 'seen', valueKey: 'minPixels', valueLabel: 'pixels needed across the part' }),
-  hand_fits:   Object.freeze({ deviceKey: 'hand', refWord: 'grip', valueKey: 'gripDepth', valueLabel: 'grip depth needed (mm)' }),
+  camera_sees: Object.freeze({ deviceKey: 'camera', refWord: 'seen', question: l => `Can “${l}” see it?`, values: Object.freeze([{ key: 'minPixels', label: 'pixels needed across the part' }]) }),
+  hand_fits:   Object.freeze({ deviceKey: 'hand', refWord: 'grip', question: l => `Can the hand of “${l}” grip it?`, values: Object.freeze([{ key: 'gripDepth', label: 'grip depth needed (mm)' }]) }),
+  robot_reach: Object.freeze({ deviceKey: 'robot', refWord: 'reach', question: l => `Can “${l}” reach it?`, values: Object.freeze([PRE_GRASP]) }),
+  collision_free: Object.freeze({ deviceKey: 'robot', refWord: 'clear', question: l => `Can “${l}” get there without touching anything?`,
+    values: Object.freeze([PRE_GRASP, { key: 'clearance', label: 'stay away from things by (mm)' }]) }),
 })
 
 /** @param {string} kind */
@@ -46,16 +55,49 @@ export function sensingCheckFor(kind, deviceRef, partRef) {
  * @typedef {{kind: string, id: string, ref: string|null, label: string}} SensingDevice
  * @param {{partId: string, partRef: string|null, devices: SensingDevice[]}} sensing
  * @param {object[]} checks  `ContextService.projectChecks()`
- * @returns {Array<SensingDevice & {question: string, check: object|null, valueKey: string, valueLabel: string, value: number|null}>}
+ * @returns {Array<SensingDevice & {question: string, check: object|null, values: Array<{key: string, label: string, value: number|null}>}>}
  */
 export function sensingCheckRows(sensing, checks) {
   return sensing.devices.flatMap(d => {
-    const { deviceKey, valueKey, valueLabel } = rowOf(d.kind)
-    const question = d.kind === 'camera_sees' ? `Can “${d.label}” see it?` : `Can the hand of “${d.label}” grip it?`
+    const { deviceKey, question, values } = rowOf(d.kind)
     const asked = d.ref == null || sensing.partRef == null ? [] : (checks ?? []).filter(c =>
       c.kind === d.kind && c.predicate?.[deviceKey] === d.ref && c.predicate?.target === sensing.partRef)
-    const row = check => ({ ...d, question, check, valueKey, valueLabel, value: check?.predicate?.[valueKey] ?? null })
+    const row = check => ({ ...d, question: question(d.label), check,
+      values: values.map(v => ({ ...v, value: check?.predicate?.[v.key] ?? null })) })
     // Two checks about the same pair (two pixel counts, say) are two rows.
     return asked.length ? asked.map(row) : [row(null)]
   })
 }
+
+const PHASE_WORDS = Object.freeze({
+  [PHASE.AT_PART]: 'at the part',
+  [PHASE.LINE]: 'on the straight approach',
+  [PHASE.JOINT_MOVE]: 'on the way from the rest pose',
+})
+
+/**
+ * What an arm's check found, in words (ADR-197 D9): from how many of the directions,
+ * what was asked, and what stopped the others. No line for a check that measured
+ * nothing here. The share carries no colour: nobody has declared how small is too small.
+ * @param {object} check  a row of `ContextService.projectChecks()`
+ * @returns {string[]}
+ */
+export function armCheckLines(check) {
+  const d = check.detail
+  if (!Number.isFinite(d?.directions)) return []
+  const lines = [`works from ${d.ok} of ${d.directions} directions around the part`
+    + (d.ok < d.reached ? ` (${d.reached} reach it)` : '')]
+  lines.push(`asked ${d.asked.map(p => PHASE_WORDS[p] ?? undeclaredPhase(p)).join(', ')}${d.asked.length === 1 ? ' only' : ''}`)
+  if (d.ok === 0) {
+    for (const s of (d.stopped ?? []).slice(0, 3)) {
+      lines.push(s.by === null ? `${s.directions}: the arm cannot follow the straight approach`
+        : `${s.directions}: ${s.part.replaceAll('_', ' ')} touches “${s.by}” ${PHASE_WORDS[s.phase]}`)
+    }
+  }
+  if (d.obstacles?.length === 0) lines.push('there is nothing else in the requirements to touch')
+  for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
+  for (const n of d.notJudged ?? []) lines.push(`not looked at: ${n}`)
+  return lines
+}
+
+function undeclaredPhase(p) { throw new Error(`armCheckLines: undeclared phase "${p}"`) }

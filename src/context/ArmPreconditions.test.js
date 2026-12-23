@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { armFromUrdf, isNamedArmPredicate, judgeArmPredicate } from './ArmPreconditions.js'
+import { armFromUrdf, isNamedArmPredicate, judgeArmPredicate, withUnseenBodies } from './ArmPreconditions.js'
 import { validateContext } from './ContextValidator.js'
 import { robotModelById } from '../domain/robotModel.js'
 import { forwardKinematics } from '../robotics/Kinematics.js'
@@ -121,7 +121,7 @@ test('a check that is written wrong is an error of the document', () => {
   assert.equal(isNamedArmPredicate({ kind: 'robot_reach', targets: [] }), false)
 })
 
-test('through the validator: judged with the arm at hand, blocked with the way to ask without it', () => {
+test('through the validator: judged with the arm at hand, blocked without it', () => {
   const doc = JSON.parse(readFileSync(new URL('../../examples/cell_robotics_context.json', import.meta.url), 'utf8'))
   const named = { ...doc, acceptance: [...doc.acceptance, { ref: 'a_named', mode: 'static', predicate: { kind: 'robot_reach', robot: 'robot_base', target: 'workpiece' } }] }
   const resultOf = (options) => {
@@ -131,8 +131,62 @@ test('through the validator: judged with the arm at hand, blocked with the way t
   }
   assert.equal(resultOf({ armOf }).status, 'pass')
   assert.equal(resultOf().status, 'blocked')
-  assert.match(resultOf().needs[0], /cli\/index\.js check/)
+  assert.match(resultOf().needs[0], /the arm's shape/)
   // the recorded checks of the same file read as before
   const others = (d) => validateContext(d).checkResults.filter(c => c.check !== 'a_named')
   assert.deepEqual(others(named), others(doc))
+})
+
+test('a body only on the screen turns "touches nothing" into "cannot tell", and nothing else', () => {
+  const unseen = [{ name: 'shelf', writable: true }, { name: 'fixture', writable: false, corners: [] }]
+  const pass = { check: 'c', status: 'pass' }
+  const never = () => assert.fail('nothing to judge again')
+  const r = withUnseenBodies(pass, hits(), unseen, never)
+  assert.equal(r.status, 'blocked')
+  assert.equal(r.takeIn, true)
+  assert.match(r.needs[0], /"shelf" is only on the screen/)
+  assert.match(r.needs[1], /the shape of "fixture", which has not arrived/)
+  assert.equal(withUnseenBodies(pass, hits(), unseen.slice(1), never).takeIn, false)
+  for (const [res, p, bodies] of [
+    [pass, hits(), []], [pass, reach(), unseen], [{ check: 'c', status: 'fail' }, hits(), unseen],
+    [pass, { kind: 'collision_free', contacts: [] }, unseen],
+  ]) assert.equal(withUnseenBodies(res, p, bodies, never), res)
+})
+
+test('an imported shape is judged by the box around it: clear of it passes, in it is "cannot tell"', () => {
+  const l = layout()
+  const cornersAt = (c, half) => [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => at(c.x + x * half, c.y + y * half, c.z + z * half))))
+  let surveys = 0
+  const asked = (corners) => withUnseenBodies({ check: 'c', status: 'pass', detail: ask(hits(), l).detail }, hits(),
+    [{ name: 'press', writable: false, corners }], more => { surveys++; return judgeArmPredicate(hits(), l, armOf, more) })
+  const far = asked(cornersAt(at(5000, 0, 0), 300))
+  assert.equal(far.status, 'pass')
+  assert.deepEqual(far.detail.asBox, ['press'])
+  assert.equal(far.detail.ok, ask(hits(), l).detail.ok)
+  assert.equal(surveys, 0, 'beyond the arm: no pose to try')
+  // Beside the part: some directions go, and asking only those that worked counts the same as asking all.
+  const beside = cornersAt(at(500, 250, 300), 120)
+  const some = asked(beside)
+  const all = judgeArmPredicate(hits(), l, armOf, { enclosed: [{ name: 'press', corners: beside }], only: null })
+  assert.equal(some.status, 'pass')
+  assert.equal(some.detail.ok, all.detail.ok)
+  assert.equal(some.detail.reached, all.detail.reached)
+  assert.ok(some.detail.ok < far.detail.ok, `${some.detail.ok} of ${far.detail.ok}`)
+  const near = asked(cornersAt(at(500, 0, 300), 400))
+  assert.equal(near.status, 'blocked')
+  assert.equal(near.takeIn, false)
+  assert.match(near.needs.join(), /"press" is in the way.*move it, or delete it/)
+})
+
+test('a round hand and a flat one: turning is asked where it matters', () => {
+  // A slot 60 mm wide over the part: the jaw's wide side fits only along it.
+  const slot = [-1, 1].map(s => box(`wall${s}`, at(500, s * (30 + 60), 300), at(500, 120, 140)))
+  const l = layout(...slot)
+  const withHand = (hand) => ({ entities: l.entities.map(e => (e.ref === 'tcp' ? { ...e, hand } : e)) })
+  const jaw = { kind: 'parallelJaw', maxOpening: 85, fingerClearance: 5 }
+  const rod = ask(hits(), l)
+  const flat = ask(hits(), withHand(jaw))
+  assert.equal(rod.pass, true)
+  assert.ok(flat.detail.ok <= rod.detail.ok)
+  assert.equal(flat.detail.reached, rod.detail.reached)
 })
