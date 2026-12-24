@@ -253,9 +253,10 @@ test('正射のまま Edit Mode に入れる — 旧 Map モードでは表現�
   await page.getByRole('img', { name: /World orientation gizmo/ }).click({ position: { x: 64, y: 23 } })
   await page.waitForTimeout(700)   // Z 軸スナップの eased flight が着地
 
-  // Outliner から Solid を選び、Tab で Edit Mode へ (起動直後の選択は CF なので
-  // Tab の分岐が変わる — 対象を明示的に選び直す)。
-  await page.getByText('Cube', { exact: true }).first().click()
+  // Outliner の行から Solid を選び、Tab で Edit Mode へ (Tab の分岐は選択の種類で変わるので
+  // 対象を明示的に選ぶ)。上の canvas 中央のクリックで Cube が選ばれていて (ADR-198)、
+  // ヘッダーにも同じ名前が出ているので、行の名前に絞る。
+  await page.locator('[data-row-name]').getByText('Cube', { exact: true }).click()
   await page.keyboard.press('Tab')
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.viewState().mode)).toBe('edit')
 
