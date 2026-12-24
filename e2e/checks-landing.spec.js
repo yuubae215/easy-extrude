@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * "Not clear" lands on what did not pass, and a template says what it puts in
@@ -16,11 +17,6 @@ async function boot(page) {
   await page.goto('./')
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
-
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function load(page, template) {
   await store(page, `return s.callbacks.onSelectTemplate('${template}')`)

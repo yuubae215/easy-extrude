@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 import { readFileSync } from 'node:fs'
 
 /**
@@ -14,11 +15,6 @@ async function boot(page) {
   await page.goto('./')
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
-
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function openProperties(page) {
   if (await page.locator('[data-properties-tab]').count()) await page.locator('[data-properties-tab]').click()
