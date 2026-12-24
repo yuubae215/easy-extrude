@@ -127,12 +127,14 @@ export const LINK_MARK = Object.freeze({
 /**
  * The row's sizes by input. A finger needs 44px, so on touch the row is that tall
  * and the eye and the triangle are 44px squares at its two ends; with a mouse the tree stays dense.
+ * With a mouse a name is one line, cut with `…` (the tooltip has all of it, and the
+ * panel can be made wider); a finger has no tooltip, so there it wraps.
  * @param {boolean} canHover
  */
 export function rowMetrics(canHover) {
   return canHover
-    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, toggleWidth: 16, indent: 10, dockWidth: 180 }
-    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, toggleWidth: 44, indent: 12, dockWidth: 260 }
+    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, toggleWidth: 16, indent: 10, oneLine: true }
+    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, toggleWidth: 44, indent: 12, oneLine: false }
 }
 
 /**

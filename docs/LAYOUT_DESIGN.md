@@ -28,7 +28,7 @@ Defines the placement, dimensions, and responsive behavior of UI components in e
 block-beta
   columns 3
   header["HEADER\nfixed, h:40px, z:100\n[≡] [↶] [↷] [Mode▾] — status — [Export][Import][Save]"]:3
-  outliner["OUTLINER\nfixed, w:200px\nz:100"] viewport["3D VIEWPORT (canvas)\nabsolute\ntop:40px, bottom:24px\nleft:200px, right:240px\n\nGizmo 96×96px (top-right)"] npanel["N PANEL\nfixed, w:240px\nz:100"]
+  outliner["OUTLINER\nfixed, w:240px (drag 160–480)\nz:100"] viewport["3D VIEWPORT (canvas)\nabsolute\ntop:40px, bottom:24px\nleft:240px, right:240px\n\nGizmo 96×96px (top-right)"] npanel["N PANEL\nfixed, w:240px\nz:100"]
   statusbar["STATUS BAR\nfixed, h:24px, z:100 — key hints / operation guidance"]:3
 ```
 
@@ -37,18 +37,18 @@ block-beta
 | Component | Size | Position | z-index |
 |-----------|------|----------|---------|
 | Header | w:100vw, h:40px | fixed top:0 left:0 | 100 |
-| Outliner sidebar | w:200px, h:calc(100vh-64px) | fixed top:40px left:0 | 100 |
+| Outliner sidebar | w:240px at first, 160–480px by dragging its right edge (≤ half the window; `EdgeOccupancy.LEFT_DOCK`), h:calc(100vh-64px) | fixed top:40px left:0 | 100 |
 | N Panel sidebar | w:240px, h:calc(100vh-64px) | fixed top:40px right:0 | 100 |
 | 3D Canvas | w:calc(100vw-440px), h:calc(100vh-64px) | absolute top:40px | 0 |
 | Status bar | w:100vw, h:24px | fixed bottom:0 left:0 | 100 |
 | Gizmo | w:96px, h:96px | fixed top:46px right:16px (+200px when N panel open — `_updateGizmoOffset()`, **2 項**)。ADR-106 D2 で `+280` (Context Inspector) の項は消えた: 器が下端へ移り、右端の常設は N パネルだけになったため | 10 |
-| Link Network Overlay | w:220px, h:SVG 152px (160px when 3+ hierarchy layers) + 28px header (collapsed:26px) | fixed bottom:34px left:188px (beside Outliner, above InfoBar); force-hidden during the Context demo. SVG cap 160px は元々 Map ツールバー下端との干渉を避ける値だった。ADR-103 でツールバーが消え左端は空いたが、cap 自体は 720px 高でのパネル収まり (原則 #26) として残す (ADR-048) | 50 |
+| Link Network Overlay | w:220px, h:SVG 152px (160px when 3+ hierarchy layers) + 28px header (collapsed:26px) | fixed bottom:34px left: panel width + 8px (beside Outliner, above InfoBar); force-hidden during the Context demo. SVG cap 160px は元々 Map ツールバー下端との干渉を避ける値だった。ADR-103 でツールバーが消え左端は空いたが、cap 自体は 720px 高でのパネル収まり (原則 #26) として残す (ADR-048) | 50 |
 | Projection toggle | w:128px, h:20px | fixed top = `rightCornerTop('projection')` (182px), right = gizmo offset (ADR-103 — ギズモ直下。右端の占有計算は `_updateGizmoOffset()` ただ 1 箇所が持つ, 原則 #26) | 10 (`Z.gizmo`) |
 | Properties tab (ADR-190 — desktop, panel closed) | w:auto (max 180px), h:40px | fixed top = `rightCornerTop('properties-tab')` (210px) right:0 — **右上の角の積み順 (ギズモ → PERSP → タブ) は `view/EdgeOccupancy.js` の `RIGHT_CORNER_STACK` ただ 1 箇所が持つ** (原則 #26)。パネル自身の閉じた姿なので右端の常設は 1 つのまま (ADR-106 D2) | 90 (`Z.edgePanel`) |
-| Scene checks HUD (ADR-105 D1/D3) | w:auto (max-w:244px), h:auto | fixed top:46px left:188px (**左端の占有計算は `view/EdgeOccupancy.js` の `leftEdgeOffset()` ただ 1 箇所が持つ** — Link Network も同じ関数を引く, 原則 #26 / ADR-105 D6。上端は `belowHeaderOffset()`)。場の開閉と独立に常設 — `ctx.active` を読まない | 10 (`Z.gizmo`) |
+| Scene checks HUD (ADR-105 D1/D3) | w:auto (max-w:244px), h:auto | fixed top:46px left: panel width + 8px (**左端の占有計算は `view/EdgeOccupancy.js` の `leftEdgeOffset()` ただ 1 箇所が持つ** — Link Network も同じ関数を引く, 原則 #26 / ADR-105 D6。上端は `belowHeaderOffset()`)。場の開閉と独立に常設 — `ctx.active` を読まない | 10 (`Z.gizmo`) |
 | Discovery counters (ADR-105 D1) | w:auto, h:22px | ヘッダ内 (`Context ▾` の左隣)。desktop は `≈ conflicts / ⚑ on the floor / ◇ unowned`、mobile は glyph + 数のみ (`compact`)。**新しい端は食わない** — ヘッダの既存 flex 行に載る | 100 (Header) |
 | Toast | w:auto, max-w:320px | fixed bottom:32px, centered | 150 |
-| Onboarding tour card (ADR-065 Phase 6) | w:248px, h:auto | fixed bottom:38px left:192px (offset past Outliner 180px + InfoBar 26px — #26; toasts are bottom-center and never collide) | 100 |
+| Onboarding tour card (ADR-065 Phase 6) | w:248px, h:auto | fixed bottom:38px left: panel width + 8px (offset past Outliner + InfoBar 26px — #26; toasts are bottom-center and never collide) | 100 |
 | Context menu | w:auto | absolute (cursor position) | 200 |
 | Mode dropdown | w:140px | absolute (below button) | 200 |
 
@@ -88,7 +88,7 @@ block-beta
 > **Toast bottom** must be toolbar (60px) + margin (36px) = **96px**.
 > On desktop (no toolbar): bottom:32px.
 > **Link Network Overlay** on mobile: bottom above toolbar = 94px, left:8px (Outliner is a drawer);
-> on desktop: bottom:34px (above 26px InfoBar), left:188px (beside 180px Outliner).
+> on desktop: bottom:34px (above 26px InfoBar), left: panel width + 8px (beside the Outliner).
 
 ---
 
@@ -250,7 +250,7 @@ z:0    ── 3D canvas (Three.js renderer)
 
 - Icon legend: the boxes above are schematic; the marks are declared in `src/view/OutlinerRowMath.js` (`ROW_MARKS`)
 - Indent: CoordinateFrame indented 12px under its parent
-- Row height: 24px for one line; grows when the name wraps or a badge goes to the next line. 44px on touch (Issue #495)
+- Row height: 24px, one line, with a mouse. On touch 44px, growing when the name wraps or a badge goes to the next line (Issue #495)
 - Active row: `background: #3d3d6b`
 
 ---

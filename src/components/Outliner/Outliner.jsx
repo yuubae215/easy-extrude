@@ -10,8 +10,8 @@ import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { ROBOT_ROLE } from '../../domain/robotFrames.js'
-import { BOTTOM_TIER, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
-import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { BOTTOM_TIER, bottomEdgeOffset, LEFT_DOCK, LEFT_DRAWER_WIDTH } from '../../view/EdgeOccupancy.js'
+import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { floorIsOpen } from '../../view/FloorTabs.js'
 import { documentAdopted } from '../../view/DocPresence.js'
 import { SELECTION_KIND } from '../../domain/selection.js'
@@ -263,9 +263,10 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
       </span>
 
       {/* Name, then badges. The name is the row's first duty (#495): a badge that
-          does not fit beside it goes to the next line instead of squeezing it, and
-          a name longer than the panel wraps. */}
-      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, rowGap: 1 }}>
+          does not fit beside it goes to the next line instead of squeezing it —
+          where a row is one line (`oneLine`) that line is not shown, and the
+          tooltip says what the badge would. */}
+      <div style={{ flex: 1, minWidth: 0, ...(size.oneLine ? { height: ROW_LINE, overflow: 'hidden' } : null), display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, rowGap: 1 }}>
       {/* Name or inline rename input */}
       {editing ? (
         <input
@@ -290,8 +291,10 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
           data-row-name
           style={{
             minWidth: 0, color: vis.nameColor, fontStyle: vis.nameStyle, fontSize: 12,
-            overflow: 'hidden', overflowWrap: 'anywhere',
-            display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4,
+            overflow: 'hidden',
+            ...(size.oneLine
+              ? { maxWidth: '100%', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }
+              : { overflowWrap: 'anywhere', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4 }),
             transition: rowTransition,
           }}
           onDoubleClick={e => { e.stopPropagation(); if (!robot) startEdit() }}
@@ -438,7 +441,7 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
             onClick={() => callbacks.onSelectVariable?.(row.ref)}
             title={row.description ?? row.ref}
             style={{
-              // Wraps (ADR-193): the standing drops under the ref in the 180px drawer
+              // Wraps (ADR-193): the standing drops under the ref in a narrow panel
               // instead of widening the row and scrolling the tab sideways.
               display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px',
               padding: '3px 10px',
@@ -530,6 +533,41 @@ function RelationSection({ summary, selectedRelations, callbacks }) {
   )
 }
 
+/**
+ * The panel's right edge: drag it (or ←/→ when focused) to change the width, double
+ * click for the first width. It lies almost wholly outside the panel, so it takes no
+ * press from the rows' own controls.
+ */
+function WidthHandle({ width, onWidth }) {
+  const [drag, setDrag] = useState(null)   // { x, width } at the press
+  const [lit, setLit] = useState(false)
+  const end = () => setDrag(null)
+  return (
+    <div
+      role="separator" aria-orientation="vertical" aria-label="Panel width" tabIndex={0}
+      aria-valuenow={width} aria-valuemin={LEFT_DOCK.min} aria-valuemax={LEFT_DOCK.max}
+      title="Drag to change the width · double-click to reset"
+      onPointerDown={e => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDrag({ x: e.clientX, width }) }}
+      onPointerMove={e => { if (drag) onWidth(drag.width + e.clientX - drag.x) }}
+      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
+      onDoubleClick={() => onWidth(LEFT_DOCK.initial)}
+      onKeyDown={e => {
+        const step = { ArrowLeft: -10, ArrowRight: 10 }[e.key]
+        if (!step) return
+        e.preventDefault(); e.stopPropagation()
+        onWidth(width + step)
+      }}
+      onMouseEnter={() => setLit(true)} onMouseLeave={() => setLit(false)}
+      onFocus={() => setLit(true)} onBlur={() => setLit(false)}
+      style={{
+        position: 'absolute', top: 0, bottom: 0, left: '100%', marginLeft: -2,
+        width: hasFinePointer() ? 10 : 24, cursor: 'col-resize', touchAction: 'none', outline: 'none',
+        borderLeft: `2px solid ${lit || drag ? COLOR.accent : 'transparent'}`,
+      }}
+    />
+  )
+}
+
 export function Outliner() {
   const items      = useUIStore(s => s.outlinerItems)
   const activeId   = useUIStore(s => s.outlinerActiveId)
@@ -576,6 +614,7 @@ export function Outliner() {
 
   const robots = useUIStore(s => s.context.robots.list)
   const picking = useUIStore(s => s.outlinerPicking)
+  const dockWidth = useLeftDockWidth()
   const actions = useUIStore(s => s.actions)
   const rows = foldRows(outlinerRows(items, robots), useUIStore(s => s.outlinerOpenRows), picking)
 
@@ -586,7 +625,7 @@ export function Outliner() {
       position: 'fixed',
       top: 40,
       left: 0,
-      width: rowMetrics(!isMobile).dockWidth,
+      width: isMobile ? LEFT_DRAWER_WIDTH : dockWidth,
       // 下端は共有資源 (原則 #26 / ADR-106 D6)。場が下部に開いたら**退く** —
       // 覆われるのでも、消されるのでもない (右端で起きた 3 つの回避策の再演を避ける)。
       bottom: bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen }),
@@ -693,6 +732,7 @@ export function Outliner() {
           + Add  [Shift+A]
         </button>
       </div>
+      {!isMobile && <WidthHandle width={dockWidth} onWidth={actions.outlinerSetWidth} />}
     </div>
   )
 }

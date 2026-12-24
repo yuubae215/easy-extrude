@@ -144,6 +144,7 @@ import { HitTestService } from './HitTestService.js'
 import { acceptDoubleTap } from '../view/TapGesture.js'
 import { TOUCH_DOF_ASSIGNMENT } from '../view/CameraGestures.js'
 import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
+import { leftDockWidth } from '../view/EdgeOccupancy.js'
 import { toolbarPresence } from '../view/ToolbarPresence.js'
 import { isContainer, CONTAINER_EDIT_DEFERRED_REASON } from '../domain/hollowBody.js'
 import { toastReason } from '../view/ToastReason.js'
@@ -1135,6 +1136,7 @@ export class AppController {
       if (s.nPanelVisible !== prev.nPanelVisible) this._updateGizmoOffset()
       if (s.context.active !== prev.context.active ||
           s.demo.inspectorTab !== prev.demo.inspectorTab ||
+          s.outlinerWidth !== prev.outlinerWidth ||
           s.toolbarExit !== prev.toolbarExit) {
         this._updateLinkNetworkEdges()
       }
@@ -2548,6 +2550,7 @@ export class AppController {
       // 広いタブレットで「描かれていないモバイルツールバーの分だけ退く」、狭くした
       // デスクトップ窓で「描かれているのに退かない」が起きていた。
       isMobile:  isNarrowViewport(),
+      dockWidth: leftDockWidth({ chosen: s.outlinerWidth, viewport: window.innerWidth }),
       // The operation toolbar is read as its presence, not as the width: a touch
       // grab raises it on a wide layout too (Issue #491).
       toolbar:   toolbarPresence({ narrow: isNarrowViewport(), finePointer: hasFinePointer(), exitRow: s.toolbarExit, floorOpen: floorIsOpen(s) }),
@@ -2777,6 +2780,8 @@ export class AppController {
       // A key released while the window is away (Alt+Tab) never sends keyup —
       // a held Alt would silently keep the face snap off (ADR-185 D1, 原則 #11).
       blur:        () => this._setAltHeld(false),
+      // The left panel gives way when the window narrows (`leftDockWidth`).
+      resize:      () => this._updateLinkNetworkEdges(),
       wheel:       e => this._onWheel(e),
       contextmenu: e => {
         e.preventDefault()
@@ -2803,6 +2808,7 @@ export class AppController {
     window.addEventListener('keydown',     this._handlers.keydown)
     window.addEventListener('keyup',       this._handlers.keyup)
     window.addEventListener('blur',        this._handlers.blur)
+    window.addEventListener('resize',      this._handlers.resize)
     window.addEventListener('wheel',       this._handlers.wheel, { passive: false })
     window.addEventListener('contextmenu', this._handlers.contextmenu)
     window.addEventListener('dblclick',    this._handlers.dblclick)
@@ -2899,6 +2905,7 @@ export class AppController {
     window.removeEventListener('keydown',     this._handlers.keydown)
     window.removeEventListener('keyup',       this._handlers.keyup)
     window.removeEventListener('blur',        this._handlers.blur)
+    window.removeEventListener('resize',      this._handlers.resize)
     window.removeEventListener('wheel',       this._handlers.wheel)
     window.removeEventListener('contextmenu', this._handlers.contextmenu)
     window.removeEventListener('dblclick',    this._handlers.dblclick)

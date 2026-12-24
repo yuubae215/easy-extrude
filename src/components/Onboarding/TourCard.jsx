@@ -5,7 +5,7 @@ import { tourStepDescriptor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { leftCornerBottom, leftEdgeOffset } from '../../view/EdgeOccupancy.js'
-import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
  * TourCard — the desktop onboarding tour's quest card (ADR-065 Phase 6).
@@ -44,6 +44,7 @@ export function TourCard() {
   // operation toolbar and take its clicks (Issue #497).
   const narrow        = useIsNarrowViewport()
   const toolbar       = useToolbarPresence()
+  const dockWidth     = useLeftDockWidth()
 
   if (!tourVisible(tour, { contextActive, demoActive, galleryOpen, homeOpen, narrow })) return null
   const step = tourStepDescriptor(tour, tourFacts)
@@ -57,7 +58,7 @@ export function TourCard() {
       key={step?.id ?? 'done'}
       style={{
         position: 'fixed',
-        left: leftEdgeOffset({ isMobile: false }),   // desktop-only card (ADR-065 Phase 6)
+        left: leftEdgeOffset({ isMobile: false, dockWidth }),   // desktop-only card (ADR-065 Phase 6)
         // Shares the bottom-left corner with the LINK NETWORK panel and sits on
         // top of it when it is shown (Issue #479 — they used to overlap).
         bottom: leftCornerBottom({ occupant: 'tour-card', toolbar, heights: { 'link-network': linkNetworkH } }),
