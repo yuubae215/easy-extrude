@@ -1139,6 +1139,12 @@ Context 文書の 3 対象) · **`Context ▾`** (Negotiate / Author / Region Gh
 Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の段で出す (同じ宣言表
 `src/view/HeaderEntrances.js` から出るので 2 レイアウトはズレない)。
 
+`Start ▾` の 6 行は 3 つの見出しの下に並ぶ (Issue #480): **Start a project** (layout / requirements
+テンプレ) · **Learn how it works** (guided story / quest tour) · **Fill in the open requirements file**
+(guided intake / collect the criteria)。各行はラベルの下に「選ぶと何が手に入るか」の 1 文
+(対訳表の `explain`) を出し、選べない行はその下に理由を `cautionTone` で出す — hover も押下も要らない。
+面は幅 340px まで・画面の高さまでで、収まらなければ中でスクロールする。
+
 ---
 
 ### S-18: Onboarding tour quest card (ADR-065 Phase 6, desktop only)
