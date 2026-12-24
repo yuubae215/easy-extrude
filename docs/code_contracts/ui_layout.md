@@ -105,11 +105,8 @@ if (e.pointerType === 'touch') {
 ## Long-Press Context Menu
 
 - **Principle**: A single long-press action (previously direct Grab) is too opaque for first-time users. Presenting a small action popup provides discovery and reduces misfire risk.
-- **Concrete Rule**: `_showLongPressContextMenu(x, y, obj)` calls `UIView.showContextMenu(x, y, items)`. Items shown depend on entity type:
-  - **Grab** — always shown (all non-MeasureLine/non-CoordinateFrame objects can be grabbed).
-  - **Duplicate** — hidden for `ImportedMesh` and `Profile` (read-only or un-extruded).
-  - **Rename** — always shown (calls `_promptRename(id)` -> `UIView.showRenameDialog()`).
-  - **Delete** — always shown (danger style).
+- **Concrete Rule**: one list, `ContextMenuHandler._itemsFor(obj)`, for the 3D view and the left panel's rows (Issue #495). It lists only what works on the entity; `_noteFor(obj)` says why a usual entry is missing. An entry that answers with nothing is a defect: `Duplicate` was offered on frames and did nothing.
+- Whether a frame may change parent is asked in one place, `reparentBlockedReason` — by a drag, by the N panel's dropdown and by the menu. A frame that is the source of a fixed link is refused: the new parent would not move it, and the left panel would nest the new parent's object under the link's target.
 - `UIView.showContextMenu` is dismissed on any outside `pointerdown` via a one-shot handler. `UIView.hideContextMenu()` is safe to call multiple times.
 - `UIView.showRenameDialog(currentName, callback)` renders an inline modal (not `window.prompt`) with an auto-focused input, OK/Cancel buttons, and Enter/Escape keyboard support.
 

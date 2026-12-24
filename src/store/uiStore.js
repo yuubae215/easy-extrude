@@ -146,7 +146,9 @@ export const useUIStore = create((set, get) => ({
   robotMeshFallbacks: [],
 
   // ── Context Menu ──────────────────────────────────────────────────────────
-  // { x, y, items: [{label, onClick, danger?}] } | null
+  // { x, y, items: [{label, onClick, danger?, disabled?, hint?, shortcut?}], note?,
+  //   head?: {title, facts}, rowKey?, below?, focus? } | null — `head` / `rowKey` / `below`
+  // when it was opened on a row of the left panel (Issue #495)
   contextMenu: null,
 
   // ── Add Menu (Shift+A) ────────────────────────────────────────────────────

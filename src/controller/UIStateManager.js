@@ -24,6 +24,7 @@ import { routeTrafficOf } from '../domain/traffic.js'
 import { SpatialLink }     from '../domain/SpatialLink.js'
 import { getCentroid }     from '../model/CuboidModel.js'
 import { ICONS }           from '../view/UIView.js'
+import { frameParentOptions } from './frameParentOptions.js'
 import {
   gateGrab, gateEdit, gateStack, gateDelete,
   gateFrameTransform, gateFrameDelete, gateExtrudeRect,
@@ -97,14 +98,7 @@ export class UIStateManager {
         return
       }
       const euler = new THREE.Euler().setFromQuaternion(obj.rotation, 'ZYX')
-      const parentOptions = [...ctrl._scene.objects.values()]
-        .filter(o => {
-          if (o.id === obj.id) return false
-          if (o instanceof MeasureLine || o instanceof ImportedMesh) return false
-          if (ctrl._service._isDescendant(obj.id, o.id)) return false
-          return true
-        })
-        .map(o => ({ id: o.id, name: o.name }))
+      const parentOptions = frameParentOptions(ctrl._scene, ctrl._service, obj)
       const childFrames = [...ctrl._scene.objects.values()]
         .filter(o => o instanceof CoordinateFrame && o.parentId === obj.id)
         .map(f => ({ id: f.id, name: f.name, unreferenced: ctrl._service.getLinksOf(f.id).length === 0 }))
