@@ -12,7 +12,7 @@ import { CelebrationDefs, ContextCelebration } from '../Feedback/Celebration.jsx
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { FLOOR_TAB, FLOOR_TABS } from '../../view/FloorTabs.js'
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
-import { FLOOR_STANCE } from '../../view/FloorSheet.js'
+import { FLOOR_STANCE, SHEET, sheetIsBehind } from '../../view/FloorSheet.js'
 import { settlementCensus, RESOLUTION } from '../../context/PersonaProjection.js'
 import { settlementLine, nextStepAfterApproval } from '../../view/SettlementLine.js'
 import { COLOR } from '../../theme/tokens.js'
@@ -97,6 +97,8 @@ export function ContextLayer() {
   // Hooks run before the guard (React rule) — the bottom edge is read every render.
   const edge     = useBottomEdge()
   const isMobile = useIsNarrowViewport()
+  const behind   = useUIStore(s => sheetIsBehind(s, SHEET.REQUIREMENTS, isMobile))
+  const setSize  = useUIStore(s => s.actions.contextSetFloorSize)
 
   if (!ctx.active) return null
 
@@ -159,7 +161,8 @@ export function ContextLayer() {
       // because covering the subject of the negotiation is the defect this move
       // exists to remove. It used to be z:100 over everything at the right edge.
       zIndex:     85,
-      display:    'flex',
+      // Behind Document intake on a phone: hidden, not dropped (ADR-202 D2).
+      display:    behind ? 'none' : 'flex',
       flexDirection: 'column',
       fontFamily: 'system-ui, -apple-system, sans-serif',
       fontSize:   '12px',
@@ -175,7 +178,8 @@ export function ContextLayer() {
           one enforces the budget of 1 concurrent celebration structurally. */}
       <ContextCelebration />
       {isMobile ? (
-        <FloorSheetHandle stance={edge.floor} onClose={() => callbacks.onContextExit?.()}>
+        <FloorSheetHandle stance={edge.floor} size={ctx.floorSize} onSize={setSize}
+          onShow={() => callbacks.onShowRequirementsPanel?.()} onClose={() => callbacks.onContextExit?.()}>
           {title}
           {docName}
         </FloorSheetHandle>

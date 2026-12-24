@@ -1124,6 +1124,8 @@ export class AppController {
       if (s.nPanelVisible !== prev.nPanelVisible) this._updateGizmoOffset()
       if (s.context.active !== prev.context.active ||
           s.context.floorSize !== prev.context.floorSize ||
+          s.docIntake !== prev.docIntake ||
+          s.docIntakeSheet !== prev.docIntakeSheet ||
           s.nPanelVisible !== prev.nPanelVisible ||
           s.outlinerDrawerOpen !== prev.outlinerDrawerOpen ||
           s.demo.inspectorTab !== prev.demo.inspectorTab ||

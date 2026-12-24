@@ -262,6 +262,12 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - The empty-3D note (`Nothing to show in 3D`) is hidden while the Document intake
   drawer is open.
 
+#### Document intake on a phone (ADR-202)
+- A bottom sheet in the requirements panel's place, with the same three heights and the
+  same title row, so the 3D view that its sliders draw in stays in sight.
+- One sheet is in front. A press that leads to the other brings that one forward; the one
+  behind keeps what was typed and is there again when the front one closes.
+
 #### Requirements panel on a phone (ADR-194, ADR-200)
 - Three heights: the title row only, half (where it opens), and large (up to just
   below the view gizmo). Tap the title row, drag it, or press ▾ / ▴. Folding hides

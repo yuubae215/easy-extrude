@@ -8,6 +8,10 @@
  *
  * A wide layout has one height and ignores the size: the panel leaves enough of
  * the 3D view there.
+ *
+ * On a narrow layout Document intake stands in the same place with the same three
+ * heights (ADR-202): it used to cover the whole 3D view, where its sliders draw.
+ * Two sheets share the place and one is in front (`sheetInFront`).
  */
 
 /** The size a person picks. */
@@ -47,6 +51,24 @@ export function toggledSize(size) {
   return floorSizeOrThrow(size) === FLOOR_SIZE.FOLDED ? FLOOR_SIZE.HALF : FLOOR_SIZE.FOLDED
 }
 
+/** Who can stand at the bottom edge of a narrow layout. */
+export const SHEET = Object.freeze({ REQUIREMENTS: 'requirements', INTAKE: 'intake' })
+
+/**
+ * The sheet in front on a narrow layout, or null when neither is open. The one behind
+ * stays mounted with what was typed in it, and is in front again when the other closes.
+ *
+ * @param {{ context: {active: boolean}, docIntake: object|null, docIntakeSheet: {behind: boolean} }} state
+ * @returns {string|null} a `SHEET`
+ */
+export function sheetInFront(state) {
+  if (state.docIntake && !(state.docIntakeSheet.behind && state.context.active)) return SHEET.INTAKE
+  return state.context.active ? SHEET.REQUIREMENTS : null
+}
+
+/** Is this sheet open but behind the other one? Never on a wide layout, where they stand apart. */
+export const sheetIsBehind = (state, sheet, narrow) => narrow && sheetInFront(state) !== null && sheetInFront(state) !== sheet
+
 /**
  * What is on screen. A drawer (Properties / the left list) lies over the 3D view
  * on a narrow layout, so the panel stands folded while one is open — derived, not
@@ -55,15 +77,17 @@ export function toggledSize(size) {
  * The tutorial's Inspector shares the address but has no size to pick: always half.
  *
  * @param {{ context: {active: boolean, floorSize: string}, demo: {inspectorTab: string|null},
+ *           docIntake: object|null, docIntakeSheet: {size: string, behind: boolean},
  *           nPanelVisible: boolean, outlinerDrawerOpen: boolean }} state  the uiStore state
  * @param {boolean} narrow
  * @returns {string} a `FLOOR_STANCE`
  */
 export function floorStance(state, narrow) {
-  if (!state.context.active) return state.demo.inspectorTab ? FLOOR_STANCE.HALF : FLOOR_STANCE.CLOSED
+  const front = narrow ? sheetInFront(state) : state.context.active ? SHEET.REQUIREMENTS : null
+  if (!front) return state.demo.inspectorTab ? FLOOR_STANCE.HALF : FLOOR_STANCE.CLOSED
   if (!narrow) return FLOOR_STANCE.HALF
   if (state.nPanelVisible || state.outlinerDrawerOpen) return FLOOR_STANCE.FOLDED
-  return floorSizeOrThrow(state.context.floorSize)
+  return floorSizeOrThrow(front === SHEET.INTAKE ? state.docIntakeSheet.size : state.context.floorSize)
 }
 
 /** Does the panel show its contents? A folded one gives the Add / Grab row its place back. */

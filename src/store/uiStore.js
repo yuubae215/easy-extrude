@@ -269,6 +269,9 @@ export const useUIStore = create((set, get) => ({
   // あって「解消」ではないので場のタブではなく、最終的な住所は ADR-112 (Phase 5.2)
   // が決める。基数は 0..1 で、0 は既定値ではなく「まだ入口を開いていない」。
   docIntake: null,
+  // How it stands on a narrow layout (ADR-202): the height picked, and whether the
+  // requirements panel is in front of it. A wide layout reads neither.
+  docIntakeSheet: { size: FLOOR_SIZE.HALF, behind: false },
 
   // ── Context-first project (ADR-050) ────────────────────────────────────────
   // Persistent slice (parallel to `demo`, never auto-reset on a new payload).
@@ -766,7 +769,21 @@ export const useUIStore = create((set, get) => ({
     })),
     // 文書の入口の開閉 (ADR-106 D3)。`null` で閉じる。未宣言の面では throw する
     // ので、面を増やすには宣言表に足すしかない (原則 #31)。
-    setDocIntake: (tab, focus = null) => set({ docIntake: tab === null ? null : { tab: docIntakeTabOrThrow(tab), focus } }),
+    // 開く・面を替えるのどちらでも、中身が見える形で手前に出る (ADR-202 D2)。
+    setDocIntake: (tab, focus = null) => set(state => {
+      if (tab === null) return { docIntake: null }
+      const keep = state.docIntake && state.docIntakeSheet.size !== FLOOR_SIZE.FOLDED
+      return {
+        docIntake:      { tab: docIntakeTabOrThrow(tab), focus },
+        docIntakeSheet: { size: keep ? state.docIntakeSheet.size : FLOOR_SIZE.HALF, behind: false },
+      }
+    }),
+    docIntakeSetSize: (size) => set(state => ({
+      docIntakeSheet: { ...state.docIntakeSheet, size: floorSizeOrThrow(size) },
+    })),
+    docIntakePutBehind: () => set(state => ({
+      docIntakeSheet: { ...state.docIntakeSheet, behind: true },
+    })),
 
     // The floor's tab domain is a bounded declaration now (ADR-106 D5): an
     // undeclared value throws instead of being stored, so a retired tab cannot
