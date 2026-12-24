@@ -11,6 +11,7 @@
  */
 
 import { TOOLBAR } from './ToolbarPresence.js'
+import { FLOOR_STANCE } from './FloorSheet.js'
 
 /**
  * The number of things the compiled file puts in the 3D view.
@@ -59,10 +60,14 @@ export function noLayoutNote(toolbar) {
  * scene holds nothing (things added by hand make the note untrue), and no
  * document drawer is over the view (the Document intake covers the 3D view on a
  * phone, and the note showed through it — found on 2026-12-21's phone shots).
- * @param {{docLayoutCount: number|null|undefined, itemCount: number, docIntakeOpen: boolean}} facts
+ * A large requirements panel (ADR-200) leaves only the view gizmo's strip, which
+ * has no room for the note: it lay over the panel's tabs.
+ * @param {{docLayoutCount: number|null|undefined, itemCount: number, docIntakeOpen: boolean,
+ *          floor: string}} facts  `floor` is a `FLOOR_STANCE`
  * @returns {boolean}
  */
-export function noLayoutNoteVisible({ docLayoutCount, itemCount, docIntakeOpen }) {
+export function noLayoutNoteVisible({ docLayoutCount, itemCount, docIntakeOpen, floor }) {
   if (typeof docIntakeOpen !== 'boolean') throw new Error('noLayoutNoteVisible: docIntakeOpen must be declared (true/false)')
-  return docLayoutCount === 0 && itemCount === 0 && !docIntakeOpen
+  if (!Object.values(FLOOR_STANCE).includes(floor)) throw new Error(`noLayoutNoteVisible: unknown panel stance: ${floor}`)
+  return docLayoutCount === 0 && itemCount === 0 && !docIntakeOpen && floor !== FLOOR_STANCE.LARGE
 }

@@ -4,7 +4,7 @@ import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { enterMotion } from '../../view/ChromeMath.js'
 import { COLOR, Z } from '../../theme/tokens.js'
 import { hasFinePointer } from '../../view/Viewport.js'
-import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { APP_PURPOSE } from '../../view/AppPurpose.js'
 import { EMPTY_SCENE_SETTLE_MS, emptyScenePromptVisible, emptySceneMoves } from '../../view/EmptyScenePrompt.js'
 import { noLayoutNote, noLayoutNoteVisible } from '../../view/LayoutPresence.js'
@@ -102,21 +102,22 @@ export function EmptyScenePrompt() {
  * nothing in 3D by design; with the requirements panel open the empty-scene
  * prompt stands down, so the view was blank with no word, and read as broken
  * (2026-12-20). Text only — it takes no clicks, so the view around it still orbits.
+ * It is part of the 3D view, so every panel and drawer lies over it.
  */
 export function NoLayoutNote() {
   const itemCount      = useUIStore(s => s.outlinerItems.length)
   const contextActive  = useUIStore(s => s.context.active)
   const docLayoutCount = useUIStore(s => s.context.docMeta?.layoutCount)
-  const toolbar        = useToolbarPresence()
+  const { toolbar, floor } = useBottomEdge()
   const docIntakeOpen  = useUIStore(s => s.docIntake !== null)
-  if (!contextActive || !noLayoutNoteVisible({ docLayoutCount, itemCount, docIntakeOpen })) return null
+  if (!contextActive || !noLayoutNoteVisible({ docLayoutCount, itemCount, docIntakeOpen, floor })) return null
   // Where + Add is depends on how the toolbar stands — on a phone it yields to
   // the open panel (ADR-194 D1), so the note says how to get it back.
   const note = noLayoutNote(toolbar)
   return (
     <div style={{
       position: 'fixed', left: 0, right: 0, top: '22%',
-      display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: Z.overlay,
+      display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: Z.sceneLabel,
     }}>
       <section data-no-layout-note style={{
         width: 'min(320px, calc(100vw - 32px))', boxSizing: 'border-box',

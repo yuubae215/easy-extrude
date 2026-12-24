@@ -117,6 +117,26 @@ test('the failing checks open in view even when the panel is large', async ({ pa
   await expect(page.getByText('waiting on').first()).toBeVisible()
 })
 
+test('the empty-3D note never lies over the panel or a drawer, twice', async ({ page }) => {
+  await openPanel(page, 'cell_simple')
+  const note = page.locator('[data-no-layout-note]')
+  for (let round = 0; round < 2; round++) {
+    await expect(note).toBeVisible()
+    const box = await note.boundingBox()
+    expect(box.y + box.height).toBeLessThanOrEqual(await panelTop(page))
+    await larger(page).tap()
+    await expect(note).toHaveCount(0)
+    await smaller(page).tap()
+  }
+  // Properties lies over the note, not under it.
+  await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
+  await expect.poll(() => page.evaluate(() => {
+    const r = document.querySelector('[data-no-layout-note]').getBoundingClientRect()
+    const z = el => { for (; el; el = el.parentElement) { const v = getComputedStyle(el).zIndex; if (v !== 'auto') return Number(v) } return 0 }
+    return z(document.elementFromPoint(r.right - 20, r.y + 20)) > z(document.querySelector('[data-no-layout-note]'))
+  })).toBe(true)
+})
+
 test('a half-typed answer survives folding the panel', async ({ page }) => {
   await openPanel(page)
   const select = page.locator('[data-floor-contents] select').first()
