@@ -260,20 +260,9 @@ export function ContextLayer() {
       <div data-floor-contents data-touch-targets={isMobile || undefined}
         style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 8px', visibility: folded ? 'hidden' : 'visible' }}>
         {/* On a phone the one-line status and the legend scroll with the contents:
-            fixed, they took the lines the 44px rows above need (ADR-200 D4). */}
-        {isMobile && (
-          <>
-            {!nextStep && settlement}
-            <CounterLegend>
-              {coachTermFor(ctx) && (
-                <>
-                  <span style={{ fontSize: '10px', color: COLOR.textSecondary }}>About “{TITLE[ctx.mode]}”</span>
-                  <TermHint term={coachTermFor(ctx)} />
-                </>
-              )}
-            </CounterLegend>
-          </>
-        )}
+            fixed, they took the lines the 44px rows above need (ADR-200 D4). The
+            status comes first, the legend last (below). */}
+        {isMobile && !nextStep && settlement}
         {/* Authoring is where a drag on someone else's claim becomes a proposal,
             so the floor is rendered here too — otherwise the proposal a gesture
             just created would have nowhere to appear (PHILOSOPHY #11). */}
@@ -314,6 +303,18 @@ export function ContextLayer() {
         )}
         {ctx.mode === 'negotiate' && ctx.inspectorTab === FLOOR_TAB.TREE && (
           <WhyTreeView />
+        )}
+        {/* The legend explains, so it comes after what there is to do: above it, at
+            13px it pushed "Raise for a decision" out of the half-height panel (#483, #492). */}
+        {isMobile && (
+          <CounterLegend>
+            {coachTermFor(ctx) && (
+              <>
+                <span style={{ fontSize: '10px', color: COLOR.textSecondary }}>About “{TITLE[ctx.mode]}”</span>
+                <TermHint term={coachTermFor(ctx)} />
+              </>
+            )}
+          </CounterLegend>
         )}
       </div>
     </div>

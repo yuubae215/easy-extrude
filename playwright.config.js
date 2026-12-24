@@ -14,7 +14,7 @@ import { defineConfig, devices } from '@playwright/test'
  * (vite.config.js), so `crossOriginIsolated` is true and the coi-serviceworker
  * self-skips — no registration/reload loop under headless Chromium.
  *
- * Sharding: CI splits the suite over 6 machines (`--shard=i/6`, ci.yml `e2e`
+ * Sharding: CI splits the suite over 8 machines (`--shard=i/8`, ci.yml `e2e`
  * matrix). `fullyParallel: true` is what lets a shard cut INSIDE a file —
  * without it Playwright shards per file and `smoke.spec.js` (7.1m of 11.2m)
  * would stay one indivisible block. Tests are already independent (each one
