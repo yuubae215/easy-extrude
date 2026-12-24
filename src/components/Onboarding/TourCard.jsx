@@ -4,11 +4,13 @@ import { enterMotion } from '../../view/ChromeMath.js'
 import { tourStepDescriptor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { leftCornerBottom, leftEdgeOffset } from '../../view/EdgeOccupancy.js'
 import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
- * TourCard — the desktop onboarding tour's quest card (ADR-065 Phase 6).
+ * TourCard — the onboarding tour's quest card (ADR-065 Phase 6; on touch and in a
+ * narrow layout too since Issue #490, where it is a strip above the toolbar).
  *
  * Renders the open quest projected by the pure TourMath from `uiStore.tour`
  * (sole writer AppController). This component only reads and fires the
@@ -40,30 +42,34 @@ export function TourCard() {
   const homeOpen      = useUIStore(s => stageIs(s.stage, SCREEN_CLAIM.LAUNCH_HOME))
   const callbacks     = useUIStore(s => s.callbacks)
   const reduced       = useReducedMotion()
-  // Laid out for the wide layout only — in a narrow window it would cover the
-  // operation toolbar and take its clicks (Issue #497).
   const narrow        = useIsNarrowViewport()
   const toolbar       = useToolbarPresence()
   const dockWidth     = useLeftDockWidth()
+  // A drawer covers the height the card stands in (Issue #490).
+  const drawerOpen    = useUIStore(s => s.outlinerDrawerOpen || s.nPanelVisible) && narrow
 
-  if (!tourVisible(tour, { contextActive, demoActive, galleryOpen, homeOpen, narrow })) return null
+  if (!tourVisible(tour, { contextActive, demoActive, galleryOpen, homeOpen, drawerOpen })) return null
   const step = tourStepDescriptor(tour, tourFacts)
   const done = tour.status === 'done'
   if (!step && !done) return null
 
+  const fine = hasFinePointer()
+  const left = leftEdgeOffset({ isMobile: narrow, dockWidth })
   const dismiss = () => callbacks.onTourDismiss?.()
 
   return (
     <div
       key={step?.id ?? 'done'}
+      data-tour-card={step?.id ?? 'done'}
       style={{
         position: 'fixed',
-        left: leftEdgeOffset({ isMobile: false, dockWidth }),   // desktop-only card (ADR-065 Phase 6)
+        left,
         // Shares the bottom-left corner with the LINK NETWORK panel and sits on
-        // top of it when it is shown (Issue #479 — they used to overlap).
+        // top of it when it is shown (Issue #479 — they used to overlap). On a phone
+        // that is above the operation toolbar, so Confirm stays free (Issue #497).
         bottom: leftCornerBottom({ occupant: 'tour-card', toolbar, heights: { 'link-network': linkNetworkH } }),
-        width: 248,
-        zIndex: Z.overlay,
+        ...(narrow ? { right: left } : { width: 248 }),
+        zIndex: Z.edgePanel,   // under the header, whose menus can reach down here
         background: COLOR.surface,
         border: `1px solid ${COLOR.border}`,
         borderLeft: `3px solid ${done ? COLOR.factTone : COLOR.accent}`,
@@ -91,7 +97,11 @@ export function TourCard() {
           title={done ? 'Close' : 'Skip tour'}
           style={{
             background: 'none', border: 'none', color: COLOR.textSecondary,
-            cursor: 'pointer', fontSize: 12, lineHeight: 1, padding: '0 2px',
+            cursor: 'pointer', lineHeight: 1,
+            // A finger needs 44px; the negative margin keeps the card its size.
+            ...(fine
+              ? { fontSize: 12, padding: '0 2px' }
+              : { fontSize: 16, width: 44, height: 44, margin: '-12px -12px -12px 0' }),
           }}
         >
           ✕

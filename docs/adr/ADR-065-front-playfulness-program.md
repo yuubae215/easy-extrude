@@ -359,6 +359,8 @@ reduced 静的代替）を、本 ADR の Motion Tier 規律の**内側**で満�
   `localStorage.ee_tour` に永続（表示**設定**）; 進行そのものはどこにも永続
   しない。モバイルは従来の一括ジェスチャオーバーレイを維持（`pointer: coarse`
   分岐 — ツアーは fine pointer のみ seed）。
+  （2026-12-24 Issue #490: 自動で始まるのは今も fine pointer のみ。タッチでも Start メニューと
+  空のシーンの案内から始められ、文言はタッチ用の対を持つ。）
 - **ADR 記載からの逸脱**: なし（記載どおり `TourMath.js` + `Onboarding/` +
   uiStore FSM スライス + STATE_TRANSITIONS 更新のみ; 新ドメインイベント 0・
   依存 0・契約無改変）。ヒント対象の「次のアフォーダンス」導出は事実スナップ

@@ -25,7 +25,7 @@ const NAMES_A_KEY = /\b(Shift|Ctrl|Alt)\s?\+\s?\w|\bEsc\b|\bESC\b|\bPress (Enter
 const KEYBOARD_ONLY = [
   { file: 'src/view/InputWords.js', has: 'INPUT_WORDS', any: true, why: 'the table itself — each row carries the touch wording' },
   { file: 'src/utils/infoBarText.js', has: 'getTouchInfoText', any: true, why: 'keyboard hints; InfoBar draws getTouchInfoText on touch' },
-  { file: 'src/view/TourMath.js', has: 'TOUR', any: true, why: 'the quest tour runs only with a mouse and a keyboard (ADR-065)' },
+  { file: 'src/view/TourMath.js', has: 'TOUR', any: true, why: 'each step and detour carries its own touch wording; TourMath.test.js asks that it names no key' },
   { file: 'src/components/AddMenu/AddMenu.jsx', has: "hint: 'Shift+A'", why: 'drawn only under hasFinePointer()' },
   { file: 'src/components/Onboarding/EmptyScenePrompt.jsx', has: 'Shift+A lists everything', why: 'drawn only under hasFinePointer()' },
   { file: 'src/controller/handler/ContextMenuHandler.js', has: "shortcut: 'Shift+D'", why: 'ContextMenu draws shortcuts only under hasFinePointer()' },

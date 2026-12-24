@@ -48,7 +48,7 @@ block-beta
 | Scene checks HUD (ADR-105 D1/D3) | w:auto (max-w:244px), h:auto | fixed top:46px left: panel width + 8px (**左端の占有計算は `view/EdgeOccupancy.js` の `leftEdgeOffset()` ただ 1 箇所が持つ** — Link Network も同じ関数を引く, 原則 #26 / ADR-105 D6。上端は `belowHeaderOffset()`)。場の開閉と独立に常設 — `ctx.active` を読まない | 10 (`Z.gizmo`) |
 | Discovery counters (ADR-105 D1) | w:auto, h:22px | ヘッダ内 (`Context ▾` の左隣)。desktop は `≈ conflicts / ⚑ on the floor / ◇ unowned`、mobile は glyph + 数のみ (`compact`)。**新しい端は食わない** — ヘッダの既存 flex 行に載る | 100 (Header) |
 | Toast | w:auto, max-w:320px | fixed bottom:32px, centered | 150 |
-| Onboarding tour card (ADR-065 Phase 6) | w:248px, h:auto | fixed bottom:38px left: panel width + 8px (offset past Outliner + InfoBar 26px — #26; toasts are bottom-center and never collide) | 100 |
+| Onboarding tour card (ADR-065 Phase 6) | w:248px, h:auto | fixed bottom:38px left: panel width + 8px (offset past Outliner + InfoBar 26px — #26; toasts are bottom-center and never collide). Narrow layout: `left/right` 8px, above the operation toolbar (Issue #490) | 90 (`Z.edgePanel` — under the header, whose menus drop over it on a phone) |
 | Context menu | w:auto | absolute (cursor position) | 200 |
 | Mode dropdown | w:140px | absolute (below button) | 200 |
 

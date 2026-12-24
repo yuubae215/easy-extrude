@@ -15,7 +15,8 @@ import {
  * (原則 #34). A group opened this way stays open until its header is pressed or the
  * page reloads, and is never written to storage. It is not tied to the selection:
  * declaring on a scene with no document rebuilds the object under a new id, and
- * the editor must not fold away under the person using it.
+ * the editor must not fold away under the person using it. A request may also name
+ * a group itself (`revealPropertiesGroup` — "Add a check" lands on Checks).
  *
  * @param {{current: HTMLElement|null}} panelRef  the scrolling panel
  * @returns {[Record<string, boolean>, (id: string) => void]}
@@ -34,8 +35,8 @@ export function usePropertiesGroups(panelRef) {
   useEffect(() => {
     if (!reveal || reveal.tick === seenTick.current) return
     seenTick.current   = reveal.tick
-    pendingRef.current = { declaration: reveal.declaration, subject }
-    const group = groupOfDeclaration(reveal.declaration)
+    pendingRef.current = { declaration: reveal.declaration, group: reveal.group, subject }
+    const group = reveal.group ?? groupOfDeclaration(reveal.declaration)
     if (group) setRevealed(prev => new Set(prev).add(group))
   }, [reveal, subject])
 
@@ -46,8 +47,10 @@ export function usePropertiesGroups(panelRef) {
     if (!pending) return
     // Something else was selected first: the request is over, not late.
     if (pending.subject !== subject) { pendingRef.current = null; return }
-    const editor = [...(panelRef.current?.querySelectorAll('[data-declaration]') ?? [])]
-      .find(el => el.dataset.declaration === pending.declaration)
+    const editor = pending.group
+      ? panelRef.current?.querySelector(`[data-properties-group="${pending.group}"]`)
+      : [...(panelRef.current?.querySelectorAll('[data-declaration]') ?? [])]
+        .find(el => el.dataset.declaration === pending.declaration)
     if (!editor) return
     pendingRef.current = null
     editor.scrollIntoView({ block: 'start' })

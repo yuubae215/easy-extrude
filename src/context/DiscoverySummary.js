@@ -151,7 +151,11 @@ const CHECKS_DECLARATION = Object.freeze({
     headline: 'Not checked yet',
     tone:     'quiet',
     detail:   'Checks come from a requirements file, and none is open yet — this is not an error. '
-            + 'Templates are under Start ▾ → From a requirements template.',
+            + 'Write them for what is on the screen, or start from a template (Start ▾ → From a requirements template), which replaces the scene.',
+    // Keeps what is on the screen, so it comes first — and only when something is
+    // on it (ADR-201 D1).
+    sceneExit:         'Write requirements for this scene',
+    sceneExitCallback: 'onStartFromScene',
     // `exit` is the label of a button that DOES the move (it opens the template
     // gallery) — so it names the action, not a menu path to follow by hand.
     exit:     'New project from a requirements template',
@@ -160,14 +164,14 @@ const CHECKS_DECLARATION = Object.freeze({
   [CHECKS_KIND.NONE_DECLARED]: Object.freeze({
     headline: 'No checks yet',
     tone:     'quiet',
-    // Two kinds are added from the selected part (ADR-197 S1b); the others live in
-    // the file's `acceptance` list and no form adds them (#496) — say which is
-    // which, and the button saves the file to edit.
+    // Whether a part is seen, reached or gripped is added from the part (ADR-197
+    // S1b), and the button goes there (ADR-201 D2). The others live in the file's
+    // `acceptance` list and no form adds them (#496) — say which is which.
     detail:   'The requirements file declares no checks, so nothing was judged. '
             + 'To ask whether a part can be seen, reached or gripped, select it and add the check under Properties \u2192 Checks. '
-            + 'Other checks are written into the saved file by hand.',
-    exit:     'Save the requirements file',
-    exitCallback: 'onExportCtxJson',
+            + 'Other checks are written by hand in the saved file (Export ▾ → Requirements file).',
+    exit:     'Add a check',
+    exitCallback: 'onAddCheck',
   }),
   [CHECKS_KIND.ALL_PASS]: Object.freeze({
     headline: 'All pass',

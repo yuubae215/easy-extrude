@@ -3,6 +3,7 @@ import { COLOR, rgba } from '../../theme/tokens.js'
 import { Section } from './npanelShared.jsx'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
 import { SensingChecks } from './SensingChecks.jsx'
+import { ChecksExits } from '../Chrome/ChecksExits.jsx'
 import { graspEntryFor, graspEntryRow } from '../../view/EntityScopeChecks.js'
 
 /**
@@ -116,23 +117,9 @@ export function EntityChecks() {
         {/* Reach / interference are DECLARED checks, so an absent check is not a
             passing one. The union says which zero this is (ADR-105 D3). */}
         {decl.detail}
-        {decl.exit && (
-          <>
-            {' '}
-            <button
-              // The declaration names the move with its label (#496) — one table,
-              // not a ternary per surface.
-              onClick={() => callbacks[decl.exitCallback]?.()}
-              style={{
-                padding: 0, background: 'transparent', border: 'none',
-                color: COLOR.textSecondary, fontSize: '10px', fontFamily: 'inherit',
-                cursor: 'pointer', textDecoration: 'underline dotted',
-              }}
-            >
-              {decl.exit}
-            </button>
-          </>
-        )}
+        {/* With a part selected its offers are the lines above, so a way to them
+            would lead where the person already is (ADR-201 D2). */}
+        {!(summary.kind === CHECKS_KIND.NONE_DECLARED && nPanelData?.sensing) && <ChecksExits decl={decl} />}
       </div>
     </Section>
   )

@@ -47,6 +47,10 @@ test('R6: overlapping intervals do not conflict', () => {
   ctx.requirements.find(r => r.ref === 'r_wrist_singularity').admissible.interval = [300, 600]
   // the conflict no longer exists, so its resolving Decision must go too (invariant 7)
   ctx.decisions = ctx.decisions.filter(d => d.ref !== 'd_standoff')
+  // ... and with it the 3D things and trace rows that read its value
+  ctx.specification.trace = ctx.specification.trace.filter(t => t.from !== 'd_standoff')
+  ctx.specification.layout.entities = ctx.specification.layout.entities.filter(e => e.ref !== 'imaging_camera')
+  ctx.acceptance = ctx.acceptance.filter(a => a.predicate.camera !== 'imaging_camera')
 
   const result = validateContext(ctx)
   assert.equal(result.valid, true, result.errors.join('\n'))

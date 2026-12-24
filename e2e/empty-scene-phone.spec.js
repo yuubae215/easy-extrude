@@ -1,15 +1,14 @@
 import { test, expect, devices } from '@playwright/test'
 
 /**
- * The empty-scene card on a phone (ADR-189 / Issue #482): the quest tour's card is
- * drawn only in the wide layout (Issue #497), so the empty scene does not offer a
- * tour nobody would see.
+ * The empty-scene card on a phone (ADR-189 / Issue #482): the same first moves
+ * as on a desktop, the quest tour included since its card is drawn here (Issue #490).
  */
 test.use({ ...devices['Pixel 5'] })
 
 const prompt = (page) => page.locator('[data-empty-scene-prompt]')
 
-test('the tour is not offered where its card is not drawn; Add a box still works by tap', async ({ page }) => {
+test('a phone offers the same three moves; Add a box works by tap', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
   await page.goto('./')
   await expect(page.locator('#canvas-container canvas')).toBeVisible()
@@ -22,7 +21,7 @@ test('the tour is not offered where its card is not drawn; Add a box still works
   await page.keyboard.press('Delete')
 
   await expect(prompt(page)).toBeVisible()
-  await expect(prompt(page).getByRole('button')).toHaveText(['Add a box', 'Start from a layout template'])
+  await expect(prompt(page).getByRole('button')).toHaveText(['Add a box', 'Start from a layout template', 'Take the quest tour'])
   await prompt(page).getByRole('button', { name: 'Add a box' }).tap()
   await expect(prompt(page)).toHaveCount(0)
 })

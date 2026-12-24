@@ -73,16 +73,6 @@ test('the first-run gestures wait for the 3D view behind Home', async ({ page })
   await expect(page.getByText('Hold a selected object', { exact: false })).toBeVisible()
 })
 
-test('the quest tour says in plain words why it is not here, and what is', async ({ page }) => {
-  await boot(page)
-  await gestures(page).tap()
-  await page.getByRole('button', { name: 'More actions' }).tap()
-  await page.getByText('Start', { exact: true }).last().tap()
-  // The row is aria-disabled but answers a tap with its reason, so skip the enabled check.
-  await page.getByText('Quest tour (5 quests)').first().tap({ force: true })
-  await expect(page.getByText(/needs a mouse and a keyboard/).first()).toBeVisible()
-})
-
 /** Opens the panel's menu, adds the first robot arm, and reads the scene for it. */
 async function addRobotFromPanel(page) {
   await page.getByRole('button', { name: '+ Add', exact: true }).tap()

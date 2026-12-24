@@ -26,7 +26,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-09` | Measure placement in progress | M key |
 | `S-10` | Rect selection in progress (desktop only) | Drag on empty space |
 | `S-17` | Context DSL Demo overlay (ADR-047) | Header **Demo** button / `?demo=context` / `window.__easyExtrude.demoContext()` |
-| `S-18` | Onboarding tour quest card (ADR-065 Phase 6, desktop only) | First run on a fine pointer (no `ee_tour` localStorage flag); advances from scene facts; suppressed while any Context/demo/gallery overlay is active |
+| `S-18` | Onboarding tour quest card (ADR-065 Phase 6) | First run on a fine pointer (no `ee_tour` localStorage flag); on any device from **Start ▾ → Quest tour** and the empty-scene card (Issue #490); advances from scene facts; suppressed while any Context/demo/gallery overlay is active, and on a phone while a side drawer is open |
 | `S-19` | Home / Launch screen (ADR-089) | On startup when no `ee_home='skip'` flag; reopened via Header **Layout gallery** slot |
 | `S-22` | 起動できなかった案内 (Issue #482) | 起動の同期区間が投げた (起動ゲート `src/main.js`)。3D を描けない (`NO_3D`) とアプリの不具合 (`EDITOR_ERROR`) で文言を分ける。editor shell の**代わり**に出る |
 | `S-23` | 空のシーンの案内 (ADR-189 / Issue #482) | 物が 0 個 (最後の物を消した) で、ホーム・テンプレートの一覧・要件パネル・案内ストーリーのどれも出ていない。400 ms 空のままのとき画面の中央に出る |
@@ -834,7 +834,7 @@ UI における §1.1 違反でもある (「場はどこにあるか」が 2 �
 | Accept | acceptance checks; blocked rows show the `blockedBy` chain in red |
 | Conflict | live R6 output (ADR-049): per shared variable, the gap in words (`200 mm apart (600–800 mm)`, per axis for a region — `RangeWords.gapWords`, ADR-191), the conflicting requirements, and `resolved`/`conflict` badge. Unresolved-count badge on the tab. Populated live during region authoring. |
 | Matrix | (ADR-049 Phase 4) actor × variable grid. Cell mark/colour by state: ✕赤=未解決衝突 / ◐琥珀=承認待ち(Decision 提案済) / ✓緑=確定済 / ●緑=主張あり / 空=関与なし、↔=多変数結合。**列ヘッダクリック → ペルソナ射影**(`personaFilter`: 選択 actor 以外を減光)。下部に変数ごとの衝突サマリ(gap・between・resolvedBy + `conflict`/`proposed`/`resolved` バッジ)。バッジ=未承認衝突変数数。 |
-| Cluster | (ADR-049 Phase 4) 交渉クラスター解消順序(DSM partitioning)。番号付き縦リストで single/n-ary バッジ・変数・関与 actor・`← after`(dependsOn)。各 step の解消行は **承認ボタン**(single=「確定」、n-ary=「合同確定」)/ 承認済は `resolved · d_ref ✓`。n-ary 合同確定は上流の単一衝突がすべて承認済みのときのみ有効(無効時「← 先に X を確定」)。全承認で上部に完了バナー。バッジ=未承認 step 数。 |
+| Cluster | (ADR-049 Phase 4) 交渉クラスター解消順序(DSM partitioning)。番号付き縦リストで single/n-ary バッジ・変数・関与 actor・`← after`(dependsOn)。各 step の解消行は **承認ボタン**(single=「確定」、n-ary=「合同確定」)/ 承認済は `resolved · d_ref ✓`。n-ary 合同確定は上流の単一衝突がすべて承認済みのときのみ有効(無効時「← 先に X を確定」)。全承認で上部に完了バナー。バッジ=未承認 step 数。 決定案のある段は、その値が 3D で置いている物 (押すと選ばれる) とその物の検査の答えを言い、無ければ `Nothing in the 3D view uses this value.` (ADR-201 D5) |
 
 Row click → `onDemoItemSelect` → trace resolution → real selection highlight
 (`_switchActiveObject`), link flash + toast for constraint-only targets, or a
@@ -1163,11 +1163,11 @@ Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の�
 
 ---
 
-### S-18: Onboarding tour quest card (ADR-065 Phase 6, desktop only)
+### S-18: Onboarding tour quest card (ADR-065 Phase 6)
 
 A small fixed card in the bottom-left corner (offset past the Outliner and the InfoBar,
 and stacked **above the LINK NETWORK panel** when that is shown — `LEFT_CORNER_STACK`,
-Issue #479; PHILOSOPHY #26) that renders the **open quest** of the desktop onboarding tour: label
+Issue #479; PHILOSOPHY #26) that renders the **open quest** of the onboarding tour: label
 `GETTING STARTED · n/5`, quest title + one-line instruction (with `kbd` chips for keys),
 progress dots, and a ✕ **Skip tour** button. The trail is the core-modeling loop:
 **add → select → move (G) → Edit Mode (Tab) → face extrude**. Step eligibility derives
@@ -1186,8 +1186,14 @@ affordance motion pointing at the same anchor the card names). Completing the la
 shows the green `TOUR COMPLETE` banner (✕ **Close tour**). The card never blocks input
 (corner placement, no backdrop); any Context / demo / template-gallery overlay hides it
 without resetting progress. Done/dismissed persists to localStorage (`ee_tour`) as a
-display **setting** (Widening 3); the mobile counterpart stays the S-01 first-visit
-gesture overlay (`pointer: coarse`).
+display **setting** (Widening 3). On touch the first visit shows the S-01 gesture
+overlay instead, and the tour starts only when asked for.
+
+**On touch** (Issue #490) every step and every detour has a second wording that names the
+buttons and gestures of a finger, with no key chips ("Hold the box and choose Grab. Drag
+anywhere to move it, then tap Confirm."). **On the narrow layout** the card is a strip across
+the screen, 8px in from both sides, standing on the operation toolbar so Confirm stays free;
+an open side drawer hides it. The ✕ takes a 44px touch.
 
 ---
 
@@ -1255,10 +1261,10 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 | 状態 (`context.checksSummary.kind`) | 表示 | 次の一手 |
 |---|---|---|
-| `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | ボタン `New project from a requirements template` (テンプレートの一覧を開く。選ぶとシーンが置き換わるので、名前が「新しく始める」と言う — #499) |
-| `none-declared` | `◌ No checks yet` — 本文で、ワークを選んで Properties → Checks から「見えるか・届くか・掴めるか」を足せると言い、残りはファイルに書くと言う (ADR-197 D7) | ボタン `Save the requirements file` (ファイルを保存する) |
+| `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | 画面に物が在れば 1 つ目に `Write requirements for this scene` (今の物を残して文書を始める — ADR-201 D1)。続けて `New project from a requirements template` (テンプレートの一覧を開く。選ぶとシーンが置き換わるので、名前が「新しく始める」と言う — #499) |
+| `none-declared` | `◌ No checks yet` — 本文で、ワークを選んで Properties → Checks から「見えるか・届くか・掴めるか」を足せると言い、残りはファイルに書くと言う (ADR-197 D7) | ボタン `Add a check` — 箱を選んでいればその Properties → Checks へ。いなければこの欄の下に箱の一覧を出して尋ねる (ADR-201 D2) |
 | `all-pass` | `✓ All pass · n checks` | **無し** (出口を持たない唯一の種) |
-| `failing` | `! Not clear · n failed · n blocked · n/n pass` | ボタン `Open the requirements panel` (場を開く) |
+| `failing` | `! Not clear · n failed · n blocked · n/n pass` | ボタン `Show what did not pass` (この欄の下に開く — ADR-194 D4) |
 
 `✓` を名乗れるのは `all-pass` だけである。検査 0 件で「全部パス」と出すのは嘘であり、
 何も出さないのは原則 #15 (Fixed Slots) 違反 — スロットは常に在り、変わるのは中の文である。
@@ -1363,7 +1369,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 |------|------|
 | 見出し | The scene is empty |
 | 本文 | アプリの目的の 1 文 (`APP_PURPOSE`) + "Start with one of these:" |
-| 一手 | Add a box (`outlinerOnAdd`) · Start from a layout template (`onOpenHome`) · Take the quest tour (`onTourRestart` — ツアーが動いている間と、ツアーのカードを描かない狭い画面では出さない) |
+| 一手 | Add a box (`outlinerOnAdd`) · Start from a layout template (`onOpenHome`) · Take the quest tour (`onTourRestart` — ツアーが動いている間は出さない) |
 | 補足 (マウスのとき) | Shift+A lists everything you can add. (例は書かない — 種類の一覧は追加メニューが持つ) |
 
 物が 1 つでも置かれる、または何かが開くと消える。入場は `enterMotion` (Affordance — ツアーカードと同じ)。
@@ -1393,7 +1399,10 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
   天秤・範囲のつまみ・点線の範囲 / JSON・サーバ・要求ファイル。同じ物はどの画面でも同じ図になり、1 つの
   図は 1 つの語だけを表す。1 つのメニューの中で同じ図を 2 行に使わず、引金の図も借りない。
 - **キー名やカーソルで操作を言う文は、タッチの言い方と対で持つ** (Issue #490)。正本は `src/view/InputWords.js`、問い所は `src/InputWordsCensus.test.js`。
-- **説明を hover だけに置かない。** title だけの説明はタッチで読めないので、語の隣にタップで開く ⓘ (`TermHint`) を置く。
+- **説明を hover だけに置かない。** 用語の説明は、語の隣にタップで開く ⓘ (`TermHint`) を置く。押せる範囲はタッチで 44px 角。
+- **`title` はタッチでも読める** (Issue #490)。押しても何も起きない所 (灰色のボタン・説明つきの文字) はタップで、
+  押せるボタンは長押しで、同じ文が吹き出しで出る (`TouchTip`)。長押しではボタンは押されない。絵だけのボタンは名前が出る。
+  次に画面に触れると消える。初回のジェスチャの案内に "Hold a button → What it does" と書く。
 - ロボット分野の語 (TCP・reach envelope・parallel jaw・frustum …) は対象ユーザーの語なので**残し**、ⓘ で補う。
 - README の「What it's for」も同じ言葉で書く (census が数える)。
 

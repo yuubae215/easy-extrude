@@ -540,7 +540,7 @@ any
 
 ---
 
-### `tour` — Desktop onboarding tour FSM (ADR-065 Phase 6)
+### `tour` — Onboarding tour FSM (ADR-065 Phase 6)
 
 **Why this exists here**: the tour has 3+ states and a wrong hint is an
 experience accident (核 §1.4 trigger — designed in ADR-065 §2 before the
@@ -552,8 +552,9 @@ presentation history — the deliberate ADR-065 §2 carve-out from ADR-062's
 discriminated union like `context.grasp`/`context.wizard`)
 
 ```
-null (not shown: mobile pointer, or persisted ee_tour flag)
+null (not shown: not started on touch, or persisted ee_tour flag)
   ──[boot, fine pointer, no ee_tour — startTour(facts)]→ { status:'active', step:firstOpen }
+  ──[onTourRestart — Start menu / empty scene, any input]→ { status:'active', step:firstOpen }
 active(step)
   ──[fact source fires, step.done(facts)]──────────────→ active(next open step)   (satisfied steps SKIPPED)
   ──[fact source fires, last step done]────────────────→ { status:'done' }        (+ persist ee_tour='done')
@@ -587,13 +588,17 @@ done
   not change. The facts the card reads are `uiStore.tourFacts`, a display copy
   written by the same writer in the same call (`_updateTour()` writes it on every
   fact event, even when the state does not move).
+- The words have a second version for touch (`touch`, Issue #490), which names no
+  key. In Edit Mode the box being edited counts as the selected box: entering the
+  mode drops the selection, and `edit` could not be completed while it did not.
 - Progress only moves FORWARD (`nextTourState` never regresses — undoing the
   added box does not resurrect the add quest; the affordance was demonstrated).
 - Fact sources → `AppController._updateTour()`: CommandStack landing listener,
   `objectAdded`, `objectRemoved`, `activeChanged`, every selection transition
   (`SelectionManager._apply`), `setMode()`. Sole writer: AppController
   (PHILOSOPHY #5); `TourCard` and the Outliner anchor pulse only read.
-- An active overlay (Context / demo / template gallery) suppresses rendering
+- An active overlay (Context / demo / template gallery), or a drawer open on the
+  narrow layout, suppresses rendering
   via the shared `tourVisible` predicate WITHOUT mutating the FSM — the quest
   resumes when the overlay closes.
 - Persistence is a display **setting** (ADR-065 Widening 3): only the

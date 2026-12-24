@@ -311,6 +311,9 @@ export const useUIStore = create((set, get) => ({
     // failing check and its reason are drawn. Sole writer
     // `ContextController.showFailingChecks`; the HUD keeps its open/closed itself.
     checksReveal: null,
+    // A request to choose which box to check: a tick (ADR-201 D2). The HUD keeps
+    // the list's open/closed itself.
+    checkPartAsk: null,
     personaFilter: null,     // actorRef | null
     // ── ADR-104: ownership / proposals / agenda ──────────────────────────────
     // `keyring` is SESSION state, not document state: which actors you may write
@@ -526,6 +529,10 @@ export const useUIStore = create((set, get) => ({
     setSelectionSummary: (summary) => set({ selection: summary }),
     revealDeclaration: (declaration) => set(state => ({
       declarationReveal: { declaration, tick: (state.declarationReveal?.tick ?? 0) + 1 },
+    })),
+    /** Open one group of Properties and scroll to it (`onAddCheck` lands on Checks). */
+    revealPropertiesGroup: (group) => set(state => ({
+      declarationReveal: { group, tick: (state.declarationReveal?.tick ?? 0) + 1 },
     })),
     setBackdrop: (cb) => set({ backdropCallback: cb }),
 
@@ -794,6 +801,9 @@ export const useUIStore = create((set, get) => ({
     })),
     contextRevealChecks: () => set(state => ({
       context: { ...state.context, checksReveal: { tick: (state.context.checksReveal?.tick ?? 0) + 1 } },
+    })),
+    contextAskCheckPart: () => set(state => ({
+      context: { ...state.context, checkPartAsk: { tick: (state.context.checkPartAsk?.tick ?? 0) + 1 } },
     })),
     contextFocusVariable: (ref) => set(state => ({
       context: { ...state.context, variableFocus: { ref, tick: (state.context.variableFocus?.tick ?? 0) + 1 } },

@@ -1165,7 +1165,7 @@ The `'checks'` tab surfaces the validator's acceptance verdicts with measurement
 
 ## Tour FSM Is App State in the uiStore; Its Persistence Is a Setting, Never History (ADR-065 Phase 6)
 
-The desktop onboarding tour (`uiStore.tour`, quest card + anchor pulse) is the one deliberate uiStore carve-out from ADR-062's "no presentation state in the store": the open quest is user-visible APP state (a discriminated union like `context.grasp`/`context.wizard`, replaced wholesale), not presentation history. Contracts:
+The onboarding tour (`uiStore.tour`, quest card + anchor pulse) is the one deliberate uiStore carve-out from ADR-062's "no presentation state in the store": the open quest is user-visible APP state (a discriminated union like `context.grasp`/`context.wizard`, replaced wholesale), not presentation history. Contracts:
 
 - **Pure transitions, sole writer.** All step eligibility lives in `src/view/TourMath.js` (`TOUR_STEPS` / `startTour` / `nextTourState` — `node --test` lane). `AppController` is the sole writer via `_updateTour()`, fed by the fact sources (CommandStack landing, `objectAdded`, `activeChanged`, `setMode`); `TourCard` and the Outliner "+ Add" anchor pulse only read. A no-change transition returns the SAME state reference so the controller can skip the store write.
 - **A wrong hint is worse than none (#11).** Malformed facts hold the current state (never advance on garbage); a corrupt state (unknown step id) degrades to `null`; steps the facts already satisfy are skipped, and progress never regresses (undoing the added box does not resurrect the add quest — the affordance was demonstrated).

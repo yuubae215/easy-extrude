@@ -19,10 +19,10 @@ const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight appr
 
 /** Per kind: the predicate key that names the device, the question, and the values it may ask. */
 const ROW_BY_KIND = Object.freeze({
-  camera_sees: Object.freeze({ deviceKey: 'camera', refWord: 'seen', question: l => `Can “${l}” see it?`, values: Object.freeze([{ key: 'minPixels', label: 'pixels needed across the part' }]) }),
-  hand_fits:   Object.freeze({ deviceKey: 'hand', refWord: 'grip', question: l => `Can the hand of “${l}” grip it?`, values: Object.freeze([{ key: 'gripDepth', label: 'grip depth needed (mm)' }]) }),
-  robot_reach: Object.freeze({ deviceKey: 'robot', refWord: 'reach', question: l => `Can “${l}” reach it?`, values: Object.freeze([PRE_GRASP]) }),
-  collision_free: Object.freeze({ deviceKey: 'robot', refWord: 'clear', question: l => `Can “${l}” get there without touching anything?`,
+  camera_sees: Object.freeze({ deviceKey: 'camera', refWord: 'seen', question: (l, part) => `Can “${l}” see ${part}?`, values: Object.freeze([{ key: 'minPixels', label: 'pixels needed across the part' }]) }),
+  hand_fits:   Object.freeze({ deviceKey: 'hand', refWord: 'grip', question: (l, part) => `Can the hand of “${l}” grip ${part}?`, values: Object.freeze([{ key: 'gripDepth', label: 'grip depth needed (mm)' }]) }),
+  robot_reach: Object.freeze({ deviceKey: 'robot', refWord: 'reach', question: (l, part) => `Can “${l}” reach ${part}?`, values: Object.freeze([PRE_GRASP]) }),
+  collision_free: Object.freeze({ deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
     values: Object.freeze([PRE_GRASP, { key: 'clearance', label: 'stay away from things by (mm)' },
       { key: 'peopleClearance', label: 'stay away from people by (mm)' }]) }),
 })
@@ -63,10 +63,27 @@ export function sensingCheckRows(sensing, checks) {
     const { deviceKey, question, values } = rowOf(d.kind)
     const asked = d.ref == null || sensing.partRef == null ? [] : (checks ?? []).filter(c =>
       c.kind === d.kind && c.predicate?.[deviceKey] === d.ref && c.predicate?.target === sensing.partRef)
-    const row = check => ({ ...d, question: question(d.label), check,
+    const row = check => ({ ...d, question: question(d.label, 'it'), check,
       values: values.map(v => ({ ...v, value: check?.predicate?.[v.key] ?? null })) })
     // Two checks about the same pair (two pixel counts, say) are two rows.
     return asked.length ? asked.map(row) : [row(null)]
+  })
+}
+
+/**
+ * The checks that ask about one of these things — the device or the part it
+ * names — each with its question written out (ADR-201 D5).
+ * @param {object[]|null|undefined} checks  `ContextService.projectChecks()`
+ * @param {string[]} refs  document refs
+ * @returns {Array<{ref: string, status: 'pass'|'fail'|'blocked', question: string}>}
+ */
+export function checksNaming(checks, refs) {
+  return (checks ?? []).flatMap(c => {
+    const row = ROW_BY_KIND[c.kind]
+    if (!row) return []   // a check about regions or numbers names no device and part
+    const device = c.predicate[row.deviceKey], part = c.predicate.target
+    return refs.includes(device) || refs.includes(part)
+      ? [{ ref: c.ref, status: c.status, question: row.question(device, `“${part}”`) }] : []
   })
 }
 

@@ -110,7 +110,13 @@ test('出口の文言と行き先は同じ行に宣言され、片方だけの�
   for (const kind of DECLARED_CHECKS_KINDS) {
     const d = checksDeclaration({ kind })
     assert.equal(!!d.exit, !!d.exitCallback, `${kind}: exit と exitCallback は揃って在るか揃って無い`)
+    assert.equal(!!d.sceneExit, !!d.sceneExitCallback, `${kind}: sceneExit も同じ`)
   }
   // 「足し方」を名乗る種は、足せない入口 (guided intake) を名指さない。
   assert.doesNotMatch(checksDeclaration({ kind: CHECKS_KIND.NONE_DECLARED }).detail, /Guided intake/)
+})
+
+test('「検査を足す」は検査を足す所へ行き、文書が無いときは今の物を残す始め方が先に在る (ADR-201 D1 / D2)', () => {
+  assert.equal(checksDeclaration({ kind: CHECKS_KIND.NONE_DECLARED }).exitCallback, 'onAddCheck')
+  assert.equal(checksDeclaration({ kind: CHECKS_KIND.UNEXAMINED }).sceneExitCallback, 'onStartFromScene')
 })
