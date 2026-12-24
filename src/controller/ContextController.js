@@ -404,8 +404,8 @@ export class ContextController {
    * `_clearScene()`) and clear the undo stack (`AppController._onContextLoaded`) —
    * undo cannot get the discarded work back. The gallery's header states that
    * consequence up front, but a note is not a gate: when the user has made
-   * at least one undoable edit since the last project-open boundary
-   * (`commandStack.canUndo`), an explicit confirm is required first (ADR-134). A
+   * at least one edit or import since the last project-open boundary
+   * (`commandStack.hasWorkAtStake`), an explicit confirm is required first (ADR-134). A
    * fresh/unedited project has nothing to lose, so it proceeds with zero added
    * friction, exactly as before.
    *
@@ -2638,7 +2638,8 @@ export class ContextController {
           this._ctrl._uiView.showToast(`JSON parse error: ${file.name}`, { type: 'error' })
           return
         }
-        this._loadThen(doc, () => this._startNegotiation())
+        // A requirements file replaces the scene like a template does (ADR-134).
+        confirmReplaceScene(this._ctrl, file.name, () => this._loadThen(doc, () => this._startNegotiation()))
       }
       reader.readAsText(file)
     })

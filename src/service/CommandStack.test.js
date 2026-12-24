@@ -58,3 +58,21 @@ test('a landing carries the command, so readers ask what it did by type, not by 
   }
   assert.equal(seen[0].command.addedEntity, entity)
 })
+
+test('work at stake: a step, or something imported that has no step — until the next boundary (#499)', () => {
+  const s = new CommandStack()
+  assert.equal(s.hasWorkAtStake, false)
+  s.push(cmd('Add', []))
+  assert.equal(s.hasWorkAtStake, true)
+  s.undo()
+  assert.equal(s.hasWorkAtStake, false)
+
+  s.noteUnrecordedWork()
+  assert.equal(s.canUndo, false)
+  assert.equal(s.hasWorkAtStake, true)
+  s.push(cmd('Add', []))
+  s.undo()
+  assert.equal(s.hasWorkAtStake, true, 'undoing the edits made after an import does not take the import away')
+  s.clear()
+  assert.equal(s.hasWorkAtStake, false)
+})
