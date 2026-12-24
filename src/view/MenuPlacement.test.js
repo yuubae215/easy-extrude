@@ -19,3 +19,15 @@ test('above the press in 3D, under it for a row; the other side when there is no
   assert.ok(menuPlacement({ ...view, x: 300, y: 300, h: 100, below: true }).top > 300)
   assert.equal(menuPlacement({ ...view, x: 300, y: 590, h: 100, below: true }).above, true)
 })
+
+test('a menu never covers the press, however little room there is', () => {
+  // 375×667 is where a held finger near mid-screen pressed "Grab" as it lifted.
+  for (const viewH of [320, 600, 667]) for (const below of [true, false]) for (const h of [80, 318, 900]) {
+    for (let y = 48; y < viewH; y += 7) {
+      const p = menuPlacement({ ...view, viewH, x: 160, y, h, below })
+      const bottom = p.top + Math.min(h, p.maxHeight)
+      assert.ok(p.top > y || bottom < y, `viewH ${viewH} below ${below} h ${h} y ${y}: ${p.top} to ${bottom}`)
+      assert.ok(p.maxHeight >= Math.min(h, 100), `room for two entries: ${p.maxHeight}`)
+    }
+  }
+})

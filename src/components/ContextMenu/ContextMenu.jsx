@@ -17,10 +17,14 @@ export function ContextMenu() {
   const reduced = useReducedMotion()
   const ref = useRef(null)
   const [place, setPlace] = useState(null)
+  // Whether a press began in this menu. The finger that held to open it is still down.
+  const pressedHere = useRef(false)
 
   // Placed by its measured size: the head and the notes wrap, so no count of items gives it.
   useLayoutEffect(() => {
+    pressedHere.current = false
     if (!contextMenu) { setPlace(null); return }
+    ref.current.scrollTop = 0   // "Change parent…" puts a new list in the same element
     const { x, y, below } = contextMenu
     setPlace(menuPlacement({
       x, y, below, w: ref.current.offsetWidth, h: ref.current.scrollHeight + 2,
@@ -65,6 +69,10 @@ export function ContextMenu() {
       role="menu"
       aria-label={head?.title}
       onContextMenu={e => e.preventDefault()}
+      onPointerDownCapture={() => { pressedHere.current = true }}
+      // Lifting the finger that opened the menu chooses nothing. `detail` is 0 for a
+      // click with no pointer (the keyboard, a screen reader).
+      onClickCapture={e => { if (e.detail !== 0 && !pressedHere.current) e.stopPropagation() }}
       style={{
         position: 'fixed',
         left: place?.left ?? 0,

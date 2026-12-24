@@ -413,6 +413,7 @@ pointermove: movement > 8px → clearTimeout (cancelled)
 ```
 
 A left-panel row answers a held finger the same way (`LONG_PRESS`), selected or not.
+The menu opens clear of the finger, and lifting it chooses nothing: an entry answers only a press that began in the menu.
 
 ### Grab Confirmation on Touch
 
