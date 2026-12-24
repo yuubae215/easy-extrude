@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { visibilityAffordance, deleteAffordance, rowMark, ROW_MARKS, ROBOT_MARK, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows, foldRows, revealRow } from './OutlinerRowMath.js'
+import { visibilityAffordance, menuAffordance, rowFacts, rowMark, ROW_MARKS, ROBOT_MARK, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows, foldRows, revealRow } from './OutlinerRowMath.js'
 import { PLACE_TYPES } from '../domain/PlaceTypeRegistry.js'
 
 // ── The glyph is the state ───────────────────────────────────────────────────
@@ -87,12 +87,28 @@ test('without hover the eye is always on — nothing could reveal it', () => {
   assert.equal(visibilityAffordance({ visible: true, canHover: false }).eyeOpacity, 1)
 })
 
-test('delete is shown only on hover or keyboard focus, and is absent without hover', () => {
-  assert.deepEqual(deleteAffordance({}), { present: true, shown: false })
-  assert.equal(deleteAffordance({ hovered: true }).shown, true)
-  assert.equal(deleteAffordance({ focused: true }).shown, true)
-  // A tap makes the browser report hover; that must not bring the button back.
-  assert.deepEqual(deleteAffordance({ hovered: true, canHover: false }), { present: false, shown: false })
+test('the menu button is there exactly while it can be seen, and not while picking', () => {
+  assert.deepEqual(menuAffordance({}), { present: true, shown: false })
+  assert.equal(menuAffordance({ hovered: true }).shown, true)
+  assert.equal(menuAffordance({ focused: true }).shown, true)
+  assert.equal(menuAffordance({ open: true }).shown, true)
+  // Touch: on the selected row only. A tap makes the browser report hover; that brings nothing.
+  assert.deepEqual(menuAffordance({ hovered: true, canHover: false }), { present: false, shown: false })
+  assert.deepEqual(menuAffordance({ active: true, canHover: false }), { present: true, shown: true })
+  assert.deepEqual(menuAffordance({ active: true, hovered: true, picking: true, canHover: false }), { present: false, shown: false })
+})
+
+test('every sign a row wears has its words', () => {
+  const item = { type: 'frame', visible: false, isCamera: true, robotRole: 'tcp', linked: { asSource: true, asTarget: true } }
+  const texts = rowFacts({ item, robot: false, linkedInside: true, hiddenInside: true }).map(f => f.text)
+  assert.equal(texts[0], 'Coordinate frame')
+  assert.equal(new Set(texts).size, 8)
+  assert.deepEqual(rowFacts({ item: { type: 'cuboid', visible: true, linked: {} }, robot: false }).map(f => f.text), ['Box'])
+  for (const { name } of PLACE_TYPES) {
+    const [, badge] = rowFacts({ item: { type: 'annot-region', placeType: name, visible: true, linked: {} }, robot: false })
+    assert.equal(badge.badge, name)
+    assert.ok(badge.text)
+  }
 })
 
 test('every row kind has a title and a mark no other kind has, colour aside', () => {

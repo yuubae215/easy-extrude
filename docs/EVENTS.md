@@ -303,7 +303,8 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 | State | Condition | Action |
 |-------|-----------|--------|
 | Operation in progress | `grab.active`, `measure.active`, `rotate.active`, etc. | Cancel the operation |
-| Object mode, hits object | `selectionMode === 'object'` + `pointerType !== 'touch'` | Select object + `showContextMenu()` (Grab / Dup / Rename / Delete) |
+| Object mode, hits object | `selectionMode === 'object'` + `pointerType !== 'touch'` | Select object + `showContextMenu()` (what works on it — `ContextMenuHandler._itemsFor`) |
+| On a left-panel row | No operation in progress | The same, under the row (`outlinerOnMenu` → `showRowMenu`); `Escape` closes the menu only |
 | Object mode, hits empty | No hit result | No-op; OrbitControls handles right-drag orbit |
 
 ---
@@ -334,6 +335,7 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 | `M` | `_startMeasurePlacement()` |
 | `Shift+A` | Show add menu (Box / Sketch / Measure Line / Coordinate Frame (needs a parent) / **Robot** (always available — the way out of a robot-less scene, ADR-090) / Import STEP) |
 | `Shift+D` | Duplicate selected object |
+| `F2` | Rename selected object (dialog) |
 | `X` / `Delete` | Delete selected object |
 
 ### Edit Mode · 3D
@@ -407,12 +409,10 @@ _longPressTimer = setTimeout(callback, 400ms) starts
 pointermove: movement > 8px → clearTimeout (cancelled)
   ↓
 400ms reached → showContextMenu() shown
-  Context menu items:
-  - Grab (all entities)
-  - Duplicate (Solid only)
-  - Rename (all entities)
-  - Delete (all entities)
+  Context menu items: what works on the entity (ContextMenuHandler._itemsFor)
 ```
+
+A left-panel row answers a held finger the same way (`LONG_PRESS`), selected or not.
 
 ### Grab Confirmation on Touch
 

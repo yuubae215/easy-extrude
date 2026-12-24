@@ -170,5 +170,9 @@ export class OutlinerBridge {
   onAdd(cb)      { if (this._native) this._native.onAdd(cb);      useUIStore.getState().actions.registerCallback('outlinerOnAdd',      cb) }
   onVisible(cb)  { if (this._native) this._native.onVisible(cb);  useUIStore.getState().actions.registerCallback('outlinerOnVisible',  cb) }
   onRename(cb)   { if (this._native) this._native.onRename(cb);   useUIStore.getState().actions.registerCallback('outlinerOnRename',   cb) }
+  /** `cb({ id, robot, rowKey, x, y, focus, head, rename })` — a row's menu was asked for. */
+  onMenu(cb)     { useUIStore.getState().actions.registerCallback('outlinerOnMenu',     cb) }
+  /** `cb(id, what)` — the row was asked for something it cannot do (`rename` / `rename-robot` / `drag`). */
+  onRefused(cb)  { useUIStore.getState().actions.registerCallback('outlinerOnRefused',  cb) }
   onReparent(cb) { if (this._native) this._native.onReparent(cb); useUIStore.getState().actions.registerCallback('outlinerOnReparent', cb) }
 }

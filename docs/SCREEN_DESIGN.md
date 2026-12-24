@@ -108,11 +108,11 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
     (`view/NavigatorSides.js`); an undeclared kind throws, and
     `src/NavigatorAddressCensus.test.js` counts selectable kinds with no address (0).
 - Geometry side lists all objects in the scene
-- Each row: mark + name + badges + visibility toggle (eye) + delete
+- Each row: mark + name + badges + menu (⋮) + visibility toggle (eye)
 - **The name comes first** (Issue #495): it is not shortened for a badge. With a mouse a row is one line: a word
   badge (robot, camera, IFC class, place type) that does not fit beside the name is not shown, and a name longer
   than the panel ends in `…`. On touch, where there is no tooltip, the badge goes to the next line and the name
-  wraps, up to four lines. Eye and ✕ revealed by hover lie over the row's end and take no width at rest
+  wraps, up to four lines. ⋮ and eye revealed by hover lie over the row's end and take no width at rest
   (a hidden row, and touch, keep a place for them), so a row's size never changes on hover. The row's
   tooltip is the full name and what each badge means.
 - **The panel's right edge changes its width** (wide layout): 240px at first, 160–480px, never more than half the
@@ -138,10 +138,20 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   triangle. A closed row wears the chain when something inside it is linked, and a small struck-through eye when
   an object or a robot inside it is hidden (not for a frame, which is undrawn until asked for). A selection made elsewhere, or a
   reparent, opens the way to its row; while a link target is picked every row is shown. Session only, not saved.
-- **Nothing in a row takes a press while it cannot be seen** (Issue #495): ✕ is pressable only on hover /
-  keyboard focus. Where there is no hover (touch) the ✕ is absent — Delete is the object toolbar's — and
-  the eye is always shown.
-- **A deletion says so and offers the way back**, from every entrance (✕ / X / toolbar / long-press):
+- **Nothing in a row takes a press while it cannot be seen** (Issue #495, `menuAffordance`): ⋮ is pressable only
+  on hover / keyboard focus. On touch the selected row has it, 44px, and the eye is always shown.
+- **A row has a menu** (Issue #495) — right-click, its ⋮, or on touch holding it (400 ms, < 8 px). It is the 3D view's
+  menu (one list, `ContextMenuHandler._itemsFor`), opened under the row, and it selects the row's object first.
+  - Its head says what the row's marks mean (`rowFacts`, the same words as the tooltip): a finger has no tooltip.
+  - It lists only what works on the thing. A line in the head says why a usual entry is missing: `Origin` goes with
+    its object; a robot is named after its model; a frame fixed to another cannot change parent until unfastened.
+  - `Rename` edits the name in the row (in the 3D view: a dialog; `F2` too). `Change parent…` (frames) lists the
+    possible parents; `Origin` is named with its object. What goes on in the 3D view (`Grab`, `Link to…`,
+    `Duplicate`, `Mount on frame`) closes the phone's drawer. Delete is here, not on the row.
+  - None while a link target is picked, or during any other operation (a toast says to finish it).
+- **What a row refuses, it answers**: dragging anything but a frame, dragging or double-clicking `Origin`,
+  double-clicking a robot's row — a toast with why, and what does it instead.
+- **A deletion says so and offers the way back**, from every entrance (a row's menu / X / toolbar / long-press):
   toast `Deleted "<name>"  [Undo]`, 7 s. The Undo is the history's own step, so the toast leaves as soon
   as the deletion is no longer the newest entry.
 - Active row: highlighted
@@ -550,7 +560,7 @@ Priority of information in each area (highest user attention → lowest):
 | Outliner | Always visible (left sidebar) | Drawer opened via hamburger menu |
 | N Panel | Always visible (right sidebar) | Drawer opened via N button |
 | Toolbar | Hidden | Fixed at bottom, 86px tall |
-| Context menu | Right-click | Long press (400ms+, movement < 8px) |
+| Context menu (3D view and left-panel rows) | Right-click; a row's ⋮ | Long press (400ms+, movement < 8px); the selected row's ⋮ |
 
 ---
 

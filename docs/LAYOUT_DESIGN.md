@@ -238,13 +238,13 @@ z:0    ── 3D canvas (Three.js renderer)
 ┌─────────────────────────────────┐
 │  SCENE HIERARCHY                │
 ├─────────────────────────────────┤
-│  □ Cube           [○] [✕]      │  ← Solid
-│  □ Cube.001       [○] [✕]      │  ← Solid
-│    ├ ⊕ Origin    [○] [✕]      │  ← CoordinateFrame (indent 12px)
-│    └ ⊕ Frame.001 [○] [✕]      │  ← CoordinateFrame (indent 12px)
-│  ⊡ Sketch.001     [○] [✕]     │  ← Profile
-│  ── Measure.001   [○] [✕]     │  ← MeasureLine
-│  ▲ Import.001     [○] [✕]     │  ← ImportedMesh
+│  □ Cube           [⋮] [○]      │  ← Solid
+│  □ Cube.001       [⋮] [○]      │  ← Solid
+│    ├ ⊕ Origin    [⋮] [○]      │  ← CoordinateFrame (indent 12px)
+│    └ ⊕ Frame.001 [⋮] [○]      │  ← CoordinateFrame (indent 12px)
+│  ⊡ Sketch.001     [⋮] [○]     │  ← Profile
+│  ── Measure.001   [⋮] [○]     │  ← MeasureLine
+│  ▲ Import.001     [⋮] [○]     │  ← ImportedMesh
 └─────────────────────────────────┘
 ```
 

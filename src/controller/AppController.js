@@ -22,6 +22,8 @@ import { ImportedMesh }      from '../domain/ImportedMesh.js'
 import { MeasureLine }       from '../domain/MeasureLine.js'
 import { CoordinateFrame }   from '../domain/CoordinateFrame.js'
 import { CONTEXTUAL }        from '../view/VisibilityAxes.js'
+import { reparentBlockedReason } from './frameParentOptions.js'
+import { LONG_PRESS }        from '../view/LongPress.js'
 import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
 import { inheritsPose } from '../domain/fixedJointFollowers.js'
 import { isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp } from '../domain/robotFrames.js'
@@ -924,35 +926,14 @@ export class AppController {
       outlinerView.onVisible( (id, v)  => this._setObjectVisible(id, v))
       outlinerView.onRename(  (id, nm) => this._renameObject(id, nm))
       // Drag-and-drop re-parent (ADR-028)
-      outlinerView.onReparent((frameId, targetId) => {
-        const frame = this._scene.getObject(frameId)
-        if (!frame || isOriginFrame(frame)) {
-          this._uiView.showToast('Origin frames cannot be re-parented', { type: 'warn' })
-          return
-        }
-        const mountBlocked = toolMountEditBlockedReason(frame)
-        if (mountBlocked) { this._uiView.showToast(mountBlocked, { type: 'warn' }); return }
-        const cmd = createReparentFrameCommand(frameId, targetId, this._service)
-        if (!this._service.reparentFrame(frameId, targetId)) {
-          this._uiView.showToast('Cannot re-parent: invalid target or cycle detected', { type: 'warn' })
-          return
-        }
-        this._commandStack.push(cmd)
-      })
+      outlinerView.onReparent((frameId, targetId) => this._reparentFrame(frameId, targetId))
+      outlinerView.onMenu(     req        => this._contextMenuHandler.showRowMenu(req))
+      outlinerView.onRefused( (id, what) => this._contextMenuHandler.refuse(id, what))
     }
 
     // N panel parent dropdown (ADR-028)
     uiView.onFrameParentChange((newParentId) => {
-      const obj = this._activeObj
-      if (!(obj instanceof CoordinateFrame) || isOriginFrame(obj)) return
-      const mountBlocked = toolMountEditBlockedReason(obj)
-      if (mountBlocked) { this._uiView.showToast(mountBlocked, { type: 'warn' }); return }
-      const cmd = createReparentFrameCommand(obj.id, newParentId, this._service)
-      if (!this._service.reparentFrame(obj.id, newParentId)) {
-        this._uiView.showToast('Cannot re-parent: invalid target or cycle detected', { type: 'warn' })
-        return
-      }
-      this._commandStack.push(cmd)
+      if (this._activeObj instanceof CoordinateFrame) this._reparentFrame(this._activeObj.id, newParentId)
     })
 
     uiView.onNameChange(name => {
@@ -2139,6 +2120,23 @@ export class AppController {
     }
 
     this._execDeleteObject(id, target)
+  }
+
+  /**
+   * Puts a frame under another parent, undoably — the one entry for a drag in the
+   * left panel, its menu's "Change parent…" and the N panel's dropdown.
+   */
+  _reparentFrame(frameId, targetId) {
+    const frame = this._scene.getObject(frameId)
+    if (!frame) return
+    const blocked = reparentBlockedReason(this._scene, this._service, frame)
+    if (blocked) { this._uiView.showToast(blocked, { type: 'warn' }); return }
+    const cmd = createReparentFrameCommand(frameId, targetId, this._service)
+    if (!this._service.reparentFrame(frameId, targetId)) {
+      this._uiView.showToast('Cannot re-parent: invalid target or cycle detected', { type: 'warn' })
+      return
+    }
+    this._commandStack.push(cmd)
   }
 
   /** Performs the actual soft-delete after all guards in _deleteObject have passed. */
@@ -4108,7 +4106,7 @@ export class AppController {
                   obj,
                 )
               }
-            }, 400)
+            }, LONG_PRESS.ms)
           }
           return
         }
@@ -4131,7 +4129,7 @@ export class AppController {
                   obj,
                 )
               }
-            }, 400)
+            }, LONG_PRESS.ms)
           }
           return
         }
@@ -4700,6 +4698,12 @@ export class AppController {
           // is modelling, so its entrance is the same one every other object uses.
           onAsset:      (assetId) => this._ctxCtrl.openAssetViewer(assetId),
         })
+        return
+      }
+      // F2: rename the active object
+      if (e.key === 'F2' && this._objSelected) {
+        e.preventDefault()
+        this._promptRename(this._scene.activeId)
         return
       }
       // X / Delete: delete active object

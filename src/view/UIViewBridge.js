@@ -156,8 +156,9 @@ export class UIViewBridge {
 
   // ── Overlay bridges ───────────────────────────────────────────────────────
 
-  showContextMenu(x, y, items) {
-    useUIStore.getState().actions.showContextMenu({ x, y, items })
+  /** @param {object} [opts]  `note`, and for a row's menu `head` / `rowKey` / `below` / `focus` */
+  showContextMenu(x, y, items, opts = {}) {
+    useUIStore.getState().actions.showContextMenu({ x, y, items, ...opts })
   }
 
   hideContextMenu() {

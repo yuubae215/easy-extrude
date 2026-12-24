@@ -1,5 +1,5 @@
 /**
- * ContextMenuHandler — long-press context menu, Add Frame dialog, Rename dialog.
+ * ContextMenuHandler — an object's menu (3D view and left panel), Add Frame dialog, Rename dialog.
  *
  * Coordinates between service, commandStack, and UIView for context menu
  * operations. Accesses AppController state via ctrl.* — no state ownership.
@@ -9,9 +9,10 @@
 
 import { Solid }           from '../../domain/Solid.js'
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
-import { findOriginFrame } from '../../domain/originFrame.js'
-import { ImportedMesh }    from '../../domain/ImportedMesh.js'
-import { Profile }         from '../../domain/Profile.js'
+import { findOriginFrame, isOriginFrame } from '../../domain/originFrame.js'
+import { toolMountEditBlockedReason } from '../../domain/robotTool.js'
+import { S_OBJECT_IDLE }   from '../../core/editorStates.js'
+import { frameParentOptions, reparentBlockedReason } from '../frameParentOptions.js'
 import { AnnotatedLine }   from '../../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../../domain/AnnotatedRegion.js'
 import { AnnotatedPoint }  from '../../domain/AnnotatedPoint.js'
@@ -25,27 +26,82 @@ export class ContextMenuHandler {
     this._ctrl = ctrl
   }
 
-  /**
-   * Shows the long-press context menu near the touch point.
-   * Items vary by object type — only operations valid for `obj` are listed.
-   * @param {number} x - client X of the touch
-   * @param {number} y - client Y of the touch
-   * @param obj - the domain entity that was long-pressed
-   */
+  /** The menu of a thing pressed in the 3D view (right-click, or a held finger). */
   showLongPressContextMenu(x, y, obj) {
+    this._ctrl._uiView.showContextMenu(x, y, this._itemsFor(obj, { at: { x, y } }), { note: this._noteFor(obj) })
+  }
+
+  /**
+   * The same menu, opened on a row of the left panel (#495): it selects the row's
+   * object first, as a press in 3D does, and its head says what the row's marks mean.
+   * @param {{id: string, robot: boolean, rowKey: string, x: number, y: number, focus?: boolean,
+   *   head: {title: string, facts: object[]}, rename: () => void}} req  `rename` edits the name in the row
+   */
+  showRowMenu({ id, robot, rowKey, x, y, focus, head, rename }) {
+    const ctrl = this._ctrl
+    const obj = ctrl._scene.getObject(id)
+    if (!obj || ctrl._contextMenuSuppressed) return
+    if (!ctrl._opState.is(S_OBJECT_IDLE) || ctrl._placeToolCtrl.hasTool) {
+      ctrl._uiView.showToast('Finish or cancel what you are doing first', { type: 'warn' })
+      return
+    }
+    if (ctrl._scene.selectionMode === 'object' && ctrl._selMgr.has(id)) ctrl._selMgr.activateWithinSelection(id)
+    else ctrl._selMgr.selectOnly(id)
+    const at = { rowKey, below: true, focus }
+    ctrl._uiView.showContextMenu(x, y, this._itemsFor(obj, { robot, rename, at: { x, y, ...at } }), { ...at, head, note: this._noteFor(obj, robot) })
+  }
+
+  /** Says why a row does not do what was tried on it, and what does it instead. */
+  refuse(id, what) {
+    const ctrl = this._ctrl
+    const obj = ctrl._scene.getObject(id)
+    if (!obj) return
+    ctrl._uiView.showToast(
+      this._noteFor(obj, what === 'rename-robot')
+        ?? `Only coordinate frames change parent. To move "${obj.name}" together with something, use Link to… in its menu.`,
+      { type: 'warn' },
+    )
+  }
+
+  /** Why something one would look for in this menu is not there, or null. */
+  _noteFor(obj, robot = false) {
+    const ctrl = this._ctrl
+    return [
+      robot && 'A robot is named after its model. The model is chosen in Properties.',
+      obj instanceof CoordinateFrame && reparentBlockedReason(ctrl._scene, ctrl._service, obj),
+    ].filter(Boolean).join(' ') || null
+  }
+
+  /**
+   * What can be done to `obj` — one list, wherever the menu was opened. Only what
+   * works on it is listed; `_noteFor` says why a usual one is missing.
+   * @param {object} obj
+   * @param {{robot?: boolean, rename?: () => void, at?: object}} [row]  when opened on a row
+   */
+  _itemsFor(obj, { robot = false, rename = null, at = null } = {}) {
     const ctrl = this._ctrl
     const id = obj.id
-    const canDup = !(obj instanceof ImportedMesh) && !(obj instanceof Profile)
+    const isFrame  = obj instanceof CoordinateFrame
+    const isOrigin = isFrame && isOriginFrame(obj)
+    const isFixed  = isOrigin || !!toolMountEditBlockedReason(obj)
     const isAnnotated = obj instanceof AnnotatedLine || obj instanceof AnnotatedRegion || obj instanceof AnnotatedPoint
-    const isSolidOrCF = obj instanceof Solid || obj instanceof CoordinateFrame
+    const isSolidOrCF = obj instanceof Solid || isFrame
     const canAddFrame = obj instanceof Solid || isAnnotated
+    // What goes on in the 3D view needs it uncovered: on a phone the drawer lies over it.
+    const inView = (run) => () => {
+      if (ctrl._outlinerView?.isDrawerOpen) {
+        ctrl._outlinerView.closeDrawer()
+        ctrl._syncDrawerBackdrop()
+      }
+      run()
+    }
 
     // ADR-032 §9: mount / unmount items for Annotated* entities
     const mountLink = isAnnotated ? ctrl._scene.getMountsLink(id) : null
     const hostFrame = mountLink ? ctrl._scene.getObject(mountLink.targetId) : null
     const mountItems = isAnnotated
       ? (mountLink
-        ? [{ label: `Unmount ⊗ "${hostFrame?.name ?? '?'}"`, onClick: () => {
+        ? [{ label: `Unmount from "${hostFrame?.name ?? '?'}"`, onClick: () => {
             const wb = obj.vertices.map(v => v.position.clone())
             ctrl._service.unmountAnnotation(mountLink, wb)
             const undoCmd = createMountAnnotationCommand(
@@ -57,7 +113,7 @@ export class ContextMenuHandler {
             ctrl._uiView.showToast('Unmounted')
             ctrl._updateNPanel()
           }}]
-        : [{ label: 'Mount on frame', onClick: () => ctrl._startMountPicking(id) }])
+        : [{ label: 'Mount on frame', onClick: inView(() => ctrl._startMountPicking(id)) }])
       : []
 
     // ADR-032 §2: unfasten item for CoordinateFrame that is the source of a fastened link
@@ -65,7 +121,7 @@ export class ContextMenuHandler {
       ? ctrl._service.getLinksOf(id).find(l => l.jointType === 'fixed' && l.sourceId === id)
       : null
     const unfastenItems = fastenedLink
-      ? [{ label: `Unfasten ⊗ "${ctrl._scene.getObject(fastenedLink.targetId)?.name ?? '?'}"`, onClick: () => {
+      ? [{ label: `Unfasten from "${ctrl._scene.getObject(fastenedLink.targetId)?.name ?? '?'}"`, onClick: () => {
           const source = ctrl._scene.getObject(id)
           const transform = ctrl._service.getFastenedTransform(fastenedLink.id)
           if (!transform || !(source instanceof CoordinateFrame)) return
@@ -104,7 +160,7 @@ export class ContextMenuHandler {
       const otherId   = l.sourceId === id ? l.targetId : l.sourceId
       const otherName = ctrl._scene.getObject(otherId)?.name ?? '?'
       return {
-        label: `Disconnect ⊗ ${l.semanticType} · "${otherName}"`,
+        label: `Disconnect ${l.semanticType}: "${otherName}"`,
         onClick: () => {
           const link = ctrl._scene.getLink(l.id)
           if (!link) return
@@ -118,46 +174,44 @@ export class ContextMenuHandler {
 
     // ADR-032 §9: generic Link to... for Solid / CoordinateFrame
     const linkItems = isSolidOrCF
-      ? [{ label: 'Link to... 🔗', onClick: () => {
+      ? [{ label: 'Link to…', shortcut: 'L', onClick: inView(() => {
           ctrl._linkHandler.start()
           ctrl._spatialLinkMode.sourceId = id
-        }}]
+        }) }]
       : []
 
     const hasFixedNeighbors = ctrl._service.getConnectedAssembly(id).size > 1
     const assemblyItems = hasFixedNeighbors
-      ? [{ label: 'Select Assembly 🔗', onClick: () => ctrl._selectAssembly() }]
+      ? [{ label: 'Select assembly', onClick: () => ctrl._selectAssembly() }]
       : []
 
-    const items = [
-      {
-        label: 'Grab',
-        onClick: () => ctrl._grabHandler.start(),
-      },
-      ...(canDup ? [{
-        label: 'Duplicate',
-        onClick: () => ctrl._duplicateObject(),
-      }] : []),
+    const visible = ctrl._service.isExplicitVisible(id)
+    const parents = isFrame && !reparentBlockedReason(ctrl._scene, ctrl._service, obj) ? frameParentOptions(ctrl._scene, ctrl._service, obj) : []
+
+    return [
+      ...(isFixed ? [] : [{ label: 'Grab', shortcut: 'G', onClick: inView(() => ctrl._grabHandler.start()) }]),
+      ...(isOrigin || robot ? [] : [{ label: 'Rename', shortcut: 'F2', onClick: rename ?? (() => this.promptRename(id)) }]),
+      ...(parents.length ? [{ label: 'Change parent…', onClick: () => this._showParentMenu(obj, parents, at) }] : []),
+      ...linkItems,
+      ...(obj instanceof Solid ? [{ label: 'Duplicate', shortcut: 'Shift+D', onClick: inView(() => ctrl._duplicateObject()) }] : []),
+      { label: visible ? 'Hide' : 'Show', onClick: () => ctrl._setObjectVisible(id, !visible) },
       ...mountItems,
       ...unfastenItems,
       ...disconnectItems,
-      ...linkItems,
       ...assemblyItems,
-      ...(canAddFrame ? [{
-        label: 'Add interface frame ⊞',
-        onClick: () => this.promptAddFrame(id),
-      }] : []),
-      {
-        label: 'Rename',
-        onClick: () => this.promptRename(id),
-      },
-      {
-        label: 'Delete',
-        danger: true,
-        onClick: () => ctrl._deleteObject(id),
-      },
+      ...(canAddFrame ? [{ label: 'Add interface frame', onClick: () => this.promptAddFrame(id) }] : []),
+      ...(isOrigin ? [] : [{ label: 'Delete', shortcut: 'X', danger: true, onClick: () => ctrl._deleteObject(id) }]),
     ]
-    ctrl._uiView.showContextMenu(x, y, items)
+  }
+
+  /** The second step of "Change parent…": the same menu, listing what the frame can go under. */
+  _showParentMenu(frame, parents, at) {
+    const { x, y, ...opts } = at
+    this._ctrl._uiView.showContextMenu(x, y, parents.map(p => ({
+      label: p.name,
+      ...(p.id === frame.parentId ? { disabled: true, hint: 'now' } : null),
+      onClick: () => this._ctrl._reparentFrame(frame.id, p.id),
+    })), { ...opts, head: { title: `Parent of ${frame.name}`, facts: [] }, note: 'It stays where it is in 3D.' })
   }
 
   /**
@@ -206,6 +260,7 @@ export class ContextMenuHandler {
     const ctrl = this._ctrl
     const obj = ctrl._scene.getObject(id)
     if (!obj) return
+    if (isOriginFrame(obj)) { this.refuse(id, 'rename'); return }
     ctrl._uiView.showRenameDialog(obj.name, (name) => {
       if (name) ctrl._renameObject(id, name)
     })

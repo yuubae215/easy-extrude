@@ -34,15 +34,31 @@ const dragPanelEdge = async (page, dx) => {
   await page.mouse.move(box.x + 4 + dx, 310, { steps: 6 })
   await page.mouse.up()
 }
+const menuItem = (page, label) => page.getByRole('menu').getByRole('menuitem').filter({ hasText: new RegExp(`^${label}`) })
+const rowNamed = (page, name) => page.locator('[draggable]').filter({ has: page.locator('[data-row-name]').getByText(name, { exact: true }) })
+const openCell = async (page) => {
+  await page.evaluate(async () => {
+    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+    useUIStore.getState().callbacks.onOpenHome()
+  })
+  await page.getByText(/Single-arm/).first().click()
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
+}
+const parentOf = (page, name) => page.evaluate(async (name) => {
+  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+  const items = useUIStore.getState().outlinerItems
+  return items.find(i => i.id === items.find(i => i.name === name).parentId)?.name ?? null
+}, name)
 const undoButton = (page) => page.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' })
 
-test('✕ deletes, the toast names it, and its Undo brings it back', async ({ page }) => {
+test('Delete in a row\'s menu deletes, the toast names it, and its Undo brings it back', async ({ page }) => {
   await boot(page)
   const row = page.locator('[data-row-mark="cuboid"]').first().locator('..')
   // Not hovered: the button exists but takes no press.
-  await expect(row.getByLabel('Delete')).toHaveCSS('pointer-events', 'none')
+  await expect(row.locator('[data-row-menu]')).toHaveCSS('pointer-events', 'none')
   await row.hover()
-  await row.getByLabel('Delete').click()
+  await row.locator('[data-row-menu]').click()
+  await menuItem(page, 'Delete').click()
   await expect(page.getByText('Deleted "Cube"')).toBeVisible()
   expect(await names(page)).not.toContain('Cube')
 
@@ -189,7 +205,11 @@ test('a robot is one row above its frames: hiding and deleting it act on the who
 
   await row.click()
   await expect(page.locator('[data-properties-heading]').or(page.locator('[data-properties-tab]')).first()).toBeVisible()
-  await row.getByLabel('Delete').click()
+  await row.locator('[data-row-menu]').click()
+  // Its name is its model's, so it has no Rename, and the menu says so.
+  await expect(menuItem(page, 'Rename')).toHaveCount(0)
+  await expect(page.locator('[data-menu-note]')).toHaveText(/named after its model/)
+  await menuItem(page, 'Delete').click()
   await page.getByRole('button', { name: 'Delete', exact: true }).filter({ hasText: 'Delete' }).click()
   await expect(mark).toHaveCount(0)
   await expect.poll(drawn).toEqual([])
@@ -294,4 +314,91 @@ test('the panel edge changes the width: neighbours move with it, it is kept, a n
   expect(await width()).toBe(470)
   await panelEdge(page).dblclick()
   expect(await width()).toBe(240)
+})
+
+test('a row\'s menu opens by right-click, says what its marks mean, and renames in the row', async ({ page }) => {
+  await boot(page)
+  await openCell(page)
+  const row = rowNamed(page, 'Workbench')
+  await row.click({ button: 'right' })
+  const menu = page.getByRole('menu', { name: 'Workbench' })
+  await expect(menu.locator('[data-menu-fact]').first()).toHaveText('Box')
+  expect(await page.evaluate(() => window.__easyExtrude.selectionState().activeName)).toBe('Workbench')
+
+  // Escape closes the menu, and only that.
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  expect(await page.evaluate(() => window.__easyExtrude.selectionState().activeName)).toBe('Workbench')
+
+  await row.click({ button: 'right' })
+  await menuItem(page, 'Rename').click()
+  await page.keyboard.type('Bench A')
+  await page.keyboard.press('Enter')
+  await expect(rowNamed(page, 'Bench A')).toHaveCount(1)
+
+  await page.keyboard.press('F2')
+  await expect(page.locator('input:focus')).toHaveValue('Bench A')
+})
+
+test('Origin says it goes with its object, whatever is tried on it', async ({ page }) => {
+  await boot(page)
+  await expandAll(page)
+  const row = rowNamed(page, 'Origin')
+  await row.click({ button: 'right' })
+  await expect(page.locator('[data-menu-note]')).toContainText('Moves with "Cube"')
+  for (const gone of ['Grab', 'Rename', 'Change parent', 'Delete']) await expect(menuItem(page, gone)).toHaveCount(0)
+  await expect(menuItem(page, 'Show')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+
+  await row.locator('[data-row-name]').dblclick()
+  await expect(page.locator('input:focus')).toHaveCount(0)
+  await expect(page.getByText(/Moves with "Cube"/)).toBeVisible()
+})
+
+test('a frame changes parent from its menu, undoably; dragging a box says why it does not', async ({ page }) => {
+  await boot(page)
+  await openCell(page)
+  await expandAll(page)
+  const frame = 'Workbench top center'
+  const before = await parentOf(page, frame)
+  await rowNamed(page, frame).click({ button: 'right' })
+  await menuItem(page, 'Change parent').click()
+  // Every object has an Origin, so each is named with its object.
+  await expect(menuItem(page, 'Origin \\(Output tray\\)')).toHaveCount(1)
+  await expect(page.getByRole('menuitem', { name: /now$/ })).toBeDisabled()
+  await menuItem(page, 'Output tray').click()
+  await expect.poll(() => parentOf(page, frame)).toBe('Output tray')
+  await expect(rowNamed(page, frame)).toBeInViewport()
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => parentOf(page, frame)).toBe(before)
+
+  // Fixed to the pedestal, it takes its position from there: a new parent is refused, by drag too.
+  await rowNamed(page, 'robot_base').click({ button: 'right' })
+  await expect(menuItem(page, 'Unfasten from')).toHaveCount(1)
+  await expect(menuItem(page, 'Change parent')).toHaveCount(0)
+  await expect(page.locator('[data-menu-note]')).toHaveText(/^Fixed to "Robot mounting surface"/)
+  await page.keyboard.press('Escape')
+  const base = await parentOf(page, 'robot_base')
+  await rowNamed(page, 'robot_base').dragTo(rowNamed(page, 'Workbench'))
+  await expect(page.getByText(/Fixed to "Robot mounting surface"\. Unfasten/)).toBeVisible()
+  expect(await parentOf(page, 'robot_base')).toBe(base)
+
+  await rowNamed(page, 'Output tray').dragTo(rowNamed(page, 'Workbench'))
+  await expect(page.getByText(/Only coordinate frames change parent\..*Link to…/)).toBeVisible()
+})
+
+test('a menu at the bottom of the panel lies whole inside the window; a pick in progress has none', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 420 })
+  await boot(page)
+  await openCell(page)
+  await expandAll(page)
+  const last = page.locator('[data-row-name]').last().locator('xpath=ancestor::*[@draggable][1]')
+  await last.click({ button: 'right' })
+  const box = await page.getByRole('menu').boundingBox()
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(420)
+  await menuItem(page, 'Link to').click()
+  await expect(page.locator('[data-row-menu]')).toHaveCount(0)
+  await rowNamed(page, 'Workbench').click({ button: 'right' })
+  await expect(page.getByRole('menu')).toHaveCount(0)
 })

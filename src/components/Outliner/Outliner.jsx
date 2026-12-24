@@ -5,11 +5,12 @@ import { PLACE_TYPE_MAP } from '../../domain/PlaceTypeRegistry.js'
 import { tourAnchor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { activeGlow, drawerMotion } from '../../view/ChromeMath.js'
-import { visibilityAffordance, deleteAffordance, rowMark, rowMetrics, outlinerRows, foldRows, TOGGLE_PATH, LINK_MARK, ROBOT_MARK, VARIABLE_MARK, GRASP_MARK, BROKEN_MARK } from '../../view/OutlinerRowMath.js'
+import { visibilityAffordance, menuAffordance, rowFacts, rowMark, rowMetrics, outlinerRows, foldRows, TOGGLE_PATH, LINK_MARK, ROBOT_MARK, VARIABLE_MARK, GRASP_MARK, BROKEN_MARK, MENU_MARK, HIDDEN_MARK } from '../../view/OutlinerRowMath.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
-import { ROBOT_ROLE } from '../../domain/robotFrames.js'
+import { RowMark, WordBadge } from './RowGlyphs.jsx'
+import { LONG_PRESS } from '../../view/LongPress.js'
 import { BOTTOM_TIER, bottomEdgeOffset, LEFT_DOCK, LEFT_DRAWER_WIDTH } from '../../view/EdgeOccupancy.js'
 import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { floorIsOpen } from '../../view/FloorTabs.js'
@@ -22,36 +23,6 @@ import {
 } from '../../view/NavigatorSides.js'
 import { relationWordsFor } from '../../domain/graspRelation.js'
 import { STANDING, standingWords, variablesToDecideWords } from '../../view/VariableStanding.js'
-
-// ── Robot placement frames (ADR-084 §2, TF tree ADR-085) ─────────────────────
-// A robot's placement lives in a PAIR of CoordinateFrames (the single source
-// grasp-search declares against): the base is world-parented, the tcp is its TF
-// child (world → base → tcp), so moving the base carries the tcp. They look like
-// any other frame in the tree, so the robot row above them + a tooltip tells the user what they are
-// and how to move them — otherwise "how do I place the robot?" has no visible
-// answer.
-//
-// Keyed by the frame's DECLARED role, not its name (ADR-090): with N robots the
-// names are no longer unique (`robot_base_2`, a user rename), so a name-keyed
-// badge silently stopped marking the second robot's rows.
-const ROBOT_FRAME_HINT = {
-  [ROBOT_ROLE.BASE]: 'Robot base — where the arm stands. Select and move with G / R or in Properties to place the robot.',
-  [ROBOT_ROLE.TCP]:  'Robot TCP — how the gripper is aimed (drives the grasp wrist-cone). Select and rotate with R or in Properties.',
-}
-
-// ── Row mark ─────────────────────────────────────────────────────────────────
-// What each kind looks like is declared in `OutlinerRowMath` (`rowMark`); this
-// only draws it. `currentColor`, so the row owns the tint.
-function RowMark({ mark }) {
-  return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
-         strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round"
-         strokeDasharray={mark.dashed ? '2.4 2.2' : undefined}
-         style={{ display: 'block' }} aria-hidden="true">
-      {mark.paths.map(d => <path key={d} d={d} />)}
-    </svg>
-  )
-}
 
 // ── Eye glyph ─────────────────────────────────────────────────────────────────
 // Drawn rather than typed: there is no closed-eye counterpart to 👁 that renders
@@ -71,43 +42,23 @@ function EyeIcon({ open, size }) {
       <circle cx="8" cy="8" r="1.9" />
     </svg>
   ) : (
-    <svg {...common}>
-      {/* The open eye struck through: the usual sign for "hidden". */}
-      <path d="M1.5 8S4 3.9 8 3.9 14.5 8 14.5 8 12 12.1 8 12.1 1.5 8 1.5 8Z" />
-      <circle cx="8" cy="8" r="1.9" />
-      <path d="M2.5 13.5 13.5 2.5" />
-    </svg>
-  )
+<RowMark mark={HIDDEN_MARK} size={size} />)
 }
 
 /** Height of a row's first line — the mark, the name and the controls share it. */
 const ROW_LINE = '17px'
-
-/** A row's word badge (robot / camera / IFC class / place type). Never wider than the row. */
-function WordBadge({ color, dimStyle, children }) {
-  return (
-    <span style={{
-      display: 'inline-block', fontSize: 9, fontWeight: 'bold',
-      padding: '1px 4px', borderRadius: 2, flexShrink: 0,
-      maxWidth: '100%', boxSizing: 'border-box',
-      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-      lineHeight: 1.4,
-      background: rgba(color, 0.13), border: `1px solid ${color}`, color,
-      ...dimStyle,
-    }}>
-      {children}
-    </span>
-  )
-}
 
 // ── Individual row ────────────────────────────────────────────────────────────
 // `robot`: the derived row above a robot's frames (`outlinerRows`). It acts on the
 // robot through the base frame's id; its name is the arm's model, so it is not renamed.
 // `open`: null when the row holds nothing; the triangle calls `onToggle` (absent while
 // a link target is picked — everything is shown then).
-function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onToggle, active, callbacks, draggingId, setDraggingId }) {
+// `menuOpen`: this row's menu is open. The same menu opens by right-click, by the
+// row's ⋮, and on touch by holding the row.
+function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, draggingId, setDraggingId }) {
+  const { item, depth, robot, open, linkedInside, hiddenInside } = row
   const [hovered, setHovered] = useState(false)
-  const [deleteFocused, setDeleteFocused] = useState(false)
+  const [menuFocused, setMenuFocused] = useState(false)
   const [editing, setEditing] = useState(false)
   const [editValue, setEditValue] = useState('')
   const inputRef = useRef(null)
@@ -118,7 +69,7 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
     : `background ${DURATION.hover}ms ${EASING.fade}, opacity ${DURATION.hover}ms ${EASING.fade}`
   const iconTransition = reduced ? undefined : `opacity ${DURATION.hover}ms ${EASING.fade}`
 
-  const { id, name, type, visible, locked, ifcClass, placeType, linked, robotRole, isCamera } = item
+  const { id, name, type, visible, locked, ifcClass, placeType, linked, isCamera } = item
 
   useEffect(() => {
     if (editing && inputRef.current) {
@@ -133,9 +84,6 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
     if (active) rowRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
   }, [active, reduced])
 
-  // ── Robot placement frame hint (ADR-084 §2, role-keyed per ADR-090) ───────
-  const robotHint = robotRole ? ROBOT_FRAME_HINT[robotRole] : undefined
-
   // ── IFC badge ──────────────────────────────────────────────────────────────
   const ifcEntry = ifcClass ? IFC_CLASS_MAP.get(ifcClass) : null
 
@@ -149,21 +97,15 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
   // so without needing hover (#11) — see OutlinerRowMath.
   const canHover = hasFinePointer()
   const vis = visibilityAffordance({ visible, hovered, active, canHover })
-  const del = deleteAffordance({ hovered, focused: deleteFocused, canHover })
+  const menu = menuAffordance({ hovered, focused: menuFocused, active, open: menuOpen, picking, canHover })
   const dimStyle = { opacity: vis.contentOpacity, transition: iconTransition }
   const size = rowMetrics(canHover)
   const pinned = vis.hidden || !canHover
-  const controlsShown = hovered || deleteFocused
-  // One tooltip for the whole row: the full name, then what each badge means.
-  const rowTitle = [
-    name, robotHint,
-    isCamera && 'Vision camera — the grasp search asks "can it be seen" from a camera',
-    ifcEntry?.name, ptEntry?.label,
-    !robot && linked.asSource && 'Links to another object',
-    !robot && linked.asTarget && 'Another object links to this',
-    linkedInside && 'Something inside is linked',
-    hiddenInside && 'Something inside is hidden',
-  ].filter(Boolean).join('\n')
+  const controlsShown = hovered || menu.shown
+  // One tooltip for the whole row: the full name, then what each sign on it means
+  // (the kind is on the mark itself). The menu's head says the same.
+  const facts = rowFacts(row)
+  const rowTitle = [name, ...facts.slice(1).map(f => f.text)].join('\n')
 
   // ── Rename handlers ────────────────────────────────────────────────────────
   const startEdit = () => {
@@ -177,9 +119,38 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
   }
   const cancelEdit = () => setEditing(false)
 
+  // ── The row's menu ────────────────────────────────────────────────────────
+  // Robot frames share an id with the robot's own row, so the menu names its row.
+  const openMenu = (x, y, focus = false) => callbacks.outlinerOnMenu?.({
+    id, robot, rowKey: row.key, x, y, focus, head: { title: name, facts }, rename: startEdit,
+  })
+  const press = useRef(null)   // { x, y, timer } of the finger on the row
+  const held = useRef(false)   // the press opened the menu, so its click selects nothing
+  const endPress = () => { clearTimeout(press.current?.timer); press.current = null }
+  useEffect(() => endPress, [])
+  const handlePointerDown = (e) => {
+    held.current = false
+    if (e.pointerType !== 'touch' || picking || editing || e.target.closest('button, [role="button"]')) return
+    const { clientX: x, clientY: y } = e
+    endPress()
+    press.current = { x, y, timer: setTimeout(() => { press.current = null; held.current = true; openMenu(x, y) }, LONG_PRESS.ms) }
+  }
+  const handlePointerMove = (e) => {
+    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > LONG_PRESS.slop) endPress()
+  }
+  const handleContextMenu = (e) => {
+    if (editing) return
+    e.preventDefault()
+    // Android sends this for a held finger too; the timer above answers that one.
+    if (press.current || held.current) return
+    openMenu(e.clientX, e.clientY)
+  }
+
   // ── Drag handlers ─────────────────────────────────────────────────────────
   const handleDragStart = (e) => {
-    if (locked) { e.preventDefault(); return }
+    // Only a frame has a parent to change. A press that starts a drag of anything
+    // else is answered with why, and with what does it instead (#495).
+    if (locked || type !== 'frame') { e.preventDefault(); callbacks.outlinerOnRefused?.(id, 'drag'); return }
     setDraggingId(id)
     e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('text/plain', id)
@@ -213,6 +184,7 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
         padding: `${size.padY}px ${canHover ? 4 : 0}px ${size.padY}px ${(canHover ? 2 : 0) + depth * size.indent}px`,
         cursor: 'pointer',
         gap: 4,
+        WebkitTouchCallout: 'none',
         background: active
           ? rgba(COLOR.accent, 0.18)
           : hovered
@@ -226,8 +198,13 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
       }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onClick={() => callbacks.outlinerOnSelect?.(id)}
-      draggable={type === 'frame' && !locked && !robot}
+      onClick={() => { if (held.current) { held.current = false; return } callbacks.outlinerOnSelect?.(id) }}
+      draggable={canHover && !editing}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endPress}
+      onPointerCancel={endPress}
+      onContextMenu={handleContextMenu}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragOver={handleDragOver}
@@ -297,7 +274,7 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
               : { overflowWrap: 'anywhere', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4 }),
             transition: rowTransition,
           }}
-          onDoubleClick={e => { e.stopPropagation(); if (!robot) startEdit() }}
+          onDoubleClick={e => { e.stopPropagation(); if (robot || locked) callbacks.outlinerOnRefused?.(id, robot ? 'rename-robot' : 'rename'); else startEdit() }}
         >
           {name}
         </span>
@@ -337,6 +314,33 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
           pointerEvents: controlsShown ? 'auto' : 'none', transition: iconTransition,
         }),
       }}>
+      {/* The row's menu — pressable only while it can be seen (#495). Delete is in it. */}
+      {menu.present && <button
+        type="button"
+        data-row-menu
+        aria-label={`Menu for ${name}`}
+        title="Menu"
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onFocus={e => setMenuFocused(e.currentTarget.matches(':focus-visible'))}
+        onBlur={() => setMenuFocused(false)}
+        onClick={e => {
+          e.stopPropagation()
+          const box = e.currentTarget.getBoundingClientRect()
+          openMenu(box.left, box.bottom, e.detail === 0)
+        }}
+        style={{
+          color: COLOR.textSecondary, flexShrink: 0, padding: 0,
+          width: size.eyeWidth, height: size.eyeHeight,
+          opacity: menu.shown ? 1 : 0, pointerEvents: menu.shown ? 'auto' : 'none', transition: iconTransition,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+          background: 'none', border: 'none',
+          borderRight: canHover ? 'none' : `1px solid ${COLOR.border}`,
+        }}
+      >
+        <RowMark mark={MENU_MARK} size={size.eyeIcon} />
+      </button>}
+
       {/* Eye. On a VISIBLE row it stays a
           hover-revealed control; on a HIDDEN row it is pinned on as the status
           glyph, because nothing else on screen says the entity is not drawn
@@ -356,24 +360,6 @@ function OutlinerRow({ item, depth, robot, open, linkedInside, hiddenInside, onT
       >
         <EyeIcon open={vis.eyeOpen} size={size.eyeIcon} />
       </span>
-
-      {/* Delete — reachable only while it can be seen (#495). Without hover it is
-          not drawn at all: on touch the object toolbar's Delete does this. */}
-      {del.present && <button
-        title="Delete"
-        aria-label="Delete"
-        onFocus={() => setDeleteFocused(true)}
-        onBlur={() => setDeleteFocused(false)}
-        onClick={e => { e.stopPropagation(); callbacks.outlinerOnDelete?.(id) }}
-        style={{
-          color: '#888', fontSize: 10, flexShrink: 0,
-          opacity: del.shown ? 1 : 0, pointerEvents: del.shown ? 'auto' : 'none', transition: iconTransition,
-          lineHeight: 1, padding: '0 2px', cursor: 'pointer',
-          background: 'none', border: 'none',
-        }}
-      >
-        ✕
-      </button>}
       </div>
     </div>
   )
@@ -632,6 +618,7 @@ export function Outliner() {
 
   const robots = useUIStore(s => s.context.robots.list)
   const picking = useUIStore(s => s.outlinerPicking)
+  const menuRowKey = useUIStore(s => s.contextMenu?.rowKey ?? null)
   const dockWidth = useLeftDockWidth()
   const actions = useUIStore(s => s.actions)
   const rows = foldRows(outlinerRows(items, robots), useUIStore(s => s.outlinerOpenRows), picking)
@@ -655,7 +642,7 @@ export function Outliner() {
       zIndex: 90,
       display: 'flex',
       flexDirection: 'column',
-      userSelect: 'none',
+      userSelect: 'none', WebkitUserSelect: 'none',
       pointerEvents: 'auto',
       transform: translate,
       // The drawer arrives on `land` and leaves on `exit` (ADR-166 M4d4).
@@ -703,17 +690,14 @@ export function Outliner() {
       {/* Body — the residents of the current side */}
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {side === NAVIGATOR_SIDE.GEOMETRY
-          ? rows.map(({ key, item, depth, robot, open, linkedInside, hiddenInside }) => (
+          ? rows.map(row => (
             <OutlinerRow
-              key={key}
-              item={item}
-              robot={robot}
-              open={open}
-              linkedInside={linkedInside}
-              hiddenInside={hiddenInside}
-              onToggle={picking ? null : () => actions.outlinerToggleRow(key, !open)}
-              depth={depth}
-              active={item.id === activeId}
+              key={row.key}
+              row={row}
+              onToggle={picking ? null : () => actions.outlinerToggleRow(row.key, !row.open)}
+              active={row.item.id === activeId}
+              picking={picking}
+              menuOpen={menuRowKey === row.key}
               callbacks={callbacks}
               draggingId={draggingId}
               setDraggingId={setDraggingId}

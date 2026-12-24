@@ -1,7 +1,7 @@
 /**
  * OutlinerRowMath — pure presentation derivation for ONE Outliner row: its
- * kind's mark, its visibility affordance (eye glyph + grey-out), and whether its
- * delete button may be pressed.
+ * kind's mark, its visibility affordance (eye glyph + grey-out), whether its
+ * menu button may be pressed, and what its marks say in words.
  *
  * WHY this is its own module rather than inline JSX ternaries: the eye is now a
  * *status* glyph, not just a hover-only button, and getting that wrong is a
@@ -25,6 +25,9 @@
  */
 import { COLOR } from '../theme/tokens.js'
 import { robotModelById } from '../domain/robotModel.js'
+import { ROBOT_ROLE } from '../domain/robotFrames.js'
+import { IFC_CLASS_MAP } from '../domain/IFCClassRegistry.js'
+import { PLACE_TYPE_MAP } from '../domain/PlaceTypeRegistry.js'
 
 /**
  * Row-name colour when the row is the active/selected one.
@@ -92,16 +95,29 @@ export function visibilityAffordance({ visible = true, hovered = false, active =
 }
 
 /**
- * Whether the row's delete button exists, and whether it is shown. The caller
- * makes it pressable exactly when `shown` — it used to be merely transparent, so
- * a tap at the row's right end on a phone deleted the object unseen (Issue #495).
+ * Whether the row's menu button (⋮) exists, and whether it is shown. The caller
+ * makes it pressable exactly when `shown`: a control that is merely transparent
+ * still takes a press (Issue #495 — a tap at a row's end deleted the object unseen).
+ * With a mouse it comes on hover or keyboard focus; on touch the selected row has it.
+ * It stays while its menu is open, and is gone while a link target is picked.
  *
- * @param {{hovered?: boolean, focused?: boolean, canHover?: boolean}} state
+ * @param {{hovered?: boolean, focused?: boolean, active?: boolean, open?: boolean, picking?: boolean, canHover?: boolean}} state
  * @returns {{present: boolean, shown: boolean}}
  */
-export function deleteAffordance({ hovered = false, focused = false, canHover = true } = {}) {
-  return { present: canHover, shown: canHover && (hovered || focused) }
+export function menuAffordance({ hovered = false, focused = false, active = false, open = false, picking = false, canHover = true } = {}) {
+  if (picking) return { present: false, shown: false }
+  const shown = open || (canHover ? hovered || focused : active)
+  return { present: canHover || shown, shown }
 }
+
+/** The menu button: three dots. */
+export const MENU_MARK = Object.freeze({ paths: Object.freeze(['M8 3.2v.1', 'M8 8v.1', 'M8 12.8v.1']), strokeWidth: 2.4, title: 'Menu' })
+
+/** An eye struck through: the usual sign for "hidden". The row's eye button draws the same. */
+export const HIDDEN_MARK = Object.freeze({
+  paths: Object.freeze(['M1.5 8S4 3.9 8 3.9 14.5 8 14.5 8 12 12.1 8 12.1 1.5 8 1.5 8Z', 'M8 6.1a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z', 'M2.5 13.5 13.5 2.5']),
+  title: 'Hidden',
+})
 
 const FRAME_TINT = '#a0c8ff'
 
@@ -211,6 +227,41 @@ export function rowMark(type, placeType = null) {
   const mark = (placeType && PLACE_MARKS[placeType]) || ROW_MARKS[type]
   if (!mark) throw new Error(`rowMark: undeclared Outliner row type "${type}"`)
   return mark
+}
+
+// Keyed by the frame's DECLARED role, not its name (ADR-090): names are not unique
+// with N robots. A robot's placement is a pair of ordinary-looking frames
+// (world → base → tcp), so the row says what they are and how to move them.
+const ROBOT_FRAME_HINT = Object.freeze({
+  [ROBOT_ROLE.BASE]: 'Robot base — where the arm stands. Select and move with G / R or in Properties to place the robot.',
+  [ROBOT_ROLE.TCP]:  'Robot TCP — how the gripper is aimed (drives the grasp wrist-cone). Select and rotate with R or in Properties.',
+})
+
+/**
+ * What a row's marks and badges say, in words: the kind first, then one entry per
+ * sign. The row's tooltip and the head of its menu both read this, so a finger,
+ * which has no tooltip, gets the same words (#495).
+ *
+ * @param {ReturnType<typeof foldRows>[number]} row
+ * @returns {Array<{mark?: object, badge?: string, color?: string, text: string}>}
+ */
+export function rowFacts({ item, robot, linkedInside, hiddenInside }) {
+  const place = item.placeType ? PLACE_TYPE_MAP.get(item.placeType) : null
+  const ifc = item.ifcClass ? IFC_CLASS_MAP.get(item.ifcClass) : null
+  const mark = robot ? ROBOT_MARK : rowMark(item.type, item.placeType)
+  const hint = item.robotRole && ROBOT_FRAME_HINT[item.robotRole]
+  return [
+    { mark, color: place?.color, text: mark.title },
+    hint && { text: hint },
+    item.isCamera && { badge: 'CAMERA', color: COLOR.revealTone, text: 'Vision camera — the grasp search asks "can it be seen" from a camera' },
+    ifc && { badge: ifc.label, color: ifc.color, text: `What it is used as (${ifc.name})` },
+    place && { badge: place.name, color: place.color, text: place.description },
+    !robot && item.linked?.asSource && { mark: LINK_MARK, text: 'Links to another object' },
+    !robot && item.linked?.asTarget && { mark: LINK_MARK, text: 'Another object links to this' },
+    item.visible === false && { mark: HIDDEN_MARK, text: 'Hidden in the 3D view' },
+    linkedInside && { mark: LINK_MARK, text: 'Something inside is linked' },
+    hiddenInside && { mark: HIDDEN_MARK, text: 'Something inside is hidden' },
+  ].filter(Boolean)
 }
 
 /**
