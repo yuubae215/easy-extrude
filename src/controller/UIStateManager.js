@@ -33,7 +33,7 @@ import { createDeleteSpatialLinkCommand }     from '../command/DeleteSpatialLink
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
 import {
   S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
-  S_MEASURE_PLACING, S_FRAME_PLACEMENT,
+  S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LINK_MODE, S_MOUNT_PICKING,
 } from '../core/editorStates.js'
 import { npanelBodyFor } from '../view/SelectionKinds.js'
 
@@ -327,6 +327,21 @@ export class UIStateManager {
       return
     }
 
+    // Picking a link's target / a mount's frame. Esc was the only named way out,
+    // and the row kept offering Grab / Edit / Delete, which do nothing here (#490).
+    if (ctrl._opState.is(S_LINK_MODE) || ctrl._opState.is(S_MOUNT_PICKING)) {
+      const cancel = ctrl._opState.is(S_LINK_MODE)
+        ? () => ctrl._linkHandler.cancel()
+        : () => ctrl._cancelMountPicking()
+      ctrl._uiView.setMobileToolbar([
+        { icon: ICONS.cancel, label: 'Cancel', onClick: cancel, danger: true },
+        { spacer: true },
+        { spacer: true },
+        { spacer: true },
+      ], EXIT_ROW)
+      return
+    }
+
     if (ctrl._opState.is(S_FRAME_PLACEMENT)) {
       ctrl._uiView.setMobileToolbar([
         { icon: ICONS.cancel, label: 'Cancel', onClick: () => ctrl._framePlacementHandler.cancel(), danger: true },
@@ -415,23 +430,7 @@ export class UIStateManager {
       ctrl._uiView.setMobileToolbar([
         {
           icon: ICONS.add, label: 'Add',
-          onClick: () => {
-            const canAddFrame = ctrl._objSelected && !(ctrl._activeObj instanceof MeasureLine) && !(ctrl._activeObj instanceof ImportedMesh)
-            ctrl._uiView.showAddMenu(
-              window.innerWidth / 2, window.innerHeight / 2, {
-                onBox:        () => ctrl._addObject('box'),
-                onSketch:     () => ctrl._addObject('sketch'),
-                onMeasure:    () => ctrl._addObject('measure'),
-                onImportStep: () => ctrl._triggerStepImport(),
-                onFrame:      canAddFrame ? () => ctrl._addObject('frame') : undefined,
-                onRobot:      (modelId) => ctrl._addRobot(modelId),
-                onCamera:     () => ctrl._addObject('camera'),
-                onPlace:      (type) => ctrl._placeToolCtrl.setTool(type),
-                // Parametric assets (ADR-106 D3): shaping a jig / conveyor / cell floor
-                // is modelling, so its entrance is the same one every other object uses.
-                onAsset:      (assetId) => ctrl._ctxCtrl.openAssetViewer(assetId),
-              })
-          },
+          onClick: () => ctrl._openAddMenu(window.innerWidth / 2, window.innerHeight / 2),
         },
         { icon: ICONS.grab,      label: 'Grab',   onClick: () => ctrl._grabHandler.start(),                                        disabled: !gGrab.enabled,   reason: gGrab.reason },
         { icon: ICONS.edit,      label: 'Edit',   onClick: () => ctrl.setMode('edit'),                                             disabled: !gEdit.enabled,   reason: gEdit.reason },

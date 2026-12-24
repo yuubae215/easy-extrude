@@ -22,6 +22,7 @@ import { CoordinateFrame }                      from '../../domain/CoordinateFra
 import { findOriginFrame }                      from '../../domain/originFrame.js'
 import { S_FRAME_PLACEMENT }                    from '../../core/editorStates.js'
 import { createCreateCoordinateFrameCommand }   from '../../command/CreateCoordinateFrameCommand.js'
+import { inputWords } from '../../view/InputWords.js'
 
 // ── Module-level ghost geometry helpers (ADR-034 §6, §7) ──────────────────────
 
@@ -135,13 +136,11 @@ export class FramePlacementHandler {
     this._frameCursorGhost.visible = false
 
     const mobile = isNarrowViewport()
-    if (mobile) {
-      ctrl._uiView.setStatus('Tap to place frame')
-      ctrl._updateMobileToolbar()
-    } else {
-      ctrl._uiView.setStatus('Click to place frame — Esc to cancel')
-      ctrl._uiView.setCursor('crosshair')
-    }
+    ctrl._uiView.setStatus(inputWords('PLACE_FRAME'))
+    // The exit row is drawn wherever it is needed (`toolbarPresence`), so it is
+    // declared on every device — a wide tablet had no Cancel here.
+    ctrl._updateMobileToolbar()
+    if (!mobile) ctrl._uiView.setCursor('crosshair')
   }
 
   /**

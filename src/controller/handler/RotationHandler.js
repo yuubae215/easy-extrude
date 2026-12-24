@@ -15,6 +15,8 @@ import { RoleService }     from '../../service/RoleService.js'
 import { createFrameRotateCommand }  from '../../command/FrameRotateCommand.js'
 import { createSolidRotateCommand }  from '../../command/SolidRotateCommand.js'
 import { S_ROTATE_ACTIVE } from '../../core/editorStates.js'
+import { inputWords } from '../../view/InputWords.js'
+import { COLOR } from '../../theme/tokens.js'
 
 export class RotationHandler {
   /**
@@ -447,7 +449,7 @@ export class RotationHandler {
         parts.push({ text: 'Scroll to change', color: '#444' })
       }
     }
-    parts.push({ text: 'Enter confirm  Esc cancel', color: '#444' })
+    parts.push({ text: inputWords('CONFIRM_CANCEL'), color: COLOR.textSecondary })
     ctrl._uiView.setStatusRich(parts)
   }
 

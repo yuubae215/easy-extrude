@@ -26,6 +26,7 @@ import { NumField, SortChip, PICKER } from './GraspFields.jsx'
 import { COLOR } from '../../theme/tokens.js'
 import { TERM } from '../../view/Glossary.js'
 import { TermHint } from '../Chrome/TermHint.jsx'
+import { inputWords } from '../../view/InputWords.js'
 
 // A data bar's fill glides to its new fraction — `barMotion` (ChromeMath, the
 // one source since ADR-166 M4d4). Presentation only; the fraction still comes
@@ -148,7 +149,7 @@ function targetDeclarationGaps(targets) {
 
 function robotDeclarationGaps(robots) {
   const list = robots?.list ?? []
-  if (list.length === 0) return ['no robot in the scene — add one with Shift+A → Robot']
+  if (list.length === 0) return [`no robot in the scene — add one with ${inputWords('ADD_ROBOT')}`]
   const selected = list.length === 1 ? list[0] : list.find(r => r.id === robots?.selectedId)
   if (!selected) return [`${list.length} robots in the scene — pick which one to solve for`]
   return []
@@ -635,7 +636,7 @@ function CameraPicker({ cameras, onSelect }) {
       value={cameras?.selectedId ?? ''}
       options={list.map(c => ({ value: c.id, label: c.label }))}
       onSelect={onSelect}
-      none={<>none in scene — visibility is not asked (add one with <code style={PICKER.hint}>Shift+A → Camera</code>)</>}
+      none={<>none in scene — visibility is not asked (add one with <code style={PICKER.hint}>{inputWords('ADD_CAMERA')}</code>)</>}
       single={<>{list[0]?.label}</>}
     />
   )
@@ -669,7 +670,7 @@ function RobotPicker({ robots, onSelect }) {
       value={robots?.selectedId ?? ''}
       options={list.map(r => ({ value: r.id, label: r.label }))}
       onSelect={onSelect}
-      none={<>none in scene — add one with <code style={PICKER.hint}>Shift+A → Robot</code></>}
+      none={<>none in scene — add one with <code style={PICKER.hint}>{inputWords('ADD_ROBOT')}</code></>}
       single={<>
         {list[0]?.label}
         {list[0]?.hasTcp === false && (
@@ -1341,7 +1342,7 @@ function PoseFooter({ pose }) {
   if (renderableEndEffectorFrame(pose)) {
     return (
       <div style={{ marginTop: '5px', fontSize: '10px', color: '#7a9' }}>
-        3D ghost: hover to preview · click to place
+        3D ghost: {inputWords('GHOST_PICK')}
       </div>
     )
   }
