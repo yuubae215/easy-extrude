@@ -22,6 +22,7 @@
  * The judging is the app's own (`validateContext` / `judgeArmPredicate`) — nothing is
  * decided here.
  */
+import { layoutForChecks } from '../../src/context/LayoutReferences.js'
 import { readFileSync } from 'node:fs'
 import { validateContext } from '../../src/context/ContextValidator.js'
 import { ARM_PREDICATE_KINDS, armFromUrdf, isNamedArmPredicate, judgeArmPredicate } from '../../src/context/ArmPreconditions.js'
@@ -85,6 +86,8 @@ function readInput(path) {
   }
   if (source?.specification) {
     const { doc } = migrateDocRelations(source, LAYOUT_DSL_VERSION)
+    // Judged and moved where the document's own values put things (ADR-201 D3).
+    if (doc.specification.layout) doc.specification.layout = layoutForChecks(doc)
     return { doc, layout: doc.specification.layout ?? { entities: [] } }
   }
   if (Array.isArray(source?.entities)) {

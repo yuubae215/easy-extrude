@@ -9,6 +9,7 @@ import { jobFunctionOf } from '../../context/ActorStance.js'
 import { COLOR } from '../../theme/tokens.js'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
+import { DOC_INTAKE_TAB } from '../../view/DocIntake.js'
 import { openingRange, openingWords, OPENING_FIT, againstInView, againstMissingWords } from '../../view/OpeningMath.js'
 
 /**
@@ -83,6 +84,23 @@ export function FormPanel() {
         {/* fewer open questions = progress → goodWhenPositive: false */}
         <DeltaChip value={delta} goodWhenPositive={false} label="open" />
       </div>
+      {/* With nobody named, "who" questions have nothing to choose from. The form
+          that adds people is one press away, not opened over the 3D (ADR-201 D6). */}
+      {(actors ?? []).length === 0 && (
+        <div data-add-people style={{ paddingBottom: '8px', fontSize: '10px', color: COLOR.textPrimary, lineHeight: 1.5 }}>
+          Nobody is named in this file yet, so a question about who has no answer to choose.
+          <button
+            type="button"
+            onClick={() => callbacks.onOpenDocIntake?.(DOC_INTAKE_TAB.WIZARD)}
+            style={{
+              display: 'block', marginTop: '4px', padding: '5px 9px', borderRadius: '4px', cursor: 'pointer',
+              background: 'transparent', border: `1px solid ${COLOR.infoTone}`, color: COLOR.textPrimary, fontSize: '11px', fontFamily: 'inherit',
+            }}
+          >
+            Add people and requirements
+          </button>
+        </div>
+      )}
       {settled.length > 0 && (
         <LandingFlash tick={tick} style={{ borderRadius: '4px', marginBottom: '6px' }}>
           <div style={{ fontSize: '9px', color: '#22C55E', padding: '3px 5px' }}>

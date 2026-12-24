@@ -221,10 +221,12 @@
           "type": "string"
         },
         "$decision": {
-          "type": "string"
+          "type": "string",
+          "description": "A decision's ref = its whole nominal; `<ref>.<axis>` = one axis of a decided position; `<ref>.<variable>` = one variable of a joint decision (nominals). ADR-201 D4."
         },
         "$expr": {
-          "type": "string"
+          "type": "string",
+          "description": "Arithmetic (+ - * / parens) over `<fact>.attrs.<attr>.value` paths and `$decision` paths. ADR-201 D4."
         }
       }
     },

@@ -834,7 +834,7 @@ UI における §1.1 違反でもある (「場はどこにあるか」が 2 �
 | Accept | acceptance checks; blocked rows show the `blockedBy` chain in red |
 | Conflict | live R6 output (ADR-049): per shared variable, the gap in words (`200 mm apart (600–800 mm)`, per axis for a region — `RangeWords.gapWords`, ADR-191), the conflicting requirements, and `resolved`/`conflict` badge. Unresolved-count badge on the tab. Populated live during region authoring. |
 | Matrix | (ADR-049 Phase 4) actor × variable grid. Cell mark/colour by state: ✕赤=未解決衝突 / ◐琥珀=承認待ち(Decision 提案済) / ✓緑=確定済 / ●緑=主張あり / 空=関与なし、↔=多変数結合。**列ヘッダクリック → ペルソナ射影**(`personaFilter`: 選択 actor 以外を減光)。下部に変数ごとの衝突サマリ(gap・between・resolvedBy + `conflict`/`proposed`/`resolved` バッジ)。バッジ=未承認衝突変数数。 |
-| Cluster | (ADR-049 Phase 4) 交渉クラスター解消順序(DSM partitioning)。番号付き縦リストで single/n-ary バッジ・変数・関与 actor・`← after`(dependsOn)。各 step の解消行は **承認ボタン**(single=「確定」、n-ary=「合同確定」)/ 承認済は `resolved · d_ref ✓`。n-ary 合同確定は上流の単一衝突がすべて承認済みのときのみ有効(無効時「← 先に X を確定」)。全承認で上部に完了バナー。バッジ=未承認 step 数。 |
+| Cluster | (ADR-049 Phase 4) 交渉クラスター解消順序(DSM partitioning)。番号付き縦リストで single/n-ary バッジ・変数・関与 actor・`← after`(dependsOn)。各 step の解消行は **承認ボタン**(single=「確定」、n-ary=「合同確定」)/ 承認済は `resolved · d_ref ✓`。n-ary 合同確定は上流の単一衝突がすべて承認済みのときのみ有効(無効時「← 先に X を確定」)。全承認で上部に完了バナー。バッジ=未承認 step 数。 決定案のある段は、その値が 3D で置いている物 (押すと選ばれる) とその物の検査の答えを言い、無ければ `Nothing in the 3D view uses this value.` (ADR-201 D5) |
 
 Row click → `onDemoItemSelect` → trace resolution → real selection highlight
 (`_switchActiveObject`), link flash + toast for constraint-only targets, or a
@@ -1261,10 +1261,10 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 | 状態 (`context.checksSummary.kind`) | 表示 | 次の一手 |
 |---|---|---|
-| `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | ボタン `New project from a requirements template` (テンプレートの一覧を開く。選ぶとシーンが置き換わるので、名前が「新しく始める」と言う — #499) |
-| `none-declared` | `◌ No checks yet` — 本文で、ワークを選んで Properties → Checks から「見えるか・届くか・掴めるか」を足せると言い、残りはファイルに書くと言う (ADR-197 D7) | ボタン `Save the requirements file` (ファイルを保存する) |
+| `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | 画面に物が在れば 1 つ目に `Write requirements for this scene` (今の物を残して文書を始める — ADR-201 D1)。続けて `New project from a requirements template` (テンプレートの一覧を開く。選ぶとシーンが置き換わるので、名前が「新しく始める」と言う — #499) |
+| `none-declared` | `◌ No checks yet` — 本文で、ワークを選んで Properties → Checks から「見えるか・届くか・掴めるか」を足せると言い、残りはファイルに書くと言う (ADR-197 D7) | ボタン `Add a check` — 箱を選んでいればその Properties → Checks へ。いなければこの欄の下に箱の一覧を出して尋ねる (ADR-201 D2) |
 | `all-pass` | `✓ All pass · n checks` | **無し** (出口を持たない唯一の種) |
-| `failing` | `! Not clear · n failed · n blocked · n/n pass` | ボタン `Open the requirements panel` (場を開く) |
+| `failing` | `! Not clear · n failed · n blocked · n/n pass` | ボタン `Show what did not pass` (この欄の下に開く — ADR-194 D4) |
 
 `✓` を名乗れるのは `all-pass` だけである。検査 0 件で「全部パス」と出すのは嘘であり、
 何も出さないのは原則 #15 (Fixed Slots) 違反 — スロットは常に在り、変わるのは中の文である。

@@ -67,7 +67,9 @@ describe('buildWhyTree — structure', () => {
     const { roots } = buildWhyTree(cell)
     assert.ok(roots.includes('requirement:r_cam_resolution'))
     assert.ok(roots.includes('requirement:r_wrist_singularity'))
-    assert.ok(roots.every(id => id.startsWith('requirement:')))
+    // The only other roots are the checks: nothing in this file sits above them.
+    assert.ok(roots.every(id => id.startsWith('requirement:') || id.startsWith('acceptance:')))
+    assert.ok(!roots.some(id => id.startsWith('intent:')))
   })
 })
 
@@ -162,7 +164,7 @@ describe('entityRefsConstrainedByVariable — φ⁻¹ の逆向き (ADR-107 D5)'
   it('returns the entities a variable constrains (the chain a variable selection dims)', () => {
     // `robot_zone` は trace で `r_eoat_clearance` に繋がり、その要求が
     // `v_robot_base_x` を制約している。選択の連鎖はこの到達関係そのもの。
-    assert.deepEqual(entityRefsConstrainedByVariable(cell, 'v_robot_base_x'), ['robot_zone'])
+    assert.deepEqual(entityRefsConstrainedByVariable(cell, 'v_robot_base_x'), ['imaging_camera', 'robot_base', 'robot_pedestal', 'robot_zone', 'tcp'])
   })
 
   it('is the inverse of the `variables` recoverProvenance surfaces (one relation, two directions)', () => {

@@ -73,7 +73,7 @@ import {
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
 import { sensingCheckFor } from '../context/SensingCheckOffers.js'
-import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast } from '../domain/sceneAdoption.js'
+import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
 import { Solid }            from '../domain/Solid.js'
@@ -123,6 +123,7 @@ import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { FLOOR_SIZE, FLOOR_STANCE, floorStance } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
+import { PROPERTIES_GROUP } from '../view/PropertiesGroups.js'
 import { isNarrowViewport } from '../view/Viewport.js'
 import { standingsOf } from '../view/VariableStanding.js'
 import { DOC_INTAKE_TAB, DOC_INTAKE_FOCUS } from '../view/DocIntake.js'
@@ -309,6 +310,8 @@ export class ContextController {
     // ── ADR-197 S1b: checks offered from the selected part ────────────────────
     registerCallback('onSetRouteTraffic',        (id, field, value) => this.setRouteTraffic(id, field, value))
     registerCallback('onTakeInScreenBodies',     () => this.takeInScreenBodies())
+    registerCallback('onStartFromScene',         () => this.startFromScene())
+    registerCallback('onAddCheck',               (partId) => this.askForCheck(partId))
     registerCallback('onAddSensingCheck',        (kind, deviceId, partId) => this.addSensingCheck(kind, deviceId, partId))
     registerCallback('onSetCheckValue',          (ref, key, value) => this.setCheckValue(ref, key, value))
     registerCallback('onRemoveCheck',            (ref)        => this.removeCheck(ref))
@@ -864,8 +867,9 @@ export class ContextController {
    * @param {(doc: object) => object} write
    * @param {string} label
    * @param {string} failMsg
+   * @param {string} [done]  what to say when it worked, instead of naming each thing
    */
-  _adoptAndWrite(sceneJson, plan, write, label, failMsg) {
+  _adoptAndWrite(sceneJson, plan, write, label, failMsg, done = undefined) {
     const beforeDoc = this._ctxService.getDoc()
     const ui = this._ctrl._uiView
     if (!plan.ok) {
@@ -882,7 +886,7 @@ export class ContextController {
       .then(() => {
         ctrl._commandStack.push(cmd)   // post-hoc record (CODE_CONTRACTS push vs execute)
         ctrl._refreshUndoRedoState()
-        ui.showToast(adoptionToast(plan, beforeDoc != null), { type: 'info' })
+        ui.showToast(done ?? adoptionToast(plan, beforeDoc != null), { type: 'info' })
       })
       .catch(err => {
         ui.showToast(`${failMsg}: ${toastReason(err)}`, { type: 'error' })
@@ -949,6 +953,49 @@ export class ContextController {
     if (!sceneJson || ids.length === 0) return
     const plan = this._planWith(sceneJson, [], ids) ?? planAdoptionOf(sceneJson, ids, this._documentReading())
     return this._adoptAndWrite(sceneJson, plan, doc => doc, 'Add to the requirements', 'Could not add them')
+  }
+
+  /**
+   * Start a requirements document from everything on the screen, keeping it — one
+   * undo (ADR-201 D1). What a layout cannot say stays on the screen and is named.
+   */
+  startFromScene() {
+    if (this._ctxService.loaded) return
+    const ids = this._ctxService.idsOnlyOnScreen()
+    const sceneJson = this._ctrl._service?.snapshotJson?.()
+    if (!sceneJson || ids.length === 0) return
+    const plan = this._planWith(sceneJson, [], ids)
+    if (plan === null) {
+      this._ctrl._uiView.showToast('Nothing on the screen can be written in a requirements file yet — place a box first.', { type: 'warn' })
+      return
+    }
+    return this._adoptAndWrite(sceneJson, plan, doc => doc, 'Write requirements for the scene', 'Could not start the requirements',
+      plan.ok ? sceneStartToast(plan, sceneJson) : undefined)
+  }
+
+  /**
+   * "Add a check" → the place it is added: the part's Checks in Properties
+   * (ADR-201 D2). A check needs a part, so with none selected it asks which.
+   * @param {string} [partId]  scene id of a Solid; omitted = the selected one
+   */
+  askForCheck(partId) {
+    const ctrl = this._ctrl
+    const ui = useUIStore.getState()
+    const active = ctrl._activeObj
+    const id = partId ?? (active instanceof Solid ? active.id : null)
+    if (id !== null) {
+      if (active?.id !== id) ui.callbacks.outlinerOnSelect?.(id)
+      if (!useUIStore.getState().nPanelVisible) ctrl._toggleNPanel()
+      ui.actions.revealPropertiesGroup(PROPERTIES_GROUP.CHECKS)
+      return
+    }
+    if (![...ctrl._scene.objects.values()].some(o => o instanceof Solid)) {
+      ctrl._uiView.showToast('A check is about a box — place one first.', { type: 'info' })
+      return
+    }
+    // The question is drawn on the 3D view; on a phone the open drawer covers it.
+    if (isNarrowViewport() && ui.nPanelVisible) ctrl._toggleNPanel()
+    ui.actions.contextAskCheckPart()
   }
 
   /**
@@ -1862,7 +1909,10 @@ export class ContextController {
     // canonical entry for a doc with nothing in it), different address. Opening
     // the floor over an empty document without saying so would be a room with
     // nothing to agree on (原則 #11).
-    if ((doc?.actors?.length ?? 0) === 0) ui.setDocIntake(DOC_INTAKE_TAB.WIZARD)
+    // Only a document with nothing in it: one started from the scene holds things,
+    // and the form would cover them. Questions offers the form there (ADR-201 D6).
+    const isBlank = (doc?.actors?.length ?? 0) === 0 && (doc?.specification?.layout?.entities?.length ?? 0) === 0
+    if (isBlank) ui.setDocIntake(DOC_INTAKE_TAB.WIZARD)
     this._mode = FLOOR_MODE.NEGOTIATE
     this._provenanceSceneId = null
     this._showFloor()

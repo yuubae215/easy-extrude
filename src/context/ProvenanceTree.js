@@ -30,6 +30,7 @@
  * @module context/ProvenanceTree
  */
 
+import { decisionRefsOf } from './LayoutReferences.js'
 import { CONFLICT_REF_PREFIX, CLUSTER_REF_PREFIX } from './ContextDslSchema.js'
 
 /** The three 5W1H layers, in Why→What order (ADR-052 §2.1). */
@@ -222,6 +223,8 @@ class ProvenanceGraph {
     register(ctx?.given,        'fact')
     register(ctx?.variables,    'variable')
 
+    this._decisionRefs = new Set((ctx?.decisions ?? []).map(d => d.ref))
+
     this._build(ctx)
   }
 
@@ -397,9 +400,11 @@ class ProvenanceGraph {
         const factRef = String(node.$fact).split('.')[0]
         this._edge(entityId, this._refNodeId(factRef), 'marker:fact')
       } else if (keys[0] === '$decision') {
-        this._edge(entityId, this._refNodeId(node.$decision), 'marker:decision')
+        this._edge(entityId, this._refNodeId(String(node.$decision).split('.')[0]), 'marker:decision')
+      } else {
+        // An `$expr` that reads a decision (ADR-201 D4); its facts stay unread here.
+        for (const ref of decisionRefsOf(node, this._decisionRefs)) this._edge(entityId, this._refNodeId(ref), 'marker:decision')
       }
-      // $expr references are arithmetic over fact paths; left unparsed (scaffold).
       return
     }
     for (const value of Object.values(node)) this._collectMarkers(value, entityId)
