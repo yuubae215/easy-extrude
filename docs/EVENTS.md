@@ -536,7 +536,7 @@ prop-driven Matrix·Cluster components. Reads the **`context`** uiStore slice
 | Callback | Fired by | Action |
 |----------|----------|--------|
 | `onContextNegotiate` | Header **Context ▾ → Negotiate** / ⋯ menu | `enterNegotiation()` — operate on the **loaded** doc; project matrix + resolution order into the `context` slice (`mode:'negotiate'`). If no doc is loaded, show a guiding **warn** toast — it never bootstraps an example or replaces the scene |
-| `onApproveContextDecision(ref)` | Cluster tab approve button (Settle / Settle jointly) | `approveDecision(ref)` — `createApproveDecisionCommand` → `cmd.execute()` + `_commandStack.push()` (undoable, ADR-050 §3.5) + nominal toast |
+| `onApproveContextDecision(ref)` | Cluster tab approve button (Approve / Approve jointly) | `approveDecision(ref)` — `createApproveDecisionCommand` → `cmd.execute()` + `_commandStack.push()` (undoable, ADR-050 §3.5) + nominal toast |
 | `onContextAuthor` | Header **Context ▾ → Author** / ⋯ menu | **(Phase 3)** `enterAuthoring()` — operate on the **loaded** doc when it has a single-variable region requirement; hide derived meshes, spawn one `RegionAuthoringWidget` per region requirement (`mode:'author'`). Otherwise a guiding toast (load the "Robot Cell — Regions" template) — no scene replacement |
 | `onContextRegionGhost` | Header **Context ▾ → Region Ghosts** / ⋯ menu | **(Phase 3)** `enterRegionGhost()` — same loaded-doc rule, overlay actor-coloured `RegionGhostView`s + the conflict matrix whose persona filter dims the ghosts (`mode:'ghost'`). Otherwise a guiding toast — no scene replacement |
 | `onContextExit` | ContextLayer ✕ | `exit()` — dispose authoring widgets / region ghosts, restore derived meshes + Link Network, `contextEnd()` |

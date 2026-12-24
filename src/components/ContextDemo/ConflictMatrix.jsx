@@ -95,8 +95,8 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
           <span key={k} style={{ color: standingWords(k).tone }}>{standingWords(k).mark} {standingWords(k).word} / </span>
         ))}
         <span style={{ color: '#22C55E' }}> ● claimed</span> / ↔ = multi-variable coupling.
-        Click a column header for the persona projection.
-        <DeltaChip value={openDelta} goodWhenPositive={false} label="unsettled" />
+        Click a column header to see one role's side only.
+        <DeltaChip value={openDelta} goodWhenPositive={false} label="open" />
       </div>
 
       <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '10px' }}>
@@ -110,7 +110,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
                 <th
                   key={a}
                   onClick={() => toggle(a)}
-                  title={`${a} — click for the persona projection`}
+                  title={`${a} — click to see only this role's side`}
                   style={{
                     cursor: 'pointer', padding: '3px 2px', textAlign: 'center',
                     color: sel ? '#5a9bf5' : (dim ? '#555' : '#c8c8c8'),

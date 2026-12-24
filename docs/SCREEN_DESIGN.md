@@ -893,12 +893,19 @@ CommandStack — Ctrl+Z reverts the approval and the Matrix cell flips ✓→◐
 doc name + a live "N unresolved conflicts" line; ✕ closes the overlay (`onContextExit`). Distinct from
 [K]: [K] is a tutorial story (transient approvals), [M] mutates the canonical document.
 
+Once every step is approved, the panel's top line adds one next step (#483): the open questions, the checks
+that do not pass, or saving the requirements file.
+
 **Raising a conflict for a decision** (#483): each open conflict's card under the Matrix carries
 `Who raises it` + `Raise for a decision` (`RaiseConflict.jsx`, negotiate mode only). Once raised, the
 control becomes `awaiting decision — open Floor ▸`; after the item is closed it reads `Raise again for a
 decision`. The empty Floor tab leads there (`Raise a conflict from the Matrix tab ▸`) and lands on the
-button. The Floor badge counts only items awaiting decision, the same number as the header's ⚑. A decided
-row whose conflict is still open says so, because deciding does not change the conflict's own standing.
+button. The Floor badge counts only items awaiting decision, the same number as the header's ⚑. 
+**Deciding a raised conflict** (ADR-199): the Floor row shows the proposed value and its reason, or a value
+field (one per axis for a region) and a reason field when no decision is proposed yet, then the requirements
+the value falls outside of, then `Decide`. While `Decide` is disabled the row says why; with no declared owner
+it also offers `Declare owners on the Questions tab ▸`. After it, the row keeps the value and the reason, and
+every panel reads the conflict as resolved. On a phone the fields are 16px and `Decide` is 44px tall.
 
 The **Why** tab (`WhyBreadcrumb`, ADR-052 Phase 2) is the φ⁻¹ provenance readout. Selecting a
 derived entity in 3D (e.g. a 設置許容ゾーン) climbs the canonical document's derived→source edges

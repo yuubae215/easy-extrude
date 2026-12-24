@@ -1,12 +1,8 @@
 import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /** Raising a conflict by touch, on a phone's width (#483). Desktop half: `raise-conflict.spec.js`. */
 test.use({ ...devices['Pixel 5'] })
-
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 test('from the empty Floor tab to a raised conflict by tapping', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })

@@ -24,6 +24,7 @@
  *
  * @module view/RegionGhostView
  */
+import { gapWords } from './RangeWords.js'
 import * as THREE from 'three'
 import { PERSONA_PALETTE } from '../theme/semantic.js'
 import { gapBandRects, GAP_COLOR, RESOLVE_COLOR } from './RegionGhostMath.js'
@@ -148,7 +149,7 @@ export class RegionGhostView {
       this._group.add(mesh)
       this._disposables.push({ geometry: mesh.geometry, material: mat })
       const nom = this._fmtNominal(ghost.nominal)
-      const lbl = this._makeLabel(`Agreed region (intersection)${nom ? ` · nominal ${nom}` : ''}`, '#ffffff')
+      const lbl = this._makeLabel(`Agreed region ${nom ? ` · decided value ${nom}` : ''}`, '#ffffff')
       this._labels.push({ el: lbl, anchor: new THREE.Vector3(cx, cy, Z_OVERLAY) })
       return
     }
@@ -180,9 +181,9 @@ export class RegionGhostView {
       this._disposables.push({ geometry: mesh.geometry, material: mat })
       const lbl = settled
         ? this._makeLabel(
-            `✓ Gap settled by ${ghost.resolvedBy ?? 'decision'} · ${axis} gap [${Math.round(lo)}, ${Math.round(hi)})`, bandCss)
+            `✓ Resolved by ${ghost.resolvedBy ?? 'a decision'} · ${gapWords({ [axis]: [lo, hi] })}`, bandCss)
         : this._makeLabel(
-            `✕ No intersection = conflict · ${axis} gap [${Math.round(lo)}, ${Math.round(hi)})`, '#ff8080')
+            `✕ In conflict · ${gapWords({ [axis]: [lo, hi] })}`, '#ff8080')
       this._labels.push({ el: lbl, anchor: new THREE.Vector3(cx, cy, Z_OVERLAY) })
     }
   }

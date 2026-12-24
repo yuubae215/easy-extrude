@@ -25,7 +25,7 @@ import { validateContext } from './ContextValidator.js'
 import {
   projectResolutionOrder, projectConflictMatrix, approvedDecisionRefs, isSettled, settlementCensus, RESOLUTION,
 } from './PersonaProjection.js'
-import { settlementLine } from '../view/SettlementLine.js'
+import { settlementLine, nextStepAfterApproval } from '../view/SettlementLine.js'
 import { pickCelebration } from '../view/CelebrationMath.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -99,13 +99,24 @@ test('the top line adds the variable count in the Document tab\'s words, only wh
   assert.deepEqual(settlementLine(all, 0), { settled: true, text: '✓ All 2 resolution steps approved' })
 })
 
+test('after the last approval the panel names one next step, and none before it (#483)', () => {
+  const done = { total: 2, open: 0 }
+  const failing = { kind: 'failing', failed: 1, blocked: 1 }
+  assert.equal(nextStepAfterApproval({ total: 2, open: 1 }, { questions: 1, checks: failing }), null)
+  assert.equal(nextStepAfterApproval({ total: 0, open: 0 }, { questions: 1, checks: failing }), null)
+  assert.equal(nextStepAfterApproval(done, { questions: 1, checks: failing }).callback, 'onOpenRequirementsTab')
+  assert.deepEqual(nextStepAfterApproval(done, { questions: 0, checks: failing }),
+    { text: 'Next: see the 2 checks that do not pass', callback: 'onShowFailingChecks', args: [] })
+  assert.equal(nextStepAfterApproval(done, { questions: 0, checks: { kind: 'all-pass' } }).callback, 'onExportCtxJson')
+})
+
 // ── Census: 0 and N (原則 #31) ────────────────────────────────────────────────
 
 test('census: 0 steps is the declared "nothing to settle" state, not a silent all-done', () => {
   for (const empty of [[], null, undefined]) {
     const c = settlementCensus(empty)
     assert.deepEqual([c.total, c.open, c.openRefs.length], [0, 0, 0])
-    assert.deepEqual(settlementLine(c), { settled: true, text: '✓ No conflicts or negotiation clusters' })
+    assert.deepEqual(settlementLine(c), { settled: true, text: '✓ No conflicts to resolve' })
   }
   // N = 1 has its own sentence too (no "All 1").
   const single = settlementCensus([{ ref: 'x', resolution: RESOLUTION.RESOLVED }])

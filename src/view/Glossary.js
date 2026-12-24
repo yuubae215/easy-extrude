@@ -120,7 +120,7 @@ export const GLOSSARY = Object.freeze({
   [TERM.DECIDE]: {
     internal: 'settle (agenda)',
     label:    'Decide',
-    explain:  'Record a decision on this item. Needs approval from everyone involved.',
+    explain:  'Decide the value of this conflict. Needs approval from everyone involved. The conflict is then resolved, and the value and reason are saved.',
     retired:  [/\bSettle:/, /\bto settle what is open\b/i],
   },
   [TERM.DECISION_RECORD]: {
@@ -151,7 +151,7 @@ export const GLOSSARY = Object.freeze({
     internal: 'conflict (R6)',
     label:    'conflicts',
     explain:  'Requirements that cannot all be met at once. Recomputed every time the requirements change \u2014 ignoring one does not make it go away.',
-    retired:  [],
+    retired:  [/\bDSM\b/, /\binto a DAG\b/, /\bnegotiation clusters?\b/i, /\bpersona projection\b/i, /\bSettle(?: jointly)?\b/],
   },
   [TERM.AGREED_CRITERIA]: {
     internal: 'criteria line (ADR-165)',

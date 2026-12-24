@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { rangeWords, gapWords, negotiabilityWord, NEGOTIABILITY_TERM, unitOfVariable } from './RangeWords.js'
+import { rangeWords, gapWords, negotiabilityWord, NEGOTIABILITY_TERM, unitOfVariable, decisionWords } from './RangeWords.js'
 import { VALID_NEGOTIABILITY } from '../context/ContextDslSchema.js'
 
 test('rangeWords: 半開区間を言葉と単位で (#496)', () => {
@@ -53,4 +53,12 @@ test('src/components/** は半開区間を [lo, hi) の記法で画面に出さ�
     .map((line, i) => HALF_OPEN.test(line) ? `${relative(root, p)}:${i + 1}: ${line.trim()}` : null)
     .filter(Boolean))
   assert.deepEqual(hits, [])
+})
+
+test('a Decision reads as variable = value with its unit, for one variable, a region and a joint one (#483)', () => {
+  const vars = [{ ref: 'v_standoff', unit: 'mm' }, { ref: 'v_ratio' }]
+  assert.equal(decisionWords({ resolves: 'conflict_v_standoff', nominal: 400 }, vars), 'v_standoff = 400 mm')
+  assert.equal(decisionWords({ resolves: 'conflict_v_foot', nominal: { x: 1250, y: 0 } }, vars), 'v_foot = x 1250 · y 0 mm')
+  assert.equal(decisionWords({ resolves: ['v_standoff', 'v_ratio'], nominals: { v_standoff: 400, v_ratio: 2 } }, vars), 'v_standoff = 400 mm, v_ratio = 2')
+  assert.equal(decisionWords({ resolves: 'prop_1' }, vars), '')
 })
