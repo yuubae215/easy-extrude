@@ -14,7 +14,8 @@ import { TOOLBAR } from '../../view/ToolbarPresence.js'
  *
  * Layout: position:fixed, sits directly on the InfoBar (EdgeOccupancy owns the
  * offset — 原則 #26), height 60px.
- * Spacer items keep the 5-slot count stable (ADR-024 / PHILOSOPHY #15).
+ * Every row has six equal slots (`view/ToolbarRow.js` — ADR-204 / PHILOSOPHY #15);
+ * an empty one is drawn as a faint place, so the row looks the same width too.
  */
 export function MobileToolbar() {
   const toolbar = useUIStore(s => s.toolbar)
@@ -41,8 +42,8 @@ export function MobileToolbar() {
       display:             'flex',
       alignItems:          'center',
       justifyContent:      'center',
-      gap:                 '4px',
-      padding:             '0 8px',
+      gap:                 '3px',
+      padding:             '0 4px',
       zIndex:              '95',
       pointerEvents:       'auto',
       boxSizing:           'border-box',
@@ -51,7 +52,9 @@ export function MobileToolbar() {
         if (btn.spacer) {
           return (
             <div key={i} style={{
-              flex: '1 0 0', minHeight: '48px', visibility: 'hidden',
+              flex: '1 1 0', minWidth: 0, minHeight: '50px', boxSizing: 'border-box', borderRadius: '10px',
+              padding: '6px 1px', border: '1px solid transparent',   // a button's own, so the slots stay equal
+              background: 'rgba(255,255,255,0.02)', pointerEvents: 'none',
             }} />
           )
         }
@@ -63,6 +66,7 @@ export function MobileToolbar() {
             onClick={btn.onClick}
             active={btn.active}
             danger={btn.danger}
+            primary={btn.primary}
             disabled={btn.disabled}
             indicator={btn.indicator}
             reason={btn.reason ?? null}

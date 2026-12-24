@@ -1,0 +1,172 @@
+GOALS adr204_the_phone_row_has_six_places
+
+goal ThePhoneRowDoesNotMoveAndItsPicturesSayOneThing
+uuid dbb0ab86-e7b0-4fa5-8e71-343642c2244e
+summary "ADR-204 は p_reach を上げる: スマホの下の列で、同じ場所に同じ役のボタンが在り、形で意味が分かる"
+state Approved
+labels schema-adr, adr-204, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-204-the-phone-row-has-six-places.md"
+
+    context NowTheRowHasFourFiveOrSixSlots
+    uuid a95f1621-e74f-4098-a516-9d35682886ae
+    summary "現状: 枠が 4・5・6 と変わり、Confirm の左端が 3 通り、2 つの絵が 2 つの意味を持つ (2026-12-24、main dfe0092、375px)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid daaf0226-3fed-4785-8ff8-be4e0f550b82
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid b2ce44bb-9dec-4b78-b497-2756605d4e38
+        summary "結論まで安く速く着く: 列は 1 か所で組まれていて、役から枠を作る関数を 1 つ足すだけ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid d7ac93f1-6c35-4f9d-80d2-3dc28b0dd585
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid a7b3a8f7-f1a2-4d48-a4ce-57e7f523f9dc
+                summary "1 段で、320px でも 6 枠に語が収まると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid c8b887b9-8abf-41c0-beeb-df63c08494be
+                    summary "工数: 見積 1 commit / 実績 2026-12-24 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid ea1ba5c4-91e2-4c71-9a3b-1ef11b2e2370
+                    summary "単体テストと画面操作テストが問う"
+                    artifacts
+                    - "src/view/ToolbarRow.test.js"
+                    - "e2e/toolbar-labels-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 611166d4-7897-47c4-867d-07e62acb01c0
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 84ebd6fb-1ddc-434e-9ab6-e21421550d7e
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 60f6ea7e-3043-4a17-99c1-f26f86ee748e
+                summary "どの状態でも 6 枠で、場所は役で決まる"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid d21b3ceb-4244-4cc5-91e7-525b948cf315
+                    summary "一般形: 位置の一貫性 — 同じ役は同じ場所。崩れ: 待機の 1 枠が 69px から 59px に狭くなる"
+
+                    justification D1Rejected
+                    uuid 2f0a1126-bb9f-465d-a3c6-fe3dc941949c
+                    summary "却下: 5 枠にして Snap を別の帯へ — 下端の占有物が増える。4 枠 — Edit と Delete が隠れる"
+
+                    solution D1Evidence
+                    uuid 6ca5e3d8-9588-463e-be11-2e22acf333ab
+                    summary "21 の状態で枠の数と役の場所を問う"
+                    artifacts
+                    - "src/view/ToolbarRow.test.js"
+                    - "e2e/toolbar-labels-phone.spec.js"
+
+                goal D2Decision
+                uuid e62d4032-5089-4510-ad2f-e25e7c7b60ec
+                summary "待機の列は選んだ物によらず 1 つで、できないものは理由つきで鍵が掛かる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 3e94fe86-a3a0-4f80-83e1-cfd54a8a1e48
+                    summary "一般形: 無効にして残す — 消すと隣が動く"
+
+                    justification D2Rejected
+                    uuid 4bb01637-30d4-4da8-ae0f-584134b83dcf
+                    summary "却下: 種ごとに専用の列を持つ — 選ぶ物で Grab の場所が変わる"
+
+                    solution D2Evidence
+                    uuid 17f4444c-33ea-42e0-845f-961d38f776ed
+                    summary "種ごとの列と理由を問う"
+                    artifacts
+                    - "src/view/ToolbarRow.test.js"
+                    - "src/view/ChromeGates.test.js"
+
+                goal D3Decision
+                uuid 59808195-c4f6-49e1-b009-cdf29849f1bf
+                summary "絵は 1 つの意味だけを持つ"
+                labels decision-D3
+
+                    context D3Form
+                    uuid dd8c75c2-455f-47f9-a68e-acfd06f64d5c
+                    summary "一般形: 記号と意味の 1 対 1"
+
+                    justification D3Rejected
+                    uuid 20dfdf57-20f7-4a3f-b6f1-3e809c4b53b7
+                    summary "却下: 語だけ直す — 積む絵が Stack と Snap に残る"
+
+                    solution D3Evidence
+                    uuid cbbf44af-20d0-4010-879f-d1fe5d89b2e6
+                    summary "同じ絵に 2 つの語が付かないことを問う"
+                    artifacts
+                    - "src/view/ToolbarRow.test.js"
+
+                goal D4Decision
+                uuid eb193d19-2e2f-4c35-a11f-08266df04c54
+                summary "語は動作を言い、320px でも切れない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid e1c3f0e6-564e-4e8c-8f85-dba7e103f2ea
+                    summary "一般形: 絵と語は別のことを言って補い合う"
+
+                    justification D4Rejected
+                    uuid d08b6560-02f3-473f-b188-860287b34c63
+                    summary "却下: X の下に X — 何が起きるか分からない"
+
+                    solution D4Evidence
+                    uuid e540bf3c-ce63-48f9-b79e-a3cd69f68bcd
+                    summary "語が切れないことを問う"
+                    artifacts
+                    - "e2e/toolbar-labels-phone.spec.js"
+
+                goal D5Decision
+                uuid 956dc209-bd5d-4fb3-82bd-930e122c154a
+                summary "終えるボタンは右端の緑、やめるボタンは左端の赤"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 8edaf47d-fb44-40fb-a3a0-25f50f3cd9eb
+                    summary "一般形: 進むと退くを位置と色の両方で分ける"
+
+                    justification D5Rejected
+                    uuid a4647bd0-0a44-4e8a-9004-1aab5c1aab7a
+                    summary "却下: Done を ✕ のまま左端に置く — 描いた物を捨てるように読める"
+
+                    solution D5Evidence
+                    uuid 3f9e8a16-351b-41b3-a57a-64fbd8b54d9f
+                    summary "役が場所を離れないことを問う"
+                    artifacts
+                    - "src/view/ToolbarRow.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 8b009ff1-9975-4f23-aff8-1b0e52466efb
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 14a87215-dcac-4574-9e42-eb3e96459934
+            summary "残しと崩れごとに論じる"
+
+                goal NarrowerIdleSlotsAreAccepted
+                uuid 5d2041d0-65b7-442b-becd-3f08ef62460f
+                summary "待機の 1 枠が狭くなるのを受け入れる — 高さ 50px で、320px でも幅が約 50px 残る"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenAPressMisses
+                    uuid d8fea205-de35-4167-a9ff-63cdf04de317
+                    summary "崩れを開き直す条件: 実機で、隣のボタンを押してしまったという指摘が 1 件出る"
+
+                    solution NarrowerIdleSlotsAreRecorded
+                    uuid bb57bdef-db03-4cd4-8107-7382b8a92d5d
+                    summary "ADR-204 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-204-the-phone-row-has-six-places.md"

@@ -21,6 +21,7 @@
  * UIStateManager (mobile toolbar descriptors) and Header (undo/redo).
  */
 import { ImportedMesh }    from '../domain/ImportedMesh.js'
+import { Solid }           from '../domain/Solid.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
@@ -40,7 +41,18 @@ const isAnnotated = (o) =>
 export function gateGrab(obj) {
   if (!obj) return locked('Select an object first')
   if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
+  if (obj instanceof SpatialLink) return locked('A link follows the things it joins — move one of them')
+  if (obj instanceof CoordinateFrame) return gateFrameTransform(obj)
   return OPEN
+}
+
+/** Rotate availability (`RotationHandler.start` turns Solids and frames only). */
+export function gateRotate(obj) {
+  if (!obj) return locked('Select an object first')
+  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
+  if (obj instanceof CoordinateFrame) return gateFrameTransform(obj)
+  if (obj instanceof Solid) return OPEN
+  return locked('Rotate works on Solids and frames — select one')
 }
 
 /** Edit-mode availability (Solid / Profile / MeasureLine carry editable geometry). */
@@ -56,7 +68,7 @@ export function gateEdit(obj) {
 export function gateStack(obj) {
   if (!obj) return locked('Select an object first')
   if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
-  if (obj instanceof MeasureLine || isAnnotated(obj) || obj instanceof SpatialLink) {
+  if (obj instanceof MeasureLine || obj instanceof CoordinateFrame || isAnnotated(obj) || obj instanceof SpatialLink) {
     return locked('Stack works on Solids and Sketches — select one')
   }
   return OPEN
@@ -65,6 +77,7 @@ export function gateStack(obj) {
 /** Delete availability. */
 export function gateDelete(obj) {
   if (!obj) return locked('Select an object first')
+  if (obj instanceof CoordinateFrame) return gateFrameDelete(obj)
   return OPEN
 }
 

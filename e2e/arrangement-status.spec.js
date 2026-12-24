@@ -656,7 +656,7 @@ test('スマホ幅でも、掴んでいる間のツールバーの Snap で寄�
   await expect(snapButton).toBeVisible()
   // Every slot of the grab toolbar is a press a finger can reach.
   const slots = await page.evaluate(() => window.__ui.getState().toolbar.map(b => b.label ?? null))
-  expect(slots).toEqual(['Cancel', 'X', 'Y', 'Z', 'Snap', 'Confirm'])
+  expect(slots).toEqual(['Cancel', 'Along X', 'Along Y', 'Along Z', 'Snap', 'Confirm'])
   const boxes = await page.evaluate(() => [...document.querySelectorAll('[data-testid="mobile-toolbar"] button')]
     .map(el => { const r = el.getBoundingClientRect(); return { text: el.textContent.trim(), left: r.left, right: r.right } }))
   expect(boxes).toHaveLength(6)

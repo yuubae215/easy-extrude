@@ -69,7 +69,7 @@ export function getInfoText(mode, subtype = null) {
  */
 export function getTouchInfoText({ mode, selected, exitRow }) {
   if (exitRow) return []
-  if (mode === 'edit') return [['Object', 'Done editing']]
+  if (mode === 'edit') return [['Back', 'Done editing']]
   return selected
     // The menu opens only on what is already selected; Grab, Duplicate … are in it.
     ? [['Hold it', 'Menu'], ['Drag', 'Orbit']]

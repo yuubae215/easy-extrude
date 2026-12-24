@@ -26,9 +26,9 @@ import { getCentroid }     from '../model/CuboidModel.js'
 import { ICONS }           from '../view/UIView.js'
 import { frameParentOptions } from './frameParentOptions.js'
 import {
-  gateGrab, gateEdit, gateStack, gateDelete,
-  gateFrameTransform, gateFrameDelete, gateExtrudeRect,
+  gateGrab, gateRotate, gateEdit, gateStack, gateDelete, gateExtrudeRect,
 } from '../view/ChromeGates.js'
+import { toolbarRow } from '../view/ToolbarRow.js'
 import { createDeleteSpatialLinkCommand }     from '../command/DeleteSpatialLinkCommand.js'
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
 import {
@@ -304,144 +304,99 @@ export class UIStateManager {
     const mode     = ctrl._scene.selectionMode
     const substate = ctrl._scene.editSubstate
 
-    // A place tool is armed (ADR-103): the only extra affordance a drawing
-    // gesture needs is a way OUT of it. Fixed slots — the row keeps its shape
-    // (原則 #15).
+    const show = (row, opts) => ctrl._uiView.setMobileToolbar(toolbarRow(row), opts)
+    const cancelButton = onClick => ({ icon: ICONS.cancel, label: 'Cancel', onClick, danger: true })
+    const confirmButton = onClick => ({ icon: ICONS.confirm, label: 'Confirm', onClick, primary: true })
+    const backButton = { icon: ICONS.back, label: 'Back', onClick: () => ctrl.setMode('object') }
+
+    // A place tool is armed (ADR-103). It stays armed after each thing is drawn,
+    // so the way out is "Done" and discards nothing that was drawn.
     if (ctrl._placeToolCtrl.hasTool) {
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.cancel, label: 'Done', onClick: () => ctrl._placeToolCtrl.cancel(), danger: true },
-        { spacer: true },
-        { spacer: true },
-        { spacer: true },
-      ], EXIT_ROW)
+      show({ last: { icon: ICONS.confirm, label: 'Done', onClick: () => ctrl._placeToolCtrl.cancel(), primary: true } }, EXIT_ROW)
       return
     }
 
     if (ctrl._opState.is(S_MEASURE_PLACING)) {
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.cancel, label: 'Cancel', onClick: () => ctrl._measureHandler.cancel(), danger: true },
-        { spacer: true },
-        { spacer: true },
-        { spacer: true },
-      ], EXIT_ROW)
+      show({ first: cancelButton(() => ctrl._measureHandler.cancel()) }, EXIT_ROW)
       return
     }
 
     // Picking a link's target / a mount's frame. Esc was the only named way out,
     // and the row kept offering Grab / Edit / Delete, which do nothing here (#490).
-    if (ctrl._opState.is(S_LINK_MODE) || ctrl._opState.is(S_MOUNT_PICKING)) {
-      const cancel = ctrl._opState.is(S_LINK_MODE)
-        ? () => ctrl._linkHandler.cancel()
-        : () => ctrl._cancelMountPicking()
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.cancel, label: 'Cancel', onClick: cancel, danger: true },
-        { spacer: true },
-        { spacer: true },
-        { spacer: true },
-      ], EXIT_ROW)
+    if (ctrl._opState.is(S_LINK_MODE)) {
+      show({ first: cancelButton(() => ctrl._linkHandler.cancel()) }, EXIT_ROW)
+      return
+    }
+    if (ctrl._opState.is(S_MOUNT_PICKING)) {
+      show({ first: cancelButton(() => ctrl._cancelMountPicking()) }, EXIT_ROW)
       return
     }
 
     if (ctrl._opState.is(S_FRAME_PLACEMENT)) {
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.cancel, label: 'Cancel', onClick: () => ctrl._framePlacementHandler.cancel(), danger: true },
-        { spacer: true },
-        { spacer: true },
-        { spacer: true },
-      ], EXIT_ROW)
+      show({ first: cancelButton(() => ctrl._framePlacementHandler.cancel()) }, EXIT_ROW)
       return
     }
 
     if (ctrl._opState.is(S_ROTATE_ACTIVE)) {
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.cancel,  label: 'Cancel',  onClick: () => ctrl._rotateHandler.cancel(), danger: true },
-        { icon: 'X', label: 'X', onClick: () => ctrl._rotateHandler.setAxis('x'), active: ctrl._rotateHandler.axis === 'x' },
-        { icon: 'Y', label: 'Y', onClick: () => ctrl._rotateHandler.setAxis('y'), active: ctrl._rotateHandler.axis === 'y' },
-        { icon: 'Z', label: 'Z', onClick: () => ctrl._rotateHandler.setAxis('z'), active: ctrl._rotateHandler.axis === 'z' },
-        { icon: ICONS.confirm, label: 'Confirm', onClick: () => ctrl._rotateHandler.confirm() },
-      ], EXIT_ROW)
+      const h = ctrl._rotateHandler
+      const around = (axis, icon, label) => ({ icon, label, onClick: () => h.setAxis(axis), active: h.axis === axis })
+      show({
+        first: cancelButton(() => h.cancel()),
+        tools: [
+          around('x', ICONS.turnX, 'Turn X'),
+          around('y', ICONS.turnY, 'Turn Y'),
+          around('z', ICONS.turnZ, 'Turn Z'),
+        ],
+        last: confirmButton(() => h.confirm()),
+      }, EXIT_ROW)
       return
     }
 
     if (ctrl._opState.is(S_GRAB_ACTIVE)) {
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.cancel,  label: 'Cancel',  onClick: () => ctrl._grabHandler.cancel(), danger: true },
-        { icon: 'X', label: 'X', onClick: () => ctrl._grabHandler.setAxis('x'), active: ctrl._grabHandler.axis === 'x' },
-        { icon: 'Y', label: 'Y', onClick: () => ctrl._grabHandler.setAxis('y'), active: ctrl._grabHandler.axis === 'y' },
-        { icon: 'Z', label: 'Z', onClick: () => ctrl._grabHandler.setAxis('z'), active: ctrl._grabHandler.axis === 'z' },
-        // The face snap's own switch for touch (ADR-185 D1 — Alt on a keyboard).
-        // A fixed 6th slot in this state, a spacer when the grabbed thing has no
-        // faces to lay flat (原則 #15 — the slot count does not shift).
-        ctrl._activeObj instanceof Solid
-          ? { icon: ICONS.stack, label: ctrl._grabHandler.state.faceSnapOff ? 'No snap' : 'Snap', onClick: () => ctrl._grabHandler.toggleFaceSnap(), active: !ctrl._grabHandler.state.faceSnapOff }
-          : { spacer: true },
-        { icon: ICONS.confirm, label: 'Confirm', onClick: () => ctrl._grabHandler.confirm() },
-      ], EXIT_ROW)
+      const h = ctrl._grabHandler
+      const along = (axis, icon, label) => ({ icon, label, onClick: () => h.setAxis(axis), active: h.axis === axis })
+      const snapOff = h.state.faceSnapOff
+      show({
+        first: cancelButton(() => h.cancel()),
+        tools: [
+          along('x', ICONS.alongX, 'Along X'),
+          along('y', ICONS.alongY, 'Along Y'),
+          along('z', ICONS.alongZ, 'Along Z'),
+          // The face snap's own switch for touch (ADR-185 D1 — Alt on a keyboard).
+          // Empty when the grabbed thing has no faces to lay flat.
+          ctrl._activeObj instanceof Solid
+            ? { icon: snapOff ? ICONS.snapOff : ICONS.snap, label: snapOff ? 'No snap' : 'Snap', onClick: () => h.toggleFaceSnap(), active: !snapOff }
+            : null,
+        ],
+        last: confirmButton(() => h.confirm()),
+      }, EXIT_ROW)
       return
     }
 
     if (mode === 'object') {
-      const hasObj = ctrl._objSelected
-
-      if (hasObj && ctrl._activeObj instanceof CoordinateFrame) {
-        // disabled-as-quest (ADR-065 named rule 5): the disable flag and the
-        // rendered reason both come from ONE gate-predicate return value.
-        const gFrame  = gateFrameTransform(ctrl._activeObj)
-        const gDelete = gateFrameDelete(ctrl._activeObj)
-        ctrl._uiView.setMobileToolbar([
-          { icon: ICONS.frame,  label: 'Add Frame', onClick: () => ctrl._promptAddFrame(ctrl._scene.activeId) },
-          { icon: ICONS.grab,   label: 'Move',      onClick: () => ctrl._grabHandler.start(),                                              disabled: !gFrame.enabled, reason: gFrame.reason },
-          { spacer: true },
-          { icon: ICONS.delete, label: 'Delete',    onClick: () => ctrl._deleteObject(ctrl._scene.activeId), danger: gDelete.enabled, disabled: !gDelete.enabled, reason: gDelete.reason },
-          { icon: ICONS.rotate, label: 'Rotate',    onClick: () => ctrl._rotateHandler.start(true),                                              disabled: !gFrame.enabled, reason: gFrame.reason },
-        ])
-        return
-      }
-
-      const _isAnnotated = o => o instanceof AnnotatedLine || o instanceof AnnotatedRegion || o instanceof AnnotatedPoint
-      const _isSpatialLink = o => o instanceof SpatialLink
-      if (hasObj && _isSpatialLink(ctrl._activeObj)) {
-        ctrl._uiView.setMobileToolbar([
-          { spacer: true }, { spacer: true },
-          { icon: ICONS.delete, label: 'Delete', onClick: () => ctrl._deleteObject(ctrl._scene.activeId), danger: true },
-          { spacer: true }, { spacer: true },
-        ])
-        return
-      }
-      if (hasObj && _isAnnotated(ctrl._activeObj)) {
-        ctrl._uiView.setMobileToolbar([
-          { icon: ICONS.grab,   label: 'Grab',   onClick: () => ctrl._grabHandler.start() },
-          { spacer: true },
-          { icon: ICONS.delete, label: 'Delete', onClick: () => ctrl._deleteObject(ctrl._scene.activeId), danger: true },
-          { spacer: true },
-        ])
-        return
-      }
-
       // disabled-as-quest (ADR-065 named rule 5): each button's disable flag
       // and rendered reason derive from the SAME gate-predicate return value
-      // (ChromeGates — the type-capability contracts, PHILOSOPHY #2/#25).
-      const sel       = hasObj ? ctrl._activeObj : null
-      const gGrab     = gateGrab(sel)
-      const gEdit     = gateEdit(sel)
+      // (ChromeGates — the type-capability contracts, PHILOSOPHY #2/#25). One row
+      // for every kind of thing: what a kind cannot do is locked in its own
+      // place and says why, so nothing moves when the selection changes (ADR-204).
+      const sel       = ctrl._objSelected ? ctrl._activeObj : null
+      const gated     = ({ enabled, reason }) => ({ disabled: !enabled, reason })
       const gDelete   = gateDelete(sel)
-      const gStack    = gateStack(sel)
-      const canRotate = hasObj && ctrl._activeObj instanceof Solid
-      ctrl._uiView.setMobileToolbar([
-        {
-          icon: ICONS.add, label: 'Add',
-          onClick: () => ctrl._openAddMenu(window.innerWidth / 2, window.innerHeight / 2),
-        },
-        { icon: ICONS.grab,      label: 'Grab',   onClick: () => ctrl._grabHandler.start(),                                        disabled: !gGrab.enabled,   reason: gGrab.reason },
-        { icon: ICONS.edit,      label: 'Edit',   onClick: () => ctrl.setMode('edit'),                                             disabled: !gEdit.enabled,   reason: gEdit.reason },
-        { icon: ICONS.delete,    label: 'Delete', onClick: () => ctrl._deleteObject(ctrl._scene.activeId), danger: hasObj,         disabled: !gDelete.enabled, reason: gDelete.reason },
-        canRotate
-          ? { icon: ICONS.rotate, label: 'Rotate', onClick: () => ctrl._rotateHandler.start(true) }
-          // Stack assist is ON by default (ADR-071); the button is the DISABLE
-          // toggle — its label names the current mode so the escape state is
-          // legible ('Free' = assist off, tap to restore).
-          : { icon: ICONS.stack,  label: ctrl._grabHandler.stackMode ? 'Stack' : 'Free', onClick: () => { ctrl._grabHandler.toggleStackMode(); this.updateMobileToolbar() }, active: ctrl._grabHandler.stackMode, disabled: !gStack.enabled, reason: gStack.reason },
-      ])
+      const stackMode = ctrl._grabHandler.stackMode
+      show({
+        first: sel instanceof CoordinateFrame
+          ? { icon: ICONS.frame, label: '+ Frame', onClick: () => ctrl._promptAddFrame(ctrl._scene.activeId) }
+          : { icon: ICONS.add, label: 'Add', onClick: () => ctrl._openAddMenu(window.innerWidth / 2, window.innerHeight / 2) },
+        tools: [
+          { icon: ICONS.translate, label: 'Grab',   onClick: () => ctrl._grabHandler.start(),       ...gated(gateGrab(sel)) },
+          { icon: ICONS.rotate,    label: 'Rotate', onClick: () => ctrl._rotateHandler.start(true), ...gated(gateRotate(sel)) },
+          { icon: ICONS.delete,    label: 'Delete', onClick: () => ctrl._deleteObject(ctrl._scene.activeId), danger: gDelete.enabled, ...gated(gDelete) },
+          // Stack assist is ON by default (ADR-071); the button turns it off for
+          // the next Grab, and its word and icon name the current mode.
+          { icon: stackMode ? ICONS.stack : ICONS.stackOff, label: stackMode ? 'Stack' : 'No stack', onClick: () => ctrl._grabHandler.toggleStackMode(), active: stackMode, ...gated(gateStack(sel)) },
+        ],
+        last: { icon: ICONS.edit, label: 'Edit', onClick: () => ctrl.setMode('edit'), ...gated(gateEdit(sel)) },
+      })
       return
     }
 
@@ -450,43 +405,36 @@ export class UIStateManager {
         (Math.abs(ctrl._sketch.p2.x - ctrl._sketch.p1.x) > 0.01 ||
          Math.abs(ctrl._sketch.p2.y - ctrl._sketch.p1.y) > 0.01)
       const gExtrude = gateExtrudeRect(hasRect)
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.back,    label: 'Object',  onClick: () => ctrl.setMode('object') },
-        { spacer: true },
-        { spacer: true },
-        { icon: ICONS.extrude, label: 'Extrude', onClick: () => ctrl._enterExtrudePhase(), disabled: !gExtrude.enabled, reason: gExtrude.reason },
-      ], EXIT_ROW)
+      show({
+        first: backButton,
+        last: { icon: ICONS.extrude, label: 'Extrude', onClick: () => ctrl._enterExtrudePhase(), disabled: !gExtrude.enabled, reason: gExtrude.reason },
+      }, EXIT_ROW)
       return
     }
 
     if (substate === '2d-extrude') {
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.cancel,  label: 'Cancel',  onClick: () => ctrl._cancelExtrudePhase(), danger: true },
-        { spacer: true },
-        { spacer: true },
-        { icon: ICONS.confirm, label: 'Confirm', onClick: () => ctrl._confirmExtrudePhase() },
-      ], EXIT_ROW)
+      show({
+        first: cancelButton(() => ctrl._cancelExtrudePhase()),
+        last: confirmButton(() => ctrl._confirmExtrudePhase()),
+      }, EXIT_ROW)
       return
     }
 
     if (substate === '3d') {
       const em = ctrl._editSelectMode
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.back,   label: 'Object', onClick: () => ctrl.setMode('object') },
-        { icon: ICONS.vertex, label: 'Vertex', onClick: () => ctrl._editSelHandler.setEditSelectMode('vertex'), active: em === 'vertex' },
-        { icon: ICONS.edge,   label: 'Edge',   onClick: () => ctrl._editSelHandler.setEditSelectMode('edge'),   active: em === 'edge' },
-        { icon: ICONS.face,   label: 'Face',   onClick: () => ctrl._editSelHandler.setEditSelectMode('face'),   active: em === 'face' },
-      ])
+      const pick = (kind, icon, label) => ({ icon, label, onClick: () => ctrl._editSelHandler.setEditSelectMode(kind), active: em === kind })
+      show({
+        first: backButton,
+        tools: [
+          pick('vertex', ICONS.vertex, 'Vertex'),
+          pick('edge',   ICONS.edge,   'Edge'),
+          pick('face',   ICONS.face,   'Face'),
+        ],
+      })
+      return
     }
 
-    if (substate === '1d') {
-      ctrl._uiView.setMobileToolbar([
-        { icon: ICONS.back, label: 'Object', onClick: () => ctrl.setMode('object') },
-        { spacer: true },
-        { spacer: true },
-        { spacer: true },
-      ])
-    }
+    if (substate === '1d') show({ first: backButton })
   }
 
   refreshObjectModeStatus() {
