@@ -208,6 +208,45 @@ export const START_KIND = Object.freeze({
 })
 
 /**
+ * 始め方の**束** — 選んだあとに何が手に入るかで分ける (Issue #480)。6 行を平らに
+ * 並べると「物を作り始める」「使い方を習う」「開いている文書の続き」が見分けられず、
+ * 最初の一手で迷う。束は並べ方だけで、入口でも種でもない (ADR-108 の数は動かない)。
+ */
+export const START_GROUP = Object.freeze({
+  /** 新しい中身を持って始める。 */
+  NEW_PROJECT: 'new-project',
+  /** 使い方・考え方を習う。 */
+  LEARN: 'learn',
+  /** 開いている要求ファイルの続きを埋める (だから文書が要る)。 */
+  CONTINUE: 'continue',
+})
+
+/** 束 → メニューの見出し。 */
+const START_GROUP_LABEL = Object.freeze({
+  [START_GROUP.NEW_PROJECT]: 'Start a project',
+  [START_GROUP.LEARN]:       'Learn how it works',
+  [START_GROUP.CONTINUE]:    'Fill in the open requirements file',
+})
+
+/**
+ * 束 → 見出し。未宣言の束で throw する (見出しの無い束は、前の束の続きに見える)。
+ *
+ * @param {string} group `START_GROUP` の値
+ * @returns {string}
+ * @throws {Error} 未宣言の束
+ */
+export function startGroupLabel(group) {
+  const label = START_GROUP_LABEL[group]
+  if (!label) {
+    throw new Error(
+      `[HeaderEntrances] undeclared start group "${group}". ` +
+      'Add a row to START_GROUP_LABEL — a row without a heading reads as part of the group above it.',
+    )
+  }
+  return label
+}
+
+/**
  * **宣言表 2/2** — 種ごとの始め方。6 種目を足す人はここに行を足さねばならず、
  * そのとき D2 の上界に当たる (= 意図的な版上げ行為になる)。
  *
@@ -216,29 +255,34 @@ export const START_KIND = Object.freeze({
  */
 export const START_ENTRY_BY_KIND = Object.freeze({
   [START_KIND.LAYOUT_TEMPLATE]: Object.freeze({
+    group: START_GROUP.NEW_PROJECT,
     label: 'From a layout template', term: TERM.LAYOUT_TEMPLATE, callback: 'onOpenHome', shortcut: null, requires: null,
     adr: 'ADR-089',
     why: '起動時のホーム画面と同じギャラリー。ADR-089 の**起動経路は畳まない** (D5) — '
        + 'ここに在るのは、スキップ設定を有効にした人のための**再入口**である。',
   }),
   [START_KIND.CONTEXT_TEMPLATE]: Object.freeze({
+    group: START_GROUP.NEW_PROJECT,
     label: 'From a requirements template (New Project)', term: TERM.REQUIREMENTS_TEMPLATE, callback: 'onOpenTemplateGallery', shortcut: null, requires: null,
     adr: 'ADR-051',
     why: '文書を採択して始める。発見カウンタの `unexamined` が名指しする出口と同じ先 (ADR-105)。',
   }),
   [START_KIND.STORY]: Object.freeze({
+    group: START_GROUP.LEARN,
     label: 'Guided story (tutorial)', term: TERM.GUIDED_STORY, callback: 'onContextDemoClick', shortcut: null, requires: null,
     adr: 'ADR-047',
     why: '6 ステップの物語。`Context ▾` の奥に居たので「始める」として数えられていなかった '
        + '(03-implementation-order.md が「4 重導線」と書いた誤りの出所)。',
   }),
   [START_KIND.QUESTS]: Object.freeze({
+    group: START_GROUP.LEARN,
     label: 'Quest tour (5 quests)', term: TERM.QUEST_TOUR, callback: 'onTourRestart', shortcut: null, requires: REQUIRES.FINE_POINTER,
     adr: 'ADR-065',
     why: '左下のカードは**初回だけ**種が撒かれ、✕ を押すと二度と戻らなかった = 入口が無かった。 '
        + '畳むにあたって再入口 (`onTourRestart`) を作った — 畳むことは消すことではない (原則 #16)。',
   }),
   [START_KIND.GUIDED_INTAKE]: Object.freeze({
+    group: START_GROUP.CONTINUE,
     label: 'Guided intake (wizard)', term: TERM.GUIDED_INTAKE, callback: 'onWizardStart', shortcut: null, requires: REQUIRES.CONTEXT_DOC,
     adr: 'ADR-063',
     why: '文書の中を埋める順序つきの器なので、文書が要る。器は ADR-106 (Phase 3) で '
@@ -246,6 +290,7 @@ export const START_ENTRY_BY_KIND = Object.freeze({
        + '**入口はここ 1 つのまま**である — 器が動いても入口は増えない、が両 ADR の接点。',
   }),
   [START_KIND.CRITERIA_HEARING]: Object.freeze({
+    group: START_GROUP.CONTINUE,
     label: 'Collect the criteria (end users)', term: TERM.COLLECT_CRITERIA, callback: 'onCriteriaHearingStart', shortcut: null, requires: REQUIRES.CONTEXT_DOC,
     adr: 'ADR-165',
     why: '設計の前にエンドユーザ全員の期待値と重みを聞き切る順序つきの器 (D3)。誘導インテークと同じ '
@@ -463,7 +508,10 @@ function itemsForVerb(verb) {
   // PR #510 review) — the same thing draws the same glyph on every screen.
   const withIcon = row => ({ ...row, icon: termIcon(row.term) })
   if (verb === HEADER_VERB.START) {
-    return Object.entries(START_ENTRY_BY_KIND).map(([kind, entry]) => withIcon({ key: kind, ...entry }))
+    // What you get is the term's own sentence, not a second copy of it (#480 / #481).
+    return Object.entries(START_ENTRY_BY_KIND).map(([kind, entry]) => withIcon({
+      key: kind, ...entry, hint: glossary(entry.term).explain, heading: startGroupLabel(entry.group),
+    }))
   }
   if (verb === HEADER_VERB.EXPORT || verb === HEADER_VERB.IMPORT) {
     return fileTargetsFor(verb).map(t => withIcon({ key: t.object, ...t }))

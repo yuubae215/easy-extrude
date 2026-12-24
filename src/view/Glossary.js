@@ -222,25 +222,25 @@ export const GLOSSARY = Object.freeze({
   [TERM.LAYOUT_TEMPLATE]: {
     internal: 'layout gallery (Home, ADR-089)',
     label:    'layout template',
-    explain:  'A ready-made cell layout to start from: robots, conveyors and work areas already placed.',
+    explain:  'You get a 3D cell: robots, conveyors and work areas already placed, ready to rearrange.',
     retired:  [],
   },
   [TERM.REQUIREMENTS_TEMPLATE]: {
     internal: 'context template (TemplateGallery, ADR-051)',
     label:    'requirements template',
-    explain:  'A starter project that comes with a requirements file, so checking starts at once.',
+    explain:  'You get a requirements file: who needs what, and where they conflict. Some come with little or nothing in 3D.',
     retired:  [],
   },
   [TERM.GUIDED_STORY]: {
     internal: 'Context demo story (ADR-047)',
     label:    'guided story',
-    explain:  'A six-step walkthrough of how requirements, conflicts and decisions fit together.',
+    explain:  'Teaches the idea: six steps on how requirements, conflicts and decisions fit together.',
     retired:  [],
   },
   [TERM.QUEST_TOUR]: {
     internal: 'tour quests (ADR-065)',
     label:    'quest tour',
-    explain:  'Five short tasks that teach the editor by doing.',
+    explain:  'Teaches the controls: five short tasks to add, move and shape boxes in 3D.',
     retired:  [],
   },
   [TERM.GUIDED_INTAKE]: {

@@ -23,7 +23,7 @@
  * @module components/Header/HeaderMenus
  */
 
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { Fragment, useState, useRef, useEffect, useCallback, useId } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, DURATION, EASING } from '../../theme/tokens.js'
 import { tierAMotion, popoverEnterMotion, itemEnterMotion } from '../../view/ChromeMath.js'
@@ -107,7 +107,11 @@ function MenuSurface({ pos, minWidth = '230px', surfaceRef, children }) {
     <div ref={surfaceRef} style={{
       position: 'fixed', top: pos.top, right: pos.right,
       background: COLOR.surfaceSunken, border: '1px solid #555', borderRadius: '6px',
-      overflow: 'hidden', zIndex: '200', minWidth,
+      zIndex: '200', minWidth,
+      // Rows carry a sentence each (#480), so the surface wraps them instead of
+      // growing past the screen, and scrolls when the window is short.
+      maxWidth: `min(340px, calc(100vw - ${pos.right + 8}px))`, boxSizing: 'border-box',
+      maxHeight: `calc(100dvh - ${pos.top + 8}px)`, overflowX: 'hidden', overflowY: 'auto',
       boxShadow: '0 4px 16px rgba(0,0,0,0.6)', pointerEvents: 'auto',
       // Grows from its trigger (the surface hangs from the trigger's bottom-
       // right corner — `top`/`right` above), like every other popover; it used
@@ -127,9 +131,13 @@ function MenuSurface({ pos, minWidth = '230px', surfaceRef, children }) {
 function MenuRow({ index, icon, label, hint, shortcut, enabled, reason, trailing, onSelect }) {
   const pushToast = useUIStore(s => s.actions.pushToast)
   const reduced = useReducedMotion()
+  const id = useId()
+  const blocked = !enabled && reason
   return (
     <button
-      key={label}
+      // The name is the label and its shortcut; the sentences are its description.
+      aria-labelledby={shortcut ? `${id}-label ${id}-shortcut` : `${id}-label`}
+      aria-describedby={[hint && `${id}-hint`, blocked && `${id}-reason`].filter(Boolean).join(' ') || undefined}
       onClick={() => { if (enabled) { onSelect() } else if (reason) { pushToast(reason, 'info') } }}
       aria-disabled={!enabled || undefined}
       title={enabled ? hint ?? undefined : reason ?? undefined}
@@ -154,13 +162,48 @@ function MenuRow({ index, icon, label, hint, shortcut, enabled, reason, trailing
           touch has no hover (PHILOSOPHY #13), and a menu item whose words mean
           nothing is not pressed (#481). */}
       <span style={{ flex: '1' }}>
-        <span>{label}</span>
-        {hint && <span style={{ display: 'block', marginTop: '2px', color: COLOR.textSecondary, fontSize: '11px', lineHeight: 1.3 }}>{hint}</span>}
+        <span id={`${id}-label`}>{label}</span>
+        {hint && <span id={`${id}-hint`} style={{ display: 'block', marginTop: '2px', color: COLOR.textSecondary, fontSize: '11px', lineHeight: 1.3 }}>{hint}</span>}
+        {/* Why it cannot be chosen, readable as soon as the menu opens (#480) —
+            the tooltip needs a hover and the toast needs a failed press. */}
+        {blocked && <span id={`${id}-reason`} style={{ display: 'block', marginTop: '3px', color: COLOR.cautionTone, fontSize: '11px', lineHeight: 1.3 }}>{reason}</span>}
       </span>
-      {shortcut && <span style={{ color: COLOR.textSecondary, fontSize: '11px' }}>{shortcut}</span>}
+      {shortcut && <span id={`${id}-shortcut`} style={{ color: COLOR.textSecondary, fontSize: '11px' }}>{shortcut}</span>}
       {trailing && <span style={{ color: COLOR.textSecondary, fontSize: '11px' }}>{trailing}</span>}
     </button>
   )
+}
+
+/** The name of a group of rows — text, not a row: it cannot be pressed. */
+function MenuHeading({ children }) {
+  return (
+    <div style={{
+      padding: '9px 14px 4px', color: COLOR.textSecondary,
+      fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em',
+      fontFamily: 'system-ui, -apple-system, sans-serif',
+    }}>
+      {children}
+    </div>
+  )
+}
+
+/**
+ * A verb's objects as rows — the one list both layouts draw, so a heading or a
+ * reason cannot appear on desktop and be missing on the phone. A heading is
+ * printed where the group changes.
+ */
+function MenuItems({ items, facts, firstIndex = 0, onPick }) {
+  return items.map((item, i) => {
+    const { enabled, reason } = availabilityOf(item, facts)
+    return (
+      <Fragment key={item.key}>
+        {item.heading && item.heading !== items[i - 1]?.heading && <MenuHeading>{item.heading}</MenuHeading>}
+        <MenuRow index={firstIndex + i} icon={item.icon} label={item.label} hint={item.hint}
+                 shortcut={item.shortcut} enabled={enabled} reason={reason}
+                 onSelect={() => onPick(item)} />
+      </Fragment>
+    )
+  })
 }
 
 /** The facts every `requires` gate is resolved against — read in one place. */
@@ -240,14 +283,8 @@ export function VerbMenu({ verb }) {
                    icon={menu.icon} label={menu.label} title={menu.title} />
       {open && (
         <MenuSurface pos={pos} surfaceRef={surfaceRef}>
-          {menu.items.map((item, i) => {
-            const { enabled, reason } = availabilityOf(item, facts)
-            return (
-              <MenuRow key={item.key} index={i} icon={item.icon} label={item.label} hint={item.hint}
-                       shortcut={item.shortcut} enabled={enabled} reason={reason}
-                       onSelect={() => { setOpen(false); callbacks[item.callback]?.() }} />
-            )
-          })}
+          <MenuItems items={menu.items} facts={facts}
+                     onPick={item => { setOpen(false); callbacks[item.callback]?.() }} />
         </MenuSurface>
       )}
     </>
@@ -320,14 +357,8 @@ export function MoreMenu() {
               <>
                 <MenuRow key="back" index={0} icon="back" label={menu.label} enabled reason={null}
                          onSelect={() => setMenuState(ascend)} />
-                {menu.items.map((item, i) => {
-                  const { enabled, reason } = availabilityOf(item, facts)
-                  return (
-                    <MenuRow key={item.key} index={i + 1} icon={item.icon} label={item.label} hint={item.hint}
-                             shortcut={item.shortcut} enabled={enabled} reason={reason}
-                             onSelect={() => { close(); callbacks[item.callback]?.() }} />
-                  )
-                })}
+                <MenuItems items={menu.items} facts={facts} firstIndex={1}
+                           onPick={item => { close(); callbacks[item.callback]?.() }} />
               </>
             )}
         </MenuSurface>
