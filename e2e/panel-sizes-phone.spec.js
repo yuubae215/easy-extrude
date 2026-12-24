@@ -1,0 +1,142 @@
+import { test, expect, devices } from '@playwright/test'
+
+/**
+ * The requirements panel has three heights on a phone (ADR-199, #492): the title
+ * row only, half, and large. Each is measured by what is left of the 3D view, and
+ * the round trips run twice — one that loses the picked size passes the first time.
+ *
+ * Misses: the browser's own bars on a real phone, and how the drag feels.
+ */
+const { viewport: _viewport, ...phone } = devices['Pixel 5']
+test.use({ ...phone, viewport: { width: 375, height: 667 } })
+
+const store = (page, body) => page.evaluate(async (body) => {
+  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
+  return new Function('s', body)(useUIStore.getState())
+}, body)
+
+async function openPanel(page) {
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect(page.getByRole('button', { name: 'Toggle properties panel' })).toBeVisible()
+  await store(page, "return s.callbacks.onSelectTemplate('cell_conflict')")
+  await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
+}
+
+const smaller = page => page.getByRole('button', { name: 'Make the panel smaller' })
+const larger  = page => page.getByRole('button', { name: 'Make the panel larger' })
+const handle  = page => page.locator('[data-floor-handle]')
+/** The panel's top edge = how far down the 3D view reaches. */
+const panelTop = async page => Math.round((await handle(page).boundingBox()).y)
+
+test('▾ and ▴ step through the three heights, twice', async ({ page }) => {
+  await openPanel(page)
+  const half = await panelTop(page)
+  for (let round = 0; round < 2; round++) {
+    await smaller(page).tap()
+    // Folded: the 3D view has at least two thirds of the screen, and + Add is back.
+    expect(await panelTop(page) - 40).toBeGreaterThan(667 * 0.66)
+    await expect(page.getByTestId('mobile-toolbar')).toBeVisible()
+    await expect(page.locator('[data-floor-tabs]')).toHaveCount(0)
+
+    await larger(page).tap()
+    expect(await panelTop(page)).toBe(half)
+    await expect(page.getByTestId('mobile-toolbar')).toHaveCount(0)
+
+    await larger(page).tap()
+    // Large: the view gizmo stays clear.
+    expect(await panelTop(page)).toBeLessThan(half)
+    expect(await panelTop(page)).toBeGreaterThan(174)
+    await smaller(page).tap()
+    expect(await panelTop(page)).toBe(half)
+  }
+})
+
+test('a tap on the title row folds and opens it; a drag steps it', async ({ page }) => {
+  await openPanel(page)
+  const half = await panelTop(page)
+  await page.locator('[data-floor-doc-name]').tap()
+  expect(await panelTop(page)).toBeGreaterThan(half)
+  await page.locator('[data-floor-doc-name]').tap()
+  expect(await panelTop(page)).toBe(half)
+
+  const drag = async (dy) => {
+    const box = await page.locator('[data-floor-doc-name]').boundingBox()
+    await page.mouse.move(box.x + 10, box.y + 5)
+    await page.mouse.down()
+    await page.mouse.move(box.x + 10, box.y + 5 + dy, { steps: 4 })
+    await page.mouse.up()
+  }
+  await drag(-80)
+  expect(await panelTop(page)).toBeLessThan(half)
+  await drag(80)
+  expect(await panelTop(page)).toBe(half)
+  await drag(80)
+  expect(await panelTop(page)).toBeGreaterThan(half)
+})
+
+test('Properties folds the panel, and closing it gives the picked height back, twice', async ({ page }) => {
+  await openPanel(page)
+  await larger(page).tap()
+  const large = await panelTop(page)
+  const properties = page.getByRole('button', { name: 'Toggle properties panel' })
+  for (let round = 0; round < 2; round++) {
+    await properties.tap()
+    expect(await panelTop(page)).toBeGreaterThan(450)
+    await properties.tap()
+    expect(await panelTop(page)).toBe(large)
+  }
+  // The folded title row is a way back too, not a dead press.
+  await properties.tap()
+  await page.locator('[data-floor-doc-name]').tap()
+  expect(await panelTop(page)).toBe(large)
+  expect(await store(page, 'return s.nPanelVisible')).toBe(false)
+})
+
+test('a press that leads to the panel lands on its contents, not on a title row', async ({ page }) => {
+  await openPanel(page)
+  const half = await panelTop(page)
+  await smaller(page).tap()
+  await page.getByRole('button', { name: /Requirement counts/ }).tap()
+  expect(await panelTop(page)).toBe(half)
+
+  await smaller(page).tap()
+  await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
+  await store(page, "s.callbacks.onOpenRequirementsTab('questions')")
+  expect(await panelTop(page)).toBe(half)
+  expect(await store(page, 'return s.nPanelVisible')).toBe(false)
+})
+
+test('a half-typed answer survives folding the panel', async ({ page }) => {
+  await openPanel(page)
+  const select = page.locator('[data-floor-contents] select').first()
+  const value = await select.evaluate(el => el.options[el.options.length - 1].value)
+  await select.selectOption(value)
+  await smaller(page).tap()
+  await expect(select).toBeHidden()
+  await larger(page).tap()
+  await expect(select).toBeVisible()
+  await expect(select).toHaveValue(value)
+})
+
+for (const width of [320, 360, 375, 393]) {
+  test(`at ${width}px every button of the panel is 44px tall and the header is pressed over its whole height`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 667 })
+    await openPanel(page)
+    const short = await handle(page).locator('xpath=..').evaluate(panel =>
+      [...panel.querySelectorAll('button:not([data-term-hint]), select')]
+        .map(el => ({ text: (el.getAttribute('aria-label') ?? el.textContent).trim(), h: Math.round(el.getBoundingClientRect().height) }))
+        .filter(b => b.h < 44))
+    expect(short).toEqual([])
+    // Every header button answers at the header's top and bottom edge, and is not the neighbour's.
+    // Polled: the first-run gesture guide lies over the header for a few seconds.
+    await expect.poll(() => page.locator('header').evaluate(header =>
+      [...header.querySelectorAll('button')].filter(b => {
+        const r = b.getBoundingClientRect()
+        return [2, 36].some(y => !b.contains(document.elementFromPoint(r.x + r.width / 2, y)))
+      }).map(b => b.getAttribute('aria-label')))).toEqual([])
+    // The three size / close buttons stay on the screen.
+    const close = await handle(page).getByRole('button', { name: 'Close' }).boundingBox()
+    expect(close.x + close.width).toBeLessThanOrEqual(width)
+  })
+}

@@ -61,6 +61,7 @@
  */
 
 import { TOOLBAR, isNarrowPresence } from './ToolbarPresence.js'
+import { FLOOR_STANCE } from './FloorSheet.js'
 
 /** desktop の Outliner サイドバー幅 (常設・不透明・z:90)。使う人が縁を引いて変える (#495)。 */
 export const LEFT_DOCK = Object.freeze({ initial: 240, min: 160, max: 480 })
@@ -108,6 +109,8 @@ const CENTRE_BAR_RESERVE = 62
 
 /** 下部の場 (ADR-106 D1) の高さ。3D を覆い切らない — 覆うならモーダルである。 */
 const FLOOR_HEIGHT = { desktop: 260, mobile: 220 }
+/** 畳んだ場 — 見出しの行だけ。指で押せる高さ (44px) + 上の罫線。 */
+const FLOOR_FOLDED_HEIGHT = 45
 
 /**
  * 左端に張り付く要素の `left` (px)。
@@ -292,15 +295,49 @@ const LIFT_KEY_BY_PRESENCE = Object.freeze({
  * 場に譲ったときは (`TOOLBAR.YIELDED` — ADR-194 D1)、その 60px を場が受け取る —
  * 列を消すだけでは場は下へずれるだけで、中身の見える量は増えない。
  *
- * @param {{toolbar: string}} occupancy  `TOOLBAR` のいずれか (`toolbarPresence` の答え)
+ * 狭いレイアウトでは高さが 3 段階ある (ADR-199 — `FloorSheet`)。「大きく」の上端は視点の
+ * ギズモの真下で止まる: 3D を覆い切る器はモーダルであって場ではない (ADR-106 D1)。窓が低くて
+ * そこが「半分」より低くなるなら「半分」と同じ高さになる。
+ *
+ * @param {object} occupancy
+ * @param {string} occupancy.toolbar  `TOOLBAR` のいずれか (`toolbarPresence` の答え)
+ * @param {string} occupancy.floor    `FLOOR_STANCE` のいずれか (`floorStance` の答え)
+ * @param {number} [occupancy.viewportHeight]  窓の高さ — `LARGE` のときだけ読む (必須)
  * @returns {number}
  */
-export function floorHeight({ toolbar }) {
+export function floorHeight({ toolbar, floor, viewportHeight }) {
   if (!(toolbar in LIFT_KEY_BY_PRESENCE)) {
     throw new Error(`EdgeOccupancy: ツールバーの出方 "${toolbar}" は TOOLBAR のいずれでもない (原則 #31)`)
   }
+  switch (floor) {
+    case FLOOR_STANCE.CLOSED: return 0
+    case FLOOR_STANCE.FOLDED: return FLOOR_FOLDED_HEIGHT
+    case FLOOR_STANCE.HALF:   return halfFloorHeight(toolbar)
+    case FLOOR_STANCE.LARGE: {
+      if (!Number.isFinite(viewportHeight)) {
+        throw new Error('EdgeOccupancy: 大きくした場の高さには viewportHeight が要る (原則 #31)')
+      }
+      const room = viewportHeight - rightCornerTop('projection') - bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR })
+      return Math.max(halfFloorHeight(toolbar), room)
+    }
+    default:
+      throw new Error(`EdgeOccupancy: 場の出方 "${floor}" は FLOOR_STANCE のいずれでもない (原則 #31)`)
+  }
+}
+
+function halfFloorHeight(toolbar) {
   if (toolbar === TOOLBAR.YIELDED) return FLOOR_HEIGHT.mobile + MOBILE_TOOLBAR_HEIGHT
   return isNarrowPresence(toolbar) ? FLOOR_HEIGHT.mobile : FLOOR_HEIGHT.desktop
+}
+
+/**
+ * 場の上に乗る段が持ち上がる量。浮遊する要素 (LINK NETWORK) は「半分」の高さまでしか
+ * 上がらない: 「大きく」の上に残る帯には入り切らず、ヘッダの下へ突き抜ける。その
+ * あいだは場 (z 85) が上に重なり、場を小さくすれば同じ場所に見える (ADR-199 D3)。
+ */
+function floorLift(tier, { toolbar, floor, viewportHeight }) {
+  const height = floorHeight({ toolbar, floor, viewportHeight })
+  return tier === BOTTOM_TIER.FLOATING ? Math.min(height, halfFloorHeight(toolbar)) : height
 }
 
 /**
@@ -313,10 +350,11 @@ export function floorHeight({ toolbar }) {
  * @param {object} occupancy
  * @param {string}  occupancy.toolbar    `TOOLBAR` のいずれか (`toolbarPresence` の答え)
  * @param {string}  occupancy.tier       `BOTTOM_TIER` のいずれか
- * @param {boolean} [occupancy.floorOpen=false]  下部の場が開いているか (`context.active`)
+ * @param {string}  [occupancy.floor=closed]  場の出方 (`FLOOR_STANCE` — `floorStance` の答え)
+ * @param {number}  [occupancy.viewportHeight]  窓の高さ (場が `LARGE` のときは必須)
  * @returns {number}
  */
-export function bottomEdgeOffset({ toolbar, tier, floorOpen = false }) {
+export function bottomEdgeOffset({ toolbar, tier, floor = FLOOR_STANCE.CLOSED, viewportHeight }) {
   const lift = BOTTOM_TIER_LIFT[tier]
   if (!lift) {
     // 未宣言の段では throw する (原則 #31)。既定で埋めると、誰も考えなかった
@@ -334,7 +372,7 @@ export function bottomEdgeOffset({ toolbar, tier, floorOpen = false }) {
   const key = LIFT_KEY_BY_PRESENCE[toolbar]
   return INFOBAR_HEIGHT
     + (key && lift.toolbar[key] ? MOBILE_TOOLBAR_HEIGHT : 0)
-    + (lift.floor && floorOpen ? floorHeight({ toolbar }) : 0)
+    + (lift.floor ? floorLift(tier, { toolbar, floor, viewportHeight }) : 0)
     + lift.gap
 }
 
@@ -363,17 +401,18 @@ export const LEFT_CORNER_STACK = Object.freeze(['link-network', 'tour-card'])
  * @param {object} occupancy
  * @param {string} occupancy.occupant  `LEFT_CORNER_STACK` のいずれか
  * @param {string} occupancy.toolbar   `TOOLBAR` のいずれか
- * @param {boolean} [occupancy.floorOpen=false]
+ * @param {string} [occupancy.floor=closed]  `FLOOR_STANCE` のいずれか
+ * @param {number} [occupancy.viewportHeight]
  * @param {Record<string, number>} occupancy.heights  下の住人ごとの、画面上の高さ (px)
  * @returns {number}
  */
-export function leftCornerBottom({ occupant, toolbar, floorOpen = false, heights }) {
+export function leftCornerBottom({ occupant, toolbar, floor = FLOOR_STANCE.CLOSED, viewportHeight, heights }) {
   const at = LEFT_CORNER_STACK.indexOf(occupant)
   if (at === -1) {
     throw new Error(
       `EdgeOccupancy: 未宣言の左下の住人 "${occupant}" — LEFT_CORNER_STACK に積み順を足すこと (原則 #26 / #31)`)
   }
-  let bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING, floorOpen })
+  let bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING, floor, viewportHeight })
   for (const below of LEFT_CORNER_STACK.slice(0, at)) {
     const h = heights?.[below]
     if (!Number.isFinite(h) || h < 0) {

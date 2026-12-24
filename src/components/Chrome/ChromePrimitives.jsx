@@ -4,7 +4,7 @@ import { isNarrowViewport, hasFinePointer, NARROW_MEDIA_QUERY } from '../../view
 import { leftDockWidth } from '../../view/EdgeOccupancy.js'
 import { toolbarPresence } from '../../view/ToolbarPresence.js'
 import { useUIStore } from '../../store/uiStore.js'
-import { floorIsOpen } from '../../view/FloorTabs.js'
+import { floorStance, floorShowsContents } from '../../view/FloorSheet.js'
 
 /**
  * ChromePrimitives — the shared Tier A (affordance-motion) vocabulary for the
@@ -63,14 +63,19 @@ export function useIsNarrowViewport() {
 /** The left panel's width on screen — the one React reader of the store's choice and the window. */
 export function useLeftDockWidth() {
   const chosen = useUIStore(s => s.outlinerWidth)
-  const [viewport, setViewport] = useState(() => window.innerWidth)
+  return leftDockWidth({ chosen, viewport: useWindowSize('innerWidth') })
+}
+
+/** One side of the window, kept current. @param {'innerWidth'|'innerHeight'} side */
+function useWindowSize(side) {
+  const [px, setPx] = useState(() => window[side])
   useEffect(() => {
-    const onResize = () => setViewport(window.innerWidth)
+    const onResize = () => setPx(window[side])
     window.addEventListener('resize', onResize)
     onResize()
     return () => window.removeEventListener('resize', onResize)
-  }, [])
-  return leftDockWidth({ chosen, viewport })
+  }, [side])
+  return px
 }
 
 /**
@@ -81,7 +86,23 @@ export function useLeftDockWidth() {
 export function useToolbarPresence() {
   const narrow  = useIsNarrowViewport()
   const exitRow = useUIStore(s => s.toolbarExit)
-  // The requirements panel takes the row's height on a narrow layout (ADR-194 D1).
-  const floorOpen = useUIStore(floorIsOpen)
+  // The requirements panel takes the row's height on a narrow layout (ADR-194 D1)
+  // — while it shows its contents; folded, the row is back (ADR-199 D2).
+  const floorOpen = useUIStore(s => floorShowsContents(floorStance(s, narrow)))
   return toolbarPresence({ narrow, finePointer: hasFinePointer(), exitRow, floorOpen })
+}
+
+/**
+ * Everything `bottomEdgeOffset` / `floorHeight` ask about the bottom edge, from one
+ * subscription: `bottomEdgeOffset({ ...useBottomEdge(), tier })`. The residents of
+ * that edge cannot then disagree about how tall the requirements panel stands (原則 #26).
+ * @returns {{toolbar: string, floor: string, viewportHeight: number}}
+ */
+export function useBottomEdge() {
+  const narrow = useIsNarrowViewport()
+  return {
+    toolbar:        useToolbarPresence(),
+    floor:          useUIStore(s => floorStance(s, narrow)),
+    viewportHeight: useWindowSize('innerHeight'),
+  }
 }

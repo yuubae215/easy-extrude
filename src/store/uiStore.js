@@ -3,6 +3,7 @@ import { IFC_RECENT_KEY, parseIfcRecent, rememberIfcClass, serializeIfcRecent } 
 import { create } from 'zustand'
 import { LEFT_DOCK, LEFT_DOCK_KEY, clampDockWidth, parseDockWidth } from '../view/EdgeOccupancy.js'
 import { FLOOR_TAB, floorTabOrThrow } from '../view/FloorTabs.js'
+import { FLOOR_SIZE, floorSizeOrThrow } from '../view/FloorSheet.js'
 import { docIntakeTabOrThrow } from '../view/DocIntake.js'
 import { NAVIGATOR_SIDE, navigatorSideOrThrow } from '../view/NavigatorSides.js'
 import { claimStage, releaseStage } from '../view/ScreenClaim.js'
@@ -283,6 +284,10 @@ export const useUIStore = create((set, get) => ({
     // which is the only moment it is cheap to delete. "The document exists and the
     // floor is closed" is legitimate — and after ADR-105 it is the normal case.
     active: false,           // the bottom floor is open (negotiate / author / ghost)
+    // The height picked for the panel on a narrow layout (ADR-199). What is on
+    // screen is derived (`floorStance`): a wide layout and an open drawer override
+    // it without writing it. Every opening starts at half.
+    floorSize: FLOOR_SIZE.HALF,
     mode: null,              // 'negotiate' | 'author' | 'ghost' | null (ADR-050 §4.3)
     docMeta: null,           // { name, version, layoutCount } of the loaded doc (layoutCount — ADR-194 D3)
     decisions: [],           // doc.decisions (for detail lookups)
@@ -704,7 +709,7 @@ export const useUIStore = create((set, get) => ({
       // by openAssetViewer / closeAssetViewer alone (原則 #9). Blanking it from a
       // floor lifecycle reducer is what forced two extra `_disposeAssetPreview()`
       // calls to exist — the asymmetry was the container's, not the asset's.
-      context: { ...state.context, provenance: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, ...payload, active: true },
+      context: { ...state.context, provenance: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, floorSize: FLOOR_SIZE.HALF, ...payload, active: true },
     })),
     contextSetMatrix: (conflictMatrix, negotiationClusters, resolutionOrder) => set(state => ({
       context: { ...state.context, conflictMatrix, negotiationClusters, resolutionOrder },
@@ -763,6 +768,9 @@ export const useUIStore = create((set, get) => ({
     // write, not in a comment.
     contextSetTab: (inspectorTab) => set(state => ({
       context: { ...state.context, inspectorTab: floorTabOrThrow(inspectorTab) },
+    })),
+    contextSetFloorSize: (floorSize) => set(state => ({
+      context: { ...state.context, floorSize: floorSizeOrThrow(floorSize) },
     })),
     contextSetForm: (form) => set(state => ({
       context: { ...state.context, form },

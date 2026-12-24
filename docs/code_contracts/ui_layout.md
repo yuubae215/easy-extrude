@@ -288,7 +288,7 @@ Export/Import hidden on mobile; replaced by `_moreMenuBtn` (⋯) dropdown. `_hea
    出方は `toolbarPresence({ narrow, finePointer, exitRow })` ただ 1 つが答える —
    `TOOLBAR.STANDING` (狭いレイアウトでは常に) / `TOOLBAR.TRANSIENT` (広いレイアウトで、タッチ
    (精密ポインタなし) かつ出口の列のときだけ) / `TOOLBAR.NONE`。下端の持ち上げ
-   (`bottomEdgeOffset({ toolbar, tier, floorOpen })`) も同じ値を受け取り、段ごとに standing /
+   (`bottomEdgeOffset({ toolbar, tier, floor })`) も同じ値を受け取り、段ごとに standing /
    transient のどちらで避けるかを宣言する — 一時のツールバーを StoryBar・トーストが覆わない。
    タッチでは指を離しても確定しないので (ADR-023 §6)、キーボードの無い端末ではこの列が唯一の出口。
 2. **入力で出す飾りも幅を問う。** クエストカードの種はマウスのときに撒かれる (`hasFinePointer`) が、
@@ -500,3 +500,15 @@ The design vocabulary is precise inside the ADRs and opaque on screen: a first-t
 
 **Asked at:** `src/GlossaryCensus.test.js` — every UI-facing string in `src/**` (comments, throw arguments and `why:` removed by `census/uiText.js`) is scanned for the retired phrases and ADR numbers; files whose text never reaches the screen are declared with a reason (`NOT_SCREEN_TEXT`; `ContextValidator`'s `summary:` lines are still scanned because Questions rows draw them). The same file fails on `showToast(… err.message …)`.
 
+## The Bottom Edge Is Read From One Hook (ADR-199)
+
+**具体的な規則:**
+
+1. 下端に住む React の部品は `bottomEdgeOffset({ ...useBottomEdge(), tier })` で位置を取る。ツールバーの出方・
+   要件パネルの出方 (`floorStance`)・窓の高さを部品ごとに組み立てない — 1 つでも欠けると、パネルを大きくした日に
+   その部品だけが古い高さで立つ。React の外 (`AppController._updateLinkNetworkEdges`) は同じ関数を直に呼ぶ。
+2. 要件パネルの高さを変える操作は `contextSetFloorSize` だけを書く。引き出しが開いたから畳む、は書かずに導く。
+3. 要件パネルへ連れて行く動詞は、最後に `ContextController._showFloor()` を呼ぶ。スマホでは畳まれているか引き出しの
+   下に居るので、タブを切り替えるだけでは見出しの行に着く (原則 #34)。
+
+問い所: `src/view/FloorSheet.test.js`、`src/view/EdgeOccupancy.test.js`、`e2e/panel-sizes-phone.spec.js`。

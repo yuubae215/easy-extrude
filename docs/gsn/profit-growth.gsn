@@ -261,6 +261,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-194-the-phone-panel-has-room-and-not-clear-lands-on-what-failed.gsn"
 
+                                    solution Adr199Tree
+                                    uuid eea34d75-4f54-450e-a858-ae9002ee8b85
+                                    summary "ADR-199 の論証木 (top goal ThePhonePanelGivesTheViewBack) を吊る。スマホで要件パネルを閉じずに 3D を画面の 7 割で見られ、同じパネルで質問も広く読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-199-the-phone-panel-has-three-heights.gsn"
+
                                 goal AnUnknownSizeIsDecidedByLooking
                                 uuid 67780650-1d24-4ab0-86ae-592f3db8448b
                                 summary "値の質問に、数値を打たずに見て・感覚で答えられる — 大きさを持つ値は比べる 3D の物と並べて、大きさを持たない値 (判定基準) はレーダーとスライダーで。数値を打つしかない質問は、想起の手前で利用者を止める"

@@ -261,9 +261,16 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - The empty-3D note (`Nothing to show in 3D`) is hidden while the Document intake
   drawer is open.
 
-#### Requirements panel on a phone (ADR-194)
-- While the panel is open, the Mobile Toolbar (below) yields its 60px to the
-  panel (220 → 280px); it comes back when the panel closes. An exit row
+#### Requirements panel on a phone (ADR-194, ADR-199)
+- Three heights: the title row only, half (where it opens), and large (up to just
+  below the view gizmo). Tap the title row, drag it, or press ▾ / ▴. Folding hides
+  the contents without dropping a half-typed answer.
+- Opening Properties or the left list folds the panel; closing it gives the picked
+  height back. A press that leads to the panel closes the drawer and shows the contents.
+- Its buttons, tabs and selects are at least 44px tall. The status line and the
+  counters' legend scroll with the contents.
+- While the contents show, the Mobile Toolbar (below) yields its 60px to the
+  panel (220 → 280px); it comes back when the panel is folded or closed. An exit row
   (Confirm / Cancel) never yields.
 - The tab row scrolls sideways; the file name takes one line (full name in its
   title). Example files are named as their template cards.

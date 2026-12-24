@@ -12,13 +12,14 @@ import { CelebrationDefs, ContextCelebration } from '../Feedback/Celebration.jsx
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { FLOOR_TAB, FLOOR_TABS } from '../../view/FloorTabs.js'
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
-import { isNarrowViewport } from '../../view/Viewport.js'
+import { FLOOR_STANCE } from '../../view/FloorSheet.js'
 import { settlementCensus, RESOLUTION } from '../../context/PersonaProjection.js'
 import { settlementLine } from '../../view/SettlementLine.js'
 import { COLOR } from '../../theme/tokens.js'
-import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { glossary, TERM } from '../../view/Glossary.js'
 import { CounterLegend } from './CounterLegend.jsx'
+import { FloorSheetHandle } from './FloorSheetHandle.jsx'
 import { TermHint } from '../Chrome/TermHint.jsx'
 import { coachTermFor, SPOTLIGHT } from '../../view/TermCoach.js'
 import { gapWords, unitOfVariable } from '../../view/RangeWords.js'
@@ -93,12 +94,12 @@ export function ContextLayer() {
   const conflictDelta = listDelta(prevOpenRefs, openRefs)
   const clearedNow    = (settledRefs(prevOpenRefs, openRefs) ?? []).length > 0
 
-  // Hooks run before the guard (React rule) — the toolbar presence is read every render.
-  const toolbar  = useToolbarPresence()
+  // Hooks run before the guard (React rule) — the bottom edge is read every render.
+  const edge     = useBottomEdge()
+  const isMobile = useIsNarrowViewport()
 
   if (!ctx.active) return null
 
-  const isMobile = isNarrowViewport()
   const headline = settlementLine(census, ctx.conflictMatrix ? openVariableCount(standingsOf(ctx.conflictMatrix.variableSummary)) : undefined)
   // negotiate shows the resolution + record tabs (Questions only when the doc has
   // open ones); ghost shows matrix only (read-only persona filter); author has no
@@ -109,6 +110,28 @@ export function ContextLayer() {
     : ctx.mode === 'ghost' ? FLOOR_TABS.filter(t => t.id === FLOOR_TAB.MATRIX)
     : []
 
+  const folded = edge.floor === FLOOR_STANCE.FOLDED
+
+  const title = <span style={{ color: '#c8c8c8' }}>{TITLE[ctx.mode] ?? 'Context'}</span>
+  // One line on a phone — the full name is one press away in its title
+  // (ADR-194 D2: the name took two of the panel's few lines).
+  const docName = (
+    <span data-floor-doc-name title={ctx.docMeta?.name ?? 'Context'} style={{
+      marginLeft: '6px', fontWeight: 'normal', fontSize: '10px', color: '#888',
+      ...(isMobile ? { flex: '1 1 0', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
+    }}>
+      {ctx.docMeta?.name ?? 'Context'}
+    </span>
+  )
+  const settlement = (
+    <LandingFlash tick={conflictTick} active={clearedNow}
+      style={{ padding: '4px 8px 0', fontSize: '10px', color: headline.settled ? '#22C55E' : '#cc6666' }}>
+      <span data-settlement-line>{headline.text}</span>
+      {' '}
+      <DeltaChip value={conflictDelta} goodWhenPositive={false} label="resolution steps" />
+    </LandingFlash>
+  )
+
   return (
     // `data-coach-target` — what the first-time coach lights up for this panel's word (ADR-188).
     <div data-coach-target={SPOTLIGHT.PANEL} style={{
@@ -118,8 +141,8 @@ export function ContextLayer() {
       // InfoBar は位置も高さも変えず、場はその上に開く (原則 #15 Fixed Slots)。
       left:       '0',
       right:      '0',
-      bottom:     `${bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR })}px`,
-      height:     `${floorHeight({ toolbar })}px`,
+      bottom:     `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.FLOOR })}px`,
+      height:     `${floorHeight(edge)}px`,
       background: 'rgba(30, 30, 30, 0.96)',
       borderTop:  '1px solid #3a3a3a',
       // Below the edge docks (Outliner / N panel, z:90 → they keep their own
@@ -142,38 +165,38 @@ export function ContextLayer() {
           watcher would lose its history on tab switch), and mounting exactly
           one enforces the budget of 1 concurrent celebration structurally. */}
       <ContextCelebration />
-      <div style={{ padding: '8px 10px 4px', fontWeight: 'bold', display: 'flex', flexWrap: 'wrap', alignItems: 'baseline' }}>
-        <span style={{ color: '#c8c8c8' }}>{TITLE[ctx.mode] ?? 'Context'}</span>
-        {/* The word this mode's first-time card explained (ADR-188), one tap away
-            again — the card says so. */}
-        {/* `order: 1` puts the opened line under the whole row, so the name and ✕ stay up. */}
-        {coachTermFor(ctx) && <TermHint term={coachTermFor(ctx)} noteStyle={{ order: 1 }} />}
-        {/* One line on a phone — the full name is one press away in its title
-            (ADR-194 D2: the name took two of the panel's few lines). */}
-        <span data-floor-doc-name title={ctx.docMeta?.name ?? 'Context'} style={{
-          marginLeft: '6px', fontWeight: 'normal', fontSize: '10px', color: '#888',
-          ...(isMobile ? { flex: '1 1 0', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } : {}),
-        }}>
-          {ctx.docMeta?.name ?? 'Context'}
-        </span>
-        <button
-          onClick={() => callbacks.onContextExit?.()}
-          title="Close"
-          style={{
-            marginLeft: 'auto', background: 'transparent', border: 'none',
-            color: '#888', cursor: 'pointer', fontSize: '14px', lineHeight: '1',
-            padding: '0 2px',
-          }}
-        >
-          ✕
-        </button>
-      </div>
-      {/* The header counters' legend, printed: a phone cannot hover the
-          counters, and tapping them opens this panel (#481). Static — the
-          floor still does not count (ADR-105). */}
-      <CounterLegend />
+      {isMobile ? (
+        <FloorSheetHandle stance={edge.floor} onClose={() => callbacks.onContextExit?.()}>
+          {title}
+          {docName}
+        </FloorSheetHandle>
+      ) : (
+        <div style={{ padding: '8px 10px 4px', fontWeight: 'bold', display: 'flex', flexWrap: 'wrap', alignItems: 'baseline' }}>
+          {title}
+          {/* The word this mode's first-time card explained (ADR-188), one tap away
+              again — the card says so. */}
+          {/* `order: 1` puts the opened line under the whole row, so the name and ✕ stay up. */}
+          {coachTermFor(ctx) && <TermHint term={coachTermFor(ctx)} noteStyle={{ order: 1 }} />}
+          {docName}
+          <button
+            onClick={() => callbacks.onContextExit?.()}
+            title="Close"
+            style={{
+              marginLeft: 'auto', background: 'transparent', border: 'none',
+              color: '#888', cursor: 'pointer', fontSize: '14px', lineHeight: '1',
+              padding: '0 2px',
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+      {/* The header counters' legend, printed: touch cannot hover the counters, and
+          tapping them opens this panel (#481). Static — the floor still does not
+          count (ADR-105). */}
+      {!isMobile && <CounterLegend />}
 
-      {tabs.length > 1 && (
+      {!folded && tabs.length > 1 && (
         // The row scrolls sideways when the tabs are wider than the screen — a
         // phone cut "Overview" off with no way to reach it (ADR-194 D2).
         <div data-floor-tabs style={{ display: 'flex', borderBottom: '1px solid #3a3a3a', overflowX: 'auto', flexShrink: 0, scrollbarWidth: 'thin' }}>
@@ -194,8 +217,9 @@ export function ContextLayer() {
                   // 280px any more, so labels get the width they need — the
                   // container's shape is the fix, not a smaller font (D1).
                   padding: '6px 14px', background: 'transparent', border: 'none',
+                  ...(isMobile ? { minHeight: '44px' } : {}),
                   borderBottom: active ? '2px solid #3a7bd5' : '2px solid transparent',
-                  color: active ? '#5a9bf5' : '#999', cursor: 'pointer', fontSize: '11px',
+                  color: active ? '#5a9bf5' : '#999', cursor: 'pointer', fontSize: isMobile ? '13px' : '11px',
                   fontFamily: 'inherit', whiteSpace: 'nowrap',
                 }}
               >
@@ -214,14 +238,27 @@ export function ContextLayer() {
         </div>
       )}
 
-      <LandingFlash tick={conflictTick} active={clearedNow}
-        style={{ padding: '4px 8px 0', fontSize: '10px', color: headline.settled ? '#22C55E' : '#cc6666' }}>
-        <span data-settlement-line>{headline.text}</span>
-        {' '}
-        <DeltaChip value={conflictDelta} goodWhenPositive={false} label="resolution steps" />
-      </LandingFlash>
+      {!isMobile && settlement}
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>
+      {/* Folded, the contents stay mounted but hidden: a half-typed answer and the
+          scroll position survive looking at the 3D view (ADR-199 D1). */}
+      <div data-floor-contents data-touch-targets={isMobile || undefined}
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 8px', visibility: folded ? 'hidden' : 'visible' }}>
+        {/* On a phone the one-line status and the legend scroll with the contents:
+            fixed, they took the lines the 44px rows above need (ADR-199 D4). */}
+        {isMobile && (
+          <>
+            {settlement}
+            <CounterLegend>
+              {coachTermFor(ctx) && (
+                <>
+                  <span style={{ fontSize: '10px', color: COLOR.textSecondary }}>About “{TITLE[ctx.mode]}”</span>
+                  <TermHint term={coachTermFor(ctx)} />
+                </>
+              )}
+            </CounterLegend>
+          </>
+        )}
         {/* Authoring is where a drag on someone else's claim becomes a proposal,
             so the floor is rendered here too — otherwise the proposal a gesture
             just created would have nowhere to appear (PHILOSOPHY #11). */}

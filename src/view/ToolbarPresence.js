@@ -52,7 +52,8 @@ export const isNarrowPresence = presence =>
  *   narrow      — 狭いレイアウトか (`isNarrowViewport`)
  *   finePointer — 精密ポインタを持つか (`hasFinePointer`)
  *   exitRow     — 今の列が操作の出口か (`UIStateManager.updateMobileToolbar` が宣言する)
- *   floorOpen   — 下部の要求パネル (場) が開いているか (`floorIsOpen`)
+ *   floorOpen   — 下部の要求パネル (場) が中身を見せているか (`floorShowsContents`)。
+ *                 見出しだけに畳んでいるあいだは列を取り上げない (ADR-199 D2)
  * @returns {string} `TOOLBAR` のいずれか
  */
 export function toolbarPresence({ narrow, finePointer, exitRow, floorOpen = false }) {

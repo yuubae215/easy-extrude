@@ -244,7 +244,17 @@ export function breatheGlowKeyframes(steps = 8) {
  * Keyframes shared by every Tier A chrome surface (inline styles cannot
  * express keyframes). Mounted once by `ChromeDefs` in UIShell.
  */
+// Room for a finger on a phone (ADR-199 D4) — the first rules below. The requirements
+// panel's own controls grow to 44px. The header's cannot (seven 44px-wide ones do not
+// fit 320px), so each takes the header's whole height and its picture stays its size.
+// The child combinators keep the menus that open from the header out of it.
 export const CHROME_CSS = `
+[data-touch-targets] button:not([data-term-hint]),
+[data-touch-targets] select { min-height: 44px; }
+header[data-narrow] > button, header[data-narrow] > * > button { position: relative; }
+header[data-narrow] > button::after, header[data-narrow] > * > button::after {
+  content: ''; position: absolute; inset: -12px -1px;
+}
 @keyframes eaChromeEnter {
   from { opacity: 0; transform: translateY(5px); }
   to   { opacity: 1; transform: none; }
