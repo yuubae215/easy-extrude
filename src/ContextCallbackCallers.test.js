@@ -13,6 +13,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { assertDeclarationsExist } from './census/partition.js'
 import { collectSources, stripCommentsFlat, relPath, repoPath } from './census/sources.js'
 
 const REGISTRAR = 'src/controller/ContextController.js'
@@ -30,5 +31,11 @@ test('ContextController が登録した操作は、どれも登録元以外の�
     .filter(f => relPath(f) !== REGISTRAR && !/\.test\.jsx?$/.test(f))
     .map(f => stripCommentsFlat(readFileSync(f, 'utf8'))).join('\n')
   const orphans = names.filter(n => !new RegExp(`\\b${n}\\b`).test(callers))
-  assert.deepEqual(orphans, Object.keys(NO_CALLER), '画面から呼ばれない操作がある — 入口を作るか、登録ごと消すこと')
+  assert.deepEqual(orphans.filter(n => !(n in NO_CALLER)), [], '画面から呼ばれない操作がある — 入口を作るか、登録ごと消すこと')
+  assertDeclarationsExist({
+    what: '呼び手の無い操作の例外',
+    declarations: Object.entries(NO_CALLER).map(([key, why]) => ({ key, why })),
+    exists: key => orphans.includes(key),
+    onStale: '呼び手が付いたか登録が消えた — NO_CALLER の行を消すこと',
+  })
 })
