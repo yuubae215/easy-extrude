@@ -232,6 +232,17 @@ test('衝突は議題化されるまで記録されない — 見ているだけ
   assert.equal(svc.agendaCounters().agenda, 0, '0 は正当 — 隠さず出す')
 })
 
+test('承認し終えた衝突はヘッダーの ≈ に数えない — R6 が導出し続けても (#483)', async () => {
+  const svc = await loaded()
+  const conflict = svc.getValidatorResult().conflicts.find(c => c.resolvedBy)
+  const before = svc.agendaCounters().conflicts
+  await svc.approveDecision(conflict.resolvedBy, VC)
+  assert.ok(svc.getValidatorResult().conflicts.some(c => c.ref === conflict.ref), '衝突の導出そのものは消えない')
+  assert.equal(svc.agendaCounters().conflicts, before - 1)
+  await svc.unapproveDecision(conflict.resolvedBy, VC)
+  assert.equal(svc.agendaCounters().conflicts, before)
+})
+
 test('議題化 → 決着は関与者全員の鍵を要る (D5 / n-ary)', async () => {
   const svc = await loaded()
   const conflictRef = svc.getValidatorResult().conflicts[0].ref

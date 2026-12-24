@@ -14,7 +14,7 @@ import { FLOOR_TAB, FLOOR_TABS } from '../../view/FloorTabs.js'
 import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
 import { settlementCensus, RESOLUTION } from '../../context/PersonaProjection.js'
-import { settlementLine } from '../../view/SettlementLine.js'
+import { settlementLine, nextStepAfterApproval } from '../../view/SettlementLine.js'
 import { COLOR } from '../../theme/tokens.js'
 import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { glossary, TERM } from '../../view/Glossary.js'
@@ -99,6 +99,9 @@ export function ContextLayer() {
   if (!ctx.active) return null
 
   const isMobile = isNarrowViewport()
+  const nextStep = ctx.mode === 'negotiate'
+    ? nextStepAfterApproval(census, { questions: ctx.form?.length ?? 0, checks: ctx.checksSummary })
+    : null
   const headline = settlementLine(census, ctx.conflictMatrix ? openVariableCount(standingsOf(ctx.conflictMatrix.variableSummary)) : undefined)
   // negotiate shows the resolution + record tabs (Questions only when the doc has
   // open ones); ghost shows matrix only (read-only persona filter); author has no
@@ -219,6 +222,12 @@ export function ContextLayer() {
         <span data-settlement-line>{headline.text}</span>
         {' '}
         <DeltaChip value={conflictDelta} goodWhenPositive={false} label="resolution steps" />
+        {nextStep && (
+          <button data-next-step={nextStep.callback} onClick={() => callbacks[nextStep.callback]?.(...nextStep.args)}
+            style={{ marginLeft: '8px', background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '3px', color: COLOR.textPrimary, padding: '2px 8px', fontSize: '11px', cursor: 'pointer', ...(isMobile ? { minHeight: '44px', padding: '2px 12px' } : {}) }}>
+            {nextStep.text} ▸
+          </button>
+        )}
       </LandingFlash>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>
@@ -282,7 +291,7 @@ function AuthorConflicts({ conflicts = [], order = [] }) {
     <>
       <div style={{ color: '#999', marginBottom: '6px', fontSize: '11px', lineHeight: 1.5 }}>
         Drag each actor's admissible zone directly in 3D. Overlap clears the conflict (green); separation brings it back (red).
-        Committing writes the change back to the document as an undoable requirement edit (3D is the input device, the contract is the text DSL).
+        Letting go saves the change to the requirements file; you can undo it.
       </div>
       {conflicts.length === 0 && (
         <div style={{ color: '#22C55E', fontSize: '11px' }}>✓ No conflicts — all admissible regions intersect</div>

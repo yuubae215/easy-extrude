@@ -36,7 +36,7 @@ export function createSettleAgendaCommand(ctxService, ref, signature, viewContex
       'instead of settling unsigned (ADR-104 D5 / PHILOSOPHY #11).')
   }
   return {
-    label: `Settle ${ref}`,
+    label: `Decide ${ref}`,
     execute() { return ctxService.settleAgendaItem(ref, signature, viewContext) },
     undo()    { return ctxService.restoreAgendaItem(ref, viewContext) },
   }

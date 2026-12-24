@@ -880,6 +880,9 @@ CommandStack — Ctrl+Z reverts the approval and the Matrix cell flips ✓→◐
 doc name + a live "N unresolved conflicts" line; ✕ closes the overlay (`onContextExit`). Distinct from
 [K]: [K] is a tutorial story (transient approvals), [M] mutates the canonical document.
 
+Once every step is approved, the panel's top line adds one next step (#483): the open questions, the checks
+that do not pass, or saving the requirements file.
+
 **Raising a conflict for a decision** (#483): each open conflict's card under the Matrix carries
 `Who raises it` + `Raise for a decision` (`RaiseConflict.jsx`, negotiate mode only). Once raised, the
 control becomes `awaiting decision — open Floor ▸`; after the item is closed it reads `Raise again for a

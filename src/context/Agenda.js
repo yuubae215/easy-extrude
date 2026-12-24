@@ -329,12 +329,15 @@ export function projectAgenda(ctx, validatorResult = {}) {
  *
  * @param {object} ctx
  * @param {{conflicts?: object[]}} [validatorResult]
- * @param {{undeclaredOwners?: number}} [counts] — supplied by the owner census
+ * @param {{openConflicts: number, undeclaredOwners?: number}} counts — `openConflicts`
+ *   is read by the caller through `isSettled` (#483): R6 keeps deriving a conflict
+ *   after its decision is approved, so the raw list is not what is left to resolve
  * @returns {{conflicts: number, agenda: number, unowned: number}}
  */
-export function agendaCounters(ctx, validatorResult = {}, counts = {}) {
+export function agendaCounters(ctx, validatorResult, counts) {
+  if (!Number.isInteger(counts?.openConflicts)) throw new Error('[Agenda] agendaCounters needs openConflicts — a missing count is not 0 (PHILOSOPHY #31)')
   return {
-    conflicts: (validatorResult.conflicts ?? []).length,
+    conflicts: counts.openConflicts,
     agenda:    openAgendaCount(projectAgenda(ctx, validatorResult)),
     unowned:   counts.undeclaredOwners ?? 0,
   }

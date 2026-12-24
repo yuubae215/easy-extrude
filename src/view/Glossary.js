@@ -151,7 +151,7 @@ export const GLOSSARY = Object.freeze({
     internal: 'conflict (R6)',
     label:    'conflicts',
     explain:  'Requirements that cannot all be met at once. Recomputed every time the requirements change \u2014 ignoring one does not make it go away.',
-    retired:  [],
+    retired:  [/\bDSM\b/, /\binto a DAG\b/, /\bnegotiation clusters?\b/i, /\bpersona projection\b/i, /\bSettle(?: jointly)?\b/],
   },
   [TERM.AGREED_CRITERIA]: {
     internal: 'criteria line (ADR-165)',

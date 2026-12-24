@@ -687,6 +687,7 @@ export class ContextService extends EventEmitter {
    */
   agendaCounters() {
     return agendaCounters(this._doc ?? {}, this._validatorResult ?? {}, {
+      openConflicts: this._doc ? this.projectOrder().filter(s => s.kind === 'conflict' && !isSettled(s)).length : 0,
       undeclaredOwners: undeclaredOwners(this._doc ?? {}).length,
     })
   }

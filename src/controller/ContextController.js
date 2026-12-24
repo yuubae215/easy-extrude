@@ -51,6 +51,7 @@ import { createSettleAgendaCommand, createCloseUndecidedCommand } from '../comma
 import { EDIT_PERMISSION, TARGET_KIND, isOwnerlessDeclared, declareZoneOwner } from '../context/Ownership.js'
 import { makeProposal, PROPOSAL_REF_PREFIX } from '../context/Proposal.js'
 import { AGENDA_REF_PREFIX, AGENDA_SOURCE } from '../context/Agenda.js'
+import { decisionWords } from '../view/RangeWords.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { projectResolutionOrder, approvedDecisionRefs } from '../context/PersonaProjection.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
@@ -2285,16 +2286,9 @@ export class ContextController {
     ctrl._commandStack.push(cmd)        // post-hoc record (CODE_CONTRACTS push vs execute)
     ctrl._refreshUndoRedoState()
 
-    // Summarise the nominal(s) the Decision fixes (single: nominal; n-ary: nominals{}).
-    const d = (this._ctxService.getDoc()?.decisions ?? []).find(x => x.ref === decisionRef)
-    let detail = ''
-    if (d?.nominals) {
-      detail = Object.entries(d.nominals).map(([v, n]) => `${v.replace(/^v_/, '')}=${n}`).join(', ')
-    } else if (d?.nominal != null) {
-      detail = `${String(d.resolves).replace(/^conflict_v_/, '')}=${d.nominal}`
-    }
-    const kind = d?.nominals ? 'Settled jointly' : 'Settled'
-    ctrl._uiView.showToast(`${kind}: ${decisionRef}${detail ? ` — ${detail}` : ''}`, { type: 'info' })
+    const doc = this._ctxService.getDoc()
+    const words = decisionWords((doc?.decisions ?? []).find(x => x.ref === decisionRef), doc?.variables)
+    ctrl._uiView.showToast(`Approved: ${words || decisionRef}`, { type: 'info' })
   }
 
   // ── Ownership / proposals / agenda (ADR-104) ─────────────────────────────────
