@@ -46,6 +46,9 @@ export const DOC_INTAKE_TAB = Object.freeze({
   INTAKE: 'intake',
 })
 
+/** 開いたときに着く欄 (原則 #34)。無ければ面の先頭。 */
+export const DOC_INTAKE_FOCUS = Object.freeze({ NEW_VARIABLE: 'new-variable' })
+
 /**
  * 面の宣言表。progressive disclosure: wizard ⊃ assisted forms ⊃ expert forms
  * (ADR-063 Phase 3 が「Wizard の隣が Intake」と設計した関係は不変 — 変わったのは

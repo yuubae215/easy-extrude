@@ -262,7 +262,7 @@ export const useUIStore = create((set, get) => ({
   },
 
   // ── 文書の入口 (ADR-106 D3 / 恒久住所は ADR-112) ────────────────────────────
-  // `null` = 閉じている / `{ tab }` = 開いている。Wizard と Intake は「入力」で
+  // `null` = 閉じている / `{ tab, focus }` = 開いている (`focus` = 着く欄 / 無ければ null)。Wizard と Intake は「入力」で
   // あって「解消」ではないので場のタブではなく、最終的な住所は ADR-112 (Phase 5.2)
   // が決める。基数は 0..1 で、0 は既定値ではなく「まだ入口を開いていない」。
   docIntake: null,
@@ -752,7 +752,7 @@ export const useUIStore = create((set, get) => ({
     })),
     // 文書の入口の開閉 (ADR-106 D3)。`null` で閉じる。未宣言の面では throw する
     // ので、面を増やすには宣言表に足すしかない (原則 #31)。
-    setDocIntake: (tab) => set({ docIntake: tab === null ? null : { tab: docIntakeTabOrThrow(tab) } }),
+    setDocIntake: (tab, focus = null) => set({ docIntake: tab === null ? null : { tab: docIntakeTabOrThrow(tab), focus } }),
 
     // The floor's tab domain is a bounded declaration now (ADR-106 D5): an
     // undeclared value throws instead of being stored, so a retired tab cannot

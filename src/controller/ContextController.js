@@ -122,7 +122,7 @@ import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
 import { standingsOf } from '../view/VariableStanding.js'
-import { DOC_INTAKE_TAB } from '../view/DocIntake.js'
+import { DOC_INTAKE_TAB, DOC_INTAKE_FOCUS } from '../view/DocIntake.js'
 import conflictContext from '../../examples/cell_conflict_context.json' with { type: 'json' }
 import regionContext from '../../examples/cell_region_context.json' with { type: 'json' }
 import phase2Context from '../../examples/cell_phase2_context.json' with { type: 'json' }
@@ -257,6 +257,7 @@ export class ContextController {
     // 文書の入口 (ADR-106 D3 / 恒久住所は ADR-112)。場のタブではないので、場の開閉とは
     // 別の入口を持つ。
     registerCallback('onOpenDocIntake',          (tab)        => this.openDocIntake(tab))
+    registerCallback('onAddVariable',            ()           => this.openDocIntake(DOC_INTAKE_TAB.INTAKE, DOC_INTAKE_FOCUS.NEW_VARIABLE))
     registerCallback('onCloseDocIntake',         ()           => this.closeDocIntake())
     registerCallback('onWizardStart',            (defId)      => this.startWizard(defId))
     registerCallback('onWizardNext',             ()           => this.wizardNext())
@@ -1293,8 +1294,9 @@ export class ContextController {
    * requiring one was an artefact of them having been floor tabs.
    *
    * @param {string} tab — DOC_INTAKE_TAB value
+   * @param {string|null} [focus] — DOC_INTAKE_FOCUS value: the field to land on
    */
-  openDocIntake(tab) {
+  openDocIntake(tab, focus = null) {
     if (!this._ctxService.loaded) {
       this._ctrl._uiView.showToast(
         'Start a context first (New Project / Import) — intake writes into a document.',
@@ -1302,7 +1304,7 @@ export class ContextController {
       )
       return
     }
-    useUIStore.getState().actions.setDocIntake(tab)
+    useUIStore.getState().actions.setDocIntake(tab, focus)
   }
 
   /** Close the document-intake container. Committed entries stay in the doc. */

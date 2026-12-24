@@ -42,7 +42,7 @@ import {
   NAVIGATOR_SIDE, NAVIGATOR_SIDES, DECLARED_NAVIGATOR_SIDES,
   NAVIGATOR_SIDE_BY_SELECTION_KIND, navigatorSideForKind, navigatorSideOrThrow,
   navigatorSideDeclaration, SURFACE_ROLE,
-  SEMANTIC_SIDE_KIND, DECLARED_SEMANTIC_SIDE_KINDS,
+  SEMANTIC_SIDE_KIND, DECLARED_SEMANTIC_SIDE_KINDS, navigatorAdd, NAVIGATOR_SIDE as SIDE,
   semanticSideSummary, semanticSideDeclaration,
 } from './view/NavigatorSides.js'
 
@@ -169,7 +169,7 @@ test('意味側の窓の callback は src/ のどこかで 1 度登録されて�
   // 文字列の配線は typo がクリックの瞬間まで出ない。押しても何も起きない窓は
   // 無言の no-op (原則 #11)。
   const all = collectSources().map(f => stripCommentsFlat(readFileSync(f, 'utf8'))).join('\n')
-  for (const cb of ['onSelectVariable', 'onOpenTemplateGallery', 'onWizardStart']) {
+  for (const cb of ['onSelectVariable', 'onOpenTemplateGallery', 'onWizardStart', 'onAddVariable']) {
     assert.ok(all.includes(`registerCallback('${cb}'`),
       `意味側が呼ぶ callback "${cb}" が src/ のどこにも登録されていない`)
   }
@@ -197,4 +197,13 @@ test('走査が空回りしていない (母数の liveness)', () => {
   assert.ok(SELECTABLE_KINDS.length >= 2, '選択可能種の導出が壊れている')
   assert.ok(DECLARED_NAVIGATOR_SIDES.length === 2, `ナビゲータの側が ${DECLARED_NAVIGATOR_SIDES.length} 個`)
   assert.ok(collectSources().length > 50, 'src/ の走査に失敗している')
+})
+
+test('下のボタンは、その側が並べているものを足す (#495)', () => {
+  const none = { kind: SEMANTIC_SIDE_KIND.NO_DOCUMENT }
+  assert.equal(navigatorAdd(SIDE.GEOMETRY, none).callback, 'outlinerOnAdd')
+  assert.equal(navigatorAdd(SIDE.SEMANTIC, none), null)
+  for (const kind of [SEMANTIC_SIDE_KIND.NO_VARIABLES, SEMANTIC_SIDE_KIND.VARIABLES]) {
+    assert.equal(navigatorAdd(SIDE.SEMANTIC, { kind }).callback, 'onAddVariable')
+  }
 })
