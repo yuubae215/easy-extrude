@@ -441,7 +441,7 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
             onClick={() => callbacks.onSelectVariable?.(row.ref)}
             title={row.description ?? row.ref}
             style={{
-              // Wraps (ADR-193): the standing drops under the ref in the 180px drawer
+              // Wraps (ADR-193): the standing drops under the ref in a narrow panel
               // instead of widening the row and scrolling the tab sideways.
               display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px',
               padding: '3px 10px',

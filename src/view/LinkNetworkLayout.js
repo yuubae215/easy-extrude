@@ -114,7 +114,7 @@ import { mobilityBetween, MOBILITY } from '../domain/arrangement.js'
 export const PANEL_W = 220
 /**
  * Panel height bounds — unchanged since ADR-048. The cap is set by the Map
- * vertical toolbar sharing the left:188px column (~490px lower edge @720px
+ * vertical toolbar sharing the column beside the left panel (~490px lower edge @720px
  * viewport). Content taller than the cap scrolls inside it.
  */
 export const MIN_PANEL_H = 152
