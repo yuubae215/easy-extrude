@@ -880,6 +880,13 @@ CommandStack — Ctrl+Z reverts the approval and the Matrix cell flips ✓→◐
 doc name + a live "N unresolved conflicts" line; ✕ closes the overlay (`onContextExit`). Distinct from
 [K]: [K] is a tutorial story (transient approvals), [M] mutates the canonical document.
 
+**Raising a conflict for a decision** (#483): each open conflict's card under the Matrix carries
+`Who raises it` + `Raise for a decision` (`RaiseConflict.jsx`, negotiate mode only). Once raised, the
+control becomes `awaiting decision — open Floor ▸`; after the item is closed it reads `Raise again for a
+decision`. The empty Floor tab leads there (`Raise a conflict from the Matrix tab ▸`) and lands on the
+button. The Floor badge counts only items awaiting decision, the same number as the header's ⚑. A decided
+row whose conflict is still open says so, because deciding does not change the conflict's own standing.
+
 The **Why** tab (`WhyBreadcrumb`, ADR-052 Phase 2) is the φ⁻¹ provenance readout. Selecting a
 derived entity in 3D (e.g. a 設置許容ゾーン) climbs the canonical document's derived→source edges
 and shows, top-down in 5W1H order, the **Why** the placement exists (KPI / クライテリア / Intent),

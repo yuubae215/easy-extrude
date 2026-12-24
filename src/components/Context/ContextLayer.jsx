@@ -3,6 +3,8 @@ import { ConflictMatrix } from '../ContextDemo/ConflictMatrix.jsx'
 import { NegotiationClusterView } from '../ContextDemo/NegotiationClusterView.jsx'
 import { FormPanel } from './FormPanel.jsx'
 import { AgendaPanel } from './AgendaPanel.jsx'
+import { RaiseConflict } from './RaiseConflict.jsx'
+import { openAgendaCount } from '../../context/Agenda.js'
 import { WhyBreadcrumb } from './WhyBreadcrumb.jsx'
 import { WhyTreeView } from './WhyTreeView.jsx'
 import { FeedbackDefs, DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
@@ -181,7 +183,7 @@ export function ContextLayer() {
               tab.id === FLOOR_TAB.MATRIX    ? (ctx.conflictMatrix ? openVariableCount(standingsOf(ctx.conflictMatrix.variableSummary)) : 0) :   // the Document tab's count too (ADR-193 D2)
               tab.id === FLOOR_TAB.CLUSTER   ? census.open :
               tab.id === FLOOR_TAB.QUESTIONS ? (ctx.form?.length ?? 0) :
-              tab.id === FLOOR_TAB.AGENDA    ? (ctx.agendaRows?.filter(r => !r.settled).length ?? 0) :
+              tab.id === FLOOR_TAB.AGENDA    ? openAgendaCount(ctx.agendaRows) :
               tab.id === FLOOR_TAB.WHY       ? (ctx.provenance?.gaps?.filter(g => !g.resolved).length ?? 0) : 0
             return (
               <button
@@ -237,6 +239,9 @@ export function ContextLayer() {
             // state of its own, which is what keeps the entrance count at five.
             selectedVariables={selection.kind === 'variables' ? selection.members : []}
             onSelectVariable={callbacks.onSelectVariable}
+            // Raising writes the record, so only the deciding mode offers it —
+            // the read-only persona view and the tutorial pass nothing (#483).
+            renderConflictAction={ctx.mode === 'negotiate' ? (ref => <RaiseConflict conflictRef={ref} />) : null}
           />
         )}
         {ctx.mode === 'negotiate' && ctx.inspectorTab === FLOOR_TAB.CLUSTER && (

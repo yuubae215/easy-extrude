@@ -41,6 +41,8 @@ import { STANDING, standingWords, variableStanding } from '../../view/VariableSt
  * @param {(actor:string|null)=>void} props.onSetFilter — toggle handler
  * @param {string[]} [props.selectedVariables] — refs the selection currently holds
  * @param {(ref:string)=>void} [props.onSelectVariable] — the window's verb
+ * @param {(conflictRef:string)=>React.ReactNode} [props.renderConflictAction] — what a
+ *   conflict's card offers to do about it; absent = a read-only matrix
  */
 
 const CELL = {
@@ -53,7 +55,7 @@ const CELL = {
 
 const shortActor = (ref) => ref.split('_')[0]
 
-export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables = [], onSelectVariable = null }) {
+export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables = [], onSelectVariable = null, renderConflictAction = null }) {
   const docVariables = useUIStore(s => s.context.variables)
   // "Take me to this variable" (ADR-193 D3): bring its row into view, so the
   // person who pressed Resolve does not have to scroll to find where they are.
@@ -199,6 +201,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
               )}
               <div style={{ fontSize: '10px', color: '#888' }}>{s.between.join('  ×  ')}</div>
               <Ref>{s.actors.join(', ')}{s.resolvedBy ? ` · by ${s.resolvedBy}` : ''}</Ref>
+              {renderConflictAction?.(s.conflictRef)}
             </LandingFlash>
           )
         })}

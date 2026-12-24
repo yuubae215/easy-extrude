@@ -289,6 +289,7 @@ export class ContextController {
     registerCallback('onCriteriaAgreementGuards', (actorRef)  => this._ctxService.agreementGuards(actorRef, this._keyring))
     registerCallback('onLineChangePropose',      ({ target, from, to, rationale, by }) => this.proposeChange(target, from, to, rationale, by))
     registerCallback('onConflictTable',          (ref, by)    => this.tableConflict(ref, by))
+    registerCallback('onRaiseGuards',            (ref)        => this._ctxService.raiseGuards(ref))
     registerCallback('onAgendaSettle',           (ref)        => this.settleAgendaItem(ref))
     registerCallback('onAgendaClose',            (ref, by)    => this.closeAgendaItemUndecided(ref, by))
     // A read, not a command: the panel asks the same predicate that decides, so
@@ -2520,18 +2521,31 @@ export class ContextController {
    * Put a derived conflict on the floor (ADR-104 D4) — the act that starts the
    * record. Looking at conflicts leaves no trace; this does.
    *
+   * What it follows (`supersedes`, U3) comes from the guard, not the caller.
+   * A refusal is shown, never swallowed (PHILOSOPHY #11).
+   *
    * @param {string} conflictRef
-   * @param {string} by
-   * @param {{supersedes?: string}} [opts] — set when re-tabling a settled item (U3)
+   * @param {string} by — an actor of the file; nobody is assumed when it is missing
    */
-  tableConflict(conflictRef, by, opts = {}) {
+  tableConflict(conflictRef, by) {
     const ctrl = this._ctrl
+    const guards = this._ctxService.raiseGuards(conflictRef)
+    const reasons = by ? guards.reasons : [...guards.reasons, 'Choose who raises it — the record names them.']
+    if (reasons.length) {
+      ctrl._uiView.showToast(reasons.join(' '), { type: 'warn' })
+      return null
+    }
+    const opts = guards.supersedes ? { supersedes: guards.supersedes } : {}
     const ref = `${AGENDA_REF_PREFIX}${Date.now().toString(36)}`
     const cmd = createTableConflictCommand(this._ctxService, ref, conflictRef, by, opts, this._viewContext())
     return Promise.resolve(cmd.execute()).then(() => {
       ctrl._commandStack.push(cmd)
       ctrl._refreshUndoRedoState()
       return ref
+    }).catch(err => {
+      ctrl._uiView.showToast(`Could not raise: ${toastReason(err)}`, { type: 'error' })
+      console.error('[ContextController]', err)
+      return null
     })
   }
 

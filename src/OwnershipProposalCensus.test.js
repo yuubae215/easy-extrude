@@ -42,7 +42,7 @@ import {
   unapproveProposal, findProposal, approvalGuards, isStale, rejectProposal,
 } from './context/Proposal.js'
 import {
-  AGENDA_STATE, tableConflict, settleAgendaItem, closeAgendaItemUndecided,
+  AGENDA_STATE, tableConflict, settleAgendaItem, closeAgendaItemUndecided, raiseGuards, projectAgenda, openAgendaCount,
 } from './context/Agenda.js'
 import { emptyKeyring, keyringOf, keyCardinality } from './context/Keyring.js'
 import { validateContext } from './context/ContextValidator.js'
@@ -220,6 +220,22 @@ test('議題の遷移は宣言された 2 本だけ — 再燃は新しい議題
 
   assert.deepEqual(passed.sort(), [...LEGAL_AGENDA_TRANSITIONS].sort(),
     '実際に通った遷移が宣言と一致しない — 図とコードのどちらかが古い')
+})
+
+test('衝突を載せられるのは「衝突中・未解決・決定待ち無し」のときだけ (#483)', () => {
+  for (const inConflict of [true, false]) for (const settled of [true, false]) for (const open of [true, false]) {
+    const doc = open ? tableConflict(seedDoc(), 'ag_1', 'conflict_v_wd', 'mech') : seedDoc()
+    const g = raiseGuards(doc, 'conflict_v_wd', { inConflict, settled })
+    assert.equal(g.ok, inConflict && !settled && !open, JSON.stringify({ inConflict, settled, open }))
+    assert.equal(g.reasons.length === 0, g.ok)
+  }
+})
+
+test('決定待ちの個数は終端の議題を数えない — Floor のバッジとヘッダーの ⚑ が同じ数を言う (#483)', () => {
+  const open = tableConflict(seedDoc(), 'ag_1', 'conflict_v_wd', 'mech')
+  assert.equal(openAgendaCount(projectAgenda(open)), 1)
+  assert.equal(openAgendaCount(projectAgenda(closeAgendaItemUndecided(open, 'ag_1', { by: 'mech' }))), 0)
+  assert.equal(openAgendaCount([]), 0)
 })
 
 // ── 3. 権限 3 状態の母集団 = 「鍵 × 所有者」の全組合せ (derived-partition) ────

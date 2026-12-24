@@ -39,6 +39,7 @@ import {
   projectResolutionOrder,
   projectRegionGhosts,
   approvedDecisionRefs,
+  isSettled,
 } from '../context/PersonaProjection.js'
 import { projectForm } from '../context/FormProjection.js'
 import {
@@ -62,6 +63,7 @@ import {
   closeAgendaItemUndecided,
   restoreAgendaState,
   settlementGuards,
+  raiseGuards,
   projectAgenda,
   agendaCounters,
   findAgendaItem,
@@ -657,6 +659,12 @@ export class ContextService extends EventEmitter {
     if (!item) return { ok: false, reasons: [`No agenda item "${ref}".`], required: [], held: [] }
     const conflict = (this._validatorResult?.conflicts ?? []).find(c => c.ref === item.conflict)
     return settlementGuards(this._doc, item, conflict, keyring)
+  }
+
+  /** Whether this conflict can be raised for a decision, why not, and what it follows (#483). */
+  raiseGuards(conflictRef) {
+    const summary = Object.values(this.projectMatrix()?.variableSummary ?? {}).find(s => s.conflictRef === conflictRef)
+    return raiseGuards(this._doc, conflictRef, { inConflict: !!summary, settled: !!summary && isSettled(summary) })
   }
 
   /** The signature for settling — every involved owner's key, or `null`. */
