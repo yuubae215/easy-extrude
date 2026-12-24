@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { AGENDA_SOURCE, AGENDA_STATE, outcomeProblems, requirementsMissed, valueAxes } from '../../context/Agenda.js'
+import { ANSWER_KIND } from '../../context/FormProjection.js'
+import { OWNER_NONE_DECLARED } from '../../context/Ownership.js'
 import { isSettled } from '../../context/PersonaProjection.js'
 import { CRITERIA_ELEMENTS } from '../../context/CriteriaCatalog.js'
 import { CriteriaLineSection } from './CriteriaLineSection.jsx'
@@ -252,6 +254,33 @@ function OutcomeFields({ conflict, value, onValue, why, onWhy, unit, touch }) {
   )
 }
 
+/**
+ * Who owns the requirements in this conflict, asked on the row that waits for it
+ * (#483). The same questions as on the Questions tab, answered through the same
+ * verb; there they stand among everything else the file leaves open. The author
+ * is shown, never filled in: who wrote it is not who may change it (ADR-104 D2).
+ */
+function OwnerFields({ undeclared, actors, form, requirements, callbacks, touch }) {
+  const choices = [...actors, { ref: OWNER_NONE_DECLARED }]
+  return (
+    <div data-declare-owners style={{ ...small, color: TONE.text, margin: '2px 0 6px' }}>
+      Who owns each requirement? Their approval is what Decide needs.
+      {undeclared.map(ref => {
+        const question = form.find(q => q.answerKind === ANSWER_KIND.OWNER && q.target === ref)
+        return (
+          <div key={ref} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px', ...(touch ? { minHeight: '44px' } : {}) }}>
+            <span>{ref} <span style={{ color: TONE.muted }}>(written by {requirements.find(r => r.ref === ref)?.by ?? '—'})</span></span>
+            <ActorPicker
+              actors={choices} value="" label={`Owner of ${ref}`} touch={touch}
+              onChange={owner => question && owner && callbacks.onAnswerQuestion?.(question.ref, question, { owner })}
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Typed text → the Decision's nominal: one number, or one per axis; null while incomplete. */
 function nominalFrom(conflict, value) {
   const read = (t) => (t === undefined || t.trim() === '' ? NaN : Number(t))
@@ -265,12 +294,13 @@ function nominalFrom(conflict, value) {
  * when there is none, what it gives up, and the button. One component because
  * the button's answer depends on what is typed here.
  */
-function DecideConflict({ row, guards, requirements, variables, callbacks }) {
+function DecideConflict({ row, guards, actors, form, requirements, variables, callbacks }) {
   const [value, setValue] = useState({})
   const [why, setWhy] = useState('')
   const touch = isNarrowViewport()
   const { conflict, decision } = guards
   const unit = conflict ? unitOfVariable(variables, conflict.variable) : undefined
+  const description = conflict && variables.find(v => v.ref === conflict.variable)?.description
 
   const nominal  = !conflict ? null : decision ? decision.nominal ?? null : nominalFrom(conflict, value)
   const outcome  = decision ? null : { nominal, rationale: why }
@@ -280,6 +310,10 @@ function DecideConflict({ row, guards, requirements, variables, callbacks }) {
 
   return (
     <div style={{ flexBasis: '100%' }}>
+      {description && <div data-variable-description={conflict.variable} style={{ ...small, color: TONE.text, marginBottom: '4px' }}>{description}</div>}
+      {guards.undeclared.length > 0 && (
+        <OwnerFields undeclared={guards.undeclared} actors={actors} form={form} requirements={requirements} callbacks={callbacks} touch={touch} />
+      )}
       {decision && (
         <div data-decision-on-table={decision.ref} style={{ ...small, color: TONE.text, marginTop: '2px' }}>
           Proposed: {decisionWords(decision, variables) || decision.ref}
@@ -308,15 +342,6 @@ function DecideConflict({ row, guards, requirements, variables, callbacks }) {
       </button>
       {/* The reason travels with the disabled control, always. */}
       {!ready && <div style={{ ...small, color: TONE.pending, marginTop: '4px' }}>{reasons.join(' ')}</div>}
-      {guards.ownersMissing && (
-        <button
-          data-declare-owners
-          onClick={() => callbacks.onOpenRequirementsTab?.(FLOOR_TAB.QUESTIONS)}
-          style={{ background: 'transparent', border: `1px solid ${TONE.border}`, color: TONE.text, borderRadius: '3px', padding: '2px 8px', fontSize: '11px', cursor: 'pointer', marginTop: '4px', ...(touch ? { minHeight: '44px' } : {}) }}
-        >
-          Declare owners on the Questions tab ▸
-        </button>
-      )}
     </div>
   )
 }
@@ -378,7 +403,7 @@ function AgendaRow({ row, guards, actors, keyring, ctx, callbacks }) {
       {open && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
           {!isProposal && guards && (
-            <DecideConflict row={row} guards={guards} requirements={ctx.requirements ?? []} variables={ctx.variables ?? []} callbacks={callbacks} />
+            <DecideConflict row={row} guards={guards} actors={actors} form={ctx.form ?? []} requirements={ctx.requirements ?? []} variables={ctx.variables ?? []} callbacks={callbacks} />
           )}
           {isProposal && <button
             onClick={() => callbacks.onProposalApprove?.(row.ref)}

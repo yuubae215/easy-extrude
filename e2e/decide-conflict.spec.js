@@ -70,13 +70,11 @@ test('no decision yet: the value and the reason are written on the Floor tab', a
   const [a, b] = await store(page, `return s.context.conflicts[0].between.map(r => s.context.requirements.find(q => q.ref === r).by)`)
   await raise(page, CONFLICT, a)
 
-  // Nobody owns the requirements yet: the row says so and leads to where that is declared.
+  // Nobody owns the requirements yet: the row asks who does, and assumes nobody.
   const decide = page.locator(`[data-decide="${CONFLICT}"]`)
   await expect(decide).toBeDisabled()
-  await page.locator('[data-declare-owners]').click()
-  await expect.poll(() => store(page, 'return s.context.inspectorTab')).toBe('questions')
-  await declareOwners(page)
-  await tab(page, 'Floor').click()
+  await page.getByLabel('Owner of r_resolution').selectOption('vision_engineer')
+  await page.getByLabel('Owner of r_wd_floor').selectOption('robot_engineer')
   await expect(page.locator('[data-declare-owners]')).toHaveCount(0)
   await page.getByTitle(`Approve as ${b}`).click()
 

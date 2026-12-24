@@ -21,7 +21,7 @@ export function useActingActor(actors, keyring) {
 }
 
 /** The role chooser that goes with `useActingActor`. */
-export function ActorPicker({ actors, value, onChange, label }) {
+export function ActorPicker({ actors, value, onChange, label, touch = false }) {
   return (
     <select
       aria-label={label}
@@ -30,6 +30,8 @@ export function ActorPicker({ actors, value, onChange, label }) {
       style={{
         background: COLOR.surfaceSunken, color: COLOR.textPrimary, border: `1px solid ${COLOR.border}`,
         borderRadius: '3px', fontSize: '11px', padding: '2px', maxWidth: '100%',
+        // 16px on a phone, or iOS zooms the page into the field.
+        ...(touch ? { fontSize: '16px', minHeight: '44px' } : {}),
       }}
     >
       <option value="">{label}…</option>
