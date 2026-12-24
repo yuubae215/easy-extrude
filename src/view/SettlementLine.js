@@ -6,7 +6,7 @@
  * re-derive "is it done?" from `resolvedBy` on its own (原則 #4 / #25).
  *
  * The three cardinalities each get their own sentence (原則 #31):
- *   total 0          → nothing to settle      ("✓ No conflicts or negotiation clusters")
+ *   total 0          → nothing to settle      ("✓ No conflicts to resolve")
  *   open 0, total N  → all approved           ("✓ All N resolution steps approved")
  *   open k > 0       → how many remain, split by reading
  *                      ("2 of 3 resolution steps open · 1 unresolved · 1 awaiting approval")
@@ -18,6 +18,11 @@
  * empty text, so the two never disagree.
  */
 import { variablesToDecideWords } from './VariableStanding.js'
+import { CHECKS_KIND } from '../context/DiscoverySummary.js'
+import { FLOOR_TAB } from './FloorTabs.js'
+
+/** Said wherever there is nothing to resolve (this line and the Cluster tab). */
+export const NOTHING_TO_RESOLVE = '✓ No conflicts to resolve'
 
 /**
  * The line names its noun (resolution steps), and when variables are still to
@@ -39,7 +44,7 @@ export function settlementLine(census, openVariables) {
 function stepsLine(census) {
   const { total, unresolved, proposed, open } = census
   const noun = n => (n === 1 ? 'resolution step' : 'resolution steps')
-  if (total === 0) return { settled: true, text: '✓ No conflicts or negotiation clusters' }
+  if (total === 0) return { settled: true, text: NOTHING_TO_RESOLVE }
   if (open === 0) {
     return { settled: true, text: total === 1 ? '✓ The resolution step is approved' : `✓ All ${total} resolution steps approved` }
   }
@@ -50,4 +55,26 @@ function stepsLine(census) {
     settled: false,
     text: `${open} of ${total} ${noun(total)} open · ${unresolved} unresolved · ${proposed} awaiting approval`,
   }
+}
+
+/**
+ * What to do once every step is approved (#483: the panel said "done" and
+ * stopped). One step, the most useful first: questions still open, checks that
+ * do not pass, then saving. `null` while something is left to resolve, or when
+ * there was nothing to resolve — the panel then has its own line.
+ *
+ * @param {{ total: number, open: number }} census
+ * @param {{ questions: number, checks: {kind: string, failed?: number, blocked?: number} }} rest
+ * @returns {{ text: string, callback: string, args: string[] }|null}
+ */
+export function nextStepAfterApproval(census, { questions, checks }) {
+  if (census.total === 0 || census.open > 0) return null
+  if (questions > 0) {
+    return { text: `Next: answer ${questions === 1 ? 'the open question' : `the ${questions} open questions`}`, callback: 'onOpenRequirementsTab', args: [FLOOR_TAB.QUESTIONS] }
+  }
+  if (checks?.kind === CHECKS_KIND.FAILING) {
+    const n = checks.failed + checks.blocked
+    return { text: `Next: see the ${n === 1 ? 'check that does' : `${n} checks that do`} not pass`, callback: 'onShowFailingChecks', args: [] }
+  }
+  return { text: 'Next: save the requirements file with these decisions', callback: 'onExportCtxJson', args: [] }
 }

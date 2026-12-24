@@ -15,11 +15,11 @@ const store = (page, body) => page.evaluate(async (body) => {
   return new Function('s', body)(useUIStore.getState())
 }, body)
 
-async function openPanel(page) {
+async function openPanel(page, template = 'cell_conflict') {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
   await page.goto('./')
   await expect(page.getByRole('button', { name: 'Toggle properties panel' })).toBeVisible()
-  await store(page, "return s.callbacks.onSelectTemplate('cell_conflict')")
+  await store(page, `return s.callbacks.onSelectTemplate('${template}')`)
   await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
 }
 
@@ -105,6 +105,14 @@ test('a press that leads to the panel lands on its contents, not on a title row'
   await store(page, "s.callbacks.onOpenRequirementsTab('questions')")
   expect(await panelTop(page)).toBe(half)
   expect(await store(page, 'return s.nPanelVisible')).toBe(false)
+})
+
+test('the failing checks open in view even when the panel is large', async ({ page }) => {
+  await openPanel(page, 'cell_robotics')
+  const half = await panelTop(page)
+  await larger(page).tap()
+  await page.getByText('Show what did not pass').first().tap()
+  expect(await panelTop(page)).toBe(half)
 })
 
 test('a half-typed answer survives folding the panel', async ({ page }) => {

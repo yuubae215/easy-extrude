@@ -2,6 +2,7 @@ import { Badge, Ref } from './ContextInspector.jsx'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { isSettled, settlementCensus } from '../../context/PersonaProjection.js'
+import { NOTHING_TO_RESOLVE } from '../../view/SettlementLine.js'
 
 /**
  * NegotiationClusterView — resolution-order ("meeting design") visualization
@@ -39,7 +40,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
   const settledSteps = settledRefs(prevOpenSteps, openSteps) ?? []
 
   if (!order || order.length === 0) {
-    return <div style={{ color: '#22C55E', fontSize: '11px' }}>✓ No conflicts or negotiation clusters</div>
+    return <div style={{ color: '#22C55E', fontSize: '11px' }}>{NOTHING_TO_RESOLVE}</div>
   }
 
   // A step can only be approved once every upstream step it depends on is
@@ -47,15 +48,16 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
   // settle first (ADR-049 invariant 8, DSM partitioning order).
   const approvedByRef = Object.fromEntries(order.map(s => [s.ref, isSettled(s)]))
   const allApproved   = order.every(isSettled)
+  // A step is named by what it decides, not by its derived id.
+  const names = (ref) => order.find(s => s.ref === ref)?.variables.join(' + ') ?? ref
   const approve = (ref) => onApprove?.(ref)
 
   return (
     <>
       <div style={{ color: '#999', marginBottom: '8px', fontSize: '11px' }}>
-        Contracting clusters turns the dependencies into a DAG, giving the order in which to stack joint Decisions (DSM partitioning).
-        Single-variable conflicts can be settled independently; coupled clusters are settled together with an n-ary Decision.
-        Approve from the top down.
-        <DeltaChip value={openDelta} goodWhenPositive={false} label="unsettled" />
+        What to resolve, in order — work from the top down. A step with one variable is decided on its own;
+        a joint step decides several variables at once, because changing one affects the others.
+        <DeltaChip value={openDelta} goodWhenPositive={false} label="open" />
       </div>
 
       {allApproved && (
@@ -63,7 +65,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
           color: '#22C55E', fontSize: '11px', marginBottom: '8px',
           padding: '5px 7px', background: '#16341f', border: '1px solid #225c34', borderRadius: '4px',
         }}>
-          ✓ All Decisions settled — negotiation clusters resolved
+          ✓ Every step is approved
         </LandingFlash>
       )}
 
@@ -91,7 +93,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
                   {step.order + 1}
                 </span>
                 <Badge color={isCluster ? '#d5a23a' : '#5a9bf5'}>
-                  {isCluster ? 'n-ary' : 'single'}
+                  {isCluster ? 'joint' : 'one variable'}
                 </Badge>
                 <span style={{ marginLeft: '5px', fontFamily: 'monospace', fontSize: '10px' }}>
                   {step.variables.join(' + ')}
@@ -104,7 +106,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
 
               {step.dependsOn.length > 0 && (
                 <div style={{ fontSize: '10px', color: '#7a7a7a' }}>
-                  ← after: {step.dependsOn.join(', ')}
+                  ← after: {step.dependsOn.map(names).join(', ')}
                 </div>
               )}
 
@@ -121,8 +123,8 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
                           onClick={() => ready && approve(step.resolvedBy)}
                           disabled={!ready}
                           title={ready
-                            ? `Approve ${step.resolvedBy} to settle ${step.variables.join(' + ')}`
-                            : `Settle ${unmet.join(', ')} first`}
+                            ? `Approve ${step.resolvedBy} — it decides ${step.variables.join(' + ')}`
+                            : `Approve ${unmet.map(names).join(', ')} first`}
                           style={{
                             padding: '3px 9px', borderRadius: '4px', fontSize: '10px',
                             fontFamily: 'inherit', cursor: ready ? 'pointer' : 'not-allowed',
@@ -131,18 +133,18 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
                             border: `1px solid ${ready ? (isCluster ? '#d5a23a' : '#5a9bf5') : '#3a3a3a'}`,
                           }}
                         >
-                          {isCluster ? 'Settle jointly' : 'Settle'} · {step.resolvedBy}
+                          {isCluster ? 'Approve jointly' : 'Approve'} · {step.resolvedBy}
                         </button>
                         {!ready && (
                           <div style={{ fontSize: '10px', color: '#c8923a', marginTop: '2px' }}>
-                            ← Settle {unmet.join(', ')} first
+                            ← Approve {unmet.map(names).join(', ')} first
                           </div>
                         )}
                       </>
                     )
                   })()
                 ) : (
-                  <Badge color="#f59e0b" pulse={step.ref}>unsettled (no Decision proposed)</Badge>
+                  <Badge color="#f59e0b" pulse={step.ref}>in conflict — no decision proposed yet</Badge>
                 )}
               </div>
               <Ref>{step.ref}</Ref>
@@ -152,7 +154,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
       })}
 
       <div style={{ color: '#999', margin: '10px 0 4px', fontSize: '11px' }}>
-        Negotiation clusters: {clusters?.length ?? 0}
+        Requirements that must be decided together: {clusters?.length ?? 0}
       </div>
       {(clusters ?? []).map(nc => {
         const dim = filter && !nc.actors?.includes(filter)

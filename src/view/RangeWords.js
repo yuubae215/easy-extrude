@@ -63,6 +63,28 @@ export const rangeWords = (set, unit) => perAxis(set, unit, intervalWords)
  */
 export const gapWords = (gap, unit) => perAxis(gap, unit, gapPairWords)
 
+/** A decided value: `400 mm`, or per axis for a region (`x 1250 · y 0 mm`). */
+export function valueWords(value, unit) {
+  if (typeof value === 'number') return withUnit(panelNumber(value), unit)
+  if (value && typeof value === 'object') {
+    return withUnit(Object.entries(value).map(([ax, v]) => `${ax} ${panelNumber(v)}`).join(' · '), unit ?? WORLD_LENGTH_UNIT)
+  }
+  return String(value)
+}
+
+/**
+ * What a Decision decides, in words: `v_camera_standoff = 400 mm`. The variable
+ * keeps its whole name, as every panel writes it (ADR-193).
+ * @param {{resolves: string|string[], nominal?: any, nominals?: object}} decision
+ * @param {{ref: string, unit?: string}[]} variables
+ * @returns {string} '' when the Decision carries no value
+ */
+export function decisionWords(decision, variables) {
+  const pairs = decision?.nominals ? Object.entries(decision.nominals)
+    : decision?.nominal != null ? [[String(decision.resolves).replace(/^conflict_/, ''), decision.nominal]] : []
+  return pairs.map(([ref, v]) => `${ref} = ${valueWords(v, unitOfVariable(variables, ref))}`).join(', ')
+}
+
 /** The DSL's negotiability → its glossary term. Every schema value has a row (原則 #31). */
 export const NEGOTIABILITY_TERM = Object.freeze({
   must:   TERM.FIRM,

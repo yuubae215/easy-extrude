@@ -442,6 +442,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-105-unexamined-is-not-clear.gsn"
 
+                                    solution Adr199Tree
+                                    uuid 5a25b24f-bfa5-4533-8dec-f0b8b95ec3d0
+                                    summary "ADR-199 の論証木 (top goal DecidingOnTheFloorResolvesTheConflict) を吊る。決めたと言う画面と、解決していないと言う画面が同じ衝突に並ばない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-199-deciding-on-the-floor-resolves-the-conflict.gsn"
+
                             strategy ByDirectManipulationTrust
                             uuid 84c5ee34-d94e-47eb-8d8d-acbcdc3445b5
                             summary "Argument by 『触った結果が予測どおりか』という採用障壁の除去。読めること (ByScreenBandwidthBarriers) と信じられることは別の障壁で、後者は当事者の言葉では『すごく動かしづらい』『なぜか突き抜ける』として届いた。直接操作が予測を裏切る画面は、機能が揃っていても使われない — 動かすこと (PlacementIsPredictable) と選ぶこと・見る向きを変えること (SelectionAndViewpointArePredictable) の 2 つ"

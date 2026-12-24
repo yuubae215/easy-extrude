@@ -50,7 +50,8 @@ import { createTableConflictCommand } from '../command/TableConflictCommand.js'
 import { createSettleAgendaCommand, createCloseUndecidedCommand } from '../command/CloseAgendaCommand.js'
 import { EDIT_PERMISSION, TARGET_KIND, isOwnerlessDeclared, declareZoneOwner } from '../context/Ownership.js'
 import { makeProposal, PROPOSAL_REF_PREFIX } from '../context/Proposal.js'
-import { AGENDA_REF_PREFIX, AGENDA_SOURCE } from '../context/Agenda.js'
+import { AGENDA_REF_PREFIX, AGENDA_SOURCE, outcomeProblems } from '../context/Agenda.js'
+import { decisionWords } from '../view/RangeWords.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { projectResolutionOrder, approvedDecisionRefs } from '../context/PersonaProjection.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
@@ -294,7 +295,7 @@ export class ContextController {
     registerCallback('onLineChangePropose',      ({ target, from, to, rationale, by }) => this.proposeChange(target, from, to, rationale, by))
     registerCallback('onConflictTable',          (ref, by)    => this.tableConflict(ref, by))
     registerCallback('onRaiseGuards',            (ref)        => this._ctxService.raiseGuards(ref))
-    registerCallback('onAgendaSettle',           (ref)        => this.settleAgendaItem(ref))
+    registerCallback('onAgendaSettle',           (ref, outcome) => this.settleAgendaItem(ref, outcome))
     registerCallback('onAgendaClose',            (ref, by)    => this.closeAgendaItemUndecided(ref, by))
     // A read, not a command: the panel asks the same predicate that decides, so
     // a disabled control always has the reason next to it (PHILOSOPHY #11 —
@@ -407,8 +408,8 @@ export class ContextController {
    * `_clearScene()`) and clear the undo stack (`AppController._onContextLoaded`) —
    * undo cannot get the discarded work back. The gallery's header states that
    * consequence up front, but a note is not a gate: when the user has made
-   * at least one undoable edit since the last project-open boundary
-   * (`commandStack.canUndo`), an explicit confirm is required first (ADR-134). A
+   * at least one edit or import since the last project-open boundary
+   * (`commandStack.hasWorkAtStake`), an explicit confirm is required first (ADR-134). A
    * fresh/unedited project has nothing to lose, so it proceeds with zero added
    * friction, exactly as before.
    *
@@ -2312,16 +2313,9 @@ export class ContextController {
     ctrl._commandStack.push(cmd)        // post-hoc record (CODE_CONTRACTS push vs execute)
     ctrl._refreshUndoRedoState()
 
-    // Summarise the nominal(s) the Decision fixes (single: nominal; n-ary: nominals{}).
-    const d = (this._ctxService.getDoc()?.decisions ?? []).find(x => x.ref === decisionRef)
-    let detail = ''
-    if (d?.nominals) {
-      detail = Object.entries(d.nominals).map(([v, n]) => `${v.replace(/^v_/, '')}=${n}`).join(', ')
-    } else if (d?.nominal != null) {
-      detail = `${String(d.resolves).replace(/^conflict_v_/, '')}=${d.nominal}`
-    }
-    const kind = d?.nominals ? 'Settled jointly' : 'Settled'
-    ctrl._uiView.showToast(`${kind}: ${decisionRef}${detail ? ` — ${detail}` : ''}`, { type: 'info' })
+    const doc = this._ctxService.getDoc()
+    const words = decisionWords((doc?.decisions ?? []).find(x => x.ref === decisionRef), doc?.variables)
+    ctrl._uiView.showToast(`Approved: ${words || decisionRef}`, { type: 'info' })
   }
 
   // ── Ownership / proposals / agenda (ADR-104) ─────────────────────────────────
@@ -2581,19 +2575,25 @@ export class ContextController {
     })
   }
 
-  /** Settle a tabled conflict — needs every involved party's key (D5). */
-  settleAgendaItem(agendaRef) {
+  /**
+   * Settle a tabled conflict — needs every involved party's key (D5), and a value
+   * and a reason when no Decision resolves the conflict yet (ADR-199 D2).
+   */
+  settleAgendaItem(agendaRef, outcome = null) {
     const ctrl = this._ctrl
     const signature = this._ctxService.signatureForSettlement(agendaRef, this._keyring)
-    if (!signature) {
-      const { reasons } = this._ctxService.settlementGuards(agendaRef, this._keyring)
+    const guards = this._ctxService.settlementGuards(agendaRef, this._keyring)
+    const reasons = signature && !guards.decision ? outcomeProblems(guards.conflict, outcome) : guards.reasons
+    if (!signature || reasons.length) {
       ctrl._uiView.showToast(reasons.join(' '), { type: 'error' })
       return null
     }
-    const cmd = createSettleAgendaCommand(this._ctxService, agendaRef, signature, this._viewContext())
+    const cmd = createSettleAgendaCommand(this._ctxService, agendaRef, signature, outcome, this._viewContext())
     return Promise.resolve(cmd.execute()).then(() => {
       ctrl._commandStack.push(cmd)
       ctrl._refreshUndoRedoState()
+      const words = decisionWords(this._ctxService.decisionForItem(agendaRef), this._ctxService.getDoc()?.variables)
+      ctrl._uiView.showToast(`Decided: ${words || guards.conflict.variable}`, { type: 'info' })
     })
   }
 
@@ -2665,7 +2665,8 @@ export class ContextController {
           this._ctrl._uiView.showToast(`JSON parse error: ${file.name}`, { type: 'error' })
           return
         }
-        this._loadThen(doc, () => this._startNegotiation())
+        // A requirements file replaces the scene like a template does (ADR-134).
+        confirmReplaceScene(this._ctrl, file.name, () => this._loadThen(doc, () => this._startNegotiation()))
       }
       reader.readAsText(file)
     })

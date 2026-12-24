@@ -1,6 +1,6 @@
 /**
  * ContextController.test.js — ADR-134: `selectTemplate` gates the destructive
- * scene replacement behind `commandStack.canUndo`, not unconditionally.
+ * scene replacement behind `commandStack.hasWorkAtStake`, not unconditionally.
  *
  * Run via `pnpm test:context` (node --test). THREE-free: driven with a fake
  * `ctrl` (mirrors the `makeCtrl` pattern in GraspController.test.js). The real
@@ -12,9 +12,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ContextController } from './ContextController.js'
 
-function makeCtrl({ canUndo = false } = {}) {
+function makeCtrl({ hasWorkAtStake = false } = {}) {
   return {
-    _commandStack: { canUndo },
+    _commandStack: { hasWorkAtStake },
     _uiView: {
       toasts: [],
       confirmCalls: [],
@@ -37,15 +37,15 @@ function setup(opts = {}) {
   return { ctrl, cc, loadCalls }
 }
 
-test('canUndo === false: template loads immediately, no confirm dialog (unedited project has nothing to lose)', () => {
-  const { ctrl, cc, loadCalls } = setup({ canUndo: false })
+test('hasWorkAtStake === false: template loads immediately, no confirm dialog (unedited project has nothing to lose)', () => {
+  const { ctrl, cc, loadCalls } = setup({ hasWorkAtStake: false })
   cc.selectTemplate('cell_simple')
   assert.deepEqual(loadCalls, ['cell_simple'])
   assert.equal(ctrl._uiView.confirmCalls.length, 0)
 })
 
-test('canUndo === true: confirm dialog is shown and the load is deferred until it resolves', () => {
-  const { ctrl, cc, loadCalls } = setup({ canUndo: true })
+test('hasWorkAtStake === true: confirm dialog is shown and the load is deferred until it resolves', () => {
+  const { ctrl, cc, loadCalls } = setup({ hasWorkAtStake: true })
   cc.selectTemplate('cell_simple')
 
   assert.deepEqual(loadCalls, [], 'must not load before the user answers the confirm')
@@ -59,9 +59,9 @@ test('canUndo === true: confirm dialog is shown and the load is deferred until i
   assert.deepEqual(loadCalls, ['cell_simple'], 'confirm loads exactly the selected template')
 })
 
-test('unknown id: toasts a warning through either canUndo branch, never asks to confirm or loads', () => {
-  for (const canUndo of [false, true]) {
-    const { ctrl, cc, loadCalls } = setup({ canUndo })
+test('unknown id: toasts a warning through either hasWorkAtStake branch, never asks to confirm or loads', () => {
+  for (const hasWorkAtStake of [false, true]) {
+    const { ctrl, cc, loadCalls } = setup({ hasWorkAtStake })
     cc.selectTemplate('does-not-exist')
     assert.deepEqual(loadCalls, [])
     assert.equal(ctrl._uiView.confirmCalls.length, 0)

@@ -47,7 +47,7 @@ export const TEMPLATE_CATALOG = [
   {
     id:          'cell_conflict',
     name:        'Robot Cell — Multi-party Conflict',
-    description: '3 actors with conflicting requirements. Try negotiation clusters and approval gates.',
+    description: '3 actors with conflicting requirements. Try deciding step by step, and deciding two variables together.',
     category:    'Robot Cell',
     source:      { kind: 'example', file: 'cell_conflict_context.json' },
   },

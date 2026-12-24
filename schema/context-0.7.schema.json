@@ -858,6 +858,10 @@
           "description": "The settled item this one re-opens (U3).",
           "type": "string"
         },
+        "decision": {
+          "description": "ADR-199 D1. The Decision this item approved when it was settled. Absent on a settled item = a record from before ADR-199.",
+          "type": "string"
+        },
         "decidedBy": {
           "description": "Every involved party's key at settlement (n-ary, same shape as ADR-049 invariant 8).",
           "type": "array",

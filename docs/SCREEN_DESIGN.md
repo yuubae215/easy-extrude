@@ -900,12 +900,19 @@ CommandStack — Ctrl+Z reverts the approval and the Matrix cell flips ✓→◐
 doc name + a live "N unresolved conflicts" line; ✕ closes the overlay (`onContextExit`). Distinct from
 [K]: [K] is a tutorial story (transient approvals), [M] mutates the canonical document.
 
+Once every step is approved, the panel's top line adds one next step (#483): the open questions, the checks
+that do not pass, or saving the requirements file.
+
 **Raising a conflict for a decision** (#483): each open conflict's card under the Matrix carries
 `Who raises it` + `Raise for a decision` (`RaiseConflict.jsx`, negotiate mode only). Once raised, the
 control becomes `awaiting decision — open Floor ▸`; after the item is closed it reads `Raise again for a
 decision`. The empty Floor tab leads there (`Raise a conflict from the Matrix tab ▸`) and lands on the
-button. The Floor badge counts only items awaiting decision, the same number as the header's ⚑. A decided
-row whose conflict is still open says so, because deciding does not change the conflict's own standing.
+button. The Floor badge counts only items awaiting decision, the same number as the header's ⚑. 
+**Deciding a raised conflict** (ADR-199): the Floor row shows the proposed value and its reason, or a value
+field (one per axis for a region) and a reason field when no decision is proposed yet, then the requirements
+the value falls outside of, then `Decide`. While `Decide` is disabled the row says why; with no declared owner
+it also offers `Declare owners on the Questions tab ▸`. After it, the row keeps the value and the reason, and
+every panel reads the conflict as resolved. On a phone the fields are 16px and `Decide` is 44px tall.
 
 The **Why** tab (`WhyBreadcrumb`, ADR-052 Phase 2) is the φ⁻¹ provenance readout. Selecting a
 derived entity in 3D (e.g. a 設置許容ゾーン) climbs the canonical document's derived→source edges
@@ -1036,8 +1043,8 @@ shows no preview (PHILOSOPHY #11). Clicking a card fires
 `onSelectTemplate(id)` → `selectTemplate(id)`, which loads the chosen doc through the single
 authoritative path (`adoptDoc` for blank, `loadContext` for examples) and opens the negotiate overlay
 [M]. The header, above the cards, says that picking one replaces the current scene (#499). When an
-undoable edit is at stake, loading and forking both ask first (ADR-134, `confirmReplaceScene`) — the
-Home screen's cards [S-19] ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
+edit or an import is at stake, loading and forking both ask first (ADR-134, `confirmReplaceScene`) — the
+Home screen's cards [S-19] and Import ▾ → Requirements file ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
 
 Each example card carries a secondary **✎ Use as a starting point (fork & edit)** action
 (ADR-058 Phase 1) → `onForkTemplate(id)` → `forkExample(id)`: it clones the example as the working
@@ -1145,6 +1152,12 @@ Desktop (ADR-108 — 入口は動詞、対象は引数): **`Start ▾`** (レイ
 Context 文書の 3 対象) · **`Context ▾`** (Negotiate / Author / Region Ghosts / Grasp Search…)。
 Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の段で出す (同じ宣言表
 `src/view/HeaderEntrances.js` から出るので 2 レイアウトはズレない)。
+
+`Start ▾` の 6 行は 3 つの見出しの下に並ぶ (Issue #480): **Start a project** (layout / requirements
+テンプレ) · **Learn how it works** (guided story / quest tour) · **Fill in the open requirements file**
+(guided intake / collect the criteria)。各行はラベルの下に「選ぶと何が手に入るか」の 1 文
+(対訳表の `explain`) を出し、選べない行はその下に理由を `cautionTone` で出す — hover も押下も要らない。
+面は幅 340px まで・画面の高さまでで、収まらなければ中でスクロールする。
 
 ---
 

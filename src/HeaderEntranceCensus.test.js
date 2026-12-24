@@ -45,6 +45,7 @@ import { assertCoversPopulation } from './census/partition.js'
 import {
   HEADER_VERB, HEADER_ENTRANCES, MULTI_ENTRANCE_VERBS, LAYOUT,
   START_KIND, START_ENTRY_BY_KIND, startEntryFor,
+  START_GROUP, startGroupLabel,
   FILE_OBJECT, FILE_TARGETS_BY_VERB, fileTargetsFor,
   SURFACE, SURFACE_TOGGLES, surfaceToggleFor,
   FLOOR_TARGETS, OVERFLOW_VERBS, menuFor,
@@ -387,6 +388,25 @@ test('the Node Editor is classified by its verb, not by its display condition', 
 test('surfaceToggleFor throws on an undeclared surface', () => {
   assert.throws(() => surfaceToggleFor('holodeck'), /undeclared surface/)
   assert.equal(Object.keys(SURFACE_TOGGLES).length, Object.keys(SURFACE).length)
+})
+
+// ─── Issue #480: 選ぶ前に「何が手に入るか」が読める ─────────────────────────
+
+test('every start row says what you get and sits under one heading of its group', () => {
+  const items = menuFor(HEADER_VERB.START).items
+  assert.equal(items.length, Object.keys(START_KIND).length)
+  for (const item of items) {
+    assert.ok(item.hint && item.hint.length > 20, `${item.label} に「何が手に入るか」の 1 文が無い`)
+    assert.equal(item.heading, startGroupLabel(item.group))
+  }
+  // 見出しは束が変わる所で印字されるので、束が飛び飛びだと同じ見出しが 2 度出る。
+  const runs = items.map(i => i.group).filter((g, i, all) => g !== all[i - 1])
+  assert.deepEqual([...runs].sort(), Object.values(START_GROUP).sort(),
+    '束は連続して並び、どの束にも行が 1 つ以上あること (空の束 = 使われない見出し)')
+})
+
+test('startGroupLabel throws on an undeclared group', () => {
+  assert.throws(() => startGroupLabel('misc'), /undeclared start group/)
 })
 
 // ─── 可用性: 消さずに理由を出す ──────────────────────────────────────────────

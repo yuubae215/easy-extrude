@@ -30,7 +30,8 @@ import { createRejectProposalCommand } from './RejectProposalCommand.js'
 import { createTableConflictCommand } from './TableConflictCommand.js'
 import { createSettleAgendaCommand, createCloseUndecidedCommand } from './CloseAgendaCommand.js'
 import { makeProposal, PROPOSAL_STATE } from '../context/Proposal.js'
-import { AGENDA_STATE, AGENDA_SOURCE } from '../context/Agenda.js'
+import { AGENDA_STATE, AGENDA_SOURCE, outcomeProblems, requirementsMissed } from '../context/Agenda.js'
+import { isSettled } from '../context/PersonaProjection.js'
 import { TARGET_KIND, EDIT_PERMISSION, OWNER_NONE_DECLARED } from '../context/Ownership.js'
 import { keyringOf, emptyKeyring } from '../context/Keyring.js'
 
@@ -232,6 +233,17 @@ test('衝突は議題化されるまで記録されない — 見ているだけ
   assert.equal(svc.agendaCounters().agenda, 0, '0 は正当 — 隠さず出す')
 })
 
+test('承認し終えた衝突はヘッダーの ≈ に数えない — R6 が導出し続けても (#483)', async () => {
+  const svc = await loaded()
+  const conflict = svc.getValidatorResult().conflicts.find(c => c.resolvedBy)
+  const before = svc.agendaCounters().conflicts
+  await svc.approveDecision(conflict.resolvedBy, VC)
+  assert.ok(svc.getValidatorResult().conflicts.some(c => c.ref === conflict.ref), '衝突の導出そのものは消えない')
+  assert.equal(svc.agendaCounters().conflicts, before - 1)
+  await svc.unapproveDecision(conflict.resolvedBy, VC)
+  assert.equal(svc.agendaCounters().conflicts, before)
+})
+
 test('議題化 → 決着は関与者全員の鍵を要る (D5 / n-ary)', async () => {
   const svc = await loaded()
   const conflictRef = svc.getValidatorResult().conflicts[0].ref
@@ -249,11 +261,113 @@ test('議題化 → 決着は関与者全員の鍵を要る (D5 / n-ary)', async
   const all = keyringOf(['vision_engineer', 'robot_engineer'])
   const signature = svc.signatureForSettlement('ag_1', all)
   assert.deepEqual(signature.decidedBy.sort(), ['robot_engineer', 'vision_engineer'])
-  await createSettleAgendaCommand(svc, 'ag_1', signature, VC).execute()
+  const before = svc.getDoc()
+  const cmd = createSettleAgendaCommand(svc, 'ag_1', signature, null, VC)
+  await cmd.execute()
 
   const item = svc.getDoc().agenda[0]
   assert.equal(item.state, AGENDA_STATE.SETTLED)
   assert.equal(item.keyCardinalityAtDecision, 2)
+
+  // 決着は衝突そのものを解決済みにする — 在る決定案を承認するだけで、値は書き換えない (ADR-199 D1)
+  assert.equal(item.decision, 'd_standoff')
+  const step = () => svc.projectOrder().find(s => s.ref === conflictRef)
+  assert.equal(isSettled(step()), true)
+  assert.equal(svc.getDoc().decisions.length, before.decisions.length)
+  assert.equal(svc.decisionForItem('ag_1').nominal, before.decisions[0].nominal)
+  assert.deepEqual(svc.getValidatorResult().errors, [])
+
+  // 取り消しは 1 回で両方戻り、もう一度やり直せる
+  await cmd.undo()
+  assert.deepEqual(svc.getDoc(), before)
+  assert.equal(isSettled(step()), false)
+  await cmd.execute()
+  assert.equal(isSettled(step()), true)
+})
+
+/** 決定案を持たない衝突の文書 — 同梱の衝突シナリオから決定案だけを外す。 */
+async function loadedWithoutDecision() {
+  const svc = new ContextService(fakeScene())
+  const d = doc()
+  await svc.loadContext({ ...d, decisions: d.decisions.filter(x => typeof x.resolves !== 'string') }, VC)
+  const conflict = svc.getValidatorResult().conflicts[0]
+  await createTableConflictCommand(svc, 'ag_1', conflict.ref, 'vision_engineer', {}, VC).execute()
+  const signature = svc.signatureForSettlement('ag_1', keyringOf(['vision_engineer', 'robot_engineer']))
+  return { svc, conflict, signature }
+}
+
+test('決定案の無い衝突は、値と理由を持つ決定を書いて決着する (ADR-199 D2)', async () => {
+  const { svc, conflict, signature } = await loadedWithoutDecision()
+  assert.equal(svc.decisionForItem('ag_1'), null)
+
+  // 値か理由が欠けた決着は作れず、文書も動かない
+  const before = svc.getDoc()
+  for (const outcome of [null, { nominal: 400, rationale: ' ' }, { nominal: null, rationale: 'x' }]) {
+    assert.ok(outcomeProblems(conflict, outcome).length > 0)
+    assert.throws(() => createSettleAgendaCommand(svc, 'ag_1', signature, outcome, VC).execute(), /needs a value and a reason/)
+  }
+  assert.equal(svc.getDoc(), before)
+
+  const outcome = { nominal: 400, rationale: 'レンズを替えれば解像度は足りる' }
+  assert.deepEqual(outcomeProblems(conflict, outcome), [])
+  const requirements = svc.getDoc().requirements
+  const cmd = createSettleAgendaCommand(svc, 'ag_1', signature, outcome, VC)
+  await cmd.execute()
+
+  const decision = svc.decisionForItem('ag_1')
+  assert.deepEqual(decision, {
+    ref: 'd_ag_1', resolves: conflict.ref, nominal: 400, decidedBy: signature.decidedBy,
+    status: 'agreed', rationale: outcome.rationale, keyCardinalityAtDecision: 2,
+  })
+  assert.equal(isSettled(svc.projectOrder().find(s => s.ref === conflict.ref)), true)
+  assert.equal(svc.projectAgenda()[0].decision.nominal, 400)
+  assert.equal(svc.getDoc().requirements, requirements, '要求の範囲は書き換えない (D3)')
+  assert.deepEqual(svc.getValidatorResult().errors, [])
+  assert.equal(svc.raiseGuards(conflict.ref).settled, true)
+
+  await cmd.undo()
+  assert.deepEqual(svc.getDoc(), before)
+})
+
+test('決めた値が外れる要求を名指しする — 半開区間なので上端は外れ、必ず 1 つは外れる (ADR-199 D3)', () => {
+  const scalar = { variable: 'v', admissibleSets: { a: [200, 350], b: [500, 900] } }
+  const missed = (c, v) => requirementsMissed(c, v).map(m => m.requirement)
+  assert.deepEqual(missed(scalar, 200), ['b'])
+  assert.deepEqual(missed(scalar, 350), ['a', 'b'])
+  assert.deepEqual(missed(scalar, 500), ['a'])
+  const region = { variable: 'v', admissibleSets: { a: { x: [0, 10], y: [0, 10] }, b: { x: [20, 30], y: [0, 10] } } }
+  assert.deepEqual(missed(region, { x: 5, y: 5 }), ['b'])
+  assert.deepEqual(missed(region, { x: 5, y: 50 }), ['a', 'b'])
+  assert.deepEqual(outcomeProblems(region, { nominal: { x: 5 }, rationale: 'r' }), ['Enter the value to decide (x, y).'])
+})
+
+test('決めた後に範囲が動いて衝突が消えても、決定は記録として残る (ADR-199 D4)', async () => {
+  const { svc, conflict, signature } = await loadedWithoutDecision()
+  await createSettleAgendaCommand(svc, 'ag_1', signature, { nominal: 400, rationale: 'r' }, VC).execute()
+  const overlapping = { ...svc.getDoc(), requirements: svc.getDoc().requirements.map(r =>
+    conflict.between.includes(r.ref) ? { ...r, admissible: { interval: [100, 900], source: 'stated' } } : r) }
+  const result = validateContext(overlapping)
+  assert.equal(result.conflicts.some(c => c.ref === conflict.ref), false, '前提: 衝突が消えている')
+  assert.deepEqual(result.errors, [])
+  // 載せたことの無い衝突を解く決定は、今までどおり誤り (ADR-049 invariant 7)
+  assert.ok(validateContext({ ...overlapping, agenda: [] }).errors.some(e => /R6 does not produce/.test(e)))
+})
+
+test('議題が指す決定は、その衝突の承認済みの決定に限る。指さない古い記録は有効 (ADR-199 D1)', async () => {
+  const { svc, conflict, signature } = await loadedWithoutDecision()
+  await createSettleAgendaCommand(svc, 'ag_1', signature, { nominal: 400, rationale: 'r' }, VC).execute()
+  const d = svc.getDoc()
+  const errorsOf = (item, decision) => validateContext({ ...d,
+    agenda: [{ ...d.agenda[0], ...item }],
+    decisions: d.decisions.map(x => (x.ref === 'd_ag_1' ? { ...x, ...decision } : x)) }).errors
+  assert.ok(errorsOf({ state: 'open' }, {}).some(e => /only a settled item/.test(e)))
+  assert.ok(errorsOf({ decision: 'd_none' }, {}).some(e => /does not reference any decision/.test(e)))
+  assert.ok(errorsOf({}, { status: 'proposed' }).some(e => /in the same step/.test(e)))
+  assert.ok(errorsOf({}, { resolves: 'v_camera_standoff' }).some(e => /not this item's conflict/.test(e)))
+  const old = { ...d, agenda: [{ ...d.agenda[0], decision: undefined }], decisions: d.decisions.filter(x => x.ref !== 'd_ag_1') }
+  delete old.agenda[0].decision
+  assert.deepEqual(validateContext(old).errors, [])
+  assert.equal(validateContext(old).conflicts.some(c => c.ref === conflict.ref), true)
 })
 
 test('未決のまま閉会も証憑として残る (D4)', async () => {
