@@ -412,8 +412,8 @@ test('startGroupLabel throws on an undeclared group', () => {
 // ─── 可用性: 消さずに理由を出す ──────────────────────────────────────────────
 
 test('an unavailable argument is disabled with a reason — never removed, never silent', () => {
-  const none = { bffConnected: false, contextLoaded: false, finePointer: false }
-  const all  = { bffConnected: true,  contextLoaded: true,  finePointer: true }
+  const none = { bffConnected: false, contextLoaded: false }
+  const all  = { bffConnected: true,  contextLoaded: true }
 
   const gated = [
     ...Object.values(START_ENTRY_BY_KIND),
