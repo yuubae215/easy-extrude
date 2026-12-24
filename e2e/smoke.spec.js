@@ -562,13 +562,12 @@ test('deleting the robot asks first, and a template load does not resurrect it (
 
   const robotRow = outlinerRow(page, 'robot_base')
   await robotRow.hover()
-  await robotRow.locator('[aria-label="Delete"]').click()
+  await robotRow.locator('[data-row-menu]').click()
+  await page.getByRole('menuitem', { name: 'Delete' }).click()
 
   // 1. It asks, and the question names what is being removed and what remains.
   await expect(page.getByText('Delete Robot', { exact: true })).toBeVisible()
   await expect(page.getByText(/The scene will have no robot/)).toBeVisible()
-  // The dialog's confirm button carries the label as TEXT; the Outliner rows' ✕
-  // buttons only carry it as aria-label, so text-is disambiguates.
   await page.locator('button:text-is("Delete")').click()
 
   // 2. Zero robots is a state the scene can actually hold: both frames are gone.
@@ -717,7 +716,7 @@ test('the row never lies: no CF ships shown, one click reveals, and the selectio
   await frameRow.click()                    // select it → the CONTEXT draws it …
   await expect.poll(async () => (await state()).find(o => o.name === frameName)?.drawn).toBe(true)
   await frameRow.hover()
-  const frameEye = frameRow.getByRole('button').first()
+  const frameEye = frameRow.getByRole('button', { name: /^(Show|Hide)$/ })
   // … while the eye still reads "Show", because the eye is the persistent axis,
   // not the pixel. One click must move that axis.
   await expect(frameEye).toHaveAttribute('aria-label', 'Show')

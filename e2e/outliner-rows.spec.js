@@ -385,6 +385,8 @@ test('a frame changes parent from its menu, undoably; dragging a box says why it
 
   await rowNamed(page, 'Output tray').dragTo(rowNamed(page, 'Workbench'))
   await expect(page.getByText(/Only coordinate frames change parent\..*Link to…/)).toBeVisible()
+  await rowNamed(page, 'Power inlet (100V)').dragTo(rowNamed(page, 'Workbench'))
+  await expect(page.getByText(/Only coordinate frames change parent\..*Mount on frame/)).toBeVisible()
 })
 
 test('a menu at the bottom of the panel lies whole inside the window; a pick in progress has none', async ({ page }) => {

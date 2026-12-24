@@ -10,7 +10,7 @@
 import { Solid }           from '../../domain/Solid.js'
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
 import { findOriginFrame, isOriginFrame } from '../../domain/originFrame.js'
-import { toolMountEditBlockedReason } from '../../domain/robotTool.js'
+import { isFlangeMountedTcp } from '../../domain/robotFrames.js'
 import { S_OBJECT_IDLE }   from '../../core/editorStates.js'
 import { frameParentOptions, reparentBlockedReason } from '../frameParentOptions.js'
 import { AnnotatedLine }   from '../../domain/AnnotatedLine.js'
@@ -19,6 +19,10 @@ import { AnnotatedPoint }  from '../../domain/AnnotatedPoint.js'
 import { createMountAnnotationCommand }       from '../../command/MountAnnotationCommand.js'
 import { createCreateCoordinateFrameCommand } from '../../command/CreateCoordinateFrameCommand.js'
 import { createDeleteSpatialLinkCommand }     from '../../command/DeleteSpatialLinkCommand.js'
+
+const ROBOT_NAME_NOTE = 'A robot is named after its model. The model is chosen in Properties.'
+
+const isAnnotatedPlace = (obj) => obj instanceof AnnotatedLine || obj instanceof AnnotatedRegion || obj instanceof AnnotatedPoint
 
 export class ContextMenuHandler {
   /** @param {import('../AppController.js').AppController} ctrl */
@@ -56,9 +60,11 @@ export class ContextMenuHandler {
     const ctrl = this._ctrl
     const obj = ctrl._scene.getObject(id)
     if (!obj) return
+    const instead = isAnnotatedPlace(obj) ? 'Mount on frame' : obj instanceof Solid ? 'Link to…' : null
     ctrl._uiView.showToast(
-      this._noteFor(obj, what === 'rename-robot')
-        ?? `Only coordinate frames change parent. To move "${obj.name}" together with something, use Link to… in its menu.`,
+      what === 'rename-robot' ? ROBOT_NAME_NOTE
+        : this._noteFor(obj) ?? 'Only coordinate frames change parent.'
+          + (instead ? ` To move "${obj.name}" together with something, use ${instead} in its menu.` : ''),
       { type: 'warn' },
     )
   }
@@ -67,7 +73,7 @@ export class ContextMenuHandler {
   _noteFor(obj, robot = false) {
     const ctrl = this._ctrl
     return [
-      robot && 'A robot is named after its model. The model is chosen in Properties.',
+      robot && ROBOT_NAME_NOTE,
       obj instanceof CoordinateFrame && reparentBlockedReason(ctrl._scene, ctrl._service, obj),
     ].filter(Boolean).join(' ') || null
   }
@@ -83,8 +89,9 @@ export class ContextMenuHandler {
     const id = obj.id
     const isFrame  = obj instanceof CoordinateFrame
     const isOrigin = isFrame && isOriginFrame(obj)
-    const isFixed  = isOrigin || !!toolMountEditBlockedReason(obj)
-    const isAnnotated = obj instanceof AnnotatedLine || obj instanceof AnnotatedRegion || obj instanceof AnnotatedPoint
+    // A robot's tcp is moved and drawn by its arm: no Grab, and no eye of its own (ADR-151).
+    const isArmsTcp = isFlangeMountedTcp(obj)
+    const isAnnotated = isAnnotatedPlace(obj)
     const isSolidOrCF = obj instanceof Solid || isFrame
     const canAddFrame = obj instanceof Solid || isAnnotated
     // What goes on in the 3D view needs it uncovered: on a phone the drawer lies over it.
@@ -189,12 +196,12 @@ export class ContextMenuHandler {
     const parents = isFrame && !reparentBlockedReason(ctrl._scene, ctrl._service, obj) ? frameParentOptions(ctrl._scene, ctrl._service, obj) : []
 
     return [
-      ...(isFixed ? [] : [{ label: 'Grab', shortcut: 'G', onClick: inView(() => ctrl._grabHandler.start()) }]),
+      ...(isOrigin || isArmsTcp ? [] : [{ label: 'Grab', shortcut: 'G', onClick: inView(() => ctrl._grabHandler.start()) }]),
       ...(isOrigin || robot ? [] : [{ label: 'Rename', shortcut: 'F2', onClick: rename ?? (() => this.promptRename(id)) }]),
       ...(parents.length ? [{ label: 'Change parent…', onClick: () => this._showParentMenu(obj, parents, at) }] : []),
       ...linkItems,
       ...(obj instanceof Solid ? [{ label: 'Duplicate', shortcut: 'Shift+D', onClick: inView(() => ctrl._duplicateObject()) }] : []),
-      { label: visible ? 'Hide' : 'Show', onClick: () => ctrl._setObjectVisible(id, !visible) },
+      ...(isArmsTcp ? [] : [{ label: visible ? 'Hide' : 'Show', onClick: () => ctrl._setObjectVisible(id, !visible) }]),
       ...mountItems,
       ...unfastenItems,
       ...disconnectItems,

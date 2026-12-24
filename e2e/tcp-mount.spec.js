@@ -151,9 +151,15 @@ test('the tcp row mirrors its ARM — the row never says "hidden" over a drawn m
   // Its own eye moves nothing and points at the switch that does.
   const row = outlinerRow(page, 'tcp')
   await row.hover()
-  await row.getByRole('button').first().click()
+  await row.getByRole('button', { name: 'Hide' }).click()
   await expect(page.getByText(/drawn with its arm/).first()).toBeVisible()
   expect((await tcpRow()).explicit).toBe(true)
+
+  // Its menu does not offer what only the arm's row can do.
+  await row.click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Delete' })).toHaveCount(1)
+  await expect(page.getByRole('menuitem', { name: /^(Hide|Show|Grab|Change parent)/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
 
   // The robot's eye moves both, together — one owner of the arm's pixels.
   const baseRow = outlinerRow(page, 'robot_base')
