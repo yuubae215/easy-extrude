@@ -248,9 +248,14 @@ export function breatheGlowKeyframes(steps = 8) {
 // panel's own controls grow to 44px. The header's cannot (seven 44px-wide ones do not
 // fit 320px), so each takes the header's whole height and its picture stays its size.
 // The child combinators keep the menus that open from the header out of it.
+// Text in those places is at least 13px (#492): the panels write 8–12px inline for a
+// desktop, so one rule lifts them all here. Text drawn inside an SVG is in the
+// drawing's own units and is left alone.
 export const CHROME_CSS = `
 [data-touch-targets] button:not([data-term-hint]),
-[data-touch-targets] select { min-height: 44px; }
+[data-touch-targets] select,
+[data-touch-targets] input:not([type=checkbox], [type=radio], [type=range]) { min-height: 44px; }
+[data-touch-targets] :not(svg *) { font-size: max(13px, 1em) !important; }
 header[data-narrow] > button, header[data-narrow] > * > button { position: relative; }
 header[data-narrow] > button::after, header[data-narrow] > * > button::after {
   content: ''; position: absolute; inset: -12px -1px;

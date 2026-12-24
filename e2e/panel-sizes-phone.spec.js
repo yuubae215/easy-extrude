@@ -150,3 +150,26 @@ for (const width of [320, 360, 375, 393]) {
     expect(close.x + close.width).toBeLessThanOrEqual(width)
   })
 }
+
+for (const width of [320, 375]) {
+  test(`at ${width}px the text of every tab is at least 13px and nothing is cut on the right`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 667 })
+    await openPanel(page)
+    const tabs = page.locator('[data-floor-tabs] button')
+    const count = await tabs.count()
+    expect(count).toBeGreaterThan(3)
+    for (let i = 0; i < count; i++) {
+      await tabs.nth(i).tap()
+      const found = await page.locator('[data-floor-contents]').evaluate(contents => {
+        const right = contents.getBoundingClientRect().right
+        const seen  = [...contents.querySelectorAll('*')].filter(el => el.offsetParent)
+        return {
+          text:  contents.textContent.length > 0,
+          small: seen.filter(el => parseFloat(getComputedStyle(el).fontSize) < 13).map(el => el.textContent),
+          cut:   seen.filter(el => el.getBoundingClientRect().right > right + 1).map(el => el.textContent),
+        }
+      })
+      expect(found).toEqual({ text: true, small: [], cut: [] })
+    }
+  })
+}

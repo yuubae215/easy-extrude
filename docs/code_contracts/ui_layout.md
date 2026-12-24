@@ -515,3 +515,8 @@ The design vocabulary is precise inside the ADRs and opaque on screen: a first-t
    下に居るので、タブを切り替えるだけでは見出しの行に着く (原則 #34)。
 
 問い所: `src/view/FloorSheet.test.js`、`src/view/EdgeOccupancy.test.js`、`e2e/panel-sizes-phone.spec.js`。
+
+**Sizes for a finger come from the container (#492).** A panel's contents that carry `data-touch-targets` on a
+narrow layout get 44px controls and text of at least 13px from the rules at the top of `CHROME_CSS`. Write the
+desktop size inline and do not branch on the width in each panel. Text inside an SVG is left alone: its size is
+in the drawing's own units. Asked by `e2e/panel-sizes-phone.spec.js` (every tab, 320 and 375px).
