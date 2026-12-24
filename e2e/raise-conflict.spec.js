@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * Putting a conflict up for a decision, from the screen (#483): the Floor tab
@@ -6,11 +7,6 @@ import { test, expect } from '@playwright/test'
  * again, and what the Floor tab says after a decision. Phone half:
  * `raise-conflict-phone.spec.js`.
  */
-
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function negotiate(page, template) {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })

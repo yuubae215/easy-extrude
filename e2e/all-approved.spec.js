@@ -1,15 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * Approving the last step finishes the job on screen (#483): the header's ≈
  * drops to 0 with it, the notices name variables and values, and the panel says
  * what to do next. Undo brings the count back.
  */
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
-
 test('all steps approved: no conflict is counted, and one next step is offered', async ({ page }) => {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
   await page.goto('./')
