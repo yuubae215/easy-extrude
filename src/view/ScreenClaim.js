@@ -95,7 +95,7 @@ export const SCREEN_CLAIM = Object.freeze({
   LAUNCH_HOME:              'launch-home',
   /** New Project — Context DSL テンプレの選択 (ADR-051 Phase 2)。 */
   CONTEXT_TEMPLATE_GALLERY: 'context-template-gallery',
-  /** 初回ジェスチャヒント (touch のみ、4 秒で自動退場)。 */
+  /** 初回ジェスチャヒント (touch のみ、10 秒で自動退場)。 */
   GESTURE_HINT:             'gesture-hint',
   /** 初出の語の説明 — 実画面の該当箇所を照らす (語ごとに 1 度だけ — ADR-188)。 */
   TERM_COACH:               'term-coach',
@@ -126,7 +126,7 @@ export const CLAIM_DECLARATION = Object.freeze({
   [SCREEN_CLAIM.GESTURE_HINT]: Object.freeze({
     tier: SCREEN_TIER.COACH,
     component: 'src/components/Onboarding/Onboarding.jsx',
-    why: '始め方ではなく**操作の指導**で、4 秒で自動退場する。stage と排他にすると '
+    why: '始め方ではなく**操作の指導**で、10 秒で自動退場する。stage と排他にすると '
        + '起動時 (mobile) にホームが指導に食われて戻ってこない — 段が別である理由。',
   }),
   [SCREEN_CLAIM.TERM_COACH]: Object.freeze({

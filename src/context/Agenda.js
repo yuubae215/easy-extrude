@@ -198,7 +198,10 @@ export function settlementGuards(ctx, item, conflict, keyring) {
     // What the decision is about, so the row can show it before it is made (ADR-199).
     conflict: conflict ?? null,
     decision: decisionFor(ctx, item.conflict),
-    ownersMissing: !!conflict && required.length === 0,
+    // Requirements in it that nobody owns yet: the row asks for them where the
+    // decision waits, not on a list of everything the file leaves open.
+    undeclared: (conflict?.between ?? []).filter(ref =>
+      isOwnerUndeclared(ownerOf(ctx, { kind: TARGET_KIND.REQUIREMENT_ADMISSIBLE, ref }))),
   }
 }
 

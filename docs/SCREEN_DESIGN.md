@@ -26,7 +26,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-09` | Measure placement in progress | M key |
 | `S-10` | Rect selection in progress (desktop only) | Drag on empty space |
 | `S-17` | Context DSL Demo overlay (ADR-047) | Header **Demo** button / `?demo=context` / `window.__easyExtrude.demoContext()` |
-| `S-18` | Onboarding tour quest card (ADR-065 Phase 6, desktop only) | First run on a fine pointer (no `ee_tour` localStorage flag); advances from scene facts; suppressed while any Context/demo/gallery overlay is active |
+| `S-18` | Onboarding tour quest card (ADR-065 Phase 6) | First run on a fine pointer (no `ee_tour` localStorage flag); on any device from **Start ▾ → Quest tour** and the empty-scene card (Issue #490); advances from scene facts; suppressed while any Context/demo/gallery overlay is active, and on a phone while a side drawer is open |
 | `S-19` | Home / Launch screen (ADR-089) | On startup when no `ee_home='skip'` flag; reopened via Header **Layout gallery** slot |
 | `S-22` | 起動できなかった案内 (Issue #482) | 起動の同期区間が投げた (起動ゲート `src/main.js`)。3D を描けない (`NO_3D`) とアプリの不具合 (`EDITOR_ERROR`) で文言を分ける。editor shell の**代わり**に出る |
 | `S-23` | 空のシーンの案内 (ADR-189 / Issue #482) | 物が 0 個 (最後の物を消した) で、ホーム・テンプレートの一覧・要件パネル・案内ストーリーのどれも出ていない。400 ms 空のままのとき画面の中央に出る |
@@ -909,15 +909,17 @@ doc name + a live "N unresolved conflicts" line; ✕ closes the overlay (`onCont
 Once every step is approved, the panel's top line adds one next step (#483): the open questions, the checks
 that do not pass, or saving the requirements file.
 
-**Raising a conflict for a decision** (#483): each open conflict's card under the Matrix carries
-`Who raises it` + `Raise for a decision` (`RaiseConflict.jsx`, negotiate mode only). Once raised, the
+**Raising a conflict for a decision** (#483): each open conflict's card under the Matrix carries, right under
+its heading, `Who raises it` + `Raise for a decision` (`RaiseConflict.jsx`, negotiate mode only), then the variable's
+description from the file (the Floor row shows it too). How to read the table comes last, so that the first
+button is in view on a phone. Once raised, the
 control becomes `awaiting decision — open Floor ▸`; after the item is closed it reads `Raise again for a
 decision`. The empty Floor tab leads there (`Raise a conflict from the Matrix tab ▸`) and lands on the
 button. The Floor badge counts only items awaiting decision, the same number as the header's ⚑. 
 **Deciding a raised conflict** (ADR-199): the Floor row shows the proposed value and its reason, or a value
 field (one per axis for a region) and a reason field when no decision is proposed yet, then the requirements
-the value falls outside of, then `Decide`. While `Decide` is disabled the row says why; with no declared owner
-it also offers `Declare owners on the Questions tab ▸`. After it, the row keeps the value and the reason, and
+the value falls outside of, then `Decide`. While `Decide` is disabled the row says why; a requirement
+nobody owns yet is asked about on the same row (`Owner of …`), so the Questions tab is not needed. After it, the row keeps the value and the reason, and
 every panel reads the conflict as resolved. On a phone the fields are 16px and `Decide` is 44px tall.
 
 The **Why** tab (`WhyBreadcrumb`, ADR-052 Phase 2) is the φ⁻¹ provenance readout. Selecting a
@@ -1167,11 +1169,11 @@ Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の�
 
 ---
 
-### S-18: Onboarding tour quest card (ADR-065 Phase 6, desktop only)
+### S-18: Onboarding tour quest card (ADR-065 Phase 6)
 
 A small fixed card in the bottom-left corner (offset past the Outliner and the InfoBar,
 and stacked **above the LINK NETWORK panel** when that is shown — `LEFT_CORNER_STACK`,
-Issue #479; PHILOSOPHY #26) that renders the **open quest** of the desktop onboarding tour: label
+Issue #479; PHILOSOPHY #26) that renders the **open quest** of the onboarding tour: label
 `GETTING STARTED · n/5`, quest title + one-line instruction (with `kbd` chips for keys),
 progress dots, and a ✕ **Skip tour** button. The trail is the core-modeling loop:
 **add → select → move (G) → Edit Mode (Tab) → face extrude**. Step eligibility derives
@@ -1190,8 +1192,14 @@ affordance motion pointing at the same anchor the card names). Completing the la
 shows the green `TOUR COMPLETE` banner (✕ **Close tour**). The card never blocks input
 (corner placement, no backdrop); any Context / demo / template-gallery overlay hides it
 without resetting progress. Done/dismissed persists to localStorage (`ee_tour`) as a
-display **setting** (Widening 3); the mobile counterpart stays the S-01 first-visit
-gesture overlay (`pointer: coarse`).
+display **setting** (Widening 3). On touch the first visit shows the S-01 gesture
+overlay instead, and the tour starts only when asked for.
+
+**On touch** (Issue #490) every step and every detour has a second wording that names the
+buttons and gestures of a finger, with no key chips ("Hold the box and choose Grab. Drag
+anywhere to move it, then tap Confirm."). **On the narrow layout** the card is a strip across
+the screen, 8px in from both sides, standing on the operation toolbar so Confirm stays free;
+an open side drawer hides it. The ✕ takes a 44px touch.
 
 ---
 
@@ -1367,7 +1375,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 |------|------|
 | 見出し | The scene is empty |
 | 本文 | アプリの目的の 1 文 (`APP_PURPOSE`) + "Start with one of these:" |
-| 一手 | Add a box (`outlinerOnAdd`) · Start from a layout template (`onOpenHome`) · Take the quest tour (`onTourRestart` — ツアーが動いている間と、ツアーのカードを描かない狭い画面では出さない) |
+| 一手 | Add a box (`outlinerOnAdd`) · Start from a layout template (`onOpenHome`) · Take the quest tour (`onTourRestart` — ツアーが動いている間は出さない) |
 | 補足 (マウスのとき) | Shift+A lists everything you can add. (例は書かない — 種類の一覧は追加メニューが持つ) |
 
 物が 1 つでも置かれる、または何かが開くと消える。入場は `enterMotion` (Affordance — ツアーカードと同じ)。
@@ -1397,7 +1405,10 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
   天秤・範囲のつまみ・点線の範囲 / JSON・サーバ・要求ファイル。同じ物はどの画面でも同じ図になり、1 つの
   図は 1 つの語だけを表す。1 つのメニューの中で同じ図を 2 行に使わず、引金の図も借りない。
 - **キー名やカーソルで操作を言う文は、タッチの言い方と対で持つ** (Issue #490)。正本は `src/view/InputWords.js`、問い所は `src/InputWordsCensus.test.js`。
-- **説明を hover だけに置かない。** title だけの説明はタッチで読めないので、語の隣にタップで開く ⓘ (`TermHint`) を置く。
+- **説明を hover だけに置かない。** 用語の説明は、語の隣にタップで開く ⓘ (`TermHint`) を置く。押せる範囲はタッチで 44px 角。
+- **`title` はタッチでも読める** (Issue #490)。押しても何も起きない所 (灰色のボタン・説明つきの文字) はタップで、
+  押せるボタンは長押しで、同じ文が吹き出しで出る (`TouchTip`)。長押しではボタンは押されない。絵だけのボタンは名前が出る。
+  次に画面に触れると消える。初回のジェスチャの案内に "Hold a button → What it does" と書く。
 - ロボット分野の語 (TCP・reach envelope・parallel jaw・frustum …) は対象ユーザーの語なので**残し**、ⓘ で補う。
 - README の「What it's for」も同じ言葉で書く (census が数える)。
 

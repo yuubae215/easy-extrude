@@ -28,6 +28,8 @@
  *     state shows the detour to it (`tourDetour`, Issue #482 / #479 / #498).
  */
 
+import { hasFinePointer } from './Viewport.js'
+
 /**
  * What is selected, as far as the tour cares. The tour teaches the box loop, so
  * a robot or a frame being selected is NOT "a box is selected" — the step text
@@ -55,7 +57,7 @@ export const TOUR_SELECTION = Object.freeze({
 
 /**
  * @typedef {{status:'active', step:string}|{status:'done'}} TourState
- * `null` (not shown: mobile / persisted done / dismissed) is the third
+ * `null` (not shown: not started on touch / persisted done / dismissed) is the third
  * member of the union at the store level.
  */
 
@@ -78,6 +80,10 @@ const isBoxAdded = (f) => f.lastAdded === TOUR_SELECTION.BOX
  * (Issue #482 second half / #479 / #498: "1/5 Add a box" in Edit Mode, or with
  * a robot selected).
  *
+ * `touch` is the instruction where there is no mouse or keyboard (Issue #490). It
+ * names only what every touch layout has: the hold menu and the header's mode menu
+ * are on a phone and on a tablet, while the operation toolbar is a phone's.
+ *
  * `title` / `text` may be functions of the facts, so the card speaks about the
  * scene that is there: "Add a box" on an empty scene, "Add another box" when the
  * boot Cube (or a loaded layout) already has some.
@@ -87,6 +93,7 @@ export const TOUR_STEPS = Object.freeze([
     id:       'add',
     title:    (f) => (f.solidCount > 0 ? 'Add another box' : 'Add a box'),
     text:     'Click “+ Add” in the Scene Collection — or press',
+    touch:    'Tap “+ Add”, then choose Box.',
     keys:     Object.freeze(['Shift+A']),
     anchor:   'outliner-add',
     mode:     'object',
@@ -99,6 +106,7 @@ export const TOUR_STEPS = Object.freeze([
     id:       'select',
     title:    'Select a box',
     text:     'Click a box in the viewport to select it.',
+    touch:    'Tap a box in the 3D view.',
     keys:     Object.freeze([]),
     anchor:   'canvas',
     mode:     'object',
@@ -109,6 +117,7 @@ export const TOUR_STEPS = Object.freeze([
     id:       'grab',
     title:    'Move it',
     text:     'Press G, move the mouse, then click to place the box.',
+    touch:    'Hold the box and choose Grab. Drag anywhere to move it, then tap Confirm.',
     keys:     Object.freeze(['G']),
     anchor:   'canvas',
     mode:     'object',
@@ -122,6 +131,7 @@ export const TOUR_STEPS = Object.freeze([
     id:       'edit',
     title:    'Enter Edit Mode',
     text:     'Press Tab to edit the box’s vertices, edges and faces.',
+    touch:    'Open the Object menu at the top and choose Edit Mode.',
     keys:     Object.freeze(['Tab']),
     anchor:   'canvas',
     mode:     'object',
@@ -132,6 +142,7 @@ export const TOUR_STEPS = Object.freeze([
     id:       'extrude',
     title:    'Extrude a face',
     text:     'Click a face, drag to pull it out, then click to confirm.',
+    touch:    'Drag a face to pull it out. Lift your finger to finish.',
     keys:     Object.freeze([]),
     anchor:   'canvas',
     mode:     'edit',
@@ -139,6 +150,8 @@ export const TOUR_STEPS = Object.freeze([
     done:     (f) => f.lastPhase === 'push' && f.lastLabel === 'Face Extrude',
   }),
 ])
+
+const NO_KEYS = Object.freeze([])
 
 const SELECTIONS = new Set(Object.values(TOUR_SELECTION))
 
@@ -208,27 +221,37 @@ export function nextTourState(state, facts) {
  *
  * @param {object} step a `TOUR_STEPS` entry
  * @param {TourFacts} facts
+ * @param {boolean} [finePointer]  `hasFinePointer()`
  * @returns {{text: string, keys: readonly string[]}|null}
  */
-export function tourDetour(step, facts) {
+export function tourDetour(step, facts, finePointer = hasFinePointer()) {
   if (!isTourFacts(facts)) return null
+  const say = (text, key, touch) => finePointer
+    ? { text, keys: Object.freeze(key ? [key] : []) }
+    : { text: touch, keys: NO_KEYS }
   if (facts.mode !== step.mode) {
     if (step.mode === 'object') {
-      return { text: 'You are in Edit Mode. Go back to Object Mode first — press', keys: Object.freeze(['Tab']) }
+      return say('You are in Edit Mode. Go back to Object Mode first — press', 'Tab',
+        'You are in Edit Mode. Open the Edit menu at the top and choose Object Mode first.')
     }
     if (step.mode === 'edit') {
       return facts.selection === TOUR_SELECTION.BOX
-        ? { text: 'Enter Edit Mode first — press', keys: Object.freeze(['Tab']) }
-        : { text: 'Select a box, then enter Edit Mode — press', keys: Object.freeze(['Tab']) }
+        ? say('Enter Edit Mode first — press', 'Tab',
+          'Enter Edit Mode first: open the Object menu at the top.')
+        : say('Select a box, then enter Edit Mode — press', 'Tab',
+          'Tap a box, then enter Edit Mode from the Object menu at the top.')
     }
   }
   if (step.needsBox && facts.selection !== TOUR_SELECTION.BOX) {
     if (facts.solidCount === 0) {
-      return { text: 'There is no box in the scene. Add one first — press', keys: Object.freeze(['Shift+A']) }
+      return say('There is no box in the scene. Add one first — press', 'Shift+A',
+        'There is no box in the scene. Add one first: tap “+ Add”, then Box.')
     }
     return facts.selection === TOUR_SELECTION.OTHER
-      ? { text: 'That is not a box. Select a box first — click one in the viewport.', keys: Object.freeze([]) }
-      : { text: 'Select a box first — click one in the viewport.', keys: Object.freeze([]) }
+      ? say('That is not a box. Select a box first — click one in the viewport.', null,
+          'That is not a box. Tap a box in the 3D view first.')
+      : say('Select a box first — click one in the viewport.', null,
+          'Tap a box in the 3D view first.')
   }
   return null
 }
@@ -241,11 +264,12 @@ export function tourDetour(step, facts) {
  *
  * @param {TourState|null} state
  * @param {TourFacts} facts
+ * @param {boolean} [finePointer]  `hasFinePointer()` — which wording
  * @returns {{id:string, title:string, text:string, keys:readonly string[],
  *            anchor:string, index:number, total:number,
  *            detour:{text:string, keys:readonly string[]}|null}|null}
  */
-export function tourStepDescriptor(state, facts) {
+export function tourStepDescriptor(state, facts, finePointer = hasFinePointer()) {
   if (!state || state.status !== 'active') return null
   const i = TOUR_STEPS.findIndex(s => s.id === state.step)
   if (i === -1) return null
@@ -254,12 +278,12 @@ export function tourStepDescriptor(state, facts) {
   return {
     id: step.id,
     title: resolve(step.title),
-    text: resolve(step.text),
-    keys: step.keys,
+    text: finePointer ? resolve(step.text) : step.touch,
+    keys: finePointer ? step.keys : NO_KEYS,
     anchor: step.anchor,
     index: i + 1,
     total: TOUR_STEPS.length,
-    detour: tourDetour(step, facts),
+    detour: tourDetour(step, facts, finePointer),
   }
 }
 
@@ -285,18 +309,17 @@ export function tourAnchor(state, facts) {
  * quest resumes where it was when the overlay closes. Shared by TourCard and
  * every anchor consumer so the two cannot disagree (§1.1).
  *
- * The narrow layout suppresses it the same way (Issue #497). The tour is seeded
- * by the input (`hasFinePointer` — a mouse), but the card is laid out for the
- * wide layout: past the Outliner, above the InfoBar alone. In a narrow window
- * with a mouse it landed on the operation toolbar, above it in z-order, and
- * swallowed the clicks meant for Confirm. Widening the window brings it back
- * where it was.
+ * On the narrow layout the side panels are drawers over the whole height; the card
+ * would cover their bottom buttons, so an open drawer suppresses it too. The card
+ * itself is drawn there (Issue #490), above the operation toolbar — it used to be
+ * hidden because it landed ON the toolbar and took the presses meant for Confirm
+ * (Issue #497).
  *
  * @param {TourState|null} state
- * @param {{contextActive?:boolean, demoActive?:boolean, galleryOpen?:boolean, homeOpen?:boolean, narrow?:boolean}} [overlays]
+ * @param {{contextActive?:boolean, demoActive?:boolean, galleryOpen?:boolean, homeOpen?:boolean, drawerOpen?:boolean}} [overlays]
  * @returns {boolean}
  */
 export function tourVisible(state, overlays = {}) {
   if (!state || (state.status !== 'active' && state.status !== 'done')) return false
-  return !(overlays.contextActive || overlays.demoActive || overlays.galleryOpen || overlays.homeOpen || overlays.narrow)
+  return !(overlays.contextActive || overlays.demoActive || overlays.galleryOpen || overlays.homeOpen || overlays.drawerOpen)
 }

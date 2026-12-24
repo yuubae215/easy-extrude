@@ -264,7 +264,7 @@ export const GLOSSARY = Object.freeze({
   [TERM.PROPERTIES_PANEL]: {
     internal: 'N panel (NPanel.jsx — the right dock)',
     label:    'Properties',
-    explain:  'The panel on the right: the name, position and declarations of what you selected. Open it with N or the Properties tab on the right edge.',
+    explain:  'The panel on the right: the name, position and declarations of what you selected. Open it with the Properties button at the right (N on a keyboard).',
     // The same panel was "Item" (its heading), "N-panel" (tooltips) and "the right
     // panel" (the Outliner's prose) — four names for one thing (#496).
     retired:  [/^\s*Item\s*$/, /\bN-panel\b/, /\bthe right panel\b/i],

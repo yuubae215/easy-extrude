@@ -90,8 +90,6 @@ export const REQUIRES = Object.freeze({
   BFF: 'bff',
   /** Context 文書を採択済みであること。 */
   CONTEXT_DOC: 'context-doc',
-  /** 細かいポインタ (デスクトップ) であること。 */
-  FINE_POINTER: 'fine-pointer',
 })
 
 /**
@@ -101,7 +99,6 @@ export const REQUIRES = Object.freeze({
 const REQUIREMENT_REASON = Object.freeze({
   [REQUIRES.BFF]:          'Needs the server version — not available in the online demo.',
   [REQUIRES.CONTEXT_DOC]:  'No requirements file yet — start from a template or import a .ctx.json first.',
-  [REQUIRES.FINE_POINTER]: 'The quest tour needs a mouse and a keyboard. On touch, start with Guided story (tutorial) instead.',
 })
 
 /**
@@ -276,7 +273,7 @@ export const START_ENTRY_BY_KIND = Object.freeze({
   }),
   [START_KIND.QUESTS]: Object.freeze({
     group: START_GROUP.LEARN,
-    label: 'Quest tour (5 quests)', term: TERM.QUEST_TOUR, callback: 'onTourRestart', shortcut: null, requires: REQUIRES.FINE_POINTER,
+    label: 'Quest tour (5 quests)', term: TERM.QUEST_TOUR, callback: 'onTourRestart', shortcut: null, requires: null,
     adr: 'ADR-065',
     why: '左下のカードは**初回だけ**種が撒かれ、✕ を押すと二度と戻らなかった = 入口が無かった。 '
        + '畳むにあたって再入口 (`onTourRestart`) を作った — 畳むことは消すことではない (原則 #16)。',
@@ -554,7 +551,7 @@ export const OVERFLOW_VERBS = Object.freeze([
  * ADR-065 の disabled-as-quest と同じ形)。呼び手が理由を別経路で組み立てられない。
  *
  * @param {{requires: string|null}} target `FILE_TARGETS_BY_VERB` / `START_ENTRY_BY_KIND` の行
- * @param {{bffConnected: boolean, contextLoaded: boolean, finePointer: boolean}} facts
+ * @param {{bffConnected: boolean, contextLoaded: boolean}} facts
  * @returns {{enabled: boolean, reason: string|null}}
  */
 export function availabilityOf(target, facts) {
@@ -563,7 +560,6 @@ export function availabilityOf(target, facts) {
   const satisfied =
     req === REQUIRES.BFF          ? !!facts.bffConnected
   : req === REQUIRES.CONTEXT_DOC  ? !!facts.contextLoaded
-  : req === REQUIRES.FINE_POINTER ? !!facts.finePointer
   : null
   if (satisfied === null) {
     // 未宣言の前提は「満たされている」にも「いない」にも倒さない — 既定値で

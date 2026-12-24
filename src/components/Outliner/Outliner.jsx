@@ -174,6 +174,7 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
     <div
       ref={rowRef}
       title={rowTitle}
+      data-own-hold   // holding a row opens its menu, which says the same (TouchTip)
       style={{
         position: 'relative',
         display: 'flex',
@@ -578,7 +579,8 @@ export function Outliner() {
   // Onboarding tour anchor (ADR-065 Phase 6): while the open quest points at
   // "+ Add", the button breathes — Tier A affordance motion ("act here"),
   // derived from the SAME tour state + visibility predicate as the TourCard
-  // so the card and the pulsed control cannot disagree (§1.1).
+  // so the card and the pulsed control cannot disagree (§1.1). `drawerOpen` is left
+  // out: on a phone this list IS the drawer the card steps aside for.
   const tour          = useUIStore(s => s.tour)
   const tourFacts     = useUIStore(s => s.tourFacts)
   const contextActive = useUIStore(s => s.context.active)
@@ -610,7 +612,7 @@ export function Outliner() {
   const edge  = useBottomEdge()
 
   const add = navigatorAdd(side, semantic)
-  const pulseAdd = side === NAVIGATOR_SIDE.GEOMETRY && tourVisible(tour, { contextActive, demoActive, galleryOpen, narrow: isMobile })
+  const pulseAdd = side === NAVIGATOR_SIDE.GEOMETRY && tourVisible(tour, { contextActive, demoActive, galleryOpen })
     && tourAnchor(tour, tourFacts) === 'outliner-add'
   const [draggingId, setDraggingId] = useState(null)
 

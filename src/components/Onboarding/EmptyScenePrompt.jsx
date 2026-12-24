@@ -4,7 +4,7 @@ import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { enterMotion } from '../../view/ChromeMath.js'
 import { COLOR, Z } from '../../theme/tokens.js'
 import { hasFinePointer } from '../../view/Viewport.js'
-import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 import { APP_PURPOSE } from '../../view/AppPurpose.js'
 import { EMPTY_SCENE_SETTLE_MS, emptyScenePromptVisible, emptySceneMoves } from '../../view/EmptyScenePrompt.js'
 import { noLayoutNote, noLayoutNoteVisible } from '../../view/LayoutPresence.js'
@@ -30,8 +30,6 @@ export function EmptyScenePrompt() {
   const tourActive    = useUIStore(s => s.tour?.status === 'active')
   const callbacks     = useUIStore(s => s.callbacks)
   const reduced       = useReducedMotion()
-  // The tour card is drawn only in the wide layout (TourCard — Issue #497).
-  const narrow        = useIsNarrowViewport()
 
   const wanted = emptyScenePromptVisible({ itemCount, stageClaimed, contextActive, demoActive })
   const [settled, setSettled] = useState(false)
@@ -42,7 +40,7 @@ export function EmptyScenePrompt() {
   }, [wanted])
   if (!wanted || !settled) return null
 
-  const moves = emptySceneMoves({ tourActive, tourCardShown: !narrow })
+  const moves = emptySceneMoves({ tourActive })
   const fine = hasFinePointer()
 
   return (
@@ -50,7 +48,8 @@ export function EmptyScenePrompt() {
     <div style={{
       position: 'fixed', left: 0, right: 0, top: '38%',
       display: 'flex', justifyContent: 'center',
-      pointerEvents: 'none', zIndex: Z.overlay,
+      // Under the header, whose menus drop over the middle of a phone's screen.
+      pointerEvents: 'none', zIndex: Z.edgePanel,
     }}>
       <section
         data-empty-scene-prompt

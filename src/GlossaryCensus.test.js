@@ -315,8 +315,6 @@ const TITLE_ONLY_EXPLANATIONS = [
        + 'タッチではそのパネルに印刷された凡例 (CounterLegend、ⓘ 付き) を読む。下のテストが問う' },
   { key: 'src/components/Header/HeaderMenus.jsx',
     why: 'メニューの hint はラベルの下の 2 行目に常に描いている。title は同じ文の重ね (マウス用)' },
-  { key: 'src/components/Chrome/TermHint.jsx',
-    why: 'ⓘ そのもの。title はマウス用で、タップで同じ文を開く' },
 ]
 
 test('対訳表の説明を title だけで出さない — 同じファイルにタップで開く ⓘ (TermHint) がある', () => {

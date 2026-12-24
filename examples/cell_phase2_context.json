@@ -21,7 +21,7 @@
       "ref": "v_working_distance",
       "unit": "mm",
       "domain": [100, 1000],
-      "description": "Hand-eye camera working distance"
+      "description": "Distance from the hand-eye camera to the object it looks at (working distance)"
     }
   ],
 

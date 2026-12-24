@@ -221,11 +221,7 @@ function useAvailabilityFacts() {
   // second reader (the navigator's semantic side): one derivation written twice
   // is a second source too, even when both copies happen to agree today (§1.1).
   const contextLoaded = useUIStore(documentAdopted)
-  // A coarse pointer has no quest tour (ADR-065 seeds it for fine pointers only).
-  const finePointer = typeof window !== 'undefined' && window.matchMedia
-    ? !window.matchMedia('(pointer: coarse)').matches
-    : true
-  return { bffConnected, contextLoaded, finePointer }
+  return { bffConnected, contextLoaded }
 }
 
 /** Trigger button shared by every verb menu (and by the ⋯ overflow). */

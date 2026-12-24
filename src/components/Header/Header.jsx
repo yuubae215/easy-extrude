@@ -304,7 +304,7 @@ function SurfaceToggle({ surface }) {
   const callbacks   = useUIStore(s => s.callbacks)
   const bffConnected = useUIStore(s => s.bffConnected)
   const active      = useUIStore(s => s[decl.activeFlag])
-  const { enabled, reason } = availabilityOf(decl, { bffConnected, contextLoaded: false, finePointer: true })
+  const { enabled, reason } = availabilityOf(decl, { bffConnected, contextLoaded: false })
   return (
     <SmallBtn
       onClick={() => callbacks[decl.callback]?.()}
