@@ -265,7 +265,7 @@ export class ContextController {
     registerCallback('onOpenDocIntake',          (tab)        => this.openDocIntake(tab))
     registerCallback('onAddVariable',            ()           => this.openDocIntake(DOC_INTAKE_TAB.INTAKE, DOC_INTAKE_FOCUS.NEW_VARIABLE))
     registerCallback('onCloseDocIntake',         ()           => this.closeDocIntake())
-    registerCallback('onShowDocIntake',          ()           => this._showDocIntake(useUIStore.getState().docIntake.tab))
+    registerCallback('onShowDocIntake',          ()           => this.showOpenDocIntake())
     registerCallback('onWizardStart',            (defId)      => this.startWizard(defId))
     registerCallback('onWizardNext',             ()           => this.wizardNext())
     registerCallback('onWizardBack',             ()           => this.wizardBack())
@@ -1374,6 +1374,12 @@ export class ContextController {
   _showDocIntake(tab, focus = null) {
     this._ctrl.closeDrawers()
     useUIStore.getState().actions.setDocIntake(tab, focus)
+  }
+
+  /** The form's own title row asks this from under a drawer; with no form open there is no row. */
+  showOpenDocIntake() {
+    const { docIntake } = useUIStore.getState()
+    if (docIntake) this._showDocIntake(docIntake.tab)
   }
 
   /** Close the document-intake container. Committed entries stay in the doc. */
