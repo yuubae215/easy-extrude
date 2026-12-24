@@ -317,6 +317,24 @@ test('recoverProvenance joins the R6 Gap by variable (additive `gaps` field, ADR
   }
 })
 
+test('a gap with a decision waiting for approval is not settled on Why; approved, it is (#499)', async () => {
+  const svc = new ContextService(fakeScene())
+  const doc = conflict()
+  await svc.loadContext(doc, VC)
+  const gapOf = () => {
+    for (const id of svc.getRefToId().values()) {
+      const gap = svc.recoverProvenance(id)?.gaps.find(g => g.variable === 'v_camera_standoff')
+      if (gap) return gap
+    }
+  }
+  assert.deepEqual([gapOf().resolution, gapOf().resolved], ['proposed', false])
+
+  const agreed = structuredClone(doc)
+  agreed.decisions.find(d => d.ref === 'd_standoff').status = 'agreed'
+  await svc.loadContext(agreed, VC)
+  assert.deepEqual([gapOf().resolution, gapOf().resolved], ['resolved', true])
+})
+
 test('recoverProvenance returns found:false (with empty gaps) for a non-derived id', async () => {
   const svc = new ContextService(fakeScene())
   await svc.loadContext(conflict(), VC)

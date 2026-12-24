@@ -14,7 +14,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  leftEdgeOffset, belowHeaderOffset,
+  leftEdgeOffset, belowHeaderOffset, freeViewRect,
   LEFT_DOCK, clampDockWidth, parseDockWidth, leftDockWidth,
   BOTTOM_TIER, bottomEdgeOffset, floorHeight,
   TOP_EDGE_OCCUPANTS, HEADER_METRICS, topEdgeWidth, topEdgeFits,
@@ -261,4 +261,15 @@ test('左パネルの幅: 範囲に収め、読めない保存値は既定、狭
   assert.equal(leftDockWidth({ chosen: 480, viewport: 1280 }), 480)
   assert.equal(leftDockWidth({ chosen: 480, viewport: 800 }), 400)
   assert.equal(leftDockWidth({ chosen: 240, viewport: 800 }), 240)
+})
+
+test('覆われていない 3D の範囲は、開いている場の上端で終わる (#499)', () => {
+  const phone = { isMobile: true, dockWidth: 0, rightOffset: 16, toolbar: TOOLBAR.YIELDED, viewportWidth: 375, viewportHeight: 667 }
+  const half = freeViewRect({ ...phone, floor: FLOOR_STANCE.HALF })
+  const lifted = bottomEdgeOffset({ toolbar: TOOLBAR.YIELDED, tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar: TOOLBAR.YIELDED, floor: FLOOR_STANCE.HALF })
+  assert.equal(half.bottom, 667 - lifted)
+  assert.ok(freeViewRect({ ...phone, floor: FLOOR_STANCE.LARGE }).bottom < half.bottom)
+  // 広いレイアウトでは左の一覧と右の Properties の分も狭くなる。
+  const wide = freeViewRect({ isMobile: false, dockWidth: 240, rightOffset: 216, toolbar: TOOLBAR.NONE, floor: FLOOR_STANCE.HALF, viewportWidth: 1280, viewportHeight: 800 })
+  assert.deepEqual([wide.left, wide.right], [240, 1064])
 })

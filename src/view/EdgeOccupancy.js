@@ -145,6 +145,30 @@ export function transientOverlayLeft({ isMobile, clearLeftDock, dockWidth }) {
 }
 
 /**
+ * 端の住人に覆われていない 3D の範囲 (px、窓の左上から) — 「選んだ物が見えているか」を
+ * 問う側が読む (#499)。端の量はここで計算し直さず、各端の関数から導く (原則 #26)。
+ *
+ * @param {object} occupancy
+ * @param {boolean} occupancy.isMobile
+ * @param {number} occupancy.dockWidth   `leftDockWidth` の値
+ * @param {number} occupancy.rightOffset 右端の占有量 (余白込み — `uiStore.gizmoRightOffset`)
+ * @param {string} occupancy.toolbar     `TOOLBAR` のいずれか
+ * @param {string} occupancy.floor       `FLOOR_STANCE` のいずれか
+ * @param {number} occupancy.viewportWidth
+ * @param {number} occupancy.viewportHeight
+ * @returns {{left: number, top: number, right: number, bottom: number}}
+ */
+export function freeViewRect({ isMobile, dockWidth, rightOffset, toolbar, floor, viewportWidth, viewportHeight }) {
+  const floorTop = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar, floor, viewportHeight })
+  return {
+    left:   isMobile ? 0 : dockWidth,
+    top:    HEADER_HEIGHT,
+    right:  viewportWidth - rightOffset,
+    bottom: viewportHeight - floorTop,
+  }
+}
+
+/**
  * ヘッダ直下に張り付く要素の `top` (px)。
  * @returns {number}
  */

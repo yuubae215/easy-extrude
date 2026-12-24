@@ -1,4 +1,5 @@
 import { useUIStore } from '../../store/uiStore.js'
+import { RESOLUTION } from '../../context/PersonaProjection.js'
 import { gapWords, unitOfVariable } from '../../view/RangeWords.js'
 
 /**
@@ -31,6 +32,12 @@ const KIND_LABEL = {
   variable:    'Variable',
   ref:         'Ref',
 }
+
+const GAP_WORD = Object.freeze({
+  [RESOLUTION.UNRESOLVED]: 'conflict',
+  [RESOLUTION.PROPOSED]:   'waits for approval',
+  [RESOLUTION.RESOLVED]:   'resolved',
+})
 
 export function WhyBreadcrumb() {
   const prov = useUIStore(s => s.context.provenance)
@@ -110,8 +117,8 @@ export function WhyBreadcrumb() {
       {prov.gaps?.length > 0 && (
         <Layer title="Gap — measured vs. target" color="#cc6666">
           {prov.gaps.map(g => (
-            <div key={g.variable} style={cardStyle(g.resolved ? '#22C55E' : '#cc3333')}>
-              <Tag color={g.resolved ? '#226644' : '#7a3030'}>{g.resolved ? 'resolved' : 'conflict'}</Tag>
+            <div key={g.variable} data-why-gap={g.resolution} style={cardStyle(g.resolved ? '#22C55E' : '#cc3333')}>
+              <Tag color={g.resolved ? '#226644' : '#7a3030'}>{GAP_WORD[g.resolution]}</Tag>
               <span style={{ marginLeft: '5px' }}>{g.variable}</span>
               <div style={{ ...mono, color: g.resolved ? '#8c8' : '#cc6666' }}>{gapWords(g.gap, unitOf(g.variable))}</div>
             </div>

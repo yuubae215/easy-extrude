@@ -884,16 +884,18 @@ export class ContextService extends EventEmitter {
     const prov = recoverProvenance(this._doc, ref ?? sceneId)
 
     // Join the R6 Gap by variable ref (validateContext owns the gap; this is glue,
-    // not pure logic). A resolved conflict (Decision-settled) is flagged so the UI
-    // can render it green rather than as a live gap.
-    // 申し送り (DEF-094): `resolved` here still reads `resolvedBy` alone, so a
-    // merely *proposed* Decision counts as resolved on the Why tab. The floor
-    // reads `isSettled` (#483); this record surface is left for its own change.
+    // not pure logic). Whether it is settled is read as the floor reads it — a
+    // Decision that is only proposed is waiting, not done (#483 / #499).
     const byVar = new Map((this._validatorResult?.conflicts ?? []).map(c => [c.variable, c]))
+    const stepOf = new Map(
+      projectResolutionOrder(this._doc, this._validatorResult, { approvedRefs: this._approvedRefs() }).map(s => [s.ref, s]))
     const gaps = prov.variables
       .map(v => byVar.get(v))
       .filter(Boolean)
-      .map(c => ({ variable: c.variable, gap: c.gap, resolved: !!c.resolvedBy }))
+      .map(c => {
+        const step = stepOf.get(c.ref)
+        return { variable: c.variable, gap: c.gap, resolution: step.resolution, resolved: isSettled(step) }
+      })
 
     // doc → NL: render the recovered Why (with the joined gaps) as prose. This is
     // the visible φ⁻¹ return leg of the NL ⇄ doc round-trip (ADR-052 Phase 4).
