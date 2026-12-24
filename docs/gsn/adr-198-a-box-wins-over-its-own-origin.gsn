@@ -1,0 +1,91 @@
+GOALS adr198_a_box_wins_over_its_own_origin
+
+goal ABoxWinsOverItsOwnOrigin
+uuid f3ea15da-a79f-432c-95d2-31421884520c
+summary "ADR-198 は p_operate を上げる: 箱の真ん中を何度押しても箱が選ばれ、動かす・消すができる"
+state Approved
+labels schema-adr, adr-198, term-p-operate, change-selection
+artifacts
+- "docs/adr/ADR-198-a-box-wins-over-its-own-origin.md"
+
+    context NowTheSecondTapLandsOnTheOrigin
+    uuid d296a96a-a791-4dd5-84ac-7227416ad78c
+    summary "現状: 選択中の箱の中心から半径 5px では、押した点の 70% で動かせない Origin が選ばれ、Move と Delete が押せない (2026-12-24、main ddbc6b8 のスマホ表示)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 90aff8a0-f674-4928-8c24-7b15498eb653
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 11b3c2c7-bcbd-4b61-95ec-b2b1628b5951
+        summary "結論まで安く速く着く: 順位表に種を 1 つ足し、既存の決定点と既存の判定関数だけで済ませる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 91b04f5b-f16c-4443-bfc0-ebb42434e2c5
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 2f61bb25-30ab-4e94-b006-f278f4ab2234
+                summary "1 段で、箱の真ん中を 2 回続けて押しても 2 回とも箱が選ばれると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid e82e9591-cdbe-44fc-8c21-5554b563960f
+                    summary "工数: 見積 1 commit / 実績 2026-12-24 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid f532a5b6-e58c-46f8-b824-6964ca039662
+                    summary "中心を 2 回タップして 2 回とも箱であること、Grab と Delete が押せることを e2e が問う"
+                    artifacts
+                    - "e2e/origin-yields-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid a63bd225-a189-403b-b925-2c739f770470
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 97dfac97-2842-4c41-a822-8195d1033c51
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 72a6e323-f08e-48af-b70f-3362657f3514
+                summary "箱の Origin は箱・ロボットより後の種で、指の下に箱が無いときだけ選ばれる"
+                labels decision-D1
+
+                    context D1Form
+                    uuid cac486b6-ba29-4b29-a73d-a517e0ac8bc5
+                    summary "一般形: 全順序による優先順位 (種 → 距離の辞書式順序) — 種を 1 つ割っても順序の形は変わらない"
+
+                    solution D1Evidence
+                    uuid 9707907b-b7c3-4860-8673-d8c983c65378
+                    summary "箱が Origin に勝つことと、箱が無ければ Origin が選ばれることを単体テストと e2e が問う"
+                    artifacts
+                    - "src/domain/clickTarget.test.js"
+                    - "e2e/origin-yields-phone.spec.js"
+
+                goal D2Decision
+                uuid 93032eaa-f59d-433c-9545-4ab85425cb14
+                summary "人が足した座標軸と Origin は別々に当たりを調べ、同じ場所に在っても足した軸が選ばれる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 6df36fe4-074e-4b5b-9cef-cb94e3ae0eee
+                    summary "一般形: 種ごとの最小値を取ってから種の間で比べる — 種をまたいで先に 1 つに絞ると、負けるはずの種が勝つはずの種を隠す"
+
+                    solution D2Evidence
+                    uuid 2258b33c-4975-4a3a-b3f1-68b94a6bdd7e
+                    summary "同じ距離の足した軸が候補の順によらず勝つことを単体テストが、中心に足した軸が選べることを e2e が問う"
+                    artifacts
+                    - "src/domain/clickTarget.test.js"
+                    - "e2e/origin-yields-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid d6da1af0-a796-49fc-b88a-b3ad0ed2d3fc
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 59573bc8-c52a-41c4-9739-1788d28af3e6
+            summary "残しと崩れごとに論じる"

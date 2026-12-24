@@ -4,7 +4,7 @@
 - Date: 2026-09-20
 - Deciders: yuubae215, Claude
 - Retires: GREP:src/controller/AppController.js::if\s*\(\s*!\s*result\s*\)[\s\S]{0,80}hitRobotStage · GREP:src/controller/AppController.js::isCfDescendantOf\s*\([\s\S]{0,120}hitAnyObject
-- Supersedes / Superseded by: なし (ADR-084 §2 の「骨格は view-only decoration で、クリックは `robot_base` へ解決する」機構は不変 — 変えるのはその機構に**到達できるかどうか**。ADR-090 の「どのロボットか」も不変)
+- Supersedes / Superseded by: D2 の順位表だけ ADR-198 が改めた (箱の Origin を箱より後の種に分けた) (ADR-084 §2 の「骨格は view-only decoration で、クリックは `robot_base` へ解決する」機構は不変 — 変えるのはその機構に**到達できるかどうか**。ADR-090 の「どのロボットか」も不変)
 
 ## Context — Goal と力学 (§1.2 Goal)
 

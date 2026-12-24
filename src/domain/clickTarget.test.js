@@ -53,6 +53,34 @@ test('an exact tie keeps the solid — a declared stable order, not chance', () 
   assert.equal(chooseClickTarget([robot, solid], nothingWithin).obj.id, 'block')
 })
 
+// ── A box's own Origin yields to the box (ADR-198) ──────────────────────────
+
+test('a box wins over its own Origin, even when the Origin is nearer', () => {
+  const origin = cand(K.ORIGIN, 'block_origin', 1)
+  const solid  = cand(K.SOLID, 'block', 2)
+  const within = (f, b) => f.id === 'block_origin' && b.id === 'block'
+  assert.equal(chooseClickTarget([origin, solid], within).obj.id, 'block')
+})
+
+test('a frame someone added at the box centre wins over both the box and its Origin', () => {
+  // All three sit under one finger; the added frame ties with the Origin on depth.
+  const frame  = cand(K.FRAME, 'grip_point', 5)
+  const origin = cand(K.ORIGIN, 'block_origin', 5)
+  const solid  = cand(K.SOLID, 'block', 2)
+  const within = (f, b) => b.id === 'block'
+  assert.equal(chooseClickTarget([origin, solid, frame], within).obj.id, 'grip_point')
+  assert.equal(chooseClickTarget([frame, solid, origin], within).obj.id, 'grip_point')
+})
+
+test('the Origin is still selected where no body is under the pointer', () => {
+  // An axis tip outside its box, or a hidden box. It keeps winning over an
+  // annotation however near that is, as every frame did before.
+  const origin = cand(K.ORIGIN, 'block_origin', 9)
+  const ann    = cand(K.ANNOTATION, 'zone', 1)
+  assert.equal(chooseClickTarget([origin], nothingWithin).obj.id, 'block_origin')
+  assert.equal(chooseClickTarget([ann, origin], nothingWithin).obj.id, 'block_origin')
+})
+
 // ── What ADR-140 preserves ──────────────────────────────────────────────────
 
 test('a frame within the body underneath it wins regardless of depth', () => {
@@ -147,7 +175,8 @@ test('every declared kind has a rank, and solid and robot share it', () => {
     'a robot arm is a body like any other — sharing the rank is what sends them to distance')
   assert.equal(clickScopeRank(K.SOLID), BODY_RANK)
   assert.ok(clickScopeRank(K.FRAME) < BODY_RANK)
-  assert.ok(clickScopeRank(K.ANNOTATION) > BODY_RANK)
+  assert.ok(clickScopeRank(K.ORIGIN) > BODY_RANK)
+  assert.ok(clickScopeRank(K.ANNOTATION) > clickScopeRank(K.ORIGIN))
 })
 
 test('the retired shapes are named, so their removal is counted', () => {

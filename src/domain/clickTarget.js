@@ -26,13 +26,24 @@
  * ## The rule, stated once
  *
  *   1. **Scope rank decides first** (#22 — the narrower target wins):
- *      frame (0) < body: solid | robot (1) < annotation (2).
+ *      frame (0) < body: solid | robot (1) < origin (2) < annotation (3).
  *   2. **Within a rank, the NEARER hit wins.** This is the half that was
  *      missing: `solid` and `robot` are both bodies, so the one in front wins.
  *   3. **One declared exception** (carried over verbatim): a frame that is not
  *      *within* the body it competes with does not shadow that body. A CF's hit
  *      box is deliberately generous (a tap target), so an unrelated frame's box
  *      overlapping a body is a false positive, not a narrower intent.
+ *
+ *
+ * ## Why a box's own Origin is a kind of its own (ADR-198)
+ *
+ * Every Solid owns an `Origin` frame at its centroid (ADR-037) that can be
+ * neither moved nor deleted, and it is drawn as soon as the box is selected.
+ * Ranked with the frames people add, it won every second tap on the middle of a
+ * box and left Move and Delete unavailable. Nobody pointing at a box means that
+ * frame, so it ranks BELOW bodies: it is selected only where no body is under the
+ * pointer (an axis tip outside its box, or a hidden box). Frames people added
+ * keep rank 0, so they still win over the box that holds them.
  *
  * Rule 3 is why this function takes a containment predicate rather than reading
  * `parentId` itself: "is this frame within that body" is owned by the scene
@@ -54,9 +65,12 @@
  * reason (原則 #31 — the same discipline as `EXPLICIT_DEFAULTS` / `PLACEMENT_BY_KIND`).
  */
 export const CLICK_TARGET_KIND = Object.freeze({
+  /** A frame someone added, or a robot's own — NOT a Solid's `Origin`. */
   FRAME:      'frame',
   SOLID:      'solid',
   ROBOT:      'robot',
+  /** A Solid's locked body frame (`isOriginFrame`, ADR-037). */
+  ORIGIN:     'origin',
   ANNOTATION: 'annotation',
 })
 
@@ -74,7 +88,8 @@ export const CLICK_SCOPE_RANK = Object.freeze({
   [CLICK_TARGET_KIND.FRAME]:      0,
   [CLICK_TARGET_KIND.SOLID]:      1,
   [CLICK_TARGET_KIND.ROBOT]:      1,
-  [CLICK_TARGET_KIND.ANNOTATION]: 2,
+  [CLICK_TARGET_KIND.ORIGIN]:     2,
+  [CLICK_TARGET_KIND.ANNOTATION]: 3,
 })
 
 /** The rank shared by the things that occupy volume — solids and robot arms. */
@@ -129,8 +144,17 @@ const CLICK_KIND_TIE_ORDER = Object.freeze([
   CLICK_TARGET_KIND.FRAME,
   CLICK_TARGET_KIND.SOLID,
   CLICK_TARGET_KIND.ROBOT,
+  CLICK_TARGET_KIND.ORIGIN,
   CLICK_TARGET_KIND.ANNOTATION,
 ])
+
+/**
+ * The winner among candidates that all rank below bodies: rank first, then depth.
+ */
+function narrowestThenNearest(candidates) {
+  const top = Math.min(...candidates.map(c => clickScopeRank(c.kind)))
+  return nearest(candidates.filter(c => clickScopeRank(c.kind) === top))
+}
 
 /**
  * The nearest candidate of a list, or null. An exact tie falls through to the
@@ -177,7 +201,7 @@ export function chooseClickTarget(candidates, isFrameWithin) {
 
   const frame = nearest(live.filter(c => clickScopeRank(c.kind) < BODY_RANK))
   const body  = nearest(live.filter(c => clickScopeRank(c.kind) === BODY_RANK))
-  const rest  = nearest(live.filter(c => clickScopeRank(c.kind) > BODY_RANK))
+  const rest  = narrowestThenNearest(live.filter(c => clickScopeRank(c.kind) > BODY_RANK))
 
   if (frame && body) {
     // Rule 3: the frame wins only where it is genuinely the narrower scope —

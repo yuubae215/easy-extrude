@@ -15,6 +15,7 @@ import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
 import { toNDC }           from '../model/CuboidModel.js'
 import { CLICK_TARGET_KIND, chooseClickTarget } from '../domain/clickTarget.js'
+import { isOriginFrame } from '../domain/originFrame.js'
 import { isContainer } from '../domain/hollowBody.js'
 
 export class HitTestService {
@@ -89,9 +90,14 @@ export class HitTestService {
    * origin sphere, with a bounding-box fallback to enlarge the tap area on mobile.
    * Ranked narrowest in `resolveClickTarget` (PHILOSOPHY #22); `distance` is
    * reported because that rule breaks same-rank ties by depth (ADR-140).
+   *
+   * `accepts` narrows which frames are asked. The two frame kinds are asked
+   * separately because only the nearest hit is returned: a frame added at a box's
+   * centre sits exactly on its Origin and would never be reported (ADR-198).
+   * @param {(frame: CoordinateFrame) => boolean} [accepts]
    * @returns {{ obj: object, distance: number }|null}
    */
-  hitAnyCoordinateFrame() {
+  hitAnyCoordinateFrame(accepts = () => true) {
     const { _ctrl: ctrl } = this
     ctrl._raycaster.setFromCamera(ctrl._mouse, ctrl._camera)
     const ray = ctrl._raycaster.ray
@@ -100,7 +106,7 @@ export class HitTestService {
     let nearestObj  = null
 
     for (const obj of ctrl._scene.objects.values()) {
-      if (!(obj instanceof CoordinateFrame)) continue
+      if (!(obj instanceof CoordinateFrame) || !accepts(obj)) continue
       if (!obj.meshView?.group?.visible) continue
 
       const hits = ctrl._raycaster.intersectObject(obj.meshView.group, true)
@@ -187,9 +193,10 @@ export class HitTestService {
    * @returns {{ obj: object, hit?: object, distance: number, kind: string }|null}
    */
   resolveClickTarget() {
-    // Each raycast runs exactly once — they are the expensive half of a pointer
-    // event, and every one of them walks the whole scene.
-    const frame      = this.hitAnyCoordinateFrame()
+    // Each entity is raycast exactly once — that is the expensive half of a
+    // pointer event. The two frame kinds split the frames between them.
+    const frame      = this.hitAnyCoordinateFrame(f => !isOriginFrame(f))
+    const origin     = this.hitAnyCoordinateFrame(isOriginFrame)
     const solid      = this.hitAnyObject()
     const robot      = this.hitRobotStage()
     const annotation = this.hitAnyAnnotation()
@@ -198,6 +205,7 @@ export class HitTestService {
       frame      && { kind: CLICK_TARGET_KIND.FRAME,      obj: frame.obj,      distance: frame.distance },
       solid      && { kind: CLICK_TARGET_KIND.SOLID,      obj: solid.obj,      distance: solid.hit?.distance, hit: solid.hit },
       robot      && { kind: CLICK_TARGET_KIND.ROBOT,      obj: robot.obj,      distance: robot.distance },
+      origin     && { kind: CLICK_TARGET_KIND.ORIGIN,     obj: origin.obj,     distance: origin.distance },
       annotation && { kind: CLICK_TARGET_KIND.ANNOTATION, obj: annotation.obj, distance: annotation.distance },
     ]
     return chooseClickTarget(candidates, (frameObj, bodyObj) =>
