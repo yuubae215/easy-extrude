@@ -13,9 +13,9 @@ import { confirmReplaceScene } from './ReplaceSceneGate.js'
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8')
 
-function fakeCtrl(canUndo) {
+function fakeCtrl(hasWorkAtStake) {
   const asked = []
-  return { asked, _commandStack: { canUndo }, _uiView: { showConfirmDialog: (message, callback) => asked.push({ message, callback }) } }
+  return { asked, _commandStack: { hasWorkAtStake }, _uiView: { showConfirmDialog: (message, callback) => asked.push({ message, callback }) } }
 }
 
 test('nothing to lose: replaces at once, asks nothing', () => {
@@ -60,4 +60,10 @@ test('every pick in both galleries reaches the gate', () => {
       assert.match(body, /confirmReplaceScene\(/, `${method} (${cb}) replaces the scene without asking (ADR-134)`)
     }
   }
+})
+
+test('importing a requirements file reaches the gate too', () => {
+  const body = read('./ContextController.js').match(/\n  importContextFile\(\) \{\n([\s\S]*?)\n  \}\n/)?.[1]
+  assert.ok(body)
+  assert.match(body, /confirmReplaceScene\(/)
 })

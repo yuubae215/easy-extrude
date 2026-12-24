@@ -5095,7 +5095,7 @@ export class AppController {
    * mean one thing. ✕ is the "keep what is loaded" exit; this card is a
    * replacement like every other card.
    *
-   * Replacing discards work, so the ADR-134 gate applies: with an undoable edit
+   * Replacing discards work, so the ADR-134 gate applies: with an edit or import
    * since the last project-open boundary the user confirms first; an unedited
    * scene has nothing to lose and proceeds without friction.
    */
@@ -5431,6 +5431,12 @@ export class AppController {
         viewContext,
         { clear: choice === 'clear' },
       )
+      // The old scene is gone, so the steps that edited it lead nowhere: Undo
+      // said "Undo: Add Solid" and changed nothing.
+      if (choice === 'clear') this._commandStack.clear()
+      // An import is no step of its own, but it is the user's to lose (#499).
+      if (imported > 0) this._commandStack.noteUnrecordedWork()
+      this._refreshUndoRedoState()
       const msg = skipped > 0
         ? `Imported ${imported} objects (${skipped} skipped)`
         : `Imported ${imported} objects`

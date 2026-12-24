@@ -140,3 +140,12 @@ D1 は `selectTemplate` にだけ門を置いた。同じ一覧の「fork & edit
 (`src/controller/ReplaceSceneGate.js`) の 1 箇所にして、すべての入口がそれを通る。D3 の注記は一覧の
 最下部から見出しへ移した (選ぶ前に読める場所)。問い所 = `src/controller/ReplaceSceneGate.test.js` と
 `e2e/replace-scene.spec.js`。
+
+## 追記 2 (2026-12-24, #499) — 「失うもの」は `canUndo` だけではない
+
+D2 は「失うものが在るか」を `canUndo` でそのまま答えた。シーン JSON の Import は undo の 1 歩を残さないので、
+Import した直後のシーンは「失うものが無い」と読まれ、確認なしに消えた。答えを `CommandStack.hasWorkAtStake`
+(undo できる編集、または履歴に載らずに入った物) へ広げた。文書の境目 (`clear()`) で無に戻る。
+
+同じ境目を持つ要求ファイル (`.ctx.json`) の Import にも門を置いた。「Clear and import」は古いシーンの undo 履歴を
+一緒に捨てる (残っていた歩は、押しても何も変えなかった)。Merge と Import そのものは、今も undo できない。

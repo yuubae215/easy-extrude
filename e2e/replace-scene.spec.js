@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 
 /**
@@ -64,3 +65,62 @@ for (const pick of PICKS) {
     await expect(page.getByText(/^Replace the current scene/)).toHaveCount(0)
   })
 }
+
+/** A scene file holding a box named `Imported`, as Export ▾ would write it. */
+async function sceneFile(page) {
+  await page.getByRole('button', { name: /^Export/ }).click()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByText(/^Scene (as|to) JSON/).first().click()])
+  const chunks = []
+  for await (const c of await download.createReadStream()) chunks.push(c)
+  const scene = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  scene.objects.find(o => o.name === 'Cube').name = 'Imported'
+  return { name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(scene)) }
+}
+
+async function importFile(page, entry, file) {
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: /^Import/ }).click()
+  await page.getByText(entry, { exact: true }).click()
+  await (await chooser).setFiles(file)
+}
+
+for (const how of ['Clear and import', 'Merge into scene']) {
+  test(`an imported scene is yours too (${how}): picking a template asks, Cancel keeps it`, async ({ page }) => {
+    await boot(page)
+    const file = await sceneFile(page)
+    await page.getByRole('button', { name: /^\+ Add/ }).click()
+    await importFile(page, 'Scene from JSON', file)
+    await page.getByRole('button', { name: how, exact: true }).click()
+    await expect.poll(() => itemNames(page)).toContain('Imported')
+
+    if (how === 'Clear and import') {
+      // The step that added the old box went with the old scene: nothing to undo.
+      expect(await page.evaluate(async () => (await import('/easy-extrude/src/store/uiStore.js')).useUIStore.getState().undoEnabled)).toBe(false)
+    } else {
+      await page.keyboard.press('Control+z')   // the Add; the import has no step
+      await expect.poll(() => itemNames(page)).not.toContain('Cube.001')
+    }
+
+    await openGallery(page, PICKS[0].entry)
+    await PICKS[0].button(page).click()
+    await expect(page.getByText(/^Replace the current scene with /)).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    expect(await itemNames(page)).toContain('Imported')
+  })
+}
+
+test('importing a requirements file asks when you placed a box, and replaces on Replace', async ({ page }) => {
+  await boot(page)
+  await page.getByRole('button', { name: /^\+ Add/ }).click()
+  await expect.poll(() => itemNames(page)).toContain('Cube.001')
+  const doc = { name: 'cell.ctx.json', mimeType: 'application/json', buffer: readFileSync(new URL('../examples/cell_conflict_context.json', import.meta.url)) }
+
+  await importFile(page, 'Requirements file (.ctx.json)', doc)
+  await expect(page.getByText(/^Replace the current scene with "cell\.ctx\.json"/)).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  expect(await itemNames(page)).toContain('Cube.001')
+
+  await importFile(page, 'Requirements file (.ctx.json)', doc)
+  await page.getByRole('button', { name: 'Replace', exact: true }).click()
+  await expect.poll(() => itemNames(page)).not.toContain('Cube.001')
+})

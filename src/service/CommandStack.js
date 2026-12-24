@@ -14,6 +14,8 @@ export class CommandStack {
     this._undo = []
     /** @type {Array<{label: string, execute(): void, undo(): void}>} */
     this._redo = []
+    /** Work entered the scene without a step of its own (an import) — see `hasWorkAtStake`. */
+    this._unrecordedWork = false
     /** @type {((landing: {phase: 'push'|'undo'|'redo', label: string, command: object}) => void)|null} */
     this._onLanding = null
   }
@@ -118,7 +120,25 @@ export class CommandStack {
   clear() {
     this._undo = []
     this._redo = []
+    this._unrecordedWork = false
   }
+
+  /**
+   * Say that the user brought something into the scene that no step records (a
+   * scene JSON import). Undo cannot take it back, and it is still theirs to lose.
+   * Holds until the next project-open boundary (`clear()`).
+   */
+  noteUnrecordedWork() {
+    this._unrecordedWork = true
+  }
+
+  /**
+   * Whether replacing the scene would lose something the user did since the last
+   * project-open boundary — the one answer `confirmReplaceScene` reads (ADR-134).
+   * Not `canUndo`: an imported scene has no undo step, and was replaced without a
+   * question because of it (#499).
+   */
+  get hasWorkAtStake() { return this.canUndo || this._unrecordedWork }
 
   get canUndo() { return this._undo.length > 0 }
   get canRedo() { return this._redo.length > 0 }

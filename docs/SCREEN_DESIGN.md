@@ -1016,8 +1016,8 @@ shows no preview (PHILOSOPHY #11). Clicking a card fires
 `onSelectTemplate(id)` → `selectTemplate(id)`, which loads the chosen doc through the single
 authoritative path (`adoptDoc` for blank, `loadContext` for examples) and opens the negotiate overlay
 [M]. The header, above the cards, says that picking one replaces the current scene (#499). When an
-undoable edit is at stake, loading and forking both ask first (ADR-134, `confirmReplaceScene`) — the
-Home screen's cards [S-19] ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
+edit or an import is at stake, loading and forking both ask first (ADR-134, `confirmReplaceScene`) — the
+Home screen's cards [S-19] and Import ▾ → Requirements file ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
 
 Each example card carries a secondary **✎ Use as a starting point (fork & edit)** action
 (ADR-058 Phase 1) → `onForkTemplate(id)` → `forkExample(id)`: it clones the example as the working
