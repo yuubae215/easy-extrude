@@ -78,19 +78,12 @@ function StartScreen({ onStart, onStartHearing }) {
   return (
     <div>
       <div style={{ fontSize: '11px', color: '#bbb', lineHeight: 1.6, marginBottom: '10px' }}>
-        The guided intake asks one question at a time — <b>who</b> is involved,
-        <b> what</b> is being decided, and <b>what must hold</b> — and every field
-        starts from a list, a catalog chip, or an example. You never face a blank form.
-      </div>
-      <div style={{ fontSize: '10px', color: '#777', lineHeight: 1.6, marginBottom: '12px' }}>
-        Each step commits immediately (undoable) — you can leave at any point and
-        everything added so far stays in the document. Prefer free-form entry?
-        The Intake tab keeps the full expert forms.
+        One question at a time: <b>who</b> is involved, <b>what</b> is being decided,
+        and <b>what must hold</b>. What you add is kept if you leave part way.
       </div>
       <button onClick={onStart} style={btnStyle(true)}>▶ Start guided intake</button>
       <div style={{ fontSize: '10px', color: COLOR.textSecondary, lineHeight: 1.6, margin: '14px 0 6px' }}>
-        Before designing, ask every end user what they expect of speed,
-        quality, cost and safety, and how much each matters — then agree on the criteria.
+        Ask each end user what they expect of speed, quality, cost and safety, then agree on it.
       </div>
       <button onClick={onStartHearing} style={btnStyle(false)}>▶ Collect the criteria</button>
     </div>

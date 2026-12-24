@@ -106,3 +106,19 @@ export function useBottomEdge() {
     viewportHeight: useWindowSize('innerHeight'),
   }
 }
+
+/**
+ * An icon with its word under it, for a phone header button (#498): a finger has
+ * no hover, so a bare glyph never says what it opens. The size of the word is the
+ * toolbar's (`ToolbarButton`); its width is in `TOP_EDGE_OCCUPANTS`.
+ *
+ * @param {{ markup: {__html: string}, word?: string|null }} props
+ */
+export function IconWord({ markup, word = null }) {
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+      <span dangerouslySetInnerHTML={markup} style={{ display: 'flex' }} />
+      {word && <span data-icon-word style={{ fontSize: '9px', lineHeight: '1', fontWeight: '500', whiteSpace: 'nowrap' }}>{word}</span>}
+    </span>
+  )
+}

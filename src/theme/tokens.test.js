@@ -256,7 +256,8 @@ const SELECTION_PAINTERS = [
  * deliberate exclusion if nobody writes one down (原則 #29 / ADR-102).
  */
 const ACCENT_NON_PAINTERS = [
-  { key: 'src/components/NPanel/NPanelFrame.jsx',   why: 'keyboard focus ring on a numeric input (DOM focus, not entity selection)' },
+  { key: 'src/components/NPanel/ChoiceSelect.jsx',  why: 'keyboard focus ring, and the choice in effect in a list — a value of the field, not an entity selection' },
+  { key: 'src/components/NPanel/PickerSurface.jsx', why: 'keyboard focus ring on the picker search field' },
   { key: 'src/components/NPanel/NPanelGeneric.jsx', why: 'keyboard focus ring on a numeric input' },
   { key: 'src/components/NPanel/npanelShared.jsx',  why: 'keyboard focus ring shared by the N-panel field primitives' },
   { key: 'src/components/Header/ModeDropdown.jsx',  why: 'the currently active MODE in the dropdown — a mode is not an entity' },
@@ -438,7 +439,7 @@ const DECLARED_VOCABULARIES = {
 // distinct 187 → 183 (#1f3a1f / #3a1f1f / #357035 / #703535 had no other user).
 // 2026-12-13: 682 → 674. ADR-183 rewrote the offer banner on chrome tokens — its
 // eight-entry link-type colour table (only `contains` is ever offered) went with it.
-const UNDECLARED_OCCURRENCE_BASELINE = 665   // Issue #495: the root-row triangle, the row badges sharing one component, one link mark
+const UNDECLARED_OCCURRENCE_BASELINE = 664   // Issue #498: one dropdown and one search field shared by the N panel's lists
 const UNDECLARED_DISTINCT_BASELINE   = 182
 
 const HEX_LITERAL = /#[0-9a-fA-F]{6}\b|\b0x[0-9a-fA-F]{6}\b/g

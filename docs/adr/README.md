@@ -219,6 +219,7 @@ This directory records the project's design decisions.
 | [ADR-198](ADR-198-a-box-wins-over-its-own-origin.md) | **箱を押したら箱が選ばれる — 箱の Origin は、指の下に箱が無いときだけ選ばれる** (UX 検証 2026-12-24「箱の真ん中を押すと Origin が選ばれ、Move と Delete が押せない」。D1 順位を 人が足した座標軸 0 < 箱・ロボット 1 < Origin 2 < 注釈 3 に。D2 足した軸と Origin は別々に当たりを調べる — 箱の中心に足した軸が Origin に隠れて選べなかったため。ADR-140 D2 の順位表だけを改める) | Accepted | 2026-12-24 | ADR-037, ADR-094, ADR-140 |
 | [ADR-199](ADR-199-deciding-on-the-floor-resolves-the-conflict.md) | **Floor の Decide は、衝突そのものを解決済みにする** (#483。D1 決着は議題と決定を 1 回で動かし、取り消しも 1 回。D2 決定が無ければ値と理由をその場で書く。D3 決めた値が外れる要求を押す前に名指しする。D4 決めた後に衝突が消えても決定は記録として残る。全員の承認を求めるのは Floor だけ — 当事者の選択) | Accepted | 2026-12-24 | ADR-049, ADR-104, ADR-193 |
 | [ADR-200](ADR-200-the-phone-panel-has-three-heights.md) | **スマホの要件パネルは高さを 3 段階で選べる — 見出しだけに畳むと 3D が画面の 7 割になる** (#492。D1 見出しだけ / 半分 / 大きく、上限は視点のギズモの下。D2 畳むと Add の列が戻る。D3 Properties か左の一覧が開いているあいだは見出しだけで立ち、閉じると選んだ高さに戻る。連れて行く押し先は中身に着く。D4 パネルの押す所は 44px 以上、CONFIRM は 320px でも切れない) | Accepted | 2026-12-24 | ADR-106, ADR-114, ADR-194 |
+| [ADR-203](ADR-203-the-robot-panel-folds-like-a-box.md) | **ロボットの Properties も物と同じ 4 群に畳む — 長い一覧は検索でき、アイコンには語が付く** (#498。D1 フレームも形 → 検査 → 関係 → 宣言、直す所があれば閉じた見出しが ⚠ で言う。D2 8 件を超える一覧は検索できる。D3 質問の同じ説明は 1 度だけ。D4 Edit Mode は選べる種類を 3D に塗る。D5 スマホのヘッダーのアイコンに語。201・202 は並行の PR が使う) | Accepted | 2026-12-24 | ADR-114, ADR-192, ADR-164 |
 
 ## How to Add a New ADR
 

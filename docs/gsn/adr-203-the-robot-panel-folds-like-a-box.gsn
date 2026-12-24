@@ -1,0 +1,174 @@
+GOALS adr203_the_robot_panel_folds_like_a_box
+
+goal PanelsAndTheHeaderAreFoundWithoutReading
+uuid 1646dacb-6869-4477-962f-3aee2abc10cc
+summary "ADR-203 は p_reach を上げる: パネルとヘッダーで、今の作業に要る所が読まずに見つかる"
+state Approved
+labels schema-adr, adr-203, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-203-the-robot-panel-folds-like-a-box.md"
+
+    context NowTheRobotPanelCannotFold
+    uuid e80395db-af74-4c5b-a93d-da6a5fefe557
+    summary "現状: ロボットのパネルは 1,730 字・975px で 2 欄がはみ出し、スマホのヘッダーに語の無いアイコンが 5 つ、Edit Mode で 3D は変わらない (2026-12-24、main 3fcd2c6)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid e50db409-97fb-4bc7-8f04-e3027cbff849
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 37b0b41c-146e-41dc-a785-08c36ac86c0f
+        summary "結論まで安く速く着く: 群の表とピッカーの器は既に在り、フレームの行を足して本体を割るだけ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid f49b68ac-24a4-4e73-99b1-b6407109239f
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid b3f4967f-a007-4240-8434-02a7e68f1dd4
+                summary "1 段で、ロボットのパネルが 511 字・はみ出し 0 になると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 5a15a663-56bf-4fc4-b289-03b2d9febcbb
+                    summary "工数: 見積 1 commit / 実績 2026-12-24 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 595d7ade-259a-4b43-bc39-2952ce07087e
+                    summary "単体テストと画面操作テストが問う"
+                    artifacts
+                    - "src/view/PropertiesGroups.test.js"
+                    - "e2e/panel-text-and-icons.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 6342663a-507b-4b1d-8114-c972aa18a97f
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid db452885-b21f-4dd7-9bb7-85fb6d31aad6
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 5b393c5a-f9c6-42e4-81db-141a531e0e64
+                summary "フレームも 4 群で、宣言の中に直す所があれば閉じた見出しが言う"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid cfb85efe-ab86-498b-b277-2a3249f77cbd
+                    summary "一般形: 段階的開示 — 畳んだ所は中身と異常を外から言う。崩れ: 宣言を変えるのに見出しを 1 度押す手間が残る"
+
+                    justification D1Rejected
+                    uuid c7a7459c-4a36-405e-9e45-fe108972a64b
+                    summary "却下: 文だけ短くする — 欄の数が残り Checks が下のまま。宣言だけ開いて始める — 物の宣言も開く"
+
+                    solution D1Evidence
+                    uuid ba9b9f6f-d5f0-46e1-a3ce-8f5f0077021f
+                    summary "群の行と ⚠ を問う"
+                    artifacts
+                    - "src/view/PropertiesGroups.test.js"
+                    - "e2e/panel-text-and-icons.spec.js"
+
+                goal D2Decision
+                uuid 732da032-1e4e-4067-a4a2-8d5adcbe0f61
+                summary "8 件を超える一覧は検索できる一覧で開く"
+                labels decision-D2
+
+                    context D2Form
+                    uuid d04a77a1-08c2-4ea9-8995-8d1150dc3751
+                    summary "一般形: 件数で部品を替える — 短い一覧は選択欄、長い一覧は検索つきの一覧"
+
+                    justification D2Rejected
+                    uuid 1cc98bcc-fa8f-4b98-80ea-014d1cab87b4
+                    summary "却下: 全部を検索つきにする — 2〜3 件でも窓が開く"
+
+                    solution D2Evidence
+                    uuid fb1fd882-cb1e-415d-8ad3-82efa7ffb958
+                    summary "境目と、2 回続けて選べることを問う"
+                    artifacts
+                    - "src/view/ChoiceList.test.js"
+                    - "e2e/panel-text-and-icons.spec.js"
+
+                goal D3Decision
+                uuid 5125a968-9427-4f48-a48d-bc19152351eb
+                summary "質問の同じ説明は 1 度だけ言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid c475eeff-4a8a-42b8-a01b-678b05e1b29d
+                    summary "一般形: 重複の除去 — 固有の部分だけを各行に残す"
+
+                    justification D3Rejected
+                    uuid 6c8d56ca-6304-46d9-be1d-5d569dcaddf6
+                    summary "却下: 規則ごとに文を 2 つ持つ — 検証器の文の写しができる"
+
+                    solution D3Evidence
+                    uuid b1dc1976-901d-4bd6-b490-5bc350a3aedd
+                    summary "最初の件が消えると次が引き継ぐことを問う"
+                    artifacts
+                    - "src/view/QuestionWords.test.js"
+                    - "e2e/panel-text-and-icons.spec.js"
+
+                goal D4Decision
+                uuid 8875dea3-5f34-4161-829e-591b426982d3
+                summary "Edit Mode は、いま選べる種類を 3D に塗る"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 6bf7be17-a26c-4f45-97b9-3e09e58afe30
+                    summary "一般形: モードは対象の上に見える (モードの可視化)"
+
+                    justification D4Rejected
+                    uuid 1f8d15e9-41d5-47a2-b461-2448dc00aa34
+                    summary "却下: ヘッダーの文だけ直す — 3D を見ている目には入らない"
+
+                    solution D4Evidence
+                    uuid 9ad7ccc8-8f7e-45d5-b2d1-b95687d71579
+                    summary "入って出ることを 2 周問う"
+                    artifacts
+                    - "e2e/panel-text-and-icons.spec.js"
+
+                goal D5Decision
+                uuid 1bcbf909-5ee8-4bf2-8f29-4ec118e19770
+                summary "スマホのヘッダーのアイコンは下に語を持つ"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 242d9345-e1d4-4a1e-bb19-c449acd113d3
+                    summary "一般形: 絵と語の組 (下のツールバーと同じ形)"
+
+                    justification D5Rejected
+                    uuid bba3d941-87c0-4914-a0c1-efd8e11b2218
+                    summary "却下: 長押しの説明だけに任せる — 押す前に分からない"
+
+                    solution D5Evidence
+                    uuid b4eae5ef-5320-4e09-85cf-dfa3af4805d7
+                    summary "320px で語が切れないことを問う"
+                    artifacts
+                    - "e2e/panel-text-and-icons.spec.js"
+                    - "e2e/mobile-reach.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid e70da6e8-6f37-4280-aa17-61a2c85880b1
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 194a9ff6-3aed-403b-a83d-e2f80521a453
+            summary "残しと崩れごとに論じる"
+
+                goal DeclarationsCostOnePress
+                uuid 333dc2ce-e6e0-41fd-aa06-09a78ef27b9b
+                summary "腕の型や搬送を変えるのに見出しを 1 度押す手間を受け入れる — 開けば次の選択でも開いたまま"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenDeclarationsAreMissed
+                    uuid e9eb4b75-1afc-436e-9f75-b5a6833535d6
+                    summary "崩れを開き直す条件: 実機か実利用で、腕の型や搬送の欄が見つからなかったという指摘が 1 件出る"
+
+                    solution DeclarationsCostOnePressIsRecorded
+                    uuid 9d099f44-5867-4c49-80f2-1935db656a88
+                    summary "ADR-203 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-203-the-robot-panel-folds-like-a-box.md"

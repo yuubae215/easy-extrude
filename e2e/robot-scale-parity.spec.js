@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openPropertiesGroups } from './propertiesGroups.js'
 
 /**
  * World-scale parity E2E — ADR-137 (the check ADR-136 declared and deferred).
@@ -31,6 +32,7 @@ async function boot(page) {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   // Same launch-overlay escape the smoke suite uses (ADR-089).
+  await openPropertiesGroups(page)
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
   await page.goto('/easy-extrude/')
   await expect(page.locator('#canvas-container canvas')).toBeVisible()

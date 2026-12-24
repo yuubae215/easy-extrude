@@ -19,6 +19,7 @@
  *
  * The suite SKIPS (not passes) when the lane is off, and the skip says why.
  */
+import { openPropertiesGroups } from './propertiesGroups.js'
 import { test, expect } from '@playwright/test'
 import { expandAll } from './outlinerRows.js'
 
@@ -96,7 +97,7 @@ async function undeclareHand(page) {
   const toggle = page.getByRole('checkbox', { name: 'declare the hand on this tcp' })
   await expect(toggle).toBeChecked()
   await toggle.uncheck()
-  await expect(page.getByText(/no hand declared — graspability passes everything/)).toBeVisible()
+  await expect(page.getByText(/No hand: every grasp passes/)).toBeVisible()
   await expect(page.getByText(/hand: not declared/)).toBeVisible()   // the check reads it back
 }
 
@@ -726,6 +727,7 @@ test('S18 — 引き上げは関係のパネルで宣言し、where を言わな
 test('S19 — カメラはシーンの実体: 足すと見えるかを問い、視点を写した姿勢がワイヤに載り、消すと問わない (ADR-164 D3)', async ({ page }) => {
   // カメラは探索の設定ではなく、シーンに居て選べる物。0 台は「見えるかを問わない」状態で、
   // 1 台は暗黙、ワイヤの camera はその実体の世界姿勢から導出される (パネルの値ではない)。
+  await openPropertiesGroups(page)   // the camera's fields are in Declarations (ADR-203)
   const errors = await reachGraspPanel(page, 'solve')
   await pickAnObjectIfAsked(page)
   const cams = () => page.evaluate(async () => {

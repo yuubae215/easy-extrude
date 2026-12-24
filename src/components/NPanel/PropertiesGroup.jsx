@@ -68,9 +68,10 @@ export function usePropertiesGroups(panelRef) {
 
 /**
  * A group's header and, while it is open, its sections. Closed, the header
- * still lists what is inside, so a folded group is not a hidden one (原則 #11).
+ * still lists what is inside, so a folded group is not a hidden one (原則 #11);
+ * `attention` takes that place when something inside needs the person.
  */
-export function PropertiesGroup({ id, open, onToggle, children }) {
+export function PropertiesGroup({ id, contents, attention = null, open, onToggle, children }) {
   const group = propertiesGroup(id)
   return (
     <div data-properties-group={id} data-open={open ? 'true' : 'false'}>
@@ -89,8 +90,8 @@ export function PropertiesGroup({ id, open, onToggle, children }) {
         <span aria-hidden="true" style={{ width: '10px', color: COLOR.textSecondary }}>{open ? '▾' : '▸'}</span>
         <span style={{ flexShrink: 0 }}>{group.label}</span>
         {!open && (
-          <span style={{ color: COLOR.textSecondary, fontWeight: 'normal', fontSize: '10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {group.contents}
+          <span data-group-attention={attention ? '' : undefined} style={{ color: attention ? COLOR.cautionTone : COLOR.textSecondary, fontWeight: 'normal', fontSize: '10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: attention ? 'normal' : 'nowrap' }}>
+            {attention ? `⚠ ${attention}` : contents}
           </span>
         )}
       </button>

@@ -4,7 +4,7 @@ import { COLOR } from '../../theme/tokens.js'
 import { tierAMotion, lockedStyle } from '../../view/ChromeMath.js'
 import { gateUndo, gateRedo } from '../../view/ChromeGates.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
-import { useHoverPress, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { IconWord, useHoverPress, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { HEADER_METRICS } from '../../view/EdgeOccupancy.js'
 import { DiscoveryCounters } from '../Chrome/DiscoveryCounters.jsx'
 import { VerbMenu, MoreMenu } from './HeaderMenus.jsx'
@@ -13,6 +13,7 @@ import {
   HEADER_VERB, SURFACE, surfaceToggleFor, availabilityOf,
 } from '../../view/HeaderEntrances.js'
 import { iconMarkup } from '../../view/IconMarkup.js'
+import { glossary, TERM } from '../../view/Glossary.js'
 import { propertiesTabSubject } from '../../view/PropertiesTab.js'
 
 /**
@@ -46,9 +47,9 @@ import { propertiesTabSubject } from '../../view/PropertiesTab.js'
  * 寸法は自分で決めず `HEADER_METRICS` から読み、合計は `TOP_EDGE_OCCUPANTS` の
  * 予算が持つ (原則 #26 — 端は共有資源で、占有量の計算は 1 箇所)。
  *
- * 狭レイアウトで落とすのは**文字ラベルだけ**で、入口そのものは落とさない
- * (原則 #15)。落ちた語は `title` / `aria-label` に残るので、読み上げと長押しでは
- * 同じことが言える。
+ * 狭レイアウトで縮めるのは**語**で、入口そのものは落とさない (原則 #15)。
+ * アイコンだけの入口は、アイコンの下に短い語を 1 つ持つ (`IconWord` — #498):
+ * 指には hover が無く、絵だけでは何のボタンか分からない。
  */
 export function Header() {
   const narrow = useIsNarrowViewport()
@@ -64,7 +65,7 @@ export function Header() {
       borderBottom:'1px solid #141414',
       display:     'flex',
       alignItems:  'center',
-      padding:     `0 ${HEADER_METRICS.padX}px`,
+      padding:     `0 ${narrow ? HEADER_METRICS.padX.narrow : HEADER_METRICS.padX.wide}px`,
       gap:         `${narrow ? HEADER_METRICS.gap.narrow : HEADER_METRICS.gap.wide}px`,
       zIndex:      '100',
       overflow:    'hidden',
@@ -92,9 +93,9 @@ function MobileHeaderContents() {
   const propertiesWaiting = usePropertiesWaiting()
   return (
     <>
-      <IconBtn icon="hamburger" label="Toggle outliner"       onClick={() => callbacks.onOutlinerToggle?.()} narrow />
-      <IconBtn icon="undo"      label="Undo"                  onClick={() => callbacks.onUndoClick?.()}      border narrow disabled={!gUndo.enabled} reason={gUndo.reason} onLockedTap={(r) => pushToast(r, 'info')} />
-      <IconBtn icon="redo"      label="Redo"                  onClick={() => callbacks.onRedoClick?.()}      border narrow disabled={!gRedo.enabled} reason={gRedo.reason} onLockedTap={(r) => pushToast(r, 'info')} />
+      <IconBtn icon="hamburger" label="Toggle outliner" word="Scene"       onClick={() => callbacks.onOutlinerToggle?.()} narrow />
+      <IconBtn icon="undo"      label="Undo" word="Undo"                  onClick={() => callbacks.onUndoClick?.()}      border narrow disabled={!gUndo.enabled} reason={gUndo.reason} onLockedTap={(r) => pushToast(r, 'info')} />
+      <IconBtn icon="redo"      label="Redo" word="Redo"                  onClick={() => callbacks.onRedoClick?.()}      border narrow disabled={!gRedo.enabled} reason={gRedo.reason} onLockedTap={(r) => pushToast(r, 'info')} />
       <ModeDropdown compact />
       {/* Invisible flex:1 spacer — keeps ⋯ and N right-aligned (matching UIView's visibility:hidden pattern) */}
       <div style={{ flex: '1', visibility: 'hidden' }} />
@@ -104,7 +105,7 @@ function MobileHeaderContents() {
           go looking (ADR-105 D1). */}
       <DiscoveryCounters compact />
       <MoreMenu />
-      <IconBtn icon="npanel" label="Toggle properties panel" onClick={() => callbacks.onNPanelToggle?.()} narrow waiting={propertiesWaiting} />
+      <IconBtn icon="npanel" label="Toggle properties panel" word={glossary(TERM.PROPERTIES_PANEL).label} onClick={() => callbacks.onNPanelToggle?.()} narrow waiting={propertiesWaiting} />
     </>
   )
 }
@@ -196,7 +197,7 @@ function HeaderStatus() {
   )
 }
 
-function IconBtn({ icon, label, onClick, border = false, disabled = false, reason = null, onLockedTap = null, narrow = false, waiting = null }) {
+function IconBtn({ icon, label, word, onClick, border = false, disabled = false, reason = null, onLockedTap = null, narrow = false, waiting = null }) {
   const reduced = useReducedMotion()
   const { hovered, pressed, handlers } = useHoverPress()
   // 横 padding は自分で決めない — 上端の幅は共有資源で、予算と描画は同じ数を読む
@@ -219,7 +220,7 @@ function IconBtn({ icon, label, onClick, border = false, disabled = false, reaso
       onClick={handleClick}
       {...(disabled ? {} : handlers)}
       style={{
-        padding:      `5px ${padX}px`,
+        padding:      `2px ${padX}px`,
         background:   !disabled && hovered ? 'rgba(255,255,255,0.07)' : 'transparent',
         border:       border ? '1px solid #3a3a3a' : 'none',
         borderRadius: '6px',
@@ -235,8 +236,9 @@ function IconBtn({ icon, label, onClick, border = false, disabled = false, reaso
           ? (border ? lockedStyle() : { cursor: 'help' })
           : tierAMotion({ hovered, pressed, reduced })),
       }}
-      dangerouslySetInnerHTML={iconMarkup(iconFor(icon))}
-    />
+    >
+      <IconWord markup={iconMarkup(iconFor(icon))} word={word} />
+    </button>
   )
   if (!waiting) return button
   // Something waits behind this button (ADR-193 D4): a dot on it, and the

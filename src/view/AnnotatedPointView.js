@@ -605,6 +605,7 @@ export class AnnotatedPointView {
   clearVertexHover()      {}
   clearEdgeHover()        {}
   clearEditSelection()    {}
+  setPickable()           {}
   clearPivotDisplay()     {}
   showSnapCandidates()    {}
   showSnapNearest()       {}

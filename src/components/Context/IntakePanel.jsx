@@ -963,8 +963,8 @@ function NlIntakeForm({ onAddFacts }) {
   return (
     <div>
       <div style={{ fontSize: '10px', color: '#777', marginBottom: '5px', lineHeight: 1.5 }}>
-        Paste an utterance or note to extract Facts. Vague values (approximate, range, unknown) are taken in
-        conservatively as <span style={{ color: '#d5a23a' }}>unconfirmed</span> and resolved in Questions.
+        Paste a note to take its facts in. Vague values become <span style={{ color: '#d5a23a' }}>unconfirmed</span>,
+        to settle in Questions.
       </div>
       <textarea
         value={text}

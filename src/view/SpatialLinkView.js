@@ -255,6 +255,7 @@ export class SpatialLinkView {
   clearVertexHover()      {}
   clearEdgeHover()        {}
   clearEditSelection()    {}
+  setPickable()           {}
   clearPivotDisplay()     {}
   clearSnapDisplay()      {}
   showSnapCandidates()    {}

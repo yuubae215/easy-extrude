@@ -657,6 +657,7 @@ export class AnnotatedLineView {
   clearVertexHover()      {}
   clearEdgeHover()        {}
   clearEditSelection()    {}
+  setPickable()           {}
   clearPivotDisplay()     {}
   showSnapCandidates()    {}
   showSnapNearest()       {}

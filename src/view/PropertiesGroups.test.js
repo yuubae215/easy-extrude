@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   PROPERTIES_GROUP, PROPERTIES_GROUPS, PROPERTIES_BODY_TYPES, propertiesGroup, defaultGroupsOpen,
   parseGroupsOpen, serializeGroupsOpen, withGroupToggled, groupsFor,
-  GROUP_OF_HOME, groupOfDeclaration,
+  GROUP_OF_HOME, groupOfDeclaration, groupRowsFor, declarationsAttention,
 } from './PropertiesGroups.js'
 import { DECLARATION_HOME, DECLARATION_OWNERS } from './DeclarationOwnership.js'
 
@@ -29,9 +29,10 @@ test('未宣言の群・本体の種は throw する (原則 #31)', () => {
   assert.throws(() => groupsFor('rename'), /undeclared body type/)
 })
 
-test('物は 4 群すべて、ほかの本体は常設の 2 群 (検査・関係) — 何も選んでいなくても', () => {
+test('物とフレームは 4 群すべて、ほかの本体は常設の 2 群 (検査・関係) — 何も選んでいなくても', () => {
   assert.deepEqual(groupsFor('generic'), ['shape', 'checks', 'relations', 'declarations'])
-  for (const t of PROPERTIES_BODY_TYPES.filter(t => t !== 'generic')) {
+  assert.deepEqual(groupsFor('frame'), groupsFor('generic'), 'ロボットも物と同じ順に読む (ADR-203 D1)')
+  for (const t of PROPERTIES_BODY_TYPES.filter(t => t !== 'generic' && t !== 'frame')) {
     assert.deepEqual(groupsFor(t === 'none' ? null : t), ['checks', 'relations'], t)
   }
 })
@@ -53,6 +54,33 @@ test('宣言の住処はすべて、欄がどの群に畳まれるかの行を�
     assert.ok(group === null || propertiesGroup(group), d)
   }
   assert.equal(groupOfDeclaration('mass'), 'declarations')
-  assert.equal(groupOfDeclaration('hand'), null, '手先の欄は群の外 (本体) に在る')
+  for (const d of ['robotModel', 'transfers', 'hand', 'camera']) assert.equal(groupOfDeclaration(d), 'declarations', d)
+  assert.equal(groupOfDeclaration('graspFeature'), null, '把持の関係の欄は群の外 (本体) に在る')
   assert.throws(() => groupOfDeclaration('misc'), /no owner row/)
+})
+
+test('閉じた見出しは、選んだフレームの中身を言う。宣言を持てないフレームに宣言の群は無い (原則 #11)', () => {
+  const says = (data) => Object.fromEntries(groupRowsFor({ type: 'frame', robotRole: null, locked: false, ...data }).map(r => [r.id, r.contents]))
+  assert.match(says({ robotRole: 'base' }).declarations, /arm model/)
+  assert.equal(says({ robotRole: 'tcp' }).declarations, 'hand')
+  assert.equal(says({}).declarations, 'vision camera')
+  assert.match(says({}).relations, /^parent/)
+  assert.equal('declarations' in says({ locked: true }), false)
+  assert.equal('declarations' in says({ locked: true, robotRole: 'base' }), true, 'ロボットの宣言は固定でも在る')
+  assert.deepEqual(groupRowsFor(null).map(r => r.id), ['checks', 'relations'])
+  assert.deepEqual(groupRowsFor({ type: 'generic' }).map(r => r.contents), PROPERTIES_GROUPS.map(g => g.contents))
+})
+
+test('畳んだ宣言の中に直す所があれば、見出しが言う — 別のロボットの分は言わない', () => {
+  const base = { type: 'frame', robotRole: 'base', entityId: 'r1' }
+  const ok = { id: 'r1', model: { state: 'declared' }, transfers: { list: [{ state: 'ok' }] } }
+  assert.equal(declarationsAttention(base, { robots: [ok] }), null)
+  assert.match(declarationsAttention(base, { robots: [{ ...ok, model: { state: 'undeclared' } }] }), /model not declared/)
+  assert.match(declarationsAttention(base, { robots: [{ ...ok, transfers: { list: [{ state: 'broken' }] } }] }), /lost an end/)
+  assert.match(declarationsAttention(base, { robots: [ok], fallbacks: ['r1'] }), /skeleton/)
+  assert.equal(declarationsAttention(base, { robots: [ok, { id: 'r2', model: { state: 'undeclared' } }], fallbacks: ['r2'] }), null)
+  assert.match(declarationsAttention({ type: 'frame', robotRole: 'tcp', hand: { state: 'malformed' } }), /hand/)
+  assert.match(declarationsAttention({ type: 'frame', camera: { state: 'declared', sensing: { errors: ['x'] } } }), /camera/)
+  assert.equal(declarationsAttention({ type: 'generic' }), null)
+  assert.equal(declarationsAttention(null), null)
 })

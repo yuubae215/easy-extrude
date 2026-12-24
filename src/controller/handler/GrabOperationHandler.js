@@ -799,7 +799,7 @@ export class GrabOperationHandler {
       ctrl._uiView.setStatusRich([
         { text: 'Select Pivot', bold: true, color: '#e8e8e8' },
         { text: MODE_LABEL[m], color: MODE_COLOR[m] },
-        { text: '1 Vertex  2 Edge  3 Face', color: '#444' },
+        { text: 'Keys: 1 = vertex, 2 = edge, 3 = face', color: COLOR.textSecondary },
       ])
       return
     }

@@ -102,7 +102,9 @@ export function DiscoveryCounters({ compact = false }) {
         fontSize:      compact ? '10px' : '11px',
         fontFamily:    'system-ui, -apple-system, sans-serif',
         lineHeight:    '1',
-        flexShrink:    '0',
+        // The three counts never shrink; the sentence of the unexamined branch may.
+        flexShrink:    unexamined ? '1' : '0',
+        minWidth:      0,
         pointerEvents: 'auto',
         ...tierAMotion({ hovered, pressed, reduced }),
       }}
@@ -110,11 +112,11 @@ export function DiscoveryCounters({ compact = false }) {
       {unexamined ? (
         // The honest word, not a number. "Not measured yet" and "measured, found
         // nothing" have different next moves, so they must not look alike.
-        // 狭レイアウトではグリフだけになるが、`◌` は `≈0 ⚑0 ◇0` と**形が違う**ので
-        // D2 が守っている区別 (未検証 ≠ 測って 0) は残る。語は aria-label と title に在る。
-        <span style={{ color: TONE.quiet, whiteSpace: 'nowrap' }}>
-          <span style={{ marginRight: compact ? '0' : '5px' }}>{UNEXAMINED_GLYPH}</span>
-          {compact ? '' : decl.headline}
+        // 狭レイアウトでもグリフの隣に語を置く (#498): この枝では 3 つの数が出ない
+        // ので、3 数の分の幅が空いている。
+        <span style={{ color: TONE.quiet, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <span style={{ marginRight: compact ? '3px' : '5px' }}>{UNEXAMINED_GLYPH}</span>
+          {decl.headline}
         </span>
       ) : (
         COUNTER_META.map(c => (

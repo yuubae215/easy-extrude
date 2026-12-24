@@ -22,6 +22,9 @@
  */
 
 import { DECLARATION_HOME, ownerOfDeclaration } from './DeclarationOwnership.js'
+import { ROBOT_ROLE, isRobotBaseFrame } from '../domain/robotFrames.js'
+import { ROBOT_MODEL_STATE } from '../domain/robotModel.js'
+import { TRANSFER_STATE } from '../domain/transfer.js'
 
 export const PROPERTIES_GROUP = Object.freeze({
   SHAPE:        'shape',
@@ -94,13 +97,14 @@ export function withGroupToggled(open, id) {
 
 /**
  * Which groups the panel shows for a body type. An object (`generic`) has all
- * four; every other body (frame, link, variable, relation, nothing selected)
+ * four, and so has a frame — a robot or a camera is read in the same order as a
+ * box (ADR-203 D1); every other body (link, variable, relation, nothing selected)
  * keeps its own body above and shows the two permanent slots — Checks and
  * Relations (ADR-110 D2 / ADR-168 S1b). An undeclared type throws (原則 #31).
  */
 const GROUPS_BY_BODY = Object.freeze({
   generic:  [PROPERTIES_GROUP.SHAPE, PROPERTIES_GROUP.CHECKS, PROPERTIES_GROUP.RELATIONS, PROPERTIES_GROUP.DECLARATIONS],
-  frame:    [PROPERTIES_GROUP.CHECKS, PROPERTIES_GROUP.RELATIONS],
+  frame:    [PROPERTIES_GROUP.SHAPE, PROPERTIES_GROUP.CHECKS, PROPERTIES_GROUP.RELATIONS, PROPERTIES_GROUP.DECLARATIONS],
   link:     [PROPERTIES_GROUP.CHECKS, PROPERTIES_GROUP.RELATIONS],
   variable: [PROPERTIES_GROUP.CHECKS, PROPERTIES_GROUP.RELATIONS],
   relation: [PROPERTIES_GROUP.CHECKS, PROPERTIES_GROUP.RELATIONS],
@@ -121,6 +125,55 @@ export function groupsFor(bodyType) {
   return groups
 }
 
+/** What a frame's closed Declarations header lists, by the frame's part in a robot. */
+const FRAME_DECLARATIONS = Object.freeze({
+  [ROBOT_ROLE.BASE]: 'arm model · reach · transfers',
+  [ROBOT_ROLE.TCP]:  'hand',
+})
+
+/**
+ * The groups of the selected body, each with what its closed header says. A
+ * frame that can carry no declaration (an object's own Origin) has no
+ * Declarations group: an empty group is a dead end (原則 #11).
+ *
+ * @param {{type: string, robotRole?: string|null, locked?: boolean}|null|undefined} data  `nPanelData`
+ * @returns {{id: string, contents: string}[]} in screen order
+ */
+export function groupRowsFor(data) {
+  const rows = groupsFor(data?.type).map(id => ({ id, contents: propertiesGroup(id).contents }))
+  if (data?.type !== 'frame') return rows
+  const contents = {
+    [PROPERTIES_GROUP.SHAPE]:        'location · rotation',
+    [PROPERTIES_GROUP.RELATIONS]:    'parent · links · frames · relations',
+    [PROPERTIES_GROUP.DECLARATIONS]: data.robotRole ? FRAME_DECLARATIONS[data.robotRole] : 'vision camera',
+  }
+  return rows
+    .filter(r => r.id !== PROPERTIES_GROUP.DECLARATIONS || data.robotRole || !data.locked)
+    .map(r => ({ ...r, contents: contents[r.id] ?? r.contents }))
+}
+
+/**
+ * What a closed Declarations header must say instead of its contents: something
+ * inside needs the person, and folding must not hide it (原則 #11).
+ *
+ * @param {object|null|undefined} data  `nPanelData`
+ * @param {{robots?: readonly object[], fallbacks?: readonly string[]}} scene
+ *   the robot roster's rows, and the robots drawn as a skeleton for want of a mesh
+ * @returns {string|null}
+ */
+export function declarationsAttention(data, { robots = [], fallbacks = [] } = {}) {
+  if (data?.type !== 'frame') return null
+  if (isRobotBaseFrame(data)) {
+    const robot = robots.find(r => r.id === data.entityId)
+    if (robot?.model?.state === ROBOT_MODEL_STATE.UNDECLARED) return 'arm model not declared'
+    if (robot?.transfers?.list?.some(t => t.state === TRANSFER_STATE.BROKEN)) return 'a transfer has lost an end'
+    return fallbacks.includes(data.entityId) ? 'drawn as a skeleton' : null
+  }
+  if (data.hand?.state === 'malformed') return 'the hand cannot be read'
+  if (data.camera?.state === 'malformed' || data.camera?.sensing?.errors?.length) return 'the camera cannot be read'
+  return null
+}
+
 /**
  * Which group folds the editors of each declaration home away, or null when the
  * home is a body of its own above the groups. Every home has a row.
@@ -129,10 +182,10 @@ export const GROUP_OF_HOME = Object.freeze({
   [DECLARATION_HOME.SOLID_PANEL]:    PROPERTIES_GROUP.DECLARATIONS,
   [DECLARATION_HOME.ROUTE_PANEL]:    PROPERTIES_GROUP.SHAPE,
   [DECLARATION_HOME.GRASP_PANEL]:    PROPERTIES_GROUP.CHECKS,
-  [DECLARATION_HOME.TCP_PANEL]:      null,
-  [DECLARATION_HOME.ROBOT_PANEL]:    null,
+  [DECLARATION_HOME.TCP_PANEL]:      PROPERTIES_GROUP.DECLARATIONS,
+  [DECLARATION_HOME.ROBOT_PANEL]:    PROPERTIES_GROUP.DECLARATIONS,
   [DECLARATION_HOME.RELATION_PANEL]: null,
-  [DECLARATION_HOME.CAMERA_PANEL]:   null,
+  [DECLARATION_HOME.CAMERA_PANEL]:   PROPERTIES_GROUP.DECLARATIONS,
 })
 
 /**
