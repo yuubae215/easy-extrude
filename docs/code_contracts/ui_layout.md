@@ -515,5 +515,13 @@ The design vocabulary is precise inside the ADRs and opaque on screen: a first-t
 2. 要件パネルの高さを変える操作は `contextSetFloorSize` だけを書く。引き出しが開いたから畳む、は書かずに導く。
 3. 要件パネルへ連れて行く動詞は、最後に `ContextController._showFloor()` を呼ぶ。スマホでは畳まれているか引き出しの
    下に居るので、タブを切り替えるだけでは見出しの行に着く (原則 #34)。
+4. スマホの下端には要件パネルと文書入力の 2 枚が立てる (ADR-202)。手前の 1 枚は `sheetInFront` に問い、後ろは
+   `display: none` で隠す — 外すと打ちかけの値が消える。文書入力へ連れて行く動詞は `_showDocIntake()` を通る
+   (`setDocIntake` を直に呼ぶと、開いた引き出しの下に見出しだけで立つ)。
 
-問い所: `src/view/FloorSheet.test.js`、`src/view/EdgeOccupancy.test.js`、`e2e/panel-sizes-phone.spec.js`。
+問い所: `src/view/FloorSheet.test.js`、`src/view/EdgeOccupancy.test.js`、`e2e/panel-sizes-phone.spec.js`、`e2e/doc-intake-phone.spec.js`。
+
+**Sizes for a finger come from the container (#492).** A panel's contents that carry `data-touch-targets` on a
+narrow layout get 44px controls and text of at least 13px from the rules at the top of `CHROME_CSS`. Write the
+desktop size inline and do not branch on the width in each panel. Text inside an SVG is left alone: its size is
+in the drawing's own units. Asked by `e2e/panel-sizes-phone.spec.js` and `e2e/doc-intake-phone.spec.js` (every tab, 320 and 375px).

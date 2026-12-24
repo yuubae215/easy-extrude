@@ -121,7 +121,7 @@ import { SELECTION_KIND, variableRef } from '../domain/selection.js'
 import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
-import { FLOOR_SIZE, FLOOR_STANCE, floorStance } from '../view/FloorSheet.js'
+import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
 import { PROPERTIES_GROUP } from '../view/PropertiesGroups.js'
 import { isNarrowViewport } from '../view/Viewport.js'
@@ -265,6 +265,7 @@ export class ContextController {
     registerCallback('onOpenDocIntake',          (tab)        => this.openDocIntake(tab))
     registerCallback('onAddVariable',            ()           => this.openDocIntake(DOC_INTAKE_TAB.INTAKE, DOC_INTAKE_FOCUS.NEW_VARIABLE))
     registerCallback('onCloseDocIntake',         ()           => this.closeDocIntake())
+    registerCallback('onShowDocIntake',          ()           => this.showOpenDocIntake())
     registerCallback('onWizardStart',            (defId)      => this.startWizard(defId))
     registerCallback('onWizardNext',             ()           => this.wizardNext())
     registerCallback('onWizardBack',             ()           => this.wizardBack())
@@ -535,7 +536,7 @@ export class ContextController {
       this._startNegotiation()
       const ui = useUIStore.getState().actions
       ui.contextSetSeed(JSON.parse(JSON.stringify(seed)))   // read-only anchor mirror
-      ui.setDocIntake(DOC_INTAKE_TAB.INTAKE)                // the forms live outside the floor now
+      this._showDocIntake(DOC_INTAKE_TAB.INTAKE)            // the forms live outside the floor now
       this._ctrl._uiView.showToast(`Forked “${meta.name}” — tweak the requirements to make it yours`)
     })
   }
@@ -1361,7 +1362,24 @@ export class ContextController {
       )
       return
     }
+    this._showDocIntake(tab, focus)
+  }
+
+  /**
+   * Bring Document intake to the front with its contents in view. On a phone it is a
+   * sheet at the bottom edge (ADR-202), which stands folded under an open drawer.
+   * @param {string} tab — DOC_INTAKE_TAB value
+   * @param {string|null} [focus] — DOC_INTAKE_FOCUS value
+   */
+  _showDocIntake(tab, focus = null) {
+    this._ctrl.closeDrawers()
     useUIStore.getState().actions.setDocIntake(tab, focus)
+  }
+
+  /** The form's own title row asks this from under a drawer; with no form open there is no row. */
+  showOpenDocIntake() {
+    const { docIntake } = useUIStore.getState()
+    if (docIntake) this._showDocIntake(docIntake.tab)
   }
 
   /** Close the document-intake container. Committed entries stay in the doc. */
@@ -1388,7 +1406,7 @@ export class ContextController {
     if (!def) throw new Error(`[ContextController] no wizard "${defId}"`)
     const ui = useUIStore.getState().actions
     ui.contextSetWizard(startWizard(def, def.initial?.(this._ctxService.getDoc()) ?? {}))
-    ui.setDocIntake(DOC_INTAKE_TAB.WIZARD)
+    this._showDocIntake(DOC_INTAKE_TAB.WIZARD)
   }
 
   /**
@@ -1912,10 +1930,11 @@ export class ContextController {
     // Only a document with nothing in it: one started from the scene holds things,
     // and the form would cover them. Questions offers the form there (ADR-201 D6).
     const isBlank = (doc?.actors?.length ?? 0) === 0 && (doc?.specification?.layout?.entities?.length ?? 0) === 0
-    if (isBlank) ui.setDocIntake(DOC_INTAKE_TAB.WIZARD)
     this._mode = FLOOR_MODE.NEGOTIATE
     this._provenanceSceneId = null
     this._showFloor()
+    // After `_showFloor`: on a phone the two share one place, and the entrance is in front.
+    if (isBlank) this._showDocIntake(DOC_INTAKE_TAB.WIZARD)
   }
 
   // ── Why breadcrumb / φ⁻¹ provenance (ADR-052 Phase 2) ────────────────────────
@@ -2000,10 +2019,13 @@ export class ContextController {
 
   /**
    * Bring the open panel's contents into view: on a phone it may stand folded, by
-   * choice or under a drawer (ADR-200 D3). Every press that leads to the panel ends
-   * here, so none of them lands on a title row (原則 #34).
+   * choice or under a drawer (ADR-200 D3), or be behind Document intake (ADR-202 D2).
+   * Every press that leads to the panel ends here, so none of them lands on a title
+   * row (原則 #34).
    */
   _showFloor() {
+    const { docIntake, actions: ui } = useUIStore.getState()
+    if (docIntake && isNarrowViewport()) ui.docIntakePutBehind()
     if (floorStance(useUIStore.getState(), isNarrowViewport()) !== FLOOR_STANCE.FOLDED) return
     this._ctrl.closeDrawers()
     const { context, actions } = useUIStore.getState()
@@ -2020,7 +2042,8 @@ export class ContextController {
     const { actions } = useUIStore.getState()
     // On a phone a large panel leaves no room for that list: it would open behind it.
     if (floorStance(useUIStore.getState(), isNarrowViewport()) === FLOOR_STANCE.LARGE) {
-      actions.contextSetFloorSize(FLOOR_SIZE.HALF)
+      if (sheetInFront(useUIStore.getState()) === SHEET.INTAKE) actions.docIntakeSetSize(FLOOR_SIZE.HALF)
+      else actions.contextSetFloorSize(FLOOR_SIZE.HALF)
     }
     actions.contextRevealChecks()
   }

@@ -2,12 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   FLOOR_SIZE, FLOOR_STANCE, floorSizeOrThrow, steppedSize, toggledSize, floorStance, floorShowsContents,
+  SHEET, sheetInFront, sheetIsBehind,
 } from './FloorSheet.js'
 
 const { FOLDED, HALF, LARGE } = FLOOR_SIZE
 
-const state = ({ active = true, floorSize = HALF, demoTab = null, properties = false, list = false } = {}) => ({
+const state = ({ active = true, floorSize = HALF, demoTab = null, properties = false, list = false,
+  intake = null, behind = false } = {}) => ({
   context: { active, floorSize }, demo: { inspectorTab: demoTab },
+  docIntake: intake && { tab: 'intake', focus: null }, docIntakeSheet: { size: intake ?? HALF, behind },
   nPanelVisible: properties, outlinerDrawerOpen: list,
 })
 
@@ -47,4 +50,30 @@ test('nothing open → closed; the tutorial Inspector stands at half', () => {
 
 test('only half and large show the contents — folded, the Add / Grab row is back', () => {
   assert.deepEqual(Object.values(FLOOR_STANCE).filter(floorShowsContents).sort(), [HALF, LARGE].sort())
+})
+
+test('on a phone the sheet in front decides the height, and closing it gives the other one back (ADR-202)', () => {
+  const both = { floorSize: LARGE, intake: FOLDED }
+  assert.equal(sheetInFront(state(both)), SHEET.INTAKE)
+  assert.equal(floorStance(state(both), true), FOLDED)
+  assert.equal(sheetInFront(state({ ...both, behind: true })), SHEET.REQUIREMENTS)
+  assert.equal(floorStance(state({ ...both, behind: true }), true), LARGE)
+  // One closes: the other is in front, whatever `behind` was left at.
+  assert.equal(floorStance(state({ floorSize: LARGE }), true), LARGE)
+  assert.equal(sheetInFront(state({ ...both, active: false, behind: true })), SHEET.INTAKE)
+  assert.equal(sheetInFront(state({ active: false })), null)
+  // A drawer folds either of them.
+  for (const behind of [true, false]) {
+    assert.equal(floorStance(state({ floorSize: LARGE, intake: LARGE, behind, properties: true }), true), FOLDED)
+  }
+})
+
+test('exactly one of two open sheets is behind on a phone, and none on a wide layout (ADR-202)', () => {
+  for (const behind of [true, false]) {
+    const s = state({ intake: HALF, behind })
+    assert.equal(Object.values(SHEET).filter(sheet => sheetIsBehind(s, sheet, true)).length, 1)
+    assert.equal(Object.values(SHEET).filter(sheet => sheetIsBehind(s, sheet, false)).length, 0)
+    assert.equal(floorStance(s, false), HALF)
+    assert.equal(floorStance(state({ active: false, intake: LARGE, behind }), false), FLOOR_STANCE.CLOSED)
+  }
 })

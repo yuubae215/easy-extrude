@@ -2,11 +2,12 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { WizardPanel } from '../Context/WizardPanel.jsx'
 import { IntakePanel } from '../Context/IntakePanel.jsx'
-import { BOTTOM_TIER, bottomEdgeOffset, transientOverlayLeft } from '../../view/EdgeOccupancy.js'
+import { BOTTOM_TIER, bottomEdgeOffset, floorHeight, transientOverlayLeft } from '../../view/EdgeOccupancy.js'
 import { DOC_INTAKE_TAB, DOC_INTAKE_TABS, mayCoverRole } from '../../view/DocIntake.js'
 import { NAVIGATOR_ROLES } from '../../view/NavigatorSides.js'
-import { isNarrowViewport } from '../../view/Viewport.js'
-import { useLeftDockWidth, useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
+import { FLOOR_STANCE, SHEET, sheetIsBehind } from '../../view/FloorSheet.js'
+import { useLeftDockWidth, useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { FloorSheetHandle } from '../Context/FloorSheetHandle.jsx'
 
 /**
  * DocIntakeLayer — 文書の入口 (Wizard / Intake) の**恒久住所** (ADR-112)。
@@ -32,6 +33,12 @@ import { useLeftDockWidth, useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
  * 覆うと意味側へ行く手段が消える (`NAVIGATOR_ROLES` の節に実測の経緯)。だから
  * ここは `outlinerSide` を読まない: 現在の側で分岐しないことが、規則が描き手へ
  * 写っていないことの証拠でもある。
+ *
+ * ## 狭いレイアウトでは下から出すシート (ADR-202)
+ *
+ * 幅いっぱいに重ねると、入力の結果を描く 3D が 1px も見えない。要件パネルと同じ場所に
+ * 同じ 3 つの高さで立ち、2 つが開いていれば手前の 1 つだけを描く (`sheetInFront`)。
+ * 後ろに回った側も外さないので、打ちかけの値は残る。
  */
 export function DocIntakeLayer() {
   const docIntake = useUIStore(s => s.docIntake)
@@ -41,11 +48,16 @@ export function DocIntakeLayer() {
   // Hooks run before the guard (React rule) — the toolbar presence is read every render.
   const edge  = useBottomEdge()
   const dockWidth = useLeftDockWidth()
+  const isMobile  = useIsNarrowViewport()
+  const size      = useUIStore(s => s.docIntakeSheet.size)
+  const setSize   = useUIStore(s => s.actions.docIntakeSetSize)
+  const behind    = useUIStore(s => sheetIsBehind(s, SHEET.INTAKE, isMobile))
 
   if (!docIntake) return null
 
-  const isMobile = isNarrowViewport()
-  const bottom   = bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.DOCK })
+  const folded   = isMobile && edge.floor === FLOOR_STANCE.FOLDED
+  const title    = <span style={{ fontWeight: 'bold', color: COLOR.textPrimary, flex: isMobile ? '1 1 0' : undefined }}>Document intake</span>
+  const bottom   = bottomEdgeOffset({ ...edge, tier: isMobile ? BOTTOM_TIER.FLOOR : BOTTOM_TIER.DOCK })
   // 未宣言の役割は throw する — 3 つ目の役割が生まれた日に「覆ってよい」へ
   // 黙って落ちない (原則 #31)。
   const left     = transientOverlayLeft({
@@ -55,18 +67,20 @@ export function DocIntakeLayer() {
   })
 
   return (
-    <div style={{
+    <div data-doc-intake style={{
       position:   'fixed',
-      top:        '40px',
+      ...(isMobile
+        ? { height: `${floorHeight(edge)}px`, borderTop: `1px solid ${COLOR.border}` }
+        : { top: '40px', borderRight: `1px solid ${COLOR.border}` }),
       left:       `${left}px`,
       bottom:     `${bottom}px`,
       width:      isMobile ? '100vw' : '420px',
       background: rgba(COLOR.surface, 0.98),
-      borderRight: `1px solid ${COLOR.border}`,
       // Transient overlay (like the Template Gallery), so it may sit above the
       // permanent left dock — it is not a second permanent occupant of that edge.
-      zIndex:     120,
-      display:    'flex',
+      // On a phone it is the bottom sheet, under the drawers like the requirements panel.
+      zIndex:     isMobile ? 85 : 120,
+      display:    behind ? 'none' : 'flex',
       flexDirection: 'column',
       fontFamily: 'system-ui, -apple-system, sans-serif',
       fontSize:   '12px',
@@ -74,8 +88,14 @@ export function DocIntakeLayer() {
       pointerEvents: 'auto',
       boxSizing:  'border-box',
     }}>
+      {isMobile ? (
+        <FloorSheetHandle stance={edge.floor} size={size} onSize={setSize}
+          onShow={() => callbacks.onShowDocIntake?.()} onClose={() => callbacks.onCloseDocIntake?.()}>
+          {title}
+        </FloorSheetHandle>
+      ) : (
       <div style={{ padding: '8px 10px 4px', display: 'flex', alignItems: 'baseline' }}>
-        <span style={{ fontWeight: 'bold', color: COLOR.textPrimary }}>Document intake</span>
+        {title}
         <span style={{ marginLeft: '6px', fontSize: '10px', color: COLOR.textSecondary }}>
           fill in the requirements the layout is checked against
         </span>
@@ -91,8 +111,9 @@ export function DocIntakeLayer() {
           ✕
         </button>
       </div>
+      )}
 
-      <div style={{ display: 'flex', borderBottom: `1px solid ${COLOR.border}` }}>
+      {!folded && <div style={{ display: 'flex', flexShrink: 0, borderBottom: `1px solid ${COLOR.border}` }}>
         {DOC_INTAKE_TABS.map(tab => {
           const active = docIntake.tab === tab.id
           return (
@@ -103,7 +124,8 @@ export function DocIntakeLayer() {
               style={{
                 padding: '6px 14px', background: 'transparent', border: 'none',
                 borderBottom: `2px solid ${active ? COLOR.infoTone : 'transparent'}`,
-                color: active ? COLOR.infoTone : COLOR.textSecondary, cursor: 'pointer', fontSize: '11px',
+                color: active ? COLOR.infoTone : COLOR.textSecondary, cursor: 'pointer', fontSize: isMobile ? '13px' : '11px',
+                minHeight: isMobile ? '44px' : undefined,
                 fontFamily: 'inherit', whiteSpace: 'nowrap',
               }}
             >
@@ -111,9 +133,11 @@ export function DocIntakeLayer() {
             </button>
           )
         })}
-      </div>
+      </div>}
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>
+      {/* Folded, the form stays mounted: what was typed survives looking at the 3D view. */}
+      <div key={docIntake.tab} data-doc-intake-contents data-touch-targets={isMobile || undefined}
+        style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 8px', visibility: folded ? 'hidden' : 'visible' }}>
         {docIntake.tab === DOC_INTAKE_TAB.WIZARD && <WizardPanel />}
         {docIntake.tab === DOC_INTAKE_TAB.INTAKE && <IntakePanel />}
       </div>

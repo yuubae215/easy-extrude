@@ -1,0 +1,153 @@
+GOALS adr202_document_intake_is_a_sheet_on_a_phone
+
+goal TheFormShowsWhatItDoesToTheView
+uuid cf3cb1fb-2135-46f8-b095-c83579b1ea45
+summary "ADR-202 は p_reach を上げる: スマホで文書に入力しながら、その入力が 3D でどう効くかが見える"
+state ToBeDeveloped
+labels schema-adr, adr-202, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-202-document-intake-is-a-sheet-on-a-phone.md"
+
+    context NowTheFormCoversTheView
+    uuid d3cf5fae-8dda-4df6-bded-2278fc19791c
+    summary "現状: 文書入力を開くと 3D は 0px。ボタンと入力欄 12 個すべてが高さ 44px 未満、文字は 8〜11px (2026-12-24、main 3fcd2c6e、375×667)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 1cd108f9-871a-4ae7-979b-f9c9228a50ea
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 95040aba-cb00-43b8-a3ca-8fee3e7e79e1
+        summary "結論まで安く速く着く: 要件パネルの見出しの部品と高さの計算をそのまま使い、足すのは手前の 1 枚を答える関数 1 つ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid ea8605cf-aa13-473d-8cab-99a12152bd04
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 6e93906f-9c94-4c81-a108-ca2a8aa8f8b6
+                summary "1 段で、3 つの高さ・要件パネルとの入れ替わり・文字と押す所の大きさが 320 と 375px で成り立つと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 08066dae-9ef0-4aaf-bc49-e842805c0bd8
+                    summary "工数: 見積 1 commit / 実績 2026-12-24 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 249d18bd-99d5-41cb-bf3c-e22f3f551cc0
+                    summary "単体テストと、スマホ相当の e2e が問う"
+                    artifacts
+                    - "src/view/FloorSheet.test.js"
+                    - "e2e/doc-intake-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 81dac5f0-9b92-4c3a-a5fe-029be6aa5459
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 725b4f76-cb50-45e1-ab45-61aaf8e2fe72
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 3f42bd67-1d65-4e10-bd50-40bb9a64f5f2
+                summary "狭いレイアウトの文書入力は、要件パネルと同じ 3 つの高さを持つ下端のシートである"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid dec7ac05-80cc-41c0-bb4c-7e66821bd235
+                    summary "一般形: 段つきのボトムシート (detents) を 2 つの中身で使い回す。崩れ: 一般形は文字キーボードの分だけ持ち上がるが、ここは動かず、見える位置まで動かすのはブラウザに任せる"
+
+                    justification D1Rejected
+                    uuid a4cf7b89-0bd5-4894-8f02-b7fc4bc79cfb
+                    summary "却下: 全面のまま文字だけ大きくする — 入力の結果を描く 3D が見えないまま。要件パネルのタブに戻す — 入力は場のタブではない (ADR-106 D3)"
+
+                    solution D1Evidence
+                    uuid 1489b9a3-c4ca-441e-ab75-b9aec1cf94a7
+                    summary "3 つの高さを 2 周し、3D が残ることを問う"
+                    artifacts
+                    - "e2e/doc-intake-phone.spec.js"
+
+                goal D2Decision
+                uuid 179eb76c-dcfb-40ae-9670-01ea16106020
+                summary "下端の場所は 1 つで手前は 1 枚。後ろの側は外さずに隠し、手前を閉じるとまた出る"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 7b217187-2ec6-4cd9-b923-8d731ee32f18
+                    summary "一般形: 重なり (stack) — 上を取ると下が現れる。手前の 1 枚は導出する (原則 #24)"
+
+                    justification D2Rejected
+                    uuid f1ce76c0-1d17-4446-8049-d39b2919e6fa
+                    summary "却下: 要件パネルへ行くときに文書入力を閉じる — 打ちかけの値が消える。上下に並べる — どちらも狭い"
+
+                    solution D2Evidence
+                    uuid 24e51067-498e-4e29-a46e-1b4d219ebaa4
+                    summary "2 枚のうち後ろがちょうど 1 枚であることと、打ちかけの値が残ることを問う"
+                    artifacts
+                    - "src/view/FloorSheet.test.js"
+                    - "e2e/doc-intake-phone.spec.js"
+
+                goal D3Decision
+                uuid af95d2f1-e71b-4e0b-b02f-6cc65b21796c
+                summary "引き出しが開いているあいだは見出しだけで立ち、連れて行く押し先は中身に着く"
+                labels decision-D3
+
+                    context D3Form
+                    uuid dc2f5bf2-2b90-46f2-b77d-8dba47fa7fb6
+                    summary "一般形: 導出された表示 (原則 #24) と、着く場所は答えの上 (原則 #34)"
+
+                    justification D3Rejected
+                    uuid d458f541-79fa-4377-8ae5-e59a633c5775
+                    summary "却下: 引き出しの上に重ねる — 開いた Properties が読めない"
+
+                    solution D3Evidence
+                    uuid f129af16-b88c-4fce-b9af-905032aaca39
+                    summary "Properties を開くと畳まれ、見出しの行の操作で中身に戻ることを問う"
+                    artifacts
+                    - "src/view/FloorSheet.test.js"
+                    - "e2e/doc-intake-phone.spec.js"
+
+                goal D4Decision
+                uuid 32d23f79-85e9-4670-9714-095cb8e9f70b
+                summary "中身の文字は 13px 以上、押す所と入力欄は高さ 44px 以上"
+                labels decision-D4
+
+                    context D4Form
+                    uuid d38bf604-a43d-4437-aa0e-48ff6146ad1c
+                    summary "一般形: 器が大きさを決め、中の部品は幅で分岐しない"
+
+                    justification D4Rejected
+                    uuid 495ac875-3e9d-4cee-95d3-fdd0db34f9f5
+                    summary "却下: 部品ごとに幅で分岐する — 1 つ忘れるとそこだけ小さい"
+
+                    solution D4Evidence
+                    uuid b478f123-d3c2-400c-b686-f8cd2a08fe87
+                    summary "2 つの幅で小さい文字・低い欄・右端の切れが 0 個であることを問う"
+                    artifacts
+                    - "e2e/doc-intake-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid f830a19f-7e4b-4014-80df-f08eeb3c5371
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid f7c4f673-7383-4946-b422-2ca8bc211a39
+            summary "残しと崩れごとに論じる"
+
+                goal TheFieldStaysInSightWhileTyping
+                uuid 5dfc4ca6-e3e8-4d3e-b2b9-958bafab6dd1
+                summary "本物のスマホで文字を打つあいだ、打っている欄がキーボードに隠れないかは、当事者が使って確かめる"
+                labels from-D1, owner-trial
+
+                    assumption TheFieldStaysInSightWhileTypingTrial
+                    uuid 5e6669a7-ff8f-43b7-a6ee-1391330f1101
+                    summary "当事者の実利用待ち: スマホで Document intake の欄を「半分」と「大きく」で打ち、打っている欄が見えているか答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+
+                    solution TheFieldStaysInSightWhileTypingIsRecorded
+                    uuid e8fa8475-e9b1-4d73-bc4b-5707b74d78f9
+                    summary "ADR-202 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-202-document-intake-is-a-sheet-on-a-phone.md"

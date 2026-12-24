@@ -15,6 +15,7 @@ import { ContextController } from './ContextController.js'
 function makeCtrl({ hasWorkAtStake = false } = {}) {
   return {
     _commandStack: { hasWorkAtStake },
+    closeDrawers() {},   // no drawers without a screen
     _uiView: {
       toasts: [],
       confirmCalls: [],

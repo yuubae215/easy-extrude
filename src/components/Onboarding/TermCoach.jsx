@@ -3,6 +3,8 @@ import { useUIStore } from '../../store/uiStore.js'
 import { SCREEN_TIER, tierZIndex } from '../../view/ScreenClaim.js'
 import { COLOR } from '../../theme/tokens.js'
 import { popoverEnterMotion } from '../../view/ChromeMath.js'
+import { SHEET, sheetIsBehind } from '../../view/FloorSheet.js'
+import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import {
   SEEN_KEY, SPOTLIGHT, coachTermFor, coachCard, coachToShow, parseSeen, serializeSeen, placeCoachCard,
@@ -81,7 +83,9 @@ function readSeen() {
 }
 
 export function TermCoach() {
-  const active      = useUIStore(s => s.context.active)
+  // Behind Document intake the panel is not on screen, so its word waits (ADR-202).
+  const narrow      = useIsNarrowViewport()
+  const active      = useUIStore(s => s.context.active && !sheetIsBehind(s, SHEET.REQUIREMENTS, narrow))
   const mode        = useUIStore(s => s.context.mode)
   const gestureHint = useUIStore(s => s.onboardingVisible)
   const reduced     = useReducedMotion()

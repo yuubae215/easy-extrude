@@ -117,6 +117,26 @@ test('the failing checks open in view even when the panel is large', async ({ pa
   await expect(page.getByText('waiting on').first()).toBeVisible()
 })
 
+test('the empty-3D note never lies over the panel or a drawer, twice', async ({ page }) => {
+  await openPanel(page, 'cell_simple')
+  const note = page.locator('[data-no-layout-note]')
+  for (let round = 0; round < 2; round++) {
+    await expect(note).toBeVisible()
+    const box = await note.boundingBox()
+    expect(box.y + box.height).toBeLessThanOrEqual(await panelTop(page))
+    await larger(page).tap()
+    await expect(note).toHaveCount(0)
+    await smaller(page).tap()
+  }
+  // Properties lies over the note, not under it.
+  await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
+  await expect.poll(() => page.evaluate(() => {
+    const r = document.querySelector('[data-no-layout-note]').getBoundingClientRect()
+    const z = el => { for (; el; el = el.parentElement) { const v = getComputedStyle(el).zIndex; if (v !== 'auto') return Number(v) } return 0 }
+    return z(document.elementFromPoint(r.right - 20, r.y + 20)) > z(document.querySelector('[data-no-layout-note]'))
+  })).toBe(true)
+})
+
 test('a half-typed answer survives folding the panel', async ({ page }) => {
   await openPanel(page)
   const select = page.locator('[data-floor-contents] select').first()
@@ -148,5 +168,28 @@ for (const width of [320, 360, 375, 393]) {
     // The three size / close buttons stay on the screen.
     const close = await handle(page).getByRole('button', { name: 'Close' }).boundingBox()
     expect(close.x + close.width).toBeLessThanOrEqual(width)
+  })
+}
+
+for (const width of [320, 375]) {
+  test(`at ${width}px the text of every tab is at least 13px and nothing is cut on the right`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 667 })
+    await openPanel(page)
+    const tabs = page.locator('[data-floor-tabs] button')
+    const count = await tabs.count()
+    expect(count).toBeGreaterThan(3)
+    for (let i = 0; i < count; i++) {
+      await tabs.nth(i).tap()
+      const found = await page.locator('[data-floor-contents]').evaluate(contents => {
+        const right = contents.getBoundingClientRect().right
+        const seen  = [...contents.querySelectorAll('*')].filter(el => el.offsetParent)
+        return {
+          text:  contents.textContent.length > 0,
+          small: seen.filter(el => parseFloat(getComputedStyle(el).fontSize) < 13).map(el => el.textContent),
+          cut:   seen.filter(el => el.getBoundingClientRect().right > right + 1).map(el => el.textContent),
+        }
+      })
+      expect(found).toEqual({ text: true, small: [], cut: [] })
+    }
   })
 }

@@ -266,14 +266,21 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - The empty-3D note (`Nothing to show in 3D`) is hidden while the Document intake
   drawer is open.
 
+#### Document intake on a phone (ADR-202)
+- A bottom sheet in the requirements panel's place, with the same three heights and the
+  same title row, so the 3D view that its sliders draw in stays in sight.
+- One sheet is in front. A press that leads to the other brings that one forward; the one
+  behind keeps what was typed and is there again when the front one closes.
+
 #### Requirements panel on a phone (ADR-194, ADR-200)
 - Three heights: the title row only, half (where it opens), and large (up to just
   below the view gizmo). Tap the title row, drag it, or press ▾ / ▴. Folding hides
   the contents without dropping a half-typed answer.
 - Opening Properties or the left list folds the panel; closing it gives the picked
   height back. A press that leads to the panel closes the drawer and shows the contents.
-- Its buttons, tabs and selects are at least 44px tall. The status line and the
-  counters' legend scroll with the contents.
+- Its buttons, tabs and selects are at least 44px tall. The status line scrolls with
+  the contents, and the counters' legend comes after them: above, it pushed the
+  Matrix tab's raise button out of the half-height panel.
 - While the contents show, the Mobile Toolbar (below) yields its 60px to the
   panel (220 → 280px); it comes back when the panel is folded or closed. An exit row
   (Confirm / Cancel) never yields.
@@ -1257,7 +1264,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 状態 (`context.discovery.kind`) | 表示 | クリックの行き先 |
 |---|---|---|
 | `unexamined` | `◌ Not checked yet` (mobile: `◌` のみ — 語は aria-label / title に在る) | Template Gallery (要求の文書を選ぶ) |
-| `examined` | `≈ n conflicts · ⚑ n awaiting decision · ◇ n no owner` (mobile: glyph + 数。3 記号の凡例はボタンの title に 1 行ずつ (マウス用)。タッチではボタンが開く要求パネルの先頭に印刷した凡例 `CounterLegend` (各記号に ⓘ) を読む。この行は精密ポインタの無い端末だけに出す (マウスは tooltip で読めるので、パネルの縦を払わせない — PR #509) — #481) | 場を開く (negotiate)。aria-label `Requirement counts — open the requirements panel` |
+| `examined` | `≈ n conflicts · ⚑ n awaiting decision · ◇ n no owner` (mobile: glyph + 数。3 記号の凡例はボタンの title に 1 行ずつ (マウス用)。タッチではボタンが開く要求パネルの中身の最後に印刷した凡例 `CounterLegend` (各記号に ⓘ) を読む。この行は精密ポインタの無い端末だけに出す (マウスは tooltip で読めるので、パネルの縦を払わせない — PR #509) — #481) | 場を開く (negotiate)。aria-label `Requirement counts — open the requirements panel` |
 
 3 数は**合算しない** (ADR-104 D4)。**0 は印字する** — 0 で消えるカウンタは、
 誰も配線していないカウンタと区別がつかない (原則 #31)。文書が無いときに `0 0 0` と
@@ -1390,7 +1397,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
   出す — タッチには hover が無い (原則 #13)。
 - **記号だけの表示には凡例を付ける。** 発見カウンタ `≈ ⚑ ◇` は狭い画面で記号だけになるので、ボタンの
   title に 1 記号 1 行の凡例を載せ (マウス用)、精密ポインタの無い端末では、タップで開く要求パネルの
-  先頭にも同じ凡例を印刷する (`CounterLegend` — 記号 + 名前 + ⓘ。表は `src/view/DiscoveryLegend.js`
+  中身の最後にも同じ凡例を印刷する (`CounterLegend` — 記号 + 名前 + ⓘ。表は `src/view/DiscoveryLegend.js`
   の 1 つ)。凡例は数を読まない (ADR-105)。未検査の `◌` はテンプレート一覧の 1 行が意味を述べ、その文は
   ボタン自身と同じ UNEXAMINED の宣言 (`DiscoverySummary.js`) から読む (S-20)。
 - **内部の識別子を行に出さない。** Questions の行は規則 id (`R12:no-end-user`) と質問 ref (`oq_…`) ではなく、

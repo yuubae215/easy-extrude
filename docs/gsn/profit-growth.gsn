@@ -267,6 +267,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-200-the-phone-panel-has-three-heights.gsn"
 
+                                    solution Adr202Tree
+                                    uuid be911fb2-07d1-4492-8d6e-3b10a7600549
+                                    summary "ADR-202 の論証木 (top goal TheFormShowsWhatItDoesToTheView) を吊る。スマホで文書に入力しながら、その入力が 3D でどう効くかが見える。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-202-document-intake-is-a-sheet-on-a-phone.gsn"
+
                                     solution Adr203Tree
                                     uuid b714fb00-6992-405f-87d8-a19013c9a0f1
                                     summary "ADR-203 の論証木 (top goal PanelsAndTheHeaderAreFoundWithoutReading) を吊る。ロボットのパネルが物と同じ 4 群に畳め、スマホのヘッダーのアイコンに語が付く。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

@@ -7,7 +7,8 @@ import { COLOR } from '../../theme/tokens.js'
 const DRAG_PX = 24
 
 /**
- * FloorSheetHandle — the title row of the requirements panel on a narrow layout,
+ * FloorSheetHandle — the title row of a bottom sheet on a narrow layout (the
+ * requirements panel, or Document intake — ADR-202),
  * and the ways to change the panel's height from it (ADR-200): tap the row, drag it
  * up or down, or press ▾ / ▴. The buttons say what the gestures do, for people who
  * do not find a gesture on their own.
@@ -15,19 +16,18 @@ const DRAG_PX = 24
  * While a drawer covers the 3D view the panel stands folded whatever size was
  * picked; every way here then closes the drawer, which is what brings the panel back.
  *
- * @param {{ stance: string, children: React.ReactNode, onClose: () => void }} props
+ * @param {{ stance: string, size: string, onSize: (size: string) => void, onShow: () => void,
+ *   children: React.ReactNode, onClose: () => void }} props  `size` is the picked one, `stance`
+ *   what is on screen; `onShow` clears the drawer that lies over the sheet
  */
-export function FloorSheetHandle({ stance, children, onClose }) {
-  const size       = useUIStore(s => s.context.floorSize)
+export function FloorSheetHandle({ stance, size, onSize, onShow, children, onClose }) {
   const drawerOpen = useUIStore(s => s.nPanelVisible || s.outlinerDrawerOpen)
-  const callbacks  = useUIStore(s => s.callbacks)
-  const setSize    = useUIStore(s => s.actions.contextSetFloorSize)
   const startY     = useRef(null)
   const dragged    = useRef(false)
 
   const resize = (next) => {
-    if (drawerOpen) callbacks.onShowRequirementsPanel?.()
-    else setSize(next)
+    if (drawerOpen) onShow()
+    else onSize(next)
   }
 
   const onPointerDown = (e) => {
