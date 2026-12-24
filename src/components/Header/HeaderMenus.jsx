@@ -28,7 +28,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, DURATION, EASING } from '../../theme/tokens.js'
 import { tierAMotion, popoverEnterMotion, itemEnterMotion } from '../../view/ChromeMath.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
-import { useHoverPress } from '../Chrome/ChromePrimitives.jsx'
+import { IconWord, useHoverPress } from '../Chrome/ChromePrimitives.jsx'
 import { iconFor } from './HeaderIcons.js'
 import { menuFor, availabilityOf, OVERFLOW_VERBS } from '../../view/HeaderEntrances.js'
 import { documentAdopted } from '../../view/DocPresence.js'
@@ -330,15 +330,16 @@ export function MoreMenu() {
         style={{
           // 横 padding は上端の予算が持つ (原則 #26 / ADR-114) — `⋯` は狭レイアウト
           // 専用の住人なので narrow 側の値を固定で読む。
-          padding: `6px ${HEADER_METRICS.iconPadX.narrow}px`,
+          padding: `2px ${HEADER_METRICS.iconPadX.narrow}px`,
           background: 'transparent', border: 'none',
           color: '#c0c0c0', cursor: 'pointer', lineHeight: '1',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           flexShrink: '0', borderRadius: '6px', pointerEvents: 'auto',
           ...tierAMotion({ hovered: false, pressed: false, reduced }),
         }}
-        dangerouslySetInnerHTML={iconMarkup(iconFor('more'))}
-      />
+      >
+        <IconWord markup={iconMarkup(iconFor('more'))} word="More" />
+      </button>
       {open && (
         <MenuSurface pos={pos} minWidth="220px" surfaceRef={surfaceRef}>
           {menu === null

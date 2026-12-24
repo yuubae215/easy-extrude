@@ -63,7 +63,7 @@ export function EntityRelations() {
         </div>
       ))}
 
-      {model.unclaimed && <UnclaimedList unclaimed={model.unclaimed} speaker={model.speaker?.current ?? null} onClaim={claimUnclaimed} />}
+      {model.unclaimed && <UnclaimedList unclaimed={model.unclaimed} speaker={model.speaker?.current ?? null} alreadySaid={model.speaker?.note ?? null} onClaim={claimUnclaimed} />}
 
       {model.conflicts.map((c, i) => (
         <div key={`c${i}`} style={{ marginTop: '6px', fontSize: '10px', lineHeight: '1.4', color: COLOR[CONFLICT_TONE] }}>
@@ -104,13 +104,14 @@ function SpeakerPicker({ speaker, onChange }) {
  * Relations nobody has claimed yet (ADR-168 S2-2) — what a retired word
  * (`above` / `adjacent`) said in a loaded file. Each row says the reading (the
  * cell) beside the old word; "Claim as …" makes it the speaker's Arrangement.
- * When nothing can be claimed, the note says why (原則 #11).
+ * When nothing can be claimed, the note says why (原則 #11) — unless the speaker
+ * picker just above already said the same sentence (#498).
  */
-function UnclaimedList({ unclaimed, speaker, onClaim }) {
+function UnclaimedList({ unclaimed, speaker, alreadySaid, onClaim }) {
   return (
     <div data-testid="relation-unclaimed" style={{ marginTop: '8px', fontSize: '10px', lineHeight: '1.4' }}>
       <div style={{ color: COLOR.textPrimary, fontWeight: 'bold' }}>Unclaimed ({unclaimed.rows.length})</div>
-      {unclaimed.note && <div style={{ color: COLOR.textSecondary, marginTop: '2px' }}>{unclaimed.note}</div>}
+      {unclaimed.note && unclaimed.note !== alreadySaid && <div style={{ color: COLOR.textSecondary, marginTop: '2px' }}>{unclaimed.note}</div>}
       {unclaimed.rows.map((row, i) => (
         <div key={`${row.key}#${i}`} style={{ marginTop: '4px', paddingLeft: '8px', borderLeft: `1px solid ${COLOR.border}` }}>
           <div style={{ color: COLOR.textPrimary }}>{row.subject} → {row.of}: {row.reading}</div>

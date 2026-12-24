@@ -234,6 +234,7 @@ export class MeasureLineView {
   clearVertexHover()     {}
   clearEdgeHover()       {}
   clearEditSelection()   {}
+  setPickable()          {}
   clearPivotDisplay()    {}
   clearSnapDisplay()     {}
   showSnapCandidates()   {}

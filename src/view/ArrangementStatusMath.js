@@ -433,6 +433,9 @@ export function arrangementPanel(result, focusRefs) {
 
 // ── who is speaking (ADR-168 S2-1) ───────────────────────────────────────────
 
+/** Why nobody can speak and nothing can be claimed: one reason, one sentence. */
+const NO_ACTORS_NOTE = 'The document has no actors — add one to claim relations.'
+
 /**
  * The "who is speaking" block of the Relations section: the actor a drag's
  * offer would be claimed by. `null` without a document (there is nobody to
@@ -449,7 +452,7 @@ export function speakerPanel(doc, speaker, lost) {
   if (!doc) return null
   const choices = (doc.actors ?? []).map(a => ({ ref: a.ref, label: a.name ? `${a.name} (${a.ref})` : a.ref }))
   let note = null
-  if (choices.length === 0) note = 'The document has no actors — add one to claim relations.'
+  if (choices.length === 0) note = NO_ACTORS_NOTE
   else if (lost) note = `"${lost}" is no longer an actor of the document — choose who is speaking.`
   else if (!speaker) note = 'Nobody is speaking — a move still offers its relations, and asks who claims one when you take it.'
   return { current: speaker, choices, note }
@@ -497,7 +500,7 @@ export function unclaimedPanel({ doc, sceneList, speaker, claimedPairs, nameOf =
   // Naming oneself right here, at the moment of claiming, is 未実装 — the
   // section only says why (DEF-074: where the entry sits, and whether the one
   // who just named themselves may become the speaker without inferring it).
-  else if ((doc.actors ?? []).length === 0) note = 'The document has no actors — add one to claim these.'
+  else if ((doc.actors ?? []).length === 0) note = NO_ACTORS_NOTE
   else if (!speaker) note = 'Choose who is speaking to claim these in their name.'
   const canClaim = fromDoc && speaker !== null
   const rows = list.map(u => {

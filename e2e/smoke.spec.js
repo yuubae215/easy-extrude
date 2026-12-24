@@ -385,10 +385,10 @@ test('sketch add auto-enters draw mode, drag draws the rect, Enter extrudes', as
   await expect(page.getByText(/Press Enter to extrude/)).toBeVisible()
 
   // Enter → extrude phase, Enter → confirm (lands in Edit Mode 3D:
-  // the sub-element status line "1 Vertex  2 Edge  3 Face" appears).
+  // the sub-element status line appears).
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
-  await expect(page.getByText(/1 Vertex\s+2 Edge\s+3 Face/)).toBeVisible()
+  await expect(page.getByText('Click a face, then E to pull it out')).toBeVisible()
 
   // Undo chain: extrude → add; the scene returns to its boot state.
   const before = await objectCount(page)

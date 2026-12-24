@@ -34,7 +34,8 @@ test('a tap at a row\'s end deletes nothing; the toolbar deletes, and Undo resto
   const del = page.getByRole('button', { name: 'Delete' })
   await del.tap()
   await expect(page.locator('[data-row-mark="cuboid"]')).toHaveCount(0)
-  const undo = page.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' })
+  // The message's own Undo. The header has one too, with the word under its icon (ADR-203 D5).
+  const undo = page.locator('button:not([aria-label])').getByText('Undo', { exact: true })
   await expect(undo).toBeInViewport()
   expect((await undo.boundingBox()).height).toBeGreaterThanOrEqual(44)
   await undo.tap()

@@ -47,6 +47,7 @@ export class EditModeSelectionHandler {
       ctrl._meshView.setFaceHighlight(null, ctrl._corners)
       ctrl._meshView.clearVertexHover()
       ctrl._meshView.clearEdgeHover()
+      ctrl._meshView.setPickable(mode)
     }
     ctrl._uiView.setCursor('default')
     this.refreshStatus()

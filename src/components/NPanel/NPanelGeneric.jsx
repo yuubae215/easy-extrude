@@ -1,11 +1,11 @@
 import { COLOR } from '../../theme/tokens.js'
-import { useState, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import { useState, useRef } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { RouteDeclarations } from './declarations/RouteDeclarations.jsx'
 import { WorkDeclarations, FlowNodeDeclarations } from './declarations/WorkDeclarations.jsx'
 import { IFC_CLASSES, IFC_GROUPS, getIFCClassEntry, ifcQuickPicks } from '../../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP, getPlaceTypesByGeometry } from '../../domain/PlaceTypeRegistry.js'
+import { PickerSurface, PickerRow, PickerSearch } from './PickerSurface.jsx'
 import { Section, NumRow, EditRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
 import { WORLD_LENGTH_UNIT, sizeChangeNote } from '../../view/PanelNumbers.js'
 import { hasFinePointer } from '../../view/Viewport.js'
@@ -269,13 +269,8 @@ function ClassBadge({ entry }) {
 
 function IfcPicker({ onSelect, onClose }) {
   const [filter, setFilter] = useState('')
-  const inputRef = useRef(null)
   const narrow = useIsNarrowViewport()
   const { row } = pickerPlacement({ narrow, width: 220, maxHeight: 420 })
-
-  // On a phone the on-screen keyboard would cover half the sheet: the list is
-  // what a finger reaches for, so the search field waits for a tap.
-  useEffect(() => { if (!narrow) inputRef.current?.focus() }, [narrow])
 
   const [unfolded, setUnfolded] = useState(() => new Set())
   const lc = filter.toLowerCase()
@@ -292,21 +287,7 @@ function IfcPicker({ onSelect, onClose }) {
 
   return (
     <PickerSurface width={220} maxHeight={420} label="IFC class" onClose={onClose}>
-      <input
-        ref={inputRef}
-        type="text"
-        placeholder="Search IFC class…"
-        value={filter}
-        onChange={e => setFilter(e.target.value)}
-        onKeyDown={e => { e.stopPropagation(); if (e.key === 'Escape') onClose() }}
-        style={{
-          margin: '8px', padding: narrow ? '8px 10px' : '4px 8px', flexShrink: '0',
-          background: '#383838', border: '1px solid #555', borderRadius: '3px',
-          color: '#e8e8e8', fontSize: narrow ? '16px' : '12px', fontFamily: 'sans-serif', outline: 'none',
-        }}
-        onFocus={e => { e.target.style.borderColor = COLOR.accent }}
-        onBlur={e => { e.target.style.borderColor = '#555' }}
-      />
+      <PickerSearch placeholder="Search IFC class…" value={filter} onChange={setFilter} onClose={onClose} />
       <div style={{ overflowY: 'auto', flex: '1', padding: '0 4px 6px' }}>
         {groups.length === 0 ? (
           <div style={{ padding: '8px', color: '#666', fontSize: `${row.fontSize}px`, textAlign: 'center' }}>No results</div>
@@ -335,71 +316,6 @@ function IfcPicker({ onSelect, onClose }) {
         ))}
       </div>
     </PickerSurface>
-  )
-}
-
-/**
- * The surface every N-panel picker opens on (Issue #498). Portalled to <body>:
- * the panel is a transformed, scrolling drawer, and a fixed child of it is
- * placed against — and clipped by — the drawer. Where it sits is
- * `pickerPlacement` alone: a floating window when wide, a bottom sheet when narrow.
- */
-function PickerSurface({ width, maxHeight, label, onClose, children }) {
-  const narrow = useIsNarrowViewport()
-  const { box } = pickerPlacement({ narrow, width, maxHeight })
-
-  useEffect(() => {
-    const handler = (e) => { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [onClose])
-
-  return createPortal(
-    <>
-      {/* Backdrop to close picker */}
-      <div
-        onClick={onClose}
-        style={{ position: 'fixed', inset: '0', zIndex: '199', pointerEvents: 'auto', background: narrow ? 'rgba(0,0,0,0.4)' : 'transparent' }}
-      />
-      <div role="dialog" aria-label={label} data-testid="npanel-picker" style={{
-        ...box,
-        background: '#252525',
-        border: '1px solid #555',
-        zIndex: '200',
-        display: 'flex',
-        flexDirection: 'column',
-        boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
-        overflow: 'hidden',
-        pointerEvents: 'auto',
-        paddingBottom: narrow ? 'env(safe-area-inset-bottom)' : undefined,
-        // Portalled out of the panel, so its font is not inherited.
-        fontFamily: 'sans-serif',
-        color: '#e8e8e8',
-      }}>
-        {children}
-      </div>
-    </>,
-    document.body,
-  )
-}
-
-/** One choice: a swatch, the label, and its second line in full (never ellipsised). */
-function PickerRow({ row, color, title, titleColor = '#e0e0e0', sub, onSelect }) {
-  return (
-    <div
-      role="option"
-      aria-selected="false"
-      onClick={onSelect}
-      style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px 8px', minHeight: `${row.minHeight}px`, borderRadius: '3px', cursor: 'pointer' }}
-      onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.07)' }}
-      onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
-    >
-      <span style={{ width: '10px', height: '10px', borderRadius: '2px', background: color, flexShrink: '0', border: '1px solid rgba(255,255,255,0.15)', display: 'inline-block' }} />
-      <div style={{ flex: '1', minWidth: '0' }}>
-        <div style={{ color: titleColor, fontSize: `${row.fontSize}px`, fontFamily: 'sans-serif' }}>{title}</div>
-        <div style={{ color: '#888', fontSize: `${row.nameFontSize}px`, fontFamily: 'sans-serif', overflowWrap: 'anywhere' }}>{sub}</div>
-      </div>
-    </div>
   )
 }
 

@@ -198,11 +198,15 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - **Groups (ADR-192 / Issue #496):** under the name, an object's panel is four
   foldable groups — `Shape & position` → `Checks` → `Relations` (zone owner and
   overlaps, links, frames, declared relations) → `Declarations` (IFC class, place
-  type, mass, flow node, description). Other bodies (frame, link, variable,
-  relation) keep their body on top and show the two permanent groups, Checks and
-  Relations. Shape and Checks start open; a closed header lists what it holds; the
+  type, mass, flow node, description). A robot or a camera folds the same way
+  (ADR-203): position → Checks → parent, child frames, links → arm, hand and
+  camera; a fixed frame has no Declarations. Links, variables and relations keep
+  their body on top and show the two permanent groups, Checks and
+  Relations. Shape and Checks start open; a closed header lists what it holds, and
+  the Declarations header shows ⚠ when something inside needs an answer; the
   folded state is remembered (`localStorage.ee_properties_groups`). Table:
-  `src/view/PropertiesGroups.js`. A `▸` link from the grasp search to a declaration
+  `src/view/PropertiesGroups.js`. A choice among more than 8 opens as a searchable
+  list (`src/view/ChoiceList.js`). A `▸` link from the grasp search to a declaration
   selects its owner, opens the group the editor is in and scrolls to the editor; a
   group opened by a link stays open until its header is pressed, and is not remembered.
 - **No dead ends (ADR-192):** a variable in conflict shows `Resolve conflicts ▸`
@@ -423,6 +427,8 @@ Height: 1.00 m   Enter to confirm / Escape to cancel
   - Selected face: deep cyan
   - Vertex: yellow sphere
   - Edge: yellow line
+- What can be picked now is marked all the time (ADR-203 D4): faces get a faint blue
+  tint, edges a yellow line with a dot at the middle (where to press), corners a dot
 
 #### [D] N Panel
 | Field | Content |

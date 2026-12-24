@@ -162,11 +162,11 @@ export function belowHeaderOffset() {
  */
 export const HEADER_METRICS = Object.freeze({
   /** 左右の内側余白 (片側)。 */
-  padX:      8,
+  padX:      { narrow: 4, wide: 8 },
   /** 住人と住人のあいだ。狭いレイアウトでは詰める。 */
-  gap:       { narrow: 3, wide: 6 },
+  gap:       { narrow: 2, wide: 6 },
   /** アイコンボタンの左右 padding (片側)。 */
-  iconPadX:  { narrow: 5, wide: 7 },
+  iconPadX:  { narrow: 2, wide: 7 },
 })
 
 /**
@@ -181,15 +181,15 @@ export const HEADER_METRICS = Object.freeze({
  * 見逃すものの宣言)。
  */
 export const TOP_EDGE_OCCUPANTS = Object.freeze({
-  'IconBtn:Toggle outliner':          { minWidth: 28, why: 'アイコン 18px + padding 5px×2 (実測 28)' },
-  'IconBtn:Undo':                     { minWidth: 30, why: '同上 + border 1px×2 (実測 30)' },
-  'IconBtn:Redo':                     { minWidth: 30, why: '同上 + border 1px×2 (実測 30)' },
+  'IconBtn:Toggle outliner':          { minWidth: 30, why: '下の語 "Scene" 9px (実測 29.5)' },
+  'IconBtn:Undo':                     { minWidth: 28, why: '下の語 "Undo" 9px + border 1px×2 (実測 27.5)' },
+  'IconBtn:Redo':                     { minWidth: 28, why: '下の語 "Redo" 9px + border 1px×2 (実測 27.5)' },
   'ModeDropdown':                     { minWidth: 46, why: '狭レイアウトは短縮ラベル "Obj ▾" (実測 44)' },
   'div':                              { minWidth: 0,  why: 'flex:1 の不可視スペーサ — 0 まで縮む' },
-  'DiscoveryCounters':                { minWidth: 88, why: '3 カウンタ × 最大 2 文字 ("9+") の最悪形 (実測 83)。'
+  'DiscoveryCounters':                { minWidth: 84, why: '3 カウンタ × 最大 2 文字 ("9+") の最悪形 (実測 83)。'
                                                          + '合算はしない (ADR-104 D4) ので、狭さが削るのは桁であって個数ではない' },
-  'MoreMenu':                         { minWidth: 30, why: '⋯ グリフのみ (実測 28)' },
-  'IconBtn:Toggle properties panel':  { minWidth: 28, why: 'アイコン 18px + padding 5px×2 (実測 28)' },
+  'MoreMenu':                         { minWidth: 30, why: '⋯ グリフと下の語 "More" (実測 24.5)' },
+  'IconBtn:Toggle properties panel':  { minWidth: 45, why: '下の語 "Properties" 9px (実測 45)' },
 })
 
 /**
@@ -202,7 +202,7 @@ export const TOP_EDGE_OCCUPANTS = Object.freeze({
  */
 export function topEdgeWidth({ keys = Object.keys(TOP_EDGE_OCCUPANTS), narrow = true } = {}) {
   const gap = narrow ? HEADER_METRICS.gap.narrow : HEADER_METRICS.gap.wide
-  let sum = HEADER_METRICS.padX * 2
+  let sum = (narrow ? HEADER_METRICS.padX.narrow : HEADER_METRICS.padX.wide) * 2
   keys.forEach((key, i) => {
     const occupant = TOP_EDGE_OCCUPANTS[key]
     if (!occupant) {

@@ -51,10 +51,12 @@ export const INPUT_WORDS = Object.freeze({
   SKETCH_DRAWN:     row('Press Enter to extrude · Drag to redraw', 'Tap Extrude · drag to redraw'),
 
   // Edit Mode · 3D. On touch the sub-element kinds are toolbar buttons, and a
-  // finger on a face pulls it out by itself (no E key).
-  EDIT_FACE:        row('1 Vertex  2 Edge  3 Face', 'Drag a face to pull it out'),
-  EDIT_VERTEX:      row('1 Vertex  2 Edge  3 Face', 'Tap a corner to select'),
-  EDIT_EDGE:        row('1 Vertex  2 Edge  3 Face', 'Tap an edge to select'),
+  // finger on a face pulls it out by itself (no E key). With a keyboard the info
+  // bar draws 1 / 2 / 3 as keys; written here as "1 Vertex  2 Edge  3 Face" they
+  // read as counts (#498).
+  EDIT_FACE:        row('Click a face, then E to pull it out', 'Drag a face to pull it out'),
+  EDIT_VERTEX:      row('Click a corner to select', 'Tap a corner to select'),
+  EDIT_EDGE:        row('Click the middle of an edge to select', 'Tap the middle of an edge to select'),
   PICK_ELEMENT:     row('Click to select', 'Tap to select'),
   FACE_SELECTED:    row('E to extrude', 'Drag to pull it out'),
 

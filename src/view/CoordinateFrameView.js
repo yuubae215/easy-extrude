@@ -558,6 +558,7 @@ export class CoordinateFrameView {
   clearVertexHover()      {}
   clearEdgeHover()        {}
   clearEditSelection()    {}
+  setPickable()           {}
   clearPivotDisplay()     {}
   clearSnapDisplay()      {}
   showSnapCandidates()    {}
