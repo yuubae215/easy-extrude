@@ -671,7 +671,7 @@ test('S17 — 把持は関係の行: 手を名指し、ワークが消えると 
   await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   await page.keyboard.press('Delete')
   await expect(row).toHaveAttribute('data-relation-state', 'broken-object')
-  await expect(row).toContainText('⚠')
+  await expect(row.locator('[data-relation-mark="broken"]')).toBeVisible()
   expect((await rel()).broken).toBe(1)
   await page.keyboard.press('Control+z')
   await expect(row).toHaveAttribute('data-relation-state', 'ok')

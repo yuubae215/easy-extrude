@@ -5,7 +5,7 @@ import { PLACE_TYPE_MAP } from '../../domain/PlaceTypeRegistry.js'
 import { tourAnchor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { activeGlow, drawerMotion } from '../../view/ChromeMath.js'
-import { visibilityAffordance, deleteAffordance, rowMark, rowMetrics, outlinerRows, foldRows, TOGGLE_PATH, LINK_MARK, ROBOT_MARK } from '../../view/OutlinerRowMath.js'
+import { visibilityAffordance, deleteAffordance, rowMark, rowMetrics, outlinerRows, foldRows, TOGGLE_PATH, LINK_MARK, ROBOT_MARK, VARIABLE_MARK, GRASP_MARK, BROKEN_MARK } from '../../view/OutlinerRowMath.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
@@ -18,7 +18,7 @@ import { SELECTION_KIND } from '../../domain/selection.js'
 import {
   NAVIGATOR_SIDE, DECLARED_NAVIGATOR_SIDES, navigatorSideDeclaration,
   semanticSideSummary, semanticSideDeclaration, SEMANTIC_SIDE_KIND,
-  relationSectionSummary, RELATION_SECTION_KIND,
+  relationSectionSummary, RELATION_SECTION_KIND, navigatorAdd,
 } from '../../view/NavigatorSides.js'
 import { relationWordsFor } from '../../domain/graspRelation.js'
 import { STANDING, standingWords, variablesToDecideWords } from '../../view/VariableStanding.js'
@@ -396,6 +396,7 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
   // Throws on an undeclared kind — the two zeros must SAY which zero they are
   // (原則 #31 / ADR-111 D4); one shared "empty" would misdirect one of them.
   const decl = semanticSideDeclaration(summary)
+  const size = rowMetrics(hasFinePointer())
 
   if (summary.kind !== SEMANTIC_SIDE_KIND.VARIABLES) {
     return (
@@ -439,12 +440,10 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
             data-variable-row={row.ref}
             data-variable-standing={row.standing ?? undefined}
             onClick={() => callbacks.onSelectVariable?.(row.ref)}
-            title={row.description ?? row.ref}
+            title={[row.description, `${row.ref}${row.unit ? ` [${row.unit}]` : ''}`].filter(Boolean).join('\n')}
             style={{
-              // Wraps (ADR-193): the standing drops under the ref in a narrow panel
-              // instead of widening the row and scrolling the tab sideways.
-              display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 6px',
-              padding: '3px 10px',
+              display: 'flex', alignItems: 'flex-start', gap: 6,
+              minHeight: size.minHeight, padding: '4px 6px 4px 10px', boxSizing: 'border-box',
               // Selection is painted with the ONE accent, exactly as the geometry
               // rows are (ADR-100 — colour says state, not kind). A variable row
               // and an entity row look selected the same way because they ARE the
@@ -455,32 +454,49 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
             }}
           >
             {/* A shared variable is a number under negotiation, not a body — so
-                it gets the constraint hue rather than an entity glyph. */}
-            <span style={{ color: COLOR.snapTone, fontSize: 11 }} aria-hidden>ƒ</span>
-            <span style={{ fontFamily: 'monospace', fontSize: 11, overflowWrap: 'anywhere', minWidth: 0 }}>{row.ref}</span>
-            {row.unit && <span style={{ color: COLOR.textSecondary, fontSize: 10 }}>[{row.unit}]</span>}
-            {/* Where it stands, in the words Properties and the Matrix use
-                (ADR-193 D1). While there is something to decide the word is the
-                way there: it opens the requirements panel on this variable. */}
-            {standing && (standing.open ? (
-              <button
-                type="button"
-                data-open-in-requirements={row.ref}
-                title={`Open the requirements panel on ${row.ref}`}
-                onClick={e => { e.stopPropagation(); callbacks.onOpenVariableInRequirements?.(row.ref) }}
-                style={{
-                  marginLeft: 'auto', padding: '0 4px', background: 'transparent',
-                  border: `1px solid ${standing.tone}`, borderRadius: 3,
-                  color: standing.tone, fontSize: 10, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap',
-                }}
-              >
-                {standing.mark} {standing.word} ▸
-              </button>
-            ) : (
-              <span style={{ marginLeft: 'auto', color: standing.tone, fontSize: 10, whiteSpace: 'nowrap' }}>
-                {standing.mark} {standing.word}
-              </span>
-            ))}
+                it gets the constraint hue rather than an entity's. */}
+            <span style={{ color: COLOR.snapTone, flexShrink: 0, height: ROW_LINE, display: 'flex', alignItems: 'center' }}>
+              <RowMark mark={VARIABLE_MARK} />
+            </span>
+            {/* What the number is, in the document's own words, then the ref the
+                other panels call it by (#495). */}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div data-variable-name style={{
+                fontSize: 12, lineHeight: ROW_LINE, overflow: 'hidden',
+                fontFamily: row.description ? 'inherit' : 'monospace',
+                ...(size.oneLine ? { whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }),
+              }}>
+                {row.description ?? row.ref}
+              </div>
+              <div style={{ display: 'flex', flexWrap: size.oneLine ? 'nowrap' : 'wrap', alignItems: 'center', gap: '2px 4px', color: COLOR.textSecondary, fontSize: 10, lineHeight: '15px' }}>
+                <span data-variable-ref style={{
+                  minWidth: 0, fontFamily: row.description ? 'monospace' : 'inherit',
+                  ...(size.oneLine ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : { overflowWrap: 'anywhere' }),
+                }}>
+                  {row.description ? row.ref : 'no description'}
+                </span>
+                {/* Where it stands, in the words Properties and the Matrix use
+                    (ADR-193 D1). While there is something to decide the word is the
+                    way there: it opens the requirements panel on this variable. */}
+                {standing && (standing.open ? (
+                  <button
+                    type="button"
+                    data-open-in-requirements={row.ref}
+                    title={`Open the requirements panel on ${row.ref}`}
+                    onClick={e => { e.stopPropagation(); callbacks.onOpenVariableInRequirements?.(row.ref) }}
+                    style={{
+                      marginLeft: 'auto', flexShrink: 0, minHeight: size.minHeight, padding: size.oneLine ? '0 3px' : '0 10px',
+                      background: 'transparent', border: `1px solid ${standing.tone}`, borderRadius: 3,
+                      color: standing.tone, fontSize: 10, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {standing.word} ▸
+                  </button>
+                ) : (
+                  <span style={{ marginLeft: 'auto', flexShrink: 0, color: standing.tone, whiteSpace: 'nowrap' }}>{standing.word}</span>
+                ))}
+              </div>
+            </div>
           </div>
         )
       })}
@@ -496,6 +512,7 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
 // windows: clicking one goes through `onSelectGraspRelation` → `selectOnly`.
 function RelationSection({ summary, selectedRelations, callbacks }) {
   if (summary.kind === RELATION_SECTION_KIND.HIDDEN) return null
+  const size = rowMetrics(hasFinePointer())
   return (
     <div data-testid="outliner-relations" style={{ borderTop: '1px solid #111', marginTop: 6 }}>
       <div style={{ padding: '6px 10px 2px', color: COLOR.textSecondary, fontSize: 10 }}>{summary.headline}</div>
@@ -513,8 +530,8 @@ function RelationSection({ summary, selectedRelations, callbacks }) {
             onClick={() => callbacks.onSelectGraspRelation?.(row.ref)}
             title={words.detail ?? row.text}
             style={{
-              display: 'flex', alignItems: 'baseline', gap: 6,
-              padding: '3px 10px',
+              display: 'flex', alignItems: 'center', gap: 6,
+              minHeight: size.minHeight, padding: '3px 10px', boxSizing: 'border-box',
               // One accent for selection whatever the kind (ADR-100); a broken
               // row says so with the caution hue on its glyph and text.
               background: active ? rgba(COLOR.accent, 0.18) : 'transparent',
@@ -522,8 +539,8 @@ function RelationSection({ summary, selectedRelations, callbacks }) {
               cursor: 'pointer',
             }}
           >
-            <span style={{ color: words.broken ? COLOR.cautionTone : COLOR.infoTone, fontSize: 11 }} aria-hidden>
-              {words.broken ? '⚠' : '✋'}
+            <span data-relation-mark={words.broken ? 'broken' : 'grasp'} style={{ color: words.broken ? COLOR.cautionTone : COLOR.infoTone, flexShrink: 0 }}>
+              <RowMark mark={words.broken ? BROKEN_MARK : GRASP_MARK} />
             </span>
             <span style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.text}</span>
           </div>
@@ -608,7 +625,8 @@ export function Outliner() {
   const isMobile = useIsNarrowViewport()
   const toolbar  = useToolbarPresence()
 
-  const pulseAdd = tourVisible(tour, { contextActive, demoActive, galleryOpen, narrow: isMobile })
+  const add = navigatorAdd(side, semantic)
+  const pulseAdd = side === NAVIGATOR_SIDE.GEOMETRY && tourVisible(tour, { contextActive, demoActive, galleryOpen, narrow: isMobile })
     && tourAnchor(tour, tourFacts) === 'outliner-add'
   const [draggingId, setDraggingId] = useState(null)
 
@@ -709,8 +727,8 @@ export function Outliner() {
           )}
       </div>
 
-      {/* Footer — Add button */}
-      <div style={{
+      {/* Footer — adds what THIS side lists; none while there is no file to add to. */}
+      {add && <div style={{
         padding: '5px 6px',
         borderTop: '1px solid #111',
         display: 'flex',
@@ -718,20 +736,20 @@ export function Outliner() {
         flexShrink: 0,
       }}>
         <button
-          onClick={() => callbacks.outlinerOnAdd?.()}
+          onClick={() => callbacks[add.callback]?.()}
           onMouseEnter={e => e.currentTarget.style.background = '#4a4a4a'}
           onMouseLeave={e => e.currentTarget.style.background = '#3c3c3c'}
           style={{
-            flex: 1, padding: '4px 6px',
+            flex: 1, padding: '4px 6px', minHeight: rowMetrics(hasFinePointer()).minHeight,
             background: '#3c3c3c', border: '1px solid #555',
             borderRadius: 3, color: '#e8e8e8', fontSize: 11,
             cursor: 'pointer', fontFamily: 'sans-serif',
             ...activeGlow(pulseAdd, reduced),
           }}
         >
-          + Add  [Shift+A]
+          {add.label}
         </button>
-      </div>
+      </div>}
       {!isMobile && <WidthHandle width={dockWidth} onWidth={actions.outlinerSetWidth} />}
     </div>
   )

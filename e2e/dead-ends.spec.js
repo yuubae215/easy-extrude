@@ -44,7 +44,7 @@ test('a variable reads the same in the Document tab, Properties and the Matrix',
   // The Document tab says where each variable stands, and how many are open.
   const row = page.locator('[data-variable-row="v_camera_standoff"]')
   await expect(row).toHaveAttribute('data-variable-standing', 'awaiting-approval')
-  await expect(row).toContainText('◐ awaiting approval')
+  await expect(row).toContainText('awaiting approval')
   const open = await page.locator('[data-variables-open]').getAttribute('data-variables-open')
   expect(Number(open)).toBeGreaterThan(0)
 

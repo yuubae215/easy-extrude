@@ -124,6 +124,18 @@ export const LINK_MARK = Object.freeze({
   color: '#F59E0B', title: 'Linked',
 })
 
+/** The Document tab's rows: a shared variable (a value inside its range), a grasp
+ * relation (fingers around a thing), and one of them with a side missing. */
+export const VARIABLE_MARK = Object.freeze({
+  paths: Object.freeze(['M2 4v8', 'M14 4v8', 'M2 8h5.2', 'M10.8 8H14', 'M9 6.200a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.600Z']), title: 'Shared variable',
+})
+export const GRASP_MARK = Object.freeze({
+  paths: Object.freeze(['M8 1.500v3', 'M3 13.500V6.500a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v7', 'M6 9h4v4.500H6Z']), title: 'Grasp',
+})
+export const BROKEN_MARK = Object.freeze({
+  paths: Object.freeze(['M8 2 14.5 13.500h-13Z', 'M8 6.500v3.2', 'M8 11.700v.1']), title: 'Something it names is gone',
+})
+
 /**
  * The row's sizes by input. A finger needs 44px, so on touch the row is that tall
  * and the eye and the triangle are 44px squares at its two ends; with a mouse the tree stays dense.

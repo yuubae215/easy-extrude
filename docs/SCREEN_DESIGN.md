@@ -91,6 +91,13 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
     (ADR-107) but has no body. Mixing it into the geometry tree would change that
     tree's meaning from "the structure of what exists" to "a list of what can be
     selected" — two meanings on one widget (§1.1).
+  - **A variable row says what the number is** (Issue #495): its description first, then the ref the other
+    panels use and where it stands. With a mouse each is one line and the tooltip has both whole, with the
+    unit; on touch the description wraps and everything pressed is 44px. No description → the ref comes first.
+  - **The button at the bottom adds what the side lists** (`navigatorAdd`): a box in `Scene Collection`,
+    a variable in `Document` — it opens the document intake on the new variable's first field. With no
+    requirements file there is nothing to add to, so there is no button; `Start from a template` is the way.
+    `Shift+A` adds a 3D thing on either side.
   - Semantic rows are **windows**, not entrances: clicking one goes through the
     same `onSelectVariable` window the floor's matrix header uses, so the five
     selection verbs stay five (ADR-099 D1).
@@ -211,7 +218,8 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - **A variable reads the same everywhere (ADR-193 / #483):** the Document tab,
   Properties and the Matrix say where a shared variable stands in one set of
   words (`✕ in conflict` / `◐ awaiting approval` / `✓ resolved` / `· no
-  conflict` — `src/view/VariableStanding.js`). The Document tab's headline
+  conflict` — `src/view/VariableStanding.js`). The Document tab says
+  the word without its mark. Its headline
   counts what is left to decide with the Matrix badge's own count ("1 variable
   to decide"); the requirements panel's top line counts resolution steps and
   adds the same variable count in the same words. The open

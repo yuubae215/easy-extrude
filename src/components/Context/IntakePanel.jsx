@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
+import { DOC_INTAKE_FOCUS } from '../../view/DocIntake.js'
 import { extractFacts } from '../../context/NlIntake.js'
 import {
   buildSeedIndex,
@@ -1025,6 +1026,25 @@ export function IntakePanel() {
   const variables    = ctx.variables    ?? []
   const requirements = ctx.requirements ?? []
 
+  // Asked to land on a new variable (#495). Each press writes a new `docIntake`,
+  // so pressing again while the form is open lands again. A variable being edited
+  // keeps its form: the landing then is that form, and nothing typed is dropped.
+  const docIntake   = useUIStore(s => s.docIntake)
+  const variablesEl = useRef(null)
+  const [landing, setLanding] = useState(null)
+  useEffect(() => {
+    if (docIntake?.focus !== DOC_INTAKE_FOCUS.NEW_VARIABLE) return
+    setOpenActor(false)
+    setOpenVar(true)
+    setLanding(docIntake)
+  }, [docIntake])
+  useEffect(() => {   // after the section above has opened
+    if (!landing) return
+    const field = variablesEl.current?.querySelector('input')
+    field?.scrollIntoView({ block: 'center' })
+    field?.focus({ preventScroll: true })
+  }, [landing])
+
   // ADR-058 — when the project was forked from an example, index the read-only
   // seed so the forms can offer / anchor its filled values.
   const seedIndex = useMemo(() => buildSeedIndex(ctx.authorSeed), [ctx.authorSeed])
@@ -1110,6 +1130,7 @@ export function IntakePanel() {
         )}
       </Section>
 
+      <div ref={variablesEl}>
       <Section
         title="Variables"
         count={variables.length}
@@ -1137,6 +1158,7 @@ export function IntakePanel() {
           </div>
         )}
       </Section>
+      </div>
 
       <Section
         title="Requirements"

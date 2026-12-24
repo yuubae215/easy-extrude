@@ -220,7 +220,7 @@ const SEMANTIC_SIDE_DECLARATION = Object.freeze({
   [SEMANTIC_SIDE_KIND.NO_VARIABLES]: Object.freeze({
     headline: 'This document declares no shared variables',
     detail:   'The file exists, but nothing in it is a shared number yet.',
-    exit:     'Add one in the document intake',
+    exit:     'Or answer guided questions',
     exitCallback: 'onWizardStart',
   }),
   [SEMANTIC_SIDE_KIND.VARIABLES]: Object.freeze({
@@ -296,6 +296,20 @@ export function semanticSideDeclaration(summary) {
     )
   }
   return decl
+}
+
+/**
+ * パネルの下のボタンが足すもの — **その側が並べているもの**を足す (#495)。
+ * 文書が無いあいだ意味側に足せるものは無いので null (道は `exit` のテンプレート)。
+ *
+ * @param {string} side `NAVIGATOR_SIDE` の値
+ * @param {{kind: string}} semantic `semanticSideSummary()` の返り値
+ * @returns {{label: string, callback: string}|null}
+ */
+export function navigatorAdd(side, semantic) {
+  if (navigatorSideOrThrow(side) === NAVIGATOR_SIDE.GEOMETRY) return { label: '+ Add  [Shift+A]', callback: 'outlinerOnAdd' }
+  if (semantic.kind === SEMANTIC_SIDE_KIND.NO_DOCUMENT) return null
+  return { label: '+ Add a variable', callback: 'onAddVariable' }
 }
 
 // ── 意味側の第 2 節: 把持の関係 (ADR-164 D2) ─────────────────────────────────
