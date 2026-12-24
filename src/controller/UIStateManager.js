@@ -430,23 +430,7 @@ export class UIStateManager {
       ctrl._uiView.setMobileToolbar([
         {
           icon: ICONS.add, label: 'Add',
-          onClick: () => {
-            const canAddFrame = ctrl._objSelected && !(ctrl._activeObj instanceof MeasureLine) && !(ctrl._activeObj instanceof ImportedMesh)
-            ctrl._uiView.showAddMenu(
-              window.innerWidth / 2, window.innerHeight / 2, {
-                onBox:        () => ctrl._addObject('box'),
-                onSketch:     () => ctrl._addObject('sketch'),
-                onMeasure:    () => ctrl._addObject('measure'),
-                onImportStep: () => ctrl._triggerStepImport(),
-                onFrame:      canAddFrame ? () => ctrl._addObject('frame') : undefined,
-                onRobot:      (modelId) => ctrl._addRobot(modelId),
-                onCamera:     () => ctrl._addObject('camera'),
-                onPlace:      (type) => ctrl._placeToolCtrl.setTool(type),
-                // Parametric assets (ADR-106 D3): shaping a jig / conveyor / cell floor
-                // is modelling, so its entrance is the same one every other object uses.
-                onAsset:      (assetId) => ctrl._ctxCtrl.openAssetViewer(assetId),
-              })
-          },
+          onClick: () => ctrl._openAddMenu(window.innerWidth / 2, window.innerHeight / 2),
         },
         { icon: ICONS.grab,      label: 'Grab',   onClick: () => ctrl._grabHandler.start(),                                        disabled: !gGrab.enabled,   reason: gGrab.reason },
         { icon: ICONS.edit,      label: 'Edit',   onClick: () => ctrl.setMode('edit'),                                             disabled: !gEdit.enabled,   reason: gEdit.reason },

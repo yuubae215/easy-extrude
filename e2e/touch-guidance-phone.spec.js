@@ -82,3 +82,30 @@ test('the quest tour says in plain words why it is not here, and what is', async
   await page.getByText('Quest tour (5 quests)').first().tap({ force: true })
   await expect(page.getByText(/needs a mouse and a keyboard/).first()).toBeVisible()
 })
+
+/** Opens the panel's menu, adds the first robot arm, and reads the scene for it. */
+async function addRobotFromPanel(page) {
+  await page.getByRole('button', { name: '+ Add', exact: true }).tap()
+  const arm = page.locator('[data-robot-model]').first()
+  await arm.scrollIntoViewIfNeeded()
+  await arm.tap()
+  await expect.poll(() => page.evaluate(() => window.__easyExtrude.visibilityState().some(o => /robot_base/.test(o.name)))).toBe(true)
+}
+
+test('on a phone the panel + Add reaches a robot', async ({ page }) => {
+  await boot(page)
+  await gestures(page).tap()
+  await page.getByRole('button', { name: 'Toggle outliner' }).tap()
+  await addRobotFromPanel(page)
+})
+
+test.describe('a tablet: touch, wide layout, no toolbar while idle', () => {
+  test.use({ viewport: { width: 1024, height: 768 } })
+
+  test('the panel + Add reaches a robot, as the "no robot" sentence says', async ({ page }) => {
+    await boot(page)
+    await gestures(page).tap()
+    await expect(toolbar(page)).toHaveCount(0)
+    await addRobotFromPanel(page)
+  })
+})

@@ -475,7 +475,7 @@ Lift finger (pointerup, wasDragging=true) → _confirmFaceExtrude()
 | grab.active | ✕ Cancel | `click` | `_cancelGrab()` |
 | faceExtrude.active | ✓ Confirm | `click` | `_confirmFaceExtrude()` |
 | faceExtrude.active | ✕ Cancel | `click` | `_cancelFaceExtrude()` |
-| Object Mode | + Add | `click` | Show add menu |
+| Object Mode | + Add | `click` | Show add menu (`_openAddMenu`; on touch the left panel's `+ Add` opens the same menu) |
 | Object Mode | Edit | `click` | `setMode('edit')` |
 | Object Mode | Delete | `click` | `_deleteObject(activeId)` |
 | Object Mode (Frame) | Rotate | `click` | `_startRotate()` |

@@ -97,7 +97,8 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   - **The button at the bottom adds what the side lists** (`navigatorAdd`): a box in `Scene Collection`,
     a variable in `Document` — it opens the document intake on the new variable's first field. With no
     requirements file there is nothing to add to, so there is no button; `Start from a template` is the way.
-    `Shift+A` adds a 3D thing on either side.
+    `Shift+A` adds a 3D thing on either side. On touch, which has no Shift+A, the button opens that
+    menu (Box, Robot, Camera …) instead of making a box at once (Issue #490).
   - Semantic rows are **windows**, not entrances: clicking one goes through the
     same `onSelectVariable` window the floor's matrix header uses, so the five
     selection verbs stay five (ADR-099 D1).
