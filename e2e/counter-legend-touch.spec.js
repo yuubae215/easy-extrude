@@ -27,7 +27,7 @@ test('tapping the counters shows what each glyph means, and ⓘ opens the explan
   await boot(page)
 
   // ◌ — nothing checked yet. The tap opens the template gallery, which says what ◌ means.
-  await page.getByRole('button', { name: 'Not checked yet — choose a requirements template' }).tap()
+  await page.getByRole('button', { name: 'Not checked yet — new project from a requirements template' }).tap()
   const unexamined = page.locator('[data-unexamined-legend]')
   await expect(unexamined).toContainText('◌')
   await expect(unexamined).toContainText('Not checked yet')

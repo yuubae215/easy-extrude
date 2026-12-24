@@ -131,3 +131,12 @@ undo スタック（削除された実体の可視/不可視保持と同じ節�
 (= `this._undo.length > 0`) を読むだけの derived judgement**として消費する。新しい
 mode/lifecycle も新しい基数 (0/1/N) も導入しないため、遷移設計（核 §1.4 の閾値 = 3 状態
 以上）は発動しない。
+
+## 追記 (2026-12-24, #499) — 同じ門をすべてのテンプレート入口に
+
+D1 は `selectTemplate` にだけ門を置いた。同じ一覧の「fork & edit」(`forkExample`) と、起動ホームの
+レイアウトのカード (`_selectLayoutTemplate`) は同じようにシーンと undo 履歴を消すのに門が無く、置いた箱が
+確認なしに消えた。決定 (失うものが在るときだけ問う) は変えず、問いを `confirmReplaceScene`
+(`src/controller/ReplaceSceneGate.js`) の 1 箇所にして、すべての入口がそれを通る。D3 の注記は一覧の
+最下部から見出しへ移した (選ぶ前に読める場所)。問い所 = `src/controller/ReplaceSceneGate.test.js` と
+`e2e/replace-scene.spec.js`。

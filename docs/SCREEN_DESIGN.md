@@ -1008,8 +1008,9 @@ counts + the `⌗` doc-signature prefix, derived client-side from the ADR-056 ca
 shows no preview (PHILOSOPHY #11). Clicking a card fires
 `onSelectTemplate(id)` → `selectTemplate(id)`, which loads the chosen doc through the single
 authoritative path (`adoptDoc` for blank, `loadContext` for examples) and opens the negotiate overlay
-[M]. The footer states the scene-replacement consequence explicitly (ADR-051 §7) so **no second
-confirm dialog** is shown. ✕ / backdrop click closes (`onCloseTemplateGallery`).
+[M]. The header, above the cards, says that picking one replaces the current scene (#499). When an
+undoable edit is at stake, loading and forking both ask first (ADR-134, `confirmReplaceScene`) — the
+Home screen's cards [S-19] ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
 
 Each example card carries a secondary **✎ Use as a starting point (fork & edit)** action
 (ADR-058 Phase 1) → `onForkTemplate(id)` → `forkExample(id)`: it clones the example as the working
@@ -1212,7 +1213,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 | 状態 (`context.checksSummary.kind`) | 表示 | 次の一手 |
 |---|---|---|
-| `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | ボタン `Choose a requirements template` (テンプレートの一覧を開く) |
+| `unexamined` | `◌ Not checked yet` — 「エラーではない」と本文で言う (#479) | ボタン `New project from a requirements template` (テンプレートの一覧を開く。選ぶとシーンが置き換わるので、名前が「新しく始める」と言う — #499) |
 | `none-declared` | `◌ No checks yet` — 本文で、ワークを選んで Properties → Checks から「見えるか・届くか・掴めるか」を足せると言い、残りはファイルに書くと言う (ADR-197 D7) | ボタン `Save the requirements file` (ファイルを保存する) |
 | `all-pass` | `✓ All pass · n checks` | **無し** (出口を持たない唯一の種) |
 | `failing` | `! Not clear · n failed · n blocked · n/n pass` | ボタン `Open the requirements panel` (場を開く) |

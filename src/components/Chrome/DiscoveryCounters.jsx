@@ -88,7 +88,7 @@ export function DiscoveryCounters({ compact = false }) {
     <button
       onClick={() => onClick?.()}
       title={`${decl.headline} — ${decl.detail}${unexamined ? '' : `\n\n${LEGEND}`}${decl.exit ? `\n\n→ ${decl.exit}` : ''}`}
-      aria-label={unexamined ? `${decl.headline} — choose a requirements template` : 'Requirement counts — open the requirements panel'}
+      aria-label={unexamined ? `${decl.headline} — new project from a requirements template` : 'Requirement counts — open the requirements panel'}
       {...handlers}
       style={{
         display:       'flex',

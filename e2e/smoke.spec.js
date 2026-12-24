@@ -1332,7 +1332,7 @@ test('場に入らずに「未検証」と分かる — 0 件ではなく未検�
   // 0 は宣言され、出口が名指しされている (原則 #11 / #15)。
   // 同じ出口は N パネルの常設 Checks スロットにも在る (ADR-110) が、パネルが
   // 閉じているあいだは hidden なので、可視のものへ絞る。
-  await expect(page.getByText('Choose a requirements template').locator('visible=true').first()).toBeVisible()
+  await expect(page.getByText('New project from a requirements template').locator('visible=true').first()).toBeVisible()
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })
@@ -1690,18 +1690,18 @@ test('画面を占める面は同時に 1 枚 — 起動ホームと New Project
   await expect(homeHeading).toHaveCount(0)
 
   await page.getByRole('button', { name: /^Not checked yet/ }).click()
-  await expect(page.getByText('New Project')).toBeVisible()
+  await expect(page.getByText('New Project', { exact: true })).toBeVisible()
   // **背後に居ない**こと — 2 枚同時が表現不能になったことの目に見える帰結。
   await expect(homeHeading).toHaveCount(0)
 
   // 逆向き: New Project が立っている状態から起動ホームを主張すると、
   // 積み重ならずに**入れ替わる** (stage は 1 欄なので)。
   await page.locator('button[title="Close"]').click()
-  await expect(page.getByText('New Project')).toHaveCount(0)
+  await expect(page.getByText('New Project', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: /^Start/ }).click()
   await page.getByRole('button', { name: 'From a layout template' }).click()
   await expect(homeHeading).toBeVisible()
-  await expect(page.getByText('New Project')).toHaveCount(0)
+  await expect(page.getByText('New Project', { exact: true })).toHaveCount(0)
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })
