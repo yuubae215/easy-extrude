@@ -836,6 +836,20 @@ The Emscripten C++ lane (`robotics-wasm/`, ADR-053 §11) compiles KDL `v1.5.1` +
 
 ---
 
+## A Registered Verb Has a Caller on the Screen (#483)
+
+A verb registered with `registerCallback` in `ContextController` must be called from somewhere outside it. A handler with no caller passes every test of the handler, so the check counts the registrations, not the handlers.
+
+- **Raising a conflict** (`onConflictTable`) is answered by one gate, `Agenda.raiseGuards()`: still a conflict, not resolved, and no open item for it (0..1 — `tableConflict` throws and the validator rejects a second one). The button and the command both read it. `supersedes` is derived from the record.
+- **An act the file records by name never assumes who did it.** `useActingActor` (`src/components/Context/ActorPicker.jsx`) fills in a role only when exactly one approval right is held; otherwise the person chooses. `Close without deciding` used to record the first actor of the file.
+- **Count open items with `openAgendaCount`.** The Floor badge read `!r.settled`, a field agenda rows do not have, so it counted closed items while the header's ⚑ did not.
+
+**Bug history (2026-12, Issue #483):** `onConflictTable` was registered and tested from ADR-104 on, and the empty Floor tab told people to raise a conflict, but no component called it.
+
+**Asked at:** `src/ContextCallbackCallers.test.js`, `src/OwnershipProposalCensus.test.js`, `e2e/raise-conflict.spec.js`, `e2e/raise-conflict-phone.spec.js`. They cannot see a caller that exists but is hard to find.
+
+---
+
 ## ContextService Owns the Canonical Doc; Scene Is Derived (ADR-050)
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.

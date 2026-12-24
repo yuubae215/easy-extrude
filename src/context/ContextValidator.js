@@ -424,7 +424,13 @@ export function validateContext(ctx, { armOf = null } = {}) {
   }
 
   // ── R11': agenda integrity (ADR-104 D4 / U3) ────────────────────────────────
+  const openItemByConflict = new Map()
   for (const item of agenda.values()) {
+    if (item.state === AGENDA_STATE.OPEN) {
+      const other = openItemByConflict.get(item.conflict)
+      if (other) errors.push(`agenda item "${item.ref}": conflict "${item.conflict}" is already awaiting decision as "${other}" — one conflict has at most one open item`)
+      else openItemByConflict.set(item.conflict, item.ref)
+    }
     if (!item.ref?.startsWith(AGENDA_REF_PREFIX)) {
       errors.push(`agenda item "${item.ref}": ref must start with "${AGENDA_REF_PREFIX}"`)
     }

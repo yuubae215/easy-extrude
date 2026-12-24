@@ -6,6 +6,10 @@ import { CriteriaLineSection } from './CriteriaLineSection.jsx'
 import { glossary, explainTerm, TERM } from '../../view/Glossary.js'
 import { COLOR } from '../../theme/tokens.js'
 import { TermHint } from '../Chrome/TermHint.jsx'
+import { ActorPicker, useActingActor } from './ActorPicker.jsx'
+import { RAISE_ANCHOR } from './RaiseConflict.jsx'
+import { FLOOR_TAB } from '../../view/FloorTabs.js'
+import { standingWords, variableStanding } from '../../view/VariableStanding.js'
 
 // Roles, not literals (ADR-100): a settled item and a passing check are the same
 // state and must not drift apart because two panels each picked their own green.
@@ -195,7 +199,29 @@ function MarginBlock({ row, actors, callbacks }) {
   )
 }
 
-function AgendaRow({ row, guards, actors, callbacks }) {
+/**
+ * Deciding here records the agreement; it does not move the conflict's own
+ * standing (#483 — what it should move is a separate design decision). Said on
+ * the row, or "decided" here and "awaiting approval" in the Matrix read as a bug.
+ */
+function DecidedButStillOpen({ conflictRef, matrix }) {
+  const [variable, summary] = Object.entries(matrix?.variableSummary ?? {}).find(([, s]) => s.conflictRef === conflictRef) ?? []
+  if (!summary) return null
+  const standing = standingWords(variableStanding(summary))
+  if (!standing.open) return null
+  return (
+    <div data-decided-still-open={conflictRef} style={{ fontSize: '10px', color: TONE.pending, marginTop: '4px', lineHeight: 1.4 }}>
+      The decision is recorded, but it does not change the conflict itself: {variable} is still {standing.mark} {standing.word}.{' '}
+      {summary.resolvedBy
+        ? `To resolve it, approve ${summary.resolvedBy} on the Cluster tab.`
+        : 'To resolve it, change the ranges so that they overlap.'}
+    </div>
+  )
+}
+
+function AgendaRow({ row, guards, actors, keyring, matrix, callbacks }) {
+  // Closing names who closed it, so nobody is assumed (#483).
+  const [closer, setCloser] = useActingActor(actors, keyring)
   const style = STATE_STYLE[row.state] ?? STATE_STYLE[AGENDA_STATE.OPEN]
   const isProposal = row.source === AGENDA_SOURCE.PROPOSAL
   const open = row.state === AGENDA_STATE.OPEN
@@ -240,12 +266,15 @@ function AgendaRow({ row, guards, actors, callbacks }) {
           >
             {isProposal ? 'Approve' : 'Decide'}
           </button>
+          {!isProposal && <ActorPicker actors={actors} value={closer} onChange={setCloser} label="Who closes it" />}
           <button
             onClick={() => (isProposal
               ? callbacks.onProposalWithdraw?.(row.ref)
-              : callbacks.onAgendaClose?.(row.ref, actors[0]?.ref))}
-            title={isProposal ? explainTerm(TERM.WITHDRAW) : explainTerm(TERM.CLOSE_UNDECIDED)}
-            style={{ background: 'transparent', border: `1px solid ${TONE.border}`, color: TONE.muted, borderRadius: '3px', padding: '2px 8px', fontSize: '11px', cursor: 'pointer' }}
+              : callbacks.onAgendaClose?.(row.ref, closer))}
+            disabled={!isProposal && !closer}
+            title={isProposal ? explainTerm(TERM.WITHDRAW)
+              : closer ? explainTerm(TERM.CLOSE_UNDECIDED) : 'Choose who closes it — the record names them.'}
+            style={{ background: 'transparent', border: `1px solid ${TONE.border}`, color: TONE.muted, borderRadius: '3px', padding: '2px 8px', fontSize: '11px', cursor: isProposal || closer ? 'pointer' : 'not-allowed' }}
           >
             {isProposal ? 'Withdraw' : glossary(TERM.CLOSE_UNDECIDED).label}
           </button>
@@ -264,6 +293,8 @@ function AgendaRow({ row, guards, actors, callbacks }) {
       )}
 
       {open && row.line?.margin && <MarginBlock row={row} actors={actors} callbacks={callbacks} />}
+
+      {!isProposal && row.state === AGENDA_STATE.SETTLED && <DecidedButStillOpen conflictRef={row.subject} matrix={matrix} />}
 
       {/* The reason travels with the disabled control, always. */}
       {open && blocked && (
@@ -315,6 +346,21 @@ export function AgendaPanel() {
           <span style={{ fontSize: '10px' }}>
             Conflicts are recomputed, not stored — one enters the history when somebody raises it for a decision.
           </span>
+          {(ctx.conflicts?.length ?? 0) > 0 && (
+            <div style={{ marginTop: '6px' }}>
+              <button
+                data-raise-from-matrix
+                onClick={() => {
+                  callbacks.onOpenRequirementsTab?.(FLOOR_TAB.MATRIX)
+                  // Land on the button itself, not on the top of the tab (PHILOSOPHY #34).
+                  requestAnimationFrame(() => document.querySelector(`[${RAISE_ANCHOR}]`)?.scrollIntoView({ block: 'center' }))
+                }}
+                style={{ background: 'transparent', border: `1px solid ${TONE.border}`, color: TONE.text, borderRadius: '3px', padding: '2px 8px', fontSize: '11px', cursor: 'pointer' }}
+              >
+                Raise a conflict from the Matrix tab ▸
+              </button>
+            </div>
+          )}
         </div>
       ) : rows.map(row => (
         <AgendaRow
@@ -325,6 +371,8 @@ export function AgendaPanel() {
           // panel being told (PHILOSOPHY #23 — the accessor owns its freshness).
           guards={callbacks.onAgendaGuards?.(row)}
           actors={actors}
+          keyring={keyring}
+          matrix={ctx.conflictMatrix}
           callbacks={callbacks}
         />
       ))}

@@ -83,15 +83,51 @@ export const AGENDA_SOURCE = Object.freeze({
  * @param {string} by          — who put it on the floor
  * @param {{supersedes?: string}} [opts] — the settled item this one re-opens (U3)
  * @returns {object} a new context object
+ * @throws {Error} when the conflict already awaits a decision (0..1 — see `raiseGuards`)
  */
 export function tableConflict(ctx, ref, conflictRef, by, { supersedes } = {}) {
   if (!ref?.startsWith(AGENDA_REF_PREFIX)) {
     throw new Error(`[Agenda] ref must start with "${AGENDA_REF_PREFIX}", got "${ref}"`)
   }
   if (!by) throw new Error('[Agenda] tabling is a human act — it must name who did it (ADR-104 D4)')
+  const open = openItemFor(ctx, conflictRef)
+  if (open) throw new Error(`[Agenda] "${conflictRef}" is already awaiting decision as "${open.ref}" — one conflict has at most one open item`)
   const item = { ref, conflict: conflictRef, by, state: AGENDA_STATE.OPEN }
   if (supersedes) item.supersedes = supersedes
   return { ...ctx, agenda: [...(ctx.agenda ?? []), item] }
+}
+
+/** The one item under which this conflict awaits a decision, or null (0..1). */
+export function openItemFor(ctx, conflictRef) {
+  return (ctx?.agenda ?? []).find(a => a.conflict === conflictRef && a.state === AGENDA_STATE.OPEN) ?? null
+}
+
+/**
+ * **The raising gate** — may this conflict be put up for a decision, why not,
+ * and what it follows (#483). The button and the command read this one answer,
+ * so a refusal always has its reason (PHILOSOPHY #11), and the lineage
+ * (`supersedes`, U3) is derived from the record, never supplied by a caller.
+ *
+ * @param {object} ctx
+ * @param {string} conflictRef
+ * @param {{ inConflict: boolean, settled: boolean }} standing — read by the
+ *   caller through `isSettled`, the one completion predicate
+ * @returns {{ok: boolean, reasons: string[], openItem: object|null,
+ *            supersedes: string|null, settled: boolean}}
+ */
+export function raiseGuards(ctx, conflictRef, { inConflict, settled }) {
+  const reasons = []
+  const openItem = openItemFor(ctx, conflictRef)
+  if (!inConflict) reasons.push(`"${conflictRef}" is no longer a conflict in the file — there is nothing to raise.`)
+  if (settled) reasons.push('This conflict is already resolved.')
+  if (openItem) reasons.push('This conflict is already awaiting decision.')
+  const closed = (ctx?.agenda ?? []).filter(a => a.conflict === conflictRef && a.state !== AGENDA_STATE.OPEN)
+  return { ok: reasons.length === 0, reasons, openItem, supersedes: closed.at(-1)?.ref ?? null, settled }
+}
+
+/** How many rows of the projected agenda still await a decision — the header's ⚑ and the Floor tab's badge. */
+export function openAgendaCount(rows) {
+  return (rows ?? []).filter(r => r.state === AGENDA_STATE.OPEN).length
 }
 
 /** Remove a tabled item — the **undo** of tabling, not a domain transition. */
@@ -299,7 +335,7 @@ export function projectAgenda(ctx, validatorResult = {}) {
 export function agendaCounters(ctx, validatorResult = {}, counts = {}) {
   return {
     conflicts: (validatorResult.conflicts ?? []).length,
-    agenda:    projectAgenda(ctx, validatorResult).filter(i => i.state === AGENDA_STATE.OPEN).length,
+    agenda:    openAgendaCount(projectAgenda(ctx, validatorResult)),
     unowned:   counts.undeclaredOwners ?? 0,
   }
 }

@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
+import { validateContext } from '../context/ContextValidator.js'
 import { ContextService } from '../service/ContextService.js'
 import { createProposeChangeCommand } from './ProposeChangeCommand.js'
 import { createApproveProposalCommand } from './ApproveProposalCommand.js'
@@ -281,14 +282,38 @@ test('再燃は supersedes を持つ新しい議題 — 証憑は追記のみの
     `再燃の形が validator に拒否された: ${JSON.stringify(svc.getValidatorResult().errors)}`)
 })
 
-test('まだ開いている議題を supersede しようとすると拒否される (U3)', async () => {
+test('1 つの衝突の決定待ちは 0..1 — 開いている間は載せられず、手書きの文書でも拒否される (U3 / #483)', async () => {
   const svc = await loaded()
   const conflictRef = svc.getValidatorResult().conflicts[0].ref
+  assert.equal(svc.raiseGuards(conflictRef).ok, true)
   await createTableConflictCommand(svc, 'ag_1', conflictRef, 'vision_engineer', {}, VC).execute()
-  await createTableConflictCommand(svc, 'ag_2', conflictRef, 'robot_engineer', { supersedes: 'ag_1' }, VC).execute()
 
-  assert.ok(svc.getValidatorResult().errors.some(e => /still open/.test(e)),
-    '同じ問いが場に 2 つ在る状態が通ってしまう')
+  const guards = svc.raiseGuards(conflictRef)
+  assert.equal(guards.ok, false)
+  assert.equal(guards.openItem.ref, 'ag_1')
+  assert.ok(guards.reasons.length > 0, '拒否には理由が付く (原則 #11)')
+  assert.throws(() => createTableConflictCommand(svc, 'ag_2', conflictRef, 'robot_engineer', {}, VC).execute(), /already awaiting decision/)
+  assert.equal(svc.getDoc().agenda.length, 1)
+
+  const handWritten = { ...svc.getDoc(), agenda: [...svc.getDoc().agenda,
+    { ref: 'ag_2', conflict: conflictRef, by: 'robot_engineer', state: 'open', supersedes: 'ag_1' }] }
+  const { errors } = validateContext(handWritten)
+  assert.ok(errors.some(e => /at most one open item/.test(e)), '同じ問いが場に 2 つ在る状態が通ってしまう')
+  assert.ok(errors.some(e => /still open/.test(e)))
+})
+
+test('載せる → undo → 載せ直す → 閉じる → もう一度: supersedes は記録から導かれる (#483)', async () => {
+  const svc = await loaded()
+  const conflictRef = svc.getValidatorResult().conflicts[0].ref
+  const first = createTableConflictCommand(svc, 'ag_1', conflictRef, 'vision_engineer', {}, VC)
+  await first.execute()
+  await first.undo()
+  assert.equal(svc.raiseGuards(conflictRef).ok, true)
+  assert.equal(svc.raiseGuards(conflictRef).supersedes, null, '取り消した議題は引き継がない')
+  await first.execute()
+  await createCloseUndecidedCommand(svc, 'ag_1', { by: 'vision_engineer' }, VC).execute()
+  assert.equal(svc.raiseGuards(conflictRef).supersedes, 'ag_1')
+  assert.equal(svc.raiseGuards('conflict_v_nowhere').ok, false, '衝突でないものは載せられない')
 })
 
 // ── ADR-165 §PR2: rejection, and a line approval through the service ─────────

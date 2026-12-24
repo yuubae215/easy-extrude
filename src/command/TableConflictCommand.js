@@ -23,7 +23,7 @@
  */
 export function createTableConflictCommand(ctxService, ref, conflictRef, by, opts, viewContext) {
   return {
-    label: `Table ${conflictRef}`,
+    label: `Raise ${conflictRef}`,
     execute() { return ctxService.tableConflict(ref, conflictRef, by, opts, viewContext) },
     undo()    { return ctxService.untableConflict(ref, viewContext) },
   }

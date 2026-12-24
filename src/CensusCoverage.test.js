@@ -181,6 +181,9 @@ const CENSUS_REGISTRY = [
     why: '投影軸を書く形。所有者 (SceneView) の外の個数を src/** 全体で数える' },
 
   // ── 所有権・提案・証憑 (ADR-104) ──
+  // #483 (2026-12-24)。画面から呼ばれない操作は「処理はあるのに入口が無い」— onConflictTable がそうだった。
+  { file: 'src/ContextCallbackCallers.test.js', table: 'NO_CALLER', kind: KIND.DECLARED_EXCEPTION,
+    why: '母集団は ContextController の registerCallback の全登録。呼び手が付いた行も、登録が消えた行も残ると落ちる' },
   { file: 'src/OwnershipProposalCensus.test.js', table: 'FORBIDDEN_STORAGE_SHAPES', kind: KIND.SHAPE_CENSUS,
     why: '保存が禁じられた導出値 (stale / 衝突) の形。src/** 全体での出現数が 0 であることを数える。'
        + 'ADR-100 の RETIRED_SELECTION_COLORS と同形だが、退役ではなく「最初から作らないと決めた形」を数える '
