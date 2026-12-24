@@ -60,6 +60,7 @@ import { lightTint } from '../../view/MapVisualMath.js'
 import { radialSprite } from '../../view/DecalTextures.js'
 import { prefersReducedMotion } from '../../theme/motion.js'
 import { COLOR } from '../../theme/tokens.js'
+import { inputWords } from '../../view/InputWords.js'
 
 /**
  * The place types this tool can draw, in the order they are offered. The single
@@ -246,7 +247,7 @@ export class PlaceToolController {
         ctrl._uiView.setStatusRich([
           { text: typeLabel, bold: true, color: '#80cbc4' },
           { text: 'drag to draw rectangle', color: COLOR.textSecondary },
-          { text: '  ESC cancel', color: '#444' },
+          { text: inputWords('PLACE_CANCEL'), color: COLOR.textSecondary },
         ])
         return true
       }
@@ -503,7 +504,7 @@ export class PlaceToolController {
 
     if (created) {
       ctrl._uiView.setStatus(
-        `${placeType} placed. Draw another, or ESC to finish.`)
+        `${placeType} placed. ${inputWords('PLACE_AGAIN')}`)
     }
   }
 
@@ -783,15 +784,15 @@ export class PlaceToolController {
     if (geometry === 'point') {
       this._ctrl._uiView.setStatusRich([
         { text: typeLabel, bold: true, color: '#80cbc4' },
-        { text: mobile ? 'Tap to place' : 'Click to place', color: COLOR.textSecondary },
-        { text: '  ESC cancel', color: '#444' },
+        { text: inputWords('PLACE_POINT'), color: COLOR.textSecondary },
+        { text: inputWords('PLACE_CANCEL'), color: COLOR.textSecondary },
       ])
     } else if (geometry === 'line') {
       if (mobile) {
         this._ctrl._uiView.setStatusRich([
           { text: typeLabel, bold: true, color: '#80cbc4' },
           { text: 'Drag to draw a straight line', color: COLOR.textSecondary },
-          { text: '  ESC cancel', color: '#444' },
+          { text: inputWords('PLACE_CANCEL'), color: COLOR.textSecondary },
         ])
       } else {
         this._ctrl._uiView.setStatusRich([
@@ -799,14 +800,14 @@ export class PlaceToolController {
           { text: `${n} pts`, color: '#aaa' },
           { text: 'click to add vertex', color: COLOR.textSecondary },
           { text: n >= 2 ? '  Enter / RMB = done' : '', color: '#aaa' },
-          { text: '  ESC cancel', color: '#444' },
+          { text: inputWords('PLACE_CANCEL'), color: COLOR.textSecondary },
         ])
       }
     } else {
       this._ctrl._uiView.setStatusRich([
         { text: typeLabel, bold: true, color: '#80cbc4' },
         { text: 'Drag to draw rectangle', color: COLOR.textSecondary },
-        { text: '  ESC cancel', color: '#444' },
+        { text: inputWords('PLACE_CANCEL'), color: COLOR.textSecondary },
       ])
     }
   }

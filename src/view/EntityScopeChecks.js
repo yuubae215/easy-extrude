@@ -15,6 +15,7 @@
  */
 
 import { isRobotRole, ROBOT_CARDINALITY } from '../domain/robotFrames.js'
+import { inputWords } from './InputWords.js'
 
 /**
  * **The three shapes this row can take** (ADR-130 D3).
@@ -66,10 +67,10 @@ export const GRASP_BLOCKED_KIND = Object.freeze({
  * 「無言で押せないボタン」であり、原則 #11 が名指しする最悪の形になる。
  */
 const GRASP_BLOCKED_REASON = Object.freeze({
-  [GRASP_BLOCKED_KIND.NO_SELECTION]:
+  [GRASP_BLOCKED_KIND.NO_SELECTION]: () =>
     'Select a robot (its base or TCP frame) to search grasps for it.',
-  [GRASP_BLOCKED_KIND.NO_ROBOT]:
-    'No robot in the scene — add one (Shift+A → Robot) before searching for a grasp.',
+  [GRASP_BLOCKED_KIND.NO_ROBOT]: () =>
+    `No robot in the scene — add one (${inputWords('ADD_ROBOT')}) before searching for a grasp.`,
 })
 
 /** 宣言された 0 の種 (検査が母集団として引く)。 */
@@ -90,7 +91,7 @@ export function graspBlockedReason(kind) {
       '— 理由を持たない gate は無言の no-op になる (原則 #11 / ADR-110 D4)。',
     )
   }
-  return reason
+  return reason()
 }
 
 /**

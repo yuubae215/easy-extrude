@@ -97,7 +97,8 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   - **The button at the bottom adds what the side lists** (`navigatorAdd`): a box in `Scene Collection`,
     a variable in `Document` — it opens the document intake on the new variable's first field. With no
     requirements file there is nothing to add to, so there is no button; `Start from a template` is the way.
-    `Shift+A` adds a 3D thing on either side.
+    `Shift+A` adds a 3D thing on either side. On touch, which has no Shift+A, the button opens that
+    menu (Box, Robot, Camera …) instead of making a box at once (Issue #490).
   - Semantic rows are **windows**, not entrances: clicking one goes through the
     same `onSelectVariable` window the floor's matrix header uses, so the five
     selection verbs stay five (ADR-099 D1).
@@ -279,6 +280,18 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 ```
 G = Grab   M = Measure   Shift+A = Add   Ctrl+Z = Undo
 ```
+The keys are for a mouse-and-keyboard device. On touch the bar names gestures
+instead (Issue #490), and on the narrow layout it also carries the status text,
+because the narrow header has no room for it:
+
+| Touch, now | Bar |
+|---|---|
+| Nothing selected | `Tap` Select · `Drag` Orbit · `2 fingers` Zoom / pan |
+| Something selected | (narrow: its name) · `Hold it` Menu · `Drag` Orbit |
+| Edit Mode | (narrow: `Edit · Face · Drag a face to pull it out`) · `Object` Done editing |
+| An operation runs | its status only — e.g. `Rotate · 0.0° · Drag, then Confirm` |
+
+The first-run gesture overlay (touch, once) waits until the Home screen is closed.
 
 #### [F] Mobile Toolbar
 | Slot | Button | State |
@@ -1364,6 +1377,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
   **語の側**に置く (`src/view/Glossary.js` の `TERM_ICON`) — 配置の縮図・クリップボード・本・旗・手順・人 /
   天秤・範囲のつまみ・点線の範囲 / JSON・サーバ・要求ファイル。同じ物はどの画面でも同じ図になり、1 つの
   図は 1 つの語だけを表す。1 つのメニューの中で同じ図を 2 行に使わず、引金の図も借りない。
+- **キー名やカーソルで操作を言う文は、タッチの言い方と対で持つ** (Issue #490)。正本は `src/view/InputWords.js`、問い所は `src/InputWordsCensus.test.js`。
 - **説明を hover だけに置かない。** title だけの説明はタッチで読めないので、語の隣にタップで開く ⓘ (`TermHint`) を置く。
 - ロボット分野の語 (TCP・reach envelope・parallel jaw・frustum …) は対象ユーザーの語なので**残し**、ⓘ で補う。
 - README の「What it's for」も同じ言葉で書く (census が数える)。

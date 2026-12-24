@@ -15,6 +15,7 @@ import { collectSnapTargets } from '../../model/CuboidModel.js'
 import { S_MEASURE_PLACING } from '../../core/editorStates.js'
 import { pickBestSnapTarget } from '../snap/SnapSystem.js'
 import { COLOR, hexNumber } from '../../theme/tokens.js'
+import { inputWords } from '../../view/InputWords.js'
 
 export class MeasurePlacementHandler {
   /**
@@ -181,13 +182,13 @@ export class MeasurePlacementHandler {
     if (!s.p1) {
       ctrl._uiView.setStatusRich([
         { text: 'Measure', bold: true, color: COLOR.measure },
-        { text: 'Click to set start point', color: '#888' },
-        { text: 'ESC cancel', color: '#444' },
+        { text: inputWords('MEASURE_START'), color: COLOR.textSecondary },
+        { text: inputWords('CANCEL'), color: COLOR.textSecondary },
       ])
     } else {
       const parts = [
         { text: 'Measure', bold: true, color: COLOR.measure },
-        { text: 'Click to set end point', color: '#888' },
+        { text: inputWords('MEASURE_END'), color: COLOR.textSecondary },
       ]
       if (s.p2) {
         const d = s.p1.distanceTo(s.p2)
@@ -197,7 +198,7 @@ export class MeasurePlacementHandler {
       if (s.snapping && s.snappedTarget) {
         parts.push({ text: `Snap: ${s.snappedTarget.label}`, color: '#ff9800' })
       }
-      parts.push({ text: 'ESC cancel', color: '#444' })
+      parts.push({ text: inputWords('CANCEL'), color: COLOR.textSecondary })
       ctrl._uiView.setStatusRich(parts)
     }
   }

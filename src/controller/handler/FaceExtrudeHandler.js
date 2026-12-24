@@ -18,6 +18,8 @@ import { computeOutwardFaceNormal, collectSnapTargets } from '../../model/Cuboid
 import { ExtrudeFrontView }         from '../../view/ExtrudeFrontView.js'
 import { prefersReducedMotion }     from '../../theme/motion.js'
 import { mm }                       from '../../domain/worldUnits.js'
+import { inputWords } from '../../view/InputWords.js'
+import { COLOR } from '../../theme/tokens.js'
 
 /**
  * Face-extrude snap radius — **15 mm** (ADR-137 D1/D2「宣言された物理長」).
@@ -297,7 +299,7 @@ export class FaceExtrudeHandler {
     if (s.snapping && s.snappedTarget) {
       parts.push({ text: `Snapped: ${s.snappedTarget.type}`, color: '#69f0ae' })
     }
-    parts.push({ text: 'Enter confirm  Esc cancel', color: '#444' })
+    parts.push({ text: inputWords('FACE_DRAG_END'), color: COLOR.textSecondary })
     ctrl._uiView.setStatusRich(parts)
   }
 

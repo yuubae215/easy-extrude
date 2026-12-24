@@ -145,6 +145,8 @@ import {
 import { HitTestService } from './HitTestService.js'
 import { acceptDoubleTap } from '../view/TapGesture.js'
 import { TOUCH_DOF_ASSIGNMENT } from '../view/CameraGestures.js'
+import { inputWords } from '../view/InputWords.js'
+import { COLOR } from '../theme/tokens.js'
 import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
 import { leftDockWidth } from '../view/EdgeOccupancy.js'
 import { toolbarPresence } from '../view/ToolbarPresence.js'
@@ -924,6 +926,10 @@ export class AppController {
       outlinerView.onSelect(  id       => this._onOutlinerSelect(id))
       outlinerView.onDelete(  id       => this._deleteObject(id))
       outlinerView.onAdd(  ()          => this._addObject())
+      outlinerView.onAddMenu(()        => {
+        if (this._scene.selectionMode === 'edit') this.setMode('object')   // the menu's items are Object Mode's
+        this._openAddMenu(innerWidth / 2, innerHeight / 2)
+      })
       outlinerView.onVisible( (id, v)  => this._setObjectVisible(id, v))
       outlinerView.onRename(  (id, nm) => this._renameObject(id, nm))
       // Drag-and-drop re-parent (ADR-028)
@@ -2248,6 +2254,34 @@ export class AppController {
   // ─── Object management ────────────────────────────────────────────────────
 
   /**
+   * Opens the menu of everything that can be added, at a screen point. The one
+   * list behind Shift+A, the toolbar's Add and — on touch — the left panel's
+   * `+ Add` (Issue #490): a wide touch screen draws no toolbar while idle, so
+   * without the panel it had no way to add a robot or a camera.
+   */
+  _openAddMenu(x, y) {
+    const canAddFrame = this._objSelected && !(this._activeObj instanceof MeasureLine) && !(this._activeObj instanceof ImportedMesh)
+    this._uiView.showAddMenu(x, y, {
+      onBox:        () => this._addObject('box'),
+      onSketch:     () => this._addObject('sketch'),
+      onMeasure:    () => this._addObject('measure'),
+      onImportStep: () => this._triggerStepImport(),
+      onFrame:      canAddFrame ? () => this._addObject('frame') : undefined,
+      // Robot (ADR-090): always available — this is the way OUT of the 0-robot
+      // state, so it must not depend on what is currently selected.
+      onRobot:      (modelId) => this._addRobot(modelId),
+      // Camera (ADR-164 D3): the way out of the 0-camera state — never gated.
+      onCamera:     () => this._addObject('camera'),
+      // The five place types (ADR-103) — annotations are ordinary objects,
+      // so they are added the same way everything else is.
+      onPlace:      (type) => this._placeToolCtrl.setTool(type),
+      // Parametric assets (ADR-106 D3): shaping a jig / conveyor / cell floor
+      // is modelling, so its entrance is the same one every other object uses.
+      onAsset:      (assetId) => this._ctxCtrl.openAssetViewer(assetId),
+    })
+  }
+
+  /**
    * Adds a new object of the given type.
    * @param {'box'|'sketch'|'measure'|'frame'} [type='box']
    */
@@ -2736,8 +2770,9 @@ export class AppController {
   _startMountPicking(sourceId) {
     if (!this._opState.send('BEGIN_MOUNT_PICKING')) return
     this._mountPicking.sourceId = sourceId
-    this._uiView.setStatus('Tap target frame (or empty space to cancel)  [✕]')
+    this._uiView.setStatus(inputWords('PICK_MOUNT_FRAME'))
     this._uiView.setCursor('crosshair')
+    this._updateMobileToolbar()
   }
 
   /** Cancels mount-picking mode and restores normal status. */
@@ -2747,6 +2782,7 @@ export class AppController {
     this._uiView.setCursor('default')
     this._opState.send('CANCEL')
     this._refreshObjectModeStatus()
+    this._updateMobileToolbar()
   }
 
   /**
@@ -3361,7 +3397,7 @@ export class AppController {
       this._meshView.showSketchRect(this._sketch.p1, this._sketch.p2)
       this._uiView.setStatusRich([
         { text: 'Sketch', bold: true, color: '#4fc3f7' },
-        { text: 'Drag to redraw · Enter to extrude', color: '#888' },
+        { text: inputWords('SKETCH_REDRAW'), color: COLOR.textSecondary },
       ])
     } else {
       // No rect on this Profile — clear any stale p1/p2 left by a previous
@@ -3371,7 +3407,7 @@ export class AppController {
       this._sketch.p2 = null
       this._uiView.setStatusRich([
         { text: 'Sketch', bold: true, color: '#4fc3f7' },
-        { text: 'Click and drag to draw rectangle', color: '#888' },
+        { text: inputWords('SKETCH_DRAW'), color: COLOR.textSecondary },
       ])
     }
     this._updateMobileToolbar()
@@ -3790,7 +3826,7 @@ export class AppController {
           this._uiView.setStatusRich([
             { text: 'Face', color: '#888' },
             { text: face.name, color: '#e8e8e8' },
-            { text: hasSel ? 'E to extrude' : 'Click to select', color: '#555' },
+            { text: inputWords(hasSel ? 'FACE_SELECTED' : 'PICK_ELEMENT'), color: COLOR.textSecondary },
           ])
         } else {
           this._editSelHandler.refreshStatus()
@@ -3811,7 +3847,7 @@ export class AppController {
           this._meshView.showVertexHover(v)
           this._uiView.setStatusRich([
             { text: 'Vertex', bold: true, color: '#69f0ae' },
-            { text: 'Click to select', color: '#555' },
+            { text: inputWords('PICK_ELEMENT'), color: COLOR.textSecondary },
           ])
           this._uiView.setCursor('pointer')
         } else {
@@ -3831,7 +3867,7 @@ export class AppController {
           this._meshView.showEdgeHover(e)
           this._uiView.setStatusRich([
             { text: 'Edge', bold: true, color: '#ffd740' },
-            { text: 'Click to select', color: '#555' },
+            { text: inputWords('PICK_ELEMENT'), color: COLOR.textSecondary },
           ])
           this._uiView.setCursor('pointer')
         } else {
@@ -4698,25 +4734,7 @@ export class AppController {
         e.preventDefault()
         const screenX = (this._mouse.x + 1) / 2 * innerWidth
         const screenY = (-this._mouse.y + 1) / 2 * innerHeight
-        const canAddFrame = this._objSelected && !(this._activeObj instanceof MeasureLine) && !(this._activeObj instanceof ImportedMesh)
-        this._uiView.showAddMenu(screenX, screenY, {
-          onBox:        () => this._addObject('box'),
-          onSketch:     () => this._addObject('sketch'),
-          onMeasure:    () => this._addObject('measure'),
-          onImportStep: () => this._triggerStepImport(),
-          onFrame:      canAddFrame ? () => this._addObject('frame') : undefined,
-          // Robot (ADR-090): always available — this is the way OUT of the 0-robot
-          // state, so it must not depend on what is currently selected.
-          onRobot:      (modelId) => this._addRobot(modelId),
-          // Camera (ADR-164 D3): the way out of the 0-camera state — never gated.
-          onCamera:     () => this._addObject('camera'),
-          // The five place types (ADR-103) — annotations are ordinary objects,
-          // so they are added the same way everything else is.
-          onPlace:      (type) => this._placeToolCtrl.setTool(type),
-          // Parametric assets (ADR-106 D3): shaping a jig / conveyor / cell floor
-          // is modelling, so its entrance is the same one every other object uses.
-          onAsset:      (assetId) => this._ctxCtrl.openAssetViewer(assetId),
-        })
+        this._openAddMenu(screenX, screenY)
         return
       }
       // F2: rename the active object
