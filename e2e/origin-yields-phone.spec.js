@@ -38,6 +38,13 @@ const centre = (page) => page.evaluate(() => window.__easyExtrude.worldToScreen(
 // Longer than a double-tap, so each tap is a selection of its own.
 const pauseBetweenTaps = (page) => page.waitForTimeout(700)
 
+/** One tap on the 3D view. The boot gesture card lies over it for a while and would take the tap. */
+async function tapCanvas(page, at) {
+  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.tagName, at)).toBe('CANVAS')
+  await page.touchscreen.tap(at.x, at.y)
+  await pauseBetweenTaps(page)
+}
+
 test('the middle of a box selects the box, tap after tap, and Grab stays available', async ({ page }) => {
   await boot(page)
   // The Origin has to be drawn, or this would pass with nothing to get past.
@@ -46,8 +53,7 @@ test('the middle of a box selects the box, tap after tap, and Grab stays availab
 
   const at = await centre(page)
   for (let i = 0; i < 2; i += 1) {
-    await page.touchscreen.tap(at.x, at.y)
-    await pauseBetweenTaps(page)
+    await tapCanvas(page, at)
     expect(await selection(page)).toEqual({ name: 'Cube', selected: true, count: 1 })
   }
   await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled()
@@ -77,13 +83,13 @@ test('a frame added at the centre, and an axis tip outside the box, are still se
       const len = Math.hypot(x.x - c.x, x.y - c.y)
       return { x: c.x + (x.x - c.x) / len * along, y: c.y + (x.y - c.y) / len * along }
     }, { y, along })
-    await page.touchscreen.tap(at.x, at.y)
-    await pauseBetweenTaps(page)
+    await tapCanvas(page, at)
     return (await selection(page)).name
   }
 
   // The added frame wins over the box that holds it, though the Origin is in the same place.
-  await tapAt(0, 0)
+  // It is drawn once its box is selected, so the first tap is the box.
+  expect(await tapAt(0, 0)).toBe('Post')
   expect(await tapAt(0, 0)).toBe('Grip')
 
   // The box without one: its middle is the box, the tip beyond its side is the Origin.
