@@ -111,8 +111,10 @@ test('the failing checks open in view even when the panel is large', async ({ pa
   await openPanel(page, 'cell_robotics')
   const half = await panelTop(page)
   await larger(page).tap()
-  await page.getByText('Show what did not pass').first().tap()
-  expect(await panelTop(page)).toBe(half)
+  // The first of the two is in the closed Properties drawer, off the screen.
+  await page.getByRole('button', { name: 'Show what did not pass' }).last().tap()
+  await expect.poll(() => panelTop(page)).toBe(half)
+  await expect(page.getByText('waiting on').first()).toBeVisible()
 })
 
 test('a half-typed answer survives folding the panel', async ({ page }) => {
