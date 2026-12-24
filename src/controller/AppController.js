@@ -4928,9 +4928,9 @@ export class AppController {
   // ─── Onboarding tour (ADR-065 Phase 6) ─────────────────────────────────────
 
   /**
-   * Seed the desktop quest tour on first run. Mobile keeps the one-shot
-   * gesture overlay (`showOnboardingIfNeeded`) — the tour is its structural
-   * generalisation for fine pointers. The done/dismissed flag is a persisted
+   * Seed the quest tour on first run with a mouse. On touch the first run shows
+   * the one-shot gesture overlay (`showOnboardingIfNeeded`) instead, and the tour
+   * starts only when asked for (`_restartTour` — Issue #490). The done/dismissed flag is a persisted
    * display SETTING (localStorage, ADR-065 Widening 3); the progression
    * itself is session-local and persists nowhere.
    */
@@ -4985,7 +4985,8 @@ export class AppController {
     }
     // What is selected, by type (PHILOSOPHY #2): the tour teaches the box loop,
     // so a selected robot is not "a box is selected" (Issue #498).
-    const active = this._objSelected ? this._activeObj : null
+    // Entering Edit Mode drops the selection; the box being edited still counts.
+    const active = this._objSelected || this._scene.selectionMode === 'edit' ? this._activeObj : null
     const selection = !active ? TOUR_SELECTION.NONE
       : active instanceof Solid ? TOUR_SELECTION.BOX
       : TOUR_SELECTION.OTHER

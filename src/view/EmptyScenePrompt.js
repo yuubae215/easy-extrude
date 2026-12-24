@@ -22,9 +22,7 @@ import { glossary, TERM } from './Glossary.js'
  *   - add-box  — `outlinerOnAdd`: the Outliner's `+ Add` (places a box).
  *   - layout   — `onOpenHome`: Start ▾ → From a layout template.
  *   - tour     — `onTourRestart`: Help → the quest tour. Not offered while the
- *                tour is already running (its card already says what to do), nor
- *                where its card is not drawn (a narrow window — Issue #497): the
- *                button would start a tour nobody can see.
+ *                tour is already running (its card already says what to do).
  */
 export const EMPTY_SCENE_MOVES = Object.freeze([
   Object.freeze({ id: 'add-box', callback: 'outlinerOnAdd', label: () => 'Add a box' }),
@@ -51,13 +49,11 @@ export function emptyScenePromptVisible({ itemCount, stageClaimed, contextActive
 /**
  * The moves to offer now.
  *
- * @param {{tourActive: boolean, tourCardShown: boolean}} s
- *   `tourCardShown` — whether this layout draws the tour card at all (not narrow).
+ * @param {{tourActive: boolean}} s
  * @returns {{id: string, callback: string, label: string, term?: string}[]}
  */
-export function emptySceneMoves({ tourActive, tourCardShown }) {
-  if (typeof tourCardShown !== 'boolean') throw new Error('[EmptyScenePrompt] tourCardShown must be declared (true/false)')
+export function emptySceneMoves({ tourActive }) {
   return EMPTY_SCENE_MOVES
-    .filter(m => !(m.id === 'tour' && (tourActive || !tourCardShown)))
+    .filter(m => !(m.id === 'tour' && tourActive))
     .map(m => ({ id: m.id, callback: m.callback, label: m.label(), ...(m.term ? { term: m.term } : {}) }))
 }

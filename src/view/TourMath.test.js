@@ -212,10 +212,30 @@ test('tourVisible suppresses under any overlay without touching the state', () =
   assert.equal(tourVisible(state, { demoActive: true }), false)
   assert.equal(tourVisible(state, { galleryOpen: true }), false)
   assert.equal(tourVisible(state, { homeOpen: true }), false)
-  // The narrow layout: the card would sit on the operation toolbar (Issue #497).
-  assert.equal(tourVisible(state, { narrow: true }), false)
-  assert.equal(tourVisible({ status: 'done' }, { narrow: true }), false)
+  // An open drawer on a phone: the card would cover its bottom button (#490).
+  assert.equal(tourVisible(state, { drawerOpen: true }), false)
   assert.equal(tourVisible({ status: 'done' }), true)
   assert.equal(tourVisible(null), false)
   assert.equal(tourVisible({ status: 'weird' }), false)
+})
+
+test('on touch every step and every detour is worded for a finger, with no keys (#490)', () => {
+  const KEY = /\b(click|press|mouse|Tab|Shift|Enter|key)\b(?! Edit Mode| Mode)/i
+  const said = []
+  for (const step of TOUR_STEPS) {
+    for (const mode of ['object', 'edit']) {
+      for (const selection of [NONE, OTHER, TOUR_SELECTION.BOX]) {
+        for (const solidCount of [0, 1]) {
+          const d = tourStepDescriptor({ status: 'active', step: step.id }, { ...bootFacts(), mode, selection, solidCount }, false)
+          for (const words of [d, d.detour].filter(Boolean)) {
+            assert.ok(words.text?.trim(), step.id)
+            assert.deepEqual([...words.keys], [], step.id)
+            assert.doesNotMatch(words.text.replaceAll(/enter Edit Mode/gi, ''), KEY)
+            said.push(words.text)
+          }
+        }
+      }
+    }
+  }
+  assert.equal(new Set(said).size, TOUR_STEPS.length + 6, 'five steps and six detours')
 })

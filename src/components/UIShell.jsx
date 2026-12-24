@@ -18,6 +18,7 @@ import { Outliner } from './Outliner/Outliner.jsx'
 import { Onboarding } from './Onboarding/Onboarding.jsx'
 import { TermCoach } from './Onboarding/TermCoach.jsx'
 import { TourCard } from './Onboarding/TourCard.jsx'
+import { TouchTip } from './Chrome/TouchTip.jsx'
 import { EmptyScenePrompt, NoLayoutNote } from './Onboarding/EmptyScenePrompt.jsx'
 import { ContextDemoLayer } from './ContextDemo/ContextDemoLayer.jsx'
 import { ContextLayer } from './Context/ContextLayer.jsx'
@@ -101,6 +102,7 @@ export function UIShell() {
       <DocIntakeLayer />
       <HomeScreen />
       <ToastStack toasts={toasts} />
+      <TouchTip />
     </>
   )
 }

@@ -15,13 +15,10 @@ test('the card stands only on an empty scene with nothing else owning the start 
   assert.throws(() => emptyScenePromptVisible({ ...base, itemCount: undefined }), /must be a count/)
 })
 
-test('three first moves; the tour is not offered while it runs, nor where its card is not drawn', () => {
-  assert.deepEqual(emptySceneMoves({ tourActive: false, tourCardShown: true }).map(m => m.id), ['add-box', 'layout', 'tour'])
-  assert.deepEqual(emptySceneMoves({ tourActive: true, tourCardShown: true }).map(m => m.id), ['add-box', 'layout'])
-  assert.deepEqual(emptySceneMoves({ tourActive: false, tourCardShown: false }).map(m => m.id), ['add-box', 'layout'],
-    'a narrow window draws no tour card (Issue #497) — the button would start a tour nobody sees')
-  assert.throws(() => emptySceneMoves({ tourActive: false }), /tourCardShown must be declared/)
-  const labels = emptySceneMoves({ tourActive: false, tourCardShown: true }).map(m => m.label)
+test('three first moves; the tour is not offered while it runs', () => {
+  assert.deepEqual(emptySceneMoves({ tourActive: false }).map(m => m.id), ['add-box', 'layout', 'tour'])
+  assert.deepEqual(emptySceneMoves({ tourActive: true }).map(m => m.id), ['add-box', 'layout'])
+  const labels = emptySceneMoves({ tourActive: false }).map(m => m.label)
   assert.deepEqual(labels, ['Add a box', 'Start from a layout template', 'Take the quest tour'])
 })
 

@@ -20,6 +20,10 @@ const HINTS = [
     svg: `<svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="#ffb74d" stroke-width="2" stroke-linecap="round"><rect x="8" y="28" width="28" height="10" rx="2"/><circle cx="22" cy="14" r="5"/><line x1="22" y1="19" x2="22" y2="28"/></svg>`,
     text: 'Hold a selected object  →  Menu',
   },
+  {
+    svg: `<svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="24" width="32" height="14" rx="4"/><path d="M14 6h16v10h-6l-2 4-2-4h-6z"/></svg>`,
+    text: 'Hold a button  →  What it does',
+  },
 ]
 
 /** Long enough to read four lines; a tap closes it sooner. */
