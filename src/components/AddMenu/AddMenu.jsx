@@ -7,6 +7,7 @@ import { PLACE_TOOLS } from '../../controller/place/PlaceToolController.js'
 import { PARAMETRIC_CATALOG } from '../../context/ParametricAssets.js'
 import { ROBOT_MODELS } from '../../domain/robotModel.js'
 import { DURATION, EASING } from '../../theme/tokens.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 
 export function AddMenu() {
   const addMenu    = useUIStore(s => s.addMenu)
@@ -161,7 +162,7 @@ function Item({ item, index, reduced, onPick }) {
       onPointerLeave={e => { e.currentTarget.style.background = 'transparent' }}
     >
       <span>{item.label}</span>
-      {item.hint && (
+      {item.hint && hasFinePointer() && (
         <span style={{ color: '#888', fontSize: '11px', marginLeft: '12px' }}>
           {item.hint}
         </span>

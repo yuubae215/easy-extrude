@@ -33,7 +33,7 @@ import { createDeleteSpatialLinkCommand }     from '../command/DeleteSpatialLink
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
 import {
   S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
-  S_MEASURE_PLACING, S_FRAME_PLACEMENT,
+  S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LINK_MODE, S_MOUNT_PICKING,
 } from '../core/editorStates.js'
 import { npanelBodyFor } from '../view/SelectionKinds.js'
 
@@ -320,6 +320,21 @@ export class UIStateManager {
     if (ctrl._opState.is(S_MEASURE_PLACING)) {
       ctrl._uiView.setMobileToolbar([
         { icon: ICONS.cancel, label: 'Cancel', onClick: () => ctrl._measureHandler.cancel(), danger: true },
+        { spacer: true },
+        { spacer: true },
+        { spacer: true },
+      ], EXIT_ROW)
+      return
+    }
+
+    // Picking a link's target / a mount's frame. Esc was the only named way out,
+    // and the row kept offering Grab / Edit / Delete, which do nothing here (#490).
+    if (ctrl._opState.is(S_LINK_MODE) || ctrl._opState.is(S_MOUNT_PICKING)) {
+      const cancel = ctrl._opState.is(S_LINK_MODE)
+        ? () => ctrl._linkHandler.cancel()
+        : () => ctrl._cancelMountPicking()
+      ctrl._uiView.setMobileToolbar([
+        { icon: ICONS.cancel, label: 'Cancel', onClick: cancel, danger: true },
         { spacer: true },
         { spacer: true },
         { spacer: true },

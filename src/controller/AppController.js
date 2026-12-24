@@ -150,6 +150,8 @@ import { leftDockWidth } from '../view/EdgeOccupancy.js'
 import { toolbarPresence } from '../view/ToolbarPresence.js'
 import { isContainer, CONTAINER_EDIT_DEFERRED_REASON } from '../domain/hollowBody.js'
 import { toastReason } from '../view/ToastReason.js'
+import { inputWords } from '../view/InputWords.js'
+import { COLOR } from '../theme/tokens.js'
 
 // ── Module-level helpers ──────────────────────────────────────────────────────
 
@@ -2717,8 +2719,9 @@ export class AppController {
   _startMountPicking(sourceId) {
     if (!this._opState.send('BEGIN_MOUNT_PICKING')) return
     this._mountPicking.sourceId = sourceId
-    this._uiView.setStatus('Tap target frame (or empty space to cancel)  [✕]')
+    this._uiView.setStatus(inputWords('PICK_MOUNT_FRAME'))
     this._uiView.setCursor('crosshair')
+    this._updateMobileToolbar()
   }
 
   /** Cancels mount-picking mode and restores normal status. */
@@ -2728,6 +2731,7 @@ export class AppController {
     this._uiView.setCursor('default')
     this._opState.send('CANCEL')
     this._refreshObjectModeStatus()
+    this._updateMobileToolbar()
   }
 
   /**
@@ -3342,7 +3346,7 @@ export class AppController {
       this._meshView.showSketchRect(this._sketch.p1, this._sketch.p2)
       this._uiView.setStatusRich([
         { text: 'Sketch', bold: true, color: '#4fc3f7' },
-        { text: 'Drag to redraw · Enter to extrude', color: '#888' },
+        { text: inputWords('SKETCH_REDRAW'), color: COLOR.textSecondary },
       ])
     } else {
       // No rect on this Profile — clear any stale p1/p2 left by a previous
@@ -3352,7 +3356,7 @@ export class AppController {
       this._sketch.p2 = null
       this._uiView.setStatusRich([
         { text: 'Sketch', bold: true, color: '#4fc3f7' },
-        { text: 'Click and drag to draw rectangle', color: '#888' },
+        { text: inputWords('SKETCH_DRAW'), color: COLOR.textSecondary },
       ])
     }
     this._updateMobileToolbar()
@@ -3771,7 +3775,7 @@ export class AppController {
           this._uiView.setStatusRich([
             { text: 'Face', color: '#888' },
             { text: face.name, color: '#e8e8e8' },
-            { text: hasSel ? 'E to extrude' : 'Click to select', color: '#555' },
+            { text: inputWords(hasSel ? 'FACE_SELECTED' : 'PICK_ELEMENT'), color: COLOR.textSecondary },
           ])
         } else {
           this._editSelHandler.refreshStatus()
@@ -3792,7 +3796,7 @@ export class AppController {
           this._meshView.showVertexHover(v)
           this._uiView.setStatusRich([
             { text: 'Vertex', bold: true, color: '#69f0ae' },
-            { text: 'Click to select', color: '#555' },
+            { text: inputWords('PICK_ELEMENT'), color: COLOR.textSecondary },
           ])
           this._uiView.setCursor('pointer')
         } else {
@@ -3812,7 +3816,7 @@ export class AppController {
           this._meshView.showEdgeHover(e)
           this._uiView.setStatusRich([
             { text: 'Edge', bold: true, color: '#ffd740' },
-            { text: 'Click to select', color: '#555' },
+            { text: inputWords('PICK_ELEMENT'), color: COLOR.textSecondary },
           ])
           this._uiView.setCursor('pointer')
         } else {

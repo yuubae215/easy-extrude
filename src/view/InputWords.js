@@ -1,0 +1,78 @@
+/**
+ * InputWords — sentences that name a gesture, in the words of the input the
+ * device has (Issue #490 / 原則 #13).
+ *
+ * A phone used to be told `Shift+A → Robot`, `Esc cancel`, `Click to …` — keys
+ * and a cursor it does not have. Every such sentence is one row here with two
+ * wordings, so neither can be written without the other. The coarse wording
+ * names what is on the screen (a toolbar button by its label) or the finger's
+ * own gesture (tap / drag / hold).
+ *
+ * The question is the INPUT, not the width (`hasFinePointer`, not
+ * `isNarrowViewport`): a narrow desktop window still has a keyboard.
+ *
+ * Asked at: `src/InputWordsCensus.test.js` — a screen string outside this table
+ * that names a key, a hover or a scroll wheel fails there unless it is declared
+ * to be seen only with a mouse and a keyboard. The bare word "click" is not
+ * asked: on a button it reads the same for a finger.
+ */
+import { hasFinePointer } from './Viewport.js'
+
+const row = (fine, coarse) => Object.freeze({ fine, coarse })
+
+export const INPUT_WORDS = Object.freeze({
+  // Where to add a thing. On a desktop the panel's `+ Add` makes a box at once,
+  // so the menu that holds Robot / Camera is reached by the key.
+  ADD_ROBOT:        row('Shift+A → Robot', 'Add button → Robot'),
+  ADD_CAMERA:       row('Shift+A → Camera', 'Add button → Camera'),
+  ADD_SOLID:        row('Shift+A', 'Add button → Box'),
+
+  PANEL_ADD:        row('+ Add  [Shift+A]', '+ Add'),
+
+  // How a running operation ends.
+  CONFIRM_CANCEL:   row('Enter confirm  Esc cancel', 'Drag, then Confirm'),
+  // A face drag ends when the finger lifts (FaceExtrudeHandler confirms on pointerup).
+  FACE_DRAG_END:    row('Enter confirm  Esc cancel', 'Lift your finger to finish'),
+  CANCEL:           row('ESC cancel', 'Cancel button to stop'),
+  PLACE_CANCEL:     row('  ESC cancel', 'Done button to stop'),
+  PLACE_AGAIN:      row('Draw another, or ESC to finish.', 'Draw another, or tap Done.'),
+
+  // Placing and drawing.
+  PLACE_POINT:      row('Click to place', 'Tap to place'),
+  PLACE_FRAME:      row('Click to place frame — Esc to cancel', 'Tap a surface to place the frame'),
+  PICK_LINK_TARGET: row('Click target entity  [Esc: cancel]', 'Tap what to link it to'),
+  PICK_MOUNT_FRAME: row('Click target frame (or empty space to cancel)', 'Tap the frame to mount it on'),
+  MEASURE_START:    row('Click to set start point', 'Tap the start point'),
+  MEASURE_END:      row('Click to set end point', 'Tap the end point'),
+  SKETCH_DRAW:      row('Click and drag to draw rectangle', 'Drag to draw a rectangle'),
+  SKETCH_REDRAW:    row('Drag to redraw · Enter to extrude', 'Tap Extrude · drag to redraw'),
+  SKETCH_DRAWN:     row('Press Enter to extrude · Drag to redraw', 'Tap Extrude · drag to redraw'),
+
+  // Edit Mode · 3D. On touch the sub-element kinds are toolbar buttons, and a
+  // finger on a face pulls it out by itself (no E key).
+  EDIT_FACE:        row('1 Vertex  2 Edge  3 Face', 'Drag a face to pull it out'),
+  EDIT_VERTEX:      row('1 Vertex  2 Edge  3 Face', 'Tap a corner to select'),
+  EDIT_EDGE:        row('1 Vertex  2 Edge  3 Face', 'Tap an edge to select'),
+  PICK_ELEMENT:     row('Click to select', 'Tap to select'),
+  FACE_SELECTED:    row('E to extrude', 'Drag to pull it out'),
+
+  // Grab.
+  STACK_OFF:        row('Free (S: stack)', 'Free (no stacking)'),
+  FACE_SNAP_OFF:    row('Alt: no snap', 'Snap button: no snap'),
+
+  // Panels.
+  SEE_APPROACH:     row('hover to see it', 'touch and hold to see it'),
+  GHOST_PICK:       row('hover to preview · click to place', 'tap to place'),
+})
+
+/**
+ * @param {keyof typeof INPUT_WORDS} key
+ * @param {boolean} [finePointer]  `hasFinePointer()`
+ * @returns {string}
+ * @throws {Error} an undeclared key — a sentence with one wording is the defect
+ */
+export function inputWords(key, finePointer = hasFinePointer()) {
+  const words = Object.hasOwn(INPUT_WORDS, key) ? INPUT_WORDS[key] : null
+  if (!words) throw new Error(`[InputWords] undeclared key "${key}" — add a row with both wordings`)
+  return finePointer ? words.fine : words.coarse
+}

@@ -12,6 +12,8 @@
 
 import { projectToScreen } from '../snap/SnapSystem.js'
 import { SUBELEMENT_COLORS } from '../../theme/semantic.js'
+import { inputWords } from '../../view/InputWords.js'
+import { COLOR } from '../../theme/tokens.js'
 
 export class EditModeSelectionHandler {
   /**
@@ -24,12 +26,13 @@ export class EditModeSelectionHandler {
   /** Status bar for Edit Mode · 3D showing current sub-element mode. */
   refreshStatus() {
     const LABEL = { vertex: 'Vertex', edge: 'Edge', face: 'Face' }
-    const COLOR = SUBELEMENT_COLORS
+    const HINT  = { vertex: 'EDIT_VERTEX', edge: 'EDIT_EDGE', face: 'EDIT_FACE' }
+    const KIND_COLOR = SUBELEMENT_COLORS
     const m = this._ctrl._editSelectMode
     this._ctrl._uiView.setStatusRich([
       { text: 'Edit', color: '#888' },
-      { text: LABEL[m], bold: true, color: COLOR[m] },
-      { text: '1 Vertex  2 Edge  3 Face', color: '#444' },
+      { text: LABEL[m], bold: true, color: KIND_COLOR[m] },
+      { text: inputWords(HINT[m]), color: COLOR.textSecondary },
     ])
   }
 

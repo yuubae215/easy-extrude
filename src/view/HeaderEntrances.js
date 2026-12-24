@@ -101,7 +101,7 @@ export const REQUIRES = Object.freeze({
 const REQUIREMENT_REASON = Object.freeze({
   [REQUIRES.BFF]:          'Needs the server version — not available in the online demo.',
   [REQUIRES.CONTEXT_DOC]:  'No requirements file yet — start from a template or import a .ctx.json first.',
-  [REQUIRES.FINE_POINTER]: 'The quest tour is a fine-pointer surface — on touch the one-shot gesture overlay covers it.',
+  [REQUIRES.FINE_POINTER]: 'The quest tour needs a mouse and a keyboard. On touch, start with Guided story (tutorial) instead.',
 })
 
 /**

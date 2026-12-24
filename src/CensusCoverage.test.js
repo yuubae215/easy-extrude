@@ -247,6 +247,8 @@ const CENSUS_REGISTRY = [
   // ── 用語の対訳 (#481) ──
   { file: 'src/GlossaryCensus.test.js',      table: 'IMPLEMENTATION_WORDS',        kind: KIND.SHAPE_CENSUS,
     why: '画面に出してはいけない実装の言葉 (ADR 番号) の形を並べ、src/** の UI に出うる文字列を走査する' },
+  { file: 'src/InputWordsCensus.test.js',    table: 'KEYBOARD_ONLY',               kind: KIND.DECLARED_EXCEPTION,
+    why: 'キー名・hover・ホイールを言う画面の文のうち、マウスとキーボードの人だけが見るもの。文が消えたら宣言も消す (Issue #490)' },
   { file: 'src/GlossaryCensus.test.js',      table: 'NOT_SCREEN_TEXT',             kind: KIND.DERIVED_PARTITION,
     why: '母集団 = src/** で退役した内部用語 (Glossary の retired) か ADR 番号が残るファイル。'
        + '画面に出ない文 (検証メッセージ・入力語彙・ログ) として理由つきで宣言したものだけが残ってよい' },

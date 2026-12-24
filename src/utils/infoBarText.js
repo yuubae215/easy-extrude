@@ -56,3 +56,22 @@ export function getInfoText(mode, subtype = null) {
     ['N', 'Properties'],
   ]
 }
+
+/**
+ * What a finger can do now, for the info bar on a touch device (Issue #490) —
+ * the same `[gesture, result]` pairs as the keyboard hints above.
+ *
+ * Empty while an operation runs (`exitRow`): the operation's own status says
+ * what to do, and its toolbar names the ways out. Pure function.
+ *
+ * @param {{ mode: string, selected: boolean, exitRow: boolean }} facts
+ * @returns {Array<[string, string]>}
+ */
+export function getTouchInfoText({ mode, selected, exitRow }) {
+  if (exitRow) return []
+  if (mode === 'edit') return [['Object', 'Done editing']]
+  return selected
+    // The menu opens only on what is already selected; Grab, Duplicate … are in it.
+    ? [['Hold it', 'Menu'], ['Drag', 'Orbit']]
+    : [['Tap', 'Select'], ['Drag', 'Orbit'], ['2 fingers', 'Zoom / pan']]
+}

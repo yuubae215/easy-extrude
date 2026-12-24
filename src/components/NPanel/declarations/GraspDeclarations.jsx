@@ -13,6 +13,7 @@ import { useUIStore } from '../../../store/uiStore.js'
 import { GRASP_RELATION_STATE, relationWordsFor } from '../../../domain/graspRelation.js'
 import { Section } from '../npanelShared.jsx'
 import { glossary, TERM } from '../../../view/Glossary.js'
+import { inputWords } from '../../../view/InputWords.js'
 
 /**
  * GraspDeclarations — what the grasp RELATION (object × hand) declares: HOW the
@@ -230,7 +231,7 @@ function SpecFields({ spec, handKind, faceLabel, onHoverFace, onChange }) {
         ))}
       </div>
 
-      <div style={{ ...PICKER.label, minWidth: undefined, marginBottom: '2px' }}>approach from (hover to see it)</div>
+      <div style={{ ...PICKER.label, minWidth: undefined, marginBottom: '2px' }}>approach from ({inputWords('SEE_APPROACH')})</div>
       <div style={{ display: 'flex', gap: '3px', flexWrap: 'wrap', marginBottom: '4px' }}>
         {DECLARABLE_FACES.map(face => (
           <span key={face}

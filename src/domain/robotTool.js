@@ -239,7 +239,7 @@ export function toolMountOf(robot) {
 
 /** Why a grasp cannot be solved for a robot with no tcp (ADR-151 D7). */
 export const TOOL_MOUNT_UNDECLARED_REASON =
-  'This robot has no TCP, so its tool mount (tool0 → tcp) is undeclared. Undo the deletion, or add a robot (Shift+A → Robot) — a new robot comes with its TCP.'
+  'This robot has no TCP, so its tool mount (tool0 → tcp) is undeclared. Undo the deletion, or add a robot — a new robot comes with its TCP.'
 
 /**
  * Why this robot's tool mount cannot be sent with a grasp request, or null when

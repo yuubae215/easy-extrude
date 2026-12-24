@@ -31,6 +31,7 @@
 
 import { SELECTION_KIND, SELECTABLE_KINDS } from '../domain/selection.js'
 import { openVariableCount } from './VariableStanding.js'
+import { inputWords } from './InputWords.js'
 
 // ── 側 (基数は常に 1 — 側を持たないナビゲータは無い) ───────────────────────
 
@@ -307,7 +308,7 @@ export function semanticSideDeclaration(summary) {
  * @returns {{label: string, callback: string}|null}
  */
 export function navigatorAdd(side, semantic) {
-  if (navigatorSideOrThrow(side) === NAVIGATOR_SIDE.GEOMETRY) return { label: '+ Add  [Shift+A]', callback: 'outlinerOnAdd' }
+  if (navigatorSideOrThrow(side) === NAVIGATOR_SIDE.GEOMETRY) return { label: inputWords('PANEL_ADD'), callback: 'outlinerOnAdd' }
   if (semantic.kind === SEMANTIC_SIDE_KIND.NO_DOCUMENT) return null
   return { label: '+ Add a variable', callback: 'onAddVariable' }
 }

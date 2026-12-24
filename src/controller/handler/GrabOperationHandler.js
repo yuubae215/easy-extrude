@@ -45,6 +45,8 @@ import {
 import { COLOR } from '../../theme/tokens.js'
 import { faceSnapCapture } from '../../domain/arrangementGeometry.js'
 import { SUBELEMENT_COLORS } from '../../theme/semantic.js'
+import { inputWords } from '../../view/InputWords.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 
 /**
  * Returns the appropriate handles array for grab/move operations.
@@ -823,7 +825,7 @@ export class GrabOperationHandler {
     } else {
       // Stack assist is the default (ADR-071) — the escaped state must be
       // visible, or free placement reads as a broken snap (#11).
-      parts.push({ text: 'Free (S: stack)', color: '#9e9e9e' })
+      parts.push({ text: inputWords('STACK_OFF'), color: '#9e9e9e' })
     }
     if (s.snapping && s.snappedTarget) {
       parts.push({ text: `Snap: ${s.snappedTarget.label}`, bold: true, color: COLOR.snapTone })
@@ -833,7 +835,7 @@ export class GrabOperationHandler {
       // the viewers see it (ADR-184 D6) — not here (ADR-185 D1 revised).
       const partner = ctrl._scene.getObject(s.faceSnap.partnerId)
       parts.push({ text: `Snap: side of ${partner?.name ?? s.faceSnap.partnerId}`, bold: true, color: COLOR.snapTone })
-      parts.push({ text: window.matchMedia?.('(pointer: coarse)').matches ? 'Snap button: no snap' : 'Alt: no snap', color: COLOR.textSecondary })
+      parts.push({ text: inputWords('FACE_SNAP_OFF'), color: COLOR.textSecondary })
     } else if (ctrl._altHeld && ctrl._activeObj instanceof Solid) {
       parts.push({ text: 'No snap (Alt)', color: COLOR.textSecondary })
     } else if (s.autoSnap) {
@@ -850,10 +852,16 @@ export class GrabOperationHandler {
       const cy = (s.centroid.y + d.y).toFixed(2)
       const cz = (s.centroid.z + d.z).toFixed(2)
       parts.push({ text: `X:${cx} Y:${cy} Z:${cz}`, color: '#546e7a' })
-      const dx = (d.x >= 0 ? '+' : '') + d.x.toFixed(2)
-      const dy = (d.y >= 0 ? '+' : '') + d.y.toFixed(2)
-      const dz = (d.z >= 0 ? '+' : '') + d.z.toFixed(2)
-      parts.push({ text: `Δ ${dx} ${dy} ${dz}`, color: '#78909c' })
+      if (d.lengthSq() === 0 && !hasFinePointer()) {
+        // Nothing moved yet: a zero Δ says less than how to move and how to end —
+        // on touch the grab follows a drag and ends only at Confirm (#490).
+        parts.push({ text: inputWords('CONFIRM_CANCEL'), color: COLOR.textSecondary })
+      } else {
+        const dx = (d.x >= 0 ? '+' : '') + d.x.toFixed(2)
+        const dy = (d.y >= 0 ? '+' : '') + d.y.toFixed(2)
+        const dz = (d.z >= 0 ? '+' : '') + d.z.toFixed(2)
+        parts.push({ text: `Δ ${dx} ${dy} ${dz}`, color: '#78909c' })
+      }
     }
 
     ctrl._uiView.setStatusRich(parts)

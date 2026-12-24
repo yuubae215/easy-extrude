@@ -20,6 +20,7 @@ import { LINK_TYPE_COLORS }             from '../../view/SpatialLinkView.js'
 import { LinkBindEffect }               from '../../view/LinkBindEffect.js'
 import { CONTEXTUAL }                   from '../../view/VisibilityAxes.js'
 import { S_LINK_MODE, S_MOUNT_PICKING } from '../../core/editorStates.js'
+import { inputWords } from '../../view/InputWords.js'
 
 // ── Module-level helper ───────────────────────────────────────────────────────
 
@@ -121,8 +122,9 @@ export class LinkCreationHandler {
         .map(obj => [obj.id, CONTEXTUAL.FULL]),
     )
     ctrl._outlinerView?.setPicking(true)
-    ctrl._uiView.setStatus('Click target entity  [Esc: cancel]')
+    ctrl._uiView.setStatus(inputWords('PICK_LINK_TARGET'))
     ctrl._uiView.setCursor('crosshair')
+    ctrl._updateMobileToolbar()
   }
 
   /**
@@ -137,6 +139,7 @@ export class LinkCreationHandler {
     ctrl._outlinerView?.setPicking(false)
     ctrl._uiView.setCursor('default')
     ctrl._refreshObjectModeStatus()
+    ctrl._updateMobileToolbar()
   }
 
   /**
@@ -227,6 +230,7 @@ export class LinkCreationHandler {
       ctrl._uiView.setCursor('default')
       ctrl._opState.send('CONFIRM')
       ctrl._refreshObjectModeStatus()
+      ctrl._updateMobileToolbar()
     }
     ctrl._updateNPanel()
   }

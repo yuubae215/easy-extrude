@@ -103,6 +103,7 @@ import {
 } from '../robotics/urKinematics.js'
 import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
+import { inputWords } from '../view/InputWords.js'
 
 export class GraspController {
   /**
@@ -1436,7 +1437,7 @@ export class GraspController {
     if (!robotEntity || robot.base === undefined) {
       const robots = this._robots()
       const reason = robots.length === 0
-        ? 'No robot in the scene — add one (Shift+A → Robot) before searching for a grasp.'
+        ? `No robot in the scene — add one (${inputWords('ADD_ROBOT')}) before searching for a grasp.`
         : !robotEntity
           ? `${robots.length} robots in the scene — pick which one to solve for.`
           : `Robot "${robotEntity.label}" has no resolvable base pose — place it in the scene first.`
@@ -2410,9 +2411,9 @@ export class GraspController {
   _nothingToSearchMessage(resolved) {
     const unreadable = resolved?.warnings?.length ?? 0
     if (unreadable > 0) {
-      return `Nothing to search — the grasp search cannot read the ${unreadable === 1 ? 'object' : `${unreadable} objects`} on the screen. Add a solid (Shift+A).`
+      return `Nothing to search — the grasp search cannot read the ${unreadable === 1 ? 'object' : `${unreadable} objects`} on the screen. Add a solid (${inputWords('ADD_SOLID')}).`
     }
-    return 'Nothing to search — the scene is empty. Add a solid (Shift+A) or load a project first.'
+    return `Nothing to search — the scene is empty. Add a solid (${inputWords('ADD_SOLID')}) or load a project first.`
   }
 
   /** The Layout DSL this search is built from, or null when nothing is renderable. */

@@ -16,6 +16,8 @@
  *   onMobileToolbarUpdate
  */
 import * as THREE from 'three'
+import { inputWords } from '../../view/InputWords.js'
+import { COLOR } from '../../theme/tokens.js'
 
 export class SketchDrawState {
   /**
@@ -59,7 +61,7 @@ export class SketchDrawState {
       obj.setRect(sketch.p1, sketch.p2)
       uiView.setStatusRich([
         { text: 'Sketch', bold: true, color: '#4fc3f7' },
-        { text: 'Press Enter to extrude · Drag to redraw', color: '#888' },
+        { text: inputWords('SKETCH_DRAWN'), color: COLOR.textSecondary },
       ])
       onMobileToolbarUpdate()
     }
