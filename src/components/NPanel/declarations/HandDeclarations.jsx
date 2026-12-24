@@ -44,7 +44,7 @@ export function HandDeclarations({ hand: handProj }) {
       </label>
       {!declared && (
         <div style={{ fontSize: '10px', color: COLOR.textSecondary }}>
-          no hand declared — graspability passes everything, and the arm draws a bare flange→TCP rod (what is judged)
+          No hand: every grasp passes, and the arm ends in a bare rod.
         </div>
       )}
       <HandEditor handProj={handProj} onSet={setHand} />

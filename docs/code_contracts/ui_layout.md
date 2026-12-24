@@ -220,6 +220,7 @@ Export/Import hidden on mobile; replaced by `_moreMenuBtn` (⋯) dropdown. `_hea
   描画と予算が別々の数を持てば、予算は現実の写しでなくなる (§1.1)。
 - 合計は `MIN_SUPPORTED_WIDTH` (`src/view/Viewport.js`, 現在 320px) 以下。この定数を
   上げるのは「対応の約束を下げる」意図的行為で、レビューに出る。
+- **狭レイアウトの絵だけのボタンは下に語を持つ** (`IconWord`、ADR-203 D5)。語の幅も `minWidth` に含める。
 - 狭レイアウトで削ってよいのは**語と桁**であって**入口と区別**ではない。
   `Object Mode ▾` → `Obj ▾` は可、N トグルを `⋯` へ隠すのは不可 (原則 #15 — トグルは
   自分の面の状態表示)。`DiscoveryCounters` の 3 数は**合算しない** (ADR-104 D4) —

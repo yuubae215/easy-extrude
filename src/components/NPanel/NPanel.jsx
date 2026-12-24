@@ -18,7 +18,7 @@ import { TermHint } from '../Chrome/TermHint.jsx'
 import { propertiesTabSubject } from '../../view/PropertiesTab.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { COLOR, Z } from '../../theme/tokens.js'
-import { PROPERTIES_GROUP, groupsFor } from '../../view/PropertiesGroups.js'
+import { PROPERTIES_GROUP, groupRowsFor, declarationsAttention } from '../../view/PropertiesGroups.js'
 import { PropertiesGroup, usePropertiesGroups } from './PropertiesGroup.jsx'
 
 
@@ -61,6 +61,9 @@ export function NPanel() {
   const selection      = useUIStore(s => s.selection)
   const outlinerItems  = useUIStore(s => s.outlinerItems)
   const relations      = useUIStore(s => s.context.graspRelations?.list)
+  const robots         = useUIStore(s => s.context.robots?.list)
+  const fallbacks      = useUIStore(s => s.robotMeshFallbacks)
+  const attention      = declarationsAttention(nPanelData, { robots: robots ?? [], fallbacks })
   const term           = glossary(TERM.PROPERTIES_PANEL)
   const panelRef = useRef(null)
   const [groupsOpen, toggleGroup] = usePropertiesGroups(panelRef)
@@ -164,11 +167,11 @@ export function NPanel() {
           </button>
         </div>
 
-        {/* Content — swapped based on entity type. An object's body is split
-            across the four groups (#496 / view/PropertiesGroups.js); every other
-            body sits above the two permanent groups, Checks and Relations. */}
+        {/* Content — swapped based on entity type. An object's and a frame's body
+            is split across the four groups (#496, ADR-203 / view/PropertiesGroups.js);
+            every other body sits above the two permanent groups, Checks and Relations. */}
         {nPanelData?.type === 'generic'  && <NPanelGeneric  data={nPanelData} part="head" />}
-        {nPanelData?.type === 'frame'    && <NPanelFrame    data={nPanelData} />}
+        {nPanelData?.type === 'frame'    && <NPanelFrame    data={nPanelData} part="head" />}
         {nPanelData?.type === 'link'     && <NPanelLink     data={nPanelData} />}
         {/* A shared design variable is the second selectable kind (ADR-107):
             the panel talks about whatever is selected, and the kind decides the
@@ -179,11 +182,13 @@ export function NPanel() {
             is its own declarations (how to grasp, how to lift, which hand). */}
         {nPanelData?.type === 'relation' && <RelationDeclarations objectRef={nPanelData.objectRef} />}
 
-        {groupsFor(nPanelData?.type ?? null).map(id => (
-          <PropertiesGroup key={id} id={id} open={groupsOpen[id]} onToggle={toggleGroup}>
+        {groupRowsFor(nPanelData).map(({ id, contents }) => (
+          <PropertiesGroup key={id} id={id} contents={contents} attention={id === PROPERTIES_GROUP.DECLARATIONS ? attention : null} open={groupsOpen[id]} onToggle={toggleGroup}>
             {id === PROPERTIES_GROUP.SHAPE && (
               <>
-                <NPanelGeneric data={nPanelData} part="shape" />
+                {nPanelData?.type === 'frame'
+                  ? <NPanelFrame data={nPanelData} part="shape" />
+                  : <NPanelGeneric data={nPanelData} part="shape" />}
                 {/* Parametric asset viewer (ADR-063 Phase 4) — the sliders shape
                     the object, so they sit with its size. */}
                 {assetViewer && <ParametricAssetPanel />}
@@ -205,6 +210,7 @@ export function NPanel() {
             {id === PROPERTIES_GROUP.RELATIONS && (
               <>
                 {nPanelData?.type === 'generic' && <NPanelGeneric data={nPanelData} part="relations" />}
+                {nPanelData?.type === 'frame' && <NPanelFrame data={nPanelData} part="relations" />}
                 {nPanelData?.type === 'frame' && nPanelData.spatialLinks && (
                   <SpatialLinksSection
                     links={nPanelData.spatialLinks}
@@ -217,7 +223,9 @@ export function NPanel() {
                 <EntityRelations />
               </>
             )}
-            {id === PROPERTIES_GROUP.DECLARATIONS && <NPanelGeneric data={nPanelData} part="declarations" />}
+            {id === PROPERTIES_GROUP.DECLARATIONS && (nPanelData?.type === 'frame'
+              ? <NPanelFrame data={nPanelData} part="declarations" />
+              : <NPanelGeneric data={nPanelData} part="declarations" />)}
           </PropertiesGroup>
         ))}
 

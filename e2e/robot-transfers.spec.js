@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openPropertiesGroups } from './propertiesGroups.js'
 import { selectRobotRow } from './outlinerRows.js'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -29,6 +30,7 @@ import { fileURLToPath } from 'node:url'
 async function boot(page) {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
+  await openPropertiesGroups(page)
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
   await page.goto('/easy-extrude/')
   await expect(page.locator('#canvas-container canvas')).toBeVisible()
@@ -213,9 +215,7 @@ test('a robot base with no parent says so — not the first object in the list (
   const errors = await boot(page)
   expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
   await selectRobot(page)
-  const parent = page.getByText('Parent', { exact: true }).locator('..').locator('select')
-  await expect(parent).toBeVisible()
-  await expect(parent.locator('option:checked')).toHaveText('— none (world) —')
+  await expect(page.getByRole('button', { name: 'Parent: — none (world) —' })).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -347,8 +347,10 @@ test('choosing the ends of a new transfer changes no row until "add transfer" �
   expect(await page.evaluate((d) => window.__easyExtrude.loadLayout(d), PALLETIZING)).toBe(true)
   await selectRobot(page)
   await expect(page.getByTestId('robot-transfer-new')).toContainText('New transfer')
-  await page.getByTestId('robot-transfer-from').selectOption({ label: 'Stacked box 1' })
-  await page.getByTestId('robot-transfer-to').selectOption({ label: 'Stacked box 2' })
+  for (const [end, label] of [['from', 'Stacked box 1'], ['to', 'Stacked box 2']]) {
+    await page.getByTestId(`robot-transfer-${end}`).click()
+    await page.getByRole('option', { name: label, exact: true }).click()
+  }
   await expect(page.getByTestId('robot-transfer-pending')).toContainText('Stacked box 1 → Stacked box 2 is not added yet')
   await expect(rows(page)).toHaveCount(1)
   await expect(page.getByTestId('robot-transfer-estimate')).toContainText('swing 90°')   // the template's own row, unchanged

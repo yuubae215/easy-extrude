@@ -13,7 +13,9 @@
  *                              if the Wasm worker is unavailable.
  */
 import * as THREE from 'three'
-import { buildGeometry, buildFaceHighlightPositions } from '../model/CuboidModel.js'
+import {
+  buildGeometry, buildFaceHighlightPositions, getVertexPivotCandidates, getEdgePivotCandidates,
+} from '../model/CuboidModel.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { shellCornerSets } from '../domain/hollowBody.js'
 import { geometryEngine } from '../service/GeometryEngine.js'
@@ -58,6 +60,16 @@ const rgbOf = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b] }
 const RGB_VIOLATION = rgbOf(EMISSIVE_VIOLATION)
 const RGB_SELECTED  = rgbOf(EMISSIVE_SELECTED)
 const RGB_HOVERED   = rgbOf(EMISSIVE_HOVERED)
+
+/**
+ * Where Edit Mode's dots sit: where a click is measured from — the corner for a
+ * vertex, the MIDDLE for an edge. A face is clicked anywhere, so it has no dot.
+ */
+const PICK_DOTS = Object.freeze({
+  vertex: corners => getVertexPivotCandidates(corners).map(c => c.position),
+  edge:   corners => getEdgePivotCandidates(corners).map(c => c.position),
+  face:   () => [],
+})
 const RGB_DARK      = [0, 0, 0]
 
 /**
@@ -365,6 +377,60 @@ export class MeshView {
     }))
     this._selFaceMesh.visible = false
     scene.add(this._selFaceMesh)
+
+    // ── What a click can pick in Edit Mode (#498) ─────────────────────────
+    // The pickable kind wears its own colour while Edit Mode is on: the faces
+    // tinted, the edges drawn with a dot where they are picked (the middle), or
+    // a dot on each corner. Without it Edit Mode looked like Object Mode.
+    // Sole writer: `_syncPickable` (原則 #4). The tint and the edges draw the
+    // body's own geometries — borrowed, so they are never disposed here.
+    /** @type {'vertex'|'edge'|'face'|null} */
+    this._pickable = null
+    this._pickTint = new THREE.Mesh(this.cuboid.geometry, new THREE.MeshBasicMaterial({
+      color: hexNumber(SUBELEMENT_COLORS.face), transparent: true, opacity: 0.16, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    }))
+    this._pickEdges = new THREE.LineSegments(this.wireframe.geometry, new THREE.LineBasicMaterial({ color: hexNumber(SUBELEMENT_COLORS.edge) }))
+    this._pickDotsGeo = new THREE.BufferGeometry()
+    this._pickDots = new THREE.Points(this._pickDotsGeo, new THREE.PointsMaterial({ size: 7, sizeAttenuation: false, depthTest: false }))
+    for (const mark of [this._pickTint, this._pickEdges, this._pickDots]) {
+      mark.visible = false
+      mark.raycast = () => {}   // a mark is never what was clicked
+      scene.add(mark)
+    }
+  }
+
+  /**
+   * Edit Mode's pickable kind, or null outside it.
+   * @param {'vertex'|'edge'|'face'|null} kind
+   */
+  setPickable(kind) {
+    this._pickable = kind
+    this._syncPickable()
+  }
+
+  /** What is marked right now, read off the drawn objects. */
+  pickMarks() {
+    return {
+      faces: this._pickTint.visible,
+      edges: this._pickEdges.visible,
+      dots:  this._pickDots.visible ? this._pickDotsGeo.attributes.position.count : 0,
+    }
+  }
+
+  /** Draws the marks of the pickable kind on the geometry the body has now. */
+  _syncPickable() {
+    const kind = this.cuboid.visible ? this._pickable : null
+    this._pickTint.geometry  = this.cuboid.geometry
+    this._pickEdges.geometry = this.wireframe.geometry
+    this._pickTint.visible   = kind === 'face'
+    this._pickEdges.visible  = kind === 'edge'
+    const dots = kind && this._lastCorners ? PICK_DOTS[kind](this._lastCorners) : []
+    this._pickDots.visible = dots.length > 0
+    if (dots.length === 0) return
+    this._pickDots.material.color.set(SUBELEMENT_COLORS[kind])
+    this._pickDotsGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(dots.flatMap(p => [p.x, p.y, p.z])), 3))
+    this._pickDotsGeo.computeBoundingSphere()
   }
 
   /**
@@ -412,6 +478,7 @@ export class MeshView {
     this.wireframe.geometry = edgesGeo
     this.boxHelper.geometry.dispose()
     this.boxHelper.geometry = new THREE.EdgesGeometry(newGeo, 1)
+    this._syncPickable()
     this._updateLabelAnchor(corners)
     this._drawnCorners = { shell: this._shell, xyz: Float64Array.from(corners.flatMap(c => [c.x, c.y, c.z])) }
   }
@@ -471,6 +538,7 @@ export class MeshView {
     this.wireframe.geometry = new THREE.EdgesGeometry(newGeo, 1)
     this.boxHelper.geometry.dispose()
     this.boxHelper.geometry = new THREE.EdgesGeometry(newGeo, 1)
+    this._syncPickable()
     this._updateLabelAnchor(corners)
   }
 
@@ -514,6 +582,7 @@ export class MeshView {
     this.wireframe.geometry = new THREE.EdgesGeometry(newGeo, 1)
     this.boxHelper.geometry.dispose()
     this.boxHelper.geometry = new THREE.EdgesGeometry(newGeo, 1)
+    this._syncPickable()
   }
 
   /** Updates the visual appearance for object-selected state */
@@ -956,6 +1025,7 @@ export class MeshView {
     this.cuboid.visible    = visible
     this.wireframe.visible = visible
     this._writeOutline(this._selectLevel)   // a hidden body hides its outline at once
+    this._syncPickable()
     if (!visible) {
       // Direct mutation is safe here: hiding the whole object overrides any
       // sub-element state. The visual-state owners (setObjectSelected,
@@ -1037,6 +1107,11 @@ export class MeshView {
     scene.remove(this._hoverEdgeLines)
     scene.remove(this._selEdgeLines)
     scene.remove(this._selFaceMesh)
+    for (const mark of [this._pickTint, this._pickEdges, this._pickDots]) {
+      scene.remove(mark)
+      mark.material.dispose()
+    }
+    this._pickDotsGeo.dispose()
     this.cuboid.geometry.dispose()
     this.wireframe.geometry.dispose()
     this.boxHelper.geometry.dispose()

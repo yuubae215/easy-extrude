@@ -4,6 +4,7 @@ import { COLOR } from '../../../theme/tokens.js'
 import { reachPresetsFor } from '../../../context/GraspDeclarationCatalog.js'
 import { NumField } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
+import { ChoiceSelect } from '../ChoiceSelect.jsx'
 import { ROBOT_MODELS, ROBOT_MODEL_STATE, REALISTIC_LOOK } from '../../../domain/robotModel.js'
 import { TRANSFER_STEP, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
 
@@ -96,6 +97,7 @@ export function ArmDeclarations({ robotId }) {
         <select
           value={declaredModel?.id ?? ''}
           onChange={e => callbacks.onSetRobotModel?.(robotId, e.target.value || null)}
+          style={{ ...control, flex: 1, minWidth: 0 }}
         >
           {!declaredModel && <option value="" disabled>— not declared —</option>}
           {Object.values(ROBOT_MODELS).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
@@ -117,7 +119,7 @@ export function ArmDeclarations({ robotId }) {
       </label>
       {!reachDecl.enabled && (
         <div style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '4px' }}>
-          undeclared, so reach margin is not checked
+          Off: reach margin is not checked.
         </div>
       )}
       {reachDecl.enabled && (
@@ -156,6 +158,13 @@ export function ArmDeclarations({ robotId }) {
 }
 
 const small = { fontSize: '10px', color: COLOR.textSecondary }
+
+/** The panel's own look for a native control — the browser's default is a white box in a dark panel (#498). */
+const control = {
+  padding: '3px 6px', background: COLOR.surface, color: COLOR.textPrimary,
+  border: `1px solid ${COLOR.border}`, borderRadius: '3px', fontSize: '11px', fontFamily: 'inherit', cursor: 'pointer',
+}
+const smallControl = { ...control, padding: '1px 5px', fontSize: '10px' }
 
 /**
  * TransferDeclarations — what this robot moves, FROM where TO where
@@ -207,20 +216,20 @@ function StepsLine({ steps, onChange }) {
           {j > 0 && <span style={{ color: COLOR.textSecondary }}>→</span>}
           {STEP_LABEL[kind] ?? kind}
           <button type="button" title={`Remove this ${STEP_LABEL[kind] ?? kind}`} data-testid="robot-transfer-step-remove"
-            onClick={() => onChange(steps.filter((_, k) => k !== j))}>✕</button>
+            style={smallControl} onClick={() => onChange(steps.filter((_, k) => k !== j))}>✕</button>
         </span>
       ))}
       {Object.values(TRANSFER_STEP).map(kind => (
         <button key={kind} type="button" data-testid={`robot-transfer-step-add-${kind}`}
-          title={`Add ${STEP_LABEL[kind]} at the end`}
+          title={`Add ${STEP_LABEL[kind]} at the end`} style={smallControl}
           onClick={() => onChange([...(steps ?? []), kind])}>+ {STEP_LABEL[kind]}</button>
       ))}
       {!(declared && steps.length === 0) && (
-        <button type="button" data-testid="robot-transfer-steps-none" title="Declare: nothing between pick and put"
+        <button type="button" data-testid="robot-transfer-steps-none" title="Declare: nothing between pick and put" style={smallControl}
           onClick={() => onChange([])}>nothing between</button>
       )}
       {declared && (
-        <button type="button" data-testid="robot-transfer-steps-clear" title="Undeclare the steps"
+        <button type="button" data-testid="robot-transfer-steps-clear" title="Undeclare the steps" style={smallControl}
           onClick={() => onChange(null)}>undeclare</button>
       )}
     </div>
@@ -249,12 +258,11 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
   return (
     <Section title="Transfers (from → to)">
       <div data-declaration="transfers" data-testid="robot-transfers" style={{ ...small, margin: '0 0 6px' }}>
-        What this robot moves, from where to where — read by the throughput estimate.
-        Whether it can grasp the thing is judged in Grasp Search.
+        What it moves, for the throughput estimate. Grasp Search judges the grasp.
       </div>
       {list.length === 0 && (
         <div data-testid="robot-transfers-none" style={{ ...small, marginBottom: '4px' }}>
-          none declared — no throughput estimate until one is
+          None yet, so no estimate.
         </div>
       )}
       {list.map((t, i) => (
@@ -264,7 +272,7 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
           <span style={{ color: COLOR.textSecondary }}>→</span>
           <span style={{ color: t.missing.includes('to') ? COLOR.cautionTone : COLOR.textPrimary }}>{t.toLabel}</span>
           <button type="button" title="Remove this transfer" data-testid="robot-transfer-remove"
-            onClick={() => onSet(plain.filter((_, k) => k !== i))}>✕</button>
+            style={smallControl} onClick={() => onSet(plain.filter((_, k) => k !== i))}>✕</button>
           <StepsLine steps={t.steps ?? null} onChange={(steps) => setRow(i, { steps })} />
           {t.taskName && (
             <div data-testid="robot-transfer-task-name" data-task-name-state={t.taskName.state}
@@ -306,17 +314,14 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
           added says so — nothing is written until "add transfer". */}
       <div data-testid="robot-transfer-new" style={{ borderTop: `1px solid ${COLOR.border}`, marginTop: '6px', paddingTop: '5px',
         display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', flexWrap: 'wrap' }}>
-        <div style={{ width: '100%', color: COLOR.textSecondary }}>New transfer — choose both ends, then add</div>
-        <select aria-label="from" data-testid="robot-transfer-from" value={from} onChange={e => setFrom(e.target.value)}>
-          <option value="">from…</option>
-          {endpoints.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
-        </select>
-        <span style={{ color: COLOR.textSecondary }}>→</span>
-        <select aria-label="to" data-testid="robot-transfer-to" value={to} onChange={e => setTo(e.target.value)}>
-          <option value="">to…</option>
-          {endpoints.filter(e => e.id !== from).map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
-        </select>
+        <div style={{ width: '100%', color: COLOR.textSecondary }}>New transfer</div>
+        <ChoiceSelect label="from" testId="robot-transfer-from" placeholder="from…" value={from} onChange={setFrom}
+          options={endpoints.map(e => ({ value: e.id, label: e.label }))} />
+        <ChoiceSelect label="to" testId="robot-transfer-to" placeholder="to…" value={to} onChange={setTo}
+          options={endpoints.map(e => ({ value: e.id, label: e.label, disabled: e.id === from }))} />
         <button type="button" data-testid="robot-transfer-add" disabled={!canAdd}
+          title={canAdd ? undefined : 'Choose both ends first'}
+          style={{ ...control, width: '100%', ...(canAdd ? {} : { color: COLOR.textSecondary, borderStyle: 'dashed', cursor: 'help' }) }}
           onClick={() => { onSet([...plain, { from, to }]); setFrom(''); setTo('') }}>
           add transfer
         </button>

@@ -8,6 +8,7 @@ import { CRITERION_OPS } from '../../context/IntakeVocabulary.js'
 import { jobFunctionOf } from '../../context/ActorStance.js'
 import { COLOR } from '../../theme/tokens.js'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
+import { questionRows } from '../../view/QuestionWords.js'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { DOC_INTAKE_TAB } from '../../view/DocIntake.js'
 import { openingRange, openingWords, OPENING_FIT, againstInView, againstMissingWords } from '../../view/OpeningMath.js'
@@ -76,8 +77,7 @@ export function FormPanel() {
   return (
     <div>
       <div style={{ padding: '4px 0 8px', fontSize: '10px', color: '#999', lineHeight: 1.5 }}>
-        Open items found by the validator. Each answer removes one question; the form closes when all are answered.
-        Every answer is committed as an undoable document change.
+        Each answer removes a question, and can be undone.
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '6px', fontSize: '10px', color: '#c8c8c8' }}>
         <span>{form.length} open question{form.length > 1 ? 's' : ''}</span>
@@ -108,10 +108,12 @@ export function FormPanel() {
           </div>
         </LandingFlash>
       )}
-      {form.map(q => (
+      {questionRows(form).map(({ question: q, lead, why }) => (
         <QuestionItem
           key={q.ref}
           question={q}
+          lead={lead}
+          why={why}
           actors={actors}
           onAnswer={(answer) => callbacks.onAnswerQuestion?.(q.ref, q, answer)}
         />
@@ -144,7 +146,7 @@ function answerKindLabel(kind) {
   return label
 }
 
-function QuestionItem({ question, actors, onAnswer }) {
+function QuestionItem({ question, lead, why, actors, onAnswer }) {
   return (
     <div style={{
       padding: '8px', marginBottom: '8px', borderRadius: '4px',
@@ -157,7 +159,8 @@ function QuestionItem({ question, actors, onAnswer }) {
         }}>
           {answerKindLabel(question.answerKind)}
         </span>
-        <span style={{ fontSize: '11px', color: '#c8c8c8' }}>{question.prompt}</span>
+        <span style={{ fontSize: '11px', color: '#c8c8c8' }}>{lead}</span>
+        {why && <div data-question-why style={{ fontSize: '10px', color: COLOR.textSecondary, lineHeight: 1.4, marginTop: '3px' }}>{why[0].toUpperCase() + why.slice(1)}</div>}
       </div>
       {question.answerKind === ANSWER_KIND.QUANTITY && (
         <>

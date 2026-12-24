@@ -273,6 +273,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-202-document-intake-is-a-sheet-on-a-phone.gsn"
 
+                                    solution Adr203Tree
+                                    uuid b714fb00-6992-405f-87d8-a19013c9a0f1
+                                    summary "ADR-203 の論証木 (top goal PanelsAndTheHeaderAreFoundWithoutReading) を吊る。ロボットのパネルが物と同じ 4 群に畳め、スマホのヘッダーのアイコンに語が付く。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-203-the-robot-panel-folds-like-a-box.gsn"
+
                                 goal AnUnknownSizeIsDecidedByLooking
                                 uuid 67780650-1d24-4ab0-86ae-592f3db8448b
                                 summary "値の質問に、数値を打たずに見て・感覚で答えられる — 大きさを持つ値は比べる 3D の物と並べて、大きさを持たない値 (判定基準) はレーダーとスライダーで。数値を打つしかない質問は、想起の手前で利用者を止める"

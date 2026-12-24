@@ -1206,6 +1206,8 @@ export class AppController {
       setRole:     (role) => RoleService.setRole(role),
       getRole:     ()     => RoleService.getRole(),
       demoContext: ()     => this._demoCtrl.enter(),
+      /** What Edit Mode marks as pickable on the active body (#498), or null for a body with no such marks. */
+      pickMarks: () => this._meshView?.pickMarks?.() ?? null,
       // Swaps every robot's drawn geometry between Universal Robots' own
       // visual meshes ('realistic', default — ADR-149) and the bundled
       // primitive skeleton ('skeleton', fetched lazily on the way back —
@@ -3331,6 +3333,7 @@ export class AppController {
       this._meshView.clearVertexHover()
       this._meshView.clearEdgeHover()
       this._meshView.clearEditSelection()
+      this._meshView.setPickable(null)
     }
     this._uiView.clearExtrusionLabel()
     this._hoveredFace   = null
@@ -3418,6 +3421,7 @@ export class AppController {
   _enterEditMode3D() {
     this._scene.setEditSubstate('3d')
     this._editSelectMode = 'face'
+    this._meshView?.setPickable('face')
     this._uiView.updateMode('edit', '3d')
     this._editSelHandler.refreshStatus()
     this._updateMobileToolbar()

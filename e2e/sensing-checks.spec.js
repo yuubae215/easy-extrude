@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openPropertiesGroups } from './propertiesGroups.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 
@@ -11,6 +12,7 @@ import { spawnSync } from 'node:child_process'
  */
 
 async function boot(page) {
+  await openPropertiesGroups(page)
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
   await page.goto('./')
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()

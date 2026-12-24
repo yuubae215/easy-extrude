@@ -352,6 +352,7 @@ export class ImportedMeshView {
   clearVertexHover()      {}
   clearEdgeHover()        {}
   clearEditSelection()    {}
+  setPickable()           {}
   clearPivotDisplay()     {}
   showSnapCandidates()    {}
   showSnapNearest()       {}

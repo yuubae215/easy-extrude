@@ -1,5 +1,3 @@
-import { COLOR } from '../../theme/tokens.js'
-import { useRef } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { Section, NumRow, EditRow, NameInput, AXIS_COLORS } from './npanelShared.jsx'
 import { WORLD_LENGTH_UNIT, ANGLE_UNIT } from '../../view/PanelNumbers.js'
@@ -7,9 +5,20 @@ import { ROBOT_ROLE } from '../../domain/robotFrames.js'
 import { HandDeclarations } from './declarations/HandDeclarations.jsx'
 import { ArmDeclarations } from './declarations/ArmDeclarations.jsx'
 import { CameraDeclarations } from './declarations/CameraDeclarations.jsx'
+import { ChoiceSelect } from './ChoiceSelect.jsx'
 import { parentSelectOptions } from './parentSelectOptions.js'
 
-export function NPanelFrame({ data }) {
+const FRAME_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations'])
+
+/**
+ * A frame's body, in the parts the Properties groups place — the same four an
+ * object has (`view/PropertiesGroups.js`): `head` (the name), `shape` (where it
+ * is), `relations` (what it hangs from and carries) and `declarations` (what it
+ * is said to be: a robot's arm or hand, a camera).
+ *
+ * @param {{ data: object, part: 'head'|'shape'|'relations'|'declarations' }} props
+ */
+export function NPanelFrame({ data, part }) {
   const {
     pos, eulerDeg, name, locked,
     parentOptions, currentParentId,
@@ -20,7 +29,9 @@ export function NPanelFrame({ data }) {
 
   const callbacks = useUIStore(s => s.callbacks)
 
-  return (
+  if (!FRAME_PARTS.includes(part)) throw new Error(`NPanelFrame: undeclared part "${part}"`)
+
+  if (part === 'head') return (
     <div>
       {/* Name */}
       <div style={{ padding: '8px 10px 6px', borderBottom: '1px solid #3a3a3a' }}>
@@ -29,16 +40,11 @@ export function NPanelFrame({ data }) {
         </div>
         <NameInput name={name} onCommit={v => callbacks.onNPanelNameChange?.(v)} />
       </div>
+    </div>
+  )
 
-      {/* Parent dropdown */}
-      {!locked && parentOptions?.length > 0 && (
-        <ParentSection
-          parentOptions={parentOptions}
-          currentParentId={currentParentId}
-          onParentChange={id => callbacks.onNPanelFrameParentChange?.(id)}
-        />
-      )}
-
+  if (part === 'shape') return (
+    <div>
       {/* Location */}
       <Section title={locked ? 'Location (World)' : 'Location (Local)'} unit={WORLD_LENGTH_UNIT}>
         {locked ? (
@@ -72,22 +78,28 @@ export function NPanelFrame({ data }) {
           </>
         )}
       </Section>
+    </div>
+  )
+
+  if (part === 'relations') return (
+    <div>
+      {/* Parent dropdown */}
+      {!locked && parentOptions?.length > 0 && (
+        <ParentSection
+          parentOptions={parentOptions}
+          currentParentId={currentParentId}
+          onParentChange={id => callbacks.onNPanelFrameParentChange?.(id)}
+        />
+      )}
 
       {/* Unreferenced notice */}
       {unreferenced && (
-        <div style={{ padding: '8px 10px 6px', borderTop: '1px solid #3a3a3a' }}>
+        <div style={{ padding: '8px 10px 6px', borderBottom: '1px solid #3a3a3a' }}>
           <div style={{ fontSize: '11px', color: '#666', fontStyle: 'italic', fontFamily: 'sans-serif' }}>
             Nothing is linked to this frame
           </div>
         </div>
       )}
-
-      {/* The declarations this frame OWNS (ADR-164 D1): a robot's tcp carries
-          its hand, a robot's base carries what is declared about the arm. */}
-      {robotRole === ROBOT_ROLE.TCP  && <HandDeclarations hand={hand ?? null} />}
-      {robotRole === ROBOT_ROLE.BASE && <ArmDeclarations robotId={entityId ?? null} />}
-      {/* …and any other movable frame may BE a vision camera (ADR-164 D3). */}
-      {!robotRole && !locked && <CameraDeclarations camera={camera ?? null} frameId={entityId ?? null} />}
 
       {/* Child frames */}
       {(childFrames !== null || onAddChildFrame !== null) && (
@@ -99,42 +111,29 @@ export function NPanelFrame({ data }) {
       )}
     </div>
   )
+
+  return (
+    <div>
+      {/* The declarations this frame OWNS (ADR-164 D1): a robot's tcp carries
+          its hand, a robot's base carries what is declared about the arm. */}
+      {robotRole === ROBOT_ROLE.TCP  && <HandDeclarations hand={hand ?? null} />}
+      {robotRole === ROBOT_ROLE.BASE && <ArmDeclarations robotId={entityId ?? null} />}
+      {/* …and any other movable frame may BE a vision camera (ADR-164 D3). */}
+      {!robotRole && !locked && <CameraDeclarations camera={camera ?? null} frameId={entityId ?? null} />}
+    </div>
+  )
 }
 
 function ParentSection({ parentOptions, currentParentId, onParentChange }) {
-  const selectRef = useRef(null)
   return (
-    <div style={{ padding: '8px 10px 6px', borderBottom: '1px solid #3a3a3a' }}>
-      <div style={{ color: '#aaa', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '6px' }}>
-        Parent
-      </div>
-      <select
-        ref={selectRef}
-        defaultValue={currentParentId ?? ''}
-        key={currentParentId}
-        onChange={e => onParentChange?.(e.target.value)}
-        onFocus={e => { e.target.style.borderColor = COLOR.accent }}
-        onBlur={e => { e.target.style.borderColor = '#444' }}
-        onKeyDown={e => e.stopPropagation()}
-        style={{
-          width: '100%',
-          boxSizing: 'border-box',
-          background: '#383838',
-          border: '1px solid #444',
-          borderRadius: '3px',
-          padding: '3px 6px',
-          color: '#e8e8e8',
-          fontSize: '12px',
-          fontFamily: 'sans-serif',
-          outline: 'none',
-          cursor: 'pointer',
-        }}
-      >
-        {parentSelectOptions(parentOptions, currentParentId).map(opt => (
-          <option key={opt.value} value={opt.value} disabled={opt.disabled}>{opt.label}</option>
-        ))}
-      </select>
-    </div>
+    <Section title="Parent">
+      <ChoiceSelect
+        label="Parent"
+        options={parentSelectOptions(parentOptions, currentParentId)}
+        value={currentParentId ?? ''}
+        onChange={id => onParentChange?.(id)}
+      />
+    </Section>
   )
 }
 
