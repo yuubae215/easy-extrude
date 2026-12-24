@@ -289,7 +289,17 @@ test('議題化 → 決着は関与者全員の鍵を要る (D5 / n-ary)', async
 async function loadedWithoutDecision() {
   const svc = new ContextService(fakeScene())
   const d = doc()
-  await svc.loadContext({ ...d, decisions: d.decisions.filter(x => typeof x.resolves !== 'string') }, VC)
+  // 決定の値で置かれたカメラと、その検査も一緒に外す (読む先の無い参照は文書の誤り)。
+  const { layout, trace } = d.specification
+  await svc.loadContext({
+    ...d,
+    decisions: d.decisions.filter(x => typeof x.resolves !== 'string'),
+    acceptance: d.acceptance.filter(a => a.predicate.camera !== 'imaging_camera'),
+    specification: {
+      layout: { ...layout, entities: layout.entities.filter(e => e.ref !== 'imaging_camera') },
+      trace: trace.filter(t => t.to !== 'imaging_camera'),
+    },
+  }, VC)
   const conflict = svc.getValidatorResult().conflicts[0]
   await createTableConflictCommand(svc, 'ag_1', conflict.ref, 'vision_engineer', {}, VC).execute()
   const signature = svc.signatureForSettlement('ag_1', keyringOf(['vision_engineer', 'robot_engineer']))

@@ -221,7 +221,7 @@ test('R0\': an inverted region axis box is rejected', () => {
 test('compileContext surfaces checkResults alongside conflicts', () => {
   const out = compileContext(loadScenario())
   assert.ok(Array.isArray(out.checkResults))
-  assert.equal(out.checkResults.length, 4)
+  assert.equal(out.checkResults.length, 6)
   assert.equal(out.conflicts.length, 2)
 })
 

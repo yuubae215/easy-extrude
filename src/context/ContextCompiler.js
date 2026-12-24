@@ -12,6 +12,8 @@
  *
  *   { "$fact":     "f_bench.attrs.height.value" }  → scalar from a Given fact
  *   { "$decision": "d_bench_distance" }            → decision.nominal, verbatim
+ *   { "$decision": "d_footprint.x" }               → one axis of a decided position
+ *   { "$decision": "d_cell_joint.v_robot_base_x" } → one variable of a joint decision
  *   { "$expr":     "f_bench.attrs.height.value / 2" } → safe arithmetic (+ - * / parens)
  *
  * Resolution rules enforce the constitutional invariants:
@@ -21,8 +23,10 @@
  * @module context/ContextCompiler
  */
 
-import { UNKNOWN } from './ContextDslSchema.js'
-import { validateContext, navigate, constraintRef } from './ContextValidator.js'
+import { validateContext, constraintRef } from './ContextValidator.js'
+import { makeResolver, resolveNode, decisionRefsOf } from './LayoutReferences.js'
+
+export { resolveNode } from './LayoutReferences.js'
 
 /**
  * @param {object} ctx — Context DSL object (context/0.1, 0.2, or 0.3)
@@ -97,12 +101,12 @@ export function extractProvenance(ctx) {
     if (keys.length === 1 && (keys[0] === '$fact' || keys[0] === '$decision' || keys[0] === '$expr')) {
       const path = segs.join('.')
       if (keys[0] === '$decision') {
-        const decision = decisions.get(node.$decision)
+        const decision = decisions.get(decisionRefsOf(node, decisions)[0])
         const fact     = decision ? facts.get(decision.resolves) : undefined
         records.push({
           entityRef, path, marker: 'decision',
-          ref:          node.$decision,
-          nominal:      decision?.nominal,
+          ref:          decision?.ref ?? node.$decision,
+          nominal:      resolver.decision(node.$decision),
           status:       decision?.status,
           decidedBy:    decision?.decidedBy,
           rationale:    decision?.rationale,
@@ -125,132 +129,4 @@ export function extractProvenance(ctx) {
   for (const c of layout.constraints ?? []) walk(c, constraintRef(c), [])
 
   return records
-}
-
-// ── Reference resolution ──────────────────────────────────────────────────────
-
-function makeResolver(facts, decisions) {
-  return {
-    fact(path) {
-      const [factRef, ...rest] = path.split('.')
-      const fact = facts.get(factRef)
-      if (!fact) throw new Error(`$fact "${path}": fact "${factRef}" not found in given[]`)
-
-      const value = rest.length ? navigate(fact, rest) : fact
-      if (value === undefined) throw new Error(`$fact "${path}": path does not exist on fact "${factRef}"`)
-      if (value === UNKNOWN) {
-        throw new Error(`$fact "${path}" is "unknown" — 未確認の事実は仕様に流せない。先に確認するか Decision を記録すること`)
-      }
-      if (value !== null && typeof value === 'object' && 'interval' in value) {
-        throw new Error(`$fact "${path}" is an interval — interval は $decision 経由でのみ確定できる (ADR-046 invariant 2)`)
-      }
-      if (typeof value !== 'number' && typeof value !== 'string' && typeof value !== 'boolean') {
-        throw new Error(`$fact "${path}" must resolve to a scalar, got ${typeof value}`)
-      }
-      return value
-    },
-
-    decision(ref) {
-      const decision = decisions.get(ref)
-      if (!decision) throw new Error(`$decision "${ref}" not found in decisions[]`)
-      if (!('nominal' in decision)) throw new Error(`$decision "${ref}" has no nominal value`)
-      return decision.nominal
-    },
-
-    expr(source) {
-      return evaluateExpr(source, this)
-    },
-  }
-}
-
-/** Deep-walk a JSON node, substituting $fact / $decision / $expr markers. */
-export function resolveNode(node, resolver) {
-  if (Array.isArray(node)) return node.map(item => resolveNode(item, resolver))
-
-  if (node !== null && typeof node === 'object') {
-    const keys = Object.keys(node)
-    if (keys.length === 1) {
-      if (keys[0] === '$fact')     return resolver.fact(node.$fact)
-      if (keys[0] === '$decision') return resolver.decision(node.$decision)
-      if (keys[0] === '$expr')     return resolver.expr(node.$expr)
-    }
-    const out = {}
-    for (const [key, value] of Object.entries(node)) out[key] = resolveNode(value, resolver)
-    return out
-  }
-
-  return node
-}
-
-// ── Safe arithmetic expression evaluator (no eval) ────────────────────────────
-//
-// Grammar:  expr   := term (('+' | '-') term)*
-//           term   := factor (('*' | '/') factor)*
-//           factor := NUMBER | IDENT_PATH | '(' expr ')' | '-' factor
-//
-// IDENT_PATH (e.g. f_bench.attrs.height.value) resolves through resolver.fact().
-
-function evaluateExpr(source, resolver) {
-  const tokens = tokenize(source)
-  let pos = 0
-
-  const peek = () => tokens[pos]
-  const next = () => tokens[pos++]
-
-  function expr() {
-    let value = term()
-    while (peek() === '+' || peek() === '-') {
-      const op = next()
-      const rhs = term()
-      value = op === '+' ? value + rhs : value - rhs
-    }
-    return value
-  }
-
-  function term() {
-    let value = factor()
-    while (peek() === '*' || peek() === '/') {
-      const op = next()
-      const rhs = factor()
-      value = op === '*' ? value * rhs : value / rhs
-    }
-    return value
-  }
-
-  function factor() {
-    const token = next()
-    if (token === undefined) throw new Error(`$expr "${source}": unexpected end of expression`)
-    if (token === '(') {
-      const value = expr()
-      if (next() !== ')') throw new Error(`$expr "${source}": missing ")"`)
-      return value
-    }
-    if (token === '-') return -factor()
-    if (typeof token === 'number') return token
-    // identifier path → fact resolution (must be numeric)
-    const value = resolver.fact(token)
-    if (typeof value !== 'number') {
-      throw new Error(`$expr "${source}": "${token}" resolved to non-number`)
-    }
-    return value
-  }
-
-  const value = expr()
-  if (pos !== tokens.length) throw new Error(`$expr "${source}": unexpected token "${tokens[pos]}"`)
-  return value
-}
-
-function tokenize(source) {
-  const tokens = []
-  const re = /\s*(\d+\.?\d*|[A-Za-z_][\w.]*|[+\-*/()])/y
-  let lastIndex = 0
-  while (lastIndex < source.length) {
-    re.lastIndex = lastIndex
-    const match = re.exec(source)
-    if (!match) throw new Error(`$expr "${source}": invalid character at position ${lastIndex}`)
-    const raw = match[1]
-    tokens.push(/^\d/.test(raw) ? Number(raw) : raw)
-    lastIndex = re.lastIndex
-  }
-  return tokens
 }

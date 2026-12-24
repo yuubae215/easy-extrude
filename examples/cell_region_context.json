@@ -146,6 +146,53 @@
             { "x": 1800, "y":  100 },
             { "x": 1300, "y":  100 }
           ]
+        },
+        {
+          "ref": "robot_pedestal",
+          "type": "Solid",
+          "name": "Robot pedestal",
+          "dimensions": {"x": 220, "y": 220, "z": 400},
+          "position": {"x": {"$decision": "d_footprint.x"}, "y": {"$decision": "d_footprint.y"}, "z": 200}
+        },
+        {
+          "ref": "robot_base",
+          "type": "CoordinateFrame",
+          "name": "robot_base",
+          "robotRole": "base",
+          "robotModel": "ur5e",
+          "position": {"x": {"$decision": "d_footprint.x"}, "y": {"$decision": "d_footprint.y"}, "z": 400}
+        },
+        {
+          "ref": "tcp",
+          "type": "CoordinateFrame",
+          "name": "tcp",
+          "robotRole": "tcp",
+          "parentRef": "robot_base",
+          "mountedOn": "flange",
+          "position": {"x": 0, "y": 0, "z": 150}
+        },
+        {
+          "ref": "pick_table",
+          "type": "Solid",
+          "name": "Pick table",
+          "dimensions": {"x": 300, "y": 300, "z": 350},
+          "position": {"x": 1250, "y": 600, "z": 175}
+        },
+        {
+          "ref": "workpiece",
+          "type": "Solid",
+          "name": "Workpiece",
+          "dimensions": {"x": 80, "y": 40, "z": 60},
+          "position": {"x": 1250, "y": 600, "z": 380}
+        },
+        {
+          "ref": "imaging_camera",
+          "type": "CoordinateFrame",
+          "name": "camera at the imaging pose",
+          "description": "The 5MP hand-eye camera with the 25 mm lens the decision asks for, at the decided working distance above the workpiece (top at z = 410).",
+          "position": {"x": 1250, "y": 600, "z": {"$expr": "410 + d_standoff"}},
+          "rotation": {"x": 1, "y": 0, "z": 0, "w": 0},
+          "camera": {"fovHalfAngles": {"horizontal": 0.22, "vertical": 0.185}, "resolution": {"width": 2448, "height": 2048}}
         }
       ],
       "constraints": []
@@ -153,7 +200,13 @@
 
     "trace": [
       { "from": "r_vision_footprint", "to": "vision_zone", "kind": "constrains" },
-      { "from": "r_mech_footprint",   "to": "mech_zone",   "kind": "constrains" }
+      { "from": "r_mech_footprint",   "to": "mech_zone",   "kind": "constrains" },
+      { "from": "d_footprint", "to": "robot_pedestal", "kind": "derives" },
+      { "from": "d_footprint", "to": "robot_base", "kind": "derives" },
+      { "from": "d_footprint", "to": "tcp", "kind": "derives" },
+      { "from": "r_cam_resolution", "to": "pick_table", "kind": "constrains" },
+      { "from": "r_cam_resolution", "to": "workpiece", "kind": "constrains" },
+      { "from": "d_standoff", "to": "imaging_camera", "kind": "derives" }
     ]
   },
 
@@ -210,6 +263,18 @@
         ]
       },
       "requires": ["f_bolt.spec"]
+    },
+    {
+      "ref": "a_reach_workpiece",
+      "mode": "static",
+      "predicate": {"kind": "robot_reach", "robot": "robot_base", "target": "workpiece"},
+      "requires": []
+    },
+    {
+      "ref": "a_sees_workpiece",
+      "mode": "static",
+      "predicate": {"kind": "camera_sees", "camera": "imaging_camera", "target": "workpiece", "minPixels": 400},
+      "requires": []
     }
   ]
 }

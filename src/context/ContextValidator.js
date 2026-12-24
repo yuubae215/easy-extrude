@@ -102,7 +102,10 @@ import { isEndUser, jobFunctionOf, writesLegacyStanceRole } from './ActorStance.
 import { lineStatus, lineDrift, LINE_STATUS, agreementOf } from './CriteriaLine.js'
 import { arrangementIssues, claimConflicts } from '../domain/arrangement.js'
 import { arrangementWorldOf } from '../layout/ArrangementReport.js'
+import { layoutForChecks, navigate } from './LayoutReferences.js'
 import { againstErrors } from './ValueAgainst.js'
+
+export { navigate } from './LayoutReferences.js'
 
 /**
  * @param {object} ctx — Context DSL object
@@ -117,6 +120,10 @@ export function validateContext(ctx, { armOf = null } = {}) {
   const openQuestions = []
   const blockedChecks = []
   const checkResults  = []
+  // A check judges a thing where the document's own values put it — a decided
+  // position included (ADR-201 D3). Resolved once, and only if a check asks.
+  let resolvedLayout = null
+  const judgedLayout = () => (resolvedLayout ??= { of: layoutForChecks(ctx) }).of
 
   if (!ctx || typeof ctx !== 'object') {
     return { valid: false, errors: ['Context DSL must be a non-null object'], openQuestions, blockedChecks, conflicts: [], negotiationClusters: [], promoted: [], checkResults, arrangementConflicts: [] }
@@ -691,12 +698,12 @@ export function validateContext(ctx, { armOf = null } = {}) {
           let unresolved = null
           let judged = null
           if (SENSING_PREDICATE_KINDS.includes(predicate.kind)) {
-            const r = resolveSensingOperands(predicate, ctx.specification?.layout)
+            const r = resolveSensingOperands(predicate, judgedLayout())
             if (r.blockedBy) unresolved = r.blockedBy
             else predicate = { ...predicate, resolved: r.operands }
           } else if (isNamedArmPredicate(predicate)) {
             // ADR-197 S2: a robot and a part by name, measured from the layout.
-            judged = judgeArmPredicate(predicate, ctx.specification?.layout, armOf)
+            judged = judgeArmPredicate(predicate, judgedLayout(), armOf)
             unresolved = judged.blockedBy ?? null
           }
           if (unresolved) {
@@ -736,16 +743,6 @@ export function isInterval(iv) {
 /** Canonical ref form for a constraint, e.g. "constraint:robot_base→robot_mount". */
 export function constraintRef(c) {
   return `constraint:${c.source}→${c.target}`
-}
-
-/** Navigate an object along a path segment array; undefined if missing. */
-export function navigate(obj, segments) {
-  let node = obj
-  for (const seg of segments) {
-    if (node == null || typeof node !== 'object') return undefined
-    node = node[seg]
-  }
-  return node
 }
 
 /**
