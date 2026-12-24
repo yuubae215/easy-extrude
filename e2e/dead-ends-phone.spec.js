@@ -24,7 +24,7 @@ async function load(page, template) {
   await expect.poll(() => store(page, 'return !!s.context.variableStandings')).toBe(true)
 }
 
-test('one tap from Properties to the Matrix row, and Properties can still be closed', async ({ page }) => {
+test('one tap from Properties to the Matrix row, and Properties steps aside and can be reopened', async ({ page }) => {
   await boot(page)
   await load(page, 'cell_simple')
   await store(page, `s.callbacks.onSelectVariable('v_working_distance')`)
@@ -34,7 +34,11 @@ test('one tap from Properties to the Matrix row, and Properties can still be clo
   await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
   await expect(page.locator('[data-variable-header="v_working_distance"]')).toBeAttached()
   expect(await store(page, 'return s.selection')).toEqual({ kind: 'variables', members: ['v_working_distance'] })
-  // After landing, the way out of Properties is still on screen.
+  // Properties lies over the 3D view on a phone and the panel stands folded under it,
+  // so landing closes it (ADR-200 D3) — and it can be opened and closed again.
+  await expect(page.locator('[data-variable-header="v_working_distance"]')).toBeInViewport()
+  await expect(page.locator('[data-properties-close]')).not.toBeInViewport()
+  await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
   await expect(page.locator('[data-properties-close]')).toBeInViewport()
   await page.locator('[data-properties-close]').tap()
   await expect(page.locator('[data-variable-header="v_working_distance"]')).toBeInViewport()

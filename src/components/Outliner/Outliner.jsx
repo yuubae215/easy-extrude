@@ -12,8 +12,7 @@ import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { RowMark, WordBadge } from './RowGlyphs.jsx'
 import { LONG_PRESS } from '../../view/LongPress.js'
 import { BOTTOM_TIER, bottomEdgeOffset, LEFT_DOCK, LEFT_DRAWER_WIDTH } from '../../view/EdgeOccupancy.js'
-import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
-import { floorIsOpen } from '../../view/FloorTabs.js'
+import { useLeftDockWidth, useIsNarrowViewport, useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
 import { documentAdopted } from '../../view/DocPresence.js'
 import { SELECTION_KIND } from '../../domain/selection.js'
 import {
@@ -583,7 +582,6 @@ export function Outliner() {
   const tour          = useUIStore(s => s.tour)
   const tourFacts     = useUIStore(s => s.tourFacts)
   const contextActive = useUIStore(s => s.context.active)
-  const floorOpen     = useUIStore(floorIsOpen)
   const demoActive    = useUIStore(s => s.demo.active)
   const galleryOpen   = useUIStore(s => stageIs(s.stage, SCREEN_CLAIM.CONTEXT_TEMPLATE_GALLERY))
   const reduced       = useReducedMotion()
@@ -609,7 +607,7 @@ export function Outliner() {
     ? new Set(selection.members)
     : new Set()
   const isMobile = useIsNarrowViewport()
-  const toolbar  = useToolbarPresence()
+  const edge  = useBottomEdge()
 
   const add = navigatorAdd(side, semantic)
   const pulseAdd = side === NAVIGATOR_SIDE.GEOMETRY && tourVisible(tour, { contextActive, demoActive, galleryOpen, narrow: isMobile })
@@ -633,7 +631,7 @@ export function Outliner() {
       width: isMobile ? LEFT_DRAWER_WIDTH : dockWidth,
       // 下端は共有資源 (原則 #26 / ADR-106 D6)。場が下部に開いたら**退く** —
       // 覆われるのでも、消されるのでもない (右端で起きた 3 つの回避策の再演を避ける)。
-      bottom: bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen }),
+      bottom: bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.DOCK }),
       background: '#1c1c1c',
       borderRight: '1px solid #111',
       color: '#e8e8e8',

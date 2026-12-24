@@ -54,7 +54,7 @@ export function Header() {
   const narrow = useIsNarrowViewport()
 
   return (
-    <header style={{
+    <header data-narrow={narrow || undefined} style={{
       position:    'fixed',
       top:         '0',
       left:        '0',

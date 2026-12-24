@@ -22,7 +22,7 @@ import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Ch
  * principle forbids (a comment is not a computation; the two drift). Toasts live
  * at bottom-CENTER, so they never collide. An active overlay (Context / demo /
  * template gallery) suppresses the card entirely via `tourVisible` — it does not
- * stack against them, which is also why `floorOpen` is not passed here.
+ * stack against them, which is also why `floor` is not passed here.
  *
  * Entry slide-fade is Tier A chrome motion ("a new quest arrived"), keyed on
  * the step so each advance re-plays it; reduced motion shows the card in

@@ -64,7 +64,7 @@ export function ToolbarButton({
         alignItems:       'center',
         justifyContent:   'center',
         gap:              '3px',
-        padding:          '6px 4px',
+        padding:          '6px 1px',   // six slots on a phone: CONFIRM needs the width (#492)
         flex:             '1 0 0',
         minHeight:        '48px',
         background:       bg,
@@ -88,7 +88,7 @@ export function ToolbarButton({
       <span style={{
         fontSize:      '9px',
         fontWeight:    '500',
-        letterSpacing: '0.04em',
+        letterSpacing: '0',
         textTransform: 'uppercase',
         opacity:       (disabled && !indicator) ? '0.55' : '0.7',
         width:         '100%',

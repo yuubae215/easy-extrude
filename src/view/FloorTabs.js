@@ -76,23 +76,6 @@ export const RETIRED_FLOOR_TABS = Object.freeze([
     why: '入力 (熟練者のフォーム)。同上 — **恒久住所**' },
 ])
 
-/**
- * **下端の器が開いているか** — 下端の占有量を尋ねる全員が読む唯一の述語。
- *
- * production の場 (`context.active`) とチュートリアルの Inspector
- * (`demo.inspectorTab`) は **同じ住所**を共有する (ADR-106 D2) ので、下端から見れば
- * 1 つの事実である。5 箇所に `s.context.active || !!s.demo.inspectorTab` と書くと、
- * その事実に 5 つの写しができる — 3 人目の器が生まれた日に 4 箇所しか直らない形
- * であり、それは本 ADR が右端で潰した病気そのもの (§1.1)。
- *
- * 占有量そのものは `EdgeOccupancy` が計算する。ここが答えるのは
- * 「占有しているか」だけで、`EdgeOccupancy` は uiStore の形を知らない。
- *
- * @param {{context: {active: boolean}, demo: {inspectorTab: string|null}}} state
- * @returns {boolean}
- */
-export const floorIsOpen = state => state.context.active || !!state.demo.inspectorTab
-
 /** 値域の集合 (検査と guard が同じ源を読む — §1.1)。 */
 const FLOOR_TAB_IDS = new Set(Object.values(FLOOR_TAB))
 

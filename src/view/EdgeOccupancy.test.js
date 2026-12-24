@@ -21,6 +21,7 @@ import {
   LEFT_CORNER_STACK, leftCornerBottom,
 } from './EdgeOccupancy.js'
 import { MIN_SUPPORTED_WIDTH } from './Viewport.js'
+import { FLOOR_STANCE } from './FloorSheet.js'
 import { TOOLBAR, isNarrowPresence } from './ToolbarPresence.js'
 
 const PRESENCES = Object.values(TOOLBAR)
@@ -50,9 +51,9 @@ test('一時のツールバー (広い画面のタッチ) — z が上の浮遊�
   assert.equal(lifted(BOTTOM_TIER.ABOVE_INFOBAR), 0)
   // 場の高さは広いレイアウトのもの (TRANSIENT は狭くない)。
   assert.equal(
-    bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier: BOTTOM_TIER.DOCK, floorOpen: true })
+    bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier: BOTTOM_TIER.DOCK, floor: FLOOR_STANCE.HALF })
       - bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier: BOTTOM_TIER.DOCK }),
-    floorHeight({ toolbar: TOOLBAR.NONE }))
+    floorHeight({ toolbar: TOOLBAR.NONE, floor: FLOOR_STANCE.HALF }))
 })
 
 test('宣言された段はすべて計算できる (宣言と実装が揃っている)', () => {
@@ -69,16 +70,16 @@ test('InfoBar は場が開いても動かない — 下端の基準である (AD
   // この段だけは場の開閉に反応しない。キーヒントを読む位置が場の開閉で変わると、
   // 「使えない操作は消さない」を守っている意味が無くなる。
   for (const toolbar of PRESENCES) {
-    const closed = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.ABOVE_INFOBAR, floorOpen: false })
-    const open   = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.ABOVE_INFOBAR, floorOpen: true })
+    const closed = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.ABOVE_INFOBAR, floor: FLOOR_STANCE.CLOSED })
+    const open   = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.ABOVE_INFOBAR, floor: FLOOR_STANCE.HALF })
     assert.equal(closed, open, 'モバイルツールバーの住所が場の開閉で動いている')
     assert.equal(closed, 26, 'InfoBar の高さが下端の基準になっていない')
   }
 })
 
 test('場自身は自分の高さの上に立たない (段 FLOOR は場を項に含まない)', () => {
-  const closed = bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier: BOTTOM_TIER.FLOOR, floorOpen: false })
-  const open   = bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier: BOTTOM_TIER.FLOOR, floorOpen: true })
+  const closed = bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier: BOTTOM_TIER.FLOOR, floor: FLOOR_STANCE.CLOSED })
+  const open   = bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier: BOTTOM_TIER.FLOOR, floor: FLOOR_STANCE.HALF })
   assert.equal(closed, open)
   assert.equal(closed, 26)
   // mobile では InfoBar + ツールバーの上に開く。
@@ -89,9 +90,9 @@ test('場が開くと下端の住人はちょうど場の高さだけ退く — 
   // 右端で起きた「ずらす / 消す / 被せる」を下端で再演しないことの、算術側の表明。
   for (const tier of [BOTTOM_TIER.DOCK, BOTTOM_TIER.FLOATING, BOTTOM_TIER.TOAST]) {
     for (const toolbar of PRESENCES) {
-      const closed = bottomEdgeOffset({ toolbar, tier, floorOpen: false })
-      const open   = bottomEdgeOffset({ toolbar, tier, floorOpen: true })
-      assert.equal(open - closed, floorHeight({ toolbar }),
+      const closed = bottomEdgeOffset({ toolbar, tier, floor: FLOOR_STANCE.CLOSED })
+      const open   = bottomEdgeOffset({ toolbar, tier, floor: FLOOR_STANCE.HALF })
+      assert.equal(open - closed, floorHeight({ toolbar, floor: FLOOR_STANCE.HALF }),
         `段 ${tier} (toolbar=${toolbar}) の退き量が場の高さと一致しない`)
     }
   }
@@ -105,11 +106,11 @@ test('段は単調 — 上の段ほど高い (重なりを算術で禁じる)', 
     BOTTOM_TIER.TOAST,
   ]
   for (const toolbar of PRESENCES) {
-    for (const floorOpen of [false, true]) {
-      const px = order.map(tier => bottomEdgeOffset({ toolbar, tier, floorOpen }))
+    for (const floor of [FLOOR_STANCE.CLOSED, FLOOR_STANCE.FOLDED, FLOOR_STANCE.HALF]) {
+      const px = order.map(tier => bottomEdgeOffset({ toolbar, tier, floor }))
       for (let i = 1; i < px.length; i++) {
         assert.ok(px[i] >= px[i - 1],
-          `段の順序が崩れている (toolbar=${toolbar}, floorOpen=${floorOpen}): ${JSON.stringify(px)}`)
+          `段の順序が崩れている (toolbar=${toolbar}, floor=${floor}): ${JSON.stringify(px)}`)
       }
     }
   }
@@ -120,16 +121,16 @@ test('段は単調 — 上の段ほど高い (重なりを算術で禁じる)', 
 })
 
 test('譲られたツールバーの高さは場が受け取る — 3D の高さは変わらず、場の中身が増える (ADR-194 D1)', () => {
-  const standingTop = bottomEdgeOffset({ toolbar: TOOLBAR.STANDING, tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar: TOOLBAR.STANDING })
-  const yieldedTop  = bottomEdgeOffset({ toolbar: TOOLBAR.YIELDED,  tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar: TOOLBAR.YIELDED })
+  const standingTop = bottomEdgeOffset({ toolbar: TOOLBAR.STANDING, tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar: TOOLBAR.STANDING, floor: FLOOR_STANCE.HALF })
+  const yieldedTop  = bottomEdgeOffset({ toolbar: TOOLBAR.YIELDED,  tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar: TOOLBAR.YIELDED, floor: FLOOR_STANCE.HALF })
   assert.equal(yieldedTop, standingTop, '場の上端が動くと 3D の見える量が変わってしまう')
-  assert.equal(floorHeight({ toolbar: TOOLBAR.YIELDED }) - floorHeight({ toolbar: TOOLBAR.STANDING }), 60)
+  assert.equal(floorHeight({ toolbar: TOOLBAR.YIELDED, floor: FLOOR_STANCE.HALF }) - floorHeight({ toolbar: TOOLBAR.STANDING, floor: FLOOR_STANCE.HALF }), 60)
   // 譲ったあいだ、端に密着する住人 (N パネル) も動かない。
   assert.equal(
-    bottomEdgeOffset({ toolbar: TOOLBAR.YIELDED,  tier: BOTTOM_TIER.DOCK, floorOpen: true }),
-    bottomEdgeOffset({ toolbar: TOOLBAR.STANDING, tier: BOTTOM_TIER.DOCK, floorOpen: true }))
+    bottomEdgeOffset({ toolbar: TOOLBAR.YIELDED,  tier: BOTTOM_TIER.DOCK, floor: FLOOR_STANCE.HALF }),
+    bottomEdgeOffset({ toolbar: TOOLBAR.STANDING, tier: BOTTOM_TIER.DOCK, floor: FLOOR_STANCE.HALF }))
   assert.ok(isNarrowPresence(TOOLBAR.YIELDED))
-  assert.throws(() => floorHeight({ toolbar: 'somewhere' }), /TOOLBAR のいずれでもない/)
+  assert.throws(() => floorHeight({ toolbar: 'somewhere', floor: FLOOR_STANCE.HALF }), /TOOLBAR のいずれでもない/)
 })
 
 test('場は 3D を覆い切らない高さである (ADR-106 D1 の禁止事項)', () => {
@@ -137,10 +138,41 @@ test('場は 3D を覆い切らない高さである (ADR-106 D1 の禁止事項
   // 「器の高さがビューポートに対して支配的でない」ことまで — 実際に 3D が読めるかは
   // e2e の側 (境界は宣言であって推論ではない)。
   for (const toolbar of PRESENCES) {
-    const h = floorHeight({ toolbar })
+    const h = floorHeight({ toolbar, floor: FLOOR_STANCE.HALF })
     assert.ok(h >= 180, `場が低すぎて actor × variable の表が読めない (${h}px)`)
     assert.ok(h <= 320, `場が高すぎる — 3D を覆い切る器はモーダルであって場ではない (${h}px)`)
   }
+})
+
+test('畳んだ場は見出しの行だけ — 指で押せる高さで、幅にもツールバーにもよらない (ADR-200 D1)', () => {
+  for (const toolbar of PRESENCES) {
+    assert.equal(floorHeight({ toolbar, floor: FLOOR_STANCE.FOLDED }), 45)
+    assert.equal(floorHeight({ toolbar, floor: FLOOR_STANCE.CLOSED }), 0)
+  }
+})
+
+test('大きくした場はギズモの真下で止まる — 上端はツールバーの出方で動かない (ADR-200 D1 / ADR-106 D1)', () => {
+  for (const viewportHeight of [667, 740, 915]) {
+    for (const toolbar of [TOOLBAR.YIELDED, TOOLBAR.STANDING]) {
+      const at = { toolbar, floor: FLOOR_STANCE.LARGE, viewportHeight }
+      const top = viewportHeight - bottomEdgeOffset({ ...at, tier: BOTTOM_TIER.FLOOR }) - floorHeight(at)
+      assert.equal(top, 182, `上端が ${top}px (toolbar=${toolbar}, 窓 ${viewportHeight}px)`)
+    }
+  }
+  // 低い窓 (横向き) では「半分」より小さくならない。
+  assert.equal(floorHeight({ toolbar: TOOLBAR.YIELDED, floor: FLOOR_STANCE.LARGE, viewportHeight: 375 }),
+    floorHeight({ toolbar: TOOLBAR.YIELDED, floor: FLOOR_STANCE.HALF }))
+  assert.throws(() => floorHeight({ toolbar: TOOLBAR.YIELDED, floor: FLOOR_STANCE.LARGE }), /viewportHeight/)
+  assert.throws(() => floorHeight({ toolbar: TOOLBAR.YIELDED }), /FLOOR_STANCE/)
+})
+
+test('大きくした場の上へ LINK NETWORK は上がらない — 残りの帯に入らないので「半分」の位置に留まる (ADR-200 D3)', () => {
+  const at = floor => ({ toolbar: TOOLBAR.YIELDED, floor, viewportHeight: 667 })
+  assert.equal(bottomEdgeOffset({ ...at(FLOOR_STANCE.LARGE), tier: BOTTOM_TIER.FLOATING }),
+               bottomEdgeOffset({ ...at(FLOOR_STANCE.HALF),  tier: BOTTOM_TIER.FLOATING }))
+  // 通知は読まれなければ意味が無いので、場の上に出る。
+  assert.ok(bottomEdgeOffset({ ...at(FLOOR_STANCE.LARGE), tier: BOTTOM_TIER.TOAST })
+          > bottomEdgeOffset({ ...at(FLOOR_STANCE.HALF),  tier: BOTTOM_TIER.TOAST }))
 })
 
 test('左端と上端は場の開閉に反応しない (端ごとに所有者は 1 つ / ADR-105 D6)', () => {

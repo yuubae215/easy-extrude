@@ -35,7 +35,7 @@ import { Face }            from '../graph/Face.js'
 import { ICONS }           from '../view/UIView.js'
 import { NodeEditorView }  from '../view/NodeEditorView.js'
 import { LinkNetworkView } from '../view/LinkNetworkView.js'
-import { floorIsOpen }     from '../view/FloorTabs.js'
+import { floorStance, floorShowsContents } from '../view/FloorSheet.js'
 import { viewElevation }   from '../view/MapVisualMath.js'
 import { CommandStack }              from '../service/CommandStack.js'
 import { createExtrudeSketchCommand } from '../command/ExtrudeSketchCommand.js'
@@ -1123,6 +1123,9 @@ export class AppController {
     useUIStore.subscribe((s, prev) => {
       if (s.nPanelVisible !== prev.nPanelVisible) this._updateGizmoOffset()
       if (s.context.active !== prev.context.active ||
+          s.context.floorSize !== prev.context.floorSize ||
+          s.nPanelVisible !== prev.nPanelVisible ||
+          s.outlinerDrawerOpen !== prev.outlinerDrawerOpen ||
           s.demo.inspectorTab !== prev.demo.inspectorTab ||
           s.outlinerWidth !== prev.outlinerWidth ||
           s.toolbarExit !== prev.toolbarExit) {
@@ -2512,6 +2515,19 @@ export class AppController {
   }
 
   /**
+   * Closes whichever drawer lies over the 3D view — narrow layout only; on a wide
+   * one both panels are docked and stay. The requirements panel stands folded under
+   * an open drawer (`floorStance`), so a press that leads to the panel has to clear
+   * it, or it lands on a title row (ADR-200 D3).
+   */
+  closeDrawers() {
+    if (!isNarrowViewport()) return
+    if (this._outlinerView?.isDrawerOpen) this._outlinerView.closeDrawer()
+    if (this._uiView.nPanelVisible) this._toggleNPanel()
+    this._syncDrawerBackdrop()
+  }
+
+  /**
    * Re-derives the drawer backdrop from **which drawer is open** — the sole
    * writer of `backdropCallback` on the controller side (原則 #4).
    *
@@ -2577,6 +2593,7 @@ export class AppController {
    */
   _updateLinkNetworkEdges() {
     const s = useUIStore.getState()
+    const floor = floorStance(s, isNarrowViewport())
     this._linkNetworkView?.setEdgeOffsets({
       // `EdgeOccupancy` の `isMobile` は**レイアウトの幅**を意味する (ADR-114)。
       // ここは長らく入力の粗さ (`pointer: coarse`) を渡しており、粗いポインタの
@@ -2586,8 +2603,9 @@ export class AppController {
       dockWidth: leftDockWidth({ chosen: s.outlinerWidth, viewport: window.innerWidth }),
       // The operation toolbar is read as its presence, not as the width: a touch
       // grab raises it on a wide layout too (Issue #491).
-      toolbar:   toolbarPresence({ narrow: isNarrowViewport(), finePointer: hasFinePointer(), exitRow: s.toolbarExit, floorOpen: floorIsOpen(s) }),
-      floorOpen: floorIsOpen(s),
+      toolbar:   toolbarPresence({ narrow: isNarrowViewport(), finePointer: hasFinePointer(), exitRow: s.toolbarExit, floorOpen: floorShowsContents(floor) }),
+      floor,
+      viewportHeight: window.innerHeight,
     })
   }
 

@@ -127,8 +127,8 @@ block-beta
 The toolbar maintains a **fixed slot count** per state.
 Empty slots are filled with `{spacer: true}` to prevent layout shifts.
 
-**While the requirements panel is open on a narrow layout, the row is not drawn** and the panel
-takes its 60px (`TOOLBAR.YIELDED` — ADR-194 D1). An exit row (Confirm / Cancel) never yields.
+**While the requirements panel shows its contents on a narrow layout, the row is not drawn** and the panel
+takes its 60px (`TOOLBAR.YIELDED` — ADR-194 D1); folded to its title row, the row is back (ADR-200 D2). An exit row (Confirm / Cancel) never yields.
 
 | App State | Slot 1 | Slot 2 | Slot 3 | Slot 4 | Slot 5 | Slot 6 |
 |-----------|--------|--------|--------|--------|--------|--------|
@@ -259,8 +259,8 @@ z:0    ── 3D canvas (Three.js renderer)
 
 | Component | Position | Dimensions |
 |-----------|----------|------------|
-| Context Inspector (tutorial, ADR-047) | `fixed; left:0; right:0; bottom:<EdgeOccupancy FLOOR>` | height 260px desktop / 220px mobile (280px while the mobile toolbar yields — ADR-194 D1; `floorHeight({ toolbar })`) — **the same container as the production floor** (ADR-106 D2) |
-| Context Layer (ADR-050 — production negotiation / authoring / region ghost) | `fixed; left:0; right:0; bottom:<EdgeOccupancy FLOOR>; z:85` (full-width bottom panel, above the InfoBar) | height 260px desktop / 220px mobile, **280px on a phone while it is open** — the mobile toolbar yields its 60px to it unless the row is an exit (ADR-194 D1, `TOOLBAR.YIELDED`). All three `context.mode`s (negotiate/author/ghost) share this one container. The tab row is width-driven, not `flex:1`, and scrolls sideways when wider than the screen (ADR-194 D2) |
+| Context Inspector (tutorial, ADR-047) | `fixed; left:0; right:0; bottom:<EdgeOccupancy FLOOR>` | height 260px desktop / 220px mobile (280px while the mobile toolbar yields — ADR-194 D1; `floorHeight`, always the half height) — **the same container as the production floor** (ADR-106 D2) |
+| Context Layer (ADR-050 — production negotiation / authoring / region ghost) | `fixed; left:0; right:0; bottom:<EdgeOccupancy FLOOR>; z:85` (full-width bottom panel, above the InfoBar) | height 260px desktop / 220px mobile, on a phone one of three heights (ADR-200): folded 45px, half **280px**, large up to y 182 (just below the view gizmo). At half and large the mobile toolbar yields its 60px to it unless the row is an exit (ADR-194 D1, `TOOLBAR.YIELDED`). All three `context.mode`s (negotiate/author/ghost) share this one container. The tab row is width-driven, not `flex:1`, and scrolls sideways when wider than the screen (ADR-194 D2) |
 | Document intake (ADR-106 D3 — **provisional** until ADR-108) | `fixed; top:40px; left:0; bottom:<EdgeOccupancy DOCK>; z:120` | width 420px desktop / full-width mobile. Transient overlay (like the Template Gallery), so it does NOT join the edge budget |
 | Template Gallery (ADR-051 Phase 2 — starter-template picker) | `fixed; inset:0` centred modal over a `rgba(0,0,0,0.6)` backdrop; **z-index 300** (above all edge panels — transient, PHILOSOPHY #26) | dialog `width: min(720px, 92vw); max-height: 86vh`; category-grouped card grid `repeat(auto-fill, minmax(200px, 1fr))` |
 | Grasp Search panel (ADR-057 placement — UI→DSL→BFF→grasp-search verification) | A **section inside `NPanel`**, beside the selected robot (ADR-105 D5 / ADR-106 D3). It was the `'grasp'` tab of the floor, which meant a single-owner question was routed through the room built for multi-owner ones. Rides the existing right dock, so **no new edge footprint / no `_updateGizmoOffset` term** (PHILOSOPHY #26) | weights/topN input row + Run button + status line + ranked candidate cards (boolean chips + `objectiveScores` bars + client sort + `selectedRank` highlight) |

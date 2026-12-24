@@ -435,12 +435,12 @@ export class LinkNetworkView {
    * `toolbar` (`toolbarPresence`), so the panel also steps over the transient
    * toolbar a touch grab raises on a wide layout.
    *
-   * @param {{isMobile: boolean, toolbar: string, floorOpen?: boolean}} occupancy
+   * @param {{isMobile: boolean, toolbar: string, floor?: string, viewportHeight?: number}} occupancy
    */
-  setEdgeOffsets({ isMobile, dockWidth, toolbar, floorOpen = false }) {
+  setEdgeOffsets({ isMobile, dockWidth, toolbar, floor, viewportHeight }) {
     // The lowest occupant of the bottom-left corner: nothing below it to stack on.
     this._panelEl.style.bottom =
-      `${leftCornerBottom({ occupant: 'link-network', toolbar, floorOpen, heights: {} })}px`
+      `${leftCornerBottom({ occupant: 'link-network', toolbar, floor, viewportHeight, heights: {} })}px`
     this._panelEl.style.left   = `${leftEdgeOffset({ isMobile, dockWidth })}px`
   }
 

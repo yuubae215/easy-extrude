@@ -1,0 +1,155 @@
+GOALS adr200_the_phone_panel_has_three_heights
+
+goal ThePhonePanelGivesTheViewBack
+uuid aa2b029a-74eb-4829-bb0a-6a4aec6aa188
+summary "ADR-200 は p_reach を上げる: スマホで要件パネルを閉じずに 3D を画面の 7 割で見られ、同じパネルで質問も広く読める"
+state ToBeDeveloped
+labels schema-adr, adr-200, term-p-reach, change-first-view
+artifacts
+- "docs/adr/ADR-200-the-phone-panel-has-three-heights.md"
+
+    context NowThePanelHasOneHeight
+    uuid 6e342aff-c014-4b95-b8d0-09f2fab6341e
+    summary "現状: 要件パネルを開くと 3D は 321px (48%)、Properties も開くと幅 175px。見えるボタン 21 個すべてが高さ 44px 未満 (2026-12-24、main 1c83648、375×667)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid fca439c5-d607-4489-8671-a75a7e2a552e
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 3ca1005f-3bcb-45ea-b1f5-3ea8fef9422b
+        summary "結論まで安く速く着く: 選んだ高さ 1 欄と、画面の姿を導く関数 1 つ。下端の住人は同じ 1 つの答えを読む"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 53416a66-7eb4-4d41-b67d-734fff8d44d2
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 0634920f-4df5-4b1b-b0aa-752c4feba559
+                summary "1 段で、3 つの高さと行き来、押せる高さが 320〜393px で成り立つと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 7f0cb61a-8c55-407a-b3e4-110344e7c55d
+                    summary "工数: 見積 1 commit / 実績 2026-12-24 の 2 commit (操作の列の語が切れる件を先に分けた)"
+
+                    solution EvidenceStageOne
+                    uuid 37656988-6374-4cb9-ba02-eaeebe1ff775
+                    summary "単体テストと、スマホ相当の e2e の 2 本が問う"
+                    artifacts
+                    - "src/view/FloorSheet.test.js"
+                    - "e2e/panel-sizes-phone.spec.js"
+                    - "e2e/toolbar-labels-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 7ed318c9-117c-4aca-b465-fa109833094d
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid d4ce3c62-3614-4ad7-9781-f4cd1f4baffe
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid e2e7cf1a-588b-4e55-8e25-5ac555d49291
+                summary "狭いレイアウトの要件パネルは見出しだけ / 半分 / 大きくの 3 つの高さを持ち、大きくしてもギズモの下で止まる"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 9e3047a2-a75a-4377-990c-731f824b8fab
+                    summary "一般形: 段つきのボトムシート (detents)。覆い切らない上限が、場とモーダルを分ける。崩れ: 一般形はパネルが指に付いて動くが、ここは指を離したときに 1 段動く"
+
+                    justification D1Rejected
+                    uuid 3f246296-ec9f-43ab-8794-fae55f618436
+                    summary "却下: 2 段階 — 押す所を大きくした分だけ質問が見えなくなる。ボタンだけ — 3D が広がらない"
+
+                    solution D1Evidence
+                    uuid 225b8be5-2c66-4f6d-ba93-d574dbfe2653
+                    summary "3 つの高さを 2 周することと上限を問う"
+                    artifacts
+                    - "src/view/EdgeOccupancy.test.js"
+                    - "e2e/panel-sizes-phone.spec.js"
+
+                goal D2Decision
+                uuid 3acfab00-951c-452f-af1d-4302861245aa
+                summary "見出しだけのあいだ、操作の列は戻る"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 6b930ee7-e92b-4c0d-a711-53aa95ce7d84
+                    summary "一般形: 共有資源は使っているあいだだけ借りる"
+
+                    justification D2Rejected
+                    uuid 4d2769dd-fce8-49d5-990e-2753a1f0e3ec
+                    summary "却下: 開いているあいだずっと譲る — 畳んでも Add が無く、畳む意味が半分になる"
+
+                    solution D2Evidence
+                    uuid f36628d1-18cd-48e6-83c2-808fbad8b940
+                    summary "畳むと Add が出て、開くと消えることを問う"
+                    artifacts
+                    - "e2e/panel-sizes-phone.spec.js"
+
+                goal D3Decision
+                uuid 10fbebce-4b2b-4650-b540-d20c60a75465
+                summary "引き出しが開いているあいだは見出しだけで立ち、選んだ高さは書き換えない。連れて行く押し先は中身に着く"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 13e43372-65fc-4bb7-b7d3-267147143648
+                    summary "一般形: 導出された表示 (原則 #24) — 上書きして戻す処理が無いので、戻し忘れが無い"
+
+                    justification D3Rejected
+                    uuid d6501352-d61d-4642-a040-ddebf4d501ef
+                    summary "却下: 開くときに畳み閉じるときに戻す — 前の高さを覚える欄が 2 つ目の源になる"
+
+                    solution D3Evidence
+                    uuid a199e0fe-c00f-49c7-95e0-a37d121e7439
+                    summary "行き来を 2 周して同じ高さに戻ること、押し先が中身に着くことを問う"
+                    artifacts
+                    - "src/view/FloorSheet.test.js"
+                    - "e2e/panel-sizes-phone.spec.js"
+
+                goal D4Decision
+                uuid cb5de9cb-f0be-49b7-8933-6dd2529aca86
+                summary "パネルの押す所は高さ 44px 以上、ヘッダーはヘッダーいっぱいの高さで押せ、操作の列の語は切れない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 8351c29e-0cb8-4da6-9e7f-d09d0f04956b
+                    summary "一般形: 見た目の大きさと当たりの大きさを分ける (hit slop)"
+
+                    justification D4Rejected
+                    uuid afe4fe36-b488-490d-8b79-fb5241ee540e
+                    summary "却下: ヘッダーのボタンを 44px 幅にする — 7 つで 320px を超える"
+
+                    solution D4Evidence
+                    uuid 0dcb7f27-cb44-4cbb-941c-627fe2631e58
+                    summary "4 つの幅で高さと当たりを、3 つの幅で語の切れを問う"
+                    artifacts
+                    - "e2e/panel-sizes-phone.spec.js"
+                    - "e2e/toolbar-labels-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 0676b211-5808-4a47-a7e4-aafdd11c98cc
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 79aa7541-2dce-434a-b57e-a7dac915a1ee
+            summary "残しと崩れごとに論じる"
+
+                goal TheSheetFeelsRightUnderAThumb
+                uuid 517dc84d-7234-4838-b4a0-520961e1d36d
+                summary "見出しの行を指で引く・叩く操作が、本物のスマホで思ったとおりに動くかは、当事者が使って確かめる"
+                labels from-D1, owner-trial
+
+                    assumption TheSheetFeelsRightUnderAThumbTrial
+                    uuid 9178be5f-04cc-4835-b757-2ac9b89eb9dd
+                    summary "当事者の実利用待ち: スマホで要件パネルを畳む・広げる・Properties を開くを試し、押し間違いや引っかかりが無いか答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+
+                    solution TheSheetFeelsRightUnderAThumbIsRecorded
+                    uuid ba6c11d8-703d-4649-bf7e-3575736cef5b
+                    summary "ADR-200 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-200-the-phone-panel-has-three-heights.md"

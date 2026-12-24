@@ -1714,6 +1714,27 @@ editor shell と案内が同じ画面に並ぶ状態は表現できない — �
 - 同一性は (主語, 相手, セル) (`dismissalKey`)。所属 (リンク) の提案は覚えない。
 - 覚えている提案は `inferSuggestions` の後で外す (`DismissalMemory.filter`) — 推論そのものは変えない。
 
+## 要件パネルの高さ — folded / half / large (ADR-200)
+
+実装は純粋な `src/view/FloorSheet.js`。書き手は `uiStore.contextSetFloorSize` と、開くときの `contextStart`。
+
+```mermaid
+stateDiagram-v2
+    [*] --> half: 開く (contextStart)
+    folded --> half: ▴ / 上へドラッグ / 見出しをタップ / 連れて行く押し先
+    half --> large: ▴ / 上へドラッグ
+    large --> half: ▾ / 下へドラッグ
+    half --> folded: ▾ / 下へドラッグ / 見出しをタップ
+    large --> folded: 見出しをタップ
+    folded --> [*]: ✕
+    half --> [*]: ✕
+    large --> [*]: ✕
+```
+
+- **画面の姿は別** (`floorStance`): 狭いレイアウトで引き出しが開いているあいだは、選んだ高さによらず `folded` に見える。
+  そのとき見出しの行の操作はどれも引き出しを閉じる — 高さは変えない (変えても見えず、無反応に読める)。
+- **禁止遷移:** `folded → large` は 1 回の操作では起きない (▴ も 1 段ずつ)。広いレイアウトでは高さを変える入口を描かない。
+
 ## Related ADRs
 
 - **ADR-002**: Two-step Sketch → Extrude workflow

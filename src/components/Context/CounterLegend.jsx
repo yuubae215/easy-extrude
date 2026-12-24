@@ -23,8 +23,9 @@ import { hasFinePointer } from '../../view/Viewport.js'
  * input's, not the width's (`hasFinePointer`, not `isNarrowViewport`): a wide
  * tablet has no hover either.
  */
-export function CounterLegend() {
-  if (hasFinePointer()) return null
+/** @param {{children?: React.ReactNode}} props  more hints to print on the same lines — drawn with or without the legend */
+export function CounterLegend({ children = null }) {
+  if (hasFinePointer()) return children
   return (
     <div
       data-counter-legend
@@ -46,6 +47,7 @@ export function CounterLegend() {
           <TermHint term={row.term} />
         </Fragment>
       ))}
+      {children}
     </div>
   )
 }

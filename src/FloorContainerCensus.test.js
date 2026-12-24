@@ -473,7 +473,7 @@ test('下端に張り付く要素はすべて所有者から offset を引いて
     howDerived: "src/** の position:'fixed' スタイルオブジェクトのうち bottom を持つもの、"
               + 'および `.style.bottom =` を書く DOM view',
     onNew:      'bottom に literal を書くのは原則 #26 違反 (下端は共有資源)。'
-              + 'EdgeOccupancy の bottomEdgeOffset({ toolbar, tier, floorOpen }) を引くこと — '
+              + 'EdgeOccupancy の bottomEdgeOffset({ toolbar, tier, floor }) を引くこと — '
               + '名乗れる段が無いなら BOTTOM_TIER に段を足す (既定へ落とさない — 原則 #31)',
   })
 })

@@ -880,7 +880,8 @@ if (outsideCi.length > 0) {
 // 載っている物が壊れない) に owner-trial と満期を付けた。
 // 2026-12-21: PR #522 — ADR-190 (タブが邪魔か) と ADR-194 (パネルを見ながら足すか) の折り合いを、使って確かめる
 // 実利用待ちにした (accepted-break には満期も一覧も無い)。
-const OWNER_TRIAL_BASELINE = 5
+// 2026-12-24: ADR-200 — 要件パネルの見出しを指で引く操作を、本物のスマホで確かめる待ちを 1 つ足した。
+const OWNER_TRIAL_BASELINE = 6
 const trials = []
 for (const tree of trees) {
   for (const n of readGsn(join(GSN_DIR, tree))) {

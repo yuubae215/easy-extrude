@@ -10,8 +10,7 @@ import { EntityRelations } from './EntityRelations.jsx'
 import { GraspSearchPanel } from '../Grasp/GraspSearchPanel.jsx'
 import { ParametricAssetPanel } from '../Context/ParametricAssetPanel.jsx'
 import { BOTTOM_TIER, bottomEdgeOffset, rightCornerTop, rightCornerHeight } from '../../view/EdgeOccupancy.js'
-import { floorIsOpen } from '../../view/FloorTabs.js'
-import { useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
+import { useIsNarrowViewport, useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { drawerMotion } from '../../view/ChromeMath.js'
 import { glossary, TERM } from '../../view/Glossary.js'
@@ -56,7 +55,6 @@ export function NPanel() {
   const backdropCb     = useUIStore(s => s.backdropCallback)
   const grasp          = useUIStore(s => s.context.grasp)
   const assetViewer    = useUIStore(s => s.context.assetViewer)
-  const floorOpen      = useUIStore(floorIsOpen)
   const isMobile       = useIsNarrowViewport()
   const reduced        = useReducedMotion()
   const callbacks      = useUIStore(s => s.callbacks)
@@ -67,8 +65,8 @@ export function NPanel() {
   const panelRef = useRef(null)
   const [groupsOpen, toggleGroup] = usePropertiesGroups(panelRef)
 
-  const toolbar = useToolbarPresence()
-  const bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.DOCK, floorOpen })
+  const edge = useBottomEdge()
+  const bottom = bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.DOCK })
 
   const panelStyle = {
     position:    'fixed',

@@ -121,7 +121,9 @@ import { SELECTION_KIND, variableRef } from '../domain/selection.js'
 import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
+import { FLOOR_SIZE, FLOOR_STANCE, floorStance } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
+import { isNarrowViewport } from '../view/Viewport.js'
 import { standingsOf } from '../view/VariableStanding.js'
 import { DOC_INTAKE_TAB, DOC_INTAKE_FOCUS } from '../view/DocIntake.js'
 import conflictContext from '../../examples/cell_conflict_context.json' with { type: 'json' }
@@ -246,6 +248,7 @@ export class ContextController {
     registerCallback('onOpenRequirementsTab',    (tab)        => this.openRequirementsTab(tab))
     registerCallback('onShowFailingChecks',      ()           => this.showFailingChecks())
     registerCallback('onPreviewQuantity',        (ref, value) => this.previewQuantity(ref, value))
+    registerCallback('onShowRequirementsPanel',  ()           => this._showFloor())
     registerCallback('onContextNegotiate',       ()           => this.enterNegotiation())
     registerCallback('onContextAuthor',          ()           => this.enterAuthoring())
     registerCallback('onContextRegionGhost',     ()           => this.enterRegionGhost())
@@ -1805,7 +1808,7 @@ export class ContextController {
    * a demo (the cell examples are reachable as "New Project" templates).
    */
   enterNegotiation() {
-    if (this.isActive) return
+    if (this.isActive) { this._showFloor(); return }
     if (this._ctxService.loaded) { this._startNegotiation(); return }
     this._ctrl._uiView.showToast(
       'No context loaded. Start one from New Project, import a .ctx.json, or try the Tutorial.',
@@ -1822,6 +1825,8 @@ export class ContextController {
     // and the projection toggle stay where they are — which is the whole point:
     // ADR-104 made a 3-D drag on someone else's claim produce a proposal, and
     // until now the panel showing what you dragged was deleted on entry.
+    // (On a phone the N panel is a drawer over the 3D view, and the floor would open
+    // folded under it — `_showFloor` below closes the drawer. ADR-200 D3.)
     const form = this._ctxService.projectForm()
     const ui = useUIStore.getState().actions
     ui.contextStart({
@@ -1860,6 +1865,7 @@ export class ContextController {
     if ((doc?.actors?.length ?? 0) === 0) ui.setDocIntake(DOC_INTAKE_TAB.WIZARD)
     this._mode = FLOOR_MODE.NEGOTIATE
     this._provenanceSceneId = null
+    this._showFloor()
   }
 
   // ── Why breadcrumb / φ⁻¹ provenance (ADR-052 Phase 2) ────────────────────────
@@ -1922,6 +1928,7 @@ export class ContextController {
     const ui = useUIStore.getState().actions
     ui.contextSetTab(FLOOR_TAB.MATRIX)
     ui.contextFocusVariable(ref)
+    this._showFloor()
   }
 
   /**
@@ -1938,6 +1945,19 @@ export class ContextController {
     if (this.isActive && !this.isNegotiation) this.exit()   // author / ghost
     if (!this.isActive) this._startNegotiation()
     useUIStore.getState().actions.contextSetTab(tab)
+    this._showFloor()
+  }
+
+  /**
+   * Bring the open panel's contents into view: on a phone it may stand folded, by
+   * choice or under a drawer (ADR-200 D3). Every press that leads to the panel ends
+   * here, so none of them lands on a title row (原則 #34).
+   */
+  _showFloor() {
+    if (floorStance(useUIStore.getState(), isNarrowViewport()) !== FLOOR_STANCE.FOLDED) return
+    this._ctrl.closeDrawers()
+    const { context, actions } = useUIStore.getState()
+    if (context.floorSize === FLOOR_SIZE.FOLDED) actions.contextSetFloorSize(FLOOR_SIZE.HALF)
   }
 
   /**
@@ -1947,7 +1967,12 @@ export class ContextController {
    * Questions tab, with the failing check nowhere on screen (2026-12-20).
    */
   showFailingChecks() {
-    useUIStore.getState().actions.contextRevealChecks()
+    const { actions } = useUIStore.getState()
+    // On a phone a large panel leaves no room for that list: it would open behind it.
+    if (floorStance(useUIStore.getState(), isNarrowViewport()) === FLOOR_STANCE.LARGE) {
+      actions.contextSetFloorSize(FLOOR_SIZE.HALF)
+    }
+    actions.contextRevealChecks()
   }
 
   selectVariable(ref) {
@@ -2010,6 +2035,7 @@ export class ContextController {
     })
     ui.contextSetTab(FLOOR_TAB.CONFLICTS)
     this._mode = FLOOR_MODE.AUTHOR
+    this._showFloor()
     this._authorDrag = null
     this._recolourAuthoring(validateContext(this._editCtx))
   }
@@ -2179,6 +2205,7 @@ export class ContextController {
     ui.contextSetTab(FLOOR_TAB.MATRIX)
     this._mode = FLOOR_MODE.GHOST
     this._ghostFilter = null
+    this._showFloor()
   }
 
   /**

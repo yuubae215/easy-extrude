@@ -21,7 +21,7 @@
  * これは検査を回避したのではなく、検査が「同じ導出が散っている」ことを先に
  * 見つけたのである (ADR-111 実装で分かったこと)。
  *
- * ストアの**形**を知る述語なので `src/view/` に住む (`floorIsOpen` と同じ位置づけ)。
+ * ストアの**形**を知る述語なので `src/view/` に住む (`floorStance` と同じ位置づけ)。
  * union の語彙そのものは `src/context/DiscoverySummary.js` が持つ。
  *
  * @see docs/adr/ADR-111-the-outliner-has-a-semantic-side.md
