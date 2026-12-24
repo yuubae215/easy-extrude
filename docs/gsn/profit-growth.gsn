@@ -550,6 +550,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-140-a-click-resolves-by-depth.gsn"
 
+                                    solution Adr198Tree
+                                    uuid e0bc0bfd-402e-4213-95b5-bea09bd6410e
+                                    summary "ADR-198 の論証木 (top goal ABoxWinsOverItsOwnOrigin) を吊る。箱の真ん中を何度押しても箱が選ばれ、動かす・消すができる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-198-a-box-wins-over-its-own-origin.gsn"
+
                 goal DecidedValueDoesNotStallBeforeUsers
                 uuid 3e4c73e9-c818-4b37-aae2-8e099839b640
                 summary "d (決着した設計が利用者まで届く率): 設計として決着した価値が、実装されないまま滞留する量が測定されており、増え続けない。ファネルの障壁は『ユーザが到達できない』側だけでなく『価値がユーザまで出てこない』側にも在る — R = U · d · V の積の 1 項なので、滞留は売上を直接削る"

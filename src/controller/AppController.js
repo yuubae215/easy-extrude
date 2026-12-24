@@ -4070,8 +4070,8 @@ export class AppController {
 
     if (this._scene.selectionMode === 'object') {
       // PHILOSOPHY #22 — Narrower Scope Wins in Hit-Testing, decided in ONE
-      // place (ADR-140): scope rank first (frame < body < annotation), and
-      // within a rank the NEARER hit wins. A click on the robot skeleton
+      // place (ADR-140): scope rank first (frame < body < a box's own Origin <
+      // annotation, ADR-198), and within a rank the NEARER hit wins. A click on the robot skeleton
       // resolves to its `robot_base` proxy (ADR-084 §2) because the skeleton is
       // a view-only decoration; it is ranked as a body alongside solids, so the
       // pedestal it stands on no longer wins merely by being a Solid.
