@@ -67,6 +67,9 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
     row?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [focus?.tick])   // only a new request scrolls — a re-projection after an approval does not
   const unitOf = (ref) => unitOfVariable(docVariables, ref)
+  // What the variable is, in the file's own words: a ref alone (`v_working_distance`)
+  // left the person deciding it to ask what it meant (#483).
+  const describe = (ref) => docVariables?.find(x => x.ref === ref)?.description
   // Proof-feedback wiring (ADR-062 Phase 3): an approval / region edit already
   // re-validates and re-projects this matrix; the delta chip and the green
   // flash on a freshly-settled variable card only make that fact FELT. The
@@ -88,17 +91,6 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
 
   return (
     <>
-      <div style={{ color: '#999', marginBottom: '6px', fontSize: '11px' }}>
-        Shared design variables (rows) × actors (columns).{' '}
-        {/* The standing words are the Document tab's and Properties' (ADR-193 D1). */}
-        {[STANDING.IN_CONFLICT, STANDING.AWAITING_APPROVAL, STANDING.RESOLVED].map(k => (
-          <span key={k} style={{ color: standingWords(k).tone }}>{standingWords(k).mark} {standingWords(k).word} / </span>
-        ))}
-        <span style={{ color: '#22C55E' }}> ● claimed</span> / ↔ = multi-variable coupling.
-        Click a column header to see one role's side only.
-        <DeltaChip value={openDelta} goodWhenPositive={false} label="open" />
-      </div>
-
       <table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '10px' }}>
         <thead>
           <tr>
@@ -194,6 +186,10 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
                 <Badge color={standing.tone} pulse={standing.open ? v : undefined}>{standing.mark} {standing.word}</Badge>
                 <span style={{ marginLeft: '5px' }}>{v}</span>
               </div>
+              {/* What to do comes before the details: at the foot of the card it was
+                  below the fold of a phone's panel (#483). */}
+              {renderConflictAction?.(s.conflictRef)}
+              {describe(v) && <div data-variable-description={v} style={{ fontSize: '10px', color: '#aaa' }}>{describe(v)}</div>}
               {s.gap && (
                 <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#cc6666' }}>
                   {gapWords(s.gap, unitOf(v))}
@@ -201,10 +197,21 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
               )}
               <div style={{ fontSize: '10px', color: '#888' }}>{s.between.join('  ×  ')}</div>
               <Ref>{s.actors.join(', ')}{s.resolvedBy ? ` · by ${s.resolvedBy}` : ''}</Ref>
-              {renderConflictAction?.(s.conflictRef)}
             </LandingFlash>
           )
         })}
+      </div>
+      {/* How to read the table, after what there is to do: above it, the legend pushed
+          the first conflict's button below the fold of a phone's panel (#483). */}
+      <div style={{ color: '#999', marginTop: '8px', fontSize: '11px' }}>
+        Shared design variables (rows) × actors (columns).{' '}
+        {/* The standing words are the Document tab's and Properties' (ADR-193 D1). */}
+        {[STANDING.IN_CONFLICT, STANDING.AWAITING_APPROVAL, STANDING.RESOLVED].map(k => (
+          <span key={k} style={{ color: standingWords(k).tone }}>{standingWords(k).mark} {standingWords(k).word} / </span>
+        ))}
+        <span style={{ color: '#22C55E' }}> ● claimed</span> / ↔ = multi-variable coupling.
+        Click a column header to see one role's side only.
+        <DeltaChip value={openDelta} goodWhenPositive={false} label="open" />
       </div>
     </>
   )

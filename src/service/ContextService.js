@@ -672,7 +672,7 @@ export class ContextService extends EventEmitter {
   /** Every reason settling this agenda item would be refused. */
   settlementGuards(ref, keyring) {
     const item = findAgendaItem(this._doc, ref)
-    if (!item) return { ok: false, reasons: [`No agenda item "${ref}".`], required: [], held: [], conflict: null, decision: null, ownersMissing: false }
+    if (!item) return { ok: false, reasons: [`No agenda item "${ref}".`], required: [], held: [], conflict: null, decision: null, undeclared: [] }
     const conflict = (this._validatorResult?.conflicts ?? []).find(c => c.ref === item.conflict)
     return settlementGuards(this._doc, item, conflict, keyring)
   }

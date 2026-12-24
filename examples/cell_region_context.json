@@ -52,7 +52,7 @@
       "ref": "v_camera_standoff",
       "unit": "mm",
       "domain": [0, 2000],
-      "description": "Hand-eye camera working distance (scalar Variable)"
+      "description": "Distance from the hand-eye camera to the object it looks at (working distance)"
     }
   ],
 
