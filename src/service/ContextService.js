@@ -32,6 +32,7 @@
  */
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
+import { layoutForChecks, entitiesUsingDecisions } from '../context/LayoutReferences.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
 import {
@@ -172,6 +173,9 @@ export class ContextService extends EventEmitter {
       return body ? [{ id, ...body }] : []
     })
   }
+
+  /** Everything on the screen that the document does not hold, by scene id. */
+  idsOnlyOnScreen() { return [...this._undeclaredIds()] }
 
   _undeclaredIds() {
     const out = new Set()
@@ -751,8 +755,20 @@ export class ContextService extends EventEmitter {
   projectMatrix() {
     return projectConflictMatrix(this._doc, this._validatorResult, { approvedRefs: this._approvedRefs() })
   }
+  /**
+   * The resolution steps, each with the 3D things its decided value places
+   * (ADR-201 D5). `placed` is always there: empty says nothing in 3D uses the
+   * value; absent would say nobody looked.
+   */
   projectOrder() {
+    const uses = entitiesUsingDecisions(this._doc)
+    const nameOf = new Map((this._doc?.specification?.layout?.entities ?? []).map(e => [e.ref, e.name ?? e.ref]))
     return projectResolutionOrder(this._doc, this._validatorResult, { approvedRefs: this._approvedRefs() })
+      .map(step => ({
+        ...step,
+        placed: (uses.get(step.resolvedBy) ?? [])
+          .map(ref => ({ ref, name: nameOf.get(ref), sceneId: this.sceneIdForRef(ref) })),
+      }))
   }
   projectGhosts() {
     return projectRegionGhosts(this._doc, this._validatorResult, { approvedRefs: this._approvedRefs() })
@@ -800,7 +816,7 @@ export class ContextService extends EventEmitter {
     const kept = this._onScreen.get(judged)
     if (kept?.key === key) return kept.result
     const result = withUnseenBodies(judged, predicate, unseen,
-      more => judgeArmPredicate(predicate, this._doc?.specification?.layout, this._armOf, more))
+      more => judgeArmPredicate(predicate, layoutForChecks(this._doc), this._armOf, more))
     this._onScreen.set(judged, { key, result })
     return result
   }

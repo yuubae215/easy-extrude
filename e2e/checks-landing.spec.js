@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * "Not clear" lands on what did not pass, and a template says what it puts in
@@ -16,11 +17,6 @@ async function boot(page) {
   await page.goto('./')
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
-
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function load(page, template) {
   await store(page, `return s.callbacks.onSelectTemplate('${template}')`)
@@ -81,7 +77,7 @@ test('each template card says what it puts in 3D, and an empty view says why', a
   await boot(page)
   await store(page, 's.callbacks.onOpenTemplateGallery()')
   await expect(page.locator('[data-layout-words="0"]')).toHaveText('No 3D layout — requirements only')
-  await expect(page.locator('[data-layout-words="8"]')).toHaveText('3D: 8 things to show')
+  await expect(page.locator('[data-layout-words="8"]').first()).toHaveText('3D: 8 things to show')
   await page.getByText('Robot Cell — Simple', { exact: true }).click()
 
   await expect.poll(() => store(page, 'return s.context.docMeta?.layoutCount')).toBe(0)
@@ -91,6 +87,6 @@ test('each template card says what it puts in 3D, and an empty view says why', a
 
   // A file with a layout does not get the note.
   await load(page, 'cell_conflict')
-  await expect.poll(() => store(page, 'return s.context.docMeta?.layoutCount')).toBe(1)
+  await expect.poll(() => store(page, 'return s.context.docMeta?.layoutCount')).toBe(7)
   await expect(page.locator('[data-no-layout-note]')).toHaveCount(0)
 })

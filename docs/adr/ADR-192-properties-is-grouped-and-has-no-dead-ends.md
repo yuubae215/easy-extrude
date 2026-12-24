@@ -5,7 +5,7 @@
 - Deciders: yuubae215 (要件 — Issue #496 の 3 つ目の塊「並び順と量」と 4 つ目の塊「行き止まり」。群の分け方と既定の開閉を 3 つの案から選んだ), Claude (起票)
 - 状態台帳: `docs/STATE_LEDGER.md` に「Properties の群の開閉」の行を足した (群ごとに 2 状態 × 4、群の数は本体の種から導出)
 - Retires: なし
-- Supersedes / Superseded by: なし
+- Supersedes / Superseded by: D4 の「検査が無いときの出口はファイルの保存」は ADR-201 D2 が置き換えた
 
 ## Context — Goal と力学
 

@@ -14,8 +14,8 @@ test('each example template states how many things it puts in 3D (ADR-194 D3)', 
   }
   // The numbers yuki saw on a phone (2026-12-20): Simple shows nothing, by design.
   assert.equal(counts.cell_simple, 0)
-  assert.equal(counts.cell_conflict, 1)
-  assert.equal(counts.cell_region, 2)
+  assert.equal(counts.cell_conflict, 7)
+  assert.equal(counts.cell_region, 8)
   assert.equal(counts.cell_robotics, 8)
 })
 

@@ -298,6 +298,8 @@ export function ContextLayer() {
             clusters={ctx.negotiationClusters}
             filter={ctx.personaFilter}
             onApprove={ref => callbacks.onApproveContextDecision?.(ref)}
+            checks={ctx.checks}
+            onSelectPlaced={id => callbacks.outlinerOnSelect?.(id)}
           />
         )}
         {ctx.mode === 'negotiate' && ctx.inspectorTab === FLOOR_TAB.QUESTIONS && (

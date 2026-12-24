@@ -1,12 +1,13 @@
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 import { readFileSync } from 'node:fs'
 
 /**
  * Properties does not stop at a dead end — #496 (fourth part).
  *
  * A variable in conflict offers the way to where a conflict is decided; a file
- * with no checks says how one is added, and its button saves the file to edit
- * (it used to name the guided intake, which cannot add a check).
+ * with no checks says how one is added (it used to name the guided intake, which
+ * cannot add a check).
  */
 
 async function boot(page) {
@@ -14,11 +15,6 @@ async function boot(page) {
   await page.goto('./')
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
-
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function openProperties(page) {
   if (await page.locator('[data-properties-tab]').count()) await page.locator('[data-properties-tab]').click()
@@ -39,20 +35,17 @@ test('a variable in conflict opens the requirements panel on itself', async ({ p
   expect(await store(page, 'return s.selection')).toEqual({ kind: 'variables', members: ['v_camera_standoff'] })
 })
 
-test('a file with no checks says how a check is added, and the button saves the file', async ({ page }) => {
+test('a file with no checks says how a check is added, and a part offers it (what "Add a check" does: scene-to-requirements.spec.js)', async ({ page }) => {
   await boot(page)
-  await store(page, `return s.callbacks.onSelectTemplate('cell_conflict')`)   // declares no acceptance checks
-  await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
-  await store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)`)
+  await store(page, `s.callbacks.onStartFromScene()`)   // declares no checks
+  await expect.poll(() => store(page, 'return s.context.checksSummary.kind')).toBe('none-declared')
+  await store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems.find(i => i.type === 'cuboid').id)`)
   await openProperties(page)
 
   await expect(page.getByText('No checks yet').first()).toBeVisible()
   await expect(page.getByText(/add the check under Properties/).first()).toBeVisible()
+  await expect(page.getByText(/written by hand in the saved file/).first()).toBeVisible()
   await expect(page.getByText(/Guided intake \(wizard\)/)).toHaveCount(0)
-
-  const saved = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save the requirements file' }).first().click()
-  expect((await saved).suggestedFilename()).toMatch(/\.json$/)
 })
 
 test('a requirements file named in Japanese is saved under that name', async ({ page }) => {

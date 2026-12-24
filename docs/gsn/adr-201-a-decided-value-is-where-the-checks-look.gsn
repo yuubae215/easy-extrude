@@ -1,0 +1,198 @@
+GOALS adr201_a_decided_value_is_where_the_checks_look
+
+goal DecidedValuesAreVerifiedInTheScene
+uuid 246bbac4-3f44-4516-a45e-5049e04fa3f9
+summary "ADR-201 は p_operate を上げる: 置いた物について要求を書き、決めた値で成り立つかを 3D を見たまま確かめられる"
+state Approved
+labels schema-adr, adr-201, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-201-a-decided-value-is-where-the-checks-look.md"
+
+    context NowTheDecidedValueIsNotJudged
+    uuid c364e99f-6a66-4a1a-a795-13be34c86746
+    summary "現状: 検査の無い文書の出口はファイルの保存で、今の物を残す始め方が無い。決定の値で書いた位置は 3D には描かれるが、検査は位置が無いと答える (2026-12-24、main 1c836488、Issue #499)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 9fa388fd-054d-46f6-b88c-ae0fede040e2
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 76c7e36f-8e96-4f80-9e29-84cb7088f668
+        summary "結論まで安く速く着く: 解き方も取り込みも既に在り、読む側と入口を足すだけで届く"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid e2bb7453-92e9-4c9d-9e43-136f71d91790
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid eedddb88-1fc0-486b-b883-358be414363e
+                summary "1 段で、始める・検査を足す・決めた値で判定する・段が答えを言う、が 1 本につながると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 8cfb9ba5-f129-473f-a656-c7afc9b0b17b
+                    summary "工数: 見積 4 commit / 実績 2026-12-24 の 1 PR"
+
+                    solution EvidenceStageOne
+                    uuid b35183bd-25d1-43e3-892d-d3fd5d54fea4
+                    summary "画面の物から始めて部品の検査を足すまでと、解消の段の表示を、デスクトップとスマホ幅の e2e が問う"
+                    artifacts
+                    - "e2e/scene-to-requirements.spec.js"
+                    - "e2e/scene-to-requirements-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid e7e92997-29c9-48c8-8588-a3fa4b6bf757
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid f580e4b3-45b3-4737-aab4-20e4b360ecaf
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 7201db0f-537d-433e-ab5f-1b9bf1d262c0
+                summary "今の画面の物を残したまま要求の文書を始められ、取り消しは 1 回"
+                labels decision-D1
+
+                    context D1Form
+                    uuid aae5c755-c636-4b7b-b5dd-ca8a84a43d15
+                    summary "一般形: 既に在る取り込み (シーン全体を逆変換して切り出す ADR-163) を、起点を全部にして使う"
+
+                    solution D1Evidence
+                    uuid 48f4173d-8cc2-4db0-b873-58355e953f42
+                    summary "始めた後も箱が同じで、取り消しで文書だけが無くなることを e2e が問う"
+                    artifacts
+                    - "e2e/scene-to-requirements.spec.js"
+                    - "e2e/scene-to-requirements-phone.spec.js"
+
+                goal D2Decision
+                uuid 6377e1dd-a484-4315-9b6d-9aba0b069881
+                summary "検査を足すボタンが、検査を足す場所へ着く"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 2984b07d-f96e-42af-a9a1-1af60b225f50
+                    summary "一般形: 道の終わりが答えの場所に着く (原則 #34)。対象が決まらないときだけ尋ねる"
+
+                    solution D2Evidence
+                    uuid 58ea2836-b116-4de6-baba-bb5a351e0cea
+                    summary "部品を尋ね、選ぶと検査の行が画面内に在ることを e2e が問う"
+                    artifacts
+                    - "e2e/scene-to-requirements.spec.js"
+                    - "e2e/scene-to-requirements-phone.spec.js"
+
+                goal D3Decision
+                uuid 12325074-7f3a-4521-a3ef-cac32a26259c
+                summary "検査は、3D が描くのと同じ位置で判定する"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 5d471e36-b66e-4aac-9c8f-99ac13683e73
+                    summary "一般形: 1 つの値に 1 つの解釈 — 描画と判定が同じ解決関数を読む"
+
+                    solution D3Evidence
+                    uuid 7347d34c-1e08-45e4-bf88-a37ff3ebe503
+                    summary "見本 2 つで全部の物の描く位置と判定する位置が一致し、値を変えると答えが変わることを単体テストが問う"
+                    artifacts
+                    - "src/context/LayoutReferences.test.js"
+
+                goal D4Decision
+                uuid 0b4096d8-a52f-473f-aeb7-059a94c52e23
+                summary "決めた位置の 1 軸と、合同の決定の 1 変数を配置に書ける"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid d4d8c2e6-5357-49ea-af98-0432cbcd90e5
+                    summary "一般形: 事実の値で既に在る path 参照を、決定にも同じ形で許す。崩れ: 結び付けは画面の操作に無く、ファイルに手で書く"
+
+                    solution D4Evidence
+                    uuid 9eb37784-4a05-408e-b942-e53a65a3d32e
+                    summary "軸の名前の誤りが配置を止め、検査は推測せず答えられないと言うことを単体テストが問う"
+                    artifacts
+                    - "src/context/LayoutReferences.test.js"
+
+                goal D5Decision
+                uuid 7742042f-fe7c-4c82-8797-cea22efe8edd
+                summary "解消の段が、その値が置く物と検査の答えを言い、0 個も言う"
+                labels decision-D5, not-homomorphic
+
+                    context D5Form
+                    uuid 230b2b44-6411-432d-ac18-ccf9874b98c0
+                    summary "一般形: 参照の逆引き。0 個は欄の不在ではなく答え (原則 #31)。崩れ: 値は承認前から置かれているので、承認しても物は動かない"
+
+                    solution D5Evidence
+                    uuid e8c1528b-6b8d-49b4-8aff-75311b80dd0c
+                    summary "式の中の参照と 0 個の逆引きを単体テストが、表示と選択を e2e が問う"
+                    artifacts
+                    - "src/context/LayoutReferences.test.js"
+                    - "e2e/scene-to-requirements.spec.js"
+
+                goal D6Decision
+                uuid 18889481-08d2-4d56-8969-16b4db8c6b02
+                summary "物の在る文書では、入力フォームが 3D を覆わない"
+                labels decision-D6, not-homomorphic
+
+                    context D6Form
+                    uuid 3310e1c5-4c8e-4b62-acc9-d346da182304
+                    summary "一般形: 自動で開くのは中身が無いときだけ。崩れ: 人が 0 人のままだと答えの選べない質問が残るので、同じ画面のボタンで開く"
+
+                    solution D6Evidence
+                    uuid ab1b4359-f137-4ef5-8fcc-6531efe6d194
+                    summary "始めた文書で要件パネルを開いてもフォームが開かず、ボタンで開くことを e2e が問う"
+                    artifacts
+                    - "e2e/scene-to-requirements.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 237febe4-f8ed-4d2e-8862-6945e771db95
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid e37f3f1b-b13c-45bd-bc9c-f28a8ae7bc5a
+            summary "残しと崩れごとに論じる"
+
+                goal ApprovalDoesNotMoveTheScene
+                uuid 8f9847fe-978b-4fd4-ab64-376c4f50326f
+                summary "承認しても 3D は動かない (決定案の値で既に描いている)"
+                labels from-D5, accepted-break
+
+                    assumption ApprovalDoesNotMoveTheSceneReopensWhen
+                    uuid 77c41856-885c-4f78-91ca-992571de213f
+                    summary "開き直す条件: 承認前と後の位置を見比べたいという声が出たら、案の位置を別の見え方で描く"
+
+                    solution ApprovalDoesNotMoveTheSceneIsRecorded
+                    uuid facce1cf-8e43-4835-beb7-4d6edb550d0e
+                    summary "ADR-201 の D6 と「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-201-a-decided-value-is-where-the-checks-look.md"
+
+                goal BindingIsWrittenByHand
+                uuid fb603c19-efcd-46de-90de-affa6b8d8d01
+                summary "決定の値を配置に結び付けるのは、画面からではなくファイルに手で書く"
+                labels from-D4, accepted-break
+
+                    assumption BindingIsWrittenByHandReopensWhen
+                    uuid 867651d0-caa1-4214-842d-3a722cc6bcf6
+                    summary "開き直す条件: 自分の文書で決めた値を 3D に使いたいのに手で書けず困った例が出たら、決めるときに置く物を選ぶ操作を足す"
+
+                    solution BindingIsWrittenByHandIsRecorded
+                    uuid 29df0461-bb5b-4ba6-9281-d84d13821e57
+                    summary "ADR-201 の D6 と「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-201-a-decided-value-is-where-the-checks-look.md"
+
+                goal NoPeopleLeavesAQuestionOpen
+                uuid 9964e20d-fe56-4ddc-ad2c-f5ede25d8abe
+                summary "人が 0 人の文書では、誰かを尋ねる質問に選べる答えが無いまま残る"
+                labels from-D6, accepted-break
+
+                    assumption NoPeopleLeavesAQuestionOpenReopensWhen
+                    uuid 1d49a44a-2ad7-4f76-91d7-496d5c295993
+                    summary "開き直す条件: ボタンに気づかず止まった例が出たら、質問の行で人を足せるようにする"
+
+                    solution NoPeopleLeavesAQuestionOpenIsRecorded
+                    uuid bba3681d-8ec3-481c-9516-09634834e1ca
+                    summary "ADR-201 の D6 と「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-201-a-decided-value-is-where-the-checks-look.md"

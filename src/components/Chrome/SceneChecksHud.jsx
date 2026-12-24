@@ -4,6 +4,7 @@ import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
 import { leftEdgeOffset, belowHeaderOffset } from '../../view/EdgeOccupancy.js'
 import { ChecksPanel } from '../Context/ChecksPanel.jsx'
+import { ChecksExits } from './ChecksExits.jsx'
 import { useLeftDockWidth, useIsNarrowViewport } from './ChromePrimitives.jsx'
 
 /**
@@ -21,8 +22,8 @@ import { useLeftDockWidth, useIsNarrowViewport } from './ChromePrimitives.jsx'
  *
  * | kind            | what happened                       | next move          |
  * |-----------------|-------------------------------------|--------------------|
- * | `unexamined`    | no document adopted                 | adopt one          |
- * | `none-declared` | document adopted, no checks in it   | declare a check    |
+ * | `unexamined`    | no document adopted                 | start one here, or from a template |
+ * | `none-declared` | document adopted, no checks in it   | pick a box, add a check on it |
  * | `all-pass`      | checks exist and all passed         | nothing            |
  * | `failing`       | some check did not pass             | open the floor     |
  *
@@ -58,7 +59,6 @@ const GLYPH = {
 
 export function SceneChecksHud() {
   const summary   = useUIStore(s => s.context.checksSummary)
-  const callbacks = useUIStore(s => s.callbacks)
   const isMobile  = useIsNarrowViewport()
   const dockWidth = useLeftDockWidth()
   // Expansion is presentation history, so it is component-local, never a store
@@ -72,6 +72,13 @@ export function SceneChecksHud() {
   const revealTick = useUIStore(s => s.context.checksReveal?.tick)
   useEffect(() => { if (revealTick) setExpanded(true) }, [revealTick])
 
+  // "Add a check" with no box selected asks which box, here (ADR-201 D2). Closed by
+  // choosing one or by pressing the button again; gone once a check exists.
+  const askTick = useUIStore(s => s.context.checkPartAsk?.tick)
+  const [picking, setPicking] = useState(false)
+  useEffect(() => { if (askTick) setPicking(v => !v) }, [askTick])
+  useEffect(() => { if (summary.kind !== CHECKS_KIND.NONE_DECLARED) setPicking(false) }, [summary.kind])
+
   // Throws on an undeclared kind (PHILOSOPHY #31) — the declaration table is the
   // single place that decides what each branch says and where it points.
   const decl  = checksDeclaration(summary)
@@ -81,12 +88,12 @@ export function SceneChecksHud() {
   }
 
   const tone = TONE[decl.tone] ?? TONE.quiet
-  const onExit = decl.exitCallback ? callbacks[decl.exitCallback] : null
   const hasDetail = summary.kind === CHECKS_KIND.ALL_PASS || summary.kind === CHECKS_KIND.FAILING
   const open = expanded && hasDetail
 
   return (
     <div
+      data-checks-hud
       style={{
         position:      'fixed',
         // The left edge's occupancy is computed by ONE owner (原則 #26 / D6):
@@ -140,26 +147,36 @@ export function SceneChecksHud() {
       )}
 
       {/* A stated zero always names its exit — never a silent dead end (#11). */}
-      {decl.exit && (
-        <button
-          onClick={() => onExit?.()}
-          style={{
-            marginTop:  '3px',
-            padding:    '0',
-            background: 'transparent',
-            border:     'none',
-            color:      TONE.quiet,
-            fontSize:   '10px',
-            fontFamily: 'inherit',
-            textAlign:  'left',
-            cursor:     'pointer',
-            textDecoration: 'underline dotted',
-            pointerEvents: 'auto',
-          }}
-        >
-          {decl.exit}
-        </button>
-      )}
+      <div style={{ marginTop: '3px', fontSize: '10px' }}><ChecksExits decl={decl} /></div>
+      {picking && <PartPicker onDone={() => setPicking(false)} />}
+    </div>
+  )
+}
+
+/** Which box to check — the boxes of the scene, by name. */
+function PartPicker({ onDone }) {
+  const items = useUIStore(s => s.outlinerItems)
+  const parts = items.filter(i => i.type === 'cuboid')
+  const callbacks = useUIStore(s => s.callbacks)
+  return (
+    <div data-check-part-picker style={{ marginTop: '5px', borderTop: `1px solid ${COLOR.border}`, paddingTop: '5px' }}>
+      <div style={{ color: TONE.quiet, fontSize: '10px', marginBottom: '3px' }}>Which part do you want to check?</div>
+      <div style={{ maxHeight: '30vh', overflowY: 'auto' }}>
+        {parts.map(p => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => { onDone(); callbacks.onAddCheck?.(p.id) }}
+            style={{
+              display: 'block', width: '100%', padding: '6px 8px', marginBottom: '3px', textAlign: 'left',
+              background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '3px',
+              color: COLOR.textPrimary, fontFamily: 'inherit', fontSize: '11px', cursor: 'pointer',
+            }}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
