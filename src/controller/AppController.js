@@ -150,6 +150,7 @@ import { leftDockWidth } from '../view/EdgeOccupancy.js'
 import { toolbarPresence } from '../view/ToolbarPresence.js'
 import { isContainer, CONTAINER_EDIT_DEFERRED_REASON } from '../domain/hollowBody.js'
 import { toastReason } from '../view/ToastReason.js'
+import { confirmReplaceScene } from './ReplaceSceneGate.js'
 
 // ── Module-level helpers ──────────────────────────────────────────────────────
 
@@ -5100,15 +5101,7 @@ export class AppController {
    */
   _startEmptyProject() {
     const name = getLayoutTemplateMeta('empty')?.name ?? 'Empty project'
-    if (this._commandStack.canUndo) {
-      this._uiView.showConfirmDialog(
-        `Replace the current scene with "${name}"? Your unsaved changes will be lost.`,
-        (confirmed) => { if (confirmed) this._loadEmptyProject(name) },
-        { title: 'Replace Scene', confirmLabel: 'Replace', danger: true },
-      )
-      return
-    }
-    this._loadEmptyProject(name)
+    confirmReplaceScene(this, name, () => this._loadEmptyProject(name))
   }
 
   /**
@@ -5145,7 +5138,8 @@ export class AppController {
    * replacement), then close the overlay. The Empty card fires
    * `onStartEmptyProject` (`_startEmptyProject`) instead, so it never reaches
    * here; an unknown id or a
-   * missing DSL is surfaced, never a silent no-op (PHILOSOPHY #11).
+   * missing DSL is surfaced, never a silent no-op (PHILOSOPHY #11). It replaces
+   * the scene like every other card, so the ADR-134 gate applies.
    * @param {string} id
    */
   _selectLayoutTemplate(id) {
@@ -5156,7 +5150,9 @@ export class AppController {
       this._uiView.showToast(`Layout template not found: ${meta.source.file}`, { type: 'error' })
       return
     }
-    this._loadLayoutTemplateDsl(dsl, meta.name).then(ok => { if (ok) this._closeHome() })
+    confirmReplaceScene(this, meta.name, () => {
+      this._loadLayoutTemplateDsl(dsl, meta.name).then(ok => { if (ok) this._closeHome() })
+    })
   }
 
   /**

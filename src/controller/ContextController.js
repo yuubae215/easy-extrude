@@ -131,6 +131,7 @@ import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
 import { screenRectOfNdc } from '../view/TermCoach.js'
 import { FLOOR_MODE } from '../view/FloorMode.js'
+import { confirmReplaceScene } from './ReplaceSceneGate.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
 
 /**
@@ -401,8 +402,8 @@ export class ContextController {
    * Load a starter template by id and open the negotiate overlay. Both branches
    * below replace the scene (`_projectScene({preserveUndeclared:false})` →
    * `_clearScene()`) and clear the undo stack (`AppController._onContextLoaded`) —
-   * undo cannot get the discarded work back. The gallery's footer states that
-   * consequence up front, but a footer note is not a gate: when the user has made
+   * undo cannot get the discarded work back. The gallery's header states that
+   * consequence up front, but a note is not a gate: when the user has made
    * at least one undoable edit since the last project-open boundary
    * (`commandStack.canUndo`), an explicit confirm is required first (ADR-134). A
    * fresh/unedited project has nothing to lose, so it proceeds with zero added
@@ -417,15 +418,7 @@ export class ContextController {
       return
     }
 
-    if (this._ctrl._commandStack.canUndo) {
-      this._ctrl._uiView.showConfirmDialog(
-        `Replace the current scene with "${meta.name}"? Your unsaved changes will be lost.`,
-        (confirmed) => { if (confirmed) this._loadTemplate(meta) },
-        { title: 'Replace Scene', confirmLabel: 'Replace', danger: true },
-      )
-      return
-    }
-    this._loadTemplate(meta)
+    confirmReplaceScene(this._ctrl, meta.name, () => this._loadTemplate(meta))
   }
 
   /**
@@ -502,6 +495,9 @@ export class ContextController {
    * resets `authorSeed` to null. Only `kind:'example'` templates are forkable
    * (a blank doc has nothing to anchor against — use the Empty Project card).
    *
+   * A fork replaces the scene like the card above it, so it asks the same
+   * question first (ADR-134).
+   *
    * @param {string} id — TemplateCatalog entry id (must be an example)
    */
   forkExample(id) {
@@ -515,6 +511,15 @@ export class ContextController {
       this._ctrl._uiView.showToast(`Template definition not found: ${meta.source.file}`, { type: 'error' })
       return
     }
+    confirmReplaceScene(this._ctrl, meta.name, () => this._loadFork(meta, seed))
+  }
+
+  /**
+   * The scene-replacing half of `forkExample`, run once the gate has let it pass.
+   * @param {import('../context/TemplateCatalog.js').TemplateMeta} meta
+   * @param {object} seed — the bundled example doc (never mutated)
+   */
+  _loadFork(meta, seed) {
     this.closeTemplateGallery()
     if (this.isActive) this.exit()
 

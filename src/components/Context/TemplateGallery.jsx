@@ -12,11 +12,12 @@ import { UNEXAMINED_LEGEND } from '../../view/DiscoveryLegend.js'
  * #26) that lists the static `TEMPLATE_CATALOG`. Selecting a card fires
  * `onSelectTemplate(id)`; ContextController resolves it to a canonical doc and
  * loads it through ContextService (the single authoritative load path — ADR-051
- * §2 / PHILOSOPHY #1). The footer states the scene-replacement consequence up
- * front, but that is disclosure, not a gate: when the current project has
- * undoable edits at stake, `ContextController.selectTemplate` shows an explicit
- * confirm dialog before replacing the scene (ADR-134); a fresh/unedited project
- * loads immediately, same as before.
+ * §2 / PHILOSOPHY #1). The header states the scene-replacement consequence —
+ * above the cards, where it is read before picking one (#499) — but that is
+ * disclosure, not a gate: when the current project has undoable edits at stake,
+ * both ways of picking a card (load, fork) show an explicit confirm dialog before
+ * replacing the scene (ADR-134, `ReplaceSceneGate`); a fresh/unedited project
+ * loads immediately.
  *
  * Structure preview (ADR-062 Phase 5): each example card shows a Why/How/What
  * stacked bar + node counts + the doc-signature prefix, all derived from the
@@ -108,7 +109,7 @@ export function TemplateGallery() {
             New Project
           </span>
           <span style={{ marginLeft: '8px', fontSize: '11px', color: '#888' }}>
-            Start from a blank project or a starter template
+            Start from a blank project or a starter template. This replaces the current scene.
           </span>
           <button
             onClick={close}
@@ -209,8 +210,7 @@ export function TemplateGallery() {
           padding: '10px 18px', borderTop: CARD_BORDER,
           fontSize: '10px', color: '#888', lineHeight: 1.5,
         }}>
-          Selecting a template replaces the current scene and regenerates it from
-          the chosen requirements (the 3D scene is a derived projection). Fork &amp;
+          The 3D scene is regenerated from the chosen requirements. Fork &amp;
           edit keeps the example's values as faint anchors in the intake forms so
           you can tweak them into your own.
         </div>

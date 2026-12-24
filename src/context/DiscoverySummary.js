@@ -154,7 +154,7 @@ const CHECKS_DECLARATION = Object.freeze({
             + 'Templates are under Start ▾ → From a requirements template.',
     // `exit` is the label of a button that DOES the move (it opens the template
     // gallery) — so it names the action, not a menu path to follow by hand.
-    exit:     'Choose a requirements template',
+    exit:     'New project from a requirements template',
     exitCallback: 'onOpenTemplateGallery',
   }),
   [CHECKS_KIND.NONE_DECLARED]: Object.freeze({
