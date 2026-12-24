@@ -87,6 +87,7 @@ import {
 } from './ContextDslSchema.js'
 import { PROPOSAL_REF_PREFIX, PROPOSAL_STATE, sameClaimValue } from './Proposal.js'
 import { AGENDA_REF_PREFIX, AGENDA_STATE } from './Agenda.js'
+import { APPROVED_DECISION_STATUS } from './PersonaProjection.js'
 import { OWNER_NONE_DECLARED, TARGET_KIND, isOwnerUndeclared, isOwnerlessDeclared, claimExists } from './Ownership.js'
 import { isZonePlaceType } from '../domain/zone.js'
 import { detectConflicts, detectNegotiationClusters } from './RequirementGraph.js'
@@ -331,9 +332,12 @@ export function validateContext(ctx, { armOf = null } = {}) {
       }
     } else if (typeof resolves === 'string' && resolves.startsWith(CONFLICT_REF_PREFIX)) {
       const conflict = conflictByRef.get(resolves)
-      if (!conflict) {
+      // A conflict that was put up and decided, and that a later edit made go
+      // away, was emitted once: its Decision is history, not an error (ADR-199 D4).
+      const decidedHere = [...agenda.values()].some(a => a.conflict === resolves && a.decision === decision.ref)
+      if (!conflict && !decidedHere) {
         errors.push(`decision "${decision.ref}": resolves "${resolves}" — R6 does not produce this Conflict from the current graph. A conflict that was never emitted cannot be resolved (ADR-049 invariant 7)`)
-      } else {
+      } else if (conflict) {
         conflict.resolvedBy = decision.ref
       }
     } else if (typeof resolves === 'string' && resolves.startsWith(PROPOSAL_REF_PREFIX)) {
@@ -457,6 +461,21 @@ export function validateContext(ctx, { armOf = null } = {}) {
     }
     if (item.state === AGENDA_STATE.SETTLED && !item.decidedBy?.length) {
       errors.push(`agenda item "${item.ref}": settled without decidedBy — settling a conflict needs every involved party's key (ADR-104 D5)`)
+    }
+    // ADR-199 D1. A settled item without `decision` is a record from before the
+    // rule and stays valid; one that names a Decision must name the one it approved.
+    if (item.decision !== undefined) {
+      const decision = decisions.get(item.decision)
+      if (item.state !== AGENDA_STATE.SETTLED) {
+        errors.push(`agenda item "${item.ref}": names decision "${item.decision}" but is "${item.state}" — only a settled item names the decision it made`)
+      }
+      if (!decision) {
+        errors.push(`agenda item "${item.ref}": decision "${item.decision}" does not reference any decision in decisions[]`)
+      } else if (decision.resolves !== item.conflict) {
+        errors.push(`agenda item "${item.ref}": decision "${item.decision}" resolves "${decision.resolves}", not this item's conflict "${item.conflict}"`)
+      } else if (!APPROVED_DECISION_STATUS.has(decision.status)) {
+        errors.push(`agenda item "${item.ref}": decision "${item.decision}" is "${decision.status}" — settling approves the decision in the same step (ADR-199 D1)`)
+      }
     }
   }
 

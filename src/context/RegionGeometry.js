@@ -47,6 +47,18 @@ export function intersectIntervals(intervals) {
 }
 
 /**
+ * Whether a value lies in one admissible set, half-open per axis ([lo, hi)) as
+ * the intersections here are. A missing bound is open.
+ *
+ * @param {[number, number]|Record<string, [number, number]>} set
+ * @param {number|Record<string, number>} value
+ */
+export function admits(set, value) {
+  const inside = ([lo, hi], v) => (lo ?? -Infinity) <= v && v < (hi ?? Infinity)
+  return Array.isArray(set) ? inside(set, value) : Object.entries(set).every(([ax, s]) => inside(s, value[ax]))
+}
+
+/**
  * Intersect a family of AABB boxes axis by axis. Each box is a plain map
  * { x: [lo,hi], y: [lo,hi], z?: [lo,hi], ... }; only the listed `axes` are
  * considered. Returns the intersection box, the axes on which it is empty, and

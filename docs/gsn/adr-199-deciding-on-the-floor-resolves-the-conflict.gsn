@@ -1,0 +1,153 @@
+GOALS adr199_deciding_on_the_floor_resolves_the_conflict
+
+goal DecidingOnTheFloorResolvesTheConflict
+uuid 2ce6da4d-594e-48dc-9020-ed20c1b74777
+summary "ADR-199 は p_operate を上げる: Floor で決めた衝突がどの画面でも解決済みと読め、何をなぜ決めたかが残る"
+state Approved
+labels schema-adr, adr-199, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-199-deciding-on-the-floor-resolves-the-conflict.md"
+
+    context NowDecidedStaysInConflict
+    uuid dc787c43-44b0-455f-a1e7-2dc4ad8e9a92
+    summary "現状: Floor で Decide しても Matrix は in conflict のまま。決定案の無い衝突 (Robot Cell — Simple) は画面から決着できない (2026-12-24、main 1c836488、Issue #483)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid dd1810eb-9400-4034-8ea1-6b6bb290cf29
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 4281e61d-3524-4735-9cb8-a9202d37fc83
+        summary "結論まで安く速く着く: 済んだかの述語は変えず、決着が既にある決定を承認するだけで全部の画面に届く"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 78405052-069e-45cb-b94e-575368713298
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid d7e7ed0d-f8b4-4f16-90c3-f95a7671dc46
+                summary "1 段で、決定案の有る衝突も無い衝突も Decide で解決済みになると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid ea097995-672e-4e2c-bff4-16115385366f
+                    summary "工数: 見積 1 commit / 実績 2026-12-24 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 93721fbd-c78b-42a7-a6a9-e38bc579daec
+                    summary "載せてから Decide し resolved になるまでを、デスクトップとスマホ幅の e2e が問う"
+                    artifacts
+                    - "e2e/decide-conflict.spec.js"
+                    - "e2e/decide-conflict-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid faec0b73-c9f2-4c9f-bc80-bac47c7ac548
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid c967301b-cea0-4b0e-b19a-2096a332a8e3
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 39cc99af-067d-45c7-a720-83b9bc0a1a04
+                summary "決着は議題と決定を 1 回で動かし、取り消しも 1 回で両方を戻す"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid f8ceed83-430b-4647-bb71-fa13a64d39d3
+                    summary "一般形: 1 つの不変条件に関わる 2 つの書き込みを 1 つの変換に束ねる (提案の承認 ADR-104 U1 と同じ形)。崩れ: 全員の承認を要るのは Floor の入口だけで、Cluster の Approve は同じ決定を 1 人の承認で動かす"
+
+                    solution D1Evidence
+                    uuid 3e7815ab-1d9e-4436-a4e4-fc15252d071a
+                    summary "決着・取り消し・やり直しで議題と決定が一緒に動くことと、指せる決定の限定を単体テストが問う"
+                    artifacts
+                    - "src/command/ProposalCommands.test.js"
+
+                goal D2Decision
+                uuid 35529eaa-71e6-4952-9e84-e604d31071a4
+                summary "決定が無い衝突は、値と理由が揃ったときだけ決着できる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid c0c268da-c630-4992-ae34-54119cfaef7b
+                    summary "一般形: 事前条件を満たさない遷移は構築できない — 画面のボタンとコマンドが同じ述語を読む"
+
+                    solution D2Evidence
+                    uuid c9861cb9-f200-43cf-9bb1-8fbefcfcbcfc
+                    summary "欠けた決着の拒否を単体テストが、画面から入力して決着できることを e2e が問う"
+                    artifacts
+                    - "src/command/ProposalCommands.test.js"
+                    - "e2e/decide-conflict.spec.js"
+                    - "e2e/decide-conflict-phone.spec.js"
+
+                goal D3Decision
+                uuid a70f0c60-9ac7-4915-bc50-4090598cf45e
+                summary "決めた値が外れる要求が、押す前に名指しされる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 13b88d01-f676-4f98-8fd9-965d374090e8
+                    summary "一般形: 共通部分が空の集合族では、どの点も少なくとも 1 つの集合の外に在る"
+
+                    solution D3Evidence
+                    uuid 2239091f-9f9b-4387-b2e5-e9191f224bd6
+                    summary "半開区間の端と領域を単体テストが、押す前に画面へ出ることを e2e が問う"
+                    artifacts
+                    - "src/command/ProposalCommands.test.js"
+                    - "e2e/decide-conflict.spec.js"
+
+                goal D4Decision
+                uuid ec2de925-3f2e-4fb7-8666-5d4a5ee6d2ce
+                summary "決めた後に衝突が消えても、決定は記録として残り文書は壊れない"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid b24ca4fc-f8a9-4d4f-b6c5-c61ecc5320fe
+                    summary "一般形: 追記だけの記録 — 過去の事実は、今の導出が変わっても誤りにならない。崩れ: 解決済みかは今の範囲と照らさないので、別の食い違いになっても解決済みと読む"
+
+                    solution D4Evidence
+                    uuid 19ef1031-2157-4be5-a5ab-abcb32eed9c8
+                    summary "範囲が重なった文書が誤り 0 で、載せた記録の無い決定は誤りのままであることを単体テストが問う"
+                    artifacts
+                    - "src/command/ProposalCommands.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid cbae305d-7aa3-4096-be85-b46d4da6b9b3
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 9cf11130-23c6-496a-a271-dda5acb53ce7
+            summary "残しと崩れごとに論じる"
+
+                goal ClusterStillApprovesAlone
+                uuid 8118336d-3196-4df4-a90a-38558db966b1
+                summary "Cluster の Approve は全員の承認が無くても衝突を解決する (当事者 2026-12-24 — 手数を増やさないため)"
+                labels from-D1, accepted-break
+
+                    assumption ClusterStillApprovesAloneReopensWhen
+                    uuid c365d156-9c0e-47cc-afa2-817d72bf2ddb
+                    summary "開き直す条件: Floor に載せた衝突が Cluster で 1 人の承認だけで解決されて困ったら、載せた衝突に限って Cluster からの承認を止める"
+
+                    solution ClusterStillApprovesAloneIsRecorded
+                    uuid 908a057f-355b-4c0c-bfc2-441017c221f8
+                    summary "ADR-199 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-199-deciding-on-the-floor-resolves-the-conflict.md"
+
+                goal ADecisionOutlivesItsRanges
+                uuid 97ac2f10-aa39-4c78-bc72-ca25018bfdb4
+                summary "決めた後に範囲が動いて別の食い違いになっても、その衝突は解決済みのまま"
+                labels from-D4, accepted-break
+
+                    assumption ADecisionOutlivesItsRangesReopensWhen
+                    uuid 68a9e7a9-e331-430e-a298-74c45022b4d0
+                    summary "開き直す条件: 決めた後に範囲を変えて食い違いを見落とした例が出たら、決定が見た範囲を決定に残して比べる"
+
+                    solution ADecisionOutlivesItsRangesIsRecorded
+                    uuid 0f93127c-1dc1-4403-bead-552a6a51cb77
+                    summary "ADR-199 の「正直な限界」が書く"
+                    artifacts
+                    - "docs/adr/ADR-199-deciding-on-the-floor-resolves-the-conflict.md"

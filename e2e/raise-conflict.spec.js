@@ -4,8 +4,8 @@ import { store } from './uiStore.js'
 /**
  * Putting a conflict up for a decision, from the screen (#483): the Floor tab
  * asked for it while no button did it. Raise → undo → raise → close → raise
- * again, and what the Floor tab says after a decision. Phone half:
- * `raise-conflict-phone.spec.js`.
+ * again. Phone half: `raise-conflict-phone.spec.js`; what `Decide` does:
+ * `decide-conflict.spec.js`.
  */
 
 async function negotiate(page, template) {
@@ -68,30 +68,6 @@ test('a conflict is raised from its Matrix card, undone, closed and raised again
   const rows = await agenda(page)
   expect(rows.map(r => r.state)).toEqual(['closed_undecided', 'open'])
   expect(rows[1].supersedes).toBeTruthy()
-})
-
-test('after Decide the Floor tab says the conflict itself is still open', async ({ page }) => {
-  await negotiate(page, 'cell_region')
-  // Owners are declared on the Questions tab; the answers are not what this test is about.
-  for (;;) {
-    const left = await store(page, `const q = s.context.form.find(q => q.answerKind === 'owner'); if (!q) return 0
-      const r = s.context.requirements.find(r => r.ref === q.target)
-      s.callbacks.onAnswerQuestion(q.ref, q, { owner: r.by })
-      return s.context.form.filter(q => q.answerKind === 'owner').length`)
-    if (left === 0) break
-    await expect.poll(() => store(page, `return s.context.form.filter(q => q.answerKind === 'owner').length`)).toBeLessThan(left)
-  }
-  await tab(page, 'Floor').click()
-  // One approval right held: that role raises it, no choosing needed.
-  await page.getByTitle('Approve as robot_engineer').click()
-  await tab(page, 'Matrix').click()
-  await page.locator(`[data-raise-conflict="${CONFLICT}"]`).click()
-  await page.locator(`[data-raised-conflict="${CONFLICT}"]`).click()
-  await page.getByTitle('Approve as vision_engineer').click()
-  await page.getByRole('button', { name: 'Decide', exact: true }).click()
-
-  await expect(page.locator(`[data-decided-still-open="${CONFLICT}"]`)).toContainText('v_camera_standoff is still ◐ awaiting approval')
-  await expect(tab(page, 'Floor').locator('span')).toHaveCount(0)
 })
 
 test('the read-only persona view offers no raising', async ({ page }) => {

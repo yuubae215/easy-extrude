@@ -120,7 +120,7 @@ export const GLOSSARY = Object.freeze({
   [TERM.DECIDE]: {
     internal: 'settle (agenda)',
     label:    'Decide',
-    explain:  'Record a decision on this item. Needs approval from everyone involved.',
+    explain:  'Decide the value of this conflict. Needs approval from everyone involved. The conflict is then resolved, and the value and reason are saved.',
     retired:  [/\bSettle:/, /\bto settle what is open\b/i],
   },
   [TERM.DECISION_RECORD]: {

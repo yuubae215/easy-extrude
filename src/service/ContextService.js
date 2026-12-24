@@ -60,6 +60,8 @@ import {
   tableConflict,
   removeAgendaItem,
   settleAgendaItem,
+  unsettleAgendaItem,
+  decisionFor,
   closeAgendaItemUndecided,
   restoreAgendaState,
   settlementGuards,
@@ -575,9 +577,18 @@ export class ContextService extends EventEmitter {
     return this.applyContextDoc(removeAgendaItem(this._doc, ref), viewContext)
   }
 
-  /** Settle a tabled conflict with every involved party's key. Terminal. */
-  settleAgendaItem(ref, signature, viewContext) {
-    const p = this.applyContextDoc(settleAgendaItem(this._doc, ref, signature), viewContext)
+  /** The Decision that resolves this item's conflict, or null (0..1 — ADR-199). */
+  decisionForItem(ref) {
+    return decisionFor(this._doc, findAgendaItem(this._doc, ref)?.conflict)
+  }
+
+  /**
+   * Settle a tabled conflict with every involved party's key, and its Decision
+   * with it (ADR-199 D1). Terminal. Not regenerated: `$decision` markers read the
+   * nominal whatever the status, and no marker can name a Decision written here.
+   */
+  settleAgendaItem(ref, signature, outcome, viewContext) {
+    const p = this.applyContextDoc(settleAgendaItem(this._doc, ref, signature, outcome), viewContext)
     this.emit('agendaSettled', { ref })
     return p
   }
@@ -589,7 +600,12 @@ export class ContextService extends EventEmitter {
     return p
   }
 
-  /** Undo of either terminal agenda transition. */
+  /** Undo of `settleAgendaItem` — the item and its Decision together. */
+  unsettleAgendaItem(ref, priorDecision, viewContext) {
+    return this.applyContextDoc(unsettleAgendaItem(this._doc, ref, priorDecision), viewContext)
+  }
+
+  /** Undo of `closeAgendaItemUndecided`. */
   restoreAgendaItem(ref, viewContext) {
     return this.applyContextDoc(restoreAgendaState(this._doc, ref, AGENDA_STATE.OPEN), viewContext)
   }
@@ -656,7 +672,7 @@ export class ContextService extends EventEmitter {
   /** Every reason settling this agenda item would be refused. */
   settlementGuards(ref, keyring) {
     const item = findAgendaItem(this._doc, ref)
-    if (!item) return { ok: false, reasons: [`No agenda item "${ref}".`], required: [], held: [] }
+    if (!item) return { ok: false, reasons: [`No agenda item "${ref}".`], required: [], held: [], conflict: null, decision: null, ownersMissing: false }
     const conflict = (this._validatorResult?.conflicts ?? []).find(c => c.ref === item.conflict)
     return settlementGuards(this._doc, item, conflict, keyring)
   }

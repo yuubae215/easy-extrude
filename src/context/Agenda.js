@@ -47,6 +47,8 @@ import {
   marginReassessGuards,
 } from './CriteriaLine.js'
 import { hasKey } from './Keyring.js'
+import { admits } from './RegionGeometry.js'
+import { APPROVED_DECISION_STATUS } from './PersonaProjection.js'
 
 /** Ref prefix for agenda items (parallel to `conflict_` / `nc_` / `prop_`). */
 export const AGENDA_REF_PREFIX = 'ag_'
@@ -191,7 +193,58 @@ export function settlementGuards(ctx, item, conflict, keyring) {
     reasons.push(`Deciding needs approval from everyone involved — missing ${missing.join(', ')}.`)
   }
 
-  return { ok: reasons.length === 0, reasons, required, held: required.filter(o => hasKey(keys, o)) }
+  return {
+    ok: reasons.length === 0, reasons, required, held: required.filter(o => hasKey(keys, o)),
+    // What the decision is about, so the row can show it before it is made (ADR-199).
+    conflict: conflict ?? null,
+    decision: decisionFor(ctx, item.conflict),
+    ownersMissing: !!conflict && required.length === 0,
+  }
+}
+
+/**
+ * The Decision that resolves this conflict, or null (0..1 — ADR-199). The last
+ * one wins, as the validator stamps `resolvedBy`.
+ */
+export function decisionFor(ctx, conflictRef) {
+  return (ctx?.decisions ?? []).findLast(d => d.resolves === conflictRef) ?? null
+}
+
+/** The axes a value for this conflict needs, or null when it is one number. */
+export function valueAxes(conflict) {
+  const set = Object.values(conflict?.admissibleSets ?? {})[0]
+  if (!set) throw new Error('[Agenda] a conflict without admissible sets has no value to decide')
+  return Array.isArray(set) ? null : Object.keys(set)
+}
+
+/**
+ * Why this value and reason cannot be written as a decision — `[]` when they can
+ * (ADR-199 D2). The button and the command read this one answer.
+ *
+ * @param {object} conflict — live R6 conflict
+ * @param {{nominal: number|object, rationale: string}|null} outcome
+ */
+export function outcomeProblems(conflict, outcome) {
+  const axes = valueAxes(conflict)
+  const nominal = outcome?.nominal
+  const complete = axes ? axes.every(ax => Number.isFinite(nominal?.[ax])) : Number.isFinite(nominal)
+  const problems = []
+  if (!complete) problems.push(axes ? `Enter the value to decide (${axes.join(', ')}).` : 'Enter the value to decide.')
+  if (!outcome?.rationale?.trim()) problems.push('Write the reason — it is saved with the decision.')
+  return problems
+}
+
+/**
+ * The requirements this value falls outside of (ADR-199 D3). The ranges of a
+ * conflict have no point in common, so a complete value always misses at least one: that is
+ * what the parties give up, and it is named before they decide.
+ *
+ * @returns {{requirement: string, set: any}[]}
+ */
+export function requirementsMissed(conflict, nominal) {
+  return Object.entries(conflict.admissibleSets)
+    .filter(([, set]) => !admits(set, nominal))
+    .map(([requirement, set]) => ({ requirement, set }))
 }
 
 /** Replace one agenda item, checking the transition is legal. */
@@ -213,6 +266,11 @@ function withAgendaState(ctx, ref, state, extra = {}) {
 /**
  * Settle a tabled conflict. Terminal, and a receipt.
  *
+ * The item and the Decision move in one transform (ADR-199 D1): the Decision that
+ * already resolves the conflict becomes `agreed`, or one is written from
+ * `outcome` when there is none. `isSettled` reads only the Decision, so without
+ * it the floor would say "decided" while the conflict stayed open (#483).
+ *
  * `decidedBy` comes from the keyring intersection, never from the caller (U4),
  * and the keyring's size at this moment is burned in alongside it: a settlement
  * reached when only one party held keys is not invalidated later, it is
@@ -222,16 +280,57 @@ function withAgendaState(ctx, ref, state, extra = {}) {
  * @param {object} ctx
  * @param {string} ref
  * @param {{decidedBy: string[], keyCardinality: number}} signature
+ * @param {{nominal: number|object, rationale: string}|null} [outcome] — read only
+ *   when no Decision resolves the conflict yet; then required
  * @returns {object} a new context object
  */
-export function settleAgendaItem(ctx, ref, { decidedBy, keyCardinality }) {
+export function settleAgendaItem(ctx, ref, { decidedBy, keyCardinality }, outcome = null) {
   if (!decidedBy?.length) {
     throw new Error(`[Agenda] settling "${ref}" needs at least one held key (ADR-104 D5 / U4)`)
   }
-  return withAgendaState(ctx, ref, AGENDA_STATE.SETTLED, {
+  const item = findAgendaItem(ctx, ref)
+  if (!item) throw new Error(`[Agenda] no agenda item "${ref}"`)
+  const existing = decisionFor(ctx, item.conflict)
+  if (!existing && (outcome?.nominal == null || !outcome.rationale?.trim())) {
+    throw new Error(`[Agenda] "${item.conflict}" has no decision yet — settling "${ref}" needs a value and a reason (ADR-199 D2)`)
+  }
+  const decision = existing
+    ? { ...existing, status: APPROVED_DECISION_STATUS.has(existing.status) ? existing.status : 'agreed' }
+    : {
+        ref: `d_${ref}`,
+        resolves: item.conflict,
+        nominal: outcome.nominal,
+        decidedBy,
+        status: 'agreed',
+        rationale: outcome.rationale.trim(),
+        keyCardinalityAtDecision: keyCardinality,
+      }
+  const settled = withAgendaState(ctx, ref, AGENDA_STATE.SETTLED, {
     decidedBy,
     keyCardinalityAtDecision: keyCardinality,
+    decision: decision.ref,
   })
+  return {
+    ...settled,
+    decisions: existing
+      ? ctx.decisions.map(d => (d === existing ? decision : d))
+      : [...(ctx.decisions ?? []), decision],
+  }
+}
+
+/**
+ * Reverse `settleAgendaItem` — the **undo** path only. The item reopens and its
+ * Decision goes back to `priorDecision`, or away when settling wrote it (`null`).
+ */
+export function unsettleAgendaItem(ctx, ref, priorDecision) {
+  const { decision } = findAgendaItem(ctx, ref) ?? {}
+  if (!decision) throw new Error(`[Agenda] "${ref}" names no decision to take back`)
+  return {
+    ...restoreAgendaState(ctx, ref, AGENDA_STATE.OPEN),
+    decisions: priorDecision
+      ? ctx.decisions.map(d => (d.ref === decision ? priorDecision : d))
+      : ctx.decisions.filter(d => d.ref !== decision),
+  }
 }
 
 /**
@@ -256,6 +355,7 @@ export function restoreAgendaState(ctx, ref, state) {
     delete next.decidedBy
     delete next.keyCardinalityAtDecision
     delete next.closedBy
+    delete next.decision
     return next
   })
   return { ...ctx, agenda }
@@ -290,6 +390,8 @@ export function projectAgenda(ctx, validatorResult = {}) {
     live:    liveConflicts.has(item.conflict),
     ...(item.supersedes ? { supersedes: item.supersedes } : {}),
     ...(item.decidedBy ? { decidedBy: item.decidedBy } : {}),
+    // The Decision itself, so the row can say what was decided (ADR-199).
+    ...(item.decision ? { decision: ctx.decisions?.find(d => d.ref === item.decision) } : {}),
   }))
 
   const proposed = (ctx?.proposals ?? [])

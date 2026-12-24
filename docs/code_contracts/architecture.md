@@ -844,9 +844,11 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 - **An act the file records by name never assumes who did it.** `useActingActor` (`src/components/Context/ActorPicker.jsx`) fills in a role only when exactly one approval right is held; otherwise the person chooses. `Close without deciding` used to record the first actor of the file.
 - **Count open items with `openAgendaCount`.** The Floor badge read `!r.settled`, a field agenda rows do not have, so it counted closed items while the header's ⚑ did not.
 
+- **`Decide` moves the item and its Decision in one transform** (ADR-199, `Agenda.settleAgendaItem`). Do not teach `isSettled` to read the agenda: the conflict is resolved because its Decision is approved. With no Decision yet, the value and the reason are required (`outcomeProblems` — read by the button and the command), and the row names the requirements the value misses (`requirementsMissed`, half-open). Undo takes both back (`unsettleAgendaItem`).
+
 **Bug history (2026-12, Issue #483):** `onConflictTable` was registered and tested from ADR-104 on, and the empty Floor tab told people to raise a conflict, but no component called it.
 
-**Asked at:** `src/ContextCallbackCallers.test.js`, `src/OwnershipProposalCensus.test.js`, `e2e/raise-conflict.spec.js`, `e2e/raise-conflict-phone.spec.js`. They cannot see a caller that exists but is hard to find.
+**Asked at:** `src/ContextCallbackCallers.test.js`, `src/OwnershipProposalCensus.test.js`, `e2e/raise-conflict.spec.js`, `e2e/raise-conflict-phone.spec.js`, `src/command/ProposalCommands.test.js`, `e2e/decide-conflict.spec.js`, `e2e/decide-conflict-phone.spec.js`. They cannot see a caller that exists but is hard to find.
 
 ---
 

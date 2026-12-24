@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
-import { AGENDA_SOURCE, AGENDA_STATE } from '../../context/Agenda.js'
+import { AGENDA_SOURCE, AGENDA_STATE, outcomeProblems, requirementsMissed, valueAxes } from '../../context/Agenda.js'
+import { isSettled } from '../../context/PersonaProjection.js'
 import { CRITERIA_ELEMENTS } from '../../context/CriteriaCatalog.js'
 import { CriteriaLineSection } from './CriteriaLineSection.jsx'
 import { glossary, explainTerm, TERM } from '../../view/Glossary.js'
@@ -9,7 +10,9 @@ import { TermHint } from '../Chrome/TermHint.jsx'
 import { ActorPicker, useActingActor } from './ActorPicker.jsx'
 import { RAISE_ANCHOR } from './RaiseConflict.jsx'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
-import { standingWords, variableStanding } from '../../view/VariableStanding.js'
+import { decisionWords, rangeWords, unitOfVariable } from '../../view/RangeWords.js'
+import { WORLD_LENGTH_UNIT } from '../../view/PanelNumbers.js'
+import { isNarrowViewport } from '../../view/Viewport.js'
 
 // Roles, not literals (ADR-100): a settled item and a passing check are the same
 // state and must not drift apart because two panels each picked their own green.
@@ -199,27 +202,149 @@ function MarginBlock({ row, actors, callbacks }) {
   )
 }
 
-/**
- * Deciding here records the agreement; it does not move the conflict's own
- * standing (#483 — what it should move is a separate design decision). Said on
- * the row, or "decided" here and "awaiting approval" in the Matrix read as a bug.
- */
-function DecidedButStillOpen({ conflictRef, matrix }) {
-  const [variable, summary] = Object.entries(matrix?.variableSummary ?? {}).find(([, s]) => s.conflictRef === conflictRef) ?? []
-  if (!summary) return null
-  const standing = standingWords(variableStanding(summary))
-  if (!standing.open) return null
+const small = { fontSize: '10px', lineHeight: 1.4 }
+const fieldStyle = (touch) => ({
+  boxSizing: 'border-box', background: TONE.sunken, color: TONE.text, border: `1px solid ${TONE.border}`, borderRadius: '3px',
+  // 16px on a phone, or iOS zooms the page into the field.
+  fontSize: touch ? '16px' : '11px', padding: touch ? '6px' : '3px',
+})
+
+/** The requirements a value falls outside of, named before anyone decides (ADR-199 D3). */
+function MissedRequirements({ conflict, nominal, requirements, unit }) {
+  const missed = requirementsMissed(conflict, nominal)
   return (
-    <div data-decided-still-open={conflictRef} style={{ fontSize: '10px', color: TONE.pending, marginTop: '4px', lineHeight: 1.4 }}>
-      The decision is recorded, but it does not change the conflict itself: {variable} is still {standing.mark} {standing.word}.{' '}
-      {summary.resolvedBy
-        ? `To resolve it, approve ${summary.resolvedBy} on the Cluster tab.`
-        : 'To resolve it, change the ranges so that they overlap.'}
+    <div data-missed-requirements style={{ ...small, color: TONE.pending, marginTop: '4px' }}>
+      Outside the range of:
+      {missed.map(({ requirement, set }) => (
+        <div key={requirement}>· {requirements.find(r => r.ref === requirement)?.by ?? '—'} — {rangeWords(set, unit)} ({requirement})</div>
+      ))}
     </div>
   )
 }
 
-function AgendaRow({ row, guards, actors, keyring, matrix, callbacks }) {
+/** The value and the reason, for a conflict no Decision resolves yet (ADR-199 D2). */
+function OutcomeFields({ conflict, value, onValue, why, onWhy, unit, touch }) {
+  const axes = valueAxes(conflict)
+  return (
+    <div style={{ marginTop: '4px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', ...small, color: TONE.text }}>
+        {conflict.variable} =
+        {(axes ?? ['']).map(ax => (
+          <label key={ax} style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+            {ax}
+            <input
+              type="number" step="any" inputMode="decimal"
+              aria-label={ax ? `Value to decide, ${ax}` : 'Value to decide'}
+              value={value[ax] ?? ''} onChange={e => onValue({ ...value, [ax]: e.target.value })}
+              style={{ ...fieldStyle(touch), width: '84px' }}
+            />
+          </label>
+        ))}
+        {unit ?? (axes ? WORLD_LENGTH_UNIT : '')}
+      </div>
+      <textarea
+        aria-label="Reason for the decision" rows={2}
+        placeholder="Why this value? (saved with the decision)"
+        value={why} onChange={e => onWhy(e.target.value)}
+        style={{ ...fieldStyle(touch), width: '100%', marginTop: '4px', resize: 'vertical', fontFamily: 'inherit' }}
+      />
+    </div>
+  )
+}
+
+/** Typed text → the Decision's nominal: one number, or one per axis; null while incomplete. */
+function nominalFrom(conflict, value) {
+  const read = (t) => (t === undefined || t.trim() === '' ? NaN : Number(t))
+  const axes = valueAxes(conflict)
+  const nominal = axes ? Object.fromEntries(axes.map(ax => [ax, read(value[ax])])) : read(value[''])
+  return (axes ? Object.values(nominal) : [nominal]).every(Number.isFinite) ? nominal : null
+}
+
+/**
+ * Deciding a raised conflict (ADR-199): the value on the table, or fields for one
+ * when there is none, what it gives up, and the button. One component because
+ * the button's answer depends on what is typed here.
+ */
+function DecideConflict({ row, guards, requirements, variables, callbacks }) {
+  const [value, setValue] = useState({})
+  const [why, setWhy] = useState('')
+  const touch = isNarrowViewport()
+  const { conflict, decision } = guards
+  const unit = conflict ? unitOfVariable(variables, conflict.variable) : undefined
+
+  const nominal  = !conflict ? null : decision ? decision.nominal ?? null : nominalFrom(conflict, value)
+  const outcome  = decision ? null : { nominal, rationale: why }
+  const problems = conflict && !decision ? outcomeProblems(conflict, outcome) : []
+  const reasons  = [...(guards.reasons ?? []), ...problems]
+  const ready    = guards.ok && problems.length === 0
+
+  return (
+    <div style={{ flexBasis: '100%' }}>
+      {decision && (
+        <div data-decision-on-table={decision.ref} style={{ ...small, color: TONE.text, marginTop: '2px' }}>
+          Proposed: {decisionWords(decision, variables) || decision.ref}
+          {decision.rationale && <div style={{ color: TONE.muted }}>{decision.rationale}</div>}
+        </div>
+      )}
+      {conflict && !decision && (
+        <OutcomeFields conflict={conflict} value={value} onValue={setValue} why={why} onWhy={setWhy} unit={unit} touch={touch} />
+      )}
+      {nominal !== null && <MissedRequirements conflict={conflict} nominal={nominal} requirements={requirements} unit={unit} />}
+      <button
+        data-decide={row.subject}
+        onClick={() => callbacks.onAgendaSettle?.(row.ref, outcome)}
+        disabled={!ready}
+        title={ready ? explainTerm(TERM.DECIDE) : reasons.join(' ')}
+        style={{
+          background: ready ? ALPHA.settled : 'transparent',
+          border: `1px solid ${ready ? `${TONE.settled}77` : TONE.border}`,
+          color: ready ? TONE.settled : TONE.muted,
+          borderRadius: '3px', padding: touch ? '2px 14px' : '2px 8px', fontSize: '11px', marginTop: '4px',
+          ...(touch ? { minHeight: '44px' } : {}),
+          cursor: ready ? 'pointer' : 'not-allowed',
+        }}
+      >
+        {glossary(TERM.DECIDE).label}
+      </button>
+      {/* The reason travels with the disabled control, always. */}
+      {!ready && <div style={{ ...small, color: TONE.pending, marginTop: '4px' }}>{reasons.join(' ')}</div>}
+      {guards.ownersMissing && (
+        <button
+          data-declare-owners
+          onClick={() => callbacks.onOpenRequirementsTab?.(FLOOR_TAB.QUESTIONS)}
+          style={{ background: 'transparent', border: `1px solid ${TONE.border}`, color: TONE.text, borderRadius: '3px', padding: '2px 8px', fontSize: '11px', cursor: 'pointer', marginTop: '4px', ...(touch ? { minHeight: '44px' } : {}) }}
+        >
+          Declare owners on the Questions tab ▸
+        </button>
+      )}
+    </div>
+  )
+}
+
+/**
+ * What a decided row decided. A record from before ADR-199 names no Decision, so
+ * its conflict can still be open: it says so, and how to resolve it.
+ */
+function DecidedValue({ row, matrix, variables }) {
+  const { decision } = row
+  if (decision) {
+    return (
+      <div data-decided-value={row.subject} style={{ ...small, color: TONE.text, marginTop: '4px' }}>
+        {decisionWords(decision, variables) || decision.ref}
+        {decision.rationale && <div style={{ color: TONE.muted }}>{decision.rationale}</div>}
+      </div>
+    )
+  }
+  const summary = Object.values(matrix?.variableSummary ?? {}).find(s => s.conflictRef === row.subject)
+  if (!summary || isSettled(summary)) return null
+  return (
+    <div data-decided-without-value={row.subject} style={{ ...small, color: TONE.pending, marginTop: '4px' }}>
+      This older record holds no value, so the conflict is still open. Raise it again from the Matrix tab to decide a value.
+    </div>
+  )
+}
+
+function AgendaRow({ row, guards, actors, keyring, ctx, callbacks }) {
   // Closing names who closed it, so nobody is assumed (#483).
   const [closer, setCloser] = useActingActor(actors, keyring)
   const style = STATE_STYLE[row.state] ?? STATE_STYLE[AGENDA_STATE.OPEN]
@@ -252,10 +377,13 @@ function AgendaRow({ row, guards, actors, keyring, matrix, callbacks }) {
 
       {open && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-          <button
-            onClick={() => (isProposal ? callbacks.onProposalApprove?.(row.ref) : callbacks.onAgendaSettle?.(row.ref))}
+          {!isProposal && guards && (
+            <DecideConflict row={row} guards={guards} requirements={ctx.requirements ?? []} variables={ctx.variables ?? []} callbacks={callbacks} />
+          )}
+          {isProposal && <button
+            onClick={() => callbacks.onProposalApprove?.(row.ref)}
             disabled={blocked}
-            title={blocked ? reason : (isProposal ? 'Approve: the value changes and the decision record is saved with it' : 'Decide: needs approval from everyone involved')}
+            title={blocked ? reason : 'Approve: the value changes and the decision record is saved with it'}
             style={{
               background: blocked ? 'transparent' : ALPHA.settled,
               border: `1px solid ${blocked ? TONE.border : `${TONE.settled}77`}`,
@@ -264,8 +392,8 @@ function AgendaRow({ row, guards, actors, keyring, matrix, callbacks }) {
               cursor: blocked ? 'not-allowed' : 'pointer',
             }}
           >
-            {isProposal ? 'Approve' : 'Decide'}
-          </button>
+            Approve
+          </button>}
           {!isProposal && <ActorPicker actors={actors} value={closer} onChange={setCloser} label="Who closes it" />}
           <button
             onClick={() => (isProposal
@@ -294,10 +422,12 @@ function AgendaRow({ row, guards, actors, keyring, matrix, callbacks }) {
 
       {open && row.line?.margin && <MarginBlock row={row} actors={actors} callbacks={callbacks} />}
 
-      {!isProposal && row.state === AGENDA_STATE.SETTLED && <DecidedButStillOpen conflictRef={row.subject} matrix={matrix} />}
+      {!isProposal && row.state === AGENDA_STATE.SETTLED && (
+        <DecidedValue row={row} matrix={ctx.conflictMatrix} variables={ctx.variables ?? []} />
+      )}
 
       {/* The reason travels with the disabled control, always. */}
-      {open && blocked && (
+      {isProposal && open && blocked && (
         <div style={{ fontSize: '10px', color: TONE.pending, marginTop: '4px', lineHeight: '1.4' }}>{reason}</div>
       )}
     </div>
@@ -372,7 +502,7 @@ export function AgendaPanel() {
           guards={callbacks.onAgendaGuards?.(row)}
           actors={actors}
           keyring={keyring}
-          matrix={ctx.conflictMatrix}
+          ctx={ctx}
           callbacks={callbacks}
         />
       ))}

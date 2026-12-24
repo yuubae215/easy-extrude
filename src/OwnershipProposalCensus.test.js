@@ -190,14 +190,14 @@ test('議題の遷移は宣言された 2 本だけ — 再燃は新しい議題
 
       let doc = tableConflict(seedDoc(), 'ag_1', 'conflict_v_wd', 'mech')
       if (from === AGENDA_STATE.SETTLED) {
-        doc = settleAgendaItem(doc, 'ag_1', { decidedBy: ['vision'], keyCardinality: 1 })
+        doc = settleAgendaItem(doc, 'ag_1', { decidedBy: ['vision'], keyCardinality: 1 }, { nominal: 1, rationale: 'r' })
       } else if (from === AGENDA_STATE.CLOSED_UNDECIDED) {
         doc = closeAgendaItemUndecided(doc, 'ag_1', { by: 'mech' })
       }
 
       try {
         if (to === AGENDA_STATE.SETTLED) {
-          settleAgendaItem(doc, 'ag_1', { decidedBy: ['vision'], keyCardinality: 1 })
+          settleAgendaItem(doc, 'ag_1', { decidedBy: ['vision'], keyCardinality: 1 }, { nominal: 1, rationale: 'r' })
         } else if (to === AGENDA_STATE.CLOSED_UNDECIDED) {
           closeAgendaItemUndecided(doc, 'ag_1', { by: 'mech' })
         } else {
