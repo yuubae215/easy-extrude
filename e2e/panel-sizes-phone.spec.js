@@ -1,7 +1,7 @@
 import { test, expect, devices } from '@playwright/test'
 
 /**
- * The requirements panel has three heights on a phone (ADR-199, #492): the title
+ * The requirements panel has three heights on a phone (ADR-200, #492): the title
  * row only, half, and large. Each is measured by what is left of the 3D view, and
  * the round trips run twice — one that loses the picked size passes the first time.
  *

@@ -295,7 +295,7 @@ const LIFT_KEY_BY_PRESENCE = Object.freeze({
  * 場に譲ったときは (`TOOLBAR.YIELDED` — ADR-194 D1)、その 60px を場が受け取る —
  * 列を消すだけでは場は下へずれるだけで、中身の見える量は増えない。
  *
- * 狭いレイアウトでは高さが 3 段階ある (ADR-199 — `FloorSheet`)。「大きく」の上端は視点の
+ * 狭いレイアウトでは高さが 3 段階ある (ADR-200 — `FloorSheet`)。「大きく」の上端は視点の
  * ギズモの真下で止まる: 3D を覆い切る器はモーダルであって場ではない (ADR-106 D1)。窓が低くて
  * そこが「半分」より低くなるなら「半分」と同じ高さになる。
  *
@@ -333,7 +333,7 @@ function halfFloorHeight(toolbar) {
 /**
  * 場の上に乗る段が持ち上がる量。浮遊する要素 (LINK NETWORK) は「半分」の高さまでしか
  * 上がらない: 「大きく」の上に残る帯には入り切らず、ヘッダの下へ突き抜ける。その
- * あいだは場 (z 85) が上に重なり、場を小さくすれば同じ場所に見える (ADR-199 D3)。
+ * あいだは場 (z 85) が上に重なり、場を小さくすれば同じ場所に見える (ADR-200 D3)。
  */
 function floorLift(tier, { toolbar, floor, viewportHeight }) {
   const height = floorHeight({ toolbar, floor, viewportHeight })

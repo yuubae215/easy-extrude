@@ -262,7 +262,7 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
 - The empty-3D note (`Nothing to show in 3D`) is hidden while the Document intake
   drawer is open.
 
-#### Requirements panel on a phone (ADR-194, ADR-199)
+#### Requirements panel on a phone (ADR-194, ADR-200)
 - Three heights: the title row only, half (where it opens), and large (up to just
   below the view gizmo). Tap the title row, drag it, or press ▾ / ▴. Folding hides
   the contents without dropping a half-typed answer.

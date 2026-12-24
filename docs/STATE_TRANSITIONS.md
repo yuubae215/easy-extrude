@@ -1711,7 +1711,7 @@ editor shell と案内が同じ画面に並ぶ状態は表現できない — �
 - 同一性は (主語, 相手, セル) (`dismissalKey`)。所属 (リンク) の提案は覚えない。
 - 覚えている提案は `inferSuggestions` の後で外す (`DismissalMemory.filter`) — 推論そのものは変えない。
 
-## 要件パネルの高さ — folded / half / large (ADR-199)
+## 要件パネルの高さ — folded / half / large (ADR-200)
 
 実装は純粋な `src/view/FloorSheet.js`。書き手は `uiStore.contextSetFloorSize` と、開くときの `contextStart`。
 

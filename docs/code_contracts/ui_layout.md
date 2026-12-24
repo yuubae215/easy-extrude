@@ -501,7 +501,7 @@ The design vocabulary is precise inside the ADRs and opaque on screen: a first-t
 
 **Asked at:** `src/GlossaryCensus.test.js` — every UI-facing string in `src/**` (comments, throw arguments and `why:` removed by `census/uiText.js`) is scanned for the retired phrases and ADR numbers; files whose text never reaches the screen are declared with a reason (`NOT_SCREEN_TEXT`; `ContextValidator`'s `summary:` lines are still scanned because Questions rows draw them). The same file fails on `showToast(… err.message …)`.
 
-## The Bottom Edge Is Read From One Hook (ADR-199)
+## The Bottom Edge Is Read From One Hook (ADR-200)
 
 **具体的な規則:**
 

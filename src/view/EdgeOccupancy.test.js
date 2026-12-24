@@ -144,14 +144,14 @@ test('場は 3D を覆い切らない高さである (ADR-106 D1 の禁止事項
   }
 })
 
-test('畳んだ場は見出しの行だけ — 指で押せる高さで、幅にもツールバーにもよらない (ADR-199 D1)', () => {
+test('畳んだ場は見出しの行だけ — 指で押せる高さで、幅にもツールバーにもよらない (ADR-200 D1)', () => {
   for (const toolbar of PRESENCES) {
     assert.equal(floorHeight({ toolbar, floor: FLOOR_STANCE.FOLDED }), 45)
     assert.equal(floorHeight({ toolbar, floor: FLOOR_STANCE.CLOSED }), 0)
   }
 })
 
-test('大きくした場はギズモの真下で止まる — 上端はツールバーの出方で動かない (ADR-199 D1 / ADR-106 D1)', () => {
+test('大きくした場はギズモの真下で止まる — 上端はツールバーの出方で動かない (ADR-200 D1 / ADR-106 D1)', () => {
   for (const viewportHeight of [667, 740, 915]) {
     for (const toolbar of [TOOLBAR.YIELDED, TOOLBAR.STANDING]) {
       const at = { toolbar, floor: FLOOR_STANCE.LARGE, viewportHeight }
@@ -166,7 +166,7 @@ test('大きくした場はギズモの真下で止まる — 上端はツール
   assert.throws(() => floorHeight({ toolbar: TOOLBAR.YIELDED }), /FLOOR_STANCE/)
 })
 
-test('大きくした場の上へ LINK NETWORK は上がらない — 残りの帯に入らないので「半分」の位置に留まる (ADR-199 D3)', () => {
+test('大きくした場の上へ LINK NETWORK は上がらない — 残りの帯に入らないので「半分」の位置に留まる (ADR-200 D3)', () => {
   const at = floor => ({ toolbar: TOOLBAR.YIELDED, floor, viewportHeight: 667 })
   assert.equal(bottomEdgeOffset({ ...at(FLOOR_STANCE.LARGE), tier: BOTTOM_TIER.FLOATING }),
                bottomEdgeOffset({ ...at(FLOOR_STANCE.HALF),  tier: BOTTOM_TIER.FLOATING }))

@@ -1,6 +1,6 @@
 /**
  * FloorSheet — how much of the bottom edge the requirements panel (the floor)
- * takes on a narrow layout (ADR-199). Pure: the chosen size is stored
+ * takes on a narrow layout (ADR-200). Pure: the chosen size is stored
  * (`uiStore.context.floorSize`), what is on screen is derived from it here.
  *
  * On a phone the panel had one height, so looking at the 3D view meant closing

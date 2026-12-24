@@ -35,7 +35,7 @@ test('one tap from Properties to the Matrix row, and Properties steps aside and 
   await expect(page.locator('[data-variable-header="v_working_distance"]')).toBeAttached()
   expect(await store(page, 'return s.selection')).toEqual({ kind: 'variables', members: ['v_working_distance'] })
   // Properties lies over the 3D view on a phone and the panel stands folded under it,
-  // so landing closes it (ADR-199 D3) — and it can be opened and closed again.
+  // so landing closes it (ADR-200 D3) — and it can be opened and closed again.
   await expect(page.locator('[data-variable-header="v_working_distance"]')).toBeInViewport()
   await expect(page.locator('[data-properties-close]')).not.toBeInViewport()
   await page.getByRole('button', { name: 'Toggle properties panel' }).tap()

@@ -2518,7 +2518,7 @@ export class AppController {
    * Closes whichever drawer lies over the 3D view — narrow layout only; on a wide
    * one both panels are docked and stay. The requirements panel stands folded under
    * an open drawer (`floorStance`), so a press that leads to the panel has to clear
-   * it, or it lands on a title row (ADR-199 D3).
+   * it, or it lands on a title row (ADR-200 D3).
    */
   closeDrawers() {
     if (!isNarrowViewport()) return

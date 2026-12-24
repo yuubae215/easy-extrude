@@ -8,7 +8,7 @@ const DRAG_PX = 24
 
 /**
  * FloorSheetHandle — the title row of the requirements panel on a narrow layout,
- * and the ways to change the panel's height from it (ADR-199): tap the row, drag it
+ * and the ways to change the panel's height from it (ADR-200): tap the row, drag it
  * up or down, or press ▾ / ▴. The buttons say what the gestures do, for people who
  * do not find a gesture on their own.
  *

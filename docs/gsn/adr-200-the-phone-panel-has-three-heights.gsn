@@ -1,12 +1,12 @@
-GOALS adr199_the_phone_panel_has_three_heights
+GOALS adr200_the_phone_panel_has_three_heights
 
 goal ThePhonePanelGivesTheViewBack
 uuid aa2b029a-74eb-4829-bb0a-6a4aec6aa188
-summary "ADR-199 は p_reach を上げる: スマホで要件パネルを閉じずに 3D を画面の 7 割で見られ、同じパネルで質問も広く読める"
+summary "ADR-200 は p_reach を上げる: スマホで要件パネルを閉じずに 3D を画面の 7 割で見られ、同じパネルで質問も広く読める"
 state ToBeDeveloped
-labels schema-adr, adr-199, term-p-reach, change-first-view
+labels schema-adr, adr-200, term-p-reach, change-first-view
 artifacts
-- "docs/adr/ADR-199-the-phone-panel-has-three-heights.md"
+- "docs/adr/ADR-200-the-phone-panel-has-three-heights.md"
 
     context NowThePanelHasOneHeight
     uuid 6e342aff-c014-4b95-b8d0-09f2fab6341e
@@ -150,6 +150,6 @@ artifacts
 
                     solution TheSheetFeelsRightUnderAThumbIsRecorded
                     uuid ba6c11d8-703d-4649-bf7e-3575736cef5b
-                    summary "ADR-199 の「正直な限界」が書く"
+                    summary "ADR-200 の「正直な限界」が書く"
                     artifacts
-                    - "docs/adr/ADR-199-the-phone-panel-has-three-heights.md"
+                    - "docs/adr/ADR-200-the-phone-panel-has-three-heights.md"

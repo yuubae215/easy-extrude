@@ -241,11 +241,11 @@ export function ContextLayer() {
       {!isMobile && settlement}
 
       {/* Folded, the contents stay mounted but hidden: a half-typed answer and the
-          scroll position survive looking at the 3D view (ADR-199 D1). */}
+          scroll position survive looking at the 3D view (ADR-200 D1). */}
       <div data-floor-contents data-touch-targets={isMobile || undefined}
         style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 8px', visibility: folded ? 'hidden' : 'visible' }}>
         {/* On a phone the one-line status and the legend scroll with the contents:
-            fixed, they took the lines the 44px rows above need (ADR-199 D4). */}
+            fixed, they took the lines the 44px rows above need (ADR-200 D4). */}
         {isMobile && (
           <>
             {settlement}

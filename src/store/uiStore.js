@@ -284,7 +284,7 @@ export const useUIStore = create((set, get) => ({
     // which is the only moment it is cheap to delete. "The document exists and the
     // floor is closed" is legitimate — and after ADR-105 it is the normal case.
     active: false,           // the bottom floor is open (negotiate / author / ghost)
-    // The height picked for the panel on a narrow layout (ADR-199). What is on
+    // The height picked for the panel on a narrow layout (ADR-200). What is on
     // screen is derived (`floorStance`): a wide layout and an open drawer override
     // it without writing it. Every opening starts at half.
     floorSize: FLOOR_SIZE.HALF,

@@ -1825,7 +1825,7 @@ export class ContextController {
     // ADR-104 made a 3-D drag on someone else's claim produce a proposal, and
     // until now the panel showing what you dragged was deleted on entry.
     // (On a phone the N panel is a drawer over the 3D view, and the floor would open
-    // folded under it — `_showFloor` below closes the drawer. ADR-199 D3.)
+    // folded under it — `_showFloor` below closes the drawer. ADR-200 D3.)
     const form = this._ctxService.projectForm()
     const ui = useUIStore.getState().actions
     ui.contextStart({
@@ -1949,7 +1949,7 @@ export class ContextController {
 
   /**
    * Bring the open panel's contents into view: on a phone it may stand folded, by
-   * choice or under a drawer (ADR-199 D3). Every press that leads to the panel ends
+   * choice or under a drawer (ADR-200 D3). Every press that leads to the panel ends
    * here, so none of them lands on a title row (原則 #34).
    */
   _showFloor() {
@@ -1966,7 +1966,12 @@ export class ContextController {
    * Questions tab, with the failing check nowhere on screen (2026-12-20).
    */
   showFailingChecks() {
-    useUIStore.getState().actions.contextRevealChecks()
+    const { actions } = useUIStore.getState()
+    // On a phone a large panel leaves no room for that list: it would open behind it.
+    if (floorStance(useUIStore.getState(), isNarrowViewport()) === FLOOR_STANCE.LARGE) {
+      actions.contextSetFloorSize(FLOOR_SIZE.HALF)
+    }
+    actions.contextRevealChecks()
   }
 
   selectVariable(ref) {

@@ -87,7 +87,7 @@ export function useToolbarPresence() {
   const narrow  = useIsNarrowViewport()
   const exitRow = useUIStore(s => s.toolbarExit)
   // The requirements panel takes the row's height on a narrow layout (ADR-194 D1)
-  // — while it shows its contents; folded, the row is back (ADR-199 D2).
+  // — while it shows its contents; folded, the row is back (ADR-200 D2).
   const floorOpen = useUIStore(s => floorShowsContents(floorStance(s, narrow)))
   return toolbarPresence({ narrow, finePointer: hasFinePointer(), exitRow, floorOpen })
 }

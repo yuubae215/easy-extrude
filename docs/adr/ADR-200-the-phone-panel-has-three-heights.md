@@ -1,4 +1,4 @@
-# 199. スマホの要件パネルは高さを 3 段階で選べる — 見出しだけに畳むと 3D が画面の 7 割になる
+# 200. スマホの要件パネルは高さを 3 段階で選べる — 見出しだけに畳むと 3D が画面の 7 割になる
 
 - Status: Accepted (2026-12-24 — 当事者が実装前の俯瞰で「3 段階」を選んだ)
 - Date: 2026-12-24
@@ -59,7 +59,7 @@ Properties を開いたときの 3D は、幅は同じ 175px のまま、高さ�
 - `e2e/panel-sizes-phone.spec.js` — 3 つの高さを 2 周、タップとドラッグ、Properties との行き来を 2 周、連れて行く押し先、
   選びかけの答え、320 / 360 / 375 / 393px でのボタンの高さとヘッダーの押せる範囲。
 - `e2e/toolbar-labels-phone.spec.js` — 320 / 360 / 375px で操作の列の語が切れない。
-- goal ごとの支えの正本は `docs/gsn/adr-199-the-phone-panel-has-three-heights.gsn`。
+- goal ごとの支えの正本は `docs/gsn/adr-200-the-phone-panel-has-three-heights.gsn`。
 
 ## 正直な限界
 
