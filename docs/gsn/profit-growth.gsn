@@ -442,6 +442,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-105-unexamined-is-not-clear.gsn"
 
+                                    solution Adr201Tree
+                                    uuid d68cac73-d9e3-4dfc-8ee5-123463a5edcb
+                                    summary "ADR-201 の論証木 (top goal DecidedValuesAreVerifiedInTheScene) を吊る。置いた物から要求を始め、決めた値で成り立つかを 3D を見たまま確かめられる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-201-a-decided-value-is-where-the-checks-look.gsn"
+
                                     solution Adr199Tree
                                     uuid 5a25b24f-bfa5-4533-8dec-f0b8b95ec3d0
                                     summary "ADR-199 の論証木 (top goal DecidingOnTheFloorResolvesTheConflict) を吊る。決めたと言う画面と、解決していないと言う画面が同じ衝突に並ばない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

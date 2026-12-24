@@ -1,6 +1,8 @@
 import { Badge, Ref } from './ContextInspector.jsx'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
+import { COLOR } from '../../theme/tokens.js'
+import { checksNaming } from '../../context/SensingCheckOffers.js'
 import { isSettled, settlementCensus } from '../../context/PersonaProjection.js'
 import { NOTHING_TO_RESOLVE } from '../../view/SettlementLine.js'
 
@@ -25,11 +27,14 @@ import { NOTHING_TO_RESOLVE } from '../../view/SettlementLine.js'
  * @param {Array}    props.clusters — negotiationClusters (R7 output)
  * @param {string|null} props.filter — selected actor ref (persona filter)
  * @param {(decisionRef:string)=>void} props.onApprove — approve handler
+ * @param {object[]|null} [props.checks] — the document's checks with their verdicts
+ * @param {(sceneId:string)=>void} [props.onSelectPlaced] — select a thing the step's value places.
+ *   A step carries `placed` only where a 3D scene is behind it; without it nothing is said.
  */
 
 const shortActor = (ref) => ref.split('_')[0]
 
-export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
+export function NegotiationClusterView({ order, clusters, filter, onApprove, checks = null, onSelectPlaced }) {
   // Proof-feedback wiring (ADR-062 Phase 3): approval flows through the
   // CommandStack and re-projects this order; the flash on a freshly-settled
   // step and the unsettled-count delta chip only display that fact. Hooks run
@@ -110,6 +115,10 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
                 </div>
               )}
 
+              {step.placed && step.resolvedBy && (
+                <PlacedBy placed={step.placed} checks={checks} onSelect={onSelectPlaced} />
+              )}
+
               <div style={{ marginTop: '3px' }}>
                 {isSettled(step) ? (
                   <Badge color="#22C55E">resolved · {step.resolvedBy} ✓</Badge>
@@ -172,5 +181,48 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove }) {
         )
       })}
     </>
+  )
+}
+
+const CHECK_WORD = Object.freeze({
+  pass:    Object.freeze({ word: 'yes', color: COLOR.factTone }),
+  fail:    Object.freeze({ word: 'no', color: COLOR.cautionTone }),
+  blocked: Object.freeze({ word: 'cannot tell yet', color: COLOR.cautionTone }),
+})
+
+/**
+ * What the step's value does in the 3D view: the things it places, and what the
+ * checks about them answer (ADR-201 D5). A value nothing uses says so.
+ */
+function PlacedBy({ placed, checks, onSelect }) {
+  if (placed.length === 0) {
+    return <div data-placed="0" style={{ fontSize: '10px', color: COLOR.textSecondary, marginTop: '3px' }}>Nothing in the 3D view uses this value.</div>
+  }
+  return (
+    <div data-placed={placed.length} style={{ fontSize: '10px', color: COLOR.textSecondary, marginTop: '3px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' }}>
+        <span>This value places:</span>
+        {placed.map(p => (
+          <button
+            key={p.ref}
+            type="button"
+            disabled={!p.sceneId}
+            title={p.sceneId ? `Select ${p.name} in the 3D view` : `${p.name} is not in the 3D view`}
+            onClick={() => onSelect?.(p.sceneId)}
+            style={{
+              padding: '3px 7px', borderRadius: '4px', background: 'transparent', border: `1px solid ${COLOR.border}`,
+              color: COLOR.textPrimary, fontSize: '10px', fontFamily: 'inherit', cursor: p.sceneId ? 'pointer' : 'default',
+            }}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+      {checksNaming(checks, placed.map(p => p.ref)).map(c => (
+        <div key={c.ref} data-placed-check={c.status}>
+          {c.question} <b style={{ color: CHECK_WORD[c.status].color }}>{CHECK_WORD[c.status].word}</b>
+        </div>
+      ))}
+    </div>
   )
 }

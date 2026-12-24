@@ -20,7 +20,6 @@ const REGISTRAR = 'src/controller/ContextController.js'
 
 /** Registered but not called from the screen, and why that is known. Remove the row when it gets a caller. */
 const NO_CALLER = {
-  onOpenDocIntake: 'the intake is opened by onAddVariable and by entering an empty file; this general form has had no caller since before #483',
 }
 
 test('ContextController が登録した操作は、どれも登録元以外のコードから呼ばれている', () => {

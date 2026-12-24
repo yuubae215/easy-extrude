@@ -258,6 +258,21 @@ export function adoptionToast(plan, hadDocument) {
 }
 
 /**
+ * The sentence after a document was started from the whole scene (ADR-201 D1): how
+ * many things entered, and by name the ones that could not and stay on the screen.
+ * @param {{entities: object[], sceneIds: string[]}} plan  an ok plan
+ * @param {{objects?: object[]}} sceneJson  the snapshot the plan was made from
+ * @returns {string}
+ */
+export function sceneStartToast(plan, sceneJson) {
+  const entered = new Set(plan.sceneIds)
+  const left = (sceneJson.objects ?? []).filter(o => !entered.has(o.id)).map(o => `"${o.name ?? o.id}"`)
+  const n = plan.entities.length
+  const stayed = left.length === 0 ? '' : ` ${left.join(', ')} ${left.length === 1 ? 'stays' : 'stay'} on the screen only.`
+  return `Started the requirements with the ${n === 1 ? '1 thing' : `${n} things`} on the screen.${stayed}`
+}
+
+/**
  * The sentence the user reads when an adoption is refused (原則 #11). Throws on an
  * undeclared reason (原則 #31) — falling through would print `undefined`.
  * @param {{reason: string, name: string|null, detail: string}} plan
