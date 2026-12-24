@@ -21,13 +21,15 @@ async function boot(page) {
   await expect.poll(() => page.evaluate(() => !!window.__easyExtrude)).toBe(true)
   await expect.poll(() => selection(page)).toEqual({ name: 'Cube', selected: true, count: 1 })
   // The camera must be still, or the projected centre is not where the tap lands.
+  // Asked as a distance, not as equality: the orbit controls re-derive the position
+  // each frame, and its last digits can keep changing on a camera that stands still.
   let last = null
   await expect.poll(async () => {
-    const now = JSON.stringify(await page.evaluate(() => window.__easyExtrude.cameraState()))
-    const still = now === last
-    last = now
-    return still
-  }, { intervals: [300] }).toBe(true)
+    const { x, y, z } = await page.evaluate(() => window.__easyExtrude.cameraState().position)
+    const moved = last ? Math.hypot(x - last.x, y - last.y, z - last.z) : Infinity
+    last = { x, y, z }
+    return moved
+  }, { intervals: [300] }).toBeLessThan(0.001)   // mm
 }
 
 /** Pixel of the starter cube's centre (100 mm, resting on the ground). */
