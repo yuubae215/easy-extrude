@@ -1,11 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { store } from './uiStore.js'
 
 /** Where people walk, said on a floor line and kept out of by the arm's check (ADR-197 D11). */
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 const pick = (page, name) => store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems.find(i => i.name === ${JSON.stringify(name)}).id)`)
 const layoutLine = page => page.evaluate(() => window.__easyExtrude.layoutSnapshot().entities.find(e => e.type === 'AnnotatedLine'))
 

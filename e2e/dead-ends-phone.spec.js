@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { store, settled } from './uiStore.js'
 
 /**
  * The panels lead to each other on a phone — #514's touch half (ADR-193).
@@ -14,13 +15,9 @@ async function boot(page) {
   await expect(page.getByRole('button', { name: 'Toggle properties panel' })).toBeVisible()
 }
 
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function load(page, template) {
-  await store(page, `return s.callbacks.onSelectTemplate('${template}')`)
+  await settled(page, `return s.callbacks.onSelectTemplate('${template}')`)
   await expect.poll(() => store(page, 'return !!s.context.variableStandings')).toBe(true)
 }
 
@@ -48,7 +45,7 @@ test('choosing a variable in the Matrix puts a dot on the closed Properties butt
   await boot(page)
   await load(page, 'cell_conflict')
   await expect(page.locator('[data-properties-waiting]')).toHaveCount(0)
-  await store(page, `return s.callbacks.onContextNegotiate()`)
+  await settled(page, `return s.callbacks.onContextNegotiate()`)
   await store(page, `s.actions.contextSetTab('matrix')`)   // this file opens on Questions
   await page.locator('[data-variable-header="v_camera_standoff"]').tap()
   await expect(page.locator('[data-properties-waiting]')).toHaveAttribute('data-properties-waiting', 'v_camera_standoff')

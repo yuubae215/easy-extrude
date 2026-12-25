@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store, settled } from './uiStore.js'
 
 /**
  * Properties is four foldable groups — #496 (third part: "order and amount").
@@ -14,10 +15,6 @@ async function boot(page) {
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
 
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 const group = (page, id) => page.locator(`[data-properties-group="${id}"]`)
 
@@ -66,7 +63,7 @@ test('what is unfolded stays unfolded on the next selection and after a reload',
 
 test('a body other than an object keeps itself on top, then the permanent Checks and Relations groups', async ({ page }) => {
   await boot(page)
-  await store(page, `return s.callbacks.onSelectTemplate('cell_conflict')`)
+  await settled(page, `return s.callbacks.onSelectTemplate('cell_conflict')`)
   await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
   await store(page, `s.callbacks.onSelectVariable('v_camera_standoff')`)
   if (await page.locator('[data-properties-tab]').count()) await page.locator('[data-properties-tab]').click()

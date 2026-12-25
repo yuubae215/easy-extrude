@@ -1,5 +1,6 @@
 import { test, expect, devices } from '@playwright/test'
 import { expandAll } from './outlinerRows.js'
+import { store } from './uiStore.js'
 
 /**
  * On a phone the row's ✕ was transparent but still took a tap (Issue #495): a tap
@@ -84,7 +85,7 @@ test('holding a row opens its menu and selects it; ⋮ is on the selected row on
   await page.touchscreen.tap(380, 100)
   await expect(menu).toHaveCount(0)
 
-  if (!await page.evaluate(async () => (await import('/easy-extrude/src/store/uiStore.js')).useUIStore.getState().outlinerDrawerOpen)) {
+  if (!await store(page, 'return s.outlinerDrawerOpen')) {
     await page.getByRole('button', { name: 'Toggle outliner' }).tap()
   }
   const dots = page.locator('[data-row-menu]')

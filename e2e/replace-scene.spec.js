@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * Picking a template never destroys your own work without asking — ADR-134, #499.
@@ -12,10 +13,7 @@ import { test, expect } from '@playwright/test'
  * comes, that Cancel keeps the box, and that Replace replaces.
  */
 
-const itemNames = (page) => page.evaluate(async () => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return useUIStore.getState().outlinerItems.map(i => i.name)
-})
+const itemNames = (page) => store(page, 'return s.outlinerItems.map(i => i.name)')
 
 async function boot(page) {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
@@ -95,7 +93,7 @@ for (const how of ['Clear and import', 'Merge into scene']) {
 
     if (how === 'Clear and import') {
       // The step that added the old box went with the old scene: nothing to undo.
-      expect(await page.evaluate(async () => (await import('/easy-extrude/src/store/uiStore.js')).useUIStore.getState().undoEnabled)).toBe(false)
+      expect(await store(page, 'return s.undoEnabled')).toBe(false)
     } else {
       await page.keyboard.press('Control+z')   // the Add; the import has no step
       await expect.poll(() => itemNames(page)).not.toContain('Cube.001')

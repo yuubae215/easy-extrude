@@ -2,6 +2,7 @@ import { test, expect, devices } from '@playwright/test'
 import { TOP_EDGE_OCCUPANTS } from '../src/view/EdgeOccupancy.js'
 import { MIN_SUPPORTED_WIDTH } from '../src/view/Viewport.js'
 import { CAMERA_DOF } from '../src/view/CameraGestures.js'
+import { store } from './uiStore.js'
 
 /**
  * Mobile reachability E2E — ADR-114.
@@ -154,10 +155,7 @@ test.describe('reasons fit on a phone (ADR-157 D8)', () => {
     // The kind of text that ran off the screen: a gate reason naming an object,
     // a field path and the declared vocabulary — long, with few natural breaks.
     const reason = 'The object "pick_table_left_front_workpiece_07": lift.along must be one of reverseApproach / worldUp — declare it on the object in the layout document'
-    await page.evaluate(async (msg) => {
-      const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-      useUIStore.getState().actions.pushToast(msg, 'warn')
-    }, reason)
+    await store(page, `s.actions.pushToast(${JSON.stringify(reason)}, 'warn')`)
     const toast = page.getByText(reason)
     await expect(toast).toBeVisible()
     const box = await toast.boundingBox()

@@ -46,7 +46,7 @@ export class MeasureLine {
   get p1() { return this.vertices[0].position }
   /** @deprecated Use `vertices[1].position` */
   get p2() { return this.vertices[1].position }
-  /** World-space distance between the two endpoints (metres). */
+  /** World-space distance between the two endpoints (mm, the world unit — ADR-136). */
   get distance() { return this.p1.distanceTo(this.p2) }
 
   // ── LocalGeometry interface ────────────────────────────────────────────────

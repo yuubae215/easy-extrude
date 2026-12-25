@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store, settled } from './uiStore.js'
 
 /**
  * Properties speaks in units and words — #496 (second part: "numbers").
@@ -14,11 +15,6 @@ async function boot(page) {
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
 
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  const s = useUIStore.getState()
-  return new Function('s', body)(s)
-}, body)
 
 
 test('a box reads its position and size in mm, without trailing zeros, and says how to change the size', async ({ page }) => {
@@ -36,7 +32,7 @@ test('a box reads its position and size in mm, without trailing zeros, and says 
 
 test('a variable in conflict reads its ranges, firmness and gap as words', async ({ page }) => {
   await boot(page)
-  await store(page, `return s.callbacks.onSelectTemplate('cell_conflict')`)
+  await settled(page, `return s.callbacks.onSelectTemplate('cell_conflict')`)
   await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
   await store(page, `s.callbacks.onSelectVariable('v_camera_standoff')`)
   if (await page.locator('[data-properties-tab]').count()) await page.locator('[data-properties-tab]').click()

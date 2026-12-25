@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * An empty scene says what to do first — Issue #482 (second proposal: "in the
@@ -22,11 +23,7 @@ async function bootAndEmpty(page) {
 
 async function deleteOnlyObject(page) {
   // Select it the way an Outliner row click does, then delete with the key.
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    const s = useUIStore.getState()
-    s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)
-  })
+  await store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)`)
   await page.locator('#canvas-container canvas').hover()
   await page.keyboard.press('Delete')
 }

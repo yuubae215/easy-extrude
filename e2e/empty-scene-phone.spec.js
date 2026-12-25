@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * The empty-scene card on a phone (ADR-189 / Issue #482): the same first moves
@@ -13,11 +14,7 @@ test('a phone offers the same three moves; Add a box works by tap', async ({ pag
   await page.goto('./')
   await expect(page.locator('#canvas-container canvas')).toBeVisible()
   await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude === 'object' && window.__easyExtrude !== null)).toBe(true)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    const s = useUIStore.getState()
-    s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)
-  })
+  await store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)`)
   await page.keyboard.press('Delete')
 
   await expect(prompt(page)).toBeVisible()

@@ -1,5 +1,6 @@
 import { test, expect, devices } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { store } from './uiStore.js'
 
 /**
  * The pose behind an arm check's answer, drawn on the arm (ADR-197 D10). Measured off
@@ -11,10 +12,6 @@ async function boot(page) {
   await page.goto('./')
   await page.waitForFunction(() => window.__easyExtrude?.tcpState)
 }
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 const pick = (page, name) => store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems.find(i => i.name === ${JSON.stringify(name)}).id)`)
 
 /** The bundled robot cell with both arm questions asked of its workpiece, plus what `more` adds. */
@@ -113,10 +110,7 @@ test('a "no" shows where the arm touches, and a hidden robot says so', async ({ 
   await isAt(page, doc)
 
   const robotId = await store(page, `return s.outlinerItems.find(i => i.name === 'robot_base').id`)
-  await page.evaluate(async (id) => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    useUIStore.getState().callbacks.outlinerOnVisible(id, false)
-  }, robotId)
+  await store(page, `s.callbacks.outlinerOnVisible(${JSON.stringify(robotId)}, false)`)
   await expect(clear).toContainText('The robot is hidden')
   await clear.getByRole('button', { name: 'Show the robot' }).click()
   await expect(clear).toContainText('The arm shows where')

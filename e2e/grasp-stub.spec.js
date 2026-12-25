@@ -22,6 +22,7 @@
 import { openPropertiesGroups } from './propertiesGroups.js'
 import { test, expect } from '@playwright/test'
 import { expandAll } from './outlinerRows.js'
+import { store, settled, exposeStore } from './uiStore.js'
 
 const STUB_ON = process.env.VITE_GRASP_STUB === '1'
 
@@ -448,13 +449,10 @@ test('S13 — フロントだけで ADR-152 を評価できる: 仕様・戦略�
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* denied */ } })
   await page.goto('/easy-extrude/?graspStub=solve')
   await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude?.openGrasp === 'function')).toBe(true)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    window.__ui = useUIStore
-    await useUIStore.getState().callbacks.onForkTemplate('cell_robotics')
-  })
+  await exposeStore(page)
+  await settled(page, "return s.callbacks.onForkTemplate('cell_robotics')")
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.graspSource().robots)).toBe(1)
-  const cb = (name, ...args) => page.evaluate(([n, a]) => window.__ui.getState().callbacks[n](...a), [name, args])
+  const cb = (name, ...args) => settled(page, `return s.callbacks.${name}(...${JSON.stringify(args)})`)
 
   await page.evaluate(() => window.__easyExtrude.openGrasp())
   await cb('onSelectGraspTarget', 'workpiece')
@@ -634,17 +632,14 @@ test('S17 — 把持は関係の行: 手を名指し、ワークが消えると 
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* denied */ } })
   await page.goto('/easy-extrude/?graspStub=solve')
   await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude?.openGrasp === 'function')).toBe(true)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    window.__ui = useUIStore
-    await useUIStore.getState().callbacks.onForkTemplate('cell_robotics')
-  })
+  await exposeStore(page)
+  await settled(page, "return s.callbacks.onForkTemplate('cell_robotics')")
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.graspSource().robots)).toBe(1)
   const rel = () => page.evaluate(() => window.__ui.getState().context.graspRelations)
   const row = page.getByTestId('outliner-relation-row')
 
   // 宣言 → 関係が 1 行。手は名指していない (tcp が 1 本でも既定で埋めない — ADR-164 §俯瞰 1)。
-  await page.evaluate(() => window.__ui.getState().callbacks.onSetGraspFeature('workpiece', { kind: 'anywhere' }))
+  await store(page, `s.callbacks.onSetGraspFeature('workpiece', { kind: 'anywhere' })`)
   await expect.poll(async () => (await rel()).total).toBe(1)
   await page.getByRole('button', { name: 'Document', exact: true }).click()
   await expect(row).toHaveCount(1)
@@ -688,18 +683,15 @@ test('S18 — 引き上げは関係のパネルで宣言し、where を言わな
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* denied */ } })
   await page.goto('/easy-extrude/?graspStub=solve')
   await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude?.openGrasp === 'function')).toBe(true)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    window.__ui = useUIStore
-    await useUIStore.getState().callbacks.onForkTemplate('cell_robotics')
-  })
+  await exposeStore(page)
+  await settled(page, "return s.callbacks.onForkTemplate('cell_robotics')")
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.graspSource().robots)).toBe(1)
   const rel = () => page.evaluate(() => window.__ui.getState().context.graspRelations)
   const lift = () => page.evaluate(() => window.__ui.getState().context.graspTargets?.lift ?? null)
   expect((await rel()).total, '前提: テンプレは把持を宣言していない').toBe(0)
 
   // 宣言の無いワークの関係を開く (最初の宣言の入口 — ADR-164 D2)。
-  await page.evaluate(() => window.__ui.getState().callbacks.onSelectGraspRelation('workpiece'))
+  await store(page, `s.callbacks.onSelectGraspRelation('workpiece')`)
   await page.locator('#canvas-container canvas').hover({ position: CLEAR_OF_FORM })
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
   const editor = page.getByTestId('lift-editor')
@@ -730,16 +722,13 @@ test('S19 — カメラはシーンの実体: 足すと見えるかを問い、�
   await openPropertiesGroups(page)   // the camera's fields are in Declarations (ADR-203)
   const errors = await reachGraspPanel(page, 'solve')
   await pickAnObjectIfAsked(page)
-  const cams = () => page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    return useUIStore.getState().context.cameras
-  })
-  const runAndRequest = () => page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    await useUIStore.getState().callbacks.onRunGraspSearch({})
-    const g = useUIStore.getState().context.grasp
-    return { status: g?.status, camera: g?.request?.graspSearch?.camera ?? null, reason: g?.reason ?? null }
-  })
+  const cams = () => store(page, 'return s.context.cameras')
+  const runAndRequest = async () => {
+    await settled(page, 'return s.callbacks.onRunGraspSearch({})')
+    return store(page, `
+      const g = s.context.grasp
+      return { status: g?.status, camera: g?.request?.graspSearch?.camera ?? null, reason: g?.reason ?? null }`)
+  }
 
   // 0 台: 状態であって gap ではない。理由つきで「問わない」と言い、Run は通り、camera は載らない。
   await expect(page.getByText(/visibility is not asked/)).toBeVisible()

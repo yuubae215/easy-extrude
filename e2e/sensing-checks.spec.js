@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { openPropertiesGroups } from './propertiesGroups.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
+import { store } from './uiStore.js'
 
 /**
  * "Can it be seen" and "can it be gripped" as checks — ADR-197 D3 / D4.
@@ -18,10 +19,6 @@ async function boot(page) {
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
 
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 /** The bundled robot cell with a camera above the workpiece, a hand, and its checks. */
 function cellWithSensingChecks() {

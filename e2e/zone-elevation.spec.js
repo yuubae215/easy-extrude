@@ -16,6 +16,8 @@
  * read is run twice (the same request, twice).
  */
 import { test, expect } from '@playwright/test'
+import { docFromLayout } from '../src/context/DocBuilder.js'
+import { store, exposeStore } from './uiStore.js'
 
 async function boot(page) {
   // The zone owner and the speaker sit in the Relations group, folded by
@@ -211,20 +213,15 @@ test('S2 Q3: a floor that arrives above a member does not make it jump on the ne
 // typed grabs, the second one the one that overlaps) and then undone.
 
 async function importZonesDoc(page) {
-  const doc = await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    window.__ui = useUIStore
-    const { docFromLayout } = await import('/easy-extrude/src/context/DocBuilder.js')
-    const plate = (ref, name, x0) => ({
-      ref, type: 'AnnotatedRegion', name, placeType: 'Zone',
-      vertices: [{ x: x0, y: 0, z: 0 }, { x: x0 + 1000, y: 0, z: 0 }, { x: x0 + 1000, y: 1000, z: 0 }, { x: x0, y: 1000, z: 0 }],
-    })
-    const d = docFromLayout({ version: 'layout/1.1', meta: { name: 'owners' }, entities: [plate('assy', 'Assembly', 0), plate('qa', 'Inspection', 3000)], constraints: [] }, 'Owners e2e')
-    d.actors = [{ ref: 'ann' }, { ref: 'ben' }]
-    return d
+  await exposeStore(page)
+  const plate = (ref, name, x0) => ({
+    ref, type: 'AnnotatedRegion', name, placeType: 'Zone',
+    vertices: [{ x: x0, y: 0, z: 0 }, { x: x0 + 1000, y: 0, z: 0 }, { x: x0 + 1000, y: 1000, z: 0 }, { x: x0, y: 1000, z: 0 }],
   })
+  const doc = docFromLayout({ version: 'layout/1.1', meta: { name: 'owners' }, entities: [plate('assy', 'Assembly', 0), plate('qa', 'Inspection', 3000)], constraints: [] }, 'Owners e2e')
+  doc.actors = [{ ref: 'ann' }, { ref: 'ben' }]
   const chooser = page.waitForEvent('filechooser')
-  await page.evaluate(() => window.__ui.getState().callbacks.onImportCtxJson())
+  await store(page, `s.callbacks.onImportCtxJson()`)
   await (await chooser).setFiles({ name: 'owners.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
   await expect.poll(() => page.evaluate(() => window.__ui.getState().context?.arrangements?.kind ?? null)).not.toBe(null)
 }
