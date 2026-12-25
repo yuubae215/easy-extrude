@@ -11,7 +11,6 @@ import { FeedbackDefs, DeltaChip, LandingFlash, usePrevOnChange } from '../Feedb
 import { CelebrationDefs, ContextCelebration } from '../Feedback/Celebration.jsx'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
 import { FLOOR_TAB, FLOOR_TABS } from '../../view/FloorTabs.js'
-import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
 import { FLOOR_STANCE, SHEET, sheetIsBehind } from '../../view/FloorSheet.js'
 import { settlementCensus, RESOLUTION } from '../../context/PersonaProjection.js'
 import { settlementLine, nextStepAfterApproval } from '../../view/SettlementLine.js'
@@ -19,6 +18,7 @@ import { COLOR } from '../../theme/tokens.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { glossary, TERM } from '../../view/Glossary.js'
 import { CounterLegend } from './CounterLegend.jsx'
+import { useSheetDrag } from './useSheetDrag.js'
 import { FloorSheetHandle } from './FloorSheetHandle.jsx'
 import { TermHint } from '../Chrome/TermHint.jsx'
 import { coachTermFor, SPOTLIGHT } from '../../view/TermCoach.js'
@@ -99,6 +99,7 @@ export function ContextLayer() {
   const isMobile = useIsNarrowViewport()
   const behind   = useUIStore(s => sheetIsBehind(s, SHEET.REQUIREMENTS, isMobile))
   const setSize  = useUIStore(s => s.actions.contextSetFloorSize)
+  const sheet    = useSheetDrag({ edge, onSize: setSize })
 
   if (!ctx.active) return null
 
@@ -115,7 +116,7 @@ export function ContextLayer() {
     : ctx.mode === 'ghost' ? FLOOR_TABS.filter(t => t.id === FLOOR_TAB.MATRIX)
     : []
 
-  const folded = edge.floor === FLOOR_STANCE.FOLDED
+  const folded = edge.floor === FLOOR_STANCE.FOLDED && !sheet.dragging
 
   const title = <span style={{ color: '#c8c8c8' }}>{TITLE[ctx.mode] ?? 'Context'}</span>
   // One line on a phone — the full name is one press away in its title
@@ -152,8 +153,7 @@ export function ContextLayer() {
       // InfoBar は位置も高さも変えず、場はその上に開く (原則 #15 Fixed Slots)。
       left:       '0',
       right:      '0',
-      bottom:     `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.FLOOR })}px`,
-      height:     `${floorHeight(edge)}px`,
+      ...sheet.style,
       background: 'rgba(30, 30, 30, 0.96)',
       borderTop:  '1px solid #3a3a3a',
       // Below the edge docks (Outliner / N panel, z:90 → they keep their own
@@ -178,7 +178,7 @@ export function ContextLayer() {
           one enforces the budget of 1 concurrent celebration structurally. */}
       <ContextCelebration />
       {isMobile ? (
-        <FloorSheetHandle stance={edge.floor} size={ctx.floorSize} onSize={setSize}
+        <FloorSheetHandle stance={edge.floor} size={ctx.floorSize} onSize={setSize} grip={sheet.grip}
           onShow={() => callbacks.onShowRequirementsPanel?.()} onClose={() => callbacks.onContextExit?.()}>
           {title}
           {docName}

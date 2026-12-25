@@ -51,6 +51,7 @@
 | `src/components/Feedback/FeedbackPrimitives.jsx`<br>`src/components/Chrome/DiscoveryCounters.jsx`<br>`src/components/Context/IntakePanel.jsx` | 証拠の閃光・トースト・カウンタの変化 | F | ✓ | — | ✓ | — | — | A | 事実の遷移だけで鳴り、reduced motion で読みが消えない — 今の水準。**採点の訂正 (M4d4 2026-10-14)**: G1 を ✓ と付けていたが、閃光 (`flashStyle`) は `ease-out`、取り込みパネルのバッジの弾み・編集欄の展開・カードのホバーは `ease` (5 か所) だった → 閃光は `fade`、バッジの弾みは `land` (大きさ)、展開は α `fade` + 位置 `land` の 2 曲線、ホバーは `fade` | M4d4 ✓ |
 | `src/components/Grasp/GraspSearchPanel.jsx`<br>`src/components/Outliner/Outliner.jsx`<br>`src/components/NPanel/NPanel.jsx`<br>`src/components/Context/ChecksPanel.jsx`<br>`src/components/ImportUI/ImportProgress.jsx` | パネルの値の動き (スコアのバー・余裕のメーター・取り込みの進捗) と、モバイルの引き出しの開閉 | A | ✓ | — | ✓ | — | — | **A** (M4d4 2026-10-14) | ~~B: バーの伸びと行の開閉が CSS の既定曲線~~ → バーは 1 つの源 `barMotion` (大きさが着く → `land`。Grasp パネルだけが `land` で、余裕のメーターと進捗は `ease` だった — 写しが 3 つで曲線が 2 つ)。引き出し (Outliner は左、N パネルは右) は `drawerMotion` — **曲線が向きに従う**: 来るときは `land`、去るときは `exit` (どちらも `ease` だった)。reduced ではどちらも動かない (値は数字が、開閉は在る/無いが言う)。処方の「値が変わった行だけを短く光らせる」は既に `DeltaChip` (ADR-062) が言っていた — 足していない。N パネル・余裕のメーター・進捗はこの段で reduced の境界を読むようになって母集団に入った (2026-10-14 追加) | M4d4 ✓ |
 | `src/components/Home/HomeScreen.jsx`<br>`src/components/Onboarding/TourCard.jsx`<br>`src/components/Onboarding/EmptyScenePrompt.jsx`<br>`src/components/ContextDemo/ContextInspector.jsx` | 起動ホーム・ツアーカード・空のシーンの案内 (ツアーカードと同じ `enterMotion` — Issue #482)・デモの点滅 | D | ✓ | ✓ | ✓ | ✓ | ✓ | **A** (M4c 2026-10-13) | ~~C: ホームのテンプレのカードは境目の色替えと 1px の浮きだけで静止。デモの点滅は `ease-in-out infinite` の一斉~~ → カードは**上面図**を持つ (`LayoutPlanMath` — クリックで読み込むのと同じコンパイル済みシーンから導出、Zone は光だまりの縁・ロボットは舞台の光の点)。入場は読み順のスタッガー (G2)、図はカードの着地の後に光の落ちる所から外へ `fade` で点く (G3)。指したカードには舞台の光が当たる (枠・外側の光・光だまり — 色は `fade`、浮きは `land` + spring)。暗幕は舞台の地 `BACKDROP` (G4)。待機中は光だまりが舞台と同じ呼吸を同一性の位相で継ぐ (G5)。デモのバッジは `attentionBreath` (リンクの違反と同じ 2 s・`loop`・位相は印の同一性 — N 個が揃わない)。ツアーカードは既に `enterMotion` とトークンで A (直していない)。M1 の処方「ロボットが 1 回動く」は Goal (一目でどんなセルか) に対して重すぎるので採らなかった (ADR-166 M4c)。`LayoutPlanMath` は基盤も reduced 境界も読まないので母集団の外 (図の純粋な導出 — 動きはこの行の部品が持つ)。実機の静止画 `docs/motion/media/m4c-*.png` | M4c ✓ |
+| `src/components/Context/useSheetDrag.js` | スマホの下端のシートが指に付いて動き、離すと近い高さに収まる (ADR-200 D5) | A | ✓ | — | ✓ | — | — | **A** (2026-12-25) | 引いているあいだは指そのもの (補間なし)、収まりは `land` 180ms。reduced motion では動かさず収める | — |
 
 ## 集計
 
@@ -58,9 +59,9 @@
 |---|---|---|
 | **C 作り直す** | 0 — 背景は M2 で A へ、マップ注釈は M3a で B → M3b で A へ、キューブの状態の手掛かりは M4a で A へ、リンクの波紋とリンク線は M4b で 1 行に束ねて A へ、起動ホームは M4c で A へ | 0 |
 | **B 部分的に古い** | 0 — `GraspGhostView` は ADR-158 R2 で A へ (DEF-069 決着)。座標フレームと領域ゴーストは M4a で A へ、パラメトリックのプレビュー・領域作図・不確定の帯は M4d1 で A へ、選択の合図は M4d2 で A へ (M9 で退役)、起動の飛び込み・出現と消滅・スナップ・祝賀は M4d3a で A へ、ロボットの描画は M4d3b で A へ、ノードエディタ・メニュー・パネルの値と引き出しは M4d4 で A へ | 0 |
-| **A 今の水準** | 24 | 61 |
+| **A 今の水準** | 25 | 62 |
 | 対象外 (基盤・配線・静的) | 3 | 10 |
-| 計 | 27 | **69** |
+| 計 | 28 | **70** |
 
 **いちばん効く 1 手は M2 (背景のアトモスフィアの選び直し)。** B の 11 行のうち 4 行 (起動の飛び込み・出現と消滅・スナップ・祝賀) が「背景を替えたら光と色を揃える」で終わる — 背景が単調な既定のままでは、どの演出も単体で浮く (G4)。C の背景と M3 のマップ注釈は同じ光源を共有するので、ADR-166 の順序 (M2 → M3 → M4) は採点からも支持される。M4 の最初の候補は、線形が残っている唯一の行の **リンクの波紋** と、第一印象の **起動ホーム**。
 

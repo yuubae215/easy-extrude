@@ -177,7 +177,7 @@ export function TermCoach() {
         <h2 id={headingId} style={{ fontSize: 15, margin: '4px 0 6px' }}>{card.label}</h2>
         <p style={{ fontSize: 12, lineHeight: 1.5, margin: 0, color: COLOR.textPrimary }}>{card.explain}</p>
         <p style={{ fontSize: 11, lineHeight: 1.4, margin: '8px 0 0', color: COLOR.textSecondary }}>
-          {light ? 'It is lit up on your screen. ' : ''}This shows once. The ⓘ at the top of the panel explains it again.
+          {light ? 'It is lit up on your screen. ' : ''}This shows once. The ⓘ at the {narrow ? 'end' : 'top'} of the panel explains it again.
         </p>
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
           <button

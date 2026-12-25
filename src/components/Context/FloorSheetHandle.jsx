@@ -4,25 +4,26 @@ import { FLOOR_SIZE, FLOOR_STANCE, steppedSize, toggledSize } from '../../view/F
 import { COLOR } from '../../theme/tokens.js'
 
 /** How far a finger travels before it is a drag, not a tap (px). */
-const DRAG_PX = 24
+const DRAG_PX = 8
 
 /**
  * FloorSheetHandle — the title row of a bottom sheet on a narrow layout (the
  * requirements panel, or Document intake — ADR-202),
  * and the ways to change the panel's height from it (ADR-200): tap the row, drag it
- * up or down, or press ▾ / ▴. The buttons say what the gestures do, for people who
+ * up or down (the sheet's edge goes with the finger — `useSheetDrag`), or press ▾ / ▴. The buttons say what the gestures do, for people who
  * do not find a gesture on their own.
  *
  * While a drawer covers the 3D view the panel stands folded whatever size was
  * picked; every way here then closes the drawer, which is what brings the panel back.
  *
  * @param {{ stance: string, size: string, onSize: (size: string) => void, onShow: () => void,
- *   children: React.ReactNode, onClose: () => void }} props  `size` is the picked one, `stance`
+ *   grip: ReturnType<typeof import('./useSheetDrag.js').useSheetDrag>['grip'], children: React.ReactNode, onClose: () => void }} props  `size` is the picked one, `stance`
  *   what is on screen; `onShow` clears the drawer that lies over the sheet
  */
-export function FloorSheetHandle({ stance, size, onSize, onShow, children, onClose }) {
+export function FloorSheetHandle({ stance, size, onSize, onShow, grip, children, onClose }) {
   const drawerOpen = useUIStore(s => s.nPanelVisible || s.outlinerDrawerOpen)
   const startY     = useRef(null)
+  const startTime  = useRef(0)
   const dragged    = useRef(false)
 
   const resize = (next) => {
@@ -33,15 +34,24 @@ export function FloorSheetHandle({ stance, size, onSize, onShow, children, onClo
   const onPointerDown = (e) => {
     dragged.current = false
     startY.current  = e.target.closest('button') ? null : e.clientY
+    startTime.current = e.timeStamp
     if (startY.current !== null) e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  const onPointerMove = (e) => {
+    if (startY.current === null) return
+    if (!dragged.current) {
+      if (Math.abs(e.clientY - startY.current) < DRAG_PX) return
+      dragged.current = true   // the click that follows is not a tap
+      if (!drawerOpen) grip.start(startY.current, startTime.current)
+    }
+    grip.follow(e.clientY, e.timeStamp)
   }
   const onPointerUp = (e) => {
     if (startY.current === null) return
-    const dy = e.clientY - startY.current
     startY.current = null
-    if (Math.abs(dy) < DRAG_PX) return
-    dragged.current = true   // the click that follows is not a tap
-    resize(steppedSize(size, dy < 0 ? 1 : -1))
+    if (!dragged.current) return
+    if (drawerOpen) onShow()
+    else grip.end(e.timeStamp)
   }
   const onClick = (e) => {
     if (dragged.current || e.target.closest('button')) return
@@ -53,8 +63,9 @@ export function FloorSheetHandle({ stance, size, onSize, onShow, children, onClo
     <div
       data-floor-handle
       onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={() => { startY.current = null }}
+      onPointerCancel={() => { startY.current = null; grip.cancel() }}
       onClick={onClick}
       style={{
         position: 'relative', display: 'flex', alignItems: 'center', flexShrink: 0,
