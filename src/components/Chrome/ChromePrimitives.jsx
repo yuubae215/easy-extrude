@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useSyncExternalStore } from 'react'
 import { CHROME_CSS } from '../../view/ChromeMath.js'
 import { isNarrowViewport, hasFinePointer, NARROW_MEDIA_QUERY } from '../../view/Viewport.js'
-import { leftDockWidth } from '../../view/EdgeOccupancy.js'
+import { keyboardOcclusion, leftDockWidth } from '../../view/EdgeOccupancy.js'
 import { toolbarPresence } from '../../view/ToolbarPresence.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { floorStance, floorShowsContents } from '../../view/FloorSheet.js'
@@ -92,11 +92,48 @@ export function useToolbarPresence() {
   return toolbarPresence({ narrow, finePointer: hasFinePointer(), exitRow, floorOpen })
 }
 
+let keyboardNow = null
+/** The same object until the answer changes — what `useSyncExternalStore` asks for. */
+function readKeyboard() {
+  const next = keyboardOcclusion({ layoutHeight: window.innerHeight, visual: window.visualViewport })
+  if (next?.inset !== keyboardNow?.inset || next?.top !== keyboardNow?.top) keyboardNow = next
+  return keyboardNow
+}
+function onKeyboardChange(notify) {
+  const visual = window.visualViewport
+  window.addEventListener('resize', notify)
+  visual?.addEventListener('resize', notify)
+  visual?.addEventListener('scroll', notify)   // the browser pans the screen to show a field
+  return () => {
+    window.removeEventListener('resize', notify)
+    visual?.removeEventListener('resize', notify)
+    visual?.removeEventListener('scroll', notify)
+  }
+}
+
+/** What a phone's own keyboard hides, or null (ADR-202 D5). @returns {{inset: number, top: number}|null} */
+const useKeyboard = () => useSyncExternalStore(onKeyboardChange, readKeyboard)
+
+/**
+ * Keeps the field being typed in on screen once the panels have moved above the
+ * keyboard: they get shorter, so the field can end up below their edge. Mount once.
+ */
+export function FieldAboveKeyboard() {
+  const keyboard = useKeyboard()
+  const visible  = keyboard ? window.innerHeight - keyboard.inset - keyboard.top : null
+  useEffect(() => {
+    if (visible === null) return
+    const field = document.activeElement
+    if (field?.matches('input, textarea, select')) field.scrollIntoView({ block: 'nearest' })
+  }, [visible])
+  return null
+}
+
 /**
  * Everything `bottomEdgeOffset` / `floorHeight` ask about the bottom edge, from one
  * subscription: `bottomEdgeOffset({ ...useBottomEdge(), tier })`. The residents of
  * that edge cannot then disagree about how tall the requirements panel stands (原則 #26).
- * @returns {{toolbar: string, floor: string, viewportHeight: number}}
+ * @returns {{toolbar: string, floor: string, viewportHeight: number, keyboard: {inset: number, top: number}|null}}
  */
 export function useBottomEdge() {
   const narrow = useIsNarrowViewport()
@@ -104,6 +141,7 @@ export function useBottomEdge() {
     toolbar:        useToolbarPresence(),
     floor:          useUIStore(s => floorStance(s, narrow)),
     viewportHeight: useWindowSize('innerHeight'),
+    keyboard:       useKeyboard(),
   }
 }
 

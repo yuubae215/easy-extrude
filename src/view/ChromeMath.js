@@ -256,6 +256,7 @@ export const CHROME_CSS = `
 [data-touch-targets] select,
 [data-touch-targets] input:not([type=checkbox], [type=radio], [type=range]) { min-height: 44px; }
 [data-touch-targets] :not(svg *) { font-size: max(13px, 1em) !important; }
+[data-touch-targets] :is(input, select, textarea) { scroll-margin-block: 28px; }
 header[data-narrow] > button, header[data-narrow] > * > button { position: relative; }
 header[data-narrow] > button::after, header[data-narrow] > * > button::after {
   content: ''; position: absolute; inset: -12px -1px;

@@ -25,7 +25,7 @@ import { ContextLayer } from './Context/ContextLayer.jsx'
 import { TemplateGallery } from './Context/TemplateGallery.jsx'
 import { DocIntakeLayer } from './Doc/DocIntakeLayer.jsx'
 import { HomeScreen } from './Home/HomeScreen.jsx'
-import { ChromeDefs, useBottomEdge } from './Chrome/ChromePrimitives.jsx'
+import { ChromeDefs, FieldAboveKeyboard, useBottomEdge } from './Chrome/ChromePrimitives.jsx'
 import { SceneChecksHud } from './Chrome/SceneChecksHud.jsx'
 import { useReducedMotion } from './Feedback/FeedbackPrimitives.jsx'
 import { enterMotion, exitMotion } from '../view/ChromeMath.js'
@@ -75,6 +75,7 @@ export function UIShell() {
   return (
     <>
       <ChromeDefs />
+      <FieldAboveKeyboard />
       <Header />
       <MobileToolbar />
       <NPanel />
