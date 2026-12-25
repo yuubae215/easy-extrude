@@ -2777,11 +2777,14 @@ export class AppController {
     this._outlinerView.setObjectLinked(entityId, asSource, asTarget, poseFrom)
   }
 
-  /** Tells the left panel the links and the declared supports, which its rows put into words (ADR-205). */
+  /** Tells the left panel the links and the declared supports, which it says in words and as a graph (ADR-205). */
   _publishRowRelations() {
     const { supports, contested } = this._arrangementCtrl?.supports() ?? NO_RELATIONS
     const links = [...this._scene.links.values()]
-      .map(l => ({ sourceId: l.sourceId, targetId: l.targetId, type: l.semanticType, posed: inheritsPose(l) }))
+      .map(l => ({
+        id: l.id, sourceId: l.sourceId, targetId: l.targetId,
+        semanticType: l.semanticType, jointType: l.jointType ?? null, posed: inheritsPose(l),
+      }))
     this._outlinerView?.setRelations({ links, supports, contested })
   }
 

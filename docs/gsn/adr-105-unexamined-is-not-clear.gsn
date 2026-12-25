@@ -142,4 +142,4 @@ artifacts
             artifacts
             - "src/view/EdgeOccupancy.js"
             - "docs/LAYOUT_DESIGN.md"
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/components/Outliner/SceneGraph.jsx"

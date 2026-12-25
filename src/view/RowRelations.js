@@ -16,7 +16,8 @@
 import { isOriginFrame } from '../domain/originFrame.js'
 
 /**
- * @typedef {{links: ReadonlyArray<{sourceId: string, targetId: string, type: string, posed: boolean}>,
+ * @typedef {{links: ReadonlyArray<{id: string, sourceId: string, targetId: string, semanticType: string,
+ *                                  jointType: string|null, posed: boolean}>,
  *            supports: ReadonlyArray<{subject: string, of: string}>,
  *            contested: ReadonlyArray<{a: string, b: string}>}} Relations
  *          `posed`: the source takes its position from the target (`inheritsPose`)
@@ -67,11 +68,11 @@ export function withRelations(rows, { links, supports, contested }) {
     say(at[0], `disputed: what rests on what, with ${name(at[1])}`)
     say(at[1], `disputed: what rests on what, with ${name(at[0])}`)
   }
-  for (const { sourceId, targetId, type, posed } of links) {
+  for (const { sourceId, targetId, semanticType, posed } of links) {
     const at = ends(sourceId, targetId, posed)
     if (!at) continue
-    say(at[0], `${type} → ${name(at[1])}`)
-    say(at[1], `${type} ← ${name(at[0])}`)
+    say(at[0], `${semanticType} → ${name(at[1])}`)
+    say(at[1], `${semanticType} ← ${name(at[0])}`)
   }
   return rows.map(row => ({ ...row, relations: row.robot ? [] : said.get(row.item.id) }))
 }

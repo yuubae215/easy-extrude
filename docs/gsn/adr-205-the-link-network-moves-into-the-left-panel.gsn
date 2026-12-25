@@ -1,12 +1,12 @@
-GOALS adr205_the_link_network_becomes_words_on_the_rows
+GOALS adr205_the_link_network_moves_into_the_left_panel
 
 goal PartnersAreReadInOneList
 uuid 04217dba-eaef-4868-a170-866d4c3c3645
-summary "ADR-205 は p_operate を上げる: 物が何に載り、何とつながっているかが、1 つの一覧で分かる"
+summary "ADR-205 は p_operate を上げる: 物が何に載り、何とつながっているかが、1 つのパネルで分かる"
 state Approved
 labels schema-adr, adr-205, term-p-operate, change-presentation
 artifacts
-- "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+- "docs/adr/ADR-205-the-link-network-moves-into-the-left-panel.md"
 
     context TheSameTreeStoodTwice
     uuid ab4c09ba-50b6-48c8-8dba-d2b80b0d4a9b
@@ -18,7 +18,7 @@ artifacts
 
         goal ReachedTheAnswerCheaply
         uuid 8a275925-2b2a-496c-8531-f30140165f2c
-        summary "結論まで安く速く着く: 支えとリンクは既に導出されていて、行に文字を足すだけ"
+        summary "結論まで安く速く着く: 支えとリンクは既に導出されていて、行に文字を足し、在る図を移すだけ"
         labels pillar-probe
 
             strategy ByStage
@@ -111,12 +111,12 @@ artifacts
 
                 goal D4Decision
                 uuid 981b9c46-f185-4c3f-929c-68b924dad240
-                summary "LINK NETWORK を消し、枝分かれの図を手放す"
-                labels decision-D4, not-homomorphic
+                summary "3D の上のパネルを無くす"
+                labels decision-D4
 
                     context D4Form
                     uuid b680621b-1e8f-4d4d-bc2d-731fc90443e1
-                    summary "一般形: 重複の除去 — 同じ事実の表示を 1 つにする。崩れ: 上から下への図が無くなる"
+                    summary "一般形: 重複の除去 — 同じ事実の置き場所を 1 つにする"
 
                     justification D4Rejected
                     uuid 8cca80e9-30f8-4f65-b248-076bf14994bd
@@ -128,6 +128,45 @@ artifacts
                     artifacts
                     - "e2e/row-relations.spec.js"
 
+                goal D5Decision
+                uuid 5d0a3c1e-7b42-4f96-9a58-2c6be1f07d31
+                summary "左パネルの幾何側を、行の一覧と上から下への木で切り替える"
+                labels decision-D5, not-homomorphic
+
+                    context D5Form
+                    uuid 0e94b7d2-61c8-4a3f-b5e7-98d1f24a6c05
+                    summary "一般形: 1 つのモデルに 2 つの見え方。選択は共有する。崩れ: 同時には見えない"
+
+                    justification D5Rejected
+                    uuid c27f1a86-3d5e-4b09-8e14-7a60d9b3f542
+                    summary "却下: 一覧の下に図を置く — スマホではどちらも狭くなる"
+
+                    solution D5Evidence
+                    uuid 91b6e4f8-0a2d-4c73-a9f1-d35c78e2b06a
+                    summary "座標は単体テスト、選択の往復・削除と Undo・0 件・スマホのタップは画面操作テストが問う"
+                    artifacts
+                    - "src/view/LinkNetworkLayout.test.js"
+                    - "e2e/scene-graph.spec.js"
+
+                goal D6Decision
+                uuid 3f8d2b60-c941-4e57-8b2a-e6071c5d9af4
+                summary "リンクの相手選びと案内の話のあいだは一覧に留め、終われば選んでいた見せ方に戻る"
+                labels decision-D6
+
+                    context D6Form
+                    uuid b86a05c3-2e7f-4d18-94cb-f1093ad7e628
+                    summary "一般形: 一時の制約は描く値だけを変え、選んだ値を変えない"
+
+                    justification D6Rejected
+                    uuid 6a1c9e74-f350-4682-bd09-48e2b7f5c1d3
+                    summary "却下: 図のまま相手を選ばせる — 図に無い物が選べない"
+
+                    solution D6Evidence
+                    uuid e40d7f92-85b1-4c6a-a3de-0b92c6184f7a
+                    summary "相手選びのあいだ一覧になり、終わると図に戻ることを問う"
+                    artifacts
+                    - "e2e/scene-graph.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid f843f090-9c21-4b57-8336-ef1178a3a5ca
         summary "折り合いが名指しされている"
@@ -137,17 +176,17 @@ artifacts
             uuid 8b40dadd-a7ea-46ef-a62a-9f956b631be9
             summary "残しと崩れごとに論じる"
 
-                goal TheBranchingPictureIsGone
+                goal OneAtATime
                 uuid 107a5d2b-b892-4e8f-9c8b-df2aa3c01bf5
-                summary "上から下への枝分かれの図が無くなり、スマホでは構造を見るのに 1 回押すことを受け入れる"
-                labels from-D4, accepted-break
+                summary "図と一覧は同時に見えず、スマホでは図を見るのに 2 回押すことを受け入れる"
+                labels from-D5, accepted-break
 
-                    assumption ReopenWhenWordsAreNotEnough
+                    assumption ReopenWhenBothAreNeededAtOnce
                     uuid d709c154-6ce2-4a73-9958-958e4941da59
-                    summary "崩れを開き直す条件: 実機か実利用で、文字だけでは載り方やつながりが分からないという指摘が 1 件出る"
+                    summary "崩れを開き直す条件: 実機か実利用で、図と一覧、または図と 3D を同時に見たいという指摘が 1 件出る"
 
-                    solution TheBranchingPictureIsRecorded
+                    solution OneAtATimeIsRecorded
                     uuid 2e8edebb-783f-4f94-b509-b87c540d2505
                     summary "ADR-205 の「払うもの」が書く。当事者はこの点を示したうえで選んだ"
                     artifacts
-                    - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+                    - "docs/adr/ADR-205-the-link-network-moves-into-the-left-panel.md"

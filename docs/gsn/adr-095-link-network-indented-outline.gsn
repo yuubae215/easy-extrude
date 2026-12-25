@@ -13,7 +13,8 @@ artifacts
     uuid 7d516125-ea07-42c4-911b-28169e7a9abb
     summary "ADR-095 (Proposed): computeLayout() の幾何割当を『深さ→y / 兄弟→x』から『ノード順→y / 深さ→x』へ入れ替える。ノード集合 (ADR-094 の融合ノード)・辺の 2 クラス (全域木 / 余木辺)・決定性・データ契約 {name,type,parentId}・update() シグネチャはすべて無改変で継承する。変わるのは返り値の x/y/svgH と LinkNetworkView の描画だけ"
     artifacts
-    - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+    - "src/view/LinkNetworkLayout.js"
+    - "src/components/Outliner/SceneGraph.jsx"
 
     context MobileIsTheOnlyStandingStructureView
     uuid 47fb1f1b-4cbd-4e03-9e63-7e467c055410
@@ -31,7 +32,7 @@ artifacts
     uuid f1d4a36a-fb61-42be-beb0-0fc6f06722c9
     summary "採用の根拠は美観ではなく資源配分: 横は固定 196px (左端は共有資源 — 原則 #26。left:188px の列を Map の縦ツールバーと共有しており広げられない)、縦はスクロールで可変にできる。現状はその固定・希少な軸に可変量 (兄弟数) を、可変にできる軸にほぼ定数 (TF 深さ = 実測 2) を割り当てている。DENSE_SLOT=22 の縮退則は『情報が増えたらラベルを諦める』と明文で書いた行であり、当事者の苦情はその行の実行結果である"
     artifacts
-    - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+    - "src/view/LinkNetworkLayout.js"
 
     assumption SiblingComparisonLossIsAcceptable
     uuid 3db17910-7592-497b-b11f-2f09c7333fc5
@@ -56,7 +57,8 @@ artifacts
             uuid 89b282f7-b544-43f4-904e-fac079297ac0
             summary "node --test src/view/LinkNetworkLayout.test.js — pass (39/39)。兄弟数だけを動かし (siblingChainScene 3 個 vs 10 個)、レーン使用数を統制変数として固定した上で、同一深さのラベル幅が完全一致することを固定した。起票時に予定していた fixture (Solid 3 / 12) は最初落ちた — 兄弟数とリンク本数を同時に動かしており、ガター幅 (レーン数) の差を兄弟数の差として読んでいたため。ガター幅がリンク混雑に依存することは本 ADR が上限付きで受け入れたコストなので、主張を弱めるのではなく fixture を統制し直した。加えて denseMode の**不在**を返り値の形として検査する (台帳 §既知の負債 3 — 退役した状態が enum に残る、をコード側で塞ぐ)"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
+            - "src/view/LinkNetworkLayout.js"
 
             solution DenseModeMeasuredAsTotalLabelLoss
             uuid 1c0a4f5e-5b8a-4a2e-9a05-0f4b6f2d8c31
@@ -73,7 +75,7 @@ artifacts
             uuid 00f2ba55-a735-4bb1-ac03-c99b74b792b2
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。x は TF 深さのみの関数 (同一深さ → 同一 x、深さが増えれば飽和まで狭義単調増加) / 子は親より左に来ない / 深さ MAX_INDENT_DEPTH を超えるとインデントが止まり depthSaturated が立ち、バッジが読む layer は実深さのまま。ADR-094 の不変条件『非根ノードは親より下の行にある』は DFS 前順でも成立し、そのテストは**書き換えずに通った** — それが『契約の変更ではない』側の証拠"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
 
         goal CotreeEdgesDegradeInsteadOfLabels
         uuid a5b7ab7e-b2dd-41f5-bccd-a9930f1cf464
@@ -84,7 +86,8 @@ artifacts
             uuid 7163febb-9d6a-465f-b111-a772fbb68b82
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。同一レーンに割り当てられた 2 辺の行区間は決して重ならない (区間彩色の健全性) / 入力リンク列を反転・入替しても lane と dropped が 1 つも動かない (ADR-094 で実際に落ちた EdgeOrderDefect と同型 — 辺の正準順 (source,target,id) をそのまま流用) / レーン上限超過時、落ちた辺の本数と行バッジ合計が 2:1 で一致する (両端で数えるため。無言で消さない — 原則 #11) / ガターとレーン x がパネル内に収まりラベル列の半分を超えない。予測どおりここが最も新しいバグ面だったが、決定性は正準順の再利用で壊れなかった"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
+            - "src/view/LinkNetworkLayout.js"
 
     strategy ByInheritingAdr094Contracts
     uuid 692a5651-73e1-4aad-bd98-2ea90241dc6f
@@ -99,7 +102,7 @@ artifacts
             uuid 55f45a9a-5ab5-4e65-8b79-1cdfd2b6e546
             summary "pnpm test 821/821 · pnpm typecheck · pnpm build · pnpm test:gsn すべて緑 @ claude/adr-095-design-implementation-vgg7z3。決定性 (同一シーン → 同一スナップショット / 列挙順非依存)・純粋性 (引数を変異しない / 繰り返し呼んでも蓄積しない)・融合 (ラベル・frameId・entityId・自己ループ除去・N での 1:1)・基数 0 (空の結果) の各本は**1 行も書き換えていない**。AppController は無改変で、データ契約 {name,type,parentId} と update(entityInfos, links) は不変。書き換わったのは幾何期待値のみ — diff のその形が『presentation 層の内側で閉じた』ことの証拠"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
             - "src/controller/AppController.js"
 
         goal CardinalityIsCoveredForTheNewGeometry
@@ -111,7 +114,7 @@ artifacts
             uuid fe73989f-66ad-42ce-b795-c5fb52aea98c
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。0: リンク皆無 → 空の結果 (パネル非表示) に加えて **lanes=0 / gutterW=0** を明示検査 — 不在のものを既定サイズで先取りしないこと自体を固定した (原則 #31 / Yellow Card『必須入力の欠落に既定値を与えない』の同型)。1: 2 行の outline、レーン 1 本、gutterW はパネル幅の 1/4 未満。N: 全 12 ノードが固有の行を持ち行番号が 0..11 の全単射になる / レーン衝突 / インデント飽和 / スクロール境界。新幾何固有の N ケース (行数が表示域を超える) は scrollable と行ピッチ一定で覆った"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
 
         goal ScrollPositionIsGovernedOrAbsent
         uuid 448b45a9-9de9-43ac-bd9a-480a5b2cc1d1
@@ -123,4 +126,4 @@ artifacts
             summary "docs/STATE_LEDGER.md に『LINK NETWORK パネル (スクロール位置)』の行を追加した。決定は『導入する。ただし権威は DOM 要素 1 つ (_scrollEl.scrollTop) で、JS 側に鏡像を持たない』— 再描画は SVG の子要素を作り直すがスクロールコンテナは触らないので、hover 再描画でスクロールが飛ばない。鏡像を持てば第二の源になり、それは §1.1 違反であってスクロール機能の要件ではない。同じコミットで denseMode の消滅と、レーン割当・インデント飽和の 2 行も台帳へ反映した。証拠は台帳の行そのもの (DOM を持つ層なのでユニットテストでは閉じない) であり、そう宣言している"
             artifacts
             - "docs/STATE_LEDGER.md"
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/components/Outliner/SceneGraph.jsx"

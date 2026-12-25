@@ -227,6 +227,7 @@ const SELECTION_PAINTERS = [
   { kind: 'Outliner row (React panel)',       file: 'src/components/Outliner/Outliner.jsx' },
   { kind: '3D body highlight + outline',      file: 'src/view/MeshView.js' },
   { kind: 'CoordinateFrame origin sphere',    file: 'src/view/CoordinateFrameView.js' },
+  { kind: 'Scene graph node (React panel)',   file: 'src/components/Outliner/SceneGraph.jsx' },
   { kind: 'Mobile toolbar active tool',       file: 'src/components/Toolbar/ToolbarButton.jsx' },
   { kind: 'Entity floating label',            file: 'src/view/EntityLabel.js' },
   { kind: 'Rubber-band rectangle select',     file: 'src/controller/SelectionManager.js' },

@@ -154,13 +154,13 @@ artifacts
 
         goal HangingIsDerivedFromTheAxes
         uuid 5c1e2a40-7d3b-4f8e-9a61-2b0c4d7e8f13
-        summary "左パネルで、subject を固定する相手は入れ子、下から支える相手は行の文字として軸から導かれ、単腕ピック&プレースのテンプレでワークが供給ビンの下に見える。両方あれば入れ子だけが言い、食い違いは両端が言う (無言で消さない)。2026-12-25 までは LINK NETWORK の木の親だった (ADR-205)"
+        summary "LINK NETWORK の木の親は、subject を固定する相手か下から支える相手として軸から導かれ、単腕ピック&プレースのテンプレでワークが供給ビンの下にぶら下がって見える。候補が複数なら固定が支えに優先し、残りは弧として残る (無言で消さない)"
         labels support-verified
 
             solution HangingTests
             uuid 28f21a72-2ce6-46c9-acb5-0607c435b00c
-            summary "node --test (2026-12-25) — RowRelations.test.js: 単腕ピック&プレースのテンプレで台座・ビン・トレイが作業台に載ると言う、固定が入れ子にした対は支えもリンクも繰り返さない、食い違う対は両端が言う。support.test.js: +z と -z の 2 つの読みは 1 つの支え・食い違い 3 種は contested・順序非依存。ArrangementController.test.js: 文書の ref を scene id へ写し、文書の辺と旧主張の変化で張り直す (焦点では張り直さない)。見た目として読めるかは当事者の実画面でしか測れない (docs/dogfooding/) — この証拠の外"
+            summary "node --test (2026-10-31) — LinkNetworkLayout.test.js: 単腕ピック&プレースのテンプレ (compileLayout → 旧主張の支え) で根 2 (作業台・電源)・深さ 4・描く弧 1・dropped 0、Workpiece 1〜3 の親はビンの床フレーム (fixed)、ビン・トレイ・台座の親は作業台 (support)、robot_base は台座の取り付け面の下。取り付けが無ければ同じ scene は根 8・深さ 2。取り付け 0 個の出力は S3 前と署名まで一致。固定 > 支え (負けた支えは support の弧)、同じ種の 2 候補は到着順に依らず 1 つ、3 本の固定の循環は 1 本が弧、同じ対の運動学リンク 2 本は矛盾で何もぶら下げない、可動の関節はぶら下げない、持ち主の辺は切れない、食い違う対は contested の弧。support.test.js: +z と -z の 2 つの読みは 1 つの支え・食い違い 3 種は contested・順序非依存。ArrangementController.test.js: 文書の ref を scene id へ写し、文書の辺と旧主張の変化で張り直す (焦点では張り直さない)。満期の GREP (LinkNetworkLayout.js::mobilityBetween) は満たされた。見た目として読めるかは当事者の実画面でしか測れない (docs/dogfooding/) — この証拠の外"
             artifacts
-            - "src/view/RowRelations.test.js"
+            - "src/view/LinkNetworkLayout.test.js"
             - "src/domain/support.test.js"
             - "src/controller/ArrangementController.test.js"

@@ -3,7 +3,7 @@ GOALS adr167_link_network_is_a_top_down_tree
 goal TheTfTreeIsSeenBranchingTopDown
 uuid ba3880a9-356c-42a1-927e-8253ac73f275
 summary "LINK NETWORK パネルで、TF ツリーの親子が上から下への枝分かれとして見える。ラベルは兄弟の数で縮まず (ADR-095 G1)、深さは辺を辿らずに分かる (G2)"
-state ToBeReviewed
+state Approved
 labels adr-167, adr-095, link-network, term-p-operate, change-presentation, frozen
 artifacts
 - "docs/adr/ADR-167-link-network-is-a-top-down-tree-that-scrolls.md"
@@ -12,7 +12,8 @@ artifacts
     uuid 7943ebfd-03bf-422f-a734-c8a05af10ff5
     summary "ADR-167 (Accepted 2026-10-21): computeLayout() の幾何を『行 = ノード / x = 深さ / 右ガターのレーン』から『y = 深さ / x = 固定幅の列スロット / 木の上の弓』へ替え、パネル内を 2 軸でスクロールさせる。ノード集合・融合・辺の 2 クラス・決定性・データ契約・update() は無改変"
     artifacts
-    - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+    - "src/view/LinkNetworkLayout.js"
+    - "src/components/Outliner/SceneGraph.jsx"
 
     context RequestCameTwice
     uuid 61f55eb6-c9ee-4c7b-af22-7d73dc9f6ae4
@@ -47,7 +48,8 @@ artifacts
             uuid e2447259-0490-4da3-a051-0a7b0980844e
             summary "node --test src/view/LinkNetworkLayout.test.js — 48/48 pass (2026-10-21)。y は深さだけの関数で段の差は LEVEL_H / 非根ノードは親より下 / 親は子の両端の中央 / 一人っ子は親の真下 / 子ごとに垂線ちょうど 1 本・親ごとに幹 1 本・横棒は子の両端に一致 / 幹は親のラベルを横切らない / 深い鎖は段を詰めずに縦スクロール / parentId の循環は根として置き、木を下へ伸ばさない"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
+            - "src/view/LinkNetworkLayout.js"
 
         goal LabelWidthDividesByNothing
         uuid ea7ad7f6-7746-45c8-b02d-dc29eff26c71
@@ -58,7 +60,7 @@ artifacts
             uuid 8c6400ae-ee3c-4d98-ae9f-6a295863bcfa
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。兄弟 3 / 10・深い鎖・Solid 12 のどれでも labelW は同じ定数 / 兄弟 10 は内容が広がり scrollX になるが兄弟のピッチは SLOT_W のまま / Solid 6 で同じ段の 2 ノードは SLOT_W 以上離れる / 'Robot pedestal' → ['Robot', 'pedestal'] / 長い名前・単語 1 つ・CJK・空でも LABEL_LINES 行以内・各行が幅以内 / denseMode が返り値に無い (n = 2..24)"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
 
             solution RealSceneStills
             uuid 29372891-83a0-436c-9bf0-e47cb0e7e071
@@ -73,7 +75,7 @@ artifacts
             uuid 0071f503-6386-4d1a-8718-c0c4163b7fa8
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。同じレーンの 2 辺の列区間は重ならない / 上のレーンほど高く反る / リンク列の順序を変えてもレーンが動かない / 上限超過の本数とバッジ合計が 1:2 / 弓の頂点は内容の内側 / レーン 0 本で lanes=0・dropped=0 / 弓の端は点の縁 (NODE_R+1 / NODE_R+1.5) で切れる"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
 
         goal ContractsSurviveAndScrollHasTwoWriters
         uuid 23dae3c8-df44-4bfd-816e-a90456ea2942
@@ -84,6 +86,6 @@ artifacts
             uuid cdd30066-24d0-4da0-9b14-51c781e6cf7f
             summary "pnpm test 全件 pass・pnpm typecheck 緑 (2026-10-21)。決定性 (同一シーン → 同一スナップショット / 列挙順非依存)・純粋性・融合・基数 0 の各本は意味を変えずに通る。署名の欄の勘定 (未分類 0 個、両向き) と『レイアウトを変える変更はすべて署名を変える』が通る。e2e の LINK NETWORK ↔ ビューポートの選択往復 (ADR-099) は smoke.spec.js で実行"
             artifacts
-            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
+            - "src/view/LinkNetworkLayout.test.js"
             - "e2e/smoke.spec.js"
             - "docs/STATE_LEDGER.md"

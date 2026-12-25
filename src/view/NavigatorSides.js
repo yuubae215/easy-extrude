@@ -45,6 +45,24 @@ export const NAVIGATOR_SIDE = Object.freeze({
 })
 
 /**
+ * 幾何側の見せ方 (ADR-205)。同じ実体を、行の一覧で見るか、上から下へ枝分かれする図で見るか。
+ * 基数は常に 1。図は宣言された関係 (リンク・支え) の在る物だけを描くので、既定は全部が載る一覧。
+ */
+export const SCENE_FORM = Object.freeze({ LIST: 'list', GRAPH: 'graph' })
+
+/** 見せ方ごとの語。未宣言の見せ方は {@link sceneFormOrThrow} で throw する。 */
+export const SCENE_FORMS = Object.freeze({
+  [SCENE_FORM.LIST]:  Object.freeze({ label: 'List',  title: 'Everything in the scene, one row each' }),
+  [SCENE_FORM.GRAPH]: Object.freeze({ label: 'Graph', title: 'What hangs from what, drawn from top to bottom, with the links' }),
+})
+
+/** @param {string} form */
+export function sceneFormOrThrow(form) {
+  if (!Object.hasOwn(SCENE_FORMS, form)) throw new Error(`NavigatorSides: undeclared scene form "${form}"`)
+  return form
+}
+
+/**
  * 一時オーバーレイから見た**面の役割** (ADR-112 D2 が引く)。
  *
  * 覆ってよいかを面の *名前* で書くと、同じ Outliner の中で幾何側は覆えて意味側は

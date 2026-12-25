@@ -6,7 +6,7 @@ import { LEFT_DOCK, LEFT_DOCK_KEY, clampDockWidth, parseDockWidth } from '../vie
 import { FLOOR_TAB, floorTabOrThrow } from '../view/FloorTabs.js'
 import { FLOOR_SIZE, floorSizeOrThrow } from '../view/FloorSheet.js'
 import { docIntakeTabOrThrow } from '../view/DocIntake.js'
-import { NAVIGATOR_SIDE, navigatorSideOrThrow } from '../view/NavigatorSides.js'
+import { NAVIGATOR_SIDE, SCENE_FORM, navigatorSideOrThrow, sceneFormOrThrow } from '../view/NavigatorSides.js'
 import { claimStage, releaseStage } from '../view/ScreenClaim.js'
 
 let _toastId = 0
@@ -192,7 +192,7 @@ export const useUIStore = create((set, get) => ({
   // closed (`foldRows`). Written by the triangle, and by a selection / reparent that
   // would otherwise land on a row out of sight. Session only, never saved.
   outlinerOpenRows: {},
-  // The links and supports as ids, which the rows put into words (`RowRelations`, ADR-205).
+  // The links and supports as ids, which the rows put into words (`RowRelations`) and the graph draws (ADR-205).
   // A display copy of the scene's links and the declared supports; sole writer AppController.
   outlinerRelations: NO_RELATIONS,
   // A link target is being picked: every row is a candidate, so none is folded.
@@ -204,6 +204,8 @@ export const useUIStore = create((set, get) => ({
   // without a side does not exist — so this is a switch, never an absence.
   // Sole writer `outlinerSetSide` (原則 #4), value域 guarded at the write.
   outlinerSide: NAVIGATOR_SIDE.GEOMETRY,
+  // The geometry side as rows or as a graph (ADR-205). Session only. Sole writer `outlinerSetForm`.
+  outlinerForm: SCENE_FORM.LIST,
 
   // ── Onboarding (mobile first-visit gesture hint) ───────────────────────────
   onboardingVisible: false,
@@ -647,6 +649,7 @@ export const useUIStore = create((set, get) => ({
     // The domain lives in ONE place (view/NavigatorSides.js) and is enforced at
     // the write, exactly like `contextSetTab` / `setDocIntake` — a JSDoc union is
     // prose, and prose cannot be counted (ADR-106 D5 の先例)。
+    outlinerSetForm: (form) => set({ outlinerForm: sceneFormOrThrow(form) }),
     outlinerSetSide: (side) => set({ outlinerSide: navigatorSideOrThrow(side) }),
 
     // ── Onboarding ───────────────────────────────────────────────────────────

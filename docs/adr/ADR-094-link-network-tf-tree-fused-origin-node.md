@@ -1,6 +1,6 @@
 # 094. LINK NETWORK を TF ツリーへ回帰 — Solid と Origin CF を 1 ノードに融合し、木辺を骨格に戻す
 
-- Status: Superseded by ADR-205 (2026-12-25 — LINK NETWORK パネルごと退役し、左パネルの行が相手を名前で言う)。旧: Accepted (実装済み — `src/view/LinkNetworkLayout.js` + `LinkNetworkView.js`。証拠は §検証)
+- Status: Accepted (2026-12-25 から図は左パネルの `Graph` に在る — ADR-205、描画は `SceneGraph.jsx`。実装済み — `src/view/LinkNetworkLayout.js` + `LinkNetworkView.js`。証拠は §検証)
 - Date: 2026-07-26
 - Deciders: yuubae215, Claude (pairing)
 - Supersedes / Superseded by: ADR-048 の §2.1「ノード集合」と §2.2.1「未実装の凡例決定」を置き換える (ADR-048 の §2.1 決定的レイアウト・§2.3 パネル寸法・§2.4 データ契約は無改変で継承)

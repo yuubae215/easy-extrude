@@ -11,13 +11,14 @@ import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { RowMark, WordBadge } from './RowGlyphs.jsx'
+import { SceneGraph } from './SceneGraph.jsx'
 import { LONG_PRESS } from '../../view/LongPress.js'
 import { BOTTOM_TIER, bottomEdgeOffset, LEFT_DOCK, LEFT_DRAWER_WIDTH } from '../../view/EdgeOccupancy.js'
 import { useLeftDockWidth, useIsNarrowViewport, useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
 import { documentAdopted } from '../../view/DocPresence.js'
 import { SELECTION_KIND } from '../../domain/selection.js'
 import {
-  NAVIGATOR_SIDE, DECLARED_NAVIGATOR_SIDES, navigatorSideDeclaration,
+  NAVIGATOR_SIDE, SCENE_FORM, SCENE_FORMS, DECLARED_NAVIGATOR_SIDES, navigatorSideDeclaration,
   semanticSideSummary, semanticSideDeclaration, SEMANTIC_SIDE_KIND,
   relationSectionSummary, RELATION_SECTION_KIND, navigatorAdd,
 } from '../../view/NavigatorSides.js'
@@ -583,6 +584,28 @@ function WidthHandle({ width, onWidth }) {
   )
 }
 
+/** Rows or a graph of the same scene (ADR-205). */
+function FormSwitch({ form, disabled, onForm }) {
+  const size = rowMetrics(hasFinePointer())
+  return (
+    <div role="group" aria-label="Show the scene as" style={{ display: 'flex', gap: 4, padding: '4px 6px', borderBottom: `1px solid ${COLOR.border}`, flexShrink: 0 }}>
+      {Object.entries(SCENE_FORMS).map(([id, { label, title }]) => {
+        const on = form === id
+        return (
+          <button key={id} type="button" title={title} aria-pressed={on} disabled={disabled} onClick={() => onForm(id)}
+            style={{
+              flex: 1, minHeight: Math.max(22, size.minHeight), padding: 0, borderRadius: 3, fontSize: 11, fontFamily: 'inherit',
+              background: on ? COLOR.surfaceRaised : 'transparent', color: on ? COLOR.textPrimary : COLOR.textSecondary,
+              border: `1px solid ${on ? COLOR.infoTone : COLOR.border}`, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1,
+            }}>
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function Outliner() {
   const items      = useUIStore(s => s.outlinerItems)
   const activeId   = useUIStore(s => s.outlinerActiveId)
@@ -636,6 +659,12 @@ export function Outliner() {
   // The guided story reveals the links at its own step, so the rows do not name them before it.
   const relations = useUIStore(s => (s.demo.active ? NO_RELATIONS : s.outlinerRelations))
   const rows = foldRows(withRelations(outlinerRows(items, robots), relations), useUIStore(s => s.outlinerOpenRows), picking)
+
+  // Every thing is a candidate while a link target is picked, and the guided story has not told
+  // the links yet: both need the rows, whichever form was chosen.
+  const formHeld = picking || demoActive
+  const chosenForm = useUIStore(s => s.outlinerForm)
+  const form = formHeld ? SCENE_FORM.LIST : chosenForm
 
   const translate = (!isMobile || drawerOpen) ? 'translateX(0)' : 'translateX(-100%)'
 
@@ -701,10 +730,15 @@ export function Outliner() {
         })}
       </div>
 
+      {side === NAVIGATOR_SIDE.GEOMETRY && <FormSwitch form={form} disabled={formHeld} onForm={actions.outlinerSetForm} />}
+
       {/* Body — the residents of the current side */}
-      <div style={{ flex: 1, overflowY: 'auto' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {side === NAVIGATOR_SIDE.GEOMETRY
-          ? rows.map(row => (
+          ? form === SCENE_FORM.GRAPH
+          ? <SceneGraph items={items} relations={relations} onSelect={id => callbacks.outlinerOnSelect?.(id)}
+              selectedIds={selection.kind === SELECTION_KIND.ENTITIES ? selection.members : []} />
+          : rows.map(row => (
             <OutlinerRow
               key={row.key}
               row={row}

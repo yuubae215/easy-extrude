@@ -12,7 +12,7 @@ const thing = (id, poseFrom = []) => [
 const said = (items, relations, robots) => Object.fromEntries(
   withRelations(outlinerRows(items, robots), { ...NO_RELATIONS, ...relations })
     .filter(r => r.relations.length > 0).map(r => [r.key, r.relations]))
-const link = (sourceId, targetId, type = 'connects', posed = false) => ({ sourceId, targetId, type, posed })
+const link = (sourceId, targetId, type = 'connects', posed = false) => ({ id: `${sourceId}-${targetId}`, sourceId, targetId, semanticType: type, jointType: null, posed })
 
 test('nothing declared: no row says anything, and no row is lost', () => {
   assert.deepEqual(withRelations([], NO_RELATIONS), [])
