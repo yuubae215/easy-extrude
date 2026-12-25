@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { expandAll } from './outlinerRows.js'
+import { store } from './uiStore.js'
 
 /**
  * The left panel's rows (Issue #495): a deletion says what it removed and offers
@@ -13,15 +14,9 @@ async function boot(page) {
   await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude === 'object' && window.__easyExtrude !== null)).toBe(true)
 }
 
-const names = (page) => page.evaluate(async () => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return useUIStore.getState().outlinerItems.map(i => i.name)
-})
-const call = (page, cb, name, ...args) => page.evaluate(async ([cb, name, args]) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  const s = useUIStore.getState()
-  s.callbacks[cb](s.outlinerItems.find(i => i.name === name).id, ...args)
-}, [cb, name, args])
+const names = (page) => store(page, 'return s.outlinerItems.map(i => i.name)')
+const call = (page, cb, name, ...args) => store(page,
+  `s.callbacks.${cb}(s.outlinerItems.find(i => i.name === ${JSON.stringify(name)}).id, ...${JSON.stringify(args)})`)
 const addBox = async (page) => {
   await page.keyboard.press('Shift+A')
   await page.getByText('Box', { exact: true }).click()
@@ -37,18 +32,13 @@ const dragPanelEdge = async (page, dx) => {
 const menuItem = (page, label) => page.getByRole('menu').getByRole('menuitem').filter({ hasText: new RegExp(`^${label}`) })
 const rowNamed = (page, name) => page.locator('[draggable]').filter({ has: page.locator('[data-row-name]').getByText(name, { exact: true }) })
 const openCell = async (page) => {
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    useUIStore.getState().callbacks.onOpenHome()
-  })
+  await store(page, 's.callbacks.onOpenHome()')
   await page.getByText(/Single-arm/).first().click()
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
 }
-const parentOf = (page, name) => page.evaluate(async (name) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  const items = useUIStore.getState().outlinerItems
-  return items.find(i => i.id === items.find(i => i.name === name).parentId)?.name ?? null
-}, name)
+const parentOf = (page, name) => store(page, `
+  const items = s.outlinerItems
+  return items.find(i => i.id === items.find(i => i.name === ${JSON.stringify(name)}).parentId)?.name ?? null`)
 const undoButton = (page) => page.getByRole('button', { name: 'Undo', exact: true }).filter({ hasText: 'Undo' })
 
 test('Delete in a row\'s menu deletes, the toast names it, and its Undo brings it back', async ({ page }) => {
@@ -78,6 +68,16 @@ test('the offer goes away once the deletion is no longer the last step', async (
   await addBox(page)
   await expect(undoButton(page)).toHaveCount(0)
   await expect(boxes).toHaveCount(2)
+})
+
+test('a toast that arrives while another fades does not keep the faded one', async ({ page }) => {
+  await boot(page)
+  await store(page, "globalThis.__first = s.actions.pushToast('First')")
+  await expect(page.getByText('First', { exact: true })).toHaveCount(1)
+  // Two renders, the second inside the fade of the first toast.
+  await store(page, "s.actions.dismissToast(globalThis.__first); setTimeout(() => s.actions.pushToast('Second'), 40)")
+  await expect(page.getByText('Second', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('First', { exact: true })).toHaveCount(0, { timeout: 2000 })
 })
 
 test('two deletions leave one offer, for the second', async ({ page }) => {
@@ -112,21 +112,11 @@ test('no row shows an arrow that does not open anything', async ({ page }) => {
 
 test('a deleted end of a link comes back with its link mark', async ({ page }) => {
   await boot(page)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    useUIStore.getState().callbacks.onOpenHome()
-  })
+  await store(page, 's.callbacks.onOpenHome()')
   await page.getByText(/Single-arm/).first().click()
-  const linked = () => page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    return useUIStore.getState().outlinerItems.find(i => i.name.startsWith('Power inlet'))?.linked ?? null
-  })
+  const linked = () => store(page, "return s.outlinerItems.find(i => i.name.startsWith('Power inlet'))?.linked ?? null")
   await expect.poll(linked).toMatchObject({ asSource: true, asTarget: false })
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    const s = useUIStore.getState()
-    s.callbacks.outlinerOnDelete(s.outlinerItems.find(i => i.name.startsWith('Power inlet')).id)
-  })
+  await store(page, "s.callbacks.outlinerOnDelete(s.outlinerItems.find(i => i.name.startsWith('Power inlet')).id)")
   await expect.poll(linked).toBe(null)
   await undoButton(page).click()
   await expect.poll(linked).toMatchObject({ asSource: true, asTarget: false })
@@ -134,10 +124,7 @@ test('a deleted end of a link comes back with its link mark', async ({ page }) =
 
 test('no name is shortened for a badge, and hovering moves nothing', async ({ page }) => {
   await boot(page)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    useUIStore.getState().callbacks.onOpenHome()
-  })
+  await store(page, 's.callbacks.onOpenHome()')
   await page.getByText(/Single-arm/).first().click()
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
   await expandAll(page)
@@ -165,10 +152,7 @@ test('no name is shortened for a badge, and hovering moves nothing', async ({ pa
 
 test('a linked frame wears one chain, and Properties says which way each link runs', async ({ page }) => {
   await boot(page)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    useUIStore.getState().callbacks.onOpenHome()
-  })
+  await store(page, 's.callbacks.onOpenHome()')
   await page.getByText(/Single-arm/).first().click()
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
 
@@ -251,10 +235,7 @@ test('a row starts closed; its triangle, a selection elsewhere and a link pick o
 
 test('what is fixed to another sits under it; picking the robot in 3D opens the way to its row', async ({ page }) => {
   await boot(page)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    useUIStore.getState().callbacks.onOpenHome()
-  })
+  await store(page, 's.callbacks.onOpenHome()')
   await page.getByText(/Single-arm/).first().click()
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
   const names = page.locator('[data-row-name]')
@@ -274,10 +255,7 @@ test('what is fixed to another sits under it; picking the robot in 3D opens the 
 
 test('a part hidden inside a closed row is told by that row, until it is shown again', async ({ page }) => {
   await boot(page)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    useUIStore.getState().callbacks.onOpenHome()
-  })
+  await store(page, 's.callbacks.onOpenHome()')
   await page.getByText(/Single-arm/).first().click()
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
   const told = page.locator('[data-row-hidden-inside]')

@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * The requirements panel has three heights on a phone (ADR-200, #492): the title
@@ -9,11 +10,6 @@ import { test, expect, devices } from '@playwright/test'
  */
 const { viewport: _viewport, ...phone } = devices['Pixel 5']
 test.use({ ...phone, viewport: { width: 375, height: 667 } })
-
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function openPanel(page, template = 'cell_conflict') {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
