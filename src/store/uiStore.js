@@ -831,8 +831,10 @@ export const useUIStore = create((set, get) => ({
     })),
     // Full requirement objects — supplied by _startNegotiation / _reproject; used
     // for the ref-uniqueness check + Why-first trail and the click-to-edit cards.
-    contextSetRequirements: (requirements) => set(state => ({
-      context: { ...state.context, requirements },
+    // The facts travel with them: an answered question can fill a number a KPI
+    // formula reads, so neither is refreshed without the other (#483).
+    contextSetRequirements: (requirements, given) => set(state => ({
+      context: { ...state.context, requirements, given },
     })),
     // φ⁻¹ provenance of the currently-selected scene entity (ADR-052 Phase 2).
     // Selection-transient: pushed by ContextController.showProvenance on select,
