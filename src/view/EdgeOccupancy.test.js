@@ -16,7 +16,7 @@ import assert from 'node:assert/strict'
 import {
   leftEdgeOffset, belowHeaderOffset, freeViewRect,
   LEFT_DOCK, clampDockWidth, parseDockWidth, leftDockWidth,
-  BOTTOM_TIER, bottomEdgeOffset, floorHeight,
+  BOTTOM_TIER, bottomEdgeOffset, floorHeight, keyboardOcclusion,
   TOP_EDGE_OCCUPANTS, HEADER_METRICS, topEdgeWidth, topEdgeFits,
 } from './EdgeOccupancy.js'
 import { MIN_SUPPORTED_WIDTH } from './Viewport.js'
@@ -253,4 +253,32 @@ test('覆われていない 3D の範囲は、開いている場の上端で終�
   // 広いレイアウトでは左の一覧と右の Properties の分も狭くなる。
   const wide = freeViewRect({ isMobile: false, dockWidth: 240, rightOffset: 216, toolbar: TOOLBAR.NONE, floor: FLOOR_STANCE.HALF, viewportWidth: 1280, viewportHeight: 800 })
   assert.deepEqual([wide.left, wide.right], [240, 1064])
+})
+
+// ── The phone's own keyboard (ADR-202 D5) ───────────────────────────────────
+
+test('what the keyboard hides is read from the visible part of the window', () => {
+  const at = (height, offsetTop = 0, scale = 1) => keyboardOcclusion({ layoutHeight: 684, visual: { height, offsetTop, scale } })
+  assert.deepEqual(at(405), { inset: 279, top: 0 })
+  assert.deepEqual(at(338, 330), { inset: 16, top: 330 }, 'panned by the browser to show the field')
+  assert.equal(at(684), null)
+  assert.equal(at(628), null, 'a browser bar is not a keyboard')
+  assert.equal(at(342, 0, 2), null, 'a pinch is not a keyboard')
+  assert.equal(keyboardOcclusion({ layoutHeight: 684, visual: undefined }), null)
+})
+
+test('above the keyboard a sheet stands on it, inside what is visible, at every picked height', () => {
+  const viewportHeight = 684
+  for (const keyboard of [{ inset: 279, top: 0 }, { inset: 346, top: 0 }, { inset: 16, top: 330 }]) {
+    for (const floor of [FLOOR_STANCE.HALF, FLOOR_STANCE.LARGE]) {
+      const edge   = { toolbar: TOOLBAR.YIELDED, floor, viewportHeight, keyboard }
+      const bottom = bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.FLOOR })
+      const height = floorHeight(edge)
+      assert.ok(bottom >= keyboard.inset)
+      assert.ok(viewportHeight - bottom - height >= Math.max(40, keyboard.top), 'the title row stays on screen')
+      assert.ok(height >= 200, `${height}px shows a field under the title and the tabs`)
+      assert.equal(bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.DOCK }), bottom + height)
+    }
+  }
+  assert.throws(() => floorHeight({ toolbar: TOOLBAR.YIELDED, floor: FLOOR_STANCE.HALF, keyboard: { inset: 279, top: 0 } }), /viewportHeight/)
 })

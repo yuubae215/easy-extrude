@@ -57,7 +57,7 @@ artifacts
 
                     context D1Form
                     uuid dec7ac05-80cc-41c0-bb4c-7e66821bd235
-                    summary "一般形: 段つきのボトムシート (detents) を 2 つの中身で使い回す。崩れ: 一般形は文字キーボードの分だけ持ち上がるが、ここは動かず、見える位置まで動かすのはブラウザに任せる"
+                    summary "一般形: 段つきのボトムシート (detents) を 2 つの中身で使い回す。崩れ: 一般形は中身の量で高さが変わるが、ここは 3 つに固定する"
 
                     justification D1Rejected
                     uuid a4cf7b89-0bd5-4894-8f02-b7fc4bc79cfb
@@ -128,6 +128,26 @@ artifacts
                     artifacts
                     - "e2e/doc-intake-phone.spec.js"
 
+                goal D5Decision
+                uuid 2188a270-ced5-4edb-852c-13fe58d1c331
+                summary "文字キーボードが出ているあいだ、下端のシートはキーボードの上に立ち、見えている範囲より高くならない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 0110b0d1-3cb1-4d36-a192-7d69b761e5ba
+                    summary "一般形: 画面の端は共有資源で、占有量は 1 箇所が計算する (原則 #26)。キーボードも下端の占有者の 1 つとして数える"
+
+                    justification D5Rejected
+                    uuid 23b85547-8b76-4e47-a052-d80c0e021120
+                    summary "却下: 見える位置まで動かすのをブラウザに任せる — 実機で「半分」の中身がすべてキーボードの裏に入った (2026-12-25)。窓ごと縮める meta 指定 (interactive-widget) — iOS に効かず、3D の描画まで作り直しになる"
+
+                    solution D5Evidence
+                    uuid e39af698-2b9d-4c99-83cf-6a4d04eb8ca5
+                    summary "隠れる量の計算と、キーボードが出た画面で見出しと打っている欄が見えることを問う"
+                    artifacts
+                    - "src/view/EdgeOccupancy.test.js"
+                    - "e2e/doc-intake-phone.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid f830a19f-7e4b-4014-80df-f08eeb3c5371
         summary "折り合いが名指しされている"
@@ -144,7 +164,7 @@ artifacts
 
                     assumption TheFieldStaysInSightWhileTypingTrial
                     uuid 5e6669a7-ff8f-43b7-a6ee-1391330f1101
-                    summary "当事者の実利用待ち: スマホで Document intake の欄を「半分」と「大きく」で打ち、打っている欄が見えているか答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+                    summary "当事者の実利用待ち: 1 回目 (2026-12-25) は「半分」で欄が隠れたので D5 を足した。スマホで Document intake の欄を「半分」と「大きく」で打ち、打っている欄が見えているか答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
 
                     solution TheFieldStaysInSightWhileTypingIsRecorded
                     uuid e8fa8475-e9b1-4d73-bc4b-5707b74d78f9

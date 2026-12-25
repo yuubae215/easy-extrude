@@ -303,6 +303,27 @@ const BOTTOM_TIER_LIFT = Object.freeze({
   [BOTTOM_TIER.TOAST]:         { toolbar: { standing: true,  transient: true  }, floor: true,  gap: EDGE_GAP + CENTRE_BAR_RESERVE },
 })
 
+/** これより低い欠けは文字キーボードではない (ブラウザの帯や丸め)。 */
+const KEYBOARD_MIN_HEIGHT = 120
+
+/**
+ * 文字キーボードが窓のどこを隠しているか (ADR-202 D5)。無ければ null。
+ *
+ * スマホのブラウザは、キーボードを出しても `innerHeight` と `position: fixed` の下端を
+ * 変えない。変わるのは見えている範囲 (`visualViewport`) だけなので、そこから読む。
+ * ブラウザが欄を見せようと画面をずらしたあとは `top` が 0 でなくなり、`inset` は減る。
+ * 指で拡大した画面 (`scale`) も見えている範囲が縮むが、キーボードではない。
+ *
+ * @param {{ layoutHeight: number, visual: {height: number, offsetTop: number, scale: number}|null|undefined }} p
+ * @returns {{inset: number, top: number}|null}  `inset` = 窓の下端から隠れている高さ、`top` = 見えている上端
+ */
+export function keyboardOcclusion({ layoutHeight, visual }) {
+  if (!visual || Math.abs(visual.scale - 1) > 0.01) return null
+  if (layoutHeight - visual.height < KEYBOARD_MIN_HEIGHT) return null
+  const top = Math.max(0, Math.round(visual.offsetTop))
+  return { top, inset: Math.max(0, Math.round(layoutHeight - visual.offsetTop - visual.height)) }
+}
+
 /** `TOOLBAR` の値 → 段の宣言のどちらを読むか。`NONE` は持ち上げない。 */
 const LIFT_KEY_BY_PRESENCE = Object.freeze({
   [TOOLBAR.NONE]:      null,
@@ -326,10 +347,23 @@ const LIFT_KEY_BY_PRESENCE = Object.freeze({
  * @param {object} occupancy
  * @param {string} occupancy.toolbar  `TOOLBAR` のいずれか (`toolbarPresence` の答え)
  * @param {string} occupancy.floor    `FLOOR_STANCE` のいずれか (`floorStance` の答え)
- * @param {number} [occupancy.viewportHeight]  窓の高さ — `LARGE` のときだけ読む (必須)
+ * @param {number} [occupancy.viewportHeight]  窓の高さ — `LARGE` とキーボードのときだけ読む (必須)
+ * @param {{inset: number, top: number}|null} [occupancy.keyboard]  `keyboardOcclusion` の答え。
+ *   キーボードの上に見えている範囲より高くはならない — 見出しと閉じるボタンが画面の外へ出ない (ADR-202 D5)
  * @returns {number}
  */
-export function floorHeight({ toolbar, floor, viewportHeight }) {
+export function floorHeight({ toolbar, floor, viewportHeight, keyboard = null }) {
+  const height = pickedFloorHeight({ toolbar, floor, viewportHeight })
+  if (!keyboard || height === 0) return height
+  if (!Number.isFinite(viewportHeight)) {
+    throw new Error('EdgeOccupancy: キーボードの上の場の高さには viewportHeight が要る (原則 #31)')
+  }
+  const room = viewportHeight - bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR, keyboard })
+    - Math.max(HEADER_HEIGHT, keyboard.top)
+  return Math.max(FLOOR_FOLDED_HEIGHT, Math.min(height, room))
+}
+
+function pickedFloorHeight({ toolbar, floor, viewportHeight }) {
   if (!(toolbar in LIFT_KEY_BY_PRESENCE)) {
     throw new Error(`EdgeOccupancy: ツールバーの出方 "${toolbar}" は TOOLBAR のいずれでもない (原則 #31)`)
   }
@@ -359,8 +393,8 @@ function halfFloorHeight(toolbar) {
  * 上がらない: 「大きく」の上に残る帯には入り切らず、ヘッダの下へ突き抜ける。その
  * あいだは場 (z 85) が上に重なり、場を小さくすれば同じ場所に見える (ADR-200 D3)。
  */
-function floorLift(tier, { toolbar, floor, viewportHeight }) {
-  const height = floorHeight({ toolbar, floor, viewportHeight })
+function floorLift(tier, { toolbar, floor, viewportHeight, keyboard }) {
+  const height = floorHeight({ toolbar, floor, viewportHeight, keyboard })
   return tier === BOTTOM_TIER.FLOATING ? Math.min(height, halfFloorHeight(toolbar)) : height
 }
 
@@ -376,9 +410,11 @@ function floorLift(tier, { toolbar, floor, viewportHeight }) {
  * @param {string}  occupancy.tier       `BOTTOM_TIER` のいずれか
  * @param {string}  [occupancy.floor=closed]  場の出方 (`FLOOR_STANCE` — `floorStance` の答え)
  * @param {number}  [occupancy.viewportHeight]  窓の高さ (場が `LARGE` のときは必須)
+ * @param {{inset: number, top: number}|null} [occupancy.keyboard]  `keyboardOcclusion` の答え。
+ *   InfoBar とツールバーはキーボードの下に残り、その上の住人はキーボードの上に座る
  * @returns {number}
  */
-export function bottomEdgeOffset({ toolbar, tier, floor = FLOOR_STANCE.CLOSED, viewportHeight }) {
+export function bottomEdgeOffset({ toolbar, tier, floor = FLOOR_STANCE.CLOSED, viewportHeight, keyboard = null }) {
   const lift = BOTTOM_TIER_LIFT[tier]
   if (!lift) {
     // 未宣言の段では throw する (原則 #31)。既定で埋めると、誰も考えなかった
@@ -394,9 +430,9 @@ export function bottomEdgeOffset({ toolbar, tier, floor = FLOOR_STANCE.CLOSED, v
       'toolbarPresence() の答えを渡すこと (Issue #491)')
   }
   const key = LIFT_KEY_BY_PRESENCE[toolbar]
-  return INFOBAR_HEIGHT
-    + (key && lift.toolbar[key] ? MOBILE_TOOLBAR_HEIGHT : 0)
-    + (lift.floor ? floorLift(tier, { toolbar, floor, viewportHeight }) : 0)
+  const fixedRows = INFOBAR_HEIGHT + (key && lift.toolbar[key] ? MOBILE_TOOLBAR_HEIGHT : 0)
+  return Math.max(fixedRows, keyboard?.inset ?? 0)
+    + (lift.floor ? floorLift(tier, { toolbar, floor, viewportHeight, keyboard }) : 0)
     + lift.gap
 }
 

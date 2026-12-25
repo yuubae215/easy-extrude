@@ -5,7 +5,8 @@ import { store } from './uiStore.js'
  * Document intake is a bottom sheet on a phone, in the requirements panel's place
  * and with its three heights (ADR-202, #492). It used to cover the 3D view whole.
  *
- * Misses: the phone's own keyboard over the form, and how the drag feels.
+ * Misses: a real phone's keyboard (its effect on the visible part of the window is
+ * faked here), and how the drag feels.
  */
 const { viewport: _viewport, ...phone } = devices['Pixel 5']
 test.use({ ...phone, viewport: { width: 375, height: 667 } })
@@ -119,3 +120,42 @@ for (const width of [320, 375]) {
     }
   })
 }
+
+/** A phone's keyboard: the visible part of the window shrinks, `innerHeight` does not. */
+async function fakeKeyboard(page) {
+  await page.addInitScript(() => {
+    const visual = Object.assign(new EventTarget(), { height: window.innerHeight, offsetTop: 0, scale: 1 })
+    Object.defineProperty(window, 'visualViewport', { value: visual })
+    window.__show = (height, offsetTop) => {
+      Object.assign(visual, { height, offsetTop })
+      visual.dispatchEvent(new Event('resize'))
+    }
+  })
+  return (height, offsetTop = 0) => page.evaluate(([h, top]) => window.__show(h, top), [height, offsetTop])
+}
+
+test('the field being typed in stays above the keyboard, with the title row, twice', async ({ page }) => {
+  const show = await fakeKeyboard(page)
+  await boot(page)
+  await open(page)
+  await intake(page).getByText('Variables', { exact: true }).tap()
+  const field = intake(page).getByPlaceholder('v_reach').first()
+  const half  = await topOf(page)
+  for (let round = 0; round < 2; round++) {
+    await field.tap()
+    // [visible height, how far the browser panned]: the keyboard, with its row of
+    // suggestions, and panned as far as it goes.
+    for (const [height, top] of [[390, 0], [330, 0], [330, 337]]) {
+      await show(height, top)
+      const visible = async locator => {
+        const box = await locator.boundingBox()
+        return box.y >= top && box.y + box.height <= top + height
+      }
+      await expect.poll(() => visible(field)).toBe(true)
+      expect(await visible(intake(page).getByRole('button', { name: 'Close' }))).toBe(true)
+      if (process.env.SHOT && round === 0) await page.screenshot({ path: `${process.env.SHOT}-${height}-${top}.png` })
+    }
+    await show(667)
+    await expect.poll(() => topOf(page)).toBe(half)
+  }
+})

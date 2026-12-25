@@ -270,6 +270,9 @@ gate module.
   same title row, so the 3D view that its sliders draw in stays in sight.
 - One sheet is in front. A press that leads to the other brings that one forward; the one
   behind keeps what was typed and is there again when the front one closes.
+- While the phone's keyboard is up, the bottom sheets and the drawers end at its top
+  edge and are never taller than what is still visible; the field being typed in is
+  scrolled into view. The picked height comes back with the keyboard gone.
 
 #### Requirements panel on a phone (ADR-194, ADR-200)
 - Three heights: the title row only, half (where it opens), and large (up to just
