@@ -143,8 +143,9 @@ const LINK_BEND = 14
  *            parentKind: 'owner'|'fixed'|'support'|null, layer: number,
  *            x: number, y: number, beside: boolean, lines: string[],
  *            box: {x: number, y: number, w: number, h: number},
- *            entityId: string, frameId: string|null, fused: boolean}} LayoutNode
- * @typedef {{x1: number, y1: number, x2: number, y2: number, attached: boolean}} Segment
+ *            linkId: string|null, entityId: string, frameId: string|null, fused: boolean}} LayoutNode
+ * @typedef {{x1: number, y1: number, x2: number, y2: number, attached: boolean,
+ *            linkId?: string|null}} Segment  `linkId`: the fixed link this line stands for
  */
 
 /**
@@ -257,6 +258,7 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
       type:     info.type,
       parentId: parentOf(id),
       parentKind: null,     // set below, once every node exists
+      linkId:   null,       // the fixed link it hangs by, if any
       layer:    0,
       x:        0,
       y:        0,
@@ -345,7 +347,7 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
       const nd = nodes.get(c.child)
       nd.parentId = c.parent
       nd.parentKind = c.rank === 0 ? 'fixed' : 'support'
-      if (c.rank === 0) edges.get(c.edgeId).tree = true
+      if (c.rank === 0) { edges.get(c.edgeId).tree = true; nd.linkId = c.edgeId }
     } else if (c.rank === 1) {
       supportArcs.push(c)
     }
@@ -514,7 +516,7 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
       const lineW = Math.max(...lines.map(estimateTextWidth))
       railEnd = y + h / 2
       items.push({ id: kid, x: dotX, y: railEnd, beside: true, lines, box: { x: dotX - NODE_R - 3, y, w: NODE_R + 3 + BESIDE_DX + lineW + 3, h } })
-      segs.push({ x1: railX, y1: railEnd, x2: dotX - NODE_R - 1, y2: railEnd, attached: attached(kid) })
+      segs.push({ x1: railX, y1: railEnd, x2: dotX - NODE_R - 1, y2: railEnd, attached: attached(kid), linkId: nodes.get(kid).linkId })
       w = Math.max(w, dotX + BESIDE_DX + lineW + GAP)
       y += h
     }
@@ -571,7 +573,7 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
       let bottom = 0
       row.forEach((i, n) => {
         const b = moved(blocks[i], lay[r][n] + shift, kidY)
-        segs.push({ x1: b.x, y1: barY, x2: b.x, y2: barY + DROP, attached: attached(kids[i]) })
+        segs.push({ x1: b.x, y1: barY, x2: b.x, y2: barY + DROP, attached: attached(kids[i]), linkId: nodes.get(kids[i]).linkId })
         items.push(...b.items); segs.push(...b.segs)
         bottom = Math.max(bottom, kidY + b.h)
         w = Math.max(w, lay[r][n] + shift + b.w)

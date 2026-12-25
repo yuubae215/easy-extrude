@@ -199,6 +199,70 @@ export function setEntityPose(doc, ref, pose) {
 }
 
 /**
+ * Write a link between two things the document holds (ADR-207), input-immutable. It is
+ * traced to what the source rests on (validator R3 — nothing unrequested).
+ *
+ * @param {object} doc
+ * @param {{source: string, target: string, jointType: string|null, semanticType: string, properties?: object}} link
+ * @returns {object} new doc
+ */
+export function addConstraint(doc, link) {
+  const clone = _clone(doc)
+  const layout = clone.specification.layout
+  layout.constraints = [...(layout.constraints ?? []), _clone(link)]
+  _traceLike(clone.specification, link.source, constraintRef(link))
+  return clone
+}
+
+/**
+ * Take the link at `index` of `layout.constraints` out of the document (ADR-207),
+ * input-immutable. Its trace goes with it unless another link joins the same two things
+ * (`constraintRef` names the pair).
+ * @param {object} doc
+ * @param {number} index
+ * @returns {object} new doc
+ */
+export function removeConstraint(doc, index) {
+  const clone = _clone(doc)
+  const { specification: spec } = clone
+  const [gone] = spec.layout.constraints.splice(index, 1)
+  const ref = constraintRef(gone)
+  if (!spec.layout.constraints.some(c => constraintRef(c) === ref)) spec.trace = (spec.trace ?? []).filter(t => t.to !== ref)
+  return clone
+}
+
+/**
+ * Put a frame the document holds under another of its entities (ADR-207), input-immutable.
+ * It becomes a frame of its own with a `parentRef`, wherever it was written before.
+ * @param {object} doc
+ * @param {string} ref  the frame's
+ * @param {{parentRef: string, position: {x: number, y: number, z: number}, rotation: {x: number, y: number, z: number, w: number}}} place
+ *        `position` / `rotation` are local to the parent
+ * @returns {object} new doc
+ */
+export function setFrameParent(doc, ref, { parentRef, position, rotation }) {
+  const clone = _clone(doc)
+  const { layout } = clone.specification
+  const own = layout.entities.find(e => e.ref === ref)
+  if (own) { Object.assign(own, { parentRef, position, rotation }); delete own.translation; return clone }
+  const holder = layout.entities.find(e => e.frames?.some(f => f.ref === ref))
+  if (!holder) return clone
+  const { translation: _was, ...frame } = holder.frames.find(f => f.ref === ref)
+  holder.frames = holder.frames.filter(f => f.ref !== ref)
+  layout.entities.push({ ...frame, name: frame.name ?? ref, type: 'CoordinateFrame', parentRef, position, rotation })
+  _traceLike(clone.specification, holder.ref, ref)
+  return clone
+}
+
+/** Trace `to` to what the entity holding `like` (a ref, a frame's, or an `_origin`) is traced to. */
+function _traceLike(spec, like, to) {
+  const trace = spec.trace = spec.trace ?? []
+  if (trace.some(t => t.to === to)) return
+  const entity = spec.layout.entities.find(e => e.ref === like || `${e.ref}_origin` === like || e.frames?.some(f => f.ref === like))
+  for (const from of new Set(trace.filter(t => t.to === entity?.ref).map(t => t.from))) trace.push({ from, to, kind: 'derives' })
+}
+
+/**
  * Set (or clear) WHERE a layout Solid should be grasped (ADR-119 D2 / ADR-128),
  * input-immutable like every builder here.
  *

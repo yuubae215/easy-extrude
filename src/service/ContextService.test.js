@@ -411,3 +411,23 @@ test('loadContext refuses an older document whose retired word also has a joint,
   assert.equal(scene.calls.length, 0)
   assert.equal(svc.loaded, false)
 })
+
+test('a link is found in the document past one whose thing still waits for a value (ADR-206 / ADR-207)', async () => {
+  const doc = load('cell_phase2_context.json')
+  const { layout } = doc.specification
+  const [waiting, a, b] = ['imaging_camera', 'workpiece', 'table']
+  layout.entities.push({ ...layout.entities.find(e => e.ref === a), ref: b, name: b, position: { x: 500, y: 0, z: 30 } })
+  const traced = doc.specification.trace.find(t => t.to === a)
+  for (const to of [b, ...[[waiting, a], [a, b], [waiting, b]].map(ends => `constraint:${ends.join('→')}`)]) doc.specification.trace.push({ ...traced, to })
+  const joins = (source, target, semanticType) => ({ source, target, semanticType })
+  layout.constraints = [joins(waiting, a, 'references'), joins(a, b, 'references'), joins(waiting, b, 'references'), joins(a, b, 'represents')]
+
+  const scene = fakeScene()
+  const svc = new ContextService(scene)
+  await svc.loadContext(doc, VC)
+  const ids = scene.calls[0].scene.links.map(l => l.id)
+  assert.equal(ids.length, 2)
+  assert.deepEqual(ids.map(id => svc.constraintIndexOfLink(id)), [1, 3])
+  assert.deepEqual(svc.getLinkIds(), ids)
+  assert.equal(svc.constraintIndexOfLink('sl_9_x_y'), -1)
+})

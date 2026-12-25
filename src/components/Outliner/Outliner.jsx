@@ -652,7 +652,8 @@ export function Outliner() {
   const [draggingId, setDraggingId] = useState(null)
 
   const robots = useUIStore(s => s.context.robots.list)
-  const picking = useUIStore(s => s.outlinerPicking)
+  const linkFrom = useUIStore(s => s.outlinerPicking)   // the thing a link is being made from, or null
+  const picking = linkFrom != null
   const menuRowKey = useUIStore(s => s.contextMenu?.rowKey ?? null)
   const dockWidth = useLeftDockWidth()
   const actions = useUIStore(s => s.actions)
@@ -660,11 +661,9 @@ export function Outliner() {
   const relations = useUIStore(s => (s.demo.active ? NO_RELATIONS : s.outlinerRelations))
   const rows = foldRows(withRelations(outlinerRows(items, robots), relations), useUIStore(s => s.outlinerOpenRows), picking)
 
-  // Every thing is a candidate while a link target is picked, and the guided story has not told
-  // the links yet: both need the rows, whichever form was chosen.
-  const formHeld = picking || demoActive
+  // The guided story has not told the links yet: it needs the rows, whichever form was chosen.
   const chosenForm = useUIStore(s => s.outlinerForm)
-  const form = formHeld ? SCENE_FORM.LIST : chosenForm
+  const form = demoActive ? SCENE_FORM.LIST : chosenForm
 
   const translate = (!isMobile || drawerOpen) ? 'translateX(0)' : 'translateX(-100%)'
 
@@ -730,13 +729,13 @@ export function Outliner() {
         })}
       </div>
 
-      {side === NAVIGATOR_SIDE.GEOMETRY && <FormSwitch form={form} disabled={formHeld} onForm={actions.outlinerSetForm} />}
+      {side === NAVIGATOR_SIDE.GEOMETRY && <FormSwitch form={form} disabled={demoActive} onForm={actions.outlinerSetForm} />}
 
       {/* Body — the residents of the current side */}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {side === NAVIGATOR_SIDE.GEOMETRY
           ? form === SCENE_FORM.GRAPH
-          ? <SceneGraph items={items} relations={relations} width={isMobile ? LEFT_DRAWER_WIDTH : dockWidth} onSelect={id => callbacks.outlinerOnSelect?.(id)}
+          ? <SceneGraph items={items} relations={relations} width={isMobile ? LEFT_DRAWER_WIDTH : dockWidth} callbacks={callbacks} linkFrom={linkFrom}
               selectedIds={selection.kind === SELECTION_KIND.ENTITIES ? selection.members : []} />
           : rows.map(row => (
             <OutlinerRow

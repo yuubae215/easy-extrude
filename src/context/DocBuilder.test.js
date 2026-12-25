@@ -20,7 +20,12 @@ import {
   setEntityGraspLift,
   removeEntityGraspRelation,
   setEntityHand,
+  docFromLayout,
+  addConstraint,
+  removeConstraint,
+  setFrameParent,
 } from './DocBuilder.js'
+import { validateContext } from './ContextValidator.js'
 import { CONTEXT_DSL_VERSION, SUPPORTED_VERSIONS } from './ContextDslSchema.js'
 import { resolveGraspTargets } from '../domain/graspTargets.js'
 
@@ -631,4 +636,50 @@ describe('claimUnclaimed (ADR-168 S2-2)', () => {
       }
     }
   })
+})
+
+// ── Links and frame parents written from the screen (ADR-207) ───────────────
+
+const cellDoc = () => docFromLayout({
+  version: 'layout/1.0', strategy: 'manual',
+  entities: [
+    { ref: 'bench', type: 'Solid', name: 'Bench', dimensions: { x: 1, y: 1, z: 1 }, position: { x: 0, y: 0, z: 0 },
+      frames: [{ ref: 'top', name: 'Top', translation: { x: 0, y: 0, z: 1 }, declaredBy: 'modeller' }] },
+    { ref: 'tray', type: 'Solid', name: 'Tray', dimensions: { x: 1, y: 1, z: 1 }, position: { x: 5, y: 0, z: 0 } },
+    { ref: 'inlet', type: 'AnnotatedPoint', name: 'Inlet', position: { x: 9, y: 0, z: 0 } },
+  ],
+  constraints: [{ source: 'inlet', target: 'bench', jointType: null, semanticType: 'connects', properties: {} }],
+})
+const constraintsOf = (doc) => doc.specification.layout.constraints.map(c => `${c.source}-${c.semanticType}-${c.target}`)
+const problems = (doc) => validateContext(doc).errors
+
+it('a link is written, traced and taken out again, and the document stays valid', () => {
+  const before = cellDoc(), frozen = JSON.stringify(before)
+  const linked = addConstraint(before, { source: 'tray_origin', target: 'top', jointType: 'fixed', semanticType: 'fastened', properties: {} })
+  assert.deepEqual(constraintsOf(linked), ['inlet-connects-bench', 'tray_origin-fastened-top'])
+  assert.deepEqual(problems(linked), problems(before))
+  const parted = removeConstraint(linked, 1)
+  assert.deepEqual(parted.specification, before.specification)
+  assert.deepEqual(problems(removeConstraint(parted, 0)), problems(before))
+  assert.equal(JSON.stringify(before), frozen)
+})
+
+it('of two links between the same things, the one left keeps its trace', () => {
+  const twice = addConstraint(cellDoc(), { source: 'inlet', target: 'bench', jointType: null, semanticType: 'references', properties: {} })
+  const one = removeConstraint(twice, 0)
+  assert.deepEqual(constraintsOf(one), ['inlet-references-bench'])
+  assert.deepEqual(problems(one), problems(cellDoc()))
+})
+
+it('a frame leaves the object it was written in and hangs under another, twice', () => {
+  const place = (parentRef) => ({ parentRef, position: { x: 1, y: 2, z: 3 }, rotation: { x: 0, y: 0, z: 0, w: 1 } })
+  const moved = setFrameParent(cellDoc(), 'top', place('tray'))
+  const top = (doc) => doc.specification.layout.entities.find(e => e.ref === 'top')
+  assert.deepEqual(top(moved), { ref: 'top', name: 'Top', declaredBy: 'modeller', type: 'CoordinateFrame', ...place('tray') })
+  assert.deepEqual(moved.specification.layout.entities[0].frames, [])
+  assert.deepEqual(problems(moved), problems(cellDoc()))
+  const again = setFrameParent(moved, 'top', place('bench'))
+  assert.equal(top(again).parentRef, 'bench')
+  assert.equal(again.specification.layout.entities.length, 4)
+  assert.deepEqual(problems(again), problems(cellDoc()))
 })

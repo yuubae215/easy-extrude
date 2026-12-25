@@ -116,8 +116,13 @@ gate module.
   what from top to bottom (solid = part of, dashed = fixed to / resting on), links as coloured bows over it. It is folded to the
   panel's width: siblings side by side while they fit, leaves down a rail when they do not, then branches wrap to the next
   row — so it scrolls down, not sideways. A press selects;
-  what is selected keeps its partners bright and is scrolled into view. The key below the graph stays put, and counts the
-  things that are not in it. While a link target is picked and during the guided story the rows are shown.
+  what is selected keeps its partners bright and is scrolled into view. The key below the graph stays put. The things
+  nobody linked stand under the tree by name (`Not linked to anything`). During the guided story the rows are shown.
+- **The Graph's strip** (ADR-207, `GraphStrip`), between the graph and its key, works on what is pressed. A name: its relations,
+  one line each, with `Disconnect` on a link and `set in Properties` on a support; `Connect to…`; `Change parent…` on a frame
+  that can move. A line: that link and its `Disconnect`. While a target is picked: `Press what to connect “X” to` and `Cancel`.
+  With a mouse one name can also be dragged onto another; a finger's drag scrolls. The kinds are chosen in the same picker
+  as with `L`, headed `X → Y`; what would make a loop is left out, with the reason.
 - **A row names its thing's partners under its name** (ADR-205, `RowRelations`): `resting on Workbench`, and at a link's
   two ends `connects → Workbench` / `connects ← Power inlet (100V)`. An `Origin`'s links are on its object's row. What the
   nesting says is not repeated; two lines at most, then `+N more` (all are in the tooltip and the menu's head). Not during

@@ -196,7 +196,7 @@ export const useUIStore = create((set, get) => ({
   // A display copy of the scene's links and the declared supports; sole writer AppController.
   outlinerRelations: NO_RELATIONS,
   // A link target is being picked: every row is a candidate, so none is folded.
-  outlinerPicking: false,
+  outlinerPicking: null,
   // ADR-111 — which SIDE of the navigator is showing. The geometry side lists
   // entities with a body; the semantic side lists the context document's shared
   // variables, which are selectable (ADR-107) but have no body and therefore no
@@ -626,6 +626,12 @@ export const useUIStore = create((set, get) => ({
       outlinerOpenRows: id === state.outlinerActiveId ? state.outlinerOpenRows
         : revealRow(outlinerRows(state.outlinerItems, state.context.robots.list), state.outlinerOpenRows, id),
     })),
+    // A row that went away took its open/closed with it; the rows that are back get it again.
+    outlinerRestoreOpenRows: (kept) => set(state => {
+      const here = new Set(state.outlinerItems.map(i => i.id))
+      const back = Object.entries(kept).filter(([key]) => here.has(key.replace(/^robot:/, '')))
+      return { outlinerOpenRows: { ...Object.fromEntries(back), ...state.outlinerOpenRows } }
+    }),
     outlinerToggleRow:  (key, open) => set(state => ({ outlinerOpenRows: { ...state.outlinerOpenRows, [key]: open } })),
     outlinerSetWidth: (px) => {
       const outlinerWidth = clampDockWidth(px)
@@ -633,7 +639,7 @@ export const useUIStore = create((set, get) => ({
       set({ outlinerWidth })
     },
     outlinerSetRelations: (outlinerRelations) => set({ outlinerRelations }),
-    outlinerSetPicking: (picking)   => set({ outlinerPicking: picking }),
+    outlinerSetPicking: (sourceId)  => set({ outlinerPicking: sourceId }),
     outlinerClearActive:  ()           => set({ outlinerActiveId: null }),
     outlinerUpdateItem:   (id, patch)  => set(state => {
       const outlinerItems = state.outlinerItems.map(i => i.id === id ? { ...i, ...patch } : i)

@@ -208,11 +208,29 @@ export class ContextService extends EventEmitter {
     // drops it, and re-selects after `contextChanged` (原則 #32).
     this.emit('projectionReplacing')
     const preserve = preserveUndeclared ? this._undeclaredIds() : null
+    // A link is on the same terms as a thing (ADR-207): one the document did not project
+    // stays, though the clear takes it with the end the document re-creates.
+    const links = preserveUndeclared ? (this._scene.getLinks?.() ?? []).filter(l => !this._linkIds.includes(l.id)) : []
     const result = await this._scene.importFromJson(scene, viewContext, { clear: true, preserve })
+    if (links.length > 0) this._scene.restoreLinks(links)
     const live = new Set(this._sceneObjectIds())
     for (const id of preserve ?? []) live.delete(id)
     this._projectedIds = live
     return result
+  }
+
+  /**
+   * Where the document holds the link `linkId` (`layout.constraints` index), or -1. A link's id
+   * counts the constraints that are drawn, and one that names a thing waiting for a value is not
+   * (ADR-206), so the place is found by the pair it joins: a pair is left out whole or not at all.
+   */
+  constraintIndexOfLink(linkId) {
+    const drawn = this._compiled?.layoutDsl.constraints ?? []
+    const at = drawn.findIndex((c, i) => linkIdForConstraint(i, c) === linkId)
+    if (at < 0) return -1
+    const samePair = c => c.source === drawn[at].source && c.target === drawn[at].target
+    let left = drawn.slice(0, at).filter(samePair).length
+    return this._doc.specification.layout.constraints.findIndex(c => samePair(c) && left-- === 0)
   }
 
   // ── Freshness-owning accessors (PHILOSOPHY #23) ────────────────────────────
@@ -1011,7 +1029,7 @@ export class ContextService extends EventEmitter {
     ;(layoutDsl.constraints ?? []).forEach((c, i) => {
       this._constraintToLinkId.set(`constraint:${c.source}→${c.target}`, linkIdForConstraint(i, c))
     })
-    this._linkIds = [...this._constraintToLinkId.values()]
+    this._linkIds = (layoutDsl.constraints ?? []).map((c, i) => linkIdForConstraint(i, c))
 
     this._traceByFrom = new Map()
     for (const link of compiled.trace ?? []) {

@@ -183,10 +183,10 @@ export class UIViewBridge {
     useUIStore.getState().actions.hideAddMenu()
   }
 
-  showLinkTypePicker(x, y, onSelect, { linkOptions } = {}) {
+  showLinkTypePicker(x, y, onSelect, { linkOptions, title, note } = {}) {
     useUIStore.getState().actions.showLinkTypePicker({
       x, y,
-      options: linkOptions ?? [],
+      options: linkOptions ?? [], title: title ?? null, note: note ?? null,
       onSelect,
     })
   }
