@@ -23,6 +23,7 @@
  */
 
 import { localizeOperator } from './SynonymQuotient.js'
+import { RESOLUTION } from './PersonaProjection.js'
 
 /**
  * Render the recovered provenance of one derived entity as a short NL paragraph.
@@ -124,16 +125,23 @@ function criterionPhrase(criterion, unit, lang) {
     : `${criterion.value}${u} ${op}`
 }
 
-/** Gap clause: live conflicts in red prose, resolved ones acknowledged. */
+/** Gap clause: live conflicts, ones whose decision waits for approval, and settled ones. */
 function gapClause(gaps, lang) {
   if (!gaps.length) return ''
-  const live = gaps.filter(g => !g.resolved).map(g => g.variable)
+  const waits = g => !g.resolved && g.resolution === RESOLUTION.PROPOSED
+  const live = gaps.filter(g => !g.resolved && !waits(g)).map(g => g.variable)
+  const wait = gaps.filter(waits).map(g => g.variable)
   const done = gaps.filter(g => g.resolved).map(g => g.variable)
   const parts = []
   if (live.length) {
     parts.push(lang === 'en'
       ? `There is still an unresolved gap on ${joinList(live, 'en')}.`
       : `現状 ${joinList(live, 'ja')} に未解消の差分（衝突）があります。`)
+  }
+  if (wait.length) {
+    parts.push(lang === 'en'
+      ? `A decision on ${joinList(wait, 'en')} is proposed and waits for approval.`
+      : `${joinList(wait, 'ja')} には決定案があり、承認を待っています。`)
   }
   if (done.length) {
     parts.push(lang === 'en'

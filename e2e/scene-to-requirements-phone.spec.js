@@ -45,3 +45,19 @@ test('starting requirements from the scene keeps the box', async ({ page }) => {
   await expect.poll(() => store(page, 'return s.context.checksSummary.kind')).toBe('none-declared')
   expect(await boxes()).toEqual(before)
 })
+
+test('a thing pressed on a resolution step is seen above the panel, not under it', async ({ page }) => {
+  await openCell(page)
+  await store(page, "s.callbacks.onSelectTemplate('cell_region')")
+  await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
+  await store(page, "s.callbacks.onOpenRequirementsTab('cluster')")
+  const name = page.locator('[data-placed="2"]').getByRole('button', { name: 'Robot pedestal' })
+  await name.scrollIntoViewIfNeeded()
+  await name.tap()
+  await expect(name).toBeInViewport()
+
+  // The selected thing's own label rides on its top; it stands clear of the panel.
+  const label = page.locator('.ee-entity-label', { hasText: 'Robot pedestal' })
+  const panelTop = async () => (await page.locator('[data-floor-tabs]').boundingBox()).y
+  await expect.poll(async () => (await label.boundingBox()).y + 60 < await panelTop()).toBe(true)
+})

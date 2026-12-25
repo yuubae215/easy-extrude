@@ -86,4 +86,14 @@ test('a resolution step says what its value places in 3D, and what the checks an
 
   await joint.getByRole('button', { name: 'Robot pedestal' }).click()
   await expect.poll(() => store(page, 'return s.outlinerItems.find(i => i.id === s.outlinerActiveId)?.name')).toBe('Robot pedestal')
+  // The step stays: a second name, and the approval, are still where they were.
+  await expect(joint).toBeVisible()
+  await joint.getByRole('button', { name: 'robot_base' }).click()
+  await expect.poll(() => store(page, 'return s.outlinerItems.find(i => i.id === s.outlinerActiveId)?.name')).not.toBe('Robot pedestal')
+  await expect(joint).toBeVisible()
+
+  // Why has the answer for it, and does not call a proposal settled.
+  await page.getByRole('button', { name: /^Why/ }).click()
+  await expect(page.getByText(/is proposed and waits for approval/)).toBeVisible()
+  await expect(page.locator('[data-why-gap="proposed"]').first()).toBeVisible()
 })

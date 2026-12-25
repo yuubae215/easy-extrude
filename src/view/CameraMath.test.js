@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { focusPose, clipPlanesFor, lerpVec, frustumForDistance, distanceForFrustum } from './CameraMath.js'
+import { panIntoRect, focusPose, clipPlanesFor, lerpVec, frustumForDistance, distanceForFrustum } from './CameraMath.js'
 
 const C0 = { x: 0, y: 0, z: 0 }
 
@@ -98,4 +98,39 @@ test('lerpVec is exact at e=0 and e=1 (flight lands on the end pose)', () => {
   assert.deepEqual(lerpVec(a, b, 0), a)
   assert.deepEqual(lerpVec(a, b, 1), b)
   assert.deepEqual(lerpVec(a, b, 0.5), { x: -1.5, y: 3.5, z: 6 })
+})
+
+// ── panIntoRect: a thing under a panel comes into what is left of the view ───
+
+const POSE = { position: { x: 0, y: -10, z: 0 }, target: C0, up: { x: 0, y: 0, z: 1 } }
+const VIEW = { width: 400, height: 800, fovDeg: 60, ortho: false }
+const TOP_HALF = { left: 0, top: 40, right: 400, bottom: 380 }
+
+/** Where a point stands on screen, by the same pinhole the renderer uses (looking along +Y). */
+const screenOf = (p, cam) => {
+  const perPx = frustumForDistance(p.y - cam.y, VIEW.fovDeg) / VIEW.height
+  return { x: 200 + (p.x - cam.x) / perPx, y: 400 - (p.z - cam.z) / perPx }
+}
+
+test('panIntoRect: a point under the panel goes to the middle of the free part, and only up/down', () => {
+  const p = { x: 1, y: 2, z: -3 }
+  const before = screenOf(p, POSE.position)
+  assert.ok(before.y > TOP_HALF.bottom)
+  const moved = panIntoRect(p, POSE, VIEW, TOP_HALF)
+  const after = screenOf(p, moved.position)
+  assert.ok(Math.abs(after.y - 210) < 1e-6)
+  assert.ok(Math.abs(after.x - before.x) < 1e-6)
+  // Same direction, same distance: the target moved with the camera.
+  assert.ok(Math.abs(moved.target.y - moved.position.y - 10) < 1e-9)
+  assert.ok(Math.abs(moved.target.z - moved.position.z) < 1e-9)
+})
+
+test('panIntoRect: a point already in sight, or behind the camera, moves nothing', () => {
+  assert.equal(panIntoRect({ x: 0, y: 0, z: 1 }, POSE, VIEW, TOP_HALF), null)
+  assert.equal(panIntoRect({ x: 0, y: -20, z: 0 }, POSE, VIEW, TOP_HALF), null)
+})
+
+test('panIntoRect: orthographic size does not depend on how far the point is', () => {
+  const at = (y) => panIntoRect({ x: 0, y, z: -3 }, POSE, { ...VIEW, ortho: true }, TOP_HALF).position.z
+  assert.ok(Math.abs(at(0) - at(5)) < 1e-9)
 })

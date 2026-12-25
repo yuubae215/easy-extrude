@@ -68,6 +68,16 @@ describe('narrateProvenance — per-entity Why in NL', () => {
     assert.ok(text.includes('未解消') && text.includes('v_camera_standoff'))
   })
 
+  it('a decision that is only proposed waits for approval — it is not called settled (#499)', () => {
+    const prov = { found: true, node: { label: 'z' }, entityRef: 'z',
+      kpis: [], why: [], how: [], intents: [],
+      gaps: [{ variable: 'v_x', gap: [1, 2], resolution: 'proposed', resolved: false }] }
+    const en = narrateProvenance(prov, { lang: 'en' })
+    assert.match(en, /A decision on v_x is proposed and waits for approval\./)
+    assert.doesNotMatch(en, /settled|unresolved/)
+    assert.match(narrateProvenance(prov, { lang: 'ja' }), /承認を待っています/)
+  })
+
   it('acknowledges a resolved gap distinctly', () => {
     const prov = { found: true, node: { label: 'z' }, entityRef: 'z',
       kpis: [], why: [], how: [], intents: [],

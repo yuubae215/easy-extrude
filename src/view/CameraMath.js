@@ -165,6 +165,51 @@ export function distanceForFrustum(frustum, fovDeg) {
 }
 
 /**
+ * The camera pose moved sideways and up/down (same direction, same distance) so that
+ * `point` stands inside `rect` on screen — for a thing selected from a panel that may
+ * itself cover it (#499). An axis already inside is left alone; one outside goes to the
+ * middle of the rect.
+ *
+ * @param {{x:number,y:number,z:number}} point  world
+ * @param {{position:{x:number,y:number,z:number}, target:{x:number,y:number,z:number}, up:{x:number,y:number,z:number}}} pose
+ * @param {{width:number, height:number, fovDeg:number, ortho:boolean}} view  the canvas (px) and its projection
+ * @param {{left:number, top:number, right:number, bottom:number}} rect  px from the canvas's top left
+ * @returns {{position:{x:number,y:number,z:number}, target:{x:number,y:number,z:number}}|null}
+ *   null: already inside, or behind the camera — where no sideways move helps
+ */
+export function panIntoRect(point, { position, target, up }, view, rect) {
+  const forward = unit(sub(target, position))
+  const right   = unit(cross(forward, up))
+  const above   = cross(right, forward)
+  const to      = sub(point, position)
+  const depth   = dot(to, forward)
+  if (!(depth > 0)) return null
+
+  const scaleAt    = view.ortho ? Math.hypot(...Object.values(sub(target, position))) : depth
+  const worldPerPx = frustumForDistance(scaleAt, view.fovDeg) / view.height
+  const x = view.width  / 2 + dot(to, right) / worldPerPx
+  const y = view.height / 2 - dot(to, above) / worldPerPx
+  const goalX = x >= rect.left && x <= rect.right  ? x : (rect.left + rect.right) / 2
+  const goalY = y >= rect.top  && y <= rect.bottom ? y : (rect.top + rect.bottom) / 2
+  if (goalX === x && goalY === y) return null
+
+  // The camera goes the opposite way to the point on screen.
+  const r = (x - goalX) * worldPerPx
+  const a = (goalY - y) * worldPerPx
+  const moved = p => ({
+    x: p.x + right.x * r + above.x * a,
+    y: p.y + right.y * r + above.y * a,
+    z: p.z + right.z * r + above.z * a,
+  })
+  return { position: moved(position), target: moved(target) }
+}
+
+const sub   = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })
+const dot   = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z
+const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x })
+const unit  = (a) => { const l = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l } }
+
+/**
  * Linear interpolation between two 3-vectors at eased fraction `e`.
  * @param {{x:number,y:number,z:number}} a
  * @param {{x:number,y:number,z:number}} b
