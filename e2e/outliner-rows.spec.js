@@ -70,6 +70,16 @@ test('the offer goes away once the deletion is no longer the last step', async (
   await expect(boxes).toHaveCount(2)
 })
 
+test('a toast that arrives while another fades does not keep the faded one', async ({ page }) => {
+  await boot(page)
+  await store(page, "globalThis.__first = s.actions.pushToast('First')")
+  await expect(page.getByText('First', { exact: true })).toHaveCount(1)
+  // Two renders, the second inside the fade of the first toast.
+  await store(page, "s.actions.dismissToast(globalThis.__first); setTimeout(() => s.actions.pushToast('Second'), 40)")
+  await expect(page.getByText('Second', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('First', { exact: true })).toHaveCount(0, { timeout: 2000 })
+})
+
 test('two deletions leave one offer, for the second', async ({ page }) => {
   await boot(page)
   await addBox(page)

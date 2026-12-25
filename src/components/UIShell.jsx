@@ -129,11 +129,12 @@ function ToastStack({ toasts }) {
     if (reduced || gone.length === 0) return
     setExiting(prev => [...prev, ...gone.filter(g => !prev.some(p => p.id === g.id))])
     const goneIds = new Set(gone.map(g => g.id))
-    const timer = setTimeout(
+    // Not cleared on the next change: another toast arriving during the fade would
+    // cancel it, and the faded toast would keep its place for good.
+    setTimeout(
       () => setExiting(prev => prev.filter(p => !goneIds.has(p.id))),
       DURATION.toastOut,
     )
-    return () => clearTimeout(timer)
   }, [toasts, reduced])
 
   const items = [...toasts, ...exiting.filter(e => !toasts.some(t => t.id === e.id))]
