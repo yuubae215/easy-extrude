@@ -2,6 +2,7 @@
 
 **Status**: Accepted
 **Date**: 2026-05-20
+**Amended by**: §1・§3 の 4 枠の列と軸の帯は実装せず、ADR-204 が 6 枠の列に改めた
 **Related**: ADR-024 (Mobile Toolbar Architecture), ADR-023 (Mobile Input Model),
              ADR-039 (Operation State Machine), ADR-037 (Body Frame Architecture)
 

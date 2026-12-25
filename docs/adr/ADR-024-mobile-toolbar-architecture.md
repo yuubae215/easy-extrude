@@ -2,6 +2,7 @@
 
 **Status**: Accepted
 **Date**: 2026-03-29
+**Amended by**: §1 の枠数と §3 の並びは ADR-204 が改めた (どの状態でも 6 枠)
 **Related**: ADR-008 (Mode Transition), ADR-023 (Mobile Input Model)
 
 ---

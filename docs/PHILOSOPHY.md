@@ -388,9 +388,9 @@ through its collision volumes — neither visible nor invisible.
 
 Mobile toolbar button positions must never shift between states.
 
-- Each mode has a fixed slot count (Object = 5, Edit 3D = 4).
+- Every state has the same six equal slots, and a place keeps its role (`toolbarRow` — ADR-204). A count fixed per mode still moved Confirm between modes.
 - Temporarily unavailable actions use `disabled: true` — never removal.
-- Absent slots are padded with `{ spacer: true }` invisible placeholders.
+- A slot with nothing to offer stays as an empty place.
 - A shifting button triggers an accidental tap on the wrong action — data loss risk.
 
 *Underlies CODE_CONTRACTS rules: Mobile Toolbar Stability*

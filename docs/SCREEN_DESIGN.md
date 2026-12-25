@@ -299,17 +299,13 @@ because the narrow header has no room for it:
 |---|---|
 | Nothing selected | `Tap` Select · `Drag` Orbit · `2 fingers` Zoom / pan |
 | Something selected | (narrow: its name) · `Hold it` Menu · `Drag` Orbit |
-| Edit Mode | (narrow: `Edit · Face · Drag a face to pull it out`) · `Object` Done editing |
+| Edit Mode | (narrow: `Edit · Face · Drag a face to pull it out`) · `Back` Done editing |
 | An operation runs | its status only — e.g. `Rotate · 0.0° · Drag, then Confirm` |
 
 The first-run gesture overlay (touch, once) waits until the Home screen is closed.
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | + Add | enabled |
-| 2 | Edit | disabled |
-| 3 | Delete | disabled |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+Add enabled · the other five locked with "Select an object first"
 
 ---
 
@@ -341,12 +337,8 @@ The first-run gesture overlay (touch, once) waits until the Home screen is close
 R = Rotate   G = Grab   Tab = Edit   Shift+D = Duplicate   X = Delete   M = Measure
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | + Add | enabled |
-| 2 | Edit | enabled |
-| 3 | Delete | enabled |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+Add · Grab · Rotate · Delete · Stack · Edit
 
 ---
 
@@ -364,14 +356,8 @@ R = Rotate   G = Grab   Tab = Edit   Shift+D = Duplicate   X = Delete   M = Meas
 R = Rotate   G = Grab   Delete   Shift+A = Add Frame
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | Rotate | enabled |
-| 2 | Grab | enabled |
-| 3 | Delete | enabled |
-| 4 | Add Frame | enabled |
-| 5 | (spacer) | — |
+#### [F] Mobile Toolbar (six slots — ADR-204)
++ Frame · Grab · Rotate · Delete · Stack (locked) · Edit (locked). On the Origin, Grab / Rotate / Delete are locked too
 
 ---
 
@@ -392,11 +378,8 @@ R = Rotate   G = Grab   Delete   Shift+A = Add Frame
 Drag to draw a rectangle. Enter to extrude.
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | ← Object | enabled |
-| 2 | Extrude | disabled (enabled when area > 0.01) |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+Back · — · — · — · — · Extrude (locked until the rectangle has an area)
 
 ---
 
@@ -418,11 +401,8 @@ Drag to draw a rectangle. Enter to extrude.
 Height: 1.00 m   Enter to confirm / Escape to cancel
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | ✓ Confirm | enabled |
-| 2 | ✕ Cancel | enabled |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+Cancel · — · — · — · — · Confirm
 
 ---
 
@@ -449,14 +429,8 @@ Height: 1.00 m   Enter to confirm / Escape to cancel
 1 = Vertex   2 = Edge   3 = Face   E = Extrude   Ctrl = Snap
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | ← Object | enabled |
-| 2 | Vertex | enabled / active emphasis |
-| 3 | Edge | enabled / active emphasis |
-| 4 | Face | enabled / active emphasis |
-| 5 | Extrude | disabled (enabled when face selected) |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+Back · Vertex · Edge · Face · — · — (the current kind is lit)
 
 ---
 
@@ -472,11 +446,8 @@ Tab = Object Mode   Drag endpoint = Reposition   Esc = Object Mode
 ```
 Hover text: `Endpoint 1 — Drag to reposition`
 
-#### [F] Mobile Toolbar
-| Slot | Button |
-|------|--------|
-| 1 | ← Object |
-| 2–4 | (spacer) |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+Back alone, in slot 1
 
 ---
 
@@ -504,13 +475,8 @@ X/Y/Z = Axis lock   V = Pivot select   Ctrl = Snap   Alt (hold) = No face snap  
 Stack-off shows `Free (S: stack)`; dragging below grade fires a one-shot warning
 toast (never a clamp — footings/piles stay possible, ADR-071).
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | ✕ Cancel | enabled |
-| 2–4 | X / Y / Z | axis lock (active when locked) |
-| 5 | Snap / No snap | face snap for this gesture (ADR-185 D1 — touch has no Alt); spacer when the grabbed thing is not a Solid |
-| 6 | ✓ Confirm | enabled |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+Cancel · Along X · Along Y · Along Z · Snap / No snap (a Solid only — ADR-185 D1) · Confirm
 
 ---
 
@@ -532,11 +498,8 @@ toast (never a clamp — footings/piles stay possible, ADR-071).
 Distance: 0.50 m   Ctrl = Snap   Enter = Confirm / Escape = Cancel
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | ✓ Confirm | enabled |
-| 2 | ✕ Cancel | enabled |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+the Edit row stays; lifting the finger finishes the drag
 
 ---
 
@@ -640,13 +603,8 @@ Each row: colored square + label + description.
 G = Grab   X = Delete   Lynch class: Path / Edge
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | Grab | enabled |
-| 2 | Lynch | enabled (opens Lynch class picker) |
-| 3 | Delete | enabled |
-| 4 | (spacer) | — |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+the Object row of S-02; what this kind cannot do is locked with its reason
 
 ---
 
@@ -689,13 +647,8 @@ Shows only `District`.
 G = Grab   X = Delete   Lynch class: District
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | Grab | enabled |
-| 2 | Lynch | enabled |
-| 3 | Delete | enabled |
-| 4 | (spacer) | — |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+the Object row of S-02; what this kind cannot do is locked with its reason
 
 ---
 
@@ -728,13 +681,8 @@ Shows `Node` and `Landmark`.
 G = Grab   X = Delete   Lynch class: Node / Landmark
 ```
 
-#### [F] Mobile Toolbar
-| Slot | Button | State |
-|------|--------|-------|
-| 1 | Grab | enabled |
-| 2 | Lynch | enabled |
-| 3 | Delete | enabled |
-| 4 | (spacer) | — |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+the Object row of S-02; what this kind cannot do is locked with its reason
 
 ---
 
@@ -777,11 +725,8 @@ G = Grab   X = Delete   Lynch class: Node / Landmark
 [Type]  N pts  click to add vertex   Enter / RMB = done   ESC cancel
 ```
 
-#### [F] Mobile Toolbar (1 slot used — 固定スロット, 原則 #15)
-| Slot | Button |
-|------|--------|
-| 1 | ✕ Done (ツール解除) |
-| 2–4 | (spacers) |
+#### [F] Mobile Toolbar (six slots — ADR-204)
+Done alone, in slot 6 (what was drawn stays)
 
 #### Interaction
 | Input | Action |

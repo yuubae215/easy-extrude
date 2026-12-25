@@ -255,6 +255,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-193-a-variable-reads-the-same-in-every-panel-and-leads-to-its-row.gsn"
 
+                                    solution Adr204Tree
+                                    uuid c6e23ae0-d088-45e3-b81e-edf85b95ecd2
+                                    summary "ADR-204 の論証木 (top goal ThePhoneRowDoesNotMoveAndItsPicturesSayOneThing) を吊る。スマホの下の列が、どの状態でも 6 枠で同じ場所に同じ役のボタンを持つ。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-204-the-phone-row-has-six-places.gsn"
+
                                     solution Adr194Tree
                                     uuid 74ede74e-2068-4b70-b8f6-bed5da760d42
                                     summary "ADR-194 の論証木 (top goal ThePhonePanelHasRoomAndNotClearLandsOnWhatFailed) を吊る。スマホの要件パネルに読む余地があり、3D が空でも理由が分かり、Not clear が通らなかった check へ着く。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

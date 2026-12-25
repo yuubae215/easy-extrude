@@ -124,24 +124,11 @@ block-beta
 
 ## Mobile Toolbar Slot Design
 
-The toolbar maintains a **fixed slot count** per state.
-Empty slots are filled with `{spacer: true}` to prevent layout shifts.
+Six equal slots in every state; a place keeps its role (ADR-204). What each state puts in them:
+`docs/code_contracts/ui_layout.md` § Mobile Toolbar Stability (the one table).
 
 **While the requirements panel shows its contents on a narrow layout, the row is not drawn** and the panel
 takes its 60px (`TOOLBAR.YIELDED` — ADR-194 D1); folded to its title row, the row is back (ADR-200 D2). An exit row (Confirm / Cancel) never yields.
-
-| App State | Slot 1 | Slot 2 | Slot 3 | Slot 4 | Slot 5 | Slot 6 |
-|-----------|--------|--------|--------|--------|--------|--------|
-| grab.active | ✕ Cancel | X | Y | Z | Snap / No snap (spacer when not a Solid — ADR-185 D1) | ✓ Confirm |
-| faceExtrude.active | ✓ Confirm | ✕ Cancel | — | — | — |
-| **Object Mode** (no selection) | + Add | Edit (disabled) | Delete (disabled) | — | — |
-| **Object Mode** (selection) | + Add | Edit | Delete | — | — |
-| **Object Mode** (Frame selected) | Delete | Move | Rotate | — | — |
-| Edit · 2D-Sketch | ← Object | — | — | Extrude (disabled) | — |
-| Edit · 2D-Extrude | ✕ Cancel | — | — | ✓ Confirm | — |
-| Edit · 3D | ← Object | Vertex | Edge | Face | Extrude (disabled*) |
-
-`*` Extrude is enabled when a face is included in editSelection.
 
 ---
 
