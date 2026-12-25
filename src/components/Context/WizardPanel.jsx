@@ -24,6 +24,7 @@ import {
 } from './CriteriaHearingSteps.jsx'
 import { HEARING_STEP } from '../../context/CriteriaHearing.js'
 import { COLOR } from '../../theme/tokens.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /**
  * WizardPanel — the guided-intake wizard tab (ADR-063 Phase 3, "選択優先
@@ -96,11 +97,11 @@ function StartScreen({ onStart, onStartHearing }) {
         One question at a time: <b>who</b> is involved, <b>what</b> is being decided,
         and <b>what must hold</b>. What you add is kept if you leave part way.
       </div>
-      <button onClick={onStart} style={btnStyle(true)}>▶ Start guided intake</button>
+      <button onClick={onStart} style={btnStyle(true)}><Mark name="play" /> Start guided intake</button>
       <div style={{ fontSize: '10px', color: COLOR.textSecondary, lineHeight: 1.6, margin: '14px 0 6px' }}>
         Ask each end user what they expect of speed, quality, cost and safety, then agree on it.
       </div>
-      <button onClick={onStartHearing} style={btnStyle(false)}>▶ Collect the criteria</button>
+      <button onClick={onStartHearing} style={btnStyle(false)}><Mark name="play" /> Collect the criteria</button>
     </div>
   )
 }
@@ -225,7 +226,7 @@ function StepScreen({ def, wizard, docLike, actors, variables, requirements, see
           the reason line and the disabled button are two projections of it. */}
       {gaps.length > 0 && (
         <div style={{ fontSize: '9px', color: '#c99a3a', margin: '8px 0 4px', lineHeight: 1.4 }}>
-          ⚠ {gaps.join(' · ')}
+          <Mark name="warning" /> {gaps.join(' · ')}
         </div>
       )}
       <div data-wizard-nav style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>

@@ -33,6 +33,7 @@ import {
 } from '../../context/IntakeVocabulary.js'
 import { FeedbackDefs, flashAnim, useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { negotiabilityWord } from '../../view/RangeWords.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /**
  * IntakePanel — direct entry addition UI for blank-doc authoring (ADR-051 Phase 1).
@@ -186,7 +187,7 @@ export function GapNote({ gaps }) {
   if (gaps.length === 0) return null
   return (
     <div style={{ fontSize: '9px', color: '#c99a3a', margin: '3px 0 4px', lineHeight: 1.4 }}>
-      ⚠ {gaps.join(' · ')}
+      <Mark name="warning" /> {gaps.join(' · ')}
     </div>
   )
 }
@@ -204,7 +205,7 @@ function SeedChips({ kind, entries, describe, onPick, hint }) {
   const cardLines = hovered ? seedCardLines(kind, hovered) : []
   return (
     <div style={{ marginBottom: '7px', position: 'relative' }}>
-      <div style={{ fontSize: '9px', color: '#777', marginBottom: '3px' }}>{hint}</div>
+      <div style={{ fontSize: '9px', color: '#777', marginBottom: '3px' }}><Mark name="pencil" /> {hint}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
         {entries.map(e => (
           <button
@@ -456,13 +457,13 @@ export function EntryCard({ children, onEdit, flash, badge, editable = true, rem
       <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</div>
       {badge}
       {editable && (
-        <span style={{ color: hover ? '#5a9bf5' : '#4a4a4a', fontSize: '11px', flexShrink: 0 }}>✎</span>
+        <span style={{ color: hover ? '#5a9bf5' : '#4a4a4a', fontSize: '11px', flexShrink: 0 }}><Mark name="pencil" /></span>
       )}
       {remove && (
         <button type="button" aria-label={`Remove ${remove.name}`} title="Remove — Undo brings it back"
           onClick={e => { e.stopPropagation(); remove.run() }}
           style={{ ...btnStyle(false), flexShrink: 0, padding: '2px 8px', background: 'transparent', color: COLOR.textSecondary }}>
-          🗑
+          <Mark name="trash" />
         </button>
       )}
     </div>
@@ -479,7 +480,7 @@ function LockedRef({ value }) {
         display: 'flex', alignItems: 'center', gap: '5px',
       }}>
         <span style={{ color: '#5a9bf5' }}>{value}</span>
-        <span style={{ marginLeft: 'auto', color: '#555' }}>🔒</span>
+        <span style={{ marginLeft: 'auto', color: '#555' }}><Mark name="lock" /></span>
       </div>
     </Field>
   )
@@ -497,7 +498,7 @@ function SeedAnchorHint({ entry, describe }) {
       background: 'rgba(213,162,58,0.07)', border: '1px dashed #d5a23a44',
       borderRadius: '4px', padding: '3px 6px',
     }}>
-      ✎ Example had: {text}
+      <Mark name="pencil" /> Example had: {text}
     </div>
   )
 }
@@ -510,7 +511,7 @@ function EditorFooter({ onSave, canSave, onCancel, onRemove, saveLabel = 'Save' 
       <button onClick={onCancel} style={btnStyle(false)}>Cancel</button>
       <button onClick={onRemove} title="Remove this entry"
         style={{ ...btnStyle(false), marginLeft: 'auto', color: '#e08585', background: 'transparent', border: '1px solid #5a3333' }}>
-        🗑 Remove
+        <Mark name="trash" /> Remove
       </button>
     </div>
   )
@@ -618,7 +619,7 @@ export function ActorForm({ mode = 'create', initial = null, actors, seedActors 
           entries={seedActors}
           describe={describeSeedActor}
           onPick={fillFromSeed}
-          hint="✎ From example — click to copy an actor, then tweak it:"
+          hint="From example — click to copy an actor, then tweak it:"
         />
       )}
       {isEdit && <SeedAnchorHint entry={seedEntry} describe={describeSeedActor} />}
@@ -708,7 +709,7 @@ export function VariableForm({ mode = 'create', initial = null, variables, seedV
           entries={seedVariables}
           describe={describeSeedVariable}
           onPick={fillFromSeed}
-          hint="✎ From example — click to copy a variable, then tweak it:"
+          hint="From example — click to copy a variable, then tweak it:"
         />
       )}
       {isEdit && <SeedAnchorHint entry={seedEntry} describe={describeSeedVariable} />}
@@ -884,7 +885,7 @@ export function RequirementForm({ mode = 'create', initial = null, actors, varia
           entries={seedReqs}
           describe={describeSeedRequirement}
           onPick={fillFromSeed}
-          hint="✎ From example — click to copy a filled requirement, then tweak it:"
+          hint="From example — click to copy a filled requirement, then tweak it:"
         />
       )}
       {isEdit && <SeedAnchorHint entry={seedEntry} describe={describeSeedRequirement} />}
@@ -1018,7 +1019,7 @@ function NlIntakeForm({ onAddFacts }) {
           ))}
           {unparsed.map((u, i) => (
             <div key={`u${i}`} style={{ fontSize: '10px', color: '#777', padding: '2px 5px' }}>
-              ⚠ Not parsed: {u}
+              <Mark name="warning" /> Not parsed: {u}
             </div>
           ))}
         </div>
@@ -1109,7 +1110,7 @@ export function IntakePanel() {
           background: 'rgba(213,162,58,0.08)', border: '1px dashed #d5a23a44',
           borderRadius: '4px', padding: '5px 7px',
         }}>
-          ✎ Forked from <b>{seedName}</b> — its filled values are kept as anchors below. Tweak them into your own.
+          <Mark name="pencil" /> Forked from <b>{seedName}</b> — its filled values are kept as anchors below. Tweak them into your own.
         </div>
       )}
       <WhyTrail actorCount={actors.length} varCount={variables.length} reqCount={requirements.length} />

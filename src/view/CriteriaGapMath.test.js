@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gapOf, GAP, GAP_FACE } from './CriteriaGapMath.js'
+import { gapOf, GAP, GAP_MARK } from './CriteriaGapMath.js'
 
 test('the face follows the direction of the expectation', () => {
   assert.equal(gapOf({ op: '<=', value: 10 }, { value: 4 }), GAP.MEETS)
@@ -22,6 +22,6 @@ test('a range that straddles the expectation is "?", not a guess', () => {
 })
 
 test('every gap has a face, and an undeclared comparison throws (#31)', () => {
-  for (const g of Object.values(GAP)) assert.ok(GAP_FACE[g])
+  for (const g of Object.values(GAP)) assert.ok(GAP_MARK[g])
   assert.throws(() => gapOf({ op: '~', value: 1 }, { value: 1 }), /no gap declared/)
 })

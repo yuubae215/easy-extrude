@@ -3,6 +3,7 @@ import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS } from '../../context/CriteriaCa
 import { LINE_STATUS, LINE_CHANGE } from '../../context/CriteriaLine.js'
 import { stanceOfStatus, STANCE_WORDS } from '../../view/LineStance.js'
 import { COLOR } from '../../theme/tokens.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 const TONE = {
   settled: COLOR.factTone,
@@ -105,7 +106,7 @@ export function CriteriaLineSection({ line, actors, keyring, onPropose }) {
               {' · '}{h.state}
               {h.state === 'approved' && (h.required.length === 0 ? ' · no other end user — recorded only' : ` by ${h.approvals.join(', ')}`)}
               {h.state === 'rejected' && ` by ${h.rejectedBy.join(', ')}`}
-              {h.safetyCut && <span data-testid={`safety-cut-${h.ref}`} style={{ color: TONE.danger, marginLeft: '4px' }}>⚠ safety cut</span>}
+              {h.safetyCut && <span data-testid={`safety-cut-${h.ref}`} style={{ color: TONE.danger, marginLeft: '4px' }}><Mark name="warning" /> safety cut</span>}
             </div>
           ))}
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { COLOR } from '../../theme/tokens.js'
 import { intakeExamples } from '../../context/IntakeExamples.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /** What the form was opened with: an example's entry, or nothing. */
 const OWN = Object.freeze({ id: 'own', label: null, entry: null })
@@ -49,7 +50,7 @@ export function GuidedEntry({ kind, lists, startOpen, onAdd, renderForm }) {
             <span style={{ display: 'block', marginTop: '2px', fontSize: '11px', lineHeight: 1.4, color: COLOR.textSecondary }}>{x.detail}</span>
           </button>
         ))}
-        <TextButton onClick={() => setOpen(OWN)}>✎ Write my own</TextButton>
+        <TextButton onClick={() => setOpen(OWN)}><Mark name="pencil" /> Write my own</TextButton>
       </div>
     )
   }

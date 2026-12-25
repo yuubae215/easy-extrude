@@ -1939,7 +1939,7 @@ export class SceneService extends EventEmitter {
 
         link.violated     = minDist < limit
         link.errorMessage = link.violated
-          ? `⚠️ Clearance too small: ${minDist.toFixed(0)}mm (required: ${limit}mm)`
+          ? `Clearance too small: ${minDist.toFixed(0)}mm (required: ${limit}mm)`
           : ''
         link.properties.currentClearance = minDist
         // Severity: 0 at 2× clearance, 0.5 at 1.5×, 1.0 at threshold and beyond (one-frame lag is intentional).
@@ -1966,8 +1966,8 @@ export class SceneService extends EventEmitter {
         // Said in the place words (ADR-170 S3): belonging is declared and does
         // not lapse outside — only a zone is a place; a memo Region keeps the old line.
         link.errorMessage = !link.violated ? ''
-          : isZone(source) ? `⚠️ Belongs to "${source.name}", but is outside it`
-          : '⚠️ Escaped outside the Region'
+          : isZone(source) ? `Belongs to "${source.name}", but is outside it`
+          : 'Escaped outside the Region'
 
         this._linkViews.get(link.id)?.setViolated?.(link.violated)
 
@@ -2000,7 +2000,7 @@ export class SceneService extends EventEmitter {
 
         link.violated     = transitTime > deadline
         link.errorMessage = link.violated
-          ? `⚠️ Cycle time exceeded: ${transitTime.toFixed(1)}s (limit: ${deadline}s)`
+          ? `Cycle time exceeded: ${transitTime.toFixed(1)}s (limit: ${deadline}s)`
           : ''
         link.properties.currentTransitTime = transitTime
 
@@ -2035,7 +2035,7 @@ export class SceneService extends EventEmitter {
         link.properties.currentDistance = distanceMm
         link.violated     = distanceMm > tolerance
         link.errorMessage = link.violated
-          ? `⚠️ Position error: ${distanceMm.toFixed(1)}mm (tolerance: ±${tolerance}mm)`
+          ? `Position error: ${distanceMm.toFixed(1)}mm (tolerance: ±${tolerance}mm)`
           : ''
 
         this._linkViews.get(link.id)?.setViolated?.(link.violated)

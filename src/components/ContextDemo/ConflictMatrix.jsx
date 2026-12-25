@@ -158,7 +158,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
                       opacity: dim ? 0.3 : 1, fontWeight: cell.state === 'conflict' ? 'bold' : 'normal',
                     }}
                   >
-                    {c.mark}{cell.coupled && cell.state !== 'none' ? '↔' : ''}
+                    {c.mark}{cell.coupled && cell.state !== 'none' ? '⇄' : ''}
                   </td>
                 )
               })}
@@ -209,7 +209,7 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
         {[STANDING.IN_CONFLICT, STANDING.AWAITING_APPROVAL, STANDING.RESOLVED].map(k => (
           <span key={k} style={{ color: standingWords(k).tone }}>{standingWords(k).mark} {standingWords(k).word} / </span>
         ))}
-        <span style={{ color: '#22C55E' }}> ● claimed</span> / ↔ = multi-variable coupling.
+        <span style={{ color: '#22C55E' }}> ● claimed</span> / ⇄ = multi-variable coupling.
         Click a column header to see one role's side only.
         <DeltaChip value={openDelta} goodWhenPositive={false} label="open" />
       </div>

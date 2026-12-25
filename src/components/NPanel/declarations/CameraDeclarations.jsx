@@ -6,6 +6,7 @@ import { CommitField, PairField, DeviceChips, FaceChip } from '../../Grasp/Grasp
 import { Section } from '../npanelShared.jsx'
 import { TERM } from '../../../view/Glossary.js'
 import { TermHint } from '../../Chrome/TermHint.jsx'
+import { Mark } from '../../Chrome/Mark.jsx'
 
 const fmt = (v) => (Math.round(v * 1000) / 1000).toString()
 const fullDeg = (half) => Math.round((2 * half * 180) / Math.PI)
@@ -107,7 +108,7 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
           background: COLOR.surfaceRaised, color: camera.parented ? COLOR.textSecondary : COLOR.textPrimary,
           fontSize: '10px', cursor: camera.parented ? 'not-allowed' : 'pointer', marginBottom: '6px',
         }}
-      >📷 copy the current view</button>
+      ><Mark name="camera" /> copy the current view</button>
 
       {camera.wire && (
         <div style={{ marginBottom: '4px' }}>

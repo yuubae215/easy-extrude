@@ -43,7 +43,7 @@ const ROUTES = {
     await openApp(page, { home: false })
     await page.getByRole('button', { name: /^Not checked yet/ }).first().tap()
     await page.getByRole('button', { name: /^Empty Project/ }).tap()
-    await press(page, '▶ Start guided intake')
+    await press(page, 'Start guided intake')
   },
   'the Guided Intake card': async page => {
     await openApp(page, { home: false })
@@ -99,7 +99,7 @@ for (const [route, open] of Object.entries(ROUTES)) {
 
 test('writing your own is one tap away, and Cancel comes back to the examples', async ({ page }) => {
   await openGuided(page)
-  await press(page, '✎ Write my own')
+  await press(page, 'Write my own')
   await expect(page.getByPlaceholder('a_robot')).toHaveValue('')
   await inSight(page.getByRole('button', { name: 'Cancel', exact: true }))
   await press(page, 'Cancel')

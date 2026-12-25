@@ -27,6 +27,7 @@ import { COLOR } from '../../theme/tokens.js'
 import { TERM } from '../../view/Glossary.js'
 import { TermHint } from '../Chrome/TermHint.jsx'
 import { inputWords } from '../../view/InputWords.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 // A data bar's fill glides to its new fraction — `barMotion` (ChromeMath, the
 // one source since ADR-166 M4d4). Presentation only; the fraction still comes
@@ -906,16 +907,18 @@ function ReplayControls({ grasp, analysisState, replayState, callbacks }) {
           : 'the selected candidate'}
       </div>
       <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-        <button style={btn(ready)} disabled={!ready} title="previous judged sample"
-          onClick={() => callbacks.onReplayStep?.(-1)}>◀</button>
+        <button style={btn(ready)} disabled={!ready} title="previous judged sample" aria-label="previous judged sample"
+          onClick={() => callbacks.onReplayStep?.(-1)}><Mark name="stepBack" /></button>
         {!reduced && (
           <button style={btn(ready)} disabled={!ready}
             onClick={() => (open && replayState.playing ? callbacks.onReplayPause?.() : callbacks.onReplayPlay?.())}>
-            {open && replayState.playing ? '❚❚ Pause' : '▶ Replay'}
+            {open && replayState.playing
+              ? <><Mark name="pause" /> Pause</>
+              : <><Mark name="play" /> Replay</>}
           </button>
         )}
-        <button style={btn(ready)} disabled={!ready} title="next judged sample"
-          onClick={() => callbacks.onReplayStep?.(1)}>▶|</button>
+        <button style={btn(ready)} disabled={!ready} title="next judged sample" aria-label="next judged sample"
+          onClick={() => callbacks.onReplayStep?.(1)}><Mark name="stepOn" /></button>
         <button style={btn(open)} disabled={!open} onClick={() => callbacks.onReplayClose?.()}>✕</button>
         {reduced && <span>frame by frame (reduced motion)</span>}
       </div>

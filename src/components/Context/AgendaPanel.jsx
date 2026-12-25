@@ -17,6 +17,7 @@ import { TrialAnswers, TrialIn3D } from './TrialIn3D.jsx'
 import { decisionWords, unitOfVariable } from '../../view/RangeWords.js'
 import { WORLD_LENGTH_UNIT } from '../../view/PanelNumbers.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 // Roles, not literals (ADR-100): a settled item and a passing check are the same
 // state and must not drift apart because two panels each picked their own green.
@@ -89,7 +90,7 @@ function Keyring({ actors, keyring, onGrant, onRevoke }) {
                 borderRadius: '3px', padding: '2px 6px', fontSize: '11px', cursor: 'pointer',
               }}
             >
-              {held ? '🔑' : '○'} {a.ref}
+              <Mark name={held ? 'key' : 'circle'} /> {a.ref}
             </button>
           )
         })}
@@ -394,7 +395,7 @@ function AgendaRow({ row, guards, actors, keyring, ctx, callbacks }) {
   return (
     <div style={{ padding: '6px 10px', borderBottom: `1px solid ${TONE.border}` }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-        <span style={{ fontSize: '10px', color: TONE.muted }}>{isProposal ? '✎' : '⚑'}</span>
+        <span style={{ fontSize: '10px', color: TONE.muted }}>{isProposal ? <Mark name="pencil" /> : '⚑'}</span>
         <span style={{ fontSize: '11px', color: TONE.text }}>{row.subject}</span>
         <span style={{ marginLeft: 'auto', fontSize: '10px', color: style.color }}>{style.label}</span>
       </div>

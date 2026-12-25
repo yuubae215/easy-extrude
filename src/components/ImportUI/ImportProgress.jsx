@@ -2,6 +2,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
 import { barMotion } from '../../view/ChromeMath.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
+import { Mark } from '../Chrome/Mark.jsx'
 
 // レイアウトの寸法は**幅**の問い (ADR-114) — 入力の粗さで答えない
 const isMobile = () => isNarrowViewport()
@@ -33,7 +34,7 @@ export function ImportProgress() {
       color: '#e8e8e8',
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-        <span>⏳</span>
+        <Mark name="waiting" />
         <span style={{ flex: 1, color: '#ccc' }}>{status ?? 'Importing…'}</span>
         <span style={{ color: '#aad4f5' }}>{Math.round(percent)}%</span>
       </div>

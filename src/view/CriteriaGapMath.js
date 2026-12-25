@@ -30,11 +30,12 @@ export const GAP = Object.freeze({
   UNSURE: 'unsure',
 })
 
-export const GAP_FACE = Object.freeze({
-  [GAP.MEETS]:  '☺',
-  [GAP.TIGHT]:  '○',
-  [GAP.MISSES]: '☹',
-  [GAP.UNSURE]: '?',
+/** The mark each gap wears (`components/Chrome/Mark.jsx`). */
+export const GAP_MARK = Object.freeze({
+  [GAP.MEETS]:  'smile',
+  [GAP.TIGHT]:  'circle',
+  [GAP.MISSES]: 'frown',
+  [GAP.UNSURE]: 'unsure',
 })
 
 /** Below this share of the expectation, a met expectation reads "tight". */
