@@ -12,9 +12,12 @@
  */
 import * as THREE from 'three'
 import { COLOR, hexNumber } from '../theme/tokens.js'
+import { LookPlaceView } from './LookPlaceView.js'
 import { frustumGeometry } from './CoordinateFrameView.js'
 
 const TRIAL_COLOR = hexNumber(COLOR.cautionTone)
+/** The answer's colour, the same as its word's on the Floor row. */
+const PLACE_TONE  = Object.freeze({ pass: COLOR.factTone, fail: COLOR.cautionTone })
 const LINE_COLOR  = hexNumber(COLOR.measure)
 
 export class TrialView {
@@ -27,6 +30,7 @@ export class TrialView {
     this._group = new THREE.Group()
     this._group.name = 'value-trial'
     scene.add(this._group)
+    this._looked = new LookPlaceView(scene)
     /** @type {THREE.Vector3|null} where the label stands */
     this._anchor = null
     /** @type {THREE.Vector3[]} */
@@ -46,9 +50,11 @@ export class TrialView {
    * Draw these things in place of the ones drawn before.
    * @param {import('../context/ValueTrial.js').TrialThing[]} things
    * @param {string} words  what the line says, e.g. "v_working_distance = 400 mm"
+   * @param {ReturnType<import('../context/ValueTrial.js').trialPlaces>} places  what has to be seen, and whether it is
    */
-  show(things, words) {
+  show(things, words, places) {
     this._clear()
+    this._looked.show(places.map(p => ({ ...p, tone: PLACE_TONE[p.status] })))
     for (const { shape } of things) if (shape) this._drawShape(shape)
     this._points = things.flatMap(({ shape, measure }) => [shape?.position, measure?.from]).filter(Boolean)
       .map(p => new THREE.Vector3(p.x, p.y, p.z))
@@ -120,6 +126,7 @@ export class TrialView {
   }
 
   dispose() {
+    this._looked.dispose()
     this._clear()
     this._scene.remove(this._group)
     this._label.remove()

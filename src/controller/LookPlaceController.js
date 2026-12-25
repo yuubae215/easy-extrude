@@ -5,7 +5,8 @@
  * Which places there are and how big is the document's; where they stand is the live
  * frame's. Both are read each frame, so the rectangles follow a drag, a turn and an undo
  * without an event for each. The view is only rebuilt when what it would draw differs.
- * No copy is held: with nothing selected, or the document closed, nothing is drawn.
+ * No copy is held: with nothing selected, or the document closed, nothing is drawn. While a
+ * value is tried on the Floor tab, `TrialView` draws them with the answer's colour instead.
  *
  * @module controller/LookPlaceController
  */
@@ -19,13 +20,15 @@ export class LookPlaceController {
    *   selectedId: () => string|null,
    *   ctxService: {getDoc: () => object|null, refForSceneId: (id: string) => string|null, lookPlaces: () => object[]},
    *   worldPoseOf: (id: string) => {position: any, quaternion: any}|null,
+   *   isTrying: () => boolean,
    *   createView: () => {show: Function},
    * }} deps
    */
-  constructor({ selectedId, ctxService, worldPoseOf, createView }) {
+  constructor({ selectedId, ctxService, worldPoseOf, isTrying, createView }) {
     this._selectedId = selectedId
     this._ctx = ctxService
     this._worldPoseOf = worldPoseOf
+    this._isTrying = isTrying
     this._createView = createView
     this._view = null
     this._drawnKey = '[]'
@@ -34,7 +37,7 @@ export class LookPlaceController {
   /** The sized places of the selected part, or of the part the selected place is on. */
   _toDraw() {
     const id = this._selectedId()
-    if (!id || !this._ctx.getDoc()) return []
+    if (!id || !this._ctx.getDoc() || this._isTrying()) return []
     const places = this._ctx.lookPlaces()
     if (places.length === 0) return []
     const partRef = places.find(p => p.id === id)?.partRef ?? this._ctx.refForSceneId(id)

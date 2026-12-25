@@ -930,6 +930,9 @@ export class ContextController {
     return { lookArea: place.size ? { size: place.size } : {}, sensing: this._ctrl._graspCtrl.sensingDevicesFor(id) }
   }
 
+  /** True while a tried value is drawn; it draws the places it asks about itself. */
+  get isTrying() { return this._trial !== null }
+
   _sayChecksGone(count, what = null) {
     const checks = count === 0 ? null : count === 1 ? 'the check about it' : `the ${count} checks about it`
     const words = what && checks ? `${what} with ${checks}` : what ?? (checks && `Removed ${checks}`)
@@ -2779,16 +2782,16 @@ export class ContextController {
       ui.contextSetTrial(null)
       return
     }
-    const { things, checks } = this._ctxService.tryValue(conflict, nominal)
+    const { things, checks, places } = this._ctxService.tryValue(conflict, nominal)
     if (things.length === 0) { this.tryValue(conflictRef, null); return }
     const view = this._trial?.view ?? new TrialView(this._ctrl._sceneView.scene, document.body)
     this._trial = { conflictRef, nominal, view }
     const unit = unitOfVariable(this._ctxService.getDoc()?.variables, conflict.variable)
-    view.show(things, `${conflict.variable} = ${valueWords(nominal, unit)}`)
+    view.show(things, `${conflict.variable} = ${valueWords(nominal, unit)}`, places)
     this._ctrl.bringPointsIntoView(view.points())
     ui.contextSetTrial({ conflict: conflictRef, words: valueWords(nominal, unit),
       drawn: things.filter(t => t.shape).map(t => t.name), 
-      later: things.filter(t => !t.shape && !t.nowhere).map(t => t.name), nowhere: things.filter(t => t.nowhere).map(t => t.name), checks })
+      later: things.filter(t => !t.shape && !t.nowhere && !places.some(p => p.ref === t.ref)).map(t => t.name), nowhere: things.filter(t => t.nowhere).map(t => t.name), checks })
   }
 
   /**

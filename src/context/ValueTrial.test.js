@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs'
 import { compileContext } from './ContextCompiler.js'
 import { validateContext } from './ContextValidator.js'
 import { entitiesUsingVariable, layoutForChecks, undecidedVariableIn } from './LayoutReferences.js'
-import { trialThings, withTrial } from './ValueTrial.js'
+import { trialPlaces, trialThings, withTrial } from './ValueTrial.js'
+import { addCheck, addLookPlace, setLookArea } from './DocBuilder.js'
 
 const simple = () => JSON.parse(readFileSync(new URL('../../examples/cell_phase2_context.json', import.meta.url), 'utf8'))
 const CONFLICT = { ref: 'conflict_v_working_distance', variable: 'v_working_distance' }
@@ -82,4 +83,25 @@ test('what is mounted on a waiting thing waits with it, and a joint decision pla
   const drawn = compileContext(doc)
   assert.deepEqual(drawn.undecided, [])
   assert.equal(drawn.layoutDsl.entities.find(e => e.ref === 'imaging_camera').position.z, 440)
+})
+
+test('the places the checks asked about are drawn with the answer; without a judged check, none (ADR-208)', () => {
+  const added = addLookPlace(simple(), 'workpiece', { position: { x: 0, y: 0, z: 30 }, rotation: { x: 0, y: 0, z: 0, w: 1 } })
+  const sized = setLookArea(added.doc, added.ref, { size: [30, 30] })
+  const ask = (ref, extra) => ({ ref, mode: 'static', predicate: { kind: 'camera_sees', camera: 'imaging_camera', target: added.ref, minPixels: 10, ...extra } })
+  const at = (doc, value) => {
+    const tried = withTrial(doc, CONFLICT, value)
+    const rows = validateContext(tried).checkResults.map(r => ({ ref: r.check, status: r.status, predicate: tried.acceptance.find(c => c.ref === r.check).predicate }))
+    return trialPlaces(tried, rows)
+  }
+  assert.deepEqual(at(sized, 100), [], 'nobody asked')
+  assert.deepEqual(at(addCheck(added.doc, ask('a')), 100), [], 'no size yet')
+  const one = addCheck(sized, ask('a'))
+  assert.deepEqual([40, 100, 40].map(v => at(one, v)[0].status), ['fail', 'pass', 'fail'])
+  assert.equal(at(one, 100)[0].margin, null)
+  assert.ok(at(one, 100)[0].frame.every(c => c.z === 60 && Math.abs(Math.abs(c.y) - 15) < 1e-9))
+  // Two questions about one place: one rectangle, and one "no" is a "no".
+  const both = at(addCheck(one, ask('b', { margin: 40 })), 100)
+  assert.deepEqual(both.map(p => p.status), ['fail'])
+  assert.equal(Math.max(...both[0].margin.map(c => c.y)), 55)
 })
