@@ -217,6 +217,12 @@ gate module.
   (opens the requirements panel on it). With no checks in the file, Checks says
   how to add the kinds below, and that others are written into the saved file
   by hand; its button saves the file.
+- **Places to look at (ADR-208):** under the camera's rows a part lists its places (name,
+  the answers about it, `▸` selects it) and offers `+ Add a place to look at`. The view closes in on
+  the part and waits for a press on its surface (on a phone the Properties drawer steps aside);
+  a press beside it says so and keeps waiting, `Cancel` ends it. The new frame is selected, its own Properties
+  open on `Place to look at` (two sizes in mm), and its Checks ask the cameras. On the 3D view the
+  rectangle is drawn on the face while the part or the place is selected, with a dashed one for the margin.
 - **Checks asked of the selected part (ADR-197 D7):** one row per camera ("Can … see
   it?") and three per robot ("Can … reach it?", "Can … get there without touching
   anything?", "Can the hand of … grip it?") — a button that adds the

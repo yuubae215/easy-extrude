@@ -245,7 +245,7 @@ test('「当たらない」を足すと周りの物も一緒に入り、後か�
   const base = [...scene.objects.values()].find(o => o.robotRole === 'base').id
   const answer = () => svc.projectChecks().map(c => [c.status, c.takeIn])
 
-  await cc.addSensingCheck('collision_free', base, 'obj_a_1')
+  await cc.addSensingCheck({ kind: 'collision_free', id: base }, 'obj_a_1')
   assert.equal(stack.length, 1, '1 回の操作で undo 1 つ')
   assert.deepEqual(answer(), [['pass', false]], JSON.stringify(svc.projectChecks()))
   assert.deepEqual(svc.projectChecks()[0].detail.obstacles, ['obj_b_1'])
@@ -264,7 +264,7 @@ test('「当たらない」を足すと周りの物も一緒に入り、後か�
 test('「届く」は周りの物を取り込まない — 後から 1 押しで入れられる', async () => {
   const { scene, svc, cc } = setup(screenWithRobot(), { armOf, bodyOf })
   const base = [...scene.objects.values()].find(o => o.robotRole === 'base').id
-  await cc.addSensingCheck('robot_reach', base, 'obj_a_1')
+  await cc.addSensingCheck({ kind: 'robot_reach', id: base }, 'obj_a_1')
   assert.equal(svc.projectChecks()[0].status, 'pass')
   assert.deepEqual(svc.bodiesOnlyOnScreen().map(b => b.id), ['obj_b_1'])
   await cc.takeInScreenBodies()
@@ -275,7 +275,7 @@ test('「届く」は周りの物を取り込まない — 後から 1 押しで
 test('取り込んだ形は文書に入れられないので、囲む箱で見る — 遠ければ合格、近づけると「まだ分からない」', async () => {
   const { scene, svc, cc } = setup(screenWithRobot(), { armOf, bodyOf })
   const base = [...scene.objects.values()].find(o => o.robotRole === 'base').id
-  await cc.addSensingCheck('collision_free', base, 'obj_a_1')
+  await cc.addSensingCheck({ kind: 'collision_free', id: base }, 'obj_a_1')
   const around = (c) => [-200, 200].flatMap(x => [-200, 200].flatMap(y => [-200, 200].map(z => ({ x: c.x + x, y: c.y + y, z: c.z + z }))))
   scene.place([{ id: 'step', type: 'ImportedMesh', name: 'press', corners: around({ x: 9000, y: 0, z: 0 }) }])
   assert.equal(svc.projectChecks()[0].status, 'pass')
@@ -297,7 +297,7 @@ const route = (traffic) => ({ id: 'r1', type: 'AnnotatedLine', name: '通路', p
 test('画面にだけ在る人の通り道は「まだ分からない」にし、1 押しで入る。誰も言っていない線は名前を挙げるだけ', async () => {
   const { scene, svc, cc } = setup(screenWithRobot(), { armOf, bodyOf: routeBodyOf })
   const base = [...scene.objects.values()].find(o => o.robotRole === 'base').id
-  await cc.addSensingCheck('collision_free', base, 'obj_a_1')
+  await cc.addSensingCheck({ kind: 'collision_free', id: base }, 'obj_a_1')
   const check = () => svc.projectChecks()[0]
   assert.equal(check().status, 'pass')
 

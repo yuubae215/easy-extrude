@@ -1,6 +1,6 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
-import { sensingCheckRows, armCheckLines, armCheckPose } from '../../context/SensingCheckOffers.js'
+import { sensingCheckRows, armCheckLines, armCheckPose, cameraCheckLines } from '../../context/SensingCheckOffers.js'
 import { CommitField } from '../Grasp/GraspFields.jsx'
 
 /**
@@ -8,7 +8,9 @@ import { CommitField } from '../Grasp/GraspFields.jsx'
  * touching anything, and grip it — asked of the selected part (ADR-197 S1b / S2b).
  * An arm's answer can be shown on the arm itself (D10).
  * One row per question and device in the scene: an
- * offer to add the check, or the check with its verdict.
+ * offer to add the check, or the check with its verdict. A part also lists its places to
+ * look at (ADR-208), each with its answers, and starts a new one; a place is asked of the
+ * cameras on its own panel.
  */
 
 const VERDICT = Object.freeze({
@@ -29,12 +31,13 @@ export function SensingChecks({ sensing }) {
   const rows = sensingCheckRows(sensing, checks)
   return (
     <div data-sensing-checks style={{ marginTop: '8px', fontSize: '10px', color: COLOR.textSecondary, lineHeight: '1.45' }}>
-      {rows.length === 0 && 'Add a camera or a robot to the scene to ask whether this part can be seen, reached or gripped.'}
+      {rows.length === 0 && (sensing.isPlace ? 'Add a camera to the scene to ask whether it sees this place.'
+        : 'Add a camera or a robot to the scene to ask whether this part can be seen, reached or gripped.')}
       {rows.map(r => (
-        <div key={r.check?.ref ?? `${r.kind}:${r.id}`} data-sensing-row={`${r.kind}:${r.label}`} style={{ marginBottom: '6px' }}>
+        <div key={r.check?.ref ?? `${r.kind}:${r.id ?? r.ref}`} data-sensing-row={`${r.kind}:${r.label}`} style={{ marginBottom: '6px' }}>
           {r.check ? <AskedRow row={r} callbacks={callbacks} /> : (
             <button
-              onClick={() => callbacks.onAddSensingCheck?.(r.kind, r.id, sensing.partId)}
+              onClick={() => callbacks.onAddSensingCheck?.(r, sensing.partId)}
               style={{
                 width: '100%', padding: '4px 8px', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px',
                 background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '3px', color: COLOR.textPrimary,
@@ -43,6 +46,24 @@ export function SensingChecks({ sensing }) {
           )}
         </div>
       ))}
+      {!sensing.isPlace && rows.some(r => r.kind === 'camera_sees') && <LookPlaces sensing={sensing} checks={checks} callbacks={callbacks} />}
+    </div>
+  )
+}
+
+/** The part's places to look at, for a camera that does not have to see the whole part. */
+function LookPlaces({ sensing, checks, callbacks }) {
+  const answers = ref => (checks ?? []).filter(c => c.predicate?.target === ref)
+  return (
+    <div data-look-places style={{ marginBottom: '6px' }}>
+      <div>{sensing.places.length === 0 ? 'Only a mark, a hole or a corner has to be seen?' : 'Places to look at:'}</div>
+      {sensing.places.map(p => (
+        <div key={p.id}>
+          <button data-look-place={p.name} style={{ ...linkButton, color: COLOR.textPrimary, padding: '4px 0' }} onClick={() => callbacks.onSelectLookPlace?.(p.id)}>{p.name} ▸</button>{' '}
+          {answers(p.ref).length === 0 ? 'not asked' : answers(p.ref).map(c => <b key={c.ref} style={{ color: VERDICT[c.status].color }}>{VERDICT[c.status].word} </b>)}
+        </div>
+      ))}
+      <button data-add-look-place style={{ ...linkButton, padding: '4px 0' }} onClick={() => callbacks.onAddLookPlace?.(sensing.partId)}>+ Add a place to look at</button>
     </div>
   )
 }
@@ -58,6 +79,7 @@ function AskedRow({ row, callbacks }) {
         <button style={linkButton} onClick={() => callbacks.onRemoveCheck?.(check.ref)}>remove this check</button>
       </div>
       {armCheckLines(check).map((l, i) => <div key={i} data-arm-check-line>{l}</div>)}
+      {cameraCheckLines(check).map((l, i) => <div key={i} data-camera-check-line>{l}</div>)}
       <ShownPose check={check} callbacks={callbacks} />
       {check.needs.map((n, i) => <div key={i} style={{ color: COLOR.cautionTone }}>needs: {n}</div>)}
       {check.takeIn && (

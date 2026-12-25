@@ -112,6 +112,8 @@ import { GraspController }            from './GraspController.js'
 import { GraspGhostView }             from '../view/GraspGhostView.js'
 import { GraspSampleView }            from '../view/GraspSampleView.js'
 import { GraspDeclarationView }       from '../view/GraspDeclarationView.js'
+import { LookPlaceView }              from '../view/LookPlaceView.js'
+import { LookPlaceController }        from './LookPlaceController.js'
 import { SwingArcView }               from '../view/SwingArcView.js'
 import { ArrangementStatusView }      from '../view/ArrangementStatusView.js'
 import { ArrangementController }      from './ArrangementController.js'
@@ -656,6 +658,13 @@ export class AppController {
     for (const ev of ['objectAdded', 'objectRemoved', 'objectPlaceTypeChanged']) {
       this._service.on(ev, () => this._zoneOwnershipCtrl.schedule())
     }
+    // The places to look at on the selected part, drawn on it (ADR-208).
+    this._lookPlaceCtrl = new LookPlaceController({
+      selectedId:  () => this._activeObj?.id ?? null,
+      ctxService:  this._ctxService,
+      worldPoseOf: id => this._service.worldPoseOf(id),
+      createView:  () => new LookPlaceView(this._sceneView.scene),
+    })
     // Declare the selected zone's owner — in the speaker's name or "none" (O2).
     useUIStore.getState().actions.registerCallback('onDeclareZoneOwner', (owner) => {
       const ref = this._ctxService.refForSceneId(this._scene.activeId)
@@ -2062,6 +2071,7 @@ export class AppController {
       }
     }
 
+    if (this._ctxCtrl?.removeLookPlace(id)) return
     this._execDeleteObject(id, target)
   }
 
@@ -2431,6 +2441,7 @@ export class AppController {
       this._uiView.showToast(`This frame was declared by a ${obj.declaredBy}. Switch to that role to edit it.`, { type: 'warn' })
       return
     }
+    if (this._ctxCtrl?.renameLookPlace(id, name)) return
     this._service.renameObject(id, name)
     if (id === this._scene.activeId) this._updateNPanel()
     // ── Record undo snapshot (ADR-022 Phase 4) ────────────────────────────
@@ -3908,7 +3919,7 @@ export class AppController {
         if (pt) {
           this._framePlacementHandler.confirm(pt)
         } else {
-          this._framePlacementHandler.cancel()
+          this._framePlacementHandler.miss()
         }
         return
       }
@@ -5310,6 +5321,7 @@ export class AppController {
       this._ctxCtrl.tick(t)
       // Grasp candidate spatial ghost fade/approach animation (ADR-059).
       this._graspCtrl.tick(t)
+      this._lookPlaceCtrl.tick()
       // Place-tool drawing-preview idle motion: cursor breathe + snap-ring
       // settle (ADR-072 refinement, Tier A — pure MapPreviewMath curves).
       this._placeToolCtrl.tick(t)

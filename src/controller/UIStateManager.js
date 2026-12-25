@@ -119,6 +119,9 @@ export class UIStateManager {
           // The camera's own declaration (ADR-164 D3 — the VISION domain lives
           // on the camera's panel). null when the frame is not a camera.
           camera: ctrl._graspCtrl?.cameraDeclarationsOf(obj.id) ?? null,
+          // What a camera has to see here (ADR-208), and the cameras it can be asked of.
+          // Both null when the frame is a plain one.
+          ...ctrl._ctxCtrl?.lookPlacePanel(obj.id),
         },
       )
       return

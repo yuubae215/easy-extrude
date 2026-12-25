@@ -221,3 +221,46 @@ test('the validator reports a ref that names nothing as an error, not a crash', 
   const res = validateContext(doc)
   assert.ok(res.errors.some(e => /a_sees.*"ghost" is not an entity/.test(e)), res.errors.join('\n'))
 })
+
+// ── a place to look at (ADR-208) ─────────────────────────────────────────────
+
+/** The camera `h` mm above a part 100 × 60 × 40 on the floor, with a place on its top. */
+const mark = (extra = {}, at = { x: 0, y: 0, z: 20 }) => ({ ref: 'mark', type: 'CoordinateFrame', name: 'Mark', parentRef: 'part', position: at, lookArea: { size: [30, 30] }, ...extra })
+const above = (h, ...places) => layout(camera({ position: { x: 0, y: 0, z: 40 + h } }, { depthRange: { near: 1, far: 3000 }, resolution: { width: 1280, height: 720 } }), part(), ...places)
+const seesMark = (extra = {}) => sees({ target: 'mark', ...extra })
+/** The least whole mm above the top from which it is all in view. */
+const leastHeight = (predicate, ...places) => {
+  for (let h = 1; h < 1000; h++) if (judge(predicate, above(h, ...places)).detail.inView) return h
+  return null
+}
+
+test('a mark is seen from nearer than the whole part, and a margin asks for more room', () => {
+  const need = (halfX, halfY) => Math.ceil(Math.max(halfX / Math.tan(0.5), halfY / Math.tan(0.4)))
+  assert.equal(leastHeight(sees()), need(50, 30))
+  assert.equal(leastHeight(sees({ margin: 10 })), need(60, 40))
+  assert.equal(leastHeight(seesMark(), mark()), need(15, 15))
+  assert.equal(leastHeight(seesMark({ margin: 10 }), mark()), need(25, 25))
+  // Off the middle of the part it is the far edge that counts.
+  assert.equal(leastHeight(seesMark(), mark({}, { x: 30, y: 10, z: 20 })), need(45, 25))
+})
+
+test('a place is asked about its own pixels, and that it is turned to the camera', () => {
+  const r = judge(seesMark({ minPixels: 50 }), above(400, mark()))
+  assert.equal(r.pass, true, JSON.stringify(r))
+  // 30 mm at 400 mm, across the 720 px that cover 2·tan 0.4: 63.9 px; across the 1280: 87.9.
+  assert.ok(Math.abs(r.detail.pixels - 63.9) < 0.1, r.detail.pixels)
+  const under = judge(seesMark(), above(400, mark({ rotation: { x: 1, y: 0, z: 0, w: 0 } }, { x: 0, y: 0, z: -20 })))
+  assert.deepEqual(under.violations.map(v => v.kind), ['faces_away'])
+})
+
+test('a place waits for a size and for a part that has a place, and says so by its name', () => {
+  assert.match(judge(seesMark(), above(400, mark({ lookArea: {} }))).blockedBy.join(' '), /“Mark” has no size/)
+  const lost = above(400, mark())
+  delete lost.entities.find(e => e.ref === 'part').position
+  assert.match(judge(seesMark(), lost).blockedBy.join(' '), /hangs from "part"/)
+})
+
+test('a margin that is not a length is refused, and a hand is not asked one', () => {
+  assert.throws(() => judge(sees({ margin: 0 }), above(400)), MalformedSensingPredicate)
+  assert.throws(() => judge(fits({ margin: 5 }), layout(part(), tcp({ kind: 'parallelJaw', maxOpening: 80 }))), MalformedSensingPredicate)
+})

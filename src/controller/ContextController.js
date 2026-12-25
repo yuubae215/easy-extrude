@@ -69,9 +69,12 @@ import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
   setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, addConstraint, removeConstraint, setFrameParent, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
-  adoptSceneEntities, addCheck, setCheckValue, docDeclaresEntity, claimArrangement, claimUnclaimed,
+  adoptSceneEntities, addCheck, setCheckValue, addLookPlace, setLookArea, removeLookPlace, setEntityName, checksAbout, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
+import { poseOnFace } from '../domain/lookPlace.js'
+import { sizeOfCorners } from '../domain/hollowBody.js'
+import { rotateVec3 } from '../domain/rotateVec3.js'
 import { sensingCheckFor } from '../context/SensingCheckOffers.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
@@ -323,7 +326,10 @@ export class ContextController {
     registerCallback('onTakeInScreenBodies',     () => this.takeInScreenBodies())
     registerCallback('onStartFromScene',         () => this.startFromScene())
     registerCallback('onAddCheck',               (partId) => this.askForCheck(partId))
-    registerCallback('onAddSensingCheck',        (kind, deviceId, partId) => this.addSensingCheck(kind, deviceId, partId))
+    registerCallback('onAddSensingCheck',        (device, partId) => this.addSensingCheck(device, partId))
+    registerCallback('onAddLookPlace',           (partId) => this.pickLookPlace(partId))
+    registerCallback('onSelectLookPlace',        (id) => this.selectPlaced(id))
+    registerCallback('onSetLookArea',            (frameId, area) => this.setLookArea(frameId, area))
     registerCallback('onSetCheckValue',          (ref, key, value) => this.setCheckValue(ref, key, value))
     registerCallback('onRemoveCheck',            (ref)        => this.removeCheck(ref))
     registerCallback('onExportCtxJson',          ()           => this.exportContextFile())
@@ -828,6 +834,109 @@ export class ContextController {
   }
 
   /**
+   * Ask for a place to look at on this part: the next tap on its surface is the place
+   * (ADR-208). A tap beside the part keeps asking; Cancel ends it with nothing added.
+   * @param {string} partId  scene id of the Solid
+   */
+  pickLookPlace(partId) {
+    const ctrl = this._ctrl
+    if (ctrl._scene.selectionMode === 'edit') ctrl.setMode('object')
+    // On a phone the open Properties drawer covers the part to be tapped.
+    if (isNarrowViewport() && useUIStore.getState().nPanelVisible) ctrl._toggleNPanel()
+    // A mark is small next to a cell: the part fills the view before it is touched.
+    ctrl.focusSelection()
+    ctrl._framePlacementHandler.start(partId, point => this.addLookPlace(partId, point))
+  }
+
+  /**
+   * Put a place to look at where the part was touched (ADR-208), then show its own panel:
+   * how big it is comes next. A part only on the screen enters the document with it.
+   * @param {string} partId
+   * @param {{x: number, y: number, z: number}} point  world, mm
+   */
+  addLookPlace(partId, point) {
+    const part = this._ctrl._scene.getObject(partId)
+    const { x, y, z, w } = part.orientation
+    // From the middle of the box as it is now: the document's position of a part is its centre.
+    const mid = axis => part.corners.reduce((sum, c) => sum + c[axis], 0) / part.corners.length
+    const local = rotateVec3({ x: point.x - mid('x'), y: point.y - mid('y'), z: point.z - mid('z') }, { x: -x, y: -y, z: -z, w })
+    const pose = poseOnFace(local, sizeOfCorners(part.localCorners))
+    let placeRef = null
+    const write = doc => {
+      const added = addLookPlace(doc, partRef, pose)
+      placeRef = added.ref
+      return added.doc
+    }
+    const partRef = this._ctxService.refForSceneId(partId) ?? solidRefOfSceneId(partId)
+    return Promise.resolve(this._declareAbout(partRef, false, write, 'Add place to look at', 'Could not add the place')).then(() => {
+      const id = placeRef && this._ctxService.sceneIdForRef(placeRef)
+      if (!id) return   // refused or failed, and said so
+      this._ctrl._selMgr.selectOnly(id)
+      if (!useUIStore.getState().nPanelVisible) this._ctrl._toggleNPanel()
+      useUIStore.getState().actions.revealDeclaration('lookArea')
+    })
+  }
+
+  /**
+   * Say that a frame is a place to look at, change its size, or (`null`) make it a plain
+   * frame again — then the checks about it go with it, in the same undo (ADR-208).
+   * @param {string} frameId  scene id
+   * @param {{size?: number[]}|null} area
+   */
+  setLookArea(frameId, area) {
+    const ref = this._ctxService.refForSceneId(frameId)
+    const label = area === null ? 'Not a place to look at' : 'Set place to look at'
+    const failMsg = 'Could not save the place'
+    if (ref) {
+      const beforeDoc = this._ctxService.getDoc()
+      const gone = area === null ? checksAbout(beforeDoc, ref).length : 0
+      return this._runDocEdit(beforeDoc, setLookArea(beforeDoc, ref, area), label, failMsg).then(ok => { if (ok) this._sayChecksGone(gone) })
+    }
+    if (area === null) return
+    const sceneJson = this._ctrl._service.snapshotJson()
+    const plan = planAdoptionOf(sceneJson, [frameId], this._documentReading())
+    return this._adoptAndWrite(sceneJson, plan, doc => setLookArea(doc, plan.refOf.get(frameId), area), label, failMsg)
+  }
+
+  /**
+   * A place to look at leaves the document with the checks about it (ADR-208): left only
+   * off the screen, the next change of the document would bring it back.
+   * @param {string} id  scene id
+   * @returns {boolean} false = not a place; the caller deletes it as any other thing
+   */
+  removeLookPlace(id) {
+    const place = this._ctxService.lookPlaces().find(p => p.id === id)
+    if (!place) return false
+    const beforeDoc = this._ctxService.getDoc()
+    const gone = checksAbout(beforeDoc, place.ref).length
+    this._runDocEdit(beforeDoc, removeLookPlace(beforeDoc, place.ref), `Delete "${place.name}"`, 'Could not delete the place')
+      .then(ok => { if (ok) this._sayChecksGone(gone, `Deleted "${place.name}"`) })
+    return true
+  }
+
+  /** @returns {boolean} false = not a place to look at; the caller names it as any other thing */
+  renameLookPlace(id, name) {
+    const place = this._ctxService.lookPlaces().find(p => p.id === id)
+    if (!place) return false
+    const beforeDoc = this._ctxService.getDoc()
+    this._runDocEdit(beforeDoc, setEntityName(beforeDoc, place.ref, name), 'Rename', 'Could not save the name')
+    return true
+  }
+
+  /** What a frame's panel shows of the place it is, or nothing for a plain frame. */
+  lookPlacePanel(id) {
+    const place = this._ctxService.lookPlaces().find(p => p.id === id)
+    if (!place) return { lookArea: null, sensing: null }
+    return { lookArea: place.size ? { size: place.size } : {}, sensing: this._ctrl._graspCtrl.sensingDevicesFor(id) }
+  }
+
+  _sayChecksGone(count, what = null) {
+    const checks = count === 0 ? null : count === 1 ? 'the check about it' : `the ${count} checks about it`
+    const words = what && checks ? `${what} with ${checks}` : what ?? (checks && `Removed ${checks}`)
+    if (words) this._ctrl._uiView.showToast(words, { type: 'info' })
+  }
+
+  /**
    * The one path a declaration about a Solid takes (ADR-159 D1).
    *
    * - The document already has the object → an ordinary doc edit.
@@ -914,13 +1023,15 @@ export class ContextController {
    * "Without touching anything" is about everything around, so what else is on the
    * screen enters with it (ADR-197 D9).
    *
-   * @param {'camera_sees'|'hand_fits'|'robot_reach'|'collision_free'} kind
-   * @param {string} deviceId  scene id of the camera frame, the hand's tcp, or the robot's base
-   * @param {string} partId    scene id of the Solid
+   * @param {import('../context/SensingCheckOffers.js').SensingDevice} device  the camera
+   *   frame, the hand's tcp, or the robot's base
+   * @param {string} partId    scene id of the Solid, or of a place to look at (ADR-208)
    */
-  addSensingCheck(kind, deviceId, partId) {
+  addSensingCheck({ kind, id: sceneId, ref: deviceRef }, partId) {
+    // A camera that waits for a value has no scene id: its ref names it here too.
+    const deviceId = sceneId ?? deviceRef
     const ids = [deviceId, partId]
-    const known = new Map(ids.map(id => [id, this._ctxService.refForSceneId(id)]))
+    const known = new Map(ids.map(id => [id, sceneId == null && id === deviceRef ? deviceRef : this._ctxService.refForSceneId(id)]))
     const label = 'Add check'
     const failMsg = 'Could not add the check'
     const writeWith = refOf => doc => addCheck(doc, sensingCheckFor(kind, refOf(deviceId), refOf(partId)))

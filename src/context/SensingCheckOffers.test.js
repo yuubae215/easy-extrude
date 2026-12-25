@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sensingCheckFor, sensingCheckRows, armCheckLines, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
+import { sensingCheckFor, sensingCheckRows, armCheckLines, cameraCheckLines, checksNaming, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
 import { SENSING_PREDICATE_KINDS } from './SensingPreconditions.js'
 import { ARM_PREDICATE_KINDS, isNamedArmPredicate } from './ArmPreconditions.js'
 import {
@@ -185,4 +185,14 @@ test('what the answer says about people: none declared, near, out of reach, not 
   const p = armCheckPose({ status: 'fail', predicate: { robot: 'rb', target: 'part' }, detail: { directions: 100, people: { routes: ['aisle'], within: ['aisle'] },
     stopped: [{ phase: 'atPart', by: 'aisle', part: 'wrist_1_link', directions: 4, joints: [1] }] } })
   assert.equal(p.words, 'where the wrist 1 link comes into “aisle”, where people walk, at the part')
+})
+
+test('a camera\'s check says why not, and that the part off its spot was not looked at (ADR-208)', () => {
+  const check = (violations, detail) => ({ kind: 'camera_sees', violations, detail: { corners: 4, margin: null, ...detail } })
+  assert.deepEqual(cameraCheckLines(check([], {})), ['not looked at: the part standing off its spot'])
+  assert.deepEqual(cameraCheckLines(check([{ kind: 'out_of_view', cornersOutside: 2 }], { margin: 10 })), ['2 of its 4 corners can fall outside the view'])
+  assert.deepEqual(cameraCheckLines({ kind: 'camera_sees', violations: [], detail: null }), [], 'nothing judged, nothing said')
+  assert.throws(() => cameraCheckLines(check([{ kind: 'new' }], {})), /undeclared violation/)
+  const about = { ref: 'c', status: 'pass', kind: 'camera_sees', placeName: 'Barcode', predicate: { kind: 'camera_sees', camera: 'cam', target: 'box_place_1' } }
+  assert.match(checksNaming([about], ['cam'])[0].question, /“Barcode”/)
 })

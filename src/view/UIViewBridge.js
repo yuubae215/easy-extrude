@@ -392,6 +392,9 @@ export class UIViewBridge {
       hand:      opts.hand ?? null,
       // ADR-164 D3 — the frame's vision-camera declaration (null when not a camera).
       camera:    opts.camera ?? null,
+      // ADR-208 — what a camera has to see at this frame, and who can be asked (null on a plain frame).
+      lookArea:  opts.lookArea ?? null,
+      sensing:   opts.sensing ?? null,
       // Links that start or end at this frame, for the Relations group.
       spatialLinks:        opts.spatialLinks ?? null,
       currentEntityId:     opts.currentEntityId ?? null,

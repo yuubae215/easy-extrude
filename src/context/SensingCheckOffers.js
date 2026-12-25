@@ -8,7 +8,7 @@
  * the same row as one added here — there is no "added from the screen" mark.
  *
  * Nothing is filled in: a new check asks only the relation. How many pixels are
- * enough (`minPixels`), how deep the grip must be (`gripDepth`), how far before the
+ * enough (`minPixels`), how far off the part may be set down (`margin`), how deep the grip must be (`gripDepth`), how far before the
  * part the straight approach starts (`preGraspDistance`) and how far the arm must stay
  * away from things (`clearance`) and from people (`peopleClearance`) are the user's.
  */
@@ -19,7 +19,7 @@ const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight appr
 
 /** Per kind: the predicate key that names the device, the question, and the values it may ask. */
 const ROW_BY_KIND = Object.freeze({
-  camera_sees: Object.freeze({ deviceKey: 'camera', refWord: 'seen', question: (l, part) => `Can “${l}” see ${part}?`, values: Object.freeze([{ key: 'minPixels', label: 'pixels needed across the part' }]) }),
+  camera_sees: Object.freeze({ deviceKey: 'camera', refWord: 'seen', question: (l, part) => `Can “${l}” see ${part}?`, values: Object.freeze([{ key: 'minPixels', label: 'pixels needed across it' }, { key: 'margin', label: 'still in view when the part is off its spot by (mm)' }]) }),
   hand_fits:   Object.freeze({ deviceKey: 'hand', refWord: 'grip', question: (l, part) => `Can the hand of “${l}” grip ${part}?`, values: Object.freeze([{ key: 'gripDepth', label: 'grip depth needed (mm)' }]) }),
   robot_reach: Object.freeze({ deviceKey: 'robot', refWord: 'reach', question: (l, part) => `Can “${l}” reach ${part}?`, values: Object.freeze([PRE_GRASP]) }),
   collision_free: Object.freeze({ deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
@@ -53,7 +53,8 @@ export function sensingCheckFor(kind, deviceRef, partRef) {
 }
 
 /**
- * @typedef {{kind: string, id: string, ref: string|null, label: string}} SensingDevice
+ * @typedef {{kind: string, id: string|null, ref: string|null, label: string}} SensingDevice
+ *   `id` is null for a camera the screen does not have yet: where it stands waits for a value
  * @param {{partId: string, partRef: string|null, devices: SensingDevice[]}} sensing
  * @param {object[]} checks  `ContextService.projectChecks()`
  * @returns {Array<SensingDevice & {question: string, check: object|null, values: Array<{key: string, label: string, value: number|null}>}>}
@@ -83,8 +84,34 @@ export function checksNaming(checks, refs) {
     if (!row) return []   // a check about regions or numbers names no device and part
     const device = c.predicate[row.deviceKey], part = c.predicate.target
     return refs.includes(device) || refs.includes(part)
-      ? [{ ref: c.ref, status: c.status, question: row.question(device, `“${part}”`) }] : []
+      ? [{ ref: c.ref, status: c.status, question: row.question(device, `“${c.placeName ?? part}”`) }] : []
   })
+}
+
+/** Why a camera does not see it, one sentence per thing found. */
+const WHY_NOT_SEEN = Object.freeze({
+  out_of_view:        (v, d) => `${v.cornersOutside} of its ${d.corners} corners ${d.margin === null ? 'are' : 'can fall'} outside the view`,
+  faces_away:         () => 'it is turned away from the camera',
+  too_few_pixels:     v => (v.pixels === null ? 'its pixels cannot be counted: some of it is behind the camera' : `${v.pixels} pixels across it, ${v.required} needed`),
+  depth_out_of_range: v => `it is ${v.depth.near} to ${v.depth.far} mm away, the camera measures ${v.range.near} to ${v.range.far} mm`,
+})
+
+/**
+ * What a camera's check found, in words (ADR-208): why not, and what was not looked at.
+ * No line for a check that judged nothing.
+ * @param {object} check  a row of `ContextService.projectChecks()`
+ * @returns {string[]}
+ */
+export function cameraCheckLines(check) {
+  if (check.kind !== 'camera_sees' || !check.detail) return []
+  return [
+    ...check.violations.map(v => {
+      const say = WHY_NOT_SEEN[v.kind]
+      if (!say) throw new Error(`cameraCheckLines: undeclared violation "${v.kind}"`)
+      return say(v, check.detail)
+    }),
+    ...(check.detail.margin === null ? ['not looked at: the part standing off its spot'] : []),
+  ]
 }
 
 const PHASE_WORDS = Object.freeze({

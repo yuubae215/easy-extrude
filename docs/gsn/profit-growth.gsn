@@ -472,6 +472,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-105-unexamined-is-not-clear.gsn"
 
+                                    solution Adr208Tree
+                                    uuid 053918ec-6ae4-4684-a9d6-6859d9f6b5d2
+                                    summary "ADR-208 の論証木 (top goal OnePlaceOfThePartIsAskedAbout) を吊る。ワークの一部だけ写ればよいとき、その場所を検査で問える。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-208-a-check-can-ask-for-one-place-on-the-part.gsn"
+
                                     solution Adr206Tree
                                     uuid ebe3ac6f-bf18-4d4b-84f7-388891ab8381
                                     summary "ADR-206 の論証木 (top goal ATypedValueIsCheckedByEye) を吊る。入力中の値が置く物と長さを、決める前に 3D で確かめられる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

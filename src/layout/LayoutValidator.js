@@ -17,6 +17,7 @@ import {
 import { hollowBodyGap, trayNormalFormGap } from '../domain/hollowBody.js'
 import { viewerFrameGap } from '../domain/viewerFrame.js'
 import { flowNodeIssues } from '../domain/flowNode.js'
+import { lookAreaIssues } from '../domain/lookPlace.js'
 import { trafficIssues } from '../domain/traffic.js'
 import { transferDeclarationErrors } from '../domain/transfer.js'
 import { isRetiredRelationWord, unclaimedIssues } from './LegacyRelations.js'
@@ -84,6 +85,12 @@ export function validateLayoutDsl(dsl) {
         errors.push(`entities[${i}] ("${entity.ref}") flowNode: only a Solid declares itself a node of the material flow`)
       }
       for (const issue of flowNodeIssues(entity.flowNode)) errors.push(`entities[${i}] ("${entity.ref}") ${issue}`)
+    }
+
+    // ADR-208: a place to look at is a frame; a part has it by carrying the frame.
+    if (entity.lookArea !== undefined && entity.lookArea !== null) {
+      if (entity.type !== 'CoordinateFrame') errors.push(`entities[${i}] ("${entity.ref}") lookArea: only a CoordinateFrame is a place to look at`)
+      for (const issue of lookAreaIssues(entity.lookArea)) errors.push(`entities[${i}] ("${entity.ref}") ${issue}`)
     }
 
     // ADR-197 D11: what passes along a Route is the line's to say.

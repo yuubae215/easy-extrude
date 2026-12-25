@@ -24,7 +24,7 @@
 | 閉じ軸 → ロール | 閉じ軸を進入に直交な面へ射影し `_basis_from_z` と同じ gauge で `atan2` | `core/…/engine/pose_codec.py: roll_aligning_x` | core のみ |
 | 手の干渉 (形) | 筐体 + 開いた爪 / カップを flange 座標の OBB に置き、進入線分上 6 点で障害物と分離軸判定 (15 軸) (ADR-152 D5) | `core/…/engine/feasibility.py: NaiveHandCollisionChecker` / `types.py: obb_overlap` | core のみ |
 | 面の世界向きの語 | 局所面の法線を物体の四元数で回し、最も近い世界軸 (ROS: 前/後/左/右/上/下)、30° 超は `tilted` (ADR-152 D2) | `src/domain/graspFeature.js: faceWorldWord` | front (公知の閉形式・表示) |
-| 見えるか (検査 `camera_sees`) | ワークの箱の 8 隅をカメラの光学座標へ回し、`\|x/z\| ≤ tan(半角)` の矩形視野・ピンホール写像の外接の短い辺 (px)・視線方向の深さの範囲を比べる (ADR-197 D3) | `src/context/SensingPreconditions.js: judgeCameraSees` | front |
+| 見えるか (検査 `camera_sees`) | ワークの箱の 8 隅をカメラの光学座標へ回し、`\|x/z\| ≤ tan(半角)` の矩形視野・ピンホール写像の外接の短い辺 (px)・視線方向の深さの範囲を比べる (ADR-197 D3)。相手が見る場所なら、その矩形の 4 隅・法線とカメラの向きの内積・像の上の短い辺で同じことを問う。ずれの余裕 `margin` は、見る場所は面の中で四方へ広げ、部品全体は床の上で前後左右へずらした隅を問う (ADR-208) | `src/context/SensingPreconditions.js: judgeCameraSees` | front |
 | 掴めるか (検査 `hand_fits`) | どれか 1 辺がストロークに入る / 指の長さ ≥ 掴む深さ / いちばん広い面の短い辺 ≥ カップの直径。候補ごとの門 (core) とは別の問い (ADR-197 D3) | `src/context/SensingPreconditions.js: judgeHandFits` | front |
 | 届くか (検査 `robot_reach`、名前で指す形) | ワークを囲む球に Fibonacci 格子で均等に置いた 100 方向 × ロール 8 で UR の閉形式 IK を解き、解の在る方向の割合。手先は「中心からその方向へ出る点」。`preGraspDistance` があれば 20 mm 刻みの MOVL を、関節の飛び ≤ 0.6 rad で辿れるか (ADR-197 D8) | `src/robotics/approachSurvey.js: surveyApproaches` / `src/context/ArmPreconditions.js` | front |
 | 当たらないか (検査 `collision_free`、名前で指す形) | 骨組みの円柱と障害物の箱を、カプセルの距離と、円柱の幅で測る分離軸 (最後は最近点を往復して得た向き) の**両方**が離れていると言えなければ当たり。手先の回転は最後の関節だけなので、腕は 1 度・手は 8 通り。MOVJ は待機姿勢から関節空間の直線を 3° 刻み (ADR-197 D8) | `src/robotics/armBody.js: touches` / 同上 | front (腕に太さが在る。core は線分 — ADR-145) |

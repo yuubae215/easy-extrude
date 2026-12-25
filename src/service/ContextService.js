@@ -35,6 +35,9 @@ import { compileContext } from '../context/ContextCompiler.js'
 import { layoutForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout } from '../context/LayoutReferences.js'
 import { trialThings, withTrial } from '../context/ValueTrial.js'
 import { checksNaming } from '../context/SensingCheckOffers.js'
+import { checksAbout } from '../context/DocBuilder.js'
+import { isLookPlace } from '../domain/lookPlace.js'
+import { cameraDeclarationOf } from '../domain/visionCamera.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
 import {
@@ -829,6 +832,35 @@ export class ContextService extends EventEmitter {
     return { things, checks: checksNaming(this._checksOf(doc, this._validate(doc)), things.map(t => t.ref)) }
   }
 
+  /**
+   * The cameras the document knows and the screen does not have yet, because where they
+   * stand waits for a value (ADR-206 D1). A check can name one before that value is decided.
+   * @returns {{ref: string, label: string}[]}
+   */
+  camerasNotDrawn() {
+    return (this._doc?.specification?.layout?.entities ?? [])
+      .filter(e => cameraDeclarationOf(e) !== null && this.sceneIdForRef(e.ref) === null)
+      .map(e => ({ ref: e.ref, label: e.name ?? e.ref }))
+  }
+
+  /**
+   * The document's places to look at (ADR-208): the scene id of each, the part it is on
+   * (however many frames lie between), and the widest margin a check asks for it.
+   * @returns {{ref: string, id: string|null, partRef: string|null, name: string, size: number[]|null, margin: number|null}[]}
+   */
+  lookPlaces() {
+    const entities = this._doc?.specification?.layout?.entities ?? []
+    const byRef = new Map(entities.map(e => [e.ref, e]))
+    const partOf = e => {
+      const parent = byRef.get(e.parentRef)
+      return parent?.type === 'CoordinateFrame' ? partOf(parent) : parent?.ref ?? null
+    }
+    return entities.filter(isLookPlace).map(e => ({
+      ref: e.ref, id: this.sceneIdForRef(e.ref), partRef: partOf(e), name: e.name, size: e.lookArea.size ?? null,
+      margin: Math.max(0, ...checksAbout(this._doc, e.ref).map(c => c.predicate.margin ?? 0)) || null,
+    }))
+  }
+
   /** Whether a decision already carries this conflict's value. */
   conflictIsDecided(conflictRef) { return decisionFor(this._doc, conflictRef) !== null }
 
@@ -840,6 +872,7 @@ export class ContextService extends EventEmitter {
   _checksOf(doc, validatorResult) {
     const byRef = new Map((doc?.acceptance ?? []).map(c => [c.ref, c]))
     const unseen = this.bodiesOnlyOnScreen()
+    const placeName = ref => doc.specification?.layout?.entities?.find(e => e.ref === ref && isLookPlace(e))?.name ?? null
     return (validatorResult?.checkResults ?? []).map(judged => {
       const check = byRef.get(judged.check)
       const r = this._judgedOnScreen(judged, check?.predicate, unseen, doc)
@@ -852,6 +885,7 @@ export class ContextService extends EventEmitter {
         takeIn:     r.takeIn ?? false,  // ADR-197 D9 — a press can bring what is unseen into the document
         detail:     r.detail ?? null,
         kind:       check?.predicate?.kind ?? null,
+        placeName:  placeName(check?.predicate?.target),   // ADR-208 — null = not about a place to look at
         predicate:  check?.predicate ?? null,
       }
     })

@@ -599,6 +599,98 @@ export function setCheckValue(doc, ref, key, value) {
   return clone
 }
 
+/** A ref no entity of the layout has. */
+function _freeRef(layout, stem) {
+  const taken = new Set(layout.entities.flatMap(e => [e.ref, ...(e.frames ?? []).map(f => f.ref)]))
+  let n = 1
+  while (taken.has(`${stem}_${n}`)) n++
+  return `${stem}_${n}`
+}
+
+/**
+ * Put a place to look at on a part (ADR-208), input-immutable: a frame of its own under
+ * it, traced to what the part rests on. It has no size until somebody says one.
+ *
+ * @param {object} doc
+ * @param {string} partRef
+ * @param {import('../domain/lookPlace.js').Pose} pose  local to the part
+ * @returns {{doc: object, ref: string}}  the new document and the place's ref
+ */
+export function addLookPlace(doc, partRef, { position, rotation }) {
+  const clone = _clone(doc)
+  const { specification: spec } = clone
+  const ref = _freeRef(spec.layout, `${partRef}_place`)
+  const names = new Set(spec.layout.entities.map(e => e.name))
+  let n = 1
+  while (names.has(`Place ${n}`)) n++
+  spec.layout.entities.push({ ref, type: 'CoordinateFrame', name: `Place ${n}`, parentRef: partRef, position, rotation, lookArea: {} })
+  _traceLike(spec, partRef, ref)
+  return { doc: clone, ref }
+}
+
+/** The checks that ask about a thing, by its ref. */
+export function checksAbout(doc, ref) {
+  return (doc?.acceptance ?? []).filter(c => c?.predicate?.target === ref)
+}
+
+/** `clone` without the checks that ask about these refs; a check of a thing that is gone could not be read. */
+function _dropChecksAbout(clone, refs) {
+  if (clone.acceptance) clone.acceptance = clone.acceptance.filter(c => !refs.has(c?.predicate?.target))
+}
+
+/**
+ * Say that a frame is a place to look at, change its size, or (`null`) that it is a plain
+ * frame again — then the checks about it go too (ADR-208). Input-immutable. A frame written
+ * inside its part becomes an entity of its own, which is where the declaration lives.
+ *
+ * @param {object} doc
+ * @param {string} ref
+ * @param {{size?: number[]}|null} area
+ * @returns {object} new doc
+ */
+export function setLookArea(doc, ref, area) {
+  const holder = doc.specification?.layout?.entities?.find(e => e.frames?.some(f => f.ref === ref))
+  const inside = holder?.frames.find(f => f.ref === ref)
+  const clone = inside
+    ? setFrameParent(doc, ref, { parentRef: holder.ref, position: inside.translation ?? { x: 0, y: 0, z: 0 }, rotation: inside.rotation ?? { x: 0, y: 0, z: 0, w: 1 } })
+    : _clone(doc)
+  const entity = clone.specification?.layout?.entities?.find(e => e.ref === ref)
+  if (!entity) return clone
+  if (area === null) { delete entity.lookArea; _dropChecksAbout(clone, new Set([ref])) }
+  else entity.lookArea = _clone(area)
+  return clone
+}
+
+/**
+ * Take a place to look at off its part (ADR-208), input-immutable: the frame, what hangs
+ * from it, their traces and links, and the checks about them.
+ * @param {object} doc
+ * @param {string} ref
+ * @returns {object} new doc
+ */
+export function removeLookPlace(doc, ref) {
+  const clone = _clone(doc)
+  const { specification: spec } = clone
+  const gone = new Set([ref])
+  const hangs = e => gone.has(e.parentRef) && !gone.has(e.ref)
+  for (let e = spec.layout.entities.find(hangs); e; e = spec.layout.entities.find(hangs)) gone.add(e.ref)
+  spec.layout.entities = spec.layout.entities.filter(e => !gone.has(e.ref))
+  const cut = (spec.layout.constraints ?? []).filter(c => gone.has(c.source) || gone.has(c.target))
+  if (cut.length) spec.layout.constraints = spec.layout.constraints.filter(c => !cut.includes(c))
+  const untraced = new Set([...gone, ...cut.map(constraintRef)])
+  if (spec.trace) spec.trace = spec.trace.filter(t => !untraced.has(t.to))
+  _dropChecksAbout(clone, gone)
+  return clone
+}
+
+/** Name an entity of the layout, input-immutable. A ref with no entity is a no-op clone. */
+export function setEntityName(doc, ref, name) {
+  const clone = _clone(doc)
+  const entity = clone.specification?.layout?.entities?.find(e => e.ref === ref)
+  if (entity) entity.name = name
+  return clone
+}
+
 /** Entity kinds → their doc array key (mirrors SeedAnchor's map). */
 const KIND_ARRAY = {
   actor:       'actors',

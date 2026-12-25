@@ -42,6 +42,7 @@ export const INPUT_WORDS = Object.freeze({
   // Placing and drawing.
   PLACE_POINT:      row('Click to place', 'Tap to place'),
   PLACE_FRAME:      row('Click to place frame — Esc to cancel', 'Tap a surface to place the frame'),
+  PLACE_TO_LOOK_AT: row('Click the place to look at on the part — Esc to cancel', 'Tap the place to look at on the part'),
   PICK_LINK_TARGET: row('Click target entity  [Esc: cancel]', 'Tap what to link it to'),
   PICK_MOUNT_FRAME: row('Click target frame (or empty space to cancel)', 'Tap the frame to mount it on'),
   MEASURE_START:    row('Click to set start point', 'Tap the start point'),
