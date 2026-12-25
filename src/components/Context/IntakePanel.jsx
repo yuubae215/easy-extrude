@@ -434,7 +434,9 @@ function Reveal({ children }) {
 // An existing entry as an interactive card: hover lifts it and reveals the ✎
 // affordance so the read-only list visibly becomes editable. `flash` replays the
 // same amber landing flash the add form uses, as the "landed" confirmation.
-export function EntryCard({ children, onEdit, flash, badge, editable = true }) {
+// `remove` puts a delete button on the row itself: behind the edit form alone,
+// nobody found it (#480).
+export function EntryCard({ children, onEdit, flash, badge, editable = true, remove = null }) {
   const [hover, setHover] = useState(false)
   return (
     <div
@@ -455,6 +457,13 @@ export function EntryCard({ children, onEdit, flash, badge, editable = true }) {
       {badge}
       {editable && (
         <span style={{ color: hover ? '#5a9bf5' : '#4a4a4a', fontSize: '11px', flexShrink: 0 }}>✎</span>
+      )}
+      {remove && (
+        <button type="button" aria-label={`Remove ${remove.name}`} title="Remove — Undo brings it back"
+          onClick={e => { e.stopPropagation(); remove.run() }}
+          style={{ ...btnStyle(false), flexShrink: 0, padding: '2px 8px', background: 'transparent', color: COLOR.textSecondary }}>
+          🗑
+        </button>
       )}
     </div>
   )
@@ -503,6 +512,17 @@ function EditorFooter({ onSave, canSave, onCancel, onRemove, saveLabel = 'Save' 
         style={{ ...btnStyle(false), marginLeft: 'auto', color: '#e08585', background: 'transparent', border: '1px solid #5a3333' }}>
         🗑 Remove
       </button>
+    </div>
+  )
+}
+
+// Add / Cancel footer of a form for something new. Cancel drops what was typed
+// and says where that leads by doing it: the caller closes the form (#480).
+function CreateFooter({ label, onAdd, canAdd, onCancel }) {
+  return (
+    <div data-create-footer style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '4px' }}>
+      <button onClick={onAdd} style={btnStyle(true)} disabled={!canAdd}>{label}</button>
+      <button onClick={onCancel} style={btnStyle(false)}>Cancel</button>
     </div>
   )
 }
@@ -628,7 +648,7 @@ export function ActorForm({ mode = 'create', initial = null, actors, seedActors 
       <GapNote gaps={gaps} />
       {isEdit
         ? <EditorFooter onSave={submit} canSave={gaps.length === 0} onCancel={onCancel} onRemove={onRemove} />
-        : <button onClick={submit} style={btnStyle(true)} disabled={gaps.length > 0}>+ Add Actor</button>
+        : <CreateFooter label="+ Add Actor" onAdd={submit} canAdd={gaps.length === 0} onCancel={onCancel} />
       }
     </div>
   )
@@ -721,7 +741,7 @@ export function VariableForm({ mode = 'create', initial = null, variables, seedV
       <GapNote gaps={gaps} />
       {isEdit
         ? <EditorFooter onSave={submit} canSave={gaps.length === 0} onCancel={onCancel} onRemove={onRemove} />
-        : <button onClick={submit} style={btnStyle(true)} disabled={gaps.length > 0}>+ Add Variable</button>
+        : <CreateFooter label="+ Add Variable" onAdd={submit} canAdd={gaps.length === 0} onCancel={onCancel} />
       }
     </div>
   )
@@ -943,7 +963,7 @@ export function RequirementForm({ mode = 'create', initial = null, actors, varia
       <GapNote gaps={gaps} />
       {isEdit
         ? <EditorFooter onSave={submit} canSave={gaps.length === 0} onCancel={onCancel} onRemove={onRemove} />
-        : <button onClick={submit} style={btnStyle(true)} disabled={gaps.length > 0}>+ Add Requirement</button>
+        : <CreateFooter label="+ Add Requirement" onAdd={submit} canAdd={gaps.length === 0} onCancel={onCancel} />
       }
     </div>
   )
@@ -1123,13 +1143,13 @@ export function IntakePanel() {
             />
           </Reveal>
         ) : (
-          <EntryCard key={a.ref} onEdit={() => beginEdit('actor', a.ref)} flash={flash === keyOf('actor', a.ref)}>
+          <EntryCard key={a.ref} remove={{ name: a.ref, run: () => onRemove('actor', a.ref) }} onEdit={() => beginEdit('actor', a.ref)} flash={flash === keyOf('actor', a.ref)}>
             <ActorSummary a={a} />
           </EntryCard>
         ))}
         {!isEditingKind(editing, 'actor') && (
           <div style={{ marginTop: actors.length ? '6px' : 0 }}>
-            <ActorForm actors={actors} seedActors={seedIndex.actors} onAdd={d => onAdd('actor', d)} />
+            <ActorForm actors={actors} seedActors={seedIndex.actors} onAdd={d => onAdd('actor', d)} onCancel={() => setOpenActor(false)} />
           </div>
         )}
       </Section>
@@ -1152,13 +1172,13 @@ export function IntakePanel() {
             />
           </Reveal>
         ) : (
-          <EntryCard key={v.ref} onEdit={() => beginEdit('variable', v.ref)} flash={flash === keyOf('variable', v.ref)}>
+          <EntryCard key={v.ref} remove={{ name: v.ref, run: () => onRemove('variable', v.ref) }} onEdit={() => beginEdit('variable', v.ref)} flash={flash === keyOf('variable', v.ref)}>
             <VariableSummary v={v} />
           </EntryCard>
         ))}
         {!isEditingKind(editing, 'variable') && (
           <div style={{ marginTop: variables.length ? '6px' : 0 }}>
-            <VariableForm variables={variables} seedVariables={seedIndex.variables} onAdd={d => onAdd('variable', d)} />
+            <VariableForm variables={variables} seedVariables={seedIndex.variables} onAdd={d => onAdd('variable', d)} onCancel={() => setOpenVar(false)} />
           </div>
         )}
       </Section>
@@ -1192,6 +1212,7 @@ export function IntakePanel() {
           return (
             <EntryCard
               key={r.ref}
+              remove={{ name: r.ref, run: () => onRemove('requirement', r.ref) }}
               editable={!isRegion}
               onEdit={() => beginEdit('requirement', r.ref)}
               flash={flash === keyOf('requirement', r.ref)}
@@ -1212,6 +1233,7 @@ export function IntakePanel() {
               requirements={requirements}
               seedReqs={seedIndex.requirements}
               onAdd={d => onAdd('requirement', d)}
+              onCancel={() => setOpenReq(false)}
               onPreview={spec => callbacks.onIntakePreview?.(spec)}
             />
           </div>

@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * From an empty project to a finished requirement without typing — Issue #480.
@@ -96,11 +97,69 @@ for (const [route, open] of Object.entries(ROUTES)) {
   })
 }
 
-test('writing your own is one tap away, and so are the examples', async ({ page }) => {
+test('writing your own is one tap away, and Cancel comes back to the examples', async ({ page }) => {
   await openGuided(page)
   await press(page, '✎ Write my own')
   await expect(page.getByPlaceholder('a_robot')).toHaveValue('')
-  await press(page, '← Back to examples')
+  await inSight(page.getByRole('button', { name: 'Cancel', exact: true }))
+  await press(page, 'Cancel')
   await pick(page, 'robot_engineer').tap()
   await expect(page.getByPlaceholder('a_robot')).toHaveValue('robot_engineer')
+  await inSight(page.getByRole('button', { name: 'Cancel', exact: true }))
+  await press(page, 'Cancel')
+  await expect(pick(page, 'robot_engineer')).toBeVisible()   // nothing was added
+})
+
+test('Expert form: Cancel closes the new variable and drops what was typed', async ({ page }) => {
+  await openGuided(page)
+  await press(page, 'Expert form')
+  await press(page, '▸ Variables')
+  const name = page.getByPlaceholder('v_reach', { exact: true }).first()
+  await name.fill('v_mistake')
+  await page.getByRole('button', { name: 'Cancel', exact: true }).last().tap()
+  await expect(page.getByRole('button', { name: '+ Add Variable', exact: true })).toHaveCount(0)
+  await press(page, '▸ Variables')
+  await expect(name).toHaveValue('')
+})
+
+test('what was added can be removed from its row, and Undo brings it back', async ({ page }) => {
+  await ROUTES['the start screen'](page)
+  await pick(page, 'vision_engineer').tap()
+  await press(page, '+ Add Actor')
+  const remove = page.getByRole('button', { name: 'Remove vision_engineer', exact: true })
+  await remove.tap()
+  await expect(remove).toHaveCount(0)
+  await expect(pick(page, 'vision_engineer')).toBeVisible()   // offered again
+  await page.getByRole('button', { name: /^Undo/ }).tap()
+  await expect(remove).toBeVisible()
+  await press(page, 'Expert form')
+  await remove.tap()
+  await expect(remove).toHaveCount(0)
+})
+
+test('an empty scene does not lay its first moves over the form', async ({ page }) => {
+  await openApp(page, { home: true })
+  await page.getByRole('button', { name: /^Empty project/ }).tap()
+  await store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)`)
+  await page.keyboard.press('Delete')
+  const firstMoves = page.locator('[data-empty-scene-prompt]')
+  await expect(firstMoves).toBeVisible()
+  await guidedFromStartMenu(page)
+  await expect(pick(page, 'vision_engineer')).toBeVisible()
+  await expect(firstMoves).toHaveCount(0)
+})
+
+test('closing the requirements panel halfway does not stop the form', async ({ page }) => {
+  await openGuided(page)
+  await pick(page, 'vision_engineer').tap()
+  await press(page, '+ Add Actor')
+  await press(page, 'Next →')
+  await pick(page, 'v_camera_distance').tap()
+  await press(page, '+ Add Variable')
+  await store(page, 's.callbacks.onContextExit()')
+  await press(page, 'Next →')
+  await pick(page, 'r_camera_detail').tap()
+  await press(page, '+ Add Requirement')
+  await press(page, 'Review →')
+  await expect(page.getByText('1 actor · 1 variable · 1 requirement')).toBeVisible()
 })

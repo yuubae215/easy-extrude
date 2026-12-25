@@ -949,9 +949,11 @@ Intake; the expert Intake tab stays one tab away (progressive disclosure — ADR
 **Each step starts from examples, not from a blank form** (Issue #480, `GuidedEntry` over
 `src/context/IntakeExamples.js`): a list of ready entries (label + one line). Picking one opens the
 form with every field filled and says the values are examples; **✎ Write my own** opens it blank, and
-**← Back to examples** returns. Examples already in the file are not offered again, and the
+**Cancel** (pinned beside Add) returns to the list with nothing added. Every added entry has a **🗑** on
+its row, here and in the Expert form (undoable). Examples already in the file are not offered again, and the
 requirements step offers only those about a variable that is in the file. A forked template opens on
-the form, whose seed chips are its examples. The Expert tab is unchanged.
+the form, whose seed chips are its examples. In the Expert form, Cancel closes the section and drops
+what was typed.
 The **variables** step additionally embeds the parametric asset viewer (declared by the
 definition asset's `assetSource` flag — ADR-063 Phase 5), so the step gate can be satisfied by
 shaping an asset in 3-D instead of typing.
