@@ -184,7 +184,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove, che
   )
 }
 
-const CHECK_WORD = Object.freeze({
+export const CHECK_WORD = Object.freeze({
   pass:    Object.freeze({ word: 'yes', color: COLOR.factTone }),
   fail:    Object.freeze({ word: 'no', color: COLOR.cautionTone }),
   blocked: Object.freeze({ word: 'cannot tell yet', color: COLOR.cautionTone }),

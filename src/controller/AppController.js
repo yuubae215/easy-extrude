@@ -87,7 +87,7 @@ import { BootReveal }                 from '../view/BootReveal.js'
 import { MIN_FRAME_RADIUS, EMPTY_SCENE_RADIUS, BOOT_VIEW_RADIUS } from '../view/CameraMath.js'
 import { PROJECTION }                 from '../view/SceneView.js'
 import { CameraFlight }               from '../view/CameraFlight.js'
-import { frustumForDistance, panIntoRect } from '../view/CameraMath.js'
+import { clipPlanesFor, frustumForDistance, panIntoRect, reframed } from '../view/CameraMath.js'
 import { createLandingEffect, planLandingEffect } from '../view/LandingEffects.js'
 import { lifecycleShapeOf }           from './lifecycleShape.js'
 import { lifecycleDescriptor, boundsOf } from '../view/CommandFeedbackMath.js'
@@ -2965,13 +2965,38 @@ export class AppController {
   bringIntoView(id) {
     const sphere = this._boundingSphereOf([id])
     if (!sphere) return
+    const { pose, view, rect } = this._freeView()
+    const moved = panIntoRect(sphere.center, pose, view, rect)
+    if (moved) this.flyToView(moved)
+  }
+
+  /**
+   * Make points that belong to no entity visible together with the scene (ADR-206 D4:
+   * what a tried value places). All of them in sight already: nothing moves, so
+   * typing the next digit does not shake the view (`reframed` says when it does).
+   * @param {THREE.Vector3[]} points
+   */
+  bringPointsIntoView(points) {
+    const { pose, view, rect } = this._freeView()
+    if (points.length === 0) return
+    const box = new THREE.Box3().setFromPoints(points)
+    const scene = this._boundingSphereOf([...this._scene.objects.keys()])
+    if (scene) box.union(new THREE.Sphere(scene.center, scene.radius).getBoundingBox(new THREE.Box3()))
+    const { radius, center } = box.getBoundingSphere(new THREE.Sphere())
+    const end = reframed(points, { center, radius: Math.max(radius, MIN_FRAME_RADIUS) }, pose, view, rect)
+    if (end) this.flyToView({ ...end, ...clipPlanesFor(end.radius, end.dist, this._sceneView.camera.far) })
+  }
+
+  /** The current pose, the canvas, and the part of it no panel covers, less a small edge. */
+  _freeView() {
     const { camera, controls, projection } = this._sceneView
     const free  = freeViewRect({ ...this._edgeOccupancy(), rightOffset: useUIStore.getState().gizmoRightOffset, viewportWidth: window.innerWidth })
     const inset = 24   // px: the centre just inside the edge still leaves most of the thing outside
-    const rect  = { left: free.left + inset, top: free.top + inset, right: free.right - inset, bottom: free.bottom - inset }
-    const view  = { width: window.innerWidth, height: window.innerHeight, fovDeg: camera.fov, ortho: projection === PROJECTION.ORTHOGRAPHIC }
-    const pose  = panIntoRect(sphere.center, { position: camera.position, target: controls.target, up: camera.up }, view, rect)
-    if (pose) this.flyToView(pose)
+    return {
+      rect: { left: free.left + inset, top: free.top + inset, right: free.right - inset, bottom: free.bottom - inset },
+      view: { width: window.innerWidth, height: window.innerHeight, fovDeg: camera.fov, ortho: projection === PROJECTION.ORTHOGRAPHIC },
+      pose: { position: camera.position, target: controls.target, up: camera.up },
+    }
   }
 
   /**
@@ -2997,12 +3022,12 @@ export class AppController {
    * GizmoView._applyInstant), then ease only the position/target through a
    * `MotionGovernor` transient. This replaces the gizmo's old single-frame
    * teleport that bypassed the whole motion system (the "sudden jump").
-   * @param {{position:THREE.Vector3, target:THREE.Vector3, up:THREE.Vector3}} pose
+   * @param {{position:THREE.Vector3, target:THREE.Vector3, up?:THREE.Vector3, near?:number, far?:number}} pose
    * @param {(() => void)|null} [onDone] additive (ADR-072): fires exactly once
    *   when the flight ends in any way — Map Mode uses it for the terminal
    *   projection swap. Existing callers (gizmo) omit it.
    */
-  flyToView({ position, target, up }, onDone = null) {
+  flyToView({ position, target, up, near, far }, onDone = null) {
     const sv = this._sceneView
     if (up) {
       sv.camera.up.copy(up)
@@ -3014,7 +3039,7 @@ export class AppController {
     }
     this._finishBootReveal()   // a deliberate view change supersedes the boot fly-in
     this._finishCameraFlight() // never stack two flights
-    const end = { position, target }
+    const end = { position, target, near, far }
     this._cameraFlight = this._motion.spawn(reduced =>
       new CameraFlight(sv.camera, sv.controls, end, { reduced, onDone }))
   }

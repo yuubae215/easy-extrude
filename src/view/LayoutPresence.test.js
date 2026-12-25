@@ -13,8 +13,9 @@ test('each example template states how many things it puts in 3D (ADR-194 D3)', 
     const doc = JSON.parse(readFileSync(new URL(`../../examples/${t.source.file}`, import.meta.url), 'utf8'))
     counts[t.id] = layoutCountOf(compileContext(doc))
   }
-  // The numbers yuki saw on a phone (2026-12-20): Simple shows nothing, by design.
-  assert.equal(counts.cell_simple, 0)
+  // The numbers yuki saw on a phone (2026-12-20): Simple showed
+  // nothing then; since ADR-206 it has a workpiece, and its camera waits for a value.
+  assert.equal(counts.cell_simple, 1)
   assert.equal(counts.cell_conflict, 7)
   assert.equal(counts.cell_region, 8)
   assert.equal(counts.cell_robotics, 8)

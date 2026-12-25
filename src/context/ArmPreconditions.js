@@ -42,7 +42,7 @@ import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { armBodyFromUrdf, toolBody, axesOf, farthestOf } from '../robotics/armBody.js'
 import { surveyApproaches, PHASE } from '../robotics/approachSurvey.js'
-import { readTarget, MalformedSensingPredicate } from './SensingPreconditions.js'
+import { readTarget, waitsForValue, MalformedSensingPredicate } from './SensingPreconditions.js'
 
 /** The kinds that have a named form. */
 export const ARM_PREDICATE_KINDS = Object.freeze(['robot_reach', 'collision_free'])
@@ -235,7 +235,7 @@ function readRobot(byRef, entities, ref, kind) {
   const blockedBy = []
   if (!isRobotModelId(base.robotModel)) blockedBy.push(`robot "${ref}": ${UNDECLARED_ROBOT_MODEL_REASON}`)
   if (base.parentRef != null) blockedBy.push(`robot "${ref}" stands on frame "${base.parentRef}" — only a base placed in the world is judged yet`)
-  if (!isPlace(base.position)) blockedBy.push(`robot "${ref}" has no position written in the layout`)
+  if (!isPlace(base.position)) blockedBy.push(waitsForValue(`robot "${ref}"`, base.position) ?? `robot "${ref}" has no position written in the layout`)
   const rotation = base.rotation ?? IDENTITY
   if (!isTurn(rotation)) blockedBy.push(`robot "${ref}" has a rotation that is not a quaternion`)
 

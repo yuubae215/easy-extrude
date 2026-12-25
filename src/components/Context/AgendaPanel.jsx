@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { AGENDA_SOURCE, AGENDA_STATE, outcomeProblems, valueAxes } from '../../context/Agenda.js'
 import { ANSWER_KIND } from '../../context/FormProjection.js'
@@ -13,6 +13,7 @@ import { ActorPicker, useActingActor } from './ActorPicker.jsx'
 import { RAISE_ANCHOR } from './RaiseConflict.jsx'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { RangePicture } from './RangePicture.jsx'
+import { TrialIn3D } from './TrialIn3D.jsx'
 import { decisionWords, unitOfVariable } from '../../view/RangeWords.js'
 import { WORLD_LENGTH_UNIT } from '../../view/PanelNumbers.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
@@ -213,7 +214,7 @@ const fieldStyle = (touch) => ({
 })
 
 /** The value and the reason, for a conflict no Decision resolves yet (ADR-199 D2). */
-function OutcomeFields({ conflict, value, onValue, why, onWhy, unit, touch }) {
+function OutcomeFields({ conflict, value, onValue, why, onWhy, unit, touch, children }) {
   const axes = valueAxes(conflict)
   return (
     <div style={{ marginTop: '4px' }}>
@@ -232,6 +233,7 @@ function OutcomeFields({ conflict, value, onValue, why, onWhy, unit, touch }) {
         ))}
         {unit ?? (axes ? WORLD_LENGTH_UNIT : '')}
       </div>
+      {children}
       <textarea
         aria-label="Reason for the decision" rows={2}
         placeholder="Why this value? (saved with the decision)"
@@ -287,7 +289,7 @@ function nominalFrom(conflict, value) {
  * when there is none, what it gives up, and the button. One component because
  * the button's answer depends on what is typed here.
  */
-function DecideConflict({ row, guards, actors, form, requirements, given, variables, callbacks }) {
+function DecideConflict({ row, guards, actors, form, requirements, given, variables, trial, callbacks }) {
   const [value, setValue] = useState({})
   const [why, setWhy] = useState('')
   const touch = isNarrowViewport()
@@ -297,6 +299,15 @@ function DecideConflict({ row, guards, actors, form, requirements, given, variab
 
   const outcome  = decision || !conflict ? null : { nominal: nominalFrom(conflict, value), rationale: why }
   const problems = conflict && !decision ? outcomeProblems(conflict, outcome) : []
+  // Shown in 3D while it is typed, and gone with the row (ADR-206 D2).
+  const nominal    = outcome?.nominal ?? null
+  const nominalKey = JSON.stringify(nominal)
+  const conflictRef = conflict?.ref
+  useEffect(() => {
+    if (conflictRef) callbacks.onTryValue?.(conflictRef, JSON.parse(nominalKey))
+  }, [conflictRef, nominalKey, callbacks])
+  useEffect(() => () => { if (conflictRef) callbacks.onTryValue?.(conflictRef, null) }, [conflictRef, callbacks])
+
   const reasons  = [...(guards.reasons ?? []), ...problems]
   const ready    = guards.ok && problems.length === 0
 
@@ -319,7 +330,9 @@ function DecideConflict({ row, guards, actors, form, requirements, given, variab
         />
       )}
       {conflict && !decision && (
-        <OutcomeFields conflict={conflict} value={value} onValue={setValue} why={why} onWhy={setWhy} unit={unit} touch={touch} />
+        <OutcomeFields conflict={conflict} value={value} onValue={setValue} why={why} onWhy={setWhy} unit={unit} touch={touch}>
+          <TrialIn3D places={guards.places} trial={trial?.conflict === conflict.ref ? trial : null} />
+        </OutcomeFields>
       )}
       <button
         data-decide={row.subject}
@@ -400,7 +413,7 @@ function AgendaRow({ row, guards, actors, keyring, ctx, callbacks }) {
       {open && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
           {!isProposal && guards && (
-            <DecideConflict row={row} guards={guards} actors={actors} form={ctx.form ?? []} requirements={ctx.requirements ?? []} given={ctx.given ?? []} variables={ctx.variables ?? []} callbacks={callbacks} />
+            <DecideConflict row={row} guards={guards} actors={actors} form={ctx.form ?? []} requirements={ctx.requirements ?? []} given={ctx.given ?? []} trial={ctx.trial} variables={ctx.variables ?? []} callbacks={callbacks} />
           )}
           {isProposal && <button
             onClick={() => callbacks.onProposalApprove?.(row.ref)}

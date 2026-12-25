@@ -877,7 +877,11 @@ field, then `Decide`. The **range picture** (`RangePicture`, #483) draws every p
 picture per axis. As the value is typed a line marks it across the ranges, each range turns green (`✓ inside`)
 or yellow (`✕ outside`), and a requirement with a computable formula says what the value gives it (`resolution
 would be 8.75 px/mm — needs at least 10`). The scale stays put; a value past its ends stands at the edge with
-an arrow. While `Decide` is disabled the row says why; a requirement
+an arrow. **The value in 3D** (`TrialIn3D` + `TrialView`, ADR-206): the things the value places appear see-through in
+yellow, with a line as long as the value labelled `v_working_distance = 400 mm`, and the row says what the checks on them
+answer (`If 400 mm: Can … see …? yes`) without counting it top left. Before a value the row says what typing one will
+show; a value nothing in 3D uses says so. The view moves only when what is shown is out of sight or a dot. Leaving the
+row without deciding takes it away. While `Decide` is disabled the row says why; a requirement
 nobody owns yet is asked about on the same row (`Owner of …`), so the Questions tab is not needed. After it, the row keeps the value and the reason, and
 every panel reads the conflict as resolved. On a phone the fields are 16px and `Decide` is 44px tall.
 

@@ -14,6 +14,8 @@
  *   { "$decision": "d_bench_distance" }            → decision.nominal, verbatim
  *   { "$decision": "d_footprint.x" }               → one axis of a decided position
  *   { "$decision": "d_cell_joint.v_robot_base_x" } → one variable of a joint decision
+ *   { "$variable": "v_working_distance" }          → the value decided for a variable; until then
+ *                                                    the thing it places is left out (ADR-206)
  *   { "$expr":     "f_bench.attrs.height.value / 2" } → safe arithmetic (+ - * / parens)
  *
  * Resolution rules enforce the constitutional invariants:
@@ -24,13 +26,13 @@
  */
 
 import { validateContext, constraintRef } from './ContextValidator.js'
-import { makeResolver, resolveNode, decisionRefsOf } from './LayoutReferences.js'
+import { resolverOf, drawableLayout, markerOf, decisionRefsOf, UndecidedVariable } from './LayoutReferences.js'
 
 export { resolveNode } from './LayoutReferences.js'
 
 /**
  * @param {object} ctx — Context DSL object (context/0.1, 0.2, or 0.3)
- * @returns {{ layoutDsl: object, openQuestions: object[], blockedChecks: object[], trace: object[],
+ * @returns {{ layoutDsl: object, undecided: string[], openQuestions: object[], blockedChecks: object[], trace: object[],
  *             provenance: object[], conflicts: object[], negotiationClusters: object[],
  *             promoted: string[], checkResults: object[] }}
  * @throws {Error} on validation failure or unresolvable references
@@ -41,14 +43,11 @@ export function compileContext(ctx) {
     throw new Error(`Context DSL validation failed:\n  - ${result.errors.join('\n  - ')}`)
   }
 
-  const facts     = new Map((ctx.given     ?? []).map(f => [f.ref, f]))
-  const decisions = new Map((ctx.decisions ?? []).map(d => [d.ref, d]))
-  const resolver  = makeResolver(facts, decisions)
-
-  const layoutDsl = resolveNode(ctx.specification.layout, resolver)
+  const { layout: layoutDsl, undecided } = drawableLayout(ctx.specification.layout, resolverOf(ctx))
 
   return {
     layoutDsl,
+    undecided,
     openQuestions:       result.openQuestions,
     blockedChecks:       result.blockedChecks,
     trace:               ctx.specification.trace ?? [],
@@ -75,7 +74,9 @@ export function compileContext(ctx) {
  *   { entityRef, path, marker: 'decision', ref, nominal, status, decidedBy,
  *     rationale, resolvesFact, interval, unit }
  *   { entityRef, path, marker: 'fact', ref, value }
+ *   { entityRef, path, marker: 'variable', ref, value }
  *   { entityRef, path, marker: 'expr', source, value }
+ * A marker still waiting for a variable has no record: nothing was placed by it.
  *
  * entityRef is the layout entity ref, or constraintRef(c) for constraints.
  * path is dot-joined relative to the entity ("position.x", "frames.0.translation.z").
@@ -86,7 +87,7 @@ export function compileContext(ctx) {
 export function extractProvenance(ctx) {
   const facts     = new Map((ctx.given     ?? []).map(f => [f.ref, f]))
   const decisions = new Map((ctx.decisions ?? []).map(d => [d.ref, d]))
-  const resolver  = makeResolver(facts, decisions)
+  const resolver  = resolverOf(ctx)
   const layout    = ctx.specification?.layout ?? {}
   const records   = []
 
@@ -97,10 +98,10 @@ export function extractProvenance(ctx) {
     }
     if (node === null || typeof node !== 'object') return
 
-    const keys = Object.keys(node)
-    if (keys.length === 1 && (keys[0] === '$fact' || keys[0] === '$decision' || keys[0] === '$expr')) {
+    const marker = markerOf(node)
+    if (marker) {
       const path = segs.join('.')
-      if (keys[0] === '$decision') {
+      if (marker === '$decision') {
         const decision = decisions.get(decisionRefsOf(node, decisions)[0])
         const fact     = decision ? facts.get(decision.resolves) : undefined
         records.push({
@@ -114,10 +115,16 @@ export function extractProvenance(ctx) {
           interval:     fact?.quantity?.interval ?? null,
           unit:         fact?.quantity?.unit     ?? null,
         })
-      } else if (keys[0] === '$fact') {
+      } else if (marker === '$fact') {
         records.push({ entityRef, path, marker: 'fact', ref: node.$fact, value: resolver.fact(node.$fact) })
       } else {
-        records.push({ entityRef, path, marker: 'expr', source: node.$expr, value: resolver.expr(node.$expr) })
+        try {
+          records.push(marker === '$variable'
+            ? { entityRef, path, marker: 'variable', ref: node.$variable, value: resolver.variable(node.$variable) }
+            : { entityRef, path, marker: 'expr', source: node.$expr, value: resolver.expr(node.$expr) })
+        } catch (e) {
+          if (!(e instanceof UndecidedVariable)) throw e
+        }
       }
       return
     }

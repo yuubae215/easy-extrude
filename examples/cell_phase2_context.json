@@ -49,13 +49,43 @@
   "specification": {
     "layout": {
       "version": "layout/1.0",
-      "meta": { "name": "Phase 2 minimal layout", "description": "An empty layout that only checks requirements." },
+      "meta": { "name": "Phase 2 minimal layout", "description": "A workpiece and the camera that looks at it. The camera stands where the working distance puts it, so it appears once that value is decided." },
       "strategy": "manual",
-      "entities": [],
+      "entities": [
+        {
+          "ref": "workpiece",
+          "type": "Solid",
+          "name": "Workpiece",
+          "dimensions": { "x": 120, "y": 80, "z": 60 },
+          "position": { "x": 0, "y": 0, "z": 30 }
+        },
+        {
+          "ref": "imaging_camera",
+          "type": "CoordinateFrame",
+          "name": "Camera",
+          "description": "Looks straight down from the working distance above the top of the workpiece (z = 60). Its field of view gives the resolution the requirement computes: 2448 px over 3500 / WD px/mm.",
+          "position": { "x": 0, "y": 0, "z": { "$expr": "60 + v_working_distance" } },
+          "rotation": { "x": 1, "y": 0, "z": 0, "w": 0 },
+          "camera": {
+            "fovHalfAngles": { "horizontal": 0.3364, "vertical": 0.2846 },
+            "resolution": { "width": 2448, "height": 2048 }
+          }
+        }
+      ],
       "constraints": []
     },
-    "trace": []
+    "trace": [
+      { "from": "r_resolution", "to": "workpiece", "kind": "constrains" },
+      { "from": "r_resolution", "to": "imaging_camera", "kind": "constrains" }
+    ]
   },
 
-  "acceptance": []
+  "acceptance": [
+    {
+      "ref": "a_sees_workpiece",
+      "mode": "static",
+      "predicate": { "kind": "camera_sees", "camera": "imaging_camera", "target": "workpiece", "minPixels": 400 },
+      "requires": []
+    }
+  ]
 }

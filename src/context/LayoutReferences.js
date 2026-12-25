@@ -1,6 +1,6 @@
 /**
- * LayoutReferences — what a `$fact` / `$decision` / `$expr` marker inside
- * `specification.layout` stands for. Pure (PHILOSOPHY #3).
+ * LayoutReferences — what a `$fact` / `$decision` / `$variable` / `$expr` marker
+ * inside `specification.layout` stands for. Pure (PHILOSOPHY #3).
  *
  * One reading, three users: the compiler (the 3D scene), the validator (the
  * checks — a check judges the thing where the decided value puts it, ADR-201 D3)
@@ -9,7 +9,7 @@
  * the same time "not written" to every check.
  */
 
-import { UNKNOWN } from './ContextDslSchema.js'
+import { UNKNOWN, CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
 
 /** Navigate an object along a path segment array; undefined if missing. */
 export function navigate(obj, segments) {
@@ -23,20 +23,61 @@ export function navigate(obj, segments) {
 
 const byRef = (list) => new Map((list ?? []).map(e => [e.ref, e]))
 
-/** The resolver of a document's own facts and decisions. */
-export const resolverOf = (doc) => makeResolver(byRef(doc?.given), byRef(doc?.decisions))
+/** The resolver of a document's own facts, decisions and variables. */
+export const resolverOf = (doc) => makeResolver(byRef(doc?.given), byRef(doc?.decisions), byRef(doc?.variables))
+
+/** Every marker a layout number can be written as. */
+const MARKERS = Object.freeze(['$fact', '$decision', '$variable', '$expr'])
+
+/**
+ * A `$variable` nobody has decided yet (ADR-206 D1). Not a broken reference: the
+ * document is valid and the thing it places has no position until a value is
+ * decided, so whoever draws leaves the thing out and whoever judges says it is
+ * not written.
+ */
+export class UndecidedVariable extends Error {
+  constructor(ref) {
+    super(`$variable "${ref}" has no decided value yet`)
+    this.variable = ref
+  }
+}
+
+/**
+ * The decision that gives a variable its value, or null while there is none: one
+ * that resolves the variable's conflict, or a joint one that names it. The last
+ * one wins, as `decisionFor` reads a conflict's.
+ * @param {Iterable<object>} decisions
+ * @param {string} variable
+ */
+export function decisionOnVariable(decisions, variable) {
+  return [...decisions].findLast(d =>
+    d.nominals ? d.nominals[variable] !== undefined
+      : d.resolves === `${CONFLICT_REF_PREFIX}${variable}` && d.nominal != null) ?? null
+}
+
+const UNDECIDED = '$undecided'
+
+/**
+ * The variable a position (or any map of numbers) of `layoutForChecks` waits for, or null.
+ * @param {object|null|undefined} node
+ * @returns {string|null}
+ */
+export const undecidedVariableIn = (node) =>
+  Object.values(node ?? {}).find(v => v?.[UNDECIDED] !== undefined)?.[UNDECIDED] ?? null
 
 /** The marker's key when the node is one, else null. */
-function markerOf(node) {
+export function markerOf(node) {
   if (node === null || typeof node !== 'object' || Array.isArray(node)) return null
   const keys = Object.keys(node)
-  return keys.length === 1 && ['$fact', '$decision', '$expr'].includes(keys[0]) ? keys[0] : null
+  return keys.length === 1 && MARKERS.includes(keys[0]) ? keys[0] : null
 }
 
 /**
  * The document's layout with its markers replaced by their values, for judging.
  * A marker that cannot be resolved (an unknown fact) stays a marker: whoever
  * needs that number then says it is missing, instead of the document failing.
+ * One that waits for a variable becomes `{ $undecided: <variable> }`, so that the
+ * answer can name what to decide (`undecidedVariableIn`).
  * @param {object|null|undefined} doc
  * @returns {object|undefined}
  */
@@ -46,24 +87,97 @@ export function layoutForChecks(doc) {
     if (Array.isArray(node)) return node.map(walk)
     if (node === null || typeof node !== 'object') return node
     if (markerOf(node)) {
-      try { return resolveNode(node, resolver) } catch { return node }
+      try { return resolveNode(node, resolver) } catch (e) { return e instanceof UndecidedVariable ? { [UNDECIDED]: e.variable } : node }
     }
     return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]))
   }
   return walk(doc?.specification?.layout)
 }
 
+/** The names one marker reads, without their paths; `[]` for a fact marker or none. */
+function namesIn(node) {
+  const marker = markerOf(node)
+  if (marker === '$expr') return tokenize(node.$expr).filter(t => /^[A-Za-z_]/.test(String(t))).map(headOf)
+  return marker === '$decision' || marker === '$variable' ? [headOf(node[marker])] : []
+}
+const headOf = (path) => String(path).split('.')[0]
+
 /**
- * The decisions one marker reads.
+ * The decisions one marker reads — by name, or through a variable they decide.
  * @param {object} node
- * @param {{has(ref: string): boolean}} decisions
+ * @param {Map<string, object>} decisions  ref → decision
  * @returns {string[]}
  */
 export function decisionRefsOf(node, decisions) {
-  const marker = markerOf(node)
-  if (marker !== '$decision' && marker !== '$expr') return []
-  const paths = marker === '$decision' ? [node.$decision] : tokenize(node.$expr).filter(t => /^[A-Za-z_]/.test(String(t)))
-  return [...new Set(paths.map(p => String(p).split('.')[0]))].filter(ref => decisions.has(ref))
+  return [...new Set(namesIn(node).flatMap(name =>
+    decisions.has(name) ? [name] : [decisionOnVariable(decisions.values(), name)?.ref ?? []].flat()))]
+}
+
+/** The variables one marker reads, decided or not. */
+export const variableRefsOf = (node, variables) => [...new Set(namesIn(node))].filter(name => variables.has(name))
+
+/** Every marker under a node, in document order. */
+function markersIn(node) {
+  if (node === null || typeof node !== 'object') return []
+  return markerOf(node) ? [node] : Object.values(node).flatMap(markersIn)
+}
+
+/**
+ * The layout entities a variable's value places, in layout order (ADR-206).
+ * Empty says nothing in 3D uses it.
+ * @param {object|null|undefined} doc
+ * @param {string} variable
+ * @returns {object[]}
+ */
+export function entitiesUsingVariable(doc, variable) {
+  return (doc?.specification?.layout?.entities ?? [])
+    .filter(entity => markersIn(entity).some(m => namesIn(m).includes(variable)))
+}
+
+/**
+ * The values the layout reads through variables: what has to be the same for the
+ * drawn scene to still be the document's.
+ * @returns {string} comparable; equal strings place everything alike
+ */
+export function variableValuesInLayout(doc) {
+  const decisions = doc?.decisions ?? []
+  const names = new Set(markersIn(doc?.specification?.layout).flatMap(namesIn))
+  return JSON.stringify((doc?.variables ?? []).filter(v => names.has(v.ref)).map(v => {
+    const d = decisionOnVariable(decisions, v.ref)
+    return [v.ref, d?.nominals?.[v.ref] ?? d?.nominal ?? null]
+  }))
+}
+
+/**
+ * The layout that can be drawn: markers replaced by their values, and the things
+ * whose position waits for a variable left out, with what hangs on them.
+ * @param {object} layout
+ * @param {ReturnType<typeof makeResolver>} resolver
+ * @returns {{layout: object, undecided: string[]}}  `undecided` — the refs left out
+ * @throws {Error} on any other unresolvable reference
+ */
+export function drawableLayout(layout, resolver) {
+  const undecided = new Set()
+  const entities = []
+  for (const entity of layout.entities ?? []) {
+    try { entities.push(resolveNode(entity, resolver)) } catch (e) {
+      if (!(e instanceof UndecidedVariable)) throw e
+      undecided.add(entity.ref)
+    }
+  }
+  if (undecided.size === 0) return { layout: resolveNode(layout, resolver), undecided: [] }
+  // What is mounted on a thing that is left out has nowhere to stand either.
+  const hangs = (e) => !undecided.has(e.ref) && undecided.has(e.parentRef)
+  for (let e = entities.find(hangs); e; e = entities.find(hangs)) undecided.add(e.ref)
+  const named = (item) => Object.values(item).some(v => typeof v === 'string' && undecided.has(v))
+  const rest = { ...layout, entities: [] }
+  for (const list of ['constraints', 'unclaimedRelations']) {
+    if (rest[list]) rest[list] = rest[list].filter(item => !named(item))
+  }
+  return {
+    layout: { ...resolveNode(rest, resolver), entities: entities.filter(e => !undecided.has(e.ref)) },
+    undecided: [...undecided],
+  }
 }
 
 /**
@@ -74,22 +188,17 @@ export function decisionRefsOf(node, decisions) {
  * @returns {Map<string, string[]>}  decision ref → entity refs, in layout order
  */
 export function entitiesUsingDecisions(doc) {
-  const uses = new Map((doc?.decisions ?? []).map(d => [d.ref, []]))
+  const decisions = byRef(doc?.decisions)
+  const uses = new Map([...decisions.keys()].map(ref => [ref, []]))
   for (const entity of doc?.specification?.layout?.entities ?? []) {
-    const walk = (node) => {
-      for (const ref of decisionRefsOf(node, uses)) {
-        if (!uses.get(ref).includes(entity.ref)) uses.get(ref).push(entity.ref)
-      }
-      if (node !== null && typeof node === 'object') Object.values(node).forEach(walk)
-    }
-    walk(entity)
+    for (const ref of new Set(markersIn(entity).flatMap(m => decisionRefsOf(m, decisions)))) uses.get(ref).push(entity.ref)
   }
   return uses
 }
 
 // ── Reference resolution ──────────────────────────────────────────────────────
 
-export function makeResolver(facts, decisions) {
+export function makeResolver(facts, decisions, variables = new Map()) {
   return {
     fact(path) {
       const [factRef, ...rest] = path.split('.')
@@ -125,9 +234,21 @@ export function makeResolver(facts, decisions) {
       return value
     },
 
-    /** An identifier of an `$expr`: a decision by its ref, otherwise a fact. */
+    // The value a decision gives the variable (ADR-206 D1); `v_x.y` is one axis.
+    variable(path) {
+      const [ref, ...rest] = path.split('.')
+      if (!variables.has(ref)) throw new Error(`$variable "${path}" not found in variables[]`)
+      const decision = decisionOnVariable(decisions.values(), ref)
+      if (!decision) throw new UndecidedVariable(ref)
+      const value = navigate(decision.nominals ? decision.nominals[ref] : decision.nominal, rest)
+      if (typeof value !== 'number') throw new Error(`$variable "${path}": the decided value is not a number there`)
+      return value
+    },
+
+    /** An identifier of an `$expr`: a decision, a variable, otherwise a fact. */
     ident(path) {
-      return decisions.has(path.split('.')[0]) ? this.decision(path) : this.fact(path)
+      const head = headOf(path)
+      return decisions.has(head) ? this.decision(path) : variables.has(head) ? this.variable(path) : this.fact(path)
     },
 
     expr(source) {
@@ -136,7 +257,7 @@ export function makeResolver(facts, decisions) {
   }
 }
 
-/** Deep-walk a JSON node, substituting $fact / $decision / $expr markers. */
+/** Deep-walk a JSON node, substituting its markers. */
 export function resolveNode(node, resolver) {
   if (Array.isArray(node)) return node.map(item => resolveNode(item, resolver))
 
@@ -145,6 +266,7 @@ export function resolveNode(node, resolver) {
     if (keys.length === 1) {
       if (keys[0] === '$fact')     return resolver.fact(node.$fact)
       if (keys[0] === '$decision') return resolver.decision(node.$decision)
+      if (keys[0] === '$variable') return resolver.variable(node.$variable)
       if (keys[0] === '$expr')     return resolver.expr(node.$expr)
     }
     const out = {}

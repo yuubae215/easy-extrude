@@ -104,3 +104,44 @@ test('a region decision reads per axis before it is decided', async ({ page }) =
   await expect(page.locator('[data-range-picture="x"] [data-range-of="r_mech_footprint"]')).toContainText('✕ outside')
   await expect(page.locator('[data-range-picture="y"] [data-range-of="r_mech_footprint"]')).toContainText('✓ inside')
 })
+
+test('a typed value is shown in 3D, twice, and leaves nothing behind until it is decided (ADR-206)', async ({ page }) => {
+  const CONFLICT = 'conflict_v_working_distance'
+  await negotiate(page, 'cell_simple')
+  await declareOwners(page)
+  await raise(page, CONFLICT, 'vision_engineer')
+  const label = page.locator('[data-trial-label]')
+  const value = page.getByLabel('Value to decide')
+  const things = () => store(page, 'return s.outlinerItems.map(i => i.name)')
+  const before = await things()
+
+  for (let round = 0; round < 2; round++) {
+    await value.fill('120')
+    await expect(label).toHaveText('v_working_distance = 120 mm')
+    await expect(page.locator('[data-trial-check="fail"]')).toContainText('If 120 mm')
+    await value.fill('380')
+    await expect(label).toHaveText('v_working_distance = 380 mm')
+    await expect(page.locator('[data-trial-check="pass"]')).toContainText('If 380 mm')
+    // Only shown: the scene and the file's own checks are as they were.
+    expect(await things()).toEqual(before)
+    expect(await store(page, `return s.context.checks.map(c => c.status)`)).toEqual(['blocked'])
+    if (process.env.SHOT && round === 0) { await page.waitForTimeout(700); await page.screenshot({ path: process.env.SHOT + '-d.png' }) }
+    // Leaving the tab without deciding takes it away.
+    await tab(page, 'Matrix').click()
+    await expect(label).toHaveCount(0)
+    await tab(page, 'Floor').click()
+    await expect(page.locator('[data-trial-in-3d]')).toContainText('Enter a value')
+  }
+
+  await value.fill('380')
+  await page.getByTitle('Approve as robot_engineer').click()
+  await page.getByLabel('Reason for the decision').fill('Both can live with it')
+  await page.locator(`[data-decide="${CONFLICT}"]`).click()
+  await expect.poll(things).toContain('Camera')
+  await expect(label).toHaveCount(0)
+  await expect.poll(() => store(page, `return s.context.checks.map(c => c.status)`)).toEqual(['pass'])
+
+  await page.keyboard.press('Control+z')
+  await expect.poll(things).toEqual(before)
+  await expect.poll(() => store(page, `return s.context.checks.map(c => c.status)`)).toEqual(['blocked'])
+})
