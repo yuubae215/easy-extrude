@@ -45,6 +45,9 @@ test('value, reason and Decide are in reach of a finger', async ({ page }) => {
   // Both ranges are on the scale before anything is typed, and neither is judged.
   await expect(page.locator('[data-range-of]')).toHaveCount(2)
   await expect(page.locator('[data-inside]')).toHaveCount(0)
+  // Before a value, the row says that typing one shows something in 3D (ADR-206).
+  await expect(page.locator('[data-trial-in-3d]')).toContainText('Enter a value to see in 3D where it puts: Camera')
+  await expect(page.locator('[data-trial-label]')).toHaveCount(0)
   if (process.env.SHOT) { await page.locator('[data-range-pictures]').scrollIntoViewIfNeeded(); await page.screenshot({ path: process.env.SHOT + '-r0.png' }) }
   // Typed twice: the mark follows the last value, not the one before (#483).
   await value.fill('4000')
@@ -53,7 +56,13 @@ test('value, reason and Decide are in reach of a finger', async ({ page }) => {
   await expect(page.locator('[data-range-mark]')).toHaveText('400 mm')
   await expect(page.locator('[data-range-of="r_wd_floor"]')).toContainText('✓ inside')
   await expect(page.locator('[data-range-of="r_resolution"]')).toContainText('resolution would be 8.75 px/mm — needs at least 10')
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-r1.png' })
+  // The 3D view names the value beside the line, above the panel and inside the screen.
+  const label = page.locator('[data-trial-label]')
+  await expect(label).toHaveText('v_working_distance = 400 mm')
+  const floorTop = async () => (await page.locator('[data-floor-handle]').boundingBox()).y
+  await expect.poll(async () => { const b = await label.boundingBox(); return b.x >= 0 && b.x + b.width <= 386 && b.y > 40 && b.y + b.height < await floorTop() }).toBe(true)
+  await expect(page.locator('[data-trial-check="pass"]')).toContainText('If 400 mm: Can “imaging_camera” see “workpiece”? yes')
+  if (process.env.SHOT) { await page.waitForTimeout(700); await page.screenshot({ path: process.env.SHOT + '-r1.png' }) }
   await value.fill('500')
   await page.getByLabel('Reason for the decision').fill('A longer lens keeps the resolution')
   const decide = page.locator(`[data-decide="${CONFLICT}"]`)

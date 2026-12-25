@@ -27,7 +27,13 @@ const load = name => JSON.parse(readFileSync(join(exampleDir, name), 'utf8'))
 const factory  = () => load('factory_context.json')
 const conflict = () => load('cell_conflict_context.json')
 const region   = () => load('cell_region_context.json')
-const phase2   = () => load('cell_phase2_context.json')   // requirements-only: empty layout
+/** Requirements only: the Simple sample with an empty layout and no checks. */
+const phase2   = () => {
+  const doc = load('cell_phase2_context.json')
+  doc.specification = { ...doc.specification, layout: { ...doc.specification.layout, entities: [] }, trace: [] }
+  doc.acceptance = []
+  return doc
+}
 
 /** A fake SceneService recording importFromJson calls; no THREE, no DOM. */
 function fakeScene() {
@@ -124,8 +130,7 @@ test('loadContext imports an empty scene for a requirements-only (empty-layout) 
   const scene = fakeScene()
   const svc = new ContextService(scene)
 
-  // cell_phase2 is a valid doc whose specification.layout has entities:[]
-  // ("要求のみを検証する空レイアウト"). It must load without throwing.
+  // A valid doc whose specification.layout has entities:[] must load without throwing.
   const doc = phase2()
   const res = await svc.loadContext(doc, VC)
 

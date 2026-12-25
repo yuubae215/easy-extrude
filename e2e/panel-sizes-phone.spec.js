@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { openRequirementsOnly } from './requirementsOnly.js'
 import { store } from './uiStore.js'
 
 /**
@@ -11,11 +12,14 @@ import { store } from './uiStore.js'
 const { viewport: _viewport, ...phone } = devices['Pixel 5']
 test.use({ ...phone, viewport: { width: 375, height: 667 } })
 
-async function openPanel(page, template = 'cell_conflict') {
+const template = id => page => store(page, `return s.callbacks.onSelectTemplate('${id}')`)
+
+/** `open` puts a document in the app: a template, or `openRequirementsOnly`. */
+async function openPanel(page, open = template('cell_conflict')) {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
   await page.goto('./')
   await expect(page.getByRole('button', { name: 'Toggle properties panel' })).toBeVisible()
-  await store(page, `return s.callbacks.onSelectTemplate('${template}')`)
+  await open(page)
   await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
 }
 
@@ -107,7 +111,7 @@ test('a press that leads to the panel lands on its contents, not on a title row'
 })
 
 test('the failing checks open in view even when the panel is large', async ({ page }) => {
-  await openPanel(page, 'cell_robotics')
+  await openPanel(page, template('cell_robotics'))
   const half = await panelTop(page)
   await larger(page).tap()
   // The first of the two is in the closed Properties drawer, off the screen.
@@ -117,7 +121,7 @@ test('the failing checks open in view even when the panel is large', async ({ pa
 })
 
 test('the empty-3D note never lies over the panel or a drawer, twice', async ({ page }) => {
-  await openPanel(page, 'cell_simple')
+  await openPanel(page, openRequirementsOnly)
   const note = page.locator('[data-no-layout-note]')
   for (let round = 0; round < 2; round++) {
     await expect(note).toBeVisible()

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openRequirementsOnly } from './requirementsOnly.js'
 import { store } from './uiStore.js'
 
 /**
@@ -75,13 +76,16 @@ test('from the regions view, "Answer it" leaves it and lands on Questions (PR #5
 
 test('each template card says what it puts in 3D, and an empty view says why', async ({ page }) => {
   await boot(page)
-  await store(page, 's.callbacks.onOpenTemplateGallery()')
-  await expect(page.locator('[data-layout-words="0"]')).toHaveText('No 3D layout — requirements only')
-  await expect(page.locator('[data-layout-words="8"]').first()).toHaveText('3D: 8 things to show')
-  await page.getByText('Robot Cell — Simple', { exact: true }).click()
-
+  await openRequirementsOnly(page)
   await expect.poll(() => store(page, 'return s.context.docMeta?.layoutCount')).toBe(0)
   await expect(page.locator('[data-no-layout-note]')).toContainText('Nothing to show in 3D')
+
+  await store(page, 's.callbacks.onOpenTemplateGallery()')
+  await expect(page.locator('[data-layout-words="1"]').first()).toHaveText('3D: 1 thing to show')
+  await expect(page.locator('[data-layout-words="8"]').first()).toHaveText('3D: 8 things to show')
+  await page.getByRole('button', { name: 'Robot Cell — Simple' }).click()
+  await expect.poll(() => store(page, 'return s.context.docMeta?.layoutCount')).toBe(1)
+  await expect(page.locator('[data-no-layout-note]')).toHaveCount(0)
   // The panel names the file as its card did — no ADR numbers.
   await expect(page.locator('[data-floor-doc-name]')).toHaveText('Robot Cell — Simple')
 

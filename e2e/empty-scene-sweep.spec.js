@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { openRequirementsOnly } from './requirementsOnly.js'
 
 /**
  * Every entrance on an emptied scene — ADR-189 D6 (its "other entrances may still
@@ -97,7 +98,7 @@ for (const withDocument of [false, true]) {
     let names = []
     try {
       if (withDocument) {
-        await press(page, 'onSelectTemplate', 'cell_simple')
+        await openRequirementsOnly(page)
         await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
       }
       await emptyTheScene(page)

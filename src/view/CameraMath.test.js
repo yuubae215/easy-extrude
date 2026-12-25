@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { panIntoRect, focusPose, clipPlanesFor, lerpVec, frustumForDistance, distanceForFrustum } from './CameraMath.js'
+import { reframed, panIntoRect, focusPose, clipPlanesFor, lerpVec, frustumForDistance, distanceForFrustum } from './CameraMath.js'
 
 const C0 = { x: 0, y: 0, z: 0 }
 
@@ -133,4 +133,24 @@ test('panIntoRect: a point already in sight, or behind the camera, moves nothing
 test('panIntoRect: orthographic size does not depend on how far the point is', () => {
   const at = (y) => panIntoRect({ x: 0, y, z: -3 }, POSE, { ...VIEW, ortho: true }, TOP_HALF).position.z
   assert.ok(Math.abs(at(0) - at(5)) < 1e-9)
+})
+
+// ── reframed: what a tried value places comes into the free part (ADR-206 D4) ──
+
+const SPHERE = { center: { x: 0, y: 0, z: 2 }, radius: 2 }
+const ENDS = [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 4 }]
+
+test('reframed: both ends land in the free part, from any start, and a second try moves nothing', () => {
+  for (const from of [-3, -10, -400]) {
+    const start = { ...POSE, position: { x: 0, y: from, z: 0 } }
+    const end = reframed(ENDS, SPHERE, start, VIEW, TOP_HALF)
+    assert.ok(end, `from ${from}`)   // too near, half under the panel, or a dot
+    for (const p of ENDS) {
+      const { x, y } = screenOf(p, end.position)
+      assert.ok(x > TOP_HALF.left && x < TOP_HALF.right && y > TOP_HALF.top && y < TOP_HALF.bottom, `${from}: ${x}, ${y}`)
+    }
+    // Large enough to read: the line takes at least half of the free height.
+    assert.ok(screenOf(ENDS[0], end.position).y - screenOf(ENDS[1], end.position).y > 170)
+    assert.equal(reframed(ENDS, SPHERE, { ...end, up: POSE.up }, VIEW, TOP_HALF), null)
+  }
 })

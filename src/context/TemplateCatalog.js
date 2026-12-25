@@ -40,7 +40,7 @@ export const TEMPLATE_CATALOG = [
   {
     id:          'cell_simple',
     name:        'Robot Cell — Simple',
-    description: '2 actors, 1 variable. Minimal example of the role KPI catalog and form projection.',
+    description: '2 actors, 1 variable. Type a value to see where it puts the camera, then decide.',
     category:    'Robot Cell',
     source:      { kind: 'example', file: 'cell_phase2_context.json' },
   },

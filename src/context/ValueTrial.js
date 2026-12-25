@@ -1,0 +1,85 @@
+/**
+ * ValueTrial — what a value would place, before anyone decides it (ADR-206 D2).
+ *
+ * The trial is the document with one more decision, read by the same resolver and
+ * the same layout compiler as the real one. So the thing shown while a value is
+ * typed stands exactly where it will stand after `Decide`. The document itself
+ * is never changed: a trial is not saved and not undone.
+ *
+ * Pure (PHILOSOPHY #3).
+ */
+
+import { drawableLayout, resolverOf } from './LayoutReferences.js'
+import { compileLayout, buildRefMap } from '../layout/LayoutCompiler.js'
+import { cameraDeclarationOf } from '../domain/visionCamera.js'
+
+const TRIAL_REF = 'd_trial'
+
+/** The document as if this conflict were decided with this value. */
+export const withTrial = (doc, conflict, nominal) => ({
+  ...doc,
+  decisions: [...(doc.decisions ?? []), {
+    ref: TRIAL_REF, resolves: conflict.ref, nominal, status: 'proposed', decidedBy: [], rationale: 'trial',
+  }],
+})
+
+/** Ref → the compiled thing, for what a layout draws at the top level. */
+function placed(doc) {
+  const { layout, undecided } = drawableLayout(doc.specification.layout, resolverOf(doc))
+  if (layout.entities.length === 0) return { layout, undecided, byRef: new Map() }
+  const ids = buildRefMap(layout.entities)
+  const objects = new Map(compileLayout(layout).objects.map(o => [o.id, o]))
+  return { layout, undecided, byRef: new Map(layout.entities.map(e => [e.ref, objects.get(ids.get(e.ref))])) }
+}
+
+/** World pose of a compiled thing the trial view can draw; null for the kinds it cannot. */
+function poseOf(object) {
+  if (object?.type === 'Solid') return { position: object.position, rotation: object.orientation }
+  if (object?.type === 'CoordinateFrame' && object.parentId === null) return { position: object.translation, rotation: object.rotation }
+  return null
+}
+
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+
+/**
+ * @typedef {object} TrialThing
+ * @property {string} ref
+ * @property {string} name
+ * @property {{position: object, rotation: object, size: object|null, fov: object|null}|null} shape
+ *   null when this kind of thing is only drawn once the value is decided
+ * @property {{from: object, to: object}|null} measure
+ *   from where the thing would stand at 0 to where it stands now, when that length IS
+ *   the value — then the line shows what the variable measures; null otherwise
+ * @property {boolean} nowhere  the value gives it no position at all
+ */
+
+/**
+ * The things that get a position from this value.
+ * @param {object} doc
+ * @param {object} conflict  the live conflict being decided
+ * @param {number|Record<string, number>} nominal
+ * @returns {TrialThing[]}  empty when nothing in 3D waits for the value
+ */
+export function trialThings(doc, conflict, nominal) {
+  if (!doc?.specification?.layout) return []
+  const waiting = drawableLayout(doc.specification.layout, resolverOf(doc)).undecided
+  if (waiting.length === 0) return []
+  const now = placed(withTrial(doc, conflict, nominal))
+  const zero = typeof nominal === 'number' ? placed(withTrial(doc, conflict, 0)) : null
+
+  return waiting.filter(ref => !now.undecided.includes(ref)).map(ref => {
+    const entity = now.layout.entities.find(e => e.ref === ref)
+    const pose = poseOf(now.byRef.get(ref))
+    // A layout that divides by the value has no position at 0: say so, draw nothing.
+    if (pose && !['x', 'y', 'z'].every(a => Number.isFinite(pose.position[a]))) return { ref, name: entity.name ?? ref, shape: null, measure: null, nowhere: true }
+    const from = pose && poseOf(zero?.byRef.get(ref))?.position
+    const isTheValue = from && nominal !== 0 && Math.abs(distance(from, pose.position) - Math.abs(/** @type {number} */ (nominal))) < 1e-6
+    return {
+      ref,
+      name: entity.name ?? ref,
+      shape: pose && { ...pose, size: entity.type === 'Solid' ? entity.dimensions ?? null : null, fov: cameraDeclarationOf(entity)?.fov ?? null },
+      measure: isTheValue ? { from, to: pose.position } : null,
+      nowhere: false,
+    }
+  })
+}

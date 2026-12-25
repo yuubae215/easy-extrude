@@ -97,7 +97,7 @@ export function EmptyScenePrompt() {
 
 /**
  * NoLayoutNote — the 3D view's sentence when the loaded requirements file has no
- * layout and the scene holds nothing (ADR-194 D3). Robot Cell — Simple puts
+ * layout and the scene holds nothing (ADR-194 D3). A requirements-only file puts
  * nothing in 3D by design; with the requirements panel open the empty-scene
  * prompt stands down, so the view was blank with no word, and read as broken
  * (2026-12-20). Text only — it takes no clicks, so the view around it still orbits.

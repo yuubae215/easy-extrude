@@ -45,6 +45,7 @@
 import { cameraDeclarationOf, cameraSensingOf, CAMERA_STATE } from '../domain/visionCamera.js'
 import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
+import { undecidedVariableIn } from './LayoutReferences.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 
 /** The two kinds this module judges. */
@@ -67,6 +68,15 @@ const isQuat = (q) => !!q && isNum(q.x) && isNum(q.y) && isNum(q.z) && isNum(q.w
 const conj = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w })
 
 /**
+ * Why a thing has no position to judge at, when it waits for a decision (ADR-206);
+ * null when the reason is another. The sentence names what to decide.
+ */
+export function waitsForValue(name, position) {
+  const variable = undecidedVariableIn(position)
+  return variable && `${name} has no place yet — it stands where the value of ${variable} puts it, and nobody has decided that value`
+}
+
+/**
  * The part: a Solid with box `dimensions`. Returns its 8 world corners, its size
  * and its pose, or a blocking sentence. Read by the arm's checks too
  * (`ArmPreconditions`).
@@ -80,7 +90,7 @@ export function readTarget(byRef, ref, kind) {
   if (!d || !isPos(d.x) || !isPos(d.y) || !isPos(d.z)) {
     return { blocked: `"${ref}" has no box size (dimensions x, y, z in mm) — only a box part is judged yet` }
   }
-  if (!isVec(e.position)) return { blocked: `"${ref}" has no position written in the layout (the arrangement strategy places it) — move it once, or write its position` }
+  if (!isVec(e.position)) return { blocked: waitsForValue(`"${ref}"`, e.position) ?? `"${ref}" has no position written in the layout (the arrangement strategy places it) — move it once, or write its position` }
   const rot = e.rotation == null ? IDENTITY : e.rotation
   if (!isQuat(rot)) return { blocked: `"${ref}" has a rotation that is not a quaternion` }
   const corners = []
@@ -140,7 +150,7 @@ function resolveCameraSees(p, byRef) {
   if (cam.parentRef != null) {
     blockedBy.push(`camera "${cameraRef}" rides on "${cam.parentRef}" — a camera on another frame (a wrist camera) is not judged yet; its pose needs the arm's joints`)
   }
-  if (!isVec(cam.position)) blockedBy.push(`camera "${cameraRef}" has no position written in the layout`)
+  if (!isVec(cam.position)) blockedBy.push(waitsForValue(`camera "${cameraRef}"`, cam.position) ?? `camera "${cameraRef}" has no position written in the layout`)
   const rot = cam.rotation == null ? IDENTITY : cam.rotation
   if (!isQuat(rot)) blockedBy.push(`camera "${cameraRef}" has a rotation that is not a quaternion`)
   if (blockedBy.length) return { blockedBy }

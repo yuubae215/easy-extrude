@@ -177,18 +177,11 @@ export function distanceForFrustum(frustum, fovDeg) {
  * @returns {{position:{x:number,y:number,z:number}, target:{x:number,y:number,z:number}}|null}
  *   null: already inside, or behind the camera — where no sideways move helps
  */
-export function panIntoRect(point, { position, target, up }, view, rect) {
-  const forward = unit(sub(target, position))
-  const right   = unit(cross(forward, up))
-  const above   = cross(right, forward)
-  const to      = sub(point, position)
-  const depth   = dot(to, forward)
-  if (!(depth > 0)) return null
-
-  const scaleAt    = view.ortho ? Math.hypot(...Object.values(sub(target, position))) : depth
-  const worldPerPx = frustumForDistance(scaleAt, view.fovDeg) / view.height
-  const x = view.width  / 2 + dot(to, right) / worldPerPx
-  const y = view.height / 2 - dot(to, above) / worldPerPx
+export function panIntoRect(point, pose, view, rect) {
+  const seen = onScreen(point, pose, view)
+  if (!seen) return null
+  const { x, y, right, above, worldPerPx } = seen
+  const { position, target } = pose
   const goalX = x >= rect.left && x <= rect.right  ? x : (rect.left + rect.right) / 2
   const goalY = y >= rect.top  && y <= rect.bottom ? y : (rect.top + rect.bottom) / 2
   if (goalX === x && goalY === y) return null
@@ -202,6 +195,59 @@ export function panIntoRect(point, { position, target, up }, view, rect) {
     z: p.z + right.z * r + above.z * a,
   })
   return { position: moved(position), target: moved(target) }
+}
+
+/** Where a point stands on screen (px), with the camera's axes there; null behind the camera. */
+function onScreen(point, { position, target, up }, view) {
+  const forward = unit(sub(target, position))
+  const right   = unit(cross(forward, up))
+  const above   = cross(right, forward)
+  const to      = sub(point, position)
+  const depth   = dot(to, forward)
+  if (!(depth > 0)) return null
+  const scaleAt    = view.ortho ? Math.hypot(...Object.values(sub(target, position))) : depth
+  const worldPerPx = frustumForDistance(scaleAt, view.fovDeg) / view.height
+  return {
+    x: view.width  / 2 + dot(to, right) / worldPerPx,
+    y: view.height / 2 - dot(to, above) / worldPerPx,
+    right, above, worldPerPx,
+  }
+}
+
+/** Are all the points inside `rect` on screen? The arguments are `panIntoRect`'s. */
+function allInRect(points, pose, view, rect) {
+  return points.every(p => {
+    const seen = onScreen(p, pose, view)
+    return seen !== null && seen.x >= rect.left && seen.x <= rect.right && seen.y >= rect.top && seen.y <= rect.bottom
+  })
+}
+
+/**
+ * The pose that shows a whole sphere inside `rect`, in the current direction — `focusPose`
+ * for a canvas that a panel partly covers (ADR-206 D4).
+ * @returns {{position:{x:number,y:number,z:number}, target:{x:number,y:number,z:number}, dist:number, radius:number}}
+ *   `radius` = the sphere as large as the whole canvas has to show, for `clipPlanesFor`
+ */
+function sphereIntoRect(center, radius, pose, view, rect) {
+  const wide = radius * view.height / Math.max(1, Math.min(rect.right - rect.left, rect.bottom - rect.top))
+  const at   = focusPose(center, wide, sub(pose.position, pose.target), view.fovDeg)
+  const cx = (rect.left + rect.right) / 2, cy = (rect.top + rect.bottom) / 2
+  const moved = panIntoRect(center, { ...at, up: pose.up }, view, { left: cx, right: cx, top: cy, bottom: cy })
+  return { ...at, ...moved, radius: wide }
+}
+
+/** Further away than this many times the framing distance, a thing in sight is a dot. */
+const FAR_OFF = 3
+
+/**
+ * The pose that shows `sphere` in `rect`, or null when `points` can be read as they
+ * are: all in sight, and the camera not far off (ADR-206 D4).
+ * @returns {ReturnType<typeof sphereIntoRect>|null}
+ */
+export function reframed(points, { center, radius }, pose, view, rect) {
+  const end = sphereIntoRect(center, radius, pose, view, rect)
+  const away = Math.hypot(...Object.values(sub(pose.position, pose.target)))
+  return away <= FAR_OFF * end.dist && allInRect(points, pose, view, rect) ? null : end
 }
 
 const sub   = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })

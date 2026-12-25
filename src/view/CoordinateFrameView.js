@@ -93,6 +93,30 @@ function makeGhostAxisLine(x, y, z, color) {
   return line
 }
 
+/**
+ * The line segments of a vision camera's field of view, camera-local in mm: the
+ * rectangle the solver judges (`frustumCorners`) and a tick on the image-up edge.
+ * One drawing for a camera in the scene and one being tried (`TrialView`).
+ * @param {{horizontal: number, vertical: number}} fov  rad
+ * @returns {THREE.BufferGeometry|null}  null for a malformed declaration
+ */
+export function frustumGeometry(fov) {
+  const c = frustumCorners(fov)
+  if (!c) return null
+  const pts = []
+  const seg = (a, b) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z)
+  const apex = { x: 0, y: 0, z: 0 }
+  for (let i = 0; i < 4; i++) { seg(apex, c[i]); seg(c[i], c[(i + 1) % 4]) }
+  // Image-up tick: a small triangle standing on the top edge (c[0]–c[1], y = −h).
+  const h = Math.abs(c[0].y), z = c[0].z
+  const t = Math.min(h, Math.abs(c[0].x)) * 0.3
+  seg({ x: -t, y: -h, z }, { x: 0, y: -h - t, z })
+  seg({ x: 0, y: -h - t, z }, { x: t, y: -h, z })
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+  return geo
+}
+
 // ── Class ──────────────────────────────────────────────────────────────────
 
 export class CoordinateFrameView {
@@ -321,19 +345,8 @@ export class CoordinateFrameView {
       this._frustum.material.dispose()
       this._frustum = null
     }
-    const c = fov == null ? null : frustumCorners(fov)
-    if (!c) return
-    const pts = []
-    const seg = (a, b) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z)
-    const apex = { x: 0, y: 0, z: 0 }
-    for (let i = 0; i < 4; i++) { seg(apex, c[i]); seg(c[i], c[(i + 1) % 4]) }
-    // Image-up tick: a small triangle standing on the top edge (c[0]–c[1], y = −h).
-    const h = Math.abs(c[0].y), z = c[0].z
-    const t = Math.min(h, Math.abs(c[0].x)) * 0.3
-    seg({ x: -t, y: -h, z }, { x: 0, y: -h - t, z })
-    seg({ x: 0, y: -h - t, z }, { x: t, y: -h, z })
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
+    const geo = fov == null ? null : frustumGeometry(fov)
+    if (!geo) return
     const mat = new THREE.LineBasicMaterial({ color: hexNumber(COLOR.revealTone), transparent: true, opacity: OPACITY_LINE_FULL })
     this._frustum = new THREE.LineSegments(geo, mat)
     this._frustum.position.copy(this._group.position)

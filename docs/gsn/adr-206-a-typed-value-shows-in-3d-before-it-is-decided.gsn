@@ -1,0 +1,155 @@
+GOALS adr206_a_typed_value_shows_in_3d_before_it_is_decided
+
+goal ATypedValueIsCheckedByEye
+uuid 89f0523a-a3af-46fa-a524-4739110d259b
+summary "ADR-206 は p_operate を上げる: 値を決める人が、決める前に、その値が何の長さで何がどこに来るかを 3D で確かめられる"
+state Approved
+labels schema-adr, adr-206, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-206-a-typed-value-shows-in-3d-before-it-is-decided.md"
+
+    context TheValueHadNoPlaceToBeSeen
+    uuid 8dd9cbd2-ed78-4bb6-adf0-47accce989a3
+    summary "現状: 決定案の無い衝突の値は、配置から名指せず、Robot Cell — Simple の 3D は空 (2026-12-25、main 5935c7c2)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid b0b9b572-df21-4edc-b39e-0f6555037c52
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid dded17ae-359c-46ca-8c27-ce50a0bf9a22
+        summary "結論まで安く速く着く: 決定を 1 つ足した写しを、在るコンパイラと検査に通すだけ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 7a721976-03b3-4a06-8fb4-ed8ce3cfc540
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid e4a72bc0-6d90-4cf1-84cc-ea00aca7c99c
+                summary "1 段で、入力中の値の位置と、決めた後の位置が一致すると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 16197e4a-6ecf-4468-8fe7-4768486a995e
+                    summary "工数: 見積 1 commit / 実績 2026-12-25 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 2c658d0d-a83d-4e90-9f60-7d5d69fd1afc
+                    summary "単体テストと画面操作テストが問う"
+                    artifacts
+                    - "src/context/ValueTrial.test.js"
+                    - "e2e/decide-conflict.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 520b4610-c3eb-4aee-b927-c8ce7f5ad05d
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid d71e7409-7028-405a-b92b-d86d2664b53c
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid e7de994b-b11b-4c96-9ed7-574b60d0bbcf
+                summary "配置は変数を名指しでき、値が無いあいだは、その物と付いている物を描かない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid ca772efc-c5f0-41aa-bdff-6f62661ef7a9
+                    summary "一般形: 未束縛の変数を含む式は評価を待つ"
+
+                    justification D1Rejected
+                    uuid d65739fe-7c7b-48a6-823f-8f9fe40a8ff0
+                    summary "却下: 範囲の真ん中に置く — 誰も言っていない値が在るように見える"
+
+                    solution D1Evidence
+                    uuid 93f51f71-f98f-4558-8202-dba2aa749972
+                    summary "未決・取り付けの連鎖・共同の決定を問う"
+                    artifacts
+                    - "src/context/ValueTrial.test.js"
+
+                goal D2Decision
+                uuid 3871a44c-f0d7-4d70-b46b-1650cb442dd9
+                summary "入力中の値は半透明の物と、値の長さの線で見せ、文書には触らない"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 3ded258e-33e5-4174-ae79-656770d4df90
+                    summary "一般形: 仮の代入 — 写しに 1 つ足して同じ関数に通す。崩れ: 半透明で描けない種類の物は決めてから出る"
+
+                    justification D2Rejected
+                    uuid 684acc62-af94-482e-a2ab-4f6ea8551797
+                    summary "却下: 画面側で位置を計算する — 計算が 2 か所になり食い違う"
+
+                    solution D2Evidence
+                    uuid 6d3f9a18-4cb3-4776-8535-dc9e02409ef3
+                    summary "位置の一致・文書の不変・2 周の入力・Undo を問う"
+                    artifacts
+                    - "src/context/ValueTrial.test.js"
+                    - "e2e/decide-conflict.spec.js"
+
+                goal D3Decision
+                uuid aa912944-09b2-434b-beab-fb9101877404
+                summary "検査の答えには値を付けて言い、集計には数えない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 81865d9f-8ec1-4deb-bdf7-cb15154c1c2a
+                    summary "一般形: 条件つきの文 — もし v = 400 ならば"
+
+                    justification D3Rejected
+                    uuid 4cfd1655-dca0-4891-b7a9-737bdcf61283
+                    summary "却下: 左上の集計を仮の値で動かす — 決まったように見える"
+
+                    solution D3Evidence
+                    uuid 0f1f07a0-c391-44fb-9395-6ae670e3919f
+                    summary "答えの言葉と、文書の検査が変わらないことを問う"
+                    artifacts
+                    - "src/context/ValueTrial.test.js"
+                    - "e2e/decide-conflict.spec.js"
+                    - "e2e/decide-conflict-phone.spec.js"
+
+                goal D4Decision
+                uuid a1e9dd42-1df3-4470-a123-71ba6fc31716
+                summary "視点は、置かれる物が見えないか遠すぎるときだけ動かす"
+                labels decision-D4
+
+                    context D4Form
+                    uuid c41021ce-5dd5-4c68-803b-ae371d6c02c0
+                    summary "一般形: 許容範囲を外れたときだけ補正する"
+
+                    justification D4Rejected
+                    uuid a3109347-a8b5-4440-a812-d9f01c3ac9cf
+                    summary "却下: 打つたびに合わせる — 1 文字ごとに揺れる"
+
+                    solution D4Evidence
+                    uuid 3362975d-10ca-416d-9fe8-095e0f38ef7f
+                    summary "どこから始めても見える範囲に入り、2 回目は動かないことを問う"
+                    artifacts
+                    - "src/view/CameraMath.test.js"
+                    - "e2e/decide-conflict-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 971e35ca-a41b-4faf-b676-8fc458448651
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 7aa5f05d-4066-404a-a0f9-db6db9a7615c
+            summary "残しと崩れごとに論じる"
+
+                goal SomeKindsWaitForTheDecision
+                uuid 451013e9-e9a9-488b-bf3c-82707003507d
+                summary "半透明で描けるのは床に直に置く箱と座標系だけで、ほかは決めてから出ると言うことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenAnotherKindUsesAVariable
+                    uuid 5223e30e-3474-4a4c-8371-cb4e6b040577
+                    summary "崩れを開き直す条件: 見本か実利用の文書で、箱と座標系以外の物が $variable で置かれる"
+
+                    solution TheBreakIsRecorded
+                    uuid 7a256aaa-3dd7-4425-baed-0e65d1c770b1
+                    summary "ADR-206 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-206-a-typed-value-shows-in-3d-before-it-is-decided.md"
