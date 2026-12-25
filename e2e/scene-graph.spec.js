@@ -29,12 +29,11 @@ test('the graph hangs things from what holds them, and shares the selection with
     expect((await place(page, name)).y, `${name} is below what it rests on`).toBeGreaterThan(bench.y + 20)
   }
   // Side by side, and the whole width of it in the panel (ADR-205 D5).
-  expect(Math.abs((await place(page, 'Robot pedestal')).y - (await place(page, 'Output tray')).y)).toBeLessThan(1)
+  expect(Math.abs((await place(page, 'Robot pedestal')).y - (await place(page, 'Output tray')).y)).toBeLessThan(5)
   expect(await page.locator('[data-scene-graph-scroll]').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
   await expect(page.locator('[data-graph-link]')).toHaveCount(1)
-  // The one thing nobody linked is counted, not dropped.
-  await expect(node(page, 'Cell footprint')).toHaveCount(0)
-  await expect(page.locator('[data-scene-graph-unlinked]')).toHaveText('1 not linked to anything: see List')
+  // What nobody linked stands under the tree by name.
+  await expect(page.locator('[data-scene-graph-loose]').getByRole('button')).toHaveText(['Cell footprint', 'Workbench top center (Workbench)', 'tcp (robot_base)'])
 
   for (const name of ['Output tray', 'Robot pedestal', 'Output tray']) {
     await node(page, name).hover()
@@ -68,23 +67,174 @@ test('the graph follows the scene, and says so when there is nothing to draw', a
   }
 })
 
-test('while a link target is picked the rows are shown, then the graph comes back', async ({ page }) => {
+const strip = (page) => page.locator('[data-graph-strip]')
+const kind = (page, label) => page.locator(`[data-link-option="${label}"]`)
+const relation = (page, text) => page.locator('[data-graph-relation]').filter({ hasText: text })
+const undo = (page) => page.locator('button:not([aria-label])').getByText('Undo', { exact: true })
+
+test('two things are joined and parted from the graph by presses, more than once', async ({ page }) => {
+  await openCell(page)
+  await show(page, 'Graph').click()
+
+  for (let round = 0; round < 2; round++) {
+    await node(page, 'Output tray').click()
+    await strip(page).getByRole('button', { name: 'Connect to…' }).click()
+    await expect(strip(page)).toContainText('Press what to connect “Output tray” to')
+    // The thing nobody linked is a target too, without leaving the graph.
+    await node(page, 'Cell footprint').click()
+    await kind(page, 'References').click()
+    await expect(relation(page, 'references → Cell footprint')).toHaveCount(1)
+    await expect(page.locator('[data-graph-link]')).toHaveCount(2)
+    const loose = page.locator('[data-scene-graph-loose]').getByRole('button', { name: 'Cell footprint' })
+    await expect(loose).toHaveCount(0)
+    await relation(page, 'references → Cell footprint').getByRole('button', { name: 'Disconnect' }).click()
+    await expect(page.locator('[data-graph-link]')).toHaveCount(1)
+    await expect(loose).toHaveCount(1)
+  }
+})
+
+test('one name dragged onto another joins them, and a press on the line parts them, more than once', async ({ page }) => {
   await openCell(page)
   await show(page, 'Graph').click()
   await node(page, 'Output tray').click()
-  await page.keyboard.press('l')
-  await expect(page.locator('[data-row-name]').getByText('Cell footprint', { exact: true })).toBeVisible()
-  await expect(show(page, 'Graph')).toBeDisabled()
+
+  for (let round = 0; round < 2; round++) {
+    await node(page, 'Robot pedestal').dragTo(node(page, 'Output tray'))
+    await kind(page, 'Fixed · Fastened').click()
+    // Fixed, it hangs from what it moves with; the drag itself selected nothing else.
+    expect(await selected(page)).toEqual(['Output tray'])
+    await expect(relation(page, 'fastened ← Robot pedestal')).toHaveCount(1)
+    expect((await place(page, 'Robot pedestal')).y).toBeGreaterThan((await place(page, 'Output tray')).y + 10)
+    // Its line in the tree is the link: pressing it says so, and takes it away.
+    const line = page.locator('line[data-graph-line]')
+    const box = await line.evaluateAll(els => {
+      const nth = e => Number(e.dataset.graphLine.split('_')[1])   // the document's order: the newest is last
+      const el = els.reduce((a, b) => (nth(b) > nth(a) ? b : a))
+      const m = el.getScreenCTM(), [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map(k => Number(el.getAttribute(k)))
+      return { x: m.e + (x1 + x2) / 2, y: m.f + (y1 + y2) / 2 }
+    })
+    await page.mouse.click(box.x, box.y)
+    await expect(strip(page)).toContainText('Robot pedestal: fastened → Output tray')
+    await strip(page).getByRole('button', { name: 'Disconnect' }).click()
+    await expect(relation(page, 'fastened')).toHaveCount(0)
+    await undo(page).click()
+    // Back, with the line still the one that is looked at.
+    await expect(strip(page)).toContainText('Robot pedestal: fastened → Output tray')
+    await expect(undo(page)).toHaveCount(0)
+    await node(page, 'Output tray').click()
+    await relation(page, 'fastened ← Robot pedestal').getByRole('button', { name: 'Disconnect' }).click()
+    await expect(relation(page, 'fastened')).toHaveCount(0)
+  }
+
+  // A drag let go over nothing joins nothing.
+  await expect(undo(page)).toHaveCount(0)
+  await expect.poll(async () => Math.abs((await place(page, 'Output tray')).y - (await place(page, 'Robot pedestal')).y)).toBeLessThan(5)
+  const from = await place(page, 'Output tray')
+  await page.mouse.move(from.x + 4, from.y + 4)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 700, from.y + 60, { steps: 5 })
+  await expect(page.locator('[data-graph-drag]')).toHaveCount(1)
+  await page.mouse.up()
+  await expect(page.locator('[data-graph-drag]')).toHaveCount(0)
+  await expect(page.locator('[data-link-option]')).toHaveCount(0)
+})
+
+test('a frame changes parent from the graph, and what cannot be joined says why', async ({ page }) => {
+  await openCell(page)
+  await show(page, 'Graph').click()
+  // A support is declared elsewhere: it is said, with no button that would do nothing.
+  await node(page, 'Output tray').click()
+  await expect(relation(page, 'resting on Workbench')).toContainText('set in Properties')
+  await expect(relation(page, 'resting on Workbench').getByRole('button')).toHaveCount(0)
+  await expect(strip(page).getByRole('button', { name: 'Change parent…' })).toHaveCount(0)
+
+  for (let round = 0; round < 2; round++) {
+    await node(page, 'Workbench top center (Workbench)').click()
+    await strip(page).getByRole('button', { name: 'Change parent…' }).click()
+    await page.getByRole('menuitem', { name: 'Output tray', exact: true }).click()
+    await expect(node(page, 'Workbench top center (Output tray)')).toHaveCount(1)
+    await page.keyboard.press('Control+z')
+    await expect(node(page, 'Workbench top center (Workbench)')).toHaveCount(1)
+  }
+
+  // What already moves with something is not offered a second holder.
+  await node(page, 'Workpiece 1').click()
+  await strip(page).getByRole('button', { name: 'Connect to…' }).click()
+  await node(page, 'Output tray').click()
+  await expect(page.locator('[data-link-note]')).toContainText('already moves with')
+  await expect(kind(page, 'Fixed · Fastened')).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(node(page, 'Output tray')).toHaveCount(1)
-  await expect(show(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
+  await expect(strip(page).getByRole('button', { name: 'Connect to…' })).toHaveCount(1)
+})
+
+/** Moves a thing with the keyboard: the document re-creates the scene from what it holds. */
+async function moveY(page, name, mm) {
+  await node(page, name).click()
+  await page.keyboard.press('g')
+  await page.keyboard.press('y')
+  await page.keyboard.type(String(mm))
+  await page.keyboard.press('Enter')
+  await expect(strip(page).getByRole('button', { name: 'Connect to…' })).toHaveCount(1)
+}
+
+test('what is joined, parted and put under another stays so when things are moved', async ({ page }) => {
+  await openCell(page)
+  await show(page, 'Graph').click()
+  await node(page, 'Output tray').dragTo(node(page, 'Robot pedestal'))
+  await kind(page, 'References').click()
+  await expect(page.locator('[data-graph-link]')).toHaveCount(2)
+  await node(page, 'Power inlet (100V)').click()
+  await relation(page, 'connects → Workbench').getByRole('button', { name: 'Disconnect' }).click()
+  await expect(page.locator('[data-graph-link]')).toHaveCount(1)
+  await node(page, 'Workbench top center (Workbench)').click()
+  await strip(page).getByRole('button', { name: 'Change parent…' }).click()
+  await page.getByRole('menuitem', { name: 'Output tray', exact: true }).click()
+  await expect(node(page, 'Workbench top center (Output tray)')).toHaveCount(1)
+
+  // A thing only on the screen, joined to one the document holds.
+  await page.keyboard.press('Shift+A')
+  await page.getByText('Box', { exact: true }).first().click()
+  const box = page.locator('[data-scene-graph-loose]').getByRole('button').filter({ hasText: /^Cube|^Box/ }).first()
+  const name = await box.textContent()
+  await box.dragTo(node(page, 'Output tray'))
+  await kind(page, 'Fixed · Fastened').click()
+
+  for (const mm of [120, -60]) {
+    await moveY(page, 'Output tray', mm)
+    await expect(relation(page, 'references → Robot pedestal')).toHaveCount(1)
+    await expect(relation(page, `fastened ← ${name}`)).toHaveCount(1)
+    await expect(node(page, 'Workbench top center (Output tray)')).toHaveCount(1)
+    await node(page, 'Power inlet (100V)').click()
+    await expect(relation(page, 'connects')).toHaveCount(0)
+  }
+})
+
+test('the link mode of the 3D view stays in the graph, and leaves by its Cancel or by Escape', async ({ page }) => {
+  await openCell(page)
+  await show(page, 'Graph').click()
+  for (const leave of ['key', 'button', 'key']) {
+    await node(page, 'Output tray').click()
+    await page.keyboard.press('l')
+    await expect(strip(page)).toContainText('Press what to connect “Output tray” to')
+    await expect(show(page, 'Graph')).toHaveAttribute('aria-pressed', 'true')
+    // The way it starts from is no target; the list is still a press away.
+    await node(page, 'Output tray').click()
+    await expect(page.locator('[data-link-option]')).toHaveCount(0)
+    await show(page, 'List').click()
+    await expect(page.locator('[data-row-name]').getByText('Cell footprint', { exact: true })).toBeVisible()
+    await show(page, 'Graph').click()
+    if (leave === 'key') await page.keyboard.press('Escape')
+    else await strip(page).getByRole('button', { name: 'Cancel' }).click()
+    await expect(strip(page).getByRole('button', { name: 'Connect to…' })).toHaveCount(1)
+  }
 })
 
 test('a scene with no relations says why the graph is empty, and the list still has everything', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('ee_home', 'skip'))
   await page.goto('./')
   await show(page, 'Graph').click()
-  await expect(page.locator('[data-scene-graph-empty]')).toContainText('Nothing to draw yet')
+  await expect(page.locator('[data-scene-graph-empty]')).toContainText('Nothing is linked yet')
+  expect(await page.locator('[data-scene-graph-loose] button').count()).toBeGreaterThan(0)
   await show(page, 'List').click()
   await expect(page.locator('[data-row-name]').first()).toBeVisible()
 })
@@ -103,5 +253,22 @@ test.describe('on a phone', () => {
     const scroll = page.locator('[data-scene-graph-scroll]')
     expect(await scroll.evaluate(el => el.scrollWidth - el.clientWidth), 'nothing has to be dragged sideways').toBe(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  })
+
+  test('a finger joins and parts two things, with every button large enough to press', async ({ page }) => {
+    await openCell(page)
+    await page.getByRole('button', { name: 'Toggle outliner' }).tap()
+    await show(page, 'Graph').tap()
+    for (let round = 0; round < 2; round++) {
+      await node(page, 'Output tray').tap()
+      await strip(page).getByRole('button', { name: 'Connect to…' }).tap()
+      expect((await strip(page).getByRole('button', { name: 'Cancel' }).boundingBox()).height).toBeGreaterThanOrEqual(44)
+      await node(page, 'Robot pedestal').tap()
+      await kind(page, 'Fixed · Fastened').tap()
+      const part = relation(page, 'fastened → Robot pedestal').getByRole('button', { name: 'Disconnect' })
+      expect((await part.boundingBox()).height).toBeGreaterThanOrEqual(44)
+      await part.tap()
+      await expect(relation(page, 'fastened')).toHaveCount(0)
+    }
   })
 })

@@ -2822,6 +2822,22 @@ export class SceneService extends EventEmitter {
   }
 
   /**
+   * Puts back the links a re-projection took away with an end it then re-created under the
+   * same id (ADR-207). One that is still there, whose end is gone, or that the projection
+   * now says itself, is left out.
+   * @param {SpatialLink[]} links
+   */
+  restoreLinks(links) {
+    this._updateWorldPoses()
+    const has = id => this._model.getObject(id) != null
+    const same = (a, b) => a.sourceId === b.sourceId && a.targetId === b.targetId && a.semanticType === b.semanticType
+    for (const link of links) {
+      if (!has(link.sourceId) || !has(link.targetId) || this.getLinks().some(l => l.id === link.id || same(l, link))) continue
+      this.reattachSpatialLink(link)
+    }
+  }
+
+  /**
    * Returns all SpatialLinks where sourceId or targetId matches the given entity id.
    * @param {string} entityId
    * @returns {SpatialLink[]}

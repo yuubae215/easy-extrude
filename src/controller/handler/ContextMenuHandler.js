@@ -11,14 +11,12 @@ import { Solid }           from '../../domain/Solid.js'
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
 import { findOriginFrame, isOriginFrame } from '../../domain/originFrame.js'
 import { isFlangeMountedTcp } from '../../domain/robotFrames.js'
-import { S_OBJECT_IDLE }   from '../../core/editorStates.js'
 import { frameParentOptions, reparentBlockedReason } from '../frameParentOptions.js'
 import { AnnotatedLine }   from '../../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../../domain/AnnotatedRegion.js'
 import { AnnotatedPoint }  from '../../domain/AnnotatedPoint.js'
 import { createMountAnnotationCommand }       from '../../command/MountAnnotationCommand.js'
 import { createCreateCoordinateFrameCommand } from '../../command/CreateCoordinateFrameCommand.js'
-import { createDeleteSpatialLinkCommand }     from '../../command/DeleteSpatialLinkCommand.js'
 
 const ROBOT_NAME_NOTE = 'A robot is named after its model. The model is chosen in Properties.'
 
@@ -45,10 +43,7 @@ export class ContextMenuHandler {
     const ctrl = this._ctrl
     const obj = ctrl._scene.getObject(id)
     if (!obj || ctrl._contextMenuSuppressed) return
-    if (!ctrl._opState.is(S_OBJECT_IDLE) || ctrl._placeToolCtrl.hasTool) {
-      ctrl._uiView.showToast('Finish or cancel what you are doing first', { type: 'warn' })
-      return
-    }
+    if (!ctrl._canStartFromPanel()) return
     if (ctrl._scene.selectionMode === 'object' && ctrl._selMgr.has(id)) ctrl._selMgr.activateWithinSelection(id)
     else ctrl._selMgr.selectOnly(id)
     const at = { rowKey, below: true, focus }
@@ -160,31 +155,20 @@ export class ContextMenuHandler {
     // (`detachSpatialLink` is universal). Before this, the only affordance was a
     // per-row delete buried in the N-panel's Spatial Links section, so users
     // reported such links as undeletable (#4 — a discoverability gap, not a
-    // hard block). Surface one Disconnect item per topological link here, using
-    // the same undoable detach path as the N-panel (createDeleteSpatialLinkCommand).
+    // hard block). Surface one Disconnect item per topological link here.
     const topoLinks = ctrl._service.getLinksOf(id).filter(l => l.jointType === null)
     const disconnectItems = topoLinks.map(l => {
       const otherId   = l.sourceId === id ? l.targetId : l.sourceId
       const otherName = ctrl._scene.getObject(otherId)?.name ?? '?'
       return {
         label: `Disconnect ${l.semanticType}: "${otherName}"`,
-        onClick: () => {
-          const link = ctrl._scene.getLink(l.id)
-          if (!link) return
-          ctrl._service.detachSpatialLink(l.id)
-          ctrl._commandStack.push(createDeleteSpatialLinkCommand(link, ctrl._service))
-          ctrl._uiView.showToast(`Disconnected ${link.semanticType}`)
-          ctrl._updateNPanel()
-        },
+        onClick: () => ctrl._linkHandler.disconnect(l.id),
       }
     })
 
     // ADR-032 §9: generic Link to... for Solid / CoordinateFrame
     const linkItems = isSolidOrCF
-      ? [{ label: 'Link to…', shortcut: 'L', onClick: inView(() => {
-          ctrl._linkHandler.start()
-          ctrl._spatialLinkMode.sourceId = id
-        }) }]
+      ? [{ label: 'Link to…', shortcut: 'L', onClick: inView(() => ctrl._linkHandler.start(id)) }]
       : []
 
     const hasFixedNeighbors = ctrl._service.getConnectedAssembly(id).size > 1
@@ -209,6 +193,16 @@ export class ContextMenuHandler {
       ...(canAddFrame ? [{ label: 'Add interface frame', onClick: () => this.promptAddFrame(id) }] : []),
       ...(isOrigin ? [] : [{ label: 'Delete', shortcut: 'X', danger: true, onClick: () => ctrl._deleteObject(id) }]),
     ]
+  }
+
+  /** `Change parent…` pressed on a frame of the left panel's Graph (ADR-207). */
+  showParentMenu(id, x, y) {
+    const ctrl = this._ctrl
+    const frame = ctrl._scene.getObject(id)
+    if (!(frame instanceof CoordinateFrame)) return
+    const blocked = reparentBlockedReason(ctrl._scene, ctrl._service, frame)
+    if (blocked) { ctrl._uiView.showToast(blocked, { type: 'warn' }); return }
+    this._showParentMenu(frame, frameParentOptions(ctrl._scene, ctrl._service, frame), { x, y, below: true })
   }
 
   /** The second step of "Change parent…": the same menu, listing what the frame can go under. */

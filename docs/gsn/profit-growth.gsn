@@ -431,6 +431,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-205-the-link-network-moves-into-the-left-panel.gsn"
 
+                                    solution Adr207Tree
+                                    uuid 359e9576-721b-4bbb-853e-bbc1841597a4
+                                    summary "ADR-207 の論証木 (top goal RelationsAreEditedWhereTheyAreSeen) を吊る。左パネルの図から関係を付け外しし、文書の物どうしの関係は文書に書く。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-207-relations-are-made-and-taken-away-in-the-graph.gsn"
+
                                 goal ScreenSaysWhatIsTrue
                                 uuid 8d481452-c13d-41e7-84b2-335b4aa831bd
                                 summary "画面の語り (行の目・色) が、実際に描かれている状態と一致している。目が開いているのに何も見えない・何も起きていないのに色が付いている画面は、読めても信じられない"

@@ -3,7 +3,7 @@ import { isInsideDropdown } from '../../view/DropdownContainment.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { popoverEnterMotion, itemEnterMotion } from '../../view/ChromeMath.js'
-import { DURATION, EASING } from '../../theme/tokens.js'
+import { COLOR, DURATION, EASING } from '../../theme/tokens.js'
 
 const SEMANTIC_META = {
   mounts:     { color: '#22C55E', desc: "Source vertices live in host frame's local space" },
@@ -39,10 +39,10 @@ export function LinkTypePicker() {
 
   if (!linkTypePicker) return null
 
-  const { x, y, options, onSelect } = linkTypePicker
+  const { x, y, options, onSelect, title, note } = linkTypePicker
   const W = window.innerWidth
   const H = window.innerHeight
-  const estimatedH = options.length * 50 + 40
+  const estimatedH = options.length * 50 + (note ? 100 : 40)
   const left = Math.max(8, Math.min(x, W - 236))
   const top  = Math.max(48, Math.min(y, H - estimatedH - 8))
 
@@ -59,6 +59,7 @@ export function LinkTypePicker() {
         borderRadius: '6px',
         boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
         overflow: 'hidden',
+        fontFamily: 'sans-serif',
         zIndex: 200,
         pointerEvents: 'auto',
         // Grows from the link endpoint the user just dropped (Tier A, ADR-080)
@@ -69,15 +70,18 @@ export function LinkTypePicker() {
         padding: '7px 10px 5px',
         color: '#ccc',
         fontSize: '12px',
+        overflowWrap: 'anywhere',
         borderBottom: '1px solid #3a3a3a',
       }}>
-        Link Type
+        {title ?? 'Link Type'}
       </div>
+      {note && <div data-link-note style={{ padding: '7px 10px', color: COLOR.textSecondary, fontSize: 11, borderBottom: `1px solid ${COLOR.border}` }}>{note}</div>}
       {options.map((opt, i) => {
         const meta = SEMANTIC_META[opt.semanticType] ?? { color: '#94A3B8', desc: '' }
         return (
           <div
             key={i}
+            data-link-option={opt.label}
             onClick={() => {
               hideLinkTypePicker()
               onSelect(opt)
@@ -106,8 +110,8 @@ export function LinkTypePicker() {
               <div style={{ color: meta.color, fontWeight: 'bold', fontSize: '12px' }}>
                 {opt.label ?? opt.semanticType}
               </div>
-              <div style={{ color: '#666', fontSize: '10px', marginTop: '1px' }}>
-                {meta.desc}
+              <div style={{ color: COLOR.textSecondary, fontSize: '11px', marginTop: '1px' }}>
+                {opt.desc ?? meta.desc}
               </div>
             </div>
           </div>

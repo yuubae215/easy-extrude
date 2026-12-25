@@ -50,10 +50,13 @@ export class OutlinerBridge {
       useUIStore.getState().actions.outlinerSetActive(id)
   }
 
-  /** While a link target is picked every row is a candidate, so none is folded. */
-  setPicking(picking) {
+  /**
+   * While a link target is picked every row is a candidate, so none is folded.
+   * @param {string|null} sourceId  what the link starts from; null = none is being made
+   */
+  setPicking(sourceId) {
     if (this._reactEnabled)
-      useUIStore.getState().actions.outlinerSetPicking(picking)
+      useUIStore.getState().actions.outlinerSetPicking(sourceId)
   }
 
   setObjectVisible(id, visible) {
@@ -181,5 +184,12 @@ export class OutlinerBridge {
   onMenu(cb)     { useUIStore.getState().actions.registerCallback('outlinerOnMenu',     cb) }
   /** `cb(id, what)` — the row was asked for something it cannot do (`rename` / `rename-robot` / `drag`). */
   onRefused(cb)  { useUIStore.getState().actions.registerCallback('outlinerOnRefused',  cb) }
+  // The Graph's operations (ADR-207).
+  /** `cb({ sourceId?, targetId, x, y })` — two of its things were joined. */
+  onConnect(cb)      { useUIStore.getState().actions.registerCallback('outlinerOnConnect',      cb) }
+  onStartLink(cb)    { useUIStore.getState().actions.registerCallback('outlinerOnStartLink',    cb) }
+  onStopLink(cb)     { useUIStore.getState().actions.registerCallback('outlinerOnStopLink',     cb) }
+  onDisconnect(cb)   { useUIStore.getState().actions.registerCallback('outlinerOnDisconnect',   cb) }
+  onChangeParent(cb) { useUIStore.getState().actions.registerCallback('outlinerOnChangeParent', cb) }
   onReparent(cb) { if (this._native) this._native.onReparent(cb); useUIStore.getState().actions.registerCallback('outlinerOnReparent', cb) }
 }

@@ -1,0 +1,191 @@
+GOALS adr207_relations_are_made_and_taken_away_in_the_graph
+
+goal RelationsAreEditedWhereTheyAreSeen
+uuid 6bf7f013-94ad-477e-b959-d8b6314049c5
+summary "ADR-207 は p_operate を上げる: 図で見つけた関係をその場で付け外しでき、次の操作で消えない"
+state Approved
+labels schema-adr, adr-207, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-207-relations-are-made-and-taken-away-in-the-graph.md"
+
+    context TheGraphOnlySelected
+    uuid 953b4ee4-2361-409b-8503-0e632cdd3ded
+    summary "現状: 図でできるのは選ぶことだけ。文書を持つ場面では、画面で付けたリンクは物を動かすと消え、外したリンクは戻った (2026-12-25、main 3c54924a で再現)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 4d50e4fa-aa86-4cb9-afa8-ffb781d522ed
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid c249e909-89f6-497d-8672-f0033b7ac5af
+        summary "結論まで安く速く着く: 処理と Undo は既に在り、図に入口を足し、書き先を文書にするだけ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 11efdae6-9a90-4caa-b641-b5b85b3b806b
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid b15cd8b0-3a23-4ac0-92f5-36dde2ff857a
+                summary "1 段で、図から付け外しでき、動かしても残ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 93464ebd-80d7-47b4-9caa-5e5df348b9ed
+                    summary "工数: 見積 1 commit / 実績 2026-12-25 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 5d35ede2-161a-44a2-84b8-97dbd18c86ce
+                    summary "画面操作テストが、付け外しの 2 周と、2 回動かしたあとを問う"
+                    artifacts
+                    - "e2e/scene-graph.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid d3f15396-ca8c-4271-a2e4-c6141822f142
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 64f258d7-a252-446f-b5ca-f2267c9944b6
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 8d102095-1903-433d-80af-e634d724c82a
+                summary "図の下に、押したものの関係と操作を並べる"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid e21ec419-1b2c-42d4-b707-a9c9ffc5aacb
+                    summary "一般形: 選択に従う操作面。崩れ: 図の編集画面が普通持つ、点を好きな所へ置く操作が無い"
+
+                    justification D1Rejected
+                    uuid ad1045fa-4ee1-4c9b-a53b-709b07368087
+                    summary "却下: 線の上に浮くボタン — 指では線が細く、名前に重なる"
+
+                    solution D1Evidence
+                    uuid 9aea431c-cb2c-43e0-ba21-1677720b9344
+                    summary "画面操作テスト・単体テストが問う"
+                    artifacts
+                    - "e2e/scene-graph.spec.js"
+                    - "src/view/GraphRelations.test.js"
+
+                goal D2Decision
+                uuid f3ce564d-32e7-4f9b-91c0-86e36f218b83
+                summary "つなぐのは「Connect to… のあと相手を押す」と、マウスのドラッグの 2 つ"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 80a70790-aeb0-483a-9503-565274b99fa5
+                    summary "一般形: 2 点の指定 — 順に押すか、引いて離すか"
+
+                    justification D2Rejected
+                    uuid 4e109db8-0b35-4dba-a840-ecc7eecbd64a
+                    summary "却下: 指のドラッグでもつなぐ — 図のスクロールを奪う"
+
+                    solution D2Evidence
+                    uuid 093270c3-f15c-45fa-b2ac-89a85ddd1b8c
+                    summary "画面操作テストが問う"
+                    artifacts
+                    - "e2e/scene-graph.spec.js"
+
+                goal D3Decision
+                uuid 7b1f066f-1daa-4bf5-9c74-78b98f39348a
+                summary "関係の無い物も図の下に名前で並べ、相手に選べる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid a937608a-094c-45c6-9d90-c3339eecddee
+                    summary "一般形: 次数 0 の頂点も頂点として描く"
+
+                    justification D3Rejected
+                    uuid 00639882-0c99-405f-a104-e7ec596263c1
+                    summary "却下: 相手選びのあいだ一覧に替える — 図から操作しているのに図が消える"
+
+                    solution D3Evidence
+                    uuid 34d7cbc9-626d-4cd6-8727-4a96b1b354c1
+                    summary "単体テスト・画面操作テストが問う"
+                    artifacts
+                    - "src/view/GraphRelations.test.js"
+                    - "e2e/scene-graph.spec.js"
+
+                goal D4Decision
+                uuid 37537d70-22c5-482f-bd14-ce943f33cbe1
+                summary "1 つの点は物と Origin の両方として選択肢を出し、輪と二重の固定は理由つきで出さない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid d44fdfa7-4a92-4428-b238-b6b165301fd1
+                    summary "一般形: 商の上の辺を代表元の辺に戻す。位置の受け取りは閉路を持たない"
+
+                    justification D4Rejected
+                    uuid a0eb4029-6347-448f-8d35-a42f8a9993ca
+                    summary "却下: 作ってから直す — 満たせない位置の輪が場面に残る"
+
+                    solution D4Evidence
+                    uuid 2e6fd3c3-ed9d-40e8-8f4d-1edf0817eb80
+                    summary "単体テストが問う"
+                    artifacts
+                    - "src/domain/linkOptions.test.js"
+
+                goal D5Decision
+                uuid a39d96cb-c981-443c-a40a-1e78f9f812b0
+                summary "文書の物どうしの関係は文書に書く"
+                labels decision-D5
+
+                    context D5Form
+                    uuid be29821b-b7bd-454d-975d-42155195dc5e
+                    summary "一般形: 導出される場面には書かず、源に書く"
+
+                    justification D5Rejected
+                    uuid d533d578-e5ea-4aae-849d-2896c97f2308
+                    summary "却下: 画面のリンクを付け直すだけ — 外したリンクが戻り、保存した文書にも残らない"
+
+                    solution D5Evidence
+                    uuid 169455d7-b96a-493e-91f4-83fcc2da15f7
+                    summary "単体テスト・画面操作テストが問う"
+                    artifacts
+                    - "src/context/DocBuilder.test.js"
+                    - "e2e/scene-graph.spec.js"
+
+                goal D6Decision
+                uuid aa48b351-9a66-425a-8104-2df675b8e6dc
+                summary "片方でも画面だけの物なら画面が持ち、作り直しのあと付け直す"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 3ac2bdef-1b61-4954-892f-f734a3575b8b
+                    summary "一般形: 再導出は、源の外に在るものを残す"
+
+                    justification D6Rejected
+                    uuid 168e7bfd-d608-41b5-bf44-2512979f4b05
+                    summary "却下: 付けた物を文書に取り込む — 関係を付けただけで文書が増える"
+
+                    solution D6Evidence
+                    uuid f48d2f4a-e457-4a96-9cc8-e11f6cc4f9d0
+                    summary "画面操作テストが問う"
+                    artifacts
+                    - "e2e/scene-graph.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid f7454bee-2f3e-4093-ab45-3c2312db2503
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 31bc8491-eb87-44b0-bb1c-1043ccf5e2fe
+            summary "残しと崩れごとに論じる"
+
+                goal NoFreeCanvas
+                uuid 4bc3a2a8-b102-4c70-9c96-a337c3f4cea8
+                summary "点を好きな位置に置けないことを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenPlacesMatter
+                    uuid a1843985-2c09-4fe3-8d3d-b13cc9b342e1
+                    summary "崩れを開き直す条件: 点の置き場所を自分で決めたいか、図を大きく広げたいという指摘が 1 件出る"
+
+                    solution NoFreeCanvasIsRecorded
+                    uuid 6d1d8a7c-b5b0-446b-ba74-fb994a21f97a
+                    summary "ADR-207 の「払うもの」が書く。当事者はこの点を示したうえで選んだ"
+                    artifacts
+                    - "docs/adr/ADR-207-relations-are-made-and-taken-away-in-the-graph.md"

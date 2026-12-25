@@ -9,11 +9,10 @@
  */
 
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
-import { Solid }           from '../../domain/Solid.js'
-import { AnnotatedLine }   from '../../domain/AnnotatedLine.js'
-import { AnnotatedRegion } from '../../domain/AnnotatedRegion.js'
-import { AnnotatedPoint }  from '../../domain/AnnotatedPoint.js'
+import { isOriginFrame } from '../../domain/originFrame.js'
+import { linkOptions, nodeLinkOptions } from '../../domain/linkOptions.js'
 import { createSpatialLinkCommand }     from '../../command/CreateSpatialLinkCommand.js'
+import { createDeleteSpatialLinkCommand } from '../../command/DeleteSpatialLinkCommand.js'
 import { createMountAnnotationCommand } from '../../command/MountAnnotationCommand.js'
 import { createFastenFrameCommand }     from '../../command/FastenFrameCommand.js'
 import { LINK_TYPE_COLORS }             from '../../view/SpatialLinkView.js'
@@ -21,64 +20,6 @@ import { LinkBindEffect }               from '../../view/LinkBindEffect.js'
 import { CONTEXTUAL }                   from '../../view/VisibilityAxes.js'
 import { S_LINK_MODE, S_MOUNT_PICKING } from '../../core/editorStates.js'
 import { inputWords } from '../../view/InputWords.js'
-
-// ── Module-level helper ───────────────────────────────────────────────────────
-
-/**
- * Returns the set of valid link options for a given source/target entity pair.
- * Each option carries jointType (URDF kinematic), semanticType (domain annotation),
- * and a display label. Based on ADR-038 validation table.
- *
- * @param {object|null} source
- * @param {object|null} target
- * @returns {{ jointType: string|null, semanticType: string, label: string }[]}
- */
-function _computeLinkOptions(source, target) {
-  const isAnnotated = o => o instanceof AnnotatedLine || o instanceof AnnotatedRegion || o instanceof AnnotatedPoint
-  const isCF = o => o instanceof CoordinateFrame
-
-  const options = []
-
-  // ── Kinematic (fixed joint) options ──────────────────────────────────────
-  if (isCF(source) && isCF(target)) {
-    options.push({ jointType: 'fixed', semanticType: 'fastened', label: 'Fixed · Fastened' })
-    options.push({ jointType: 'fixed', semanticType: 'aligned',  label: 'Fixed · Aligned' })
-  }
-  if (isAnnotated(source) && isCF(target)) {
-    options.push({ jointType: 'fixed', semanticType: 'mounts',   label: 'Fixed · Mounts' })
-  }
-
-  // ── Topological / semantic annotation options ─────────────────────────────
-  if (source instanceof AnnotatedRegion) {
-    options.push({ jointType: null, semanticType: 'contains',  label: 'Contains' })
-  }
-  if (source instanceof AnnotatedLine) {
-    if (source.placeType === 'Route' && target instanceof AnnotatedPoint && target.placeType === 'Hub') {
-      // Tact-time constrained route connections (deadline + speed stored in properties).
-      options.push({ jointType: null, semanticType: 'connects', label: 'Tact 30 s · 1.5 m/s',  properties: { deadline: 30,  speed: 1.5 } })
-      options.push({ jointType: null, semanticType: 'connects', label: 'Tact 60 s · 1.5 m/s',  properties: { deadline: 60,  speed: 1.5 } })
-      options.push({ jointType: null, semanticType: 'connects', label: 'Tact 120 s · 1.5 m/s', properties: { deadline: 120, speed: 1.5 } })
-    } else {
-      options.push({ jointType: null, semanticType: 'connects', label: 'Connects' })
-    }
-  }
-  if ((source instanceof AnnotatedLine || source instanceof AnnotatedRegion) && target instanceof Solid) {
-    options.push({ jointType: null, semanticType: 'bounded_by', label: 'Bounded By (500mm)',   properties: { clearance: 500 } })
-    options.push({ jointType: null, semanticType: 'bounded_by', label: 'Bounded By (1000mm)',  properties: { clearance: 1000 } })
-    options.push({ jointType: null, semanticType: 'bounded_by', label: 'Bounded By (no gap)',  properties: { clearance: 0 } })
-  }
-  // Anchor → CoordinateFrame: tolerance-constrained references presets (ADR-043 Phase 4).
-  if (source instanceof AnnotatedPoint && source.placeType === 'Anchor' && isCF(target)) {
-    options.push({ jointType: null, semanticType: 'references', label: 'Tolerance ±1 mm',  properties: { tolerance: 1 } })
-    options.push({ jointType: null, semanticType: 'references', label: 'Tolerance ±5 mm',  properties: { tolerance: 5 } })
-    options.push({ jointType: null, semanticType: 'references', label: 'Tolerance ±10 mm', properties: { tolerance: 10 } })
-  } else {
-    options.push({ jointType: null, semanticType: 'references', label: 'References' })
-  }
-  options.push({ jointType: null, semanticType: 'represents', label: 'Represents' })
-
-  return options
-}
 
 export class LinkCreationHandler {
   /**
@@ -105,11 +46,12 @@ export class LinkCreationHandler {
   /**
    * Starts the two-phase L-key link creation. Source = currently active entity.
    * Shows all CFs so the target frame is visible for picking.
+   * @param {string} [sourceId]
    */
-  start() {
+  start(sourceId = this._ctrl._scene.activeId) {
     const { _ctrl: ctrl } = this
     ctrl._opState.send('BEGIN_LINK')
-    this.state.sourceId        = ctrl._scene.activeId
+    this.state.sourceId        = sourceId
     this.state.pendingTargetId = null
     // Show all CFs so the target frame is pickable regardless of selection state.
     // This is a CONTEXTUAL claim like any other (ADR-096): link mode borrows the
@@ -121,7 +63,7 @@ export class LinkCreationHandler {
         .filter(obj => obj instanceof CoordinateFrame)
         .map(obj => [obj.id, CONTEXTUAL.FULL]),
     )
-    ctrl._outlinerView?.setPicking(true)
+    ctrl._outlinerView?.setPicking(sourceId)
     ctrl._uiView.setStatus(inputWords('PICK_LINK_TARGET'))
     ctrl._uiView.setCursor('crosshair')
     ctrl._updateMobileToolbar()
@@ -136,7 +78,7 @@ export class LinkCreationHandler {
     this.state.sourceId        = null
     this.state.pendingTargetId = null
     this._restoreCFVisibility()
-    ctrl._outlinerView?.setPicking(false)
+    ctrl._outlinerView?.setPicking(null)
     ctrl._uiView.setCursor('default')
     ctrl._refreshObjectModeStatus()
     ctrl._updateMobileToolbar()
@@ -152,19 +94,69 @@ export class LinkCreationHandler {
   showTypePicker(x, y, targetId) {
     const { _ctrl: ctrl } = this
     this.state.pendingTargetId = targetId
-    const sourceId   = this.state.sourceId
-    const source     = ctrl._scene.getObject(sourceId)
-    const target     = ctrl._scene.getObject(targetId)
-    const linkOptions = _computeLinkOptions(source, target)
-    ctrl._uiView.showLinkTypePicker(x, y, (option) => {
-      if (option.semanticType === 'mounts') {
-        this.confirmMount(sourceId, targetId)
-      } else if (option.jointType === 'fixed') {
-        this.confirmFasten(sourceId, targetId, option.semanticType)
-      } else {
-        this.confirm(option)
-      }
-    }, { linkOptions })
+    this.pickBetween(x, y, this.state.sourceId, targetId)
+  }
+
+  /**
+   * Opens the link-type picker for two given things, whether or not link mode is on
+   * (the Node Editor, and the link mode itself).
+   */
+  pickBetween(x, y, sourceId, targetId) {
+    const { _ctrl: ctrl } = this
+    const options = linkOptions(ctrl._scene.getObject(sourceId), ctrl._scene.getObject(targetId))
+    ctrl._uiView.showLinkTypePicker(x, y, option => this._declare(sourceId, targetId, option), { linkOptions: options })
+  }
+
+  /**
+   * Two nodes of the left panel's Graph were joined: the second press of its
+   * `Connect to…`, or one name dragged onto another (ADR-207).
+   * @param {{sourceId?: string, targetId: string, x: number, y: number}} req
+   *        no `sourceId` = the thing link mode started from
+   */
+  pickFromGraph({ sourceId = this.state.sourceId, targetId, x, y }) {
+    const { _ctrl: ctrl } = this
+    if (!sourceId || sourceId === targetId) return
+    if (!ctrl._opState.is(S_LINK_MODE) && !ctrl._canStartFromPanel()) return
+    const objects = ctrl._scene.objects
+    const { options, note } = nodeLinkOptions(objects, ctrl._scene.links.values(), sourceId, targetId)
+    ctrl._uiView.showLinkTypePicker(x, y, option => this._declare(option.sourceId, option.targetId, option), {
+      linkOptions: options, note, title: `${objects.get(sourceId)?.name} → ${objects.get(targetId)?.name}`,
+    })
+  }
+
+  /** Declares the chosen link, and ends link mode if it is on. */
+  _declare(sourceId, targetId, option) {
+    if (option.semanticType === 'mounts') this.confirmMount(sourceId, targetId)
+    else if (option.jointType === 'fixed') this.confirmFasten(sourceId, targetId, option.semanticType)
+    else {
+      this.createDirect(sourceId, targetId, option)
+      if (this._ctrl._opState.is(S_LINK_MODE)) this.cancel()
+    }
+  }
+
+  /**
+   * A link between two things of the document is written there (ADR-207). True = it was,
+   * and nothing is left to record; `done` runs once the scene shows it.
+   */
+  _writtenToDocument(link, done) {
+    const written = this._ctrl._ctxCtrl?.recordLink(link)
+    written?.settled.then(ok => { if (ok) done() })
+    return !!written
+  }
+
+  /** Removes a link, whichever window asked: one undo step, with the way back on the toast. */
+  disconnect(linkId) {
+    const { _ctrl: ctrl } = this
+    const link = ctrl._scene.getLink(linkId)
+    if (!link) return
+    const words = `Disconnected ${link.semanticType}`
+    const written = ctrl._ctxCtrl?.recordUnlink(linkId)
+    if (written) { written.settled.then(ok => { if (ok) ctrl._offerUndo(written.command, words) }); return }
+    ctrl._service.detachSpatialLink(linkId)
+    const cmd = createDeleteSpatialLinkCommand(link, ctrl._service)
+    ctrl._commandStack.push(cmd)
+    ctrl._offerUndo(cmd, words)
+    ctrl._updateNPanel()
   }
 
   /**
@@ -179,8 +171,17 @@ export class LinkCreationHandler {
     // One thing stands on one height (ADR-170 D5): a refused belonging says why.
     const refused = ctrl._service.spatialLinkRefusal(sourceId, targetId, option.semanticType)
     if (refused) { ctrl._uiView.showToast(refused, { type: 'warn' }); return }
-    const link = ctrl._service.createSpatialLink(sourceId, targetId, option.jointType, option.semanticType, option.properties ?? {})
+    const { jointType, semanticType, properties = {} } = option
+    const shown = () => this._showBound(sourceId, targetId, option)
+    if (this._writtenToDocument({ sourceId, targetId, jointType, semanticType, properties }, shown)) return
+    const link = ctrl._service.createSpatialLink(sourceId, targetId, jointType, semanticType, properties)
     ctrl._commandStack.push(createSpatialLinkCommand(link, ctrl._service))
+    shown()
+  }
+
+  /** Says a link was made, and shows it in 3D. */
+  _showBound(sourceId, targetId, option) {
+    const { _ctrl: ctrl } = this
     ctrl._uiView.showToast(`Link created: ${option.label}`)
     ctrl._updateNPanel()
     // Acceptance: light runs from both ends and meets at the midpoint (ADR-166 M4b).
@@ -194,17 +195,6 @@ export class LinkCreationHandler {
   }
 
   /**
-   * Creates the SpatialLink from L-key picking flow and records the undo command.
-   * @param {{ jointType: string|null, semanticType: string, label: string }} option
-   */
-  confirm(option) {
-    const { sourceId, pendingTargetId } = this.state
-    if (!sourceId || !pendingTargetId) return
-    this.createDirect(sourceId, pendingTargetId, option)
-    this.cancel()
-  }
-
-  /**
    * Mounts an Annotated* entity onto a CoordinateFrame and records the command.
    * Called from both the L-key flow (PC) and the mobile mount-picking flow.
    * @param {string} sourceId  Annotated* entity ID
@@ -212,18 +202,21 @@ export class LinkCreationHandler {
    */
   confirmMount(sourceId, targetId) {
     const { _ctrl: ctrl } = this
-    const result = ctrl._service.mountAnnotation(sourceId, targetId)
-    if (!result) {
-      ctrl._uiView.showToast('Cannot mount — host frame pose unknown', { type: 'warn' })
-      return
+    const said = () => ctrl._uiView.showToast(`Mounted on "${this._nameOf(targetId)}"`)
+    if (!this._writtenToDocument({ sourceId, targetId, jointType: 'fixed', semanticType: 'mounts' }, said)) {
+      const result = ctrl._service.mountAnnotation(sourceId, targetId)
+      if (!result) {
+        ctrl._uiView.showToast('Cannot mount — host frame pose unknown', { type: 'warn' })
+        return
+      }
+      const { link, worldPositionsBefore } = result
+      ctrl._commandStack.push(createMountAnnotationCommand(
+        link, worldPositionsBefore, ctrl._service,
+        () => { ctrl._updateNPanel() },
+        () => { ctrl._updateNPanel() },
+      ))
+      said()
     }
-    const { link, worldPositionsBefore } = result
-    ctrl._commandStack.push(createMountAnnotationCommand(
-      link, worldPositionsBefore, ctrl._service,
-      () => { ctrl._updateNPanel() },
-      () => { ctrl._updateNPanel() },
-    ))
-    ctrl._uiView.showToast(`Mounted on frame "${ctrl._scene.getObject(targetId)?.name}"`)
     this.cancel()
     if (ctrl._opState.is(S_MOUNT_PICKING)) {
       ctrl._mountPicking.sourceId = null
@@ -250,6 +243,8 @@ export class LinkCreationHandler {
       ctrl._uiView.showToast('Select a coordinate frame as source and target', { type: 'warn' })
       return
     }
+    const said = () => ctrl._uiView.showToast(`Fastened to "${this._nameOf(targetId)}"`)
+    if (this._writtenToDocument({ sourceId, targetId, jointType: 'fixed', semanticType }, said)) { this.cancel(); return }
     // Force-update world poses so cache is fresh even if called between animation ticks
     ctrl._service._updateWorldPoses()
     const result = ctrl._service.fastenFrame(sourceId, targetId, semanticType)
@@ -263,9 +258,16 @@ export class LinkCreationHandler {
       () => { ctrl._updateNPanel() },
       () => { ctrl._updateNPanel() },
     ))
-    ctrl._uiView.showToast(`Fastened to "${ctrl._scene.getObject(targetId)?.name}"`)
+    said()
     this.cancel()
     ctrl._updateNPanel()
+  }
+
+  /** The name a person knows a thing by: an `Origin` is its object's. */
+  _nameOf(id) {
+    const { _scene: scene } = this._ctrl
+    const obj = scene.getObject(id)
+    return (isOriginFrame(obj) ? scene.getObject(obj.parentId) ?? obj : obj)?.name
   }
 
   // ── Private ─────────────────────────────────────────────────────────────────

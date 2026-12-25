@@ -29,7 +29,6 @@ import {
   gateGrab, gateRotate, gateEdit, gateStack, gateDelete, gateExtrudeRect,
 } from '../view/ChromeGates.js'
 import { toolbarRow } from '../view/ToolbarRow.js'
-import { createDeleteSpatialLinkCommand }     from '../command/DeleteSpatialLinkCommand.js'
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
 import {
   S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
@@ -83,7 +82,7 @@ export class UIStateManager {
       const linkOpts = {
         spatialLinks: frameLinks.length > 0 ? frameLinks : null,
         currentEntityId: obj.id,
-        onDeleteSpatialLink: (linkId) => this._deleteLinkFromPanel(linkId),
+        onDeleteSpatialLink: (linkId) => this._ctrl._linkHandler.disconnect(linkId),
         getEntityName: (id) => ctrl._scene.getObject(id)?.name ?? id,
       }
       if (isOriginFrame(obj)) {
@@ -130,14 +129,7 @@ export class UIStateManager {
       const tgt = ctrl._scene.getObject(obj.targetId)
       const srcName = src?.name ?? obj.sourceId
       const tgtName = tgt?.name ?? obj.targetId
-      ctrl._uiView.updateNPanelForSpatialLink(obj, srcName, tgtName, () => {
-        const link = ctrl._scene.getLink(obj.id)
-        if (!link) return
-        ctrl._service.detachSpatialLink(obj.id)
-        ctrl._commandStack.push(createDeleteSpatialLinkCommand(link, ctrl._service))
-        ctrl._uiView.showToast('Link deleted')
-        ctrl._updateNPanel()
-      })
+      ctrl._uiView.updateNPanelForSpatialLink(obj, srcName, tgtName, () => ctrl._linkHandler.disconnect(obj.id))
       return
     }
 
@@ -164,7 +156,7 @@ export class UIStateManager {
       : obj instanceof AnnotatedPoint  ? 'point'
       : null
     const spatialLinks    = ctrl._service.getLinksOf(obj.id)
-    const onDeleteSpatialLink = (linkId) => this._deleteLinkFromPanel(linkId)
+    const onDeleteSpatialLink = (linkId) => this._ctrl._linkHandler.disconnect(linkId)
 
     const showFrames = obj instanceof Solid || obj instanceof AnnotatedLine ||
       obj instanceof AnnotatedRegion || obj instanceof AnnotatedPoint
@@ -228,17 +220,6 @@ export class UIStateManager {
       // that is not a zone — a memo Region is not a place.
       zone: isZone(obj) ? (ctrl._zoneOwnershipCtrl?.panelFor(obj.id) ?? null) : null,
     })
-  }
-
-  /** The ✕ of a link listed in Properties: one undo step, then the list again. */
-  _deleteLinkFromPanel(linkId) {
-    const ctrl = this._ctrl
-    const link = ctrl._scene.getLink(linkId)
-    if (!link) return
-    ctrl._service.detachSpatialLink(linkId)
-    ctrl._commandStack.push(createDeleteSpatialLinkCommand(link, ctrl._service))
-    ctrl._uiView.showToast('Link deleted')
-    ctrl._updateNPanel()
   }
 
   /**

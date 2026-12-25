@@ -56,7 +56,6 @@ import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
 import { getPlaceTypeEntry } from '../domain/PlaceTypeRegistry.js'
 import { SpatialLink } from '../domain/SpatialLink.js'
 import { createSpatialLinkCommand }           from '../command/CreateSpatialLinkCommand.js'
-import { createDeleteSpatialLinkCommand }     from '../command/DeleteSpatialLinkCommand.js'
 import { isCameraFrame } from '../domain/visionCamera.js'
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
 import { createAddRobotCommand }              from '../command/AddRobotCommand.js'
@@ -170,62 +169,6 @@ import { confirmReplaceScene } from './ReplaceSceneGate.js'
  * `mocks/graspStub/mocks-excluded-from-build.test.js` caught.
  */
 const GRASP_STUB_ENABLED = import.meta.env.VITE_GRASP_STUB === '1'
-
-/**
- * Returns the set of valid link options for a given source/target entity pair.
- * Each option carries jointType (URDF kinematic), semanticType (domain annotation),
- * and a display label. Based on ADR-038 validation table.
- *
- * @param {object|null} source
- * @param {object|null} target
- * @returns {{ jointType: string|null, semanticType: string, label: string }[]}
- */
-function _computeLinkOptions(source, target) {
-  const isAnnotated = o => o instanceof AnnotatedLine || o instanceof AnnotatedRegion || o instanceof AnnotatedPoint
-  const isCF = o => o instanceof CoordinateFrame
-
-  const options = []
-
-  // ── Kinematic (fixed joint) options ──────────────────────────────────────
-  if (isCF(source) && isCF(target)) {
-    options.push({ jointType: 'fixed', semanticType: 'fastened', label: 'Fixed · Fastened' })
-    options.push({ jointType: 'fixed', semanticType: 'aligned',  label: 'Fixed · Aligned' })
-  }
-  if (isAnnotated(source) && isCF(target)) {
-    options.push({ jointType: 'fixed', semanticType: 'mounts',   label: 'Fixed · Mounts' })
-  }
-
-  // ── Topological / semantic annotation options ─────────────────────────────
-  if (source instanceof AnnotatedRegion) {
-    options.push({ jointType: null, semanticType: 'contains',  label: 'Contains' })
-  }
-  if (source instanceof AnnotatedLine) {
-    if (source.placeType === 'Route' && target instanceof AnnotatedPoint && target.placeType === 'Hub') {
-      // Tact-time constrained route connections (deadline + speed stored in properties).
-      options.push({ jointType: null, semanticType: 'connects', label: 'Tact 30 s · 1.5 m/s',  properties: { deadline: 30,  speed: 1.5 } })
-      options.push({ jointType: null, semanticType: 'connects', label: 'Tact 60 s · 1.5 m/s',  properties: { deadline: 60,  speed: 1.5 } })
-      options.push({ jointType: null, semanticType: 'connects', label: 'Tact 120 s · 1.5 m/s', properties: { deadline: 120, speed: 1.5 } })
-    } else {
-      options.push({ jointType: null, semanticType: 'connects', label: 'Connects' })
-    }
-  }
-  if ((source instanceof AnnotatedLine || source instanceof AnnotatedRegion) && target instanceof Solid) {
-    options.push({ jointType: null, semanticType: 'bounded_by', label: 'Bounded By (500mm)',   properties: { clearance: 500 } })
-    options.push({ jointType: null, semanticType: 'bounded_by', label: 'Bounded By (1000mm)',  properties: { clearance: 1000 } })
-    options.push({ jointType: null, semanticType: 'bounded_by', label: 'Bounded By (no gap)',  properties: { clearance: 0 } })
-  }
-  // Anchor → CoordinateFrame: tolerance-constrained references presets (ADR-043 Phase 4).
-  if (source instanceof AnnotatedPoint && source.placeType === 'Anchor' && isCF(target)) {
-    options.push({ jointType: null, semanticType: 'references', label: 'Tolerance ±1 mm',  properties: { tolerance: 1 } })
-    options.push({ jointType: null, semanticType: 'references', label: 'Tolerance ±5 mm',  properties: { tolerance: 5 } })
-    options.push({ jointType: null, semanticType: 'references', label: 'Tolerance ±10 mm', properties: { tolerance: 10 } })
-  } else {
-    options.push({ jointType: null, semanticType: 'references', label: 'References' })
-  }
-  options.push({ jointType: null, semanticType: 'represents', label: 'Represents' })
-
-  return options
-}
 
 /** Field-wise equality of two TourFacts snapshots (skips a store write per event). */
 function sameTourFacts(a, b) {
@@ -626,8 +569,13 @@ export class AppController {
       this._selectionBeforeProjection = this._selMgr?.selection?.kind === 'entities'
         ? this._selectionIdentity([...this._selMgr.ids], this._scene.activeId ?? null)
         : null
+      // Which rows were open goes the same way (ADR-207): a parent changed in the document
+      // closed every row the user had opened.
+      this._openRowsBeforeProjection = useUIStore.getState().outlinerOpenRows
     })
     this._ctxService.on('contextChanged', () => {
+      if (this._openRowsBeforeProjection) useUIStore.getState().actions.outlinerRestoreOpenRows(this._openRowsBeforeProjection)
+      this._openRowsBeforeProjection = null
       this._restoreSelectionAfterProjection()
       this._graspCtrl?.refreshGraspTargets()
       this._reassertRelationSelection()
@@ -635,7 +583,7 @@ export class AppController {
     })
     // A newly loaded document is not the same scene: ids it reuses are not the
     // entities that were selected, so nothing is restored across it.
-    this._ctxService.on('contextLoaded', () => { this._selectionBeforeProjection = null })
+    this._ctxService.on('contextLoaded', () => { this._selectionBeforeProjection = null; this._openRowsBeforeProjection = null })
 
     // ── Declared relations on screen (ADR-168 S1b) ────────────────────────
     // Re-reads on the document edge itself; the focus follows the selection
@@ -936,6 +884,11 @@ export class AppController {
       // Drag-and-drop re-parent (ADR-028)
       outlinerView.onReparent((frameId, targetId) => this._reparentFrame(frameId, targetId))
       outlinerView.onMenu(     req        => this._contextMenuHandler.showRowMenu(req))
+      outlinerView.onConnect(  req        => this._linkHandler.pickFromGraph(req))
+      outlinerView.onStartLink(id         => { if (this._canStartFromPanel()) { this._selMgr.selectOnly(id); this._linkHandler.start(id) } })
+      outlinerView.onStopLink( ()         => { if (this._opState.is(S_LINK_MODE)) this._linkHandler.cancel() })
+      outlinerView.onDisconnect(linkId    => { if (this._canStartFromPanel()) this._linkHandler.disconnect(linkId) })
+      outlinerView.onChangeParent((id, x, y) => { if (this._canStartFromPanel()) this._contextMenuHandler.showParentMenu(id, x, y) })
       outlinerView.onRefused( (id, what) => this._contextMenuHandler.refuse(id, what))
     }
 
@@ -2121,12 +2074,15 @@ export class AppController {
     if (!frame) return
     const blocked = reparentBlockedReason(this._scene, this._service, frame)
     if (blocked) { this._uiView.showToast(blocked, { type: 'warn' }); return }
+    const inDocument = this._ctxCtrl?.frameParentInDocument(frameId, targetId)
+    if (inDocument?.refusal) { this._uiView.showToast(inDocument.refusal, { type: 'warn' }); return }
     const cmd = createReparentFrameCommand(frameId, targetId, this._service)
     if (!this._service.reparentFrame(frameId, targetId)) {
       this._uiView.showToast('Cannot re-parent: invalid target or cycle detected', { type: 'warn' })
       return
     }
-    this._commandStack.push(cmd)
+    if (inDocument) this._ctxCtrl.recordFrameParent(frameId, inDocument).settled.then(ok => { if (!ok) cmd.undo() })
+    else this._commandStack.push(cmd)
   }
 
   /** Performs the actual soft-delete after all guards in _deleteObject have passed. */
@@ -2188,7 +2144,7 @@ export class AppController {
     if (wasActive && nextId) {
       this._selMgr.selectOnly(nextId)
     }
-    this._offerDeleteUndo(cmd, target.name)
+    this._offerUndo(cmd, `Deleted "${target.name}"`)
   }
 
   /**
@@ -2206,12 +2162,12 @@ export class AppController {
   }
 
   /**
-   * Says what was deleted, with the way back on the same toast (Issue #495).
+   * Says what was deleted or disconnected, with the way back on the same toast (Issue #495).
    * The Undo is the history's own step, so it is only true while the deletion is
    * the newest entry: `_retireStaleDeleteUndo()` takes the toast away otherwise.
    */
-  _offerDeleteUndo(cmd, name) {
-    const id = this._uiView.showToast(`Deleted "${name}"`, {
+  _offerUndo(cmd, words) {
+    const id = this._uiView.showToast(words, {
       action: {
         label: 'Undo',
         run: () => {
@@ -2583,6 +2539,13 @@ export class AppController {
       floor,
       viewportHeight: window.innerHeight,
     }
+  }
+
+  /** May the left panel start something now? Says why not while something else is in progress. */
+  _canStartFromPanel() {
+    if (this._opState.is(S_OBJECT_IDLE) && !this._placeToolCtrl.hasTool) return true
+    this._uiView.showToast('Finish or cancel what you are doing first', { type: 'warn' })
+    return false
   }
 
   /** Called when user clicks a row in the outliner */
@@ -4796,28 +4759,9 @@ export class AppController {
         obj?.meshView?.setLabelHighlighted?.(false)
       },
       onLinkRequested: (sourceId, targetId, x, y) => {
-        const source = this._scene.getObject(sourceId)
-        const target = this._scene.getObject(targetId)
-        if (!source || !target) return
-        const linkOptions = _computeLinkOptions(source, target)
-        this._uiView.showLinkTypePicker(x, y, (option) => {
-          if (option.semanticType === 'mounts') {
-            this._linkHandler.confirmMount(sourceId, targetId)
-          } else if (option.jointType === 'fixed') {
-            this._linkHandler.confirmFasten(sourceId, targetId, option.semanticType)
-          } else {
-            this._linkHandler.createDirect(sourceId, targetId, option)
-          }
-        }, { linkOptions })
+        if (this._scene.getObject(sourceId) && this._scene.getObject(targetId)) this._linkHandler.pickBetween(x, y, sourceId, targetId)
       },
-      onDeleteSpatialLink: (linkId) => {
-        const link = this._scene.getLink(linkId)
-        if (!link) return
-        this._service.detachSpatialLink(linkId)
-        this._commandStack.push(createDeleteSpatialLinkCommand(link, this._service))
-        this._uiView.showToast('Link deleted')
-        this._updateNPanel()
-      },
+      onDeleteSpatialLink: linkId => this._linkHandler.disconnect(linkId),
     })
     this._uiView.onNodeEditorToggle(() => {
       const visible = this._nodeEditorView.toggle()

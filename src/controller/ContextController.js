@@ -68,7 +68,7 @@ import {
 import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
-  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
+  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, addConstraint, removeConstraint, setFrameParent, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
   adoptSceneEntities, addCheck, setCheckValue, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
@@ -76,6 +76,7 @@ import { sensingCheckFor } from '../context/SensingCheckOffers.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
+import { isOriginFrame } from '../domain/originFrame.js'
 import { Solid }            from '../domain/Solid.js'
 import { CoordinateFrame }  from '../domain/CoordinateFrame.js'
 import { AnnotatedPoint }   from '../domain/AnnotatedPoint.js'
@@ -1262,6 +1263,66 @@ export class ContextController {
     if (written === 0) return null
     const command = createDocEditCommand(this._ctxService, beforeDoc, afterDoc, label, this._viewContext())
     return { command, beforeDoc, settled: this._executeAndRecord(command, 'Could not save the placement') }
+  }
+
+  /**
+   * Write a link between two things the document holds INTO the document (ADR-207): the
+   * next regeneration re-places the scene from there, so a link made only on the screen
+   * would be gone with the next move.
+   * @param {{sourceId: string, targetId: string, jointType: string|null, semanticType: string, properties?: object}} link
+   * @returns {{command: object, settled: Promise<boolean>}|null}  null = an end is not the
+   *          document's; the link stays the screen's, and the caller records it
+   */
+  recordLink({ sourceId, targetId, jointType, semanticType, properties = {} }) {
+    if (!this._ctxService.loaded) return null
+    const source = this._ctxService.refForSceneId(sourceId), target = this._ctxService.refForSceneId(targetId)
+    if (!source || !target) return null
+    return this._recordDocEdit(doc => addConstraint(doc, { source, target, jointType, semanticType, properties }),
+      `Link ${semanticType}`, 'Could not save the link')
+  }
+
+  /**
+   * Take a link out of the document (ADR-207).
+   * @param {string} linkId
+   * @returns {{command: object, settled: Promise<boolean>}|null}  null = the document does not hold it
+   */
+  recordUnlink(linkId) {
+    const index = this._ctxService.constraintIndexOfLink(linkId)
+    return index < 0 ? null
+      : this._recordDocEdit(doc => removeConstraint(doc, index), 'Disconnect', 'Could not save the change')
+  }
+
+  /**
+   * The document's own word for putting `frameId` under `parentId` (ADR-207).
+   * @returns {{ref: string, parentRef: string}|{refusal: string}|null}  null = the frame is not the
+   *          document's; `refusal` = it is, and the document cannot say that parent
+   */
+  frameParentInDocument(frameId, parentId) {
+    if (!this._ctxService.loaded) return null
+    const ref = this._ctxService.refForSceneId(frameId)
+    if (!ref) return null
+    const scene = this._ctrl._scene
+    const parent = scene.getObject(parentId)
+    const holder = isOriginFrame(parent) ? scene.getObject(parent.parentId) : parent
+    const parentRef = this._ctxService.refForSceneId(holder?.id)
+    const entities = this._ctxService.getDoc().specification?.layout?.entities ?? []
+    if (parentRef && entities.some(e => e.ref === parentRef)) return { ref, parentRef }
+    return { refusal: parentRef
+      ? `The document cannot hold "${scene.getObject(frameId)?.name}" under a frame of another object.`
+      : `"${holder?.name}" is not in the document, so "${scene.getObject(frameId)?.name}" cannot go under it.` }
+  }
+
+  /** Write where the frame now hangs, read from the scene after it was put there. */
+  recordFrameParent(frameId, { ref, parentRef }) {
+    const { translation: t, rotation: q } = this._ctrl._scene.getObject(frameId)
+    const place = { parentRef, position: { x: t.x, y: t.y, z: t.z }, rotation: { x: q.x, y: q.y, z: q.z, w: q.w } }
+    return this._recordDocEdit(doc => setFrameParent(doc, ref, place), 'Change parent', 'Could not save the change')
+  }
+
+  _recordDocEdit(edit, label, failMsg) {
+    const beforeDoc = this._ctxService.getDoc()
+    const command = createDocEditCommand(this._ctxService, beforeDoc, edit(beforeDoc), label, this._viewContext())
+    return { command, settled: this._executeAndRecord(command, failMsg) }
   }
 
   /**

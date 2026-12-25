@@ -206,11 +206,20 @@ export class ContextService extends EventEmitter {
     // drops it, and re-selects after `contextChanged` (原則 #32).
     this.emit('projectionReplacing')
     const preserve = preserveUndeclared ? this._undeclaredIds() : null
+    // A link is on the same terms as a thing (ADR-207): one the document did not project
+    // stays, though the clear takes it with the end the document re-creates.
+    const links = preserveUndeclared ? (this._scene.getLinks?.() ?? []).filter(l => !this._linkIds.includes(l.id)) : []
     const result = await this._scene.importFromJson(scene, viewContext, { clear: true, preserve })
+    if (links.length > 0) this._scene.restoreLinks(links)
     const live = new Set(this._sceneObjectIds())
     for (const id of preserve ?? []) live.delete(id)
     this._projectedIds = live
     return result
+  }
+
+  /** Where the document holds the link `linkId` (`layout.constraints` index), or -1. */
+  constraintIndexOfLink(linkId) {
+    return (this._doc?.specification?.layout?.constraints ?? []).findIndex((c, i) => linkIdForConstraint(i, c) === linkId)
   }
 
   // ── Freshness-owning accessors (PHILOSOPHY #23) ────────────────────────────
