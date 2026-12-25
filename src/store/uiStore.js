@@ -332,6 +332,7 @@ export const useUIStore = create((set, get) => ({
     // the authority; these are what the panel renders. Deliberately NOT named
     // `proposals` / `agenda`: those names belong to the document's arrays, and
     // a same-named mirror here is how a view copy grows into a second source.
+    trial: null,             // the value tried on the Floor tab and what it does in 3D: {conflict, words, drawn, later, checks} | null (ADR-206)
     agendaRows: [],          // ContextService.projectAgenda() — tabled conflicts ∪ live proposals
     criteriaLine: null,      // ContextService.criteriaLine() — the line's status, version, history (ADR-165 D4/D5)
     // ── ADR-105: the discovery aggregate, which lives OUTSIDE the floor ───────
@@ -753,6 +754,9 @@ export const useUIStore = create((set, get) => ({
     contextSetCriteriaLine: (criteriaLine) => set(state => ({
       context: { ...state.context, criteriaLine },
     })),
+    contextSetTrial: (trial) => set(state => ({
+      context: { ...state.context, trial },
+    })),
     contextSetAgenda: (agendaRows) => set(state => ({
       context: { ...state.context, agendaRows },
     })),
@@ -956,7 +960,7 @@ export const useUIStore = create((set, get) => ({
       // **`checks` joined it in ADR-194**, the same shape a third time: the checks
       // HUD reads the verdicts from outside the floor, and blanking them here made
       // its drawer say "declares no checks" under a headline of "Not clear".
-      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], given: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], criteriaLine: null, quantityDraft: null },
+      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], given: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], trial: null, criteriaLine: null, quantityDraft: null },
     })),
   },
 }))

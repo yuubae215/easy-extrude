@@ -472,6 +472,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-105-unexamined-is-not-clear.gsn"
 
+                                    solution Adr206Tree
+                                    uuid ebe3ac6f-bf18-4d4b-84f7-388891ab8381
+                                    summary "ADR-206 の論証木 (top goal ATypedValueIsCheckedByEye) を吊る。入力中の値が置く物と長さを、決める前に 3D で確かめられる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-206-a-typed-value-shows-in-3d-before-it-is-decided.gsn"
+
                                     solution Adr201Tree
                                     uuid d68cac73-d9e3-4dfc-8ee5-123463a5edcb
                                     summary "ADR-201 の論証木 (top goal DecidedValuesAreVerifiedInTheScene) を吊る。置いた物から要求を始め、決めた値で成り立つかを 3D を見たまま確かめられる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

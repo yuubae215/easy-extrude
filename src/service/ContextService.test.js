@@ -27,7 +27,13 @@ const load = name => JSON.parse(readFileSync(join(exampleDir, name), 'utf8'))
 const factory  = () => load('factory_context.json')
 const conflict = () => load('cell_conflict_context.json')
 const region   = () => load('cell_region_context.json')
-const phase2   = () => load('cell_phase2_context.json')   // requirements-only: empty layout
+/** Requirements only: the Simple sample with an empty layout and no checks. */
+const phase2   = () => {
+  const doc = load('cell_phase2_context.json')
+  doc.specification = { ...doc.specification, layout: { ...doc.specification.layout, entities: [] }, trace: [] }
+  doc.acceptance = []
+  return doc
+}
 
 /** A fake SceneService recording importFromJson calls; no THREE, no DOM. */
 function fakeScene() {
@@ -124,8 +130,7 @@ test('loadContext imports an empty scene for a requirements-only (empty-layout) 
   const scene = fakeScene()
   const svc = new ContextService(scene)
 
-  // cell_phase2 is a valid doc whose specification.layout has entities:[]
-  // ("要求のみを検証する空レイアウト"). It must load without throwing.
+  // A valid doc whose specification.layout has entities:[] must load without throwing.
   const doc = phase2()
   const res = await svc.loadContext(doc, VC)
 
@@ -405,4 +410,24 @@ test('loadContext refuses an older document whose retired word also has a joint,
   await assert.rejects(() => svc.loadContext(old, VC), /cannot be moved/)
   assert.equal(scene.calls.length, 0)
   assert.equal(svc.loaded, false)
+})
+
+test('a link is found in the document past one whose thing still waits for a value (ADR-206 / ADR-207)', async () => {
+  const doc = load('cell_phase2_context.json')
+  const { layout } = doc.specification
+  const [waiting, a, b] = ['imaging_camera', 'workpiece', 'table']
+  layout.entities.push({ ...layout.entities.find(e => e.ref === a), ref: b, name: b, position: { x: 500, y: 0, z: 30 } })
+  const traced = doc.specification.trace.find(t => t.to === a)
+  for (const to of [b, ...[[waiting, a], [a, b], [waiting, b]].map(ends => `constraint:${ends.join('→')}`)]) doc.specification.trace.push({ ...traced, to })
+  const joins = (source, target, semanticType) => ({ source, target, semanticType })
+  layout.constraints = [joins(waiting, a, 'references'), joins(a, b, 'references'), joins(waiting, b, 'references'), joins(a, b, 'represents')]
+
+  const scene = fakeScene()
+  const svc = new ContextService(scene)
+  await svc.loadContext(doc, VC)
+  const ids = scene.calls[0].scene.links.map(l => l.id)
+  assert.equal(ids.length, 2)
+  assert.deepEqual(ids.map(id => svc.constraintIndexOfLink(id)), [1, 3])
+  assert.deepEqual(svc.getLinkIds(), ids)
+  assert.equal(svc.constraintIndexOfLink('sl_9_x_y'), -1)
 })

@@ -30,7 +30,7 @@
  * @module context/ProvenanceTree
  */
 
-import { decisionRefsOf } from './LayoutReferences.js'
+import { decisionRefsOf, markerOf, variableRefsOf } from './LayoutReferences.js'
 import { CONFLICT_REF_PREFIX, CLUSTER_REF_PREFIX } from './ContextDslSchema.js'
 
 /** The three 5W1H layers, in Why→What order (ADR-052 §2.1). */
@@ -223,7 +223,8 @@ class ProvenanceGraph {
     register(ctx?.given,        'fact')
     register(ctx?.variables,    'variable')
 
-    this._decisionRefs = new Set((ctx?.decisions ?? []).map(d => d.ref))
+    this._decisions = new Map((ctx?.decisions ?? []).map(d => [d.ref, d]))
+    this._variableRefs = new Set((ctx?.variables ?? []).map(v => v.ref))
 
     this._build(ctx)
   }
@@ -382,7 +383,7 @@ class ProvenanceGraph {
   }
 
   /**
-   * Walk a layout node for `$fact` / `$decision` markers WITHOUT resolving their
+   * Walk a layout node for its reference markers WITHOUT resolving their
    * values, so an unresolvable or incomplete doc never throws (cf. the resolving
    * `extractProvenance` in ContextCompiler). Each marker adds an entity→source
    * up-edge.
@@ -394,19 +395,18 @@ class ProvenanceGraph {
     }
     if (node === null || typeof node !== 'object') return
 
-    const keys = Object.keys(node)
-    if (keys.length === 1 && (keys[0] === '$fact' || keys[0] === '$decision' || keys[0] === '$expr')) {
-      if (keys[0] === '$fact') {
-        const factRef = String(node.$fact).split('.')[0]
-        this._edge(entityId, this._refNodeId(factRef), 'marker:fact')
-      } else if (keys[0] === '$decision') {
-        this._edge(entityId, this._refNodeId(String(node.$decision).split('.')[0]), 'marker:decision')
-      } else {
-        // An `$expr` that reads a decision (ADR-201 D4); its facts stay unread here.
-        for (const ref of decisionRefsOf(node, this._decisionRefs)) this._edge(entityId, this._refNodeId(ref), 'marker:decision')
-      }
-      return
+    const marker = markerOf(node)
+    if (marker === '$fact') {
+      this._edge(entityId, this._refNodeId(String(node.$fact).split('.')[0]), 'marker:fact')
+    } else if (marker === '$decision') {
+      this._edge(entityId, this._refNodeId(String(node.$decision).split('.')[0]), 'marker:decision')
+    } else if (marker) {
+      // The decisions an `$expr` or a `$variable` reads (ADR-201 D4), and the variables
+      // themselves, decided or not (ADR-206 D1); an `$expr`'s facts stay unread here.
+      for (const ref of decisionRefsOf(node, this._decisions)) this._edge(entityId, this._refNodeId(ref), 'marker:decision')
+      for (const ref of variableRefsOf(node, this._variableRefs)) this._edge(entityId, this._refNodeId(ref), 'marker:variable')
     }
+    if (marker) return
     for (const value of Object.values(node)) this._collectMarkers(value, entityId)
   }
 }

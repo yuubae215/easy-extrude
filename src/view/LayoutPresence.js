@@ -3,9 +3,9 @@
  * the words for it (ADR-194 D3).
  *
  * A requirements file's 3D contents are derived from its own layout (ADR-049
- * invariant 9): Robot Cell — Simple has none, Multi-party Conflict has one zone,
+ * invariant 9): a blank document has none, Robot Cell — Simple has a workpiece,
  * Robotics Checks has a whole cell. Nothing on screen said so, so a blank 3D view
- * after loading Simple read as "the 3D stopped working" (2026-12-20). The count
+ * after loading a file without one read as "the 3D stopped working" (2026-12-20). The count
  * is a fact of the compiled file; the card and the view say the same words from
  * this one place.
  */

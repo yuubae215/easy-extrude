@@ -32,7 +32,9 @@
  */
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
-import { layoutForChecks, entitiesUsingDecisions } from '../context/LayoutReferences.js'
+import { layoutForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout } from '../context/LayoutReferences.js'
+import { trialThings, withTrial } from '../context/ValueTrial.js'
+import { checksNaming } from '../context/SensingCheckOffers.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
 import {
@@ -217,9 +219,18 @@ export class ContextService extends EventEmitter {
     return result
   }
 
-  /** Where the document holds the link `linkId` (`layout.constraints` index), or -1. */
+  /**
+   * Where the document holds the link `linkId` (`layout.constraints` index), or -1. A link's id
+   * counts the constraints that are drawn, and one that names a thing waiting for a value is not
+   * (ADR-206), so the place is found by the pair it joins: a pair is left out whole or not at all.
+   */
   constraintIndexOfLink(linkId) {
-    return (this._doc?.specification?.layout?.constraints ?? []).findIndex((c, i) => linkIdForConstraint(i, c) === linkId)
+    const drawn = this._compiled?.layoutDsl.constraints ?? []
+    const at = drawn.findIndex((c, i) => linkIdForConstraint(i, c) === linkId)
+    if (at < 0) return -1
+    const samePair = c => c.source === drawn[at].source && c.target === drawn[at].target
+    let left = drawn.slice(0, at).filter(samePair).length
+    return this._doc.specification.layout.constraints.findIndex(c => samePair(c) && left-- === 0)
   }
 
   // ── Freshness-owning accessors (PHILOSOPHY #23) ────────────────────────────
@@ -260,7 +271,7 @@ export class ContextService extends EventEmitter {
     const compiled = compileContext(doc)                 // throws on invalid doc
 
     // A requirements-only doc compiles to a layout with no renderable entities
-    // (e.g. cell_phase2: "要求のみを検証する空レイアウト"). LayoutValidator rejects
+    // (要求のみの文書の空レイアウト). LayoutValidator rejects
     // an empty `entities` array (a legitimate guard for the CLI layout path,
     // ADR-045), so derive an empty scene here rather than letting compileLayout
     // throw — an empty layout is a valid context, just not a 3-D one.
@@ -294,6 +305,9 @@ export class ContextService extends EventEmitter {
    */
   async applyContextDoc(newDoc, viewContext, { regenerate = false } = {}) {
     const validatorResult = this._validate(newDoc)
+    // A decision, its undo, or a changed one can move what a `$variable` places
+    // (ADR-206 D1). Asked here, once, so no command has to know it.
+    regenerate ||= variableValuesInLayout(newDoc) !== variableValuesInLayout(this._doc)
 
     let compiled = this._compiled
     let scene    = null
@@ -796,12 +810,39 @@ export class ContextService extends EventEmitter {
    * Presentation (meter curve, transition flash) stays client-derived
    * (CheckFeedbackMath); nothing here re-judges a predicate.
    */
-  projectChecks() {
-    const byRef = new Map((this._doc?.acceptance ?? []).map(c => [c.ref, c]))
+  projectChecks() { return this._checksOf(this._doc, this._validatorResult) }
+
+  /**
+   * What a value would do in the 3D view before it is decided (ADR-206 D2 / D3):
+   * the things it places and the checks about them, judged in the document as if
+   * the value were decided. The verdicts go nowhere but the row being decided —
+   * the check counts stay those of the document.
+   *
+   * @param {object} conflict  live conflict
+   * @param {number|object} nominal  a complete value
+   * @returns {{things: import('../context/ValueTrial.js').TrialThing[], checks: object[]}}
+   */
+  tryValue(conflict, nominal) {
+    const things = trialThings(this._doc, conflict, nominal)
+    if (!things.some(t => !t.nowhere)) return { things, checks: [] }
+    const doc = withTrial(this._doc, conflict, nominal)
+    return { things, checks: checksNaming(this._checksOf(doc, this._validate(doc)), things.map(t => t.ref)) }
+  }
+
+  /** Whether a decision already carries this conflict's value. */
+  conflictIsDecided(conflictRef) { return decisionFor(this._doc, conflictRef) !== null }
+
+  /** The names of the 3D things a variable's value places; empty says nothing uses it (ADR-206). */
+  namesPlacedBy(variable) {
+    return entitiesUsingVariable(this._doc, variable).map(e => e.name ?? e.ref)
+  }
+
+  _checksOf(doc, validatorResult) {
+    const byRef = new Map((doc?.acceptance ?? []).map(c => [c.ref, c]))
     const unseen = this.bodiesOnlyOnScreen()
-    return (this._validatorResult?.checkResults ?? []).map(judged => {
+    return (validatorResult?.checkResults ?? []).map(judged => {
       const check = byRef.get(judged.check)
-      const r = this._judgedOnScreen(judged, check?.predicate, unseen)
+      const r = this._judgedOnScreen(judged, check?.predicate, unseen, doc)
       return {
         ref:        r.check,
         status:     r.status,
@@ -820,12 +861,12 @@ export class ContextService extends EventEmitter {
    * `withUnseenBodies`, kept while neither the verdict nor what is on the screen
    * changed: the panel and the summary both read it, and judging again costs a survey.
    */
-  _judgedOnScreen(judged, predicate, unseen) {
+  _judgedOnScreen(judged, predicate, unseen, doc) {
     const key = JSON.stringify(unseen)
     const kept = this._onScreen.get(judged)
     if (kept?.key === key) return kept.result
     const result = withUnseenBodies(judged, predicate, unseen,
-      more => judgeArmPredicate(predicate, layoutForChecks(this._doc), this._armOf, more))
+      more => judgeArmPredicate(predicate, layoutForChecks(doc), this._armOf, more))
     this._onScreen.set(judged, { key, result })
     return result
   }
@@ -988,7 +1029,7 @@ export class ContextService extends EventEmitter {
     ;(layoutDsl.constraints ?? []).forEach((c, i) => {
       this._constraintToLinkId.set(`constraint:${c.source}→${c.target}`, linkIdForConstraint(i, c))
     })
-    this._linkIds = [...this._constraintToLinkId.values()]
+    this._linkIds = (layoutDsl.constraints ?? []).map((c, i) => linkIdForConstraint(i, c))
 
     this._traceByFrom = new Map()
     for (const link of compiled.trace ?? []) {

@@ -51,7 +51,7 @@ import { createSettleAgendaCommand, createCloseUndecidedCommand } from '../comma
 import { EDIT_PERMISSION, TARGET_KIND, isOwnerlessDeclared, declareZoneOwner } from '../context/Ownership.js'
 import { makeProposal, PROPOSAL_REF_PREFIX } from '../context/Proposal.js'
 import { AGENDA_REF_PREFIX, AGENDA_SOURCE, outcomeProblems } from '../context/Agenda.js'
-import { decisionWords } from '../view/RangeWords.js'
+import { decisionWords, unitOfVariable, valueWords } from '../view/RangeWords.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { projectResolutionOrder, approvedDecisionRefs } from '../context/PersonaProjection.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
@@ -122,6 +122,7 @@ import { SELECTION_KIND, variableRef } from '../domain/selection.js'
 import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
+import { TrialView } from '../view/TrialView.js'
 import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
 import { PROPERTIES_GROUP } from '../view/PropertiesGroups.js'
@@ -198,6 +199,12 @@ export class ContextController {
     this._ghostData = null
 
     // ── Live intake preview (ADR-051 Phase 3, Entry D) ─────────────────────────
+    /**
+     * The value being tried on the Floor tab (ADR-206 D2) — at most one, the last
+     * typed. Written only by `tryValue`; never part of the document.
+     * @type {{conflictRef: string, nominal: number|object, view: TrialView}|null}
+     */
+    this._trial = null
     /** @type {UncertaintyGhostView|null} live admissible-interval ghost (sole owner) */
     this._intakeGhost = null
     /** Jaw plates for the opening being decided (ADR-195 D2) — 0..1, sole owner here. */
@@ -305,6 +312,7 @@ export class ContextController {
     // a disabled control always has the reason next to it (PHILOSOPHY #11 —
     // deriving the reason separately is how a flag and its explanation drift).
     registerCallback('onAgendaGuards',           (row)        => this.guardsFor(row))
+    registerCallback('onTryValue',               (conflictRef, nominal) => this.tryValue(conflictRef, nominal))
     registerCallback('onContextExit',            ()           => this.exit())
     // A read, not a command: where the open mode's ranges are on screen now, for
     // the first-time coach's light (ADR-188). Asked each frame, so it follows the camera.
@@ -2635,7 +2643,41 @@ export class ContextController {
   guardsFor(row) {
     return row.source === AGENDA_SOURCE.PROPOSAL
       ? this._ctxService.approvalGuards(row.ref, this._keyring)
-      : this._ctxService.settlementGuards(row.ref, this._keyring)
+      : this._withPlaces(this._ctxService.settlementGuards(row.ref, this._keyring))
+  }
+
+  /** With the 3D things the value being decided places, so the row can say so before one is typed. */
+  _withPlaces(guards) {
+    return { ...guards, places: guards.conflict ? this._ctxService.namesPlacedBy(guards.conflict.variable) : [] }
+  }
+
+  /**
+   * Show in 3D what a value would do, before it is decided (ADR-206 D2). `null`
+   * takes the trial away — only the row that put it there can, so a row that
+   * closes does not remove another row's.
+   * @param {string} conflictRef
+   * @param {number|Record<string, number>|null} nominal
+   */
+  tryValue(conflictRef, nominal) {
+    const conflict = this._ctxService.getValidatorResult()?.conflicts.find(c => c.ref === conflictRef)
+    const ui = useUIStore.getState().actions
+    if (nominal === null || !conflict || !this.isNegotiation) {
+      if (this._trial && this._trial.conflictRef !== conflictRef) return
+      this._trial?.view.dispose()
+      this._trial = null
+      ui.contextSetTrial(null)
+      return
+    }
+    const { things, checks } = this._ctxService.tryValue(conflict, nominal)
+    if (things.length === 0) { this.tryValue(conflictRef, null); return }
+    const view = this._trial?.view ?? new TrialView(this._ctrl._sceneView.scene, document.body)
+    this._trial = { conflictRef, nominal, view }
+    const unit = unitOfVariable(this._ctxService.getDoc()?.variables, conflict.variable)
+    view.show(things, `${conflict.variable} = ${valueWords(nominal, unit)}`)
+    this._ctrl.bringPointsIntoView(view.points())
+    ui.contextSetTrial({ conflict: conflictRef, words: valueWords(nominal, unit),
+      drawn: things.filter(t => t.shape).map(t => t.name), 
+      later: things.filter(t => !t.shape && !t.nowhere).map(t => t.name), nowhere: things.filter(t => t.nowhere).map(t => t.name), checks })
   }
 
   /**
@@ -2864,6 +2906,8 @@ export class ContextController {
       ui.contextSetCriteriaLine(this._ctxService.criteriaLine())
       // Update the form so answered questions disappear immediately (PHILOSOPHY #5).
       // Also refresh actors and variables so IntakePanel dropdowns stay current.
+      // A changed document moves what a tried value places, or decides it.
+      if (this._trial) this.tryValue(this._trial.conflictRef, this._ctxService.conflictIsDecided(this._trial.conflictRef) ? null : this._trial.nominal)
       if (this._mode === 'negotiate') {
         const form = this._ctxService.projectForm()
         ui.contextSetForm(form)
@@ -2970,6 +3014,7 @@ export class ContextController {
     const ctrl = this._ctrl
     const ui = useUIStore.getState().actions
 
+    if (this._trial) this.tryValue(this._trial.conflictRef, null)
     this._disposeIntakeGhost()   // live intake preview is only valid inside an overlay
     this._disposeOpeningPreview() // the draft's jaws live as long as the questions do (ADR-195 D2)
     // The asset preview is NOT disposed here any more: the viewer no longer lives
@@ -3026,6 +3071,7 @@ export class ContextController {
     if (this._intakeGhost) {
       this._intakeGhost.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     }
+    this._trial?.view.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     // Parametric asset ghost pulse (ADR-063 Phase 4) — live, uncommitted preview.
     this._assetPreview?.tick(t)
     if (this._mode === 'author') {
