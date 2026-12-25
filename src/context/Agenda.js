@@ -47,7 +47,6 @@ import {
   marginReassessGuards,
 } from './CriteriaLine.js'
 import { hasKey } from './Keyring.js'
-import { admits } from './RegionGeometry.js'
 import { APPROVED_DECISION_STATUS } from './PersonaProjection.js'
 
 /** Ref prefix for agenda items (parallel to `conflict_` / `nc_` / `prop_`). */
@@ -235,19 +234,6 @@ export function outcomeProblems(conflict, outcome) {
   if (!complete) problems.push(axes ? `Enter the value to decide (${axes.join(', ')}).` : 'Enter the value to decide.')
   if (!outcome?.rationale?.trim()) problems.push('Write the reason — it is saved with the decision.')
   return problems
-}
-
-/**
- * The requirements this value falls outside of (ADR-199 D3). The ranges of a
- * conflict have no point in common, so a complete value always misses at least one: that is
- * what the parties give up, and it is named before they decide.
- *
- * @returns {{requirement: string, set: any}[]}
- */
-export function requirementsMissed(conflict, nominal) {
-  return Object.entries(conflict.admissibleSets)
-    .filter(([, set]) => !admits(set, nominal))
-    .map(([requirement, set]) => ({ requirement, set }))
 }
 
 /** Replace one agenda item, checking the transition is legal. */

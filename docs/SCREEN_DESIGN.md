@@ -871,9 +871,13 @@ button is in view on a phone. Once raised, the
 control becomes `awaiting decision — open Floor ▸`; after the item is closed it reads `Raise again for a
 decision`. The empty Floor tab leads there (`Raise a conflict from the Matrix tab ▸`) and lands on the
 button. The Floor badge counts only items awaiting decision, the same number as the header's ⚑. 
-**Deciding a raised conflict** (ADR-199): the Floor row shows the proposed value and its reason, or a value
-field (one per axis for a region) and a reason field when no decision is proposed yet, then the requirements
-the value falls outside of, then `Decide`. While `Decide` is disabled the row says why; a requirement
+**Deciding a raised conflict** (ADR-199): the Floor row shows the proposed value and its reason, then the
+range picture, then — when no decision is proposed yet — a value field (one per axis for a region) and a reason
+field, then `Decide`. The **range picture** (`RangePicture`, #483) draws every party's range on one scale, one
+picture per axis. As the value is typed a line marks it across the ranges, each range turns green (`✓ inside`)
+or yellow (`✕ outside`), and a requirement with a computable formula says what the value gives it (`resolution
+would be 8.75 px/mm — needs at least 10`). The scale stays put; a value past its ends stands at the edge with
+an arrow. While `Decide` is disabled the row says why; a requirement
 nobody owns yet is asked about on the same row (`Owner of …`), so the Questions tab is not needed. After it, the row keeps the value and the reason, and
 every panel reads the conflict as resolved. On a phone the fields are 16px and `Decide` is 44px tall.
 

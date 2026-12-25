@@ -13,6 +13,7 @@
  * Pure. The stored values do not change — only what the screen says.
  */
 
+import { localizeOperator } from '../context/SynonymQuotient.js'
 import { VALID_NEGOTIABILITY } from '../context/ContextDslSchema.js'
 import { glossary, TERM } from './Glossary.js'
 import { panelNumber, WORLD_LENGTH_UNIT } from './PanelNumbers.js'
@@ -83,6 +84,17 @@ export function decisionWords(decision, variables) {
   const pairs = decision?.nominals ? Object.entries(decision.nominals)
     : decision?.nominal != null ? [[String(decision.resolves).replace(/^conflict_/, ''), decision.nominal]] : []
   return pairs.map(([ref, v]) => `${ref} = ${valueWords(v, unitOfVariable(variables, ref))}`).join(', ')
+}
+
+/**
+ * What a value gives a requirement's KPI, against what it asks for:
+ * "resolution would be 8.75 px/mm — needs at least 10".
+ * @param {{kpi: {name: string, unit?: string}, criterion?: {op: string, value: number}}} requirement
+ * @param {number} result
+ */
+export function kpiWords({ kpi, criterion }, result) {
+  const needs = criterion ? ` — needs ${localizeOperator(criterion.op, 'en')} ${panelNumber(criterion.value)}` : ''
+  return `${kpi.name} would be ${withUnit(panelNumber(result), kpi.unit)}${needs}`
 }
 
 /** The DSL's negotiability → its glossary term. Every schema value has a row (原則 #31). */

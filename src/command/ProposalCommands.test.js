@@ -30,7 +30,8 @@ import { createRejectProposalCommand } from './RejectProposalCommand.js'
 import { createTableConflictCommand } from './TableConflictCommand.js'
 import { createSettleAgendaCommand, createCloseUndecidedCommand } from './CloseAgendaCommand.js'
 import { makeProposal, PROPOSAL_STATE } from '../context/Proposal.js'
-import { AGENDA_STATE, AGENDA_SOURCE, outcomeProblems, requirementsMissed } from '../context/Agenda.js'
+import { AGENDA_STATE, AGENDA_SOURCE, outcomeProblems } from '../context/Agenda.js'
+import { rangePictures } from '../view/RangePictureMath.js'
 import { isSettled } from '../context/PersonaProjection.js'
 import { TARGET_KIND, EDIT_PERMISSION, OWNER_NONE_DECLARED } from '../context/Ownership.js'
 import { keyringOf, emptyKeyring } from '../context/Keyring.js'
@@ -341,7 +342,9 @@ test('決定案の無い衝突は、値と理由を持つ決定を書いて決�
 
 test('決めた値が外れる要求を名指しする — 半開区間なので上端は外れ、必ず 1 つは外れる (ADR-199 D3)', () => {
   const scalar = { variable: 'v', admissibleSets: { a: [200, 350], b: [500, 900] } }
-  const missed = (c, v) => requirementsMissed(c, v).map(m => m.requirement)
+  // 外れる要求 = どれかの軸の図で「外」と出る要求 (Floor の範囲の図)
+  const missed = (c, v) => Object.keys(c.admissibleSets).filter(ref =>
+    rangePictures(c.admissibleSets, v).some(p => p.bars.find(b => b.requirement === ref).inside === false))
   assert.deepEqual(missed(scalar, 200), ['b'])
   assert.deepEqual(missed(scalar, 350), ['a', 'b'])
   assert.deepEqual(missed(scalar, 500), ['a'])

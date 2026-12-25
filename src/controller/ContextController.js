@@ -1902,6 +1902,7 @@ export class ContextController {
       actors:              doc?.actors ?? [],
       variables:           doc?.variables ?? [],
       requirements:        doc?.requirements ?? [],
+      given:               doc?.given ?? [],
       conflicts:           result.conflicts,
       negotiationClusters: result.negotiationClusters,
       conflictMatrix:      this._ctxService.projectMatrix(),
@@ -2816,7 +2817,7 @@ export class ContextController {
         // `contextSetVars` is NOT called here any more (ADR-111): its sole
         // writer is `_refreshDocReadModels()`, on the document edge, because
         // the navigator's semantic side reads it from outside the floor.
-        ui.contextSetRequirements(doc?.requirements ?? [])
+        ui.contextSetRequirements(doc?.requirements ?? [], doc?.given ?? [])
         // Refresh the whole-doc Why-tree overview — add/answer/edit all reshape it
         // (ADR-052 Phase 3; one re-projection path — PHILOSOPHY #5).
         ui.contextSetWhyTree(this._ctxService.whyTree())
