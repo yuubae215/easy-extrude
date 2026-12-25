@@ -1902,6 +1902,7 @@ export class ContextController {
       actors:              doc?.actors ?? [],
       variables:           doc?.variables ?? [],
       requirements:        doc?.requirements ?? [],
+      given:               doc?.given ?? [],
       conflicts:           result.conflicts,
       negotiationClusters: result.negotiationClusters,
       conflictMatrix:      this._ctxService.projectMatrix(),

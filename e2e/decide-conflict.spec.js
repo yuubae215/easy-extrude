@@ -48,7 +48,8 @@ test('a proposed decision: Decide approves it, and one undo takes both back', as
 
   // What is being decided, and who gives something up, is on the row before the button is pressed.
   await expect(page.locator('[data-decision-on-table]')).toContainText('v_camera_standoff = 400 mm')
-  await expect(page.locator('[data-missed-requirements]')).toContainText('vision_engineer')
+  await expect(page.locator('[data-range-of="r_cam_resolution"]')).toContainText('✕ outside')
+  await expect(page.locator('[data-range-of="r_wrist_singularity"]')).toContainText('✓ inside')
   const decide = page.locator(`[data-decide="${CONFLICT}"]`)
   await expect(decide).toBeDisabled()
 
@@ -81,7 +82,7 @@ test('no decision yet: the value and the reason are written on the Floor tab', a
   // Neither half alone is enough.
   await expect(decide).toBeDisabled()
   await page.getByLabel('Value to decide').fill('500')
-  await expect(page.locator('[data-missed-requirements]')).toContainText('mm')
+  await expect(page.locator('[data-range-of="r_resolution"]')).toContainText('resolution would be 7 px/mm — needs at least 10')
   await expect(decide).toBeDisabled()
   await page.getByLabel('Reason for the decision').fill('A longer lens keeps the resolution')
   await decide.click()
@@ -100,5 +101,6 @@ test('a region decision reads per axis before it is decided', async ({ page }) =
   await declareOwners(page)
   await raise(page, CONFLICT, 'mech_engineer')
   await expect(page.locator('[data-decision-on-table]')).toContainText('x 1250 · y 0 mm')
-  await expect(page.locator('[data-missed-requirements]')).toContainText('mech_engineer')
+  await expect(page.locator('[data-range-picture="x"] [data-range-of="r_mech_footprint"]')).toContainText('✕ outside')
+  await expect(page.locator('[data-range-picture="y"] [data-range-of="r_mech_footprint"]')).toContainText('✓ inside')
 })

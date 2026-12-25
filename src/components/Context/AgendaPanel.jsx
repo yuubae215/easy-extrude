@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
-import { AGENDA_SOURCE, AGENDA_STATE, outcomeProblems, requirementsMissed, valueAxes } from '../../context/Agenda.js'
+import { AGENDA_SOURCE, AGENDA_STATE, outcomeProblems, valueAxes } from '../../context/Agenda.js'
 import { ANSWER_KIND } from '../../context/FormProjection.js'
 import { OWNER_NONE_DECLARED } from '../../context/Ownership.js'
 import { isSettled } from '../../context/PersonaProjection.js'
@@ -12,7 +12,8 @@ import { TermHint } from '../Chrome/TermHint.jsx'
 import { ActorPicker, useActingActor } from './ActorPicker.jsx'
 import { RAISE_ANCHOR } from './RaiseConflict.jsx'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
-import { decisionWords, rangeWords, unitOfVariable } from '../../view/RangeWords.js'
+import { RangePicture } from './RangePicture.jsx'
+import { decisionWords, unitOfVariable } from '../../view/RangeWords.js'
 import { WORLD_LENGTH_UNIT } from '../../view/PanelNumbers.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
 
@@ -211,19 +212,6 @@ const fieldStyle = (touch) => ({
   fontSize: touch ? '16px' : '11px', padding: touch ? '6px' : '3px',
 })
 
-/** The requirements a value falls outside of, named before anyone decides (ADR-199 D3). */
-function MissedRequirements({ conflict, nominal, requirements, unit }) {
-  const missed = requirementsMissed(conflict, nominal)
-  return (
-    <div data-missed-requirements style={{ ...small, color: TONE.pending, marginTop: '4px' }}>
-      Outside the range of:
-      {missed.map(({ requirement, set }) => (
-        <div key={requirement}>· {requirements.find(r => r.ref === requirement)?.by ?? '—'} — {rangeWords(set, unit)} ({requirement})</div>
-      ))}
-    </div>
-  )
-}
-
 /** The value and the reason, for a conflict no Decision resolves yet (ADR-199 D2). */
 function OutcomeFields({ conflict, value, onValue, why, onWhy, unit, touch }) {
   const axes = valueAxes(conflict)
@@ -281,12 +269,17 @@ function OwnerFields({ undeclared, actors, form, requirements, callbacks, touch 
   )
 }
 
-/** Typed text → the Decision's nominal: one number, or one per axis; null while incomplete. */
-function nominalFrom(conflict, value) {
+/** Typed text → one number, or one per axis; a field still empty is NaN. */
+function typedValue(conflict, value) {
   const read = (t) => (t === undefined || t.trim() === '' ? NaN : Number(t))
   const axes = valueAxes(conflict)
-  const nominal = axes ? Object.fromEntries(axes.map(ax => [ax, read(value[ax])])) : read(value[''])
-  return (axes ? Object.values(nominal) : [nominal]).every(Number.isFinite) ? nominal : null
+  return axes ? Object.fromEntries(axes.map(ax => [ax, read(value[ax])])) : read(value[''])
+}
+
+/** The typed value as the Decision's nominal; null while a field is empty. */
+function nominalFrom(conflict, value) {
+  const typed = typedValue(conflict, value)
+  return (typeof typed === 'object' ? Object.values(typed) : [typed]).every(Number.isFinite) ? typed : null
 }
 
 /**
@@ -294,7 +287,7 @@ function nominalFrom(conflict, value) {
  * when there is none, what it gives up, and the button. One component because
  * the button's answer depends on what is typed here.
  */
-function DecideConflict({ row, guards, actors, form, requirements, variables, callbacks }) {
+function DecideConflict({ row, guards, actors, form, requirements, given, variables, callbacks }) {
   const [value, setValue] = useState({})
   const [why, setWhy] = useState('')
   const touch = isNarrowViewport()
@@ -302,8 +295,7 @@ function DecideConflict({ row, guards, actors, form, requirements, variables, ca
   const unit = conflict ? unitOfVariable(variables, conflict.variable) : undefined
   const description = conflict && variables.find(v => v.ref === conflict.variable)?.description
 
-  const nominal  = !conflict ? null : decision ? decision.nominal ?? null : nominalFrom(conflict, value)
-  const outcome  = decision ? null : { nominal, rationale: why }
+  const outcome  = decision || !conflict ? null : { nominal: nominalFrom(conflict, value), rationale: why }
   const problems = conflict && !decision ? outcomeProblems(conflict, outcome) : []
   const reasons  = [...(guards.reasons ?? []), ...problems]
   const ready    = guards.ok && problems.length === 0
@@ -320,10 +312,15 @@ function DecideConflict({ row, guards, actors, form, requirements, variables, ca
           {decision.rationale && <div style={{ color: TONE.muted }}>{decision.rationale}</div>}
         </div>
       )}
+      {conflict && (
+        <RangePicture
+          conflict={conflict} value={decision ? decision.nominal ?? null : typedValue(conflict, value)}
+          requirements={requirements} given={given} unit={unit}
+        />
+      )}
       {conflict && !decision && (
         <OutcomeFields conflict={conflict} value={value} onValue={setValue} why={why} onWhy={setWhy} unit={unit} touch={touch} />
       )}
-      {nominal !== null && <MissedRequirements conflict={conflict} nominal={nominal} requirements={requirements} unit={unit} />}
       <button
         data-decide={row.subject}
         onClick={() => callbacks.onAgendaSettle?.(row.ref, outcome)}
@@ -403,7 +400,7 @@ function AgendaRow({ row, guards, actors, keyring, ctx, callbacks }) {
       {open && (
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
           {!isProposal && guards && (
-            <DecideConflict row={row} guards={guards} actors={actors} form={ctx.form ?? []} requirements={ctx.requirements ?? []} variables={ctx.variables ?? []} callbacks={callbacks} />
+            <DecideConflict row={row} guards={guards} actors={actors} form={ctx.form ?? []} requirements={ctx.requirements ?? []} given={ctx.given ?? []} variables={ctx.variables ?? []} callbacks={callbacks} />
           )}
           {isProposal && <button
             onClick={() => callbacks.onProposalApprove?.(row.ref)}

@@ -59,6 +59,30 @@ export function promoteAdmissible(requirements, variables, facts) {
   return { requirements: out, promoted: promoted.sort() }
 }
 
+/**
+ * What a requirement's KPI comes to when its variable has this value, or null
+ * when the expression cannot be computed (no formula, an opaque function such as
+ * `fov_width(x)`, a fact without a number, more than one variable). The Floor
+ * tab names it next to a value being tried (#483); null shows nothing there.
+ *
+ * @param {object} requirement
+ * @param {number} value  the value of the one variable it constrains
+ * @param {object[]} given  doc.given
+ * @returns {number|null}
+ */
+export function kpiAt(requirement, value, given) {
+  const constrains = requirement?.constrains ?? []
+  if (!requirement?.kpi?.expr || constrains.length !== 1 || !Number.isFinite(value)) return null
+  const facts = new Map((given ?? []).map(f => [f.ref, f]))
+  try {
+    const result = compileMonotoneExpr(requirement.kpi.expr, constrains[0], facts)(value)
+    return Number.isFinite(result) ? result : null
+  } catch (e) {
+    if (e instanceof NotPromotable) return null
+    throw e
+  }
+}
+
 /** @returns {object|null} a cloned, promoted requirement, or null if not promotable. */
 function tryPromote(req, variables, facts) {
   if (req.admissible?.source !== 'stated') return null

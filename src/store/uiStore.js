@@ -380,6 +380,7 @@ export const useUIStore = create((set, get) => ({
     quantityDraft: null,     // {questionRef, value} — a size being decided on its slider, not yet answered (ADR-195 D2). Writer: ContextController.previewQuantity
     checks: [],              // ContextService.projectChecks() — acceptance verdicts + baked predicates (ADR-062 Phase 4)
     variables: [],           // doc.variables — for IntakePanel requirement constrains dropdown (Phase 1)
+    given: [],               // doc.given — the facts a requirement's KPI formula reads (the Floor tab's range picture)
     requirements: [],        // doc.requirements — ref-uniqueness live check + Why-first trail (ADR-058 UX) + click-to-edit cards (ADR-058 Phase 2)
     provenance: null,        // ContextService.recoverProvenance(selectedSceneId) | null (ADR-052 Phase 2)
     whyTree: null,           // ContextService.whyTree() — full Why-rooted 5W1H tree overview (ADR-052 Phase 3)
@@ -947,7 +948,7 @@ export const useUIStore = create((set, get) => ({
       // **`checks` joined it in ADR-194**, the same shape a third time: the checks
       // HUD reads the verdicts from outside the floor, and blanking them here made
       // its drawer say "declares no checks" under a headline of "Not clear".
-      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], criteriaLine: null, quantityDraft: null },
+      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], given: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], criteriaLine: null, quantityDraft: null },
     })),
   },
 }))
