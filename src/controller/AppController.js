@@ -85,8 +85,9 @@ import { RotateSectorPreview }        from '../view/RotateSectorPreview.js'
 import { MotionGovernor }             from '../view/MotionGovernor.js'
 import { BootReveal }                 from '../view/BootReveal.js'
 import { MIN_FRAME_RADIUS, EMPTY_SCENE_RADIUS, BOOT_VIEW_RADIUS } from '../view/CameraMath.js'
+import { PROJECTION }                 from '../view/SceneView.js'
 import { CameraFlight }               from '../view/CameraFlight.js'
-import { frustumForDistance }         from '../view/CameraMath.js'
+import { frustumForDistance, panIntoRect } from '../view/CameraMath.js'
 import { createLandingEffect, planLandingEffect } from '../view/LandingEffects.js'
 import { lifecycleShapeOf }           from './lifecycleShape.js'
 import { lifecycleDescriptor, boundsOf } from '../view/CommandFeedbackMath.js'
@@ -147,6 +148,9 @@ import { TOUCH_DOF_ASSIGNMENT } from '../view/CameraGestures.js'
 import { inputWords } from '../view/InputWords.js'
 import { COLOR } from '../theme/tokens.js'
 import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
+import { leftDockWidth, freeViewRect } from '../view/EdgeOccupancy.js'
+import { floorStance, floorShowsContents } from '../view/FloorSheet.js'
+import { toolbarPresence } from '../view/ToolbarPresence.js'
 import { isContainer, CONTAINER_EDIT_DEFERRED_REASON } from '../domain/hollowBody.js'
 import { toastReason } from '../view/ToastReason.js'
 import { confirmReplaceScene } from './ReplaceSceneGate.js'
@@ -2562,6 +2566,25 @@ export class AppController {
     s.actions.setGizmoRightOffset(offset)
   }
 
+  /** What stands on the screen's edges now, as `EdgeOccupancy` asks it. */
+  _edgeOccupancy() {
+    const s = useUIStore.getState()
+    const floor = floorStance(s, isNarrowViewport())
+    return {
+      // `EdgeOccupancy` の `isMobile` は**レイアウトの幅**を意味する (ADR-114)。
+      // ここは長らく入力の粗さ (`pointer: coarse`) を渡しており、粗いポインタの
+      // 広いタブレットで「描かれていないモバイルツールバーの分だけ退く」、狭くした
+      // デスクトップ窓で「描かれているのに退かない」が起きていた。
+      isMobile:  isNarrowViewport(),
+      dockWidth: leftDockWidth({ chosen: s.outlinerWidth, viewport: window.innerWidth }),
+      // The operation toolbar is read as its presence, not as the width: a touch
+      // grab raises it on a wide layout too (Issue #491).
+      toolbar:   toolbarPresence({ narrow: isNarrowViewport(), finePointer: hasFinePointer(), exitRow: s.toolbarExit, floorOpen: floorShowsContents(floor) }),
+      floor,
+      viewportHeight: window.innerHeight,
+    }
+  }
+
   /** Called when user clicks a row in the outliner */
   _onOutlinerSelect(id) {
     // During link creation: treat the clicked row as the target entity
@@ -2928,6 +2951,24 @@ export class AppController {
     const sphere = this._focusSphere()
     if (!sphere) return
     this.flyToSphere(sphere.center, sphere.radius)
+  }
+
+  /**
+   * Slide the view just enough that a thing selected from a panel is not under that
+   * panel or off the screen (#499). Direction and distance stay; a thing already in
+   * sight moves nothing.
+   * @param {string} id
+   */
+  bringIntoView(id) {
+    const sphere = this._boundingSphereOf([id])
+    if (!sphere) return
+    const { camera, controls, projection } = this._sceneView
+    const free  = freeViewRect({ ...this._edgeOccupancy(), rightOffset: useUIStore.getState().gizmoRightOffset, viewportWidth: window.innerWidth })
+    const inset = 24   // px: the centre just inside the edge still leaves most of the thing outside
+    const rect  = { left: free.left + inset, top: free.top + inset, right: free.right - inset, bottom: free.bottom - inset }
+    const view  = { width: window.innerWidth, height: window.innerHeight, fovDeg: camera.fov, ortho: projection === PROJECTION.ORTHOGRAPHIC }
+    const pose  = panIntoRect(sphere.center, { position: camera.position, target: controls.target, up: camera.up }, view, rect)
+    if (pose) this.flyToView(pose)
   }
 
   /**

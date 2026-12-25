@@ -253,6 +253,7 @@ export class ContextController {
     registerCallback('onContextNegotiate',       ()           => this.enterNegotiation())
     registerCallback('onContextAuthor',          ()           => this.enterAuthoring())
     registerCallback('onContextRegionGhost',     ()           => this.enterRegionGhost())
+    registerCallback('onSelectPlaced',           (id)         => this.selectPlaced(id))
     registerCallback('onApproveContextDecision', (ref)        => this.approveDecision(ref))
     registerCallback('onAnswerQuestion',         (ref, q, a)  => this.answerQuestion(ref, q, a))
     registerCallback('onAddDocEntry',            (type, data) => this.addDocEntry(type, data))
@@ -1969,6 +1970,19 @@ export class ContextController {
     this._provenanceSceneId = sceneId
     ui.contextSetProvenance(prov)
     ui.contextSetTab(FLOOR_TAB.WHY)
+  }
+
+  /**
+   * Select a thing named on a resolution step (ADR-201 D5). Selecting in the 3D view
+   * opens Why; pressed from a step it must not take the step away, so the panel stays
+   * on the tab it was pressed in — Why holds the answer when it is opened.
+   * @param {string} sceneId
+   */
+  selectPlaced(sceneId) {
+    const { context, callbacks, actions } = useUIStore.getState()
+    callbacks.outlinerOnSelect?.(sceneId)
+    actions.contextSetTab(context.inspectorTab)
+    this._ctrl.bringIntoView(sceneId)
   }
 
   /**
