@@ -34,7 +34,9 @@ test('a row says what its thing rests on and what it is linked to, and follows t
     await page.keyboard.press('x')
     await expect(lines(page, 'Output tray')).toHaveCount(0)
     await expect(lines(page, 'Power inlet (100V)')).toHaveCount(0)
-    await page.locator('button:not([aria-label])').getByText('Undo', { exact: true }).click()
+    const undo = page.locator('button:not([aria-label])').getByText('Undo', { exact: true })
+    await undo.click()
+    await expect(undo).toHaveCount(0)   // the used toast leaves before the next round raises its own
     await expect(lines(page, 'Output tray')).toHaveText(['resting on Workbench'])
     await expect(lines(page, 'Power inlet (100V)')).toHaveText(['connects → Workbench'])
   }

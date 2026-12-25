@@ -113,7 +113,9 @@ gate module.
   hiding or deleting it does that to the robot. Its name is the arm's model, `Robot` while undeclared.
 - Marks are drawn, never emoji or typed characters.
 - **`List` / `Graph`** (ADR-205) — two buttons under the side tabs, on the geometry side only. `Graph` draws what hangs from
-  what from top to bottom (solid = part of, dashed = fixed to / resting on), links as coloured bows over it. A press selects;
+  what from top to bottom (solid = part of, dashed = fixed to / resting on), links as coloured bows over it. It is folded to the
+  panel's width: siblings side by side while they fit, leaves down a rail when they do not, then branches wrap to the next
+  row — so it scrolls down, not sideways. A press selects;
   what is selected keeps its partners bright and is scrolled into view. The key below the graph stays put, and counts the
   things that are not in it. While a link target is picked and during the guided story the rows are shown.
 - **A row names its thing's partners under its name** (ADR-205, `RowRelations`): `resting on Workbench`, and at a link's

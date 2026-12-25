@@ -3,12 +3,11 @@
  * LINK NETWORK panel's) as a PURE function
  * (ADR-094 fusion, ADR-167 geometry — top-down tree).
  *
- * `computeLayout(entityInfos, links)` takes the scene facts the controller
- * already publishes (`{ name, type, parentId }` per entity + the SpatialLink
- * list — ADR-048 §2.4, unchanged) and returns the finished picture: node
- * positions, resolved edges, cotree lane assignment, content size. It reads no
- * DOM, holds no `this`, and mutates neither argument. `SceneGraph.jsx` only
- * draws the result.
+ * `computeLayout(entityInfos, links, held, room)` takes the scene facts the left
+ * panel already holds (`{ name, type, parentId }` per entity + the SpatialLinks)
+ * and the width it may use, and returns the finished picture: node positions,
+ * labels, tree lines, links, content size. It reads no DOM, holds no `this`, and
+ * mutates no argument. `SceneGraph.jsx` only draws the result.
  *
  * ## Why the panel draws a TF tree (ADR-094)
  *
@@ -39,27 +38,24 @@
  * のが見えるのが一番見やすい」). Parent above, children below, siblings side by
  * side — the branching is SEEN, not read off a staircase of indents.
  *
- * ADR-095 rejected the layered drawing because it spent the fixed axis (x,
- * 196px) on the growing quantity (sibling count) and degraded labels into a dot
- * strip past a dozen Solids. Its two goals stay — G1 "a label is always
- * readable", G2 "depth is visible at a glance" — and the premise that made them
- * incompatible with a top-down tree is what changes: **x scrolls now** (the
- * person's choice of the three ways to pay for width). So:
+ * ## How it fits a tall, narrow panel (ADR-205 D5)
  *
- *   - **y = TF depth**, one level per `LEVEL_H` (G2: depth is the vertical
- *     position, and it means nothing else).
- *   - **x = a column slot** of fixed width `SLOT_W`. Leaves take consecutive
- *     slots in DFS order; a parent sits centred over its first and last child.
- *     Two nodes on one level are therefore always ≥ 1 slot apart (their leaf
- *     intervals are disjoint), so labels cannot collide.
- *   - **A label's width is `SLOT_W − LABEL_PAD`, a constant.** It divides by
- *     nothing — not the sibling count, not the depth (G1). Crowding grows the
- *     content, and the content scrolls inside the panel.
+ * The left panel is a strip: height is cheap and width is not. Reading a tree by
+ * dragging it sideways is what the person called hard to read (2026-12-25), so the
+ * tree is folded to the width instead of scrolled:
  *
- * Crowding of the cotree arcs is still paid for by the arcs (ADR-095's
- * direction of degradation, kept): each arc is assigned a lane by deterministic
- * interval colouring over its x span; the lane sets how far it bows above its
- * endpoints, and past `MAX_LANES` an arc becomes a `+N` badge on both endpoints.
+ *   - **Branch while it fits.** Siblings stand side by side under their parent, each
+ *     as wide as its own label needs, the label under the dot.
+ *   - **Leaves go down a rail** when the tree is too wide: the children of a fork that
+ *     holds only leaves become rows, labels beside the dots — the deepest such fork
+ *     first, and no more of them than the width demands.
+ *   - **Then a fork wraps.** Branches that still do not fit go to the next row under the
+ *     same parent, joined by a rail at the left.
+ *   - **Trees stack.** Roots fill a row and then start the next one below.
+ *
+ * What stays from ADR-095/167: a label is never shrunk (G1 — crowding grows the
+ * height), and a child is always lower than its parent (G2). Only a tree deeper than
+ * the panel is wide can still be wider than it; that scrolls.
  *
  * ## Where a thing hangs (ADR-168 S3)
  *
@@ -93,12 +89,9 @@
  *
  *   0 — nothing declared (no link, no support): no nodes, no edges. The caller says so in words;
  *       `computeLayout` reports it as an empty result rather than an empty canvas.
- *       No cotree edge → `lanes === 0`: no headroom is reserved for arcs that
- *       do not exist.
- *   1 — a single node pair: one column each side of nothing to divide by.
- *   N — the interesting one. Lane collisions and overflow into scrolling appear
- *       only with several entities; a one-Solid fixture cannot see them (the
- *       same blind spot ADR-093 hit with lockstep).
+ *   1 — a single node pair: one column.
+ *   N — the interesting one. Folding, wrapping and stacking appear only with several
+ *       entities; a one-Solid fixture cannot see them.
  *
  * Pure and THREE-free, so it runs under bare `node --test`. Entities are
  * duck-typed on `{ name, type, parentId }`; body-frame identity is asked of
@@ -118,39 +111,29 @@ export const DIRECTED_TYPES = new Set([
   'mounts', 'fastened', 'aligned', 'contains', 'references', 'represents',
 ])
 
-/** One column per leaf — the unit the tree's width is denominated in. */
-export const SLOT_W = 64
-/** Vertical step per TF depth level. */
-export const LEVEL_H = 46
-/** Node dot radius — geometry, so it belongs with the rest of the geometry. */
-export const NODE_R = 3.5
-/** First label baseline below the dot centre (labels hang under their node). */
-export const LABEL_DY = 12
-/** Label font size — the width estimate below is denominated in it. */
-export const LABEL_SIZE = 9
-/**
- * A label may wrap onto this many lines (word-wise) before it is truncated.
- * Names like "Robot pedestal" are two words that each fit a slot; one line
- * would cut both to "Robot ped…".
- */
-export const LABEL_LINES = 2
+/** Node dot radius. */
+export const NODE_R = 4.5
+/** Label font size, px. */
+export const LABEL_SIZE = 11
+/** Lines a label may wrap onto (word-wise) before it is cut with an ellipsis. */
+export const LABEL_LINES = 3
 /** Baseline-to-baseline distance of a wrapped label. */
-export const LABEL_LINE_H = 10
-/** Horizontal room a label gives up inside its slot (a gap to the neighbour). */
-export const LABEL_PAD = 6
-/** Where a parent's stem leaves it: below the last line of its label. */
-export const STEM_DY = LABEL_DY + (LABEL_LINES - 1) * LABEL_LINE_H + 4
-/** How much higher each further cotree lane bows above its endpoints. */
-export const ARC_RISE = 7
-/**
- * Lane budget. Past this, a cotree edge is not drawn — it is counted into the
- * endpoints' `+N` badge. Dropping it silently would be 原則 #11.
- */
-export const MAX_LANES = 5
+export const LABEL_LINE_H = 13
+/** First baseline below the dot, for a label under its dot. */
+export const LABEL_DY = 17
+/** Room for a label under its dot, and beside its dot in a list inside a branch. */
+export const UNDER_W = 64
+export const BESIDE_W = 84
 
-const TOP = 8           // padding above level 0 (before any arc headroom)
-const BOT = 5           // padding below the deepest label
-const MARGIN = 4        // left/right padding around the columns
+const MARGIN = 6          // around the content
+const GAP = 5             // between two things side by side, beyond the estimate's own slack
+const MIN_W = 44          // a thing's own width, however short its name
+const DROP = 9            // half of a tree line: label → bar, and bar → dot
+const INDENT = 12         // rail → what hangs from it
+export const BESIDE_DX = NODE_R + 4   // dot → label beside it
+const TREE_GAP = 16       // between two rows of trees
+const HALF_TOP = NODE_R + 4           // room above a dot
+const LINK_BEND = 14
 
 /**
  * @typedef {{name: string, type: string, parentId?: string|null}} EntityInfo
@@ -158,9 +141,10 @@ const MARGIN = 4        // left/right padding around the columns
  *            semanticType?: string|null, jointType?: string|null}} LinkInfo
  * @typedef {{label: string, type: string, parentId: string|null,
  *            parentKind: 'owner'|'fixed'|'support'|null, layer: number,
- *            slot: number, x: number, y: number, labelW: number,
- *            overflow: number, entityId: string, frameId: string|null,
- *            fused: boolean}} LayoutNode
+ *            x: number, y: number, beside: boolean, lines: string[],
+ *            box: {x: number, y: number, w: number, h: number},
+ *            entityId: string, frameId: string|null, fused: boolean}} LayoutNode
+ * @typedef {{x1: number, y1: number, x2: number, y2: number, attached: boolean}} Segment
  */
 
 /**
@@ -195,37 +179,33 @@ function buildFusion(entityInfos) {
 /**
  * Deterministic top-down tree layout (ADR-167).
  *
- * Identical scene state yields identical output — no force simulation, no random
- * seed, no carry-over from the previous call, and no dependence on the iteration
- * order of the inputs (every comparator ends in a total order on ids). That
- * property is ADR-048's core promise; being a pure function is what lets a test
- * hold it. The **lane assignment** of cotree edges is order-independent too: it
- * is derived from the canonical edge order rather than from the caller's list.
+ * Identical input yields identical output — no force simulation, no random seed, no
+ * carry-over from the previous call, and no dependence on the iteration order of the
+ * inputs (every comparator ends in a total order on ids — ADR-048's core promise).
  *
  * @param {Map<string, EntityInfo>|null|undefined} entityInfos every scene entity
  * @param {Iterable<LinkInfo>|null|undefined} links the SpatialLinks
  * @param {{supports?: Iterable<{subject: string, of: string}>,
  *          contested?: Iterable<{a: string, b: string}>}|null} [held] the declared
  *        supports by scene id (`domain/support.js` — S3). Omitted = none.
+ * @param {{width?: number, touch?: boolean}} [room] the width the picture may take, and
+ *        whether a finger presses its rows
  * @returns {{nodes: Map<string, LayoutNode>,
  *            edges: Map<string, {source:string, target:string, semanticType:string|null,
  *                                kind:'link'|'support'|'contested', tree:boolean,
  *                                directed:boolean, kinematic:boolean,
- *                                lane:number|null, dropped:boolean,
  *                                cx:number|null, cy:number|null}>,
- *            nodeIdByEntity: Map<string, string>,
- *            columns: number, depth: number, lanes: number, dropped: number,
- *            contentW: number, contentH: number}}
+ *            segments: Segment[], nodeIdByEntity: Map<string, string>,
+ *            depth: number, contentW: number, contentH: number}}
  */
-export function computeLayout(entityInfos, links, held = null) {
+export function computeLayout(entityInfos, links, held = null, { width = 240, touch = false } = {}) {
   const infos = entityInfos instanceof Map ? entityInfos : new Map()
   const linkList = [...(links ?? [])]
   const supportList = [...(held?.supports ?? [])]
   const contestedList = [...(held?.contested ?? [])]
 
   const empty = {
-    nodes: new Map(), edges: new Map(), nodeIdByEntity: new Map(),
-    columns: 0, depth: 0, lanes: 0, dropped: 0,
+    nodes: new Map(), edges: new Map(), segments: [], nodeIdByEntity: new Map(), depth: 0,
     contentW: 0, contentH: 0,
   }
 
@@ -277,12 +257,12 @@ export function computeLayout(entityInfos, links, held = null) {
       type:     info.type,
       parentId: parentOf(id),
       parentKind: null,     // set below, once every node exists
-      layer:    0,          // TF depth — what y carries
-      slot:     0,          // column position — what x carries
+      layer:    0,
       x:        0,
       y:        0,
-      labelW:   0,
-      overflow: 0,
+      beside:   false,      // the label is beside the dot (a list) or under it
+      lines:    [],
+      box:      { x: 0, y: 0, w: 0, h: 0 },   // what takes the press
       entityId: id,        // click target — the Solid, never the locked body frame
       frameId,             // TF identity of a fused node
       fused:    frameId != null,
@@ -313,7 +293,7 @@ export function computeLayout(entityInfos, links, held = null) {
       // Kinematic links (a real URDF joint) read heavier than topological ones.
       kinematic:    link.jointType != null,
       jointType:    link.jointType ?? null,
-      lane: null, dropped: false, cx: null, cy: null,
+      cx: null, cy: null,
     })
   }
 
@@ -373,7 +353,7 @@ export function computeLayout(entityInfos, links, held = null) {
   const declaredArc = (source, target, kind) => ({
     source, target, semanticType: null, kind, tree: false,
     directed: false, kinematic: false, jointType: null,
-    lane: null, dropped: false, cx: null, cy: null,
+    cx: null, cy: null,
   })
   for (const c of supportArcs) edges.set(c.edgeId, declaredArc(c.from, c.parent, 'support'))
   for (const p of contestedList) {
@@ -385,10 +365,8 @@ export function computeLayout(entityInfos, links, held = null) {
   const attached = [...nodes.values()].some(nd => nd.parentKind === 'fixed' || nd.parentKind === 'support')
   if (edges.size === 0 && !attached) return empty
   for (const e of edges.values()) delete e.jointType
-  // Canonical edge order. It fixes two things at once: the z-stacking of two
-  // crossing arcs, and the LANE each arc is assigned. The caller's link list is
-  // ordered by scene mutation history, which changes when an unrelated link is
-  // deleted and re-added.
+  // Canonical edge order — the z-stacking of two crossing links. The caller's list is
+  // ordered by scene mutation history.
   const orderedEdges = new Map([...edges].sort(([ia, a], [ib, b]) =>
     (a.source < b.source ? -1 : a.source > b.source ? 1 : 0) ||
     (a.target < b.target ? -1 : a.target > b.target ? 1 : 0) ||
@@ -411,156 +389,231 @@ export function computeLayout(entityInfos, links, held = null) {
   roots.sort(byNameId)
   for (const list of childrenOf.values()) list.sort(byNameId)
 
-  // ── Tidy columns: leaves take consecutive slots, a parent centres over its
-  // first and last child. Layer = depth of the walk, so it cannot disagree with
-  // the parent chain the walk followed.
-  const placed = new Set()
-  let nextSlot = 0
+  // The tree as it is walked. A cycle in `parentId` leaves its members unreached from any
+  // root; they are walked as roots of their own rather than dropped (原則 #11).
+  /** @type {Map<string, string[]>} */
+  const kidsOf = new Map()
   let maxLayer = 0
-  const place = (id, layer) => {
-    placed.add(id)
-    const nd = nodes.get(id)
-    nd.layer = layer
+  const walk = (id, layer) => {
+    kidsOf.set(id, [])
+    nodes.get(id).layer = layer
     maxLayer = Math.max(maxLayer, layer)
-    const kids = layer < MAX_ANCESTOR_HOPS ? childrenOf.get(id).filter(k => !placed.has(k)) : []
-    if (kids.length === 0) { nd.slot = nextSlot++; return }
-    for (const kid of kids) place(kid, layer + 1)
-    nd.slot = (nodes.get(kids[0]).slot + nodes.get(kids[kids.length - 1]).slot) / 2
-  }
-  for (const root of roots) place(root, 0)
-  // A cycle in `parentId` leaves its members unreached from any root. They still
-  // exist and can still be a link endpoint, so they are placed as roots of their
-  // own rather than dropped (原則 #11).
-  for (const id of [...ids].sort(byNameId)) if (!placed.has(id)) place(id, 0)
-
-  // ── Cotree lanes: deterministic interval colouring over x spans ────────────
-  // Each cotree edge spans the column interval between its endpoints. Two edges
-  // may share a lane only if their intervals are disjoint — touching counts as a
-  // collision, because two arcs meeting at a column are exactly the ambiguity
-  // the lanes exist to remove. Coloured in the canonical order above, so the
-  // assignment is a function of the scene and not of the link list's order.
-  /** @type {{a: number, b: number}[][]} */
-  const laneIntervals = []
-  let dropped = 0
-  for (const [, e] of orderedEdges) {
-    if (e.tree) continue                    // drawn as the elbow, not as a bow
-    const su = nodes.get(e.source).slot, sv = nodes.get(e.target).slot
-    const a = Math.min(su, sv), b = Math.max(su, sv)
-    let lane = -1
-    for (let l = 0; l < MAX_LANES; l++) {
-      if (laneIntervals[l] == null) laneIntervals[l] = []
-      if (laneIntervals[l].every(iv => b < iv.a || a > iv.b)) { lane = l; break }
+    if (layer >= MAX_ANCESTOR_HOPS) return
+    for (const kid of childrenOf.get(id)) {
+      if (kidsOf.has(kid)) continue
+      kidsOf.get(id).push(kid)
+      walk(kid, layer + 1)
     }
-    if (lane < 0) {
-      // No lane left. The edge is not drawn — and not silently forgotten: both
-      // endpoints count it into a "+N" badge (原則 #11).
-      e.dropped = true
-      dropped++
-      nodes.get(e.source).overflow++
-      nodes.get(e.target).overflow++
-      continue
-    }
-    laneIntervals[lane].push({ a, b })
-    e.lane = lane
   }
-  const lanes = laneIntervals.filter(l => l != null && l.length > 0).length
+  const tops = [...roots]
+  for (const root of roots) walk(root, 0)
+  for (const id of [...ids].sort(byNameId)) if (!kidsOf.has(id)) { tops.push(id); walk(id, 0) }
 
-  // ── Coordinates ────────────────────────────────────────────────────────────
-  // Arcs bow ABOVE their endpoints, so level 0 gets headroom for the lanes in
-  // use — and none when there are none (an absent thing is not pre-allocated).
-  const top = TOP + lanes * ARC_RISE
-  for (const id of ids) {
-    const nd = nodes.get(id)
-    nd.x = MARGIN + SLOT_W / 2 + nd.slot * SLOT_W
-    nd.y = top + NODE_R + nd.layer * LEVEL_H
-    // G1: a constant. Nothing about the scene's size appears in it.
-    nd.labelW = SLOT_W - LABEL_PAD
+  const avail = Math.max(MIN_W, width - 2 * MARGIN)
+  const segments = []
+  let rowX = 0, rowY = 0, rowH = 0, contentRight = 0
+  for (const top of tops) {
+    const block = fitTree(top, { nodes, kidsOf, avail, touch })
+    if (rowX > 0 && rowX + block.w > avail) { rowX = 0; rowY += rowH + TREE_GAP; rowH = 0 }
+    const at = { x: MARGIN + rowX, y: MARGIN + rowY }
+    for (const it of block.items) {
+      const nd = nodes.get(it.id)
+      Object.assign(nd, { x: at.x + it.x, y: at.y + it.y, beside: it.beside, lines: it.lines,
+        box: { ...it.box, x: at.x + it.box.x, y: at.y + it.box.y } })
+    }
+    for (const g of block.segs) segments.push({ ...g, x1: at.x + g.x1, x2: at.x + g.x2, y1: at.y + g.y1, y2: at.y + g.y2 })
+    rowX += block.w
+    rowH = Math.max(rowH, block.h)
+    contentRight = Math.max(contentRight, rowX)
   }
-  for (const [, e] of orderedEdges) {
-    if (e.dropped || e.tree) continue
+  const contentW = contentRight + 2 * MARGIN
+  let contentH = rowY + rowH + 2 * MARGIN
+
+  // ── Links, bowed off the straight line so they do not lie on the tree ──────
+  const perPair = new Map()
+  let apexTop = MARGIN
+  for (const e of orderedEdges.values()) {
+    if (e.tree) continue                    // drawn as the tree's line, not as a bow
     const u = nodes.get(e.source), v = nodes.get(e.target)
-    const rise = 2 * ARC_RISE * (e.lane + 1)
-    // Endpoints in one column (a cotree edge along a TF chain) would bow
-    // straight up the tree's own stem; push the bow sideways instead.
-    const sameColumn = Math.abs(u.x - v.x) < SLOT_W / 2
-    e.cx = (u.x + v.x) / 2 + (sameColumn ? SLOT_W * 0.45 * (e.lane + 1) : 0)
-    e.cy = Math.min(u.y, v.y) - (sameColumn ? 0 : rise)
+    const pair = [e.source, e.target].sort().join('\u0001')
+    const nth = perPair.get(pair) ?? 0
+    perPair.set(pair, nth + 1)
+    const dx = v.x - u.x, dy = v.y - u.y
+    const len = Math.hypot(dx, dy) || 1
+    const upright = Math.abs(dy) > Math.abs(dx)
+    // An upright link goes round the label under its upper end.
+    const round = upright ? (dy > 0 ? u : v).box.w / 2 : 0
+    const bend = Math.max(round, Math.min(36, Math.max(LINK_BEND, len * 0.2))) + nth * 9
+    let nx = -dy / len, ny = dx / len
+    const flip = !upright ? ny > 0 : (nx > 0) !== ((u.x + v.x) / 2 < contentW / 2)
+    if (flip) { nx = -nx; ny = -ny }
+    // The bow's apex is half way to its control point; it stays inside the content.
+    const mx = (u.x + v.x) / 2, my = (u.y + v.y) / 2
+    const apexX = Math.min(contentW - 3, Math.max(3, mx + nx * bend))
+    e.cx = mx + 2 * (apexX - mx)
+    e.cy = my + 2 * ny * bend
+    apexTop = Math.min(apexTop, my + ny * bend)
+  }
+  const drop = MARGIN - apexTop             // headroom only for a bow that needs it
+  if (drop > 0) {
+    for (const nd of nodes.values()) { nd.y += drop; nd.box.y += drop }
+    for (const g of segments) { g.y1 += drop; g.y2 += drop }
+    for (const e of orderedEdges.values()) if (e.cy != null) e.cy += drop
+    contentH += drop
   }
 
-  // ── Content size: both axes grow with the tree, the panel does not ─────────
-  const columns  = nextSlot
-  const contentW = 2 * MARGIN + columns * SLOT_W
-  const contentH = top + NODE_R + maxLayer * LEVEL_H + LABEL_DY + (LABEL_LINES - 1) * LABEL_LINE_H + BOT
-
-  // Render order: by level, then left to right — reading order of the picture.
+  // Reading order of the picture: from top to bottom, then left to right.
   const order = [...ids].sort((a, b) => {
     const na = nodes.get(a), nb = nodes.get(b)
-    return (na.layer - nb.layer) || (na.slot - nb.slot) || (a < b ? -1 : a > b ? 1 : 0)
+    return (na.y - nb.y) || (na.x - nb.x) || (a < b ? -1 : a > b ? 1 : 0)
   })
-  const rendered = new Map()
-  for (const id of order) rendered.set(id, nodes.get(id))
-
   return {
-    nodes: rendered,
-    edges: orderedEdges,
-    nodeIdByEntity,
-    columns,
-    depth: maxLayer + 1,
-    lanes,
-    dropped,
-    contentW,
-    contentH,
+    nodes: new Map(order.map(id => [id, nodes.get(id)])),
+    edges: orderedEdges, segments, nodeIdByEntity,
+    depth: maxLayer + 1, contentW, contentH,
   }
 }
 
+/** Does a thing hang by a fixed link or a support, rather than by its owner? */
+const isAttached = (nd) => nd.parentKind === 'fixed' || nd.parentKind === 'support'
+
 /**
- * The tree edges as org-chart elbows: a stem down from each parent (below its
- * label), a bar across its children, and a drop into each child. Pure, so the
- * view draws segments and computes no coordinate (ADR-094 E3).
- *
- * `attached` marks the line style (ADR-168 S3): a drop is attached when its
- * child hangs by a fixed link or a support rather than by its owner; the shared
- * stem and bar are attached only when every child under them is.
- *
- * @param {Map<string, LayoutNode>} nodes from `computeLayout`
- * @returns {{x1:number, y1:number, x2:number, y2:number, attached:boolean}[]}
+ * One tree, folded to `avail`. Coordinates are the block's own, `x` its top's.
+ * @returns {{w: number, h: number, x: number, items: object[], segs: Segment[]}}
  */
-export function treeSegments(nodes) {
-  /** @type {Map<string, LayoutNode[]>} */
-  const kidsOf = new Map()
-  for (const [, nd] of nodes) {
-    const parent = nd.parentId != null ? nodes.get(nd.parentId) : null
-    // Only a child one level down is drawn as a tree edge — a cycle member
-    // placed as its own root has a parentId but no edge to hang from.
-    if (!parent || nd.layer !== parent.layer + 1) continue
-    if (!kidsOf.has(nd.parentId)) kidsOf.set(nd.parentId, [])
-    kidsOf.get(nd.parentId).push(nd)
+function fitTree(top, { nodes, kidsOf, avail, touch }) {
+  const rowH = touch ? 40 : 24
+  /** Forks whose leaves go down a rail. */
+  const listed = new Set()
+  const attached = (id) => isAttached(nodes.get(id))
+
+  /** A thing with its label under the dot, at the block's top; `h` ends below the label. */
+  const under = (id) => {
+    const lines = labelLines(nodes.get(id).label, UNDER_W)
+    const w = Math.max(MIN_W, ...lines.map(estimateTextWidth)) + GAP
+    const h = HALF_TOP + LABEL_DY + (lines.length - 1) * LABEL_LINE_H + 5
+    return { w, h, x: w / 2, items: [{ id, x: w / 2, y: HALF_TOP, beside: false, lines, box: { x: 1, y: 0, w: w - 2, h } }], segs: [] }
   }
-  const segs = []
-  for (const [parentId, kids] of kidsOf) {
-    const p = nodes.get(parentId)
-    const barY = p.y + STEM_DY + (LEVEL_H - STEM_DY - NODE_R) / 2
-    const xs = kids.map(k => k.x)
-    const isAttached = (k) => k.parentKind === 'fixed' || k.parentKind === 'support'
-    const allAttached = kids.every(isAttached)
-    segs.push({ x1: p.x, y1: p.y + STEM_DY, x2: p.x, y2: barY, attached: allAttached })
-    const lo = Math.min(p.x, ...xs), hi = Math.max(p.x, ...xs)
-    if (hi > lo) segs.push({ x1: lo, y1: barY, x2: hi, y2: barY, attached: allAttached })
-    for (const k of kids) segs.push({ x1: k.x, y1: barY, x2: k.x, y2: k.y - NODE_R - 1, attached: isAttached(k) })
+  const moved = (block, dx, dy) => ({
+    ...block, x: block.x + dx,
+    items: block.items.map(it => ({ ...it, x: it.x + dx, y: it.y + dy, box: { ...it.box, x: it.box.x + dx, y: it.box.y + dy } })),
+    segs: block.segs.map(g => ({ ...g, x1: g.x1 + dx, x2: g.x2 + dx, y1: g.y1 + dy, y2: g.y2 + dy })),
+  })
+
+  const list = (id) => {
+    const head = under(id), kids = kidsOf.get(id)
+    const railX = NODE_R + 2, dotX = railX + INDENT
+    const room = id === top ? Math.max(UNDER_W, avail - dotX - BESIDE_DX - GAP) : BESIDE_W
+    const all = kids.every(attached)
+    const items = [...head.items], barY = head.h + DROP
+    const segs = [{ x1: head.x, y1: head.h, x2: head.x, y2: barY, attached: all }, { x1: head.x, y1: barY, x2: railX, y2: barY, attached: all }]
+    let y = barY, w = head.w, railEnd = barY
+    for (const kid of kids) {
+      const lines = labelLines(nodes.get(kid).label, room)
+      const h = rowH + (lines.length - 1) * LABEL_LINE_H
+      const lineW = Math.max(...lines.map(estimateTextWidth))
+      railEnd = y + h / 2
+      items.push({ id: kid, x: dotX, y: railEnd, beside: true, lines, box: { x: dotX - NODE_R - 3, y, w: NODE_R + 3 + BESIDE_DX + lineW + 3, h } })
+      segs.push({ x1: railX, y1: railEnd, x2: dotX - NODE_R - 1, y2: railEnd, attached: attached(kid) })
+      w = Math.max(w, dotX + BESIDE_DX + lineW + GAP)
+      y += h
+    }
+    segs.push({ x1: railX, y1: barY, x2: railX, y2: railEnd, attached: all })
+    return { w, h: y, x: head.x, items, segs }
   }
-  return segs
+
+  /** The tree under `id`, no wider than `budget` where wrapping can do it. */
+  const memo = new Map()
+  const branch = (id, budget) => {
+    const key = `${id}\u0001${budget}`
+    if (!memo.has(key)) memo.set(key, build(id, budget))
+    return memo.get(key)
+  }
+  const build = (id, budget) => {
+    const kids = kidsOf.get(id)
+    if (kids.length === 0) return under(id)
+    if (listed.has(id)) return list(id)
+    const total = (blocks) => blocks.reduce((sum, b) => sum + b.w, 0)
+    let blocks = kids.map(k => branch(k, budget))
+    const wraps = kids.length > 1 && total(blocks) > budget
+    if (wraps) blocks = kids.map(k => branch(k, budget - INDENT))
+
+    /** @type {number[][]} indexes into `kids`, row by row */
+    const rows = [[]]
+    let used = 0
+    blocks.forEach((b, i) => {
+      if (wraps && used > 0 && used + b.w > budget - INDENT) { rows.push([]); used = 0 }
+      rows[rows.length - 1].push(i)
+      used += b.w
+    })
+
+    const head = under(id)
+    const all = kids.every(attached)
+    const left = wraps ? INDENT : 0
+    const railX = 3
+    const lay = rows.map(row => {
+      let x = left
+      return row.map(i => { const at = x; x += blocks[i].w; return at })
+    })
+    const mid = (lay[0][0] + blocks[rows[0][0]].x + lay[0][rows[0].length - 1] + blocks[rows[0][rows[0].length - 1]].x) / 2
+    const shift = Math.max(0, head.x - mid)
+    const x = mid + shift
+    const own = moved(head, x - head.x, 0)
+    const items = [...own.items], segs = []
+    let y = head.h, w = x + head.w / 2
+    rows.forEach((row, r) => {
+      const barY = y + DROP
+      const xs = row.map((i, n) => lay[r][n] + blocks[i].x + shift)
+      const from = wraps ? railX : Math.min(x, xs[0]), to = Math.max(r === 0 ? x : 0, xs[xs.length - 1])
+      if (r === 0) segs.push({ x1: x, y1: y, x2: x, y2: barY, attached: all })
+      if (to > from) segs.push({ x1: from, y1: barY, x2: to, y2: barY, attached: all })
+      const kidY = barY + DROP + 1 + NODE_R - HALF_TOP
+      let bottom = 0
+      row.forEach((i, n) => {
+        const b = moved(blocks[i], lay[r][n] + shift, kidY)
+        segs.push({ x1: b.x, y1: barY, x2: b.x, y2: barY + DROP, attached: attached(kids[i]) })
+        items.push(...b.items); segs.push(...b.segs)
+        bottom = Math.max(bottom, kidY + b.h)
+        w = Math.max(w, lay[r][n] + shift + b.w)
+      })
+      if (r < rows.length - 1) segs.push({ x1: railX, y1: barY, x2: railX, y2: bottom + DROP, attached: all })
+      y = bottom
+    })
+    return { w, h: y, x, items, segs }
+  }
+
+  const natural = () => { memo.clear(); return branch(top, Infinity).w }
+  /** @type {string[]} */
+  const leafForks = []
+  const collect = (id) => {
+    const kids = kidsOf.get(id)
+    kids.forEach(collect)
+    if (kids.length > 1 && kids.every(k => kidsOf.get(k).length === 0)) leafForks.push(id)
+  }
+  collect(top)
+  leafForks.sort((a, b) => nodes.get(b).layer - nodes.get(a).layer)   // stable: siblings keep their order
+  let w = natural()
+  for (const id of leafForks) {
+    if (w <= avail) break
+    listed.add(id)
+    const folded = natural()
+    if (folded < w) w = folded
+    else listed.delete(id)
+  }
+  memo.clear()
+  return branch(top, avail)
 }
 
 /**
  * Approximate rendered width of a label at `LABEL_SIZE`. CJK glyphs are
- * full-width (≈ the font size); Latin/ASCII ≈ 0.55×. An estimate on purpose:
+ * full-width (≈ the font size); Latin/ASCII ≈ 0.52×. An estimate on purpose:
  * the layout is pure and measures nothing.
  * @param {string} str
  * @returns {number} px
  */
 export function estimateTextWidth(str) {
   let w = 0
-  for (const ch of str) w += ch.charCodeAt(0) > 0xff ? LABEL_SIZE : LABEL_SIZE * 0.55
+  for (const ch of str) w += ch.charCodeAt(0) > 0xff ? LABEL_SIZE : LABEL_SIZE * 0.52
   return w
 }
 
@@ -611,7 +664,7 @@ export function labelLines(label, maxW) {
  * point, trimmed at both ends so it meets each dot's rim — the arrowhead of a
  * directed edge lands ON the target dot instead of under it.
  *
- * @param {{cx:number, cy:number}} edge a non-dropped edge from `computeLayout`
+ * @param {{cx:number, cy:number}} edge a drawn edge from `computeLayout`
  * @param {{x:number, y:number}} u source node
  * @param {{x:number, y:number}} v target node
  * @returns {string}

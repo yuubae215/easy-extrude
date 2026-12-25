@@ -130,7 +130,7 @@ artifacts
 
                 goal D5Decision
                 uuid 5d0a3c1e-7b42-4f96-9a58-2c6be1f07d31
-                summary "左パネルの幾何側を、行の一覧と上から下への木で切り替える"
+                summary "左パネルの幾何側を、行の一覧と、枠の幅に折った上から下への木で切り替える"
                 labels decision-D5, not-homomorphic
 
                     context D5Form
@@ -139,11 +139,11 @@ artifacts
 
                     justification D5Rejected
                     uuid c27f1a86-3d5e-4b09-8e14-7a60d9b3f542
-                    summary "却下: 一覧の下に図を置く — スマホではどちらも狭くなる"
+                    summary "却下: 一覧の下に図を置く — スマホではどちらも狭くなる。元の図のまま横スクロール — 当事者が見づらいと答えた"
 
                     solution D5Evidence
                     uuid 91b6e4f8-0a2d-4c73-a9f1-d35c78e2b06a
-                    summary "座標は単体テスト、選択の往復・削除と Undo・0 件・スマホのタップは画面操作テストが問う"
+                    summary "10 種のシーン × 4 つの幅で、はみ出し・重なり・名前の切れが無いことは単体テスト、選択の往復・削除と Undo・0 件・スマホのタップは画面操作テストが問う"
                     artifacts
                     - "src/view/LinkNetworkLayout.test.js"
                     - "e2e/scene-graph.spec.js"

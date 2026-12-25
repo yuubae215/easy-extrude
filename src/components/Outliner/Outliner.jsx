@@ -736,7 +736,7 @@ export function Outliner() {
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {side === NAVIGATOR_SIDE.GEOMETRY
           ? form === SCENE_FORM.GRAPH
-          ? <SceneGraph items={items} relations={relations} onSelect={id => callbacks.outlinerOnSelect?.(id)}
+          ? <SceneGraph items={items} relations={relations} width={isMobile ? LEFT_DRAWER_WIDTH : dockWidth} onSelect={id => callbacks.outlinerOnSelect?.(id)}
               selectedIds={selection.kind === SELECTION_KIND.ENTITIES ? selection.members : []} />
           : rows.map(row => (
             <OutlinerRow

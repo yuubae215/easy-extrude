@@ -28,6 +28,9 @@ test('the graph hangs things from what holds them, and shares the selection with
   for (const name of ['Robot pedestal', 'Output tray', 'Supply bin (bulk workpieces)']) {
     expect((await place(page, name)).y, `${name} is below what it rests on`).toBeGreaterThan(bench.y + 20)
   }
+  // Side by side, and the whole width of it in the panel (ADR-205 D5).
+  expect(Math.abs((await place(page, 'Robot pedestal')).y - (await place(page, 'Output tray')).y)).toBeLessThan(1)
+  expect(await page.locator('[data-scene-graph-scroll]').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
   await expect(page.locator('[data-graph-link]')).toHaveCount(1)
   // The one thing nobody linked is counted, not dropped.
   await expect(node(page, 'Cell footprint')).toHaveCount(0)
@@ -57,7 +60,9 @@ test('the graph follows the scene, and says so when there is nothing to draw', a
     await page.keyboard.press('x')
     await expect(node(page, 'Workbench')).toHaveCount(0)
     await expect(page.locator('[data-graph-link]')).toHaveCount(0)
-    await page.locator('button:not([aria-label])').getByText('Undo', { exact: true }).click()
+    const undo = page.locator('button:not([aria-label])').getByText('Undo', { exact: true })
+    await undo.click()
+    await expect(undo).toHaveCount(0)   // the used toast leaves before the next round raises its own
     await expect(node(page, 'Workbench')).toHaveCount(1)
     await expect(page.locator('[data-graph-link]')).toHaveCount(1)
   }
@@ -88,7 +93,7 @@ test.describe('on a phone', () => {
   const { defaultBrowserType: _, ...phone } = devices['iPhone SE']
   test.use(phone)
 
-  test('the graph opens in the drawer, scrolls inside it, and a tap selects', async ({ page }) => {
+  test('the whole width of the graph is in the drawer, and a tap selects', async ({ page }) => {
     await openCell(page)
     await page.getByRole('button', { name: 'Toggle outliner' }).tap()
     for (const form of ['List', 'Graph']) expect((await show(page, form).boundingBox()).height).toBeGreaterThanOrEqual(44)
@@ -96,7 +101,7 @@ test.describe('on a phone', () => {
     await node(page, 'Robot pedestal').tap()
     expect(await selected(page)).toEqual(['Robot pedestal'])
     const scroll = page.locator('[data-scene-graph-scroll]')
-    expect(await scroll.evaluate(el => el.scrollWidth > el.clientWidth), 'this scene is wider than the drawer').toBe(true)
+    expect(await scroll.evaluate(el => el.scrollWidth - el.clientWidth), 'nothing has to be dragged sideways').toBe(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 })
