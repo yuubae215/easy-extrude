@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * The quest tour by touch — Issue #490. It starts from the Start menu on a phone,
@@ -18,11 +19,7 @@ async function startTour(page) {
   await page.getByText('Two fingers', { exact: false }).tap()
   await expect(card(page)).toHaveCount(0)
   // The scene boots with one selected cube, which would skip two quests.
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    const s = useUIStore.getState()
-    s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)
-  })
+  await store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)`)
   await page.keyboard.press('Delete')
   await page.locator('[data-empty-scene-move="tour"]').tap()
 }

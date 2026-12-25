@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store, settled } from './uiStore.js'
 
 /**
  * The panels lead to each other — #514's automatic half (#483 / ADR-193).
@@ -16,13 +17,9 @@ async function boot(page) {
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
 
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function load(page, template) {
-  await store(page, `return s.callbacks.onSelectTemplate('${template}')`)
+  await settled(page, `return s.callbacks.onSelectTemplate('${template}')`)
   await expect.poll(() => store(page, 'return !!s.context.variableStandings')).toBe(true)
 }
 
@@ -112,7 +109,7 @@ test('approving changes the standing in all three panels, and Properties says no
 test('a variable selected in the Matrix is named by the closed panel\'s tab', async ({ page }) => {
   await boot(page)
   await load(page, 'cell_conflict')
-  await store(page, `return s.callbacks.onContextNegotiate()`)
+  await settled(page, `return s.callbacks.onContextNegotiate()`)
   await store(page, `s.actions.contextSetTab('matrix')`)   // this file opens on Questions
   await page.locator('[data-variable-header="v_camera_standoff"]').click()
   await expect(page.locator('[data-properties-tab]')).toContainText('v_camera_standoff')

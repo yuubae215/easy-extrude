@@ -13,6 +13,7 @@
  * template gallery uses.
  */
 import { test, expect } from '@playwright/test'
+import { settled, exposeStore } from './uiStore.js'
 
 async function bootWithCell(page) {
   const errors = []
@@ -25,17 +26,14 @@ async function bootWithCell(page) {
   await expect
     .poll(() => page.evaluate(() => typeof window.__easyExtrude?.graspDeclaration === 'function'))
     .toBe(true)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    window.__ui = useUIStore
-    await useUIStore.getState().callbacks.onForkTemplate('cell_robotics')
-  })
+  await exposeStore(page)
+  await settled(page, "return s.callbacks.onForkTemplate('cell_robotics')")
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.graspSource().robots)).toBe(1)
   return errors
 }
 
 const cb = (page, name, ...args) =>
-  page.evaluate(([n, a]) => window.__ui.getState().callbacks[n](...a), [name, args])
+  settled(page, `return s.callbacks.${name}(...${JSON.stringify(args)})`)
 const picture = (page) => page.evaluate(() => window.__easyExtrude.graspDeclaration())
 
 test('宣言した仕様・ホバーした面・手が、走らせる前に物体の上に出る (ADR-152 D2/D6)', async ({ page }) => {

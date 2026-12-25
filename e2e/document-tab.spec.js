@@ -1,10 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { store, settled } from './uiStore.js'
 
 /** The left panel's Document tab — what each number is, and adding one (Issue #495). */
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function boot(page) {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
@@ -13,7 +10,7 @@ async function boot(page) {
 }
 
 async function load(page, template) {
-  await store(page, `return s.callbacks.onSelectTemplate('${template}')`)
+  await settled(page, `return s.callbacks.onSelectTemplate('${template}')`)
   await expect.poll(() => store(page, 'return !!s.context.variableStandings')).toBe(true)
 }
 const documentTab = (page) => page.getByRole('button', { name: 'Document', exact: true })

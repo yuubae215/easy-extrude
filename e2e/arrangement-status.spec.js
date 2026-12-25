@@ -13,7 +13,12 @@
  * declared viewer and three relations — one holding, one broken, and two people
  * disagreeing — imported through the File → Import path a person uses.
  */
+import { readFileSync } from 'node:fs'
 import { test, expect, devices } from '@playwright/test'
+import { docFromLayout } from '../src/context/DocBuilder.js'
+import { store, exposeStore } from './uiStore.js'
+
+const pickPlaceLayout = () => JSON.parse(readFileSync(new URL('../examples/layout_pick_place_cell.json', import.meta.url), 'utf8'))
 
 async function boot(page) {
   // The speaker picker sits in the Relations group, folded by default (#496):
@@ -33,31 +38,25 @@ async function boot(page) {
 }
 
 async function importDoc(page, trayAt = null) {
-  const doc = await page.evaluate(async (trayAt) => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    window.__ui = useUIStore
-    const { docFromLayout } = await import('/easy-extrude/src/context/DocBuilder.js')
-    const layout = (await import('/easy-extrude/examples/layout_pick_place_cell.json')).default
-    const withViewer = JSON.parse(JSON.stringify(layout))
-    if (trayAt) withViewer.entities.find(e => e.ref === 'output_tray').position = trayAt
-    // Added BEFORE the document is built, so the viewer gets its trace like every
-    // other template entity (an untraced entity is an orphan spec — ADR-046).
-    withViewer.entities.push({
-      ref: 'operator', type: 'CoordinateFrame', name: 'Operator', frameRole: 'viewer',
-      position: { x: -1500, y: 0, z: 1600 },
-    })
-    const d = docFromLayout(withViewer, 'Relations e2e')
-    d.actors = [{ ref: 'ann' }, { ref: 'ben' }]
-    d.arrangements = [
-      { ref: 'bin_on_bench', by: 'ann', subject: 'part_bin', sides: [{ of: 'worktable', contact: 'touching', toward: '+z' }] },
-      { ref: 'bin_left',     by: 'ann', subject: 'part_bin', sides: [{ of: 'output_tray', contact: 'apart', toward: { dir: 'right', viewer: 'operator' } }] },
-      { ref: 'work_ann',     by: 'ann', subject: 'work_1',   sides: [{ of: 'part_bin', contact: 'touching' }] },
-      { ref: 'work_ben',     by: 'ben', subject: 'work_1',   sides: [{ of: 'part_bin', contact: 'apart' }] },
-    ]
-    return d
-  }, trayAt)
+  await exposeStore(page)
+  const withViewer = pickPlaceLayout()
+  if (trayAt) withViewer.entities.find(e => e.ref === 'output_tray').position = trayAt
+  // Added BEFORE the document is built, so the viewer gets its trace like every
+  // other template entity (an untraced entity is an orphan spec — ADR-046).
+  withViewer.entities.push({
+    ref: 'operator', type: 'CoordinateFrame', name: 'Operator', frameRole: 'viewer',
+    position: { x: -1500, y: 0, z: 1600 },
+  })
+  const doc = docFromLayout(withViewer, 'Relations e2e')
+  doc.actors = [{ ref: 'ann' }, { ref: 'ben' }]
+  doc.arrangements = [
+    { ref: 'bin_on_bench', by: 'ann', subject: 'part_bin', sides: [{ of: 'worktable', contact: 'touching', toward: '+z' }] },
+    { ref: 'bin_left',     by: 'ann', subject: 'part_bin', sides: [{ of: 'output_tray', contact: 'apart', toward: { dir: 'right', viewer: 'operator' } }] },
+    { ref: 'work_ann',     by: 'ann', subject: 'work_1',   sides: [{ of: 'part_bin', contact: 'touching' }] },
+    { ref: 'work_ben',     by: 'ben', subject: 'work_1',   sides: [{ of: 'part_bin', contact: 'apart' }] },
+  ]
   const chooser = page.waitForEvent('filechooser')
-  await page.evaluate(() => window.__ui.getState().callbacks.onImportCtxJson())
+  await store(page, `s.callbacks.onImportCtxJson()`)
   await (await chooser).setFiles({ name: 'relations.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.arrangements()?.model?.kind)).toBe('listed')
 }
@@ -83,7 +82,7 @@ test('関係の宣言が画面に出る — 不一致は何も選ばなくても
     && i.segments.every(g => g.text === '✗' || g.tone !== 'cautionTone'))).toBe(true)
 
   // Select the workpiece through the section's own name link.
-  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('work_1'))
+  await store(page, `s.callbacks.onSelectRelationEntity('work_1')`)
   await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['work_1'])
   s = await snap(page)
   expect(s.model.rows.map(r => r.ref)).toEqual(['work_ann', 'work_ben'])
@@ -93,7 +92,7 @@ test('関係の宣言が画面に出る — 不一致は何も選ばなくても
   for (const c of patch.corners) expect(c[2]).toBeCloseTo(810, 3)
 
   // Select the bin: the holding relation's face is painted on the bench top.
-  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('part_bin'))
+  await store(page, `s.callbacks.onSelectRelationEntity('part_bin')`)
   await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['part_bin'])
   s = await snap(page)
   const face = s.picture.items.find(i => i.kind === 'facePaint')
@@ -122,7 +121,7 @@ test('動かした物の関係は、話している人がいなくても差し�
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
 
   // The tray stands on the bench (the template's old "above"); nobody claims it yet.
-  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('output_tray'))
+  await store(page, `s.callbacks.onSelectRelationEntity('output_tray')`)
   await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['output_tray'])
   const speaker = page.getByTestId('relation-speaker')
   await expect(speaker).toHaveValue('')
@@ -176,22 +175,17 @@ test('旧 above / adjacent の文書を開くと持ち主のいない旧主張�
   const errors = await boot(page)
   // The pick & place template as it was saved before S2-2: layout/1.0, its three
   // resting relations still said with the retired link word `above`, traced.
-  const doc = await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    window.__ui = useUIStore
-    const { docFromLayout } = await import('/easy-extrude/src/context/DocBuilder.js')
-    const layout = JSON.parse(JSON.stringify((await import('/easy-extrude/examples/layout_pick_place_cell.json')).default))
-    layout.version = 'layout/1.0'
-    for (const u of layout.unclaimedRelations) {
-      layout.constraints.push({ source: u.subject, target: u.of, jointType: null, semanticType: 'above', properties: u.properties })
-    }
-    delete layout.unclaimedRelations
-    const d = docFromLayout(layout, 'Old relations e2e')
-    d.actors = [{ ref: 'ann' }]
-    return d
-  })
+  await exposeStore(page)
+  const layout = pickPlaceLayout()
+  layout.version = 'layout/1.0'
+  for (const u of layout.unclaimedRelations) {
+    layout.constraints.push({ source: u.subject, target: u.of, jointType: null, semanticType: 'above', properties: u.properties })
+  }
+  delete layout.unclaimedRelations
+  const doc = docFromLayout(layout, 'Old relations e2e')
+  doc.actors = [{ ref: 'ann' }]
   const chooser = page.waitForEvent('filechooser')
-  await page.evaluate(() => window.__ui.getState().callbacks.onImportCtxJson())
+  await store(page, `s.callbacks.onImportCtxJson()`)
   await (await chooser).setFiles({ name: 'old.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.arrangements()?.model?.unclaimed?.rows?.length)).toBe(3)
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
@@ -238,7 +232,7 @@ const trayFootprint = async (page) => (await page.evaluate(() => window.__easyEx
 
 async function selectTrayAsAnn(page, speaker = 'ann') {
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
-  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('output_tray'))
+  await store(page, `s.callbacks.onSelectRelationEntity('output_tray')`)
   await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['output_tray'])
   await page.getByTestId('relation-speaker').selectOption(speaker)
   await expect.poll(async () => (await snap(page)).speaker).toBe(speaker)
@@ -487,23 +481,18 @@ test('台座を G キーで台から机へ動かすと「机に載っている�
   const errors = await boot(page)
   // The template bolts the base to its pedestal (fastened → a guarded move);
   // unbolted, the base is free to be put somewhere else.
-  const doc = await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    window.__ui = useUIStore
-    const { docFromLayout } = await import('/easy-extrude/src/context/DocBuilder.js')
-    const layout = JSON.parse(JSON.stringify((await import('/easy-extrude/examples/layout_pick_place_cell.json')).default))
-    layout.constraints = layout.constraints.filter(c => c.source !== 'robot_base')
-    const d = docFromLayout(layout, 'Robot base e2e')
-    d.actors = [{ ref: 'ann' }]
-    return d
-  })
+  await exposeStore(page)
+  const layout = pickPlaceLayout()
+  layout.constraints = layout.constraints.filter(c => c.source !== 'robot_base')
+  const doc = docFromLayout(layout, 'Robot base e2e')
+  doc.actors = [{ ref: 'ann' }]
   const chooser = page.waitForEvent('filechooser')
-  await page.evaluate(() => window.__ui.getState().callbacks.onImportCtxJson())
+  await store(page, `s.callbacks.onImportCtxJson()`)
   await (await chooser).setFiles({ name: 'robot-base.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.arrangements()?.model?.kind)).toBe('none-declared')
 
   if (!(await page.evaluate(() => window.__ui.getState().nPanelVisible))) await page.keyboard.press('n')
-  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('robot_base'))
+  await store(page, `s.callbacks.onSelectRelationEntity('robot_base')`)
   await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['robot_base'])
   await page.getByTestId('relation-speaker').selectOption('ann')
 
@@ -646,7 +635,7 @@ test('スマホ幅でも、掴んでいる間のツールバーの Snap で寄�
   const page = await context.newPage()
   const errors = await boot(page)
   await importDoc(page)
-  await page.evaluate(() => window.__ui.getState().callbacks.onSelectRelationEntity('output_tray'))
+  await store(page, `s.callbacks.onSelectRelationEntity('output_tray')`)
   await expect.poll(async () => (await snap(page)).focusRefs).toEqual(['output_tray'])
 
   const box = await page.locator('#canvas-container canvas').boundingBox()

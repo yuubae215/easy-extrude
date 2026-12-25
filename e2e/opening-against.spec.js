@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store, settled } from './uiStore.js'
 
 /**
  * Decide the gripper opening against the workpiece — ADR-195 (Issue #518).
@@ -15,16 +16,12 @@ async function boot(page) {
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
 
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 const preview = page => page.evaluate(() => window.__easyExtrude.openingPreviewState())
 
 test('the slider draws the jaws against the workpiece, and Answer unblocks the check', async ({ page }) => {
   await boot(page)
-  await store(page, "return s.callbacks.onSelectTemplate('cell_robotics')")
+  await settled(page, "return s.callbacks.onSelectTemplate('cell_robotics')")
   await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
   await store(page, "s.actions.contextSetTab('questions')")
 
@@ -52,7 +49,7 @@ test('the slider draws the jaws against the workpiece, and Answer unblocks the c
 
 test('closing the panel ends the draft and takes the jaws away', async ({ page }) => {
   await boot(page)
-  await store(page, "return s.callbacks.onSelectTemplate('cell_robotics')")
+  await settled(page, "return s.callbacks.onSelectTemplate('cell_robotics')")
   await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
   await store(page, "s.actions.contextSetTab('questions')")
   await page.locator('[data-against="workpiece"]').getByRole('slider').fill('60')
@@ -64,7 +61,7 @@ test('closing the panel ends the draft and takes the jaws away', async ({ page }
 
 test('with the workpiece deleted, the card offers no slider and says why — no toasts pile up (PR #520 review)', async ({ page }) => {
   await boot(page)
-  await store(page, "return s.callbacks.onSelectTemplate('cell_robotics')")
+  await settled(page, "return s.callbacks.onSelectTemplate('cell_robotics')")
   await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
   await store(page, "s.actions.contextSetTab('questions')")
   const card = page.locator('[data-against="workpiece"]')

@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { store, settled } from './uiStore.js'
 
 /** The ratio polygon takes a finger drag on a phone — ADR-196 D1 (Issue #518). */
 test.use({ ...devices['Pixel 5'] })
@@ -7,13 +8,9 @@ test('a finger drag along an axis sets that axis on a phone', async ({ page }) =
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
   await page.goto('/easy-extrude/')
   await expect(page.locator('#canvas-container canvas')).toBeVisible()
-  const store = (body) => page.evaluate(async (body) => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    return new Function('s', body)(useUIStore.getState())
-  }, body)
-  await store("return s.callbacks.onSelectTemplate('blank')")
-  await expect.poll(() => store('return !!s.context.docMeta')).toBe(true)
-  await store('return s.callbacks.onCriteriaHearingStart()')
+  await settled(page, "return s.callbacks.onSelectTemplate('blank')")
+  await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
+  await settled(page, 'return s.callbacks.onCriteriaHearingStart()')
   // The empty-3D note does not show through the drawer that covers the view (found in the phone shots).
   await expect(page.getByLabel('end user name')).toBeVisible()
   await expect(page.locator('[data-no-layout-note]')).toHaveCount(0)

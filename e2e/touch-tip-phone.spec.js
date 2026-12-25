@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * Explanations by touch — Issue #490. A `title` opens on hover only, so a finger
@@ -34,10 +35,10 @@ test('holding a button says what it does and does not press it; a tap still pres
   const b = await tip(page).boundingBox()
   expect(b.x).toBeGreaterThanOrEqual(0)
   expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize().width)
-  expect(await page.evaluate(async () => (await import('/easy-extrude/src/store/uiStore.js')).useUIStore.getState().outlinerDrawerOpen)).toBe(false)
+  expect(await store(page, 'return s.outlinerDrawerOpen')).toBe(false)
   await list.tap()
   await expect(tip(page)).toHaveCount(0)
-  expect(await page.evaluate(async () => (await import('/easy-extrude/src/store/uiStore.js')).useUIStore.getState().outlinerDrawerOpen)).toBe(true)
+  expect(await store(page, 'return s.outlinerDrawerOpen')).toBe(true)
 })
 
 test('tapping a disabled button, or a text with an explanation, opens it', async ({ page }) => {

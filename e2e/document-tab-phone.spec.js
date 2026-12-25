@@ -1,12 +1,9 @@
 import { test, expect, devices } from '@playwright/test'
+import { store, settled } from './uiStore.js'
 
 /** The Document tab with a finger: no tooltip, so nothing is cut, and 44px targets (Issue #495). */
 test.use({ ...devices['Pixel 5'] })
 
-const store = (page, body) => page.evaluate(async (body) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  return new Function('s', body)(useUIStore.getState())
-}, body)
 
 async function boot(page) {
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip') } catch { /* storage denied */ } })
@@ -15,7 +12,7 @@ async function boot(page) {
 }
 
 async function load(page, template) {
-  await store(page, `return s.callbacks.onSelectTemplate('${template}')`)
+  await settled(page, `return s.callbacks.onSelectTemplate('${template}')`)
   await expect.poll(() => store(page, 'return !!s.context.variableStandings')).toBe(true)
 }
 

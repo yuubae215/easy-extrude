@@ -24,3 +24,32 @@ export async function store(page, body) {
     await page.waitForTimeout(20)
   }
 }
+
+/**
+ * Run `body` like `store`, and when it returns a promise wait for it to settle:
+ * its answer comes back, its rejection is thrown here. The page keeps the outcome
+ * and this side polls for it, so no promise is left waiting in the protocol.
+ */
+export async function settled(page, body) {
+  const key = `act${++acts}`
+  await store(page, `
+    const acts = (globalThis.__uiActs ??= {})
+    const act = acts[${JSON.stringify(key)}] = { done: false }
+    Promise.resolve((() => { ${body}
+    })()).then(
+      value => { act.value = value; act.done = true },
+      error => { act.error = String(error?.stack ?? error); act.done = true })`)
+  for (;;) {
+    const act = await page.evaluate((key) => {
+      const act = globalThis.__uiActs[key]
+      return act.done ? { done: true, value: act.value, error: act.error } : { done: false }
+    }, key)
+    if (act.error) throw new Error(act.error)
+    if (act.done) return act.value
+    await page.waitForTimeout(20)
+  }
+}
+let acts = 0
+
+/** Put the store on the page as `window.__ui`, for a spec that reads it synchronously itself. */
+export const exposeStore = (page) => store(page, 'window.__ui = globalThis.__uiStoreModule.useUIStore')

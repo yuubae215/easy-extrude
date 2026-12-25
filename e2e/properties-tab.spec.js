@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * The Properties panel can be found without the N key, and has one name — #496
@@ -17,11 +18,7 @@ async function boot(page) {
   await expect(page.getByText('Scene Collection', { exact: true })).toBeVisible()
 }
 
-const select = (page, name) => page.evaluate(async (name) => {
-  const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-  const s = useUIStore.getState()
-  s.callbacks.outlinerOnSelect(s.outlinerItems.find(i => i.name === name).id)
-}, name)
+const select = (page, name) => store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems.find(i => i.name === ${JSON.stringify(name)}).id)`)
 
 test('closed, the panel keeps a Properties tab that names the selection; the tab and × open and close it', async ({ page }) => {
   await boot(page)
@@ -56,11 +53,7 @@ test('closed, the panel keeps a Properties tab that names the selection; the tab
 
 test('with nothing selected the tab still says Properties, and names nothing', async ({ page }) => {
   await boot(page)
-  await page.evaluate(async () => {
-    const { useUIStore } = await import('/easy-extrude/src/store/uiStore.js')
-    const s = useUIStore.getState()
-    s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)
-  })
+  await store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems[0].id)`)
   // A click on empty ground deselects.
   await page.locator('#canvas-container canvas').click({ position: { x: 320, y: 120 } })
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.selectionState().count)).toBe(0)
