@@ -37,6 +37,15 @@
       "note": "Closed-form, monotone KPI (resolution = 3500/WD). Phase 2 auto-promotes it stated→derived and derives the admissible region [100,350]"
     },
     {
+      "ref": "r_whole_part_in_view", "by": "vision_engineer", "owner": "vision_engineer",
+      "kpi": { "name": "view width", "expr": "2448 * v_working_distance / 3500", "unit": "mm" },
+      "criterion": { "op": ">=", "value": 120 },
+      "constrains": ["v_working_distance"],
+      "negotiability": "must",
+      "admissible": { "interval": [172, 1000], "source": "stated" },
+      "note": "The view has to be as wide as the workpiece's long side (120 mm): 2448 px at 3500/WD px/mm. The short side (80 mm of 2048 px) fits from 137 mm, so the long side decides."
+    },
+    {
       "ref": "r_wd_floor",
       "by": "robot_engineer",
       "constrains": ["v_working_distance"],
@@ -76,7 +85,8 @@
     },
     "trace": [
       { "from": "r_resolution", "to": "workpiece", "kind": "constrains" },
-      { "from": "r_resolution", "to": "imaging_camera", "kind": "constrains" }
+      { "from": "r_resolution", "to": "imaging_camera", "kind": "constrains" },
+      { "from": "r_whole_part_in_view", "to": "imaging_camera", "kind": "constrains" }
     ]
   },
 

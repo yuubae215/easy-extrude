@@ -38,7 +38,7 @@ test('promotion: a closed-form monotonic KPI promotes a stated interval to deriv
   const result = validateContext(ctx)
   assert.equal(result.valid, true, result.errors.join('\n'))
 
-  assert.deepStrictEqual(result.promoted, ['r_resolution'])
+  assert.deepStrictEqual(result.promoted, ['r_resolution', 'r_whole_part_in_view'])
 })
 
 test('promotion: the derived interval is the preimage of the criterion over the domain', () => {
@@ -229,5 +229,5 @@ test('Phase 2 validator output is deterministic across runs', () => {
 
 test('compileContext surfaces the promoted refs', () => {
   const out = compileContext(loadScenario())
-  assert.deepStrictEqual(out.promoted, ['r_resolution'])
+  assert.deepStrictEqual(out.promoted, ['r_resolution', 'r_whole_part_in_view'])
 })

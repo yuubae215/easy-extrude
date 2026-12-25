@@ -44,6 +44,15 @@ test('the checks answer for the tried value', () => {
   assert.deepEqual([120, 350, 400, 1000].map(at), ['fail', 'pass', 'pass', 'fail'])
 })
 
+test('the range for "the whole part is in view" starts where the check starts to pass', () => {
+  const doc = simple()
+  const { admissibleSets } = validateContext(doc).conflicts[0]
+  const [from] = admissibleSets.r_whole_part_in_view
+  assert.ok(Math.abs(from - 120 * 3500 / 2448) < 1e-3, `${from}`)   // 171.57 mm
+  const at = (v) => check(withTrial(doc, CONFLICT, v)).status
+  assert.deepEqual([at(from - 0.5), at(from + 0.5)], ['fail', 'pass'])
+})
+
 test('nothing in 3D uses the value: no things, not an error', () => {
   const doc = simple()
   camera(doc).position.z = 460

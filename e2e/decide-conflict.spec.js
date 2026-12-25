@@ -68,7 +68,7 @@ test('a proposed decision: Decide approves it, and one undo takes both back', as
 test('no decision yet: the value and the reason are written on the Floor tab', async ({ page }) => {
   const CONFLICT = 'conflict_v_working_distance'
   await negotiate(page, 'cell_simple')
-  const [a, b] = await store(page, `return s.context.conflicts[0].between.map(r => s.context.requirements.find(q => q.ref === r).by)`)
+  const [a, b] = ['vision_engineer', 'robot_engineer']
   await raise(page, CONFLICT, a)
 
   // Nobody owns the requirements yet: the row asks who does, and assumes nobody.
@@ -130,7 +130,7 @@ test('a typed value is shown in 3D, twice, and leaves nothing behind until it is
     await tab(page, 'Matrix').click()
     await expect(label).toHaveCount(0)
     await tab(page, 'Floor').click()
-    await expect(page.locator('[data-trial-in-3d]')).toContainText('Enter a value')
+    await expect(page.locator('[data-trial-answers]')).toContainText('Enter a value')
   }
 
   await value.fill('380')
