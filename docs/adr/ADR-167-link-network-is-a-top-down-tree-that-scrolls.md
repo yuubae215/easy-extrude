@@ -1,6 +1,6 @@
 # 167. LINK NETWORK を上から下への木に戻す — 幅は払わずにスクロールで払う
 
-- Status: Accepted (2026-10-21 — 当事者が俯瞰で 3 択から「横スクロール」を選択。実装済み — `src/view/LinkNetworkLayout.js` + `LinkNetworkView.js`。証拠は §検証)
+- Status: Superseded by ADR-205 (2026-12-25 — LINK NETWORK パネルごと退役し、左パネルの行が相手を名前で言う)。旧: Accepted (2026-10-21 — 当事者が俯瞰で 3 択から「横スクロール」を選択。実装済み — `src/view/LinkNetworkLayout.js` + `LinkNetworkView.js`。証拠は §検証)
 - Date: 2026-10-21
 - Deciders: yuubae215, Claude
 - 段: なし (IA 再設計の順序表には載せない — パネルの住所・寸法・左端の占有は変えない)

@@ -177,12 +177,6 @@ export class ContextDemoController {
       if (!(obj instanceof CoordinateFrame)) obj.meshView.setVisible(false)
     }
     for (const id of this._linkIds) ctrl._service.setLinkViewVisible(id, false)
-    // The Link Network panel would spoil the staged step-⑤ reveal (it lists every
-    // link from the start), so the tutorial hides it for the duration of the
-    // overlay. This is CHOREOGRAPHY, not an address collision: the "and it sits
-    // under the StoryBar" half of the old reason is gone with ADR-106 D6 — the
-    // bottom edge has one owner now and the panel steps up on its own.
-    ctrl._linkNetworkView?.setForceHidden(true)
 
     // Uncertainty ghost from the decision-marker provenance entry (the demo
     // precondition test guarantees exactly one on a Solid position axis).
@@ -249,7 +243,6 @@ export class ContextDemoController {
       if (!(obj instanceof CoordinateFrame)) obj.meshView.setVisible(true)
     }
     for (const id of this._linkIds) ctrl._service.setLinkViewVisible(id, true)
-    ctrl._linkNetworkView?.setForceHidden(false)
 
     useUIStore.getState().actions.demoEnd()
   }

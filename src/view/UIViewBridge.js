@@ -430,8 +430,7 @@ export class UIViewBridge {
   /**
    * Publishes the selection to the display layer (ADR-107). A COPY, deliberately
    * named unlike the authority (`SelectionManager._sel`) so a panel can never be
-   * mistaken for the source — the same discipline `LinkNetworkView` follows with
-   * `_selectionEntityIds` (§1.1 / 原則 #5).
+   * mistaken for the source (§1.1 / 原則 #5).
    */
   setSelectionSummary(summary) {
     useUIStore.getState().actions.setSelectionSummary(summary)

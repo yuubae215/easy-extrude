@@ -16,14 +16,14 @@
  * **所有者は 2 つに分かれるが、どちらも 1 つである** — 禁じているのは所有者が
  * 複数あることではなく、同じ端の占有量が複数箇所で計算されることである。
  *
- * ここに来る前、左端の `188px` は `LinkNetworkView` に literal として
+ * ここに来る前、左端の `188px` は LINK NETWORK パネル (ADR-205 で退役) に literal として
  * 1 箇所だけ在った。2 つ目の占有者 (ADR-105 の KPI HUD) が生まれる瞬間が、
  * literal が計算へ昇格すべき瞬間である (2 箇所目を書いてからでは遅い)。
  *
  * ## 下端 (ADR-106 D6) — 右端で起きたことを下端で繰り返さない
  *
  * ADR-106 は場 (解消の器) を右端 280px の縦ストリップから**下部の展開パネル**へ
- * 移した。下端には既に InfoBar (26px)・モバイルツールバー (60px)・LINK NETWORK・
+ * 移した。下端には既に InfoBar (26px)・モバイルツールバー (60px)・
  * StoryBar・Toast が住んでおり、場が開けば必ず干渉する。右端で起きた病気は
  * 「同じ 1 つの衝突に、互いに知らない 3 つの回避策 (ずらす / 消す / 被せる) が
  * 当たっていた」ことなので、**器を動かす前に**下端の所有者を置く — 後から置くと、
@@ -249,7 +249,7 @@ export const BOTTOM_TIER = Object.freeze({
   FLOOR: 'floor',
   /** 端に密着する常設パネル (Outliner / N パネル)。余白を取らない。 */
   DOCK: 'dock',
-  /** 浮遊する要素 (LINK NETWORK / StoryBar)。DOCK + 余白。 */
+  /** 浮遊する要素 (StoryBar / ツアーカード)。DOCK + 余白。 */
   FLOATING: 'floating',
   /** Toast — 画面中央下で StoryBar / 場のヘッダと重なるので、その分だけ高く出る。 */
   TOAST: 'toast',
@@ -266,7 +266,7 @@ export const BOTTOM_TIER = Object.freeze({
  *   N パネル、z 90) と FLOOR (場、z 85)。操作のたびに常設パネルが上下するのは雑音で、
  *   一時のツールバーが上に重なっても、操作が終われば消える (原則 #26 の「一時で上」の道)。
  *   **持ち上がる段** (`true`) は z がツールバーより上の浮遊物 — FLOATING (StoryBar z 100 /
- *   LINK NETWORK) と TOAST。持ち上げないと Confirm の上に重なってタップを奪う (#497 と同じ形)。
+ *   ツアーカード) と TOAST。持ち上げないと Confirm の上に重なってタップを奪う (#497 と同じ形)。
  *
  * `EXPLICIT_DEFAULTS` / `PLACEMENT_BY_KIND` と同じ既定表の規律: 表に無い段は
  * 既定へ落ちず throw する。
@@ -331,7 +331,7 @@ function halfFloorHeight(toolbar) {
 }
 
 /**
- * 場の上に乗る段が持ち上がる量。浮遊する要素 (LINK NETWORK) は「半分」の高さまでしか
+ * 場の上に乗る段が持ち上がる量。浮遊する要素は「半分」の高さまでしか
  * 上がらない: 「大きく」の上に残る帯には入り切らず、ヘッダの下へ突き抜ける。その
  * あいだは場 (z 85) が上に重なり、場を小さくすれば同じ場所に見える (ADR-200 D3)。
  */
@@ -375,55 +375,6 @@ export function bottomEdgeOffset({ toolbar, tier, floor = FLOOR_STANCE.CLOSED, v
     + (lift.floor ? floorLift(tier, { toolbar, floor, viewportHeight }) : 0)
     + lift.gap
 }
-
-// ── 左下の角 (Issue #479) — 浮遊物が同じ角に 2 つ住む ─────────────────────────
-
-/**
- * 左下の角に住む浮遊物と、その**積み順** (下から)。
- *
- * LINK NETWORK とツアーカードは、どちらも `leftEdgeOffset` × `BOTTOM_TIER.FLOATING`
- * — **同じ住所**を、互いを知らずに名乗っていた。レイアウトを読むと両方が出て、
- * どちらも下が隠れた (#479 の追記)。段 (`BOTTOM_TIER`) は「何の上に座るか」を
- * 端全体で言うが、同じ角に 2 つ住むときの順は言わない — だからここで宣言する。
- *
- * 下が LINK NETWORK なのは、シーンに属する常設のパネルだからである。ツアーカードは
- * 一時の案内で、上へ逃げても失うものが無い。
- */
-export const LEFT_CORNER_STACK = Object.freeze(['link-network', 'tour-card'])
-
-/**
- * 左下の角に住む浮遊物の `bottom` (px) — その角の積み上げを計算する唯一の場所。
- *
- * 自分より下に積まれた住人の、**いま画面に在る高さ** (`heights`, 不在は 0) の上に
- * 座る。未宣言の住人と、高さを渡されなかった下の住人では throw する — 既定 0 で
- * 埋めると、高さを報告し忘れた住人が「居ない」と区別できない (原則 #31)。
- *
- * @param {object} occupancy
- * @param {string} occupancy.occupant  `LEFT_CORNER_STACK` のいずれか
- * @param {string} occupancy.toolbar   `TOOLBAR` のいずれか
- * @param {string} [occupancy.floor=closed]  `FLOOR_STANCE` のいずれか
- * @param {number} [occupancy.viewportHeight]
- * @param {Record<string, number>} occupancy.heights  下の住人ごとの、画面上の高さ (px)
- * @returns {number}
- */
-export function leftCornerBottom({ occupant, toolbar, floor = FLOOR_STANCE.CLOSED, viewportHeight, heights }) {
-  const at = LEFT_CORNER_STACK.indexOf(occupant)
-  if (at === -1) {
-    throw new Error(
-      `EdgeOccupancy: 未宣言の左下の住人 "${occupant}" — LEFT_CORNER_STACK に積み順を足すこと (原則 #26 / #31)`)
-  }
-  let bottom = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING, floor, viewportHeight })
-  for (const below of LEFT_CORNER_STACK.slice(0, at)) {
-    const h = heights?.[below]
-    if (!Number.isFinite(h) || h < 0) {
-      throw new Error(
-        `EdgeOccupancy: 左下の "${below}" の高さが渡されていない — 不在なら 0 を渡すこと (原則 #31)`)
-    }
-    if (h > 0) bottom += h + EDGE_GAP
-  }
-  return bottom
-}
-
 
 /**
  * 右上の角の積み上げ (#496) — 上から gizmo → 投影の切り替え (PERSP) → 閉じた

@@ -13,14 +13,14 @@ artifacts
     uuid d2ea4c73-5b53-4c66-a24d-16b954a3ec38
     summary "ADR-099 (Accepted・実装済み, 2026-07-29): LinkNetworkView の focus/context 表現を全再構築から属性更新へ変えて行 DOM の同一性をジェスチャより長くし、SelectionManager に選択の公開 verb (selectOnly / selectMany / clearSelection / activateWithinSelection / forget) を置いて選択集合・可視ハイライト・文脈可視性の唯一の書き手にし、選択が contextual 可視性を主張する (explicit 軸には触らない — ADR-096 の所有者は eye のまま)。View + Controller に閉じ、ドメイン・契約・core は不変"
     artifacts
-    - "src/view/LinkNetworkView.js"
+    - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
     - "src/controller/SelectionManager.js"
 
     context MeasuredNotInferred
     uuid d2e124ca-f969-4788-8c25-ea2c68f162f1
     summary "この木の出発点は推論ではなく実測である (2026-07-26, Chromium/playwright, 既定シーン + Cube-robot_base の Adjacent リンク)。パネル行にポインタを置いて押下・離上したとき、SVG に capture で仕掛けた計測は mouseover/mouseenter を 76 件 (19 + 57)、MutationObserver が子要素の変異を 114〜120 件 (実行ごとに揺れる = 有界でない) 観測し、mousedown / mouseup / click は 0 件、ステータスバーは前後とも 'Cube · selected' のままだった。つまり click ハンドラは一度も呼ばれていない。この計測が本 ADR の診断の正本であり、力学 2・3 (入口の部分集合 / 見えない実体の選択) は同じ計測では確認されていない — コードの読みからの予測である"
     artifacts
-    - "src/view/LinkNetworkView.js"
+    - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
     context BusinessTreeAttachPoint
     uuid 2d9676de-9cd3-4d24-b7ec-4294b25d753a
@@ -32,7 +32,7 @@ artifacts
     uuid 8b71353b-b0b2-4061-8db7-d30edd7c7c4a
     summary "1 行の冪等ガード (mouseenter で this._hoveredId === id なら return) を単独では採らない根拠: 実測された閉路は止まり症状も消えるが、『hover のたびに DOM を全部作り直す』設計はそのまま残る。_renderSVG() を呼ぶ状態が増えたとき (選択・スクロール・レイアウト更新) 同じ閉路が別の入口で再発し、しかも次回は誰も計測しない。同一性はガードではなく構造で守る — ガードは再発防止として併用する。これは原則 #24 が数値について言っていることの DOM 版で、導出値 (hover 対象) を自身の入力 (hit target の生成) に戻す閉路そのものを断つ必要がある"
     artifacts
-    - "src/view/LinkNetworkView.js"
+    - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
     justification WhyOneSelectionEntryPoint
     uuid 332e634f-5c74-40be-bb9c-a0dfad76391f
@@ -69,14 +69,13 @@ artifacts
             summary "playwright test e2e/smoke.spec.js — pass (『パネル行に触れ続けても仕事が増え続けない』)。実測手順をそのまま回帰にした: パネル行へポインタを置き、MutationObserver で 300ms × 2 回計測する。**有界性を『閾値以下』ではなく『増えない』で問う**形に変えた — 閾値で書くと閉路が遅くなっただけの修正が通ってしまい、実測値が 114〜120 で揺れていたこと自体が閾値を選ぶ根拠の不在を示していた。子要素の変異が 0 件、かつポインタ静止中に属性書き込みが増えないこと、そのうえで click が合成されて選択が動くことを同じ 1 本で見る。**変異で空回りしていないことを確認した**: mouseenter を _rebuildGraph() へ戻すと child = 42 で fail する"
             artifacts
             - "e2e/smoke.spec.js"
-            - "src/view/LinkNetworkView.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
             solution LayoutEquivalenceLivesInThePureModule
             uuid c3f0a1b8-77e2-4d3a-9a51-6f0e2d5c4b19
             summary "node --test src/view/LinkNetworkLayout.test.js — pass (42/42、うち本 ADR は 3 本)。再構築するか否かの判定を view の勘ではなく純粋関数 layoutSignature() に置き、(a) 署名の欄が**両向きに勘定が合う** (未分類のフィールドが 0 個・宣言したのに実在しない欄が 0 個)、(b) 同じシーンは同じ署名、(c) 描画を変える 5 種の変更 (ラベル / 実体種 / ノード追加 / リンク種 / 関節) がすべて署名を変える、を固定した。(a) が原則 #31 の形 — 勘定に入れ忘れたフィールドは検査対象のノードを持たないので、宣言された欄を辿る検査では永久に見えない"
             artifacts
-            - "src/view/LinkNetworkLayout.js"
-            - "src/view/LinkNetworkLayout.test.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
         goal EverySelectionWindowCallsTheSameEntry
         uuid dd8650ac-13b7-49f1-a776-1dc6468e5bc3

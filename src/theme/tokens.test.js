@@ -227,7 +227,6 @@ const SELECTION_PAINTERS = [
   { kind: 'Outliner row (React panel)',       file: 'src/components/Outliner/Outliner.jsx' },
   { kind: '3D body highlight + outline',      file: 'src/view/MeshView.js' },
   { kind: 'CoordinateFrame origin sphere',    file: 'src/view/CoordinateFrameView.js' },
-  { kind: 'LINK NETWORK focus',               file: 'src/view/LinkNetworkView.js' },
   { kind: 'Mobile toolbar active tool',       file: 'src/components/Toolbar/ToolbarButton.jsx' },
   { kind: 'Entity floating label',            file: 'src/view/EntityLabel.js' },
   { kind: 'Rubber-band rectangle select',     file: 'src/controller/SelectionManager.js' },
@@ -439,8 +438,9 @@ const DECLARED_VOCABULARIES = {
 // distinct 187 → 183 (#1f3a1f / #3a1f1f / #357035 / #703535 had no other user).
 // 2026-12-13: 682 → 674. ADR-183 rewrote the offer banner on chrome tokens — its
 // eight-entry link-type colour table (only `contains` is ever offered) went with it.
-const UNDECLARED_OCCURRENCE_BASELINE = 664   // Issue #498: one dropdown and one search field shared by the N panel's lists
-const UNDECLARED_DISTINCT_BASELINE   = 182
+// 664 → 658 (ADR-205): the LINK NETWORK panel left with its own greys and node colours; distinct falls to 181.
+const UNDECLARED_OCCURRENCE_BASELINE = 658   // Issue #498: one dropdown and one search field shared by the N panel's lists
+const UNDECLARED_DISTINCT_BASELINE   = 181
 
 const HEX_LITERAL = /#[0-9a-fA-F]{6}\b|\b0x[0-9a-fA-F]{6}\b/g
 

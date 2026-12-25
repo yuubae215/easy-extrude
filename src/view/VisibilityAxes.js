@@ -14,9 +14,8 @@
  *
  * The defect is the two writers, not the two features: a persistent intent and
  * a transient context genuinely have different lifetimes and different owners.
- * So they stay two axes, and the *pixels* get exactly one owner (原則 #4) —
- * the same shape ADR-094 took for the LINK NETWORK panel's
- * `forceHidden × collapsed`. Handlers own AXES; nobody owns pixels but the
+ * So they stay two axes, and the *pixels* get exactly one owner (原則 #4).
+ * Handlers own AXES; nobody owns pixels but the
  * composition.
  *
  *   explicit   : boolean                       — "always show this"  (eye, persistent)

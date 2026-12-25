@@ -28,7 +28,6 @@ import { Z } from '../theme/tokens.js'
 
 /** Files that mount on `document.body` and paint a layer — and the tier each declares. */
 const BODY_MOUNT_TIERS = {
-  'src/view/LinkNetworkView.js': 'edgePanel',   // a left-edge panel: above the scene labels
   'src/view/GizmoView.js':       'gizmo',       // the navigation gizmo canvas: below the labels by design
 }
 

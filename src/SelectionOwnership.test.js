@@ -196,7 +196,6 @@ test('_apply がひとつの遷移で 3 つの書き込み先すべてを書く'
     ['setObjectSelected(true)',            '可視ハイライト'],
     ['_claimContext()',                    '文脈可視性の主張'],
     ['updateLinkSelectionHighlight(',      'リンク強調'],
-    ['_linkNetworkView?.setSelection(',    'LINK NETWORK パネル'],
     ['this._sel = next',                   '選択そのもの (基数と種を運ぶ 1 つの値)'],
     ['shapeForKind(',                      '種ごとの 3D の姿の宣言 (ADR-107 D4)'],
   ]) {
@@ -278,14 +277,4 @@ test('宣言されていない例外は 0 個 (今日の宣言は空である、
   })
   assert.equal(DECLARED_EXCEPTIONS.length, 0,
     '例外が増えたのに件数の宣言が更新されていない — 例外は在ってよいが、数えられていなければならない')
-})
-
-test('パネルは選択の「写し」であって権威ではない (名前が概念を 1 つに保つ)', () => {
-  // 同じ名前で違うものを指すと、grep も規則も両方を撃つ。表示側の写しは
-  // イベント payload の複製 (原則 #5) なので、別の名前を持つ。
-  const view = readFileSync(repoPath('src/view/LinkNetworkView.js'), 'utf8')
-  assert.ok(!/this\._selectedIds/.test(view),
-    'LinkNetworkView が `_selectedIds` を名乗っている — 権威 (SelectionManager._ids) と同名の写しは §1.1 違反')
-  assert.ok(view.includes('this._selectionEntityIds'),
-    'パネルの表示用の写しが失われている')
 })

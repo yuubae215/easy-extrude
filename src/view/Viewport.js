@@ -10,7 +10,7 @@
  *   `AppController._updateGizmoOffset()` (それぞれ独立に書かれた同じ式)
  * - `matchMedia('(max-width: 767px)')` — 上の 3 コンポーネントが**各自コピーした**
  *   `useIsMobile()` フック (同じ実装が 3 ファイルに在った)
- * - `matchMedia('(pointer: coarse)')` — `AppController._updateLinkNetworkEdges()` /
+ * - `matchMedia('(pointer: coarse)')` — LINK NETWORK パネル (ADR-205 で退役) /
  *   `SemanticSuggestion` / `ImportProgress` が `bottomEdgeOffset({isMobile})` へ
  *   **入力の粗さ**を渡していた
  *

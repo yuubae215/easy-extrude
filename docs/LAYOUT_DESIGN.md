@@ -42,10 +42,9 @@ block-beta
 | 3D Canvas | w:calc(100vw-440px), h:calc(100vh-64px) | absolute top:40px | 0 |
 | Status bar | w:100vw, h:24px | fixed bottom:0 left:0 | 100 |
 | Gizmo | w:96px, h:96px | fixed top:46px right:16px (+200px when N panel open — `_updateGizmoOffset()`, **2 項**)。ADR-106 D2 で `+280` (Context Inspector) の項は消えた: 器が下端へ移り、右端の常設は N パネルだけになったため | 10 |
-| Link Network Overlay | w:220px, h:SVG 152px (160px when 3+ hierarchy layers) + 28px header (collapsed:26px) | fixed bottom:34px left: panel width + 8px (beside Outliner, above InfoBar); force-hidden during the Context demo. SVG cap 160px は元々 Map ツールバー下端との干渉を避ける値だった。ADR-103 でツールバーが消え左端は空いたが、cap 自体は 720px 高でのパネル収まり (原則 #26) として残す (ADR-048) | 50 |
 | Projection toggle | w:128px, h:20px | fixed top = `rightCornerTop('projection')` (182px), right = gizmo offset (ADR-103 — ギズモ直下。右端の占有計算は `_updateGizmoOffset()` ただ 1 箇所が持つ, 原則 #26) | 10 (`Z.gizmo`) |
 | Properties tab (ADR-190 — desktop, panel closed) | w:auto (max 180px), h:40px | fixed top = `rightCornerTop('properties-tab')` (210px) right:0 — **右上の角の積み順 (ギズモ → PERSP → タブ) は `view/EdgeOccupancy.js` の `RIGHT_CORNER_STACK` ただ 1 箇所が持つ** (原則 #26)。パネル自身の閉じた姿なので右端の常設は 1 つのまま (ADR-106 D2) | 90 (`Z.edgePanel`) |
-| Scene checks HUD (ADR-105 D1/D3) | w:auto (max-w:244px), h:auto | fixed top:46px left: panel width + 8px (**左端の占有計算は `view/EdgeOccupancy.js` の `leftEdgeOffset()` ただ 1 箇所が持つ** — Link Network も同じ関数を引く, 原則 #26 / ADR-105 D6。上端は `belowHeaderOffset()`)。場の開閉と独立に常設 — `ctx.active` を読まない | 10 (`Z.gizmo`) |
+| Scene checks HUD (ADR-105 D1/D3) | w:auto (max-w:244px), h:auto | fixed top:46px left: panel width + 8px (**左端の占有計算は `view/EdgeOccupancy.js` の `leftEdgeOffset()` ただ 1 箇所が持つ**, 原則 #26 / ADR-105 D6。上端は `belowHeaderOffset()`)。場の開閉と独立に常設 — `ctx.active` を読まない | 10 (`Z.gizmo`) |
 | Discovery counters (ADR-105 D1) | w:auto, h:22px | ヘッダ内 (`Context ▾` の左隣)。desktop は `≈ conflicts / ⚑ on the floor / ◇ unowned`、mobile は glyph + 数のみ (`compact`)。**新しい端は食わない** — ヘッダの既存 flex 行に載る | 100 (Header) |
 | Toast | w:auto, max-w:320px | fixed bottom:32px, centered | 150 |
 | Onboarding tour card (ADR-065 Phase 6) | w:248px, h:auto | fixed bottom:38px left: panel width + 8px (offset past Outliner + InfoBar 26px — #26; toasts are bottom-center and never collide). Narrow layout: `left/right` 8px, above the operation toolbar (Issue #490) | 90 (`Z.edgePanel` — under the header, whose menus drop over it on a phone) |
@@ -83,12 +82,9 @@ block-beta
 | Toast | w:auto, max-w:280px | fixed centered、`bottom` は `EdgeOccupancy` の `toast` 段が計算する (ADR-106 D6)。かつては `96px` の literal で、**mobile でも同じ値**だった (ツールバーだけで 86px 食う) | 150 |
 | Context menu | w:auto | absolute (tap position) | 200 |
 | Gizmo | w:96px, h:96px | absolute top:48px right:8px | 50 |
-| Link Network Overlay | w:220px, h:SVG 152–160px + 28px header | fixed bottom:94px left:8px | 50 |
 
 > **Toast bottom** must be toolbar (60px) + margin (36px) = **96px**.
 > On desktop (no toolbar): bottom:32px.
-> **Link Network Overlay** on mobile: bottom above toolbar = 94px, left:8px (Outliner is a drawer);
-> on desktop: bottom:34px (above 26px InfoBar), left: panel width + 8px (beside the Outliner).
 
 ---
 
@@ -271,8 +267,7 @@ z:0    ── 3D canvas (Three.js renderer)
 
 Demo colors: uncertainty amber `#d5a23a`, decision blue `#3a7bd5`, reveal ripple green `#10b981`.
 
-**左端の占有 (ADR-105 D6):** 左端に張り付く要素は 2 つになった (Link Network Overlay と
-Scene checks HUD)。占有オフセットの計算は **`src/view/EdgeOccupancy.js`** ただ 1 箇所が持ち、
+**左端の占有 (ADR-105 D6):** 左端に張り付く要素は Scene checks HUD とツアーカード。占有オフセットの計算は **`src/view/EdgeOccupancy.js`** ただ 1 箇所が持ち、
 両者がそれを引く — `188px` の literal を 2 箇所目に書いた瞬間が原則 #26 の違反になるので、
 2 つ目の占有者が生まれる PR で literal を関数へ昇格させた。右端の所有者
 (`AppController._updateGizmoOffset()`) と分かれているのは、右端が N パネル / Inspector の
@@ -299,7 +294,7 @@ Scene checks HUD)。占有オフセットの計算は **`src/view/EdgeOccupancy.
 | `above-infobar` | 操作ツールバー | 動かない (InfoBar は下端の基準 — 位置も高さも変えない) | — (自分自身) |
 | `floor` | 場の器そのもの (production / tutorial) | 自分の高さは数えない | 下に入る (z 85 < 95) |
 | `dock` | Outliner · N パネル · 文書の入口 | 場の高さだけ退く | 下に入る (z 90 < 95) |
-| `floating` | LINK NETWORK · StoryBar · TourCard | 同上 + 余白 | 持ち上がる (StoryBar z 100 — 重なるとタップを奪う) |
+| `floating` | StoryBar · TourCard | 同上 + 余白 | 持ち上がる (StoryBar z 100 — 重なるとタップを奪う) |
 | `toast` | Toast | 同上 + 中央下の帯 (StoryBar / 場のヘッダ) の予約分 | 持ち上がる |
 
 操作ツールバーの出方は `toolbarPresence` (`src/view/ToolbarPresence.js`) の 3 値で、

@@ -5,7 +5,7 @@
  *
  * Selection used to be a *procedure that every window re-implemented*. Five
  * windows could select something (Outliner row, viewport pick, double-click,
- * rectangle drag, LINK NETWORK row) and each wrote a different subset:
+ * rectangle drag, and a row of the LINK NETWORK panel, retired by ADR-205) and each wrote a different subset:
  *
  * | 窓 | 事前の clear | mode の正規化 | 選択集合への追加 |
  * |----|:---:|:---:|:---:|
@@ -340,11 +340,9 @@ export class SelectionManager {
     this._claimContext()
 
     // 6. The windows that display the selection. They are told; they never poll
-    //    (原則 #5), and the LINK NETWORK resolves entity → node itself (ADR-094).
-    //    Both take ENTITY ids — with a variable selected they are told "none",
+    //    (原則 #5). They take ENTITY ids — with a variable selected they are told "none",
     //    which is the truth, not an omission.
     ctrl._service.updateLinkSelectionHighlight(nextIds)
-    ctrl._linkNetworkView?.setSelection(nextIds)
     ctrl._uiView?.setSelectionSummary?.(selectionSummary(next))
 
     // 7. There is no transition flourish. A one-shot "tap" pulse lived here

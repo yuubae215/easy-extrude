@@ -59,22 +59,6 @@ export const LINK_TYPE_COLORS = Object.freeze({
 export const PERSONA_PALETTE = Object.freeze([0x3a7bd5, 0xe0b030, 0x10b981, 0xc05cd0, 0xe06650])
 
 /**
- * Node fill colour by entity type in the LINK NETWORK panel (ADR-094).
- * Moved here from `LinkNetworkView.js` (ADR-100).
- */
-export const NODE_TYPE_COLORS = Object.freeze({
-  cuboid:         '#60A5FA',
-  frame:          '#FB923C',
-  measure:        '#A78BFA',
-  imported:       '#94A3B8',
-  sketch:         '#FCD34D',
-  'annot-line':   '#34D399',
-  'annot-region': '#34D399',
-  'annot-point':  '#34D399',
-  default:        '#9CA3AF',
-})
-
-/**
  * Sub-element kind colour: which PART of a solid a marker refers to
  * (ADR-024 edit mode, snapping, pivot picking).
  *

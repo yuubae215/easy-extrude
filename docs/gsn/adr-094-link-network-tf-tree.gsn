@@ -3,7 +3,7 @@ GOALS adr094_link_network_tf_tree
 goal LinkNetworkAnswersBothAtAGlance
 uuid 20f0f9ee-738b-469f-9e68-4381f294688f
 summary "モバイルの 220x160px の LINK NETWORK パネルで、『この座標系は TF ツリーのどこにいるか』と『この実体はどの制約で誰と結ばれているか』に、視線を移さず同時に答えられる"
-state Approved
+state ToBeReviewed
 labels adr-094, link-network, term-p-operate, change-presentation, frozen
 artifacts
 - "docs/adr/ADR-094-link-network-tf-tree-fused-origin-node.md"
@@ -20,7 +20,7 @@ artifacts
     uuid 7cb0bd91-e31b-4195-b0fd-f41b3f48d480
     summary "運用実態 (この木の前提): モバイルでは Outliner がドロワーで既定非表示 (OutlinerView.js:145 の translateX(-100%))、NodeEditor は当事者がほぼ使っていない。ゆえに LINK NETWORK が唯一の常設構造ビューであり、委譲先が画面に無い。この前提が崩れる (Outliner が常設になる等) と、下の分割却下の論拠も同時に失効する"
     artifacts
-    - "src/view/LinkNetworkView.js"
+    - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
     context BusinessTreeAttachPoint
     uuid 76a6d502-ec5b-40eb-8ec9-d7e50d546b79
@@ -51,8 +51,7 @@ artifacts
             uuid ef4f373f-8f23-4a27-ad4e-fc837d272d77
             summary "node --test src/view/LinkNetworkLayout.test.js — pass (27/27) @ claude/adr-094-tf-tree-regression-fg9147。TF 不変条件 3 本: 非根ノードは必ず親より下の行にある (layer と y の両方で検査) / 木辺を辿ると全ノードがちょうど 1 つの根へ到達し途中でグラフの外へ出ない / 融合後のノード集合に Origin CF の id が 1 つも含まれない。『Y 軸は TF 深さのみを意味する』はここで問われる (憲法 Q3 — 散文ではない)"
             artifacts
-            - "src/view/LinkNetworkLayout.test.js"
-            - "src/view/LinkNetworkLayout.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
         goal OriginRowRemoved
         uuid 33e107ba-76bd-44f0-82dd-a23e2b99c998
@@ -63,7 +62,7 @@ artifacts
             uuid b8685e6f-d966-4a2f-bea5-907ca9e1ad64
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。融合不変条件: 融合ノードのラベルは Solid 名・frameId は body frame・entityId は Solid (クリック先) / Solid 端点と body frame 端点の 2 本のリンクが同一ノード対に解決される / Solid と自分の body frame を結ぶリンクは自己ループにせず落とす / 行数 L が 3 から 2 へ落ち svgH が 160 から 152 へ戻る / 実体 N 個でも融合は 1:1 を保つ"
             artifacts
-            - "src/view/LinkNetworkLayout.test.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
             solution MobileMeasurement
             uuid d7bcd67e-d8cb-44da-b664-1637955ec43b
@@ -95,7 +94,7 @@ artifacts
             uuid 5b6a9118-9566-47f0-bab8-c2dd63c03090
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。computeLayout は引数を変異せず (呼び出し前後の JSON が一致)、同じ引数で 3 回呼んでも状態が蓄積しない。契約不変の側の証拠は AppController 無改変で pnpm test 809/809 (782 + 新規 27) · pnpm typecheck · pnpm build がすべて緑であること"
             artifacts
-            - "src/view/LinkNetworkLayout.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
             - "src/controller/AppController.js"
 
         goal SameSceneSamePixels
@@ -107,13 +106,13 @@ artifacts
             uuid 373fdcf1-1ed8-43b2-bca2-9356613a57a3
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。同一シーン -> 同一スナップショット (深い等価) / entityInfos と links の列挙順を反転しても 1 ピクセルも動かない。ADR-048 が 2026-06 から散文でしか持っていなかった性質を初めて機械が持つ"
             artifacts
-            - "src/view/LinkNetworkLayout.test.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
             solution EdgeOrderDefectFound
             uuid 3659a3fa-fdfd-4e9a-993e-f6d5a7814427
             summary "起票時に予定していなかった証拠 — 入力順テストが実際に落ちて、辺の**描画順**も『同一ピクセル』の一部だと判明した (交差した弧の重なり順が入力リンク列の順序 = シーンの変更履歴に依存していた。無関係なリンクを消して足し直すと絵が変わる)。computeLayout は辺を (source, target, id) の正準順で返すよう修正。散文の『決定的』では見えなかった欠陥であり、この木が実装で更新される価値そのもの"
             artifacts
-            - "src/view/LinkNetworkLayout.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
 
         goal CardinalityIsCovered
         uuid 8723802b-a994-4f37-94cb-2e07ce93cd15
@@ -124,7 +123,7 @@ artifacts
             uuid e63d9a01-707e-4c54-bed2-369d676e7a37
             summary "node --test src/view/LinkNetworkLayout.test.js — pass。0 = リンク皆無 / 端点が全部消えている / 実体そのものが皆無 / 引数が null の 4 通りすべてが『空の結果』(rows 0) を返し既定値で埋めない。1 = 2 ノードのグラフが L=1 のゼロ除算に落ちない。N = Solid 6 個で全ノードがパネル内に収まり 2 点が重ならない、12 個で denseMode へ縮退する、N 個でも融合が 1:1 を保つ。台帳 docs/STATE_LEDGER.md の基数欄も同 PR で更新済み"
             artifacts
-            - "src/view/LinkNetworkLayout.test.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
             - "docs/STATE_LEDGER.md"
 
         goal VisibilityHasOneWriter
@@ -136,7 +135,7 @@ artifacts
             uuid 52d17495-aba5-431e-95ad-e76e9ff854e9
             summary "src/view/LinkNetworkView.js: _toggleCollapse() は _collapsed (軸) だけを書き、display は _applyVisibility() が両方 (パネル + SVG) を書く。直交 2 軸のまま平坦化していない (平坦化すると『デモ中にユーザーが畳んだ』が表現不能 — 台帳の該当行)。DOM を持つ層なのでユニットテストは無く、証拠はコードと台帳の行そのもの — そう宣言している"
             artifacts
-            - "src/view/LinkNetworkView.js"
+            - "docs/adr/ADR-205-the-link-network-becomes-words-on-the-rows.md"
             - "docs/STATE_LEDGER.md"
 
     strategy ByIdentitySingleOwner

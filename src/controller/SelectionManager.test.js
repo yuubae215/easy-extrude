@@ -81,7 +81,6 @@ function makeCtrl(objs) {
   const ctrl = {
     _scene: makeScene(objs),
     linkHighlight: new Set(),
-    panelSelection: new Set(),
     modeCalls: [],
     pulses: 0,
     _service: {
@@ -92,7 +91,6 @@ function makeCtrl(objs) {
       setActiveObject(id) { ctrl._scene.activeId = id },
       updateLinkSelectionHighlight(ids) { ctrl.linkHighlight = new Set(ids) },
     },
-    _linkNetworkView: { setSelection(ids) { ctrl.panelSelection = new Set(ids) } },
     _motion: { spawn() { ctrl.pulses++; return null } },
     _sceneView: { scene: {} },
     setMode(mode) { ctrl.modeCalls.push(mode); ctrl._scene.selectionMode = mode },
@@ -110,7 +108,6 @@ function makeCtrl(objs) {
 function assertNoSubsetWritten(mgr, ctrl, msg) {
   const ids = [...mgr.ids].sort()
   assert.deepEqual([...ctrl.linkHighlight].sort(), ids, `${msg}: リンク強調が選択集合とずれている`)
-  assert.deepEqual([...ctrl.panelSelection].sort(), ids, `${msg}: パネルが選択集合とずれている`)
   const highlighted = [...ctrl._scene.objects.values()]
     .filter(o => o.meshView.selected).map(o => o.id).sort()
   assert.deepEqual(highlighted, ids, `${msg}: 可視ハイライトが選択集合とずれている`)
@@ -482,7 +479,6 @@ test('変数を選ぶと種が入れ替わる — 実体の選択は 0 個にな
   // 前の種のハイライトは、同じ 1 つの遷移で解放される (窓が後始末を覚えていない)。
   assert.equal(ctrl._scene.getObject('robot').meshView.selected, false)
   assert.equal(ctrl.linkHighlight.size, 0, 'リンク強調に前の種が残っている')
-  assert.equal(ctrl.panelSelection.size, 0, 'パネルに前の種が残っている')
 })
 
 test('混在した選択は verb からも構築できない (throw する)', () => {

@@ -1886,7 +1886,7 @@ export class ContextController {
     const result = this._ctxService.getValidatorResult()
 
     // No panel is hidden or shifted on the way in (ADR-106 D2). The floor is at
-    // the bottom edge now, so the N panel, the LINK NETWORK overlay, the gizmo
+    // the bottom edge now, so the N panel, the gizmo
     // and the projection toggle stay where they are — which is the whole point:
     // ADR-104 made a 3-D drag on someone else's claim produce a proposal, and
     // until now the panel showing what you dragged was deleted on entry.

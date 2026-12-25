@@ -18,7 +18,6 @@ import {
   LEFT_DOCK, clampDockWidth, parseDockWidth, leftDockWidth,
   BOTTOM_TIER, bottomEdgeOffset, floorHeight,
   TOP_EDGE_OCCUPANTS, HEADER_METRICS, topEdgeWidth, topEdgeFits,
-  LEFT_CORNER_STACK, leftCornerBottom,
 } from './EdgeOccupancy.js'
 import { MIN_SUPPORTED_WIDTH } from './Viewport.js'
 import { FLOOR_STANCE } from './FloorSheet.js'
@@ -41,7 +40,7 @@ test('ツールバーの出方を渡さない呼び手は throw する — NONE 
 test('一時のツールバー (広い画面のタッチ) — z が上の浮遊物は持ち上がり、z が下の常設は下に入る (PR #500 指摘 1)', () => {
   const lifted = tier => bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier })
                        - bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier })
-  // StoryBar (z 100) / LINK NETWORK / Toast は、持ち上げないと Confirm の上に重なってタップを奪う。
+  // StoryBar (z 100) / Toast は、持ち上げないと Confirm の上に重なってタップを奪う。
   assert.equal(lifted(BOTTOM_TIER.FLOATING), 60)
   assert.equal(lifted(BOTTOM_TIER.TOAST), 60)
   // Outliner / N パネル (z 90) と場 (z 85) は操作のたびに上下しない。ツールバーが一時的に上に重なる。
@@ -166,7 +165,7 @@ test('大きくした場はギズモの真下で止まる — 上端はツール
   assert.throws(() => floorHeight({ toolbar: TOOLBAR.YIELDED }), /FLOOR_STANCE/)
 })
 
-test('大きくした場の上へ LINK NETWORK は上がらない — 残りの帯に入らないので「半分」の位置に留まる (ADR-200 D3)', () => {
+test('大きくした場の上へ浮遊する要素は上がらない — 残りの帯に入らないので「半分」の位置に留まる (ADR-200 D3)', () => {
   const at = floor => ({ toolbar: TOOLBAR.YIELDED, floor, viewportHeight: 667 })
   assert.equal(bottomEdgeOffset({ ...at(FLOOR_STANCE.LARGE), tier: BOTTOM_TIER.FLOATING }),
                bottomEdgeOffset({ ...at(FLOOR_STANCE.HALF),  tier: BOTTOM_TIER.FLOATING }))
@@ -218,24 +217,6 @@ test('幅を宣言した住人はすべて理由を持つ (理由なしの数は
     assert.ok(decl.why && decl.why.length > 10,
       `${key} が幅の理由を持たない — 由来の無い定数は、次に狭くする人が「削ってよい 4px」を判断できない`)
   }
-})
-
-// ── 左下の角 (Issue #479) ────────────────────────────────────────────────────
-
-test('左下の角: LINK NETWORK が下、ツアーカードはその上に積まれる (#479)', () => {
-  const base = bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier: BOTTOM_TIER.FLOATING })
-  assert.deepEqual([...LEFT_CORNER_STACK], ['link-network', 'tour-card'])
-  assert.equal(leftCornerBottom({ occupant: 'link-network', toolbar: TOOLBAR.NONE, heights: {} }), base)
-  // パネルが無ければカードは同じ段の床に座る。
-  assert.equal(leftCornerBottom({ occupant: 'tour-card', toolbar: TOOLBAR.NONE, heights: { 'link-network': 0 } }), base)
-  // パネルが在れば、その高さ + 余白の上に座る — 2 つの矩形は重ならない。
-  const above = leftCornerBottom({ occupant: 'tour-card', toolbar: TOOLBAR.NONE, heights: { 'link-network': 240 } })
-  assert.ok(above >= base + 240, `card bottom ${above} must clear the panel top ${base + 240}`)
-})
-
-test('左下の角: 未宣言の住人と、高さを渡されない下の住人で throw する (原則 #31)', () => {
-  assert.throws(() => leftCornerBottom({ occupant: 'toast', toolbar: TOOLBAR.NONE, heights: {} }))
-  assert.throws(() => leftCornerBottom({ occupant: 'tour-card', toolbar: TOOLBAR.NONE, heights: {} }))
 })
 
 test('右上の角: gizmo → PERSP → Properties のタブが重ならずに積まれ、未宣言の住人で throw する (#496)', async () => {

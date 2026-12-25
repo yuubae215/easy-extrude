@@ -278,8 +278,7 @@ export function selectionHas(sel, member) {
 /**
  * A plain, serialisable copy for the display layer (uiStore / React). It is a
  * COPY of the authority, deliberately shaped differently from the union so that
- * a panel can never be mistaken for the source (§1.1 — the same reason
- * `LinkNetworkView` holds `_selectionEntityIds` and not `_selectedIds`).
+ * a panel can never be mistaken for the source (§1.1).
  * @param {Selection} sel
  * @returns {{kind: string, members: string[]}}
  */
