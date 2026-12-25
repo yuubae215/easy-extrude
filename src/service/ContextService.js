@@ -33,7 +33,7 @@
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
 import { layoutForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout } from '../context/LayoutReferences.js'
-import { trialThings, withTrial } from '../context/ValueTrial.js'
+import { trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
 import { checksNaming } from '../context/SensingCheckOffers.js'
 import { checksAbout } from '../context/DocBuilder.js'
 import { isLookPlace } from '../domain/lookPlace.js'
@@ -823,13 +823,15 @@ export class ContextService extends EventEmitter {
    *
    * @param {object} conflict  live conflict
    * @param {number|object} nominal  a complete value
-   * @returns {{things: import('../context/ValueTrial.js').TrialThing[], checks: object[]}}
+   * @returns {{things: import('../context/ValueTrial.js').TrialThing[], checks: object[], places: ReturnType<typeof trialPlaces>}}
    */
   tryValue(conflict, nominal) {
     const things = trialThings(this._doc, conflict, nominal)
-    if (!things.some(t => !t.nowhere)) return { things, checks: [] }
+    if (!things.some(t => !t.nowhere)) return { things, checks: [], places: [] }
     const doc = withTrial(this._doc, conflict, nominal)
-    return { things, checks: checksNaming(this._checksOf(doc, this._validate(doc)), things.map(t => t.ref)) }
+    const judged = this._checksOf(doc, this._validate(doc))
+    const checks = checksNaming(judged, things.map(t => t.ref))
+    return { things, checks, places: trialPlaces(doc, judged.filter(j => checks.some(c => c.ref === j.ref))) }
   }
 
   /**
