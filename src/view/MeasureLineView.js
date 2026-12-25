@@ -4,7 +4,7 @@
  *
  * Renders:
  *  - A dashed Three.js Line from p1 to p2
- *  - An HTML label at the midpoint showing the distance in metres
+ *  - An HTML label at the midpoint showing the distance (`lengthText`, mm)
  *  - A BoxHelper for selection highlight (reuses BoxHelper convention from MeshView)
  *
  * Exposes the minimal interface expected by AppController / SceneService:
@@ -16,6 +16,7 @@
  */
 import * as THREE from 'three'
 import { COLOR, hexNumber } from '../theme/tokens.js'
+import { lengthText } from './PanelNumbers.js'
 
 export class MeasureLineView {
   /**
@@ -167,13 +168,7 @@ export class MeasureLineView {
       return
     }
 
-    const formatted = dist < 0.001
-      ? '0 m'
-      : dist < 1
-        ? `${(dist * 100).toFixed(1)} cm`
-        : `${dist.toFixed(3)} m`
-
-    this._label.textContent  = formatted
+    this._label.textContent  = lengthText(dist)
     this._label.style.display = 'block'
     this._label.style.left   = `${Math.round(sx + 8)}px`
     this._label.style.top    = `${Math.round(sy - 10)}px`

@@ -515,7 +515,7 @@ the Edit row stays; lifting the finger finishes the drag
 **Phase 2 (p1 confirmed)**
 - p1 marker (fixed)
 - p2 candidate marker (live tracking)
-- Preview line between p1–p2 with distance label
+- Preview line between p1–p2 with distance label in mm (`100 mm`; the status bar reads the same — `lengthText()`)
 
 #### [E] Status Bar
 ```

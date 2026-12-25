@@ -25,6 +25,14 @@ export function panelNumber(value) {
 }
 
 /**
+ * A world length standing on its own, away from a heading that names the unit
+ * (a label in the 3D view, the status bar): the number and the unit together.
+ *
+ * @param {number} length  in world units (mm)
+ */
+export const lengthText = (length) => `${panelNumber(length)} ${WORLD_LENGTH_UNIT}`
+
+/**
  * How the read-only size boxes say the size is changed — in the words of the
  * input the device has (原則 #13 / PR #515 review). A fine pointer has the Tab
  * and E keys; on touch, Edit and Face are toolbar buttons and a tapped face

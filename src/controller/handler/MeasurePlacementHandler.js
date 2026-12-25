@@ -16,6 +16,7 @@ import { S_MEASURE_PLACING } from '../../core/editorStates.js'
 import { pickBestSnapTarget } from '../snap/SnapSystem.js'
 import { COLOR, hexNumber } from '../../theme/tokens.js'
 import { inputWords } from '../../view/InputWords.js'
+import { lengthText } from '../../view/PanelNumbers.js'
 
 export class MeasurePlacementHandler {
   /**
@@ -191,9 +192,7 @@ export class MeasurePlacementHandler {
         { text: inputWords('MEASURE_END'), color: COLOR.textSecondary },
       ]
       if (s.p2) {
-        const d = s.p1.distanceTo(s.p2)
-        const f = d < 1 ? `${(d * 100).toFixed(1)} cm` : `${d.toFixed(3)} m`
-        parts.push({ text: f, bold: true, color: COLOR.measure })
+        parts.push({ text: lengthText(s.p1.distanceTo(s.p2)), bold: true, color: COLOR.measure })
       }
       if (s.snapping && s.snappedTarget) {
         parts.push({ text: `Snap: ${s.snappedTarget.label}`, color: '#ff9800' })
