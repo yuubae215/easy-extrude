@@ -5,6 +5,7 @@ import { ROBOT_ROLE } from '../../domain/robotFrames.js'
 import { HandDeclarations } from './declarations/HandDeclarations.jsx'
 import { ArmDeclarations } from './declarations/ArmDeclarations.jsx'
 import { CameraDeclarations } from './declarations/CameraDeclarations.jsx'
+import { LookPlaceDeclarations } from './declarations/LookPlaceDeclarations.jsx'
 import { ChoiceSelect } from './ChoiceSelect.jsx'
 import { parentSelectOptions } from './parentSelectOptions.js'
 
@@ -24,7 +25,7 @@ export function NPanelFrame({ data, part }) {
     parentOptions, currentParentId,
     unreferenced,
     childFrames, onAddChildFrame, onSelectChildFrame,
-    robotRole, entityId, hand, camera,
+    robotRole, entityId, hand, camera, lookArea,
   } = data
 
   const callbacks = useUIStore(s => s.callbacks)
@@ -119,7 +120,9 @@ export function NPanelFrame({ data, part }) {
       {robotRole === ROBOT_ROLE.TCP  && <HandDeclarations hand={hand ?? null} />}
       {robotRole === ROBOT_ROLE.BASE && <ArmDeclarations robotId={entityId ?? null} />}
       {/* …and any other movable frame may BE a vision camera (ADR-164 D3). */}
-      {!robotRole && !locked && <CameraDeclarations camera={camera ?? null} frameId={entityId ?? null} />}
+      {!robotRole && !locked && !lookArea && <CameraDeclarations camera={camera ?? null} frameId={entityId ?? null} />}
+      {/* …or a place a camera has to see (ADR-208). A frame is one or the other. */}
+      {!robotRole && !locked && !camera && <LookPlaceDeclarations area={lookArea ?? null} frameId={entityId ?? null} />}
     </div>
   )
 }

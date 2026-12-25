@@ -1,0 +1,174 @@
+GOALS adr208_a_check_can_ask_for_one_place_on_the_part
+
+goal OnePlaceOfThePartIsAskedAbout
+uuid a2e15537-31e1-48d7-a9f9-5501ee0edcc5
+summary "ADR-208 は p_operate を上げる: ワークの一部だけ写ればよいとき、その場所を検査で問え、距離を必要以上に離さずに済む"
+state Approved
+labels schema-adr, adr-208, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-208-a-check-can-ask-for-one-place-on-the-part.md"
+
+    context OnlyTheWholePartCouldBeAsked
+    uuid 8bcc075a-89f5-4fdd-b9ac-8109d2630e27
+    summary "現状: camera_sees は部品の 8 隅が全部写ることだけを問い、刻印で足りる距離にも no と言う (2026-12-25、main f04a7366)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 3d3de2d2-a384-439f-83b2-62f287dcd5a7
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 4358f09d-e735-42a7-9e01-af85627498c0
+        summary "結論まで安く速く着く: 在る座標系・配置・検査に、大きさと余裕を足すだけ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid a4211faf-a6f2-4c0c-97b8-1c0dab094198
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 06bf38e8-a687-41d8-a38b-63b269d0b37a
+                summary "1 段で、写る最短の距離が手計算の式と一致すると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid c6551988-b777-493a-9663-aed6b6400049
+                    summary "工数: 見積 1 commit / 実績 2026-12-25 の 1 commit (面の属性に持つ最初の案は、当事者の指摘で書き直した)"
+
+                    solution EvidenceStageOne
+                    uuid 0b1635a1-187c-4a56-9502-e3576360cc79
+                    summary "単体テストと画面操作テストが問う"
+                    artifacts
+                    - "src/context/SensingPreconditions.test.js"
+                    - "e2e/look-places.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 741257f2-46a5-42ad-b09a-56e74c8e98b5
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 111b5c71-9459-468b-91c7-c89d717bbdba
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 0b604119-fcb8-4d63-b778-2ae0ba35bd40
+                summary "見る場所は lookArea を持つ座標系で、camera_sees の相手になる"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid aa0f8119-4280-40d5-8d9d-2b185dfd8261
+                    summary "一般形: 座標系に役割を足す — カメラと同じ形。崩れ: 部品の大きさを変えても面に付いていかない"
+
+                    justification D1Rejected
+                    uuid d4bab26b-1a88-4184-8f2d-ec287d5cabcf
+                    summary "却下: 部品の属性に面と位置を持つ — 位置を持つ物が 2 種類になる"
+
+                    solution D1Evidence
+                    uuid 060fa46c-8aef-42ac-91ac-c011b63daab7
+                    summary "置く位置・付いていくこと・足りない宣言を問う"
+                    artifacts
+                    - "src/domain/lookPlace.test.js"
+                    - "src/context/SensingPreconditions.test.js"
+
+                goal D2Decision
+                uuid 3838cd61-0826-46cc-bda6-0603099ef173
+                summary "判定は 4 隅・向き・画素で行う"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 00ffb509-04da-4dcb-aa49-bc1fb7b70b52
+                    summary "一般形: 平面の矩形の透視投影と裏面の判定"
+
+                    justification D2Rejected
+                    uuid 4e25a43f-ff6f-41c5-ab36-86e0f403d690
+                    summary "却下: 何 % 写ればよいと問う — どこが写ったか言えない"
+
+                    solution D2Evidence
+                    uuid 125b3771-e693-4b71-a74d-ada98928bfba
+                    summary "裏向きと短い辺の画素を問う"
+                    artifacts
+                    - "src/context/SensingPreconditions.test.js"
+
+                goal D3Decision
+                uuid 286a1ce4-1181-4f28-b8a6-ba52e63e71d3
+                summary "ずれの余裕は検査が言い、無ければ見ていないと添える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid aade5a06-4bc3-46e4-9bf1-4695e57446b5
+                    summary "一般形: 公差の分だけ広げた領域が収まるか"
+
+                    justification D3Rejected
+                    uuid 0ee40178-48c8-42f1-bad7-f5f625a36967
+                    summary "却下: 既定の余裕を入れる — 誰も言っていない数で判定する"
+
+                    solution D3Evidence
+                    uuid fa35fac7-f0f5-44dc-bdd9-100e082897b9
+                    summary "余裕つきの距離と、言葉を問う"
+                    artifacts
+                    - "src/context/SensingPreconditions.test.js"
+                    - "src/context/SensingCheckOffers.test.js"
+
+                goal D4Decision
+                uuid 9e4e9ec0-dffb-4105-bf72-decf9d17aafe
+                summary "部品の面を 1 回押して置く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 91a10922-6685-47b9-b1f8-59a579ffd5cb
+                    summary "一般形: 直接操作 — 答えの在る所を指す"
+
+                    justification D4Rejected
+                    uuid f8343f1d-5b38-4f38-a768-ccfd639846e0
+                    summary "却下: 面と座標を欄で選ぶ — スマホで遠い"
+
+                    solution D4Evidence
+                    uuid f40d5a53-9b9c-4fdc-afff-29353fdca9d8
+                    summary "部品の外のタップ・取りやめ・置いた後の欄を問う"
+                    artifacts
+                    - "e2e/look-places.spec.js"
+                    - "e2e/look-places-phone.spec.js"
+
+                goal D5Decision
+                uuid 18fc92f2-ea87-41e6-bb4f-0594c3ee3140
+                summary "消す・名前を変えるは文書に書き、問う検査も一緒に消える"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 8b8aee49-6d13-461d-8e5e-8c4c5ff5af5a
+                    summary "一般形: 参照の整合 — 指す先を消すなら指す側も消す"
+
+                    justification D5Rejected
+                    uuid 4f8a067a-83c9-426a-926c-2ef84597f4f3
+                    summary "却下: 画面だけで消す — 次の投影で戻る"
+
+                    solution D5Evidence
+                    uuid 4f24c95b-77df-4bc1-a53c-534efd350f43
+                    summary "2 回の足し引きと Undo を問う"
+                    artifacts
+                    - "src/context/DocBuilder.test.js"
+                    - "e2e/look-places.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 4dfb58ab-e444-4cca-add4-23fa122a2e73
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 48a9447c-dde6-4c8c-97fd-fff37f7202e9
+            summary "残しと崩れごとに論じる"
+
+                goal ThePlaceDoesNotFollowAResize
+                uuid da526270-6932-4ac0-b5c2-1089341178dc
+                summary "ワークの大きさを変えても見る場所が面に付いていかないことを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenAResizeLeavesItBehind
+                    uuid 1e0ff553-2be4-4243-8faf-5e41b1bd4b07
+                    summary "崩れを開き直す条件: 見る場所を持つワークの大きさを変え、面から離れた枠のまま検査を読んだという報告が出る"
+
+                    solution TheBreakIsRecorded
+                    uuid 311d822e-f8d3-4ce7-a010-6f2e19f57ab2
+                    summary "ADR-208 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-208-a-check-can-ask-for-one-place-on-the-part.md"

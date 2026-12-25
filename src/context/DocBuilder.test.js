@@ -24,6 +24,12 @@ import {
   addConstraint,
   removeConstraint,
   setFrameParent,
+  addCheck,
+  addLookPlace,
+  setLookArea,
+  removeLookPlace,
+  setEntityName,
+  checksAbout,
 } from './DocBuilder.js'
 import { validateContext } from './ContextValidator.js'
 import { CONTEXT_DSL_VERSION, SUPPORTED_VERSIONS } from './ContextDslSchema.js'
@@ -682,4 +688,51 @@ it('a frame leaves the object it was written in and hangs under another, twice',
   assert.equal(top(again).parentRef, 'bench')
   assert.equal(again.specification.layout.entities.length, 4)
   assert.deepEqual(problems(again), problems(cellDoc()))
+})
+
+describe('places to look at (ADR-208)', () => {
+  const POSE = { position: { x: 0, y: 0, z: 20 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }
+  const base = () => docFromLayout({ version: 'layout/1.1', strategy: 'manual', entities: [
+    { ref: 'box', type: 'Solid', name: 'Box', dimensions: { x: 40, y: 40, z: 40 }, position: { x: 0, y: 0, z: 20 },
+      frames: [{ ref: 'inner', translation: { x: 1, y: 2, z: 3 } }] },
+    { ref: 'cam', type: 'CoordinateFrame', name: 'cam', position: { x: 0, y: 0, z: 900 }, camera: { fovHalfAngles: { horizontal: 0.5, vertical: 0.4 } } },
+  ] })
+  const refs = doc => doc.specification.layout.entities.map(e => e.ref)
+  const ask = (doc, ref) => addCheck(doc, { ref: `see_${ref}`, mode: 'static', predicate: { kind: 'camera_sees', camera: 'cam', target: ref } })
+
+  it('adds, sizes, names and removes — and again, leaving the document as it was', () => {
+    const start = base()
+    const frozen = structuredClone(start)
+    const { doc: one, ref } = addLookPlace(start, 'box', POSE)
+    const { doc: two, ref: second } = addLookPlace(one, 'box', POSE)
+    assert.notEqual(ref, second)
+    assert.deepEqual(two.specification.layout.entities.slice(-2).map(e => e.name), ['Place 1', 'Place 2'])
+    assert.deepEqual(validateContext(two).errors, validateContext(start).errors)
+
+    let doc = setEntityName(setLookArea(ask(two, ref), ref, { size: [10, 10] }), ref, 'Barcode')
+    assert.equal(checksAbout(doc, ref).length, 1)
+    assert.deepEqual(validateContext(doc).errors, validateContext(start).errors)
+    for (const gone of [ref, second]) doc = removeLookPlace(doc, gone)
+    assert.deepEqual(refs(doc), refs(start))
+    assert.deepEqual(doc.specification.trace, start.specification.trace)
+    assert.deepEqual(doc.acceptance ?? [], start.acceptance ?? [])
+    assert.deepEqual(start, frozen, 'the input is not changed')
+  })
+
+  it('takes what hangs from it along, and a plain frame again keeps standing without its checks', () => {
+    const { doc, ref } = addLookPlace(base(), 'box', POSE)
+    const child = structuredClone(doc)
+    child.specification.layout.entities.push({ ref: 'child', type: 'CoordinateFrame', name: 'child', parentRef: ref, position: { x: 0, y: 0, z: 0 } })
+    assert.deepEqual(refs(removeLookPlace(child, ref)), ['box', 'cam'])
+    const plain = setLookArea(ask(doc, ref), ref, null)
+    assert.ok(refs(plain).includes(ref))
+    assert.equal('lookArea' in plain.specification.layout.entities.find(e => e.ref === ref), false)
+    assert.equal(checksAbout(plain, ref).length, 0)
+  })
+
+  it('a frame written inside its part can become one', () => {
+    const doc = setLookArea(base(), 'inner', { size: [5, 5] })
+    const entity = doc.specification.layout.entities.find(e => e.ref === 'inner')
+    assert.deepEqual([entity.parentRef, entity.position, entity.lookArea], ['box', { x: 1, y: 2, z: 3 }, { size: [5, 5] }])
+  })
 })

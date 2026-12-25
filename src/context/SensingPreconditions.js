@@ -12,6 +12,11 @@
  *                 size on the image ≥ `minPixels` across its short side) and/or
  *                 its depth can be measured (every corner's depth along the line
  *                 of sight is inside the camera's `depthRange`).
+ *                 When the target is a place to look at (ADR-208) the same is asked of
+ *                 its rectangle instead of a whole part, and that it is turned to the
+ *                 camera. With a `margin` the view must also hold it when the part is set
+ *                 down that far off: a place grows by the margin in its own plane, a
+ *                 whole part slides on the floor.
  *   hand_fits   — a jaw: some side of the part fits the stroke
  *                 (minOpening ≤ width and width + fingerClearance ≤ maxOpening),
  *                 and, if the check asks a `gripDepth`, the fingers are at least
@@ -47,6 +52,7 @@ import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { undecidedVariableIn } from './LayoutReferences.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
+import { isLookPlace, lookAreaIssues, layoutWorldPose, lookRectangle } from '../domain/lookPlace.js'
 
 /** The two kinds this module judges. */
 export const SENSING_PREDICATE_KINDS = Object.freeze(['camera_sees', 'hand_fits'])
@@ -105,7 +111,7 @@ export function readTarget(byRef, ref, kind) {
 /**
  * Resolve a camera_sees / hand_fits predicate against the layout.
  *
- * @param {object} predicate  `{kind:'camera_sees', camera, target, minPixels?}` or
+ * @param {object} predicate  `{kind:'camera_sees', camera, target, margin?, minPixels?}` or
  *                            `{kind:'hand_fits', hand, target, gripDepth?}`
  * @param {object|null|undefined} layout  `specification.layout`
  * @returns {{blockedBy: string[]}|{operands: object}}
@@ -127,13 +133,14 @@ function resolveCameraSees(p, byRef) {
   const cameraRef = p['camera']
   if (typeof cameraRef !== 'string' || cameraRef === '') throw new MalformedSensingPredicate('camera_sees: camera must name a camera of specification.layout')
   if (p.minPixels != null && !isPos(p.minPixels)) throw new MalformedSensingPredicate(`camera_sees: minPixels must be a number > 0 — got ${JSON.stringify(p.minPixels)}`)
+  if (p.margin != null && !isPos(p.margin)) throw new MalformedSensingPredicate(`camera_sees: margin must be a number > 0 (mm) — got ${JSON.stringify(p.margin)}`)
   const cam = byRef.get(cameraRef)
   if (!cam) throw new MalformedSensingPredicate(`camera_sees: camera "${cameraRef}" is not an entity of specification.layout`)
   const decl = cameraDeclarationOf(cam)
   if (!decl) throw new MalformedSensingPredicate(`camera_sees: "${cameraRef}" is not a camera (no camera declaration)`)
 
   const blockedBy = []
-  const t = readTarget(byRef, p.target, 'camera_sees')
+  const t = isLookPlace(byRef.get(p.target)) ? readLookPlace(byRef, p.target, p.margin ?? 0) : readTarget(byRef, p.target, 'camera_sees')
   if (t.blocked) blockedBy.push(t.blocked)
   if (decl.state !== CAMERA_STATE.DECLARED) blockedBy.push(`camera "${cameraRef}": ${decl.errors.join('; ')}`)
   else if (decl.fov === null) blockedBy.push(`camera "${cameraRef}" declares no field of view`)
@@ -166,12 +173,31 @@ function resolveCameraSees(p, byRef) {
         depthRange: sensing.depthRange,
       },
       target: t.target,
+      margin: p.margin ?? null,
       minPixels: pixelsAsked ? p.minPixels : null,
     },
   }
 }
 
+/** A place to look at (ADR-208): its rectangle in the world, and that rectangle with the margin around it. */
+function readLookPlace(byRef, ref, margin) {
+  const place = byRef.get(ref)
+  const issues = lookAreaIssues(place.lookArea)
+  if (issues.length) return { blocked: `"${ref}": ${issues.join('; ')}` }
+  const { size } = place.lookArea
+  if (!size) return { blocked: `“${place.name}” has no size — say how big a rectangle has to be seen (mm)` }
+  const at = layoutWorldPose(byRef, place)
+  if (at.stops) {
+    return { blocked: waitsForValue(`"${at.stops.ref}"`, at.stops.position)
+      ?? `“${place.name}” hangs from "${at.stops.ref}", which has no place in the world written in the layout` }
+  }
+  const { corners, normal } = lookRectangle(size, at.pose)
+  return { target: { ref, corners, normal, reach: lookRectangle(size, at.pose, margin).corners } }
+}
+
 function resolveHandFits(p, byRef) {
+  // Asked of a hand it would be dropped without a word (原則 #11).
+  if (p.margin != null) throw new MalformedSensingPredicate('hand_fits: margin is asked of a camera (camera_sees)')
   if (typeof p.hand !== 'string' || p.hand === '') throw new MalformedSensingPredicate('hand_fits: hand must name the tcp that carries the hand')
   if (p.gripDepth != null && !isPos(p.gripDepth)) throw new MalformedSensingPredicate(`hand_fits: gripDepth must be a number > 0 (mm) — got ${JSON.stringify(p.gripDepth)}`)
   const tcp = byRef.get(p.hand)
@@ -198,27 +224,49 @@ function resolveHandFits(p, byRef) {
 const round1 = (v) => Math.round(v * 10) / 10
 
 /**
- * @param {{camera: object, target: object, minPixels: number|null}} o  resolved operands
+ * Everywhere each corner may be when the part is set down up to `margin` off: a place has
+ * its grown rectangle, a whole part slides on the floor.
+ */
+function mayBeAt(target, margin) {
+  if (target.reach) return target.reach.map(c => [c])
+  const by = margin === null ? [0] : [-margin, margin]
+  return target.corners.map(c => by.flatMap(dx => by.map(dy => ({ x: c.x + dx, y: c.y + dy, z: c.z }))))
+}
+
+/**
+ * @param {{camera: object, target: object, margin?: number|null, minPixels: number|null}} o  resolved
+ *   operands; a target with a `normal` is a place to look at (`readLookPlace`)
  * @returns {{pass: boolean, violations: object[], detail: object}}
  */
-export function judgeCameraSees({ camera, target, minPixels }) {
+export function judgeCameraSees({ camera, target, margin = null, minPixels }) {
   const inv = conj(camera.rotation)
   // Each corner in the camera's optical frame: +Z line of sight, +X image-right, +Y image-down.
-  const pts = target.corners.map(c => rotateVec3({ x: c.x - camera.position.x, y: c.y - camera.position.y, z: c.z - camera.position.z }, inv))
+  const toCamera = c => rotateVec3({ x: c.x - camera.position.x, y: c.y - camera.position.y, z: c.z - camera.position.z }, inv)
+  const pts = target.corners.map(toCamera)
   const th = Math.tan(camera.fov.horizontal)
   const tv = Math.tan(camera.fov.vertical)
   const violations = []
 
-  const outside = pts.filter(q => !(q.z > 0 && Math.abs(q.x / q.z) <= th && Math.abs(q.y / q.z) <= tv)).length
+  const isIn = q => q.z > 0 && Math.abs(q.x / q.z) <= th && Math.abs(q.y / q.z) <= tv
+  const outside = mayBeAt(target, margin).filter(spots => !spots.map(toCamera).every(isIn)).length
   const inView = outside === 0
   if (!inView) violations.push({ kind: 'out_of_view', camera: camera.ref, target: target.ref, cornersOutside: outside })
 
-  const detail = { inView, cornersOutside: outside }
+  const detail = { inView, cornersOutside: outside, corners: pts.length, margin }
+  if (target.normal) {
+    // One plane, so every corner gives the same answer.
+    const [c] = target.corners
+    detail.facesCamera = AXES.reduce((s, a) => s + target.normal[a] * (camera.position[a] - c[a]), 0) > 0
+    if (!detail.facesCamera) violations.push({ kind: 'faces_away', camera: camera.ref, target: target.ref })
+  }
   if (minPixels != null) {
     if (pts.every(q => q.z > 0)) {
       const us = pts.map(q => (q.x / q.z) / th * (camera.resolution.width / 2))
       const vs = pts.map(q => (q.y / q.z) / tv * (camera.resolution.height / 2))
-      const across = Math.min(Math.max(...us) - Math.min(...us), Math.max(...vs) - Math.min(...vs))
+      // A rectangle: its shorter side as imaged, however it is turned on the image.
+      const across = target.normal
+        ? Math.min(...pts.map((_, i) => Math.hypot(us[i] - us[(i + 1) % 4], vs[i] - vs[(i + 1) % 4])))
+        : Math.min(Math.max(...us) - Math.min(...us), Math.max(...vs) - Math.min(...vs))
       detail.pixels = round1(across)
       if (across < minPixels) violations.push({ kind: 'too_few_pixels', camera: camera.ref, target: target.ref, pixels: round1(across), required: minPixels })
     } else {

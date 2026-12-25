@@ -26,6 +26,9 @@
  * @module robotics/Kinematics
  */
 
+import { quatMul } from '../domain/rotateVec3.js'
+export { quatMul }
+
 /** Thrown when a kinematic job is structurally invalid or unbounded. */
 export class MalformedChain extends Error {
   constructor(message) {
@@ -81,16 +84,6 @@ export function quatFromRpy(r, p, y) {
     x: sr * cp * cy - cr * sp * sy,
     y: cr * sp * cy + sr * cp * sy,
     z: cr * cp * sy - sr * sp * cy,
-  }
-}
-
-/** Hamilton product a⊗b (apply b in a's frame). */
-export function quatMul(a, b) {
-  return {
-    w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z,
-    x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-    y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-    z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
   }
 }
 

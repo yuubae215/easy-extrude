@@ -1132,17 +1132,28 @@ export class GraspController {
    * What can be asked of this part — every camera ("can it see it"), every
    * robot ("can it reach it", "without touching anything") and its hand ("can it grip it") in the scene, by scene id with the document
    * ref when it has one (ADR-197 S1b). The panel joins them with the document's
-   * checks. An empty list is "no camera and no robot", which the panel says.
+   * checks. A camera that waits for a value is only on the document (`id: null`); it can be
+   * asked before the value is decided (ADR-208). An empty list is "no camera and no robot", which the panel says.
    *
-   * @param {string} partId  scene id of a Solid
+   * @param {string} partId  scene id of a Solid, or of a place to look at — which only a
+   *   camera is asked about (ADR-208)
    */
   sensingDevicesFor(partId) {
+    const ctxService = this._ctrl._ctxService
     const refOf = id => this._ctrl._ctxCtrl?.refForSceneId?.(id) ?? null
+    const cameras = [
+      ...this._cameras().map(c => ({ kind: 'camera_sees', id: c.id, ref: refOf(c.id), label: c.label })),
+      ...(ctxService?.camerasNotDrawn?.() ?? []).map(c => ({ kind: 'camera_sees', id: null, ...c })),
+    ]
+    const about = { partId, partRef: refOf(partId) }
+    const places = ctxService?.lookPlaces?.() ?? []
+    if (places.some(p => p.id === partId)) return { ...about, isPlace: true, places: [], devices: cameras }
     return {
-      partId,
-      partRef: refOf(partId),
+      ...about,
+      isPlace: false,
+      places: places.filter(p => p.id !== null && p.partRef !== null && p.partRef === about.partRef).map(({ id, ref, name }) => ({ id, ref, name })),
       devices: [
-        ...this._cameras().map(c => ({ kind: 'camera_sees', id: c.id, ref: refOf(c.id), label: c.label })),
+        ...cameras,
         ...this._robots().flatMap(r => ['robot_reach', 'collision_free'].map(kind => ({ kind, id: r.baseFrame.id, ref: refOf(r.baseFrame.id), label: r.label }))),
         ...this._robots().filter(r => r.hasTcp).map(r => ({ kind: 'hand_fits', id: r.tcpFrame.id, ref: refOf(r.tcpFrame.id), label: r.label })),
       ],

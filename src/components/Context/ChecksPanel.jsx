@@ -4,7 +4,7 @@ import { barMotion } from '../../view/ChromeMath.js'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { COLOR } from '../../theme/tokens.js'
 import { SENSING_PREDICATE_KINDS } from '../../context/SensingPreconditions.js'
-import { armCheckLines } from '../../context/SensingCheckOffers.js'
+import { armCheckLines, cameraCheckLines } from '../../context/SensingCheckOffers.js'
 import { checkStatusKeys, checkTransitions, unsettledCount, checkMeter } from '../../view/CheckFeedbackMath.js'
 
 /**
@@ -78,7 +78,7 @@ export function ChecksPanel() {
 
 function CheckCard({ check, tick, flash }) {
   const callbacks = useUIStore(s => s.callbacks)
-  const armLines = armCheckLines(check)
+  const armLines = [...armCheckLines(check), ...cameraCheckLines(check)]
   const s = STATUS_STYLE[check.status] ?? STATUS_STYLE.blocked
   // No meter while blocked — the operands were never evaluated (#11).
   const meter = check.status === 'blocked' ? null : checkMeter(check.kind, check.predicate)

@@ -285,6 +285,9 @@ export const QUOTIENT_TABLE = Object.freeze([
       'ぶつからない', '干渉しない', '干渉'] },
   { key: 'camera_sees', en: 'can be seen', ja: '見える', cat: 'check',
     synonyms: ['camera sees', 'can be seen', 'visible', 'in view', '見える', '見えるか', '写る', '撮れる', '視野に入る'] },
+  // ADR-208 — the part of a workpiece a camera recognises it by; what `camera_sees` may be asked about.
+  { key: 'look_area', en: 'place to look at', ja: '見る場所', cat: 'what',
+    synonyms: ['place to look at', 'look area', 'inspection area', '見る場所', '見る所', '写ればよい所', '検査箇所'] },
   { key: 'hand_fits', en: 'can be gripped', ja: '掴める', cat: 'check',
     synonyms: ['hand fits', 'can be gripped', 'can be picked', 'graspable', '掴める', '掴めるか', 'つかめる',
       '挟める', '吸える', '吸着できる', '把持できる'] },
