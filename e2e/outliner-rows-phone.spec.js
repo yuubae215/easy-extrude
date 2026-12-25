@@ -60,7 +60,7 @@ test('holding a row opens its menu and selects it; ⋮ is on the selected row on
   await page.getByText('Single-arm pick & place cell', { exact: true }).tap()
   await expect.poll(() => page.evaluate(() => window.__easyExtrude?.robotState?.().length)).toBe(1)
   await page.getByRole('button', { name: 'Toggle outliner' }).tap()
-  const row = page.locator('[data-row-mark="cuboid"]').locator('..').filter({ hasText: 'Workbench' })
+  const row = page.locator('[data-row-mark="cuboid"]').locator('..').filter({ has: page.locator('[data-row-name]').getByText('Workbench', { exact: true }) })
   await expect(row).toBeInViewport({ ratio: 1 })
   await expect(page.locator('[data-row-menu]')).toHaveCount(0)
 

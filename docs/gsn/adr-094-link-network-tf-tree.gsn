@@ -20,7 +20,7 @@ artifacts
     uuid 7cb0bd91-e31b-4195-b0fd-f41b3f48d480
     summary "運用実態 (この木の前提): モバイルでは Outliner がドロワーで既定非表示 (OutlinerView.js:145 の translateX(-100%))、NodeEditor は当事者がほぼ使っていない。ゆえに LINK NETWORK が唯一の常設構造ビューであり、委譲先が画面に無い。この前提が崩れる (Outliner が常設になる等) と、下の分割却下の論拠も同時に失効する"
     artifacts
-    - "src/view/LinkNetworkView.js"
+    - "src/components/Outliner/SceneGraph.jsx"
 
     context BusinessTreeAttachPoint
     uuid 76a6d502-ec5b-40eb-8ec9-d7e50d546b79
@@ -136,7 +136,7 @@ artifacts
             uuid 52d17495-aba5-431e-95ad-e76e9ff854e9
             summary "src/view/LinkNetworkView.js: _toggleCollapse() は _collapsed (軸) だけを書き、display は _applyVisibility() が両方 (パネル + SVG) を書く。直交 2 軸のまま平坦化していない (平坦化すると『デモ中にユーザーが畳んだ』が表現不能 — 台帳の該当行)。DOM を持つ層なのでユニットテストは無く、証拠はコードと台帳の行そのもの — そう宣言している"
             artifacts
-            - "src/view/LinkNetworkView.js"
+            - "src/components/Outliner/SceneGraph.jsx"
             - "docs/STATE_LEDGER.md"
 
     strategy ByIdentitySingleOwner

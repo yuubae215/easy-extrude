@@ -1,0 +1,192 @@
+GOALS adr205_the_link_network_moves_into_the_left_panel
+
+goal PartnersAreReadInOneList
+uuid 04217dba-eaef-4868-a170-866d4c3c3645
+summary "ADR-205 は p_operate を上げる: 物が何に載り、何とつながっているかが、1 つのパネルで分かる"
+state Approved
+labels schema-adr, adr-205, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-205-the-link-network-moves-into-the-left-panel.md"
+
+    context TheSameTreeStoodTwice
+    uuid ab4c09ba-50b6-48c8-8dba-d2b80b0d4a9b
+    summary "現状: LINK NETWORK と左パネルの木はほぼ同じで、LINK NETWORK だけの事実は支え 3 件とつながりの相手 1 本。スマホでは 3D の左下を 220×188px 覆う (2026-12-24、main dfe0092)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 18bdcea4-584b-450d-ada0-2b0ffca2d9a0
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 8a275925-2b2a-496c-8531-f30140165f2c
+        summary "結論まで安く速く着く: 支えとリンクは既に導出されていて、行に文字を足し、在る図を移すだけ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 9f6940c8-b45c-412b-b10e-b421171c8637
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid a0f748d0-a31e-46dd-acde-a15bc65d5ee0
+                summary "1 段で、2 つの事実が畳んだままの左パネルに名前で出ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 981ed001-c760-4164-8ffa-747775257bce
+                    summary "工数: 見積 1 commit / 実績 2026-12-25 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 14a76830-3ba7-4435-b825-b0f487d50377
+                    summary "単体テストと画面操作テストが問う"
+                    artifacts
+                    - "src/view/RowRelations.test.js"
+                    - "e2e/row-relations.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid ec2860d2-d99b-4791-a354-efed3e18e62b
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid c801377e-f688-44cc-9367-dce42df08a73
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid fc41bb7a-492b-40a8-937f-a5dd3fe176ad
+                summary "行は名前の下に、載っている相手とつながりの相手を名前で言う"
+                labels decision-D1
+
+                    context D1Form
+                    uuid fe7ac92e-c986-4059-97a0-200561c03d63
+                    summary "一般形: 関係を両端の属性として読む (隣接リスト)"
+
+                    justification D1Rejected
+                    uuid ab87fd94-4626-4988-9926-d72d8dce1b32
+                    summary "却下: 鎖の印を押すと相手が出る — 押す前に分からない"
+
+                    solution D1Evidence
+                    uuid a42b0faa-fb8e-4a4a-b79d-75be75d06414
+                    summary "両端・食い違い・消えた端を問う"
+                    artifacts
+                    - "src/view/RowRelations.test.js"
+                    - "e2e/row-relations.spec.js"
+
+                goal D2Decision
+                uuid d0b5e042-4cda-4965-a1a1-1d0b63605b80
+                summary "入れ子が言うことは繰り返さず、載っているだけの物は入れ子にしない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 9c020945-ef29-4710-adc9-36a54e18392e
+                    summary "一般形: 1 つの印に 1 つの意味 — 入れ子は一緒に動くこと"
+
+                    justification D2Rejected
+                    uuid 84c7bc30-c8d0-4b7a-98c3-a9d923f8ac5b
+                    summary "却下: 支えも入れ子にする — 入れ子が 2 つの意味を持つ"
+
+                    solution D2Evidence
+                    uuid 8a164c08-1577-472c-9842-4e49f90674a6
+                    summary "固定・2 か所に固定・別のリンクの併存を問う"
+                    artifacts
+                    - "src/view/RowRelations.test.js"
+                    - "e2e/row-relations.spec.js"
+
+                goal D3Decision
+                uuid 8c4a3641-9245-4f77-ae7f-a74d8b383184
+                summary "1 行に出すのは 2 件まで、残りは数で言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 1caaea3d-84c6-496e-9e70-2c2478d844bf
+                    summary "一般形: 上限と残りの件数"
+
+                    justification D3Rejected
+                    uuid 2f2fc968-39bf-489d-9c02-f3bf5aaf573a
+                    summary "却下: 全部出す — 相手の多い物が一覧を押し出す"
+
+                    solution D3Evidence
+                    uuid 5f2f2862-f866-442a-a38d-94ae4e0b40dc
+                    summary "件数の境目を問う"
+                    artifacts
+                    - "src/view/RowRelations.test.js"
+
+                goal D4Decision
+                uuid 981b9c46-f185-4c3f-929c-68b924dad240
+                summary "3D の上のパネルを無くす"
+                labels decision-D4
+
+                    context D4Form
+                    uuid b680621b-1e8f-4d4d-bc2d-731fc90443e1
+                    summary "一般形: 重複の除去 — 同じ事実の置き場所を 1 つにする"
+
+                    justification D4Rejected
+                    uuid 8cca80e9-30f8-4f65-b248-076bf14994bd
+                    summary "却下: 畳んで残す — 似た表示が 2 つある状態が続く"
+
+                    solution D4Evidence
+                    uuid b93aba4e-cd9d-44ca-a2fa-2e85efd057e5
+                    summary "パネルが無く、相手が左パネルで読めることを問う"
+                    artifacts
+                    - "e2e/row-relations.spec.js"
+
+                goal D5Decision
+                uuid 5d0a3c1e-7b42-4f96-9a58-2c6be1f07d31
+                summary "左パネルの幾何側を、行の一覧と、枠の幅に折った上から下への木で切り替える"
+                labels decision-D5, not-homomorphic
+
+                    context D5Form
+                    uuid 0e94b7d2-61c8-4a3f-b5e7-98d1f24a6c05
+                    summary "一般形: 1 つのモデルに 2 つの見え方。選択は共有する。崩れ: 同時には見えない"
+
+                    justification D5Rejected
+                    uuid c27f1a86-3d5e-4b09-8e14-7a60d9b3f542
+                    summary "却下: 一覧の下に図を置く — スマホではどちらも狭くなる。元の図のまま横スクロール — 当事者が見づらいと答えた"
+
+                    solution D5Evidence
+                    uuid 91b6e4f8-0a2d-4c73-a9f1-d35c78e2b06a
+                    summary "10 種のシーン × 4 つの幅で、はみ出し・重なり・名前の切れが無いことは単体テスト、選択の往復・削除と Undo・0 件・スマホのタップは画面操作テストが問う"
+                    artifacts
+                    - "src/view/LinkNetworkLayout.test.js"
+                    - "e2e/scene-graph.spec.js"
+
+                goal D6Decision
+                uuid 3f8d2b60-c941-4e57-8b2a-e6071c5d9af4
+                summary "リンクの相手選びと案内の話のあいだは一覧に留め、終われば選んでいた見せ方に戻る"
+                labels decision-D6
+
+                    context D6Form
+                    uuid b86a05c3-2e7f-4d18-94cb-f1093ad7e628
+                    summary "一般形: 一時の制約は描く値だけを変え、選んだ値を変えない"
+
+                    justification D6Rejected
+                    uuid 6a1c9e74-f350-4682-bd09-48e2b7f5c1d3
+                    summary "却下: 図のまま相手を選ばせる — 図に無い物が選べない"
+
+                    solution D6Evidence
+                    uuid e40d7f92-85b1-4c6a-a3de-0b92c6184f7a
+                    summary "相手選びのあいだ一覧になり、終わると図に戻ることを問う"
+                    artifacts
+                    - "e2e/scene-graph.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid f843f090-9c21-4b57-8336-ef1178a3a5ca
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 8b40dadd-a7ea-46ef-a62a-9f956b631be9
+            summary "残しと崩れごとに論じる"
+
+                goal OneAtATime
+                uuid 107a5d2b-b892-4e8f-9c8b-df2aa3c01bf5
+                summary "図と一覧は同時に見えず、スマホでは図を見るのに 2 回押すことを受け入れる"
+                labels from-D5, accepted-break
+
+                    assumption ReopenWhenBothAreNeededAtOnce
+                    uuid d709c154-6ce2-4a73-9958-958e4941da59
+                    summary "崩れを開き直す条件: 実機か実利用で、図と一覧、または図と 3D を同時に見たいという指摘が 1 件出る"
+
+                    solution OneAtATimeIsRecorded
+                    uuid 2e8edebb-783f-4f94-b509-b87c540d2505
+                    summary "ADR-205 の「払うもの」が書く。当事者はこの点を示したうえで選んだ"
+                    artifacts
+                    - "docs/adr/ADR-205-the-link-network-moves-into-the-left-panel.md"

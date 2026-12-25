@@ -6,17 +6,19 @@ import { tourAnchor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { activeGlow, drawerMotion } from '../../view/ChromeMath.js'
 import { visibilityAffordance, menuAffordance, rowFacts, rowMark, rowMetrics, outlinerRows, foldRows, TOGGLE_PATH, LINK_MARK, ROBOT_MARK, VARIABLE_MARK, GRASP_MARK, BROKEN_MARK, MENU_MARK, HIDDEN_MARK } from '../../view/OutlinerRowMath.js'
+import { NO_RELATIONS, relationLines, withRelations } from '../../view/RowRelations.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { RowMark, WordBadge } from './RowGlyphs.jsx'
+import { SceneGraph } from './SceneGraph.jsx'
 import { LONG_PRESS } from '../../view/LongPress.js'
 import { BOTTOM_TIER, bottomEdgeOffset, LEFT_DOCK, LEFT_DRAWER_WIDTH } from '../../view/EdgeOccupancy.js'
 import { useLeftDockWidth, useIsNarrowViewport, useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
 import { documentAdopted } from '../../view/DocPresence.js'
 import { SELECTION_KIND } from '../../domain/selection.js'
 import {
-  NAVIGATOR_SIDE, DECLARED_NAVIGATOR_SIDES, navigatorSideDeclaration,
+  NAVIGATOR_SIDE, SCENE_FORM, SCENE_FORMS, DECLARED_NAVIGATOR_SIDES, navigatorSideDeclaration,
   semanticSideSummary, semanticSideDeclaration, SEMANTIC_SIDE_KIND,
   relationSectionSummary, RELATION_SECTION_KIND, navigatorAdd,
 } from '../../view/NavigatorSides.js'
@@ -243,7 +245,8 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
           does not fit beside it goes to the next line instead of squeezing it —
           where a row is one line (`oneLine`) that line is not shown, and the
           tooltip says what the badge would. */}
-      <div style={{ flex: 1, minWidth: 0, ...(size.oneLine ? { height: ROW_LINE, overflow: 'hidden' } : null), display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, rowGap: 1 }}>
+      <div style={{ flex: 1, minWidth: 0, padding: canHover ? 0 : '4px 0' }}>
+      <div style={{ ...(size.oneLine ? { height: ROW_LINE, overflow: 'hidden' } : null), display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, rowGap: 1 }}>
       {/* Name or inline rename input */}
       {editing ? (
         <input
@@ -286,6 +289,16 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
       {isCamera && <WordBadge color={COLOR.revealTone} dimStyle={dimStyle}>CAMERA</WordBadge>}
       {ifcEntry && <WordBadge color={ifcEntry.color} dimStyle={dimStyle}>{ifcEntry.label}</WordBadge>}
       {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
+      </div>
+      {/* What it rests on and what it is linked to, by name (ADR-205). Nesting says the rest. */}
+      {relationLines(row.relations).map(line => (
+        <div key={line} data-row-relation style={{
+          color: COLOR.textSecondary, fontSize: size.relationText, lineHeight: '15px', overflow: 'hidden', ...dimStyle,
+          ...(size.oneLine ? { whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }),
+        }}>
+          {line}
+        </div>
+      ))}
       </div>
 
       {/* Something hidden is inside this closed row (#11). Not the row's own eye. */}
@@ -571,6 +584,28 @@ function WidthHandle({ width, onWidth }) {
   )
 }
 
+/** Rows or a graph of the same scene (ADR-205). */
+function FormSwitch({ form, disabled, onForm }) {
+  const size = rowMetrics(hasFinePointer())
+  return (
+    <div role="group" aria-label="Show the scene as" style={{ display: 'flex', gap: 4, padding: '4px 6px', borderBottom: `1px solid ${COLOR.border}`, flexShrink: 0 }}>
+      {Object.entries(SCENE_FORMS).map(([id, { label, title }]) => {
+        const on = form === id
+        return (
+          <button key={id} type="button" title={title} aria-pressed={on} disabled={disabled} onClick={() => onForm(id)}
+            style={{
+              flex: 1, minHeight: Math.max(22, size.minHeight), padding: 0, borderRadius: 3, fontSize: 11, fontFamily: 'inherit',
+              background: on ? COLOR.surfaceRaised : 'transparent', color: on ? COLOR.textPrimary : COLOR.textSecondary,
+              border: `1px solid ${on ? COLOR.infoTone : COLOR.border}`, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1,
+            }}>
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function Outliner() {
   const items      = useUIStore(s => s.outlinerItems)
   const activeId   = useUIStore(s => s.outlinerActiveId)
@@ -621,7 +656,15 @@ export function Outliner() {
   const menuRowKey = useUIStore(s => s.contextMenu?.rowKey ?? null)
   const dockWidth = useLeftDockWidth()
   const actions = useUIStore(s => s.actions)
-  const rows = foldRows(outlinerRows(items, robots), useUIStore(s => s.outlinerOpenRows), picking)
+  // The guided story reveals the links at its own step, so the rows do not name them before it.
+  const relations = useUIStore(s => (s.demo.active ? NO_RELATIONS : s.outlinerRelations))
+  const rows = foldRows(withRelations(outlinerRows(items, robots), relations), useUIStore(s => s.outlinerOpenRows), picking)
+
+  // Every thing is a candidate while a link target is picked, and the guided story has not told
+  // the links yet: both need the rows, whichever form was chosen.
+  const formHeld = picking || demoActive
+  const chosenForm = useUIStore(s => s.outlinerForm)
+  const form = formHeld ? SCENE_FORM.LIST : chosenForm
 
   const translate = (!isMobile || drawerOpen) ? 'translateX(0)' : 'translateX(-100%)'
 
@@ -687,10 +730,15 @@ export function Outliner() {
         })}
       </div>
 
+      {side === NAVIGATOR_SIDE.GEOMETRY && <FormSwitch form={form} disabled={formHeld} onForm={actions.outlinerSetForm} />}
+
       {/* Body — the residents of the current side */}
-      <div style={{ flex: 1, overflowY: 'auto' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         {side === NAVIGATOR_SIDE.GEOMETRY
-          ? rows.map(row => (
+          ? form === SCENE_FORM.GRAPH
+          ? <SceneGraph items={items} relations={relations} width={isMobile ? LEFT_DRAWER_WIDTH : dockWidth} onSelect={id => callbacks.outlinerOnSelect?.(id)}
+              selectedIds={selection.kind === SELECTION_KIND.ENTITIES ? selection.members : []} />
+          : rows.map(row => (
             <OutlinerRow
               key={row.key}
               row={row}

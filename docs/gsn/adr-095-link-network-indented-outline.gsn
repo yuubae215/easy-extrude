@@ -14,7 +14,7 @@ artifacts
     summary "ADR-095 (Proposed): computeLayout() の幾何割当を『深さ→y / 兄弟→x』から『ノード順→y / 深さ→x』へ入れ替える。ノード集合 (ADR-094 の融合ノード)・辺の 2 クラス (全域木 / 余木辺)・決定性・データ契約 {name,type,parentId}・update() シグネチャはすべて無改変で継承する。変わるのは返り値の x/y/svgH と LinkNetworkView の描画だけ"
     artifacts
     - "src/view/LinkNetworkLayout.js"
-    - "src/view/LinkNetworkView.js"
+    - "src/components/Outliner/SceneGraph.jsx"
 
     context MobileIsTheOnlyStandingStructureView
     uuid 47fb1f1b-4cbd-4e03-9e63-7e467c055410
@@ -126,4 +126,4 @@ artifacts
             summary "docs/STATE_LEDGER.md に『LINK NETWORK パネル (スクロール位置)』の行を追加した。決定は『導入する。ただし権威は DOM 要素 1 つ (_scrollEl.scrollTop) で、JS 側に鏡像を持たない』— 再描画は SVG の子要素を作り直すがスクロールコンテナは触らないので、hover 再描画でスクロールが飛ばない。鏡像を持てば第二の源になり、それは §1.1 違反であってスクロール機能の要件ではない。同じコミットで denseMode の消滅と、レーン割当・インデント飽和の 2 行も台帳へ反映した。証拠は台帳の行そのもの (DOM を持つ層なのでユニットテストでは閉じない) であり、そう宣言している"
             artifacts
             - "docs/STATE_LEDGER.md"
-            - "src/view/LinkNetworkView.js"
+            - "src/components/Outliner/SceneGraph.jsx"

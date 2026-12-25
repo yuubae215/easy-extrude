@@ -1,11 +1,12 @@
 import { outlinerRows, revealRow } from '../view/OutlinerRowMath.js'
+import { NO_RELATIONS } from '../view/RowRelations.js'
 import { IFC_RECENT_KEY, parseIfcRecent, rememberIfcClass, serializeIfcRecent } from '../domain/IFCClassRegistry.js'
 import { create } from 'zustand'
 import { LEFT_DOCK, LEFT_DOCK_KEY, clampDockWidth, parseDockWidth } from '../view/EdgeOccupancy.js'
 import { FLOOR_TAB, floorTabOrThrow } from '../view/FloorTabs.js'
 import { FLOOR_SIZE, floorSizeOrThrow } from '../view/FloorSheet.js'
 import { docIntakeTabOrThrow } from '../view/DocIntake.js'
-import { NAVIGATOR_SIDE, navigatorSideOrThrow } from '../view/NavigatorSides.js'
+import { NAVIGATOR_SIDE, SCENE_FORM, navigatorSideOrThrow, sceneFormOrThrow } from '../view/NavigatorSides.js'
 import { claimStage, releaseStage } from '../view/ScreenClaim.js'
 
 let _toastId = 0
@@ -191,6 +192,9 @@ export const useUIStore = create((set, get) => ({
   // closed (`foldRows`). Written by the triangle, and by a selection / reparent that
   // would otherwise land on a row out of sight. Session only, never saved.
   outlinerOpenRows: {},
+  // The links and supports as ids, which the rows put into words (`RowRelations`) and the graph draws (ADR-205).
+  // A display copy of the scene's links and the declared supports; sole writer AppController.
+  outlinerRelations: NO_RELATIONS,
   // A link target is being picked: every row is a candidate, so none is folded.
   outlinerPicking: false,
   // ADR-111 — which SIDE of the navigator is showing. The geometry side lists
@@ -200,6 +204,8 @@ export const useUIStore = create((set, get) => ({
   // without a side does not exist — so this is a switch, never an absence.
   // Sole writer `outlinerSetSide` (原則 #4), value域 guarded at the write.
   outlinerSide: NAVIGATOR_SIDE.GEOMETRY,
+  // The geometry side as rows or as a graph (ADR-205). Session only. Sole writer `outlinerSetForm`.
+  outlinerForm: SCENE_FORM.LIST,
 
   // ── Onboarding (mobile first-visit gesture hint) ───────────────────────────
   onboardingVisible: false,
@@ -221,10 +227,6 @@ export const useUIStore = create((set, get) => ({
   // the scene without a second reader of the scene (Issue #482 / #479 / #498).
   // null until the controller has written one.
   tourFacts: null,
-  // The LINK NETWORK panel's height on screen (px; 0 while it is not shown) — the
-  // bottom-left corner stacks the tour card on it (EdgeOccupancy.leftCornerBottom,
-  // Issue #479). A display copy: sole writer AppController, told by the panel.
-  linkNetworkHeight: 0,
 
   // ── The STAGE claim — who owns the whole screen (ADR-113) ─────────────────
   // ONE slot, so "two full-screen starting points at once" is unrepresentable:
@@ -628,6 +630,7 @@ export const useUIStore = create((set, get) => ({
       try { localStorage.setItem(LEFT_DOCK_KEY, String(outlinerWidth)) } catch { /* session only */ }
       set({ outlinerWidth })
     },
+    outlinerSetRelations: (outlinerRelations) => set({ outlinerRelations }),
     outlinerSetPicking: (picking)   => set({ outlinerPicking: picking }),
     outlinerClearActive:  ()           => set({ outlinerActiveId: null }),
     outlinerUpdateItem:   (id, patch)  => set(state => {
@@ -646,6 +649,7 @@ export const useUIStore = create((set, get) => ({
     // The domain lives in ONE place (view/NavigatorSides.js) and is enforced at
     // the write, exactly like `contextSetTab` / `setDocIntake` — a JSDoc union is
     // prose, and prose cannot be counted (ADR-106 D5 の先例)。
+    outlinerSetForm: (form) => set({ outlinerForm: sceneFormOrThrow(form) }),
     outlinerSetSide: (side) => set({ outlinerSide: navigatorSideOrThrow(side) }),
 
     // ── Onboarding ───────────────────────────────────────────────────────────
@@ -655,7 +659,6 @@ export const useUIStore = create((set, get) => ({
     // AppController; transitions computed by the pure TourMath functions).
     setTour: (tour) => set({ tour }),
     setTourFacts: (tourFacts) => set({ tourFacts }),
-    setLinkNetworkHeight: (linkNetworkHeight) => set({ linkNetworkHeight }),
 
     // ADR-113 — the stage claim. ONE entry point for taking the screen and one
     // for giving it back (原則 #1). `releaseStage` names WHICH claim is letting

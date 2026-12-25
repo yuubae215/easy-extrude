@@ -5,7 +5,7 @@ import { tourStepDescriptor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { hasFinePointer } from '../../view/Viewport.js'
-import { leftCornerBottom, leftEdgeOffset } from '../../view/EdgeOccupancy.js'
+import { BOTTOM_TIER, bottomEdgeOffset, leftEdgeOffset } from '../../view/EdgeOccupancy.js'
 import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Chrome/ChromePrimitives.jsx'
 
 /**
@@ -33,7 +33,6 @@ import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Ch
 export function TourCard() {
   const tour          = useUIStore(s => s.tour)
   const tourFacts     = useUIStore(s => s.tourFacts)
-  const linkNetworkH  = useUIStore(s => s.linkNetworkHeight)
   const contextActive = useUIStore(s => s.context.active)
   const demoActive    = useUIStore(s => s.demo.active)
   // Both "is a full-screen starting point up?" questions read the ONE stage
@@ -64,10 +63,8 @@ export function TourCard() {
       style={{
         position: 'fixed',
         left,
-        // Shares the bottom-left corner with the LINK NETWORK panel and sits on
-        // top of it when it is shown (Issue #479 — they used to overlap). On a phone
-        // that is above the operation toolbar, so Confirm stays free (Issue #497).
-        bottom: leftCornerBottom({ occupant: 'tour-card', toolbar, heights: { 'link-network': linkNetworkH } }),
+        // On a phone this is above the operation toolbar, so Confirm stays free (Issue #497).
+        bottom: bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOATING }),
         ...(narrow ? { right: left } : { width: 248 }),
         zIndex: Z.edgePanel,   // under the header, whose menus can reach down here
         background: COLOR.surface,

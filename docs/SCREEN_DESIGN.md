@@ -58,17 +58,6 @@ disabled tap is unrepresentable (PHILOSOPHY #11/#25). The per-screen toolbar
 tables below list *which* slots are disabled; the reason wording lives in the
 gate module.
 
-**[G] Link Network Overlay** (auto-visible, all Object/Edit screens):
-bottom-left panel shown automatically while the scene contains at least one
-SpatialLink; hidden when none exist and force-hidden during the Context demo
-(S-17). Content (ADR-048): a deterministic layered hierarchy — layer 0 = root
-entities (Solid / annotations, color-coded by type), lower layers = CFs under
-their parent; faint solid lines = parent-child structure; colored dashed
-marching-ants lines (+ arrowhead when directed) = SpatialLinks per
-semanticType; same-layer links bow into a bezier. Clicking a node selects the
-entity in the viewport; crowded rows show labels only for the selection.
-Dimensions / position → `LAYOUT_DESIGN.md`.
-
 ---
 
 ## Per-Screen Information Definitions
@@ -123,6 +112,16 @@ Dimensions / position → `LAYOUT_DESIGN.md`.
   (`outlinerRows`) and carries the base frame's id, because the scene has no robot entity (ADR-090): selecting,
   hiding or deleting it does that to the robot. Its name is the arm's model, `Robot` while undeclared.
 - Marks are drawn, never emoji or typed characters.
+- **`List` / `Graph`** (ADR-205) — two buttons under the side tabs, on the geometry side only. `Graph` draws what hangs from
+  what from top to bottom (solid = part of, dashed = fixed to / resting on), links as coloured bows over it. It is folded to the
+  panel's width: siblings side by side while they fit, leaves down a rail when they do not, then branches wrap to the next
+  row — so it scrolls down, not sideways. A press selects;
+  what is selected keeps its partners bright and is scrolled into view. The key below the graph stays put, and counts the
+  things that are not in it. While a link target is picked and during the guided story the rows are shown.
+- **A row names its thing's partners under its name** (ADR-205, `RowRelations`): `resting on Workbench`, and at a link's
+  two ends `connects → Workbench` / `connects ← Power inlet (100V)`. An `Origin`'s links are on its object's row. What the
+  nesting says is not repeated; two lines at most, then `+N more` (all are in the tooltip and the menu's head). Not during
+  the guided story, which reveals the links at its own step.
 - **One chain means "linked"** (`LINK_MARK`), whichever way the links run; the direction is in Properties →
   Relations → Spatial Links (`Links to` / `Linked from`), for frames too. "Not linked" has no mark.
 - **On touch a row is 44px high and the eye and the triangle are 44px squares** at its two ends; the drawer is 260px wide so the
@@ -824,7 +823,7 @@ walk the resolution-order DAG top-down, approving each Decision (n-ary 合同確
 upstream single conflicts), and the Matrix cells flip ◐→✓ live. Single-step Story Bar; no 3D
 widgets/ghost. **Mobile**: because this overlay has no 3D dependency, the Inspector renders
 full-width below 768px (the only Inspector context that does); reachable via the ⋯ MoreMenu **交渉**.
-Exit via Story Bar ✕ (clears projections + approvals, restores Link Network panel).
+Exit via Story Bar ✕ (clears projections + approvals).
 
 #### [L] Region ghost overlay (ADR-049 §5.3, Header **ゴースト** button)
 A single-step overlay (`enterRegionGhost()`, loads `cell_region_context`, **scene replaced** like
@@ -838,7 +837,7 @@ controller mirrors into the 3D ghosts — the other personas' footprints dim, le
 actor's region. Read-only (no handles, no drag); the text DSL stays the contract (invariant 9).
 **Mobile**: the matrix renders full-width below 768px (same `conflictMatrix`-present rule as
 negotiation); reachable via the ⋯ MoreMenu **ゴースト**. Exit via Story Bar ✕ (disposes ghosts,
-clears projections, restores hidden scene + Link Network panel).
+clears projections, restores the hidden scene).
 
 #### [M] Context-first Negotiation overlay (ADR-050 Phase 2, production)
 The production counterpart of [K], rendered by `ContextLayer` from the persistent **`context`**
@@ -848,7 +847,7 @@ reusing the same prop-driven components. The container's shape follows its conte
 an `actor × variable` **table**, and a 280px vertical strip is the worst possible frame for one —
 the unreadable tab labels were the symptom, not the defect. It does **not** cover the 3-D view
 (`d_ref` is a spatial quantity; a negotiation whose subject is hidden is what this move fixes),
-and it does not delete the N panel, the LINK NETWORK overlay, the gizmo or the projection toggle
+and it does not delete the N panel, the gizmo or the projection toggle
 — they step up, because the bottom edge has one occupancy owner (`view/EdgeOccupancy.js`). Opened via Header **Context ▾ → Negotiate** (`enterNegotiation()`): it
 operates on the **already-loaded** document and never replaces the scene — if no doc is loaded it
 shows a guiding warn toast instead of bootstrapping an example (2026-06-18; the cell examples are
@@ -1123,9 +1122,7 @@ Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の�
 
 ### S-18: Onboarding tour quest card (ADR-065 Phase 6)
 
-A small fixed card in the bottom-left corner (offset past the Outliner and the InfoBar,
-and stacked **above the LINK NETWORK panel** when that is shown — `LEFT_CORNER_STACK`,
-Issue #479; PHILOSOPHY #26) that renders the **open quest** of the onboarding tour: label
+A small fixed card in the bottom-left corner (offset past the Outliner and the InfoBar; PHILOSOPHY #26) that renders the **open quest** of the onboarding tour: label
 `GETTING STARTED · n/5`, quest title + one-line instruction (with `kbd` chips for keys),
 progress dots, and a ✕ **Skip tour** button. The trail is the core-modeling loop:
 **add → select → move (G) → Edit Mode (Tab) → face extrude**. Step eligibility derives

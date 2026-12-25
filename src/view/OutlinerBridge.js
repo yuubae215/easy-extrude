@@ -121,6 +121,11 @@ export class OutlinerBridge {
       useUIStore.getState().actions.outlinerUpdateItem(id, { linked: { asSource, asTarget, poseFrom } })
   }
 
+  /** @param {import('./RowRelations.js').Relations} relations  what the rows say about their partners (ADR-205) */
+  setRelations(relations) {
+    if (this._reactEnabled) useUIStore.getState().actions.outlinerSetRelations(relations)
+  }
+
   reparentObject(id, newParentId) {
     if (this._native) this._native.reparentObject(id, newParentId)
     if (this._reactEnabled)

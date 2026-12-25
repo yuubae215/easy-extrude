@@ -152,9 +152,9 @@ test('no name is shortened for a badge, and hovering moves nothing', async ({ pa
   await dragPanelEdge(page, 60)
   await expect.poll(cut).toEqual([])
 
-  const row = page.locator('[draggable]').filter({ hasText: 'Power inlet (100V)' })
+  const row = page.locator('[draggable]').filter({ has: page.locator('[data-row-name]').getByText('Power inlet (100V)', { exact: true }) })
   // The meaning of the badges is readable from anywhere on the row.
-  await expect(row).toHaveAttribute('title', /^Power inlet \(100V\)\n[^]*Links to another object/)
+  await expect(row).toHaveAttribute('title', /^Power inlet \(100V\)\n[^]*connects → Workbench/)
   const box = () => row.evaluate(el => [el, el.querySelector('[data-row-name]')].map(e => { const b = e.getBoundingClientRect(); return [b.width, b.height] }))
   const rest = await box()
   await expect(row.locator('[data-row-controls]')).toHaveCSS('pointer-events', 'none')

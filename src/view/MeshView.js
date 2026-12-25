@@ -130,7 +130,7 @@ export class MeshView {
 
     // ── Floating name/class label (ADR-070 決定1) ─────────────────────────
     // Staged disclosure: shown while selected or hovered (never always-on —
-    // density control, same focus+context idea as the Link Network).
+    // density control).
     /** @type {EntityLabel|null} */
     this._label = (camera && renderer && container)
       ? new EntityLabel(renderer, container, { accent: COLOR.accent })

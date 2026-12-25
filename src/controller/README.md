@@ -45,8 +45,8 @@ this._selMgr.selectOnly(newId)
 `SelectionManager` is the **single entry point** for selection. Five verbs
 (`selectOnly` / `selectMany` / `clearSelection` / `activateWithinSelection` /
 `forget`) all funnel into one transition that writes the selection set, the
-visible highlight, the contextual visibility claim, the link highlight and the
-LINK NETWORK panel **together** — a window cannot write a subset. `_objSelected`
+visible highlight, the contextual visibility claim and the link highlight
+**together** — a window cannot write a subset. `_objSelected`
 and `_selectedIds` on the controller are read-only getters over that one set;
 assigning to them throws, and the census test counts the write sites.
 

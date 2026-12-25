@@ -142,4 +142,4 @@ artifacts
             artifacts
             - "src/view/EdgeOccupancy.js"
             - "docs/LAYOUT_DESIGN.md"
-            - "src/view/LinkNetworkView.js"
+            - "src/components/Outliner/SceneGraph.jsx"

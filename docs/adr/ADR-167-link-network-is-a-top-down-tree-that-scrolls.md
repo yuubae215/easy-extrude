@@ -1,6 +1,6 @@
 # 167. LINK NETWORK を上から下への木に戻す — 幅は払わずにスクロールで払う
 
-- Status: Accepted (2026-10-21 — 当事者が俯瞰で 3 択から「横スクロール」を選択。実装済み — `src/view/LinkNetworkLayout.js` + `LinkNetworkView.js`。証拠は §検証)
+- Status: Accepted (2026-12-25 — 図は左パネルの `Graph` に移り、描画は `SceneGraph.jsx`。上から下への木は有効、横スクロールと固定幅の列と弓のレーンは ADR-205 D5 が置き換えた。2026-10-21 — 当事者が俯瞰で 3 択から「横スクロール」を選択。実装済み — `src/view/LinkNetworkLayout.js` + `LinkNetworkView.js`。証拠は §検証)
 - Date: 2026-10-21
 - Deciders: yuubae215, Claude
 - 段: なし (IA 再設計の順序表には載せない — パネルの住所・寸法・左端の占有は変えない)

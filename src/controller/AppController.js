@@ -25,6 +25,7 @@ import { CONTEXTUAL }        from '../view/VisibilityAxes.js'
 import { reparentBlockedReason } from './frameParentOptions.js'
 import { LONG_PRESS }        from '../view/LongPress.js'
 import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
+import { NO_RELATIONS } from '../view/RowRelations.js'
 import { inheritsPose } from '../domain/fixedJointFollowers.js'
 import { isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp } from '../domain/robotFrames.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason, toolMountOf } from '../domain/robotTool.js'
@@ -34,8 +35,6 @@ import { CLICK_TARGET_KIND } from '../domain/clickTarget.js'
 import { Face }            from '../graph/Face.js'
 import { ICONS }           from '../view/UIView.js'
 import { NodeEditorView }  from '../view/NodeEditorView.js'
-import { LinkNetworkView } from '../view/LinkNetworkView.js'
-import { floorStance, floorShowsContents } from '../view/FloorSheet.js'
 import { viewElevation }   from '../view/MapVisualMath.js'
 import { CommandStack }              from '../service/CommandStack.js'
 import { createExtrudeSketchCommand } from '../command/ExtrudeSketchCommand.js'
@@ -150,6 +149,7 @@ import { inputWords } from '../view/InputWords.js'
 import { COLOR } from '../theme/tokens.js'
 import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
 import { leftDockWidth, freeViewRect } from '../view/EdgeOccupancy.js'
+import { floorStance, floorShowsContents } from '../view/FloorSheet.js'
 import { toolbarPresence } from '../view/ToolbarPresence.js'
 import { isContainer, CONTAINER_EDIT_DEFERRED_REASON } from '../domain/hollowBody.js'
 import { toastReason } from '../view/ToastReason.js'
@@ -330,6 +330,7 @@ export class AppController {
       // but one brought
       // back by undo still has its own: a deletion leaves the links in place (#495).
       this._refreshLinkBadge(obj.id)
+      this._publishRowRelations()
       if (obj instanceof CoordinateFrame) {
         // Robot rows wear their DECLARED role, not their name (ADR-090), and a
         // new base/tcp changes the roster the grasp panel selects from.
@@ -384,7 +385,7 @@ export class AppController {
         this._exitingAnnotations.add(obj)
       }
       outlinerView?.removeObject(id)
-      this._updateLinkNetwork()
+      this._publishRowRelations()
       // Onboarding tour: the solid count words the add quest ("Add a box" /
       // "Add another box") and decides whether a box can still be selected.
       this._updateTour()
@@ -447,7 +448,6 @@ export class AppController {
       const renamedObj = this._scene.getObject(id)
       renamedObj?.meshView?.setLabelText?.(nm)
       renamedObj?.meshView?.setName?.(nm)
-      this._updateLinkNetwork()
     })
     this._service.on('activeChanged', id        => {
       outlinerView?.setActive(id)
@@ -478,7 +478,7 @@ export class AppController {
       if (link.sourceId === this._scene.activeId || link.targetId === this._scene.activeId) {
         this._updateNPanel()
       }
-      this._updateLinkNetwork()
+      this._publishRowRelations()
     })
     this._service.on('spatialLinkRemoved', () => {
       // Refresh all badges — a removal may drop an entity's link count to 0
@@ -486,7 +486,7 @@ export class AppController {
         this._refreshLinkBadge(obj.id)
       }
       if (this._activeObj) this._updateNPanel()
-      this._updateLinkNetwork()
+      this._publishRowRelations()
     })
 
     this._service.on('geometryApplied', ({ objectId }) => {
@@ -649,9 +649,9 @@ export class AppController {
         on:     (event, fn) => this._service.on(event, fn),
         nameOf: (id) => this._scene.getObject(id)?.name ?? id,
       },
-      // A thing hangs under what it rests on (ADR-168 S3) — re-hang on the
-      // event that changed the declarations.
-      onDeclarationsChanged: () => this._updateLinkNetwork(),
+      // A row names what the thing rests on (ADR-205) — on the event that
+      // changed the declarations.
+      onDeclarationsChanged: () => this._publishRowRelations(),
     })
     // A name in the Relations section selects that thing — through the public
     // verb (原則 #1). A ref the projection made no entity for says so (#11).
@@ -1106,34 +1106,9 @@ export class AppController {
     // uiStore value — the CF is the single geometry source (§1.1). The follow
     // runs in the animation loop via _syncRobotStage().
 
-    // ── CF Link Network Overlay ───────────────────────────────────────────
-    this._linkNetworkView = new LinkNetworkView(
-      id => this._selMgr.selectOnly(id),
-      // The bottom-left corner is shared with the tour card, which stacks on the
-      // panel's on-screen height (EdgeOccupancy.leftCornerBottom — Issue #479).
-      h => useUIStore.getState().actions.setLinkNetworkHeight(h),
-    )
-    this._updateLinkNetworkEdges()
-
-    // ── Edge occupancy (right + bottom) ───────────────────────────────────
-    // The gizmo offset is owned by _updateGizmoOffset() alone (PHILOSOPHY #4);
-    // the link-network panel's bottom offset by _updateLinkNetworkEdges(). Both
-    // ride one store subscription instead of per-toggle call sites. `context.active`
-    // is here because the floor is a bottom-edge occupant now (ADR-106 D6) — it
-    // used to *delete* the panel instead, from three unrelated call sites.
+    // The gizmo offset is owned by _updateGizmoOffset() alone (PHILOSOPHY #4).
     useUIStore.subscribe((s, prev) => {
       if (s.nPanelVisible !== prev.nPanelVisible) this._updateGizmoOffset()
-      if (s.context.active !== prev.context.active ||
-          s.context.floorSize !== prev.context.floorSize ||
-          s.docIntake !== prev.docIntake ||
-          s.docIntakeSheet !== prev.docIntakeSheet ||
-          s.nPanelVisible !== prev.nPanelVisible ||
-          s.outlinerDrawerOpen !== prev.outlinerDrawerOpen ||
-          s.demo.inspectorTab !== prev.demo.inspectorTab ||
-          s.outlinerWidth !== prev.outlinerWidth ||
-          s.toolbarExit !== prev.toolbarExit) {
-        this._updateLinkNetworkEdges()
-      }
     })
 
     this._bindEvents()
@@ -2591,15 +2566,6 @@ export class AppController {
     s.actions.setGizmoRightOffset(offset)
   }
 
-  /**
-   * Re-applies the link-network panel's edge offsets. Sole caller of
-   * `setEdgeOffsets()` — the panel steps up when the floor opens instead of being
-   * force-hidden by whoever opened it (ADR-106 D2 / 原則 #26).
-   */
-  _updateLinkNetworkEdges() {
-    this._linkNetworkView?.setEdgeOffsets(this._edgeOccupancy())
-  }
-
   /** What stands on the screen's edges now, as `EdgeOccupancy` asks it. */
   _edgeOccupancy() {
     const s = useUIStore.getState()
@@ -2811,24 +2777,15 @@ export class AppController {
     this._outlinerView.setObjectLinked(entityId, asSource, asTarget, poseFrom)
   }
 
-  /** Rebuilds the Link Network Overlay from current scene state. */
-  _updateLinkNetwork() {
-    if (!this._linkNetworkView) return
-    const entityInfos = new Map()
-    for (const [id, obj] of this._scene.objects) {
-      const type = obj instanceof ImportedMesh    ? 'imported'
-        : obj instanceof MeasureLine             ? 'measure'
-        : obj instanceof CoordinateFrame         ? 'frame'
-        : obj instanceof Profile                 ? 'sketch'
-        : obj instanceof AnnotatedLine           ? 'annot-line'
-        : obj instanceof AnnotatedRegion         ? 'annot-region'
-        : obj instanceof AnnotatedPoint          ? 'annot-point'
-        : 'cuboid'
-      entityInfos.set(id, { name: obj.name, type, parentId: obj.parentId ?? null })
-    }
+  /** Tells the left panel the links and the declared supports, which it says in words and as a graph (ADR-205). */
+  _publishRowRelations() {
+    const { supports, contested } = this._arrangementCtrl?.supports() ?? NO_RELATIONS
     const links = [...this._scene.links.values()]
-    this._linkNetworkView.update(entityInfos, links, this._arrangementCtrl?.supports() ?? null)
-    this._linkNetworkView.setSelection(this._selectedIds)
+      .map(l => ({
+        id: l.id, sourceId: l.sourceId, targetId: l.targetId,
+        semanticType: l.semanticType, jointType: l.jointType ?? null, posed: inheritsPose(l),
+      }))
+    this._outlinerView?.setRelations({ links, supports, contested })
   }
 
   // ─── Event binding ─────────────────────────────────────────────────────────
@@ -2843,8 +2800,6 @@ export class AppController {
       // A key released while the window is away (Alt+Tab) never sends keyup —
       // a held Alt would silently keep the face snap off (ADR-185 D1, 原則 #11).
       blur:        () => this._setAltHeld(false),
-      // The left panel gives way when the window narrows (`leftDockWidth`).
-      resize:      () => this._updateLinkNetworkEdges(),
       wheel:       e => this._onWheel(e),
       contextmenu: e => {
         e.preventDefault()
@@ -2871,7 +2826,6 @@ export class AppController {
     window.addEventListener('keydown',     this._handlers.keydown)
     window.addEventListener('keyup',       this._handlers.keyup)
     window.addEventListener('blur',        this._handlers.blur)
-    window.addEventListener('resize',      this._handlers.resize)
     window.addEventListener('wheel',       this._handlers.wheel, { passive: false })
     window.addEventListener('contextmenu', this._handlers.contextmenu)
     window.addEventListener('dblclick',    this._handlers.dblclick)
@@ -2968,7 +2922,6 @@ export class AppController {
     window.removeEventListener('keydown',     this._handlers.keydown)
     window.removeEventListener('keyup',       this._handlers.keyup)
     window.removeEventListener('blur',        this._handlers.blur)
-    window.removeEventListener('resize',      this._handlers.resize)
     window.removeEventListener('wheel',       this._handlers.wheel)
     window.removeEventListener('contextmenu', this._handlers.contextmenu)
     window.removeEventListener('dblclick',    this._handlers.dblclick)

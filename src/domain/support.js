@@ -12,16 +12,16 @@
  *
  * The face words are the partner's own faces (ADR-168 D1 — intrinsic), so a
  * rotated partner's `+z` is still "its top"; nothing here reads the placement.
- * The LINK NETWORK hangs a thing under its support (`LinkNetworkLayout`), and a
- * declaration is what the panel draws — a pose is not (ADR-168 S3 Q1).
+ * A row of the left panel names what its thing rests on (`view/RowRelations.js`,
+ * ADR-205), and it says the declaration — not the pose (ADR-168 S3 Q1).
  *
  * ## When declarations disagree (S3 Q2)
  *
  * Claims (each by someone) and unclaimed relations (said by a file, nobody yet)
  * are read together. When the statements about one pair disagree — on contact,
  * on the intrinsic face, or on which of the two rests on the other — the pair
- * is CONTESTED: it is not a support, and it is returned as such so the panel
- * can still draw it (not dropped — 原則 #11). Which statement is right is not
+ * is CONTESTED: it is not a support, and it is returned as such so the rows
+ * can still say it (not dropped — 原則 #11). Which statement is right is not
  * decided here (the same restraint as `claimConflicts`).
  *
  * Pure, THREE-free, input-immutable. The ids are whatever space the caller

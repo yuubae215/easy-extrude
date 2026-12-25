@@ -89,7 +89,6 @@ const RETIRED_FLOOR_SHAPES = [
  */
 const EXCLUSION_WRITES = [
   { pattern: /\bsetNPanelVisible\s*\(\s*(?:false|true)\s*\)/, what: 'N パネルの可視性' },
-  { pattern: /\bsetForceHidden\s*\(/,                         what: 'LINK NETWORK の強制非表示' },
 ]
 
 /**
@@ -267,8 +266,8 @@ test('場の開閉に反応して他パネルの可視性を書く入口が 0 �
     found.map(v => `  • ${v}`).join('\n\n') +
     '\n\n  母集団の導出: ContextController の場の入口 3 本 + 退出経路の呼び出し閉包。\n' +
     '  ADR-106 D2: 排他は「方針」の顔をしていたが、実際には住所の衝突を回避するために\n' +
-    '  書かれた。住所は下端へ移ったので守るべき衝突は無い — 交渉している対象 (N パネル) と\n' +
-    '  関係グラフ (LINK NETWORK) は、場が開いているあいだも見えていなければならない。\n')
+    '  書かれた。住所は下端へ移ったので守るべき衝突は無い — 交渉している対象 (N パネル) は、\n' +
+    '  場が開いているあいだも見えていなければならない。\n')
 })
 
 // ── 問い 3: 右端の占有計算の項 ──────────────────────────────────────────────
@@ -461,9 +460,7 @@ test('下端に張り付く要素はすべて所有者から offset を引いて
   // TourCard (原則 #26 をコメントで引用しながら left/bottom を literal で書いていた)。
   const population = bottomEdgeOccupants()
   const bodies = new Map(SOURCES.map(s => [s.file, s.body]))
-  // `leftCornerBottom` は同じ所有者 (EdgeOccupancy) の中で bottomEdgeOffset から
-  // 導出される左下の角の積み上げ (Issue #479) — 呼ぶのは所有者を引くことと同じ。
-  const declared = population.filter(f => /\b(?:bottomEdgeOffset|leftCornerBottom)\s*\(/.test(bodies.get(f)))
+  const declared = population.filter(f => /\bbottomEdgeOffset\s*\(/.test(bodies.get(f)))
 
   assertCoversPopulation({
     what:       '下端に張り付く fixed 要素',

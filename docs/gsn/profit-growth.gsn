@@ -356,7 +356,7 @@ labels meta-goal, term-profit
 
                                     solution Adr106Tree
                                     uuid fa5ec54b-a6a8-43b7-ba76-a408a826e60c
-                                    summary "ADR-106 の論証木 (top goal SubjectAndFloorAreVisibleTogether) を吊る。交渉している対象を見ながら交渉できる — 場が開いても N パネル・LINK NETWORK・ギズモが消えない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
+                                    summary "ADR-106 の論証木 (top goal SubjectAndFloorAreVisibleTogether) を吊る。交渉している対象を見ながら交渉できる — 場が開いても N パネル・ギズモが消えない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
                                     artifacts
                                     - "docs/gsn/adr-106-the-floor-is-a-table-not-a-strip.gsn"
 
@@ -394,21 +394,21 @@ labels meta-goal, term-profit
 
                                 goal MobileStructureViewIsReadable
                                 uuid 9e5a3f21-4c7d-4b8e-a2f6-1d3c8b7e0a45
-                                summary "モバイルで唯一の常設構造ビュー (LINK NETWORK パネル) が、TF ツリー上の位置と制約の相手を同時に読ませる。当事者はモバイルで見ていることが多く Outliner はドロワー・NodeEditor はほぼ未使用なので、この 220x160px が構造理解の全帯域である — 読めないことは採用障壁そのもの"
+                                summary "モバイルで、物が木のどこに居るかと、何に載り何とつながっているかが、左パネル 1 つで読める。当事者はモバイルで見ていることが多く、読めないことは採用障壁そのもの (2026-12-25 までは LINK NETWORK パネルが担っていた — ADR-205)"
                                 state ToBeReviewed
-                                groups adr-094, adr-095, adr-167
+                                groups adr-094, adr-095, adr-167, adr-205
                                 labels owner-trial
 
-                                    assumption TrialLinkNetworkOnThePhone
+                                    assumption TrialPartnersOnThePhone
                                     uuid 7b4441e7-d89a-435a-a326-05e9cb5f0b02
-                                    summary "当事者の実利用待ち: 当事者がスマホで LINK NETWORK パネルを使い、TF ツリー上の位置と制約の相手が同時に読めるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+                                    summary "当事者の実利用待ち: LINK NETWORK は当事者の選択で左パネルに移った (2026-12-25)。左パネルの一覧とグラフをスマホで使い、載り方とつながりが読めるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
 
                                     solution LinkNetworkTfTreeRegression
                                     uuid 7f2c6b48-3e91-4a5d-9c07-52b8d1e4f6a3
                                     summary "ADR-094 実装 (Accepted): 融合ノードで無情報な行を消し (行 3->2、SVG 160->152px)、木辺を骨格へ、凡例 2 行。証拠は node --test src/view/LinkNetworkLayout.test.js 27/27 pass と 390px 実測記録。詳細な論証木は adr-094-link-network-tf-tree.gsn (top goal は当事者の実利用待ちで ToBeReviewed — 融合で Origin CF を単独選択できなくなる件は仮説のまま)"
                                     artifacts
                                     - "docs/gsn/adr-094-link-network-tf-tree.gsn"
-                                    - "src/view/LinkNetworkLayout.test.js"
+                                    - "docs/adr/ADR-205-the-link-network-moves-into-the-left-panel.md"
                                     - "docs/dogfooding/2026-07-26-link-network-tf-tree.md"
 
                                     solution LinkNetworkIndentedOutline
@@ -416,7 +416,7 @@ labels meta-goal, term-profit
                                     summary "ADR-095 実装 (Accepted): 幾何割当を『深さ→y / 兄弟→x』から『ノード順→y / 深さ→x』へ入れ替え、denseMode を廃止。390px / Solid 12 個の実測で実体ラベルが 0 個から 24 個になった (before は凡例 2 行以外に文字が無く点 24 個だけ) — 『この 220x160px が構造理解の全帯域』というこの goal の前提に対し、その帯域が実運用規模で 0 だったことの是正。証拠は node --test src/view/LinkNetworkLayout.test.js 39/39 pass と 390px before/after 実測。詳細は adr-095-link-network-indented-outline.gsn"
                                     artifacts
                                     - "docs/gsn/adr-095-link-network-indented-outline.gsn"
-                                    - "src/view/LinkNetworkLayout.test.js"
+                                    - "docs/adr/ADR-205-the-link-network-moves-into-the-left-panel.md"
                                     - "docs/dogfooding/2026-07-26-link-network-indented-outline.md"
 
                                     solution Adr167Tree
@@ -424,6 +424,12 @@ labels meta-goal, term-profit
                                     summary "ADR-167 の論証木 (top goal TheTfTreeIsSeenBranchingTopDown) を吊る。LINK NETWORK を上から下への木に戻し、x をスクロールさせてラベル幅を定数に保つ — ADR-095 の幾何を置き換え、その Goal (ラベルが読める・深さが分かる) は継承。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
                                     artifacts
                                     - "docs/gsn/adr-167-link-network-is-a-top-down-tree.gsn"
+
+                                    solution Adr205Tree
+                                    uuid 2f3c770f-1fd5-4d8a-a11d-a831d38751ed
+                                    summary "ADR-205 の論証木 (top goal PartnersAreReadInOneList) を吊る。LINK NETWORK を左パネルに移し、行が相手を名前で言い、上から下への木は切り替えて見る。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-205-the-link-network-moves-into-the-left-panel.gsn"
 
                                 goal ScreenSaysWhatIsTrue
                                 uuid 8d481452-c13d-41e7-84b2-335b4aa831bd

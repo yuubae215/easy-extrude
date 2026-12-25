@@ -20,8 +20,8 @@
  *   → the Relations section's model (`context.arrangements` — sole writer)
  *   → the 3D picture (`ArrangementStatusView` — sole owner)
  *   → the declared supports by scene id (`supports()` — ADR-168 S3), and a
- *     `onDeclarationsChanged` call whenever they may have moved, so the LINK
- *     NETWORK re-hangs on the event that changed them (原則 #32), not on a poll.
+ *     `onDeclarationsChanged` call whenever they may have moved, so the left
+ *     panel's rows (ADR-205) follow the event that changed them (原則 #32), not on a poll.
  *
  * Holds no logic of its own: which relations a focus brings, what each word
  * draws and how a status is toned are all `view/ArrangementStatusMath.js`; the

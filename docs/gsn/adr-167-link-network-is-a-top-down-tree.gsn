@@ -13,7 +13,7 @@ artifacts
     summary "ADR-167 (Accepted 2026-10-21): computeLayout() の幾何を『行 = ノード / x = 深さ / 右ガターのレーン』から『y = 深さ / x = 固定幅の列スロット / 木の上の弓』へ替え、パネル内を 2 軸でスクロールさせる。ノード集合・融合・辺の 2 クラス・決定性・データ契約・update() は無改変"
     artifacts
     - "src/view/LinkNetworkLayout.js"
-    - "src/view/LinkNetworkView.js"
+    - "src/components/Outliner/SceneGraph.jsx"
 
     context RequestCameTwice
     uuid 61f55eb6-c9ee-4c7b-af22-7d73dc9f6ae4

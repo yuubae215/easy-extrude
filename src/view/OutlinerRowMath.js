@@ -130,7 +130,7 @@ export const ROBOT_MARK = Object.freeze({
 
 /**
  * "Something is linked to this" — a chain. One mark for both directions: which way
- * each link runs is the Properties panel's list (Relations → Spatial Links).
+ * each link runs, and to what, is written under the name (`RowRelations`).
  */
 export const LINK_MARK = Object.freeze({
   paths: Object.freeze([
@@ -161,8 +161,8 @@ export const BROKEN_MARK = Object.freeze({
  */
 export function rowMetrics(canHover) {
   return canHover
-    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, toggleWidth: 16, indent: 10, oneLine: true }
-    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, toggleWidth: 44, indent: 12, oneLine: false }
+    ? { minHeight: 0,  padY: 3, eyeWidth: 19, eyeHeight: 17, eyeIcon: 15, toggleWidth: 16, indent: 10, oneLine: true,  relationText: 10 }
+    : { minHeight: 44, padY: 0, eyeWidth: 44, eyeHeight: 44, eyeIcon: 20, toggleWidth: 44, indent: 12, oneLine: false, relationText: 12 }
 }
 
 /**
@@ -242,10 +242,10 @@ const ROBOT_FRAME_HINT = Object.freeze({
  * sign. The row's tooltip and the head of its menu both read this, so a finger,
  * which has no tooltip, gets the same words (#495).
  *
- * @param {ReturnType<typeof foldRows>[number]} row
+ * @param {ReturnType<typeof foldRows>[number] & {relations?: string[]}} row
  * @returns {Array<{mark?: object, badge?: string, color?: string, text: string}>}
  */
-export function rowFacts({ item, robot, linkedInside, hiddenInside }) {
+export function rowFacts({ item, robot, linkedInside, hiddenInside, relations = [] }) {
   const place = item.placeType ? PLACE_TYPE_MAP.get(item.placeType) : null
   const ifc = item.ifcClass ? IFC_CLASS_MAP.get(item.ifcClass) : null
   const mark = robot ? ROBOT_MARK : rowMark(item.type, item.placeType)
@@ -256,8 +256,10 @@ export function rowFacts({ item, robot, linkedInside, hiddenInside }) {
     item.isCamera && { badge: 'CAMERA', color: COLOR.revealTone, text: 'Vision camera — the grasp search asks "can it be seen" from a camera' },
     ifc && { badge: ifc.label, color: ifc.color, text: `What it is used as (${ifc.name})` },
     place && { badge: place.name, color: place.color, text: place.description },
-    !robot && item.linked?.asSource && { mark: LINK_MARK, text: 'Links to another object' },
-    !robot && item.linked?.asTarget && { mark: LINK_MARK, text: 'Another object links to this' },
+    ...relations.map(text => ({ text })),
+    // A link the nesting tells of has no line of its own.
+    !robot && item.linked?.asSource && !relations.some(t => t.includes(' → ')) && { mark: LINK_MARK, text: 'Links to another object' },
+    !robot && item.linked?.asTarget && !relations.some(t => t.includes(' ← ')) && { mark: LINK_MARK, text: 'Another object links to this' },
     item.visible === false && { mark: HIDDEN_MARK, text: 'Hidden in the 3D view' },
     linkedInside && { mark: LINK_MARK, text: 'Something inside is linked' },
     hiddenInside && { mark: HIDDEN_MARK, text: 'Something inside is hidden' },
