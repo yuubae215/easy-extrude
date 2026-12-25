@@ -9,6 +9,9 @@ import { seeFromOverhead, placeOnPart, pick, places, verdicts } from './lookPlac
  * `look-places-phone.spec.js`.
  */
 test('a place on the part is asked of the camera, moves, and goes away — twice', async ({ page }) => {
+  // Two rounds of real 3D work: about 30 s on a desk, 52 s on CI's machines, so the
+  // usual 60 s ran out on a slow one with every step still passing.
+  test.setTimeout(120_000)
   await openPropertiesGroups(page)
   const part = await seeFromOverhead(page)
   await page.locator('[data-properties-tab]').click()
