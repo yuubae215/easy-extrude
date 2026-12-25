@@ -4,6 +4,7 @@ import { COLOR } from '../../theme/tokens.js'
 import {
   GROUPS_KEY, propertiesGroup, parseGroupsOpen, serializeGroupsOpen, withGroupToggled, groupOfDeclaration,
 } from '../../view/PropertiesGroups.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /**
  * The Properties panel's folded state (#496), read once from localStorage and
@@ -94,7 +95,7 @@ export function PropertiesGroup({ id, contents, attention = null, open, onToggle
         <span style={{ flexShrink: 0 }}>{group.label}</span>
         {!open && (
           <span data-group-attention={attention ? '' : undefined} style={{ color: attention ? COLOR.cautionTone : COLOR.textSecondary, fontWeight: 'normal', fontSize: '10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: attention ? 'normal' : 'nowrap' }}>
-            {attention ? `⚠ ${attention}` : contents}
+            {attention ? <><Mark name="warning" /> {attention}</> : contents}
           </span>
         )}
       </button>

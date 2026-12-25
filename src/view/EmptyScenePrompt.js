@@ -36,14 +36,16 @@ export const EMPTY_SCENE_SETTLE_MS = 400
 /**
  * Whether the empty-scene card is shown. Hidden behind anything that owns the
  * screen's starting point: a stage claim (Home / template gallery — ADR-113),
- * the requirements panel, the guided story.
+ * the requirements panel, the guided story — and Document intake, where the
+ * person is already typing: the card lay over the form (#480).
  *
- * @param {{itemCount: number, stageClaimed: boolean, contextActive: boolean, demoActive: boolean}} s
+ * @param {{itemCount: number, stageClaimed: boolean, contextActive: boolean, demoActive: boolean, docIntakeOpen: boolean}} s
  * @returns {boolean}
  */
-export function emptyScenePromptVisible({ itemCount, stageClaimed, contextActive, demoActive }) {
+export function emptyScenePromptVisible({ itemCount, stageClaimed, contextActive, demoActive, docIntakeOpen }) {
+  if (typeof docIntakeOpen !== 'boolean') throw new Error('[EmptyScenePrompt] docIntakeOpen must be declared (true/false)')
   if (!Number.isInteger(itemCount) || itemCount < 0) throw new Error(`[EmptyScenePrompt] itemCount must be a count, got ${itemCount}`)
-  return itemCount === 0 && !stageClaimed && !contextActive && !demoActive
+  return itemCount === 0 && !stageClaimed && !contextActive && !demoActive && !docIntakeOpen
 }
 
 /**

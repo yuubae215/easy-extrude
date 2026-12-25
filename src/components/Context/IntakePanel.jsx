@@ -33,6 +33,7 @@ import {
 } from '../../context/IntakeVocabulary.js'
 import { FeedbackDefs, flashAnim, useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { negotiabilityWord } from '../../view/RangeWords.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /**
  * IntakePanel — direct entry addition UI for blank-doc authoring (ADR-051 Phase 1).
@@ -186,7 +187,7 @@ export function GapNote({ gaps }) {
   if (gaps.length === 0) return null
   return (
     <div style={{ fontSize: '9px', color: '#c99a3a', margin: '3px 0 4px', lineHeight: 1.4 }}>
-      ⚠ {gaps.join(' · ')}
+      <Mark name="warning" /> {gaps.join(' · ')}
     </div>
   )
 }
@@ -204,7 +205,7 @@ function SeedChips({ kind, entries, describe, onPick, hint }) {
   const cardLines = hovered ? seedCardLines(kind, hovered) : []
   return (
     <div style={{ marginBottom: '7px', position: 'relative' }}>
-      <div style={{ fontSize: '9px', color: '#777', marginBottom: '3px' }}>{hint}</div>
+      <div style={{ fontSize: '9px', color: '#777', marginBottom: '3px' }}><Mark name="pencil" /> {hint}</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
         {entries.map(e => (
           <button
@@ -434,7 +435,9 @@ function Reveal({ children }) {
 // An existing entry as an interactive card: hover lifts it and reveals the ✎
 // affordance so the read-only list visibly becomes editable. `flash` replays the
 // same amber landing flash the add form uses, as the "landed" confirmation.
-export function EntryCard({ children, onEdit, flash, badge, editable = true }) {
+// `remove` puts a delete button on the row itself: behind the edit form alone,
+// nobody found it (#480).
+export function EntryCard({ children, onEdit, flash, badge, editable = true, remove = null }) {
   const [hover, setHover] = useState(false)
   return (
     <div
@@ -454,7 +457,14 @@ export function EntryCard({ children, onEdit, flash, badge, editable = true }) {
       <div style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{children}</div>
       {badge}
       {editable && (
-        <span style={{ color: hover ? '#5a9bf5' : '#4a4a4a', fontSize: '11px', flexShrink: 0 }}>✎</span>
+        <span style={{ color: hover ? '#5a9bf5' : '#4a4a4a', fontSize: '11px', flexShrink: 0 }}><Mark name="pencil" /></span>
+      )}
+      {remove && (
+        <button type="button" aria-label={`Remove ${remove.name}`} title="Remove — Undo brings it back"
+          onClick={e => { e.stopPropagation(); remove.run() }}
+          style={{ ...btnStyle(false), flexShrink: 0, padding: '2px 8px', background: 'transparent', color: COLOR.textSecondary }}>
+          <Mark name="trash" />
+        </button>
       )}
     </div>
   )
@@ -470,7 +480,7 @@ function LockedRef({ value }) {
         display: 'flex', alignItems: 'center', gap: '5px',
       }}>
         <span style={{ color: '#5a9bf5' }}>{value}</span>
-        <span style={{ marginLeft: 'auto', color: '#555' }}>🔒</span>
+        <span style={{ marginLeft: 'auto', color: '#555' }}><Mark name="lock" /></span>
       </div>
     </Field>
   )
@@ -488,7 +498,7 @@ function SeedAnchorHint({ entry, describe }) {
       background: 'rgba(213,162,58,0.07)', border: '1px dashed #d5a23a44',
       borderRadius: '4px', padding: '3px 6px',
     }}>
-      ✎ Example had: {text}
+      <Mark name="pencil" /> Example had: {text}
     </div>
   )
 }
@@ -501,8 +511,19 @@ function EditorFooter({ onSave, canSave, onCancel, onRemove, saveLabel = 'Save' 
       <button onClick={onCancel} style={btnStyle(false)}>Cancel</button>
       <button onClick={onRemove} title="Remove this entry"
         style={{ ...btnStyle(false), marginLeft: 'auto', color: '#e08585', background: 'transparent', border: '1px solid #5a3333' }}>
-        🗑 Remove
+        <Mark name="trash" /> Remove
       </button>
+    </div>
+  )
+}
+
+// Add / Cancel footer of a form for something new. Cancel drops what was typed
+// and says where that leads by doing it: the caller closes the form (#480).
+function CreateFooter({ label, onAdd, canAdd, onCancel }) {
+  return (
+    <div data-create-footer style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '4px' }}>
+      <button onClick={onAdd} style={btnStyle(true)} disabled={!canAdd}>{label}</button>
+      <button onClick={onCancel} style={btnStyle(false)}>Cancel</button>
     </div>
   )
 }
@@ -598,7 +619,7 @@ export function ActorForm({ mode = 'create', initial = null, actors, seedActors 
           entries={seedActors}
           describe={describeSeedActor}
           onPick={fillFromSeed}
-          hint="✎ From example — click to copy an actor, then tweak it:"
+          hint="From example — click to copy an actor, then tweak it:"
         />
       )}
       {isEdit && <SeedAnchorHint entry={seedEntry} describe={describeSeedActor} />}
@@ -628,7 +649,7 @@ export function ActorForm({ mode = 'create', initial = null, actors, seedActors 
       <GapNote gaps={gaps} />
       {isEdit
         ? <EditorFooter onSave={submit} canSave={gaps.length === 0} onCancel={onCancel} onRemove={onRemove} />
-        : <button onClick={submit} style={btnStyle(true)} disabled={gaps.length > 0}>+ Add Actor</button>
+        : <CreateFooter label="+ Add Actor" onAdd={submit} canAdd={gaps.length === 0} onCancel={onCancel} />
       }
     </div>
   )
@@ -688,7 +709,7 @@ export function VariableForm({ mode = 'create', initial = null, variables, seedV
           entries={seedVariables}
           describe={describeSeedVariable}
           onPick={fillFromSeed}
-          hint="✎ From example — click to copy a variable, then tweak it:"
+          hint="From example — click to copy a variable, then tweak it:"
         />
       )}
       {isEdit && <SeedAnchorHint entry={seedEntry} describe={describeSeedVariable} />}
@@ -721,7 +742,7 @@ export function VariableForm({ mode = 'create', initial = null, variables, seedV
       <GapNote gaps={gaps} />
       {isEdit
         ? <EditorFooter onSave={submit} canSave={gaps.length === 0} onCancel={onCancel} onRemove={onRemove} />
-        : <button onClick={submit} style={btnStyle(true)} disabled={gaps.length > 0}>+ Add Variable</button>
+        : <CreateFooter label="+ Add Variable" onAdd={submit} canAdd={gaps.length === 0} onCancel={onCancel} />
       }
     </div>
   )
@@ -864,7 +885,7 @@ export function RequirementForm({ mode = 'create', initial = null, actors, varia
           entries={seedReqs}
           describe={describeSeedRequirement}
           onPick={fillFromSeed}
-          hint="✎ From example — click to copy a filled requirement, then tweak it:"
+          hint="From example — click to copy a filled requirement, then tweak it:"
         />
       )}
       {isEdit && <SeedAnchorHint entry={seedEntry} describe={describeSeedRequirement} />}
@@ -943,7 +964,7 @@ export function RequirementForm({ mode = 'create', initial = null, actors, varia
       <GapNote gaps={gaps} />
       {isEdit
         ? <EditorFooter onSave={submit} canSave={gaps.length === 0} onCancel={onCancel} onRemove={onRemove} />
-        : <button onClick={submit} style={btnStyle(true)} disabled={gaps.length > 0}>+ Add Requirement</button>
+        : <CreateFooter label="+ Add Requirement" onAdd={submit} canAdd={gaps.length === 0} onCancel={onCancel} />
       }
     </div>
   )
@@ -998,7 +1019,7 @@ function NlIntakeForm({ onAddFacts }) {
           ))}
           {unparsed.map((u, i) => (
             <div key={`u${i}`} style={{ fontSize: '10px', color: '#777', padding: '2px 5px' }}>
-              ⚠ Not parsed: {u}
+              <Mark name="warning" /> Not parsed: {u}
             </div>
           ))}
         </div>
@@ -1089,7 +1110,7 @@ export function IntakePanel() {
           background: 'rgba(213,162,58,0.08)', border: '1px dashed #d5a23a44',
           borderRadius: '4px', padding: '5px 7px',
         }}>
-          ✎ Forked from <b>{seedName}</b> — its filled values are kept as anchors below. Tweak them into your own.
+          <Mark name="pencil" /> Forked from <b>{seedName}</b> — its filled values are kept as anchors below. Tweak them into your own.
         </div>
       )}
       <WhyTrail actorCount={actors.length} varCount={variables.length} reqCount={requirements.length} />
@@ -1123,13 +1144,13 @@ export function IntakePanel() {
             />
           </Reveal>
         ) : (
-          <EntryCard key={a.ref} onEdit={() => beginEdit('actor', a.ref)} flash={flash === keyOf('actor', a.ref)}>
+          <EntryCard key={a.ref} remove={{ name: a.ref, run: () => onRemove('actor', a.ref) }} onEdit={() => beginEdit('actor', a.ref)} flash={flash === keyOf('actor', a.ref)}>
             <ActorSummary a={a} />
           </EntryCard>
         ))}
         {!isEditingKind(editing, 'actor') && (
           <div style={{ marginTop: actors.length ? '6px' : 0 }}>
-            <ActorForm actors={actors} seedActors={seedIndex.actors} onAdd={d => onAdd('actor', d)} />
+            <ActorForm actors={actors} seedActors={seedIndex.actors} onAdd={d => onAdd('actor', d)} onCancel={() => setOpenActor(false)} />
           </div>
         )}
       </Section>
@@ -1152,13 +1173,13 @@ export function IntakePanel() {
             />
           </Reveal>
         ) : (
-          <EntryCard key={v.ref} onEdit={() => beginEdit('variable', v.ref)} flash={flash === keyOf('variable', v.ref)}>
+          <EntryCard key={v.ref} remove={{ name: v.ref, run: () => onRemove('variable', v.ref) }} onEdit={() => beginEdit('variable', v.ref)} flash={flash === keyOf('variable', v.ref)}>
             <VariableSummary v={v} />
           </EntryCard>
         ))}
         {!isEditingKind(editing, 'variable') && (
           <div style={{ marginTop: variables.length ? '6px' : 0 }}>
-            <VariableForm variables={variables} seedVariables={seedIndex.variables} onAdd={d => onAdd('variable', d)} />
+            <VariableForm variables={variables} seedVariables={seedIndex.variables} onAdd={d => onAdd('variable', d)} onCancel={() => setOpenVar(false)} />
           </div>
         )}
       </Section>
@@ -1192,6 +1213,7 @@ export function IntakePanel() {
           return (
             <EntryCard
               key={r.ref}
+              remove={{ name: r.ref, run: () => onRemove('requirement', r.ref) }}
               editable={!isRegion}
               onEdit={() => beginEdit('requirement', r.ref)}
               flash={flash === keyOf('requirement', r.ref)}
@@ -1212,6 +1234,7 @@ export function IntakePanel() {
               requirements={requirements}
               seedReqs={seedIndex.requirements}
               onAdd={d => onAdd('requirement', d)}
+              onCancel={() => setOpenReq(false)}
               onPreview={spec => callbacks.onIntakePreview?.(spec)}
             />
           </div>

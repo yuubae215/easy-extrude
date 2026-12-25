@@ -156,6 +156,59 @@ test('the hearing walks to "Try it" with the floor closed, and each look is reco
   assert.deepEqual(ctrl._uiView.toasts, [], 'nothing was refused')
 })
 
+// ── #480: Document intake writes with the floor closed ───────────────────────
+//
+// From the start screen's empty project the document is open and the floor is
+// not. `+ Add` returned without a word there, so the first step never opened.
+
+test('Document intake adds, edits and removes with the floor closed, and says so when there is no document', async () => {
+  const { ContextService } = await import('../service/ContextService.js')
+  const { useUIStore } = await import('../store/uiStore.js')
+  const { createBlankDoc } = await import('../context/DocBuilder.js')
+  const svc = new ContextService({ async importFromJson() { return { imported: 0, skipped: 0 } } })
+  const ctrl = makeCtrl()
+  ctrl._ctxService = svc
+  const pushed = []
+  ctrl._commandStack = { canUndo: false, push(c) { pushed.push(c) } }
+  ctrl._refreshUndoRedoState = () => {}
+  const cc = new ContextController(ctrl)
+  const view = { camera: null, renderer: null, container: null }
+  cc._viewContext = () => view
+  const settle = () => new Promise(r => setTimeout(r, 0))
+
+  // No document: refused in words, for every verb.
+  cc.addDocEntry('actor', { ref: 'a', role: 'maintainer' })
+  cc.editDocEntry('actor', { ref: 'a', role: 'maintainer' })
+  cc.removeDocEntry('actor', 'a')
+  cc.addNlFacts([{ ref: 'f', status: 'unknown' }])
+  assert.equal(ctrl._uiView.toasts.length, 4, 'nothing was refused in silence')
+  ctrl._uiView.toasts.length = 0
+
+  await svc.adoptDoc(createBlankDoc('Empty'), view)
+  assert.equal(cc.isNegotiation, false, 'the floor stays closed')
+  const listed = () => useUIStore.getState().context.actors.map(a => a.role)
+  assert.deepEqual(listed(), [], 'a new document starts with an empty list')
+
+  cc.startWizard()
+  cc.addDocEntry('actor', { ref: 'a', role: 'vision_engineer' })
+  await settle()
+  assert.deepEqual(listed(), ['vision_engineer'], 'the panel sees what was added')
+  cc.wizardNext()
+  assert.equal(useUIStore.getState().context.wizard.index, 1, 'the next step opens')
+
+  cc.editDocEntry('actor', { ref: 'a', role: 'robot_engineer' })
+  await settle()
+  assert.deepEqual(listed(), ['robot_engineer'])
+  cc.removeDocEntry('actor', 'a')
+  await settle()
+  assert.deepEqual(listed(), [])
+  assert.equal(pushed.length, 3, 'each one is undoable')
+
+  await pushed[2].undo()
+  assert.deepEqual(listed(), ['robot_engineer'], 'undo reaches the panel too')
+  assert.deepEqual(ctrl._uiView.toasts, [])
+})
+
 // ── ADR-165 PR4: "Try it" asks core/, and the look records what was shown ─────
 //
 // The fake BFF stands where the real one does (`ctrl._service.bff`). Two

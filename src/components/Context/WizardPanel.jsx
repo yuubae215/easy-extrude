@@ -24,6 +24,7 @@ import {
 } from './CriteriaHearingSteps.jsx'
 import { HEARING_STEP } from '../../context/CriteriaHearing.js'
 import { COLOR } from '../../theme/tokens.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /**
  * WizardPanel — the guided-intake wizard tab (ADR-063 Phase 3, "選択優先
@@ -52,15 +53,16 @@ const btnStyle = (primary = false, disabled = false) => ({
 })
 
 // What to press next stays in sight while the rest scrolls (#480): the form's own
-// Add button while a form is open, else Next once the step may be left. Never both
+// Add and Cancel while a form is open, else Next once the step may be left. Never both
 // — on a half-height phone sheet two pinned rows would leave no room to read.
 const WIZARD_CSS = `
-[data-guided-form] > div > button:last-child,
+[data-guided-form] [data-create-footer],
 [data-wizard-step="ready"]:not(:has([data-guided-form])) [data-wizard-nav] {
   position: sticky; bottom: 0; z-index: 1;
 }
 [data-wizard-step="ready"]:not(:has([data-guided-form])) [data-wizard-nav] { background: ${COLOR.surface}; box-shadow: 0 12px 0 ${COLOR.surface}; }
-[data-guided-form] > div > button:last-child { width: 100%; box-shadow: 0 0 0 6px ${COLOR.surface}, 0 12px 0 ${COLOR.surface}; }
+[data-guided-form] [data-create-footer] { background: ${COLOR.surface}; box-shadow: 0 0 0 6px ${COLOR.surface}, 0 12px 0 ${COLOR.surface}; }
+[data-guided-form] [data-create-footer] > button:first-child { flex: 1; }
 [data-guided-form] :is(input, select) { scroll-margin-bottom: 60px; }
 `
 
@@ -95,11 +97,11 @@ function StartScreen({ onStart, onStartHearing }) {
         One question at a time: <b>who</b> is involved, <b>what</b> is being decided,
         and <b>what must hold</b>. What you add is kept if you leave part way.
       </div>
-      <button onClick={onStart} style={btnStyle(true)}>▶ Start guided intake</button>
+      <button onClick={onStart} style={btnStyle(true)}><Mark name="play" /> Start guided intake</button>
       <div style={{ fontSize: '10px', color: COLOR.textSecondary, lineHeight: 1.6, margin: '14px 0 6px' }}>
         Ask each end user what they expect of speed, quality, cost and safety, then agree on it.
       </div>
-      <button onClick={onStartHearing} style={btnStyle(false)}>▶ Collect the criteria</button>
+      <button onClick={onStartHearing} style={btnStyle(false)}><Mark name="play" /> Collect the criteria</button>
     </div>
   )
 }
@@ -121,7 +123,7 @@ const COMMITTED_BY_KIND = Object.freeze({
   [HEARING_STEP.TRIAL]:        () => [],
 })
 
-function CommittedList({ kind, actors, variables, requirements }) {
+function CommittedList({ kind, actors, variables, requirements, onRemove }) {
   // The else-branch used to fall through to `requirements`, so the criteria
   // hearing's steps rendered every requirement as an empty card — found in
   // the browser run of ADR-165 PR3 (a fall-through default is the absence of a
@@ -136,7 +138,7 @@ function CommittedList({ kind, actors, variables, requirements }) {
         ✓ added in this document:
       </div>
       {items.map(e => (
-        <EntryCard key={e.ref} editable={false}>
+        <EntryCard key={e.ref} editable={false} remove={{ name: e.ref, run: () => onRemove(e.ref) }}>
           {kind === 'actor'    && <ActorSummary a={e} />}
           {kind === 'variable' && <VariableSummary v={e} />}
           {kind === 'requirement' && <RequirementSummary r={e} />}
@@ -177,7 +179,8 @@ function StepScreen({ def, wizard, docLike, actors, variables, requirements, see
         <HearingBody key={wizard.respondent ?? ''} doc={docLike} respondent={wizard.respondent ?? null} callbacks={callbacks} />
       )}
 
-      <CommittedList kind={step.kind} actors={actors} variables={variables} requirements={requirements} />
+      <CommittedList kind={step.kind} actors={actors} variables={variables} requirements={requirements}
+        onRemove={ref => callbacks.onRemoveDocEntry?.(step.kind, ref)} />
 
       {/* Pick an example, then the same form the Expert tab uses, filled in (#480). */}
       {step.kind === 'actor' && (
@@ -223,7 +226,7 @@ function StepScreen({ def, wizard, docLike, actors, variables, requirements, see
           the reason line and the disabled button are two projections of it. */}
       {gaps.length > 0 && (
         <div style={{ fontSize: '9px', color: '#c99a3a', margin: '8px 0 4px', lineHeight: 1.4 }}>
-          ⚠ {gaps.join(' · ')}
+          <Mark name="warning" /> {gaps.join(' · ')}
         </div>
       )}
       <div data-wizard-nav style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
@@ -254,7 +257,7 @@ function ReviewScreen({ actors, variables, requirements, callbacks }) {
       </div>
       <div style={{ fontSize: '10px', color: '#999', lineHeight: 1.6, marginBottom: '8px' }}>
         Everything below is already committed to the document (each addition is
-        undoable). Finish to open the conflict matrix — or go back to add more.
+        undoable). Finish closes this form — or go back to add more.
       </div>
       <div style={{ fontSize: '10px', color: '#bbb', marginBottom: '4px' }}>
         {actors.length} actor{actors.length !== 1 ? 's' : ''} · {variables.length} variable{variables.length !== 1 ? 's' : ''} · {requirements.length} requirement{requirements.length !== 1 ? 's' : ''}

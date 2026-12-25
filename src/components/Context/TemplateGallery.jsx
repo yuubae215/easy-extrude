@@ -4,6 +4,7 @@ import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/Scree
 import { COLOR } from '../../theme/tokens.js'
 import { layoutWords } from '../../view/LayoutPresence.js'
 import { UNEXAMINED_LEGEND } from '../../view/DiscoveryLegend.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /**
  * TemplateGallery — starter-template picker modal (ADR-051 Phase 2, Entry B).
@@ -195,7 +196,7 @@ export function TemplateGallery() {
                           onMouseEnter={e => { e.currentTarget.style.color = '#d5a23a' }}
                           onMouseLeave={e => { e.currentTarget.style.color = '#8a8a8a' }}
                         >
-                          ✎ Use as a starting point (fork &amp; edit)
+                          <Mark name="pencil" /> Use as a starting point (fork &amp; edit)
                         </button>
                       )}
                     </div>

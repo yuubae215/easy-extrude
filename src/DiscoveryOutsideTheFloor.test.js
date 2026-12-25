@@ -188,8 +188,8 @@ function documentFactKeys() {
 
 test('場を閉じても文書の事実を消さない — contextEnd はそれらを書かない (ADR-194)', () => {
   const facts = documentFactKeys()
-  // 0 個は状態に見えない: 既知の 5 つが母集団に入っていることを先に問う。
-  for (const k of ['discovery', 'checksSummary', 'variables', 'variableStandings', 'checks']) {
+  // 0 個は状態に見えない: 既知の 8 つが母集団に入っていることを先に問う。
+  for (const k of ['discovery', 'checksSummary', 'variables', 'variableStandings', 'checks', 'actors', 'requirements', 'given']) {
     assert.ok(facts.includes(k), `文書の事実の導出が ${k} を拾っていない (得た: ${facts.join(', ')})`)
   }
   const store = stripCommentsFlat(readFileSync(repoPath('src/store/uiStore.js'), 'utf8'))

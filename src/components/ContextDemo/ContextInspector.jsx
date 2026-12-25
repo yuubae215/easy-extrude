@@ -8,6 +8,7 @@ import { isNarrowViewport } from '../../view/Viewport.js'
 import { attentionBreath } from '../../view/ChromeMath.js'
 import { useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
 import { gapWords } from '../../view/RangeWords.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /**
  * ContextInspector — requirement tree panel for the Context DSL demo (ADR-047).
@@ -256,7 +257,7 @@ function OpenQuestionsTab({ demo, select }) {
       </div>
       {demo.blockedChecks.map(b => (
         <Row key={b.check}>
-          <span style={{ color: '#f43f5e' }}>🚫 {b.check}</span>
+          <span style={{ color: '#f43f5e' }}><Mark name="blocked" /> {b.check}</span>
           <div style={{ fontSize: '10px', color: '#888' }}>← {b.blockedBy.join(', ')}</div>
         </Row>
       ))}
@@ -342,7 +343,7 @@ function AcceptanceTab({ demo }) {
       <Row key={check.ref}>
         <div>
           <span style={{ color: blockedBy ? '#f43f5e' : '#22C55E' }}>
-            {blockedBy ? '🚫' : '✓'}
+            {blockedBy ? <Mark name="blocked" label="blocked" /> : '✓'}
           </span>
           <span style={{ marginLeft: '5px' }}>
             {typeof check.predicate === 'object' ? check.predicate.kind : check.predicate}

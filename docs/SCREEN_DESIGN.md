@@ -111,7 +111,8 @@ gate module.
 - **A robot has a row of its own** above its frames: `UR5e  ROBOT` → `robot_base` → `tcp`. The row is derived
   (`outlinerRows`) and carries the base frame's id, because the scene has no robot entity (ADR-090): selecting,
   hiding or deleting it does that to the robot. Its name is the arm's model, `Robot` while undeclared.
-- Marks are drawn, never emoji or typed characters.
+- Marks are drawn, never emoji or typed characters. (On every screen, emoji are out: a sign beside a word is a
+  `<Mark name>` from `components/Chrome/Mark.jsx`, in the text's colour and size — `src/EmojiCensus.test.js`.)
 - **`List` / `Graph`** (ADR-205) — two buttons under the side tabs, on the geometry side only. `Graph` draws what hangs from
   what from top to bottom (solid = part of, dashed = fixed to / resting on), links as coloured bows over it. It is folded to the
   panel's width: siblings side by side while they fit, leaves down a rail when they do not, then branches wrap to the next
@@ -950,9 +951,11 @@ Intake; the expert Intake tab stays one tab away (progressive disclosure — ADR
 **Each step starts from examples, not from a blank form** (Issue #480, `GuidedEntry` over
 `src/context/IntakeExamples.js`): a list of ready entries (label + one line). Picking one opens the
 form with every field filled and says the values are examples; **✎ Write my own** opens it blank, and
-**← Back to examples** returns. Examples already in the file are not offered again, and the
+**Cancel** (pinned beside Add) returns to the list with nothing added. Every added entry has a **🗑** on
+its row, here and in the Expert form (undoable). Examples already in the file are not offered again, and the
 requirements step offers only those about a variable that is in the file. A forked template opens on
-the form, whose seed chips are its examples. The Expert tab is unchanged.
+the form, whose seed chips are its examples. In the Expert form, Cancel closes the section and drops
+what was typed.
 The **variables** step additionally embeds the parametric asset viewer (declared by the
 definition asset's `assetSource` flag — ADR-063 Phase 5), so the step gate can be satisfied by
 shaping an asset in 3-D instead of typing.

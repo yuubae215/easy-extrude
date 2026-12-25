@@ -839,7 +839,8 @@ export const useUIStore = create((set, get) => ({
     contextFocusVariable: (ref) => set(state => ({
       context: { ...state.context, variableFocus: { ref, tick: (state.context.variableFocus?.tick ?? 0) + 1 } },
     })),
-    // Full requirement objects — supplied by _startNegotiation / _reproject; used
+    // Full requirement objects — written on the document edge
+    // (`ContextController._refreshDocReadModels`); used
     // for the ref-uniqueness check + Why-first trail and the click-to-edit cards.
     // The facts travel with them: an answered question can fill a number a KPI
     // formula reads, so neither is refreshed without the other (#483).
@@ -960,7 +961,10 @@ export const useUIStore = create((set, get) => ({
       // **`checks` joined it in ADR-194**, the same shape a third time: the checks
       // HUD reads the verdicts from outside the floor, and blanking them here made
       // its drawer say "declares no checks" under a headline of "Not clear".
-      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], given: [], requirements: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], trial: null, criteriaLine: null, quantityDraft: null },
+      //
+      // **`requirements` and `given` joined it in #480**: Document intake stays
+      // open when the floor closes, and lists them.
+      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], trial: null, criteriaLine: null, quantityDraft: null },
     })),
   },
 }))

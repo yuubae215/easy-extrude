@@ -558,6 +558,18 @@ export class ContextController {
   }
 
   /**
+   * Whether there is a document to write an entry into; says so when there is none.
+   * Entries are written from Document intake, which stands without the floor
+   * (ADR-106 D4), so the gate is the document and never `isNegotiation`: with that
+   * gate, `+ Add` from the start screen's empty project did nothing (#480).
+   */
+  _documentToWrite() {
+    if (this._ctxService.loaded) return true
+    this._ctrl._uiView.showToast('Open a context first — entries are written into a document.', { type: 'warn' })
+    return false
+  }
+
+  /**
    * Add a doc entry (actor / fact / variable / requirement) through the CommandStack
    * so the addition is undoable. Dispatches to the appropriate pure DocBuilder
    * function (input-immutable, PHILOSOPHY #6), then commits via AddDocEntryCommand.
@@ -566,7 +578,7 @@ export class ContextController {
    * @param {object} data — shaped by type
    */
   addDocEntry(type, data) {
-    if (!this.isNegotiation) return
+    if (!this._documentToWrite()) return
     const ctrl      = this._ctrl
     const beforeDoc = this._ctxService.getDoc()
     let afterDoc
@@ -606,7 +618,7 @@ export class ContextController {
    * @param {object} data — the full rebuilt entry (its `ref` selects the target)
    */
   editDocEntry(type, data) {
-    if (!this.isNegotiation) return
+    if (!this._documentToWrite()) return
     const ctrl      = this._ctrl
     const beforeDoc = this._ctxService.getDoc()
     let afterDoc
@@ -632,7 +644,7 @@ export class ContextController {
    * @param {string} ref
    */
   removeDocEntry(type, ref) {
-    if (!this.isNegotiation) return
+    if (!this._documentToWrite()) return
     const beforeDoc = this._ctxService.getDoc()
     const afterDoc  = removeDocEntry(beforeDoc, type, ref)
     this._runDocEdit(beforeDoc, afterDoc, `Remove ${type} ${ref}`, `Could not remove ${type}`)
@@ -1493,8 +1505,8 @@ export class ContextController {
    * @param {object[]} facts — `given[]`-shaped fragments from NlIntake.extractFacts
    */
   addNlFacts(facts) {
-    if (!this.isNegotiation) return
     if (!Array.isArray(facts) || facts.length === 0) return
+    if (!this._documentToWrite()) return
     const ctrl = this._ctrl
     const beforeDoc = this._ctxService.getDoc()
     const afterDoc  = facts.reduce((doc, f) => addFact(doc, f), beforeDoc)
@@ -1946,7 +1958,7 @@ export class ContextController {
    * @param {{ lo:number, hi:number, unit?:string, label?:string }|null} spec
    */
   previewIntake(spec) {
-    if (!this.isNegotiation || !spec) { this._disposeIntakeGhost(); return }
+    if (!this._ctxService.loaded || !spec) { this._disposeIntakeGhost(); return }
     const { lo, hi, unit = '', label = 'requirement' } = spec
     if (!(hi > lo)) { this._disposeIntakeGhost(); return }
 
@@ -3019,7 +3031,6 @@ export class ContextController {
       ui.contextSetAgenda(this._ctxService.projectAgenda())
       ui.contextSetCriteriaLine(this._ctxService.criteriaLine())
       // Update the form so answered questions disappear immediately (PHILOSOPHY #5).
-      // Also refresh actors and variables so IntakePanel dropdowns stay current.
       // A changed document moves what a tried value places, or decides it.
       if (this._trial) this.tryValue(this._trial.conflictRef, this._ctxService.conflictIsDecided(this._trial.conflictRef) ? null : this._trial.nominal)
       if (this._mode === 'negotiate') {
@@ -3031,12 +3042,9 @@ export class ContextController {
         // The check verdicts are not written here any more: a form answer that
         // unblocks a check changes the document, and `_refreshDocReadModels`
         // writes them on that edge whether or not the panel is open (ADR-194 D4).
-        const doc = this._ctxService.getDoc()
-        ui.contextSetActors(doc?.actors ?? [])
-        // `contextSetVars` is NOT called here any more (ADR-111): its sole
-        // writer is `_refreshDocReadModels()`, on the document edge, because
-        // the navigator's semantic side reads it from outside the floor.
-        ui.contextSetRequirements(doc?.requirements ?? [], doc?.given ?? [])
+        // The document's own lists (actors, variables, requirements, facts) are
+        // NOT written here: their writer is `_refreshDocReadModels()`, on the
+        // document edge, because panels outside the floor read them too (ADR-111).
         // Refresh the whole-doc Why-tree overview — add/answer/edit all reshape it
         // (ADR-052 Phase 3; one re-projection path — PHILOSOPHY #5).
         ui.contextSetWhyTree(this._ctxService.whyTree())
@@ -3107,6 +3115,10 @@ export class ContextController {
     // edge, same reason as `variables`.
     const doc = this._ctxService.getDoc()
     ui.contextSetCriteriaDoc(doc ? criteriaSliceOf(doc) : null)
+    // Document intake shows what was added, and its steps open on it, with the
+    // floor closed (ADR-106 D4) — same edge (#480).
+    ui.contextSetActors(doc?.actors ?? [])
+    ui.contextSetRequirements(doc?.requirements ?? [], doc?.given ?? [])
     // An arm showing a check's pose follows the answer (ADR-197 D10).
     this._ctrl._graspCtrl?.syncArmCheck?.()
   }

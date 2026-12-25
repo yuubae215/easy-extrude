@@ -9,12 +9,13 @@ import { endUsersOf, isEndUser, jobFunctionOf } from '../../context/ActorStance.
 import { answersOf, countUnheard } from '../../context/CriteriaElicitation.js'
 import { lineStatus, LINE_STATUS, LINE_CHANGE, currentLine } from '../../context/CriteriaLine.js'
 import { hearingHistory, isRespondentFrozen, trialsOfActor } from '../../context/CriteriaHearing.js'
-import { gapOf, GAP, GAP_FACE } from '../../view/CriteriaGapMath.js'
+import { gapOf, GAP, GAP_MARK } from '../../view/CriteriaGapMath.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
 import { MixRadar } from './MixRadar.jsx'
 import { expectationScaleOf, sliderRest, WEIGHT_SLIDER } from '../../view/CriteriaScale.js'
 import { LINE_STANCE, STANCE_WORDS } from '../../view/LineStance.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /**
  * CriteriaHearingSteps — the step bodies of the criteria hearing (ADR-165 D3,
@@ -293,7 +294,7 @@ export function HearingHistory({ doc, actor }) {
       <div style={text('9px')}>Changed after seeing a trial:</div>
       {rounds.map(r => (
         <div key={`${r.actor}-${r.afterTrial}`} style={{ borderLeft: `3px solid ${r.safetyCut ? COLOR.dangerTone : COLOR.border}`, padding: '2px 7px', margin: '3px 0', ...text('10px', COLOR.textPrimary) }}>
-          {r.safetyCut && <b style={{ color: COLOR.dangerTone }}>⚠ safety was cut · </b>}
+          {r.safetyCut && <b style={{ color: COLOR.dangerTone }}><Mark name="warning" /> safety was cut · </b>}
           {r.actor}, after trial {r.afterTrial}{r.seen.length ? ` (saw ${r.seen.map(c => c.label).join(', ')}${r.chosen ? `; picked ${r.seen.find(c => c.id === r.chosen)?.label ?? r.chosen}` : ''})` : ' (no candidates were shown)'}:{' '}
           {r.changes.map(c => `${c.element ? elementLabel(c.element) : 'ratio'} ${c.field === 'weight' ? 'weight ' : ''}${CHANGE_WORD[c.change] ?? c.change} (${show(c.from)} → ${show(c.to)})`).join('; ')}
         </div>
@@ -352,7 +353,7 @@ function CandidateTable({ seen, chosen, expectations, callbacks, canChoose }) {
                   const g = exp ? gapOf(exp, a) : null
                   return (
                     <td key={c.id} style={{ ...cell, textAlign: 'center' }} data-testid={`gap-${c.id}-${e.key}`} data-gap={g ?? ''}>
-                      {g && <b style={{ color: GAP_TONE[g] }}>{GAP_FACE[g]} </b>}
+                      {g && <b style={{ color: GAP_TONE[g] }}><Mark name={GAP_MARK[g]} label={g} /> </b>}
                       {fmt(a.value)}{a.range ? <span style={text('9px')}> ({fmt(a.range[0])}–{fmt(a.range[1])})</span> : null}
                     </td>
                   )

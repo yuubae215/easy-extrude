@@ -16,7 +16,7 @@ import { noLayoutNote, noLayoutNoteVisible } from '../../view/LayoutPresence.js'
  *
  * Not a screen claim: it covers no other surface (only its own card takes
  * clicks — the 3D view around it still orbits), and it stands only when no
- * stage / requirements panel / guided story is up (`emptyScenePromptVisible`).
+ * stage / requirements panel / Document intake / guided story is up (`emptyScenePromptVisible`).
  * It waits `EMPTY_SCENE_SETTLE_MS` before showing, so a template load — which
  * empties the scene for a moment — does not flash it.
  *
@@ -28,10 +28,11 @@ export function EmptyScenePrompt() {
   const contextActive = useUIStore(s => s.context.active)
   const demoActive    = useUIStore(s => s.demo.active)
   const tourActive    = useUIStore(s => s.tour?.status === 'active')
+  const docIntakeOpen = useUIStore(s => s.docIntake !== null)
   const callbacks     = useUIStore(s => s.callbacks)
   const reduced       = useReducedMotion()
 
-  const wanted = emptyScenePromptVisible({ itemCount, stageClaimed, contextActive, demoActive })
+  const wanted = emptyScenePromptVisible({ itemCount, stageClaimed, contextActive, demoActive, docIntakeOpen })
   const [settled, setSettled] = useState(false)
   useEffect(() => {
     if (!wanted) { setSettled(false); return }

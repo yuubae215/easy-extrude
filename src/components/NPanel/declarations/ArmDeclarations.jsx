@@ -7,6 +7,7 @@ import { Section } from '../npanelShared.jsx'
 import { ChoiceSelect } from '../ChoiceSelect.jsx'
 import { ROBOT_MODELS, ROBOT_MODEL_STATE, REALISTIC_LOOK } from '../../../domain/robotModel.js'
 import { TRANSFER_STEP, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
+import { Mark } from '../../Chrome/Mark.jsx'
 
 /**
  * ArmDeclarations — what is declared about the ARM itself, on the robot's own
@@ -105,7 +106,7 @@ export function ArmDeclarations({ robotId }) {
       </label>
       {model?.state === ROBOT_MODEL_STATE.UNDECLARED && (
         <div data-testid="robot-model-undeclared" style={{ fontSize: '10px', color: COLOR.cautionTone, margin: '0 0 6px' }}>
-          ⚠ {model.reason} No arm is drawn and no kinematics are sent until it is.
+          <Mark name="warning" /> {model.reason} No arm is drawn and no kinematics are sent until it is.
         </div>
       )}
       <label data-declaration="reachEnvelope"
@@ -133,7 +134,7 @@ export function ArmDeclarations({ robotId }) {
         </div>
       )}
       {mismatch && (
-        <div style={{ fontSize: '10px', color: COLOR.cautionTone, margin: '2px 0 6px' }}>⚠ {mismatch}</div>
+        <div style={{ fontSize: '10px', color: COLOR.cautionTone, margin: '2px 0 6px' }}><Mark name="warning" /> {mismatch}</div>
       )}
 
       {/* What the arm is drawn as (ADR-164 D5) — a statement, not a control. */}
@@ -141,7 +142,7 @@ export function ArmDeclarations({ robotId }) {
         {loading
           ? 'appearance: loading the realistic mesh…'
           : fellBack
-            ? '⚠ appearance: lightweight skeleton — the realistic mesh could not be loaded'
+            ? <><Mark name="warning" /> appearance: lightweight skeleton — the realistic mesh could not be loaded</>
             : declared === 'skeleton'
               ? 'appearance: lightweight skeleton (set from the console)'
               // ADR-179 S4 (Q6): said here once, not in a toast — the look is
@@ -285,7 +286,7 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
           )}
           {t.state === TRANSFER_STATE.BROKEN && (
             <div style={{ width: '100%', color: COLOR.cautionTone }}>
-              ⚠ its {t.missing.join(' and ')} end is not in the scene — deleted or renamed
+              <Mark name="warning" /> its {t.missing.join(' and ')} end is not in the scene — deleted or renamed
             </div>
           )}
           {t.state === TRANSFER_STATE.OK && t.estimate && (
@@ -301,7 +302,7 @@ function TransferDeclarations({ robotId, transfers, onSet }) {
               )}
               {t.estimate.caution && (
                 <div data-testid="robot-transfer-estimate-caution" style={{ color: COLOR.cautionTone }}>
-                  ⚠ {t.estimate.caution}
+                  <Mark name="warning" /> {t.estimate.caution}
                 </div>
               )}
             </div>

@@ -14,6 +14,7 @@ import { GRASP_RELATION_STATE, relationWordsFor } from '../../../domain/graspRel
 import { Section } from '../npanelShared.jsx'
 import { glossary, TERM } from '../../../view/Glossary.js'
 import { inputWords } from '../../../view/InputWords.js'
+import { Mark } from '../../Chrome/Mark.jsx'
 
 /**
  * GraspDeclarations — what the grasp RELATION (object × hand) declares: HOW the
@@ -496,7 +497,7 @@ export function RelationDeclarations({ objectRef }) {
   return (
     <Section title={`${glossary(TERM.GRASP_RELATION).label} (object × hand)`}>
       <div data-testid="grasp-relation-title" style={{ fontSize: '11px', color: COLOR.textPrimary, marginBottom: '4px' }}>
-        {words?.broken ? '⚠ ' : ''}{objectLabel} × {relation?.tcpLabel ?? 'hand not declared'}
+        {words?.broken && <><Mark name="warning" />{' '}</>}{objectLabel} × {relation?.tcpLabel ?? 'hand not declared'}
       </div>
       {!relation && (
         <div style={{ fontSize: '10px', color: COLOR.textSecondary, marginBottom: '4px' }}>

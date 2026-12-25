@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { COLOR } from '../../theme/tokens.js'
 import { intakeExamples } from '../../context/IntakeExamples.js'
+import { Mark } from '../Chrome/Mark.jsx'
 
 /** What the form was opened with: an example's entry, or nothing. */
 const OWN = Object.freeze({ id: 'own', label: null, entry: null })
@@ -14,7 +15,8 @@ const FONT = 'system-ui, -apple-system, sans-serif'
  *
  * The form itself is the SAME one the Expert tab shows (ADR-063 — one submit
  * predicate, one commit path); an example only supplies the values it starts
- * from. "Write my own" opens it blank. Which one is open is a draft, like the
+ * from. "Write my own" opens it blank, and the
+ * form's Cancel comes back to the list. Which one is open is a draft, like the
  * form's text: it lives here, and leaving the step drops it.
  *
  * @param {object} props
@@ -22,7 +24,7 @@ const FONT = 'system-ui, -apple-system, sans-serif'
  * @param {{actors: object[], variables: object[], requirements: object[]}} props.lists
  * @param {boolean} props.startOpen  a forked template brings its own example chips, inside the form
  * @param {(entry: object) => void} props.onAdd
- * @param {(p: {initial: object|null, onAdd: (entry: object) => void}) => import('react').ReactNode} props.renderForm
+ * @param {(p: {initial: object|null, onAdd: (entry: object) => void, onCancel: () => void}) => import('react').ReactNode} props.renderForm
  */
 export function GuidedEntry({ kind, lists, startOpen, onAdd, renderForm }) {
   const [open, setOpen] = useState(startOpen ? OWN : null)
@@ -48,20 +50,19 @@ export function GuidedEntry({ kind, lists, startOpen, onAdd, renderForm }) {
             <span style={{ display: 'block', marginTop: '2px', fontSize: '11px', lineHeight: 1.4, color: COLOR.textSecondary }}>{x.detail}</span>
           </button>
         ))}
-        <TextButton onClick={() => setOpen(OWN)}>✎ Write my own</TextButton>
+        <TextButton onClick={() => setOpen(OWN)}><Mark name="pencil" /> Write my own</TextButton>
       </div>
     )
   }
 
   return (
     <div ref={formRef} data-guided-form={open.id}>
-      <TextButton onClick={() => setOpen(null)}>← Back to examples</TextButton>
       {open.entry && (
         <p style={{ margin: '0 0 6px', fontSize: '11px', lineHeight: 1.4, color: COLOR.cautionTone }}>
           {open.label}: these are example values. Change what differs in your cell, then add it.
         </p>
       )}
-      {renderForm({ initial: open.entry, onAdd: entry => { onAdd(entry); setOpen(null) } })}
+      {renderForm({ initial: open.entry, onAdd: entry => { onAdd(entry); setOpen(null) }, onCancel: () => setOpen(null) })}
     </div>
   )
 }
