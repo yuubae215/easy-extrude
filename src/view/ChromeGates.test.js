@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  gateGrab, gateEdit, gateStack, gateDelete,
+  gateGrab, gateRotate, gateEdit, gateStack, gateDelete,
   gateFrameTransform, gateFrameDelete, gateExtrudeRect, gateUndo, gateRedo,
 } from './ChromeGates.js'
 import { TOOL_MOUNT_EDIT_DEFERRED_REASON } from '../domain/robotTool.js'
@@ -26,6 +26,7 @@ const link     = () => fake(SpatialLink)
 test('a locked gate ALWAYS carries a reason; an open gate never does (no silent disabled)', () => {
   const samples = [
     gateGrab(null), gateGrab(solid()), gateGrab(imported()),
+    gateGrab(link()), gateRotate(null), gateRotate(solid()), gateRotate(imported()), gateRotate(measure()), gateRotate(frame('Origin')),
     gateEdit(null), gateEdit(solid()), gateEdit(frame()), gateEdit(region()), gateEdit(link()),
     gateStack(null), gateStack(solid()), gateStack(measure()),
     gateDelete(null), gateDelete(solid()),
@@ -87,4 +88,18 @@ test('…but it can be deleted: a robot with no tcp is a declared state, not a f
   assert.equal(gateFrameDelete(tcp).enabled, true)
   assert.equal(gateFrameDelete(frame('Origin')).enabled, false)
   assert.match(gateFrameDelete(null).reason, /Select a frame/)
+})
+
+test('gateRotate opens for what RotationHandler can turn: Solids and free frames', () => {
+  assert.equal(gateRotate(solid()).enabled, true)
+  assert.equal(gateRotate(frame('TCP')).enabled, true)
+  for (const o of [null, imported(), measure(), region(), link(), frame('Origin')]) assert.equal(gateRotate(o).enabled, false)
+})
+
+test('the general gates answer for a frame and a link too, so the toolbar needs one row (ADR-204)', () => {
+  assert.match(gateGrab(frame('Origin')).reason, /Origin frame is fixed/)
+  assert.match(gateDelete(frame('Origin')).reason, /Origin frame is fixed/)
+  assert.equal(gateGrab(frame('TCP')).enabled, true)
+  assert.equal(gateGrab(link()).enabled, false)
+  assert.equal(gateStack(frame('TCP')).enabled, false)
 })

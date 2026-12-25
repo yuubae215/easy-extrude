@@ -438,9 +438,9 @@ const DECLARED_VOCABULARIES = {
 // distinct 187 → 183 (#1f3a1f / #3a1f1f / #357035 / #703535 had no other user).
 // 2026-12-13: 682 → 674. ADR-183 rewrote the offer banner on chrome tokens — its
 // eight-entry link-type colour table (only `contains` is ever offered) went with it.
-// 664 → 658 (ADR-205): the LINK NETWORK panel left with its own greys and node colours; distinct falls to 181.
-const UNDECLARED_OCCURRENCE_BASELINE = 658   // Issue #498: one dropdown and one search field shared by the N panel's lists
-const UNDECLARED_DISTINCT_BASELINE   = 181
+// 663 → 657 (ADR-205): the LINK NETWORK panel left with its own greys and node colours; distinct loses one.
+const UNDECLARED_OCCURRENCE_BASELINE = 657
+const UNDECLARED_DISTINCT_BASELINE   = 180
 
 const HEX_LITERAL = /#[0-9a-fA-F]{6}\b|\b0x[0-9a-fA-F]{6}\b/g
 

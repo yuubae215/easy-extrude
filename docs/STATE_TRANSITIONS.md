@@ -388,30 +388,9 @@ The `wasDragging` guard prevents double-confirm when the toolbar button is tappe
 ## Mobile Toolbar State Machine
 
 On narrow screens (`window.innerWidth < 768`), a floating toolbar replaces keyboard shortcuts.
-The toolbar shows a **fixed set of buttons per state** — buttons are disabled (not hidden)
-to prevent layout shifts.
-
-```
-App state                   Toolbar buttons (→ always the same count)
-──────────────────────────────────────────────────────────────────────────
-grab.active                 [✓ Confirm]  [✕ Cancel]
-faceExtrude.active          [✓ Confirm]  [✕ Cancel]
-placeTool !== null          [✕ Done]     (ADR-103: モードではないので「抜ける」ではなく「解除」)
-──────────────────────────────────────────────────────────────────────────
-Object Mode                 [+ Add]  [Edit*]  [Delete*]
-  * disabled if no selection
-──────────────────────────────────────────────────────────────────────────
-Edit · 1D (MeasureLine)     [← Object]
-──────────────────────────────────────────────────────────────────────
-Edit · 2D-Sketch            [← Object]  [Extrude*]
-  * disabled until rect area > 0.01
-──────────────────────────────────────────────────────────────────────────
-Edit · 2D-Extrude           [✓ Confirm]  [✕ Cancel]
-──────────────────────────────────────────────────────────────────────────
-Edit · 3D                   [← Object]  [Vertex]  [Edge]  [Face]  [Extrude*]
-  * disabled until a Face is in editSelection; active sub-mode highlighted
-──────────────────────────────────────────────────────────────────────────
-```
+Every state shows the same six slots; what a state cannot do is locked or left as an empty place,
+never removed (ADR-204). The buttons of each state: `docs/code_contracts/ui_layout.md` § Mobile Toolbar
+Stability (the one table).
 
 Toolbar button taps use `click` events, not pointer events, so they are
 unaffected by the canvas target guard above.

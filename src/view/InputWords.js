@@ -61,7 +61,7 @@ export const INPUT_WORDS = Object.freeze({
   FACE_SELECTED:    row('E to extrude', 'Drag to pull it out'),
 
   // Grab.
-  STACK_OFF:        row('Free (S: stack)', 'Free (no stacking)'),
+  STACK_OFF:        row('Free (S: stack)', 'No stack'),
   FACE_SNAP_OFF:    row('Alt: no snap', 'Snap button: no snap'),
 
   // Panels.

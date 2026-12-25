@@ -6,78 +6,29 @@ Detail file for `docs/CODE_CONTRACTS.md` Section 3.
 
 ## Mobile Toolbar Stability
 
-- **Principle**: Mobile UI elements must maintain consistent layout dimensions and button placements to prevent misclicks caused by layout shifts during state changes.
-- **Concrete Rule**: Each mode shows a fixed number of slots. Object mode uses **5 slots** (widest); Edit 3D uses **4 slots**. Within a mode, use `disabled: true` for temporarily unavailable actions. Pad with `{ spacer: true }` invisible placeholders so the slot count stays constant and the toolbar width never changes.
+- **Principle**: the row under the thumb must not move while the eyes are on the 3D view (PHILOSOPHY #15).
+- **Concrete Rule (ADR-204)**: every state shows **six equal slots**, and a place keeps its role. Build a row only through `toolbarRow({ first, tools, last })` (`src/view/ToolbarRow.js`) — name the role, never an index. What a state leaves out stays as an empty slot.
 
-| Mode | Slot 1 | Slot 2 | Slot 3 | Slot 4 | Slot 5 |
-|------|--------|--------|--------|--------|--------|
-| Object (generic / no selection) | Add | Grab | Edit | Delete | Stack |
-| Object (Solid selected) | Add | **Grab** | Edit | Delete | Rotate |
-| Object (CoordinateFrame selected) | Add Frame | **Move** | *(spacer)* | Delete | Rotate |
-| Edit 2D sketch | <- Object | *(spacer)* | *(spacer)* | Extrude | — |
-| Edit 2D extrude | Cancel | *(spacer)* | *(spacer)* | Confirm | — |
-| Edit 3D | <- Object | Vertex | Edge | Face | — |
-| Grab active | Cancel | Stack | *(spacer)* | Confirm | — |
-| Rotate active | Cancel | *(spacer)* | *(spacer)* | Confirm | — |
+| State | 1 (leave) | 2 | 3 | 4 | 5 | 6 (go on / finish) |
+|------|--------|--------|--------|--------|--------|--------|
+| Object, whatever is selected | Add (`+ Frame` on a CoordinateFrame) | Grab | Rotate | Delete | Stack / No stack | Edit |
+| Grab | Cancel | Along X | Along Y | Along Z | Snap / No snap (a Solid only) | Confirm |
+| Rotate | Cancel | Turn X | Turn Y | Turn Z | — | Confirm |
+| Edit 3D | Back | Vertex | Edge | Face | — | — |
+| Edit 1D | Back | — | — | — | — | — |
+| Edit 2D sketch | Back | — | — | — | — | Extrude |
+| Edit 2D extrude | Cancel | — | — | — | — | Confirm |
+| Placing a measure / frame, picking a link or mount target | Cancel | — | — | — | — | — |
+| Place tool armed | — | — | — | — | — | Done |
 
-**Semantic slot rule (transient operation bars)**: Slot 1 is always Cancel/Back (retreat). Slot 4 is always Confirm (advance). Slots 2–3 are contextual tools. This fixed semantic mapping enables muscle memory — users always tap the same corner to abandon or commit an operation, regardless of what operation is active.
+- **What a kind of thing cannot do is locked in place, with its reason** (`disabled` + `reason` from one `ChromeGates` call); it is never left out and never swapped for another button. The gates answer for every kind, so `UIStateManager` has one Object row and no per-kind branch.
+- **One picture, one meaning.** Two buttons that do different things do not share an icon, and an on/off button shows its off state with a slash and a word (`No stack`). The word says the act, not the icon again (`Along X`, not `X`).
+- **A word fits its slot at 320px** (about 46px of 11px text: `Confirm`, `No stack`, `Along X` are the longest).
+- Slot 6 takes a second tap meant for Confirm, so nothing there may delete or declare anything.
+- Duplicate and the other rare acts are in the long-press menu. Face extrude is a gesture (drag a face; lifting confirms).
+- The Stack button sets `stackMode` before the Grab starts; `GrabOperationHandler.start()` keeps it, and the end of the gesture turns the assist back on (ADR-071).
 
-### Why sequential (pack-left) mapping is forbidden
-
-3D modelling operations demand high visual attention on the canvas preview. When a user's eyes are tracking a grab position or rotation angle, they cannot afford to scan the toolbar to locate Cancel or Confirm. If those buttons shift position because a different operation has one fewer contextual tool, every operation becomes a visual search task.
-
-The forbidden anti-pattern is **sequential mapping**: filling slots left-to-right with only the available buttons, so the slot count drops when fewer actions are relevant. This makes Cancel appear at index 0 in Measure mode but at index 2 in Rotate mode — breaking muscle memory silently.
-
-The correct pattern is **semantic mapping**: slot semantics are fixed for the entire category of transient operation bars, regardless of how many contextual tools the current operation needs. Missing actions become spacers, never position shifts.
-
-### Transient operation bar — 4-slot layout contract
-
-All states that interrupt Object mode (Grab, Rotate, Edit-extrude, Edit-sketch, Measure, Frame-placement, Map) use a **4-slot bar**. The semantic assignment is:
-
-| Index | Role | Visual treatment |
-|-------|------|-----------------|
-| **0** (leftmost) | **Cancel / Back** — always retreat | `danger: true` |
-| **1** | Contextual tool A | `active` reflects toggle state |
-| **2** | Contextual tool B | `active` reflects toggle state |
-| **3** (rightmost) | **Confirm / Advance** — always commit | default style |
-
-When no contextual tool is needed, use `{ spacer: true }` at slots 1 and/or 2. Never omit the slot — omission causes index shift.
-
-```js
-// ❌ forbidden — Cancel moves from index 0 to index 1 when a contextual tool is absent
-this._uiView.setMobileToolbar([
-  { icon: ICONS.confirm, label: 'Confirm', onClick: () => this._confirm() },
-  { icon: ICONS.cancel,  label: 'Cancel',  onClick: () => this._cancel(), danger: true },
-])
-
-// ✓ correct — semantic positions are fixed; absent tools become spacers
-this._uiView.setMobileToolbar([
-  { icon: ICONS.cancel,  label: 'Cancel',  onClick: () => this._cancel(), danger: true }, // [0] always
-  { spacer: true },                                                                         // [1] unused
-  { spacer: true },                                                                         // [2] unused
-  { icon: ICONS.confirm, label: 'Confirm', onClick: () => this._confirm() },               // [3] always
-])
-```
-
-Object mode is a **5-slot home state** with different semantics (Add / Grab / Edit / Delete / Rotate-or-Stack) — it does not follow the 4-slot transient rule. ADR-042 defines the target unified 4-slot design (`[ Deselect | Grab | Rotate | Add [Context] ]`) to be adopted in a future implementation pass.
-
-`{ spacer: true }` renders as a `visibility: hidden` div of identical dimensions. It occupies layout space without being tappable.
-
-Grab and Edit are disabled for `ImportedMesh`. Edit and Stack are also disabled for `CoordinateFrame` (CF has its own toolbar). Delete remains enabled for all object types. Dup was removed from the toolbar to make room for Grab; it remains available via the long-press context menu. All Object-mode slots maintain consistent disabled states so slot positions never shift.
-
-**Origin CF disabled actions**: Move, Delete, and Rotate are disabled for the Origin CF (`name === 'Origin'`) since it is rigidly fixed to its parent Solid's centroid. Only Add Frame remains enabled. ADR-042 §2 defines the planned locked-state visual treatment (🔒 icon + toast) to replace the current silent `disabled` state.
-
-**CoordinateFrame exception**: when a CoordinateFrame is selected the entire toolbar switches to a specialised 5-slot layout `[Add Frame | Move | spacer | Delete | Rotate]`. Slot 2 (Move/Grab) and slot 5 (Rotate) intentionally mirror the Solid toolbar positions so that the muscle memory for "tap slot 2 to move, tap slot 5 to rotate" carries across both entity types. Add Frame (slot 1) is **always enabled** — even for the auto-managed Origin CF, adding a child CF is valid per ADR-037.
-
-**Axis sub-bar during Grab / Rotate** (planned, ADR-042): a floating axis selector bar will appear above the main toolbar during Grab/Rotate: `[ X | Y | Z ]` for Rotate, `[ X | Y | Z | XY-plane ]` for Grab. The last-used axis is remembered. This supersedes the 5-slot Grab bar expansion planned in ADR-024 §Future; the transient bar will remain 4 slots.
-
-The Object-mode Stack button pre-sets `_grab.stackMode` before a grab gesture. `_startGrab()` does not reset `stackMode`, so the pre-set is respected. `_confirmGrab()` and `_cancelGrab()` reset it to `false` when the grab ends.
-
-Face extrude on mobile is a gesture-only operation (tap face -> drag -> release = confirm). No Extrude button is shown in Edit 3D.
-
-**Consolidated update (2026-07-02, migrated from the CODE_CONTRACTS.md index row — where this overlaps the text above, this is newer):**
-
-Fixed slot counts per mode; use `disabled` + `{spacer: true}` to prevent layout shifts. Object mode (5 slots): `[Add | Grab | Edit | Delete | Rotate-or-Stack]`. Solid selected: slot 5 = Rotate. CF selected: `[Add Frame | Move | spacer | Delete | Rotate]` — slots 2 (Move) and 5 (Rotate) intentionally mirror Solid positions for cross-entity muscle memory; Add Frame is always enabled even for Origin CF. Dup removed from toolbar; remains in long-press context menu. Semantic slot rule for transient operation bars: slot 1 = Cancel/Back, slot 4 = Confirm — fixed regardless of which operation is active.
+Asked at: `src/view/ToolbarRow.test.js` (every state: slot count, role places, icon meanings, one caller) and `e2e/toolbar-labels-phone.spec.js` (rendered places and cut words at 320 / 375px).
 
 ## Mobile Touch Gesture Model (2026-03-28, updated Phase 2)
 

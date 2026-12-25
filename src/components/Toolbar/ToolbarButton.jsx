@@ -7,10 +7,13 @@ import { iconMarkup } from '../../view/IconMarkup.js'
 /**
  * ToolbarButton — one slot in the mobile toolbar.
  *
- * Matches the visual spec from UIView.setMobileToolbar() exactly:
+ * How a slot looks (the row and its places: `view/ToolbarRow.js`):
  * - indicator: read-only info chip (light blue tint)
  * - active:    currently active action (blue tint + border + breathing glow —
  *              Tier A "this mode is engaged", ADR-065 Phase 3)
+ *              A button that can be on or off passes a boolean, and says it to a
+ *              screen reader (`aria-pressed`); a plain action passes nothing.
+ * - primary:   finishes the operation (Confirm / Done — green tint)
  * - danger:    destructive action (red tint)
  * - disabled:  stylized LOCKED state (dashed border, legible label); a tap
  *              surfaces the gate predicate's reason via `onLockedTap(reason)`
@@ -22,15 +25,15 @@ import { iconMarkup } from '../../view/IconMarkup.js'
  */
 export function ToolbarButton({
   icon, label, onClick,
-  active = false, danger = false, disabled = false, indicator = false,
+  active, danger = false, primary = false, disabled = false, indicator = false,
   reason = null, onLockedTap = null,
 }) {
   const reduced = useReducedMotion()
   const { pressed, handlers } = useHoverPress()
 
-  const bg     = indicator ? rgba(COLOR.accent, 0.06) : disabled ? 'transparent'              : active ? rgba(COLOR.accent, 0.15) : danger ? 'rgba(192,57,43,0.18)'  : 'rgba(255,255,255,0.06)'
-  const border = indicator ? rgba(COLOR.accent, 0.18) : disabled ? 'rgba(255,255,255,0.14)'   : active ? rgba(COLOR.accent, 0.5)  : danger ? 'rgba(231,76,60,0.5)'   : 'rgba(255,255,255,0.12)'
-  const color  = indicator ? COLOR.accent             : disabled ? '#6a6a6a'                  : active ? COLOR.accent             : danger ? '#e74c3c'                : '#d8d8d8'
+  const bg     = indicator ? rgba(COLOR.accent, 0.06) : disabled ? 'transparent'              : active ? rgba(COLOR.accent, 0.15) : danger ? 'rgba(192,57,43,0.18)'  : primary ? rgba(COLOR.factTone, 0.14) : 'rgba(255,255,255,0.06)'
+  const border = indicator ? rgba(COLOR.accent, 0.18) : disabled ? 'rgba(255,255,255,0.14)'   : active ? rgba(COLOR.accent, 0.5)  : danger ? 'rgba(231,76,60,0.5)'   : primary ? rgba(COLOR.factTone, 0.5)  : 'rgba(255,255,255,0.12)'
+  const color  = indicator ? COLOR.accent             : disabled ? COLOR.textSecondary        : active ? COLOR.accent             : danger ? '#e74c3c'                : primary ? COLOR.factTone             : '#d8d8d8'
 
   const Tag = indicator ? 'div' : 'button'
   const interactive = !indicator && !disabled
@@ -56,6 +59,7 @@ export function ToolbarButton({
     <Tag
       onClick={handleClick}
       aria-disabled={disabled || undefined}
+      aria-pressed={interactive && typeof active === 'boolean' ? active : undefined}
       title={disabled && reason ? reason : undefined}
       {...(interactive ? handlers : {})}
       style={{
@@ -64,9 +68,11 @@ export function ToolbarButton({
         alignItems:       'center',
         justifyContent:   'center',
         gap:              '3px',
-        padding:          '6px 1px',   // six slots on a phone: CONFIRM needs the width (#492)
-        flex:             '1 0 0',
-        minHeight:        '48px',
+        padding:          '6px 1px',   // six slots on a phone: Confirm needs the width (#492)
+        flex:             '1 1 0',     // equal slots: a long word never widens its own
+        minWidth:         0,
+        boxSizing:        'border-box',
+        minHeight:        '50px',
         background:       bg,
         border:           `1px solid ${border}`,
         borderRadius:     '10px',
@@ -81,16 +87,15 @@ export function ToolbarButton({
         transition,
         ...(disabled && !indicator ? lockedStyle() : {}),
         ...(motion.transform ? { transform: motion.transform } : {}),
-        ...activeGlow(interactive && active, reduced),
+        ...activeGlow(interactive && !!active, reduced),
       }}
     >
-      <IconSlot icon={icon} />
+      <IconSlot icon={icon} dim={disabled && !indicator} />
       <span style={{
-        fontSize:      '9px',
+        fontSize:      '11px',
+        lineHeight:    '1.25',
         fontWeight:    '500',
         letterSpacing: '0',
-        textTransform: 'uppercase',
-        opacity:       (disabled && !indicator) ? '0.55' : '0.7',
         width:         '100%',
         textAlign:     'center',
         overflow:      'hidden',
@@ -103,10 +108,10 @@ export function ToolbarButton({
   )
 }
 
-function IconSlot({ icon }) {
+function IconSlot({ icon, dim }) {
   const style = {
     display: 'flex', alignItems: 'center', justifyContent: 'center',
-    width: '20px', height: '20px',
+    width: '22px', height: '22px', opacity: dim ? 0.55 : 1,
   }
   if (typeof icon === 'string' && icon.startsWith('<svg')) {
     return <span style={style} dangerouslySetInnerHTML={iconMarkup(icon)} />
