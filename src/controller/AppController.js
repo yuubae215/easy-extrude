@@ -663,6 +663,7 @@ export class AppController {
       selectedId:  () => this._activeObj?.id ?? null,
       ctxService:  this._ctxService,
       worldPoseOf: id => this._service.worldPoseOf(id),
+      isTrying:    () => this._ctxCtrl?.isTrying ?? false,
       createView:  () => new LookPlaceView(this._sceneView.scene),
     })
     // Declare the selected zone's owner — in the speaker's name or "none" (O2).

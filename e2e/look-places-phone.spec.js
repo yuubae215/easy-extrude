@@ -56,4 +56,7 @@ test('the undecided camera: 100 mm is "no" for the whole part and "yes" for a ma
   if (process.env.SHOT) { await page.waitForTimeout(700); await page.screenshot({ path: process.env.SHOT + '-place.png' }) }
   await store(page, 's.callbacks.onTryValue("conflict_v_working_distance", 100)')
   await expect.poll(() => store(page, 'return (s.context.trial?.checks ?? []).map(c => c.status)')).toEqual(['fail', 'pass'])
+  // The rectangle is drawn there with the answer, so it is not listed as "drawn once you decide".
+  await expect.poll(() => store(page, 'return s.context.trial.later')).toEqual([])
+  if (process.env.SHOT) { await page.waitForTimeout(1200); await page.screenshot({ path: process.env.SHOT + '-trial.png' }) }
 })

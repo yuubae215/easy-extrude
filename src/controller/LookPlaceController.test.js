@@ -11,11 +11,12 @@ test('the places of the selected part are drawn, follow it, and are redrawn only
     { ref: 'b', id: 'fb', partRef: 'box', size: null, margin: null },
     { ref: 'c', id: 'fc', partRef: 'other', size: [5, 5], margin: null },
   ]
-  let doc = {}
+  let doc = {}, trying = false
   const ctrl = new LookPlaceController({
     selectedId: () => selected,
     ctxService: { getDoc: () => doc, refForSceneId: id => ({ solid: 'box', plain: null })[id] ?? null, lookPlaces: () => places },
     worldPoseOf: () => ({ position: { x, y: 0, z: 0 }, quaternion: { x: 0, y: 0, z: 0, w: 1 } }),
+    isTrying: () => trying,
     createView: () => ({ show: d => shown.push(d) }),
   })
   ctrl.tick()
@@ -38,6 +39,10 @@ test('the places of the selected part are drawn, follow it, and are redrawn only
   selected = 'plain'
   ctrl.tick()
   assert.deepEqual(shown.at(-1), [])
-  selected = 'solid'; ctrl.tick(); doc = null; ctrl.tick()
+  selected = 'solid'; trying = true; ctrl.tick()
+  assert.deepEqual(shown.at(-1), [], 'a tried value draws them itself')
+  trying = false; ctrl.tick()
+  assert.equal(shown.at(-1).length, 1)
+  doc = null; ctrl.tick()
   assert.deepEqual(shown.at(-1), [])
 })

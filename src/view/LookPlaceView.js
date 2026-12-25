@@ -6,7 +6,8 @@
  * own label.
  *
  * What is behind the part is drawn faint, so a place on the far side is still found.
- * Tier: Fact (原則 #30) — it stands still. Sole owner: `LookPlaceController` (原則 #4 / #9).
+ * Tier: Fact (原則 #30) — it stands still. Owners, one instance each (原則 #4 / #9):
+ * `LookPlaceController`, and `TrialView` while a value is tried.
  */
 import * as THREE from 'three'
 import { COLOR, hexNumber } from '../theme/tokens.js'
@@ -28,26 +29,28 @@ export class LookPlaceView {
 
   /**
    * Draw these places in place of the ones drawn before.
-   * @param {{frame: object[], margin: object[]|null}[]} drawn
+   * @param {{frame: object[], margin: object[]|null, tone?: string}[]} drawn  `tone` — a
+   *   colour of `tokens.js`, when the rectangle also says an answer
    */
   show(drawn) {
     this._clear()
-    for (const { frame, margin } of drawn) {
-      this._fill(frame)
-      this._loop(frame, new THREE.LineBasicMaterial({ color: TONE }))
-      this._loop(frame, new THREE.LineBasicMaterial({ color: TONE, transparent: true, opacity: 0.25, depthTest: false }))
+    for (const { frame, margin, tone } of drawn) {
+      const color = tone ? hexNumber(tone) : TONE
+      this._fill(frame, color)
+      this._loop(frame, new THREE.LineBasicMaterial({ color }))
+      this._loop(frame, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.25, depthTest: false }))
       if (margin) {
         const side = Math.min(...around(margin).map((p, i, all) => (i % 2 ? Infinity : p.distanceTo(all[i + 1]))))
-        this._loop(margin, new THREE.LineDashedMaterial({ color: TONE, dashSize: side / 12, gapSize: side / 12 })).computeLineDistances()
+        this._loop(margin, new THREE.LineDashedMaterial({ color, dashSize: side / 12, gapSize: side / 12 })).computeLineDistances()
       }
     }
   }
 
   /** A line one pixel wide is lost on a phone; the area itself is not. */
-  _fill([a, b, c, d]) {
+  _fill([a, b, c, d], color) {
     const at = [a, b, c, a, c, d].map(p => new THREE.Vector3(p.x, p.y, p.z))
     this._group.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(at), new THREE.MeshBasicMaterial({
-      color: TONE, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false,
+      color, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     })))
   }

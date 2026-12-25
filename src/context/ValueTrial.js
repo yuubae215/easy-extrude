@@ -9,8 +9,9 @@
  * Pure (PHILOSOPHY #3).
  */
 
-import { drawableLayout, resolverOf } from './LayoutReferences.js'
+import { drawableLayout, layoutForChecks, resolverOf } from './LayoutReferences.js'
 import { compileLayout, buildRefMap } from '../layout/LayoutCompiler.js'
+import { isLookPlace, layoutWorldPose, lookRectangle } from '../domain/lookPlace.js'
 import { cameraDeclarationOf } from '../domain/visionCamera.js'
 
 const TRIAL_REF = 'd_trial'
@@ -37,6 +38,31 @@ function poseOf(object) {
   if (object?.type === 'Solid') return { position: object.position, rotation: object.orientation }
   if (object?.type === 'CoordinateFrame' && object.parentId === null) return { position: object.translation, rotation: object.rotation }
   return null
+}
+
+/**
+ * The places to look at that these checks judged, where they stand in the document of a
+ * trial (ADR-208 D4): what has to be seen, next to the camera the value places. One row
+ * per place; when several checks ask about it, one "no" is a "no". A place nothing could
+ * be said about is not drawn.
+ * @param {object} doc     `withTrial(…)`
+ * @param {object[]} checks  rows of `ContextService.projectChecks()` for that document
+ * @returns {{ref: string, status: 'pass'|'fail', frame: object[], margin: object[]|null}[]}
+ */
+export function trialPlaces(doc, checks) {
+  const byRef = new Map((layoutForChecks(doc)?.entities ?? []).map(e => [e.ref, e]))
+  return [...byRef.values()].filter(isLookPlace).flatMap(place => {
+    const judged = checks.filter(c => c.predicate?.target === place.ref && (c.status === 'pass' || c.status === 'fail'))
+    if (judged.length === 0) return []
+    // Judged, so it has a size and a place in the world.
+    const { pose } = layoutWorldPose(byRef, place)
+    const { size } = place.lookArea
+    const margin = Math.max(0, ...judged.map(c => c.predicate.margin ?? 0))
+    return [{
+      ref: place.ref, status: judged.some(c => c.status === 'fail') ? 'fail' : 'pass',
+      frame: lookRectangle(size, pose).corners, margin: margin ? lookRectangle(size, pose, margin).corners : null,
+    }]
+  })
 }
 
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
