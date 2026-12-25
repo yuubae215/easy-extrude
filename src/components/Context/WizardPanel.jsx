@@ -254,7 +254,7 @@ function ReviewScreen({ actors, variables, requirements, callbacks }) {
       </div>
       <div style={{ fontSize: '10px', color: '#999', lineHeight: 1.6, marginBottom: '8px' }}>
         Everything below is already committed to the document (each addition is
-        undoable). Finish to open the conflict matrix — or go back to add more.
+        undoable). Finish closes this form — or go back to add more.
       </div>
       <div style={{ fontSize: '10px', color: '#bbb', marginBottom: '4px' }}>
         {actors.length} actor{actors.length !== 1 ? 's' : ''} · {variables.length} variable{variables.length !== 1 ? 's' : ''} · {requirements.length} requirement{requirements.length !== 1 ? 's' : ''}
