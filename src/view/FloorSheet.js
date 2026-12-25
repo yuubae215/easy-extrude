@@ -51,6 +51,23 @@ export function toggledSize(size) {
   return floorSizeOrThrow(size) === FLOOR_SIZE.FOLDED ? FLOOR_SIZE.HALF : FLOOR_SIZE.FOLDED
 }
 
+/** Faster than this at release (px/ms) is a flick, not a placement. */
+const FLICK_SPEED = 0.4
+
+/**
+ * The height a dragged sheet settles at when the finger lifts (ADR-200 D5): the nearest
+ * one, or — on a flick — the next one the way the finger was going.
+ *
+ * @param {{ at: number, speed: number, tops: Record<string, number> }} p  `at` = the sheet's
+ *   top edge above the window's bottom (px), `speed` = upwards, px/ms, `tops` = the top edge of each `FLOOR_SIZE`
+ * @returns {string} a `FLOOR_SIZE`
+ */
+export function sizeOnRelease({ at, speed, tops }) {
+  if (speed > FLICK_SPEED)  return ORDER.find(size => tops[size] > at) ?? FLOOR_SIZE.LARGE
+  if (speed < -FLICK_SPEED) return ORDER.findLast(size => tops[size] < at) ?? FLOOR_SIZE.FOLDED
+  return ORDER.reduce((best, size) => Math.abs(tops[size] - at) < Math.abs(tops[best] - at) ? size : best)
+}
+
 /** Who can stand at the bottom edge of a narrow layout. */
 export const SHEET = Object.freeze({ REQUIREMENTS: 'requirements', INTAKE: 'intake' })
 

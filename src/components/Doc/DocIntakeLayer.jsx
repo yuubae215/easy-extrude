@@ -2,12 +2,13 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { WizardPanel } from '../Context/WizardPanel.jsx'
 import { IntakePanel } from '../Context/IntakePanel.jsx'
-import { BOTTOM_TIER, bottomEdgeOffset, floorHeight, transientOverlayLeft } from '../../view/EdgeOccupancy.js'
+import { BOTTOM_TIER, bottomEdgeOffset, transientOverlayLeft } from '../../view/EdgeOccupancy.js'
 import { DOC_INTAKE_TAB, DOC_INTAKE_TABS, mayCoverRole } from '../../view/DocIntake.js'
 import { NAVIGATOR_ROLES } from '../../view/NavigatorSides.js'
 import { FLOOR_STANCE, SHEET, sheetIsBehind } from '../../view/FloorSheet.js'
 import { useLeftDockWidth, useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { FloorSheetHandle } from '../Context/FloorSheetHandle.jsx'
+import { useSheetDrag } from '../Context/useSheetDrag.js'
 
 /**
  * DocIntakeLayer — 文書の入口 (Wizard / Intake) の**恒久住所** (ADR-112)。
@@ -53,11 +54,12 @@ export function DocIntakeLayer() {
   const setSize   = useUIStore(s => s.actions.docIntakeSetSize)
   const behind    = useUIStore(s => sheetIsBehind(s, SHEET.INTAKE, isMobile))
 
+  const sheet     = useSheetDrag({ edge, onSize: setSize })
+
   if (!docIntake) return null
 
-  const folded   = isMobile && edge.floor === FLOOR_STANCE.FOLDED
+  const folded   = isMobile && edge.floor === FLOOR_STANCE.FOLDED && !sheet.dragging
   const title    = <span style={{ fontWeight: 'bold', color: COLOR.textPrimary, flex: isMobile ? '1 1 0' : undefined }}>Document intake</span>
-  const bottom   = bottomEdgeOffset({ ...edge, tier: isMobile ? BOTTOM_TIER.FLOOR : BOTTOM_TIER.DOCK })
   // 未宣言の役割は throw する — 3 つ目の役割が生まれた日に「覆ってよい」へ
   // 黙って落ちない (原則 #31)。
   const left     = transientOverlayLeft({
@@ -70,10 +72,9 @@ export function DocIntakeLayer() {
     <div data-doc-intake style={{
       position:   'fixed',
       ...(isMobile
-        ? { height: `${floorHeight(edge)}px`, borderTop: `1px solid ${COLOR.border}` }
-        : { top: '40px', borderRight: `1px solid ${COLOR.border}` }),
+        ? { ...sheet.style, borderTop: `1px solid ${COLOR.border}` }
+        : { top: '40px', bottom: `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.DOCK })}px`, borderRight: `1px solid ${COLOR.border}` }),
       left:       `${left}px`,
-      bottom:     `${bottom}px`,
       width:      isMobile ? '100vw' : '420px',
       background: rgba(COLOR.surface, 0.98),
       // Transient overlay (like the Template Gallery), so it may sit above the
@@ -89,7 +90,7 @@ export function DocIntakeLayer() {
       boxSizing:  'border-box',
     }}>
       {isMobile ? (
-        <FloorSheetHandle stance={edge.floor} size={size} onSize={setSize}
+        <FloorSheetHandle stance={edge.floor} size={size} onSize={setSize} grip={sheet.grip}
           onShow={() => callbacks.onShowDocIntake?.()} onClose={() => callbacks.onCloseDocIntake?.()}>
           {title}
         </FloorSheetHandle>

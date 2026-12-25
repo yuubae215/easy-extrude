@@ -2,8 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   FLOOR_SIZE, FLOOR_STANCE, floorSizeOrThrow, steppedSize, toggledSize, floorStance, floorShowsContents,
-  SHEET, sheetInFront, sheetIsBehind,
-} from './FloorSheet.js'
+  SHEET, sheetInFront, sheetIsBehind, sizeOnRelease } from './FloorSheet.js'
 
 const { FOLDED, HALF, LARGE } = FLOOR_SIZE
 
@@ -76,4 +75,19 @@ test('exactly one of two open sheets is behind on a phone, and none on a wide la
     assert.equal(floorStance(s, false), HALF)
     assert.equal(floorStance(state({ active: false, intake: LARGE, behind }), false), FLOOR_STANCE.CLOSED)
   }
+})
+
+// ── Where a dragged sheet settles (ADR-200 D5) ──────────────────────────────
+
+test('a sheet let go at rest settles at the nearest height; a flick goes to the next one', () => {
+  const { FOLDED, HALF, LARGE } = FLOOR_SIZE
+  const tops = { [FOLDED]: 131, [HALF]: 306, [LARGE]: 485 }
+  const at = (px, speed = 0) => sizeOnRelease({ at: px, speed, tops })
+  assert.deepEqual([131, 200, 240, 390, 420, 485].map(px => at(px)), [FOLDED, FOLDED, HALF, HALF, LARGE, LARGE])
+  assert.equal(at(320, 1), LARGE)
+  assert.equal(at(290, -1), FOLDED)
+  assert.equal(at(470, -1), HALF, 'a flick goes one height, not all the way')
+  assert.equal(at(485, 1), LARGE)
+  assert.equal(at(131, -1), FOLDED)
+  assert.equal(at(300, 0.1), HALF, 'a slow finger places the sheet')
 })

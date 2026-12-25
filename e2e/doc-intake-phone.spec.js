@@ -159,3 +159,43 @@ test('the field being typed in stays above the keyboard, with the title row, twi
     await expect.poll(() => topOf(page)).toBe(half)
   }
 })
+
+for (const sheet of ['requirements', 'intake']) {
+  test(`the edge of the ${sheet} sheet goes with the finger, and settles at the nearest height, twice`, async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('ee_onboarded', '1') })
+    await boot(page)
+    if (sheet === 'intake') await open(page)
+    const handle = page.locator('[data-floor-handle]').filter({ visible: true })
+    const contents = sheet === 'intake' ? intake(page).locator('[data-doc-intake-contents]') : panel(page)
+    const edge = async () => Math.round((await handle.boundingBox()).y)
+    const half = await edge()
+    await larger(page).tap()
+    const large = await edge()
+    await smaller(page).tap()
+    await smaller(page).tap()
+    const folded = await edge()
+    await larger(page).tap()
+    /** Drags by `dy`, rests, and lets go. */
+    const place = async (dy) => {
+      const from = await edge()
+      await page.mouse.move(60, from + 24)
+      await page.mouse.down()
+      await page.mouse.move(60, from + 24 + dy, { steps: 6 })
+      await expect.poll(async () => Math.abs(await edge() - (from + dy))).toBeLessThanOrEqual(2)
+      await expect(contents).toBeVisible()
+      await page.waitForTimeout(150)
+      await page.mouse.up()
+    }
+    await place(40)                                    // not far enough: back to half
+    await expect.poll(edge).toBe(half)
+    for (let round = 0; round < 2; round++) {
+      await place(-120)
+      await expect.poll(edge).toBe(large)
+      await place(folded - large - 10)                 // the whole way in one go
+      await expect.poll(edge).toBe(folded)
+      await expect(contents).toBeHidden()
+      await place(-140)
+      await expect.poll(edge).toBe(half)
+    }
+  })
+}

@@ -276,7 +276,8 @@ gate module.
 
 #### Requirements panel on a phone (ADR-194, ADR-200)
 - Three heights: the title row only, half (where it opens), and large (up to just
-  below the view gizmo). Tap the title row, drag it, or press ▾ / ▴. Folding hides
+  below the view gizmo). Tap the title row, drag it, or press ▾ / ▴. The sheet's edge goes
+  with the finger and settles at the nearest height; a flick goes one height. Folding hides
   the contents without dropping a half-typed answer.
 - Opening Properties or the left list folds the panel; closing it gives the picked
   height back. A press that leads to the panel closes the drawer and shows the contents.

@@ -52,7 +52,7 @@ test('▾ and ▴ step through the three heights, twice', async ({ page }) => {
   }
 })
 
-test('a tap on the title row folds and opens it; a drag steps it', async ({ page }) => {
+test('a tap on the title row folds and opens it; a flick steps it', async ({ page }) => {
   await openPanel(page)
   const half = await panelTop(page)
   await page.locator('[data-floor-doc-name]').tap()
@@ -60,19 +60,22 @@ test('a tap on the title row folds and opens it; a drag steps it', async ({ page
   await page.locator('[data-floor-doc-name]').tap()
   expect(await panelTop(page)).toBe(half)
 
-  const drag = async (dy) => {
-    const box = await page.locator('[data-floor-doc-name]').boundingBox()
-    await page.mouse.move(box.x + 10, box.y + 5)
-    await page.mouse.down()
-    await page.mouse.move(box.x + 10, box.y + 5 + dy, { steps: 4 })
-    await page.mouse.up()
-  }
+  // Sent at once from inside the page: a mouse driven from the test waits for each
+  // frame, and on a slow machine that is too slow to be a flick.
+  const drag = dy => handle(page).evaluate((row, dy) => {
+    row.setPointerCapture = () => {}   // a made-up pointer cannot be captured
+    const y = row.getBoundingClientRect().y + 20
+    const send = (type, clientY) => row.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: 60, clientY }))
+    send('pointerdown', y)
+    send('pointermove', y + dy)
+    send('pointerup', y + dy)
+  }, dy)
   await drag(-80)
-  expect(await panelTop(page)).toBeLessThan(half)
+  await expect.poll(() => panelTop(page)).toBeLessThan(half - 80)
   await drag(80)
-  expect(await panelTop(page)).toBe(half)
+  await expect.poll(() => panelTop(page)).toBe(half)
   await drag(80)
-  expect(await panelTop(page)).toBeGreaterThan(half)
+  await expect.poll(() => panelTop(page)).toBeGreaterThan(half + 80)
 })
 
 test('Properties folds the panel, and closing it gives the picked height back, twice', async ({ page }) => {

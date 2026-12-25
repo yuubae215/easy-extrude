@@ -58,7 +58,7 @@ artifacts
 
                     context D1Form
                     uuid 9e3047a2-a75a-4377-990c-731f824b8fab
-                    summary "一般形: 段つきのボトムシート (detents)。覆い切らない上限が、場とモーダルを分ける。崩れ: 一般形はパネルが指に付いて動くが、ここは指を離したときに 1 段動く"
+                    summary "一般形: 段つきのボトムシート (detents)。覆い切らない上限が、場とモーダルを分ける。崩れ: 一般形は大きい段で画面の上端まで届くが、ここはギズモの下で止まる"
 
                     justification D1Rejected
                     uuid 3f246296-ec9f-43ab-8794-fae55f618436
@@ -130,6 +130,26 @@ artifacts
                     - "e2e/panel-sizes-phone.spec.js"
                     - "e2e/toolbar-labels-phone.spec.js"
 
+                goal D5Decision
+                uuid 114ce99c-e0e9-4008-8fb2-b29993ed8cb8
+                summary "見出しの行を引いているあいだ、シートの上端は指に付いて動き、離すと一番近い高さに収まる"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 6bccd4b8-8d1f-4d96-b3df-8cf6582650c2
+                    summary "一般形: 直接操作 — 掴んだ物は指の下に居続ける"
+
+                    justification D5Rejected
+                    uuid bb14babc-481a-44f2-b8ac-6147bae98874
+                    summary "却下: 離したときに 1 段動く — 当事者が直感的でないと言った。引いている途中で段ごとに飛ぶ — 指の下から端が離れる"
+
+                    solution D5Evidence
+                    uuid c64ccca6-efe6-415f-993f-d31d76d13114
+                    summary "引いている途中の上端が指の位置と 2px 以内であることと、収まる先を問う"
+                    artifacts
+                    - "src/view/FloorSheet.test.js"
+                    - "e2e/doc-intake-phone.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid 0676b211-5808-4a47-a7e4-aafdd11c98cc
         summary "折り合いが名指しされている"
@@ -146,7 +166,7 @@ artifacts
 
                     assumption TheSheetFeelsRightUnderAThumbTrial
                     uuid 9178be5f-04cc-4835-b757-2ac9b89eb9dd
-                    summary "当事者の実利用待ち: スマホで要件パネルを畳む・広げる・Properties を開くを試し、押し間違いや引っかかりが無いか答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+                    summary "当事者の実利用待ち: 1 回目 (2026-12-25) は「指を離すまで段が変わらないのは直感的でない」だったので D5 を足した。スマホで要件パネルを畳む・広げる・Properties を開くを試し、押し間違いや引っかかりが無いか答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
 
                     solution TheSheetFeelsRightUnderAThumbIsRecorded
                     uuid ba6c11d8-703d-4649-bf7e-3575736cef5b
