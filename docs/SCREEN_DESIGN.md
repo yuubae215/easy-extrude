@@ -931,6 +931,12 @@ addition was an undoable command — partial progress is the deliverable). The *
 lists everything committed and **✓ Finish** (`onWizardFinish`) closes the wizard onto the Matrix
 tab — a view transition, not a commit. A blank doc (no actors) now opens on this tab instead of
 Intake; the expert Intake tab stays one tab away (progressive disclosure — ADR-063 Goal 3).
+**Each step starts from examples, not from a blank form** (Issue #480, `GuidedEntry` over
+`src/context/IntakeExamples.js`): a list of ready entries (label + one line). Picking one opens the
+form with every field filled and says the values are examples; **✎ Write my own** opens it blank, and
+**← Back to examples** returns. Examples already in the file are not offered again, and the
+requirements step offers only those about a variable that is in the file. A forked template opens on
+the form, whose seed chips are its examples. The Expert tab is unchanged.
 The **variables** step additionally embeds the parametric asset viewer (declared by the
 definition asset's `assetSource` flag — ADR-063 Phase 5), so the step gate can be satisfied by
 shaping an asset in 3-D instead of typing.

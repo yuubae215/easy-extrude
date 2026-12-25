@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import {
   WIZARD_CATALOG,
@@ -17,6 +17,7 @@ import {
   VariableSummary,
   RequirementSummary,
 } from './IntakePanel.jsx'
+import { GuidedEntry } from './GuidedEntry.jsx'
 import { ParametricAssetPanel } from './ParametricAssetPanel.jsx'
 import {
   EndUsersStep, MixStep, ExpectationsStep, TrialStep, AgreementReview,
@@ -49,6 +50,19 @@ const btnStyle = (primary = false, disabled = false) => ({
   color: primary ? (disabled ? '#89a5c5' : '#fff') : '#ccc',
   opacity: disabled ? 0.7 : 1,
 })
+
+// What to press next stays in sight while the rest scrolls (#480): the form's own
+// Add button while a form is open, else Next once the step may be left. Never both
+// — on a half-height phone sheet two pinned rows would leave no room to read.
+const WIZARD_CSS = `
+[data-guided-form] > div > button:last-child,
+[data-wizard-step="ready"]:not(:has([data-guided-form])) [data-wizard-nav] {
+  position: sticky; bottom: 0; z-index: 1;
+}
+[data-wizard-step="ready"]:not(:has([data-guided-form])) [data-wizard-nav] { background: ${COLOR.surface}; box-shadow: 0 12px 0 ${COLOR.surface}; }
+[data-guided-form] > div > button:last-child { width: 100%; box-shadow: 0 0 0 6px ${COLOR.surface}, 0 12px 0 ${COLOR.surface}; }
+[data-guided-form] :is(input, select) { scroll-margin-bottom: 60px; }
+`
 
 // ── Progress trail (chips per step + review) ───────────────────────────────────
 
@@ -151,7 +165,7 @@ function StepScreen({ def, wizard, docLike, actors, variables, requirements, see
   const onAdd = data => callbacks.onAddDocEntry?.(step.kind, data)
 
   return (
-    <div>
+    <div data-wizard-step={gaps.length > 0 ? 'open' : 'ready'}>
       <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#e0e0e0', marginBottom: '3px' }}>
         {step.title}
       </div>
@@ -165,11 +179,17 @@ function StepScreen({ def, wizard, docLike, actors, variables, requirements, see
 
       <CommittedList kind={step.kind} actors={actors} variables={variables} requirements={requirements} />
 
+      {/* Pick an example, then the same form the Expert tab uses, filled in (#480). */}
       {step.kind === 'actor' && (
-        <ActorForm actors={actors} seedActors={seedIndex.actors} onAdd={onAdd} />
+        <GuidedEntry key={step.id} kind="actor" lists={{ actors, variables, requirements }}
+          startOpen={seedIndex.actors.length > 0} onAdd={onAdd}
+          renderForm={p => <ActorForm {...p} actors={actors} seedActors={seedIndex.actors} />} />
       )}
       {step.kind === 'variable' && (
         <>
+          <GuidedEntry key={step.id} kind="variable" lists={{ actors, variables, requirements }}
+            startOpen={seedIndex.variables.length > 0} onAdd={onAdd}
+            renderForm={p => <VariableForm {...p} variables={variables} seedVariables={seedIndex.variables} />} />
           {/* ADR-063 Phase 5 — the parametric viewer embedded as this step's
               richest choice source: shape an asset in 3-D, commit numbers, and
               the committed variables satisfy the same step gate. Declared by
@@ -177,7 +197,7 @@ function StepScreen({ def, wizard, docLike, actors, variables, requirements, see
           {step.assetSource && (
             <div style={{
               border: '1px solid #3a3a3a', borderRadius: '5px',
-              padding: '7px 8px', marginBottom: '8px',
+              padding: '7px 8px', margin: '8px 0',
             }}>
               <div style={{ fontSize: '9px', color: '#5a9bf5', marginBottom: '4px' }}>
                 ◇ Or shape it in 3-D — pick an asset, drag sliders, commit the numbers:
@@ -185,16 +205,18 @@ function StepScreen({ def, wizard, docLike, actors, variables, requirements, see
               <ParametricAssetPanel embedded />
             </div>
           )}
-          <VariableForm variables={variables} seedVariables={seedIndex.variables} onAdd={onAdd} />
         </>
       )}
       {step.kind === 'requirement' && (
-        <RequirementForm
-          actors={actors} variables={variables} requirements={requirements}
-          seedReqs={seedIndex.requirements}
-          onAdd={onAdd}
-          onPreview={spec => callbacks.onIntakePreview?.(spec)}
-        />
+        <GuidedEntry key={step.id} kind="requirement" lists={{ actors, variables, requirements }}
+          startOpen={seedIndex.requirements.length > 0} onAdd={onAdd}
+          renderForm={p => (
+            <RequirementForm {...p}
+              actors={actors} variables={variables} requirements={requirements}
+              seedReqs={seedIndex.requirements}
+              onPreview={spec => callbacks.onIntakePreview?.(spec)}
+            />
+          )} />
       )}
 
       {/* Step gate — the same pure predicate the controller enforces on Next;
@@ -204,7 +226,7 @@ function StepScreen({ def, wizard, docLike, actors, variables, requirements, see
           ⚠ {gaps.join(' · ')}
         </div>
       )}
-      <div style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
+      <div data-wizard-nav style={{ display: 'flex', gap: '6px', marginTop: '8px' }}>
         <button onClick={() => callbacks.onWizardBack?.()} style={btnStyle(false)}
           disabled={wizard.index === 0}>
           ← Back
@@ -288,9 +310,21 @@ export function WizardPanel() {
     ? (ctx.criteriaDoc ?? { actors: [], requirements: [] })
     : { actors, variables, requirements }
 
+  // A new step, or an entry just added, is read from its top: the scroll position
+  // of the longer form before it would leave the question out of sight (#480).
+  const topRef  = useRef(null)
+  const place   = wizard ? `${wizard.status}:${wizard.index ?? ''}:${actors.length + variables.length + requirements.length}` : null
+  const lastRef = useRef(place)
+  useEffect(() => {
+    if (lastRef.current === place) return
+    lastRef.current = place
+    topRef.current?.scrollIntoView({ block: 'start' })
+  }, [place])
+
   return (
-    <div style={{ paddingBottom: '8px' }}>
+    <div ref={topRef} style={{ paddingBottom: '8px' }}>
       <IntakeSharedDefs />
+      <style>{WIZARD_CSS}</style>
       {!wizard || !def ? (
         <StartScreen
           onStart={() => callbacks.onWizardStart?.()}

@@ -752,7 +752,11 @@ export function RequirementForm({ mode = 'create', initial = null, actors, varia
   // parameters. The chip fills name/unit/expr/op from the catalog (single
   // source); `pickedKpi` remembers the asset so a later variable selection can
   // finish a still-pristine `{var}` placeholder for the user.
-  const [pickedKpi, setPickedKpi] = useState(null)
+  // A new requirement started from an example (#480) holds a pristine asset
+  // expression too, so choosing another variable must rewrite it the same way.
+  const [pickedKpi, setPickedKpi] = useState(() => (isEdit || !initial?.kpi ? null
+    : kpiCatalogChips().find(c => c.name === initial.kpi.name && c.exprTemplate
+        && instantiateKpiExpr(c, initial.constrains?.[0]) === initial.kpi.expr) ?? null))
   function fillFromKpiAsset(chip) {
     setKpiName(chip.name)
     if (chip.unit) setKpiUnit(chip.unit)
