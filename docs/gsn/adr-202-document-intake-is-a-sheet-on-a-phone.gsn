@@ -3,7 +3,7 @@ GOALS adr202_document_intake_is_a_sheet_on_a_phone
 goal TheFormShowsWhatItDoesToTheView
 uuid cf3cb1fb-2135-46f8-b095-c83579b1ea45
 summary "ADR-202 は p_reach を上げる: スマホで文書に入力しながら、その入力が 3D でどう効くかが見える"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-202, term-p-reach, change-first-view
 artifacts
 - "docs/adr/ADR-202-document-intake-is-a-sheet-on-a-phone.md"
@@ -159,15 +159,15 @@ artifacts
 
                 goal TheFieldStaysInSightWhileTyping
                 uuid 5dfc4ca6-e3e8-4d3e-b2b9-958bafab6dd1
-                summary "本物のスマホで文字を打つあいだ、打っている欄がキーボードに隠れないかは、当事者が使って確かめる"
-                labels from-D1, owner-trial
+                summary "本物のスマホで文字を打つあいだ、打っている欄はキーボードに隠れない (Android 1 台)。iPhone で確かめていないことは受け入れる"
+                labels from-D1, accepted-break
 
-                    assumption TheFieldStaysInSightWhileTypingTrial
+                    assumption TheFieldStaysInSightWhileTypingReopens
                     uuid 5e6669a7-ff8f-43b7-a6ee-1391330f1101
-                    summary "当事者の実利用待ち: 1 回目 (2026-12-25) は「半分」で欄が隠れたので D5 を足した。スマホで Document intake の欄を「半分」と「大きく」で打ち、打っている欄が見えているか答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+                    summary "開き直す条件: iPhone か別のブラウザで、打っている欄がキーボードに隠れると報告されたとき"
 
                     solution TheFieldStaysInSightWhileTypingIsRecorded
                     uuid e8fa8475-e9b1-4d73-bc4b-5707b74d78f9
-                    summary "ADR-202 の「正直な限界」が書く"
+                    summary "当事者が 2026-12-25 に実機 (Android の Brave) で答えた: 1 回目は「半分」で隠れた → D5、2 回目は「OK」。ADR-202 の「正直な限界」が書く"
                     artifacts
                     - "docs/adr/ADR-202-document-intake-is-a-sheet-on-a-phone.md"
