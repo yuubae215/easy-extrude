@@ -13,7 +13,7 @@ import { ActorPicker, useActingActor } from './ActorPicker.jsx'
 import { RAISE_ANCHOR } from './RaiseConflict.jsx'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { RangePicture } from './RangePicture.jsx'
-import { TrialIn3D } from './TrialIn3D.jsx'
+import { TrialAnswers, TrialIn3D } from './TrialIn3D.jsx'
 import { decisionWords, unitOfVariable } from '../../view/RangeWords.js'
 import { WORLD_LENGTH_UNIT } from '../../view/PanelNumbers.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
@@ -214,10 +214,11 @@ const fieldStyle = (touch) => ({
 })
 
 /** The value and the reason, for a conflict no Decision resolves yet (ADR-199 D2). */
-function OutcomeFields({ conflict, value, onValue, why, onWhy, unit, touch, children }) {
+function OutcomeFields({ conflict, value, onValue, why, onWhy, unit, touch, answers, children }) {
   const axes = valueAxes(conflict)
   return (
     <div style={{ marginTop: '4px' }}>
+      {answers}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', ...small, color: TONE.text }}>
         {conflict.variable} =
         {(axes ?? ['']).map(ax => (
@@ -308,6 +309,8 @@ function DecideConflict({ row, guards, actors, form, requirements, given, variab
   }, [conflictRef, nominalKey, callbacks])
   useEffect(() => () => { if (conflictRef) callbacks.onTryValue?.(conflictRef, null) }, [conflictRef, callbacks])
 
+  const shown = trial?.conflict === conflictRef ? trial : null
+
   const reasons  = [...(guards.reasons ?? []), ...problems]
   const ready    = guards.ok && problems.length === 0
 
@@ -330,8 +333,8 @@ function DecideConflict({ row, guards, actors, form, requirements, given, variab
         />
       )}
       {conflict && !decision && (
-        <OutcomeFields conflict={conflict} value={value} onValue={setValue} why={why} onWhy={setWhy} unit={unit} touch={touch}>
-          <TrialIn3D places={guards.places} trial={trial?.conflict === conflict.ref ? trial : null} />
+        <OutcomeFields conflict={conflict} value={value} onValue={setValue} why={why} onWhy={setWhy} unit={unit} touch={touch} answers={<TrialAnswers places={guards.places} trial={shown} touch={touch} />}>
+          <TrialIn3D places={guards.places} trial={shown} />
         </OutcomeFields>
       )}
       <button
