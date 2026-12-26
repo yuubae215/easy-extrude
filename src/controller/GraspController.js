@@ -1142,9 +1142,10 @@ export class GraspController {
     const ctxService = this._ctrl._ctxService
     const refOf = id => this._ctrl._ctxCtrl?.refForSceneId?.(id) ?? null
     const cameras = [
-      ...this._cameras().map(c => ({ kind: 'camera_sees', id: c.id, ref: refOf(c.id), label: c.label })),
+      ...this._cameras().map(c => ({ kind: 'camera_sees', id: c.id, ref: refOf(c.id), label: c.label, wrist: this._robots().some(r => r.hasTcp && r.tcpFrame.id === c.frame.parentId) })),
       ...(ctxService?.camerasNotDrawn?.() ?? []).map(c => ({ kind: 'camera_sees', id: null, ...c })),
     ]
+    const putPlaces = (ctxService?.putPlaces?.() ?? []).map(({ ref, name }) => ({ ref, name }))
     const about = { partId, partRef: refOf(partId) }
     const places = ctxService?.lookPlaces?.() ?? []
     if (places.some(p => p.id === partId)) return { ...about, isPlace: true, places: [], devices: cameras }
@@ -1156,6 +1157,8 @@ export class GraspController {
         ...cameras,
         ...this._robots().flatMap(r => ['robot_reach', 'collision_free'].map(kind => ({ kind, id: r.baseFrame.id, ref: refOf(r.baseFrame.id), label: r.label }))),
         ...this._robots().filter(r => r.hasTcp).map(r => ({ kind: 'hand_fits', id: r.tcpFrame.id, ref: refOf(r.tcpFrame.id), label: r.label })),
+        ...this._robots().filter(r => r.hasTcp).flatMap(r => [undefined, ...putPlaces].map(place => (
+          { kind: place ? 'can_place' : 'can_grip', id: r.baseFrame.id, ref: refOf(r.baseFrame.id), label: r.label, ...(place ? { place } : {}) }))),
       ],
     }
   }

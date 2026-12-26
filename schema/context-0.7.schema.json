@@ -1318,6 +1318,25 @@
             }
           }
         },
+        "putPlace": {
+          "description": "ADR-214: this frame is a place to put a part down. The part stands on the frame's origin along its +Z, the part's X along the frame's X. A `can_place` check names it as `place`. Only on a CoordinateFrame. Not a body: no collision, never on the grasp wire.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "turns": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  90,
+                  180,
+                  270
+                ]
+              },
+              "uniqueItems": true,
+              "description": "Other directions the next step accepts, degrees about the frame's +Z. Absent = nobody said that another direction is fine: only the frame's own is asked."
+            }
+          }
+        },
         "robotModel": {
           "description": "ADR-179 D1: WHICH ARM a robot base is. Mirrors layout-1.1 `entity.robotModel`. Absent = UNDECLARED (ADR-179 D2).",
           "enum": [
@@ -1769,7 +1788,9 @@
             "robot_reach",
             "collision_free",
             "camera_sees",
-            "hand_fits"
+            "hand_fits",
+            "can_grip",
+            "can_place"
           ]
         },
         "scope": {
@@ -1891,7 +1912,7 @@
         },
         "robot": {
           "type": "string",
-          "description": "ADR-197 S2: robot_reach / collision_free, named form — the ref of the robot's base frame (specification.layout). With `target` the check is measured from the layout; it may not also carry recorded numbers (targets / marginMin / contacts / scope)."
+          "description": "ADR-197 S2: robot_reach / collision_free, named form, and can_grip / can_place (ADR-214) — the ref of the robot's base frame (specification.layout). With `target` the check is measured from the layout; it may not also carry recorded numbers (targets / marginMin / contacts / scope)."
         },
         "preGraspDistance": {
           "type": "number",
@@ -1915,7 +1936,16 @@
         "gripDepth": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "ADR-197: hand_fits (jaw) — how deep the fingers must hold, mm (needs the hand's fingers)."
+          "description": "ADR-197: hand_fits (jaw) — how deep the fingers must hold, mm (needs the hand's fingers). ADR-214: can_grip / can_place need it with a jaw."
+        },
+        "place": {
+          "type": "string",
+          "description": "ADR-214: can_place — the ref of the frame that carries `putPlace` (specification.layout)."
+        },
+        "lookDistance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "ADR-214: camera_sees with a camera on a robot's tcp — how far from the surface the picture is taken, mm. Absent = the check waits for it."
         },
         "path": {
           "type": "array",

@@ -883,7 +883,7 @@ if (outsideCi.length > 0) {
 // 2026-12-24: ADR-200 — 要件パネルの見出しを指で引く操作を、本物のスマホで確かめる待ちを 1 つ足した。
 // 2026-12-24: ADR-202 — 文書入力の欄がスマホのキーボードに隠れないかを確かめる待ちを 1 つ足した。
 // 2026-12-25: 上の 2 つは当事者が実機で確かめて決着した (7 → 5)。
-const OWNER_TRIAL_BASELINE = 5
+const OWNER_TRIAL_BASELINE = 6
 const trials = []
 for (const tree of trees) {
   for (const n of readGsn(join(GSN_DIR, tree))) {

@@ -2078,7 +2078,7 @@ export class AppController {
       }
     }
 
-    if (this._ctxCtrl?.removeLookPlace(id)) return
+    if (this._ctxCtrl?.removePlace(id)) return
     this._execDeleteObject(id, target)
   }
 
@@ -2448,7 +2448,7 @@ export class AppController {
       this._uiView.showToast(`This frame was declared by a ${obj.declaredBy}. Switch to that role to edit it.`, { type: 'warn' })
       return
     }
-    if (this._ctxCtrl?.renameLookPlace(id, name)) return
+    if (this._ctxCtrl?.renamePlace(id, name)) return
     this._service.renameObject(id, name)
     if (id === this._scene.activeId) this._updateNPanel()
     // ── Record undo snapshot (ADR-022 Phase 4) ────────────────────────────

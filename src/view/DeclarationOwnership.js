@@ -43,6 +43,8 @@ export const DECLARATION_DOMAIN = Object.freeze({
   ROUTE: 'route',
   /** what a camera has to see of a part (ADR-208) */
   LOOK: 'look',
+  /** where a part is put down (ADR-214) */
+  PUT: 'put',
 })
 
 /**
@@ -64,6 +66,8 @@ export const DECLARATION_HOME = Object.freeze({
   ROUTE_PANEL: 'route-panel',
   /** the N panel body for a selected frame that is a place to look at (ADR-208) */
   PLACE_PANEL: 'place-panel',
+  /** the N panel body for a selected frame that is a place to put down (ADR-214) */
+  PUT_PANEL: 'put-panel',
   /** the grasp-search panel — a CHECK beside its subject (ADR-110), and the
    *  interim home of the rows whose owner is not on screen yet */
   GRASP_PANEL: 'grasp-panel',
@@ -146,6 +150,13 @@ export const DECLARATION_OWNERS = Object.freeze([
     owner: 'the place to look at (a frame on the part)',
     declarations: Object.freeze(['lookArea']),
     home: DECLARATION_HOME.PLACE_PANEL,
+    movesWith: null,
+  }),
+  Object.freeze({
+    domain: DECLARATION_DOMAIN.PUT,
+    owner: 'the place to put down (a frame on what the part is put on)',
+    declarations: Object.freeze(['putPlace']),
+    home: DECLARATION_HOME.PUT_PANEL,
     movesWith: null,
   }),
   Object.freeze({

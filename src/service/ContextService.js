@@ -38,6 +38,7 @@ import { trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
 import { checksNaming } from '../context/SensingCheckOffers.js'
 import { checksAbout } from '../context/DocBuilder.js'
 import { isLookPlace } from '../domain/lookPlace.js'
+import { isPutPlace } from '../domain/putPlace.js'
 import { cameraDeclarationOf } from '../domain/visionCamera.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
@@ -80,7 +81,8 @@ import {
 } from '../context/Agenda.js'
 import { trialScale, yesRanges } from '../context/TrialRange.js'
 import { variableWaitedFor } from '../context/SensingPreconditions.js'
-import { judgeArmPredicate, withUnseenBodies } from '../context/ArmPreconditions.js'
+import { withUnseenBodies } from '../context/ArmPreconditions.js'
+import { judgeInLayout } from '../context/PoseChecks.js'
 import { discoverySummary, checksSummary } from '../context/DiscoverySummary.js'
 import { declareOwner, undeclaredOwners, editPermission } from '../context/Ownership.js'
 import { keyCardinality, signatureFor } from '../context/Keyring.js'
@@ -948,6 +950,16 @@ export class ContextService extends EventEmitter {
     }))
   }
 
+  /**
+   * The document's places to put a part down (ADR-214), by scene id, with the other
+   * directions each accepts (`null` = nobody said).
+   * @returns {{ref: string, id: string|null, name: string, turns: number[]|null}[]}
+   */
+  putPlaces() {
+    return (this._doc?.specification?.layout?.entities ?? []).filter(isPutPlace)
+      .map(e => ({ ref: e.ref, id: this.sceneIdForRef(e.ref), name: e.name, turns: e.putPlace.turns ?? null }))
+  }
+
   /** Whether a decision already carries this conflict's value. */
   conflictIsDecided(conflictRef) { return decisionFor(this._doc, conflictRef) !== null }
 
@@ -959,7 +971,7 @@ export class ContextService extends EventEmitter {
   _checksOf(doc, validatorResult) {
     const byRef = new Map((doc?.acceptance ?? []).map(c => [c.ref, c]))
     const unseen = this.bodiesOnlyOnScreen()
-    const placeName = ref => doc.specification?.layout?.entities?.find(e => e.ref === ref && isLookPlace(e))?.name ?? null
+    const named = (ref, is) => doc.specification?.layout?.entities?.find(e => e.ref === ref && is(e))?.name ?? null
     return (validatorResult?.checkResults ?? []).map(judged => {
       const check = byRef.get(judged.check)
       const r = this._judgedOnScreen(judged, check?.predicate, unseen, doc)
@@ -972,7 +984,8 @@ export class ContextService extends EventEmitter {
         takeIn:     r.takeIn ?? false,  // ADR-197 D9 — a press can bring what is unseen into the document
         detail:     r.detail ?? null,
         kind:       check?.predicate?.kind ?? null,
-        placeName:  placeName(check?.predicate?.target),   // ADR-208 — null = not about a place to look at
+        placeName:  named(check?.predicate?.target, isLookPlace),   // ADR-208 — null = not about a place to look at
+        putName:    named(check?.predicate?.place, isPutPlace),     // ADR-214 — null = not about a place to put down
         predicate:  check?.predicate ?? null,
       }
     })
@@ -986,8 +999,7 @@ export class ContextService extends EventEmitter {
     const key = JSON.stringify(unseen)
     const kept = this._onScreen.get(judged)
     if (kept?.key === key) return kept.result
-    const result = withUnseenBodies(judged, predicate, unseen,
-      more => judgeArmPredicate(predicate, layoutForChecks(doc), this._armOf, more))
+    const result = withUnseenBodies(judged, unseen, more => judgeInLayout(predicate, layoutForChecks(doc), this._armOf, more))
     this._onScreen.set(judged, { key, result })
     return result
   }

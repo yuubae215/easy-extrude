@@ -4,8 +4,8 @@
  * this asks every value on the slider's scale.
  *
  * Each value is judged the way a trial judges it: in the document with one more decision
- * (`withTrial`). Only checks that are arithmetic on the layout are asked, the camera's and
- * the hand's. An arm's check searches poses, too much to repeat for a whole scale, so the
+ * (`withTrial`). Only checks that are arithmetic on the layout are asked, the camera's (one that
+ * stands still) and the hand's. An arm's check searches poses, too much to repeat for a whole scale, so the
  * caller says it is not part of the range.
  *
  * Pure (PHILOSOPHY #3).
@@ -15,6 +15,7 @@ import { layoutForChecks } from './LayoutReferences.js'
 import { withTrial } from './ValueTrial.js'
 import { SENSING_PREDICATE_KINDS, resolveSensingOperands } from './SensingPreconditions.js'
 import { evaluatePredicate } from './PredicateEngine.js'
+import { asksWristCamera } from './WristCamera.js'
 
 /** About how many places the slider has. */
 const STEPS = 1000
@@ -69,7 +70,7 @@ export function valuesOn({ from, to, step }) {
  *   check lacks more than the value, so that no value can be a "yes" and none is a "no" either
  */
 export function yesRanges(doc, conflict, predicates, scale) {
-  const asked = predicates.filter(p => SENSING_PREDICATE_KINDS.includes(p.kind))
+  const asked = predicates.filter(p => SENSING_PREDICATE_KINDS.includes(p.kind) && !asksWristCamera(p, doc.specification?.layout))
   const ranges = []
   let answered = asked.length > 0
   let open = null

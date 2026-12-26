@@ -69,10 +69,10 @@ import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
   setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, addConstraint, removeConstraint, setFrameParent, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
-  adoptSceneEntities, addCheck, setCheckValue, setCheckTarget, addLookPlace, setLookArea, removeLookPlace, setEntityName, checksAbout, docDeclaresEntity, claimArrangement, claimUnclaimed,
+  adoptSceneEntities, addCheck, setCheckValue, setCheckTarget, addLookPlace, setLookArea, setPutPlace, removeLookPlace, setEntityName, checksAbout, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
-import { sensingCheckFor } from '../context/SensingCheckOffers.js'
+import { sensingCheckFor, asksWhatIsAround } from '../context/SensingCheckOffers.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
@@ -344,6 +344,7 @@ export class ContextController {
     registerCallback('onAddLookPlace',           (partId) => this.pickLookPlace(partId))
     registerCallback('onSelectLookPlace',        (id) => this.selectPlaced(id))
     registerCallback('onSetLookArea',            (frameId, area) => this.setLookArea(frameId, area))
+    registerCallback('onSetPutPlace',            (frameId, place) => this.setPutPlace(frameId, place))
     registerCallback('onSetCheckValue',          (ref, key, value) => this.setCheckValue(ref, key, value))
     registerCallback('onRemoveCheck',            (ref)        => this.removeCheck(ref))
     registerCallback('onExportCtxJson',          ()           => this.exportContextFile())
@@ -907,28 +908,45 @@ export class ContextController {
    * @param {{size?: number[]}|null} area
    */
   setLookArea(frameId, area) {
-    const ref = this._ctxService.refForSceneId(frameId)
-    const label = area === null ? 'Not a place to look at' : 'Set place to look at'
-    const failMsg = 'Could not save the place'
-    if (ref) {
-      const beforeDoc = this._ctxService.getDoc()
-      const gone = area === null ? checksAbout(beforeDoc, ref).length : 0
-      return this._runDocEdit(beforeDoc, setLookArea(beforeDoc, ref, area), label, failMsg).then(ok => { if (ok) this._sayChecksGone(gone) })
-    }
-    if (area === null) return
-    const sceneJson = this._ctrl._service.snapshotJson()
-    const plan = planAdoptionOf(sceneJson, [frameId], this._documentReading())
-    return this._adoptAndWrite(sceneJson, plan, doc => setLookArea(doc, plan.refOf.get(frameId), area), label, failMsg)
+    return this._declareFrame(frameId, area, setLookArea, area === null ? 'Not a place to look at' : 'Set place to look at')
   }
 
   /**
-   * A place to look at leaves the document with the checks about it (ADR-208): left only
+   * Say that parts are put down at a frame, which directions are fine, or (`null`) make it a
+   * plain frame again (ADR-214) — as `setLookArea`.
+   * @param {string} frameId  scene id
+   * @param {{turns?: number[]}|null} place
+   */
+  setPutPlace(frameId, place) {
+    return this._declareFrame(frameId, place, setPutPlace, place === null ? 'Not a place to put down' : 'Set place to put down')
+  }
+
+  /** What a frame is said to be, written on it in the document; a frame only on the screen enters with it. */
+  _declareFrame(frameId, value, write, label) {
+    const ref = this._ctxService.refForSceneId(frameId)
+    const failMsg = 'Could not save the place'
+    if (ref) {
+      const beforeDoc = this._ctxService.getDoc()
+      const gone = value === null ? checksAbout(beforeDoc, ref).length : 0
+      return this._runDocEdit(beforeDoc, write(beforeDoc, ref, value), label, failMsg).then(ok => { if (ok) this._sayChecksGone(gone) })
+    }
+    if (value === null) return
+    const sceneJson = this._ctrl._service.snapshotJson()
+    const plan = planAdoptionOf(sceneJson, [frameId], this._documentReading())
+    return this._adoptAndWrite(sceneJson, plan, doc => write(doc, plan.refOf.get(frameId), value), label, failMsg)
+  }
+
+  /** The place to look at or to put down that a frame is, or undefined for a plain one. */
+  _placeOf(id) { return [...this._ctxService.lookPlaces(), ...this._ctxService.putPlaces()].find(p => p.id === id) }
+
+  /**
+   * A place to look at, or to put down, leaves the document with the checks about it (ADR-208): left only
    * off the screen, the next change of the document would bring it back.
    * @param {string} id  scene id
    * @returns {boolean} false = not a place; the caller deletes it as any other thing
    */
-  removeLookPlace(id) {
-    const place = this._ctxService.lookPlaces().find(p => p.id === id)
+  removePlace(id) {
+    const place = this._placeOf(id)
     if (!place) return false
     const beforeDoc = this._ctxService.getDoc()
     const gone = checksAbout(beforeDoc, place.ref).length
@@ -937,9 +955,9 @@ export class ContextController {
     return true
   }
 
-  /** @returns {boolean} false = not a place to look at; the caller names it as any other thing */
-  renameLookPlace(id, name) {
-    const place = this._ctxService.lookPlaces().find(p => p.id === id)
+  /** @returns {boolean} false = not a place; the caller names it as any other thing */
+  renamePlace(id, name) {
+    const place = this._placeOf(id)
     if (!place) return false
     const beforeDoc = this._ctxService.getDoc()
     this._runDocEdit(beforeDoc, setEntityName(beforeDoc, place.ref, name), 'Rename', 'Could not save the name')
@@ -947,7 +965,9 @@ export class ContextController {
   }
 
   /** What a frame's panel shows of the place it is, or nothing for a plain frame. */
-  lookPlacePanel(id) {
+  placePanel(id) {
+    const put = this._ctxService.putPlaces().find(p => p.id === id)
+    if (put) return { lookArea: null, putPlace: put.turns ? { turns: put.turns } : {}, sensing: null }
     const place = this._ctxService.lookPlaces().find(p => p.id === id)
     if (!place) return { lookArea: null, sensing: null }
     return { lookArea: place.size ? { size: place.size } : {}, sensing: this._ctrl._graspCtrl.sensingDevicesFor(id) }
@@ -1053,16 +1073,17 @@ export class ContextController {
    *   frame, the hand's tcp, or the robot's base
    * @param {string} partId    scene id of the Solid, or of a place to look at (ADR-208)
    */
-  addSensingCheck({ kind, id: sceneId, ref: deviceRef }, partId) {
+  addSensingCheck(device, partId) {
+    const { kind, id: sceneId, ref: deviceRef, place } = device
     // A camera that waits for a value has no scene id: its ref names it here too.
     const deviceId = sceneId ?? deviceRef
     const ids = [deviceId, partId]
     const known = new Map(ids.map(id => [id, sceneId == null && id === deviceRef ? deviceRef : this._ctxService.refForSceneId(id)]))
     const label = 'Add check'
     const failMsg = 'Could not add the check'
-    const writeWith = refOf => doc => addCheck(doc, sensingCheckFor(kind, refOf(deviceId), refOf(partId)))
+    const writeWith = refOf => doc => addCheck(doc, sensingCheckFor(kind, refOf(deviceId), refOf(partId), place?.ref ?? null))
     const missing = ids.filter(id => known.get(id) == null)
-    const around = kind === 'collision_free' ? this._ctxService.bodiesOnlyOnScreen().filter(b => b.writable && !ids.includes(b.id)).map(b => b.id) : []
+    const around = asksWhatIsAround(device) ? this._ctxService.bodiesOnlyOnScreen().filter(b => b.writable && !ids.includes(b.id)).map(b => b.id) : []
     if (missing.length + around.length === 0) {
       const beforeDoc = this._ctxService.getDoc()
       return this._runDocEdit(beforeDoc, writeWith(id => known.get(id))(beforeDoc), label, failMsg)

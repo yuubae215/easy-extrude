@@ -291,6 +291,15 @@ export const QUOTIENT_TABLE = Object.freeze([
   { key: 'hand_fits', en: 'can be gripped', ja: '掴める', cat: 'check',
     synonyms: ['hand fits', 'can be gripped', 'can be picked', 'graspable', '掴める', '掴めるか', 'つかめる',
       '挟める', '吸える', '吸着できる', '把持できる'] },
+  // ADR-214 — `hand_fits` asks the opening alone; these two ask one pose of the arm that also holds.
+  { key: 'can_grip', en: 'can take hold of it there', ja: '掴む姿勢が取れる', cat: 'check',
+    synonyms: ['can grip', 'can take hold of it there', 'grasp pose exists', '掴む姿勢が取れる', '掴む姿勢が取れるか', 'とる姿勢', '取る姿勢', '把持姿勢が取れる'] },
+  { key: 'can_place', en: 'can put it down there', ja: '置ける', cat: 'check',
+    synonyms: ['can place', 'can put it down there', 'can be put down', '置ける', '置けるか', '持ち替えずに置ける', 'おく姿勢', '置く姿勢', '置く姿勢が取れる'] },
+  { key: 'put_place', en: 'place to put down', ja: '置き先', cat: 'what',
+    synonyms: ['place to put down', 'put place', '置き先', '置く所', '置く場所'] },
+  { key: 'look_distance', en: 'distance to look from', ja: '撮る距離', cat: 'what',
+    synonyms: ['distance to look from', 'look distance', 'standoff', '撮る距離', '撮影距離'] },
 
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both

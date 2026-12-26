@@ -28,6 +28,9 @@
 | 「yes」になる値の範囲 (試すバー) | 変数の範囲を約 1000 目盛り (1・2・5 × 10ⁿ 刻み) に分け、目盛りごとに「決定を 1 つ足した写し」でカメラと手の検査を判定し、続けて全部 yes の区間をつなぐ (ADR-209 D4) | `src/context/TrialRange.js: yesRanges` | front |
 | 面になぞった四角 | 押した所に最も近い面を始めに決め、指の視線とその面の平面の交点を部品の座標へ戻し、mm に丸めて面の端で止める。2 点の間が四角 (ADR-210 D3)。視点は面の法線から 10° 傾けて、辺が画面の縦横に沿う向き | `src/domain/lookPlace.js: rectOnFace`, `src/view/CameraMath.js: facePose` | front |
 | 掴めるか (検査 `hand_fits`) | どれか 1 辺がストロークに入る / 指の長さ ≥ 掴む深さ / いちばん広い面の短い辺 ≥ カップの直径。候補ごとの門 (core) とは別の問い (ADR-197 D3) | `src/context/SensingPreconditions.js: judgeHandFits` | front |
+| 掴む姿勢が在るか (検査 `can_grip`) | 開きに入る辺ごとに、その軸のまわりを 15° ごとに傾けた掴み方を部品の座標で並べ、指先が `gripDepth` 入ったフランジ姿勢の閉形式 IK を解き、アーム・手・持った部品の外接箱どうしの当たりを問う。`preGraspDistance` があれば 20 mm 刻みで真っすぐ抜く。カップは面に垂直で 8 向き (ADR-214 D1) | `src/robotics/gripSurvey.js` / `src/context/GripPreconditions.js` | front |
+| 持ち替えずに置けるか (検査 `can_place`) | `can_grip` で残った掴み方だけを、`putPlace` を持つ座標系に立てた部品で同じように問う。`turns` の向きを順に試し、最初に残った所で止める (ADR-214 D2, D3) | `src/context/GripPreconditions.js` / `src/domain/putPlace.js` | front |
+| 手首カメラで見えるか (検査 `camera_sees` + `lookDistance`) | 見る面に正対した姿勢を視線まわり 8 向きで作り、写る (`judgeCameraSees`)、視線の角錐に手が入らない (分離軸定理)、IK の解が在る、当たらない、を順に問う (ADR-214 D4) | `src/context/WristCamera.js` / `src/robotics/convexMeet.js` | front |
 | 届くか (検査 `robot_reach`、名前で指す形) | ワークを囲む球に Fibonacci 格子で均等に置いた 100 方向 × ロール 8 で UR の閉形式 IK を解き、解の在る方向の割合。手先は「中心からその方向へ出る点」。`preGraspDistance` があれば 20 mm 刻みの MOVL を、関節の飛び ≤ 0.6 rad で辿れるか (ADR-197 D8) | `src/robotics/approachSurvey.js: surveyApproaches` / `src/context/ArmPreconditions.js` | front |
 | 当たらないか (検査 `collision_free`、名前で指す形) | 骨組みの円柱と障害物の箱を、カプセルの距離と、円柱の幅で測る分離軸 (最後は最近点を往復して得た向き) の**両方**が離れていると言えなければ当たり。手先の回転は最後の関節だけなので、腕は 1 度・手は 8 通り。MOVJ は待機姿勢から関節空間の直線を 3° 刻み (ADR-197 D8) | `src/robotics/armBody.js: touches` / 同上 | front (腕に太さが在る。core は線分 — ADR-145) |
 | 宣言の確認の絵 | 面領域の角・深さ面・爪の断面・手のプレビューを局所 → 世界へ置く (判定しない) | `src/view/GraspDeclarationMath.js` | front (公知の閉形式・表示) |

@@ -35,7 +35,7 @@ import { mmToM } from '../domain/worldUnits.js'
 export const DIRECTIONS = 100
 export const ROLLS = 8
 /** MOVL is asked every this many mm. */
-const LINE_STEP_MM = 20
+export const LINE_STEP_MM = 20
 /** Between two MOVL steps no joint may turn more than this, or the arm changed its shape. */
 const LINE_MAX_TURN = 0.6
 /** MOVJ is asked every time some joint has turned this much (rad, 3°). */
@@ -212,7 +212,7 @@ function solutionsAt(o, point, from, back, roll) {
 }
 
 /** The solution that carries on from `q` without the arm changing its shape, or null. */
-function continueFrom(q, solutions, limits) {
+export function continueFrom(q, solutions, limits) {
   let best = null
   let bestTurn = Infinity
   for (const s of solutions) {
@@ -227,7 +227,7 @@ function continueFrom(q, solutions, limits) {
  * The first thing these parts touch, or null. `avoidsPart` may not touch the asked
  * part either; `mayTouchPart` (the tool, once it is there) may.
  */
-function firstHit(o, avoidsPart, mayTouchPart) {
+export function firstHit(o, avoidsPart, mayTouchPart) {
   for (const obs of o.obstacles) {
     for (const list of [avoidsPart, mayTouchPart]) for (const p of list) {
       if (touches(p, obs.box, obs.clearance ?? o.clearance)) return { by: obs.ref, part: p.part }

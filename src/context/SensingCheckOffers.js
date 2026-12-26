@@ -2,7 +2,8 @@
  * SensingCheckOffers — the checks a selected part can be asked, joined with the
  * ones the document already asks (ADR-197 S1b). Pure.
  *
- * One row per camera, two per robot (its reach, what it touches) and one per hand.
+ * One row per camera, one per hand, and per robot its reach, what it touches, whether it takes
+ * hold, and one for each place to put a part down (ADR-214).
  * A row whose check exists carries the verdict; one without it is an offer to add. A row is matched by what
  * the check NAMES (its predicate's refs), so a check written in the file by hand is
  * the same row as one added here — there is no "added from the screen" mark.
@@ -17,14 +18,20 @@ import { PHASE } from '../robotics/approachSurvey.js'
 
 const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight approach over (mm)' })
 
-/** Per kind: the predicate key that names the device, the question, and the values it may ask. */
+const AWAY = Object.freeze([{ key: 'clearance', label: 'stay away from things by (mm)' }, { key: 'peopleClearance', label: 'stay away from people by (mm)' }])
+const HOLD_VALUES = Object.freeze([{ key: 'gripDepth', label: 'how deep the fingers hold (mm)', needed: true }, { key: 'preGraspDistance', label: 'straight in and out over (mm)' }, ...AWAY])
+
+/** Per kind: the predicate key that names the device, the question, and the values it may ask.
+ *  `aroundIt` = the answer is about everything that stands around, so all of it has to be in the document. */
 const ROW_BY_KIND = Object.freeze({
-  camera_sees: Object.freeze({ deviceKey: 'camera', refWord: 'seen', question: (l, part) => `Can “${l}” see ${part}?`, values: Object.freeze([{ key: 'minPixels', label: 'pixels needed across it' }, { key: 'margin', label: 'still in view when the part is off its spot by (mm)' }]) }),
+  camera_sees: Object.freeze({ deviceKey: 'camera', refWord: 'seen', question: (l, part) => `Can “${l}” see ${part}?`, values: Object.freeze([{ key: 'minPixels', label: 'pixels needed across it' }, { key: 'margin', label: 'still in view when the part is off its spot by (mm)' }]),
+    wristValues: Object.freeze([{ key: 'lookDistance', label: 'picture taken from (mm)', needed: true }]) }),
   hand_fits:   Object.freeze({ deviceKey: 'hand', refWord: 'grip', question: (l, part) => `Can the hand of “${l}” grip ${part}?`, values: Object.freeze([{ key: 'gripDepth', label: 'grip depth needed (mm)' }]) }),
   robot_reach: Object.freeze({ deviceKey: 'robot', refWord: 'reach', question: (l, part) => `Can “${l}” reach ${part}?`, values: Object.freeze([PRE_GRASP]) }),
-  collision_free: Object.freeze({ deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
-    values: Object.freeze([PRE_GRASP, { key: 'clearance', label: 'stay away from things by (mm)' },
-      { key: 'peopleClearance', label: 'stay away from people by (mm)' }]) }),
+  can_grip:    Object.freeze({ deviceKey: 'robot', refWord: 'hold', aroundIt: true, question: (l, part) => `Can “${l}” take hold of ${part} where it is?`, values: HOLD_VALUES }),
+  can_place:   Object.freeze({ deviceKey: 'robot', refWord: 'put', aroundIt: true, question: (l, part, place) => `Can “${l}” put ${part} down at “${place}” without changing its hold?`, values: HOLD_VALUES }),
+  collision_free: Object.freeze({ aroundIt: true, deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
+    values: Object.freeze([PRE_GRASP, ...AWAY]) }),
 })
 
 /** @param {string} kind */
@@ -34,6 +41,9 @@ function rowOf(kind) {
   return row
 }
 
+/** Does the answer depend on everything that stands around? A camera's does once an arm carries it. @param {{kind: string, wrist?: boolean}} device */
+export const asksWhatIsAround = ({ kind, wrist }) => rowOf(kind).aroundIt === true || wrist === true
+
 /** The kinds a part can be offered. */
 export const OFFERED_CHECK_KINDS = Object.freeze(Object.keys(ROW_BY_KIND))
 
@@ -42,18 +52,20 @@ export const OFFERED_CHECK_KINDS = Object.freeze(Object.keys(ROW_BY_KIND))
  * @param {string} kind
  * @param {string} deviceRef
  * @param {string} partRef
+ * @param {string|null} [placeRef]  where it is put down, for a check that asks it
  * @returns {{ref: string, predicate: object}}
  */
-export function sensingCheckFor(kind, deviceRef, partRef) {
+export function sensingCheckFor(kind, deviceRef, partRef, placeRef = null) {
   const { deviceKey, refWord } = rowOf(kind)
   return {
-    ref: `a_${refWord}_${deviceRef}_${partRef}`,
-    predicate: { kind, [deviceKey]: deviceRef, target: partRef },
+    ref: `a_${refWord}_${deviceRef}_${partRef}${placeRef === null ? '' : `_${placeRef}`}`,
+    predicate: { kind, [deviceKey]: deviceRef, target: partRef, ...(placeRef === null ? {} : { place: placeRef }) },
   }
 }
 
 /**
- * @typedef {{kind: string, id: string|null, ref: string|null, label: string}} SensingDevice
+ * @typedef {{kind: string, id: string|null, ref: string|null, label: string, wrist?: boolean, place?: {ref: string, name: string}}} SensingDevice
+ *   `wrist` = a camera the arm carries; `place` = where the part would be put down
  *   `id` is null for a camera the screen does not have yet: where it stands waits for a value
  * @param {{partId: string, partRef: string|null, devices: SensingDevice[]}} sensing
  * @param {object[]} checks  `ContextService.projectChecks()`
@@ -61,10 +73,11 @@ export function sensingCheckFor(kind, deviceRef, partRef) {
  */
 export function sensingCheckRows(sensing, checks) {
   return sensing.devices.flatMap(d => {
-    const { deviceKey, question, values } = rowOf(d.kind)
+    const { deviceKey, question, values: own, wristValues } = rowOf(d.kind)
+    const values = d.wrist ? [...wristValues, ...own] : own
     const asked = d.ref == null || sensing.partRef == null ? [] : (checks ?? []).filter(c =>
-      c.kind === d.kind && c.predicate?.[deviceKey] === d.ref && c.predicate?.target === sensing.partRef)
-    const row = check => ({ ...d, question: question(d.label, 'it'), check,
+      c.kind === d.kind && c.predicate?.[deviceKey] === d.ref && c.predicate?.target === sensing.partRef && (c.predicate.place ?? null) === (d.place?.ref ?? null))
+    const row = check => ({ ...d, question: question(d.label, 'it', d.place?.name), check,
       values: values.map(v => ({ ...v, value: check?.predicate?.[v.key] ?? null })) })
     // Two checks about the same pair (two pixel counts, say) are two rows.
     return asked.length ? asked.map(row) : [row(null)]
@@ -84,10 +97,10 @@ export function checksNaming(checks, refs) {
     const row = ROW_BY_KIND[c.kind]
     if (!row) return []   // a check about regions or numbers names no device and part
     const device = c.predicate[row.deviceKey], part = c.predicate.target
-    return refs.includes(device) || refs.includes(part)
-      ? [{ ref: c.ref, kind: c.kind, status: c.status, question: row.question(device, `“${c.placeName ?? part}”`),
-          about: [{ ref: device, name: device }, { ref: part, name: c.placeName ?? part }],
-          why: c.status === 'blocked' ? c.needs : cameraCheckLines(c) }] : []
+    return [device, part, c.predicate.place].some(r => refs.includes(r))
+      ? [{ ref: c.ref, kind: c.kind, status: c.status, question: row.question(device, `“${c.placeName ?? part}”`, c.putName ?? c.predicate.place),
+          about: [{ ref: device, name: device }, { ref: part, name: c.placeName ?? part }, ...(c.putName == null ? [] : [{ ref: c.predicate.place, name: c.putName }])],
+          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c)] }] : []
   })
 }
 
@@ -96,6 +109,9 @@ const WHY_NOT_SEEN = Object.freeze({
   out_of_view:        (v, d) => `${v.cornersOutside} of its ${d.corners} corners ${d.margin === null ? 'are' : 'can fall'} outside the view`,
   faces_away:         () => 'it is turned away from the camera',
   too_few_pixels:     v => (v.pixels === null ? 'its pixels cannot be counted: some of it is behind the camera' : `${v.pixels} pixels across it, ${v.required} needed`),
+  hand_in_the_picture: v => `the robot's own hand is in front of it (${v.part})`,
+  arm_does_not_get_there: v => `the arm cannot hold the camera ${v.lookDistance} mm away from it`,
+  arm_touches:        v => `with the camera there, the ${v.part.replaceAll('_', ' ')} touches “${v.by}”`,
   depth_out_of_range: v => `it is ${v.depth.near} to ${v.depth.far} mm away, the camera measures ${v.range.near} to ${v.range.far} mm`,
 })
 
@@ -110,6 +126,7 @@ export function cameraCheckLines(check) {
   const unseen = [
     ...(check.detail.pixels === undefined ? ['how many pixels are on it'] : []),
     ...(check.detail.margin === null ? ['the part off its spot'] : []),
+    ...(check.detail.lookDistance === undefined ? [] : [...check.detail.notJudged, 'the way to where the picture is taken']),
   ]
   return [
     ...check.violations.map(v => {
@@ -163,6 +180,10 @@ export function armCheckLines(check) {
  */
 export function armCheckPose(check) {
   const d = check?.detail
+  if (Number.isFinite(d?.ways)) return holdPose(check)
+  if (d?.lookDistance !== undefined) {
+    return check.status === 'pass' && d.example ? { robot: d.robot, target: check.predicate.target, joints: d.example.joints, words: 'a pose that takes the picture' } : null
+  }
   if (!Number.isFinite(d?.directions)) return null
   const { robot, target } = check.predicate
   if (check.status === 'pass' && d.example) {
@@ -172,6 +193,65 @@ export function armCheckPose(check) {
   if (!s) return null
   return { robot, target, joints: s.joints, words: s.by === null ? 'where the arm cannot follow the straight approach any further'
     : `where the ${meets(s, d)} ${PHASE_WORDS[s.phase] ?? undeclaredPhase(s.phase)}` }
+}
+
+const HOLD_WORDS = Object.freeze({
+  pick: Object.freeze({ [PHASE.AT_PART]: 'holding the part where it is', [PHASE.LINE]: 'on the straight way in and out' }),
+  put:  Object.freeze({ [PHASE.AT_PART]: 'holding the part where it is put down', [PHASE.LINE]: 'on the straight way in and out where it is put down' }),
+})
+
+function holdPose({ status, detail: d, predicate: { robot, target } }) {
+  if (status === 'pass' && d.example) {
+    return { robot, target, joints: d.example.joints, words: d.at === 'put' ? 'a pose that puts the part down (the part is drawn where it is picked)' : 'a pose that holds the part' }
+  }
+  const s = status === 'fail' ? d.stopped[0] : null
+  if (!s) return null
+  return { robot, target, joints: s.joints, words: s.by === null ? 'where the arm cannot follow the straight way any further'
+    : `where the ${meets(s, d)} ${HOLD_WORDS[d.at][s.phase]}` }
+}
+
+/** Why there is no way to hold it, one sentence per thing found. */
+const WHY_NOT_HELD = Object.freeze({
+  no_side_fits_stroke: v => `no side of it fits between the fingers: its sides are ${v.widths.join(', ')} mm, the hand opens to ${v.stroke.max} mm and wants ${v.fingerClearance} mm to spare`,
+  grip_too_shallow:    v => `the fingers cannot hold ${v.gripDepth} mm deep: they are ${v.fingerLength} mm long`,
+  no_face_for_cup:     v => `no face of it is as wide as the cup (${v.cupDiameter} mm)`,
+  no_way_to_hold_reaches: v => `the arm reaches no way to hold it ${v.at === 'put' ? 'where it is put down' : 'where it is'}`,
+  no_room_to_put_down: v => `“${v.by}” is where the part would stand`,
+  no_shared_grip:      v => `held as it is picked it cannot be put down: ${v.atPick} ways pick it up and ${v.atPlace} others would put it down, none does both`,
+  touches:             null,   // said below, counted
+  line_not_followed:   null,
+})
+
+/**
+ * What a check about holding a part found, in words (ADR-214): in how many ways, how far the
+ * hand leans, what stopped the others, and what was not looked at.
+ * @param {object} check  a row of `ContextService.projectChecks()`
+ * @returns {string[]}
+ */
+export function gripCheckLines(check) {
+  const d = check.detail
+  if (!Number.isFinite(d?.ways)) return []
+  const putting = check.kind === 'can_place'
+  const lines = check.violations.flatMap(v => {
+    const say = WHY_NOT_HELD[v.kind]
+    if (say === undefined) throw new Error(`gripCheckLines: undeclared violation "${v.kind}"`)
+    return say === null ? [] : [say(v)]
+  })
+  if (check.status === 'pass') {
+    lines.push(putting ? `${d.ok} of the ${d.gripped} ways that pick it up also put it down${d.turn === 0 ? '' : `, turned ${d.turn}°`}` : `works in ${d.ok} of ${d.ways} ways to hold it`)
+    if (!d.isCup) lines.push(d.example.lean === 0 ? 'the hand can go straight at a face' : `the hand has to lean ${d.example.lean}°`)
+  } else {
+    if (putting && d.at === 'pick') lines.unshift('it cannot be picked up to begin with:')
+    for (const s of d.stopped.slice(0, 3)) {
+      lines.push(s.by === null ? `${s.directions}: the arm cannot follow the straight way` : `${s.directions}: ${meets(s, d)} ${HOLD_WORDS[d.at][s.phase]}`)
+    }
+  }
+  if (putting && d.at === 'put' && !d.turnsSaid) lines.push('only the direction of the place is asked: nobody has said that another is fine')
+  if (d.obstacles.length === 0) lines.push('there is nothing else in the requirements to touch')
+  lines.push(...peopleLines(d))
+  for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
+  const unseen = [...d.notJudged, ...(d.asked.includes(PHASE.LINE) ? [] : ['the way in and out']), 'the way there', 'whether the part slips']
+  return [...lines, `not looked at: ${unseen.join(', ')}`]
 }
 
 /** What stopped the arm: a thing it touches, or a place people walk. */

@@ -95,7 +95,7 @@ import { promoteAdmissible } from './AdmissiblePromotion.js'
 import { requiredKpis } from './RoleKpiCatalog.js'
 import { evaluatePredicate, MalformedPredicate } from './PredicateEngine.js'
 import { SENSING_PREDICATE_KINDS, resolveSensingOperands, MalformedSensingPredicate } from './SensingPreconditions.js'
-import { isNamedArmPredicate, judgeArmPredicate } from './ArmPreconditions.js'
+import { judgeInLayout } from './PoseChecks.js'
 import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS, criteriaElementOf } from './CriteriaCatalog.js'
 import { countUnheard, BLANK_FIELD } from './CriteriaElicitation.js'
 import { isEndUser, jobFunctionOf, writesLegacyStanceRole } from './ActorStance.js'
@@ -697,14 +697,13 @@ export function validateContext(ctx, { armOf = null } = {}) {
           let predicate = check.predicate
           let unresolved = null
           let judged = null
-          if (SENSING_PREDICATE_KINDS.includes(predicate.kind)) {
+          // ADR-197 S2 / ADR-214: a check that needs an arm's pose is measured from the layout.
+          judged = judgeInLayout(predicate, judgedLayout(), armOf)
+          if (judged) unresolved = judged.blockedBy ?? null
+          else if (SENSING_PREDICATE_KINDS.includes(predicate.kind)) {
             const r = resolveSensingOperands(predicate, judgedLayout())
             if (r.blockedBy) unresolved = r.blockedBy
             else predicate = { ...predicate, resolved: r.operands }
-          } else if (isNamedArmPredicate(predicate)) {
-            // ADR-197 S2: a robot and a part by name, measured from the layout.
-            judged = judgeArmPredicate(predicate, judgedLayout(), armOf)
-            unresolved = judged.blockedBy ?? null
           }
           if (unresolved) {
             checkResults.push({ check: check.ref, status: 'blocked', blockedBy: [], needs: unresolved })

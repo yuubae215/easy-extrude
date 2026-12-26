@@ -230,6 +230,7 @@ This directory records the project's design decisions.
 | [ADR-209](ADR-209-trying-a-value-is-not-deciding-it.md) | **値を試すことは、決めることの一部ではない — 検査が止まった所から、3D の下で試して答えを読む** (当事者の選択 2026-12-26。D1 値を待つ検査の答えの横に `Try a distance`。D2 議題なしで試せる「試すバー」、何も残らない。D3 画素数を言わない検査にも答え、「見ていない」と添える。D4 全部の検査が yes になる範囲をつまみに緑で出す。D5 `Ask for a decision` が試した値を Floor へ渡す) | Accepted | 2026-12-26 | ADR-104, ADR-197, ADR-206 |
 | [ADR-210](ADR-210-a-place-to-look-at-is-one-stroke.md) | **見る場所は、面の上の一筆で決まる — 全体か一部かは、答えを読むバーの中で選ぶ** (当事者の選択 2026-12-26。D1 試すバーに `Whole part` / `One place`。D2 替わるのは検査の相手で、画素数は相手ごとに言う。D3 1 本指が四角、2 本指が視点、面は正面から映る。D4 Properties からも同じ操作) | Accepted | 2026-12-26 | ADR-208, ADR-209 |
 | [ADR-211](ADR-211-approve-where-the-value-is-drawn.md) | **承認は、値が描かれている所でする — `awaiting approval` を押すと、3D の下にその値が出る** (当事者の選択 2026-12-26。D1 承認待ちの変数からバーへ。D2 値・置く物・検査の答え・理由・`Approve` を 1 か所に。D3 順番はバーが進める。D4 値のバーは 1 つで、試すと承認の 2 種類) | Accepted | 2026-12-26 | ADR-193, ADR-201, ADR-209 |
+| [ADR-214](ADR-214-one-hold-for-picking-and-putting.md) | **掴めるか・置けるかは、1 つの掴み方で問う — 手首カメラは、撮る距離を言えば判定する** (当事者の選択 2026-12-26。D1 検査 `can_grip`、傾きを含む。D2 検査 `can_place`、持ち替えずに。D3 置き先は `putPlace` を持つ座標系。D4 手首カメラの `lookDistance`。D5 言っていないことは埋めない。D6 判定の窓口は 1 つ) | Accepted | 2026-12-26 | ADR-197, ADR-208, ADR-209 |
 
 ## How to Add a New ADR
 

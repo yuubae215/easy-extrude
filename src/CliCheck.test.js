@@ -56,6 +56,8 @@ test('what cannot be judged says why, exit 1', () => {
     [[PALLET, '--target', 'box_1', '--pre-grasp', 'far'], /number of mm/],
     [[PALLET, '--clearance', '5'], /go with --target/],
     [[PALLET, '--people-clearance', '5'], /go with --target/],
+    [[PALLET, '--grip-depth', '30'], /go with --target/],
+    [[PALLET, '--target', 'box_1', '--put-at', 'nowhere'], /place "nowhere" is not an entity/],
     [['no/such/file.json'], /cannot read/],
   ]) {
     const r = run(...args)
@@ -78,4 +80,27 @@ test('a line people walk on is part of the answer, and --move moves the line (AD
   const over = answer(run(file, '--target', 'box_1', '--people-clearance', '50', '--move', 'aisle=0,-9000,0', '--json'))
   assert.equal(over.status, 'fail')
   assert.ok(over.results[1].violations.some(v => v.by === 'aisle'))
+})
+
+test('--grip-depth and --put-at ask one hold for both places, in words (ADR-214)', () => {
+  const at = (x, y, z) => ({ x, y, z })
+  const layout = { version: 'layout/1.1', strategy: 'manual', entities: [
+    { ref: 'base', type: 'CoordinateFrame', name: 'base', robotRole: 'base', robotModel: 'ur5e', position: at(0, 0, 400) },
+    { ref: 'tcp', type: 'CoordinateFrame', name: 'tcp', robotRole: 'tcp', mountedOn: 'flange', parentRef: 'base', position: at(0, 0, 200),
+      hand: { kind: 'parallelJaw', maxOpening: 100, fingerClearance: 10, body: { kind: 'cylinder', radius: 40, length: 90 }, fingers: { length: 110, thickness: 10, width: 20 } } },
+    { ref: 'part', type: 'Solid', name: 'part', position: at(620, 0, 380), dimensions: at(120, 80, 60) },
+    { ref: 'belt', type: 'Solid', name: 'belt', position: at(620, 600, 150), dimensions: at(400, 300, 300) },
+    { ref: 'spot', type: 'CoordinateFrame', name: 'spot', parentRef: 'belt', position: at(0, 0, 150), putPlace: {} },
+  ] }
+  const file = join(mkdtempSync(join(tmpdir(), 'ee-check-')), 'cell.json')
+  writeFileSync(file, JSON.stringify(layout))
+  const r = run(file, '--target', 'part', '--grip-depth', '30', '--put-at', 'spot')
+  assert.equal(r.code, 0, r.err + r.out)
+  assert.match(r.out, /PASS +can_grip\n +works in \d+ of 96 ways to hold it/)
+  assert.match(r.out, /PASS +can_place\n +\d+ of the \d+ ways that pick it up also put it down/)
+  assert.match(r.out, /not looked at: .*the way there/)
+  const noDepth = run(file, '--target', 'part', '--put-at', 'spot')
+  assert.equal(noDepth.code, 3)
+  assert.match(noDepth.out, /needs: how deep the fingers must hold/)
+  assert.equal(answer(run(file, '--target', 'part', '--grip-depth', '30', '--put-at', 'spot', '--move', 'belt=0,2000,0', '--json')).status, 'fail')
 })

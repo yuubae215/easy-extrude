@@ -4,9 +4,13 @@ import { barMotion } from '../../view/ChromeMath.js'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { COLOR } from '../../theme/tokens.js'
 import { SENSING_PREDICATE_KINDS } from '../../context/SensingPreconditions.js'
-import { armCheckLines, cameraCheckLines } from '../../context/SensingCheckOffers.js'
+import { GRIP_PREDICATE_KINDS } from '../../context/GripPreconditions.js'
+import { armCheckLines, cameraCheckLines, gripCheckLines } from '../../context/SensingCheckOffers.js'
 import { TryValueButton } from './TryValueButton.jsx'
 import { checkStatusKeys, checkTransitions, unsettledCount, checkMeter } from '../../view/CheckFeedbackMath.js'
+
+/** Kinds whose missing declarations are set on a thing's own panel. */
+const SETS_IN_PROPERTIES = [...SENSING_PREDICATE_KINDS, ...GRIP_PREDICATE_KINDS]
 
 /**
  * ChecksPanel — acceptance-check verdicts with measurement feedback
@@ -79,7 +83,7 @@ export function ChecksPanel() {
 
 function CheckCard({ check, tick, flash }) {
   const callbacks = useUIStore(s => s.callbacks)
-  const armLines = [...armCheckLines(check), ...cameraCheckLines(check)]
+  const armLines = [...armCheckLines(check), ...cameraCheckLines(check), ...gripCheckLines(check)]
   const s = STATUS_STYLE[check.status] ?? STATUS_STYLE.blocked
   // No meter while blocked — the operands were never evaluated (#11).
   const meter = check.status === 'blocked' ? null : checkMeter(check.kind, check.predicate)
@@ -133,7 +137,7 @@ function CheckCard({ check, tick, flash }) {
           <div data-check-needs={check.ref} style={{ fontSize: '10px', color: COLOR.cautionTone, marginTop: '3px' }}>
             {check.needs.map((n, i) => <div key={i}>needs: {n}</div>)}
             {check.waitsFor && <TryValueButton waitsFor={check.waitsFor} />}
-            {!check.waitsFor && SENSING_PREDICATE_KINDS.includes(check.kind) && (
+            {!check.waitsFor && SETS_IN_PROPERTIES.includes(check.kind) && (
               <div style={{ color: '#999' }}>Select the camera, the hand or the part, and set it in Properties.</div>
             )}
             {check.takeIn && (

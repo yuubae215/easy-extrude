@@ -63,7 +63,7 @@ test('閉じた見出しは、選んだフレームの中身を言う。宣言�
   const says = (data) => Object.fromEntries(groupRowsFor({ type: 'frame', robotRole: null, locked: false, ...data }).map(r => [r.id, r.contents]))
   assert.match(says({ robotRole: 'base' }).declarations, /arm model/)
   assert.equal(says({ robotRole: 'tcp' }).declarations, 'hand')
-  assert.equal(says({}).declarations, 'vision camera · place to look at')
+  assert.equal(says({}).declarations, 'vision camera · place to look at · place to put down')
   assert.match(says({}).relations, /^parent/)
   assert.equal('declarations' in says({ locked: true }), false)
   assert.equal('declarations' in says({ locked: true, robotRole: 'base' }), true, 'ロボットの宣言は固定でも在る')

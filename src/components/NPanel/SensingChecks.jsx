@@ -1,13 +1,14 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
-import { sensingCheckRows, armCheckLines, armCheckPose, cameraCheckLines } from '../../context/SensingCheckOffers.js'
+import { sensingCheckRows, armCheckLines, armCheckPose, cameraCheckLines, gripCheckLines } from '../../context/SensingCheckOffers.js'
 import { TryValueButton } from '../Context/TryValueButton.jsx'
 import { CommitField } from '../Grasp/GraspFields.jsx'
 
 /**
  * SensingChecks — can this camera see it, can this robot reach it, get there without
  * touching anything, and grip it — asked of the selected part (ADR-197 S1b / S2b).
- * An arm's answer can be shown on the arm itself (D10).
+ * Whether it takes hold of the part, and puts it down at a place without changing its hold, is
+ * asked of one pose (ADR-214). An arm's answer can be shown on the arm itself (D10).
  * One row per question and device in the scene: an
  * offer to add the check, or the check with its verdict. A part also lists its places to
  * look at (ADR-208), each with its answers, and starts a new one; a place is asked of the
@@ -35,7 +36,7 @@ export function SensingChecks({ sensing }) {
       {rows.length === 0 && (sensing.isPlace ? 'Add a camera to the scene to ask whether it sees this place.'
         : 'Add a camera or a robot to the scene to ask whether this part can be seen, reached or gripped.')}
       {rows.map(r => (
-        <div key={r.check?.ref ?? `${r.kind}:${r.id ?? r.ref}`} data-sensing-row={`${r.kind}:${r.label}`} style={{ marginBottom: '6px' }}>
+        <div key={r.check?.ref ?? `${r.kind}:${r.id ?? r.ref}:${r.place?.ref ?? ''}`} data-sensing-row={`${r.kind}:${r.label}`} style={{ marginBottom: '6px' }}>
           {r.check ? <AskedRow row={r} callbacks={callbacks} /> : (
             <button
               onClick={() => callbacks.onAddSensingCheck?.(r, sensing.partId)}
@@ -81,6 +82,7 @@ function AskedRow({ row, callbacks }) {
       </div>
       {armCheckLines(check).map((l, i) => <div key={i} data-arm-check-line>{l}</div>)}
       {cameraCheckLines(check).map((l, i) => <div key={i} data-camera-check-line>{l}</div>)}
+      {gripCheckLines(check).map((l, i) => <div key={i} data-grip-check-line>{l}</div>)}
       <ShownPose check={check} callbacks={callbacks} />
       {check.needs.map((n, i) => <div key={i} style={{ color: COLOR.cautionTone }}>needs: {n}</div>)}
       {check.waitsFor && <TryValueButton waitsFor={check.waitsFor} />}
@@ -90,10 +92,10 @@ function AskedRow({ row, callbacks }) {
       {check.status === 'fail' && (
         <button style={linkButton} onClick={() => callbacks.onShowFailingChecks?.()}>Show what did not pass</button>
       )}
-      {row.values.map(({ key, label, value }) => (
+      {row.values.map(({ key, label, value, needed }) => (
         <CommitField
           key={key}
-          label={`${label} — optional`}
+          label={needed ? label : `${label} — optional`}
           value={value}
           refuse={(v) => (v > 0 ? null : 'must be more than 0')}
           onCommit={(v) => callbacks.onSetCheckValue?.(check.ref, key, v)}
