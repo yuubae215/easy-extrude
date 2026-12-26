@@ -481,7 +481,7 @@ function SemanticSide({ summary, selectedRefs, callbacks }) {
                   <button
                     type="button"
                     data-open-in-requirements={row.ref}
-                    title={`Open the requirements panel on ${row.ref}`}
+                    title={row.standing === STANDING.AWAITING_APPROVAL ? `Review and approve the value of ${row.ref}` : `Open the requirements panel on ${row.ref}`}
                     onClick={e => { e.stopPropagation(); callbacks.onOpenVariableInRequirements?.(row.ref) }}
                     style={{
                       marginLeft: 'auto', flexShrink: 0, minHeight: size.minHeight, padding: size.oneLine ? '0 3px' : '0 10px',

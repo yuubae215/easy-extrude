@@ -1757,6 +1757,24 @@ stateDiagram-v2
 
 ---
 
+## The bar under the 3D view (ADR-209 / ADR-211)
+
+`ContextController._valueBar`, one of three. It never stands with the requirements panel.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Closed
+  Closed --> Try: Try a distance
+  Closed --> Approve: awaiting approval / Review and approve
+  Try --> Approve: awaiting approval
+  Approve --> Try: Try a distance
+  Approve --> Approve: approved, a step is left / Undo
+  Approve --> Closed: the last step approved / Close / All steps
+  Try --> Closed: Close / Ask for a decision / value decided
+  Try --> Closed: requirements panel, Document intake, another file
+  Approve --> Closed: requirements panel, Document intake, another file
+```
+
 ## Drawing a place to look at (ADR-210)
 
 `LookAreaDrawHandler`, inside `S_LOOK_AREA_DRAW`.

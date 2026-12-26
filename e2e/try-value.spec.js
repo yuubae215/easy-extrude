@@ -37,5 +37,5 @@ test('the requirements panel and another file each take the bar away with its dr
   expect(await store(page, 'return s.context.active')).toBe(false)
   await store(page, "s.callbacks.onSelectTemplate('cell_robotics')")
   await expect(bar(page)).toHaveCount(0)
-  expect(await store(page, 'return [s.context.trialBar, s.context.trial]')).toEqual([null, null])
+  expect(await store(page, 'return [s.context.valueBar, s.context.trial]')).toEqual([null, null])
 })

@@ -1,0 +1,153 @@
+GOALS adr211_approve_where_the_value_is_drawn
+
+goal AProposedValueIsApprovedWhereItIsDrawn
+uuid 23522f3e-cd81-482b-b140-695ce09fc9d2
+summary "ADR-211 は p_operate を上げる: 承認を待つ値を、3D で効果を見ながら、待っていると書いてある所から 1 回で承認の画面に着いて承認できる"
+state Approved
+labels schema-adr, adr-211, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-211-approve-where-the-value-is-drawn.md"
+
+    context ApprovingCrossedThreePanels
+    uuid bb643092-47f2-4045-ae4b-43c24f752e88
+    summary "現状: 承認まで 5 回押し、左のパネル・Matrix・Cluster を通った (2026-12-26、main f3e6f0d2)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 67d29ef5-da52-4563-81d8-2edba2c86fd2
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 4507c039-aa1b-4a57-949f-4b150e160f60
+        summary "結論まで安く速く着く: 段の順番・検査・承認の命令は在る物を使い、見せる場所だけを足す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid ae786bff-e800-4e6d-a076-dd0dc76d6a8b
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid eda9c84a-6031-4278-b241-25e031538793
+                summary "1 段で、4 回の操作と 2 つの場所で承認が済むと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 3d63a30e-0b56-400a-a714-c051cb840b3f
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 92578029-f7cf-40fa-ad5c-9ceb50440f04
+                    summary "画面操作テストが、スマホの幅で左のパネルから承認まで通す"
+                    artifacts
+                    - "e2e/approve-value.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 74531557-0b68-4492-8406-8d9affbfc256
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid e0a07dc2-0bdf-43ae-b0f5-25b129e88f19
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 8c6919e0-8743-4706-961c-db9b455dbdec
+                summary "承認待ちの変数を押すと、承認のバーに着く"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid c08e21e2-d0ec-41fb-bdb2-9491f2fc34cb
+                    summary "一般形: 状態の言葉が、その状態を終わらせる操作への入口になる。崩れ: 状態の根拠になる行 (Matrix) へは 1 回遠い"
+
+                    justification D1Rejected
+                    uuid ab9b6297-6431-4832-b61c-2f4a83981e03
+                    summary "却下: Cluster の行へ着く — Matrix と Cluster の違いを知る必要が残る"
+
+                    solution D1Evidence
+                    uuid 1ed45954-58a6-4b6a-949b-20850e60d445
+                    summary "どちらの入口からも着くと問う"
+                    artifacts
+                    - "e2e/approve-value.spec.js"
+                    - "e2e/properties-dead-ends.spec.js"
+
+                goal D2Decision
+                uuid a0bdcb5f-3af9-4381-bdac-f3c4016a25ad
+                summary "承認するのに要ることが 1 か所に並ぶ"
+                labels decision-D2
+
+                    context D2Form
+                    uuid b268d1e8-a178-4f1d-89b5-c52ac5c0c6df
+                    summary "一般形: 決める所に根拠を置く"
+
+                    justification D2Rejected
+                    uuid 006f8539-64eb-41c4-8a0d-75ddf0d79cc2
+                    summary "却下: 値と承認だけを出す — 効果を見に別の所へ行く"
+
+                    solution D2Evidence
+                    uuid 6b3a7708-2f2e-4a73-a113-e8fea68d1d75
+                    summary "値・置く物・答え・承認が画面の中に在ると問う"
+                    artifacts
+                    - "e2e/approve-value.spec.js"
+
+                goal D3Decision
+                uuid bb6a1ab4-705d-4a39-96c7-a1a01ea515f0
+                summary "順番はバーが進め、先に済ませる段から出す"
+                labels decision-D3
+
+                    context D3Form
+                    uuid a0bbe9d9-d7e0-4964-abe0-835b66a7caaf
+                    summary "一般形: 依存の向きに沿った訪問"
+
+                    justification D3Rejected
+                    uuid 26308278-d8cc-4a93-b60c-e950ae63b283
+                    summary "却下: 押せない承認を出して待たせる — どこで先に済ませるかを探す"
+
+                    solution D3Evidence
+                    uuid 68d2bb91-0311-4ba9-b510-77bc59b03ee6
+                    summary "先の段・案の無い段・循環を問う"
+                    artifacts
+                    - "src/context/StepToApprove.test.js"
+                    - "e2e/approve-value.spec.js"
+
+                goal D4Decision
+                uuid b22a96d3-62c9-45bd-9a7e-4e6504b643f5
+                summary "値のバーは 1 つで、種類が 2 つ"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 58615e63-fd41-4df6-986e-b8889a73ed6c
+                    summary "一般形: 直和型 — 同時に開く状態が書けない"
+
+                    justification D4Rejected
+                    uuid 1db978b9-79e3-48f8-9eed-12f62b77d4dd
+                    summary "却下: 別々の印を 2 つ持つ — 同時に開く組が書けてしまう"
+
+                    solution D4Evidence
+                    uuid 3d646235-af7f-4c09-a6a9-4e8de3525d0d
+                    summary "要求パネル・別の文書と入れ替わると問う"
+                    artifacts
+                    - "e2e/approve-value.spec.js"
+                    - "src/view/FloorSheet.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 3a652a6a-78ca-4a01-b166-dd3d77ea9b01
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid da4471f3-148c-4d5a-867c-17590f4da51f
+            summary "残しと崩れごとに論じる"
+
+                goal TheMatrixIsOnePressFurther
+                uuid 49f919f0-f98d-47f4-961b-8485cf68ba57
+                summary "承認待ちの変数から Matrix の行までが 1 回遠くなることを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenTheMatrixIsMissed
+                    uuid fdee6a84-ffaf-462d-8b82-ba1720393328
+                    summary "崩れを開き直す条件: 承認待ちの変数から Matrix の行を見たいのに遠いという報告が出る"
+
+                    solution TheCostIsRecorded
+                    uuid 25917856-06f7-4ea0-9cd0-6389922a0bdb
+                    summary "ADR-211 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-211-approve-where-the-value-is-drawn.md"
