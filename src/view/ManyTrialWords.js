@@ -97,3 +97,17 @@ export function proposalWords(bar) {
     default: throw new Error(`ManyTrialWords: undeclared proposal "${/** @type {any} */ (p).kind}"`)
   }
 }
+
+/**
+ * What a kept set is (ADR-218): where it leaves the decided values, and what it does not name.
+ * @param {import('../controller/ManyTrialController.js').KeptSet} set
+ * @param {{start: import('../context/ManyTrial.js').Values, knobs: import('../context/ManyTrial.js').Knob[]}} bar
+ */
+export function setWords({ values, missing, by }, { start, knobs }) {
+  const changed = knobs.map(k => k.ref).filter(ref => values[ref] !== start[ref])
+  return [
+    changed.length ? changesWords({ changed, values }, start, knobs).join(', ') : 'The values it began with',
+    ...(missing.length ? [`${missing.join(', ')} not kept, so as decided`] : []),
+    ...(by ? [`kept by ${by}`] : []),
+  ].join(' · ')
+}

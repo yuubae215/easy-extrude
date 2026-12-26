@@ -925,6 +925,9 @@ export class ContextService extends EventEmitter {
     return { things, checks, places: trialPlaces(doc, judged.filter(j => checks.some(c => c.ref === j.ref))) }
   }
 
+  /** The sets of values kept to be compared (ADR-218), in the order they were kept. @returns {import('../context/ValueSets.js').ValueSet[]} */
+  valueSets() { return this._doc?.valueSets ?? [] }
+
   /**
    * What the bar that tries several values at once works on (ADR-215), or null when the
    * document has fewer than two that can be moved. `request` is what the worker is opened with.

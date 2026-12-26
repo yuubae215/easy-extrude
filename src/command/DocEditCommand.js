@@ -10,7 +10,7 @@
  *   execute(): applyContextDoc(afterDoc,  regenerate:true)
  *   undo():    applyContextDoc(beforeDoc, regenerate:true)
  *
- * `regenerate: true` is always passed — a per-field edit can shift derived
+ * `regenerate: true` unless the caller says otherwise — a per-field edit can shift derived
  * geometry (a criterion value promotes a `stated` admissible to `derived`,
  * moving a zone), and on a spec-less doc regeneration is a safe no-op
  * (PHILOSOPHY #11: never silently skip a step that might matter).
@@ -20,16 +20,17 @@
  * @param {object} afterDoc  — full doc snapshot AFTER the mutation
  * @param {string} label     — human-readable label for undo history
  * @param {object} viewContext — { camera, renderer, container }
+ * @param {{regenerate?: boolean}} [options]  false: the edit is of something no geometry reads (a kept set of values, ADR-218)
  * @returns {{ label: string, execute(): Promise, undo(): Promise }}
  */
-export function createDocEditCommand(ctxService, beforeDoc, afterDoc, label, viewContext) {
+export function createDocEditCommand(ctxService, beforeDoc, afterDoc, label, viewContext, { regenerate = true } = {}) {
   return {
     label,
     execute() {
-      return Promise.resolve(ctxService.applyContextDoc(afterDoc, viewContext, { regenerate: true }))
+      return Promise.resolve(ctxService.applyContextDoc(afterDoc, viewContext, { regenerate }))
     },
     undo() {
-      return Promise.resolve(ctxService.applyContextDoc(beforeDoc, viewContext, { regenerate: true }))
+      return Promise.resolve(ctxService.applyContextDoc(beforeDoc, viewContext, { regenerate }))
     },
   }
 }

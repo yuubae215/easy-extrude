@@ -359,3 +359,11 @@ test('schema arrangement enums match domain/arrangement.js and viewerFrame.js', 
   assert.equal(schema.$defs.arrangement.properties.sides.maxItems, MAX_SIDES)
   assert.deepEqual(schema.$defs.hydratedEntity.properties.frameRole.enum, [...FRAME_ROLES])
 })
+
+test('kept sets of values conform (ADR-218); an answer written with one, or an empty set, does not', () => {
+  const withSet = (set) => ({ version: 'context/0.7', valueSets: [set] })
+  assert.equal(validate(withSet({ ref: 'set_1', values: { v_a: 1 }, by: 'ann', note: 'longer' })), true, JSON.stringify(validate.errors))
+  assert.equal(validate(withSet({ ref: 'set_1', values: {} })), false)
+  assert.equal(validate(withSet({ ref: 'set_1', values: { v_a: 1 }, yes: 8 })), false)
+  assert.equal(validate(withSet({ ref: 'A', values: { v_a: 1 } })), false)
+})
