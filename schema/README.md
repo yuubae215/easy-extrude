@@ -67,4 +67,6 @@ step that is **not** additive: layout/1.1 retires the semanticTypes `above` /
 moved (`LegacyRelations.migrateLayoutRelations`, run by every loader) says
 nothing 1.1 cannot; a 1.0 document that still says `above` does not conform —
 it has to pass through the loader first. The scene JSON took the same step
-(`scene-1.3.schema.json` → `scene-1.4.schema.json`).
+(`scene-1.3.schema.json` → `scene-1.4.schema.json`), and one more for measurements:
+1.5 says what a `MeasureLine` measures (ADR-213). An older one without it is
+read as the distance of two points.

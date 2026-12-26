@@ -547,6 +547,13 @@ the Edit row stays; lifting the finger finishes the drag
 - p1 marker (fixed)
 - p2 candidate marker (live tracking)
 - Preview line between p1–p2 with distance label in mm (`100 mm`; the status bar reads the same — `lengthText()`)
+  and how far apart they are along each axis (`X 0 · Y 100 · Z 0`)
+
+**After it is placed (ADR-213)**
+- The label reads the length; a distance adds the X / Y / Z line while it is selected
+- A gap whose faces are no longer parallel reads `Not parallel (3.2°)`; a length or gap whose edge or face was
+  deleted reads `Measured edge was deleted` / `Measured face was deleted`. Undo brings the number back
+- The line of a length or a gap cannot be grabbed or edited by itself; the button says why
 
 #### [E] Status Bar
 ```

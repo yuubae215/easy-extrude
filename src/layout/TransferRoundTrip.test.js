@@ -80,7 +80,7 @@ test('the layout schema accepts transfers and refuses a malformed one', () => {
 })
 
 test('ADR-181 S4 Q1 (a): a transfer with a "task" is refused on the ways in — schemas, validator, document writer (the scene writers share `normalizeTransfers`)', () => {
-  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.4.schema.json', 'schema/context-0.7.schema.json']) {
+  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.5.schema.json', 'schema/context-0.7.schema.json']) {
     const found = []
     JSON.stringify(readJson(file), (k, v) => { if (k === 'transfers') found.push(v.items); return v })
     assert.equal(found.length, 1, file)
@@ -119,7 +119,7 @@ test('document writer: sets, normalizes and clears the transfers; refuses a malf
 })
 
 test('the three schemas\' step words are the domain\'s one vocabulary (ADR-181 S2)', () => {
-  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.4.schema.json', 'schema/context-0.7.schema.json']) {
+  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.5.schema.json', 'schema/context-0.7.schema.json']) {
     const found = []
     JSON.stringify(readJson(file), (k, v) => {
       if (k === 'transfers') found.push(v.items.properties.steps.items.properties.kind.enum)

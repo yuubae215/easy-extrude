@@ -200,40 +200,40 @@ export function collectSnapTargets(objects, mode = 'all', excludeIds = new Set()
 
     // Objects without a vertex graph (e.g. ImportedMesh) may still expose
     // bounding-box snap points via meshView.getSnapTargets().
-    // objectId is included for scene graph analysis (ADR-028); elementId is null
+    // objectId is included for scene graph analysis (ADR-028); index is null
     // because bounding-box snap points have no stable identity for anchor tracking.
     if (!obj.vertices) {
       if (typeof obj.meshView?.getSnapTargets === 'function') {
         const pts = obj.meshView.getSnapTargets(obj.name, { doVert, doEdge, doFace })
-        for (const p of pts) { p.objectId = id; p.elementId = null }
+        for (const p of pts) { p.objectId = id; p.index = null }
         targets.push(...pts)
       }
       continue
     }
 
     if (doVert) {
-      for (const v of obj.vertices) {
-        targets.push({ label: `${obj.name} Vertex`, position: v.position, type: 'vertex', objectId: id, elementId: v.id })
+      for (const [index, v] of obj.vertices.entries()) {
+        targets.push({ label: `${obj.name} Vertex`, position: v.position, type: 'vertex', objectId: id, index })
       }
     }
 
     if (doEdge && obj.edges) {
-      for (const e of obj.edges) {
+      for (const [index, e] of obj.edges.entries()) {
         const mid = e.v0.position.clone().add(e.v1.position).multiplyScalar(0.5)
-        targets.push({ label: `${obj.name} Edge`, position: mid, type: 'edge', objectId: id, elementId: e.id })
+        targets.push({ label: `${obj.name} Edge`, position: mid, type: 'edge', objectId: id, index })
       }
     }
 
     if (doFace && obj.faces) {
       const corners = obj.corners   // undefined for non-Solid entities (their faces array is empty)
-      for (const f of obj.faces) {
+      for (const [index, f] of obj.faces.entries()) {
         const center = f.vertices
           .reduce((acc, v) => acc.add(v.position), new THREE.Vector3())
           .divideScalar(f.vertices.length)
         const normal = (corners && f.index != null)
           ? computeOutwardFaceNormal(corners, f.index)
           : null
-        targets.push({ label: `${obj.name} ${f.name}`, position: center, type: 'face', normal, objectId: id, elementId: f.id })
+        targets.push({ label: `${obj.name} ${f.name}`, position: center, type: 'face', normal, objectId: id, index })
       }
     }
   }

@@ -18,7 +18,7 @@ labels adr-139, adr-138, adr-137, adr-136, adr-115, adr-120, adr-018, principle-
     summary "実測: この repo の world 規約の唯一の正本は CLAUDE.md の 1 行 (『ROS world frame (+X forward, +Y left, +Z up). Right-handed.』) で、読む機械が 1 つも無い。schema/layout-1.0 の top-level は version/meta/strategy/strategyOptions/entities/constraints、schema/scene-1.3 は version/objects/links/transformGraph/operationGraph (required: version, objects) — どちらにも frame も unit も無い。SceneService._applyGeometryUpdate はサーバ (STEP 変換) 由来の生 positions を無変換・無宣言で BufferGeometry へ書き initCorners で AABB を作る。ADR-115 と同じ形 — 宣言は在るが読む機械が無い"
     artifacts
     - "CLAUDE.md"
-    - "schema/scene-1.4.schema.json"
+    - "schema/scene-1.5.schema.json"
     - "schema/layout-1.1.schema.json"
     - "src/service/SceneService.js"
 
@@ -69,12 +69,12 @@ labels adr-139, adr-138, adr-137, adr-136, adr-115, adr-120, adr-018, principle-
 
         goal ExportStampsTheFrameItWrote
         uuid 9f2a7b41-6c5d-4a8e-b3f7-4e5f6a7b809e
-        summary "scene / layout / geometry payload に frame ブロックを足す。刻まずに出すと D3 を自分のファイルに対してすら満たせない (往復した瞬間に宣言が消える) — 我々の出力は次のツールの『宣言なき入力』である。公開スキーマの変更なので scene-1.4 / layout-1.1 としてスキーマと版を同一 PR で上げる意図的な版上げ行為"
+        summary "scene / layout / geometry payload に frame ブロックを足す。刻まずに出すと D3 を自分のファイルに対してすら満たせない (往復した瞬間に宣言が消える) — 我々の出力は次のツールの『宣言なき入力』である。公開スキーマの変更なので scene-1.5 / layout-1.1 としてスキーマと版を同一 PR で上げる意図的な版上げ行為"
         labels support-exploring
 
             assumption LegacyFileMigrationIsDeclaredUndecided
             uuid 9f2a7b41-6c5d-4a8e-b3f7-4e5f6a7b809f
-            summary "既存ファイルは frame 未宣言なので移行の扱いが要る。本 ADR は『旧版は読めるが、読んだ時点で frame を人に尋ねる』と提案するに留め、UI の形は決めていない — ここを今決めると画面設計を先取りする。**『対象外』とは書かない**: 原則 #29 の二状態でいえば契約ありでも明示的対象外でもなく **まだ決めていない** (DEF-034/035 と同じ扱い)。起票時の満期 PATH:schema/scene-1.4.schema.json は、scene-1.4 を別の ADR (168・171) が frame ブロック無しで先に使ったため、frame の宣言の語が scene スキーマに現れたときへ張り替えた (2026-12-07)。満期=GREP:schema/scene-1.4.schema.json::handedness"
+            summary "既存ファイルは frame 未宣言なので移行の扱いが要る。本 ADR は『旧版は読めるが、読んだ時点で frame を人に尋ねる』と提案するに留め、UI の形は決めていない — ここを今決めると画面設計を先取りする。**『対象外』とは書かない**: 原則 #29 の二状態でいえば契約ありでも明示的対象外でもなく **まだ決めていない** (DEF-034/035 と同じ扱い)。起票時の満期 PATH:schema/scene-1.5.schema.json は、scene-1.5 を別の ADR (168・171) が frame ブロック無しで先に使ったため、frame の宣言の語が scene スキーマに現れたときへ張り替えた (2026-12-07)。満期=GREP:schema/scene-1.5.schema.json::handedness"
 
     context ConnectionToProfitTreeDeferred
     uuid 9f2a7b41-6c5d-4a8e-b3f7-4e5f6a7b80a0

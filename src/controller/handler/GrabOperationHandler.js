@@ -13,6 +13,7 @@ import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
 import { isOriginFrame }   from '../../domain/originFrame.js'
 import { Solid }           from '../../domain/Solid.js'
 import { MeasureLine }     from '../../domain/MeasureLine.js'
+import { gateMeasuredLine } from '../../view/ChromeGates.js'
 import { ImportedMesh }    from '../../domain/ImportedMesh.js'
 import { SpatialLink }     from '../../domain/SpatialLink.js'
 import { AnnotatedLine }   from '../../domain/AnnotatedLine.js'
@@ -234,6 +235,8 @@ export class GrabOperationHandler {
       ctrl._uiView.showToast('SpatialLink cannot be grabbed', { type: 'warn' })
       return
     }
+    const measured = gateMeasuredLine(ctrl._activeObj)
+    if (!measured.enabled) { ctrl._uiView.showToast(measured.reason, { type: 'warn' }); return }
     // Origin frames are fixed at the Solid centroid — cannot be grabbed (ADR-037)
     if (ctrl._activeObj instanceof CoordinateFrame && isOriginFrame(ctrl._activeObj)) {
       ctrl._uiView.showToast('Origin frame is fixed at the centroid', { type: 'warn' })

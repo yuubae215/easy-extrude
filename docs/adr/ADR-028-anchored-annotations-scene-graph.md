@@ -2,6 +2,7 @@
 
 - **Status**: Accepted
 - **Date**: 2026-04-06
+- **Widened by**: ADR-213 — §1〜§5 (the endpoint reference and its saved shape); a measurement now says what it measures
 - **References**: ADR-012, ADR-016, ADR-018, ADR-019, ADR-021
 
 ---

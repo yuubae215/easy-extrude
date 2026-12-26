@@ -17,7 +17,8 @@
  *   sketchRect: { p1: {x,y,z}, p2: {x,y,z} } | null }
  *
  * SceneObjectDTO (MeasureLine):
- * { type: 'MeasureLine', id, name, p1: {x,y,z}, p2: {x,y,z} }
+ * { type: 'MeasureLine', id, name, p1: {x,y,z}, p2: {x,y,z},
+ *   measures: Measures }   // v1.5 — domain/measurement.js
  *
  * SceneObjectDTO (CoordinateFrame):
  * { type: 'CoordinateFrame', id, name, parentId,
@@ -48,10 +49,12 @@
  * v1.3 replaces the flat `linkType` field with `jointType` + `semanticType`.
  * v1.4 retires the semanticTypes `above` / `adjacent` and adds a top-level
  * `unclaimedRelations` array — what they said, by scene id (ADR-168 S2-2).
+ * v1.5 replaces a MeasureLine's `anchorRef0` / `anchorRef1` with `measures` (ADR-213).
  */
 import { Solid }            from '../domain/Solid.js'
 import { Profile }          from '../domain/Profile.js'
 import { MeasureLine }      from '../domain/MeasureLine.js'
+import { measuresToDto }    from '../domain/measurement.js'
 import { CoordinateFrame }  from '../domain/CoordinateFrame.js'
 import { ImportedMesh }     from '../domain/ImportedMesh.js'
 import { AnnotatedLine }    from '../domain/AnnotatedLine.js'
@@ -140,9 +143,8 @@ export function serializeScene(scene) {
         id:         obj.id,
         name:       obj.name,
         p1:         { x: obj.p1.x, y: obj.p1.y, z: obj.p1.z },
-        anchorRef0: obj.vertices[0].anchorRef ?? null,
         p2:         { x: obj.p2.x, y: obj.p2.y, z: obj.p2.z },
-        anchorRef1: obj.vertices[1].anchorRef ?? null,
+        measures:   measuresToDto(obj.measures),
       })
     } else if (obj instanceof CoordinateFrame) {
       objects.push({

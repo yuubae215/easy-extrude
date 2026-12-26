@@ -244,9 +244,9 @@ export const openApiSpec = {
       },
       SceneV13: {
         type: 'object',
-        description: 'SceneSerializer v1.4 JSON — compatible with SceneImporter.parseImportJson()',
+        description: 'SceneSerializer v1.5 JSON — compatible with SceneImporter.parseImportJson()',
         properties: {
-          version:        { type: 'string', example: '1.4' },
+          version:        { type: 'string', example: '1.5' },
           objects:        { type: 'array', items: { type: 'object' }, description: 'Solid / CoordinateFrame / Annotated* DTOs' },
           links:          { type: 'array', items: { type: 'object' }, description: 'SpatialLink DTOs' },
           transformGraph: { $ref: '#/components/schemas/TransformGraph' },
@@ -468,7 +468,7 @@ export const openApiSpec = {
     '/layout/compile': {
       post: {
         tags: ['Layout'],
-        summary: 'Compile Layout DSL → SceneSerializer v1.4 JSON (stateless)',
+        summary: 'Compile Layout DSL → SceneSerializer v1.5 JSON (stateless)',
         description: [
           'Pure compilation: no DB write. Returns a scene JSON compatible with',
           '`SceneImporter.parseImportJson()` and `SceneService.importFromJson()`.',
@@ -509,7 +509,7 @@ export const openApiSpec = {
         },
         responses: {
           200: {
-            description: 'SceneSerializer v1.4 JSON — pass directly to importFromJson()',
+            description: 'SceneSerializer v1.5 JSON — pass directly to importFromJson()',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/SceneV13' },

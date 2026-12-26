@@ -400,7 +400,7 @@ function generateUnclaimed(unclaimed, refMap) {
 // ── Public API ────────────────────────────────────────────────────────────────
 
 /**
- * Compile a Layout DSL object into a SceneSerializer v1.4 scene JSON.
+ * Compile a Layout DSL object into a SceneSerializer v1.5 scene JSON.
  *
  * A layout/1.0 document that still says a retired relation word is read the way
  * every loader reads it (ADR-168 S2-2): the word moves into an unclaimed

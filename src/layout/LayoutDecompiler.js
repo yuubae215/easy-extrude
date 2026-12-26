@@ -3,7 +3,7 @@
  *
  * Pure computation: no I/O, no Three.js, no DOM. Loads under bare `node --test`.
  *
- * Recovers a Layout DSL (layout/1.1) from a SceneSerializer v1.4 scene JSON — the
+ * Recovers a Layout DSL (layout/1.1) from a SceneSerializer v1.5 scene JSON — the
  * φ⁻¹ of `compileLayout`. Makes Scene ⇄ Layout DSL *Mutual* at the What/How
  * geometry layer: the scene is "just another way to input the same geometry."
  *

@@ -9,11 +9,14 @@
  *   "1.2" — SpatialLinks with flat `linkType` field
  *   "1.3" — SpatialLinks with `jointType` + `semanticType` (ADR-038)
  *   "1.4" — `above` / `adjacent` retired; `unclaimedRelations` (ADR-168 S2-2)
+ *   "1.5" — a MeasureLine says what it measures: `measures` (ADR-213)
  *
  * Backward compatibility: v1.2 files with `linkType` are auto-migrated on import.
  *                         A retired relation word (`above` / `adjacent`) in any
  *                         version is moved into `unclaimedRelations` here, so
  *                         nothing downstream sees it (LegacyRelations.js).
+ *                         A MeasureLine without `measures` is a distance of two
+ *                         points (`measuresFromDto`).
  *                         Files missing `links` are imported with links treated as [].
  *
  * Usage:
@@ -22,16 +25,17 @@
  */
 
 import { SEMANTIC_TYPES } from '../domain/SpatialLink.js'
+import { SCENE_JSON_VERSION } from '../layout/LayoutDslSchema.js'
 import { migrateSceneRelations, unclaimedIssues } from '../layout/LegacyRelations.js'
 
 /** @typedef {'Solid'|'Profile'|'MeasureLine'|'CoordinateFrame'|'ImportedMesh'} ObjType */
 
-const SUPPORTED_VERSIONS = new Set(['1.0', '1.1', '1.2', '1.3', '1.4'])
+const SUPPORTED_VERSIONS = new Set(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'])
 
 /**
  * Scene object types that round-trip through serialize/deserialize. Single
  * source for the type set (memory_management contract "SceneImporter KNOWN_TYPES
- * Coverage"); the scene-1.4 JSON Schema binds its object-type enum to this
+ * Coverage"); the scene-1.5 JSON Schema binds its object-type enum to this
  * (ADR-064 Phase 3 drift test).
  */
 export const KNOWN_TYPES = [
@@ -68,7 +72,7 @@ export function parseImportJson(jsonText) {
   }
 
   // Retired relation words move before any link is read (ADR-168 S2-2).
-  const root = Array.isArray(parsedRoot.links) ? migrateSceneRelations(parsedRoot, '1.4').scene : parsedRoot
+  const root = Array.isArray(parsedRoot.links) ? migrateSceneRelations(parsedRoot, SCENE_JSON_VERSION).scene : parsedRoot
 
   if (!Array.isArray(root.objects)) {
     throw new Error('The objects field is not an array')

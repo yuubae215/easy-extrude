@@ -42,7 +42,7 @@ function rowFor({ op = null, selected = null, mode = 'object', substate = null, 
 
 const HOME = {
   'nothing selected': null, box: of(Solid), sketch: of(Profile), import: of(ImportedMesh),
-  measure: of(MeasureLine), frame: of(CoordinateFrame), origin: of(CoordinateFrame, 'Origin'),
+  measure: Object.assign(of(MeasureLine), { measures: { kind: 'distance' } }), frame: of(CoordinateFrame), origin: of(CoordinateFrame, 'Origin'),
   zone: of(AnnotatedRegion), link: of(SpatialLink),
 }
 const STATES = {
