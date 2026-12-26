@@ -272,6 +272,8 @@ def check_goal_support(m, n):
             f"({strategies} strategy / {solutions} solution / {subgoals} sub-goal); "
             "a support label declares an absence and must be removed once support exists"
         )
+    elif not supported and {STAGE_TRIAL, OWNER_TRIAL} <= set(n.labels):
+        pass  # the wait itself is the declared zero: a dated trial, nothing to show yet (ADR-212)
     elif not supported and not declared:
         m.errors.append(
             f"{where}: unsupported goal — 0 strategy, 0 solution, 0 sub-goal. "
@@ -406,6 +408,14 @@ LEDGER = "docs/DEFERRAL_LEDGER.md"
 #   owner-trial     waiting — only the owner's real use can tell; a dated child says what to try
 TRADEOFF_STATES = ("def-", "accepted-break", "owner-decision", "owner-trial")
 ESTIMATE_RE = re.compile(r"見積\s*(?!記録なし)\S")
+# ADR-212: a term about what a person does (finding it, being able to work it) moves only when
+# a person uses the thing. From this ADR on, such a tree carries a stage the owner tries.
+# Earlier trees are not rewritten (the owner's choice, 2026-12-26), so the number is the line.
+HUMAN_TERMS = ("term-p-reach", "term-p-operate")
+HUMAN_TRIAL_FROM_ADR = 212
+STAGE_TRIAL = "stage-trial"
+TRIAL_RECORD = "試用:"
+TRIAL_FIELDS = ("端末", "感想", "直した点", "迷った箇所")
 
 
 def adr_decisions(path):
@@ -495,6 +505,35 @@ def _leaf_tier(goals, m):
             )
 
 
+def _missing_trial_fields(summary):
+    """The record's fields that are absent or empty. 'なし' is an answer; a blank is not."""
+    return [f for f in TRIAL_FIELDS if not re.search(rf"{f}:\s*[^\s/]", summary)]
+
+
+def _check_human_trial(stages, probe, m):
+    """A tree that claims a person's behaviour changed shows a person using it (ADR-212)."""
+    pw = f"line {probe.line} ({probe.ident})"
+    trials = [s for s in stages if STAGE_TRIAL in s.labels]
+    if not trials:
+        m.errors.append(
+            f"{pw}: a tree that raises {' / '.join(HUMAN_TERMS)} needs a '{STAGE_TRIAL}' stage — "
+            f"the owner's trial ('{OWNER_TRIAL}' with a date until it is tried)"
+        )
+    for s in trials:
+        if OWNER_TRIAL not in s.labels and not _kid(s, "solution", TRIAL_RECORD):
+            m.errors.append(
+                f"line {s.line} ({s.ident}): '{STAGE_TRIAL}' is either waiting ('{OWNER_TRIAL}') or has a "
+                f"solution starting '{TRIAL_RECORD}' with what the owner found"
+            )
+    for s in stages:
+        for c in s.children:
+            if c.ntype == "solution" and any(p.startswith("e2e/") for _, p in c.artifacts):
+                m.errors.append(
+                    f"line {c.line} ({c.ident}): e2e shows the decision was built as decided, not that a "
+                    "person can use it — cite it under the decision-Dn goal it checks (ADR-212 D2)"
+                )
+
+
 def check_schema(m, root):
     top = [r for r in m.roots if r.ntype == "goal"]
     if not top or "schema-adr" not in top[0].labels:
@@ -505,13 +544,15 @@ def check_schema(m, root):
     if len(terms) != 1:
         m.errors.append(f"{w0}: schema-adr top goal carries exactly one term-* label (got {len(terms)})")
     adrs = [p for _, p in g0.artifacts if re.search(r"docs/adr/ADR-\d+.*\.md$", p)]
-    decisions_in_adr, open_defs = None, None
+    decisions_in_adr, open_defs, adr_number = None, None, None
     if not adrs:
         m.errors.append(f"{w0}: schema-adr top goal lists its ADR (docs/adr/ADR-*.md) under artifacts")
     else:
         if os.path.isfile(os.path.join(root, adrs[0])):
             decisions_in_adr = adr_decisions(os.path.join(root, adrs[0]))
-        open_defs = open_deferrals(root, re.search(r"ADR-(\d+)", adrs[0]).group(1))
+        number = re.search(r"ADR-(\d+)", adrs[0]).group(1)
+        adr_number = int(number)
+        open_defs = open_deferrals(root, number)
         if open_defs is None:
             m.errors.append(f"{w0}: {LEDGER} not found — open deferrals cannot be matched")
     legacy_estimate = "estimate-predates-schema" in g0.labels
@@ -551,6 +592,17 @@ def check_schema(m, root):
                 f"line {s.line} ({s.ident}): '工数:' needs an estimate ('見積 …', not '記録なし') — "
                 "only trees moved from before the schema may carry estimate-predates-schema"
             )
+
+        for c in s.children:
+            if c.ntype == "solution" and c.summary.startswith(TRIAL_RECORD):
+                missing = _missing_trial_fields(c.summary)
+                if missing:
+                    m.errors.append(
+                        f"line {c.line} ({c.ident}): trial record lacks {', '.join(missing)} "
+                        "(write 'なし' when there was none)"
+                    )
+    if set(terms) & set(HUMAN_TERMS) and adr_number is not None and adr_number >= HUMAN_TRIAL_FROM_ADR:
+        _check_human_trial(stages, probe, m)
 
     _leaf_tier(stages, m)
 
@@ -778,6 +830,7 @@ def cmd_review(args):
         for s in _goals_of(pil["pillar-probe"]):
             out.append(f"- **{s.summary}**")
             out += [f"  - {t}" for t in _kid(s, "solution", "工数:") + _kid(s, "context", "工数:")]
+            out += [f"  - {t}" for t in _kid(s, "solution", TRIAL_RECORD)]
 
     def decision_lines(goals, heading):
         lines = [heading] if heading else []
@@ -923,6 +976,26 @@ def _fixture(body):
             out.append(line)
     return "\n".join(out) + "\n"
 
+
+def _with_trial(labels, body, base=None):
+    """The clean tree, moved to a human term, with a trial stage of the given labels and children."""
+    stage = (f'                goal Trial\n                uuid x\n                summary "当事者がスマホで試す"\n'
+             f"                labels {labels}\n"
+             '                    context TrialCost\n                    uuid x\n'
+             '                    summary "工数: 見積 当事者 5 分"\n' + body)
+    return (base or _SCHEMA_CLEAN).replace("term-q", "term-p-reach").replace(
+        "        goal G\n", stage + "        goal G\n", 1)
+
+
+def _trial_record(summary, artifact=None):
+    art = f'                    artifacts\n                    - "{artifact}"\n' if artifact else ""
+    return ('                    solution Tried\n                    uuid x\n'
+            f'                    summary "{summary}"\n' + art)
+
+
+_TRIAL_WAIT = ('                    assumption Try\n                    uuid x\n'
+               '                    summary "3D を引いて回す 満期=DATE:2027-01-31"\n')
+_TRIAL_FULL = "試用: 端末: Android Brave / 感想: 良い / 直した点: なし / 迷った箇所: なし"
 
 _SCHEMA_CLEAN = (
     'GOALS t\ngoal Root\nuuid x\nsummary "ADR-900 は q を上げる"\nlabels schema-adr, term-q\nartifacts\n- "docs/adr/ADR-900-t.md"\n    strategy S0\n    uuid x\n    summary "確かめ方・一般性・折り合いで論じる"\n        goal P\n        uuid x\n        summary "結論まで安く速く着く"\n        labels pillar-probe\n            strategy S1\n            uuid x\n            summary "段ごとに論じる"\n                goal St\n                uuid x\n                summary "段 a で何かが分かる"\n                labels stage-a\n                    solution C\n                    uuid x\n                    summary "工数: 見積 1 コミット / 実績 1 コミット"\n        goal G\n        uuid x\n        summary "設計は一般的な形と準同型"\n        labels pillar-general\n            strategy S2\n            uuid x\n            summary "決定ごとに論じる"\n                goal Da\n                uuid x\n                summary "D1 の性質"\n                labels decision-D1, not-homomorphic\n                    context Fa\n                    uuid x\n                    summary "一般形: 直和型。崩れ: 片側だけ"\n                    justification Ja\n                    uuid x\n                    summary "却下: 別案"\n                    solution Ea\n                    uuid x\n                    summary "ran it"\n                goal Db\n                uuid x\n                summary "D2 の性質"\n                labels decision-D2\n                    context Fb\n                    uuid x\n                    summary "一般形: 分割"\n                    justification Jb\n                    uuid x\n                    summary "却下: 別案"\n                    solution Eb\n                    uuid x\n                    summary "ran it"\n        goal T\n        uuid x\n        summary "折り合いが名指しされている"\n        labels pillar-tradeoff\n            strategy S3\n            uuid x\n            summary "残しと崩れごとに論じる"\n                goal Tr\n                uuid x\n                summary "片側の語を残した"\n                labels def-001, from-D1\n                    solution Er\n                    uuid x\n                    summary "ledger"\n'
@@ -1261,6 +1334,53 @@ labels frozen
         {"errors": ["(goal Tr): 'owner-decision' needs a child"]},
     ),
     (
+        "schema-adr: a tree about what a person does needs the owner's trial stage (ADR-212 D1)",
+        _SCHEMA_CLEAN.replace("term-q", "term-p-reach"),
+        {"errors": ["needs a 'stage-trial' stage"]},
+    ),
+    (
+        "schema-adr: a human-term tree from before ADR-212 is not asked for a trial",
+        _SCHEMA_CLEAN.replace("term-q", "term-p-operate").replace("ADR-900-t.md", "ADR-211-t.md"),
+        {"absent": ["stage-trial"]},
+    ),
+    (
+        "schema-adr: a trial still waiting with a date is clean without a solution",
+        _with_trial("stage-trial, owner-trial", _TRIAL_WAIT),
+        {"clean": True},
+    ),
+    (
+        "schema-adr: a waiting trial without a date is an error",
+        _with_trial("stage-trial, owner-trial", ""),
+        {"errors": ["(goal Trial): 'owner-trial' needs a child"]},
+    ),
+    (
+        "schema-adr: a tried stage with the four fields is clean",
+        _with_trial("stage-trial", _trial_record(_TRIAL_FULL)),
+        {"clean": True},
+    ),
+    (
+        "schema-adr: a trial stage neither waiting nor recorded is an error",
+        _with_trial("stage-trial", _trial_record("ran it")),
+        {"errors": ["is either waiting ('owner-trial') or has a solution starting '試用:'"]},
+    ),
+    (
+        "schema-adr: a trial record names every field, and a blank is not an answer",
+        _with_trial("stage-trial", _trial_record("試用: 端末: / 感想: 良い / 直した点: なし")),
+        {"errors": ["trial record lacks 端末, 迷った箇所"]},
+    ),
+    (
+        "schema-adr: e2e does not show that a person can use it (ADR-212 D2)",
+        _with_trial("stage-trial", _trial_record(_TRIAL_FULL, "e2e/t.spec.js")),
+        {"errors": ["(Tried): e2e shows the decision was built as decided"]},
+    ),
+    (
+        "schema-adr: e2e under the decision it checks is clean",
+        _with_trial("stage-trial, owner-trial", _TRIAL_WAIT).replace(
+            '                    summary "ran it"\n',
+            '                    summary "ran it"\n                    artifacts\n                    - "e2e/t.spec.js"\n', 1),
+        {"clean": True},
+    ),
+    (
         "frozen and schema-adr exclude each other",
         _SCHEMA_CLEAN.replace("labels schema-adr, term-q", "labels schema-adr, frozen, term-q"),
         {"errors": ["'frozen' and 'schema-adr' exclude each other"]},
@@ -1318,6 +1438,11 @@ def cmd_selftest(args):
         with open(os.path.join(tmp, "evidence.txt"), "w", encoding="utf-8") as f:
             f.write("output\n")
         os.makedirs(os.path.join(tmp, "docs", "adr"))
+        os.mkdir(os.path.join(tmp, "e2e"))
+        with open(os.path.join(tmp, "e2e", "t.spec.js"), "w", encoding="utf-8") as f:
+            f.write("// spec\n")
+        with open(os.path.join(tmp, "docs", "adr", "ADR-211-t.md"), "w", encoding="utf-8") as f:
+            f.write("# 211\n\n## Decision\n\n- **D1 — a.**\n- **D2 — b.**\n")
         with open(os.path.join(tmp, "docs", "adr", "ADR-900-t.md"), "w", encoding="utf-8") as f:
             f.write("# 900\n\n## Decision\n\n- **D1 — a.**\n- **D2 — b.**\n")
         with open(os.path.join(tmp, "docs", "adr", "ADR-901-t.md"), "w", encoding="utf-8") as f:

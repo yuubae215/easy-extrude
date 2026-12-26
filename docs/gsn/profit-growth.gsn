@@ -1123,6 +1123,12 @@ labels meta-goal, term-profit
             artifacts
             - "docs/gsn/adr-187-an-adr-tree-reads-its-state-and-its-evidence-from-what-runs.gsn"
 
+            solution Adr212Tree
+            uuid 15e38ccc-d644-45b5-b45f-359d5acbf8de
+            summary "ADR-212 の論証木 (top goal PeopleTermsRestOnAPersonTrying) を吊る。人の行動の項を上げると言う木が、当事者の試した結果か試す日を持ち、e2e を使えた証拠に数えない — 投資の成否 (ROI_i の分子) を、人が触った事実で読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを名指しする"
+            artifacts
+            - "docs/gsn/adr-212-a-term-about-people-moves-when-a-person-tries-it.gsn"
+
         goal EveryTermIsMeasured
         uuid f3a0a25f-cae6-4c54-9a68-4c6543a752b9
         summary "式の各項 (N, p_reach, p_operate, d, q, C_miss, K, t_e, t_m, C_rework, C_support, C_run) が測られ、値と測定期間を持つ。測られていない項に吊った投資は、帰属は分かっても効果の大きさが分からない"
