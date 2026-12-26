@@ -490,6 +490,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-221-one-cycle-is-played-with-the-values-tried.gsn"
 
+                                    solution Adr222Tree
+                                    uuid 7c0bbb42-f6a2-4702-85c9-ad901bb78b4e
+                                    summary "ADR-222 の論証木 (top goal CarryingIsAnsweredBesideTheRest) を吊る。当てずに運べるかが答えに並び、上げる高さも一緒に決められる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-222-carrying-is-asked-with-the-lift-as-a-value.gsn"
+
                                     solution Adr211Tree
                                     uuid 8332fe4f-18bf-4c8f-990e-814dff7acc17
                                     summary "ADR-211 の論証木 (top goal AProposedValueIsApprovedWhereItIsDrawn) を吊る。承認を待つ値を、3D で効果を見ながら、待っていると書いてある所から承認できる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

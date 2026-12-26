@@ -90,17 +90,20 @@ export function* proposalFrom(asking, values, leaveOut, requirements) {
   return { kind: 'none', tried, concession: null }
 }
 
-/** Each changed value as near to where it was as every "yes" allows, one after the other. */
+/** Each changed value as near to where it was as every "yes" allows, one after the other, and again for as long as one of them makes room for another. */
 function* nearer(asking, was, found, changed, leaveOut) {
   let at = found
-  for (const ref of changed) {
-    const { scale } = asking.knobs.find(k => k.ref === ref)
-    const stepOf = v => Math.round((v - scale.from) / scale.step)
-    let yes = stepOf(at[ref]), no = stepOf(was[ref])
-    while (Math.abs(yes - no) > 1) {
-      const m = Math.trunc((yes + no) / 2), next = { ...at, [ref]: valueAt(scale, m) }
-      if (asking.refusals(next, leaveOut).length === 0) { yes = m; at = next } else no = m
-      yield
+  for (let before = null; before !== at;) {
+    before = at
+    for (const ref of changed) {
+      const { scale } = asking.knobs.find(k => k.ref === ref)
+      const stepOf = v => Math.round((v - scale.from) / scale.step)
+      let yes = stepOf(at[ref]), no = stepOf(was[ref])
+      while (Math.abs(yes - no) > 1) {
+        const m = Math.trunc((yes + no) / 2), next = { ...at, [ref]: valueAt(scale, m) }
+        if (asking.refusals(next, leaveOut).length === 0) { yes = m; at = next } else no = m
+        yield
+      }
     }
   }
   return { kind: 'found', values: at, changed: changed.filter(ref => at[ref] !== was[ref]) }

@@ -65,6 +65,15 @@
         900
       ],
       "description": "From the robot's axis to the middle of the tray"
+    },
+    {
+      "ref": "v_lift",
+      "unit": "mm",
+      "domain": [
+        40,
+        300
+      ],
+      "description": "How far the hand goes straight up from the part, and straight down to where it is put"
     }
   ],
   "requirements": [
@@ -152,7 +161,7 @@
       "owner": "line_manager",
       "kpi": {
         "name": "cycle time",
-        "expr": "3.4 + 2 * (v_picture_distance + 30 - v_hand_length) / 400 + 600 / v_robot_distance",
+        "expr": "2.45 + 2 * (v_picture_distance + 30 - v_hand_length) / 400 + 2 * v_lift / 400 + 600 / v_robot_distance",
         "unit": "s"
       },
       "criterion": {
@@ -162,10 +171,11 @@
       "constrains": [
         "v_picture_distance",
         "v_hand_length",
-        "v_robot_distance"
+        "v_robot_distance",
+        "v_lift"
       ],
       "negotiability": "should",
-      "note": "Down and up again between the picture and the grip at 400 mm/s, and the turn from the tray to the conveyor and back. An estimate, not a simulation."
+      "note": "Down and up again between the picture and the grip and where the part is put down, at 400 mm/s, and the turn from the tray to the conveyor and back. An estimate, not a simulation."
     }
   ],
   "decisions": [
@@ -175,13 +185,15 @@
         "v_hand_length",
         "v_opening",
         "v_picture_distance",
-        "v_robot_distance"
+        "v_robot_distance",
+        "v_lift"
       ],
       "nominals": {
         "v_hand_length": 150,
         "v_opening": 124,
         "v_picture_distance": 460,
-        "v_robot_distance": 650
+        "v_robot_distance": 650,
+        "v_lift": 100
       },
       "decidedBy": [
         "robot_engineer",
@@ -196,7 +208,7 @@
       "version": "layout/1.0",
       "meta": {
         "name": "Pick from a tray, put on a conveyor",
-        "description": "A hand with a camera beside it takes a part out of a deep tray and puts it between the guides of a conveyor. Four values hang together: change one, and what the others may be changes with it."
+        "description": "A hand with a camera beside it takes a part out of a deep tray and puts it between the guides of a conveyor. Five values hang together: change one, and what the others may be changes with it."
       },
       "strategy": "manual",
       "entities": [
@@ -510,7 +522,9 @@
         "robot": "robot_base",
         "target": "part",
         "gripDepth": 30,
-        "preGraspDistance": 150,
+        "preGraspDistance": {
+          "$variable": "v_lift"
+        },
         "clearance": 5
       },
       "requires": []
@@ -524,7 +538,26 @@
         "robot": "robot_base",
         "target": "part",
         "gripDepth": 30,
-        "preGraspDistance": 150,
+        "preGraspDistance": {
+          "$variable": "v_lift"
+        },
+        "clearance": 5
+      },
+      "requires": []
+    },
+    {
+      "ref": "a_can_carry",
+      "mode": "static",
+      "predicate": {
+        "kind": "can_carry",
+        "place": "put_down",
+        "robot": "robot_base",
+        "target": "part",
+        "gripDepth": 30,
+        "preGraspDistance": {
+          "$variable": "v_lift"
+        },
+        "maxTurn": 90,
         "clearance": 5
       },
       "requires": []

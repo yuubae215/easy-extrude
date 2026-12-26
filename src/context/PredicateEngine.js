@@ -52,7 +52,7 @@ import {
 export const PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits']
 
 /** Kinds that need an arm's pose and are judged from the layout before they get here (`PoseChecks.js`). */
-const JUDGED_IN_LAYOUT = Object.freeze(['can_grip', 'can_place'])
+const JUDGED_IN_LAYOUT = Object.freeze(['can_grip', 'can_place', 'can_carry'])
 
 /** Samples per path segment for the swept-volume capsule-chain approximation. */
 const SWEPT_SAMPLES_PER_SEGMENT = 16

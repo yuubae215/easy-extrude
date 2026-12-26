@@ -48,7 +48,7 @@ export const TEMPLATE_CATALOG = [
   {
     id:          'cell_together',
     name:        'Robot Cell — Decide Together',
-    description: 'Four values that hang together: hand length, opening, picture distance, robot distance. Move them at once; see every answer, the ranges that work, and what to change.',
+    description: 'Five values that hang together: hand length, opening, picture distance, robot distance, lift. Move them at once; see every answer, the ranges that work, and what to change.',
     category:    'Robot Cell',
     source:      { kind: 'example', file: 'cell_together_context.json' },
     together:    true,

@@ -231,5 +231,6 @@ export const REGION_AXES = ['x', 'y', 'z']
  * them (`SensingPreconditions.js`), a missing declaration blocks the check.
  * can_grip / can_place — ADR-214: one pose that holds the part, and the same hold where
  *   it is put down (`GripPreconditions.js`).
+ * can_carry — ADR-222: the way between the two with the part in the hand (`CarryPreconditions.js`).
  */
-export const VALID_PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits', 'can_grip', 'can_place']
+export const VALID_PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits', 'can_grip', 'can_place', 'can_carry']

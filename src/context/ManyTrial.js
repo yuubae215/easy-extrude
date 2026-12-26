@@ -118,6 +118,7 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
     return read
   }
 
+  const kindOf = new Map((doc.acceptance ?? []).map(c => [c.ref, c.predicate?.kind]))
   const requirements = (doc.requirements ?? []).map(r => ({
     id: r.ref, kind: 'requirement', reads: reading(r.constrains ?? []), arm: false, answer: (/** @type {Values} */ values) => answerRequirement(r, values, doc.given),
   }))
@@ -136,8 +137,9 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
     },
   }))
 
-  // The cheap ones first: a "no" from arithmetic saves asking the arm.
-  const questions = [...requirements, ...checks].filter(q => q.reads.length).sort((a, b) => Number(a.arm) - Number(b.arm))
+  // The cheap ones first: a "no" from arithmetic saves asking the arm. Last the two ends of a carrying: its own answer says as much and more.
+  const cost = (/** @type {{id: string, arm: boolean}} */ q) => Number(q.arm) + Number(q.arm && kindOf.get(q.id) === 'can_place')
+  const questions = [...requirements, ...checks].filter(q => q.reads.length).sort((a, b) => cost(a) - cost(b))
   const kept = new Map(questions.map(q => [q.id, new Map()]))
   const ask = (q, values) => {
     const key = q.reads.map(v => values[v]).join()

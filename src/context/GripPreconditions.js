@@ -16,6 +16,9 @@
  * A hand whose shape is not declared, or no `gripDepth`, blocks: without them there is no
  * pose to ask about, and none is filled in.
  *
+ * A third, `can_carry`, asks the way between the two (`CarryPreconditions`); what holds the part
+ * is read here for it too.
+ *
  * Not judged (said on the answer): the way between the two places and from the rest pose,
  * whether the part slips or falls over, a hold that leans across the fingers.
  *
@@ -34,8 +37,8 @@ import { mToMM } from '../domain/worldUnits.js'
 import { PHASE } from '../robotics/approachSurvey.js'
 import { surveyGrips, waysToHold, standsInTheWay } from '../robotics/gripSurvey.js'
 
-/** The two kinds this module judges. */
-export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place'])
+/** The kinds about holding a part. `can_carry` is judged by `CarryPreconditions`, the others here. */
+export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place', 'can_carry'])
 
 /**
  * What a check on holding asks about, read out of the layout, or what the layout does not say yet.
@@ -59,7 +62,8 @@ export function readHold(p, layout, armOf, { enclosed }) {
   if (t.blocked) blockedBy.push(t.blocked)
   const r = readRobot(byRef, entities, p.robot, kind)
   blockedBy.push(...(r.blockedBy ?? handGaps(r, p)))
-  const put = kind === 'can_place' ? readPutPlace(byRef, p) : null
+  if (kind === 'can_carry' && p.preGraspDistance == null) blockedBy.push('how far the hand goes straight in and out (mm)')
+  const put = kind === 'can_grip' ? null : readPutPlace(byRef, p)
   if (put?.blocked) blockedBy.push(put.blocked)
   const around = readAround(entities, p.target)
   blockedBy.push(...around.blockedBy)
@@ -74,14 +78,14 @@ export function readHold(p, layout, armOf, { enclosed }) {
 
 /**
  * @param {object} p  a predicate of `GRIP_PREDICATE_KINDS`:
- *   `{kind, robot, target, gripDepth, preGraspDistance?, clearance?, peopleClearance?}`, and `place` for `can_place`
+ *   `{kind, robot, target, gripDepth, preGraspDistance?, clearance?, peopleClearance?}`, and `place` for all but `can_grip`
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {{enclosed: Array<{name: string, corners: object[]}>}} [more]  as in `judgeArmPredicate`
  * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
  * @throws {MalformedSensingPredicate}
  */
-export function judgeGripPredicate(p, layout, armOf, { enclosed } = { enclosed: [] }) {
+export function judgeHolds(p, layout, armOf, { enclosed } = { enclosed: [] }) {
   const read = readHold(p, layout, armOf, { enclosed })
   if (read.blockedBy) return read
   const { kind } = p
@@ -148,10 +152,10 @@ function handGaps(r, p) {
 }
 
 function readPutPlace(byRef, p) {
-  if (typeof p.place !== 'string' || p.place === '') throw new MalformedSensingPredicate('can_place: place must name a frame that says parts are put down there')
+  if (typeof p.place !== 'string' || p.place === '') throw new MalformedSensingPredicate(`${p.kind}: place must name a frame that says parts are put down there`)
   const place = byRef.get(p.place)
-  if (!place) throw new MalformedSensingPredicate(`can_place: place "${p.place}" is not an entity of specification.layout`)
-  if (!isPutPlace(place)) throw new MalformedSensingPredicate(`can_place: "${p.place}" does not say that parts are put down there (putPlace)`)
+  if (!place) throw new MalformedSensingPredicate(`${p.kind}: place "${p.place}" is not an entity of specification.layout`)
+  if (!isPutPlace(place)) throw new MalformedSensingPredicate(`${p.kind}: "${p.place}" does not say that parts are put down there (putPlace)`)
   const issues = putPlaceIssues(place.putPlace)
   if (issues.length) return { blocked: `"${p.place}": ${issues.join('; ')}` }
   for (let e = place, left = byRef.size; e && left > 0; e = byRef.get(e.parentRef), left--) {

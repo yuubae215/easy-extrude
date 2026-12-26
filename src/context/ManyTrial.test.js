@@ -17,7 +17,7 @@ const armOf = () => arm
 const cell = () => JSON.parse(read('examples/cell_together_context.json'))
 const NONE = new Set()
 const run = (steps) => { for (;;) { const s = steps.next(); if (s.done) return s.value } }
-const START = { v_hand_length: 150, v_opening: 124, v_picture_distance: 460, v_robot_distance: 650 }
+const START = { v_hand_length: 150, v_opening: 124, v_picture_distance: 460, v_robot_distance: 650, v_lift: 100 }
 const statuses = (asking, values) => Object.fromEntries([...asking.answers(values)].map(([id, a]) => [id, a.status]))
 
 /** Two values and arithmetic only: quick enough to ask at every place. */
@@ -35,8 +35,8 @@ test('it begins with what is decided, and asks every requirement and check', () 
   const doc = cell(), asking = questionsOf(doc, { armOf })
   assert.deepEqual(startOf(asking.knobs), START)
   assert.deepEqual(statuses(asking, START), {
-    r_detail: 'pass', r_part_off_its_spot: 'pass', r_fingers_stay_stiff: 'pass', r_cycle_time: 'fail',
-    a_hand_fits: 'pass', a_camera_sees: 'pass', a_can_grip: 'fail', a_can_place: 'fail',
+    r_detail: 'pass', r_part_off_its_spot: 'pass', r_fingers_stay_stiff: 'pass', r_cycle_time: 'pass',
+    a_hand_fits: 'pass', a_camera_sees: 'pass', a_can_grip: 'fail', a_can_place: 'fail', a_can_carry: 'fail',
   })
   const undecided = { ...doc, decisions: [] }
   assert.equal(startOf(knobsOf(undecided)).v_opening, 110, 'nobody decided it: the middle of 60–160')
@@ -45,7 +45,7 @@ test('it begins with what is decided, and asks every requirement and check', () 
 test('a kept answer is the one the document would give: same as reading the whole document anew', () => {
   const doc = cell(), asking = questionsOf(doc, { armOf })
   // One value at a time from one place to the next, so that every kept answer is used by a neighbour.
-  const walk = [START, { v_hand_length: 195 }, { v_opening: 128 }, { v_picture_distance: 300 }, { v_robot_distance: 880 }, { v_opening: 76 }, { v_picture_distance: 660 }, { v_hand_length: 290 }, { v_robot_distance: 410 }]
+  const walk = [START, { v_hand_length: 195 }, { v_opening: 128 }, { v_picture_distance: 300 }, { v_robot_distance: 880 }, { v_lift: 150 }, { v_opening: 76 }, { v_picture_distance: 660 }, { v_hand_length: 290 }, { v_robot_distance: 410 }]
   let values = START
   for (const step of walk) {
     values = { ...values, ...step }
@@ -72,7 +72,7 @@ test('the green range is what asking one by one says, for each value while the o
 })
 
 test('with an arm in it: the edges found are edges', () => {
-  const asking = questionsOf(cell(), { armOf }), values = { ...START, v_hand_length: 195, v_opening: 128 }
+  const asking = questionsOf(cell(), { armOf }), values = { ...START, v_hand_length: 195, v_opening: 128, v_lift: 140 }
   const knob = asking.knobs.find(k => k.ref === 'v_opening')
   const ranges = run(rangeOf(asking, values, knob, NONE))
   assert.equal(ranges.length, 2, 'the open fingers meet the tray in between')
@@ -88,7 +88,7 @@ test('what is proposed says yes to everything, no smaller set of changes does, a
   const doc = cell(), asking = questionsOf(doc, { armOf })
   const found = run(proposalFrom(asking, START, NONE, doc.requirements))
   assert.equal(found.kind, 'found')
-  assert.deepEqual(found.changed, ['v_hand_length', 'v_opening'])
+  assert.deepEqual(found.changed, ['v_opening', 'v_lift'])
   assert.deepEqual(asking.refusals(found.values, NONE), [])
   for (const knob of asking.knobs) assert.deepEqual(run(rangeOf(asking, START, knob, NONE)), [], `${knob.ref} alone does not do it`)
   for (const ref of found.changed) {

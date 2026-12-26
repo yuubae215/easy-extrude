@@ -14,6 +14,8 @@
  * A miss is not a proof: between two steps (`JOINT_STEP`) something thin can be jumped over, and
  * another way round is not looked for.
  *
+ * Asked without a `start` it plans the carrying alone, from the hold to the hold (`can_carry`, ADR-222).
+ *
  * Not judged: the arm against itself, the fingers closing (the jaw is asked open), whether the
  * part slips.
  *
@@ -43,7 +45,7 @@ const FULL_TURN = 2 * Math.PI
  * @typedef {{center: Vec3, rotation: {x:number,y:number,z:number,w:number}}} Stand
  * @typedef {{phase: string, points: number[][]}} Leg  joint vectors, evenly spaced; a single one = the arm stands still
  * @typedef {{leg: number, at: number, by: string, part: string}} Touch  which leg, how far along it (0–1), what is met and with what
- * @typedef {{legs: Leg[], touch: Touch|null, pick: Stand, put: Stand, held: {position: Vec3, rotation: object}, size: Vec3, width: number}} Cycle
+ * @typedef {{legs: Leg[], touch: Touch|null, pick: Stand, put: Stand, held: {position: Vec3, rotation: object}, size: Vec3, width: number, lean: number}} Cycle
  *   `held` — where the part is in the hand, told in the frame of the fingertips; `size` — of the part, and
  *   `width` of it between the fingers, mm
  */
@@ -51,14 +53,15 @@ const FULL_TURN = 2 * Math.PI
 /**
  * @param {Omit<import('./gripSurvey.js').HoldInput, 'part'|'straight'> & {
  *   straight: number, grips: import('./gripSurvey.js').Grip[], part: {ref: string, size: Vec3} & Stand, puts: Stand[],
- *   start: {joints: number[], picture: boolean}}} o
- *   `puts` — the ways the part may stand where it is put down; `start` — where the cycle begins and ends
- * @returns {Generator<void, Cycle|null>}  one step per piece of work, so that it can be stopped between;
- *   null = no way to hold works at both places
+ *   start: {joints: number[], picture: boolean}|null, maxTurn: number|null}} o
+ *   `puts` — the ways the part may stand where it is put down; `start` — where the cycle begins and ends, null = only
+ *   the carrying is asked; `maxTurn` — how far a joint may turn while the part is carried across, radians, null = any
+ * @returns {Generator<void, {cycle: Cycle|null, leastTurn: number|null}>}  one step per piece of work, so that it can be stopped between;
+ *   `cycle` null = no way to hold works at both places, or none turns that little; `leastTurn` — of the ways that hold at both, null = there is none
  */
 export function* planCycle(o) {
-  const { grips, part, puts, start } = o
-  const joints0 = start.joints
+  const { grips, part, puts, start, maxTurn } = o
+  const joints0 = start?.joints ?? null
   const limits = o.arm.jointLimits
   const hold = (/** @type {Stand} */ at) => holdsAt({ ...o, part: { ref: part.ref, size: part.size, center: at.center, rotation: at.rotation } })
   const atPick = hold(part), atPuts = puts.map(hold)
@@ -90,7 +93,7 @@ export function* planCycle(o) {
     return known.get(k)
   }
 
-  let furthest = null
+  let furthest = null, leastTurn = null
   for (const lean of [...new Set(grips.map(g => g.lean))].sort((a, b) => a - b)) {
     const ways = []
     for (const grip of grips.filter(g => g.lean === lean)) {
@@ -100,10 +103,13 @@ export function* planCycle(o) {
       for (const [k, attempts] of atPuts.entries()) {
         const downs = lines(attempts, grip)
         yield
-        for (const up of ups.map(l => turnedNear(l, joints0, limits))) for (const line of downs) {
-          const near = [up.at(-1), joints0].map(q => turnedNear(line, q, limits))
-          for (const down of turnOf(near[0].at(-1), near[1].at(-1)) < 1e-9 ? [near[0]] : near) {
-            ways.push({ grip, k, up, down, travel: turnOf(joints0, up.at(-1)) + turnOf(up.at(-1), down.at(-1)) + turnOf(down.at(-1), joints0) })
+        for (const up of ups.map(l => (joints0 ? turnedNear(l, joints0, limits) : l))) for (const line of downs) {
+          const near = [up.at(-1), joints0].filter(q => q !== null).map(q => turnedNear(line, q, limits))
+          for (const down of near.length > 1 && turnOf(near[0].at(-1), near[1].at(-1)) < 1e-9 ? [near[0]] : near) {
+            const across = turnOf(up.at(-1), down.at(-1))
+            leastTurn = Math.min(leastTurn ?? Infinity, across)
+            if (maxTurn !== null && across > maxTurn) continue
+            ways.push({ grip, k, up, down, travel: across + (joints0 ? turnOf(joints0, up.at(-1)) + turnOf(down.at(-1), joints0) : 0) })
           }
         }
       }
@@ -113,9 +119,9 @@ export function* planCycle(o) {
       const above = up.at(-1), over = down.at(-1)
       const inFlange = heldInFlange(grip, part.size, o.handLength)
       const hits = [
-        [LEG.TO_PART, () => meets('to', joints0, above, { held: null, beside: pickBox })],
+        ...(joints0 ? [[LEG.TO_PART, () => meets('to', joints0, above, { held: null, beside: pickBox })]] : []),
         [LEG.CARRY, () => meets(`with ${grips.indexOf(grip)}`, above, over, { held: inFlange, beside: null })],
-        [LEG.BACK, () => meets(`from ${k}`, over, joints0, { held: null, beside: putBoxes[k] })],
+        ...(joints0 ? [[LEG.BACK, () => meets(`from ${k}`, over, joints0, { held: null, beside: putBoxes[k] })]] : []),
       ]
       let touch = null
       for (const [i, [phase, ask]] of hits.entries()) {
@@ -123,18 +129,18 @@ export function* planCycle(o) {
         yield
         if (hit) { touch = { ...hit, phase, order: i + hit.at }; break }
       }
-      if (touch === null) return cycleOf(way, null)
+      if (touch === null) return { cycle: cycleOf(way, null), leastTurn }
       if (furthest === null || touch.order > furthest.touch.order) furthest = { way, touch }
     }
   }
-  return furthest && cycleOf(furthest.way, furthest.touch)
+  return { cycle: furthest && cycleOf(furthest.way, furthest.touch), leastTurn }
 
   /** @returns {Cycle} */
   function cycleOf({ grip, k, up, down }, touch) {
     const above = up.at(-1), over = down.at(-1), back = conj(gripFrame(grip))
     const legs = [
-      ...(start.picture ? [{ phase: LEG.PICTURE, points: [joints0] }] : []),
-      { phase: LEG.TO_PART, points: [joints0, above] },
+      ...(start?.picture ? [{ phase: LEG.PICTURE, points: [joints0] }] : []),
+      ...(start ? [{ phase: LEG.TO_PART, points: [joints0, above] }] : []),
       { phase: LEG.DOWN, points: up.toReversed() },
       { phase: LEG.TAKE, points: [up[0]] },
       { phase: LEG.LIFT, points: up },
@@ -142,9 +148,9 @@ export function* planCycle(o) {
       { phase: LEG.LOWER, points: down.toReversed() },
       { phase: LEG.LET_GO, points: [down[0]] },
       { phase: LEG.LEAVE, points: down },
-      { phase: LEG.BACK, points: [over, joints0] },
+      ...(start ? [{ phase: LEG.BACK, points: [over, joints0] }] : []),
     ]
-    return { legs, pick: { center: part.center, rotation: part.rotation }, put: puts[k],
+    return { legs, pick: { center: part.center, rotation: part.rotation }, put: puts[k], lean: grip.lean,
       held: { position: rotateVec3(times(grip.tip, -1), back), rotation: back }, size: part.size,
       width: Math.abs(grip.closing.x) * part.size.x + Math.abs(grip.closing.y) * part.size.y + Math.abs(grip.closing.z) * part.size.z,
       touch: touch && { leg: legs.findIndex(l => l.phase === touch.phase), at: touch.at, by: touch.by, part: touch.part } }
@@ -154,9 +160,9 @@ export function* planCycle(o) {
 const conj = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w })
 const times = (a, s) => ({ x: a.x * s, y: a.y * s, z: a.z * s })
 const crossOf = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x })
-const between = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t)
+export const between = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t)
 /** The turn of the joint that turns most: what a move with all joints in proportion takes. */
-const turnOf = (a, b) => Math.max(...a.map((x, i) => Math.abs(b[i] - x)))
+export const turnOf = (a, b) => Math.max(...a.map((x, i) => Math.abs(b[i] - x)))
 
 /** The hand's turn as the part sees it: the jaw closes along X, the hand points along Z. */
 const gripFrame = ({ closing, approach }) => quaternionFromBasis(closing, crossOf(approach, closing), approach)
