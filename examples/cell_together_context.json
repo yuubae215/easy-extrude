@@ -242,7 +242,7 @@
         {
           "ref": "tcp",
           "type": "CoordinateFrame",
-          "name": "Hand",
+          "name": "TCP",
           "robotRole": "tcp",
           "mountedOn": "flange",
           "parentRef": "robot_base",

@@ -230,7 +230,7 @@
       ]
     },
     "elementRef": {
-      "description": "One element of an object, by its place in the object's own list. The origin of a CoordinateFrame is its vertex 0 (ADR-220 D11).",
+      "description": "One element of an object, by its place in the object's own list. The origin of a CoordinateFrame is its vertex 0; the flange of a robot's arm is vertex 1 of its base (ADR-220 D11, D12).",
       "type": "object",
       "additionalProperties": false,
       "required": ["objectId", "type", "index"],

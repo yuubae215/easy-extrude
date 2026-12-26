@@ -43,8 +43,8 @@ const HOLD_MS = 300
 /** How near a press has to be to an end to take hold of it (px). */
 const END_GRAB_PX = Object.freeze({ fine: 12, coarse: 26 })
 
-/** A drawn tcp further than this (mm) from its declared place is that of another pose. */
-const TCP_MOVED_MM = 1
+/** A drawn tcp or flange further than this (mm) from where the scene has it is that of another pose. */
+const ARM_MOVED_MM = 1
 
 const FILTER_LABEL = Object.freeze({ vertex: 'Vertex', edge: 'Edge', face: 'Face' })
 const FILTER_KEY   = Object.freeze({ 1: 'vertex', 2: 'edge', 3: 'face' })
@@ -336,20 +336,28 @@ export class MeasurePlacementHandler {
   _measurables() {
     const { _ctrl: ctrl } = this
     return new Map([...ctrl._scene.objects].flatMap(([id, obj]) => {
-      if (obj instanceof CoordinateFrame && !this._isDrawn(obj)) return []
       const seen = ctrl._service.measurableObject(id)
-      return seen ? [[id, seen]] : []
+      if (!seen) return []
+      return obj instanceof CoordinateFrame ? this._drawnPart(obj, seen) : [[id, seen]]
     }))
   }
 
-  /** Whether a frame is on the screen at the place the scene has it. */
-  _isDrawn(frame) {
-    if (!isFlangeMountedTcp(frame)) return frame.meshView.group.visible
-    // A robot draws its own tcp, and while it shows another pose the tcp is not where it is declared.
-    const { _service: service, _sceneView: { robotStages: stages } } = this._ctrl
-    const drawn = stages.isVisible(frame.parentId) ? stages.tcpMarkerWorldPosition(frame.parentId) : null
-    const at = service.measurableObject(frame.id)?.vertices[0].position
-    return !!drawn && !!at && at.distanceTo(drawn) < TCP_MOVED_MM
+  /**
+   * The points of a frame that are on the screen where the scene has them, or nothing.
+   * A robot draws its own tcp and flange; while its arm shows another pose they are elsewhere.
+   * @param {CoordinateFrame} frame
+   * @param {import('../../domain/FrameOrigin.js').FrameOrigin} seen
+   */
+  _drawnPart(frame, seen) {
+    const stages = this._ctrl._sceneView.robotStages
+    const [origin, flange] = seen.vertices
+    const near = (vertex, drawn) => !!drawn && vertex.position.distanceTo(drawn) < ARM_MOVED_MM
+    if (isFlangeMountedTcp(frame)) {
+      return stages.isVisible(frame.parentId) && near(origin, stages.tcpMarkerWorldPosition(frame.parentId)) ? [[frame.id, seen]] : []
+    }
+    if (!frame.meshView.group.visible) return []
+    if (!flange || (stages.isVisible(frame.id) && near(flange, stages.flangeWorldPosition(frame.id)))) return [[frame.id, seen]]
+    return [[frame.id, seen.withoutFlange()]]
   }
 
   /** Where a picked point is now: its thing may have moved since. */

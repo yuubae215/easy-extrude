@@ -17,8 +17,10 @@ const body = { vertices: [v(V(0, 0, 9))], edges: [{ v0: v(V(0, 0, 0)), v1: v(V(2
 const line = new MeasureLine('line', 'line', [v(V(0, 0, 0)), v(V(1, 0, 0))], [], null)
 const marker = new AnnotatedPoint('marker', 'marker', [v(V(0, 0, 0))], null)
 const robot = new FrameOrigin(new CoordinateFrame('robot', 'Robot', null, null), V(0, 0, 0), null)
+const arm = new FrameOrigin(Object.assign(new CoordinateFrame('arm', 'Robot A', null, null), { robotRole: 'base' }), V(0, 0, 0), null, V(0, 0, 7))
+const tcp = new FrameOrigin(Object.assign(new CoordinateFrame('tcp', 'Hand', 'arm', null), { robotRole: 'tcp' }), V(0, 0, 9), { name: 'Robot A' })
 const own = new FrameOrigin(new CoordinateFrame('own', 'Origin', 'body', null), V(0, 0, 0), { name: 'Cube' })
-const objectOf = (id) => ({ body, line, marker, robot, own })[id]
+const objectOf = (id) => ({ body, line, marker, robot, own, arm, tcp })[id]
 const said = (objectId, type, index) => pointText(pointOn({ objectId, type, index }, V(0, 0, 5), objectOf))
 
 test('each kind of point has its own words, and a centre says of which circle', () => {
@@ -30,6 +32,10 @@ test('each kind of point has its own words, and a centre says of which circle', 
   assert.equal(said('line', 'vertex', 1), 'Line point')
   assert.equal(said('marker', 'vertex', 0), 'Marker')
   assert.equal(said('robot', 'vertex', 0), 'Frame origin · Robot')
+  assert.equal(said('arm', 'vertex', 0), 'Robot base · Robot A')
+  assert.equal(said('arm', 'vertex', 1), 'Flange · Robot A')
+  assert.equal(said('tcp', 'vertex', 0), 'TCP · Robot A', 'a tcp is called that, whatever its name')
+  assert.deepEqual([arm.vertices.length, arm.withoutFlange().vertices.length, arm.withoutFlange().pointAt(0)], [2, 1, 'base'])
   assert.equal(said('own', 'vertex', 0), 'Frame origin · Cube')
   assert.equal(pointText(pointOn(null, V(1, 2, 0), objectOf)), 'Ground')
   assert.equal(said('deleted', 'vertex', 0), 'Free point')
