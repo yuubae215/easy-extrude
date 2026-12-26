@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { VALID_PREDICATE_KINDS } from '../context/ContextDslSchema.js'
-import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, setWords } from './ManyTrialWords.js'
+import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, decideWords, setWords, standingWords } from './ManyTrialWords.js'
 
 const time = { ref: 'r_t', kpi: { name: 'cycle time', unit: 's' }, criterion: { op: '<=', value: 5 }, constrains: ['v_a', 'v_b'] }
 const bar = (proposal, more = {}) => ({ proposal, answered: true, checks: [], open: [], values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time, status: 'pass' }], ...more })
@@ -51,4 +51,15 @@ test('a kept set says where it leaves the decided values, what it does not name,
   const bar = { start: { a: 1, b: 2 }, knobs: [{ ref: 'a', unit: 'mm' }, { ref: 'b', unit: 'mm' }] }
   assert.equal(setWords({ values: { a: 5, b: 2 }, missing: [], by: 'ann' }, bar), 'a 1 → 5 mm · kept by ann')
   assert.equal(setWords({ values: { a: 1, b: 2 }, missing: ['b'], by: null }, bar), 'The values it began with · b not kept, so as decided')
+})
+
+test('before it is decided, what says no is named, and what is decided along; how the values stand is told in one place', () => {
+  const row = (ref, status, name) => ({ ref, status, kpi: 1, requirement: { kpi: { name }, constrains: ['a'] } })
+  const bar = { told: true, refusal: null, along: [], open: ['r3'], requirements: [row('r1', 'fail', 'cycle time'), row('r2', 'pass', 'x'), row('r3', 'blocked', 'y')], checks: [{ ref: 'c', kind: 'can_grip', status: 'fail' }] }
+  assert.equal(decideWords(bar), 'Says no: cycle time, can pick up')
+  assert.equal(decideWords({ ...bar, requirements: [], checks: [], along: ['v_x'] }), 'Every answer is yes · also decides v_x as it stands')
+  assert.equal(decideWords({ ...bar, told: false }), 'Asking…', 'never the answers of the values before')
+  assert.equal(decideWords({ ...bar, refusal: 'd is signed' }), 'd is signed')
+  assert.deepEqual([standingWords({ decided: true }, true, 'A'), standingWords({ decided: true }, false, 'A'), standingWords({ decided: false }, true, null), standingWords({ decided: true }, false, null)],
+    ['decided', 'kept as A', 'not decided', 'not saved'])
 })

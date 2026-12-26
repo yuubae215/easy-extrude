@@ -356,6 +356,8 @@ export class ContextController {
     registerCallback('onKeepValues',             (by)         => this.keepTriedValues(by))
     registerCallback('onNoteSet',                (ref, note)  => this._editValueSets(doc => noteValueSet(doc, ref, note), 'Note on kept values'))
     registerCallback('onRemoveSet',              (ref)        => this._editValueSets(doc => removeValueSet(doc, ref), 'Remove kept values'))
+    registerCallback('onChooseDecide',           ()           => this._many.choose('decide', 'decide'))
+    registerCallback('onDecideTogether',         (by, why)    => this.decideTogether(by, why))
     registerCallback('onStartTrialAgain',        ()           => this._many.startAgain())
     registerCallback('onChooseAnswer',           (ref)        => this._many.choose('answer', ref))
     registerCallback('onChooseValue',            (ref)        => this._many.choose('value', ref))
@@ -2931,6 +2933,21 @@ export class ContextController {
     const values = this._many.values
     if (!values || this._valueBar.sets.some(s => sameValues(s.values, values))) return
     this._editValueSets(doc => keepValues(doc, values, by), 'Keep values')
+  }
+
+  /**
+   * Decide on the values in the bar, all of them in one act with its reason (ADR-219). The bar
+   * stays, on what is now decided.
+   * @param {string|null} by  who decides; null only in a document that names nobody
+   * @param {string} rationale
+   */
+  decideTogether(by, rationale) {
+    const values = this._many.values, bar = this._valueBar
+    if (!values || !bar.told || bar.refusal) return
+    const beforeDoc = this._ctxService.getDoc()
+    const afterDoc = this._ctxService.decidedWith(values, { rationale, by, keyring: this._keyring })
+    return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, afterDoc, 'Decide on the values together', this._viewContext()), 'Could not decide')
+      .then(ok => { if (ok) this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together`, { type: 'info' }) })
   }
 
   /** The one writer of `valueSets[]`: one undo each, and nothing is drawn anew, for no geometry reads them. */

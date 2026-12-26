@@ -89,6 +89,7 @@ import { withUnseenBodies } from '../context/ArmPreconditions.js'
 import { judgeInLayout } from '../context/PoseChecks.js'
 import { discoverySummary, checksSummary } from '../context/DiscoverySummary.js'
 import { declareOwner, undeclaredOwners, editPermission } from '../context/Ownership.js'
+import { decidedAlong, decideTogether, isDecided, whyNotDecide } from '../context/DecideTogether.js'
 import { keyCardinality, signatureFor } from '../context/Keyring.js'
 import { buildWhyTree, recoverProvenance, entityRefsConstrainedByVariable } from '../context/ProvenanceTree.js'
 import { narrateProvenance, narrateWhyTree } from '../context/ProvenanceNarrative.js'
@@ -923,6 +924,20 @@ export class ContextService extends EventEmitter {
     const judged = this._checksOf(doc, this._validate(doc))
     const checks = checksNaming(judged, things.map(t => t.ref))
     return { things, checks, places: trialPlaces(doc, judged.filter(j => checks.some(c => c.ref === j.ref))) }
+  }
+
+  /**
+   * How the values in the bar stand to being decided (ADR-219).
+   * @param {import('../context/ManyTrial.js').Values} start  the decided ones, where there are any
+   * @param {import('../context/ManyTrial.js').Values} values
+   */
+  standingOf(start, values) {
+    return { decided: isDecided(this._doc, start), refusal: whyNotDecide(this._doc, values), along: decidedAlong(this._doc, values) }
+  }
+
+  /** The document with these values decided (ADR-219); it is not applied here. */
+  decidedWith(values, { rationale, by, keyring }) {
+    return decideTogether(this._doc, values, { rationale, by, keys: keyCardinality(keyring), conflicts: this._validatorResult.conflicts.map(c => c.ref) })
   }
 
   /** The sets of values kept to be compared (ADR-218), in the order they were kept. @returns {import('../context/ValueSets.js').ValueSet[]} */

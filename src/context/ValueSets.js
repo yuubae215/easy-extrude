@@ -31,11 +31,12 @@ export const sameValues = (a, b) => Object.keys({ ...a, ...b }).every(ref => a[r
  * Keep these values as a set of their own.
  * @param {object} doc @param {Values} values
  * @param {string|null} [by]  who keeps them; left out when nobody is known to act, never guessed
+ * @param {string} [note]
  */
-export function keepValues(doc, values, by = null) {
+export function keepValues(doc, values, by = null, note = '') {
   const sets = doc.valueSets ?? []
   const ref = `set_${Math.max(0, ...sets.map(s => numberOf(s.ref))) + 1}`
-  return { ...doc, valueSets: [...sets, { ref, values: { ...values }, ...(by ? { by } : {}) }] }
+  return { ...doc, valueSets: [...sets, { ref, values: { ...values }, ...(by ? { by } : {}), ...(note ? { note } : {}) }] }
 }
 
 /** @param {object} doc @param {string} ref */
