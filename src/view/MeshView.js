@@ -55,11 +55,11 @@ const EMISSIVE_VIOLATION = hexNumber(dim(COLOR.dangerTone, 0.45))
 const EMISSIVE_SELECTED  = hexNumber(dim(COLOR.accent, 0.30))
 const EMISSIVE_HOVERED   = hexNumber(dim(COLOR.accent, 0.12))
 
-/** The same three cues as linear-RGB triples — the layers `_syncEmissive` blends. */
+/** The same three cues as linear-RGB triples — the layers `_syncEmissive` blends. An imported body wears the same light. */
 const rgbOf = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b] }
 const RGB_VIOLATION = rgbOf(EMISSIVE_VIOLATION)
-const RGB_SELECTED  = rgbOf(EMISSIVE_SELECTED)
-const RGB_HOVERED   = rgbOf(EMISSIVE_HOVERED)
+export const RGB_SELECTED  = rgbOf(EMISSIVE_SELECTED)
+export const RGB_HOVERED   = rgbOf(EMISSIVE_HOVERED)
 
 /**
  * Where Edit Mode's dots sit: where a click is measured from — the corner for a
@@ -70,7 +70,7 @@ const PICK_DOTS = Object.freeze({
   edge:   corners => getEdgePivotCandidates(corners).map(c => c.position),
   face:   () => [],
 })
-const RGB_DARK      = [0, 0, 0]
+export const RGB_DARK      = [0, 0, 0]
 
 /**
  * Grab-approach warmth (ADR-166 M4a). The edges warm toward `snapTone` — the

@@ -43,6 +43,8 @@
 - **D7 — サーバーで STEP を解析する道は消す。** REST の `/api/import/step`、WebSocket の `import.step` と `import.progress`、作業グラフの `stepImport` の種類、
   解析用のワーカー。読む所が 2 つあると、単位と上の軸の扱いが片方だけずれる。保存済みのグラフに `stepImport` が残っていても、形は元から保存されて
   いなかったので、黙って何も描かない今までと同じ動きになる。
+- **D8 — 選んだ形は、箱と同じ色で光る。枠は付けない。** 外接する白い枠は「不思議」と言われた (当事者の試用 2026-12-26)。選択を白い枠で言うのは
+  取り込んだ形だけだった。輪郭の線も足さない。曲面の多い形では線が形を埋め、線を作る計算が三角形の数に比例する (4 万で約 0.1 秒)。
 
 Tier: 取り込む前の形は Fact。視点の移動は既存の `CameraFlight` に従う (原則 #30)。
 
@@ -59,5 +61,5 @@ Tier: 取り込む前の形は Fact。視点の移動は既存の `CameraFlight`
 - `src/domain/stepImport.test.js` — mm・m・inch の同じ部品が同じ寸法になる、Y が上のときの回転、壊れたファイル、空、メモリ不足。本物の解析器で読む。
 - `src/controller/StepImportController.test.js` — 途中の取り消し、遅れて届いた答え、軸の選び直し、視点の戻り、理由の出し分け。
 - `e2e/step-import.spec.js` / `e2e/step-import-phone.spec.js` — 読む・選ぶ・入れる・Undo・書き出し、起動時に取りに行かないこと、サーバー無しで動くこと。
-- 当事者のスマホでは、まだ試していない。待ちは木の `StageTrial` が持つ (満期 2027-01-31)。
+- 当事者がスマホで試した (2026-12-26): 「いい感じ」。白い枠が不思議だと言われ、D8 で直した。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-217-a-step-file-is-read-on-the-device.gsn`。

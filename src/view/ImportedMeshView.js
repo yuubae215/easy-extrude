@@ -1,10 +1,10 @@
 // @ts-nocheck — pre-existing Three.js object-access patterns; not yet fully annotated.
 /**
- * ImportedMeshView — thin-client view for arbitrary triangle meshes received
- * from the Geometry Service (Phase C, ADR-017).
+ * ImportedMeshView — view for arbitrary triangle meshes: a shape read from a
+ * STEP file on the device (ADR-217) or received from the Geometry Service (ADR-017).
  *
  * Unlike MeshView (Cuboid), this view:
- *  - Accepts raw positions/normals/indices from the server (no local geometry computation).
+ *  - Accepts raw positions/normals/indices (no local geometry computation).
  *  - Has no edit mesh, no face highlight, no pivot / snap indicators.
  *  - Exposes the same minimal interface used by AppController and SceneService
  *    (setVisible, setObjectSelected, dispose, no-op edit stubs).
@@ -14,6 +14,9 @@
  */
 import * as THREE from 'three'
 import { EntityLabel } from './EntityLabel.js'
+import { prefersReducedMotion, onReducedMotionChange } from '../theme/motion.js'
+import { CUE_REST, HOVER_CUE, SELECTION_CUE, cueLevel, retargetCue, blendLayers } from './CueFollowMath.js'
+import { RGB_DARK, RGB_HOVERED, RGB_SELECTED } from './MeshView.js'
 
 /** Default imported-mesh body colour — the base setIfcTint restores. */
 const BODY_COLOR = 0x888888
@@ -38,10 +41,6 @@ export class ImportedMeshView {
     this.cuboid = new THREE.Mesh(this._geo, this._mat)
     scene.add(this.cuboid)
 
-    this.boxHelper = new THREE.BoxHelper(this.cuboid, 0xaaaaaa)
-    this.boxHelper.visible = false
-    scene.add(this.boxHelper)
-
     // ── Floating name/class label (ADR-070; shared EntityLabel helper) ────
     /** @type {EntityLabel|null} */
     this._label = (camera && renderer && container)
@@ -51,6 +50,13 @@ export class ImportedMeshView {
     this._ifcEntry = null
     this._selected = false
     this._hovered  = false
+
+    // Selected and hovered are targets; tick(t) lands the light, as on a box (ADR-166 M4a).
+    this._cues           = { hover: CUE_REST, select: CUE_REST }
+    this._emissiveRgb    = [0, 0, 0]
+    this._emissiveLayers = [[RGB_HOVERED, 0], [RGB_SELECTED, 0]]
+    this._reduced        = prefersReducedMotion()
+    this._unsubReduced   = onReducedMotionChange(r => { this._reduced = r })
 
     /**
      * Centre of the geometry's bounding box in local geometry space (i.e. with
@@ -108,7 +114,6 @@ export class ImportedMeshView {
       this._originalCenter = new THREE.Vector3()
       this._geo.boundingBox.getCenter(this._originalCenter)
     }
-    this.boxHelper.update()
   }
 
   // ── Move support ─────────────────────────────────────────────────────────────
@@ -151,13 +156,10 @@ export class ImportedMeshView {
       (acc, c) => acc.add(c), new THREE.Vector3(),
     ).divideScalar(corners.length)
     this.cuboid.position.copy(newCenter).sub(this._originalCenter)
-    this.boxHelper.update()
   }
 
-  /** Refreshes the BoxHelper outline after an external position change. */
-  updateBoxHelper() {
-    this.boxHelper.update()
-  }
+  /** No-op: a selected body is lit, with no box around it (ADR-217). */
+  updateBoxHelper() {}
 
   /**
    * Returns the raw geometry buffers and current position offset for serialization.
@@ -187,14 +189,28 @@ export class ImportedMeshView {
     this._syncLabel()
   }
 
-  /** Shows or hides the BoxHelper selection outline. */
+  /** Selected: the body is lit in the accent colour, from tick(t). */
   setObjectSelected(sel) {
-    this.boxHelper.visible = sel
     this._selected = sel
     this._syncLabel()
   }
 
-  /** Pointer-hover affordance parity with MeshView (label disclosure only). */
+  /**
+   * Per-frame motion. Sole writer of the body's emissive colour: selection over
+   * hover, the same two lights and timings as a box (`MeshView._syncEmissive`).
+   * @param {number} t loop clock (seconds)
+   */
+  tick(t) {
+    const r = this._reduced, c = this._cues, layers = this._emissiveLayers
+    c.hover  = retargetCue(t, c.hover,  this._hovered,  HOVER_CUE,     r)
+    c.select = retargetCue(t, c.select, this._selected, SELECTION_CUE, r)
+    layers[0][1] = cueLevel(t, c.hover,  HOVER_CUE,     r)
+    layers[1][1] = cueLevel(t, c.select, SELECTION_CUE, r)
+    const out = blendLayers(this._emissiveRgb, RGB_DARK, layers)
+    this._mat.emissive.setRGB(out[0], out[1], out[2])
+  }
+
+  /** Pointer-hover affordance parity with MeshView. */
   setHovered(hovered) {
     if (this._hovered === hovered) return
     this._hovered = hovered
@@ -372,8 +388,8 @@ export class ImportedMeshView {
       this._label.dispose()
       this._label = null
     }
+    this._unsubReduced()
     scene.remove(this.cuboid)
-    scene.remove(this.boxHelper)
     this._geo.dispose()
     this._mat.dispose()
   }

@@ -370,7 +370,7 @@ Add enabled · the other five locked with "Select an object first"
 - Selected object row highlighted
 
 #### [C] 3D Viewport
-- White bounding box (`boxHelper`) on selected object
+- Selected body lit in the accent colour, with its own edges drawn (a box) or without them (a shape from a file — ADR-217). No bounding box
 - Selected object's CoordinateFrame shown in X-ray
 
 #### [D] N Panel

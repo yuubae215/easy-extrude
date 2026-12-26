@@ -1496,6 +1496,7 @@ export class AppController {
           floorZ:           this._service.floorZOf(o.id),
           support:          this._service.supportOf(o.id),
           bottomZ:          this._service._bottomZOf(o),
+          lit:              (o.meshView?.cuboid?.material?.emissive?.r ?? 0) > 0,   // the light of a selected or hovered body
           footprint:        samples.length === 0 ? null : {
             x: samples.reduce((a, s) => a + s.x, 0) / samples.length,
             y: samples.reduce((a, s) => a + s.y, 0) / samples.length,
@@ -5275,7 +5276,7 @@ export class AppController {
         }
         // State cues follow their targets (ADR-166 M4a — hover / selection /
         // violation land and fade instead of swapping).
-        if (obj instanceof Solid || obj instanceof Profile) obj.meshView.tick(t)
+        if (obj instanceof Solid || obj instanceof Profile || obj instanceof ImportedMesh) obj.meshView.tick(t)
         if (obj instanceof AnnotatedPoint)  {
           // Constant screen-size marker, capped to 5% of the scene radius so it
           // stays proportionate; floor at the legacy 0.25-unit world radius so

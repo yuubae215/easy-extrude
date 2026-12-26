@@ -3,7 +3,7 @@ GOALS adr217_a_step_file_is_read_on_the_device
 goal AStepFileComesInOnTheDevice
 uuid 32e890b9-79f1-466e-87ed-379590a4d516
 summary "ADR-217 は p_operate を上げる: CAD から書き出した STEP ファイルを、公開サイトだけで、スマホでも、正しい大きさと向きでシーンに入れられる"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-217, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-217-a-step-file-is-read-on-the-device.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid 8af88b86-9da2-4054-9540-257081cb460a
                 summary "当事者が自分のスマホで STEP ファイルを入れ、上の軸を迷わず選べると分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid 711116c3-c390-490a-b648-39168a956fe0
@@ -51,11 +51,11 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid ac3efe5d-d2c6-49c3-b393-079e7cb2bc8f
-                    summary "自分の STEP ファイルを 1 つ入れる。待つ時間が長すぎないか、上の軸を形で選べたか、迷った箇所を聞く 満期=DATE:2027-01-31"
+                    summary "自分の STEP ファイルを 1 つ入れる。待つ時間が長すぎないか、上の軸を形で選べたか、迷った箇所を聞く"
 
-                    solution TheTrialIsStillOwed
+                    solution TheTrialOnThePhone
                     uuid 3afa3f73-a257-4e6a-a072-9e2cf826de0a
-                    summary "ADR-217 の「検証」が、まだ試していないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「いい感じだよ」 / 直した点: 選んだ形の白い枠をやめ、箱と同じ色で光らせた (D8) / 迷った箇所: 読み込んだ形に付く白い枠が何か分からなかった (PR #577, 2026-12-26)"
                     artifacts
                     - "docs/adr/ADR-217-a-step-file-is-read-on-the-device.md"
 
@@ -206,6 +206,25 @@ artifacts
                     summary "ADR-217 の Retires が、サーバーに入口が戻っていないことを毎回問う"
                     artifacts
                     - "scripts/check-adr-status.mjs"
+
+                goal D8Decision
+                uuid 78332bd5-bae1-4e5e-8f8c-e9000ef41cb5
+                summary "選んだ形は箱と同じ色で光り、枠は付けない"
+                labels decision-D8
+
+                    context D8Form
+                    uuid 59d107af-f8cf-423e-be76-60b1abc1c595
+                    summary "一般形: 同じ意味には同じ見せ方"
+
+                    justification D8Rejected
+                    uuid f36c00a2-2b66-4d3c-9f96-6ab1157ba9a5
+                    summary "却下: 輪郭の線を足す — 曲面の多い形では線が形を埋める"
+
+                    solution D8Evidence
+                    uuid d0912b04-846f-4c95-84e8-31a0a4297d3c
+                    summary "選ぶと光り、選択を外すと消えることを問う"
+                    artifacts
+                    - "e2e/step-import.spec.js"
 
         goal TheTradeoffsAreNamed
         uuid 8b6000f1-7d1d-4ab0-b6b2-2c34c7ced9ac
