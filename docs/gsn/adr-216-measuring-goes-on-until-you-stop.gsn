@@ -187,6 +187,25 @@ artifacts
                     - "src/view/MeasureWords.test.js"
                     - "src/view/MeasureLineView.test.js"
 
+                goal D7Decision
+                uuid 38e98637-b6a7-47e7-8117-b49a1d74e65e
+                summary "合計が出ている間は、X・Y・Z の順の経路を軸の色で描く"
+                labels decision-D7
+
+                    context D7Form
+                    uuid 48a1953c-2de9-47b1-971c-1c6c48b1d63e
+                    summary "一般形: 数字と、それが測った線を並べて見せる"
+
+                    justification D7Rejected
+                    uuid 08832a46-a147-47cb-a890-8bb511e4bd47
+                    summary "却下: 6 通りの順をすべて描く — どれも同じ長さで、線だけが増える"
+
+                    solution D7Evidence
+                    uuid 77d9f00f-7e63-46ad-ae19-a6a8678785c0
+                    summary "経路が 2 点をつなぎ、長さの合計が数字と同じになる"
+                    artifacts
+                    - "src/view/MeasureWords.test.js"
+
         goal TheTradeoffsAreNamed
         uuid 611e2860-aa7e-4c22-bff3-ca9796799425
         summary "折り合いが名指しされている"

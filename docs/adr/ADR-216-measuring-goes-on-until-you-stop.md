@@ -42,6 +42,8 @@
   「選択した要素の強調はもっとモダンにできる？」)
 - **D6 — 2 点の距離は、まっすぐの長さに、X・Y・Z の差とその合計 (Manhattan) を添える。** 測っている線と、選んでいる残した線に出る。
   数字の札は、どちらの端も隠さない所に置く。(当事者 2026-12-26「測定距離はマンハッタンも出して欲しい」)
+- **D7 — 合計が出ている間は、その経路も 3D に描く。** 1 つ目の点から X・Y・Z の順に進み、線と札の文字を軸の色にそろえる。
+  1 つの軸だけで着くときは、まっすぐの線と同じなので描かない。(当事者 2026-12-26「マンハッタンの経路も表示に出せない？」)
 
 Tier: 線と数字は Fact、光と拡大鏡は Affordance (原則 #30)。
 
@@ -57,6 +59,6 @@ Tier: 線と数字は Fact、光と拡大鏡は Affordance (原則 #30)。
 - `e2e/measure-pick.spec.js` — 続けて測る、端を直す、残した線だけが書き出しに入る、右ドラッグと右クリック。
 - `e2e/measure-pick-phone.spec.js` — 1 本指で視点、3 つ続けて測る、長押しと拡大鏡、端を直す間に視点が動かない。
 - `src/view/Magnifier.test.js` — 拡大鏡が画面に収まり、指を覆わない。
-- `src/view/MeasureWords.test.js`・`src/view/MeasureLineView.test.js` — 差の合計、札が端を隠さない。
+- `src/view/MeasureWords.test.js`・`src/view/MeasureLineView.test.js` — 差の合計と経路の長さが同じになる、札が端を隠さない。
 - 当事者のスマホでは、まだ試していない。待ちは木の `StageTrial` が持つ (満期 2027-01-31)。
 - goal ごとの支えの正本は `docs/gsn/adr-216-measuring-goes-on-until-you-stop.gsn`。

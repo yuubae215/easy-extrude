@@ -17,33 +17,40 @@
  */
 import * as THREE from 'three'
 import { COLOR, hexNumber } from '../theme/tokens.js'
-import { distanceReading } from '../domain/measurement.js'
-import { axisDifferenceText, manhattanText, readingText } from './MeasureWords.js'
+import { axisLegs, distanceReading } from '../domain/measurement.js'
+import { AXIS_COLOR, AxisPathView } from './AxisPathView.js'
+import { axisDifferenceText, axisDifferences, manhattanText, readingText } from './MeasureWords.js'
 
-/** Kept free around an end, so that it can be seen and taken hold of. */
-const END_CLEAR_PX = 16
+/** Kept free around what is drawn, so that an end can be seen and taken hold of. */
+const CLEAR_PX = 16
+/** The header is above this. */
+const TOP_PX = 48
 
 /**
  * Where the label goes: beside the middle of the line, at the first place that
- * covers neither end; below the line when there is none.
- * @param {{x:number,y:number}[]} ends  the two ends on the screen
- * @param {{w:number,h:number}} size    of the label
- * @param {number} width                of the screen
+ * covers nothing drawn; above or below everything when there is none.
+ * @param {{x:number,y:number}[][]} lines  what is drawn, on the screen; the measured line comes first
+ * @param {{w:number,h:number}} size       of the label
+ * @param {number} width                   of the screen
  * @returns {{x:number,y:number}} its top left corner
  */
-export function labelPlace([a, b], { w, h }, width) {
+export function labelPlace(lines, { w, h }, width) {
+  const [[a, b]] = lines
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
   const inside = (x) => Math.max(4, Math.min(width - w - 4, x))
+  // Of the line itself only the ends matter: the label may lie on its middle.
+  const points = [a, b, ...lines.slice(1).flatMap(([p, q]) => [0, 0.25, 0.5, 0.75, 1].map(t => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t })))]
+  const ys = points.map(p => p.y)
   const rows = [mid.y - 10, mid.y - h - 8, mid.y + 8]
-  const places = [
-    ...rows.map(y => ({ x: mid.x + 8, y })),
-    ...rows.map(y => ({ x: mid.x - w - 8, y })),
-    { x: mid.x - w / 2, y: Math.min(a.y, b.y) - h - END_CLEAR_PX },
-    { x: mid.x - w / 2, y: Math.max(a.y, b.y) + END_CLEAR_PX },
-  ].map(({ x, y }) => ({ x: inside(x), y }))
+  const above = { x: inside(mid.x - w / 2), y: Math.min(...ys) - h - CLEAR_PX }
+  const below = { x: above.x, y: Math.max(...ys) + CLEAR_PX }
   const covers = ({ x, y }, p) =>
-    p.x > x - END_CLEAR_PX && p.x < x + w + END_CLEAR_PX && p.y > y - END_CLEAR_PX && p.y < y + h + END_CLEAR_PX
-  return places.find(p => !covers(p, a) && !covers(p, b)) ?? places.at(-1)
+    p.x > x - CLEAR_PX && p.x < x + w + CLEAR_PX && p.y > y - CLEAR_PX && p.y < y + h + CLEAR_PX
+  return [
+    ...rows.map(y => ({ x: inside(mid.x + 8), y })),
+    ...rows.map(y => ({ x: inside(mid.x - w - 8), y })),
+    above,
+  ].find(place => place.y >= TOP_PX && !points.some(p => covers(place, p))) ?? below
 }
 
 export class MeasureLineView {
@@ -83,6 +90,9 @@ export class MeasureLineView {
     this._reach.renderOrder = 1
     this._reach.visible = false
     scene.add(this._reach)
+
+    /** The way along the axes, shown with the details of a distance (ADR-216 D7). */
+    this._path = new AxisPathView(scene)
 
     // ── End-point markers (small spheres) ──────────────────────────────────
     const dotGeo = new THREE.SphereGeometry(0.05, 8, 8)
@@ -167,6 +177,7 @@ export class MeasureLineView {
 
     this._dot1.position.copy(p1)
     this._dot2.position.copy(p2)
+    this._syncPath()
 
     // Reposition helper object so BoxHelper wraps the line
     const mid = p1.clone().add(p2).multiplyScalar(0.5)
@@ -229,12 +240,13 @@ export class MeasureLineView {
     const text = this._labelText()
     this._label.style.display = 'block'
     if (this._label.textContent !== text) {
-      this._label.textContent = text
+      this._writeLabel(text)
       this._labelSize = null
     }
     // Measured only when the words change: asking every frame would lay the page out every frame.
     this._labelSize ??= { w: this._label.offsetWidth, h: this._label.offsetHeight }
-    const { x, y } = labelPlace([p1, p2].map(onScreen), this._labelSize, rect.right)
+    const drawn = [[p1, p2], ...(this._detailed ? axisLegs(p1, p2).map(({ from, to }) => [from, to]) : [])]
+    const { x, y } = labelPlace(drawn.map(ends => ends.map(onScreen)), this._labelSize, rect.right)
     this._label.style.left = `${Math.round(x)}px`
     this._label.style.top  = `${Math.round(y)}px`
   }
@@ -242,8 +254,30 @@ export class MeasureLineView {
   /** The answer; a selected distance also says how far along each axis, and their sum. */
   _labelText() {
     const text = readingText(this._reading)
-    if (!(this._style.details || (this._selected && this._saysAxes))) return text
+    if (!this._detailed) return text
     return [text, axisDifferenceText(this._p1, this._p2), manhattanText(this._p1, this._p2)].join('\n')
+  }
+
+  /** Whether the axes are told too: a distance that is being measured, or a kept one that is selected. */
+  get _detailed() { return this._style.details || (this._selected && this._saysAxes) }
+
+  /** Writes the label; each axis is in the colour of its leg. */
+  _writeLabel(text) {
+    if (!this._detailed) { this._label.textContent = text; return }
+    const [first, , last] = text.split('\n')
+    const axes = axisDifferences(this._p1, this._p2).flatMap(({ axis, text: words }, i) => {
+      const span = document.createElement('span')
+      span.textContent = words
+      // Lifted towards white: the axis blue alone is too dark to read at this size.
+      span.style.color = `color-mix(in srgb, ${AXIS_COLOR[axis]} 60%, ${COLOR.textPrimary})`
+      return i === 0 ? [span] : [' · ', span]
+    })
+    this._label.replaceChildren(`${first}\n`, ...axes, `\n${last}`)
+  }
+
+  _syncPath() {
+    if (this._detailed && this._line.visible) this._path.show(this._p1, this._p2)
+    else this._path.hide()
   }
 
   // ── Visual state ───────────────────────────────────────────────────────────
@@ -254,6 +288,7 @@ export class MeasureLineView {
     this._dot2.visible = visible
     this._reach.visible = visible && !!this._reading?.reach
     this._label.style.display = visible ? 'block' : 'none'
+    this._syncPath()
   }
 
   /**
@@ -263,12 +298,14 @@ export class MeasureLineView {
   setStyle(style) {
     this._style = style
     this._dot1.visible = this._dot2.visible = style.ends && this._line.visible
+    this._syncPath()
   }
 
   setObjectSelected(sel) {
     this._selected = sel
     this.boxHelper.visible = sel
     if (sel) this.boxHelper.update()
+    this._syncPath()
   }
 
   // ── Move support ───────────────────────────────────────────────────────────
@@ -330,6 +367,7 @@ export class MeasureLineView {
   dispose(scene) {
     scene.remove(this._line)
     scene.remove(this._reach)
+    this._path.dispose()
     this._reachGeo.dispose()
     this._reachMat.dispose()
     scene.remove(this._dot1)

@@ -375,13 +375,13 @@ export class MeasurePlacementHandler {
       aimed:   this._shapeOf(this._aimed.pick),
       between: shown && kind !== MEASURE_KIND.EDGE_LENGTH ? [shown.reading.p1, shown.reading.p2] : null,
     })
+    if (shown) this._line.show(shown.reading)
     this._line.setVisible(shown !== null)
     this._line.setStyle({
       ends:    kind === MEASURE_KIND.FACE_GAP,   // the others end on what is lit
       details: kind === MEASURE_KIND.DISTANCE,
       label:   !(this._press?.touch && this._press.looking),   // the magnifier says it
     })
-    if (shown) this._line.show(shown.reading)
     this.updateStatus()
   }
 

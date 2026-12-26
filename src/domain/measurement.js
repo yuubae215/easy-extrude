@@ -157,6 +157,30 @@ export function faceGap(a, b) {
 export const distanceReading = (p1, p2) =>
   ({ state: READING.VALUE, value: p1.distanceTo(p2), p1: p1.clone(), p2: p2.clone(), reach: null })
 
+/** A difference smaller than this (mm) is no way to go: it is what float32 leaves over. */
+const NO_LEG_MM = 1e-3
+
+/**
+ * The way from `p1` to `p2` along the axes only: X, then Y, then Z. Empty when
+ * one axis is enough, because the straight line is that way already.
+ *
+ * @param {Vector3} p1
+ * @param {Vector3} p2
+ * @returns {{ axis: 'x'|'y'|'z', from: Vector3, to: Vector3 }[]}
+ */
+export function axisLegs(p1, p2) {
+  const legs = []
+  let from = p1.clone()
+  for (const axis of /** @type {const} */ (['x', 'y', 'z'])) {
+    if (Math.abs(p2[axis] - p1[axis]) < NO_LEG_MM) continue
+    const to = from.clone()
+    to[axis] = p2[axis]
+    legs.push({ axis, from, to })
+    from = to
+  }
+  return legs.length > 1 ? legs : []
+}
+
 /**
  * What a measurement reads now.
  *

@@ -547,7 +547,8 @@ the Edit row stays; lifting the finger finishes the drag
 
 **The number**
 - On the line's label and in the status bar the length in mm (`100 mm` — `lengthText()`); a distance adds its sum along the axes
-  (`Manhattan 200 mm`) on the label. The label never covers an end of the line. The status bar adds
+  (`Manhattan 200 mm`) on the label. The label never covers an end of the line. While the sum is
+  shown, its way is drawn too: X, then Y, then Z, in the axis colours. The status bar adds
   how far apart the points are along each axis (`X 0 · Y 100 · Z 0`)
 
 **After Keep (ADR-213)** — only a kept line is a thing of the scene; a toast says its name
