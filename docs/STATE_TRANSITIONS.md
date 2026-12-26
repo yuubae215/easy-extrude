@@ -1850,7 +1850,7 @@ To add a new operation state:
     },
     "S_MEASURE_PLACING": {
       "outputs": {
-        "orbitEnabled": false,
+        "orbitEnabled": true,
         "measure.active": true,
         "mobileToolbarSlots": "measure"
       }
@@ -1985,17 +1985,17 @@ To add a new operation state:
       "guard": [["selectionMode === 'object'"]],
       "actions": {
         "measure.active": "true",
-        "measure.p1": "null",
-        "measure.p2": "null"
+        "measure.first": "null",
+        "measure.filter": "null"
       }
     },
     {
       "from": "S_MEASURE_PLACING",
       "to": "S_OBJECT_IDLE",
-      "event": "pointerUp_p2Confirmed",
-      "guard": [["measure.p1 !== null"]],
+      "event": "pointerUp_picked",
+      "guard": [["picked an edge"], ["measure.first !== null", "picked the same kind"]],
       "actions": {
-        "commandStack.push": "createMeasureLineCommand(p1, p2)"
+        "commandStack.push": "createMeasureLineCommand(p1, p2, measures)"
       }
     },
     {

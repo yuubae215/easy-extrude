@@ -5,6 +5,7 @@
  * Pure.
  */
 import { READING } from '../domain/measurement.js'
+import { PICK_MISS } from '../domain/measurePick.js'
 import { ANGLE_UNIT, lengthText, panelNumber } from './PanelNumbers.js'
 
 /**
@@ -27,5 +28,22 @@ export function readingText(reading) {
     case READING.NOT_PARALLEL: return `Not parallel (${panelNumber(Number(reading.angleDeg.toFixed(2)))}${ANGLE_UNIT})`
     case READING.GONE:         return `Measured ${reading.what} was deleted`
     default: throw new Error(`unknown reading: ${JSON.stringify(reading)}`)
+  }
+}
+
+const NOTHING_HERE = Object.freeze({ vertex: 'No corner here', edge: 'No edge here', face: 'No face here' })
+
+/**
+ * Why nothing can be picked under the pointer.
+ * @param {string} miss  one of `PICK_MISS`
+ * @param {'vertex'|'edge'|'face'|null} wanted  the one kind asked for, or null
+ */
+export function missText(miss, wanted) {
+  switch (miss) {
+    case PICK_MISS.NONE:     return wanted ? NOTHING_HERE[wanted] : 'Nothing to measure here'
+    case PICK_MISS.IMPORTED: return 'An imported shape has only corners to measure'
+    case PICK_MISS.INSIDE:   return 'The inside of a container cannot be measured yet'
+    case PICK_MISS.SAME:     return 'That one is picked already'
+    default: throw new Error(`unknown reason: ${miss}`)
   }
 }

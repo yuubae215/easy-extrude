@@ -40,6 +40,21 @@ artifacts
                     artifacts
                     - "src/domain/measurement.test.js"
 
+                goal StageTwo
+                uuid 8efa8817-8ec7-4848-85de-292fd4502c0e
+                summary "2 段で、選ぶ操作が、光らせるものと測るものを同じ 1 つの答えにすると分かる"
+                labels stage-2
+
+                    context CostStageTwo
+                    uuid b40081c4-dfcf-4e76-8c10-72936eeda82c
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageTwo
+                    uuid c5f6f40a-80ee-47be-a65d-eea00a617f3d
+                    summary "単体テストが、選ぶ順・届く距離・隠れたもの・絞り方を問う"
+                    artifacts
+                    - "src/controller/snap/MeasurePicking.test.js"
+
                 goal StageTrial
                 uuid 8170f378-3373-4ae6-a937-724734fbb36e
                 summary "当事者が自分のスマホで測り、数字を読み違えないと分かる"
@@ -51,7 +66,7 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid b6e55ddb-22e9-418d-b8c4-74084e77b450
-                    summary "箱の角から角を測り、書き出して開き直し、箱を動かして数字が付いてくるかを見る。迷った箇所を聞く 満期=DATE:2027-01-31"
+                    summary "エッジの長さと、2 面の間隔を指で測る。狙ったエッジが光るか (届く距離は 16 px でよいか) と、迷った箇所を聞く 満期=DATE:2027-01-31"
 
                     solution TheTrialIsStillOwed
                     uuid f8599972-ad37-46b8-ad25-dd78149ee2c9
@@ -146,6 +161,27 @@ artifacts
                     artifacts
                     - "src/domain/measurement.test.js"
                     - "e2e/measure-file.spec.js"
+
+                goal D5Decision
+                uuid 01720750-a5ac-461a-810e-c86d7f0682ea
+                summary "絞らなければ、頂点・エッジ・面の順に最初に届いたものを選ぶ"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 6413fcd4-aa7b-476f-b4ab-c9a76d3c2590
+                    summary "一般形: 狭い的を先に当てる当たり判定 (原則 #22)"
+
+                    justification D5Rejected
+                    uuid 5a195ede-002a-48df-9e75-4d55b5bd4a89
+                    summary "却下: 距離だけで比べる — 指した先の面は距離 0 なので、面がいつも勝つ"
+
+                    solution D5Evidence
+                    uuid 1b48fd48-6a89-4d69-b27f-d0ddd0a3b42f
+                    summary "マウスとキー、指とボタンで、3 つの測定が終わりまで通る"
+                    artifacts
+                    - "src/controller/snap/MeasurePicking.test.js"
+                    - "e2e/measure-pick.spec.js"
+                    - "e2e/measure-pick-phone.spec.js"
 
         goal TheTradeoffsAreNamed
         uuid acff2c1b-2ca5-40a0-b87d-e5b9a50191dc

@@ -546,13 +546,14 @@ the Edit row stays; lifting the finger finishes the drag
 ### S-09: Measure placement in progress
 
 #### [C] 3D Viewport
-**Phase 1 (p1 not yet confirmed)**
-- Yellow marker on snap candidate near cursor
+**While picking (ADR-213 D5)**
+- What a click or a lifted finger would take is lit: a green dot (corner), a thick yellow line (edge), a filled blue face
+- Tried in this order: corner, edge, face, then the ground. The Vertex / Edge / Face filter leaves one kind
+- What was picked first stays lit; a second pick is of the same kind. An edge is measured by one pick
+- Right-drag (mouse) or two fingers (touch) turn the view
 
-**Phase 2 (p1 confirmed)**
-- p1 marker (fixed)
-- p2 candidate marker (live tracking)
-- Preview line between p1–p2 with distance label in mm (`100 mm`; the status bar reads the same — `lengthText()`)
+**The number**
+- A preview line, and in the status bar the length in mm (`100 mm`; the status bar reads the same — `lengthText()`)
   and how far apart they are along each axis (`X 0 · Y 100 · Z 0`)
 
 **After it is placed (ADR-213)**
@@ -563,8 +564,11 @@ the Edit row stays; lifting the finger finishes the drag
 
 #### [E] Status Bar
 ```
-Snap to vertex/edge/face. Click to confirm / Escape to cancel.
+Measure · [Edge only] · [100 mm | No edge here] · Click a corner, an edge or a face · ESC cancel
 ```
+
+#### [F] Mobile Toolbar
+`Cancel | Vertex | Edge | Face | — | —`. The filter in force is lit; one that does not fit the first pick is locked and says why.
 
 ---
 
