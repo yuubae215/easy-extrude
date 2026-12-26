@@ -13,11 +13,11 @@ import { openManyTrial } from '../service/ManyTrialClient.js'
 
 /**
  * @typedef {{kind: 'many', knobs: import('../context/ManyTrial.js').Knob[], values: import('../context/ManyTrial.js').Values, start: import('../context/ManyTrial.js').Values,
- *   answered: boolean, requirements: object[], checks: object[], open: string[],
+ *   answered: boolean, order: string[], requirements: object[], checks: object[], open: string[],
  *   ranges: Record<string, {ranges: {from: number, to: number}[], current: boolean}>,
  *   proposal: {kind: 'not_asked'}|{kind: 'searching'}|import('../context/TrialProposal.js').Found|import('../context/TrialProposal.js').None,
  *   chosen: string|null, shown: string|null}} ManyBar
- *   `answered` — false until the first answers are in; `current` — false while a range is still the one of the values before;
+ *   `answered` — false until the first answers are in; `order` — the answers in the order they are shown, set by the first ones and then kept; `current` — false while a range is still the one of the values before;
  *   `chosen` — the answer somebody pressed; `shown` — the check whose pose the arm stands in
  */
 
@@ -55,7 +55,7 @@ export class ManyTrialController {
     const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e?.message ?? String(e)))
     this._on = {
       client, view: this._deps.createView(), run: 0, tools: new Map(), away: [],
-      bar: { kind: 'many', knobs: many.knobs, start, values: { ...start, ...kept }, answered: false, requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, chosen: null, shown: null },
+      bar: { kind: 'many', knobs: many.knobs, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, chosen: null, shown: null },
     }
     client.send(many.request)
     this._ask(null)
@@ -128,7 +128,10 @@ export class ManyTrialController {
     if (reply.kind === 'answers') {
       const rows = this._deps.ctxService.rowsOfMany(on.bar.values, reply.answers)
       const refused = reply.answers.some(([id, a]) => a.status !== 'pass' && !reply.open.includes(id))
-      this._show({ ...rows, open: reply.open, answered: true, proposal: refused ? { kind: 'searching' } : NOT_ASKED })
+      const all = [...rows.requirements, ...rows.checks]
+      // The ones that say no first, once: sorted again with every value, they would move under the finger.
+      const order = on.bar.answered ? on.bar.order : all.toSorted((a, b) => Number(a.status === 'pass') - Number(b.status === 'pass')).map(r => r.ref)
+      this._show({ ...rows, order, open: reply.open, answered: true, proposal: refused ? { kind: 'searching' } : NOT_ASKED })
     } else if (reply.kind === 'range') {
       this._show({ ranges: { ...on.bar.ranges, [reply.ref]: { ranges: reply.ranges, current: true } } })
     } else {

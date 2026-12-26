@@ -17,9 +17,15 @@ export function checkShort({ kind }) {
   return CHECK_SHORT[kind]
 }
 
-/** @param {{requirement: object, kpi: number|null}} row  `resolution 13.13 px/mm`, or the variable's name where no number is computed */
+/**
+ * `resolution` `13.13` `px/mm`, or the variable's name where no number is computed. In parts, so that
+ * the number can have a place of its own width: it changes while the buttons beside it are read.
+ * @param {{requirement: object, kpi: number|null}} row
+ * @returns {{name: string, number: string|null, unit: string}}
+ */
 export function requirementShort({ requirement: r, kpi }) {
-  return kpi === null ? r.kpi?.name ?? r.constrains.join(', ') : `${r.kpi.name} ${valueWords(roundTo(kpi), r.kpi.unit)}`
+  return kpi === null ? { name: r.kpi?.name ?? r.constrains.join(', '), number: null, unit: '' }
+    : { name: r.kpi.name, number: panelNumber(roundTo(kpi)), unit: r.kpi.unit ?? '' }
 }
 
 /** What is behind a requirement's answer. */
@@ -56,20 +62,30 @@ export function knobRangeWords(range, unit) {
   }).join(', ')
 }
 
+const SEARCHING = Object.freeze({ says: 'Looking for the fewest changes that make every answer yes…', changes: Object.freeze([]), press: null })
+
 /** `v_hand_length 150 → 195 mm`, one per changed value. */
 export const changesWords = ({ changed, values }, from, knobs) => changed.map(ref =>
   `${ref} ${panelNumber(from[ref])} → ${valueWords(values[ref], knobs.find(k => k.ref === ref).unit ?? undefined)}`)
 
+/** The answers that say no, or could: what no value here answers is not among them. */
+const refused = ({ requirements, checks, open }) => [...requirements, ...checks].some(r => r.status !== 'pass' && !open.includes(r.ref))
+
 /**
- * The line of the proposal.
+ * What the bar's one place for words says while no answer is pressed. It always says something:
+ * the place keeps its height, and between a moved value and its answers the words stay as they were.
  * @param {import('../controller/ManyTrialController.js').ManyBar} bar
- * @returns {{says: string, changes: string[], press: string|null}|null}  null = there is nothing to propose about
+ * @returns {{says: string, changes: string[], press: string|null}}
  */
-export function proposalWords({ proposal: p, values, knobs, requirements }) {
+export function proposalWords(bar) {
+  const { proposal: p, values, knobs, requirements } = bar
   const count = n => (n === 1 ? 'one value' : `${n} values`)
   switch (p.kind) {
-    case 'not_asked': return null
-    case 'searching': return { says: 'Looking for the fewest changes that make every answer yes…', changes: [], press: null }
+    case 'not_asked':
+      if (!bar.answered) return { says: 'Asking…', changes: [], press: null }
+      if (!refused(bar)) return { says: 'Nothing has to change. Move a value to see what it does to the answers.', changes: [], press: null }
+      return SEARCHING
+    case 'searching': return SEARCHING
     case 'found': return { says: `Change ${count(p.changed.length)} and every answer is yes:`, changes: changesWords(p, values, knobs), press: 'Try these' }
     case 'none': {
       const said = `No combination found (${p.tried} tried).`

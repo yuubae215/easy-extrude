@@ -20,14 +20,22 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   const decided = await store(page, 'return JSON.stringify(s.context.checks.map(c => [c.ref, c.status]))')
   await shot(page, 'start')
 
+  // Where things are is told once, and holds for every answer after it.
+  const places = () => page.evaluate(() => ['[data-many-words]', '[data-many-answers]', '[data-knob]', '[data-knob]:last-child'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top))
+    .concat([...document.querySelectorAll('[data-many-answer]')].map(e => `${e.dataset.manyAnswer} ${e.offsetLeft}`)))
+  const stood = await places()
+
   // Why it is a no, with the arm where it is stopped.
   await bar.getByRole('button', { name: /can pick up/ }).tap()
   await expect(page.locator('[data-many-why]')).toContainText('touches')
+  expect(await places()).toEqual(stood)
   await shot(page, 'why')
 
+  await page.locator('[data-why-close]').tap()
   await page.locator('[data-take-proposal]').tap()
   await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
-  await expect(proposal).toHaveCount(0)
+  await expect(proposal).toContainText('Nothing has to change')
+  expect(await places()).toEqual(stood)
   await expect(page.locator('[data-knob="v_picture_distance"] [data-trial-yes]')).not.toHaveCount(0)
   await shot(page, 'yes')
 

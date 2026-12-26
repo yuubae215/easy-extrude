@@ -4,7 +4,7 @@ import { VALID_PREDICATE_KINDS } from '../context/ContextDslSchema.js'
 import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy } from './ManyTrialWords.js'
 
 const time = { ref: 'r_t', kpi: { name: 'cycle time', unit: 's' }, criterion: { op: '<=', value: 5 }, constrains: ['v_a', 'v_b'] }
-const bar = (proposal) => ({ proposal, values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time }] })
+const bar = (proposal, more = {}) => ({ proposal, answered: true, checks: [], open: [], values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time, status: 'pass' }], ...more })
 
 test('every kind of check has a short name', () => {
   for (const kind of VALID_PREDICATE_KINDS) assert.ok(checkShort({ kind }))
@@ -19,10 +19,10 @@ test('how many say yes never calls it all while something cannot be told', () =>
 })
 
 test('a requirement by its number, or by the range somebody stated', () => {
-  assert.equal(requirementShort({ requirement: time, kpi: 5.79824 }), 'cycle time 5.798 s')
+  assert.deepEqual(requirementShort({ requirement: time, kpi: 5.79824 }), { name: 'cycle time', number: '5.798', unit: 's' })
   assert.match(requirementWhy({ requirement: time, kpi: 5.79824, status: 'fail' }), /5\.798 s — needs at most 5/)
   const stated = { ref: 'r', constrains: ['v_a'], admissible: { interval: [1, 2] } }
-  assert.equal(requirementShort({ requirement: stated, kpi: null }), 'v_a')
+  assert.equal(requirementShort({ requirement: stated, kpi: null }).name, 'v_a')
   assert.match(requirementWhy({ requirement: stated, kpi: null, status: 'fail' }), /v_a at 1–2/)
 })
 
@@ -33,7 +33,12 @@ test('where a value works, that it does not alone, and that it is still being as
 })
 
 test('the proposal: searching is not none, and none says what would have to give', () => {
-  assert.equal(proposalWords(bar({ kind: 'not_asked' })), null)
+  const said = (status, more) => proposalWords(bar({ kind: 'not_asked' }, { checks: [{ ref: 'c', status }], ...more })).says
+  assert.match(said('pass'), /Nothing has to change/)
+  assert.match(said('blocked', { open: ['c'] }), /Nothing has to change/)
+  // Between a moved value and its answers the words are the ones of the search, not a third thing.
+  assert.equal(said('fail'), proposalWords(bar({ kind: 'searching' })).says)
+  assert.equal(said('fail', { answered: false }), 'Asking…')
   assert.match(proposalWords(bar({ kind: 'searching' })).says, /Looking/)
   const found = proposalWords(bar({ kind: 'found', values: { v_a: 15, v_b: 20 }, changed: ['v_a'] }))
   assert.deepEqual([found.says, found.changes], ['Change one value and every answer is yes:', ['v_a 10 → 15 mm']])
