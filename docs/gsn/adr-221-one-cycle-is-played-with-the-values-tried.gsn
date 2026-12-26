@@ -1,0 +1,208 @@
+GOALS adr221_one_cycle_is_played_with_the_values_tried
+
+goal TheValuesTriedAreSeenAsOneCycle
+uuid 55801ae0-9529-44b0-8965-588c8236743b
+summary "ADR-221 は p_operate を上げる: 試している値がどういう動きになるかを、その場の 3D で、好きな向きから見られる"
+state ToBeDeveloped
+labels schema-adr, adr-221, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-221-one-cycle-is-played-with-the-values-tried.md"
+
+    context ThePosesWereSeenOneByOne
+    uuid e2c44fdb-3704-4352-a91c-c49552e7e16f
+    summary "現状: 検査は姿勢を 1 つずつ答え、つながった動きを見る所が無い。間の移動はどの検査も見ていない (2026-12-26、PR #582 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 40284c54-6e84-408c-a59a-98d737502a83
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid e344e098-2836-4901-a6fb-c7d9abb5265b
+        summary "結論まで安く速く着く: 使い捨ての試算で、当たらない動きが在ることを先に確かめ、設計案を見せて選んでもらう"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid e24a581b-1e2d-4524-8a45-f4d686f7d320
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid ce5138bc-3f53-4521-9b28-a19decb54ce2
+                summary "1 段で、見本の値から当たらない 1 サイクルが作れ、部品が取る所と置く所に在ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 9346f070-a2ee-465f-9e23-5eea00c7d4b6
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 52829f11-d84c-4d2b-b623-cc47658649ca
+                    summary "関節角を順運動学に戻して、部品の在る所を問う"
+                    artifacts
+                    - "src/context/CycleTrial.test.js"
+
+                goal StageTrial
+                uuid caf7c530-9dae-4350-b8d1-6198e3fdaae6
+                summary "当事者が自分のスマホで、決めた値の動きを見て、画作りに使える動きかを言えると分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid b61ffd45-7e85-47bf-b623-acf006e30a6e
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption WatchItOnThePhone
+                    uuid d8ca5bf0-2c6d-4a94-915c-cb188b93758f
+                    summary "ひな形で案を取り、再生し、視点を回し、止めて一場面を見る。動きは自然か、文は邪魔でないか、迷った箇所を聞く 満期=DATE:2027-01-31"
+
+                    solution TheTrialIsStillOwed
+                    uuid e569f003-8b6e-469f-afea-e25395f01312
+                    summary "ADR-221 の「検証」が、まだ試していないと書く"
+                    artifacts
+                    - "docs/adr/ADR-221-one-cycle-is-played-with-the-values-tried.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 37447004-e9ee-4eff-91d2-2a68ef1fafef
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid aed2ab13-21b7-40da-852a-f1c981480ae7
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 3d770e5a-e9f9-4210-91d1-0fb48fc056f5
+                summary "つなぐのは、検査が yes と答えた姿勢だけ"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 5bbca564-b0c1-4a56-aa2b-109c1de906cd
+                    summary "一般形: 検証済みの点を、決まった 2 種の動き (MOVL / MOVJ) でつなぐ"
+
+                    justification D1Rejected
+                    uuid 655dd336-5601-45df-b18a-4aae18361f5c
+                    summary "却下: 当たりを見ずに最初の答えどうしをつなぐ — 壁を突き抜ける絵になる"
+
+                    solution D1Evidence
+                    uuid e2af9e36-4327-4277-9d09-520694115154
+                    summary "姿勢の一致、段のつながり、no のときに動かさないことを問う"
+                    artifacts
+                    - "src/context/CycleTrial.test.js"
+
+                goal D2Decision
+                uuid dfb17fdd-17ca-40f7-af2c-ddfa982f4c8e
+                summary "動きの小さい順に、当たらないものを選び、無ければ当たる所で止まる"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid a407c454-7c9f-43b2-8f51-668918421bd8
+                    summary "一般形: 費用の小さい順の探索と、いちばん先まで進んだ失敗の報告。崩れ: 道の計画はしないので、よけられる道を見落とす"
+
+                    justification D2Rejected
+                    uuid 88c8388c-2599-4704-8bbb-e37f254e299b
+                    summary "却下: 障害物をよける経路を計画する — 実機の計画器と違う道を本物のように見せる"
+
+                    solution D2Evidence
+                    uuid 0872382e-9a6d-45ed-a5c5-04748211d733
+                    summary "別の回り方を選ぶこと、塞ぐと当たる所で止まることを問う"
+                    artifacts
+                    - "src/context/CycleTrial.test.js"
+                    - "src/controller/CyclePlayer.test.js"
+
+                goal D3Decision
+                uuid de53440a-1fbd-4dae-94e0-42f781a85b15
+                summary "再生はバーの上の 1 つのボタンで、視点は見る人のもの"
+                labels decision-D3
+
+                    context D3Form
+                    uuid fceb4887-28e7-43d4-a026-dc8e2cff41f4
+                    summary "一般形: 再生・停止・つまみを持つ再生機"
+
+                    justification D3Rejected
+                    uuid 47dad53b-41b3-45a4-b464-d5700aaab03a
+                    summary "却下: 動画に書き出す — 編集と画角の調整まで要る"
+
+                    solution D3Evidence
+                    uuid d392166f-40e0-4090-9f82-1038c352aef5
+                    summary "再生中に視点が回り、バーの部品が動かず、答えを押すとアームが戻ることを問う"
+                    artifacts
+                    - "src/controller/CyclePlayer.test.js"
+                    - "e2e/cycle-phone.spec.js"
+
+                goal D4Decision
+                uuid 86c22611-4758-4fac-a991-00e8ad1a5bcc
+                summary "1 周の長さは要求の cycle time に合わせる"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid b30a5493-565d-4eec-89c3-d734608cc078
+                    summary "一般形: 決まった尺に合わせて再生する。崩れ: 段ごとの配分は実機の速さではない"
+
+                    justification D4Rejected
+                    uuid 4dbec600-bf98-46ba-85a8-5e360e165463
+                    summary "却下: 関節の速さの上限から時間を計算する — 文書に無い数を作ることになる"
+
+                    solution D4Evidence
+                    uuid 71f578c8-6f27-4ee4-97dd-d0058d57ec69
+                    summary "尺が要求の値になることと、速さではないと言うことを問う"
+                    artifacts
+                    - "src/context/CycleTrial.test.js"
+                    - "e2e/cycle-phone.spec.js"
+
+                goal D5Decision
+                uuid 17551583-98e1-4191-a5d8-d8bf20ff1936
+                summary "見本の真っすぐ上げる高さを 150 mm にする"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 7ad91b5a-58f7-423a-9730-434229e7b378
+                    summary "一般形: 見本は、いちばん普通の使い方で動く値を持つ"
+
+                    justification D5Rejected
+                    uuid 5de420d1-0e70-461f-a7c2-60021706c627
+                    summary "却下: 100 mm のまま — 当たらない動きが、頭の上を回るものだけになる"
+
+                    solution D5Evidence
+                    uuid b5838409-d7d3-4440-a88b-3eba4f18784b
+                    summary "高く上げると移動が小さくなることと、案が変わらないことを問う"
+                    artifacts
+                    - "src/context/CycleTrial.test.js"
+                    - "src/context/ManyTrial.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 414569f4-ee9c-410d-80e6-cd79de320527
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 7be33aa8-9048-4219-a9aa-7b9727508130
+            summary "残しと崩れごとに論じる"
+
+                goal NoWayRoundIsLookedFor
+                uuid 4595c80d-8ec4-4526-b176-64b4417ba114
+                summary "よけて通る道を探さないことを受け入れ、当たる所をそのまま見せる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenAWayRoundIsNeeded
+                    uuid 6f1be041-2c82-4e03-93f4-1327a1bddac4
+                    summary "崩れを開き直す条件: 上げる高さを変えても当たり、当事者がよけて通る動きを見たいと言う"
+
+                    solution TheMissingWayRoundIsRecorded
+                    uuid 5ba90dfe-a67c-4605-b344-c73eeb71fc16
+                    summary "ADR-221 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-221-one-cycle-is-played-with-the-values-tried.md"
+
+                goal ThePaceIsNotARobots
+                uuid 8886b6ef-7032-4cb5-bcdb-57ee789cd8c1
+                summary "段ごとの速さが実機と違うことを受け入れ、画面でいつもそう言う"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenSpeedsAreKnown
+                    uuid 4762974a-cbeb-4c9d-97ef-4181fff5d8ca
+                    summary "崩れを開き直す条件: 文書がロボットの速さを持つ、または当事者がサイクルの時間を動きから知りたいと言う"
+
+                    solution ThePaceIsSaid
+                    uuid 860fb0cc-2284-49ad-b5cf-082f3f1e7d94
+                    summary "ADR-221 の D4 が書き、再生中の行が言う"
+                    artifacts
+                    - "docs/adr/ADR-221-one-cycle-is-played-with-the-values-tried.md"
+                    - "e2e/cycle-phone.spec.js"

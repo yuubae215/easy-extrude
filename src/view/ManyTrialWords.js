@@ -3,6 +3,7 @@
  */
 import { kpiWords, rangeWords, valueWords } from './RangeWords.js'
 import { panelNumber } from './PanelNumbers.js'
+import { sameValues } from '../context/ValueSets.js'
 
 /** What a check is about, short enough for a button on a phone. Every kind that can be asked here has a row (原則 #31). */
 const CHECK_SHORT = Object.freeze({
@@ -83,7 +84,9 @@ export function proposalWords(bar) {
   switch (p.kind) {
     case 'not_asked':
       if (!bar.answered) return { says: 'Asking…', changes: [], press: null }
-      if (!refused(bar)) return { says: 'Nothing has to change. Move a value to see what it does to the answers.', changes: [], press: null }
+      // What is decided lives in the page until a file is saved: said where the decision was made.
+      if (!refused(bar) && bar.decided && sameValues(bar.values, bar.start)) return { says: 'These values are decided. Closing the page loses what is not saved in a file.', changes: [], press: 'Save file', saves: true }
+      if (!refused(bar)) return { says: 'Nothing has to change. Move a value to see what it does, or press an answer to see why.', changes: [], press: null }
       return SEARCHING
     case 'searching': return SEARCHING
     case 'found': return { says: `Change ${count(p.changed.length)} and every answer is yes:`, changes: changesWords(p, values, knobs), press: 'Try these' }

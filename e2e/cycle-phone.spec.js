@@ -1,0 +1,98 @@
+import { test, expect, devices } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { store } from './uiStore.js'
+
+/** Play one whole cycle with the values in the bar, on a phone (ADR-221). */
+test.use({ ...devices['Pixel 5'] })
+
+const shot = async (page, name) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) }
+const shown = (page) => store(page, 'return s.context.cycle')
+const eye = (page) => page.evaluate(() => { const { x, y, z } = window.__easyExtrude.cameraState().position; return [x, y, z].map(Math.round) })
+const open = async (page) => {
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+}
+const arm = (page) => page.evaluate(() => { const { robots } = window.__easyExtrude.tcpState(); return JSON.stringify(robots[0]) })
+
+test('the cycle plays with the values in the bar, can be held at any moment, and the view turns meanwhile', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await open(page)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+  const count = page.locator('[data-many-count]'), button = page.locator('[data-cycle-press]'), says = page.locator('[data-cycle-says]')
+  await expect(count).toHaveText('5 of 8 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-take-proposal]')).toBeVisible({ timeout: 30_000 })
+  await shot(page, 'before')
+
+  // Values whose poses say no have no cycle, and it is said which answer stands in the way.
+  await button.tap()
+  await expect(says).toContainText('“can put down” has to say yes first')
+  await shot(page, 'none')
+  await page.locator('[data-cycle-stop]').tap()
+
+  await page.locator('[data-take-proposal]').tap()
+  await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
+  const rested = await arm(page), top = () => page.evaluate(() => document.querySelector('[data-many-words]').getBoundingClientRect().top)
+  const stood = await top()
+  await button.tap()
+  await expect(page.locator('[data-cycle="playing"]')).toBeVisible({ timeout: 15_000 })
+  await expect(says).toHaveText('Carrying the part', { timeout: 15_000 })
+  await shot(page, 'carry')
+  expect(await arm(page)).not.toBe(rested)
+  await expect(page.locator('[data-cycle-pace]')).toContainText('cycle time, not robot speed')
+  expect(await top()).toBe(stood)
+
+  // The view is the person's while it plays.
+  const before = await eye(page)
+const cdp = await page.context().newCDPSession(page)
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) })
+  await touch('touchStart', [30, 110])
+  for (const x of [50, 80, 110]) await touch('touchMove', [x, 120])
+  await touch('touchEnd')
+  await expect.poll(() => eye(page)).not.toEqual(before)
+  expect((await shown(page)).kind).toBe('playing')
+
+  // Held: it stands still, and a finger on the line takes it to another moment.
+  await button.tap()
+  await expect(page.locator('[data-cycle="held"]')).toBeVisible()
+  const held = await shown(page)
+  await page.waitForTimeout(300)
+  expect(await shown(page)).toEqual(held)
+  for (const at of [0, 0.15, 0.3, 0.5, 0.75, 0.9]) {
+    await page.getByLabel('The moment of the cycle').fill(String(Number((held.end * at).toFixed(2))))
+    await page.waitForTimeout(150)
+    await shot(page, `at-${at}`)
+  }
+
+  // A value moved while it plays: the way is worked out anew and it goes on.
+  await button.tap()
+  await page.getByLabel('The v_robot_distance to try').fill('640')
+  await expect(page.locator('[data-cycle="playing"]')).toBeVisible({ timeout: 15_000 })
+
+  // An answer pressed has the arm back.
+  await page.locator('[data-many-answer="a_camera_sees"]').tap()
+  await expect(page.locator('[data-arm-shows="a_camera_sees"]')).toBeVisible()
+  expect(await shown(page)).toBeNull()
+  expect(errors).toEqual([])
+})
+
+test('where the way is shut the cycle stops at what it touches and names it', async ({ page }) => {
+  await open(page)
+  const doc = JSON.parse(readFileSync(new URL('../examples/cell_together_context.json', import.meta.url), 'utf8'))
+  Object.assign(doc.decisions[0].nominals, { v_hand_length: 195, v_opening: 128 })
+  const box = (ref, position, dimensions) => ({ ref, type: 'Solid', name: ref, position, dimensions })
+  doc.specification.layout.entities.push(box('Fence', { x: 900, y: 330, z: 900 }, { x: 700, y: 20, z: 1800 }), box('Back wall', { x: -210, y: 0, z: 1000 }, { x: 100, y: 1600, z: 2000 }))
+  const { trace } = doc.specification
+  if (trace) trace.push(...['Fence', 'Back wall'].map(to => ({ ...trace.find(t => t.to === 'bench'), to })))
+  const chooser = page.waitForEvent('filechooser')
+  await store(page, 's.callbacks.onImportCtxJson()')
+  await (await chooser).setFiles({ name: 'shut.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  await expect.poll(() => store(page, 'return s.context.canTryTogether'), { timeout: 15_000 }).toBe(true)
+  await store(page, 's.callbacks.onTryTogether()')
+  await expect(page.locator('[data-many-count]')).toHaveText('All 8 say yes', { timeout: 30_000 })
+  await page.locator('[data-cycle-press]').tap()
+  await expect(page.locator('[data-cycle-says]')).toContainText('Carrying the part is not clear', { timeout: 20_000 })
+  await expect(page.locator('[data-cycle="held"]')).toBeVisible()
+  await shot(page, 'touch')
+})

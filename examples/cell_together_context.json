@@ -510,7 +510,7 @@
         "robot": "robot_base",
         "target": "part",
         "gripDepth": 30,
-        "preGraspDistance": 100,
+        "preGraspDistance": 150,
         "clearance": 5
       },
       "requires": []
@@ -524,7 +524,7 @@
         "robot": "robot_base",
         "target": "part",
         "gripDepth": 30,
-        "preGraspDistance": 100,
+        "preGraspDistance": 150,
         "clearance": 5
       },
       "requires": []

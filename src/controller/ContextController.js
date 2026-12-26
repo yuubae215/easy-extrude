@@ -123,6 +123,7 @@ import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { TrialView } from '../view/TrialView.js'
+import { CyclePartView } from '../view/CyclePartView.js'
 import { keepValues, noteValueSet, removeValueSet, sameValues } from '../context/ValueSets.js'
 import { ManyTrialController } from './ManyTrialController.js'
 import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
@@ -221,6 +222,9 @@ export class ContextController {
     this._many = new ManyTrialController({
       ctxService: this._ctxService,
       setBar: bar => this._setValueBar(bar),
+      setCycle: shown => useUIStore.getState().actions.contextSetCycle(shown),
+      handOf: tcpId => this._handShownAt(tcpId),
+      createPart: (ref, size) => new CyclePartView(this._ctrl._sceneView.scene, this._drawnBodyOf(ref) ?? { size }),
       poseChanged: () => this._ctrl._graspCtrl?.syncTriedPose?.(),
       failed: message => {
         this._ctrl._uiView.showToast(`Could not work out the answers: ${message}`, { type: 'error' })
@@ -352,6 +356,9 @@ export class ContextController {
     registerCallback('onTryVariable',            (variable)   => this.openTrialBar(variable))
     registerCallback('onTryTogether',            ()           => this.openManyBar())
     registerCallback('onMoveTried',              (ref, value) => this._many.setValue(ref, value))
+    registerCallback('onCyclePress',             ()           => this._many.pressCycle())
+    registerCallback('onCycleScrub',             (at)         => this._many.scrubCycle(at))
+    registerCallback('onCycleStop',              ()           => this._many.stopCycle())
     registerCallback('onTakeProposal',           ()           => this._many.takeProposal())
     registerCallback('onTakeSet',                (ref)        => this._many.takeSet(ref))
     registerCallback('onKeepValues',             (by)         => this.keepTriedValues(by))
@@ -1015,6 +1022,25 @@ export class ContextController {
 
   /** The tool a robot is drawn with while values are tried together; null = its own. @param {string|null|undefined} tcpId */
   triedToolOf(tcpId) { return this._many.triedToolOf(tcpId) }
+
+  /** The pose a cycle being played has the arm in (ADR-221), or null. */
+  cyclePose() { return this._many.cyclePose() }
+
+  /** Where the arm shows the hand this tcp stands for, or null while no arm is drawn. */
+  _handShownAt(tcpId) {
+    const robot = this._ctrl._robots().find(r => r.tcpFrame?.id === tcpId)
+    const hand = robot ? this._ctrl._sceneView.robotStages?.tcpMarkerWorldPose(robot.id) : null
+    return hand && { position: hand.position, rotation: hand.quaternion }
+  }
+
+  /** How the scene draws a thing and where it stands; null where it is not drawn, or its size is only tried. */
+  _drawnBodyOf(ref) {
+    const size = this._ctxService.getDoc().specification.layout.entities.find(e => e.ref === ref)?.dimensions
+    const id = this._ctxService.sceneIdForRef(ref), mesh = this._ctrl._scene.objects.get(id)?.meshView?.cuboid
+    const pose = mesh && this._ctrl._service.worldPoseOf(id)
+    if (!pose || ![size?.x, size?.y, size?.z].every(Number.isFinite)) return null
+    return { mesh, pose: { position: pose.position, rotation: pose.quaternion } }
+  }
 
   _sayChecksGone(count, what = null) {
     const checks = count === 0 ? null : count === 1 ? 'the check about it' : `the ${count} checks about it`
@@ -2948,7 +2974,7 @@ export class ContextController {
     const beforeDoc = this._ctxService.getDoc()
     const afterDoc = this._ctxService.decidedWith(values, { rationale, by, keyring: this._keyring })
     return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, afterDoc, 'Decide on the values together', this._viewContext()), 'Could not decide')
-      .then(ok => { if (ok) this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together`, { type: 'info' }) })
+      .then(ok => { if (ok) this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together. Save the file to keep them.`, { type: 'info' }) })
   }
 
   /** The one writer of `valueSets[]`: one undo each, and nothing is drawn anew, for no geometry reads them. */
@@ -3500,7 +3526,7 @@ export class ContextController {
       this._intakeGhost.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     }
     this._trial?.view.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, useUIStore.getState().context.lookDrawing)
-    this._many.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
+    this._many.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     // Parametric asset ghost pulse (ADR-063 Phase 4) — live, uncommitted preview.
     this._assetPreview?.tick(t)
     if (this._mode === 'author') {

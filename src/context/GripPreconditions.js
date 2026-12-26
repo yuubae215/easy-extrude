@@ -38,15 +38,15 @@ import { surveyGrips, waysToHold, standsInTheWay } from '../robotics/gripSurvey.
 export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place'])
 
 /**
- * @param {object} p  a predicate of `GRIP_PREDICATE_KINDS`:
- *   `{kind, robot, target, gripDepth, preGraspDistance?, clearance?, peopleClearance?}`, and `place` for `can_place`
+ * What a check on holding asks about, read out of the layout, or what the layout does not say yet.
+ * @param {object} p  a predicate of `GRIP_PREDICATE_KINDS`
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
- * @param {{enclosed: Array<{name: string, corners: object[]}>}} [more]  as in `judgeArmPredicate`
- * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
+ * @param {{enclosed: Array<{name: string, corners: object[]}>}} more  as in `judgeArmPredicate`
+ * @returns {{blockedBy: string[]}|{target: object, r: object, arm: import('./ArmPreconditions.js').Arm, put: {pose: object, turns: number[], said: boolean}|null, obstacles: object[], said: object, isCup: boolean}}
  * @throws {MalformedSensingPredicate}
  */
-export function judgeGripPredicate(p, layout, armOf, { enclosed } = { enclosed: [] }) {
+export function readHold(p, layout, armOf, { enclosed }) {
   const { kind } = p
   assertArmFields(p)
   if (p.gripDepth != null && !(Number.isFinite(p.gripDepth) && p.gripDepth > 0)) throw new MalformedSensingPredicate(`${kind}: gripDepth must be a number > 0 (mm) — got ${JSON.stringify(p.gripDepth)}`)
@@ -69,7 +69,23 @@ export function judgeGripPredicate(p, layout, armOf, { enclosed } = { enclosed: 
   const arm = armOf(r.modelId)
   const { target } = t
   const { obstacles, said } = around.of(p, r, arm, enclosed, Math.hypot(target.size.x, target.size.y, target.size.z))
-  const isCup = r.hand.kind === GRIPPER_KIND.SUCTION
+  return { target, r, arm, put, obstacles, said, isCup: r.hand.kind === GRIPPER_KIND.SUCTION }
+}
+
+/**
+ * @param {object} p  a predicate of `GRIP_PREDICATE_KINDS`:
+ *   `{kind, robot, target, gripDepth, preGraspDistance?, clearance?, peopleClearance?}`, and `place` for `can_place`
+ * @param {object|null|undefined} layout
+ * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
+ * @param {{enclosed: Array<{name: string, corners: object[]}>}} [more]  as in `judgeArmPredicate`
+ * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
+ * @throws {MalformedSensingPredicate}
+ */
+export function judgeGripPredicate(p, layout, armOf, { enclosed } = { enclosed: [] }) {
+  const read = readHold(p, layout, armOf, { enclosed })
+  if (read.blockedBy) return read
+  const { kind } = p
+  const { target, r, arm, put, obstacles, said, isCup } = read
   const grips = waysToHold(r.hand, target.size, p.gripDepth ?? 0)
   const ask = (/** @type {object[]} */ ways, /** @type {{center: object, rotation: object}} */ at) => surveyGrips({
     arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), grips: ways, part: { ref: p.target, size: target.size, ...at },
