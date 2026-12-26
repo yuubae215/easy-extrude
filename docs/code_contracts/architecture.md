@@ -71,7 +71,7 @@ if (!obj.meshView.cuboid.visible) continue
 ## One Answer for What a Measurement Takes
 
 - **Principle**: What lights up under the pointer must be what gets measured. Two functions that both answer "what is here" part sooner or later.
-- **Concrete Rule**: `pickForMeasure()` (`src/controller/snap/MeasurePicking.js`) is the only place that answers it; `MeasurePlacementHandler.pick()` is its only caller, and both the highlight and the confirm go through it. The marks belong to `MeasurePickView`, made when the measurement starts and disposed when it ends. They were once borrowed from the active object's view, and a `MeasureLineView` drew none, so the second measurement had no feedback.
+- **Concrete Rule**: `pickForMeasure()` (`src/controller/snap/MeasurePicking.js`) is the only place that answers it; `MeasurePlacementHandler._pickAt()` is its only caller, and the highlight, the magnifier, a dragged end and the pick all go through it. The marks belong to `MeasurePickView`, made when the measurement starts and disposed when it ends. They were once borrowed from the active object's view, and a `MeasureLineView` drew none, so the second measurement had no feedback.
 
 ## MeasureLineView Label Lifecycle
 

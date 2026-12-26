@@ -244,7 +244,7 @@ Detail: `docs/code_contracts/ui_layout.md`
 | Long-Press Context Menu | One list for the 3D view and the left panel's rows, `ContextMenuHandler._itemsFor`; only what works on the entity, with a note for what is missing. Who may change parent: `reparentBlockedReason`, one place for drag / dropdown / menu. Asked by `e2e/outliner-rows.spec.js` |
 | Long-Press for Non-Draggable Entities | CF/MeasureLine/Annotated* early-return must set long-press timer for touch BEFORE returning; without this CF "Link to..." is unreachable on mobile |
 | _confirmFastenFrame Type Guard | Check `instanceof CoordinateFrame` for both IDs and call `_service._updateWorldPoses()` before `fastenFrame()`; type mismatch must show "Select a coordinate frame as source and target" not "frame pose unknown" |
-| Measure Point Placement | Confirm in `_onPointerUp`; hold shows live snap feedback before release |
+| Measuring by Finger (ADR-216) | Drag turns the view, tap picks, hold opens the magnifier and picks on lifting. While a press looks or holds an end the camera stays off until that finger lifts |
 | Stack Mode | Ray origin must be Z=10000; runs in both `_grab.active` and `_objDragging` paths |
 | Viewport-Aware Z-Index | Toast `bottom: 96px` on mobile (above 86px toolbar); status in `_infoEl` on mobile |
 | A Reason Wraps Inside the Viewport (ADR-157 D8) | Text of unbounded length (gate reasons, errors, toasts) never gets `nowrap`: fixed text surfaces span the viewport minus a 16px gutter and wrap with `overflow-wrap:anywhere`; panels set it once at the root. Asked by `e2e/mobile-reach.spec.js` (`reasons fit on a phone`) |

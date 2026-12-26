@@ -62,3 +62,7 @@ export async function withStep(page) {
   for (const v of step.vertices) { v.y += 150; v.z += 35 }
   return { ...scene, objects: [cubeDto, step] }
 }
+
+/** The numbers written on the legs of the way along the axes, for example `{ x: 'X 100', y: 'Y 100' }`. */
+export const legNumbers = (page) => page.evaluate(() => Object.fromEntries(
+  [...document.querySelectorAll('[data-testid^="measure-leg-"]')].filter(el => el.style.display !== 'none').map(el => [el.dataset.testid.at(-1), el.textContent])))

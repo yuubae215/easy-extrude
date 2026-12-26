@@ -8,13 +8,27 @@ import { READING } from '../domain/measurement.js'
 import { PICK_MISS } from '../domain/measurePick.js'
 import { ANGLE_UNIT, lengthText, panelNumber } from './PanelNumbers.js'
 
+/** The same, axis by axis: each is written on its leg. `differs`: its number is not 0. */
+export const axisDifferences = (p1, p2) => ['x', 'y', 'z'].map((axis) => {
+  const number = panelNumber(Math.abs(p2[axis] - p1[axis]))
+  return { axis, text: `${axis.toUpperCase()} ${number}`, differs: number !== panelNumber(0) }
+})
+
 /**
  * How far apart two points are along each world axis.
  * @param {{x:number,y:number,z:number}} p1
  * @param {{x:number,y:number,z:number}} p2
  */
-export const axisDifferenceText = (p1, p2) =>
-  ['x', 'y', 'z'].map(a => `${a.toUpperCase()} ${panelNumber(Math.abs(p2[a] - p1[a]))}`).join(' · ')
+export const axisDifferenceText = (p1, p2) => axisDifferences(p1, p2).map(d => d.text).join(' · ')
+
+/**
+ * How far it is from one point to the other going along the axes only: the sum
+ * of the three differences.
+ * @param {{x:number,y:number,z:number}} p1
+ * @param {{x:number,y:number,z:number}} p2
+ */
+export const manhattanText = (p1, p2) =>
+  `Manhattan ${lengthText(Math.abs(p2.x - p1.x) + Math.abs(p2.y - p1.y) + Math.abs(p2.z - p1.z))}`
 
 /**
  * The answer of a measurement: the length, or why there is none. An answer

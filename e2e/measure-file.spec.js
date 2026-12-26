@@ -14,8 +14,11 @@ test('a corner that was measured is still followed after the file is opened agai
   await page.mouse.click(from.x, from.y)
   await page.mouse.move(to.x + 1, to.y)
   await page.mouse.click(to.x, to.y)
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  await page.locator('[data-row-name]').filter({ hasText: /^Measure\./ }).click()
   // √(200² + 100²), and, while the line is selected, how far along each axis.
-  await expect(label(page, /^223\.\d+ mm\s*X 0(\.\d+)? · Y (200|199\.\d+|200\.\d+) · Z 100$/)).toBeVisible()
+  await expect(label(page, /^223\.\d+ mm\s*(.*\s)?Manhattan (300|299\.\d+|300\.\d+) mm$/)).toBeVisible()
 
   const scene = await exported(page)
   const line = scene.objects.find(o => o.type === 'MeasureLine')

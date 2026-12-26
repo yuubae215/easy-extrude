@@ -490,6 +490,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-213-a-measurement-says-what-it-measures.gsn"
 
+                                    solution Adr216Tree
+                                    uuid 03890c9e-76d6-417a-8f0b-1441840a4288
+                                    summary "ADR-216 の論証木 (top goal MeasuringGoesOnUntilYouStop) を吊る。長さを知りたい人が、部品を次々にタップするだけで測れ、指に隠れた所も狙ったとおりに選べる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-216-measuring-goes-on-until-you-stop.gsn"
+
                                     solution Adr210Tree
                                     uuid 681f4284-99b8-4e9e-9f69-3c262241ecdc
                                     summary "ADR-210 の論証木 (top goal OnePlaceIsShownInOneStroke) を吊る。写ればよい所を 3D でなぞるだけで、答えがその場所についての答えに替わる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

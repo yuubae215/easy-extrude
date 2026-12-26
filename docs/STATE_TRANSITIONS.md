@@ -2004,23 +2004,42 @@ To add a new operation state:
       "guard": [["selectionMode === 'object'"]],
       "actions": {
         "measure.active": "true",
-        "measure.first": "null",
+        "measure.picks": "[]",
         "measure.filter": "null"
       }
     },
     {
       "from": "S_MEASURE_PLACING",
-      "to": "S_OBJECT_IDLE",
+      "to": "S_MEASURE_PLACING",
       "event": "pointerUp_picked",
-      "guard": [["picked an edge"], ["measure.first !== null", "picked the same kind"]],
+      "guard": [["picked an edge"], ["measure.first === null"], ["measure.first !== null", "picked the same kind"]],
       "actions": {
-        "commandStack.push": "createMeasureLineCommand(p1, p2, measures)"
+        "measure.picks": "[picked] | [first, picked]"
+      }
+    },
+    {
+      "from": "S_MEASURE_PLACING",
+      "to": "S_MEASURE_PLACING",
+      "event": "pointerUp_nothingThere",
+      "guard": [["measure.picks.length > 0"]],
+      "actions": {
+        "measure.picks": "[]"
+      }
+    },
+    {
+      "from": "S_MEASURE_PLACING",
+      "to": "S_MEASURE_PLACING",
+      "event": "keyEnter_or_Keep",
+      "guard": [["measure.measured !== null"]],
+      "actions": {
+        "sceneModel.add": "createMeasureLine(p1, p2, measures)",
+        "measure.picks": "[]"
       }
     },
     {
       "from": "S_MEASURE_PLACING",
       "to": "S_OBJECT_IDLE",
-      "event": "keyEscape",
+      "event": "keyEscape_or_rightClick_or_Done",
       "guard": [],
       "actions": {
         "measure.active": "false"

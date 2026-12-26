@@ -60,7 +60,9 @@ export class SceneView {
     this._pictureWatch = new PictureWatch()
     this._lastDrawnAt = -Infinity
     this._framesDrawn = 0     // read-only count for e2e (a still cell draws ~2/s, not 60)
-    this._frameInputs = [0, 0, 0]
+    this._frameInputs = [0, 0, 0, 0, 0]
+    /** Copies a part of each drawn picture while it is open (ADR-216). @type {import('./Magnifier.js').Magnifier|null} */
+    this.magnifier = null
     // Mount inside #canvas-container so the stacking order is explicit:
     // canvas (z-index:0) → gizmo (z-index:10) → React UI (z-index:100).
     const canvasContainer = document.getElementById('canvas-container') ?? document.body
@@ -385,6 +387,9 @@ export class SceneView {
     const now = performance.now()
     const size = this.renderer.domElement, inputs = this._frameInputs
     inputs[0] = size.width; inputs[1] = size.height; inputs[2] = this.activeCamera === this.camera ? 0 : 1
+    // -1 = no glass. Moving it needs a fresh picture to copy from.
+    const spot = this.magnifier?.spot
+    inputs[3] = spot ? spot.x : -1; inputs[4] = spot ? spot.y : -1
     const changed = this._pictureWatch.changed(this.activeCamera, drawn, inputs)
     if (!changed && now - this._lastDrawnAt < DURATION.staleCap) return
     this._lastDrawnAt = now
@@ -395,5 +400,6 @@ export class SceneView {
       this._shadowRedraws++
     }
     this.renderer.render(this.scene, this.activeCamera)
+    this.magnifier?.copy(this.renderer.domElement)
   }
 }

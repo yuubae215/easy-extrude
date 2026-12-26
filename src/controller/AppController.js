@@ -496,8 +496,7 @@ export class AppController {
       { from: S_FACE_EXTRUDE,   on: 'CANCEL',               to: S_OBJECT_IDLE },
       // Measure placement
       { from: S_OBJECT_IDLE,    on: 'BEGIN_MEASURE',        to: S_MEASURE_PLACING },
-      { from: S_MEASURE_PLACING, on: 'CONFIRM',             to: S_OBJECT_IDLE },
-      { from: S_MEASURE_PLACING, on: 'CANCEL',              to: S_OBJECT_IDLE },
+      { from: S_MEASURE_PLACING, on: 'CLOSE',               to: S_OBJECT_IDLE },
       // Spatial Link creation
       { from: S_OBJECT_IDLE,    on: 'BEGIN_LINK',              to: S_LINK_MODE },
       { from: S_LINK_MODE,      on: 'CONFIRM',                 to: S_OBJECT_IDLE },
@@ -2803,6 +2802,7 @@ export class AppController {
       pointermove: e => this._onPointerMove(e),
       pointerdown: e => this._onPointerDown(e),
       pointerup:   e => this._onPointerUp(e),
+      pointercancel: e => { if (this._opState.is(S_MEASURE_PLACING)) this._measureHandler.onPointerCancel(e) },
       keydown:     e => this._onKeyDown(e),
       keyup:       e => this._onKeyUp(e),
       // A key released while the window is away (Alt+Tab) never sends keyup —
@@ -2831,6 +2831,7 @@ export class AppController {
     window.addEventListener('pointermove', this._handlers.pointermove)
     window.addEventListener('pointerdown', this._handlers.pointerdown)
     window.addEventListener('pointerup',   this._handlers.pointerup)
+    window.addEventListener('pointercancel', this._handlers.pointercancel)
     window.addEventListener('keydown',     this._handlers.keydown)
     window.addEventListener('keyup',       this._handlers.keyup)
     window.addEventListener('blur',        this._handlers.blur)
@@ -2927,6 +2928,7 @@ export class AppController {
     window.removeEventListener('pointermove', this._handlers.pointermove)
     window.removeEventListener('pointerdown', this._handlers.pointerdown)
     window.removeEventListener('pointerup',   this._handlers.pointerup)
+    window.removeEventListener('pointercancel', this._handlers.pointercancel)
     window.removeEventListener('keydown',     this._handlers.keydown)
     window.removeEventListener('keyup',       this._handlers.keyup)
     window.removeEventListener('blur',        this._handlers.blur)
@@ -3347,7 +3349,7 @@ export class AppController {
     if (this._opState.is(S_FACE_EXTRUDE))     this._faceExtrudeHandler.cancel()
     if (this._opState.is(S_FRAME_PLACEMENT))  this._framePlacementHandler.cancel()
     if (this._opState.is(S_LOOK_AREA_DRAW))   this._lookAreaDrawHandler.cancel()
-    if (this._opState.is(S_MEASURE_PLACING))  this._measureHandler.cancel()
+    if (this._opState.is(S_MEASURE_PLACING))  this._measureHandler.close()
     if (this._opState.is(S_MOUNT_PICKING))    this._cancelMountPicking()
     if (this._opState.is(S_QUICK_DRAG)) {
       this._quickDragHandler.cancel(this._quickDragCtx)
@@ -5350,6 +5352,7 @@ export class AppController {
       // Face-extrude growth-front glow decay (ADR-080 Phase 2, Tier A —
       // the rim's lifetime is owned by the handler, not the governor).
       this._faceExtrudeHandler.tick(t)
+      this._measureHandler.tick()
     }
     loop()
 
