@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { boot, exported, opened } from './measuring.js'
+import { boot, exported, opened, pressRow } from './measuring.js'
 import { bar, expectBox, names, pickStep, stepFile } from './stepImport.js'
 
 /**
@@ -33,6 +33,15 @@ test('a bracket is looked at, turned, taken in, undone, and still there after th
   await button(page, 'Import').click()
   await expect(bar(page)).toHaveCount(0)
   expect(await names(page)).toEqual(['Cube', 'bracket-mm'])
+
+  // Selected, it is lit like a box; the light goes with the selection.
+  const lit = name => page.evaluate(n => window.__easyExtrude.placementState().find(o => o.name === n).lit, name)
+  await expect.poll(() => lit('bracket-mm')).toBe(true)
+  await pressRow(page, 'Cube')
+  await page.mouse.move(700, 100)
+  await expect.poll(() => lit('bracket-mm')).toBe(false)
+  await expect.poll(() => lit('Cube')).toBe(true)
+  await pressRow(page, 'bracket-mm')
 
   // The file's Y is the scene's up, and its Z comes towards the viewer: turned, not mirrored.
   const scene = await exported(page)
