@@ -18,7 +18,8 @@ Detail file for `docs/CODE_CONTRACTS.md` Section 3.
 | Edit 1D | Back | — | — | — | — | — |
 | Edit 2D sketch | Back | — | — | — | — | Extrude |
 | Edit 2D extrude | Cancel | — | — | — | — | Confirm |
-| Placing a measure / frame, picking a link or mount target | Cancel | — | — | — | — | — |
+| Measuring | Cancel | Vertex | Edge | Face | — | — |
+| Placing a frame, picking a link or mount target | Cancel | — | — | — | — | — |
 | Place tool armed | — | — | — | — | — | Done |
 
 - **What a kind of thing cannot do is locked in place, with its reason** (`disabled` + `reason` from one `ChromeGates` call); it is never left out and never swapped for another button. The gates answer for every kind, so `UIStateManager` has one Object row and no per-kind branch.
@@ -64,7 +65,7 @@ if (e.pointerType === 'touch') {
 ## Measure Point Placement (Mobile: Hold-to-Snap, Release-to-Confirm)
 
 - **Principle**: On touch devices, placement of a single point requires the user to see snap feedback before committing. A tap-and-release offers no time to adjust; hold-and-release does.
-- **Concrete Rule**: Measure point confirmation happens in `_onPointerUp`, not `_onPointerDown`. On `pointerdown`, set `_measure.pressing = true` and `_activeDragPointerId`. On `pointerup`, if `_measure.pressing && _activeDragPointerId === e.pointerId`, call `_confirmMeasurePoint()`. During the hold, `_onPointerMove` continues updating snap candidates so the user sees live snap feedback. `_cancelMeasure()` also resets `pressing = false`.
+- **Concrete Rule**: `MeasurePlacementHandler` owns its pointer handling. A press shows what would be picked, moving updates it, and the release picks it; while touching, nothing is picked on `pointerdown`. A second finger drops the press and turns the view (`SceneView.setFaceDrawActive`), so it never picks. With a mouse the right button turns the view, and cancels only when it did not move.
 
 ## Stack Mode (Grab)
 
