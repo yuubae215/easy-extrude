@@ -40,7 +40,6 @@ Clients must reconnect and send `session.resume` to restore graph state from the
 | `graph.edge.add` | `{ edge }` | Connect two nodes; throws if it would create a cycle |
 | `graph.edge.remove` | `{ edgeId }` | Disconnect two nodes |
 | `graph.node.setParam` | `{ nodeId, param, value }` | Update a node parameter and re-evaluate downstream |
-| `import.step` | `{ jobId, filename, data: base64, scale? }` | Parse a STEP file and add it as a `stepImport` node |
 
 ### Server → Client (`type` field)
 
@@ -54,7 +53,6 @@ Clients must reconnect and send `session.resume` to restore graph state from the
 | `graph.edge.remove` | `{ edgeId }` | Echo after an edge is removed |
 | `graph.node.setParam` | `{ nodeId, param, value }` | Echo after a param is updated |
 | `geometry.update` | `{ objectId, positions, normals, indices }` | Geometry buffers for a node |
-| `import.progress` | `{ jobId, percent, status }` | STEP import progress |
 | `error` | `{ code, message, requestOp }` | Structured error response |
 
 ## Autosave

@@ -5,8 +5,7 @@
  *
  * Responsibilities:
  *   Phase A: JWT authentication, Scene CRUD REST API (/api/scenes)
- *   Phase B: WebSocket session management (/api/ws), Geometry Service (in-process),
- *            STEP file import via REST (/api/import/step)
+ *   Phase B: WebSocket session management (/api/ws), Geometry Service (in-process)
  */
 import http   from 'node:http'
 import express from 'express'
@@ -16,7 +15,6 @@ import swaggerUi from 'swagger-ui-express'
 import { jwtMiddleware }  from './src/middleware/auth.js'
 import { scenesRouter }   from './src/routes/scenes.js'
 import { authRouter }     from './src/routes/auth.js'
-import { importRouter }   from './src/routes/import.js'
 import { layoutRouter }   from './src/routes/layout.js'
 import { graspRouter }    from './src/routes/grasp.js'
 import { criteriaRouter } from './src/routes/criteria.js'
@@ -42,7 +40,6 @@ app.use('/api/auth',   authRouter)
 // ── Protected routes ──────────────────────────────────────────────────────────
 
 app.use('/api/scenes', jwtMiddleware, scenesRouter)
-app.use('/api/import', jwtMiddleware, importRouter)
 app.use('/api/layout', jwtMiddleware, layoutRouter)
 app.use('/api/grasp',  jwtMiddleware, graspRouter)
 app.use('/api/criteria', jwtMiddleware, criteriaRouter)

@@ -4,7 +4,7 @@
 - Date: 2026-12-26
 - Deciders: yuubae215 (#554 の決定 2026-12-25、案の選択), Claude (起票・実装)
 - 状態台帳: `docs/STATE_LEDGER.md` の「STEP の取り込み」 · `docs/STATE_TRANSITIONS.md` §STEP import
-- Retires: GREP:src/controller/AppController.js::_triggerStepImport (本体の無いまま呼ばれていた入口)
+- Retires: GREP:src/controller/AppController.js::_triggerStepImport (本体の無いまま呼ばれていた入口) · GREP:server/index.js::api/import (サーバーで STEP を解析する道)
 - Supersedes / Superseded by: ADR-015 と ADR-017 §5 のうち、STEP をサーバーで解析する部分を替える。ADR-022 §5 の「STEP の取り込みは戻せない」を替える
 
 ## Context — Goal と力学
@@ -40,6 +40,9 @@
   解析器を取りに行けない / ファイルを開けない。
 - **D6 — 解析器のライセンス (LGPL-2.1) は、バーから開ける。** 表示と全文は `public/licenses/step-reader.txt`。解析器は独立したファイルとして配るので、
   差し替えられる。
+- **D7 — サーバーで STEP を解析する道は消す。** REST の `/api/import/step`、WebSocket の `import.step` と `import.progress`、作業グラフの `stepImport` の種類、
+  解析用のワーカー。読む所が 2 つあると、単位と上の軸の扱いが片方だけずれる。保存済みのグラフに `stepImport` が残っていても、形は元から保存されて
+  いなかったので、黙って何も描かない今までと同じ動きになる。
 
 Tier: 取り込む前の形は Fact。視点の移動は既存の `CameraFlight` に従う (原則 #30)。
 

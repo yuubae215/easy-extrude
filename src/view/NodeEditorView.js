@@ -37,7 +37,6 @@ const OP_NODE_COLORS = {
   cuboid:     '#3a7bd5',
   sketch:     '#8e44ad',
   extrude:    '#27ae60',
-  stepImport: '#e67e22',
   transform:  '#7f8c8d',
   default:    '#2c3e50',
 }
@@ -700,9 +699,6 @@ export class NodeEditorView {
       if (ws) {
         ws.on('graph.snapshot', (payload) => { this.setOpGraph(payload) })
         ws.on('geometry.update', ({ objectId }) => { this._flashNode(objectId) })
-        ws.on('import.progress', ({ percent, status }) => {
-          if (this._wsStatus) this._wsStatus.textContent = `● ${status} ${percent}%`
-        })
       }
     })
     this._service.on('wsDisconnected', () => {

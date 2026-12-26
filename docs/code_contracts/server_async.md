@@ -41,7 +41,7 @@ await db.batch(['CREATE TABLE IF NOT EXISTS ...'], 'write')
 ## occt-import-js Geometry Structure
 
 - **Principle**: `mesh.faces` in the occt-import-js result is **face-group metadata** (index ranges + per-face colour), not per-face geometry buffers. Accessing `face.position?.array` on these entries always returns `undefined`, silently producing zero vertices while the mesh count appears non-zero.
-- **Concrete Rule**: Extract geometry at the **mesh level**, not the face level:
+- **Concrete Rule**: Extract geometry at the **mesh level**, not the face level. The one place that does is `mergedMesh` in `src/domain/stepImport.js` (ADR-217); the BFF reads no STEP:
   ```js
   const pos = mesh.attributes?.position?.array ?? []  // Float32Array
   const nrm = mesh.attributes?.normal?.array   ?? []  // Float32Array

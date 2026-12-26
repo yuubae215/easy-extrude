@@ -271,42 +271,6 @@ export class BffClient {
     await this._request('DELETE', `/scenes/${id}`, null, true, true)
   }
 
-  // ── STEP import (Phase B) ───────────────────────────────────────────────────
-
-  /**
-   * Uploads a STEP file for import. Returns the parsed mesh data.
-   * Progress notifications are also streamed via the WebSocket channel.
-   * @param {File} file  browser File object
-   * @returns {Promise<{ jobId: string, filename: string, status: string, mesh: object }>}
-   */
-  async importStep(file, { scale = 1, sessionId = null } = {}) {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('scale', String(scale))
-    if (sessionId) formData.append('sessionId', sessionId)
-
-    const url     = this._base + '/import/step'
-    const headers = {}
-    if (this._token) headers['Authorization'] = `Bearer ${this._token}`
-
-    let res
-    try {
-      res = await this._fetch(url, { method: 'POST', headers, body: formData })
-    } catch (err) {
-      throw new BffUnavailableError(err)
-    }
-
-    if (res.status >= 500) {
-      const text = await res.text().catch(() => '')
-      throw new BffUnavailableError(new Error(`Server error ${res.status}: ${text}`))
-    }
-    if (!res.ok) {
-      const payload = await res.json().catch(() => ({ error: res.statusText }))
-      throw new Error(payload.error ?? `HTTP ${res.status}`)
-    }
-    return res.json()
-  }
-
   // ── Layout DSL → Scene + Grasp search (ADR-054 verification walkthrough) ─────
 
   /**

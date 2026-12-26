@@ -127,6 +127,7 @@ BFF の残り 3 ワイヤに対し二択を確定する:
 - `/api/ws`（geometry セッション）と `/api/import`（STEP）: **暫定対象外を宣言**。
   各ルート冒頭コメントと本 ADR に「dev-phase・Phase C（BFF 再設計）で契約化 or 廃止」
   と期限つきで記す。宣言があることが (b) の要件 — 無言の無契約とは区別される。
+  - **2026-12-26 (ADR-217):** `/api/import` は廃止した (STEP は端末の中で読む)。対象外の宣言は `/api/ws` だけになった。
 - 運用セキュリティ（secret 必須化・CORS・WS auth・ユーザースコープ）は別 ADR へ
   （本 ADR の References に追補予定）。
 

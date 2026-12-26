@@ -442,8 +442,6 @@ export class AppController {
 
     this._service.on('geometryApplied', ({ objectId }) => {
       this._ctxCtrl?.noteSceneBodiesChanged()
-      this._importProgressUnsub?.(); this._importProgressUnsub = null
-      this._uiView.hideImportProgress()
       const obj = this._scene.getObject(objectId)
       const sphere = obj?.meshView?.cuboid?.geometry?.boundingSphere
       if (sphere && sphere.radius > 0) {
@@ -451,8 +449,6 @@ export class AppController {
       }
     })
     this._service.on('geometryError', ({ message }) => {
-      this._importProgressUnsub?.(); this._importProgressUnsub = null
-      this._uiView.hideImportProgress()
       this._uiView.showToast(`Geometry error: ${message}`)
     })
     this._service.on('constraintCycleDetected', () => {
@@ -461,15 +457,6 @@ export class AppController {
     this._service.on('anchorToleranceConflict', ({ cfIds }) => {
       this._uiView.showToast(`Anchor conflict: ${cfIds.size} frame(s) constrained by multiple Anchors with different tolerances`, { type: 'warn' })
     })
-    this._service.on('wsDisconnected', () => {
-      // If an import was in progress when the server dropped, clear it and notify.
-      if (this._importProgressUnsub) {
-        this._importProgressUnsub(); this._importProgressUnsub = null
-        this._uiView.hideImportProgress()
-        this._uiView.showToast('Lost connection to the server. Please retry the import.', { type: 'error', duration: 5000 })
-      }
-    })
-
     // ── Wasm batch geometry rebuild progress (ADR-027 Phase 2) ────────────────
     this._service.on('batchRebuildStart', ({ total }) => {
       this._uiView.showImportProgress(0, `Building geometry… (0 / ${total})`)
@@ -845,10 +832,6 @@ export class AppController {
 
     // ── Blender-style grab state ───────────────────────────────────────────
     this._grabHandler = new GrabOperationHandler(this)
-
-    /** Unsubscribe function for the active import.progress WS listener, or null */
-    this._importProgressUnsub = null
-
 
     // ── Mobile axis guide (replaces TransformControls on touch devices) ──────
     /** THREE.Line for the world-axis guide shown during axis-constrained grab. @type {THREE.Line|null} */

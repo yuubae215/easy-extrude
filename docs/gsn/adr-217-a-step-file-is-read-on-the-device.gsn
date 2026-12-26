@@ -188,6 +188,25 @@ artifacts
                     artifacts
                     - "e2e/step-import.spec.js"
 
+                goal D7Decision
+                uuid a70af3c0-66dc-42f4-a3d1-abd7cf2746f9
+                summary "サーバーで STEP を解析する道は消す"
+                labels decision-D7
+
+                    context D7Form
+                    uuid 3fc74141-c5fe-472d-a98c-cb969b31e5f1
+                    summary "一般形: 真実の源は 1 つ"
+
+                    justification D7Rejected
+                    uuid 1207ba73-c799-4746-97da-0eed4b51d486
+                    summary "却下: 使わないまま残す — 読む所が 2 つになり、単位と上の軸の扱いが片方だけずれる"
+
+                    solution D7Evidence
+                    uuid 1ac80813-40c7-4efd-8499-21ca1633fc75
+                    summary "ADR-217 の Retires が、サーバーに入口が戻っていないことを毎回問う"
+                    artifacts
+                    - "scripts/check-adr-status.mjs"
+
         goal TheTradeoffsAreNamed
         uuid 8b6000f1-7d1d-4ab0-b6b2-2c34c7ced9ac
         summary "折り合いが名指しされている"

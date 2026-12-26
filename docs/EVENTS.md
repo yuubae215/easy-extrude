@@ -138,7 +138,7 @@ emit('wsDisconnected', {})
 | Item | Description |
 |------|-------------|
 | Fired when | `WsChannel` WebSocket `open` / `close` events |
-| Primary receivers | `AppController` — checks import state |
+| Primary receivers | `NodeEditorView` — the connection mark |
 
 ---
 

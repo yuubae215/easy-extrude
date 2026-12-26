@@ -283,7 +283,7 @@ Detail: `docs/code_contracts/server_async.md`
 | All DB calls must be awaited | Every `sceneStore.*()` call must be `await`ed; async wrappers must use try/catch |
 | PRAGMA journal_mode | Run WAL pragma as standalone `db.execute()` before any `db.batch()` |
 | Unguarded JSON.parse | Wrap `JSON.parse(row.data)` in try/catch in sceneStore.js |
-| occt-import-js Geometry Structure | Extract geometry from `mesh.attributes`, not `mesh.faces` |
+| occt-import-js Geometry Structure | Extract geometry from `mesh.attributes`, not `mesh.faces` — in `src/domain/stepImport.js` only; the BFF reads no STEP (ADR-217) |
 | Camera Far Clip for Imports | Call `fitCameraToSphere()` after every `updateGeometryBuffers`; never hard-code `camera.far` |
 | setIndex Requires BufferAttribute | Wrap raw `Uint32Array` (e.g. from `base64ToU32`) in `new THREE.BufferAttribute(arr, 1)` before `setIndex()`; plain JS arrays are handled automatically |
 | Grasp Contract Is Derived, Never Defined | The `packages/grasp-contract` schema (in-repo canonical — ADR-082) is the source of truth; the BFF only derives types/validators and never defines/extends the contract. Editing the schema requires a contractVersion bump in the same PR (CI contract-wall). `POST /api/grasp/search` validates + version-checks both ends (inbound mismatch → 400, upstream drift/non-conformance → 502, unreachable → 503) and delegates solving upstream. `pnpm test:contract` detects drift. |
