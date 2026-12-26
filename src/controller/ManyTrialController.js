@@ -33,6 +33,7 @@ export class ManyTrialController {
    * @param {(bar: ManyBar) => void} deps.setBar
    * @param {() => void} deps.poseChanged  the check whose pose is shown, or its pose, changed
    * @param {(message: string) => void} deps.failed
+   * @param {() => void} deps.inPlace  the worker did not load: the page itself answers, slower
    * @param {() => TrialView} deps.createView
    * @param {(ref: string) => string|null} deps.sceneIdOf
    * @param {(refs: string[], drawn: boolean) => void} deps.drawDecided  draw these things where the document has them, or not
@@ -55,7 +56,7 @@ export class ManyTrialController {
     if (!many) return null
     const start = startOf(many.knobs)
     const kept = Object.fromEntries(Object.entries(values ?? {}).filter(([ref]) => ref in start))
-    const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e?.message ?? String(e)))
+    const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e.message), () => this._deps.inPlace())
     this._on = {
       client, view: this._deps.createView(), run: 0, tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(),
       bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, sets: [], told: false, ...this._deps.ctxService.standingOf(start, { ...start, ...kept }), chosen: null, shown: null },
