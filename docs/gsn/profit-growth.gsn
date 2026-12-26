@@ -472,6 +472,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-105-unexamined-is-not-clear.gsn"
 
+                                    solution Adr210Tree
+                                    uuid 681f4284-99b8-4e9e-9f69-3c262241ecdc
+                                    summary "ADR-210 の論証木 (top goal OnePlaceIsShownInOneStroke) を吊る。写ればよい所を 3D でなぞるだけで、答えがその場所についての答えに替わる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-210-a-place-to-look-at-is-one-stroke.gsn"
+
                                     solution Adr209Tree
                                     uuid 0abfb403-b676-4f1a-b977-531f6b39d29c
                                     summary "ADR-209 の論証木 (top goal AnUnansweredCheckIsTriedWhereItStands) を吊る。検査が値を待って止まった所から、パネルを渡り歩かずに値を試して答えを読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

@@ -250,6 +250,29 @@ export function reframed(points, { center, radius }, pose, view, rect) {
   return away <= FAR_OFF * end.dist && allInRect(points, pose, view, rect) ? null : end
 }
 
+/** How far off square a face is looked at: `up` stays the world's, so straight down has no way up. */
+const OFF_SQUARE = 10 * Math.PI / 180
+
+/**
+ * The pose that looks at one face of a box, its edges along the screen's (ADR-210 D3): a stroke
+ * from corner to corner on the screen is then one from corner to corner on the face.
+ * @param {{x:number,y:number,z:number}} normal  out of the face, world
+ * @param {{x:number,y:number,z:number}[]} edges  the two unit directions of its edges, world
+ * @param {{center: {x:number,y:number,z:number}, radius: number}} sphere  around the box
+ * @returns {ReturnType<typeof sphereIntoRect> & {up: {x:number,y:number,z:number}}}  the rest are `panIntoRect`'s
+ */
+export function facePose(normal, edges, { center, radius }, pose, view, rect) {
+  const from = unit(sub(pose.position, pose.target))
+  // On a lying face the nearest side stays in front; a standing one is looked at from a little above.
+  const lying = Math.abs(normal.z) > 0.9
+  const rank = e => (lying ? dot(e, from) : e.z)
+  const lean = edges.flatMap(e => [e, sub({ x: 0, y: 0, z: 0 }, e)]).reduce((best, e) => (rank(e) > rank(best) ? e : best))
+  const c = Math.cos(OFF_SQUARE), s = Math.sin(OFF_SQUARE)
+  const dir = { x: normal.x * c + lean.x * s, y: normal.y * c + lean.y * s, z: normal.z * c + lean.z * s }
+  const up = { x: 0, y: 0, z: 1 }
+  return { ...sphereIntoRect(center, radius, { position: dir, target: { x: 0, y: 0, z: 0 }, up }, view, rect), up }
+}
+
 const sub   = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })
 const dot   = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z
 const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x })

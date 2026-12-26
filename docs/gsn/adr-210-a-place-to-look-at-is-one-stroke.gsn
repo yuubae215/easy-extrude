@@ -1,0 +1,155 @@
+GOALS adr210_a_place_to_look_at_is_one_stroke
+
+goal OnePlaceIsShownInOneStroke
+uuid 3ba0ec30-93b1-44e6-8080-477e7510e27f
+summary "ADR-210 は p_operate を上げる: 写ればよい所を 3D でなぞるだけで、答えがその場所についての答えに替わる"
+state Approved
+labels schema-adr, adr-210, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-210-a-place-to-look-at-is-one-stroke.md"
+
+    context PlacingTookSevenSteps
+    uuid 902774f1-5cd6-4064-8312-52a74da42c65
+    summary "現状: 見る場所を決めて検査を足すまで 7 回ほどの操作で、中心は 3D、大きさと検査は Properties の別々の欄だった (2026-12-26、main f3e6f0d2)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid a69e8f55-86e8-4a01-a020-695c94818ca9
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 3c666653-5fee-4907-89a2-736379fabe30
+        summary "結論まで安く速く着く: 見る場所・検査・試すバーは在る物を使い、なぞる操作と相手の書き換えだけを足す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid e89d711a-acea-4153-9f7e-e9e8aed4881c
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid fa0eda64-2486-4fdc-9b12-c26f5a8f9967
+                summary "1 段で、バーから 2 回の操作で場所の答えが読めると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid cae107ed-0615-4c72-9374-a54f63e927e4
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid d87c374e-d5b3-44ee-8b08-77f46c4736fd
+                    summary "画面操作テストが、選ぶ・なぞるの 2 回で場所の答えが画面の中に在ると問う"
+                    artifacts
+                    - "e2e/draw-look-place.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid ee2a2923-77ee-495f-b914-03efd4c866a9
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid faf885e8-4e2f-4775-8840-7c571b6bcdfb
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid bedd3c24-dd4d-4c7d-ae48-d9726db9ab42
+                summary "全体か一部かを、答えを読むバーの中で選べる"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 3089ae68-df0f-4b44-a292-27f8647f8e65
+                    summary "一般形: 答えの隣に、その前提を変える操作を置く"
+
+                    justification D1Rejected
+                    uuid 54748064-f7e6-4733-9ddf-6ddd19a870b6
+                    summary "却下: 中心を押して大きさを打つ — 数を知らないと決められない"
+
+                    solution D1Evidence
+                    uuid 9d187b31-5b83-4eeb-8ca7-808f2c8a09d7
+                    summary "2 択を出すとき・出さないときを問う"
+                    artifacts
+                    - "src/service/ContextService.test.js"
+                    - "e2e/draw-look-place.spec.js"
+
+                goal D2Decision
+                uuid 6a057de9-0530-4243-ad9c-85defa26a021
+                summary "替わるのは検査の相手で、画素数は相手ごとに言う"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 9873c30e-d071-44e7-84de-d0843dbdef0a
+                    summary "一般形: 参照の付け替え。量は、量った相手と組で持つ。崩れ: 閉じたバーは元の画素数を覚えていない"
+
+                    justification D2Rejected
+                    uuid b57ec3df-7ee7-46f6-bab9-e4350b7d6c41
+                    summary "却下: 場所の検査を足す — 全体の no が残る"
+
+                    solution D2Evidence
+                    uuid 9e322c67-df17-4d5d-a257-f080cd82c790
+                    summary "相手の行き来と画素数を問う"
+                    artifacts
+                    - "src/context/DocBuilder.test.js"
+                    - "e2e/draw-look-place.spec.js"
+
+                goal D3Decision
+                uuid ba129bb9-19ea-464b-a0cb-a386f36f972a
+                summary "1 本指が四角、2 本指が視点で、面は正面から映る"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 33e51d5f-c7be-4619-be50-7b5de52c86a6
+                    summary "一般形: 平面への射影と、その平面に揃えた視点"
+
+                    justification D3Rejected
+                    uuid 84ca8a0c-1dca-47e3-b693-b10cfa5ca4f6
+                    summary "却下: 今の斜めの視点のままなぞる — 対角に動かしても細長い四角になる"
+
+                    solution D3Evidence
+                    uuid 8fe478d1-58a4-4969-97de-03098023a8ee
+                    summary "6 面の四角と視点、2 本指を問う"
+                    artifacts
+                    - "src/domain/lookPlace.test.js"
+                    - "src/view/CameraMath.test.js"
+                    - "e2e/draw-look-place.spec.js"
+
+                goal D4Decision
+                uuid 507dfce5-5358-4e7a-92d6-116143cdc237
+                summary "Properties からも同じ操作で置け、押しただけなら中心だけが決まる"
+                labels decision-D4
+
+                    context D4Form
+                    uuid a7e47e50-868a-4a7a-9ce5-115d0436ace0
+                    summary "一般形: 1 つの操作に 1 つの実装"
+
+                    justification D4Rejected
+                    uuid c6a4eed3-df05-4b96-b1f2-c8cfde4c4964
+                    summary "却下: 押す操作となぞる操作を別々に残す — 置き方が 2 つになる"
+
+                    solution D4Evidence
+                    uuid 2af553db-09b9-4d73-b92b-fb9eb0c07a72
+                    summary "押して置く今までの手順が通ると問う"
+                    artifacts
+                    - "e2e/look-places.spec.js"
+                    - "e2e/look-places-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 2ae4e01a-05d2-4f79-a253-817d1bbcf507
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid c3feaf5b-42ab-4335-bcf5-9d7ef7c618e4
+            summary "残しと崩れごとに論じる"
+
+                goal ThePixelCountCanBeLeftBehind
+                uuid 2cb17af6-87ff-4185-8552-1fdff8629b0c
+                summary "バーを閉じてから全体へ戻すと画素数が戻らないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenACountIsMissed
+                    uuid dbe5a24f-42de-4fa3-bc15-8278133a1707
+                    summary "崩れを開き直す条件: 全体へ戻した検査の画素数が無くなっていて困ったという報告が出る"
+
+                    solution TheBreakIsRecorded
+                    uuid 10b789b8-a294-49c5-9f2e-5c4a7979fb86
+                    summary "ADR-210 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-210-a-place-to-look-at-is-one-stroke.md"

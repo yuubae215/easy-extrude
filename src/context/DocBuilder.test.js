@@ -26,6 +26,7 @@ import {
   setFrameParent,
   addCheck,
   addLookPlace,
+  setCheckTarget,
   setLookArea,
   removeLookPlace,
   setEntityName,
@@ -728,6 +729,17 @@ describe('places to look at (ADR-208)', () => {
     assert.ok(refs(plain).includes(ref))
     assert.equal('lookArea' in plain.specification.layout.entities.find(e => e.ref === ref), false)
     assert.equal(checksAbout(plain, ref).length, 0)
+  })
+
+  it('a check is asked about the place instead of the part, and the pixels are said anew (ADR-210)', () => {
+    const { doc, ref } = addLookPlace(base(), 'box', POSE, [30, 20])
+    assert.deepEqual(doc.specification.layout.entities.find(e => e.ref === ref).lookArea, { size: [30, 20] })
+    const asked = addCheck(doc, { ref: 'a', predicate: { kind: 'camera_sees', camera: 'cam', target: 'box', minPixels: 400, margin: 5 } })
+    const frozen = structuredClone(asked)
+    const place = setCheckTarget(asked, 'a', ref)
+    assert.deepEqual(place.acceptance, [{ ...asked.acceptance[0], predicate: { kind: 'camera_sees', camera: 'cam', target: ref, margin: 5 } }])
+    assert.deepEqual(setCheckTarget(place, 'a', 'box', 400), asked)
+    assert.deepEqual(asked, frozen)
   })
 
   it('a frame written inside its part can become one', () => {

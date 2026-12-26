@@ -103,9 +103,16 @@ export class TrialView {
   /** What has to be on screen for the trial to be read: where the things and the line stand. */
   points() { return this._points }
 
-  /** Keeps the label on its place; call once per frame. */
-  tick(camera, renderer) {
-    const ndc = this._anchor?.clone().project(camera)
+  /**
+   * Keeps the label on its place; call once per frame.
+   * @param {THREE.Camera} camera
+   * @param {THREE.WebGLRenderer} renderer
+   * @param {boolean} [drawing]  a place is being drawn on the part: what the value places stands
+   *   between it and the finger, so only the places themselves stay
+   */
+  tick(camera, renderer, drawing = false) {
+    this._group.visible = !drawing
+    const ndc = drawing ? null : this._anchor?.clone().project(camera)
     if (!ndc || ndc.z > 1) { this._label.style.display = 'none'; return }
     const rect = renderer.domElement.getBoundingClientRect()
     this._label.style.display = 'block'

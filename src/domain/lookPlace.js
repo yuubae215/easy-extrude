@@ -72,6 +72,39 @@ export function poseOnFace(point, size) {
 }
 
 /**
+ * The way the face of a box looks that faces a point outside it.
+ * @param {{x:number,y:number,z:number}} point  in the box's own frame, mm
+ * @param {{x:number,y:number,z:number}} size   of the box, mm
+ * @returns {{x:number,y:number,z:number,w:number}}  its +Z out of the face, X and Y along its edges
+ */
+export function faceTowards(point, size) {
+  const outside = a => Math.abs(point[a]) - size[a] / 2
+  const axis = AXES.reduce((best, a) => (outside(a) > outside(best) ? a : best))
+  return { ...TURN_TO_FACE[`${point[axis] < 0 ? '-' : '+'}${axis}`] }
+}
+
+/**
+ * The rectangle a stroke draws on a box: on the face where the stroke started, from corner to
+ * corner, at whole mm and never over the edge of the face.
+ *
+ * @param {{x:number,y:number,z:number}} from  where the stroke started, in the box's own frame, mm
+ * @param {{x:number,y:number,z:number}} to    where it is now
+ * @param {{x:number,y:number,z:number}} size  of the box, mm
+ * @returns {{pose: Pose, size: [number, number]}}  `size` along the frame's X and Y; a 0 is a line, not a rectangle
+ */
+export function rectOnFace(from, to, size) {
+  const { position: a, rotation } = poseOnFace(from, size)
+  const normal = rotateVec3({ x: 0, y: 0, z: 1 }, rotation)
+  const b = { ...a }
+  for (const k of AXES) if (Math.abs(normal[k]) < 0.5) b[k] = Math.max(-size[k] / 2, Math.min(size[k] / 2, Math.round(to[k])))
+  const along = way => Math.round(Math.abs(AXES.reduce((sum, k) => sum + rotateVec3(way, rotation)[k] * (b[k] - a[k]), 0)) * 1000) / 1000
+  return {
+    pose: { position: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 }, rotation },
+    size: [along({ x: 1, y: 0, z: 0 }), along({ x: 0, y: 1, z: 0 })],
+  }
+}
+
+/**
  * The world pose a layout gives an entity: its own, under each parent up to one that
  * stands in the world. Null when one of them has no position written, or hangs from a
  * robot's arm, whose pose the layout does not hold.

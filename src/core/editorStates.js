@@ -16,6 +16,7 @@ export const S_FACE_EXTRUDE     = 'S_FACE_EXTRUDE'
 export const S_MEASURE_PLACING  = 'S_MEASURE_PLACING'
 export const S_LINK_MODE        = 'S_LINK_MODE'
 export const S_FRAME_PLACEMENT  = 'S_FRAME_PLACEMENT'
+export const S_LOOK_AREA_DRAW   = 'S_LOOK_AREA_DRAW' // drawing a place to look at on a part's face (ADR-210)
 export const S_MOUNT_PICKING    = 'S_MOUNT_PICKING'
 export const S_QUICK_DRAG       = 'S_QUICK_DRAG'    // direct mouse-drag on selected object
 export const S_RECT_SELECT      = 'S_RECT_SELECT'   // rubber-band rectangle selection

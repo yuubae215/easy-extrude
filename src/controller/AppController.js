@@ -66,7 +66,7 @@ import { StateMachine } from '../core/StateMachine.js'
 import {
   S_OBJECT_IDLE, S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
   S_FACE_EXTRUDE, S_MEASURE_PLACING, S_LINK_MODE,
-  S_FRAME_PLACEMENT, S_MOUNT_PICKING,
+  S_FRAME_PLACEMENT, S_LOOK_AREA_DRAW, S_MOUNT_PICKING,
   S_QUICK_DRAG, S_RECT_SELECT,
   EO_IDLE, EO_1D_DRAG, EO_2D_SKETCH_DRAW,
 } from '../core/editorStates.js'
@@ -86,7 +86,7 @@ import { BootReveal }                 from '../view/BootReveal.js'
 import { MIN_FRAME_RADIUS, EMPTY_SCENE_RADIUS, BOOT_VIEW_RADIUS } from '../view/CameraMath.js'
 import { PROJECTION }                 from '../view/SceneView.js'
 import { CameraFlight }               from '../view/CameraFlight.js'
-import { clipPlanesFor, frustumForDistance, panIntoRect, reframed } from '../view/CameraMath.js'
+import { clipPlanesFor, frustumForDistance, panIntoRect, reframed, facePose } from '../view/CameraMath.js'
 import { createLandingEffect, planLandingEffect } from '../view/LandingEffects.js'
 import { lifecycleShapeOf }           from './lifecycleShape.js'
 import { lifecycleDescriptor, boundsOf } from '../view/CommandFeedbackMath.js'
@@ -134,6 +134,7 @@ import { MeasurePlacementHandler }    from './handler/MeasurePlacementHandler.js
 import { LinkCreationHandler }        from './handler/LinkCreationHandler.js'
 import { FaceExtrudeHandler }         from './handler/FaceExtrudeHandler.js'
 import { FramePlacementHandler }         from './handler/FramePlacementHandler.js'
+import { LookAreaDrawHandler } from './handler/LookAreaDrawHandler.js'
 import { EditModeSelectionHandler }      from './handler/EditModeSelectionHandler.js'
 import { ContextMenuHandler }            from './handler/ContextMenuHandler.js'
 import { SelectionManager }             from './SelectionManager.js'
@@ -514,6 +515,10 @@ export class AppController {
       { from: S_OBJECT_IDLE,    on: 'BEGIN_FRAME_PLACEMENT',   to: S_FRAME_PLACEMENT },
       { from: S_FRAME_PLACEMENT, on: 'CONFIRM',                to: S_OBJECT_IDLE },
       { from: S_FRAME_PLACEMENT, on: 'CANCEL',                 to: S_OBJECT_IDLE },
+      // Drawing a place to look at on a part's face (ADR-210 D3)
+      { from: S_OBJECT_IDLE,    on: 'BEGIN_LOOK_AREA_DRAW',    to: S_LOOK_AREA_DRAW },
+      { from: S_LOOK_AREA_DRAW, on: 'CONFIRM',                 to: S_OBJECT_IDLE },
+      { from: S_LOOK_AREA_DRAW, on: 'CANCEL',                  to: S_OBJECT_IDLE },
       // Mount target picking (ADR-032 Phase H-6, Mobile)
       { from: S_OBJECT_IDLE,    on: 'BEGIN_MOUNT_PICKING',     to: S_MOUNT_PICKING },
       { from: S_MOUNT_PICKING,  on: 'CONFIRM',                 to: S_OBJECT_IDLE },
@@ -876,6 +881,7 @@ export class AppController {
     // ── CoordinateFrame placement handler (delegated to FramePlacementHandler) ─
     this._framePlacementHandler = new FramePlacementHandler(this)
     this._framePlacementState   = this._framePlacementHandler.state
+    this._lookAreaDrawHandler   = new LookAreaDrawHandler(this)
 
     // ── UI wiring ──────────────────────────────────────────────────────────
     uiView.setCanvas(sceneView.renderer.domElement)
@@ -2962,6 +2968,20 @@ export class AppController {
     if (end) this.flyToView({ ...end, ...clipPlanesFor(end.radius, end.dist, this._sceneView.camera.far) })
   }
 
+  /** The view as it is, to come back to with `flyToView`. */
+  currentView() {
+    const { camera, controls } = this._sceneView
+    return { position: camera.position.clone(), target: controls.target.clone(), up: camera.up.clone(), near: camera.near, far: camera.far }
+  }
+
+  /** Turn the view to one face of a box, square to the screen, so that it can be drawn on (ADR-210 D3). */
+  faceView(normal, edges, sphere) {
+    const { pose, view, rect } = this._freeView()
+    const { position, target, up, radius, dist } = facePose(normal, edges, sphere, pose, view, rect)
+    const at = p => new THREE.Vector3(p.x, p.y, p.z)
+    this.flyToView({ position: at(position), target: at(target), up: at(up), ...clipPlanesFor(radius, dist, this._sceneView.camera.far) })
+  }
+
   /** The current pose, the canvas, and the part of it no panel covers, less a small edge. */
   _freeView() {
     const { camera, controls, projection } = this._sceneView
@@ -3286,6 +3306,7 @@ export class AppController {
     if (this._opState.is(S_ROTATE_ACTIVE))    this._rotateHandler.cancel()
     if (this._opState.is(S_FACE_EXTRUDE))     this._faceExtrudeHandler.cancel()
     if (this._opState.is(S_FRAME_PLACEMENT))  this._framePlacementHandler.cancel()
+    if (this._opState.is(S_LOOK_AREA_DRAW))   this._lookAreaDrawHandler.cancel()
     if (this._opState.is(S_MOUNT_PICKING))    this._cancelMountPicking()
     if (this._opState.is(S_QUICK_DRAG)) {
       this._quickDragHandler.cancel(this._quickDragCtx)
@@ -3651,6 +3672,8 @@ export class AppController {
       return
     }
 
+    if (this._opState.is(S_LOOK_AREA_DRAW)) { this._lookAreaDrawHandler.onPointerMove(e); return }
+
     // ── Place tool: drawing hover (no-op when no tool is armed) ──────────
     if (this._placeToolCtrl.onPointerMove(e)) return
 
@@ -3909,7 +3932,7 @@ export class AppController {
       this._opState.is(S_ROTATE_ACTIVE) || this._opState.is(S_MOUNT_PICKING) ||
       this._opState.is(S_LINK_MODE) || this._opState.is(S_GRAB_ACTIVE) ||
       this._opState.is(S_FACE_EXTRUDE) || this._placeToolCtrl.hasTool || this._opState.is(S_MEASURE_PLACING) ||
-      this._opState.is(S_FRAME_PLACEMENT)
+      this._opState.is(S_FRAME_PLACEMENT) || this._opState.is(S_LOOK_AREA_DRAW)
     )
 
     // ── Frame placement pick sub-mode (ADR-034 §6) ────────────────────────
@@ -3920,12 +3943,14 @@ export class AppController {
         if (pt) {
           this._framePlacementHandler.confirm(pt)
         } else {
-          this._framePlacementHandler.miss()
+          this._framePlacementHandler.cancel()
         }
         return
       }
       return
     }
+
+    if (this._opState.is(S_LOOK_AREA_DRAW)) { this._lookAreaDrawHandler.onPointerDown(e); return }
 
     if (this._opState.is(S_ROTATE_ACTIVE)) {
       if (e.pointerType === 'touch') {
@@ -4318,6 +4343,8 @@ export class AppController {
     if (this._demoCtrl.isAuthoring && this._demoCtrl.onAuthorPointerUp(e)) return
     if (this._ctxCtrl.isAuthoring && this._ctxCtrl.onAuthorPointerUp(e)) return
 
+    if (this._opState.is(S_LOOK_AREA_DRAW)) { this._lookAreaDrawHandler.onPointerUp(e); return }
+
     // ── Place tool: drag gesture completion ──────────────────────────────
     if (this._placeToolCtrl.onPointerUp(e)) return
 
@@ -4556,6 +4583,11 @@ export class AppController {
     if (this._opState.is(S_FRAME_PLACEMENT)) {
       if (e.key === 'Escape') { this._framePlacementHandler.cancel(); return }
       return  // consume all other keys during frame pick
+    }
+
+    if (this._opState.is(S_LOOK_AREA_DRAW)) {
+      if (e.key === 'Escape') this._lookAreaDrawHandler.cancel()
+      return  // consume all other keys while drawing
     }
 
     // ── Measure placement keys ─────────────────────────────────────────────

@@ -333,6 +333,7 @@ export const useUIStore = create((set, get) => ({
     // `proposals` / `agenda`: those names belong to the document's arrays, and
     // a same-named mirror here is how a view copy grows into a second source.
     trial: null,             // the value tried on the Floor tab or in the try bar, and what it does in 3D: {conflict, variable, nominal, words, drawn, later, checks} | null (ADR-206)
+    lookDrawing: false,      // a place to look at is being drawn on a part (ADR-210) — written by LookAreaDrawHandler only
     trialBar: null,          // the undecided variable the try bar is open on — ContextService.trialOf() | null (ADR-209); never together with `active`
     valueToDecide: null,     // {conflict, nominal} the try bar hands to the Floor row, taken once by that row | null (ADR-209)
     agendaRows: [],          // ContextService.projectAgenda() — tabled conflicts ∪ live proposals
@@ -755,6 +756,9 @@ export const useUIStore = create((set, get) => ({
     })),
     contextSetCriteriaLine: (criteriaLine) => set(state => ({
       context: { ...state.context, criteriaLine },
+    })),
+    contextSetLookDrawing: (lookDrawing) => set(state => ({
+      context: { ...state.context, lookDrawing },
     })),
     contextSetTrialBar: (trialBar) => set(state => ({
       context: { ...state.context, trialBar },

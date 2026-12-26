@@ -82,6 +82,10 @@ test('the try bar is in front of both sheets, one height, on either layout; a dr
   const bar = (s) => ({ ...s, context: { ...s.context, trialBar: {} } })
   const s = bar(state({ active: false, floorSize: LARGE, intake: LARGE, behind: false }))
   assert.equal(sheetInFront(s), SHEET.TRIAL)
+  // While a place is drawn on the part a phone gives it the screen (ADR-210); a desk has room for both.
+  const drawing = { ...s, context: { ...s.context, lookDrawing: true } }
+  assert.equal(floorStance(drawing, true), FLOOR_STANCE.FOLDED)
+  assert.equal(floorStance(drawing, false), FLOOR_STANCE.HALF)
   assert.equal(sheetIsBehind(s, SHEET.INTAKE, true), true)
   assert.deepEqual([floorStance(s, true), floorStance(s, false)], [HALF, HALF])
   assert.equal(floorStance(bar(state({ active: false, properties: true })), true), FLOOR_STANCE.FOLDED)

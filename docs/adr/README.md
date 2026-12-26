@@ -228,6 +228,7 @@ This directory records the project's design decisions.
 | [ADR-207](ADR-207-relations-are-made-and-taken-away-in-the-graph.md) | **関係はグラフの上で付け外しする — 図の道具は自前のまま、文書の物どうしの関係は文書に書く** (当事者の選択 2026-12-25。D1 図の下に押したものの関係と操作。D2 `Connect to…` のあと相手を押す、マウスはドラッグでも。D3 関係の無い物も図の下に並べ、相手に選べる。D4 1 つの点は物と `Origin` の両方、輪と二重の固定は理由つきで出さない。D5 文書の物どうしは `layout.constraints` / `parentRef` に書く。D6 画面だけの物とのリンクは作り直しのあと付け直す) | Accepted | 2026-12-25 | ADR-205, ADR-129, ADR-131, ADR-159, ADR-094 |
 | [ADR-208](ADR-208-a-check-can-ask-for-one-place-on-the-part.md) | **検査は、ワークの一部だけを見ることを問える — 見る場所は、ワークに付いた座標系** (当事者の承認 2026-12-25。D1 `lookArea` を持つ座標系が `camera_sees` の相手になる。D2 4 隅・向き・画素で判定。D3 ずれの余裕 `margin` は検査が言い、無ければ「見ていない」と添える。D4 部品の面を 1 回押して置く。D5 消す・名前を変えるは文書に書き、問う検査も一緒に消える) | Accepted | 2026-12-25 | ADR-197, ADR-206 |
 | [ADR-209](ADR-209-trying-a-value-is-not-deciding-it.md) | **値を試すことは、決めることの一部ではない — 検査が止まった所から、3D の下で試して答えを読む** (当事者の選択 2026-12-26。D1 値を待つ検査の答えの横に `Try a distance`。D2 議題なしで試せる「試すバー」、何も残らない。D3 画素数を言わない検査にも答え、「見ていない」と添える。D4 全部の検査が yes になる範囲をつまみに緑で出す。D5 `Ask for a decision` が試した値を Floor へ渡す) | Accepted | 2026-12-26 | ADR-104, ADR-197, ADR-206 |
+| [ADR-210](ADR-210-a-place-to-look-at-is-one-stroke.md) | **見る場所は、面の上の一筆で決まる — 全体か一部かは、答えを読むバーの中で選ぶ** (当事者の選択 2026-12-26。D1 試すバーに `Whole part` / `One place`。D2 替わるのは検査の相手で、画素数は相手ごとに言う。D3 1 本指が四角、2 本指が視点、面は正面から映る。D4 Properties からも同じ操作) | Accepted | 2026-12-26 | ADR-208, ADR-209 |
 
 ## How to Add a New ADR
 

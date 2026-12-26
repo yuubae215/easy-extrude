@@ -95,7 +95,7 @@ export const sheetIsBehind = (state, sheet, narrow) => narrow && sheetInFront(st
  *
  * The tutorial's Inspector shares the address but has no size to pick: always half.
  *
- * @param {{ context: {active: boolean, floorSize: string, trialBar?: object|null}, demo: {inspectorTab: string|null},
+ * @param {{ context: {active: boolean, floorSize: string, trialBar?: object|null, lookDrawing?: boolean}, demo: {inspectorTab: string|null},
  *           docIntake: object|null, docIntakeSheet: {size: string, behind: boolean},
  *           nPanelVisible: boolean, outlinerDrawerOpen: boolean }} state  the uiStore state
  * @param {boolean} narrow
@@ -106,7 +106,8 @@ export function floorStance(state, narrow) {
   if (!front) return state.demo.inspectorTab ? FLOOR_STANCE.HALF : FLOOR_STANCE.CLOSED
   if (!narrow) return FLOOR_STANCE.HALF
   if (state.nPanelVisible || state.outlinerDrawerOpen) return FLOOR_STANCE.FOLDED
-  if (front === SHEET.TRIAL) return FLOOR_STANCE.HALF
+  // The part is drawn on with a finger: the bar leaves it the screen (ADR-210 D3).
+  if (front === SHEET.TRIAL) return state.context.lookDrawing ? FLOOR_STANCE.FOLDED : FLOOR_STANCE.HALF
   return floorSizeOrThrow(front === SHEET.INTAKE ? state.docIntakeSheet.size : state.context.floorSize)
 }
 

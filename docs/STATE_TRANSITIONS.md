@@ -1757,6 +1757,21 @@ stateDiagram-v2
 
 ---
 
+## Drawing a place to look at (ADR-210)
+
+`LookAreaDrawHandler`, inside `S_LOOK_AREA_DRAW`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Waiting: One place / Draw again / + Add a place to look at
+  Waiting --> Stroke: one finger down on the part
+  Waiting --> Waiting: beside the part (says so)
+  Stroke --> Waiting: second finger (it turns the view)
+  Stroke --> Waiting: lifted without a rectangle, where a size is needed (says so)
+  Stroke --> [*]: lifted, place handed to the caller
+  Waiting --> [*]: Cancel / Esc / bar closed / another file
+```
+
 ## § Formal FSM Specification (Moore-Mealy Hybrid)
 
 Runtime implementation of the app's Object Mode operation state machine.
@@ -1829,6 +1844,14 @@ To add a new operation state:
         "framePlacementState.parentId": "captured",
         "parentAxesOverlay.visible": true,
         "mobileToolbarSlots": "frame-placement"
+      }
+    },
+    "S_LOOK_AREA_DRAW": {
+      "outputs": {
+        "cursor": "crosshair",
+        "context.lookDrawing": true,
+        "touches": "ONE = draw, TWO = turn + zoom",
+        "mobileToolbarSlots": "cancel"
       }
     },
     "S_MOUNT_PICKING": {
@@ -1994,6 +2017,27 @@ To add a new operation state:
         "frameCursorGhost.visible": false,
         "cursor": "default"
       }
+    },
+    {
+      "from": "S_OBJECT_IDLE",
+      "to": "S_LOOK_AREA_DRAW",
+      "event": "ContextController._drawOnPart",
+      "guard": [],
+      "actions": { "view": "square to the face", "_cameFrom": "the view before" }
+    },
+    {
+      "from": "S_LOOK_AREA_DRAW",
+      "to": "S_OBJECT_IDLE",
+      "event": "pointerUp",
+      "guard": [["the stroke is a rectangle"], ["a tap, and the caller can use a place without a size"]],
+      "actions": { "onDrawn": "{pose, size}" }
+    },
+    {
+      "from": "S_LOOK_AREA_DRAW",
+      "to": "S_OBJECT_IDLE",
+      "event": "cancel (Cancel / Esc / the bar closes / setMode / another file)",
+      "guard": [],
+      "actions": { "view": "_cameFrom, unless another file takes it" }
     },
     {
       "from": "S_OBJECT_IDLE",
