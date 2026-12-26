@@ -213,6 +213,7 @@ export function serializeScene(scene) {
           normals:   bufs.normals  ? f32ToBase64(bufs.normals)  : null,
           indices:   bufs.indices  ? u32ToBase64(bufs.indices)  : null,
           offset:    bufs.offset,
+          ...(bufs.rotation ? { rotation: bufs.rotation } : {}),   // only when turned (ADR-217 D9)
         })
       }
     } else if (obj instanceof AnnotatedLine) {

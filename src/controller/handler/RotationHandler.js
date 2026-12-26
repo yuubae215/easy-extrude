@@ -1,5 +1,5 @@
 /**
- * RotationHandler — manages R-key CoordinateFrame / Solid rotation.
+ * RotationHandler — manages R-key CoordinateFrame / Solid / ImportedMesh rotation.
  *
  * Encapsulates all rotation state and the start/apply/confirm/cancel lifecycle
  * for both CoordinateFrame (quaternion-based) and Solid (ADR-040 corner-baking).
@@ -10,7 +10,7 @@
 
 import * as THREE from 'three'
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
-import { Solid }           from '../../domain/Solid.js'
+import { isTurnable }      from '../../domain/turnable.js'
 import { RoleService }     from '../../service/RoleService.js'
 import { createFrameRotateCommand }  from '../../command/FrameRotateCommand.js'
 import { createSolidRotateCommand }  from '../../command/SolidRotateCommand.js'
@@ -112,13 +112,13 @@ export class RotationHandler {
   }
 
   /**
-   * Starts rotate mode for the active CoordinateFrame or Solid.
+   * Starts rotate mode for the active CoordinateFrame, Solid or ImportedMesh.
    * @param {boolean} [deferStartAngle=false] Mobile: capture start angle on first touch
    */
   start(deferStartAngle = false) {
     const { _ctrl: ctrl } = this
     const obj = ctrl._activeObj
-    if (!(obj instanceof CoordinateFrame) && !(obj instanceof Solid)) return
+    if (!(obj instanceof CoordinateFrame) && !isTurnable(obj)) return
 
     // Domain guards with user feedback — run before state transition
     if (obj instanceof CoordinateFrame) {
@@ -220,7 +220,7 @@ export class RotationHandler {
         )
         ctrl._commandStack.push(cmd)
       }
-    } else if (ctrl._activeObj instanceof Solid && s.startOrientation) {
+    } else if (isTurnable(ctrl._activeObj) && s.startOrientation) {
       const solid = ctrl._activeObj
       if (!solid.orientation.equals(s.startOrientation) && !declaredRotation(solid)) {
         const cmd = createSolidRotateCommand(
@@ -261,9 +261,9 @@ export class RotationHandler {
       obj.rotation.copy(s.startRot)
       const parentWorldQuat = ctrl._service._getParentWorldQuat(obj)
       obj.meshView.updateRotation(parentWorldQuat.clone().multiply(obj.rotation))
-    } else if (obj instanceof Solid && s.startOrientation) {
+    } else if (isTurnable(obj) && s.startOrientation) {
       obj.restorePose(s.startPos, s.startOrientation)
-      obj.meshView.updateGeometry(obj.corners)
+      obj.meshView.updateGeometry(obj.corners, obj.orientation)
       ctrl._selMgr.reassertHighlight()
     }
     this._resetState()
@@ -293,7 +293,7 @@ export class RotationHandler {
     // segmentStart re-snapshot pattern).
     if (obj instanceof CoordinateFrame) {
       s.segmentStartRot.copy(obj.rotation)
-    } else if (obj instanceof Solid) {
+    } else if (isTurnable(obj)) {
       s.segStartOrientation = obj.orientation.clone()
       s.segStartPos         = obj._position.clone()
       s.segStartPivot       = obj._position.clone()
@@ -304,7 +304,7 @@ export class RotationHandler {
     if (obj instanceof CoordinateFrame) {
       rotCenter = ctrl._service.worldPoseOf(obj.id)?.position ?? obj.translation
       projected = rotCenter.clone().project(ctrl._camera)
-    } else if (obj instanceof Solid && s.segStartPivot) {
+    } else if (isTurnable(obj) && s.segStartPivot) {
       rotCenter = s.segStartPivot
       projected = rotCenter.clone().project(ctrl._camera)
     }
@@ -331,7 +331,7 @@ export class RotationHandler {
   }
 
   /**
-   * Applies the current rotation delta to the active CoordinateFrame or Solid.
+   * Applies the current rotation delta to the active CoordinateFrame, Solid or ImportedMesh.
    * Called on every pointer move and on numeric input changes.
    */
   apply() {
@@ -339,7 +339,7 @@ export class RotationHandler {
     const s   = this.state
     const obj = ctrl._activeObj
     if (!ctrl._opState.is(S_ROTATE_ACTIVE)) return
-    if (!(obj instanceof CoordinateFrame) && !(obj instanceof Solid)) return
+    if (!(obj instanceof CoordinateFrame) && !isTurnable(obj)) return
 
     let angle
     if (s.hasInput) {
@@ -413,7 +413,7 @@ export class RotationHandler {
     const s = this.state
 
     let center, radius
-    if (obj instanceof Solid) {
+    if (isTurnable(obj)) {
       center = (s.segStartPivot ?? obj._position).clone()
       const raw = Math.max(...obj.corners.map(c => c.distanceTo(center)))
       radius = Math.max(raw, 0.5) * 1.1

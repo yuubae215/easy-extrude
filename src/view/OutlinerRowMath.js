@@ -183,7 +183,7 @@ export const ROW_MARKS = Object.freeze({
   }),
   imported: Object.freeze({
     paths: Object.freeze(['M8 2 14.2 13.5H1.8Z', 'M4.9 7.75h6.2L8 13.5Z']),
-    color: '#888888', title: 'Imported shape (read-only)',
+    color: '#888888', title: 'Imported shape',
   }),
   measure: Object.freeze({
     paths: Object.freeze(['M2 4.5v7', 'M14 4.5v7', 'M2 8h12', 'M4.4 5.8 2 8l2.4 2.2', 'M11.6 5.8 14 8l-2.4 2.2']),

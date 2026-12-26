@@ -16,7 +16,7 @@ import * as THREE from 'three'
 import { EntityLabel } from './EntityLabel.js'
 import { prefersReducedMotion, onReducedMotionChange } from '../theme/motion.js'
 import { CUE_REST, HOVER_CUE, SELECTION_CUE, cueLevel, retargetCue, blendLayers } from './CueFollowMath.js'
-import { RGB_DARK, RGB_HOVERED, RGB_SELECTED } from './MeshView.js'
+import { RGB_DARK, RGB_HOVERED, RGB_SELECTED } from './bodyLight.js'
 
 /** Default imported-mesh body colour — the base setIfcTint restores. */
 const BODY_COLOR = 0x888888
@@ -119,25 +119,20 @@ export class ImportedMeshView {
   // ── Move support ─────────────────────────────────────────────────────────────
 
   /**
-   * Returns the 8 bounding-box corners in world space (respects current
-   * cuboid.position offset).  Used by SceneService to initialise ImportedMesh
+   * Returns the 8 bounding-box corners in world space (where
+   * `cuboid` is placed and turned now).  Used by SceneService to initialise ImportedMesh
    * corners after geometry is first loaded.
    * @returns {THREE.Vector3[]}
    */
   getInitialCorners8() {
     const bb = this._geo.boundingBox
     if (!bb) return []
-    const pos = this.cuboid.position
     const { min, max } = bb
     const corners = []
     for (let xi = 0; xi < 2; xi++) {
       for (let yi = 0; yi < 2; yi++) {
         for (let zi = 0; zi < 2; zi++) {
-          corners.push(new THREE.Vector3(
-            (xi ? max.x : min.x) + pos.x,
-            (yi ? max.y : min.y) + pos.y,
-            (zi ? max.z : min.z) + pos.z,
-          ))
+          corners.push(this._placed(xi ? max.x : min.x, yi ? max.y : min.y, zi ? max.z : min.z))
         }
       }
     }
@@ -146,16 +141,29 @@ export class ImportedMeshView {
 
   /**
    * Applies a new set of 8 synthetic corners to the mesh position.
-   * The centroid of the 8 corners defines the new world-space centre of the
-   * mesh; cuboid.position is set to (newCentre − originalGeometryCentre).
+   * The centroid of the 8 corners is where the centre of the geometry goes,
+   * turned by `orientation` (left out = turned as it was).
    * @param {THREE.Vector3[]} corners
+   * @param {THREE.Quaternion} [orientation]
    */
-  updateGeometry(corners) {
+  updateGeometry(corners, orientation) {
     if (!corners || corners.length === 0 || !this._originalCenter) return
     const newCenter = corners.reduce(
       (acc, c) => acc.add(c), new THREE.Vector3(),
     ).divideScalar(corners.length)
-    this.cuboid.position.copy(newCenter).sub(this._originalCenter)
+    if (orientation) this.cuboid.quaternion.copy(orientation)
+    this.cuboid.position.copy(newCenter).sub(this._originalCenter.clone().applyQuaternion(this.cuboid.quaternion))
+  }
+
+  /** Puts the geometry where a file says: turned by `rotation`, then shifted by `offset`. */
+  place(offset, rotation) {
+    if (rotation) this.cuboid.quaternion.set(rotation.x, rotation.y, rotation.z, rotation.w)
+    if (offset) this.cuboid.position.set(offset.x, offset.y, offset.z)
+  }
+
+  /** A point of the geometry where it is now. */
+  _placed(x, y, z) {
+    return new THREE.Vector3(x, y, z).applyQuaternion(this.cuboid.quaternion).add(this.cuboid.position)
   }
 
   /** No-op: a selected body is lit, with no box around it (ADR-217). */
@@ -164,8 +172,8 @@ export class ImportedMeshView {
   /**
    * Returns the raw geometry buffers and current position offset for serialization.
    * positions / normals are Float32Array; indices is Uint32Array (may be null).
-   * offset is the current cuboid.position (world-space translation applied via updateGeometry).
-   * @returns {{ positions: Float32Array, normals: Float32Array|null, indices: Uint32Array|null, offset: {x:number,y:number,z:number} } | null}
+   * A point p of the file is at rotation * p + offset. `rotation` is there only when the shape is turned.
+   * @returns {{ positions: Float32Array, normals: Float32Array|null, indices: Uint32Array|null, offset: {x:number,y:number,z:number}, rotation?: {x:number,y:number,z:number,w:number} } | null}
    */
   getGeometryBuffers() {
     const posAttr = this._geo.attributes.position
@@ -173,11 +181,13 @@ export class ImportedMeshView {
     const nrmAttr  = this._geo.attributes.normal ?? null
     const idxAttr  = this._geo.index ?? null
     const pos      = this.cuboid.position
+    const { x, y, z, w } = this.cuboid.quaternion
     return {
       positions: new Float32Array(posAttr.array),
       normals:   nrmAttr ? new Float32Array(nrmAttr.array) : null,
       indices:   idxAttr ? new Uint32Array(idxAttr.array)  : null,
       offset:    { x: pos.x, y: pos.y, z: pos.z },
+      ...(x || y || z ? { rotation: { x, y, z, w } } : {}),
     }
   }
 
@@ -257,7 +267,7 @@ export class ImportedMeshView {
   }
 
   /**
-   * Projects the label anchor (bbox top centre + position offset) to screen
+   * Projects the label anchor (top centre of the box it stands in) to screen
    * space. Call once per animation frame with `SceneView.activeCamera`.
    * @param {THREE.Camera} camera
    */
@@ -265,12 +275,8 @@ export class ImportedMeshView {
     if (!this._label?.wanted) return
     const bb = this._geo.boundingBox
     if (!bb) return
-    const off = this.cuboid.position
-    const anchor = new THREE.Vector3(
-      (bb.min.x + bb.max.x) / 2 + off.x,
-      (bb.min.y + bb.max.y) / 2 + off.y,
-      bb.max.z + off.z,
-    )
+    const box = new THREE.Box3().setFromPoints(this.getInitialCorners8())
+    const anchor = box.getCenter(new THREE.Vector3()).setZ(box.max.z)
     this._label.updatePosition(camera, anchor)
   }
 
@@ -279,7 +285,7 @@ export class ImportedMeshView {
   /**
    * Returns snap targets for the imported mesh.
    * Vertices: actual geometry vertex positions (world space).
-   * Edges / Faces: bounding-box midpoints and centers (AABB approximation).
+   * Edges / Faces: bounding-box midpoints and centers (of the box, turned with the shape).
    * @param {string} name  Object name used for target labels
    * @param {{ doVert: boolean, doEdge: boolean, doFace: boolean }} modes
    * @returns {{ label: string, position: THREE.Vector3, type: string }[]}
@@ -288,30 +294,18 @@ export class ImportedMeshView {
     const bb = this._geo.boundingBox
     if (!bb) return []
 
-    // Offset all snap targets by the current mesh position (set via updateGeometry).
-    const off = this.cuboid.position
-    const { min, max } = bb
-    const mnx = min.x + off.x, mxx = max.x + off.x
-    const mny = min.y + off.y, mxy = max.y + off.y
-    const mnz = min.z + off.z, mxz = max.z + off.z
-    const cx = (mnx + mxx) / 2
-    const cy = (mny + mxy) / 2
-    const cz = (mnz + mxz) / 2
+    const { min: { x: mnx, y: mny, z: mnz }, max: { x: mxx, y: mxy, z: mxz } } = bb
+    const cx = (mnx + mxx) / 2, cy = (mny + mxy) / 2, cz = (mnz + mxz) / 2
     const targets = []
 
     if (doVert) {
       // Actual mesh vertex positions (world space) from the geometry buffer.
       const posAttr = this._geo.attributes.position
       if (posAttr) {
-        const ox = off.x, oy = off.y, oz = off.z
         for (let i = 0, n = posAttr.count; i < n; i++) {
           targets.push({
             label:    `${name} Vertex`,
-            position: new THREE.Vector3(
-              posAttr.getX(i) + ox,
-              posAttr.getY(i) + oy,
-              posAttr.getZ(i) + oz,
-            ),
+            position: this._placed(posAttr.getX(i), posAttr.getY(i), posAttr.getZ(i)),
             type: 'vertex',
           })
         }
@@ -322,20 +316,20 @@ export class ImportedMeshView {
       // 12 bounding-box edge midpoints
       const edgeMids = [
         // Bottom face (z=min)
-        new THREE.Vector3(cx,  mny, mnz),
-        new THREE.Vector3(cx,  mxy, mnz),
-        new THREE.Vector3(mnx, cy,  mnz),
-        new THREE.Vector3(mxx, cy,  mnz),
+        this._placed(cx,  mny, mnz),
+        this._placed(cx,  mxy, mnz),
+        this._placed(mnx, cy,  mnz),
+        this._placed(mxx, cy,  mnz),
         // Top face (z=max)
-        new THREE.Vector3(cx,  mny, mxz),
-        new THREE.Vector3(cx,  mxy, mxz),
-        new THREE.Vector3(mnx, cy,  mxz),
-        new THREE.Vector3(mxx, cy,  mxz),
+        this._placed(cx,  mny, mxz),
+        this._placed(cx,  mxy, mxz),
+        this._placed(mnx, cy,  mxz),
+        this._placed(mxx, cy,  mxz),
         // Vertical edges
-        new THREE.Vector3(mnx, mny, cz),
-        new THREE.Vector3(mxx, mny, cz),
-        new THREE.Vector3(mnx, mxy, cz),
-        new THREE.Vector3(mxx, mxy, cz),
+        this._placed(mnx, mny, cz),
+        this._placed(mxx, mny, cz),
+        this._placed(mnx, mxy, cz),
+        this._placed(mxx, mxy, cz),
       ]
       for (const p of edgeMids) {
         targets.push({ label: `${name} Edge`, position: p, type: 'edge' })
@@ -345,12 +339,12 @@ export class ImportedMeshView {
     if (doFace) {
       // 6 bounding-box face centers
       const faceCenters = [
-        new THREE.Vector3(mnx, cy,  cz),
-        new THREE.Vector3(mxx, cy,  cz),
-        new THREE.Vector3(cx,  mny, cz),
-        new THREE.Vector3(cx,  mxy, cz),
-        new THREE.Vector3(cx,  cy,  mnz),
-        new THREE.Vector3(cx,  cy,  mxz),
+        this._placed(mnx, cy,  cz),
+        this._placed(mxx, cy,  cz),
+        this._placed(cx,  mny, cz),
+        this._placed(cx,  mxy, cz),
+        this._placed(cx,  cy,  mnz),
+        this._placed(cx,  cy,  mxz),
       ]
       for (const p of faceCenters) {
         targets.push({ label: `${name} Face`, position: p, type: 'face' })

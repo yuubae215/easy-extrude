@@ -529,7 +529,8 @@
         "positions": { "$ref": "#/$defs/base64Buffer" },
         "normals": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/base64Buffer" }] },
         "indices": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/base64Buffer" }] },
-        "offset": { "$ref": "#/$defs/vec3" }
+        "offset": { "$ref": "#/$defs/vec3" },
+        "rotation": { "description": "How the shape is turned from the way its file has it: a point p of `positions` is at rotation * p + offset (ADR-217 D9). Absent = not turned.", "$ref": "#/$defs/quaternion" }
       }
     },
     "annotatedLine": {

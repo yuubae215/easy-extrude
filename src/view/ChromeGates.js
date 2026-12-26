@@ -21,7 +21,7 @@
  * UIStateManager (mobile toolbar descriptors) and Header (undo/redo).
  */
 import { ImportedMesh }    from '../domain/ImportedMesh.js'
-import { Solid }           from '../domain/Solid.js'
+import { isTurnable }      from '../domain/turnable.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
 import { MEASURE_KIND }    from '../domain/measurement.js'
 import { PICK_AS, filterFits } from '../domain/measurePick.js'
@@ -52,25 +52,23 @@ export function gateMeasuredLine(obj) {
 /** Grab/Move availability for the selected entity (null = no selection). */
 export function gateGrab(obj) {
   if (!obj) return locked('Select an object first')
-  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
   if (obj instanceof SpatialLink) return locked('A link follows the things it joins — move one of them')
   if (obj instanceof CoordinateFrame) return gateFrameTransform(obj)
   return gateMeasuredLine(obj)
 }
 
-/** Rotate availability (`RotationHandler.start` turns Solids and frames only). */
+/** Rotate availability (`RotationHandler.start` turns bodies and frames only). */
 export function gateRotate(obj) {
   if (!obj) return locked('Select an object first')
-  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
   if (obj instanceof CoordinateFrame) return gateFrameTransform(obj)
-  if (obj instanceof Solid) return OPEN
-  return locked('Rotate works on Solids and frames — select one')
+  if (isTurnable(obj)) return OPEN
+  return locked('Rotate works on bodies and frames — select one')
 }
 
 /** Edit-mode availability (Solid / Profile / MeasureLine carry editable geometry). */
 export function gateEdit(obj) {
   if (!obj) return locked('Select an object first')
-  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
+  if (obj instanceof ImportedMesh) return locked('An imported shape can be moved and turned, not edited')
   if (obj instanceof CoordinateFrame) return locked('Frames have no editable geometry — select a Solid or Sketch')
   if (isAnnotated(obj) || obj instanceof SpatialLink) return locked('This entity has no editable geometry')
   return gateMeasuredLine(obj)
@@ -96,9 +94,8 @@ export const gateMeasureKeep = (measured) => measured ? OPEN : locked('Measure s
 /** Stack-snap availability. */
 export function gateStack(obj) {
   if (!obj) return locked('Select an object first')
-  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
   if (obj instanceof MeasureLine || obj instanceof CoordinateFrame || isAnnotated(obj) || obj instanceof SpatialLink) {
-    return locked('Stack works on Solids and Sketches — select one')
+    return locked('Stack works on bodies and Sketches — select one')
   }
   return OPEN
 }

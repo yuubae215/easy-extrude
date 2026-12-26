@@ -52,6 +52,7 @@ import { BffClient, BffUnavailableError, WsChannel } from './BffClient.js'
 import { serializeScene, base64ToF32, base64ToU32 } from './SceneSerializer.js'
 import { decompileLayout } from '../layout/LayoutDecompiler.js'
 import { ImportedMesh } from '../domain/ImportedMesh.js'
+import { isTurnable } from '../domain/turnable.js'
 import { ImportedMeshView } from '../view/ImportedMeshView.js'
 import { MeasureLine } from '../domain/MeasureLine.js'
 import { readMeasurement, measuresFromDto, measuredRefs, MEASURE_KIND } from '../domain/measurement.js'
@@ -614,10 +615,8 @@ export class SceneService extends EventEmitter {
         const normals   = dto.normals  ? base64ToF32(dto.normals)  : null
         const indices   = dto.indices  ? base64ToU32(dto.indices)  : null
         meshView.updateGeometryBuffers(positions, normals, indices)
-        if (dto.offset) {
-          meshView.cuboid.position.set(dto.offset.x, dto.offset.y, dto.offset.z)
-          meshView.updateBoxHelper()
-        }
+        meshView.place(dto.offset, dto.rotation)
+        entity.orientation.copy(meshView.cuboid.quaternion)
         entity.initCorners(meshView.getInitialCorners8())
         entity.setMesh(positions, indices)
         this._syncIdentityVisuals(entity)
@@ -908,10 +907,8 @@ export class SceneService extends EventEmitter {
       const normals   = dto.geometry.normals ? base64ToF32(dto.geometry.normals) : null
       const indices   = dto.geometry.indices ? base64ToU32(dto.geometry.indices) : null
       meshView.updateGeometryBuffers(positions, normals, indices)
-      if (dto.offset) {
-        meshView.cuboid.position.set(dto.offset.x, dto.offset.y, dto.offset.z)
-        meshView.updateBoxHelper()
-      }
+      meshView.place(dto.offset, dto.rotation)
+      entity.orientation.copy(meshView.cuboid.quaternion)
       entity.initCorners(meshView.getInitialCorners8())
       entity.setMesh(positions, indices)
       this._syncIdentityVisuals(entity)
@@ -3710,7 +3707,7 @@ export class SceneService extends EventEmitter {
       const newWorldQuat    = new Quaternion().copy(startWorldQuat).premultiply(deltaQ)
       obj.rotation.copy(parentWorldQuat.clone().conjugate().multiply(newWorldQuat))
       obj.meshView?.updateRotation(newWorldQuat)
-    } else if (obj instanceof Solid) {
+    } else if (isTurnable(obj)) {
       if (segStartOrientation && segStartPos) {
         obj.rotate(segStartOrientation, segStartPos, pivot, deltaQ)
         const rotatedCorners = obj.corners.map(c => c.clone())
@@ -3723,7 +3720,7 @@ export class SceneService extends EventEmitter {
           this._applyEntityDelta(obj, rotatedCorners, obj._position.clone(), lift)
         }
       }
-      obj.meshView?.updateGeometry(obj.corners)
+      obj.meshView?.updateGeometry(obj.corners, obj.orientation)
       obj.meshView?.updateBoxHelper()
     }
   }
@@ -3738,7 +3735,7 @@ export class SceneService extends EventEmitter {
    * Other entities' surfaces are read live; they do not move during this body's
    * own rotation (the same reading `_applyStackAssist` makes).
    *
-   * @param {Solid} obj
+   * @param {Solid|ImportedMesh} obj
    * @param {import('three').Quaternion} segStartOrientation
    * @param {Vector3} segStartPos
    * @param {Vector3[]} rotatedCorners

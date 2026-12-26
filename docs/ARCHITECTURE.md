@@ -213,8 +213,8 @@ never stored on the entity. ADR-033 abolished auto-Origin frames; **ADR-037
 (body frame architecture) reinstated them** — `createSolid()` now creates a
 body `Origin` frame, matching the ROS/URDF link-frame model.
 
-**ImportedMesh** (thin client, read-only): `{ id, name, meshView }` —
-geometry streamed from the server via WebSocket; no local graph.
+**ImportedMesh** (can be moved and turned, not edited): `{ id, name, meshView }` —
+a shape read from a STEP file on the device (ADR-217) or streamed from the server; no local graph.
 
 **AnnotatedLine / AnnotatedRegion / AnnotatedPoint** (2D map annotations,
 ADR-029): LocalGeometry entities with a `placeType`

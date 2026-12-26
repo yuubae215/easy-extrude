@@ -226,6 +226,7 @@ const SELECTION_PAINTERS = [
   { kind: 'Outliner row (colour derivation)', file: 'src/view/OutlinerRowMath.js' },
   { kind: 'Outliner row (React panel)',       file: 'src/components/Outliner/Outliner.jsx' },
   { kind: '3D body highlight + outline',      file: 'src/view/MeshView.js' },
+  { kind: '3D body light (box and imported)', file: 'src/view/bodyLight.js' },
   { kind: 'CoordinateFrame origin sphere',    file: 'src/view/CoordinateFrameView.js' },
   { kind: 'Scene graph node (React panel)',   file: 'src/components/Outliner/SceneGraph.jsx' },
   { kind: 'Mobile toolbar active tool',       file: 'src/components/Toolbar/ToolbarButton.jsx' },
@@ -441,7 +442,7 @@ const DECLARED_VOCABULARIES = {
 // eight-entry link-type colour table (only `contains` is ever offered) went with it.
 // 663 → 657 (ADR-205): the LINK NETWORK panel left with its own greys and node colours; distinct loses one.
 // 657 → 656 (ADR-213): the measuring status bar takes its colours from the tokens.
-const UNDECLARED_OCCURRENCE_BASELINE = 654
+const UNDECLARED_OCCURRENCE_BASELINE = 653
 const UNDECLARED_DISTINCT_BASELINE   = 180
 
 const HEX_LITERAL = /#[0-9a-fA-F]{6}\b|\b0x[0-9a-fA-F]{6}\b/g

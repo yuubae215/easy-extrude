@@ -7,6 +7,7 @@ test.use({ ...devices['Pixel 5'] })
 const shot = async (page, name) => { if (process.env.SHOT) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) } }
 
 test('the template opens on its values; a proposal turns every answer to yes, and the document stays as it was', async ({ page }) => {
+  test.setTimeout(120_000)   // 36 s on a usual CI machine, and past the default 60 s on one 1.6 times slower
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
