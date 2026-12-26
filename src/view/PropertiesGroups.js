@@ -145,7 +145,7 @@ export function groupRowsFor(data) {
   const contents = {
     [PROPERTIES_GROUP.SHAPE]:        'location · rotation',
     [PROPERTIES_GROUP.RELATIONS]:    'parent · links · frames · relations',
-    [PROPERTIES_GROUP.DECLARATIONS]: data.robotRole ? FRAME_DECLARATIONS[data.robotRole] : 'vision camera · place to look at',
+    [PROPERTIES_GROUP.DECLARATIONS]: data.robotRole ? FRAME_DECLARATIONS[data.robotRole] : 'vision camera · place to look at · place to put down',
   }
   return rows
     .filter(r => r.id !== PROPERTIES_GROUP.DECLARATIONS || data.robotRole || !data.locked)
@@ -187,6 +187,7 @@ export const GROUP_OF_HOME = Object.freeze({
   [DECLARATION_HOME.RELATION_PANEL]: null,
   [DECLARATION_HOME.CAMERA_PANEL]:   PROPERTIES_GROUP.DECLARATIONS,
   [DECLARATION_HOME.PLACE_PANEL]:    PROPERTIES_GROUP.DECLARATIONS,
+  [DECLARATION_HOME.PUT_PANEL]:      PROPERTIES_GROUP.DECLARATIONS,
 })
 
 /**

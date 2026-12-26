@@ -1,0 +1,533 @@
+{
+  "version": "context/0.7",
+  "meta": {
+    "name": "Robot Cell — Decide Together",
+    "baseline": null
+  },
+  "actors": [
+    {
+      "ref": "robot_engineer",
+      "role": "developer",
+      "discipline": "robot"
+    },
+    {
+      "ref": "vision_engineer",
+      "role": "developer",
+      "discipline": "vision"
+    },
+    {
+      "ref": "line_manager",
+      "role": "productionEng"
+    }
+  ],
+  "sources": [
+    {
+      "ref": "src_kickoff",
+      "kind": "utterance",
+      "by": "robot_engineer",
+      "capturedAt": "2026-12-26"
+    }
+  ],
+  "given": [],
+  "variables": [
+    {
+      "ref": "v_hand_length",
+      "unit": "mm",
+      "domain": [
+        120,
+        300
+      ],
+      "description": "From the flange to the fingertips"
+    },
+    {
+      "ref": "v_opening",
+      "unit": "mm",
+      "domain": [
+        60,
+        160
+      ],
+      "description": "Between the open fingers"
+    },
+    {
+      "ref": "v_picture_distance",
+      "unit": "mm",
+      "domain": [
+        200,
+        700
+      ],
+      "description": "From the lens to the part when the picture is taken"
+    },
+    {
+      "ref": "v_robot_distance",
+      "unit": "mm",
+      "domain": [
+        400,
+        900
+      ],
+      "description": "From the robot's axis to the middle of the tray"
+    }
+  ],
+  "requirements": [
+    {
+      "ref": "r_detail",
+      "by": "vision_engineer",
+      "owner": "vision_engineer",
+      "kpi": {
+        "name": "resolution",
+        "expr": "6038 / v_picture_distance",
+        "unit": "px/mm"
+      },
+      "criterion": {
+        "op": ">=",
+        "value": 12
+      },
+      "constrains": [
+        "v_picture_distance"
+      ],
+      "negotiability": "should",
+      "admissible": {
+        "interval": [
+          200,
+          503
+        ],
+        "source": "derived"
+      },
+      "note": "2448 px over a view 0.405 × the distance wide."
+    },
+    {
+      "ref": "r_part_off_its_spot",
+      "by": "vision_engineer",
+      "owner": "vision_engineer",
+      "kpi": {
+        "name": "view width",
+        "expr": "0.405 * v_picture_distance",
+        "unit": "mm"
+      },
+      "criterion": {
+        "op": ">=",
+        "value": 160
+      },
+      "constrains": [
+        "v_picture_distance"
+      ],
+      "negotiability": "must",
+      "admissible": {
+        "interval": [
+          395.1,
+          700
+        ],
+        "source": "derived"
+      },
+      "note": "The part is 120 mm long and can lie 20 mm off its spot on either side."
+    },
+    {
+      "ref": "r_fingers_stay_stiff",
+      "by": "robot_engineer",
+      "owner": "robot_engineer",
+      "kpi": {
+        "name": "finger bending",
+        "expr": "(v_hand_length - 90) * (v_hand_length - 90) * (v_hand_length - 90) / 40000000",
+        "unit": "mm"
+      },
+      "criterion": {
+        "op": "<=",
+        "value": 0.1
+      },
+      "constrains": [
+        "v_hand_length"
+      ],
+      "negotiability": "must",
+      "admissible": {
+        "interval": [
+          120,
+          248.7
+        ],
+        "source": "derived"
+      },
+      "note": "Grows with the cube of the finger's length (the hand without its 90 mm housing)."
+    },
+    {
+      "ref": "r_cycle_time",
+      "by": "line_manager",
+      "owner": "line_manager",
+      "kpi": {
+        "name": "cycle time",
+        "expr": "3.4 + 2 * (v_picture_distance + 30 - v_hand_length) / 400 + 600 / v_robot_distance",
+        "unit": "s"
+      },
+      "criterion": {
+        "op": "<=",
+        "value": 5.8
+      },
+      "constrains": [
+        "v_picture_distance",
+        "v_hand_length",
+        "v_robot_distance"
+      ],
+      "negotiability": "should",
+      "note": "Down and up again between the picture and the grip at 400 mm/s, and the turn from the tray to the conveyor and back. An estimate, not a simulation."
+    }
+  ],
+  "decisions": [
+    {
+      "ref": "d_first_design",
+      "resolves": [
+        "v_hand_length",
+        "v_opening",
+        "v_picture_distance",
+        "v_robot_distance"
+      ],
+      "nominals": {
+        "v_hand_length": 150,
+        "v_opening": 124,
+        "v_picture_distance": 460,
+        "v_robot_distance": 650
+      },
+      "decidedBy": [
+        "robot_engineer",
+        "vision_engineer"
+      ],
+      "status": "proposed",
+      "rationale": "The first design, each value chosen on its own. Try the values together to see what it misses."
+    }
+  ],
+  "specification": {
+    "layout": {
+      "version": "layout/1.0",
+      "meta": {
+        "name": "Pick from a tray, put on a conveyor",
+        "description": "A hand with a camera beside it takes a part out of a deep tray and puts it between the guides of a conveyor. Four values hang together: change one, and what the others may be changes with it."
+      },
+      "strategy": "manual",
+      "entities": [
+        {
+          "ref": "robot_pedestal",
+          "type": "Solid",
+          "name": "Pedestal",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 200
+          },
+          "dimensions": {
+            "x": 300,
+            "y": 300,
+            "z": 400
+          }
+        },
+        {
+          "ref": "robot_base",
+          "type": "CoordinateFrame",
+          "name": "Robot",
+          "robotRole": "base",
+          "robotModel": "ur5e",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 400
+          }
+        },
+        {
+          "ref": "tcp",
+          "type": "CoordinateFrame",
+          "name": "Hand",
+          "robotRole": "tcp",
+          "mountedOn": "flange",
+          "parentRef": "robot_base",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": {
+              "$variable": "v_hand_length"
+            }
+          },
+          "hand": {
+            "kind": "parallelJaw",
+            "maxOpening": {
+              "$variable": "v_opening"
+            },
+            "fingerClearance": 8,
+            "body": {
+              "kind": "cylinder",
+              "radius": 40,
+              "length": 90
+            },
+            "fingers": {
+              "length": {
+                "$expr": "v_hand_length - 90"
+              },
+              "thickness": 10,
+              "width": 20
+            }
+          }
+        },
+        {
+          "ref": "hand_camera",
+          "type": "CoordinateFrame",
+          "name": "Hand camera",
+          "parentRef": "tcp",
+          "position": {
+            "x": 0,
+            "y": 75,
+            "z": {
+              "$expr": "40 - v_hand_length"
+            }
+          },
+          "description": "Beside the hand, looking where it points; it stays on the flange however long the hand is.",
+          "camera": {
+            "fovHalfAngles": {
+              "horizontal": 0.2,
+              "vertical": 0.168
+            },
+            "resolution": {
+              "width": 2448,
+              "height": 2048
+            }
+          }
+        },
+        {
+          "ref": "bench",
+          "type": "Solid",
+          "name": "Bench",
+          "position": {
+            "x": {
+              "$variable": "v_robot_distance"
+            },
+            "y": 0,
+            "z": 170
+          },
+          "dimensions": {
+            "x": 560,
+            "y": 460,
+            "z": 340
+          }
+        },
+        {
+          "ref": "tray",
+          "type": "Solid",
+          "name": "Tray",
+          "position": {
+            "x": {
+              "$variable": "v_robot_distance"
+            },
+            "y": 0,
+            "z": 410
+          },
+          "dimensions": {
+            "x": 420,
+            "y": 320,
+            "z": 140
+          },
+          "innerDimensions": {
+            "x": 400,
+            "y": 300,
+            "z": 130
+          }
+        },
+        {
+          "ref": "part",
+          "type": "Solid",
+          "name": "Part",
+          "position": {
+            "x": {
+              "$expr": "v_robot_distance + 90"
+            },
+            "y": 75,
+            "z": 380
+          },
+          "dimensions": {
+            "x": 120,
+            "y": 80,
+            "z": 60
+          }
+        },
+        {
+          "ref": "conveyor",
+          "type": "Solid",
+          "name": "Conveyor",
+          "position": {
+            "x": {
+              "$variable": "v_robot_distance"
+            },
+            "y": 560,
+            "z": 170
+          },
+          "dimensions": {
+            "x": 560,
+            "y": 300,
+            "z": 340
+          }
+        },
+        {
+          "ref": "guide_left",
+          "type": "Solid",
+          "name": "Guide left",
+          "position": {
+            "x": {
+              "$variable": "v_robot_distance"
+            },
+            "y": 630,
+            "z": 360
+          },
+          "dimensions": {
+            "x": 560,
+            "y": 10,
+            "z": 40
+          }
+        },
+        {
+          "ref": "guide_right",
+          "type": "Solid",
+          "name": "Guide right",
+          "position": {
+            "x": {
+              "$variable": "v_robot_distance"
+            },
+            "y": 490,
+            "z": 360
+          },
+          "dimensions": {
+            "x": 560,
+            "y": 10,
+            "z": 40
+          }
+        },
+        {
+          "ref": "put_down",
+          "type": "CoordinateFrame",
+          "name": "On the conveyor",
+          "parentRef": "conveyor",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 170
+          },
+          "putPlace": {
+            "turns": [
+              90,
+              180,
+              270
+            ]
+          }
+        }
+      ],
+      "constraints": []
+    },
+    "trace": [
+      {
+        "from": "r_detail",
+        "to": "hand_camera",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_part_off_its_spot",
+        "to": "hand_camera",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_part_off_its_spot",
+        "to": "part",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_fingers_stay_stiff",
+        "to": "tcp",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "robot_base",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "robot_pedestal",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "bench",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "tray",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "conveyor",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "put_down",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "guide_left",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "guide_right",
+        "kind": "constrains"
+      }
+    ]
+  },
+  "acceptance": [
+    {
+      "ref": "a_hand_fits",
+      "mode": "static",
+      "predicate": {
+        "kind": "hand_fits",
+        "hand": "tcp",
+        "target": "part",
+        "gripDepth": 30
+      },
+      "requires": []
+    },
+    {
+      "ref": "a_camera_sees",
+      "mode": "static",
+      "predicate": {
+        "kind": "camera_sees",
+        "camera": "hand_camera",
+        "target": "part",
+        "lookDistance": {
+          "$variable": "v_picture_distance"
+        },
+        "margin": 20
+      },
+      "requires": []
+    },
+    {
+      "ref": "a_can_grip",
+      "mode": "static",
+      "predicate": {
+        "kind": "can_grip",
+        "robot": "robot_base",
+        "target": "part",
+        "gripDepth": 30,
+        "preGraspDistance": 100,
+        "clearance": 5
+      },
+      "requires": []
+    },
+    {
+      "ref": "a_can_place",
+      "mode": "static",
+      "predicate": {
+        "kind": "can_place",
+        "place": "put_down",
+        "robot": "robot_base",
+        "target": "part",
+        "gripDepth": 30,
+        "preGraspDistance": 100,
+        "clearance": 5
+      },
+      "requires": []
+    }
+  ]
+}

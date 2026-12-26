@@ -1,0 +1,215 @@
+GOALS adr214_one_hold_for_picking_and_putting
+
+goal OnePoseAnswersThemTogether
+uuid 318dc3a8-4236-4cbd-a32a-f13af71b9ca6
+summary "ADR-214 は L_hidden を下げる: 掴める・置ける・手首カメラで見えるが、それぞれ実際に取れる 1 つの姿勢で判定され、取る側で決めた掴み方が置く側で覆ることが評価の時点で見える"
+state ToBeDeveloped
+labels schema-adr, adr-214, term-l-hidden, change-judgement-scope
+artifacts
+- "docs/adr/ADR-214-one-hold-for-picking-and-putting.md"
+
+    context SeparateYesesWereNotOnePose
+    uuid c25cfa48-3a91-4ca3-84c0-619b31e0c650
+    summary "現状: 開きの検査と当たらない検査は別々の姿勢を問い、置く所の検査は無く、手首カメラは判定しなかった (2026-12-26、main b9cc9e1)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 75b8aae3-0629-43d8-9b7b-5dbce94aeaec
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 3e206e33-0adb-4279-9182-beaca94ca334
+        summary "結論まで安く速く着く: 閉形式の逆運動学・アームの形・当たりの判定は在る物を使い、掴み方の並べ方と置き先だけを足す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 15576eea-58bb-4cb2-a931-c29ab92dd60d
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 04a5ae07-cbb2-4f5f-bb6e-d2c98a1e7aff
+                summary "1 段で、1 つの姿勢で掴む・置く・見るを判定でき、答えが姿勢として正しいと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 8afbcefc-d94f-4288-8c14-49288aa35ed8
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 1c8cfd4e-b1b0-491e-ad4a-47706b9b6424
+                    summary "答えの関節角を順運動学に戻し、指先とレンズが言った所に在ることを問う"
+                    artifacts
+                    - "src/context/GripPreconditions.test.js"
+                    - "src/context/WristCamera.test.js"
+
+                goal StageTrial
+                uuid 2cb9625e-6e4d-4d8d-88ad-f081276a8a8b
+                summary "当事者が自分のスマホで置き先を言い、答えと姿勢を読めると分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid d21b9cd6-8bdc-472a-9c20-16ff6e27a70b
+                    summary "工数: 見積 当事者 10 分"
+
+                    assumption TryItOnThePhone
+                    uuid bf15aa34-6ebb-4222-b776-061058e473ce
+                    summary "台の上の座標系を置き先にし、部品から置けるかを問い、姿勢を見る。迷った箇所と、答えが出るまでの待ちを聞く 満期=DATE:2027-01-31"
+
+                    solution TheTrialIsStillOwed
+                    uuid 1523b6ce-64a9-426a-b8c1-1f035d8b2545
+                    summary "ADR-214 の「検証」が、まだ試していないと書く"
+                    artifacts
+                    - "docs/adr/ADR-214-one-hold-for-picking-and-putting.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 3bb953a7-b003-445c-992c-9835b51a7f28
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid f3772229-ea1b-4c61-9fe7-8c945d81b1cd
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid ce5bdca0-d3bb-4fe2-8a5b-2975027a7313
+                summary "掴む深さまで指を入れた 1 つの姿勢で、届く・当たらないを問う"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 9b2eb946-def9-4db5-8850-1ba705caf2c5
+                    summary "一般形: 把持姿勢の列挙と、逆運動学・干渉での絞り込み"
+
+                    justification D1Rejected
+                    uuid 5ba038c2-7baa-437d-9bba-2c4d54f49325
+                    summary "却下: 開きの検査と当たらない検査の yes を足す — 別々の姿勢の yes になる"
+
+                    solution D1Evidence
+                    uuid 0e9a54b8-6404-43dd-8330-b7bd7efff395
+                    summary "指先の位置を順運動学で確かめ、傾けたときだけ取れるセルを問う"
+                    artifacts
+                    - "src/context/GripPreconditions.test.js"
+
+                goal D2Decision
+                uuid 4224759c-48dc-46ff-9755-7ef319f28602
+                summary "取った掴み方のままで置けるかを問い、持ち替えが要るときはそう言う"
+                labels decision-D2
+
+                    context D2Form
+                    uuid a34fa866-2760-4c18-9c3b-a394e7782130
+                    summary "一般形: 部品の座標で持った掴み方の集合の、取る所と置く所での共通部分"
+
+                    justification D2Rejected
+                    uuid 718222db-f47d-4dee-b9c1-55c75c902be2
+                    summary "却下: 2 か所を別々に判定する — 持ち替えの要る組を yes と言う"
+
+                    solution D2Evidence
+                    uuid ce8f2fd3-cb8c-4302-a07b-42e1f60e8b83
+                    summary "掴み方が合わないセルが no_shared_grip になると問う"
+                    artifacts
+                    - "src/context/GripPreconditions.test.js"
+
+                goal D3Decision
+                uuid 07cde06f-3a12-4a9b-a43c-77910ab2fb77
+                summary "置き先は置く台から下がる座標系で、言っていない向きは問わないと添える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 5611e058-be2b-483a-9743-ef403c771439
+                    summary "一般形: 座標系の木の上の目標姿勢"
+
+                    justification D3Rejected
+                    uuid e7393b5d-ccfb-421f-b03d-11ee09785f6e
+                    summary "却下: 四方のどの向きでもよいと見なす — 次の工程が受けない向きを yes と言う"
+
+                    solution D3Evidence
+                    uuid 04672dd4-3307-40ab-82bf-243a4c6e3c87
+                    summary "向きを言ったときだけ置けるセルと、読めない宣言を問う"
+                    artifacts
+                    - "e2e/put-place-phone.spec.js"
+                    - "src/domain/putPlace.test.js"
+                    - "src/context/GripPreconditions.test.js"
+                    - "src/context/DocBuilder.test.js"
+
+                goal D4Decision
+                uuid 07c82bc9-24b2-4861-bc5d-e2adc28c3569
+                summary "手首カメラは、撮る距離を言えば、写る・手が入らない・届く・当たらないを同じ姿勢で問う"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid 4c243233-1dfa-4c93-8fcc-d83b767aec8f
+                    summary "一般形: 目に対する手の位置 (eye-in-hand) の視点計画。崩れ: 正対した視点だけを問い、斜めから撮る案は問わない"
+
+                    justification D4Rejected
+                    uuid 8d2ca273-3522-4461-9797-124a5ce113a7
+                    summary "却下: 今の姿勢で判定する — 撮る姿勢ではない所で答える"
+
+                    solution D4Evidence
+                    uuid b8d11a4b-9d8c-4fac-a91b-3ef6263db53c
+                    summary "レンズの位置を順運動学で確かめ、4 つの no を問う"
+                    artifacts
+                    - "e2e/put-place-phone.spec.js"
+                    - "src/context/WristCamera.test.js"
+                    - "src/robotics/convexMeet.test.js"
+
+                goal D5Decision
+                uuid e48605b1-5ea5-4bbd-8011-4044db680800
+                summary "言っていないことは埋めず、何を言えばよいかを返す"
+                labels decision-D5
+
+                    context D5Form
+                    uuid f59b2f06-f4b0-4118-ad6d-a4c81e54ac71
+                    summary "一般形: 未宣言と既定値を分ける"
+
+                    justification D5Rejected
+                    uuid 181894e8-42cb-49fa-aff9-472204a1912e
+                    summary "却下: 掴む深さを指の長さの半分と見なす — 誰も言っていない数で yes と言う"
+
+                    solution D5Evidence
+                    uuid 20585e10-ecf4-4a14-91d4-6772c68a2a49
+                    summary "手・深さ・距離の無いときの答えを問う"
+                    artifacts
+                    - "src/context/GripPreconditions.test.js"
+                    - "src/context/WristCamera.test.js"
+
+                goal D6Decision
+                uuid 1190829c-50ca-43a6-a14b-26a93f9f07ed
+                summary "検証・画面・コマンドラインが、同じ 1 か所の判定を読む"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 11dcd001-e3dd-4b0a-b6c4-e47d27e27542
+                    summary "一般形: 種類で振り分ける 1 つの窓口"
+
+                    justification D6Rejected
+                    uuid bee0cec0-934e-469e-8420-5d06cc98292f
+                    summary "却下: 呼ぶ側がそれぞれ種類を見る — 足した種類が片方で黙って抜ける"
+
+                    solution D6Evidence
+                    uuid 016edb7e-e4ae-4717-9558-b646cae1f672
+                    summary "文書の検証とコマンドラインから同じ問いをする"
+                    artifacts
+                    - "src/context/GripPreconditions.test.js"
+                    - "src/CliCheck.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 13276005-7f7a-4454-a536-2e94716e9af5
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid f9a9c614-a1a7-459d-8e40-57ae6286f42b
+            summary "残しと崩れごとに論じる"
+
+                goal OnlySquareViewsAreAsked
+                uuid e2aaf27e-9bac-4c6d-b7ea-d9ac26fa5d31
+                summary "斜めからなら撮れる場所を no と言うことを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenATiltedViewIsNeeded
+                    uuid 8d16deeb-c6be-4d73-aeb6-b138d5ff4e3e
+                    summary "崩れを開き直す条件: 正対では撮れず、斜めから撮るセルの報告が出る"
+
+                    solution TheBreakIsRecorded
+                    uuid 19b5a679-2e73-4a0d-b690-7f851126d594
+                    summary "ADR-214 の D4 と「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-214-one-hold-for-picking-and-putting.md"

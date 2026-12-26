@@ -69,10 +69,10 @@ import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
   setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, addConstraint, removeConstraint, setFrameParent, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
-  adoptSceneEntities, addCheck, setCheckValue, setCheckTarget, addLookPlace, setLookArea, removeLookPlace, setEntityName, checksAbout, docDeclaresEntity, claimArrangement, claimUnclaimed,
+  adoptSceneEntities, addCheck, setCheckValue, setCheckTarget, addLookPlace, setLookArea, setPutPlace, removeLookPlace, setEntityName, checksAbout, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
-import { sensingCheckFor } from '../context/SensingCheckOffers.js'
+import { sensingCheckFor, asksWhatIsAround } from '../context/SensingCheckOffers.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
@@ -123,6 +123,7 @@ import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { TrialView } from '../view/TrialView.js'
+import { ManyTrialController } from './ManyTrialController.js'
 import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
 import { PROPERTIES_GROUP } from '../view/PropertiesGroups.js'
@@ -133,6 +134,7 @@ import { middleOf } from '../context/TrialRange.js'
 import conflictContext from '../../examples/cell_conflict_context.json' with { type: 'json' }
 import regionContext from '../../examples/cell_region_context.json' with { type: 'json' }
 import phase2Context from '../../examples/cell_phase2_context.json' with { type: 'json' }
+import togetherContext from '../../examples/cell_together_context.json' with { type: 'json' }
 import roboticsContext from '../../examples/cell_robotics_context.json' with { type: 'json' }
 import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
@@ -152,6 +154,7 @@ const TEMPLATE_DOCS = {
   'cell_region_context.json':   regionContext,
   'cell_phase2_context.json':   phase2Context,
   'cell_robotics_context.json': roboticsContext,
+  'cell_together_context.json': togetherContext,
 }
 
 // Fail loudly at module load if the catalog references a file with no bundled doc
@@ -209,9 +212,29 @@ export class ContextController {
     /**
      * The bar under the 3D view: a value being tried (ADR-209) or approved (ADR-211). 0..1, and 0 while an overlay is open.
      * @type {({kind: 'try'} & NonNullable<ReturnType<import('../service/ContextService.js').ContextService['trialOf']>>)
-     *   |({kind: 'approve'} & NonNullable<ReturnType<import('../service/ContextService.js').ContextService['approvalOf']>>)|null}
+     *   |({kind: 'approve'} & NonNullable<ReturnType<import('../service/ContextService.js').ContextService['approvalOf']>>)
+     *   |import('./ManyTrialController.js').ManyBar|null}
      */
     this._valueBar = null
+    /** Several values tried together (ADR-215); it is open exactly while `_valueBar.kind` is 'many'. */
+    this._many = new ManyTrialController({
+      ctxService: this._ctxService,
+      setBar: bar => this._setValueBar(bar),
+      poseChanged: () => this._ctrl._graspCtrl?.syncTriedPose?.(),
+      failed: message => {
+        this._ctrl._uiView.showToast(`Could not work out the answers: ${message}`, { type: 'error' })
+        this.closeValueBar()
+      },
+      createView: () => new TrialView(this._ctrl._sceneView.scene, document.body),
+      sceneIdOf: ref => this._ctxService.sceneIdForRef(ref),
+      drawDecided: (refs, drawn) => {
+        for (const ref of refs) {
+          const id = this._ctxService.sceneIdForRef(ref)
+          // An eye somebody closed stays closed.
+          this._ctrl._scene.objects.get(id)?.meshView.setVisible(drawn && this._ctrl._service.isExplicitVisible(id))
+        }
+      },
+    })
     /** While the bar is open: the pixels a check asked across each thing it was turned from (ADR-210 D2). */
     this._pixelsAsked = new Map()
     /** @type {UncertaintyGhostView|null} live admissible-interval ghost (sole owner) */
@@ -325,6 +348,12 @@ export class ContextController {
     registerCallback('onAgendaGuards',           (row)        => this.guardsFor(row))
     registerCallback('onTryValue',               (conflictRef, nominal) => this.tryValue(conflictRef, nominal))
     registerCallback('onTryVariable',            (variable)   => this.openTrialBar(variable))
+    registerCallback('onTryTogether',            ()           => this.openManyBar())
+    registerCallback('onMoveTried',              (ref, value) => this._many.setValue(ref, value))
+    registerCallback('onTakeProposal',           ()           => this._many.takeProposal())
+    registerCallback('onStartTrialAgain',        ()           => this._many.startAgain())
+    registerCallback('onChooseAnswer',           (ref)        => this._many.choose('answer', ref))
+    registerCallback('onChooseValue',            (ref)        => this._many.choose('value', ref))
     registerCallback('onValueBarClose',          ()           => this.closeValueBar())
     registerCallback('onShowApprovalSteps',      ()           => this.showApprovalSteps())
     registerCallback('onChooseLook',             (check, what) => this.chooseLook(check, what))
@@ -344,6 +373,7 @@ export class ContextController {
     registerCallback('onAddLookPlace',           (partId) => this.pickLookPlace(partId))
     registerCallback('onSelectLookPlace',        (id) => this.selectPlaced(id))
     registerCallback('onSetLookArea',            (frameId, area) => this.setLookArea(frameId, area))
+    registerCallback('onSetPutPlace',            (frameId, place) => this.setPutPlace(frameId, place))
     registerCallback('onSetCheckValue',          (ref, key, value) => this.setCheckValue(ref, key, value))
     registerCallback('onRemoveCheck',            (ref)        => this.removeCheck(ref))
     registerCallback('onExportCtxJson',          ()           => this.exportContextFile())
@@ -494,7 +524,7 @@ export class ContextController {
       this._ctrl._uiView.showToast(`Template definition not found: ${meta.source.file}`, { type: 'error' })
       return
     }
-    this._loadThen(doc, () => this._startNegotiation())
+    this._loadThen(doc, () => (meta.together ? this.openManyBar() : this._startNegotiation()))
   }
 
   /*
@@ -907,28 +937,45 @@ export class ContextController {
    * @param {{size?: number[]}|null} area
    */
   setLookArea(frameId, area) {
-    const ref = this._ctxService.refForSceneId(frameId)
-    const label = area === null ? 'Not a place to look at' : 'Set place to look at'
-    const failMsg = 'Could not save the place'
-    if (ref) {
-      const beforeDoc = this._ctxService.getDoc()
-      const gone = area === null ? checksAbout(beforeDoc, ref).length : 0
-      return this._runDocEdit(beforeDoc, setLookArea(beforeDoc, ref, area), label, failMsg).then(ok => { if (ok) this._sayChecksGone(gone) })
-    }
-    if (area === null) return
-    const sceneJson = this._ctrl._service.snapshotJson()
-    const plan = planAdoptionOf(sceneJson, [frameId], this._documentReading())
-    return this._adoptAndWrite(sceneJson, plan, doc => setLookArea(doc, plan.refOf.get(frameId), area), label, failMsg)
+    return this._declareFrame(frameId, area, setLookArea, area === null ? 'Not a place to look at' : 'Set place to look at')
   }
 
   /**
-   * A place to look at leaves the document with the checks about it (ADR-208): left only
+   * Say that parts are put down at a frame, which directions are fine, or (`null`) make it a
+   * plain frame again (ADR-214) — as `setLookArea`.
+   * @param {string} frameId  scene id
+   * @param {{turns?: number[]}|null} place
+   */
+  setPutPlace(frameId, place) {
+    return this._declareFrame(frameId, place, setPutPlace, place === null ? 'Not a place to put down' : 'Set place to put down')
+  }
+
+  /** What a frame is said to be, written on it in the document; a frame only on the screen enters with it. */
+  _declareFrame(frameId, value, write, label) {
+    const ref = this._ctxService.refForSceneId(frameId)
+    const failMsg = 'Could not save the place'
+    if (ref) {
+      const beforeDoc = this._ctxService.getDoc()
+      const gone = value === null ? checksAbout(beforeDoc, ref).length : 0
+      return this._runDocEdit(beforeDoc, write(beforeDoc, ref, value), label, failMsg).then(ok => { if (ok) this._sayChecksGone(gone) })
+    }
+    if (value === null) return
+    const sceneJson = this._ctrl._service.snapshotJson()
+    const plan = planAdoptionOf(sceneJson, [frameId], this._documentReading())
+    return this._adoptAndWrite(sceneJson, plan, doc => write(doc, plan.refOf.get(frameId), value), label, failMsg)
+  }
+
+  /** The place to look at or to put down that a frame is, or undefined for a plain one. */
+  _placeOf(id) { return [...this._ctxService.lookPlaces(), ...this._ctxService.putPlaces()].find(p => p.id === id) }
+
+  /**
+   * A place to look at, or to put down, leaves the document with the checks about it (ADR-208): left only
    * off the screen, the next change of the document would bring it back.
    * @param {string} id  scene id
    * @returns {boolean} false = not a place; the caller deletes it as any other thing
    */
-  removeLookPlace(id) {
-    const place = this._ctxService.lookPlaces().find(p => p.id === id)
+  removePlace(id) {
+    const place = this._placeOf(id)
     if (!place) return false
     const beforeDoc = this._ctxService.getDoc()
     const gone = checksAbout(beforeDoc, place.ref).length
@@ -937,9 +984,9 @@ export class ContextController {
     return true
   }
 
-  /** @returns {boolean} false = not a place to look at; the caller names it as any other thing */
-  renameLookPlace(id, name) {
-    const place = this._ctxService.lookPlaces().find(p => p.id === id)
+  /** @returns {boolean} false = not a place; the caller names it as any other thing */
+  renamePlace(id, name) {
+    const place = this._placeOf(id)
     if (!place) return false
     const beforeDoc = this._ctxService.getDoc()
     this._runDocEdit(beforeDoc, setEntityName(beforeDoc, place.ref, name), 'Rename', 'Could not save the name')
@@ -947,7 +994,9 @@ export class ContextController {
   }
 
   /** What a frame's panel shows of the place it is, or nothing for a plain frame. */
-  lookPlacePanel(id) {
+  placePanel(id) {
+    const put = this._ctxService.putPlaces().find(p => p.id === id)
+    if (put) return { lookArea: null, putPlace: put.turns ? { turns: put.turns } : {}, sensing: null }
     const place = this._ctxService.lookPlaces().find(p => p.id === id)
     if (!place) return { lookArea: null, sensing: null }
     return { lookArea: place.size ? { size: place.size } : {}, sensing: this._ctrl._graspCtrl.sensingDevicesFor(id) }
@@ -955,6 +1004,9 @@ export class ContextController {
 
   /** True while a tried value is drawn; it draws the places it asks about itself. */
   get isTrying() { return this._trial !== null }
+
+  /** The tool a robot is drawn with while values are tried together; null = its own. @param {string|null|undefined} tcpId */
+  triedToolOf(tcpId) { return this._many.triedToolOf(tcpId) }
 
   _sayChecksGone(count, what = null) {
     const checks = count === 0 ? null : count === 1 ? 'the check about it' : `the ${count} checks about it`
@@ -1053,16 +1105,17 @@ export class ContextController {
    *   frame, the hand's tcp, or the robot's base
    * @param {string} partId    scene id of the Solid, or of a place to look at (ADR-208)
    */
-  addSensingCheck({ kind, id: sceneId, ref: deviceRef }, partId) {
+  addSensingCheck(device, partId) {
+    const { kind, id: sceneId, ref: deviceRef, place } = device
     // A camera that waits for a value has no scene id: its ref names it here too.
     const deviceId = sceneId ?? deviceRef
     const ids = [deviceId, partId]
     const known = new Map(ids.map(id => [id, sceneId == null && id === deviceRef ? deviceRef : this._ctxService.refForSceneId(id)]))
     const label = 'Add check'
     const failMsg = 'Could not add the check'
-    const writeWith = refOf => doc => addCheck(doc, sensingCheckFor(kind, refOf(deviceId), refOf(partId)))
+    const writeWith = refOf => doc => addCheck(doc, sensingCheckFor(kind, refOf(deviceId), refOf(partId), place?.ref ?? null))
     const missing = ids.filter(id => known.get(id) == null)
-    const around = kind === 'collision_free' ? this._ctxService.bodiesOnlyOnScreen().filter(b => b.writable && !ids.includes(b.id)).map(b => b.id) : []
+    const around = asksWhatIsAround(device) ? this._ctxService.bodiesOnlyOnScreen().filter(b => b.writable && !ids.includes(b.id)).map(b => b.id) : []
     if (missing.length + around.length === 0) {
       const beforeDoc = this._ctxService.getDoc()
       return this._runDocEdit(beforeDoc, writeWith(id => known.get(id))(beforeDoc), label, failMsg)
@@ -1156,6 +1209,7 @@ export class ContextController {
     queueMicrotask(() => {
       this._bodiesNoted = false
       this._refreshDocReadModels()
+      if (this._valueBar?.kind === 'many') this._refreshManyBar()   // the arm is asked about them too
     })
   }
 
@@ -2846,6 +2900,23 @@ export class ContextController {
     this.tryValue(bar.conflict.ref, first ?? middleOf(bar.scale))
   }
 
+  /**
+   * Open the bar that tries several values together (ADR-215). It begins with the decided
+   * values, those not decided yet in the middle of their scale.
+   * @param {import('../context/ManyTrial.js').Values|null} [values]  begin with these instead
+   */
+  openManyBar(values = null) {
+    this.closeValueBar()
+    const bar = this._many.open(values)
+    if (!bar) {
+      this._ctrl._uiView.showToast('Fewer than two values to move together. A value needs a range to be moved on.', { type: 'info' })
+      return
+    }
+    this.exit()
+    this._ctrl.closeDrawers()
+    this._setValueBar(bar)
+  }
+
   /** The one bar under the 3D view takes the requirements panel's place, and the drawers' off it. */
   _openValueBar(bar) {
     this.closeValueBar()
@@ -2931,7 +3002,9 @@ export class ContextController {
     this._ctrl._lookAreaDrawHandler?.cancel({ turnBack })   // asked for from Properties too, with no bar
     if (!this._valueBar) return
     if (this._valueBar.kind === 'try') this.tryValue(this._valueBar.conflict.ref, null)
+    this._many.close()
     this._setValueBar(null)
+    this._ctrl._graspCtrl?.syncTriedPose?.()
   }
 
   /**
@@ -2950,11 +3023,19 @@ export class ContextController {
   _refreshValueBar() {
     if (!this._valueBar) return
     if (this._valueBar.kind === 'approve') { this._refreshApprovalBar(); return }
+    if (this._valueBar.kind === 'many') { this._refreshManyBar(); return }
     const bar = this._ctxService.loaded ? this._ctxService.trialOf(this._valueBar.conflict.variable) : null
     if (!bar) { this.closeValueBar(); return }
     this._setValueBar({ kind: 'try', ...bar })
     // The same value again: what it places stands where the person last looked at it.
     if (this._trial) this.tryValue(bar.conflict.ref, this._trial.nominal, { moveView: false })
+  }
+
+  /** Asked again of the new document, with the values as they stand: a proposal about the old one is dropped. */
+  _refreshManyBar() {
+    const bar = this._ctxService.loaded ? this._many.open(this._many.values) : null
+    if (bar) this._setValueBar(bar)
+    else this.closeValueBar()
   }
 
   /** Approved: the next step takes the bar; after the last one it closes. */
@@ -3280,6 +3361,7 @@ export class ContextController {
     // no checks" (the blanked list). Same edge as their summary, so the two
     // cannot disagree.
     ui.contextSetChecks(this._ctxService.loaded ? this._ctxService.projectChecks() : [])
+    ui.contextSetCanTryTogether(this._ctxService.manyTrialOf() !== null)
     // With where each variable stands, for the Document tab and Properties while
     // the requirements panel is closed (ADR-193) — same edge, one write.
     ui.contextSetVars(
@@ -3373,6 +3455,7 @@ export class ContextController {
       this._intakeGhost.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     }
     this._trial?.view.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, useUIStore.getState().context.lookDrawing)
+    this._many.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     // Parametric asset ghost pulse (ADR-063 Phase 4) — live, uncommitted preview.
     this._assetPreview?.tick(t)
     if (this._mode === 'author') {

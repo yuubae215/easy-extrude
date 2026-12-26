@@ -11,7 +11,7 @@ import { CHECK_WORD } from '../ContextDemo/NegotiationClusterView.jsx'
  */
 
 /** The answer's mark, so that it is not told by colour alone. */
-const MARK = Object.freeze({ pass: '✓', fail: '✕', blocked: '?' })
+export const MARK = Object.freeze({ pass: '✓', fail: '✕', blocked: '?' })
 
 export const press = (enabled) => ({
   minHeight: '44px', padding: '4px 12px', background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '6px',

@@ -1,0 +1,99 @@
+/**
+ * ManyTrialWords — the sentences of the bar that tries several values together (ADR-215). Pure.
+ */
+import { kpiWords, rangeWords, valueWords } from './RangeWords.js'
+import { panelNumber } from './PanelNumbers.js'
+
+/** What a check is about, short enough for a button on a phone. Every kind that can be asked here has a row (原則 #31). */
+const CHECK_SHORT = Object.freeze({
+  camera_sees: 'camera sees it', hand_fits: 'hand opens enough', can_grip: 'can pick up', can_place: 'can put down',
+  robot_reach: 'arm reaches', collision_free: 'touches nothing',
+  no_overlap: 'no overlap', reach_covers: 'reach covers', swept_volume: 'swept volume',
+})
+
+/** @param {{kind: string}} check  a row of `ContextService.rowsOfMany().checks` */
+export function checkShort({ kind }) {
+  if (!CHECK_SHORT[kind]) throw new Error(`ManyTrialWords: undeclared check kind "${kind}" — add it to CHECK_SHORT`)
+  return CHECK_SHORT[kind]
+}
+
+/**
+ * `resolution` `13.13` `px/mm`, or the variable's name where no number is computed. In parts, so that
+ * the number can have a place of its own width: it changes while the buttons beside it are read.
+ * @param {{requirement: object, kpi: number|null}} row
+ * @returns {{name: string, number: string|null, unit: string}}
+ */
+export function requirementShort({ requirement: r, kpi }) {
+  return kpi === null ? { name: r.kpi?.name ?? r.constrains.join(', '), number: null, unit: '' }
+    : { name: r.kpi.name, number: panelNumber(roundTo(kpi)), unit: r.kpi.unit ?? '' }
+}
+
+/** What is behind a requirement's answer. */
+export function requirementWhy({ requirement: r, status, kpi, needs }) {
+  if (status === 'blocked') return needs.join(' · ')
+  return kpi === null ? `needs ${r.constrains[0]} at ${rangeWords(r.admissible.interval)}` : kpiWords(r, roundTo(kpi))
+}
+
+/** Three figures are enough to compare by. */
+const roundTo = (x) => Number(x.toPrecision(4))
+
+/**
+ * How many say yes. What no value here answers is counted apart, so that "all" is never said of it.
+ * @param {{status: string, ref: string}[]} rows
+ * @param {string[]} open  refs no value here answers
+ */
+export function countWords(rows, open) {
+  const asked = rows.filter(r => !open.includes(r.ref)), yes = asked.filter(r => r.status === 'pass').length
+  const rest = rows.length - asked.length
+  return `${asked.length === 0 ? 'Nothing is asked of these values' : yes === asked.length ? `All ${yes} say yes` : `${yes} of ${asked.length} say yes`}${rest ? `, ${rest} cannot be told yet` : ''}`
+}
+
+/**
+ * Where a knob works while the others stay: `195–248 mm`, or that moving it alone does not get there.
+ * @param {{ranges: {from: number, to: number}[], current: boolean}|undefined} range @param {string|null} unit
+ */
+export function knobRangeWords(range, unit) {
+  if (!range?.current) return 'asking…'
+  if (range.ranges.length === 0) return 'not by this alone'
+  const last = range.ranges.length - 1
+  return range.ranges.map(({ from, to }, i) => {
+    const end = i === last ? valueWords(to, unit ?? undefined) : panelNumber(to)
+    return from === to ? end : `${panelNumber(from)}–${end}`
+  }).join(', ')
+}
+
+const SEARCHING = Object.freeze({ says: 'Looking for the fewest changes that make every answer yes…', changes: Object.freeze([]), press: null })
+
+/** `v_hand_length 150 → 195 mm`, one per changed value. */
+export const changesWords = ({ changed, values }, from, knobs) => changed.map(ref =>
+  `${ref} ${panelNumber(from[ref])} → ${valueWords(values[ref], knobs.find(k => k.ref === ref).unit ?? undefined)}`)
+
+/** The answers that say no, or could: what no value here answers is not among them. */
+const refused = ({ requirements, checks, open }) => [...requirements, ...checks].some(r => r.status !== 'pass' && !open.includes(r.ref))
+
+/**
+ * What the bar's one place for words says while no answer is pressed. It always says something:
+ * the place keeps its height, and between a moved value and its answers the words stay as they were.
+ * @param {import('../controller/ManyTrialController.js').ManyBar} bar
+ * @returns {{says: string, changes: string[], press: string|null}}
+ */
+export function proposalWords(bar) {
+  const { proposal: p, values, knobs, requirements } = bar
+  const count = n => (n === 1 ? 'one value' : `${n} values`)
+  switch (p.kind) {
+    case 'not_asked':
+      if (!bar.answered) return { says: 'Asking…', changes: [], press: null }
+      if (!refused(bar)) return { says: 'Nothing has to change. Move a value to see what it does to the answers.', changes: [], press: null }
+      return SEARCHING
+    case 'searching': return SEARCHING
+    case 'found': return { says: `Change ${count(p.changed.length)} and every answer is yes:`, changes: changesWords(p, values, knobs), press: 'Try these' }
+    case 'none': {
+      const said = `No combination found (${p.tried} tried).`
+      if (!p.concession) return { says: `${said} No single requirement stands in the way alone.`, changes: [], press: null }
+      const { requirement: r } = requirements.find(x => x.ref === p.concession.requirement)
+      return { says: `${said} Every other answer is yes if ${r.kpi.name} may be ${valueWords(roundTo(p.concession.kpi), r.kpi.unit)} instead of ${panelNumber(r.criterion.value)}:`,
+        changes: changesWords(p.concession, values, knobs), press: 'Try these' }
+    }
+    default: throw new Error(`ManyTrialWords: undeclared proposal "${/** @type {any} */ (p).kind}"`)
+  }
+}

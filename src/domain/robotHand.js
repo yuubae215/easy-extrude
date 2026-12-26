@@ -170,6 +170,15 @@ export function hasShape(hand) {
   return !!hand?.body
 }
 
+/**
+ * Does a side this wide go between the jaws, with room to come down over it?
+ * @param {object} hand   a resolved parallel jaw
+ * @param {number} width  mm
+ */
+export function strokeTakes(hand, width) {
+  return width + (hand.fingerClearance ?? 0) <= hand.maxOpening && width >= (hand.minOpening ?? 0)
+}
+
 /** Length of the housing along the flange +Z (mm): flange face → palm. */
 export function bodyLength(body) {
   return body.kind === HAND_BODY_KIND.CYLINDER ? body.length : body.size[2]

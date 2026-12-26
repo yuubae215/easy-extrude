@@ -140,25 +140,27 @@ test('through the validator: judged with the arm at hand, blocked without it', (
 
 test('a body only on the screen turns "touches nothing" into "cannot tell", and nothing else', () => {
   const unseen = [{ name: 'shelf', writable: true }, { name: 'fixture', writable: false, corners: [] }]
-  const pass = { check: 'c', status: 'pass' }
+  const around = { detail: { within: [] } }
+  const pass = { check: 'c', status: 'pass', ...around }
   const never = () => assert.fail('nothing to judge again')
-  const r = withUnseenBodies(pass, hits(), unseen, never)
+  const r = withUnseenBodies(pass, unseen, never)
   assert.equal(r.status, 'blocked')
   assert.equal(r.takeIn, true)
   assert.match(r.needs[0], /"shelf" is only on the screen/)
   assert.match(r.needs[1], /the shape of "fixture", which has not arrived/)
-  assert.equal(withUnseenBodies(pass, hits(), unseen.slice(1), never).takeIn, false)
-  for (const [res, p, bodies] of [
-    [pass, hits(), []], [pass, reach(), unseen], [{ check: 'c', status: 'fail' }, hits(), unseen],
-    [pass, { kind: 'collision_free', contacts: [] }, unseen],
-  ]) assert.equal(withUnseenBodies(res, p, bodies, never), res)
+  assert.equal(withUnseenBodies(pass, unseen.slice(1), never).takeIn, false)
+  // An answer that is not about what stands around (`within`) is left alone: the reach, and numbers written in the file.
+  for (const [res, bodies] of [
+    [pass, []], [{ check: 'c', status: 'pass', detail: ask(reach(), layout()).detail }, unseen],
+    [{ check: 'c', status: 'fail', ...around }, unseen], [{ check: 'c', status: 'pass' }, unseen],
+  ]) assert.equal(withUnseenBodies(res, bodies, never), res)
 })
 
 test('an imported shape is judged by the box around it: clear of it passes, in it is "cannot tell"', () => {
   const l = layout()
   const cornersAt = (c, half) => [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z => at(c.x + x * half, c.y + y * half, c.z + z * half))))
   let surveys = 0
-  const asked = (corners) => withUnseenBodies({ check: 'c', status: 'pass', detail: ask(hits(), l).detail }, hits(),
+  const asked = (corners) => withUnseenBodies({ check: 'c', status: 'pass', detail: ask(hits(), l).detail },
     [{ name: 'press', writable: false, corners }], more => { surveys++; return judgeArmPredicate(hits(), l, armOf, more) })
   const far = asked(cornersAt(at(5000, 0, 0), 300))
   assert.equal(far.status, 'pass')

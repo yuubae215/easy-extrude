@@ -23,6 +23,7 @@
  * @property {{kind:'blank'}|{kind:'example', file:string}} source
  *           — how the doc is obtained: built from `createBlankDoc`, or a bundled
  *             example JSON resolved by the controller's import map.
+ * @property {boolean} [together] — open the bar that tries its values together (ADR-215)
  * @property {boolean} [wizard] — start the guided-intake wizard right after the
  *           doc is adopted (ADR-063 Phase 5 — the gallery is a wizard entry point).
  */
@@ -43,6 +44,14 @@ export const TEMPLATE_CATALOG = [
     description: '2 actors, 1 variable. Type a value to see where it puts the camera, then decide.',
     category:    'Robot Cell',
     source:      { kind: 'example', file: 'cell_phase2_context.json' },
+  },
+  {
+    id:          'cell_together',
+    name:        'Robot Cell — Decide Together',
+    description: 'Four values that hang together: hand length, opening, picture distance, robot distance. Move them at once; see every answer, the ranges that work, and what to change.',
+    category:    'Robot Cell',
+    source:      { kind: 'example', file: 'cell_together_context.json' },
+    together:    true,
   },
   {
     id:          'cell_conflict',

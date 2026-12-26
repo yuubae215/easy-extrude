@@ -81,6 +81,23 @@ export function armFromUrdf(modelId, urdfText) {
 }
 
 /**
+ * The fields every check that names a robot shares: who, how far straight, how far away.
+ * @param {object} p  a predicate
+ * @throws {MalformedSensingPredicate}
+ */
+export function assertArmFields(p) {
+  const { kind } = p
+  const isDistance = (/** @type {unknown} */ n) => typeof n === 'number' && Number.isFinite(n)
+  if (typeof p.robot !== 'string' || p.robot === '') throw new MalformedSensingPredicate(`${kind}: robot must name a robot base of specification.layout`)
+  if (p.preGraspDistance != null && !(isDistance(p.preGraspDistance) && p.preGraspDistance > 0)) throw new MalformedSensingPredicate(`${kind}: preGraspDistance must be a number > 0 (mm) — got ${JSON.stringify(p.preGraspDistance)}`)
+  for (const field of ['clearance', 'peopleClearance']) {
+    if (p[field] == null) continue
+    if (kind === 'robot_reach') throw new MalformedSensingPredicate(`robot_reach: ${field} is asked by collision_free, not by the reach`)
+    if (!(isDistance(p[field]) && p[field] >= 0)) throw new MalformedSensingPredicate(`${kind}: ${field} must be a number ≥ 0 (mm) — got ${JSON.stringify(p[field])}`)
+  }
+}
+
+/**
  * Judge a named `robot_reach` / `collision_free`.
  * @param {object} p  a predicate for which `isNamedArmPredicate` holds
  * @param {object|null|undefined} layout  `specification.layout`
@@ -93,15 +110,7 @@ export function armFromUrdf(modelId, urdfText) {
  */
 export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclosed: [], only: null }) {
   const { kind } = p
-  const isDistance = (/** @type {unknown} */ n) => typeof n === 'number' && Number.isFinite(n)
-  if (typeof p.robot !== 'string' || p.robot === '') throw new MalformedSensingPredicate(`${kind}: robot must name a robot base of specification.layout`)
-  if (p.preGraspDistance != null && !(isDistance(p.preGraspDistance) && p.preGraspDistance > 0)) throw new MalformedSensingPredicate(`${kind}: preGraspDistance must be a number > 0 (mm) — got ${JSON.stringify(p.preGraspDistance)}`)
-  for (const field of ['clearance', 'peopleClearance']) {
-    if (p[field] == null) continue
-    if (kind === 'robot_reach') throw new MalformedSensingPredicate(`robot_reach: ${field} is asked by collision_free, not by the reach`)
-    if (!(isDistance(p[field]) && p[field] >= 0)) throw new MalformedSensingPredicate(`${kind}: ${field} must be a number ≥ 0 (mm) — got ${JSON.stringify(p[field])}`)
-  }
-
+  assertArmFields(p)
   const entities = Array.isArray(layout?.entities) ? layout.entities.filter(Boolean) : []
   const byRef = new Map(entities.map(e => [e.ref, e]))
   const blockedBy = []
@@ -111,20 +120,16 @@ export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclo
   const r = readRobot(byRef, entities, p.robot, kind)
   if (r.blockedBy) blockedBy.push(...r.blockedBy)
   const asksHits = kind === 'collision_free'
-  const around = asksHits ? readObstacles(entities, p.target) : null
-  if (around?.blockedBy.length) blockedBy.push(...around.blockedBy)
-  const routes = asksHits ? readRoutes(entities) : null
-  if (routes) blockedBy.push(...routes.blockedBy)
+  const around = asksHits ? readAround(entities, p.target) : null
+  if (around) blockedBy.push(...around.blockedBy)
   if (blockedBy.length === 0 && !armOf) blockedBy.push(NO_ARM_HANDED_REASON)
   if (blockedBy.length) return { blockedBy }
 
-  const farthest = asksHits ? farthestOf(armOf(r.modelId).body, r.tool) : 0
-  const people = routes ? whereArmMeets(routes.people, r.base.position, farthest, p.peopleClearance ?? p.clearance ?? 0) : null
+  const surroundings = around ? around.of(p, r, armOf(r.modelId), enclosed) : null
   const survey = surveyApproaches({
     arm: armOf(r.modelId), base: r.base, toolLength: r.toolLength, tool: r.tool,
     target: { ...t.target, box: boxOf(t.target.center, t.target.rotation, t.target.size) },
-    // People first: where one pose meets both, that is the one to be told.
-    obstacles: around ? [...people, ...around.obstacles, ...enclosed.map(e => ({ ref: e.name, box: enclosingBox(e.corners) }))] : null,
+    obstacles: surroundings?.obstacles ?? null,
     only,
     clearance: p.clearance ?? 0,
     preGraspDistance: p.preGraspDistance ?? null,
@@ -138,17 +143,7 @@ export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclo
     example: survey.example,
     // The reach asks no obstacle, and a joint move with nothing in the way always works.
     asked: p.preGraspDistance == null ? [PHASE.AT_PART] : asksHits ? [PHASE.AT_PART, PHASE.LINE, PHASE.JOINT_MOVE] : [PHASE.AT_PART, PHASE.LINE],
-    ...(asksHits ? {
-      obstacles: around.refs,
-      // No pose puts any of the arm outside this ball: what lies beyond needs no survey.
-      within: { center: r.base.position, radius: farthest + (p.clearance ?? 0) },
-      stopped: survey.stopped,
-      // `within` = of those, the ones some pose of the arm might reach.
-      people: { routes: routes.people.map(w => w.ref), within: [...new Set(people.map(w => w.ref))] },
-      unsaid: routes.unsaid,
-      // Said, not skipped: an arm is not a Solid, so nothing above stands for it.
-      notJudged: entities.filter(e => isRobotBaseFrame(asFrame(e)) && e.ref !== p.robot).map(e => `the arm of robot "${e.ref}"`),
-    } : {}),
+    ...(surroundings ? { ...surroundings.said, stopped: survey.stopped } : {}),
   }
   if (survey.reached === 0) {
     if (asksHits) return { blockedBy: [`robot "${p.robot}" does not reach "${p.target}" — whether it touches something there can be asked once it does`] }
@@ -175,17 +170,17 @@ export const NO_ARM_HANDED_REASON = 'the arm\'s shape, which this reading of the
  *
  * @template {{status: string}} R
  * @param {R} result  one of `validateContext().checkResults`
- * @param {object|null|undefined} predicate  that check's predicate
  * @param {Array<{name: string, writable: boolean, corners?: Vec3[], unsaid?: boolean}>} unseen
  *   bodies, and Routes people may walk on, only on the screen; `unsaid` = a Route nobody
  *   said it of, which the answer names and does not wait for; `writable` = it could enter the document, otherwise
  *   `corners` are of a box around it (none = its shape has not arrived)
- * @param {(more: {enclosed: Array<{name: string, corners: Vec3[]}>, only: number[]|null}) => ReturnType<typeof judgeArmPredicate>} judgeWith
+ * @param {(more: {enclosed: Array<{name: string, corners: Vec3[]}>, only: number[]|null}) => {pass?: boolean, blockedBy?: string[], violations?: object[], detail?: object}} judgeWith
  *   the same check, asked again with these things added
  * @returns {R & {needs?: string[], takeIn?: boolean}}
  */
-export function withUnseenBodies(result, predicate, unseen, judgeWith) {
-  if (result.status !== 'pass' || unseen.length === 0 || predicate?.kind !== 'collision_free' || !isNamedArmPredicate(predicate)) return result
+export function withUnseenBodies(result, unseen, judgeWith) {
+  // `within` is on the answers that looked at what is around, whichever check gave them.
+  if (result.status !== 'pass' || unseen.length === 0 || !result.detail?.within) return result
   const unsaid = unseen.filter(b => b.unsaid).map(b => b.name)
   const said = unsaid.length ? { ...result, detail: { ...result.detail, unsaid: [...(result.detail?.unsaid ?? []), ...unsaid] } } : result
   return withUnseenThings(said, unseen.filter(b => !b.unsaid), judgeWith)
@@ -205,12 +200,15 @@ function withUnseenThings(result, unseen, judgeWith) {
   const judged = near.length ? judgeWith({ enclosed: near, only: result.detail?.okAt ?? null }) : null
   if (judged && !judged.pass) {
     const met = new Set((judged.violations ?? []).map(v => v.by))
-    needs.push(...near.filter(e => met.has(e.name)).map(e =>
+    // A box beside the pick can cost the holds the put needs: the answer then names other things.
+    const inTheWay = near.filter(e => met.has(e.name))
+    needs.push(...(inTheWay.length ? inTheWay : near).map(e =>
       `the box around the imported shape "${e.name}" is in the way, and only that box is judged — move it, or delete it and put boxes in its place`))
   }
   if (needs.length) return { ...result, status: 'blocked', takeIn: writable.length > 0, needs }
-  const { ok, okAt, example } = (judged ?? result).detail
-  return { ...result, detail: { ...result.detail, ok, okAt, example, asBox: enclosed.map(e => e.name) } }
+  // The counts are the new ones; what was reached and asked before stays.
+  const { ok, okAt, example, gripped, turn } = (judged ?? result).detail
+  return { ...result, detail: { ...result.detail, ok, okAt, example, ...(gripped === undefined ? {} : { gripped, turn }), asBox: enclosed.map(e => e.name) } }
 }
 
 /** From a point to the axis-aligned box around these corners. */
@@ -228,7 +226,7 @@ const isPlace = (v) => !!v && ['x', 'y', 'z'].every(a => Number.isFinite(v[a]))
 const isTurn = (q) => isPlace(q) && Number.isFinite(q.w)
 const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 })
 
-function readRobot(byRef, entities, ref, kind) {
+export function readRobot(byRef, entities, ref, kind) {
   const base = byRef.get(ref)
   if (!base) throw new MalformedSensingPredicate(`${kind}: robot "${ref}" is not an entity of specification.layout`)
   if (!isRobotBaseFrame(asFrame(base))) throw new MalformedSensingPredicate(`${kind}: "${ref}" is not a robot base (a CoordinateFrame with robotRole "base")`)
@@ -250,7 +248,42 @@ function readRobot(byRef, entities, ref, kind) {
   if (hand.state === HAND_STATE.MALFORMED) blockedBy.push(`the hand on "${tcp.ref}": ${hand.errors.join('; ')}`)
   if (blockedBy.length) return { blockedBy }
   return { modelId: robotModelById(base.robotModel).id, base: { position: base.position, rotation }, toolLength,
+    tcpRef: tcp.ref, hand: hand.state === HAND_STATE.DECLARED ? hand.hand : null,
     tool: toolBody(toolParts(hand.state === HAND_STATE.DECLARED ? hand.hand : null, toolLength)) }
+}
+
+/**
+ * Everything an arm must miss around a part, read once for every check that asks it.
+ * @param {object[]} entities  of the layout
+ * @param {string} targetRef   the part, which is not one of them
+ * @returns {{blockedBy: string[], of: (p: object, r: object, arm: Arm, enclosed: Array<{name: string, corners: Vec3[]}>, held?: number) => {obstacles: object[], said: object}}}
+ *   `of` — for the check `p` and its robot `r`: the boxes, and what the answer says about them;
+ *   `held` = how far a part in the hand can stand out beyond it, mm
+ */
+export function readAround(entities, targetRef) {
+  const bodies = readObstacles(entities, targetRef)
+  const routes = readRoutes(entities)
+  return {
+    blockedBy: [...bodies.blockedBy, ...routes.blockedBy],
+    of: (p, r, arm, enclosed, held = 0) => {
+      const farthest = farthestOf(arm.body, r.tool) + held
+      const people = whereArmMeets(routes.people, r.base.position, farthest, p.peopleClearance ?? p.clearance ?? 0)
+      return {
+        // People first: where one pose meets both, that is the one to be told.
+        obstacles: [...people, ...bodies.obstacles, ...enclosed.map(e => ({ ref: e.name, box: enclosingBox(e.corners) }))],
+        said: {
+          obstacles: bodies.refs,
+          // No pose puts any of the arm, or what it holds, outside this ball: what lies beyond needs no survey.
+          within: { center: r.base.position, radius: farthest + (p.clearance ?? 0) },
+          // `within` = of those, the ones some pose of the arm might reach.
+          people: { routes: routes.people.map(w => w.ref), within: [...new Set(people.map(w => w.ref))] },
+          unsaid: routes.unsaid,
+          // Said, not skipped: an arm is not a Solid, so nothing above stands for it.
+          notJudged: entities.filter(e => isRobotBaseFrame(asFrame(e)) && e.ref !== p.robot).map(e => `the arm of robot "${e.ref}"`),
+        },
+      }
+    },
+  }
 }
 
 /**

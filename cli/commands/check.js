@@ -5,28 +5,33 @@
  *   check cell.ctx.json                          every check the file holds
  *   check layout.json --target box_1             can the robot reach it, and does it touch anything there?
  *   check layout.json --target box_1 --pre-grasp 100 --clearance 10
+ *   check layout.json --target box_1 --grip-depth 30 --put-at belt_place     can it take hold of it, and put it down there?
  *   check layout.json --target box_1 --move box_1=50,0,0     the same, with the box 50 mm further
  *
  * Options:
- *   --target <ref>         ask these two questions about this part instead of the file's checks
+ *   --target <ref>         ask these questions about this part instead of the file's checks
  *   --robot <ref>          which robot; may be left out when the layout has exactly one
  *   --pre-grasp <mm>       also ask the MOVL over this distance, and the MOVJ from the rest pose to its start
  *   --clearance <mm>       how far the arm must stay from everything (default: it may not touch)
  *   --people-clearance <mm> how far it must stay from where people walk (default: the same)
+ *   --grip-depth <mm>      also ask whether the hand takes hold of it, its fingers this deep
+ *   --put-at <ref>         also ask whether it can be put down at this frame (`putPlace`) without changing the hold
  *   --move <ref>=dx,dy,dz  move a thing by this many mm first; repeatable; the file is not written
  *   --json                 the whole answer as JSON on stdout
  *
  * Exit code: 0 all pass · 1 the file could not be judged · 2 something fails ·
  * 3 nothing fails, but something is blocked.
  *
- * The judging is the app's own (`validateContext` / `judgeArmPredicate`) — nothing is
+ * The judging is the app's own (`validateContext` / `judgeInLayout`) — nothing is
  * decided here.
  */
 import { layoutForChecks } from '../../src/context/LayoutReferences.js'
 import { readFileSync } from 'node:fs'
 import { validateContext } from '../../src/context/ContextValidator.js'
-import { ARM_PREDICATE_KINDS, armFromUrdf, isNamedArmPredicate, judgeArmPredicate } from '../../src/context/ArmPreconditions.js'
-import { peopleLines } from '../../src/context/SensingCheckOffers.js'
+import { ARM_PREDICATE_KINDS, armFromUrdf, isNamedArmPredicate } from '../../src/context/ArmPreconditions.js'
+import { judgeInLayout } from '../../src/context/PoseChecks.js'
+import { cameraCheckLines, gripCheckLines, peopleLines } from '../../src/context/SensingCheckOffers.js'
+import { GRIP_PREDICATE_KINDS } from '../../src/context/GripPreconditions.js'
 import { isRobotBaseFrame } from '../../src/domain/robotFrames.js'
 import { PHASE } from '../../src/robotics/approachSurvey.js'
 import { robotModelById } from '../../src/domain/robotModel.js'
@@ -37,7 +42,7 @@ import { validateLayoutDsl } from '../../src/layout/LayoutValidator.js'
 const EXIT = Object.freeze({ pass: 0, fail: 2, blocked: 3 })
 
 function parseArgs(args) {
-  const opts = { input: null, json: false, target: null, robot: null, preGrasp: null, clearance: null, peopleClearance: null, moves: [] }
+  const opts = { input: null, json: false, target: null, robot: null, preGrasp: null, clearance: null, peopleClearance: null, gripDepth: null, putAt: null, moves: [] }
   const value = (i, name) => {
     const v = args[i]
     if (v === undefined || v.startsWith('--')) throw new Error(`${name} needs a value`)
@@ -57,14 +62,16 @@ function parseArgs(args) {
     else if (a === '--pre-grasp') opts.preGrasp = number(++i, a)
     else if (a === '--clearance') opts.clearance = number(++i, a)
     else if (a === '--people-clearance') opts.peopleClearance = number(++i, a)
+    else if (a === '--grip-depth') opts.gripDepth = number(++i, a)
+    else if (a === '--put-at')    opts.putAt = value(++i, a)
     else if (a === '--move')      opts.moves.push(parseMove(value(++i, a)))
     else if (a.startsWith('--'))  throw new Error(`unknown option ${a}`)
     else if (opts.input === null) opts.input = a
     else throw new Error(`one file at a time — got "${opts.input}" and "${a}"`)
   }
   if (opts.input === null) throw new Error('usage: check <input.json> [--target <ref>] [--json] …')
-  if (opts.target === null && (opts.robot !== null || opts.preGrasp !== null || opts.clearance !== null || opts.peopleClearance !== null)) {
-    throw new Error('--robot, --pre-grasp, --clearance and --people-clearance go with --target; the file\'s own checks carry their own values')
+  if (opts.target === null && [opts.robot, opts.preGrasp, opts.clearance, opts.peopleClearance, opts.gripDepth, opts.putAt].some(v => v !== null)) {
+    throw new Error('--robot, --pre-grasp, --clearance, --people-clearance, --grip-depth and --put-at go with --target; the file\'s own checks carry their own values')
   }
   return opts
 }
@@ -135,12 +142,17 @@ function judge(opts) {
 
   if (opts.target !== null) {
     const robot = theRobot(layout, opts.robot)
-    return ARM_PREDICATE_KINDS.map(kind => {
+    const kinds = [...ARM_PREDICATE_KINDS, ...(opts.gripDepth !== null || opts.putAt !== null ? ['can_grip'] : []), ...(opts.putAt !== null ? ['can_place'] : [])]
+    return kinds.map(kind => {
+      const holds = GRIP_PREDICATE_KINDS.includes(kind)
+      const touches = holds || kind === 'collision_free'
       const predicate = { kind, robot, target: opts.target,
         ...(opts.preGrasp !== null ? { preGraspDistance: opts.preGrasp } : {}),
-        ...(kind === 'collision_free' && opts.clearance !== null ? { clearance: opts.clearance } : {}),
-        ...(kind === 'collision_free' && opts.peopleClearance !== null ? { peopleClearance: opts.peopleClearance } : {}) }
-      const r = judgeArmPredicate(predicate, layout, armOf)
+        ...(touches && opts.clearance !== null ? { clearance: opts.clearance } : {}),
+        ...(touches && opts.peopleClearance !== null ? { peopleClearance: opts.peopleClearance } : {}),
+        ...(holds && opts.gripDepth !== null ? { gripDepth: opts.gripDepth } : {}),
+        ...(kind === 'can_place' ? { place: opts.putAt } : {}) }
+      const r = judgeInLayout(predicate, layout, armOf)
       return r.blockedBy
         ? { check: kind, kind, from: 'layout', status: 'blocked', needs: r.blockedBy }
         : { check: kind, kind, from: 'layout', status: r.pass ? 'pass' : 'fail', violations: r.violations, detail: r.detail }
@@ -178,6 +190,8 @@ function describe(r) {
     lines.push(...peopleLines(d))
     if (d.notJudged?.length) lines.push(`not judged: ${d.notJudged.join(', ')}`)
   }
+  if (Number.isFinite(d?.ways)) lines.push(...gripCheckLines(r))
+  if (r.kind === 'camera_sees' && d) lines.push(...cameraCheckLines(r))
   if (r.from === 'numbersInFile') lines.push('from numbers written in the file, not measured from the layout')
   for (const x of r.violations ?? []) lines.push(JSON.stringify(x))
   for (const n of r.needs ?? []) lines.push(`needs: ${n}`)
