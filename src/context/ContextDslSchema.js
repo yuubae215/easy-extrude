@@ -120,6 +120,11 @@
  *                           against and the axis: `{stroke: {ref: "workpiece",
  *                           axis: "y"}}`. Meaning (ref resolves to a sized
  *                           thing, the attribute exists) in context/ValueAgainst.js.
+ *
+ * ADR-218 additive field (optional, still context/0.7 — same precedent):
+ *   valueSets[]             sets of values kept to be compared: `{ref: "set_1",
+ *                           values: {<variable>: number}, by?, note?}`. They decide
+ *                           nothing (context/ValueSets.js; R17 asks the shape).
  */
 
 import { PROPOSAL_STATE, PROPOSAL_REF_PREFIX } from './Proposal.js'

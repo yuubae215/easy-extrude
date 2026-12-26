@@ -236,6 +236,9 @@ gate module.
   value is and what it moves, in the place for words; the names there show their things in 3D) and where it
   works, a slider with that part green, the number. A range still being asked is pale. What the values move is drawn see-through in
   place of the thing itself, the hand in its tried size. The checks card is away while the bar is open.
+- **Keeping values to compare (ADR-218):** between the words and the answers of that bar, `Keep`, then the kept sets as `A 8 / 8`, `B 5 / 8`
+  on a line that slides sideways. A set pressed turns the sliders, the 3D view and the answers to its values, and the place for words
+  shows a note to write, what differs from the decided values, `Remove` and `Back`. The title says `kept as A` while its values stand.
 - **Where a part is put down (ADR-214):** a plain frame's Declarations have `a part is put down here`; ticked, they list 90° / 180° / 270° as
   directions that are fine too. A selected part then has one question per place, `Can “…” put it down at “…” without changing its hold?`,
   next to `Can “…” take hold of it where it is?`. The answer says in how many ways, how far the hand leans, what stopped the others and

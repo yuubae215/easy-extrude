@@ -822,6 +822,12 @@ labels meta-goal, term-profit
                                 state UnderReview
                                 labels term-l-blind, admits-diagnosis
 
+                                    solution Adr218Tree
+                                    uuid e108ab5e-4a17-4834-ada9-5e9e9bb2099d
+                                    summary "ADR-218 の論証木 (top goal TwoFoundSetsAreComparedWithoutRemembering) を吊る。見つけた値の組を並べて残し、1 回押すだけで見比べられる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-218-values-are-kept-side-by-side-before-one-is-decided.gsn"
+
                                     solution Adr215Tree
                                     uuid 3f68aaa9-a6b2-45ca-aab1-2c1203821c88
                                     summary "ADR-215 の論証木 (top goal FailingValuesComeWithWhatToChange) を吊る。依存し合う値をまとめて動かすと全部の答えが一度に出て、通らないときは変える数のいちばん少ない組が示される。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

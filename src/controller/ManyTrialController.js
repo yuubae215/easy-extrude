@@ -7,18 +7,21 @@
  * to `close` (原則 #9).
  */
 import { TrialView } from '../view/TrialView.js'
+import { asksTheSame, sameValues, setLabel } from '../context/ValueSets.js'
 import { startOf } from '../context/ManyTrial.js'
 import { armCheckPose } from '../context/SensingCheckOffers.js'
 import { openManyTrial } from '../service/ManyTrialClient.js'
 
 /**
+ * @typedef {{ref: string, label: string, by: string|null, note: string, values: import('../context/ManyTrial.js').Values, missing: string[], count: {yes: number, asked: number}|null}} KeptSet
+ *   `values` — one for every knob: what the set does not name (`missing`) stays as decided; `count` — null while it is asked
  * @typedef {{kind: 'many', knobs: import('../context/ManyTrial.js').Knob[], places: Record<string, {ref: string, name: string}[]>, values: import('../context/ManyTrial.js').Values, start: import('../context/ManyTrial.js').Values,
  *   answered: boolean, order: string[], requirements: object[], checks: object[], open: string[],
  *   ranges: Record<string, {ranges: {from: number, to: number}[], current: boolean}>,
  *   proposal: {kind: 'not_asked'}|{kind: 'searching'}|import('../context/TrialProposal.js').Found|import('../context/TrialProposal.js').None,
- *   chosen: {kind: 'answer'|'value', ref: string}|null, shown: string|null}} ManyBar
+ *   sets: KeptSet[], chosen: {kind: 'answer'|'value'|'set', ref: string}|null, shown: string|null}} ManyBar
  *   `answered` — false until the first answers are in; `order` — the answers in the order they are shown, set by the first ones and then kept; `current` — false while a range is still the one of the values before;
- *   `chosen` — the answer or the value somebody pressed to read about; `shown` — the check whose pose the arm stands in
+ *   `sets` — the kept sets of the document; `chosen` — the answer, the value or the set somebody pressed to read about; `shown` — the check whose pose the arm stands in
  */
 
 const NOT_ASKED = Object.freeze({ kind: 'not_asked' })
@@ -36,7 +39,7 @@ export class ManyTrialController {
    */
   constructor(deps) {
     this._deps = deps
-    /** @type {{bar: ManyBar, client: ReturnType<typeof openManyTrial>, view: TrialView, run: number, tools: Map<string|null, object>, away: string[]}|null} 0..1; `away` — the things drawn where they are tried instead */
+    /** @type {{bar: ManyBar, client: ReturnType<typeof openManyTrial>, view: TrialView, run: number, tools: Map<string|null, object>, away: string[], doc: object}|null} 0..1; `away` — the things drawn where they are tried instead; `doc` — the document the answers are about */
     this._on = null
   }
 
@@ -54,12 +57,52 @@ export class ManyTrialController {
     const kept = Object.fromEntries(Object.entries(values ?? {}).filter(([ref]) => ref in start))
     const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e?.message ?? String(e)))
     this._on = {
-      client, view: this._deps.createView(), run: 0, tools: new Map(), away: [],
-      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, chosen: null, shown: null },
+      client, view: this._deps.createView(), run: 0, tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(),
+      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, sets: [], chosen: null, shown: null },
     }
     client.send(many.request)
     this._ask(null)
+    this._on.bar.sets = this._keptSets()
+    client.send({ kind: 'sets', sets: this._on.bar.sets })
     return this._on.bar
+  }
+
+  /**
+   * The document changed. Where only the kept sets did, every answer still holds and stays.
+   * @returns {ManyBar|null}  as `open`
+   */
+  refresh() {
+    const on = this._on, doc = this._deps.ctxService.getDoc()
+    if (!on) return null
+    if (!asksTheSame(on.doc, doc)) return this.open(on.bar.values)
+    on.doc = doc
+    const sets = this._keptSets(), { chosen } = on.bar
+    on.client.send({ kind: 'sets', sets })
+    on.bar = { ...on.bar, sets, chosen: chosen?.kind === 'set' && !sets.some(s => s.ref === chosen.ref) ? null : chosen }
+    return on.bar
+  }
+
+  /** The document's sets for the knobs at hand; a count known for the same values is kept until it is told again. */
+  _keptSets() {
+    const { start, sets: before } = this._on.bar
+    return this._deps.ctxService.valueSets().map(set => {
+      const known = Object.entries(set.values).filter(([ref]) => ref in start)
+      const values = { ...start, ...Object.fromEntries(known) }
+      const same = before.find(s => s.ref === set.ref && sameValues(s.values, values))
+      return { ref: set.ref, label: setLabel(set.ref), by: set.by ?? null, note: set.note ?? '', values, missing: Object.keys(start).filter(ref => !(ref in set.values)), count: same?.count ?? null }
+    })
+  }
+
+  /**
+   * A kept set was pressed: its values are tried, and it is said what it is. Pressed again, the
+   * words are let go and the values stay.
+   * @param {string} ref
+   */
+  takeSet(ref) {
+    const set = this._on?.bar.sets.find(s => s.ref === ref)
+    if (!set) return
+    if (sameValues(set.values, this._on.bar.values)) this.choose('set', ref)
+    else this._go(set.values, null, { kind: 'set', ref })
   }
 
   /** One value moved. @param {string} ref @param {number} value */
@@ -80,7 +123,7 @@ export class ManyTrialController {
   /**
    * An answer was pressed: its reasons are said, and the arm takes its pose if it has one. Or a value:
    * what it means and what it moves. Pressed again, it is let go.
-   * @param {'answer'|'value'} kind @param {string} ref
+   * @param {'answer'|'value'|'set'} kind @param {string} ref
    */
   choose(kind, ref) {
     if (!this._on) return
@@ -103,11 +146,12 @@ export class ManyTrialController {
     this._on = null
   }
 
-  _go(values, moved) {
+  /** @param {ManyBar['chosen']} [chosen]  what is read about from here on; a set is let go when its values are left */
+  _go(values, moved, chosen = this._on.bar.chosen?.kind === 'set' ? null : this._on.bar.chosen) {
     const { bar } = this._on
     // A knob's range depends on the others only: moving one leaves its own as it is.
     const ranges = Object.fromEntries(Object.entries(bar.ranges).map(([ref, r]) => [ref, { ...r, current: r.current && ref === moved }]))
-    this._on.bar = { ...bar, values, ranges, proposal: NOT_ASKED }
+    this._on.bar = { ...bar, values, ranges, proposal: NOT_ASKED, chosen }
     this._ask(moved)
     this._deps.setBar(this._on.bar)
   }
@@ -128,6 +172,10 @@ export class ManyTrialController {
   /** @param {import('../context/ManyTrialSession.js').Reply} reply */
   _onReply(reply) {
     const on = this._on
+    if (on && reply.kind === 'count') {
+      this._show({ sets: on.bar.sets.map(s => (s.ref === reply.ref ? { ...s, count: { yes: reply.yes, asked: reply.asked } } : s)) })
+      return
+    }
     if (!on || reply.run !== on.run) return   // the answer to values that are no longer there
     if (reply.kind === 'answers') {
       const rows = this._deps.ctxService.rowsOfMany(on.bar.values, reply.answers)

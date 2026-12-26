@@ -123,6 +123,7 @@ import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { TrialView } from '../view/TrialView.js'
+import { keepValues, noteValueSet, removeValueSet, sameValues } from '../context/ValueSets.js'
 import { ManyTrialController } from './ManyTrialController.js'
 import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
@@ -351,6 +352,10 @@ export class ContextController {
     registerCallback('onTryTogether',            ()           => this.openManyBar())
     registerCallback('onMoveTried',              (ref, value) => this._many.setValue(ref, value))
     registerCallback('onTakeProposal',           ()           => this._many.takeProposal())
+    registerCallback('onTakeSet',                (ref)        => this._many.takeSet(ref))
+    registerCallback('onKeepValues',             (by)         => this.keepTriedValues(by))
+    registerCallback('onNoteSet',                (ref, note)  => this._editValueSets(doc => noteValueSet(doc, ref, note), 'Note on kept values'))
+    registerCallback('onRemoveSet',              (ref)        => this._editValueSets(doc => removeValueSet(doc, ref), 'Remove kept values'))
     registerCallback('onStartTrialAgain',        ()           => this._many.startAgain())
     registerCallback('onChooseAnswer',           (ref)        => this._many.choose('answer', ref))
     registerCallback('onChooseValue',            (ref)        => this._many.choose('value', ref))
@@ -2917,6 +2922,23 @@ export class ContextController {
     this._setValueBar(bar)
   }
 
+  /**
+   * Keep the values in the bar as a set to compare with (ADR-218). Values already kept are not
+   * kept twice.
+   * @param {string|null} [by]  who acts, when it is known
+   */
+  keepTriedValues(by = null) {
+    const values = this._many.values
+    if (!values || this._valueBar.sets.some(s => sameValues(s.values, values))) return
+    this._editValueSets(doc => keepValues(doc, values, by), 'Keep values')
+  }
+
+  /** The one writer of `valueSets[]`: one undo each, and nothing is drawn anew, for no geometry reads them. */
+  _editValueSets(write, label) {
+    const beforeDoc = this._ctxService.getDoc()
+    return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, write(beforeDoc), label, this._viewContext(), { regenerate: false }), 'Could not save the values')
+  }
+
   /** The one bar under the 3D view takes the requirements panel's place, and the drawers' off it. */
   _openValueBar(bar) {
     this.closeValueBar()
@@ -3033,7 +3055,7 @@ export class ContextController {
 
   /** Asked again of the new document, with the values as they stand: a proposal about the old one is dropped. */
   _refreshManyBar() {
-    const bar = this._ctxService.loaded ? this._many.open(this._many.values) : null
+    const bar = this._ctxService.loaded ? this._many.refresh() : null
     if (bar) this._setValueBar(bar)
     else this.closeValueBar()
   }

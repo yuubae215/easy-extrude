@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
 import { checksNaming } from '../../context/SensingCheckOffers.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
-import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy } from '../../view/ManyTrialWords.js'
+import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, setWords } from '../../view/ManyTrialWords.js'
 import { questionParts } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { sameValues } from '../../context/ValueSets.js'
+import { useActingActor } from './ActorPicker.jsx'
 import { Slider, SLIDER_CSS, ValueField } from './TrialBar.jsx'
 import { MARK, press, ValueBarShell } from './ValueBarShell.jsx'
 import { CHECK_WORD } from '../ContextDemo/NegotiationClusterView.jsx'
@@ -34,19 +37,21 @@ function Bar({ bar }) {
   const edge      = useBottomEdge()
   const narrow    = useIsNarrowViewport()
   const rows      = [...bar.requirements, ...bar.checks]
+  const kept      = bar.sets.find(s => sameValues(s.values, bar.values))
   const moved     = bar.knobs.some(k => bar.values[k.ref] !== bar.start[k.ref])
   return (
     <ValueBarShell mark={{ 'data-many-bar': '' }} open={floorShowsContents(edge.floor)} edge={edge} title={
       <>
         <b data-many-count style={{ minWidth: '96px' }}>{bar.answered ? countWords(rows, bar.open) : 'Asking…'}</b>
-        <span style={{ ...small, marginLeft: '8px' }}>not saved</span>
+        <span style={{ ...small, marginLeft: '8px', minWidth: '60px' }}>{kept ? `kept as ${kept.label}` : 'not saved'}</span>
         {moved && <button type="button" data-start-again onClick={() => callbacks.onStartTrialAgain?.()}
           style={{ ...press(true), border: 'none', padding: '4px 8px', color: COLOR.textSecondary, textDecoration: 'underline' }}>Start again</button>}
       </>
     }>
       <style>{SLIDER_CSS}</style>
-      <Words bar={bar} onTake={() => callbacks.onTakeProposal?.()} onShow={ref => callbacks.onShowTried?.(ref)}
-        onBack={() => (bar.chosen.kind === 'value' ? callbacks.onChooseValue : callbacks.onChooseAnswer)?.(bar.chosen.ref)} />
+      <Words bar={bar} narrow={narrow} callbacks={callbacks} onTake={() => callbacks.onTakeProposal?.()} onShow={ref => callbacks.onShowTried?.(ref)}
+        onBack={() => ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet })[bar.chosen.kind]?.(bar.chosen.ref)} />
+      <Sets bar={bar} kept={kept} narrow={narrow} callbacks={callbacks} />
       <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {bar.knobs.map(knob => (
@@ -55,6 +60,46 @@ function Bar({ bar }) {
         ))}
       </div>
     </ValueBarShell>
+  )
+}
+
+/**
+ * The kept sets side by side, each with how many answers say yes (ADR-218); pressed, everything
+ * turns to its values. `Keep` stands first, where a new set does not move it.
+ */
+function Sets({ bar, kept, narrow, callbacks }) {
+  const actors  = useUIStore(s => s.context.actors) ?? []
+  const keyring = useUIStore(s => s.context.keyring) ?? []
+  const [by]    = useActingActor(actors, keyring)
+  const button  = { ...press(true), flexShrink: 0, whiteSpace: 'nowrap', minHeight: narrow ? '36px' : '26px', padding: '2px 8px', fontSize: '12px' }
+  return (
+    <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+      <button type="button" data-keep-values disabled={!!kept} title={kept ? `These values are kept as ${kept.label}` : 'Keep these values to compare with others'}
+        onClick={() => callbacks.onKeepValues?.(by || null)} style={{ ...button, ...(kept ? { color: COLOR.textSecondary, cursor: 'default' } : {}), width: '54px', fontWeight: 600 }}>{kept ? 'Kept' : 'Keep'}</button>
+      <div data-value-sets style={{ flex: 1, minWidth: 0, display: 'flex', gap: '5px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+        {bar.sets.length === 0 && <span style={{ ...small, alignSelf: 'center' }}>Keep values here to compare them.</span>}
+        {bar.sets.map(s => (
+          <button key={s.ref} type="button" data-value-set={s.label} aria-pressed={s === kept} title={s.note || `Try the values kept as ${s.label}`} onClick={() => callbacks.onTakeSet?.(s.ref)}
+            style={{ ...button, borderColor: s === kept ? COLOR.textPrimary : COLOR.border, background: s === kept ? COLOR.surfaceSunken : 'transparent' }}>
+            <b>{s.label}</b> <span style={{ display: 'inline-block', minWidth: '5ch', fontVariantNumeric: 'tabular-nums' }}>{s.count ? `${s.count.yes} / ${s.count.asked}` : '…'}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** What a kept set is, with a line of its own to write why. */
+function KeptSet({ set, bar, narrow, onNote }) {
+  const [note, setNote] = useState(set.note)
+  return (
+    <div data-many-set={set.label}>
+      <input aria-label={`A note on ${set.label}`} placeholder={`A note on ${set.label}`} value={note} onChange={e => setNote(e.target.value)}
+        onBlur={() => { if (note.trim() !== set.note) onNote(note) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        // 16px on a phone, or iOS zooms the page into the field.
+        style={{ width: '100%', boxSizing: 'border-box', padding: '1px 4px', background: 'transparent', color: COLOR.textPrimary, border: 'none', borderBottom: `1px solid ${COLOR.border}`, fontFamily: 'inherit', fontSize: narrow ? '16px' : '12px' }} />
+      <div>{setWords(set, bar)}</div>
+    </div>
   )
 }
 
@@ -128,12 +173,13 @@ function Knob({ knob, value, range, narrow, chosen, onChoose, onValue }) {
   )
 }
 
-/** What was pressed, the reason of an answer or the meaning of a value, else what to change: in one place, one at a time. */
-function Words({ bar, onTake, onBack, onShow }) {
+/** What was pressed, the reason of an answer, the meaning of a value or a kept set, else what to change: in one place, one at a time. */
+function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
   const requirement = bar.requirements.find(r => isChosen(bar, 'answer', r.ref))
   const check = bar.checks.find(c => isChosen(bar, 'answer', c.ref))
   const knob = bar.knobs.find(k => isChosen(bar, 'value', k.ref))
-  const why = requirement ? requirementWhy(requirement) : check ? <Why check={check} onShow={onShow} />
+  const set = bar.sets.find(s => isChosen(bar, 'set', s.ref))
+  const why = set ? <KeptSet key={set.ref} set={set} bar={bar} narrow={narrow} onNote={note => callbacks.onNoteSet?.(set.ref, note)} /> : requirement ? requirementWhy(requirement) : check ? <Why check={check} onShow={onShow} />
     : knob ? <Meaning knob={knob} places={bar.places[knob.ref]} onShow={onShow} /> : null
   const proposal = proposalWords(bar)
   const button = (mark, words, onClick, color) => (
@@ -149,6 +195,7 @@ function Words({ bar, onTake, onBack, onShow }) {
             {proposal.changes.map(c => <div key={c}><b>{c}</b></div>)}
           </div>
         )}
+      {set && button({ 'data-remove-set': set.label }, 'Remove', () => callbacks.onRemoveSet?.(set.ref), COLOR.border)}
       {why !== null ? button({ 'data-why-close': '' }, 'Back', onBack, COLOR.border)
         : proposal.press && button({ 'data-take-proposal': '' }, proposal.press, onTake, COLOR.factTone)}
     </div>
