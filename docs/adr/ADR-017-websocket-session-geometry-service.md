@@ -87,6 +87,8 @@ via a `{ type: "error", code: "CYCLE_DETECTED" }` message.
 
 ### 5. STEP import prototype
 
+> **2026-12-26 (ADR-217):** the app reads STEP files on the device and no longer uses this path.
+
 STEP files arrive as base64 in a `import.step` WebSocket message (Phase B prototype).
 The BFF decodes and passes to `occt-import-js` WASM.
 Progress is emitted as `import.progress` messages.

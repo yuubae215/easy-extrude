@@ -38,6 +38,10 @@ export default defineConfig({
   // both during `vite dev` and `vite build`.
   assetsInclude: ['**/*.wasm'],
 
+  // The STEP reader is first imported inside a worker (ADR-217). Left to be found there, the
+  // dev server bundles it on the first import and reloads the page under the person's file.
+  optimizeDeps: { include: ['occt-import-js'] },
+
   build: {
     // Ensure the wasm-engine pkg output (src/engine/wasm/) is included in the build.
     // Vite's default asset handling copies any .wasm referenced via `new URL(…)`.

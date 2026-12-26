@@ -29,10 +29,11 @@ export function EmptyScenePrompt() {
   const demoActive    = useUIStore(s => s.demo.active)
   const tourActive    = useUIStore(s => s.tour?.status === 'active')
   const docIntakeOpen = useUIStore(s => s.docIntake !== null)
+  const importing     = useUIStore(s => s.stepImport !== null)
   const callbacks     = useUIStore(s => s.callbacks)
   const reduced       = useReducedMotion()
 
-  const wanted = emptyScenePromptVisible({ itemCount, stageClaimed, contextActive, demoActive, docIntakeOpen })
+  const wanted = emptyScenePromptVisible({ itemCount, stageClaimed, contextActive, demoActive, docIntakeOpen, importing })
   const [settled, setSettled] = useState(false)
   useEffect(() => {
     if (!wanted) { setSettled(false); return }

@@ -91,6 +91,19 @@ test('the try bar is in front of both sheets, one height, on either layout; a dr
   assert.equal(floorStance(bar(state({ active: false, properties: true })), true), FLOOR_STANCE.FOLDED)
 })
 
+test('a STEP file on its way in is in front of everything, on either layout (ADR-217)', () => {
+  const s = { ...state({ floorSize: LARGE, intake: LARGE, behind: false }), stepImport: {} }
+  const overBar = { ...s, context: { ...s.context, active: false, valueBar: {}, lookDrawing: true } }
+  for (const each of [s, overBar]) {
+    assert.equal(sheetInFront(each), SHEET.STEP)
+    assert.deepEqual([floorStance(each, true), floorStance(each, false)], [HALF, HALF])
+  }
+  // The requirements panel shares its place on a wide layout too; Document intake stands elsewhere there.
+  assert.deepEqual([true, false].map(narrow => sheetIsBehind(s, SHEET.REQUIREMENTS, narrow)), [true, true])
+  assert.deepEqual([true, false].map(narrow => sheetIsBehind(s, SHEET.INTAKE, narrow)), [true, false])
+  assert.equal(floorStance({ ...state({ properties: true }), stepImport: {} }, true), FLOOR_STANCE.FOLDED)
+})
+
 // ── Where a dragged sheet settles (ADR-200 D5) ──────────────────────────────
 
 test('a sheet let go at rest settles at the nearest height; a flick goes to the next one', () => {

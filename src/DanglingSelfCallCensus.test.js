@@ -70,11 +70,6 @@ const DECLARED_GAPS = [
   },
   {
     file: 'src/controller/AppController.js',
-    method: '_triggerStepImport',
-    why: 'Shift+A メニューの STEP インポート項目の呼び先が未実装。ImportedMesh 実体と wasm 側の経路は在るが、ファイル選択 UI と進捗表示 (_importProgressUnsub) の接続が未了',
-  },
-  {
-    file: 'src/controller/AppController.js',
     method: '_confirmPivotSelect',
     why: 'Grab の pivot 選択モードで左クリック確定の呼び先が未実装。cancelPivotSelect は在るので、確定側だけが欠けている (対称でない = 原則 #9 の同型)',
   },

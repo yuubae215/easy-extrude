@@ -1,0 +1,122 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { StepImportController } from './StepImportController.js'
+import { STEP_FAILURE } from '../domain/stepImport.js'
+import { failureWords, sizeWords } from '../view/StepImportWords.js'
+
+const MESH = { positions: new Float32Array([0, 0, 0, 60, 40, 30, 0, 40, 0]), normals: null, indices: new Uint32Array([0, 1, 2]) }
+const FILE = (name = 'part.step') => ({ name, arrayBuffer: async () => new ArrayBuffer(8) })
+const settle = () => new Promise(resolve => setImmediate(resolve))
+
+function setup() {
+  const log = [], reads = []
+  let state = null
+  const ctrl = new StepImportController({
+    pickFile: onFile => { log.push('pick'); ctrl.picked = onFile },
+    read: () => {
+      const read = { stopped: false }
+      read.answer = new Promise(resolve => { read.give = resolve })
+      reads.push(read)
+      return { answer: read.answer, stop: () => { read.stopped = true } }
+    },
+    publish: s => { state = s },
+    makeRoom: () => log.push('room'),
+    showBar: () => log.push('show bar'),
+    createPreview: () => { log.push('preview'); return { show: m => log.push(['shown', [...m.positions].slice(3, 6)]), dispose: () => log.push('preview gone') } },
+    frame: () => {},
+    currentView: () => 'the old view',
+    returnToView: view => log.push(['view', view]),
+    add: (name, mesh) => log.push(['add', name, [...mesh.positions].slice(3, 6)]),
+    now: () => 1000,
+  })
+  return { ctrl, log, reads, state: () => state }
+}
+
+async function checking() {
+  const t = setup()
+  t.ctrl.open(FILE())
+  await settle()
+  assert.deepEqual(t.state(), { phase: 'reading', filename: 'part.step', startedAt: 1000 })
+  t.reads[0].give({ mesh: MESH })
+  await settle()
+  return t
+}
+
+test('the shape goes in only when Import is pressed, the way up it was shown', async () => {
+  const t = await checking()
+  assert.deepEqual(t.state(), { phase: 'checking', filename: 'part.step', up: 'z', size: [60, 40, 30] })
+  assert.ok(!t.log.some(l => l[0] === 'add'))
+  t.ctrl.chooseUp('y')
+  assert.deepEqual(t.state().size, [60, 30, 40])
+  assert.deepEqual(t.log.at(-1), ['shown', [60, -30, 40]])
+  t.ctrl.chooseUp('z'); t.ctrl.chooseUp('y')   // back and forth does not add up
+  t.ctrl.accept()
+  assert.deepEqual(t.log.at(-1), ['add', 'part', [60, -30, 40]])
+  assert.equal(t.log.at(-2), 'preview gone')
+  assert.equal(t.state(), null)
+  t.ctrl.accept()
+  assert.equal(t.log.filter(l => l[0] === 'add').length, 1, 'a second press adds nothing')
+})
+
+test('Cancel while checking leaves the scene and the view as they were', async () => {
+  const t = await checking()
+  t.ctrl.close()
+  assert.deepEqual(t.log.slice(-2), ['preview gone', ['view', 'the old view']])
+  assert.equal(t.state(), null)
+})
+
+test('Cancel while reading stops the reader, and a late answer changes nothing', async () => {
+  const t = setup()
+  t.ctrl.open(FILE())
+  await settle()
+  t.ctrl.close()
+  assert.equal(t.reads[0].stopped, true)
+  t.reads[0].give({ mesh: MESH })
+  await settle()
+  assert.equal(t.state(), null)
+  assert.ok(!t.log.includes('preview'))
+})
+
+test('Cancel before the file is even in memory starts no reader', async () => {
+  const t = setup()
+  t.ctrl.open(FILE())
+  t.ctrl.close()
+  await settle()
+  assert.equal(t.reads.length, 0)
+})
+
+test('one file at a time: pressing Import STEP again shows the bar and keeps the first', async () => {
+  const t = await checking()
+  t.ctrl.start()
+  assert.equal(t.log.at(-1), 'show bar')
+  assert.equal(t.state().phase, 'checking')
+})
+
+test('a failure says why and lets another file be chosen', async () => {
+  const t = setup()
+  t.ctrl.open(FILE('notes.stp'))
+  await settle()
+  t.reads[0].give({ failure: STEP_FAILURE.UNREADABLE })
+  await settle()
+  assert.deepEqual(t.state(), { phase: 'failed', filename: 'notes.stp', failure: 'unreadable' })
+  t.ctrl.start()
+  assert.equal(t.log.at(-1), 'pick')
+  t.ctrl.picked(FILE('good.stp'))
+  await settle()
+  assert.equal(t.state().filename, 'good.stp')
+})
+
+test('a file the device cannot hand over says so, and no reader starts', async () => {
+  const t = setup()
+  t.ctrl.open({ name: 'cloud.stp', arrayBuffer: async () => { throw new Error('NotReadableError') } })
+  await settle()
+  assert.equal(t.state().failure, STEP_FAILURE.FILE)
+  assert.equal(t.reads.length, 0)
+})
+
+test('every failure has words, and the size reads as height first', () => {
+  for (const failure of Object.values(STEP_FAILURE)) assert.ok(failureWords(failure).length > 20)
+  assert.throws(() => failureWords('nope'), /undeclared failure/)
+  assert.equal(sizeWords([200, 150, 84.2]), '84 mm high, 200 × 150 mm across')
+  assert.equal(sizeWords([2.54, 0.5, 9.96]), '10 mm high, 2.5 × 0.5 mm across')
+})

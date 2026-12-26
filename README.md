@@ -54,7 +54,7 @@ pnpm install && pnpm dev     # → http://localhost:5173/easy-extrude/
 Needs Node.js ≥ 20 and pnpm ≥ 10. No backend, no GPU drivers, no build step.
 
 <details>
-<summary><b>Want the full stack?</b> (scene persistence, STEP import, grasp search)</summary>
+<summary><b>Want the full stack?</b> (scene persistence, grasp search)</summary>
 
 ```bash
 cd core && uv sync --extra dev --extra serve && cd ..   # once — needs uv
@@ -70,6 +70,7 @@ pnpm dev:stack                                          # core API + BFF + Vite
 ## What you can do
 
 - **Model** — sketch → extrude, push faces (`E`), grab (`G`), duplicate, full undo/redo
+- **Bring in a part** — open a STEP file from your CAD tool (`Shift+A` → Import STEP); it is read on your device and never uploaded
 - **Lay out a work cell** — start from process-layout templates; place zones, routes and frames; declare how things relate to each other
 - **Ask a robot** — declare a part, a gripper and a camera, and the grasp-search backend answers where and how the robot can pick it — and *why not* when it can't, with a 3D replay
 - **Generate scenes from a file** — a declarative Layout DSL with a CLI, a REST API and an optional natural-language front end ([ADR-045](docs/adr/ADR-045-external-layout-api.md))

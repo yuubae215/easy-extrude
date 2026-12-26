@@ -30,6 +30,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-19` | Home / Launch screen (ADR-089) | On startup when no `ee_home='skip'` flag; reopened via Header **Layout gallery** slot |
 | `S-22` | 起動できなかった案内 (Issue #482) | 起動の同期区間が投げた (起動ゲート `src/main.js`)。3D を描けない (`NO_3D`) とアプリの不具合 (`EDITOR_ERROR`) で文言を分ける。editor shell の**代わり**に出る |
 | `S-23` | 空のシーンの案内 (ADR-189 / Issue #482) | 物が 0 個 (最後の物を消した) で、ホーム・テンプレートの一覧・要件パネル・案内ストーリーのどれも出ていない。400 ms 空のままのとき画面の中央に出る |
+| `S-24` | STEP の取り込み (ADR-217) | 追加メニューの `Import STEP` でファイルを選ぶと、3D の下のバーに出る。`Import` か `Cancel` で閉じる |
 | `S-21` | 共有変数を選んでいる (ADR-107) | 場の行列の変数見出しセルをクリック (選択の種が `variables` になる。同じセルの再クリックで `empty` へ) |
 
 ---
@@ -1405,6 +1406,18 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 補足 (マウスのとき) | Shift+A lists everything you can add. (例は書かない — 種類の一覧は追加メニューが持つ) |
 
 物が 1 つでも置かれる、または何かが開くと消える。入場は `enterMotion` (Affordance — ツアーカードと同じ)。
+
+### S-24: STEP の取り込み (ADR-217)
+
+値を試すバーと同じ場所に出る。ほかのバー・要件パネル・ツアーのカードは、その間出ない。上半分以上は 3D のまま。
+
+| 段 | バー | 3D |
+|------|------|------|
+| 読んでいる | `Reading… 3 s` · `Large files can take a minute or more.` · `Cancel` | 今までのシーン。視点を回せる |
+| 確かめている | `84 mm high, 200 × 150 mm across` · `Which way is up in this file?` · `Z is up` (初めから選ばれている) / `Y is up` · `Cancel` · `Import` | 半透明の青い形が入る場所に立ち、全体が見える所へ視点が動く |
+| 読めなかった | 理由の 1 文 · `Close` · `Choose another file` | 今までのシーン |
+
+どの段でも `STEP reader: Open CASCADE (LGPL-2.1 licence)` からライセンスが開く。
 
 ## 画面の言葉 — 用語の対訳 (Issue #481)
 

@@ -2322,7 +2322,8 @@ export class SceneService extends EventEmitter {
   }
 
   _nextEntityName(prefix) {
-    const pattern = new RegExp(`^${prefix}(?:\\.(\\d{3}))?$`)
+    const literal = prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')   // a file's name can hold any of these (ADR-217)
+    const pattern = new RegExp(`^${literal}(?:\\.(\\d{3}))?$`)
     const used = new Set()
     for (const obj of this._model.objects.values()) {
       const m = pattern.exec(obj.name)
@@ -3991,6 +3992,26 @@ export class SceneService extends EventEmitter {
   createImportedMesh(id, name) {
     const meshView = this._newImportedMeshView()
     const entity   = new ImportedMesh(id, name, meshView)
+    this._syncIdentityVisuals(entity)
+    this._model.addObject(entity)
+    this.emit('objectAdded', entity)
+    return entity
+  }
+
+  /**
+   * Adds the shape read from a file as one ImportedMesh (ADR-217). Undo goes through
+   * `AddImportedMeshCommand`.
+   *
+   * Emits: 'objectAdded'
+   * @param {string} name  wished for; numbered when taken
+   * @param {{positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}} mesh  world axes, mm
+   * @returns {import('../domain/ImportedMesh.js').ImportedMesh}
+   */
+  addImportedShape(name, { positions, normals, indices }) {
+    const id     = `imp_${this._model.objects.size}_${Date.now()}`
+    const entity = new ImportedMesh(id, this._nextEntityName(name), this._newImportedMeshView())
+    entity.meshView.updateGeometryBuffers(positions, normals, indices)
+    entity.initCorners(entity.meshView.getInitialCorners8())
     this._syncIdentityVisuals(entity)
     this._model.addObject(entity)
     this.emit('objectAdded', entity)

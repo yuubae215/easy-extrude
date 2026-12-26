@@ -190,6 +190,13 @@ export class SceneView {
     this.stage.setScale(scale)
   }
 
+  /**
+   * Fit the ground grid to a scene that grew without the camera being moved to frame it
+   * (an import is looked at before it is in the scene — ADR-217).
+   * @param {number} radius  scene bounding-sphere radius (world units)
+   */
+  scaleGridTo(radius) { this._updateGridScale(radius) }
+
   _onResize() {
     this.camera.aspect = innerWidth / innerHeight
     this.camera.updateProjectionMatrix()
