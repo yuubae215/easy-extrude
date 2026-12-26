@@ -123,6 +123,7 @@ import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { TrialView } from '../view/TrialView.js'
+import { ManyTrialController } from './ManyTrialController.js'
 import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
 import { PROPERTIES_GROUP } from '../view/PropertiesGroups.js'
@@ -133,6 +134,7 @@ import { middleOf } from '../context/TrialRange.js'
 import conflictContext from '../../examples/cell_conflict_context.json' with { type: 'json' }
 import regionContext from '../../examples/cell_region_context.json' with { type: 'json' }
 import phase2Context from '../../examples/cell_phase2_context.json' with { type: 'json' }
+import togetherContext from '../../examples/cell_together_context.json' with { type: 'json' }
 import roboticsContext from '../../examples/cell_robotics_context.json' with { type: 'json' }
 import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
@@ -152,6 +154,7 @@ const TEMPLATE_DOCS = {
   'cell_region_context.json':   regionContext,
   'cell_phase2_context.json':   phase2Context,
   'cell_robotics_context.json': roboticsContext,
+  'cell_together_context.json': togetherContext,
 }
 
 // Fail loudly at module load if the catalog references a file with no bundled doc
@@ -209,9 +212,29 @@ export class ContextController {
     /**
      * The bar under the 3D view: a value being tried (ADR-209) or approved (ADR-211). 0..1, and 0 while an overlay is open.
      * @type {({kind: 'try'} & NonNullable<ReturnType<import('../service/ContextService.js').ContextService['trialOf']>>)
-     *   |({kind: 'approve'} & NonNullable<ReturnType<import('../service/ContextService.js').ContextService['approvalOf']>>)|null}
+     *   |({kind: 'approve'} & NonNullable<ReturnType<import('../service/ContextService.js').ContextService['approvalOf']>>)
+     *   |import('./ManyTrialController.js').ManyBar|null}
      */
     this._valueBar = null
+    /** Several values tried together (ADR-215); it is open exactly while `_valueBar.kind` is 'many'. */
+    this._many = new ManyTrialController({
+      ctxService: this._ctxService,
+      setBar: bar => this._setValueBar(bar),
+      poseChanged: () => this._ctrl._graspCtrl?.syncTriedPose?.(),
+      failed: message => {
+        this._ctrl._uiView.showToast(`Could not work out the answers: ${message}`, { type: 'error' })
+        this.closeValueBar()
+      },
+      createView: () => new TrialView(this._ctrl._sceneView.scene, document.body),
+      sceneIdOf: ref => this._ctxService.sceneIdForRef(ref),
+      drawDecided: (refs, drawn) => {
+        for (const ref of refs) {
+          const id = this._ctxService.sceneIdForRef(ref)
+          // An eye somebody closed stays closed.
+          this._ctrl._scene.objects.get(id)?.meshView.setVisible(drawn && this._ctrl._service.isExplicitVisible(id))
+        }
+      },
+    })
     /** While the bar is open: the pixels a check asked across each thing it was turned from (ADR-210 D2). */
     this._pixelsAsked = new Map()
     /** @type {UncertaintyGhostView|null} live admissible-interval ghost (sole owner) */
@@ -325,6 +348,11 @@ export class ContextController {
     registerCallback('onAgendaGuards',           (row)        => this.guardsFor(row))
     registerCallback('onTryValue',               (conflictRef, nominal) => this.tryValue(conflictRef, nominal))
     registerCallback('onTryVariable',            (variable)   => this.openTrialBar(variable))
+    registerCallback('onTryTogether',            ()           => this.openManyBar())
+    registerCallback('onMoveTried',              (ref, value) => this._many.setValue(ref, value))
+    registerCallback('onTakeProposal',           ()           => this._many.takeProposal())
+    registerCallback('onStartTrialAgain',        ()           => this._many.startAgain())
+    registerCallback('onChooseAnswer',           (ref)        => this._many.choose(ref))
     registerCallback('onValueBarClose',          ()           => this.closeValueBar())
     registerCallback('onShowApprovalSteps',      ()           => this.showApprovalSteps())
     registerCallback('onChooseLook',             (check, what) => this.chooseLook(check, what))
@@ -495,7 +523,7 @@ export class ContextController {
       this._ctrl._uiView.showToast(`Template definition not found: ${meta.source.file}`, { type: 'error' })
       return
     }
-    this._loadThen(doc, () => this._startNegotiation())
+    this._loadThen(doc, () => (meta.together ? this.openManyBar() : this._startNegotiation()))
   }
 
   /*
@@ -976,6 +1004,9 @@ export class ContextController {
   /** True while a tried value is drawn; it draws the places it asks about itself. */
   get isTrying() { return this._trial !== null }
 
+  /** The tool a robot is drawn with while values are tried together; null = its own. @param {string|null|undefined} tcpId */
+  triedToolOf(tcpId) { return this._many.triedToolOf(tcpId) }
+
   _sayChecksGone(count, what = null) {
     const checks = count === 0 ? null : count === 1 ? 'the check about it' : `the ${count} checks about it`
     const words = what && checks ? `${what} with ${checks}` : what ?? (checks && `Removed ${checks}`)
@@ -1177,6 +1208,7 @@ export class ContextController {
     queueMicrotask(() => {
       this._bodiesNoted = false
       this._refreshDocReadModels()
+      if (this._valueBar?.kind === 'many') this._refreshManyBar()   // the arm is asked about them too
     })
   }
 
@@ -2867,6 +2899,23 @@ export class ContextController {
     this.tryValue(bar.conflict.ref, first ?? middleOf(bar.scale))
   }
 
+  /**
+   * Open the bar that tries several values together (ADR-215). It begins with the decided
+   * values, those not decided yet in the middle of their scale.
+   * @param {import('../context/ManyTrial.js').Values|null} [values]  begin with these instead
+   */
+  openManyBar(values = null) {
+    this.closeValueBar()
+    const bar = this._many.open(values)
+    if (!bar) {
+      this._ctrl._uiView.showToast('Fewer than two values to move together. A value needs a range to be moved on.', { type: 'info' })
+      return
+    }
+    this.exit()
+    this._ctrl.closeDrawers()
+    this._setValueBar(bar)
+  }
+
   /** The one bar under the 3D view takes the requirements panel's place, and the drawers' off it. */
   _openValueBar(bar) {
     this.closeValueBar()
@@ -2952,7 +3001,9 @@ export class ContextController {
     this._ctrl._lookAreaDrawHandler?.cancel({ turnBack })   // asked for from Properties too, with no bar
     if (!this._valueBar) return
     if (this._valueBar.kind === 'try') this.tryValue(this._valueBar.conflict.ref, null)
+    this._many.close()
     this._setValueBar(null)
+    this._ctrl._graspCtrl?.syncTriedPose?.()
   }
 
   /**
@@ -2971,11 +3022,19 @@ export class ContextController {
   _refreshValueBar() {
     if (!this._valueBar) return
     if (this._valueBar.kind === 'approve') { this._refreshApprovalBar(); return }
+    if (this._valueBar.kind === 'many') { this._refreshManyBar(); return }
     const bar = this._ctxService.loaded ? this._ctxService.trialOf(this._valueBar.conflict.variable) : null
     if (!bar) { this.closeValueBar(); return }
     this._setValueBar({ kind: 'try', ...bar })
     // The same value again: what it places stands where the person last looked at it.
     if (this._trial) this.tryValue(bar.conflict.ref, this._trial.nominal, { moveView: false })
+  }
+
+  /** Asked again of the new document, with the values as they stand: a proposal about the old one is dropped. */
+  _refreshManyBar() {
+    const bar = this._ctxService.loaded ? this._many.open(this._many.values) : null
+    if (bar) this._setValueBar(bar)
+    else this.closeValueBar()
   }
 
   /** Approved: the next step takes the bar; after the last one it closes. */
@@ -3301,6 +3360,7 @@ export class ContextController {
     // no checks" (the blanked list). Same edge as their summary, so the two
     // cannot disagree.
     ui.contextSetChecks(this._ctxService.loaded ? this._ctxService.projectChecks() : [])
+    ui.contextSetCanTryTogether(this._ctxService.manyTrialOf() !== null)
     // With where each variable stands, for the Document tab and Properties while
     // the requirements panel is closed (ADR-193) — same edge, one write.
     ui.contextSetVars(
@@ -3394,6 +3454,7 @@ export class ContextController {
       this._intakeGhost.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     }
     this._trial?.view.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, useUIStore.getState().context.lookDrawing)
+    this._many.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     // Parametric asset ghost pulse (ADR-063 Phase 4) — live, uncommitted preview.
     this._assetPreview?.tick(t)
     if (this._mode === 'author') {

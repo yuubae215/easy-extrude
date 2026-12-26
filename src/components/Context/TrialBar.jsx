@@ -21,7 +21,7 @@ import { useActingActor } from './ActorPicker.jsx'
 /** The slider's handle (px): the track is inset by half of it, so that a value stands under its own colour. */
 const THUMB = 28
 
-const SLIDER_CSS = `
+export const SLIDER_CSS = `
 .ee-trial-slider { -webkit-appearance: none; appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
 .ee-trial-slider::-webkit-slider-runnable-track { background: transparent; }
 .ee-trial-slider::-moz-range-track { background: transparent; }
@@ -97,7 +97,7 @@ function Look({ look, named, drawing, onChoose }) {
 }
 
 /** The value as a number, for the exact one a slider cannot be set to. An unfinished number tries nothing. */
-function ValueField({ value, noun, narrow, onValue }) {
+export function ValueField({ value, noun, narrow, onValue, width = '76px' }) {
   const [text, setText] = useState('')
   const [typing, setTyping] = useState(false)
   useEffect(() => { if (!typing) setText(value === null ? '' : String(value)) }, [value, typing])
@@ -115,7 +115,7 @@ function ValueField({ value, noun, narrow, onValue }) {
         if (Number.isFinite(typed)) onValue(typed)
       }}
       style={{
-        width: '76px', padding: '4px 6px', textAlign: 'right', boxSizing: 'border-box', background: COLOR.surfaceSunken, color: COLOR.textPrimary,
+        width, padding: '4px 6px', textAlign: 'right', boxSizing: 'border-box', background: COLOR.surfaceSunken, color: COLOR.textPrimary,
         border: `1px solid ${COLOR.border}`, borderRadius: '4px', fontFamily: 'inherit',
         // 16px on a phone, or iOS zooms the page into the field.
         fontSize: narrow ? '16px' : '13px', minHeight: narrow ? '36px' : undefined,
@@ -124,14 +124,14 @@ function ValueField({ value, noun, narrow, onValue }) {
   )
 }
 
-/** The scale, green where every check says yes. */
-function Slider({ scale, ranges, value, noun, onValue }) {
+/** The scale, green where every check says yes; pale while that is still being asked. */
+export function Slider({ scale, ranges, value, noun, onValue, stale = false }) {
   const at = v => `${(v - scale.from) / (scale.to - scale.from) * 100}%`
   return (
     <div style={{ position: 'relative', height: '44px' }}>
       <div style={{ position: 'absolute', left: `${THUMB / 2}px`, right: `${THUMB / 2}px`, top: '18px', height: '8px', borderRadius: '4px', background: COLOR.border }}>
         {ranges.map(r => (
-          <div key={r.from} data-trial-yes={`${r.from}-${r.to}`} style={{ position: 'absolute', top: 0, bottom: 0, minWidth: '2px', left: at(r.from), width: `calc(${at(r.to)} - ${at(r.from)})`, background: COLOR.factTone, borderRadius: '4px' }} />
+          <div key={r.from} data-trial-yes={`${r.from}-${r.to}`} style={{ position: 'absolute', top: 0, bottom: 0, minWidth: '2px', left: at(r.from), width: `calc(${at(r.to)} - ${at(r.from)})`, background: COLOR.factTone, opacity: stale ? 0.35 : 1, borderRadius: '4px' }} />
         ))}
       </div>
       <input

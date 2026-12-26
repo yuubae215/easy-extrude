@@ -65,6 +65,26 @@ export function trialPlaces(doc, checks) {
   })
 }
 
+/**
+ * The things that stand elsewhere, or are another size, with these values than in the document
+ * (ADR-215 D4), drawn as a trial draws them. What hangs on a moved thing moves with it and has
+ * no row of its own.
+ * @param {object} doc
+ * @param {object} tried  the document with other values in it
+ * @returns {TrialThing[]}
+ */
+export function changedThings(doc, tried) {
+  const now = placed(tried), before = placed(doc)
+  const drawn = (side, ref) => {
+    const pose = poseOf(side.byRef.get(ref)), entity = side.layout.entities.find(e => e.ref === ref)
+    return pose && { ...pose, size: entity.type === 'Solid' ? entity.dimensions ?? null : null, fov: cameraDeclarationOf(entity)?.fov ?? null }
+  }
+  return now.layout.entities.flatMap(({ ref, name }) => {
+    const shape = drawn(now, ref)
+    return shape && JSON.stringify(shape) !== JSON.stringify(drawn(before, ref)) ? [{ ref, name: name ?? ref, shape, measure: null, nowhere: false }] : []
+  })
+}
+
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 /**

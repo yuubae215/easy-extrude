@@ -9,6 +9,13 @@
 import { isNamedArmPredicate, judgeArmPredicate } from './ArmPreconditions.js'
 import { GRIP_PREDICATE_KINDS, judgeGripPredicate } from './GripPreconditions.js'
 import { asksWristCamera, judgeWristCamera } from './WristCamera.js'
+import { SENSING_PREDICATE_KINDS, resolveSensingOperands } from './SensingPreconditions.js'
+import { evaluatePredicate } from './PredicateEngine.js'
+import { undecidedVariableIn } from './LayoutReferences.js'
+
+/** Does a check need an arm's pose? @param {object} predicate @param {object|null|undefined} layout  resolved or not */
+export const needsAnArm = (predicate, layout) =>
+  GRIP_PREDICATE_KINDS.includes(predicate.kind) || isNamedArmPredicate(predicate) || asksWristCamera(predicate, layout)
 
 /**
  * @param {object} predicate
@@ -23,4 +30,28 @@ export function judgeInLayout(predicate, layout, armOf, more) {
   if (isNamedArmPredicate(predicate)) return judgeArmPredicate(predicate, layout, armOf, more)
   if (asksWristCamera(predicate, layout)) return judgeWristCamera(predicate, layout, armOf, more)
   return null
+}
+
+/**
+ * One check's answer, whoever its judge is. Read by the validator for the document, and by
+ * the trials for the document with other values in it, so that both say the same.
+ * @param {object} predicate  its numbers resolved (`predicateForChecks`)
+ * @param {object|null|undefined} layout  `layoutForChecks(doc)`
+ * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
+ * @returns {{status: 'pass'|'fail', violations: object[], detail?: object}|{status: 'blocked', needs: string[]}}
+ * @throws {Error} `MalformedPredicate` / `MalformedSensingPredicate`
+ */
+export function answerCheck(predicate, layout, armOf) {
+  const variable = undecidedVariableIn(predicate)
+  if (variable) return { status: 'blocked', needs: [`the value of ${variable}, which this check asks with, and nobody has decided it`] }
+  const posed = judgeInLayout(predicate, layout, armOf)
+  if (posed?.blockedBy) return { status: 'blocked', needs: posed.blockedBy }
+  let asked = predicate
+  if (!posed && SENSING_PREDICATE_KINDS.includes(predicate.kind)) {
+    const { blockedBy, operands } = resolveSensingOperands(predicate, layout)
+    if (blockedBy) return { status: 'blocked', needs: blockedBy }
+    asked = { ...predicate, resolved: operands }
+  }
+  const { pass, violations, detail } = posed ?? evaluatePredicate(asked)
+  return { status: pass ? 'pass' : 'fail', violations, ...(detail ? { detail } : {}) }
 }

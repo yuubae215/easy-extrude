@@ -1544,7 +1544,9 @@ export class AppController {
       // declared (no tcp): the arm draws no tool rather than a default one.
       // ADR-152 D3: and from its declared HAND — the housing and fingers drawn are
       // the ones the request's `gripper` carries (null = undeclared → a rod).
-      stages.setToolMount(robot.id, toolMountOf(robot), handOf(robot).hand)
+      // While values are tried together, the tool is the tried one (ADR-215 D4).
+      const tried = this._ctxCtrl?.triedToolOf(robot.tcpFrame?.id) ?? null
+      stages.setToolMount(robot.id, tried ? tried.mount : toolMountOf(robot), tried ? tried.hand : handOf(robot).hand)
       // The TCP label names the tcp ENTITY (ADR-155): `tcp_2` on a second arm, and
       // a rename reaches the screen — not a literal 'tcp' on every arm.
       stages.setTcpName(robot.id, robot.tcpFrame?.name ?? null)

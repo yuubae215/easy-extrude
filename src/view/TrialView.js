@@ -49,7 +49,7 @@ export class TrialView {
   /**
    * Draw these things in place of the ones drawn before.
    * @param {import('../context/ValueTrial.js').TrialThing[]} things
-   * @param {string} words  what the line says, e.g. "v_working_distance = 400 mm"
+   * @param {string} words  what the line says, e.g. "v_working_distance = 400 mm"; '' = no label
    * @param {ReturnType<import('../context/ValueTrial.js').trialPlaces>} places  what has to be seen, and whether it is
    */
   show(things, words, places) {
@@ -61,8 +61,8 @@ export class TrialView {
     const line = things.find(t => t.measure)?.measure
     const stands = things.find(t => t.shape)?.shape.position
     if (line) this._drawMeasure(line)
-    // Without a line the label stands at the thing: the value is still named.
-    this._anchor = line ? new THREE.Vector3().addVectors(line.from, line.to).multiplyScalar(0.5)
+    // Without a line the label stands at the thing: the value is still named. No words, no label.
+    this._anchor = words === '' ? null : line ? new THREE.Vector3().addVectors(line.from, line.to).multiplyScalar(0.5)
       : stands ? new THREE.Vector3(stands.x, stands.y, stands.z) : null
     this._label.textContent = words
   }

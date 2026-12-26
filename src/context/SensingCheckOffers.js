@@ -63,6 +63,9 @@ export function sensingCheckFor(kind, deviceRef, partRef, placeRef = null) {
   }
 }
 
+/** A value the check asks with; one that waits for a decision is not a number yet. */
+const numberOr = (value) => (typeof value === 'number' ? value : null)
+
 /**
  * @typedef {{kind: string, id: string|null, ref: string|null, label: string, wrist?: boolean, place?: {ref: string, name: string}}} SensingDevice
  *   `wrist` = a camera the arm carries; `place` = where the part would be put down
@@ -78,7 +81,7 @@ export function sensingCheckRows(sensing, checks) {
     const asked = d.ref == null || sensing.partRef == null ? [] : (checks ?? []).filter(c =>
       c.kind === d.kind && c.predicate?.[deviceKey] === d.ref && c.predicate?.target === sensing.partRef && (c.predicate.place ?? null) === (d.place?.ref ?? null))
     const row = check => ({ ...d, question: question(d.label, 'it', d.place?.name), check,
-      values: values.map(v => ({ ...v, value: check?.predicate?.[v.key] ?? null })) })
+      values: values.map(v => ({ ...v, value: numberOr(check?.predicate?.[v.key]) })) })
     // Two checks about the same pair (two pixel counts, say) are two rows.
     return asked.length ? asked.map(row) : [row(null)]
   })

@@ -3,6 +3,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
 import { leftEdgeOffset, belowHeaderOffset } from '../../view/EdgeOccupancy.js'
+import { TryTogetherButton } from '../Context/ManyBar.jsx'
 import { TryValueButton } from '../Context/TryValueButton.jsx'
 import { ChecksPanel } from '../Context/ChecksPanel.jsx'
 import { ChecksExits } from './ChecksExits.jsx'
@@ -93,6 +94,10 @@ export function SceneChecksHud() {
   const hasDetail = summary.kind === CHECKS_KIND.ALL_PASS || summary.kind === CHECKS_KIND.FAILING
   const open = expanded && hasDetail
 
+  // The document's answers beside the ones being tried read as a contradiction (ADR-215): the bar speaks alone.
+  const together = useUIStore(s => s.context.valueBar?.kind === 'many')
+  if (together) return null
+
   // The values some check waits for, each once: the way on is a press here (ADR-209 D1).
   const waitsFor = [...new Map((checks ?? []).filter(c => c.waitsFor).map(c => [c.waitsFor.ref, c.waitsFor])).values()]
 
@@ -145,6 +150,7 @@ export function SceneChecksHud() {
       </div>
 
       {waitsFor.map(v => <TryValueButton key={v.ref} waitsFor={v} named={waitsFor.length > 1} />)}
+      <TryTogetherButton />
 
       {/* The per-check verdicts that used to be the floor's `Checks` tab. */}
       {open && (

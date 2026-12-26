@@ -1794,9 +1794,10 @@ export class GraspController {
 
   /** What is shown, read from the check as it stands now: `pose` is null while its answer has none. */
   _shownArmCheck() {
-    const { armCheck, checks } = this._store.getState().context
-    if (!armCheck) return null
-    const check = (checks ?? []).find(c => c.ref === armCheck.ref)
+    const { armCheck, checks, valueBar } = this._store.getState().context
+    // Values being tried together have the arm while their bar is open (ADR-215 D4).
+    const check = valueBar?.kind === 'many' ? valueBar.checks.find(c => c.ref === valueBar.shown)
+      : armCheck && (checks ?? []).find(c => c.ref === armCheck.ref)
     if (!check) return null
     const pose = armCheckPose(check)
     // By the robot the CHECK names, not the one the search is about: with two arms they differ.
@@ -1817,6 +1818,9 @@ export class GraspController {
     if (hiddenRobotId !== armCheck.hiddenRobotId) this._store.getState().actions.contextSetArmCheck({ ...armCheck, hiddenRobotId })
     this._syncArmPreview(this._shownCandidate())
   }
+
+  /** Bring the arm to the pose behind what the values tried together answer, or back when their bar closed. */
+  syncTriedPose() { this._syncArmPreview(this._shownCandidate()) }
 
   /** Something else than this part is selected: the row that shows it is gone, so is the pose. */
   endArmCheckUnless(selectedRefs) {

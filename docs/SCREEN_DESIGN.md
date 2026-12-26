@@ -228,6 +228,12 @@ gate module.
   yet `One place` turns the view square to the face the camera sees and waits for a stroke across it; on a phone the bar folds to
   `Drag across the place to look at` with `Cancel` below, and the rectangle and its size in mm follow the finger. Two fingers turn the
   view. Then the view goes back and the answers are about that place. `Draw again` draws the same place anew.
+- **Trying values together (ADR-215):** with two or more values that have a range, the checks card has `Try values together`; the template
+  `Robot Cell — Decide Together` opens on it. The bar's title counts the answers (`5 of 8 say yes`, `not saved`, `Start again`). Below, while
+  something says no: `Change 2 values and every answer is yes`, the changes, `Try these`. Then every answer as a button on one line that
+  slides sideways, the ones that say no first (pressed: why, and the arm takes that pose), then one row per value: name and where it
+  works, a slider with that part green, the number. A range still being asked is pale. What the values move is drawn see-through in
+  place of the thing itself, the hand in its tried size. The checks card is away while the bar is open.
 - **Where a part is put down (ADR-214):** a plain frame's Declarations have `a part is put down here`; ticked, they list 90° / 180° / 270° as
   directions that are fine too. A selected part then has one question per place, `Can “…” put it down at “…” without changing its hold?`,
   next to `Can “…” take hold of it where it is?`. The answer says in how many ways, how far the hand leans, what stopped the others and

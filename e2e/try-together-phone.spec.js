@@ -1,0 +1,54 @@
+import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
+
+/** Try several values together with a finger: every answer, the ranges, and what to change (ADR-215). */
+test.use({ ...devices['Pixel 5'] })
+
+const shot = async (page, name) => { if (process.env.SHOT) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) } }
+
+test('the template opens on its values; a proposal turns every answer to yes, and the document stays as it was', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+
+  const bar = page.locator('[data-many-bar]'), count = page.locator('[data-many-count]'), proposal = page.locator('[data-many-proposal]')
+  await expect(count).toHaveText('5 of 8 say yes', { timeout: 30_000 })
+  await expect(proposal).toContainText('Change 2 values and every answer is yes', { timeout: 30_000 })
+  const decided = await store(page, 'return JSON.stringify(s.context.checks.map(c => [c.ref, c.status]))')
+  await shot(page, 'start')
+
+  // Why it is a no, with the arm where it is stopped.
+  await bar.getByRole('button', { name: /can pick up/ }).tap()
+  await expect(page.locator('[data-many-why]')).toContainText('touches')
+  await shot(page, 'why')
+
+  await page.locator('[data-take-proposal]').tap()
+  await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
+  await expect(proposal).toHaveCount(0)
+  await expect(page.locator('[data-knob="v_picture_distance"] [data-trial-yes]')).not.toHaveCount(0)
+  await shot(page, 'yes')
+
+  // One value moved: what the others may be changes with it, without any being touched.
+  const others = () => store(page, "return JSON.stringify(s.context.valueBar.ranges.v_hand_length)")
+  await expect.poll(others, { timeout: 30_000 }).toContain('"current":true')
+  const before = await others()
+  await page.getByLabel('The v_picture_distance to try').fill('420')
+  await expect.poll(async () => { const now = await others(); return now.includes('"current":true') && now !== before }, { timeout: 30_000 }).toBe(true)
+
+  // The part stands elsewhere: drawn there, with the arm at it.
+  await page.getByLabel('The v_robot_distance to try').fill('690')
+  await expect(page.locator('[data-knob="v_robot_distance"] [data-trial-yes]').first()).toBeAttached()
+  await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
+  await shot(page, 'moved')
+
+  // Out and in again: nothing was written, and it begins with the decided values.
+  await bar.getByRole('button', { name: 'Close' }).tap()
+  await expect(bar).toHaveCount(0)
+  expect(await store(page, 'return JSON.stringify(s.context.checks.map(c => [c.ref, c.status]))')).toBe(decided)
+  await page.locator('[data-try-together]').tap()
+  await expect(count).toHaveText('5 of 8 say yes', { timeout: 30_000 })
+  expect(errors).toEqual([])
+})

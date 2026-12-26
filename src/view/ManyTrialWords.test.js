@@ -1,0 +1,43 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { VALID_PREDICATE_KINDS } from '../context/ContextDslSchema.js'
+import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy } from './ManyTrialWords.js'
+
+const time = { ref: 'r_t', kpi: { name: 'cycle time', unit: 's' }, criterion: { op: '<=', value: 5 }, constrains: ['v_a', 'v_b'] }
+const bar = (proposal) => ({ proposal, values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time }] })
+
+test('every kind of check has a short name', () => {
+  for (const kind of VALID_PREDICATE_KINDS) assert.ok(checkShort({ kind }))
+  assert.throws(() => checkShort({ kind: 'other' }), /undeclared/)
+})
+
+test('how many say yes never calls it all while something cannot be told', () => {
+  const rows = [{ ref: 'a', status: 'pass' }, { ref: 'b', status: 'fail' }, { ref: 'c', status: 'blocked' }]
+  assert.equal(countWords(rows, ['c']), '1 of 2 say yes, 1 cannot be told yet')
+  assert.equal(countWords(rows.slice(0, 1), []), 'All 1 say yes')
+  assert.equal(countWords(rows.slice(2), ['c']), 'Nothing is asked of these values, 1 cannot be told yet')
+})
+
+test('a requirement by its number, or by the range somebody stated', () => {
+  assert.equal(requirementShort({ requirement: time, kpi: 5.79824 }), 'cycle time 5.798 s')
+  assert.match(requirementWhy({ requirement: time, kpi: 5.79824, status: 'fail' }), /5\.798 s — needs at most 5/)
+  const stated = { ref: 'r', constrains: ['v_a'], admissible: { interval: [1, 2] } }
+  assert.equal(requirementShort({ requirement: stated, kpi: null }), 'v_a')
+  assert.match(requirementWhy({ requirement: stated, kpi: null, status: 'fail' }), /v_a at 1–2/)
+})
+
+test('where a value works, that it does not alone, and that it is still being asked', () => {
+  assert.equal(knobRangeWords({ current: true, ranges: [{ from: 1, to: 2 }, { from: 5, to: 5 }] }, 'mm'), '1–2, 5 mm')
+  assert.equal(knobRangeWords({ current: true, ranges: [] }, 'mm'), 'not by this alone')
+  assert.equal(knobRangeWords({ current: false, ranges: [{ from: 1, to: 2 }] }, 'mm'), 'asking…')
+})
+
+test('the proposal: searching is not none, and none says what would have to give', () => {
+  assert.equal(proposalWords(bar({ kind: 'not_asked' })), null)
+  assert.match(proposalWords(bar({ kind: 'searching' })).says, /Looking/)
+  const found = proposalWords(bar({ kind: 'found', values: { v_a: 15, v_b: 20 }, changed: ['v_a'] }))
+  assert.deepEqual([found.says, found.changes], ['Change one value and every answer is yes:', ['v_a 10 → 15 mm']])
+  const none = proposalWords(bar({ kind: 'none', tried: 80, concession: { requirement: 'r_t', kpi: 5.6, values: { v_a: 15, v_b: 9 }, changed: ['v_a', 'v_b'] } }))
+  assert.match(none.says, /No combination found \(80 tried\)\. .*cycle time may be 5\.6 s instead of 5/)
+  assert.equal(proposalWords(bar({ kind: 'none', tried: 80, concession: null })).press, null)
+})
