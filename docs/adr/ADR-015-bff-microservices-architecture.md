@@ -15,6 +15,8 @@
 
 ---
 
+> **2026-12-26 (ADR-217):** STEP は端末の中で読むようになり、画面はサーバーの STEP 解析を使わない。
+
 ## Phase D の再評価 (2026-08-12 — ADR-123 §力学 1)
 
 「Direction TBD after Phase C checkpoint」と書かれた満期は、**Phase C が完了した

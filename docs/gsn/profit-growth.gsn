@@ -376,6 +376,12 @@ labels meta-goal, term-profit
                             uuid d126c790-2083-480a-a074-851c18e6ad4b
                             summary "既知の欠落 (縮小した): 本 goal の下は可読性 (ByScreenBandwidthBarriers) と操作の信頼 (ByDirectManipulationTrust) の 2 本が埋まっているが、価格・導入形態・CAD/PLC 接続・信頼性の証明は依然として未展開である。この assumption は『この decomposition が何を省いたか』を明示し続けるために残す (false rigour 対策) — 枝が入ったことで goal 全体が閉じたと読ませない"
 
+                            solution Adr217Tree
+                            uuid cc084f22-462c-4d63-b150-fa26e58d7e82
+                            summary "ADR-217 の論証木 (top goal AStepFileComesInOnTheDevice) を吊る。CAD から書き出した STEP ファイルを、公開サイトだけで、スマホでも、正しい大きさと向きで入れられる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                            artifacts
+                            - "docs/gsn/adr-217-a-step-file-is-read-on-the-device.gsn"
+
                             solution Adr186Tree
                             uuid 02870683-ecb9-4ad7-9b36-95e975c1799b
                             summary "ADR-186 の論証木 (top goal IfcClassesForTheLineComeFirst) を吊る。ラインで日常的に付けるクラス (柵・センサー・制御盤) が 1 タップで付き、ピッカーはラインの機器から開く — 建築向けの一覧から探すことは、ラインを描く人にとって使い続ける障壁。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

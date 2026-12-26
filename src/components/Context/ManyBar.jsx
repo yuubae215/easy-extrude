@@ -18,7 +18,7 @@ import { CHECK_WORD } from '../ContextDemo/NegotiationClusterView.jsx'
  * Presentation only: what is computed, and when, is `ManyTrialController`'s.
  */
 export function ManyBar() {
-  const bar = useUIStore(s => s.context.valueBar)
+  const bar = useUIStore(s => (s.stepImport ? null : s.context.valueBar))
   return bar?.kind === 'many' && <Bar bar={bar} />
 }
 

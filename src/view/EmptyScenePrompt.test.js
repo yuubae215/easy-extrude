@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { EMPTY_SCENE_MOVES, emptyScenePromptVisible, emptySceneMoves } from './EmptyScenePrompt.js'
 import { GLOSSARY } from './Glossary.js'
 
-const base = { itemCount: 0, stageClaimed: false, contextActive: false, demoActive: false, docIntakeOpen: false }
+const base = { itemCount: 0, stageClaimed: false, contextActive: false, demoActive: false, docIntakeOpen: false, importing: false }
 
 test('the card stands only on an empty scene with nothing else owning the start (Issue #482)', () => {
   assert.equal(emptyScenePromptVisible(base), true)
@@ -13,7 +13,9 @@ test('the card stands only on an empty scene with nothing else owning the start 
   assert.equal(emptyScenePromptVisible({ ...base, contextActive: true }), false)
   assert.equal(emptyScenePromptVisible({ ...base, demoActive: true }), false)
   assert.equal(emptyScenePromptVisible({ ...base, docIntakeOpen: true }), false, 'the form is where the person is (#480)')
+  assert.equal(emptyScenePromptVisible({ ...base, importing: true }), false, 'the shape being checked stands there (ADR-217)')
   assert.throws(() => emptyScenePromptVisible({ ...base, docIntakeOpen: undefined }), /must be declared/)
+  assert.throws(() => emptyScenePromptVisible({ ...base, importing: undefined }), /must be declared/)
   assert.throws(() => emptyScenePromptVisible({ ...base, itemCount: undefined }), /must be a count/)
 })
 

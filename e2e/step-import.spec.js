@@ -1,0 +1,102 @@
+import { test, expect } from '@playwright/test'
+import { boot, exported, opened } from './measuring.js'
+import { bar, expectBox, names, pickStep, stepFile } from './stepImport.js'
+
+/**
+ * A STEP file goes into the scene on the person's own device (ADR-217, #554). No server
+ * runs in this lane, which is also how GitHub Pages is.
+ */
+
+const button = (page, name) => bar(page).getByRole('button', { name })
+
+async function openAddMenu(page) {
+  await page.mouse.move(700, 300)
+  await page.keyboard.press('Shift+A')
+}
+
+test('a bracket is looked at, turned, taken in, undone, and still there after the file is opened again', async ({ page }) => {
+  const reader = []
+  // `?worker` alone is the dev server's few lines that would start it; a build has them inside the app.
+  page.on('request', r => { if (/occt|step\.worker\.js\?.*worker_file/.test(r.url())) reader.push(r.url()) })
+  await boot(page)
+  expect(reader, 'nothing of the reader is fetched before it is needed').toEqual([])
+
+  await openAddMenu(page)
+  await pickStep(page, stepFile('bracket-mm.step'))
+  await expect(bar(page, 'checking')).toContainText('30 mm high, 60 × 40 mm across')
+  await expect(button(page, 'Z is up')).toHaveAttribute('aria-pressed', 'true')
+  expect(await names(page), 'not in the scene yet').toEqual(['Cube'])
+
+  await button(page, 'Y is up').click()
+  await expect(bar(page)).toContainText('40 mm high, 60 × 30 mm across')
+  expect(reader.some(url => /\.wasm/.test(url)), 'and this test would have seen it').toBe(true)
+  await button(page, 'Import').click()
+  await expect(bar(page)).toHaveCount(0)
+  expect(await names(page)).toEqual(['Cube', 'bracket-mm'])
+
+  // The file's Y is the scene's up, and its Z comes towards the viewer: turned, not mirrored.
+  const scene = await exported(page)
+  expectBox(scene, 'bracket-mm', { min: [0, -30, 0], max: [60, 0, 40] })
+
+  await page.keyboard.press('Control+z')
+  await expect.poll(() => names(page)).toEqual(['Cube'])
+  await page.keyboard.press('Control+Shift+z')
+  await expect.poll(() => names(page)).toEqual(['Cube', 'bracket-mm'])
+
+  await opened(page, scene)
+  expectBox(await exported(page), 'bracket-mm', { min: [0, -30, 0], max: [60, 0, 40] })
+})
+
+test('a file that is not STEP says so and adds nothing; another can be chosen', async ({ page }) => {
+  await boot(page)
+  await openAddMenu(page)
+  await pickStep(page, { name: 'notes.stp', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+  await expect(bar(page, 'failed')).toContainText('could not be read as STEP')
+  await expect(bar(page)).toContainText('Nothing was added')
+  expect(await names(page)).toEqual(['Cube'])
+
+  const chooser = page.waitForEvent('filechooser')
+  await button(page, 'Choose another file').click()
+  await (await chooser).setFiles(stepFile('bracket-inch.step'))
+  await expect(bar(page, 'checking')).toContainText('30 mm high, 60 × 40 mm across')
+  await button(page, 'Cancel').click()
+  await expect(bar(page)).toHaveCount(0)
+  expect(await names(page)).toEqual(['Cube'])
+})
+
+test('the view still turns while a file is read, and Cancel stops the reading', async ({ page }) => {
+  // The reader never arrives, so the reading lasts as long as this test needs.
+  await page.context().route(/occt-import-js.*\.wasm/, () => {})
+  await boot(page)
+  await openAddMenu(page)
+  await pickStep(page, stepFile('bracket-mm.step'))
+  await expect(bar(page, 'reading')).toContainText(/Reading… [1-9]\d* s/)
+
+  // Pressing Import STEP again keeps the one that is running.
+  await openAddMenu(page)
+  await page.getByText('Import STEP', { exact: true }).click()
+  await expect(bar(page, 'reading')).toBeVisible()
+
+  await button(page, 'Cancel').click()
+  await expect(bar(page)).toHaveCount(0)
+  expect(await names(page)).toEqual(['Cube'])
+  expect(page.workers().filter(w => /step\.worker/.test(w.url()))).toEqual([])
+})
+
+test('without the reader the reason is the connection, not the file', async ({ page }) => {
+  await page.context().route(/occt-import-js.*\.wasm/, route => route.abort())
+  await boot(page)
+  await openAddMenu(page)
+  await pickStep(page, stepFile('bracket-mm.step'))
+  await expect(bar(page, 'failed')).toContainText('STEP reader could not be loaded')
+})
+
+test('the licence of the reader opens from the bar', async ({ page }) => {
+  await boot(page)
+  await openAddMenu(page)
+  await pickStep(page, stepFile('bracket-mm.step'))
+  const href = await bar(page, 'checking').getByRole('link', { name: /LGPL-2\.1/ }).getAttribute('href')
+  const text = await (await page.request.get(href)).text()
+  expect(text).toContain('GNU LESSER GENERAL PUBLIC LICENSE')
+  expect(text).toContain('https://github.com/Open-Cascade-SAS/OCCT')
+})

@@ -14,6 +14,7 @@ import { LinkTypePicker } from './LinkTypePicker/LinkTypePicker.jsx'
 import { SemanticSuggestion } from './SemanticSuggestion/SemanticSuggestion.jsx'
 import { DragSuggestionTooltip } from './SemanticSuggestion/DragSuggestionTooltip.jsx'
 import { ImportProgress } from './ImportUI/ImportProgress.jsx'
+import { StepImportBar } from './ImportUI/StepImportBar.jsx'
 import { Outliner } from './Outliner/Outliner.jsx'
 import { Onboarding } from './Onboarding/Onboarding.jsx'
 import { TermCoach } from './Onboarding/TermCoach.jsx'
@@ -105,6 +106,7 @@ export function UIShell() {
       <TrialBar />
       <ApprovalBar />
       <ManyBar />
+      <StepImportBar />
       <TemplateGallery />
       <DocIntakeLayer />
       <HomeScreen />

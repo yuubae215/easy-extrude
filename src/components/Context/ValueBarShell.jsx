@@ -8,6 +8,7 @@ import { CHECK_WORD } from '../ContextDemo/NegotiationClusterView.jsx'
  * ValueBarShell — the bar about one value under the 3D view: its place, title row and
  * `Close`, and the answers of the checks in it. `TrialBar` (ADR-209) tries a value in it,
  * `ApprovalBar` (ADR-211) approves one; `context.valueBar` says which, so never both.
+ * `StepImportBar` (ADR-217) borrows the place and the look; the other two wait behind it.
  */
 
 /** The answer's mark, so that it is not told by colour alone. */
@@ -18,8 +19,8 @@ export const press = (enabled) => ({
   color: enabled ? COLOR.textPrimary : COLOR.textSecondary, fontFamily: 'inherit', fontSize: '13px', cursor: enabled ? 'pointer' : 'not-allowed',
 })
 
-/** @param {{mark: object, title: any, open: boolean, edge: object, children: any}} props  `mark` — the data attribute the bar is found by; `open` false = the title row only */
-export function ValueBarShell({ mark, title, open, edge, children }) {
+/** @param {{mark: object, title: any, open: boolean, edge: object, onClose?: () => void, children: any}} props  `mark` — the data attribute the bar is found by; `open` false = the title row only; `onClose` — default: closes the bar about a value */
+export function ValueBarShell({ mark, title, open, edge, onClose, children }) {
   const callbacks = useUIStore(s => s.callbacks)
   return (
     <div
@@ -36,7 +37,7 @@ export function ValueBarShell({ mark, title, open, edge, children }) {
         <div style={{ display: 'flex', alignItems: 'center', minHeight: '44px', flexShrink: 0 }}
           onClick={() => { if (!open) callbacks.onShowRequirementsPanel?.() }}>
           {title}
-          <button type="button" aria-label="Close" title="Close" onClick={() => callbacks.onValueBarClose?.()}
+          <button type="button" aria-label="Close" title="Close" onClick={onClose ?? (() => callbacks.onValueBarClose?.())}
             style={{ marginLeft: 'auto', width: '44px', height: '44px', marginRight: '-12px', background: 'transparent', border: 'none', color: COLOR.textSecondary, fontSize: '16px', cursor: 'pointer' }}>✕</button>
         </div>
         {open && children}

@@ -105,7 +105,7 @@ commandStack.execute(cmd)
 
 | Operation | Reason |
 |-----------|--------|
-| STEP import (`ImportedMesh` creation) | Geometry lives on the server; re-import requires a network round-trip. Show toast: "Import cannot be undone." |
+| ~~STEP import~~ | Undoable since ADR-217 (2026-12-26): the file is read on the device, `AddImportedMeshCommand`. |
 | Scene load / save | Whole-scene replacement; stack is cleared instead. |
 | Camera orbit / zoom | Camera state is not domain state; no undo needed. |
 | CoordinateFrame visibility toggle | Display-only; no domain mutation. |

@@ -70,23 +70,31 @@ export function sizeOnRelease({ at, speed, tops }) {
 }
 
 /** Who can stand at the bottom edge of a narrow layout. */
-export const SHEET = Object.freeze({ REQUIREMENTS: 'requirements', INTAKE: 'intake', VALUE: 'value' })
+export const SHEET = Object.freeze({ REQUIREMENTS: 'requirements', INTAKE: 'intake', VALUE: 'value', STEP: 'step' })
 
 /**
  * The sheet in front on a narrow layout, or null when neither is open. The one behind
  * stays mounted with what was typed in it, and is in front again when the other closes.
  *
- * @param {{ context: {active: boolean, valueBar?: object|null}, docIntake: object|null, docIntakeSheet: {behind: boolean} }} state
+ * @param {{ stepImport?: object|null, context: {active: boolean, valueBar?: object|null}, docIntake: object|null, docIntakeSheet: {behind: boolean} }} state
  * @returns {string|null} a `SHEET`
  */
 export function sheetInFront(state) {
+  if (state.stepImport) return SHEET.STEP
   if (state.context.valueBar) return SHEET.VALUE
   if (state.docIntake && !(state.docIntakeSheet.behind && state.context.active)) return SHEET.INTAKE
   return state.context.active ? SHEET.REQUIREMENTS : null
 }
 
-/** Is this sheet open but behind the other one? Never on a wide layout, where they stand apart. */
-export const sheetIsBehind = (state, sheet, narrow) => narrow && sheetInFront(state) !== null && sheetInFront(state) !== sheet
+/**
+ * Is this sheet open but behind another one? On a wide layout the sheets stand apart, except
+ * that a STEP file being imported stands in the requirements panel's place (ADR-217 D2).
+ */
+export function sheetIsBehind(state, sheet, narrow) {
+  const front = sheetInFront(state)
+  if (front === null || front === sheet) return false
+  return narrow || (front === SHEET.STEP && sheet === SHEET.REQUIREMENTS)
+}
 
 /**
  * What is on screen. A drawer (Properties / the left list) lies over the 3D view
@@ -95,17 +103,18 @@ export const sheetIsBehind = (state, sheet, narrow) => narrow && sheetInFront(st
  *
  * The tutorial's Inspector shares the address but has no size to pick: always half.
  *
- * @param {{ context: {active: boolean, floorSize: string, valueBar?: object|null, lookDrawing?: boolean}, demo: {inspectorTab: string|null},
+ * @param {{ stepImport?: object|null, context: {active: boolean, floorSize: string, valueBar?: object|null, lookDrawing?: boolean}, demo: {inspectorTab: string|null},
  *           docIntake: object|null, docIntakeSheet: {size: string, behind: boolean},
  *           nPanelVisible: boolean, outlinerDrawerOpen: boolean }} state  the uiStore state
  * @param {boolean} narrow
  * @returns {string} a `FLOOR_STANCE`
  */
 export function floorStance(state, narrow) {
-  const front = narrow || state.context.valueBar ? sheetInFront(state) : state.context.active ? SHEET.REQUIREMENTS : null
+  const front = narrow || state.context.valueBar || state.stepImport ? sheetInFront(state) : state.context.active ? SHEET.REQUIREMENTS : null
   if (!front) return state.demo.inspectorTab ? FLOOR_STANCE.HALF : FLOOR_STANCE.CLOSED
   if (!narrow) return FLOOR_STANCE.HALF
   if (state.nPanelVisible || state.outlinerDrawerOpen) return FLOOR_STANCE.FOLDED
+  if (front === SHEET.STEP) return FLOOR_STANCE.HALF
   // The part is drawn on with a finger: the bar leaves it the screen (ADR-210 D3).
   if (front === SHEET.VALUE) return state.context.lookDrawing ? FLOOR_STANCE.FOLDED : FLOOR_STANCE.HALF
   return floorSizeOrThrow(front === SHEET.INTAKE ? state.docIntakeSheet.size : state.context.floorSize)
