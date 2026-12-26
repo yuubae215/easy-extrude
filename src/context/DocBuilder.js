@@ -608,22 +608,44 @@ function _freeRef(layout, stem) {
 }
 
 /**
+ * Ask a camera's check about another thing (ADR-210 D2), input-immutable. How many pixels are
+ * enough was said of the thing it asked about (400 across a part are not 400 across a mark on
+ * it), so that number is given anew or left out. A ref with no check is a no-op clone.
+ *
+ * @param {object} doc
+ * @param {string} ref     of the check
+ * @param {string} target  ref of the part, or of a place to look at on it
+ * @param {number|null} [minPixels]  needed across the new thing
+ * @returns {object} new doc
+ */
+export function setCheckTarget(doc, ref, target, minPixels = null) {
+  const clone = _clone(doc)
+  const check = (clone.acceptance ?? []).find(c => c.ref === ref)
+  if (!check) return clone
+  check.predicate.target = target
+  if (minPixels === null) delete check.predicate.minPixels
+  else check.predicate.minPixels = minPixels
+  return clone
+}
+
+/**
  * Put a place to look at on a part (ADR-208), input-immutable: a frame of its own under
  * it, traced to what the part rests on. It has no size until somebody says one.
  *
  * @param {object} doc
  * @param {string} partRef
  * @param {import('../domain/lookPlace.js').Pose} pose  local to the part
+ * @param {number[]|null} [size]  mm, when it was drawn
  * @returns {{doc: object, ref: string}}  the new document and the place's ref
  */
-export function addLookPlace(doc, partRef, { position, rotation }) {
+export function addLookPlace(doc, partRef, { position, rotation }, size = null) {
   const clone = _clone(doc)
   const { specification: spec } = clone
   const ref = _freeRef(spec.layout, `${partRef}_place`)
   const names = new Set(spec.layout.entities.map(e => e.name))
   let n = 1
   while (names.has(`Place ${n}`)) n++
-  spec.layout.entities.push({ ref, type: 'CoordinateFrame', name: `Place ${n}`, parentRef: partRef, position, rotation, lookArea: {} })
+  spec.layout.entities.push({ ref, type: 'CoordinateFrame', name: `Place ${n}`, parentRef: partRef, position, rotation, lookArea: size ? { size } : {} })
   _traceLike(spec, partRef, ref)
   return { doc: clone, ref }
 }

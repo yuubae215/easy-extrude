@@ -220,15 +220,18 @@ gate module.
   by hand; its button saves the file.
 - **Trying a value (ADR-209):** a check that waits for an undecided value has a filled button `Try a distance`
   (`Try a value` when it is not in mm) next to its answer, in the checks card on the 3D view and in Properties → Checks. It opens
-  the try bar in the requirements panel's place, 3D view above it: each check's answer with its reason, a number field,
-  a slider that is green where every check says yes with that range in words, and `Ask for a decision`. `nothing is
-  saved` stands in its title. Asking for a decision raises the conflict (it asks who asks when no single approval right is
+  the try bar in the requirements panel's place, 3D view above it: the value as a number in its title with `not saved`,
+  each check's answer with its reason, a slider that is green where every check says yes with that range in words, and `Ask for a decision`.  Asking for a decision raises the conflict (it asks who asks when no single approval right is
   held) and lands on the Floor row's value field with the tried value in it. On a phone every press is 44px; a drawer over
   the bar folds it to its title row.
+- **Whole part or one place (ADR-210):** above the answers, `Look at` has two buttons, `Whole part` and `One place`. With no place drawn
+  yet `One place` turns the view square to the face the camera sees and waits for a stroke across it; on a phone the bar folds to
+  `Drag across the place to look at` with `Cancel` below, and the rectangle and its size in mm follow the finger. Two fingers turn the
+  view. Then the view goes back and the answers are about that place. `Draw again` draws the same place anew.
 - **Places to look at (ADR-208):** under the camera's rows a part lists its places (name,
   the answers about it, `▸` selects it) and offers `+ Add a place to look at`. The view closes in on
-  the part and waits for a press on its surface (on a phone the Properties drawer steps aside);
-  a press beside it says so and keeps waiting, `Cancel` ends it. The new frame is selected, its own Properties
+  the part and waits for a stroke across the place, or a tap on its middle (on a phone the Properties drawer steps aside);
+  a press beside the part says so and keeps waiting, `Cancel` ends it. The new frame is selected, its own Properties
   open on `Place to look at` (two sizes in mm), and its Checks ask the cameras. On the 3D view the
   rectangle is drawn on the face while the part or the place is selected, with a dashed one for the margin.
   While a value is tried on the Floor tab, the places its checks ask about are drawn in the colour of the answer.

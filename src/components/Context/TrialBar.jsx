@@ -40,6 +40,7 @@ export function TrialBar() {
 function Bar({ bar }) {
   const trial     = useUIStore(s => s.context.trial)
   const callbacks = useUIStore(s => s.callbacks)
+  const drawing   = useUIStore(s => s.context.lookDrawing)
   const edge      = useBottomEdge()
   const narrow    = useIsNarrowViewport()
   const { conflict, unit, scale, yes } = bar
@@ -63,20 +64,25 @@ function Bar({ bar }) {
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', maxWidth: '560px', margin: '0 auto', padding: '0 14px', boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', alignItems: 'center', minHeight: '44px', flexShrink: 0 }}
           onClick={() => { if (!open) callbacks.onShowRequirementsPanel?.() }}>
-          <b>Try a {noun}</b>
-          <span style={{ marginLeft: '8px', fontSize: '11px', color: COLOR.textSecondary }}>nothing is saved</span>
+          <b>{drawing ? 'Drag across the place to look at' : `Try a ${noun}`}</b>
+          {open && (
+            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '10px' }}>
+              <ValueField value={trial?.nominal ?? null} noun={noun} narrow={narrow} onValue={tryIt} />
+              {unit}
+              <span style={{ marginLeft: '4px', fontSize: '11px', color: COLOR.textSecondary }}>not saved</span>
+            </span>
+          )}
           <button type="button" aria-label="Close" title="Close" onClick={() => callbacks.onTrialBarClose?.()}
             style={{ marginLeft: 'auto', width: '44px', height: '44px', marginRight: '-12px', background: 'transparent', border: 'none', color: COLOR.textSecondary, fontSize: '16px', cursor: 'pointer' }}>✕</button>
         </div>
         {open && (
           <>
+            {bar.looks.map(look => (
+              <Look key={look.check} look={look} named={bar.looks.length > 1} drawing={drawing} onChoose={what => callbacks.onChooseLook?.(look.check, what)} />
+            ))}
             <Answers checks={trial?.checks ?? []} narrow={narrow} onShow={ref => callbacks.onShowTried?.(ref)} />
             <div style={{ flexShrink: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ flex: 1, minWidth: 0, fontSize: '11px', color: COLOR.textSecondary }}>{bar.description ?? conflict.variable}</span>
-                <ValueField value={trial?.nominal ?? null} noun={noun} narrow={narrow} onValue={tryIt} />
-                {unit}
-              </div>
+              <div title={bar.description ?? undefined} style={{ fontSize: '11px', color: COLOR.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.description ?? conflict.variable}</div>
               {scale && <Slider scale={scale} ranges={yes.ranges} value={trial?.nominal ?? null} noun={noun} onValue={tryIt} />}
               {words && <div data-trial-yes-range style={{ fontSize: '11px', color: COLOR.textSecondary }}>{words}</div>}
             </div>
@@ -84,6 +90,26 @@ function Bar({ bar }) {
           </>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Whether the camera has to see the whole part or one place on it (ADR-210). */
+function Look({ look, named, drawing, onChoose }) {
+  const atPlace = look.isPlace || drawing
+  const choice = (what, on, words) => (
+    <button type="button" data-look-choice={what} aria-pressed={on} onClick={() => onChoose(what)}
+      style={{ ...press(true), minHeight: '36px', borderColor: on ? COLOR.textPrimary : COLOR.border, background: on ? COLOR.surfaceSunken : 'transparent', fontWeight: on ? 600 : 400 }}>{words}</button>
+  )
+  return (
+    <div style={{ flexShrink: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', paddingBottom: '6px' }}>
+      <span style={{ fontSize: '11px', color: COLOR.textSecondary }}>{named ? `“${look.camera}” looks at` : 'Look at'}</span>
+      {choice('whole', !atPlace, 'Whole part')}
+      {choice('place', atPlace, 'One place')}
+      {look.isPlace && !drawing && (
+        <button type="button" data-look-choice="redraw" onClick={() => onChoose('redraw')}
+          style={{ ...press(true), minHeight: '36px', border: 'none', padding: '4px 6px', textDecoration: 'underline' }}>Draw again</button>
+      )}
     </div>
   )
 }
@@ -99,7 +125,7 @@ function Answers({ checks, narrow, onShow }) {
             <span style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 5px' }}>
               {questionParts(c).map((p, i) => 'words' in p ? <span key={i}>{p.words}</span> : (
                 <button key={i} type="button" data-show-tried={p.ref} title={`Show ${p.name} in 3D`} onClick={() => onShow(p.ref)}
-                  style={{ ...press(true), minHeight: narrow ? '44px' : '26px', padding: '2px 7px' }}>{p.name}</button>
+                  style={{ ...press(true), minHeight: narrow ? '36px' : '26px', padding: '2px 7px' }}>{p.name}</button>
               ))}
             </span>
             <b style={{ whiteSpace: 'nowrap', color: CHECK_WORD[c.status].color }}>{MARK[c.status]} {CHECK_WORD[c.status].word}</b>

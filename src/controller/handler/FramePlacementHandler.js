@@ -80,11 +80,9 @@ export class FramePlacementHandler {
 
     /**
      * All mutable placement state — accessed externally via .state or getters.
-     * `onPick` takes the touched point instead of a plain frame being made there
-     * (a place to look at — ADR-208); null for a plain frame.
-     * @type {{ parentId: string|null, onPick: ((p: THREE.Vector3) => void)|null }}
+     * @type {{ parentId: string|null }}
      */
-    this.state = { parentId: null, onPick: null }
+    this.state = { parentId: null }
 
     /**
      * Scene-level Three.js Group showing world-aligned parent axes during pick sub-mode.
@@ -112,13 +110,11 @@ export class FramePlacementHandler {
    * Enters the frame placement pick sub-mode for the given parent entity.
    * Shows the parent axes ghost and cursor ghost; updates status bar and mobile toolbar.
    * @param {string} parentId
-   * @param {((p: THREE.Vector3) => void)|null} [onPick]
    */
-  start(parentId, onPick = null) {
+  start(parentId) {
     const { _ctrl: ctrl } = this
     if (!ctrl._opState.send('BEGIN_FRAME_PLACEMENT')) return
     this.state.parentId = parentId
-    this.state.onPick = onPick
 
     // Show parent axes overlay at geometry ancestor centroid (ADR-034 §7)
     const ancestorCentroid = this._geometryAncestorCentroid(parentId)
@@ -140,7 +136,7 @@ export class FramePlacementHandler {
     this._frameCursorGhost.visible = false
 
     const mobile = isNarrowViewport()
-    ctrl._uiView.setStatus(inputWords(onPick ? 'PLACE_TO_LOOK_AT' : 'PLACE_FRAME'))
+    ctrl._uiView.setStatus(inputWords('PLACE_FRAME'))
     // The exit row is drawn wherever it is needed (`toolbarPresence`), so it is
     // declared on every device — a wide tablet had no Cancel here.
     ctrl._updateMobileToolbar()
@@ -153,7 +149,6 @@ export class FramePlacementHandler {
   cancel() {
     const { _ctrl: ctrl } = this
     if (!ctrl._opState.is(S_FRAME_PLACEMENT)) return
-    this.state.onPick = null
     this.state.parentId = null
     if (this._parentAxesOverlay) this._parentAxesOverlay.visible = false
     if (this._frameCursorGhost)  this._frameCursorGhost.visible  = false
@@ -161,12 +156,6 @@ export class FramePlacementHandler {
     ctrl._opState.send('CANCEL')
     ctrl._refreshObjectModeStatus()
     ctrl._updateMobileToolbar()
-  }
-
-  /** The press was beside the part. A place to look at has to be on it, so that one keeps asking. */
-  miss() {
-    if (!this.state.onPick) { this.cancel(); return }
-    this._ctrl._uiView.showToast('That was beside the part. Its surface is where the place goes.', { type: 'info' })
   }
 
   /**
@@ -185,9 +174,6 @@ export class FramePlacementHandler {
     ctrl._opState.send('CONFIRM')
     ctrl._refreshObjectModeStatus()
     ctrl._updateMobileToolbar()
-
-    const { onPick } = this.state
-    if (onPick) { this.state.onPick = null; onPick(worldPos); return }
 
     // User CFs are always parented to the Origin CF of the Solid (ADR-037 §2)
     const parentObj = ctrl._scene.getObject(parentId)
@@ -254,13 +240,13 @@ export class FramePlacementHandler {
   }
 
   /**
-   * Picks a world position on the parent entity's surface from the current mouse/pointer.
+   * Picks a world position on an entity's surface from the current mouse/pointer.
    * Returns null when the ray misses the entity bounding box.
+   * @param {string|null} [parentId]  the parent being placed on, unless another is named
    * @returns {THREE.Vector3|null}
    */
-  pickPoint() {
+  pickPoint(parentId = this.state.parentId) {
     const { _ctrl: ctrl } = this
-    const { parentId } = this.state
     const parent = ctrl._scene.getObject(parentId)
     if (!parent) return null
 

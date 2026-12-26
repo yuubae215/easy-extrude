@@ -323,6 +323,18 @@ export class SceneView {
     this.controls.touches.ONE        = active ? null : this._orbitDefaults.touchOne
   }
 
+  /**
+   * While a rectangle is drawn on a part's face one finger draws, so two fingers turn the view
+   * as well as zoom it (ADR-210 D3): the face to draw on may be out of sight. The mouse draws
+   * with its left button, which the camera never had.
+   * @param {boolean} active
+   */
+  setFaceDrawActive(active) {
+    const { ONE, TWO } = orbitControlsTouches()
+    this.controls.touches.ONE = active ? null : ONE
+    this.controls.touches.TWO = active ? THREE.TOUCH.DOLLY_ROTATE : TWO
+  }
+
   /** The camera currently being used for rendering. */
   get activeCamera() {
     return (this._projection === PROJECTION.ORTHOGRAPHIC && this._orthoCamera)

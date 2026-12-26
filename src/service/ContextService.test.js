@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 import { ContextService } from './ContextService.js'
-import { createBlankDoc, addActor } from '../context/DocBuilder.js'
+import { createBlankDoc, addActor, addCheck, addLookPlace, setCheckTarget } from '../context/DocBuilder.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const exampleDir = join(here, '../../examples')
@@ -430,4 +430,27 @@ test('a link is found in the document past one whose thing still waits for a val
   assert.deepEqual(ids.map(id => svc.constraintIndexOfLink(id)), [1, 3])
   assert.deepEqual(svc.getLinkIds(), ids)
   assert.equal(svc.constraintIndexOfLink('sl_9_x_y'), -1)
+})
+
+// ── What a camera's check looks at, in the try bar (ADR-210) ────────────────
+
+test('the bar offers the whole part or one place, and nothing to a camera asked about both', async () => {
+  const looksOf = async (doc) => {
+    const service = new ContextService(fakeScene())
+    await service.loadContext(doc, VC)
+    return service.trialOf('v_working_distance').looks.map(({ check, partRef, isPlace, placeRef }) => ({ check, partRef, isPlace, placeRef }))
+  }
+  const whole = load('cell_phase2_context.json')
+  const row = { check: 'a_sees_workpiece', partRef: 'workpiece' }
+  assert.deepEqual(await looksOf(whole), [{ ...row, isPlace: false, placeRef: null }])
+
+  const POSE = { position: { x: 0, y: 0, z: 30 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }
+  const unsized = addLookPlace(whole, 'workpiece', POSE).doc
+  assert.equal((await looksOf(unsized))[0].placeRef, null, 'a place nobody gave a size is drawn, not taken')
+  const { doc: drawn, ref } = addLookPlace(whole, 'workpiece', POSE, [30, 20])
+  assert.deepEqual(await looksOf(drawn), [{ ...row, isPlace: false, placeRef: ref }])
+  assert.deepEqual(await looksOf(setCheckTarget(drawn, 'a_sees_workpiece', ref)), [{ ...row, isPlace: true, placeRef: ref }])
+
+  const both = addCheck(drawn, { ref: 'b', predicate: { kind: 'camera_sees', camera: 'imaging_camera', target: ref } })
+  assert.deepEqual(await looksOf(both), [])
 })

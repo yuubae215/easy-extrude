@@ -1,7 +1,7 @@
 /** ADR-208 — where a place to look at stands, and the rectangle that is judged and drawn. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isLookPlace, lookAreaIssues, poseOnFace, layoutWorldPose, lookRectangle } from './lookPlace.js'
+import { isLookPlace, lookAreaIssues, poseOnFace, faceTowards, rectOnFace, layoutWorldPose, lookRectangle } from './lookPlace.js'
 import { rotateVec3 } from './rotateVec3.js'
 
 const SIZE = { x: 80, y: 40, z: 60 }
@@ -26,6 +26,35 @@ test('a touch on each of the six faces gives a frame on that face, looking out o
     assert.ok(near(rotateVec3({ x: 0, y: 0, z: 1 }, rotation), { x: 0, y: 0, z: 0, [axis]: sign }), `${sign}${axis}`)
     if (axis !== 'z') assert.ok(near(rotateVec3({ x: 0, y: 1, z: 0 }, rotation), { x: 0, y: 0, z: 1 }), 'Y is up on a side')
   }
+})
+
+test('a stroke on each of the six faces gives the rectangle between its ends, on that face', () => {
+  for (const axis of ['x', 'y', 'z']) for (const sign of [1, -1]) {
+    const flat = ['x', 'y', 'z'].filter(a => a !== axis)
+    const from = { x: -10, y: -8, z: -12, [axis]: sign * SIZE[axis] / 2 }
+    // The far end is off the plane, as a ray that grazes it gives; the face still decides.
+    const { pose, size } = rectOnFace(from, { x: 6.4, y: 9.2, z: 5.1, [axis]: sign * SIZE[axis] / 2 + 3 }, SIZE)
+    const { corners } = lookRectangle(size, pose)
+    for (const a of flat) {
+      const at = corners.map(c => c[a])
+      assert.ok(Math.abs(Math.min(...at) - from[a]) < 1e-9 && Math.abs(Math.max(...at) - { x: 6, y: 9, z: 5 }[a]) < 1e-9, `${sign}${axis}: ${a}`)
+    }
+    assert.ok(corners.every(c => Math.abs(c[axis] - sign * SIZE[axis] / 2) < 1e-9))
+  }
+})
+
+test('a stroke over the edge ends at the edge; a line has a side of 0', () => {
+  const start = { x: 30, y: 0, z: 30 }
+  assert.deepEqual(rectOnFace(start, { x: 500, y: 15, z: 30 }, SIZE).size, [10, 15])
+  assert.deepEqual(rectOnFace(start, { x: 10, y: 0.3, z: 30 }, SIZE).size, [20, 0])
+})
+
+test('the face towards a point is the one it stands most outside of', () => {
+  const out = p => rotateVec3({ x: 0, y: 0, z: 1 }, faceTowards(p, SIZE))
+  assert.ok(near(out({ x: 60, y: 0, z: 300 }), { x: 0, y: 0, z: 1 }))
+  assert.ok(near(out({ x: 60, y: -300, z: 100 }), { x: 0, y: -1, z: 0 }))
+  // 45 mm out along x is only 5 mm outside; 40 along y is 20.
+  assert.ok(near(out({ x: 45, y: 40, z: 0 }), { x: 0, y: 1, z: 0 }))
 })
 
 test('the place turns and moves with what it hangs from; a parent with no written place stops it', () => {

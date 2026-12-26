@@ -846,13 +846,38 @@ export class ContextService extends EventEmitter {
     const variable = this._variableToTry(ref) && this._doc.variables.find(v => v.ref === ref)
     const conflict = { ref: `${CONFLICT_REF_PREFIX}${ref}`, variable: ref }
     if (!variable || this.conflictIsDecided(conflict.ref) || entitiesUsingVariable(this._doc, ref).length === 0) return null
-    const waiting = this.projectChecks().filter(c => c.waitsFor?.ref === ref).map(c => c.predicate)
+    const checks = this.projectChecks()
+    const waiting = checks.filter(c => c.waitsFor?.ref === ref)
     const scale = trialScale(this._doc, variable)
     return {
       conflict, unit: variable.unit, description: variable.description ?? null, scale,
-      yes: scale && yesRanges(this._doc, conflict, waiting, scale),
+      yes: scale && yesRanges(this._doc, conflict, waiting.map(c => c.predicate), scale),
       disputed: (this._validatorResult?.conflicts ?? []).some(c => c.ref === conflict.ref),
+      looks: waiting.flatMap(c => this._lookOf(c, checks) ?? []),
     }
+  }
+
+  /**
+   * What a camera's check looks at and what it could look at instead (ADR-210): the whole part
+   * or one place on it. Null when there is no such choice: another kind of check, a part that
+   * is not a box on the screen, or a camera already asked about both, one check each.
+   * @param {object} check   a row of `projectChecks()`
+   * @param {object[]} checks  all of them
+   * @returns {{check: string, camera: string, partRef: string, partId: string, isPlace: boolean, placeRef: string|null}|null}
+   *   `placeRef` — the place asked about, or one drawn before that can be asked about again
+   */
+  _lookOf(check, checks) {
+    if (check.kind !== 'camera_sees') return null
+    const places = this.lookPlaces()
+    const partOf = ({ predicate }) => places.find(p => p.ref === predicate.target)?.partRef ?? predicate.target
+    const { camera, target } = check.predicate
+    const partRef = partOf(check)
+    if (checks.filter(c => c.kind === 'camera_sees' && c.predicate.camera === camera && partOf(c) === partRef).length > 1) return null
+    const partId = this.sceneIdForRef(partRef)
+    const isBox = this._doc.specification.layout.entities.find(e => e.ref === partRef)?.type === 'Solid'
+    if (partId === null || !isBox) return null
+    const isPlace = target !== partRef
+    return { check: check.ref, camera, partRef, partId, isPlace, placeRef: isPlace ? target : places.findLast(p => p.partRef === partRef && p.size)?.ref ?? null }
   }
 
   /**

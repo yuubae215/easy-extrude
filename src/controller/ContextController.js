@@ -69,12 +69,9 @@ import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
   setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, addConstraint, removeConstraint, setFrameParent, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
-  adoptSceneEntities, addCheck, setCheckValue, addLookPlace, setLookArea, removeLookPlace, setEntityName, checksAbout, docDeclaresEntity, claimArrangement, claimUnclaimed,
+  adoptSceneEntities, addCheck, setCheckValue, setCheckTarget, addLookPlace, setLookArea, removeLookPlace, setEntityName, checksAbout, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
-import { poseOnFace } from '../domain/lookPlace.js'
-import { sizeOfCorners } from '../domain/hollowBody.js'
-import { rotateVec3 } from '../domain/rotateVec3.js'
 import { sensingCheckFor } from '../context/SensingCheckOffers.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
@@ -214,6 +211,8 @@ export class ContextController {
      * @type {ReturnType<import('../service/ContextService.js').ContextService['trialOf']>}
      */
     this._trialBar = null
+    /** While the bar is open: the pixels a check asked across each thing it was turned from (ADR-210 D2). */
+    this._pixelsAsked = new Map()
     /** @type {UncertaintyGhostView|null} live admissible-interval ghost (sole owner) */
     this._intakeGhost = null
     /** Jaw plates for the opening being decided (ADR-195 D2) — 0..1, sole owner here. */
@@ -244,7 +243,7 @@ export class ContextController {
     // you whether to go in only ran once you were in. These two edges are the
     // "one extra wire" ADR-105 named as the cost of an honest zero.
     this._ctxService.on('contextLoaded',  () => this._refreshDocReadModels())
-    this._ctxService.on('contextLoaded',  () => this.closeTrialBar())
+    this._ctxService.on('contextLoaded',  () => this.closeTrialBar({ turnBack: false }))
     this._ctxService.on('contextChanged', () => this._refreshTrialBar())
     this._ctxService.on('contextChanged', () => this._refreshDocReadModels())
     // The selected variable's band is derived from the DOCUMENT too (ADR-107 D4):
@@ -326,6 +325,7 @@ export class ContextController {
     registerCallback('onTryValue',               (conflictRef, nominal) => this.tryValue(conflictRef, nominal))
     registerCallback('onTryVariable',            (variable)   => this.openTrialBar(variable))
     registerCallback('onTrialBarClose',          ()           => this.closeTrialBar())
+    registerCallback('onChooseLook',             (check, what) => this.chooseLook(check, what))
     registerCallback('onShowTried',              (ref)        => this.showTried(ref))
     registerCallback('onAskForDecision',         (by)         => this.askForDecision(by))
     registerCallback('onContextExit',            ()           => this.exit())
@@ -858,36 +858,33 @@ export class ContextController {
   }
 
   /**
-   * Ask for a place to look at on this part: the next tap on its surface is the place
-   * (ADR-208). A tap beside the part keeps asking; Cancel ends it with nothing added.
+   * Ask for a place to look at on this part (ADR-208): it is drawn on its surface, or tapped
+   * and its size said after. A press beside the part keeps asking; Cancel adds nothing.
    * @param {string} partId  scene id of the Solid
    */
   pickLookPlace(partId) {
+    this._drawOnPart(partId, { needsSize: false, onDrawn: drawn => this.addLookPlace(partId, drawn) })
+  }
+
+  /** Bring the part before the person and let them draw a place on it (ADR-210 D3). */
+  _drawOnPart(partId, ask) {
     const ctrl = this._ctrl
     if (ctrl._scene.selectionMode === 'edit') ctrl.setMode('object')
-    // On a phone the open Properties drawer covers the part to be tapped.
+    // On a phone the open Properties drawer covers the part to be drawn on.
     if (isNarrowViewport() && useUIStore.getState().nPanelVisible) ctrl._toggleNPanel()
-    // A mark is small next to a cell: the part fills the view before it is touched.
-    ctrl.focusSelection()
-    ctrl._framePlacementHandler.start(partId, point => this.addLookPlace(partId, point))
+    ctrl._lookAreaDrawHandler.start(partId, ask)
   }
 
   /**
-   * Put a place to look at where the part was touched (ADR-208), then show its own panel:
-   * how big it is comes next. A part only on the screen enters the document with it.
+   * Put a place to look at where the part was drawn on (ADR-208), then show its own panel:
+   * how big it is can be said or corrected there. A part only on the screen enters the document with it.
    * @param {string} partId
-   * @param {{x: number, y: number, z: number}} point  world, mm
+   * @param {import('./handler/LookAreaDrawHandler.js').DrawnPlace} drawn
    */
-  addLookPlace(partId, point) {
-    const part = this._ctrl._scene.getObject(partId)
-    const { x, y, z, w } = part.orientation
-    // From the middle of the box as it is now: the document's position of a part is its centre.
-    const mid = axis => part.corners.reduce((sum, c) => sum + c[axis], 0) / part.corners.length
-    const local = rotateVec3({ x: point.x - mid('x'), y: point.y - mid('y'), z: point.z - mid('z') }, { x: -x, y: -y, z: -z, w })
-    const pose = poseOnFace(local, sizeOfCorners(part.localCorners))
+  addLookPlace(partId, { pose, size }) {
     let placeRef = null
     const write = doc => {
-      const added = addLookPlace(doc, partRef, pose)
+      const added = addLookPlace(doc, partRef, pose, size)
       placeRef = added.ref
       return added.doc
     }
@@ -2799,8 +2796,9 @@ export class ContextController {
    * closes does not remove another row's.
    * @param {string} conflictRef
    * @param {number|Record<string, number>|null} nominal
+   * @param {{moveView?: boolean}} [how]
    */
-  tryValue(conflictRef, nominal) {
+  tryValue(conflictRef, nominal, { moveView = true } = {}) {
     const inBar = this._trialBar?.conflict.ref === conflictRef
     const conflict = inBar ? this._trialBar.conflict
       : this.isNegotiation ? this._ctxService.getValidatorResult()?.conflicts.find(c => c.ref === conflictRef) : null
@@ -2818,7 +2816,7 @@ export class ContextController {
     this._trial = { conflictRef, nominal, view }
     const unit = unitOfVariable(this._ctxService.getDoc()?.variables, conflict.variable)
     view.show(things, `${conflict.variable} = ${valueWords(nominal, unit)}`, places)
-    this._ctrl.bringPointsIntoView(view.points())
+    if (moveView) this._ctrl.bringPointsIntoView(view.points())
     ui.contextSetTrial({ conflict: conflictRef, variable: conflict.variable, nominal, words: valueWords(nominal, unit),
       drawn: things.filter(t => t.shape).map(t => t.name), 
       later: things.filter(t => !t.shape && !t.nowhere && !places.some(p => p.ref === t.ref)).map(t => t.name), nowhere: things.filter(t => t.nowhere).map(t => t.name), checks })
@@ -2841,14 +2839,60 @@ export class ContextController {
     this.exit()
     this._ctrl.closeDrawers()
     this._trialBar = bar
+    this._pixelsAsked = new Map()
     useUIStore.getState().actions.contextSetTrialBar(bar)
     if (!bar.scale) return   // no slider: the value is typed
     const first = bar.yes.ranges[0]?.from
     this.tryValue(bar.conflict.ref, first ?? middleOf(bar.scale))
   }
 
-  /** Close the bar; what was tried leaves with it. */
-  closeTrialBar() {
+  /**
+   * What the camera of a check in the bar has to see (ADR-210): the whole part, one place on
+   * it, or that place drawn anew. The check stays the same one and is asked about the other
+   * thing. A place drawn before is taken again; without one, it is drawn now.
+   * @param {string} checkRef
+   * @param {'whole'|'place'|'redraw'} what
+   */
+  chooseLook(checkRef, what) {
+    this._ctrl._lookAreaDrawHandler.cancel()
+    const look = this._trialBar?.looks.find(l => l.check === checkRef)
+    if (!look) return
+    const edit = (write, label) => {
+      const beforeDoc = this._ctxService.getDoc()
+      return this._runDocEdit(beforeDoc, write(beforeDoc), label, 'Could not change what the camera looks at')
+    }
+    // Pixels asked across one thing say nothing of another; coming back, they are asked again.
+    const { target: left, minPixels = null } = this._ctxService.getDoc().acceptance.find(c => c.ref === checkRef).predicate
+    const pixelsOf = target => this._pixelsAsked.get(`${checkRef} ${target}`) ?? null
+    const turnTo = (doc, target) => {
+      this._pixelsAsked.set(`${checkRef} ${left}`, minPixels)
+      return setCheckTarget(doc, checkRef, target, pixelsOf(target))
+    }
+    const askAbout = target => edit(doc => turnTo(doc, target), 'Change what to look at')
+    if (what === 'whole') return look.isPlace ? askAbout(look.partRef) : undefined
+    if (what === 'place' && look.isPlace) return
+    if (what === 'place' && look.placeRef) return askAbout(look.placeRef)
+    this._drawOnPart(look.partId, {
+      needsSize: true,
+      seenFrom: this._standsAt(look.camera),
+      onDrawn: ({ pose, size }) => edit(doc => {
+        if (look.placeRef) return setLookArea(setEntityPose(doc, look.placeRef, pose), look.placeRef, { size })
+        const added = addLookPlace(doc, look.partRef, pose, size)
+        return turnTo(added.doc, added.ref)
+      }, 'Draw place to look at'),
+    })
+  }
+
+  /** Where a thing stands, or would with the value being tried; null when neither says. */
+  _standsAt(ref) {
+    const tried = this._trial && this._ctxService.tryValue(this._trialBar.conflict, this._trial.nominal).things.find(t => t.ref === ref)?.shape
+    const id = this._ctxService.sceneIdForRef(ref)
+    return tried?.position ?? (id === null ? null : this._ctrl._service.worldPoseOf(id)?.position ?? null)
+  }
+
+  /** Close the bar; what was tried, and a place being drawn, leave with it. */
+  closeTrialBar({ turnBack = true } = {}) {
+    this._ctrl._lookAreaDrawHandler?.cancel({ turnBack })   // asked for from Properties too, with no bar
     if (!this._trialBar) return
     this.tryValue(this._trialBar.conflict.ref, null)
     this._trialBar = null
@@ -2874,7 +2918,8 @@ export class ContextController {
     if (!bar) { this.closeTrialBar(); return }
     this._trialBar = bar
     useUIStore.getState().actions.contextSetTrialBar(bar)
-    if (this._trial) this.tryValue(bar.conflict.ref, this._trial.nominal)
+    // The same value again: what it places stands where the person last looked at it.
+    if (this._trial) this.tryValue(bar.conflict.ref, this._trial.nominal, { moveView: false })
   }
 
   /**
@@ -3283,7 +3328,7 @@ export class ContextController {
     if (this._intakeGhost) {
       this._intakeGhost.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     }
-    this._trial?.view.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
+    this._trial?.view.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, useUIStore.getState().context.lookDrawing)
     // Parametric asset ghost pulse (ADR-063 Phase 4) — live, uncommitted preview.
     this._assetPreview?.tick(t)
     if (this._mode === 'author') {

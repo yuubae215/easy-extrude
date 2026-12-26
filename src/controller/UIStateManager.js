@@ -32,7 +32,7 @@ import { toolbarRow } from '../view/ToolbarRow.js'
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
 import {
   S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
-  S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LINK_MODE, S_MOUNT_PICKING,
+  S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LOOK_AREA_DRAW, S_LINK_MODE, S_MOUNT_PICKING,
 } from '../core/editorStates.js'
 import { npanelBodyFor } from '../view/SelectionKinds.js'
 
@@ -318,6 +318,11 @@ export class UIStateManager {
 
     if (ctrl._opState.is(S_FRAME_PLACEMENT)) {
       show({ first: cancelButton(() => ctrl._framePlacementHandler.cancel()) }, EXIT_ROW)
+      return
+    }
+
+    if (ctrl._opState.is(S_LOOK_AREA_DRAW)) {
+      show({ first: cancelButton(() => ctrl._lookAreaDrawHandler.cancel()) }, EXIT_ROW)
       return
     }
 

@@ -109,7 +109,7 @@ export function cameraCheckLines(check) {
   if (check.kind !== 'camera_sees' || !check.detail) return []
   const unseen = [
     ...(check.detail.pixels === undefined ? ['how many pixels are on it'] : []),
-    ...(check.detail.margin === null ? ['the part standing off its spot'] : []),
+    ...(check.detail.margin === null ? ['the part off its spot'] : []),
   ]
   return [
     ...check.violations.map(v => {

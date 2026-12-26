@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { reframed, panIntoRect, focusPose, clipPlanesFor, lerpVec, frustumForDistance, distanceForFrustum } from './CameraMath.js'
+import { facePose, reframed, panIntoRect, focusPose, clipPlanesFor, lerpVec, frustumForDistance, distanceForFrustum } from './CameraMath.js'
 
 const C0 = { x: 0, y: 0, z: 0 }
 
@@ -153,4 +153,31 @@ test('reframed: both ends land in the free part, from any start, and a second tr
     assert.ok(screenOf(ENDS[0], end.position).y - screenOf(ENDS[1], end.position).y > 170)
     assert.equal(reframed(ENDS, SPHERE, { ...end, up: POSE.up }, VIEW, TOP_HALF), null)
   }
+})
+
+// ── facePose: a face square to the screen, clear of the panels (ADR-210 D3) ──
+
+test('facePose looks at each face of a box nearly square, up stays up, and the box is in the free part', () => {
+  const view = { width: 386, height: 684, fovDeg: 60, ortho: false }
+  const rect = { left: 24, top: 60, right: 362, bottom: 520 }
+  const pose = { position: { x: 400, y: -300, z: 250 }, target: C0, up: { x: 0, y: 0, z: 1 } }
+  const X = { x: 1, y: 0, z: 0 }, Y = { x: 0, y: 1, z: 0 }, Z = { x: 0, y: 0, z: 1 }
+  for (const [normal, edges] of [[Z, [X, Y]], [X, [Y, Z]], [Y, [Z, X]]]) for (const sign of [1, -1]) {
+    const out = { x: normal.x * sign, y: normal.y * sign, z: normal.z * sign }
+    const end = facePose(out, edges, { center: C0, radius: 50 }, pose, view, rect)
+    const d = { x: end.position.x - end.target.x, y: end.position.y - end.target.y, z: end.position.z - end.target.z }
+    const square = (d.x * out.x + d.y * out.y + d.z * out.z) / Math.hypot(d.x, d.y, d.z)
+    assert.ok(square > 0.98 && square < 0.99, `${JSON.stringify(out)}: ${square}`)
+    assert.deepEqual(end.up, { x: 0, y: 0, z: 1 })
+    const corners = [-50, 50].flatMap(a => [{ x: a, y: 0, z: 0 }, { x: 0, y: a, z: 0 }, { x: 0, y: 0, z: a }])
+    assert.equal(reframed(corners, { center: C0, radius: 50 }, end, view, rect), null, 'all of it is in sight')
+  }
+})
+
+test('a lying face keeps the side the person looked from in front', () => {
+  const view = { width: 1000, height: 1000, fovDeg: 60, ortho: false }
+  const rect = { left: 0, top: 0, right: 1000, bottom: 1000 }
+  const from = (position) => facePose({ x: 0, y: 0, z: 1 }, [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }], { center: C0, radius: 50 }, { position, target: C0, up: { x: 0, y: 0, z: 1 } }, view, rect).position
+  assert.ok(from({ x: 400, y: -100, z: 200 }).x > 1)
+  assert.ok(from({ x: 100, y: -400, z: 200 }).y < -1)
 })

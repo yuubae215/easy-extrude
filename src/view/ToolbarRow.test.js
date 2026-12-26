@@ -12,7 +12,7 @@ import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { SpatialLink } from '../domain/SpatialLink.js'
 import {
-  S_GRAB_ACTIVE, S_ROTATE_ACTIVE, S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LINK_MODE, S_MOUNT_PICKING,
+  S_GRAB_ACTIVE, S_ROTATE_ACTIVE, S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LOOK_AREA_DRAW, S_LINK_MODE, S_MOUNT_PICKING,
 } from '../core/editorStates.js'
 
 /**
@@ -50,7 +50,7 @@ const STATES = {
   'grab a box':     { op: S_GRAB_ACTIVE, selected: of(Solid) },
   'grab a frame':   { op: S_GRAB_ACTIVE, selected: of(CoordinateFrame) },
   rotate:           { op: S_ROTATE_ACTIVE, selected: of(Solid) },
-  'measure placing': { op: S_MEASURE_PLACING }, 'frame placing': { op: S_FRAME_PLACEMENT },
+  'measure placing': { op: S_MEASURE_PLACING }, 'frame placing': { op: S_FRAME_PLACEMENT }, 'look area drawing': { op: S_LOOK_AREA_DRAW },
   'link target':    { op: S_LINK_MODE }, 'mount target': { op: S_MOUNT_PICKING },
   'place tool':     { tool: true },
   'edit sketch':    { mode: 'edit', substate: '2d-sketch' }, 'edit extrude': { mode: 'edit', substate: '2d-extrude' },
