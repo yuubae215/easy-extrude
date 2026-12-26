@@ -2941,10 +2941,15 @@ export class ContextController {
 
   /** The one bar under the 3D view takes the requirements panel's place, and the drawers' off it. */
   _openValueBar(bar) {
+    this.makeRoomForBar()
+    this._setValueBar(bar)
+  }
+
+  /** Clear the place under the 3D view for a bar: the one that stood there, the requirements panel, the drawers. */
+  makeRoomForBar() {
     this.closeValueBar()
     this.exit()
     this._ctrl.closeDrawers()
-    this._setValueBar(bar)
   }
 
   _setValueBar(bar) {

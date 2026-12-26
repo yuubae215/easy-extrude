@@ -1780,6 +1780,25 @@ stateDiagram-v2
   Approve --> Closed: requirements panel, Document intake, another file
 ```
 
+## STEP import (ADR-217)
+
+`StepImportController._job`, at most one. The scene changes on one arrow only: `Import`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Reading: a file is picked
+  Reading --> Checking: a shape was read
+  Reading --> Failed: not STEP / empty / memory / reader missing / file
+  Reading --> [*]: Cancel (the worker is ended)
+  Checking --> Checking: Z is up / Y is up
+  Checking --> [*]: Import (one thing in the scene, one Undo)
+  Checking --> [*]: Cancel (the view goes back)
+  Failed --> Reading: Choose another file
+  Failed --> [*]: Close
+```
+
+`Import STEP` pressed while reading or checking opens nothing new: it shows the bar that stands.
+
 ## Drawing a place to look at (ADR-210)
 
 `LookAreaDrawHandler`, inside `S_LOOK_AREA_DRAW`.

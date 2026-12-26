@@ -49,6 +49,7 @@
     "easy-extrude-layout": "./cli/index.js"
   },
   "dependencies": {
+    "occt-import-js": "0.0.23",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "three": "^0.172.0",

@@ -30,7 +30,7 @@ export const SLIDER_CSS = `
 `
 
 export function TrialBar() {
-  const bar = useUIStore(s => s.context.valueBar)
+  const bar = useUIStore(s => (s.stepImport ? null : s.context.valueBar))
   return bar?.kind === 'try' && <Bar key={bar.conflict.ref} bar={bar} />
 }
 

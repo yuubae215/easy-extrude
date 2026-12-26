@@ -16,7 +16,7 @@ import { Answers, NameButton, press, ValueBarShell } from './ValueBarShell.jsx'
  * Presentation only: which step is next is `ContextService.approvalOf`.
  */
 export function ApprovalBar() {
-  const bar = useUIStore(s => s.context.valueBar)
+  const bar = useUIStore(s => (s.stepImport ? null : s.context.valueBar))
   return bar?.kind === 'approve' && <Bar bar={bar} />
 }
 

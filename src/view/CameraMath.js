@@ -228,7 +228,7 @@ function allInRect(points, pose, view, rect) {
  * @returns {{position:{x:number,y:number,z:number}, target:{x:number,y:number,z:number}, dist:number, radius:number}}
  *   `radius` = the sphere as large as the whole canvas has to show, for `clipPlanesFor`
  */
-function sphereIntoRect(center, radius, pose, view, rect) {
+export function sphereIntoRect(center, radius, pose, view, rect) {
   const wide = radius * view.height / Math.max(1, Math.min(rect.right - rect.left, rect.bottom - rect.top))
   const at   = focusPose(center, wide, sub(pose.position, pose.target), view.fovDeg)
   const cx = (rect.left + rect.right) / 2, cy = (rect.top + rect.bottom) / 2

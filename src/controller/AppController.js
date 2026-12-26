@@ -41,6 +41,10 @@ import { CommandStack }              from '../service/CommandStack.js'
 import { createExtrudeSketchCommand } from '../command/ExtrudeSketchCommand.js'
 import { createAddSolidCommand }      from '../command/AddSolidCommand.js'
 import { createAddProfileCommand }    from '../command/AddProfileCommand.js'
+import { createAddImportedMeshCommand } from '../command/AddImportedMeshCommand.js'
+import { StepImportController } from './StepImportController.js'
+import { StepPreviewView } from '../view/StepPreviewView.js'
+import { readStepFile } from '../service/StepReader.js'
 import { createDeleteCommand }        from '../command/DeleteCommand.js'
 import { createRenameCommand }        from '../command/RenameCommand.js'
 import { createSetIfcClassCommand }   from '../command/SetIfcClassCommand.js'
@@ -87,7 +91,7 @@ import { BootReveal }                 from '../view/BootReveal.js'
 import { MIN_FRAME_RADIUS, EMPTY_SCENE_RADIUS, BOOT_VIEW_RADIUS } from '../view/CameraMath.js'
 import { PROJECTION }                 from '../view/SceneView.js'
 import { CameraFlight }               from '../view/CameraFlight.js'
-import { clipPlanesFor, frustumForDistance, panIntoRect, reframed, facePose } from '../view/CameraMath.js'
+import { clipPlanesFor, frustumForDistance, panIntoRect, reframed, facePose, sphereIntoRect } from '../view/CameraMath.js'
 import { createLandingEffect, planLandingEffect } from '../view/LandingEffects.js'
 import { lifecycleShapeOf }           from './lifecycleShape.js'
 import { lifecycleDescriptor, boundsOf } from '../view/CommandFeedbackMath.js'
@@ -671,6 +675,27 @@ export class AppController {
       isTrying:    () => this._ctxCtrl?.isTrying ?? false,
       createView:  () => new LookPlaceView(this._sceneView.scene),
     })
+
+    // ── STEP import (ADR-217) ─────────────────────────────────────────────
+    this._stepImportCtrl = new StepImportController({
+      pickFile:      onFile => this._pickStepFile(onFile),
+      read:          readStepFile,
+      publish:       state => useUIStore.getState().actions.setStepImport(state),
+      makeRoom:      () => this._ctxCtrl.makeRoomForBar(),
+      showBar:       () => this.closeDrawers(),
+      createPreview: () => new StepPreviewView(this._sceneView.scene),
+      frame:         bounds => this.frameBox(bounds),
+      currentView:   () => this.currentView(),
+      returnToView:  view => this.flyToView(view),
+      add:           (name, mesh) => this._addImportedShape(name, mesh),
+    })
+    for (const [name, press] of Object.entries({
+      onStepImportStart:  () => this._stepImportCtrl.start(),
+      onStepImportUp:     up => this._stepImportCtrl.chooseUp(up),
+      onStepImportAccept: () => this._stepImportCtrl.accept(),
+      onStepImportClose:  () => this._stepImportCtrl.close(),
+    })) useUIStore.getState().actions.registerCallback(name, press)
+
     // Declare the selected zone's owner — in the speaker's name or "none" (O2).
     useUIStore.getState().actions.registerCallback('onDeclareZoneOwner', (owner) => {
       const ref = this._ctxService.refForSceneId(this._scene.activeId)
@@ -2220,7 +2245,7 @@ export class AppController {
       onBox:        () => this._addObject('box'),
       onSketch:     () => this._addObject('sketch'),
       onMeasure:    () => this._addObject('measure'),
-      onImportStep: () => this._triggerStepImport(),
+      onImportStep: () => this._stepImportCtrl.start(),
       onFrame:      canAddFrame ? () => this._addObject('frame') : undefined,
       // Robot (ADR-090): always available — this is the way OUT of the 0-robot
       // state, so it must not depend on what is currently selected.
@@ -2260,19 +2285,42 @@ export class AppController {
         // onAfterUndo: switch active to any remaining geometry object.
         // When none remains, clear selection so the toolbar reverts to the
         // empty-scene state (no stale _objSelected flag).
-        const nextId = [...this._scene.objects.entries()]
-          .find(([k, o]) => k !== obj.id && !(o instanceof CoordinateFrame))?.[0] ?? null
-        if (nextId) {
-          this._selMgr.selectOnly(nextId)
-        } else {
-          this._selMgr.clearSelection()
-        }
+        this._selectAnotherThan(obj.id)
       },
       (id) => this._selMgr.selectOnly(id),
     )
     this._commandStack.push(cmd)
 
     this._selMgr.selectOnly(obj.id)
+  }
+
+  /** After an added thing is undone: select any other body, or nothing when none is left. @param {string} id */
+  _selectAnotherThan(id) {
+    const nextId = [...this._scene.objects.entries()]
+      .find(([k, o]) => k !== id && !(o instanceof CoordinateFrame))?.[0] ?? null
+    if (nextId) this._selMgr.selectOnly(nextId)
+    else this._selMgr.clearSelection()
+  }
+
+  /** Put a shape read from a STEP file into the scene, undone in one step (ADR-217). */
+  _addImportedShape(name, mesh) {
+    if (this._scene.selectionMode === 'edit') this.setMode('object')
+    const obj = this._service.addImportedShape(name, mesh)
+    this._commandStack.push(createAddImportedMeshCommand(
+      obj, this._service, () => this._selectAnotherThan(obj.id), id => this._selMgr.selectOnly(id)))
+    this._selMgr.selectOnly(obj.id)
+    const scene = this._boundingSphereOf([...this._scene.objects.keys()])
+    if (scene) this._sceneView.scaleGridTo(scene.radius)
+  }
+
+  /** Let the person pick a STEP file. Side-effectful; call it from a press only. */
+  _pickStepFile(onFile) {
+    const input = document.createElement('input')
+    input.type = 'file'
+    // Phones have no file type for STEP and grey such files out when asked for it.
+    if (hasFinePointer()) input.accept = '.step,.stp'
+    input.addEventListener('change', () => { if (input.files?.[0]) onFile(input.files[0]) })
+    input.click()
   }
 
   /**
@@ -2297,13 +2345,7 @@ export class AppController {
         // entry point first (Mode Transition Flow contract), then switch
         // active to any remaining geometry object — same policy as AddSolid.
         if (this._scene.selectionMode === 'edit') this.setMode('object')
-        const nextId = [...this._scene.objects.entries()]
-          .find(([k, o]) => k !== obj.id && !(o instanceof CoordinateFrame))?.[0] ?? null
-        if (nextId) {
-          this._selMgr.selectOnly(nextId)
-        } else {
-          this._selMgr.clearSelection()
-        }
+        this._selectAnotherThan(obj.id)
       },
       (id) => this._selMgr.selectOnly(id),
     )
@@ -2968,6 +3010,14 @@ export class AppController {
     const { radius, center } = box.getBoundingSphere(new THREE.Sphere())
     const end = reframed(points, { center, radius: Math.max(radius, MIN_FRAME_RADIUS) }, pose, view, rect)
     if (end) this.flyToView({ ...end, ...clipPlanesFor(end.radius, end.dist, this._sceneView.camera.far) })
+  }
+
+  /** Show a box that belongs to no entity whole, clear of the panels, and nothing else (ADR-217). */
+  frameBox({ min, max }) {
+    const { pose, view, rect } = this._freeView()
+    const sphere = new THREE.Box3(new THREE.Vector3(...min), new THREE.Vector3(...max)).getBoundingSphere(new THREE.Sphere())
+    const end = sphereIntoRect(sphere.center, Math.max(sphere.radius, MIN_FRAME_RADIUS), pose, view, rect)
+    this.flyToView({ ...end, ...clipPlanesFor(end.radius, end.dist, this._sceneView.camera.far) })
   }
 
   /** The view as it is, to come back to with `flyToView`. */
