@@ -164,7 +164,7 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx,
     for (const [id, obj] of ordered) {
       if (obj instanceof FrameOrigin) {
         // Its axes are drawn over everything, so it is in sight even inside a body.
-        if (!obj.ofBody || pointsOnly) offer(refTo(id, VERTEX, 0), obj.vertices[0].position, { onTop: true })
+        if (!obj.ofBody || pointsOnly) obj.vertices.forEach((v, i) => offer(refTo(id, VERTEX, i), v.position, { onTop: true }))
         continue
       }
       if (obj.elements) {

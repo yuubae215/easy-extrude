@@ -54,6 +54,9 @@ const POINT_NAME = Object.freeze({
   [POINT_ON.LINE_POINT]:  'Line point',
   [POINT_ON.MARKER]:      'Marker',
   [POINT_ON.ORIGIN]:      'Frame origin',
+  [POINT_ON.ROBOT_BASE]:  'Robot base',
+  [POINT_ON.FLANGE]:      'Flange',
+  [POINT_ON.TCP]:         'TCP',
   [POINT_ON.CENTER]:      'Center',
   [POINT_ON.EDGE_MIDDLE]: 'Edge middle',
   [POINT_ON.FACE_CENTER]: 'Face center',
@@ -63,7 +66,7 @@ const POINT_NAME = Object.freeze({
 
 /**
  * What a measured point is on. A centre says of which circle: two holes on one axis look alike.
- * An origin says of which frame.
+ * An origin says of which frame, a flange and a TCP of which robot.
  * @param {import('../domain/measuredPoint.js').PointOn} point
  */
 export const pointText = ({ on, size, name }) => [POINT_NAME[on], size && readingText(size), name].filter(Boolean).join(' · ')

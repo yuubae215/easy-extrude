@@ -1170,7 +1170,7 @@ export class SceneService extends EventEmitter {
     }
     // The flange of the arm THIS robot is (ADR-179 D4) — no arm (undeclared
     // model, or no table injected) composes the tcp at the base.
-    const f = (parent.robotModel && this._flangeRestPoseByModel?.[parent.robotModel]) || NO_ARM_FLANGE_POSE
+    const f = this._flangeAtRest(parent) ?? NO_ARM_FLANGE_POSE
     const offset = new Vector3(f.position.x, f.position.y, f.position.z).applyQuaternion(parentWorldQuat)
     const flangeQuat = new Quaternion(f.quaternion.x, f.quaternion.y, f.quaternion.z, f.quaternion.w)
     return {
@@ -1301,7 +1301,15 @@ export class SceneService extends EventEmitter {
     if (!(obj instanceof CoordinateFrame)) return obj ?? null
     // Asked from inside _updateWorldPoses() too, so a missing pose is not computed here.
     const pose = this._worldPoseCache.get(id)
-    return pose ? new FrameOrigin(obj, pose.position, this._model.getObject(obj.parentId)) : null
+    if (!pose) return null
+    const f = isRobotBaseFrame(obj) ? this._flangeAtRest(obj) : null
+    const flange = f && new Vector3(f.position.x, f.position.y, f.position.z).applyQuaternion(pose.quaternion).add(pose.position)
+    return new FrameOrigin(obj, pose.position, this._model.getObject(obj.parentId), flange)
+  }
+
+  /** Where the flange of the arm on `base` is at rest, from the base; null without an arm (ADR-179 D4). */
+  _flangeAtRest(base) {
+    return (base.robotModel && this._flangeRestPoseByModel?.[base.robotModel]) || null
   }
 
   /** @param {MeasureLine} line */

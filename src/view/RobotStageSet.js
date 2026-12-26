@@ -232,6 +232,9 @@ export class RobotStageSet {
     return this._stages.get(id)?.tcpMarkerWorldPosition() ?? null
   }
 
+  /** Where one robot's drawn flange is, or null (no such robot / no arm drawn). @param {string} id */
+  flangeWorldPosition(id) { return this._stages.get(id)?.flangeWorldPosition() ?? null }
+
   /** World pose of one robot's drawn hand, or null (no such robot / no mount). @param {string} id */
   tcpMarkerWorldPose(id) { return this._stages.get(id)?.tcpMarkerWorldPose() ?? null }
 

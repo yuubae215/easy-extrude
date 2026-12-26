@@ -1360,6 +1360,7 @@ export class AppController {
             mount:     toolMountOf(r),
             sceneTcp:  r.tcpFrame ? mm(this._service.worldPoseOf(r.tcpFrame.id)?.position) : null,
             marker:    this._sceneView?.robotStages?.tcpMarkerWorldPosition(r.id) ?? null,
+            flange:    this._sceneView?.robotStages?.flangeWorldPosition(r.id) ?? null,
             // The drawn joint origins (ADR-179 S3) — link lengths are measured off these.
             joints:    this._sceneView?.robotStages?.jointWorldPositions(r.id) ?? null,
           })),
