@@ -176,6 +176,11 @@ export const useUIStore = create((set, get) => ({
   // { percent: 0–100, status: string } | null
   importProgress: null,
 
+  // ── STEP import (ADR-217) ──────────────────────────────────────────────────
+  // {phase: 'reading', filename, startedAt} | {phase: 'checking', filename, up, size}
+  // | {phase: 'failed', filename, failure} | null — written by StepImportController only
+  stepImport: null,
+
   // ── Outliner ───────────────────────────────────────────────────────────────
   // Flat array in insertion order; React renders via DFS pre-order traversal.
   // Item shape: { id, name, type, parentId, visible, locked,
@@ -590,6 +595,7 @@ export const useUIStore = create((set, get) => ({
 
     showImportProgress: (cfg) => set({ importProgress: cfg }),
     hideImportProgress: ()    => set({ importProgress: null }),
+    setStepImport: (stepImport) => set({ stepImport }),
     // ImportModal uses existing showModal({ type:'import', filename, resolve }) / closeModal()
 
     // ── Outliner ──────────────────────────────────────────────────────────────

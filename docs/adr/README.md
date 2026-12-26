@@ -232,6 +232,7 @@ This directory records the project's design decisions.
 | [ADR-211](ADR-211-approve-where-the-value-is-drawn.md) | **承認は、値が描かれている所でする — `awaiting approval` を押すと、3D の下にその値が出る** (当事者の選択 2026-12-26。D1 承認待ちの変数からバーへ。D2 値・置く物・検査の答え・理由・`Approve` を 1 か所に。D3 順番はバーが進める。D4 値のバーは 1 つで、試すと承認の 2 種類) | Accepted | 2026-12-26 | ADR-193, ADR-201, ADR-209 |
 | [ADR-212](ADR-212-a-term-about-people-moves-when-a-person-tries-it.md) | **人の行動の項は、当事者が試して初めて動いたと言える — 木に「試す段」を置き、e2e をその証拠に数えない** (当事者の選択 2026-12-26。D1 `p_reach` / `p_operate` の木は `stage-trial` を持つ、212 から。記録は端末・感想・直した点・迷った箇所。D2 e2e は決定の下に。D3 画面は PR に、記録は Claude が書き写す。D4 `/ux` を消す) | Accepted | 2026-12-26 | ADR-177, ADR-187, ADR-200, ADR-202 |
 | [ADR-213](ADR-213-a-measurement-says-what-it-measures.md) | **測定は、何を測ったかを持つ — 数字は持たず、測った物から毎回読む** (当事者の選択 2026-12-26、#555。D1 2 点の距離・エッジの長さ・面の間隔の 3 種類。D2 相手は物の番号と順番、保存形式は scene/1.5、古い測定は 2 点の距離のまま。D3 面の間隔は垂直に、平行とみなすのは 0.1° まで。D4 答えが無ければ理由を出す。D5 頂点・エッジ・面の順に選び、1 つに絞れる) | Accepted | 2026-12-26 | ADR-021, ADR-028, ADR-136, ADR-204 |
+| [ADR-217](ADR-217-a-step-file-is-read-on-the-device.md) | **STEP ファイルは端末の中で読む — 上の軸は、形を 3D で見ながら人が選ぶ** (当事者の選択 2026-12-26、#554。D1 解析は Web Worker、解析器は初めて要るときに取りに行く。D2 半透明の形を見て上の軸を選び、`Import` までシーンは変わらない。D3 mm・原点はファイルのまま。D4 1 ファイル 1 つの物、Undo 1 回。D5 読めない理由を 5 つに分ける。D6 LGPL の表示をバーから開く) | Accepted | 2026-12-26 | ADR-015, ADR-017, ADR-022, ADR-139 |
 
 ## How to Add a New ADR
 

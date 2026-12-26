@@ -1,0 +1,213 @@
+GOALS adr217_a_step_file_is_read_on_the_device
+
+goal AStepFileComesInOnTheDevice
+uuid 32e890b9-79f1-466e-87ed-379590a4d516
+summary "ADR-217 は p_operate を上げる: CAD から書き出した STEP ファイルを、公開サイトだけで、スマホでも、正しい大きさと向きでシーンに入れられる"
+state ToBeDeveloped
+labels schema-adr, adr-217, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-217-a-step-file-is-read-on-the-device.md"
+
+    context TheEntranceDidNothing
+    uuid a45fca7c-69a6-4a67-a2fa-eaaa0d3730b2
+    summary "現状: 追加メニューの Import STEP は、押しても何も起きない (2026-12-26、main ac1223d)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid fdc58b9f-41c3-4c4b-8ed9-4f31c8ea4c1d
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 06db2429-78a4-43d7-bf00-e2796ebee59b
+        summary "結論まで安く速く着く: 解析と回転を先に、画面なしで確かめる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 55f7d187-4f74-4c48-8d73-8ba466c15370
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid e25bd599-fe69-44c2-a23a-74fe3aa655e8
+                summary "1 段で、単位の違う同じ部品が同じ寸法になり、画面を止めずに読めると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 71b18c19-3321-4801-b678-8cc24083261d
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid c1f9d3ef-c5e5-441f-bb07-aee639e997ce
+                    summary "本物の解析器で mm・m・inch の部品を読み、寸法と向きと失敗の理由を問う"
+                    artifacts
+                    - "src/domain/stepImport.test.js"
+
+                goal StageTrial
+                uuid 8af88b86-9da2-4054-9540-257081cb460a
+                summary "当事者が自分のスマホで STEP ファイルを入れ、上の軸を迷わず選べると分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 711116c3-c390-490a-b648-39168a956fe0
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption TryItOnThePhone
+                    uuid ac3efe5d-d2c6-49c3-b393-079e7cb2bc8f
+                    summary "自分の STEP ファイルを 1 つ入れる。待つ時間が長すぎないか、上の軸を形で選べたか、迷った箇所を聞く 満期=DATE:2027-01-31"
+
+                    solution TheTrialIsStillOwed
+                    uuid 3afa3f73-a257-4e6a-a072-9e2cf826de0a
+                    summary "ADR-217 の「検証」が、まだ試していないと書く"
+                    artifacts
+                    - "docs/adr/ADR-217-a-step-file-is-read-on-the-device.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid cdc36e9c-c9fb-4c9b-bdb2-4541d4db665c
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid ecc2ab37-462e-48e2-abef-5c2b55d45fb9
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 2dbc6f7d-fa54-4842-b270-bdb24a94412d
+                summary "解析は端末の Worker で行い、解析器は初めて要るときに取りに行く"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 924d5e1d-7c87-4a7e-92d1-5dcedfc75b17
+                    summary "一般形: 重い同期計算を別スレッドへ出し、終わらせることで取り消す"
+
+                    justification D1Rejected
+                    uuid 15f86ea2-d400-4178-9a3a-6aff834e44d0
+                    summary "却下: サーバーで解析する — 公開サイトで動かず、図面が端末の外へ出る"
+
+                    solution D1Evidence
+                    uuid f6307226-3707-49d0-ab47-51db2432fff3
+                    summary "読んでいる間に視点が回り、起動時に解析器を取りに行かず、取り消しで止まる"
+                    artifacts
+                    - "src/controller/StepImportController.test.js"
+                    - "e2e/step-import.spec.js"
+
+                goal D2Decision
+                uuid 9dc435fe-7373-40a6-8f6a-86b786d03d0e
+                summary "入れる前に形を 3D に立たせ、上の軸を人が選ぶ"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 10903684-7509-44c8-ad7a-2af72edebabc
+                    summary "一般形: 確定の前の下見と、外から来た座標の宣言 (ADR-139)。崩れ: 確かめずに押した人も、宣言したことになる"
+
+                    justification D2Rejected
+                    uuid ffe5c206-8f1a-4b2c-aa48-5c6d3554423d
+                    summary "却下: 形を見せずに聞く・形から推測する — 覚えていないか、黙って外れる"
+
+                    solution D2Evidence
+                    uuid d37502e1-23c3-4b0f-b33d-60796535624e
+                    summary "軸の選び直しで形と寸法が変わり、Import までシーンが変わらない"
+                    artifacts
+                    - "src/controller/StepImportController.test.js"
+                    - "e2e/step-import.spec.js"
+                    - "e2e/step-import-phone.spec.js"
+
+                goal D3Decision
+                uuid 51383afd-bcc8-4c95-aed6-cf9d171d95bc
+                summary "長さは mm、原点はファイルのまま、Y が上なら回す"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 94a716d1-0506-49fb-9ba7-b6b184f1eb1b
+                    summary "一般形: 右手系を保つ回転行列 (行列式 1)"
+
+                    justification D3Rejected
+                    uuid 2a4330e1-e12e-48df-a51e-11ebb077feb9
+                    summary "却下: 単位を聞く — ファイルが持つ事実を二度聞くことになる"
+
+                    solution D3Evidence
+                    uuid 2b91b1bf-8b6d-4baa-9e02-7d9dda70465c
+                    summary "左右の区別がある部品で、寸法と向きを問う"
+                    artifacts
+                    - "src/domain/stepImport.test.js"
+                    - "e2e/step-import.spec.js"
+
+                goal D4Decision
+                uuid 3aabf390-7855-4421-ba17-ea937e53a6b5
+                summary "1 つのファイルは 1 つの物で、Undo 1 回で消える"
+                labels decision-D4
+
+                    context D4Form
+                    uuid e9cb711e-54b7-413f-ad3e-4e090e7ce160
+                    summary "一般形: Command パターン (ADR-022)"
+
+                    justification D4Rejected
+                    uuid 3fbfcfc3-1120-4429-b2f4-41f7933cd2ce
+                    summary "却下: 部品ごとに分ける — 要る場面がまだ出ていない"
+
+                    solution D4Evidence
+                    uuid 01703037-01b6-48c4-8650-2a66ce8385fb
+                    summary "Undo と Redo、書き出して開き直した形を問う"
+                    artifacts
+                    - "e2e/step-import.spec.js"
+
+                goal D5Decision
+                uuid fd5fb7cd-476c-46ef-b158-b769a2aa4430
+                summary "読めなかった理由を 5 つに分けて言う"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 96153166-bd77-492f-b698-771fed972473
+                    summary "一般形: 失敗を値と別の型で表す"
+
+                    justification D5Rejected
+                    uuid 8827752a-a901-44a1-9a01-71f2a9f99cc3
+                    summary "却下: 1 つの文で済ませる — 通信の失敗と壊れたファイルでは次の一手が違う"
+
+                    solution D5Evidence
+                    uuid 751be4ce-af81-405a-8388-734dae5091a2
+                    summary "壊れたファイル・空・メモリ不足・解析器なし・開けないファイルを問う"
+                    artifacts
+                    - "src/domain/stepImport.test.js"
+                    - "src/controller/StepImportController.test.js"
+                    - "e2e/step-import.spec.js"
+
+                goal D6Decision
+                uuid 9289cb5f-8a05-4cc5-b6f6-9b5157859f0a
+                summary "解析器のライセンスをバーから開ける"
+                labels decision-D6
+
+                    context D6Form
+                    uuid a5251c16-99c3-4f92-bfe2-21f48653e799
+                    summary "一般形: 配布物に添えるライセンス表示"
+
+                    justification D6Rejected
+                    uuid 2e2d030d-872a-40cb-bf1c-f04f3a6b1b51
+                    summary "却下: リポジトリにだけ置く — アプリを使う人に届かない"
+
+                    solution D6Evidence
+                    uuid e5c07730-c944-4609-8821-8b912881633f
+                    summary "バーから全文が開くことを問う"
+                    artifacts
+                    - "e2e/step-import.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 8b6000f1-7d1d-4ab0-b6b2-2c34c7ced9ac
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid cd50dca1-3d01-4c39-b84e-214e6eaa54f4
+            summary "残しと崩れごとに論じる"
+
+                goal AnUnthinkingPressLooksLikeADeclaration
+                uuid 9b31ddfd-d437-420c-b76c-3da565730715
+                summary "確かめずに Import を押した人と、Z を確かめた人を区別できないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenPartsComeInLyingDown
+                    uuid 8a2d0cb7-c05e-4ad2-82ca-fe2ea8e6a716
+                    summary "崩れを開き直す条件: 倒れたまま入れて気づかなかったという報告が出る"
+
+                    solution TheCostIsRecorded
+                    uuid 915f4f5c-7dec-4299-9d83-31488faf750e
+                    summary "ADR-217 の Consequences が書く"
+                    artifacts
+                    - "docs/adr/ADR-217-a-step-file-is-read-on-the-device.md"

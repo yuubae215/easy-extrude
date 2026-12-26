@@ -310,8 +310,8 @@ above). Mounting (`mounts`) positions an annotation relative to a
 
 ### Proxy entity — ImportedMesh
 
-Thin-client placeholder for server-evaluated geometry (STEP import);
-geometry lives on the server and streams via WebSocket (ADR-017/027).
+Triangles without a local vertex graph: a STEP file read on the device
+(ADR-217), or geometry streamed by the server's node graph (ADR-017/027).
 
 ---
 

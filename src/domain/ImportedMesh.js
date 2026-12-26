@@ -1,9 +1,9 @@
 /**
- * ImportedMesh — domain entity for STEP / server-side geometry imports (Phase C).
+ * ImportedMesh — domain entity for a shape made elsewhere: a STEP file read on the
+ * device (ADR-217), or geometry streamed by the Geometry Service.
  *
- * Thin-client entity: geometry is computed on the server and streamed via the
- * Geometry Service WebSocket. The entity itself carries only identity + display
- * state — no local vertex/edge/face graph.
+ * The entity itself carries only identity + display state — no local
+ * vertex/edge/face graph.
  *
  * Movement is supported via a synthetic 8-corner AABB (initialised from the
  * imported geometry's bounding box). The corners are updated by move() and
