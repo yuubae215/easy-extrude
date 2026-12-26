@@ -928,7 +928,8 @@ export class ContextService extends EventEmitter {
   /**
    * What the bar that tries several values at once works on (ADR-215), or null when the
    * document has fewer than two that can be moved. `request` is what the worker is opened with.
-   * @returns {{knobs: import('../context/ManyTrial.js').Knob[], request: object}|null}
+   * `places` — by variable, the things whose place or shape it decides.
+   * @returns {{knobs: import('../context/ManyTrial.js').Knob[], places: Record<string, {ref: string, name: string}[]>, request: object}|null}
    */
   manyTrialOf() {
     if (!this._doc) return null
@@ -936,7 +937,8 @@ export class ContextService extends EventEmitter {
     if (knobs.length < 2) return null
     const models = new Set((this._doc.specification?.layout?.entities ?? []).flatMap(e => e.robotModel ?? []).filter(isRobotModelId))
     const arms = Object.fromEntries(this._armOf ? [...models].map(id => [id, this._armOf(id)]) : [])
-    return { knobs, request: { kind: 'open', doc: this._doc, arms, waiting: this._validatorResult.blockedChecks.map(b => b.check), unseen: this.bodiesOnlyOnScreen() } }
+    const places = Object.fromEntries(knobs.map(k => [k.ref, entitiesUsingVariable(this._doc, k.ref).map(e => ({ ref: e.ref, name: e.name ?? e.ref }))]))
+    return { knobs, places, request: { kind: 'open', doc: this._doc, arms, waiting: this._validatorResult.blockedChecks.map(b => b.check), unseen: this.bodiesOnlyOnScreen() } }
   }
 
   /**

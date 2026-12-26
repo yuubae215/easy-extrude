@@ -32,6 +32,17 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await shot(page, 'why')
 
   await page.locator('[data-why-close]').tap()
+
+  // What a value is and what it moves, without a pointer to hover with; a name shows its thing.
+  await page.locator('[data-knob-name="v_hand_length"]').tap()
+  const meaning = page.locator('[data-many-meaning="v_hand_length"]')
+  await expect(meaning).toContainText('From the flange to the fingertips')
+  await meaning.getByRole('button', { name: 'Hand camera' }).tap()
+  await expect(page.getByText('Hand camera').last()).toBeVisible()
+  await expect(bar).toBeVisible()
+  expect(await places()).toEqual(stood)
+  await shot(page, 'meaning')
+  await page.locator('[data-why-close]').tap()
   await page.locator('[data-take-proposal]').tap()
   await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
   await expect(proposal).toContainText('Nothing has to change')

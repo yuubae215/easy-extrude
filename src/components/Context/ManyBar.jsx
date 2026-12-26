@@ -3,6 +3,7 @@ import { COLOR } from '../../theme/tokens.js'
 import { checksNaming } from '../../context/SensingCheckOffers.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
 import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy } from '../../view/ManyTrialWords.js'
+import { questionParts } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { Slider, SLIDER_CSS, ValueField } from './TrialBar.jsx'
 import { MARK, press, ValueBarShell } from './ValueBarShell.jsx'
@@ -25,6 +26,9 @@ export function ManyBar() {
 const WORDS_HEIGHT = '54px'
 const small = { fontSize: '11px', color: COLOR.textSecondary }
 
+/** Is this what somebody pressed to read about? */
+const isChosen = (bar, kind, ref) => bar.chosen?.kind === kind && bar.chosen.ref === ref
+
 function Bar({ bar }) {
   const callbacks = useUIStore(s => s.callbacks)
   const edge      = useBottomEdge()
@@ -41,11 +45,13 @@ function Bar({ bar }) {
       </>
     }>
       <style>{SLIDER_CSS}</style>
-      <Words bar={bar} onTake={() => callbacks.onTakeProposal?.()} onBack={() => callbacks.onChooseAnswer?.(bar.chosen)} />
+      <Words bar={bar} onTake={() => callbacks.onTakeProposal?.()} onShow={ref => callbacks.onShowTried?.(ref)}
+        onBack={() => (bar.chosen.kind === 'value' ? callbacks.onChooseValue : callbacks.onChooseAnswer)?.(bar.chosen.ref)} />
       <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {bar.knobs.map(knob => (
-          <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} range={bar.ranges[knob.ref]} narrow={narrow} onValue={value => callbacks.onMoveTried?.(knob.ref, value)} />
+          <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} range={bar.ranges[knob.ref]} narrow={narrow}
+            chosen={isChosen(bar, 'value', knob.ref)} onChoose={() => callbacks.onChooseValue?.(knob.ref)} onValue={value => callbacks.onMoveTried?.(knob.ref, value)} />
         ))}
       </div>
     </ValueBarShell>
@@ -55,7 +61,7 @@ function Bar({ bar }) {
 /** Every answer as a button, on one line that slides sideways; the pressed one says why, and the arm takes its pose. */
 function Together({ bar, narrow, onChoose }) {
   const chip = (ref, status, words) => {
-    const { color } = CHECK_WORD[status], on = bar.chosen === ref
+    const { color } = CHECK_WORD[status], on = isChosen(bar, 'answer', ref)
     return (
       <button key={ref} type="button" data-many-answer={ref} data-status={status} aria-pressed={on} onClick={() => onChoose(ref)}
         style={{ ...press(true), flexShrink: 0, whiteSpace: 'nowrap', minHeight: narrow ? '36px' : '26px', padding: '2px 8px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', borderColor: status === 'pass' ? COLOR.border : color, background: on ? COLOR.surfaceSunken : 'transparent' }}>
@@ -76,21 +82,44 @@ function Together({ bar, narrow, onChoose }) {
 const NumberWords = ({ name, number, unit }) => number === null ? name
   : <>{name} <span style={{ display: 'inline-block', minWidth: '6ch' }}>{number}</span> {unit}</>
 
+/** A thing's name in a sentence; pressed, the 3D view shows which one it is. Inline, for the words keep to three lines. */
+const Name = ({ thing, onShow }) => (
+  <button type="button" data-show-tried={thing.ref} title={`Show ${thing.name} in 3D`} onClick={() => onShow(thing.ref)}
+    style={{ padding: '3px 2px', margin: '-3px 0', border: 'none', background: 'transparent', color: COLOR.textPrimary, font: 'inherit', textDecoration: 'underline dotted', textUnderlineOffset: '3px', cursor: 'pointer' }}>{thing.name}</button>
+)
+
 /** The check's question and what is behind its answer; one about recorded numbers names no thing and says only its status. */
-function whyOf(check) {
+function Why({ check, onShow }) {
   const [asked] = checksNaming([check], [check.predicate.target])
-  return asked ? [asked.question, ...asked.why].join(' · ') : CHECK_WORD[check.status].word
+  if (!asked) return CHECK_WORD[check.status].word
+  return (
+    <>
+      {questionParts(asked).map((p, i) => 'words' in p ? <span key={i}>{p.words}</span> : <Name key={i} thing={p} onShow={onShow} />)}
+      {asked.why.map(w => ` · ${w}`).join('')}
+    </>
+  )
 }
 
-/** One value on one row: its name and where it works, the slider, the number. */
-function Knob({ knob, value, range, narrow, onValue }) {
-  const { ref, unit, description, scale } = knob
+/** What a value is, and the things it moves. */
+function Meaning({ knob, places, onShow }) {
   return (
-    <div data-knob={ref} title={description ?? undefined} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-      <div style={{ width: '116px', flexShrink: 0, fontSize: '12px', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-        {ref}
+    <div data-many-meaning={knob.ref}>
+      <div style={{ color: COLOR.textPrimary }}>{knob.description ?? `Nobody wrote what ${knob.ref} is.`}</div>
+      {places.length === 0 ? 'Nothing in the 3D view stands by this value.' : <>Moves {places.map(p => <Name key={p.ref} thing={p} onShow={onShow} />)}</>}
+    </div>
+  )
+}
+
+/** One value on one row: its name (pressed: what it means) and where it works, the slider, the number. */
+function Knob({ knob, value, range, narrow, chosen, onChoose, onValue }) {
+  const { ref, unit, scale } = knob
+  return (
+    <div data-knob={ref} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+      <button type="button" data-knob-name={ref} aria-pressed={chosen} title="What this value is" onClick={onChoose}
+        style={{ width: '116px', flexShrink: 0, minHeight: '44px', padding: 0, border: 'none', background: chosen ? COLOR.surfaceSunken : 'transparent', color: COLOR.textPrimary, fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+        <span style={{ textDecoration: 'underline dotted', textUnderlineOffset: '3px' }}>{ref}</span>
         <div data-knob-range style={{ ...small, overflow: 'hidden', textOverflow: 'ellipsis' }}>{knobRangeWords(range, unit)}</div>
-      </div>
+      </button>
       <div style={{ flex: 1, minWidth: 0 }}>
         <Slider scale={scale} ranges={range?.ranges ?? []} stale={!range?.current} value={value} noun={ref} onValue={onValue} />
       </div>
@@ -99,11 +128,13 @@ function Knob({ knob, value, range, narrow, onValue }) {
   )
 }
 
-/** Why the pressed answer is what it is, else what to change: in one place, one at a time. */
-function Words({ bar, onTake, onBack }) {
-  const requirement = bar.requirements.find(r => r.ref === bar.chosen)
-  const check = bar.checks.find(c => c.ref === bar.chosen)
-  const why = requirement ? requirementWhy(requirement) : check ? whyOf(check) : null
+/** What was pressed, the reason of an answer or the meaning of a value, else what to change: in one place, one at a time. */
+function Words({ bar, onTake, onBack, onShow }) {
+  const requirement = bar.requirements.find(r => isChosen(bar, 'answer', r.ref))
+  const check = bar.checks.find(c => isChosen(bar, 'answer', c.ref))
+  const knob = bar.knobs.find(k => isChosen(bar, 'value', k.ref))
+  const why = requirement ? requirementWhy(requirement) : check ? <Why check={check} onShow={onShow} />
+    : knob ? <Meaning knob={knob} places={bar.places[knob.ref]} onShow={onShow} /> : null
   const proposal = proposalWords(bar)
   const button = (mark, words, onClick, color) => (
     <button type="button" {...mark} onClick={onClick} style={{ ...press(true), flexShrink: 0, borderColor: color, fontWeight: 600 }}>{words}</button>

@@ -12,13 +12,13 @@ import { armCheckPose } from '../context/SensingCheckOffers.js'
 import { openManyTrial } from '../service/ManyTrialClient.js'
 
 /**
- * @typedef {{kind: 'many', knobs: import('../context/ManyTrial.js').Knob[], values: import('../context/ManyTrial.js').Values, start: import('../context/ManyTrial.js').Values,
+ * @typedef {{kind: 'many', knobs: import('../context/ManyTrial.js').Knob[], places: Record<string, {ref: string, name: string}[]>, values: import('../context/ManyTrial.js').Values, start: import('../context/ManyTrial.js').Values,
  *   answered: boolean, order: string[], requirements: object[], checks: object[], open: string[],
  *   ranges: Record<string, {ranges: {from: number, to: number}[], current: boolean}>,
  *   proposal: {kind: 'not_asked'}|{kind: 'searching'}|import('../context/TrialProposal.js').Found|import('../context/TrialProposal.js').None,
- *   chosen: string|null, shown: string|null}} ManyBar
+ *   chosen: {kind: 'answer'|'value', ref: string}|null, shown: string|null}} ManyBar
  *   `answered` — false until the first answers are in; `order` — the answers in the order they are shown, set by the first ones and then kept; `current` — false while a range is still the one of the values before;
- *   `chosen` — the answer somebody pressed; `shown` — the check whose pose the arm stands in
+ *   `chosen` — the answer or the value somebody pressed to read about; `shown` — the check whose pose the arm stands in
  */
 
 const NOT_ASKED = Object.freeze({ kind: 'not_asked' })
@@ -55,7 +55,7 @@ export class ManyTrialController {
     const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e?.message ?? String(e)))
     this._on = {
       client, view: this._deps.createView(), run: 0, tools: new Map(), away: [],
-      bar: { kind: 'many', knobs: many.knobs, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, chosen: null, shown: null },
+      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, chosen: null, shown: null },
     }
     client.send(many.request)
     this._ask(null)
@@ -77,11 +77,15 @@ export class ManyTrialController {
   /** Back to the values it was opened with. */
   startAgain() { if (this._on) this._go(this._on.bar.start, null) }
 
-  /** An answer was pressed: its reasons are said, and the arm takes its pose if it has one. Pressed again, it is let go. */
-  choose(ref) {
+  /**
+   * An answer was pressed: its reasons are said, and the arm takes its pose if it has one. Or a value:
+   * what it means and what it moves. Pressed again, it is let go.
+   * @param {'answer'|'value'} kind @param {string} ref
+   */
+  choose(kind, ref) {
     if (!this._on) return
     const { bar } = this._on
-    this._show({ chosen: bar.chosen === ref ? null : ref })
+    this._show({ chosen: bar.chosen?.kind === kind && bar.chosen.ref === ref ? null : { kind, ref } })
   }
 
   /** @param {string|null|undefined} tcpId  a scene id @returns {{mount: object, hand: object|null}|null} */
@@ -144,7 +148,7 @@ export class ManyTrialController {
     const on = this._on
     const bar = { ...on.bar, ...more }
     const posed = bar.checks.filter(c => armCheckPose(c) !== null)
-    bar.shown = (posed.find(c => c.ref === bar.chosen) ?? posed.find(c => c.status === 'fail') ?? posed[0])?.ref ?? null
+    bar.shown = (posed.find(c => bar.chosen?.kind === 'answer' && c.ref === bar.chosen.ref) ?? posed.find(c => c.status === 'fail') ?? posed[0])?.ref ?? null
     const poseChanged = bar.shown !== on.bar.shown || bar.checks !== on.bar.checks
     on.bar = bar
     this._deps.setBar(bar)
