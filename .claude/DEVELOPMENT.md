@@ -43,11 +43,10 @@ the kind of change to the exact documents that apply.
 1. /adr-validate <changed files>   — ADR compliance
 2. /qc <changed files>             — layers, naming, imports, docs
 3. /sqa <changed files>            — memory, async, security, state
-4. /ux <changed files>             — UX/interaction (view/controller files only)
 ```
 
-Run 1–3 in parallel (they are independent). Run `/ux` only when
-`src/view/`, `src/controller/`, CSS, or HTML files were changed.
+Run 1–3 in parallel (they are independent). Whether a person can use a changed screen is
+answered by the owner's trial, not by a checklist (ADR-212; the PR template's 「画面と試用」).
 
 ---
 
@@ -58,7 +57,6 @@ Run 1–3 in parallel (they are independent). Run `/ux` only when
 | `/adr-validate <files>` | ADR compliance | Any `src/` or `server/` change |
 | `/qc <files>` | Layers, naming, imports, docs | Any `src/` or `server/` change |
 | `/sqa <files>` | Memory, async, security, state | Any `src/` or `server/` change |
-| `/ux <files>` | Touch, toolbar, visual feedback | View, controller, CSS changes |
 
 Always pass explicit file paths (`src/controller/AppController.js`), not globs.
 Explicit paths keep the agent's context budget focused on the changed code.
@@ -75,8 +73,8 @@ Explicit paths keep the agent's context budget focused on the changed code.
 
 Key shortcut consumed but nothing happens, or a toolbar button gives no
 feedback — these are not caught by structural checks. After any change to
-`instanceof` guards or early-return paths, run `/ux` on the controller file
-even if no view files changed.
+`instanceof` guards or early-return paths, check that each blocked path says why
+(a toast or a status line), even if no view files changed.
 
 ---
 
@@ -97,8 +95,7 @@ findings than a glob-based broad scan.
 
 Validators 1–3 (ADR, QC, SQA) are independent — launch them as concurrent
 agents in a single message. Wait for all three before deciding whether to
-commit. `/ux` is also independent, so include it in the same parallel batch
-when view/controller files changed.
+commit.
 
 ---
 
