@@ -1,0 +1,59 @@
+import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
+
+/** Decide on the values found together, in the bar they were found in, with a finger (ADR-219). */
+test.use({ ...devices['Pixel 5'] })
+
+const shot = async (page, name) => { if (process.env.SHOT) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) } }
+
+test('a proposal is taken and decided on with a reason; the values before are kept, and one undo takes it all back', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+
+  const bar = page.locator('[data-many-bar]'), count = page.locator('[data-many-count]')
+  const open = page.locator('[data-decide-open]'), now = page.locator('[data-decide-now]'), says = page.locator('[data-decide-says]')
+  const places = () => page.evaluate(() => ['[data-many-words]', '[data-keep-values]', '[data-decide-open]', '[data-many-answers]', '[data-knob]'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)] }))
+  await expect(count).toHaveText('5 of 8 say yes', { timeout: 30_000 })
+  await expect(bar).toContainText('not decided')
+  const stood = await places()
+
+  // What would be given up is named before it is decided.
+  await open.tap()
+  await page.locator('[data-decide-who]').getByRole('button', { name: 'robot_engineer' }).tap()
+  await expect(says).toContainText('Says no: cycle time, can pick up, can put down · by robot_engineer')
+  await expect(now).toBeDisabled()
+  expect(await places()).toEqual(stood)
+  await shot(page, 'no')
+  await page.locator('[data-why-close]').tap()
+
+  await page.locator('[data-take-proposal]').tap()
+  await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
+  await open.tap()
+  await page.locator('[data-decide-who]').getByRole('button', { name: 'robot_engineer' }).tap()
+  await expect(says).toContainText('Every answer is yes')
+  await page.getByLabel('Why these values?').fill('Longer fingers clear the bench')
+  await shot(page, 'why')
+  await now.tap()
+
+  // The bar stays, on what is now decided; the values before are a set beside it.
+  await expect(open).toHaveText('Decided', { timeout: 30_000 })
+  await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-value-set="A"]')).toContainText('5 / 8')
+  expect(await places()).toEqual(stood)
+  await expect.poll(() => store(page, 'return s.context.checks.every(c => c.status === "pass")')).toBe(true)
+  await shot(page, 'decided')
+  await page.locator('[data-value-set="A"]').tap()
+  await expect(count).toHaveText('5 of 8 say yes', { timeout: 30_000 })
+  await expect(page.getByLabel('A note on A')).toHaveValue('Before deciding')
+  await expect(open).toHaveText('Decide')
+
+  await page.getByRole('button', { name: 'Undo' }).first().tap()
+  await expect(page.locator('[data-value-set="A"]')).toHaveCount(0)
+  await expect(bar).toContainText('not decided')
+  await expect.poll(() => store(page, 'return s.context.checks.filter(c => c.status === "fail").length')).toBe(2)
+  expect(errors).toEqual([])
+})

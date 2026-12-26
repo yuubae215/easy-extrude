@@ -111,3 +111,30 @@ export function setWords({ values, missing, by }, { start, knobs }) {
     ...(by ? [`kept by ${by}`] : []),
   ].join(' · ')
 }
+
+/** The answers a decision on these values goes against, by their short names. */
+export const refusedNames = (bar) => [...bar.requirements.map(r => [r, () => requirementShort(r).name]), ...bar.checks.map(c => [c, () => checkShort(c)])]
+  .filter(([r]) => r.status !== 'pass' && !bar.open.includes(r.ref)).map(([, name]) => name())
+
+/**
+ * What is about to be decided (ADR-219): what says no to it comes first, for it is what is given up.
+ * @param {import('../controller/ManyTrialController.js').ManyBar} bar
+ */
+export function decideWords(bar) {
+  if (bar.refusal) return bar.refusal
+  if (!bar.told) return 'Asking…'
+  const no = refusedNames(bar)
+  return [
+    no.length ? `Says no: ${no.join(', ')}` : 'Every answer is yes',
+    ...(bar.along.length ? [`also decides ${bar.along.join(', ')} as it stands`] : []),
+  ].join(' · ')
+}
+
+/**
+ * How the values in the bar stand, next to the count.
+ * @param {import('../controller/ManyTrialController.js').ManyBar} bar
+ * @param {boolean} atStart  they are the ones it was opened with
+ * @param {string|null} keptAs
+ */
+export const standingWords = ({ decided }, atStart, keptAs) =>
+  atStart && decided ? 'decided' : keptAs ? `kept as ${keptAs}` : atStart ? 'not decided' : 'not saved'

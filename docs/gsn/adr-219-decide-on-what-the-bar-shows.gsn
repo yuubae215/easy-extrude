@@ -1,0 +1,190 @@
+GOALS adr219_decide_on_what_the_bar_shows
+
+goal FoundValuesAreDecidedWhereTheyAreSeen
+uuid a6cde35e-a7e7-4664-9375-c12fe0f0316b
+summary "ADR-219 は p_operate を上げる: まとめて見つけた値を、見ているその場で、理由と一緒に 1 回で決められる"
+state ToBeDeveloped
+labels schema-adr, adr-219, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-219-decide-on-what-the-bar-shows.md"
+
+    context FoundValuesWereTypedAgain
+    uuid 5abf721f-1499-4d60-9389-014416acec8c
+    summary "現状: 見つけた値は 1 つずつ別の画面で打ち直すしかなく、ひな形の最初の決定には承認するボタンがどの画面にも無かった (2026-12-26、main de287d39)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid ac8a54a9-7d46-4977-ad3f-d442a1aab148
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid a39a035f-65dd-463c-9997-4db551db9c62
+        summary "結論まで安く速く着く: 設計案を先に見せて選んでもらい、在るバーにボタンを 1 つ足す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid c88e09cf-561e-4c79-bfe8-819c822432b6
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid ae5ea568-4052-44f7-9f1b-49bea5caf700
+                summary "1 段で、決めた後の文書が試したときと食い違わないと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid f6783fbf-1eb5-4c56-99cb-675c6c674bbe
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid f5216952-d631-42a4-8795-9272c7d6f1bf
+                    summary "見本の文書で、決めた後と試したときの配置と問いを比べる"
+                    artifacts
+                    - "src/context/DecideTogether.test.js"
+
+                goal StageTrial
+                uuid 13c292b1-37d5-4596-a6c4-bcd41ed4d117
+                summary "当事者が自分のスマホで、組を見比べて決め、何を決めたかを迷わず言えると分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid dca46097-3485-4a8a-84d4-e932f2b0a73a
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption TryItOnThePhone
+                    uuid ccef9905-2782-4a86-88b0-460e24659ef4
+                    summary "ひな形で 2 つの組を残し、見比べ、片方に決め、Undo で戻す。理由の欄は狭くないか、迷った箇所を聞く 満期=DATE:2027-01-31"
+
+                    solution TheTrialIsStillOwed
+                    uuid d31f9b04-fa09-4492-a593-2115d4fb5a3f
+                    summary "ADR-219 の「検証」が、まだ試していないと書く"
+                    artifacts
+                    - "docs/adr/ADR-219-decide-on-what-the-bar-shows.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 3bbbbdde-d7b0-4e46-9b10-ed5da73e5c3e
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 633e57db-4d57-4a02-b576-67387d205678
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 1b3e2be7-e7d3-40ee-ab24-a0ac6e51735a
+                summary "決まるのは、いまバーに出ている値の全部"
+                labels decision-D1
+
+                    context D1Form
+                    uuid e3d413c7-d741-4f32-8311-ead24720daa9
+                    summary "一般形: 見えている状態をそのまま確定する (WYSIWYG の commit)"
+
+                    justification D1Rejected
+                    uuid 9c724150-168b-4d38-b7cb-6c1297ad2284
+                    summary "却下: 残した組ごとに決めるボタンを置く — 見ている物と決まる物が違いうる"
+
+                    solution D1Evidence
+                    uuid d4698290-718b-423a-a9db-163ffaa56207
+                    summary "決めた後が試したときと同じ配置・同じ問いになることを問う"
+                    artifacts
+                    - "src/context/DecideTogether.test.js"
+
+                goal D2Decision
+                uuid f326b16a-fae9-4100-8c4e-47a52a12885d
+                summary "押す前に no の名前を出し、理由が無いと押せない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 4a95ab56-9098-4a16-b83c-fd5a9d0805e6
+                    summary "一般形: 制約違反を名指しした上での例外承認"
+
+                    justification D2Rejected
+                    uuid 28531be4-ea35-4c95-9064-9fd1869a0d61
+                    summary "却下: no が在ると決められなくする — 曲げて合意することが実際に在る"
+
+                    solution D2Evidence
+                    uuid edb7779c-6125-4332-a0b3-58cab5d1a9ae
+                    summary "no の名前と、理由が空のとき押せないことを問う"
+                    artifacts
+                    - "src/view/ManyTrialWords.test.js"
+                    - "e2e/decide-together-phone.spec.js"
+
+                goal D3Decision
+                uuid 9b634839-b5e7-4b5f-b17f-8934063f9861
+                summary "値を持つ決定は名前を変えずに書き換え、無い値には決定を足す"
+                labels decision-D3
+
+                    context D3Form
+                    uuid c7158028-64b9-411d-805f-64d71b847f7e
+                    summary "一般形: 同一性を保つ更新と、無ければ挿入 (upsert)"
+
+                    justification D3Rejected
+                    uuid b2b76a56-be15-48d5-b7e4-f9b4036904ec
+                    summary "却下: 新しい決定を足して古い決定を残す — 名前で読む物が古い値のまま残る"
+
+                    solution D3Evidence
+                    uuid 36c56b38-f18a-40ce-aa75-9d75433f8966
+                    summary "名前、食い違いを解く決定、署名済みの値を問う"
+                    artifacts
+                    - "src/context/DecideTogether.test.js"
+
+                goal D4Decision
+                uuid 5e83bcf7-9a4f-4e87-bf4f-8ee90042e74b
+                summary "記録する名前は押した人だけ"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid a5a86940-6c04-4266-ab19-8922d6d46a36
+                    summary "一般形: 受領証は行為者を書く。崩れ: 関係する全員の承認は集めない"
+
+                    justification D4Rejected
+                    uuid faa6b703-d2b6-4435-9737-88976371235f
+                    summary "却下: 前の合意者を残す — 合意していない値に名前が付く"
+
+                    solution D4Evidence
+                    uuid af122c57-38d1-451c-b93f-5da1acc5f78e
+                    summary "押した人だけが残ることを問う"
+                    artifacts
+                    - "src/context/DecideTogether.test.js"
+
+                goal D5Decision
+                uuid a50f09de-2499-41d6-98b4-90ab70b30deb
+                summary "決める前の値は組として残る"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 84705094-d307-4e07-ba4b-eacf14e28135
+                    summary "一般形: 変更前の版を残す更新"
+
+                    justification D5Rejected
+                    uuid 88e980d6-0c0e-4c13-99fb-27718abfd7be
+                    summary "却下: Undo だけに頼る — ファイルを開き直すと戻れない"
+
+                    solution D5Evidence
+                    uuid bfcc9f5c-3d61-41a9-9915-fcc5226d982e
+                    summary "前の組が残り、同じ組が 2 つにならず、Undo で全部戻ることを問う"
+                    artifacts
+                    - "src/context/DecideTogether.test.js"
+                    - "e2e/decide-together-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid e356935d-7bfa-4588-b2d1-45acc10529d9
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 84944c63-1779-4044-94e3-809713ea0faa
+            summary "残しと崩れごとに論じる"
+
+                goal NobodyElseIsAsked
+                uuid ff57ae82-394d-4408-bac3-c9ebde25fa60
+                summary "関係する人の承認を集めないことを受け入れ、押した人の名前だけを残す"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenSomebodyWasNotAsked
+                    uuid 2b697a3c-ece7-4150-a1fe-d5984c9b8852
+                    summary "崩れを開き直す条件: 2 人以上で使い、聞かれなかった人が決まった値に反対する"
+
+                    solution TheBreakIsRecorded
+                    uuid 2cba49a6-88b9-40a8-bcfc-dcf3f0dfb980
+                    summary "ADR-219 の D4 と「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-219-decide-on-what-the-bar-shows.md"

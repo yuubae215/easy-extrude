@@ -19,9 +19,9 @@ import { openManyTrial } from '../service/ManyTrialClient.js'
  *   answered: boolean, order: string[], requirements: object[], checks: object[], open: string[],
  *   ranges: Record<string, {ranges: {from: number, to: number}[], current: boolean}>,
  *   proposal: {kind: 'not_asked'}|{kind: 'searching'}|import('../context/TrialProposal.js').Found|import('../context/TrialProposal.js').None,
- *   sets: KeptSet[], chosen: {kind: 'answer'|'value'|'set', ref: string}|null, shown: string|null}} ManyBar
+ *   sets: KeptSet[], told: boolean, decided: boolean, refusal: string|null, along: string[], chosen: {kind: 'answer'|'value'|'set'|'decide', ref: string}|null, shown: string|null}} ManyBar
  *   `answered` — false until the first answers are in; `order` — the answers in the order they are shown, set by the first ones and then kept; `current` — false while a range is still the one of the values before;
- *   `sets` — the kept sets of the document; `chosen` — the answer, the value or the set somebody pressed to read about; `shown` — the check whose pose the arm stands in
+ *   `told` — the answers are about these values, not the ones before; `decided` — the values it was opened with are decided and approved; `refusal` — what stands in the way of deciding on these values (ADR-219); `along` — what is decided along with them; `sets` — the kept sets of the document; `chosen` — the answer, the value or the set somebody pressed to read about; `shown` — the check whose pose the arm stands in
  */
 
 const NOT_ASKED = Object.freeze({ kind: 'not_asked' })
@@ -58,7 +58,7 @@ export class ManyTrialController {
     const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e?.message ?? String(e)))
     this._on = {
       client, view: this._deps.createView(), run: 0, tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(),
-      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, sets: [], chosen: null, shown: null },
+      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, sets: [], told: false, ...this._deps.ctxService.standingOf(start, { ...start, ...kept }), chosen: null, shown: null },
     }
     client.send(many.request)
     this._ask(null)
@@ -74,7 +74,11 @@ export class ManyTrialController {
   refresh() {
     const on = this._on, doc = this._deps.ctxService.getDoc()
     if (!on) return null
-    if (!asksTheSame(on.doc, doc)) return this.open(on.bar.values)
+    if (!asksTheSame(on.doc, doc)) {
+      const bar = this.open(on.bar.values)
+      if (bar) bar.order = on.bar.order   // the same buttons stay in their places
+      return bar
+    }
     on.doc = doc
     const sets = this._keptSets(), { chosen } = on.bar
     on.client.send({ kind: 'sets', sets })
@@ -123,7 +127,7 @@ export class ManyTrialController {
   /**
    * An answer was pressed: its reasons are said, and the arm takes its pose if it has one. Or a value:
    * what it means and what it moves. Pressed again, it is let go.
-   * @param {'answer'|'value'|'set'} kind @param {string} ref
+   * @param {'answer'|'value'|'set'|'decide'} kind @param {string} ref
    */
   choose(kind, ref) {
     if (!this._on) return
@@ -151,7 +155,7 @@ export class ManyTrialController {
     const { bar } = this._on
     // A knob's range depends on the others only: moving one leaves its own as it is.
     const ranges = Object.fromEntries(Object.entries(bar.ranges).map(([ref, r]) => [ref, { ...r, current: r.current && ref === moved }]))
-    this._on.bar = { ...bar, values, ranges, proposal: NOT_ASKED, chosen }
+    this._on.bar = { ...bar, values, ranges, proposal: NOT_ASKED, chosen, told: false, ...this._deps.ctxService.standingOf(bar.start, values) }
     this._ask(moved)
     this._deps.setBar(this._on.bar)
   }
@@ -182,8 +186,10 @@ export class ManyTrialController {
       const refused = reply.answers.some(([id, a]) => a.status !== 'pass' && !reply.open.includes(id))
       const all = [...rows.requirements, ...rows.checks]
       // The ones that say no first, once: sorted again with every value, they would move under the finger.
-      const order = on.bar.answered ? on.bar.order : all.toSorted((a, b) => Number(a.status === 'pass') - Number(b.status === 'pass')).map(r => r.ref)
-      this._show({ ...rows, order, open: reply.open, answered: true, proposal: refused ? { kind: 'searching' } : NOT_ASKED })
+      const kept = on.bar.order.filter(ref => all.some(r => r.ref === ref))
+      const added = all.filter(r => !kept.includes(r.ref))
+        .toSorted((a, b) => Number(a.status === 'pass') - Number(b.status === 'pass')).map(r => r.ref)
+      this._show({ ...rows, order: [...kept, ...added], open: reply.open, answered: true, told: true, proposal: refused ? { kind: 'searching' } : NOT_ASKED })
     } else if (reply.kind === 'range') {
       this._show({ ranges: { ...on.bar.ranges, [reply.ref]: { ranges: reply.ranges, current: true } } })
     } else {

@@ -3,7 +3,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
 import { checksNaming } from '../../context/SensingCheckOffers.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
-import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, setWords } from '../../view/ManyTrialWords.js'
+import { checkShort, countWords, decideWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
 import { questionParts } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { sameValues } from '../../context/ValueSets.js'
@@ -43,15 +43,15 @@ function Bar({ bar }) {
     <ValueBarShell mark={{ 'data-many-bar': '' }} open={floorShowsContents(edge.floor)} edge={edge} title={
       <>
         <b data-many-count style={{ minWidth: '96px' }}>{bar.answered ? countWords(rows, bar.open) : 'Asking…'}</b>
-        <span style={{ ...small, marginLeft: '8px', minWidth: '60px' }}>{kept ? `kept as ${kept.label}` : 'not saved'}</span>
+        <span style={{ ...small, marginLeft: '8px', minWidth: '60px' }}>{standingWords(bar, !moved, kept?.label ?? null)}</span>
         {moved && <button type="button" data-start-again onClick={() => callbacks.onStartTrialAgain?.()}
           style={{ ...press(true), border: 'none', padding: '4px 8px', color: COLOR.textSecondary, textDecoration: 'underline' }}>Start again</button>}
       </>
     }>
       <style>{SLIDER_CSS}</style>
       <Words bar={bar} narrow={narrow} callbacks={callbacks} onTake={() => callbacks.onTakeProposal?.()} onShow={ref => callbacks.onShowTried?.(ref)}
-        onBack={() => ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet })[bar.chosen.kind]?.(bar.chosen.ref)} />
-      <Sets bar={bar} kept={kept} narrow={narrow} callbacks={callbacks} />
+        onBack={() => ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet, decide: callbacks.onChooseDecide })[bar.chosen.kind]?.(bar.chosen.ref)} />
+      <Sets bar={bar} kept={kept} decided={bar.decided && !moved} narrow={narrow} callbacks={callbacks} />
       <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {bar.knobs.map(knob => (
@@ -65,9 +65,9 @@ function Bar({ bar }) {
 
 /**
  * The kept sets side by side, each with how many answers say yes (ADR-218); pressed, everything
- * turns to its values. `Keep` stands first, where a new set does not move it.
+ * turns to its values. `Keep` stands first and `Decide` last, where a new set does not move them.
  */
-function Sets({ bar, kept, narrow, callbacks }) {
+function Sets({ bar, kept, decided, narrow, callbacks }) {
   const actors  = useUIStore(s => s.context.actors) ?? []
   const keyring = useUIStore(s => s.context.keyring) ?? []
   const [by]    = useActingActor(actors, keyring)
@@ -85,19 +85,56 @@ function Sets({ bar, kept, narrow, callbacks }) {
           </button>
         ))}
       </div>
+      <button type="button" data-decide-open disabled={decided} aria-pressed={isChosen(bar, 'decide', 'decide')} title={decided ? 'These values are decided' : 'Decide on the values in the bar'}
+        onClick={() => callbacks.onChooseDecide?.()} style={{ ...button, width: '64px', fontWeight: 600, ...(decided ? { color: COLOR.textSecondary, cursor: 'default' } : { borderColor: COLOR.factTone }) }}>{decided ? 'Decided' : 'Decide'}</button>
     </div>
   )
 }
+
+/**
+ * Deciding on what the bar shows, in the one place for words: who, when nobody is known
+ * to act, then why. What says no is named before it is pressed.
+ */
+function DecideOnThese({ bar, narrow, onDecide }) {
+  const actors  = useUIStore(s => s.context.actors) ?? []
+  const keyring = useUIStore(s => s.context.keyring) ?? []
+  const [by, setBy]   = useActingActor(actors, keyring)
+  const [why, setWhy] = useState('')
+  const ready = why.trim() !== '' && bar.told && !bar.refusal
+  if (actors.length > 0 && !by && !bar.refusal) {
+    return (
+      <div data-decide-who style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '5px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+        <span style={{ flexShrink: 0, fontSize: '12px' }}>Who decides?</span>
+        {actors.map(a => <button key={a.ref} type="button" onClick={() => setBy(a.ref)} style={{ ...press(true), flexShrink: 0, padding: '4px 8px', fontSize: '12px' }}>{a.ref}</button>)}
+      </div>
+    )
+  }
+  return (
+    <>
+      <div data-decide-why style={{ ...small, flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto' }}>
+        <NoteField label="Why these values?" value={why} narrow={narrow} onChange={setWhy} />
+        <div data-decide-says>{decideWords(bar)}{by && ` · by ${by}`}</div>
+      </div>
+      <button type="button" data-decide-now disabled={!ready} title={ready ? undefined : bar.refusal ?? (bar.told ? 'Write why first' : 'The answers are still being asked')}
+        onClick={() => onDecide(by || null, why)} style={{ ...press(ready), flexShrink: 0, borderColor: ready ? COLOR.factTone : COLOR.border, fontWeight: 600 }}>Decide</button>
+    </>
+  )
+}
+
+/** One line to write on in the place for words. */
+const NoteField = ({ label, value, narrow, onChange, onLeave = undefined }) => (
+  <input aria-label={label} placeholder={label} value={value} onChange={e => onChange(e.target.value)} onBlur={onLeave}
+    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+    // 16px on a phone, or iOS zooms the page into the field.
+    style={{ width: '100%', boxSizing: 'border-box', padding: '1px 4px', background: 'transparent', color: COLOR.textPrimary, border: 'none', borderBottom: `1px solid ${COLOR.border}`, fontFamily: 'inherit', fontSize: narrow ? '16px' : '12px' }} />
+)
 
 /** What a kept set is, with a line of its own to write why. */
 function KeptSet({ set, bar, narrow, onNote }) {
   const [note, setNote] = useState(set.note)
   return (
     <div data-many-set={set.label}>
-      <input aria-label={`A note on ${set.label}`} placeholder={`A note on ${set.label}`} value={note} onChange={e => setNote(e.target.value)}
-        onBlur={() => { if (note.trim() !== set.note) onNote(note) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
-        // 16px on a phone, or iOS zooms the page into the field.
-        style={{ width: '100%', boxSizing: 'border-box', padding: '1px 4px', background: 'transparent', color: COLOR.textPrimary, border: 'none', borderBottom: `1px solid ${COLOR.border}`, fontFamily: 'inherit', fontSize: narrow ? '16px' : '12px' }} />
+      <NoteField label={`A note on ${set.label}`} value={note} narrow={narrow} onChange={setNote} onLeave={() => { if (note.trim() !== set.note) onNote(note) }} />
       <div>{setWords(set, bar)}</div>
     </div>
   )
@@ -181,13 +218,14 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
   const set = bar.sets.find(s => isChosen(bar, 'set', s.ref))
   const why = set ? <KeptSet key={set.ref} set={set} bar={bar} narrow={narrow} onNote={note => callbacks.onNoteSet?.(set.ref, note)} /> : requirement ? requirementWhy(requirement) : check ? <Why check={check} onShow={onShow} />
     : knob ? <Meaning knob={knob} places={bar.places[knob.ref]} onShow={onShow} /> : null
+  const deciding = isChosen(bar, 'decide', 'decide')
   const proposal = proposalWords(bar)
   const button = (mark, words, onClick, color) => (
     <button type="button" {...mark} onClick={onClick} style={{ ...press(true), flexShrink: 0, borderColor: color, fontWeight: 600 }}>{words}</button>
   )
   return (
     <div data-many-words style={{ flexShrink: 0, height: WORDS_HEIGHT, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: '10px', padding: '2px 4px 2px 8px', marginBottom: '2px', background: COLOR.surfaceSunken, borderRadius: '6px' }}>
-      {why !== null
+      {deciding ? <DecideOnThese bar={bar} narrow={narrow} onDecide={(by, reason) => callbacks.onDecideTogether?.(by, reason)} /> : why !== null
         ? <div data-many-why style={{ ...small, flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto' }}>{why}</div>
         : (
           <div data-many-proposal={bar.proposal.kind} style={{ flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto', fontSize: '12px' }}>
@@ -196,7 +234,7 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
           </div>
         )}
       {set && button({ 'data-remove-set': set.label }, 'Remove', () => callbacks.onRemoveSet?.(set.ref), COLOR.border)}
-      {why !== null ? button({ 'data-why-close': '' }, 'Back', onBack, COLOR.border)
+      {deciding || why !== null ? button({ 'data-why-close': '' }, 'Back', onBack, COLOR.border)
         : proposal.press && button({ 'data-take-proposal': '' }, proposal.press, onTake, COLOR.factTone)}
     </div>
   )
