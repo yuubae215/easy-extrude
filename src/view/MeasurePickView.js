@@ -67,8 +67,8 @@ const lineMaterial = (color, linewidth, opacity) => new LineMaterial({
 
 /**
  * @typedef {import('three').Vector3} Vector3
- * @typedef {{ dot: Vector3 } | { lines: Vector3[][], fill?: Vector3[] }} Shape
- *   a corner; or an edge (one line), or a face (its outlines, and three points for each triangle inside)
+ * @typedef {{ dot: Vector3 } | { lines: Vector3[][], fill?: Vector3[], dot?: Vector3|null }} Shape
+ *   a point; or an edge (one line; a round one may mark its centre with `dot`), or a face (its outlines, and three points for each triangle inside)
  */
 
 /** One lit thing: a dot, a thick line, or a face with its outline. */

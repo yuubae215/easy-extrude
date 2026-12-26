@@ -6,6 +6,7 @@
  *  - A dashed Three.js Line from p1 to p2
  *  - An HTML label at the midpoint showing what the measurement reads (`MeasureWords`)
  *  - The way along the axes with its number on each leg, for a distance shown with its details
+ *  - What each end is on (`setPoints`), beside it: a corner, the centre of a circle
  *  - A thin line on to a measured face that does not lie across from the other
  *  - A BoxHelper for selection highlight (reuses BoxHelper convention from MeshView)
  *
@@ -20,7 +21,7 @@ import * as THREE from 'three'
 import { COLOR, hexNumber } from '../theme/tokens.js'
 import { axisLegs, distanceReading } from '../domain/measurement.js'
 import { AXIS_COLOR, AxisPathView } from './AxisPathView.js'
-import { axisDifferences, manhattanText, readingText } from './MeasureWords.js'
+import { axisDifferences, manhattanText, pointText, readingText } from './MeasureWords.js'
 
 /** Kept free around what is drawn, so that an end can be seen and taken hold of. */
 const CLEAR_PX = 16
@@ -32,6 +33,7 @@ const MIN_LEG_PX = 16
 const END_PX = 8
 
 /** @typedef {{x:number,y:number,w:number,h:number}} Box  top left corner and size, in screen pixels */
+/** @typedef {{ at: THREE.Vector3 } & import('../domain/measuredPoint.js').PointOn} MeasuredPoint */
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
 /**
@@ -70,10 +72,11 @@ export function labelPlace(lines, { w, h }, width, taken = []) {
  * @param {{w:number,h:number}[]} sizes    of the numbers, in the order of the legs
  * @param {{x:number,y:number}[]} ends     of the measured line, never covered
  * @param {number} width                   of the screen
+ * @param {Box[]} tags                     where the tags of the ends are already
  * @returns {(Box|null)[]}
  */
-export function legPlaces(legs, sizes, ends, width) {
-  const taken = []
+export function legPlaces(legs, sizes, ends, width, tags = []) {
+  const taken = [...tags]
   const inner = { x: (ends[0].x + ends[1].x) / 2, y: (ends[0].y + ends[1].y) / 2 }
   return legs.map(([a, b], i) => {
     const { w, h } = sizes[i]
@@ -93,6 +96,44 @@ export function legPlaces(legs, sizes, ends, width) {
       && !taken.some(t => overlap(box, t)))
     if (place) taken.push(place)
     return place ?? null
+  })
+}
+
+/** The directions a tag is tried in, from straight away from the line and round to both sides. */
+const TAG_TURNS = [0, 45, -45, 90, -90, 135, -135, 180].map(d => d * Math.PI / 180)
+/** From the middle of the point's dot to the nearest side of its tag. */
+const TAG_GAP_PX = 12
+
+/**
+ * Where the tag of each measured point goes: beside its point, on the side away
+ * from what is drawn, covering no point, no line and no other tag. Where every
+ * place covers something, the place away from the line is taken.
+ * @param {{x:number,y:number}[]} points
+ * @param {{w:number,h:number}[]} sizes
+ * @param {{x:number,y:number}[][]} lines  what is drawn, on the screen
+ * @param {number} width                   of the screen
+ * @returns {Box[]}
+ */
+export function tagPlaces(points, sizes, lines, width) {
+  const drawn = lines.flatMap(([p, q]) => {
+    const steps = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.y - p.y) / 6))
+    return Array.from({ length: steps + 1 }, (_, i) => ({ x: p.x + (q.x - p.x) * i / steps, y: p.y + (q.y - p.y) * i / steps }))
+  })
+  const middle = { x: points.reduce((s, p) => s + p.x, 0) / points.length, y: points.reduce((s, p) => s + p.y, 0) / points.length }
+  const taken = []
+  return points.map((p, i) => {
+    const { w, h } = sizes[i]
+    const away = Math.atan2(p.y - middle.y, p.x - middle.x || (p.y === middle.y ? 1 : 0))
+    const places = TAG_TURNS.map((turn) => {
+      const u = { x: Math.cos(away + turn), y: Math.sin(away + turn) }
+      const box = { x: p.x + u.x * (TAG_GAP_PX + w / 2) - w / 2, y: p.y + u.y * (TAG_GAP_PX + h / 2) - h / 2, w, h }
+      return { ...box, x: Math.max(4, Math.min(width - w - 4, box.x)), y: Math.max(TOP_PX, box.y) }
+    })
+    const covers = (box, q, room) => q.x > box.x - room && q.x < box.x + w + room && q.y > box.y - room && q.y < box.y + h + room
+    const clear = places.filter(box => !points.some(q => covers(box, q, END_PX)) && !taken.some(t => overlap(box, t)))
+    const place = clear.find(box => !drawn.some(q => covers(box, q, 2))) ?? clear[0] ?? places[0]
+    taken.push(place)
+    return place
   })
 }
 
@@ -195,6 +236,21 @@ export class MeasureLineView {
       return [axis, el]
     }))
 
+    /** What the measured points are on, beside them: two ends, and the one the mouse is on. */
+    this._tags = [0, 1, 2].map(() => {
+      const el = document.createElement('div')
+      el.dataset.testid = 'measure-point'
+      Object.assign(el.style, {
+        position: 'fixed', pointerEvents: 'none', userSelect: 'none', display: 'none', zIndex: '50', left: '0', top: '0',
+        background: 'rgba(30, 30, 30, 0.94)', color: COLOR.textPrimary,
+        fontSize: '12px', lineHeight: '16px', fontFamily: 'system-ui, sans-serif', padding: '0 6px', borderRadius: '8px', whiteSpace: 'pre',
+      })
+      container.appendChild(el)
+      return el
+    })
+    /** @type {MeasuredPoint[]} */
+    this._points = []
+
     // ── Internal state ─────────────────────────────────────────────────────
     /** @type {THREE.Vector3} */
     this._p1 = new THREE.Vector3()
@@ -204,7 +260,7 @@ export class MeasureLineView {
     this._reading  = null
     this._selected = false
     /** How the measuring tool shows its own line; a kept line has the defaults. */
-    this._style = { ends: true, details: false, label: true }
+    this._style = { ends: true, details: false, label: true, points: false }
   }
 
   // ── Geometry update ────────────────────────────────────────────────────────
@@ -247,14 +303,19 @@ export class MeasureLineView {
   }
 
   /**
+   * Says what the measured points are on. A kept line shows it while it is selected.
+   * @param {MeasuredPoint[]} points
+   */
+  setPoints(points) { this._points = points }
+
+  /**
    * Projects midpoint to screen and updates label position + text.
    * Must be called once per frame (from AppController._animate) while the
    * measure line is visible, so the label tracks camera movement.
    */
   updateLabelPosition() {
-    if (!this._line.visible) return
     this._updateLabel(this._p1, this._p2)
-    this._scaleDots()
+    if (this._line.visible) this._scaleDots()
   }
 
   /**
@@ -278,11 +339,9 @@ export class MeasureLineView {
   }
 
   _updateLabel(p1, p2) {
-    if (!this._reading || !this._line.visible || !this._style.label) { this._hideWords(); return }
-    const mid  = p1.clone().add(p2).multiplyScalar(0.5)
-
-    // Project to NDC then to screen pixels
-    const ndc = mid.clone().project(this._camera)
+    const lined = !!this._reading && this._line.visible
+    const points = this._style.points || (lined && this._detailed) ? this._points : []
+    if (!this._style.label || !(lined || points.length)) { this._hideWords(); return }
     const canvas = this._renderer.domElement
     const rect   = canvas.getBoundingClientRect()
     const onScreen = (p) => {
@@ -290,16 +349,19 @@ export class MeasureLineView {
       return { x: (q.x + 1) / 2 * rect.width + rect.left, y: (1 - q.y) / 2 * rect.height + rect.top }
     }
 
-    // Hide label if behind camera
-    if (ndc.z > 1) {
+    // Nothing is written about what is behind the camera.
+    const mid = lined ? p1.clone().add(p2).multiplyScalar(0.5) : points[0].at.clone()
+    if (mid.project(this._camera).z > 1) {
       this._hideWords()
       return
     }
 
-    const ends = [p1, p2].map(onScreen)
-    const legs = this._detailed ? axisLegs(p1, p2) : []
+    const ends = lined ? [p1, p2].map(onScreen) : []
+    const legs = lined && this._detailed ? axisLegs(p1, p2) : []
     const legLines = legs.map(({ from, to }) => [from, to].map(onScreen))
-    const places = this._placeLegLabels(legs, legLines, ends, rect.right)
+    const tags = this._placeTags(points, lined ? [ends, ...legLines] : [], onScreen, rect.right)
+    if (!lined) { this._hideWords(this._tags); return }
+    const places = this._placeLegLabels(legs, legLines, ends, rect.right, tags)
     const text = this._labelText(legs, legs.filter((_, i) => places[i]).map(l => l.axis))
     this._label.style.display = 'block'
     if (this._label.textContent !== text) {
@@ -308,17 +370,33 @@ export class MeasureLineView {
     }
     // Measured only when the words change: asking every frame would lay the page out every frame.
     this._labelSize ??= { w: this._label.offsetWidth, h: this._label.offsetHeight }
-    const { x, y } = labelPlace([ends, ...legLines], this._labelSize, rect.right, places.filter(Boolean))
+    const { x, y } = labelPlace([ends, ...legLines], this._labelSize, rect.right, [...tags, ...places.filter(Boolean)])
     this._label.style.left = `${Math.round(x)}px`
     this._label.style.top  = `${Math.round(y)}px`
   }
 
-  _hideWords() {
-    for (const el of [this._label, ...Object.values(this._legLabels)]) el.style.display = 'none'
+  /** @param {HTMLElement[]} [but]  what stays */
+  _hideWords(but = []) {
+    for (const el of [this._label, ...this._tags, ...Object.values(this._legLabels)]) if (!but.includes(el)) el.style.display = 'none'
+  }
+
+  /** Puts what each point is on beside it, and returns where. */
+  _placeTags(points, lines, onScreen, width) {
+    const sizes = this._tags.map((el, i) => {
+      el.style.display = points[i] ? 'block' : 'none'
+      if (!points[i]) return null
+      const text = pointText(points[i])
+      if (el.textContent !== text) { el.textContent = text; el._size = null }
+      return el._size ??= { w: el.offsetWidth, h: el.offsetHeight }
+    })
+    if (points.length === 0) return []
+    const places = tagPlaces(points.map(p => onScreen(p.at)), sizes, lines, width)
+    places.forEach(({ x, y }, i) => { this._tags[i].style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)` })
+    return places
   }
 
   /** Puts each leg's number on it, and returns where; null where there was no room. */
-  _placeLegLabels(legs, lines, ends, width) {
+  _placeLegLabels(legs, lines, ends, width, tags) {
     const words = Object.fromEntries(axisDifferences(this._p1, this._p2).map(d => [d.axis, d.text]))
     const sizes = legs.map(({ axis }) => {
       const el = this._legLabels[axis]
@@ -326,7 +404,7 @@ export class MeasureLineView {
       el.style.display = 'block'
       return el._size ??= { w: el.offsetWidth, h: el.offsetHeight }
     })
-    const places = legPlaces(lines, sizes, ends, width)
+    const places = legPlaces(lines, sizes, ends, width, tags)
     for (const [axis, el] of Object.entries(this._legLabels)) {
       const place = places[legs.findIndex(l => l.axis === axis)]
       el.style.display = place ? 'block' : 'none'
@@ -377,7 +455,8 @@ export class MeasureLineView {
 
   /**
    * @param {{ ends: boolean, details: boolean, label: boolean }} style
-   *   `ends`: the balls at the ends · `details`: the lines a selected distance has · `label`: any words at all
+   *   `ends`: the balls at the ends · `details`: the lines a selected distance has · `label`: any words at all ·
+   *   `points`: what the points are on, also before there is a line
    */
   setStyle(style) {
     this._style = style
@@ -463,6 +542,6 @@ export class MeasureLineView {
     this._dotGeo.dispose()
     this._dotMats[0].dispose()
     this._dotMats[1].dispose()
-    for (const el of [this._label, ...Object.values(this._legLabels)]) el.remove()
+    for (const el of [this._label, ...this._tags, ...Object.values(this._legLabels)]) el.remove()
   }
 }

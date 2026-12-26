@@ -100,6 +100,42 @@ export { f32ToBase64, u32ToBase64, base64ToF32, base64ToU32 }
 // ── Serialise ─────────────────────────────────────────────────────────────────
 
 /**
+ * What a coordinate frame DECLARES, apart from where it stands. Both files that
+ * keep a scene write it from here: the exported one used to leave it out, and a
+ * robot opened from it had no arm (ADR-220 D11).
+ * @param {import('../domain/CoordinateFrame.js').CoordinateFrame} obj
+ */
+export function frameDeclarations(obj) {
+  return {
+    declaredBy: obj.declaredBy ?? null,
+    // Robot TF role (ADR-090): identity is the entity, so the role must ride
+    // the save file — otherwise a reloaded scene falls back to the legacy
+    // name path and any robot but the first loses its identity.
+    robotRole:  obj.robotRole ?? null,
+    // A declared viewer (ADR-168 D2). Without it a reloaded scene would lose
+    // the standpoint every relative direction names.
+    frameRole:  obj.frameRole ?? null,
+    // What the tcp's transform is measured from (ADR-151). Without it a
+    // reloaded tcp would read as the pre-ADR-151 base-relative shape and be
+    // reset to the default mount — the user's mount would not survive a save.
+    mountedOn:  obj.mountedOn ?? null,
+    // What the robot grasps with (ADR-152 D3). Without it a reloaded tcp
+    // would read as "no hand declared" and the grasp gate would lose it.
+    hand:       obj.hand ?? null,
+    // Which arm the robot is (ADR-179 D1). Without it a reloaded robot would
+    // read as "model not declared" and draw no arm.
+    robotModel: obj.robotModel ?? null,
+    // What the robot moves, from where to where (ADR-178 S2). Without it a
+    // reloaded robot would have no transfer and no throughput estimate.
+    transfers:  obj.transfers ? obj.transfers.map(t => ({ ...t })) : null,
+    // The vision camera's declaration (ADR-164 D3). Without it a reloaded
+    // camera would be an ordinary frame and the search would stop asking
+    // "can it be seen".
+    camera:     obj.camera ?? null,
+  }
+}
+
+/**
  * Converts all live objects and links in a SceneModel into a plain-JSON payload
  * suitable for the BFF REST API.
  *
@@ -152,31 +188,7 @@ export function serializeScene(scene) {
         id:         obj.id,
         name:       obj.name,
         parentId:   obj.parentId,
-        declaredBy: obj.declaredBy ?? null,
-        // Robot TF role (ADR-090): identity is the entity, so the role must ride
-        // the save file — otherwise a reloaded scene falls back to the legacy
-        // name path and any robot but the first loses its identity.
-        robotRole:  obj.robotRole ?? null,
-        // A declared viewer (ADR-168 D2). Without it a reloaded scene would lose
-        // the standpoint every relative direction names.
-        frameRole:  obj.frameRole ?? null,
-        // What the tcp's transform is measured from (ADR-151). Without it a
-        // reloaded tcp would read as the pre-ADR-151 base-relative shape and be
-        // reset to the default mount — the user's mount would not survive a save.
-        mountedOn:  obj.mountedOn ?? null,
-        // What the robot grasps with (ADR-152 D3). Without it a reloaded tcp
-        // would read as "no hand declared" and the grasp gate would lose it.
-        hand:       obj.hand ?? null,
-        // Which arm the robot is (ADR-179 D1). Without it a reloaded robot would
-        // read as "model not declared" and draw no arm.
-        robotModel: obj.robotModel ?? null,
-        // What the robot moves, from where to where (ADR-178 S2). Without it a
-        // reloaded robot would have no transfer and no throughput estimate.
-        transfers:  obj.transfers ? obj.transfers.map(t => ({ ...t })) : null,
-        // The vision camera's declaration (ADR-164 D3). Without it a reloaded
-        // camera would be an ordinary frame and the search would stop asking
-        // "can it be seen".
-        camera:     obj.camera ?? null,
+        ...frameDeclarations(obj),
         translation: {
           x: obj.translation.x,
           y: obj.translation.y,

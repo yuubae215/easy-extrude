@@ -2850,6 +2850,8 @@ export class AppController {
         e.preventDefault()
         if (this._contextMenuSuppressed) { this._contextMenuSuppressed = false; return }
         if (e.target !== this._sceneView.renderer.domElement) return
+        // Android sends this for any held finger, also one that is working: measuring holds to see it larger (ADR-220 D7).
+        if (!this._opState.is(S_OBJECT_IDLE) || this._placeToolCtrl.hasTool) return
         if (this._scene.selectionMode !== 'object') return
         this._hitTest.updateMouse(e)
         // PHILOSOPHY #22 — resolved in ONE place (ADR-140). This handler used to

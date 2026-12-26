@@ -20,16 +20,19 @@
  * AppController as `_measureHandler`.
  */
 import { S_MEASURE_PLACING } from '../../core/editorStates.js'
+import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
+import { isFlangeMountedTcp } from '../../domain/robotFrames.js'
 import { COLOR } from '../../theme/tokens.js'
 import { inputWords } from '../../view/InputWords.js'
 import { Magnifier } from '../../view/Magnifier.js'
 import { MeasureLineView } from '../../view/MeasureLineView.js'
 import { MeasurePickView } from '../../view/MeasurePickView.js'
-import { axisDifferenceText, missText, readingText } from '../../view/MeasureWords.js'
+import { axisDifferenceText, missText, pointText, readingText } from '../../view/MeasureWords.js'
 import { gateMeasureFilter, gateMeasureKeep } from '../../view/ChromeGates.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { MEASURE_KIND, SIZE, distanceReading, edgeReading, elementOf, faceGap, pointOf } from '../../domain/measurement.js'
 import { PICK_AS, PICK_MISS } from '../../domain/measurePick.js'
+import { pointOn } from '../../domain/measuredPoint.js'
 import { EDGE_PICK_PX, pickForMeasure } from '../snap/MeasurePicking.js'
 import { projectToScreen } from '../snap/SnapSystem.js'
 
@@ -39,6 +42,9 @@ const CLICK_PX = 8
 const HOLD_MS = 300
 /** How near a press has to be to an end to take hold of it (px). */
 const END_GRAB_PX = Object.freeze({ fine: 12, coarse: 26 })
+
+/** A drawn tcp further than this (mm) from its declared place is that of another pose. */
+const TCP_MOVED_MM = 1
 
 const FILTER_LABEL = Object.freeze({ vertex: 'Vertex', edge: 'Edge', face: 'Face' })
 const FILTER_KEY   = Object.freeze({ 1: 'vertex', 2: 'edge', 3: 'face' })
@@ -235,7 +241,8 @@ export class MeasurePlacementHandler {
     if (!press.touch) return
     this._holdCamera()
     const { shown } = this
-    this._glass.show(at, spot, shown ? readingText(shown.reading) : '')
+    const held = press.end === null ? this._aimed.pick : this._picks[press.end]
+    this._glass.show(at, spot, [held?.as === PICK_AS.POINT && pointText(this._pointOn(held)), shown && readingText(shown.reading)].filter(Boolean).join('\n'))
   }
 
   /** Moves the held end to what is at `spot`; where nothing can be taken it stays. */
@@ -287,13 +294,14 @@ export class MeasurePlacementHandler {
   _pickAt(at, touch, first = this.first) {
     const { _ctrl: ctrl } = this
     return pickForMeasure({
-      objects: ctrl._scene.objects,
+      objects: this._measurables(),
       sx: at.x,
       sy: at.y,
       camera: ctrl._camera,
       filter: this._filter && gateMeasureFilter(this._filter, first).enabled ? this._filter : null,
       first,
       edgePx: EDGE_PICK_PX[touch ? 'coarse' : 'fine'],
+      marked: this.measured?.measures.kind === MEASURE_KIND.EDGE_LENGTH ? this.measured.measures.edge : null,
     })
   }
 
@@ -322,10 +330,36 @@ export class MeasurePlacementHandler {
     this._ctrl._updateMobileToolbar()
   }
 
-  _objectOf = (id) => this._ctrl._scene.getObject(id)
+  _objectOf = (id) => this._ctrl._service.measurableObject(id)
+
+  /** The scene's objects as a measurement sees them, with the frames that are drawn. */
+  _measurables() {
+    const { _ctrl: ctrl } = this
+    return new Map([...ctrl._scene.objects].flatMap(([id, obj]) => {
+      if (obj instanceof CoordinateFrame && !this._isDrawn(obj)) return []
+      const seen = ctrl._service.measurableObject(id)
+      return seen ? [[id, seen]] : []
+    }))
+  }
+
+  /** Whether a frame is on the screen at the place the scene has it. */
+  _isDrawn(frame) {
+    if (!isFlangeMountedTcp(frame)) return frame.meshView.group.visible
+    // A robot draws its own tcp, and while it shows another pose the tcp is not where it is declared.
+    const { _service: service, _sceneView: { robotStages: stages } } = this._ctrl
+    const drawn = stages.isVisible(frame.parentId) ? stages.tcpMarkerWorldPosition(frame.parentId) : null
+    const at = service.measurableObject(frame.id)?.vertices[0].position
+    return !!drawn && !!at && at.distanceTo(drawn) < TCP_MOVED_MM
+  }
 
   /** Where a picked point is now: its thing may have moved since. */
   _pointNow(pick) { return pointOf(pick.ref, this._objectOf) ?? pick.position }
+
+  /** A picked point with what it is on. @returns {import('../../view/MeasureLineView.js').MeasuredPoint} */
+  _pointOn(pick) {
+    const at = this._pointNow(pick)
+    return { at, ...pointOn(pick.ref, at, this._objectOf) }
+  }
 
   /** What `picks` measure; null while one is still to come, or when what they took is gone. */
   _measuredOf([a, b]) {
@@ -364,7 +398,7 @@ export class MeasurePlacementHandler {
     if (pick.as === PICK_AS.POINT) return { dot: this._pointNow(pick) }
     const el = elementOf(pick.ref, this._objectOf)
     if (!el) return null
-    if (pick.as === PICK_AS.EDGE) return { lines: [el.points?.() ?? [el.v0.position, el.v1.position]] }
+    if (pick.as === PICK_AS.EDGE) return { lines: [el.points?.() ?? [el.v0.position, el.v1.position]], dot: el.round?.center }
     const { corners } = el
     return el.loops
       ? { lines: el.loops(), fill: el.fill() }
@@ -380,10 +414,12 @@ export class MeasurePlacementHandler {
       between: shown && (kind !== MEASURE_KIND.EDGE_LENGTH || shown.reading.size) ? [shown.reading.p1, shown.reading.p2] : null,
     })
     if (shown) this._line.show(shown.reading)
+    this._line.setPoints([...this._picks, this._aimed.pick].filter(p => p?.as === PICK_AS.POINT).map(p => this._pointOn(p)))
     this._line.setVisible(shown !== null)
     this._line.setStyle({
       ends:    kind === MEASURE_KIND.FACE_GAP || shown?.reading.size === SIZE.RADIUS,   // the others end on what is lit
       details: kind === MEASURE_KIND.DISTANCE,
+      points:  true,
       label:   !(this._press?.touch && this._press.looking),   // the magnifier says it
     })
     this.updateStatus()
@@ -411,6 +447,7 @@ export class MeasurePlacementHandler {
 
   /** The sentence for what can be done now. */
   _nextStep(first, measured) {
+    if (measured?.reading.size) return 'MEASURE_READY_ROUND'
     if (measured) return measured.measures.kind === MEASURE_KIND.DISTANCE ? 'MEASURE_READY_ENDS' : 'MEASURE_READY'
     if (!first) return this._filter ? `MEASURE_FIRST_${this._filter.toUpperCase()}` : 'MEASURE_FIRST'
     return first.as === PICK_AS.FACE ? 'MEASURE_SECOND_FACE' : 'MEASURE_SECOND_POINT'

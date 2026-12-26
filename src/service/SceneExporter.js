@@ -39,7 +39,7 @@ import { ImportedMesh }    from '../domain/ImportedMesh.js'
 import { readMeasurement, measuresToDto } from '../domain/measurement.js'
 import { SCENE_JSON_VERSION } from '../layout/LayoutDslSchema.js'
 import { FACES, computeOutwardFaceNormal, getCentroid } from '../model/CuboidModel.js'
-import { f32ToBase64, u32ToBase64 } from './SceneSerializer.js'
+import { f32ToBase64, frameDeclarations, u32ToBase64 } from './SceneSerializer.js'
 import { downloadBlob } from './BrowserDownload.js'
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -144,6 +144,7 @@ export function exportScene(scene, worldPoseOf) {
         id:       obj.id,
         name:     obj.name,
         parentId: obj.parentId,
+        ...frameDeclarations(obj),
         translation:  vec3(obj.translation),
         rotation:     quat(obj.rotation),
         eulerZYX_deg: eulerZYX(obj.rotation),
