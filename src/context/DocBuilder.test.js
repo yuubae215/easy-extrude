@@ -28,6 +28,7 @@ import {
   addLookPlace,
   setCheckTarget,
   setLookArea,
+  setPutPlace,
   removeLookPlace,
   setEntityName,
   checksAbout,
@@ -747,4 +748,27 @@ describe('places to look at (ADR-208)', () => {
     const entity = doc.specification.layout.entities.find(e => e.ref === 'inner')
     assert.deepEqual([entity.parentRef, entity.position, entity.lookArea], ['box', { x: 1, y: 2, z: 3 }, { size: [5, 5] }])
   })
+})
+
+it('a frame is a place to put down, twice over, and its checks go with it (ADR-214)', () => {
+  const start = docFromLayout({ version: 'layout/1.1', strategy: 'manual', entities: [
+    { ref: 'box', type: 'Solid', name: 'Box', dimensions: { x: 40, y: 40, z: 40 }, position: { x: 0, y: 0, z: 20 } },
+    { ref: 'belt', type: 'Solid', name: 'Belt', dimensions: { x: 400, y: 40, z: 40 }, position: { x: 0, y: 500, z: 20 }, frames: [{ ref: 'spot', translation: { x: 0, y: 0, z: 20 } }] },
+  ] })
+  const frozen = structuredClone(start)
+  const spot = doc => doc.specification.layout.entities.find(e => e.ref === 'spot')
+  let doc = start
+  for (let i = 0; i < 2; i++) {
+    doc = setPutPlace(doc, 'spot', { turns: [180] })
+    assert.deepEqual([spot(doc).parentRef, spot(doc).putPlace], ['belt', { turns: [180] }])
+    doc = addCheck(doc, { ref: 'put', mode: 'static', predicate: { kind: 'can_place', robot: 'rb', target: 'box', place: 'spot' } })
+    doc = addCheck(doc, { ref: 'grip', mode: 'static', predicate: { kind: 'can_grip', robot: 'rb', target: 'box' } })
+    assert.deepEqual([checksAbout(doc, 'spot'), checksAbout(doc, 'box')].map(cs => cs.map(c => c.ref)), [['put'], ['put', 'grip']])
+    doc = setPutPlace(doc, 'spot', null)
+    assert.equal('putPlace' in spot(doc), false)
+    assert.deepEqual(doc.acceptance.map(c => c.ref), ['grip'], 'the check that asks another place stays')
+    doc = { ...doc, acceptance: [] }
+  }
+  assert.deepEqual(removeLookPlace(setPutPlace(doc, 'spot', {}), 'spot').specification.layout.entities.map(e => e.ref), ['box', 'belt'])
+  assert.deepEqual(start, frozen)
 })

@@ -4,8 +4,9 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sensingCheckFor, sensingCheckRows, armCheckLines, cameraCheckLines, checksNaming, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
+import { sensingCheckFor, sensingCheckRows, asksWhatIsAround, armCheckLines, cameraCheckLines, checksNaming, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
 import { SENSING_PREDICATE_KINDS } from './SensingPreconditions.js'
+import { GRIP_PREDICATE_KINDS } from './GripPreconditions.js'
 import { ARM_PREDICATE_KINDS, isNamedArmPredicate } from './ArmPreconditions.js'
 import {
   CAMERA_DEVICE_PRESETS, HAND_DEVICE_PRESETS_BY_KIND, handDevicePresetsFor, withDevice, matchingDevice,
@@ -21,7 +22,7 @@ const CAMERA = { kind: 'camera_sees', id: 'c1', ref: 'cam', label: 'camera' }
 const HAND = { kind: 'hand_fits', id: 't1', ref: 'tcp', label: 'robot_base' }
 
 test('every check that names a device and a part is offered, and nothing else', () => {
-  assert.deepEqual([...OFFERED_CHECK_KINDS].sort(), [...SENSING_PREDICATE_KINDS, ...ARM_PREDICATE_KINDS].sort())
+  assert.deepEqual([...OFFERED_CHECK_KINDS].sort(), [...SENSING_PREDICATE_KINDS, ...ARM_PREDICATE_KINDS, ...GRIP_PREDICATE_KINDS].sort())
   for (const kind of ARM_PREDICATE_KINDS) assert.ok(isNamedArmPredicate(sensingCheckFor(kind, 'a', 'b').predicate), kind)
   assert.throws(() => sensingCheckFor('swept_volume', 'a', 'b'), /undeclared check kind/)
 })
@@ -198,4 +199,23 @@ test('a camera\'s check says why not, and that the part off its spot was not loo
   const about = { ref: 'c', status: 'blocked', needs: ['a size'], kind: 'camera_sees', placeName: 'Barcode', predicate: { kind: 'camera_sees', camera: 'cam', target: 'box_place_1' } }
   assert.match(checksNaming([about], ['cam'])[0].question, /“Barcode”/)
   assert.deepEqual(checksNaming([about], ['cam'])[0].why, ['a size'])
+})
+
+test('one row per place to put down; a camera on the arm is asked from how far (ADR-214)', () => {
+  const robot = { id: 'r1', ref: 'rb', label: 'arm' }
+  const to = (ref, name) => ({ kind: 'can_place', ...robot, place: { ref, name } })
+  const sensing = { partId: 'p', partRef: 'box', devices: [{ ...CAMERA, wrist: true }, { kind: 'can_grip', ...robot }, to('belt_spot', 'Belt'), to('rack_spot', 'Rack')] }
+  const { ref, predicate } = sensingCheckFor('can_place', 'rb', 'box', 'belt_spot')
+  assert.deepEqual(predicate, { kind: 'can_place', robot: 'rb', target: 'box', place: 'belt_spot' })
+  assert.notEqual(ref, sensingCheckFor('can_place', 'rb', 'box', 'rack_spot').ref)
+  const asked = { ref, kind: 'can_place', status: 'blocked', needs: ['a depth'], putName: 'Belt', predicate }
+  const rows = sensingCheckRows(sensing, [asked])
+  assert.deepEqual(rows.map(r => [r.kind, r.check?.ref ?? null]), [['camera_sees', null], ['can_grip', null], ['can_place', ref], ['can_place', null]])
+  assert.match(rows[2].question, /put it down at “Belt” without changing its hold/)
+  assert.deepEqual(rows[2].values.map(v => v.key), ['gripDepth', 'preGraspDistance', 'clearance', 'peopleClearance'])
+  assert.equal(rows[0].values[0].key, 'lookDistance')
+  assert.equal(sensingCheckRows({ ...sensing, devices: [CAMERA] }, [])[0].values.some(v => v.key === 'lookDistance'), false)
+  for (const thing of ['rb', 'box', 'belt_spot']) assert.equal(checksNaming([asked], [thing]).length, 1, thing)
+  assert.match(checksNaming([asked], ['belt_spot'])[0].question, /“Belt”/)
+  assert.deepEqual([{ ...CAMERA, wrist: true }, CAMERA, HAND, { kind: 'can_grip' }, { kind: 'robot_reach' }].map(asksWhatIsAround), [true, false, false, true, false])
 })

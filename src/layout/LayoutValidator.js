@@ -18,6 +18,7 @@ import { hollowBodyGap, trayNormalFormGap } from '../domain/hollowBody.js'
 import { viewerFrameGap } from '../domain/viewerFrame.js'
 import { flowNodeIssues } from '../domain/flowNode.js'
 import { lookAreaIssues } from '../domain/lookPlace.js'
+import { putPlaceIssues } from '../domain/putPlace.js'
 import { trafficIssues } from '../domain/traffic.js'
 import { transferDeclarationErrors } from '../domain/transfer.js'
 import { isRetiredRelationWord, unclaimedIssues } from './LegacyRelations.js'
@@ -91,6 +92,12 @@ export function validateLayoutDsl(dsl) {
     if (entity.lookArea !== undefined && entity.lookArea !== null) {
       if (entity.type !== 'CoordinateFrame') errors.push(`entities[${i}] ("${entity.ref}") lookArea: only a CoordinateFrame is a place to look at`)
       for (const issue of lookAreaIssues(entity.lookArea)) errors.push(`entities[${i}] ("${entity.ref}") ${issue}`)
+    }
+
+    // ADR-214: a place to put a part down is a frame, hung from what the part is put on.
+    if (entity.putPlace !== undefined && entity.putPlace !== null) {
+      if (entity.type !== 'CoordinateFrame') errors.push(`entities[${i}] ("${entity.ref}") putPlace: only a CoordinateFrame is a place to put a part down`)
+      for (const issue of putPlaceIssues(entity.putPlace)) errors.push(`entities[${i}] ("${entity.ref}") ${issue}`)
     }
 
     // ADR-197 D11: what passes along a Route is the line's to say.

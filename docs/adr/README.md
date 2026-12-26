@@ -232,6 +232,8 @@ This directory records the project's design decisions.
 | [ADR-211](ADR-211-approve-where-the-value-is-drawn.md) | **承認は、値が描かれている所でする — `awaiting approval` を押すと、3D の下にその値が出る** (当事者の選択 2026-12-26。D1 承認待ちの変数からバーへ。D2 値・置く物・検査の答え・理由・`Approve` を 1 か所に。D3 順番はバーが進める。D4 値のバーは 1 つで、試すと承認の 2 種類) | Accepted | 2026-12-26 | ADR-193, ADR-201, ADR-209 |
 | [ADR-212](ADR-212-a-term-about-people-moves-when-a-person-tries-it.md) | **人の行動の項は、当事者が試して初めて動いたと言える — 木に「試す段」を置き、e2e をその証拠に数えない** (当事者の選択 2026-12-26。D1 `p_reach` / `p_operate` の木は `stage-trial` を持つ、212 から。記録は端末・感想・直した点・迷った箇所。D2 e2e は決定の下に。D3 画面は PR に、記録は Claude が書き写す。D4 `/ux` を消す) | Accepted | 2026-12-26 | ADR-177, ADR-187, ADR-200, ADR-202 |
 | [ADR-213](ADR-213-a-measurement-says-what-it-measures.md) | **測定は、何を測ったかを持つ — 数字は持たず、測った物から毎回読む** (当事者の選択 2026-12-26、#555。D1 2 点の距離・エッジの長さ・面の間隔の 3 種類。D2 相手は物の番号と順番、保存形式は scene/1.5、古い測定は 2 点の距離のまま。D3 面の間隔は垂直に、平行とみなすのは 0.1° まで。D4 答えが無ければ理由を出す。D5 頂点・エッジ・面の順に選び、1 つに絞れる) | Accepted | 2026-12-26 | ADR-021, ADR-028, ADR-136, ADR-204 |
+| [ADR-214](ADR-214-one-hold-for-picking-and-putting.md) | **掴めるか・置けるかは、1 つの掴み方で問う — 手首カメラは、撮る距離を言えば判定する** (当事者の選択 2026-12-26。D1 検査 `can_grip`、傾きを含む。D2 検査 `can_place`、持ち替えずに。D3 置き先は `putPlace` を持つ座標系。D4 手首カメラの `lookDistance`。D5 言っていないことは埋めない。D6 判定の窓口は 1 つ) | Accepted | 2026-12-26 | ADR-197, ADR-208, ADR-209 |
+| [ADR-215](ADR-215-values-that-hang-together-are-moved-together.md) | **依存し合う値は、まとめて動かして決める — 全部の答えを一度に見せ、通らないときは変える数のいちばん少ない案を出す** (当事者の選択 2026-12-26。D1 範囲の分かる数の変数の全部。D2 全部の要求と検査に一度に。D3 検査が問う数も変数で書ける。D4 試しは文書を変えない。D5 案は最小の変更、無ければいちばん小さい譲り。D6 ワーカーで、新しい値が来たら古い計算を止める) | Accepted | 2026-12-26 | ADR-209, ADR-214 |
 
 ## How to Add a New ADR
 

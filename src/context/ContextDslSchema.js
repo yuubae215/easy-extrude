@@ -224,5 +224,7 @@ export const REGION_AXES = ['x', 'y', 'z']
  * camera_sees / hand_fits — ADR-197: sensing / holding preconditions that NAME
  * things of the layout (`camera` / `hand` / `target` refs); the validator resolves
  * them (`SensingPreconditions.js`), a missing declaration blocks the check.
+ * can_grip / can_place — ADR-214: one pose that holds the part, and the same hold where
+ *   it is put down (`GripPreconditions.js`).
  */
-export const VALID_PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits']
+export const VALID_PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits', 'can_grip', 'can_place']

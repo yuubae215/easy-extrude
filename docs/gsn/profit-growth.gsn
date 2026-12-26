@@ -786,6 +786,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-081-grasp-validation.gsn"
 
+                                    solution Adr214Tree
+                                    uuid 7a5a3385-1c13-4ff2-9a43-6d161d111590
+                                    summary "ADR-214 の論証木 (top goal OnePoseAnswersThemTogether) を吊る。掴める・置ける・手首カメラで見えるを、それぞれ実際に取れる 1 つの姿勢で判定し、取る側で決めた掴み方が置く側で覆ることを評価の時点で見せる。複数の値を同時に試すことと、案を出すことは含まない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-214-one-hold-for-picking-and-putting.gsn"
+
                                     solution Adr122Tree
                                     uuid bc9deeeb-62ef-4b08-a802-8729594dc3b3
                                     summary "ADR-122 の論証木 (top goal EachQuestionHasItsOwnDoorAndItsOwnPremise) を吊る。『取れるか』『この配置で取れるか』『何個』『どれくらいの確率で』が独立した問いとして立ち、1 つを塞いでも他が塞がらない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"
@@ -815,6 +821,12 @@ labels meta-goal, term-profit
                                 summary "(c) L_blind: 不合格や低い点のとき、どのドメインで・どの仕様のせいで落ちたかが見え、反復間の結果を比べられる。理由の無い不合格は、人に仕様を当て推量で動かさせる"
                                 state UnderReview
                                 labels term-l-blind, admits-diagnosis
+
+                                    solution Adr215Tree
+                                    uuid 3f68aaa9-a6b2-45ca-aab1-2c1203821c88
+                                    summary "ADR-215 の論証木 (top goal FailingValuesComeWithWhatToChange) を吊る。依存し合う値をまとめて動かすと全部の答えが一度に出て、通らないときは変える数のいちばん少ない組が示される。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-215-values-that-hang-together-are-moved-together.gsn"
 
                                     solution Adr120Tree
                                     uuid 9855847e-e729-4dd4-8b2e-bd61c000e424

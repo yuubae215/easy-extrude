@@ -81,7 +81,18 @@ export function markerOf(node) {
  * @param {object|null|undefined} doc
  * @returns {object|undefined}
  */
-export function layoutForChecks(doc) {
+export const layoutForChecks = (doc) => valuesForChecks(doc?.specification?.layout, doc)
+
+/**
+ * A check's own numbers, read the same way (ADR-215 D3): how far away a picture is taken
+ * is decided like where a thing stands, so it can be written as a marker too.
+ * @param {object} predicate
+ * @param {object} doc
+ * @returns {object}
+ */
+export const predicateForChecks = (predicate, doc) => valuesForChecks(predicate, doc)
+
+function valuesForChecks(node, doc) {
   const resolver = resolverOf(doc)
   const walk = (node) => {
     if (Array.isArray(node)) return node.map(walk)
@@ -91,7 +102,7 @@ export function layoutForChecks(doc) {
     }
     return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]))
   }
-  return walk(doc?.specification?.layout)
+  return walk(node)
 }
 
 /** The names one marker reads, without their paths; `[]` for a fact marker or none. */
@@ -112,6 +123,23 @@ export function decisionRefsOf(node, decisions) {
   return [...new Set(namesIn(node).flatMap(name =>
     decisions.has(name) ? [name] : [decisionOnVariable(decisions.values(), name)?.ref ?? []].flat()))]
 }
+
+/**
+ * Every variable whose value the markers under a node read, decided or not, by its own name
+ * or through a decision on it (ADR-215 D3).
+ * @param {any} node
+ * @param {object} doc
+ * @returns {Set<string>}
+ */
+export function variablesReadIn(node, doc) {
+  const decisions = byRef(doc.decisions), variables = byRef(doc.variables)
+  return new Set(markersIn(node).flatMap(namesIn).flatMap(name =>
+    decisions.has(name) ? variablesDecidedBy(decisions.get(name)) : variables.has(name) ? [name] : []))
+}
+
+/** The variables a decision gives a value. */
+export const variablesDecidedBy = ({ nominals, resolves }) => (nominals ? Object.keys(nominals)
+  : String(resolves).startsWith(CONFLICT_REF_PREFIX) ? [resolves.slice(CONFLICT_REF_PREFIX.length)] : [])
 
 /** The variables one marker reads, decided or not. */
 export const variableRefsOf = (node, variables) => [...new Set(namesIn(node))].filter(name => variables.has(name))

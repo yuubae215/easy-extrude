@@ -24,6 +24,7 @@ import { ContextDemoLayer } from './ContextDemo/ContextDemoLayer.jsx'
 import { ContextLayer } from './Context/ContextLayer.jsx'
 import { TrialBar } from './Context/TrialBar.jsx'
 import { ApprovalBar } from './Context/ApprovalBar.jsx'
+import { ManyBar } from './Context/ManyBar.jsx'
 import { TemplateGallery } from './Context/TemplateGallery.jsx'
 import { DocIntakeLayer } from './Doc/DocIntakeLayer.jsx'
 import { HomeScreen } from './Home/HomeScreen.jsx'
@@ -103,6 +104,7 @@ export function UIShell() {
       <ContextLayer />
       <TrialBar />
       <ApprovalBar />
+      <ManyBar />
       <TemplateGallery />
       <DocIntakeLayer />
       <HomeScreen />

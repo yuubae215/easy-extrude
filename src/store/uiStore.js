@@ -334,7 +334,8 @@ export const useUIStore = create((set, get) => ({
     // a same-named mirror here is how a view copy grows into a second source.
     trial: null,             // the value tried on the Floor tab or in the try bar, and what it does in 3D: {conflict, variable, nominal, words, drawn, later, checks} | null (ADR-206)
     lookDrawing: false,      // a place to look at is being drawn on a part (ADR-210) — written by LookAreaDrawHandler only
-    valueBar: null,          // the bar under the 3D view: {kind: 'try', …ContextService.trialOf()} (ADR-209) | {kind: 'approve', …approvalOf()} (ADR-211) | null; never together with `active`
+    valueBar: null,          // the bar under the 3D view: {kind: 'try', …ContextService.trialOf()} (ADR-209) | {kind: 'approve', …approvalOf()} (ADR-211) | {kind: 'many', …} = `ManyBar` of ManyTrialController (ADR-215) | null; never together with `active`
+    canTryTogether: false,   // the document has two or more values that can be moved together (ADR-215)
     valueToDecide: null,     // {conflict, nominal} the try bar hands to the Floor row, taken once by that row | null (ADR-209)
     agendaRows: [],          // ContextService.projectAgenda() — tabled conflicts ∪ live proposals
     criteriaLine: null,      // ContextService.criteriaLine() — the line's status, version, history (ADR-165 D4/D5)
@@ -762,6 +763,9 @@ export const useUIStore = create((set, get) => ({
     })),
     contextSetValueBar: (valueBar) => set(state => ({
       context: { ...state.context, valueBar },
+    })),
+    contextSetCanTryTogether: (canTryTogether) => set(state => ({
+      context: { ...state.context, canTryTogether },
     })),
     contextSetValueToDecide: (valueToDecide) => set(state => ({
       context: { ...state.context, valueToDecide },

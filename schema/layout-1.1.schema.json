@@ -483,6 +483,25 @@
             }
           }
         },
+        "putPlace": {
+          "description": "ADR-214: this frame is a place to put a part down. The part stands on the frame's origin along its +Z, the part's X along the frame's X. A `can_place` check names it as `place`. Only on a CoordinateFrame. Not a body: no collision, never on the grasp wire.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "turns": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  90,
+                  180,
+                  270
+                ]
+              },
+              "uniqueItems": true,
+              "description": "Other directions the next step accepts, degrees about the frame's +Z. Absent = nobody said that another direction is fine: only the frame's own is asked."
+            }
+          }
+        },
         "robotModel": {
           "description": "ADR-179 D1: WHICH ARM a robot is — only on a robot base (`robotRole: base`), exactly one per robot: an id of the front's robot model catalog (`src/domain/robotModel.js` ROBOT_MODELS). The drawn chain, the `robot.kinematics` the grasp search sends, the reach envelope and the flange the tcp is composed through are all derived from it. Absent = the model is UNDECLARED (ADR-179 D2): the robot draws no arm and offers no kinematics, and says why — an older document is never read as a UR5e.",
           "enum": [

@@ -72,16 +72,36 @@ export function promoteAdmissible(requirements, variables, facts) {
  */
 export function kpiAt(requirement, value, given) {
   const constrains = requirement?.constrains ?? []
-  if (!requirement?.kpi?.expr || constrains.length !== 1 || !Number.isFinite(value)) return null
+  return constrains.length === 1 ? kpiWith(requirement, { [constrains[0]]: value }, given) : null
+}
+
+/**
+ * The same for a requirement on any number of variables, each with a value (ADR-215 D2).
+ * Null also when the formula reads a variable that has no value here.
+ * @param {object} requirement
+ * @param {Record<string, number>} values  variable ref → value
+ * @param {object[]} given  doc.given
+ * @returns {number|null}
+ */
+export function kpiWith(requirement, values, given) {
+  if (!requirement?.kpi?.expr) return null
   const facts = new Map((given ?? []).map(f => [f.ref, f]))
   try {
-    const result = compileMonotoneExpr(requirement.kpi.expr, constrains[0], facts)(value)
+    const result = compileExpr(requirement.kpi.expr, facts)(values)
     return Number.isFinite(result) ? result : null
   } catch (e) {
     if (e instanceof NotPromotable) return null
     throw e
   }
 }
+
+/**
+ * Whether a KPI's value meets the requirement's criterion. Throws nothing a valid document
+ * can cause: its `op` is one of the validator's.
+ * @param {{op: string, value: number}} criterion
+ * @param {number} kpi
+ */
+export const meetsCriterion = (criterion, kpi) => makePredicate(criterion)(kpi)
 
 /** @returns {object|null} a cloned, promoted requirement, or null if not promotable. */
 function tryPromote(req, variables, facts) {
@@ -100,8 +120,8 @@ function tryPromote(req, variables, facts) {
   // evaluated inside invertCriterion — so the catch must wrap both steps.
   let interval
   try {
-    const kpi = compileMonotoneExpr(req.kpi.expr, req.constrains[0], facts)
-    interval = invertCriterion(kpi, req.criterion, a, b)
+    const kpiOf = compileExpr(req.kpi.expr, facts)
+    interval = invertCriterion(x => kpiOf({ [req.constrains[0]]: x }), req.criterion, a, b)
   } catch (e) {
     if (e instanceof NotPromotable) return null
     throw e
@@ -120,16 +140,16 @@ function tryPromote(req, variables, facts) {
 }
 
 /**
- * Compile `expr` into a numeric function of the single free variable `varRef`.
- * Identifiers other than `varRef` are resolved as numeric fact paths. A function
+ * Compile `expr` into a numeric function of the variables it names. Identifiers without a
+ * value among them are resolved as numeric fact paths. A function
  * call (`ident(`) or a non-numeric / missing identifier throws NotPromotable.
  *
- * @returns {(x: number) => number}
+ * @returns {(values: Record<string, number>) => number}
  */
-function compileMonotoneExpr(source, varRef, facts) {
+function compileExpr(source, facts) {
   const tokens = tokenize(source)
 
-  return (x) => {
+  return (values) => {
     let pos = 0
     const peek = () => tokens[pos]
     const next = () => tokens[pos++]
@@ -164,7 +184,7 @@ function compileMonotoneExpr(source, varRef, facts) {
       if (typeof token === 'number') return token
       // identifier: a function call is opaque and not invertible
       if (peek() === '(') throw new NotPromotable(`"${token}(" is a function call — not invertible`)
-      if (token === varRef) return x
+      if (Object.hasOwn(values, token)) return values[token]
       return numericFact(token, facts)
     }
 

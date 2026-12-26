@@ -41,6 +41,13 @@ test('every check has to say yes, and an arm\'s check is counted as not asked', 
   assert.ok(both.from === alone.from && both.to < alone.to, JSON.stringify([alone, both]))
   const arm = { kind: 'robot_reach', robot: 'r', target: 'workpiece' }
   assert.equal(yesRanges(doc, CONFLICT, [...predicatesOf(doc), arm], trialScale(doc, doc.variables[0])).notAsked, 1)
+  // So is a camera's once an arm carries it (ADR-214): it looks for a pose too.
+  const { entities } = doc.specification.layout
+  const camera = entities.find(e => e.ref === doc.acceptance[0].predicate.camera)
+  const tcp = { ref: 'tcp', type: 'CoordinateFrame', name: 'tcp', robotRole: 'tcp', mountedOn: 'flange', parentRef: 'r', position: { x: 0, y: 0, z: 100 } }
+  const scale = trialScale(doc, doc.variables[0])
+  doc.specification.layout.entities = [...entities.filter(e => e !== camera), tcp, { ...camera, parentRef: 'tcp' }]
+  assert.deepEqual([yesRanges(doc, CONFLICT, predicatesOf(doc), scale)].map(r => [r.asked, r.notAsked, r.answered]), [[0, 2, false]])
 })
 
 test('the scale is the declared domain, else what is allowed, else none', () => {
