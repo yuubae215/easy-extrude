@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { boot, cube, label, toScreen } from './measuring.js'
+import { boot, cube, label, toScreen, legNumbers } from './measuring.js'
 
 /** The three measurements with a finger: tap to pick, drag to turn the view, hold for the magnifier (ADR-213 D5, ADR-216). */
 test.use({ viewport: { width: 386, height: 684 }, hasTouch: true, isMobile: true })
@@ -54,10 +54,12 @@ test('three measurements in a row with one finger, and only the kept ones stay',
   // Two corners, not kept; a tap where nothing is takes the line away.
   await tap(page, x - 50, y - 50, 100)
   await tap(page, x + 50, y + 50, 100)
-  await expect(label(page, /^141\.421 mm\s*X 100 · Y 100 · Z 0\s*Manhattan 200 mm$/)).toBeVisible()
+  await expect(label(page, /^141\.421 mm\s*Manhattan 200 mm$/)).toBeVisible()
+  expect(await legNumbers(page)).toEqual({ x: 'X 100', y: 'Y 100' })
   await button(page, 'Face').tap()
   await page.touchscreen.tap(60, 300)
-  await expect(label(page, /^141\.421 mm\s*X 100 · Y 100 · Z 0\s*Manhattan 200 mm$/)).toBeHidden()
+  await expect(label(page, /^141\.421 mm\s*Manhattan 200 mm$/)).toBeHidden()
+  expect(await legNumbers(page)).toEqual({})
 
   // The gap of two opposite faces: one finger turns the view between them, and picks nothing.
   await tap(page, x + 50, y, 50)

@@ -206,6 +206,25 @@ artifacts
                     artifacts
                     - "src/view/MeasureWords.test.js"
 
+                goal D8Decision
+                uuid 7d1af5e6-5a37-4fbf-9967-330b76230e8a
+                summary "数字は、それが測った線の上か横に置く"
+                labels decision-D8
+
+                    context D8Form
+                    uuid da66a5bf-fe5a-414b-ba74-8279a5e8a0af
+                    summary "一般形: 図面の寸法線"
+
+                    justification D8Rejected
+                    uuid e2a1b39b-3031-4551-8057-35c6e0e0faea
+                    summary "却下: 3 つの差を 1 枚の札に並べる — どの線の数字かを色だけで探させる"
+
+                    solution D8Evidence
+                    uuid f47812e4-92dd-4a32-bb1e-ac33118167a5
+                    summary "軸の数字が自分の線のそばに在り、端とも互いとも重ならない"
+                    artifacts
+                    - "src/view/MeasureLineView.test.js"
+
         goal TheTradeoffsAreNamed
         uuid 611e2860-aa7e-4c22-bff3-ca9796799425
         summary "折り合いが名指しされている"

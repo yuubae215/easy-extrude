@@ -5,6 +5,7 @@
  * Renders:
  *  - A dashed Three.js Line from p1 to p2
  *  - An HTML label at the midpoint showing what the measurement reads (`MeasureWords`)
+ *  - The way along the axes with its number on each leg, for a distance shown with its details
  *  - A thin line on to a measured face that does not lie across from the other
  *  - A BoxHelper for selection highlight (reuses BoxHelper convention from MeshView)
  *
@@ -19,12 +20,19 @@ import * as THREE from 'three'
 import { COLOR, hexNumber } from '../theme/tokens.js'
 import { axisLegs, distanceReading } from '../domain/measurement.js'
 import { AXIS_COLOR, AxisPathView } from './AxisPathView.js'
-import { axisDifferenceText, axisDifferences, manhattanText, readingText } from './MeasureWords.js'
+import { axisDifferences, manhattanText, readingText } from './MeasureWords.js'
 
 /** Kept free around what is drawn, so that an end can be seen and taken hold of. */
 const CLEAR_PX = 16
 /** The header is above this. */
 const TOP_PX = 48
+/** A leg must show at least this much, or its number would seem to belong to nothing. */
+const MIN_LEG_PX = 16
+/** Half the size of an end's dot, with its rim. */
+const END_PX = 8
+
+/** @typedef {{x:number,y:number,w:number,h:number}} Box  top left corner and size, in screen pixels */
+const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
 /**
  * Where the label goes: beside the middle of the line, at the first place that
@@ -32,15 +40,16 @@ const TOP_PX = 48
  * @param {{x:number,y:number}[][]} lines  what is drawn, on the screen; the measured line comes first
  * @param {{w:number,h:number}} size       of the label
  * @param {number} width                   of the screen
+ * @param {Box[]} taken                    where the numbers of the legs are already
  * @returns {{x:number,y:number}} its top left corner
  */
-export function labelPlace(lines, { w, h }, width) {
+export function labelPlace(lines, { w, h }, width, taken = []) {
   const [[a, b]] = lines
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
   const inside = (x) => Math.max(4, Math.min(width - w - 4, x))
   // Of the line itself only the ends matter: the label may lie on its middle.
   const points = [a, b, ...lines.slice(1).flatMap(([p, q]) => [0, 0.25, 0.5, 0.75, 1].map(t => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t })))]
-  const ys = points.map(p => p.y)
+  const ys = [...points.map(p => p.y), ...taken.flatMap(t => [t.y, t.y + t.h])]
   const rows = [mid.y - 10, mid.y - h - 8, mid.y + 8]
   const above = { x: inside(mid.x - w / 2), y: Math.min(...ys) - h - CLEAR_PX }
   const below = { x: above.x, y: Math.max(...ys) + CLEAR_PX }
@@ -50,8 +59,45 @@ export function labelPlace(lines, { w, h }, width) {
     ...rows.map(y => ({ x: inside(mid.x + 8), y })),
     ...rows.map(y => ({ x: inside(mid.x - w - 8), y })),
     above,
-  ].find(place => place.y >= TOP_PX && !points.some(p => covers(place, p))) ?? below
+  ].find(place => place.y >= TOP_PX && !points.some(p => covers(place, p)) && !taken.some(t => overlap({ ...place, w, h }, t))) ?? below
 }
+
+/**
+ * Where the number of each leg goes, as on a drawing: on the middle of its leg,
+ * or beside it when the leg is too short on the screen to show on both sides of
+ * the number. `null` when there is no room at all; the main label says it then.
+ * @param {{x:number,y:number}[][]} legs   from, to on the screen
+ * @param {{w:number,h:number}[]} sizes    of the numbers, in the order of the legs
+ * @param {{x:number,y:number}[]} ends     of the measured line, never covered
+ * @param {number} width                   of the screen
+ * @returns {(Box|null)[]}
+ */
+export function legPlaces(legs, sizes, ends, width) {
+  const taken = []
+  const inner = { x: (ends[0].x + ends[1].x) / 2, y: (ends[0].y + ends[1].y) / 2 }
+  return legs.map(([a, b], i) => {
+    const { w, h } = sizes[i]
+    const d = { x: b.x - a.x, y: b.y - a.y }, long = Math.hypot(d.x, d.y)
+    // Seen end on, a leg has no place that is its own.
+    if (long < MIN_LEG_PX) return null
+    const u = { x: d.x / long, y: d.y / long }
+    const along  = Math.min(w / Math.max(Math.abs(u.x), 1e-6), h / Math.max(Math.abs(u.y), 1e-6))
+    const beside = (Math.abs(u.y) * w + Math.abs(u.x) * h) / 2 + 5
+    const at = (t, off) => ({ x: a.x + d.x * t - u.y * off - w / 2, y: a.y + d.y * t + u.x * off - h / 2, w, h })
+    const on = long >= along + 2 * MIN_LEG_PX ? [at(0.5, 0), at(0.35, 0), at(0.65, 0)] : []
+    // Away from the measured line first, where the number is not on it.
+    const outer = d.x * (inner.y - a.y) - d.y * (inner.x - a.x) > 0 ? -beside : beside
+    const place = [...on, at(0.5, outer), at(0.5, -outer)].find(box =>
+      box.x >= 4 && box.x + w <= width - 4 && box.y >= TOP_PX
+      && !ends.some(p => overlap(box, { x: p.x - END_PX, y: p.y - END_PX, w: 2 * END_PX, h: 2 * END_PX }))
+      && !taken.some(t => overlap(box, t)))
+    if (place) taken.push(place)
+    return place ?? null
+  })
+}
+
+/** An axis colour lifted towards white: the blue alone is too dark to read at this size. */
+const onDark = (color) => `color-mix(in srgb, ${color} 60%, ${COLOR.textPrimary})`
 
 export class MeasureLineView {
   /**
@@ -136,6 +182,19 @@ export class MeasureLineView {
     })
     container.appendChild(this._label)
 
+    /** The number of each axis, on its leg. */
+    this._legLabels = Object.fromEntries(Object.entries(AXIS_COLOR).map(([axis, color]) => {
+      const el = document.createElement('div')
+      el.dataset.testid = `measure-leg-${axis}`
+      Object.assign(el.style, {
+        position: 'fixed', pointerEvents: 'none', userSelect: 'none', display: 'none', zIndex: '50', left: '0', top: '0',
+        background: 'rgba(30, 30, 30, 0.94)', color: onDark(color),
+        fontSize: '12px', lineHeight: '16px', fontFamily: 'monospace', padding: '0 4px', borderRadius: '3px', whiteSpace: 'pre',
+      })
+      container.appendChild(el)
+      return [axis, el]
+    }))
+
     // ── Internal state ─────────────────────────────────────────────────────
     /** @type {THREE.Vector3} */
     this._p1 = new THREE.Vector3()
@@ -219,7 +278,7 @@ export class MeasureLineView {
   }
 
   _updateLabel(p1, p2) {
-    if (!this._reading || !this._line.visible || !this._style.label) { this._label.style.display = 'none'; return }
+    if (!this._reading || !this._line.visible || !this._style.label) { this._hideWords(); return }
     const mid  = p1.clone().add(p2).multiplyScalar(0.5)
 
     // Project to NDC then to screen pixels
@@ -233,11 +292,15 @@ export class MeasureLineView {
 
     // Hide label if behind camera
     if (ndc.z > 1) {
-      this._label.style.display = 'none'
+      this._hideWords()
       return
     }
 
-    const text = this._labelText()
+    const ends = [p1, p2].map(onScreen)
+    const legs = this._detailed ? axisLegs(p1, p2) : []
+    const legLines = legs.map(({ from, to }) => [from, to].map(onScreen))
+    const places = this._placeLegLabels(legs, legLines, ends, rect.right)
+    const text = this._labelText(legs, legs.filter((_, i) => places[i]).map(l => l.axis))
     this._label.style.display = 'block'
     if (this._label.textContent !== text) {
       this._writeLabel(text)
@@ -245,34 +308,54 @@ export class MeasureLineView {
     }
     // Measured only when the words change: asking every frame would lay the page out every frame.
     this._labelSize ??= { w: this._label.offsetWidth, h: this._label.offsetHeight }
-    const drawn = [[p1, p2], ...(this._detailed ? axisLegs(p1, p2).map(({ from, to }) => [from, to]) : [])]
-    const { x, y } = labelPlace(drawn.map(ends => ends.map(onScreen)), this._labelSize, rect.right)
+    const { x, y } = labelPlace([ends, ...legLines], this._labelSize, rect.right, places.filter(Boolean))
     this._label.style.left = `${Math.round(x)}px`
     this._label.style.top  = `${Math.round(y)}px`
   }
 
-  /** The answer; a selected distance also says how far along each axis, and their sum. */
-  _labelText() {
+  _hideWords() {
+    for (const el of [this._label, ...Object.values(this._legLabels)]) el.style.display = 'none'
+  }
+
+  /** Puts each leg's number on it, and returns where; null where there was no room. */
+  _placeLegLabels(legs, lines, ends, width) {
+    const words = Object.fromEntries(axisDifferences(this._p1, this._p2).map(d => [d.axis, d.text]))
+    const sizes = legs.map(({ axis }) => {
+      const el = this._legLabels[axis]
+      if (el.textContent !== words[axis]) { el.textContent = words[axis]; el._size = null }
+      el.style.display = 'block'
+      return el._size ??= { w: el.offsetWidth, h: el.offsetHeight }
+    })
+    const places = legPlaces(lines, sizes, ends, width)
+    for (const [axis, el] of Object.entries(this._legLabels)) {
+      const place = places[legs.findIndex(l => l.axis === axis)]
+      el.style.display = place ? 'block' : 'none'
+      if (place) el.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
+    }
+    return places
+  }
+
+  /**
+   * The answer. With the details also the axes whose number has no leg to stand
+   * on, and the sum when more than one axis makes it.
+   */
+  _labelText(legs, told) {
     const text = readingText(this._reading)
     if (!this._detailed) return text
-    return [text, axisDifferenceText(this._p1, this._p2), manhattanText(this._p1, this._p2)].join('\n')
+    const rest = axisDifferences(this._p1, this._p2).filter(d => d.differs && !told.includes(d.axis)).map(d => d.text).join(' · ')
+    return [text, rest, legs.length ? manhattanText(this._p1, this._p2) : ''].filter(Boolean).join('\n')
   }
 
   /** Whether the axes are told too: a distance that is being measured, or a kept one that is selected. */
   get _detailed() { return this._style.details || (this._selected && this._saysAxes) }
 
-  /** Writes the label; each axis is in the colour of its leg. */
+  /** Writes the label: the answer first, what goes with it quieter. */
   _writeLabel(text) {
-    if (!this._detailed) { this._label.textContent = text; return }
-    const [first, , last] = text.split('\n')
-    const axes = axisDifferences(this._p1, this._p2).flatMap(({ axis, text: words }, i) => {
-      const span = document.createElement('span')
-      span.textContent = words
-      // Lifted towards white: the axis blue alone is too dark to read at this size.
-      span.style.color = `color-mix(in srgb, ${AXIS_COLOR[axis]} 60%, ${COLOR.textPrimary})`
-      return i === 0 ? [span] : [' · ', span]
-    })
-    this._label.replaceChildren(`${first}\n`, ...axes, `\n${last}`)
+    const [first, ...rest] = text.split('\n')
+    const more = document.createElement('span')
+    more.style.color = COLOR.textSecondary
+    more.textContent = rest.map(line => `\n${line}`).join('')
+    this._label.replaceChildren(first, more)
   }
 
   _syncPath() {
@@ -287,7 +370,8 @@ export class MeasureLineView {
     this._dot1.visible = visible
     this._dot2.visible = visible
     this._reach.visible = visible && !!this._reading?.reach
-    this._label.style.display = visible ? 'block' : 'none'
+    this._hideWords()
+    if (visible && this._reading) this._updateLabel(this._p1, this._p2)
     this._syncPath()
   }
 
@@ -379,6 +463,6 @@ export class MeasureLineView {
     this._dotGeo.dispose()
     this._dotMats[0].dispose()
     this._dotMats[1].dispose()
-    this._label.remove()
+    for (const el of [this._label, ...Object.values(this._legLabels)]) el.remove()
   }
 }

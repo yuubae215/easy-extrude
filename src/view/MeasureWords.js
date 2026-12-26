@@ -8,9 +8,11 @@ import { READING } from '../domain/measurement.js'
 import { PICK_MISS } from '../domain/measurePick.js'
 import { ANGLE_UNIT, lengthText, panelNumber } from './PanelNumbers.js'
 
-/** The same, axis by axis: the label colours each like its leg. */
-export const axisDifferences = (p1, p2) =>
-  ['x', 'y', 'z'].map(axis => ({ axis, text: `${axis.toUpperCase()} ${panelNumber(Math.abs(p2[axis] - p1[axis]))}` }))
+/** The same, axis by axis: each is written on its leg. `differs`: its number is not 0. */
+export const axisDifferences = (p1, p2) => ['x', 'y', 'z'].map((axis) => {
+  const number = panelNumber(Math.abs(p2[axis] - p1[axis]))
+  return { axis, text: `${axis.toUpperCase()} ${number}`, differs: number !== panelNumber(0) }
+})
 
 /**
  * How far apart two points are along each world axis.

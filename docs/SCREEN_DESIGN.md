@@ -560,11 +560,13 @@ the Edit row stays; lifting the finger finishes the drag
 **The number**
 - On the line's label and in the status bar the length in mm (`100 mm` — `lengthText()`); a distance adds its sum along the axes
   (`Manhattan 200 mm`) on the label. The label never covers an end of the line. While the sum is
-  shown, its way is drawn too: X, then Y, then Z, in the axis colours. The status bar adds
+  shown, its way is drawn too: X, then Y, then Z, in the axis colours, and each leg has its own
+  number on or beside it (`Y 100`). A number with no room on its leg goes to the label. A distance
+  along one axis has no sum: its label reads `100 mm` and `Y 100`. The status bar adds
   how far apart the points are along each axis (`X 0 · Y 100 · Z 0`)
 
 **After Keep (ADR-213)** — only a kept line is a thing of the scene; a toast says its name
-- The label reads the length; a distance adds X / Y / Z and `Manhattan 200 mm` (their sum) while it is selected
+- The label reads the length; a distance adds the legs with their numbers and `Manhattan 200 mm` (their sum) while it is selected
 - A gap whose faces are no longer parallel reads `Not parallel (3.2°)`; a length or gap whose edge or face was
   deleted reads `Measured edge was deleted` / `Measured face was deleted`. Undo brings the number back
 - The line of a length or a gap cannot be grabbed or edited by itself; the button says why
