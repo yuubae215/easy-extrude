@@ -11,8 +11,8 @@
  * Clients should reconnect and send `session.resume` to restore graph state.
  *
  * ── RIGOR SCOPE DECLARATION (ADR-064 Phase 3, PHILOSOPHY #29 (b)) ────────────
- * The WebSocket geometry-session protocol (session.*, graph.*, geometry.update,
- * import.progress messages) is DECLARED OUT of schema-rigor scope, deliberately
+ * The WebSocket geometry-session protocol (session.*, graph.*, geometry.update
+ * messages) is DECLARED OUT of schema-rigor scope, deliberately
  * and with a deadline — not a silent no-contract (#11). These are dev-phase
  * messages tied to the geometry service (ADR-017 Phase B); they get a closed
  * versioned message schema OR are removed at the BFF redesign (Phase C). Note
@@ -27,7 +27,6 @@ import { OperationGraph, CycleError } from '../geometry/geometryGraph.js'
 import { evaluateGraph, evaluateSubgraph } from '../geometry/evaluator.js'
 import { encodeGeometryUpdate, encodeGraphSnapshot } from '../geometry/meshEncoder.js'
 import { getScene, updateScene } from '../services/sceneStore.js'
-import { runStepWorker }         from '../workers/runStepWorker.js'
 
 /** @type {Map<string, Session>} */
 const sessions = new Map()
@@ -78,40 +77,6 @@ export function removeSession(sessionId) {
 }
 
 /**
- * Sends a typed message to a specific session by sessionId.
- * No-op if the session does not exist or the socket is not open.
- * @param {string} sessionId
- * @param {string} type
- * @param {object} [payload]
- */
-export function sendToSession(sessionId, type, payload = {}) {
-  sessions.get(sessionId)?.send(type, payload)
-}
-
-/**
- * Adds a StepImportNode to the session graph and streams geometry.update.
- * Called from the REST import route after STEP parsing is complete.
- * No-op if the session does not exist.
- * @param {string} sessionId
- * @param {{ filename: string, positions: number[], normals: number[], indices: number[] }} geom
- */
-export function applyStepImportToSession(sessionId, { filename, positions, normals, indices }) {
-  const session = sessions.get(sessionId)
-  if (!session) return
-  _ensureGraph(session, 'import.step')
-
-  const node = session.graph.addNode({
-    type: 'stepImport',
-    label: filename,
-    params: { filename },
-  })
-  node.cachedGeometry = { positions, normals, indices }
-  session.send('graph.node.add', { node })
-  _streamGeometry(session, new Map([[node.id, node.cachedGeometry]]))
-  _autosave(session)
-}
-
-/**
  * Dispatches an incoming message to the correct handler.
  * @param {Session} session
  * @param {string} raw  raw JSON string from the WebSocket
@@ -134,7 +99,6 @@ export async function handleMessage(session, raw) {
     case 'graph.edge.add':   return handleEdgeAdd(session, payload)
     case 'graph.edge.remove':return handleEdgeRemove(session, payload)
     case 'graph.node.setParam': return handleSetParam(session, payload)
-    case 'import.step':      return handleStepImport(session, payload)
     default:
       session.sendError('UNKNOWN_OP', `Unknown operation: ${op}`, op)
   }
@@ -244,61 +208,6 @@ function handleSetParam(session, { nodeId, param, value }) {
   _autosave(session)
 }
 
-async function handleStepImport(session, { jobId, filename, data: base64, scale = 1 }) {
-  if (!_ensureGraph(session, 'import.step')) return
-
-  session.send('import.progress', { jobId, percent: 0, status: 'started' })
-
-  try {
-    // Decode base64 payload → ArrayBuffer for zero-copy transfer to worker.
-    const nodeBuf     = Buffer.from(base64, 'base64')
-    const arrayBuffer = nodeBuf.buffer.slice(nodeBuf.byteOffset, nodeBuf.byteOffset + nodeBuf.byteLength)
-
-    let positions, normals, indices
-    try {
-      const result = await runStepWorker(
-        arrayBuffer,
-        typeof scale === 'number' && isFinite(scale) ? scale : 1,
-        (percent, status) => session.send('import.progress', { jobId, percent, status }),
-      )
-      positions = result.positions
-      normals   = result.normals
-      indices   = result.indices
-    } catch (err) {
-      // Worker reports occt-import-js missing: degrade to stub rather than error
-      if (err.message.startsWith('occt-import-js unavailable')) {
-        session.send('import.progress', { jobId, percent: 0, status: 'unavailable',
-          message: 'occt-import-js not installed - stub result used' })
-        _insertStepStub(session, jobId, filename)
-        return
-      }
-      throw err
-    }
-
-    console.log(`[SessionManager] STEP parsed: ${positions.length / 3} vertices, ${indices.length / 3} triangles`)
-
-    if (positions.length === 0) {
-      session.sendError('STEP_EMPTY', 'STEP file produced no geometry — check server log for details', 'import.step')
-      return
-    }
-
-    // Add a StepImportNode to the graph
-    const node = session.graph.addNode({
-      type: 'stepImport',
-      label: filename,
-      params: { filename },
-    })
-    node.cachedGeometry = { positions, normals, indices }
-
-    session.send('import.progress', { jobId, percent: 100, status: 'done' })
-    session.send('graph.node.add', { node })
-    _streamGeometry(session, new Map([[node.id, node.cachedGeometry]]))
-    _autosave(session)
-  } catch (err) {
-    session.sendError('STEP_ERROR', err.message, 'import.step')
-  }
-}
-
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function _ensureGraph(session, op) {
@@ -329,15 +238,4 @@ async function _autosave(session) {
   } catch (err) {
     console.warn('[SessionManager] autosave failed:', err.message)
   }
-}
-
-/** Inserts a stub StepImportNode when occt-import-js is not available. */
-function _insertStepStub(session, jobId, filename) {
-  const node = session.graph.addNode({
-    type: 'stepImport',
-    label: filename,
-    params: { filename },
-  })
-  session.send('graph.node.add', { node })
-  _autosave(session)
 }

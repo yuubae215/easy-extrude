@@ -3,7 +3,7 @@
 **Responsibility**: Define Express route handlers for the BFF REST API.
 Translate HTTP requests into service calls and return JSON responses.
 
-Files: `scenes.js`, `auth.js`, `import.js`
+Files: `scenes.js`, `auth.js`
 
 ---
 
@@ -37,15 +37,6 @@ Missing fields are initialised to empty defaults on create and update.
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/token` | Issue a dev JWT (Phase A — no credentials required) |
-
-### import.js — mounted at `/api/import`
-
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/step` | Parse an uploaded STEP file and return geometry buffers |
-
-The `/import/step` route is a REST alternative to the WebSocket `import.step` op.
-It uses `occt-import-js` for parsing (see `docs/code_contracts/server_async.md` for geometry structure notes).
 
 ## Validation rules
 

@@ -9,7 +9,7 @@
  *   { positions: Float32Array, indices: Uint32Array, normals: Float32Array }
  */
 
-/** @typedef {'cuboid'|'sketch'|'extrude'|'stepImport'|'transform'} NodeType */
+/** @typedef {'cuboid'|'sketch'|'extrude'|'transform'} NodeType */
 
 /**
  * Build 8 corner positions for a box of given half-extents, centred at origin.
@@ -121,15 +121,6 @@ export const NODE_TYPES = {
         positions[i] += h
       }
       return { positions, normals, indices }
-    },
-  },
-
-  /** Placeholder for STEP import result. Geometry is populated externally. */
-  stepImport: {
-    defaultParams: { filename: '' },
-    evaluate(node /*, inputs */) {
-      // Geometry is set on node.cachedGeometry after STEP processing completes
-      return node.cachedGeometry ?? { positions: [], normals: [], indices: [] }
     },
   },
 

@@ -74,7 +74,7 @@ Key contracts to enforce:
 
 **ADR-015** — BFF Architecture.
 - Frontend (`src/`) contains only View + Controller + domain model.
-- Geometry computation and STEP import live in `server/`.
+- The operation-graph geometry lives in `server/`; STEP files are read on the device (ADR-217).
 - Communication via REST (`/api`) and WebSocket (`/api/ws`).
 
 **ADR-016** — Transform Graph.
