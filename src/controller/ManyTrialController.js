@@ -33,6 +33,7 @@ export class ManyTrialController {
    * @param {(bar: ManyBar) => void} deps.setBar
    * @param {() => void} deps.poseChanged  the check whose pose is shown, or its pose, changed
    * @param {(message: string) => void} deps.failed
+   * @param {() => void} deps.inPlace  the worker did not load: the page itself answers, slower
    * @param {() => TrialView} deps.createView
    * @param {(ref: string) => string|null} deps.sceneIdOf
    * @param {(refs: string[], drawn: boolean) => void} deps.drawDecided  draw these things where the document has them, or not
@@ -55,7 +56,7 @@ export class ManyTrialController {
     if (!many) return null
     const start = startOf(many.knobs)
     const kept = Object.fromEntries(Object.entries(values ?? {}).filter(([ref]) => ref in start))
-    const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e?.message ?? String(e)))
+    const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e.message), () => this._deps.inPlace())
     this._on = {
       client, view: this._deps.createView(), run: 0, tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(),
       bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, answered: false, order: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, sets: [], told: false, ...this._deps.ctxService.standingOf(start, { ...start, ...kept }), chosen: null, shown: null },
@@ -135,7 +136,7 @@ export class ManyTrialController {
     this._show({ chosen: bar.chosen?.kind === kind && bar.chosen.ref === ref ? null : { kind, ref } })
   }
 
-  /** @param {string|null|undefined} tcpId  a scene id @returns {{mount: object, hand: object|null}|null} */
+  /** @param {string|null|undefined} tcpId  a scene id @returns {{mount: object, hand: object|null, carried: Map<string, import('../domain/carriedFrames.js').Pose>}|null}  `carried` by scene id */
   triedToolOf(tcpId) { return this._on?.tools.get(tcpId ?? null) ?? null }
 
   tick(camera, renderer) { this._on?.view.tick(camera, renderer) }
@@ -163,7 +164,7 @@ export class ManyTrialController {
   _ask(moved) {
     const on = this._on, { values } = on.bar
     const { things, tools } = this._deps.ctxService.drawnWith(values)
-    on.tools = new Map(tools.map(t => [this._deps.sceneIdOf(t.ref), t]))
+    on.tools = new Map(tools.map(t => [this._deps.sceneIdOf(t.ref), { ...t, carried: new Map([...t.carried].map(([ref, pose]) => [this._deps.sceneIdOf(ref), pose])) }]))
     on.view.show(things, '', [])
     // A thing stands in one place: beside itself it would read as two.
     const away = things.filter(t => t.shape.size).map(t => t.ref)

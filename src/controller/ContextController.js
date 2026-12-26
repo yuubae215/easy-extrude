@@ -226,6 +226,7 @@ export class ContextController {
         this._ctrl._uiView.showToast(`Could not work out the answers: ${message}`, { type: 'error' })
         this.closeValueBar()
       },
+      inPlace: () => this._ctrl._uiView.showToast('Part of this page could not be loaded, so answers may come slowly. Save your work, then reload the page.', { type: 'warn' }),
       createView: () => new TrialView(this._ctrl._sceneView.scene, document.body),
       sceneIdOf: ref => this._ctxService.sceneIdForRef(ref),
       drawDecided: (refs, drawn) => {
