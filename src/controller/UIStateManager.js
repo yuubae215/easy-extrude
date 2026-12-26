@@ -26,7 +26,7 @@ import { getCentroid }     from '../model/CuboidModel.js'
 import { ICONS }           from '../view/UIView.js'
 import { frameParentOptions } from './frameParentOptions.js'
 import {
-  gateGrab, gateRotate, gateEdit, gateStack, gateDelete, gateExtrudeRect, gateMeasureFilter,
+  gateGrab, gateRotate, gateEdit, gateStack, gateDelete, gateExtrudeRect, gateMeasureFilter, gateMeasureKeep,
 } from '../view/ChromeGates.js'
 import { toolbarRow } from '../view/ToolbarRow.js'
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
@@ -306,13 +306,16 @@ export class UIStateManager {
         const { enabled, reason } = gateMeasureFilter(kind, h.first)
         return { icon, label, onClick: () => h.toggleFilter(kind), active: h.filter === kind, disabled: !enabled, reason }
       }
+      const keep = gateMeasureKeep(h.measured)
+      // Closing the tool discards nothing that was kept, so the way out is "Done" (as with a place tool).
       show({
-        first: cancelButton(() => h.cancel()),
         tools: [
           only('vertex', ICONS.vertex, 'Vertex'),
           only('edge',   ICONS.edge,   'Edge'),
           only('face',   ICONS.face,   'Face'),
+          { icon: ICONS.keep, label: 'Keep', onClick: () => h.keep(), disabled: !keep.enabled, reason: keep.reason },
         ],
+        last: { icon: ICONS.confirm, label: 'Done', onClick: () => h.close(), primary: true },
       }, EXIT_ROW)
       return
     }

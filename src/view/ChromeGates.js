@@ -87,6 +87,12 @@ export function gateMeasureFilter(kind, first) {
   return locked(first.as === PICK_AS.FACE ? 'A face is measured to another face' : 'A point is measured to another point')
 }
 
+/**
+ * Whether there is a finished measurement to keep (ADR-216 D2).
+ * @param {object|null} measured
+ */
+export const gateMeasureKeep = (measured) => measured ? OPEN : locked('Measure something first')
+
 /** Stack-snap availability. */
 export function gateStack(obj) {
   if (!obj) return locked('Select an object first')

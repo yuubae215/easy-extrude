@@ -546,32 +546,39 @@ the Edit row stays; lifting the finger finishes the drag
 
 ---
 
-### S-09: Measure placement in progress
+### S-09: Measuring (the tool stays open — ADR-216)
 
 #### [C] 3D Viewport
 **While picking (ADR-213 D5)**
-- What a click or a lifted finger would take is lit: a green dot (corner), a thick yellow line (edge), a filled blue face
+- What a click or a lifted finger would take is lit in the measurement's one colour: a dot (corner), a thick line (edge), a filled and outlined face, with a soft glow
 - Tried in this order: corner, edge, face, then the ground. The Vertex / Edge / Face filter leaves one kind
-- What was picked first stays lit; a second pick is of the same kind. An edge is measured by one pick
-- Right-drag (mouse) or two fingers (touch) turn the view
+- What was picked stays lit, solid with a white rim; a second pick is of the same kind. An edge is measured by one pick
+- Right-drag (mouse) or a one-finger drag (touch) turns the view; a tap picks
+- A finger held for 0.3 s opens a round magnifier beside it, with the length under it; sliding moves it, lifting picks
+- The two ends of a point-to-point line can be dragged. Where nothing can be taken, the end stays at the last place
+- The next pick after a finished one starts the next measurement. A press where nothing is takes the line away
 
 **The number**
-- A preview line, and in the status bar the length in mm (`100 mm`; the status bar reads the same — `lengthText()`)
-  and how far apart they are along each axis (`X 0 · Y 100 · Z 0`)
+- On the line's label and in the status bar the length in mm (`100 mm` — `lengthText()`); a distance adds its sum along the axes
+  (`Manhattan 200 mm`) on the label. The label never covers an end of the line. While the sum is
+  shown, its way is drawn too: X, then Y, then Z, in the axis colours, and each leg has its own
+  number on or beside it (`Y 100`). A number with no room on its leg goes to the label. A distance
+  along one axis has no sum: its label reads `100 mm` and `Y 100`. The status bar adds
+  how far apart the points are along each axis (`X 0 · Y 100 · Z 0`)
 
-**After it is placed (ADR-213)**
-- The label reads the length; a distance adds the X / Y / Z line while it is selected
+**After Keep (ADR-213)** — only a kept line is a thing of the scene; a toast says its name
+- The label reads the length; a distance adds the legs with their numbers and `Manhattan 200 mm` (their sum) while it is selected
 - A gap whose faces are no longer parallel reads `Not parallel (3.2°)`; a length or gap whose edge or face was
   deleted reads `Measured edge was deleted` / `Measured face was deleted`. Undo brings the number back
 - The line of a length or a gap cannot be grabbed or edited by itself; the button says why
 
 #### [E] Status Bar
 ```
-Measure · [Edge only] · [100 mm | No edge here] · Click a corner, an edge or a face · ESC cancel
+Measure · [Edge only] · [100 mm | No edge here] · Click a corner, an edge or a face · ESC done
 ```
 
 #### [F] Mobile Toolbar
-`Cancel | Vertex | Edge | Face | — | —`. The filter in force is lit; one that does not fit the first pick is locked and says why.
+`— | Vertex | Edge | Face | Keep | Done`. Keep is locked until something is measured. The filter in force is lit; one that does not fit the first pick is locked and says why.
 
 ---
 

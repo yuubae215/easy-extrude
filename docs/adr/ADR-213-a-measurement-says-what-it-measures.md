@@ -5,7 +5,7 @@
 - Deciders: yuubae215 (#555 の決定 2026-12-25、案の選択), Claude (起票・実装)
 - 状態台帳: `docs/STATE_LEDGER.md` の「測定」「測定の答え」
 - Retires: GREP:src/graph/Vertex.js::anchorRef · GREP:src/service/SceneService.js::_resolveAnchorPosition (測定の端の相手は `MeasureLine.measures` に移した)
-- Supersedes / Superseded by: ADR-028 §1〜§5 (測定の端が面の中心・エッジの中点に付いていく) を広げ、保存の形を替える。§6 の `getSceneGraph` は残る
+- Supersedes / Superseded by: D5 の「測ると終わる・必ず保存する」と視点の操作は ADR-216 が替えた。ADR-028 §1〜§5 (測定の端が面の中心・エッジの中点に付いていく) を広げ、保存の形を替える。§6 の `getSceneGraph` は残る
 
 ## Context — Goal と力学
 
