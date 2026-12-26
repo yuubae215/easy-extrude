@@ -441,7 +441,7 @@ const DECLARED_VOCABULARIES = {
 // eight-entry link-type colour table (only `contains` is ever offered) went with it.
 // 663 → 657 (ADR-205): the LINK NETWORK panel left with its own greys and node colours; distinct loses one.
 // 657 → 656 (ADR-213): the measuring status bar takes its colours from the tokens.
-const UNDECLARED_OCCURRENCE_BASELINE = 655
+const UNDECLARED_OCCURRENCE_BASELINE = 654
 const UNDECLARED_DISTINCT_BASELINE   = 180
 
 const HEX_LITERAL = /#[0-9a-fA-F]{6}\b|\b0x[0-9a-fA-F]{6}\b/g
