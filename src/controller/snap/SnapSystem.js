@@ -24,7 +24,7 @@ export function projectToScreen(position, camera) {
 /**
  * Filters snap targets to visible ones, then removes far-background
  * candidates that are occluded by closer geometry.
- * @param {{ position: THREE.Vector3, type: string }[]} targets
+ * @param {{ position: THREE.Vector3, type: string, normal?: THREE.Vector3 }[]} targets
  * @param {THREE.Camera} camera
  * @param {number} [maxDepthRatio=2.0]  Keep targets within this multiple of the
  *   nearest candidate's camera distance.

@@ -1,0 +1,139 @@
+/** ADR-213 D5 — what a measurement takes under the pointer. The highlight and the confirm both ask this. */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import * as THREE from 'three'
+import { Solid } from '../../domain/Solid.js'
+import { Vertex } from '../../graph/Vertex.js'
+import { shellCornerSets } from '../../domain/hollowBody.js'
+import { buildGeometry } from '../../model/CuboidModel.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { projectToScreen } from './SnapSystem.js'
+import { EDGE_PICK_PX, POINT_PICK_PX, pickForMeasure } from './MeasurePicking.js'
+
+Object.assign(globalThis, { innerWidth: 1000, innerHeight: 800 })
+
+// FACES order: 0 +X, 1 -X, 2 top, 3 bottom, 4 +Y, 5 -Y.
+const TOP = 2
+const V = (x, y, z) => new THREE.Vector3(x, y, z)
+
+function box(id, [cx, cy, cz], [sx, sy, sz], { shell = null, turned = 0 } = {}) {
+  const spin = new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), turned)
+  const at = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]]
+    .map(([x, y, z]) => V(x * sx / 2, y * sy / 2, z * sz / 2).applyQuaternion(spin).add(V(cx, cy, cz)))
+  const geometry = shell
+    ? mergeGeometries(shellCornerSets(at, shell.outer, shell.inner).map(set => buildGeometry(set.map(c => V(c.x, c.y, c.z)))))
+    : buildGeometry(at)
+  const cuboid = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial())
+  cuboid.updateMatrixWorld()
+  return new Solid(id, id, at.map((p, i) => new Vertex(`${id}_v${i}`, p)), { cuboid })
+}
+
+/** Above, to the +X −Y side: the top, +X and −Y faces of a box at the origin are in sight. */
+function camera(kind = 'perspective') {
+  const cam = kind === 'perspective'
+    ? new THREE.PerspectiveCamera(45, 1000 / 800, 1, 10000)
+    : new THREE.OrthographicCamera(-250, 250, 200, -200, 1, 10000)
+  cam.up.set(0, 0, 1)
+  cam.position.set(400, -500, 450)
+  cam.lookAt(0, 0, 50)
+  cam.updateMatrixWorld()
+  return cam
+}
+
+const pickAt = (objects, p, { filter = null, first = null, cam = camera(), off = [0, 0], edgePx = EDGE_PICK_PX.fine } = {}) => {
+  const s = projectToScreen(p, cam)
+  return pickForMeasure({ objects: new Map(objects.map(o => [o.id, o])), sx: s.x + off[0], sy: s.y + off[1], camera: cam, filter, first, edgePx })
+}
+const name = ({ pick, miss }) => pick ? `${pick.as}:${pick.ref ? `${pick.ref.type}${pick.ref.index}@${pick.ref.objectId}` : 'free'}` : `miss:${miss}`
+const cube = (opts) => box('cube', [0, 0, 50], [200, 200, 100], opts)
+const NEAR_CORNER = V(100, -100, 100)   // vertex 5
+const HIDDEN_CORNER = V(-100, 100, 0)   // vertex 3
+const TOP_EDGE_MIDDLE = V(100, 0, 100)
+const TOP_MIDDLE = V(0, 0, 100)
+
+for (const kind of ['perspective', 'orthographic']) {
+  test(`without a filter: the corner, then the edge, then the face, then the ground (${kind})`, () => {
+    const cam = camera(kind)
+    assert.equal(name(pickAt([cube()], NEAR_CORNER, { cam, off: [0, POINT_PICK_PX - 1] })), 'point:vertex5@cube')
+    assert.match(name(pickAt([cube()], TOP_EDGE_MIDDLE, { cam, off: [3, 3] })), /^edge:edge\d+@cube$/)
+    assert.equal(name(pickAt([cube()], TOP_MIDDLE, { cam })), `face:face${TOP}@cube`, 'the middle of a face is the face, not its centre')
+    const ground = pickAt([cube()], V(180, -180, 0), { cam })
+    assert.equal(name(ground), 'point:free')
+    assert.ok(ground.pick.position.distanceTo(V(180, -180, 0)) < 1e-6)
+  })
+}
+
+test('an edge is picked along its whole length, and only as near as its limit', () => {
+  const cam = camera()
+  const along = V(100, 40, 100)
+  const { pick } = pickAt([cube()], along, { cam })
+  assert.equal(pick.as, 'edge')
+  assert.ok(pick.position.distanceTo(along) < 1e-6, 'the touched place is right under perspective')
+  // Square to the edge on the screen, just inside and just outside.
+  const [a, b] = [V(100, -100, 100), V(100, 100, 100)].map(p => projectToScreen(p, cam))
+  const n = [b.y - a.y, a.x - b.x].map(c => c / Math.hypot(b.y - a.y, a.x - b.x))
+  for (const edgePx of Object.values(EDGE_PICK_PX)) {
+    const at = (d) => pickAt([cube()], along, { cam, edgePx, off: n.map(c => c * d) }).pick.as
+    assert.equal(at(edgePx - 0.5), 'edge')
+    assert.notEqual(at(edgePx + 0.5), 'edge')
+    assert.notEqual(at(-edgePx - 0.5), 'edge')
+  }
+})
+
+test('what a face in front hides is not picked', () => {
+  // The hidden corner stands behind the box's own body.
+  assert.equal(name(pickAt([cube()], HIDDEN_CORNER, { filter: 'vertex' })).includes('vertex3@'), false)
+  assert.equal(name(pickAt([cube()], V(-100, 0, 0), { filter: 'edge' })), 'miss:none')
+  // And behind another box: the same corner is in sight until something stands before it.
+  const screen = box('screen', [130, -165, 170], [80, 80, 80])
+  assert.equal(name(pickAt([cube()], NEAR_CORNER, { filter: 'vertex' })), 'point:vertex5@cube')
+  assert.equal(name(pickAt([cube(), screen], NEAR_CORNER, { filter: 'edge' })).includes('@cube'), false)
+  screen.meshView.cuboid.visible = false
+  assert.equal(name(pickAt([cube(), screen], NEAR_CORNER, { filter: 'vertex' })), 'point:vertex5@cube', 'a hidden thing hides nothing and is not picked')
+})
+
+test('a filter lets one kind through and never the ground', () => {
+  assert.equal(name(pickAt([cube()], NEAR_CORNER, { filter: 'face', off: [-4, 0] })).startsWith('face:'), true)
+  assert.match(name(pickAt([cube()], NEAR_CORNER, { filter: 'edge' })), /^edge:/)
+  for (const filter of ['vertex', 'edge', 'face']) assert.equal(name(pickAt([cube()], V(300, -250, 0), { filter })), 'miss:none')
+})
+
+test('the middle of an edge and of a face are points, under the Vertex filter only', () => {
+  assert.equal(name(pickAt([cube()], TOP_MIDDLE, { filter: 'vertex' })), `point:face${TOP}@cube`)
+  assert.match(name(pickAt([cube()], TOP_EDGE_MIDDLE, { filter: 'vertex' })), /^point:edge\d+@cube$/)
+})
+
+test('the second pick is of the first one\'s kind, and is not the first one again', () => {
+  const point = pickAt([cube()], NEAR_CORNER).pick
+  const face  = pickAt([cube()], TOP_MIDDLE).pick
+  assert.equal(name(pickAt([cube()], TOP_MIDDLE, { first: point })), 'miss:none', 'not the ground behind the box either')
+  assert.equal(name(pickAt([cube()], V(180, -180, 0), { first: point })), 'point:free')
+  assert.equal(name(pickAt([cube()], TOP_EDGE_MIDDLE, { first: point })), 'miss:none')
+  assert.equal(name(pickAt([cube()], NEAR_CORNER, { first: point })), 'miss:same')
+  assert.equal(name(pickAt([cube()], TOP_MIDDLE, { first: face })), 'miss:same')
+  assert.match(name(pickAt([cube()], NEAR_CORNER, { first: face, off: [0, 20] })), /^face:face[05]@cube$/)
+  assert.equal(name(pickAt([cube()], V(180, -180, 0), { first: face })), 'miss:none')
+})
+
+test('a turned box is picked where it is drawn', () => {
+  const turned = cube({ turned: 0.6 })
+  const at = (i) => turned.vertices[i].position
+  assert.equal(name(pickAt([turned], TOP_MIDDLE)), `face:face${TOP}@cube`)
+  assert.equal(name(pickAt([turned], at(5))), 'point:vertex5@cube')
+  assert.equal(pickAt([turned], at(5).clone().lerp(at(6), 0.4)).pick.as, 'edge')
+})
+
+test('a container gives its outside faces; its inside says why not', () => {
+  const tray = cube({ shell: { outer: { x: 200, y: 200, z: 100 }, inner: { x: 180, y: 180, z: 90 } } })
+  assert.equal(name(pickAt([tray], V(100, 40, 40))), 'face:face0@cube')
+  assert.equal(name(pickAt([tray], V(95, 0, 100), { filter: 'face' })), `face:face${TOP}@cube`, 'the rim')
+  assert.equal(name(pickAt([tray], V(-20, 20, 10), { filter: 'face' })), 'miss:inside')
+})
+
+test('an imported shape gives corners that follow nothing, and says why it gives no edge or face', () => {
+  const { cuboid } = cube().meshView
+  const imported = { id: 'part', name: 'part', meshView: { cuboid, getSnapTargets: (_, { doVert }) => doVert ? [{ type: 'vertex', position: NEAR_CORNER.clone() }] : [] } }
+  assert.equal(name(pickAt([imported], NEAR_CORNER)), 'point:free')
+  assert.equal(name(pickAt([imported], TOP_MIDDLE)), 'miss:imported')
+  assert.equal(name(pickAt([imported], TOP_MIDDLE, { filter: 'edge' })), 'miss:imported')
+})

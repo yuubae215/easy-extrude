@@ -68,23 +68,10 @@ if (!obj.meshView.cuboid.visible) continue
 - **Principle**: Every method called via `_meshView` in `AppController` must exist on `MeasureLineView` (as a no-op if not applicable), or any code path that reaches it when a `MeasureLine` is active will throw `TypeError` and silently abort the handler.
 - **Concrete Rule**: Whenever a new method is added to `MeshView` and called through `_meshView` in `AppController`, add the same method as a no-op `(){}` to `MeasureLineView`. The current required no-op list: `setFaceHighlight`, `clearExtrusionDisplay`, `clearSketchRect`, `clearVertexHover`, `clearEdgeHover`, `clearEditSelection`, `setPickable`, `clearPivotDisplay`, `clearSnapDisplay`, `showSnapCandidates`, `showSnapLocked`, `clearSnapLocked`. Missing `showSnapCandidates`/`showSnapLocked`/`clearSnapLocked` caused a `TypeError` in `_onPointerMove` that prevented the preview guide from rendering on the second (and any subsequent) measure placement.
 
-## Measure Snap Display Must Not Depend on Active MeshView
+## One Answer for What a Measurement Takes
 
-- **Principle**: Snap candidate display relies on `THREE.Points` objects owned by a specific `MeshView` instance. If the active object is a `MeasureLine`, `_meshView` returns `MeasureLineView` which has no such infrastructure — calling snap display methods on it is a no-op, so candidates are invisible.
-- **Concrete Rule**: `_measure.snapMeshView` is set in `_startMeasurePlacement()` to a real `MeshView` (falls back to any non-`MeasureLine` object's view when the active object is a `MeasureLine`). All snap display calls during measure placement use `_measure.snapMeshView`, not `_meshView`. Clear `_measure.snapMeshView` (and call `clearSnapDisplay()` on it) in both `_cancelMeasure()` and `_confirmMeasurePoint()` Phase 2.
-
-```js
-// _startMeasurePlacement()
-const activeObj = this._scene.activeObject
-const _isSnapCapable = o => !(o instanceof MeasureLine) && !(o instanceof CoordinateFrame)
-this._measure.snapMeshView = (activeObj && _isSnapCapable(activeObj))
-  ? activeObj.meshView
-  : ([...this._scene.objects.values()].find(_isSnapCapable)?.meshView ?? null)
-
-// cleanup in _cancelMeasure() / _confirmMeasurePoint() Phase 2
-this._measure.snapMeshView?.clearSnapDisplay()
-this._measure.snapMeshView = null
-```
+- **Principle**: What lights up under the pointer must be what gets measured. Two functions that both answer "what is here" part sooner or later.
+- **Concrete Rule**: `pickForMeasure()` (`src/controller/snap/MeasurePicking.js`) is the only place that answers it; `MeasurePlacementHandler.pick()` is its only caller, and both the highlight and the confirm go through it. The marks belong to `MeasurePickView`, made when the measurement starts and disposed when it ends. They were once borrowed from the active object's view, and a `MeasureLineView` drew none, so the second measurement had no feedback.
 
 ## MeasureLineView Label Lifecycle
 

@@ -34,6 +34,7 @@ function rowFor({ op = null, selected = null, mode = 'object', substate = null, 
     _opState: { is: s => s === op },
     _grabHandler: { axis: null, stackMode, state: { faceSnapOff: false } },
     _rotateHandler: { axis: null },
+    _measureHandler: { filter: null, first: null },
     _objSelected: selected !== null, _activeObj: selected,
     _sketch: {}, _editSelectMode: 'face',
   }).updateMobileToolbar()

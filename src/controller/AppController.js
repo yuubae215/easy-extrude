@@ -480,7 +480,6 @@ export class AppController {
 
     // ── Measure placement handler (delegated to MeasurePlacementHandler) ──
     this._measureHandler  = new MeasurePlacementHandler(this)
-    this._measure         = this._measureHandler.state
 
     // ── SpatialLink creation handler (delegated to LinkCreationHandler) ───
     this._linkHandler     = new LinkCreationHandler(this)
@@ -3313,6 +3312,7 @@ export class AppController {
     if (this._opState.is(S_FACE_EXTRUDE))     this._faceExtrudeHandler.cancel()
     if (this._opState.is(S_FRAME_PLACEMENT))  this._framePlacementHandler.cancel()
     if (this._opState.is(S_LOOK_AREA_DRAW))   this._lookAreaDrawHandler.cancel()
+    if (this._opState.is(S_MEASURE_PLACING))  this._measureHandler.cancel()
     if (this._opState.is(S_MOUNT_PICKING))    this._cancelMountPicking()
     if (this._opState.is(S_QUICK_DRAG)) {
       this._quickDragHandler.cancel(this._quickDragCtx)
@@ -3684,38 +3684,7 @@ export class AppController {
     if (this._placeToolCtrl.onPointerMove(e)) return
 
     // ── Measure placement hover ───────────────────────────────────────────
-    if (this._opState.is(S_MEASURE_PLACING)) {
-      const pt = this._measureHandler.pickPoint()
-      if (pt) {
-        this._measure.p2 = pt
-        // Show snap candidates via snapMeshView (a real MeshView, not MeasureLineView)
-        const smv = this._measure.snapMeshView
-        if (smv) {
-          const mx = (this._mouse.x + 1) / 2 * innerWidth
-          const my = (-this._mouse.y + 1) / 2 * innerHeight
-          smv.showSnapCandidates(filterNearbySnapTargets(this._measure.snapTargets, this._camera))
-          if (this._measure.snapping && this._measure.snappedTarget) {
-            smv.clearSnapNearest()
-            smv.showSnapLocked(
-              this._measure.snappedTarget.position,
-              this._measure.snappedTarget.type,
-              pt,
-            )
-          } else {
-            smv.clearSnapLocked()
-            const nearest = findNearestSnapCandidate(this._measure.snapTargets, mx, my, this._camera)
-            if (nearest) smv.showSnapNearest(nearest.position, nearest.type)
-            else         smv.clearSnapNearest()
-          }
-        }
-        // Phase 2: draw preview line
-        if (this._measure.p1) {
-          this._measureHandler.updatePreview(this._measure.p1, pt)
-        }
-      }
-      this._measureHandler.updateStatus()
-      return
-    }
+    if (this._opState.is(S_MEASURE_PLACING)) { this._measureHandler.onPointerMove(e); return }
 
     if (this._scene.selectionMode === 'object') {
       if (this._opState.is(S_RECT_SELECT)) {
@@ -4104,17 +4073,7 @@ export class AppController {
     if (this._placeToolCtrl.onPointerDown(e)) return
 
     // ── Measure placement clicks ──────────────────────────────────────────
-    if (this._opState.is(S_MEASURE_PLACING)) {
-      if (e.button === 2) { this._measureHandler.cancel(); return }
-      if (e.button === 0) {
-        // Hold to snap, release to confirm — handled in _onPointerUp.
-        // This lets mobile users slide their finger to the snap target before lifting.
-        this._measure.pressing = true
-        this._activeDragPointerId = e.pointerId
-        return
-      }
-      return
-    }
+    if (this._opState.is(S_MEASURE_PLACING)) { this._measureHandler.onPointerDown(e); return }
 
     if (e.button !== 0) return
 
@@ -4336,6 +4295,8 @@ export class AppController {
   }
 
   _onPointerUp(e) {
+    // Before the left-button guard: the right button turns the view while measuring, or cancels.
+    if (this._opState.is(S_MEASURE_PLACING)) { this._measureHandler.onPointerUp(e); return }
     if (e.button !== 0) return
 
     // Cancel long-press timer on release (quick tap — don't start Grab)
@@ -4363,16 +4324,6 @@ export class AppController {
       obj.meshView.updateBoxHelper()
       this._uiView.setCursor('default')
       this._refreshEditMode1DStatus()
-      return
-    }
-
-    // ── Measure point confirmation (hold-to-snap, release-to-confirm) ─────
-    if (this._opState.is(S_MEASURE_PLACING) && this._measure.pressing) {
-      if (this._activeDragPointerId === e.pointerId) {
-        this._activeDragPointerId = null
-        this._measure.pressing    = false
-        this._measureHandler.confirmPoint()
-      }
       return
     }
 
@@ -4597,10 +4548,7 @@ export class AppController {
     }
 
     // ── Measure placement keys ─────────────────────────────────────────────
-    if (this._opState.is(S_MEASURE_PLACING)) {
-      if (e.key === 'Escape') { this._measureHandler.cancel(); return }
-      return
-    }
+    if (this._opState.is(S_MEASURE_PLACING)) { this._measureHandler.onKeyDown(e); return }
 
     // ── SpatialLink creation keys (ADR-030 Phase 4) ────────────────────────
     if (this._opState.is(S_LINK_MODE)) {

@@ -24,6 +24,7 @@ import { ImportedMesh }    from '../domain/ImportedMesh.js'
 import { Solid }           from '../domain/Solid.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
 import { MEASURE_KIND }    from '../domain/measurement.js'
+import { PICK_AS, filterFits } from '../domain/measurePick.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
@@ -73,6 +74,17 @@ export function gateEdit(obj) {
   if (obj instanceof CoordinateFrame) return locked('Frames have no editable geometry — select a Solid or Sketch')
   if (isAnnotated(obj) || obj instanceof SpatialLink) return locked('This entity has no editable geometry')
   return gateMeasuredLine(obj)
+}
+
+/**
+ * Whether a running measurement can be narrowed to one kind (ADR-213 D5): a
+ * point goes with a point, a face with a face.
+ * @param {'vertex'|'edge'|'face'} kind
+ * @param {import('../controller/snap/MeasurePicking.js').Pick|null} first
+ */
+export function gateMeasureFilter(kind, first) {
+  if (filterFits(kind, first)) return OPEN
+  return locked(first.as === PICK_AS.FACE ? 'A face is measured to another face' : 'A point is measured to another point')
 }
 
 /** Stack-snap availability. */

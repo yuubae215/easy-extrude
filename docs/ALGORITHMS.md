@@ -26,6 +26,7 @@
 | 面の世界向きの語 | 局所面の法線を物体の四元数で回し、最も近い世界軸 (ROS: 前/後/左/右/上/下)、30° 超は `tilted` (ADR-152 D2) | `src/domain/graspFeature.js: faceWorldWord` | front (公知の閉形式・表示) |
 | 見えるか (検査 `camera_sees`) | ワークの箱の 8 隅をカメラの光学座標へ回し、`\|x/z\| ≤ tan(半角)` の矩形視野・ピンホール写像の外接の短い辺 (px)・視線方向の深さの範囲を比べる (ADR-197 D3)。相手が見る場所なら、その矩形の 4 隅・法線とカメラの向きの内積・像の上の短い辺で同じことを問う。ずれの余裕 `margin` は、見る場所は面の中で四方へ広げ、部品全体は床の上で前後左右へずらした隅を問う (ADR-208) | `src/context/SensingPreconditions.js: judgeCameraSees` | front |
 | 「yes」になる値の範囲 (試すバー) | 変数の範囲を約 1000 目盛り (1・2・5 × 10ⁿ 刻み) に分け、目盛りごとに「決定を 1 つ足した写し」でカメラと手の検査を判定し、続けて全部 yes の区間をつなぐ (ADR-209 D4) | `src/context/TrialRange.js: yesRanges` | front |
+| 測定で選ぶもの | 画面の距離で、頂点 → エッジ → 指した面 → 床の順に最初に届いたもの。エッジの上の点は、画面の比を奥行き (1/w) で割り戻す。隠れているかは、カメラからその点へ光線を 1 本飛ばして手前に物があるかで見る (ADR-213 D5) | `src/controller/snap/MeasurePicking.js: pickForMeasure` | front |
 | 面の間隔 (測定) | 2 面の法線の間の向きへ、面の中心の差を射影する。平行の判定は `atan2(\|a×b\|, a·b) ≤ 0.1°` (acos は小さい角を見分けられない)。線を引く所は、2 つの四角を同じ平面へ写して切り取った重なり (Sutherland–Hodgman) の真ん中 (ADR-213 D3) | `src/domain/measurement.js: faceGap` | front |
 | 面になぞった四角 | 押した所に最も近い面を始めに決め、指の視線とその面の平面の交点を部品の座標へ戻し、mm に丸めて面の端で止める。2 点の間が四角 (ADR-210 D3)。視点は面の法線から 10° 傾けて、辺が画面の縦横に沿う向き | `src/domain/lookPlace.js: rectOnFace`, `src/view/CameraMath.js: facePose` | front |
 | 掴めるか (検査 `hand_fits`) | どれか 1 辺がストロークに入る / 指の長さ ≥ 掴む深さ / いちばん広い面の短い辺 ≥ カップの直径。候補ごとの門 (core) とは別の問い (ADR-197 D3) | `src/context/SensingPreconditions.js: judgeHandFits` | front |

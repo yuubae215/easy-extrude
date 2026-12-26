@@ -26,7 +26,7 @@ import { getCentroid }     from '../model/CuboidModel.js'
 import { ICONS }           from '../view/UIView.js'
 import { frameParentOptions } from './frameParentOptions.js'
 import {
-  gateGrab, gateRotate, gateEdit, gateStack, gateDelete, gateExtrudeRect,
+  gateGrab, gateRotate, gateEdit, gateStack, gateDelete, gateExtrudeRect, gateMeasureFilter,
 } from '../view/ChromeGates.js'
 import { toolbarRow } from '../view/ToolbarRow.js'
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
@@ -301,7 +301,19 @@ export class UIStateManager {
     }
 
     if (ctrl._opState.is(S_MEASURE_PLACING)) {
-      show({ first: cancelButton(() => ctrl._measureHandler.cancel()) }, EXIT_ROW)
+      const h = ctrl._measureHandler
+      const only = (kind, icon, label) => {
+        const { enabled, reason } = gateMeasureFilter(kind, h.first)
+        return { icon, label, onClick: () => h.toggleFilter(kind), active: h.filter === kind, disabled: !enabled, reason }
+      }
+      show({
+        first: cancelButton(() => h.cancel()),
+        tools: [
+          only('vertex', ICONS.vertex, 'Vertex'),
+          only('edge',   ICONS.edge,   'Edge'),
+          only('face',   ICONS.face,   'Face'),
+        ],
+      }, EXIT_ROW)
       return
     }
 
