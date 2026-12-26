@@ -2,6 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
+import { FrameOrigin } from '../../domain/FrameOrigin.js'
 import { ImportedMesh } from '../../domain/ImportedMesh.js'
 import { edgeReading, elementOf } from '../../domain/measurement.js'
 import { MeasureLine } from '../../domain/MeasureLine.js'
@@ -218,4 +220,15 @@ test('a kept measurement does not stand in front of what it measured; its free e
   assert.match(name(pickAt([cube(), half], TOP_EDGE_MIDDLE)), /^edge:edge\d+@cube$/)
   assert.equal(name(pickAt([cube(), half], V(180, -180, 0))), 'point:vertex1@kept')
   assert.equal(name(pickAt([cube(), kept({ kind: 'edgeLength', edge })], V(180, -180, 0))), 'point:free')
+})
+
+test('the origin of a frame is a point, also inside a body; a box\'s own Origin leaves the faces alone', () => {
+  const frame = (id, name, at) => new FrameOrigin(new CoordinateFrame(id, name, 'cube', null), at, { name: 'Cube' })
+  const base = frame('base', 'Robot', V(0, 0, 40)), own = frame('own', 'Origin', V(0, 0, 50))
+  assert.equal(name(pickAt([cube(), base], V(0, 0, 40))), 'point:vertex0@base')
+  assert.equal(name(pickAt([cube(), base], V(0, 0, 40), { filter: 'vertex' })), 'point:vertex0@base')
+  assert.match(name(pickAt([cube(), base], V(0, 0, 40), { filter: 'face' })), /^face:/)
+  assert.match(name(pickAt([cube(), own], V(0, 0, 50))), /^(face|edge):/)
+  const corner = pickAt([cube()], NEAR_CORNER).pick
+  assert.equal(name(pickAt([cube(), own], V(0, 0, 50), { first: corner })), 'point:vertex0@own')
 })

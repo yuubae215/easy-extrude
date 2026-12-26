@@ -12,6 +12,7 @@
  * Stateless. It reads the drawn meshes only to know what is in front.
  */
 import { Plane, Raycaster, Vector2, Vector3, Vector4 } from 'three'
+import { FrameOrigin } from '../../domain/FrameOrigin.js'
 import { MeasureLine } from '../../domain/MeasureLine.js'
 import { ELEMENT_TYPE, MEASURE_KIND, elementOf, pointOf } from '../../domain/measurement.js'
 import { PICK_AS, PICK_MISS, filterFits, goesWith } from '../../domain/measurePick.js'
@@ -98,7 +99,7 @@ function liesOn(quad, p) {
  * What a measurement would take at screen position (sx, sy).
  *
  * @param {object} at
- * @param {Map<string, object>} at.objects      the scene's objects
+ * @param {Map<string, object>} at.objects      the scene's objects as a measurement sees them; a frame only while it is drawn
  * @param {number} at.sx
  * @param {number} at.sy
  * @param {import('three').Camera} at.camera
@@ -130,7 +131,7 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx,
     .filter(c => c.px <= px)
     .sort((a, b) => a.px - b.px)
     .slice(0, MAX_LOOKS)
-    .find(c => c.isMarked || inSight(c.seenAt ?? c.position)) ?? null
+    .find(c => c.onTop || inSight(c.seenAt ?? c.position)) ?? null
   const taken = ({ as, ref, position }) => sameRef(ref, first?.ref)
     ? { pick: null, miss: PICK_MISS.SAME }
     : { pick: { as, ref, position: position.clone() }, miss: null }
@@ -151,15 +152,21 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx,
 
   if (may(VERTEX)) {
     const points = []
-    const offer = (ref, position, { within = Infinity, marked: isMarked = false } = {}) => {
+    const pointsOnly = filter === VERTEX || first?.as === PICK_AS.POINT
+    const offer = (ref, position, { within = Infinity, onTop = false } = {}) => {
       if (position.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) return
       const s = projectToScreen(position, camera)
       const px = Math.hypot(sx - s.x, sy - s.y)
-      if (px < within) points.push({ as: PICK_AS.POINT, ref, position, px, isMarked })
+      if (px < within) points.push({ as: PICK_AS.POINT, ref, position, px, onTop })
     }
     // A free end of a measuring line can stand on a corner: the corner itself is offered first.
     const ordered = [...shown].sort(([, a], [, b]) => Number(a instanceof MeasureLine) - Number(b instanceof MeasureLine))
     for (const [id, obj] of ordered) {
+      if (obj instanceof FrameOrigin) {
+        // Its axes are drawn over everything, so it is in sight even inside a body.
+        if (!obj.ofBody || pointsOnly) offer(refTo(id, VERTEX, 0), obj.vertices[0].position, { onTop: true })
+        continue
+      }
       if (obj.elements) {
         obj.elements.vertices.forEach((_, i) => { if (!obj.elements.seamEnds.has(i)) { const ref = refTo(id, VERTEX, i); offer(ref, pointOf(ref, objectOf)) } })
         obj.elements.edges.forEach((e, i) => {
@@ -168,11 +175,10 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx,
           if (filter === VERTEX ? !e.straight && !e.round : !e.round?.full && !isMarked) return
           const rim = e.round && edgeAt(id, obj, i)
           const center = pointOf(ref, objectOf)
-          const pointsOnly = filter === VERTEX || first?.as === PICK_AS.POINT
           // Where the rim or the face can be meant too, the centre is taken only close by, and nearer than the rim.
           // A marked one is a thing to press: around it, it goes before the rim, which was just measured.
           const rimPx = rim?.px ?? Infinity
-          offer(ref, center, { within: pointsOnly ? Infinity : isMarked ? Math.max(rimPx, edgePx) : Math.min(rimPx, edgePx), marked: isMarked })
+          offer(ref, center, { within: pointsOnly ? Infinity : isMarked ? Math.max(rimPx, edgePx) : Math.min(rimPx, edgePx), onTop: isMarked })
           // The centre of a hole is in the air: where only a point goes, pressing the round edge means it too.
           if (pointsOnly && e.round?.full && rim && rim.px <= edgePx) points.push({ as: PICK_AS.POINT, ref, position: center, px: rim.px, seenAt: rim.position })
         })

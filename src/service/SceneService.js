@@ -55,6 +55,7 @@ import { ImportedMesh } from '../domain/ImportedMesh.js'
 import { ImportedMeshView } from '../view/ImportedMeshView.js'
 import { MeasureLine } from '../domain/MeasureLine.js'
 import { readMeasurement, measuresFromDto, measuredRefs, MEASURE_KIND } from '../domain/measurement.js'
+import { FrameOrigin } from '../domain/FrameOrigin.js'
 import { measuredPoints } from '../domain/measuredPoint.js'
 import { MeasureLineView } from '../view/MeasureLineView.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
@@ -1293,9 +1294,22 @@ export class SceneService extends EventEmitter {
     }
   }
 
+  /**
+   * What a measurement reads for `id`: the object itself, or for a coordinate
+   * frame its origin where it stands now (ADR-220 D11). Null when it is gone.
+   * @param {string} id
+   */
+  measurableObject(id) {
+    const obj = this._model.getObject(id)
+    if (!(obj instanceof CoordinateFrame)) return obj ?? null
+    // Asked from inside _updateWorldPoses() too, so a missing pose is not computed here.
+    const pose = this._worldPoseCache.get(id)
+    return pose ? new FrameOrigin(obj, pose.position, this._model.getObject(obj.parentId)) : null
+  }
+
   /** @param {MeasureLine} line */
   _readMeasurementInto(line) {
-    const objectOf = (id) => this._model.getObject(id)
+    const objectOf = (id) => this.measurableObject(id)
     const reading = readMeasurement(line, objectOf)
     line.p1.copy(reading.p1)
     line.p2.copy(reading.p2)

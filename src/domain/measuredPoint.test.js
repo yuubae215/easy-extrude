@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { AnnotatedPoint } from './AnnotatedPoint.js'
+import { CoordinateFrame } from './CoordinateFrame.js'
+import { FrameOrigin } from './FrameOrigin.js'
 import { MeasureLine } from './MeasureLine.js'
 import { POINT_ON, measuredPoints, pointOn } from './measuredPoint.js'
 import { MEASURE_KIND } from './measurement.js'
@@ -14,7 +16,9 @@ const round = (full) => ({ v0: v(V(5, 0, 0)), v1: v(V(5, 0, 0)), straight: false
 const body = { vertices: [v(V(0, 0, 9))], edges: [{ v0: v(V(0, 0, 0)), v1: v(V(2, 0, 0)) }, round(true), round(false)], faces: [{ corners: [] }] }
 const line = new MeasureLine('line', 'line', [v(V(0, 0, 0)), v(V(1, 0, 0))], [], null)
 const marker = new AnnotatedPoint('marker', 'marker', [v(V(0, 0, 0))], null)
-const objectOf = (id) => ({ body, line, marker })[id]
+const robot = new FrameOrigin(new CoordinateFrame('robot', 'Robot', null, null), V(0, 0, 0), null)
+const own = new FrameOrigin(new CoordinateFrame('own', 'Origin', 'body', null), V(0, 0, 0), { name: 'Cube' })
+const objectOf = (id) => ({ body, line, marker, robot, own })[id]
 const said = (objectId, type, index) => pointText(pointOn({ objectId, type, index }, V(0, 0, 5), objectOf))
 
 test('each kind of point has its own words, and a centre says of which circle', () => {
@@ -25,6 +29,8 @@ test('each kind of point has its own words, and a centre says of which circle', 
   assert.equal(said('body', 'face', 0), 'Face center')
   assert.equal(said('line', 'vertex', 1), 'Line point')
   assert.equal(said('marker', 'vertex', 0), 'Marker')
+  assert.equal(said('robot', 'vertex', 0), 'Frame origin · Robot')
+  assert.equal(said('own', 'vertex', 0), 'Frame origin · Cube')
   assert.equal(pointText(pointOn(null, V(1, 2, 0), objectOf)), 'Ground')
   assert.equal(said('deleted', 'vertex', 0), 'Free point')
   for (const on of Object.values(POINT_ON)) assert.ok(pointText({ on }), on)

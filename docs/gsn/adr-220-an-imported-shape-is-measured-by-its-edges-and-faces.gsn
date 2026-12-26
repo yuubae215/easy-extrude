@@ -262,6 +262,27 @@ artifacts
                     artifacts
                     - "src/domain/meshElements.test.js"
 
+                goal D11Decision
+                uuid b5e498c9-d24a-4531-8446-2feb119ef566
+                summary "座標系 (CF) の原点を測れる"
+                labels decision-D11
+
+                    context D11Form
+                    uuid a93f488d-bca2-4f80-b40d-c26f90fad5f1
+                    summary "一般形: 測れるものは、頂点の並びを持つものとして同じ形で渡す"
+
+                    justification D11Rejected
+                    uuid 15ab5307-616b-4058-944b-2241d8dade99
+                    summary "却下: 測定に CF だけの種類を足す — 保存の形を変えることになる"
+
+                    solution D11Evidence
+                    uuid 857e903e-eca1-48b8-9dee-64dd10262b68
+                    summary "ベースから TCP までの長さが、開き直しても同じに出る"
+                    artifacts
+                    - "e2e/measure-frame-phone.spec.js"
+                    - "src/controller/snap/MeasurePicking.test.js"
+                    - "src/service/SceneExporter.test.js"
+
         goal TheTradeoffsAreNamed
         uuid fe2902cb-49e3-4486-bf57-3192211f4f11
         summary "折り合いが名指しされている"

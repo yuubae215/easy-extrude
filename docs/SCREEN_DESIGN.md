@@ -562,7 +562,8 @@ the Edit row stays; lifting the finger finishes the drag
 - What was picked stays lit, solid with a white rim; a second pick is of the same kind. An edge is measured by one pick
 - Right-drag (mouse) or a one-finger drag (touch) turns the view; a tap picks
 - A finger held for 0.3 s opens a round magnifier beside it, with what is under the finger and the length below it; sliding moves it, lifting picks. No menu opens (ADR-220 D7)
-- Beside each measured point stands what it is on: `Corner`, `Center · ⌀ 10 mm`, `Edge middle`, `Face center`, `Ground` (ADR-220 D9)
+- Beside each measured point stands what it is on: `Corner`, `Center · ⌀ 10 mm`, `Edge middle`, `Face center`, `Frame origin · tcp`, `Ground` (ADR-220 D9)
+- The origin of a frame that is on the screen (a robot's base, its tcp, a camera) is a point too (ADR-220 D11)
 - The two ends of a point-to-point line can be dragged. Where nothing can be taken, the end stays at the last place
 - An imported shape has the same three (ADR-220). A round edge reads its diameter (`⌀ 15 mm`), an arc its radius (`R 5 mm`);
   under Vertex, or as the second point, a round edge means its centre. A measured circle has a dot on its centre: pressing it

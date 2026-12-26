@@ -53,6 +53,7 @@ const POINT_NAME = Object.freeze({
   [POINT_ON.CORNER]:      'Corner',
   [POINT_ON.LINE_POINT]:  'Line point',
   [POINT_ON.MARKER]:      'Marker',
+  [POINT_ON.ORIGIN]:      'Frame origin',
   [POINT_ON.CENTER]:      'Center',
   [POINT_ON.EDGE_MIDDLE]: 'Edge middle',
   [POINT_ON.FACE_CENTER]: 'Face center',
@@ -62,9 +63,10 @@ const POINT_NAME = Object.freeze({
 
 /**
  * What a measured point is on. A centre says of which circle: two holes on one axis look alike.
+ * An origin says of which frame.
  * @param {import('../domain/measuredPoint.js').PointOn} point
  */
-export const pointText = ({ on, size }) => size ? `${POINT_NAME[on]} · ${readingText(size)}` : POINT_NAME[on]
+export const pointText = ({ on, size, name }) => [POINT_NAME[on], size && readingText(size), name].filter(Boolean).join(' · ')
 
 const NOTHING_HERE = Object.freeze({ vertex: 'No corner here', edge: 'No edge here', face: 'No face here' })
 

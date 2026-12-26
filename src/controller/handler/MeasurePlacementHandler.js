@@ -20,6 +20,8 @@
  * AppController as `_measureHandler`.
  */
 import { S_MEASURE_PLACING } from '../../core/editorStates.js'
+import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
+import { isFlangeMountedTcp } from '../../domain/robotFrames.js'
 import { COLOR } from '../../theme/tokens.js'
 import { inputWords } from '../../view/InputWords.js'
 import { Magnifier } from '../../view/Magnifier.js'
@@ -40,6 +42,9 @@ const CLICK_PX = 8
 const HOLD_MS = 300
 /** How near a press has to be to an end to take hold of it (px). */
 const END_GRAB_PX = Object.freeze({ fine: 12, coarse: 26 })
+
+/** A drawn tcp further than this (mm) from its declared place is that of another pose. */
+const TCP_MOVED_MM = 1
 
 const FILTER_LABEL = Object.freeze({ vertex: 'Vertex', edge: 'Edge', face: 'Face' })
 const FILTER_KEY   = Object.freeze({ 1: 'vertex', 2: 'edge', 3: 'face' })
@@ -289,7 +294,7 @@ export class MeasurePlacementHandler {
   _pickAt(at, touch, first = this.first) {
     const { _ctrl: ctrl } = this
     return pickForMeasure({
-      objects: ctrl._scene.objects,
+      objects: this._measurables(),
       sx: at.x,
       sy: at.y,
       camera: ctrl._camera,
@@ -325,7 +330,27 @@ export class MeasurePlacementHandler {
     this._ctrl._updateMobileToolbar()
   }
 
-  _objectOf = (id) => this._ctrl._scene.getObject(id)
+  _objectOf = (id) => this._ctrl._service.measurableObject(id)
+
+  /** The scene's objects as a measurement sees them, with the frames that are drawn. */
+  _measurables() {
+    const { _ctrl: ctrl } = this
+    return new Map([...ctrl._scene.objects].flatMap(([id, obj]) => {
+      if (obj instanceof CoordinateFrame && !this._isDrawn(obj)) return []
+      const seen = ctrl._service.measurableObject(id)
+      return seen ? [[id, seen]] : []
+    }))
+  }
+
+  /** Whether a frame is on the screen at the place the scene has it. */
+  _isDrawn(frame) {
+    if (!isFlangeMountedTcp(frame)) return frame.meshView.group.visible
+    // A robot draws its own tcp, and while it shows another pose the tcp is not where it is declared.
+    const { _service: service, _sceneView: { robotStages: stages } } = this._ctrl
+    const drawn = stages.isVisible(frame.parentId) ? stages.tcpMarkerWorldPosition(frame.parentId) : null
+    const at = service.measurableObject(frame.id)?.vertices[0].position
+    return !!drawn && !!at && at.distanceTo(drawn) < TCP_MOVED_MM
+  }
 
   /** Where a picked point is now: its thing may have moved since. */
   _pointNow(pick) { return pointOf(pick.ref, this._objectOf) ?? pick.position }

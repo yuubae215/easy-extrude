@@ -9,7 +9,11 @@ export async function boot(page) {
   await page.goto('./')
   await expect(page.locator('#canvas-container canvas')).toBeVisible()
   await expect.poll(() => page.evaluate(() => !!window.__easyExtrude)).toBe(true)
-  // The camera glides in at first: wait until a fixed point stays put.
+  await viewStill(page)
+}
+
+/** The camera glides in at first: waits until a fixed point stays put. */
+export async function viewStill(page) {
   const at = () => page.evaluate(() => window.__easyExtrude.worldToScreen(0, 0, 0))
   let last = await at()
   await expect.poll(async () => { const was = last; last = await at(); return Math.hypot(last.x - was.x, last.y - was.y) }).toBeLessThan(0.1)
