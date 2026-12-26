@@ -1780,6 +1780,30 @@ stateDiagram-v2
   Approve --> Closed: requirements panel, Document intake, another file
 ```
 
+## Playing one cycle (ADR-221)
+
+`CyclePlayer._shown`, at most one, only while the bar that tries values together is open.
+
+```mermaid
+stateDiagram-v2
+  [*] --> asking: Cycle
+  asking --> playing: a way is known
+  asking --> held: a way is known, it was held before / reduced motion
+  asking --> none: no way, or an answer says no
+  playing --> held: Pause / the line is pulled / something is touched
+  held --> playing: Go on
+  held --> held: the line is pulled / next step (reduced motion)
+  playing --> asking: a value moved
+  held --> asking: a value moved
+  none --> asking: a value moved
+  asking --> [*]: Stop / an answer pressed / the bar closes
+  none --> [*]: Stop / an answer pressed / the bar closes
+  playing --> [*]: Stop / an answer pressed / the bar closes
+  held --> [*]: Stop / an answer pressed / the bar closes
+```
+
+A plan is used only while `asking`, and only when it carries the run of the values in the bar.
+
 ## STEP import (ADR-217)
 
 `StepImportController._job`, at most one. The scene changes on one arrow only: `Import`.

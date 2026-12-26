@@ -20,6 +20,7 @@ import { MalformedPredicate } from './PredicateEngine.js'
 import { MalformedSensingPredicate } from './SensingPreconditions.js'
 import { withUnseenBodies } from './ArmPreconditions.js'
 import { middleOf, trialScale, valueAt } from './TrialRange.js'
+import { cycleAsked, isCycleTime, planCycleFor } from './CycleTrial.js'
 
 /**
  * @typedef {Record<string, number>} Values  variable ref → value
@@ -164,6 +165,22 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
         if (no.length === upTo) break
       }
       return no
+    },
+    /**
+     * One whole cycle with these values (ADR-221), or why there is none. Null = nothing here asks for one.
+     * @param {Values} values
+     * @returns {Generator<void, import('./CycleTrial.js').CyclePlan>|null}
+     */
+    cycle: (values) => {
+      const asked = cycleAsked(doc)
+      if (!asked || !armOf) return null
+      const time = requirements.find(q => isCycleTime(doc.requirements.find(r => r.ref === q.id)))
+      const answerOf = ({ ref }) => {
+        const q = checks.find(c => c.id === ref)
+        return !q ? { status: 'blocked' } : kept.has(ref) ? ask(q, values) : q.answer(values)
+      }
+      const { doc: tried, layout } = at(values)
+      return planCycleFor({ asked, answerOf, predicateOf: c => predicateForChecks(c.predicate, tried), layout, armOf, unseen, seconds: time?.answer(values).kpi ?? null })
     },
   }
 }

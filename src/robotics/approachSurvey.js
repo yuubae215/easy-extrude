@@ -39,7 +39,7 @@ export const LINE_STEP_MM = 20
 /** Between two MOVL steps no joint may turn more than this, or the arm changed its shape. */
 const LINE_MAX_TURN = 0.6
 /** MOVJ is asked every time some joint has turned this much (rad, 3°). */
-const JOINT_STEP = Math.PI / 60
+export const JOINT_STEP = Math.PI / 60
 
 /** How far an attempt got, in order. */
 export const PHASE = Object.freeze({ AT_PART: 'atPart', LINE: 'approachLine', JOINT_MOVE: 'jointMove' })

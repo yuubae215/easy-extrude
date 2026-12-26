@@ -341,6 +341,7 @@ export const useUIStore = create((set, get) => ({
     // a same-named mirror here is how a view copy grows into a second source.
     trial: null,             // the value tried on the Floor tab or in the try bar, and what it does in 3D: {conflict, variable, nominal, words, drawn, later, checks} | null (ADR-206)
     lookDrawing: false,      // a place to look at is being drawn on a part (ADR-210) — written by LookAreaDrawHandler only
+    cycle: null,             // a cycle played on the arm for the values in the `many` bar (ADR-221), or null; never saved
     valueBar: null,          // the bar under the 3D view: {kind: 'try', …ContextService.trialOf()} (ADR-209) | {kind: 'approve', …approvalOf()} (ADR-211) | {kind: 'many', …} = `ManyBar` of ManyTrialController (ADR-215) | null; never together with `active`
     canTryTogether: false,   // the document has two or more values that can be moved together (ADR-215)
     valueToDecide: null,     // {conflict, nominal} the try bar hands to the Floor row, taken once by that row | null (ADR-209)
@@ -772,6 +773,10 @@ export const useUIStore = create((set, get) => ({
     })),
     contextSetLookDrawing: (lookDrawing) => set(state => ({
       context: { ...state.context, lookDrawing },
+    })),
+    // The cycle played for the values in the bar (ADR-221): `CycleShown` of CyclePlayer, sole writer ManyTrialController.
+    contextSetCycle: (cycle) => set(state => ({
+      context: { ...state.context, cycle },
     })),
     contextSetValueBar: (valueBar) => set(state => ({
       context: { ...state.context, valueBar },

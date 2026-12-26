@@ -1,6 +1,7 @@
 /**
  * ManyTrialSession — answers one set of tried values after another (ADR-215 D6): first every
- * answer, then the range of each knob, then, when something says no, what to change.
+ * answer, then the range of each knob, then, when something says no, what to change. Asked for,
+ * also one whole cycle with these values (ADR-221), between two steps of the rest.
  *
  * It runs in a worker (`workers/manyTrial.worker.js`), because a proposal can ask the arm a few
  * hundred times. New values stop the work on the old ones: between two steps it looks whether
@@ -18,10 +19,12 @@ const SLICE = 25
 /**
  * @typedef {{kind: 'open', doc: object, arms: Record<string, object>, waiting: string[], unseen: object[]}
  *   |{kind: 'sets', sets: {ref: string, values: import('./ManyTrial.js').Values}[]}
+ *   |{kind: 'cycle', run: number, values: import('./ManyTrial.js').Values}
  *   |{kind: 'try', run: number, values: import('./ManyTrial.js').Values, moved: string|null}} Request
  * @typedef {{kind: 'answers', run: number, answers: [string, import('./ManyTrial.js').Answer][], open: string[]}
  *   |{kind: 'range', run: number, ref: string, ranges: {from: number, to: number}[]}
  *   |{kind: 'proposal', run: number, proposal: import('./TrialProposal.js').Found|import('./TrialProposal.js').None|null}
+ *   |{kind: 'cycle', run: number, plan: import('./CycleTrial.js').CyclePlan}
  *   |{kind: 'count', ref: string, yes: number, asked: number}} Reply
  *   `count` — how many answers of a kept set say yes (ADR-218), of those a value can answer;
  *   `open` — what no value here answers; `proposal` null = nothing to propose, everything says yes
@@ -81,8 +84,17 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     if (proposal !== undefined) post({ kind: 'proposal', run, proposal })
   }
 
+  /** One cycle, for the values that were tried last: newer ones ask again. */
+  async function cycle({ run, values }) {
+    if (run !== latest || !subject) return
+    const steps = subject.asking.cycle(values)
+    const plan = steps && await finish(steps, run)
+    if (plan) post({ kind: 'cycle', run, plan })
+  }
+
   return async (request) => {
     if (request.kind === 'try') return attempt(request)
+    if (request.kind === 'cycle') return cycle(request)
     if (request.kind === 'sets') { subject.uncounted = [...request.sets]; return count() }
     const { doc, arms, waiting, unseen } = request
     subject = { asking: questionsOf(doc, { armOf: id => arms[id], waiting, unseen }), requirements: doc.requirements ?? [], open: null, uncounted: [] }

@@ -35,7 +35,7 @@ import { GRIPPER_KIND } from '../context/GraspDeclarationCatalog.js'
 export const LEAN_STEP_DEG = 15
 export const CUP_TURNS = 8
 /** The held part rests on things; it counts as in the way only from this deep, mm. */
-const RESTS_WITHIN = 1
+export const RESTS_WITHIN = 1
 /** What the held part is called where an arm's link would be named. */
 export const HELD_PART = 'held part'
 
@@ -114,21 +114,25 @@ export function solutionsForFlange(arm, base, { origin, x, z }) {
 }
 
 /**
- * @param {object} o
- * @param {{dh: object, jointLimits: object[]|null, body: object}} o.arm
- * @param {{position: Vec3, rotation: object}} o.base  world, mm
- * @param {object[]} o.tool        `armBody.toolBody(...)`, the jaw open
- * @param {number} o.handLength    flange to fingertips or cup face, mm
- * @param {Grip[]} o.grips
- * @param {{ref: string, center: Vec3, rotation: object, size: Vec3}} o.part  where it stands
- * @param {Array<{ref: string, box: object, clearance?: number}>} o.obstacles  without the part
- * @param {number} o.clearance     mm
- * @param {number|null} o.straight how far the hand goes straight away from there, mm; null = not asked
- * @returns {{reached: number, ok: number, okAt: number[], example: {joints: number[], lean: number}|null,
- *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number, joints: number[]}>}}
- *   `okAt` = which of `grips`; `stopped` as in `surveyApproaches`, counted in ways to hold
+ * @typedef {object} HoldInput
+ * @property {{dh: object, jointLimits: object[]|null, body: object}} arm
+ * @property {{position: Vec3, rotation: object}} base  world, mm
+ * @property {object[]} tool        `armBody.toolBody(...)`, the jaw open
+ * @property {number} handLength    flange to fingertips or cup face, mm
+ * @property {{ref: string, center: Vec3, rotation: object, size: Vec3}} part  where it stands
+ * @property {Array<{ref: string, box: object, clearance?: number}>} obstacles  without the part
+ * @property {number} clearance     mm
+ * @property {number|null} straight how far the hand goes straight away from there, mm; null = not asked
  */
-export function surveyGrips(o) {
+
+/**
+ * One place, asked one way to hold at a time: every arm pose that holds the part there, followed
+ * along the straight line as far as it goes.
+ * @param {HoldInput} o
+ * @returns {(grip: Grip) => Generator<{line: number[][]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]}>}
+ *   `line` — it all holds: the poses from the hold outwards, the hold first
+ */
+export function holdsAt(o) {
   const { center, rotation, size } = o.part
   const axes = axesOf(rotation)
   const half = [size.x / 2, size.y / 2, size.z / 2]
@@ -152,53 +156,63 @@ export function surveyGrips(o) {
     }
     return carried.get(key)
   }
-
-  const result = { reached: 0, ok: 0, okAt: [], example: null, stopped: [] }
-  const stopped = new Map()
-  for (const [i, grip] of o.grips.entries()) {
+  return function* (grip) {
     const z = rotateVec3(grip.approach, rotation)
     const x = rotateVec3(grip.closing, rotation)
     const tip = mix(center, 1, rotateVec3(grip.tip, rotation), 1)
-    const at = (/** @type {number} */ back) => solutionsForFlange(o.arm, o.base, { origin: mix(tip, 1, z, -o.handLength - back), x, z })
-    const starts = at(0)
-    if (starts.length === 0) continue
-    result.reached++
-    let furthest = null
-    for (const q of starts) {
-      const r = follow(q, at)
-      if (furthest === null || r.joints || ORDER.indexOf(r.phase) > ORDER.indexOf(furthest.phase)) furthest = r
-      if (r.joints) break
-    }
-    if (furthest.joints) {
-      result.ok++
-      result.okAt.push(i)
-      result.example ??= { joints: furthest.joints, lean: grip.lean }
-      continue
-    }
-    const key = JSON.stringify([furthest.phase, furthest.by, furthest.part])
-    const row = stopped.get(key) ?? { phase: furthest.phase, by: furthest.by, part: furthest.part, directions: 0, joints: furthest.stoppedAt }
-    row.directions++
-    stopped.set(key, row)
+    const solutions = (/** @type {number} */ back) => solutionsForFlange(o.arm, o.base, { origin: mix(tip, 1, z, -o.handLength - back), x, z })
+    for (const start of solutions(0)) yield follow(start, solutions, z)
+  }
 
-    function follow(/** @type {number[]} */ start, /** @type {(back: number) => number[][]} */ solutions) {
-      let hit = hitAt(start)
-      if (hit) return { phase: PHASE.AT_PART, ...hit, stoppedAt: start }
-      let q = start
-      for (let k = 1; k <= steps; k++) {
-        const next = continueFrom(q, solutions(o.straight * k / steps), o.arm.jointLimits)
-        if (!next) return { phase: PHASE.LINE, by: null, part: null, stoppedAt: q }
-        q = next
-        if ((hit = hitAt(q))) return { phase: PHASE.LINE, ...hit, stoppedAt: q }
-      }
-      const by = runsInto(z)
-      return by === null ? { joints: start } : { phase: PHASE.LINE, by, part: HELD_PART, stoppedAt: start }
+  function follow(/** @type {number[]} */ start, /** @type {(back: number) => number[][]} */ solutions, /** @type {Vec3} */ approach) {
+    let hit = hitAt(start)
+    if (hit) return { phase: PHASE.AT_PART, ...hit, stoppedAt: start }
+    const line = [start]
+    for (let k = 1; k <= steps; k++) {
+      const next = continueFrom(line.at(-1), solutions(o.straight * k / steps), o.arm.jointLimits)
+      if (!next) return { phase: PHASE.LINE, by: null, part: null, stoppedAt: line.at(-1) }
+      line.push(next)
+      if ((hit = hitAt(next))) return { phase: PHASE.LINE, ...hit, stoppedAt: next }
     }
+    const by = runsInto(approach)
+    return by === null ? { line } : { phase: PHASE.LINE, by, part: HELD_PART, stoppedAt: start }
   }
   function hitAt(/** @type {number[]} */ q) {
     const posed = posedParts(o.arm.body, o.tool, o.base, q)
     const { arm, tool } = posed.turning(0)
     const holds = (/** @type {{part: string}} */ p) => p.part === 'tool finger' || p.part === 'tool cup'
     return firstHit(asked, [...posed.fixed, ...arm, ...tool.filter(p => !holds(p))], tool.filter(holds))
+  }
+}
+
+/**
+ * @param {HoldInput & {grips: Grip[]}} o
+ * @returns {{reached: number, ok: number, okAt: number[], example: {joints: number[], lean: number}|null,
+ *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number, joints: number[]}>}}
+ *   `okAt` = which of `grips`; `stopped` as in `surveyApproaches`, counted in ways to hold
+ */
+export function surveyGrips(o) {
+  const attempts = holdsAt(o)
+  const result = { reached: 0, ok: 0, okAt: [], example: null, stopped: [] }
+  const stopped = new Map()
+  for (const [i, grip] of o.grips.entries()) {
+    let furthest = null
+    for (const r of attempts(grip)) {
+      if (furthest === null || r.line || ORDER.indexOf(r.phase) > ORDER.indexOf(furthest.phase)) furthest = r
+      if (r.line) break
+    }
+    if (furthest === null) continue
+    result.reached++
+    if (furthest.line) {
+      result.ok++
+      result.okAt.push(i)
+      result.example ??= { joints: furthest.line[0], lean: grip.lean }
+      continue
+    }
+    const key = JSON.stringify([furthest.phase, furthest.by, furthest.part])
+    const row = stopped.get(key) ?? { phase: furthest.phase, by: furthest.by, part: furthest.part, directions: 0, joints: furthest.stoppedAt }
+    row.directions++
+    stopped.set(key, row)
   }
   result.stopped = [...stopped.values()].sort((a, b) => b.directions - a.directions)
   return result

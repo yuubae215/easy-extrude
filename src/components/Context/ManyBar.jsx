@@ -12,6 +12,9 @@ import { ROBOT_MARK } from '../../view/OutlinerRowMath.js'
 import { useActingActor } from './ActorPicker.jsx'
 import { Slider, SLIDER_CSS, ValueField } from './TrialBar.jsx'
 import { MARK, press, ValueBarShell } from './ValueBarShell.jsx'
+import { Mark } from '../Chrome/Mark.jsx'
+import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
+import { legWords, noCycleWords, paceWords, touchWords } from '../../view/CycleWords.js'
 import { CHECK_WORD } from '../ContextDemo/NegotiationClusterView.jsx'
 
 /**
@@ -54,7 +57,7 @@ function Bar({ bar }) {
       </>
     }>
       <style>{SLIDER_CSS}</style>
-      <ArmShows check={bar.checks.find(c => c.ref === bar.shown)} />
+      <ArmShows bar={bar} callbacks={callbacks} />
       <Words bar={bar} narrow={narrow} callbacks={callbacks} onTake={() => callbacks.onTakeProposal?.()} onShow={ref => callbacks.onShowTried?.(ref)}
         onBack={() => ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet, decide: callbacks.onChooseDecide })[bar.chosen.kind]?.(bar.chosen.ref)} />
       <Sets bar={bar} kept={kept} decided={bar.decided && !moved} narrow={narrow} callbacks={callbacks} />
@@ -69,14 +72,53 @@ function Bar({ bar }) {
   )
 }
 
-/** Which pose the arm is drawn in, in one line on the 3D view right above the bar: it takes no room in the bar. */
-function ArmShows({ check }) {
-  const pose = check && armCheckPose(check)
-  return pose && (
-    <div data-arm-shows={check.ref} style={{ position: 'absolute', left: '8px', bottom: 'calc(100% + 6px)', maxWidth: 'calc(100% - 16px)', boxSizing: 'border-box', padding: '2px 8px', borderRadius: '4px',
-      background: rgba(COLOR.surface, 0.85), color: COLOR.textPrimary, fontSize: '12px', pointerEvents: 'none' }}>The arm shows {pose.words}</div>
+/**
+ * What the arm shows, on the 3D view right above the bar, so it takes no room in it: the pose behind an
+ * answer in one line, or a cycle being played with its words, the line to pull and `Close` (ADR-221).
+ */
+function ArmShows({ bar, callbacks }) {
+  const cycle = useUIStore(s => s.context.cycle)
+  const reduced = useReducedMotion()
+  const check = bar.checks.find(c => c.ref === bar.shown), pose = check && armCheckPose(check)
+  if (!bar.hasCycle && !pose) return null
+  const moving = cycle?.kind === 'playing', timed = moving || cycle?.kind === 'held'
+  const [mark, word] = reduced ? ['stepOn', timed ? 'Next step' : 'Step through one cycle'] : moving ? ['pause', 'Pause the cycle'] : ['play', timed ? 'Go on' : 'Play one cycle']
+  const nameOf = ref => checkShort(bar.checks.find(c => c.ref === ref) ?? { kind: 'can_place' })
+  return (
+    <div style={{ position: 'absolute', left: '8px', right: '8px', bottom: 'calc(100% + 6px)', maxWidth: '532px', margin: '0 auto', display: 'flex', alignItems: 'flex-end', gap: '6px', pointerEvents: 'none', color: COLOR.textPrimary, fontSize: '12px' }}>
+      {bar.hasCycle && (
+        <button type="button" data-cycle-press aria-label={word} title={word} onClick={() => callbacks.onCyclePress?.()}
+          style={{ ...press(true), flexShrink: 0, minWidth: '44px', background: COLOR.surfaceRaised, pointerEvents: 'auto', fontWeight: 600 }}>
+          <Mark name={cycle?.kind === 'asking' ? 'waiting' : mark} />{cycle === null && ' Cycle'}
+        </button>
+      )}
+      {cycle === null ? pose && (
+        <div data-arm-shows={check.ref} style={{ ...onView, alignSelf: 'center' }}>The arm shows {pose.words}</div>
+      ) : (
+        <div data-cycle={cycle.kind} style={{ ...onView, flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '6px', padding: '2px 0 2px 8px' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div data-cycle-says style={{ color: cycle.touch ? COLOR.cautionTone : COLOR.textPrimary, fontWeight: 600 }}>
+              {timed ? cycle.touch ? touchWords(cycle.touch) : legWords(cycle.phase) : cycle.kind === 'none' ? noCycleWords(cycle.plan, nameOf) : 'Working out the way…'}
+            </div>
+            {timed && (
+              <>
+                <div style={{ position: 'relative', height: '28px', pointerEvents: 'auto' }}>
+                  <div style={{ position: 'absolute', left: 0, right: 0, top: '12px', height: '4px', borderRadius: '2px', background: COLOR.border }} />
+                  <input type="range" className="ee-trial-slider" aria-label="The moment of the cycle" min={0} max={cycle.end} step={0.01} value={cycle.at} onChange={e => callbacks.onCycleScrub?.(Number(e.target.value))} />
+                </div>
+                <div data-cycle-pace style={{ ...small, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{paceWords(cycle)}</div>
+              </>
+            )}
+          </div>
+          <button type="button" data-cycle-stop aria-label="Stop the cycle" title="Stop the cycle" onClick={() => callbacks.onCycleStop?.()}
+            style={{ width: '44px', height: '44px', flexShrink: 0, background: 'transparent', border: 'none', color: COLOR.textSecondary, fontSize: '14px', cursor: 'pointer', pointerEvents: 'auto' }}>✕</button>
+        </div>
+      )}
+    </div>
   )
 }
+/** Words that lie on the 3D view. */
+const onView = { boxSizing: 'border-box', padding: '2px 8px', borderRadius: '4px', background: rgba(COLOR.surface, 0.85) }
 
 /**
  * The kept sets side by side, each with how many answers say yes (ADR-218); pressed, everything

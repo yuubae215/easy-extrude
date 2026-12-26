@@ -1795,15 +1795,20 @@ export class GraspController {
   /** What is shown, read from the check as it stands now: `pose` is null while its answer has none. */
   _shownArmCheck() {
     const { armCheck, checks, valueBar } = this._store.getState().context
+    const cycle = this._ctrl._ctxCtrl?.cyclePose?.() ?? null
+    if (cycle) return { pose: cycle, robotId: this._robotNamed(cycle.robot) }
     // Values being tried together have the arm while their bar is open (ADR-215 D4).
     const check = valueBar?.kind === 'many' ? valueBar.checks.find(c => c.ref === valueBar.shown)
       : armCheck && (checks ?? []).find(c => c.ref === armCheck.ref)
     if (!check) return null
     const pose = armCheckPose(check)
     // By the robot the CHECK names, not the one the search is about: with two arms they differ.
-    const robotId = pose && robotForFrameId(this._robots(), this._ctrl._ctxService?.sceneIdForRef?.(pose.robot))?.id
-    return { pose: robotId ? pose : null, robotId: robotId ?? null }
+    const robotId = pose && this._robotNamed(pose.robot)
+    return { pose: robotId ? pose : null, robotId }
   }
+
+  /** The robot a document ref names, by scene id, or null. */
+  _robotNamed(ref) { return robotForFrameId(this._robots(), this._ctrl._ctxService?.sceneIdForRef?.(ref))?.id ?? null }
 
   /**
    * Bring the arm to what the shown check says now — called when the checks were

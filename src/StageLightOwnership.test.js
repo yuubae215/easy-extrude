@@ -35,9 +35,9 @@ test('every light in the scene is the stage light — key + fill, in SceneStage 
   ])
 })
 
-test('who decides that a mesh casts a shadow is a declared list — bodies, the arm, the light', () => {
+test('who decides that a mesh casts a shadow is a declared list — bodies, the arm, the part it carries, the light', () => {
   // Overlays (frames, gizmos, light sprites, labels) must not cast: a shadow
   // claims the thing is a solid in the room.
   const writers = files.filter(([, src]) => /\.castShadow\s*=/.test(src)).map(([f]) => f).sort()
-  assert.deepEqual(writers, ['view/MeshView.js', 'view/RobotStage.js', 'view/SceneStage.js'])
+  assert.deepEqual(writers, ['view/CyclePartView.js', 'view/MeshView.js', 'view/RobotStage.js', 'view/SceneStage.js'])
 })

@@ -241,6 +241,10 @@ gate module.
   on a line that slides sideways. A set pressed turns the sliders, the 3D view and the answers to its values, and the place for words
   shows a note to write, what differs from the decided values, `Remove` and `Back`. The title says `kept as A` while its values stand.
 - **Which pose the arm is in (ADR-215):** one line on the 3D view right above the bar, `The arm shows a pose that takes the picture`. It takes no room in the bar. The answers are raised buttons, and the ones with a pose carry a small arm, bright on the one the arm is in.
+- **Playing one cycle (ADR-221):** left of that line, `Cycle` where the document says where a part is put down. Pressed, the arm goes through
+  picture, pick and place with the values in the bar, the part in its hand, over and over; the line becomes the words for the moment, a line
+  to pull, and `3.1 of 5.8 s · cycle time, not robot speed`. The same button holds it and lets it go on; `✕` or an answer pressed gives the arm back.
+  The view stays the person's. Where something is touched it stops there and names it. With reduced motion a press goes one step on.
 - **Deciding on what the bar shows (ADR-219):** `Decide` stands last in that row. Pressed, the place for words asks who decides when nobody is
   known to act, then why, and names what says no; its own `Decide` works once a reason is written. The bar stays, its title says
   `decided`, `Save file` stands in the place for words (nothing is saved by itself), and the values before are a kept set noted `Before deciding`. Opened on values nobody approved, it says `not decided`.
