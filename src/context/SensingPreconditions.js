@@ -11,7 +11,9 @@
  *                 its box), and it is imaged by enough pixels (the box's apparent
  *                 size on the image ≥ `minPixels` across its short side) and/or
  *                 its depth can be measured (every corner's depth along the line
- *                 of sight is inside the camera's `depthRange`).
+ *                 of sight is inside the camera's `depthRange`). A check that asks for no
+ *                 pixels is still answered, and `detail.pixels` stays absent: the screen
+ *                 says that they were not looked at (ADR-209 D3).
  *                 When the target is a place to look at (ADR-208) the same is asked of
  *                 its rectangle instead of a whole part, and that it is turned to the
  *                 camera. With a `margin` the view must also hold it when the part is set
@@ -83,6 +85,24 @@ export function waitsForValue(name, position) {
 }
 
 /**
+ * The undecided variable a check cannot be judged without (ADR-209), or null: the one that
+ * places a thing the check names, or what that thing hangs from.
+ * @param {object|null|undefined} predicate
+ * @param {object|null|undefined} layout  `layoutForChecks(doc)`
+ * @returns {string|null}
+ */
+export function variableWaitedFor(predicate, layout) {
+  const byRef = new Map((layout?.entities ?? []).map(e => [e.ref, e]))
+  for (const named of Object.values(predicate ?? {})) {
+    for (let e = byRef.get(named); e; e = byRef.get(e.parentRef)) {
+      const variable = undecidedVariableIn(e.position)
+      if (variable) return variable
+    }
+  }
+  return null
+}
+
+/**
  * The part: a Solid with box `dimensions`. Returns its 8 world corners, its size
  * and its pose, or a blocking sentence. Read by the arm's checks too
  * (`ArmPreconditions`).
@@ -147,12 +167,8 @@ function resolveCameraSees(p, byRef) {
   const sensing = cameraSensingOf(cam)
   if (sensing.state !== CAMERA_STATE.DECLARED) blockedBy.push(`camera "${cameraRef}": ${sensing.errors.join('; ')}`)
   const pixelsAsked = p.minPixels != null
-  const depthAsked = sensing.state === CAMERA_STATE.DECLARED && sensing.depthRange !== null
   if (pixelsAsked && sensing.state === CAMERA_STATE.DECLARED && sensing.resolution === null) {
     blockedBy.push(`camera "${cameraRef}" declares no resolution (width × height px) — needed to count the pixels on "${p.target}"`)
-  }
-  if (!pixelsAsked && !depthAsked && sensing.state === CAMERA_STATE.DECLARED) {
-    blockedBy.push(`say what "enough" means: the pixels "${p.target}" needs (minPixels on this check), or the depth range of camera "${cameraRef}"`)
   }
   if (cam.parentRef != null) {
     blockedBy.push(`camera "${cameraRef}" rides on "${cam.parentRef}" — a camera on another frame (a wrist camera) is not judged yet; its pose needs the arm's joints`)

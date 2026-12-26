@@ -32,6 +32,7 @@
  */
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
+import { CONFLICT_REF_PREFIX } from '../context/ContextDslSchema.js'
 import { layoutForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout } from '../context/LayoutReferences.js'
 import { trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
 import { checksNaming } from '../context/SensingCheckOffers.js'
@@ -77,6 +78,8 @@ import {
   findAgendaItem,
   AGENDA_STATE,
 } from '../context/Agenda.js'
+import { trialScale, yesRanges } from '../context/TrialRange.js'
+import { variableWaitedFor } from '../context/SensingPreconditions.js'
 import { judgeArmPredicate, withUnseenBodies } from '../context/ArmPreconditions.js'
 import { discoverySummary, checksSummary } from '../context/DiscoverySummary.js'
 import { declareOwner, undeclaredOwners, editPermission } from '../context/Ownership.js'
@@ -813,7 +816,44 @@ export class ContextService extends EventEmitter {
    * Presentation (meter curve, transition flash) stays client-derived
    * (CheckFeedbackMath); nothing here re-judges a predicate.
    */
-  projectChecks() { return this._checksOf(this._doc, this._validatorResult) }
+  projectChecks() {
+    const checks = this._checksOf(this._doc, this._validatorResult)
+    if (!checks.some(c => c.status === 'blocked')) return checks.map(c => ({ ...c, waitsFor: null }))
+    const layout = layoutForChecks(this._doc)
+    return checks.map(c => ({ ...c, waitsFor: c.status === 'blocked' ? this._variableToTry(variableWaitedFor(c.predicate, layout)) : null }))
+  }
+
+  /**
+   * The variable as something a slider can try (ADR-209), or null: a region has a value per
+   * axis and is decided on the Floor tab only.
+   * @param {string|null} ref
+   * @returns {{ref: string, unit?: string}|null}
+   */
+  _variableToTry(ref) {
+    const variable = (this._doc?.variables ?? []).find(v => v.ref === ref)
+    const isRegion = !variable || variable.region
+      || (this._doc.requirements ?? []).some(r => r.constrains?.includes(ref) && r.admissible?.region)
+    return isRegion ? null : { ref, unit: variable.unit }
+  }
+
+  /**
+   * What the try bar works on for one undecided variable (ADR-209): the scale of its slider and
+   * where on it the checks waiting for it say yes. Null when the value is decided, nothing in 3D
+   * waits for it, or it is a region.
+   * @param {string} ref
+   */
+  trialOf(ref) {
+    const variable = this._variableToTry(ref) && this._doc.variables.find(v => v.ref === ref)
+    const conflict = { ref: `${CONFLICT_REF_PREFIX}${ref}`, variable: ref }
+    if (!variable || this.conflictIsDecided(conflict.ref) || entitiesUsingVariable(this._doc, ref).length === 0) return null
+    const waiting = this.projectChecks().filter(c => c.waitsFor?.ref === ref).map(c => c.predicate)
+    const scale = trialScale(this._doc, variable)
+    return {
+      conflict, unit: variable.unit, description: variable.description ?? null, scale,
+      yes: scale && yesRanges(this._doc, conflict, waiting, scale),
+      disputed: (this._validatorResult?.conflicts ?? []).some(c => c.ref === conflict.ref),
+    }
+  }
 
   /**
    * What a value would do in the 3D view before it is decided (ADR-206 D2 / D3):

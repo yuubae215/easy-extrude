@@ -1,0 +1,171 @@
+GOALS adr209_trying_a_value_is_not_deciding_it
+
+goal AnUnansweredCheckIsTriedWhereItStands
+uuid 9022cc29-eb9c-46de-8bf8-74d3e3eeb719
+summary "ADR-209 は p_operate を上げる: 検査が値を待って止まった所から、パネルを渡り歩かずに値を試して答えを読める"
+state Approved
+labels schema-adr, adr-209, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-209-trying-a-value-is-not-deciding-it.md"
+
+    context TryingNeededTheRecord
+    uuid f731793e-1ea2-4360-979a-d6690d2ca510
+    summary "現状: 検査の答えから値の欄まで、スマホの幅で 8 回の操作と 4 つのパネルを通った (2026-12-26、main f3e6f0d2)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 0c838dad-bfe6-4232-8657-a434f19835af
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 08aacdad-623b-455a-a53b-815e0aad1d22
+        summary "結論まで安く速く着く: 仮の値・検査・配置の計算は在る物を使い、場所と入口だけを足す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 21fcff7f-a5bb-4571-bf70-8e84c95823a8
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 81b5e7aa-0204-41db-a7f0-ba4c2fd289c3
+                summary "1 段で、答えまでが 1 回の操作になると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid c980fa15-c098-4365-8610-8a9bf954af8b
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit (試すバー)。見る場所をなぞる操作は次の段"
+
+                    solution EvidenceStageOne
+                    uuid 1d8947ac-be0a-4644-b884-a6997712a03a
+                    summary "画面操作テストが、開いて 1 回の操作で答えが画面の中に在ると問う"
+                    artifacts
+                    - "e2e/try-value-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 0576fb85-89c8-4301-bc76-0697bd37fe7b
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 64c812c3-8ce2-430a-84d7-e3dc8d55cf8e
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid cd8bafef-683f-4251-8924-82d5923d7584
+                summary "値を待つ検査の答えの横に、試すボタンが在る"
+                labels decision-D1
+
+                    context D1Form
+                    uuid a9d23769-7037-48a0-84c9-47545d73b583
+                    summary "一般形: 直接操作 — 止まった理由の所に次の操作を置く"
+
+                    justification D1Rejected
+                    uuid 91ff0db3-bb44-485b-b33c-0e872722537b
+                    summary "却下: 要求パネルへの大きいリンク — パネルの行き来が残る"
+
+                    solution D1Evidence
+                    uuid 63eed231-ed49-416b-96ca-e41c23ee44d9
+                    summary "スマホの幅で押す所が画面に在ることを問う"
+                    artifacts
+                    - "e2e/try-value-phone.spec.js"
+
+                goal D2Decision
+                uuid ade114a4-3492-4d2f-be34-7f33177caa54
+                summary "議題なしで試せ、試しても何も残らない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 4eed042b-2094-4409-a4aa-98254f0d512d
+                    summary "一般形: 問い合わせと命令の分離"
+
+                    justification D2Rejected
+                    uuid 032ed9ef-366f-47c0-a5f2-fe655ad40ff0
+                    summary "却下: 試すたびに議題へ載せる — 記録に試しが混ざる"
+
+                    solution D2Evidence
+                    uuid 1d41e69d-19f9-41a0-9826-bd2a8ccebd8b
+                    summary "2 周して検査・集計・Undo が元のままと問う"
+                    artifacts
+                    - "e2e/try-value-phone.spec.js"
+                    - "e2e/try-value.spec.js"
+
+                goal D3Decision
+                uuid 838e35dd-17a2-4569-be65-c6fb4ebc3ccc
+                summary "画素数を誰も言わない検査にも答え、見ていないと添える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid ab4f1e67-c259-4200-bea3-90fa2fac8da5
+                    summary "一般形: 部分的な判定に範囲を明示する"
+
+                    justification D3Rejected
+                    uuid f20f07cf-8586-41e7-a2ae-d80e7fe70caf
+                    summary "却下: 既定の画素数を入れる — 誰も言っていない数で判定する"
+
+                    solution D3Evidence
+                    uuid 242b7381-ba1f-4b85-8e3c-f188e9da70c3
+                    summary "答えと添える言葉を問う"
+                    artifacts
+                    - "src/context/SensingPreconditions.test.js"
+                    - "src/context/SensingCheckOffers.test.js"
+
+                goal D4Decision
+                uuid 18796ae9-2f20-404e-8017-f8a0b18ec191
+                summary "全部の検査が yes になる範囲を、つまみの上に出す"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid b886a730-e4cd-4ed3-89a9-c374f5a6456d
+                    summary "一般形: 等間隔の標本で述語の真の区間を求める。崩れ: 目盛りより細かい区間は見えない"
+
+                    justification D4Rejected
+                    uuid acbc189a-efca-4df5-9cbc-7622f00c6170
+                    summary "却下: 式から端を解く — 検査が増えるたびに逆算が要る"
+
+                    solution D4Evidence
+                    uuid 7061ff3f-f6a7-4d1e-b1fc-421cb26eb136
+                    summary "両端が検査の答えの変わり目と一致すると問う"
+                    artifacts
+                    - "src/context/TrialRange.test.js"
+
+                goal D5Decision
+                uuid d0449847-5998-4b1f-9f18-526a8e666697
+                summary "決めたいときだけ記録が始まり、試した値の欄に着く"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 35871509-ee46-43be-81e5-b73f1a960b4b
+                    summary "一般形: 下書きから提出への引き渡し"
+
+                    justification D5Rejected
+                    uuid a9c36a45-f3f6-4af8-a113-4d22abf53eea
+                    summary "却下: バーの中で決める — 承認権と理由の欄が 2 か所になる"
+
+                    solution D5Evidence
+                    uuid 1accbb42-b9af-42f6-96ec-aa324925e9f9
+                    summary "渡る値・議題が 1 つのまま・聞くのは 1 度を問う"
+                    artifacts
+                    - "e2e/try-value-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 305034e2-3aa3-4d6c-8e38-0bcfa23c528e
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid c090985b-467f-43d0-85cd-f69b049da0f3
+            summary "残しと崩れごとに論じる"
+
+                goal ANarrowRangeCanBeMissed
+                uuid fb675c6e-e66e-4e88-a5b9-a993e4ab03cd
+                summary "目盛りより細かい yes の範囲を見落とすことを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenAYesIsNotGreen
+                    uuid d2a53985-8cc3-40d4-bc09-0d7a7f6d87ea
+                    summary "崩れを開き直す条件: 数の欄に打った値で yes が出たのに、つまみのその所が緑でなかったという報告が出る"
+
+                    solution TheBreakIsRecorded
+                    uuid 1224f09c-4083-4f68-b6c1-f9264c6ca9b6
+                    summary "ADR-209 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-209-trying-a-value-is-not-deciding-it.md"

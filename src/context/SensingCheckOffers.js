@@ -76,7 +76,8 @@ export function sensingCheckRows(sensing, checks) {
  * names — each with its question written out (ADR-201 D5).
  * @param {object[]|null|undefined} checks  `ContextService.projectChecks()`
  * @param {string[]} refs  document refs
- * @returns {Array<{ref: string, status: 'pass'|'fail'|'blocked', question: string}>}
+ * @returns {Array<{ref: string, kind: string, status: 'pass'|'fail'|'blocked', question: string, about: {ref: string, name: string}[], why: string[]}>}
+ *   `about` — the device and the part, named as in the question; `why` — what is behind the answer: what is missing, or what was found and not looked at
  */
 export function checksNaming(checks, refs) {
   return (checks ?? []).flatMap(c => {
@@ -84,7 +85,9 @@ export function checksNaming(checks, refs) {
     if (!row) return []   // a check about regions or numbers names no device and part
     const device = c.predicate[row.deviceKey], part = c.predicate.target
     return refs.includes(device) || refs.includes(part)
-      ? [{ ref: c.ref, status: c.status, question: row.question(device, `“${c.placeName ?? part}”`) }] : []
+      ? [{ ref: c.ref, kind: c.kind, status: c.status, question: row.question(device, `“${c.placeName ?? part}”`),
+          about: [{ ref: device, name: device }, { ref: part, name: c.placeName ?? part }],
+          why: c.status === 'blocked' ? c.needs : cameraCheckLines(c) }] : []
   })
 }
 
@@ -104,13 +107,17 @@ const WHY_NOT_SEEN = Object.freeze({
  */
 export function cameraCheckLines(check) {
   if (check.kind !== 'camera_sees' || !check.detail) return []
+  const unseen = [
+    ...(check.detail.pixels === undefined ? ['how many pixels are on it'] : []),
+    ...(check.detail.margin === null ? ['the part standing off its spot'] : []),
+  ]
   return [
     ...check.violations.map(v => {
       const say = WHY_NOT_SEEN[v.kind]
       if (!say) throw new Error(`cameraCheckLines: undeclared violation "${v.kind}"`)
       return say(v, check.detail)
     }),
-    ...(check.detail.margin === null ? ['not looked at: the part standing off its spot'] : []),
+    ...(unseen.length ? [`not looked at: ${unseen.join(', ')}`] : []),
   ]
 }
 

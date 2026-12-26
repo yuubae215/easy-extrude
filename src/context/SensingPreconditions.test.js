@@ -100,13 +100,16 @@ test('depth: every corner between near and far passes; too close fails with both
   assert.equal(close.violations[0].kind, 'depth_out_of_range')
 })
 
+test('no pixels asked and no depth range: answered by the view alone, and the pixels stay unsaid (ADR-209)', () => {
+  const r = judge(sees(), layout(camera(), part()))
+  assert.equal(r.pass, true, JSON.stringify(r))
+  assert.equal(r.detail.pixels, undefined)
+})
+
 test('nothing is filled in: a missing declaration blocks the check and says what to declare', () => {
   // No resolution, but pixels asked.
   let r = judge(sees({ minPixels: 50 }), layout(camera(), part()))
   assert.match(r.blockedBy.join(' '), /declares no resolution/)
-  // Neither pixels asked nor a depth range: "enough" is not said.
-  r = judge(sees(), layout(camera(), part()))
-  assert.match(r.blockedBy.join(' '), /say what "enough" means/)
   // No field of view.
   r = judge(sees(), layout({ ...camera({}, { depthRange: { near: 1, far: 2 } }), camera: { depthRange: { near: 1, far: 2 } } }, part()))
   assert.match(r.blockedBy.join(' '), /no field of view/)

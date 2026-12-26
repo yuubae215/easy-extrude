@@ -1,6 +1,7 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
 import { sensingCheckRows, armCheckLines, armCheckPose, cameraCheckLines } from '../../context/SensingCheckOffers.js'
+import { TryValueButton } from '../Context/TryValueButton.jsx'
 import { CommitField } from '../Grasp/GraspFields.jsx'
 
 /**
@@ -82,6 +83,7 @@ function AskedRow({ row, callbacks }) {
       {cameraCheckLines(check).map((l, i) => <div key={i} data-camera-check-line>{l}</div>)}
       <ShownPose check={check} callbacks={callbacks} />
       {check.needs.map((n, i) => <div key={i} style={{ color: COLOR.cautionTone }}>needs: {n}</div>)}
+      {check.waitsFor && <TryValueButton waitsFor={check.waitsFor} />}
       {check.takeIn && (
         <button style={linkButton} onClick={() => callbacks.onTakeInScreenBodies?.()}>Add what is on the screen to the requirements</button>
       )}

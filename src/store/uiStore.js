@@ -332,7 +332,9 @@ export const useUIStore = create((set, get) => ({
     // the authority; these are what the panel renders. Deliberately NOT named
     // `proposals` / `agenda`: those names belong to the document's arrays, and
     // a same-named mirror here is how a view copy grows into a second source.
-    trial: null,             // the value tried on the Floor tab and what it does in 3D: {conflict, words, drawn, later, checks} | null (ADR-206)
+    trial: null,             // the value tried on the Floor tab or in the try bar, and what it does in 3D: {conflict, variable, nominal, words, drawn, later, checks} | null (ADR-206)
+    trialBar: null,          // the undecided variable the try bar is open on — ContextService.trialOf() | null (ADR-209); never together with `active`
+    valueToDecide: null,     // {conflict, nominal} the try bar hands to the Floor row, taken once by that row | null (ADR-209)
     agendaRows: [],          // ContextService.projectAgenda() — tabled conflicts ∪ live proposals
     criteriaLine: null,      // ContextService.criteriaLine() — the line's status, version, history (ADR-165 D4/D5)
     // ── ADR-105: the discovery aggregate, which lives OUTSIDE the floor ───────
@@ -754,6 +756,12 @@ export const useUIStore = create((set, get) => ({
     contextSetCriteriaLine: (criteriaLine) => set(state => ({
       context: { ...state.context, criteriaLine },
     })),
+    contextSetTrialBar: (trialBar) => set(state => ({
+      context: { ...state.context, trialBar },
+    })),
+    contextSetValueToDecide: (valueToDecide) => set(state => ({
+      context: { ...state.context, valueToDecide },
+    })),
     contextSetTrial: (trial) => set(state => ({
       context: { ...state.context, trial },
     })),
@@ -964,7 +972,7 @@ export const useUIStore = create((set, get) => ({
       //
       // **`requirements` and `given` joined it in #480**: Document intake stays
       // open when the floor closes, and lists them.
-      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], trial: null, criteriaLine: null, quantityDraft: null },
+      context: { ...state.context, active: false, mode: null, personaFilter: null, form: [], provenance: null, whyTree: null, grasp: null, graspAnalysis: null, graspReplay: null, authorSeed: null, agendaRows: [], trial: null, valueToDecide: null, criteriaLine: null, quantityDraft: null },
     })),
   },
 }))

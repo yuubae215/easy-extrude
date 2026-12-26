@@ -3,6 +3,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
 import { leftEdgeOffset, belowHeaderOffset } from '../../view/EdgeOccupancy.js'
+import { TryValueButton } from '../Context/TryValueButton.jsx'
 import { ChecksPanel } from '../Context/ChecksPanel.jsx'
 import { ChecksExits } from './ChecksExits.jsx'
 import { useLeftDockWidth, useIsNarrowViewport } from './ChromePrimitives.jsx'
@@ -59,6 +60,7 @@ const GLYPH = {
 
 export function SceneChecksHud() {
   const summary   = useUIStore(s => s.context.checksSummary)
+  const checks    = useUIStore(s => s.context.checks)
   const isMobile  = useIsNarrowViewport()
   const dockWidth = useLeftDockWidth()
   // Expansion is presentation history, so it is component-local, never a store
@@ -90,6 +92,9 @@ export function SceneChecksHud() {
   const tone = TONE[decl.tone] ?? TONE.quiet
   const hasDetail = summary.kind === CHECKS_KIND.ALL_PASS || summary.kind === CHECKS_KIND.FAILING
   const open = expanded && hasDetail
+
+  // The values some check waits for, each once: the way on is a press here (ADR-209 D1).
+  const waitsFor = [...new Map((checks ?? []).filter(c => c.waitsFor).map(c => [c.waitsFor.ref, c.waitsFor])).values()]
 
   return (
     <div
@@ -138,6 +143,8 @@ export function SceneChecksHud() {
             so "there is more here" does not depend on hovering to discover. */}
         {hasDetail && <span style={{ marginLeft: 'auto', color: TONE.quiet }}>{open ? '▾' : '▸'}</span>}
       </div>
+
+      {waitsFor.map(v => <TryValueButton key={v.ref} waitsFor={v} named={waitsFor.length > 1} />)}
 
       {/* The per-check verdicts that used to be the floor's `Checks` tab. */}
       {open && (

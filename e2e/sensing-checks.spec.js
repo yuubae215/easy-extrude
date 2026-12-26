@@ -89,10 +89,9 @@ test('a check is added from the selected part, and a device preset makes it answ
   await openProperties(page)
   const row = page.locator('[data-sensing-row="camera_sees:camera"]')
   await row.getByRole('button', { name: 'Can “camera” see it?' }).click()
-  await expect.poll(() => store(page, 'return s.context.checks.map(c => [c.kind, c.status])')).toEqual([['camera_sees', 'blocked']])
-  // Still the same part, now asked: nothing was filled in, so it says what it lacks.
-  await expect(row.locator('[data-sensing-verdict]')).toHaveText('cannot tell yet')
-  await expect(row).toContainText('say what "enough" means')
+  await expect.poll(() => store(page, 'return s.context.checks.map(c => [c.kind, c.status])')).toHaveLength(1)
+  // Still the same part, now asked: nothing was filled in, so it says what it did not look at (ADR-209 D3).
+  await expect(row).toContainText('not looked at: how many pixels are on it')
 
   const pixels = row.getByLabel(/pixels needed/)
   await pixels.fill('40')

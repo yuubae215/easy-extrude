@@ -11,7 +11,8 @@
  *
  * On a narrow layout Document intake stands in the same place with the same three
  * heights (ADR-202): it used to cover the whole 3D view, where its sliders draw.
- * Two sheets share the place and one is in front (`sheetInFront`).
+ * Two sheets share the place and one is in front (`sheetInFront`). The bar that tries a value
+ * (ADR-209) stands there too, on a wide layout as well, with one height of its own.
  */
 
 /** The size a person picks. */
@@ -69,16 +70,17 @@ export function sizeOnRelease({ at, speed, tops }) {
 }
 
 /** Who can stand at the bottom edge of a narrow layout. */
-export const SHEET = Object.freeze({ REQUIREMENTS: 'requirements', INTAKE: 'intake' })
+export const SHEET = Object.freeze({ REQUIREMENTS: 'requirements', INTAKE: 'intake', TRIAL: 'trial' })
 
 /**
  * The sheet in front on a narrow layout, or null when neither is open. The one behind
  * stays mounted with what was typed in it, and is in front again when the other closes.
  *
- * @param {{ context: {active: boolean}, docIntake: object|null, docIntakeSheet: {behind: boolean} }} state
+ * @param {{ context: {active: boolean, trialBar?: object|null}, docIntake: object|null, docIntakeSheet: {behind: boolean} }} state
  * @returns {string|null} a `SHEET`
  */
 export function sheetInFront(state) {
+  if (state.context.trialBar) return SHEET.TRIAL
   if (state.docIntake && !(state.docIntakeSheet.behind && state.context.active)) return SHEET.INTAKE
   return state.context.active ? SHEET.REQUIREMENTS : null
 }
@@ -93,17 +95,18 @@ export const sheetIsBehind = (state, sheet, narrow) => narrow && sheetInFront(st
  *
  * The tutorial's Inspector shares the address but has no size to pick: always half.
  *
- * @param {{ context: {active: boolean, floorSize: string}, demo: {inspectorTab: string|null},
+ * @param {{ context: {active: boolean, floorSize: string, trialBar?: object|null}, demo: {inspectorTab: string|null},
  *           docIntake: object|null, docIntakeSheet: {size: string, behind: boolean},
  *           nPanelVisible: boolean, outlinerDrawerOpen: boolean }} state  the uiStore state
  * @param {boolean} narrow
  * @returns {string} a `FLOOR_STANCE`
  */
 export function floorStance(state, narrow) {
-  const front = narrow ? sheetInFront(state) : state.context.active ? SHEET.REQUIREMENTS : null
+  const front = narrow || state.context.trialBar ? sheetInFront(state) : state.context.active ? SHEET.REQUIREMENTS : null
   if (!front) return state.demo.inspectorTab ? FLOOR_STANCE.HALF : FLOOR_STANCE.CLOSED
   if (!narrow) return FLOOR_STANCE.HALF
   if (state.nPanelVisible || state.outlinerDrawerOpen) return FLOOR_STANCE.FOLDED
+  if (front === SHEET.TRIAL) return FLOOR_STANCE.HALF
   return floorSizeOrThrow(front === SHEET.INTAKE ? state.docIntakeSheet.size : state.context.floorSize)
 }
 
