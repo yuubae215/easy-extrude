@@ -132,6 +132,7 @@ import { PROPERTIES_GROUP } from '../view/PropertiesGroups.js'
 import { isNarrowViewport } from '../view/Viewport.js'
 import { standingsOf } from '../view/VariableStanding.js'
 import { DOC_INTAKE_TAB, DOC_INTAKE_FOCUS } from '../view/DocIntake.js'
+import { middleOf } from '../context/TrialRange.js'
 import conflictContext from '../../examples/cell_conflict_context.json' with { type: 'json' }
 import regionContext from '../../examples/cell_region_context.json' with { type: 'json' }
 import phase2Context from '../../examples/cell_phase2_context.json' with { type: 'json' }
@@ -203,11 +204,16 @@ export class ContextController {
 
     // ── Live intake preview (ADR-051 Phase 3, Entry D) ─────────────────────────
     /**
-     * The value being tried on the Floor tab (ADR-206 D2) — at most one, the last
+     * The value being tried on the Floor tab (ADR-206 D2) or in the try bar (ADR-209) — at most one, the last
      * typed. Written only by `tryValue`; never part of the document.
      * @type {{conflictRef: string, nominal: number|object, view: TrialView}|null}
      */
     this._trial = null
+    /**
+     * The undecided variable the try bar is open on (ADR-209): 0..1, and 0 while an overlay is open.
+     * @type {ReturnType<import('../service/ContextService.js').ContextService['trialOf']>}
+     */
+    this._trialBar = null
     /** @type {UncertaintyGhostView|null} live admissible-interval ghost (sole owner) */
     this._intakeGhost = null
     /** Jaw plates for the opening being decided (ADR-195 D2) — 0..1, sole owner here. */
@@ -238,6 +244,8 @@ export class ContextController {
     // you whether to go in only ran once you were in. These two edges are the
     // "one extra wire" ADR-105 named as the cost of an honest zero.
     this._ctxService.on('contextLoaded',  () => this._refreshDocReadModels())
+    this._ctxService.on('contextLoaded',  () => this.closeTrialBar())
+    this._ctxService.on('contextChanged', () => this._refreshTrialBar())
     this._ctxService.on('contextChanged', () => this._refreshDocReadModels())
     // The selected variable's band is derived from the DOCUMENT too (ADR-107 D4):
     // an approval or a region edit moves the claims the band is drawn from. Wired
@@ -316,6 +324,10 @@ export class ContextController {
     // deriving the reason separately is how a flag and its explanation drift).
     registerCallback('onAgendaGuards',           (row)        => this.guardsFor(row))
     registerCallback('onTryValue',               (conflictRef, nominal) => this.tryValue(conflictRef, nominal))
+    registerCallback('onTryVariable',            (variable)   => this.openTrialBar(variable))
+    registerCallback('onTrialBarClose',          ()           => this.closeTrialBar())
+    registerCallback('onShowTried',              (ref)        => this.showTried(ref))
+    registerCallback('onAskForDecision',         (by)         => this.askForDecision(by))
     registerCallback('onContextExit',            ()           => this.exit())
     // A read, not a command: where the open mode's ranges are on screen now, for
     // the first-time coach's light (ADR-188). Asked each frame, so it follows the camera.
@@ -1568,6 +1580,7 @@ export class ContextController {
    * @param {string|null} [focus] — DOC_INTAKE_FOCUS value
    */
   _showDocIntake(tab, focus = null) {
+    this.closeTrialBar()
     this._ctrl.closeDrawers()
     useUIStore.getState().actions.setDocIntake(tab, focus)
   }
@@ -2078,6 +2091,7 @@ export class ContextController {
   }
 
   _startNegotiation() {
+    this.closeTrialBar()   // the panel takes its place
     const doc    = this._ctxService.getDoc()
     const result = this._ctxService.getValidatorResult()
 
@@ -2287,6 +2301,7 @@ export class ContextController {
   }
 
   _startAuthoring() {
+    this.closeTrialBar()
     const ctrl = this._ctrl
     const doc  = this._ctxService.getDoc()
 
@@ -2464,6 +2479,7 @@ export class ContextController {
   }
 
   _startRegionGhost() {
+    this.closeTrialBar()
     const doc    = this._ctxService.getDoc()
     const result = this._ctxService.getValidatorResult()
 
@@ -2785,9 +2801,11 @@ export class ContextController {
    * @param {number|Record<string, number>|null} nominal
    */
   tryValue(conflictRef, nominal) {
-    const conflict = this._ctxService.getValidatorResult()?.conflicts.find(c => c.ref === conflictRef)
+    const inBar = this._trialBar?.conflict.ref === conflictRef
+    const conflict = inBar ? this._trialBar.conflict
+      : this.isNegotiation ? this._ctxService.getValidatorResult()?.conflicts.find(c => c.ref === conflictRef) : null
     const ui = useUIStore.getState().actions
-    if (nominal === null || !conflict || !this.isNegotiation) {
+    if (nominal === null || !conflict) {
       if (this._trial && this._trial.conflictRef !== conflictRef) return
       this._trial?.view.dispose()
       this._trial = null
@@ -2801,9 +2819,77 @@ export class ContextController {
     const unit = unitOfVariable(this._ctxService.getDoc()?.variables, conflict.variable)
     view.show(things, `${conflict.variable} = ${valueWords(nominal, unit)}`, places)
     this._ctrl.bringPointsIntoView(view.points())
-    ui.contextSetTrial({ conflict: conflictRef, words: valueWords(nominal, unit),
+    ui.contextSetTrial({ conflict: conflictRef, variable: conflict.variable, nominal, words: valueWords(nominal, unit),
       drawn: things.filter(t => t.shape).map(t => t.name), 
       later: things.filter(t => !t.shape && !t.nowhere && !places.some(p => p.ref === t.ref)).map(t => t.name), nowhere: things.filter(t => t.nowhere).map(t => t.name), checks })
+  }
+
+  /**
+   * Open the bar that tries values of an undecided variable (ADR-209), from the check that
+   * waits for it. It stands where the requirements panel stands, so it takes its place; trying
+   * needs no agenda item and writes nothing.
+   * It opens on the first value the checks say yes to, or on the middle of the scale.
+   * @param {string} variable
+   */
+  openTrialBar(variable) {
+    const bar = this._ctxService.loaded ? this._ctxService.trialOf(variable) : null
+    if (!bar) {
+      this._ctrl._uiView.showToast(`${variable} has no value to try — it is decided, or nothing in 3D uses it.`, { type: 'info' })
+      return
+    }
+    this.closeTrialBar()
+    this.exit()
+    this._ctrl.closeDrawers()
+    this._trialBar = bar
+    useUIStore.getState().actions.contextSetTrialBar(bar)
+    if (!bar.scale) return   // no slider: the value is typed
+    const first = bar.yes.ranges[0]?.from
+    this.tryValue(bar.conflict.ref, first ?? middleOf(bar.scale))
+  }
+
+  /** Close the bar; what was tried leaves with it. */
+  closeTrialBar() {
+    if (!this._trialBar) return
+    this.tryValue(this._trialBar.conflict.ref, null)
+    this._trialBar = null
+    useUIStore.getState().actions.contextSetTrialBar(null)
+  }
+
+  /**
+   * A name in the bar's answers was pressed: show which thing of the 3D view it is, clear of the
+   * panels, as the Cluster tab's names do (ADR-201 D5). What only the trial draws cannot be
+   * selected; the view comes back to it.
+   * @param {string} ref  a document ref
+   */
+  showTried(ref) {
+    const id = this._ctxService.sceneIdForRef(ref)
+    if (id !== null) this.selectPlaced(id)
+    else if (this._trial) this._ctrl.bringPointsIntoView(this._trial.view.points())
+  }
+
+  /** The document changed under the open bar: its answers follow, or it closes when nothing is left to try. */
+  _refreshTrialBar() {
+    if (!this._trialBar) return
+    const bar = this._ctxService.loaded ? this._ctxService.trialOf(this._trialBar.conflict.variable) : null
+    if (!bar) { this.closeTrialBar(); return }
+    this._trialBar = bar
+    useUIStore.getState().actions.contextSetTrialBar(bar)
+    if (this._trial) this.tryValue(bar.conflict.ref, this._trial.nominal)
+  }
+
+  /**
+   * From trying to deciding: put the conflict up for a decision, unless it already is, and land
+   * on its row of the Floor tab with the tried value in the field. This is where the record
+   * starts (ADR-104 D4), so it needs who asks.
+   * @param {string} [by]  an actor of the file; not needed when the conflict is already raised
+   */
+  async askForDecision(by) {
+    const conflict = this._trialBar?.conflict
+    if (!conflict) return
+    const nominal = this._trial?.nominal ?? null
+    if (!this._ctxService.raiseGuards(conflict.ref).openItem && !await this.tableConflict(conflict.ref, by)) return
+    this.openRequirementsTab(FLOOR_TAB.AGENDA)   // the bar closes as the panel takes its place
+    if (nominal !== null) useUIStore.getState().actions.contextSetValueToDecide({ conflict: conflict.ref, nominal })
   }
 
   /**

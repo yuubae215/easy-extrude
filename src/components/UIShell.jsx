@@ -22,6 +22,7 @@ import { TouchTip } from './Chrome/TouchTip.jsx'
 import { EmptyScenePrompt, NoLayoutNote } from './Onboarding/EmptyScenePrompt.jsx'
 import { ContextDemoLayer } from './ContextDemo/ContextDemoLayer.jsx'
 import { ContextLayer } from './Context/ContextLayer.jsx'
+import { TrialBar } from './Context/TrialBar.jsx'
 import { TemplateGallery } from './Context/TemplateGallery.jsx'
 import { DocIntakeLayer } from './Doc/DocIntakeLayer.jsx'
 import { HomeScreen } from './Home/HomeScreen.jsx'
@@ -99,6 +100,7 @@ export function UIShell() {
       <NoLayoutNote />
       <ContextDemoLayer />
       <ContextLayer />
+      <TrialBar />
       <TemplateGallery />
       <DocIntakeLayer />
       <HomeScreen />

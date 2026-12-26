@@ -188,11 +188,14 @@ test('what the answer says about people: none declared, near, out of reach, not 
 })
 
 test('a camera\'s check says why not, and that the part off its spot was not looked at (ADR-208)', () => {
-  const check = (violations, detail) => ({ kind: 'camera_sees', violations, detail: { corners: 4, margin: null, ...detail } })
+  const check = (violations, detail) => ({ kind: 'camera_sees', violations, detail: { corners: 4, margin: null, pixels: 500, ...detail } })
   assert.deepEqual(cameraCheckLines(check([], {})), ['not looked at: the part standing off its spot'])
   assert.deepEqual(cameraCheckLines(check([{ kind: 'out_of_view', cornersOutside: 2 }], { margin: 10 })), ['2 of its 4 corners can fall outside the view'])
+  assert.deepEqual(cameraCheckLines(check([], { pixels: undefined })), ['not looked at: how many pixels are on it, the part standing off its spot'])
+  assert.deepEqual(cameraCheckLines(check([], { pixels: null, margin: 5 })), [], 'asked, but behind the camera: the violation says it')
   assert.deepEqual(cameraCheckLines({ kind: 'camera_sees', violations: [], detail: null }), [], 'nothing judged, nothing said')
   assert.throws(() => cameraCheckLines(check([{ kind: 'new' }], {})), /undeclared violation/)
-  const about = { ref: 'c', status: 'pass', kind: 'camera_sees', placeName: 'Barcode', predicate: { kind: 'camera_sees', camera: 'cam', target: 'box_place_1' } }
+  const about = { ref: 'c', status: 'blocked', needs: ['a size'], kind: 'camera_sees', placeName: 'Barcode', predicate: { kind: 'camera_sees', camera: 'cam', target: 'box_place_1' } }
   assert.match(checksNaming([about], ['cam'])[0].question, /“Barcode”/)
+  assert.deepEqual(checksNaming([about], ['cam'])[0].why, ['a size'])
 })

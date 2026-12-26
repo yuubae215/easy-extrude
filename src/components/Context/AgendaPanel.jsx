@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { AGENDA_SOURCE, AGENDA_STATE, outcomeProblems, valueAxes } from '../../context/Agenda.js'
 import { ANSWER_KIND } from '../../context/FormProjection.js'
@@ -292,6 +292,10 @@ function nominalFrom(conflict, value) {
  * the button's answer depends on what is typed here.
  */
 function DecideConflict({ row, guards, actors, form, requirements, given, variables, trial, callbacks }) {
+  // The value brought from the try bar, once (ADR-209): typed again it is this row's own.
+  const brought = useUIStore(s => s.context.valueToDecide)
+  const takeBrought = useUIStore(s => s.actions.contextSetValueToDecide)
+  const rowRef = useRef(/** @type {HTMLDivElement|null} */ (null))
   const [value, setValue] = useState({})
   const [why, setWhy] = useState('')
   const touch = isNarrowViewport()
@@ -310,13 +314,21 @@ function DecideConflict({ row, guards, actors, form, requirements, given, variab
   }, [conflictRef, nominalKey, callbacks])
   useEffect(() => () => { if (conflictRef) callbacks.onTryValue?.(conflictRef, null) }, [conflictRef, callbacks])
 
+  useEffect(() => {
+    if (!brought || brought.conflict !== conflictRef) return
+    setValue({ '': String(brought.nominal) })
+    takeBrought(null)
+    // Land on the value that was brought, not on the top of the tab (原則 #34).
+    rowRef.current?.querySelector('input')?.scrollIntoView({ block: 'center' })
+  }, [brought, conflictRef, takeBrought])
+
   const shown = trial?.conflict === conflictRef ? trial : null
 
   const reasons  = [...(guards.reasons ?? []), ...problems]
   const ready    = guards.ok && problems.length === 0
 
   return (
-    <div style={{ flexBasis: '100%' }}>
+    <div ref={rowRef} style={{ flexBasis: '100%' }}>
       {description && <div data-variable-description={conflict.variable} style={{ ...small, color: TONE.text, marginBottom: '4px' }}>{description}</div>}
       {guards.undeclared.length > 0 && (
         <OwnerFields undeclared={guards.undeclared} actors={actors} form={form} requirements={requirements} callbacks={callbacks} touch={touch} />

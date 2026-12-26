@@ -218,6 +218,13 @@ gate module.
   (opens the requirements panel on it). With no checks in the file, Checks says
   how to add the kinds below, and that others are written into the saved file
   by hand; its button saves the file.
+- **Trying a value (ADR-209):** a check that waits for an undecided value has a filled button `Try a distance`
+  (`Try a value` when it is not in mm) next to its answer, in the checks card on the 3D view and in Properties → Checks. It opens
+  the try bar in the requirements panel's place, 3D view above it: each check's answer with its reason, a number field,
+  a slider that is green where every check says yes with that range in words, and `Ask for a decision`. `nothing is
+  saved` stands in its title. Asking for a decision raises the conflict (it asks who asks when no single approval right is
+  held) and lands on the Floor row's value field with the tried value in it. On a phone every press is 44px; a drawer over
+  the bar folds it to its title row.
 - **Places to look at (ADR-208):** under the camera's rows a part lists its places (name,
   the answers about it, `▸` selects it) and offers `+ Add a place to look at`. The view closes in on
   the part and waits for a press on its surface (on a phone the Properties drawer steps aside);

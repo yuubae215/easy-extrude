@@ -64,7 +64,8 @@ test('the checks that name a placed thing, with their question', () => {
   const doc = load('cell_conflict')
   const checks = doc.acceptance.map(a => ({ ref: a.ref, kind: a.predicate.kind, predicate: a.predicate, status: 'pass' }))
   assert.deepEqual(checksNaming(checks, ['robot_pedestal', 'robot_base']),
-    [{ ref: 'a_reach_workpiece', status: 'pass', question: 'Can “robot_base” reach “workpiece”?' }])
+    [{ ref: 'a_reach_workpiece', kind: 'robot_reach', status: 'pass', question: 'Can “robot_base” reach “workpiece”?',
+      about: [{ ref: 'robot_base', name: 'robot_base' }, { ref: 'workpiece', name: 'workpiece' }], why: [] }])
   assert.deepEqual(checksNaming(checks, ['robot_zone']), [])
 })
 

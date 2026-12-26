@@ -207,13 +207,15 @@ jobs:
   # boot → box add → undo → template load → negotiate tab, plus a
   # prefers-reduced-motion pass.
   #
-  # Sharded over 8 runners: the cut is by test count, not by time, and at 281
+  # Sharded over 12 runners: the cut is by test count, not by time, and at 281
   # tests over 4 the slowest shard took 13.9m of its 15m and was cancelled once
-  # (2026-12-24, PR #545); over 6 it took 13.3m. Add a shard when the slowest passes 11m. Each
+  # (2026-12-24, PR #545); over 6 it took 13.3m; over 8, 13.6m on
+  # main and cancelled at 15m on PR #569 (2026-12-26), because the phone specs, the slow
+  # ones, sit side by side in the cut. Add shards when the slowest passes 11m. Each
   # shard runs its own dev server + Chromium; `fullyParallel` in
   # playwright.config.js lets the cut fall inside smoke.spec.js.
   e2e-shard:
-    name: e2e (${{ matrix.shard }}/8)
+    name: e2e (${{ matrix.shard }}/12)
     # Pinned: Playwright 1.56.1 cannot install Chromium on ubuntu-26.04, which
     # `ubuntu-latest` became in 2026-10 (the job died at browser install, before
     # any test). Unpin when Playwright is upgraded to a release that supports it.
@@ -222,7 +224,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -244,7 +246,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Smoke E2E
-        run: pnpm test:e2e --shard=${{ matrix.shard }}/8
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/12
 
       - name: Upload report on failure
         if: failure()
@@ -295,7 +297,7 @@ jobs:
           retention-days: 7
 
   # One stable check name for branch protection — the matrix rows are
-  # `e2e (i/8)`, so a required `e2e` would otherwise wait forever.
+  # `e2e (i/12)`, so a required `e2e` would otherwise wait forever.
   e2e:
     needs: [e2e-shard, e2e-grasp-stub]
     if: always()

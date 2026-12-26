@@ -5,6 +5,7 @@ import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { COLOR } from '../../theme/tokens.js'
 import { SENSING_PREDICATE_KINDS } from '../../context/SensingPreconditions.js'
 import { armCheckLines, cameraCheckLines } from '../../context/SensingCheckOffers.js'
+import { TryValueButton } from './TryValueButton.jsx'
 import { checkStatusKeys, checkTransitions, unsettledCount, checkMeter } from '../../view/CheckFeedbackMath.js'
 
 /**
@@ -131,7 +132,8 @@ function CheckCard({ check, tick, flash }) {
         {check.status === 'blocked' && (check.needs?.length ?? 0) > 0 && (
           <div data-check-needs={check.ref} style={{ fontSize: '10px', color: COLOR.cautionTone, marginTop: '3px' }}>
             {check.needs.map((n, i) => <div key={i}>needs: {n}</div>)}
-            {SENSING_PREDICATE_KINDS.includes(check.kind) && (
+            {check.waitsFor && <TryValueButton waitsFor={check.waitsFor} />}
+            {!check.waitsFor && SENSING_PREDICATE_KINDS.includes(check.kind) && (
               <div style={{ color: '#999' }}>Select the camera, the hand or the part, and set it in Properties.</div>
             )}
             {check.takeIn && (

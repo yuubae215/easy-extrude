@@ -70,11 +70,21 @@ test('on a phone the sheet in front decides the height, and closing it gives the
 test('exactly one of two open sheets is behind on a phone, and none on a wide layout (ADR-202)', () => {
   for (const behind of [true, false]) {
     const s = state({ intake: HALF, behind })
-    assert.equal(Object.values(SHEET).filter(sheet => sheetIsBehind(s, sheet, true)).length, 1)
-    assert.equal(Object.values(SHEET).filter(sheet => sheetIsBehind(s, sheet, false)).length, 0)
+    const open = [SHEET.REQUIREMENTS, SHEET.INTAKE]
+    assert.equal(open.filter(sheet => sheetIsBehind(s, sheet, true)).length, 1)
+    assert.equal(open.filter(sheet => sheetIsBehind(s, sheet, false)).length, 0)
     assert.equal(floorStance(s, false), HALF)
     assert.equal(floorStance(state({ active: false, intake: LARGE, behind }), false), FLOOR_STANCE.CLOSED)
   }
+})
+
+test('the try bar is in front of both sheets, one height, on either layout; a drawer folds it on a phone (ADR-209)', () => {
+  const bar = (s) => ({ ...s, context: { ...s.context, trialBar: {} } })
+  const s = bar(state({ active: false, floorSize: LARGE, intake: LARGE, behind: false }))
+  assert.equal(sheetInFront(s), SHEET.TRIAL)
+  assert.equal(sheetIsBehind(s, SHEET.INTAKE, true), true)
+  assert.deepEqual([floorStance(s, true), floorStance(s, false)], [HALF, HALF])
+  assert.equal(floorStance(bar(state({ active: false, properties: true })), true), FLOOR_STANCE.FOLDED)
 })
 
 // ── Where a dragged sheet settles (ADR-200 D5) ──────────────────────────────
