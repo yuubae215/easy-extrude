@@ -1,0 +1,153 @@
+GOALS adr218_values_are_kept_side_by_side_before_one_is_decided
+
+goal TwoFoundSetsAreComparedWithoutRemembering
+uuid c33ce6c8-0408-4e4c-ad36-9b861d8db5f1
+summary "ADR-218 は L_blind を下げる: 見つけた値の組を並べて残し、1 回押すだけで見比べられる"
+state Approved
+labels schema-adr, adr-218, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-218-values-are-kept-side-by-side-before-one-is-decided.md"
+
+    context AFoundSetWasForgottenOnClose
+    uuid b4962d70-0531-4d89-ac46-39fea65c0e1f
+    summary "現状: ADR-215 のバーは閉じると見つけた値を忘れ、2 つの組を比べるには片方を人が覚えておくしかなかった (2026-12-26)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 16c595a6-51fb-451d-a230-8233d0a9dffe
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid df26f28d-1a02-4c93-928b-ef6a8d4fc58f
+        summary "結論まで安く速く着く: 画面の絵を先に見せて選んでもらい、在るバーに行を 1 つ足す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 864ad3fa-9034-42e7-8c8f-a5c24759a982
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 7f2840cb-187e-408c-90d0-d664a0a067d2
+                summary "1 段で、残す・見比べる・消すがスマホ幅で通ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 21dc5d60-a05c-4a40-9f78-e7a05c28f428
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid edb03648-f6d3-4324-84d6-c65e47f7bece
+                    summary "組の読み書きと、yes の数え方を問う"
+                    artifacts
+                    - "src/context/ValueSets.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid eeed46f9-801b-4db7-aa32-8470e0bafbcf
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 98ded8ff-b976-4e0c-973e-cdb977c45c5c
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid a559d2f6-04e7-4c93-a10f-da2b0343f163
+                summary "値の組を文書に残し、答えは残さない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid b55fafa4-a074-462d-8f6f-ef5f898672f9
+                    summary "一般形: 入力だけを保存し、導出は毎回計算する"
+
+                    justification D1Rejected
+                    uuid 225ce196-e625-45fd-b0d4-cd3310b192ea
+                    summary "却下: 答えの数も一緒に残す — 要求が変わると古い数が残る"
+
+                    solution D1Evidence
+                    uuid 83741e6c-85ac-4870-8d60-b152fb79bf4d
+                    summary "答えを書いた組をスキーマが拒み、壊れた組が誤りになることを問う"
+                    artifacts
+                    - "src/context/ValueSets.test.js"
+                    - "src/schema/ContextSchema.test.js"
+
+                goal D2Decision
+                uuid 1b8029f6-c019-48e8-a297-4d13e2b69cf0
+                summary "残した組は何も決めず、提案とは別の語にする"
+                labels decision-D2
+
+                    context D2Form
+                    uuid c88c1bff-8001-44ef-bb98-2e31d7de7bd4
+                    summary "一般形: 案の集合と、採用された 1 つを分けて持つ"
+
+                    justification D2Rejected
+                    uuid f1edb3af-4b1a-4542-b6f1-e42d9b0ffaa4
+                    summary "却下: 提案の種類を足す — 1 つを採ると残りが古い提案になり、見比べられない"
+
+                    solution D2Evidence
+                    uuid 64547424-6c84-40a0-a215-e772721449cb
+                    summary "組を残しても配置が変わらないことを問う"
+                    artifacts
+                    - "src/context/ValueSets.test.js"
+
+                goal D3Decision
+                uuid 2646d094-7dd7-4288-9687-dff14e3851c0
+                summary "組を押すと全部がその組になり、呼び名は組に付いている"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid b154d4ad-7ec8-4e7a-a218-97665035e12b
+                    summary "一般形: 安定した識別子で選ぶ代替案の切り替え。崩れ: 並べて同時に描くのではなく 1 つずつ描き、比べる行のぶん、つまみが 1 つ隠れる"
+
+                    justification D3Rejected
+                    uuid aa1604d5-8a80-4da2-95e5-2c4a2e46d764
+                    summary "却下: 並び順から呼び名を付ける — 1 つ消すと別の組が同じ名前になる"
+
+                    solution D3Evidence
+                    uuid 3755b210-3b4d-400f-8ab2-0d62fe5cae2c
+                    summary "呼び名と、組の説明の文を問う"
+                    artifacts
+                    - "src/context/ValueSets.test.js"
+                    - "src/view/ManyTrialWords.test.js"
+
+                goal D4Decision
+                uuid 87456ed0-9603-4983-8622-e400b0e46fca
+                summary "残す・書き添える・消すあいだ、答えと並びは動かない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid b00c3e8b-1491-49e6-a5de-77307018e7af
+                    summary "一般形: 問いの入力が同じなら答えを使い回す"
+
+                    justification D4Rejected
+                    uuid fafc6e3c-64ad-48b0-bd12-5fa9ce049f78
+                    summary "却下: 文書が変わるたびにバーを開き直す — 答えが消えて並びが変わる"
+
+                    solution D4Evidence
+                    uuid d80d6942-d795-4b4c-824a-82188fbbea40
+                    summary "組だけが変わった文書が同じ問いだと言えることと、画面の並びが動かないことを問う"
+                    artifacts
+                    - "src/context/ValueSets.test.js"
+                    - "e2e/try-together-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 36017555-2341-4d34-916e-a6f55154b2e9
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 36188b0c-e082-4996-868f-79bd74e7782d
+            summary "残しと崩れごとに論じる"
+
+                goal OneKnobFewerIsSeenAtOnce
+                uuid fdeae77b-8c00-4356-bd40-0e6b1f7e8504
+                summary "スマホで一度に見えるつまみが約 1 つ減ることを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhenAKnobIsNotFound
+                    uuid 665f1e8b-1dbb-41cb-aa32-51efabe0b004
+                    summary "崩れを開き直す条件: 下に隠れたつまみに気づかなかった、という試用の記録が出る"
+
+                    solution TheBreakIsRecorded
+                    uuid 31f71d66-8e53-4ea1-b0c1-343893396801
+                    summary "ADR-218 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-218-values-are-kept-side-by-side-before-one-is-decided.md"

@@ -80,6 +80,13 @@
         "$ref": "#/$defs/entityOwner"
       }
     },
+    "valueSets": {
+      "description": "ADR-218 (additive within context/0.7): sets of values kept to be compared. A set decides nothing and no marker reads it; what it answers is never written with it. Cardinality 0..N. Meaning (each key a variable, `by` an actor) is R17.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/valueSet"
+      }
+    },
     "decisions": {
       "type": "array",
       "items": {
@@ -826,6 +833,37 @@
           ]
         },
         "ref": {
+          "type": "string"
+        }
+      }
+    },
+    "valueSet": {
+      "description": "ADR-218. One set of values somebody wants to come back to.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "values"
+      ],
+      "properties": {
+        "ref": {
+          "description": "`set_<n>`; the bar shows it as a letter (1 = A). It stays with the set when another is removed.",
+          "type": "string",
+          "pattern": "^set_[1-9][0-9]*$"
+        },
+        "values": {
+          "description": "By variable ref. A variable that is not here stays as decided.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "by": {
+          "description": "The actor who kept it. Absent = nobody was known to act.",
+          "type": "string"
+        },
+        "note": {
           "type": "string"
         }
       }

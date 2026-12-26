@@ -17,10 +17,13 @@ const SLICE = 25
 
 /**
  * @typedef {{kind: 'open', doc: object, arms: Record<string, object>, waiting: string[], unseen: object[]}
+ *   |{kind: 'sets', sets: {ref: string, values: import('./ManyTrial.js').Values}[]}
  *   |{kind: 'try', run: number, values: import('./ManyTrial.js').Values, moved: string|null}} Request
  * @typedef {{kind: 'answers', run: number, answers: [string, import('./ManyTrial.js').Answer][], open: string[]}
  *   |{kind: 'range', run: number, ref: string, ranges: {from: number, to: number}[]}
- *   |{kind: 'proposal', run: number, proposal: import('./TrialProposal.js').Found|import('./TrialProposal.js').None|null}} Reply
+ *   |{kind: 'proposal', run: number, proposal: import('./TrialProposal.js').Found|import('./TrialProposal.js').None|null}
+ *   |{kind: 'count', ref: string, yes: number, asked: number}} Reply
+ *   `count` — how many answers of a kept set say yes (ADR-218), of those a value can answer;
  *   `open` — what no value here answers; `proposal` null = nothing to propose, everything says yes
  */
 
@@ -30,7 +33,7 @@ const SLICE = 25
  * @returns {(request: Request) => Promise<void>}
  */
 export function manyTrialSession(post, pause = () => new Promise(done => setTimeout(done))) {
-  /** @type {{asking: import('./ManyTrial.js').Questions, requirements: object[], open: Set<string>|null}|null} */
+  /** @type {{asking: import('./ManyTrial.js').Questions, requirements: object[], open: Set<string>|null, uncounted: {ref: string, values: import('./ManyTrial.js').Values}[]}|null} */
   let subject = null
   let latest = 0
 
@@ -46,6 +49,16 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     }
   }
 
+  /** The kept sets, one between two looks for newer values. Once the first answers told what no value can answer. */
+  async function count() {
+    while (subject?.open && subject.uncounted.length) {
+      const { asking, open, uncounted } = subject, { ref, values } = uncounted.shift()
+      const told = [...asking.answers(values)].filter(([id]) => !open.has(id))
+      post({ kind: 'count', ref, yes: told.filter(([, a]) => a.status === 'pass').length, asked: told.length })
+      await pause()
+    }
+  }
+
   async function attempt({ run, values, moved }) {
     latest = run
     await pause()   // a slider sends many: only the last one is worth answering
@@ -56,6 +69,8 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     subject.open ??= new Set([...answers].filter(([, a]) => a.status === 'blocked').map(([id]) => id))
     const { open } = subject
     post({ kind: 'answers', run, answers: [...answers], open: [...open] })
+    await count()
+    if (run !== latest) return
     // The moved knob's own range is the one that did not change: the others first.
     for (const knob of asking.knobs.toSorted((a, b) => Number(a.ref === moved) - Number(b.ref === moved))) {
       const ranges = await finish(rangeOf(asking, values, knob, open), run)
@@ -68,7 +83,8 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
 
   return async (request) => {
     if (request.kind === 'try') return attempt(request)
+    if (request.kind === 'sets') { subject.uncounted = [...request.sets]; return count() }
     const { doc, arms, waiting, unseen } = request
-    subject = { asking: questionsOf(doc, { armOf: id => arms[id], waiting, unseen }), requirements: doc.requirements ?? [], open: null }
+    subject = { asking: questionsOf(doc, { armOf: id => arms[id], waiting, unseen }), requirements: doc.requirements ?? [], open: null, uncounted: [] }
   }
 }

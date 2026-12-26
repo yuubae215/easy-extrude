@@ -1767,7 +1767,7 @@ stateDiagram-v2
   Closed --> Try: Try a distance
   Closed --> Approve: awaiting approval / Review and approve
   Closed --> Many: Try values together / the Decide Together template
-  Many --> Many: a value moved / Try these / Start again / the document changed
+  Many --> Many: a value moved / Try these / a kept set / Start again / the document changed
   Many --> Closed: Close / requirements panel, Document intake, another file
   Many --> Approve: awaiting approval
   Try --> Many: Try values together

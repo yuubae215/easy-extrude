@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { VALID_PREDICATE_KINDS } from '../context/ContextDslSchema.js'
-import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy } from './ManyTrialWords.js'
+import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, setWords } from './ManyTrialWords.js'
 
 const time = { ref: 'r_t', kpi: { name: 'cycle time', unit: 's' }, criterion: { op: '<=', value: 5 }, constrains: ['v_a', 'v_b'] }
 const bar = (proposal, more = {}) => ({ proposal, answered: true, checks: [], open: [], values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time, status: 'pass' }], ...more })
@@ -45,4 +45,10 @@ test('the proposal: searching is not none, and none says what would have to give
   const none = proposalWords(bar({ kind: 'none', tried: 80, concession: { requirement: 'r_t', kpi: 5.6, values: { v_a: 15, v_b: 9 }, changed: ['v_a', 'v_b'] } }))
   assert.match(none.says, /No combination found \(80 tried\)\. .*cycle time may be 5\.6 s instead of 5/)
   assert.equal(proposalWords(bar({ kind: 'none', tried: 80, concession: null })).press, null)
+})
+
+test('a kept set says where it leaves the decided values, what it does not name, and who kept it', () => {
+  const bar = { start: { a: 1, b: 2 }, knobs: [{ ref: 'a', unit: 'mm' }, { ref: 'b', unit: 'mm' }] }
+  assert.equal(setWords({ values: { a: 5, b: 2 }, missing: [], by: 'ann' }, bar), 'a 1 → 5 mm · kept by ann')
+  assert.equal(setWords({ values: { a: 1, b: 2 }, missing: ['b'], by: null }, bar), 'The values it began with · b not kept, so as decided')
 })

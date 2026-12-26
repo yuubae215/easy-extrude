@@ -8,6 +8,7 @@
  * All entry-point functions follow the same pattern as FormApplication:
  *   fn(doc, entry) → newDoc   (returns new doc, never mutates)
  */
+import { withoutVariable } from './ValueSets.js'
 import { CONTEXT_DSL_VERSION } from './ContextDslSchema.js'
 import { LAYOUT_DSL_VERSION } from '../layout/LayoutDslSchema.js'
 import { unclaimedKey, unclaimedRef } from '../layout/LegacyRelations.js'
@@ -866,7 +867,7 @@ export function removeDocEntry(doc, kind, ref) {
   if (!arrKey) return _clone(doc)
   const clone = _clone(doc)
   clone[arrKey] = (clone[arrKey] ?? []).filter(e => e?.ref !== ref)
-  return clone
+  return arrKey === 'variables' ? withoutVariable(clone, ref) : clone
 }
 
 /**

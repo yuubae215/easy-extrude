@@ -64,6 +64,10 @@
  *                            (only zones may carry one yet), an actor or
  *                            "none", and at most one row per zone   → error
  *
+ * ADR-218 rule (additive within context/0.7):
+ *   R17 value set          — every `valueSets[]` row holds numbers for variables
+ *                            of the document, and names an actor if anyone → error
+ *
  * @module context/ContextValidator
  */
 
@@ -104,6 +108,7 @@ import { arrangementIssues, claimConflicts } from '../domain/arrangement.js'
 import { arrangementWorldOf } from '../layout/ArrangementReport.js'
 import { layoutForChecks, navigate, predicateForChecks } from './LayoutReferences.js'
 import { againstErrors } from './ValueAgainst.js'
+import { valueSetIssues } from './ValueSets.js'
 
 export { navigate } from './LayoutReferences.js'
 
@@ -647,6 +652,9 @@ export function validateContext(ctx, { armOf = null } = {}) {
   // document's layout does not follow a drag); the document only says who owns
   // each zone, and that is what is checked here.
   errors.push(...zoneOwnerIssues(ctx))
+
+  // ── R17: kept sets of values (ADR-218) ───────────────────────────────────────
+  errors.push(...valueSetIssues(ctx))
 
   // ── R5: blocked acceptance checks ────────────────────────────────────────────
   for (const check of ctx.acceptance ?? []) {
