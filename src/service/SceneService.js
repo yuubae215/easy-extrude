@@ -55,6 +55,7 @@ import { ImportedMesh } from '../domain/ImportedMesh.js'
 import { ImportedMeshView } from '../view/ImportedMeshView.js'
 import { MeasureLine } from '../domain/MeasureLine.js'
 import { readMeasurement, measuresFromDto, measuredRefs, MEASURE_KIND } from '../domain/measurement.js'
+import { measuredPoints } from '../domain/measuredPoint.js'
 import { MeasureLineView } from '../view/MeasureLineView.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { CoordinateFrameView } from '../view/CoordinateFrameView.js'
@@ -1294,10 +1295,12 @@ export class SceneService extends EventEmitter {
 
   /** @param {MeasureLine} line */
   _readMeasurementInto(line) {
-    const reading = readMeasurement(line, id => this._model.getObject(id))
+    const objectOf = (id) => this._model.getObject(id)
+    const reading = readMeasurement(line, objectOf)
     line.p1.copy(reading.p1)
     line.p2.copy(reading.p2)
     line.meshView.show(reading)
+    line.meshView.setPoints(measuredPoints(line, objectOf))
   }
 
   // ── Geometric Host Binding — mounts coordinate transform (ADR-032 Phase H-2) ─

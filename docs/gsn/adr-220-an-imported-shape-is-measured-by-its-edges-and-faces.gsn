@@ -51,11 +51,11 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid d11d283c-b1d8-4c9f-b3e2-6f38c5b13491
-                    summary "自分の STEP の部品で、エッジの長さ、面の間隔、穴の直径、穴どうしの間隔を測る。測れない所があったか、円の中心の選び方が分かったかを聞く 満期=DATE:2027-01-31"
+                    summary "自分の STEP の部品で、エッジの長さ、面の間隔、穴の直径、穴どうしの間隔を測る。測れない所があったか、円の中心の選び方が分かったか、点の名前が合っていたか、長押しでメニューが出なかったかを聞く 満期=DATE:2027-01-31"
 
                     solution TheTrialIsStillOwed
                     uuid 89c54f2a-5681-4ae2-b5d8-8e00aee2ac17
-                    summary "ADR-220 の「検証」が、まだ試していないと書く"
+                    summary "ADR-220 の「検証」が、直した後はまだ試していないと書く"
                     artifacts
                     - "docs/adr/ADR-220-an-imported-shape-is-measured-by-its-edges-and-faces.md"
 
@@ -183,6 +183,84 @@ artifacts
                     summary "ボルト 2 本の中心を続けて押し、間隔が出る"
                     artifacts
                     - "e2e/measure-imported-phone.spec.js"
+
+                goal D7Decision
+                uuid 2b4dd6a7-e079-4c69-9cc2-88bee60890c4
+                summary "道具が指を使っている間、長押しのメニューは開かない"
+                labels decision-D7
+
+                    context D7Form
+                    uuid e7154ccf-2fd4-4081-9882-73a04106f6e5
+                    summary "一般形: 1 つの押しの意味は 1 つ"
+
+                    justification D7Rejected
+                    uuid 43c0e5f7-8652-4dd5-b16e-be1ce0be1aa1
+                    summary "却下: 測定のときだけ外す — ほかの操作でも同じことが起きる"
+
+                    solution D7Evidence
+                    uuid 7e448137-17f5-4125-814b-c3a06bdb3612
+                    summary "虫眼鏡が開いている間にメニューの合図が来ても、何も出ない"
+                    artifacts
+                    - "e2e/measure-pick-phone.spec.js"
+
+                goal D8Decision
+                uuid 3a050def-eb6d-46a8-93c8-cd1355516ed7
+                summary "円の中心は、絞らなくても選べる"
+                labels decision-D8
+
+                    context D8Form
+                    uuid 7ade34de-8606-4f77-86ff-94d944b3e5ce
+                    summary "一般形: 見えない点には、見える取っ手を付ける"
+
+                    justification D8Rejected
+                    uuid e5e50cd0-0497-4873-beb3-3611da891533
+                    summary "却下: Vertex の絞りだけに置く — 当事者が見つけられなかった"
+
+                    solution D8Evidence
+                    uuid 86568b1d-0b05-469c-b772-75ce4288e479
+                    summary "中心・印・ふちの 3 つの道で、同じ点が選ばれる"
+                    artifacts
+                    - "src/controller/snap/MeasurePicking.test.js"
+                    - "e2e/measure-imported-phone.spec.js"
+
+                goal D9Decision
+                uuid 89b7fcc4-8e53-4b4e-8ddf-d986df80078f
+                summary "測った点は、何の上に在るかを横に出す"
+                labels decision-D9
+
+                    context D9Form
+                    uuid 6955053a-98cc-499b-b0e9-3c46e271a2e1
+                    summary "一般形: 答えに、何を測ったかを添える"
+
+                    justification D9Rejected
+                    uuid 06f4d238-95a9-44d0-a837-aefacab53dee
+                    summary "却下: 下の行にだけ出す — どちらの点の話か分からない"
+
+                    solution D9Evidence
+                    uuid 65e5df9b-bfdb-4f12-aeb6-eb352a793a2f
+                    summary "点の種類ごとの言葉が、点にも線にも重ならない所に出る"
+                    artifacts
+                    - "src/domain/measuredPoint.test.js"
+                    - "src/view/MeasureLineView.test.js"
+
+                goal D10Decision
+                uuid da96706b-e6cb-4ba8-b010-5626c09ea5ea
+                summary "部品に無い角は、角として出さない"
+                labels decision-D10
+
+                    context D10Form
+                    uuid b9c81215-581d-41ad-b8fc-f3a982612b80
+                    summary "一般形: データの継ぎ目は、物の形ではない"
+
+                    justification D10Rejected
+                    uuid 1e810932-7239-41fb-92ba-83cfe1ad9ffa
+                    summary "却下: 頂点の表から外す — 保存した測定が別の点を指す"
+
+                    solution D10Evidence
+                    uuid a37a3711-5e47-4cb4-8bc8-80fb6b83cd61
+                    summary "継ぎ目の端だけが見分けられ、表の順番は変わらない"
+                    artifacts
+                    - "src/domain/meshElements.test.js"
 
         goal TheTradeoffsAreNamed
         uuid fe2902cb-49e3-4486-bf57-3192211f4f11

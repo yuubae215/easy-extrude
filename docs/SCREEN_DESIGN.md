@@ -561,10 +561,12 @@ the Edit row stays; lifting the finger finishes the drag
 - Tried in this order: corner, edge, face, then the ground. The Vertex / Edge / Face filter leaves one kind
 - What was picked stays lit, solid with a white rim; a second pick is of the same kind. An edge is measured by one pick
 - Right-drag (mouse) or a one-finger drag (touch) turns the view; a tap picks
-- A finger held for 0.3 s opens a round magnifier beside it, with the length under it; sliding moves it, lifting picks
+- A finger held for 0.3 s opens a round magnifier beside it, with what is under the finger and the length below it; sliding moves it, lifting picks. No menu opens (ADR-220 D7)
+- Beside each measured point stands what it is on: `Corner`, `Center · ⌀ 10 mm`, `Edge middle`, `Face center`, `Ground` (ADR-220 D9)
 - The two ends of a point-to-point line can be dragged. Where nothing can be taken, the end stays at the last place
 - An imported shape has the same three (ADR-220). A round edge reads its diameter (`⌀ 15 mm`), an arc its radius (`R 5 mm`);
-  under Vertex a round edge means its centre. A face that is not flat says `This face is not flat: pick its round edge`
+  under Vertex, or as the second point, a round edge means its centre. A measured circle has a dot on its centre: pressing it
+  measures from there. Without a filter the centre can also be pointed at (ADR-220 D8). A face that is not flat says `This face is not flat: pick its round edge`
 - The next pick after a finished one starts the next measurement. A press where nothing is takes the line away
 
 **The number**
@@ -576,7 +578,7 @@ the Edit row stays; lifting the finger finishes the drag
   how far apart the points are along each axis (`X 0 · Y 100 · Z 0`)
 
 **After Keep (ADR-213)** — only a kept line is a thing of the scene; a toast says its name
-- The label reads the length; a distance adds the legs with their numbers and `Manhattan 200 mm` (their sum) while it is selected
+- The label reads the length; a distance adds the legs with their numbers, `Manhattan 200 mm` (their sum) and what its ends are on while it is selected
 - A gap whose faces are no longer parallel reads `Not parallel (3.2°)`; a length or gap whose edge or face was
   deleted reads `Measured edge was deleted` / `Measured face was deleted`. Undo brings the number back
 - The line of a length or a gap cannot be grabbed or edited by itself; the button says why

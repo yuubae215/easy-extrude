@@ -13,7 +13,7 @@
  */
 import { Plane, Raycaster, Vector2, Vector3, Vector4 } from 'three'
 import { MeasureLine } from '../../domain/MeasureLine.js'
-import { ELEMENT_TYPE, elementOf, pointOf } from '../../domain/measurement.js'
+import { ELEMENT_TYPE, MEASURE_KIND, elementOf, pointOf } from '../../domain/measurement.js'
 import { PICK_AS, PICK_MISS, filterFits, goesWith } from '../../domain/measurePick.js'
 import { projectToScreen } from './SnapSystem.js'
 
@@ -44,6 +44,13 @@ const MAX_LOOKS = 12
 const isShown = (obj) => obj.meshView?.cuboid ? obj.meshView.cuboid.visible : obj.meshView?.visible !== false
 const sameRef = (a, b) => !!a && !!b && a.objectId === b.objectId && a.type === b.type && a.index === b.index
 const refTo = (objectId, type, index) => Object.freeze({ objectId, type, index })
+
+/**
+ * Whether end `i` of a kept measurement stands on what it measured. That thing is
+ * what a press there means; the line's own end would only stand in front of it.
+ */
+const endsOnAThing = (obj, i) => obj instanceof MeasureLine
+  && (obj.measures.kind !== MEASURE_KIND.DISTANCE || obj.measures[i ? 'to' : 'from'] !== null)
 
 /** The screen distance from (sx, sy) to the line a–b, and the point of the line there. Null behind the camera. */
 function nearestOnEdge(a, b, sx, sy, camera) {
@@ -98,9 +105,11 @@ function liesOn(quad, p) {
  * @param {'vertex'|'edge'|'face'|null} at.filter
  * @param {Pick|null} at.first                  what was picked already
  * @param {number} at.edgePx                    one of `EDGE_PICK_PX`
+ * @param {ElementRef|null} [at.marked]         the round edge whose centre is marked on the screen: it can be
+ *   taken there even inside the material
  * @returns {PickAnswer}
  */
-export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx }) {
+export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx, marked = null }) {
   const shown  = [...objects].filter(([, o]) => isShown(o))
   const meshes = shown.flatMap(([, o]) => o.meshView?.cuboid ? [o.meshView.cuboid] : [])
   const objectOf = (id) => objects.get(id)
@@ -121,7 +130,7 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx 
     .filter(c => c.px <= px)
     .sort((a, b) => a.px - b.px)
     .slice(0, MAX_LOOKS)
-    .find(c => inSight(c.seenAt ?? c.position)) ?? null
+    .find(c => c.isMarked || inSight(c.seenAt ?? c.position)) ?? null
   const taken = ({ as, ref, position }) => sameRef(ref, first?.ref)
     ? { pick: null, miss: PICK_MISS.SAME }
     : { pick: { as, ref, position: position.clone() }, miss: null }
@@ -142,25 +151,32 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx 
 
   if (may(VERTEX)) {
     const points = []
-    const offer = (ref, position) => {
+    const offer = (ref, position, { within = Infinity, marked: isMarked = false } = {}) => {
       if (position.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) return
       const s = projectToScreen(position, camera)
-      points.push({ as: PICK_AS.POINT, ref, position, px: Math.hypot(sx - s.x, sy - s.y) })
+      const px = Math.hypot(sx - s.x, sy - s.y)
+      if (px < within) points.push({ as: PICK_AS.POINT, ref, position, px, isMarked })
     }
-    // A measuring line ends on the corner it measured: the corner itself is offered first.
+    // A free end of a measuring line can stand on a corner: the corner itself is offered first.
     const ordered = [...shown].sort(([, a], [, b]) => Number(a instanceof MeasureLine) - Number(b instanceof MeasureLine))
     for (const [id, obj] of ordered) {
       if (obj.elements) {
-        obj.elements.vertices.forEach((_, i) => { const ref = refTo(id, VERTEX, i); offer(ref, pointOf(ref, objectOf)) })
-        if (filter !== VERTEX) continue
+        obj.elements.vertices.forEach((_, i) => { if (!obj.elements.seamEnds.has(i)) { const ref = refTo(id, VERTEX, i); offer(ref, pointOf(ref, objectOf)) } })
         obj.elements.edges.forEach((e, i) => {
           const ref = refTo(id, EDGE, i)
-          if (e.straight || e.round) offer(ref, pointOf(ref, objectOf))
-          // The centre of a hole is in the air: pressing the round edge means it too.
-          if (!e.round?.full) return
-          const rim = edgeAt(id, obj, i)
-          if (rim && rim.px <= edgePx) points.push({ as: PICK_AS.POINT, ref, position: pointOf(ref, objectOf), px: rim.px, seenAt: rim.position })
+          const isMarked = sameRef(ref, marked)
+          if (filter === VERTEX ? !e.straight && !e.round : !e.round?.full && !isMarked) return
+          const rim = e.round && edgeAt(id, obj, i)
+          const center = pointOf(ref, objectOf)
+          const pointsOnly = filter === VERTEX || first?.as === PICK_AS.POINT
+          // Where the rim or the face can be meant too, the centre is taken only close by, and nearer than the rim.
+          // A marked one is a thing to press: around it, it goes before the rim, which was just measured.
+          const rimPx = rim?.px ?? Infinity
+          offer(ref, center, { within: pointsOnly ? Infinity : isMarked ? Math.max(rimPx, edgePx) : Math.min(rimPx, edgePx), marked: isMarked })
+          // The centre of a hole is in the air: where only a point goes, pressing the round edge means it too.
+          if (pointsOnly && e.round?.full && rim && rim.px <= edgePx) points.push({ as: PICK_AS.POINT, ref, position: center, px: rim.px, seenAt: rim.position })
         })
+        if (filter !== VERTEX) continue
         obj.elements.faces.forEach((f, i) => { if (f.corners) { const ref = refTo(id, FACE, i); offer(ref, pointOf(ref, objectOf)) } })
         continue
       }
@@ -168,7 +184,7 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx 
         for (const t of obj.meshView?.getSnapTargets?.(obj.name, { doVert: true, doEdge: false, doFace: false }) ?? []) offer(null, t.position)
         continue
       }
-      obj.vertices.forEach((v, i) => offer(refTo(id, VERTEX, i), v.position))
+      obj.vertices.forEach((v, i) => { if (!endsOnAThing(obj, i)) offer(refTo(id, VERTEX, i), v.position) })
       if (filter !== VERTEX || obj instanceof MeasureLine) continue
       for (const [type, list] of [[EDGE, obj.edges], [FACE, obj.faces]]) {
         list?.forEach((_, i) => { const ref = refTo(id, type, i); offer(ref, pointOf(ref, objectOf)) })

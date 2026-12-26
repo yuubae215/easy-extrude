@@ -31,7 +31,8 @@ const CORNER_COS = Math.cos(35 * Math.PI / 180)
  * @typedef {{ corners: Vector3[]|null, center: Vector3, triangles: number[], loops: Vector3[][] }} MeshFace
  *   `corners` is the hull of a flat face, in loop order; null = the face is not flat.
  *   `triangles` are places in the mesh's list of triangles. `loops` are the outlines, closed ones ending where they began.
- * @typedef {{ vertices: Vector3[], edges: MeshEdge[], faces: MeshFace[], faceOfTriangle: Int32Array }} MeshElements
+ * @typedef {{ vertices: Vector3[], seamEnds: Set<number>, edges: MeshEdge[], faces: MeshFace[], faceOfTriangle: Int32Array }} MeshElements
+ *   `seamEnds`: the places in `vertices` that lie on a whole circle. Two halves of a wall meet there; it is no corner of the part.
  */
 
 /** Which face each triangle belongs to; faces are numbered as they first appear. */
@@ -224,7 +225,7 @@ export function meshElements(positions, indices) {
 
   // A hole whose wall is made of two halves is still one circle, so whole circles are taken first.
   const told = new Set()
-  const edges = [], cornerNodes = new Set()
+  const edges = [], cornerNodes = new Set(), circleNodes = new Set()
   const take = (edge, part) => {
     if (part.segments.every(s => told.has(s.key))) return
     part.segments.forEach(s => told.add(s.key))
@@ -236,6 +237,7 @@ export function meshElements(positions, indices) {
     if (!edge?.round) return true
     edge.points.push(edge.points[0])
     take(edge, chain)
+    for (const node of chain.nodes) circleNodes.add(node)
     return false
   })
   for (const part of rest.flatMap(chain => cut(chain, places))) take(edgeOf(pointsOf(part.nodes), part.closed), part)
@@ -266,5 +268,7 @@ export function meshElements(positions, indices) {
     return { corners: hull.length >= 3 ? hull : null, center, triangles, loops }
   })
 
-  return { vertices: [...cornerNodes].map(node => places[node]), edges, faces, faceOfTriangle }
+  const corners = [...cornerNodes]
+  const seamEnds = new Set(corners.flatMap((node, i) => circleNodes.has(node) ? [i] : []))
+  return { vertices: corners.map(node => places[node]), seamEnds, edges, faces, faceOfTriangle }
 }

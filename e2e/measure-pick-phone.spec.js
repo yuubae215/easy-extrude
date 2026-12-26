@@ -14,6 +14,7 @@ async function measure(page) {
   await expect(button(page, 'Vertex')).toBeVisible()
 }
 
+const points = (page) => page.getByTestId('measure-point').filter({ visible: true })
 const glass = (page) => page.getByTestId('magnifier')
 
 /** Real touches: each entry is where the fingers are at one moment. `rest` = the finger stays put until the magnifier opens. */
@@ -26,6 +27,11 @@ async function fingers(page, path, { rest = false, beforeUp = async () => {} } =
   await beforeUp()
   await send('touchEnd', [])
 }
+
+/** What Android sends for a finger that stays where it is; Chromium's emulation does not. */
+const askMenu = (page, at) => page.evaluate(({ x, y }) => {
+  document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }))
+}, at)
 
 const tap = async (page, ...p) => { const at = await toScreen(page, ...p); await page.touchscreen.tap(at.x, at.y) }
 
@@ -79,6 +85,27 @@ test('three measurements in a row with one finger, and only the kept ones stay',
   await button(page, 'Done').tap()
   await expect(button(page, 'Grab')).toBeVisible()
   await expect(label(page, /^100 mm\s*$/)).toHaveCount(2)
+})
+
+test('a finger held on a thing to see it larger opens no menu, and says what is under it', async ({ page }) => {
+  await boot(page)
+  const { x, y } = await cube(page)
+  await measure(page)
+  const at = await toScreen(page, x + 50, y, 50), corner = await toScreen(page, x + 50, y - 50, 100)
+  await fingers(page, [[at], [corner]], { rest: true, beforeUp: async () => {
+    await expect(glass(page)).toContainText('Corner')
+    await askMenu(page, at)
+    await page.waitForTimeout(400)
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(glass(page)).toBeVisible()
+  } })
+  await expect(points(page)).toHaveText(['Corner'])
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  // The same finger opens it again once the tool is closed.
+  await button(page, 'Done').tap()
+  await askMenu(page, at)
+  await expect(page.getByRole('menu')).toBeVisible()
 })
 
 test('a hold opens the magnifier, sliding picks on lifting, and an end can be moved', async ({ page }) => {

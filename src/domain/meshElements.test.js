@@ -117,3 +117,14 @@ test('a measurement on an imported shape reads the size of an edge and the gap o
   assert.equal(read({ kind: MEASURE_KIND.FACE_GAP, from: ref('face', curved), to: ref('face', curved) }).state, READING.GONE)
   assert.equal(read({ kind: MEASURE_KIND.EDGE_LENGTH, edge: ref('edge', 9999) }).state, READING.GONE)
 })
+
+test('where two halves of a round wall meet is no corner: it is told apart, and the order stays', () => {
+  const { positions, indices } = mergedMesh(occt.ReadStepFile(sample('cax-if/dm1-oc-214.stp'), { linearUnit: 'millimeter' }).meshes)
+  const { vertices, seamEnds, edges } = meshElements(positions, indices)
+  const circles = edges.flatMap(e => e.round?.full ? [e.round] : [])
+  const onCircle = (p) => circles.some(c => Math.abs(p.distanceTo(c.center) - c.radius) < 2e-3)
+  assert.equal(vertices.length, 82, 'none is taken out of the list a saved measurement counts in')
+  assert.equal(seamEnds.size, 46)
+  for (const i of seamEnds) assert.ok(onCircle(vertices[i]))
+  assert.equal(meshElements(bracket().positions, bracket().indices).seamEnds.size, 0)
+})

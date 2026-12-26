@@ -49,7 +49,7 @@ export class Magnifier {
     })
     const text = this._text = document.createElement('div')
     Object.assign(text.style, {
-      position: 'absolute', left: '50%', bottom: '-6px', transform: 'translateX(-50%)', whiteSpace: 'nowrap',
+      position: 'absolute', left: '50%', bottom: '-6px', transform: 'translateX(-50%)', whiteSpace: 'pre', textAlign: 'center',
       padding: '2px 8px', borderRadius: '6px', background: COLOR.surface, color: COLOR.measure,
       border: `1px solid ${COLOR.measure}`, fontSize: '14px', fontFamily: 'monospace',
     })
@@ -62,7 +62,7 @@ export class Magnifier {
   /**
    * @param {{x:number,y:number}} finger
    * @param {{x:number,y:number}} spot   what is looked at (not under the finger while an end is dragged)
-   * @param {string} text                the length, or '' while there is none
+   * @param {string} text                what is looked at and the length, a line each, or '' while there is neither
    */
   show(finger, spot, text) {
     this.spot = { ...spot }

@@ -11,6 +11,7 @@ test.use({ viewport: { width: 386, height: 684 }, hasTouch: true, isMobile: true
 
 const FILE = createRequire(import.meta.url).resolve('occt-import-js/test/testfiles/cax-if/dm1-oc-214.stp')
 const button = (page, name) => page.getByTestId('mobile-toolbar').getByRole('button', { name, exact: true })
+const points = (page) => page.getByTestId('measure-point').filter({ visible: true })
 const tap = async (page, ...p) => { const at = await toScreen(page, ...p); await page.touchscreen.tap(at.x, at.y) }
 
 test('the edges, faces and holes of an imported part are measured, and a kept size is there after opening the file again', async ({ page }) => {
@@ -43,12 +44,17 @@ test('the edges, faces and holes of an imported part are measured, and a kept si
   await expect(label(page, /^40 mm\s*$/)).toBeVisible()
   await button(page, 'Face').tap()
 
-  // From the middle of one bolt to the middle of another, by their round edges.
-  await button(page, 'Vertex').tap()
+  // From the middle of one bolt to the middle of another, with no filter: a round edge marks its
+  // centre, a tap there measures from it, and the next round edge means its own centre (ADR-220 D8, D9).
   const eye = () => page.evaluate(() => window.__easyExtrude.cameraState().position)
   const before = await eye()
   await tap(page, 43.8, -70.4, 13)
+  await expect(label(page, /^⌀ 15 mm\s*$/)).toHaveCount(2)
+  await tap(page, 42.5, -63, 13)
+  await expect(points(page)).toHaveText(['Center · ⌀ 15 mm'])
   await tap(page, 21.3, -57.4, 13)
+  await expect(points(page)).toHaveText(['Center · ⌀ 15 mm', 'Center · ⌀ 15 mm'])
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-centers.png' })
   await expect(label(page, /^25\.98\d* mm/)).toBeVisible()
   await page.waitForTimeout(500)
   expect(await eye(), 'two quick taps are two picks, not a double tap').toEqual(before)

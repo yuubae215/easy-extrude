@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { labelPlace, legPlaces } from './MeasureLineView.js'
+import { labelPlace, legPlaces, tagPlaces } from './MeasureLineView.js'
 
 const size = { w: 170, h: 52 }, width = 386
 const free = ({ x, y }, p) => p.x <= x || p.x >= x + size.w || p.y <= y || p.y >= y + size.h
@@ -41,4 +41,22 @@ test('each leg has its number on or beside it; they cover neither an end nor eac
     if (long === 10) assert.deepEqual(places, [null, null, null], where)
   }
   assert.ok(placed / asked > 0.8, `${placed} of ${asked} long legs have their number`)
+})
+
+test('what the ends are on stands beside them: on the screen, on no point, and not on each other', () => {
+  const sizes = [{ w: 50, h: 16 }, { w: 112, h: 16 }], hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  for (let turn = 0; turn < 360; turn += 5) for (const long of [20, 60, 120]) for (const cx of [20, 193, 370]) for (const cy of [90, 340]) {
+    const r = turn * Math.PI / 180, ends = [{ x: cx, y: cy }, { x: cx + Math.cos(r) * long, y: cy + Math.sin(r) * long }]
+    const elbow = { x: ends[1].x, y: ends[0].y }, where = `${turn}° ${long} ${cx},${cy}`
+    if (ends[1].x < 0 || ends[1].x > width || ends[1].y < 48) continue
+    const tags = tagPlaces(ends, sizes, [ends, [ends[0], elbow], [elbow, ends[1]]], width)
+    assert.ok(!hit(tags[0], tags[1]), where)
+    tags.forEach((tag, i) => {
+      assert.ok(tag.x >= 0 && tag.x + tag.w <= width && tag.y >= 48, where)
+      for (const end of ends) assert.ok(!hit(tag, { ...end, w: 0, h: 0 }), where)
+      const near = { x: Math.max(tag.x, Math.min(tag.x + tag.w, ends[i].x)), y: Math.max(tag.y, Math.min(tag.y + tag.h, ends[i].y)) }
+      assert.ok(Math.hypot(near.x - ends[i].x, near.y - ends[i].y) < 40, where)
+    })
+  }
+  assert.equal(tagPlaces([{ x: 100, y: 100 }], [sizes[0]], [], width).length, 1)
 })

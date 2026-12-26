@@ -25,11 +25,12 @@ import { inputWords } from '../../view/InputWords.js'
 import { Magnifier } from '../../view/Magnifier.js'
 import { MeasureLineView } from '../../view/MeasureLineView.js'
 import { MeasurePickView } from '../../view/MeasurePickView.js'
-import { axisDifferenceText, missText, readingText } from '../../view/MeasureWords.js'
+import { axisDifferenceText, missText, pointText, readingText } from '../../view/MeasureWords.js'
 import { gateMeasureFilter, gateMeasureKeep } from '../../view/ChromeGates.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { MEASURE_KIND, SIZE, distanceReading, edgeReading, elementOf, faceGap, pointOf } from '../../domain/measurement.js'
 import { PICK_AS, PICK_MISS } from '../../domain/measurePick.js'
+import { pointOn } from '../../domain/measuredPoint.js'
 import { EDGE_PICK_PX, pickForMeasure } from '../snap/MeasurePicking.js'
 import { projectToScreen } from '../snap/SnapSystem.js'
 
@@ -235,7 +236,8 @@ export class MeasurePlacementHandler {
     if (!press.touch) return
     this._holdCamera()
     const { shown } = this
-    this._glass.show(at, spot, shown ? readingText(shown.reading) : '')
+    const held = press.end === null ? this._aimed.pick : this._picks[press.end]
+    this._glass.show(at, spot, [held?.as === PICK_AS.POINT && pointText(this._pointOn(held)), shown && readingText(shown.reading)].filter(Boolean).join('\n'))
   }
 
   /** Moves the held end to what is at `spot`; where nothing can be taken it stays. */
@@ -294,6 +296,7 @@ export class MeasurePlacementHandler {
       filter: this._filter && gateMeasureFilter(this._filter, first).enabled ? this._filter : null,
       first,
       edgePx: EDGE_PICK_PX[touch ? 'coarse' : 'fine'],
+      marked: this.measured?.measures.kind === MEASURE_KIND.EDGE_LENGTH ? this.measured.measures.edge : null,
     })
   }
 
@@ -326,6 +329,12 @@ export class MeasurePlacementHandler {
 
   /** Where a picked point is now: its thing may have moved since. */
   _pointNow(pick) { return pointOf(pick.ref, this._objectOf) ?? pick.position }
+
+  /** A picked point with what it is on. @returns {import('../../view/MeasureLineView.js').MeasuredPoint} */
+  _pointOn(pick) {
+    const at = this._pointNow(pick)
+    return { at, ...pointOn(pick.ref, at, this._objectOf) }
+  }
 
   /** What `picks` measure; null while one is still to come, or when what they took is gone. */
   _measuredOf([a, b]) {
@@ -364,7 +373,7 @@ export class MeasurePlacementHandler {
     if (pick.as === PICK_AS.POINT) return { dot: this._pointNow(pick) }
     const el = elementOf(pick.ref, this._objectOf)
     if (!el) return null
-    if (pick.as === PICK_AS.EDGE) return { lines: [el.points?.() ?? [el.v0.position, el.v1.position]] }
+    if (pick.as === PICK_AS.EDGE) return { lines: [el.points?.() ?? [el.v0.position, el.v1.position]], dot: el.round?.center }
     const { corners } = el
     return el.loops
       ? { lines: el.loops(), fill: el.fill() }
@@ -380,10 +389,12 @@ export class MeasurePlacementHandler {
       between: shown && (kind !== MEASURE_KIND.EDGE_LENGTH || shown.reading.size) ? [shown.reading.p1, shown.reading.p2] : null,
     })
     if (shown) this._line.show(shown.reading)
+    this._line.setPoints([...this._picks, this._aimed.pick].filter(p => p?.as === PICK_AS.POINT).map(p => this._pointOn(p)))
     this._line.setVisible(shown !== null)
     this._line.setStyle({
       ends:    kind === MEASURE_KIND.FACE_GAP || shown?.reading.size === SIZE.RADIUS,   // the others end on what is lit
       details: kind === MEASURE_KIND.DISTANCE,
+      points:  true,
       label:   !(this._press?.touch && this._press.looking),   // the magnifier says it
     })
     this.updateStatus()
@@ -411,6 +422,7 @@ export class MeasurePlacementHandler {
 
   /** The sentence for what can be done now. */
   _nextStep(first, measured) {
+    if (measured?.reading.size) return 'MEASURE_READY_ROUND'
     if (measured) return measured.measures.kind === MEASURE_KIND.DISTANCE ? 'MEASURE_READY_ENDS' : 'MEASURE_READY'
     if (!first) return this._filter ? `MEASURE_FIRST_${this._filter.toUpperCase()}` : 'MEASURE_FIRST'
     return first.as === PICK_AS.FACE ? 'MEASURE_SECOND_FACE' : 'MEASURE_SECOND_POINT'
