@@ -3,7 +3,7 @@ GOALS adr213_a_measurement_says_what_it_measures
 goal AMeasurementKeepsItsMeaning
 uuid eb2a0ee6-f0fd-4fe7-9bfa-e363fc89ff49
 summary "ADR-213 は p_operate を上げる: 測定の数字が、物を動かしても、保存して開き直しても、測ったときに言いたかったことを言い続ける"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-213, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-213-a-measurement-says-what-it-measures.md"
@@ -58,7 +58,7 @@ artifacts
                 goal StageTrial
                 uuid 8170f378-3373-4ae6-a937-724734fbb36e
                 summary "当事者が自分のスマホで測り、数字を読み違えないと分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid 20dd43fc-495e-4790-a6eb-47ec793136bd
@@ -66,11 +66,11 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid b6e55ddb-22e9-418d-b8c4-74084e77b450
-                    summary "エッジの長さと、2 面の間隔を指で測る。狙ったエッジが光るか (届く距離は 16 px でよいか) と、迷った箇所を聞く 満期=DATE:2027-01-31"
+                    summary "エッジの長さと、2 面の間隔を指で測る。狙ったエッジが光るか (届く距離は 16 px でよいか) と、迷った箇所を聞く"
 
-                    solution TheTrialIsStillOwed
+                    solution TheTrialOnThePhone
                     uuid f8599972-ad37-46b8-ad25-dd78149ee2c9
-                    summary "ADR-213 の「検証」が、まだ試していないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「メジャーの表示めっちゃいいね！」、最後に「いいね。これで良さそう」 / 直した点: 取り込んだ形も面とエッジで測れるようにした (ADR-220) / 迷った箇所: 取り込んだ形では Face と Edge を測れなかった (PR #588, 2026-12-26)"
                     artifacts
                     - "docs/adr/ADR-213-a-measurement-says-what-it-measures.md"
 

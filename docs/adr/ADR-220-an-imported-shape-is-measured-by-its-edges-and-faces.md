@@ -89,5 +89,5 @@ Tier: 線と数字は Fact、光は Affordance (原則 #30)。
 - `e2e/measure-pick-phone.spec.js` — 虫眼鏡が開いている間に `contextmenu` が来ても、メニューが出ない (D7)。
 - `e2e/measure-frame-phone.spec.js` — ロボットのベースから TCP まで、フランジから TCP までを指で測り、書き出して開き直しても同じ長さが出る (D11〜D13)。
 - `src/domain/measuredPoint.test.js`・`src/view/MeasureLineView.test.js` — 点の言葉と、その置き場所 (D9)。
-- 当事者は 2026-12-26 に自分の部品で点の間を測り、D7〜D9 のもとになる 3 点を指摘した。直した後は、まだ試していない。待ちは木の `StageTrial` が持つ (満期 2027-01-31)。
+- 当事者は 2026-12-26 に自分の部品とロボットで測り、D7〜D13 のもとになる点を指摘した。直した後に「いいね。これで良さそう」と言った。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-220-an-imported-shape-is-measured-by-its-edges-and-faces.gsn`。
