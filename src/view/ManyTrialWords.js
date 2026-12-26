@@ -7,7 +7,7 @@ import { sameValues } from '../context/ValueSets.js'
 
 /** What a check is about, short enough for a button on a phone. Every kind that can be asked here has a row (原則 #31). */
 const CHECK_SHORT = Object.freeze({
-  camera_sees: 'camera sees it', hand_fits: 'hand opens enough', can_grip: 'can pick up', can_place: 'can put down',
+  camera_sees: 'camera sees it', hand_fits: 'hand opens enough', can_grip: 'can pick up', can_place: 'can put down', can_carry: 'can carry',
   robot_reach: 'arm reaches', collision_free: 'touches nothing',
   no_overlap: 'no overlap', reach_covers: 'reach covers', swept_volume: 'swept volume',
 })

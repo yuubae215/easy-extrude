@@ -21,7 +21,7 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
   await open(page)
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
   const count = page.locator('[data-many-count]'), button = page.locator('[data-cycle-press]'), says = page.locator('[data-cycle-says]')
-  await expect(count).toHaveText('5 of 8 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('6 of 9 say yes', { timeout: 30_000 })
   await expect(page.locator('[data-take-proposal]')).toBeVisible({ timeout: 30_000 })
   await shot(page, 'before')
 
@@ -32,7 +32,7 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
   await page.locator('[data-cycle-stop]').tap()
 
   await page.locator('[data-take-proposal]').tap()
-  await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
   const rested = await arm(page), top = () => page.evaluate(() => document.querySelector('[data-many-words]').getBoundingClientRect().top)
   const stood = await top()
   await button.tap()
@@ -45,7 +45,7 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
 
   // The view is the person's while it plays.
   const before = await eye(page)
-const cdp = await page.context().newCDPSession(page)
+  const cdp = await page.context().newCDPSession(page)
   const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) })
   await touch('touchStart', [30, 110])
   for (const x of [50, 80, 110]) await touch('touchMove', [x, 120])
@@ -70,6 +70,16 @@ const cdp = await page.context().newCDPSession(page)
   await page.getByLabel('The v_robot_distance to try').fill('640')
   await expect(page.locator('[data-cycle="playing"]')).toBeVisible({ timeout: 15_000 })
 
+  // Lifted too little the part meets its tray: the answer says so, and the cycle goes as far as that.
+  await page.getByLabel('The v_robot_distance to try').fill('650')
+  await page.getByLabel('The v_lift to try').fill('100')
+  await expect(says).toContainText('The part in the hand touches “tray” here. Carrying the part is not clear.', { timeout: 20_000 })
+  await expect(count).toHaveText('8 of 9 say yes')
+  await shot(page, 'low')
+  await page.locator('[data-many-answer="a_can_carry"]').tap()
+  await expect(page.locator('[data-many-why]')).toContainText('the part in the hand touches “tray”')
+  await shot(page, 'low-why')
+
   // An answer pressed has the arm back.
   await page.locator('[data-many-answer="a_camera_sees"]').tap()
   await expect(page.locator('[data-arm-shows="a_camera_sees"]')).toBeVisible()
@@ -80,7 +90,7 @@ const cdp = await page.context().newCDPSession(page)
 test('where the way is shut the cycle stops at what it touches and names it', async ({ page }) => {
   await open(page)
   const doc = JSON.parse(readFileSync(new URL('../examples/cell_together_context.json', import.meta.url), 'utf8'))
-  Object.assign(doc.decisions[0].nominals, { v_hand_length: 195, v_opening: 128 })
+  Object.assign(doc.decisions[0].nominals, { v_opening: 128, v_lift: 140 })
   const box = (ref, position, dimensions) => ({ ref, type: 'Solid', name: ref, position, dimensions })
   doc.specification.layout.entities.push(box('Fence', { x: 900, y: 330, z: 900 }, { x: 700, y: 20, z: 1800 }), box('Back wall', { x: -210, y: 0, z: 1000 }, { x: 100, y: 1600, z: 2000 }))
   const { trace } = doc.specification
@@ -90,9 +100,9 @@ test('where the way is shut the cycle stops at what it touches and names it', as
   await (await chooser).setFiles({ name: 'shut.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
   await expect.poll(() => store(page, 'return s.context.canTryTogether'), { timeout: 15_000 }).toBe(true)
   await store(page, 's.callbacks.onTryTogether()')
-  await expect(page.locator('[data-many-count]')).toHaveText('All 8 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('8 of 9 say yes', { timeout: 30_000 })
   await page.locator('[data-cycle-press]').tap()
-  await expect(page.locator('[data-cycle-says]')).toContainText('Carrying the part is not clear', { timeout: 20_000 })
+  await expect(page.locator('[data-cycle-says]')).toContainText(/touches “(Fence|Back wall)” here/, { timeout: 20_000 })
   await expect(page.locator('[data-cycle="held"]')).toBeVisible()
   await shot(page, 'touch')
 })

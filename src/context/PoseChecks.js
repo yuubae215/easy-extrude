@@ -7,7 +7,8 @@
  */
 
 import { isNamedArmPredicate, judgeArmPredicate } from './ArmPreconditions.js'
-import { GRIP_PREDICATE_KINDS, judgeGripPredicate } from './GripPreconditions.js'
+import { GRIP_PREDICATE_KINDS, judgeHolds } from './GripPreconditions.js'
+import { judgeCarry } from './CarryPreconditions.js'
 import { asksWristCamera, judgeWristCamera } from './WristCamera.js'
 import { SENSING_PREDICATE_KINDS, resolveSensingOperands } from './SensingPreconditions.js'
 import { evaluatePredicate } from './PredicateEngine.js'
@@ -26,7 +27,8 @@ export const needsAnArm = (predicate, layout) =>
  *   null = this check needs no arm's pose; its own judge answers it
  */
 export function judgeInLayout(predicate, layout, armOf, more) {
-  if (GRIP_PREDICATE_KINDS.includes(predicate.kind)) return judgeGripPredicate(predicate, layout, armOf, more)
+  if (predicate.kind === 'can_carry') return judgeCarry(predicate, layout, armOf, more)
+  if (GRIP_PREDICATE_KINDS.includes(predicate.kind)) return judgeHolds(predicate, layout, armOf, more)
   if (isNamedArmPredicate(predicate)) return judgeArmPredicate(predicate, layout, armOf, more)
   if (asksWristCamera(predicate, layout)) return judgeWristCamera(predicate, layout, armOf, more)
   return null

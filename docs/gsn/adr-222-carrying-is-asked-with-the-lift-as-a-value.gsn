@@ -1,0 +1,190 @@
+GOALS adr222_carrying_is_asked_with_the_lift_as_a_value
+
+goal CarryingIsAnsweredBesideTheRest
+uuid e45d7ccf-6ce9-463f-83c1-2dddfddf7df4
+summary "ADR-222 は p_operate を上げる: 取る所から置く所まで部品を当てずに運べるかが、ほかの答えと並んで出て、上げる高さも一緒に決められる"
+state ToBeDeveloped
+labels schema-adr, adr-222, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-222-carrying-is-asked-with-the-lift-as-a-value.md"
+
+    context TheWayBetweenWasOnlySeen
+    uuid 0708d248-7c8c-4733-829c-85d98ed108cc
+    summary "現状: 途中で当たるかは再生して目で見るだけで、答えの数にも緑の範囲にも案にも入らない (2026-12-26、PR #585 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 21230841-e030-4ff0-809b-157e6e407acc
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 5b521c2d-f5be-4adc-8332-fc80d4f3cdae
+        summary "結論まで安く速く着く: 上げる高さと関節の回る角を使い捨ての試算で並べ、上限が無いと低くても yes になると先に知る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 54c02368-5911-4649-adf8-3e36267c3822
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid de9af0ea-e9e3-486b-b18b-411ef4f47dd4
+                summary "1 段で、見本の値の高さを変えると答えが no から yes に変わると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 4d44b1b7-fba4-4a21-ac32-ec3abf7496b9
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 107574d0-b6db-4d3f-af08-eb489f6c0f6c
+                    summary "低い高さで自分のトレイに当たり、高くすると通ることを問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+
+                goal StageTrial
+                uuid 762065cc-c6a9-42a6-944c-2b25e520a522
+                summary "当事者が自分のスマホで、上げる高さをほかの値と一緒に決められると分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid a2bb6a87-7f5b-4386-af26-f27cef700ad8
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption SetTheLiftOnThePhone
+                    uuid 077aaded-158e-4945-a2fd-b7449f84d9d5
+                    summary "ひな形で案を取り、高さを下げて can carry が no になるのを見て、再生で確かめ、戻す。何を変えればよいか迷わないか、迷った箇所を聞く 満期=DATE:2027-01-31"
+
+                    solution TheTrialIsStillOwed
+                    uuid c6b9ffc5-9c73-4787-880b-602aa914d9f0
+                    summary "ADR-222 の「検証」が、まだ試していないと書く"
+                    artifacts
+                    - "docs/adr/ADR-222-carrying-is-asked-with-the-lift-as-a-value.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 3526a926-36de-4cb9-a7c8-22ef5c48080b
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid ca418d7f-ff99-4122-a012-7fddf67e8840
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid e6d83f61-1e49-49b2-8066-7dc6ae55db9f
+                summary "can_carry は、持った部品が取る所の上から置く所の上へ当たらずに移れるかを答える"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 9fa2ac9d-a185-4a75-96ce-8b291ecc66f0
+                    summary "一般形: 両端の条件と、間の条件を、別の問いに分けて組み合わせる。崩れ: 動き方は 1 通りしか問わない"
+
+                    justification D1Rejected
+                    uuid 5c444ca5-ef6a-4236-ac24-854f466717e2
+                    summary "却下: can_place の意味を広げる — 前に yes だった文書の答えが黙って変わる"
+
+                    solution D1Evidence
+                    uuid a01491ec-7ea0-417a-b188-be81b09cb35f
+                    summary "yes なら両端も yes で、端の no はその端の答えになることを問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+
+                goal D2Decision
+                uuid a10438e9-d700-49a2-8bc8-cf662cc652f0
+                summary "maxTurn が、1 つの関節が回ってよい上限を言う"
+                labels decision-D2
+
+                    context D2Form
+                    uuid eef3eb30-c227-4d2d-995b-525191594f4b
+                    summary "一般形: 上限は要求として言われた数で、無ければ問わない"
+
+                    justification D2Rejected
+                    uuid 2c67510f-7e35-42a7-be39-534d62093882
+                    summary "却下: 上限を決め打ちにする — 誰も言っていない数で no と言う"
+
+                    solution D2Evidence
+                    uuid 1b3b2b63-b93a-4ec4-b153-b962c50d8957
+                    summary "上限が無いと背中の上を通って yes、きつすぎると別の no になることを問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+
+                goal D3Decision
+                uuid 6b3d0f3e-2503-409a-b29f-b4c74e48a4a3
+                summary "再生は can_carry の値で動き、no でも当たる所まで見せる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 304e27ff-8a0f-4234-8243-cc4d861a25c2
+                    summary "一般形: 答えと、その説明の絵が、同じ計算から出る"
+
+                    justification D3Rejected
+                    uuid aa661542-8fde-4398-b664-35163f57cdaf
+                    summary "却下: 撮る姿勢への行き帰りも同じ答えに入れる — 始まりの姿勢 1 つのせいで運べないと言うのは強すぎる"
+
+                    solution D3Evidence
+                    uuid 31ca9259-d611-4f38-8df3-d6761788dc18
+                    summary "答えと再生が同じ物で止まることを、計算と画面で問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+                    - "e2e/cycle-phone.spec.js"
+
+                goal D4Decision
+                uuid f8d421e6-83a4-441a-a953-bbf4157f55d6
+                summary "見本は上げる高さを 5 つ目の値に持つ"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 4ecbe8db-888e-4485-9174-e7e93856b43f
+                    summary "一般形: 見本は、値どうしが引き合う様子を持つ (下は壁、上はサイクル時間)"
+
+                    justification D4Rejected
+                    uuid 18eff787-43a5-4e47-a039-e82fb5e59439
+                    summary "却下: 150 mm のまま — 高さが値として見えない"
+
+                    solution D4Evidence
+                    uuid caac749d-f4ff-4888-962c-2f0d57f76d76
+                    summary "初めの答えと、案が 2 つの値を変えることを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+
+                goal D5Decision
+                uuid 2180b57d-241c-4740-98e0-d13b0b13b0f9
+                summary "案は、どの値もそれ以上戻せなくなるまで戻す"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 1ae90393-3693-4d6a-9929-736298b299c5
+                    summary "一般形: 1 つずつ動かして変わらなくなるまで繰り返す (不動点)"
+
+                    justification D5Rejected
+                    uuid b5522333-7113-49f7-850c-94c7a3cbc1ca
+                    summary "却下: 1 回りだけ — 別の値にできた余裕を使い残す"
+
+                    solution D5Evidence
+                    uuid 976419d0-9d3d-4963-a07b-73e7771a8902
+                    summary "案の値を 1 目盛り戻すと、どれかが no になることを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid a0a5cec0-1247-4755-85a1-a032a4e67559
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 6404852f-7e74-4446-8681-8dae1ec1eb5a
+            summary "残しと崩れごとに論じる"
+
+                goal OnlyThePlainMoveIsAsked
+                uuid 00c088c2-a974-457a-b07d-fbcc7720ebae
+                summary "よけて通れる道が在っても no と言うことを受け入れ、見ていないと答えに添える"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenAWayRoundIsNeeded
+                    uuid 943c405b-5d2c-42ca-94c3-b75414b1039b
+                    summary "崩れを開き直す条件: 高さを変えても no のままで、当事者がよけて通る動きを問いたいと言う"
+
+                    solution WhatIsNotAskedIsSaid
+                    uuid d54caa69-fd1b-4c3a-b615-7e1d9ca30be8
+                    summary "ADR-222 の「払うもの」が書き、答えの文が毎回言う"
+                    artifacts
+                    - "docs/adr/ADR-222-carrying-is-asked-with-the-lift-as-a-value.md"
+                    - "src/context/CarryPreconditions.test.js"

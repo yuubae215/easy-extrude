@@ -14,11 +14,11 @@ import { LEG } from '../robotics/cyclePath.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 const arm = armFromUrdf('ur5e', read(robotModelById('ur5e').urdf))
-const YES = { v_hand_length: 195, v_opening: 128, v_picture_distance: 460, v_robot_distance: 650 }
-/** The template, with changes to its checks and things more in it. */
+const YES = { v_hand_length: 195, v_opening: 128, v_picture_distance: 460, v_robot_distance: 650, v_lift: 150 }
+/** The template, with changes to its checks and things more in it; `leaveOut` begins without the check on the way across, which has its own tests. */
 const cell = ({ straight = 150, things = [], leaveOut = [] } = {}) => {
   const doc = JSON.parse(read('examples/cell_together_context.json'))
-  doc.acceptance = doc.acceptance.filter(c => !leaveOut.includes(c.ref))
+  doc.acceptance = doc.acceptance.filter(c => c.ref !== 'a_can_carry' && !leaveOut.includes(c.ref))
   for (const { predicate } of doc.acceptance) if ('preGraspDistance' in predicate) { if (straight === null) delete predicate.preGraspDistance; else predicate.preGraspDistance = straight }
   doc.specification.layout.entities.push(...things)
   return doc
@@ -91,7 +91,7 @@ test('no cycle is played over an answer that is no, nor without a straight way o
 })
 
 test('its time is the requirement on the cycle time; without a picture it begins at rest', () => {
-  assert.ok(Math.abs(planOf(cell()).seconds - 5.798) < 1e-3)
+  assert.ok(Math.abs(planOf(cell()).seconds - 5.598) < 1e-3)
   const doc = cell({ leaveOut: ['a_camera_sees'] })
   doc.requirements = doc.requirements.filter(r => r.ref !== 'r_cycle_time')
   const plan = planOf(doc)

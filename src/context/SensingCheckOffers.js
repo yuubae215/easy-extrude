@@ -3,7 +3,7 @@
  * ones the document already asks (ADR-197 S1b). Pure.
  *
  * One row per camera, one per hand, and per robot its reach, what it touches, whether it takes
- * hold, and one for each place to put a part down (ADR-214).
+ * hold, and two for each place to put a part down: whether it can (ADR-214), and the way there (ADR-222).
  * A row whose check exists carries the verdict; one without it is an offer to add. A row is matched by what
  * the check NAMES (its predicate's refs), so a check written in the file by hand is
  * the same row as one added here — there is no "added from the screen" mark.
@@ -15,6 +15,7 @@
  */
 
 import { PHASE } from '../robotics/approachSurvey.js'
+import { HELD_PART } from '../robotics/gripSurvey.js'
 
 const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight approach over (mm)' })
 
@@ -30,6 +31,8 @@ const ROW_BY_KIND = Object.freeze({
   robot_reach: Object.freeze({ deviceKey: 'robot', refWord: 'reach', question: (l, part) => `Can “${l}” reach ${part}?`, values: Object.freeze([PRE_GRASP]) }),
   can_grip:    Object.freeze({ deviceKey: 'robot', refWord: 'hold', aroundIt: true, question: (l, part) => `Can “${l}” take hold of ${part} where it is?`, values: HOLD_VALUES }),
   can_place:   Object.freeze({ deviceKey: 'robot', refWord: 'put', aroundIt: true, question: (l, part, place) => `Can “${l}” put ${part} down at “${place}” without changing its hold?`, values: HOLD_VALUES }),
+  can_carry:   Object.freeze({ deviceKey: 'robot', refWord: 'carry', aroundIt: true, question: (l, part, place) => `Can “${l}” carry ${part} to “${place}” without touching anything?`,
+    values: Object.freeze([...HOLD_VALUES.map(v => (v.key === 'preGraspDistance' ? { ...v, needed: true } : v)), { key: 'maxTurn', label: 'no joint turns more than (°)' }]) }),
   collision_free: Object.freeze({ aroundIt: true, deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
     values: Object.freeze([PRE_GRASP, ...AWAY]) }),
 })
@@ -183,6 +186,11 @@ export function armCheckLines(check) {
  */
 export function armCheckPose(check) {
   const d = check?.detail
+  if (d?.carry) {
+    const { robot, target } = check.predicate, [stop] = check.violations
+    if (!d.example || check.status === 'blocked') return null
+    return { robot, target, joints: d.example.joints, words: stop ? `where ${meets(stop, d)} on the way across (the part is drawn where it is picked)` : 'the middle of the way across' }
+  }
   if (Number.isFinite(d?.ways)) return holdPose(check)
   if (d?.lookDistance !== undefined) {
     return check.status === 'pass' && d.example ? { robot: d.robot, target: check.predicate.target, joints: d.example.joints, words: 'a pose that takes the picture' } : null
@@ -233,8 +241,9 @@ const WHY_NOT_HELD = Object.freeze({
  */
 export function gripCheckLines(check) {
   const d = check.detail
+  if (d?.carry) return carryLines(check)
   if (!Number.isFinite(d?.ways)) return []
-  const putting = check.kind === 'can_place'
+  const putting = check.kind !== 'can_grip'
   const lines = check.violations.flatMap(v => {
     const say = WHY_NOT_HELD[v.kind]
     if (say === undefined) throw new Error(`gripCheckLines: undeclared violation "${v.kind}"`)
@@ -257,9 +266,29 @@ export function gripCheckLines(check) {
   return [...lines, `not looked at: ${unseen.join(', ')}`]
 }
 
+/** What the way between the two places came to (ADR-222). */
+function carryLines({ violations, detail: d }) {
+  const { maxTurn } = d.carry
+  const lines = violations.map(v => {
+    switch (v.kind) {
+      case 'touches_on_the_way': return `on the way across, ${meets(v, d)}`
+      case 'turns_too_far': return `every way across turns a joint ${v.turn}° or more, and ${v.maxTurn}° is allowed`
+      default: throw new Error(`gripCheckLines: undeclared violation "${v.kind}"`)
+    }
+  })
+  if (violations.length === 0) {
+    lines.push(`one way across touches nothing; the joint that turns most turns ${d.example.turn}°`, d.example.lean === 0 ? 'the hand goes straight at a face' : `the hand leans ${d.example.lean}°`)
+  } else if (maxTurn !== null && violations[0].kind === 'touches_on_the_way') lines.push(`ways that turn a joint more than ${maxTurn}° are not taken`)
+  if (maxTurn === null) lines.push('any turn of the arm is taken: nobody has said how far a joint may turn')
+  if (d.obstacles.length === 0) lines.push('there is nothing else in the requirements to touch')
+  lines.push(...peopleLines(d))
+  for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
+  return [...lines, `not looked at: ${[...d.notJudged, 'the way to the part and back', 'a way round what is in the way', 'whether the part slips'].join(', ')}`]
+}
+
 /** What stopped the arm: a thing it touches, or a place people walk. */
 function meets(s, d) {
-  const part = s.part.replaceAll('_', ' ')
+  const part = s.part === HELD_PART ? 'the part in the hand' : s.part.replaceAll('_', ' ')
   return d.people?.routes.includes(s.by) ? `${part} comes into “${s.by}”, where people walk,` : `${part} touches “${s.by}”`
 }
 

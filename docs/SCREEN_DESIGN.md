@@ -245,6 +245,8 @@ gate module.
   picture, pick and place with the values in the bar, the part in its hand, over and over; the line becomes the words for the moment, a line
   to pull, and `3.1 of 5.8 s · cycle time, not robot speed`. The same button holds it and lets it go on; `✕` or an answer pressed gives the arm back.
   The view stays the person's. Where something is touched it stops there and names it. With reduced motion a press goes one step on.
+- **Carrying, beside the other answers (ADR-222):** `can carry` stands after `can put down`. A "no" names what is met on the way across, the arm
+  shows the pose, and `Cycle` plays up to it. In Properties each place to put a part down has a row for it, with `no joint turns more than (°)`.
 - **Deciding on what the bar shows (ADR-219):** `Decide` stands last in that row. Pressed, the place for words asks who decides when nobody is
   known to act, then why, and names what says no; its own `Decide` works once a reason is written. The bar stays, its title says
   `decided`, `Save file` stands in the place for words (nothing is saved by itself), and the values before are a kept set noted `Before deciding`. Opened on values nobody approved, it says `not decided`.

@@ -296,6 +296,9 @@ export const QUOTIENT_TABLE = Object.freeze([
     synonyms: ['can grip', 'can take hold of it there', 'grasp pose exists', '掴む姿勢が取れる', '掴む姿勢が取れるか', 'とる姿勢', '取る姿勢', '把持姿勢が取れる'] },
   { key: 'can_place', en: 'can put it down there', ja: '置ける', cat: 'check',
     synonyms: ['can place', 'can put it down there', 'can be put down', '置ける', '置けるか', '持ち替えずに置ける', 'おく姿勢', '置く姿勢', '置く姿勢が取れる'] },
+  // ADR-222 — what neither end asks: the turn from the one to the other with the part in the hand.
+  { key: 'can_carry', en: 'can carry it there', ja: '運べる', cat: 'check',
+    synonyms: ['can carry', 'can carry it there', 'can be carried', '運べる', '運べるか', '当てずに運べる', '持って運べる'] },
   { key: 'put_place', en: 'place to put down', ja: '置き先', cat: 'what',
     synonyms: ['place to put down', 'put place', '置き先', '置く所', '置く場所'] },
   { key: 'look_distance', en: 'distance to look from', ja: '撮る距離', cat: 'what',

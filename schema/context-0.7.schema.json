@@ -1853,7 +1853,8 @@
             "camera_sees",
             "hand_fits",
             "can_grip",
-            "can_place"
+            "can_place",
+            "can_carry"
           ]
         },
         "scope": {
@@ -1975,12 +1976,19 @@
         },
         "robot": {
           "type": "string",
-          "description": "ADR-197 S2: robot_reach / collision_free, named form, and can_grip / can_place (ADR-214) — the ref of the robot's base frame (specification.layout). With `target` the check is measured from the layout; it may not also carry recorded numbers (targets / marginMin / contacts / scope)."
+          "description": "ADR-197 S2: robot_reach / collision_free, named form, can_grip / can_place (ADR-214) and can_carry (ADR-222) — the ref of the robot's base frame (specification.layout). With `target` the check is measured from the layout; it may not also carry recorded numbers (targets / marginMin / contacts / scope)."
         },
         "preGraspDistance": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "description": "ADR-197 S2: robot_reach / collision_free, named form — how far before the part the straight approach starts, mm. With it the MOVJ from the rest pose to there and the MOVL to the part are asked too; without it only the pose at the part."
+          "oneOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "$ref": "#/$defs/ref"
+            }
+          ],
+          "description": "ADR-197 S2: robot_reach / collision_free, named form — how far before the part the straight approach starts, mm. With it the MOVJ from the rest pose to there and the MOVL to the part are asked too; without it only the pose at the part. ADR-214: can_grip / can_place -- how far the hand goes straight in and out. ADR-222: can_carry needs it."
         },
         "peopleClearance": {
           "description": "`collision_free` that names a robot: how far the arm stays from where people walk (a Route whose traffic is people), mm. Absent = the same as `clearance`.",
@@ -2006,11 +2014,16 @@
               "$ref": "#/$defs/ref"
             }
           ],
-          "description": "ADR-197: hand_fits (jaw) — how deep the fingers must hold, mm (needs the hand's fingers). ADR-214: can_grip / can_place need it with a jaw."
+          "description": "ADR-197: hand_fits (jaw) — how deep the fingers must hold, mm (needs the hand's fingers). ADR-214: can_grip / can_place need it with a jaw, can_carry (ADR-222) too."
         },
         "place": {
           "type": "string",
-          "description": "ADR-214: can_place — the ref of the frame that carries `putPlace` (specification.layout)."
+          "description": "ADR-214: can_place, and ADR-222: can_carry — the ref of the frame that carries `putPlace` (specification.layout)."
+        },
+        "maxTurn": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "ADR-222: can_carry -- how far a joint may turn while the part is carried from over the one place to over the other, degrees. Absent = any turn is taken."
         },
         "lookDistance": {
           "oneOf": [

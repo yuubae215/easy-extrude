@@ -35,7 +35,7 @@ const WORDS_HEIGHT = '54px'
 const small = { fontSize: '11px', color: COLOR.textSecondary }
 
 /** Is this check answered by posing the arm? Not whether it has a pose now: the mark's room must not come and go with an answer. */
-const asksArm = ({ kind, predicate }) => ['can_grip', 'can_place', 'robot_reach', 'collision_free'].includes(kind) || (kind === 'camera_sees' && predicate.lookDistance != null)
+const asksArm = ({ kind, predicate }) => ['can_grip', 'can_place', 'can_carry', 'robot_reach', 'collision_free'].includes(kind) || (kind === 'camera_sees' && predicate.lookDistance != null)
 
 /** Is this what somebody pressed to read about? */
 const isChosen = (bar, kind, ref) => bar.chosen?.kind === kind && bar.chosen.ref === ref

@@ -34,6 +34,7 @@ export function noCycleWords({ why, checks }, nameOf) {
     case 'answers': return `No cycle yet: “${checks.map(nameOf).join('”, “')}” has to say yes first.`
     case 'no_straight': return 'No cycle yet: the check does not say how far the hand goes straight in and out.'
     case 'no_way': return 'No way to hold the part works at both places and comes straight out again.'
+    case 'too_far': return 'Every way from the one place to the other turns a joint farther than the check allows.'
     default: throw new Error(`CycleWords: undeclared reason "${why}"`)
   }
 }
