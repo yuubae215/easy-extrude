@@ -37,7 +37,8 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
   const stood = await top()
   await button.tap()
   await expect(page.locator('[data-cycle="playing"]')).toBeVisible({ timeout: 15_000 })
-  await expect(says).toHaveText('Carrying the part', { timeout: 15_000 })
+  // Looked at in every frame: a locator looks once a second, and on a slow machine that misses the leg cycle after cycle.
+  await page.waitForFunction(() => document.querySelector('[data-cycle-says]')?.textContent === 'Carrying the part', null, { timeout: 30_000 })
   await shot(page, 'carry')
   expect(await arm(page)).not.toBe(rested)
   await expect(page.locator('[data-cycle-pace]')).toContainText('cycle time, not robot speed')

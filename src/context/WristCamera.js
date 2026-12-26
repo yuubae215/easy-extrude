@@ -52,6 +52,10 @@ function tcpUnder(p, layout) {
 /** Does this check ask a camera on a robot's wrist? */
 export const asksWristCamera = (p, layout) => tcpUnder(p, layout) !== null
 
+/** The first check of a document that asks a camera on this robot's wrist: where a cycle of the robot begins and ends. @param {object} doc @param {string} robot @returns {object|null} */
+export const pictureCheckOf = (doc, robot) =>
+  (doc.acceptance ?? []).find(c => c.predicate && typeof c.predicate === 'object' && tcpUnder(c.predicate, doc.specification?.layout)?.parentRef === robot) ?? null
+
 /**
  * @param {object} p  a `camera_sees` predicate for which `asksWristCamera` holds
  * @param {object} layout
@@ -86,13 +90,14 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
 
   let best = null
   let yes = 0
+  const poses = []
   for (let k = 0; k < LOOK_TURNS; k++) {
     const turned = tryTurn(k * 2 * Math.PI / LOOK_TURNS)
-    if (turned.stage === STAGE.YES) yes++
+    if (turned.stage === STAGE.YES) { yes++; poses.push(...turned.clear) }
     if (best === null || turned.stage > best.stage) best = turned
   }
   return { pass: yes > 0, violations: best.violations, detail: { ...best.seen.detail, robot: tcp.parentRef, lookDistance, turns: LOOK_TURNS, ok: yes, okAt: null,
-    example: best.joints && yes > 0 ? { joints: best.joints } : null, ...said, notJudged: [...said.notJudged, `the housing of “${mount.camera.name}”`] } }
+    poses, example: best.joints && yes > 0 ? { joints: best.joints } : null, ...said, notJudged: [...said.notJudged, `the housing of “${mount.camera.name}”`] } }
 
   function tryTurn(/** @type {number} */ angle) {
     const z = plus({ x: 0, y: 0, z: 0 }, face.normal, -1)
@@ -112,13 +117,15 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
     const solutions = solutionsForFlange(arm, r.base, flange)
     if (solutions.length === 0) return { stage: STAGE.REACHED, seen, violations: [{ kind: 'arm_does_not_get_there', camera: p.camera, target: p.target, lookDistance }] }
     let hit = null
+    const clear = []
     for (const joints of solutions) {
       const posed = posedParts(arm.body, r.tool, r.base, joints)
       const last = posed.turning(0)
       const h = firstHit({ obstacles, clearance: 0, target: null }, [], [...posed.fixed, ...last.arm, ...last.tool])
-      if (!h) return { stage: STAGE.YES, seen, joints, violations: [] }
+      if (!h) clear.push(joints)
       hit ??= h
     }
+    if (clear.length) return { stage: STAGE.YES, seen, joints: clear[0], clear, violations: [] }
     return { stage: STAGE.CLEAR, seen, violations: [{ kind: 'arm_touches', camera: p.camera, target: p.target, by: hit.by, part: hit.part }] }
   }
 }

@@ -9,6 +9,7 @@
  * the same time "not written" to every check.
  */
 
+import { pictureCheckOf } from './WristCamera.js'
 import { UNKNOWN, CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
 
 /** Navigate an object along a path segment array; undefined if missing. */
@@ -90,7 +91,13 @@ export const layoutForChecks = (doc) => valuesForChecks(doc?.specification?.layo
  * @param {object} doc
  * @returns {object}
  */
-export const predicateForChecks = (predicate, doc) => valuesForChecks(predicate, doc)
+export function predicateForChecks(predicate, doc) {
+  const asked = valuesForChecks(predicate, doc), picture = pictureUnder(predicate, doc)
+  return picture ? { ...asked, picture: valuesForChecks(picture, doc) } : asked
+}
+
+/** What `can_carry` asks about besides itself: the picture its cycle begins and ends with, read from the check that asks for it (ADR-223). @returns {object|null} */
+export const pictureUnder = (predicate, doc) => (predicate?.kind === 'can_carry' && pictureCheckOf(doc, predicate.robot)?.predicate) || null
 
 function valuesForChecks(node, doc) {
   const resolver = resolverOf(doc)
