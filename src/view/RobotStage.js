@@ -426,11 +426,20 @@ export class RobotStage {
    * @returns {{x:number,y:number,z:number}|null}
    */
   tcpMarkerWorldPosition() {
+    const p = this.tcpMarkerWorldPose()?.position
+    return p ? { x: p.x, y: p.y, z: p.z } : null
+  }
+
+  /**
+   * Where the DRAWN hand is, in whatever pose the arm shows: what hangs on the
+   * hand is drawn from it (a wrist camera — ADR-214). Read-only.
+   * @returns {{position: THREE.Vector3, quaternion: THREE.Quaternion}|null}  null = no arm, or no mount
+   */
+  tcpMarkerWorldPose() {
     const marker = this._toolGroup?.getObjectByName('tcpMarker')
     if (!marker) return null
     this._group.updateWorldMatrix(true, true)
-    const p = marker.getWorldPosition(new THREE.Vector3())
-    return { x: p.x, y: p.y, z: p.z }
+    return { position: marker.getWorldPosition(new THREE.Vector3()), quaternion: marker.getWorldQuaternion(new THREE.Quaternion()) }
   }
 
   /**

@@ -232,6 +232,9 @@ export class RobotStageSet {
     return this._stages.get(id)?.tcpMarkerWorldPosition() ?? null
   }
 
+  /** World pose of one robot's drawn hand, or null (no such robot / no mount). @param {string} id */
+  tcpMarkerWorldPose(id) { return this._stages.get(id)?.tcpMarkerWorldPose() ?? null }
+
   /**
    * World positions of one robot's drawn joint origins, or null (no such robot /
    * no stage — an undeclared model draws none). Read-only, for the e2e (ADR-179 S3).

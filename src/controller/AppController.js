@@ -29,6 +29,7 @@ import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
 import { NO_RELATIONS } from '../view/RowRelations.js'
 import { inheritsPose } from '../domain/fixedJointFollowers.js'
 import { isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp } from '../domain/robotFrames.js'
+import { carriedFrames, composePose } from '../domain/carriedFrames.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason, toolMountOf } from '../domain/robotTool.js'
 import { handOf } from '../domain/robotHand.js'
 import { resolveDragPlaneNormal } from './dragPlaneNormal.js'
@@ -841,6 +842,13 @@ export class AppController {
     // ── CoordinateFrame / Solid rotate state (R key, ADR-019 Phase B / ADR-036) ─
     this._rotateHandler = new RotationHandler(this)
 
+    /**
+     * Where what hangs on a hand was drawn this frame, by entity id. Written by `_drawCarried` alone;
+     * read by what turns the view to a thing: it has to look where the thing is seen.
+     * @type {Map<string, THREE.Vector3>}
+     */
+    this._carriedAt = new Map()
+
     this._ctrlHeld  = false
     /** Alt held: no face snap this frame (ADR-185 D1). */
     this._altHeld   = false
@@ -1525,6 +1533,7 @@ export class AppController {
   _syncRobotStage() {
     const stages = this._sceneView?.robotStages
     if (!stages) return
+    this._carriedAt.clear()
     const robots = this._robots()
     // Each robot is drawn as the arm its base declares (ADR-179 D4); an
     // undeclared model draws none (D2 — its panel says why).
@@ -1556,6 +1565,33 @@ export class AppController {
       // The TCP label names the tcp ENTITY (ADR-155): `tcp_2` on a second arm, and
       // a rename reaches the screen — not a literal 'tcp' on every arm.
       stages.setTcpName(robot.id, robot.tcpFrame?.name ?? null)
+      this._drawCarried(robot, tried)
+    }
+  }
+
+  /**
+   * What hangs on a hand — a wrist camera with its view — is drawn from the hand the arm SHOWS.
+   * `_updateWorldPoses` puts it at the arm at rest, and there it stays for everything that reads a
+   * pose; only the drawing follows (ADR-214). A hidden arm shows no hand, so nothing follows it; a
+   * frame being moved stands where the move is computed.
+   * @param {import('../domain/robotFrames.js').Robot} robot
+   * @param {{carried: Map<string, import('../domain/carriedFrames.js').Pose>}|null} tried  while values are tried together
+   */
+  _drawCarried(robot, tried) {
+    const stages = this._sceneView.robotStages
+    const hand = robot.tcpFrame && stages.isVisible(robot.id) ? stages.tcpMarkerWorldPose(robot.id) : null
+    if (!hand || this._opState.is(S_GRAB_ACTIVE) || this._opState.is(S_ROTATE_ACTIVE)) return
+    const carried = tried?.carried ?? carriedFrames(robot.tcpFrame.id, [...this._scene.objects.values()]
+      .filter(o => o instanceof CoordinateFrame).map(f => ({ id: f.id, parentId: f.parentId, position: f.translation, rotation: f.rotation })))
+    for (const [id, pose] of carried) {
+      const frame = this._scene.getObject(id)
+      if (!frame?.meshView) continue
+      const { position: p, rotation: q } = composePose({ position: hand.position, rotation: hand.quaternion }, pose)
+      const at = new THREE.Vector3(p.x, p.y, p.z)
+      frame.meshView.updatePosition(at)
+      frame.meshView.updateRotation(new THREE.Quaternion(q.x, q.y, q.z, q.w))
+      frame.meshView.updateConnectionLine(this._carriedAt.get(frame.parentId) ?? hand.position)
+      this._carriedAt.set(id, at)
     }
   }
 
@@ -3101,8 +3137,8 @@ export class AppController {
       if (obj?.corners?.length > 0) {
         for (const c of obj.corners) box.expandByPoint(c)
       } else if (obj instanceof CoordinateFrame) {
-        const wp = this._service.worldPoseOf(obj.id)?.position
-        if (wp) box.expandByPoint(wp)
+        const at = this._carriedAt.get(obj.id) ?? this._service.worldPoseOf(obj.id)?.position
+        if (at) box.expandByPoint(at)
       }
     }
     if (box.isEmpty()) return null

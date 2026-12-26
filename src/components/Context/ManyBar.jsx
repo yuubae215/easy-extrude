@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
-import { COLOR } from '../../theme/tokens.js'
-import { checksNaming } from '../../context/SensingCheckOffers.js'
+import { COLOR, rgba } from '../../theme/tokens.js'
+import { armCheckPose, checksNaming } from '../../context/SensingCheckOffers.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
 import { checkShort, countWords, decideWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
 import { questionParts } from '../../view/TrialBarWords.js'
@@ -49,6 +49,7 @@ function Bar({ bar }) {
       </>
     }>
       <style>{SLIDER_CSS}</style>
+      <ArmShows check={bar.checks.find(c => c.ref === bar.shown)} />
       <Words bar={bar} narrow={narrow} callbacks={callbacks} onTake={() => callbacks.onTakeProposal?.()} onShow={ref => callbacks.onShowTried?.(ref)}
         onBack={() => ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet, decide: callbacks.onChooseDecide })[bar.chosen.kind]?.(bar.chosen.ref)} />
       <Sets bar={bar} kept={kept} decided={bar.decided && !moved} narrow={narrow} callbacks={callbacks} />
@@ -60,6 +61,15 @@ function Bar({ bar }) {
         ))}
       </div>
     </ValueBarShell>
+  )
+}
+
+/** Which pose the arm is drawn in, in one line on the 3D view right above the bar: it takes no room in the bar. */
+function ArmShows({ check }) {
+  const pose = check && armCheckPose(check)
+  return pose && (
+    <div data-arm-shows={check.ref} style={{ position: 'absolute', left: '8px', bottom: 'calc(100% + 6px)', maxWidth: 'calc(100% - 16px)', boxSizing: 'border-box', padding: '2px 8px', borderRadius: '4px',
+      background: rgba(COLOR.surface, 0.85), color: COLOR.textPrimary, fontSize: '12px', pointerEvents: 'none' }}>The arm shows {pose.words}</div>
   )
 }
 

@@ -240,6 +240,7 @@ gate module.
 - **Keeping values to compare (ADR-218):** between the words and the answers of that bar, `Keep`, then the kept sets as `A 8 / 8`, `B 5 / 8`
   on a line that slides sideways. A set pressed turns the sliders, the 3D view and the answers to its values, and the place for words
   shows a note to write, what differs from the decided values, `Remove` and `Back`. The title says `kept as A` while its values stand.
+- **Which pose the arm is in (ADR-215):** one line on the 3D view right above the bar, `The arm shows a pose that takes the picture`. It takes no room in the bar.
 - **Deciding on what the bar shows (ADR-219):** `Decide` stands last in that row. Pressed, the place for words asks who decides when nobody is
   known to act, then why, and names what says no; its own `Decide` works once a reason is written. The bar stays, its title says
   `decided`, and the values before are a kept set noted `Before deciding`. Opened on values nobody approved, it says `not decided`.

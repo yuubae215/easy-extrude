@@ -44,6 +44,7 @@ import { resolveHand } from '../domain/robotHand.js'
 import { isRobotModelId } from '../domain/robotModel.js'
 import { isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
 import { cameraDeclarationOf } from '../domain/visionCamera.js'
+import { carriedFrames } from '../domain/carriedFrames.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
 import {
@@ -963,12 +964,15 @@ export class ContextService extends EventEmitter {
    * What these values would do in the 3D view: the things that move, and the tools that change.
    * Nothing is judged here and nothing is written.
    * @param {import('../context/ManyTrial.js').Values} values
-   * @returns {{things: import('../context/ValueTrial.js').TrialThing[], tools: {ref: string, mount: object, hand: object|null}[]}}
+   * @returns {{things: import('../context/ValueTrial.js').TrialThing[], tools: {ref: string, mount: object, hand: object|null, carried: Map<string, import('../domain/carriedFrames.js').Pose>}[]}}
+   *   `carried` — what hangs on the hand, by ref, measured from it
    */
   drawnWith(values) {
     const tried = withValues(this._doc, values)
-    const tools = (layoutForChecks(tried)?.entities ?? []).filter(e => isRobotTcpFrame({ ...e, parentId: e.parentRef ?? null }) && isTcpMountedOn(e.mountedOn))
-      .map(e => ({ ref: e.ref, mount: { translation: e.position, rotation: e.rotation ?? { x: 0, y: 0, z: 0, w: 1 } }, hand: resolveHand(e.hand).hand ?? null }))
+    const entities = layoutForChecks(tried)?.entities ?? []
+    const frames = entities.map(e => ({ id: e.ref, parentId: e.parentRef ?? null, position: e.position, rotation: e.rotation }))
+    const tools = entities.filter(e => isRobotTcpFrame({ ...e, parentId: e.parentRef ?? null }) && isTcpMountedOn(e.mountedOn))
+      .map(e => ({ ref: e.ref, mount: { translation: e.position, rotation: e.rotation ?? { x: 0, y: 0, z: 0, w: 1 } }, hand: resolveHand(e.hand).hand ?? null, carried: carriedFrames(e.ref, frames) }))
     return { things: changedThings(this._doc, tried), tools }
   }
 

@@ -47,6 +47,12 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await expect(count).toHaveText('All 8 say yes', { timeout: 30_000 })
   await expect(proposal).toContainText('Nothing has to change')
   expect(await places()).toEqual(stood)
+  // It is said which pose the arm is in, and the camera on the hand is drawn there with it, not where the arm rests.
+  await expect(page.locator('[data-arm-shows="a_camera_sees"]')).toHaveText('The arm shows a pose that takes the picture')
+  await expect.poll(async () => {
+    const [camera, hand] = await Promise.all([/^⌖ Hand camera/, /^Hand$/].map(name => page.getByText(name).last().boundingBox()))
+    return camera && hand && Math.abs(camera.x - hand.x) < 80 && camera.y < hand.y
+  }).toBe(true)
   await expect(page.locator('[data-knob="v_picture_distance"] [data-trial-yes]')).not.toHaveCount(0)
   await shot(page, 'yes')
 
