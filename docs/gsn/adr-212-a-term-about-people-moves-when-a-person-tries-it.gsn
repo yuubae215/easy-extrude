@@ -1,0 +1,151 @@
+GOALS adr212_a_term_about_people_moves_when_a_person_tries_it
+
+goal PeopleTermsRestOnAPersonTrying
+uuid 1e5e2d6f-dd61-4076-9d9f-db3e02be7bbc
+summary "ADR-212 は ROI の読みを正す: 見つかる・使えると言う木で、当事者が試した結果か、試す日が読める"
+state Approved
+labels schema-adr, adr-212, term-roi, change-governance
+artifacts
+- "docs/adr/ADR-212-a-term-about-people-moves-when-a-person-tries-it.md"
+
+    context NowNoPersonIsInTheTree
+    uuid dbc5c04b-b45e-4da5-ac3a-b3ed2130214c
+    summary "現状: p_reach / p_operate を上げると言う型の木 26 本のうち、試した記録は 2 本、試用待ちは 2 本。どれも確かめ方の証拠は e2e (2026-12-26、main f0812aed)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 34c5b170-17c8-49f6-acef-2d77156a3023
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 0a58f0d0-9604-4eec-9f45-24a279c609ab
+        summary "結論まで安く速く着く: 在る待ちのラベル・満期・一覧・毎朝の Issue を使い、段のラベルを 1 つ足すだけ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid c290819a-f1f5-4599-809a-3bd516d32cee
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 477bf080-b07e-426d-a31d-15f7d1c18185
+                summary "1 段で、試す段の無い木と e2e を使えた証拠に挙げた木が lint で落ちると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid dc909153-b60f-4afc-8250-fc3a4501035f
+                    summary "工数: 見積 1 commit (lint・型の仕様・PR のひな形・/ux の削除・ADR・木) / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid cd634890-cc2d-46cc-a03d-5985b18a0226
+                    summary "gsn_tool.py selftest が、段の欠け・待ち・記録の欠け・e2e の置き場所・211 以前の除外を問う"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid f1c7bac1-1bd6-41d7-8f5c-bf26cd7b95b9
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 399a3e79-c28e-4b17-ac4f-27b61d31ae33
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid ced8ed24-11a0-4d2a-ba2c-95d13814582d
+                summary "人の行動の項を上げる木は、当事者が試す段を持ち、待ちか 4 項目の記録のどちらかである"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid b8ff8c03-e5f2-46a4-b4d9-4049832a9726
+                    summary "一般形: 主張の種類が、要る証拠の種類を決める (妥当性の確認は利用者で行う)。崩れ: 211 までの木には当てない"
+
+                    solution D1Evidence
+                    uuid d50a7396-281b-426f-9a08-3aafaa584afd
+                    summary "selftest が、段の無い木・日付の無い待ち・項目の欠けた記録を落とし、211 の木を落とさないことを問う"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+                goal D2Decision
+                uuid 21937c70-41fe-414a-8ff3-f8ed27ac3047
+                summary "e2e は決定の証拠に置き、人が使えた証拠には数えない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 2a7ae836-e1f4-4b85-8cee-1c9ccc8de052
+                    summary "一般形: 検証 (仕様どおりか) と妥当性確認 (目的に合うか) を分ける"
+
+                    solution D2Evidence
+                    uuid 746211c4-9897-4d75-9a45-5c1d96ec6c01
+                    summary "selftest が、段の下の e2e を落とし、決定の下の e2e を通すことを問う"
+                    artifacts
+                    - ".claude/skills/gsn-meta-framework/scripts/gsn_tool.py"
+
+                goal D3Decision
+                uuid fae75370-e3c5-422d-8809-7850a63985bf
+                summary "画面は Claude が PR に貼り、当事者のコメントを Claude が木へ書き写す"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid ae0ee25d-59b0-43d5-8a78-a1f720796465
+                    summary "一般形: 事象が起きた所で記録し、記録の手間を観測者に負わせない。崩れ: 書き写し忘れを機械が検出しない"
+
+                    solution D3Evidence
+                    uuid 0e25ed97-f609-4a6c-b6d0-1246be9ec8d2
+                    summary "PR のひな形の「画面と試用」と、型の仕様の書き分けが手順を持つ"
+                    artifacts
+                    - ".github/pull_request_template.md"
+                    - ".claude/skills/gsn-meta-framework/references/adr-tree-schema.md"
+
+                goal D4Decision
+                uuid 226617cd-9b85-4580-a79f-9029c725473f
+                summary "古い画面を問う /ux を消し、呼ぶ手順も外す"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 6fd0fd7b-d867-46ef-8fcd-8d9f15b35abc
+                    summary "一般形: 使われない写しは消す — 正本 (e2e と試用) だけを残す"
+
+                    solution D4Evidence
+                    uuid 158e10f0-c7a9-4e1e-8799-fe3d8d114a5f
+                    summary "検査の束と開発手順から /ux の行が消えている"
+                    artifacts
+                    - ".claude/commands/validate-all.md"
+                    - ".claude/DEVELOPMENT.md"
+
+        goal TheTradeoffsAreNamed
+        uuid fee55b96-252d-4e72-86db-a2df8bef3072
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 8c10d80f-1422-4b0e-bb0e-c277bcb4d550
+            summary "残しと崩れごとに論じる"
+
+                goal OlderTreesAreNotAsked
+                uuid 23287781-6298-4bea-9080-8439b32b7ee3
+                summary "211 までの木は、試した記録が無いことを知らせない (当事者が 2026-12-26 に「次の ADR から」を選んだ)"
+                labels from-D1, accepted-break
+
+                    assumption OlderTreesAreNotAskedReopens
+                    uuid 335917f1-4b06-4eb3-b390-767090521ea9
+                    summary "反証されうる仮説: 古い木の画面は、次に触る ADR が試す段を持てば足りる。試さないまま困った画面が 1 件出たら、その木に試す段を足す"
+
+                    solution OlderTreesAreNotAskedIsRecorded
+                    uuid d5de950d-4046-4faa-8f69-f0130d22f765
+                    summary "ADR-212 の Consequences が崩れとして書く"
+                    artifacts
+                    - "docs/adr/ADR-212-a-term-about-people-moves-when-a-person-tries-it.md"
+
+                goal ForgottenTranscriptsAreNotDetected
+                uuid c0b13c58-668b-4e9e-b281-431893568be3
+                summary "書き写し忘れた試用は、機械ではなく満期の知らせで気づく (当事者が 2026-12-26 に案 3 を選んだ)"
+                labels from-D3, accepted-break
+
+                    assumption ForgottenTranscriptsAreNotDetectedReopens
+                    uuid c2a3b3d0-69e3-4ded-8883-c77aca1cbe7f
+                    summary "反証されうる仮説: 試用待ちの満期で足りる。満期まで気づかなかった書き写し忘れが 1 件出たら、PR のコメントを読む検査を足す"
+
+                    solution ForgottenTranscriptsAreNotDetectedIsRecorded
+                    uuid 2e721683-e32c-408f-9929-8ee334a3f03c
+                    summary "ADR-212 の Consequences が崩れとして書く"
+                    artifacts
+                    - "docs/adr/ADR-212-a-term-about-people-moves-when-a-person-tries-it.md"
