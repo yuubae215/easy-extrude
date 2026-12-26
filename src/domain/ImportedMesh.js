@@ -2,8 +2,8 @@
  * ImportedMesh — domain entity for a shape made elsewhere: a STEP file read on the
  * device (ADR-217), or geometry streamed by the Geometry Service.
  *
- * The entity itself carries only identity + display state — no local
- * vertex/edge/face graph.
+ * The entity has no vertex/edge/face graph that could be edited. What can be
+ * measured on it is read back from its triangles (`elements`, ADR-220).
  *
  * Movement is supported via a synthetic 8-corner AABB (initialised from the
  * imported geometry's bounding box). The corners are updated by move() and
@@ -15,6 +15,7 @@
  *   `instanceof Profile`      → 2D cross-section awaiting extrusion.
  */
 import * as THREE from 'three'
+import { meshElements } from './meshElements.js'
 
 export class ImportedMesh {
   /**
@@ -38,12 +39,76 @@ export class ImportedMesh {
     this.belowGradeIntent = false
     /** @type {import('../types/spatial.js').WorldVector3[]} synthetic 8 AABB corners for grab/drag — set by initCorners() */
     this._corners8 = []
+    /** Its triangles, as the file had them. @type {{positions: ArrayLike<number>, indices: ArrayLike<number>}|null} */
+    this._mesh = null
+    /** @type {import('./meshElements.js').MeshElements|null}  read from `_mesh` when first asked for */
+    this._elements = null
+    /** The low corner of the triangles: where `_corners8[0]` is while nothing has moved. */
+    this._low = new THREE.Vector3()
   }
 
   /** Returns the 8 synthetic bounding-box corners (world space).
    * @returns {import('../types/spatial.js').WorldVector3[]}
    */
   get corners() { return this._corners8 }
+
+  /**
+   * Hands over the triangles the shape is made of, in the frame `initCorners` places.
+   * @param {ArrayLike<number>} positions  flat triples
+   * @param {ArrayLike<number>|null} indices  null = the triangles share nothing, so nothing can be told apart
+   */
+  setMesh(positions, indices) {
+    this._mesh = indices?.length ? { positions, indices } : null
+    this._elements = null
+    this._low = new THREE.Vector3(Infinity, Infinity, Infinity)
+    for (let i = 0; i < positions.length; i += 3) this._low.min(new THREE.Vector3(positions[i], positions[i + 1], positions[i + 2]))
+  }
+
+  /** The corners, edges and faces in the frame of the mesh, or null when it has none to tell. */
+  get elements() {
+    if (!this._elements && this._mesh) this._elements = meshElements(this._mesh.positions, this._mesh.indices)
+    return this._elements
+  }
+
+  /**
+   * One of `elements` where it is now, in the words of a body made here
+   * (`position`, `v0` / `v1`, `corners`), or null when there is none.
+   * Read every frame for a kept measurement: what only a drawing needs is a method.
+   * @param {'vertex'|'edge'|'face'} type
+   * @param {number} index
+   */
+  elementAt(type, index) {
+    const list = this.elements?.[{ vertex: 'vertices', edge: 'edges', face: 'faces' }[type]]
+    const el = list?.[index]
+    if (!el) return null
+    const by = this._corners8[0].clone().sub(this._low)
+    const here = (p) => p.clone().add(by)
+    if (type === 'vertex') return { position: here(el) }
+    if (type === 'edge') {
+      return {
+        v0: { position: here(el.points[0]) }, v1: { position: here(el.points.at(-1)) },
+        straight: el.straight,
+        round: el.round && { ...el.round, center: here(el.round.center), middle: here(el.points[Math.floor(el.points.length / 2)]) },
+        points: () => el.points.map(here),
+      }
+    }
+    const { positions, indices } = this._mesh
+    return {
+      corners: el.corners?.map(here) ?? null,
+      center: here(el.center),
+      loops: () => el.loops.map(loop => loop.map(here)),
+      fill: () => el.triangles.flatMap(t => [0, 1, 2].map((k) => {
+        const i = indices[t * 3 + k] * 3
+        return here(new THREE.Vector3(positions[i], positions[i + 1], positions[i + 2]))
+      })),
+    }
+  }
+
+  /** A ball that holds edge `index` where it is now: enough to say that the pointer is nowhere near it. */
+  edgeReach(index) {
+    const { ball } = this.elements.edges[index]
+    return { center: ball.center.clone().add(this._corners8[0]).sub(this._low), reach: ball.radius }
+  }
 
   /** Renames the entity. */
   rename(name) {

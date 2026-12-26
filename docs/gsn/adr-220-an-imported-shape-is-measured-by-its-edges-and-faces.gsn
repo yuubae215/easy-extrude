@@ -1,0 +1,209 @@
+GOALS adr220_an_imported_shape_is_measured
+
+goal AnImportedShapeIsMeasured
+uuid 9152aeda-60b6-4772-a74c-69455262a1c8
+summary "ADR-220 は p_operate を上げる: CAD から取り込んだ部品の寸法を、図面と同じ言葉で、タップだけで知れる"
+state ToBeDeveloped
+labels schema-adr, adr-220, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-220-an-imported-shape-is-measured-by-its-edges-and-faces.md"
+
+    context OnlyCornersCouldBeMeasured
+    uuid ac5805cb-5d44-4070-8edf-328589931295
+    summary "現状: 取り込んだ形は頂点しか測れない (2026-12-26、当事者が実機で確認)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid eaf684fa-0ffa-4cb7-9ebc-f1444ea61146
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 93d3a7b8-81da-4166-bf65-9da66840a52d
+        summary "結論まで安く速く着く: 画面を作る前に、保存済みの三角形から面が読めるかを確かめる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 456e863a-1065-4603-a03f-2e1bbeda99d2
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 820cbae7-b0c7-4058-8f2b-427a6a468a93
+                summary "1 段で、三角形だけから CAD の面と円が読み戻せると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 636b25cc-9367-407b-8032-7874879904c4
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid f824471a-ebf2-4473-bbeb-62b90cadd9e3
+                    summary "単体テストが、CAD の書き出した部品で問う"
+                    artifacts
+                    - "src/domain/meshElements.test.js"
+
+                goal StageTrial
+                uuid fdabcb8e-1c60-41fe-bd54-7dc3b7331af4
+                summary "当事者が自分のスマホで、自分の部品の長さ・間隔・直径・中心どうしを測れると分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 338e4767-7254-45ac-9579-b5d426a3b963
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption TryItOnThePhone
+                    uuid d11d283c-b1d8-4c9f-b3e2-6f38c5b13491
+                    summary "自分の STEP の部品で、エッジの長さ、面の間隔、穴の直径、穴どうしの間隔を測る。測れない所があったか、円の中心の選び方が分かったかを聞く 満期=DATE:2027-01-31"
+
+                    solution TheTrialIsStillOwed
+                    uuid 89c54f2a-5681-4ae2-b5d8-8e00aee2ac17
+                    summary "ADR-220 の「検証」が、まだ試していないと書く"
+                    artifacts
+                    - "docs/adr/ADR-220-an-imported-shape-is-measured-by-its-edges-and-faces.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c3929149-2f52-43ea-a8d5-679ad384904d
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 932c0da5-4d68-4f63-ba5b-8a23ff3c9178
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 98e2ef44-229e-4d10-a346-dc3b94d2ab24
+                summary "面・エッジ・頂点は、三角形から毎回同じ順で読み戻す"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 4cdd703d-0cba-45b1-bc8b-d5deb9a89e37
+                    summary "一般形: 導出は保存しない (真実の源は 1 つ)"
+
+                    justification D1Rejected
+                    uuid 8bf47dc8-ceaf-406a-ab0d-461e09344a3b
+                    summary "却下: 面の範囲を保存する — 版を上げ、入れ直しを求め、三角形と食い違う余地ができる"
+
+                    solution D1Evidence
+                    uuid 103e2f77-3950-424d-9832-87b51d31e126
+                    summary "本物の解析器で読んだ部品の面の数が、CAD の面の数と一致する"
+                    artifacts
+                    - "src/domain/meshElements.test.js"
+
+                goal D2Decision
+                uuid 7b22b0b1-21bb-453b-ba3f-c4ada0d8d387
+                summary "エッジの答えは、直線なら長さ、円なら直径、弧なら半径"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 4b34ea0b-7d65-4644-a091-65cd2248af01
+                    summary "一般形: 図面の寸法の言葉"
+
+                    justification D2Rejected
+                    uuid 884b161a-be04-43da-a9fa-fa5ecc06b04a
+                    summary "却下: 折れ線の 1 本の長さを出す — 部品の寸法ではない数字が出る"
+
+                    solution D2Evidence
+                    uuid edbf980d-4ad1-4a6e-85c9-e212e3af0df0
+                    summary "ボルトの円が 10 mm と 15 mm と読め、多角柱は円と言わない"
+                    artifacts
+                    - "src/domain/meshElements.test.js"
+                    - "e2e/measure-imported-phone.spec.js"
+
+                goal D3Decision
+                uuid 4e70b9bd-a406-4584-97c3-b83347dcff1d
+                summary "面の間隔は平らな面だけで測り、丸い面は理由を言う"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 75f92e24-017d-4a71-a4ad-4d096b28f492
+                    summary "一般形: 定義域の外は、答えの代わりに理由を返す。崩れ: 線を引く所は、面そのものでなく面を包む凸な形で決める"
+
+                    justification D3Rejected
+                    uuid ee9d7fac-60d6-4665-815e-a42d31377b1c
+                    summary "却下: 丸い面の最短の間隔を出す — どこからどこまでかが見て分からない"
+
+                    solution D3Evidence
+                    uuid 719a36bf-0e3f-496f-a51d-35f2c21ae5e7
+                    summary "丸い面は選ばれず、理由が返る"
+                    artifacts
+                    - "src/controller/snap/MeasurePicking.test.js"
+
+                goal D4Decision
+                uuid e327c237-2329-477e-b0cc-55f93770a8ff
+                summary "Vertex で絞っているときは、丸いエッジが円の中心になる"
+                labels decision-D4
+
+                    context D4Form
+                    uuid a61e2afc-bce6-44b8-bdf4-1d435b29cceb
+                    summary "一般形: 押せる縁が、宙に在る点の取っ手になる"
+
+                    justification D4Rejected
+                    uuid 7a9ca78c-91e4-4611-8487-51d43bcd5d0b
+                    summary "却下: 中心の近くだけで選ぶ — 穴の中心には押す目印が無い"
+
+                    solution D4Evidence
+                    uuid 3afa7951-6ed6-487f-a4b9-ec3b3996a94f
+                    summary "縁を押しても中心を押しても、同じ点が選ばれる"
+                    artifacts
+                    - "src/controller/snap/MeasurePicking.test.js"
+                    - "e2e/measure-imported-phone.spec.js"
+
+                goal D5Decision
+                uuid 7ed6a886-3d22-4124-9fd1-65a445510b1e
+                summary "測定は順番で名指しし、部品を動かすと付いていく"
+                labels decision-D5
+
+                    context D5Form
+                    uuid eb50f380-298f-4ade-a450-b149ab262f4e
+                    summary "一般形: 安定した番号による参照"
+
+                    justification D5Rejected
+                    uuid 279e4a84-c2eb-4b3b-b4e5-ba1a8e2c5aaa
+                    summary "却下: 点の座標を写す — 部品を動かすと、測った所から離れる"
+
+                    solution D5Evidence
+                    uuid deab3cf2-8a3c-4b78-a813-9e4cb37cd8c1
+                    summary "順番が固定され、動かした分だけ線も動く"
+                    artifacts
+                    - "src/domain/meshElements.test.js"
+
+                goal D6Decision
+                uuid f36a196b-fd9b-47d6-99cf-06980f6f2e1b
+                summary "測っている間は、続けて押すときの邪魔をしない"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 9dc7921e-2f68-42c5-a509-6397962ea96c
+                    summary "一般形: 道具が開いている間、押すことの意味は 1 つ"
+
+                    justification D6Rejected
+                    uuid 8e9758b5-3d0e-4a10-9c32-9e46ca51af2b
+                    summary "却下: 素早い 2 回を拡大と読む — 近い 2 点を続けて測ると視点が飛ぶ"
+
+                    solution D6Evidence
+                    uuid 154a0a9c-61bb-4ea9-ab75-9ef3f22db71f
+                    summary "ボルト 2 本の中心を続けて押し、間隔が出る"
+                    artifacts
+                    - "e2e/measure-imported-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid fe2902cb-49e3-4486-bf57-3192211f4f11
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid a2849b61-9b96-4bfe-9314-4ce83b7f104f
+            summary "残しと崩れごとに論じる"
+
+                goal TheGapLineMayStandInTheAir
+                uuid cc27f0e0-5fa3-41bf-832e-6c11c5759cb9
+                summary "くぼんだ面や穴のある面では、間隔の線が材料の無い所に立つことがあるのを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhenTheLineMisleads
+                    uuid d7dea906-02b9-4189-976b-c6dddd20102a
+                    summary "崩れを開き直す条件: 線の立つ所のせいで、どの面を測ったか分からないという報告が出る"
+
+                    solution TheCostIsRecorded
+                    uuid c613cf48-c204-46bb-9398-5e8a6df08854
+                    summary "ADR-220 の Consequences が書く"
+                    artifacts
+                    - "docs/adr/ADR-220-an-imported-shape-is-measured-by-its-edges-and-faces.md"

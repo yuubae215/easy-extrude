@@ -28,7 +28,7 @@ import { MeasurePickView } from '../../view/MeasurePickView.js'
 import { axisDifferenceText, missText, readingText } from '../../view/MeasureWords.js'
 import { gateMeasureFilter, gateMeasureKeep } from '../../view/ChromeGates.js'
 import { hasFinePointer } from '../../view/Viewport.js'
-import { MEASURE_KIND, distanceReading, elementOf, faceGap, pointOf } from '../../domain/measurement.js'
+import { MEASURE_KIND, SIZE, distanceReading, edgeReading, elementOf, faceGap, pointOf } from '../../domain/measurement.js'
 import { PICK_AS, PICK_MISS } from '../../domain/measurePick.js'
 import { EDGE_PICK_PX, pickForMeasure } from '../snap/MeasurePicking.js'
 import { projectToScreen } from '../snap/SnapSystem.js'
@@ -332,8 +332,8 @@ export class MeasurePlacementHandler {
     if (!a) return null
     if (a.as === PICK_AS.EDGE) {
       const edge = elementOf(a.ref, this._objectOf)
-      if (!edge) return null
-      return { reading: distanceReading(edge.v0.position, edge.v1.position), measures: { kind: MEASURE_KIND.EDGE_LENGTH, edge: a.ref } }
+      const reading = edge && edgeReading(edge)
+      return reading && { reading, measures: { kind: MEASURE_KIND.EDGE_LENGTH, edge: a.ref } }
     }
     if (!b) return null
     if (a.as === PICK_AS.POINT) {
@@ -358,13 +358,17 @@ export class MeasurePlacementHandler {
   /** The one kind still asked for, or null when several are. */
   _wanted() { return this._filter ?? (this.first ? { point: 'vertex', face: 'face' }[this.first.as] : null) }
 
-  /** The points that draw a pick: a corner, the two ends of an edge, the four corners of a face. */
+  /** What draws a pick. @returns {import('../../view/MeasurePickView.js').Shape|null} */
   _shapeOf(pick) {
     if (!pick) return null
-    if (pick.as === PICK_AS.POINT) return [this._pointNow(pick)]
+    if (pick.as === PICK_AS.POINT) return { dot: this._pointNow(pick) }
     const el = elementOf(pick.ref, this._objectOf)
     if (!el) return null
-    return pick.as === PICK_AS.EDGE ? [el.v0.position, el.v1.position] : el.corners
+    if (pick.as === PICK_AS.EDGE) return { lines: [el.points?.() ?? [el.v0.position, el.v1.position]] }
+    const { corners } = el
+    return el.loops
+      ? { lines: el.loops(), fill: el.fill() }
+      : { lines: [[...corners, corners[0]]], fill: [0, 1, 2, 0, 2, 3].map(i => corners[i]) }
   }
 
   _draw() {
@@ -373,12 +377,12 @@ export class MeasurePlacementHandler {
     this._view.show({
       picked:  this._picks.map(p => this._shapeOf(p)),
       aimed:   this._shapeOf(this._aimed.pick),
-      between: shown && kind !== MEASURE_KIND.EDGE_LENGTH ? [shown.reading.p1, shown.reading.p2] : null,
+      between: shown && (kind !== MEASURE_KIND.EDGE_LENGTH || shown.reading.size) ? [shown.reading.p1, shown.reading.p2] : null,
     })
     if (shown) this._line.show(shown.reading)
     this._line.setVisible(shown !== null)
     this._line.setStyle({
-      ends:    kind === MEASURE_KIND.FACE_GAP,   // the others end on what is lit
+      ends:    kind === MEASURE_KIND.FACE_GAP || shown?.reading.size === SIZE.RADIUS,   // the others end on what is lit
       details: kind === MEASURE_KIND.DISTANCE,
       label:   !(this._press?.touch && this._press.looking),   // the magnifier says it
     })
@@ -408,7 +412,7 @@ export class MeasurePlacementHandler {
   /** The sentence for what can be done now. */
   _nextStep(first, measured) {
     if (measured) return measured.measures.kind === MEASURE_KIND.DISTANCE ? 'MEASURE_READY_ENDS' : 'MEASURE_READY'
-    if (!first) return 'MEASURE_FIRST'
+    if (!first) return this._filter ? `MEASURE_FIRST_${this._filter.toUpperCase()}` : 'MEASURE_FIRST'
     return first.as === PICK_AS.FACE ? 'MEASURE_SECOND_FACE' : 'MEASURE_SECOND_POINT'
   }
 }

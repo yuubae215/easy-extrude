@@ -407,6 +407,7 @@ export class SceneService extends EventEmitter {
         obj.meshView.updateGeometryBuffers(pos, nrm, idx)
         // Initialise synthetic AABB corners so grab/move operations work.
         obj.initCorners(obj.meshView.getInitialCorners8())
+        obj.setMesh(pos, idx)
         this.emit('geometryApplied', { objectId })
       } catch (err) {
         console.error('[SceneService] Failed to apply geometry update:', err)
@@ -616,6 +617,7 @@ export class SceneService extends EventEmitter {
           meshView.updateBoxHelper()
         }
         entity.initCorners(meshView.getInitialCorners8())
+        entity.setMesh(positions, indices)
         this._syncIdentityVisuals(entity)
         entities.push(entity)
       } else if (dto.type === 'CoordinateFrame') {
@@ -909,6 +911,7 @@ export class SceneService extends EventEmitter {
         meshView.updateBoxHelper()
       }
       entity.initCorners(meshView.getInitialCorners8())
+      entity.setMesh(positions, indices)
       this._syncIdentityVisuals(entity)
       return entity
     }
@@ -4012,6 +4015,7 @@ export class SceneService extends EventEmitter {
     const entity = new ImportedMesh(id, this._nextEntityName(name), this._newImportedMeshView())
     entity.meshView.updateGeometryBuffers(positions, normals, indices)
     entity.initCorners(entity.meshView.getInitialCorners8())
+    entity.setMesh(positions, indices)
     this._syncIdentityVisuals(entity)
     this._model.addObject(entity)
     this.emit('objectAdded', entity)

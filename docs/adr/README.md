@@ -238,6 +238,7 @@ This directory records the project's design decisions.
 | [ADR-217](ADR-217-a-step-file-is-read-on-the-device.md) | **STEP ファイルは端末の中で読む — 上の軸は、形を 3D で見ながら人が選ぶ** (当事者の選択 2026-12-26、#554。D1 解析は Web Worker、解析器は初めて要るときに取りに行く。D2 半透明の形を見て上の軸を選び、`Import` までシーンは変わらない。D3 mm・原点はファイルのまま。D4 1 ファイル 1 つの物、Undo 1 回。D5 読めない理由を 5 つに分ける。D6 LGPL の表示をバーから開く。D7 サーバーの STEP 解析は消す。D8 選んだ形は箱と同じ色で光り、枠は付けない) | Accepted | 2026-12-26 | ADR-015, ADR-017, ADR-022, ADR-139 |
 | [ADR-218](ADR-218-values-are-kept-side-by-side-before-one-is-decided.md) | **見つけた値の組は、並べて残して見比べる — 残しただけでは何も決まらない** (当事者の選択 2026-12-26。D1 文書に `valueSets[]`、答えは書かない。D2 残した組は何も決めない、提案とは別の語。D3 押すと全部がその組になり、呼び名は組に付いている。D4 残すあいだ答えも並びも動かない) | Accepted | 2026-12-26 | ADR-215, ADR-104 |
 | [ADR-219](ADR-219-decide-on-what-the-bar-shows.md) | **見ている組に、その場で決める — 値の全部を 1 回で、理由と一緒に** (当事者の選択 2026-12-26。D1 決まるのはバーに出ている値の全部。D2 押す前に no の名前を出し、理由が要る。D3 値を持つ決定は名前を変えずに書き換え、無い値には足す。D4 記録するのは押した人だけ。D5 決める前の値は組として残る) | Accepted | 2026-12-26 | ADR-215, ADR-218, ADR-199 |
+| [ADR-220](ADR-220-an-imported-shape-is-measured-by-its-edges-and-faces.md) | **取り込んだ形も、面・エッジ・円で測れる — 三角形から読み戻し、保存の形は変えない** (当事者の選択 2026-12-26。D1 面・エッジ・頂点を同じ順で読み戻す。D2 直線は長さ、円は ⌀、弧は R。D3 間隔は平らな面だけ。D4 Vertex では丸いエッジが中心になる。D5 順番で名指しし、付いていく。D6 続けて押すときの邪魔を外す) | Accepted | 2026-12-26 | ADR-213, ADR-216, ADR-217 |
 
 ## How to Add a New ADR
 

@@ -2,7 +2,7 @@
  * measurement — what a measurement measures, and what it reads now (ADR-213).
  *
  * Three kinds, because they are three facts: the distance of two points, the
- * length of one edge, the perpendicular gap of two parallel faces. A
+ * size of one edge (its length, or how big round it is), the perpendicular gap of two parallel faces. A
  * measurement keeps WHAT it measures (`MeasureLine.measures`); the number is
  * read from the measured things every time and is never kept, so it cannot
  * outlive a move.
@@ -29,6 +29,9 @@ export const READING = Object.freeze({
   GONE:         'gone',
 })
 
+/** What the number of a round edge is; a length says nothing. */
+export const SIZE = Object.freeze({ DIAMETER: 'diameter', RADIUS: 'radius' })
+
 export const ELEMENT_TYPE = Object.freeze({ VERTEX: 'vertex', EDGE: 'edge', FACE: 'face' })
 
 /**
@@ -46,7 +49,7 @@ const MIN_FACING_AREA = 1e-6
  *         | Readonly<{ kind: 'edgeLength', edge: ElementRef }>
  *         | Readonly<{ kind: 'faceGap', from: ElementRef, to: ElementRef }>} Measures
  *   `null` in a distance is a point in space that follows nothing.
- * @typedef {{ state: 'value', value: number, p1: Vector3, p2: Vector3, reach: [Vector3, Vector3]|null }
+ * @typedef {{ state: 'value', value: number, size?: 'diameter'|'radius', p1: Vector3, p2: Vector3, reach: [Vector3, Vector3]|null }
  *         | { state: 'notParallel', angleDeg: number, p1: Vector3, p2: Vector3 }
  *         | { state: 'gone', what: 'edge'|'face', p1: Vector3, p2: Vector3 }} Reading
  *   `reach` is the thin line from the end of the gap to a face that does not lie across from it.
@@ -56,23 +59,27 @@ const LIST_OF = { vertex: 'vertices', edge: 'edges', face: 'faces' }
 
 /** The element a ref names, or null when the object or the element is not there. */
 export function elementOf(ref, objectOf) {
-  return ref ? objectOf(ref.objectId)?.[LIST_OF[ref.type]]?.[ref.index] ?? null : null
+  const obj = ref && objectOf(ref.objectId)
+  if (!obj) return null
+  // An imported shape has no graph: it reads the element back from its triangles (ADR-220).
+  return (obj.elementAt ? obj.elementAt(ref.type, ref.index) : obj[LIST_OF[ref.type]]?.[ref.index]) ?? null
 }
 
 const mean = (points) => points.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(points.length)
 
-/** The point a ref stands for: a vertex, the middle of an edge, the centre of a face. */
+/** The point a ref stands for: a vertex, the middle of an edge, the centre of a round edge or of a face. */
 export function pointOf(ref, objectOf) {
   const el = elementOf(ref, objectOf)
   if (!el) return null
   if (ref.type === ELEMENT_TYPE.VERTEX) return el.position.clone()
-  if (ref.type === ELEMENT_TYPE.EDGE)   return mean([el.v0.position, el.v1.position])
-  return mean(el.corners)
+  if (ref.type === ELEMENT_TYPE.EDGE)   return el.round ? el.round.center.clone() : mean([el.v0.position, el.v1.position])
+  return el.center?.clone() ?? mean(el.corners)
 }
 
-/** Unit normal of a quad (cross of its diagonals), or null for a face of no area. */
-function normalOf(quad) {
-  const n = new Vector3().crossVectors(quad[2].clone().sub(quad[0]), quad[3].clone().sub(quad[1]))
+/** Unit normal of a flat outline (for four corners, the cross of the diagonals), or null for a face of no area. */
+function normalOf(outline) {
+  const n = new Vector3()
+  outline.forEach((p, i) => n.add(p.clone().sub(outline[0]).cross(outline[(i + 1) % outline.length].clone().sub(outline[0]))))
   return n.lengthSq() > 0 ? n.normalize() : null
 }
 
@@ -101,11 +108,11 @@ const areaOf = (poly) => poly.reduce((sum, p, i) => {
   return sum + (p.x * q.y - q.x * p.y) / 2
 }, 0)
 
-/** The point of a quad's outline nearest to `p`. */
-function nearestOnOutline(quad, p) {
+/** The point of a face's outline nearest to `p`. */
+function nearestOnOutline(outline, p) {
   let best = null
-  quad.forEach((a, i) => {
-    const ab = quad[(i + 1) % quad.length].clone().sub(a)
+  outline.forEach((a, i) => {
+    const ab = outline[(i + 1) % outline.length].clone().sub(a)
     const t = Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / (ab.lengthSq() || 1)))
     const at = a.clone().addScaledVector(ab, t)
     if (!best || at.distanceToSquared(p) < best.distanceToSquared(p)) best = at
@@ -120,8 +127,8 @@ function nearestOnOutline(quad, p) {
  * The line is drawn in the middle of where the two face each other. When they
  * do not, it starts at the middle of `a` and `reach` leads on to `b`.
  *
- * @param {Vector3[]} a  4 corners, in loop order
- * @param {Vector3[]} b  4 corners, in loop order
+ * @param {Vector3[]} a  its corners, in loop order; convex
+ * @param {Vector3[]} b  its corners, in loop order; convex
  * @returns {Reading}
  */
 export function faceGap(a, b) {
@@ -156,6 +163,21 @@ export function faceGap(a, b) {
 /** @returns {Reading} the distance of two points in space */
 export const distanceReading = (p1, p2) =>
   ({ state: READING.VALUE, value: p1.distanceTo(p2), p1: p1.clone(), p2: p2.clone(), reach: null })
+
+/**
+ * The size of one edge, as a drawing gives it: the length of a straight one, the
+ * diameter of a whole circle, the radius of an arc. Null for any other curve.
+ * @returns {Reading|null}
+ */
+export function edgeReading(edge) {
+  const { v0, v1, round, straight = true } = edge
+  if (straight) return distanceReading(v0.position, v1.position)
+  if (!round) return null
+  const { center, radius, full } = round
+  if (!full) return { state: READING.VALUE, value: radius, size: SIZE.RADIUS, p1: center.clone(), p2: round.middle.clone(), reach: null }
+  const p1 = v0.position.clone()
+  return { state: READING.VALUE, value: 2 * radius, size: SIZE.DIAMETER, p1, p2: center.clone().multiplyScalar(2).sub(p1), reach: null }
+}
 
 /** A difference smaller than this (mm) is no way to go: it is what float32 leaves over. */
 const NO_LEG_MM = 1e-3
@@ -200,10 +222,10 @@ export function readMeasurement(line, objectOf) {
   const gone = (what) => ({ state: READING.GONE, what, p1: line.p1.clone(), p2: line.p2.clone() })
   if (m.kind === MEASURE_KIND.EDGE_LENGTH) {
     const e = elementOf(m.edge, objectOf)
-    return e ? distanceReading(e.v0.position, e.v1.position) : gone(ELEMENT_TYPE.EDGE)
+    return (e && edgeReading(e)) ?? gone(ELEMENT_TYPE.EDGE)
   }
   const a = elementOf(m.from, objectOf), b = elementOf(m.to, objectOf)
-  return a && b ? faceGap(a.corners, b.corners) : gone(ELEMENT_TYPE.FACE)
+  return a?.corners && b?.corners ? faceGap(a.corners, b.corners) : gone(ELEMENT_TYPE.FACE)
 }
 
 /** Every element a measurement is about (0..2). */

@@ -10,6 +10,8 @@ import { NAVIGATOR_SIDE, SCENE_FORM, navigatorSideOrThrow, sceneFormOrThrow } fr
 import { claimStage, releaseStage } from '../view/ScreenClaim.js'
 
 let _toastId = 0
+/** When each toast on screen goes, by its id. @type {Map<number, ReturnType<typeof setTimeout>>} */
+const _toastTimers = new Map()
 
 /** The recently used IFC classes kept on this device (ADR-186 D5); [] if none or denied. */
 function readIfcRecent() {
@@ -530,11 +532,15 @@ export const useUIStore = create((set, get) => ({
     // action stays longer: it has to be read AND reached. Returns the id so the
     // owner can take it back when the action stops being true.
     pushToast: (msg, type = 'info', { action = null, duration = action ? 7000 : 3000 } = {}) => {
-      const id = ++_toastId
-      set(state => ({ toasts: [...state.toasts, { id, msg, type, action }] }))
-      setTimeout(() => {
+      // The same sentence again stays longer instead of standing there twice.
+      const same = action ? null : get().toasts.find(t => t.msg === msg && t.type === type && !t.action)
+      const id = same?.id ?? ++_toastId
+      if (!same) set(state => ({ toasts: [...state.toasts, { id, msg, type, action }] }))
+      clearTimeout(_toastTimers.get(id))
+      _toastTimers.set(id, setTimeout(() => {
+        _toastTimers.delete(id)
         set(state => ({ toasts: state.toasts.filter(t => t.id !== id) }))
-      }, duration)
+      }, duration))
       return id
     },
     dismissToast: (id) => set(state => ({ toasts: state.toasts.filter(t => t.id !== id) })),

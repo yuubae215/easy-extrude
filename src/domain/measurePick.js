@@ -11,7 +11,9 @@ export const PICK_AS = Object.freeze({ POINT: 'point', EDGE: 'edge', FACE: 'face
 /** Why nothing can be picked here. Words: `MeasureWords.missText`. */
 export const PICK_MISS = Object.freeze({
   NONE:     'none',      // nothing of the wanted kind under the pointer
-  IMPORTED: 'imported',  // an imported shape, which carries no edges or faces
+  IMPORTED: 'imported',  // an imported shape whose triangles tell no edges or faces
+  CURVED_FACE: 'curvedFace',  // a face that is not flat has no gap to another
+  CURVED_EDGE: 'curvedEdge',  // neither straight nor round
   INSIDE:   'inside',    // the inside wall of a container, which is not one of the body's six faces
   SAME:     'same',      // what was picked first
 })

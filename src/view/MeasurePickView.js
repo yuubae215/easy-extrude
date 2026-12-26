@@ -13,6 +13,8 @@
 import * as THREE from 'three'
 import { Line2 }        from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
+import { LineSegments2 }        from 'three/addons/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { COLOR, hexNumber } from '../theme/tokens.js'
 
@@ -63,6 +65,12 @@ const lineMaterial = (color, linewidth, opacity) => new LineMaterial({
   color: hexNumber(color), linewidth, opacity, transparent: true, worldUnits: false, depthTest: false, depthWrite: false,
 })
 
+/**
+ * @typedef {import('three').Vector3} Vector3
+ * @typedef {{ dot: Vector3 } | { lines: Vector3[][], fill?: Vector3[] }} Shape
+ *   a corner; or an edge (one line), or a face (its outlines, and three points for each triangle inside)
+ */
+
 /** One lit thing: a dot, a thick line, or a face with its outline. */
 class PickMark {
   constructor(scene, look) {
@@ -73,9 +81,8 @@ class PickMark {
     this._face = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({
       color: hexNumber(COLOR.measure), transparent: true, opacity: look.fill, side: THREE.DoubleSide, depthTest: false, depthWrite: false,
     }))
-    this._face.geometry.setIndex([0, 1, 2, 0, 2, 3])
-    this._under = new Line2(new LineGeometry(), lineMaterial(look.underColor, look.under, look.underOpacity))
-    this._line  = new Line2(this._under.geometry, lineMaterial(COLOR.measure, look.line, 1))
+    this._under = new LineSegments2(new LineSegmentsGeometry(), lineMaterial(look.underColor, look.under, look.underOpacity))
+    this._line  = new LineSegments2(this._under.geometry, lineMaterial(COLOR.measure, look.line, 1))
     this._parts = [this._face, this._under, this._line, this._dot]
     this._parts.forEach((part, i) => {
       part.visible = false
@@ -85,21 +92,21 @@ class PickMark {
     })
   }
 
-  /** @param {import('three').Vector3[]|null} points  1 = a corner, 2 = an edge, 4 = a face, null = nothing */
-  show(points) {
-    const count = points?.length ?? 0
-    this._dot.visible = count === 1
-    this._face.visible = count === 4
-    this._line.visible = count === 2 || count === 4
-    this._under.visible = count === 2   // a face has its fill
-    if (count === 1) { this._dot.position.copy(points[0]); return }
-    if (count === 0) return
-    const flat = points.flatMap(p => [p.x, p.y, p.z])
-    if (count === 4) this._face.geometry.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3))
-    // A new geometry: a Line2 cannot change its number of segments in place (an edge has 1, an outline 4).
+  /** @param {Shape|null} shape */
+  show(shape) {
+    const { dot, lines, fill } = shape ?? {}
+    this._dot.visible = !!dot
+    this._face.visible = !!fill
+    this._line.visible = !!lines
+    this._under.visible = !!lines && !fill   // a face has its fill
+    if (dot) this._dot.position.copy(dot)
+    if (!lines) return
+    if (fill) this._face.geometry.setAttribute('position', new THREE.Float32BufferAttribute(fill.flatMap(p => [p.x, p.y, p.z]), 3))
+    // A new geometry: its number of segments cannot change in place.
     this._line.geometry.dispose()
-    this._under.geometry = this._line.geometry = new LineGeometry().setPositions(count === 4 ? [...flat, ...flat.slice(0, 3)] : flat)
-    this._line.material.linewidth = count === 4 ? this._look.outline : this._look.line
+    const pairs = lines.flatMap(line => line.slice(1).flatMap((p, i) => [...line[i].toArray(), ...p.toArray()]))
+    this._under.geometry = this._line.geometry = new LineSegmentsGeometry().setPositions(pairs)
+    this._line.material.linewidth = fill ? this._look.outline : this._look.line
     for (const { material } of [this._under, this._line]) material.resolution.set(window.innerWidth, window.innerHeight)
   }
 
@@ -131,8 +138,7 @@ export class MeasurePickView {
   }
 
   /**
-   * @param {{ picked: (import('three').Vector3[]|null)[], aimed: import('three').Vector3[]|null,
-   *           between: import('three').Vector3[]|null }} marks  `between` = the two ends of the measured line
+   * @param {{ picked: (Shape|null)[], aimed: Shape|null, between: Vector3[]|null }} marks  `between` = the two ends of the measured line
    */
   show({ picked, aimed, between }) {
     this._picked.forEach((mark, i) => mark.show(picked[i] ?? null))

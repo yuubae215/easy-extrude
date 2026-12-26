@@ -2,6 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { ImportedMesh } from '../../domain/ImportedMesh.js'
+import { edgeReading, elementOf } from '../../domain/measurement.js'
 import { Solid } from '../../domain/Solid.js'
 import { Vertex } from '../../graph/Vertex.js'
 import { shellCornerSets } from '../../domain/hollowBody.js'
@@ -136,4 +138,47 @@ test('an imported shape gives corners that follow nothing, and says why it gives
   assert.equal(name(pickAt([imported], NEAR_CORNER)), 'point:free')
   assert.equal(name(pickAt([imported], TOP_MIDDLE)), 'miss:imported')
   assert.equal(name(pickAt([imported], TOP_MIDDLE, { filter: 'edge' })), 'miss:imported')
+})
+
+/** A round plate, 80 mm across and 20 mm thick: what a STEP reader hands over (ADR-220). */
+function disc(id, at) {
+  const n = 48, positions = [], indices = []
+  const rim = (i, z) => [40 * Math.cos(2 * Math.PI * i / n), 40 * Math.sin(2 * Math.PI * i / n), z]
+  for (const z of [0, 20]) {
+    const first = positions.length / 3
+    for (let i = 0; i < n; i++) positions.push(...rim(i, z))
+    for (let i = 1; i < n - 1; i++) indices.push(first, first + (z ? i : i + 1), first + (z ? i + 1 : i))
+  }
+  const wall = positions.length / 3
+  for (let i = 0; i <= n; i++) positions.push(...rim(i % n, 0), ...rim(i % n, 20))
+  for (let i = 0; i < n; i++) { const a = wall + 2 * i; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) }
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)).setIndex(indices)
+  const cuboid = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))   // as ImportedMeshView draws it
+  cuboid.position.copy(at)
+  cuboid.updateMatrixWorld()
+  const shape = new ImportedMesh(id, id, { cuboid })
+  shape.initCorners([V(-40, -40, 0).add(at), V(40, 40, 20).add(at)])
+  shape.setMesh(positions, indices)
+  return shape
+}
+
+test('an imported shape is picked by its edges and flat faces, a round edge also by its centre, where it stands now', () => {
+  for (const kind of ['perspective', 'orthographic']) {
+    const cam = camera(kind), at = V(30, 20, 40), part = disc('part', at)
+    const near = V(0, -40, 20).add(at), top = V(10, 10, 20).add(at), wall = V(2, -39.8, 10).add(at)
+    const objectOf = () => part
+    const rim = pickAt([part], near, { cam })
+    assert.equal(rim.pick.as, 'edge')
+    assert.equal(edgeReading(elementOf(rim.pick.ref, objectOf)).value.toFixed(3), '80.000')
+    assert.equal(pickAt([part], top, { cam }).pick.as, 'face')
+    assert.equal(name(pickAt([part], wall, { cam, filter: 'face' })), 'miss:curvedFace')
+
+    // Under Vertex, the round edge means its centre, and so does the centre itself.
+    const [byRim, byCentre] = [near, V(0, 0, 20).add(at)].map(p => pickAt([part], p, { cam, filter: 'vertex' }).pick)
+    for (const pick of [byRim, byCentre]) {
+      assert.equal(pick.as, 'point')
+      assert.ok(pick.position.distanceTo(V(0, 0, 20).add(at)) < 1e-3)
+    }
+    assert.deepEqual(byRim.ref, rim.pick.ref)
+  }
 })

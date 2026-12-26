@@ -4,7 +4,7 @@
  *
  * Pure.
  */
-import { READING } from '../domain/measurement.js'
+import { READING, SIZE } from '../domain/measurement.js'
 import { PICK_MISS } from '../domain/measurePick.js'
 import { ANGLE_UNIT, lengthText, panelNumber } from './PanelNumbers.js'
 
@@ -30,6 +30,9 @@ export const axisDifferenceText = (p1, p2) => axisDifferences(p1, p2).map(d => d
 export const manhattanText = (p1, p2) =>
   `Manhattan ${lengthText(Math.abs(p2.x - p1.x) + Math.abs(p2.y - p1.y) + Math.abs(p2.z - p1.z))}`
 
+/** The signs of a drawing. */
+const SIZE_SIGN = Object.freeze({ [SIZE.DIAMETER]: '⌀ ', [SIZE.RADIUS]: 'R ' })
+
 /**
  * The answer of a measurement: the length, or why there is none. An answer
  * that has no number never shows an old one.
@@ -38,7 +41,7 @@ export const manhattanText = (p1, p2) =>
  */
 export function readingText(reading) {
   switch (reading.state) {
-    case READING.VALUE:        return lengthText(reading.value)
+    case READING.VALUE:        return `${SIZE_SIGN[reading.size] ?? ''}${lengthText(reading.value)}`
     case READING.NOT_PARALLEL: return `Not parallel (${panelNumber(Number(reading.angleDeg.toFixed(2)))}${ANGLE_UNIT})`
     case READING.GONE:         return `Measured ${reading.what} was deleted`
     default: throw new Error(`unknown reading: ${JSON.stringify(reading)}`)
@@ -56,6 +59,8 @@ export function missText(miss, wanted) {
   switch (miss) {
     case PICK_MISS.NONE:     return wanted ? NOTHING_HERE[wanted] : 'Nothing to measure here'
     case PICK_MISS.IMPORTED: return 'An imported shape has only corners to measure'
+    case PICK_MISS.CURVED_FACE: return 'This face is not flat: pick its round edge'
+    case PICK_MISS.CURVED_EDGE: return 'Only straight and round edges can be measured'
     case PICK_MISS.INSIDE:   return 'The inside of a container cannot be measured yet'
     case PICK_MISS.SAME:     return 'That one is picked already'
     default: throw new Error(`unknown reason: ${miss}`)
