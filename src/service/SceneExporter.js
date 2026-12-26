@@ -3,9 +3,9 @@
  *
  * Pure computation: no I/O, no DOM, no Three.js scene mutations.
  *
- * Export format (v1.4):
+ * Export format (v1.5):
  * {
- *   version: "1.4",
+ *   version: "1.5",
  *   coordinateSystem: "ROS REP-103 (+X forward, +Y left, +Z up)",
  *   exportedAt: <ISO timestamp>,
  *   objects: SceneExportObject[],
@@ -16,7 +16,7 @@
  * SceneExportObject discriminated union by `type`:
  *  - "Solid"           — cuboid geometry (8 vertices, 6 faces, bounding box)
  *  - "Profile"         — 2-D sketch rect (p1/p2 + bounding box)
- *  - "MeasureLine"     — two endpoints + computed distance
+ *  - "MeasureLine"     — two endpoints + what it measures (`measures`, v1.5 — ADR-213) + the length it reads (null: no answer)
  *  - "CoordinateFrame" — SE(3) frame relative to parent; world pose included when cached
  *  - "ImportedMesh"    — server-computed mesh; AABB from synthetic corners + offset + base64 geometry buffers
  *
@@ -36,6 +36,8 @@ import { Profile }         from '../domain/Profile.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { ImportedMesh }    from '../domain/ImportedMesh.js'
+import { readMeasurement, measuresToDto } from '../domain/measurement.js'
+import { SCENE_JSON_VERSION } from '../layout/LayoutDslSchema.js'
 import { FACES, computeOutwardFaceNormal, getCentroid } from '../model/CuboidModel.js'
 import { f32ToBase64, u32ToBase64 } from './SceneSerializer.js'
 import { downloadBlob } from './BrowserDownload.js'
@@ -157,13 +159,15 @@ export function exportScene(scene, worldPoseOf) {
 
     // ── MeasureLine ──────────────────────────────────────────────────────────
     if (obj instanceof MeasureLine) {
+      const reading = readMeasurement(obj, id => scene.getObject(id))
       objects.push({
         type:     'MeasureLine',
         id:       obj.id,
         name:     obj.name,
-        p1:       vec3(obj.p1),
-        p2:       vec3(obj.p2),
-        distance: round(obj.distance),
+        p1:       vec3(reading.p1),
+        p2:       vec3(reading.p2),
+        measures: measuresToDto(obj.measures),
+        distance: reading.value === undefined ? null : round(reading.value),
       })
       continue
     }
@@ -260,7 +264,7 @@ export function exportScene(scene, worldPoseOf) {
   }))
 
   return {
-    version:          '1.4',
+    version:          SCENE_JSON_VERSION,
     coordinateSystem: 'ROS REP-103 (+X forward, +Y left, +Z up)',
     exportedAt:       new Date().toISOString(),
     objects,

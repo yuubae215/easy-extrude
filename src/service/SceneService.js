@@ -54,6 +54,7 @@ import { decompileLayout } from '../layout/LayoutDecompiler.js'
 import { ImportedMesh } from '../domain/ImportedMesh.js'
 import { ImportedMeshView } from '../view/ImportedMeshView.js'
 import { MeasureLine } from '../domain/MeasureLine.js'
+import { readMeasurement, measuresFromDto, measuredRefs, MEASURE_KIND } from '../domain/measurement.js'
 import { MeasureLineView } from '../view/MeasureLineView.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { CoordinateFrameView } from '../view/CoordinateFrameView.js'
@@ -594,13 +595,12 @@ export class SceneService extends EventEmitter {
         if (!camera || !renderer) continue  // skip if no view context
         const p1 = new Vector3(dto.p1.x, dto.p1.y, dto.p1.z)
         const p2 = new Vector3(dto.p2.x, dto.p2.y, dto.p2.z)
+        const measures = measuresFromDto(dto)   // before the view: a refused entry leaves nothing behind
         const v0 = new Vertex(`${dto.id}_v0`, p1)
         const v1 = new Vertex(`${dto.id}_v1`, p2)
-        if (dto.anchorRef0) v0.anchorRef = dto.anchorRef0
-        if (dto.anchorRef1) v1.anchorRef = dto.anchorRef1
         const e0 = new Edge(`${dto.id}_e0`, v0, v1)
-        const meshView = new MeasureLineView(this._threeScene, container, camera, renderer)
-        const entity   = new MeasureLine(dto.id, dto.name, [v0, v1], [e0], meshView)
+        const meshView = new MeasureLineView(this._threeScene, container, camera, renderer, measures.kind === MEASURE_KIND.DISTANCE)
+        const entity   = new MeasureLine(dto.id, dto.name, [v0, v1], [e0], meshView, measures)
         meshView.update(entity.p1, entity.p2)
         entities.push(entity)
       } else if (dto.type === 'ImportedMesh') {
@@ -885,13 +885,12 @@ export class SceneService extends EventEmitter {
       if (!camera || !renderer) return null
       const p1 = new Vector3(dto.p1.x, dto.p1.y, dto.p1.z)
       const p2 = new Vector3(dto.p2.x, dto.p2.y, dto.p2.z)
+      const measures = measuresFromDto(dto, remapId)   // before the view: a refused entry leaves nothing behind
       const v0 = new Vertex(`${newId}_v0`, p1)
       const v1 = new Vertex(`${newId}_v1`, p2)
-      if (dto.anchorRef0) v0.anchorRef = dto.anchorRef0
-      if (dto.anchorRef1) v1.anchorRef = dto.anchorRef1
       const e0 = new Edge(`${newId}_e0`, v0, v1)
-      const meshView = new MeasureLineView(this._threeScene, container, camera, renderer)
-      const entity   = new MeasureLine(newId, dto.name ?? 'Measure', [v0, v1], [e0], meshView)
+      const meshView = new MeasureLineView(this._threeScene, container, camera, renderer, measures.kind === MEASURE_KIND.DISTANCE)
+      const entity   = new MeasureLine(newId, dto.name ?? 'Measure', [v0, v1], [e0], meshView, measures)
       meshView.update(entity.p1, entity.p2)
       return entity
     }
@@ -1263,9 +1262,8 @@ export class SceneService extends EventEmitter {
       frame.meshView.updateConnectionLine(parentWorldPos)
     }
 
-    // Re-resolve all anchored MeasureLine endpoints so they follow their
-    // referenced geometry elements (ADR-028).
-    this._updateAnchoredMeasures()
+    // Measurements follow what they measure (ADR-028 / ADR-213).
+    this._updateMeasurements()
 
     // Reposition mounted Annotated* entities (ADR-032 Phase H-2).
     // Must run after all CoordinateFrame poses are resolved.
@@ -1280,27 +1278,23 @@ export class SceneService extends EventEmitter {
   }
 
   /**
-   * Recomputes the world position of every anchored MeasureLine vertex.
-   * Called once per animation frame at the end of _updateWorldPoses().
-   * If the referenced object or element no longer exists the vertex stays at
-   * its last known position (no crash, silent degradation).
+   * Reads every measurement anew, once per animation frame at the end of
+   * _updateWorldPoses(): the endpoints go where the line is drawn now, and the
+   * view shows what it reads (ADR-213).
    */
-  _updateAnchoredMeasures() {
+  _updateMeasurements() {
     for (const obj of this._model.objects.values()) {
-      if (!(obj instanceof MeasureLine)) continue
-      let needsUpdate = false
-      for (const vertex of obj.vertices) {
-        if (!vertex.anchorRef) continue
-        const anchored = this._model.getObject(vertex.anchorRef.objectId)
-        if (!anchored) continue
-        const newPos = this._resolveAnchorPosition(vertex.anchorRef, anchored)
-        if (newPos) {
-          vertex.position.copy(newPos)
-          needsUpdate = true
-        }
-      }
-      if (needsUpdate) obj.meshView.update(obj.p1, obj.p2)
+      if (!(obj instanceof MeasureLine) || measuredRefs(obj.measures).length === 0) continue
+      this._readMeasurementInto(obj)
     }
+  }
+
+  /** @param {MeasureLine} line */
+  _readMeasurementInto(line) {
+    const reading = readMeasurement(line, id => this._model.getObject(id))
+    line.p1.copy(reading.p1)
+    line.p2.copy(reading.p2)
+    line.meshView.show(reading)
   }
 
   // ── Geometric Host Binding — mounts coordinate transform (ADR-032 Phase H-2) ─
@@ -2176,40 +2170,12 @@ export class SceneService extends EventEmitter {
   }
 
   /**
-   * Resolves the world position of a geometry element from an anchor reference.
-   * Returns null when the element cannot be found on the given object.
-   * @param {{ type: string, elementId: string }} anchorRef
-   * @param {object} obj  the scene object that owns the element
-   * @returns {import('three').Vector3|null}
-   */
-  _resolveAnchorPosition(anchorRef, obj) {
-    const { type, elementId } = anchorRef
-    if (type === 'vertex') {
-      const v = obj.vertices?.find(v => v.id === elementId)
-      return v ? v.position : null
-    }
-    if (type === 'edge') {
-      const e = obj.edges?.find(e => e.id === elementId)
-      if (!e) return null
-      return e.v0.position.clone().add(e.v1.position).multiplyScalar(0.5)
-    }
-    if (type === 'face') {
-      const f = obj.faces?.find(f => f.id === elementId)
-      if (!f) return null
-      const center = new Vector3()
-      f.vertices.forEach(v => center.add(v.position))
-      return center.divideScalar(f.vertices.length)
-    }
-    return null
-  }
-
-  /**
    * Returns a snapshot of the full scene connectivity graph (ADR-028).
    *
    * Nodes: every scene object (geometry + frames + annotations).
    * Edges:
    *   'frame'  — CoordinateFrame parentId chain (frame hierarchy)
-   *   'anchor' — MeasureLine endpoint anchored to a geometry element
+   *   'anchor' — a geometry element that a MeasureLine measures
    *
    * Use this for connectivity analysis: build an undirected adjacency list
    * from edges and run BFS/DFS to find connected components (clusters).
@@ -2330,11 +2296,7 @@ export class SceneService extends EventEmitter {
         edges.push({ from: obj.parentId, to: id, relation: 'frame' })
       }
       if (obj instanceof MeasureLine) {
-        for (const v of obj.vertices) {
-          if (v.anchorRef) {
-            edges.push({ from: v.anchorRef.objectId, to: id, relation: 'anchor', vertexId: v.id })
-          }
-        }
+        for (const ref of measuredRefs(obj.measures)) edges.push({ from: ref.objectId, to: id, relation: 'anchor' })
       }
     }
     for (const [, link] of this._model.links) {
@@ -4038,21 +4000,17 @@ export class SceneService extends EventEmitter {
   /**
    * Creates a MeasureLine entity + MeasureLineView and registers it in the scene.
    *
-   * When an endpoint was snapped to a geometry element, pass the corresponding
-   * anchor reference so the endpoint tracks the element as the object moves (ADR-028).
-   *
-   * @param {THREE.Vector3} p1         start endpoint (world space)
-   * @param {THREE.Vector3} p2         end endpoint (world space)
+   * @param {THREE.Vector3} p1         start of the line (world space)
+   * @param {THREE.Vector3} p2         end of the line (world space); where a ref
+   *   in `measures` says otherwise, the ref wins
    * @param {THREE.Camera}  camera     used by MeasureLineView for label projection
    * @param {THREE.WebGLRenderer} renderer  used for canvas bounds
    * @param {HTMLElement}   container  DOM element for the HTML label
-   * @param {{ p1?: { objectId:string, type:string, elementId:string },
-   *            p2?: { objectId:string, type:string, elementId:string } }} [anchorRefs={}]
-   *   Optional anchor references for each endpoint. When provided, the vertex
-   *   position is re-resolved from the referenced element every animation frame.
+   * @param {import('../domain/measurement.js').Measures} [measures]
+   *   What it measures. Default: the distance of two points that follow nothing.
    * @returns {import('../domain/MeasureLine.js').MeasureLine}
    */
-  createMeasureLine(p1, p2, camera, renderer, container, anchorRefs = {}) {
+  createMeasureLine(p1, p2, camera, renderer, container, measures = { kind: MEASURE_KIND.DISTANCE, from: null, to: null }) {
     const idx  = this._model.objects.size
     const id   = `ml_${idx}_${Date.now()}`
     const name = `Measure.${String(idx).padStart(3, '0')}`
@@ -4060,14 +4018,11 @@ export class SceneService extends EventEmitter {
     // Build Vertex + Edge graph before constructing the entity (ADR-021)
     const v0 = new Vertex(`${id}_v0`, p1.clone())
     const v1 = new Vertex(`${id}_v1`, p2.clone())
-    // Set anchor references if the endpoint was snapped to a geometry element (ADR-028)
-    if (anchorRefs.p1) v0.anchorRef = anchorRefs.p1
-    if (anchorRefs.p2) v1.anchorRef = anchorRefs.p2
     const e0 = new Edge(`${id}_e0`, v0, v1)
 
-    const meshView = new MeasureLineView(this._threeScene, container, camera, renderer)
-    const entity   = new MeasureLine(id, name, [v0, v1], [e0], meshView)
-    meshView.update(entity.p1, entity.p2)
+    const meshView = new MeasureLineView(this._threeScene, container, camera, renderer, measures.kind === MEASURE_KIND.DISTANCE)
+    const entity   = new MeasureLine(id, name, [v0, v1], [e0], meshView, Object.freeze(measures))
+    this._readMeasurementInto(entity)
     this._model.addObject(entity)
     this.emit('objectAdded', entity)
     return entity

@@ -45,7 +45,7 @@ test('it survives layout → scene → layout, and only a line may say it', () =
   assert.equal(validateLayoutDsl(dsl).valid, true)
   assert.equal(validateLayoutDsl(layout(line({ type: 'AnnotatedRegion' }))).valid, false)
   assert.equal(validateLayoutDsl(layout(line({ traffic: { kind: 'cars' } }))).valid, false)
-  for (const f of ['layout-1.1', 'context-0.7', 'scene-1.4']) {
+  for (const f of ['layout-1.1', 'context-0.7', 'scene-1.5']) {
     const found = []
     JSON.stringify(schemaOf(`${f}.schema.json`), (k, v) => { if (k === 'traffic') found.push(v.properties.kind.enum); return v })
     assert.deepEqual(found, [[...TRAFFIC_KINDS]], f)

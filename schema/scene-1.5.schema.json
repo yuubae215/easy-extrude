@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://easy-extrude.dev/schema/scene-1.4.json",
+  "$id": "https://easy-extrude.dev/schema/scene-1.5.json",
   "title": "SceneDTO",
-  "description": "Shape contract for the /api/scenes persistence payload (SceneSerializer v1.3, ADR-015/016/038; ADR-064 Phase 3). Designed on the Blender datablock principle: the GRAPH SKELETON (objects with typed refs, SpatialLink edges, transformGraph nodes/edges) is protected with additionalProperties:false; bulk GEOMETRY (ImportedMesh position/normal/index buffers) rides as an opaque base64 blob leaf whose envelope is validated but whose contents are not (semantic sanity is the consumer's THREE.Mesh contract). The BFF stamps `version`. The MEANING contract (ref resolution across objects/links/graph) is deferred to the domain reconstruct path, not expressed here.",
+  "description": "Shape contract for the /api/scenes persistence payload (SceneSerializer v1.5, ADR-015/016/038; ADR-064 Phase 3). Designed on the Blender datablock principle: the GRAPH SKELETON (objects with typed refs, SpatialLink edges, transformGraph nodes/edges) is protected with additionalProperties:false; bulk GEOMETRY (ImportedMesh position/normal/index buffers) rides as an opaque base64 blob leaf whose envelope is validated but whose contents are not (semantic sanity is the consumer's THREE.Mesh contract). The BFF stamps `version`. The MEANING contract (ref resolution across objects/links/graph) is deferred to the domain reconstruct path, not expressed here.",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "objects"],
   "properties": {
     "version": {
-      "const": "1.4",
+      "const": "1.5",
       "description": "Scene JSON version. Bound to SCENE_JSON_VERSION; stamped by the BFF on write."
     },
     "objects": { "type": "array", "items": { "$ref": "#/$defs/object" } },
@@ -185,17 +185,63 @@
     "measureLine": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type", "id", "p1", "p2"],
+      "required": ["type", "id", "p1", "p2", "measures"],
       "properties": {
         "type": { "const": "MeasureLine" },
         "id": { "type": "string" },
         "name": { "type": "string" },
         "p1": { "$ref": "#/$defs/vec3" },
         "p2": { "$ref": "#/$defs/vec3" },
-        "anchorRef0": { "type": ["string", "null"] },
-        "anchorRef1": { "type": ["string", "null"] }
+        "measures": { "$ref": "#/$defs/measures" }
       }
     },
+    "measures": {
+      "description": "What a MeasureLine measures (ADR-213). The number is not stored: it is read from the measured things. A null end of a distance is a point in space that follows nothing.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "from", "to"],
+          "properties": {
+            "kind": { "const": "distance" },
+            "from": { "oneOf": [{ "$ref": "#/$defs/elementRef" }, { "type": "null" }] },
+            "to": { "oneOf": [{ "$ref": "#/$defs/elementRef" }, { "type": "null" }] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "edge"],
+          "properties": {
+            "kind": { "const": "edgeLength" },
+            "edge": { "$ref": "#/$defs/edgeRef" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "from", "to"],
+          "properties": {
+            "kind": { "const": "faceGap" },
+            "from": { "$ref": "#/$defs/faceRef" },
+            "to": { "$ref": "#/$defs/faceRef" }
+          }
+        }
+      ]
+    },
+    "elementRef": {
+      "description": "One element of an object, by its place in the object's own list.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["objectId", "type", "index"],
+      "properties": {
+        "objectId": { "type": "string" },
+        "type": { "enum": ["vertex", "edge", "face"] },
+        "index": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "edgeRef": { "allOf": [{ "$ref": "#/$defs/elementRef" }, { "properties": { "type": { "const": "edge" } } }] },
+    "faceRef": { "allOf": [{ "$ref": "#/$defs/elementRef" }, { "properties": { "type": { "const": "face" } } }] },
     "coordinateFrame": {
       "type": "object",
       "additionalProperties": false,

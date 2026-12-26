@@ -1,0 +1,153 @@
+GOALS adr213_a_measurement_says_what_it_measures
+
+goal AMeasurementKeepsItsMeaning
+uuid eb2a0ee6-f0fd-4fe7-9bfa-e363fc89ff49
+summary "ADR-213 は p_operate を上げる: 測定の数字が、物を動かしても、保存して開き直しても、測ったときに言いたかったことを言い続ける"
+state Approved
+labels schema-adr, adr-213, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-213-a-measurement-says-what-it-measures.md"
+
+    context OnlyTwoPointsCouldBeMeasured
+    uuid aeecf943-6932-4e7a-9319-7df88797e492
+    summary "現状: 測れるのは 2 点の距離だけで、保存すると何を測ったかが消える (2026-12-26、main b9cc9e1)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 4c8871c9-80d5-4a00-9a67-38d236161b96
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 5f68c39b-2c1d-4968-9b6f-225a8e9bb3b5
+        summary "結論まで安く速く着く: 計算と保存を先に、画面なしで確かめる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 3748829d-ea9e-4e01-8c37-d9ee9044ca1e
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 8ca456aa-3e98-4956-8fae-26ba13b396f9
+                summary "1 段で、3 種類の測定が保存を通しても同じことを言うと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 7eba7b9c-5a87-4271-b3ea-99a548830e92
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 7230b91f-f9ba-4b5c-b25a-943d1d2a73cc
+                    summary "単体テストが、動かす・回す・書き出して読み直すを 3 種類で問う"
+                    artifacts
+                    - "src/domain/measurement.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 85ba8ae9-1ecd-4ce1-8a2e-67acce60b211
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 8c664d47-6550-49f7-a296-9e1396409652
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 2122b089-0a21-46cc-8c07-1267cd558a47
+                summary "測定は 3 種類の 1 つで、数字は毎回読む"
+                labels decision-D1
+
+                    context D1Form
+                    uuid a35b5920-6fab-43ea-a173-c64f39ed1928
+                    summary "一般形: 直和型と、元の値からの導出"
+
+                    justification D1Rejected
+                    uuid 3da54861-cbd4-470c-b3c8-6826d9822885
+                    summary "却下: 測ったときの数字も保存する — 動かすと 2 つの数字が食い違う"
+
+                    solution D1Evidence
+                    uuid 24dc276d-cf01-4e72-8588-92f14ddf8221
+                    summary "3 種類の読みと、2 回続けて動かしたあとの値を問う"
+                    artifacts
+                    - "src/domain/measurement.test.js"
+                    - "e2e/measure-file.spec.js"
+
+                goal D2Decision
+                uuid 31c27ba8-f77c-4e0c-9df3-73140a273f9e
+                summary "相手は物の番号と順番で指し、古い測定は 2 点の距離として開く"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid f0d14f19-1afd-47fd-97a5-1bd1d480d92a
+                    summary "一般形: 版つきの保存形式と、安定した参照。崩れ: 新しい版を古い画面が読めない"
+
+                    justification D2Rejected
+                    uuid 83ac5bf3-9afe-47f0-b621-38da614af9fd
+                    summary "却下: 版を上げずに欄を足す — 古い読み手が黙って捨てる"
+
+                    solution D2Evidence
+                    uuid 816d6073-385d-421b-a808-f6d97d083463
+                    summary "往復・番号の付け直し・古い版を問う"
+                    artifacts
+                    - "src/domain/measurement.test.js"
+                    - "e2e/measure-file.spec.js"
+
+                goal D3Decision
+                uuid 61b2a481-9f08-48fa-b8c7-d0e44386434d
+                summary "面の間隔は垂直に測り、平行でなければそう言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 34725c41-66bb-47de-889d-d87b6e45083a
+                    summary "一般形: 点と平面の距離"
+
+                    justification D3Rejected
+                    uuid e81b94a0-d061-4f6c-af38-f77a7cb5b055
+                    summary "却下: 面の中心どうしを結ぶ — 横のずれが混ざる"
+
+                    solution D3Evidence
+                    uuid dfc6a909-9586-4984-95ca-89e15c2e63c3
+                    summary "横のずれ・回転・平行の境目を問う"
+                    artifacts
+                    - "src/domain/measurement.test.js"
+
+                goal D4Decision
+                uuid 0b0f66bf-1e3b-4c65-91d4-3bea8a187d7d
+                summary "答えが無いときは古い数字を残さない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 165fb5f0-bb04-440e-bb17-2624ff690ee1
+                    summary "一般形: 失敗を値と別の型で表す"
+
+                    justification D4Rejected
+                    uuid ae91c737-a107-4f72-9957-1d041ce17eb6
+                    summary "却下: 最後の数字を残す — 無い物の寸法に見える"
+
+                    solution D4Evidence
+                    uuid faa8ca0f-e93e-49b3-8c64-949d7c6de94f
+                    summary "消したときと、Undo で戻したときを問う"
+                    artifacts
+                    - "src/domain/measurement.test.js"
+                    - "e2e/measure-file.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid acff2c1b-2ca5-40a0-b87d-e5b9a50191dc
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 8328f4d6-ead4-411c-97c3-9d4a021e3867
+            summary "残しと崩れごとに論じる"
+
+                goal AnOldPageCannotOpenANewFile
+                uuid 23861fdf-390e-49f0-8fc1-f145193ad091
+                summary "1.5 のファイルが更新前の画面で開けないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenOldPagesMatter
+                    uuid 09ac2c54-73fe-4a24-92a9-5c46cac4051c
+                    summary "崩れを開き直す条件: 更新前の画面で 1.5 のファイルを開けず困ったという報告が出る"
+
+                    solution TheCostIsRecorded
+                    uuid a2c644ae-e344-4282-a8af-1a429903a887
+                    summary "ADR-213 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-213-a-measurement-says-what-it-measures.md"

@@ -20,6 +20,7 @@ import { Solid }           from '../domain/Solid.js'
 import { Profile }         from '../domain/Profile.js'
 import { ImportedMesh }      from '../domain/ImportedMesh.js'
 import { MeasureLine }       from '../domain/MeasureLine.js'
+import { gateMeasuredLine }  from '../view/ChromeGates.js'
 import { CoordinateFrame }   from '../domain/CoordinateFrame.js'
 import { CONTEXTUAL }        from '../view/VisibilityAxes.js'
 import { reparentBlockedReason } from './frameParentOptions.js'
@@ -3284,6 +3285,11 @@ export class AppController {
       this._activeObj instanceof SpatialLink
     )) {
       this._uiView.showToast('Edit Mode is not available for this object type')
+      return
+    }
+    const measured = gateMeasuredLine(this._activeObj)
+    if (mode === 'edit' && !measured.enabled) {
+      this._uiView.showToast(measured.reason, { type: 'warn' })
       return
     }
     if (mode === 'edit' && isContainer(this._activeObj)) {

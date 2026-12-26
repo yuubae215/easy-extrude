@@ -30,5 +30,5 @@ test('the edge of the 100 mm Cube measures 100 mm, in the status bar and on the 
   await page.mouse.move(to.x, to.y)
   await expect(page.getByText('100 mm', { exact: true })).toHaveCount(1)   // the status bar
   await page.mouse.click(to.x, to.y)
-  await expect(page.locator('body > div').filter({ hasText: /^100 mm$/ })).toBeVisible()   // the line's label
+  await expect(page.locator('body > div').filter({ hasText: /^100 mm\s*X 0 · Y 100 · Z 0$/ })).toBeVisible()   // the line, selected as it is born
 })

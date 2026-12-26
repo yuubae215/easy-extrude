@@ -119,7 +119,7 @@ test('layout: an unclaimed relation must name things of the layout and a cell it
 
 test('layout ⇄ scene: unclaimed relations survive compile and decompile (ids and back to refs)', () => {
   const scene = compileLayout(legacyLayout())
-  assert.equal(scene.version, '1.4')
+  assert.equal(scene.version, '1.5')
   assert.ok(scene.links.every(l => !isRetiredRelationWord(l.semanticType)))
   assert.equal(scene.unclaimedRelations.length, 2)
   const ids = new Set(scene.objects.map(o => o.id))

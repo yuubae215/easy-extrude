@@ -3,8 +3,12 @@
  *
  * Graph model (ADR-021):
  *   Implements the LocalGeometry interface: vertices: Vertex[2], edges: Edge[1].
- *   `p1` / `p2` / `distance` are retained as @deprecated backward-compatible
+ *   `p1` / `p2` are retained as @deprecated backward-compatible
  *   getters to avoid breaking existing call sites at once.
+ *
+ * What it measures — a distance, an edge's length, a gap of two faces — is
+ * `measures`, set once at birth (ADR-213). The endpoints are where the line is
+ * drawn; `readMeasurement()` says what it reads.
  *
  * The line can be moved as a whole via Grab (G key) or repositioned endpoint-
  * by-endpoint via Edit Mode (Tab key → drag endpoint).
@@ -19,6 +23,9 @@
  */
 import { Vertex } from '../graph/Vertex.js'
 import { Edge }   from '../graph/Edge.js'
+import { MEASURE_KIND } from './measurement.js'
+
+const FREE_DISTANCE = Object.freeze({ kind: MEASURE_KIND.DISTANCE, from: null, to: null })
 
 export class MeasureLine {
   /**
@@ -27,8 +34,9 @@ export class MeasureLine {
    * @param {import('../graph/Vertex.js').Vertex[]} vertices  [v0, v1] — two endpoints
    * @param {import('../graph/Edge.js').Edge[]}     edges     [e0] — single edge
    * @param {import('../view/MeasureLineView.js').MeasureLineView} meshView
+   * @param {import('./measurement.js').Measures} [measures]  default: two points that follow nothing
    */
-  constructor(id, name, vertices, edges, meshView) {
+  constructor(id, name, vertices, edges, meshView, measures = FREE_DISTANCE) {
     this.id       = id
     this.name     = name
     /** @type {import('../graph/Vertex.js').Vertex[]}  2 endpoint vertices */
@@ -38,6 +46,7 @@ export class MeasureLine {
     /** @type {[]}  always empty — MeasureLine is 1D (no faces) */
     this.faces    = []
     this.meshView = meshView
+    this.measures = measures
   }
 
   // ── Backward-compatible getters (@deprecated — use vertices[i].position directly) ──
@@ -46,8 +55,6 @@ export class MeasureLine {
   get p1() { return this.vertices[0].position }
   /** @deprecated Use `vertices[1].position` */
   get p2() { return this.vertices[1].position }
-  /** World-space distance between the two endpoints (mm, the world unit — ADR-136). */
-  get distance() { return this.p1.distanceTo(this.p2) }
 
   // ── LocalGeometry interface ────────────────────────────────────────────────
 
@@ -72,16 +79,5 @@ export class MeasureLine {
    */
   move(startCorners, delta) {
     this.vertices.forEach((v, i) => { v.position.copy(startCorners[i]).add(delta) })
-  }
-
-  /**
-   * Updates both endpoints and refreshes the view.
-   * @param {import('three').Vector3} p1
-   * @param {import('three').Vector3} p2
-   */
-  setEndpoints(p1, p2) {
-    this.vertices[0].position.copy(p1)
-    this.vertices[1].position.copy(p2)
-    this.meshView?.update(this.p1, this.p2)
   }
 }

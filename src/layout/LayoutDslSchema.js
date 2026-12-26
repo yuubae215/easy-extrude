@@ -8,12 +8,12 @@
  *   How   → strategy + strategyOptions (linear / grid / stack / radial / manual)
  *   What  → entities (Solid dimensions, frame offsets, annotation vertices)
  *
- * Output: SceneSerializer v1.4 compatible JSON, loadable via importFromJson().
+ * Output: SceneSerializer v1.5 compatible JSON, loadable via importFromJson().
  */
 import { SEMANTIC_TYPES } from '../domain/SpatialLink.js'
 
 export const LAYOUT_DSL_VERSION = 'layout/1.1'
-export const SCENE_JSON_VERSION  = '1.4'
+export const SCENE_JSON_VERSION  = '1.5'
 
 // layout/1.1 (ADR-168 S2-2): the semanticTypes `above` / `adjacent` are retired;
 // what they said lives in `unclaimedRelations` (LegacyRelations.js). A
