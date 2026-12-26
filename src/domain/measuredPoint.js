@@ -7,7 +7,7 @@
  */
 import { AnnotatedLine } from './AnnotatedLine.js'
 import { AnnotatedPoint } from './AnnotatedPoint.js'
-import { FrameOrigin } from './FrameOrigin.js'
+import { FRAME_POINT, FrameOrigin } from './FrameOrigin.js'
 import { MeasureLine } from './MeasureLine.js'
 import { ELEMENT_TYPE, MEASURE_KIND, edgeReading, elementOf } from './measurement.js'
 
@@ -15,7 +15,10 @@ export const POINT_ON = Object.freeze({
   CORNER:      'corner',
   LINE_POINT:  'linePoint',    // an end or a bend of a drawn line
   MARKER:      'marker',       // a point somebody placed
-  ORIGIN:      'origin',       // of the coordinate frame `name`
+  ORIGIN:      FRAME_POINT.ORIGIN,   // of the coordinate frame `name`
+  ROBOT_BASE:  FRAME_POINT.BASE,     // of the robot `name`, like the next two
+  FLANGE:      FRAME_POINT.FLANGE,
+  TCP:         FRAME_POINT.TCP,
   CENTER:      'center',       // of a circle or an arc; `size` is its reading
   EDGE_MIDDLE: 'edgeMiddle',
   FACE_CENTER: 'faceCenter',
@@ -40,7 +43,7 @@ export function pointOn(ref, position, objectOf) {
   if (ref.type === ELEMENT_TYPE.FACE) return { on: POINT_ON.FACE_CENTER }
   if (ref.type === ELEMENT_TYPE.EDGE) return el.round ? { on: POINT_ON.CENTER, size: edgeReading(el) } : { on: POINT_ON.EDGE_MIDDLE }
   const obj = objectOf(ref.objectId)
-  if (obj instanceof FrameOrigin) return { on: POINT_ON.ORIGIN, name: obj.name }
+  if (obj instanceof FrameOrigin) return { on: obj.pointAt(ref.index), name: obj.name }
   if (obj instanceof MeasureLine || obj instanceof AnnotatedLine) return { on: POINT_ON.LINE_POINT }
   return { on: obj instanceof AnnotatedPoint ? POINT_ON.MARKER : POINT_ON.CORNER }
 }

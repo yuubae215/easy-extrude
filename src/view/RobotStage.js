@@ -442,6 +442,13 @@ export class RobotStage {
     return { position: marker.getWorldPosition(new THREE.Vector3()), quaternion: marker.getWorldQuaternion(new THREE.Quaternion()) }
   }
 
+  /** Where the DRAWN flange is, in whatever pose the arm shows; null while no arm is drawn. */
+  flangeWorldPosition() {
+    if (!this._toolGroup) return null
+    this._group.updateWorldMatrix(true, true)
+    return this._toolGroup.getWorldPosition(new THREE.Vector3())
+  }
+
   /**
    * World position of every movable joint's origin on the DRAWN arm, by name —
    * read-only, for the e2e that measures the drawn link lengths against the

@@ -283,6 +283,44 @@ artifacts
                     - "src/controller/snap/MeasurePicking.test.js"
                     - "src/service/SceneExporter.test.js"
 
+                goal D12Decision
+                uuid b5f572b0-26b4-47f1-8562-cff9615de196
+                summary "ロボットのフランジも測れる"
+                labels decision-D12
+
+                    context D12Form
+                    uuid 7f093468-8fcb-43a5-a6ad-2c64dc20aebc
+                    summary "一般形: 導出できる点は、保存した物の番号で名指しする"
+
+                    justification D12Rejected
+                    uuid c82c831e-a83c-4651-9e8b-cc88a9fde9f1
+                    summary "却下: フランジの CF を足す — 機種の寸法が 2 か所に書かれる"
+
+                    solution D12Evidence
+                    uuid 1d93f5e9-ab25-48ac-b252-039e72eaca80
+                    summary "ハンドの長さ 150 mm が、フランジから TCP までの距離として出る"
+                    artifacts
+                    - "e2e/measure-frame-phone.spec.js"
+
+                goal D13Decision
+                uuid 40abbaef-022d-4f55-856f-e8a922602403
+                summary "ロボットの点は、役割の言葉で呼ぶ"
+                labels decision-D13
+
+                    context D13Form
+                    uuid e5649d21-5d52-4371-a13b-18a68c21157b
+                    summary "一般形: 型が言葉を決める"
+
+                    justification D13Rejected
+                    uuid 125d4559-943d-4e35-b592-87265781f19f
+                    summary "却下: CF の名前だけを出す — TCP に Hand と付けた見本で、ハンドの原点に見えた"
+
+                    solution D13Evidence
+                    uuid c543e5f0-fa43-4d6b-a553-ebd3f866068d
+                    summary "名前が Hand の TCP も、TCP と出る"
+                    artifacts
+                    - "src/domain/measuredPoint.test.js"
+
         goal TheTradeoffsAreNamed
         uuid fe2902cb-49e3-4486-bf57-3192211f4f11
         summary "折り合いが名指しされている"
