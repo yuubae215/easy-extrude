@@ -108,6 +108,8 @@ export class MeasureLineView {
     /** @type {import('../domain/measurement.js').Reading|null}  what is shown */
     this._reading  = null
     this._selected = false
+    /** While the magnifier says the length, the label would say it twice. */
+    this._labelShown = true
   }
 
   // ── Geometry update ────────────────────────────────────────────────────────
@@ -180,7 +182,7 @@ export class MeasureLineView {
   }
 
   _updateLabel(p1, p2) {
-    if (!this._reading || !this._line.visible) { this._label.style.display = 'none'; return }
+    if (!this._reading || !this._line.visible || !this._labelShown) { this._label.style.display = 'none'; return }
     const mid  = p1.clone().add(p2).multiplyScalar(0.5)
 
     // Project to NDC then to screen pixels
@@ -217,6 +219,8 @@ export class MeasureLineView {
     this._reach.visible = visible && !!this._reading?.reach
     this._label.style.display = visible ? 'block' : 'none'
   }
+
+  setLabelShown(shown) { this._labelShown = shown }
 
   setObjectSelected(sel) {
     this._selected = sel

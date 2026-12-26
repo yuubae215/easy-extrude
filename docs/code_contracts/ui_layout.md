@@ -62,10 +62,10 @@ if (e.pointerType === 'touch') {
 - `UIView.showContextMenu` is dismissed on any outside `pointerdown` via a one-shot handler. `UIView.hideContextMenu()` is safe to call multiple times.
 - `UIView.showRenameDialog(currentName, callback)` renders an inline modal (not `window.prompt`) with an auto-focused input, OK/Cancel buttons, and Enter/Escape keyboard support.
 
-## Measure Point Placement (Mobile: Hold-to-Snap, Release-to-Confirm)
+## Measuring by Finger (tap picks, hold magnifies)
 
-- **Principle**: On touch devices, placement of a single point requires the user to see snap feedback before committing. A tap-and-release offers no time to adjust; hold-and-release does.
-- **Concrete Rule**: `MeasurePlacementHandler` owns its pointer handling. A press shows what would be picked, moving updates it, and the release picks it; while touching, nothing is picked on `pointerdown`. A second finger drops the press and turns the view (`SceneView.setFaceDrawActive`), so it never picks. With a mouse the right button turns the view, and cancels only when it did not move.
+- **Principle**: On touch devices, placement of a single point requires the user to see snap feedback before committing. A finger hides what is under it, so what it would take is shown beside it.
+- **Concrete Rule**: `MeasurePlacementHandler` owns its pointer handling (ADR-216 D3). A one-finger drag is the camera's; a tap picks; after 0.3 s at rest the magnifier opens, moving updates it, and the release picks. The camera hears `pointerdown` before the handler does, so it is switched off for that finger (`_holdCamera`) and comes back only when that finger lifts: giving it back earlier makes the view jump. A second finger, the right button or `pointercancel` drops the press and puts a moved end back. `Magnifier` copies the drawn picture, which WebGL allows only right after drawing: `SceneView.render()` calls `copy()`.
 
 ## Stack Mode (Grab)
 

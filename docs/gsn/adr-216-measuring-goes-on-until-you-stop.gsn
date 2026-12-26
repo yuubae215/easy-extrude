@@ -1,0 +1,172 @@
+GOALS adr216_measuring_goes_on_until_you_stop
+
+goal MeasuringGoesOnUntilYouStop
+uuid b0f7323c-44b3-403d-9ed0-526ad724bf6c
+summary "ADR-216 は p_operate を上げる: 長さを知りたい人が、部品を次々にタップするだけで測れ、指に隠れた所も狙ったとおりに選べる"
+state ToBeDeveloped
+labels schema-adr, adr-216, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-216-measuring-goes-on-until-you-stop.md"
+
+    context TheToolClosedAfterOne
+    uuid b4a128ca-25b0-40e8-8979-f46ff45337cb
+    summary "現状: 1 回測ると道具が閉じて必ず保存され、選ぶ所は指の下に隠れる (2026-12-26、ADR-213)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 775fd590-1ada-49d2-a912-b27ef1f4c596
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 8ca48489-5d79-47ce-8541-e278691f74d8
+        summary "結論まで安く速く着く: 選ぶ計算と保存の形は変えず、操作だけを替えて試す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 833d1618-f106-421a-8620-3101f391fda7
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid c8cf3432-bc72-47dd-825d-b99f3f11c128
+                summary "1 段で、拡大鏡がスマホの画面に収まり、指を覆わないと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid c84b9056-7538-4a03-9ebc-d76d1a5d25e7
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 0223abf5-1405-4c55-85bb-bc5871785057
+                    summary "単体テストが、画面のどこを押しても問う"
+                    artifacts
+                    - "src/view/Magnifier.test.js"
+
+                goal StageTrial
+                uuid 4972f84a-36b7-4db6-925a-ed90eeaacbaf
+                summary "当事者が自分のスマホで、続けて測り、狙った角を拡大鏡で選べると分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 93df5e67-26cd-40b1-bdfc-3fc5100dfefd
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption TryItOnThePhone
+                    uuid 18bb2e49-a5ea-40db-834b-a03db6412c29
+                    summary "続けて 3 か所を測り、長押しで角を選び、端を直し、1 本だけ残す。0.3 秒の長押しは早すぎないか、Keep を忘れて困ったか、迷った箇所を聞く 満期=DATE:2027-01-31"
+
+                    solution TheTrialIsStillOwed
+                    uuid b12c0bd3-79dc-479c-90ab-3a07bce46ee2
+                    summary "ADR-216 の「検証」が、まだ試していないと書く"
+                    artifacts
+                    - "docs/adr/ADR-216-measuring-goes-on-until-you-stop.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid e796087e-8186-4a24-83c5-7ba0aeaecfe1
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 93a3b26d-a684-4207-a01b-65ada2997e13
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 28bf9a45-a39b-46b0-bcd8-4939aaccea96
+                summary "道具は、閉じると言うまで開いている"
+                labels decision-D1
+
+                    context D1Form
+                    uuid c0934e72-7131-4c4b-94b8-a74197b89a4a
+                    summary "一般形: モードは、入った人が出るまで続く"
+
+                    justification D1Rejected
+                    uuid b4966333-f633-400d-bbda-cce527462df7
+                    summary "却下: 1 回で閉じる — 3 か所測ると、開く操作も 3 回になる"
+
+                    solution D1Evidence
+                    uuid 586a7d35-91b8-4792-97a6-c76042a0b3d5
+                    summary "押し直さずに次が測れ、何も無い所を押すと線が消える"
+                    artifacts
+                    - "e2e/measure-pick.spec.js"
+                    - "e2e/measure-pick-phone.spec.js"
+
+                goal D2Decision
+                uuid b9328bda-fd6a-42c8-b554-73b81f0b2247
+                summary "測っている線は 0 本か 1 本で、残すと言った線だけがシーンの物になる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 8a4f016b-d6b2-4e6b-b116-893540871b02
+                    summary "一般形: 下書きと確定を分ける"
+
+                    justification D2Rejected
+                    uuid a4af9771-ca64-4650-ba04-577486129958
+                    summary "却下: 測るたびに保存する — 確かめただけの線が一覧にたまる"
+
+                    solution D2Evidence
+                    uuid f4f94419-1cf4-45ff-9787-f2b479b5cea1
+                    summary "残した線だけが書き出しに入る"
+                    artifacts
+                    - "e2e/measure-pick.spec.js"
+                    - "e2e/measure-pick-phone.spec.js"
+
+                goal D3Decision
+                uuid 024aef9a-7f66-4049-8d0e-1e6e7dfb0db1
+                summary "指 1 本のドラッグは視点、タップは選ぶ、長押しは拡大鏡"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 208053ea-ba87-42b7-acdc-9702e0b8b75d
+                    summary "一般形: 1 つの答えを、光・拡大鏡・確定の 3 か所が読む"
+
+                    justification D3Rejected
+                    uuid abfbcc09-cf44-42d3-86a1-12e4e5520664
+                    summary "却下: 指 1 本で選ぶ — ほかの画面の視点の操作と食い違う"
+
+                    solution D3Evidence
+                    uuid b8a7ee26-5b7b-41cf-9a37-077e8fccaf25
+                    summary "長押しで拡大鏡に絵が出て、離すと選ばれ、その間は視点が動かない"
+                    artifacts
+                    - "e2e/measure-pick-phone.spec.js"
+
+                goal D4Decision
+                uuid 0401c015-cac8-44ab-9a1c-0156183b9b5d
+                summary "2 点の距離は端をつかんで直し、選べない所では最後の所に留まる"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 84c9b5a6-6056-4d5a-9fc8-0dbe9adcd396
+                    summary "一般形: 直前の正しい値を保つ編集"
+
+                    justification D4Rejected
+                    uuid b43ec7d0-f499-4e7d-9267-53890561115b
+                    summary "却下: 測り直す — 片方を間違えても両方を選び直す"
+
+                    solution D4Evidence
+                    uuid fec7584d-d0cf-47b3-9e9e-72e991b92407
+                    summary "端を下の角へ動かすと、長さがその場で変わる"
+                    artifacts
+                    - "e2e/measure-pick.spec.js"
+                    - "e2e/measure-pick-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 611e2860-aa7e-4c22-bff3-ca9796799425
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid f44245f2-6a81-4786-a7da-59ee0fbc06eb
+            summary "残しと崩れごとに論じる"
+
+                goal AnUnkeptLineIsGone
+                uuid 9fba0e94-1469-47f3-993e-2970396aaef6
+                summary "残さなかった線は戻らないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenALineIsMissed
+                    uuid 79a38c68-d36a-4c33-8d99-73b426e036bf
+                    summary "崩れを開き直す条件: 当事者が Keep を忘れて測り直したという報告が出る"
+
+                    solution TheCostIsRecorded
+                    uuid 07426277-9922-43d9-b910-724f7e9c57cc
+                    summary "ADR-216 の Consequences が書く"
+                    artifacts
+                    - "docs/adr/ADR-216-measuring-goes-on-until-you-stop.md"

@@ -1,6 +1,6 @@
 /**
  * MeasurePickView — lights up what a measurement has taken and what it would
- * take next, and draws the dashed line between them (ADR-213 D5).
+ * take next (ADR-213 D5). The line between them is a `MeasureLineView`.
  *
  * One mark for a corner, an edge and a face each, in the colours Edit Mode
  * already gives them. Drawn over everything: what is picked is always in sight,
@@ -12,7 +12,7 @@ import * as THREE from 'three'
 import { Line2 }        from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
-import { COLOR, hexNumber } from '../theme/tokens.js'
+import { hexNumber } from '../theme/tokens.js'
 import { SUBELEMENT_COLORS } from '../theme/semantic.js'
 
 const FACE_OPACITY = 0.45
@@ -68,36 +68,19 @@ class PickMark {
 export class MeasurePickView {
   /** @param {import('three').Scene} scene */
   constructor(scene) {
-    this._scene  = scene
-    this._first  = new PickMark(scene)
+    this._picked = [new PickMark(scene), new PickMark(scene)]
     this._aimed  = new PickMark(scene)
-    this._line = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({
-      color: hexNumber(COLOR.measure), dashSize: 0.15, gapSize: 0.08, depthTest: false,
-    }))
-    this._line.visible = false
-    this._line.frustumCulled = false
-    this._line.renderOrder = 1
-    scene.add(this._line)
   }
 
   /**
-   * @param {{ first: import('three').Vector3[]|null, aimed: import('three').Vector3[]|null,
-   *           line: [import('three').Vector3, import('three').Vector3]|null }} marks
+   * @param {{ picked: (import('three').Vector3[]|null)[], aimed: import('three').Vector3[]|null }} marks
    */
-  show({ first, aimed, line }) {
-    this._first.show(first)
+  show({ picked, aimed }) {
+    this._picked.forEach((mark, i) => mark.show(picked[i] ?? null))
     this._aimed.show(aimed)
-    this._line.visible = line !== null
-    if (!line) return
-    this._line.geometry.setAttribute('position', new THREE.Float32BufferAttribute(line.flatMap(p => [p.x, p.y, p.z]), 3))
-    this._line.computeLineDistances()
   }
 
   dispose() {
-    this._first.dispose()
-    this._aimed.dispose()
-    this._scene.remove(this._line)
-    this._line.geometry.dispose()
-    this._line.material.dispose()
+    for (const mark of [...this._picked, this._aimed]) mark.dispose()
   }
 }
