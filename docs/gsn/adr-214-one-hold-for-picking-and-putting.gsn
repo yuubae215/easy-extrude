@@ -2,9 +2,9 @@ GOALS adr214_one_hold_for_picking_and_putting
 
 goal OnePoseAnswersThemTogether
 uuid 318dc3a8-4236-4cbd-a32a-f13af71b9ca6
-summary "ADR-214 は p_operate を上げる: 掴める・置ける・見えるが yes のとき、それを全部満たす姿勢が 1 つ在り、3D で見られる"
+summary "ADR-214 は L_hidden を下げる: 掴める・置ける・手首カメラで見えるが、それぞれ実際に取れる 1 つの姿勢で判定され、取る側で決めた掴み方が置く側で覆ることが評価の時点で見える"
 state ToBeDeveloped
-labels schema-adr, adr-214, term-p-operate, change-presentation
+labels schema-adr, adr-214, term-l-hidden, change-judgement-scope
 artifacts
 - "docs/adr/ADR-214-one-hold-for-picking-and-putting.md"
 
