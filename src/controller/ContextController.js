@@ -2948,7 +2948,7 @@ export class ContextController {
     const beforeDoc = this._ctxService.getDoc()
     const afterDoc = this._ctxService.decidedWith(values, { rationale, by, keyring: this._keyring })
     return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, afterDoc, 'Decide on the values together', this._viewContext()), 'Could not decide')
-      .then(ok => { if (ok) this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together`, { type: 'info' }) })
+      .then(ok => { if (ok) this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together. Save the file to keep them.`, { type: 'info' }) })
   }
 
   /** The one writer of `valueSets[]`: one undo each, and nothing is drawn anew, for no geometry reads them. */

@@ -31,6 +31,9 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   expect(await places()).toEqual(stood)
   await shot(page, 'why')
 
+  // The arm on the button says which answer has the arm now.
+  await expect(page.locator('[data-arm-mark="shown"]')).toHaveCount(1)
+  await expect(page.locator('[data-many-answer="a_can_grip"] [data-arm-mark="shown"]')).toBeVisible()
   await page.locator('[data-why-close]').tap()
 
   // What a value is and what it moves, without a pointer to hover with; a name shows its thing.

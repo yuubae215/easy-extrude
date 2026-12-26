@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { store } from './uiStore.js'
 
 /** Decide on the values found together, in the bar they were found in, with a finger (ADR-219). */
@@ -45,6 +46,12 @@ test('a proposal is taken and decided on with a reason; the values before are ke
   await expect(page.locator('[data-value-set="A"]')).toContainText('5 / 8')
   expect(await places()).toEqual(stood)
   await expect.poll(() => store(page, 'return s.context.checks.every(c => c.status === "pass")')).toBe(true)
+  // What was decided is on this page only: the file that keeps it is one press away.
+  const saved = page.waitForEvent('download')
+  await page.locator('[data-save-decided]').tap()
+  const file = JSON.parse(readFileSync(await (await saved).path(), 'utf8'))
+  expect(file.decisions.find(d => d.nominals?.v_hand_length === 195)).toMatchObject({ status: 'agreed', rationale: 'Longer fingers clear the bench', decidedBy: ['robot_engineer'] })
+  expect(file.valueSets).toHaveLength(1)
   await shot(page, 'decided')
   await page.locator('[data-value-set="A"]').tap()
   await expect(count).toHaveText('5 of 8 say yes', { timeout: 30_000 })

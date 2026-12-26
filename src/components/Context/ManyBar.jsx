@@ -7,6 +7,8 @@ import { checkShort, countWords, decideWords, knobRangeWords, proposalWords, req
 import { questionParts } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { sameValues } from '../../context/ValueSets.js'
+import { RowMark } from '../Outliner/RowGlyphs.jsx'
+import { ROBOT_MARK } from '../../view/OutlinerRowMath.js'
 import { useActingActor } from './ActorPicker.jsx'
 import { Slider, SLIDER_CSS, ValueField } from './TrialBar.jsx'
 import { MARK, press, ValueBarShell } from './ValueBarShell.jsx'
@@ -28,6 +30,9 @@ export function ManyBar() {
 /** The one place for words. It keeps its height whatever it says, so that nothing below it moves while a slider is held. Three lines and no more: on a phone the fourth slider then shows its top, so it is seen that the list goes on. */
 const WORDS_HEIGHT = '54px'
 const small = { fontSize: '11px', color: COLOR.textSecondary }
+
+/** Is this check answered by posing the arm? Not whether it has a pose now: the mark's room must not come and go with an answer. */
+const asksArm = ({ kind, predicate }) => ['can_grip', 'can_place', 'robot_reach', 'collision_free'].includes(kind) || (kind === 'camera_sees' && predicate.lookDistance != null)
 
 /** Is this what somebody pressed to read about? */
 const isChosen = (bar, kind, ref) => bar.chosen?.kind === kind && bar.chosen.ref === ref
@@ -150,22 +155,27 @@ function KeptSet({ set, bar, narrow, onNote }) {
   )
 }
 
-/** Every answer as a button, on one line that slides sideways; the pressed one says why, and the arm takes its pose. */
+/**
+ * Every answer as a button, on one line that slides sideways; the pressed one says why, and the arm takes its pose.
+ * Raised, or they read as labels (told by the person who uses it, 2026-12-26); the robot marks the ones with a pose, bright on the one the arm is in.
+ */
 function Together({ bar, narrow, onChoose }) {
-  const chip = (ref, status, words) => {
+  const chip = ({ ref, status, words, arm, pose }) => {
     const { color } = CHECK_WORD[status], on = isChosen(bar, 'answer', ref)
     return (
       <button key={ref} type="button" data-many-answer={ref} data-status={status} aria-pressed={on} onClick={() => onChoose(ref)}
-        style={{ ...press(true), flexShrink: 0, whiteSpace: 'nowrap', minHeight: narrow ? '36px' : '26px', padding: '2px 8px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', borderColor: status === 'pass' ? COLOR.border : color, background: on ? COLOR.surfaceSunken : 'transparent' }}>
+        style={{ ...press(true), flexShrink: 0, whiteSpace: 'nowrap', minHeight: narrow ? '36px' : '26px', padding: '2px 8px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', borderColor: on ? COLOR.textPrimary : status === 'pass' ? COLOR.border : color, background: on ? COLOR.surfaceSunken : COLOR.surfaceRaised }}>
         <b style={{ color, display: 'inline-block', width: '12px' }}>{MARK[status]}</b> {words}
+        {arm && <span title="Shows its pose on the arm" data-arm-mark={ref === bar.shown ? 'shown' : ''} style={{ marginLeft: '6px', verticalAlign: '-2px', display: 'inline-block', visibility: pose ? 'visible' : 'hidden', opacity: ref === bar.shown ? 1 : 0.5 }}>
+          <RowMark mark={ROBOT_MARK} size={14} /></span>}
       </button>
     )
   }
-  const chips = [...bar.requirements.map(r => ({ ...r, words: <NumberWords {...requirementShort(r)} /> })), ...bar.checks.map(c => ({ ...c, words: checkShort(c) }))]
+  const chips = [...bar.requirements.map(r => ({ ...r, words: <NumberWords {...requirementShort(r)} /> })), ...bar.checks.map(c => ({ ...c, words: checkShort(c), arm: asksArm(c), pose: armCheckPose(c) !== null }))]
     .sort((a, b) => bar.order.indexOf(a.ref) - bar.order.indexOf(b.ref))
   return (
     <div data-many-answers style={{ flexShrink: 0, minHeight: narrow ? '36px' : '26px', display: 'flex', gap: '5px', overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -14px', padding: '0 14px' }}>
-      {chips.map(c => chip(c.ref, c.status, c.words))}
+      {chips.map(chip)}
     </div>
   )
 }
@@ -245,7 +255,8 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
         )}
       {set && button({ 'data-remove-set': set.label }, 'Remove', () => callbacks.onRemoveSet?.(set.ref), COLOR.border)}
       {deciding || why !== null ? button({ 'data-why-close': '' }, 'Back', onBack, COLOR.border)
-        : proposal.press && button({ 'data-take-proposal': '' }, proposal.press, onTake, COLOR.factTone)}
+        : proposal.saves ? button({ 'data-save-decided': '' }, proposal.press, () => callbacks.onExportCtxJson?.(), COLOR.factTone)
+          : proposal.press && button({ 'data-take-proposal': '' }, proposal.press, onTake, COLOR.factTone)}
     </div>
   )
 }

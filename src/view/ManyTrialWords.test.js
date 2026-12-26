@@ -36,6 +36,11 @@ test('the proposal: searching is not none, and none says what would have to give
   const said = (status, more) => proposalWords(bar({ kind: 'not_asked' }, { checks: [{ ref: 'c', status }], ...more })).says
   assert.match(said('pass'), /Nothing has to change/)
   assert.match(said('blocked', { open: ['c'] }), /Nothing has to change/)
+  // Decided, and still on the page only: the file is offered there, and not once a value is moved.
+  const v = { v_a: 1 }
+  const decided = values => proposalWords({ ...bar({ kind: 'not_asked' }, { checks: [{ ref: 'c', status: 'pass' }] }), decided: true, start: v, values })
+  assert.equal(decided(v).press, 'Save file')
+  assert.equal(decided({ v_a: 2 }).press, null)
   // Between a moved value and its answers the words are the ones of the search, not a third thing.
   assert.equal(said('fail'), proposalWords(bar({ kind: 'searching' })).says)
   assert.equal(said('fail', { answered: false }), 'Asking…')
