@@ -50,4 +50,5 @@ Tier: Fact (原則 #30)。
 
 - `src/domain/measurement.test.js` — 横のずれ、回転、平行の境目、消えた相手、3 種類の書き出しと読み直し、古い版、辞書との一致。
 - `e2e/measure-file.spec.js` — 測る・書き出す・開き直す・2 回続けて動かす、1.4 のファイル、消して戻す。
+- 当事者のスマホでは、まだ試していない。待ちは木の `StageTrial` が持つ (満期 2027-01-31)。
 - goal ごとの支えの正本は `docs/gsn/adr-213-a-measurement-says-what-it-measures.gsn`。

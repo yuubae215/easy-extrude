@@ -3,7 +3,7 @@ GOALS adr213_a_measurement_says_what_it_measures
 goal AMeasurementKeepsItsMeaning
 uuid eb2a0ee6-f0fd-4fe7-9bfa-e363fc89ff49
 summary "ADR-213 は p_operate を上げる: 測定の数字が、物を動かしても、保存して開き直しても、測ったときに言いたかったことを言い続ける"
-state Approved
+state ToBeDeveloped
 labels schema-adr, adr-213, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-213-a-measurement-says-what-it-measures.md"
@@ -39,6 +39,25 @@ artifacts
                     summary "単体テストが、動かす・回す・書き出して読み直すを 3 種類で問う"
                     artifacts
                     - "src/domain/measurement.test.js"
+
+                goal StageTrial
+                uuid 8170f378-3373-4ae6-a937-724734fbb36e
+                summary "当事者が自分のスマホで測り、数字を読み違えないと分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 20dd43fc-495e-4790-a6eb-47ec793136bd
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption TryItOnThePhone
+                    uuid b6e55ddb-22e9-418d-b8c4-74084e77b450
+                    summary "箱の角から角を測り、書き出して開き直し、箱を動かして数字が付いてくるかを見る。迷った箇所を聞く 満期=DATE:2027-01-31"
+
+                    solution TheTrialIsStillOwed
+                    uuid f8599972-ad37-46b8-ad25-dd78149ee2c9
+                    summary "ADR-213 の「検証」が、まだ試していないと書く"
+                    artifacts
+                    - "docs/adr/ADR-213-a-measurement-says-what-it-measures.md"
 
         goal TheDesignMirrorsGeneralForms
         uuid 85ba8ae9-1ecd-4ce1-8a2e-67acce60b211
