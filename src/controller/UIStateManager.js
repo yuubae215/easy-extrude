@@ -447,14 +447,10 @@ export class UIStateManager {
       ctrl._uiView.setStatus('')
       return
     }
-    const isReadOnly = ctrl._activeObj instanceof ImportedMesh
     const parts = [
       { text: ctrl._activeObj.name, bold: true, color: '#e8e8e8' },
       { text: 'selected', color: '#888' },
     ]
-    if (isReadOnly) {
-      parts.push({ text: 'read-only', color: '#ff9800' })
-    }
     ctrl._uiView.setStatusRich(parts)
     ctrl._uiView.appendInfoHint(
       ctrl._activeObj instanceof CoordinateFrame ? 'R' : null,

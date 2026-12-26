@@ -12,7 +12,7 @@ Detail file for `docs/CODE_CONTRACTS.md` Section 4.
 ## Read-Only Entity Early-Return Must Show Feedback
 
 - **Principle**: When an operation is silently blocked for a read-only entity type (`ImportedMesh`), the user sees no indication that the shortcut was consumed. This breaks the "shortcut -> visible effect" contract.
-- **Concrete Rule**: Any early-return that blocks `setMode('edit')` or `_startGrab()` for `ImportedMesh` must call `this._uiView.showToast('Imported geometry is read-only')` before returning. The Tab key handler must additionally guard `e.preventDefault()` so the browser's own Tab behavior is not suppressed when no mode transition occurs.
+- **Concrete Rule**: Any early-return that blocks an operation on an `ImportedMesh` (Edit, Rotate) must show the reason its gate in `ChromeGates.js` gives. Grab and Stack are open: an imported shape can be moved, and a gate must not lock what the operation itself allows (the phone's Grab button said "read-only" while a mouse could drag the shape). The Tab key handler must additionally guard `e.preventDefault()` so the browser's own Tab behavior is not suppressed when no mode transition occurs.
 
 ## Object Lifecycle Symmetry
 

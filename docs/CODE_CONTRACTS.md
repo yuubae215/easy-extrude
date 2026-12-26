@@ -303,7 +303,7 @@ Detail: `docs/code_contracts/memory_management.md`
 | Rule | Core Takeaway |
 |------|--------------|
 | WsChannel Listener Cleanup | Save bound handlers as instance properties; `removeEventListener` all 4 in `close()` |
-| Read-Only Entity Early-Return | Show `showToast('Imported geometry is read-only')` before any early-return that blocks op |
+| Read-Only Entity Early-Return | Show the reason of the `ChromeGates` gate before any early-return that blocks an op on an `ImportedMesh` (Edit, Rotate). Grab and Stack stay open: a gate never locks what the operation allows |
 | Object Lifecycle Symmetry | Every `scene.add()` must have matching `scene.remove()` + `.dispose()` in `dispose()` |
 | _clearScene Emit Order | Emit `objectRemoved` for each object BEFORE replacing `this._model` |
 | SceneSerializer Entity Coverage | Every domain entity must be explicitly handled (or commented) in `serializeScene()` |

@@ -52,7 +52,6 @@ export function gateMeasuredLine(obj) {
 /** Grab/Move availability for the selected entity (null = no selection). */
 export function gateGrab(obj) {
   if (!obj) return locked('Select an object first')
-  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
   if (obj instanceof SpatialLink) return locked('A link follows the things it joins — move one of them')
   if (obj instanceof CoordinateFrame) return gateFrameTransform(obj)
   return gateMeasuredLine(obj)
@@ -61,7 +60,7 @@ export function gateGrab(obj) {
 /** Rotate availability (`RotationHandler.start` turns Solids and frames only). */
 export function gateRotate(obj) {
   if (!obj) return locked('Select an object first')
-  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
+  if (obj instanceof ImportedMesh) return locked('An imported shape can be moved, not turned')
   if (obj instanceof CoordinateFrame) return gateFrameTransform(obj)
   if (obj instanceof Solid) return OPEN
   return locked('Rotate works on Solids and frames — select one')
@@ -70,7 +69,7 @@ export function gateRotate(obj) {
 /** Edit-mode availability (Solid / Profile / MeasureLine carry editable geometry). */
 export function gateEdit(obj) {
   if (!obj) return locked('Select an object first')
-  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
+  if (obj instanceof ImportedMesh) return locked('An imported shape can be moved, not edited')
   if (obj instanceof CoordinateFrame) return locked('Frames have no editable geometry — select a Solid or Sketch')
   if (isAnnotated(obj) || obj instanceof SpatialLink) return locked('This entity has no editable geometry')
   return gateMeasuredLine(obj)
@@ -96,9 +95,8 @@ export const gateMeasureKeep = (measured) => measured ? OPEN : locked('Measure s
 /** Stack-snap availability. */
 export function gateStack(obj) {
   if (!obj) return locked('Select an object first')
-  if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
   if (obj instanceof MeasureLine || obj instanceof CoordinateFrame || isAnnotated(obj) || obj instanceof SpatialLink) {
-    return locked('Stack works on Solids and Sketches — select one')
+    return locked('Stack works on bodies and Sketches — select one')
   }
   return OPEN
 }

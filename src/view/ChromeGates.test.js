@@ -42,10 +42,12 @@ test('a locked gate ALWAYS carries a reason; an open gate never does (no silent 
   }
 })
 
-test('gateGrab: selection required; imported geometry is read-only', () => {
+test('gateGrab: selection required; an imported shape can be moved', () => {
   assert.equal(gateGrab(null).enabled, false)
   assert.match(gateGrab(null).reason, /Select an object/)
-  assert.match(gateGrab(imported()).reason, /read-only/)
+  assert.equal(gateGrab(imported()).enabled, true)
+  assert.match(gateEdit(imported()).reason, /moved, not edited/)
+  assert.match(gateRotate(imported()).reason, /moved, not turned/)
   assert.equal(gateGrab(solid()).enabled, true)
   assert.equal(gateGrab(measure()).enabled, true)
 })
@@ -64,9 +66,9 @@ test('the line of a length or a gap is not moved or edited by itself (ADR-213)',
   assert.match(gateEdit(gap()).reason, /follows what it measures/)
 })
 
-test('gateStack excludes ImportedMesh / MeasureLine / annotated / links', () => {
+test('gateStack takes bodies and sketches, not MeasureLine / annotated / links', () => {
   assert.equal(gateStack(solid()).enabled, true)
-  assert.equal(gateStack(imported()).enabled, false)
+  assert.equal(gateStack(imported()).enabled, true)
   assert.equal(gateStack(measure()).enabled, false)
   assert.equal(gateStack(region()).enabled, false)
   assert.equal(gateStack(link()).enabled, false)
