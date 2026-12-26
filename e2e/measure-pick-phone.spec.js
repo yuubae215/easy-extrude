@@ -54,10 +54,10 @@ test('three measurements in a row with one finger, and only the kept ones stay',
   // Two corners, not kept; a tap where nothing is takes the line away.
   await tap(page, x - 50, y - 50, 100)
   await tap(page, x + 50, y + 50, 100)
-  await expect(label(page, /^141\.421 mm\s*$/)).toBeVisible()
+  await expect(label(page, /^141\.421 mm\s*X 100 · Y 100 · Z 0\s*Manhattan 200 mm$/)).toBeVisible()
   await button(page, 'Face').tap()
   await page.touchscreen.tap(60, 300)
-  await expect(label(page, /^141\.421 mm\s*$/)).toBeHidden()
+  await expect(label(page, /^141\.421 mm\s*X 100 · Y 100 · Z 0\s*Manhattan 200 mm$/)).toBeHidden()
 
   // The gap of two opposite faces: one finger turns the view between them, and picks nothing.
   await tap(page, x + 50, y, 50)

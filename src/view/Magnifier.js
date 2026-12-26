@@ -8,7 +8,7 @@
  *
  * Tier: Affordance (原則 #30). Nothing moves by itself.
  */
-import { COLOR } from '../theme/tokens.js'
+import { COLOR, Z } from '../theme/tokens.js'
 
 const SIZE_PX = 132
 const ZOOM = 2.5
@@ -39,7 +39,7 @@ export class Magnifier {
     el.dataset.testid = 'magnifier'
     Object.assign(el.style, {
       position: 'fixed', width: `${SIZE_PX}px`, height: `${SIZE_PX}px`, transform: 'translate(-50%, -50%)',
-      pointerEvents: 'none', zIndex: '60', display: 'none',
+      pointerEvents: 'none', zIndex: String(Z.overlay), display: 'none',
     })
     const canvas = this._canvas = document.createElement('canvas')
     canvas.width = canvas.height = Math.round(SIZE_PX * Math.min(devicePixelRatio, 2))

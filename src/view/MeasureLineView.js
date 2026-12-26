@@ -18,7 +18,33 @@
 import * as THREE from 'three'
 import { COLOR, hexNumber } from '../theme/tokens.js'
 import { distanceReading } from '../domain/measurement.js'
-import { axisDifferenceText, readingText } from './MeasureWords.js'
+import { axisDifferenceText, manhattanText, readingText } from './MeasureWords.js'
+
+/** Kept free around an end, so that it can be seen and taken hold of. */
+const END_CLEAR_PX = 16
+
+/**
+ * Where the label goes: beside the middle of the line, at the first place that
+ * covers neither end; below the line when there is none.
+ * @param {{x:number,y:number}[]} ends  the two ends on the screen
+ * @param {{w:number,h:number}} size    of the label
+ * @param {number} width                of the screen
+ * @returns {{x:number,y:number}} its top left corner
+ */
+export function labelPlace([a, b], { w, h }, width) {
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+  const inside = (x) => Math.max(4, Math.min(width - w - 4, x))
+  const rows = [mid.y - 10, mid.y - h - 8, mid.y + 8]
+  const places = [
+    ...rows.map(y => ({ x: mid.x + 8, y })),
+    ...rows.map(y => ({ x: mid.x - w - 8, y })),
+    { x: mid.x - w / 2, y: Math.min(a.y, b.y) - h - END_CLEAR_PX },
+    { x: mid.x - w / 2, y: Math.max(a.y, b.y) + END_CLEAR_PX },
+  ].map(({ x, y }) => ({ x: inside(x), y }))
+  const covers = ({ x, y }, p) =>
+    p.x > x - END_CLEAR_PX && p.x < x + w + END_CLEAR_PX && p.y > y - END_CLEAR_PX && p.y < y + h + END_CLEAR_PX
+  return places.find(p => !covers(p, a) && !covers(p, b)) ?? places.at(-1)
+}
 
 export class MeasureLineView {
   /**
@@ -87,7 +113,7 @@ export class MeasureLineView {
       position:      'fixed',
       pointerEvents: 'none',
       userSelect:    'none',
-      background:    'rgba(30, 30, 30, 0.82)',
+      background:    'rgba(30, 30, 30, 0.94)',
       color:         COLOR.measure,
       fontSize:      '12px',
       fontFamily:    'monospace',
@@ -108,8 +134,8 @@ export class MeasureLineView {
     /** @type {import('../domain/measurement.js').Reading|null}  what is shown */
     this._reading  = null
     this._selected = false
-    /** While the magnifier says the length, the label would say it twice. */
-    this._labelShown = true
+    /** How the measuring tool shows its own line; a kept line has the defaults. */
+    this._style = { ends: true, details: false, label: true }
   }
 
   // ── Geometry update ────────────────────────────────────────────────────────
@@ -182,15 +208,17 @@ export class MeasureLineView {
   }
 
   _updateLabel(p1, p2) {
-    if (!this._reading || !this._line.visible || !this._labelShown) { this._label.style.display = 'none'; return }
+    if (!this._reading || !this._line.visible || !this._style.label) { this._label.style.display = 'none'; return }
     const mid  = p1.clone().add(p2).multiplyScalar(0.5)
 
     // Project to NDC then to screen pixels
     const ndc = mid.clone().project(this._camera)
     const canvas = this._renderer.domElement
     const rect   = canvas.getBoundingClientRect()
-    const sx = (ndc.x  + 1) / 2 * rect.width  + rect.left
-    const sy = (-ndc.y + 1) / 2 * rect.height + rect.top
+    const onScreen = (p) => {
+      const q = p.clone().project(this._camera)
+      return { x: (q.x + 1) / 2 * rect.width + rect.left, y: (1 - q.y) / 2 * rect.height + rect.top }
+    }
 
     // Hide label if behind camera
     if (ndc.z > 1) {
@@ -198,16 +226,24 @@ export class MeasureLineView {
       return
     }
 
-    this._label.textContent  = this._labelText()
+    const text = this._labelText()
     this._label.style.display = 'block'
-    this._label.style.left   = `${Math.round(sx + 8)}px`
-    this._label.style.top    = `${Math.round(sy - 10)}px`
+    if (this._label.textContent !== text) {
+      this._label.textContent = text
+      this._labelSize = null
+    }
+    // Measured only when the words change: asking every frame would lay the page out every frame.
+    this._labelSize ??= { w: this._label.offsetWidth, h: this._label.offsetHeight }
+    const { x, y } = labelPlace([p1, p2].map(onScreen), this._labelSize, rect.right)
+    this._label.style.left = `${Math.round(x)}px`
+    this._label.style.top  = `${Math.round(y)}px`
   }
 
-  /** The answer; while the line is selected a distance also says how far along each axis. */
+  /** The answer; a selected distance also says how far along each axis, and their sum. */
   _labelText() {
     const text = readingText(this._reading)
-    return this._selected && this._saysAxes ? `${text}\n${axisDifferenceText(this._p1, this._p2)}` : text
+    if (!(this._style.details || (this._selected && this._saysAxes))) return text
+    return [text, axisDifferenceText(this._p1, this._p2), manhattanText(this._p1, this._p2)].join('\n')
   }
 
   // ── Visual state ───────────────────────────────────────────────────────────
@@ -220,7 +256,14 @@ export class MeasureLineView {
     this._label.style.display = visible ? 'block' : 'none'
   }
 
-  setLabelShown(shown) { this._labelShown = shown }
+  /**
+   * @param {{ ends: boolean, details: boolean, label: boolean }} style
+   *   `ends`: the balls at the ends · `details`: the lines a selected distance has · `label`: any words at all
+   */
+  setStyle(style) {
+    this._style = style
+    this._dot1.visible = this._dot2.visible = style.ends && this._line.visible
+  }
 
   setObjectSelected(sel) {
     this._selected = sel

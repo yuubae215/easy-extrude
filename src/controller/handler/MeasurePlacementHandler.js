@@ -21,7 +21,6 @@
  */
 import { S_MEASURE_PLACING } from '../../core/editorStates.js'
 import { COLOR } from '../../theme/tokens.js'
-import { SUBELEMENT_COLORS } from '../../theme/semantic.js'
 import { inputWords } from '../../view/InputWords.js'
 import { Magnifier } from '../../view/Magnifier.js'
 import { MeasureLineView } from '../../view/MeasureLineView.js'
@@ -370,9 +369,18 @@ export class MeasurePlacementHandler {
 
   _draw() {
     const { shown } = this
-    this._view.show({ picked: this._picks.map(p => this._shapeOf(p)), aimed: this._shapeOf(this._aimed.pick) })
+    const kind = shown?.measures.kind
+    this._view.show({
+      picked:  this._picks.map(p => this._shapeOf(p)),
+      aimed:   this._shapeOf(this._aimed.pick),
+      between: shown && kind !== MEASURE_KIND.EDGE_LENGTH ? [shown.reading.p1, shown.reading.p2] : null,
+    })
     this._line.setVisible(shown !== null)
-    this._line.setLabelShown(!(this._press?.touch && this._press.looking))
+    this._line.setStyle({
+      ends:    kind === MEASURE_KIND.FACE_GAP,   // the others end on what is lit
+      details: kind === MEASURE_KIND.DISTANCE,
+      label:   !(this._press?.touch && this._press.looking),   // the magnifier says it
+    })
     if (shown) this._line.show(shown.reading)
     this.updateStatus()
   }
@@ -383,7 +391,7 @@ export class MeasurePlacementHandler {
     const { shown, first, measured } = this
     const { miss } = this._aimed
     const parts = [{ text: 'Measure', bold: true, color: COLOR.measure }]
-    if (this._filter) parts.push({ text: `${FILTER_LABEL[this._filter]} only`, bold: true, color: SUBELEMENT_COLORS[this._filter] })
+    if (this._filter) parts.push({ text: `${FILTER_LABEL[this._filter]} only`, bold: true, color: COLOR.measure })
     if (shown) {
       parts.push({ text: readingText(shown.reading), bold: true, color: COLOR.measure })
       if (shown.measures.kind === MEASURE_KIND.DISTANCE) parts.push({ text: axisDifferenceText(shown.reading.p1, shown.reading.p2), color: COLOR.textSecondary })

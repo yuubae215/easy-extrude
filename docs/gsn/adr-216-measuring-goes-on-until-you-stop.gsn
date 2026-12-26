@@ -147,6 +147,46 @@ artifacts
                     - "e2e/measure-pick.spec.js"
                     - "e2e/measure-pick-phone.spec.js"
 
+                goal D5Decision
+                uuid df868eaa-a192-4b6f-9308-cb251cb0ea86
+                summary "選んだものは測定の色 1 つで光り、点・線・面は形が言う"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 2d6a28b4-6839-4edc-80e4-88849b9b901d
+                    summary "一般形: 1 つの意味に 1 つの色 (ADR-100)"
+
+                    justification D5Rejected
+                    uuid 82fc5727-8dc2-4aaa-bf35-649539dc68ad
+                    summary "却下: 種類ごとに色を変える — 形が言うことを色がもう一度言い、画面の色が増える"
+
+                    solution D5Evidence
+                    uuid d487ec5b-a439-4db8-9b08-2578c25353d3
+                    summary "選ぶ・直す・残すの間、光った所と数字が一致して最後まで通る"
+                    artifacts
+                    - "e2e/measure-pick.spec.js"
+                    - "e2e/measure-pick-phone.spec.js"
+
+                goal D6Decision
+                uuid c0041315-c46d-4bc9-a3b2-c450154f6d21
+                summary "2 点の距離は、軸ごとの差とその合計を添え、札は端を隠さない"
+                labels decision-D6
+
+                    context D6Form
+                    uuid c9693dc0-d372-4c28-82ce-f5909d0e52eb
+                    summary "一般形: L1 距離"
+
+                    justification D6Rejected
+                    uuid 172057ad-d7bf-49d0-935b-60365afffd32
+                    summary "却下: 合計だけを別の測定にする — 同じ 2 点を 2 回選ばせる"
+
+                    solution D6Evidence
+                    uuid f6e6f5a6-5ae1-4e11-b782-a0dea0d318de
+                    summary "差の合計と、札の置き場所を問う"
+                    artifacts
+                    - "src/view/MeasureWords.test.js"
+                    - "src/view/MeasureLineView.test.js"
+
         goal TheTradeoffsAreNamed
         uuid 611e2860-aa7e-4c22-bff3-ca9796799425
         summary "折り合いが名指しされている"

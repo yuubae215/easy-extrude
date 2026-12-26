@@ -62,7 +62,7 @@ test('the keys 1 2 3 narrow what is picked, the same key lifts it, and what cann
   await page.keyboard.press('3')
   await expect(page.getByText('A point is measured to another point')).toBeVisible()
   await press(page, x + 50, y + 50, 100)
-  await expect(label(page, /^70\.711 mm\s*$/)).toBeVisible()
+  await expect(label(page, /^70\.711 mm\s*X 50 · Y 50 · Z 0\s*Manhattan 100 mm$/)).toBeVisible()
   await expect(status(page)).toContainText('X 50 · Y 50 · Z 0')
   await page.keyboard.press('Escape')
 
@@ -101,27 +101,27 @@ test('the tool stays open: the next click starts the next one, an end can be dra
   // Two corners, 100 mm apart along Y; then the second end is dragged to the corner below it.
   await press(page, x + 50, y - 50, 100)
   await press(page, x + 50, y + 50, 100)
-  await expect(label(page, /^100 mm\s*$/)).toBeVisible()
+  await expect(label(page, /^100 mm\s*X 0 · Y 100 · Z 0\s*Manhattan 100 mm$/)).toBeVisible()
   const end = await toScreen(page, x + 50, y + 50, 100)
   const below = await toScreen(page, x + 50, y + 50, 0)
   await page.mouse.move(end.x, end.y)
   await page.mouse.down()
   await page.mouse.move(below.x, below.y, { steps: 6 })
-  await expect(label(page, /^141\.421 mm\s*$/)).toBeVisible()
+  await expect(label(page, /^141\.421 mm\s*X 0 · Y 100 · Z 100\s*Manhattan 200 mm$/)).toBeVisible()
   await page.mouse.up()
   await expect(status(page)).toContainText('X 0 · Y 100 · Z 100')
 
   // An edge right after, with nothing pressed between: the line before it is gone.
   await press(page, x + 50, y, 100)
   await expect(label(page, /^100 mm\s*$/)).toBeVisible()
-  await expect(label(page, /^141\.421 mm\s*$/)).toHaveCount(0)
+  await expect(label(page, /^141\.421 mm/)).toHaveCount(0)
   await page.keyboard.press('Enter')
 
   // Measured, not kept.
   await press(page, x - 50, y - 50, 100)
   await press(page, x + 50, y + 50, 100)
-  await expect(label(page, /^141\.421 mm\s*$/)).toBeVisible()
+  await expect(label(page, /^141\.421 mm\s*X 100 · Y 100 · Z 0\s*Manhattan 200 mm$/)).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(label(page, /^141\.421 mm\s*$/)).toHaveCount(0)
+  await expect(label(page, /^141\.421 mm/)).toHaveCount(0)
   expect(await lines()).toBe(1)
 })

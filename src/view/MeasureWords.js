@@ -17,6 +17,15 @@ export const axisDifferenceText = (p1, p2) =>
   ['x', 'y', 'z'].map(a => `${a.toUpperCase()} ${panelNumber(Math.abs(p2[a] - p1[a]))}`).join(' · ')
 
 /**
+ * How far it is from one point to the other going along the axes only: the sum
+ * of the three differences.
+ * @param {{x:number,y:number,z:number}} p1
+ * @param {{x:number,y:number,z:number}} p2
+ */
+export const manhattanText = (p1, p2) =>
+  `Manhattan ${lengthText(Math.abs(p2.x - p1.x) + Math.abs(p2.y - p1.y) + Math.abs(p2.z - p1.z))}`
+
+/**
  * The answer of a measurement: the length, or why there is none. An answer
  * that has no number never shows an old one.
  *
