@@ -41,7 +41,8 @@
  *
  * Not judged here (said in ADR-197): lens distortion, lighting, the part's colour
  * or reflection, occlusion by other things (the search's visibility gate), a camera
- * that rides on another frame (a wrist camera — its pose needs the arm's joints),
+ * that rides on a frame other than a robot's tcp (one on the tcp is judged by
+ * `WristCamera`, which finds the arm's pose and asks `judgeCameraSees` there),
  * a part that is not a box.
  *
  * Units: the layout's (mm, radians, px).
@@ -50,7 +51,7 @@
  */
 
 import { cameraDeclarationOf, cameraSensingOf, CAMERA_STATE } from '../domain/visionCamera.js'
-import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
+import { resolveHand, HAND_STATE, strokeTakes } from '../domain/robotHand.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { undecidedVariableIn } from './LayoutReferences.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
@@ -171,8 +172,9 @@ function resolveCameraSees(p, byRef) {
     blockedBy.push(`camera "${cameraRef}" declares no resolution (width × height px) — needed to count the pixels on "${p.target}"`)
   }
   if (cam.parentRef != null) {
-    blockedBy.push(`camera "${cameraRef}" rides on "${cam.parentRef}" — a camera on another frame (a wrist camera) is not judged yet; its pose needs the arm's joints`)
+    blockedBy.push(`camera "${cameraRef}" rides on "${cam.parentRef}" — a camera is judged where it stands in the world, or on a robot's tcp`)
   }
+  if (p.lookDistance != null) blockedBy.push(`the check asks a distance to look from (${p.lookDistance} mm), but camera "${cameraRef}" stands still — take lookDistance off the check, or put the camera on a robot's tcp`)
   if (!isVec(cam.position)) blockedBy.push(waitsForValue(`camera "${cameraRef}"`, cam.position) ?? `camera "${cameraRef}" has no position written in the layout`)
   const rot = cam.rotation == null ? IDENTITY : cam.rotation
   if (!isQuat(rot)) blockedBy.push(`camera "${cameraRef}" has a rotation that is not a quaternion`)
@@ -323,10 +325,9 @@ export function judgeHandFits({ hand, target, gripDepth }) {
   // A jaw: close across one axis of the part, approach along another.
   const clearance = hand.fingerClearance ?? 0
   const min = hand.minOpening ?? null
-  const fitsStroke = (w) => w + clearance <= hand.maxOpening && (min === null || w >= min)
   const ways = []
   for (const across of AXES) {
-    if (!fitsStroke(size[across])) continue
+    if (!strokeTakes(hand, size[across])) continue
     for (const along of AXES) {
       if (along === across) continue
       if (gripDepth == null || (hand.fingers.length >= gripDepth && size[along] >= gripDepth)) ways.push({ across, along })
@@ -340,7 +341,7 @@ export function judgeHandFits({ hand, target, gripDepth }) {
   }
   if (ways.length) return { pass: true, violations: [], detail }
   const widths = AXES.map(a => size[a])
-  const strokeOk = AXES.some(a => fitsStroke(size[a]))
+  const strokeOk = AXES.some(a => strokeTakes(hand, size[a]))
   return {
     pass: false,
     violations: [strokeOk

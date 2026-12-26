@@ -33,11 +33,16 @@
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
 import { CONFLICT_REF_PREFIX } from '../context/ContextDslSchema.js'
-import { layoutForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout } from '../context/LayoutReferences.js'
-import { trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
+import { layoutForChecks, predicateForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout } from '../context/LayoutReferences.js'
+import { changedThings, trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
+import { knobsOf, withValues } from '../context/ManyTrial.js'
 import { checksNaming } from '../context/SensingCheckOffers.js'
 import { checksAbout } from '../context/DocBuilder.js'
 import { isLookPlace } from '../domain/lookPlace.js'
+import { isPutPlace } from '../domain/putPlace.js'
+import { resolveHand } from '../domain/robotHand.js'
+import { isRobotModelId } from '../domain/robotModel.js'
+import { isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
 import { cameraDeclarationOf } from '../domain/visionCamera.js'
 import { validateContext } from '../context/ContextValidator.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
@@ -80,7 +85,8 @@ import {
 } from '../context/Agenda.js'
 import { trialScale, yesRanges } from '../context/TrialRange.js'
 import { variableWaitedFor } from '../context/SensingPreconditions.js'
-import { judgeArmPredicate, withUnseenBodies } from '../context/ArmPreconditions.js'
+import { withUnseenBodies } from '../context/ArmPreconditions.js'
+import { judgeInLayout } from '../context/PoseChecks.js'
 import { discoverySummary, checksSummary } from '../context/DiscoverySummary.js'
 import { declareOwner, undeclaredOwners, editPermission } from '../context/Ownership.js'
 import { keyCardinality, signatureFor } from '../context/Keyring.js'
@@ -920,6 +926,49 @@ export class ContextService extends EventEmitter {
   }
 
   /**
+   * What the bar that tries several values at once works on (ADR-215), or null when the
+   * document has fewer than two that can be moved. `request` is what the worker is opened with.
+   * `places` — by variable, the things whose place or shape it decides.
+   * @returns {{knobs: import('../context/ManyTrial.js').Knob[], places: Record<string, {ref: string, name: string}[]>, request: object}|null}
+   */
+  manyTrialOf() {
+    if (!this._doc) return null
+    const knobs = knobsOf(this._doc)
+    if (knobs.length < 2) return null
+    const models = new Set((this._doc.specification?.layout?.entities ?? []).flatMap(e => e.robotModel ?? []).filter(isRobotModelId))
+    const arms = Object.fromEntries(this._armOf ? [...models].map(id => [id, this._armOf(id)]) : [])
+    const places = Object.fromEntries(knobs.map(k => [k.ref, entitiesUsingVariable(this._doc, k.ref).map(e => ({ ref: e.ref, name: e.name ?? e.ref }))]))
+    return { knobs, places, request: { kind: 'open', doc: this._doc, arms, waiting: this._validatorResult.blockedChecks.map(b => b.check), unseen: this.bodiesOnlyOnScreen() } }
+  }
+
+  /**
+   * What these values would do in the 3D view: the things that move, and the tools that change.
+   * Nothing is judged here and nothing is written.
+   * @param {import('../context/ManyTrial.js').Values} values
+   * @returns {{things: import('../context/ValueTrial.js').TrialThing[], tools: {ref: string, mount: object, hand: object|null}[]}}
+   */
+  drawnWith(values) {
+    const tried = withValues(this._doc, values)
+    const tools = (layoutForChecks(tried)?.entities ?? []).filter(e => isRobotTcpFrame({ ...e, parentId: e.parentRef ?? null }) && isTcpMountedOn(e.mountedOn))
+      .map(e => ({ ref: e.ref, mount: { translation: e.position, rotation: e.rotation ?? { x: 0, y: 0, z: 0, w: 1 } }, hand: resolveHand(e.hand).hand ?? null }))
+    return { things: changedThings(this._doc, tried), tools }
+  }
+
+  /**
+   * The answers to these values as the bar shows them, in the document's order: a requirement
+   * with what its number comes to, a check as every panel shows one.
+   * @param {import('../context/ManyTrial.js').Values} values
+   * @param {[string, import('../context/ManyTrial.js').Answer][]} answers
+   */
+  rowsOfMany(values, answers) {
+    const byId = new Map(answers), tried = withValues(this._doc, values)
+    return {
+      requirements: (this._doc.requirements ?? []).filter(r => byId.has(r.ref)).map(requirement => ({ ref: requirement.ref, requirement, ...byId.get(requirement.ref) })),
+      checks: (this._doc.acceptance ?? []).filter(c => byId.has(c.ref)).map(c => this._checkRow({ check: c.ref, ...byId.get(c.ref) }, tried)),
+    }
+  }
+
+  /**
    * The cameras the document knows and the screen does not have yet, because where they
    * stand waits for a value (ADR-206 D1). A check can name one before that value is decided.
    * @returns {{ref: string, label: string}[]}
@@ -948,6 +997,16 @@ export class ContextService extends EventEmitter {
     }))
   }
 
+  /**
+   * The document's places to put a part down (ADR-214), by scene id, with the other
+   * directions each accepts (`null` = nobody said).
+   * @returns {{ref: string, id: string|null, name: string, turns: number[]|null}[]}
+   */
+  putPlaces() {
+    return (this._doc?.specification?.layout?.entities ?? []).filter(isPutPlace)
+      .map(e => ({ ref: e.ref, id: this.sceneIdForRef(e.ref), name: e.name, turns: e.putPlace.turns ?? null }))
+  }
+
   /** Whether a decision already carries this conflict's value. */
   conflictIsDecided(conflictRef) { return decisionFor(this._doc, conflictRef) !== null }
 
@@ -957,37 +1016,45 @@ export class ContextService extends EventEmitter {
   }
 
   _checksOf(doc, validatorResult) {
-    const byRef = new Map((doc?.acceptance ?? []).map(c => [c.ref, c]))
     const unseen = this.bodiesOnlyOnScreen()
-    const placeName = ref => doc.specification?.layout?.entities?.find(e => e.ref === ref && isLookPlace(e))?.name ?? null
-    return (validatorResult?.checkResults ?? []).map(judged => {
-      const check = byRef.get(judged.check)
-      const r = this._judgedOnScreen(judged, check?.predicate, unseen, doc)
-      return {
-        ref:        r.check,
-        status:     r.status,
-        violations: r.violations ?? [],
-        blockedBy:  r.blockedBy ?? [],
-        needs:      r.needs ?? [],      // ADR-197 D4 — declarations to set on the thing, not questions
-        takeIn:     r.takeIn ?? false,  // ADR-197 D9 — a press can bring what is unseen into the document
-        detail:     r.detail ?? null,
-        kind:       check?.predicate?.kind ?? null,
-        placeName:  placeName(check?.predicate?.target),   // ADR-208 — null = not about a place to look at
-        predicate:  check?.predicate ?? null,
-      }
-    })
+    return (validatorResult?.checkResults ?? []).map(judged => this._checkRow(this._judgedOnScreen(judged, unseen, doc), doc))
+  }
+
+  /** One check of a document with its answer, as every panel reads it. */
+  _checkRow(r, doc) {
+    const predicate = this._predicateOf(r.check, doc)
+    const named = (ref, is) => doc.specification?.layout?.entities?.find(e => e.ref === ref && is(e))?.name ?? null
+    return {
+      ref:        r.check,
+      status:     r.status,
+      violations: r.violations ?? [],
+      blockedBy:  r.blockedBy ?? [],
+      needs:      r.needs ?? [],      // ADR-197 D4 — declarations to set on the thing, not questions
+      takeIn:     r.takeIn ?? false,  // ADR-197 D9 — a press can bring what is unseen into the document
+      detail:     r.detail ?? null,
+      kind:       predicate?.kind ?? null,
+      placeName:  named(predicate?.target, isLookPlace),   // ADR-208 — null = not about a place to look at
+      putName:    named(predicate?.place, isPutPlace),     // ADR-214 — null = not about a place to put down
+      predicate,
+    }
+  }
+
+  /** What a check asks, its numbers read from the document's values (ADR-215 D3). */
+  _predicateOf(checkRef, doc) {
+    const predicate = (doc?.acceptance ?? []).find(c => c.ref === checkRef)?.predicate ?? null
+    return predicate && typeof predicate === 'object' ? predicateForChecks(predicate, doc) : predicate
   }
 
   /**
    * `withUnseenBodies`, kept while neither the verdict nor what is on the screen
    * changed: the panel and the summary both read it, and judging again costs a survey.
    */
-  _judgedOnScreen(judged, predicate, unseen, doc) {
+  _judgedOnScreen(judged, unseen, doc) {
     const key = JSON.stringify(unseen)
     const kept = this._onScreen.get(judged)
     if (kept?.key === key) return kept.result
-    const result = withUnseenBodies(judged, predicate, unseen,
-      more => judgeArmPredicate(predicate, layoutForChecks(doc), this._armOf, more))
+    const predicate = this._predicateOf(judged.check, doc)
+    const result = withUnseenBodies(judged, unseen, more => judgeInLayout(predicate, layoutForChecks(doc), this._armOf, more))
     this._onScreen.set(judged, { key, result })
     return result
   }

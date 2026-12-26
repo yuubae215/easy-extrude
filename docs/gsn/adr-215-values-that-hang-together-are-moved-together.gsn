@@ -1,0 +1,191 @@
+GOALS adr215_values_that_hang_together_are_moved_together
+
+goal FailingValuesComeWithWhatToChange
+uuid b7a6db7f-a9fc-4598-8c00-89c84f2ca0d6
+summary "ADR-215 は L_blind を下げる: 依存し合う値をまとめて動かすと全部の答えが一度に出て、通らないときは変える数のいちばん少ない組が示される"
+state Approved
+labels schema-adr, adr-215, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-215-values-that-hang-together-are-moved-together.md"
+
+    context OneUndecidedValueAtATime
+    uuid ce66621b-7e15-47ec-9da8-4b392848620d
+    summary "現状: 決まっていない値を 1 つだけ試せ、その値を待つ検査だけが答えた。2 つ以上の変数に掛かる要求は計算されず、何を変えればよいかは出なかった (2026-12-26、PR #574 の枝)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 4f28bae8-dc65-4bbb-8315-72ef6c7ca191
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 1046f30e-271a-4c8e-bf0f-3e73c8060b7a
+        summary "結論まで安く速く着く: 単独の試作で触って確かめてから、在る判定を呼ぶ形で本体に入れる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 7dbf968c-8282-44c1-9c4c-00a44bb95f3f
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 99c8252e-53ef-4620-94d5-67d53a13042c
+                summary "1 段で、答え・範囲・案が 1 つずつ問うた答えと食い違わないと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid a1a3bf1a-f1b6-41c3-8962-b5086ca13099
+                    summary "工数: 見積 1 commit / 実績 2026-12-26 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid bd7c8f09-b80a-44e4-8ebe-8b465f9728e3
+                    summary "使い回した答えを文書の読み直しと比べ、緑の範囲を全部の目盛りで問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 5c20edf8-051a-4b0d-9c56-9a6075d56bb7
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid bf4bafc9-15f9-4bc8-88a2-a221ea71960c
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 940f186f-2184-42d7-aafe-400c7a0954fd
+                summary "動かせるのは、範囲が分かり、要求・検査・配置のどれかが読む数の変数の全部"
+                labels decision-D1
+
+                    context D1Form
+                    uuid b8a4f0bb-7bde-4e2a-8b3e-515ad66910d6
+                    summary "一般形: 設計変数の集合と初期点"
+
+                    justification D1Rejected
+                    uuid c97c27a3-2ee1-425f-8641-0470a3c6366b
+                    summary "却下: 試したい変数を人に選ばせる — 選ばなかった値が縛っていることに気づけない"
+
+                    solution D1Evidence
+                    uuid 501361ad-1c52-40a8-b267-8b2b67f48ef1
+                    summary "始まりの値と、決まっていない値の扱いを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+
+                goal D2Decision
+                uuid cd2505e6-621e-493c-9c3d-739f71ccfd56
+                summary "全部の要求と検査に一度に答え、答えられないものは別に数える"
+                labels decision-D2
+
+                    context D2Form
+                    uuid c42a252b-06c4-4820-b451-b6dcef35a895
+                    summary "一般形: 制約充足の評価: 全制約を同じ点で評価する"
+
+                    justification D2Rejected
+                    uuid 4bf2dbc2-ff32-4217-b727-d67200703ca6
+                    summary "却下: 動かした値に関わる答えだけを出す — ほかで崩れたことが後から見つかる"
+
+                    solution D2Evidence
+                    uuid 4e6bbc0b-294c-4417-9aba-b3b591293ae8
+                    summary "答えの一覧と、数え方の言い分けを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+                    - "src/view/ManyTrialWords.test.js"
+
+                goal D3Decision
+                uuid a94fa87b-b658-49ad-b34d-e2ab29890ef4
+                summary "検査が問う数も変数で書け、検証と試しは同じ関数で判定する"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 3ce1f4b5-1bd9-4575-819a-13e6baf4ceb4
+                    summary "一般形: 変数の束縛を 1 つの環境で解く"
+
+                    justification D3Rejected
+                    uuid 3db9bf13-8575-49b5-a2d1-ea4a4ad23ac6
+                    summary "却下: 試すときだけ別の式で近似する — 決めた後の答えと食い違う"
+
+                    solution D3Evidence
+                    uuid e12fabe0-0100-4337-ba95-d772ab9fe3c4
+                    summary "決まっていない距離が何を決めればよいかを言い、試した答えが文書の答えと同じことを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+
+                goal D4Decision
+                uuid 8cc4b962-6364-4948-a493-42ccae078da1
+                summary "試しは文書を変えず、物は 1 か所にだけ描く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 80068870-d988-45f4-acef-4d74ce615572
+                    summary "一般形: 読み取りだけの仮定 (what-if)"
+
+                    justification D4Rejected
+                    uuid fa5b02b4-0557-407c-9bb8-eeb974588ead
+                    summary "却下: 値を動かすたびに文書へ書いて取り消しで戻す — 試した跡が履歴に残る"
+
+                    solution D4Evidence
+                    uuid ea50c32d-7f3f-4445-a9b4-749be851767d
+                    summary "文書が同じままで、閉じると元の答えに戻ることを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+                    - "e2e/try-together-phone.spec.js"
+
+                goal D5Decision
+                uuid ef22ae02-1604-4c0d-854e-b409aa8c151a
+                summary "案は変える値の数がいちばん少ない組で、無ければいちばん小さい譲り幅を言う"
+                labels decision-D5, not-homomorphic
+
+                    context D5Form
+                    uuid 8d2bbd18-b6e0-4599-8999-4b329d269c02
+                    summary "一般形: 最小変更の修復 (minimal repair)。崩れ: 2 つ以上を変える組は目の粗い格子の上だけを探し、最小であることは格子の上でしか言えない"
+
+                    justification D5Rejected
+                    uuid 79a2a41b-9538-4119-8761-b47aa7f0f9af
+                    summary "却下: 重み付きの点を最大にする組を返す — 今の設計から離れ、なぜその値かが読めない"
+
+                    solution D5Evidence
+                    uuid 5780517f-c635-47b2-93a2-5721b8fc3869
+                    summary "案が全部通り、1 つだけの変更では通らず、1 目盛り戻すと崩れ、言われたとおり譲ると通ることを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+                    - "src/view/ManyTrialWords.test.js"
+
+                goal D6Decision
+                uuid c5e363aa-b59b-4fe4-a4cf-7221b618e3a0
+                summary "計算はワーカーで、新しい値が来たら古い計算を止め、できた所から出す"
+                labels decision-D6
+
+                    context D6Form
+                    uuid d2710944-bf4f-4a1a-966c-ea5c2ba0a865
+                    summary "一般形: 取り消せる計算と、読む値で引くメモ化"
+
+                    justification D6Rejected
+                    uuid 71270792-533f-49cf-a7ed-e97a6cde1dbd
+                    summary "却下: 画面と同じ所で計算する — 案を探すあいだ指が止まる"
+
+                    solution D6Evidence
+                    uuid 53cba262-4808-4241-8eb3-04a6cfb8dde1
+                    summary "新しい値だけに答えることと、使い回しが読み直しと同じことを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 8e6bacad-d91a-4c03-8b62-87740fdd20a3
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid e14974e6-92a8-421e-9239-fda8b68e6d92
+            summary "残しと崩れごとに論じる"
+
+                goal ACombinationBetweenThePlacesCanBeMissed
+                uuid 97e0eb5d-4a3a-4280-bacc-dc188600269d
+                summary "格子のあいだに在る組を見落とすことを受け入れ、「見つからなかった」と試した数を言う"
+                labels from-D5, accepted-break
+
+                    assumption ReopenWhenAMissedCombinationIsReported
+                    uuid ba82c39d-6d72-4492-99fb-6a584de5f673
+                    summary "崩れを開き直す条件: 見つからないと言われたのに、手でつまみを動かすと通る組が見つかる"
+
+                    solution TheBreakIsRecorded
+                    uuid ff880b31-259f-4cea-b560-6a96bc806e96
+                    summary "ADR-215 の D5 と「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-215-values-that-hang-together-are-moved-together.md"

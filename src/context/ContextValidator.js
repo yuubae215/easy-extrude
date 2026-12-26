@@ -93,16 +93,16 @@ import { isZonePlaceType } from '../domain/zone.js'
 import { detectConflicts, detectNegotiationClusters } from './RequirementGraph.js'
 import { promoteAdmissible } from './AdmissiblePromotion.js'
 import { requiredKpis } from './RoleKpiCatalog.js'
-import { evaluatePredicate, MalformedPredicate } from './PredicateEngine.js'
-import { SENSING_PREDICATE_KINDS, resolveSensingOperands, MalformedSensingPredicate } from './SensingPreconditions.js'
-import { isNamedArmPredicate, judgeArmPredicate } from './ArmPreconditions.js'
+import { MalformedPredicate } from './PredicateEngine.js'
+import { MalformedSensingPredicate } from './SensingPreconditions.js'
+import { answerCheck } from './PoseChecks.js'
 import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS, criteriaElementOf } from './CriteriaCatalog.js'
 import { countUnheard, BLANK_FIELD } from './CriteriaElicitation.js'
 import { isEndUser, jobFunctionOf, writesLegacyStanceRole } from './ActorStance.js'
 import { lineStatus, lineDrift, LINE_STATUS, agreementOf } from './CriteriaLine.js'
 import { arrangementIssues, claimConflicts } from '../domain/arrangement.js'
 import { arrangementWorldOf } from '../layout/ArrangementReport.js'
-import { layoutForChecks, navigate } from './LayoutReferences.js'
+import { layoutForChecks, navigate, predicateForChecks } from './LayoutReferences.js'
 import { againstErrors } from './ValueAgainst.js'
 
 export { navigate } from './LayoutReferences.js'
@@ -688,31 +688,14 @@ export function validateContext(ctx, { armOf = null } = {}) {
         checkResults.push({ check: check.ref, status: 'blocked', blockedBy })
       } else {
         try {
-          // ADR-197: a sensing check names things of the layout. Resolve them
-          // here; a missing declaration blocks the check with what to declare.
+          // ADR-197: a sensing check names things of the layout, and a missing
+          // declaration blocks the check with what to declare.
           // Those sentences ride in `needs`, NOT `blockedBy`: blockedBy holds the
           // facts / questions a check waits on (answered on the Questions tab);
           // a missing declaration is set on the thing itself, so it is not a
           // blocked-by-question and not in `blockedChecks`.
-          let predicate = check.predicate
-          let unresolved = null
-          let judged = null
-          if (SENSING_PREDICATE_KINDS.includes(predicate.kind)) {
-            const r = resolveSensingOperands(predicate, judgedLayout())
-            if (r.blockedBy) unresolved = r.blockedBy
-            else predicate = { ...predicate, resolved: r.operands }
-          } else if (isNamedArmPredicate(predicate)) {
-            // ADR-197 S2: a robot and a part by name, measured from the layout.
-            judged = judgeArmPredicate(predicate, judgedLayout(), armOf)
-            unresolved = judged.blockedBy ?? null
-          }
-          if (unresolved) {
-            checkResults.push({ check: check.ref, status: 'blocked', blockedBy: [], needs: unresolved })
-          } else {
-            const res = judged ?? evaluatePredicate(predicate)
-            checkResults.push({ check: check.ref, status: res.pass ? 'pass' : 'fail', violations: res.violations,
-              ...(res.detail ? { detail: res.detail } : {}) })
-          }
+          const answer = answerCheck(predicateForChecks(check.predicate, ctx), judgedLayout(), armOf)
+          checkResults.push({ check: check.ref, ...answer, ...(answer.status === 'blocked' ? { blockedBy: [] } : {}) })
         } catch (err) {
           if (err instanceof MalformedPredicate || err instanceof MalformedSensingPredicate) {
             errors.push(`acceptance "${check.ref}": ${err.message}`)

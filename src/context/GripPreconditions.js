@@ -1,0 +1,151 @@
+/**
+ * GripPreconditions — "can this robot take hold of it" and "can it put it down there
+ * without letting go", each asked of ONE pose (ADR-214).
+ *
+ * `hand_fits` asks the stroke, `collision_free` asks a pose with the tool point ON the part.
+ * Both can say yes while the hand, let down far enough to hold, meets the wall of a tray.
+ * These two ask it all together:
+ *
+ *   can_grip  — some way to hold the part (`robotics/gripSurvey`) that fits the stroke, has the
+ *               fingers `gripDepth` deep, is reached, and touches nothing; with a
+ *               `preGraspDistance` also over that far straight in and out.
+ *   can_place — `can_grip`, and then one of the SAME ways to hold does as much where the part
+ *               is put down: a frame that carries `putPlace` (`domain/putPlace`), in its own
+ *               direction or one of the `turns` it accepts.
+ *
+ * A hand whose shape is not declared, or no `gripDepth`, blocks: without them there is no
+ * pose to ask about, and none is filled in.
+ *
+ * Not judged (said on the answer): the way between the two places and from the rest pose,
+ * whether the part slips or falls over, a hold that leans across the fingers.
+ *
+ * Pure. As in `ArmPreconditions`, the arm's shape is handed in.
+ *
+ * @module context/GripPreconditions
+ */
+
+import { readTarget, waitsForValue, judgeHandFits, MalformedSensingPredicate } from './SensingPreconditions.js'
+import { assertArmFields, readAround, readRobot, NO_ARM_HANDED_REASON } from './ArmPreconditions.js'
+import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
+import { hasShape, handMountGap, handTipZ } from '../domain/robotHand.js'
+import { isPutPlace, putPlaceIssues, partPutDown } from '../domain/putPlace.js'
+import { layoutWorldPose } from '../domain/lookPlace.js'
+import { mToMM } from '../domain/worldUnits.js'
+import { PHASE } from '../robotics/approachSurvey.js'
+import { surveyGrips, waysToHold, standsInTheWay } from '../robotics/gripSurvey.js'
+
+/** The two kinds this module judges. */
+export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place'])
+
+/**
+ * @param {object} p  a predicate of `GRIP_PREDICATE_KINDS`:
+ *   `{kind, robot, target, gripDepth, preGraspDistance?, clearance?, peopleClearance?}`, and `place` for `can_place`
+ * @param {object|null|undefined} layout
+ * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
+ * @param {{enclosed: Array<{name: string, corners: object[]}>}} [more]  as in `judgeArmPredicate`
+ * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
+ * @throws {MalformedSensingPredicate}
+ */
+export function judgeGripPredicate(p, layout, armOf, { enclosed } = { enclosed: [] }) {
+  const { kind } = p
+  assertArmFields(p)
+  if (p.gripDepth != null && !(Number.isFinite(p.gripDepth) && p.gripDepth > 0)) throw new MalformedSensingPredicate(`${kind}: gripDepth must be a number > 0 (mm) — got ${JSON.stringify(p.gripDepth)}`)
+  if (kind === 'can_grip' && p.place != null) throw new MalformedSensingPredicate('can_grip: place is asked by can_place')
+
+  const entities = Array.isArray(layout?.entities) ? layout.entities.filter(Boolean) : []
+  const byRef = new Map(entities.map(e => [e.ref, e]))
+  const blockedBy = []
+  const t = readTarget(byRef, p.target, kind)
+  if (t.blocked) blockedBy.push(t.blocked)
+  const r = readRobot(byRef, entities, p.robot, kind)
+  blockedBy.push(...(r.blockedBy ?? handGaps(r, p)))
+  const put = kind === 'can_place' ? readPutPlace(byRef, p) : null
+  if (put?.blocked) blockedBy.push(put.blocked)
+  const around = readAround(entities, p.target)
+  blockedBy.push(...around.blockedBy)
+  if (blockedBy.length === 0 && !armOf) blockedBy.push(NO_ARM_HANDED_REASON)
+  if (blockedBy.length) return { blockedBy }
+
+  const arm = armOf(r.modelId)
+  const { target } = t
+  const { obstacles, said } = around.of(p, r, arm, enclosed, Math.hypot(target.size.x, target.size.y, target.size.z))
+  const isCup = r.hand.kind === GRIPPER_KIND.SUCTION
+  const grips = waysToHold(r.hand, target.size, p.gripDepth ?? 0)
+  const ask = (/** @type {object[]} */ ways, /** @type {{center: object, rotation: object}} */ at) => surveyGrips({
+    arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), grips: ways, part: { ref: p.target, size: target.size, ...at },
+    obstacles, clearance: p.clearance ?? 0, straight: p.preGraspDistance ?? null,
+  })
+  const asked = p.preGraspDistance == null ? [PHASE.AT_PART] : [PHASE.AT_PART, PHASE.LINE]
+  /** What both answers say; `ok` / `okAt` / `example` / `stopped` are of the place the answer is about. */
+  const detailOf = (/** @type {object} */ survey, more = {}) => ({ ways: grips.length, asked, isCup, ...survey, ...said, ...more })
+
+  const fits = judgeHandFits({ hand: { ref: r.tcpRef, ...r.hand }, target, gripDepth: isCup ? null : p.gripDepth })
+  if (!fits.pass) return { pass: false, violations: fits.violations, detail: { ...detailOf(NOTHING_ASKED), at: AT.PICK } }
+
+  const pick = ask(grips, target)
+  if (kind === 'can_grip' || pick.ok === 0) return { ...answer(pick, AT.PICK, p), detail: detailOf(pick, { at: AT.PICK }) }
+
+  const shared = pick.okAt.map(i => grips[i])
+  let best = null
+  for (const turn of put.turns) {
+    const { position, rotation } = partPutDown(put.pose, target.size, turn)
+    const at = { center: position, rotation }
+    const inTheWay = standsInTheWay({ ...at, size: target.size }, obstacles)
+    const survey = inTheWay.length ? NOTHING_ASKED : ask(shared, at)
+    const tried = { turn, at, inTheWay, survey }
+    if (best === null || survey.ok > best.survey.ok || (best.survey.ok === 0 && survey.reached > best.survey.reached)) best = tried
+    if (survey.ok > 0) break
+  }
+  const { turn, survey, inTheWay, at } = best
+  const detail = detailOf(survey, { at: AT.PUT, gripped: pick.ok, turn, turnsAsked: put.turns, turnsSaid: put.said })
+  if (survey.ok > 0) return { pass: true, violations: [], detail }
+  if (inTheWay.length) return { pass: false, detail, violations: inTheWay.map(by => ({ kind: 'no_room_to_put_down', target: p.target, place: p.place, by })) }
+  // Would another way to hold it do? Then it is the change of hands that is missing, not the room.
+  const other = ask(grips.filter((_, i) => !pick.okAt.includes(i)), at).ok
+  const failed = answer(survey, AT.PUT, p)
+  return { pass: false, detail, violations: other > 0
+    ? [{ kind: 'no_shared_grip', robot: p.robot, target: p.target, place: p.place, atPick: pick.ok, atPlace: other }, ...failed.violations] : failed.violations }
+}
+
+/** Which of the two places an answer is about. */
+export const AT = Object.freeze({ PICK: 'pick', PUT: 'put' })
+
+const NOTHING_ASKED = Object.freeze({ reached: 0, ok: 0, okAt: Object.freeze([]), example: null, stopped: Object.freeze([]) })
+
+function answer(survey, at, p) {
+  if (survey.ok > 0) return { pass: true, violations: [] }
+  if (survey.reached === 0) return { pass: false, violations: [{ kind: 'no_way_to_hold_reaches', robot: p.robot, target: p.target, at }] }
+  return { pass: false, violations: survey.stopped.map(s => ({
+    kind: s.by === null ? 'line_not_followed' : 'touches', robot: p.robot, target: p.target, at,
+    phase: s.phase, ...(s.by === null ? {} : { by: s.by, part: s.part }), ways: s.directions,
+  })) }
+}
+
+/** What the hand still has to say before there is a pose to ask about. */
+function handGaps(r, p) {
+  if (!r.hand) return [`"${r.tcpRef}" declares no hand`]
+  if (!hasShape(r.hand)) return [`the hand on "${r.tcpRef}" does not say its shape — how far it goes in cannot be told without its housing and fingers`]
+  const gap = handMountGap(r.hand, mToMM(r.toolLength))
+  if (gap) return [`the hand on "${r.tcpRef}": ${gap}`]
+  if (r.hand.kind === GRIPPER_KIND.SUCTION) return p.gripDepth == null ? [] : [`the check asks a grip depth (${p.gripDepth} mm), but the hand on "${r.tcpRef}" is a suction cup — take gripDepth off the check, or use a jaw`]
+  return p.gripDepth == null ? ['how deep the fingers must hold (grip depth, mm)'] : []
+}
+
+function readPutPlace(byRef, p) {
+  if (typeof p.place !== 'string' || p.place === '') throw new MalformedSensingPredicate('can_place: place must name a frame that says parts are put down there')
+  const place = byRef.get(p.place)
+  if (!place) throw new MalformedSensingPredicate(`can_place: place "${p.place}" is not an entity of specification.layout`)
+  if (!isPutPlace(place)) throw new MalformedSensingPredicate(`can_place: "${p.place}" does not say that parts are put down there (putPlace)`)
+  const issues = putPlaceIssues(place.putPlace)
+  if (issues.length) return { blocked: `"${p.place}": ${issues.join('; ')}` }
+  for (let e = place, left = byRef.size; e && left > 0; e = byRef.get(e.parentRef), left--) {
+    if (e.ref === p.target) return { blocked: `“${place.name}” hangs from "${p.target}", the part to be put down — hang it from what the part is put on` }
+  }
+  const at = layoutWorldPose(byRef, place)
+  if (at.stops) {
+    return { blocked: waitsForValue(`"${at.stops.ref}"`, at.stops.position)
+      ?? `“${place.name}” hangs from "${at.stops.ref}", which has no place in the world written in the layout` }
+  }
+  const more = place.putPlace.turns
+  return { pose: at.pose, turns: [0, ...(more ?? [])], said: more !== undefined }
+}

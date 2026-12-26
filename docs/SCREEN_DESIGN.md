@@ -229,6 +229,18 @@ gate module.
   yet `One place` turns the view square to the face the camera sees and waits for a stroke across it; on a phone the bar folds to
   `Drag across the place to look at` with `Cancel` below, and the rectangle and its size in mm follow the finger. Two fingers turn the
   view. Then the view goes back and the answers are about that place. `Draw again` draws the same place anew.
+- **Trying values together (ADR-215):** with two or more values that have a range, the checks card has `Try values together`; the template
+  `Robot Cell — Decide Together` opens on it. The bar's title counts the answers (`5 of 8 say yes`, `not saved`, `Start again`). Below, one
+  place for words that keeps its height: `Change 2 values and every answer is yes`, the changes, `Try these`; or that nothing has to
+  change; or, with an answer pressed, why, and `Back`. Then every answer as a button on one line that slides sideways, in the order of
+  the first answers, the ones that said no first (pressed: the arm takes that pose), then one row per value: its name (pressed: what the
+  value is and what it moves, in the place for words; the names there show their things in 3D) and where it
+  works, a slider with that part green, the number. A range still being asked is pale. What the values move is drawn see-through in
+  place of the thing itself, the hand in its tried size. The checks card is away while the bar is open.
+- **Where a part is put down (ADR-214):** a plain frame's Declarations have `a part is put down here`; ticked, they list 90° / 180° / 270° as
+  directions that are fine too. A selected part then has one question per place, `Can “…” put it down at “…” without changing its hold?`,
+  next to `Can “…” take hold of it where it is?`. The answer says in how many ways, how far the hand leans, what stopped the others and
+  what was not looked at; `Show this pose` puts the arm there. A camera on the arm asks for `picture taken from (mm)`.
 - **Approving a value (ADR-211):** `awaiting approval ▸` in the Document tab and `Review and approve ▸` in Properties open a bar in the
   same place: the value, what the variable is, `Places` with the names of the things it places (pressed, they are shown in 3D), the
   checks' answers, who proposed it and why, `Approve`, and `All steps ▸` to the Cluster tab. A step that has to be settled first comes

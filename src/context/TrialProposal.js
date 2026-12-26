@@ -1,0 +1,107 @@
+/**
+ * TrialProposal — what to change when the values tried together do not all get a "yes"
+ * (ADR-215 D5). Without it the person searches blindly: which of five values, and which way.
+ *
+ * The fewest changed values win; among those, the least moved ones. One value alone is read off
+ * its green range, so the proposal never overlooks what the slider shows. For more, every value is tried at
+ * `PLACES` + 1 places of its scale, in every combination, one more changed value at a time. The
+ * first combination with every "yes" is the answer; each changed value is then walked back
+ * towards where it was for as long as every "yes" stays. When no combination has it, the number
+ * of a requirement that alone stands in the way, and how little it has to give, is said.
+ *
+ * It proposes and never sets. A combination between the places can be missed.
+ *
+ * Pure. Generators, one step per combination asked, so that a caller can stop between two.
+ */
+
+import { placesOn, rangeOf } from './ManyTrial.js'
+import { valueAt } from './TrialRange.js'
+
+export const PLACES = 8
+
+/**
+ * @typedef {{kind: 'found', values: import('./ManyTrial.js').Values, changed: string[]}} Found
+ * @typedef {{kind: 'none', tried: number, concession: {requirement: string, kpi: number, values: import('./ManyTrial.js').Values, changed: string[]}|null}} None
+ *   `concession` — the one requirement whose number would have to give, how far, and with which values
+ */
+
+/** Every way to choose `k` of a list. */
+function* choose(list, k, from = 0) {
+  if (k === 0) { yield []; return }
+  for (let i = from; i <= list.length - k; i++) for (const rest of choose(list, k - 1, i + 1)) yield [list[i], ...rest]
+}
+
+/** The combinations that change exactly `k` values, least moved first. */
+function combinations(knobs, values, k) {
+  const movesOf = ({ ref, scale }) => placesOn(scale, PLACES, values[ref]).filter(v => v !== values[ref])
+    .map(value => ({ ref, value, moved: Math.abs(value - values[ref]) / (scale.to - scale.from) }))
+  const all = [...choose(knobs, k)].flatMap(some => some.map(movesOf)
+    .reduce((sofar, moves) => sofar.flatMap(c => moves.map(m => ({ moves: [...c.moves, m], moved: c.moved + m.moved }))), [{ moves: [], moved: 0 }]))
+  return all.sort((a, b) => a.moved - b.moved)
+}
+
+/** The one value that gets there by moving least, from the ranges the sliders show; null when none does. */
+function* byOneAlone(asking, values, leaveOut) {
+  let least = null
+  for (const knob of asking.knobs) {
+    const { ref, scale } = knob, now = values[ref]
+    for (const { from, to } of yield* rangeOf(asking, values, knob, leaveOut)) {
+      const value = now < from ? from : to   // it is not in between: then every answer would be yes already
+      const moved = Math.abs(value - now) / (scale.to - scale.from)
+      if (!least || moved < least.moved) least = { ref, value, moved }
+    }
+  }
+  return least
+}
+
+const setTo = (values, moves) => ({ ...values, ...Object.fromEntries(moves.map(m => [m.ref, m.value])) })
+
+/**
+ * @param {import('./ManyTrial.js').Questions} asking
+ * @param {import('./ManyTrial.js').Values} values  where the search starts; not all "yes"
+ * @param {Set<string>} leaveOut  questions no value here answers
+ * @param {object[]} requirements  the document's, for what could give
+ * @returns {Generator<void, Found|None>}
+ */
+export function* proposalFrom(asking, values, leaveOut, requirements) {
+  const { knobs } = asking
+  const alone = yield* byOneAlone(asking, values, leaveOut)
+  if (alone) return { kind: 'found', values: { ...values, [alone.ref]: alone.value }, changed: [alone.ref] }
+  const canGive = new Map(requirements.filter(r => Number.isFinite(r.criterion?.value) && r.criterion.value !== 0).map(r => [r.ref, r.criterion.value]))
+  /** What a requirement alone might stand in the way of. Asked only when nothing is found: it costs the arm's checks. */
+  const near = []
+  let tried = 0
+  for (let k = 1; k <= knobs.length; k++) {
+    for (const { moves } of combinations(knobs, values, k)) {
+      const at = setTo(values, moves), changed = moves.map(m => m.ref)
+      const [no] = asking.refusals(at, leaveOut)
+      tried++
+      yield
+      if (no === undefined) return yield* nearer(asking, values, at, changed, leaveOut)
+      const kpi = canGive.has(no) ? asking.answerOf(no, at).kpi : null
+      if (kpi !== null) near.push({ requirement: no, kpi, values: at, changed, gives: Math.abs(kpi / canGive.get(no) - 1) })
+    }
+  }
+  for (const { gives, ...concession } of near.sort((a, b) => a.gives - b.gives)) {
+    const others = asking.refusals(concession.values, new Set([...leaveOut, concession.requirement]))
+    yield
+    if (others.length === 0) return { kind: 'none', tried, concession }
+  }
+  return { kind: 'none', tried, concession: null }
+}
+
+/** Each changed value as near to where it was as every "yes" allows, one after the other. */
+function* nearer(asking, was, found, changed, leaveOut) {
+  let at = found
+  for (const ref of changed) {
+    const { scale } = asking.knobs.find(k => k.ref === ref)
+    const stepOf = v => Math.round((v - scale.from) / scale.step)
+    let yes = stepOf(at[ref]), no = stepOf(was[ref])
+    while (Math.abs(yes - no) > 1) {
+      const m = Math.trunc((yes + no) / 2), next = { ...at, [ref]: valueAt(scale, m) }
+      if (asking.refusals(next, leaveOut).length === 0) { yes = m; at = next } else no = m
+      yield
+    }
+  }
+  return { kind: 'found', values: at, changed: changed.filter(ref => at[ref] !== was[ref]) }
+}

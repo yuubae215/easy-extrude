@@ -650,14 +650,17 @@ export function addLookPlace(doc, partRef, { position, rotation }, size = null) 
   return { doc: clone, ref }
 }
 
+/** Does a check ask about one of these — as its part, or as the place the part goes to? */
+const asksAbout = (check, refs) => refs.has(check?.predicate?.target) || refs.has(check?.predicate?.place)
+
 /** The checks that ask about a thing, by its ref. */
 export function checksAbout(doc, ref) {
-  return (doc?.acceptance ?? []).filter(c => c?.predicate?.target === ref)
+  return (doc?.acceptance ?? []).filter(c => asksAbout(c, new Set([ref])))
 }
 
 /** `clone` without the checks that ask about these refs; a check of a thing that is gone could not be read. */
 function _dropChecksAbout(clone, refs) {
-  if (clone.acceptance) clone.acceptance = clone.acceptance.filter(c => !refs.has(c?.predicate?.target))
+  if (clone.acceptance) clone.acceptance = clone.acceptance.filter(c => !asksAbout(c, refs))
 }
 
 /**
@@ -670,7 +673,21 @@ function _dropChecksAbout(clone, refs) {
  * @param {{size?: number[]}|null} area
  * @returns {object} new doc
  */
-export function setLookArea(doc, ref, area) {
+export const setLookArea = (doc, ref, area) => setFrameDeclaration(doc, ref, 'lookArea', area)
+
+/**
+ * Say that a frame is a place to put a part down, which directions it accepts, or (`null`)
+ * that it is a plain frame again — then the checks about it go too (ADR-214).
+ * Input-immutable, as `setLookArea`.
+ *
+ * @param {object} doc
+ * @param {string} ref
+ * @param {{turns?: number[]}|null} place
+ * @returns {object} new doc
+ */
+export const setPutPlace = (doc, ref, place) => setFrameDeclaration(doc, ref, 'putPlace', place)
+
+function setFrameDeclaration(doc, ref, key, value) {
   const holder = doc.specification?.layout?.entities?.find(e => e.frames?.some(f => f.ref === ref))
   const inside = holder?.frames.find(f => f.ref === ref)
   const clone = inside
@@ -678,8 +695,8 @@ export function setLookArea(doc, ref, area) {
     : _clone(doc)
   const entity = clone.specification?.layout?.entities?.find(e => e.ref === ref)
   if (!entity) return clone
-  if (area === null) { delete entity.lookArea; _dropChecksAbout(clone, new Set([ref])) }
-  else entity.lookArea = _clone(area)
+  if (value === null) { delete entity[key]; _dropChecksAbout(clone, new Set([ref])) }
+  else entity[key] = _clone(value)
   return clone
 }
 

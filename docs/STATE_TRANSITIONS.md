@@ -1757,15 +1757,20 @@ stateDiagram-v2
 
 ---
 
-## The bar under the 3D view (ADR-209 / ADR-211)
+## The bar under the 3D view (ADR-209 / ADR-211 / ADR-215)
 
-`ContextController._valueBar`, one of three. It never stands with the requirements panel.
+`ContextController._valueBar`, one of four. It never stands with the requirements panel.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Closed
   Closed --> Try: Try a distance
   Closed --> Approve: awaiting approval / Review and approve
+  Closed --> Many: Try values together / the Decide Together template
+  Many --> Many: a value moved / Try these / Start again / the document changed
+  Many --> Closed: Close / requirements panel, Document intake, another file
+  Many --> Approve: awaiting approval
+  Try --> Many: Try values together
   Try --> Approve: awaiting approval
   Approve --> Try: Try a distance
   Approve --> Approve: approved, a step is left / Undo
