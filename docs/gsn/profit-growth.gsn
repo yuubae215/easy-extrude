@@ -496,6 +496,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-213-a-measurement-says-what-it-measures.gsn"
 
+                                    solution Adr220Tree
+                                    uuid a82076d6-22ec-4dbc-a16b-807a04fc83eb
+                                    summary "ADR-220 の論証木 (top goal AnImportedShapeIsMeasured) を吊る。CAD から取り込んだ部品の寸法を、図面と同じ言葉で、タップだけで知れる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-220-an-imported-shape-is-measured-by-its-edges-and-faces.gsn"
+
                                     solution Adr216Tree
                                     uuid 03890c9e-76d6-417a-8f0b-1441840a4288
                                     summary "ADR-216 の論証木 (top goal MeasuringGoesOnUntilYouStop) を吊る。長さを知りたい人が、部品を次々にタップするだけで測れ、指に隠れた所も狙ったとおりに選べる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

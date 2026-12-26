@@ -562,6 +562,8 @@ the Edit row stays; lifting the finger finishes the drag
 - Right-drag (mouse) or a one-finger drag (touch) turns the view; a tap picks
 - A finger held for 0.3 s opens a round magnifier beside it, with the length under it; sliding moves it, lifting picks
 - The two ends of a point-to-point line can be dragged. Where nothing can be taken, the end stays at the last place
+- An imported shape has the same three (ADR-220). A round edge reads its diameter (`⌀ 15 mm`), an arc its radius (`R 5 mm`);
+  under Vertex a round edge means its centre. A face that is not flat says `This face is not flat: pick its round edge`
 - The next pick after a finished one starts the next measurement. A press where nothing is takes the line away
 
 **The number**

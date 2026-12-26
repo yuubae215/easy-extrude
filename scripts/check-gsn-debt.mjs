@@ -888,7 +888,8 @@ if (outsideCi.length > 0) {
 // 2026-12-26: ADR-216 — 続けて測る道具と拡大鏡をスマホで試す待ちを 1 つ足した。
 // 2026-12-26: ADR-217 — STEP ファイルをスマホで取り込む待ちを 1 つ足した (同じ D1 の stage-trial)。
 // 2026-12-26: ADR-219 — 見ている組に決める操作をスマホで試す待ちを 1 つ足した (同じ D1 の stage-trial)。
-const OWNER_TRIAL_BASELINE = 10
+// 2026-12-26: ADR-220 — 取り込んだ部品の面・エッジ・円をスマホで測る待ちを 1 つ足した。
+const OWNER_TRIAL_BASELINE = 11
 const trials = []
 for (const tree of trees) {
   for (const n of readGsn(join(GSN_DIR, tree))) {

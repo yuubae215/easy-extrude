@@ -2878,6 +2878,8 @@ export class AppController {
   _onDblClick(e) {
     if (e.target !== this._sceneView.renderer.domElement) return
     if (this._scene.selectionMode !== 'object') return
+    // Two quick taps are two things to measure.
+    if (this._opState.is(S_MEASURE_PLACING)) return
     this._hitTest.updateMouse(e)
     // The same resolution every other pointer gesture uses (ADR-140). The copy
     // that lived here resolved Solid BEFORE CoordinateFrame and skipped the

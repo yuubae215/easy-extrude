@@ -272,6 +272,7 @@ from the two-slot tap history recorded at each canvas `pointerdown` (`_recordTap
 | Condition | Action |
 |-----------|--------|
 | Not object mode / non-canvas target | No-op |
+| While measuring (`S_MEASURE_PLACING`) | **Ignored** — two quick taps are two picks (ADR-220) |
 | 2 taps > 24px apart (`DOUBLE_TAP_SLOP_PX`) | **Rejected** — two separate taps the browser grouped |
 | Camera pose changed between the taps | **Rejected** — an orbit drag was straddled, so this is not a double-tap |
 | No hit **and** nothing selected | **Rejected** — `_focusSphere()` would fall back to the WHOLE SCENE, the largest possible jump for the least deliberate gesture |

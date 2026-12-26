@@ -27,11 +27,18 @@ export const POINT_PICK_PX = 25
 export const EDGE_PICK_PX = Object.freeze({ fine: 8, coarse: 16 })
 
 /**
+ * How many candidates are looked at, nearest first. Asking whether one is hidden
+ * costs a ray through every triangle, and behind a big imported shape there can
+ * be hundreds of them.
+ */
+const MAX_LOOKS = 12
+
+/**
  * @typedef {import('../../domain/measurement.js').ElementRef} ElementRef
  * @typedef {{ as: 'point'|'edge'|'face', ref: ElementRef|null, position: Vector3 }} Pick
- *   `ref` is null for a point that follows nothing: the ground, a corner of an imported shape.
+ *   `ref` is null for a point that follows nothing: the ground, a corner of a shape that tells no elements.
  *   `position` is where the thing was touched; for a point, the point itself.
- * @typedef {{ pick: Pick, miss: null } | { pick: null, miss: 'none'|'imported'|'inside'|'same' }} PickAnswer
+ * @typedef {{ pick: Pick, miss: null } | { pick: null, miss: 'none'|'imported'|'curvedFace'|'curvedEdge'|'inside'|'same' }} PickAnswer
  */
 
 const isShown = (obj) => obj.meshView?.cuboid ? obj.meshView.cuboid.visible : obj.meshView?.visible !== false
@@ -54,6 +61,16 @@ function nearestOnEdge(a, b, sx, sy, camera) {
   // A point halfway on the screen is not halfway along the edge under perspective.
   const u = from + (to - from) * (t / c1.w) / ((1 - t) / c0.w + t / c1.w)
   return { px: Math.hypot(p.x + t * dx - sx, p.y + t * dy - sy), position: a.clone().lerp(b, u) }
+}
+
+/** The nearest place of a line of points, or null behind the camera. */
+function nearestOnLine(points, sx, sy, camera) {
+  let best = null
+  for (let i = 1; i < points.length; i++) {
+    const at = nearestOnEdge(points[i - 1], points[i], sx, sy, camera)
+    if (at && !(best?.px <= at.px)) best = at
+  }
+  return best
 }
 
 /** Whether `p` lies on the convex quad (4 corners in loop order). */
@@ -103,12 +120,25 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx 
   const nearest = (candidates, px) => candidates
     .filter(c => c.px <= px)
     .sort((a, b) => a.px - b.px)
-    .find(c => inSight(c.position)) ?? null
+    .slice(0, MAX_LOOKS)
+    .find(c => inSight(c.seenAt ?? c.position)) ?? null
   const taken = ({ as, ref, position }) => sameRef(ref, first?.ref)
     ? { pick: null, miss: PICK_MISS.SAME }
     : { pick: { as, ref, position: position.clone() }, miss: null }
 
   const may = (kind) => (!filter || filter === kind) && filterFits(kind, first)
+
+  /** Where the pointer is nearest to edge `i` of an imported shape; null when it is clearly away from it. */
+  const edgeAt = (id, obj, i) => {
+    const { center, reach } = obj.edgeReach(i)
+    const depth = -center.clone().applyMatrix4(camera.matrixWorldInverse).z + reach
+    if (depth <= 0) return null
+    caster.setFromCamera(new Vector2(sx / innerWidth * 2 - 1, 1 - sy / innerHeight * 2), camera)
+    // mm that one pixel covers at the far side of the edge
+    const mm = 2 * (camera.isPerspectiveCamera ? depth : 1) / camera.projectionMatrix.elements[5] / innerHeight
+    if (caster.ray.distanceToPoint(center) > reach + 2 * edgePx * mm) return null
+    return nearestOnLine(elementOf(refTo(id, EDGE, i), objectOf).points(), sx, sy, camera)
+  }
 
   if (may(VERTEX)) {
     const points = []
@@ -120,6 +150,20 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx 
     // A measuring line ends on the corner it measured: the corner itself is offered first.
     const ordered = [...shown].sort(([, a], [, b]) => Number(a instanceof MeasureLine) - Number(b instanceof MeasureLine))
     for (const [id, obj] of ordered) {
+      if (obj.elements) {
+        obj.elements.vertices.forEach((_, i) => { const ref = refTo(id, VERTEX, i); offer(ref, pointOf(ref, objectOf)) })
+        if (filter !== VERTEX) continue
+        obj.elements.edges.forEach((e, i) => {
+          const ref = refTo(id, EDGE, i)
+          if (e.straight || e.round) offer(ref, pointOf(ref, objectOf))
+          // The centre of a hole is in the air: pressing the round edge means it too.
+          if (!e.round?.full) return
+          const rim = edgeAt(id, obj, i)
+          if (rim && rim.px <= edgePx) points.push({ as: PICK_AS.POINT, ref, position: pointOf(ref, objectOf), px: rim.px, seenAt: rim.position })
+        })
+        obj.elements.faces.forEach((f, i) => { if (f.corners) { const ref = refTo(id, FACE, i); offer(ref, pointOf(ref, objectOf)) } })
+        continue
+      }
       if (!obj.vertices) {
         for (const t of obj.meshView?.getSnapTargets?.(obj.name, { doVert: true, doEdge: false, doFace: false }) ?? []) offer(null, t.position)
         continue
@@ -135,19 +179,25 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx 
   }
 
   if (may(EDGE)) {
-    const edges = shown.flatMap(([id, obj]) => obj instanceof MeasureLine ? [] : (obj.edges ?? []).flatMap((e, i) => {
-      const at = nearestOnEdge(e.v0.position, e.v1.position, sx, sy, camera)
-      return at ? [{ as: PICK_AS.EDGE, ref: refTo(id, EDGE, i), ...at }] : []
+    const edges = shown.flatMap(([id, obj]) => obj instanceof MeasureLine ? [] : (obj.elements?.edges ?? obj.edges ?? []).flatMap((e, i) => {
+      const at = obj.elements ? edgeAt(id, obj, i) : nearestOnEdge(e.v0.position, e.v1.position, sx, sy, camera)
+      return at ? [{ as: PICK_AS.EDGE, ref: refTo(id, EDGE, i), curved: !!obj.elements && !e.straight && !e.round, ...at }] : []
     }))
-    const edge = nearest(edges, edgePx)
+    const edge = nearest(edges.filter(e => !e.curved), edgePx)
     if (edge) return taken(edge)
+    if (filter === EDGE && nearest(edges, edgePx)) return { pick: null, miss: PICK_MISS.CURVED_EDGE }
   }
 
   const front = aim(sx, sy)
   const [id, body] = front ? shown.find(([, o]) => o.meshView?.cuboid === front.object) : []
-  const imported = body && !body.vertices
+  const imported = body && !body.vertices && !body.elements
 
   if (may(FACE) && front) {
+    if (body.elements) {
+      const index = body.elements.faceOfTriangle[front.faceIndex]
+      if (!body.elements.faces[index].corners) return { pick: null, miss: PICK_MISS.CURVED_FACE }
+      return taken({ as: PICK_AS.FACE, ref: refTo(id, FACE, index), position: front.point })
+    }
     if (imported) return { pick: null, miss: PICK_MISS.IMPORTED }
     const index = (body.faces ?? []).findIndex((_, i) => liesOn(elementOf(refTo(id, FACE, i), objectOf).corners, front.point))
     if (index >= 0) return taken({ as: PICK_AS.FACE, ref: refTo(id, FACE, index), position: front.point })
