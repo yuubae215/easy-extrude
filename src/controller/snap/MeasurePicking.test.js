@@ -2,8 +2,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
+import { FrameOrigin } from '../../domain/FrameOrigin.js'
 import { ImportedMesh } from '../../domain/ImportedMesh.js'
 import { edgeReading, elementOf } from '../../domain/measurement.js'
+import { MeasureLine } from '../../domain/MeasureLine.js'
 import { Solid } from '../../domain/Solid.js'
 import { Vertex } from '../../graph/Vertex.js'
 import { shellCornerSets } from '../../domain/hollowBody.js'
@@ -42,9 +45,9 @@ function camera(kind = 'perspective') {
   return cam
 }
 
-const pickAt = (objects, p, { filter = null, first = null, cam = camera(), off = [0, 0], edgePx = EDGE_PICK_PX.fine } = {}) => {
+const pickAt = (objects, p, { filter = null, first = null, cam = camera(), off = [0, 0], edgePx = EDGE_PICK_PX.fine, marked = null } = {}) => {
   const s = projectToScreen(p, cam)
-  return pickForMeasure({ objects: new Map(objects.map(o => [o.id, o])), sx: s.x + off[0], sy: s.y + off[1], camera: cam, filter, first, edgePx })
+  return pickForMeasure({ objects: new Map(objects.map(o => [o.id, o])), sx: s.x + off[0], sy: s.y + off[1], camera: cam, filter, first, edgePx, marked })
 }
 const name = ({ pick, miss }) => pick ? `${pick.as}:${pick.ref ? `${pick.ref.type}${pick.ref.index}@${pick.ref.objectId}` : 'free'}` : `miss:${miss}`
 const cube = (opts) => box('cube', [0, 0, 50], [200, 200, 100], opts)
@@ -181,4 +184,51 @@ test('an imported shape is picked by its edges and flat faces, a round edge also
     }
     assert.deepEqual(byRim.ref, rim.pick.ref)
   }
+})
+
+test('the centre of a circle needs no filter: pointed at, marked, or by the rim once a point is asked for', () => {
+  const cam = camera(), at = V(30, 20, 40), part = disc('part', at)
+  const center = V(0, 0, 20).add(at), rim = V(0, -40, 20).add(at)
+  const under = V(0, 0, 0).add(at)   // the centre of the lower circle, inside the material
+  const isCenter = ({ pick }, p) => pick?.as === 'point' && pick.position.distanceTo(p) < 1e-3
+  assert.ok(isCenter(pickAt([part], center, { cam }), center))
+  assert.equal(pickAt([part], center, { cam, off: [0, EDGE_PICK_PX.fine + 1] }).pick.as, 'face', 'a little beside it the face is meant')
+  assert.equal(pickAt([part], rim, { cam }).pick.as, 'edge')
+
+  const free = pickAt([], V(200, -200, 0), { cam }).pick
+  assert.ok(isCenter(pickAt([part], rim, { cam, first: free }), center), 'where only a point goes, the rim is the centre')
+
+  const lower = pickAt([part], V(0, -40, 0).add(at), { cam }).pick
+  assert.equal(lower.as, 'edge')
+  assert.equal(isCenter(pickAt([part], under, { cam }), under), false, 'nobody can point at what is inside')
+  assert.ok(isCenter(pickAt([part], under, { cam, marked: lower.ref }), under), 'its mark is drawn over everything')
+
+  // On a circle smaller than a finger, the mark of the one just measured goes before its rim.
+  const far = camera()
+  far.position.multiplyScalar(8)
+  far.lookAt(0, 0, 50)
+  far.updateMatrixWorld()
+  const small = pickAt([part], rim, { cam: far, edgePx: EDGE_PICK_PX.coarse }).pick
+  assert.equal(small.as, 'edge')
+  assert.ok(isCenter(pickAt([part], rim, { cam: far, edgePx: EDGE_PICK_PX.coarse, marked: small.ref }), center))
+})
+
+test('a kept measurement does not stand in front of what it measured; its free end can be measured from', () => {
+  const kept = (measures) => new MeasureLine('kept', 'kept', [new Vertex('a', TOP_EDGE_MIDDLE.clone()), new Vertex('b', V(180, -180, 0))], [], { visible: true }, measures)
+  const edge = { objectId: 'cube', type: 'edge', index: 0 }
+  const half = kept({ kind: 'distance', from: edge, to: null })
+  assert.match(name(pickAt([cube(), half], TOP_EDGE_MIDDLE)), /^edge:edge\d+@cube$/)
+  assert.equal(name(pickAt([cube(), half], V(180, -180, 0))), 'point:vertex1@kept')
+  assert.equal(name(pickAt([cube(), kept({ kind: 'edgeLength', edge })], V(180, -180, 0))), 'point:free')
+})
+
+test('the origin of a frame is a point, also inside a body; a box\'s own Origin leaves the faces alone', () => {
+  const frame = (id, name, at) => new FrameOrigin(new CoordinateFrame(id, name, 'cube', null), at, { name: 'Cube' })
+  const base = frame('base', 'Robot', V(0, 0, 40)), own = frame('own', 'Origin', V(0, 0, 50))
+  assert.equal(name(pickAt([cube(), base], V(0, 0, 40))), 'point:vertex0@base')
+  assert.equal(name(pickAt([cube(), base], V(0, 0, 40), { filter: 'vertex' })), 'point:vertex0@base')
+  assert.match(name(pickAt([cube(), base], V(0, 0, 40), { filter: 'face' })), /^face:/)
+  assert.match(name(pickAt([cube(), own], V(0, 0, 50))), /^(face|edge):/)
+  const corner = pickAt([cube()], NEAR_CORNER).pick
+  assert.equal(name(pickAt([cube(), own], V(0, 0, 50), { first: corner })), 'point:vertex0@own')
 })

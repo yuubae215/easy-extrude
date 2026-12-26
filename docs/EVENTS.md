@@ -298,6 +298,7 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 
 - `e.preventDefault()` suppresses the browser default menu
 - When `grab.active`, acts as a trigger for `_cancelGrab()`
+- Opens no menu while an operation runs or a place tool is armed: Android sends it for any finger that stays down, also the one that opened the measuring magnifier (ADR-220 D7)
 
 ### Right-click (button === 2) — PC context menu (ADR-006)
 

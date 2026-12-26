@@ -66,6 +66,7 @@ if (e.pointerType === 'touch') {
 
 - **Principle**: On touch devices, placement of a single point requires the user to see snap feedback before committing. A finger hides what is under it, so what it would take is shown beside it.
 - **Concrete Rule**: `MeasurePlacementHandler` owns its pointer handling (ADR-216 D3). A one-finger drag is the camera's; a tap picks; after 0.3 s at rest the magnifier opens, moving updates it, and the release picks. The camera hears `pointerdown` before the handler does, so it is switched off for that finger (`_holdCamera`) and comes back only when that finger lifts: giving it back earlier makes the view jump. A second finger, the right button or `pointercancel` drops the press and puts a moved end back. `Magnifier` copies the drawn picture, which WebGL allows only right after drawing: `SceneView.render()` calls `copy()`.
+- A held finger belongs to the running operation: `contextmenu` opens the menu only in `S_OBJECT_IDLE` with no place tool (ADR-220 D7). Asked by `e2e/measure-pick-phone.spec.js`, which sends the event Android sends and Chromium's emulation does not.
 
 ## Stack Mode (Grab)
 
