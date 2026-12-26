@@ -10,6 +10,6 @@ Records of SQA / QC / ADR / UX validation runs conducted upon completion of each
 
 ## How to add a new report
 
-1. Run `/sqa`, `/qc`, `/adr`, `/ux` after completing a feature phase.
+1. Run `/sqa`, `/qc`, `/adr-validate` after completing a feature phase.
 2. Create `docs/validation/YYYY-MM-DD-<phase>.md` with findings.
 3. Add a row to the index table above.

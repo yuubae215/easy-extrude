@@ -1,6 +1,6 @@
 # Full Repository Validation — Orchestrator
 
-Run all four validators (SQA · QC · ADR · UX) against **every** source file in
+Run all three validators (SQA · QC · ADR) against **every** source file in
 the repository, not just recently changed ones.
 
 Pass an optional scope to `$ARGUMENTS` (e.g. `src/view/`) to restrict coverage.
@@ -9,7 +9,7 @@ Pass an optional scope to `$ARGUMENTS` (e.g. `src/view/`) to restrict coverage.
 
 ## Execution plan
 
-Run the four sub-validations **in parallel** (launch four Agent instances
+Run the three sub-validations **in parallel** (launch three Agent instances
 simultaneously):
 
 ### Agent 1 — SQA (all src/ + server/src/)
@@ -54,17 +54,6 @@ then verify each contract.
 Flag **gaps** — non-obvious design choices in the current code not covered by
 any existing ADR.
 
-### Agent 4 — UX (src/view/ + src/controller/ + index.html)
-
-Apply the checklist from `.claude/commands/ux.md` to:
-- `src/view/*.js`
-- `src/controller/AppController.js`
-- `index.html`
-
-Also read:
-- `docs/CODE_CONTRACTS.md` §2 and §3
-- `docs/ROADMAP.md` (Mobile Support section)
-
 ---
 
 ## Output format
@@ -76,7 +65,7 @@ Also read:
 Each agent reports findings in its own section, using the severity/category
 format defined in its validator command.
 
-After all four complete, produce a **combined executive summary**:
+After all three complete, produce a **combined executive summary**:
 
 ```
 === FULL REPOSITORY VALIDATION SUMMARY ===
@@ -84,13 +73,12 @@ After all four complete, produce a **combined executive summary**:
 SQA  : N issues (C critical, H high, M medium, L low) across X files
 QC   : N issues across X files. Categories: ...
 ADR  : N violations, G gaps across X files. ADRs checked: ...
-UX   : N issues across X files. Categories: ...
 
 Total actionable items: N
 Critical / blocking:    N
 ```
 
-List the top-5 highest-priority findings across all four validators,
+List the top-5 highest-priority findings across all three validators,
 ranked by severity.
 
 ---
