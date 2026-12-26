@@ -241,6 +241,7 @@ export function exportScene(scene, worldPoseOf) {
         attachedFrames: attachedFrames(obj.id, scene, worldPoseOf),
       }
       if (bufs?.offset) entry.offset = bufs.offset
+      if (bufs?.rotation) entry.rotation = bufs.rotation   // only when turned (ADR-217 D9)
       if (bufs?.positions) {
         entry.geometry = {
           positions: f32ToBase64(bufs.positions),

@@ -19,6 +19,7 @@ import { SceneService }    from '../service/SceneService.js'
 import { Solid }           from '../domain/Solid.js'
 import { Profile }         from '../domain/Profile.js'
 import { ImportedMesh }      from '../domain/ImportedMesh.js'
+import { isTurnable }        from '../domain/turnable.js'
 import { MeasureLine }       from '../domain/MeasureLine.js'
 import { gateMeasuredLine }  from '../view/ChromeGates.js'
 import { CoordinateFrame }   from '../domain/CoordinateFrame.js'
@@ -1734,7 +1735,7 @@ export class AppController {
           const angle = (e.clientX - this._objRotateStartX) * 0.01
           const quat  = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), angle)
           const obj   = this._activeObj
-          if (obj instanceof Solid && this._objRotateStartOrientation) {
+          if (isTurnable(obj) && this._objRotateStartOrientation) {
             // The one rotation entry, so the floor applies here too (ADR-169).
             this._service.applyPreviewRotation(obj, {
               segStartOrientation: this._objRotateStartOrientation,
@@ -4009,7 +4010,7 @@ export class AppController {
         // Re-snapshot segmentStart* so each new drag segment starts from current state.
         const obj = this._activeObj
         const s = this._rotateHandler.state
-        if (obj instanceof Solid) {
+        if (isTurnable(obj)) {
           // Re-snapshot segment-start triple for new drag segment (ADR-040)
           s.segStartOrientation = obj.orientation.clone()
           s.segStartPos         = obj._position.clone()
@@ -4256,8 +4257,8 @@ export class AppController {
           }
         }
 
-        // Ctrl+drag (rotate) only works for locally-editable objects (Cuboid).
-        this._objCtrlDrag = e.ctrlKey && !(obj instanceof ImportedMesh) && !(obj instanceof MeasureLine) && !(obj instanceof CoordinateFrame)
+        // Ctrl+drag (rotate) works for bodies, not for a line or a frame.
+        this._objCtrlDrag = e.ctrlKey && !(obj instanceof MeasureLine) && !(obj instanceof CoordinateFrame)
 
         // ADR-097 §Decision 5: the quick-drag plane had no entity branch at all —
         // every entity was dragged on the camera-facing plane, which is what made
@@ -4275,7 +4276,7 @@ export class AppController {
         if (e.ctrlKey) {
           this._objRotateStartX = e.clientX
           this._objRotateCentroid.copy(obj instanceof Solid ? obj._position : getCentroid(this._corners))
-          if (obj instanceof Solid) {
+          if (isTurnable(obj)) {
             // ADR-040: snapshot primary triple for snapshot-based rotate (no corner mutation)
             this._objRotateStartOrientation = obj.orientation.clone()
             this._objRotateStartPos         = obj._position.clone()
@@ -4768,9 +4769,9 @@ export class AppController {
         this._grabHandler.start()
         return
       }
-      // R: rotate (CoordinateFrame or Solid, ADR-019 / ADR-036)
+      // R: rotate (a frame or a body, ADR-019 / ADR-036 / ADR-217 D9)
       if ((e.key === 'r' || e.key === 'R') &&
-          (this._activeObj instanceof CoordinateFrame || this._activeObj instanceof Solid)) {
+          (this._activeObj instanceof CoordinateFrame || isTurnable(this._activeObj))) {
         this._rotateHandler.start()
         return
       }

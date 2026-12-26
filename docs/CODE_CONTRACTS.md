@@ -303,12 +303,12 @@ Detail: `docs/code_contracts/memory_management.md`
 | Rule | Core Takeaway |
 |------|--------------|
 | WsChannel Listener Cleanup | Save bound handlers as instance properties; `removeEventListener` all 4 in `close()` |
-| Read-Only Entity Early-Return | Show the reason of the `ChromeGates` gate before any early-return that blocks an op on an `ImportedMesh` (Edit, Rotate). Grab and Stack stay open: a gate never locks what the operation allows |
+| Read-Only Entity Early-Return | Show the reason of the `ChromeGates` gate before any early-return that blocks an op on an `ImportedMesh` (Edit). Grab, Stack and Rotate stay open: a gate never locks what the operation allows |
 | Object Lifecycle Symmetry | Every `scene.add()` must have matching `scene.remove()` + `.dispose()` in `dispose()` |
 | _clearScene Emit Order | Emit `objectRemoved` for each object BEFORE replacing `this._model` |
 | SceneSerializer Entity Coverage | Every domain entity must be explicitly handled (or commented) in `serializeScene()` |
 | SceneImporter KNOWN_TYPES Coverage | `KNOWN_TYPES` in `SceneImporter` must include every type in `serializeScene()` + `_deserializeEntities`; add in same commit as domain entity |
-| ImportedMesh Serialization | Base64 buffers; restore `cuboid.position` from `offset` BEFORE calling `initCorners()` |
+| ImportedMesh Serialization | Base64 buffers; `place(offset, rotation)` and set `orientation` BEFORE calling `initCorners()` |
 | THREE.Mesh Requires Valid Geometry | Never pass `null` to `new THREE.Mesh(null, mat)` — use `new THREE.BufferGeometry()` as placeholder; `updateMorphTargets()` throws on null geometry |
 | Zone Rim Ring Must Use Polygon Geometry | Use `ShapeGeometry` + polygon hole for the rim ring; `RingGeometry` always produces a circle regardless of Zone shape |
 | BoxHelper Forbidden for World-Space Baked Geometry | `THREE.BoxHelper` computes AABB; use `THREE.LineSegments`+`EdgesGeometry` for `MeshView` selection highlight so it matches the solid's actual orientation after rotation |

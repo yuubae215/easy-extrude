@@ -20,7 +20,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { shellCornerSets } from '../domain/hollowBody.js'
 import { geometryEngine } from '../service/GeometryEngine.js'
 import { EntityLabel } from './EntityLabel.js'
-import { COLOR, hexNumber, dim } from '../theme/tokens.js'
+import { RGB_DARK, RGB_HOVERED, RGB_SELECTED, RGB_VIOLATION } from './bodyLight.js'
+import { COLOR, hexNumber } from '../theme/tokens.js'
 import { SUBELEMENT_COLORS } from '../theme/semantic.js'
 import { prefersReducedMotion, onReducedMotionChange } from '../theme/motion.js'
 import {
@@ -39,27 +40,8 @@ import {
  */
 const BODY_COLOR = hexNumber(COLOR.entityDefault)
 
-/**
- * Emissive strengths for the three body cues, DERIVED from their tokens.
- *
- * They were three hand-written literals (`0x550000`, `0x112244`, `0x0a1522`),
- * which meant "a dim accent" had its own hex and stopped tracking `accent` the
- * moment the accent moved — exactly the second source §1.1 forbids. Selection
- * and hover are the same meaning at two strengths, so they are one token at two
- * factors, not two colours.
- */
 /** Face-snap marker tint — the sub-element KIND, not a state (theme/semantic.js). */
 const FACE_MARKER = hexNumber(SUBELEMENT_COLORS.face)
-
-const EMISSIVE_VIOLATION = hexNumber(dim(COLOR.dangerTone, 0.45))
-const EMISSIVE_SELECTED  = hexNumber(dim(COLOR.accent, 0.30))
-const EMISSIVE_HOVERED   = hexNumber(dim(COLOR.accent, 0.12))
-
-/** The same three cues as linear-RGB triples — the layers `_syncEmissive` blends. An imported body wears the same light. */
-const rgbOf = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b] }
-const RGB_VIOLATION = rgbOf(EMISSIVE_VIOLATION)
-export const RGB_SELECTED  = rgbOf(EMISSIVE_SELECTED)
-export const RGB_HOVERED   = rgbOf(EMISSIVE_HOVERED)
 
 /**
  * Where Edit Mode's dots sit: where a click is measured from — the corner for a
@@ -70,7 +52,6 @@ const PICK_DOTS = Object.freeze({
   edge:   corners => getEdgePivotCandidates(corners).map(c => c.position),
   face:   () => [],
 })
-export const RGB_DARK      = [0, 0, 0]
 
 /**
  * Grab-approach warmth (ADR-166 M4a). The edges warm toward `snapTone` — the

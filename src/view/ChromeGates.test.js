@@ -42,12 +42,11 @@ test('a locked gate ALWAYS carries a reason; an open gate never does (no silent 
   }
 })
 
-test('gateGrab: selection required; an imported shape can be moved', () => {
+test('gateGrab: selection required; an imported shape is moved, not edited', () => {
   assert.equal(gateGrab(null).enabled, false)
   assert.match(gateGrab(null).reason, /Select an object/)
   assert.equal(gateGrab(imported()).enabled, true)
-  assert.match(gateEdit(imported()).reason, /moved, not edited/)
-  assert.match(gateRotate(imported()).reason, /moved, not turned/)
+  assert.match(gateEdit(imported()).reason, /moved and turned, not edited/)
   assert.equal(gateGrab(solid()).enabled, true)
   assert.equal(gateGrab(measure()).enabled, true)
 })
@@ -99,10 +98,11 @@ test('…but it can be deleted: a robot with no tcp is a declared state, not a f
   assert.match(gateFrameDelete(null).reason, /Select a frame/)
 })
 
-test('gateRotate opens for what RotationHandler can turn: Solids and free frames', () => {
+test('gateRotate opens for what RotationHandler can turn: bodies and free frames', () => {
   assert.equal(gateRotate(solid()).enabled, true)
+  assert.equal(gateRotate(imported()).enabled, true)
   assert.equal(gateRotate(frame('TCP')).enabled, true)
-  for (const o of [null, imported(), measure(), region(), link(), frame('Origin')]) assert.equal(gateRotate(o).enabled, false)
+  for (const o of [null, measure(), region(), link(), frame('Origin')]) assert.equal(gateRotate(o).enabled, false)
 })
 
 test('the general gates answer for a frame and a link too, so the toolbar needs one row (ADR-204)', () => {

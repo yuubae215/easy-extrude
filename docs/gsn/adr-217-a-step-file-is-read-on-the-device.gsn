@@ -226,6 +226,26 @@ artifacts
                     artifacts
                     - "e2e/step-import.spec.js"
 
+                goal D9Decision
+                uuid 96f55723-7b93-4710-9041-8205555996ed
+                summary "取り込んだ形は、箱と同じ道具で動かし、回せる"
+                labels decision-D9
+
+                    context D9Form
+                    uuid 968dc1b0-b93c-42c9-b884-029b95e2e61f
+                    summary "一般形: 剛体の姿勢 (四元数と並進)。形そのものは変えない"
+
+                    justification D9Rejected
+                    uuid b729545d-b7f7-4a3b-90e6-2c21171490e2
+                    summary "却下: 三角形を回して書き換える — 回すたびに誤差がたまり、元の向きが分からなくなる"
+
+                    solution D9Evidence
+                    uuid 578f2a70-9648-4685-b473-0dbd0e311c98
+                    summary "回した後も、描いた場所・測る点・スナップが一致し、指で動かし回した形が開き直しても残る"
+                    artifacts
+                    - "src/domain/ImportedMesh.test.js"
+                    - "e2e/step-import-phone.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid 8b6000f1-7d1d-4ab0-b6b2-2c34c7ced9ac
         summary "折り合いが名指しされている"

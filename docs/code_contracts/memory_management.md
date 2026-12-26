@@ -12,7 +12,7 @@ Detail file for `docs/CODE_CONTRACTS.md` Section 4.
 ## Read-Only Entity Early-Return Must Show Feedback
 
 - **Principle**: When an operation is silently blocked for a read-only entity type (`ImportedMesh`), the user sees no indication that the shortcut was consumed. This breaks the "shortcut -> visible effect" contract.
-- **Concrete Rule**: Any early-return that blocks an operation on an `ImportedMesh` (Edit, Rotate) must show the reason its gate in `ChromeGates.js` gives. Grab and Stack are open: an imported shape can be moved, and a gate must not lock what the operation itself allows (the phone's Grab button said "read-only" while a mouse could drag the shape). The Tab key handler must additionally guard `e.preventDefault()` so the browser's own Tab behavior is not suppressed when no mode transition occurs.
+- **Concrete Rule**: Any early-return that blocks an operation on an `ImportedMesh` (Edit) must show the reason its gate in `ChromeGates.js` gives. Grab, Stack and Rotate are open (ADR-217 D9), and a gate must not lock what the operation itself allows (the phone's Grab button said "read-only" while a mouse could drag the shape). The Tab key handler must additionally guard `e.preventDefault()` so the browser's own Tab behavior is not suppressed when no mode transition occurs.
 
 ## Object Lifecycle Symmetry
 
@@ -130,4 +130,4 @@ _clearScene() {
 ## ImportedMesh Serialization: Base64 Typed Arrays + Position Offset
 
 - **Principle**: Raw Float32/Uint32 buffers cannot be stored directly in JSON. Base64 encoding is used so geometry survives round-trip through the BFF DB without loss.
-- **Concrete Rule**: `serializeScene()` encodes the three buffers via `f32ToBase64` / `u32ToBase64` (helpers in `SceneSerializer.js`) and stores `offset: {x,y,z}` for the current `cuboid.position`. On deserialization, `base64ToF32` / `base64ToU32` reconstruct the typed arrays, `updateGeometryBuffers()` re-creates the `BufferGeometry`, then `cuboid.position` is manually restored from `offset` **before** calling `initCorners(getInitialCorners8())`. This order matters: `getInitialCorners8()` reads `cuboid.position`, so setting the offset first ensures AABB corners are world-correct.
+- **Concrete Rule**: `serializeScene()` encodes the three buffers via `f32ToBase64` / `u32ToBase64` (helpers in `SceneSerializer.js`) and stores `offset: {x,y,z}` for the current `cuboid.position`. On deserialization, `base64ToF32` / `base64ToU32` reconstruct the typed arrays, `updateGeometryBuffers()` re-creates the `BufferGeometry`, then `meshView.place(offset, rotation)` and `entity.orientation` are set **before** calling `initCorners(getInitialCorners8())`. This order matters: `getInitialCorners8()` reads where `cuboid` is, and `initCorners` reads `orientation`. `rotation` is in the file only when the shape is turned (ADR-217 D9).

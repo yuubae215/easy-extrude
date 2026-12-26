@@ -5,12 +5,11 @@
  * The entity has no vertex/edge/face graph that could be edited. What can be
  * measured on it is read back from its triangles (`elements`, ADR-220).
  *
- * Movement is supported via a synthetic 8-corner AABB (initialised from the
- * imported geometry's bounding box). The corners are updated by move() and
- * reflected to the view via AppController's standard updateGeometry() call.
+ * It is moved and turned by the 8 corners of its bounding box: `move()`, `rotate()` and
+ * `restorePose()` write them, and the view follows through `updateGeometry(corners, orientation)`.
  *
  * Type identity:
- *   `instanceof ImportedMesh` → imported geometry; move OK, no Edit Mode.
+ *   `instanceof ImportedMesh` → imported geometry; move and rotate OK, no Edit Mode.
  *   `instanceof Solid`        → locally-editable deformable 3D solid.
  *   `instanceof Profile`      → 2D cross-section awaiting extrusion.
  */
@@ -37,8 +36,12 @@ export class ImportedMesh {
      * @type {boolean}
      */
     this.belowGradeIntent = false
-    /** @type {import('../types/spatial.js').WorldVector3[]} synthetic 8 AABB corners for grab/drag — set by initCorners() */
+    /** @type {import('../types/spatial.js').WorldVector3[]} the corners of its box where it is now — set by initCorners() */
     this._corners8 = []
+    /** How it is turned from the way the file has it (ADR-217 D9). */
+    this.orientation = new THREE.Quaternion()
+    /** The corners seen from the middle of the box, before turning. @type {import('../types/spatial.js').LocalVector3[]} */
+    this.localCorners = []
     /** Its triangles, as the file had them. @type {{positions: ArrayLike<number>, indices: ArrayLike<number>}|null} */
     this._mesh = null
     /** @type {import('./meshElements.js').MeshElements|null}  read from `_mesh` when first asked for */
@@ -51,6 +54,11 @@ export class ImportedMesh {
    * @returns {import('../types/spatial.js').WorldVector3[]}
    */
   get corners() { return this._corners8 }
+
+  /** The middle of its box: what it turns around. */
+  get _position() {
+    return this._corners8.reduce((sum, c) => sum.add(c), new THREE.Vector3()).divideScalar(this._corners8.length)
+  }
 
   /**
    * Hands over the triangles the shape is made of, in the frame `initCorners` places.
@@ -81,8 +89,7 @@ export class ImportedMesh {
     const list = this.elements?.[{ vertex: 'vertices', edge: 'edges', face: 'faces' }[type]]
     const el = list?.[index]
     if (!el) return null
-    const by = this._corners8[0].clone().sub(this._low)
-    const here = (p) => p.clone().add(by)
+    const here = this._placer()
     if (type === 'vertex') return { position: here(el) }
     if (type === 'edge') {
       return {
@@ -107,7 +114,14 @@ export class ImportedMesh {
   /** A ball that holds edge `index` where it is now: enough to say that the pointer is nowhere near it. */
   edgeReach(index) {
     const { ball } = this.elements.edges[index]
-    return { center: ball.center.clone().add(this._corners8[0]).sub(this._low), reach: ball.radius }
+    return { center: this._placer()(ball.center), reach: ball.radius }
+  }
+
+  /** @returns {(p: THREE.Vector3) => THREE.Vector3}  from the frame of the mesh to where the shape is now */
+  _placer() {
+    const { orientation } = this
+    const by = this._corners8[0].clone().sub(this._low.clone().applyQuaternion(orientation))
+    return (p) => p.clone().applyQuaternion(orientation).add(by)
   }
 
   /** Renames the entity. */
@@ -117,11 +131,13 @@ export class ImportedMesh {
 
   /**
    * Initialises the 8 corner positions from the imported geometry's bounding box.
-   * Called by SceneService after updateGeometryBuffers().
+   * Called by SceneService after updateGeometryBuffers(); a saved `orientation` is set before.
    * @param {THREE.Vector3[]} corners8
    */
   initCorners(corners8) {
     this._corners8 = /** @type {import('../types/spatial.js').WorldVector3[]} */ (corners8.map(c => c.clone()))
+    const middle = this._position, back = this.orientation.clone().invert()
+    this.localCorners = /** @type {import('../types/spatial.js').LocalVector3[]} */ (corners8.map(c => c.clone().sub(middle).applyQuaternion(back)))
   }
 
   /**
@@ -132,5 +148,29 @@ export class ImportedMesh {
    */
   move(startCorners, delta) {
     startCorners.forEach((c, i) => { this._corners8[i].copy(c).add(delta) })
+  }
+
+  /**
+   * Turns it by `quat` around `pivot`, from the pose at the start of the gesture (same API as Solid.rotate).
+   * @param {THREE.Quaternion} segStartOrientation
+   * @param {THREE.Vector3} segStartPos
+   * @param {THREE.Vector3} pivot
+   * @param {THREE.Quaternion} quat
+   */
+  rotate(segStartOrientation, segStartPos, pivot, quat) {
+    this.restorePose(
+      segStartPos.clone().sub(pivot).applyQuaternion(quat).add(pivot),
+      segStartOrientation.clone().premultiply(quat),
+    )
+  }
+
+  /**
+   * Puts the middle of its box at `position`, turned by `orientation` (same API as Solid.restorePose).
+   * @param {THREE.Vector3} position
+   * @param {THREE.Quaternion} orientation
+   */
+  restorePose(position, orientation) {
+    this.orientation.copy(orientation)
+    this._corners8.forEach((c, i) => { c.copy(this.localCorners[i]).applyQuaternion(orientation).add(position) })
   }
 }

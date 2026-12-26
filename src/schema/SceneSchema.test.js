@@ -62,6 +62,14 @@ test('a full v1.5 DTO (every object type + link + unclaimed relation + graph) co
   assert.equal(validate(fullDto()), true, JSON.stringify(validate.errors, null, 2))
 })
 
+test('an imported shape may say how it is turned (ADR-217 D9)', () => {
+  const dto = fullDto()
+  dto.objects.find(o => o.type === 'ImportedMesh').rotation = { x: 0, y: 0, z: 1, w: 0 }
+  assert.equal(validate(dto), true, JSON.stringify(validate.errors))
+  dto.objects.find(o => o.type === 'ImportedMesh').rotation = { z: 90 }
+  assert.equal(validate(dto), false)
+})
+
 test('an empty scene (objects only) conforms', () => {
   assert.equal(validate({ version: '1.5', objects: [], links: [], transformGraph: { nodes: [], edges: [] } }), true, JSON.stringify(validate.errors))
 })

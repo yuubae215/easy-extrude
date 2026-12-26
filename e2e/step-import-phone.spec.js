@@ -74,3 +74,54 @@ test('the shape is moved with Grab, put back with Undo, and stays where it was p
   await opened(page, saved.scene)
   await expect.poll(where).toEqual(put)
 })
+
+test('the shape is turned a quarter with Rotate, and is still turned when the file is opened again', async ({ page }) => {
+  const tool = name => page.getByTestId('mobile-toolbar').getByRole('button', { name, exact: true })
+  const box = async () => {
+    await page.getByRole('button', { name: /^More/ }).tap()
+    const scene = await exported(page)
+    const { min, max } = scene.objects.find(o => o.name === 'bracket-m').boundingBox
+    return { scene, min, size: ['x', 'y', 'z'].map(k => Math.round((max[k] - min[k]) * 100) / 100) }
+  }
+  const turn = async (axis, degrees) => {
+    await tool('Rotate').tap()
+    await tool(`Turn ${axis}`).tap()
+    for (const key of degrees) await page.keyboard.press(key)
+    await tool('Confirm').tap()
+    await expect(tool('Rotate')).toBeVisible()
+  }
+
+  await boot(page)
+  await tool('Delete').tap()   // the Cube stands where the shape comes in
+  await tool('Add').tap()
+  await pickStep(page, stepFile('bracket-m.step'), 'tap')
+  await bar(page).getByRole('button', { name: 'Import' }).tap()
+  await expect(bar(page)).toHaveCount(0)
+  expect((await box()).size).toEqual([60, 40, 30])
+
+  // With a finger: some turn, then back.
+  await tool('Rotate').tap()
+  await tool('Turn Z').tap()
+  await drag(page, { x: 330, y: 400 }, { x: 120, y: 520 })
+  await expect(page.getByText(/[1-9]\d*\.\d°/).last()).toBeVisible()
+  await tool('Confirm').tap()
+  await expect(tool('Rotate')).toBeVisible()
+  const byFinger = (await box()).size
+  expect(byFinger).not.toEqual([60, 40, 30])
+  expect(byFinger[2]).toBe(30)
+  await page.keyboard.press('Control+z')
+  expect((await box()).size).toEqual([60, 40, 30])
+
+  await turn('Z', '90')
+  expect((await box()).size).toEqual([40, 60, 30])
+  await turn('X', '90')
+  const saved = await box()
+  expect(saved.size).toEqual([40, 30, 60])
+  expect(Math.abs(saved.min.z), 'stood up, it still stands on the floor').toBeLessThan(0.01)
+
+  await page.getByRole('button', { name: /^More/ }).tap()
+  await opened(page, saved.scene)
+  const again = await box()
+  expect(again.size).toEqual([40, 30, 60])
+  expect(again.scene.objects.find(o => o.name === 'bracket-m').rotation).toEqual(saved.scene.objects.find(o => o.name === 'bracket-m').rotation)
+})
