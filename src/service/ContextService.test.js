@@ -454,3 +454,23 @@ test('the bar offers the whole part or one place, and nothing to a camera asked 
   const both = addCheck(drawn, { ref: 'b', predicate: { kind: 'camera_sees', camera: 'imaging_camera', target: ref } })
   assert.deepEqual(await looksOf(both), [])
 })
+
+// ── The value to approve under the 3D view (ADR-211) ────────────────────────
+
+test('approving walks from the single value to the joint one, with what each variable means', async () => {
+  const service = new ContextService(fakeScene())
+  assert.equal(service.approvalOf('v_camera_standoff'), null, 'no document')
+  await service.loadContext(conflict(), VC)
+  const first = service.approvalOf('v_robot_base_x')
+  assert.equal(first.decision, 'd_standoff')
+  assert.equal(first.left, 1)
+  assert.deepEqual(first.values.map(v => v.ref), ['v_camera_standoff'])
+  assert.ok(first.values[0].description && first.values[0].unit && first.rationale)
+  await service.approveDecision('d_standoff', VC)
+  const joint = service.approvalOf('v_robot_base_x')
+  assert.equal(joint.decision, 'd_cell_joint')
+  assert.equal(joint.left, 0)
+  assert.ok(joint.values.length > 1)
+  await service.approveDecision('d_cell_joint', VC)
+  assert.equal(service.approvalOf('v_robot_base_x'), null)
+})

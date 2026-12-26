@@ -14,7 +14,7 @@ import { tryWords } from '../../view/TrialBarWords.js'
 export function TryValueButton({ waitsFor, named = false }) {
   const callbacks = useUIStore(s => s.callbacks)
   const narrow = useIsNarrowViewport()
-  const tried = useUIStore(s => s.context.trialBar?.conflict.variable === waitsFor.ref || s.context.trial?.variable === waitsFor.ref)
+  const tried = useUIStore(s => s.context.valueBar?.conflict?.variable === waitsFor.ref || s.context.trial?.variable === waitsFor.ref)
   if (tried) return null   // the bar, or the Floor row, is trying it on screen already
   return (
     <button

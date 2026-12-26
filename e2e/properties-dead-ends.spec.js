@@ -20,7 +20,7 @@ async function openProperties(page) {
   if (await page.locator('[data-properties-tab]').count()) await page.locator('[data-properties-tab]').click()
 }
 
-test('a variable in conflict opens the requirements panel on itself', async ({ page }) => {
+test('a variable whose value waits for approval opens it under the 3D view, and stays selected', async ({ page }) => {
   await boot(page)
   await store(page, `return s.callbacks.onSelectTemplate('cell_conflict')`)
   await expect.poll(() => store(page, 'return !!s.context.docMeta')).toBe(true)
@@ -28,10 +28,9 @@ test('a variable in conflict opens the requirements panel on itself', async ({ p
   await openProperties(page)
 
   const resolve = page.locator('[data-resolve-conflict="v_camera_standoff"]')
-  await expect(resolve).toHaveText('Resolve conflicts ▸')
+  await expect(resolve).toHaveText('Review and approve ▸')
   await resolve.click()
-  await expect.poll(() => store(page, 'return s.context.mode')).toBe('negotiate')
-  // Still the variable: the panel opens on its row, not on nothing.
+  await expect(page.locator('[data-approval-bar="d_standoff"]')).toBeVisible()
   expect(await store(page, 'return s.selection')).toEqual({ kind: 'variables', members: ['v_camera_standoff'] })
 })
 

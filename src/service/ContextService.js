@@ -43,7 +43,7 @@ import { validateContext } from '../context/ContextValidator.js'
 import { applyAdmissibleEdit } from '../context/ContextEditModel.js'
 import {
   projectConflictMatrix,
-  projectResolutionOrder,
+  projectResolutionOrder, stepToApprove,
   projectRegionGhosts,
   approvedDecisionRefs,
   isSettled,
@@ -854,6 +854,26 @@ export class ContextService extends EventEmitter {
       yes: scale && yesRanges(this._doc, conflict, waiting.map(c => c.predicate), scale),
       disputed: (this._validatorResult?.conflicts ?? []).some(c => c.ref === conflict.ref),
       looks: waiting.flatMap(c => this._lookOf(c, checks) ?? []),
+    }
+  }
+
+  /**
+   * What the bar under the 3D view shows of the proposed value that is approved next on the way
+   * to settling this variable (ADR-211), or null when none waits for approval.
+   * @param {string} variable
+   */
+  approvalOf(variable) {
+    const next = this._doc && stepToApprove(this.projectOrder(), variable)
+    if (!next) return null
+    const { step, left } = next
+    const decision = this._doc.decisions.find(d => d.ref === step.resolvedBy)
+    const nominals = decision.nominals ?? { [step.variables[0]]: decision.nominal }
+    return {
+      variable, left, decision: decision.ref, rationale: decision.rationale ?? null, by: decision.decidedBy ?? [], placed: step.placed,
+      values: Object.entries(nominals).map(([ref, nominal]) => {
+        const known = (this._doc.variables ?? []).find(v => v.ref === ref)
+        return { ref, nominal, unit: known?.unit ?? null, description: known?.description ?? null }
+      }),
     }
   }
 

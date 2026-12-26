@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
-import { COLOR, rgba } from '../../theme/tokens.js'
-import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
+import { COLOR } from '../../theme/tokens.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
-import { questionParts, valueNoun, yesWords } from '../../view/TrialBarWords.js'
+import { valueNoun, yesWords } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
-import { CHECK_WORD } from '../ContextDemo/NegotiationClusterView.jsx'
+import { Answers, press, ValueBarShell } from './ValueBarShell.jsx'
 import { useActingActor } from './ActorPicker.jsx'
 
 /**
@@ -19,8 +18,6 @@ import { useActingActor } from './ActorPicker.jsx'
  * Presentation only: the answers, the range and the drawing are the controller's.
  */
 
-/** The answer's mark, so that it is not told by colour alone. */
-const MARK = Object.freeze({ pass: '✓', fail: '✕', blocked: '?' })
 /** The slider's handle (px): the track is inset by half of it, so that a value stands under its own colour. */
 const THUMB = 28
 
@@ -33,8 +30,8 @@ const SLIDER_CSS = `
 `
 
 export function TrialBar() {
-  const bar = useUIStore(s => s.context.trialBar)
-  return bar && <Bar key={bar.conflict.ref} bar={bar} />
+  const bar = useUIStore(s => s.context.valueBar)
+  return bar?.kind === 'try' && <Bar key={bar.conflict.ref} bar={bar} />
 }
 
 function Bar({ bar }) {
@@ -50,47 +47,32 @@ function Bar({ bar }) {
   const open  = floorShowsContents(edge.floor)   // under a drawer only the title row stands
 
   return (
-    <div
-      data-trial-bar={conflict.variable}
-      style={{
-        position: 'fixed', left: 0, right: 0,
-        bottom: `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.FLOOR })}px`, height: `${floorHeight(edge)}px`,
-        background: rgba(COLOR.surface, 0.96), borderTop: `1px solid ${COLOR.border}`, boxSizing: 'border-box',
-        zIndex: 85,   // the requirements panel's (ContextLayer): under the drawers
-        color: COLOR.textPrimary, fontFamily: 'system-ui, -apple-system, sans-serif', fontSize: '13px', lineHeight: 1.4, pointerEvents: 'auto',
-      }}
-    >
-      <style>{SLIDER_CSS}</style>
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', maxWidth: '560px', margin: '0 auto', padding: '0 14px', boxSizing: 'border-box' }}>
-        <div style={{ display: 'flex', alignItems: 'center', minHeight: '44px', flexShrink: 0 }}
-          onClick={() => { if (!open) callbacks.onShowRequirementsPanel?.() }}>
-          <b>{drawing ? 'Drag across the place to look at' : `Try a ${noun}`}</b>
-          {open && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '10px' }}>
-              <ValueField value={trial?.nominal ?? null} noun={noun} narrow={narrow} onValue={tryIt} />
-              {unit}
-              <span style={{ marginLeft: '4px', fontSize: '11px', color: COLOR.textSecondary }}>not saved</span>
-            </span>
-          )}
-          <button type="button" aria-label="Close" title="Close" onClick={() => callbacks.onTrialBarClose?.()}
-            style={{ marginLeft: 'auto', width: '44px', height: '44px', marginRight: '-12px', background: 'transparent', border: 'none', color: COLOR.textSecondary, fontSize: '16px', cursor: 'pointer' }}>✕</button>
-        </div>
+    <ValueBarShell mark={{ 'data-trial-bar': conflict.variable }} open={open} edge={edge} title={
+      <>
+        <b>{drawing ? 'Drag across the place to look at' : `Try a ${noun}`}</b>
         {open && (
-          <>
-            {bar.looks.map(look => (
-              <Look key={look.check} look={look} named={bar.looks.length > 1} drawing={drawing} onChoose={what => callbacks.onChooseLook?.(look.check, what)} />
-            ))}
-            <Answers checks={trial?.checks ?? []} narrow={narrow} onShow={ref => callbacks.onShowTried?.(ref)} />
-            <div style={{ flexShrink: 0 }}>
-              <div title={bar.description ?? undefined} style={{ fontSize: '11px', color: COLOR.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.description ?? conflict.variable}</div>
-              {scale && <Slider scale={scale} ranges={yes.ranges} value={trial?.nominal ?? null} noun={noun} onValue={tryIt} />}
-              {words && <div data-trial-yes-range style={{ fontSize: '11px', color: COLOR.textSecondary }}>{words}</div>}
-            </div>
-            <Decide bar={bar} hasValue={!!trial} callbacks={callbacks} />
-          </>
+          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '10px' }}>
+            <ValueField value={trial?.nominal ?? null} noun={noun} narrow={narrow} onValue={tryIt} />
+            {unit}
+            <span style={{ marginLeft: '4px', fontSize: '11px', color: COLOR.textSecondary }}>not saved</span>
+          </span>
         )}
+      </>
+    }>
+      <style>{SLIDER_CSS}</style>
+      {bar.looks.map(look => (
+        <Look key={look.check} look={look} named={bar.looks.length > 1} drawing={drawing} onChoose={what => callbacks.onChooseLook?.(look.check, what)} />
+      ))}
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <Answers checks={trial?.checks ?? []} narrow={narrow} onShow={ref => callbacks.onShowTried?.(ref)} />
       </div>
-    </div>
+      <div style={{ flexShrink: 0 }}>
+        <div title={bar.description ?? undefined} style={{ fontSize: '11px', color: COLOR.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.description ?? conflict.variable}</div>
+        {scale && <Slider scale={scale} ranges={yes.ranges} value={trial?.nominal ?? null} noun={noun} onValue={tryIt} />}
+        {words && <div data-trial-yes-range style={{ fontSize: '11px', color: COLOR.textSecondary }}>{words}</div>}
+      </div>
+      <Decide bar={bar} hasValue={!!trial} callbacks={callbacks} />
+    </ValueBarShell>
   )
 }
 
@@ -110,29 +92,6 @@ function Look({ look, named, drawing, onChoose }) {
         <button type="button" data-look-choice="redraw" onClick={() => onChoose('redraw')}
           style={{ ...press(true), minHeight: '36px', border: 'none', padding: '4px 6px', textDecoration: 'underline' }}>Draw again</button>
       )}
-    </div>
-  )
-}
-
-/** One line per check, its names showing the things in 3D when pressed, with what is behind a "no", an open answer, or a "yes" that did not look at everything. */
-function Answers({ checks, narrow, onShow }) {
-  return (
-    <div data-trial-answers style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-      {checks.length === 0 && <div style={{ color: COLOR.textSecondary }}>No check asks about what this value places.</div>}
-      {checks.map(c => (
-        <div key={c.ref} data-trial-check={c.status} style={{ marginBottom: '4px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0 5px' }}>
-              {questionParts(c).map((p, i) => 'words' in p ? <span key={i}>{p.words}</span> : (
-                <button key={i} type="button" data-show-tried={p.ref} title={`Show ${p.name} in 3D`} onClick={() => onShow(p.ref)}
-                  style={{ ...press(true), minHeight: narrow ? '36px' : '26px', padding: '2px 7px' }}>{p.name}</button>
-              ))}
-            </span>
-            <b style={{ whiteSpace: 'nowrap', color: CHECK_WORD[c.status].color }}>{MARK[c.status]} {CHECK_WORD[c.status].word}</b>
-          </div>
-          {c.why.length > 0 && <div style={{ fontSize: '11px', color: COLOR.textSecondary }}>{c.why.join(' · ')}</div>}
-        </div>
-      ))}
     </div>
   )
 }
@@ -183,11 +142,6 @@ function Slider({ scale, ranges, value, noun, onValue }) {
     </div>
   )
 }
-
-const press = (enabled) => ({
-  minHeight: '44px', padding: '4px 12px', background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '6px',
-  color: enabled ? COLOR.textPrimary : COLOR.textSecondary, fontFamily: 'inherit', fontSize: '13px', cursor: enabled ? 'pointer' : 'not-allowed',
-})
 
 /** The step from trying to deciding. The record names who asks, so it asks who when nobody is known (ADR-104 D4). */
 function Decide({ bar, hasValue, callbacks }) {

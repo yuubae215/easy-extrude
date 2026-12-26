@@ -79,9 +79,9 @@ test('exactly one of two open sheets is behind on a phone, and none on a wide la
 })
 
 test('the try bar is in front of both sheets, one height, on either layout; a drawer folds it on a phone (ADR-209)', () => {
-  const bar = (s) => ({ ...s, context: { ...s.context, trialBar: {} } })
+  const bar = (s) => ({ ...s, context: { ...s.context, valueBar: {} } })
   const s = bar(state({ active: false, floorSize: LARGE, intake: LARGE, behind: false }))
-  assert.equal(sheetInFront(s), SHEET.TRIAL)
+  assert.equal(sheetInFront(s), SHEET.VALUE)
   // While a place is drawn on the part a phone gives it the screen (ADR-210); a desk has room for both.
   const drawing = { ...s, context: { ...s.context, lookDrawing: true } }
   assert.equal(floorStance(drawing, true), FLOOR_STANCE.FOLDED)

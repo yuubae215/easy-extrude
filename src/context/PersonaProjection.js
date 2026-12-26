@@ -326,6 +326,32 @@ export function projectResolutionOrder(ctx, validatorResult, opts) {
 }
 
 /**
+ * The step to approve now on the way to settling a variable (ADR-211): the first open one that
+ * decides it, or what that one waits for. Null when nothing is open about the variable, or
+ * when nobody has proposed a value for the step yet — there is nothing to approve then.
+ *
+ * @param {ReturnType<typeof projectResolutionOrder>} order
+ * @param {string} variable
+ * @returns {{step: object, left: number}|null}  `left` — the open steps after this one that lead to
+ *   the variable and have a value to approve
+ */
+export function stepToApprove(order, variable) {
+  const byRef = new Map(order.map(s => [s.ref, s]))
+  const path = []
+  const seen = new Set()
+  const walk = step => {
+    if (!step || isSettled(step) || seen.has(step)) return
+    seen.add(step)
+    step.dependsOn.forEach(ref => walk(byRef.get(ref)))
+    path.push(step)
+  }
+  order.filter(s => s.variables.includes(variable)).forEach(walk)
+  if (path.length === 0 || !path[0].resolvedBy) return null
+  const stop = path.findIndex(s => !s.resolvedBy)
+  return { step: path[0], left: (stop === -1 ? path.length : stop) - 1 }
+}
+
+/**
  * Deterministic Kahn topological sort over resolution steps. The ready set is
  * processed in ref order so the output is stable for a given input. Any cyclic
  * remainder (should not occur once clusters are contracted) is appended in ref

@@ -228,6 +228,10 @@ gate module.
   yet `One place` turns the view square to the face the camera sees and waits for a stroke across it; on a phone the bar folds to
   `Drag across the place to look at` with `Cancel` below, and the rectangle and its size in mm follow the finger. Two fingers turn the
   view. Then the view goes back and the answers are about that place. `Draw again` draws the same place anew.
+- **Approving a value (ADR-211):** `awaiting approval ▸` in the Document tab and `Review and approve ▸` in Properties open a bar in the
+  same place: the value, what the variable is, `Places` with the names of the things it places (pressed, they are shown in 3D), the
+  checks' answers, who proposed it and why, `Approve`, and `All steps ▸` to the Cluster tab. A step that has to be settled first comes
+  first; `then 1 more` in the title counts what is left, and after the last one the bar closes.
 - **Places to look at (ADR-208):** under the camera's rows a part lists its places (name,
   the answers about it, `▸` selects it) and offers `+ Add a place to look at`. The view closes in on
   the part and waits for a stroke across the place, or a tap on its middle (on a phone the Properties drawer steps aside);
@@ -260,8 +264,8 @@ gate module.
   counts what is left to decide with the Matrix badge's own count ("1 variable
   to decide"); the requirements panel's top line counts resolution steps and
   adds the same variable count in the same words. The open
-  words and `Resolve conflicts ▸` take the variable to its Matrix row (opened,
-  switched to Matrix, scrolled into view). The Properties header is sticky. On a
+  words and `Resolve conflicts ▸` take a variable in conflict to its Matrix row (opened,
+  switched to Matrix, scrolled into view), and one whose value waits for approval to the approval bar (ADR-211). The Properties header is sticky. On a
   phone, the header's Properties button carries a dot while a selection waits.
 - **Answers where the press lands (ADR-194):** `Not clear` → `Show what did not
   pass` (in the checks HUD and in Properties) opens the HUD's drawer, where each

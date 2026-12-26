@@ -207,10 +207,11 @@ export class ContextController {
      */
     this._trial = null
     /**
-     * The undecided variable the try bar is open on (ADR-209): 0..1, and 0 while an overlay is open.
-     * @type {ReturnType<import('../service/ContextService.js').ContextService['trialOf']>}
+     * The bar under the 3D view: a value being tried (ADR-209) or approved (ADR-211). 0..1, and 0 while an overlay is open.
+     * @type {({kind: 'try'} & NonNullable<ReturnType<import('../service/ContextService.js').ContextService['trialOf']>>)
+     *   |({kind: 'approve'} & NonNullable<ReturnType<import('../service/ContextService.js').ContextService['approvalOf']>>)|null}
      */
-    this._trialBar = null
+    this._valueBar = null
     /** While the bar is open: the pixels a check asked across each thing it was turned from (ADR-210 D2). */
     this._pixelsAsked = new Map()
     /** @type {UncertaintyGhostView|null} live admissible-interval ghost (sole owner) */
@@ -243,8 +244,8 @@ export class ContextController {
     // you whether to go in only ran once you were in. These two edges are the
     // "one extra wire" ADR-105 named as the cost of an honest zero.
     this._ctxService.on('contextLoaded',  () => this._refreshDocReadModels())
-    this._ctxService.on('contextLoaded',  () => this.closeTrialBar({ turnBack: false }))
-    this._ctxService.on('contextChanged', () => this._refreshTrialBar())
+    this._ctxService.on('contextLoaded',  () => this.closeValueBar({ turnBack: false }))
+    this._ctxService.on('contextChanged', () => this._refreshValueBar())
     this._ctxService.on('contextChanged', () => this._refreshDocReadModels())
     // The selected variable's band is derived from the DOCUMENT too (ADR-107 D4):
     // an approval or a region edit moves the claims the band is drawn from. Wired
@@ -324,7 +325,8 @@ export class ContextController {
     registerCallback('onAgendaGuards',           (row)        => this.guardsFor(row))
     registerCallback('onTryValue',               (conflictRef, nominal) => this.tryValue(conflictRef, nominal))
     registerCallback('onTryVariable',            (variable)   => this.openTrialBar(variable))
-    registerCallback('onTrialBarClose',          ()           => this.closeTrialBar())
+    registerCallback('onValueBarClose',          ()           => this.closeValueBar())
+    registerCallback('onShowApprovalSteps',      ()           => this.showApprovalSteps())
     registerCallback('onChooseLook',             (check, what) => this.chooseLook(check, what))
     registerCallback('onShowTried',              (ref)        => this.showTried(ref))
     registerCallback('onAskForDecision',         (by)         => this.askForDecision(by))
@@ -1577,7 +1579,7 @@ export class ContextController {
    * @param {string|null} [focus] — DOC_INTAKE_FOCUS value
    */
   _showDocIntake(tab, focus = null) {
-    this.closeTrialBar()
+    this.closeValueBar()
     this._ctrl.closeDrawers()
     useUIStore.getState().actions.setDocIntake(tab, focus)
   }
@@ -2088,7 +2090,7 @@ export class ContextController {
   }
 
   _startNegotiation() {
-    this.closeTrialBar()   // the panel takes its place
+    this.closeValueBar()   // the panel takes its place
     const doc    = this._ctxService.getDoc()
     const result = this._ctxService.getValidatorResult()
 
@@ -2204,11 +2206,13 @@ export class ContextController {
    * Take a variable to where its conflict is decided (ADR-193 D3): the
    * requirements panel opens (from closed, or from the region view that has no
    * Matrix), the variable is selected — never toggled off — and its Matrix row
-   * is brought into view.
+   * is brought into view. A value that only waits for approval is approved under the
+   * 3D view instead (ADR-211).
    * @param {string} ref
    */
   openVariableInRequirements(ref) {
     if (!this._ctxService.loaded) { this.enterNegotiation(); return }   // says why
+    if (this.openApprovalBar(ref)) return
     if (this.isAuthoring) this.exit()
     if (!this.isActive) this._startNegotiation()
     const sel = this._ctrl._selMgr
@@ -2298,7 +2302,7 @@ export class ContextController {
   }
 
   _startAuthoring() {
-    this.closeTrialBar()
+    this.closeValueBar()
     const ctrl = this._ctrl
     const doc  = this._ctxService.getDoc()
 
@@ -2476,7 +2480,7 @@ export class ContextController {
   }
 
   _startRegionGhost() {
-    this.closeTrialBar()
+    this.closeValueBar()
     const doc    = this._ctxService.getDoc()
     const result = this._ctxService.getValidatorResult()
 
@@ -2601,7 +2605,7 @@ export class ContextController {
    * @param {string} decisionRef — e.g. d_standoff (single), d_cell_joint (n-ary)
    */
   approveDecision(decisionRef) {
-    if (!this.isNegotiation) return
+    if (!this.isNegotiation && this._valueBar?.decision !== decisionRef) return
     const ctrl = this._ctrl
 
     const cmd = createApproveDecisionCommand(this._ctxService, decisionRef, this._viewContext())
@@ -2799,8 +2803,8 @@ export class ContextController {
    * @param {{moveView?: boolean}} [how]
    */
   tryValue(conflictRef, nominal, { moveView = true } = {}) {
-    const inBar = this._trialBar?.conflict.ref === conflictRef
-    const conflict = inBar ? this._trialBar.conflict
+    const inBar = this._valueBar?.kind === 'try' && this._valueBar.conflict.ref === conflictRef
+    const conflict = inBar ? this._valueBar.conflict
       : this.isNegotiation ? this._ctxService.getValidatorResult()?.conflicts.find(c => c.ref === conflictRef) : null
     const ui = useUIStore.getState().actions
     if (nominal === null || !conflict) {
@@ -2835,16 +2839,48 @@ export class ContextController {
       this._ctrl._uiView.showToast(`${variable} has no value to try — it is decided, or nothing in 3D uses it.`, { type: 'info' })
       return
     }
-    this.closeTrialBar()
-    this.exit()
-    this._ctrl.closeDrawers()
-    this._trialBar = bar
+    this._openValueBar({ kind: 'try', ...bar })
     this._pixelsAsked = new Map()
-    useUIStore.getState().actions.contextSetTrialBar(bar)
     if (!bar.scale) return   // no slider: the value is typed
     const first = bar.yes.ranges[0]?.from
     this.tryValue(bar.conflict.ref, first ?? middleOf(bar.scale))
   }
+
+  /** The one bar under the 3D view takes the requirements panel's place, and the drawers' off it. */
+  _openValueBar(bar) {
+    this.closeValueBar()
+    this.exit()
+    this._ctrl.closeDrawers()
+    this._setValueBar(bar)
+  }
+
+  _setValueBar(bar) {
+    this._valueBar = bar
+    useUIStore.getState().actions.contextSetValueBar(bar)
+  }
+
+  /**
+   * Show the proposed value of a variable that waits for approval, under the 3D view it is
+   * already drawn in (ADR-211).
+   * @param {string} variable
+   * @returns {boolean} false = none waits; the caller goes on to the requirements panel
+   */
+  openApprovalBar(variable) {
+    const bar = this._ctxService.approvalOf(variable)
+    if (!bar) return false
+    this._openValueBar({ kind: 'approve', ...bar })
+    this._showPlaced(bar)
+    return true
+  }
+
+  /** The first thing the value places, slid clear of the panels. */
+  _showPlaced({ placed }) {
+    const first = placed.find(p => p.sceneId)
+    if (first) this._ctrl.bringIntoView(first.sceneId)
+  }
+
+  /** From the bar to everything about the step: the Cluster tab. */
+  showApprovalSteps() { this.openRequirementsTab(FLOOR_TAB.CLUSTER) }
 
   /**
    * What the camera of a check in the bar has to see (ADR-210): the whole part, one place on
@@ -2855,7 +2891,7 @@ export class ContextController {
    */
   chooseLook(checkRef, what) {
     this._ctrl._lookAreaDrawHandler.cancel()
-    const look = this._trialBar?.looks.find(l => l.check === checkRef)
+    const look = this._valueBar?.looks?.find(l => l.check === checkRef)
     if (!look) return
     const edit = (write, label) => {
       const beforeDoc = this._ctxService.getDoc()
@@ -2885,18 +2921,17 @@ export class ContextController {
 
   /** Where a thing stands, or would with the value being tried; null when neither says. */
   _standsAt(ref) {
-    const tried = this._trial && this._ctxService.tryValue(this._trialBar.conflict, this._trial.nominal).things.find(t => t.ref === ref)?.shape
+    const tried = this._trial && this._ctxService.tryValue(this._valueBar.conflict, this._trial.nominal).things.find(t => t.ref === ref)?.shape
     const id = this._ctxService.sceneIdForRef(ref)
     return tried?.position ?? (id === null ? null : this._ctrl._service.worldPoseOf(id)?.position ?? null)
   }
 
   /** Close the bar; what was tried, and a place being drawn, leave with it. */
-  closeTrialBar({ turnBack = true } = {}) {
+  closeValueBar({ turnBack = true } = {}) {
     this._ctrl._lookAreaDrawHandler?.cancel({ turnBack })   // asked for from Properties too, with no bar
-    if (!this._trialBar) return
-    this.tryValue(this._trialBar.conflict.ref, null)
-    this._trialBar = null
-    useUIStore.getState().actions.contextSetTrialBar(null)
+    if (!this._valueBar) return
+    if (this._valueBar.kind === 'try') this.tryValue(this._valueBar.conflict.ref, null)
+    this._setValueBar(null)
   }
 
   /**
@@ -2912,14 +2947,23 @@ export class ContextController {
   }
 
   /** The document changed under the open bar: its answers follow, or it closes when nothing is left to try. */
-  _refreshTrialBar() {
-    if (!this._trialBar) return
-    const bar = this._ctxService.loaded ? this._ctxService.trialOf(this._trialBar.conflict.variable) : null
-    if (!bar) { this.closeTrialBar(); return }
-    this._trialBar = bar
-    useUIStore.getState().actions.contextSetTrialBar(bar)
+  _refreshValueBar() {
+    if (!this._valueBar) return
+    if (this._valueBar.kind === 'approve') { this._refreshApprovalBar(); return }
+    const bar = this._ctxService.loaded ? this._ctxService.trialOf(this._valueBar.conflict.variable) : null
+    if (!bar) { this.closeValueBar(); return }
+    this._setValueBar({ kind: 'try', ...bar })
     // The same value again: what it places stands where the person last looked at it.
     if (this._trial) this.tryValue(bar.conflict.ref, this._trial.nominal, { moveView: false })
+  }
+
+  /** Approved: the next step takes the bar; after the last one it closes. */
+  _refreshApprovalBar() {
+    const { variable, decision } = this._valueBar
+    const bar = this._ctxService.approvalOf(variable)
+    if (!bar) { this.closeValueBar(); return }
+    this._setValueBar({ kind: 'approve', ...bar })
+    if (bar.decision !== decision) this._showPlaced(bar)
   }
 
   /**
@@ -2929,7 +2973,7 @@ export class ContextController {
    * @param {string} [by]  an actor of the file; not needed when the conflict is already raised
    */
   async askForDecision(by) {
-    const conflict = this._trialBar?.conflict
+    const conflict = this._valueBar?.conflict
     if (!conflict) return
     const nominal = this._trial?.nominal ?? null
     if (!this._ctxService.raiseGuards(conflict.ref).openItem && !await this.tableConflict(conflict.ref, by)) return

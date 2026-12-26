@@ -50,7 +50,10 @@ test('a variable reads the same in the Document tab, Properties and the Matrix',
   await expect(page.locator('[data-npanel-standing="awaiting-approval"]')).toContainText('◐ awaiting approval — d_standoff')
 
   // The Matrix: the whole ref (no `v_` dropped), the same word, the same count.
+  // A value that waits for approval goes to the bar under the 3D view first (ADR-211); the panel is its `All steps`.
   await page.locator('[data-resolve-conflict="v_camera_standoff"]').click()
+  await page.locator('[data-approval-bar]').getByRole('button', { name: 'All steps ▸' }).click()
+  await store(page, `s.actions.contextSetTab('matrix')`)
   const header = page.locator('[data-variable-header="v_camera_standoff"]')
   await expect(header).toHaveText('v_camera_standoff')
   await expect(page.getByText('◐ awaiting approval', { exact: false }).last()).toBeVisible()
@@ -92,9 +95,10 @@ test('approving changes the standing in all three panels, and Properties says no
   await documentTab(page)
   const before = Number(await page.locator('[data-variables-open]').getAttribute('data-variables-open'))
 
+  await page.locator('[data-variable-row="v_camera_standoff"]').click()
   await page.locator('[data-open-in-requirements="v_camera_standoff"]').click()
   await openProperties(page)
-  await store(page, `s.callbacks.onApproveContextDecision('d_standoff')`)
+  await page.locator('[data-approve-value="d_standoff"]').click()
 
   await expect(page.locator('[data-variable-row="v_camera_standoff"]')).toHaveAttribute('data-variable-standing', 'resolved')
   await expect(page.locator('[data-variable-row="v_camera_standoff"] [data-open-in-requirements]')).toHaveCount(0)
@@ -102,6 +106,7 @@ test('approving changes the standing in all three panels, and Properties says no
   await expect(page.locator('[data-nothing-to-decide]')).toBeVisible()
   await expect(page.locator('[data-resolve-conflict="v_camera_standoff"]')).toHaveCount(0)
   // The Matrix badge and the Document tab count the same thing.
+  await store(page, 's.callbacks.onContextNegotiate()')
   if (before - 1 > 0) await expect(matrixBadge(page)).toHaveText(String(before - 1))
   else await expect(matrixBadge(page)).toHaveCount(0)
 })

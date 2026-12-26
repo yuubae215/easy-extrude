@@ -107,7 +107,7 @@ export function NPanelVariable({ data }) {
                 <button
                   type="button"
                   data-resolve-conflict={v.ref}
-                  title={explainTerm(TERM.RESOLVE_CONFLICTS)}
+                  title={standingKey === STANDING.AWAITING_APPROVAL ? 'See the proposed value under the 3D view, and approve it' : explainTerm(TERM.RESOLVE_CONFLICTS)}
                   onClick={() => callbacks.onOpenVariableInRequirements?.(v.ref)}
                   style={{
                     marginTop: '6px', padding: '3px 8px', fontSize: '11px', cursor: 'pointer',
@@ -115,10 +115,10 @@ export function NPanelVariable({ data }) {
                     border: `1px solid ${standing.tone}`, borderRadius: '3px',
                   }}
                 >
-                  {glossary(TERM.RESOLVE_CONFLICTS).label} ▸
+                  {standingKey === STANDING.AWAITING_APPROVAL ? 'Review and approve' : glossary(TERM.RESOLVE_CONFLICTS).label} ▸
                 </button>
               )}
-              {standing.open && <TermHint term={TERM.RESOLVE_CONFLICTS} />}
+              {standingKey === STANDING.IN_CONFLICT && <TermHint term={TERM.RESOLVE_CONFLICTS} />}
             </Section>
           )}
 

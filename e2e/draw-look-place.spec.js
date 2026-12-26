@@ -7,7 +7,7 @@ test.use({ viewport: { width: 386, height: 684 }, hasTouch: true, isMobile: true
 
 const targets = (page) => store(page, 'return s.context.checks.map(c => c.predicate.target)')
 const answers = (page) => store(page, 'return (s.context.trial?.checks ?? []).map(c => [c.question, c.status])')
-const sizes = (page) => store(page, 'return s.context.trialBar.looks.map(l => [l.isPlace, !!l.placeRef])')
+const sizes = (page) => store(page, 'return s.context.valueBar.looks.map(l => [l.isPlace, !!l.placeRef])')
 const choice = (page, what) => page.locator(`[data-look-choice="${what}"]`)
 const touches = (page) => page.evaluate(() => window.__easyExtrude.touchGestures())
 
@@ -108,7 +108,7 @@ test('One place, one stroke, and the answer is about that place — then whole, 
   // Closing while it asks ends the drawing and gives the fingers back.
   await choice(page, 'place').tap()
   await page.locator('[data-trial-bar]').getByRole('button', { name: 'Close' }).tap()
-  expect(await store(page, 'return [s.context.lookDrawing, s.context.trialBar]')).toEqual([false, null])
+  expect(await store(page, 'return [s.context.lookDrawing, s.context.valueBar]')).toEqual([false, null])
   expect((await touches(page)).one).toBe('ROTATE')
 })
 
@@ -124,7 +124,7 @@ test('another file while it asks keeps its own view and gives the fingers back',
   await expect.poll(() => store(page, 'return s.context.lookDrawing')).toBe(true)
   await page.waitForTimeout(900)
   await store(page, "s.callbacks.onSelectTemplate('cell_robotics')")
-  await expect.poll(() => store(page, 'return [s.context.lookDrawing, s.context.trialBar]')).toEqual([false, null])
+  await expect.poll(() => store(page, 'return [s.context.lookDrawing, s.context.valueBar]')).toEqual([false, null])
   expect((await touches(page)).one).toBe('ROTATE')
   await expect.poll(() => store(page, 'return s.outlinerItems.length')).toBeGreaterThan(3)
   await middle(page)

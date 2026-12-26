@@ -33,7 +33,7 @@ import { useLeftDockWidth, useIsNarrowViewport, useToolbarPresence } from '../Ch
 export function TourCard() {
   const tour          = useUIStore(s => s.tour)
   const tourFacts     = useUIStore(s => s.tourFacts)
-  const contextActive = useUIStore(s => s.context.active || s.context.trialBar !== null)
+  const contextActive = useUIStore(s => s.context.active || s.context.valueBar !== null)
   const demoActive    = useUIStore(s => s.demo.active)
   // Both "is a full-screen starting point up?" questions read the ONE stage
   // claim (ADR-113) instead of two independent flags.
