@@ -292,6 +292,22 @@ export const QUOTIENT_TABLE = Object.freeze([
     synonyms: ['hand fits', 'can be gripped', 'can be picked', 'graspable', '掴める', '掴めるか', 'つかめる',
       '挟める', '吸える', '吸着できる', '把持できる'] },
 
+  // ── Measurements (ADR-213 — what a measured line says) ─────────────────────
+  // key === MEASURE_KIND (domain/measurement.js), pinned by measurement.test.js.
+  // Scoped: `gap` / 差 already mean a shortfall in the shared lookup.
+  { key: 'distance', en: 'distance', ja: '2 点の距離', cat: 'measurement',
+    synonyms: ['distance', 'point to point', '2 点の距離', '距離'],
+    gloss: { says: '選んだ 2 点を結ぶ直線の長さ', notSays: '物どうしがいちばん近い所の離れ・面に垂直な間隔' },
+    example: { ja: '箱の角から角までの距離は 125 mm', term: '距離' } },
+  { key: 'edgeLength', en: 'edge length', ja: 'エッジの長さ', cat: 'measurement',
+    synonyms: ['edge length', 'length', 'エッジの長さ', '辺の長さ', '長さ'],
+    gloss: { says: '選んだエッジ 1 本の、端から端までの長さ', notSays: '物の向き・ほかの辺の長さ' },
+    example: { ja: '箱のエッジの長さは 100 mm', term: 'エッジの長さ' } },
+  { key: 'faceGap', en: 'face gap', ja: '面の間隔', cat: 'measurement',
+    synonyms: ['face gap', 'gap', '面の間隔', '間隔', 'すき間'],
+    gloss: { says: '平行な 2 面の、面に垂直な間隔。横のずれは入らない', notSays: '面が向かい合っているか・物どうしがいちばん近い所の離れ・目標との差 (why の gap)' },
+    example: { ja: '箱と架台のすき間は 35 mm', term: 'すき間' } },
+
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both
   // ways by src/SpatialRelationModelDoc.test.js. Scoped: never reached by the
@@ -371,6 +387,7 @@ export const CATEGORY_SCOPE = Object.freeze({
   place:    'scoped',
   materialFlow: 'scoped',
   check:    'scoped',
+  measurement: 'scoped',
 })
 
 /**

@@ -4,7 +4,8 @@
  *
  * Renders:
  *  - A dashed Three.js Line from p1 to p2
- *  - An HTML label at the midpoint showing the distance (`lengthText`, mm)
+ *  - An HTML label at the midpoint showing what the measurement reads (`MeasureWords`)
+ *  - A thin line on to a measured face that does not lie across from the other
  *  - A BoxHelper for selection highlight (reuses BoxHelper convention from MeshView)
  *
  * Exposes the minimal interface expected by AppController / SceneService:
@@ -16,7 +17,8 @@
  */
 import * as THREE from 'three'
 import { COLOR, hexNumber } from '../theme/tokens.js'
-import { lengthText } from './PanelNumbers.js'
+import { distanceReading } from '../domain/measurement.js'
+import { axisDifferenceText, readingText } from './MeasureWords.js'
 
 export class MeasureLineView {
   /**
@@ -24,12 +26,14 @@ export class MeasureLineView {
    * @param {HTMLElement}   container   DOM element to append the label to (typically document.body)
    * @param {THREE.Camera}  camera      Camera used to project world→screen for label placement
    * @param {HTMLElement}   renderer    renderer.domElement — used to get canvas bounds
+   * @param {boolean}       [saysAxes]  whether a selected line also says X / Y / Z (a distance does)
    */
-  constructor(scene, container, camera, renderer) {
+  constructor(scene, container, camera, renderer, saysAxes = true) {
     this._scene    = scene
     this._container = container
     this._camera   = camera
     this._renderer = renderer
+    this._saysAxes = saysAxes
 
     // ── Line geometry ──────────────────────────────────────────────────────
     this._geo = new THREE.BufferGeometry()
@@ -43,6 +47,16 @@ export class MeasureLineView {
     this._line = new THREE.Line(this._geo, this._mat)
     this._line.renderOrder = 1
     scene.add(this._line)
+
+    // From the end of a gap on to the face it was measured to (ADR-213).
+    this._reachGeo = new THREE.BufferGeometry()
+    this._reachMat = new THREE.LineBasicMaterial({
+      color: hexNumber(COLOR.measure), transparent: true, opacity: 0.45, depthTest: false,
+    })
+    this._reach = new THREE.Line(this._reachGeo, this._reachMat)
+    this._reach.renderOrder = 1
+    this._reach.visible = false
+    scene.add(this._reach)
 
     // ── End-point markers (small spheres) ──────────────────────────────────
     const dotGeo = new THREE.SphereGeometry(0.05, 8, 8)
@@ -80,7 +94,7 @@ export class MeasureLineView {
       padding:       '2px 6px',
       borderRadius:  '3px',
       border:        `1px solid ${COLOR.measure}`,
-      whiteSpace:    'nowrap',
+      whiteSpace:    'pre',
       display:       'none',
       zIndex:        '50',
     })
@@ -91,16 +105,27 @@ export class MeasureLineView {
     this._p1 = new THREE.Vector3()
     /** @type {THREE.Vector3} */
     this._p2 = new THREE.Vector3()
+    /** @type {import('../domain/measurement.js').Reading|null}  what is shown */
+    this._reading  = null
+    this._selected = false
   }
 
   // ── Geometry update ────────────────────────────────────────────────────────
 
   /**
-   * Updates both endpoints and refreshes geometry + label.
+   * Shows the distance of two points (an endpoint being dragged, a line being moved).
    * @param {THREE.Vector3} p1
    * @param {THREE.Vector3} p2
    */
-  update(p1, p2) {
+  update(p1, p2) { this.show(distanceReading(p1, p2)) }
+
+  /**
+   * Shows what a measurement reads: the line, and the answer on its label.
+   * @param {import('../domain/measurement.js').Reading} reading
+   */
+  show(reading) {
+    const { p1, p2, reach = null } = reading
+    this._reading = reading
     this._p1.copy(p1)
     this._p2.copy(p2)
 
@@ -108,6 +133,9 @@ export class MeasureLineView {
     this._geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
     this._geo.attributes.position.needsUpdate = true
     this._line.computeLineDistances()     // required for LineDashedMaterial
+
+    this._reach.visible = !!reach && this._line.visible
+    if (reach) this._reachGeo.setFromPoints(reach)
 
     this._dot1.position.copy(p1)
     this._dot2.position.copy(p2)
@@ -152,7 +180,7 @@ export class MeasureLineView {
   }
 
   _updateLabel(p1, p2) {
-    const dist = p1.distanceTo(p2)
+    if (!this._reading || !this._line.visible) { this._label.style.display = 'none'; return }
     const mid  = p1.clone().add(p2).multiplyScalar(0.5)
 
     // Project to NDC then to screen pixels
@@ -168,10 +196,16 @@ export class MeasureLineView {
       return
     }
 
-    this._label.textContent  = lengthText(dist)
+    this._label.textContent  = this._labelText()
     this._label.style.display = 'block'
     this._label.style.left   = `${Math.round(sx + 8)}px`
     this._label.style.top    = `${Math.round(sy - 10)}px`
+  }
+
+  /** The answer; while the line is selected a distance also says how far along each axis. */
+  _labelText() {
+    const text = readingText(this._reading)
+    return this._selected && this._saysAxes ? `${text}\n${axisDifferenceText(this._p1, this._p2)}` : text
   }
 
   // ── Visual state ───────────────────────────────────────────────────────────
@@ -180,10 +214,12 @@ export class MeasureLineView {
     this._line.visible = visible
     this._dot1.visible = visible
     this._dot2.visible = visible
+    this._reach.visible = visible && !!this._reading?.reach
     this._label.style.display = visible ? 'block' : 'none'
   }
 
   setObjectSelected(sel) {
+    this._selected = sel
     this.boxHelper.visible = sel
     if (sel) this.boxHelper.update()
   }
@@ -246,6 +282,9 @@ export class MeasureLineView {
    */
   dispose(scene) {
     scene.remove(this._line)
+    scene.remove(this._reach)
+    this._reachGeo.dispose()
+    this._reachMat.dispose()
     scene.remove(this._dot1)
     scene.remove(this._dot2)
     scene.remove(this._helperObj)

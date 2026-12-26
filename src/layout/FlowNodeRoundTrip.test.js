@@ -66,7 +66,7 @@ test('the layout schema accepts the declaration and refuses a malformed one', ()
 })
 
 test('the three schemas\' node words are the domain\'s one vocabulary', () => {
-  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.4.schema.json', 'schema/context-0.7.schema.json']) {
+  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.5.schema.json', 'schema/context-0.7.schema.json']) {
     const found = []
     JSON.stringify(readJson(file), (k, v) => {
       if (k === 'flowNode') found.push(v.properties)

@@ -141,7 +141,7 @@ test('機種の語彙は 1 つ — 3 つのスキーマの enum はカタログ�
     for (const v of Object.values(o)) { const r = find(v); if (r) return r }
     return null
   }
-  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.4.schema.json', 'schema/context-0.7.schema.json']) {
+  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.5.schema.json', 'schema/context-0.7.schema.json']) {
     const prop = find(JSON.parse(readFileSync(join(REPO_ROOT, file), 'utf8')))
     assert.ok(prop, `${file} に robotModel が無い — その形式で保存すると機種が黙って消える`)
     assert.deepEqual(prop.enum.filter(v => v !== null).sort(), ids, `${file} の enum がカタログとずれている`)

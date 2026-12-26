@@ -16,7 +16,14 @@ import { S_MEASURE_PLACING } from '../../core/editorStates.js'
 import { pickBestSnapTarget } from '../snap/SnapSystem.js'
 import { COLOR, hexNumber } from '../../theme/tokens.js'
 import { inputWords } from '../../view/InputWords.js'
+import { axisDifferenceText } from '../../view/MeasureWords.js'
 import { lengthText } from '../../view/PanelNumbers.js'
+import { MEASURE_KIND } from '../../domain/measurement.js'
+
+/** The element a snapped point stands for, or null for a point that follows nothing (an imported shape, the ground). */
+const refOf = (target) => (target?.objectId && Number.isInteger(target.index))
+  ? Object.freeze({ objectId: target.objectId, type: target.type, index: target.index })
+  : null
 
 export class MeasurePlacementHandler {
   /**
@@ -35,13 +42,13 @@ export class MeasurePlacementHandler {
       p1:            null,
       /** @type {import('three').Vector3|null} live cursor position (snapped) */
       p2:            null,
-      /** @type {{label:string, position:import('three').Vector3, type:string, objectId:string, elementId:string}[]} */
+      /** @type {{label:string, position:import('three').Vector3, type:string, objectId:string, index:number}[]} */
       snapTargets:   [],
       snapping:      false,
-      /** @type {{label:string, position:import('three').Vector3, type:string, objectId:string, elementId:string}|null} */
+      /** @type {{label:string, position:import('three').Vector3, type:string, objectId:string, index:number}|null} */
       snappedTarget: null,
       /** Anchor reference captured when p1 was confirmed (ADR-028).
-       *  @type {{ objectId:string, type:string, elementId:string }|null} */
+       *  @type {{ objectId:string, type:string, index:number }|null} */
       p1Anchor:      null,
       /** Three.js Line for preview before entity is created */
       previewLine:   null,
@@ -128,19 +135,13 @@ export class MeasurePlacementHandler {
     if (!s.p1) {
       // Phase 1 → Phase 2: record start point and its anchor (ADR-028)
       s.p1 = pt.clone()
-      const t = s.snappedTarget
-      s.p1Anchor = (t?.objectId && t?.elementId)
-        ? { objectId: t.objectId, type: t.type, elementId: t.elementId }
-        : null
+      s.p1Anchor = refOf(s.snappedTarget)
       this.updateStatus()
     } else {
       // Phase 2: record end point → create entity
       const p2 = pt.clone()
       // Capture anchor refs before clearing state (ADR-028)
-      const t2       = s.snappedTarget
-      const p2Anchor = (t2?.objectId && t2?.elementId)
-        ? { objectId: t2.objectId, type: t2.type, elementId: t2.elementId }
-        : null
+      const p2Anchor = refOf(s.snappedTarget)
       const p1Anchor = s.p1Anchor
       if (s.previewLine) {
         ctrl._sceneView.scene.remove(s.previewLine)
@@ -163,7 +164,7 @@ export class MeasurePlacementHandler {
         ctrl._camera,
         ctrl._sceneView.renderer,
         document.body,
-        { p1: p1Anchor, p2: p2Anchor },
+        { kind: MEASURE_KIND.DISTANCE, from: p1Anchor, to: p2Anchor },
       )
       ctrl._selMgr.selectOnly(obj.id)
       if (window.matchMedia('(pointer: coarse)').matches) ctrl._controls.enabled = true
@@ -193,6 +194,7 @@ export class MeasurePlacementHandler {
       ]
       if (s.p2) {
         parts.push({ text: lengthText(s.p1.distanceTo(s.p2)), bold: true, color: COLOR.measure })
+        parts.push({ text: axisDifferenceText(s.p1, s.p2), color: COLOR.textSecondary })
       }
       if (s.snapping && s.snappedTarget) {
         parts.push({ text: `Snap: ${s.snappedTarget.label}`, color: '#ff9800' })

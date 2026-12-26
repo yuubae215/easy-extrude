@@ -1,13 +1,13 @@
 /**
  * Scene DTO schema conformance + drift binding (ADR-064 Phase 3).
  *
- * schema/scene-1.4.schema.json is the SHAPE contract for the /api/scenes
- * persistence payload (SceneSerializer v1.4). Designed on the Blender datablock
+ * schema/scene-1.5.schema.json is the SHAPE contract for the /api/scenes
+ * persistence payload (SceneSerializer v1.5). Designed on the Blender datablock
  * principle: the graph skeleton is closed (additionalProperties:false), bulk
  * geometry rides as an opaque base64 blob leaf (envelope-validated only). This
  * suite proves:
  *
- *   1. Conformance — a full v1.4 DTO (every object type + link + transformGraph)
+ *   1. Conformance — a full v1.5 DTO (every object type + link + transformGraph)
  *      conforms; the ImportedMesh base64 buffers pass as opaque strings.
  *   2. additionalProperties:false — smuggled fields / bad enums are rejected.
  *   3. Drift binding — the schema's version const and object-type enum are
@@ -31,17 +31,17 @@ const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..')
 const readJson = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'))
 
-const schema = readJson('schema/scene-1.4.schema.json')
+const schema = readJson('schema/scene-1.5.schema.json')
 const ajv = new Ajv2020({ allErrors: true, strict: false })
 const validate = ajv.compile(schema)
 
-/** A full v1.4 DTO covering every object type SceneSerializer emits. */
+/** A full v1.5 DTO covering every object type SceneSerializer emits. */
 const fullDto = () => ({
-  version: '1.4',
+  version: '1.5',
   objects: [
     { type: 'Solid', id: 's1', name: 'A', description: '', ifcClass: null, position: { x: 0, y: 0, z: 0 }, orientation: { x: 0, y: 0, z: 0, w: 1 }, localCorners: [{ x: -1, y: -1, z: -1 }, { x: 1, y: 1, z: 1 }] },
     { type: 'Profile', id: 'p1', name: 'P', description: '', sketchRect: { p1: { x: 0, y: 0, z: 0 }, p2: { x: 1, y: 1, z: 0 } } },
-    { type: 'MeasureLine', id: 'm1', name: 'M', p1: { x: 0, y: 0, z: 0 }, anchorRef0: null, p2: { x: 1, y: 0, z: 0 }, anchorRef1: 's1' },
+    { type: 'MeasureLine', id: 'm1', name: 'M', p1: { x: 0, y: 0, z: 0 }, p2: { x: 1, y: 0, z: 0 }, measures: { kind: 'distance', from: { objectId: 's1', type: 'vertex', index: 0 }, to: null } },
     { type: 'CoordinateFrame', id: 'cf1', name: 'F', parentId: null, declaredBy: null, translation: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
     { type: 'ImportedMesh', id: 'im1', name: 'IM', ifcClass: null, positions: 'AAAA', normals: null, indices: null, offset: { x: 0, y: 0, z: 0 } },
     { type: 'AnnotatedLine', id: 'al1', name: 'L', description: '', placeType: null, vertices: [{ id: 'v0', x: 0, y: 0, z: 0 }] },
@@ -58,12 +58,12 @@ const fullDto = () => ({
 
 // ── 1. Conformance ───────────────────────────────────────────────────────────
 
-test('a full v1.4 DTO (every object type + link + unclaimed relation + graph) conforms', () => {
+test('a full v1.5 DTO (every object type + link + unclaimed relation + graph) conforms', () => {
   assert.equal(validate(fullDto()), true, JSON.stringify(validate.errors, null, 2))
 })
 
 test('an empty scene (objects only) conforms', () => {
-  assert.equal(validate({ version: '1.4', objects: [], links: [], transformGraph: { nodes: [], edges: [] } }), true, JSON.stringify(validate.errors))
+  assert.equal(validate({ version: '1.5', objects: [], links: [], transformGraph: { nodes: [], edges: [] } }), true, JSON.stringify(validate.errors))
 })
 
 test('a stored scene with an operationGraph blob conforms (declared-open)', () => {
@@ -84,7 +84,7 @@ test('a bad version is rejected', () => {
 })
 
 test('an unknown object type is rejected', () => {
-  assert.equal(validate({ version: '1.4', objects: [{ type: 'Torus', id: 't' }] }), false)
+  assert.equal(validate({ version: '1.5', objects: [{ type: 'Torus', id: 't' }] }), false)
 })
 
 test('a smuggled field on a Solid is rejected', () => {

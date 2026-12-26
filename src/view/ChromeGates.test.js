@@ -18,7 +18,8 @@ const fake = (Cls, props = {}) => Object.assign(Object.create(Cls.prototype), pr
 
 const solid    = () => fake(Solid)
 const imported = () => fake(ImportedMesh)
-const measure  = () => fake(MeasureLine)
+const measure  = () => fake(MeasureLine, { measures: { kind: 'distance' } })
+const gap      = () => fake(MeasureLine, { measures: { kind: 'faceGap' } })
 const frame    = (name = 'TCP') => fake(CoordinateFrame, { name })
 const region   = () => fake(AnnotatedRegion)
 const link     = () => fake(SpatialLink)
@@ -26,6 +27,7 @@ const link     = () => fake(SpatialLink)
 test('a locked gate ALWAYS carries a reason; an open gate never does (no silent disabled)', () => {
   const samples = [
     gateGrab(null), gateGrab(solid()), gateGrab(imported()),
+    gateGrab(gap()), gateEdit(gap()),
     gateGrab(link()), gateRotate(null), gateRotate(solid()), gateRotate(imported()), gateRotate(measure()), gateRotate(frame('Origin')),
     gateEdit(null), gateEdit(solid()), gateEdit(frame()), gateEdit(region()), gateEdit(link()),
     gateStack(null), gateStack(solid()), gateStack(measure()),
@@ -55,6 +57,11 @@ test('gateEdit mirrors the entity capability contract (Solid/Sketch/MeasureLine 
   assert.equal(gateEdit(frame()).enabled, false)
   assert.equal(gateEdit(region()).enabled, false)
   assert.equal(gateEdit(link()).enabled, false)
+})
+
+test('the line of a length or a gap is not moved or edited by itself (ADR-213)', () => {
+  assert.match(gateGrab(gap()).reason, /follows what it measures/)
+  assert.match(gateEdit(gap()).reason, /follows what it measures/)
 })
 
 test('gateStack excludes ImportedMesh / MeasureLine / annotated / links', () => {

@@ -23,6 +23,7 @@
 import { ImportedMesh }    from '../domain/ImportedMesh.js'
 import { Solid }           from '../domain/Solid.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
+import { MEASURE_KIND }    from '../domain/measurement.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
@@ -37,13 +38,23 @@ const locked = (reason) => ({ enabled: false, reason })
 const isAnnotated = (o) =>
   o instanceof AnnotatedLine || o instanceof AnnotatedRegion || o instanceof AnnotatedPoint
 
+/**
+ * The line of an edge's length or a gap is drawn where its things are (ADR-213):
+ * moving it by itself would part the number from what it measures.
+ * @returns {{enabled: boolean, reason: string|null}}
+ */
+export function gateMeasuredLine(obj) {
+  if (!(obj instanceof MeasureLine) || obj.measures.kind === MEASURE_KIND.DISTANCE) return OPEN
+  return locked('This line follows what it measures — move that instead')
+}
+
 /** Grab/Move availability for the selected entity (null = no selection). */
 export function gateGrab(obj) {
   if (!obj) return locked('Select an object first')
   if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
   if (obj instanceof SpatialLink) return locked('A link follows the things it joins — move one of them')
   if (obj instanceof CoordinateFrame) return gateFrameTransform(obj)
-  return OPEN
+  return gateMeasuredLine(obj)
 }
 
 /** Rotate availability (`RotationHandler.start` turns Solids and frames only). */
@@ -61,7 +72,7 @@ export function gateEdit(obj) {
   if (obj instanceof ImportedMesh) return locked('Imported geometry is read-only')
   if (obj instanceof CoordinateFrame) return locked('Frames have no editable geometry — select a Solid or Sketch')
   if (isAnnotated(obj) || obj instanceof SpatialLink) return locked('This entity has no editable geometry')
-  return OPEN
+  return gateMeasuredLine(obj)
 }
 
 /** Stack-snap availability. */
