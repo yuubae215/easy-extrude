@@ -91,11 +91,11 @@ artifacts
                 goal D2Decision
                 uuid b9328bda-fd6a-42c8-b554-73b81f0b2247
                 summary "測っている線は 0 本か 1 本で、残すと言った線だけがシーンの物になる"
-                labels decision-D2
+                labels decision-D2, not-homomorphic
 
                     context D2Form
                     uuid 8a4f016b-d6b2-4e6b-b116-893540871b02
-                    summary "一般形: 下書きと確定を分ける"
+                    summary "一般形: 下書きと確定を分ける。崩れ: 下書きは取り消しの記録に残らず、消えたら戻らない"
 
                     justification D2Rejected
                     uuid a4af9771-ca64-4650-ba04-577486129958
