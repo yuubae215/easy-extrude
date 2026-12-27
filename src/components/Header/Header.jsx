@@ -32,7 +32,7 @@ import { propertiesTabSubject } from '../../view/PropertiesTab.js'
  * (the population is derived from this file's JSX, not from a hand-written
  * list — ADR-102). The count is ratcheted: it fails if it rises **or** falls.
  *
- * Mobile layout  (<768px):  [☰] [↩] [↪] [Mode▾] [··spacer··] [◌] [⋯] [N]
+ * Mobile layout  (<768px):  [Scene] [↩] [↪] [Mode▾] [··spacer··] [◌] [⋯] [N]
  * Desktop layout (≥768px):  [Mode▾] [Nodes] [··status··] [Start▾] [Export▾] [Import▾] [◌] [Context▾]
  *
  * Nothing here disappears with the BFF connection any more: `Nodes`, `Save`,
@@ -93,7 +93,7 @@ function MobileHeaderContents() {
   const propertiesWaiting = usePropertiesWaiting()
   return (
     <>
-      <IconBtn icon="hamburger" label="Toggle outliner" word="Scene"       onClick={() => callbacks.onOutlinerToggle?.()} narrow />
+      <IconBtn icon="tree"      label="Toggle outliner" word="Scene"       onClick={() => callbacks.onOutlinerToggle?.()} narrow />
       <IconBtn icon="undo"      label="Undo" word="Undo"                  onClick={() => callbacks.onUndoClick?.()}      border narrow disabled={!gUndo.enabled} reason={gUndo.reason} onLockedTap={(r) => pushToast(r, 'info')} />
       <IconBtn icon="redo"      label="Redo" word="Redo"                  onClick={() => callbacks.onRedoClick?.()}      border narrow disabled={!gRedo.enabled} reason={gRedo.reason} onLockedTap={(r) => pushToast(r, 'info')} />
       <ModeDropdown compact />
