@@ -66,5 +66,5 @@ Tier: 線と数字は Fact、光と拡大鏡は Affordance (原則 #30)。
 - `src/view/Magnifier.test.js` — 拡大鏡が画面に収まり、指を覆わない。
 - `src/view/MeasureWords.test.js`・`src/view/MeasureLineView.test.js` — 差の合計と経路の長さが同じになる、札が端を隠さない、
   軸の数字が自分の線のそばに在り、互いに重ならない。
-- 当事者のスマホでは、まだ試していない。待ちは木の `StageTrial` が持つ (満期 2027-01-31)。
+- 当事者は 2026-12-26 にスマホで試し、「いいね。これで良さそう」と言った。0.3 秒の長押しと Keep の忘れやすさへの不満は出ていないが、個別には聞けていない。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-216-measuring-goes-on-until-you-stop.gsn`。

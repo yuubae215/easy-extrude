@@ -62,5 +62,5 @@ Tier: Fact、選ぶ前に光るのは Affordance (原則 #30)。
 - `src/controller/snap/MeasurePicking.test.js` — 選ぶ順、届く距離、隠れたもの、絞り方、2 つ目、回した箱、容器、取り込んだ形。
 - `e2e/measure-pick.spec.js` / `e2e/measure-pick-phone.spec.js` — 3 つの測定を、マウスとキー、指とボタンで。
 - `e2e/measure-file.spec.js` — 測る・書き出す・開き直す・2 回続けて動かす、1.4 のファイル、消して戻す。
-- 当事者のスマホでは、まだ試していない。待ちは木の `StageTrial` が持つ (満期 2027-01-31)。
+- 当事者は 2026-12-26 にスマホで試し、「いいね。これで良さそう」と言った。届く距離 16 px への不満は出ていないが、個別には聞けていない。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-213-a-measurement-says-what-it-measures.gsn`。
