@@ -423,7 +423,26 @@
           }
         }
       ],
-      "constraints": []
+      "constraints": [
+        {
+          "source": "guide_left_origin",
+          "target": "conveyor_origin",
+          "jointType": "fixed",
+          "semanticType": "fastened",
+          "properties": {
+            "note": "The guide is bolted to the conveyor and moves with it"
+          }
+        },
+        {
+          "source": "guide_right_origin",
+          "target": "conveyor_origin",
+          "jointType": "fixed",
+          "semanticType": "fastened",
+          "properties": {
+            "note": "The guide is bolted to the conveyor and moves with it"
+          }
+        }
+      ]
     },
     "trace": [
       {
@@ -484,6 +503,16 @@
       {
         "from": "r_cycle_time",
         "to": "guide_right",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "constraint:guide_left_origin→conveyor_origin",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "constraint:guide_right_origin→conveyor_origin",
         "kind": "constrains"
       }
     ]

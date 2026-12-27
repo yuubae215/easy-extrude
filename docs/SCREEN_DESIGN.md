@@ -279,7 +279,7 @@ gate module.
   button that takes it in, here and in the checks list. An imported shape is looked at
   as the box around it: clear of the box is a "yes" that says so, in it is "cannot tell yet".
   An answer that has a pose offers `Show this pose` (D10): the robot the check names goes
-  there, translucent, and the row says what it shows and offers `Put the arm back`.
+  there, drawn solid like the arm at rest, and the row says what it shows and offers `Put the arm back`.
   A Route's `What passes here` (D11, under Shape & position) says people or things and the
   width; where people walk is a strip on the floor, and the same check keeps the arm out of it. The camera and the hand offer real
   devices as chips; the active one prints its source and what it leaves empty

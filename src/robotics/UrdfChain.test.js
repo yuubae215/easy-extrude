@@ -40,16 +40,15 @@ test('parses the skeleton into the 6-joint UR serial chain, base→flange order'
 
 test('restPoseToQ maps named angles to an ordered q vector (absent joints = 0)', () => {
   const chain = parseUrdfChain(URDF)
-  // pan (0) lift (-1.0) elbow (1.2) wrist_1 (-1.8) wrist_2 (-1.5708) wrist_3 (0)
-  assert.deepEqual(restPoseToQ(chain, ROBOT_REST_POSE), [0, -1.0, 1.2, -1.8, -1.5708, 0])
+  // pan (π) lift (-1.0) elbow (1.2) wrist_1 (-1.8) wrist_2 (-1.5708) wrist_3 (0)
+  assert.deepEqual(restPoseToQ(chain, ROBOT_REST_POSE), [Math.PI, -1.0, 1.2, -1.8, -1.5708, 0])
 })
 
-test('derived flange rest position reproduces ADR-084 hand-copied constant (regression baseline)', () => {
+test('at rest the arm reaches out in front of its base, +X, where the work stands', () => {
   const seed = deriveFlangeRestPose(URDF, ROBOT_REST_POSE).position
-  // The old constant was (-0.717, -0.133, 0.346), read off the real urdf-loader
-  // render — matched here to 3dp straight from the URDF FK.
-  assert.ok(Math.abs(seed.x - (-0.717)) < 5e-4, `x=${seed.x}`)
-  assert.ok(Math.abs(seed.y - (-0.133)) < 5e-4, `y=${seed.y}`)
+  // The numbers ADR-084 read off the real urdf-loader render, (-0.717, -0.133, 0.346), with the base turned half round.
+  assert.ok(Math.abs(seed.x - 0.717) < 5e-4, `x=${seed.x}`)
+  assert.ok(Math.abs(seed.y - 0.133) < 5e-4, `y=${seed.y}`)
   assert.ok(Math.abs(seed.z - 0.346) < 5e-4, `z=${seed.z}`)
 })
 
@@ -57,7 +56,7 @@ test('the flange rest pose FOLLOWS the rest pose — no hand-copied constant sur
   // A different rest pose must move the seed. If a constant were still the source
   // of truth this would keep returning the old flange position.
   const restA = ROBOT_REST_POSE
-  const restB = { ...ROBOT_REST_POSE, shoulder_pan_joint: Math.PI / 2 }
+  const restB = { ...ROBOT_REST_POSE, shoulder_pan_joint: ROBOT_REST_POSE.shoulder_pan_joint + Math.PI / 2 }
   const seedA = deriveFlangeRestPose(URDF, restA).position
   const seedB = deriveFlangeRestPose(URDF, restB).position
   assert.notDeepEqual(seedB, seedA)

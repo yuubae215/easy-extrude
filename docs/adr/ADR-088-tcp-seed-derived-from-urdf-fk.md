@@ -118,3 +118,9 @@ BFF `ComputeBackend`、FK・可視化ループはフロント、という ADR-05
 - **ガード明確化の記録**: 「FK-for-visualization はフロント可、grasp-search の解法は `core/`」の
   区別を Context に明記した（ADR-053 の非対称の再確認）。これは CLAUDE.md ガードの*読み*の
   精緻化であり、ガード自体の緩和ではない（PHILOSOPHY #19 documentation drift の是正）。
+
+## Note 2026-12-27 — 待機姿勢は正面 (+X) を向く
+
+根元の関節 (`shoulder_pan`) が 0 の UR は、土台の座標の −X へ腕を伸ばす。作業する物は +X に置くので、開くたびに腕が反対側を向いていた
+(当事者「ロボットの初期姿勢が毎回奥を向いてるのが気になる」)。`ROBOT_REST_POSE` に `shoulder_pan_joint: π` を足した。手先の初期位置も
+この ADR の導出で一緒に回る。
