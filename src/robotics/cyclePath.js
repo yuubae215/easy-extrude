@@ -7,6 +7,10 @@
  * way: straight in and out as far as the check says (MOVL), else every joint in proportion
  * (MOVJ). Nothing is planned around.
  *
+ * No move changes the arm's form (ADR-224): which side the shoulder, the elbow and the wrist are on
+ * stays as it is, however far a joint turns to reach a place that lies far round. Only the ways from
+ * and to a rest pose may, for no check asks them.
+ *
  * Of the ways to hold, the ones that lean least are asked first; among those, the cycle that
  * turns the joints least and touches nothing is the answer. When every one touches something,
  * the one that gets furthest is told, with what it touches and where.
@@ -24,7 +28,7 @@
  * @module robotics/cyclePath
  */
 
-import { withinJointLimits } from './urKinematics.js'
+import { armFormOf, sameForm, withinJointLimits } from './urKinematics.js'
 import { firstHit, JOINT_STEP } from './approachSurvey.js'
 import { posedParts, touches, axesOf } from './armBody.js'
 import { holdsAt, HELD_PART, RESTS_WITHIN } from './gripSurvey.js'
@@ -57,8 +61,9 @@ const FULL_TURN = 2 * Math.PI
  *   `puts` — the ways the part may stand where it is put down; `start` — where the cycle may begin and end, the first before the others, null = only
  *   the carrying is asked; `maxTurn` — how far a joint may turn on one move between the poses, radians, null = any; it does not
  *   hold for the way from a rest pose, which no check asks
- * @returns {Generator<void, {cycle: Cycle|null, leastTurn: number|null}>}  one step per piece of work, so that it can be stopped between;
- *   `cycle` null = no way to hold works at both places, or none turns that little; `leastTurn` — of the ways that hold at both, null = there is none
+ * @returns {Generator<void, {cycle: Cycle|null, held: boolean, leastTurn: number|null}>}  one step per piece of work, so that it can be stopped between;
+ *   `cycle` null = no way to hold works at both places, or none keeps the arm's form, or turns that little; `held` — one works at both;
+ *   `leastTurn` — of the ways that keep the form, null = there is none
  */
 export function* planCycle(o) {
   const { grips, part, puts, start, maxTurn } = o
@@ -93,8 +98,17 @@ export function* planCycle(o) {
     return known.get(k)
   }
 
-  let furthest = null, leastTurn = null
+  /** Does the arm keep its form on this move, at every step of it? */
+  function keepsForm(from, to) {
+    const n = Math.max(1, Math.ceil(turnOf(from, to) / JOINT_STEP)), form = armFormOf(o.arm.dh, from)
+    for (let i = 1; i <= n; i++) if (!sameForm(form, armFormOf(o.arm.dh, between(from, to, i / n)))) return false
+    return true
+  }
+
+  let furthest = null, leastTurn = null, held = false
   const poses = start?.poses ?? [null]
+  const formOf = (/** @type {number[]} */ q) => armFormOf(o.arm.dh, q)
+  const askedForms = start?.picture ? poses.map(formOf) : poses.map(() => null)
   /** Is this turn, or one the joints could take instead, small enough? Remembers the least of the largest turns either way. */
   const allowed = (/** @type {number} */ turn) => {
     leastTurn = Math.min(leastTurn ?? Infinity, turn)
@@ -116,9 +130,12 @@ export function* planCycle(o) {
         const downs = lines(attempts, grip)
         yield
         for (const line of ups) for (const other of downs) {
+          held = true
+          const form = formOf(line.at(-1))
+          if (!sameForm(form, formOf(other.at(-1)))) continue
           const across = leastTurnOf(line.at(-1), other.at(-1))
-          if (maxTurn !== null && across > maxTurn) { allowed(across); continue }
-          for (const pose of poses) {
+          for (const [i, pose] of poses.entries()) {
+            if (askedForms[i] && !sameForm(form, askedForms[i])) continue
             const [to, back] = pose ? [leastTurnOf(pose, line.at(-1)), leastTurnOf(other.at(-1), pose)] : [0, 0]
             // The way from the rest pose is nobody's requirement: the limit is about the poses a check asks.
             if (!allowed(Math.max(across, ...(start?.picture ? [to, back] : [])))) continue
@@ -132,8 +149,9 @@ export function* planCycle(o) {
     for (const { grip, k, line, other, pose } of ways.sort((a, b) => Number(a.pose !== poses[0]) - Number(b.pose !== poses[0]) || a.travel - b.travel)) {
       const up = pose ? turnedNear(line, pose, limits) : line, above = up.at(-1)
       const down = turnedNear(other, above, limits), over = down.at(-1)
-      const turns = [turnOf(above, over), ...(start?.picture ? [turnOf(pose, above), turnOf(over, pose)] : [])]
-      if (maxTurn !== null && Math.max(...turns) > maxTurn) continue   // the joints' limits leave only the longer turn
+      const moves = [[above, over], ...(start?.picture ? [[pose, above], [over, pose]] : [])]
+      // The joints' limits may leave only the longer turn, and that one may lead through another form.
+      if (moves.some(([a, b]) => (maxTurn !== null && turnOf(a, b) > maxTurn) || !keepsForm(a, b))) continue
       const way = { grip, k, up, down, pose }
       // Carrying is asked first: where it is shut, the way there matters only if this gets farther than any before.
       const inHand = meets(`with ${grips.indexOf(grip)}`, above, over, { held: heldInFlange(grip, part.size, o.handLength), beside: null })
@@ -144,12 +162,12 @@ export function* planCycle(o) {
       const after = pose && !before && !inHand && meets(`from ${k}`, over, pose, { held: null, beside: putBoxes[k] })
       yield
       const [phase, hit, i] = before ? [LEG.TO_PART, before, 0] : inHand ? [LEG.CARRY, inHand, 1] : [LEG.BACK, after, 2]
-      if (!hit) return { cycle: cycleOf(way, null), leastTurn }
+      if (!hit) return { cycle: cycleOf(way, null), held, leastTurn }
       const touch = { ...hit, phase, order: i + hit.at }
       if (tells(pose, touch.order)) furthest = { way, touch }
     }
   }
-  return { cycle: furthest && cycleOf(furthest.way, furthest.touch), leastTurn }
+  return { cycle: furthest && cycleOf(furthest.way, furthest.touch), held, leastTurn }
 
   /** @returns {Cycle} */
   function cycleOf({ grip, k, up, down, pose }, touch) {

@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { test, expect } from '@playwright/test'
-import { boot, cube, exported, label, opened, toScreen } from './measuring.js'
+import { boot, cube, expectEyeAt, exported, eye, label, opened, toScreen } from './measuring.js'
 import { bar, pickStep } from './stepImport.js'
 
 /**
@@ -46,8 +46,7 @@ test('the edges, faces and holes of an imported part are measured, and a kept si
 
   // From the middle of one bolt to the middle of another, with no filter: a round edge marks its
   // centre, a tap there measures from it, and the next round edge means its own centre (ADR-220 D8, D9).
-  const eye = () => page.evaluate(() => window.__easyExtrude.cameraState().position)
-  const before = await eye()
+  const before = await eye(page)
   await tap(page, 43.8, -70.4, 13)
   await expect(label(page, /^⌀ 15 mm\s*$/)).toHaveCount(2)
   await tap(page, 42.5, -63, 13)
@@ -57,7 +56,7 @@ test('the edges, faces and holes of an imported part are measured, and a kept si
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-centers.png' })
   await expect(label(page, /^25\.98\d* mm/)).toBeVisible()
   await page.waitForTimeout(500)
-  expect(await eye(), 'two quick taps are two picks, not a double tap').toEqual(before)
+  await expectEyeAt(page, before, 'two quick taps are two picks, not a double tap')
   await button(page, 'Done').tap()
 
   await page.getByRole('button', { name: /^More/ }).tap()

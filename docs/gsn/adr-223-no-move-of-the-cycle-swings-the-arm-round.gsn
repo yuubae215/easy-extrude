@@ -51,7 +51,7 @@ artifacts
 
                     assumption WatchTheArmOnThePhone
                     uuid c66af683-1aa6-49d9-8ca0-df7460746f25
-                    summary "ひな形で高さを 100 と 140 にして再生し、腕の回り方が自然かを見る 満期=DATE:2027-01-31"
+                    summary "ひな形で高さを 100 と 140 にして再生し、腕の回り方が自然かを見る 満期=DATE:2027-01-10"
 
                     solution TheReportThatStartedIt
                     uuid 3acb1e7b-2c3f-49d9-a3df-1dd316bf6c0b

@@ -11,8 +11,9 @@
  * takes it: the answer and the cycle are then one and the same. While that check has no yes, or
  * there is none, only the carrying is asked, and the answer says so.
  *
- * A way right over the arm's back is nearly always free, and nobody wants it. `maxTurn` says how
- * far a joint may turn on one move, degrees; absent = any turn is taken, and the answer says how far.
+ * A way right over the arm's back is nearly always free, and nobody wants it: no move changes the
+ * arm's form (ADR-224). Within its form a joint turns as far as the places ask, and the answer says
+ * how far. `maxTurn` limits that as well, degrees, for whoever has such a limit.
  *
  * Not judged: a way from the rest pose, another way round, whether the part slips.
  *
@@ -65,12 +66,13 @@ export function judgeCarry(p, layout, armOf, { enclosed } = { enclosed: [] }) {
   const read = readHold(p, layout, armOf, { enclosed })
   if (read.blockedBy) return read
   const poses = picturePoses(p.picture, layout, armOf, enclosed)
-  const { cycle, leastTurn } = run(planFor(p, read, poses && { poses, picture: true }))
-  if (leastTurn === null) return judgeHolds(p, layout, armOf, { enclosed })
+  const { cycle, held, leastTurn } = run(planFor(p, read, poses && { poses, picture: true }))
+  if (!held) return judgeHolds(p, layout, armOf, { enclosed })
 
   const about = { robot: p.robot, target: p.target, place: p.place }
   const detail = { ...read.said, carry: { maxTurn: p.maxTurn ?? null, from: poses ? p.picture.camera : null }, okAt: null }
   const turnIn = (/** @type {number} */ radians) => Math.round(radians / DEG)
+  if (cycle === null && leastTurn === null) return { pass: false, violations: [{ kind: 'changes_form', ...about }], detail: { ...detail, ok: 0, example: null } }
   if (cycle === null) return { pass: false, violations: [{ kind: 'turns_too_far', ...about, turn: turnIn(leastTurn), maxTurn: p.maxTurn }], detail: { ...detail, ok: 0, example: null } }
   const { touch, legs } = cycle, moves = legs.filter(l => MOVES.includes(l.phase))
   const [from, to] = (touch ? legs[touch.leg] : legs.find(l => l.phase === LEG.CARRY)).points

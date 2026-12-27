@@ -2023,7 +2023,7 @@
         "maxTurn": {
           "type": "number",
           "exclusiveMinimum": 0,
-          "description": "ADR-222: can_carry -- how far a joint may turn in one move: carrying the part across and, where a check has a camera on the wrist take a picture (ADR-223), going to the part and back, degrees. Absent = any turn is taken."
+          "description": "ADR-222: can_carry -- how far a joint may turn in one move: carrying the part across and, where a check has a camera on the wrist take a picture (ADR-223), going to the part and back, degrees. Absent = any turn is taken; no move changes the arm's form in any case (ADR-224)."
         },
         "lookDistance": {
           "oneOf": [

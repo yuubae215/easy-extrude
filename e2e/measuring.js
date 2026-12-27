@@ -19,6 +19,15 @@ export async function viewStill(page) {
   await expect.poll(async () => { const was = last; last = await at(); return Math.hypot(last.x - was.x, last.y - was.y) }).toBeLessThan(0.1)
 }
 
+/** Where the view is seen from. */
+export const eye = (page) => page.evaluate(() => { const { x, y, z } = window.__easyExtrude.cameraState().position; return [x, y, z] })
+
+/** The view is seen from where it was: the orbit controls work the place out anew on every frame, so its last digits differ. */
+export async function expectEyeAt(page, before, why) {
+  const now = await eye(page)
+  expect(Math.hypot(...now.map((v, i) => v - before[i])), why).toBeLessThan(0.001)
+}
+
 /** Press an object's row in the left panel. */
 export const pressRow = (page, name) =>
   page.locator('[data-row-name]').filter({ hasText: new RegExp(`^${name}$`) }).click()

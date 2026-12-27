@@ -55,32 +55,27 @@ test('each leg begins where the last one ended, inside the limits, and the cycle
   }
 })
 
-test('going higher before turning takes far less of a turn, for the part clears the tray', () => {
-  const turn = (/** @type {number} */ straight) => { const [a, b] = legOf(planOf(cell({ straight })), LEG.CARRY).points; return Math.max(...a.map((x, i) => Math.abs(x - b[i]))) }
-  assert.ok(turn(150) < turn(100) / 2)
+test('going higher before turning lets the part clear the tray', () => {
+  assert.equal(planOf(cell({ straight: 100 })).cycle.touch.by, 'tray')
+  assert.equal(planOf(cell({ straight: 150 })).cycle.touch, null)
 })
 
 const box = (ref, position, dimensions) => ({ ref, type: 'Solid', name: ref, position, dimensions })
-/** Between the tray and the conveyor, clear of the arm at both; and one behind the robot. */
+/** Between the tray and the conveyor, clear of the arm at both. */
 const wall = box('wall', { x: 900, y: 330, z: 900 }, { x: 700, y: 20, z: 1800 })
-const behind = box('behind', { x: -210, y: 0, z: 1000 }, { x: 100, y: 1600, z: 2000 })
 
-test('a wall between the two places is gone round the other way, and with that way shut the cycle stops at what it touches', () => {
-  const round = planOf(cell({ things: [wall] }))
-  assert.equal(round.cycle.touch, null)
-  const turn = (plan) => { const [a, b] = legOf(plan, LEG.CARRY).points; return Math.max(...a.map((x, i) => Math.abs(x - b[i]))) }
-  assert.ok(turn(round) > 2 * turn(planOf(cell())))
-
-  const { touch, legs } = planOf(cell({ things: [wall, behind] })).cycle
-  assert.ok(['wall', 'behind'].includes(touch.by))
+test('a wall between the two places stops the cycle: the arm does not turn over to go round it the other way', () => {
+  const { touch, legs } = planOf(cell({ things: [wall] })).cycle
+  assert.equal(touch.by, 'wall')
   assert.equal(legs[touch.leg].phase, LEG.CARRY)
   assert.ok(touch.at > 0 && touch.at < 1)
 })
 
 test('what only the screen shows is missed too', () => {
-  const corners = [0, 1].flatMap(x => [0, 1].flatMap(y => [0, 1].map(z => ({ x: -260 + x * 100, y: -800 + y * 1600, z: z * 2000 }))))
-  const { touch } = planOf(cell({ things: [wall] }), YES, { unseen: [{ name: 'fence', writable: false, corners }] }).cycle
-  assert.ok(touch)
+  const corners = [0, 1].flatMap(x => [0, 1].flatMap(y => [0, 1].map(z => ({ x: 550 + x * 700, y: 320 + y * 20, z: z * 1800 }))))
+  assert.equal(planOf(cell()).cycle.touch, null)
+  const { touch } = planOf(cell(), YES, { unseen: [{ name: 'fence', writable: false, corners }] }).cycle
+  assert.equal(touch.by, 'fence')
 })
 
 test('no cycle is played over an answer that is no, nor without a straight way out', () => {
