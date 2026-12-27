@@ -53,4 +53,5 @@ Tier: Simulation (原則 #30)。関節を同じ割合で回す移動の形で、
   つながらないときの no。
 - `src/context/CycleTrial.test.js` — 間に壁を立てると、裏返って反対側を回らず、壁に当たる所で止まること。
 - `e2e/cycle-phone.spec.js` — スマホ幅で、高さを 100 に下げて再生が止まるまで。
+- 当事者は 2026-12-27 にスマホでコンベヤを動かし、「勝手に置く位置変わるのいいね！」と言った。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-224-the-arm-keeps-its-form-between-the-poses.gsn`。

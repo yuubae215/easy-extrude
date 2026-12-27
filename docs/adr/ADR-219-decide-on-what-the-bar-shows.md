@@ -54,5 +54,5 @@ Tier: Fact (原則 #30)。
   決めていない値、署名済みの値。
 - `src/view/ManyTrialWords.test.js` — no の名前と、値の立場の言い分け。
 - `e2e/decide-together-phone.spec.js` — スマホ幅で、no の名前を見る、案を取る、理由を書いて決める、前の組へ戻る、Undo。並びが動かないこと。
-- まだ試していないこと: 当事者がスマホで触ること (木の `StageTrial`)。
+- 当事者は 2026-12-27 にスマホで試し、「理由の欄は狭くないと思う」と言った。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-219-decide-on-what-the-bar-shows.gsn`。
