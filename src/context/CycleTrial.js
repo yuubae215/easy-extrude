@@ -19,7 +19,7 @@ import { planFor } from './CarryPreconditions.js'
 
 /**
  * @typedef {{kind: 'way', robot: string, tcp: string, target: string, width: number|null, seconds: number|null, cycle: import('../robotics/cyclePath.js').Cycle}
- *   |{kind: 'none', why: 'answers', checks: string[]}|{kind: 'none', why: 'no_straight', checks: string[]}|{kind: 'none', why: 'no_way'|'too_far', checks: string[]}} CyclePlan
+ *   |{kind: 'none', why: 'answers', checks: string[]}|{kind: 'none', why: 'no_straight', checks: string[]}|{kind: 'none', why: 'no_way'|'other_form'|'too_far', checks: string[]}} CyclePlan
  *   `width` — how far the jaw closes, mm; null = a cup; `seconds` — what the requirement on the cycle time comes to, null = none;
  *   `checks` — the checks that stand in the way of a cycle
  */
@@ -67,7 +67,7 @@ export function* planCycleFor({ asked, answerOf, predicateOf, layout, armOf, uns
   const enclosed = unseen.flatMap(b => (b.corners?.length ? [{ name: b.name, corners: b.corners }] : []))
   const read = /** @type {any} */ (readHold(p, layout, armOf, { enclosed }))
   const start = picture ? { poses: answerOf(picture).detail.poses, picture: true } : { poses: [read.arm.body.rest], picture: false }
-  const { cycle, leastTurn } = yield* planFor(p, read, start)
-  if (!cycle) return { kind: 'none', why: leastTurn === null ? 'no_way' : 'too_far', checks: [said.ref] }
+  const { cycle, held, leastTurn } = yield* planFor(p, read, start)
+  if (!cycle) return { kind: 'none', why: !held ? 'no_way' : leastTurn === null ? 'other_form' : 'too_far', checks: [said.ref] }
   return { kind: 'way', robot: p.robot, tcp: read.r.tcpRef, target: p.target, width: read.isCup ? null : cycle.width, seconds, cycle }
 }

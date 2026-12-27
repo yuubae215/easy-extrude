@@ -239,6 +239,21 @@ export function inverseKinematics(dh, target) {
 }
 
 /**
+ * 腕の形 — 肩の左右・肘の上下・手首の反転。`inverseKinematics` の最大 8 解を分ける 3 つの符号で、
+ * どれかが変わる動きは、腕が伸びきるか手首が一直線になる所を通る。0 はその境目。
+ * @param {{a2:number,a3:number,d5:number}} dh
+ * @param {number[]} joints
+ * @returns {[number, number, number]}
+ */
+export function armFormOf({ a2, a3, d5 }, [, q2, q3, q4, q5]) {
+  // 肩: 関節 5 の原点が、肩の面のどちら側に在るか (frame1 の x)。
+  return [a2 * Math.cos(q2) + a3 * Math.cos(q2 + q3) + d5 * Math.sin(q2 + q3 + q4), Math.sin(q3), Math.sin(q5)]
+}
+
+/** 同じ形か。境目に在る腕は、どちらの形とも数える。 */
+export const sameForm = (/** @type {number[]} */ a, /** @type {number[]} */ b) => a.every((x, i) => x * b[i] > -1e-9)
+
+/**
  * 手首が一直線で、θ6 が目標から定まらない解か (その解では θ6 = 0 を選んである)。
  * ここでは手先を回すと θ6 だけでなく腕も動く。
  * @param {number[]} joints

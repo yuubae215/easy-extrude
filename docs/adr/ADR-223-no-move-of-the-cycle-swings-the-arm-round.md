@@ -5,7 +5,7 @@
 - Deciders: yuubae215 (依頼), Claude (起票・実装)
 - 状態台帳: 変更なし (状態は増えていない)
 - Retires: none
-- Supersedes / Superseded by: ADR-222 の D1〜D3 を広げる (却下した案 D を、撮る姿勢を 1 つに限らない形で採る)
+- Supersedes / Superseded by: 見本の 90° (D1) と案 D の却下は ADR-224 が改めた。ADR-222 の D1〜D3 を広げる (却下した案 D を、撮る姿勢を 1 つに限らない形で採る)
 
 ## Context — Goal と力学
 

@@ -276,6 +276,7 @@ function carryLines({ violations, detail: d }) {
   const lines = violations.map(v => {
     switch (v.kind) {
       case 'touches_on_the_way': return `${MOVE_WORDS[v.phase]}, ${meets(v, d)}`
+      case 'changes_form': return 'every way turns the shoulder, the elbow or the wrist over to its other side, and the arm would swing round'
       case 'turns_too_far': return `every way turns a joint ${v.turn}° or more, and ${v.maxTurn}° is allowed`
       default: throw new Error(`gripCheckLines: undeclared violation "${v.kind}"`)
     }
@@ -283,7 +284,7 @@ function carryLines({ violations, detail: d }) {
   if (violations.length === 0) {
     lines.push(`${from ? 'one way there, across and back' : 'one way across'} touches nothing; the joint that turns most in one move turns ${d.example.turn}°`, d.example.lean === 0 ? 'the hand goes straight at a face' : `the hand leans ${d.example.lean}°`)
   } else if (maxTurn !== null && violations[0].kind === 'touches_on_the_way') lines.push(`ways that turn a joint more than ${maxTurn}° are not taken`)
-  if (maxTurn === null) lines.push('any turn of the arm is taken: nobody has said how far a joint may turn')
+  if (violations[0]?.kind !== 'changes_form') lines.push('shoulder, elbow and wrist stay on their side all the way, so the arm does not swing round')
   if (from) lines.push(`begins and ends where “${from}” takes the picture`)
   if (d.obstacles.length === 0) lines.push('there is nothing else in the requirements to touch')
   lines.push(...peopleLines(d))

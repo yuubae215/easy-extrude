@@ -557,7 +557,6 @@
         "preGraspDistance": {
           "$variable": "v_lift"
         },
-        "maxTurn": 90,
         "clearance": 5
       },
       "requires": []

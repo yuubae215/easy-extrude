@@ -1,12 +1,16 @@
-/** ADR-222 — the way from where the part is taken to where it is put down, with the part in the hand. */
+/** ADR-222, ADR-223, ADR-224 — the way from where the part is taken to where it is put down, with the part in the hand. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { armFromUrdf } from './ArmPreconditions.js'
+import { planFor } from './CarryPreconditions.js'
+import { readHold } from './GripPreconditions.js'
+import { layoutForChecks, predicateForChecks } from './LayoutReferences.js'
 import { robotModelById } from '../domain/robotModel.js'
-import { questionsOf } from './ManyTrial.js'
+import { questionsOf, withValues } from './ManyTrial.js'
 import { armCheckPose, gripCheckLines } from './SensingCheckOffers.js'
-import { LEG, turnOf } from '../robotics/cyclePath.js'
+import { between, LEG, turnOf } from '../robotics/cyclePath.js'
+import { armFormOf, sameForm } from '../robotics/urKinematics.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 const arm = armFromUrdf('ur5e', read(robotModelById('ur5e').urdf))
@@ -23,6 +27,12 @@ const askingOf = (doc, more = {}) => questionsOf(doc, { armOf: () => arm, ...mor
 const answer = (doc, values, more) => {
   const said = askingOf(doc, more).answerOf('a_can_carry', values)
   return { needs: [], ...said, kind: 'can_carry', predicate: doc.acceptance.find(c => c.ref === 'a_can_carry').predicate }
+}
+const FREE = [LEG.TO_PART, LEG.CARRY, LEG.BACK]
+const keepsItsForm = (plan) => {
+  const form = armFormOf(arm.dh, plan.cycle.legs[0].points[0])
+  return plan.cycle.legs.filter(l => FREE.includes(l.phase)).every(({ points: [a, b] }) =>
+    Array.from({ length: 51 }, (_, i) => armFormOf(arm.dh, between(a, b, i / 50))).every(f => sameForm(form, f)))
 }
 const finish = (steps) => { for (;;) { const s = steps.next(); if (s.done) return s.value } }
 
@@ -49,11 +59,39 @@ test('what is answered is what the cycle shows: it stops at the same thing, and 
   }
 })
 
-test('without a limit on the turn the arm goes over its own back, and it is said how far it turns', () => {
-  const any = answer(cell({ maxTurn: undefined }), LOW)
-  assert.equal(any.status, 'pass')
-  assert.ok(any.detail.example.turn > 90)
-  assert.ok(gripCheckLines(any).some(l => /nobody has said how far a joint may turn/.test(l)))
+/** The cell with its conveyor somewhere else. */
+const conveyorAt = (x, y, more) => {
+  const doc = cell(more)
+  for (const e of doc.specification.layout.entities) {
+    if (['conveyor', 'guide_left', 'guide_right'].includes(e.ref)) e.position = { ...e.position, x, y: y + e.position.y - 560 }
+  }
+  return doc
+}
+
+test('a place far round turns the base as far as it asks, and the arm keeps its form', () => {
+  const doc = conveyorAt(-600, 560), said = answer(doc, YES)
+  assert.equal(said.status, 'pass', JSON.stringify(said.violations))
+  const plan = finish(askingOf(doc).cycle(YES)), [above, over] = plan.cycle.legs.find(l => l.phase === LEG.CARRY).points
+  const turns = above.map((x, i) => Math.abs(over[i] - x) * 180 / Math.PI)
+  assert.ok(turns[0] > 90, turns.map(Math.round).join())
+  assert.equal(keepsItsForm(plan), true)
+  assert.ok(gripCheckLines(said).some(l => /stay on their side all the way/.test(l)))
+  // A limit on the turn says no to the same place.
+  assert.equal(answer(conveyorAt(-600, 560, { maxTurn: 90 }), YES).violations[0].kind, 'turns_too_far')
+})
+
+test('where only another form of the arm reaches, no way is taken, and that is a no of its own', () => {
+  const doc = cell(), pose = finish(askingOf(doc).cycle(YES)).cycle.legs[0].points[0]
+  // A wrist that turns to one side only, and a picture taken with it on the other.
+  const oneSided = { ...arm, jointLimits: pose.map((x, i) => (i === 4 ? (x > 0 ? [0, Math.PI] : [-Math.PI, 0]) : [-2 * Math.PI, 2 * Math.PI])).map(([min, max]) => ({ min, max })) }
+  const tried = withValues(doc, YES), p = predicateForChecks(doc.acceptance.find(c => c.ref === 'a_can_carry').predicate, tried)
+  const holding = readHold(p, layoutForChecks(tried), () => oneSided, { enclosed: [] })
+  const from = (q) => finish(planFor(p, holding, { poses: [q], picture: true }))
+  assert.ok(from(pose).cycle)
+  const other = from(pose.map((x, i) => (i === 4 ? -x : x)))
+  assert.deepEqual(other, { cycle: null, held: true, leastTurn: null })
+  const said = { ...answer(doc, YES), status: 'fail', violations: [{ kind: 'changes_form' }] }
+  assert.match(gripCheckLines({ ...said, detail: { ...said.detail, example: null } })[0], /over to its other side/)
 })
 
 test('a limit no way keeps to is a no of its own, and there is no cycle to show', () => {
@@ -91,7 +129,6 @@ test('an imported shape in the way cannot be told: only the box around it is jud
   assert.match(said.needs.join(), /“?"?fence/)
 })
 
-const FREE = [LEG.TO_PART, LEG.CARRY, LEG.BACK]
 const freeTurns = (plan) => plan.cycle.legs.filter(l => FREE.includes(l.phase)).map(l => turnOf(l.points[0], l.points[1]) * 180 / Math.PI)
 
 test('no move of the cycle swings the arm round, not even one that ends at what it touches', () => {
@@ -101,6 +138,7 @@ test('no move of the cycle swings the arm round, not even one that ends at what 
     // It begins in the pose the picture's own answer shows: another would be a jump of the arm.
     assert.deepEqual(plan.cycle.legs[0].points[0], asking.answerOf('a_camera_sees', values).detail.example.joints)
     assert.equal(turns.length, 3)
+    assert.equal(keepsItsForm(plan), true)
     assert.ok(turns.every(t => t <= 90 + 1e-6), `hand ${v_hand_length}, lift ${v_lift}: ${turns.map(Math.round)}`)
   }
 })
