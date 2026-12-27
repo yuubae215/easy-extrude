@@ -147,7 +147,7 @@ artifacts
 
                     assumption PhoneHidesAddWhileThePanelIsOpenTrial
                     uuid a4ba5527-1c66-49fa-9195-235f55d51f09
-                    summary "当事者の実利用待ち: スマホで要件パネルを見ながら物を足したい場面があるかを使って答える。あれば列を細くして残す。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+                    summary "当事者の実利用待ち: スマホで要件パネルを見ながら物を足したい場面があるかを使って答える。あれば列を細くして残す。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
 
                     solution PhoneHidesAddWhileThePanelIsOpenIsRecorded
                     uuid ca9933d7-01dc-4190-869a-156a3114aeb6

@@ -51,7 +51,7 @@ artifacts
 
                     assumption SetTheLiftOnThePhone
                     uuid 077aaded-158e-4945-a2fd-b7449f84d9d5
-                    summary "ひな形で案を取り、高さを下げて can carry が no になるのを見て、再生で確かめ、戻す。何を変えればよいか迷わないか、迷った箇所を聞く 満期=DATE:2027-01-31"
+                    summary "ひな形で案を取り、高さを下げて can carry が no になるのを見て、再生で確かめ、戻す。何を変えればよいか迷わないか、迷った箇所を聞く 満期=DATE:2027-01-10"
 
                     solution TheTrialIsStillOwed
                     uuid c6b9ffc5-9c73-4787-880b-602aa914d9f0

@@ -147,7 +147,7 @@ artifacts
 
                     assumption TheTabMayGetInTheWayTrial
                     uuid 98de03ff-9205-41fa-a144-1c1a26e1a29b
-                    summary "当事者の実利用待ち: 右端の近くで物を掴む・回すときにタブに当たらないかを使って答える。当たるならタブの位置か大きさを変える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+                    summary "当事者の実利用待ち: 右端の近くで物を掴む・回すときにタブに当たらないかを使って答える。当たるならタブの位置か大きさを変える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
 
                     solution TheTabMayGetInTheWayIsRecorded
                     uuid da5a730d-9b81-4b1a-bd84-a927982e6b82
