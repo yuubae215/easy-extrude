@@ -6,7 +6,7 @@ import { armFromUrdf } from './ArmPreconditions.js'
 import { robotModelById } from '../domain/robotModel.js'
 import { questionsOf } from './ManyTrial.js'
 import { armCheckPose, gripCheckLines } from './SensingCheckOffers.js'
-import { LEG } from '../robotics/cyclePath.js'
+import { LEG, turnOf } from '../robotics/cyclePath.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 const arm = armFromUrdf('ur5e', read(robotModelById('ur5e').urdf))
@@ -89,4 +89,33 @@ test('an imported shape in the way cannot be told: only the box around it is jud
   const said = answer(cell(), YES, { unseen: [{ name: 'fence', writable: false, corners }] })
   assert.equal(said.status, 'blocked')
   assert.match(said.needs.join(), /“?"?fence/)
+})
+
+const FREE = [LEG.TO_PART, LEG.CARRY, LEG.BACK]
+const freeTurns = (plan) => plan.cycle.legs.filter(l => FREE.includes(l.phase)).map(l => turnOf(l.points[0], l.points[1]) * 180 / Math.PI)
+
+test('no move of the cycle swings the arm round, not even one that ends at what it touches', () => {
+  const asking = askingOf(cell())
+  for (const v_hand_length of [150, 195]) for (const v_lift of [80, 100, 130, 140]) {
+    const values = { ...YES, v_hand_length, v_lift }, plan = finish(asking.cycle(values)), turns = freeTurns(plan)
+    // It begins in the pose the picture's own answer shows: another would be a jump of the arm.
+    assert.deepEqual(plan.cycle.legs[0].points[0], asking.answerOf('a_camera_sees', values).detail.example.joints)
+    assert.equal(turns.length, 3)
+    assert.ok(turns.every(t => t <= 90 + 1e-6), `hand ${v_hand_length}, lift ${v_lift}: ${turns.map(Math.round)}`)
+  }
+})
+
+test('the ways from the picture and back to it are asked too, and without a yes to the picture that is said', () => {
+  const values = { ...YES, v_hand_length: 150, v_lift: 130 }
+  const whole = cell({ maxTurn: 37 }), alone = cell({ maxTurn: 37 })
+  alone.acceptance = alone.acceptance.filter(c => c.ref !== 'a_camera_sees')
+  const far = answer(whole, values), across = answer(alone, values)
+  assert.equal(far.violations[0].kind, 'turns_too_far', 'across it turns 36°, to the part 39°')
+  assert.equal(across.status, 'pass')
+  assert.ok(gripCheckLines(across).some(l => /not looked at:.*the way to the part and back/.test(l)))
+  const yes = gripCheckLines(answer(cell(), values))
+  assert.ok(yes.some(l => /begins and ends where “hand_camera” takes the picture/.test(l)))
+  assert.ok(!yes.some(l => /the way to the part and back/.test(l)))
+  // The picture cannot be taken from so far: its own check says no, and the carrying is still answered.
+  assert.equal(answer(cell(), { ...values, v_picture_distance: 690 }).detail.carry.from, null)
 })

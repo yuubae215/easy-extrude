@@ -5,7 +5,7 @@
 - Deciders: yuubae215 (案の選択), Claude (起票・実装)
 - 状態台帳: `docs/STATE_LEDGER.md` の「サイクルの再生」の行に、無いわけを 1 つ足した
 - Retires: none
-- Supersedes / Superseded by: ADR-221 の続き。ADR-221 の D5 (見本の 150 mm 固定) を D4 が置き換える
+- Supersedes / Superseded by: 行き帰りは ADR-223 が答えに入れた。ADR-221 の続き。ADR-221 の D5 (見本の 150 mm 固定) を D4 が置き換える
 
 ## Context — Goal と力学
 

@@ -13,7 +13,7 @@
  * @module context/CycleTrial
  */
 
-import { asksWristCamera } from './WristCamera.js'
+import { pictureCheckOf } from './WristCamera.js'
 import { readHold } from './GripPreconditions.js'
 import { planFor } from './CarryPreconditions.js'
 
@@ -37,9 +37,7 @@ export function cycleAsked(doc) {
   const carry = (place ? carries.find(isAbout(place.predicate)) : carries[0]) ?? null
   if (!place && !carry) return null
   const { robot } = (place ?? carry).predicate
-  const layout = doc.specification?.layout, parentOf = ref => layout?.entities?.find(e => e.ref === ref)?.parentRef
-  const picture = checks.find(c => asksWristCamera(c.predicate, layout) && parentOf(parentOf(c.predicate.camera)) === robot) ?? null
-  return { place, carry, picture }
+  return { place, carry, picture: pictureCheckOf(doc, robot) }
 }
 
 /** The number of seconds a requirement gives one cycle, by the name both the catalogue and the templates use for it. */
@@ -68,7 +66,7 @@ export function* planCycleFor({ asked, answerOf, predicateOf, layout, armOf, uns
 
   const enclosed = unseen.flatMap(b => (b.corners?.length ? [{ name: b.name, corners: b.corners }] : []))
   const read = /** @type {any} */ (readHold(p, layout, armOf, { enclosed }))
-  const start = picture ? { joints: answerOf(picture).detail.example.joints, picture: true } : { joints: read.arm.body.rest, picture: false }
+  const start = picture ? { poses: answerOf(picture).detail.poses, picture: true } : { poses: [read.arm.body.rest], picture: false }
   const { cycle, leastTurn } = yield* planFor(p, read, start)
   if (!cycle) return { kind: 'none', why: leastTurn === null ? 'no_way' : 'too_far', checks: [said.ref] }
   return { kind: 'way', robot: p.robot, tcp: read.r.tcpRef, target: p.target, width: read.isCup ? null : cycle.width, seconds, cycle }

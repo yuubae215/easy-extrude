@@ -1,0 +1,170 @@
+GOALS adr223_no_move_of_the_cycle_swings_the_arm_round
+
+goal NoMoveSwingsTheArmRound
+uuid 420ac9ab-ac60-4f64-8523-f14b74403df7
+summary "ADR-223 は p_operate を上げる: 決めた値で動かしたとき、腕が大きく回る動きは yes と答えられず、見せられもしない"
+state ToBeDeveloped
+labels schema-adr, adr-223, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-223-no-move-of-the-cycle-swings-the-arm-round.md"
+
+    context TheArmSwungRound
+    uuid fb956332-3434-414f-ab27-e762d5e8685e
+    summary "現状: 当事者がスマホで高さを 100 mm にすると腕が一回転して見えた。部品へ向かう移動で根元の関節が 179° 回っていた (2026-12-26、PR #587 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid b092394b-3136-434b-b921-3e2f02a43a97
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 31075727-a64d-49dd-9f93-6b4ec9c3fedb
+        summary "結論まで安く速く着く: 直す前に、どの移動でどの関節が何度回るかを値ごとに並べた"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 78c9bf92-9ccd-4e90-bb2d-b2708dfdf77e
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 56d66f13-00b4-4f56-8213-f0e8e4fdaf27
+                summary "1 段で、見本の値のどの移動も上限を超えないと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 80affa20-32ea-4e39-84b7-9405c3fd26f0
+                    summary "工数: 見積 1 commit / 実績 2026-12-27 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 22023cea-fe15-4d95-a2f3-da7b72063661
+                    summary "手の長さと高さを変えて、3 つの移動の角度を問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+
+                goal StageTrial
+                uuid d38a9585-4a12-488a-a6ff-b536579c8394
+                summary "当事者が自分のスマホで、高さを変えても腕が大きく回らないと分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid a8a85f56-1a00-4c41-bfea-f7017cc0c203
+                    summary "工数: 見積 当事者 3 分"
+
+                    assumption WatchTheArmOnThePhone
+                    uuid c66af683-1aa6-49d9-8ca0-df7460746f25
+                    summary "ひな形で高さを 100 と 140 にして再生し、腕の回り方が自然かを見る 満期=DATE:2027-01-31"
+
+                    solution TheReportThatStartedIt
+                    uuid 3acb1e7b-2c3f-49d9-a3df-1dd316bf6c0b
+                    summary "ADR-223 の「力学」が、当事者が見たことを書く。直した後はまだ試していない"
+                    artifacts
+                    - "docs/adr/ADR-223-no-move-of-the-cycle-swings-the-arm-round.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 42a90b5f-d877-4fef-9c4e-651460649141
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 87060cdc-6ebc-4426-b105-d7904487a78d
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 0d615203-1263-483e-8a7b-e5cea20b250b
+                summary "上限は姿勢の間の 1 回の移動ごとに掛かる"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid ea8859eb-928f-411f-a97f-c26579024df4
+                    summary "一般形: 守る条件は、当てはまる全部の区間に同じように掛ける。崩れ: 上限を言っていない文書には掛からない"
+
+                    justification D1Rejected
+                    uuid ec74ce88-332c-4dee-93b2-d8d2928d6515
+                    summary "却下: 上限をつまみにする — 案が上限を緩めることを勧めてしまう"
+
+                    solution D1Evidence
+                    uuid 56093b1d-bfe7-4d93-beb3-cec2f30e303f
+                    summary "行き帰りだけが上限を超えるときに no になることを問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+
+                goal D2Decision
+                uuid 8d3dc93b-58e5-45da-b47c-cb79a1c64470
+                summary "撮る姿勢は、文書の中の撮る検査から読む"
+                labels decision-D2
+
+                    context D2Form
+                    uuid dd32a9f3-e39c-4930-b00a-2c0d99651840
+                    summary "一般形: 同じ事実を 2 か所に書かず、参照する"
+
+                    justification D2Rejected
+                    uuid 330da4d2-5295-44c2-a9e3-969c3c3e42e2
+                    summary "却下: 腕の形を固定する宣言を足す — 防ぎたいのは形ではなく回ること"
+
+                    solution D2Evidence
+                    uuid 4bd8fa18-fb5c-4230-a3ab-dfef01af756a
+                    summary "撮る検査の宣言から始まりの姿勢が決まることを問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+
+                goal D3Decision
+                uuid b7903c46-bb0e-4079-8e1a-59d9b8ae54f8
+                summary "撮る検査に yes が無いあいだは、運ぶ移動だけを答え、そう添える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid d8f55605-abde-47b6-a57e-8c380e5fdd3f
+                    summary "一般形: 前提の無い問いは狭めて答え、狭めたと言う"
+
+                    justification D3Rejected
+                    uuid bb5c086a-f1af-429b-8262-4222fd2ac68c
+                    summary "却下: no にする — 撮れないことを 2 回数える"
+
+                    solution D3Evidence
+                    uuid 937a84e7-2717-4b62-af44-882347571034
+                    summary "撮る検査が無いときと yes でないときの答えを問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+
+                goal D4Decision
+                uuid b207223c-30c1-41a1-a3c7-fa7161f370c9
+                summary "再生は答えと同じ計算で動く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid bdfdea22-1e1c-4b73-88ff-4317bea3c397
+                    summary "一般形: 答えと、その説明の絵が、同じ計算から出る"
+
+                    justification D4Rejected
+                    uuid 1268e806-74a4-41a9-b841-764c4431c112
+                    summary "却下: 再生のときだけ少なく回るものを選ぶ — 答えは yes と言い続ける"
+
+                    solution D4Evidence
+                    uuid 2081e1b3-3601-4c6b-94a2-bbd7d2455256
+                    summary "当たって止まる動きも上限を超えないことを、計算と画面で問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"
+                    - "e2e/cycle-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 449ef592-a3cf-4c78-8b32-d41cbeba9998
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 787b3675-fde3-4a2b-a818-2863959b5282
+            summary "残しと崩れごとに論じる"
+
+                goal NoLimitIsFilledIn
+                uuid fc62d5af-510e-498b-bd2b-71c972922ae7
+                summary "上限を言っていない文書では大きく回る動きが残ることを受け入れ、何度回るかを答えに出す"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenALimitIsExpected
+                    uuid 6283e4c0-ed70-4a7c-999c-8c3ccce5af09
+                    summary "崩れを開き直す条件: 当事者が、上限を言っていない自分の文書で腕が回ることに困る"
+
+                    solution TheTurnIsSaid
+                    uuid 71b6f146-e73f-4fc1-9fdc-14dd9e8015b5
+                    summary "上限が無いとき、そう言って角度を出すことを問う"
+                    artifacts
+                    - "src/context/CarryPreconditions.test.js"

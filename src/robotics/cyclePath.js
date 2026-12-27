@@ -53,15 +53,15 @@ const FULL_TURN = 2 * Math.PI
 /**
  * @param {Omit<import('./gripSurvey.js').HoldInput, 'part'|'straight'> & {
  *   straight: number, grips: import('./gripSurvey.js').Grip[], part: {ref: string, size: Vec3} & Stand, puts: Stand[],
- *   start: {joints: number[], picture: boolean}|null, maxTurn: number|null}} o
- *   `puts` — the ways the part may stand where it is put down; `start` — where the cycle begins and ends, null = only
- *   the carrying is asked; `maxTurn` — how far a joint may turn while the part is carried across, radians, null = any
+ *   start: {poses: number[][], picture: boolean}|null, maxTurn: number|null}} o
+ *   `puts` — the ways the part may stand where it is put down; `start` — where the cycle may begin and end, the first before the others, null = only
+ *   the carrying is asked; `maxTurn` — how far a joint may turn on one move between the poses, radians, null = any; it does not
+ *   hold for the way from a rest pose, which no check asks
  * @returns {Generator<void, {cycle: Cycle|null, leastTurn: number|null}>}  one step per piece of work, so that it can be stopped between;
  *   `cycle` null = no way to hold works at both places, or none turns that little; `leastTurn` — of the ways that hold at both, null = there is none
  */
 export function* planCycle(o) {
   const { grips, part, puts, start, maxTurn } = o
-  const joints0 = start?.joints ?? null
   const limits = o.arm.jointLimits
   const hold = (/** @type {Stand} */ at) => holdsAt({ ...o, part: { ref: part.ref, size: part.size, center: at.center, rotation: at.rotation } })
   const atPick = hold(part), atPuts = puts.map(hold)
@@ -94,6 +94,18 @@ export function* planCycle(o) {
   }
 
   let furthest = null, leastTurn = null
+  const poses = start?.poses ?? [null]
+  /** Is this turn, or one the joints could take instead, small enough? Remembers the least of the largest turns either way. */
+  const allowed = (/** @type {number} */ turn) => {
+    leastTurn = Math.min(leastTurn ?? Infinity, turn)
+    return maxTurn === null || turn <= maxTurn
+  }
+  /** Is a touch this far along worth telling instead of the one kept? From the first pose always before another: a little farther is no reason to stand differently. */
+  const tells = (/** @type {number[]|null} */ pose, /** @type {number} */ order) => {
+    if (furthest === null) return true
+    const first = pose === poses[0], before = furthest.way.pose === poses[0]
+    return first === before ? order > furthest.touch.order : first
+  }
   for (const lean of [...new Set(grips.map(g => g.lean))].sort((a, b) => a - b)) {
     const ways = []
     for (const grip of grips.filter(g => g.lean === lean)) {
@@ -103,44 +115,48 @@ export function* planCycle(o) {
       for (const [k, attempts] of atPuts.entries()) {
         const downs = lines(attempts, grip)
         yield
-        for (const up of ups.map(l => (joints0 ? turnedNear(l, joints0, limits) : l))) for (const line of downs) {
-          const near = [up.at(-1), joints0].filter(q => q !== null).map(q => turnedNear(line, q, limits))
-          for (const down of near.length > 1 && turnOf(near[0].at(-1), near[1].at(-1)) < 1e-9 ? [near[0]] : near) {
-            const across = turnOf(up.at(-1), down.at(-1))
-            leastTurn = Math.min(leastTurn ?? Infinity, across)
-            if (maxTurn !== null && across > maxTurn) continue
-            ways.push({ grip, k, up, down, travel: across + (joints0 ? turnOf(joints0, up.at(-1)) + turnOf(down.at(-1), joints0) : 0) })
+        for (const line of ups) for (const other of downs) {
+          const across = leastTurnOf(line.at(-1), other.at(-1))
+          if (maxTurn !== null && across > maxTurn) { allowed(across); continue }
+          for (const pose of poses) {
+            const [to, back] = pose ? [leastTurnOf(pose, line.at(-1)), leastTurnOf(other.at(-1), pose)] : [0, 0]
+            // The way from the rest pose is nobody's requirement: the limit is about the poses a check asks.
+            if (!allowed(Math.max(across, ...(start?.picture ? [to, back] : [])))) continue
+            ways.push({ grip, k, line, other, pose, travel: to + across + back })
           }
         }
       }
+      yield
     }
-    for (const way of ways.sort((a, b) => a.travel - b.travel)) {
-      const { grip, k, up, down } = way
-      const above = up.at(-1), over = down.at(-1)
-      const inFlange = heldInFlange(grip, part.size, o.handLength)
-      const hits = [
-        ...(joints0 ? [[LEG.TO_PART, () => meets('to', joints0, above, { held: null, beside: pickBox })]] : []),
-        [LEG.CARRY, () => meets(`with ${grips.indexOf(grip)}`, above, over, { held: inFlange, beside: null })],
-        ...(joints0 ? [[LEG.BACK, () => meets(`from ${k}`, over, joints0, { held: null, beside: putBoxes[k] })]] : []),
-      ]
-      let touch = null
-      for (const [i, [phase, ask]] of hits.entries()) {
-        const hit = ask()
-        yield
-        if (hit) { touch = { ...hit, phase, order: i + hit.at }; break }
-      }
-      if (touch === null) return { cycle: cycleOf(way, null), leastTurn }
-      if (furthest === null || touch.order > furthest.touch.order) furthest = { way, touch }
+    // From the first pose where that works, for it is the one shown for the picture; from another only where it does not.
+    for (const { grip, k, line, other, pose } of ways.sort((a, b) => Number(a.pose !== poses[0]) - Number(b.pose !== poses[0]) || a.travel - b.travel)) {
+      const up = pose ? turnedNear(line, pose, limits) : line, above = up.at(-1)
+      const down = turnedNear(other, above, limits), over = down.at(-1)
+      const turns = [turnOf(above, over), ...(start?.picture ? [turnOf(pose, above), turnOf(over, pose)] : [])]
+      if (maxTurn !== null && Math.max(...turns) > maxTurn) continue   // the joints' limits leave only the longer turn
+      const way = { grip, k, up, down, pose }
+      // Carrying is asked first: where it is shut, the way there matters only if this gets farther than any before.
+      const inHand = meets(`with ${grips.indexOf(grip)}`, above, over, { held: heldInFlange(grip, part.size, o.handLength), beside: null })
+      yield
+      if (inHand && !tells(pose, 1 + inHand.at)) continue
+      const before = pose && meets('to', pose, above, { held: null, beside: pickBox })
+      yield
+      const after = pose && !before && !inHand && meets(`from ${k}`, over, pose, { held: null, beside: putBoxes[k] })
+      yield
+      const [phase, hit, i] = before ? [LEG.TO_PART, before, 0] : inHand ? [LEG.CARRY, inHand, 1] : [LEG.BACK, after, 2]
+      if (!hit) return { cycle: cycleOf(way, null), leastTurn }
+      const touch = { ...hit, phase, order: i + hit.at }
+      if (tells(pose, touch.order)) furthest = { way, touch }
     }
   }
   return { cycle: furthest && cycleOf(furthest.way, furthest.touch), leastTurn }
 
   /** @returns {Cycle} */
-  function cycleOf({ grip, k, up, down }, touch) {
+  function cycleOf({ grip, k, up, down, pose }, touch) {
     const above = up.at(-1), over = down.at(-1), back = conj(gripFrame(grip))
     const legs = [
-      ...(start?.picture ? [{ phase: LEG.PICTURE, points: [joints0] }] : []),
-      ...(start ? [{ phase: LEG.TO_PART, points: [joints0, above] }] : []),
+      ...(start?.picture ? [{ phase: LEG.PICTURE, points: [pose] }] : []),
+      ...(start ? [{ phase: LEG.TO_PART, points: [pose, above] }] : []),
       { phase: LEG.DOWN, points: up.toReversed() },
       { phase: LEG.TAKE, points: [up[0]] },
       { phase: LEG.LIFT, points: up },
@@ -148,7 +164,7 @@ export function* planCycle(o) {
       { phase: LEG.LOWER, points: down.toReversed() },
       { phase: LEG.LET_GO, points: [down[0]] },
       { phase: LEG.LEAVE, points: down },
-      ...(start ? [{ phase: LEG.BACK, points: [over, joints0] }] : []),
+      ...(start ? [{ phase: LEG.BACK, points: [over, pose] }] : []),
     ]
     return { legs, pick: { center: part.center, rotation: part.rotation }, put: puts[k], lean: grip.lean,
       held: { position: rotateVec3(times(grip.tip, -1), back), rotation: back }, size: part.size,
@@ -163,6 +179,9 @@ const crossOf = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z,
 export const between = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t)
 /** The turn of the joint that turns most: what a move with all joints in proportion takes. */
 export const turnOf = (a, b) => Math.max(...a.map((x, i) => Math.abs(b[i] - x)))
+
+/** The least `turnOf` can be when each joint may stand any number of full turns away. */
+const leastTurnOf = (a, b) => Math.max(...a.map((x, i) => { const d = Math.abs(b[i] - x) % FULL_TURN; return Math.min(d, FULL_TURN - d) }))
 
 /** The hand's turn as the part sees it: the jaw closes along X, the hand points along Z. */
 const gripFrame = ({ closing, approach }) => quaternionFromBasis(closing, crossOf(approach, closing), approach)

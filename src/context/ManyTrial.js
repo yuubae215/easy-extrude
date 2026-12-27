@@ -13,7 +13,7 @@
  */
 
 import { CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
-import { decisionOnVariable, layoutForChecks, predicateForChecks, variablesDecidedBy, variablesReadIn } from './LayoutReferences.js'
+import { decisionOnVariable, layoutForChecks, pictureUnder, predicateForChecks, variablesDecidedBy, variablesReadIn } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { answerCheck, judgeInLayout, needsAnArm } from './PoseChecks.js'
 import { MalformedPredicate } from './PredicateEngine.js'
@@ -90,13 +90,14 @@ function answerRequirement(r, values, given) {
 function readsOf(predicate, doc) {
   const entities = doc.specification?.layout?.entities ?? []
   const byRef = new Map(entities.map(e => [e.ref, e]))
-  const named = new Set(Object.values(predicate).filter(v => typeof v === 'string' && byRef.has(v)))
+  const picture = pictureUnder(predicate, doc)
+  const named = new Set([...Object.values(predicate), ...Object.values(picture ?? {})].filter(v => typeof v === 'string' && byRef.has(v)))
   // A camera or a marked place takes no room, so an arm that is not asked about it passes through.
   const takesNoRoom = e => e.camera || e.lookArea || e.putPlace
   const asked = needsAnArm(predicate, doc.specification?.layout) ? entities.filter(e => named.has(e.ref) || !takesNoRoom(e)) : [...named].map(ref => byRef.get(ref))
   const all = new Set()
   for (const start of asked) for (let e = start; e && !all.has(e); e = byRef.get(e.parentRef)) all.add(e)
-  return variablesReadIn([predicate, ...all], doc)
+  return variablesReadIn([predicate, picture, ...all], doc)
 }
 
 /**

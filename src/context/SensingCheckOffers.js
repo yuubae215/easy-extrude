@@ -15,6 +15,7 @@
  */
 
 import { PHASE } from '../robotics/approachSurvey.js'
+import { LEG } from '../robotics/cyclePath.js'
 import { HELD_PART } from '../robotics/gripSurvey.js'
 
 const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight approach over (mm)' })
@@ -32,7 +33,7 @@ const ROW_BY_KIND = Object.freeze({
   can_grip:    Object.freeze({ deviceKey: 'robot', refWord: 'hold', aroundIt: true, question: (l, part) => `Can “${l}” take hold of ${part} where it is?`, values: HOLD_VALUES }),
   can_place:   Object.freeze({ deviceKey: 'robot', refWord: 'put', aroundIt: true, question: (l, part, place) => `Can “${l}” put ${part} down at “${place}” without changing its hold?`, values: HOLD_VALUES }),
   can_carry:   Object.freeze({ deviceKey: 'robot', refWord: 'carry', aroundIt: true, question: (l, part, place) => `Can “${l}” carry ${part} to “${place}” without touching anything?`,
-    values: Object.freeze([...HOLD_VALUES.map(v => (v.key === 'preGraspDistance' ? { ...v, needed: true } : v)), { key: 'maxTurn', label: 'no joint turns more than (°)' }]) }),
+    values: Object.freeze([...HOLD_VALUES.map(v => (v.key === 'preGraspDistance' ? { ...v, needed: true } : v)), { key: 'maxTurn', label: 'no joint turns more than, in one move (°)' }]) }),
   collision_free: Object.freeze({ aroundIt: true, deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
     values: Object.freeze([PRE_GRASP, ...AWAY]) }),
 })
@@ -189,7 +190,7 @@ export function armCheckPose(check) {
   if (d?.carry) {
     const { robot, target } = check.predicate, [stop] = check.violations
     if (!d.example || check.status === 'blocked') return null
-    return { robot, target, joints: d.example.joints, words: stop ? `where ${meets(stop, d)} on the way across (the part is drawn where it is picked)` : 'the middle of the way across' }
+    return { robot, target, joints: d.example.joints, words: stop ? `where ${meets(stop, d)} ${MOVE_WORDS[stop.phase]}${stop.phase === LEG.CARRY ? ' (the part is drawn where it is picked)' : ''}` : 'the middle of the way across' }
   }
   if (Number.isFinite(d?.ways)) return holdPose(check)
   if (d?.lookDistance !== undefined) {
@@ -266,24 +267,28 @@ export function gripCheckLines(check) {
   return [...lines, `not looked at: ${unseen.join(', ')}`]
 }
 
-/** What the way between the two places came to (ADR-222). */
+/** Which of the moves of a carrying, each on its own (原則 #31). */
+const MOVE_WORDS = Object.freeze({ [LEG.TO_PART]: 'on the way to the part', [LEG.CARRY]: 'on the way across', [LEG.BACK]: 'on the way back' })
+
+/** What the way between the two places came to (ADR-222), and the ways there and back (ADR-223). */
 function carryLines({ violations, detail: d }) {
-  const { maxTurn } = d.carry
+  const { maxTurn, from } = d.carry
   const lines = violations.map(v => {
     switch (v.kind) {
-      case 'touches_on_the_way': return `on the way across, ${meets(v, d)}`
-      case 'turns_too_far': return `every way across turns a joint ${v.turn}° or more, and ${v.maxTurn}° is allowed`
+      case 'touches_on_the_way': return `${MOVE_WORDS[v.phase]}, ${meets(v, d)}`
+      case 'turns_too_far': return `every way turns a joint ${v.turn}° or more, and ${v.maxTurn}° is allowed`
       default: throw new Error(`gripCheckLines: undeclared violation "${v.kind}"`)
     }
   })
   if (violations.length === 0) {
-    lines.push(`one way across touches nothing; the joint that turns most turns ${d.example.turn}°`, d.example.lean === 0 ? 'the hand goes straight at a face' : `the hand leans ${d.example.lean}°`)
+    lines.push(`${from ? 'one way there, across and back' : 'one way across'} touches nothing; the joint that turns most in one move turns ${d.example.turn}°`, d.example.lean === 0 ? 'the hand goes straight at a face' : `the hand leans ${d.example.lean}°`)
   } else if (maxTurn !== null && violations[0].kind === 'touches_on_the_way') lines.push(`ways that turn a joint more than ${maxTurn}° are not taken`)
   if (maxTurn === null) lines.push('any turn of the arm is taken: nobody has said how far a joint may turn')
+  if (from) lines.push(`begins and ends where “${from}” takes the picture`)
   if (d.obstacles.length === 0) lines.push('there is nothing else in the requirements to touch')
   lines.push(...peopleLines(d))
   for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
-  return [...lines, `not looked at: ${[...d.notJudged, 'the way to the part and back', 'a way round what is in the way', 'whether the part slips'].join(', ')}`]
+  return [...lines, `not looked at: ${[...d.notJudged, ...(from ? [] : ['the way to the part and back']), 'a way round what is in the way', 'whether the part slips'].join(', ')}`]
 }
 
 /** What stopped the arm: a thing it touches, or a place people walk. */
