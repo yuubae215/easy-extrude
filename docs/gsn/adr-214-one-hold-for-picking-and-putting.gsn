@@ -3,7 +3,7 @@ GOALS adr214_one_hold_for_picking_and_putting
 goal OnePoseAnswersThemTogether
 uuid 318dc3a8-4236-4cbd-a32a-f13af71b9ca6
 summary "ADR-214 は L_hidden を下げる: 掴める・置ける・手首カメラで見えるが、それぞれ実際に取れる 1 つの姿勢で判定され、取る側で決めた掴み方が置く側で覆ることが評価の時点で見える"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-214, term-l-hidden, change-judgement-scope
 artifacts
 - "docs/adr/ADR-214-one-hold-for-picking-and-putting.md"
@@ -44,7 +44,7 @@ artifacts
                 goal StageTrial
                 uuid 2cb9625e-6e4d-4d8d-88ad-f081276a8a8b
                 summary "当事者が自分のスマホで置き先を言い、答えと姿勢を読めると分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid d21b9cd6-8bdc-472a-9c20-16ff6e27a70b
@@ -52,11 +52,11 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid bf15aa34-6ebb-4222-b776-061058e473ce
-                    summary "台の上の座標系を置き先にし、部品から置けるかを問い、姿勢を見る。迷った箇所と、答えが出るまでの待ちを聞く 満期=DATE:2027-01-10"
+                    summary "台の上の座標系を置き先にし、部品から置けるかを問い、姿勢を見る。迷った箇所と、答えが出るまでの待ちを聞く"
 
-                    solution TheTrialIsStillOwed
+                    solution TheTrialOnThePhone
                     uuid 1523b6ce-64a9-426a-b8c1-1f035d8b2545
-                    summary "ADR-214 の「検証」が、まだ試していないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「答えが出るまで待たされてない」、`can pick up` / `can put down` は「ボタンと気づきにくいな…」 / 直した点: 答えを浮いたボタンに見えるようにした (PR #585)、カメラの視野が手に付いてくるようにし、いまの姿勢を 3D の上に言葉で出した (PR #582) / 迷った箇所: 答えが押せると気づきにくかった、見えているのが掴む姿勢か撮る姿勢か分からなかった (PR #594, 2026-12-27)"
                     artifacts
                     - "docs/adr/ADR-214-one-hold-for-picking-and-putting.md"
 

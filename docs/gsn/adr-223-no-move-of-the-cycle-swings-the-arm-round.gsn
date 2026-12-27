@@ -3,7 +3,7 @@ GOALS adr223_no_move_of_the_cycle_swings_the_arm_round
 goal NoMoveSwingsTheArmRound
 uuid 420ac9ab-ac60-4f64-8523-f14b74403df7
 summary "ADR-223 は p_operate を上げる: 決めた値で動かしたとき、腕が大きく回る動きは yes と答えられず、見せられもしない"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-223, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-223-no-move-of-the-cycle-swings-the-arm-round.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid d38a9585-4a12-488a-a6ff-b536579c8394
                 summary "当事者が自分のスマホで、高さを変えても腕が大きく回らないと分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid a8a85f56-1a00-4c41-bfea-f7017cc0c203
@@ -51,11 +51,11 @@ artifacts
 
                     assumption WatchTheArmOnThePhone
                     uuid c66af683-1aa6-49d9-8ca0-df7460746f25
-                    summary "ひな形で高さを 100 と 140 にして再生し、腕の回り方が自然かを見る 満期=DATE:2027-01-10"
+                    summary "ひな形で高さを 100 と 140 にして再生し、腕の回り方が自然かを見る"
 
-                    solution TheReportThatStartedIt
+                    solution TheTrialOnThePhone
                     uuid 3acb1e7b-2c3f-49d9-a3df-1dd316bf6c0b
-                    summary "ADR-223 の「力学」が、当事者が見たことを書く。直した後はまだ試していない"
+                    summary "試用: 端末: スマホ (Android) / 感想: コンベヤを動かした後も「勝手に置く位置変わるのいいね！」「画作りにも使えそう」 / 直した点: 角度の上限をやめ、腕の形を変えない条件にした (ADR-224) / 迷った箇所: 上限の 90° が、ワークの位置で根元が回る配置まで止めないか迷った (PR #594, 2026-12-27)"
                     artifacts
                     - "docs/adr/ADR-223-no-move-of-the-cycle-swings-the-arm-round.md"
 
