@@ -906,7 +906,8 @@ if (trials.length !== OWNER_TRIAL_BASELINE) {
   errors.push(
     `G10 TRIAL: 当事者の実利用待ち (owner-trial) が ${trials.length} 個 (baseline ${OWNER_TRIAL_BASELINE} から${more ? '増えた' : '減った'})。\n` +
     (more
-      ? '    待ちを足したなら、同じ commit で OWNER_TRIAL_BASELINE を上げ、PR の「論証木」節に載せること。\n'
+      ? '    待ちを足したなら、同じ commit で OWNER_TRIAL_BASELINE を上げ、PR の「論証木」節に載せること。\n' +
+      '    満期は前の木から写さず、試す機会ごとにそろえる (同じ画面を続けて触れば済む待ちは同じ日、別の機会なら別の日)。\n'
       : '    決着した待ちを外したなら、同じ commit で OWNER_TRIAL_BASELINE を下げること。\n'))
 }
 const overdue = []

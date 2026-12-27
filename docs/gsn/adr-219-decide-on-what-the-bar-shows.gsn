@@ -51,7 +51,7 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid ccef9905-2782-4a86-88b0-460e24659ef4
-                    summary "ひな形で 2 つの組を残し、見比べ、片方に決め、Undo で戻す。理由の欄は狭くないか、迷った箇所を聞く 満期=DATE:2027-01-31"
+                    summary "ひな形で 2 つの組を残し、見比べ、片方に決め、Undo で戻す。理由の欄は狭くないか、迷った箇所を聞く 満期=DATE:2027-01-10"
 
                     solution TheTrialIsStillOwed
                     uuid d31f9b04-fa09-4492-a593-2115d4fb5a3f

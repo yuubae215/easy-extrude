@@ -52,7 +52,7 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid bf15aa34-6ebb-4222-b776-061058e473ce
-                    summary "台の上の座標系を置き先にし、部品から置けるかを問い、姿勢を見る。迷った箇所と、答えが出るまでの待ちを聞く 満期=DATE:2027-01-31"
+                    summary "台の上の座標系を置き先にし、部品から置けるかを問い、姿勢を見る。迷った箇所と、答えが出るまでの待ちを聞く 満期=DATE:2027-01-10"
 
                     solution TheTrialIsStillOwed
                     uuid 1523b6ce-64a9-426a-b8c1-1f035d8b2545

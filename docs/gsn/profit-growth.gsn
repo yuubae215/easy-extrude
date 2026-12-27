@@ -407,7 +407,7 @@ labels meta-goal, term-profit
 
                                     assumption TrialPartnersOnThePhone
                                     uuid 7b4441e7-d89a-435a-a326-05e9cb5f0b02
-                                    summary "当事者の実利用待ち: LINK NETWORK は当事者の選択で左パネルに移った (2026-12-25)。左パネルの一覧とグラフをスマホで使い、載り方とつながりが読めるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+                                    summary "当事者の実利用待ち: LINK NETWORK は当事者の選択で左パネルに移った (2026-12-25)。左パネルの一覧とグラフをスマホで使い、載り方とつながりが読めるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
 
                                     solution LinkNetworkTfTreeRegression
                                     uuid 7f2c6b48-3e91-4a5d-9c07-52b8d1e4f6a3
@@ -575,7 +575,7 @@ labels meta-goal, term-profit
 
                                     assumption TrialPlacementInDailyUse
                                     uuid d5ade8b3-e4a8-4a86-b6ad-efc6d6564342
-                                    summary "当事者の実利用待ち: 当事者が普段の操作 (Grab・数値入力・タッチ) で物を動かし、何の上に載るかが予想どおりかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+                                    summary "当事者の実利用待ち: 当事者が普段の操作 (Grab・数値入力・タッチ) で物を動かし、何の上に載るかが予想どおりかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
 
                                     solution PlacementPolicyAtOneEntry
                                     uuid 2b754e6c-7a01-4555-a145-64867d56425c

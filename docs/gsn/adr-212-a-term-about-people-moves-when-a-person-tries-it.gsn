@@ -81,7 +81,7 @@ artifacts
 
                 goal D3Decision
                 uuid fae75370-e3c5-422d-8809-7850a63985bf
-                summary "画面は Claude が PR に貼り、当事者のコメントを Claude が木へ書き写す"
+                summary "画面は Claude が撮って PR からたどれるようにし、当事者のコメントを Claude が木へ書き写す"
                 labels decision-D3, not-homomorphic
 
                     context D3Form
