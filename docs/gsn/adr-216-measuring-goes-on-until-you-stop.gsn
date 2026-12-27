@@ -3,7 +3,7 @@ GOALS adr216_measuring_goes_on_until_you_stop
 goal MeasuringGoesOnUntilYouStop
 uuid b0f7323c-44b3-403d-9ed0-526ad724bf6c
 summary "ADR-216 は p_operate を上げる: 長さを知りたい人が、部品を次々にタップするだけで測れ、指に隠れた所も狙ったとおりに選べる"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-216, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-216-measuring-goes-on-until-you-stop.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid 4972f84a-36b7-4db6-925a-ed90eeaacbaf
                 summary "当事者が自分のスマホで、続けて測り、狙った角を拡大鏡で選べると分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid 93df5e67-26cd-40b1-bdfc-3fc5100dfefd
@@ -51,11 +51,11 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid 18bb2e49-a5ea-40db-834b-a03db6412c29
-                    summary "続けて 3 か所を測り、長押しで角を選び、端を直し、1 本だけ残す。0.3 秒の長押しは早すぎないか、Keep を忘れて困ったか、迷った箇所を聞く 満期=DATE:2027-01-31"
+                    summary "続けて 3 か所を測り、長押しで角を選び、端を直し、1 本だけ残す。0.3 秒の長押しは早すぎないか、Keep を忘れて困ったか、迷った箇所を聞く"
 
-                    solution TheTrialIsStillOwed
+                    solution TheTrialOnThePhone
                     uuid b12c0bd3-79dc-479c-90ab-3a07bce46ee2
-                    summary "ADR-216 の「検証」が、まだ試していないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「いいね。これで良さそう」 / 直した点: 測っている間は、長押しでメニューを開かないようにした (ADR-220 D7) / 迷った箇所: モデルを長押しすると、拡大鏡と一緒にメニューが誤って開いた (PR #588, 2026-12-26)"
                     artifacts
                     - "docs/adr/ADR-216-measuring-goes-on-until-you-stop.md"
 

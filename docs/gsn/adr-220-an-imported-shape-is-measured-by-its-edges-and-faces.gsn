@@ -3,7 +3,7 @@ GOALS adr220_an_imported_shape_is_measured
 goal AnImportedShapeIsMeasured
 uuid 9152aeda-60b6-4772-a74c-69455262a1c8
 summary "ADR-220 は p_operate を上げる: CAD から取り込んだ部品の寸法を、図面と同じ言葉で、タップだけで知れる"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-220, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-220-an-imported-shape-is-measured-by-its-edges-and-faces.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid fdabcb8e-1c60-41fe-bd54-7dc3b7331af4
                 summary "当事者が自分のスマホで、自分の部品の長さ・間隔・直径・中心どうしを測れると分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid 338e4767-7254-45ac-9579-b5d426a3b963
@@ -51,11 +51,11 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid d11d283c-b1d8-4c9f-b3e2-6f38c5b13491
-                    summary "自分の STEP の部品で、エッジの長さ、面の間隔、穴の直径、穴どうしの間隔を測る。測れない所があったか、円の中心の選び方が分かったか、点の名前が合っていたか、長押しでメニューが出なかったかを聞く 満期=DATE:2027-01-31"
+                    summary "自分の STEP の部品で、エッジの長さ、面の間隔、穴の直径、穴どうしの間隔を測る。測れない所があったか、円の中心の選び方が分かったか、点の名前が合っていたか、長押しでメニューが出なかったかを聞く"
 
-                    solution TheTrialIsStillOwed
+                    solution TheTrialOnThePhone
                     uuid 89c54f2a-5681-4ae2-b5d8-8e00aee2ac17
-                    summary "ADR-220 の「検証」が、直した後はまだ試していないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「いいね。これで良さそう」 / 直した点: 長押しのメニュー、円の中心、点の名前、座標系の原点、フランジ、ロボットの点の呼び名 (D7〜D13) / 迷った箇所: 円の中心の選び方、何に点を当てたのか、TCP がハンドの原点に見えたこと (PR #588, 2026-12-26)"
                     artifacts
                     - "docs/adr/ADR-220-an-imported-shape-is-measured-by-its-edges-and-faces.md"
 
