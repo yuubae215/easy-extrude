@@ -37,10 +37,9 @@ const SOLVED = Object.freeze([0.3, -1.4, 0.9, -0.2, 1.1, 2.0])
 test('rest map names EVERY joint, including the ones the constant omits', () => {
   const rest = restPoseMap(JOINT_NAMES)
   assert.deepEqual(Object.keys(rest).sort(), [...JOINT_NAMES].sort())
-  // 省略されていた 2 つは「宣言された 0」として現れる。
-  assert.equal(rest.shoulder_pan_joint, 0)
+  // 省略されている 1 つは「宣言された 0」として現れる。
   assert.equal(rest.wrist_3_joint, 0)
-  // 曲がっている 4 つは定数の値のまま (rest pose を再発明していない)。
+  // 回っている関節は定数の値のまま (rest pose を再発明していない)。
   for (const [name, angle] of Object.entries(ROBOT_REST_POSE)) {
     assert.equal(rest[name], angle, `${name} が ROBOT_REST_POSE と違う`)
   }
@@ -63,9 +62,9 @@ test('a solution then null returns to rest COMPLETELY — no joint is left behin
   const posed = jointValuesFor(SOLVED, JOINT_NAMES)
   const back = jointValuesFor(null, JOINT_NAMES)
 
-  assert.equal(posed.shoulder_pan_joint, 0.3, '前提: プレビューは pan を動かす')
-  assert.equal(back.shoulder_pan_joint, 0,
-    'rest へ戻したのに pan がプレビュー値のまま — ROBOT_REST_POSE を' +
+  assert.notEqual(posed.wrist_3_joint, 0, '前提: プレビューは wrist_3 を動かす')
+  assert.equal(back.wrist_3_joint, 0,
+    'rest へ戻したのに wrist_3 がプレビュー値のまま — ROBOT_REST_POSE を' +
     'そのまま渡すと必ずこうなる (省略された関節は書かれない)')
   assert.deepEqual(back, restPoseMap(JOINT_NAMES))
 })
@@ -164,8 +163,9 @@ test('権威は N 台の割り当てを素通りする — 主語の腕だけが
 // ── ADR-158 R2 — the arm's look is decided by who produced the joints ─────────
 import { drawsTranslucent, TRANSLUCENT_BY_AUTHORITY } from './robotConfig.js'
 
-test('drawsTranslucent: solved is solid; unverified and the replay\'s measured are translucent; null rests solid', () => {
+test('drawsTranslucent: solved is solid; so is what a check answers with; unverified and the replay\'s measured are translucent; null rests solid', () => {
   assert.equal(drawsTranslucent({ authority: 'solved', joints: [] }), false)
+  assert.equal(drawsTranslucent({ authority: 'checked', joints: [] }), false)
   assert.equal(drawsTranslucent({ authority: 'unverified', joints: [] }), true)
   assert.equal(drawsTranslucent({ authority: 'measured', joints: [] }), true)
   assert.equal(drawsTranslucent(null), false)

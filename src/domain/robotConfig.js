@@ -17,13 +17,15 @@
 
 /**
  * The legible bent-elbow UR rest pose (radians), keyed by URDF joint name. Not a
- * straight totem pole — a recognizable arm silhouette. Joints omitted here rest
- * at 0. Changing this now moves BOTH the rendered skeleton and the derived tcp
+ * straight totem pole — a recognizable arm silhouette. The base is turned half round:
+ * at 0 a UR arm points along the BACK of its base frame, away from the +X where the
+ * work stands (yuki 2026-12-27). Joints omitted here rest at 0. Changing this now moves BOTH the rendered skeleton and the derived tcp
  * seed together (that coupling is the whole point of ADR-088).
  *
  * @type {Readonly<Record<string, number>>}
  */
 export const ROBOT_REST_POSE = Object.freeze({
+  shoulder_pan_joint: Math.PI,
   shoulder_lift_joint: -1.0,
   elbow_joint: 1.2,
   wrist_1_joint: -1.8,
@@ -34,11 +36,11 @@ export const ROBOT_REST_POSE = Object.freeze({
  * The COMPLETE rest-pose map for a chain: every movable joint named, including
  * the ones `ROBOT_REST_POSE` omits because they rest at 0 (ADR-135 D3).
  *
- * **Why completeness is the point.** `ROBOT_REST_POSE` lists only the four
- * joints that are bent; `shoulder_pan` and `wrist_3` are absent and read as 0.
+ * **Why completeness is the point.** `ROBOT_REST_POSE` lists only the
+ * joints that are turned; `wrist_3` is absent and reads as 0 (`shoulder_pan` was too).
  * That was harmless while the rest pose was the ONLY thing ever written. Once a
  * six-joint preview can be written, handing `ROBOT_REST_POSE` back writes only
- * those four — and the previewed `shoulder_pan` STAYS, so "return to rest"
+ * those — and the previewed `wrist_3` STAYS, so "return to rest"
  * silently leaves the arm in a pose that is neither the rest pose nor any
  * solution. The omitted joints are a 0 that does not look like a state
  * (原則 #31): they have no row in the constant, so reading the constant cannot
@@ -147,13 +149,15 @@ export function previewPayloadFor(reachSolution, approximation = null) {
  *                  the replay interpolated / held it between judged samples:
  *                  translucent, the same look (当事者合意 2026-11-01 ② — no new
  *                  colour, ADR-100; the caption says which).
- * - `checked`    — the client's own answer to an arm check (ADR-197 D10): translucent,
- *                  because solid says the engine decided it. The row says what it shows.
+ * - `checked`    — the client's own answer to an arm check (ADR-197 D10), and the cycle played
+ *                  with it (ADR-221): solid. Reach and contact are judged for this pose, and
+ *                  a line beside the view says what the arm shows; see-through it was only
+ *                  harder to read (当事者 2026-12-27).
  *
  * Throws on an authority nobody declared (原則 #31): a new producer of joints
  * must say how it is drawn rather than fall through to solid.
  */
-export const TRANSLUCENT_BY_AUTHORITY = Object.freeze({ solved: false, unverified: true, measured: true, checked: true })
+export const TRANSLUCENT_BY_AUTHORITY = Object.freeze({ solved: false, unverified: true, measured: true, checked: false })
 
 /** @param {{authority: string}|null|undefined} preview @returns {boolean} */
 export function drawsTranslucent(preview) {

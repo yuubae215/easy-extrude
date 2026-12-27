@@ -14,6 +14,13 @@ test('the base of the robot, its TCP and its flange are measured, and a kept lin
   const robots = () => page.evaluate(() => window.__easyExtrude?.robotState?.() ?? [])
   await expect.poll(async () => (await robots()).length).toBe(1)
   await viewStill(page)
+  // The arm reaches out toward the view and its flange stands behind the view's own buttons: look from farther to the side.
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) })
+  await touch('touchStart', [300, 540])
+  for (const x of [260, 220, 180]) await touch('touchMove', [x, 540])
+  await touch('touchEnd')
+  await viewStill(page)
 
   await button(page, 'Add').tap()
   await page.getByText('Measure Line').tap()
