@@ -13,6 +13,20 @@ const open = async (page) => {
   await page.goto('./')
   await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
 }
+/** The cell opened with these values decided and these things in it, and its values together in the bar. */
+const openCell = async (page, nominals, things = []) => {
+  await open(page)
+  const doc = JSON.parse(readFileSync(new URL('../examples/cell_together_context.json', import.meta.url), 'utf8'))
+  Object.assign(doc.decisions[0].nominals, nominals)
+  doc.specification.layout.entities.push(...things.map(({ name, ...at }) => ({ ref: name, type: 'Solid', name, ...at })))
+  const { trace } = doc.specification
+  if (trace) trace.push(...things.map(({ name }) => ({ ...trace.find(t => t.to === 'bench'), to: name })))
+  const chooser = page.waitForEvent('filechooser')
+  await store(page, 's.callbacks.onImportCtxJson()')
+  await (await chooser).setFiles({ name: 'cell.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  await expect.poll(() => store(page, 'return s.context.canTryTogether'), { timeout: 15_000 }).toBe(true)
+  await store(page, 's.callbacks.onTryTogether()')
+}
 const arm = (page) => page.evaluate(() => { const { robots } = window.__easyExtrude.tcpState(); return JSON.stringify(robots[0]) })
 
 test('the cycle plays with the values in the bar, can be held at any moment, and the view turns meanwhile', async ({ page }) => {
@@ -65,9 +79,19 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
     await page.waitForTimeout(150)
     await shot(page, `at-${at}`)
   }
+  expect(errors).toEqual([])
+})
+
+test('a value moved while it plays is played on with, up to what is touched, and an answer pressed has the arm back', async ({ page }) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await openCell(page, { v_opening: 128, v_lift: 140 })
+  const count = page.locator('[data-many-count]'), says = page.locator('[data-cycle-says]')
+  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
+  await page.locator('[data-cycle-press]').tap()
+  await expect(page.locator('[data-cycle="playing"]')).toBeVisible({ timeout: 15_000 })
 
   // A value moved while it plays: the way is worked out anew and it goes on.
-  await button.tap()
   await page.getByLabel('The v_robot_distance to try').fill('640')
   await expect(page.locator('[data-cycle="playing"]')).toBeVisible({ timeout: 15_000 })
 
@@ -89,18 +113,10 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
 })
 
 test('where the way is shut the cycle stops at what it touches and names it', async ({ page }) => {
-  await open(page)
-  const doc = JSON.parse(readFileSync(new URL('../examples/cell_together_context.json', import.meta.url), 'utf8'))
-  Object.assign(doc.decisions[0].nominals, { v_opening: 128, v_lift: 140 })
-  const box = (ref, position, dimensions) => ({ ref, type: 'Solid', name: ref, position, dimensions })
-  doc.specification.layout.entities.push(box('Fence', { x: 900, y: 330, z: 900 }, { x: 700, y: 20, z: 1800 }), box('Back wall', { x: -210, y: 0, z: 1000 }, { x: 100, y: 1600, z: 2000 }))
-  const { trace } = doc.specification
-  if (trace) trace.push(...['Fence', 'Back wall'].map(to => ({ ...trace.find(t => t.to === 'bench'), to })))
-  const chooser = page.waitForEvent('filechooser')
-  await store(page, 's.callbacks.onImportCtxJson()')
-  await (await chooser).setFiles({ name: 'shut.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
-  await expect.poll(() => store(page, 'return s.context.canTryTogether'), { timeout: 15_000 }).toBe(true)
-  await store(page, 's.callbacks.onTryTogether()')
+  await openCell(page, { v_opening: 128, v_lift: 140 }, [
+    { name: 'Fence', position: { x: 900, y: 330, z: 900 }, dimensions: { x: 700, y: 20, z: 1800 } },
+    { name: 'Back wall', position: { x: -210, y: 0, z: 1000 }, dimensions: { x: 100, y: 1600, z: 2000 } },
+  ])
   await expect(page.locator('[data-many-count]')).toHaveText('8 of 9 say yes', { timeout: 30_000 })
   await page.locator('[data-cycle-press]').tap()
   await expect(page.locator('[data-cycle-says]')).toContainText(/touches “(Fence|Back wall)” here/, { timeout: 20_000 })
