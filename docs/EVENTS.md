@@ -457,7 +457,7 @@ Lift finger (pointerup, wasDragging=true) → _confirmFaceExtrude()
 | ⋯ menu (mobile) | `click` | Show dropdown with Export / Import / Demo |
 | N button (mobile) | `click` | Toggle N Panel drawer via `_toggleNPanel()` — the **only** entry; the backdrop is derived from it, never written beside it (ADR-114 D4). Must be **inside the viewport at 320px** (`e2e/mobile-reach.spec.js`): it was clipped off-screen by `overflow:hidden` until ADR-114, present in the DOM and unpressable |
 | Backdrop (mobile, dimmed 3-D) | `click` | Close whichever drawer is open. Derived by `_syncDrawerBackdrop()`, so a drawer opened by ANY path (header button, `N` key, outliner coordination) has a way out |
-| ≡ hamburger (mobile) | `click` | Toggle Outliner drawer |
+| `Scene` button, top left (mobile) | `click` | Toggle Outliner drawer |
 
 ### Outliner
 

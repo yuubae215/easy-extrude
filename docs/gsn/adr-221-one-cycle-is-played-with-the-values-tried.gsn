@@ -3,7 +3,7 @@ GOALS adr221_one_cycle_is_played_with_the_values_tried
 goal TheValuesTriedAreSeenAsOneCycle
 uuid 55801ae0-9529-44b0-8965-588c8236743b
 summary "ADR-221 は p_operate を上げる: 試している値がどういう動きになるかを、その場の 3D で、好きな向きから見られる"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-221, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-221-one-cycle-is-played-with-the-values-tried.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid caf7c530-9dae-4350-b8d1-6198e3fdaae6
                 summary "当事者が自分のスマホで、決めた値の動きを見て、画作りに使える動きかを言えると分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid b61ffd45-7e85-47bf-b623-acf006e30a6e
@@ -51,11 +51,11 @@ artifacts
 
                     assumption WatchItOnThePhone
                     uuid d8ca5bf0-2c6d-4a94-915c-cb188b93758f
-                    summary "ひな形で案を取り、再生し、視点を回し、止めて一場面を見る。動きは自然か、文は邪魔でないか、迷った箇所を聞く 満期=DATE:2027-01-10"
+                    summary "ひな形で案を取り、再生し、視点を回し、止めて一場面を見る。動きは自然か、文は邪魔でないか、迷った箇所を聞く"
 
-                    solution TheTrialIsStillOwed
+                    solution TheTrialOnThePhone
                     uuid e569f003-8b6e-469f-afea-e25395f01312
-                    summary "ADR-221 の「検証」が、まだ試していないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「画作りにも使えそう」 / 直した点: `v_lift` を 100 にすると腕が一回転して見えたのを直した (ADR-223・224) / 迷った箇所: `v_lift` を 100 にしたとき、腕がなぜ一回転するのか分からなかった (PR #594, 2026-12-27)"
                     artifacts
                     - "docs/adr/ADR-221-one-cycle-is-played-with-the-values-tried.md"
 

@@ -634,7 +634,7 @@ Priority of information in each area (highest user attention → lowest):
 | Export / Import | Header buttons | `⋯` dropdown |
 | Header status | Center of header | `visibility:hidden` (preserves spacer) |
 | Status string | In header | Footer (`_infoEl`) |
-| Outliner | Always visible (left sidebar) | Drawer opened via hamburger menu |
+| Outliner | Always visible (left sidebar) | Drawer opened by the `Scene` button at the top left (a branching-list icon) |
 | N Panel | Always visible (right sidebar) | Drawer opened via N button |
 | Toolbar | Hidden | Fixed at bottom, 86px tall |
 | Context menu (3D view and left-panel rows) | Right-click; a row's ⋮ | Long press (400ms+, movement < 8px); the selected row's ⋮ |

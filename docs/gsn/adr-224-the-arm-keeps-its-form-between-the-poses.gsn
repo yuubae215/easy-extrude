@@ -3,7 +3,7 @@ GOALS adr224_the_arm_keeps_its_form_between_the_poses
 goal TheArmKeepsItsForm
 uuid 681e92f8-e91d-4fc3-87b8-effc02cc39cd
 summary "ADR-224 は p_operate を上げる: 腕が裏返る動きは答えにも再生にも出ず、置き場所が求める回転は止められない"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-224, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-224-the-arm-keeps-its-form-between-the-poses.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid 64c9c56a-37af-4869-9565-fcdde52fec89
                 summary "当事者が自分のスマホで、腕が裏返らず、置き場所が求める回転はすると分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid cb0d447b-e536-4324-8df4-e556b3a47cc0
@@ -51,11 +51,11 @@ artifacts
 
                     assumption WatchTheFormOnThePhone
                     uuid 219accd4-97ef-40ef-97f9-dcbc7f96c4d3
-                    summary "ひな形で高さを 100 と 140 にして再生し、コンベヤを横へ動かしてもう一度見る 満期=DATE:2027-01-10"
+                    summary "ひな形で高さを 100 と 140 にして再生し、コンベヤを横へ動かしてもう一度見る"
 
-                    solution TheRemarkThatStartedIt
+                    solution TheTrialOnThePhone
                     uuid 3fb907c6-1f04-4af9-b8bc-21a1d9eb2fec
-                    summary "ADR-224 の「力学」が、当事者の指摘を書く。直した後はまだ試していない"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「コンベヤ動かしたら、勝手に置く位置変わるのいいね！画作りにも使えそう」 / 直した点: なし (仕切りの件は、この記録とは別に直す) / 迷った箇所: 手順の `Scene` (左上の ☰) が最初どこを指すのか分からなかった、コンベヤの土台を動かしても、その上の仕切りが付いてこなかった (PR #594, 2026-12-27)"
                     artifacts
                     - "docs/adr/ADR-224-the-arm-keeps-its-form-between-the-poses.md"
 

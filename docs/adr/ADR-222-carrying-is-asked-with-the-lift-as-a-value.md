@@ -54,5 +54,5 @@ Tier: Simulation (原則 #30)。形の当たりを刻みごとに計算した答
   きつすぎるときの no。yes なら両端も yes で、端の no はその端の答えになること。
 - `src/context/ManyTrial.test.js` — 案の値が、それ以上戻せないこと。
 - `e2e/cycle-phone.spec.js` — スマホ幅で、高さを 100 に下げると `can carry` が no になり、再生がトレイの所で止まること。
-- まだ試していないこと: 当事者がスマホで高さを決めること (木の `StageTrial`)。実機のスマホでの計算の時間。
+- 当事者は 2026-12-26 にスマホで高さを 100 mm に下げ、腕が一回転することに気づいた (ADR-223・224 のもと)。記録は木の `StageTrial`。まだ測っていないこと: 実機のスマホでの計算の時間。
 - goal ごとの支えの正本は `docs/gsn/adr-222-carrying-is-asked-with-the-lift-as-a-value.gsn`。

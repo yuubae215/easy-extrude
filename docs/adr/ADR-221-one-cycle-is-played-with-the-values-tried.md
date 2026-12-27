@@ -58,5 +58,5 @@ Tier: Simulation (原則 #30)。形の当たりを刻みごとに計算した動
 - `src/controller/CyclePlayer.test.js` — 再生、止める、つまむ、当たって止まる、値が動いたときの続き、動きを減らす設定。
 - `e2e/cycle-phone.spec.js` — スマホ幅で、再生中に視点を回すこと、バーの部品が動かないこと、当たる所の文。
 - 時間 (開発機): 見本の値の組 108 通りで、中央値 34 ms、最大 45 ms。**実機のスマホでは測っていない。**
-- まだ試していないこと: 当事者がスマホで見ること (木の `StageTrial`)。
+- 当事者は 2026-12-27 にスマホで見て、「画作りにも使えそう」と言った。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-221-one-cycle-is-played-with-the-values-tried.gsn`。

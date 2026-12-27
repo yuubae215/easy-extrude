@@ -3,7 +3,7 @@ GOALS adr219_decide_on_what_the_bar_shows
 goal FoundValuesAreDecidedWhereTheyAreSeen
 uuid a6cde35e-a7e7-4664-9375-c12fe0f0316b
 summary "ADR-219 は p_operate を上げる: まとめて見つけた値を、見ているその場で、理由と一緒に 1 回で決められる"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-219, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-219-decide-on-what-the-bar-shows.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid 13c292b1-37d5-4596-a6c4-bcd41ed4d117
                 summary "当事者が自分のスマホで、組を見比べて決め、何を決めたかを迷わず言えると分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid dca46097-3485-4a8a-84d4-e932f2b0a73a
@@ -51,11 +51,11 @@ artifacts
 
                     assumption TryItOnThePhone
                     uuid ccef9905-2782-4a86-88b0-460e24659ef4
-                    summary "ひな形で 2 つの組を残し、見比べ、片方に決め、Undo で戻す。理由の欄は狭くないか、迷った箇所を聞く 満期=DATE:2027-01-10"
+                    summary "ひな形で 2 つの組を残し、見比べ、片方に決め、Undo で戻す。理由の欄は狭くないか、迷った箇所を聞く"
 
-                    solution TheTrialIsStillOwed
+                    solution TheTrialOnThePhone
                     uuid d31f9b04-fa09-4492-a593-2115d4fb5a3f
-                    summary "ADR-219 の「検証」が、まだ試していないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「理由の欄は狭くないと思う」 / 直した点: 決めた直後に、同じバーでファイルに保存できるようにした (PR #585) / 迷った箇所: なし (「特になし」) (PR #594, 2026-12-27)"
                     artifacts
                     - "docs/adr/ADR-219-decide-on-what-the-bar-shows.md"
 

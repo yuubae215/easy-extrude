@@ -67,5 +67,5 @@ Tier: Simulation (原則 #30)。形の届く・当たる・写るを計算した
 - `src/context/WristCamera.test.js` — 答えの関節角でレンズが言った距離に正対すること、手が写り込むとき、届かないとき、当たるとき。
 - `src/robotics/convexMeet.test.js` / `src/domain/putPlace.test.js` — 視野と物の交わり、部品の立つ所。
 - `src/CliCheck.test.js` — コマンドラインから同じ問い。`e2e/put-place-phone.spec.js` — スマホ幅で、置き先を言い、問い、姿勢を見て、戻す。
-- 時間 (開発機、9 回の中央値): `can_grip` 15 ms、`can_place` 15 ms。同じセルの `collision_free` は 48 ms。**実機のスマホでは測っていない。** 当事者が自分のスマホで試すまで、使えることは確かめ済みとは言わない (木の `StageTrial`、満期 2027-01-31)。
+- 時間 (開発機、9 回の中央値): `can_grip` 15 ms、`can_place` 15 ms。同じセルの `collision_free` は 48 ms。実機のスマホでは測っていないが、当事者は 2026-12-27 に自分のスマホで試し、「答えが出るまで待たされてない」と言った。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-214-one-hold-for-picking-and-putting.gsn`。

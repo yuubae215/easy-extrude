@@ -3,7 +3,7 @@ GOALS adr222_carrying_is_asked_with_the_lift_as_a_value
 goal CarryingIsAnsweredBesideTheRest
 uuid e45d7ccf-6ce9-463f-83c1-2dddfddf7df4
 summary "ADR-222 は p_operate を上げる: 取る所から置く所まで部品を当てずに運べるかが、ほかの答えと並んで出て、上げる高さも一緒に決められる"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-222, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-222-carrying-is-asked-with-the-lift-as-a-value.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid 762065cc-c6a9-42a6-944c-2b25e520a522
                 summary "当事者が自分のスマホで、上げる高さをほかの値と一緒に決められると分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid a2bb6a87-7f5b-4386-af26-f27cef700ad8
@@ -51,11 +51,11 @@ artifacts
 
                     assumption SetTheLiftOnThePhone
                     uuid 077aaded-158e-4945-a2fd-b7449f84d9d5
-                    summary "ひな形で案を取り、高さを下げて can carry が no になるのを見て、再生で確かめ、戻す。何を変えればよいか迷わないか、迷った箇所を聞く 満期=DATE:2027-01-10"
+                    summary "ひな形で案を取り、高さを下げて can carry が no になるのを見て、再生で確かめ、戻す。何を変えればよいか迷わないか、迷った箇所を聞く"
 
-                    solution TheTrialIsStillOwed
+                    solution TheTrialOnThePhone
                     uuid c6b9ffc5-9c73-4787-880b-602aa914d9f0
-                    summary "ADR-222 の「検証」が、まだ試していないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「100 にした時って…腕が一回転するね」「こういうのも防ぎたい」 / 直した点: 姿勢の間で腕が大きく回る動き、裏返る動きを答えにも再生にも出さないようにした (ADR-223・224) / 迷った箇所: `v_lift` をどこで変えるか分からなかった (試したとき、つまみはまだ公開版に無かった) (PR #594, 2026-12-27)"
                     artifacts
                     - "docs/adr/ADR-222-carrying-is-asked-with-the-lift-as-a-value.md"
 
