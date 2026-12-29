@@ -40,6 +40,21 @@ artifacts
                     artifacts
                     - "src/context/KpiPicture.test.js"
 
+                goal StageTwo
+                uuid 1a18a863-9187-4277-9166-bc9e167279ba
+                summary "指のたわみが図になる: 1 本の指の長さと、大きく描いた曲がりと、許される曲がり"
+                labels stage-2
+
+                    context CostStageTwo
+                    uuid a6fe9674-8dff-498e-9692-f27177484914
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit"
+
+                    solution EvidenceStageTwo
+                    uuid baade2f2-10e6-4394-a642-788f77c678b5
+                    summary "指の長さが手の宣言、曲がりが式と合い、長さを言わない手ではわけを言うことを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+
                 goal StageTrial
                 uuid 767be56e-6b96-47ab-944e-dca08c6028db
                 summary "当事者が自分のスマホで、KPI の図を見て何の数字かが分かる"

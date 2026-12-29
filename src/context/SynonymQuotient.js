@@ -301,6 +301,8 @@ export const QUOTIENT_TABLE = Object.freeze([
     synonyms: ['view width', 'field width', 'width in view', '写る幅', '視野の幅', '視野幅'] },
   { key: 'pixels_per_mm', en: 'pixels per mm', ja: '1 mm あたりの画素数', cat: 'kpiPicture',
     synonyms: ['pixels per mm', 'pixels per millimetre', 'px/mm', 'resolution', '1 mm あたりの画素数', '1 mm の画素数', '解像度'] },
+  { key: 'finger_bend', en: 'finger bending', ja: '指のたわみ', cat: 'kpiPicture',
+    synonyms: ['finger bending', 'finger bend', 'finger deflection', '指のたわみ', '指の曲がり', '指先のたわみ'] },
   // ADR-222 — what neither end asks: the turn from the one to the other with the part in the hand.
   { key: 'can_carry', en: 'can carry it there', ja: '運べる', cat: 'check',
     synonyms: ['can carry', 'can carry it there', 'can be carried', '運べる', '運べるか', '当てずに運べる', '持って運べる'] },

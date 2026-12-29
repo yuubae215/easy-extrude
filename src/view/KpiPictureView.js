@@ -2,7 +2,7 @@
 /**
  * KpiPictureView — a KPI's picture on the 3D view (ADR-226): the camera's rays, what it sees at the
  * part with its width and the width that is needed; or one millimetre of the part magnified, with the
- * camera's pixels in it; or an outline around the things the KPI's values place.
+ * camera's pixels in it; or one finger of the hand with its bend enlarged; or an outline around the things the KPI's values place.
  *
  * It is drawn on the page over the canvas, from points of the world: a line of the 3D view is one pixel
  * wide, which is lost on a phone, and a measure has to be read through what stands in front of it.
@@ -12,6 +12,7 @@
 import * as THREE from 'three'
 import { COLOR, rgba } from '../theme/tokens.js'
 import { pictureLabels } from './KpiPictureWords.js'
+import { panelNumber } from './PanelNumbers.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const TONE = COLOR.measure
@@ -23,6 +24,8 @@ const MM_PX = 64
 const LETTER = 7.3
 /** Closer lines than this run together. */
 const MOST_CELLS = 32
+/** A finger: pixels for a millimetre of its length, the most it takes, where the bend asked for stands, and the most a bend takes. */
+const FINGER = { scale: 0.6, long: 96, asked: 24, bent: 38 }
 
 /** How much of the cell is shown around things that are pointed at, mm: a frame alone has no size, and close up the view stands inside the bench. */
 const AROUND_THINGS = 450
@@ -33,6 +36,9 @@ const BOX_EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7
 /** The corners of a thing, or null where it is only a point. */
 const cornersOf = ({ position, rotation, size }) => size && [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z =>
   new THREE.Vector3(x * size.x / 2, y * size.y / 2, z * size.z / 2).applyQuaternion(new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w)).add(vec(position)))))
+
+/** Where a thing stands, asked each frame: what the document does not place hangs on the arm. */
+const standsNow = (thing, standsOnScreen) => () => [thing.position ?? standsOnScreen(thing.ref)].filter(Boolean).map(vec)
 
 export class KpiPictureView {
   /** @param {HTMLElement} container */
@@ -56,6 +62,7 @@ export class KpiPictureView {
     this._svg.dataset.kpiPicture = picture.kind
     this._svg.dataset.kpiRef = picture.ref
     if (picture.kind === 'things') this._things(picture.things, standsOnScreen)
+    else if (picture.kind === 'finger_bend') this._finger(picture, standsOnScreen)
     else if (picture.kind !== 'none') this._camera(picture)
   }
 
@@ -63,7 +70,7 @@ export class KpiPictureView {
   points() { return this._points }
 
   /** And how much around it at least, mm. */
-  around() { return this._svg.dataset.kpiPicture === 'things' ? AROUND_THINGS : 0 }
+  around() { return ['things', 'finger_bend'].includes(this._svg.dataset.kpiPicture) ? AROUND_THINGS : 0 }
 
   _things(things, standsOnScreen) {
     for (const thing of things) {
@@ -73,7 +80,7 @@ export class KpiPictureView {
         for (const [a, b] of BOX_EDGES) this._line([corners[a], corners[b]], { width: 2.5 })
         continue
       }
-      const stands = () => [thing.position ?? standsOnScreen(thing.ref)].filter(Boolean).map(vec)
+      const stands = standsNow(thing, standsOnScreen)
       this._points.push(...stands())
       this._follow(this._el('circle', { r: 9, fill: 'none', stroke: TONE, 'stroke-width': 3 }), stands, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
     }
@@ -107,24 +114,52 @@ export class KpiPictureView {
 
   /** One square millimetre as it is and as it has to be, side by side, magnified; a line leads to the part. */
   _millimetre({ measured, needed, status }, at, has, needs) {
-    const leader = this._el('path', { fill: 'none', stroke: TONE, 'stroke-width': 1.5 })
-    const spot = this._el('circle', { r: 7, fill: 'none', stroke: TONE, 'stroke-width': 3 })
-    const inset = this._el('g', {})
     const squares = [[measured, has, TONE], ...(needed ? [[needed.value, needs, neededTone({ status })]] : [])]
     const pad = 10, step = Math.max(MM_PX, ...squares.map(([, words]) => words.length * LETTER)) + 14, width = squares.length * step - 14 + 2 * pad, height = MM_PX + 52
-    this._el('rect', { width, height, rx: 6, fill: rgba(COLOR.surface, 0.92), stroke: TONE, 'stroke-width': 1.5 }, inset)
-    this._text('1 mm of the part', pad, 16, COLOR.textPrimary, inset)
+    const inset = this._inset('1 mm of the part', width, height, [at])
     squares.forEach(([cells, words, color], i) => {
       const x = pad + i * step, y = 24, lines = [`M${x},${y}h${MM_PX}v${MM_PX}h${-MM_PX}z`]
       if (cells <= MOST_CELLS) for (let k = 1; k < cells - 1e-6; k++) lines.push(`M${x + k * MM_PX / cells},${y}v${MM_PX}M${x},${y + k * MM_PX / cells}h${MM_PX}`)
       this._el('path', { d: lines.join(''), fill: 'none', stroke: color, 'stroke-width': 1 }, inset)
       this._text(words, x, y + MM_PX + 16, color, inset)
     })
+  }
+
+  /**
+   * One finger from its root to its tip, as long as it is, with the bend enlarged beside the bend that is asked for:
+   * a tenth of a millimetre at the hand itself is nothing to be seen.
+   */
+  _finger(picture, standsOnScreen) {
+    const { bend, length, needed } = picture, { has, needs } = pictureLabels(picture), stands = standsNow(picture.hand, standsOnScreen)
+    this._points = stands()
+    const words = `${panelNumber(length)} mm`, root = 26 + Math.max(words.length, 6) * LETTER + 14, top = 30, long = Math.min(length * FINGER.scale, FINGER.long), tip = top + long
+    const beside = root + FINGER.bent + 10, width = beside + Math.max(has.length, needs?.length ?? 0) * LETTER + 8
+    const inset = this._inset('one finger, bend enlarged', width, top + FINGER.long + 18, stands)
+    const across = needed?.value > 0 ? FINGER.asked / needed.value : FINGER.asked / (Math.abs(bend) || 1), bent = clamp(bend * across, -FINGER.asked, FINGER.bent)
+    this._el('path', { d: `M12,${top}h10M17,${top}V${tip}M12,${tip}h10`, fill: 'none', stroke: TONE, 'stroke-width': 2 }, inset)
+    this._text(words, 26, top + long / 2 + 4, TONE, inset)
+    this._el('path', { d: `M${root - 16},${top - 2}h32`, stroke: COLOR.textPrimary, 'stroke-width': 5 }, inset)
+    this._el('path', { d: `M${root},${top}V${tip}`, stroke: COLOR.textPrimary, 'stroke-width': 1, 'stroke-dasharray': '4 4' }, inset)
+    this._el('path', { d: `M${root},${top}Q${root},${top + long / 2} ${root + bent},${tip}`, fill: 'none', stroke: TONE, 'stroke-width': 6, 'stroke-linecap': 'round' }, inset)
+    this._text(has, beside, top + 26, TONE, inset)
+    if (!needs) return
+    this._el('path', { d: `M${root + FINGER.asked},${tip - 16}V${tip + 10}`, stroke: neededTone(picture), 'stroke-width': 2, 'stroke-dasharray': '5 4' }, inset)
+    this._text(needs, beside, top + 44, neededTone(picture), inset)
+  }
+
+  /** A plate for what is drawn larger than it is, with a line to where it is. Draw into what it returns. */
+  _inset(title, width, height, at) {
+    const leader = this._el('path', { fill: 'none', stroke: TONE, 'stroke-width': 1.5 })
+    const spot = this._el('circle', { r: 7, fill: 'none', stroke: TONE, 'stroke-width': 3 })
+    const inset = this._el('g', {})
+    this._el('rect', { width, height, rx: 6, fill: rgba(COLOR.surface, 0.92), stroke: TONE, 'stroke-width': 1.5 }, inset)
+    this._text(title, 10, 16, COLOR.textPrimary, inset)
     // Top left in what no panel covers, and under the checks' card where that stands there.
     const corner = (rect) => ({ x: Math.max(4, rect.left - 16), y: Math.max(rect.top - 16, (document.querySelector('[data-checks-hud]')?.getBoundingClientRect().bottom ?? 0) + 6) })
-    this._follow(leader, [at], (node, [p], rect) => { const { x, y } = corner(rect); put(node, { d: `M${x + width / 2},${y + height}L${p.x},${p.y}` }) })
-    this._follow(spot, [at], (node, [p]) => put(node, { cx: p.x, cy: p.y }))
-    this._follow(inset, [at], (node, _, rect) => { const { x, y } = corner(rect); put(node, { transform: `translate(${x},${y})` }) })
+    this._follow(leader, at, (node, [p], rect) => { const { x, y } = corner(rect); put(node, { d: `M${x + width / 2},${y + height}L${p.x},${p.y}` }) })
+    this._follow(spot, at, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
+    this._follow(inset, at, (node, _, rect) => { const { x, y } = corner(rect); put(node, { transform: `translate(${x},${y})` }) })
+    return inset
   }
 
   _line(points, { width, opacity = 1, dash = null, color = TONE }) {

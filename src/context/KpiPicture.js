@@ -4,6 +4,7 @@
  *
  *   view_width    — the rectangle the camera sees at the part, and how wide it is
  *   pixels_per_mm — how many of the camera's pixels lie on one millimetre of the part
+ *   finger_bend   — one finger of the hand, how long it is and how far its tip gives way
  *   things        — no picture is declared, or it cannot be drawn yet (then `reason` says why):
  *                   the things the KPI's variables place, or, where they place none, the things the
  *                   file traces the requirement to (`by` says which)
@@ -14,6 +15,8 @@
  * requirement is met stays the formula's answer; where the two are more than `AGREES_WITHIN` apart, the
  * picture says so.
  *
+ * How far a finger bends nobody can measure off the cell: the length is the cell's, the bend the formula's.
+ *
  * Pure. Units: mm, px.
  *
  * @module context/KpiPicture
@@ -22,6 +25,7 @@ import { resolveSensingOperands } from './SensingPreconditions.js'
 import { decisionOnVariable, layoutForChecks, variablesReadIn } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { layoutWorldPose } from '../domain/lookPlace.js'
+import { resolveHand } from '../domain/robotHand.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 
 /** The formula and the cell say the same up to this share of the number: a formula carries rounded constants. */
@@ -37,7 +41,8 @@ export const AGREES_WITHIN = 0.02
  *   part's near side; `seen` — the check says yes; `pose` — the arm that holds the camera there; `armless` — the
  *   camera hangs on an arm and no pose of it takes the picture
  * @typedef {{ref: string, name: string, position: Vec|null, rotation: object|null, size: Vec|null}} KpiThing  `position` null = the document does not say where it stands
- * @typedef {CameraPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
+ * @typedef {{kind: 'finger_bend', ref: string, length: number, bend: number, unit: string, needed: {op: string, value: number}|null, status: 'pass'|'fail'|null, hand: KpiThing}} FingerPicture
+ * @typedef {CameraPicture|FingerPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
  */
 
 /**
@@ -48,7 +53,10 @@ export const AGREES_WITHIN = 0.02
  */
 export function kpiPictureOf(doc, requirement, checks) {
   const { ref } = requirement, shows = requirement.kpi?.shows
-  const pictured = shows ? cameraPicture(doc, requirement, checks.find(c => c.ref === shows.check)) : { reason: null }
+  const check = shows && checks.find(c => c.ref === shows.check)
+  const pictured = !shows ? { reason: null }
+    : !check ? { reason: `it is read from the check “${shows.check}”, which ${(doc.acceptance ?? []).some(c => c.ref === shows.check) ? 'has no answer yet' : 'is not in the file'}` }
+      : shows.picture === 'finger_bend' ? fingerPicture(doc, requirement, check) : cameraPicture(doc, requirement, check)
   if (!('reason' in pictured)) return pictured
   const entities = doc.specification?.layout?.entities ?? [], about = new Set(requirement.constrains ?? [])
   const placed = entities.filter(e => [...variablesReadIn(e, doc)].some(v => about.has(v))).map(e => e.ref)
@@ -63,10 +71,28 @@ const valuesIn = (doc, variables) => Object.fromEntries(variables.flatMap(v => {
   return typeof value === 'number' ? [[v, value]] : []
 }))
 
+/** The formula's number for the values the document has, and whether it is what is asked for; null = it gives none. */
+function saidBy(doc, requirement) {
+  const { criterion } = requirement, formula = kpiWith(requirement, valuesIn(doc, requirement.constrains ?? []), doc.given)
+  return {
+    formula, needed: criterion ? { op: criterion.op, value: criterion.value } : null,
+    status: /** @type {'pass'|'fail'|null} */ (formula === null || !criterion ? null : meetsCriterion(criterion, formula) ? 'pass' : 'fail'),
+  }
+}
+
+/** @returns {FingerPicture|{reason: string}} */
+function fingerPicture(doc, requirement, { predicate }) {
+  const entity = layoutForChecks(doc)?.entities?.find(e => e.ref === predicate.hand)
+  const length = resolveHand(entity?.hand).hand?.fingers?.length
+  if (!(length > 0)) return { reason: `the hand of “${predicate.hand}” does not say how long its fingers are` }
+  const { formula, needed, status } = saidBy(doc, requirement)
+  if (formula === null) return { reason: 'its formula gives no number for these values' }
+  return { kind: 'finger_bend', ref: requirement.ref, length, bend: formula, unit: requirement.kpi.unit, needed, status, hand: thingsOf(doc, [entity.ref])[0] }
+}
+
 /** @returns {CameraPicture|{reason: string}} */
 function cameraPicture(doc, requirement, check) {
-  const { kpi, criterion } = requirement
-  if (!check) return { reason: `it is read from the check “${kpi.shows.check}”, which ${(doc.acceptance ?? []).some(c => c.ref === kpi.shows.check) ? 'has no answer yet' : 'is not in the file'}` }
+  const { kpi } = requirement
   const { predicate } = check, look = check.detail?.look ?? null
   const layout = layoutForChecks(doc)
   const onArm = predicate.lookDistance != null
@@ -91,12 +117,11 @@ function cameraPicture(doc, requirement, check) {
   const measured = isPixels ? camera.resolution.width / (2 * halfWide) : 2 * halfWide
   const nearest = seenAt.filter(c => c.z < near + 1)
   const mean = (axis) => nearest.reduce((sum, c) => sum + c[axis], 0) / nearest.length
-  const formula = kpiWith(requirement, valuesIn(doc, requirement.constrains ?? []), doc.given)
+  const { formula, needed, status } = saidBy(doc, requirement)
   const pose = onArm && check.status === 'pass' && check.detail.example ? { robot: check.detail.robot, joints: check.detail.example.joints } : null
-  const needed = criterion ? { op: criterion.op, value: criterion.value } : null
   return {
     kind: kpi.shows.picture, ref: requirement.ref, measured, unit: kpi.unit, needed,
-    status: formula === null || !criterion ? null : meetsCriterion(criterion, formula) ? 'pass' : 'fail',
+    status,
     eye: { ...camera.position },
     frame: [world(-halfWide, -halfHigh), world(halfWide, -halfHigh), world(halfWide, halfHigh), world(-halfWide, halfHigh)],
     span: [world(-halfWide, halfHigh), world(halfWide, halfHigh)],

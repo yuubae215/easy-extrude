@@ -8,8 +8,8 @@ import { panelNumber } from './PanelNumbers.js'
 const measuredNumber = (x) => panelNumber(Number(x.toPrecision(3)))
 const need = ({ op, value }) => `${localizeOperator(op, 'en')} ${panelNumber(value)}`
 
-/** The two labels of a camera picture: what is there, and what is needed (null = no number is asked). */
-export const pictureLabels = ({ kind, measured, unit, needed }) => ({
+/** The two labels of a picture: what is there, and what is needed (null = no number is asked). */
+export const pictureLabels = ({ kind, measured, bend, unit, needed }) => kind === 'finger_bend' ? { has: `bends ${panelNumber(bend)} ${unit}`, needs: needed && need(needed) } : ({
   has: kind === 'view_width' ? `sees ${measuredNumber(measured)} ${unit}` : `${measuredNumber(measured)} px`,
   needs: needed && (kind === 'view_width' ? `needs ${need(needed)}` : need(needed)),
 })
@@ -21,6 +21,7 @@ export const pictureLabels = ({ kind, measured, unit, needed }) => ({
 export function pictureSays(p) {
   if (p.kind === 'none') return p.reason ? `No picture yet: ${p.reason}.` : 'Nothing in the 3D view stands by this KPI.'
   if (p.kind === 'things') return `${p.reason ? `No picture yet: ${p.reason}. ` : ''}${p.by === 'values' ? 'Its values move' : 'It is about'} `
+  if (p.kind === 'finger_bend') return ''
   return [
     ...(p.formula === null ? [`The 3D view measures ${measuredNumber(p.measured)} ${p.unit}.`] : []),
     ...(p.agrees ? [] : [`The 3D view measures ${measuredNumber(p.measured)} ${p.unit}, the formula says ${measuredNumber(p.formula)}: one of them is off.`]),
