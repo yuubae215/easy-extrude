@@ -3,7 +3,7 @@ GOALS adr170_the_floor_comes_from_belonging_to_a_district
 goal WhereAThingStandsIsDeclaredByPlace
 uuid 3244f147-eeb7-40cc-b5ca-57a17a9aca86
 summary "物がどこに属し、どの床に立つかが場所 (地区) の宣言として文書に残り、何も定義していないシーンでも最初の一手が詰まらない"
-state Approved
+state ToBeDeveloped
 labels adr-170, placement, term-p-operate, change-manipulation, frozen
 artifacts
 - "docs/adr/ADR-170-the-floor-comes-from-belonging-to-a-district.md"
@@ -97,3 +97,19 @@ artifacts
             - "src/ZoneOverlapOwnership.test.js"
             - "src/context/ZoneOwner.test.js"
             - "e2e/zone-elevation.spec.js"
+
+        goal BelowGroundStaysWhereItIsPut
+        uuid 9fdcd02a-1e6c-4047-ba2f-538c82ef9382
+        summary "床下 (Z < 0) に置いた物も、水平に動かしたとき同じ高さに居る。いまは成り立たない (2026-12-29 の実測)"
+        state ToBeReviewed
+        labels owner-decision
+
+            assumption BelowGroundAwaitsTheOwner
+            uuid 76157b18-aad6-4b4a-a49b-fe08c1263e7e
+            summary "当事者の判断待ち: 床下の物を水平に動かしたとき高さを保つか、床で止めた数値の理由を出すか。直す案を当事者に見せ、選ばれてから作る。満期=DATE:2027-01-20"
+
+            solution BelowGroundWasMeasured
+            uuid 516ae109-f733-462b-b133-53102696fceb
+            summary "スマホの大きさ (Pixel 5 の模擬) で公開中と同じ版を動かした記録を ADR-170 の「実測 (床下の動き)」に書いた。当事者の予感「z0未満にできないのは何かで制約を受けそう」(2026-12-29) を受けて測った"
+            artifacts
+            - "docs/adr/ADR-170-the-floor-comes-from-belonging-to-a-district.md"

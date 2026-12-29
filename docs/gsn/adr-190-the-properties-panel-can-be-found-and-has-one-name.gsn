@@ -142,12 +142,12 @@ artifacts
 
                 goal TheTabMayGetInTheWay
                 uuid 3bbef2b2-9a7c-4f40-8372-eabbadd3b66e
-                summary "タブは 3D の右端の上に重なる。右端で物を掴む・回す邪魔になるかは、当事者が使って確かめる"
+                summary "PC の幅で Properties を閉じているあいだ、タブが 3D の右端の上に重なる (スマホには出ない)。右端で物を掴む・回す邪魔になるかは、当事者が PC で使って確かめる"
                 labels from-D2, owner-trial
 
                     assumption TheTabMayGetInTheWayTrial
                     uuid 98de03ff-9205-41fa-a144-1c1a26e1a29b
-                    summary "当事者の実利用待ち: 右端の近くで物を掴む・回すときにタブに当たらないかを使って答える。当たるならタブの位置か大きさを変える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+                    summary "当事者の実利用待ち (PC で): Properties を閉じ、3D の右端の縦のタブの近くで物を掴む・回すとき、タブに当たらないかを使って答える。2026-12-29 にスマホの件として聞いたのは誤りで、当事者は「タブに指当たる配置だっけ？」と返した — スマホではヘッダーのボタンで、このタブは出ない。当たるならタブの位置か大きさを変える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
 
                     solution TheTabMayGetInTheWayIsRecorded
                     uuid da5a730d-9b81-4b1a-bd84-a927982e6b82

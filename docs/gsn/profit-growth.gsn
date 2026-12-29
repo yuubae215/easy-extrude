@@ -407,7 +407,7 @@ labels meta-goal, term-profit
 
                                     assumption TrialPartnersOnThePhone
                                     uuid 7b4441e7-d89a-435a-a326-05e9cb5f0b02
-                                    summary "当事者の実利用待ち: LINK NETWORK は当事者の選択で左パネルに移った (2026-12-25)。左パネルの一覧とグラフをスマホで使い、載り方とつながりが読めるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+                                    summary "当事者の実利用待ち: LINK NETWORK は当事者の選択で左パネルに移った (2026-12-25)。左パネルの一覧とグラフをスマホで使い、載り方とつながりが読めるかを答える。2026-12-29 の答え: 「つながりは分かるけど、何がなにに乗ってるかって分かるっけ？」 — つながりは読めた。載り方は読めたと言えない (一覧とグラフに出るのは宣言した載り方だけで、置いただけの物は何も言わず、グラフでは「固定」と「載っている」が同じ破線)。載り方の見せ方を当事者が選んで直してから、もう一度聞く。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
 
                                     solution LinkNetworkTfTreeRegression
                                     uuid 7f2c6b48-3e91-4a5d-9c07-52b8d1e4f6a3
@@ -577,11 +577,12 @@ labels meta-goal, term-profit
                                 summary "実体を動かしたとき、どの入力経路を通っても『何の上に載っているか』が壊れない。床を抜けるか抜けないかがジェスチャの種類・実体の種類・カメラの向きによって変わらず、床下は事故ではなく宣言として起きる"
                                 state ToBeReviewed
                                 groups adr-097
-                                labels owner-trial
 
-                                    assumption TrialPlacementInDailyUse
+                                    solution TrialPlacementInDailyUse
                                     uuid d5ade8b3-e4a8-4a86-b6ad-efc6d6564342
-                                    summary "当事者の実利用待ち: 当事者が普段の操作 (Grab・数値入力・タッチ) で物を動かし、何の上に載るかが予想どおりかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+                                    summary "試用: 端末: スマホ (Android) / 感想: 「上に乗るかは、予想通りです。ただ、z0未満にできないのは何かで制約を受けそうだし、設計が面倒になりそうな予感がしています。」 / 直した点: まだ無い (床下の動きは ADR-170 の木の BelowGroundStaysWhereItIsPut で当事者の判断を待つ) / 迷った箇所: 床下に置けるかどうか (2026-12-29)"
+                                    artifacts
+                                    - "docs/adr/ADR-097-support-is-entity-state-not-gesture-side-effect.md"
 
                                     solution PlacementPolicyAtOneEntry
                                     uuid 2b754e6c-7a01-4555-a145-64867d56425c
