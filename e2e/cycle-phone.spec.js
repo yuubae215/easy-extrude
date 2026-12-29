@@ -24,7 +24,7 @@ const openCell = async (page, nominals, things = []) => {
   const chooser = page.waitForEvent('filechooser')
   await store(page, 's.callbacks.onImportCtxJson()')
   await (await chooser).setFiles({ name: 'cell.ctx.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
-  await expect.poll(() => store(page, 'return s.context.canTryTogether'), { timeout: 15_000 }).toBe(true)
+  await expect.poll(() => store(page, 'return s.context.valuesToTry'), { timeout: 15_000 }).toBeGreaterThan(1)
   await store(page, 's.callbacks.onTryTogether()')
 }
 const arm = (page) => page.evaluate(() => { const { robots } = window.__easyExtrude.tcpState(); return JSON.stringify(robots[0]) })
@@ -35,7 +35,7 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
   await open(page)
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
   const count = page.locator('[data-many-count]'), button = page.locator('[data-cycle-press]'), says = page.locator('[data-cycle-says]')
-  await expect(count).toHaveText('6 of 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('5 of 10 say yes', { timeout: 30_000 })
   await expect(page.locator('[data-take-proposal]')).toBeVisible({ timeout: 30_000 })
   await shot(page, 'before')
 
@@ -46,7 +46,7 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
   await page.locator('[data-cycle-stop]').tap()
 
   await page.locator('[data-take-proposal]').tap()
-  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
   const rested = await arm(page), top = () => page.evaluate(() => document.querySelector('[data-many-words]').getBoundingClientRect().top)
   const stood = await top()
   await button.tap()
@@ -55,7 +55,7 @@ test('the cycle plays with the values in the bar, can be held at any moment, and
   await page.waitForFunction(() => document.querySelector('[data-cycle-says]')?.textContent === 'Carrying the part', null, { timeout: 30_000 })
   await shot(page, 'carry')
   expect(await arm(page)).not.toBe(rested)
-  await expect(page.locator('[data-cycle-pace]')).toContainText('cycle time, not robot speed')
+  await expect(page.locator('[data-cycle-pace]')).toContainText('at the robot\'s set speed')
   expect(await top()).toBe(stood)
 
   // The view is the person's while it plays.
@@ -87,7 +87,7 @@ test('a value moved while it plays is played on with, up to what is touched, and
   page.on('pageerror', e => errors.push(e.message))
   await openCell(page, { v_opening: 128, v_lift: 140 })
   const count = page.locator('[data-many-count]'), says = page.locator('[data-cycle-says]')
-  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
   await page.locator('[data-cycle-press]').tap()
   await expect(page.locator('[data-cycle="playing"]')).toBeVisible({ timeout: 15_000 })
 
@@ -99,7 +99,7 @@ test('a value moved while it plays is played on with, up to what is touched, and
   await page.getByLabel('The v_robot_distance to try').fill('650')
   await page.getByLabel('The v_lift to try').fill('100')
   await expect(says).toContainText('The part in the hand touches “tray” here. Carrying the part is not clear.', { timeout: 20_000 })
-  await expect(count).toHaveText('8 of 9 say yes')
+  await expect(count).toHaveText('9 of 10 say yes')
   await shot(page, 'low')
   await page.locator('[data-many-answer="a_can_carry"]').tap()
   await expect(page.locator('[data-many-why]')).toContainText('the part in the hand touches “tray”')
@@ -113,13 +113,37 @@ test('a value moved while it plays is played on with, up to what is touched, and
 })
 
 test('where the way is shut the cycle stops at what it touches and names it', async ({ page }) => {
-  await openCell(page, { v_opening: 128, v_lift: 140 }, [
+  await openCell(page, { v_hand_length: 195, v_opening: 128, v_lift: 140 }, [
     { name: 'Fence', position: { x: 900, y: 330, z: 900 }, dimensions: { x: 700, y: 20, z: 1800 } },
     { name: 'Back wall', position: { x: -210, y: 0, z: 1000 }, dimensions: { x: 100, y: 1600, z: 2000 } },
   ])
-  await expect(page.locator('[data-many-count]')).toHaveText('8 of 9 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('9 of 10 say yes', { timeout: 30_000 })
   await page.locator('[data-cycle-press]').tap()
   await expect(page.locator('[data-cycle-says]')).toContainText(/touches “(Fence|Back wall)” here/, { timeout: 20_000 })
   await expect(page.locator('[data-cycle="held"]')).toBeVisible()
   await shot(page, 'touch')
+})
+
+test('with less and less friction the part drops on the way, and then is not lifted at all', async ({ page }) => {
+  await open(page)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+  await page.locator('[data-take-proposal]').tap({ timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('All 10 say yes', { timeout: 30_000 })
+  const row = page.locator('[data-machine-number^="f_friction."]'), friction = row.getByRole('textbox'), says = page.locator('[data-cycle-says]')
+  await page.locator('[data-cycle-press]').tap()
+  // The cycle stays on while the number is changed, and what is only tried is not called measured.
+  for (const [mu, words] of [['0.09', 'The part drops here.'], ['0.05', 'The part is not lifted: its weight alone']]) {
+    await friction.fill(mu)
+    await friction.press('Enter')
+    await expect(says).toContainText(words, { timeout: 30_000 })
+    await expect(page.locator('[data-cycle="held"]')).toBeVisible({ timeout: 15_000 })
+    await shot(page, `friction-${mu}`)
+  }
+  await expect(row.getByRole('button')).toHaveText('Provisional')
+  await page.locator('[data-many-answer="a_stays_held"]').tap()
+  await expect(page.locator('[data-many-why]')).toContainText('its weight alone is too much')
+  await friction.fill('0.3')
+  await friction.press('Enter')
+  await expect(page.locator('[data-many-count]')).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-why]')).toContainText('friction is 0.3 now')
 })

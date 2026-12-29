@@ -16,6 +16,7 @@ import { addCheck, setCheckValue, removeDocEntry, createBlankDoc } from './DocBu
 import { cameraDeclarationOf, cameraSensingOf, withSensing, CAMERA_STATE } from '../domain/visionCamera.js'
 import { resolveHand, defaultHandFor, HAND_STATE } from '../domain/robotHand.js'
 import { planAdoptionOf, adoptionToast, ADOPTION_REFUSAL } from '../domain/sceneAdoption.js'
+import { questionParts } from '../view/TrialBarWords.js'
 import { compileLayout } from '../layout/LayoutCompiler.js'
 
 const CAMERA = { kind: 'camera_sees', id: 'c1', ref: 'cam', label: 'camera' }
@@ -218,4 +219,14 @@ test('one row per place to put down; a camera on the arm is asked from how far (
   for (const thing of ['rb', 'box', 'belt_spot']) assert.equal(checksNaming([asked], [thing]).length, 1, thing)
   assert.match(checksNaming([asked], ['belt_spot'])[0].question, /“Belt”/)
   assert.deepEqual([{ ...CAMERA, wrist: true }, CAMERA, HAND, { kind: 'can_grip' }, { kind: 'robot_reach' }].map(asksWhatIsAround), [true, false, false, true, false])
+})
+
+test('the question of every kind can be cut at its names, in the order they are named', () => {
+  for (const kind of OFFERED_CHECK_KINDS) {
+    const { ref, predicate } = sensingCheckFor(kind, 'arm', 'part', 'spot')
+    const [named] = checksNaming([{ ref, kind, predicate, status: 'blocked', needs: [], putName: 'Belt' }], ['part'])
+    // Only a kind that asks for a place writes it in its question.
+    const about = named.question.includes('“Belt”') ? named.about : named.about.slice(0, 2)
+    assert.deepEqual(questionParts({ ...named, about }).filter(p => p.ref).map(p => p.ref), about.map(a => a.ref), kind)
+  }
 })

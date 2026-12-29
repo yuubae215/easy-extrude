@@ -66,6 +66,8 @@
  * @module domain/searchGeometry
  */
 
+import { solidsInWorld } from './placedOnFrame.js'
+
 /**
  * Where one half of the search geometry came from. A closed vocabulary — the
  * panel renders from it, so a fourth source must be declared here first.
@@ -198,7 +200,9 @@ export const DECLARATION_KEYS = Object.freeze(['graspFeature', 'mass', 'centerOf
  *           warnings?: {id:string,type:string,reason:string}[] }} inputs
  * @returns {SearchLayout}
  */
-export function resolveSearchLayout({ sceneDsl = null, docDsl = null, warnings = [] } = {}) {
+export function resolveSearchLayout({ sceneDsl: scene = null, docDsl: doc = null, warnings = [] } = {}) {
+  // The search reads a body's `position` in the world (ADR-231).
+  const sceneDsl = solidsInWorld(scene), docDsl = solidsInWorld(doc)
   const sceneOk = isRenderable(sceneDsl)
   const docOk   = isRenderable(docDsl)
 

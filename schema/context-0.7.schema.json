@@ -544,6 +544,7 @@
             "name": {
               "type": "string"
             },
+            "measuredBy": { "type": "string", "description": "ADR-228: the ref of the can_carry check whose way this number is measured on: how long one whole cycle takes, s. It then stands in place of `expr`." },
             "expr": {
               "type": "string"
             },
@@ -1137,10 +1138,13 @@
           ]
         },
         "rotation": {
-          "$ref": "#/$defs/hydratedQuat"
+          "oneOf": [
+            { "$ref": "#/$defs/hydratedQuat" },
+            { "$ref": "#/$defs/hydratedTurns" }
+          ]
         },
         "parentRef": {
-          "description": "For a standalone CoordinateFrame, the ref of the entity it is a TF child of (e.g. tcp -> robot_base). Mirrors layout-1.1 `entity.parentRef`; when present, position/rotation are the LOCAL offset from that parent.",
+          "description": "For a standalone CoordinateFrame, the ref of the entity it is a TF child of (e.g. tcp -> robot_base). Mirrors layout-1.1 `entity.parentRef`; when present, position/rotation are the LOCAL offset from that parent. On a Solid (ADR-231): the CoordinateFrame it is placed from; never a Solid, never a robot's.",
           "type": "string"
         },
         "robotRole": {
@@ -1213,6 +1217,7 @@
                 }
               }
             },
+            "minVisible": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, { "$ref": "#/$defs/ref" }], "description": "ADR-233 (additive): the share of a part, as the picture has it, that must not be covered for the part to be found: a fact of the camera together with what reads its pictures. Absent = undeclared: only a part that is covered whole is then told as not found. Never on the grasp wire." },
             "depthRange": {
               "type": "object",
               "additionalProperties": false,
@@ -1365,23 +1370,39 @@
             "hold": {
               "type": "object",
               "additionalProperties": false,
-              "description": "ADR-156 D1: the suction cup's holding capability as ONE bundle -- `force` (N, the value the declarer TOOK, safety factor included by them) and `friction` (static coefficient pad↔object face). Both or the bundle is absent. Absent = the suction hold is not scored (never a default).",
+              "description": "ADR-228: of a jaw, `force` is what EACH finger presses with, no safety factor in it. ADR-234: `stays_held` takes the force of a cup as what it sucks with, no safety factor in it either. ADR-156 D1: the suction cup's holding capability as ONE bundle -- `force` (N, the value the declarer TOOK, safety factor included by them) and `friction` (static coefficient pad↔object face). Both or the bundle is absent. Absent = the suction hold is not scored (never a default).",
               "properties": {
-                "force": {
-                  "type": "number",
-                  "exclusiveMinimum": 0,
-                  "description": "N"
-                },
-                "friction": {
-                  "type": "number",
-                  "exclusiveMinimum": 0,
-                  "description": "dimensionless"
-                }
+                "force": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "N" },
+                "friction": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "dimensionless" }
               },
               "required": [
                 "force",
                 "friction"
               ]
+            },
+            "drive": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "ADR-228: what closes the jaw and how quickly, a lag of the first order. pneumatic: `delay` is the valve's, `timeConstant` that of the pressure in the line and the cylinder. electric: `delay` is the controller's, `timeConstant` the motor's. ADR-234: vacuum, of a cup alone: `delay` is the valve's, `timeConstant` that of the vacuum in the hose and the cup, and there is no `speed`; a jaw needs one. All together or the drive is not declared; never a default. Never on the grasp wire.",
+              "required": ["kind", "timeConstant", "delay"],
+              "properties": {
+                "kind": { "enum": ["pneumatic", "electric", "vacuum"] },
+                "timeConstant": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "s" },
+                "delay": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "s" },
+                "speed": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm/s of one finger; a jaw only" }
+              }
+            },
+            "spread": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "ADR-230: what differs from pick to pick, each a standard deviation, and how far a finger's face gives way. All four together or not at all; absent = UNDECLARED, and how often a pick works is then not told.",
+              "required": ["place", "turn", "friction", "give"],
+              "properties": {
+                "place": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm the hand comes beside the part, along each axis" },
+                "turn": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "degrees the hand comes turned against the part, about each axis" },
+                "friction": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "how much the friction differs from pick to pick" },
+                "give": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm a finger's face gives way to a part that lies crooked on it; 0 = bare metal" }
+              }
             }
           }
         },
@@ -1427,6 +1448,18 @@
             "ur5e",
             "ur20"
           ]
+        },
+        "motion": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "ADR-228: how fast the program moves this arm; only on a robot base. Each number may be missing on its own, and what needs it then asks for it (never filled in from the model).",
+          "properties": {
+            "jointSpeed": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "°/s of the joint that turns most in a move" },
+            "jointAcceleration": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "°/s² of the same joint" },
+            "lineSpeed": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm/s on a straight line" },
+            "lineAcceleration": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm/s² on a straight line" },
+            "pictureTime": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "s the arm stands still for the picture" }
+          }
         },
         "transfers": {
           "description": "ADR-178 S2: WHAT this robot moves, FROM where TO where. Mirrors layout-1.1 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.",
@@ -1684,8 +1717,7 @@
           "minProperties": 1
         },
         "mass": {
-          "type": "number",
-          "exclusiveMinimum": 0,
+          "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }],
           "description": "ADR-156 D1: the object's mass in kg -- a value somebody TOOK (measured, drawing, catalogue), never an estimate. Absent = objectives that need it are not scored (never defaulted)."
         },
         "centerOfMass": {
@@ -1745,13 +1777,18 @@
               ]
             },
             "arrangement": {
-              "description": "ADR-181 D3: how things lie on it — stacked (layers), bulk (loose), arranged (one by one at known places). Absent = UNDECLARED, never filled in from the kind.",
+              "description": "ADR-181 D3: how things lie on it — stacked (layers), scattered (loose in one layer, ADR-229), bulk (loose in a heap), arranged (one by one at known places). Absent = UNDECLARED, never filled in from the kind.",
               "enum": [
                 "stacked",
+                "scattered",
                 "bulk",
                 "arranged"
               ]
             },
+            "gap": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "ADR-229: how far apart things that lie in rows are, mm, between their sides. Absent = UNDECLARED; the rows are then not asked about." },
+            "count": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "$ref": "#/$defs/ref" }], "description": "ADR-229: how many things lie loose on it, in one layer or in a heap. Absent = UNDECLARED; loose things are then not asked about." },
+            "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "ADR-230: which of the possible heaps is drawn, and which misses a pick is tried with. The same number gives the same ones. It says nothing of the tray; absent = nobody chose one." },
+            "friction": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "ADR-235: static friction between the things and what they lie on. Absent = UNDECLARED: then it is not told whether they stay in a tray that leans, nor whether one is pushed aside." },
             "moving": {
               "description": "ADR-181 D3: whether it moves (a tracked conveyor). Absent = UNDECLARED — never read as stopped.",
               "type": "boolean"
@@ -1815,6 +1852,16 @@
         "properties": {
           "type": "object",
           "additionalProperties": true
+        },
+        "at": {
+          "description": "ADR-239: where a fixed joint has its source frame, measured from its target frame. Mirrors layout-1.1 `constraint.at`.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["position", "rotation"],
+          "properties": {
+            "position": { "$ref": "#/$defs/hydratedVec" },
+            "rotation": { "$ref": "#/$defs/hydratedQuat" }
+          }
         }
       }
     },
@@ -1875,14 +1922,15 @@
             "hand_fits",
             "can_grip",
             "can_place",
-            "can_carry"
+            "can_carry",
+            "stays_held"
           ]
         },
         "scope": {
           "type": "string"
         },
         "clearance": {
-          "type": "number"
+          "$ref": "#/$defs/numOrRef"
         },
         "marginMin": {
           "type": "number"
@@ -2013,16 +2061,20 @@
         },
         "peopleClearance": {
           "description": "`collision_free` that names a robot: how far the arm stays from where people walk (a Route whose traffic is people), mm. Absent = the same as `clearance`.",
-          "type": "number"
+          "$ref": "#/$defs/numOrRef"
         },
         "margin": {
-          "type": "number",
-          "exclusiveMinimum": 0,
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "$ref": "#/$defs/ref" }
+          ],
           "description": "ADR-208: camera_sees -- how far off its spot the part may stand and still be in view, mm. Absent = not looked at."
         },
         "minPixels": {
-          "type": "number",
-          "exclusiveMinimum": 0,
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "$ref": "#/$defs/ref" }
+          ],
           "description": "ADR-197: camera_sees — the pixels the part needs across its short side on the image (needs the camera's resolution)."
         },
         "gripDepth": {
@@ -2042,10 +2094,17 @@
           "description": "ADR-214: can_place, and ADR-222: can_carry — the ref of the frame that carries `putPlace` (specification.layout)."
         },
         "maxTurn": {
-          "type": "number",
-          "exclusiveMinimum": 0,
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "$ref": "#/$defs/ref" }
+          ],
           "description": "ADR-222: can_carry -- how far a joint may turn in one move: carrying the part across and, where a check has a camera on the wrist take a picture (ADR-223), going to the part and back, degrees. Absent = any turn is taken; no move changes the arm's form in any case (ADR-224)."
         },
+        "safety": {
+          "oneOf": [
+            { "type": "number", "minimum": 1 },
+            { "$ref": "#/$defs/ref" }
+          ], "description": "ADR-228: stays_held -- how many times the force that is needed each finger has to press with. Absent = the check waits for it." },
         "lookDistance": {
           "oneOf": [
             {
@@ -2100,6 +2159,28 @@
                   "type": "number"
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "hydratedTurns": {
+      "description": "ADR-241: a rotation written as turns, so that an angle can be a value. It starts at `from` and is turned about its own axes, one after the other, `by` degrees each. Compiled to a layout-1.1 `quaternion`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "turns"],
+      "properties": {
+        "from": { "$ref": "#/$defs/hydratedQuat" },
+        "turns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["about", "by"],
+            "properties": {
+              "about": { "enum": ["x", "y", "z"] },
+              "by": { "$ref": "#/$defs/numOrRef" }
             }
           }
         }

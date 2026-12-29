@@ -7,7 +7,7 @@ test.use({ ...devices['Pixel 5'] })
 const shot = async (page, name) => { if (process.env.SHOT) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) } }
 
 test('the template opens on its values; a proposal turns every answer to yes, and the document stays as it was', async ({ page }) => {
-  test.setTimeout(120_000)   // 36 s on a usual CI machine, and past the default 60 s on one 1.6 times slower
+  test.setTimeout(180_000)   // 70 s on a slow development machine
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
@@ -16,13 +16,13 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
 
   const bar = page.locator('[data-many-bar]'), count = page.locator('[data-many-count]'), proposal = page.locator('[data-many-proposal]')
-  await expect(count).toHaveText('6 of 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('5 of 10 say yes', { timeout: 30_000 })
   await expect(proposal).toContainText('Change 2 values and every answer is yes', { timeout: 30_000 })
   const decided = await store(page, 'return JSON.stringify(s.context.checks.map(c => [c.ref, c.status]))')
   await shot(page, 'start')
 
   // Where things are is told once, and holds for every answer after it.
-  const places = () => page.evaluate(() => ['[data-many-words]', '[data-many-answers]', '[data-knob]', '[data-knob]:last-child'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top))
+  const places = () => page.evaluate(() => ['[data-many-words]', '[data-many-answers]', '[data-knob]', '[data-knob="v_grip_force"]'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top))
     .concat([...document.querySelectorAll('[data-many-answer]')].map(e => `${e.dataset.manyAnswer} ${e.offsetLeft}`)))
   const stood = await places()
 
@@ -41,6 +41,7 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await page.locator('[data-knob-name="v_hand_length"]').tap()
   const meaning = page.locator('[data-many-meaning="v_hand_length"]')
   await expect(meaning).toContainText('From the flange to the fingertips')
+  await expect(meaning).toContainText('finger length = v_hand_length - 90 = 60')
   await meaning.getByRole('button', { name: 'Hand camera' }).tap()
   await expect(page.getByText('Hand camera').last()).toBeVisible()
   await expect(bar).toBeVisible()
@@ -48,7 +49,7 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await shot(page, 'meaning')
   await page.locator('[data-why-close]').tap()
   await page.locator('[data-take-proposal]').tap()
-  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
   await expect(proposal).toContainText('Nothing has to change')
   expect(await places()).toEqual(stood)
   // It is said which pose the arm is in, and the camera on the hand is drawn there with it, not where the arm rests.
@@ -61,17 +62,61 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await shot(page, 'yes')
 
   // One value moved: what the others may be changes with it, without any being touched.
-  const others = () => store(page, "return JSON.stringify(s.context.valueBar.ranges.v_hand_length)")
+  const others = () => store(page, "return JSON.stringify(s.context.valueBar.ranges.v_opening)")
   await expect.poll(others, { timeout: 30_000 }).toContain('"current":true')
   const before = await others()
   await page.getByLabel('The v_picture_distance to try').fill('420')
   await expect.poll(async () => { const now = await others(); return now.includes('"current":true') && now !== before }, { timeout: 30_000 }).toBe(true)
 
   // The part stands elsewhere: drawn there, with the arm at it.
-  await page.getByLabel('The v_robot_distance to try').fill('690')
+  await page.getByLabel('The v_robot_distance to try').fill('670')
   await expect(page.locator('[data-knob="v_robot_distance"] [data-trial-yes]').first()).toBeAttached()
-  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
   await shot(page, 'moved')
+
+  // What follows by a formula shows its number under the value, and follows at once (ADR-227).
+  const finger = page.locator('[data-following="v_hand_length"]'), hand = page.getByLabel('The v_hand_length to try')
+  await expect(finger).toContainText('TCP finger length 60')
+  await hand.fill('160')
+  await expect(finger).toContainText('TCP finger length 70')
+  await hand.fill('150')
+  // Moved to where something says no: the others are proposed, and none is moved before it is pressed.
+  await page.getByLabel('The v_robot_distance to try').fill('420')
+  await expect(proposal).toContainText('Leave v_robot_distance at 420, change', { timeout: 30_000 })
+  const tried = ref => store(page, `return s.context.valueBar.values.${ref}`)
+  expect(await tried('v_picture_distance')).toBe(420)
+  await shot(page, 'leave')
+  await page.locator('[data-take-proposal]').tap()
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
+  expect(await tried('v_robot_distance')).toBe(420)
+
+  // A number of the real machine is put in: it is no longer provisional, and what stands on it is asked again.
+  const mass = page.locator('[data-machine-number^="f_part_mass"]'), held = page.locator('[data-many-answer="a_stays_held"]')
+  await held.tap()
+  await expect(page.locator('[data-many-why]')).toContainText('each finger presses with')
+  await expect(page.locator('[data-many-provisional]')).toContainText('mass of the part (0.8 kg)')
+  await shot(page, 'held')
+  await page.locator('[data-why-close]').tap()
+  await expect(held.locator('[data-provisional]')).toBeVisible()
+  await mass.scrollIntoViewIfNeeded()
+  await shot(page, 'machine')
+  await mass.getByRole('textbox').fill('2.5')
+  await mass.getByRole('textbox').press('Enter')
+  await expect(held).toHaveAttribute('data-status', 'fail', { timeout: 30_000 })
+  await expect(proposal).toContainText('v_grip_force', { timeout: 30_000 })
+  await page.getByRole('button', { name: 'Undo' }).first().tap()
+  // Air or a motor: what was measured on the one is provisional again on the other.
+  const constant = page.locator('[data-machine-number^="f_grip_time_constant"]')
+  await constant.getByRole('button').tap()
+  await expect(constant.getByRole('button')).toHaveText('Measured')
+  await page.locator('[data-drive]').getByRole('button', { name: 'Motor' }).tap()
+  await expect(page.locator('[data-drive]').getByRole('button', { name: 'Motor' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(constant.getByRole('button')).toHaveText('Provisional')
+  await shot(page, 'motor')
+  await page.locator('[data-drive]').getByRole('button', { name: 'Air' }).tap()
+  await expect(page.locator('[data-drive]').getByRole('button', { name: 'Air' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(mass.getByRole('textbox')).toHaveValue('0.8')
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
 
   // Two sets side by side: kept, looked at in turn, one removed and brought back. Nothing on the bar moves with them.
   const values = () => store(page, 'return JSON.stringify(s.context.valueBar.values)')
@@ -79,15 +124,15 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   const first = await values()
   await page.locator('[data-knob="v_hand_length"]').scrollIntoViewIfNeeded()   // the list was scrolled to type
   await keep.tap()
-  await expect(a).toContainText('9 / 9')
+  await expect(a).toContainText('10 / 10')
   await expect(keep).toHaveText('Kept')
   await page.locator('[data-start-again]').tap()
   await keep.tap()
-  await expect(b).toContainText('6 / 9')
+  await expect(b).toContainText('5 / 10')
   expect(await places()).toEqual(stood)
   await a.tap()
   expect(await values()).toBe(first)
-  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
   await page.getByLabel('A note on A').fill('longer fingers')
   await page.getByLabel('A note on A').press('Enter')
   expect(await places()).toEqual(stood)
@@ -95,16 +140,16 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await page.locator('[data-remove-set]').tap()
   await expect(a).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).first().tap()
-  await expect(a).toContainText('9 / 9')
-  await expect(count).toHaveText('All 9 say yes')
+  await expect(a).toContainText('10 / 10')
+  await expect(count).toHaveText('All 10 say yes')
 
   // Out and in again: no check was touched, it begins with the decided values, and the sets are there.
   await bar.getByRole('button', { name: 'Close' }).tap()
   await expect(bar).toHaveCount(0)
   expect(await store(page, 'return JSON.stringify(s.context.checks.map(c => [c.ref, c.status]))')).toBe(decided)
   await page.locator('[data-try-together]').tap()
-  await expect(count).toHaveText('6 of 9 say yes', { timeout: 30_000 })
-  await expect(a).toContainText('9 / 9')
+  await expect(count).toHaveText('5 of 10 say yes', { timeout: 30_000 })
+  await expect(a).toContainText('10 / 10')
   await a.tap()
   await expect(page.getByLabel('A note on A')).toHaveValue('longer fingers')
   expect(errors).toEqual([])

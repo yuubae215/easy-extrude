@@ -30,13 +30,20 @@
  *
  * @module service/ContextService
  */
+import { canLean, leanOf } from '../context/TrayLean.js'
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
 import { CONFLICT_REF_PREFIX } from '../context/ContextDslSchema.js'
-import { layoutForChecks, predicateForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout } from '../context/LayoutReferences.js'
+import { isScreenMadeRef } from '../context/PositionValue.js'
+import { tiedNumbers } from '../context/CheckNumberValue.js'
+import { layoutForChecks, predicateForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout, variablesReadIn } from '../context/LayoutReferences.js'
 import { changedThings, trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
 import { kpiPictureOf } from '../context/KpiPicture.js'
 import { knobsOf, withValues } from '../context/ManyTrial.js'
+import { cycleAsked } from '../context/CycleTrial.js'
+import { holderOf, seedOf } from '../context/LyingPlaces.js'
+import { followingNumbers } from '../context/FollowingNumbers.js'
+import { jawDrives, machineNumbers } from '../context/MachineNumbers.js'
 import { checksNaming } from '../context/SensingCheckOffers.js'
 import { checksAbout } from '../context/DocBuilder.js'
 import { isLookPlace } from '../domain/lookPlace.js'
@@ -962,18 +969,25 @@ export class ContextService extends EventEmitter {
 
   /**
    * What the bar that tries several values at once works on (ADR-215), or null when the
-   * document has fewer than two that can be moved. `request` is what the worker is opened with.
+   * document has none that can be moved. One alone is enough where it moves something (ADR-238) or a check asks with it (ADR-240):
+   * what two requirements want of one value that does neither is decided on the Floor tab. `request` is what the worker is opened with.
    * `places` — by variable, the things whose place or shape it decides.
    * @returns {{knobs: import('../context/ManyTrial.js').Knob[], places: Record<string, {ref: string, name: string}[]>, request: object}|null}
    */
   manyTrialOf() {
     if (!this._doc) return null
     const knobs = knobsOf(this._doc)
-    if (knobs.length < 2) return null
+    if (knobs.length === 0) return null
+    if (knobs.length === 1 && (this._validatorResult.conflicts.some(c => c.ref === `${CONFLICT_REF_PREFIX}${knobs[0].ref}`) || !this._changesAnything(knobs[0].ref))) return null
     const models = new Set((this._doc.specification?.layout?.entities ?? []).flatMap(e => e.robotModel ?? []).filter(isRobotModelId))
     const arms = Object.fromEntries(this._armOf ? [...models].map(id => [id, this._armOf(id)]) : [])
     const places = Object.fromEntries(knobs.map(k => [k.ref, entitiesUsingVariable(this._doc, k.ref).map(e => ({ ref: e.ref, name: e.name ?? e.ref }))]))
     return { knobs, places, request: { kind: 'open', doc: this._doc, arms, waiting: this._validatorResult.blockedChecks.map(b => b.check), unseen: this.bodiesOnlyOnScreen() } }
+  }
+
+  /** Does a value move something, or does a check ask with it? @param {string} variable */
+  _changesAnything(variable) {
+    return entitiesUsingVariable(this._doc, variable).length > 0 || (this._doc.acceptance ?? []).some(c => variablesReadIn(c.predicate, this._doc).has(variable))
   }
 
   /**
@@ -991,6 +1005,23 @@ export class ContextService extends EventEmitter {
       .map(e => ({ ref: e.ref, mount: { translation: e.position, rotation: e.rotation ?? { x: 0, y: 0, z: 0, w: 1 } }, hand: resolveHand(e.hand).hand ?? null, carried: carriedFrames(e.ref, frames) }))
     return { things: changedThings(this._doc, tried), tools }
   }
+
+  /** What only the real machine can tell, and which answers stand on it (ADR-228 D4). */
+  machineNumbersOf() { return machineNumbers(this._doc) }
+
+  /** The tray the carried part lies in, and how the parts lie there (ADR-229), or null. @returns {{ref: string, name: string, arrangement: string|null}|null} */
+  holderOfCarried() {
+    const carry = this._doc && cycleAsked(this._doc)?.carry
+    const holder = carry && holderOf(layoutForChecks(this._doc), carry.predicate.target)
+    const written = holder && this._doc.specification.layout.entities.find(e => e.ref === holder.ref)
+    return holder ? { ref: holder.ref, name: holder.name ?? holder.ref, arrangement: holder.flowNode?.arrangement ?? null, seed: seedOf(holder.flowNode), lean: canLean(written, holder) ? leanOf(written.rotation) : null } : null
+  }
+
+  /** What closes each jaw, air or a motor (ADR-228 D3). */
+  jawDrivesOf() { return jawDrives(this._doc) }
+
+  /** The numbers these values decide without a slider of their own (ADR-227 D1). @param {import('../context/ManyTrial.js').Values} values */
+  followingOf(values) { return followingNumbers(this._doc, values) }
 
   /**
    * The answers to these values as the bar shows them, in the document's order: a requirement
@@ -1073,7 +1104,9 @@ export class ContextService extends EventEmitter {
       kind:       predicate?.kind ?? null,
       placeName:  named(predicate?.target, isLookPlace),   // ADR-208 — null = not about a place to look at
       putName:    named(predicate?.place, isPutPlace),     // ADR-214 — null = not about a place to put down
+      screenNames: Object.fromEntries((doc.specification?.layout?.entities ?? []).filter(e => e.name && isScreenMadeRef(e.ref)).map(e => [e.ref, e.name])),   // ADR-238
       predicate,
+      tied:       tiedNumbers((doc.acceptance ?? []).find(c => c.ref === r.check)?.predicate),   // ADR-240 — the numbers it asks with that a value decides
     }
   }
 

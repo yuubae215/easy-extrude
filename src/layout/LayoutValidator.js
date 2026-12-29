@@ -6,6 +6,8 @@
  * @param {object} dsl
  * @returns {{ valid: boolean, errors: string[] }}
  */
+import { drivesSourcePose } from '../domain/fixedJointFollowers.js'
+import { placedOnIssues } from '../domain/placedOnFrame.js'
 import {
   SUPPORTED_LAYOUT_VERSIONS,
   VALID_STRATEGIES,
@@ -174,8 +176,9 @@ export function validateLayoutDsl(dsl) {
   for (const [i, entity] of dsl.entities.entries()) {
     if (!entity || typeof entity !== 'object') continue
     if (entity.parentRef === undefined || entity.parentRef === null) continue
+    if (entity.type === 'Solid') continue   // a body from a frame: placedOnIssues, below
     if (entity.type !== 'CoordinateFrame') {
-      errors.push(`entities[${i}] ("${entity.ref}") "parentRef" is only valid on a CoordinateFrame`)
+      errors.push(`entities[${i}] ("${entity.ref}") "parentRef" is only valid on a CoordinateFrame or a Solid`)
       continue
     }
     if (entity.parentRef === entity.ref) {
@@ -184,6 +187,9 @@ export function validateLayoutDsl(dsl) {
       errors.push(`entities[${i}] (CoordinateFrame "${entity.ref}") "parentRef" "${entity.parentRef}" does not match any entity ref`)
     }
   }
+
+  // A body placed from a frame (ADR-231).
+  errors.push(...placedOnIssues(dsl))
 
   // A declared viewer (ADR-168 D2): the frame a relative direction is seen
   // from. The shapes it cannot take are named in one place (viewerFrame.js).
@@ -214,6 +220,12 @@ export function validateLayoutDsl(dsl) {
       errors.push(`constraints[${i}].semanticType "${c.semanticType}" is retired (ADR-168) — it is read into unclaimedRelations on load; claim it as an arrangement`)
     } else if (!c.semanticType || !VALID_SEMANTIC_TYPES.includes(c.semanticType)) {
       errors.push(`constraints[${i}].semanticType "${c.semanticType}" is not valid. Use one of: ${VALID_SEMANTIC_TYPES.join(', ')}`)
+    }
+    // ADR-239: how a fixed joint has its two ends stand.
+    if (c.at != null) {
+      const { position: p, rotation: r } = c.at
+      if (!drivesSourcePose(c)) errors.push(`constraints[${i}].at: only a fixed joint that is not a "mounts" carries its source`)
+      if (![p?.x, p?.y, p?.z, r?.x, r?.y, r?.z, r?.w].every(Number.isFinite)) errors.push(`constraints[${i}].at must have a "position" {x,y,z} and a "rotation" {x,y,z,w} of numbers`)
     }
   }
 

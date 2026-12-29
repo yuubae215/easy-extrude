@@ -1,0 +1,188 @@
+GOALS adr_239_what_is_fastened_goes_along_with_a_value
+
+goal WhatIsFastenedGoesAlongWithAValue
+uuid fc99523a-d120-4e8c-9483-47bc96269022
+summary "ADR-239 は L_blind を下げる: 値で物を動かしたとき、それに固定した物も同じだけ動き、3D も検査も、実物と同じ配置を見ている"
+state Approved
+labels schema-adr, adr-239, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-239-what-is-fastened-goes-along-with-a-value.md"
+
+    context HowItWasBefore
+    uuid 35f96bbd-8e5b-4d3f-9787-37aff214b40e
+    summary "現状: 値で台を動かすと、固定した部品が元の所に残り、その配置で検査が答える (2026-12-29、ADR-238 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 442c4df8-3d1a-4535-9123-4a3bfb54d23e
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 992620cb-1b88-44f1-8c21-c5db7f4e43e9
+        summary "結論まで安く速く着く: 位置を世界の姿勢に直している所が何か所かを、作る前に数える"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid e30bf48a-76a0-4194-8d87-5b6d9d5fa566
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 425924e0-e15c-472a-9d65-fdaf95db397b
+                summary "1 段で、直している所が solidsInWorld の 1 つだけだと分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid a1224cba-9f55-4531-9f81-7b358855a13f
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit (ADR-240、241 と同じ)"
+
+                    solution EvidenceStageOne
+                    uuid 206ea413-00d9-4de1-9e1e-e49a62cd2340
+                    summary "つないだ物が値で動くことを問う"
+                    artifacts
+                    - "src/context/FastenedWith.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 355ebfb0-8f58-4e30-b001-7b544fc0f06b
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid b0f94762-61b1-4ba5-b138-66b282a70154
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid e2a50e8b-d60f-418a-952c-210d47449ced
+                summary "関節に、相手のフレームから見た姿勢を書き、付く物の位置はそこから出す"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 0a7104f7-6ba0-4b13-8096-f4730ddc5b38
+                    summary "一般形: 剛体の相対姿勢 (TF 木の辺)"
+
+                    justification D1Rejected
+                    uuid 7463c928-5ac1-4feb-bc0e-9e987c538521
+                    summary "却下: 付く物にも同じ値を書く — 回すと外れる"
+
+                    solution D1Evidence
+                    uuid ce2dc266-c396-476b-9067-fee620259f6a
+                    summary "動かす、回す、高くするの 3 つで、離れ方が変わらないことを問う"
+                    artifacts
+                    - "src/context/FastenedWith.test.js"
+
+                goal D2Decision
+                uuid 8151eda1-445c-4132-8bc6-903955347c68
+                summary "位置を出す所は 1 つで、画面、試し、検査が同じ配置を読む"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 07fc6dda-b899-4c4a-848e-c091252c1cb9
+                    summary "一般形: 導いた値の計算は 1 か所。崩れ: 物に属さないフレームは、この 1 か所を通らない"
+
+                    justification D2Rejected
+                    uuid 19109f29-637d-4961-bfa0-8830b8f569f4
+                    summary "却下: 画面の側でだけ連れて行く — 検査が別の配置を見る"
+
+                    solution D2Evidence
+                    uuid 5ba202d2-9d68-486a-8ca1-58b34fc3ffed
+                    summary "検査の読む配置、変わった物の一覧、画面に組む物の 3 つで同じ高さになることを問う"
+                    artifacts
+                    - "src/context/FastenedWith.test.js"
+
+                goal D3Decision
+                uuid 41b8f6b8-37a8-4957-af92-e1463cb78bb4
+                summary "書くのは、下の物が値を読む日だけ"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 0ae35750-2c22-4577-a8aa-a914d87de965
+                    summary "一般形: 使わない機能の費用を既存の文書に払わせない"
+
+                    justification D3Rejected
+                    uuid 38a874b7-2aec-4774-bc71-f626c7d3dfc9
+                    summary "却下: 全部の関節に書く — 値を使わない文書まで変わる"
+
+                    solution D3Evidence
+                    uuid d57e93a0-17d5-4072-a09a-1b2d773ba259
+                    summary "値の無い文書に何も足されないことを問う"
+                    artifacts
+                    - "src/context/FastenedWith.test.js"
+
+                goal D4Decision
+                uuid 51c015e5-dc3b-42e7-bb51-499d2b4b578e
+                summary "1 つの物の位置を言えるのは 1 つだけで、断るときは理由を言う"
+                labels decision-D4
+
+                    context D4Form
+                    uuid cf9ba857-4c9a-4d79-bf8a-34f41602cb30
+                    summary "一般形: 1 つの数の書き手は 1 人"
+
+                    justification D4Rejected
+                    uuid cd72340f-686c-42f7-becc-c25b2b505bb2
+                    summary "却下: 後から言った方を黙って勝たせる — 片方の値が効かない"
+
+                    solution D4Evidence
+                    uuid 86cd9cfc-15ef-49a2-8ba2-e86f0ec1992e
+                    summary "両方の順で断ることを問う"
+                    artifacts
+                    - "src/context/FastenedWith.test.js"
+
+                goal D5Decision
+                uuid 3f878258-cb57-4981-8eb8-dd3449eec1ea
+                summary "外すと、いま立つ所に残る"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 86f659b7-b0fa-4e29-9b23-f4816395c619
+                    summary "一般形: 表し方を戻しても意味は変えない"
+
+                    justification D5Rejected
+                    uuid 6fb1e623-edc9-4a2f-9a84-8448644d7c9b
+                    summary "却下: 書いてある古い位置へ戻す — 外しただけで物が飛ぶ"
+
+                    solution D5Evidence
+                    uuid 9a0fe303-3eae-469b-92ab-79427696e1ba
+                    summary "試した値のまま外して位置が同じことを問う"
+                    artifacts
+                    - "src/context/FastenedWith.test.js"
+
+                goal D6Decision
+                uuid f653cda6-e3f3-4dff-a099-6d97aa1af2fe
+                summary "画面にだけ在る物も一緒に文書へ入る"
+                labels decision-D6
+
+                    context D6Form
+                    uuid c239d347-abe9-4e73-80f1-322bf2be7ec3
+                    summary "一般形: 参照する先は、参照する側と同じ文書に在る"
+
+                    justification D6Rejected
+                    uuid e86699fd-97b9-4cfe-85ae-680989ae0d01
+                    summary "却下: 置き去りにすると言うだけにする — 力学 2 が残る"
+
+                    solution D6Evidence
+                    uuid 39074d80-8c28-4555-955a-9aa51eab4058
+                    summary "空から作った 2 つの箱で、上の箱が付いてくることを問う"
+                    artifacts
+                    - "e2e/value-kinds-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 70fbf2e4-4bed-4307-af8e-e97055cd2a02
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 3347502e-ba94-4277-a4b1-d0bb99a6eced
+            summary "残しと崩れごとに論じる"
+
+                goal FramesOfNoBodyDoNotGoAlong
+                uuid 52288ef1-5757-42c4-894c-47c172637f36
+                summary "物に属さないフレーム (ロボットの土台、カメラ) が固定では付いてこないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhen
+                    uuid cf18762d-aa6b-4d3f-9593-24b7d7e54827
+                    summary "崩れを開き直す条件: 当事者が、台の高さや位置を値にして、ロボットが台に付いてこないと言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 9c76f221-a5ce-459a-bddb-65a9c6e4934f
+                    summary "付くのが物だけであることを問う"
+                    artifacts
+                    - "src/context/FastenedWith.test.js"

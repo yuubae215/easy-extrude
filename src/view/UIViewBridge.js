@@ -363,6 +363,8 @@ export class UIViewBridge {
       flowNode:             options.flowNode            ?? null,
       route:                options.route               ?? null,
       zone:                 options.zone                ?? null,
+      placedOn:             options.placedOn            ?? null,
+      numberValues:       options.numberValues      ?? null,
     })
   }
 
@@ -397,6 +399,7 @@ export class UIViewBridge {
       // ADR-214 — a place to put a part down (null on a plain frame).
       putPlace:  opts.putPlace ?? null,
       sensing:   opts.sensing ?? null,
+      numberValues: opts.numberValues ?? null,
       // Links that start or end at this frame, for the Relations group.
       spatialLinks:        opts.spatialLinks ?? null,
       currentEntityId:     opts.currentEntityId ?? null,
@@ -465,6 +468,10 @@ export class UIViewBridge {
 
   onFrameParentChange(cb) {
     useUIStore.getState().actions.registerCallback('onNPanelFrameParentChange', cb)
+  }
+
+  onPlacedOnChange(cb) {
+    useUIStore.getState().actions.registerCallback('onNPanelPlacedOnChange', cb)
   }
 
   onIfcClassChange(cb) {

@@ -1,0 +1,210 @@
+GOALS adr228_time_and_grip_are_read_from_the_way
+
+goal TimeAndGripComeFromOneWay
+uuid 458b4841-11ed-4daf-97ca-945074ac4f7a
+summary "ADR-228 は L_blind を下げる: 速さ・掴む力・配置を変えると、サイクルタイムと滑らないかが同じ 1 つの動きから答えられ、測っていない数に立つ答えはそう言う"
+state Approved
+labels schema-adr, adr-228, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-228-time-and-grip-are-read-from-the-way-the-part-is-carried.md"
+
+    context TheTimeWasAFormulaByHand
+    uuid 65930fd7-3742-4e1c-a32a-46de6036c9c0
+    summary "現状: サイクル時間は人が書いた式で、道が変わっても追わない。滑るかと、掴む力の立ち上がりは誰も答えない (2026-12-27、PR #591 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 834bb57a-67af-45fc-94b3-08e62932b8cf
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 936069c8-ae0f-4050-9b6e-26b7138a959e
+        summary "結論まで安く速く着く: 見つけてある道を使い捨ての試算で読み直し、速さと力が両方効く値の幅を先に知る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 32a43a4d-9579-4827-9bb4-78ddc0c159ef
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 5f9ad77e-7730-4b87-a1bf-abf9ce0aeb33
+                summary "1 段で、速くすると時間が減って要る力が増えると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 8026b50e-3c89-434c-8309-a9d39f29d3fb
+                    summary "工数: 見積 1 commit / 実績 2026-12-27 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid b7fcdf1b-67a4-4d59-80da-878466c5a861
+                    summary "速さ・力・開きを 1 つずつ変え、時間と要る力の向きを問う"
+                    artifacts
+                    - "src/context/CycleLoad.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 783ea337-e134-4446-8046-d31df96e2c70
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 135906b6-86e0-4628-b98f-98fdb70d7f4d
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 3b23072f-5817-4786-a62d-4ec9268e05c3
+                summary "1 サイクルの時間を、見つけた道の動きごとに、台形の速さで計算する"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid dddcc793-0383-4a08-912a-5d1097cfa197
+                    summary "一般形: 台形速度の軌道。崩れ: どの動きも止まってから次へ移り、角を丸めない"
+
+                    justification D1Rejected
+                    uuid 2beec4d5-f121-4e1a-b374-470d378be02f
+                    summary "却下: 時間を人が式で書く — 道や掴み方が変わっても式は知らない"
+
+                    solution D1Evidence
+                    uuid f1ea48c1-b558-4eee-80b0-66fd3261b19e
+                    summary "時間が部分の和と同じで、再生もその時間で動くことを問う"
+                    artifacts
+                    - "src/robotics/cycleTiming.test.js"
+                    - "src/context/CycleLoad.test.js"
+
+                goal D2Decision
+                uuid daef1286-e8b7-40f2-b325-1b492972ed1c
+                summary "滑らないかを、力とねじりの限界を楕円体で近似して、要る力として答える"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 5a2b7fc1-f7af-45ef-a662-e96184056301
+                    summary "一般形: 限界曲面の楕円体近似 (Howe と Cutkosky、1996)。崩れ: 指の圧力を一様とみなす"
+
+                    justification D2Rejected
+                    uuid 5a990113-2dc6-40fe-b6fd-66e403783275
+                    summary "却下: 質量と加速度だけの式 — 重心が指からずれて回ろうとする分が入らない"
+
+                    solution D2Evidence
+                    uuid 3190bf67-421b-4801-a730-d71e3747b176
+                    summary "手で解ける場合と同じになり、重心のずれと加速度で要る力が増えることを問う"
+                    artifacts
+                    - "src/robotics/gripLoad.test.js"
+                    - "src/context/CycleLoad.test.js"
+
+                goal D3Decision
+                uuid f3fc66d0-2748-4b30-82f8-20e5ff95c167
+                summary "指を閉じるものを、空圧か電動かと時定数・遅れ・指の速さで言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 4c1f483a-fc4d-4714-896f-00c6e6fe379a
+                    summary "一般形: 1 次遅れの応答"
+
+                    justification D3Rejected
+                    uuid 625c02ba-324f-4181-9929-f6f01c82a6f6
+                    summary "却下: 掴む時間を 1 つの定数で書く — 要る力が増えると待つ時間も延びることが出ない"
+
+                    solution D3Evidence
+                    uuid c28bcd41-d58a-4b34-b17b-926f45f92e0f
+                    summary "立ち上がりの時間を式と比べ、空圧と電動で違うことを問う"
+                    artifacts
+                    - "src/robotics/cycleTiming.test.js"
+                    - "src/context/CycleLoad.test.js"
+
+                goal D4Decision
+                uuid 2eddf852-f0bd-4f30-8c66-a54ff75da343
+                summary "実機にしか無い数を並べ、測っていない数に立つ答えに仮と付ける"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 8a61e0e4-0631-42ca-b3cf-5febf533cd36
+                    summary "一般形: 前提の出所を、結論まで伝える"
+
+                    justification D4Rejected
+                    uuid 6d11d3e8-3433-46d5-a5f1-d514f320682d
+                    summary "却下: 測るまで何も答えない — どの数を先に測ればよいかが分からない"
+
+                    solution D4Evidence
+                    uuid bf9704f9-1da5-4a27-9c08-b763ae63894d
+                    summary "打つだけでは仮のままで、測ったと言うと仮でなくなり、駆動を替えると仮に戻ること、画面から打てることを問う"
+                    artifacts
+                    - "src/context/CycleLoad.test.js"
+                    - "e2e/try-together-phone.spec.js"
+
+                goal D5Decision
+                uuid 2f3158f7-5d0d-4973-8515-782b50fb96c3
+                summary "ほかの検査の no のせいで言えない答えを、案を探すときに諦めない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid f40e404a-ae96-4639-8f19-5dea8b24f05c
+                    summary "一般形: 今の値で言えないことと、どの値でも言えないことを分ける"
+
+                    justification D5Rejected
+                    uuid d3bc29f5-eea3-4768-927d-28e59f63aa51
+                    summary "却下: 言えない答えを案から外す — 全部 yes と言った案が、時間を超えていることがある"
+
+                    solution D5Evidence
+                    uuid 9afc9d71-5f1c-47dc-97f1-92278d4aa7c5
+                    summary "言えなかった 2 つも yes になる案だけが出ることを問う"
+                    artifacts
+                    - "src/context/CycleLoad.test.js"
+                    - "src/context/ManyTrial.test.js"
+
+                goal D6Decision
+                uuid 163ad01d-96e4-4029-bdcc-35d295655e63
+                summary "滑るなら、重さだけで持ち上がらないのか、加速度で途中で落とすのかと、その境の摩擦を言う"
+                labels decision-D6
+
+                    context D6Form
+                    uuid ea4b6fb7-d774-435f-9c59-065a2895cbc3
+                    summary "一般形: 荷重の履歴を時間の順に見て、限界を最初に超える点を探す"
+
+                    justification D6Rejected
+                    uuid 131c31fa-0391-47ca-a98e-719cbc04a6df
+                    summary "却下: 落とすか落とさないかだけを言う — 直すのが力か加速度かが分からない"
+
+                    solution D6Evidence
+                    uuid 2aed4806-14e8-4f57-a30b-49861a52333f
+                    summary "摩擦を下げると、余裕が無い、途中で落とす、持ち上がらない、の順に変わり、再生もそうなることを問う"
+                    artifacts
+                    - "src/robotics/gripLoad.test.js"
+                    - "src/context/CycleLoad.test.js"
+                    - "e2e/cycle-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid ca827a9c-f560-4093-ad05-4378805dd899
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid b646101d-7596-4a8b-8f7a-ae100bc67942
+            summary "残しと崩れごとに論じる"
+
+                goal StopsBetweenMovesMakeItLonger
+                uuid 21b912cd-9329-4119-8161-e9cc3f484360
+                summary "止まってから次へ移る計算なので、角を丸める実機より長く出ることを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenTheMachineIsTimed
+                    uuid f32f91c3-24ba-4371-bf4b-a9ab11531ed2
+                    summary "崩れを開き直す条件: 実機の 1 サイクルを測った時間と、答えの差が要求の余裕を超えた"
+
+                    solution TheStopIsRecorded
+                    uuid 824fccd3-4574-485a-846a-a54a922332cd
+                    summary "ADR-228 の D1 と「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-228-time-and-grip-are-read-from-the-way-the-part-is-carried.md"
+
+                goal EvenPressureIsAssumed
+                uuid 7fbfc404-4224-4859-a497-b20a0704bc99
+                summary "指の圧力を一様とみなし、柔らかい指のねじりの弱さは余裕の倍率で見込むことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenAPartTurnsInTheHand
+                    uuid 07e3615d-ea42-4142-bb68-206f7027ca02
+                    summary "崩れを開き直す条件: yes と答えた値で、実機の部品が指の中で回った"
+
+                    solution ThePressureIsRecorded
+                    uuid f7c7144d-74e6-4d75-a877-399a1729170a
+                    summary "ADR-228 の D2 と「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-228-time-and-grip-are-read-from-the-way-the-part-is-carried.md"

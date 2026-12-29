@@ -13,20 +13,24 @@
  */
 
 import { CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
-import { decisionOnVariable, layoutForChecks, pictureUnder, predicateForChecks, variablesDecidedBy, variablesReadIn } from './LayoutReferences.js'
+import { carryUnder, decisionOnVariable, layoutForChecks, pictureUnder, predicateForChecks, variablesDecidedBy, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { answerCheck, judgeInLayout, needsAnArm } from './PoseChecks.js'
 import { MalformedPredicate } from './PredicateEngine.js'
 import { MalformedSensingPredicate } from './SensingPreconditions.js'
 import { withUnseenBodies } from './ArmPreconditions.js'
 import { middleOf, trialScale, valueAt } from './TrialRange.js'
+import { nextFromTop, planAt, surveySupply } from './SupplySurvey.js'
 import { cycleAsked, isCycleTime, planCycleFor } from './CycleTrial.js'
+import { cycleTimeOf, FOR_GRIP, FOR_TIME, loadsRead } from './CycleLoad.js'
 
 /**
  * @typedef {Record<string, number>} Values  variable ref → value
  * @typedef {{ref: string, unit: string|null, description: string|null, scale: import('./TrialRange.js').TrialScale, decided: number|null}} Knob
  *   `decided` — the value the document decides, null while there is none
- * @typedef {{status: 'pass'|'fail'|'blocked', kpi?: number|null, violations?: object[], detail?: object, needs?: string[]}} Answer
+ * @typedef {{status: 'pass'|'fail'|'blocked', kpi?: number|null, violations?: object[], detail?: object, needs?: string[], parts?: import('./CycleLoad.js').TimeParts, waitsForYes?: boolean}} Answer
+ *   `parts` — of a time measured on a cycle: what it goes into, s;
+ *   `waitsForYes` — it cannot be told only because another check says no with these values (ADR-228)
  * @typedef {{id: string, kind: 'requirement'|'check', reads: string[]}} Question
  *   `reads` — the knobs its answer can change with
  */
@@ -86,18 +90,41 @@ function answerRequirement(r, values, given) {
   return { status: 'blocked', kpi: null, needs: ['a formula that can be computed from these values, and the number it has to meet'] }
 }
 
-/** The knobs a check's answer can change with: its own numbers, the things it names and what they hang from, and for an arm everything it could touch. */
-function readsOf(predicate, doc) {
-  const entities = doc.specification?.layout?.entities ?? []
+/**
+ * What a check's answer is read from: its own numbers, the things it names and what they hang from, and for an arm
+ * everything it could touch. `stays_held` reads the carrying it is about, and what the way asks of the grip.
+ */
+function readBy(predicate, doc) {
+  const { layout } = doc.specification ?? {}, entities = layout?.entities ?? []
+  const carry = carryUnder(predicate, doc)
+  if (predicate.kind === 'stays_held') return carry ? [predicate, ...readBy(carry, doc), ...loadsRead(carry, layout, FOR_GRIP)] : [predicate]
   const byRef = new Map(entities.map(e => [e.ref, e]))
   const picture = pictureUnder(predicate, doc)
   const named = new Set([...Object.values(predicate), ...Object.values(picture ?? {})].filter(v => typeof v === 'string' && byRef.has(v)))
   // A camera or a marked place takes no room, so an arm that is not asked about it passes through.
   const takesNoRoom = e => e.camera || e.lookArea || e.putPlace
-  const asked = needsAnArm(predicate, doc.specification?.layout) ? entities.filter(e => named.has(e.ref) || !takesNoRoom(e)) : [...named].map(ref => byRef.get(ref))
+  const asked = needsAnArm(predicate, layout) ? entities.filter(e => named.has(e.ref) || !takesNoRoom(e)) : [...named].map(ref => byRef.get(ref))
   const all = new Set()
   for (const start of asked) for (let e = start; e && !all.has(e); e = byRef.get(e.parentRef)) all.add(e)
-  return variablesReadIn([predicate, picture, ...all], doc)
+  // No pose depends on a speed or a force, so the way that was found is kept while those are tried.
+  return [predicate, picture, ...[...all].map(withoutLoads)]
+}
+
+/** What a requirement's number is measured from (ADR-228): the check that finds the way, and the one that asks the grip on it. */
+function measuredFrom(r, doc) {
+  const carry = r.kpi?.measuredBy && (doc.acceptance ?? []).find(c => c.ref === r.kpi.measuredBy)
+  return carry ? { carry, held: (doc.acceptance ?? []).find(c => carryUnder(c.predicate, doc) === carry.predicate) ?? null } : null
+}
+
+/** What a requirement measured on a cycle is read from. */
+const readByTime = ({ carry, held }, doc) => [...readBy(carry.predicate, doc), ...loadsRead(carry.predicate, doc.specification?.layout, FOR_TIME), ...(held ? readBy(held.predicate, doc) : [])]
+
+/** Every requirement and check, with what its answer is read from in the document: the numbers of a formula are its own. @param {object} doc @returns {Map<string, any[]>} */
+export function readsByQuestion(doc) {
+  return new Map([
+    ...(doc.requirements ?? []).map(r => { const from = measuredFrom(r, doc); return /** @type {[string, any[]]} */ ([r.ref, from ? readByTime(from, doc) : [{ $expr: r.kpi?.expr ?? '' }]]) }),
+    ...(doc.acceptance ?? []).filter(c => c.predicate && typeof c.predicate === 'object').map(c => /** @type {[string, any[]]} */ ([c.ref, readBy(c.predicate, doc)])),
+  ])
 }
 
 /**
@@ -120,16 +147,30 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
   }
 
   const kindOf = new Map((doc.acceptance ?? []).map(c => [c.ref, c.predicate?.kind]))
-  const requirements = (doc.requirements ?? []).map(r => ({
-    id: r.ref, kind: 'requirement', reads: reading(r.constrains ?? []), arm: false, answer: (/** @type {Values} */ values) => answerRequirement(r, values, doc.given),
-  }))
+  /** How long the cycle found for these values lasts, leg by leg, or what is missing to say it. */
+  const timeOf = ({ carry, held }, values, carried = answerNow(carry.ref, values)) => {
+    const { doc: tried, layout } = at(values)
+    return cycleTimeOf(predicateForChecks(carry.predicate, tried), held && predicateForChecks(held.predicate, tried), layout, armOf, carried)
+  }
+  const requirements = (doc.requirements ?? []).map(r => {
+    const from = measuredFrom(r, doc)
+    return from ? {
+      id: r.ref, kind: 'requirement', arm: true, reads: reading(variablesReadIn(readByTime(from, doc), doc)),
+      answer: (/** @type {Values} */ values) => {
+        const time = timeOf(from, values)
+        return 'blockedBy' in time ? { status: 'blocked', kpi: null, needs: time.blockedBy, ...(time.waitsForYes ? { waitsForYes: true } : {}) } : { status: meetsCriterion(r.criterion, time.seconds) ? 'pass' : 'fail', kpi: time.seconds, parts: time.parts }
+      },
+    } : {
+      id: r.ref, kind: 'requirement', reads: reading(r.constrains ?? []), arm: false, answer: (/** @type {Values} */ values) => answerRequirement(r, values, doc.given),
+    }
+  })
   const checks = (doc.acceptance ?? []).filter(c => c.predicate && typeof c.predicate === 'object' && !waiting.includes(c.ref)).map(c => ({
-    id: c.ref, kind: 'check', reads: reading(readsOf(c.predicate, doc)), arm: needsAnArm(c.predicate, doc.specification?.layout),
+    id: c.ref, kind: 'check', reads: reading(variablesReadIn(readBy(c.predicate, doc), doc)), arm: needsAnArm(c.predicate, doc.specification?.layout),
     answer: (/** @type {Values} */ values) => {
       const { doc: tried, layout } = at(values)
       const predicate = predicateForChecks(c.predicate, tried)
       try {
-        return withUnseenBodies(answerCheck(predicate, layout, armOf), unseen, more => judgeInLayout(predicate, layout, armOf, more))
+        return withUnseenBodies(answerCheck(predicate, layout, armOf, carriedFor(c.predicate, values)), unseen, more => judgeInLayout(predicate, layout, armOf, more))
       } catch (e) {
         // The document was read as valid, so it is this value that cannot be asked with (a distance of 0).
         if (e instanceof MalformedSensingPredicate || e instanceof MalformedPredicate) return { status: 'blocked', needs: [e.message] }
@@ -142,15 +183,58 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
   const cost = (/** @type {{id: string, arm: boolean}} */ q) => Number(q.arm) + Number(q.arm && kindOf.get(q.id) === 'can_place')
   const questions = [...requirements, ...checks].filter(q => q.reads.length).sort((a, b) => cost(a) - cost(b))
   const kept = new Map(questions.map(q => [q.id, new Map()]))
+  const keyOf = (q, values) => q.reads.map(v => values[v]).join()
+  const knownOf = (q, values) => kept.get(q.id).get(keyOf(q, values))
   const ask = (q, values) => {
-    const key = q.reads.map(v => values[v]).join()
+    const key = keyOf(q, values)
     const known = kept.get(q.id)
     if (!known.has(key)) known.set(key, q.answer(values))
     return known.get(key)
   }
 
+  /** An answer by the check's ref, kept or not; a check that waits for a fact has none. */
+  function answerNow(ref, values) {
+    const q = checks.find(c => c.id === ref)
+    return !q ? { status: 'blocked' } : kept.has(ref) ? ask(q, values) : q.answer(values)
+  }
+  /** What `stays_held` builds on is asked once for both. */
+  function carriedFor(predicate, values) {
+    const carry = carryUnder(predicate, doc)
+    return carry && answerNow(doc.acceptance.find(c => c.predicate === carry).ref, values)
+  }
+
+  /** What the survey of the places a part may lie at is asked with (ADR-229), or null: nothing here says how a part is carried. */
+  function supplyAsked(values) {
+    const carry = cycleAsked(doc)?.carry
+    if (!carry || !armOf) return null
+    const stays = (doc.acceptance ?? []).find(c => carryUnder(c.predicate, doc) === carry.predicate), picture = pictureUnder(carry.predicate, doc)
+    const time = (doc.requirements ?? []).find(r => isCycleTime(r) && r.criterion)
+    const { doc: tried, layout } = at(values), looked = picture ?? doc.acceptance.find(c => c.predicate?.kind === 'camera_sees' && c.predicate.target === carry.predicate.target)?.predicate ?? null
+    const seen = picture && answerNow(doc.acceptance.find(c => c.predicate === picture).ref, values)
+    return { layout, carry: predicateForChecks(carry.predicate, tried), held: stays ? predicateForChecks(stays.predicate, tried) : null, armOf,
+      time: time ? { requirement: time, limit: typeof time.criterion.value === 'number' ? time.criterion.value : null } : null,
+      picture: looked && predicateForChecks(looked, tried),
+      poses: seen?.status === 'pass' ? seen.detail.poses ?? null : null,
+      enclosed: unseen.flatMap(b => (b.corners?.length ? [{ name: b.name, corners: b.corners }] : [])) }
+  }
+
+  /** What is found shut for good while the tray is emptied with these values. */
+  let shut = { key: '', never: new Map() }
+
   return {
     knobs,
+    /** The next part from the top of the tray, those in `gone` taken away already. @param {Values} values @param {number[]} gone */
+    nextFromTop: (values, gone) => {
+      const asked = supplyAsked(values), key = JSON.stringify(values)
+      if (shut.key !== key) shut = { key, never: new Map() }
+      return asked && nextFromTop(asked, gone, shut.never)
+    },
+    /** The part at every place it may lie at with these values (ADR-229). Null = nothing here asks for it. @param {Values} values */
+    supply: (values) => { const asked = supplyAsked(values); return asked && surveySupply(asked) },
+    /** What that survey is asked with, for whoever asks about one of the parts more closely. @param {Values} values */
+    supplyOf: supplyAsked,
+    /** What the arm does for the part at one of those places. @param {Values} values @param {number} index */
+    planAt: (values, index) => { const asked = supplyAsked(values); return asked && planAt(asked, index) },
     questions: /** @type {Question[]} */ (questions),
     /** One question's answer. @param {string} id @param {Values} values @returns {Answer} */
     answerOf: (id, values) => ask(questions.find(q => q.id === id), values),
@@ -162,6 +246,11 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
      */
     refusals: (values, leaveOut, upTo = 1) => {
       const no = []
+      if (upTo === 1) {
+        // One is enough: a "no" that is already known, or comes from arithmetic, saves asking the arm.
+        const known = questions.find(q => !leaveOut.has(q.id) && (q.arm ? knownOf(q, values) : ask(q, values))?.status === 'fail')
+        if (known) return [known.id]
+      }
       for (const q of questions) {
         if (leaveOut.has(q.id) || ask(q, values).status === 'pass') continue
         no.push(q.id)
@@ -177,13 +266,13 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
     cycle: (values) => {
       const asked = cycleAsked(doc)
       if (!asked || !armOf) return null
-      const time = requirements.find(q => isCycleTime(doc.requirements.find(r => r.ref === q.id)))
-      const answerOf = ({ ref }) => {
-        const q = checks.find(c => c.id === ref)
-        return !q ? { status: 'blocked' } : kept.has(ref) ? ask(q, values) : q.answer(values)
-      }
+      const time = doc.requirements?.find(isCycleTime), from = time && measuredFrom(time, doc)
       const { doc: tried, layout } = at(values)
-      return planCycleFor({ asked, answerOf, predicateOf: c => predicateForChecks(c.predicate, tried), layout, armOf, unseen, seconds: time?.answer(values).kpi ?? null })
+      const stays = asked.carry && doc.acceptance.find(c => carryUnder(c.predicate, doc) === asked.carry.predicate)
+      return planCycleFor({ asked, answerOf: ({ ref }) => answerNow(ref, values), predicateOf: c => predicateForChecks(c.predicate, tried), layout, armOf, unseen,
+        seconds: time ? requirements.find(q => q.id === time.ref).answer(values).kpi : null,
+        slip: (stays && answerNow(stays.ref, values).detail?.held?.slip) ?? null,
+        pacesOf: from && (cycle => { const told = timeOf(from, values, { status: 'pass', detail: { carry: { cycle } } }); return 'legs' in told ? told.legs : null }) })
     },
   }
 }

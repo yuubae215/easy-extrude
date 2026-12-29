@@ -25,6 +25,7 @@ import { gateMeasuredLine }  from '../view/ChromeGates.js'
 import { CoordinateFrame }   from '../domain/CoordinateFrame.js'
 import { CONTEXTUAL }        from '../view/VisibilityAxes.js'
 import { reparentBlockedReason } from './frameParentOptions.js'
+import { solidsInWorld } from '../domain/placedOnFrame.js'
 import { LONG_PRESS }        from '../view/LongPress.js'
 import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
 import { NO_RELATIONS } from '../view/RowRelations.js'
@@ -932,6 +933,9 @@ export class AppController {
       if (this._activeObj instanceof CoordinateFrame) this._reparentFrame(this._activeObj.id, newParentId)
     })
 
+    // The frame a body is placed from (ADR-231)
+    uiView.onPlacedOnChange(frameId => this._ctxCtrl?.placeOnFrame(this._scene.activeId, frameId || null))
+
     uiView.onNameChange(name => {
       if (this._scene.activeId) this._renameObject(this._scene.activeId, name)
     })
@@ -1175,6 +1179,8 @@ export class AppController {
       demoContext: ()     => this._demoCtrl.enter(),
       /** What Edit Mode marks as pickable on the active body (#498), or null for a body with no such marks. */
       pickMarks: () => this._meshView?.pickMarks?.() ?? null,
+      /** How many parts of a tray are drawn beside the document's own (ADR-229): each answer's go with it. */
+      traySceneParts: () => this._sceneView.scene.children.filter(o => o.name === 'cycle-part').length,
       // Swaps every robot's drawn geometry between Universal Robots' own
       // visual meshes ('realistic', default — ADR-149) and the bundled
       // primitive skeleton ('skeleton', fetched lazily on the way back —
@@ -1694,6 +1700,7 @@ export class AppController {
     }
     this._commandStack.push(makeCommand())
     this._refreshUndoRedoState()
+    this._updateNPanel()   // the rest of the panel reads the number too (ADR-238)
   }
 
   /** Returns the grab-handle array for the active object.
@@ -2825,7 +2832,8 @@ export class AppController {
     const asSource = links.some(l => l.sourceId === entityId)
     const asTarget = links.some(l => l.targetId === entityId)
     // What it moves with: the panel nests it there.
-    const poseFrom = links.filter(l => l.sourceId === entityId && inheritsPose(l)).map(l => l.targetId)
+    const { placedOn } = this._scene.getObject(entityId) ?? {}
+    const poseFrom = [...(placedOn ? [placedOn.frameId] : []), ...links.filter(l => l.sourceId === entityId && inheritsPose(l)).map(l => l.targetId)]
     this._outlinerView.setObjectLinked(entityId, asSource, asTarget, poseFrom)
   }
 
@@ -3290,7 +3298,7 @@ export class AppController {
 
     // A blank / spec-less doc (ADR-051 Entry A) adopts with `compiled: null` —
     // there is no layout to frame, so fall through to the empty-box default fit.
-    this._frameLayoutDsl(compiled?.layoutDsl)
+    this._frameLayoutDsl(solidsInWorld(compiled?.layoutDsl))
   }
 
   /**

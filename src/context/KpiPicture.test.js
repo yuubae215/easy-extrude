@@ -171,3 +171,10 @@ test('the dictionary\'s picture words and the pictures name the same things, bot
   assert.equal(canonicalKeyIn('写る幅', 'kpiPicture'), 'view_width')
   assert.equal(canonicalKeyIn('解像度', 'kpiPicture'), 'pixels_per_mm')
 })
+
+test('a cycle time measured on the way points at what its values move, and at what goes along, not at the robot whose speed it is', () => {
+  const doc = JSON.parse(readFileSync(new URL('../../examples/cell_together_context.json', import.meta.url), 'utf8'))
+  const { kind, by, things } = kpiPictureOf(doc, doc.requirements.find(r => r.ref === 'r_cycle_time'), [])
+  assert.deepEqual([kind, by, things.map(t => t.name)], ['things', 'values', ['TCP', 'Hand camera', 'Bench', 'Tray', 'Part', 'Conveyor', 'Guide left', 'Guide right']])
+  assert.ok(things.filter(t => t.size).every(t => t.position))
+})

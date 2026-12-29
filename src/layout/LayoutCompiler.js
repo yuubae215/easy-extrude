@@ -12,6 +12,7 @@
  * @module layout/LayoutCompiler
  */
 
+import { isPlacedOnFrame, solidsInWorld } from '../domain/placedOnFrame.js'
 import { SCENE_JSON_VERSION, LAYOUT_DSL_VERSION, DEFAULT_STRATEGY_OPTIONS } from './LayoutDslSchema.js'
 import { migrateLayoutRelations } from './LegacyRelations.js'
 import { validateLayoutDsl } from './LayoutValidator.js'
@@ -185,15 +186,20 @@ const IDENTITY_QUATERNION = { x: 0, y: 0, z: 0, w: 1 }
 
 // ── Object generation ─────────────────────────────────────────────────────────
 
-function generateObjects(entities, refMap, positions) {
+function generateObjects(entities, refMap, positions, constraints) {
   const objects = []
+  // A body placed from a frame (ADR-231) is written where it stands, with what it is placed from; one a
+  // joint carries (ADR-239), where the joint has it.
+  const standing = new Map(solidsInWorld({ constraints, entities: entities.map(e => ({ ...e, position: e.position ?? e.translation ?? positions.get(e.ref) })) })
+    .entities.map(e => [e.ref, e]))
 
   for (const entity of entities) {
     switch (entity.type) {
 
       case 'Solid': {
         const id  = refMap.get(entity.ref)
-        const pos = positions.get(entity.ref) ?? { x: 0, y: 0, z: 0 }
+        const { position, rotation } = standing.get(entity.ref)
+        const pos = position ?? { x: 0, y: 0, z: 0 }
         const dims = entity.dimensions ?? { x: 1000, y: 1000, z: 1000 }
 
         objects.push({
@@ -203,9 +209,9 @@ function generateObjects(entities, refMap, positions) {
           description:  entity.description ?? '',
           ifcClass:     entity.ifcClass ?? null,
           position:     { x: pos.x, y: pos.y, z: pos.z },
-          orientation:  entity.rotation
-            ? { x: entity.rotation.x, y: entity.rotation.y, z: entity.rotation.z, w: entity.rotation.w }
-            : IDENTITY_QUATERNION,
+          orientation:  rotation ? { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w } : IDENTITY_QUATERNION,
+          ...(isPlacedOnFrame(entity) ? { placedOn: { frameId: refMap.get(entity.parentRef),
+            position: { x: entity.position.x, y: entity.position.y, z: entity.position.z }, rotation: entity.rotation ?? IDENTITY_QUATERNION } } : {}),
           localCorners: generateLocalCorners(dims),
           // A tray's cavity (ADR-133 D1) rides to the scene as-is; absent = solid.
           ...(entity.innerDimensions
@@ -428,7 +434,7 @@ export function compileLayout(source) {
     dsl.strategy        ?? 'manual',
     dsl.strategyOptions ?? {},
   )
-  const objects = generateObjects(dsl.entities, refMap, positions)
+  const objects = generateObjects(dsl.entities, refMap, positions, dsl.constraints ?? [])
   const links   = generateLinks(dsl.constraints ?? [], refMap)
   const unclaimed = generateUnclaimed(dsl.unclaimedRelations ?? [], refMap)
 

@@ -198,7 +198,7 @@ test('an ordinary frame emits no robotRole key (roles are declared, never defaul
   assert.ok(!('robotRole' in cf))
 })
 
-test('validator rejects a parentRef that names no entity, a self-parent, or a non-CF host', () => {
+test('validator rejects a parentRef that names no entity, a self-parent, or a body on a robot', () => {
   const base = { version: 'layout/1.0', strategy: 'manual', entities: [
     { ref: 'robot_base', type: 'CoordinateFrame', name: 'robot_base', position: { x: 0, y: 0, z: 0 } },
   ] }
@@ -211,7 +211,7 @@ test('validator rejects a parentRef that names no entity, a self-parent, or a no
   assert.equal(validateLayoutDsl(self).valid, false)
 
   const onSolid = { version: 'layout/1.0', strategy: 'manual', entities: [
-    { ref: 'robot_base', type: 'CoordinateFrame', name: 'robot_base', position: { x: 0, y: 0, z: 0 } },
+    { ref: 'robot_base', type: 'CoordinateFrame', name: 'robot_base', robotRole: 'base', position: { x: 0, y: 0, z: 0 } },
     { ref: 'box', type: 'Solid', name: 'Box', parentRef: 'robot_base',
       dimensions: { x: 100, y: 100, z: 100 }, position: { x: 0, y: 0, z: 0 } } ] }
   assert.equal(validateLayoutDsl(onSolid).valid, false)

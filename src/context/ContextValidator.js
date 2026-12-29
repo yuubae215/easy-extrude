@@ -216,6 +216,10 @@ export function validateContext(ctx, { armOf = null } = {}) {
     if ((req.constrains ?? []).length === 0 && criteriaElementOf(req) === null) {
       errors.push(`requirement "${req.ref}": constrains must list at least one shared variable`)
     }
+    const { measuredBy } = req.kpi ?? {}
+    if (measuredBy !== undefined && (ctx.acceptance ?? []).find(c => c.ref === measuredBy)?.predicate?.kind !== 'can_carry') {
+      errors.push(`requirement "${req.ref}": kpi.measuredBy "${measuredBy}" is not a "can_carry" check in acceptance[], the only one a time is measured on`)
+    }
     if (req.negotiability !== undefined && !VALID_NEGOTIABILITY.includes(req.negotiability)) {
       errors.push(`requirement "${req.ref}": negotiability "${req.negotiability}" is not valid. Use one of: ${VALID_NEGOTIABILITY.join(', ')}`)
     }

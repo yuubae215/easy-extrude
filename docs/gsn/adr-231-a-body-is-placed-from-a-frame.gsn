@@ -1,0 +1,171 @@
+GOALS adr231_a_body_is_placed_from_a_frame
+
+goal WhatStandsOnItGoesWithIt
+uuid 50f2dd75-5dca-412f-a261-3d293656efb8
+summary "ADR-231 は L_blind を下げる: 何が何の上に載っているかを 1 回書けば、下の物を動かしても傾けても上の物を書き直さず、検査も 3D も同じ所を見る"
+state Approved
+labels schema-adr, adr-231, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-231-a-body-is-placed-from-a-frame.md"
+
+    context PlacesWereWrittenInTheWorld
+    uuid 92af9803-6b26-4827-a906-d05259121dee
+    summary "現状: 物の位置は世界座標で書き、部品はトレーを動かすと置き去りになり、傾けると壁に刺さる (2026-12-28、ADR-230 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid ecf99bc8-9db0-4532-80c8-63f5af82df01
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid d533a6f4-d788-4193-a9aa-8dff40d9a433
+        summary "結論まで安く速く着く: 見本の物が前と同じ所に立つことを先に確かめてから、動かす側を作る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid c04cfc24-ad8a-4734-95b4-9cc4443f0cea
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid d1c56064-5d76-4cb8-9b2b-cf054ed9934a
+                summary "1 段で、トレーを回すと部品も回り、部品の行は 1 文字も書き変わらない"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid e76f22b1-d5f9-4cf7-9dd3-4ba67db6cb7e
+                    summary "工数: 見積 1 commit / 実績 2026-12-28 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 6aed7fd9-53e6-46e7-90f7-e9b8695005d2
+                    summary "トレーだけを書き換えて、部品の立つ所を問う"
+                    artifacts
+                    - "src/domain/placedOnFrame.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 536f5a5c-fc74-41e1-94e9-49d7d2814981
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 4098ad5d-24f4-480c-9458-ab1f1e0ccfa1
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid dd33ed89-5f58-441f-ab70-d1f933bdf046
+                summary "物がどのフレームから置かれるかを、文書の 1 つの語で言う"
+                labels decision-D1
+
+                    context D1Form
+                    uuid bce415d0-88e3-4d4d-ad91-78e1d957e55e
+                    summary "一般形: 変換の木 — 子の姿勢は親からの相対で 1 回だけ書く"
+
+                    justification D1Rejected
+                    uuid a3065c90-9190-4905-baa1-e01b1289afc6
+                    summary "却下: 固定のリンクで留める — 位置を 2 か所に書き、留まっていない部品を留めたと言う"
+
+                    solution D1Evidence
+                    uuid 24cba583-20b1-42db-a36f-97f4adc99362
+                    summary "指せない相手を、わけを言って断ることを問う"
+                    artifacts
+                    - "src/domain/placedOnFrame.test.js"
+
+                goal D2Decision
+                uuid 89c73999-27c0-4223-9009-160674a6eeaa
+                summary "世界座標に直すのは 1 か所で、読む側は世界座標のまま読む"
+                labels decision-D2
+
+                    context D2Form
+                    uuid bb7efcd8-213b-49de-894d-2245556de7f3
+                    summary "一般形: 表現の変換を境界の 1 か所に置き、内側は 1 つの表現だけを扱う"
+
+                    justification D2Rejected
+                    uuid a89cee80-6437-4408-afb1-8ca715c32ffa
+                    summary "却下: 読む側ごとに親をたどる — 1 つ忘れると、床からの 30 mm を世界の 30 mm と読む"
+
+                    solution D2Evidence
+                    uuid bc0e5d07-75ab-4bce-af05-fc1a43d8d042
+                    summary "トレーを回すと部品も回り、未決の値を一緒に待つことを問う"
+                    artifacts
+                    - "src/domain/placedOnFrame.test.js"
+
+                goal D3Decision
+                uuid e94e646f-3d03-4482-b0a7-bb4ac14e651a
+                summary "フレームが動けば物が動き、物だけが動けばフレームからの位置が変わる"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid d95493b5-9db1-4ae2-b24b-3a8d10dd434b
+                    summary "一般形: 順運動学 — 姿勢は木をたどって決まる。崩れ: 画面では物の側を動かせるので、木を逆にも読む"
+
+                    justification D3Rejected
+                    uuid aa94e520-5129-457f-a741-3195ffea9f48
+                    summary "却下: 載っている物は手で動かせない — 部品の置き場所を直すたびに、載せる関係を外すことになる"
+
+                    solution D3Evidence
+                    uuid 6dc16a29-bc50-48ef-b960-fcc6e4d0436d
+                    summary "動かす、回す、傾ける、取り消すで、部品がついてくることを問う"
+                    artifacts
+                    - "src/domain/placedOnFrame.test.js"
+                    - "e2e/placed-from.spec.js"
+
+                goal D4Decision
+                uuid 34ca2071-5d30-4ada-9641-2203c3658716
+                summary "どこから置くかを、物のパネルで見て選べる"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 19fb22f9-05f5-4095-81b1-2f85cbea3216
+                    summary "一般形: 親を替えても、見えている姿勢は変えない"
+
+                    justification D4Rejected
+                    uuid ef68c3db-0510-4496-abc1-3f101e9fae5a
+                    summary "却下: 文書のファイルだけで書ける — スマホの人には無いのと同じ"
+
+                    solution D4Evidence
+                    uuid 673f8d5a-0ebc-45f9-888e-e3e765dc0616
+                    summary "選び直しても動かず、選んだ後はトレーに残されることを問う"
+                    artifacts
+                    - "e2e/placed-from.spec.js"
+
+                goal D5Decision
+                uuid 3346da41-c258-4c17-8a36-bf1fa27a1735
+                summary "見本は台、トレー、部品の順に、フレームで積み上げる"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 7dd4e674-2543-4253-9e24-cebbfcea55d6
+                    summary "一般形: 組立の構造どおりに寸法を入れる"
+
+                    justification D5Rejected
+                    uuid 044d7d34-3f09-405e-9d9e-a1fdf1060405
+                    summary "却下: 式のまま残す — 新しい書き方を誰も見ない"
+
+                    solution D5Evidence
+                    uuid 712a40ae-3e4d-449c-83ec-f2c5581b01c5
+                    summary "傾けた台の上で、滑る答えが出ることを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+                    - "src/domain/placedOnFrame.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid e4fa07ca-2438-42eb-9218-23b768630bcc
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid d73cfa18-1f2e-49a9-a6d0-a34c0ca84b36
+            summary "残しと崩れごとに論じる"
+
+                goal ThePlaceIsReadBackFromTheScreen
+                uuid 5d8b0f04-cc4c-4f8e-9fa1-27b71151a0a8
+                summary "物を手で動かした時だけ、画面の姿勢からフレーム基準の位置を測り直すことを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhenBothSidesMove
+                    uuid 028e032c-9945-4719-af58-2a0122e23246
+                    summary "崩れを開き直す条件: 物とフレームを同時に別々に動かす操作が入った"
+
+                    solution TheRuleIsOneFunction
+                    uuid c1e1da2b-22b5-416c-ad11-81f3edc57031
+                    summary "どちらが動いたかを 1 つの関数が決め、その場合分けを問う"
+                    artifacts
+                    - "src/domain/placedOnFrame.test.js"

@@ -1,0 +1,171 @@
+GOALS adr230_a_pick_is_tried_again_a_little_beside
+
+goal ANearMissIsCountedBeforehand
+uuid 0c02483d-1064-4656-b626-9960d37b1f56
+summary "ADR-230 は L_blind を下げる: 狙いから少しずれても取れるかが、値を決める前に何回中何回と分かり、同じシードなら誰でも同じ結果を見られる"
+state Approved
+labels schema-adr, adr-230, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-230-a-pick-is-tried-again-a-little-beside.md"
+
+    context OnlyThePerfectPickWasAsked
+    uuid 0517171d-e462-4f37-94aa-ca2d64dcd543
+    summary "現状: 手が狙いどおりに来た 1 回だけを答え、山のくじは決め打ちで選べない (2026-12-27、ADR-229 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 4f6a27ca-f8ff-4e37-9693-f165dbda1c3e
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 88512f4d-ca66-4d53-826b-8508d130600c
+        summary "結論まで安く速く着く: 斜めに挟まる回を失敗と数える形を先に見本で動かし、多すぎると見て力の釣り合いに戻って直す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 6d58d0d6-8b45-4326-8a2c-bd17d561d91d
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid ae68f81e-439f-4c0e-99ff-9dfa3198f19b
+                summary "1 段で、ずれを増やすと割合が下がり、爪を開くと上がると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 51fa4845-13d3-406c-90e1-b411df07763d
+                    summary "工数: 見積 1 commit / 実績 2026-12-27 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 329e0fc6-37aa-497d-8d77-ff56d971ae4c
+                    summary "ずれと爪の開きで割合が動くことを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 51ebc9c4-fa3c-4479-a848-4b93201bdc18
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid e7a2da5c-61cd-4373-9df9-2e9831dd396c
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 7a69b486-a6e2-490d-92d2-f162e682666e
+                summary "毎回違うものを手の宣言 1 つで言い、無ければ割合を言わない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 849394ce-4195-4e08-905d-7ee89ebf649e
+                    summary "一般形: 事実は持ち主の 1 か所に書き、無い数は埋めない"
+
+                    justification D1Rejected
+                    uuid e3d1ea17-c9c1-40fc-9cd6-e8c897225b29
+                    summary "却下: ずれの既定値を持つ — 誰も測っていない精度で割合が出る"
+
+                    solution D1Evidence
+                    uuid 35f0c560-7353-4c2f-8f92-36c162d131ad
+                    summary "宣言が無い時に無いと言うことを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+
+                goal D2Decision
+                uuid d74db7e4-bcf5-4b2d-8718-8b94990f8328
+                summary "1 回ごとに、触れるか、掛かるか、滑るかを起きる順に問う"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid c51f0dac-a010-469e-9d06-80ee960e49ae
+                    summary "一般形: モンテカルロ法で、誤差を入れた計画の成功率を出す。崩れ: ずれるのは手だけで、触れた物は動かない"
+
+                    justification D2Rejected
+                    uuid d5a6dac5-a522-4dcb-b103-fda70d8b3a72
+                    summary "却下: ずれの端だけを問う — どのくらい起きるかが出ない"
+
+                    solution D2Evidence
+                    uuid 9ce0bc99-2935-4da3-b042-48c91e07b280
+                    summary "ずれが 0 なら検査どおり、増やすと減ることを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+
+                goal D3Decision
+                uuid 3eac8338-5520-46c2-9960-a6314defd188
+                summary "摩擦円錐で、部品が指に沿って真っすぐになるかを決め、斜めに残る回を別に数える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 433c758d-fb6c-4f2f-9ca1-2ba796de1add
+                    summary "一般形: 2 点の把持は、点を結ぶ線が両方の摩擦円錐の中に在るときだけ釣り合う"
+
+                    justification D3Rejected
+                    uuid 313937f8-83fb-40ec-b56c-9f520e99fd90
+                    summary "却下: 斜めに残る回を失敗と数える — 挟まりが負けても平らになるだけで落ちない"
+
+                    solution D3Evidence
+                    uuid ee9ac665-0ab2-4932-bfd5-3aa148671d52
+                    summary "角の位置から直に解いた釣り合いと式が合うことを問う"
+                    artifacts
+                    - "src/robotics/pickSpread.test.js"
+
+                goal D4Decision
+                uuid c00f337a-a082-4a2e-9e76-e63bf755447a
+                summary "山もずれも、文書に書いた 1 つのシードから引く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid c7ceedf7-1094-4e0a-bbb4-3299b72931b2
+                    summary "一般形: 種を外から渡す擬似乱数で、計算を繰り返せるようにする"
+
+                    justification D4Rejected
+                    uuid 32817ac7-38c2-45cc-b653-a3c54c9a3332
+                    summary "却下: 毎回違うくじにする — 値の効き目と運を見分けられない"
+
+                    solution D4Evidence
+                    uuid 8b37a6c6-0a29-4ac8-bfea-612e478ef1d5
+                    summary "同じシードで同じ答えに戻ることと、どのシードでも山が壊れないことを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+                    - "src/robotics/partPile.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+                goal D5Decision
+                uuid b424fe68-bddb-413b-8dab-08eb4d515966
+                summary "割合は見渡しの中だけで出し、検査も案もこれを見ない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 30535ca7-ba32-4633-a89a-3830ec4d591e
+                    summary "一般形: 合格線の無い測定は、判定でなく報告にする"
+
+                    justification D5Rejected
+                    uuid ede9139f-073c-42d3-9a6a-31afd092b66d
+                    summary "却下: 何 % 以上で yes とする — その線を誰も言っていない"
+
+                    solution D5Evidence
+                    uuid bcd5a5aa-0269-4912-9a05-2d40db5769ed
+                    summary "実機の数値が見渡しからだけ読まれることを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid eb71bfe3-7d69-4215-a351-c2d53e2b1fc6
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid b605783d-62ed-4d00-a844-dd56372d8955
+            summary "残しと崩れごとに論じる"
+
+                goal OnlyTheHandIsMovedAside
+                uuid 5d5d8f39-b11b-4b89-be7d-e74d04acc0b5
+                summary "ずれるのは手だけで、触れた物が動くことも、持ち上げた後の道も見ないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenPicksAreCounted
+                    uuid 4a2cd245-46a1-4a44-87ba-a53e935dd019
+                    summary "崩れを開き直す条件: 実機で 50 回以上取った割合が、測ったばらつきを入れた割合と 10 ポイント以上違った"
+
+                    solution TheGapIsWritten
+                    uuid 03f1d71c-0219-4f3d-8e65-f212763353ed
+                    summary "ADR-230 の「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-230-a-pick-is-tried-again-a-little-beside.md"

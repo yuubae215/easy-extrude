@@ -3,6 +3,8 @@ import { COLOR } from '../../theme/tokens.js'
 import { sensingCheckRows, armCheckLines, armCheckPose, cameraCheckLines, gripCheckLines } from '../../context/SensingCheckOffers.js'
 import { TryValueButton } from '../Context/TryValueButton.jsx'
 import { CommitField } from '../Grasp/GraspFields.jsx'
+import { DecideCheckNumber, LinkButton } from './ValueRows.jsx'
+import { TryTogetherButton } from '../Context/ManyBar.jsx'
 
 /**
  * SensingChecks — can this camera see it, can this robot reach it, get there without
@@ -92,16 +94,24 @@ function AskedRow({ row, callbacks }) {
       {check.status === 'fail' && (
         <button style={linkButton} onClick={() => callbacks.onShowFailingChecks?.()}>Show what did not pass</button>
       )}
-      {row.values.map(({ key, label, value, needed }) => (
-        <CommitField
-          key={key}
-          label={needed ? label : `${label} — optional`}
-          value={value}
-          refuse={(v) => (v > 0 ? null : 'must be more than 0')}
-          onCommit={(v) => callbacks.onSetCheckValue?.(check.ref, key, v)}
-          onClear={() => callbacks.onSetCheckValue?.(check.ref, key, null)}
-        />
-      ))}
+      {row.values.map(({ key, label, value, needed }) => (check.tied[key] ? (
+        <div key={key} data-decided={key} style={{ margin: '4px 0', overflowWrap: 'anywhere' }}>
+          {label}: <b style={{ color: COLOR.textPrimary }}>{typeof value === 'number' ? value : 'not decided'}</b>, decided by {check.tied[key]}{' '}
+          <LinkButton onClick={() => callbacks.onLetGoCheckNumber?.(check.ref, key)}>Let go</LinkButton>
+        </div>
+      ) : (
+        <div key={key}>
+          <CommitField
+            label={needed ? label : `${label} — optional`}
+            value={value}
+            refuse={(v) => (v > 0 ? null : 'must be more than 0')}
+            onCommit={(v) => callbacks.onSetCheckValue?.(check.ref, key, v)}
+            onClear={() => callbacks.onSetCheckValue?.(check.ref, key, null)}
+          />
+          {typeof value === 'number' && <DecideCheckNumber checkRef={check.ref} field={key} label={label} />}
+        </div>
+      )))}
+      {Object.keys(check.tied).length > 0 && <TryTogetherButton />}
     </>
   )
 }

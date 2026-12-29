@@ -7,6 +7,7 @@ import { ArmDeclarations } from './declarations/ArmDeclarations.jsx'
 import { CameraDeclarations } from './declarations/CameraDeclarations.jsx'
 import { LookPlaceDeclarations } from './declarations/LookPlaceDeclarations.jsx'
 import { PutPlaceDeclarations } from './declarations/PutPlaceDeclarations.jsx'
+import { PositionRows, TurnRows } from './ValueRows.jsx'
 import { ChoiceSelect } from './ChoiceSelect.jsx'
 import { parentSelectOptions } from './parentSelectOptions.js'
 
@@ -26,7 +27,7 @@ export function NPanelFrame({ data, part }) {
     parentOptions, currentParentId,
     unreferenced,
     childFrames, onAddChildFrame, onSelectChildFrame,
-    robotRole, entityId, hand, camera, lookArea, putPlace,
+    robotRole, entityId, hand, camera, lookArea, putPlace, numberValues,
   } = data
 
   const callbacks = useUIStore(s => s.callbacks)
@@ -49,24 +50,12 @@ export function NPanelFrame({ data, part }) {
     <div>
       {/* Location */}
       <Section title={locked ? 'Location (World)' : 'Location (Local)'} unit={WORLD_LENGTH_UNIT}>
-        {locked ? (
-          <>
-            <NumRow axis="X" color={AXIS_COLORS.X} value={pos.x} />
-            <NumRow axis="Y" color={AXIS_COLORS.Y} value={pos.y} />
-            <NumRow axis="Z" color={AXIS_COLORS.Z} value={pos.z} />
-          </>
-        ) : (
-          <>
-            <EditRow axis="X" color={AXIS_COLORS.X} value={pos.x} onChange={v => callbacks.onNPanelFramePositionChange?.('x', v)} />
-            <EditRow axis="Y" color={AXIS_COLORS.Y} value={pos.y} onChange={v => callbacks.onNPanelFramePositionChange?.('y', v)} />
-            <EditRow axis="Z" color={AXIS_COLORS.Z} value={pos.z} onChange={v => callbacks.onNPanelFramePositionChange?.('z', v)} />
-          </>
-        )}
+        <PositionRows position={pos} values={numberValues?.position ?? null} onChange={locked ? null : (axis, v) => callbacks.onNPanelFramePositionChange?.(axis, v)} />
       </Section>
 
       {/* Rotation */}
       <Section title="Rotation (Local · RPY)" unit={ANGLE_UNIT}>
-        {locked ? (
+        {locked || numberValues?.turn.read.length > 0 ? (
           <>
             <NumRow axis="X" color={AXIS_COLORS.X} value={eulerDeg.x} />
             <NumRow axis="Y" color={AXIS_COLORS.Y} value={eulerDeg.y} />
@@ -79,6 +68,7 @@ export function NPanelFrame({ data, part }) {
             <EditRow axis="Z" color={AXIS_COLORS.Z} value={eulerDeg.z} onChange={v => callbacks.onNPanelFrameRotationChange?.('z', v)} />
           </>
         )}
+        <TurnRows values={numberValues?.turn ?? null} />
       </Section>
     </div>
   )

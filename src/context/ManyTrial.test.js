@@ -10,6 +10,7 @@ import { proposalFrom } from './TrialProposal.js'
 import { manyTrialSession } from './ManyTrialSession.js'
 import { changedThings } from './ValueTrial.js'
 import { valuesOn } from './TrialRange.js'
+import { setEntityPose } from './DocBuilder.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 const arm = armFromUrdf('ur5e', read(robotModelById('ur5e').urdf))
@@ -17,7 +18,7 @@ const armOf = () => arm
 const cell = () => JSON.parse(read('examples/cell_together_context.json'))
 const NONE = new Set()
 const run = (steps) => { for (;;) { const s = steps.next(); if (s.done) return s.value } }
-const START = { v_hand_length: 150, v_opening: 124, v_picture_distance: 460, v_robot_distance: 650, v_lift: 100 }
+const START = { v_hand_length: 150, v_opening: 124, v_picture_distance: 460, v_robot_distance: 650, v_lift: 100, v_joint_speed: 100, v_joint_acceleration: 250, v_grip_force: 50 }
 const statuses = (asking, values) => Object.fromEntries([...asking.answers(values)].map(([id, a]) => [id, a.status]))
 
 /** Two values and arithmetic only: quick enough to ask at every place. */
@@ -35,8 +36,8 @@ test('it begins with what is decided, and asks every requirement and check', () 
   const doc = cell(), asking = questionsOf(doc, { armOf })
   assert.deepEqual(startOf(asking.knobs), START)
   assert.deepEqual(statuses(asking, START), {
-    r_detail: 'pass', r_part_off_its_spot: 'pass', r_fingers_stay_stiff: 'pass', r_cycle_time: 'pass',
-    a_hand_fits: 'pass', a_camera_sees: 'pass', a_can_grip: 'fail', a_can_place: 'fail', a_can_carry: 'fail',
+    r_detail: 'pass', r_part_off_its_spot: 'pass', r_fingers_stay_stiff: 'pass', r_cycle_time: 'blocked',
+    a_hand_fits: 'pass', a_camera_sees: 'pass', a_can_grip: 'fail', a_can_place: 'fail', a_can_carry: 'fail', a_stays_held: 'blocked',
   })
   const undecided = { ...doc, decisions: [] }
   assert.equal(startOf(knobsOf(undecided)).v_opening, 110, 'nobody decided it: the middle of 60–160')
@@ -45,7 +46,7 @@ test('it begins with what is decided, and asks every requirement and check', () 
 test('a kept answer is the one the document would give: same as reading the whole document anew', () => {
   const doc = cell(), asking = questionsOf(doc, { armOf })
   // One value at a time from one place to the next, so that every kept answer is used by a neighbour.
-  const walk = [START, { v_hand_length: 195 }, { v_opening: 128 }, { v_picture_distance: 300 }, { v_robot_distance: 880 }, { v_lift: 150 }, { v_opening: 76 }, { v_picture_distance: 660 }, { v_hand_length: 290 }, { v_robot_distance: 410 }]
+  const walk = [START, { v_hand_length: 195 }, { v_opening: 128 }, { v_picture_distance: 300 }, { v_robot_distance: 880 }, { v_lift: 150 }, { v_robot_distance: 650 }, { v_joint_acceleration: 700 }, { v_grip_force: 80 }, { v_opening: 76 }, { v_picture_distance: 660 }, { v_hand_length: 290 }, { v_robot_distance: 410 }]
   let values = START
   for (const step of walk) {
     values = { ...values, ...step }
@@ -72,7 +73,7 @@ test('the green range is what asking one by one says, for each value while the o
 })
 
 test('with an arm in it: the edges found are edges', () => {
-  const asking = questionsOf(cell(), { armOf }), values = { ...START, v_hand_length: 195, v_opening: 128, v_lift: 140 }
+  const asking = questionsOf(cell(), { armOf }), values = { ...START, v_hand_length: 195, v_opening: 128, v_lift: 140, v_joint_speed: 180, v_joint_acceleration: 500, v_grip_force: 90 }
   const knob = asking.knobs.find(k => k.ref === 'v_opening')
   const ranges = run(rangeOf(asking, values, knob, NONE))
   assert.equal(ranges.length, 2, 'the open fingers meet the tray in between')
@@ -96,6 +97,21 @@ test('what is proposed says yes to everything, no smaller set of changes does, a
     const nearer = { ...found.values, [ref]: found.values[ref] - Math.sign(found.values[ref] - START[ref]) * step }
     assert.notDeepEqual(asking.refusals(nearer, NONE), [], `${ref} one step nearer`)
   }
+})
+
+test('the value somebody just moved stays where it was put while one or two others are enough; else it is told by being among the changes', () => {
+  const doc = cell(), asking = questionsOf(doc, { armOf })
+  const yes = { ...START, v_hand_length: 181, v_opening: 128, v_lift: 136 }
+  assert.deepEqual(asking.refusals(yes, NONE), [])
+  const near = { ...yes, v_robot_distance: 525 }
+  const around = run(proposalFrom(asking, near, NONE, doc.requirements, 'v_robot_distance'))
+  assert.deepEqual(around, { kind: 'found', values: around.values, changed: around.changed, stay: 'v_robot_distance' })
+  assert.equal(around.values.v_robot_distance, 525)
+  assert.deepEqual(asking.refusals(around.values, NONE), [])
+  // Beyond what any picture is sharp at: only the picture's own distance can give.
+  const far = run(proposalFrom(asking, { ...yes, v_picture_distance: 520 }, NONE, doc.requirements, 'v_picture_distance'))
+  assert.ok(far.changed.includes('v_picture_distance'))
+  assert.deepEqual(asking.refusals(far.values, NONE), [])
 })
 
 test('with no answer: which requirement has to give and how little; giving it is enough', () => {
@@ -146,7 +162,7 @@ test('the session answers the newest values only, everything first, then the ran
   await ask({ kind: 'open', doc, arms: {}, waiting: [], unseen: [] })
   await Promise.all([ask({ kind: 'try', run: 1, values: { v_a: 1, v_b: 1 }, moved: null }), ask({ kind: 'try', run: 2, values: { v_a: 10, v_b: 25 }, moved: 'v_a' })])
   assert.deepEqual(replies.map(r => [r.run, r.kind, r.ref]), [[2, 'answers', undefined], [2, 'range', 'v_b'], [2, 'range', 'v_a'], [2, 'proposal', undefined]])
-  assert.deepEqual(replies[3].proposal, { kind: 'found', values: { v_a: 70, v_b: 25 }, changed: ['v_a'] })
+  assert.deepEqual(replies[3].proposal, { kind: 'found', values: { v_a: 70, v_b: 25 }, changed: ['v_a'], stay: 'v_a' })
   await ask({ kind: 'try', run: 3, values: { v_a: 70, v_b: 30 }, moved: null })
   assert.equal(replies.at(-1).proposal, null, 'nothing to propose when everything says yes')
 })
@@ -160,4 +176,12 @@ test('what has no answer whatever the value is counted apart, not as a no', asyn
   await ask({ kind: 'try', run: 1, values: { v_a: 70, v_b: 30 }, moved: null })
   assert.deepEqual(replies[0].open, ['r_opaque'])
   assert.equal(replies.at(-1).proposal, null)
+})
+
+test('the bench top tilted, the tray and the part lean with it, and the answers are about them there (ADR-231)', () => {
+  const values = { ...START, v_opening: 128, v_lift: 136 }, half = -10 * Math.PI / 180
+  const tilted = setEntityPose(cell(), 'bench_top', { rotation: { x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) } })
+  const held = (doc) => { const { status, violations } = questionsOf(doc, { armOf }).answers(values).get('a_stays_held'); return [status, violations.map(v => v.kind)] }
+  assert.deepEqual(held(cell()), ['pass', []])
+  assert.deepEqual(held(tilted), ['fail', ['slips']], 'the weight now pulls along the fingers too')
 })

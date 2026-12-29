@@ -31,7 +31,7 @@
 import { armFormOf, sameForm, withinJointLimits } from './urKinematics.js'
 import { firstHit, JOINT_STEP } from './approachSurvey.js'
 import { posedParts, touches, axesOf } from './armBody.js'
-import { holdsAt, HELD_PART, RESTS_WITHIN } from './gripSurvey.js'
+import { holdsAt, HELD_PART } from './gripSurvey.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { quaternionFromBasis } from '../domain/visionCamera.js'
 import { mmToM } from '../domain/worldUnits.js'
@@ -49,9 +49,9 @@ const FULL_TURN = 2 * Math.PI
  * @typedef {{center: Vec3, rotation: {x:number,y:number,z:number,w:number}}} Stand
  * @typedef {{phase: string, points: number[][]}} Leg  joint vectors, evenly spaced; a single one = the arm stands still
  * @typedef {{leg: number, at: number, by: string, part: string}} Touch  which leg, how far along it (0–1), what is met and with what
- * @typedef {{legs: Leg[], touch: Touch|null, pick: Stand, put: Stand, held: {position: Vec3, rotation: object}, size: Vec3, width: number, lean: number}} Cycle
+ * @typedef {{legs: Leg[], touch: Touch|null, pick: Stand, put: Stand, held: {position: Vec3, rotation: object}, size: Vec3, width: number, straight: number, lean: number}} Cycle
  *   `held` — where the part is in the hand, told in the frame of the fingertips; `size` — of the part, and
- *   `width` of it between the fingers, mm
+ *   `width` of it between the fingers, mm; `straight`: how long each straight way in or out is, mm
  */
 
 /**
@@ -86,7 +86,7 @@ export function* planCycle(o) {
       if (hit) return { ...hit, at: i / n }
       if (!held) continue
       const inHand = tool.find(p => p.part === HELD_PART)
-      const by = o.obstacles.find(b => touches(inHand, b.box, b.clearance ?? -RESTS_WITHIN))
+      const by = o.obstacles.find(b => touches(inHand, b.box, b.clearance ?? o.clearance))
       if (by) return { by: by.ref, part: HELD_PART, at: i / n }
     }
     return null
@@ -154,7 +154,7 @@ export function* planCycle(o) {
       if (moves.some(([a, b]) => (maxTurn !== null && turnOf(a, b) > maxTurn) || !keepsForm(a, b))) continue
       const way = { grip, k, up, down, pose }
       // Carrying is asked first: where it is shut, the way there matters only if this gets farther than any before.
-      const inHand = meets(`with ${grips.indexOf(grip)}`, above, over, { held: heldInFlange(grip, part.size, o.handLength), beside: null })
+      const inHand = meets(`with ${grips.indexOf(grip)}`, above, over, { held: heldInFlange(heldBy(grip), part.size, o.handLength), beside: null })
       yield
       if (inHand && !tells(pose, 1 + inHand.at)) continue
       const before = pose && meets('to', pose, above, { held: null, beside: pickBox })
@@ -171,7 +171,7 @@ export function* planCycle(o) {
 
   /** @returns {Cycle} */
   function cycleOf({ grip, k, up, down, pose }, touch) {
-    const above = up.at(-1), over = down.at(-1), back = conj(gripFrame(grip))
+    const above = up.at(-1), over = down.at(-1)
     const legs = [
       ...(start?.picture ? [{ phase: LEG.PICTURE, points: [pose] }] : []),
       ...(start ? [{ phase: LEG.TO_PART, points: [pose, above] }] : []),
@@ -184,8 +184,8 @@ export function* planCycle(o) {
       { phase: LEG.LEAVE, points: down },
       ...(start ? [{ phase: LEG.BACK, points: [over, pose] }] : []),
     ]
-    return { legs, pick: { center: part.center, rotation: part.rotation }, put: puts[k], lean: grip.lean,
-      held: { position: rotateVec3(times(grip.tip, -1), back), rotation: back }, size: part.size,
+    return { legs, pick: { center: part.center, rotation: part.rotation }, put: puts[k], lean: grip.lean, straight: o.straight,
+      held: heldBy(grip), size: part.size,
       width: Math.abs(grip.closing.x) * part.size.x + Math.abs(grip.closing.y) * part.size.y + Math.abs(grip.closing.z) * part.size.z,
       touch: touch && { leg: legs.findIndex(l => l.phase === touch.phase), at: touch.at, by: touch.by, part: touch.part } }
   }
@@ -204,11 +204,31 @@ const leastTurnOf = (a, b) => Math.max(...a.map((x, i) => { const d = Math.abs(b
 /** The hand's turn as the part sees it: the jaw closes along X, the hand points along Z. */
 const gripFrame = ({ closing, approach }) => quaternionFromBasis(closing, crossOf(approach, closing), approach)
 
-/** The part in the hand as one more thing bolted to the flange, metres as every part of the arm. */
-function heldInFlange(grip, size, handLength) {
+/** Where the part is in the hand, told in the frame of the fingertips. */
+function heldBy(grip) {
   const back = conj(gripFrame(grip))
-  const c = rotateVec3(times(grip.tip, -1), back)
-  return { part: HELD_PART, round: false, rotation: back, center: [mmToM(c.x), mmToM(c.y), mmToM(c.z + handLength)], half: [size.x, size.y, size.z].map(s => mmToM(s / 2)) }
+  return { position: rotateVec3(times(grip.tip, -1), back), rotation: back }
+}
+
+/** Steps in which a falling part is followed, mm. */
+const FALL_STEP = 5
+/**
+ * How far the part falls straight down from the hand in this pose, mm: until it meets a thing, or the floor. How it turns or bounces is not worked out.
+ * @param {Cycle} cycle @param {number[]} joints
+ * @param {{body: object, base: object, handLength: number, obstacles: {box: object, clearance?: number}[]}} o  an obstacle with a clearance of its own is a place people walk, not a thing
+ */
+export function fallFrom(cycle, joints, { body, base, handLength, obstacles }) {
+  const [part] = posedParts(body, [heldInFlange(cycle.held, cycle.size, handLength)], base, joints).turning(0).tool
+  const low = part.center[2] - part.axes.reduce((sum, a, i) => sum + Math.abs(a[2]) * part.half[i], 0)
+  const things = obstacles.filter(b => b.clearance === undefined)
+  let fallen = 0
+  while (fallen + FALL_STEP < low && !things.some(b => touches({ ...part, center: [part.center[0], part.center[1], part.center[2] - fallen - FALL_STEP] }, b.box))) fallen += FALL_STEP
+  return fallen
+}
+
+/** The part in the hand as one more thing bolted to the flange, metres as every part of the arm. */
+function heldInFlange({ position: c, rotation }, size, handLength) {
+  return { part: HELD_PART, round: false, rotation, center: [mmToM(c.x), mmToM(c.y), mmToM(c.z + handLength)], half: [size.x, size.y, size.z].map(s => mmToM(s / 2)) }
 }
 
 /** The same line with each joint a full turn away where that brings its end nearer to `q` and the limits allow all of it. */

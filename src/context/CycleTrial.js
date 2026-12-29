@@ -16,11 +16,18 @@
 import { pictureCheckOf } from './WristCamera.js'
 import { readHold } from './GripPreconditions.js'
 import { planFor } from './CarryPreconditions.js'
+import { between, fallFrom, LEG } from '../robotics/cyclePath.js'
+import { handTipZ } from '../domain/robotHand.js'
 
 /**
- * @typedef {{kind: 'way', robot: string, tcp: string, target: string, width: number|null, seconds: number|null, cycle: import('../robotics/cyclePath.js').Cycle}
- *   |{kind: 'none', why: 'answers', checks: string[]}|{kind: 'none', why: 'no_straight', checks: string[]}|{kind: 'none', why: 'no_way'|'other_form'|'too_far', checks: string[]}} CyclePlan
+ * @typedef {{kind: 'none', why: 'cannot_take', checks: string[], robot: string, tcp: string, target: string, width: null, index: number, cycle: {size: object, pick: object}, joints: number[]|null, place: import('./SupplySurvey.js').AskedPlace}} StillPlan
+ *   A part that lies so that it cannot be taken (ADR-229): no cycle, but the part there and, where the arm gets that far, the pose it is stopped in
+ * @typedef {import('../robotics/gripLoad.js').Slip & {fall: number}} PlayedSlip  `fall`: how far the part falls, mm; 0 = it was never lifted
+ * @typedef {{kind: 'way', robot: string, tcp: string, target: string, width: number|null, seconds: number|null, paces: import('../robotics/cycleTiming.js').Pace[]|null, slip: PlayedSlip|null, cycle: import('../robotics/cyclePath.js').Cycle}
+ *   |StillPlan|{kind: 'none', why: 'answers', checks: string[]}|{kind: 'none', why: 'no_straight', checks: string[]}|{kind: 'none', why: 'no_way'|'other_form'|'too_far', checks: string[]}} CyclePlan
  *   `width` — how far the jaw closes, mm; null = a cup; `seconds` — what the requirement on the cycle time comes to, null = none;
+ *   `paces` — how long each leg takes at the speeds the robot is told, null = nobody asks for a time measured on the way, or something is missing for it (ADR-228);
+ *   `slip` — where the part leaves the fingers, null = it does not, or nobody asks (ADR-228 D6);
  *   `checks` — the checks that stand in the way of a cycle
  */
 
@@ -52,9 +59,11 @@ export const isCycleTime = (requirement) => requirement.kpi?.unit === 's' && req
  * @param {(modelId: string) => import('./ArmPreconditions.js').Arm} o.armOf
  * @param {Array<{name: string, corners?: object[]}>} o.unseen  what only the screen shows
  * @param {number|null} o.seconds
+ * @param {((cycle: import('../robotics/cyclePath.js').Cycle) => import('../robotics/cycleTiming.js').Pace[]|null)|null} [o.pacesOf]
+ * @param {import('../robotics/gripLoad.js').Slip|null} [o.slip]  from the answer to whether the part stays in the hand
  * @returns {Generator<void, CyclePlan>}
  */
-export function* planCycleFor({ asked, answerOf, predicateOf, layout, armOf, unseen, seconds }) {
+export function* planCycleFor({ asked, answerOf, predicateOf, layout, armOf, unseen, seconds, pacesOf = null, slip = null }) {
   const { place, carry, picture } = asked
   const no = [picture, place].filter(c => c && answerOf(c).status !== 'pass').map(c => c.ref)
   if (no.length) return { kind: 'none', why: 'answers', checks: no }
@@ -69,5 +78,17 @@ export function* planCycleFor({ asked, answerOf, predicateOf, layout, armOf, uns
   const start = picture ? { poses: answerOf(picture).detail.poses, picture: true } : { poses: [read.arm.body.rest], picture: false }
   const { cycle, held, leastTurn } = yield* planFor(p, read, start)
   if (!cycle) return { kind: 'none', why: !held ? 'no_way' : leastTurn === null ? 'other_form' : 'too_far', checks: [said.ref] }
-  return { kind: 'way', robot: p.robot, tcp: read.r.tcpRef, target: p.target, width: read.isCup ? null : cycle.width, seconds, cycle }
+  const played = cycle.touch ? null : fallenFrom(cycle, slip, read)
+  return { kind: 'way', robot: p.robot, tcp: read.r.tcpRef, target: p.target, width: read.isCup ? null : cycle.width, seconds, paces: pacesOf?.(cycle) ?? null, slip: played, cycle }
+}
+
+/** The slip with how far the part falls from there. @param {import('../robotics/cyclePath.js').Cycle} cycle @param {import('../robotics/gripLoad.js').Slip|null|undefined} slip @param {any} read  of `readHold` @returns {PlayedSlip|null} */
+export function fallenFrom(cycle, slip, { arm, r, obstacles }) {
+  return slip ? { ...slip, fall: slip.phase === LEG.LIFT ? 0 : fallFrom(cycle, poseAt(cycle, slip), { body: arm.body, base: r.base, handLength: handTipZ(r.hand), obstacles }) } : null
+}
+
+/** The arm at a share of one leg. */
+function poseAt({ legs }, { phase, at }) {
+  const { points } = legs.find(l => l.phase === phase), along = at * (points.length - 1), i = Math.min(points.length - 2, Math.floor(along))
+  return between(points[i], points[i + 1], along - i)
 }

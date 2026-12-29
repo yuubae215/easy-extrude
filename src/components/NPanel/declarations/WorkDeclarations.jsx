@@ -1,3 +1,4 @@
+import { isSeed } from '../../../robotics/lots.js'
 import { useState } from 'react'
 import { useUIStore } from '../../../store/uiStore.js'
 import { COLOR } from '../../../theme/tokens.js'
@@ -41,7 +42,7 @@ const KIND_LABEL = Object.freeze({
   fixture: 'fixture / tray', machine: 'machine',
 })
 const ARRANGEMENT_LABEL = Object.freeze({
-  stacked: 'stacked (layers)', bulk: 'bulk (loose)', arranged: 'arranged (one by one)',
+  stacked: 'stacked (layers)', scattered: 'scattered (one layer, loose)', bulk: 'bulk (a heap)', arranged: 'arranged (one by one)',
 })
 
 /**
@@ -93,6 +94,34 @@ export function FlowNodeDeclarations({ flowNode }) {
                 {FLOW_NODE_ARRANGEMENTS.map(k => <option key={k} value={k}>{ARRANGEMENT_LABEL[k] ?? k}</option>)}
               </select>
             </label>
+            {declared.arrangement === 'arranged' && (
+              <label style={row}>
+                <span style={label}>gap (mm)</span>
+                <input key={declared.gap ?? ''} type="number" min={0} aria-label="node gap" data-testid="flow-node-gap" defaultValue={declared.gap ?? ''} placeholder="not declared"
+                  onBlur={e => { const gap = e.target.value === '' ? null : Number(e.target.value); if (gap !== (declared.gap ?? null) && (gap === null || gap > 0)) set('gap', gap) }} style={{ width: '80px' }} />
+              </label>
+            )}
+            {['scattered', 'bulk'].includes(declared.arrangement) && (
+              <label style={row}>
+                <span style={label}>how many</span>
+                <input key={declared.count ?? ''} type="number" min={1} step={1} aria-label="node count" data-testid="flow-node-count" defaultValue={declared.count ?? ''} placeholder="not declared"
+                  onBlur={e => { const count = e.target.value === '' ? null : Number(e.target.value); if (count !== (declared.count ?? null) && (count === null || (Number.isInteger(count) && count > 0))) set('count', count) }} style={{ width: '80px' }} />
+              </label>
+            )}
+            {['scattered', 'bulk'].includes(declared.arrangement) && (
+              <label style={row}>
+                <span style={label}>seed</span>
+                <input key={declared.seed ?? ''} type="number" min={0} step={1} aria-label="node seed" data-testid="flow-node-seed" defaultValue={declared.seed ?? ''} placeholder="not chosen"
+                  onBlur={e => { const seed = e.target.value === '' ? null : Number(e.target.value); if (seed !== (declared.seed ?? null) && (seed === null || isSeed(seed))) set('seed', seed) }} style={{ width: '80px' }} />
+              </label>
+            )}
+            {['arranged', 'scattered'].includes(declared.arrangement) && (
+              <label style={row}>
+                <span style={label}>friction</span>
+                <input key={declared.friction ?? ''} type="number" min={0} step={0.01} aria-label="node friction" data-testid="flow-node-friction" defaultValue={declared.friction ?? ''} placeholder="not declared"
+                  onBlur={e => { const friction = e.target.value === '' ? null : Number(e.target.value); if (friction !== (declared.friction ?? null) && (friction === null || friction > 0)) set('friction', friction) }} style={{ width: '80px' }} />
+              </label>
+            )}
             <label style={row}>
               <span style={label}>moving</span>
               <select aria-label="node moving" data-testid="flow-node-moving"

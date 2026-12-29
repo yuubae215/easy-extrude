@@ -1,0 +1,151 @@
+GOALS adr_234_does_the_part_stay_on_the_cup
+
+goal WhetherThePartStaysOnTheCupIsTold
+uuid b794c8ba-3222-4850-a9fa-f7cb94be2329
+summary "ADR-234 は L_blind を下げる: カップの径と真空の強さで、運ぶ途中に部品が剥がれるかと、いくつ足りないかが分かる"
+state Approved
+labels schema-adr, adr-234, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-234-does-the-part-stay-on-the-cup.md"
+
+    context HowItWasBefore
+    uuid c34e02f5-0009-427b-998e-c3947033d91e
+    summary "現状: 掴む力の検査は 2 本指の手だけに答え、吸着の手には答えられないと言う (2026-12-28、ADR-232 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid d0c15ce3-b7f6-4c0f-88ac-0dfc5e47ad8d
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 46144fda-de88-4888-8e0c-6f3ad71f1d16
+        summary "結論まで安く速く着く: 画面を作る前に、公開された式を当たり、手で計算できる姿勢で合わせる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid f0eb0162-a5d4-4c4f-b8fa-d6ff693d827d
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 87c2233b-ecd1-47bb-8bbc-c949db240477
+                summary "1 段で、見本の部品では滑りより縁の剥がれが効くと分かり、メーカーの滑りの式だけでは足りないと決まった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid de005617-701d-40d7-b562-865d882e7360
+                    summary "工数: 見積 1 commit / 実績 2026-12-28 の 1 commit (ADR-233 と一緒)"
+
+                    solution EvidenceStageOne
+                    uuid db95b867-51ea-4db3-92e6-fdb5023532fd
+                    summary "真下に吊る、横にずれる、横から持つ、の 3 つを手計算と合わせる"
+                    artifacts
+                    - "src/context/CupHolds.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid b0c95bb1-139e-459e-b0f3-8e407865da07
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid c0f364db-c71b-4d0e-99db-efc3d1ad8d28
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 08ed2266-9c53-45bd-ace8-def8d112fd27
+                summary "カップを輪とみて、滑りは限界曲面、剥がれは縁の圧力が 0 になる所で判断する"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 649786e8-0949-4bc0-8ecd-91dc7641db7b
+                    summary "一般形: 引き離しと曲げを受ける輪の接触の静力学。崩れ: ゴムのたわみと粘りを持たない"
+
+                    justification D1Rejected
+                    uuid 7cbb91d1-c290-4a0b-8597-2071eee89610
+                    summary "却下: 傾きの限りを、カップごとに測る定数にする — 測った人が居ない段では仮の値が答えを決める"
+
+                    solution D1Evidence
+                    uuid 6a723ab7-d331-477d-9b08-6a1b68a3315a
+                    summary "3 つの姿勢で、手計算の力を問う"
+                    artifacts
+                    - "src/context/CupHolds.test.js"
+
+                goal D2Decision
+                uuid 25f9024a-8bcc-45fb-a7fa-b6489a4baed7
+                summary "荷重といつ落ちるかは 2 本指と同じ関数から読み、滑りと剥がれを分けて言う"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 94585560-d43e-4b19-85e7-1c64df14b1f5
+                    summary "一般形: 荷重と、接触の限りを分ける"
+
+                    justification D2Rejected
+                    uuid 7d261e1c-cb60-455e-b1de-849b6b934d55
+                    summary "却下: 吸着用の道筋を別に作る — 荷重の計算が 2 つに割れる"
+
+                    solution D2Evidence
+                    uuid c53e666b-ac78-4f05-bbbc-2164e57829d7
+                    summary "真空を弱くすると、運び始めに剥がれると言うことを問う"
+                    artifacts
+                    - "src/context/CupHolds.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+                goal D3Decision
+                uuid 8e93dba3-6f8b-46d7-bf97-381204af7b0e
+                summary "真空の時定数と遅れを、手の駆動の 1 種にし、吸着の手だけが持てる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 8ea68929-a2e7-4228-be59-1cbb1ec3258d
+                    summary "一般形: 1 次遅れ。種類ごとに持てる数を型で分ける"
+
+                    justification D3Rejected
+                    uuid 931d27e4-f3bc-4433-bb25-ca5e70cd4e28
+                    summary "却下: 空圧の駆動を使い回す — 開閉の速さを尋ね、意味の無い数を入れさせる"
+
+                    solution D3Evidence
+                    uuid 905ba876-6618-4101-8a77-4b6a1348a713
+                    summary "時定数を延ばすとサイクルが延び、2 本指の手では不正と言うことを問う"
+                    artifacts
+                    - "src/context/CupHolds.test.js"
+
+                goal D4Decision
+                uuid 85ff0bf8-e5ed-4c2d-a535-74828b8133ef
+                summary "吸着のセルの見本を足し、カップの径と真空の強さを動かす値にする"
+                labels decision-D4
+
+                    context D4Form
+                    uuid b168ff3b-2a01-4891-b0fa-23ae60950fe5
+                    summary "一般形: 動く見本で、決める値と実機の数を分けて見せる"
+
+                    justification D4Rejected
+                    uuid 803c143a-81ee-4ea3-9bbb-65bc4ea9d900
+                    summary "却下: 元の見本に手の種類の切り替えを足す — 値の一覧が手で変わり、保存した比較が読めなくなる"
+
+                    solution D4Evidence
+                    uuid dd19044e-8165-4891-8570-df1c14e23b71
+                    summary "見本が正しく、弱い真空で駄目、強い真空で足りることを問う"
+                    artifacts
+                    - "src/context/CupHolds.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 3cae7b0a-c430-433f-b496-4e3d3c4fb578
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 11e7867e-52f4-43b4-b484-3144161ff601
+            summary "残しと崩れごとに論じる"
+
+                goal TheFirstLiftIsTheEnd
+                uuid dff2f7ea-e25f-430b-b4a3-b5974da19f66
+                summary "縁が 1 点浮いた所を剥がれたとみなし、実物のゴムの粘りを数えないことを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhen
+                    uuid d9735806-531a-4421-abd1-2684a4b40774
+                    summary "崩れを開き直す条件: 剥がれると言ったカップで、実機が 2 割以上弱い真空でも運べた例が 1 つ出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid 9d18c6ec-d46e-486c-a556-d6ee6561fcca
+                    summary "手計算の境目の前と後で、答えが変わることを問う"
+                    artifacts
+                    - "src/context/CupHolds.test.js"

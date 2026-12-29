@@ -75,6 +75,13 @@ export class Solid {
      * read through `flowNodeOf()` (`src/domain/flowNode.js`).
      */
     this.flowNode = null
+    /**
+     * The frame this body is placed from and where it is measured from it (ADR-231), or null
+     * when it is placed in the world. `SceneService._carryPlacedSolid` keeps it and the world
+     * pose below the same thing.
+     * @type {{frameId: string, position: Vector3, rotation: Quaternion}|null}
+     */
+    this.placedOn = null
     /** @type {import('../graph/Vertex.js').Vertex[]} */
     this.vertices    = vertices
 

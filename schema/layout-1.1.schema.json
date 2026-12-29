@@ -242,7 +242,7 @@
           "$ref": "#/$defs/vec3"
         },
         "parentRef": {
-          "description": "For a standalone CoordinateFrame, the ref of another entity it is a TF child of (e.g. tcp → robot_base). When present, `position`/`rotation` are the LOCAL offset from that parent; when absent, they are the world pose (world-parented root). Robot TF tree world → robot_base → tcp (ADR-084 §2 revised).",
+          "description": "For a standalone CoordinateFrame, the ref of another entity it is a TF child of (e.g. tcp → robot_base). When present, `position`/`rotation` are the LOCAL offset from that parent; when absent, they are the world pose (world-parented root). Robot TF tree world → robot_base → tcp (ADR-084 §2 revised). On a Solid (ADR-231): the CoordinateFrame it is placed from (an entity, a frame of a Solid, or `<ref>_origin`; never a Solid, never a robot's), and `position`/`rotation` are measured from it.",
           "type": "string"
         },
         "robotRole": {
@@ -315,6 +315,7 @@
                 }
               }
             },
+            "minVisible": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "ADR-233 (additive): the share of a part, as the picture has it, that must not be covered for the part to be found: a fact of the camera together with what reads its pictures. Absent = undeclared: only a part that is covered whole is then told as not found. Never on the grasp wire." },
             "depthRange": {
               "type": "object",
               "additionalProperties": false,
@@ -446,7 +447,7 @@
             "hold": {
               "type": "object",
               "additionalProperties": false,
-              "description": "ADR-156 D1: the suction cup's holding capability as ONE bundle -- `force` (N, the value the declarer TOOK, safety factor included by them) and `friction` (static coefficient pad↔object face). Both or the bundle is absent. Absent = the suction hold is not scored (never a default).",
+              "description": "ADR-228: of a jaw, `force` is what EACH finger presses with, no safety factor in it. ADR-234: `stays_held` takes the force of a cup as what it sucks with, no safety factor in it either. ADR-156 D1: the suction cup's holding capability as ONE bundle -- `force` (N, the value the declarer TOOK, safety factor included by them) and `friction` (static coefficient pad↔object face). Both or the bundle is absent. Absent = the suction hold is not scored (never a default).",
               "properties": {
                 "force": {
                   "type": "number",
@@ -463,6 +464,30 @@
                 "force",
                 "friction"
               ]
+            },
+            "drive": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "ADR-228: what closes the jaw and how quickly, a lag of the first order. pneumatic: `delay` is the valve's, `timeConstant` that of the pressure in the line and the cylinder. electric: `delay` is the controller's, `timeConstant` the motor's. ADR-234: vacuum, of a cup alone: `delay` is the valve's, `timeConstant` that of the vacuum in the hose and the cup, and there is no `speed`; a jaw needs one. All together or the drive is not declared; never a default. Never on the grasp wire.",
+              "required": ["kind", "timeConstant", "delay"],
+              "properties": {
+                "kind": { "enum": ["pneumatic", "electric", "vacuum"] },
+                "timeConstant": { "type": "number", "exclusiveMinimum": 0, "description": "s" },
+                "delay": { "type": "number", "minimum": 0, "description": "s" },
+                "speed": { "type": "number", "exclusiveMinimum": 0, "description": "mm/s of one finger; a jaw only" }
+              }
+            },
+            "spread": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "ADR-230: what differs from pick to pick, each a standard deviation, and how far a finger's face gives way. All four together or not at all; absent = UNDECLARED, and how often a pick works is then not told.",
+              "required": ["place", "turn", "friction", "give"],
+              "properties": {
+                "place": { "type": "number", "minimum": 0, "description": "mm the hand comes beside the part, along each axis" },
+                "turn": { "type": "number", "minimum": 0, "description": "degrees the hand comes turned against the part, about each axis" },
+                "friction": { "type": "number", "minimum": 0, "description": "how much the friction differs from pick to pick" },
+                "give": { "type": "number", "minimum": 0, "description": "mm a finger's face gives way to a part that lies crooked on it; 0 = bare metal" }
+              }
             }
           }
         },
@@ -508,6 +533,18 @@
             "ur5e",
             "ur20"
           ]
+        },
+        "motion": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "ADR-228: how fast the program moves this arm; only on a robot base. Each number may be missing on its own, and what needs it then asks for it (never filled in from the model).",
+          "properties": {
+            "jointSpeed": { "type": "number", "exclusiveMinimum": 0, "description": "°/s of the joint that turns most in a move" },
+            "jointAcceleration": { "type": "number", "exclusiveMinimum": 0, "description": "°/s² of the same joint" },
+            "lineSpeed": { "type": "number", "exclusiveMinimum": 0, "description": "mm/s on a straight line" },
+            "lineAcceleration": { "type": "number", "exclusiveMinimum": 0, "description": "mm/s² on a straight line" },
+            "pictureTime": { "type": "number", "minimum": 0, "description": "s the arm stands still for the picture" }
+          }
         },
         "transfers": {
           "description": "ADR-178 S2: WHAT this robot moves, FROM where TO where — only on a robot base (`robotRole: base`). Each item is one directed edge of the material flow: the robot picks at `from` and puts at `to` (pick / place are what happens AT an end, not field names). 0, 1 or many per robot; WHICH transfer is said by its pair of ends, so the same from → to twice is refused (`transferKey`). The swing between the two ends, seen from the base, is what the throughput estimate reads (ADR-178 D3). A ref that names no entity is kept and the transfer is BROKEN (shown, never dropped). Absent = no transfer declared: the estimate says the ends are not declared.",
@@ -634,13 +671,18 @@
               ]
             },
             "arrangement": {
-              "description": "ADR-181 D3: how things lie on it — stacked (layers), bulk (loose), arranged (one by one at known places). Absent = UNDECLARED, never filled in from the kind.",
+              "description": "ADR-181 D3: how things lie on it — stacked (layers), scattered (loose in one layer, ADR-229), bulk (loose in a heap), arranged (one by one at known places). Absent = UNDECLARED, never filled in from the kind.",
               "enum": [
                 "stacked",
+                "scattered",
                 "bulk",
                 "arranged"
               ]
             },
+            "gap": { "type": "number", "exclusiveMinimum": 0, "description": "ADR-229: how far apart things that lie in rows are, mm, between their sides. Absent = UNDECLARED; the rows are then not asked about." },
+            "count": { "type": "integer", "minimum": 1, "description": "ADR-229: how many things lie loose on it, in one layer or in a heap. Absent = UNDECLARED; loose things are then not asked about." },
+            "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "ADR-230: which of the possible heaps is drawn, and which misses a pick is tried with. The same number gives the same ones. It says nothing of the tray; absent = nobody chose one." },
+            "friction": { "type": "number", "exclusiveMinimum": 0, "description": "ADR-235: static friction between the things and what they lie on. Absent = UNDECLARED: then it is not told whether they stay in a tray that leans, nor whether one is pushed aside." },
             "moving": {
               "description": "ADR-181 D3: whether it moves (a tracked conveyor). Absent = UNDECLARED — never read as stopped.",
               "type": "boolean"
@@ -904,6 +946,16 @@
           "type": "object",
           "description": "Domain-open property bag (connector, distance_mm, voltage_V, note, ...). Kept open on purpose — property names are extensible.",
           "additionalProperties": true
+        },
+        "at": {
+          "description": "ADR-239: a fixed joint that is not a `mounts` -- where its source frame is, measured from its target frame. With it the source's body goes where the target goes, and its own `position` / `rotation` are not read. Absent = both stand as written.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["position", "rotation"],
+          "properties": {
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/quaternion" }
+          }
         }
       }
     }

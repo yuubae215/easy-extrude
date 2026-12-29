@@ -344,7 +344,7 @@ export const useUIStore = create((set, get) => ({
     lookDrawing: false,      // a place to look at is being drawn on a part (ADR-210) — written by LookAreaDrawHandler only
     cycle: null,             // a cycle played on the arm for the values in the `many` bar (ADR-221), or null; never saved
     valueBar: null,          // the bar under the 3D view: {kind: 'try', …ContextService.trialOf()} (ADR-209) | {kind: 'approve', …approvalOf()} (ADR-211) | {kind: 'many', …} = `ManyBar` of ManyTrialController (ADR-215) | null; never together with `active`
-    canTryTogether: false,   // the document has two or more values that can be moved together (ADR-215)
+    valuesToTry: 0,   // how many values of the document the bar would move (ADR-215); 0 = the bar is not offered
     valueToDecide: null,     // {conflict, nominal} the try bar hands to the Floor row, taken once by that row | null (ADR-209)
     agendaRows: [],          // ContextService.projectAgenda() — tabled conflicts ∪ live proposals
     criteriaLine: null,      // ContextService.criteriaLine() — the line's status, version, history (ADR-165 D4/D5)
@@ -782,8 +782,8 @@ export const useUIStore = create((set, get) => ({
     contextSetValueBar: (valueBar) => set(state => ({
       context: { ...state.context, valueBar },
     })),
-    contextSetCanTryTogether: (canTryTogether) => set(state => ({
-      context: { ...state.context, canTryTogether },
+    contextSetValuesToTry: (valuesToTry) => set(state => ({
+      context: { ...state.context, valuesToTry },
     })),
     contextSetValueToDecide: (valueToDecide) => set(state => ({
       context: { ...state.context, valueToDecide },

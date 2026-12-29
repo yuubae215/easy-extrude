@@ -1,0 +1,134 @@
+GOALS adr227_a_moved_value_shows_what_follows
+
+goal AMovedValueSaysWhatItPullsAlong
+uuid 737ce5e9-e4d6-45e7-a0c1-e49be931e8a0
+summary "ADR-227 は L_blind を下げる: 値を 1 つ動かすと、ついて動く数字と、その値を残したまま通る案が見え、決めた値は押すまで動かない"
+state Approved
+labels schema-adr, adr-227, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-227-a-moved-value-shows-what-follows-and-moves-nothing-else.md"
+
+    context TheRelationsWereNotSeen
+    uuid adfec2dd-e981-4253-8c83-e2ea8b9885a7
+    summary "現状: 式で決まる数字は画面に出ず、案は動かしたばかりの値を元へ戻すことがあった (2026-12-26、PR #588 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 644a7938-01ba-4142-ad10-65d9b5643b60
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid c447ee89-9b81-456d-8675-c2b429542b8b
+        summary "結論まで安く速く着く: 値を 1 つ止めて案を探す使い捨ての試算で、1 つの値の変更で足りる所と足りない所を先に知る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 690f9dca-dbc7-416d-81d9-4dc57130fe30
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 90c1ed55-a484-4fc7-b325-119d13246e9a
+                summary "1 段で、動かした値を残したまま通る案が出ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid ced4c13b-aaa7-4673-ad30-3ff94ee47d91
+                    summary "工数: 見積 1 commit / 実績 2026-12-27 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid d563316e-6a13-4bce-9337-0ae5c542ea50
+                    summary "動かした値が残り、案が全部通ることを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 84889c16-6048-4e16-9596-8e48944ac80c
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid cbf4131d-851b-4f8f-a711-ab51d0d475d2
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 5644de28-7f84-49d4-9b1f-7cd6b0c3247a
+                summary "値の下に、その値を読む式の数字を並べる"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 648ab91b-1d54-4a20-827c-6d33b2d94f83
+                    summary "一般形: 従属変数は独立変数から導き、入力にしない"
+
+                    justification D1Rejected
+                    uuid 1a78ea86-1baa-4d04-a1a4-fe718f816728
+                    summary "却下: 式で決まる数字にもつまみを付ける — 同じ関係を 2 か所で決められる"
+
+                    solution D1Evidence
+                    uuid cec37852-43b8-4fc8-a4fc-27d5a1853d9d
+                    summary "式の数字が検査の読む数字と同じで、値を動かすとすぐ変わることを問う"
+                    artifacts
+                    - "src/context/FollowingNumbers.test.js"
+                    - "e2e/try-together-phone.spec.js"
+
+                goal D2Decision
+                uuid 3557b823-60a2-4c19-a0ad-a39e9d215e34
+                summary "案は、動かした値を残して通る組を先に探し、押すまで何も動かさない"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 28b206bb-b566-40e6-88af-4daefef87ce7
+                    summary "一般形: 利用者が固定した変数の下での最小変更の修復。崩れ: ほかの 2 つまで、粗い格子でしか探さない"
+
+                    justification D2Rejected
+                    uuid cf342582-10ec-4075-ba8a-bb738256849c
+                    summary "却下: ほかの値が自動でついて動く — 不等式の解の 1 つをアプリが黙って選ぶ"
+
+                    solution D2Evidence
+                    uuid 20fdf181-00be-4c7c-9761-4a37257d3019
+                    summary "残せるときと残せないときの両方と、押すまで値が動かないことを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+                    - "src/view/ManyTrialWords.test.js"
+                    - "e2e/try-together-phone.spec.js"
+
+                goal D3Decision
+                uuid d452ca88-0d06-4f5a-acb0-2ed35f1c9f13
+                summary "見本のサイクル時間の式に、フランジからレンズまでの 40 mm を入れる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 87d747b9-9b57-44c8-9925-0b05ad6917ed
+                    summary "一般形: 同じ寸法を 2 か所に書くなら、合っていることを機械が問う"
+
+                    justification D3Rejected
+                    uuid 40957522-2443-4c70-a7a1-142d26cda809
+                    summary "却下: 定数を減らして元の秒数に合わせる — 誤りが見えなくなる"
+
+                    solution D3Evidence
+                    uuid 60dfd983-19fb-45f3-b455-4603c7c5bd01
+                    summary "ADR-228 が式をやめ、時間を配置から計算する。その時間が道の部分の和と合うことを問う"
+                    artifacts
+                    - "src/context/CycleLoad.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 39cb0b23-acfc-4b31-91ee-ca1eb3686518
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid bfd23a98-0f29-4a07-b347-c5c0724f7508
+            summary "残しと崩れごとに論じる"
+
+                goal AWayToKeepItCanBeMissed
+                uuid 2af5f632-09f1-4f7e-9e1c-a35ee4375d16
+                summary "3 つ動かせば残せる組を見落とし、動かした値も変える案になることを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenAKeepableValueIsMoved
+                    uuid c1030cd5-d8a5-48d1-a6a4-6b18965080a7
+                    summary "崩れを開き直す条件: 残せないと言われた値を、手でほかを動かして残せた"
+
+                    solution TheBreakIsRecorded
+                    uuid d3de3cff-2166-4a87-9791-18e7470a8c1f
+                    summary "ADR-227 の D2 と「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-227-a-moved-value-shows-what-follows-and-moves-nothing-else.md"

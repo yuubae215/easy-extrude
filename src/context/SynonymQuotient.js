@@ -242,6 +242,8 @@ export const QUOTIENT_TABLE = Object.freeze([
     synonyms: ['machine', 'machine tool', '加工機', '工作機械'] },
   { key: 'stacked', en: 'stacked', ja: '段積み', cat: 'materialFlow',
     synonyms: ['stacked', 'in layers', '段積み', '積み付け済み', '積層'] },
+  { key: 'scattered', en: 'scattered', ja: '平置きばら', cat: 'materialFlow',
+    synonyms: ['scattered', 'loose in one layer', '平置きばら', '平置き', 'ばら置き'] },
   { key: 'bulk', en: 'bulk', ja: 'ばら積み', cat: 'materialFlow',
     synonyms: ['bulk', 'loose', 'random', 'ばら積み', 'バラ積み', 'ランダム'] },
   { key: 'arranged', en: 'arranged', ja: '整列', cat: 'materialFlow',
@@ -306,6 +308,9 @@ export const QUOTIENT_TABLE = Object.freeze([
   // ADR-222 — what neither end asks: the turn from the one to the other with the part in the hand.
   { key: 'can_carry', en: 'can carry it there', ja: '運べる', cat: 'check',
     synonyms: ['can carry', 'can carry it there', 'can be carried', '運べる', '運べるか', '当てずに運べる', '持って運べる'] },
+  // ADR-228: what the poses do not ask: whether the fingers press hard enough for the way at its speed.
+  { key: 'stays_held', en: 'stays in the hand', ja: '滑らない', cat: 'check',
+    synonyms: ['stays held', 'stays in the hand', 'does not slip', '滑らない', '滑らないか', '落とさない', 'ずれない', '把持力が足りる'] },
   { key: 'put_place', en: 'place to put down', ja: '置き先', cat: 'what',
     synonyms: ['place to put down', 'put place', '置き先', '置く所', '置く場所'] },
   { key: 'look_distance', en: 'distance to look from', ja: '撮る距離', cat: 'what',

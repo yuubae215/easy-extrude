@@ -5,8 +5,10 @@ import { RouteDeclarations } from './declarations/RouteDeclarations.jsx'
 import { WorkDeclarations, FlowNodeDeclarations } from './declarations/WorkDeclarations.jsx'
 import { IFC_CLASSES, IFC_GROUPS, getIFCClassEntry, ifcQuickPicks } from '../../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP, getPlaceTypesByGeometry } from '../../domain/PlaceTypeRegistry.js'
+import { ChoiceSelect } from './ChoiceSelect.jsx'
 import { PickerSurface, PickerRow, PickerSearch } from './PickerSurface.jsx'
-import { Section, NumRow, EditRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
+import { Section, NumRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
+import { PositionRows, SizeRows, TurnRows } from './ValueRows.jsx'
 import { WORLD_LENGTH_UNIT, sizeChangeNote } from '../../view/PanelNumbers.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { pickerPlacement } from '../../view/PickerPlacement.js'
@@ -31,7 +33,7 @@ export function NPanelGeneric({ data, part }) {
     showPlaceType, placeType, placeTypeGeometry,
     spatialLinks, currentEntityId, onDeleteSpatialLink, getEntityName,
     frames, onAddFrame, onSelectFrame,
-    work, flowNode, route, zone,
+    work, flowNode, route, zone, placedOn, numberValues,
   } = data
 
   const callbacks = useUIStore(s => s.callbacks)
@@ -54,29 +56,18 @@ export function NPanelGeneric({ data, part }) {
     <div>
       {/* Location */}
       <Section title="Location (World)" unit={WORLD_LENGTH_UNIT}>
-        {locationEditable ? (
-          <>
-            <EditRow axis="X" color={AXIS_COLORS.X} value={centroid.x} onChange={v => callbacks.onNPanelLocationChange?.('x', v)} />
-            <EditRow axis="Y" color={AXIS_COLORS.Y} value={centroid.y} onChange={v => callbacks.onNPanelLocationChange?.('y', v)} />
-            <EditRow axis="Z" color={AXIS_COLORS.Z} value={centroid.z} onChange={v => callbacks.onNPanelLocationChange?.('z', v)} />
-          </>
-        ) : (
-          <>
-            <NumRow axis="X" color={AXIS_COLORS.X} value={centroid.x} />
-            <NumRow axis="Y" color={AXIS_COLORS.Y} value={centroid.y} />
-            <NumRow axis="Z" color={AXIS_COLORS.Z} value={centroid.z} />
-          </>
-        )}
+        {/* Placed from a frame, its own numbers are the ones measured from there. */}
+        <PositionRows position={centroid} values={placedOn?.position ? null : numberValues?.position ?? null} onChange={locationEditable ? (axis, v) => callbacks.onNPanelLocationChange?.(axis, v) : null} />
       </Section>
+
+      {placedOn && <PlacedOnSection {...placedOn} values={numberValues?.position ?? null} onChange={id => callbacks.onNPanelPlacedOnChange?.(id)} />}
 
       {/* Dimensions — a Solid reads its BODY size as W/D/H (local +x/+y/+z,
           ADR-155 D4); a tray adds its cavity. Others keep the world box. */}
       {bodySize ? (
         <>
           <Section title={innerSize ? 'Outer size (W × D × H)' : 'Size (W × D × H)'} unit={WORLD_LENGTH_UNIT}>
-            {DIMENSION_WORDS.map(({ word, axis }) => (
-              <NumRow key={word} axis={word} color={AXIS_COLORS[axis.toUpperCase()]} value={bodySize[axis]} />
-            ))}
+            <SizeRows size={bodySize} values={numberValues?.size ?? null} />
             {/* Size is read-only here; say how to change it instead of a grey box
                 that just refuses (#496). */}
             <div data-size-readonly-note style={{ color: '#888', fontSize: '10px', marginTop: '4px', lineHeight: 1.4 }}>
@@ -96,6 +87,11 @@ export function NPanelGeneric({ data, part }) {
           <NumRow axis="X" color={AXIS_COLORS.X} value={dimensions.x} />
           <NumRow axis="Y" color={AXIS_COLORS.Y} value={dimensions.y} />
           <NumRow axis="Z" color={AXIS_COLORS.Z} value={dimensions.z} />
+        </Section>
+      )}
+      {numberValues && (
+        <Section title="Rotation">
+          <TurnRows values={numberValues.turn} />
         </Section>
       )}
       {/* How wide a Route is and what passes: open from the start, a check waits for it. */}
@@ -166,6 +162,26 @@ export function NPanelGeneric({ data, part }) {
         onCommit={v => callbacks.onNPanelDescriptionChange?.(v)}
       />
     </div>
+  )
+}
+
+// ── Placed from ───────────────────────────────────────────────────────────
+
+const FROM_WORLD = 'The world'
+
+/** The frame a body is placed from, and where it is from there. What moves that frame moves the body. */
+function PlacedOnSection({ frameId, position, options, values, onChange }) {
+  return (
+    <Section title="Placed from" unit={position ? WORLD_LENGTH_UNIT : undefined}>
+      <ChoiceSelect
+        label="Placed from"
+        testId="placed-from"
+        options={[{ value: '', label: FROM_WORLD }, ...options.map(o => ({ value: o.id, label: o.name }))]}
+        value={frameId ?? ''}
+        onChange={onChange}
+      />
+      {position && <PositionRows position={position} values={values} onChange={null} />}
+    </Section>
   )
 }
 

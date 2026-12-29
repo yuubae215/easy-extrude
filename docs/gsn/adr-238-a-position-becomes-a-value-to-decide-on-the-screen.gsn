@@ -1,0 +1,209 @@
+GOALS adr_238_a_position_becomes_a_value_to_decide_on_the_screen
+
+goal AValueMovesTheSceneFromAnEmptyProject
+uuid 726bea1a-29b1-428f-929a-41ae2c53ac3a
+summary "ADR-238 は L_blind を下げる: 空のプロジェクトから、画面だけで、値を動かすと 3D の配置と検査の答えが変わる所まで行ける"
+state Approved
+labels schema-adr, adr-238, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-238-a-position-becomes-a-value-to-decide-on-the-screen.md"
+
+    context HowItWasBefore
+    uuid c5595117-6156-4505-989b-c9b1993b9016
+    summary "現状: 画面で作った値は要求の数字を比べるだけで、配置を動かすにはファイルを手で書く (2026-12-29、ADR-237 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid ce20fdfa-c37e-4fbe-92fa-7c773f949dde
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 8e731bdf-2981-4af3-8e3e-a8953e2c507d
+        summary "結論まで安く速く着く: 作る前に、空のプロジェクトから実際にたどり、どこで止まるかを数える"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 91c1d141-051c-448c-ab4e-1a0931c87eed
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 3394cea2-de6a-47fe-8f75-4d1abec7c337
+                summary "1 段で、止まる所が結び付ける操作の無さと、配置の無い文書で落ちることの 2 つだと分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 9773ad59-41c5-4c1a-a708-b1eaf0fab220
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid bbfab02d-4cd7-4112-8511-a3335830cc75
+                    summary "空から始めて、値が答えを変えることを問う"
+                    artifacts
+                    - "e2e/position-value-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c883662b-408b-45e0-8dbf-5fe4761c5de8
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid a22f6792-8cce-4346-a31b-61b871b8a5c1
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 6e9c169e-de2e-42f9-9499-7b72611f7334
+                summary "位置の数字 1 つを、値と、値が 0 のときの位置で書く"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid ea326ec5-7604-4b71-a21e-3181498b7f29
+                    summary "一般形: 1 次元のアフィン写像 (傾き 1)。崩れ: 引く向きには結べない"
+
+                    justification D1Rejected
+                    uuid 5b5220b0-cc3c-4bd4-b9b1-f1f11136eb8b
+                    summary "却下: 式を自由に打たせる — スマホで打てず、書き間違いが配置を壊す"
+
+                    solution D1Evidence
+                    uuid 6806f3d4-87a1-415c-9e39-d2d5e3df7961
+                    summary "前と後ろの足す数で位置が合うことを問う"
+                    artifacts
+                    - "src/context/PositionValue.test.js"
+
+                goal D2Decision
+                uuid 6f4f067c-861b-4ee4-b58d-fc7e2f59cf0e
+                summary "結び付けても物を動かさず、いまの数字を提案として残す"
+                labels decision-D2
+
+                    context D2Form
+                    uuid e0d0ebe7-a53d-43b2-84ee-30782d196e75
+                    summary "一般形: 表し方だけを変える書き換えは、意味を変えない"
+
+                    justification D2Rejected
+                    uuid a042dabd-25b0-4aad-8f3f-653698c41d6b
+                    summary "却下: 未決のままにする — 物が消える"
+
+                    solution D2Evidence
+                    uuid 3da7b6e9-c5a7-4c36-abad-bf44cf75e0f0
+                    summary "結ぶ前と後の配置が等しいことを問う"
+                    artifacts
+                    - "src/context/PositionValue.test.js"
+                    - "e2e/position-value-phone.spec.js"
+
+                goal D3Decision
+                uuid 2707f125-b09b-49f4-8a30-23928447ebad
+                summary "範囲は人に聞き、埋めない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 8cf04d65-d0af-4fd0-9af9-a32d0526069a
+                    summary "一般形: 無いものは未宣言で、既定値ではない"
+
+                    justification D3Rejected
+                    uuid fc7cbd66-0d42-41a8-a950-c554723d8b0b
+                    summary "却下: いまの数字の前後 200 mm を入れる — 誰も言っていない範囲で「無い」と答えてしまう"
+
+                    solution D3Evidence
+                    uuid 2698d449-e5b1-4b32-936c-9a1bd750bb19
+                    summary "範囲が無いとき、外のときの言葉を問う"
+                    artifacts
+                    - "src/context/PositionValue.test.js"
+
+                goal D4Decision
+                uuid 831fa9bf-699a-42fa-aa64-465e00e7cca7
+                summary "ドラッグは結び付いた軸を変えず、何が決めているかを言う"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 3926792e-5aff-4882-92e9-365a34607053
+                    summary "一般形: 1 つの数の書き手は 1 人"
+
+                    justification D4Rejected
+                    uuid e5005426-bc5d-4bfc-82f4-0a48dd1a431e
+                    summary "却下: 値の方を動かす — 同じ値を読む別の物が動く"
+
+                    solution D4Evidence
+                    uuid b801b820-e932-4d9e-95bb-537f0e34c91c
+                    summary "結んだ軸だけが残ることを問う"
+                    artifacts
+                    - "src/context/PositionValue.test.js"
+                    - "e2e/position-value-phone.spec.js"
+
+                goal D5Decision
+                uuid 74a3e160-4544-4db7-9850-52318018dc52
+                summary "外すと、いまの数字と、写しただけの提案の無い文書に戻る"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 730f055f-fd1e-49e7-b24c-f44661cc6002
+                    summary "一般形: 逆操作で元に戻る"
+
+                    justification D5Rejected
+                    uuid 013ccaba-a958-417d-a6d5-a2889aa10988
+                    summary "却下: 提案を残す — 値を消せなくなる"
+
+                    solution D5Evidence
+                    uuid a7ac856b-aa75-46b3-8ebc-77918ed09e53
+                    summary "文書が元と等しいことを問う"
+                    artifacts
+                    - "src/context/PositionValue.test.js"
+
+                goal D6Decision
+                uuid dffcf75b-6357-4ce2-b712-83203421f6b1
+                summary "物を動かす値なら 1 つでも試せる"
+                labels decision-D6
+
+                    context D6Form
+                    uuid bff5e6a8-1f9f-4b49-88d5-84828e0d0c42
+                    summary "一般形: 数の下限に特別な場合を作らない"
+
+                    justification D6Rejected
+                    uuid b99fe38d-dc1b-4036-97d7-b4825c4fffff
+                    summary "却下: 2 つ目を足すまで待たせる — 理由が画面から分からない"
+
+                    solution D6Evidence
+                    uuid ec0cfe32-dbb2-47d7-9fbf-5267179465e6
+                    summary "1 つの値で案が出ることを問う"
+                    artifacts
+                    - "e2e/position-value-phone.spec.js"
+
+                goal D7Decision
+                uuid eb372e81-de59-42f1-b561-c70920fe9794
+                summary "画面が付けた名前の代わりに物の名前を言う"
+                labels decision-D7
+
+                    context D7Form
+                    uuid f2259cc5-141d-4d70-b31a-111eb8850f12
+                    summary "一般形: 内の名前と外の名前を分ける"
+
+                    justification D7Rejected
+                    uuid 33a19cf9-7576-437e-8892-d8176cf3e901
+                    summary "却下: 文書に入れるときに名前を付け直す — ほかの所が名指している"
+
+                    solution D7Evidence
+                    uuid 6af60c17-b802-4b3f-9d3a-26e73f726ada
+                    summary "検査の文に物の名前が在ることを問う"
+                    artifacts
+                    - "e2e/position-value-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 59fa76f5-44ff-4e53-bca4-e83bd64ad984
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 29d6cd4b-ea11-4c15-99c9-931fe9a57941
+            summary "残しと崩れごとに論じる"
+
+                goal OnlyPositionsAreTied
+                uuid 195fc3ac-6af1-43a9-884b-2f1d37e98044
+                summary "向き、大きさ、検査の数字を、この決定では結べないままにすることを受け入れる (2026-12-29 に ADR-240 と ADR-241 が結べるようにした)"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 97eae898-e7c0-49ff-ba49-9e9f5f2e91b9
+                    summary "崩れを開き直す条件: 当事者が、位置のほかの数字を値にしたくて、ファイルを手で書いた例が 1 つ出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid 7230273c-8860-4a32-85d2-6dc6408568bc
+                    summary "位置の 3 つの数字だけを扱うことを問う"
+                    artifacts
+                    - "src/context/PositionValue.test.js"

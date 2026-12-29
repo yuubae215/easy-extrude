@@ -22,7 +22,7 @@
  * @module context/KpiPicture
  */
 import { resolveSensingOperands } from './SensingPreconditions.js'
-import { decisionOnVariable, layoutForChecks, variablesReadIn } from './LayoutReferences.js'
+import { decisionOnVariable, entitiesUsingVariable, layoutForChecks, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { layoutWorldPose } from '../domain/lookPlace.js'
 import { resolveHand } from '../domain/robotHand.js'
@@ -59,7 +59,9 @@ export function kpiPictureOf(doc, requirement, checks) {
       : shows.picture === 'finger_bend' ? fingerPicture(doc, requirement, check) : cameraPicture(doc, requirement, check)
   if (!('reason' in pictured)) return pictured
   const entities = doc.specification?.layout?.entities ?? [], about = new Set(requirement.constrains ?? [])
-  const placed = entities.filter(e => [...variablesReadIn(e, doc)].some(v => about.has(v))).map(e => e.ref)
+  // A speed or a force moves nothing (ADR-228); what is placed from a moved thing goes along (ADR-231).
+  const along = new Set([...about].flatMap(v => entitiesUsingVariable(doc, v)))
+  const placed = entities.filter(e => along.has(e) || [...variablesReadIn(withoutLoads(e), doc)].some(v => about.has(v))).map(e => e.ref)
   const traced = (doc.specification?.trace ?? []).filter(t => t.from === ref).map(t => t.to)
   const things = thingsOf(doc, placed.length ? placed : traced)
   return things.length ? { kind: 'things', ref, by: placed.length ? 'values' : 'trace', things, reason: pictured.reason } : { kind: 'none', ref, reason: pictured.reason }

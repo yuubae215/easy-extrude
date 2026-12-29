@@ -1,0 +1,189 @@
+GOALS adr_232_why_a_part_cannot_be_taken
+
+goal WhatStopsAPartIsTold
+uuid 8c619cd2-a838-451e-a32e-14efadab6394
+summary "ADR-232 は L_blind を下げる: 取れない部品について、何が止めているかと何をすれば取れるかを、値を手当たり次第に変えずに分かる"
+state Approved
+labels schema-adr, adr-232, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-232-why-a-part-cannot-be-taken.md"
+
+    context OnlyTheFirstReasonWasTold
+    uuid de975190-9bd2-4675-9c87-91a754ee309a
+    summary "現状: 部品ごとに最初に見つかった理由を 1 つだけ言い、どの部品が邪魔か、いくつ足りないかは言わない (2026-12-28、ADR-231 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid aedebf8e-a1c0-4d9b-b63d-e9d7032c2005
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid aa82796c-d246-4183-b377-0d80657994f3
+        summary "結論まで安く速く着く: 画面を作る前に、見本の山で数えて、何が上に来るかを読む"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 6c31d7ba-54e9-41ab-bc06-a96805070f96
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 6d1a2a77-4760-4fbc-ad83-3bad32099429
+                summary "1 段で、全部の掴み方を並べると効かない理由が上に来ると分かり、1 個だけなら取れる掴み方だけを数える形に変えた"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 627698ca-03f7-4ea6-a438-dcb01b2d496d
+                    summary "工数: 見積 1 commit / 実績 2026-12-28 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 347d9ab0-c554-44ad-8c60-ebb3435f7801
+                    summary "部品 1 の 8 通りが全部、部品 2 で止まることを問う"
+                    artifacts
+                    - "src/context/WhyNot.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 44f0f0d0-8a56-418e-a2df-73db045fb0ff
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid cb568594-f54e-49ba-9212-8b95a6b89241
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 6e7a4018-c52f-4931-8cb4-6433bf857ed9
+                summary "掴み方を、何で止まったかごとに数え、隣が妨げなら 1 個だけで取れる掴み方だけを数える"
+                labels decision-D1
+
+                    context D1Form
+                    uuid b190cade-f881-4bb2-80b9-95e885ca166d
+                    summary "一般形: パレート図 — 効く要因だけを母数にして、多い順に並べる"
+
+                    justification D1Rejected
+                    uuid 95fb28c5-0649-4ae2-ad5f-4a17914aef8b
+                    summary "却下: 全部の掴み方を数える — どのみち取れない掴み方が、本当の妨げを埋める"
+
+                    solution D1Evidence
+                    uuid 6d24c498-cac5-4b20-bd39-e27a51643649
+                    summary "数の合計が掴み方の数と合い、隣を番号で言うことを問う"
+                    artifacts
+                    - "src/context/WhyNot.test.js"
+
+                goal D2Decision
+                uuid 077a27cb-c5ed-4582-9e17-d09af5db36c0
+                summary "どの部品を 1 個どければ、どの値を 1 つ動かせば取れるかを、代わりに駄目になる答えと一緒に言う"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 26a132af-9e02-443d-9f7b-b8c42f88e6cb
+                    summary "一般形: 反実仮想の説明 — 結論を変える最小の変更を挙げる。崩れ: 範囲の 8 か所から探すので、最小とは言い切れない"
+
+                    justification D2Rejected
+                    uuid 34767f41-04c9-4b5b-8fed-843fe6b116fb
+                    summary "却下: 効く値を自動で入れる — 値は勝手に動かさないと決めてある"
+
+                    solution D2Evidence
+                    uuid f608af97-29b4-4c7f-801d-2e7a54d45ed7
+                    summary "見つけた値で取れ、その手前では取れないことを問う"
+                    artifacts
+                    - "src/context/WhyNot.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+                goal D3Decision
+                uuid d102d7d4-a20b-4d91-87b0-ba3aae794038
+                summary "力、時間、角度は、在る量と要る量を言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 2ad0f91a-219e-4a3c-b217-faea70254917
+                    summary "一般形: 余裕 (要求と実力の差) で言う"
+
+                    justification D3Rejected
+                    uuid 90befa64-e41a-43fa-861f-31f3997a65fc
+                    summary "却下: 弱い、遅いとだけ言う — いくつにすればよいかが分からない"
+
+                    solution D3Evidence
+                    uuid f2f54b8e-dae4-4cd9-8509-615a94e8bd8a
+                    summary "掴む力を 20 N にして、足りない量を言うことを問う"
+                    artifacts
+                    - "src/context/WhyNot.test.js"
+
+                goal D4Decision
+                uuid 1b6c75e2-b293-4817-bbfe-46b502bae59c
+                summary "押した部品だけを問い、わけを先に、効く変更を後に出し、判断は見渡しと同じ関数に任せる"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 28cafeb4-8a57-406b-a57c-c9cba4779213
+                    summary "一般形: 要るときに計算し、分かった所から渡す"
+
+                    justification D4Rejected
+                    uuid 1ce3a8c7-7a04-496f-bc2d-08351d163c2f
+                    summary "却下: 全部の部品をいつも問う — 30 秒ほど掛かる"
+
+                    solution D4Evidence
+                    uuid c10d1d23-0d5c-4ef7-97df-9da09baf8c62
+                    summary "別の部品を押すと前の探しが止まることを問う"
+                    artifacts
+                    - "src/context/WhyNot.test.js"
+
+                goal D5Decision
+                uuid 1e8ee9d5-75b4-4312-9ade-ba351c537e4e
+                summary "短い一文は言葉の場所に、内訳は図の下に出す"
+                labels decision-D5
+
+                    context D5Form
+                    uuid d098da23-a6b8-426b-9637-a2d7e8e0d94a
+                    summary "一般形: 要約から詳細へ。操作している物は動かさない"
+
+                    justification D5Rejected
+                    uuid 8ee1035b-298e-47f2-993f-59671f195fbb
+                    summary "却下: 図の上に内訳を出す — 部品が指の下から逃げる"
+
+                    solution D5Evidence
+                    uuid 2a975e89-3601-44ea-a150-7e34c9fb0ff2
+                    summary "内訳が出ても図の位置が変わらないことを問う"
+                    artifacts
+                    - "e2e/lying-phone.spec.js"
+
+                goal D6Decision
+                uuid aca49645-401e-489d-8757-452241c43389
+                summary "手がどの面も掴めない形は、届かないと言わずに別の答えにする"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 19f0dd83-ed33-4d38-92c5-6d8d34039885
+                    summary "一般形: 問うていない相手のせいにしない"
+
+                    justification D6Rejected
+                    uuid 59a5b466-e64d-4ef5-8f60-acba3952b218
+                    summary "却下: 届かないと言い続ける — 腕を替えても直らない"
+
+                    solution D6Evidence
+                    uuid 88b7f81f-0558-46f9-ba0c-2e66996947c7
+                    summary "手の開きを 60 mm にして、答えの言葉を問う"
+                    artifacts
+                    - "src/context/WhyNot.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 43191678-4947-4230-b7c3-06d1091126a8
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid c44b666b-2004-4971-bf15-3820c4427657
+            summary "残しと崩れごとに論じる"
+
+                goal ANarrowAnswerMayBeMissed
+                uuid ffd5e992-7e68-408d-bd1c-2b47414b09e2
+                summary "1 つの値を 8 か所だけで問い、その間にだけ在る答えを見落とすことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenOneIsMissed
+                    uuid b2737edd-c122-4276-acb8-34e8a85e2be1
+                    summary "崩れを開き直す条件: 効く値が在るのに「どの値でも駄目」と言われた例が 1 つ出た"
+
+                    solution TheWordsSaySo
+                    uuid 54964dce-5272-49e7-b816-469e2c6806de
+                    summary "「試した所では」と画面で言い、見つけた値は 1 目盛りずつ戻して確かめることを問う"
+                    artifacts
+                    - "src/context/WhyNot.test.js"

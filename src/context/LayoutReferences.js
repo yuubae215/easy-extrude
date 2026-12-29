@@ -11,6 +11,8 @@
 
 import { pictureCheckOf } from './WristCamera.js'
 import { UNKNOWN, CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
+import { bodyRefOf, carriesSource, isPlacedOnFrame, solidsInWorld, withWhatHangs } from '../domain/placedOnFrame.js'
+import { isTurned, quatOfTurns } from '../domain/turnedRotation.js'
 
 /** Navigate an object along a path segment array; undefined if missing. */
 export function navigate(obj, segments) {
@@ -78,11 +80,12 @@ export function markerOf(node) {
  * A marker that cannot be resolved (an unknown fact) stays a marker: whoever
  * needs that number then says it is missing, instead of the document failing.
  * One that waits for a variable becomes `{ $undecided: <variable> }`, so that the
- * answer can name what to decide (`undecidedVariableIn`).
+ * answer can name what to decide (`undecidedVariableIn`). A body placed from a frame
+ * comes out where it stands in the world (ADR-231), as every check reads a body.
  * @param {object|null|undefined} doc
  * @returns {object|undefined}
  */
-export const layoutForChecks = (doc) => valuesForChecks(doc?.specification?.layout, doc)
+export const layoutForChecks = (doc) => solidsInWorld(valuesForChecks(doc?.specification?.layout, doc))
 
 /**
  * A check's own numbers, read the same way (ADR-215 D3): how far away a picture is taken
@@ -92,14 +95,19 @@ export const layoutForChecks = (doc) => valuesForChecks(doc?.specification?.layo
  * @returns {object}
  */
 export function predicateForChecks(predicate, doc) {
-  const asked = valuesForChecks(predicate, doc), picture = pictureUnder(predicate, doc)
-  return picture ? { ...asked, picture: valuesForChecks(picture, doc) } : asked
+  const asked = valuesForChecks(predicate, doc), picture = pictureUnder(predicate, doc), carry = carryUnder(predicate, doc)
+  return { ...asked, ...(picture ? { picture: valuesForChecks(picture, doc) } : {}), ...(carry ? { carry: predicateForChecks(carry, doc) } : {}) }
 }
+
+/** What `stays_held` asks about: the carrying of the same part by the same robot to the same place, read from the check that asks for it (ADR-228). @returns {object|null} */
+export const carryUnder = (predicate, doc) => (predicate?.kind === 'stays_held' && (doc?.acceptance ?? []).find(({ predicate: c }) =>
+  c?.kind === 'can_carry' && c.robot === predicate.robot && c.target === predicate.target && c.place === predicate.place)?.predicate) || null
 
 /** What `can_carry` asks about besides itself: the picture its cycle begins and ends with, read from the check that asks for it (ADR-223). @returns {object|null} */
 export const pictureUnder = (predicate, doc) => (predicate?.kind === 'can_carry' && pictureCheckOf(doc, predicate.robot)?.predicate) || null
 
-function valuesForChecks(node, doc) {
+/** Markers replaced by their values, and nothing else: a body placed from a frame is still said from there. @param {any} node @param {object} doc */
+export function valuesForChecks(node, doc) {
   const resolver = resolverOf(doc)
   const walk = (node) => {
     if (Array.isArray(node)) return node.map(walk)
@@ -107,7 +115,14 @@ function valuesForChecks(node, doc) {
     if (markerOf(node)) {
       try { return resolveNode(node, resolver) } catch (e) { return e instanceof UndecidedVariable ? { [UNDECIDED]: e.variable } : node }
     }
-    return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]))
+    const read = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, walk(v)]))
+    if (isTurned(read.rotation)) {
+      const waits = read.rotation.turns.map(t => undecidedVariableIn(t)).find(Boolean)
+      // Which way it faces waits for a value: so does all that is asked about where it is.
+      if (waits) return { ...read, position: { x: { [UNDECIDED]: waits } } }
+      if (read.rotation.turns.every(t => typeof t.by === 'number')) read.rotation = quatOfTurns(read.rotation)
+    }
+    return read
   }
   return walk(node)
 }
@@ -144,6 +159,23 @@ export function variablesReadIn(node, doc) {
     decisions.has(name) ? variablesDecidedBy(decisions.get(name)) : variables.has(name) ? [name] : []))
 }
 
+/** Every fact the markers under a node read, as they name it. @param {any} node @returns {string[]} */
+export function factPathsIn(node) {
+  return [...new Set(markersIn(node).flatMap(m => ('$fact' in m ? [m.$fact]
+    : '$expr' in m ? tokenize(m.$expr).filter(t => /^[A-Za-z_].*\./.test(String(t))) : [])))]
+}
+
+/**
+ * A thing without how fast it goes, how hard it holds and how heavy it is (ADR-228): its place, its
+ * shape and every pose about it stay the same whatever those are.
+ */
+export function withoutLoads({ motion: _motion, mass: _mass, flowNode: _flowNode, hand, camera, ...others }) {
+  const { minVisible: _minVisible, ...sees } = camera ?? {}, rest = camera ? { ...others, camera: sees } : others   // read by the overview of the tray alone
+  if (!hand) return rest
+  const { hold: _hold, drive: _drive, spread: _spread, ...shape } = hand
+  return { ...rest, hand: shape }
+}
+
 /** The variables a decision gives a value. */
 export const variablesDecidedBy = ({ nominals, resolves }) => (nominals ? Object.keys(nominals)
   : String(resolves).startsWith(CONFLICT_REF_PREFIX) ? [resolves.slice(CONFLICT_REF_PREFIX.length)] : [])
@@ -158,15 +190,19 @@ function markersIn(node) {
 }
 
 /**
- * The layout entities a variable's value places, in layout order (ADR-206).
+ * The layout entities whose place or shape a variable's value decides, in layout order (ADR-206):
+ * those that read it, and the bodies placed from (ADR-231) or carried by (ADR-239) what reads it.
  * Empty says nothing in 3D uses it.
  * @param {object|null|undefined} doc
  * @param {string} variable
  * @returns {object[]}
  */
 export function entitiesUsingVariable(doc, variable) {
-  return (doc?.specification?.layout?.entities ?? [])
-    .filter(entity => markersIn(entity).some(m => namesIn(m).includes(variable)))
+  const entities = doc?.specification?.layout?.entities ?? []
+  const reads = new Set(entities.filter(entity => markersIn(withoutLoads(entity)).some(m => namesIn(m).includes(variable))).map(e => e.ref))
+  const layout = doc?.specification?.layout, joints = (layout?.constraints ?? []).filter(carriesSource)
+  const moved = withWhatHangs(entities, reads, joints), carried = new Set(joints.map(c => bodyRefOf(layout, c.source)))
+  return entities.filter(e => reads.has(e.ref) || ((isPlacedOnFrame(e) || carried.has(e.ref)) && moved.has(e.ref)))
 }
 
 /**
@@ -202,8 +238,7 @@ export function drawableLayout(layout, resolver) {
   }
   if (undecided.size === 0) return { layout: resolveNode(layout, resolver), undecided: [] }
   // What is mounted on a thing that is left out has nowhere to stand either.
-  const hangs = (e) => !undecided.has(e.ref) && undecided.has(e.parentRef)
-  for (let e = entities.find(hangs); e; e = entities.find(hangs)) undecided.add(e.ref)
+  for (const ref of withWhatHangs(layout.entities, undecided, (layout.constraints ?? []).filter(carriesSource))) undecided.add(ref)
   const named = (item) => Object.values(item).some(v => typeof v === 'string' && undecided.has(v))
   const rest = { ...layout, entities: [] }
   for (const list of ['constraints', 'unclaimedRelations']) {
@@ -306,7 +341,7 @@ export function resolveNode(node, resolver) {
     }
     const out = {}
     for (const [key, value] of Object.entries(node)) out[key] = resolveNode(value, resolver)
-    return out
+    return isTurned(out) && 'from' in out ? quatOfTurns(out) : out
   }
 
   return node

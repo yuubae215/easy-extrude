@@ -34,7 +34,8 @@
 import { LAYOUT_DSL_VERSION, SCENE_JSON_VERSION } from './LayoutDslSchema.js'
 import { migrateSceneRelations } from './LegacyRelations.js'
 import { isOriginFrame } from '../domain/originFrame.js'
-import { sizeOfCorners } from '../domain/hollowBody.js'
+import { rotateVec3 } from '../domain/rotateVec3.js'
+import { sizeOfCorners, middleOfCorners } from '../domain/hollowBody.js'
 
 const IDENTITY_QUATERNION = { x: 0, y: 0, z: 0, w: 1 }
 
@@ -69,6 +70,9 @@ function dimsFromCorners(corners) {
 function vec(v) {
   return { x: v.x ?? 0, y: v.y ?? 0, z: v.z ?? 0 }
 }
+
+const NOWHERE = Object.freeze({ x: 0, y: 0, z: 0 })
+const plus = (a, b, sign) => ({ x: a.x + sign * b.x, y: a.y + sign * b.y, z: a.z + sign * b.z })
 
 function quat(q) {
   return { x: q.x ?? 0, y: q.y ?? 0, z: q.z ?? 0, w: q.w ?? 1 }
@@ -164,6 +168,7 @@ export function decompileLayout(source) {
   }
 
   // ── Pass E: build entities[] in scene object order (preserves DSL order) ──
+  const middles = new Map(objects.filter(o => o.type === 'Solid').map(o => [o.id, middleOfCorners(o.localCorners ?? [])]))
   const entities = []
   for (const o of objects) {
     switch (o.type) {
@@ -179,14 +184,20 @@ export function decompileLayout(source) {
         if (o.innerDimensions) entity.innerDimensions = vec(o.innerDimensions)
         // ADR-181 S1: the node declaration rides back as declared.
         if (o.flowNode != null) entity.flowNode = { ...o.flowNode }
-        entity.position   = vec(o.position ?? { x: 0, y: 0, z: 0 })
-        if (!isIdentityQuat(o.orientation)) entity.rotation = quat(o.orientation)
+        // A body placed from a frame rides back measured from it (ADR-231).
+        const frameRef = o.placedOn ? idToRef.get(o.placedOn.frameId) : undefined
+        const from = frameRef ? { ...o.placedOn } : { position: o.position, rotation: o.orientation }
+        if (frameRef) entity.parentRef = frameRef
+        // Its middle, wherever a pulled face left the body's origin; its frames are said from there (ADR-240).
+        const middle = middles.get(o.id), off = rotateVec3(middle, from.rotation ?? { x: 0, y: 0, z: 0, w: 1 })
+        entity.position   = plus(vec(from.position ?? { x: 0, y: 0, z: 0 }), off, 1)
+        if (!isIdentityQuat(from.rotation)) entity.rotation = quat(from.rotation)
 
         const frameObjs = framesBySolidId.get(o.id) ?? []
         if (frameObjs.length > 0) {
           entity.frames = frameObjs.map(f => {
             const fr = { ref: idToRef.get(f.id), name: f.name }
-            fr.translation = vec(f.translation ?? { x: 0, y: 0, z: 0 })
+            fr.translation = plus(vec(f.translation ?? { x: 0, y: 0, z: 0 }), middle, -1)
             if (!isIdentityQuat(f.rotation)) fr.rotation = quat(f.rotation)
             if (f.declaredBy && f.declaredBy !== 'modeller') fr.declaredBy = f.declaredBy
             return fr
@@ -212,7 +223,7 @@ export function decompileLayout(source) {
           ref:      idToRef.get(o.id),
           type:     'CoordinateFrame',
           name:     o.name,
-          position: vec(o.translation ?? { x: 0, y: 0, z: 0 }),
+          position: plus(vec(o.translation ?? { x: 0, y: 0, z: 0 }), middles.get(solidIdByOrigin.get(o.parentId) ?? o.parentId) ?? NOWHERE, -1),
         }
         if (parentRef) entity.parentRef = parentRef
         if (!isIdentityQuat(o.rotation)) entity.rotation = quat(o.rotation)

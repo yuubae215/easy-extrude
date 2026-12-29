@@ -231,7 +231,7 @@ gate module.
   yet `One place` turns the view square to the face the camera sees and waits for a stroke across it; on a phone the bar folds to
   `Drag across the place to look at` with `Cancel` below, and the rectangle and its size in mm follow the finger. Two fingers turn the
   view. Then the view goes back and the answers are about that place. `Draw again` draws the same place anew.
-- **Trying values together (ADR-215):** with two or more values that have a range, the checks card has `Try values together`; the template
+- **Trying values together (ADR-215):** with two or more values that have a range, the checks card has `Try values together` (`Try the value` where one alone moves a thing, ADR-238); the template
   `Robot Cell — Decide Together` opens on it. The bar's title counts the answers (`5 of 8 say yes`, `not saved`, `Start again`). Below, one
   place for words that keeps its height: `Change 2 values and every answer is yes`, the changes, `Try these`; or that nothing has to
   change; or, with an answer pressed, why, and `Back`. Then every answer as a button on one line that slides sideways, in the order of
@@ -245,8 +245,49 @@ gate module.
 - **Which pose the arm is in (ADR-215):** one line on the 3D view right above the bar, `The arm shows a pose that takes the picture`. It takes no room in the bar. The answers are raised buttons, and the ones with a pose carry a small arm, bright on the one the arm is in.
 - **Playing one cycle (ADR-221):** left of that line, `Cycle` where the document says where a part is put down. Pressed, the arm goes through
   picture, pick and place with the values in the bar, the part in its hand, over and over; the line becomes the words for the moment, a line
-  to pull, and `3.1 of 5.8 s · cycle time, not robot speed`. The same button holds it and lets it go on; `✕` or an answer pressed gives the arm back.
+  to pull, and `3.1 of 5.8 s · at the robot's set speed` (`cycle time, not robot speed` where the robot says no speed, ADR-228). The same button holds it and lets it go on; `✕` or an answer pressed gives the arm back.
   The view stays the person's. Where something is touched it stops there and names it. With reduced motion a press goes one step on.
+- **What follows a value (ADR-227):** under a slider, one small line that starts with `↳` names the numbers a formula makes of that value
+  (`TCP finger length 85 · Hand camera z -135`); it has nothing to pull. The value's name, pressed, shows the formulas. After a value is moved, the
+  words read `Leave v_robot_distance at 525, change one value …`, or `The others alone do not do it. Change …`. Nothing moves before `Try these`.
+- **Numbers of the real machine (ADR-228):** below the sliders, what nobody decides: the mass, the friction, the speed on straight ways, the drive of
+  the fingers. No slider; a field, its unit, and a button that says `Provisional`; a number typed is only tried and stays so, pressed it is
+  `Measured`. `What closes the fingers` is `Air` or `Motor`. An answer that stands on a number nobody has measured says `provisional`
+  on its button and, pressed, names the numbers. A cycle time that cannot be told yet keeps the place of its number (`–`).
+- **Staying in the hand (ADR-228):** `stays in hand` stands after `can carry`. Pressed, it says how hard each finger presses, how hard it has to,
+  and which move asks for the most. Where it slips it says first which it is, not lifted by its weight or dropped on the way by the acceleration,
+  with the friction at which each begins; the cycle, played, leaves the part or lets it fall there and stops. The cycle time, pressed, says what the turning, the straight ways, the fingers and the picture take.
+- **How the parts lie (ADR-229):** `Every part 2 of 4` stands first among the answers and is no check: pressed, it says how many parts of the tray can be
+  taken as they lie, the fastest and slowest time, what stops the others, and what is not looked at. Below the sliders, `In rows` / `Flat, loose` /
+  `In a heap` and the tray from above, every part in it with its number, green where it can be taken in time; round it stands on which side the robot and the
+  place to put down are. Under it a button for each part, for one under others cannot be hit in the picture. The 3D view has the same parts in
+  the same colours. Pressed, the arm goes for that part and the others go faint: it plays its cycle, or stands where it is stopped, with the reason. Pressed
+  again, or `✕`, the arm is let go. `Cycle` with no part pressed empties a tray
+  of loose parts from the top, one after another (`Part 5 · Taking hold`); what was put down is gone before the next. At the end it says how many were taken in what time, and
+  what keeps the rest. In rows `Cycle` is the drawn part's, alone, and `Take one after another, from the top` above the picture empties the tray. How many lie loose is typed among the numbers of the real machine.
+- **Tried again a little beside, and the seed (ADR-230):** under the time on each part's button stands how often it works, of 200 picks that each miss by a
+  little. Pressed, the part says what stops the others, and how many may be put down crooked and by how much. How far the hand misses is typed among the
+  numbers of the real machine. Under `In rows` / `Flat, loose` / `In a heap` stands the `Seed`: typed, or `Next`, it draws another heap and other misses; the same number gives the same ones again.
+- **A number to decide (ADR-238):** under the three numbers of a position in Properties stands `Make one of these a value to decide`: the axis, a new
+  value with its range or one of the document's, and where the value is 0. It says that the thing stays. A number that a value decides is not typed: under it stand what decides
+  it and `Let go`, and below them the way to try it.
+- **A size, an angle, a number of a check (ADR-240, ADR-241):** the same form stands under the size (it also asks what stays: the bottom, the middle or the top),
+  under the rotation (about which of its own axes, and what the angle of today is called) and under each number of a check that has one. What is fastened to the
+  thing is named: it goes along (ADR-239). A place that only keeps a side where it is says `follows its size`.
+- **Placed from (ADR-231):** under a thing's location in Properties stands the frame it is placed from (`Tray floor`, `Middle of Conveyor`, or
+  `The world`) and where it is from there. Moved, turned or tilted, that frame takes the thing along; picking another leaves it where it stands. In the
+  list the thing stands under its frame. Only a thing of the document has the row, and a robot's frames are not among the choices.
+- **Why a part is not taken (ADR-232):** a part of the tray map that says no, pressed, says in the bar's one place for words what stops it most and what
+  is enough. `All of it` brings the whole under the map: how many ways to hold it end in what, the number there is and the number asked, which part to
+  take out first, and the values of which one alone would do, each a button with what it costs. It stands under the map, so no part moves from the finger.
+- **What the camera finds (ADR-233):** a dashed line on the tray map is what one picture covers. The words under the count say how many parts it has in it, how
+  many need a picture of their own and how many are found in none. A part that is not found says so beside what stops the arm, with what is before it.
+- **The cup comes off (ADR-234):** on a suction cup the words of the cycle and of a part tell sliding from the edge coming off, and how much suction is missing.
+- **Tray leans (ADR-235):** degrees and the side that is low, as the map shows it, under the arrangement and the seed. Parts that slide or fall over are a no, and pressed they
+  say the slope, the friction there is and the one that would hold them.
+- **In all the same (ADR-236):** where only the others are in the way, the reasons under the map say if the hand would touch nothing, push them aside and how far, or not get in.
+- **Friction from (ADR-237):** under each friction of the machine's numbers stand a list of material pairs with their ranges and a field for the slope at which it slid.
+  Once a pair is taken, its range and a link to its source stand under it.
 - **Carrying, beside the other answers (ADR-222):** `can carry` stands after `can put down`. A "no" names what is met on the way across, the arm
   shows the pose, and `Cycle` plays up to it. In Properties each place to put a part down has a row for it, with `no joint turns more than, in one move (°)`; the
   limit holds for the ways to the part and back as well (ADR-223). Empty = no limit: the arm keeps its form on every move in any case, and

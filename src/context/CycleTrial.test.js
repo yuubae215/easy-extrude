@@ -14,7 +14,7 @@ import { LEG } from '../robotics/cyclePath.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 const arm = armFromUrdf('ur5e', read(robotModelById('ur5e').urdf))
-const YES = { v_hand_length: 195, v_opening: 128, v_picture_distance: 460, v_robot_distance: 650, v_lift: 150 }
+const YES = { v_hand_length: 195, v_opening: 128, v_picture_distance: 460, v_robot_distance: 650, v_lift: 150, v_joint_speed: 100, v_joint_acceleration: 250, v_grip_force: 50 }
 /** The template, with changes to its checks and things more in it; `leaveOut` begins without the check on the way across, which has its own tests. */
 const cell = ({ straight = 150, things = [], leaveOut = [] } = {}) => {
   const doc = JSON.parse(read('examples/cell_together_context.json'))
@@ -86,7 +86,9 @@ test('no cycle is played over an answer that is no, nor without a straight way o
 })
 
 test('its time is the requirement on the cycle time; without a picture it begins at rest', () => {
-  assert.ok(Math.abs(planOf(cell()).seconds - 5.598) < 1e-3)
+  const by = cell()
+  by.requirements.find(r => r.ref === 'r_cycle_time').kpi = { name: 'cycle time', expr: '3 + v_lift / 100', unit: 's' }
+  assert.deepEqual([planOf(by).seconds, planOf(by).paces], [4.5, null])
   const doc = cell({ leaveOut: ['a_camera_sees'] })
   doc.requirements = doc.requirements.filter(r => r.ref !== 'r_cycle_time')
   const plan = planOf(doc)

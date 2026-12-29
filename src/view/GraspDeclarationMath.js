@@ -328,6 +328,8 @@ export const CONFIRMATION_BY_FIELD = Object.freeze({
   'hand.fingers':                    { picture: 'preview',     where: 'the fingers on the arm and in the preview' },
   'hand.cupHeight':                  { picture: 'preview',     where: 'the cup on the arm and in the preview' },
   'hand.hold':                       { picture: 'panel',       where: 'the hand card (force N, friction) — a capability, not a place' },
+  'hand.drive':                      { picture: 'panel',       where: 'the bar that tries values together (time constant s, delay s, speed mm/s), among the numbers of the real machine' },
+  'hand.spread':                     { picture: 'panel',       where: 'the bar that tries values together (place mm, turn °, friction, give mm), among the numbers of the real machine' },
   'target.mass':                     { picture: 'panel',       where: 'the object card (kg) — a quantity, not a place' },
   'target.centerOfMass':             { picture: 'centerOfMass', where: 'a marker at the point, solid = measured / hollow = assumed, captioned' },
   'target.lift':                     { picture: 'lift',        where: 'an arrow from the object at the declared direction and distance, captioned' },
@@ -342,6 +344,7 @@ export const CONFIRMATION_BY_FIELD = Object.freeze({
   // ADR-197 D1 — what the camera can sense: capabilities of the device, numbers on the camera card.
   'camera.resolution':               { picture: 'panel',       where: 'the camera card (width × height px) — read by the "can it be seen" check' },
   'camera.depthRange':               { picture: 'panel',       where: 'the camera card (near–far mm) — read by the "can it be seen" check' },
+  'camera.minVisible':               { picture: 'panel',       where: 'the camera card (0–1), and the bar that tries values together, among the numbers of the real machine; the bar says of each part how much of it is seen' },
 })
 
 /** Where a field is confirmed. **Throws on an unregistered field** (原則 #31). */

@@ -47,6 +47,10 @@ export const HAND_STATE = Object.freeze({
   MALFORMED:  'malformed',
 })
 
+/** What closes a jaw (ADR-228): air behind a piston, or a motor. What a cup has is a vacuum that comes up (ADR-234). */
+export const DRIVE = Object.freeze({ PNEUMATIC: 'pneumatic', ELECTRIC: 'electric', VACUUM: 'vacuum' })
+export const JAW_DRIVES = Object.freeze([DRIVE.PNEUMATIC, DRIVE.ELECTRIC])
+
 /** Housing shapes — a closed union; a mesh would be a new kind (ADR-152 案 C). */
 export const HAND_BODY_KIND = Object.freeze({ CYLINDER: 'cylinder', BOX: 'box' })
 
@@ -100,7 +104,8 @@ function readBody(body, errors) {
 }
 
 /**
- * The cup's holding capability (ADR-156 D1) — ONE bundle `{force (N), friction}`,
+ * The hand's holding capability (ADR-156 D1): of a cup, or of a jaw, where `force` is what EACH
+ * finger presses with (ADR-228) — ONE bundle `{force (N), friction}`,
  * both required inside it so "force but no friction" cannot be said. Absent is
  * UNDECLARED and stays so: no default hold is ever filled in, because a default
  * would score every suction candidate as if somebody had measured the hand.
@@ -112,6 +117,45 @@ function readHold(hold, errors) {
     return null
   }
   return { force: hold.force, friction: hold.friction }
+}
+
+/**
+ * What closes a jaw and how quickly (ADR-228): air behind a piston or a motor, each a lag with one
+ * time constant. All four together, or the drive is not declared; none is filled in.
+ */
+function readDrive(drive, errors) {
+  if (drive === undefined || drive === null) return null
+  if (!JAW_DRIVES.includes(drive.kind)) errors.push(`hand.drive.kind must be one of ${JAW_DRIVES.join(' / ')}`)
+  if (!isPos(drive.timeConstant) || !isPos(drive.speed) || !isNonNeg(drive.delay)) {
+    errors.push('hand.drive needs timeConstant > 0 (s), delay ≥ 0 (s) and speed > 0 (mm/s of one finger) together')
+    return null
+  }
+  return { kind: drive.kind, timeConstant: drive.timeConstant, delay: drive.delay, speed: drive.speed }
+}
+
+/** How quickly a cup sucks: the valve's delay, then the vacuum in the hose and the cup with one time constant. Nothing travels, so it has no speed. */
+function readVacuum(drive, errors) {
+  if (drive === undefined || drive === null) return null
+  if (drive.kind !== DRIVE.VACUUM || !isPos(drive.timeConstant) || !isNonNeg(drive.delay) || drive.speed !== undefined) {
+    errors.push('hand.drive of a cup needs kind vacuum, timeConstant > 0 (s) and delay ≥ 0 (s), and no speed')
+    return null
+  }
+  return { kind: drive.kind, timeConstant: drive.timeConstant, delay: drive.delay }
+}
+
+/**
+ * What differs from pick to pick (ADR-230): how far the hand comes beside the part (`place` mm, `turn` degrees)
+ * and how much the friction changes, each a standard deviation, and how far a finger's face
+ * gives way to a crooked part (`give`, mm). All four together; none is filled in, and 0 is said, not left out.
+ */
+function readSpread(spread, errors) {
+  if (spread === undefined || spread === null) return null
+  const { place, turn, friction, give } = spread
+  if (![place, turn, friction, give].every(isNonNeg)) {
+    errors.push('hand.spread needs place ≥ 0 (mm), turn ≥ 0 (degrees), friction ≥ 0 and give ≥ 0 (mm) together')
+    return null
+  }
+  return { place, turn, friction, give }
 }
 
 /**
@@ -147,19 +191,20 @@ export function resolveHand(raw) {
       fingers = { length: f.length, thickness: f.thickness, width: f.width }
     }
     if ((body === null) !== (fingers === null)) errors.push('hand: declare body and fingers together (or neither) — half a shape cannot be placed')
+    const hold = readHold(raw.hold, errors), drive = readDrive(raw.drive, errors), spread = readSpread(raw.spread, errors)
     hand = { kind: raw.kind, maxOpening: raw.maxOpening, ...(raw.minOpening != null ? { minOpening: raw.minOpening } : {}),
       ...(raw.fingerClearance != null ? { fingerClearance: raw.fingerClearance } : {}),
-      ...(body ? { body } : {}), ...(fingers ? { fingers } : {}) }
+      ...(body ? { body } : {}), ...(fingers ? { fingers } : {}), ...(hold ? { hold } : {}), ...(drive ? { drive } : {}), ...(spread ? { spread } : {}) }
   } else {
     if (!isPos(raw.cupDiameter)) errors.push('hand.cupDiameter must be a number > 0 (mm)')
     if (raw.sealTiltTolerance != null && !isNonNeg(raw.sealTiltTolerance)) errors.push('hand.sealTiltTolerance must be a number ≥ 0 (rad)')
     if (raw.cupHeight != null && !isPos(raw.cupHeight)) errors.push('hand.cupHeight must be a number > 0 (mm)')
     if ((body === null) !== (raw.cupHeight == null)) errors.push('hand: declare body and cupHeight together (or neither)')
-    const hold = readHold(raw.hold, errors)
+    const hold = readHold(raw.hold, errors), drive = readVacuum(raw.drive, errors)
     hand = { kind: raw.kind, cupDiameter: raw.cupDiameter,
       ...(raw.sealTiltTolerance != null ? { sealTiltTolerance: raw.sealTiltTolerance } : {}),
       ...(body ? { body } : {}), ...(raw.cupHeight != null ? { cupHeight: raw.cupHeight } : {}),
-      ...(hold ? { hold } : {}) }
+      ...(hold ? { hold } : {}), ...(drive ? { drive } : {}) }
   }
   if (errors.length) return { state: HAND_STATE.MALFORMED, hand: null, errors }
   return { state: HAND_STATE.DECLARED, hand, errors: [] }

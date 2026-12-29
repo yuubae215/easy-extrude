@@ -135,6 +135,9 @@ export function frameDeclarations(obj) {
   }
 }
 
+const placedOnJson = ({ frameId, position: p, rotation: q }) => (
+  { frameId, position: { x: p.x, y: p.y, z: p.z }, rotation: { x: q.x, y: q.y, z: q.z, w: q.w } })
+
 /**
  * Converts all live objects and links in a SceneModel into a plain-JSON payload
  * suitable for the BFF REST API.
@@ -156,6 +159,8 @@ export function serializeScene(scene) {
         ifcClass:    obj.ifcClass ?? null,
         position:    { x: obj._position.x,   y: obj._position.y,   z: obj._position.z },
         orientation: { x: obj.orientation.x,  y: obj.orientation.y,  z: obj.orientation.z,  w: obj.orientation.w },
+        // ADR-231: the frame it is placed from, and where from there. Absent = in the world.
+        ...(obj.placedOn ? { placedOn: placedOnJson(obj.placedOn) } : {}),
         localCorners: obj.localCorners.map(lc => ({ x: lc.x, y: lc.y, z: lc.z })),
         // Absent key = a solid body (ADR-155 D2) — not written as null/zero.
         ...(obj.innerDimensions ? { innerDimensions: { ...obj.innerDimensions } } : {}),
