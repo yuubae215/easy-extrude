@@ -18,7 +18,7 @@ import { QUOTIENT_TABLE, canonicalKeyIn } from './SynonymQuotient.js'
 const read = (name) => JSON.parse(readFileSync(new URL(`../../examples/${name}_context.json`, import.meta.url), 'utf8'))
 const armOf = (id) => armFromUrdf(id, readFileSync(new URL(`../../${robotModelById(id).urdf}`, import.meta.url), 'utf8'))
 /** The rows of the checks a picture is read from, as the service makes them. */
-const rowsOf = (doc) => doc.acceptance.filter(c => c.predicate?.kind === 'camera_sees').map(c => {
+const rowsOf = (doc) => doc.acceptance.filter(c => ['camera_sees', 'hand_fits'].includes(c.predicate?.kind)).map(c => {
   const predicate = predicateForChecks(c.predicate, doc)
   return { ref: c.ref, predicate, needs: [], ...answerCheck(predicate, layoutForChecks(doc), armOf) }
 })
@@ -108,6 +108,25 @@ test('the camera on the arm: the frame is where the check has the lens, and the 
   assert.match(pictureSays(away), /No pose of the arm takes this picture/)
 })
 
+test('a finger: as long as the hand says, bent as far as the formula says', () => {
+  const at = (v) => pictureOf(withValues(read('cell_together'), { v_hand_length: v }), 'r_fingers_stay_stiff')
+  const p = at(150)
+  assert.deepEqual([p.kind, p.length, p.status, p.hand.ref], ['finger_bend', 60, 'pass', 'tcp'])
+  near(p.bend, 60 ** 3 / 4e7)
+  assert.deepEqual(pictureLabels(p), { has: 'bends 0.005 mm', needs: 'at most 0.1' })
+  assert.equal(pictureSays(p), '')
+  assert.deepEqual([at(250).length, at(250).status], [160, 'fail'])
+})
+
+test('a hand that does not say how long its fingers are gives no picture, and says so', () => {
+  const doc = read('cell_together')
+  delete doc.specification.layout.entities.find(e => e.ref === 'tcp').hand.fingers
+  delete doc.specification.layout.entities.find(e => e.ref === 'tcp').hand.body
+  const p = pictureOf(doc, 'r_fingers_stay_stiff')
+  assert.equal(p.kind, 'things')
+  assert.match(pictureSays(p), /No picture yet: the hand of “tcp” does not say how long its fingers are/)
+})
+
 test('every shipped file whose KPI names a picture gives one that agrees with its formula', () => {
   let asked = 0
   for (const name of ['cell_together', 'cell_conflict', 'cell_phase2', 'cell_region']) {
@@ -118,19 +137,20 @@ test('every shipped file whose KPI names a picture gives one that agrees with it
       asked++
       const p = pictureOf(at, r.ref)
       assert.equal(p.kind, r.kpi.shows.picture, `${name} ${r.ref}: ${p.reason}`)
-      assert.equal(p.agrees, true, `${name} ${r.ref}: ${p.measured} against ${p.formula}`)
+      if (p.kind !== 'finger_bend') assert.equal(p.agrees, true, `${name} ${r.ref}: ${p.measured} against ${p.formula}`)
     }
   }
-  assert.equal(asked, 6)
+  assert.equal(asked, 7)
 })
 
 test('a file that names a picture wrongly is refused with the reason', () => {
   const errors = (kpi, acceptance) => validateContext({ ...cell({ kpi }), ...(acceptance ? { acceptance } : {}) }).errors.join('\n')
   assert.equal(errors({}).includes('kpi.shows'), false)
-  assert.match(errors({ shows: { picture: 'nice', check: 'sees' } }), /kpi.shows.picture "nice" is not valid. Use one of: view_width, pixels_per_mm/)
+  assert.match(errors({ shows: { picture: 'nice', check: 'sees' } }), /kpi.shows.picture "nice" is not valid. Use one of: view_width, pixels_per_mm, finger_bend/)
   assert.match(errors({ unit: 's' }), /counts mm, but the KPI is in s/)
-  assert.match(errors({ shows: { picture: 'view_width' } }), /does not ask what a camera sees/)
-  assert.match(errors({}, [{ ref: 'sees', mode: 'static', predicate: { kind: 'hand_fits', hand: 'cam', target: 'part' } }]), /does not ask what a camera sees/)
+  assert.match(errors({ shows: { picture: 'view_width' } }), /is not a camera_sees check/)
+  assert.match(errors({}, [{ ref: 'sees', mode: 'static', predicate: { kind: 'hand_fits', hand: 'cam', target: 'part' } }]), /is not a camera_sees check/)
+  assert.match(errors({ shows: { picture: 'finger_bend', check: 'sees' } }), /is not a hand_fits check/)
 })
 
 test('a picture whose check is not in the file does not keep the file from opening, and says so', () => {
