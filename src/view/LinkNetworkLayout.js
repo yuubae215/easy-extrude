@@ -69,9 +69,9 @@
  *             source end is the one attached: its owner ROOT hangs under the
  *             target node — the precise frame it is fixed to (a workpiece
  *             under the bin's floor frame, not under the bin).
- *   support — a declared relation that says the thing rests on another's top
- *             (`domain/support.js` — claims and unclaimed relations, never the
- *             pose). Only an owner root can be supported.
+ *   support — the thing stands on another now, read from where the two are
+ *             (`SceneService.restingPairs` — ADR-225; until then a declared
+ *             relation). Only an owner root can be supported.
  *
  * Before ADR-168 S3 the tree was the `parentId` forest alone (ADR-048 §2.2.1
  * "the CF tree is the kinematic spanning tree"), and everything a person means
@@ -187,8 +187,8 @@ function buildFusion(entityInfos) {
  * @param {Map<string, EntityInfo>|null|undefined} entityInfos every scene entity
  * @param {Iterable<LinkInfo>|null|undefined} links the SpatialLinks
  * @param {{supports?: Iterable<{subject: string, of: string}>,
- *          contested?: Iterable<{a: string, b: string}>}|null} [held] the declared
- *        supports by scene id (`domain/support.js` — S3). Omitted = none.
+ *          contested?: Iterable<{a: string, b: string}>}|null} [held] what stands
+ *        on what, and the pairs a declaration says otherwise about, by scene id. Omitted = none.
  * @param {{width?: number, touch?: boolean}} [room] the width the picture may take, and
  *        whether a finger presses its rows
  * @returns {{nodes: Map<string, LayoutNode>,
@@ -348,7 +348,7 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
       nd.parentId = c.parent
       nd.parentKind = c.rank === 0 ? 'fixed' : 'support'
       if (c.rank === 0) { edges.get(c.edgeId).tree = true; nd.linkId = c.edgeId }
-    } else if (c.rank === 1) {
+    } else if (c.rank === 1 && !reaches(c.from, c.parent)) {   // already hangs from it: no second line
       supportArcs.push(c)
     }
   }
@@ -488,6 +488,7 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
   /** Forks whose leaves go down a rail. */
   const listed = new Set()
   const attached = (id) => isAttached(nodes.get(id))
+  const supported = (id) => nodes.get(id).parentKind === 'support'
 
   /** A thing with its label under the dot, at the block's top; `h` ends below the label. */
   const under = (id) => {
@@ -506,9 +507,9 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
     const head = under(id), kids = kidsOf.get(id)
     const railX = NODE_R + 2, dotX = railX + INDENT
     const room = id === top ? Math.max(UNDER_W, avail - dotX - BESIDE_DX - GAP) : BESIDE_W
-    const all = kids.every(attached)
+    const all = kids.every(attached), rests = kids.every(supported)
     const items = [...head.items], barY = head.h + DROP
-    const segs = [{ x1: head.x, y1: head.h, x2: head.x, y2: barY, attached: all }, { x1: head.x, y1: barY, x2: railX, y2: barY, attached: all }]
+    const segs = [{ x1: head.x, y1: head.h, x2: head.x, y2: barY, attached: all, support: rests }, { x1: head.x, y1: barY, x2: railX, y2: barY, attached: all, support: rests }]
     let y = barY, w = head.w, railEnd = barY
     for (const kid of kids) {
       const lines = labelLines(nodes.get(kid).label, room)
@@ -516,11 +517,11 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
       const lineW = Math.max(...lines.map(estimateTextWidth))
       railEnd = y + h / 2
       items.push({ id: kid, x: dotX, y: railEnd, beside: true, lines, box: { x: dotX - NODE_R - 3, y, w: NODE_R + 3 + BESIDE_DX + lineW + 3, h } })
-      segs.push({ x1: railX, y1: railEnd, x2: dotX - NODE_R - 1, y2: railEnd, attached: attached(kid), linkId: nodes.get(kid).linkId })
+      segs.push({ x1: railX, y1: railEnd, x2: dotX - NODE_R - 1, y2: railEnd, attached: attached(kid), support: supported(kid), linkId: nodes.get(kid).linkId })
       w = Math.max(w, dotX + BESIDE_DX + lineW + GAP)
       y += h
     }
-    segs.push({ x1: railX, y1: barY, x2: railX, y2: railEnd, attached: all })
+    segs.push({ x1: railX, y1: barY, x2: railX, y2: railEnd, attached: all, support: rests })
     return { w, h: y, x: head.x, items, segs }
   }
 
@@ -550,7 +551,7 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
     })
 
     const head = under(id)
-    const all = kids.every(attached)
+    const all = kids.every(attached), rests = kids.every(supported)
     const left = wraps ? INDENT : 0
     const railX = 3
     const lay = rows.map(row => {
@@ -567,18 +568,18 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
       const barY = y + DROP
       const xs = row.map((i, n) => lay[r][n] + blocks[i].x + shift)
       const from = wraps ? railX : Math.min(x, xs[0]), to = Math.max(r === 0 ? x : 0, xs[xs.length - 1])
-      if (r === 0) segs.push({ x1: x, y1: y, x2: x, y2: barY, attached: all })
-      if (to > from) segs.push({ x1: from, y1: barY, x2: to, y2: barY, attached: all })
+      if (r === 0) segs.push({ x1: x, y1: y, x2: x, y2: barY, attached: all, support: rests })
+      if (to > from) segs.push({ x1: from, y1: barY, x2: to, y2: barY, attached: all, support: rests })
       const kidY = barY + DROP + 1 + NODE_R - HALF_TOP
       let bottom = 0
       row.forEach((i, n) => {
         const b = moved(blocks[i], lay[r][n] + shift, kidY)
-        segs.push({ x1: b.x, y1: barY, x2: b.x, y2: barY + DROP, attached: attached(kids[i]), linkId: nodes.get(kids[i]).linkId })
+        segs.push({ x1: b.x, y1: barY, x2: b.x, y2: barY + DROP, attached: attached(kids[i]), support: supported(kids[i]), linkId: nodes.get(kids[i]).linkId })
         items.push(...b.items); segs.push(...b.segs)
         bottom = Math.max(bottom, kidY + b.h)
         w = Math.max(w, lay[r][n] + shift + b.w)
       })
-      if (r < rows.length - 1) segs.push({ x1: railX, y1: barY, x2: railX, y2: bottom + DROP, attached: all })
+      if (r < rows.length - 1) segs.push({ x1: railX, y1: barY, x2: railX, y2: bottom + DROP, attached: all, support: rests })
       y = bottom
     })
     return { w, h: y, x, items, segs }

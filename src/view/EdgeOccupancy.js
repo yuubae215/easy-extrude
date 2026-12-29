@@ -150,6 +150,7 @@ export function transientOverlayLeft({ isMobile, clearLeftDock, dockWidth }) {
  *
  * @param {object} occupancy
  * @param {boolean} occupancy.isMobile
+ * @param {boolean} [occupancy.drawerOpen] 狭い画面で左の引き出しが 3D の上に出ているか (ADR-225)
  * @param {number} occupancy.dockWidth   `leftDockWidth` の値
  * @param {number} occupancy.rightOffset 右端の占有量 (余白込み — `uiStore.gizmoRightOffset`)
  * @param {string} occupancy.toolbar     `TOOLBAR` のいずれか
@@ -158,10 +159,10 @@ export function transientOverlayLeft({ isMobile, clearLeftDock, dockWidth }) {
  * @param {number} occupancy.viewportHeight
  * @returns {{left: number, top: number, right: number, bottom: number}}
  */
-export function freeViewRect({ isMobile, dockWidth, rightOffset, toolbar, floor, viewportWidth, viewportHeight }) {
+export function freeViewRect({ isMobile, drawerOpen = false, dockWidth, rightOffset, toolbar, floor, viewportWidth, viewportHeight }) {
   const floorTop = bottomEdgeOffset({ toolbar, tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar, floor, viewportHeight })
   return {
-    left:   isMobile ? 0 : dockWidth,
+    left:   isMobile ? (drawerOpen ? LEFT_DRAWER_WIDTH : 0) : dockWidth,
     top:    HEADER_HEIGHT,
     right:  viewportWidth - rightOffset,
     bottom: viewportHeight - floorTop,

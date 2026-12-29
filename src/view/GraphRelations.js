@@ -22,10 +22,11 @@ const thing = (byId, id) => {
  * @param {ReadonlyMap<string, {name: string, parentId?: string|null}>} byId  the panel's items
  * @param {Relations} relations
  * @param {string} nodeId
- * @returns {Array<{key: string, text: string, linkId: string|null}>}  `linkId` null = not a link: a
- *          support is declared in Properties
+ * @returns {Array<{key: string, text: string, linkId: string|null, on?: {id: string, name: string}}>}
+ *          `linkId` null = not a link: a declaration changed in Properties, or, with `on`, what
+ *          the thing stands on now
  */
-export function relationsOfNode(byId, { links, supports, contested }, nodeId) {
+export function relationsOfNode(byId, { links, supports, unmet, contested }, nodeId) {
   const name = (id) => byId.get(thing(byId, id))?.name
   const mine = (id) => thing(byId, id) === nodeId
   const out = []
@@ -34,7 +35,10 @@ export function relationsOfNode(byId, { links, supports, contested }, nodeId) {
     out.push({ key: id, linkId: id, text: mine(sourceId) ? `${semanticType} → ${name(targetId)}` : `${semanticType} ← ${name(sourceId)}` })
   }
   for (const { subject, of } of supports) {
-    if (byId.has(of) && mine(subject)) out.push({ key: `on:${subject}:${of}`, linkId: null, text: `resting on ${name(of)}` })
+    if (byId.has(of) && mine(subject)) out.push({ key: `on:${subject}:${of}`, linkId: null, text: `on ${name(of)}`, on: { id: thing(byId, of), name: name(of) } })
+  }
+  for (const { subject, of } of unmet) {
+    if (byId.has(of) && mine(subject)) out.push({ key: `unmet:${subject}:${of}`, linkId: null, text: `said to be on ${name(of)}, but is not` })
   }
   for (const { a, b } of contested) {
     const other = mine(a) ? b : mine(b) ? a : null

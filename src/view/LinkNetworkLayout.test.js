@@ -730,4 +730,17 @@ test('S3: an attached elbow is styled apart from an owner elbow; a shared bar on
   const floor = layout.nodes.get('cf_part_bin_part_bin_floor')
   const stem = segs.find(s => s.x1 === floor.x && s.x2 === floor.x && s.y1 === floor.box.y + floor.box.h)
   assert.equal(stem.attached, true)
+  assert.equal(stem.support, false, 'fixed, not only standing')
+  // What stands on the workbench hangs by a line of its own kind (ADR-225).
+  const bench = [...layout.nodes].find(([, n]) => n.label === 'Workbench')[1]
+  const under = segs.find(s => s.x1 === bench.x && s.x2 === bench.x && s.y1 === bench.box.y + bench.box.h)
+  assert.equal(under.support, true)
+})
+
+test('ADR-225: a thing fixed to what it also stands on has one line, not two', () => {
+  const infos = new Map([['bin', { name: 'Bin', parentId: null }], ['part', { name: 'Part', parentId: null }]])
+  const links = [{ id: 'l', sourceId: 'part', targetId: 'bin', semanticType: 'fastened', jointType: 'fixed' }]
+  const layout = computeLayout(infos, links, { supports: [{ subject: 'part', of: 'bin' }] })
+  assert.equal(layout.nodes.get('part').parentKind, 'fixed')
+  assert.deepEqual([...layout.edges.values()].filter(e => !e.tree), [])
 })

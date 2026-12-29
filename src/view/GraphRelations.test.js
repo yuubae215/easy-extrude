@@ -21,12 +21,13 @@ const relations = {
     { id: 'gone', sourceId: 'part', targetId: 'deleted', semanticType: 'references', jointType: null, posed: false },
   ],
   supports: [{ subject: 'part', of: 'bin' }],
+  unmet: [{ subject: 'part', of: 'zone' }],
   contested: [{ a: 'bin', b: 'zone' }],
 }
 
 test('a node lists the links of its object and of its Origin, a consumed fixed link included', () => {
   assert.deepEqual(relationsOfNode(byId, relations, 'part').map(r => [r.text, r.linkId]), [
-    ['fastened → Bin', 'l1'], ['contains ← Zone', 'l2'], ['resting on Bin', null],
+    ['fastened → Bin', 'l1'], ['contains ← Zone', 'l2'], ['on Bin', null], ['said to be on Zone, but is not', null],
   ])
   assert.deepEqual(relationsOfNode(byId, relations, 'bin').map(r => r.text), ['fastened ← Part', 'disputed: what rests on what, with Zone'])
 })

@@ -1,6 +1,7 @@
 import { COLOR } from '../../theme/tokens.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { rowMetrics } from '../../view/OutlinerRowMath.js'
+import { PartnerName } from './PartnerName.jsx'
 import { relationsOfNode, linkWords, parentCanChange } from '../../view/GraphRelations.js'
 
 /**
@@ -52,9 +53,9 @@ export function GraphStrip({ byId, relations, nodeId, linkId, linkFrom, callback
         <div style={{ maxHeight: 2.5 * (height + 4), overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: 4 }}>
           {relationsOfNode(byId, relations, nodeId).map(r => (
             <div key={r.key} data-graph-relation style={{ ...line, minHeight: r.linkId ? height : 20 }}>
-              <span>{r.text}</span>
+              <span>{r.on ? <>on <PartnerName partner={r.on} onShow={callbacks.outlinerOnShowPartner} /></> : r.text}</span>
               {r.linkId ? disconnect(r.linkId)
-                : <span style={{ marginLeft: 'auto', flexShrink: 0, color: COLOR.textSecondary }}>set in Properties</span>}
+                : !r.on && <span style={{ marginLeft: 'auto', flexShrink: 0, color: COLOR.textSecondary }}>set in Properties</span>}
             </div>
           ))}
         </div>

@@ -174,6 +174,7 @@ export class OutlinerBridge {
   // ── Callback registration ─────────────────────────────────────────────────
 
   onSelect(cb)   { if (this._native) this._native.onSelect(cb);   useUIStore.getState().actions.registerCallback('outlinerOnSelect',   cb) }
+  onShowPartner(cb) { useUIStore.getState().actions.registerCallback('outlinerOnShowPartner', cb) }
   onDelete(cb)   { if (this._native) this._native.onDelete(cb);   useUIStore.getState().actions.registerCallback('outlinerOnDelete',   cb) }
   onAdd(cb)      { if (this._native) this._native.onAdd(cb);      useUIStore.getState().actions.registerCallback('outlinerOnAdd',      cb) }
   /** The panel's `+ Add` on touch: the menu of everything, not a box at once. */

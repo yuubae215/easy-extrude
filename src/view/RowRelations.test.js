@@ -11,7 +11,7 @@ const thing = (id, poseFrom = []) => [
 ]
 const said = (items, relations, robots) => Object.fromEntries(
   withRelations(outlinerRows(items, robots), { ...NO_RELATIONS, ...relations })
-    .filter(r => r.relations.length > 0).map(r => [r.key, r.relations]))
+    .map(r => [r.key, [...(r.on ? [`on ${r.on.name}`] : []), ...r.relations]]).filter(([, lines]) => lines.length > 0))
 const link = (sourceId, targetId, type = 'connects', posed = false) => ({ id: `${sourceId}-${targetId}`, sourceId, targetId, semanticType: type, jointType: null, posed })
 
 test('nothing declared: no row says anything, and no row is lost', () => {
@@ -20,10 +20,16 @@ test('nothing declared: no row says anything, and no row is lost', () => {
   assert.deepEqual(rows.map(r => [r.key, r.relations]), [['a', []], ['a.o', []]])
 })
 
-test('a thing says what it rests on; the thing under it does not repeat it', () => {
+test('a thing says what it stands on; the thing under it does not repeat it', () => {
   const items = [...thing('bench'), ...thing('bin'), ...thing('tray')]
   assert.deepEqual(said(items, { supports: [{ subject: 'bin', of: 'bench' }, { subject: 'tray', of: 'bench' }] }),
-    { bin: ['resting on BENCH'], tray: ['resting on BENCH'] })
+    { bin: ['on BENCH'], tray: ['on BENCH'] })
+})
+
+test('what is said and is not so is told on the thing it is said of, beside what holds it now', () => {
+  const items = [...thing('bench'), ...thing('bin'), ...thing('tray')]
+  assert.deepEqual(said(items, { supports: [{ subject: 'tray', of: 'bin' }], unmet: [{ subject: 'tray', of: 'bench' }] }),
+    { tray: ['on BIN', 'said to be on BENCH, but is not'] })
 })
 
 test('a link names its partner at both ends, and an Origin speaks through its object', () => {
@@ -37,7 +43,7 @@ test('a link names its partner at both ends, and an Origin speaks through its ob
 test('what the nesting says is not said again; what it could not say is', () => {
   const fixed = [link('part.o', 'bin.o', 'fastened', true)]
   assert.deepEqual(said([...thing('bin'), ...thing('part', ['bin.o'])],
-    { links: fixed, supports: [{ subject: 'part', of: 'bin' }] }), {})
+    { links: fixed, supports: [{ subject: 'part', of: 'bin' }] }), { part: ['on BIN'] }, 'moving together and standing on are two facts')
   // Fixed in two places it has no one parent, so both are written.
   assert.deepEqual(said([...thing('a'), ...thing('b'), ...thing('part', ['a.o', 'b.o'])],
     { links: [link('part.o', 'a.o', 'fastened', true), link('part.o', 'b.o', 'fastened', true)] }),
@@ -51,14 +57,14 @@ test('what the nesting says is not said again; what it could not say is', () => 
 test('a disputed support is told at both ends, and an end that is gone says nothing', () => {
   assert.deepEqual(Object.keys(said([...thing('a'), ...thing('b')], { contested: [{ a: 'a', b: 'b' }] })), ['a', 'b'])
   assert.deepEqual(said(thing('a'), {
-    links: [link('a', 'gone')], supports: [{ subject: 'a', of: 'gone' }], contested: [{ a: 'gone', b: 'a' }],
+    links: [link('a', 'gone')], supports: [{ subject: 'a', of: 'gone' }], unmet: [{ subject: 'a', of: 'gone' }], contested: [{ a: 'gone', b: 'a' }],
   }), {})
 })
 
 test("a robot's relation is on its base frame, not twice", () => {
   const base = { id: 'base', name: 'robot_base', type: 'frame', parentId: null }
   assert.deepEqual(said([base, ...thing('bench')], { supports: [{ subject: 'base', of: 'bench' }] }, [{ id: 'base' }]),
-    { base: ['resting on BENCH'] })
+    { base: ['on BENCH'] })
 })
 
 test('a row shows a few lines and counts the rest', () => {
@@ -72,6 +78,6 @@ test('the shipped pick & place cell: what stands on the workbench', () => {
   const doc = JSON.parse(readFileSync(new URL('../../examples/layout_pick_place_cell.json', import.meta.url), 'utf8'))
   const { supports } = supportsOf({ unclaimed: doc.unclaimedRelations })
   const items = doc.entities.map(e => ({ id: e.ref, name: e.name, type: e.type === 'CoordinateFrame' ? 'frame' : 'cuboid', parentId: e.parentRef ?? null }))
-  const on = Object.entries(said(items, { supports })).filter(([, lines]) => lines.includes('resting on Workbench')).map(([k]) => k)
+  const on = Object.entries(said(items, { supports })).filter(([, lines]) => lines.includes('on Workbench')).map(([k]) => k)
   assert.deepEqual(on.sort(), ['output_tray', 'part_bin', 'robot_pedestal'])
 })

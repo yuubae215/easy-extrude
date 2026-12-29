@@ -158,6 +158,7 @@ import { inputWords } from '../view/InputWords.js'
 import { COLOR } from '../theme/tokens.js'
 import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
 import { leftDockWidth, freeViewRect } from '../view/EdgeOccupancy.js'
+import { stoppedAtFloorText } from '../view/FloorWords.js'
 import { floorStance, floorShowsContents } from '../view/FloorSheet.js'
 import { toolbarPresence } from '../view/ToolbarPresence.js'
 import { isContainer, CONTAINER_EDIT_DEFERRED_REASON } from '../domain/hollowBody.js'
@@ -905,6 +906,8 @@ export class AppController {
 
     if (outlinerView) {
       outlinerView.onSelect(  id       => this._onOutlinerSelect(id))
+      // The name of what a thing stands on, pressed: selected, and out from under the panel.
+      outlinerView.onShowPartner(id    => { this._onOutlinerSelect(id); this.bringIntoView(id) })
       outlinerView.onDelete(  id       => this._deleteObject(id))
       outlinerView.onAdd(  ()          => this._addObject())
       outlinerView.onAddMenu(()        => {
@@ -1014,8 +1017,9 @@ export class AppController {
       const startCorners = new Map([[obj.id, corners.map(c => c.clone())]])
       const startPositions = (obj instanceof Solid)
         ? new Map([[obj.id, obj._position.clone()]]) : null
-      const { refused } = this._service.applyPreviewTranslation(startCorners, startPositions, delta)
+      const { refused, stoppedAtFloorZ } = this._service.applyPreviewTranslation(startCorners, startPositions, delta, { activeId: obj.id })
       if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel() }
+      if (stoppedAtFloorZ !== null) this._uiView.showToast(stoppedAtFloorText(stoppedAtFloorZ, hasFinePointer()), { type: 'warn' })
       if (this._objSelected) obj.meshView.updateBoxHelper()
       const endCorners = new Map([[obj.id, _grabHandlesOf(obj).map(c => c.clone())]])
       const unchanged = endCorners.get(obj.id).every((c, i) => c.equals(startCorners.get(obj.id)[i]))
@@ -1152,6 +1156,8 @@ export class AppController {
         this._refreshUndoRedoState()
         this._spawnLandingFx(landing)
         this._updateTour(landing)
+        // … and what stands on what (ADR-225).
+        this._publishRowRelations()
         // A committed drag / undo may have moved a zone (ADR-170 S3).
         this._zoneOwnershipCtrl?.schedule()
         // … or an imported shape, which no document edit reports (ADR-197 D9).
@@ -2825,13 +2831,21 @@ export class AppController {
 
   /** Tells the left panel the links and the declared supports, which it says in words and as a graph (ADR-205). */
   _publishRowRelations() {
-    const { supports, contested } = this._arrangementCtrl?.supports() ?? NO_RELATIONS
+    if (this._rowRelationsPending) return   // a scene loads many things at once: one reading for all
+    this._rowRelationsPending = true
+    queueMicrotask(() => { this._rowRelationsPending = false; this._readRowRelations() })
+  }
+
+  _readRowRelations() {
+    const { supports: declared, contested } = this._arrangementCtrl?.supports() ?? NO_RELATIONS
+    const supports = this._service.restingPairs()
+    const unmet = declared.filter(d => !supports.some(s => s.subject === d.subject && s.of === d.of))
     const links = [...this._scene.links.values()]
       .map(l => ({
         id: l.id, sourceId: l.sourceId, targetId: l.targetId,
         semanticType: l.semanticType, jointType: l.jointType ?? null, posed: inheritsPose(l),
       }))
-    this._outlinerView?.setRelations({ links, supports, contested })
+    this._outlinerView?.setRelations({ links, supports, unmet, contested })
   }
 
   // ─── Event binding ─────────────────────────────────────────────────────────
@@ -3065,7 +3079,7 @@ export class AppController {
   /** The current pose, the canvas, and the part of it no panel covers, less a small edge. */
   _freeView() {
     const { camera, controls, projection } = this._sceneView
-    const free  = freeViewRect({ ...this._edgeOccupancy(), rightOffset: useUIStore.getState().gizmoRightOffset, viewportWidth: window.innerWidth })
+    const free  = freeViewRect({ ...this._edgeOccupancy(), rightOffset: useUIStore.getState().gizmoRightOffset, drawerOpen: useUIStore.getState().outlinerDrawerOpen, viewportWidth: window.innerWidth })
     const inset = 24   // px: the centre just inside the edge still leaves most of the thing outside
     return {
       rect: { left: free.left + inset, top: free.top + inset, right: free.right - inset, bottom: free.bottom - inset },
@@ -4249,7 +4263,7 @@ export class AppController {
         // grab handler's stack-snap state and presentation history), and for
         // the once-per-gesture below-grade warning (ADR-071).
         this._grabHandler._snapFxPrev  = { geometry: null, stack: null }
-        this._grabHandler.state.groundWarned = false
+        this._grabHandler.watchGround()
         for (const id of this._selectedIds) {
           const selObj = this._scene.getObject(id)
           // CoordinateFrame uses localOffset (not corners); exclude it from mouse-drag

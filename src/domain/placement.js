@@ -636,6 +636,22 @@ export function supportUnder({ bottomZ, surfaceZ, surfaceEntityId = null, tolera
 }
 
 /**
+ * 下に何も無いとき、積み上げの補助がどの高さを「地面」と読むか (ADR-170 実装メモ S4)。
+ *
+ * 物の床 (`floorZ`)、床が無ければ地面 Z = 0。ただし**始めからそれより下に居る物は、
+ * その高さ**を地面とする: 水平に動かしただけで床まで跳ね上げない
+ * (`resolvePlacementDelta` の `min(floorZ, startBottomZ)` と同じ規則 — S2 Q3)。
+ *
+ * @param {object} p
+ * @param {number|null} p.floorZ        物の床 (`floorOf`)。null = どこにも属さない
+ * @param {number}      p.startBottomZ  セグメント開始時の最下点 Z
+ * @returns {number}
+ */
+export function landingGroundZ({ floorZ, startBottomZ }) {
+  return Math.min(floorZ ?? 0, startBottomZ)
+}
+
+/**
  * **ドラッグ平面も方針から導く** (ADR-097 §Decision 5 / G2)。
  *
  * 実体種の分岐 (現在: 注釈だけ特別扱い) を方針の関数へ畳む。接地している実体は

@@ -97,3 +97,21 @@ artifacts
             - "src/ZoneOverlapOwnership.test.js"
             - "src/context/ZoneOwner.test.js"
             - "e2e/zone-elevation.spec.js"
+
+        goal BelowGroundStaysWhereItIsPut
+        uuid 9fdcd02a-1e6c-4047-ba2f-538c82ef9382
+        summary "床下 (Z < 0) に置いた物も、水平に動かしたとき同じ高さに居り、打った高さを床が止めたときは理由が出る (当事者の選択 2026-12-29)"
+        state Approved
+
+            solution BelowGroundIsKept
+            uuid ec01a91d-5a50-424d-86d3-c9da7fbb3287
+            summary "床下の物の水平の移動 (2 回)、床下で別の物に載ること、床が止めた数値の理由と欄の戻りを、スマホの大きさで問う"
+            artifacts
+            - "src/domain/placement.test.js"
+            - "e2e/below-ground-phone.spec.js"
+
+            solution BelowGroundWasMeasured
+            uuid 516ae109-f733-462b-b133-53102696fceb
+            summary "スマホの大きさ (Pixel 5 の模擬) で公開中と同じ版を動かした記録を ADR-170 の「実測 (床下の動き)」に書いた。当事者の予感「z0未満にできないのは何かで制約を受けそう」(2026-12-29) を受けて測った"
+            artifacts
+            - "docs/adr/ADR-170-the-floor-comes-from-belonging-to-a-district.md"
