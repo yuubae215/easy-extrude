@@ -23,7 +23,7 @@ export class KpiPictureController {
    * @param {(ref: string, values: object|null, checks: object[]|null) => import('../context/KpiPicture.js').KpiPicture|null} deps.pictureOf  null = the document has no such requirement
    * @param {(ref: string) => {x: number, y: number, z: number}|null} deps.standsOnScreen  now; asked each frame, for the arm may still be on its way
    * @param {() => import('../view/KpiPictureView.js').KpiPictureView} deps.createView
-   * @param {(points: object[]) => void} deps.bringIntoView
+   * @param {(points: object[], around: number) => void} deps.bringIntoView  around — mm to be shown around them at least
    * @param {(shown: KpiShown|null) => void} deps.setShown
    */
   constructor(deps) {
@@ -66,7 +66,7 @@ export class KpiPictureController {
     view.show(picture, this._deps.standsOnScreen)
     this._deps.setShown({ ref, kind: picture.kind, says: pictureSays(picture), things: picture.kind === 'things' ? picture.things.map(t => ({ ref: t.ref, name: t.name })) : [],
       pose: !bar && 'pose' in picture ? picture.pose : null })
-    if (fresh) this._deps.bringIntoView(view.points())
+    if (fresh) this._deps.bringIntoView(view.points(), view.around())
   }
 
   tick(camera, renderer, rect) {
