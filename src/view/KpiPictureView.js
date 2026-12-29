@@ -24,6 +24,9 @@ const LETTER = 7.3
 /** Closer lines than this run together. */
 const MOST_CELLS = 32
 
+/** How much of the cell is shown around things that are pointed at, mm: a frame alone has no size, and close up the view stands inside the bench. */
+const AROUND_THINGS = 450
+
 const vec = (p) => new THREE.Vector3(p.x, p.y, p.z)
 const BOX_EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]
 
@@ -58,6 +61,9 @@ export class KpiPictureView {
 
   /** What has to be on screen for the picture to be read. */
   points() { return this._points }
+
+  /** And how much around it at least, mm. */
+  around() { return this._svg.dataset.kpiPicture === 'things' ? AROUND_THINGS : 0 }
 
   _things(things, standsOnScreen) {
     for (const thing of things) {

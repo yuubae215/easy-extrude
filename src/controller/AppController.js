@@ -3042,16 +3042,17 @@ export class AppController {
    * what a tried value places). All of them in sight already: nothing moves, so
    * typing the next digit does not shake the view (`reframed` says when it does).
    * @param {THREE.Vector3[]} points
-   * @param {{near?: boolean}} [how]  near — frame the points alone: they are looked at for a measure (ADR-226)
+   * @param {{near?: boolean, around?: number}} [how]  near — frame the points alone: they are looked at for a measure (ADR-226);
+   *   around — how much around their middle is shown at least, mm
    */
-  bringPointsIntoView(points, { near = false } = {}) {
+  bringPointsIntoView(points, { near = false, around = 0 } = {}) {
     const { pose, view, rect } = this._freeView()
     if (points.length === 0) return
     const box = new THREE.Box3().setFromPoints(points)
     const scene = near ? null : this._boundingSphereOf([...this._scene.objects.keys()])
     if (scene) box.union(new THREE.Sphere(scene.center, scene.radius).getBoundingBox(new THREE.Box3()))
     const { radius, center } = box.getBoundingSphere(new THREE.Sphere())
-    const end = reframed(points, { center, radius: Math.max(radius, MIN_FRAME_RADIUS) }, pose, view, rect)
+    const end = reframed(points, { center, radius: Math.max(radius, around, MIN_FRAME_RADIUS) }, pose, view, rect)
     if (end) this.flyToView({ ...end, ...clipPlanesFor(end.radius, end.dist, this._sceneView.camera.far) })
   }
 
