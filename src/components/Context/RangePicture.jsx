@@ -1,7 +1,10 @@
+import { useEffect } from 'react'
+import { useUIStore } from '../../store/uiStore.js'
 import { kpiAt } from '../../context/AdmissiblePromotion.js'
 import { rangePictures } from '../../view/RangePictureMath.js'
 import { kpiWords, rangeWords, valueWords } from '../../view/RangeWords.js'
 import { WORLD_LENGTH_UNIT } from '../../view/PanelNumbers.js'
+import { KpiName, KpiShownWords } from './KpiShown.jsx'
 import { COLOR } from '../../theme/tokens.js'
 
 /**
@@ -60,7 +63,13 @@ function Picture({ picture, conflict, requirements, given, unit }) {
               <div style={{ position: 'absolute', top: 0, bottom: 0, left: pct(bar.from), width: pct(bar.to - bar.from), background: tone, opacity: 0.75, borderRadius: '4px' }} />
               {mark && <div style={{ position: 'absolute', top: '-3px', bottom: '-3px', left: `calc(${pct(mark.at)} - 1px)`, width: '2px', background: COLOR.measure }} />}
             </div>
-            {kpi !== null && <div data-kpi-at-value style={{ ...text, color: tone, marginTop: '2px' }}>{kpiWords(requirement, kpi)}</div>}
+            {/* Before a number the name keeps the place the sentence takes. A region has one row per axis, its KPI one name. */}
+            {requirement?.kpi && picture.first && (
+              <KpiName requirementRef={requirement.ref} style={{ ...text, color: kpi === null ? COLOR.textPrimary : tone }}>
+                {kpi === null ? requirement.kpi.name : <span data-kpi-at-value>{kpiWords(requirement, kpi)}</span>}
+              </KpiName>
+            )}
+            {picture.first && <div style={{ ...text, color: COLOR.textSecondary }}><KpiShownWords requirementRef={bar.requirement} /></div>}
           </div>
         )
       })}
@@ -78,10 +87,13 @@ function Picture({ picture, conflict, requirements, given, unit }) {
  *   `value` — the proposed or typed value; null / NaN while there is none.
  */
 export function RangePicture({ conflict, value, requirements, given, unit }) {
+  // The picture leaves the 3D view with the names that show it (ADR-226).
+  const showKpi = useUIStore(s => s.callbacks.onShowKpi)
+  useEffect(() => () => showKpi?.(null), [showKpi])
   return (
     <div data-range-pictures>
-      {rangePictures(conflict.admissibleSets, value).map(p => (
-        <Picture key={p.axis ?? ''} picture={p} conflict={conflict} requirements={requirements} given={given} unit={unit} />
+      {rangePictures(conflict.admissibleSets, value).map((p, i) => (
+        <Picture key={p.axis ?? ''} picture={{ ...p, first: i === 0 }} conflict={conflict} requirements={requirements} given={given} unit={unit} />
       ))}
     </div>
   )

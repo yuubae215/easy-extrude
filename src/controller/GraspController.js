@@ -1788,7 +1788,7 @@ export class GraspController {
    * @param {string|null} ref  the check
    */
   showArmCheck(ref) {
-    if (ref !== null) { this._endReplay(); this._hoverRank = null }
+    if (ref !== null) { this._endReplay(); this._hoverRank = null; this._ctrl._ctxCtrl?.endKpiPicture?.() }
     this._store.getState().actions.contextSetArmCheck?.(ref === null ? null : { ref, hiddenRobotId: null })
     this.syncArmCheck()
     this._syncGhost()
@@ -1796,9 +1796,11 @@ export class GraspController {
 
   /** What is shown, read from the check as it stands now: `pose` is null while its answer has none. */
   _shownArmCheck() {
-    const { armCheck, checks, valueBar } = this._store.getState().context
+    const { armCheck, checks, valueBar, kpiShown } = this._store.getState().context
     const cycle = this._ctrl._ctxCtrl?.cyclePose?.() ?? null
     if (cycle) return { pose: cycle, robotId: this._robotNamed(cycle.robot) }
+    // A KPI's picture asked for in the panel has the arm that takes it (ADR-226).
+    if (kpiShown?.pose) return { pose: kpiShown.pose, robotId: this._robotNamed(kpiShown.pose.robot) }
     // Values being tried together have the arm while their bar is open (ADR-215 D4).
     const check = valueBar?.kind === 'many' ? valueBar.checks.find(c => c.ref === valueBar.shown)
       : armCheck && (checks ?? []).find(c => c.ref === armCheck.ref)
@@ -1839,6 +1841,7 @@ export class GraspController {
   }
 
   _endArmCheck() {
+    if (this._store.getState().context.kpiShown?.pose) this._ctrl._ctxCtrl?.endKpiPicture?.()
     if (this._store.getState().context.armCheck) this._store.getState().actions.contextSetArmCheck(null)
   }
 

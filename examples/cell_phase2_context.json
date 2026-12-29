@@ -29,7 +29,7 @@
     {
       "ref": "r_resolution",
       "by": "vision_engineer",
-      "kpi": { "name": "resolution", "expr": "3500 / v_working_distance", "unit": "px/mm" },
+      "kpi": { "name": "resolution", "expr": "3500 / v_working_distance", "unit": "px/mm", "shows": { "picture": "pixels_per_mm", "check": "a_sees_workpiece" } },
       "criterion": { "op": ">=", "value": 10 },
       "constrains": ["v_working_distance"],
       "negotiability": "should",
@@ -38,7 +38,7 @@
     },
     {
       "ref": "r_whole_part_in_view", "by": "vision_engineer", "owner": "vision_engineer",
-      "kpi": { "name": "view width", "expr": "2448 * v_working_distance / 3500", "unit": "mm" },
+      "kpi": { "name": "view width", "expr": "2448 * v_working_distance / 3500", "unit": "mm", "shows": { "picture": "view_width", "check": "a_sees_workpiece" } },
       "criterion": { "op": ">=", "value": 120 },
       "constrains": ["v_working_distance"],
       "negotiability": "must",

@@ -1,0 +1,169 @@
+GOALS adr226_a_kpi_is_shown_as_what_it_counts
+
+goal AKpiIsShownAsWhatItCounts
+uuid bdee2f7e-d568-4bbb-afe0-0f769c4c5d30
+summary "ADR-226 は p_operate を上げる: 要求を読んでいて KPI の意味が分からなくなったとき、名前を押せばその場の 3D で分かる"
+state ToBeDeveloped
+labels schema-adr, adr-226, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-226-a-kpi-is-shown-as-what-it-counts.md"
+
+    context OnlyASentenceAnswered
+    uuid 33991fa7-547a-4b97-9b49-8584578cc6ba
+    summary "現状: バーで KPI を押すと数字の文だけが出て、腕は別の検査の姿勢のまま。Overview の名前は押せない (2026-12-29 に main で測った)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 7a7581b0-54db-4b1e-a39f-11dc4bcd2ecb
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 9dc4a782-46f4-46dc-8a4c-1523dafff750
+        summary "結論まで安く速く着く: 書く前に、画面に重ねた図の見本で当事者が案を選んだ"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 140f693d-ca46-43a2-b679-333a696cdd9b
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 80aaf21b-d0a0-48ee-b735-2b11027ad517
+                summary "1 段で、写る幅と 1 mm の画素数が図になり、ほかの KPI は関係する物を示す"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid c53cc85f-d268-4459-9e61-10a44b7af724
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 83129ad9-c5d6-4329-8677-4f2035d31a71
+                    summary "図の数字が手計算と検査の境目に合い、見本の 6 つが式と 2% 以内であることを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+
+                goal StageTrial
+                uuid 767be56e-6b96-47ab-944e-dca08c6028db
+                summary "当事者が自分のスマホで、KPI の図を見て何の数字かが分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid fed4998a-5d6a-4a5a-b546-d1ff93344c38
+                    summary "工数: 見積 当事者 3 分"
+
+                    assumption PressTheKpisOnThePhone
+                    uuid bc76f24d-4f9d-4133-9035-0f9189db5613
+                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで view width と resolution を押し、図だけで何の数字かが分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+
+                    solution TheTrialIsAsked
+                    uuid b516adfa-0290-4a9f-93a0-6aa555b23a5b
+                    summary "ADR-226 の検証の節が、まだ確かめていないと書く"
+                    artifacts
+                    - "docs/adr/ADR-226-a-kpi-is-shown-as-what-it-counts.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid ac128136-7e65-4085-bfaf-fa38084d78a3
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 80b205fc-e8d3-4cc7-8cc4-a22abc1ee843
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 189b8d76-13fc-4ce6-9cde-c01784a0a249
+                summary "KPI は shows (図の種類と検査の名前) を持てる。書かなくてもよい"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 3466c66d-dcb6-47f7-9601-c74ebb79b97d
+                    summary "一般形: 表示の束縛は、もう在る宣言を名前で指す。カメラと部品は検査が言っている"
+
+                    justification D1Rejected
+                    uuid 2ba90bb2-e72e-46a7-90e7-569c1c08c685
+                    summary "却下: 名前や式から図を当てる — 外れたときに別の物の数字を見せる"
+
+                    solution D1Evidence
+                    uuid f3c6cd84-418f-4abd-bcce-92fe3011b322
+                    summary "単位違い・知らない図・別の種類の検査を理由つきで断り、書かないファイルがそのまま開くことを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+
+                goal D2Decision
+                uuid 5a38d401-81ff-421d-9786-690dbebc502d
+                summary "図の数字は場面から測り、合否は式のまま"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 3adefbdd-eb45-4dba-b8a4-ccccbf3b8eee
+                    summary "一般形: 表示と判定は同じ数字を読む。崩れ: 数字の源が 2 つあるので、2% を超えて違えば両方を言う。この決め方は仮で、当事者の答えではない"
+
+                    justification D2Rejected
+                    uuid 9fce6dde-a1b2-41c2-9f34-74f8669f734f
+                    summary "却下: 式の数字を図に書く — 式が場面と違っていても、図からは気づけない"
+
+                    solution D2Evidence
+                    uuid 67ea0459-7788-4417-84fd-84d4d5d0b45a
+                    summary "図の枠の内外が検査の境目と 0.01 mm で合い、式が違えば両方の数字を言うことを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+
+                goal D3Decision
+                uuid 1c370083-7147-4465-a76a-cbc0672abbb3
+                summary "図の無い KPI は、値が動かす物か、trace が結ぶ物を示す"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 1cd33f33-57c3-4f24-94da-02060efed3bb
+                    summary "一般形: 答えの無いときも、無いと言うか次に近いものを出す"
+
+                    justification D3Rejected
+                    uuid acbde2ac-caf3-4c25-a2bc-b2554f985a0f
+                    summary "却下: 図の無い KPI は押せなくする — 押せる物と押せない物の違いが画面から分からない"
+
+                    solution D3Evidence
+                    uuid 29be7ab9-578c-45aa-8329-cf26184f9ec1
+                    summary "値・trace・何も無い、の 3 通りの答えを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+
+                goal D4Decision
+                uuid 2aea94ae-0876-430f-a4ac-92a60b540e97
+                summary "見せるのは一度に 1 つで、バーと要求パネルから同じ図が出る"
+                labels decision-D4
+
+                    context D4Form
+                    uuid efcf265e-2a43-4cc3-8cfe-88d4bda1578e
+                    summary "一般形: 選択は 1 つの所有者が持ち、描く側はそれに従う"
+
+                    justification D4Rejected
+                    uuid 70383a53-db45-44cb-a966-030e49648b10
+                    summary "却下: 押した分だけ重ねる — 線と数字がどの KPI のものか読めなくなる"
+
+                    solution D4Evidence
+                    uuid 41819bab-bca5-4177-989d-add0c6147168
+                    summary "別の KPI・もう一度押す・タブ・閉じる・サイクルのどれでも、図が 1 つ以下であることを問う"
+                    artifacts
+                    - "e2e/kpi-picture.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid cd866bfd-42bf-4fdb-af3a-3e4bca14e0d7
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 0ba27eb1-c1af-48a8-af46-5d7c02091f45
+            summary "残しと崩れごとに論じる"
+
+                goal TwoNumbersForOneKpi
+                uuid 901d9bad-62a4-4bb0-bd43-aea6222ca561
+                summary "図の数字と文の数字が少し違って見えることを受け入れ、図は 3 桁で出す"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenTheNumbersConfuse
+                    uuid 891924e7-3437-4527-8d8f-ae02c3e011e7
+                    summary "崩れを開き直す条件: 当事者が、図の数字は式の数字がよいと言う"
+
+                    solution ThreeFiguresAgree
+                    uuid 557ffbc8-2c9f-4dc7-9977-ed54e599c969
+                    summary "見本の文 186.3 に図 186、13.13 に 13.1 が並ぶことを問う"
+                    artifacts
+                    - "e2e/kpi-picture-phone.spec.js"

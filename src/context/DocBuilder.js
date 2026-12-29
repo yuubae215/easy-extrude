@@ -661,6 +661,7 @@ export function checksAbout(doc, ref) {
 
 /** `clone` without the checks that ask about these refs; a check of a thing that is gone could not be read. */
 function _dropChecksAbout(clone, refs) {
+  for (const c of (clone.acceptance ?? []).filter(c => asksAbout(c, refs))) withoutPicturesOf(clone, c.ref)
   if (clone.acceptance) clone.acceptance = clone.acceptance.filter(c => !asksAbout(c, refs))
 }
 
@@ -867,7 +868,13 @@ export function removeDocEntry(doc, kind, ref) {
   if (!arrKey) return _clone(doc)
   const clone = _clone(doc)
   clone[arrKey] = (clone[arrKey] ?? []).filter(e => e?.ref !== ref)
+  if (kind === 'check') withoutPicturesOf(clone, ref)
   return arrKey === 'variables' ? withoutVariable(clone, ref) : clone
+}
+
+/** The KPIs shown through a check that is gone lose their picture, not their number (ADR-226). Writes to the clone it is given. */
+function withoutPicturesOf(clone, checkRef) {
+  for (const { kpi } of clone.requirements ?? []) if (kpi?.shows?.check === checkRef) delete kpi.shows
 }
 
 /**

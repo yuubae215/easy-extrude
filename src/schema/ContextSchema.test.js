@@ -36,6 +36,7 @@ import {
   VALID_ADMISSIBLE_SOURCE,
   VALID_REGION_KINDS,
   VALID_PREDICATE_KINDS,
+  KPI_PICTURES,
   VALID_PROPOSAL_STATE,
   VALID_AGENDA_STATE,
 } from '../context/ContextDslSchema.js'
@@ -172,6 +173,10 @@ test('schema fact status enum matches VALID_FACT_STATUS', () => {
 
 test('schema fact against axis enum matches AGAINST_AXES (ADR-195 D1)', () => {
   assert.deepEqual(schema.$defs.fact.properties.against.additionalProperties.properties.axis.enum, [...AGAINST_AXES])
+})
+
+test('schema KPI picture enum matches KPI_PICTURES (ADR-226)', () => {
+  assert.deepEqual(schema.$defs.requirement.properties.kpi.properties.shows.properties.picture.enum, Object.keys(KPI_PICTURES))
 })
 
 test('schema check mode enum matches VALID_CHECK_MODES', () => {

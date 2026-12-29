@@ -12,6 +12,7 @@ import { ROBOT_MARK } from '../../view/OutlinerRowMath.js'
 import { useActingActor } from './ActorPicker.jsx'
 import { Slider, SLIDER_CSS, ValueField } from './TrialBar.jsx'
 import { MARK, press, ValueBarShell } from './ValueBarShell.jsx'
+import { KpiShownWords } from './KpiShown.jsx'
 import { Mark } from '../Chrome/Mark.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { legWords, noCycleWords, paceWords, touchWords } from '../../view/CycleWords.js'
@@ -244,6 +245,15 @@ function Why({ check, onShow }) {
   )
 }
 
+/** What the number of a requirement comes to, what the picture in the 3D view leaves unsaid, and why the number is asked for. */
+const WhyNumber = ({ row }) => (
+  <>
+    <div style={{ color: COLOR.textPrimary }}>{requirementWhy(row)}</div>
+    <KpiShownWords requirementRef={row.ref} />
+    {row.requirement.note && <div data-requirement-note>{row.requirement.note}</div>}
+  </>
+)
+
 /** What a value is, and the things it moves. */
 function Meaning({ knob, places, onShow }) {
   return (
@@ -278,7 +288,7 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
   const check = bar.checks.find(c => isChosen(bar, 'answer', c.ref))
   const knob = bar.knobs.find(k => isChosen(bar, 'value', k.ref))
   const set = bar.sets.find(s => isChosen(bar, 'set', s.ref))
-  const why = set ? <KeptSet key={set.ref} set={set} bar={bar} narrow={narrow} onNote={note => callbacks.onNoteSet?.(set.ref, note)} /> : requirement ? requirementWhy(requirement) : check ? <Why check={check} onShow={onShow} />
+  const why = set ? <KeptSet key={set.ref} set={set} bar={bar} narrow={narrow} onNote={note => callbacks.onNoteSet?.(set.ref, note)} /> : requirement ? <WhyNumber row={requirement} /> : check ? <Why check={check} onShow={onShow} />
     : knob ? <Meaning knob={knob} places={bar.places[knob.ref]} onShow={onShow} /> : null
   const deciding = isChosen(bar, 'decide', 'decide')
   const proposal = proposalWords(bar)

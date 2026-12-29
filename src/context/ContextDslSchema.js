@@ -125,6 +125,12 @@
  *   valueSets[]             sets of values kept to be compared: `{ref: "set_1",
  *                           values: {<variable>: number}, by?, note?}`. They decide
  *                           nothing (context/ValueSets.js; R17 asks the shape).
+ *
+ * ADR-226 additive field (optional, still context/0.7 — same precedent):
+ *   requirements[].kpi.shows
+ *                           which picture says in 3D what the KPI counts, and the
+ *                           `camera_sees` check it is read from: `{picture:
+ *                           "view_width", check: "a_sees"}` (KPI_PICTURES; R0' asks it).
  */
 
 import { PROPOSAL_STATE, PROPOSAL_REF_PREFIX } from './Proposal.js'
@@ -217,6 +223,15 @@ export const VALID_REGION_KINDS = ['aabb']
 
 /** Region axes, canonical order. */
 export const REGION_AXES = ['x', 'y', 'z']
+
+/**
+ * The pictures a KPI can be shown as in the 3D view (ADR-226), each with the one unit it counts in.
+ * Both are read from a `camera_sees` check. Every key is a word of the dictionary (`KpiPicture.test.js`).
+ */
+export const KPI_PICTURES = Object.freeze({
+  view_width:    Object.freeze({ unit: 'mm' }),
+  pixels_per_mm: Object.freeze({ unit: 'px/mm' }),
+})
 
 /**
  * Executable acceptance predicate kinds.

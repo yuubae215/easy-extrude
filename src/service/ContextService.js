@@ -35,6 +35,7 @@ import { compileContext } from '../context/ContextCompiler.js'
 import { CONFLICT_REF_PREFIX } from '../context/ContextDslSchema.js'
 import { layoutForChecks, predicateForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout } from '../context/LayoutReferences.js'
 import { changedThings, trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
+import { kpiPictureOf } from '../context/KpiPicture.js'
 import { knobsOf, withValues } from '../context/ManyTrial.js'
 import { checksNaming } from '../context/SensingCheckOffers.js'
 import { checksAbout } from '../context/DocBuilder.js'
@@ -925,6 +926,21 @@ export class ContextService extends EventEmitter {
     const judged = this._checksOf(doc, this._validate(doc))
     const checks = checksNaming(judged, things.map(t => t.ref))
     return { things, checks, places: trialPlaces(doc, judged.filter(j => checks.some(c => c.ref === j.ref))) }
+  }
+
+  /**
+   * What stands for a requirement's KPI in the 3D view (ADR-226), with the values that are being tried, else
+   * with the decided ones. Null = no such requirement.
+   * @param {string} ref
+   * @param {{values?: import('../context/ManyTrial.js').Values|null, checks?: object[]|null, trial?: {conflict: object, nominal: number|Record<string, number>}|null}} tried
+   *   `values` with the `checks` rows about them, or `trial` = the one value typed for a conflict
+   * @returns {import('../context/KpiPicture.js').KpiPicture|null}
+   */
+  kpiPicture(ref, { values = null, checks = null, trial = null }) {
+    const requirement = (this._doc?.requirements ?? []).find(r => r.ref === ref)
+    if (!requirement) return null
+    const doc = values ? withValues(this._doc, values) : trial ? withTrial(this._doc, trial.conflict, trial.nominal) : this._doc
+    return kpiPictureOf(doc, requirement, checks ?? this._checksOf(doc, trial ? this._validate(doc) : this._validatorResult))
   }
 
   /**

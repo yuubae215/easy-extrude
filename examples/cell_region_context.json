@@ -78,7 +78,7 @@
     {
       "ref": "r_cam_resolution",
       "by": "vision_engineer",
-      "kpi": { "name": "resolution", "expr": "fov_width(v_camera_standoff)", "unit": "px/mm" },
+      "kpi": { "name": "resolution", "expr": "fov_width(v_camera_standoff)", "unit": "px/mm", "shows": { "picture": "pixels_per_mm", "check": "a_sees_workpiece" } },
       "criterion": { "op": ">=", "value": 10 },
       "constrains": ["v_camera_standoff"],
       "negotiability": "should",

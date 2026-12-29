@@ -1,0 +1,153 @@
+/** ADR-226 — a KPI's picture is measured from the cell, by the file that ships as well as by hand. */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { kpiPictureOf, AGREES_WITHIN } from './KpiPicture.js'
+import { validateContext } from './ContextValidator.js'
+import { layoutForChecks, predicateForChecks } from './LayoutReferences.js'
+import { answerCheck } from './PoseChecks.js'
+import { armFromUrdf } from './ArmPreconditions.js'
+import { judgeCameraSees, resolveSensingOperands } from './SensingPreconditions.js'
+import { withValues } from './ManyTrial.js'
+import { removeDocEntry } from './DocBuilder.js'
+import { robotModelById } from '../domain/robotModel.js'
+import { pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
+import { KPI_PICTURES } from './ContextDslSchema.js'
+import { QUOTIENT_TABLE, canonicalKeyIn } from './SynonymQuotient.js'
+
+const read = (name) => JSON.parse(readFileSync(new URL(`../../examples/${name}_context.json`, import.meta.url), 'utf8'))
+const armOf = (id) => armFromUrdf(id, readFileSync(new URL(`../../${robotModelById(id).urdf}`, import.meta.url), 'utf8'))
+/** The rows of the checks a picture is read from, as the service makes them. */
+const rowsOf = (doc) => doc.acceptance.filter(c => c.predicate?.kind === 'camera_sees').map(c => {
+  const predicate = predicateForChecks(c.predicate, doc)
+  return { ref: c.ref, predicate, needs: [], ...answerCheck(predicate, layoutForChecks(doc), armOf) }
+})
+const pictureOf = (doc, ref) => kpiPictureOf(doc, doc.requirements.find(r => r.ref === ref), rowsOf(doc))
+const near = (got, want, by = 1e-6) => assert.ok(Math.abs(got - want) < by, `${got} ≠ ${want}`)
+const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
+
+/** A camera looking straight down from 1000 over the middle of a box whose top is at 600: 400 mm. */
+const cell = ({ fov = { horizontal: 0.2, vertical: 0.1 }, resolution = { width: 2000, height: 1000 }, kpi = {}, x = 0 } = {}) => ({
+  version: 'context/0.7', meta: { name: 'c' }, actors: [{ ref: 'a' }], given: [], variables: [{ ref: 'v_h', domain: [0, 2000], unit: 'mm' }], decisions: [{ ref: 'd', resolves: 'conflict_v_h', nominal: 1000 }],
+  requirements: [{ ref: 'r', by: 'a', owner: 'a', constrains: ['v_h'], criterion: { op: '>=', value: 100 }, kpi: { name: 'width', unit: 'mm', shows: { picture: 'view_width', check: 'sees' }, ...kpi } }],
+  specification: { layout: { entities: [
+    { ref: 'cam', type: 'CoordinateFrame', name: 'Camera', position: { x, y: 0, z: { $variable: 'v_h' } }, rotation: { x: 1, y: 0, z: 0, w: 0 }, camera: { fovHalfAngles: fov, ...(resolution && { resolution }) } },
+    { ref: 'part', type: 'Solid', name: 'Part', position: { x: 0, y: 0, z: 550 }, dimensions: { x: 60, y: 40, z: 100 } },
+  ] } },
+  acceptance: [{ ref: 'sees', mode: 'static', predicate: { kind: 'camera_sees', camera: 'cam', target: 'part' } }],
+})
+
+test('the width is that of the view at the part\'s nearest side, and the frame lies there', () => {
+  const p = pictureOf(cell(), 'r')
+  near(p.measured, 2 * 400 * Math.tan(0.2))
+  near(far(...p.span), p.measured)
+  for (const c of p.frame) near(c.z, 600)
+  near(p.at.x, 0); near(p.at.y, 0); near(p.at.z, 600)
+  near(far(p.neededLines[0][0], p.neededLines[1][0]), 100)
+  // The part is not in the middle of the picture: the spot stays on the part.
+  near(pictureOf(cell({ x: 30 }), 'r').at.x, 0)
+})
+
+test('what the frame just holds the check calls seen, and a hair more it does not', () => {
+  const doc = cell(), p = pictureOf(doc, 'r'), layout = layoutForChecks(doc)
+  const { operands } = resolveSensingOperands(doc.acceptance[0].predicate, layout)
+  const seesPoint = (x) => judgeCameraSees({ ...operands, target: { ref: 'dot', corners: [{ x, y: 0, z: 600 }] } }).pass
+  assert.equal(seesPoint(p.measured / 2 - 0.01), true)
+  assert.equal(seesPoint(p.measured / 2 + 0.01), false)
+})
+
+test('pixels on a millimetre: the image\'s width over the view\'s', () => {
+  const kpi = { unit: 'px/mm', shows: { picture: 'pixels_per_mm', check: 'sees' } }
+  near(pictureOf(cell({ kpi }), 'r').measured, 2000 / (2 * 400 * Math.tan(0.2)))
+  const none = pictureOf(cell({ kpi, resolution: null }), 'r')
+  assert.equal(none.kind, 'things')
+  assert.match(pictureSays(none), /No picture yet: camera "cam" declares no resolution/)
+})
+
+test('a formula that says another number than the cell is told apart from one with rounded constants', () => {
+  const measured = pictureOf(cell(), 'r').measured
+  const at = (share) => pictureOf(cell({ kpi: { expr: `${(measured * share).toFixed(4)} + v_h - v_h` } }), 'r')
+  assert.equal(at(1 + AGREES_WITHIN * 0.9).agrees, true)
+  assert.equal(pictureSays(at(1.01)), '')
+  assert.equal(at(1.1).agrees, false)
+  assert.match(pictureSays(at(1.1)), /The 3D view measures 162 mm, the formula says 178/)
+  // Whether it is met is the formula's answer.
+  assert.deepEqual([at(1).status, at(0.5).status, pictureOf(cell(), 'r').status], ['pass', 'fail', null])
+})
+
+test('a value nobody decided gives no picture, says so, and still points at what it moves', () => {
+  const doc = { ...cell(), decisions: [] }, p = pictureOf(doc, 'r')
+  assert.deepEqual([p.kind, p.things.map(t => t.name)], ['things', ['Camera']])
+  assert.match(p.reason, /v_h/)
+  assert.equal(p.things[0].position, null)
+})
+
+test('a KPI without a picture points at what its values place, or says that nothing stands by it', () => {
+  const doc = cell({ kpi: { shows: undefined } })
+  assert.deepEqual(pictureOf(doc, 'r'), { kind: 'things', ref: 'r', by: 'values', reason: null, things: [{ ref: 'cam', name: 'Camera', position: { x: 0, y: 0, z: 1000 }, rotation: { x: 1, y: 0, z: 0, w: 0 }, size: null }] })
+  // By a decision's name too, as well as by the variable's.
+  doc.specification.layout.entities[0].position.z = { $decision: 'd' }
+  assert.equal(pictureOf(doc, 'r').by, 'values')
+  doc.requirements[0].constrains = []
+  doc.specification.trace = [{ from: 'r', to: 'part', kind: 'constrains' }, { from: 'r', to: 'constraint:a→b', kind: 'constrains' }]
+  assert.deepEqual([pictureOf(doc, 'r').by, pictureOf(doc, 'r').things.map(t => t.name)], ['trace', ['Part']])
+  doc.specification.trace = []
+  assert.equal(pictureSays(pictureOf(doc, 'r')), 'Nothing in the 3D view stands by this KPI.')
+})
+
+test('the camera on the arm: the frame is where the check has the lens, and the pose is the one that takes it', () => {
+  const doc = withValues(read('cell_together'), { v_picture_distance: 460 }), p = pictureOf(doc, 'r_part_off_its_spot')
+  assert.equal(p.kind, 'view_width')
+  assert.deepEqual(pictureLabels(p), { has: 'sees 186 mm', needs: 'needs at least 160' })
+  assert.equal(p.agrees, true)
+  assert.ok(p.seen && !p.armless && p.pose.joints.length === 6)
+  near(far(p.eye, p.at), 460, 1e-3)
+  assert.deepEqual(pictureLabels(pictureOf(doc, 'r_detail')), { has: '13.1 px', needs: 'at least 12' })
+  const away = pictureOf(withValues(doc, { v_picture_distance: 1500 }), 'r_part_off_its_spot')
+  assert.ok(away.armless && away.pose === null)
+  assert.match(pictureSays(away), /No pose of the arm takes this picture/)
+})
+
+test('every shipped file whose KPI names a picture gives one that agrees with its formula', () => {
+  let asked = 0
+  for (const name of ['cell_together', 'cell_conflict', 'cell_phase2', 'cell_region']) {
+    const doc = read(name)
+    assert.deepEqual(validateContext(doc).errors, [], name)
+    const at = name === 'cell_phase2' ? withValues(doc, { v_working_distance: 400 }) : doc
+    for (const r of doc.requirements.filter(r => r.kpi?.shows)) {
+      asked++
+      const p = pictureOf(at, r.ref)
+      assert.equal(p.kind, r.kpi.shows.picture, `${name} ${r.ref}: ${p.reason}`)
+      assert.equal(p.agrees, true, `${name} ${r.ref}: ${p.measured} against ${p.formula}`)
+    }
+  }
+  assert.equal(asked, 6)
+})
+
+test('a file that names a picture wrongly is refused with the reason', () => {
+  const errors = (kpi, acceptance) => validateContext({ ...cell({ kpi }), ...(acceptance ? { acceptance } : {}) }).errors.join('\n')
+  assert.equal(errors({}).includes('kpi.shows'), false)
+  assert.match(errors({ shows: { picture: 'nice', check: 'sees' } }), /kpi.shows.picture "nice" is not valid. Use one of: view_width, pixels_per_mm/)
+  assert.match(errors({ unit: 's' }), /counts mm, but the KPI is in s/)
+  assert.match(errors({ shows: { picture: 'view_width' } }), /does not ask what a camera sees/)
+  assert.match(errors({}, [{ ref: 'sees', mode: 'static', predicate: { kind: 'hand_fits', hand: 'cam', target: 'part' } }]), /does not ask what a camera sees/)
+})
+
+test('a picture whose check is not in the file does not keep the file from opening, and says so', () => {
+  const doc = cell({ kpi: { shows: { picture: 'view_width', check: 'gone' } } })
+  assert.deepEqual(validateContext(doc).errors.filter(e => /shows/.test(e)), [])
+  assert.match(pictureSays(pictureOf(doc, 'r')), /No picture yet: it is read from the check “gone”, which is not in the file/)
+})
+
+test('a check that is removed takes the pictures read from it along, and leaves the number', () => {
+  const doc = cell(), after = removeDocEntry(doc, 'check', 'sees')
+  assert.deepEqual(after.requirements[0].kpi, { name: 'width', unit: 'mm' })
+  assert.deepEqual(validateContext(after).errors.filter(e => /shows/.test(e)), [])
+  assert.ok(doc.requirements[0].kpi.shows, 'the document it was given stays')
+})
+
+test('the dictionary\'s picture words and the pictures name the same things, both ways', () => {
+  assert.deepEqual(QUOTIENT_TABLE.filter(e => e.cat === 'kpiPicture').map(e => e.key).sort(), Object.keys(KPI_PICTURES).sort())
+  assert.equal(canonicalKeyIn('写る幅', 'kpiPicture'), 'view_width')
+  assert.equal(canonicalKeyIn('解像度', 'kpiPicture'), 'pixels_per_mm')
+})

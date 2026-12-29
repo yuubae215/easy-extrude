@@ -1,6 +1,8 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { narrateWhyTree } from '../../context/ProvenanceNarrative.js'
 import { explainTerm, TERM } from '../../view/Glossary.js'
+import { COLOR } from '../../theme/tokens.js'
+import { KpiName, KpiShownWords } from './KpiShown.jsx'
 import { TermHint } from '../Chrome/TermHint.jsx'
 
 /**
@@ -115,7 +117,9 @@ export function WhyTreeView() {
                         ▲ top level
                       </span>
                     )}
-                    <span style={{ marginLeft: '5px', fontWeight: isRoot ? 'bold' : 'normal' }}>{n.label}</span>
+                    {n.kind === 'requirement' && n.data?.kpi
+                      ? <KpiName requirementRef={n.ref} style={{ display: 'inline-block', margin: '0 0 0 1px', color: COLOR.textPrimary, fontWeight: isRoot ? 'bold' : 'normal' }}>{n.label}</KpiName>
+                      : <span style={{ marginLeft: '5px', fontWeight: isRoot ? 'bold' : 'normal' }}>{n.label}</span>}
                   </div>
                   {n.kind === 'requirement' && n.data?.kpi?.expr && (
                     <div style={mono}>{n.data.kpi.expr}</div>
@@ -125,6 +129,8 @@ export function WhyTreeView() {
                       criterion: {n.data.criterion.op} {n.data.criterion.value} {n.data.kpi?.unit ?? ''}
                     </div>
                   )}
+                  {n.kind === 'requirement' && n.data?.note && <div data-requirement-note style={{ color: COLOR.textSecondary, marginTop: '1px' }}>{n.data.note}</div>}
+                  {n.kind === 'requirement' && <KpiShownWords requirementRef={n.ref} />}
                   <Ref>{n.ref}</Ref>
                 </div>
               )

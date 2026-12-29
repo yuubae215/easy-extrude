@@ -243,6 +243,7 @@ This directory records the project's design decisions.
 | [ADR-222](ADR-222-carrying-is-asked-with-the-lift-as-a-value.md) | **運べるかを答えの 1 つにし、真っすぐ上げる高さを一緒に決める値にする** (当事者の選択 2026-12-26。D1 `can_carry` は持った部品が両端の間を当たらずに移れるか。D2 `maxTurn` は関節が回ってよい上限で、無ければ背中の上を通る道も yes。D3 再生はこの検査の値で動き、no でも当たる所まで見せる。D4 見本に `v_lift`。D5 案はそれ以上戻せなくなるまで戻す) | Accepted | 2026-12-26 | ADR-214, ADR-215, ADR-221 |
 | [ADR-223](ADR-223-no-move-of-the-cycle-swings-the-arm-round.md) | **腕を大きく回さない上限を、部品へ向かう動きと戻る動きにも掛ける** (当事者の依頼 2026-12-27。D1 `maxTurn` は姿勢の間の 1 回の移動ごと。D2 撮る姿勢は撮る検査から読み、撮れる姿勢の全部から始められる。D3 撮る検査に yes が無ければ運ぶ移動だけを答え、そう添える。D4 再生は答えと同じ計算) | Accepted | 2026-12-27 | ADR-214, ADR-221, ADR-222 |
 | [ADR-224](ADR-224-the-arm-keeps-its-form-between-the-poses.md) | **姿勢の間で腕の形を変えない。関節が回る角度では止めない** (当事者の指摘 2026-12-27。D1 `can_carry` の 3 つの移動は肩・肘・手首の符号を保つ。D2 保てる動きが無ければ、そのわけで no。D3 `maxTurn` は残し、見本の 90° は外す) | Accepted | 2026-12-27 | ADR-221, ADR-222, ADR-223 |
+| [ADR-226](ADR-226-a-kpi-is-shown-as-what-it-counts.md) | **KPI の名前を押すと、それが数えている物を 3D で見せる** (当事者の選択 2026-12-29。D1 KPI は `shows` で図の種類と検査の名前を持てる、任意。D2 図の数字は場面から測り、合否は式のまま — 仮の決め方。D3 図の無い KPI は関係する物を示す。D4 一度に 1 つ、バーと要求パネルから同じ図) | Accepted | 2026-12-29 | ADR-197, ADR-206, ADR-214, ADR-215 |
 
 ## How to Add a New ADR
 

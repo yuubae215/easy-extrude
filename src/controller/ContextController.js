@@ -123,6 +123,8 @@ import { regionResolveTransitions } from '../view/RegionGhostMath.js'
 import { RegionResolveEffect } from '../view/RegionResolveEffect.js'
 import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { TrialView } from '../view/TrialView.js'
+import { KpiPictureView } from '../view/KpiPictureView.js'
+import { KpiPictureController } from './KpiPictureController.js'
 import { CyclePartView } from '../view/CyclePartView.js'
 import { keepValues, noteValueSet, removeValueSet, sameValues } from '../context/ValueSets.js'
 import { ManyTrialController } from './ManyTrialController.js'
@@ -222,7 +224,7 @@ export class ContextController {
     this._many = new ManyTrialController({
       ctxService: this._ctxService,
       setBar: bar => this._setValueBar(bar),
-      setCycle: shown => useUIStore.getState().actions.contextSetCycle(shown),
+      setCycle: shown => { useUIStore.getState().actions.contextSetCycle(shown); this._kpi.sync() },
       handOf: tcpId => this._handShownAt(tcpId),
       createPart: (ref, size) => new CyclePartView(this._ctrl._sceneView.scene, this._drawnBodyOf(ref) ?? { size }),
       poseChanged: () => this._ctrl._graspCtrl?.syncTriedPose?.(),
@@ -240,6 +242,18 @@ export class ContextController {
           this._ctrl._scene.objects.get(id)?.meshView.setVisible(drawn && this._ctrl._service.isExplicitVisible(id))
         }
       },
+    })
+    /** The picture of one KPI in the 3D view (ADR-226). */
+    this._kpi = new KpiPictureController({
+      bar: () => (this._valueBar?.kind === 'many' ? this._valueBar : null),
+      isPanelOpen: () => this.isNegotiation,
+      tab: () => useUIStore.getState().context.inspectorTab,
+      isCyclePlayed: () => useUIStore.getState().context.cycle !== null,
+      pictureOf: (ref, values, checks) => this._ctxService.kpiPicture(ref, { values, checks, trial: values ? null : this._triedConflict() }),
+      standsOnScreen: ref => this._standsOnScreen(ref),
+      createView: () => new KpiPictureView(document.body),
+      bringIntoView: points => this._ctrl.bringPointsIntoView(points, { near: true }),
+      setShown: shown => { useUIStore.getState().actions.contextSetKpiShown(shown); this._ctrl._graspCtrl?.syncTriedPose?.() },
     })
     /** While the bar is open: the pixels a check asked across each thing it was turned from (ADR-210 D2). */
     this._pixelsAsked = new Map()
@@ -372,6 +386,7 @@ export class ContextController {
     registerCallback('onValueBarClose',          ()           => this.closeValueBar())
     registerCallback('onShowApprovalSteps',      ()           => this.showApprovalSteps())
     registerCallback('onChooseLook',             (check, what) => this.chooseLook(check, what))
+    registerCallback('onShowKpi',                (ref)        => this._kpi.toggle(ref))
     registerCallback('onShowTried',              (ref)        => this.showTried(ref))
     registerCallback('onAskForDecision',         (by)         => this.askForDecision(by))
     registerCallback('onContextExit',            ()           => this.exit())
@@ -2900,6 +2915,7 @@ export class ContextController {
       this._trial?.view.dispose()
       this._trial = null
       ui.contextSetTrial(null)
+      this._kpi.sync()
       return
     }
     const { things, checks, places } = this._ctxService.tryValue(conflict, nominal)
@@ -2912,6 +2928,7 @@ export class ContextController {
     ui.contextSetTrial({ conflict: conflictRef, variable: conflict.variable, nominal, words: valueWords(nominal, unit),
       drawn: things.filter(t => t.shape).map(t => t.name), 
       later: things.filter(t => !t.shape && !t.nowhere && !places.some(p => p.ref === t.ref)).map(t => t.name), nowhere: things.filter(t => t.nowhere).map(t => t.name), checks })
+    this._kpi.sync()
   }
 
   /**
@@ -2999,7 +3016,23 @@ export class ContextController {
   _setValueBar(bar) {
     this._valueBar = bar
     useUIStore.getState().actions.contextSetValueBar(bar)
+    this._kpi.sync()
   }
+
+  /** The conflict whose value is typed, with that value; null while none is. */
+  _triedConflict() {
+    const conflict = this._trial && this._ctxService.getValidatorResult()?.conflicts.find(c => c.ref === this._trial.conflictRef)
+    return conflict ? { conflict, nominal: this._trial.nominal } : null
+  }
+
+  /** Where the screen has a thing whose place the document does not say: the hand, and what hangs on it, where the arm shows them. */
+  _standsOnScreen(ref) {
+    const id = this._ctxService.sceneIdForRef(ref)
+    return id === null ? null : this._handShownAt(id)?.position ?? this._ctrl._carriedAt.get(id) ?? this._ctrl._service.entityWorldPosition(id)
+  }
+
+  /** Another thing is asked of the arm: a KPI's picture that has it leaves. */
+  endKpiPicture() { this._kpi.toggle(null) }
 
   /**
    * Show the proposed value of a variable that waits for approval, under the 3D view it is
@@ -3385,6 +3418,7 @@ export class ContextController {
       // Ghost mode: refresh the 3-D persona ghosts too — the matrix repaint
       // above and the 3-D overlay must not diverge (ADR-065 Phase 5).
       if (this._mode === 'ghost') this._refreshRegionGhosts()
+      this._kpi.sync()
     } else if (this._mode === 'author') {
       // A committed / undone region edit regenerated the scene — re-hide the
       // derived meshes, resync the edit clone, and recolour from the new doc.
@@ -3502,6 +3536,7 @@ export class ContextController {
     ctrl._graspCtrl?.disposeSampleView()
     ui.contextEnd()
     this._mode = null
+    this._kpi.sync()
     this._provenanceSceneId = null
     // The mode just changed, and bands are `f(mode, selection)` — leaving ghost
     // mode hands the layer back to the selection, so re-derive instead of
@@ -3526,6 +3561,7 @@ export class ContextController {
       this._intakeGhost.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     }
     this._trial?.view.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, useUIStore.getState().context.lookDrawing)
+    if (this._kpi.isShown) this._kpi.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, this._ctrl._freeView().rect)
     this._many.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
     // Parametric asset ghost pulse (ADR-063 Phase 4) — live, uncommitted preview.
     this._assetPreview?.tick(t)

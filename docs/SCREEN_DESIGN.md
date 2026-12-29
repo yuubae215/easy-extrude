@@ -249,6 +249,11 @@ gate module.
   shows the pose, and `Cycle` plays up to it. In Properties each place to put a part down has a row for it, with `no joint turns more than, in one move (°)`; the
   limit holds for the ways to the part and back as well (ADR-223). Empty = no limit: the arm keeps its form on every move in any case, and
   the answer says so (ADR-224).
+- **What a KPI counts (ADR-226):** a KPI's number pressed in that bar, or its name in the requirements panel (`Overview`, and under each range on `Floor`),
+  is shown in the 3D view: the camera's rays and what it sees at the part, `sees 186 mm` with `needs at least 160` beside it and dashed sides at the needed width; or
+  `1 mm of the part` magnified top left, with the pixels it has next to the pixels it needs, and a line to the part. The arm takes the pose that takes the picture. A KPI without a
+  picture has a blue outline around what its values move, with their names in the words. One at a time; pressed again, it goes. The place for words
+  and `Overview` also say why the number is asked for (the requirement's note).
 - **Deciding on what the bar shows (ADR-219):** `Decide` stands last in that row. Pressed, the place for words asks who decides when nobody is
   known to act, then why, and names what says no; its own `Decide` works once a reason is written. The bar stays, its title says
   `decided`, `Save file` stands in the place for words (nothing is saved by itself), and the values before are a kept set noted `Before deciding`. Opened on values nobody approved, it says `not decided`.
