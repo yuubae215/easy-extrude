@@ -738,7 +738,7 @@ function kpiShowsIssues({ ref, kpi }, acceptance) {
   const check = acceptance.find(c => c?.ref === shows.check)
   return [
     ...(kpi.unit === picture.unit ? [] : [`requirement "${ref}": kpi.shows.picture "${shows.picture}" counts ${picture.unit}, but the KPI is in ${kpi.unit ?? 'no unit'}`]),
-    ...(typeof shows.check !== 'string' || (check && check.predicate?.kind !== 'camera_sees') ? [`requirement "${ref}": kpi.shows.check "${shows.check}" does not ask what a camera sees (camera_sees)`] : []),
+    ...(typeof shows.check !== 'string' || (check && check.predicate?.kind !== picture.check) ? [`requirement "${ref}": kpi.shows.check "${shows.check}" is not a ${picture.check} check, which the picture "${shows.picture}" is read from`] : []),
   ]
 }
 

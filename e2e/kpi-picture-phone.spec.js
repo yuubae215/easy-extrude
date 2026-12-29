@@ -66,13 +66,21 @@ test('a KPI pressed in the bar: its picture on the part, the arm that takes it, 
   }).toBeLessThan(40)
   await shot(page, 'things')
 
-  // Two frames on the hand are a spot without a size: the cell around them stays in sight, and the view outside the bench.
+  // The hand is a spot without a size: the cell around them stays in sight, and the view outside the bench.
   await answer('r_fingers_stay_stiff').tap()
-  await expect(why).toContainText('Its values move')
+  await expect(picture).toHaveAttribute('data-kpi-picture', 'finger_bend')
+  for (const words of ['60 mm', 'bends 0.005 mm', 'at most 0.1']) await expect(picture).toContainText(words)
+  await expect(why).toContainText("Grows with the cube of the finger's length")
   await expect.poll(async () => {
     const [robot, bar] = await Promise.all([page.getByText(/^\S*\s*Robot$/).last().boundingBox(), page.locator('[data-many-count]').boundingBox()])
     return !!robot && robot.x > 0 && robot.x + robot.width < page.viewportSize().width && robot.y > 0 && robot.y < bar.y
   }).toBe(true)
+  await shot(page, 'finger')
+  await store(page, "s.callbacks.onMoveTried('v_hand_length', 260)")
+  await expect(picture).toContainText('170 mm', { timeout: 30_000 })
+  await expect(picture).toContainText('bends 0.123 mm')
+  await shot(page, 'finger-long')
+  await store(page, "s.callbacks.onStartTrialAgain()")
 
   // Let go, taken again, then gone with the bar: nothing stays in the 3D view.
   await page.locator('[data-why-close]').tap()

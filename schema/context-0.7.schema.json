@@ -552,7 +552,7 @@
               "type": "string"
             },
             "shows": {
-              "description": "ADR-226. Which picture in the 3D view says what this KPI counts, and the `camera_sees` check it is read from. Optional: without it the things the KPI's variables place are pointed out. `picture` is bound to KPI_PICTURES; the picture's unit has to be the KPI's.",
+              "description": "ADR-226. Which picture in the 3D view says what this KPI counts, and the check it is read from (`camera_sees`; `hand_fits` for `finger_bend`). Optional: without it the things the KPI's variables place are pointed out. `picture` is bound to KPI_PICTURES; the picture's unit has to be the KPI's.",
               "type": "object",
               "additionalProperties": false,
               "required": [
@@ -563,7 +563,8 @@
                 "picture": {
                   "enum": [
                     "view_width",
-                    "pixels_per_mm"
+                    "pixels_per_mm",
+                    "finger_bend"
                   ]
                 },
                 "check": {

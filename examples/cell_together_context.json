@@ -360,7 +360,11 @@
       "kpi": {
         "name": "finger bending",
         "expr": "(v_hand_length - 90) * (v_hand_length - 90) * (v_hand_length - 90) / 40000000",
-        "unit": "mm"
+        "unit": "mm",
+        "shows": {
+          "picture": "finger_bend",
+          "check": "a_hand_fits"
+        }
       },
       "criterion": {
         "op": "<=",
