@@ -142,10 +142,9 @@ test('one name dragged onto another joins them, and a press on the line parts th
 test('a frame changes parent from the graph, and what cannot be joined says why', async ({ page }) => {
   await openCell(page)
   await show(page, 'Graph').click()
-  // A support is declared elsewhere: it is said, with no button that would do nothing.
+  // What it stands on is read from where it is: no button to take it away, a name to press.
   await node(page, 'Output tray').click()
-  await expect(relation(page, 'resting on Workbench')).toContainText('set in Properties')
-  await expect(relation(page, 'resting on Workbench').getByRole('button')).toHaveCount(0)
+  await expect(relation(page, 'on Workbench').getByRole('button')).toHaveText(['Workbench'])
   await expect(strip(page).getByRole('button', { name: 'Change parent…' })).toHaveCount(0)
 
   for (let round = 0; round < 2; round++) {

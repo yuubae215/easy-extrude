@@ -1,0 +1,184 @@
+GOALS adr225_what_a_thing_stands_on_is_read_from_where_it_is
+
+goal WhatHoldsAThingIsReadInOnePanel
+uuid 40743bd0-fd42-4661-8d34-68a7018b592f
+summary "ADR-225 は p_operate を上げる: 置いた物が今どれに載っているかを、左パネルだけで読める"
+state ToBeDeveloped
+labels schema-adr, adr-225, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-225-what-a-thing-stands-on-is-read-from-where-it-is.md"
+
+    context OnlyDeclarationsWereSaid
+    uuid 443b0dca-90fa-4162-b769-88c3fd61d4eb
+    summary "現状: 一覧とグラフに出るのは宣言した載り方だけで、置いただけの物は何も言わず、動かした後も宣言のまま言い続けた。グラフでは固定と載っているが同じ破線だった (2026-12-29 の実測)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid e91fdb47-51ce-47bf-b6ac-5ded516e5b71
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 2121010f-a89d-44da-8348-c335fe187a3a
+        summary "結論まで安く速く着く: 作る前に、いまの一覧とグラフの写真を付けて直し方を当事者に選んでもらった"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 9940a9d7-2c0f-48db-9405-bc2de8ba63c2
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 10602555-fae1-4149-b73d-e4246273f50d
+                summary "1 段で、上に置いただけの物が相手の名前を言い、外すと言わなくなる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 48e6f41b-1e3a-499e-b93b-1efc49576a99
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 1b81f475-cfdf-4ca1-8a3a-bd1648dc13b5
+                    summary "実際の載り方と宣言の組から、行の言葉が決まることを問う"
+                    artifacts
+                    - "src/view/RowRelations.test.js"
+
+                goal StageTrial
+                uuid 5b069120-12a2-4b85-95a3-f651530a58bd
+                summary "当事者が自分のスマホの左パネルで、何が何に載っているかを読める"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 83f1b647-1999-4d28-bef7-97a46d377c0d
+                    summary "工数: 見積 当事者 3 分"
+
+                    assumption ReadWhatHoldsWhatOnThePhone
+                    uuid ef6a50d6-dd1b-4001-886e-8e56e3dd3254
+                    summary "当事者の実利用待ち: 左上の Scene を開き、上に載せた物の名前の下に相手が出るか、相手の名前を押すと 3D でどれか分かるか、Graph の点線と破線の違いが分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 60c73cd4-679c-4bf1-ba0f-2c590e18ef4e
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid b651347a-7748-442d-b1ec-1e7423657267
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid c6e943e0-9bdd-4b6a-bc09-c20ec30ae7ec
+                summary "載り方は、置いてある位置から読む"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 8281bd4a-78ec-412f-a5c4-150a8b5c7b9d
+                    summary "一般形: 今どうであるかは測って導き、保存しない。崩れ: 支えは複数ありうるのに、言うのは 1 つ"
+
+                    justification D1Rejected
+                    uuid 4aa87a04-45ae-4128-a623-59cf0fd9c107
+                    summary "却下: 置いたときに宣言を自動で書く — 宣言は人の言葉で、動かすたびに書き換わる"
+
+                    solution D1Evidence
+                    uuid 99bc88b1-35c4-408d-aad5-1195ca62a730
+                    summary "上に置く・外す・戻す・相手を隠すの各場面で、言葉が置いてある状態に付いていくことを問う"
+                    artifacts
+                    - "e2e/row-relations.spec.js"
+
+                goal D2Decision
+                uuid 1cc4bcf9-ae61-493a-a35e-12b54669a226
+                summary "宣言と違うときは、両方を言う"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 3c5473e5-46bf-4af3-97d8-41b825ae2702
+                    summary "一般形: 期待と実測を並べ、食い違いを見せる"
+
+                    justification D2Rejected
+                    uuid 0324a7d6-dd59-413b-9410-f87f74add094
+                    summary "却下: 実際の相手だけを言う — 崩れた宣言に誰も気づかない"
+
+                    solution D2Evidence
+                    uuid 1c4ce63f-20bb-486d-9cea-307f7602f0e5
+                    summary "宣言した相手に載っていないときの言葉を問う"
+                    artifacts
+                    - "src/view/RowRelations.test.js"
+
+                goal D3Decision
+                uuid 4fda03ec-0429-4783-8f36-3fdbfbaaef8d
+                summary "相手の名前を押すと、その物が 3D で選ばれ、パネルの外に見える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 4e02d8c6-6159-4dc6-9d29-c49a3e52377a
+                    summary "一般形: 名前はそれが指す物への入口になる (ADR-201 と同じ形)"
+
+                    justification D3Rejected
+                    uuid 6d4d0ff9-9a69-41fb-8d06-91e6eec5a671
+                    summary "却下: 押せない文字のまま — どの物かを 3D で探すことになる"
+
+                    solution D3Evidence
+                    uuid 71cd1336-efa2-4daf-80df-16cd787c7476
+                    summary "スマホの大きさで名前を押し、選ばれた物が引き出しの外に出ることと、引き出しに覆われる範囲の計算を問う"
+                    artifacts
+                    - "e2e/row-relations.spec.js"
+                    - "src/view/EdgeOccupancy.test.js"
+
+                goal D4Decision
+                uuid 75453f9d-e2df-4e1a-a37f-a623e45e57f7
+                summary "グラフの線は、載っているを点線、固定を破線にする"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 7fbb598b-3a4e-46cb-b079-d509dfa5ce10
+                    summary "一般形: 違う関係には違う線を使い、凡例で名前を付ける"
+
+                    justification D4Rejected
+                    uuid b6435499-d489-4240-ba51-88466d9a60bb
+                    summary "却下: 色で分ける — 色はリンクの種類が使っている"
+
+                    solution D4Evidence
+                    uuid dc07bf3a-a5b8-4495-9ff0-9214c653b67f
+                    summary "木の線が載り方を区別することと、凡例を問う"
+                    artifacts
+                    - "src/view/LinkNetworkLayout.test.js"
+                    - "e2e/scene-graph.spec.js"
+
+                goal D5Decision
+                uuid d2774560-093d-4813-85ca-ff0314ce7a35
+                summary "入れ子になっていても、載っている相手は言う"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 2ce0b12a-a14f-4371-82ff-16c00faf12c0
+                    summary "一般形: 別の事実は、一致していても別に言う"
+
+                    justification D5Rejected
+                    uuid 4a0f3a07-f742-4779-933f-50f73419d10e
+                    summary "却下: 入れ子の相手と同じなら黙る — 載っていないのか、書いていないのかが分からない"
+
+                    solution D5Evidence
+                    uuid bebef547-051a-469f-b60a-fd3b43c07854
+                    summary "入れ子の中の物も相手を言うことを問う"
+                    artifacts
+                    - "e2e/row-relations.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid fcf2fef7-c30a-4df4-9eef-e95bf53fcc72
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 75f2a0ce-41e4-4299-9f68-dae417e5d98d
+            summary "残しと崩れごとに論じる"
+
+                goal OneHolderIsNamed
+                uuid 7d4634b2-555a-4dd8-85fd-5de7427d3915
+                summary "2 つの物にまたがって載った物が、相手を 1 つしか言わないことを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenAThingSpansTwo
+                    uuid 7bb2b55b-5909-4868-ba94-869e1fa87f85
+                    summary "崩れを開き直す条件: 当事者が、2 つの台にまたがる物の相手が足りないことに困る"
+
+                    solution TheLimitIsWritten
+                    uuid d02edac9-1163-4e00-b09a-50e4547bd965
+                    summary "どちらを言うかを決定の記録に書いた"
+                    artifacts
+                    - "docs/adr/ADR-225-what-a-thing-stands-on-is-read-from-where-it-is.md"

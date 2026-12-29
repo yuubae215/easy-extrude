@@ -11,6 +11,7 @@ import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { RowMark, WordBadge } from './RowGlyphs.jsx'
+import { PartnerName } from './PartnerName.jsx'
 import { SceneGraph } from './SceneGraph.jsx'
 import { LONG_PRESS } from '../../view/LongPress.js'
 import { BOTTOM_TIER, bottomEdgeOffset, LEFT_DOCK, LEFT_DRAWER_WIDTH } from '../../view/EdgeOccupancy.js'
@@ -129,12 +130,19 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
   const held = useRef(false)   // the press opened the menu, so its click selects nothing
   const endPress = () => { clearTimeout(press.current?.timer); press.current = null }
   useEffect(() => endPress, [])
+  const downAt = useRef(null)  // where the finger or the mouse came down
   const handlePointerDown = (e) => {
     held.current = false
-    if (e.pointerType !== 'touch' || picking || editing || e.target.closest('button, [role="button"]')) return
+    downAt.current = { x: e.clientX, y: e.clientY }
+    if (e.pointerType !== 'touch' || picking || editing || e.target.closest('button:not([data-partner]), [role="button"]')) return
     const { clientX: x, clientY: y } = e
     endPress()
     press.current = { x, y, timer: setTimeout(() => { press.current = null; held.current = true; openMenu(x, y) }, LONG_PRESS.ms) }
+  }
+  // Held, the partner's name opened this row's menu like the rest of the row; its click shows nothing.
+  const showPartner = (partnerId) => {
+    if (held.current) { held.current = false; return }
+    callbacks.outlinerOnShowPartner?.(partnerId)
   }
   const handlePointerMove = (e) => {
     if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > LONG_PRESS.slop) endPress()
@@ -290,7 +298,15 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
       {ifcEntry && <WordBadge color={ifcEntry.color} dimStyle={dimStyle}>{ifcEntry.label}</WordBadge>}
       {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
       </div>
-      {/* What it rests on and what it is linked to, by name (ADR-205). Nesting says the rest. */}
+      {/* What it stands on (ADR-225), then what it is linked to (ADR-205), by name. */}
+      {row.on && (
+        <div data-row-relation data-row-on style={{
+          color: COLOR.textSecondary, fontSize: size.relationText, lineHeight: '15px', ...dimStyle,
+          ...(size.oneLine ? { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }),
+        }}>
+          on <PartnerName partner={row.on} onShow={picking ? undefined : showPartner} pressedAt={downAt} />
+        </div>
+      )}
       {relationLines(row.relations).map(line => (
         <div key={line} data-row-relation style={{
           color: COLOR.textSecondary, fontSize: size.relationText, lineHeight: '15px', overflow: 'hidden', ...dimStyle,

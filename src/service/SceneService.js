@@ -103,7 +103,7 @@ import { getIFCClassEntry } from '../domain/IFCClassRegistry.js'
 import { hollowBodyGap, sizeOfCorners } from '../domain/hollowBody.js'
 import {
   PLACEMENT, SUPPORT_TOLERANCE,
-  placementOf, restsOnSurfaces, resolvePlacementDelta, resolveFaceExtrudeDistance, supportUnder,
+  placementOf, restsOnSurfaces, resolvePlacementDelta, resolveFaceExtrudeDistance, supportUnder, landingGroundZ,
   stackAssistApplies, supportProbeOf, footprintSamplesFor, bottomZFor,
   probeNeedsWorldOrigin, providesSupportSurface,
 } from '../domain/placement.js'
@@ -3102,25 +3102,28 @@ export class SceneService extends EventEmitter {
    *
    * @param {{x:number, y:number}[]} samples2D
    * @param {Iterable<string>} [excludeIds]
+   * @param {number} [groundZ]  the level that catches a thing when nothing higher does:
+   *   0, or lower for a thing that stands below the ground (`landingGroundZ`)
+   * @param {{fromZ?: number, hiddenToo?: boolean}} [how]  look down from this height (default:
+   *   above everything), and whether a body taken off the screen still counts
    * @returns {{ z: number, entityId: string|null }}
    */
-  highestSurfaceAt(samples2D, excludeIds = []) {
+  highestSurfaceAt(samples2D, excludeIds = [], groundZ = 0, { fromZ = 10000, hiddenToo = false } = {}) {
     const exclude = excludeIds instanceof Set ? excludeIds : new Set(excludeIds)
     // 「支える側になれるか」は種ではなく宣言が決める (ADR-102 §Decision 2)。
     // ここに在った `!(o instanceof MeasureLine)` が、載る側を方針へ移した
     // ADR-098 の後も残っていた最後の種の門である。`cuboid?.visible` は
     // 種の判定ではなく描画の事実 (見えない物には載れない) なので残す。
     const targets = [...this._model.objects.values()]
-      .filter(o => !exclude.has(o.id) && providesSupportSurface(o) && o.meshView?.cuboid?.visible)
+      .filter(o => !exclude.has(o.id) && providesSupportSurface(o) && (hiddenToo ? o.meshView?.cuboid : o.meshView?.cuboid?.visible))
     const meshToId = new Map(targets.map(o => [o.meshView.cuboid, o.id]))
     const targetMeshes = targets.map(o => o.meshView.cuboid)
-    const RAY_TOP = 10000
     const downDir = new Vector3(0, 0, -1)
     const ray = new Raycaster()
     let best = null
     let bestId = null
     for (const s of samples2D) {
-      ray.set(new Vector3(s.x, s.y, RAY_TOP), downDir)
+      ray.set(new Vector3(s.x, s.y, fromZ), downDir)
       const hits = ray.intersectObjects(targetMeshes)
       if (hits.length > 0) {
         const hz = hits[0].point.z
@@ -3130,9 +3133,25 @@ export class SceneService extends EventEmitter {
         }
       }
     }
-    // The ground plane (Z=0) is the implicit lowest landing surface (ADR-071).
-    if (best === null || best < 0) return { z: 0, entityId: null }
+    // The ground is the implicit lowest landing surface (ADR-071).
+    if (best === null || best < groundZ) return { z: groundZ, entityId: null }
     return { z: best, entityId: bestId }
+  }
+
+  /**
+   * The surface a thing with this bottom could be standing on: a body, also one
+   * below Z = 0, or the thing's own ground (its floor, else Z = 0). A thing that
+   * hangs below its ground over nothing gets that ground, so `supportUnder`
+   * still answers "nothing holds it". It looks down from the bottom itself, so a
+   * shelf above does not hide what is underneath, and a body holds what stands on
+   * it whether or not it is shown.
+   * @returns {{ z: number, entityId: string|null }}
+   */
+  _surfaceUnder(obj, samples2D, bottomZ) {
+    const ground = this._floorZOf(obj) ?? 0
+    const hit = this.highestSurfaceAt(samples2D, [obj.id], Math.min(ground, bottomZ),
+      { fromZ: bottomZ + SUPPORT_TOLERANCE, hiddenToo: true })
+    return hit.entityId === null ? { z: ground, entityId: null } : hit
   }
 
   // ── Placement policy (ADR-097) ────────────────────────────────────────────
@@ -3251,8 +3270,23 @@ export class SceneService extends EventEmitter {
     if (samples.length === 0) return null
     const bottomZ = this._bottomZOf(obj)
     if (bottomZ === null) return null
-    const { z, entityId: surfaceId } = this.highestSurfaceAt(samples, [entityId])
+    const { z, entityId: surfaceId } = this._surfaceUnder(obj, samples, bottomZ)
     return supportUnder({ bottomZ, surfaceZ: z, surfaceEntityId: surfaceId })
+  }
+
+  /**
+   * What stands on what right now, read from where the things are (ADR-225). A
+   * thing on the ground, or in the air, is not in the answer.
+   * @returns {Array<{subject: string, of: string}>}
+   */
+  restingPairs() {
+    const pairs = []
+    for (const obj of this._model.objects.values()) {
+      if (!restsOnSurfaces(placementOf(obj))) continue
+      const held = this.supportOf(obj.id)
+      if (held?.kind === 'entity') pairs.push({ subject: obj.id, of: held.id })
+    }
+    return pairs
   }
 
   /**
@@ -3466,11 +3500,14 @@ export class SceneService extends EventEmitter {
    *   axis-constrained grab. Only the hand's gestures pass it — a typed number or
    *   the N-panel fields go exactly where they say (ADR-185 D1).
    * @returns {{stacking: boolean, stackContact: {x:number,y:number,z:number,entityId:string|null}|null, refused: string|null,
+   *            stoppedAtFloorZ: number|null,
    *            faceSnap: {partnerId: string, face: string, x:number, y:number, z:number}|null}}
    *   the stack-assist outcome, for the caller's snap FX (the handler owns the
    *   feedback, the service owns the geometry), and the reason the policy kept
    *   part of the request from happening — today only a zone height that would
    *   put a member on two floors (ADR-170 D5). The caller shows it (原則 #11).
+   *   `stoppedAtFloorZ` — the active thing's floor kept it above the asked height;
+   *   a typed number says so, a drag shows it by stopping.
    */
   applyPreviewTranslation(segStartCorners, segStartPositions, worldDelta, options = {}) {
     const { stackAssist = false, activeId = null, faceAssist = null } = options
@@ -3490,6 +3527,8 @@ export class SceneService extends EventEmitter {
     const appliedDeltas = new Map()
     /** @type {string[]} reasons the policy refused part of the request (ADR-170 D5) */
     const refusals = []
+    /** @type {number|null} the floor that stopped the active thing short of the asked height */
+    let stoppedAtFloorZ = null
     // Zones first: a member's floor is its zone's height, and when the zone moves
     // in the same gesture that height is the zone's segment start plus the delta
     // the policy gave it (ADR-170 S2) — so the zone's delta has to be known
@@ -3502,6 +3541,9 @@ export class SceneService extends EventEmitter {
       if (!obj) continue
       const delta = this._policyDelta(obj, startCorners, worldDelta, movingIds, refusals, elevationOf)
       appliedDeltas.set(id, delta)
+      if (id === activeId && placementOf(obj) === PLACEMENT.RESTING && delta.z - worldDelta.z > SUPPORT_TOLERANCE) {
+        stoppedAtFloorZ = this._floorZOf(obj, elevationOf)
+      }
       this._applyEntityDelta(obj, startCorners, segStartPositions?.get(id), delta)
     }
 
@@ -3509,7 +3551,7 @@ export class SceneService extends EventEmitter {
       ? this._applyStackAssist(segStartCorners, segStartPositions, appliedDeltas, activeId, movingIds, elevationOf)
       : null
     return {
-      stacking: stackContact !== null, stackContact, refused: refusals[0] ?? null,
+      stacking: stackContact !== null, stackContact, refused: refusals[0] ?? null, stoppedAtFloorZ,
       faceSnap: faceSnap ? { partnerId: faceSnap.partnerId, face: faceSnap.face, ...faceSnap.point } : null,
     }
   }
@@ -3655,7 +3697,8 @@ export class SceneService extends EventEmitter {
 
     // The surface's id is evidence for what to offer after the move (ADR-182:
     // "landed on it by stacking") — the same probe, so not a second reading.
-    const { z: highestHitZ, entityId: surfaceId } = this.highestSurfaceAt(samples, movingIds)
+    const groundZ = landingGroundZ({ floorZ: this._floorZOf(grabbed, elevationOf), startBottomZ })
+    const { z: highestHitZ, entityId: surfaceId } = this.highestSurfaceAt(samples, movingIds, groundZ)
     // The Z delta that would seat the grabbed entity's declared bottom on that
     // surface, measured from the segment start — an absolute target, not a
     // correction to whatever the entity's Z happens to be right now.
@@ -3757,7 +3800,7 @@ export class SceneService extends EventEmitter {
     if (startBottomZ === null || rotatedBottomZ === null) return null
     const samples = this._destinationSamples(obj, startCorners, new Vector3())
     if (samples.length === 0) return null
-    const surfaceZ = this.highestSurfaceZAt(samples, new Set([obj.id]))
+    const surfaceZ = this._surfaceUnder(obj, samples, startBottomZ).z
     if (!supportUnder({ bottomZ: startBottomZ, surfaceZ })) return null
     return startBottomZ - rotatedBottomZ
   }

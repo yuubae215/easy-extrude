@@ -129,15 +129,22 @@ export class GeometryEngine {
   }
 
   /**
+   * A call made while the worker is still starting waits for it: a project opened in the
+   * first moments (a slow connection stretches them) must not fail. `init()` always settles
+   * ready, on the worker or on the fallback.
+   */
+  _onceReady(call) {
+    return this._initPromise ? this._initPromise.then(call) : Promise.reject(new Error('GeometryEngine.init() was not called'))
+  }
+
+  /**
    * Compute BufferGeometry data for a cuboid defined by 8 THREE.Vector3 corners.
    *
    * @param {THREE.Vector3[]} corners — length-8 array matching createInitialCorners() order
    * @returns {Promise<{ positions: Float32Array, normals: Float32Array, indices: Uint32Array }>}
    */
   computeCuboid(corners) {
-    if (!this._ready) {
-      return Promise.reject(new Error('GeometryEngine.init() has not completed'))
-    }
+    if (!this._ready) return this._onceReady(() => this.computeCuboid(corners))
 
     if (this._usingFallback || !this._worker) {
       return this._computeCuboidFallback(corners)
@@ -161,9 +168,7 @@ export class GeometryEngine {
    * @returns {Promise<{ positions: Float32Array, normals: Float32Array, indices: Uint32Array }>}
    */
   computeExtrudedProfile(vertices2d, height) {
-    if (!this._ready) {
-      return Promise.reject(new Error('GeometryEngine.init() has not completed'))
-    }
+    if (!this._ready) return this._onceReady(() => this.computeExtrudedProfile(vertices2d, height))
 
     const profile = vertices2d instanceof Float32Array
       ? vertices2d
@@ -198,9 +203,7 @@ export class GeometryEngine {
    * @returns {Promise<{ matrices: Float32Array }>}
    */
   computeInstanceMatrices(transforms) {
-    if (!this._ready) {
-      return Promise.reject(new Error('GeometryEngine.init() has not completed'))
-    }
+    if (!this._ready) return this._onceReady(() => this.computeInstanceMatrices(transforms))
 
     if (this._usingFallback || !this._worker) {
       return this._computeInstanceMatricesFallback(transforms)

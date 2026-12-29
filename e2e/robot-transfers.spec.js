@@ -149,7 +149,7 @@ const PALLETIZING = JSON.parse(readFileSync(fileURLToPath(new URL('../examples/l
 
 /** Select an entity by its outliner row. */
 async function selectByName(page, name) {
-  await page.getByText('Scene Collection', { exact: true }).locator('../..').getByText(name, { exact: true }).click()
+  await page.getByText('Scene Collection', { exact: true }).locator('../..').locator('[data-row-name]').getByText(name, { exact: true }).click()
 }
 
 /** Type the selected Solid's world X and Y into its N panel. */
