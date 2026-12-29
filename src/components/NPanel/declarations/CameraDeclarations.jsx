@@ -122,7 +122,7 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
 
 /** Pixels and depth range (ADR-197 D1). Empty = not declared, and it stays that way. */
 function SensingFields({ camera, onSet }) {
-  const { resolution, depthRange } = camera.sensing
+  const { resolution, depthRange, minVisible } = camera.sensing
   return (
     <div data-camera-sensing style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '6px' }}>
       <PairField
@@ -139,6 +139,12 @@ function SensingFields({ camera, onSet }) {
         onCommit={([near, far]) => onSet(withSensing(camera.stored, { depthRange: { near, far } }))}
         onClear={() => onSet(withSensing(camera.stored, { depthRange: null }))}
       />
+      <div style={{ display: 'flex' }}>
+        <CommitField label="share of a part it has to see (0–1) — optional" value={minVisible} step="0.05"
+          refuse={v => (v > 0 && v <= 1 ? null : 'more than 0 and at most 1')}
+          onCommit={v => onSet(withSensing(camera.stored, { minVisible: v }))}
+          onClear={() => onSet(withSensing(camera.stored, { minVisible: null }))} />
+      </div>
       <div>Used by the check “can this camera see it” — add it from the part’s Properties, under Checks.</div>
     </div>
   )

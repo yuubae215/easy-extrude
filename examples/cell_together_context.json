@@ -28,7 +28,196 @@
       "capturedAt": "2026-12-26"
     }
   ],
-  "given": [],
+  "given": [
+    {
+      "ref": "f_part_mass",
+      "subject": "Mass of the part",
+      "attrs": {
+        "value": {
+          "value": 0.8,
+          "unit": "kg"
+        }
+      },
+      "status": "assumed",
+      "note": "Weigh one."
+    },
+    {
+      "ref": "f_friction",
+      "subject": "Friction between finger and part",
+      "attrs": {
+        "value": {
+          "value": 0.3
+        }
+      },
+      "status": "assumed",
+      "note": "Dry; 0.2 to 0.4 is usual for a hand that holds by friction. Lay the part on a plate of the finger's material and tilt it until it slides."
+    },
+    {
+      "ref": "f_line_speed",
+      "subject": "Speed on the straight ways in and out",
+      "attrs": {
+        "value": {
+          "value": 400,
+          "unit": "mm/s"
+        }
+      },
+      "status": "assumed",
+      "note": "As the robot program sets it."
+    },
+    {
+      "ref": "f_line_acceleration",
+      "subject": "Acceleration on the straight ways in and out",
+      "attrs": {
+        "value": {
+          "value": 1200,
+          "unit": "mm/s²"
+        }
+      },
+      "status": "assumed",
+      "note": "As the robot program sets it."
+    },
+    {
+      "ref": "f_picture_time",
+      "subject": "Standing still for the picture",
+      "attrs": {
+        "value": {
+          "value": 0.4,
+          "unit": "s"
+        }
+      },
+      "status": "assumed",
+      "note": "Settling, exposure, and what is worked out before the arm may go on."
+    },
+    {
+      "ref": "f_part_to_be_seen",
+      "subject": "Share of a part the camera has to see to find it",
+      "attrs": {
+        "value": {
+          "value": 0.7
+        }
+      },
+      "status": "assumed",
+      "note": "0.7 is 70 %. Cover a part bit by bit with a sheet of paper until it is no longer found. Asked of the parts in the tray."
+    },
+    {
+      "ref": "f_grip_delay",
+      "subject": "Delay before the fingers move",
+      "attrs": {
+        "value": {
+          "value": 0.03,
+          "unit": "s"
+        }
+      },
+      "status": "assumed",
+      "note": "Valve and signal; with a motor, its controller."
+    },
+    {
+      "ref": "f_grip_speed",
+      "subject": "Speed of one finger",
+      "attrs": {
+        "value": {
+          "value": 100,
+          "unit": "mm/s"
+        }
+      },
+      "status": "assumed",
+      "note": "From the data sheet, or one stroke timed."
+    },
+    {
+      "ref": "f_grip_time_constant",
+      "subject": "Time constant of the gripper's drive",
+      "attrs": {
+        "value": {
+          "value": 0.05,
+          "unit": "s"
+        }
+      },
+      "status": "assumed",
+      "note": "Air: until the pressure in the line is at 63 %. Motor: until it is at 63 % of its speed."
+    },
+    {
+      "ref": "f_part_gap",
+      "subject": "Gap between parts that lie in rows",
+      "attrs": {
+        "value": {
+          "value": 40,
+          "unit": "mm"
+        }
+      },
+      "status": "assumed",
+      "note": "Side to side in the tray, both ways. Not asked where they lie loose."
+    },
+    {
+      "ref": "f_part_count",
+      "subject": "Parts lying loose in the tray",
+      "attrs": {
+        "value": {
+          "value": 8,
+          "unit": "pcs"
+        }
+      },
+      "status": "assumed",
+      "note": "In one layer or in a heap. Not asked where they lie in rows."
+    },
+    {
+      "ref": "f_tray_friction",
+      "subject": "Friction between part and tray",
+      "attrs": {
+        "value": {
+          "value": 0.3
+        }
+      },
+      "status": "assumed",
+      "note": "Lay a part in the empty tray and lift one side until it slides. Asked where the tray leans, and where a part is pushed."
+    },
+    {
+      "ref": "f_place_spread",
+      "subject": "How far the hand comes beside the part",
+      "attrs": {
+        "value": {
+          "value": 1.5,
+          "unit": "mm"
+        }
+      },
+      "status": "assumed",
+      "note": "Camera, calibration and arm together, one standard deviation. Go to one part 20 times and measure."
+    },
+    {
+      "ref": "f_turn_spread",
+      "subject": "How far the hand comes turned",
+      "attrs": {
+        "value": {
+          "value": 1.5,
+          "unit": "°"
+        }
+      },
+      "status": "assumed",
+      "note": "The same 20 times: the angle, one standard deviation."
+    },
+    {
+      "ref": "f_friction_spread",
+      "subject": "How much the friction differs",
+      "attrs": {
+        "value": {
+          "value": 0.03
+        }
+      },
+      "status": "assumed",
+      "note": "From part to part, with oil and wear, one standard deviation."
+    },
+    {
+      "ref": "f_finger_give",
+      "subject": "How far a finger's face gives way",
+      "attrs": {
+        "value": {
+          "value": 0.3,
+          "unit": "mm"
+        }
+      },
+      "status": "assumed",
+      "note": "Rubber: a few tenths. Bare metal: 0."
+    }
+  ],
   "variables": [
     {
       "ref": "v_hand_length",
@@ -74,6 +263,33 @@
         300
       ],
       "description": "How far the hand goes straight up from the part, and straight down to where it is put"
+    },
+    {
+      "ref": "v_joint_speed",
+      "unit": "°/s",
+      "domain": [
+        30,
+        180
+      ],
+      "description": "How fast the leading joint turns between the places"
+    },
+    {
+      "ref": "v_joint_acceleration",
+      "unit": "°/s²",
+      "domain": [
+        40,
+        800
+      ],
+      "description": "How fast that joint speeds up and slows down"
+    },
+    {
+      "ref": "v_grip_force",
+      "unit": "N",
+      "domain": [
+        10,
+        150
+      ],
+      "description": "What each finger presses with"
     }
   ],
   "requirements": [
@@ -169,7 +385,7 @@
       "owner": "line_manager",
       "kpi": {
         "name": "cycle time",
-        "expr": "2.45 + 2 * (v_picture_distance + 30 - v_hand_length) / 400 + 2 * v_lift / 400 + 600 / v_robot_distance",
+        "measuredBy": "a_can_carry",
         "unit": "s"
       },
       "criterion": {
@@ -179,11 +395,15 @@
       "constrains": [
         "v_picture_distance",
         "v_hand_length",
+        "v_opening",
         "v_robot_distance",
-        "v_lift"
+        "v_lift",
+        "v_joint_speed",
+        "v_joint_acceleration",
+        "v_grip_force"
       ],
       "negotiability": "should",
-      "note": "Down and up again between the picture and the grip and where the part is put down, at 400 mm/s, and the turn from the tray to the conveyor and back. An estimate, not a simulation."
+      "note": "Measured on the way the arm goes: every move from rest to rest, and the fingers waited for until they hold."
     }
   ],
   "decisions": [
@@ -194,14 +414,20 @@
         "v_opening",
         "v_picture_distance",
         "v_robot_distance",
-        "v_lift"
+        "v_lift",
+        "v_joint_speed",
+        "v_joint_acceleration",
+        "v_grip_force"
       ],
       "nominals": {
         "v_hand_length": 150,
         "v_opening": 124,
         "v_picture_distance": 460,
         "v_robot_distance": 650,
-        "v_lift": 100
+        "v_lift": 100,
+        "v_joint_speed": 100,
+        "v_joint_acceleration": 250,
+        "v_grip_force": 50
       },
       "decidedBy": [
         "robot_engineer",
@@ -216,7 +442,7 @@
       "version": "layout/1.0",
       "meta": {
         "name": "Pick from a tray, put on a conveyor",
-        "description": "A hand with a camera beside it takes a part out of a deep tray and puts it between the guides of a conveyor. Five values hang together: change one, and what the others may be changes with it."
+        "description": "A hand with a camera beside it takes a part out of a deep tray and puts it between the guides of a conveyor. Eight values hang together: change one, and what the others may be changes with it."
       },
       "strategy": "manual",
       "entities": [
@@ -245,6 +471,23 @@
             "x": 0,
             "y": 0,
             "z": 400
+          },
+          "motion": {
+            "jointSpeed": {
+              "$variable": "v_joint_speed"
+            },
+            "jointAcceleration": {
+              "$variable": "v_joint_acceleration"
+            },
+            "lineSpeed": {
+              "$fact": "f_line_speed.attrs.value.value"
+            },
+            "lineAcceleration": {
+              "$fact": "f_line_acceleration.attrs.value.value"
+            },
+            "pictureTime": {
+              "$fact": "f_picture_time.attrs.value.value"
+            }
           }
         },
         {
@@ -278,6 +521,40 @@
               },
               "thickness": 10,
               "width": 20
+            },
+            "hold": {
+              "force": {
+                "$variable": "v_grip_force"
+              },
+              "friction": {
+                "$fact": "f_friction.attrs.value.value"
+              }
+            },
+            "spread": {
+              "place": {
+                "$fact": "f_place_spread.attrs.value.value"
+              },
+              "turn": {
+                "$fact": "f_turn_spread.attrs.value.value"
+              },
+              "friction": {
+                "$fact": "f_friction_spread.attrs.value.value"
+              },
+              "give": {
+                "$fact": "f_finger_give.attrs.value.value"
+              }
+            },
+            "drive": {
+              "kind": "pneumatic",
+              "timeConstant": {
+                "$fact": "f_grip_time_constant.attrs.value.value"
+              },
+              "delay": {
+                "$fact": "f_grip_delay.attrs.value.value"
+              },
+              "speed": {
+                "$fact": "f_grip_speed.attrs.value.value"
+              }
             }
           }
         },
@@ -302,6 +579,9 @@
             "resolution": {
               "width": 2448,
               "height": 2048
+            },
+            "minVisible": {
+              "$fact": "f_part_to_be_seen.attrs.value.value"
             }
           }
         },
@@ -323,15 +603,25 @@
           }
         },
         {
+          "ref": "bench_top",
+          "type": "CoordinateFrame",
+          "name": "Bench top",
+          "parentRef": "bench",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 170
+          }
+        },
+        {
           "ref": "tray",
           "type": "Solid",
           "name": "Tray",
+          "parentRef": "bench_top",
           "position": {
-            "x": {
-              "$variable": "v_robot_distance"
-            },
+            "x": 0,
             "y": 0,
-            "z": 410
+            "z": 70
           },
           "dimensions": {
             "x": 420,
@@ -342,23 +632,52 @@
             "x": 400,
             "y": 300,
             "z": 130
+          },
+          "flowNode": {
+            "kind": "container",
+            "arrangement": "arranged",
+            "gap": {
+              "$fact": "f_part_gap.attrs.value.value"
+            },
+            "count": {
+              "$fact": "f_part_count.attrs.value.value"
+            },
+            "friction": {
+              "$fact": "f_tray_friction.attrs.value.value"
+            }
+          }
+        },
+        {
+          "ref": "tray_floor",
+          "type": "CoordinateFrame",
+          "name": "Tray floor",
+          "parentRef": "tray",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": -60
           }
         },
         {
           "ref": "part",
           "type": "Solid",
           "name": "Part",
+          "parentRef": "tray_floor",
           "position": {
-            "x": {
-              "$expr": "v_robot_distance + 90"
-            },
+            "x": 90,
             "y": 75,
-            "z": 380
+            "z": 30
           },
           "dimensions": {
             "x": 120,
             "y": 80,
             "z": 60
+          },
+          "mass": {
+            "$fact": "f_part_mass.attrs.value.value"
+          },
+          "centerOfMass": {
+            "kind": "assumedHomogeneous"
           }
         },
         {
@@ -382,12 +701,11 @@
           "ref": "guide_left",
           "type": "Solid",
           "name": "Guide left",
+          "parentRef": "conveyor_origin",
           "position": {
-            "x": {
-              "$variable": "v_robot_distance"
-            },
-            "y": 630,
-            "z": 360
+            "x": 0,
+            "y": 70,
+            "z": 190
           },
           "dimensions": {
             "x": 560,
@@ -399,12 +717,11 @@
           "ref": "guide_right",
           "type": "Solid",
           "name": "Guide right",
+          "parentRef": "conveyor_origin",
           "position": {
-            "x": {
-              "$variable": "v_robot_distance"
-            },
-            "y": 490,
-            "z": 360
+            "x": 0,
+            "y": -70,
+            "z": 190
           },
           "dimensions": {
             "x": 560,
@@ -431,26 +748,7 @@
           }
         }
       ],
-      "constraints": [
-        {
-          "source": "guide_left_origin",
-          "target": "conveyor_origin",
-          "jointType": "fixed",
-          "semanticType": "fastened",
-          "properties": {
-            "note": "The guide is bolted to the conveyor and moves with it"
-          }
-        },
-        {
-          "source": "guide_right_origin",
-          "target": "conveyor_origin",
-          "jointType": "fixed",
-          "semanticType": "fastened",
-          "properties": {
-            "note": "The guide is bolted to the conveyor and moves with it"
-          }
-        }
-      ]
+      "constraints": []
     },
     "trace": [
       {
@@ -490,7 +788,17 @@
       },
       {
         "from": "r_cycle_time",
+        "to": "bench_top",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
         "to": "tray",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "tray_floor",
         "kind": "constrains"
       },
       {
@@ -511,16 +819,6 @@
       {
         "from": "r_cycle_time",
         "to": "guide_right",
-        "kind": "constrains"
-      },
-      {
-        "from": "r_cycle_time",
-        "to": "constraint:guide_left_origin→conveyor_origin",
-        "kind": "constrains"
-      },
-      {
-        "from": "r_cycle_time",
-        "to": "constraint:guide_right_origin→conveyor_origin",
         "kind": "constrains"
       }
     ]
@@ -595,6 +893,18 @@
           "$variable": "v_lift"
         },
         "clearance": 5
+      },
+      "requires": []
+    },
+    {
+      "ref": "a_stays_held",
+      "mode": "static",
+      "predicate": {
+        "kind": "stays_held",
+        "robot": "robot_base",
+        "target": "part",
+        "place": "put_down",
+        "safety": 2
       },
       "requires": []
     }

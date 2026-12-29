@@ -7,7 +7,7 @@ import { sameValues } from '../context/ValueSets.js'
 
 /** What a check is about, short enough for a button on a phone. Every kind that can be asked here has a row (原則 #31). */
 const CHECK_SHORT = Object.freeze({
-  camera_sees: 'camera sees it', hand_fits: 'hand opens enough', can_grip: 'can pick up', can_place: 'can put down', can_carry: 'can carry',
+  camera_sees: 'camera sees it', hand_fits: 'hand opens enough', can_grip: 'can pick up', can_place: 'can put down', can_carry: 'can carry', stays_held: 'stays in hand',
   robot_reach: 'arm reaches', collision_free: 'touches nothing',
   no_overlap: 'no overlap', reach_covers: 'reach covers', swept_volume: 'swept volume',
 })
@@ -25,15 +25,26 @@ export function checkShort({ kind }) {
  * @returns {{name: string, number: string|null, unit: string}}
  */
 export function requirementShort({ requirement: r, kpi }) {
-  return kpi === null ? { name: r.kpi?.name ?? r.constrains.join(', '), number: null, unit: '' }
-    : { name: r.kpi.name, number: panelNumber(roundTo(kpi)), unit: r.kpi.unit ?? '' }
+  // A number that is only not known now (another check says no first) keeps its place: nothing beside it moves when it comes.
+  if (kpi === null) return { name: r.kpi?.name ?? r.constrains.join(', '), number: r.kpi?.measuredBy ? '–' : null, unit: r.kpi?.measuredBy ? r.kpi.unit ?? '' : '' }
+  return { name: r.kpi.name, number: panelNumber(roundTo(kpi)), unit: r.kpi.unit ?? '' }
 }
 
 /** What is behind a requirement's answer. */
-export function requirementWhy({ requirement: r, status, kpi, needs }) {
+export function requirementWhy({ requirement: r, status, kpi, needs, parts }) {
   if (status === 'blocked') return needs.join(' · ')
+  if (parts) return `${kpiWords(r, roundTo(kpi))} · turning between the places ${seconds(parts.turns)}, straight in and out ${seconds(parts.lines)}, the fingers ${seconds(parts.hand)}, the picture ${seconds(parts.picture)} · every move starts and ends at rest`
   return kpi === null ? `needs ${r.constrains[0]} at ${rangeWords(r.admissible.interval)}` : kpiWords(r, roundTo(kpi))
 }
+
+const seconds = (/** @type {number} */ s) => `${s.toFixed(2)} s`
+
+/** The numbers nobody has measured that an answer stands on, or null (ADR-228 D4). @param {import('../context/MachineNumbers.js').MachineNumber[]} numbers @param {string} ref */
+export function provisionalWords(numbers, ref) {
+  const on = numbers.filter(n => n.provisional && n.of.includes(ref))
+  return on.length ? `Provisional: nobody has measured ${on.map(n => `${lowerFirst(n.name)} (${panelNumber(n.value)}${n.unit ? ` ${n.unit}` : ''})`).join(', ')}.` : null
+}
+const lowerFirst = (/** @type {string} */ s) => s.charAt(0).toLowerCase() + s.slice(1)
 
 /** Three figures are enough to compare by. */
 const roundTo = (x) => Number(x.toPrecision(4))
@@ -63,6 +74,17 @@ export function knobRangeWords(range, unit) {
   }).join(', ')
 }
 
+/**
+ * What follows a value by a formula, on one line under its slider: `Hand finger length 60 · Part x 740`.
+ * @param {import('../context/FollowingNumbers.js').FollowingNumber[]} following @param {string} knob
+ */
+export const followingWords = (following, knob) => following.filter(f => f.of.includes(knob)).map(({ owner, place, value }) =>
+  `${owner} ${place} ${value === null ? 'no number' : panelNumber(roundTo(value))}`).join(' · ')
+
+/** The same with how each is worked out, where there is room for it. */
+export const formulaWords = (following, knob) => following.filter(f => f.of.includes(knob)).map(({ owner, place, formula, value }) =>
+  `${owner} ${place} = ${formula}${value === null ? ', which is no number here' : ` = ${panelNumber(roundTo(value))}`}`)
+
 const SEARCHING = Object.freeze({ says: 'Looking for the fewest changes that make every answer yes…', changes: Object.freeze([]), press: null })
 
 /** `v_hand_length 150 → 195 mm`, one per changed value. */
@@ -86,10 +108,16 @@ export function proposalWords(bar) {
       if (!bar.answered) return { says: 'Asking…', changes: [], press: null }
       // What is decided lives in the page until a file is saved: said where the decision was made.
       if (!refused(bar) && bar.decided && sameValues(bar.values, bar.start)) return { says: 'These values are decided. Closing the page loses what is not saved in a file.', changes: [], press: 'Save file', saves: true }
+      if (!refused(bar) && bar.numbers.some(n => n.provisional)) return { says: 'Nothing has to change. Some answers stand on provisional numbers: put in the real machine\'s at the end of the list.', changes: [], press: null }
       if (!refused(bar)) return { says: 'Nothing has to change. Move a value to see what it does, or press an answer to see why.', changes: [], press: null }
       return SEARCHING
     case 'searching': return SEARCHING
-    case 'found': return { says: `Change ${count(p.changed.length)} and every answer is yes:`, changes: changesWords(p, values, knobs), press: 'Try these' }
+    case 'found': {
+      const change = `hange ${count(p.changed.length)} and every answer is yes:`
+      const says = p.stay === null ? `C${change}` : p.changed.includes(p.stay) ? `The others alone do not do it. C${change}`
+        : `Leave ${p.stay} at ${panelNumber(values[p.stay])}, c${change}`
+      return { says, changes: changesWords(p, values, knobs), press: 'Try these' }
+    }
     case 'none': {
       const said = `No combination found (${p.tried} tried).`
       if (!p.concession) return { says: `${said} No single requirement stands in the way alone.`, changes: [], press: null }

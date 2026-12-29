@@ -26,6 +26,7 @@ export const withTrial = (doc, conflict, nominal) => ({
 
 /** Ref → the compiled thing, for what a layout draws at the top level. */
 function placed(doc) {
+  if (!doc.specification?.layout) return { layout: { entities: [] }, undecided: [], byRef: new Map() }   // a file of requirements alone
   const { layout, undecided } = drawableLayout(doc.specification.layout, resolverOf(doc))
   if (layout.entities.length === 0) return { layout, undecided, byRef: new Map() }
   const ids = buildRefMap(layout.entities)

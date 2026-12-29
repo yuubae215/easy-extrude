@@ -37,8 +37,8 @@ import { mToMM } from '../domain/worldUnits.js'
 import { PHASE } from '../robotics/approachSurvey.js'
 import { surveyGrips, waysToHold, standsInTheWay } from '../robotics/gripSurvey.js'
 
-/** The kinds about holding a part. `can_carry` is judged by `CarryPreconditions`, the others here. */
-export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place', 'can_carry'])
+/** The kinds about holding a part. `can_carry` is judged by `CarryPreconditions`, `stays_held` by `CycleLoad`, the others here. */
+export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place', 'can_carry', 'stays_held'])
 
 /**
  * What a check on holding asks about, read out of the layout, or what the layout does not say yet.
@@ -81,16 +81,16 @@ export function readHold(p, layout, armOf, { enclosed }) {
  *   `{kind, robot, target, gripDepth, preGraspDistance?, clearance?, peopleClearance?}`, and `place` for all but `can_grip`
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
- * @param {{enclosed: Array<{name: string, corners: object[]}>}} [more]  as in `judgeArmPredicate`
+ * @param {{enclosed: Array<{name: string, corners: object[]}>, holds?: number[]}} [more]  as in `judgeArmPredicate`; `holds`: which of `waysToHold` are asked, null = all
  * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
  * @throws {MalformedSensingPredicate}
  */
-export function judgeHolds(p, layout, armOf, { enclosed } = { enclosed: [] }) {
+export function judgeHolds(p, layout, armOf, { enclosed, holds } = { enclosed: [] }) {
   const read = readHold(p, layout, armOf, { enclosed })
   if (read.blockedBy) return read
   const { kind } = p
   const { target, r, arm, put, obstacles, said, isCup } = read
-  const grips = waysToHold(r.hand, target.size, p.gripDepth ?? 0)
+  const all = waysToHold(r.hand, target.size, p.gripDepth ?? 0), grips = holds ? holds.map(i => all[i]) : all
   const ask = (/** @type {object[]} */ ways, /** @type {{center: object, rotation: object}} */ at) => surveyGrips({
     arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), grips: ways, part: { ref: p.target, size: target.size, ...at },
     obstacles, clearance: p.clearance ?? 0, straight: p.preGraspDistance ?? null,

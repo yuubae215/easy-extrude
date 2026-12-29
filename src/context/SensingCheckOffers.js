@@ -3,7 +3,7 @@
  * ones the document already asks (ADR-197 S1b). Pure.
  *
  * One row per camera, one per hand, and per robot its reach, what it touches, whether it takes
- * hold, and two for each place to put a part down: whether it can (ADR-214), and the way there (ADR-222).
+ * hold, and three for each place to put a part down: whether it can (ADR-214), the way there (ADR-222), and whether it stays in the hand on it (ADR-228).
  * A row whose check exists carries the verdict; one without it is an offer to add. A row is matched by what
  * the check NAMES (its predicate's refs), so a check written in the file by hand is
  * the same row as one added here — there is no "added from the screen" mark.
@@ -34,6 +34,8 @@ const ROW_BY_KIND = Object.freeze({
   can_place:   Object.freeze({ deviceKey: 'robot', refWord: 'put', aroundIt: true, question: (l, part, place) => `Can “${l}” put ${part} down at “${place}” without changing its hold?`, values: HOLD_VALUES }),
   can_carry:   Object.freeze({ deviceKey: 'robot', refWord: 'carry', aroundIt: true, question: (l, part, place) => `Can “${l}” carry ${part} to “${place}” without touching anything?`,
     values: Object.freeze([...HOLD_VALUES.map(v => (v.key === 'preGraspDistance' ? { ...v, needed: true } : v)), { key: 'maxTurn', label: 'no joint turns more than, in one move (°)' }]) }),
+  stays_held:  Object.freeze({ deviceKey: 'robot', refWord: 'keep', question: (l, part, place) => `Can “${l}” keep ${part} in its hand all the way to “${place}”?`,
+    values: Object.freeze([{ key: 'safety', label: 'press this many times as hard as needed', needed: true }]) }),
   collision_free: Object.freeze({ aroundIt: true, deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
     values: Object.freeze([PRE_GRASP, ...AWAY]) }),
 })
@@ -103,11 +105,11 @@ export function checksNaming(checks, refs) {
   return (checks ?? []).flatMap(c => {
     const row = ROW_BY_KIND[c.kind]
     if (!row) return []   // a check about regions or numbers names no device and part
-    const device = c.predicate[row.deviceKey], part = c.predicate.target
+    const device = c.predicate[row.deviceKey], part = c.predicate.target, says = ref => c.screenNames?.[ref] ?? ref
     return [device, part, c.predicate.place].some(r => refs.includes(r))
-      ? [{ ref: c.ref, kind: c.kind, status: c.status, question: row.question(device, `“${c.placeName ?? part}”`, c.putName ?? c.predicate.place),
-          about: [{ ref: device, name: device }, { ref: part, name: c.placeName ?? part }, ...(c.putName == null ? [] : [{ ref: c.predicate.place, name: c.putName }])],
-          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c)] }] : []
+      ? [{ ref: c.ref, kind: c.kind, status: c.status, question: row.question(says(device), `“${c.placeName ?? says(part)}”`, c.putName ?? c.predicate.place),
+          about: [{ ref: device, name: says(device) }, { ref: part, name: c.placeName ?? says(part) }, ...(c.putName == null ? [] : [{ ref: c.predicate.place, name: c.putName }])],
+          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c), ...(c.violations?.some(v => v.kind === 'no_direction_reaches') ? ['the arm reaches it from no direction'] : [])] }] : []
   })
 }
 
@@ -243,6 +245,7 @@ const WHY_NOT_HELD = Object.freeze({
 export function gripCheckLines(check) {
   const d = check.detail
   if (d?.carry) return carryLines(check)
+  if (d?.held) return heldLines(d.held)
   if (!Number.isFinite(d?.ways)) return []
   const putting = check.kind !== 'can_grip'
   const lines = check.violations.flatMap(v => {
@@ -290,6 +293,38 @@ function carryLines({ violations, detail: d }) {
   lines.push(...peopleLines(d))
   for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
   return [...lines, `not looked at: ${[...d.notJudged, ...(from ? [] : ['the way to the part and back']), 'a way round what is in the way', 'whether the part slips'].join(', ')}`]
+}
+
+/** Where on the way a grip is asked most. */
+const HELD_WORDS = Object.freeze({ [LEG.LIFT]: 'lifting it', [LEG.CARRY]: 'carrying it across', [LEG.LOWER]: 'setting it down' })
+const newtons = (/** @type {number} */ n) => `${n < 10 ? n.toFixed(1) : Math.round(n)} N`
+
+/** What the way asks of the fingers (ADR-228). */
+function heldLines({ cup, peels, given, wanted, force, safety, phase, slide, twist, slip, friction }) {
+  const stands = slip === null ? given < wanted ? ['it is held, but with less than the margin asked for'] : []
+    : slip.phase === LEG.LIFT ? [slip.by === 'weight' ? 'it is not lifted: its weight alone is too much for the grip' : 'it slips out as the lift speeds up; its weight alone would be held']
+      : [`it drops ${HELD_WORDS[slip.phase]}, ${slip.at < 0.01 ? 'as it sets off' : `${Math.round(slip.at * 100)} % of the way`}: ${slip.by === 'weight' ? 'turned like that its weight alone is too much' : 'its weight alone would be held, the speeding up is too much'}`]
+  if (cup) return [
+    ...stands,
+    `the cup sucks with ${newtons(given)}, and ${newtons(wanted)} is needed: ${newtons(force)} to just keep it, times ${safety}`,
+    `most is asked while ${HELD_WORDS[phase]}, ${peels ? 'to keep the edge of the cup from peeling off, for the part hangs beside it or swings' : 'to keep the part from sliding on the cup'}`,
+    peels ? 'a stronger vacuum, a wider cup, or taking hold nearer to the middle of its weight helps; friction does not' : frictionLine(friction, given),
+    'not looked at: a leak, a face that is not flat or not clean, the give of the bellows, a jolt or an emergency stop',
+  ]
+  return [
+    ...stands,
+    `each finger presses with ${newtons(given)}, and ${newtons(wanted)} is needed: ${newtons(force)} to just keep it, times ${safety}`,
+    `most is asked while ${HELD_WORDS[phase]}, ${twist > slide ? 'more to keep it from turning between the fingers than from sliding' : 'more to keep it from sliding than from turning between the fingers'}`,
+    frictionLine(friction, given),
+    'not looked at: pressure that is not even, a jolt or an emergency stop, an oily face',
+  ]
+}
+
+/** How far the friction may go down at this grip. Rounded up: the friction that is written still does. */
+function frictionLine({ given, safe, keeps, phase, lifts }, force) {
+  if (!Number.isFinite(keeps)) return `pressing with ${newtons(force)}, no friction keeps it`
+  const up = (/** @type {number} */ x) => (Math.ceil(x * 100 - 1e-9) / 100).toFixed(2)
+  return `friction is ${given} now: ${Number.isFinite(safe) ? `the margin needs ${up(safe)}` : 'no friction gives the margin'}, under ${up(keeps)} it slips ${HELD_WORDS[phase]}, under ${up(lifts)} its weight alone keeps it from being lifted`
 }
 
 /** What stopped the arm: a thing it touches, or a place people walk. */

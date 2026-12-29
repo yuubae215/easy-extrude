@@ -1,0 +1,151 @@
+GOALS adr_241_which_way_a_thing_faces_becomes_a_value
+
+goal AnAngleIsSearchedLikeAPlace
+uuid 4c310618-1065-4276-ba67-abc8427051d0
+summary "ADR-241 は L_blind を下げる: カメラの角度のような向きも、1 つの角度の値として動かし、検査が「はい」になる角度を探せる"
+state Approved
+labels schema-adr, adr-241, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-241-which-way-a-thing-faces-becomes-a-value.md"
+
+    context HowItWasBefore
+    uuid 89e4b125-19c8-4fcb-8068-5b235a23bc9f
+    summary "現状: 向きは 4 つの数で書き、値にできない (2026-12-29、ADR-238 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid fc6de242-b5d3-4d32-a6a1-b0335f151506
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid d84a2372-c812-46e1-aac4-40ed0141a365
+        summary "結論まで安く速く着く: 文書の向きを読む所が、値を数に直す 1 か所の後ろに在るかを先に見る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 70baad20-ef9d-473d-bb43-16d067fdf076
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid d728b56c-2d35-4de9-bfc5-4c183876cbab
+                summary "1 段で、直す所に 1 行足せば、検査も画面も変えずに済むと分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 2e78af77-ee05-4902-bde4-0c89bf4f6b7d
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit (ADR-239、240 と同じ)"
+
+                    solution EvidenceStageOne
+                    uuid 1b443ae8-6abd-476a-9e06-dd9143e76aa8
+                    summary "空から置いたカメラの角度で答えが変わることを問う"
+                    artifacts
+                    - "e2e/value-kinds-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 44f80158-f53e-41f8-acae-ad2655320918
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid db121515-5468-4afe-9b85-99c360ca7cfa
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 18a7a6e6-1c39-4392-9c88-4ed447f65076
+                summary "いまの向きから、自分の軸の回りに何度回すかを書く"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid a261f0e4-ad50-4609-a30f-714de8d12cc7
+                    summary "一般形: 指数写像の座標 (軸と角)。崩れ: 軸は 3 本だけ"
+
+                    justification D1Rejected
+                    uuid e79c0546-7786-4423-9d64-bfe4d2858dc0
+                    summary "却下: RPY の 3 つを値にする — 真下を向くカメラで動きが 2 つに分かれる"
+
+                    solution D1Evidence
+                    uuid bf6b27ab-fe80-4bb7-b3fb-16f791c3626e
+                    summary "30 度回したカメラの視線の向きを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+
+                goal D2Decision
+                uuid 99729b51-0854-4ba4-a777-616c318a83f9
+                summary "結び付けても向きを変えず、いまの角度の呼び方を聞く"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 60b1830e-fa92-446e-8ce3-216fa1bff8dc
+                    summary "一般形: 表し方だけを変える書き換えは、意味を変えない"
+
+                    justification D2Rejected
+                    uuid 22594cce-81fd-48e7-ab10-55d912a0b081
+                    summary "却下: 絶対の角度を求めて入れる — 何から測ったか読めない"
+
+                    solution D2Evidence
+                    uuid a8a453d9-83f8-4be3-ab78-a3697eaf93fe
+                    summary "結ぶ前と後の向きが同じことを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+                    - "e2e/value-kinds-phone.spec.js"
+
+                goal D3Decision
+                uuid b71f4481-0514-4e1c-a3fc-94be950fd962
+                summary "回すのを何回でも足し、前の後の軸で回す"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 61cc33b1-86e5-41bd-b6df-97647ec418bc
+                    summary "一般形: 回転の合成 (右から掛ける)"
+
+                    justification D3Rejected
+                    uuid 08e04c4a-7464-4050-a684-34319aa9ff45
+                    summary "却下: 1 つに限る — 左右と上下を一緒に探せない"
+
+                    solution D3Evidence
+                    uuid fd1967cb-b6f1-4fde-ab5e-127d41709d32
+                    summary "2 つ回した向きと、片方だけ外した向きを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+
+                goal D4Decision
+                uuid a4e7ce1e-8b4d-497c-b9a2-dc6a2ef5da77
+                summary "値が回す物は手で回せず、何が決めているかを言う"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 2ac5ef34-d254-4e47-a0c8-d4f9adaeb1db
+                    summary "一般形: 1 つの数の書き手は 1 人"
+
+                    justification D4Rejected
+                    uuid bcabcb00-0ddb-4891-95d4-8f34c1f2fc2a
+                    summary "却下: 手で回した分を from に入れる — 画面の角度と値の意味がずれる"
+
+                    solution D4Evidence
+                    uuid 7a7591aa-7f51-4052-98a4-e724e528e632
+                    summary "回しても文書が変わらず、言葉が出ることを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid fee32ed6-eb61-4900-b00f-d464fb7eaea5
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 34d9eb20-e795-4e36-97b8-11e23c329506
+            summary "残しと崩れごとに論じる"
+
+                goal OnlyItsOwnThreeAxes
+                uuid d157ac7b-5ee4-44bc-9b9f-ab98116d3c0a
+                summary "物自身の 3 本の軸の回りだけに回せることを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhen
+                    uuid c76a0bec-c5e2-4132-9c34-564410e5eb9c
+                    summary "崩れを開き直す条件: 当事者が、斜めの軸の回りの角度を値にしたいと言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid f9b75b35-f1bc-4792-8035-ab3f8bb6d601
+                    summary "軸の名前が 3 つだけであることを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"

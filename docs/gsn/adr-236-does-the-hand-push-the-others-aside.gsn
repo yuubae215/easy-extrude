@@ -1,0 +1,188 @@
+GOALS adr_236_does_the_hand_push_the_others_aside
+
+goal WhetherTheHandCanPushItsWayInIsTold
+uuid d6a600e5-39a2-4826-824e-b501c1551ae4
+summary "ADR-236 は L_blind を下げる: 隣の部品が邪魔で取れないとき、当たっても構わないのか、当たると駄目なのかが分かる"
+state Approved
+labels schema-adr, adr-236, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-236-does-the-hand-push-the-others-aside.md"
+
+    context HowItWasBefore
+    uuid 81aafb80-7f21-4bf9-9536-e3179651c36e
+    summary "現状: 指が隣に触れる掴み方を、余裕不足も、押すのも、乗るのも、同じ「触れる」と言う (2026-12-29、ADR-234 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 2b3ed342-da72-43c9-b8fb-0ba1015bfcdc
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 1ffaf66c-17c4-48b5-8b48-4c7da8d6687f
+        summary "結論まで安く速く着く: 画面を作る前に、見本の置かれ方で、終わり方の数を数える"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 07d910a7-4006-48b9-ba49-32027b948aad
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 29ddc291-673d-481c-a312-54ca4059b913
+                summary "1 段で、真下へ下りる手は隣を押さずに乗ると分かり、押すか乗るかを分ける形に変えた"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 04ef9f84-dda0-4ade-b9a5-ca2661d39e72
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit (ADR-235、ADR-236、ADR-237 を一緒に)"
+
+                    solution EvidenceStageOne
+                    uuid 3fb7241a-63de-4364-a789-6725b9713620
+                    summary "見本の 2 つの部品で、終わり方の数を問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid ed8f66c5-b73d-4cca-a1d8-1cd077a30e08
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid bfb301d6-7d12-42cd-8e20-3aa7360e51e0
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 4cf5e70a-6299-49d2-8e1f-0092abea9d93
+                summary "押された部品の動きは、限界曲面の楕円体で決める"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 19e0d8c1-b637-4482-b8fd-c672e45e1e2b
+                    summary "一般形: 準静的な押しの力学"
+
+                    justification D1Rejected
+                    uuid 5f5bc6dd-bb47-4d46-b0b9-86bb692f7076
+                    summary "却下: 触れた深さだけずらす — 端を押したときの回り方が出ない"
+
+                    solution D1Evidence
+                    uuid 4889e7e4-6eb4-4775-94d9-5a6a41d5006e
+                    summary "押した距離と回る割合を手計算の幅と比べる"
+                    artifacts
+                    - "src/robotics/pushAside.test.js"
+
+                goal D2Decision
+                uuid 1dbd0195-c5c3-4aed-9cb7-58ba8429edd2
+                summary "床が押し返す分より横の力が大きいときだけ動き、でなければ乗っているとみる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid b1bfdaf5-8564-4f7a-8361-a0452faff6ce
+                    summary "一般形: 摩擦円錐とくさびの条件"
+
+                    justification D2Rejected
+                    uuid 697ec01c-1dd9-4097-a217-dfba973b541b
+                    summary "却下: 触れたらいつも押す — 上に乗る手も通ってしまう"
+
+                    solution D2Evidence
+                    uuid 570e4894-83cc-41d1-a0fb-b446cae104e2
+                    summary "摩擦を変えて、押すと乗るが替わる境を問う"
+                    artifacts
+                    - "src/robotics/pushAside.test.js"
+
+                goal D3Decision
+                uuid 7627731b-1d6e-4401-a377-ca3f64e50eb9
+                summary "終わり方を 5 つに分け、入れないときは数で言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 78c8ba9d-ae89-44d6-b6b2-6edf69bd6fae
+                    summary "一般形: 閉じた直和と、その頻度"
+
+                    justification D3Rejected
+                    uuid 2422d435-16f0-4a1e-aa75-f53869a3f271
+                    summary "却下: いちばん良いものだけを言う — 何が妨げかが見えない"
+
+                    solution D3Evidence
+                    uuid 662a6548-c31f-4043-979b-4310eb48ac61
+                    summary "入れない部品の言葉を問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+
+                goal D4Decision
+                uuid f3d2672a-76a1-4cb1-95f5-4b82a324a4fe
+                summary "押しのけて取れても答えはいいえのままにし、許せばどうなるかを添える"
+                labels decision-D4
+
+                    context D4Form
+                    uuid d8bec69d-382d-48e5-840e-14029babfc83
+                    summary "一般形: 事実と許可を分ける"
+
+                    justification D4Rejected
+                    uuid 0d63b9fc-46c5-4660-be66-e55f12eacb02
+                    summary "却下: 押せるなら「はい」にする — 検査の余裕を黙って破る"
+
+                    solution D4Evidence
+                    uuid be354f5b-ad17-4fda-8a3a-ab7bc8b2b3a6
+                    summary "触れずに入れる部品の答えが変わらないことを問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+
+                goal D5Decision
+                uuid 21a100a3-4ab1-4b40-a435-2d1a90bc6506
+                summary "問うのは押した部品だけで、山には使わない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid e3faf62c-8412-4737-a270-ca24fb60bd55
+                    summary "一般形: 要るときに計算し、式の前提の外では答えない"
+
+                    justification D5Rejected
+                    uuid ee1b54b9-537b-45f8-b7af-aa863f008921
+                    summary "却下: 山でも平らな底とみて答える — 支えが数点しか無い"
+
+                    solution D5Evidence
+                    uuid 118204bc-477f-4c6e-99f9-b5be0559e03a
+                    summary "山のときの言葉を問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+
+                goal D6Decision
+                uuid ad322b95-55f4-4fce-9b04-4845139a3e4d
+                summary "壁に当たったら行き場が無いとみて止める"
+                labels decision-D6, not-homomorphic
+
+                    context D6Form
+                    uuid 22325675-e50b-404f-9188-20673e8bbc93
+                    summary "一般形: 安全な側で打ち切る。崩れ: 壁に沿って逃げる動きを追わない"
+
+                    justification D6Rejected
+                    uuid 39d8663a-7e74-45e6-a3da-fecf28e23b79
+                    summary "却下: 壁の反力まで解く — 接触が増え、答えが初めの置き方に敏感になる"
+
+                    solution D6Evidence
+                    uuid c11999c0-b2c9-4924-ada9-8e4a21f6c198
+                    summary "壁までの距離を詰めて、止まることを問う"
+                    artifacts
+                    - "src/robotics/pushAside.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 652c1f13-e1fa-4f56-a40f-d905c121473c
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 3032789a-c522-4624-acc9-b2357250f56a
+            summary "残しと崩れごとに論じる"
+
+                goal AWallStopsIt
+                uuid 0c5175ee-3907-4ccc-8b0c-7d255ba187c9
+                summary "壁に当たった部品が沿って逃げる動きを追わず、止まるとみることを受け入れる"
+                labels from-D6, accepted-break
+
+                    assumption ReopenWhen
+                    uuid b1933ec1-a062-4b7e-9ad9-160d2e9a8a57
+                    summary "崩れを開き直す条件: 行き場が無いと言った部品を、実機の手が押しのけて取れた例が 1 つ出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid d3fb2d32-c530-4b0f-a59e-16de60cb0bf0
+                    summary "壁の近くで止まることを問う"
+                    artifacts
+                    - "src/robotics/pushAside.test.js"

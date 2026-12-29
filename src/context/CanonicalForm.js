@@ -359,6 +359,7 @@ function identityPayload(node) {
   }
   if (d.kpi && typeof d.kpi === 'object') {
     if (d.kpi.expr != null) out.expr = _normExpr(d.kpi.expr)
+    if (d.kpi.measuredBy != null) out.measured = true
     if (d.kpi.unit != null) out.unit = String(d.kpi.unit)
   }
   return out

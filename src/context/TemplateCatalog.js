@@ -48,9 +48,17 @@ export const TEMPLATE_CATALOG = [
   {
     id:          'cell_together',
     name:        'Robot Cell — Decide Together',
-    description: 'Five values that hang together: hand length, opening, picture distance, robot distance, lift. Move them at once; see every answer, the ranges that work, and what to change.',
+    description: 'Eight values that hang together: hand length, opening, picture distance, robot distance, lift, speed, acceleration, grip force. Move them at once; see every answer, the ranges that work, and what to change.',
     category:    'Robot Cell',
     source:      { kind: 'example', file: 'cell_together_context.json' },
+    together:    true,
+  },
+  {
+    id:          'cell_suction',
+    name:        'Robot Cell — Decide Together, Suction Cup',
+    description: 'The same cell with a suction cup: how wide the cup and how strong the vacuum have to be so that its edge stays on while the arm swings the part over.',
+    category:    'Robot Cell',
+    source:      { kind: 'example', file: 'cell_suction_context.json' },
     together:    true,
   },
   {

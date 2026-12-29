@@ -18,7 +18,7 @@
  *
  * ## The declaration
  *
- * `flowNode: { kind?, arrangement?, moving? }` on a Solid (ADR-181 S1 Q1/Q2):
+ * `flowNode: { kind?, arrangement?, gap?, count?, seed?, friction?, moving? }` on a Solid (ADR-181 S1 Q1/Q2; `gap`, how far apart things in rows lie, and `count`, how many lie loose, ADR-229; `seed`, which of the possible heaps is drawn, ADR-230; `friction`, between the things and what they lie on, ADR-235):
  *
  *   absent                    — not declared a node (it can still be a
  *                               transfer's end: the swing does not need a kind)
@@ -33,6 +33,8 @@
  *
  * @module domain/flowNode
  */
+
+import { isSeed } from '../robotics/lots.js'
 
 /** What a node is (ADR-181 D2) — closed. */
 export const FLOW_NODE_KIND = Object.freeze({
@@ -50,6 +52,8 @@ export const FLOW_NODE_KIND = Object.freeze({
 export const FLOW_NODE_ARRANGEMENT = Object.freeze({
   /** in layers (a palletized load) */
   STACKED:  'stacked',
+  /** loose, in one layer: anywhere, turned any way */
+  SCATTERED: 'scattered',
   /** loose, in a heap */
   BULK:     'bulk',
   /** one by one at known places (a conveyor's single file, a tray's grid) */
@@ -63,7 +67,7 @@ export const FLOW_NODE_ARRANGEMENTS = Object.freeze(Object.values(FLOW_NODE_ARRA
 
 /** The fields a node declaration may carry — the population the panel shows. */
 /** @type {readonly string[]} */
-export const FLOW_NODE_FIELDS = Object.freeze(['kind', 'arrangement', 'moving'])
+export const FLOW_NODE_FIELDS = Object.freeze(['kind', 'arrangement', 'gap', 'count', 'seed', 'friction', 'moving'])
 
 /**
  * What is wrong with a `flowNode` value, as reasons — empty when it is well
@@ -73,7 +77,7 @@ export const FLOW_NODE_FIELDS = Object.freeze(['kind', 'arrangement', 'moving'])
  */
 export function flowNodeIssues(value) {
   if (value == null) return []
-  if (typeof value !== 'object' || Array.isArray(value)) return ['flowNode must be an object { kind?, arrangement?, moving? }']
+  if (typeof value !== 'object' || Array.isArray(value)) return ['flowNode must be an object { kind?, arrangement?, gap?, count?, seed?, friction?, moving? }']
   const v = /** @type {Record<string, unknown>} */ (value)
   const issues = []
   for (const key of Object.keys(v)) {
@@ -84,6 +88,18 @@ export function flowNodeIssues(value) {
   }
   if (v.arrangement != null && !FLOW_NODE_ARRANGEMENTS.includes(/** @type {string} */ (v.arrangement))) {
     issues.push(`flowNode.arrangement "${v.arrangement}" is not an arrangement (${FLOW_NODE_ARRANGEMENTS.join(', ')})`)
+  }
+  if (v.gap != null && !(Number.isFinite(v.gap) && /** @type {number} */ (v.gap) > 0)) {
+    issues.push('flowNode.gap must be a number > 0 (mm between things that lie in rows)')
+  }
+  if (v.count != null && !(Number.isInteger(v.count) && /** @type {number} */ (v.count) > 0)) {
+    issues.push('flowNode.count must be a whole number > 0 (how many things lie loose)')
+  }
+  if (v.seed != null && !isSeed(v.seed)) {
+    issues.push('flowNode.seed must be a whole number ≥ 0 (which of the possible heaps is drawn)')
+  }
+  if (v.friction != null && !(Number.isFinite(v.friction) && /** @type {number} */ (v.friction) > 0)) {
+    issues.push('flowNode.friction must be a number > 0 (between the things and what they lie on)')
   }
   if (v.moving != null && typeof v.moving !== 'boolean') {
     issues.push('flowNode.moving must be true or false')
@@ -97,7 +113,7 @@ export function flowNodeIssues(value) {
  * is not a node. Throws with the reasons when it is malformed — refused, never
  * dropped to "not a node".
  * @param {unknown} value
- * @returns {Readonly<{kind?: string, arrangement?: string, moving?: boolean}>|null}
+ * @returns {Readonly<{kind?: string, arrangement?: string, gap?: number, count?: number, seed?: number, friction?: number, moving?: boolean}>|null}
  */
 export function normalizeFlowNode(value) {
   const issues = flowNodeIssues(value)
@@ -113,7 +129,7 @@ export function normalizeFlowNode(value) {
  * The one reader of an object's node declaration (原則 #1). `null` = not
  * declared a node; otherwise every field is present, `null` meaning UNDECLARED.
  * @param {{flowNode?: object|null}|null|undefined} obj
- * @returns {{kind: string|null, arrangement: string|null, moving: boolean|null}|null}
+ * @returns {{kind: string|null, arrangement: string|null, gap: number|null, count: number|null, seed: number|null, friction: number|null, moving: boolean|null}|null}
  */
 export function flowNodeOf(obj) {
   const v = obj?.flowNode
@@ -121,6 +137,10 @@ export function flowNodeOf(obj) {
   return {
     kind:        v.kind ?? null,
     arrangement: v.arrangement ?? null,
+    gap:         v.gap ?? null,
+    count:       v.count ?? null,
+    seed:        v.seed ?? null,
+    friction:    v.friction ?? null,
     moving:      typeof v.moving === 'boolean' ? v.moving : null,
   }
 }
@@ -130,8 +150,8 @@ export function flowNodeOf(obj) {
  * panel writes. Starts from "a node with nothing declared" when `current` is
  * not a node. Returns the normalized value (throws on an unknown word).
  * @param {object|null} current
- * @param {'kind'|'arrangement'|'moving'} field
- * @param {string|boolean|null} value
+ * @param {'kind'|'arrangement'|'gap'|'count'|'seed'|'friction'|'moving'} field
+ * @param {string|number|boolean|null} value
  */
 export function withFlowNodeField(current, field, value) {
   if (!FLOW_NODE_FIELDS.includes(field)) throw new Error(`flowNode has no field "${field}"`)

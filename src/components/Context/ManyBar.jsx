@@ -1,12 +1,18 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { armCheckPose, checksNaming } from '../../context/SensingCheckOffers.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
-import { checkShort, countWords, decideWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
+import { checkShort, countWords, decideWords, followingWords, formulaWords, knobRangeWords, proposalWords, provisionalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
 import { questionParts } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { sameValues } from '../../context/ValueSets.js'
+import { canStand, FOR_SUPPLY } from '../../context/MachineNumbers.js'
+import { DRIVE } from '../../domain/robotHand.js'
+import { FRICTION_PAIRS, frictionFromSlope, PAIR_AT, pairById } from '../../domain/frictionPairs.js'
+import { pairRange, pairSays } from '../../view/FrictionWords.js'
+import { LOW_SIDE, MOST_LEAN } from '../../context/TrayLean.js'
+import { isSeed } from '../../robotics/lots.js'
 import { RowMark } from '../Outliner/RowGlyphs.jsx'
 import { ROBOT_MARK } from '../../view/OutlinerRowMath.js'
 import { useActingActor } from './ActorPicker.jsx'
@@ -15,7 +21,9 @@ import { MARK, press, ValueBarShell } from './ValueBarShell.jsx'
 import { KpiShownWords } from './KpiShown.jsx'
 import { Mark } from '../Chrome/Mark.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
-import { legWords, noCycleWords, paceWords, touchWords } from '../../view/CycleWords.js'
+import { legWords, noCycleWords, paceWords, slipWords, touchWords } from '../../view/CycleWords.js'
+import { againWords, howWords, isAsked, shareWords, soFarWords, isYes, LYING, supplyCount, supplyWords } from '../../view/SupplyWords.js'
+import { changesTitle, changeWords, whyShort, whyWords } from '../../view/WhyWords.js'
 import { CHECK_WORD } from '../ContextDemo/NegotiationClusterView.jsx'
 
 /**
@@ -60,14 +68,16 @@ function Bar({ bar }) {
       <style>{SLIDER_CSS}</style>
       <ArmShows bar={bar} callbacks={callbacks} />
       <Words bar={bar} narrow={narrow} callbacks={callbacks} onTake={() => callbacks.onTakeProposal?.()} onShow={ref => callbacks.onShowTried?.(ref)}
-        onBack={() => ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet, decide: callbacks.onChooseDecide })[bar.chosen.kind]?.(bar.chosen.ref)} />
+        onBack={() => ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet, supply: callbacks.onChooseSupply, decide: callbacks.onChooseDecide })[bar.chosen.kind]?.(bar.chosen.ref)} />
       <Sets bar={bar} kept={kept} decided={bar.decided && !moved} narrow={narrow} callbacks={callbacks} />
-      <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} />
+      <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} onSupply={() => callbacks.onChooseSupply?.()} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         {bar.knobs.map(knob => (
-          <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} range={bar.ranges[knob.ref]} narrow={narrow}
+          <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} following={followingWords(bar.following, knob.ref)} range={bar.ranges[knob.ref]} narrow={narrow}
             chosen={isChosen(bar, 'value', knob.ref)} onChoose={() => callbacks.onChooseValue?.(knob.ref)} onValue={value => callbacks.onMoveTried?.(knob.ref, value)} />
         ))}
+        {bar.holder && <Lying key={`${bar.holder.ref} ${bar.holder.arrangement}`} bar={bar} narrow={narrow} onLying={kind => callbacks.onLyingKind?.(kind)} onLean={lean => callbacks.onTrayLean?.(lean)} onSeed={seed => callbacks.onLyingSeed?.(seed)} onPlace={index => callbacks.onPlayPlace?.(index)} onEmpty={() => callbacks.onEmptyTray?.()} onTry={(ref, value) => callbacks.onMoveTried?.(ref, value)} />}
+        {bar.numbers.length + bar.drives.length > 0 && <MachineNumbers numbers={bar.numbers} drives={bar.drives} narrow={narrow} onNumber={(path, value) => callbacks.onMachineNumber?.(path, value)} onPair={(path, id) => callbacks.onFrictionPair?.(path, id)} onConfirm={path => callbacks.onConfirmNumber?.(path)} onDrive={(ref, kind) => callbacks.onDriveKind?.(ref, kind)} />}
       </div>
     </ValueBarShell>
   )
@@ -98,8 +108,8 @@ function ArmShows({ bar, callbacks }) {
       ) : (
         <div data-cycle={cycle.kind} style={{ ...onView, flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: '6px', padding: '2px 0 2px 8px' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div data-cycle-says style={{ color: cycle.touch ? COLOR.cautionTone : COLOR.textPrimary, fontWeight: 600 }}>
-              {timed ? cycle.touch ? touchWords(cycle.touch) : legWords(cycle.phase) : cycle.kind === 'none' ? noCycleWords(cycle.plan, nameOf) : 'Working out the way…'}
+            <div data-cycle-says style={{ color: cycle.touch || cycle.slip ? COLOR.cautionTone : COLOR.textPrimary, fontWeight: 600 }}>
+              {timed ? cycle.touch ? touchWords(cycle.touch) : cycle.slip ? slipWords(cycle.slip) : `${bar.emptying ? `Part ${bar.place + 1} · ` : ''}${legWords(cycle.phase)}` : cycle.kind === 'none' ? noCycleWords(cycle.plan, nameOf) : 'Working out the way…'}
             </div>
             {timed && (
               <>
@@ -202,13 +212,15 @@ function KeptSet({ set, bar, narrow, onNote }) {
  * Every answer as a button, on one line that slides sideways; the pressed one says why, and the arm takes its pose.
  * Raised, or they read as labels (told by the person who uses it, 2026-12-26); the robot marks the ones with a pose, bright on the one the arm is in.
  */
-function Together({ bar, narrow, onChoose }) {
+function Together({ bar, narrow, onChoose, onSupply }) {
   const chip = ({ ref, status, words, arm, pose }) => {
+    const provisional = bar.numbers.some(n => n.provisional && n.of.includes(ref))
     const { color } = CHECK_WORD[status], on = isChosen(bar, 'answer', ref)
     return (
       <button key={ref} type="button" data-many-answer={ref} data-status={status} aria-pressed={on} onClick={() => onChoose(ref)}
         style={{ ...press(true), flexShrink: 0, whiteSpace: 'nowrap', minHeight: narrow ? '36px' : '26px', padding: '2px 8px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', borderColor: on ? COLOR.textPrimary : status === 'pass' ? COLOR.border : color, background: on ? COLOR.surfaceSunken : COLOR.surfaceRaised }}>
         <b style={{ color, display: 'inline-block', width: '12px' }}>{MARK[status]}</b> {words}
+        {provisional && <span data-provisional title="Stands on numbers nobody has measured" style={{ marginLeft: '6px', color: COLOR.cautionTone, fontSize: '11px' }}>provisional</span>}
         {arm && <span title="Shows its pose on the arm" data-arm-mark={ref === bar.shown ? 'shown' : ''} style={{ marginLeft: '6px', verticalAlign: '-2px', display: 'inline-block', visibility: pose ? 'visible' : 'hidden', opacity: ref === bar.shown ? 1 : 0.5 }}>
           <RowMark mark={ROBOT_MARK} size={14} /></span>}
       </button>
@@ -218,6 +230,9 @@ function Together({ bar, narrow, onChoose }) {
     .sort((a, b) => bar.order.indexOf(a.ref) - bar.order.indexOf(b.ref))
   return (
     <div data-many-answers style={{ flexShrink: 0, minHeight: narrow ? '36px' : '26px', display: 'flex', gap: '5px', overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -14px', padding: '0 14px' }}>
+      {isAsked(bar.holder) && <button type="button" data-supply-count aria-pressed={isChosen(bar, 'supply', 'supply')} title="Each part that lies in the tray" onClick={onSupply}
+        style={{ ...press(true), flexShrink: 0, whiteSpace: 'nowrap', minHeight: narrow ? '36px' : '26px', padding: '2px 8px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', ...(isChosen(bar, 'supply', 'supply') ? { background: COLOR.surfaceSunken, borderColor: COLOR.textPrimary } : { background: COLOR.surfaceRaised }), opacity: bar.supply?.current === false ? 0.6 : 1 }}>
+        Every part <span style={{ display: 'inline-block', minWidth: '7ch' }}>{bar.supply?.places ? `${supplyCount(bar.supply).yes} of ${bar.supply.places.length}` : '…'}</span></button>}
       {chips.map(chip)}
     </div>
   )
@@ -254,43 +269,280 @@ const WhyNumber = ({ row }) => (
   </>
 )
 
-/** What a value is, and the things it moves. */
-function Meaning({ knob, places, onShow }) {
+/** What a value is, the things it moves, and how the numbers that follow it are worked out. */
+function Meaning({ knob, places, formulas, onShow }) {
   return (
     <div data-many-meaning={knob.ref}>
       <div style={{ color: COLOR.textPrimary }}>{knob.description ?? `Nobody wrote what ${knob.ref} is.`}</div>
       {places.length === 0 ? 'Nothing in the 3D view stands by this value.' : <>Moves {places.map(p => <Name key={p.ref} thing={p} onShow={onShow} />)}</>}
+      {formulas.map(f => <div key={f} data-formula>{f}</div>)}
     </div>
   )
 }
 
-/** One value on one row: its name (pressed: what it means) and where it works, the slider, the number. */
-function Knob({ knob, value, range, narrow, chosen, onChoose, onValue }) {
+/** One value on one row: its name (pressed: what it means) and where it works, the slider, the number; under it what follows by a formula, with nothing to pull. */
+function Knob({ knob, value, following, range, narrow, chosen, onChoose, onValue }) {
   const { ref, unit, scale } = knob
   return (
-    <div data-knob={ref} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-      <button type="button" data-knob-name={ref} aria-pressed={chosen} title="What this value is" onClick={onChoose}
-        style={{ width: '116px', flexShrink: 0, minHeight: '44px', padding: 0, border: 'none', background: chosen ? COLOR.surfaceSunken : 'transparent', color: COLOR.textPrimary, fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
-        <span style={{ textDecoration: 'underline dotted', textUnderlineOffset: '3px' }}>{ref}</span>
-        <div data-knob-range style={{ ...small, overflow: 'hidden', textOverflow: 'ellipsis' }}>{knobRangeWords(range, unit)}</div>
-      </button>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Slider scale={scale} ranges={range?.ranges ?? []} stale={!range?.current} value={value} noun={ref} onValue={onValue} />
+    <div data-knob={ref}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <button type="button" data-knob-name={ref} aria-pressed={chosen} title="What this value is" onClick={onChoose}
+          style={{ width: '116px', flexShrink: 0, minHeight: '44px', padding: 0, border: 'none', background: chosen ? COLOR.surfaceSunken : 'transparent', color: COLOR.textPrimary, fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+          <span style={{ textDecoration: 'underline dotted', textUnderlineOffset: '3px' }}>{ref}</span>
+          <div data-knob-range style={{ ...small, overflow: 'hidden', textOverflow: 'ellipsis' }}>{knobRangeWords(range, unit)}</div>
+        </button>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <Slider scale={scale} ranges={range?.ranges ?? []} stale={!range?.current} value={value} noun={ref} onValue={onValue} />
+        </div>
+        <ValueField value={value} noun={ref} narrow={narrow} width="62px" onValue={onValue} />
       </div>
-      <ValueField value={value} noun={ref} narrow={narrow} width="56px" onValue={onValue} />
+      {following && <div data-following={ref} title={`Follows ${ref}`} style={{ ...small, height: '16px', lineHeight: '16px', marginTop: '-6px', paddingBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>↳ {following}</div>}
     </div>
   )
 }
 
-/** What was pressed, the reason of an answer, the meaning of a value or a kept set, else what to change: in one place, one at a time. */
+/**
+ * How the parts lie in the tray, and which of them can be taken: the tray seen from above, every part in it with its
+ * number. Pressed, the arm goes for that part in the 3D view, where all of them lie as well.
+ */
+function Lying({ bar, narrow, onLying, onSeed, onLean, onPlace, onEmpty, onTry }) {
+  const { holder, supply, place, emptying } = bar
+  // While the tray is emptied: those that are left, and why once that is known.
+  const places = supply?.places?.map((p, i) => ({ ...p, i, gone: !!emptying?.gone.includes(i), how: emptying ? emptying.left?.find(l => l.index === i)?.how ?? null : p.how, ...(emptying?.left?.find(l => l.index === i) ?? {}) }))
+  const faded = { opacity: supply?.current === false ? 0.6 : 1 }, one = places?.[place]
+  return (
+    <section data-lying={holder.arrangement ?? ''} aria-label="How the parts lie" style={{ borderTop: `1px solid ${COLOR.border}`, marginTop: '6px', paddingTop: '6px' }}>
+      <div style={{ fontSize: '12px', fontWeight: 600 }}>How the parts lie in {holder.name}</div>
+      <div role="group" aria-label="How the parts lie" style={{ display: 'flex', gap: '6px', margin: '4px 0' }}>
+        {LYING.map(([of, word]) => (
+          <button key={of} type="button" data-lying-kind={of} aria-pressed={holder.arrangement === of} onClick={() => onLying(of)}
+            style={{ ...press(true), flex: 1, minHeight: narrow ? '40px' : '28px', padding: '2px 4px', fontSize: '12px', ...(holder.arrangement === of ? { background: COLOR.surfaceSunken, borderColor: COLOR.textPrimary, fontWeight: 600 } : {}) }}>{word}</button>
+        ))}
+      </div>
+      {isAsked(holder) && <Seed seed={holder.seed} loose={holder.arrangement !== 'arranged'} narrow={narrow} onSeed={onSeed} />}
+      {isAsked(holder) && holder.lean && <TrayLean lean={holder.lean} narrow={narrow} onLean={onLean} />}
+      {!isAsked(holder) ? <div style={small}>Choose one, and it is asked for every part whether it can be taken.</div>
+        : supply?.blockedBy ? <div style={small}>Not said yet: {supply.blockedBy.join(', ')}.</div>
+          : !places ? <div style={small}>Asking for every part…</div>
+            : (
+              <div style={faded}>
+                <div data-part-says style={{ ...small, minHeight: '42px' }}>{emptying ? soFarWords(emptying) : one ? `${place + 1}: ${howWords(one)}${one.again ? ` · ${againWords(one.again)}` : ''}` : 'Seen from above. Press a part, and the arm goes for it.'}</div>
+                <button type="button" data-empty-tray aria-pressed={!!emptying} onClick={onEmpty}
+                  style={{ ...press(true), width: '100%', minHeight: narrow ? '44px' : '28px', fontSize: '12px', fontWeight: 600 }}>{emptying ? 'Put them all back' : 'Take one after another, from the top'}</button>
+                <Beside sides={supply.sides}><TrayFromAbove tray={supply.tray} picture={emptying ? null : supply.picture?.outline ?? null} places={places} place={place} onPlace={onPlace} /></Beside>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: '5px' }}>
+                  {places.map((p, i) => {
+                    const color = toneOf(p), on = i === place
+                    return (
+                      <button key={i} type="button" data-place={i} data-how={p.how} aria-pressed={on} title={p.how ? howWords(p) : undefined} onClick={() => onPlace(i)}
+                        style={{ ...press(true), minHeight: '44px', padding: '2px 4px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', borderColor: on ? COLOR.textPrimary : isYes(p) ? COLOR.border : color, background: on ? COLOR.surfaceSunken : COLOR.surfaceRaised, opacity: p.gone ? 0.5 : 1 }}>
+                        {i + 1} {p.how && <b style={{ color }}>{MARK[isYes(p) ? 'pass' : 'fail']}</b>}
+                        <div style={small}>{p.gone ? 'taken' : emptying || p.seconds === null ? '–' : `${p.seconds.toFixed(1)} s`}</div>
+                        {!emptying && supply.places.some(o => o.again) && <div data-again style={small}>{p.again ? shareWords(p.again.ok / p.again.picks) : '–'}</div>}
+                      </button>
+                    )
+                  })}
+                </div>
+                {!emptying && one && !isYes(one) && <WhyNot bar={bar} narrow={narrow} onTry={onTry} />}
+              </div>
+            )}
+    </section>
+  )
+}
+
+/** What stops the part that was pressed, way by way, and which value alone would do. Under the map, so that no part moves away from the finger. */
+function WhyNot({ bar, narrow, onTry }) {
+  const { why: told, place } = bar, words = told && whyWords(told.why), head = { fontSize: '12px', fontWeight: 600, margin: '8px 0 2px' }
+  return (
+    <div data-why={told ? told.changes ? 'told' : 'searching' : 'asking'} style={{ fontSize: '12px', lineHeight: 1.45, opacity: told?.current ? 1 : 0.6 }}>
+      <div style={head}>Why part {place + 1} is not taken</div>
+      {!words ? <div style={small}>Asking…</div> : (
+        <>
+          <div>{words.says}</div>
+          {words.rows.map(row => <div key={row.words} data-why-row style={{ display: 'flex', gap: '8px' }}><b style={{ minWidth: '3ch', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{row.ways}</b><span>{row.words}</span></div>)}
+          {words.also.map(line => <div key={line}>{line}</div>)}
+          {words.seen && <div data-why-unseen><b>And the camera does not find it.</b> {words.seen}</div>}
+          <div style={head}>{changesTitle(told.changes)}</div>
+          {told.changes?.map(change => {
+            const { press: says, but } = changeWords(change, bar)
+            return (
+              <button key={change.ref} type="button" data-would-do={change.ref} disabled={!told.current} onClick={() => onTry(change.ref, change.value)}
+                style={{ ...press(told.current), display: 'block', width: '100%', textAlign: 'left', minHeight: narrow ? '44px' : '30px', marginTop: '5px', padding: '4px 8px', fontSize: '12px' }}>{says}{but && <div style={small}>{but}</div>}</button>
+            )
+          })}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** How far the tray leans and which side is low, as the map shows it. */
+const LOW_SIDES = Object.freeze([[LOW_SIDE.LEFT, 'left low'], [LOW_SIDE.RIGHT, 'right low'], [LOW_SIDE.TOP, 'top low'], [LOW_SIDE.BOTTOM, 'bottom low']])
+function TrayLean({ lean, narrow, onLean }) {
+  const [text, setText] = useState(String(lean.degrees)), [low, setLow] = useState(lean.low ?? LOW_SIDE.RIGHT)
+  useEffect(() => { setText(String(lean.degrees)); if (lean.low) setLow(lean.low) }, [lean.degrees, lean.low])
+  const leave = () => {
+    const typed = text.trim() === '' ? NaN : Number(text)
+    if (typed >= 0 && typed <= MOST_LEAN) { if (typed !== lean.degrees) onLean({ degrees: typed, low }) } else setText(String(lean.degrees))
+  }
+  const field = { flexShrink: 0, boxSizing: 'border-box', background: COLOR.surfaceSunken, color: COLOR.textPrimary, border: `1px solid ${COLOR.border}`, borderRadius: '4px', fontFamily: 'inherit', fontSize: narrow ? '16px' : '13px', minHeight: narrow ? '40px' : '28px', padding: '4px 6px' }
+  return (
+    <div data-tray-lean={lean.degrees} style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: '4px 0' }}>
+      <div style={{ flex: 1, minWidth: 0, fontSize: '12px' }}>Tray leans<div style={small}>Degrees, and the side that is low on the map</div></div>
+      <input aria-label="Tray leans, degrees" inputMode="decimal" value={text} onChange={e => setText(e.target.value)} onBlur={leave} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} style={{ ...field, width: '56px', textAlign: 'right' }} />
+      <select aria-label="The side that is low" value={low} onChange={e => { setLow(e.target.value); if (lean.degrees > 0) onLean({ degrees: lean.degrees, low: e.target.value }) }} style={field}>
+        {LOW_SIDES.map(([side, words]) => <option key={side} value={side}>{words}</option>)}
+      </select>
+    </div>
+  )
+}
+
+/** What is drawn by chance can be drawn again: the same number, the same heap and the same misses. */
+function Seed({ seed, loose, narrow, onSeed }) {
+  const [text, setText] = useState(String(seed))
+  useEffect(() => setText(String(seed)), [seed])
+  const leave = () => {
+    const typed = text.trim() === '' ? NaN : Number(text)
+    if (typed !== seed && isSeed(typed)) onSeed(typed)
+    else setText(String(seed))
+  }
+  const height = narrow ? '40px' : '28px'
+  return (
+    <div data-seed={seed} style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: '4px 0' }}>
+      <div style={{ flex: 1, minWidth: 0, fontSize: '12px' }}>Seed<div style={small}>{loose ? 'The same number: the same heap, the same misses' : 'The same number: the same misses'}</div></div>
+      <input aria-label="Seed" inputMode="numeric" value={text} onChange={e => setText(e.target.value)} onBlur={leave} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        style={{ width: '84px', flexShrink: 0, padding: '4px 6px', textAlign: 'right', boxSizing: 'border-box', background: COLOR.surfaceSunken, color: COLOR.textPrimary, border: `1px solid ${COLOR.border}`, borderRadius: '4px', fontFamily: 'inherit', fontSize: narrow ? '16px' : '13px', minHeight: height }} />
+      <button type="button" data-next-seed disabled={!isSeed(seed + 1)} onClick={() => onSeed(seed + 1)} style={{ ...press(true), flexShrink: 0, minHeight: height, padding: '2px 10px', fontSize: '12px' }}>Next</button>
+    </div>
+  )
+}
+
+/** The colour of a part's answer; its own while there is none. */
+const toneOf = (p) => (p.how ? CHECK_WORD[isYes(p) ? 'pass' : 'fail'].color : COLOR.border)
+
+/** The parts as they cover each other, the highest on top. The buttons under it do the same for a finger that cannot hit one. */
+function TrayFromAbove({ tray, picture, places, place, onPlace }) {
+  const middle = (outline) => ['x', 'y'].map(k => outline.reduce((sum, c) => sum + c[k], 0) / outline.length)
+  return (
+    <svg data-tray viewBox={`${-tray.x / 2} ${-tray.y / 2} ${tray.x} ${tray.y}`} role="img" aria-label="The tray from above"
+      style={{ display: 'block', flex: 1, minWidth: 0, border: `2px solid ${COLOR.border}`, borderRadius: '6px', background: COLOR.surfaceSunken }}>
+      {places.filter(p => !p.gone).sort((a, b) => a.top - b.top).map(p => {
+        const [x, y] = middle(p.outline), tone = toneOf(p)
+        return (
+          <g key={p.i} data-part={p.i} onClick={() => onPlace(p.i)} style={{ cursor: 'pointer' }}>
+            <polygon points={p.outline.map(c => `${c.x},${-c.y}`).join(' ')} fill={COLOR.surfaceRaised} stroke={p.i === place ? COLOR.textPrimary : tone} strokeWidth={p.i === place ? 7 : 4} strokeLinejoin="round" />
+            <text x={x} y={-y} fill={COLOR.textPrimary} fontSize={tray.x / 18} textAnchor="middle" dominantBaseline="central">{p.i + 1}</text>
+          </g>
+        )
+      })}
+      {picture && <polygon data-picture points={picture.map(c => `${c.x},${-c.y}`).join(' ')} fill="none" stroke={COLOR.infoTone} strokeWidth={3} strokeDasharray="12 8" pointerEvents="none" />}
+    </svg>
+  )
+}
+
+/** What stands on which side of the tray, written round the map, so that it is found in the 3D view from wherever that is seen. */
+function Beside({ sides, children }) {
+  const words = (side) => [sides.robot === side && 'robot', sides.place === side && 'put down here'].filter(Boolean).join(' · ')
+  const along = (side) => <div data-side={side} style={{ ...small, textAlign: 'center', minHeight: '16px' }}>{words(side)}</div>
+  const upright = (side) => <div data-side={side} style={{ ...small, width: '16px', flexShrink: 0, textAlign: 'center', writingMode: 'vertical-rl', transform: side === 'left' ? 'rotate(180deg)' : undefined }}>{words(side)}</div>
+  return (
+    <div style={{ maxWidth: '280px', margin: '2px 0' }}>
+      {along('top')}
+      <div style={{ display: 'flex', gap: '2px' }}>{upright('left')}{children}{upright('right')}</div>
+      {along('bottom')}
+    </div>
+  )
+}
+/** What only the real machine can tell. No slider: nobody decides it. The word beside a number says if somebody measured it. */
+const DRIVEN = Object.freeze([[DRIVE.PNEUMATIC, 'Air'], [DRIVE.ELECTRIC, 'Motor']])
+function MachineNumbers({ numbers, drives, narrow, onNumber, onPair, onConfirm, onDrive }) {
+  const left = numbers.filter(n => n.provisional).length
+  return (
+    <section data-machine-numbers aria-label="Numbers of the real machine" style={{ borderTop: `1px solid ${COLOR.border}`, marginTop: '6px', paddingTop: '6px' }}>
+      <div style={{ fontSize: '12px', fontWeight: 600 }}>Numbers of the real machine</div>
+      <div style={small}>{left ? `${left} of ${numbers.length} are provisional. Type a number to try it; press Provisional once it is the measured one.` : 'All of them are measured.'}</div>
+      {drives.map(({ ref, name, kind }) => (
+        <div key={ref} data-drive={ref} role="group" aria-label={`What closes ${name}`} style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: '44px' }}>
+          <div style={{ flex: 1, minWidth: 0, fontSize: '12px' }}>What closes the fingers<div style={small}>{name}</div></div>
+          {DRIVEN.map(([of, word]) => (
+            <button key={of} type="button" aria-pressed={kind === of} onClick={() => onDrive(ref, of)}
+              style={{ ...press(true), width: '64px', minHeight: narrow ? '36px' : '26px', padding: '2px 4px', fontSize: '12px', ...(kind === of ? { background: COLOR.surfaceSunken, borderColor: COLOR.textPrimary, fontWeight: 600 } : {}) }}>{word}</button>
+          ))}
+        </div>
+      ))}
+      {numbers.map(n => (
+        <div key={n.path}>
+          <MachineNumber number={n} narrow={narrow} onNumber={value => onNumber(n.path, value)} onConfirm={() => onConfirm(n.path)} />
+          {n.isFriction && <FrictionFrom number={n} narrow={narrow} onNumber={value => onNumber(n.path, value)} onPair={id => onPair(n.path, id)} />}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+/** Two ways to a friction: a row of a table, to begin with, or the slope at which the one face began to slide on the other. */
+function FrictionFrom({ number, narrow, onNumber, onPair }) {
+  const pair = pairById(number.pair), [slope, setSlope] = useState('')
+  const leave = () => {
+    const friction = slope.trim() === '' ? null : frictionFromSlope(Number(slope))
+    if (friction !== null) onNumber(friction)
+    setSlope('')
+  }
+  const field = { boxSizing: 'border-box', background: COLOR.surfaceSunken, color: COLOR.textPrimary, border: `1px solid ${COLOR.border}`, borderRadius: '4px', fontFamily: 'inherit', fontSize: narrow ? '16px' : '12px', minHeight: narrow ? '40px' : '26px', padding: '2px 6px' }
+  return (
+    <div data-friction-from={number.path} style={{ margin: '0 0 8px', paddingLeft: '8px', borderLeft: `2px solid ${COLOR.border}` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <select aria-label={`${number.name}: usual for two materials`} value={pair?.id ?? ''} onChange={e => { if (e.target.value) onPair(e.target.value) }} style={{ ...field, flex: 1, minWidth: 0 }}>
+          <option value="">Usual for two materials…</option>
+          {Object.values(PAIR_AT).map(at => (
+            <optgroup key={at} label={at}>{FRICTION_PAIRS.filter(p => p.at === at).map(p => <option key={p.id} value={p.id}>{`${p.words}: ${pairRange(p)}`}</option>)}</optgroup>
+          ))}
+        </select>
+        <span style={{ fontSize: '12px', flexShrink: 0 }}>or slid at</span>
+        <input aria-label={`${number.name}: slope at which it slid, degrees`} inputMode="decimal" value={slope} placeholder="°" onChange={e => setSlope(e.target.value)} onBlur={leave} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+          style={{ ...field, width: '52px', flexShrink: 0, textAlign: 'right' }} />
+      </div>
+      {pair && <div data-friction-source style={small}>{pairSays(pair)} <a href={pair.source.url} target="_blank" rel="noreferrer" style={{ color: COLOR.infoTone }}>{pair.source.name}</a></div>}
+    </div>
+  )
+}
+
+/** Written when the field is left: every answer is asked again for it. */
+function MachineNumber({ number, narrow, onNumber, onConfirm }) {
+  const { path, name, value, unit, note, provisional } = number
+  const [text, setText] = useState(String(value))
+  useEffect(() => setText(String(value)), [value])
+  const leave = () => {
+    const typed = text.trim() === '' ? NaN : Number(text)
+    if (typed === value) return
+    if (canStand(number, typed)) onNumber(typed)
+    else setText(String(value))
+  }
+  return (
+    <div data-machine-number={path} style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: '44px' }}>
+      <div style={{ flex: 1, minWidth: 0, fontSize: '12px' }}>{name}{note && <div style={small}>{note}</div>}</div>
+      <input aria-label={name} inputMode="decimal" value={text} onChange={e => setText(e.target.value)} onBlur={leave} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
+        style={{ width: '64px', flexShrink: 0, padding: '4px 6px', textAlign: 'right', boxSizing: 'border-box', background: COLOR.surfaceSunken, color: COLOR.textPrimary, border: `1px solid ${COLOR.border}`, borderRadius: '4px', fontFamily: 'inherit', fontSize: narrow ? '16px' : '13px', minHeight: narrow ? '36px' : undefined }} />
+      <span style={{ ...small, width: '38px', flexShrink: 0 }}>{unit}</span>
+      <button type="button" data-measured={!provisional} disabled={!provisional} title={provisional ? 'Nobody has measured it. Press if the number is right.' : 'Measured'} onClick={onConfirm}
+        style={{ ...press(true), flexShrink: 0, width: '84px', minHeight: narrow ? '36px' : '26px', padding: '2px 4px', fontSize: '12px', ...(provisional ? { borderColor: COLOR.cautionTone, color: COLOR.cautionTone } : { color: COLOR.textSecondary, cursor: 'default' }) }}>{provisional ? 'Provisional' : 'Measured'}</button>
+    </div>
+  )
+}
+
+/** What was pressed, the reason of an answer, the meaning of a value or a kept set, what stops a part of the tray, else what to change: in one place, one at a time. */
 function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
   const requirement = bar.requirements.find(r => isChosen(bar, 'answer', r.ref))
   const check = bar.checks.find(c => isChosen(bar, 'answer', c.ref))
   const knob = bar.knobs.find(k => isChosen(bar, 'value', k.ref))
   const set = bar.sets.find(s => isChosen(bar, 'set', s.ref))
-  const why = set ? <KeptSet key={set.ref} set={set} bar={bar} narrow={narrow} onNote={note => callbacks.onNoteSet?.(set.ref, note)} /> : requirement ? <WhyNumber row={requirement} /> : check ? <Why check={check} onShow={onShow} />
-    : knob ? <Meaning knob={knob} places={bar.places[knob.ref]} onShow={onShow} /> : null
-  const deciding = isChosen(bar, 'decide', 'decide')
+  const said = requirement ?? check, words = said && provisionalWords(bar.numbers, said.ref)
+  const doubt = words && <div data-many-provisional style={{ color: COLOR.cautionTone }}>{words}</div>
+  const doubtOfSupply = provisionalWords(bar.numbers, FOR_SUPPLY)
+  const why = set ? <KeptSet key={set.ref} set={set} bar={bar} narrow={narrow} onNote={note => callbacks.onNoteSet?.(set.ref, note)} /> : requirement ? <><WhyNumber row={requirement} />{doubt}</> : check ? <><Why check={check} onShow={onShow} />{doubt}</>
+    : isChosen(bar, 'supply', 'supply') ? <div data-supply-says>{bar.supply?.places ? supplyWords(bar.supply) : bar.supply?.blockedBy ? `Not said yet: ${bar.supply.blockedBy.join(', ')}.` : 'Asking for every part…'}{doubtOfSupply && <div style={{ color: COLOR.cautionTone }}>{doubtOfSupply}</div>}</div>
+    : knob ? <Meaning knob={knob} places={bar.places[knob.ref]} formulas={formulaWords(bar.following, knob.ref)} onShow={onShow} /> : null
+  const deciding = isChosen(bar, 'decide', 'decide'), stopped = !deciding && why === null && bar.why
   const proposal = proposalWords(bar)
   const button = (mark, words, onClick, color) => (
     <button type="button" {...mark} onClick={onClick} style={{ ...press(true), flexShrink: 0, borderColor: color, fontWeight: 600 }}>{words}</button>
@@ -299,6 +551,7 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
     <div data-many-words style={{ flexShrink: 0, height: WORDS_HEIGHT, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: '10px', padding: '2px 4px 2px 8px', marginBottom: '2px', background: COLOR.surfaceSunken, borderRadius: '6px' }}>
       {deciding ? <DecideOnThese bar={bar} narrow={narrow} onDecide={(by, reason) => callbacks.onDecideTogether?.(by, reason)} /> : why !== null
         ? <div data-many-why style={{ ...small, flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto' }}>{why}</div>
+        : stopped ? <div data-why-short style={{ flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto', fontSize: '12px', opacity: stopped.current ? 1 : 0.6 }}><b>Part {stopped.place + 1}:</b> {whyShort(stopped.why)}</div>
         : (
           <div data-many-proposal={bar.proposal.kind} style={{ flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto', fontSize: '12px' }}>
             {proposal.says}
@@ -307,6 +560,7 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
         )}
       {set && button({ 'data-remove-set': set.label }, 'Remove', () => callbacks.onRemoveSet?.(set.ref), COLOR.border)}
       {deciding || why !== null ? button({ 'data-why-close': '' }, 'Back', onBack, COLOR.border)
+        : stopped ? button({ 'data-why-all': '' }, 'All of it', e => e.currentTarget.closest('[data-many-bar]').querySelector('[data-why]')?.scrollIntoView({ block: 'start' }), COLOR.border)
         : proposal.saves ? button({ 'data-save-decided': '' }, proposal.press, () => callbacks.onExportCtxJson?.(), COLOR.factTone)
           : proposal.press && button({ 'data-take-proposal': '' }, proposal.press, onTake, COLOR.factTone)}
     </div>
@@ -315,12 +569,12 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
 
 /** The way in, on the checks card over the 3D view: there where a document has values that can be moved together. */
 export function TryTogetherButton() {
-  const can       = useUIStore(s => s.context.canTryTogether && s.context.valueBar?.kind !== 'many')
+  const count     = useUIStore(s => (s.context.valueBar?.kind === 'many' ? 0 : s.context.valuesToTry))
   const callbacks = useUIStore(s => s.callbacks)
   const narrow    = useIsNarrowViewport()
-  if (!can) return null
+  if (count === 0) return null
   return (
     <button type="button" data-try-together onClick={() => callbacks.onTryTogether?.()}
-      style={{ ...press(true), display: 'block', margin: '5px 0 2px', minHeight: narrow ? '44px' : '28px', fontSize: narrow ? '14px' : '12px', fontWeight: 600 }}>Try values together</button>
+      style={{ ...press(true), display: 'block', margin: '5px 0 2px', minHeight: narrow ? '44px' : '28px', fontSize: narrow ? '14px' : '12px', fontWeight: 600 }}>{count === 1 ? 'Try the value' : 'Try values together'}</button>
   )
 }

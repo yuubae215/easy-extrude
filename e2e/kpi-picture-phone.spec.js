@@ -14,7 +14,7 @@ test('a KPI pressed in the bar: its picture on the part, the arm that takes it, 
   await page.goto('./')
   await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
-  await expect(page.locator('[data-many-count]')).toHaveText('6 of 9 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('5 of 10 say yes', { timeout: 30_000 })
 
   const picture = page.locator('[data-kpi-picture]'), answer = ref => page.locator(`[data-many-answer="${ref}"]`), why = page.locator('[data-many-why]')
   const places = () => page.evaluate(() => ['[data-many-words]', '[data-many-answers]', '[data-knob]'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top))

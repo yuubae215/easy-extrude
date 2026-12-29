@@ -14,7 +14,7 @@ import { armFormOf, sameForm } from '../robotics/urKinematics.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 const arm = armFromUrdf('ur5e', read(robotModelById('ur5e').urdf))
-const YES = { v_hand_length: 195, v_opening: 128, v_picture_distance: 460, v_robot_distance: 650, v_lift: 140 }
+const YES = { v_hand_length: 195, v_opening: 128, v_picture_distance: 460, v_robot_distance: 650, v_lift: 140, v_joint_speed: 100, v_joint_acceleration: 250, v_grip_force: 50 }
 const LOW = { ...YES, v_lift: 100 }
 /** The template, its check on the way across changed; `undefined` takes a value off. */
 const cell = (more = {}) => {
@@ -144,7 +144,7 @@ test('no move of the cycle swings the arm round, not even one that ends at what 
 })
 
 test('the ways from the picture and back to it are asked too, and without a yes to the picture that is said', () => {
-  const values = { ...YES, v_hand_length: 150, v_lift: 130 }
+  const values = { ...YES, v_hand_length: 150, v_lift: 136 }
   const whole = cell({ maxTurn: 37 }), alone = cell({ maxTurn: 37 })
   alone.acceptance = alone.acceptance.filter(c => c.ref !== 'a_camera_sees')
   const far = answer(whole, values), across = answer(alone, values)
@@ -156,4 +156,11 @@ test('the ways from the picture and back to it are asked too, and without a yes 
   assert.ok(!yes.some(l => /the way to the part and back/.test(l)))
   // The picture cannot be taken from so far: its own check says no, and the carrying is still answered.
   assert.equal(answer(cell(), { ...values, v_picture_distance: 690 }).detail.carry.from, null)
+})
+
+test('the part in the hand keeps the clearance to things as the arm does, and may start nearer to what it stands on', () => {
+  const at = v_lift => answer(cell(), { ...YES, v_hand_length: 181, v_lift })
+  assert.equal(at(136).status, 'pass')
+  const { by, part } = at(132).violations[0]
+  assert.deepEqual([by, part], ['tray', 'held part'], 'over the wall, but by less than the clearance')
 })

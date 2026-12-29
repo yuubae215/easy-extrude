@@ -34,8 +34,8 @@ import { solutionsForFlange } from '../robotics/gripSurvey.js'
 import { convexMeet, sightOf, solidOf } from '../robotics/convexMeet.js'
 
 export const LOOK_TURNS = 8
-/** How far a turn got, in order. */
-const STAGE = Object.freeze({ SEEN: 0, HAND: 1, REACHED: 2, CLEAR: 3, YES: 4 })
+/** How far a picture got, in order. */
+export const STAGE = Object.freeze({ SEEN: 0, HAND: 1, REACHED: 2, CLEAR: 3, YES: 4 })
 
 const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 })
 const conj = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w })
@@ -68,6 +68,34 @@ export const pictureCheckOf = (doc, robot) =>
  * @throws {MalformedSensingPredicate}
  */
 export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: [] }) {
+  const read = readWristCamera(p, layout, armOf, enclosed)
+  if ('blockedBy' in read) return read
+  const { robot, camera, looks, said, takeFrom } = read
+
+  let best = null
+  let yes = 0
+  const poses = []
+  for (const look of looks) {
+    const turned = takeFrom(look)
+    if (turned.stage === STAGE.YES) { yes++; poses.push(...turned.clear) }
+    if (best === null || turned.stage > best.stage) best = turned
+  }
+  return { pass: yes > 0, violations: best.violations, detail: { ...best.seen.detail, robot, lookDistance: p.lookDistance, look: best.look, turns: LOOK_TURNS, ok: yes, okAt: null,
+    poses, example: best.joints && yes > 0 ? { joints: best.joints } : null, ...said, notJudged: [...said.notJudged, `the housing of “${camera.name}”`] } }
+}
+
+/**
+ * Where the camera is held: at `eye`, looking along the Z of `rotation`.
+ * @typedef {{eye: {x: number, y: number, z: number}, rotation: {x: number, y: number, z: number, w: number}}} Look
+ * @typedef {{stage: number, seen: object, look: {position: object, rotation: object}, violations: object[], clear?: number[][], joints?: number[]}} Taken  `clear`: every pose of the arm that takes it; `stage`: how far it got, as in `STAGE`; `look`: where the camera stood, as `KpiPicture` reads it
+ */
+
+/**
+ * The camera, the arm and the places the check has it look from, ready to be asked.
+ * @returns {{blockedBy: string[]}|{robot: string, camera: object, operands: object, looks: Look[], said: object, obstacles: object[], takeFrom: (look: Look, of?: object) => Taken}}
+ *   `takeFrom`: of what the check looks at, or `of` another part with a margin of its own (`{target, margin}`)
+ */
+export function readWristCamera(p, layout, armOf, enclosed) {
   if (p.lookDistance != null && !(Number.isFinite(p.lookDistance) && p.lookDistance > 0)) throw new MalformedSensingPredicate(`camera_sees: lookDistance must be a number > 0 (mm) — got ${JSON.stringify(p.lookDistance)}`)
   const tcp = tcpUnder(p, layout)
   const { lookDistance, ...still } = p
@@ -88,25 +116,17 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
   const { obstacles, said } = around.of({ robot: tcp.parentRef }, r, arm, enclosed)
   const face = operands.target.normal ? placeFace(operands.target) : topFace(operands.target, operands.margin ?? 0)
   const eye = plus(face.center, face.normal, lookDistance)
-  const sight = sightOf(arr(eye), face.reach.map(arr))
   const mount = { position: { x: 0, y: 0, z: mToMM(r.toolLength) }, camera: byRef.get(p.camera) }
-
-  let best = null
-  let yes = 0
-  const poses = []
-  for (let k = 0; k < LOOK_TURNS; k++) {
-    const turned = tryTurn(k * 2 * Math.PI / LOOK_TURNS)
-    if (turned.stage === STAGE.YES) { yes++; poses.push(...turned.clear) }
-    if (best === null || turned.stage > best.stage) best = turned
-  }
-  return { pass: yes > 0, violations: best.violations, detail: { ...best.seen.detail, robot: tcp.parentRef, lookDistance, look: best.look, turns: LOOK_TURNS, ok: yes, okAt: null,
-    poses, example: best.joints && yes > 0 ? { joints: best.joints } : null, ...said, notJudged: [...said.notJudged, `the housing of “${mount.camera.name}”`] } }
-
-  function tryTurn(/** @type {number} */ angle) {
-    const z = plus({ x: 0, y: 0, z: 0 }, face.normal, -1)
+  const looks = Array.from({ length: LOOK_TURNS }, (_, k) => {
+    const angle = k * 2 * Math.PI / LOOK_TURNS, z = plus({ x: 0, y: 0, z: 0 }, face.normal, -1)
     const x = plus(plus({ x: 0, y: 0, z: 0 }, face.along, Math.cos(angle)), crossOf(z, face.along), Math.sin(angle))
-    const rotation = quaternionFromBasis(x, crossOf(z, x), z)
-    const seen = judgeCameraSees({ ...operands, camera: { ...operands.camera, position: eye, rotation } })
+    return { eye, rotation: quaternionFromBasis(x, crossOf(z, x), z) }
+  })
+  return { robot: tcp.parentRef, camera: mount.camera, operands, looks, said, obstacles, takeFrom }
+
+  function takeFrom(/** @type {Look} */ { eye, rotation }, of = operands) {
+    const sight = sightOf(arr(eye), (of === operands ? face : topFace(of.target, of.margin ?? 0)).reach.map(arr))
+    const seen = judgeCameraSees({ ...operands, ...of, camera: { ...operands.camera, position: eye, rotation } })
     const look = { position: eye, rotation }
     if (!seen.pass) return { stage: STAGE.SEEN, seen, look, violations: seen.violations }
 
@@ -116,7 +136,7 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
     const origin = plus(eye, rotateVec3(plus(mount.position, mount.camera.position), turn), -1)
     const flange = { origin, x: rotateVec3({ x: 1, y: 0, z: 0 }, turn), z: rotateVec3({ x: 0, y: 0, z: 1 }, turn) }
     const hides = handAt(r.tool, origin, turn).find(part => convexMeet(solidOf(part), sight))
-    if (hides) return { stage: STAGE.HAND, seen, look, violations: [{ kind: 'hand_in_the_picture', camera: p.camera, target: p.target, part: hides.part }] }
+    if (hides) return { stage: STAGE.HAND, seen, look, violations: [{ kind: 'hand_in_the_picture', camera: p.camera, target: p.target, by: null, part: hides.part }] }
 
     const solutions = solutionsForFlange(arm, r.base, flange)
     if (solutions.length === 0) return { stage: STAGE.REACHED, seen, look, violations: [{ kind: 'arm_does_not_get_there', camera: p.camera, target: p.target, lookDistance }] }

@@ -68,15 +68,26 @@ import {
 import {
   createBlankDoc, addActor, addFact, addVariable, addRequirement,
   updateActor, updateVariable, updateRequirement, removeDocEntry,
-  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, addConstraint, removeConstraint, setFrameParent, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
+  setEntityGraspFeature, setEntityGraspTcp, setEntityGraspLift, removeEntityGraspRelation, setEntityPose, addConstraint, removeConstraint, setFrameParent, setPlacedOn, setLineFields, setEntityHand, setEntityRobotModel, setEntityTransfers, setEntityFlowNode, setEntityCamera, setEntityMassDeclaration,
   adoptSceneEntities, addCheck, setCheckValue, setCheckTarget, addLookPlace, setLookArea, setPutPlace, removeLookPlace, setEntityName, checksAbout, docDeclaresEntity, claimArrangement, claimUnclaimed,
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
 import { sensingCheckFor, asksWhatIsAround } from '../context/SensingCheckOffers.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
-import { declaredPoseOf, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
+import { declaredPoseOf, tidyPose, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
+import { layoutForChecks } from '../context/LayoutReferences.js'
+import { rotateVec3 } from '../domain/rotateVec3.js'
+import { sizeOfCorners, middleOfCorners } from '../domain/hollowBody.js'
+import { linkPosition, unlinkPosition, whyNotPosition, readAxes, heldBack, AXES } from '../context/PositionValue.js'
+import { NUMBER_UNIT, linkableValues, freeValueName } from '../context/NumberValue.js'
+import { setPulledSize, linkSize, unlinkSize, whyNotSize, readSizes, staysAtJoint, isCarried } from '../context/SizeValue.js'
+import { linkTurn, unlinkTurn, whyNotTurn, readTurns } from '../context/TurnValue.js'
+import { linkCheckNumber, unlinkCheckNumber, whyNotCheckNumber, askTheSame, kindOfNumber } from '../context/CheckNumberValue.js'
+import { measuredFrom, solidsInWorld } from '../domain/placedOnFrame.js'
+import { solidRefOfSceneId } from '../layout/LayoutDecompiler.js'
 import { isOriginFrame } from '../domain/originFrame.js'
+import { toolMountEditBlockedReason } from '../domain/robotTool.js'
 import { Solid }            from '../domain/Solid.js'
 import { CoordinateFrame }  from '../domain/CoordinateFrame.js'
 import { AnnotatedPoint }   from '../domain/AnnotatedPoint.js'
@@ -126,7 +137,12 @@ import { TrialView } from '../view/TrialView.js'
 import { KpiPictureView } from '../view/KpiPictureView.js'
 import { KpiPictureController } from './KpiPictureController.js'
 import { CyclePartView } from '../view/CyclePartView.js'
+import { withArrangement, withSeed } from '../context/LyingPlaces.js'
+import { isSeed } from '../robotics/lots.js'
 import { keepValues, noteValueSet, removeValueSet, sameValues } from '../context/ValueSets.js'
+import { MOST_LEAN, withLean } from '../context/TrayLean.js'
+import { canStand, withDriveKind, withNumber } from '../context/MachineNumbers.js'
+import { frictionOf, pairById } from '../domain/frictionPairs.js'
 import { ManyTrialController } from './ManyTrialController.js'
 import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
@@ -139,6 +155,7 @@ import conflictContext from '../../examples/cell_conflict_context.json' with { t
 import regionContext from '../../examples/cell_region_context.json' with { type: 'json' }
 import phase2Context from '../../examples/cell_phase2_context.json' with { type: 'json' }
 import togetherContext from '../../examples/cell_together_context.json' with { type: 'json' }
+import suctionContext from '../../examples/cell_suction_context.json' with { type: 'json' }
 import roboticsContext from '../../examples/cell_robotics_context.json' with { type: 'json' }
 import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
@@ -159,6 +176,7 @@ const TEMPLATE_DOCS = {
   'cell_phase2_context.json':   phase2Context,
   'cell_robotics_context.json': roboticsContext,
   'cell_together_context.json': togetherContext,
+  'cell_suction_context.json': suctionContext,
 }
 
 // Fail loudly at module load if the catalog references a file with no bundled doc
@@ -168,6 +186,13 @@ for (const file of exampleFiles()) {
     console.error(`[ContextController] TemplateCatalog references "${file}" but no bundled doc is mapped in TEMPLATE_DOCS`)
   }
 }
+
+/** Who writes each number of a thing that can read a value, and what the value is called by who made it. */
+const NUMBER_OF_THING = Object.freeze({
+  position: Object.freeze({ write: linkPosition, letGo: unlinkPosition, says: axis => `${axis.toUpperCase()} of its position` }),
+  size:     Object.freeze({ write: linkSize, letGo: unlinkSize, says: axis => `its ${{ x: 'width', y: 'depth', z: 'height' }[axis]}` }),
+  turn:     Object.freeze({ write: linkTurn, letGo: unlinkTurn, says: axis => `turned about its ${axis.toUpperCase()}` }),
+})
 
 export class ContextController {
   /**
@@ -226,7 +251,7 @@ export class ContextController {
       setBar: bar => this._setValueBar(bar),
       setCycle: shown => { useUIStore.getState().actions.contextSetCycle(shown); this._kpi.sync() },
       handOf: tcpId => this._handShownAt(tcpId),
-      createPart: (ref, size) => new CyclePartView(this._ctrl._sceneView.scene, this._drawnBodyOf(ref) ?? { size }),
+      createPart: (ref, size, look) => new CyclePartView(this._ctrl._sceneView.scene, this._drawnBodyOf(ref) ?? { size }, look),
       poseChanged: () => this._ctrl._graspCtrl?.syncTriedPose?.(),
       failed: message => {
         this._ctrl._uiView.showToast(`Could not work out the answers: ${message}`, { type: 'error' })
@@ -378,6 +403,16 @@ export class ContextController {
     registerCallback('onKeepValues',             (by)         => this.keepTriedValues(by))
     registerCallback('onNoteSet',                (ref, note)  => this._editValueSets(doc => noteValueSet(doc, ref, note), 'Note on kept values'))
     registerCallback('onRemoveSet',              (ref)        => this._editValueSets(doc => removeValueSet(doc, ref), 'Remove kept values'))
+    registerCallback('onTrayLean',               lean => this.setTrayLean(lean))
+    registerCallback('onFrictionPair',           (path, id) => this.setFrictionPair(path, id))
+    registerCallback('onMachineNumber',          (path, value) => this.setMachineNumber(path, value, false))
+    registerCallback('onConfirmNumber',          (path)       => this.confirmMachineNumber(path))
+    registerCallback('onChooseSupply',           ()           => this._many.choose('supply', 'supply'))
+    registerCallback('onLyingKind',              (kind)       => this.setLyingKind(kind))
+    registerCallback('onLyingSeed',              (seed)       => this.setLyingSeed(seed))
+    registerCallback('onEmptyTray',              ()           => this._many.emptyTray())
+    registerCallback('onPlayPlace',              (index)      => this._many.playPlace(index))
+    registerCallback('onDriveKind',              (ref, kind)  => this.setDriveKind(ref, kind))
     registerCallback('onChooseDecide',           ()           => this._many.choose('decide', 'decide'))
     registerCallback('onDecideTogether',         (by, why)    => this.decideTogether(by, why))
     registerCallback('onStartTrialAgain',        ()           => this._many.startAgain())
@@ -404,6 +439,11 @@ export class ContextController {
     registerCallback('onSelectLookPlace',        (id) => this.selectPlaced(id))
     registerCallback('onSetLookArea',            (frameId, area) => this.setLookArea(frameId, area))
     registerCallback('onSetPutPlace',            (frameId, place) => this.setPutPlace(frameId, place))
+    registerCallback('onDecideNumber',           (id, what, axis, link) => this.decideNumber(id, what, axis, link))
+    registerCallback('onLetGoNumber',            (id, what, which) => this.letGoNumber(id, what, which))
+    registerCallback('onAskCheckNumber',         (ref, key) => this.checkNumberValues(ref, key))
+    registerCallback('onDecideCheckNumber',      (ref, key, link) => this.decideCheckNumber(ref, key, link))
+    registerCallback('onLetGoCheckNumber',       (ref, key) => this.letGoCheckNumber(ref, key))
     registerCallback('onSetCheckValue',          (ref, key, value) => this.setCheckValue(ref, key, value))
     registerCallback('onRemoveCheck',            (ref)        => this.removeCheck(ref))
     registerCallback('onExportCtxJson',          ()           => this.exportContextFile())
@@ -1123,7 +1163,11 @@ export class ContextController {
       ui.showToast(adoptionRefusalMessage(plan), { type: 'warn' })
       return
     }
-    const afterDoc = write(adoptSceneEntities(beforeDoc, plan))
+    let afterDoc
+    try { afterDoc = write(adoptSceneEntities(beforeDoc, plan)) } catch (err) {
+      ui.showToast(`${failMsg}: ${toastReason(err)}`, { type: 'error' })
+      return
+    }
     const cmd = createAdoptFromSceneCommand(this._ctxService, {
       beforeDoc, afterDoc, adoptedIds: plan.sceneIds,
       sceneJson, projectedIds: this._ctxService.getProjectedIds(),
@@ -1494,8 +1538,10 @@ export class ContextController {
     // document, so a carried object left at its old written pose snaps back
     // there — the bin moves and its workpieces stay behind.
     const carried = this._ctrl._service?.fixedJointFollowersOf?.(moved) ?? []
-    const list = [...moved, ...this.declarablePoseIds(carried)]
     const beforeDoc = this._ctxService.getDoc()
+    // One whose joint says how the two stand is placed by the joint (ADR-239).
+    const left = [...this.declarablePoseIds(carried)].filter(id => !isCarried(beforeDoc, this._ctxService.refForSceneId(id)))
+    const list = [...moved, ...left]
     let afterDoc = beforeDoc
     let written = 0
     for (const id of list) {
@@ -1509,8 +1555,127 @@ export class ContextController {
       written++
     }
     if (written === 0) return null
+    if (this._sayHeldBack(moved, beforeDoc) && (left.length > 0 || JSON.stringify(afterDoc) === JSON.stringify(beforeDoc))) {
+      // What is fastened to it was carried along by the whole move, so the whole move is taken back.
+      this._ctxService.applyContextDoc(beforeDoc, this._viewContext(), { regenerate: true }).then(() => this._ctrl._updateNPanel())
+      return null
+    }
     const command = createDocEditCommand(this._ctxService, beforeDoc, afterDoc, label, this._viewContext())
     return { command, beforeDoc, settled: this._executeAndRecord(command, 'Could not save the placement') }
+  }
+
+  /**
+   * A side of a body was pulled: a body the document holds has its new size written there, or
+   * the next change would bring the old one back (ADR-240). One undo.
+   * @param {string} id  scene id
+   * @returns {{write: (() => Promise<boolean>)|null}|null}  `write` null = a value decides that size, which was said, and
+   *   the pull is to be taken back; null = the document does not hold the body
+   */
+  pulledSizeOf(id) {
+    const ref = this._ctxService.loaded ? this._ctxService.refForSceneId(id) : null, body = this._ctrl._scene.getObject(id)
+    if (!ref) return null
+    const size = sizeOfCorners(body.localCorners), middle = middleOfCorners(body.localCorners), doc = this._ctxService.getDoc()
+    const was = layoutForChecks(doc).entities.find(e => e.ref === ref).dimensions
+    const held = readSizes(doc, ref).find(({ axis }) => Math.abs(was[axis] - size[axis]) > 1e-3)
+    if (held) {
+      this._ctrl._uiView.showToast(`${held.says} decides that size of "${body.name}". Move the value to change it.`, { type: 'info' })
+      return { write: null }
+    }
+    return { write: () => this._recordDocEdit(d => setPulledSize(d, ref, { size, middle }), 'Face Extrude', 'Could not save the size').settled }
+  }
+
+  /**
+   * Say which numbers of a move stay as a value decides them (ADR-238).
+   * @returns {boolean}  was any held back?
+   */
+  _sayHeldBack(ids, doc) {
+    const words = ids.flatMap(id => {
+      const ref = this._ctxService.refForSceneId(id), obj = this._ctrl._scene.getObject(id)
+      return ref && obj ? heldBack(doc, ref, declaredPoseOf(poseKindOf(obj), obj)).map(({ axis, says }) => (axis === 'turn'
+        ? `"${obj.name}" cannot be turned by hand while ${says} decides how it stands` : `${axis.toUpperCase()} of "${obj.name}" stays where ${says} puts it`)) : []
+    })
+    if (words.length) this._ctrl._uiView.showToast(`${words.join('. ')}. Move the value to move it.`, { type: 'info' })
+    return words.length > 0
+  }
+
+  /**
+   * What the panel of a thing says about its numbers that a value decides, and what one could be
+   * tied to: its position (ADR-238), its size (ADR-240), the way it faces (ADR-241). Null for what
+   * has no place of its own in a layout.
+   * @param {string} id
+   */
+  numberValuesOf(id) {
+    const obj = this._ctrl._scene.getObject(id), kind = obj && poseKindOf(obj)
+    if ((kind !== POSE_ENTITY_KIND.SOLID && kind !== POSE_ENTITY_KIND.COORDINATE_FRAME) || isOriginFrame(obj)) return null
+    const doc = this._ctxService.getDoc(), held = this._ctxService.refForSceneId(id)
+    // A frame written inside its thing has no place of its own to write to.
+    if (held && !docDeclaresEntity(doc, held)) return null
+    const isBody = kind === POSE_ENTITY_KIND.SOLID, { position: at, rotation } = declaredPoseOf(kind, obj)
+    const middle = isBody && !held ? rotateVec3(middleOfCorners(obj.localCorners), rotation ?? { x: 0, y: 0, z: 0, w: 1 }) : { x: 0, y: 0, z: 0 }   // a pulled side leaves the origin off it
+    const position = { x: at.x + middle.x, y: at.y + middle.y, z: at.z + middle.z }
+    const ref = held ?? (isBody ? solidRefOfSceneId(id) : id), stem = /^[\w ]+$/.test(obj.name ?? '') ? obj.name.trim().toLowerCase() : ref
+    const lengths = linkableValues(doc, NUMBER_UNIT.LENGTH), mounted = toolMountEditBlockedReason(obj) !== null
+    const named = (of) => Object.fromEntries(AXES.map(a => [a, freeValueName(doc, stem, of[a])]))
+    const along = [...this._ctrl._service.fixedJointFollowersOf([id])].map(f => this._ctrl._scene.getObject(f)?.name ?? f)
+    const size = isBody ? sizeOfCorners(obj.localCorners) : null
+    return {
+      position: { id, now: position, read: held ? readAxes(doc, held) : [], values: lengths, names: named({ x: 'x', y: 'y', z: 'z' }), mounted, along,
+        refusal: (axis, link) => whyNotPosition(doc, held, position[axis], link) },
+      size: size && { id, now: size, read: held ? readSizes(doc, held) : [], values: lengths, names: named({ x: 'width', y: 'depth', z: 'height' }), mounted: false, along,
+        atJoint: staysAtJoint(doc, held), refusal: (axis, link) => whyNotSize(doc, held, axis, size[axis], link) },
+      turn: { id, now: { x: 0, y: 0, z: 0 }, read: held ? readTurns(doc, held) : [], values: linkableValues(doc, NUMBER_UNIT.ANGLE), names: named({ x: 'turn_x', y: 'turn_y', z: 'turn_z' }), mounted, along,
+        refusal: (axis, link) => whyNotTurn(doc, held, axis, link) },
+    }
+  }
+
+  /**
+   * Have a number of a thing read a value: `what` is its position, its size, or the way it faces.
+   * A thing that is only on the screen enters the document with it, and so does what is fastened
+   * to it, which has to come along (ADR-239). One undo.
+   * @param {string} id  scene id @param {'position'|'size'|'turn'} what @param {import('../context/PositionValue.js').Axis} axis @param {import('../context/NumberValue.js').Link} link
+   */
+  decideNumber(id, what, axis, link) {
+    const { write, says } = NUMBER_OF_THING[what], name = this._ctrl._scene.getObject(id)?.name ?? id
+    const said = { ...link, ...(link.isNew ? { description: `${name}, ${says(axis)}` } : {}) }
+    const label = 'Make it a value to decide', failMsg = 'Could not make it a value', ref = this._ctxService.refForSceneId(id)
+    const along = [...this._ctrl._service.fixedJointFollowersOf([id])].filter(f => this._ctxService.refForSceneId(f) === null)
+    if (ref && along.length === 0) return this._recordDocEdit(doc => write(doc, ref, axis, said), label, failMsg)?.settled
+    const sceneJson = this._ctrl._service?.snapshotJson?.()
+    if (!sceneJson) return
+    const plan = planAdoptionOf(sceneJson, ref ? along : [id], this._documentReading())
+    return this._adoptAndWrite(sceneJson, plan, doc => write(doc, ref ?? plan.refOf.get(id), axis, said), label, failMsg)
+  }
+
+  /** The number is typed again, from what it is now. @param {string} id @param {'position'|'size'|'turn'} what @param {string|number} which  its axis, or which of its turns */
+  letGoNumber(id, what, which) {
+    const ref = this._ctxService.refForSceneId(id)
+    if (ref) return this._recordDocEdit(doc => NUMBER_OF_THING[what].letGo(doc, ref, which), 'Not a value any more', 'Could not let go of the value')
+  }
+
+  /** What a number of a check could be tied to, asked when somebody wants to (ADR-240). @param {string} ref @param {string} key */
+  checkNumberValues(ref, key) {
+    const doc = this._ctxService.getDoc(), predicate = doc.acceptance.find(c => c.ref === ref).predicate
+    const { unit } = kindOfNumber(key), part = doc.specification.layout.entities.find(e => e.ref === predicate.target)?.name ?? predicate.target
+    const stem = /^[\w ]+$/.test(part) ? part.trim().toLowerCase() : predicate.target
+    return { now: predicate[key], unit, values: linkableValues(doc, unit), name: freeValueName(doc, stem, key.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)), same: askTheSame(doc, ref, key).length,
+      refusal: (link) => whyNotCheckNumber(doc, ref, key, link), description: (label) => `${part}, ${label}` }
+  }
+
+  /** @param {string} ref @param {string} key @param {import('../context/NumberValue.js').Link} link */
+  decideCheckNumber(ref, key, link) {
+    return this._recordDocEdit(doc => linkCheckNumber(doc, ref, key, link), 'Make it a value to decide', 'Could not make it a value')
+  }
+
+  /** @param {string} ref @param {string} key */
+  letGoCheckNumber(ref, key) {
+    return this._recordDocEdit(doc => unlinkCheckNumber(doc, ref, key), 'Not a value any more', 'Could not let go of the value')
+  }
+
+  /** Why what a thing is measured from cannot change: its value would measure something else (ADR-238). @returns {string|null} */
+  _valueInTheWay(ref) {
+    const doc = this._ctxService.getDoc(), [first] = readAxes(doc, ref), [turn] = readTurns(doc, ref)
+    return first ? `${first.axis.toUpperCase()} is decided by ${first.says}, measured from where it is placed now. Let go of the value first.`
+      : turn ? `${turn.says} turns it, measured from what it is placed on now. Let go of the value first.` : null
   }
 
   /**
@@ -1549,6 +1714,8 @@ export class ContextController {
     if (!this._ctxService.loaded) return null
     const ref = this._ctxService.refForSceneId(frameId)
     if (!ref) return null
+    const refusal = this._valueInTheWay(ref)
+    if (refusal) return { refusal }
     const scene = this._ctrl._scene
     const parent = scene.getObject(parentId)
     const holder = isOriginFrame(parent) ? scene.getObject(parent.parentId) : parent
@@ -1565,6 +1732,47 @@ export class ContextController {
     const { translation: t, rotation: q } = this._ctrl._scene.getObject(frameId)
     const place = { parentRef, position: { x: t.x, y: t.y, z: t.z }, rotation: { x: q.x, y: q.y, z: q.z, w: q.w } }
     return this._recordDocEdit(doc => setFrameParent(doc, ref, place), 'Change parent', 'Could not save the change')
+  }
+
+  /**
+   * What a body is placed from, for its panel (ADR-231): the frame, where it is measured from
+   * that frame, and the frames it could be placed from. Null when the document does not hold the
+   * body: only the document can say it.
+   * @param {string} solidId
+   * @returns {{frameId: string|null, position: {x: number, y: number, z: number}|null, options: {id: string, name: string}[]}|null}
+   */
+  placedOnPanel(solidId) {
+    if (!this._ctxService.loaded || !this._ctxService.refForSceneId(solidId)) return null
+    const scene = this._ctrl._scene, { placedOn } = scene.getObject(solidId)
+    // Not a frame on the body itself, however far down, and not one of a robot's.
+    const usable = (/** @type {any} */ o) => {
+      for (let on = o, left = scene.objects.size; on && left > 0; on = scene.getObject(on.placedOn?.frameId ?? on.parentId), left--) {
+        if (on.id === solidId || on.robotRole != null) return false
+      }
+      return true
+    }
+    const frames = [...scene.objects.values()].filter(o => o instanceof CoordinateFrame && this._ctxService.refForSceneId(o.id) && usable(o))
+    return {
+      frameId: placedOn?.frameId ?? null,
+      position: placedOn ? { x: placedOn.position.x, y: placedOn.position.y, z: placedOn.position.z } : null,
+      options: frames.map(o => ({ id: o.id, name: isOriginFrame(o) ? `Middle of ${scene.getObject(o.parentId)?.name}` : o.name })),
+    }
+  }
+
+  /**
+   * Place a body from a frame, or from the world (`null`), where it stands now (ADR-231).
+   * @param {string} solidId
+   * @param {string|null} frameId
+   */
+  placeOnFrame(solidId, frameId) {
+    const ref = this._ctxService.refForSceneId(solidId), parentRef = frameId && this._ctxService.refForSceneId(frameId)
+    if (!ref || (frameId && !parentRef)) return null
+    const refusal = this._valueInTheWay(ref)
+    if (refusal) { this._ctrl._uiView.showToast(refusal, { type: 'warn' }); this._ctrl._updateNPanel(); return null }
+    const solid = this._ctrl._scene.getObject(solidId), from = frameId && this._ctrl._service.worldPoseOf(frameId)
+    const here = { position: solid._position, rotation: solid.orientation }
+    const place = from ? measuredFrom({ position: from.position, rotation: from.quaternion }, here) : here
+    return this._recordDocEdit(doc => setPlacedOn(doc, ref, { parentRef: parentRef || null, ...tidyPose(place) }), 'Change what it is placed from', 'Could not save the change')
   }
 
   _recordDocEdit(edit, label, failMsg) {
@@ -2960,7 +3168,7 @@ export class ContextController {
     this.closeValueBar()
     const bar = this._many.open(values)
     if (!bar) {
-      this._ctrl._uiView.showToast('Fewer than two values to move together. A value needs a range to be moved on.', { type: 'info' })
+      this._ctrl._uiView.showToast('No value to move here. A value needs a range to be moved on.', { type: 'info' })
       return
     }
     this.exit()
@@ -2992,6 +3200,69 @@ export class ContextController {
     const afterDoc = this._ctxService.decidedWith(values, { rationale, by, keyring: this._keyring })
     return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, afterDoc, 'Decide on the values together', this._viewContext()), 'Could not decide')
       .then(ok => { if (ok) this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together. Save the file to keep them.`, { type: 'info' }) })
+  }
+
+  /**
+   * A number of the real machine was put in (ADR-228 D4). It is provisional until it is said to be measured.
+   * @param {string} path  as a `$fact` marker names it
+   * @param {number} value
+   * @param {boolean} measured
+   */
+  setMachineNumber(path, value, measured, pair = null) {
+    const number = this._valueBar?.numbers?.find(n => n.path === path)
+    if (!number || !canStand(number, value) || (value === number.value && measured !== number.provisional && pair === number.pair)) return
+    const beforeDoc = this._ctxService.getDoc()
+    return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, withNumber(beforeDoc, path, value, measured, pair), `${measured ? 'Measured' : 'Tried'}: ${number.name}`, this._viewContext()), 'Could not save the number')
+  }
+
+  /** The friction two materials usually have, the lowest of its row, tried and not measured (ADR-237). @param {string} path @param {string} id  of `FRICTION_PAIRS` */
+  setFrictionPair(path, id) {
+    const pair = pairById(id)
+    if (pair && this._valueBar?.numbers?.find(n => n.path === path)?.isFriction) return this.setMachineNumber(path, frictionOf(pair), false, id)
+  }
+
+  /** The number that stands is the real one. @param {string} path */
+  confirmMachineNumber(path) {
+    const number = this._valueBar?.numbers?.find(n => n.path === path)
+    if (number) return this.setMachineNumber(path, number.value, true)
+  }
+
+  /** The jaw is closed by air, or by a motor (ADR-228 D3). @param {string} ref  its tcp @param {string} kind  one of `DRIVE` */
+  setDriveKind(ref, kind) {
+    const drive = this._valueBar?.drives?.find(d => d.ref === ref)
+    if (!drive || drive.kind === kind) return
+    const beforeDoc = this._ctxService.getDoc()
+    return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, withDriveKind(beforeDoc, ref, kind), `Drive of ${drive.name}`, this._viewContext()), 'Could not save the drive')
+  }
+
+  /** How the parts lie in the tray they are taken from (ADR-229). @param {string|null} kind  one of `FLOW_NODE_ARRANGEMENT`; null = nobody says */
+  setLyingKind(kind) {
+    const holder = this._valueBar?.holder
+    if (holder && holder.arrangement !== kind) return this._editHolder(holder, node => withArrangement(node, kind), `How parts lie in ${holder.name}`, 'Could not save how the parts lie')
+  }
+
+  /** Which of the possible heaps is drawn, and which misses a pick is tried with (ADR-230). @param {number} seed */
+  setLyingSeed(seed) {
+    const holder = this._valueBar?.holder
+    if (holder && holder.seed !== seed && isSeed(seed)) return this._editHolder(holder, node => withSeed(node, seed), `Seed ${seed}`, 'Could not save the seed')
+  }
+
+  /** How far the tray leans, and to which side (ADR-235). What lies in it goes with it. @param {import('../context/TrayLean.js').Lean} lean */
+  setTrayLean(lean) {
+    const holder = this._valueBar?.holder
+    if (!holder?.lean || !(lean.degrees >= 0 && lean.degrees <= MOST_LEAN) || (lean.degrees === holder.lean.degrees && lean.low === holder.lean.low)) return
+    return this._editHolderEntity(holder, tray => withLean(tray, lean), `${holder.name} leans ${lean.degrees}°`, 'Could not save how the tray leans')
+  }
+
+  _editHolder(holder, change, label, failed) {
+    return this._editHolderEntity(holder, e => ({ ...e, flowNode: change(e.flowNode) }), label, failed)
+  }
+
+  _editHolderEntity(holder, change, label, failed) {
+    const beforeDoc = this._ctxService.getDoc(), { layout } = beforeDoc.specification
+    const entities = layout.entities.map(e => (e.ref === holder.ref ? change(e) : e))
+    return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, { ...beforeDoc, specification: { ...beforeDoc.specification, layout: { ...layout, entities } } },
+      label, this._viewContext()), failed)
   }
 
   /** The one writer of `valueSets[]`: one undo each, and nothing is drawn anew, for no geometry reads them. */
@@ -3466,7 +3737,7 @@ export class ContextController {
     // no checks" (the blanked list). Same edge as their summary, so the two
     // cannot disagree.
     ui.contextSetChecks(this._ctxService.loaded ? this._ctxService.projectChecks() : [])
-    ui.contextSetCanTryTogether(this._ctxService.manyTrialOf() !== null)
+    ui.contextSetValuesToTry(this._ctxService.manyTrialOf()?.knobs.length ?? 0)
     // With where each variable stands, for the Document tab and Properties while
     // the requirements panel is closed (ADR-193) — same edge, one write.
     ui.contextSetVars(
@@ -3623,7 +3894,7 @@ export class ContextController {
 
   /** Frame the camera on the compiled layout (mm-scale scene — never the default). */
   _fitToCompiled() {
-    const layoutDsl = this._ctxService.getCompiled()?.layoutDsl
+    const layoutDsl = solidsInWorld(this._ctxService.getCompiled()?.layoutDsl)
     if (!layoutDsl) return
     const box = new THREE.Box3()
     for (const e of layoutDsl.entities) {

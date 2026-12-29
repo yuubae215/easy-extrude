@@ -1,0 +1,194 @@
+GOALS adr229_the_part_is_asked_about_wherever_it_may_lie
+
+goal EveryPlaceAPartMayLieIsAsked
+uuid b6da232a-2176-4efc-9d3f-bb08abdb87c1
+summary "ADR-229 は L_blind を下げる: 部品がどう置かれているかを言えば、どの部品が何に当たって取れないか、間に合わないかが、値を決める前に分かる"
+state Approved
+labels schema-adr, adr-229, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-229-the-part-is-asked-about-wherever-it-may-lie.md"
+
+    context OnlyTheDrawnPartWasAsked
+    uuid a0e532aa-165b-4cb7-bf09-040a047aa1f7
+    summary "現状: 検査は描いた 1 個の部品だけに答え、箱の別の所で時間が足りないことも腕が当たることも出ない (2026-12-27、PR #591 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 71a5b911-d011-4422-99f0-a26025131b70
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 4cb3a2be-9636-450e-924d-1755801ee102
+        summary "結論まで安く速く着く: 1 個だけを置いて問う形を先に見せ、ばら積みに見えないと早く分かる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid ef3d26ff-fe68-4392-be76-cba6cbef2ac5
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 510e6906-2b65-4bc2-998a-39d78cc0b4e3
+                summary "1 段で、同じ値でも部品ごとに時間も取れるかも変わると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 12ad7307-69dd-4ff3-a2b2-d0b80d784f5b
+                    summary "工数: 見積 1 commit / 実績 2026-12-27 の 3 commit"
+
+                    solution EvidenceStageOne
+                    uuid 63e108cf-463c-4464-b68b-ad90bac3651e
+                    summary "同じ値で、部品ごとに時間と答えが変わることを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c62ed9c5-6b62-4c3b-9ee1-4ea7c153553f
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 3e7674c8-dbbc-4a3a-bb19-f32e8b39ad4c
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid beba5348-9523-44d8-ab67-4f453af02698
+                summary "置かれ方を、部品を入れた箱の宣言で言い、言っていなければ問わない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 72e2a9ca-9684-403c-9276-31bb360c7960
+                    summary "一般形: 事実は持ち主の 1 か所に書く"
+
+                    justification D1Rejected
+                    uuid 6787402a-cca5-4b27-ad17-0ac73342089e
+                    summary "却下: 帯だけの設定にする — 文書に残らず、開き直すと答えが変わる"
+
+                    solution D1Evidence
+                    uuid 4b929e7e-55d5-4fc3-aef3-b3f13b0f0c08
+                    summary "言っていない時に問わず、間隔や個数が無い時に無いと言うことを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+                    - "src/domain/flowNode.test.js"
+
+                goal D2Decision
+                uuid a4e2ffc3-8b9c-40a6-b4dc-db85c99aef0c
+                summary "部品を全部置き、ばらは決まったくじで 1 個ずつ寝かせて山にする"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid cdaf03ff-8eb8-4cfe-8fec-10d2eab7693c
+                    summary "一般形: 種を決めた擬似乱数の生成。崩れ: 力学を解かず、落とす・押す・崩れるを見ない"
+
+                    justification D2Rejected
+                    uuid e769ab39-dc4c-4c48-8d6c-e07f87982927
+                    summary "却下: 1 個だけを決まった場所に置いて問う — 隣の部品が無く、ばら積みの答えにならない"
+
+                    solution D2Evidence
+                    uuid fabc3608-5459-411b-871d-da142205da2a
+                    summary "食い込まず、浮かず、同じ個数なら同じ山になることを問う"
+                    artifacts
+                    - "src/robotics/partPile.test.js"
+                    - "src/context/SupplySurvey.test.js"
+
+                goal D3Decision
+                uuid e32dd18a-d0ba-44d3-9241-6f406b49b6d4
+                summary "ほかの部品を障害物にした配置で、同じ検査を 1 個ずつ問う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 400cdf05-e985-4f06-8fab-0c0d8e87665a
+                    summary "一般形: 判定器は 1 つで、入力だけを替える"
+
+                    justification D3Rejected
+                    uuid 594f7319-2730-4e09-82e0-0a27e804d9eb
+                    summary "却下: 見渡し専用の軽い式を持つ — 描いた部品の答えと食い違う"
+
+                    solution D3Evidence
+                    uuid f0ed7a17-5257-4a93-b67a-e0872394e351
+                    summary "描いた部品だけなら、検査と同じ答えになることを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+
+                goal D4Decision
+                uuid fe3174fd-342b-4520-a514-aad37b8013e6
+                summary "検査に数えず、見渡しとして出す"
+                labels decision-D4
+
+                    context D4Form
+                    uuid c6bde1b4-1848-4aca-85b7-fff2c95bb9f1
+                    summary "一般形: 合否の基準を持たない量は、測って示すだけにする"
+
+                    justification D4Rejected
+                    uuid acedec79-e9bc-4fc6-ae8b-da8a985feff7
+                    summary "却下: 全部 yes でなければ no の検査にする — 何個取れればよいかを誰も言っていない"
+
+                    solution D4Evidence
+                    uuid 45235aba-84a2-4320-8d10-5fb3feae108e
+                    summary "答えの後に 1 回だけ届き、答えの数に入らないことを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+                goal D5Decision
+                uuid 96aec8fc-efaf-4207-bd11-f010607501f6
+                summary "山を 3D に描き、押した部品を腕が取りに行き、取れなければ止まった姿勢とわけを見せる"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 20b89f77-396f-48b1-8086-6426d65d1785
+                    summary "一般形: 集計から元の 1 件へ降りる"
+
+                    justification D5Rejected
+                    uuid e3f0ecea-57a1-406f-a1fd-b536463b3fe5
+                    summary "却下: 数だけを出す — どの部品に何が当たるのかが見えない"
+
+                    solution D5Evidence
+                    uuid 054122d4-beca-4008-8212-00fee3b68dcc
+                    summary "どの部品にも見せるものが在り、画面で押せることを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+                goal D6Decision
+                uuid 5d82ce22-51b1-4734-98cc-8338f5692e79
+                summary "箱を上から空にしていき、何個を何秒で取れて、残りがなぜ取れないかを言う"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 353119e7-57fa-4fbd-9da4-894c02895d8c
+                    summary "一般形: 依存の無いものから順に処理する (載っているものを先に取る)"
+
+                    justification D6Rejected
+                    uuid 70063f1c-3537-4b55-b0f4-98aba3111383
+                    summary "却下: 取れる部品から取る — 下の部品を抜くと上が崩れるはずで、続きの答えが嘘になる"
+
+                    solution D6Evidence
+                    uuid 777a77eb-5295-4c4b-91a0-7aba89ff9fc9
+                    summary "上に部品が載ったものを取らず、上が無くなって取れるようになるものが在り、画面で続けて再生されることを問う"
+                    artifacts
+                    - "src/context/SupplySurvey.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid ece13d37-d31e-44ea-8b39-0d9fe688ff9c
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 3695e196-36bd-4cbf-a860-3a2448e67304
+            summary "残しと崩れごとに論じる"
+
+                goal TheHeapIsAStandIn
+                uuid 58a2b5bf-0c7a-462d-b468-955b076b3873
+                summary "山が目安で実際の箱の中ではないことと、カメラに写るかを見ないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenAHeapIsPicked
+                    uuid 584f2709-89f7-415e-bd53-3a1e9d928a4f
+                    summary "崩れを開き直す条件: ばらの部品を取る案件で、取れた割合が、同じ個数の見渡しの割合と 2 倍以上違った"
+
+                    solution TheGapIsSaidOnTheScreen
+                    uuid b24f35cf-3706-4726-94fd-5ff6fc19e851
+                    summary "ADR-229 の「払うもの」と画面の文が書く"
+                    artifacts
+                    - "docs/adr/ADR-229-the-part-is-asked-about-wherever-it-may-lie.md"
+                    - "src/view/SupplyWords.js"

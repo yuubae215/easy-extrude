@@ -18,21 +18,21 @@ test('a proposal is taken and decided on with a reason; the values before are ke
   const bar = page.locator('[data-many-bar]'), count = page.locator('[data-many-count]')
   const open = page.locator('[data-decide-open]'), now = page.locator('[data-decide-now]'), says = page.locator('[data-decide-says]')
   const places = () => page.evaluate(() => ['[data-many-words]', '[data-keep-values]', '[data-decide-open]', '[data-many-answers]', '[data-knob]'].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)] }))
-  await expect(count).toHaveText('6 of 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('5 of 10 say yes', { timeout: 30_000 })
   await expect(bar).toContainText('not decided')
   const stood = await places()
 
   // What would be given up is named before it is decided.
   await open.tap()
   await page.locator('[data-decide-who]').getByRole('button', { name: 'robot_engineer' }).tap()
-  await expect(says).toContainText('Says no: can pick up, can put down, can carry · by robot_engineer')
+  await expect(says).toContainText('Says no: cycle time, can pick up, can put down, can carry, stays in hand · by robot_engineer')
   await expect(now).toBeDisabled()
   expect(await places()).toEqual(stood)
   await shot(page, 'no')
   await page.locator('[data-why-close]').tap()
 
   await page.locator('[data-take-proposal]').tap()
-  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
   await open.tap()
   await page.locator('[data-decide-who]').getByRole('button', { name: 'robot_engineer' }).tap()
   await expect(says).toContainText('Every answer is yes')
@@ -42,8 +42,8 @@ test('a proposal is taken and decided on with a reason; the values before are ke
 
   // The bar stays, on what is now decided; the values before are a set beside it.
   await expect(open).toHaveText('Decided', { timeout: 30_000 })
-  await expect(count).toHaveText('All 9 say yes', { timeout: 30_000 })
-  await expect(page.locator('[data-value-set="A"]')).toContainText('6 / 9')
+  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-value-set="A"]')).toContainText('5 / 10')
   expect(await places()).toEqual(stood)
   await expect.poll(() => store(page, 'return s.context.checks.every(c => c.status === "pass")')).toBe(true)
   // What was decided is on this page only: the file that keeps it is one press away.
@@ -54,7 +54,7 @@ test('a proposal is taken and decided on with a reason; the values before are ke
   expect(file.valueSets).toHaveLength(1)
   await shot(page, 'decided')
   await page.locator('[data-value-set="A"]').tap()
-  await expect(count).toHaveText('6 of 9 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('5 of 10 say yes', { timeout: 30_000 })
   await expect(page.getByLabel('A note on A')).toHaveValue('Before deciding')
   await expect(open).toHaveText('Decide')
 

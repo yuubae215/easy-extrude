@@ -14,7 +14,7 @@ test('the guides go with the conveyor, and come back with one Undo', async ({ pa
   /** Where the guides stand from the conveyor. */
   const beside = async () => { const p = await places(); return ['Guide left', 'Guide right'].map(g => p[g].map((v, i) => v - p.Conveyor[i])) }
   const bolted = [[0, 70], [0, -70]]
-  await expect(page.locator('[data-many-count]')).toHaveText('6 of 9 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('5 of 10 say yes', { timeout: 30_000 })
   expect(await beside()).toEqual(bolted)
 
   await page.locator('[data-many-bar]').getByRole('button', { name: 'Close' }).click()

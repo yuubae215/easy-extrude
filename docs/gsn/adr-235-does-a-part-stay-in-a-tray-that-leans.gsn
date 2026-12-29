@@ -1,0 +1,170 @@
+GOALS adr_235_does_a_part_stay_in_a_tray_that_leans
+
+goal HowFarTheTrayMayLeanIsTold
+uuid f4c531e3-43ca-4714-ad12-bbf61ecffef3
+summary "ADR-235 は L_blind を下げる: トレーを何度まで傾けてよいかが、部品と摩擦から分かる"
+state Approved
+labels schema-adr, adr-235, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-235-does-a-part-stay-in-a-tray-that-leans.md"
+
+    context HowItWasBefore
+    uuid ce4b9586-73ee-4f4d-ab87-40ed2ea5bf8f
+    summary "現状: トレーを傾けると部品も傾くが、何度でもそこに留まる (2026-12-29、ADR-234 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid bc50bfdd-b90c-4d46-be26-9b515fd36d27
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid f871cfdd-a60b-4e96-a6d8-7c30effe646e
+        summary "結論まで安く速く着く: 画面を作る前に、手で計算できる箱で角度を合わせる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 8ff26ff3-642f-48cf-baae-24660f951b5f
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 6364c81b-dbc4-4b5b-8b1e-b432a8c52c02
+                summary "1 段で、滑る角度と倒れる角度が手計算と合い、両方が起きるときの順も式 1 つで決まった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 44da692a-d344-4ac4-b4af-08dd5f842b7d
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit (ADR-235、ADR-236、ADR-237 を一緒に)"
+
+                    solution EvidenceStageOne
+                    uuid 83e990e6-49e6-4d64-9d41-5708089f8665
+                    summary "16.6° で留まり 16.8° で滑ることを問う"
+                    artifacts
+                    - "src/robotics/restsOn.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 2839af84-296c-4d1b-bf1a-fe5134b82cd3
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 66dc7f5f-5981-4797-88a8-d5911c0146c7
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 2d8175f1-9445-43a3-ae82-49c17536ab5b
+                summary "滑りは傾きの tan と摩擦、倒れは重心の線と底の面で判断し、先に起きる方を言う"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 5bd3418c-2829-4c44-92a8-b82660b4f4d6
+                    summary "一般形: 斜面の上の剛体の釣り合い"
+
+                    justification D1Rejected
+                    uuid 4ef5ad93-e67e-4f41-9cb2-ee4884589d2f
+                    summary "却下: 物理エンジンで転がす — 測れない数が増え、理由も言えない"
+
+                    solution D1Evidence
+                    uuid 35d43f7b-4040-4374-82d5-cc90093094d6
+                    summary "境目の前と後の角度を問う"
+                    artifacts
+                    - "src/robotics/restsOn.test.js"
+
+                goal D2Decision
+                uuid 798ea37f-bafa-4a3a-bf2d-6f3ef87d5553
+                summary "壁と、留まる部品を支えとみる"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 83d755d4-7eb4-4e5f-8959-f57a33049501
+                    summary "一般形: 支えの不動点 (留まる物が次を支える)。崩れ: 上の部品が押す力を数えない"
+
+                    justification D2Rejected
+                    uuid 98113f2d-d881-42bf-b0ba-72f09e3d8836
+                    summary "却下: 壁を無視する — 傾けて片側に寄せる使い方が全部駄目になる"
+
+                    solution D2Evidence
+                    uuid d6023444-bdb4-44e2-a951-3aa4c3eab818
+                    summary "壁際の 2 個が留まり、隅でも留まることを問う"
+                    artifacts
+                    - "src/robotics/restsOn.test.js"
+
+                goal D3Decision
+                uuid 8e39e317-349b-4dcf-bb73-869a13f73ff9
+                summary "留まらない部品には、ほかを問わない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid a89d8cfb-0420-49e0-a4c1-c54802319780
+                    summary "一般形: 前提が崩れた問いには答えない"
+
+                    justification D3Rejected
+                    uuid 0641ab5e-8aac-407b-84eb-b3beef6326f8
+                    summary "却下: 描いた所から取る時間も言う — そこには無い"
+
+                    solution D3Evidence
+                    uuid 5caee146-efd8-44b9-b781-7041494ad49f
+                    summary "時間が無く、腕が取りに行かないことを問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+
+                goal D4Decision
+                uuid 7af3a9e3-1058-45a6-973d-6eaed4053ee3
+                summary "摩擦は置く物の宣言にし、無ければ名指しし、山は答えない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid d96f2cb9-b813-4a5b-8460-33df8751e095
+                    summary "一般形: 無いものは未宣言で、既定値ではない"
+
+                    justification D4Rejected
+                    uuid 9de73664-aa1d-4397-9b83-5852af2befb2
+                    summary "却下: 指と部品の摩擦を使い回す — 別の面である"
+
+                    solution D4Evidence
+                    uuid db09f3ab-440c-4546-b437-b964e0998bd2
+                    summary "宣言を消したときと山のときの言葉を問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+
+                goal D5Decision
+                uuid df351015-5a5f-41b2-af21-985138c902fa
+                summary "傾きは角度と低い側で入れ、書くのは rotation と高さだけにする"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 8a008a59-ff41-4cc1-91f2-df98d5b1fcd2
+                    summary "一般形: 正本は 1 つで、見せ方だけを変える"
+
+                    justification D5Rejected
+                    uuid 4cf1f5e1-cee0-4f9c-9212-180fd3d6de22
+                    summary "却下: 傾きの項目を足す — rotation と食い違う"
+
+                    solution D5Evidence
+                    uuid e5ff0404-197e-4677-8fac-e103faafe0da
+                    summary "読み書きが往復で合うことを問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 3f9651fb-5a8d-4819-88fe-4c1bde44feeb
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 2551348e-ed9c-45e6-a8c3-ad62db239fe3
+            summary "残しと崩れごとに論じる"
+
+                goal ThePushFromAboveIsNotCounted
+                uuid b4170b5d-93e5-46bd-a7ba-c623eee7d143
+                summary "上の部品が下の部品を押す力を数えないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhen
+                    uuid a6786270-8085-4389-b5b1-cd949b59cf6e
+                    summary "崩れを開き直す条件: 留まると言った列が、実機で上から押されて滑った例が 1 つ出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid 27b0548f-5218-4230-8bb2-1e1359722ac4
+                    summary "支える部品と支えられる部品の答えを問う"
+                    artifacts
+                    - "src/robotics/restsOn.test.js"

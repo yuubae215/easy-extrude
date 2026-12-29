@@ -1,0 +1,133 @@
+GOALS adr_237_a_friction_from_a_table_or_a_slope
+
+goal AFrictionCanBeHadWithoutTools
+uuid 8234b3af-2ac4-4869-8f81-cf33be504292
+summary "ADR-237 は L_blind を下げる: 摩擦を測る前でも出所の分かる数で始められ、測るときは道具が要らない"
+state Approved
+labels schema-adr, adr-237, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-237-a-friction-from-a-table-or-a-slope.md"
+
+    context HowItWasBefore
+    uuid 6ed88ff2-92a1-4ac8-8a0b-21f917b9b427
+    summary "現状: 摩擦係数は、出所の無い仮の値か、自分で打つ数しか無い (2026-12-29、ADR-234 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 6ecfdddf-58e3-46e1-b9a3-e757401a98bc
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid ae76a164-b041-445c-9c47-b6211824a968
+        summary "結論まで安く速く着く: 公開された表を当たり、値が食い違うことを先に確かめる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid ec2724de-c830-4e3e-8071-c44ad71265bc
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 6170943c-5892-4168-9748-bc592b828667
+                summary "1 段で、金属どうしの値がメーカーと教科書で大きく違うと分かり、ならさずに両方を並べる形に決まった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 0000e2b0-2d65-4b46-af6e-c4140dbe8907
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit (ADR-235、ADR-236、ADR-237 を一緒に)"
+
+                    solution EvidenceStageOne
+                    uuid 6d2e998d-08e2-457d-b720-b914dbc30e0a
+                    summary "どの行にも範囲と出典が在ることを問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 58bd1939-7758-4d1c-8156-f147f6f3cb01
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 749cde3a-ab38-4278-be33-6d7daa339e61
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid c05a1cff-2fef-4b3a-9220-02cb41074480
+                summary "表の行に範囲と出典を持たせ、食い違いをならさない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid e151bb9e-265c-4124-a97e-6ea3cb19aa3f
+                    summary "一般形: 値と出所を一緒に運ぶ"
+
+                    justification D1Rejected
+                    uuid 99fc3988-64c2-4e38-a463-53b197e199a4
+                    summary "却下: 1 つの平均にまとめる — どの条件の数か分からなくなる"
+
+                    solution D1Evidence
+                    uuid 5d015e38-2b45-4caf-a962-904abbeb8cb2
+                    summary "行の形と出典を問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+
+                goal D2Decision
+                uuid a35f7b24-0b06-45e6-a079-36fdde81055d
+                summary "範囲の下の端を仮の値として入れ、打ち直すか測れば行の名前を消す"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid dbae082a-abab-4fd5-88ba-d387c83137f8
+                    summary "一般形: 安全な側の既定。崩れ: 油や粉で、下の端よりさらに低いことがある"
+
+                    justification D2Rejected
+                    uuid 9a3b9042-8353-4fd8-b8e5-0e7b7cb0c0a3
+                    summary "却下: 真ん中の値を入れる — 部品を落とす側に外れる"
+
+                    solution D2Evidence
+                    uuid a0fc2469-0bde-4472-b640-3ae6a8b97829
+                    summary "入る数、仮のまま、消え方を問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+                goal D3Decision
+                uuid 555a6cc3-ba85-4330-869b-afdbcfa7166d
+                summary "滑り出した角度から tan で入れる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 00c12dd0-b2cb-4b5d-8a04-5f69c3c211c9
+                    summary "一般形: 傾斜法 (斜面で静摩擦を測る)"
+
+                    justification D3Rejected
+                    uuid 8c16c942-49b4-49f7-81af-cd6ca37bf973
+                    summary "却下: ばねばかりだけを勧める — 道具が要り、垂直の力も別に要る"
+
+                    solution D3Evidence
+                    uuid 6287eefe-5b5e-4075-9d68-18155a590c4a
+                    summary "20° が 0.364 になることを問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"
+                    - "e2e/lying-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 750c49e4-da3e-414c-942b-82f11a75a978
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 063133c6-eacd-495d-a7d1-cb472dfdcbc2
+            summary "残しと崩れごとに論じる"
+
+                goal TheLowestMayStillBeTooHigh
+                uuid 31dc8add-e8e8-4373-b3c3-056a9ff10556
+                summary "表の下の端より低い摩擦が在りうることを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 231aa9f2-5a5d-4ac4-8b74-e9b65718f7f9
+                    summary "崩れを開き直す条件: 表の値で「はい」と言ったセルで、実機の部品が滑った例が 1 つ出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid 57be1bff-0e36-4aec-aa4a-eb92671b1573
+                    summary "表から入れた数が仮のままであることを問う"
+                    artifacts
+                    - "src/context/PartsOnFloor.test.js"

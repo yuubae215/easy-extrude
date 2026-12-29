@@ -121,6 +121,17 @@
         "ifcClass": { "type": ["string", "null"] },
         "position": { "$ref": "#/$defs/vec3" },
         "orientation": { "$ref": "#/$defs/quaternion" },
+        "placedOn": {
+          "description": "ADR-231: the frame this body is placed from, and where it is measured from it. `position`/`orientation` above stay the world's. null/absent = placed in the world.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["frameId", "position", "rotation"],
+          "properties": {
+            "frameId": { "type": "string" },
+            "position": { "$ref": "#/$defs/vec3" },
+            "rotation": { "$ref": "#/$defs/quaternion" }
+          }
+        },
         "flowNode": {
           "description": "ADR-181 S1: mirrors layout-1.1 `entity.flowNode` (the scene keeps it as stored). null/absent = not declared a node.",
           "type": [
@@ -141,13 +152,18 @@
               ]
             },
             "arrangement": {
-              "description": "ADR-181 D3: how things lie on it — stacked (layers), bulk (loose), arranged (one by one at known places). Absent = UNDECLARED, never filled in from the kind.",
+              "description": "ADR-181 D3: how things lie on it — stacked (layers), scattered (loose in one layer, ADR-229), bulk (loose in a heap), arranged (one by one at known places). Absent = UNDECLARED, never filled in from the kind.",
               "enum": [
                 "stacked",
+                "scattered",
                 "bulk",
                 "arranged"
               ]
             },
+            "gap": { "type": "number", "exclusiveMinimum": 0, "description": "ADR-229: how far apart things that lie in rows are, mm, between their sides. Absent = UNDECLARED; the rows are then not asked about." },
+            "count": { "type": "integer", "minimum": 1, "description": "ADR-229: how many things lie loose on it, in one layer or in a heap. Absent = UNDECLARED; loose things are then not asked about." },
+            "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "ADR-230: which of the possible heaps is drawn, and which misses a pick is tried with. The same number gives the same ones. It says nothing of the tray; absent = nobody chose one." },
+            "friction": { "type": "number", "exclusiveMinimum": 0, "description": "ADR-235: static friction between the things and what they lie on. Absent = UNDECLARED: then it is not told whether they stay in a tray that leans, nor whether one is pushed aside." },
             "moving": {
               "description": "ADR-181 D3: whether it moves (a tracked conveyor). Absent = UNDECLARED — never read as stopped.",
               "type": "boolean"
@@ -318,6 +334,7 @@
                 }
               }
             },
+            "minVisible": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "ADR-233 (additive): the share of a part, as the picture has it, that must not be covered for the part to be found: a fact of the camera together with what reads its pictures. Absent = undeclared: only a part that is covered whole is then told as not found. Never on the grasp wire." },
             "depthRange": {
               "type": "object",
               "additionalProperties": false,
@@ -452,12 +469,36 @@
             "hold": {
               "type": "object",
               "additionalProperties": false,
-              "description": "ADR-156 D1: the suction cup's holding capability as ONE bundle -- `force` (N, the value the declarer TOOK, safety factor included by them) and `friction` (static coefficient pad↔object face). Both or the bundle is absent. Absent = the suction hold is not scored (never a default).",
+              "description": "ADR-228: of a jaw, `force` is what EACH finger presses with, no safety factor in it. ADR-234: `stays_held` takes the force of a cup as what it sucks with, no safety factor in it either. ADR-156 D1: the suction cup's holding capability as ONE bundle -- `force` (N, the value the declarer TOOK, safety factor included by them) and `friction` (static coefficient pad↔object face). Both or the bundle is absent. Absent = the suction hold is not scored (never a default).",
               "properties": {
                 "force": { "type": "number", "exclusiveMinimum": 0, "description": "N" },
                 "friction": { "type": "number", "exclusiveMinimum": 0, "description": "dimensionless" }
               },
               "required": ["force", "friction"]
+            },
+            "drive": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "ADR-228: what closes the jaw and how quickly, a lag of the first order. pneumatic: `delay` is the valve's, `timeConstant` that of the pressure in the line and the cylinder. electric: `delay` is the controller's, `timeConstant` the motor's. ADR-234: vacuum, of a cup alone: `delay` is the valve's, `timeConstant` that of the vacuum in the hose and the cup, and there is no `speed`; a jaw needs one. All together or the drive is not declared; never a default. Never on the grasp wire.",
+              "required": ["kind", "timeConstant", "delay"],
+              "properties": {
+                "kind": { "enum": ["pneumatic", "electric", "vacuum"] },
+                "timeConstant": { "type": "number", "exclusiveMinimum": 0, "description": "s" },
+                "delay": { "type": "number", "minimum": 0, "description": "s" },
+                "speed": { "type": "number", "exclusiveMinimum": 0, "description": "mm/s of one finger; a jaw only" }
+              }
+            },
+            "spread": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "ADR-230: what differs from pick to pick, each a standard deviation, and how far a finger's face gives way. All four together or not at all; absent = UNDECLARED, and how often a pick works is then not told.",
+              "required": ["place", "turn", "friction", "give"],
+              "properties": {
+                "place": { "type": "number", "minimum": 0, "description": "mm the hand comes beside the part, along each axis" },
+                "turn": { "type": "number", "minimum": 0, "description": "degrees the hand comes turned against the part, about each axis" },
+                "friction": { "type": "number", "minimum": 0, "description": "how much the friction differs from pick to pick" },
+                "give": { "type": "number", "minimum": 0, "description": "mm a finger's face gives way to a part that lies crooked on it; 0 = bare metal" }
+              }
             }
           }
         },

@@ -34,7 +34,7 @@ import { GRIPPER_KIND } from '../context/GraspDeclarationCatalog.js'
 
 export const LEAN_STEP_DEG = 15
 export const CUP_TURNS = 8
-/** The held part rests on things; it counts as in the way only from this deep, mm. */
+/** What a part stands on or against it touches; that counts as in the way only from this deep, mm. */
 export const RESTS_WITHIN = 1
 /** What the held part is called where an arm's link would be named. */
 export const HELD_PART = 'held part'
@@ -121,7 +121,7 @@ export function solutionsForFlange(arm, base, { origin, x, z }) {
  * @property {number} handLength    flange to fingertips or cup face, mm
  * @property {{ref: string, center: Vec3, rotation: object, size: Vec3}} part  where it stands
  * @property {Array<{ref: string, box: object, clearance?: number}>} obstacles  without the part
- * @property {number} clearance     mm
+ * @property {number} clearance     mm, for the arm, the hand and the held part
  * @property {number|null} straight how far the hand goes straight away from there, mm; null = not asked
  */
 
@@ -139,7 +139,10 @@ export function holdsAt(o) {
   const partAt = (/** @type {Vec3} */ c) => ({ part: HELD_PART, round: false, center: [c.x, c.y, c.z], axes, half })
   const target = { ref: o.part.ref, box: partAt(center) }
   // What the part already stands in is how the layout is drawn, not something this way to hold ran into.
+  // What it stands on, or nearer to than the clearance, it cannot keep the clearance to from the start: that it must not run into.
+  const awayFrom = (/** @type {{box: object, clearance?: number}} */ b) => b.clearance ?? o.clearance
   const apart = o.obstacles.filter(b => !touches(partAt(center), b.box, -RESTS_WITHIN))
+    .map(b => ({ ...b, away: touches(partAt(center), b.box, awayFrom(b)) ? -RESTS_WITHIN : awayFrom(b) }))
   const steps = o.straight === null ? 0 : Math.max(1, Math.ceil(o.straight / LINE_STEP_MM))
   const asked = { obstacles: o.obstacles, target, clearance: o.clearance }
   const carried = new Map()
@@ -150,7 +153,7 @@ export function holdsAt(o) {
       let by = null
       for (let i = 1; i <= steps && by === null; i++) {
         const held = partAt(mix(center, 1, approach, -o.straight * i / steps))
-        by = apart.find(b => touches(held, b.box, -RESTS_WITHIN))?.ref ?? null
+        by = apart.find(b => touches(held, b.box, b.away))?.ref ?? null
       }
       carried.set(key, by)
     }

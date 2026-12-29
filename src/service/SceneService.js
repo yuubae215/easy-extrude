@@ -99,6 +99,7 @@ import { SpatialLinkView } from '../view/SpatialLinkView.js'
 import { RoleService } from './RoleService.js'
 import { constraintSolver } from './ConstraintSolver.js'
 import { fixedJointFollowers, drivesSourcePose } from '../domain/fixedJointFollowers.js'
+import { keptTogether } from '../domain/placedOnFrame.js'
 import { getIFCClassEntry } from '../domain/IFCClassRegistry.js'
 import { hollowBodyGap, sizeOfCorners } from '../domain/hollowBody.js'
 import {
@@ -149,6 +150,13 @@ const NO_ARM_FLANGE_POSE = Object.freeze({
   quaternion: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
 })
 
+/** A body's `placedOn` as the scene holds it, from its JSON. */
+const placedOnFrom = (json, idOf) => (json ? {
+  frameId: idOf(json.frameId),
+  position: new Vector3(json.position.x, json.position.y, json.position.z),
+  rotation: new Quaternion(json.rotation.x, json.rotation.y, json.rotation.z, json.rotation.w),
+} : null)
+
 export class SceneService extends EventEmitter {
   /**
    * @param {import('three').Scene} threeScene  Three.js scene used for MeshView creation/disposal
@@ -184,6 +192,8 @@ export class SceneService extends EventEmitter {
      * @type {Map<string, { position: import('../types/spatial.js').WorldVector3, quaternion: import('three').Quaternion }>}
      */
     this._worldPoseCache = new Map()
+    /** Where a body placed from a frame and that frame were last seen (ADR-231). @type {WeakMap<Solid, {frame: object, body: object}>} */
+    this._placedSeen = new WeakMap()
     /**
      * SpatialLink rendering views (ADR-030 Phase 3).
      * Keyed by SpatialLink.id. Parallel to _model.links.
@@ -577,6 +587,7 @@ export class SceneService extends EventEmitter {
         if (dto.innerDimensions) this.setInnerDimensions(solid, dto.innerDimensions)
         // ADR-181 S1: restored AS DECLARED; a malformed one is refused with the reason.
         solid.flowNode = normalizeFlowNode(dto.flowNode)
+        solid.placedOn = placedOnFrom(dto.placedOn, id => id)
         this._syncIdentityVisuals(solid)
         // Geometry is rebuilt asynchronously by batchRebuildSolids() after all
         // entities are created — see loadScene() / importFromJson().
@@ -864,6 +875,7 @@ export class SceneService extends EventEmitter {
       solid.ifcClass    = dto.ifcClass    ?? null
       if (dto.innerDimensions) this.setInnerDimensions(solid, dto.innerDimensions)
       solid.flowNode = normalizeFlowNode(dto.flowNode)   // ADR-181 S1
+      solid.placedOn = placedOnFrom(dto.placedOn, remapId)
       this._syncIdentityVisuals(solid)
       // Geometry is rebuilt asynchronously by batchRebuildSolids() — see importFromJson().
       return solid
@@ -1200,18 +1212,21 @@ export class SceneService extends EventEmitter {
 
     const allFrames = [...this._model.objects.values()].filter(o => o instanceof CoordinateFrame)
 
-    // Topological sort: parents before children (by depth)
+    // Topological sort: parents before children (by depth). A body placed from a frame
+    // (ADR-231) comes after that frame and before the frames on the body itself.
+    const placed = [...this._model.objects.values()].filter(o => o instanceof Solid && o.placedOn)
     const depthCache = new Map()
-    const getDepth = (frame) => {
-      if (depthCache.has(frame.id)) return depthCache.get(frame.id)
-      const parent = this._model.getObject(frame.parentId)
-      const d = (parent instanceof CoordinateFrame) ? getDepth(parent) + 1 : 0
-      depthCache.set(frame.id, d)
+    const getDepth = (obj) => {
+      if (depthCache.has(obj.id)) return depthCache.get(obj.id)
+      depthCache.set(obj.id, 0)
+      const parent = this._model.getObject(obj instanceof Solid ? obj.placedOn?.frameId : obj.parentId)
+      const d = parent instanceof CoordinateFrame || parent?.placedOn ? getDepth(parent) + 1 : 0
+      depthCache.set(obj.id, d)
       return d
     }
-    allFrames.sort((a, b) => getDepth(a) - getDepth(b))
 
-    for (const frame of allFrames) {
+    for (const frame of [...allFrames, ...placed].sort((a, b) => getDepth(a) - getDepth(b))) {
+      if (frame instanceof Solid) { this._carryPlacedSolid(frame); continue }
       const parent = this._model.getObject(frame.parentId)
       if (!parent) {
         // World-parented frame (parentId null — ADR-084 §2, e.g. robot_base / tcp):
@@ -1277,6 +1292,31 @@ export class SceneService extends EventEmitter {
 
     // Reposition SpatialLink dashed lines between entity world centroids (ADR-030).
     this._updateSpatialLinkViews()
+  }
+
+  /**
+   * Keep a body and the frame it is placed from together (ADR-231, `keptTogether`).
+   * @param {Solid} solid
+   */
+  _carryPlacedSolid(solid) {
+    const at = this._worldPoseCache.get(solid.placedOn.frameId)
+    if (!at) return   // the frame is gone: the body stays where it was
+    const plain = (p, q) => ({ position: { x: p.x, y: p.y, z: p.z }, rotation: { x: q.x, y: q.y, z: q.z, w: q.w } })
+    const { placedOn } = solid, frame = plain(at.position, at.quaternion)
+    const next = keptTogether({
+      frame, body: plain(solid._position, solid.orientation), on: plain(placedOn.position, placedOn.rotation), seen: this._placedSeen.get(solid),
+    })
+    if (!next) return
+    if ('body' in next) {
+      const { position: p, rotation: q } = next.body
+      solid.restorePose(new Vector3(p.x, p.y, p.z), new Quaternion(q.x, q.y, q.z, q.w).normalize())
+      solid.meshView.updateGeometry(solid.corners)
+      if (solid.meshView.boxHelper?.visible) solid.meshView.updateBoxHelper()
+    } else {
+      placedOn.position.copy(next.on.position)
+      placedOn.rotation.copy(/** @type {any} */ (next.on.rotation))
+    }
+    this._placedSeen.set(solid, { frame, body: plain(solid._position, solid.orientation) })
   }
 
   /**
@@ -2999,7 +3039,13 @@ export class SceneService extends EventEmitter {
     const objects = [...this._model.objects.values()].map(o => ({
       id: o.id, parentId: o.parentId ?? null, isFrame: o instanceof CoordinateFrame,
     }))
-    return fixedJointFollowers(objects, [...this._model.links.values()], ids)
+    // A body placed from a frame carries on what is fixed to it, and is not itself one that
+    // follows: its place is written from the frame and stays as it is (ADR-231).
+    const placed = [...this._model.objects.values()].filter(o => o instanceof Solid && o.placedOn)
+    const carries = placed.map(o => ({ sourceId: o.id, targetId: o.placedOn.frameId, jointType: 'fixed' }))
+    const carried = fixedJointFollowers(objects, [...this._model.links.values(), ...carries], ids)
+    for (const { id } of placed) carried.delete(id)
+    return carried
   }
 
   /** Returns true when any fastened-source CF has the given solid as its root ancestor. */

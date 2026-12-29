@@ -207,8 +207,8 @@ function withUnseenThings(result, unseen, judgeWith) {
   }
   if (needs.length) return { ...result, status: 'blocked', takeIn: writable.length > 0, needs }
   // The counts are the new ones; what was reached and asked before stays.
-  const { ok, okAt, example, gripped, turn } = (judged ?? result).detail
-  return { ...result, detail: { ...result.detail, ok, okAt, example, ...(gripped === undefined ? {} : { gripped, turn }), asBox: enclosed.map(e => e.name) } }
+  const { ok, okAt, example, gripped, turn, carry } = (judged ?? result).detail
+  return { ...result, detail: { ...result.detail, ok, okAt, example, ...(gripped === undefined ? {} : { gripped, turn }), ...(carry ? { carry } : {}), asBox: enclosed.map(e => e.name) } }
 }
 
 /** From a point to the axis-aligned box around these corners. */

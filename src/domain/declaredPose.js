@@ -5,7 +5,8 @@
  *
  * Layout DSL の `position` は種によって**意味が違う**:
  *
- *   - `Solid` — 世界座標の body-frame 重心 (`_position`, ADR-040)
+ *   - `Solid` — 世界座標の body-frame 重心 (`_position`, ADR-040)。座標系に載せた物
+ *     (`placedOn`, ADR-231) は、その座標系からの位置
  *   - `CoordinateFrame` — 親を持つなら**親からの局所オフセット** (`translation`)、
  *     親が無いならそれがそのまま世界姿勢 (`LayoutCompiler` の CF 分岐)
  *   - `AnnotatedPoint` — 世界座標の点
@@ -39,6 +40,13 @@ export const POSE_ENTITY_KIND = Object.freeze({
   ANNOTATED_LINE:   'AnnotatedLine',
 })
 
+/** 世界座標から測り直した数の端数 (1e-13 など) を文書に書かない。 */
+/** @param {any} v */
+const tidy = (v) => Object.fromEntries(['x', 'y', 'z', 'w'].filter(k => v[k] !== undefined).map(k => [k, Math.round(v[k] * 1e9) / 1e9 + 0]))
+
+/** @param {{position: object, rotation: object}} pose @returns {{position: any, rotation: any}} */
+export const tidyPose = ({ position, rotation }) => ({ position: tidy(position), rotation: tidy(rotation) })
+
 /**
  * **宣言表** — 種ごとに「確定した姿勢をどこから読むか」。
  *
@@ -46,8 +54,8 @@ export const POSE_ENTITY_KIND = Object.freeze({
  */
 const DECLARED_POSE_BY_KIND = Object.freeze({
   [POSE_ENTITY_KIND.SOLID]: Object.freeze({
-    why:  '世界座標の body-frame 重心 (ADR-040 の primary triple)。向きは別の動詞 (R) が述べる',
-    read: (obj) => sparse(obj?._position, obj?.orientation),
+    why:  '世界座標の body-frame 重心 (ADR-040 の primary triple)。座標系に載せた物は、そこからの位置 (ADR-231)。向きは別の動詞 (R) が述べる',
+    read: (obj) => (obj?.placedOn ? tidyPose(obj.placedOn) : sparse(obj?._position, obj?.orientation)),
   }),
   [POSE_ENTITY_KIND.COORDINATE_FRAME]: Object.freeze({
     why:  '親を持つなら局所オフセット、親が無ければ世界姿勢。どちらも translation / rotation に住む',

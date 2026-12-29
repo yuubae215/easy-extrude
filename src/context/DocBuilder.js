@@ -19,6 +19,8 @@ import { declaresGraspRelation } from '../domain/graspRelation.js'
 import { normalizeTransfers } from '../domain/transfer.js'
 import { normalizeFlowNode } from '../domain/flowNode.js'
 import { normalizeTraffic } from '../domain/traffic.js'
+import { keepRead, mayFace } from './PositionValue.js'
+import { keepFastened, letStand } from './FastenedWith.js'
 
 /**
  * Create a minimal valid blank context document.
@@ -170,6 +172,9 @@ export function updateRequirement(doc, requirement) {
  * position and says nothing about orientation, and writing an identity rotation
  * there would turn "I did not aim it" into "I aimed it at zero" (原則 #31).
  *
+ * A number that a value decides stays with its value (ADR-238), and so does the way a value turns
+ * the thing (ADR-241): a drag is not a decision.
+ *
  * A ref with no matching entity is a no-op clone — never an append. Inventing a
  * carrier entity for a pose would fabricate geometry (原則 #11), the same reason
  * `setEntityGraspFeature` refuses to.
@@ -189,9 +194,9 @@ export function setEntityPose(doc, ref, pose) {
   if (i === -1) return clone
   if (pose?.position) {
     const p = pose.position
-    entities[i].position = { x: p.x, y: p.y, z: p.z }
+    entities[i].position = keepRead(entities[i].position ?? entities[i].translation, p)
   }
-  if (pose?.rotation) {
+  if (pose?.rotation && mayFace(entities[i], pose.rotation)) {
     const q = pose.rotation
     entities[i].rotation = { x: q.x, y: q.y, z: q.z, w: q.w }
   }
@@ -212,7 +217,7 @@ export function addConstraint(doc, link) {
   const layout = clone.specification.layout
   layout.constraints = [...(layout.constraints ?? []), _clone(link)]
   _traceLike(clone.specification, link.source, constraintRef(link))
-  return clone
+  return keepFastened(clone)
 }
 
 /**
@@ -228,6 +233,7 @@ export function removeConstraint(doc, index) {
   const { specification: spec } = clone
   const [gone] = spec.layout.constraints.splice(index, 1)
   const ref = constraintRef(gone)
+  letStand(clone, doc, [gone])
   if (!spec.layout.constraints.some(c => constraintRef(c) === ref)) spec.trace = (spec.trace ?? []).filter(t => t.to !== ref)
   return clone
 }
@@ -245,7 +251,7 @@ export function setFrameParent(doc, ref, { parentRef, position, rotation }) {
   const clone = _clone(doc)
   const { layout } = clone.specification
   const own = layout.entities.find(e => e.ref === ref)
-  if (own) { Object.assign(own, { parentRef, position, rotation }); delete own.translation; return clone }
+  if (own) { Object.assign(own, { parentRef, position, rotation }); delete own.translation; return keepFastened(clone) }
   const holder = layout.entities.find(e => e.frames?.some(f => f.ref === ref))
   if (!holder) return clone
   const { translation: _was, ...frame } = holder.frames.find(f => f.ref === ref)
@@ -253,6 +259,21 @@ export function setFrameParent(doc, ref, { parentRef, position, rotation }) {
   layout.entities.push({ ...frame, name: frame.name ?? ref, type: 'CoordinateFrame', parentRef, position, rotation })
   _traceLike(clone.specification, holder.ref, ref)
   return clone
+}
+
+/**
+ * Place a body the document holds from a frame of its layout, or from the world (ADR-231), input-immutable.
+ * @param {object} doc
+ * @param {string} ref  the body's
+ * @param {{parentRef: string|null, position: object, rotation: object}} place  `position` / `rotation` from that frame; `parentRef` null = from the world
+ * @returns {object} new doc
+ */
+export function setPlacedOn(doc, ref, { parentRef, position, rotation }) {
+  const clone = _clone(doc), body = clone.specification?.layout?.entities?.find(e => e.ref === ref && e.type === 'Solid')
+  if (!body) return clone
+  Object.assign(body, { parentRef, position, rotation })
+  if (parentRef === null) delete body.parentRef
+  return keepFastened(clone)
 }
 
 /** Trace `to` to what the entity holding `like` (a ref, a frame's, or an `_origin`) is traced to. */
@@ -718,6 +739,7 @@ export function removeLookPlace(doc, ref) {
   spec.layout.entities = spec.layout.entities.filter(e => !gone.has(e.ref))
   const cut = (spec.layout.constraints ?? []).filter(c => gone.has(c.source) || gone.has(c.target))
   if (cut.length) spec.layout.constraints = spec.layout.constraints.filter(c => !cut.includes(c))
+  letStand(clone, doc, cut)
   const untraced = new Set([...gone, ...cut.map(constraintRef)])
   if (spec.trace) spec.trace = spec.trace.filter(t => !untraced.has(t.to))
   _dropChecksAbout(clone, gone)
@@ -809,7 +831,7 @@ export function adoptSceneEntities(doc, { entities, constraints = [] }, name = '
     ...entities.map(e => ({ from: ON_SCREEN_FACT_REF, to: e.ref, kind: 'derives' })),
     ...constraints.map(c => ({ from: ON_SCREEN_FACT_REF, to: constraintRef(c), kind: 'derives' })),
   ]
-  return clone
+  return keepFastened(clone)
 }
 
 /**

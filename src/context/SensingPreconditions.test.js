@@ -43,7 +43,7 @@ test('the two kinds are one vocabulary across the schema constant, the engine an
 // ── camera declarations ──────────────────────────────────────────────────────
 
 test('a camera says what it senses; an absent fact stays absent, a broken one is malformed', () => {
-  assert.deepEqual(cameraSensingOf(camera()), { state: 'declared', resolution: null, depthRange: null, errors: [] })
+  assert.deepEqual(cameraSensingOf(camera()), { state: 'declared', resolution: null, depthRange: null, minVisible: null, errors: [] })
   const d = cameraSensingOf(camera({}, { resolution: { width: 1280, height: 720 }, depthRange: { near: 300, far: 3000 } }))
   assert.deepEqual(d.resolution, { width: 1280, height: 720 })
   assert.deepEqual(d.depthRange, { near: 300, far: 3000 })

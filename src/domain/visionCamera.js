@@ -158,12 +158,13 @@ export function withFieldOfView(camera, fov) {
  *
  * @param {{camera?: object}|null} frame
  * @returns {{state: 'declared'|'malformed', resolution: {width: number, height: number}|null,
- *            depthRange: {near: number, far: number}|null, errors: string[]}|null}
+ *            depthRange: {near: number, far: number}|null, minVisible: number|null, errors: string[]}|null}
+ *          `minVisible`: the share of a part that must not be covered for it to be found (ADR-233)
  *          null when the frame is not a camera
  */
 export function cameraSensingOf(frame) {
   if (!isCameraFrame(frame)) return null
-  const { resolution = null, depthRange = null } = frame.camera
+  const { resolution = null, depthRange = null, minVisible = null } = frame.camera
   const errors = []
   const isPixels = (v) => Number.isInteger(v) && v > 0
   if (resolution !== null && (typeof resolution !== 'object' || !isPixels(resolution.width) || !isPixels(resolution.height))) {
@@ -173,11 +174,13 @@ export function cameraSensingOf(frame) {
       || depthRange.near < 0 || depthRange.far <= depthRange.near)) {
     errors.push(`depth range must be near ≥ 0 and far > near (mm) — got ${JSON.stringify(depthRange)}`)
   }
-  if (errors.length) return { state: CAMERA_STATE.MALFORMED, resolution: null, depthRange: null, errors }
+  if (minVisible !== null && !(isFiniteNumber(minVisible) && minVisible > 0 && minVisible <= 1)) errors.push(`the share of a part that has to be seen must be more than 0 and at most 1, got ${JSON.stringify(minVisible)}`)
+  if (errors.length) return { state: CAMERA_STATE.MALFORMED, resolution: null, depthRange: null, minVisible: null, errors }
   return {
     state: CAMERA_STATE.DECLARED,
     resolution: resolution ? { width: resolution.width, height: resolution.height } : null,
     depthRange: depthRange ? { near: depthRange.near, far: depthRange.far } : null,
+    minVisible,
     errors: [],
   }
 }
@@ -188,15 +191,15 @@ export function cameraSensingOf(frame) {
  * and so is everything else on the camera.
  *
  * @param {object|null|undefined} camera
- * @param {{resolution?: {width: number, height: number}|null, depthRange?: {near: number, far: number}|null}} facts
+ * @param {{resolution?: {width: number, height: number}|null, depthRange?: {near: number, far: number}|null, minVisible?: number|null}} facts
  * @returns {object}
  */
 export function withSensing(camera, facts) {
   const next = { ...(camera ?? {}) }
-  for (const key of ['resolution', 'depthRange']) {
+  for (const key of ['resolution', 'depthRange', 'minVisible']) {
     if (!(key in facts)) continue
     if (facts[key] == null) delete next[key]
-    else next[key] = { ...facts[key] }
+    else next[key] = typeof facts[key] === 'object' ? { ...facts[key] } : facts[key]
   }
   return next
 }

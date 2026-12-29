@@ -102,3 +102,14 @@ test('every leg has its words', () => {
   for (const leg of Object.values(LEG)) assert.ok(legWords(leg))
   assert.throws(() => legWords('fly'), /undeclared leg/)
 })
+
+test('when something else follows, a cycle that is over is not played again', () => {
+  let more = true
+  const { p, log } = player()
+  p._deps.ended = () => { if (more) p.restart(); return more }
+  p.press(); p.planned(way()); p.tick(0); p.tick(6.1)
+  assert.deepEqual([log.asked, log.shown.kind], [2, 'asking'])
+  more = false
+  p.planned(way()); p.tick(10); p.tick(17)
+  assert.deepEqual([log.shown.kind, log.shown.at], ['playing', 1])
+})

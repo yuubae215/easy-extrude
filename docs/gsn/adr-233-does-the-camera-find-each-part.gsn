@@ -1,0 +1,169 @@
+GOALS adr_233_does_the_camera_find_each_part
+
+goal WhichPartsTheCameraFindsIsTold
+uuid cdc33094-59e9-4799-a24e-de0a789be211
+summary "ADR-233 は L_blind を下げる: 箱のどの部品がカメラに写らないかと、そのわけが、腕の答えと同じ場所で分かる"
+state Approved
+labels schema-adr, adr-233, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-233-does-the-camera-find-each-part.md"
+
+    context HowItWasBefore
+    uuid de9aa0fa-146f-4f9c-b58a-845ab2b996c5
+    summary "現状: カメラの検査は描いてある 1 個だけを、周りに何も無いものとして問う (2026-12-28、ADR-232 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid f956b4d2-4de6-4d6f-b6fb-99c9f924ff89
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid c34b60e1-4c1a-48a7-a051-27d420d6b0b0
+        summary "結論まで安く速く着く: 画面を作る前に、見本の置かれ方 3 つで、何個が写るかを数える"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 95bcbee4-ffbd-409a-841d-963a190d8af0
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid b4cfe04d-a4cb-471b-a884-b765f036db9b
+                summary "1 段で、検査の余裕をそのまま問うと山のほとんどが写らないと分かり、真上の 1 枚には余裕を問わない形に変えた"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 93c80464-3865-46be-bdaa-6b49fdf153a6
+                    summary "工数: 見積 1 commit / 実績 2026-12-28 の 1 commit (ADR-234 と一緒)"
+
+                    solution EvidenceStageOne
+                    uuid 6b36b22e-d360-47c9-a6e5-83680ec8df5e
+                    summary "整列で 1 個が 1 枚に入り、3 個が 1 枚ずつ要ることを問う"
+                    artifacts
+                    - "src/context/PartsInPicture.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 056f2c82-b2dd-4974-9518-ecdb8fdefb4e
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 5ddd8cf7-1a2a-4dce-9a38-28c8785d5b04
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 9f1d0381-7d53-41fd-a639-eb15c5601589
+                summary "部品ごとに、検査の 1 枚に入る、もう 1 枚で入る、入らない、の 3 つで答え、駄目なのは最後だけにする"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 9e134eea-a58a-4e21-b2a5-03365ce2c0e0
+                    summary "一般形: 次の視点を選ぶ見方 (next best view) の、動かす先が 1 つの場合"
+
+                    justification D1Rejected
+                    uuid 22560ae8-5d42-45a2-b9e8-1336b505666b
+                    summary "却下: 1 枚に全部が入ることを求める — もう 1 枚撮れば済むセルまで駄目に見える"
+
+                    solution D1Evidence
+                    uuid ec85d08f-3a46-46f1-aecf-63ebb00962e4
+                    summary "真上の 1 枚で入る部品のサイクルが、その姿勢から始まることを問う"
+                    artifacts
+                    - "src/context/PartsInPicture.test.js"
+
+                goal D2Decision
+                uuid d1ff1ea9-bdf7-4f62-8646-6439be8a0db6
+                summary "入るかは検査と同じ関数に問い、隠れる量だけを足す"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid edad1b2c-ac2f-43e3-9086-0834a68845f0
+                    summary "一般形: 判断を 1 か所に置き、足りない項だけを足す。崩れ: 真上の 1 枚には、検査の余裕を問わない"
+
+                    justification D2Rejected
+                    uuid ed99198c-aea4-4979-bd68-1c0506fdee01
+                    summary "却下: 部品用の視野の判断を別に書く — 検査と食い違う"
+
+                    solution D2Evidence
+                    uuid 29295f8c-6da6-41d8-b419-8a56e7acd330
+                    summary "広い視野で増え、画素を多く求めると駄目になることを問う"
+                    artifacts
+                    - "src/context/PartsInPicture.test.js"
+
+                goal D3Decision
+                uuid 4dc3efb1-933e-4b6b-a420-334b2896ff13
+                summary "隠れる量は、絵の上の面積の割合で数える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 25aab3f6-9e0b-4c06-825c-2124eca7a24e
+                    summary "一般形: 可視率 (見える面積と、隠れなかったときの面積の比)"
+
+                    justification D3Rejected
+                    uuid fc380ef9-cb6a-41c6-90dd-480e6b45afee
+                    summary "却下: 面の上の面積で数える — 斜めの面を大きく数えすぎる"
+
+                    solution D3Evidence
+                    uuid b044a0ef-b093-4882-8406-2ab95e766429
+                    summary "手計算できる覆いで割合を問う"
+                    artifacts
+                    - "src/context/PartsInPicture.test.js"
+
+                goal D4Decision
+                uuid 197a02c4-ae9c-470e-8d66-ab8c9661610a
+                summary "どれだけ見えれば足りるかはカメラの宣言にし、無ければ全く見えない部品だけを駄目にする"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 79bb3b0e-d77e-4da5-b026-5e3032d586bc
+                    summary "一般形: 無いものは未宣言で、既定値ではない"
+
+                    justification D4Rejected
+                    uuid cb0d88c3-35a9-42d3-8fda-63dec121ee01
+                    summary "却下: 30 % まで隠れてよいと決め打つ — 誰も言っていない数が答えに混ざる"
+
+                    solution D4Evidence
+                    uuid 8712652c-cc8b-4fb6-ba88-8413526dbfa0
+                    summary "宣言を消したときの答えを問う"
+                    artifacts
+                    - "src/context/PartsInPicture.test.js"
+
+                goal D5Decision
+                uuid e1beb57d-6435-4859-bc04-7ed87ac95335
+                summary "腕が取れない部品でも写らないわけを並べ、1 枚が写す範囲を図に破線で描く"
+                labels decision-D5
+
+                    context D5Form
+                    uuid c55009ff-a328-4828-b523-e8e79620eb16
+                    summary "一般形: 独立な原因は、先に見つかった方だけでなく両方言う"
+
+                    justification D5Rejected
+                    uuid d180dd77-a177-403f-aa60-95b3901c9afc
+                    summary "却下: 先に見つかった理由だけを言う — 腕を直した後で、写らないと分かる"
+
+                    solution D5Evidence
+                    uuid 2a021d71-e70a-4809-b5b7-37dd8495fd91
+                    summary "山の部品で 2 つのわけが並び、図に範囲が出ることを問う"
+                    artifacts
+                    - "e2e/lying-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 36f62a42-32ad-4374-b8b6-14000cc47abd
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 18f33e82-4206-4227-8282-0eebd3e7e218
+            summary "残しと崩れごとに論じる"
+
+                goal TheBestPictureIsAssumed
+                uuid 6114917f-facf-4916-9144-9afabf63d657
+                summary "真上の 1 枚を、部品の場所が先に分かっているいちばん良い場合として受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhen
+                    uuid b3a3d41c-6007-48f6-a4aa-24a16401b0b1
+                    summary "崩れを開き直す条件: 写ると言った部品を実機のカメラが見つけられず、その部品が初めの場所の見積もりから外れていた例が 1 つ出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid 20104d4c-e0b2-40ba-898f-f39a43c13208
+                    summary "余裕を問わないことを、もう 1 枚で入る部品の数で問う"
+                    artifacts
+                    - "src/context/PartsInPicture.test.js"

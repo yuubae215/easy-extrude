@@ -122,6 +122,8 @@ export class UIStateManager {
           // What a camera has to see here (ADR-208), and the cameras it can be asked of.
           // Both null when the frame is a plain one.
           ...ctrl._ctxCtrl?.placePanel(obj.id),
+          // Which of its numbers a value decides (ADR-238).
+          numberValues: ctrl._ctxCtrl?.numberValuesOf(obj.id) ?? null,
         },
       )
       return
@@ -195,6 +197,10 @@ export class UIStateManager {
       bodySize:  obj instanceof Solid ? sizeOfCorners(obj.localCorners) : null,
       innerSize: obj instanceof Solid ? (obj.innerDimensions ?? null) : null,
       locationEditable,
+      // The frame it is placed from (ADR-231); null when only the screen holds it.
+      // Which of its numbers a value decides (ADR-238).
+      numberValues: obj instanceof Solid ? (ctrl._ctxCtrl?.numberValuesOf(obj.id) ?? null) : null,
+      placedOn: obj instanceof Solid ? (ctrl._ctxCtrl?.placedOnPanel(obj.id) ?? null) : null,
       showIfcClass,
       ifcClass: showIfcClass ? (obj.ifcClass ?? null) : undefined,
       showPlaceType,

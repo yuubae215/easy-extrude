@@ -86,6 +86,20 @@ export function sizeOfCorners(corners) {
   return { x: span('x'), y: span('y'), z: span('z') }
 }
 
+/**
+ * Where the middle of a box is, from its corners. A face pulled on the screen leaves the body's
+ * origin where it was, off its middle; a layout says where the middle is. Off by nothing but
+ * rounding reads as not off.
+ * @param {ReadonlyArray<Vec3>} corners  body-frame corners @returns {Vec3}
+ */
+export function middleOfCorners(corners) {
+  const mid = (/** @type {'x'|'y'|'z'} */ a) => {
+    const all = corners.map(c => c[a]), m = all.length ? (Math.min(...all) + Math.max(...all)) / 2 : 0
+    return Math.abs(m) < 1e-6 ? 0 : m
+  }
+  return { x: mid('x'), y: mid('y'), z: mid('z') }
+}
+
 /** "W 200 × D 150 × H 150" — the one formatter of a size in the W/D/H words. */
 export function sizeInWords(size) {
   return DIMENSION_WORDS.map(({ word, axis }) => `${word} ${+size[axis].toFixed(3)}`).join(' × ')

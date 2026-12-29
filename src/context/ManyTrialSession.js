@@ -1,7 +1,7 @@
 /**
  * ManyTrialSession — answers one set of tried values after another (ADR-215 D6): first every
  * answer, then the range of each knob, then, when something says no, what to change. Asked for,
- * also one whole cycle with these values (ADR-221), between two steps of the rest.
+ * also one whole cycle with these values (ADR-221), or why one part of the tray cannot be taken (ADR-232), between two steps of the rest.
  *
  * It runs in a worker (`workers/manyTrial.worker.js`), because a proposal can ask the arm a few
  * hundred times. New values stop the work on the old ones: between two steps it looks whether
@@ -12,6 +12,7 @@
 
 import { questionsOf, rangeOf } from './ManyTrial.js'
 import { proposalFrom } from './TrialProposal.js'
+import { whatWouldDo, whyNot } from './WhyNot.js'
 
 /** How long to work before looking for newer values (ms): under one long task. */
 const SLICE = 25
@@ -19,13 +20,21 @@ const SLICE = 25
 /**
  * @typedef {{kind: 'open', doc: object, arms: Record<string, object>, waiting: string[], unseen: object[]}
  *   |{kind: 'sets', sets: {ref: string, values: import('./ManyTrial.js').Values}[]}
- *   |{kind: 'cycle', run: number, values: import('./ManyTrial.js').Values}
+ *   |{kind: 'cycle', run: number, values: import('./ManyTrial.js').Values, place: number|null}
+ *   |{kind: 'why', run: number, values: import('./ManyTrial.js').Values, place: number|null}
+ *   |{kind: 'empty', run: number, values: import('./ManyTrial.js').Values, gone: number[]}
  *   |{kind: 'try', run: number, values: import('./ManyTrial.js').Values, moved: string|null}} Request
  * @typedef {{kind: 'answers', run: number, answers: [string, import('./ManyTrial.js').Answer][], open: string[]}
  *   |{kind: 'range', run: number, ref: string, ranges: {from: number, to: number}[]}
  *   |{kind: 'proposal', run: number, proposal: import('./TrialProposal.js').Found|import('./TrialProposal.js').None|null}
  *   |{kind: 'cycle', run: number, plan: import('./CycleTrial.js').CyclePlan}
+ *   |{kind: 'next', run: number, gone: number[], plan: import('./CycleTrial.js').CyclePlan|import('./SupplySurvey.js').EmptiedPlan}
+ *   |{kind: 'supply', run: number, supply: import('./SupplySurvey.js').Supply|{blockedBy: string[]}}
+ *   |{kind: 'why', run: number, place: number, why: import('./WhyNot.js').Why, changes: import('./WhyNot.js').Change[]|null}
  *   |{kind: 'count', ref: string, yes: number, asked: number}} Reply
+ *   `supply` — the part at every place it may lie at (ADR-229), told only where somebody has said how the parts lie; `place` — the one of them a cycle is asked for, null = the one that is drawn;
+ *   `next` — the part to take after those `gone`, from the top (ADR-229);
+ *   `why` — what stops that part, told twice: first with `changes` null, then with what would do; asked for no part (`place` null), the asking ends;
  *   `count` — how many answers of a kept set say yes (ADR-218), of those a value can answer;
  *   `open` — what no value here answers; `proposal` null = nothing to propose, everything says yes
  */
@@ -39,15 +48,17 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
   /** @type {{asking: import('./ManyTrial.js').Questions, requirements: object[], open: Set<string>|null, uncounted: {ref: string, values: import('./ManyTrial.js').Values}[]}|null} */
   let subject = null
   let latest = 0
+  /** The last asking why, whose answer is still wanted. */
+  let whyAsked = null
 
-  /** Run a generator to its end, or give up (`undefined`) when newer values came. */
-  async function finish(steps, run) {
+  /** Run a generator to its end, or give up (`undefined`) when newer values came or it is wanted no more. */
+  async function finish(steps, run, wanted = () => true) {
     for (let from = performance.now(); ;) {
       const step = steps.next()
       if (step.done) return step.value
       if (performance.now() - from < SLICE) continue
       await pause()
-      if (run !== latest) return undefined
+      if (run !== latest || !wanted()) return undefined
       from = performance.now()
     }
   }
@@ -68,31 +79,56 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     if (run !== latest || !subject) return
     const { asking, requirements } = subject
     const answers = asking.answers(values)
-    // What cannot be told with the first values lacks something else than a value.
-    subject.open ??= new Set([...answers].filter(([, a]) => a.status === 'blocked').map(([id]) => id))
+    // What cannot be told with the first values lacks something else than a value, unless it waits for another answer to be yes.
+    subject.open ??= new Set([...answers].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id))
     const { open } = subject
     post({ kind: 'answers', run, answers: [...answers], open: [...open] })
     await count()
     if (run !== latest) return
+    const survey = asking.supply(values), supply = survey && await finish(survey, run)
+    if (supply === undefined) return
+    if (supply) post({ kind: 'supply', run, supply })
     // The moved knob's own range is the one that did not change: the others first.
     for (const knob of asking.knobs.toSorted((a, b) => Number(a.ref === moved) - Number(b.ref === moved))) {
       const ranges = await finish(rangeOf(asking, values, knob, open), run)
       if (ranges === undefined) return
       post({ kind: 'range', run, ref: knob.ref, ranges })
     }
-    const proposal = asking.refusals(values, open).length ? await finish(proposalFrom(asking, values, open, requirements), run) : null
+    const proposal = asking.refusals(values, open).length ? await finish(proposalFrom(asking, values, open, requirements, moved), run) : null
     if (proposal !== undefined) post({ kind: 'proposal', run, proposal })
   }
 
   /** One cycle, for the values that were tried last: newer ones ask again. */
-  async function cycle({ run, values }) {
+  async function cycle({ run, values, place = null }) {
     if (run !== latest || !subject) return
-    const steps = subject.asking.cycle(values)
-    const plan = steps && await finish(steps, run)
+    const steps = place === null ? subject.asking.cycle(values) : null
+    const plan = place === null ? steps && await finish(steps, run) : subject.asking.planAt(values, place)
     if (plan) post({ kind: 'cycle', run, plan })
   }
 
+  /** The next part while the tray is emptied. */
+  async function empty({ run, values, gone }) {
+    if (run !== latest || !subject) return
+    const steps = subject.asking.nextFromTop(values, gone), plan = steps && await finish(steps, run)
+    if (plan) post({ kind: 'next', run, gone, plan })
+  }
+
+  /** What stops one part, and then which value alone would do. */
+  async function why(request) {
+    whyAsked = request
+    const { run, values, place } = request
+    if (run !== latest || !subject || place === null) return
+    const { asking, open } = subject, wanted = () => whyAsked === request, asked = asking.supplyOf(values)
+    const told = asked && await finish(whyNot(asked, place), run, wanted)
+    if (!told) return
+    post({ kind: 'why', run, place, why: told, changes: null })
+    const changes = await finish(whatWouldDo(asking, open ?? new Set(), values, place), run, wanted)
+    if (changes) post({ kind: 'why', run, place, why: told, changes })
+  }
+
   return async (request) => {
+    if (request.kind === 'why') return why(request)
+    if (request.kind === 'empty') return empty(request)
     if (request.kind === 'try') return attempt(request)
     if (request.kind === 'cycle') return cycle(request)
     if (request.kind === 'sets') { subject.uncounted = [...request.sets]; return count() }

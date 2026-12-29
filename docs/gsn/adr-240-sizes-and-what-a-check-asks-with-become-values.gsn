@@ -1,0 +1,210 @@
+GOALS adr_240_sizes_and_what_a_check_asks_with_become_values
+
+goal SizesAndCheckNumbersAreSearchedToo
+uuid b6f56c19-aed8-4043-8847-385d81213d45
+summary "ADR-240 は L_blind を下げる: 物の大きさと、検査が聞く数字も、位置と同じ押し方で値になり、まとめて探せる"
+state Approved
+labels schema-adr, adr-240, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-240-sizes-and-what-a-check-asks-with-become-values.md"
+
+    context HowItWasBefore
+    uuid b7e18c90-2498-4d46-999b-4a2999f19380
+    summary "現状: 掴む深さと大きさを動かすには、ファイルを手で書く。面を引いた大きさは文書に残らない (2026-12-29、ADR-238 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 956c0544-3e33-4ad1-ac69-3dd0ea1cf3a0
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 13e0da4b-0a0e-4c77-82b5-915ed70e8f16
+        summary "結論まで安く速く着く: 空のプロジェクトから台の高さを値にして、何がおかしく見えるかを先に見る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 66e5a6c1-e077-4869-899d-76dbf0e250c8
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid d325eec0-fd0c-4147-8bc6-ca845b2fc2c1
+                summary "1 段で、沈む台、上に残る物、文書に残らない大きさの 3 つが見えた"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid e0aa8744-615a-4906-9d3b-30f899403b7e
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit (ADR-239、241 と同じ)"
+
+                    solution EvidenceStageOne
+                    uuid 297f6491-3935-41c2-bce4-ff311c1526e6
+                    summary "空から作った台と部品で、大きさを試すことを問う"
+                    artifacts
+                    - "e2e/value-kinds-phone.spec.js"
+                    - "e2e/pulled-size.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid fd6ec815-6bc2-4ece-a091-320367c32f27
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 4b1f472e-d1d8-4a3b-a5c3-1b19bec0859e
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid a7080a22-83e8-42ad-87e4-797bc9cb48cd
+                summary "大きさを結ぶとき、何が残るかを聞き、位置の式も書く"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 9f13b426-04dc-4851-81a7-9afc91de5107
+                    summary "一般形: 自由度を 1 つ足すと、止める点を 1 つ言う要る"
+
+                    justification D1Rejected
+                    uuid f5197f82-2a3b-4712-a316-eb1737d08ef3
+                    summary "却下: 真ん中を残すと決める — 床の物が沈む"
+
+                    solution D1Evidence
+                    uuid dadee54d-c0d4-43e4-ac66-77f2a9dde4ec
+                    summary "底、上、真ん中、横にした物で、残る側が動かないことを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+
+                goal D2Decision
+                uuid 866b4ae7-94a6-4cb6-b4a1-e8ef755e4671
+                summary "動く側の面とその先の物は面と動き、ほかは残る側からの距離を保つ"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 9123e257-91de-4f10-bd6a-04d18feaa79f
+                    summary "一般形: 接しているものは接したまま。崩れ: 途中の印がどちらに付くかは、残る側だと決めている"
+
+                    justification D2Rejected
+                    uuid 60ba4603-813c-4503-acec-936652276bbd
+                    summary "却下: フレームごとに聞く — 台 1 つに質問が何個も並ぶ"
+
+                    solution D2Evidence
+                    uuid 5f12d88f-fc1a-49b2-b210-f5c776354e43
+                    summary "台の上の部品、宙に在る案内板、トレーの底の部品で問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+                    - "src/context/FastenedWith.test.js"
+
+                goal D3Decision
+                uuid 06edae9e-0f3f-4c9e-bb2c-14ee657e28b8
+                summary "トレーは壁と底の厚さを保ち、ありえない範囲を断る"
+                labels decision-D3
+
+                    context D3Form
+                    uuid f7dbbced-9f16-4e20-95ff-6923726dcefb
+                    summary "一般形: 不変条件は範囲の両端で確かめる"
+
+                    justification D3Rejected
+                    uuid 63d41fd9-dd33-4e46-a274-32c87ecb79f0
+                    summary "却下: 試したときに失敗させる — 探索の途中で落ちる"
+
+                    solution D3Evidence
+                    uuid ced52a7f-24c5-4608-b6a1-7a53c3a9ec22
+                    summary "端の値を名指しして断ることを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+
+                goal D4Decision
+                uuid 725910a1-083e-4574-a827-215be589b2d0
+                summary "位置と大きさを和で書き、片方だけを外せる"
+                labels decision-D4
+
+                    context D4Form
+                    uuid aa94a4f8-9f5b-4788-85b2-279f2e77836e
+                    summary "一般形: 1 次式の和で、値どうしの掛け算は要らない"
+
+                    justification D4Rejected
+                    uuid d1ed248f-5c90-4780-8b72-02a5524a1af1
+                    summary "却下: どちらか片方だけにする — 台の横の位置と幅を一緒に探せない"
+
+                    solution D4Evidence
+                    uuid abc4e087-6b24-4dae-9081-d0e70cb95e87
+                    summary "片方を外して、もう片方が残ることを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+
+                goal D5Decision
+                uuid 3760baae-cf99-44a8-a0f1-2198eed58e41
+                summary "同じ物についての同じ数は 1 つの値を読む"
+                labels decision-D5
+
+                    context D5Form
+                    uuid ba3425bc-1c61-49c0-b8f0-353267cb4813
+                    summary "一般形: 同じ事実は 1 か所"
+
+                    justification D5Rejected
+                    uuid f4b33c22-df09-4474-9869-610bbd9470b5
+                    summary "却下: 検査ごとに結ぶ — 深さの違う掴みで運ぶと答える"
+
+                    solution D5Evidence
+                    uuid a891e552-2947-4302-938f-5b2cd3cc432f
+                    summary "4 つの検査が同じ値を読み、一緒に戻ることを問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"
+
+                goal D6Decision
+                uuid 66913a6f-caad-400c-81b9-9c1172e5b15f
+                summary "検査が聞くだけの値も 1 つで試せる"
+                labels decision-D6
+
+                    context D6Form
+                    uuid c5e55f46-80eb-4f05-86bb-e0423312fcea
+                    summary "一般形: 数の下限に特別な場合を作らない"
+
+                    justification D6Rejected
+                    uuid 475b0cd3-1884-41b4-bea0-73cfbee60cf2
+                    summary "却下: 物を動かす値を足すまで待たせる — 理由が画面から分からない"
+
+                    solution D6Evidence
+                    uuid 4ef38af7-8f8c-4163-bd56-9f9ab65c0a3d
+                    summary "掴む深さ 1 つで試すバーが開くことを問う"
+                    artifacts
+                    - "e2e/value-kinds-phone.spec.js"
+
+                goal D7Decision
+                uuid c78c30a4-3698-4099-b715-04daff7e733c
+                summary "面を引いた大きさを文書に書く"
+                labels decision-D7
+
+                    context D7Form
+                    uuid 28e28ea7-c011-4250-a5e0-951d86511b6b
+                    summary "一般形: 人の動作が宣言で、宣言は文書に残る (ADR-129)"
+
+                    justification D7Rejected
+                    uuid 5213a77a-1244-4cfe-ae5c-3078314450ce
+                    summary "却下: 画面だけに置く — 次の操作で消える"
+
+                    solution D7Evidence
+                    uuid c34001ed-965c-4b83-9aff-122d6a36d44d
+                    summary "引いて、動かして、戻して、大きさが合うことを問う"
+                    artifacts
+                    - "e2e/pulled-size.spec.js"
+                    - "src/context/FastenedWith.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 6214ef8c-c14a-4f4a-9428-dc9d00323a14
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 4d6664ba-ee89-46cc-8e79-b1cbc4063d83
+            summary "残しと崩れごとに論じる"
+
+                goal MarksAndMassDoNotScale
+                uuid 78e8eef4-5460-467b-9410-7d115fa1b5c3
+                summary "掴む所の印と重さが、大きさを変えても元の数のままであることを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 361f2b9b-db6b-4642-9f4d-14fccf1b316f
+                    summary "崩れを開き直す条件: 当事者が、大きさを値にした部品で、掴む所か重さが合わないと言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 50fafc98-c317-4cf4-9902-1c19eded77a8
+                    summary "大きさと一緒に動く数の範囲を問う"
+                    artifacts
+                    - "src/context/SizeTurnCheckValue.test.js"

@@ -247,5 +247,6 @@ export const KPI_PICTURES = Object.freeze({
  * can_grip / can_place — ADR-214: one pose that holds the part, and the same hold where
  *   it is put down (`GripPreconditions.js`).
  * can_carry — ADR-222: the way between the two with the part in the hand (`CarryPreconditions.js`).
+ * stays_held — ADR-228: on that way the part does not move in the hand (`CycleLoad.js`).
  */
-export const VALID_PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits', 'can_grip', 'can_place', 'can_carry']
+export const VALID_PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits', 'can_grip', 'can_place', 'can_carry', 'stays_held']

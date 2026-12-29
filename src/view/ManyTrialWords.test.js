@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { VALID_PREDICATE_KINDS } from '../context/ContextDslSchema.js'
-import { checkShort, countWords, knobRangeWords, proposalWords, requirementShort, requirementWhy, decideWords, setWords, standingWords } from './ManyTrialWords.js'
+import { checkShort, countWords, followingWords, formulaWords, knobRangeWords, proposalWords, provisionalWords, requirementShort, requirementWhy, decideWords, setWords, standingWords } from './ManyTrialWords.js'
 
 const time = { ref: 'r_t', kpi: { name: 'cycle time', unit: 's' }, criterion: { op: '<=', value: 5 }, constrains: ['v_a', 'v_b'] }
-const bar = (proposal, more = {}) => ({ proposal, answered: true, checks: [], open: [], values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time, status: 'pass' }], ...more })
+const bar = (proposal, more = {}) => ({ proposal, numbers: [], answered: true, checks: [], open: [], values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time, status: 'pass' }], ...more })
 
 test('every kind of check has a short name', () => {
   for (const kind of VALID_PREDICATE_KINDS) assert.ok(checkShort({ kind }))
@@ -45,11 +45,22 @@ test('the proposal: searching is not none, and none says what would have to give
   assert.equal(said('fail'), proposalWords(bar({ kind: 'searching' })).says)
   assert.equal(said('fail', { answered: false }), 'Asking…')
   assert.match(proposalWords(bar({ kind: 'searching' })).says, /Looking/)
-  const found = proposalWords(bar({ kind: 'found', values: { v_a: 15, v_b: 20 }, changed: ['v_a'] }))
+  const found = proposalWords(bar({ kind: 'found', values: { v_a: 15, v_b: 20 }, changed: ['v_a'], stay: null }))
   assert.deepEqual([found.says, found.changes], ['Change one value and every answer is yes:', ['v_a 10 → 15 mm']])
+  // The one somebody just moved: it stays, or it is said that it cannot.
+  assert.equal(proposalWords(bar({ kind: 'found', values: { v_a: 15, v_b: 20 }, changed: ['v_a'], stay: 'v_b' })).says, 'Leave v_b at 20, change one value and every answer is yes:')
+  assert.match(proposalWords(bar({ kind: 'found', values: { v_a: 15, v_b: 20 }, changed: ['v_a'], stay: 'v_a' })).says, /^The others alone do not do it\. Change one value/)
   const none = proposalWords(bar({ kind: 'none', tried: 80, concession: { requirement: 'r_t', kpi: 5.6, values: { v_a: 15, v_b: 9 }, changed: ['v_a', 'v_b'] } }))
   assert.match(none.says, /No combination found \(80 tried\)\. .*cycle time may be 5\.6 s instead of 5/)
   assert.equal(proposalWords(bar({ kind: 'none', tried: 80, concession: null })).press, null)
+})
+
+test('what follows a value by a formula: its number under the slider, the formula where there is room', () => {
+  const following = [{ id: '1', of: ['v_a'], owner: 'Hand', place: 'finger length', formula: 'v_a - 90', value: 60 }, { id: '2', of: ['v_a', 'v_b'], owner: 'Part', place: 'x', formula: 'v_a / v_b', value: null }]
+  assert.equal(followingWords(following, 'v_a'), 'Hand finger length 60 · Part x no number')
+  assert.equal(followingWords(following, 'v_c'), '')
+  assert.deepEqual(formulaWords(following, 'v_b'), ['Part x = v_a / v_b, which is no number here'])
+  assert.deepEqual(formulaWords(following.slice(0, 1), 'v_a'), ['Hand finger length = v_a - 90 = 60'])
 })
 
 test('a kept set says where it leaves the decided values, what it does not name, and who kept it', () => {
@@ -67,4 +78,19 @@ test('before it is decided, what says no is named, and what is decided along; ho
   assert.equal(decideWords({ ...bar, refusal: 'd is signed' }), 'd is signed')
   assert.deepEqual([standingWords({ decided: true }, true, 'A'), standingWords({ decided: true }, false, 'A'), standingWords({ decided: false }, true, null), standingWords({ decided: true }, false, null)],
     ['decided', 'kept as A', 'not decided', 'not saved'])
+})
+
+test('an answer that stands on a number nobody has measured says which, and it is said when nothing else is', () => {
+  const numbers = [
+    { path: 'f_m.attrs.value.value', name: 'Mass of the part', value: 0.8, unit: 'kg', note: null, provisional: true, mayBeZero: false, of: ['a_held'] },
+    { path: 'f_t.attrs.value.value', name: 'Delay', value: 0.03, unit: 's', note: null, provisional: false, mayBeZero: true, of: ['a_held', 'r_t'] },
+  ]
+  assert.equal(provisionalWords(numbers, 'a_held'), 'Provisional: nobody has measured mass of the part (0.8 kg).')
+  assert.equal(provisionalWords(numbers, 'r_t'), null)
+  assert.match(proposalWords(bar({ kind: 'not_asked' }, { numbers, decided: false, start: {} })).says, /provisional numbers/)
+})
+
+test('a time measured on the way says what it goes into', () => {
+  const parts = { turns: 2.2, lines: 2.67, hand: 0.35, picture: 0.4 }
+  assert.match(requirementWhy({ requirement: time, kpi: 5.62, status: 'fail', parts }), /5\.62 s.*turning between the places 2\.20 s.*the fingers 0\.35 s/)
 })

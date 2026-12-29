@@ -247,9 +247,21 @@ export class FaceExtrudeHandler {
           service.restoreFaceExtrude(obj, face, savedLocalFC, localNormal, 0)
         },
       }
-      ctrl._commandStack.push(cmd)
+      this._finish()
+      // A body the document holds has its size there (ADR-240). Writing it makes the body anew, so
+      // its faces are let go of first, and offered again after.
+      const recorded = ctrl._ctxCtrl?.pulledSizeOf?.(obj.id) ?? null
+      if (recorded === null) { ctrl._commandStack.push(cmd); return }
+      if (!recorded.write) { cmd.undo(); return }
+      ctrl.setMode('object')
+      recorded.write().then(() => { if (ctrl._activeObj?.id === obj.id && ctrl._scene.selectionMode === 'object') ctrl.setMode('edit') })
+      return
     }
+    this._finish()
+  }
 
+  _finish() {
+    const { _ctrl: ctrl } = this
     // Clear snap display
     if (ctrl._meshView) ctrl._meshView.clearSnapDisplay()
 
