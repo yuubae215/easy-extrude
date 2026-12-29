@@ -41,7 +41,7 @@ test('every part in the rows is asked about, and one that is pressed is taken', 
   expect(errors).toEqual([])
 })
 
-test('in a heap the others are in the way, and it is shown on the arm; how many there are is typed, and it can be undone', async ({ page }) => {
+test('in a heap the others are in the way, and it is shown on the arm', async ({ page }) => {
   const errors = await allYes(page)
   const every = page.locator('[data-supply-count]'), says = page.locator('[data-cycle-says]'), tray = page.locator('[data-tray]')
   // In a heap: on each other and leaning, and the others are in the way.
@@ -61,6 +61,14 @@ test('in a heap the others are in the way, and it is shown on the arm; how many 
   await page.waitForFunction(() => document.querySelector('[data-cycle-says]')?.textContent === 'Carrying the part', null, { timeout: 30_000 })
   await shot(page, 'heap-yes')
   await page.locator('[data-cycle-stop]').tap()
+  expect(errors).toEqual([])
+})
+
+test('how many parts lie in the heap is typed; in one layer they lie another way, and it can be undone', async ({ page }) => {
+  const errors = await allYes(page)
+  const every = page.locator('[data-supply-count]'), tray = page.locator('[data-tray]')
+  await page.locator('[data-lying-kind="bulk"]').tap()
+  await expect(page.locator('[data-lying]')).toHaveAttribute('data-lying', 'bulk')
 
   // How many there are is typed below, and it is only an example until somebody counted.
   const count = page.getByLabel('Parts lying loose in the tray')
@@ -136,9 +144,15 @@ test('each part is picked over and over a little beside; the seed can be typed, 
   await expect.poll(heap, { timeout: 40_000 }).toBe(first)
   await seed.scrollIntoViewIfNeeded()
   await shot(page, 'seed')
+  expect(errors).toEqual([])
+})
 
-  // A camera that misses by more: the one that can be taken works less often.
+test('a camera that misses by more: the part that can be taken works less often, and it is said why', async ({ page }) => {
+  const errors = await allYes(page)
+  await page.locator('[data-lying-kind="bulk"]').tap()
+  await expect(page.locator('[data-supply-count]')).toHaveText(/Every part \d+ of 8/, { timeout: 40_000 })
   const share = () => store(page, "const { supply } = s.context.valueBar; return supply?.current ? supply.places.find(p => p.again)?.again.ok ?? null : null")
+  await expect.poll(share, { timeout: 40_000 }).not.toBeNull()
   const before = await share(), off = page.getByLabel('How far the hand comes beside the part')
   await off.fill('4')
   await off.press('Enter')
