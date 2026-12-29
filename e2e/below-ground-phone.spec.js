@@ -4,6 +4,7 @@
  * there. A typed height the floor refuses says why, and the field shows the real one.
  */
 import { test, expect, devices } from '@playwright/test'
+import { openLayout } from './layoutScene.js'
 import { store } from './uiStore.js'
 import { pick } from './lookPlaces.js'
 
@@ -19,13 +20,7 @@ const box = (ref, name, x, bottom, size = 100) => ({
 const contains = (source, target) => ({ source, target, jointType: null, semanticType: 'contains' })
 const stateOf = (page, name) => page.evaluate(n => window.__easyExtrude.placementState().find(o => o.name === n), name)
 
-async function open(page, entities, constraints = []) {
-  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
-  await page.goto('./')
-  await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude?.loadLayout === 'function')).toBe(true)
-  expect(await page.evaluate(dsl => window.__easyExtrude.loadLayout(dsl),
-    { version: 'layout/1.1', meta: { name: 'below' }, entities, constraints })).toBe(true)
-}
+const open = (page, entities, constraints = []) => openLayout(page, { name: 'below', entities, constraints })
 
 /** Grab with the toolbar, drag a finger sideways along X, confirm. */
 async function slide(page, dx) {

@@ -15,7 +15,7 @@ export function PartnerName({ partner, onShow, pressedAt }) {
   if (!onShow) return partner.name
   const touch = !hasFinePointer()
   return (
-    <button type="button" title={`Show ${partner.name} in 3D`}
+    <button type="button" data-partner title={`Show ${partner.name} in 3D`}
       onClick={e => {
         const at = pressedAt?.current, box = e.currentTarget.getBoundingClientRect()
         if (at && e.detail > 0 && (at.x < box.left || at.x > box.right || at.y < box.top || at.y > box.bottom)) return

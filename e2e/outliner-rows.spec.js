@@ -361,7 +361,13 @@ test('a frame changes parent from its menu, undoably; dragging a box says why it
   await expect(page.getByText(/Fixed to "Robot mounting surface"\. Unfasten/)).toBeVisible()
   expect(await parentOf(page, 'robot_base')).toBe(base)
 
+  // Both ends in sight: a list that scrolls under the held mouse hands the drag to another row.
+  await page.setViewportSize({ width: 1280, height: 1100 })
   await rowNamed(page, 'Output tray').dragTo(rowNamed(page, 'Workbench'))
+  await expect(page.getByText(/Only coordinate frames change parent\..*Link to…/)).toBeVisible()
+  // … also from the name of what it stands on, which is a button in the row (ADR-225).
+  await expect(page.getByText(/Only coordinate frames change parent\..*Link to…/)).toHaveCount(0)
+  await rowNamed(page, 'Output tray').getByRole('button', { name: 'Workbench' }).dragTo(rowNamed(page, 'Workbench'))
   await expect(page.getByText(/Only coordinate frames change parent\..*Link to…/)).toBeVisible()
   await rowNamed(page, 'Power inlet (100V)').dragTo(rowNamed(page, 'Workbench'))
   await expect(page.getByText(/Only coordinate frames change parent\..*Mount on frame/)).toBeVisible()

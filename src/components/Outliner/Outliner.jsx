@@ -134,10 +134,15 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
   const handlePointerDown = (e) => {
     held.current = false
     downAt.current = { x: e.clientX, y: e.clientY }
-    if (e.pointerType !== 'touch' || picking || editing || e.target.closest('button, [role="button"]')) return
+    if (e.pointerType !== 'touch' || picking || editing || e.target.closest('button:not([data-partner]), [role="button"]')) return
     const { clientX: x, clientY: y } = e
     endPress()
     press.current = { x, y, timer: setTimeout(() => { press.current = null; held.current = true; openMenu(x, y) }, LONG_PRESS.ms) }
+  }
+  // Held, the partner's name opened this row's menu like the rest of the row; its click shows nothing.
+  const showPartner = (partnerId) => {
+    if (held.current) { held.current = false; return }
+    callbacks.outlinerOnShowPartner?.(partnerId)
   }
   const handlePointerMove = (e) => {
     if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > LONG_PRESS.slop) endPress()
@@ -299,7 +304,7 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
           color: COLOR.textSecondary, fontSize: size.relationText, lineHeight: '15px', ...dimStyle,
           ...(size.oneLine ? { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }),
         }}>
-          on <PartnerName partner={row.on} onShow={picking ? undefined : callbacks.outlinerOnShowPartner} pressedAt={downAt} />
+          on <PartnerName partner={row.on} onShow={picking ? undefined : showPartner} pressedAt={downAt} />
         </div>
       )}
       {relationLines(row.relations).map(line => (

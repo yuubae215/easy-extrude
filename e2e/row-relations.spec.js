@@ -1,5 +1,6 @@
 import { test, expect, devices } from '@playwright/test'
 import { expandAll } from './outlinerRows.js'
+import { openLayout } from './layoutScene.js'
 import { toScreen } from './measuring.js'
 
 /**
@@ -67,12 +68,8 @@ test.describe('on a phone', () => {
    * Moved off and back twice; the name is pressed to show the thing in 3D.
    */
   test('a thing only put on another says so, follows it, and its partner\'s name shows it in 3D', async ({ page }) => {
-    await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
-    await page.goto('./')
-    await expect.poll(() => page.evaluate(() => typeof window.__easyExtrude?.loadLayout === 'function')).toBe(true)
     const box = (ref, name, x, bottom, size) => ({ ref, type: 'Solid', name, position: { x, y: 0, z: bottom + size / 2 }, dimensions: { x: size, y: size, z: size } })
-    expect(await page.evaluate(dsl => window.__easyExtrude.loadLayout(dsl),
-      { version: 'layout/1.1', meta: { name: 'on' }, entities: [box('t', 'Table', 0, 0, 400), box('p', 'Part', 0, 400, 100)], constraints: [] })).toBe(true)
+    await openLayout(page, { name: 'on', entities: [box('t', 'Table', 0, 0, 400), box('p', 'Part', 0, 400, 100)] })
     const outliner = page.getByRole('button', { name: 'Toggle outliner' })
     const part = page.locator('[data-row-name]').getByText('Part', { exact: true })
     const x = page.locator('input[type=number]:visible').nth(0)
