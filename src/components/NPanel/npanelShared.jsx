@@ -72,9 +72,13 @@ export function EditRow({ axis, color, value, onChange }) {
   const inputRef = useRef(null)
 
   function handleBlur() {
-    const v = parseFloat(inputRef.current.value)
+    const input = inputRef.current
+    const v = parseFloat(input.value)
     if (!isNaN(v)) onChange(v)
-    inputRef.current.style.borderColor = '#444'
+    // A number that was not taken goes back to the one that holds. A taken one
+    // comes back as a new `value`, which remounts the field (`key`).
+    input.value = panelNumber(value)
+    input.style.borderColor = '#444'
   }
 
   function handleKeyDown(e) {

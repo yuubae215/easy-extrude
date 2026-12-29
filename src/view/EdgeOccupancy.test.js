@@ -14,7 +14,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  leftEdgeOffset, belowHeaderOffset, freeViewRect,
+  leftEdgeOffset, belowHeaderOffset, freeViewRect, LEFT_DRAWER_WIDTH,
   LEFT_DOCK, clampDockWidth, parseDockWidth, leftDockWidth,
   BOTTOM_TIER, bottomEdgeOffset, floorHeight, keyboardOcclusion,
   TOP_EDGE_OCCUPANTS, HEADER_METRICS, topEdgeWidth, topEdgeFits,
@@ -250,6 +250,9 @@ test('覆われていない 3D の範囲は、開いている場の上端で終�
   const lifted = bottomEdgeOffset({ toolbar: TOOLBAR.YIELDED, tier: BOTTOM_TIER.FLOOR }) + floorHeight({ toolbar: TOOLBAR.YIELDED, floor: FLOOR_STANCE.HALF })
   assert.equal(half.bottom, 667 - lifted)
   assert.ok(freeViewRect({ ...phone, floor: FLOOR_STANCE.LARGE }).bottom < half.bottom)
+  // 引き出しが 3D の上に出ているあいだは、その幅も覆われている (ADR-225)。
+  assert.equal(freeViewRect({ ...phone, floor: FLOOR_STANCE.HALF }).left, 0)
+  assert.equal(freeViewRect({ ...phone, drawerOpen: true, floor: FLOOR_STANCE.HALF }).left, LEFT_DRAWER_WIDTH)
   // 広いレイアウトでは左の一覧と右の Properties の分も狭くなる。
   const wide = freeViewRect({ isMobile: false, dockWidth: 240, rightOffset: 216, toolbar: TOOLBAR.NONE, floor: FLOOR_STANCE.HALF, viewportWidth: 1280, viewportHeight: 800 })
   assert.deepEqual([wide.left, wide.right], [240, 1064])

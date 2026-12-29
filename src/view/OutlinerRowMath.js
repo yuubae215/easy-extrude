@@ -242,10 +242,10 @@ const ROBOT_FRAME_HINT = Object.freeze({
  * sign. The row's tooltip and the head of its menu both read this, so a finger,
  * which has no tooltip, gets the same words (#495).
  *
- * @param {ReturnType<typeof foldRows>[number] & {relations?: string[]}} row
+ * @param {ReturnType<typeof foldRows>[number] & {on?: {name: string}|null, relations?: string[]}} row
  * @returns {Array<{mark?: object, badge?: string, color?: string, text: string}>}
  */
-export function rowFacts({ item, robot, linkedInside, hiddenInside, relations = [] }) {
+export function rowFacts({ item, robot, linkedInside, hiddenInside, on = null, relations = [] }) {
   const place = item.placeType ? PLACE_TYPE_MAP.get(item.placeType) : null
   const ifc = item.ifcClass ? IFC_CLASS_MAP.get(item.ifcClass) : null
   const mark = robot ? ROBOT_MARK : rowMark(item.type, item.placeType)
@@ -256,6 +256,7 @@ export function rowFacts({ item, robot, linkedInside, hiddenInside, relations = 
     item.isCamera && { badge: 'CAMERA', color: COLOR.revealTone, text: 'Vision camera — the grasp search asks "can it be seen" from a camera' },
     ifc && { badge: ifc.label, color: ifc.color, text: `What it is used as (${ifc.name})` },
     place && { badge: place.name, color: place.color, text: place.description },
+    on && { text: `on ${on.name}` },
     ...relations.map(text => ({ text })),
     // A link the nesting tells of has no line of its own.
     !robot && item.linked?.asSource && !relations.some(t => t.includes(' → ')) && { mark: LINK_MARK, text: 'Links to another object' },

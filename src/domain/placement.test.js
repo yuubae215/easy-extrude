@@ -28,6 +28,7 @@ import {
   resolvePlacementDelta,
   resolveFaceExtrudeDistance,
   supportUnder,
+  landingGroundZ,
   dragPlaneNormalFor,
   // ADR-098 — 支持プローブの宣言
   FOOTPRINT_PROBE,
@@ -243,6 +244,16 @@ test('支持の導出は 1 mm 許容の内側では成立する', () => {
   // 名前のほうが意図なので、値を mm へ揃える (0.5 mm は内側、2 mm は外側)。
   assert.deepEqual(supportUnder({ bottomZ: 0.5, surfaceZ: 0 }), { kind: 'ground' })
   assert.equal(supportUnder({ bottomZ: 2, surfaceZ: 0 }), null)
+})
+
+test('補助の地面: 床、無ければ Z = 0。始めから下に居る物はその高さ — 跳ね上げない (ADR-170 S4)', () => {
+  assert.equal(landingGroundZ({ floorZ: null, startBottomZ: 0 }), 0)
+  assert.equal(landingGroundZ({ floorZ: null, startBottomZ: 700 }), 0, '浮いた物は地面へ下りる')
+  assert.equal(landingGroundZ({ floorZ: null, startBottomZ: -300 }), -300, '床の無い床下の物は高さを保つ')
+  assert.equal(landingGroundZ({ floorZ: -1000, startBottomZ: -1000 }), -1000, 'ピットの底に載る')
+  assert.equal(landingGroundZ({ floorZ: -1000, startBottomZ: -600 }), -1000, 'ピットの中で浮いた物は底へ')
+  assert.equal(landingGroundZ({ floorZ: 0, startBottomZ: -400 }), -400, '宣言された床下も保つ')
+  assert.equal(landingGroundZ({ floorZ: 4000, startBottomZ: 0 }), 0, '後から上に来た床は引き上げない (Q3)')
 })
 
 // ── dragPlaneNormalFor — G2 ────────────────────────────────────────────────

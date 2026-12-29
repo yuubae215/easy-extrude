@@ -9,6 +9,7 @@
  */
 
 import * as THREE from 'three'
+import { SUPPORT_TOLERANCE } from '../../domain/placement.js'
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
 import { isOriginFrame }   from '../../domain/originFrame.js'
 import { Solid }           from '../../domain/Solid.js'
@@ -129,6 +130,8 @@ export class GrabOperationHandler {
       stacking:        false,
       /** True once the below-grade warning toast fired this gesture (ADR-071, #11). */
       groundWarned:    false,
+      /** How far below its ground the selection stood when the gesture began, mm. */
+      startDepth:      0,
       /** The policy refusal already shown this gesture (ADR-170 D5) — shown once, not every frame. @type {string|null} */
       refusalShown:    null,
       /** Bottom-face centre at the landing surface while stacking (flash anchor). @type {{x:number,y:number,z:number}|null} */
@@ -280,7 +283,7 @@ export class GrabOperationHandler {
     if ([...ctrl._selectedIds].some(id => ctrl._service.belowGradeIntentOf(id))) {
       s.stackMode = false
     }
-    s.groundWarned    = false
+    this.watchGround()
     s.refusalShown    = null
     s.startMouse.copy(ctrl._mouse)
     s.startCorners = ctrl._corners.map(c => c.clone())
@@ -736,6 +739,13 @@ export class GrabOperationHandler {
       snapFlashDescriptor(channel, geomT ?? stackT, next[channel], radius))
   }
 
+  /** A new gesture: the below-grade notice may fire again, for what goes lower than now. */
+  watchGround() {
+    const { _ctrl: ctrl } = this
+    this.state.groundWarned = false
+    this.state.startDepth = ctrl._service.checkGroundClearance(ctrl._selectedIds).suggestedLift
+  }
+
   /**
    * Once-per-gesture below-grade warning (ADR-071): visible, never blocking —
    * the judgment lives in SceneService.checkGroundClearance (#25); the user
@@ -747,7 +757,8 @@ export class GrabOperationHandler {
     const s = this.state
     if (s.groundWarned) return
     const clearance = ctrl._service.checkGroundClearance(ctrl._selectedIds)
-    if (!clearance.belowGrade) return
+    // A thing that already stood down there and only moved across has nothing new to say.
+    if (!clearance.belowGrade || clearance.suggestedLift - s.startDepth <= SUPPORT_TOLERANCE) return
     s.groundWarned = true
     // The level is the thing's floor when it belongs to a zone, the ground plane
     // when it belongs to nothing (ADR-170 S2 — the notice stays either way, D4).

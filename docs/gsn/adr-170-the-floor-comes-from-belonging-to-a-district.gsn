@@ -3,7 +3,7 @@ GOALS adr170_the_floor_comes_from_belonging_to_a_district
 goal WhereAThingStandsIsDeclaredByPlace
 uuid 3244f147-eeb7-40cc-b5ca-57a17a9aca86
 summary "物がどこに属し、どの床に立つかが場所 (地区) の宣言として文書に残り、何も定義していないシーンでも最初の一手が詰まらない"
-state ToBeDeveloped
+state Approved
 labels adr-170, placement, term-p-operate, change-manipulation, frozen
 artifacts
 - "docs/adr/ADR-170-the-floor-comes-from-belonging-to-a-district.md"
@@ -100,13 +100,15 @@ artifacts
 
         goal BelowGroundStaysWhereItIsPut
         uuid 9fdcd02a-1e6c-4047-ba2f-538c82ef9382
-        summary "床下 (Z < 0) に置いた物も、水平に動かしたとき同じ高さに居る。いまは成り立たない (2026-12-29 の実測)"
-        state ToBeReviewed
-        labels owner-decision
+        summary "床下 (Z < 0) に置いた物も、水平に動かしたとき同じ高さに居り、打った高さを床が止めたときは理由が出る (当事者の選択 2026-12-29)"
+        state Approved
 
-            assumption BelowGroundAwaitsTheOwner
-            uuid 76157b18-aad6-4b4a-a49b-fe08c1263e7e
-            summary "当事者の判断待ち: 床下の物を水平に動かしたとき高さを保つか、床で止めた数値の理由を出すか。直す案を当事者に見せ、選ばれてから作る。満期=DATE:2027-01-20"
+            solution BelowGroundIsKept
+            uuid ec01a91d-5a50-424d-86d3-c9da7fbb3287
+            summary "床下の物の水平の移動 (2 回)、床下で別の物に載ること、床が止めた数値の理由と欄の戻りを、スマホの大きさで問う"
+            artifacts
+            - "src/domain/placement.test.js"
+            - "e2e/below-ground-phone.spec.js"
 
             solution BelowGroundWasMeasured
             uuid 516ae109-f733-462b-b133-53102696fceb

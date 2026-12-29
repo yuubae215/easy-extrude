@@ -28,7 +28,8 @@ import { computeLayout, arcPath, NODE_R, BESIDE_DX, LABEL_DY, LABEL_SIZE, LABEL_
 
 const TREE_STROKE = rgba(COLOR.textPrimary, 0.62)
 const TREE_WIDTH = 1.6
-const TREE_DASH = '5 2.5'   // hangs by a fixed link or a support, not by its owner
+const TREE_DASH = '5 2.5'   // hangs by a fixed link, not by its owner
+const REST_DASH = '0.1 4.2', REST_WIDTH = 2.8   // stands on it: a row of dots
 const SCROLLBAR = 11   // `scrollbar-width: thin`
 const LINK_DASH = '3.5 2.5'
 const DRAG_SLOP = 5
@@ -48,7 +49,10 @@ export function SceneGraph({ items, relations, width, selectedIds, linkFrom, cal
   // A mouse's scroll bar takes its width from the picture; a finger's lies over it. Its place is
   // always kept, so that nothing shifts when the strip below grows with what is selected.
   const { nodes, edges, segments, nodeIdByEntity, contentW, contentH } = useMemo(
-    () => computeLayout(byId, relations.links, relations, { width: width - 1 - (touch ? 0 : SCROLLBAR), touch }),
+    () => computeLayout(byId, relations.links, {
+      supports: relations.supports,
+      contested: [...relations.contested, ...relations.unmet.map(u => ({ a: u.subject, b: u.of }))],
+    }, { width: width - 1 - (touch ? 0 : SCROLLBAR), touch }),
     [byId, relations, width, touch])
   const loose = useMemo(() => looseThings(items, byId, nodeIdByEntity), [items, byId, nodeIdByEntity])
 
@@ -158,9 +162,10 @@ export function SceneGraph({ items, relations, width, selectedIds, linkFrom, cal
               </marker>
             ))}
           </defs>
-          {segments.map(({ x1, y1, x2, y2, attached, linkId }, i) => (
-            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={TREE_STROKE} strokeWidth={TREE_WIDTH + (linkId != null && linkId === line ? 1.4 : 0)}
-                  strokeLinecap="round" strokeDasharray={attached ? TREE_DASH : undefined} />
+          {segments.map(({ x1, y1, x2, y2, attached, support, linkId }, i) => (
+            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={TREE_STROKE} data-graph-rests={support || undefined}
+                  strokeWidth={support ? REST_WIDTH : TREE_WIDTH + (linkId != null && linkId === line ? 1.4 : 0)}
+                  strokeLinecap="round" strokeDasharray={support ? REST_DASH : attached ? TREE_DASH : undefined} />
           ))}
           {[...edges].map(([id, e]) => {
             if (e.tree) return null
@@ -240,7 +245,8 @@ export function SceneGraph({ items, relations, width, selectedIds, linkFrom, cal
       <div style={{ flexShrink: 0, borderTop: `1px solid ${COLOR.border}`, padding: '5px 8px', color: COLOR.textSecondary, fontSize: 11, lineHeight: '16px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 10 }}>
           <LineKey text="part of" stroke={TREE_STROKE} />
-          <LineKey text="fixed to / resting on" stroke={TREE_STROKE} dash={TREE_DASH} />
+          <LineKey text="fixed to" stroke={TREE_STROKE} dash={TREE_DASH} />
+          <LineKey text="resting on" stroke={TREE_STROKE} dash={REST_DASH} width={REST_WIDTH} />
           <LineKey text="linked" stroke={linkColor('connects')} dash={LINK_DASH} curved />
         </div>
       </div>
@@ -248,11 +254,11 @@ export function SceneGraph({ items, relations, width, selectedIds, linkFrom, cal
   )
 }
 
-function LineKey({ text, stroke, dash, curved = false }) {
+function LineKey({ text, stroke, dash, width = TREE_WIDTH, curved = false }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
       <svg width="18" height="8" viewBox="0 0 18 8" fill="none" aria-hidden="true">
-        <path d={curved ? 'M1 7Q9-1 17 7' : 'M1 4H17'} stroke={stroke} strokeWidth={TREE_WIDTH} strokeDasharray={dash} strokeLinecap="round" />
+        <path d={curved ? 'M1 7Q9-1 17 7' : 'M1 4H17'} stroke={stroke} strokeWidth={width} strokeDasharray={dash} strokeLinecap="round" />
       </svg>
       {text}
     </span>
