@@ -82,6 +82,7 @@ import {
   VALID_ADMISSIBLE_SOURCE,
   VALID_REGION_KINDS,
   VALID_PREDICATE_KINDS,
+  KPI_PICTURES,
   REGION_AXES,
   CONFLICT_REF_PREFIX,
   VALID_PROPOSAL_STATE,
@@ -218,6 +219,7 @@ export function validateContext(ctx, { armOf = null } = {}) {
     if (req.negotiability !== undefined && !VALID_NEGOTIABILITY.includes(req.negotiability)) {
       errors.push(`requirement "${req.ref}": negotiability "${req.negotiability}" is not valid. Use one of: ${VALID_NEGOTIABILITY.join(', ')}`)
     }
+    errors.push(...kpiShowsIssues(req, ctx.acceptance ?? []))
     const admissible = req.admissible
     if (admissible !== undefined) {
       if (!VALID_ADMISSIBLE_SOURCE.includes(admissible.source)) {
@@ -716,6 +718,24 @@ export function validateContext(ctx, { armOf = null } = {}) {
   }
 
   return { valid: errors.length === 0, errors, openQuestions, blockedChecks, conflicts, negotiationClusters, promoted, checkResults, arrangementConflicts }
+}
+
+/**
+ * R0' for `kpi.shows` (ADR-226): the picture is one this version draws, it counts in the KPI's own
+ * unit, and the check it is read from asks a camera. A check that is not in the file is no error: the
+ * requirement still says all it did, and the screen says why there is no picture (`KpiPicture`).
+ * @returns {string[]}
+ */
+function kpiShowsIssues({ ref, kpi }, acceptance) {
+  const shows = kpi?.shows
+  if (shows === undefined) return []
+  const picture = Object.hasOwn(KPI_PICTURES, shows?.picture) ? KPI_PICTURES[shows.picture] : null
+  if (!picture) return [`requirement "${ref}": kpi.shows.picture "${shows?.picture}" is not valid. Use one of: ${Object.keys(KPI_PICTURES).join(', ')}`]
+  const check = acceptance.find(c => c?.ref === shows.check)
+  return [
+    ...(kpi.unit === picture.unit ? [] : [`requirement "${ref}": kpi.shows.picture "${shows.picture}" counts ${picture.unit}, but the KPI is in ${kpi.unit ?? 'no unit'}`]),
+    ...(typeof shows.check !== 'string' || (check && check.predicate?.kind !== 'camera_sees') ? [`requirement "${ref}": kpi.shows.check "${shows.check}" does not ask what a camera sees (camera_sees)`] : []),
+  ]
 }
 
 /**

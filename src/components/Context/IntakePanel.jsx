@@ -845,7 +845,7 @@ export function RequirementForm({ mode = 'create', initial = null, actors, varia
     const managed = {
       ref: ref.trim(),
       by:  by.trim(),
-      kpi: { name: kpiName.trim(), expr: kpiExpr.trim() || kpiName.trim(), unit: kpiUnit.trim() },
+      kpi: { ...(isEdit ? initial?.kpi : null), name: kpiName.trim(), expr: kpiExpr.trim() || kpiName.trim(), unit: kpiUnit.trim() },
       criterion: { op, value: parseFloat(val) },
       constrains: [constrains.trim()],
       negotiability: neg,

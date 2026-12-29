@@ -273,12 +273,14 @@ export class ManyTrialController {
     }
   }
 
-  /** Put it on the bar, with the check whose pose the arm takes: the chosen one, else the first "no" that has one, else the first "yes". */
+  /** Put it on the bar, with the check whose pose the arm takes: the chosen one, or the one the chosen requirement's picture is read from (ADR-226), else the first "no" that has one, else the first "yes". */
   _show(more) {
     const on = this._on
     const bar = { ...on.bar, ...more }
     const posed = bar.checks.filter(c => armCheckPose(c) !== null)
-    bar.shown = (posed.find(c => bar.chosen?.kind === 'answer' && c.ref === bar.chosen.ref) ?? posed.find(c => c.status === 'fail') ?? posed[0])?.ref ?? null
+    const pressed = bar.chosen?.kind === 'answer' ? bar.chosen.ref : null
+    const pictured = bar.requirements.find(r => r.ref === pressed)?.requirement.kpi?.shows?.check
+    bar.shown = (posed.find(c => c.ref === pressed || c.ref === pictured) ?? posed.find(c => c.status === 'fail') ?? posed[0])?.ref ?? null
     const poseChanged = bar.shown !== on.bar.shown || bar.checks !== on.bar.checks
     on.bar = bar
     this._deps.setBar(bar)

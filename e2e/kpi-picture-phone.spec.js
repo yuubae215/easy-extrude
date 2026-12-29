@@ -1,0 +1,109 @@
+import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
+
+/** What a KPI counts, shown in the 3D view from the bar that tries values together, with a finger (ADR-226). Panel and desktop half: `kpi-picture.spec.js`. */
+test.use({ ...devices['Pixel 5'] })
+
+const shot = async (page, name) => { if (process.env.SHOT) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) } }
+
+test('a KPI pressed in the bar: its picture on the part, the arm that takes it, and why the number is asked', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+  await expect(page.locator('[data-many-count]')).toHaveText('6 of 9 say yes', { timeout: 30_000 })
+
+  const picture = page.locator('[data-kpi-picture]'), answer = ref => page.locator(`[data-many-answer="${ref}"]`), why = page.locator('[data-many-why]')
+  const places = () => page.evaluate(() => ['[data-many-words]', '[data-many-answers]', '[data-knob]'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top))
+    .concat([...document.querySelectorAll('[data-many-answer]')].map(e => `${e.dataset.manyAnswer} ${e.offsetLeft}`)))
+  const stood = await places()
+  await expect(picture).toHaveCount(0)
+
+  await answer('r_part_off_its_spot').tap()
+  await expect(picture).toHaveAttribute('data-kpi-picture', 'view_width')
+  await expect(picture).toContainText('sees 186 mm')
+  await expect(picture).toContainText('needs at least 160')
+  await expect(why).toContainText('The part is 120 mm long and can lie 20 mm off its spot')
+  // The arm is where the picture is taken from, not in the pose of another answer.
+  await expect(page.locator('[data-arm-shows="a_camera_sees"]')).toBeVisible()
+  expect(await places()).toEqual(stood)
+  // The labels are on the screen and above the line over the bar.
+  const inView = async (words) => {
+    const label = await picture.getByText(words).boundingBox(), line = await page.locator('[data-arm-shows]').boundingBox()
+    expect(label.x).toBeGreaterThanOrEqual(0)
+    expect(label.x + label.width).toBeLessThanOrEqual(page.viewportSize().width)
+    expect(label.y + label.height).toBeLessThan(line.y)
+  }
+  await inView('needs at least 160')
+  await shot(page, 'width')
+
+  // From one KPI to the next, and the picture follows a value moved under it.
+  await answer('r_detail').tap()
+  await expect(picture).toHaveCount(1)
+  await expect(picture).toHaveAttribute('data-kpi-picture', 'pixels_per_mm')
+  await expect(picture).toContainText('13.1 px')
+  await expect(picture).toContainText('at least 12')
+  await shot(page, 'pixels')
+  await store(page, "s.callbacks.onMoveTried('v_picture_distance', 560)")
+  await expect(picture).toContainText('10.8 px', { timeout: 30_000 })
+  expect(await places()).toEqual(stood)
+  await store(page, "s.callbacks.onStartTrialAgain()")
+  await expect(picture).toContainText('13.1 px', { timeout: 30_000 })
+
+  // No picture of its own: what its values move is pointed out, by name too.
+  await answer('r_cycle_time').tap()
+  await expect(picture).toHaveAttribute('data-kpi-picture', 'things')
+  await expect(why).toContainText('Its values move')
+  expect(await why.locator('[data-show-tried]').count()).toBeGreaterThan(0)
+  expect(await picture.locator('path').count()).toBeGreaterThan(0)
+  // What hangs on the arm is pointed at where the arm shows it.
+  await expect.poll(async () => {
+    const [ring, name] = await Promise.all([picture.locator('circle').first().boundingBox(), page.getByText(/^TCP$/).last().boundingBox()])
+    return ring && name && Math.hypot(ring.x + ring.width / 2 - name.x, ring.y + ring.height / 2 - name.y - name.height / 2)
+  }).toBeLessThan(40)
+  await shot(page, 'things')
+
+  // Let go, taken again, then gone with the bar: nothing stays in the 3D view.
+  await page.locator('[data-why-close]').tap()
+  await expect(picture).toHaveCount(0)
+  await answer('r_part_off_its_spot').tap()
+  await expect(picture).toHaveCount(1)
+  // A cycle played is another thing asked of the arm.
+  await page.locator('[data-cycle-press]').tap()
+  await expect(picture).toHaveCount(0)
+  await page.locator('[data-cycle-stop]').tap()
+  await expect(picture).toHaveCount(1)
+  await store(page, 's.callbacks.onValueBarClose()')
+  await expect(page.locator('[data-many-bar]')).toHaveCount(0)
+  await expect(picture).toHaveCount(0)
+  expect(await store(page, 'return s.context.kpiShown')).toBe(null)
+  expect(errors).toEqual([])
+})
+
+test('a KPI in the requirements panel of a phone: its picture stands in the part of the 3D view the panel leaves', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_conflict')")
+  await expect.poll(() => store(page, 'return !!s.context.variableStandings')).toBe(true)
+  await store(page, 's.callbacks.onContextNegotiate()')
+  await page.locator('[data-floor-tabs]').getByRole('button', { name: /^Overview/ }).tap()
+  const name = page.locator('[data-kpi-name="r_cam_resolution"]'), picture = page.locator('[data-kpi-picture]')
+  await name.scrollIntoViewIfNeeded()
+  expect((await name.boundingBox()).height).toBeGreaterThanOrEqual(44)
+  await name.tap()
+  await expect(picture).toContainText('13.7 px')
+  await expect(page.locator('[data-kpi-says]')).toContainText('The 3D view measures 13.7 px/mm')
+  await expect(name).toBeInViewport()   // the panel stays where it was read
+  const label = await picture.getByText('13.7 px').boundingBox(), panel = await page.locator('[data-floor-tabs]').boundingBox()
+  expect(label.y + label.height).toBeLessThan(panel.y)
+  // The checks' card stands in the same corner: neither covers the other.
+  const title = await picture.getByText('1 mm of the part').boundingBox(), card = await page.locator('[data-checks-hud]').boundingBox()
+  expect(title.y).toBeGreaterThan(card.y + card.height)
+  await shot(page, 'panel')
+  await name.tap()
+  await expect(picture).toHaveCount(0)
+})

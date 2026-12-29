@@ -1,0 +1,118 @@
+/**
+ * KpiPicture — what a requirement's KPI counts, as something that can be pointed at in the 3D view
+ * (ADR-226). THE one place that says which picture stands for a requirement:
+ *
+ *   view_width    — the rectangle the camera sees at the part, and how wide it is
+ *   pixels_per_mm — how many of the camera's pixels lie on one millimetre of the part
+ *   things        — no picture is declared, or it cannot be drawn yet (then `reason` says why):
+ *                   the things the KPI's variables place, or, where they place none, the things the
+ *                   file traces the requirement to (`by` says which)
+ *   none          — nothing in the 3D view stands by it
+ *
+ * The numbers of a picture are measured from the cell — the lens where the check has it, the declared
+ * angle and pixels, the nearest point of the part — and not from the KPI's formula. Whether the
+ * requirement is met stays the formula's answer; where the two are more than `AGREES_WITHIN` apart, the
+ * picture says so.
+ *
+ * Pure. Units: mm, px.
+ *
+ * @module context/KpiPicture
+ */
+import { resolveSensingOperands } from './SensingPreconditions.js'
+import { decisionOnVariable, layoutForChecks, variablesReadIn } from './LayoutReferences.js'
+import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
+import { layoutWorldPose } from '../domain/lookPlace.js'
+import { rotateVec3 } from '../domain/rotateVec3.js'
+
+/** The formula and the cell say the same up to this share of the number: a formula carries rounded constants. */
+export const AGREES_WITHIN = 0.02
+
+/** @typedef {{x: number, y: number, z: number}} Vec */
+/**
+ * @typedef {{kind: 'view_width'|'pixels_per_mm', ref: string, measured: number, unit: string, needed: {op: string, value: number}|null,
+ *   status: 'pass'|'fail'|null, eye: Vec, frame: Vec[], span: Vec[], neededLines: Vec[][], at: Vec, formula: number|null, agrees: boolean, seen: boolean,
+ *   pose: {robot: string, joints: number[]}|null, armless: boolean}} CameraPicture
+ *   `frame` — the four corners of what the camera sees, in the plane of the part's nearest point; `span` — the
+ *   two ends of its width; `neededLines` — the sides the frame would have at the needed width; `at` — the middle of the
+ *   part's near side; `seen` — the check says yes; `pose` — the arm that holds the camera there; `armless` — the
+ *   camera hangs on an arm and no pose of it takes the picture
+ * @typedef {{ref: string, name: string, position: Vec|null, rotation: object|null, size: Vec|null}} KpiThing  `position` null = the document does not say where it stands
+ * @typedef {CameraPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
+ */
+
+/**
+ * @param {object} doc  with the values it is asked about decided in it (`withValues`, `withTrial`)
+ * @param {object} requirement
+ * @param {object[]} checks  the checks' rows for that document (`ContextService._checksOf`)
+ * @returns {KpiPicture}
+ */
+export function kpiPictureOf(doc, requirement, checks) {
+  const { ref } = requirement, shows = requirement.kpi?.shows
+  const pictured = shows ? cameraPicture(doc, requirement, checks.find(c => c.ref === shows.check)) : { reason: null }
+  if (!('reason' in pictured)) return pictured
+  const entities = doc.specification?.layout?.entities ?? [], about = new Set(requirement.constrains ?? [])
+  const placed = entities.filter(e => [...variablesReadIn(e, doc)].some(v => about.has(v))).map(e => e.ref)
+  const traced = (doc.specification?.trace ?? []).filter(t => t.from === ref).map(t => t.to)
+  const things = thingsOf(doc, placed.length ? placed : traced)
+  return things.length ? { kind: 'things', ref, by: placed.length ? 'values' : 'trace', things, reason: pictured.reason } : { kind: 'none', ref, reason: pictured.reason }
+}
+
+/** The values the document has for these variables. */
+const valuesIn = (doc, variables) => Object.fromEntries(variables.flatMap(v => {
+  const d = decisionOnVariable(doc.decisions ?? [], v), value = d?.nominals?.[v] ?? d?.nominal
+  return typeof value === 'number' ? [[v, value]] : []
+}))
+
+/** @returns {CameraPicture|{reason: string}} */
+function cameraPicture(doc, requirement, check) {
+  const { kpi, criterion } = requirement
+  if (!check) return { reason: `it is read from the check “${kpi.shows.check}”, which ${(doc.acceptance ?? []).some(c => c.ref === kpi.shows.check) ? 'has no answer yet' : 'is not in the file'}` }
+  const { predicate } = check, look = check.detail?.look ?? null
+  const layout = layoutForChecks(doc)
+  const onArm = predicate.lookDistance != null
+  if (onArm && !look) return { reason: check.needs?.[0] ?? `the check ${check.ref} has no answer yet` }
+  const { lookDistance: _, minPixels: __, ...asked } = predicate
+  const stood = !onArm ? layout : { ...layout, entities: layout.entities.map(e => (e.ref === predicate.camera ? { ...e, parentRef: null, ...look } : e)) }
+  const read = resolveSensingOperands(asked, stood)
+  if ('blockedBy' in read) return { reason: read.blockedBy[0] }
+  const { camera, target } = read.operands
+  const isPixels = kpi.shows.picture === 'pixels_per_mm'
+  if (isPixels && !camera.resolution) return { reason: `camera "${camera.ref}" declares no resolution (width × height px)` }
+
+  const inverse = { x: -camera.rotation.x, y: -camera.rotation.y, z: -camera.rotation.z, w: camera.rotation.w }
+  const seenAt = target.corners.map(c => rotateVec3({ x: c.x - camera.position.x, y: c.y - camera.position.y, z: c.z - camera.position.z }, inverse))
+  const near = Math.min(...seenAt.map(c => c.z))
+  if (near <= 0) return { reason: `“${target.ref}” is not in front of the camera` }
+  const world = (x, y) => {
+    const w = rotateVec3({ x, y, z: near }, camera.rotation)
+    return { x: camera.position.x + w.x, y: camera.position.y + w.y, z: camera.position.z + w.z }
+  }
+  const halfWide = Math.tan(camera.fov.horizontal) * near, halfHigh = Math.tan(camera.fov.vertical) * near
+  const measured = isPixels ? camera.resolution.width / (2 * halfWide) : 2 * halfWide
+  const nearest = seenAt.filter(c => c.z < near + 1)
+  const mean = (axis) => nearest.reduce((sum, c) => sum + c[axis], 0) / nearest.length
+  const formula = kpiWith(requirement, valuesIn(doc, requirement.constrains ?? []), doc.given)
+  const pose = onArm && check.status === 'pass' && check.detail.example ? { robot: check.detail.robot, joints: check.detail.example.joints } : null
+  const needed = criterion ? { op: criterion.op, value: criterion.value } : null
+  return {
+    kind: kpi.shows.picture, ref: requirement.ref, measured, unit: kpi.unit, needed,
+    status: formula === null || !criterion ? null : meetsCriterion(criterion, formula) ? 'pass' : 'fail',
+    eye: { ...camera.position },
+    frame: [world(-halfWide, -halfHigh), world(halfWide, -halfHigh), world(halfWide, halfHigh), world(-halfWide, halfHigh)],
+    span: [world(-halfWide, halfHigh), world(halfWide, halfHigh)],
+    neededLines: isPixels || !needed ? [] : [-1, 1].map(side => [world(side * needed.value / 2, -halfHigh), world(side * needed.value / 2, halfHigh)]),
+    at: world(mean('x'), mean('y')),
+    formula, agrees: formula === null || Math.abs(formula - measured) <= AGREES_WITHIN * Math.abs(measured),
+    seen: check.status === 'pass', pose, armless: onArm && pose === null,
+  }
+}
+
+/** These things of the layout, in its order; what is traced and is no thing (a relation) is left out. */
+function thingsOf(doc, refs) {
+  const entities = layoutForChecks(doc)?.entities ?? [], byRef = new Map(entities.map(e => [e.ref, e]))
+  return entities.filter(e => refs.includes(e.ref)).map(e => {
+    const at = layoutWorldPose(byRef, e), d = e.dimensions
+    const size = e.type === 'Solid' && [d?.x, d?.y, d?.z].every(Number.isFinite) ? d : null
+    return { ref: e.ref, name: e.name ?? e.ref, position: at.pose?.position ?? null, rotation: at.pose?.rotation ?? null, size }
+  })
+}

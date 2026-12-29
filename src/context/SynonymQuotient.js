@@ -296,6 +296,11 @@ export const QUOTIENT_TABLE = Object.freeze([
     synonyms: ['can grip', 'can take hold of it there', 'grasp pose exists', '掴む姿勢が取れる', '掴む姿勢が取れるか', 'とる姿勢', '取る姿勢', '把持姿勢が取れる'] },
   { key: 'can_place', en: 'can put it down there', ja: '置ける', cat: 'check',
     synonyms: ['can place', 'can put it down there', 'can be put down', '置ける', '置けるか', '持ち替えずに置ける', 'おく姿勢', '置く姿勢', '置く姿勢が取れる'] },
+  // ADR-226 — what a KPI counts, as a picture in the 3D view. Scoped: 解像度 of a document is not of a screen.
+  { key: 'view_width', en: 'view width', ja: '写る幅', cat: 'kpiPicture',
+    synonyms: ['view width', 'field width', 'width in view', '写る幅', '視野の幅', '視野幅'] },
+  { key: 'pixels_per_mm', en: 'pixels per mm', ja: '1 mm あたりの画素数', cat: 'kpiPicture',
+    synonyms: ['pixels per mm', 'pixels per millimetre', 'px/mm', 'resolution', '1 mm あたりの画素数', '1 mm の画素数', '解像度'] },
   // ADR-222 — what neither end asks: the turn from the one to the other with the part in the hand.
   { key: 'can_carry', en: 'can carry it there', ja: '運べる', cat: 'check',
     synonyms: ['can carry', 'can carry it there', 'can be carried', '運べる', '運べるか', '当てずに運べる', '持って運べる'] },
@@ -400,6 +405,7 @@ export const CATEGORY_SCOPE = Object.freeze({
   materialFlow: 'scoped',
   check:    'scoped',
   measurement: 'scoped',
+  kpiPicture: 'scoped',
 })
 
 /**

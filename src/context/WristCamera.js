@@ -13,6 +13,9 @@
  * Not judged (said on the answer): the camera's own housing, which nobody declares, and the way
  * there. Everything `SensingPreconditions` leaves out is left out here too.
  *
+ * `detail.look` is where the lens stood in the turn that got furthest, so that what the check judged
+ * can be drawn (`KpiPicture`).
+ *
  * Pure. As in `ArmPreconditions`, the arm's shape is handed in.
  *
  * @module context/WristCamera
@@ -96,7 +99,7 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
     if (turned.stage === STAGE.YES) { yes++; poses.push(...turned.clear) }
     if (best === null || turned.stage > best.stage) best = turned
   }
-  return { pass: yes > 0, violations: best.violations, detail: { ...best.seen.detail, robot: tcp.parentRef, lookDistance, turns: LOOK_TURNS, ok: yes, okAt: null,
+  return { pass: yes > 0, violations: best.violations, detail: { ...best.seen.detail, robot: tcp.parentRef, lookDistance, look: best.look, turns: LOOK_TURNS, ok: yes, okAt: null,
     poses, example: best.joints && yes > 0 ? { joints: best.joints } : null, ...said, notJudged: [...said.notJudged, `the housing of “${mount.camera.name}”`] } }
 
   function tryTurn(/** @type {number} */ angle) {
@@ -104,7 +107,8 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
     const x = plus(plus({ x: 0, y: 0, z: 0 }, face.along, Math.cos(angle)), crossOf(z, face.along), Math.sin(angle))
     const rotation = quaternionFromBasis(x, crossOf(z, x), z)
     const seen = judgeCameraSees({ ...operands, camera: { ...operands.camera, position: eye, rotation } })
-    if (!seen.pass) return { stage: STAGE.SEEN, seen, violations: seen.violations }
+    const look = { position: eye, rotation }
+    if (!seen.pass) return { stage: STAGE.SEEN, seen, look, violations: seen.violations }
 
     // The flange, back from the camera it carries.
     const local = mount.camera.rotation ?? IDENTITY
@@ -112,10 +116,10 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
     const origin = plus(eye, rotateVec3(plus(mount.position, mount.camera.position), turn), -1)
     const flange = { origin, x: rotateVec3({ x: 1, y: 0, z: 0 }, turn), z: rotateVec3({ x: 0, y: 0, z: 1 }, turn) }
     const hides = handAt(r.tool, origin, turn).find(part => convexMeet(solidOf(part), sight))
-    if (hides) return { stage: STAGE.HAND, seen, violations: [{ kind: 'hand_in_the_picture', camera: p.camera, target: p.target, part: hides.part }] }
+    if (hides) return { stage: STAGE.HAND, seen, look, violations: [{ kind: 'hand_in_the_picture', camera: p.camera, target: p.target, part: hides.part }] }
 
     const solutions = solutionsForFlange(arm, r.base, flange)
-    if (solutions.length === 0) return { stage: STAGE.REACHED, seen, violations: [{ kind: 'arm_does_not_get_there', camera: p.camera, target: p.target, lookDistance }] }
+    if (solutions.length === 0) return { stage: STAGE.REACHED, seen, look, violations: [{ kind: 'arm_does_not_get_there', camera: p.camera, target: p.target, lookDistance }] }
     let hit = null
     const clear = []
     for (const joints of solutions) {
@@ -125,8 +129,8 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
       if (!h) clear.push(joints)
       hit ??= h
     }
-    if (clear.length) return { stage: STAGE.YES, seen, joints: clear[0], clear, violations: [] }
-    return { stage: STAGE.CLEAR, seen, violations: [{ kind: 'arm_touches', camera: p.camera, target: p.target, by: hit.by, part: hit.part }] }
+    if (clear.length) return { stage: STAGE.YES, seen, look, joints: clear[0], clear, violations: [] }
+    return { stage: STAGE.CLEAR, seen, look, violations: [{ kind: 'arm_touches', camera: p.camera, target: p.target, by: hit.by, part: hit.part }] }
   }
 }
 
