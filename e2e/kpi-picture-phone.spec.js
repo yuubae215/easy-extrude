@@ -123,3 +123,45 @@ test('a KPI in the requirements panel of a phone: its picture stands in the part
   await name.tap()
   await expect(picture).toHaveCount(0)
 })
+
+test('cycle time in the bar: the way the hand goes, with what each part of it takes', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+  await expect(page.locator('[data-many-count]')).toHaveText('5 of 10 say yes', { timeout: 30_000 })
+  const picture = page.locator('[data-kpi-picture]'), answer = page.locator('[data-many-answer="r_cycle_time"]'), why = page.locator('[data-many-why]')
+  const seconds = async () => Number((await picture.textContent()).match(/one cycle ([\d.]+) s/)[1])
+
+  // While nothing can be carried there is no time: it says so, and points at what the values move.
+  await answer.tap()
+  await expect(picture).toHaveAttribute('data-kpi-picture', 'things')
+  await shot(page, 'cycle-none')
+  await store(page, "s.callbacks.onMoveTried('v_opening', 128)")
+  await store(page, "s.callbacks.onMoveTried('v_lift', 136)")
+  await expect(picture).toHaveAttribute('data-kpi-picture', 'cycle_path', { timeout: 30_000 })
+  for (const words of ['picture', 'to the part', 'take it', 'carry it', 'put down', 'back', 'at most 5.8']) await expect(picture).toContainText(words)
+  await expect(page.locator('[data-arm-shows="a_can_carry"]')).toBeVisible()
+  await expect(why).toContainText(/cycle time would be [\d.]+ s — needs at most 5\.8/)
+  await shot(page, 'cycle')
+  // The numbers on the way stand clear of the list and over the bar.
+  const list = await picture.locator('rect').first().boundingBox(), line = await page.locator('[data-arm-shows]').boundingBox()
+  const marks = await picture.locator(':scope > g > circle').evaluateAll(all => all.filter(c => c.parentNode.childElementCount === 2).map(c => c.getBoundingClientRect().toJSON()))
+  expect(marks).toHaveLength(6)
+  for (const m of marks) {
+    expect(m.x).toBeGreaterThanOrEqual(0)
+    expect(m.right).toBeLessThanOrEqual(page.viewportSize().width)
+    expect(m.y).toBeGreaterThan(list.y + list.height)
+    expect(m.bottom).toBeLessThan(line.y)
+  }
+
+  // A slower arm: the same way, a longer time.
+  const before = await seconds()
+  await store(page, "s.callbacks.onMoveTried('v_joint_speed', 60)")
+  await expect.poll(seconds, { timeout: 30_000 }).toBeGreaterThan(before + 0.1)
+  await shot(page, 'cycle-slow')
+  // Played, the cycle has the 3D view for itself.
+  await page.locator('[data-cycle-press]').tap()
+  await expect(picture).toHaveCount(0)
+})

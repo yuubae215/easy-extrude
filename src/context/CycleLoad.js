@@ -24,12 +24,11 @@ import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { readMotion } from '../domain/robotMotion.js'
 import { handTipZ } from '../domain/robotHand.js'
 import { MASS_DECLARATION_STATE, resolveMassProperties } from '../domain/targetMass.js'
-import { LEG, turnOf } from '../robotics/cyclePath.js'
+import { LEG, TURNS, turnOf } from '../robotics/cyclePath.js'
 import { letGoTime, paceOf, pressTime, travelTime } from '../robotics/cycleTiming.js'
 import { gripNeeded, leastFriction, leastToLift, loadsOnTheWay, slipOn } from '../robotics/gripLoad.js'
 
 const DEG = Math.PI / 180
-const TURNS = Object.freeze([LEG.TO_PART, LEG.CARRY, LEG.BACK])
 const LINES = Object.freeze([LEG.DOWN, LEG.LIFT, LEG.LOWER, LEG.LEAVE])
 /** What each answer needs of the arm's motion. */
 export const FOR_GRIP = Object.freeze(['jointSpeed', 'jointAcceleration', 'lineAcceleration'])

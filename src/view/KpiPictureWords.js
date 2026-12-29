@@ -8,8 +8,11 @@ import { panelNumber } from './PanelNumbers.js'
 const measuredNumber = (x) => panelNumber(Number(x.toPrecision(3)))
 const need = ({ op, value }) => `${localizeOperator(op, 'en')} ${panelNumber(value)}`
 
+/** How long something takes, to compare by. */
+export const secondsWords = (/** @type {number} */ s) => `${s.toFixed(2)} s`
+
 /** The two labels of a picture: what is there, and what is needed (null = no number is asked). */
-export const pictureLabels = ({ kind, measured, bend, unit, needed }) => kind === 'finger_bend' ? { has: `bends ${panelNumber(bend)} ${unit}`, needs: needed && need(needed) } : ({
+export const pictureLabels = ({ kind, measured, bend, seconds, unit, needed }) => kind === 'cycle_path' ? { has: `one cycle ${secondsWords(seconds)}`, needs: needed && need(needed) } : kind === 'finger_bend' ? { has: `bends ${panelNumber(bend)} ${unit}`, needs: needed && need(needed) } : ({
   has: kind === 'view_width' ? `sees ${measuredNumber(measured)} ${unit}` : `${measuredNumber(measured)} px`,
   needs: needed && (kind === 'view_width' ? `needs ${need(needed)}` : need(needed)),
 })
@@ -21,7 +24,7 @@ export const pictureLabels = ({ kind, measured, bend, unit, needed }) => kind ==
 export function pictureSays(p) {
   if (p.kind === 'none') return p.reason ? `No picture yet: ${p.reason}.` : 'Nothing in the 3D view stands by this KPI.'
   if (p.kind === 'things') return `${p.reason ? `No picture yet: ${p.reason}. ` : ''}${p.by === 'values' ? 'Its values move' : 'It is about'} `
-  if (p.kind === 'finger_bend') return ''
+  if (p.kind === 'finger_bend' || p.kind === 'cycle_path') return ''
   return [
     ...(p.formula === null ? [`The 3D view measures ${measuredNumber(p.measured)} ${p.unit}.`] : []),
     ...(p.agrees ? [] : [`The 3D view measures ${measuredNumber(p.measured)} ${p.unit}, the formula says ${measuredNumber(p.formula)}: one of them is off.`]),

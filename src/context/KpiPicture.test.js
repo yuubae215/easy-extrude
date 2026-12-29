@@ -8,7 +8,7 @@ import { layoutForChecks, predicateForChecks } from './LayoutReferences.js'
 import { answerCheck } from './PoseChecks.js'
 import { armFromUrdf } from './ArmPreconditions.js'
 import { judgeCameraSees, resolveSensingOperands } from './SensingPreconditions.js'
-import { withValues } from './ManyTrial.js'
+import { questionsOf, withValues } from './ManyTrial.js'
 import { removeDocEntry } from './DocBuilder.js'
 import { robotModelById } from '../domain/robotModel.js'
 import { pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
@@ -125,6 +125,38 @@ test('a hand that does not say how long its fingers are gives no picture, and sa
   const p = pictureOf(doc, 'r_fingers_stay_stiff')
   assert.equal(p.kind, 'things')
   assert.match(pictureSays(p), /No picture yet: the hand of “tcp” does not say how long its fingers are/)
+})
+
+const YES = { v_hand_length: 150, v_opening: 128, v_picture_distance: 460, v_robot_distance: 650, v_lift: 136, v_joint_speed: 100, v_joint_acceleration: 250, v_grip_force: 50 }
+/** The cycle's picture as the bar has it: from the answers to these values. */
+const cycleOf = (values) => {
+  const doc = read('cell_together'), asking = questionsOf(doc, { armOf })
+  const p = kpiPictureOf(withValues(doc, values), doc.requirements.find(r => r.ref === 'r_cycle_time'), [{ ref: 'a_can_carry', ...asking.answerOf('a_can_carry', values) }], armOf)
+  return { p, time: asking.answerOf('r_cycle_time', values), carried: asking.answerOf('a_can_carry', values) }
+}
+
+test('a cycle: its parts come to the time that is answered, and the way goes from the part to where it is put down', () => {
+  const { p, time, carried } = cycleOf(YES), { cycle } = carried.detail.carry
+  assert.equal(p.kind, 'cycle_path')
+  near(p.seconds, time.kpi)
+  near(p.parts.reduce((sum, x) => sum + x.seconds, 0), time.kpi)
+  assert.equal(p.status, time.status)
+  assert.deepEqual(p.parts.map(x => x.name), ['picture', 'to the part', 'take it', 'carry it', 'put down', 'back'])
+  // The hand holds the part at the depth that is asked: the fingertips are that far below its top.
+  const [take, put] = [p.parts[2], p.parts[4]], top = cycle.pick.center.z + cycle.size.z / 2
+  near(take.at.z, top - 30, 0.5)
+  near(put.at.x, cycle.put.center.x, 0.5); near(put.at.y, cycle.put.center.y, 0.5)
+  near(p.parts[0].at.x, p.ways[0][0].x)
+  // One way without a gap, back to where it began.
+  for (const [i, way] of p.ways.entries()) near(far(way.at(-1), p.ways[(i + 1) % p.ways.length][0]), 0, 0.5)
+  assert.deepEqual(pictureLabels(p), { has: `one cycle ${time.kpi.toFixed(2)} s`, needs: 'at most 5.8' })
+  assert.equal(pictureSays(p), '')
+})
+
+test('no way to carry, no cycle to show: what its values move, and the answer itself says why', () => {
+  const { p, time } = cycleOf({ ...YES, v_lift: 1000 })
+  assert.equal(time.status, 'blocked')
+  assert.deepEqual([p.kind, p.reason], ['things', null])
 })
 
 test('every shipped file whose KPI names a picture gives one that agrees with its formula', () => {

@@ -90,7 +90,6 @@ test('an answer that stands on a number nobody has measured says which, and it i
   assert.match(proposalWords(bar({ kind: 'not_asked' }, { numbers, decided: false, start: {} })).says, /provisional numbers/)
 })
 
-test('a time measured on the way says what it goes into', () => {
-  const parts = { turns: 2.2, lines: 2.67, hand: 0.35, picture: 0.4 }
-  assert.match(requirementWhy({ requirement: time, kpi: 5.62, status: 'fail', parts }), /5\.62 s.*turning between the places 2\.20 s.*the fingers 0\.35 s/)
+test('a time measured on the way is said like any other number: what it goes into is in its picture (ADR-226)', () => {
+  assert.match(requirementWhy({ requirement: time, kpi: 5.62, status: 'fail' }), /5\.62 s — needs at most \d/)
 })

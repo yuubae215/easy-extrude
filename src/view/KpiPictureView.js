@@ -2,7 +2,8 @@
 /**
  * KpiPictureView — a KPI's picture on the 3D view (ADR-226): the camera's rays, what it sees at the
  * part with its width and the width that is needed; or one millimetre of the part magnified, with the
- * camera's pixels in it; or one finger of the hand with its bend enlarged; or an outline around the things the KPI's values place.
+ * camera's pixels in it; or one finger of the hand with its bend enlarged; or the way
+ * the hand goes in a cycle with the time each part of it takes; or an outline around the things the KPI's values place.
  *
  * It is drawn on the page over the canvas, from points of the world: a line of the 3D view is one pixel
  * wide, which is lost on a phone, and a measure has to be read through what stands in front of it.
@@ -10,8 +11,8 @@
  * Tier: Fact (原則 #30) — it stands still. Sole owner: `KpiPictureController` (原則 #4 / #9).
  */
 import * as THREE from 'three'
-import { COLOR, rgba } from '../theme/tokens.js'
-import { pictureLabels } from './KpiPictureWords.js'
+import { COLOR, rgba, Z } from '../theme/tokens.js'
+import { pictureLabels, secondsWords } from './KpiPictureWords.js'
 import { panelNumber } from './PanelNumbers.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -37,6 +38,9 @@ const BOX_EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7
 const cornersOf = ({ position, rotation, size }) => size && [-1, 1].flatMap(x => [-1, 1].flatMap(y => [-1, 1].map(z =>
   new THREE.Vector3(x * size.x / 2, y * size.y / 2, z * size.z / 2).applyQuaternion(new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w)).add(vec(position)))))
 
+/** The parts of a cycle: a line each, with a bar as long as its time and the longest this wide. */
+const CYCLE = { row: 17, bar: 56, name: 11 }
+
 /** Where a thing stands, asked each frame: what the document does not place hangs on the arm. */
 const standsNow = (thing, standsOnScreen) => () => [thing.position ?? standsOnScreen(thing.ref)].filter(Boolean).map(vec)
 
@@ -44,12 +48,14 @@ export class KpiPictureView {
   /** @param {HTMLElement} container */
   constructor(container) {
     this._svg = document.createElementNS(SVG, 'svg')
-    Object.assign(this._svg.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '49', display: 'none' })
+    Object.assign(this._svg.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: String(Z.sceneLabel + 1), display: 'none' })
     container.appendChild(this._svg)
     /** @type {{node: SVGElement, points: THREE.Vector3[]|(() => THREE.Vector3[]), place: (node: SVGElement, at: {x: number, y: number}[], rect: object) => void}[]} what follows the world, each frame */
     this._following = []
     /** @type {THREE.Vector3[]} */
     this._points = []
+    /** @type {{width: number, height: number}|null} */
+    this._plate = null
   }
 
   /**
@@ -63,6 +69,7 @@ export class KpiPictureView {
     this._svg.dataset.kpiRef = picture.ref
     if (picture.kind === 'things') this._things(picture.things, standsOnScreen)
     else if (picture.kind === 'finger_bend') this._finger(picture, standsOnScreen)
+    else if (picture.kind === 'cycle_path') this._cycle(picture)
     else if (picture.kind !== 'none') this._camera(picture)
   }
 
@@ -71,6 +78,9 @@ export class KpiPictureView {
 
   /** And how much around it at least, mm. */
   around() { return ['things', 'finger_bend'].includes(this._svg.dataset.kpiPicture) ? AROUND_THINGS : 0 }
+
+  /** The list its points have to stand clear of, px, or null: the other plates have a line to their place. @returns {{width: number, height: number}|null} */
+  plate() { return this._plate }
 
   _things(things, standsOnScreen) {
     for (const thing of things) {
@@ -147,18 +157,46 @@ export class KpiPictureView {
     this._text(needs, beside, top + 44, neededTone(picture), inset)
   }
 
-  /** A plate for what is drawn larger than it is, with a line to where it is. Draw into what it returns. */
+  /** The way of the hand, a number on each part of it, and what each takes in a list with the same numbers. */
+  _cycle(picture) {
+    const { parts, ways, needed } = picture, { has, needs } = pictureLabels(picture), top = 28
+    this._points = ways.flat().map(vec)
+    for (const way of ways) this._line(way.map(vec), { width: 3 })
+    parts.forEach(({ at }, i) => this._follow(this._number(i + 1), [vec(at)], (node, [p]) => put(node, { transform: `translate(${p.x},${p.y})` })))
+    const bars = 26 + CYCLE.name * LETTER + 6, width = Math.max(bars + CYCLE.bar + 6 + 6 * LETTER + 6, 10 + (has.length + 1 + (needs?.length ?? 0)) * LETTER + 8)
+    this._plate = { width, height: top + parts.length * CYCLE.row + 4 }
+    const inset = this._inset(has, width, this._plate.height, null)
+    if (needed) this._text(needs, 10 + (has.length + 1) * LETTER, 16, neededTone(picture), inset)
+    const longest = Math.max(...parts.map(p => p.seconds))
+    parts.forEach(({ name, seconds }, i) => {
+      const y = top + i * CYCLE.row
+      put(this._number(i + 1, inset), { transform: `translate(14,${y + 7})` })
+      this._text(name, 26, y + 11, COLOR.textPrimary, inset)
+      this._el('rect', { x: bars, y: y + 3, width: Math.max(1, seconds / longest * CYCLE.bar), height: 8, fill: TONE }, inset)
+      this._text(secondsWords(seconds), bars + CYCLE.bar + 6, y + 11, TONE, inset)
+    })
+  }
+
+  /** A number in a circle, about its middle. */
+  _number(n, parent = this._svg) {
+    const node = this._el('g', {}, parent)
+    this._el('circle', { r: 8, fill: COLOR.surface, stroke: TONE, 'stroke-width': 1.5 }, node)
+    this._text(String(n), -LETTER / 2, 4, COLOR.textPrimary, node)
+    return node
+  }
+
+  /** A plate for what is drawn larger than it is, with a line to where it is (`at`), or for a list about more than one place (null). Draw into what it returns. */
   _inset(title, width, height, at) {
-    const leader = this._el('path', { fill: 'none', stroke: TONE, 'stroke-width': 1.5 })
-    const spot = this._el('circle', { r: 7, fill: 'none', stroke: TONE, 'stroke-width': 3 })
+    const leader = at && this._el('path', { fill: 'none', stroke: TONE, 'stroke-width': 1.5 })
+    const spot = at && this._el('circle', { r: 7, fill: 'none', stroke: TONE, 'stroke-width': 3 })
     const inset = this._el('g', {})
     this._el('rect', { width, height, rx: 6, fill: rgba(COLOR.surface, 0.92), stroke: TONE, 'stroke-width': 1.5 }, inset)
     this._text(title, 10, 16, COLOR.textPrimary, inset)
     // Top left in what no panel covers, and under the checks' card where that stands there.
     const corner = (rect) => ({ x: Math.max(4, rect.left - 16), y: Math.max(rect.top - 16, (document.querySelector('[data-checks-hud]')?.getBoundingClientRect().bottom ?? 0) + 6) })
-    this._follow(leader, at, (node, [p], rect) => { const { x, y } = corner(rect); put(node, { d: `M${x + width / 2},${y + height}L${p.x},${p.y}` }) })
-    this._follow(spot, at, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
-    this._follow(inset, at, (node, _, rect) => { const { x, y } = corner(rect); put(node, { transform: `translate(${x},${y})` }) })
+    if (at) this._follow(leader, at, (node, [p], rect) => { const { x, y } = corner(rect); put(node, { d: `M${x + width / 2},${y + height}L${p.x},${p.y}` }) })
+    if (at) this._follow(spot, at, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
+    this._follow(inset, at ?? [], (node, _, rect) => { const { x, y } = corner(rect); put(node, { transform: `translate(${x},${y})` }) })
     return inset
   }
 
@@ -202,7 +240,7 @@ export class KpiPictureView {
         const ndc = p.clone().project(camera)
         return { x: (ndc.x + 1) / 2 * canvas.width + canvas.left, y: (1 - ndc.y) / 2 * canvas.height + canvas.top, hidden: ndc.z > 1 }
       })
-      const hidden = at.length === 0 || at.some(p => p.hidden)
+      const hidden = (at.length === 0 && typeof points === 'function') || at.some(p => p.hidden)
       node.style.display = hidden ? 'none' : ''
       if (!hidden) place(node, at, rect)
     }
@@ -212,6 +250,7 @@ export class KpiPictureView {
     this._svg.replaceChildren()
     this._following = []
     this._points = []
+    this._plate = null
   }
 
   dispose() {

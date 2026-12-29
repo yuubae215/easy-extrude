@@ -5,6 +5,8 @@
  *   view_width    — the rectangle the camera sees at the part, and how wide it is
  *   pixels_per_mm — how many of the camera's pixels lie on one millimetre of the part
  *   finger_bend   — one finger of the hand, how long it is and how far its tip gives way
+ *   cycle_path    — the way the hand goes in one cycle, and how long each part of it takes; what a KPI
+ *                   that is `measuredBy` a carrying is shown as, with nothing more to declare (ADR-228)
  *   things        — no picture is declared, or it cannot be drawn yet (then `reason` says why):
  *                   the things the KPI's variables place, or, where they place none, the things the
  *                   file traces the requirement to (`by` says which)
@@ -22,10 +24,14 @@
  * @module context/KpiPicture
  */
 import { resolveSensingOperands } from './SensingPreconditions.js'
-import { decisionOnVariable, entitiesUsingVariable, layoutForChecks, variablesReadIn, withoutLoads } from './LayoutReferences.js'
+import { decisionOnVariable, entitiesUsingVariable, layoutForChecks, predicateForChecks, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { layoutWorldPose } from '../domain/lookPlace.js'
-import { resolveHand } from '../domain/robotHand.js'
+import { handTipZ, resolveHand } from '../domain/robotHand.js'
+import { LEG, tipWay } from '../robotics/cyclePath.js'
+import { cycleTimeOf } from './CycleLoad.js'
+import { readHold } from './GripPreconditions.js'
+import { measuredFrom } from './ManyTrial.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 
 /** The formula and the cell say the same up to this share of the number: a formula carries rounded constants. */
@@ -42,19 +48,22 @@ export const AGREES_WITHIN = 0.02
  *   camera hangs on an arm and no pose of it takes the picture
  * @typedef {{ref: string, name: string, position: Vec|null, rotation: object|null, size: Vec|null}} KpiThing  `position` null = the document does not say where it stands
  * @typedef {{kind: 'finger_bend', ref: string, length: number, bend: number, unit: string, needed: {op: string, value: number}|null, status: 'pass'|'fail'|null, hand: KpiThing}} FingerPicture
- * @typedef {CameraPicture|FingerPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
+ * @typedef {{name: string, seconds: number, at: Vec}} CyclePart  `at`: where its number stands on the way
+ * @typedef {{kind: 'cycle_path', ref: string, parts: CyclePart[], ways: Vec[][], seconds: number, unit: string, needed: {op: string, value: number}|null, status: 'pass'|'fail'|null}} CyclePicture
+ * @typedef {CameraPicture|FingerPicture|CyclePicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
  */
 
 /**
  * @param {object} doc  with the values it is asked about decided in it (`withValues`, `withTrial`)
  * @param {object} requirement
  * @param {object[]} checks  the checks' rows for that document (`ContextService._checksOf`)
+ * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} [armOf]  the arm's shape, for the way it goes
  * @returns {KpiPicture}
  */
-export function kpiPictureOf(doc, requirement, checks) {
+export function kpiPictureOf(doc, requirement, checks, armOf = null) {
   const { ref } = requirement, shows = requirement.kpi?.shows
   const check = shows && checks.find(c => c.ref === shows.check)
-  const pictured = !shows ? { reason: null }
+  const pictured = !shows ? cyclePicture(doc, requirement, checks, armOf)
     : !check ? { reason: `it is read from the check “${shows.check}”, which ${(doc.acceptance ?? []).some(c => c.ref === shows.check) ? 'has no answer yet' : 'is not in the file'}` }
       : shows.picture === 'finger_bend' ? fingerPicture(doc, requirement, check) : cameraPicture(doc, requirement, check)
   if (!('reason' in pictured)) return pictured
@@ -80,6 +89,33 @@ function saidBy(doc, requirement) {
     formula, needed: criterion ? { op: criterion.op, value: criterion.value } : null,
     status: /** @type {'pass'|'fail'|null} */ (formula === null || !criterion ? null : meetsCriterion(criterion, formula) ? 'pass' : 'fail'),
   }
+}
+
+/** The parts of a cycle somebody would name, and the legs each is made of. */
+const CYCLE_PARTS = Object.freeze([
+  { name: 'picture', legs: [LEG.PICTURE] }, { name: 'to the part', legs: [LEG.TO_PART] }, { name: 'take it', legs: [LEG.DOWN, LEG.TAKE, LEG.LIFT] },
+  { name: 'carry it', legs: [LEG.CARRY] }, { name: 'put down', legs: [LEG.LOWER, LEG.LET_GO, LEG.LEAVE] }, { name: 'back', legs: [LEG.BACK] },
+])
+
+/** Why there is no time is the answer's to say, so no reason is given here. @returns {CyclePicture|{reason: null}} */
+function cyclePicture(doc, requirement, checks, armOf) {
+  const from = measuredFrom(requirement, doc), row = from && checks.find(c => c.ref === from.carry.ref)
+  const cycle = row?.detail?.carry?.cycle
+  if (!cycle || !armOf) return { reason: null }
+  const layout = layoutForChecks(doc), carry = predicateForChecks(from.carry.predicate, doc)
+  const time = cycleTimeOf(carry, from.held && predicateForChecks(from.held.predicate, doc), layout, armOf, row)
+  if ('blockedBy' in time) return { reason: null }
+  const { r, arm } = /** @type {any} */ (readHold(carry, layout, armOf, { enclosed: [] }))
+  const ways = tipWay(cycle, { body: arm.body, base: r.base, handLength: handTipZ(r.hand) })
+  const parts = CYCLE_PARTS.map(({ name, legs }) => {
+    const own = cycle.legs.flatMap((l, i) => (legs.includes(l.phase) ? [i] : []))
+    // A turn is named in its middle; what is done at a place, where the hand stands still.
+    const stands = ways[own.find(i => ways[i].length === 1) ?? own[0]]
+    return { name, seconds: own.reduce((sum, i) => sum + time.legs[i].seconds, 0), at: stands[Math.floor(stands.length / 2)] }
+  })
+  const { kpi, criterion } = requirement
+  return { kind: 'cycle_path', ref: requirement.ref, parts, ways: ways.filter(w => w.length > 1), seconds: time.seconds, unit: kpi.unit,
+    needed: criterion ? { op: criterion.op, value: criterion.value } : null, status: criterion ? (meetsCriterion(criterion, time.seconds) ? 'pass' : 'fail') : null }
 }
 
 /** @returns {FingerPicture|{reason: string}} */

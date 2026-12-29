@@ -55,6 +55,21 @@ artifacts
                     artifacts
                     - "src/context/KpiPicture.test.js"
 
+                goal StageThree
+                uuid 31c6c8bc-aaa3-4674-95db-1b87a8fe9d20
+                summary "サイクル時間が図になる: 手が通る道と、その 6 つの部分に掛かる秒数"
+                labels stage-3
+
+                    context CostStageThree
+                    uuid 166c2d80-c76d-4726-8def-d63483779f41
+                    summary "工数: 見積 1 commit / 実績 2026-12-29 の 1 commit"
+
+                    solution EvidenceStageThree
+                    uuid d543aaac-295f-4374-837f-5334f0befaf5
+                    summary "部分の秒数を足すと答えの時間になり、道が部品と置く所を通って始まりへ戻ることを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+
                 goal StageTrial
                 uuid 767be56e-6b96-47ab-944e-dca08c6028db
                 summary "当事者が自分のスマホで、KPI の図を見て何の数字かが分かる"

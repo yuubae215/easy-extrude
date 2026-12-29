@@ -390,8 +390,8 @@ export class ManyTrialController {
     const bar = { ...on.bar, ...more }
     const posed = bar.checks.filter(c => armCheckPose(c) !== null)
     const pressed = bar.chosen?.kind === 'answer' ? bar.chosen.ref : null
-    const pictured = bar.requirements.find(r => r.ref === pressed)?.requirement.kpi?.shows?.check
-    bar.shown = (posed.find(c => c.ref === pressed || c.ref === pictured) ?? posed.find(c => c.status === 'fail') ?? posed[0])?.ref ?? null
+    const pictured = bar.requirements.find(r => r.ref === pressed)?.requirement.kpi, readFrom = pictured?.shows?.check ?? pictured?.measuredBy
+    bar.shown = (posed.find(c => c.ref === pressed || c.ref === readFrom) ?? posed.find(c => c.status === 'fail') ?? posed[0])?.ref ?? null
     const poseChanged = bar.shown !== on.bar.shown || bar.checks !== on.bar.checks
     on.bar = bar
     this._deps.setBar(bar)
