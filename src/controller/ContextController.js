@@ -277,7 +277,7 @@ export class ContextController {
       pictureOf: (ref, values, checks) => this._ctxService.kpiPicture(ref, { values, checks, trial: values ? null : this._triedConflict() }),
       standsOnScreen: ref => this._standsOnScreen(ref),
       createView: () => new KpiPictureView(document.body),
-      bringIntoView: points => this._ctrl.bringPointsIntoView(points, { near: true }),
+      bringIntoView: (points, around) => this._ctrl.bringPointsIntoView(points, { near: true, around }),
       setShown: shown => { useUIStore.getState().actions.contextSetKpiShown(shown); this._ctrl._graspCtrl?.syncTriedPose?.() },
     })
     /** While the bar is open: the pixels a check asked across each thing it was turned from (ADR-210 D2). */

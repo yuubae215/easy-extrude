@@ -66,6 +66,14 @@ test('a KPI pressed in the bar: its picture on the part, the arm that takes it, 
   }).toBeLessThan(40)
   await shot(page, 'things')
 
+  // Two frames on the hand are a spot without a size: the cell around them stays in sight, and the view outside the bench.
+  await answer('r_fingers_stay_stiff').tap()
+  await expect(why).toContainText('Its values move')
+  await expect.poll(async () => {
+    const [robot, bar] = await Promise.all([page.getByText(/^\S*\s*Robot$/).last().boundingBox(), page.locator('[data-many-count]').boundingBox()])
+    return !!robot && robot.x > 0 && robot.x + robot.width < page.viewportSize().width && robot.y > 0 && robot.y < bar.y
+  }).toBe(true)
+
   // Let go, taken again, then gone with the bar: nothing stays in the 3D view.
   await page.locator('[data-why-close]').tap()
   await expect(picture).toHaveCount(0)
