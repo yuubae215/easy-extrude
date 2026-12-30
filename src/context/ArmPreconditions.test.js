@@ -261,3 +261,24 @@ test('nothing said is said, never read as "no people"', () => {
   // The reach asks nothing about people.
   assert.equal(ask(reach(), layout(aisle(500, { traffic: { kind: 'people' } }))).pass, true)
 })
+
+test('a part no direction reaches says which way and how far, and moving it so is enough (#615)', () => {
+  const where = (x, y, z) => { const l = moved(layout(), 'part', at(x, y, z)); return { l, d: ask(reach(), l).detail } }
+  const far = where(1500, 0, 200).d.toReach
+  assert.equal(far.move, 'nearer')
+  assert.equal(far.away, 1500)
+  assert.equal(ask(reach(), where(1500 - far.mm, 0, 200).l).pass, true)
+  assert.equal(ask(reach(), where(1500 - far.mm + 3, 0, 200).l).pass, false)
+  assert.equal(where(1600, 0, 200).d.toReach.mm, far.mm + 100, 'the number follows the part')
+  assert.equal(where(100000, 0, 200).d.toReach.mm, far.mm + 98500, 'however far away')
+
+  // An arm whose elbow hardly bends cannot come near its own base.
+  const stiff = id => { const arm = armOf(id); return { ...arm, jointLimits: arm.body.rest.map((_, i) => (i === 2 ? { min: -0.4, max: 0.4 } : { min: -6.28, max: 6.28 })) } }
+  const near = x => judgeArmPredicate(reach(), where(x, 0, 200).l, stiff)
+  const close = near(200).detail.toReach
+  assert.equal(close.move, 'further')
+  assert.equal(near(200 + close.mm).pass, true)
+
+  assert.equal(where(0, 0, 3000).d.toReach.move, 'toShoulder')
+  assert.equal('toReach' in where(500, 0, 200).d, false)
+})

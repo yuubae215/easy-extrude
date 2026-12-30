@@ -63,3 +63,16 @@ test('every requirements template that offers to try values opens the bar, witho
   expect(opened).toBeGreaterThan(2)
   expect(errors).toEqual([])
 })
+
+test('trying a distance the camera likes says whose range it leaves, before a decision is asked for (#615)', async ({ page }) => {
+  await boot(page)
+  await store(page, "s.callbacks.onSelectTemplate('cell_simple')")
+  await page.locator('[data-checks-hud] [data-try-value]').click()
+  await page.getByLabel('The distance to try').fill('441')
+  await expect(page.locator('[data-trial-check="pass"]')).toBeVisible()
+  await expect(page.locator('[data-wanted-by="r_resolution"]')).toHaveText(/outside vision_engineer: 100–350 mm/)
+  await page.getByLabel('The distance to try').fill('300')
+  await expect(page.locator('[data-wanted-by="r_resolution"]')).toHaveAttribute('data-inside', 'true')
+  await expect(page.locator('[data-wanted-by="r_wd_floor"]')).toHaveAttribute('data-inside', 'false')
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-wanted.png' })
+})

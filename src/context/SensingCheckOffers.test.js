@@ -230,3 +230,11 @@ test('the question of every kind can be cut at its names, in the order they are 
     assert.deepEqual(questionParts({ ...named, about }).filter(p => p.ref).map(p => p.ref), about.map(a => a.ref), kind)
   }
 })
+
+test('too far, too close and the wrong height are three sentences (#615)', () => {
+  const say = toReach => armCheckLines({ detail: { directions: 100, rolls: 8, reached: 0, ok: 0, asked: ['atPart'], toReach } })[0]
+  assert.match(say({ move: 'nearer', mm: 90, away: 1176 }), /^too far: .*1176 mm.*90 mm nearer/)
+  assert.match(say({ move: 'further', mm: 40, away: 60 }), /^too close: .*40 mm further out/)
+  assert.match(say({ move: 'toShoulder', mm: 300, away: 0 }), /^too high or too low/)
+  assert.throws(() => say({ move: 'sideways', mm: 1, away: 1 }), /undeclared move/)
+})

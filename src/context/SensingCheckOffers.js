@@ -14,7 +14,7 @@
  * away from things (`clearance`) and from people (`peopleClearance`) are the user's.
  */
 
-import { PHASE } from '../robotics/approachSurvey.js'
+import { MOVE_TO_REACH, PHASE } from '../robotics/approachSurvey.js'
 import { LEG } from '../robotics/cyclePath.js'
 import { HELD_PART } from '../robotics/gripSurvey.js'
 
@@ -109,7 +109,7 @@ export function checksNaming(checks, refs) {
     return [device, part, c.predicate.place].some(r => refs.includes(r))
       ? [{ ref: c.ref, kind: c.kind, status: c.status, question: row.question(says(device), `“${c.placeName ?? says(part)}”`, c.putName ?? c.predicate.place),
           about: [{ ref: device, name: says(device) }, { ref: part, name: c.placeName ?? says(part) }, ...(c.putName == null ? [] : [{ ref: c.predicate.place, name: c.putName }])],
-          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c), ...(c.violations?.some(v => v.kind === 'no_direction_reaches') ? ['the arm reaches it from no direction'] : [])] }] : []
+          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c), ...(c.violations?.some(v => v.kind === 'no_direction_reaches') ? [c.detail?.toReach ? toReachLine(c.detail.toReach) : 'the arm reaches it from no direction'] : [])] }] : []
   })
 }
 
@@ -153,6 +153,21 @@ const PHASE_WORDS = Object.freeze({
   [PHASE.JOINT_MOVE]: 'on the way from the rest pose',
 })
 
+/** Which way and how far the part would have to move, one sentence per way (ADR-197). */
+const TO_REACH = Object.freeze({
+  [MOVE_TO_REACH.NEARER]:      t => `too far: it is ${t.away} mm from the base and the arm gets there once it is ${t.mm} mm nearer`,
+  [MOVE_TO_REACH.FURTHER]:     t => `too close: it is ${t.away} mm from the base and the arm gets there once it is ${t.mm} mm further out`,
+  [MOVE_TO_REACH.TO_SHOULDER]: t => `too high or too low: the arm gets there once it is ${t.mm} mm nearer to the shoulder`,
+  [MOVE_TO_REACH.NOWHERE]:     () => 'moving it straight at the arm does not help: the size of the part or the joint limits are in the way',
+})
+
+/** @param {{move: string, mm: number|null, away: number}} t */
+function toReachLine(t) {
+  const say = TO_REACH[t.move]
+  if (!say) throw new Error(`toReachLine: undeclared move "${t.move}"`)
+  return say(t)
+}
+
 /**
  * What an arm's check found, in words (ADR-197 D9): from how many of the directions,
  * what was asked, and what stopped the others. No line for a check that measured
@@ -166,6 +181,7 @@ export function armCheckLines(check) {
   const lines = [`works from ${d.ok} of ${d.directions} directions around the part`
     + (d.ok < d.reached ? ` (${d.reached} reach it)` : '')]
   lines.push(`asked ${d.asked.map(p => PHASE_WORDS[p] ?? undeclaredPhase(p)).join(', ')}${d.asked.length === 1 ? ' only' : ''}`)
+  if (d.toReach) lines.unshift(toReachLine(d.toReach))
   if (d.ok === 0) {
     for (const s of (d.stopped ?? []).slice(0, 3)) {
       lines.push(s.by === null ? `${s.directions}: the arm cannot follow the straight approach`

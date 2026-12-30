@@ -930,10 +930,13 @@ export class ContextService extends EventEmitter {
     const checks = this.projectChecks()
     const waiting = checks.filter(c => c.waitsFor?.ref === ref)
     const scale = trialScale(this._doc, variable)
+    const disagreeing = (this._validatorResult?.conflicts ?? []).find(c => c.ref === conflict.ref)
     return {
       conflict, unit: variable.unit, description: variable.description ?? null, scale,
       yes: scale && yesRanges(this._doc, conflict, waiting.map(c => c.predicate), scale),
-      disputed: (this._validatorResult?.conflicts ?? []).some(c => c.ref === conflict.ref),
+      disputed: disagreeing !== undefined,
+      wanted: Object.entries(disagreeing?.admissibleSets ?? {}).map(([requirement, set]) => (
+        { requirement, by: this._doc.requirements.find(r => r.ref === requirement)?.by ?? requirement, set })),
       looks: waiting.flatMap(c => this._lookOf(c, checks) ?? []),
     }
   }
