@@ -1,4 +1,5 @@
 import { useUIStore } from '../../store/uiStore.js'
+import { rangeWords } from '../../view/RangeWords.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
 
 /**
@@ -55,7 +56,7 @@ export function DecisionCard() {
       lineHeight:   '1.6',
     }}>
       <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>
-        {approved ? '✓ Decision settled' : 'Approve Decision'}
+        {approved ? '✓ Decision settled' : 'Approve the decision'}
         <span style={{
           float: 'right', fontSize: '10px', padding: '1px 6px', borderRadius: '3px',
           border: `1px solid ${approved ? '#22C55E' : '#f59e0b'}`,
@@ -69,7 +70,7 @@ export function DecisionCard() {
 
       <div style={{ fontFamily: 'monospace', margin: '6px 0', fontSize: '14px' }}>
         <span style={{ color: '#d5a23a' }}>
-          [{fact.quantity.interval[0]}, {fact.quantity.interval[1]}] {fact.quantity.unit}
+          {rangeWords(fact.quantity.interval, fact.quantity.unit)}
         </span>
         <span style={{ color: '#666' }}> → </span>
         <span style={{ color: '#5a9bf5', fontWeight: 'bold' }}>
@@ -80,13 +81,13 @@ export function DecisionCard() {
       <div style={{ color: '#999', fontSize: '11px', marginBottom: '10px' }}>
         {decision.rationale}
         <div style={{ fontFamily: 'monospace', fontSize: '10px', color: '#777', marginTop: '4px' }}>
-          {decision.ref} · decidedBy: {decision.decidedBy}
+          {decision.ref} · decided by {decision.decidedBy}
         </div>
       </div>
 
       {approved ? (
         <div style={{ color: '#22C55E', fontSize: '11px' }}>
-          The interval was settled to a nominal value, and the workbench was generated in the scene.
+          The range became one value, and the workbench stands in the scene.
         </div>
       ) : (
         <button

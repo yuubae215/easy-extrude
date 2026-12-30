@@ -1,25 +1,18 @@
 import { useUIStore } from '../../store/uiStore.js'
-import { BOTTOM_TIER, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
-import { isNarrowViewport } from '../../view/Viewport.js'
-import { useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
 
 /**
- * StoryBar — step navigation for the Context DSL demo (ADR-047).
+ * StoryBar — the story's words and its Back / Next (ADR-047), at the left of the story's
+ * panel at the bottom. It used to float over the middle of the 3D view, where the step's
+ * change happens, and to jump when the panel under it opened (#611): here it covers
+ * nothing, and Next stands in the panel's corner at every step.
  *
- * Bottom-center overlay: step dots ①–⑥, title + narration, Back/Next, ✕ exit.
  * Next is disabled at step ④ until the interval Decision is approved — the
  * UI expression of "intervals never collapse silently" (controller double-guards).
- * Only the bar itself captures pointer events; orbit/select stay usable.
  */
-export function StoryBar() {
+/** @param {{alone: boolean}} props  `alone` = nothing stands beside it (a phone) */
+export function StoryBar({ alone }) {
   const demo      = useUIStore(s => s.demo)
   const callbacks = useUIStore(s => s.callbacks)
-  // The tutorial Inspector shares the production floor's address (ADR-106 D2),
-  // so the bar reads the SAME "is the bottom container open" predicate everyone
-  // else at that edge reads — one fact, one home (§1.1).
-
-  const isMobile = isNarrowViewport()
-  const edge  = useBottomEdge()
 
   const last     = demo.steps.length - 1
   const stepInfo = demo.steps[demo.step] ?? { title: '', narration: '' }
@@ -33,27 +26,9 @@ export function StoryBar() {
   const nextDisabled = demo.step >= last || gated
 
   return (
-    <div style={{
-      position:     'fixed',
-      left:         '50%',
-      transform:    'translateX(-50%)',
-      // 下端の占有量は EdgeOccupancy ただ 1 箇所が計算する (原則 #26 / ADR-106 D6)。
-      // チュートリアルの Inspector も下部の器へ移ったので、StoryBar はその上に乗る。
-      bottom:       `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.FLOATING })}px`,
-      width:        'min(620px, calc(100vw - 24px))',
-      background:   'rgba(24, 26, 30, 0.96)',
-      border:       '1px solid #3a3a3a',
-      borderRadius: '10px',
-      padding:      '10px 14px',
-      zIndex:       100,
-      color:        '#e8e8e8',
-      fontFamily:   'system-ui, -apple-system, sans-serif',
-      boxShadow:    '0 4px 24px rgba(0,0,0,0.5)',
-      pointerEvents: 'auto',
-      boxSizing:    'border-box',
-    }}>
+    <div data-story-bar style={{ ...(alone ? { flex: 1 } : { width: '400px', flexShrink: 0, borderRight: '1px solid #3a3a3a' }), minWidth: 0, display: 'flex', flexDirection: 'column', padding: '8px 14px', boxSizing: 'border-box' }}>
       {/* Step dots + exit */}
-      <div style={{ display: 'flex', alignItems: 'center', marginBottom: '6px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', marginBottom: '6px', flexShrink: 0 }}>
         <div style={{ display: 'flex', gap: '6px', flex: 1 }}>
           {demo.steps.map((_, i) => (
             <div key={i} style={{
@@ -66,7 +41,7 @@ export function StoryBar() {
           {demo.step + 1}/{demo.steps.length}
         </span>
         <button
-          aria-label="Exit demo"
+          aria-label="Close the guided story"
           onClick={() => callbacks.onDemoExit?.()}
           style={{
             background: 'transparent', border: 'none', color: '#888', cursor: 'pointer',
@@ -77,14 +52,16 @@ export function StoryBar() {
         </button>
       </div>
 
-      <div style={{ fontWeight: 'bold', fontSize: '13px', marginBottom: '3px' }}>
-        {stepInfo.title}
-      </div>
-      <div style={{ fontSize: '12px', color: '#b8b8b8', lineHeight: '1.6', minHeight: '38px' }}>
-        {stepInfo.narration}
+      <div data-story-words style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <div style={{ fontWeight: 'bold', fontSize: '13px', marginBottom: '3px' }}>
+          {stepInfo.title}
+        </div>
+        <div style={{ fontSize: '12px', color: '#b8b8b8', lineHeight: '1.6' }}>
+          {stepInfo.narration}
+        </div>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', flexShrink: 0 }}>
         <NavBtn
           disabled={demo.step === 0}
           onClick={() => callbacks.onDemoStepChange?.(demo.step - 1)}
@@ -93,7 +70,7 @@ export function StoryBar() {
         </NavBtn>
         {gated && (
           <span style={{ alignSelf: 'center', fontSize: '11px', color: '#f59e0b' }}>
-            Decision approval required
+            Approve the decision first
           </span>
         )}
         <NavBtn

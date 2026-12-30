@@ -97,7 +97,9 @@ export function SceneChecksHud() {
 
   // The document's answers beside the ones being tried read as a contradiction (ADR-215): the bar speaks alone.
   const together = useUIStore(s => s.context.valueBar?.kind === 'many')
-  if (together) return null
+  // The guided story has its own document, whose checks it shows itself: “No checks yet” beside them is false (#611).
+  const story = useUIStore(s => s.demo.active)
+  if (together || story) return null
 
   // The values some check waits for, each once: the way on is a press here (ADR-209 D1).
   const waitsFor = [...new Map((checks ?? []).filter(c => c.waitsFor).map(c => [c.waitsFor.ref, c.waitsFor])).values()]

@@ -743,7 +743,7 @@ export const useUIStore = create((set, get) => ({
       demo: { ...state.demo, personaFilter },
     })),
     demoEnd: () => set(state => ({
-      demo: { ...state.demo, active: false },
+      demo: { ...state.demo, active: false, inspectorTab: null },
     })),
 
     // ── Context-first project (ADR-050) ──────────────────────────────────────

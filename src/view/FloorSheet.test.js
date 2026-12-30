@@ -6,9 +6,9 @@ import {
 
 const { FOLDED, HALF, LARGE } = FLOOR_SIZE
 
-const state = ({ active = true, floorSize = HALF, demoTab = null, properties = false, list = false,
+const state = ({ active = true, floorSize = HALF, story = false, properties = false, list = false,
   intake = null, behind = false } = {}) => ({
-  context: { active, floorSize }, demo: { inspectorTab: demoTab },
+  context: { active, floorSize }, demo: { active: story },
   docIntake: intake && { tab: 'intake', focus: null }, docIntakeSheet: { size: intake ?? HALF, behind },
   nPanelVisible: properties, outlinerDrawerOpen: list,
 })
@@ -44,7 +44,7 @@ test('a wide layout has one height, whatever size was picked or panel is docked'
 
 test('nothing open → closed; the tutorial Inspector stands at half', () => {
   assert.equal(floorStance(state({ active: false }), true), FLOOR_STANCE.CLOSED)
-  assert.equal(floorStance(state({ active: false, demoTab: 'matrix', properties: true }), true), FLOOR_STANCE.HALF)
+  assert.equal(floorStance(state({ active: false, story: true, properties: true }), true), FLOOR_STANCE.HALF)
 })
 
 test('only half and large show the contents — folded, the Add / Grab row is back', () => {

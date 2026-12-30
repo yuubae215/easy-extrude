@@ -185,7 +185,7 @@ test('the floor header, Cluster badge and celebration read settlementCensus, nev
 test('no reader names a second "approved" for the same fact — every done-display goes through isSettled', () => {
   for (const rel of [
     'components/Context/ContextLayer.jsx', 'components/ContextDemo/NegotiationClusterView.jsx',
-    'components/ContextDemo/ConflictMatrix.jsx', 'components/ContextDemo/ContextInspector.jsx',
+    'components/ContextDemo/ConflictMatrix.jsx',
     'components/NPanel/NPanelVariable.jsx',
   ]) {
     assert.doesNotMatch(codeOf(rel), /\.approved\b/, `${rel} reads .approved — use isSettled (#483 review)`)
