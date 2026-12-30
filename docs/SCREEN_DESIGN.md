@@ -295,7 +295,9 @@ gate module.
 - **What a KPI counts (ADR-226):** a KPI's number pressed in that bar, or its name in the requirements panel (`Overview`, and under each range on `Floor`),
   is shown in the 3D view: the camera's rays and what it sees at the part, `sees 186 mm` with `needs at least 160` beside it and dashed sides at the needed width; or
   `1 mm of the part` magnified top left, with the pixels it has next to the pixels it needs, and a line to the part. The arm takes the pose that takes the picture. Finger bending is one finger in the
-  same place top left: as long as it is, its bend enlarged, and a dashed line at the bend that is allowed. A KPI without a
+  same place top left: as long as it is, its bend enlarged, and a dashed line at the bend that is allowed.
+  A cycle time that is measured is the way the hand goes, numbered 1 to 6, and top left a list with the same numbers: a bar and the seconds for each part. The way is
+  framed clear of the list, under it on a phone. A KPI without a
   picture has a blue outline around what its values move, with their names in the words. One at a time; pressed again, it goes. The place for words
   and `Overview` also say why the number is asked for (the requirement's note).
 - **Deciding on what the bar shows (ADR-219):** `Decide` stands last in that row. Pressed, the place for words asks who decides when nobody is

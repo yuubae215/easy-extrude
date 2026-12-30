@@ -31,13 +31,10 @@ export function requirementShort({ requirement: r, kpi }) {
 }
 
 /** What is behind a requirement's answer. */
-export function requirementWhy({ requirement: r, status, kpi, needs, parts }) {
+export function requirementWhy({ requirement: r, status, kpi, needs }) {
   if (status === 'blocked') return needs.join(' · ')
-  if (parts) return `${kpiWords(r, roundTo(kpi))} · turning between the places ${seconds(parts.turns)}, straight in and out ${seconds(parts.lines)}, the fingers ${seconds(parts.hand)}, the picture ${seconds(parts.picture)} · every move starts and ends at rest`
   return kpi === null ? `needs ${r.constrains[0]} at ${rangeWords(r.admissible.interval)}` : kpiWords(r, roundTo(kpi))
 }
-
-const seconds = (/** @type {number} */ s) => `${s.toFixed(2)} s`
 
 /** The numbers nobody has measured that an answer stands on, or null (ADR-228 D4). @param {import('../context/MachineNumbers.js').MachineNumber[]} numbers @param {string} ref */
 export function provisionalWords(numbers, ref) {

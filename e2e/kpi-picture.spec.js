@@ -14,6 +14,8 @@ async function negotiate(page, template) {
   await expect(page.locator('[data-floor-tabs]')).toBeVisible()
 }
 
+const shot = async (page, name) => { if (process.env.SHOT) { await page.waitForTimeout(900); await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) } }
+
 test('Overview: a KPI is shown, another takes its place, and it leaves with its tab and with the panel', async ({ page }) => {
   await negotiate(page, 'cell_conflict')
   await tab(page, 'Overview').click()
@@ -71,4 +73,24 @@ test('Floor: before a value there is no picture and it says why; the typed value
   await expect(page.locator('[data-kpi-says]')).toContainText('No picture yet')
   await tab(page, 'Overview').click()
   await expect(picture).toHaveCount(0)
+})
+
+test('cycle time in the bar on a wide screen: the way stands beside its list', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+  await expect(page.locator('[data-many-count]')).toHaveText('5 of 10 say yes', { timeout: 30_000 })
+  await store(page, "s.callbacks.onMoveTried('v_opening', 128)")
+  await store(page, "s.callbacks.onMoveTried('v_lift', 136)")
+  await expect(page.locator('[data-many-count]')).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await page.locator('[data-many-answer="r_cycle_time"]').click()
+  const picture = page.locator('[data-kpi-picture="cycle_path"]')
+  await expect(picture).toContainText('one cycle 5.69 s')
+  await shot(page, 'cycle-desk')
+  await expect.poll(async () => {
+    const list = await picture.locator('rect').first().boundingBox()
+    const marks = await picture.locator(':scope > g > circle').evaluateAll(all => all.filter(c => c.parentNode.childElementCount === 2).map(c => c.getBoundingClientRect().toJSON()))
+    return marks.length === 6 && marks.every(m => m.x > list.x + list.width && m.right < page.viewportSize().width)
+  }).toBe(true)
 })

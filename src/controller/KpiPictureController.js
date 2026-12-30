@@ -23,14 +23,14 @@ export class KpiPictureController {
    * @param {(ref: string, values: object|null, checks: object[]|null) => import('../context/KpiPicture.js').KpiPicture|null} deps.pictureOf  null = the document has no such requirement
    * @param {(ref: string) => {x: number, y: number, z: number}|null} deps.standsOnScreen  now; asked each frame, for the arm may still be on its way
    * @param {() => import('../view/KpiPictureView.js').KpiPictureView} deps.createView
-   * @param {(points: object[], around: number) => void} deps.bringIntoView  around — mm to be shown around them at least
+   * @param {(points: object[], room: {around: number, under: {width: number, height: number}|null}) => void} deps.bringIntoView  `around` — mm to be shown around them at least; `under` — the plate they stand clear of, px
    * @param {(shown: KpiShown|null) => void} deps.setShown
    */
   constructor(deps) {
     this._deps = deps
     /** @type {{ref: string, tab: string|null}|null} pressed in the panel */
     this._asked = null
-    /** @type {{ref: string, view: import('../view/KpiPictureView.js').KpiPictureView}|null} */
+    /** @type {{ref: string, kind: string, view: import('../view/KpiPictureView.js').KpiPictureView}|null} */
     this._on = null
   }
 
@@ -61,12 +61,13 @@ export class KpiPictureController {
       this._deps.setShown(null)
       return
     }
-    const fresh = this._on?.ref !== ref, view = this._on?.view ?? this._deps.createView()
-    this._on = { ref, view }
+    // Another picture of the same KPI too: with a value moved a way is there that was not.
+    const fresh = this._on?.ref !== ref || this._on.kind !== picture.kind, view = this._on?.view ?? this._deps.createView()
+    this._on = { ref, kind: picture.kind, view }
     view.show(picture, this._deps.standsOnScreen)
     this._deps.setShown({ ref, kind: picture.kind, says: pictureSays(picture), things: picture.kind === 'things' ? picture.things.map(t => ({ ref: t.ref, name: t.name })) : [],
       pose: !bar && 'pose' in picture ? picture.pose : null })
-    if (fresh) this._deps.bringIntoView(view.points(), view.around())
+    if (fresh) this._deps.bringIntoView(view.points(), { around: view.around(), under: view.plate() })
   }
 
   tick(camera, renderer, rect) {

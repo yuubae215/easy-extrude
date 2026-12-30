@@ -111,7 +111,7 @@ function readBy(predicate, doc) {
 }
 
 /** What a requirement's number is measured from (ADR-228): the check that finds the way, and the one that asks the grip on it. */
-function measuredFrom(r, doc) {
+export function measuredFrom(r, doc) {
   const carry = r.kpi?.measuredBy && (doc.acceptance ?? []).find(c => c.ref === r.kpi.measuredBy)
   return carry ? { carry, held: (doc.acceptance ?? []).find(c => carryUnder(c.predicate, doc) === carry.predicate) ?? null } : null
 }

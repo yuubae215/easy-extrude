@@ -42,6 +42,9 @@ export const LEG = Object.freeze({
   CARRY: 'carry', LOWER: 'lower', LET_GO: 'letGo', LEAVE: 'leave', BACK: 'back',
 })
 
+/** The moves from one pose to the next, every joint in proportion; the others go straight, or stand. */
+export const TURNS = Object.freeze([LEG.TO_PART, LEG.CARRY, LEG.BACK])
+
 const FULL_TURN = 2 * Math.PI
 
 /**
@@ -208,6 +211,21 @@ const gripFrame = ({ closing, approach }) => quaternionFromBasis(closing, crossO
 function heldBy(grip) {
   const back = conj(gripFrame(grip))
   return { position: rotateVec3(times(grip.tip, -1), back), rotation: back }
+}
+
+/** Places at which a turn between two poses is followed, so that its bend is seen. */
+const WAY_STEPS = 24
+/**
+ * Where the fingertips go, leg by leg, world mm: one point where the arm stands still.
+ * @param {Cycle} cycle
+ * @param {{body: object, base: object, handLength: number}} o
+ * @returns {Vec3[][]}
+ */
+export function tipWay({ legs }, { body, base, handLength }) {
+  const tip = [{ part: 'tip', round: false, rotation: { x: 0, y: 0, z: 0, w: 1 }, center: [0, 0, mmToM(handLength)], half: [0, 0, 0] }]
+  const at = (/** @type {number[]} */ joints) => { const [x, y, z] = posedParts(body, tip, base, joints).turning(0).tool[0].center; return { x, y, z } }
+  const joined = ({ phase, points }) => (TURNS.includes(phase) ? Array.from({ length: WAY_STEPS + 1 }, (_, i) => between(points[0], points[1], i / WAY_STEPS)) : points)
+  return legs.map(leg => joined(leg).map(at))
 }
 
 /** Steps in which a falling part is followed, mm. */
