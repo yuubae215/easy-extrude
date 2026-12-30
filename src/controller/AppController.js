@@ -192,6 +192,9 @@ import { confirmReplaceScene } from './ReplaceSceneGate.js'
  */
 const GRASP_STUB_ENABLED = import.meta.env.VITE_GRASP_STUB === '1'
 
+/** 1 km, in mm: past it a cell is nowhere on the screen, and a typed place is a slip of the finger (Issue 613). */
+const FARTHEST_PLACE = 1_000_000
+
 /** Field-wise equality of two TourFacts snapshots (skips a store write per event). */
 function sameTourFacts(a, b) {
   return !!a && !!b && a.solidCount === b.solidCount && a.selection === b.selection &&
@@ -1022,6 +1025,11 @@ export class AppController {
       if (!obj || typeof obj.move !== 'function') return
       const corners = this._corners
       if (!corners.length) return
+      if (Math.abs(val) > FARTHEST_PLACE) {
+        this._uiView.showToast(`${val} mm is too far to be seen here. Type a place within ${FARTHEST_PLACE.toLocaleString('en-US')} mm of the origin.`, { type: 'warn' })
+        this._updateNPanel()
+        return
+      }
       const delta = new THREE.Vector3()
       if (obj instanceof Solid) {
         // The field shows the middle, which `_position` is not once a face was pulled.

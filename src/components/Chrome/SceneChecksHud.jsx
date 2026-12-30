@@ -56,6 +56,7 @@ const GLYPH = {
   [CHECKS_KIND.UNEXAMINED]:    '◌',
   [CHECKS_KIND.NONE_DECLARED]: '◌',
   [CHECKS_KIND.ALL_PASS]:      '✓',
+  [CHECKS_KIND.PASS_AWAITING]: '◐',   // the mark `awaiting approval` has everywhere (VariableStanding)
   [CHECKS_KIND.FAILING]:       '!',
 }
 
@@ -91,7 +92,7 @@ export function SceneChecksHud() {
   }
 
   const tone = TONE[decl.tone] ?? TONE.quiet
-  const hasDetail = summary.kind === CHECKS_KIND.ALL_PASS || summary.kind === CHECKS_KIND.FAILING
+  const hasDetail = [CHECKS_KIND.ALL_PASS, CHECKS_KIND.PASS_AWAITING, CHECKS_KIND.FAILING].includes(summary.kind)
   const open = expanded && hasDetail
 
   // The document's answers beside the ones being tried read as a contradiction (ADR-215): the bar speaks alone.
@@ -138,6 +139,9 @@ export function SceneChecksHud() {
         <span style={{ color: tone, fontWeight: 'bold' }}>{decl.headline}</span>
         {summary.kind === CHECKS_KIND.ALL_PASS && (
           <span style={{ color: TONE.quiet }}>{summary.total} checks</span>
+        )}
+        {summary.kind === CHECKS_KIND.PASS_AWAITING && (
+          <span style={{ color: TONE.quiet }}>{summary.total} checks · {summary.awaiting} awaiting approval</span>
         )}
         {summary.kind === CHECKS_KIND.FAILING && (
           <span style={{ color: TONE.quiet }}>

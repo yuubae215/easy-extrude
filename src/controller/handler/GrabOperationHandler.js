@@ -873,10 +873,12 @@ export class GrabOperationHandler {
     }
 
     if (!s.hasInput) {
-      const d = s.lastDelta
-      const cx = (s.centroid.x + d.x).toFixed(2)
-      const cy = (s.centroid.y + d.y).toFixed(2)
-      const cz = (s.centroid.z + d.z).toFixed(2)
+      // Where the box is drawn, not where the pointer asked: a stack or a floor moves it further
+      // (Issue 613 — the bar said Z 50 beside a panel that said 150).
+      const solid = ctrl._activeObj instanceof Solid ? ctrl._activeObj : null
+      const d = solid ? solid._position.clone().sub(s.centroid) : s.lastDelta
+      const at = solid ? getCentroid(ctrl._corners) : s.centroid.clone().add(d)
+      const [cx, cy, cz] = [at.x, at.y, at.z].map(v => v.toFixed(2))
       parts.push({ text: `X:${cx} Y:${cy} Z:${cz}`, color: '#546e7a' })
       if (d.lengthSq() === 0 && !hasFinePointer()) {
         // Nothing moved yet: a zero Δ says less than how to move and how to end —

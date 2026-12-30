@@ -851,6 +851,7 @@ export class ContextService extends EventEmitter {
     return checksSummary({
       loaded: this.loaded,
       checks: this.loaded ? this.projectChecks() : null,
+      awaiting: (this._doc?.decisions ?? []).filter(d => d.status === 'proposed').length,
     })
   }
 

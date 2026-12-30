@@ -130,9 +130,16 @@ export function valuesForChecks(node, doc) {
 /** The names one marker reads, without their paths; `[]` for a fact marker or none. */
 function namesIn(node) {
   const marker = markerOf(node)
-  if (marker === '$expr') return tokenize(node.$expr).filter(t => /^[A-Za-z_]/.test(String(t))).map(headOf)
+  if (marker === '$expr') return pathsInExpr(node.$expr).map(headOf)
   return marker === '$decision' || marker === '$variable' ? [headOf(node[marker])] : []
 }
+/**
+ * The names an expression reads, whether or not it can be worked out here. A requirement may
+ * name a function only a solver knows, `motion_time(v_x, v_y)`: what it reads is still told
+ * (Issue 619). Reading it as arithmetic threw, and a button that asked did nothing.
+ * @param {string} source
+ */
+const pathsInExpr = (source) => source.match(/[A-Za-z_][\w.]*/g) ?? []
 const headOf = (path) => String(path).split('.')[0]
 
 /**
@@ -162,7 +169,7 @@ export function variablesReadIn(node, doc) {
 /** Every fact the markers under a node read, as they name it. @param {any} node @returns {string[]} */
 export function factPathsIn(node) {
   return [...new Set(markersIn(node).flatMap(m => ('$fact' in m ? [m.$fact]
-    : '$expr' in m ? tokenize(m.$expr).filter(t => /^[A-Za-z_].*\./.test(String(t))) : [])))]
+    : '$expr' in m ? pathsInExpr(m.$expr).filter(t => t.includes('.')) : [])))]
 }
 
 /**

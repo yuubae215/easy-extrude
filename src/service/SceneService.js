@@ -143,6 +143,12 @@ function _minDistPolylineToPoints(linePoints, testPoints) {
   return minDist
 }
 
+/** Where a look down begins when nothing says otherwise (mm). */
+const ABOVE_EVERYTHING = 10000
+
+/** Whether a ray met the side of a body that faces up, as it stands in the world. */
+const facesUp = (hit) => hit.face.normal.clone().transformDirection(hit.object.matrixWorld).z > 0
+
 /**
  * The flange pose used when no arm model is injected (headless / node tests):
  * the flange coincides with the base. Declared rather than defaulted inline so
@@ -3199,10 +3205,12 @@ export class SceneService extends EventEmitter {
    * @param {number} [groundZ]  the level that catches a thing when nothing higher does:
    *   0, or lower for a thing that stands below the ground (`landingGroundZ`)
    * @param {{fromZ?: number, hiddenToo?: boolean}} [how]  look down from this height (default:
-   *   above everything), and whether a body taken off the screen still counts
+   *   above everything), and whether a body taken off the screen still counts. Looking from
+   *   lower down can start inside a body, whose underside then comes first: nothing stands on
+   *   that, so only a surface that faces up is taken
    * @returns {{ z: number, entityId: string|null }}
    */
-  highestSurfaceAt(samples2D, excludeIds = [], groundZ = 0, { fromZ = 10000, hiddenToo = false } = {}) {
+  highestSurfaceAt(samples2D, excludeIds = [], groundZ = 0, { fromZ = ABOVE_EVERYTHING, hiddenToo = false } = {}) {
     const exclude = excludeIds instanceof Set ? excludeIds : new Set(excludeIds)
     // 「支える側になれるか」は種ではなく宣言が決める (ADR-102 §Decision 2)。
     // ここに在った `!(o instanceof MeasureLine)` が、載る側を方針へ移した
@@ -3219,11 +3227,12 @@ export class SceneService extends EventEmitter {
     for (const s of samples2D) {
       ray.set(new Vector3(s.x, s.y, fromZ), downDir)
       const hits = ray.intersectObjects(targetMeshes)
-      if (hits.length > 0) {
-        const hz = hits[0].point.z
+      const hit = fromZ < ABOVE_EVERYTHING ? hits.find(facesUp) : hits[0]
+      if (hit) {
+        const hz = hit.point.z
         if (best === null || hz > best) {
           best   = hz
-          bestId = meshToId.get(hits[0].object) ?? null
+          bestId = meshToId.get(hit.object) ?? null
         }
       }
     }

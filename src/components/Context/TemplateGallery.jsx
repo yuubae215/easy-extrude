@@ -4,6 +4,7 @@ import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/Scree
 import { COLOR } from '../../theme/tokens.js'
 import { layoutWords } from '../../view/LayoutPresence.js'
 import { UNEXAMINED_LEGEND } from '../../view/DiscoveryLegend.js'
+import { DISCOVERY_KIND } from '../../context/DiscoverySummary.js'
 import { Mark } from '../Chrome/Mark.jsx'
 
 /**
@@ -67,6 +68,7 @@ export function TemplateGallery() {
   const stage     = useUIStore(s => s.stage)
   const previews  = useUIStore(s => s.templateGalleryPreviews)
   const callbacks = useUIStore(s => s.callbacks)
+  const unexamined = useUIStore(s => s.context.discovery.kind === DISCOVERY_KIND.UNEXAMINED)
 
   if (!stageIs(stage, SCREEN_CLAIM.CONTEXT_TEMPLATE_GALLERY)) return null
 
@@ -124,11 +126,12 @@ export function TemplateGallery() {
           </button>
         </div>
         {/* What the header's ◌ means, printed — the counter button opens this
-            gallery while nothing is checked, and a phone cannot hover it (#481). */}
-        <div data-unexamined-legend style={{ padding: '6px 18px', borderBottom: CARD_BORDER, fontSize: '11px', color: COLOR.textSecondary }}>
+            gallery while nothing is checked, and a phone cannot hover it (#481). With a
+            requirements file open it is not true, and not said (Issue 613). */}
+        {unexamined && <div data-unexamined-legend style={{ padding: '6px 18px', borderBottom: CARD_BORDER, fontSize: '11px', color: COLOR.textSecondary }}>
           <span aria-hidden="true" style={{ color: COLOR.textPrimary, marginRight: '4px' }}>{UNEXAMINED_LEGEND.glyph}</span>
           {UNEXAMINED_LEGEND.headline} — {UNEXAMINED_LEGEND.detail}
-        </div>
+        </div>}
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px' }}>
           {groups.map(group => (
