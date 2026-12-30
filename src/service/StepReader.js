@@ -8,7 +8,7 @@ import { STEP_FAILURE } from '../domain/stepImport.js'
 
 /**
  * @param {ArrayBuffer} buffer  transferred; empty afterwards
- * @returns {{answer: Promise<ReturnType<typeof import('../domain/stepImport.js').readStep>>, stop: () => void}}
+ * @returns {{answer: Promise<ReturnType<typeof import('../domain/stepImport.js').readStep> & {file?: string}>, stop: () => void}}
  *   `answer` never rejects, and never settles once stopped
  */
 export function readStepFile(buffer) {

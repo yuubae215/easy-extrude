@@ -356,6 +356,13 @@ export interface ImportedMesh {
   indices?: null | Base64Buffer;
   offset?: Vec3;
   rotation?: Quaternion1;
+  /**
+   * The STEP file the shape was read from, so that it can go out as STEP again (ADR-246 D3): its bytes, gzip then base64, and which axis of the file points up. Absent = not kept.
+   */
+  original?: {
+    up: "z" | "y";
+    file: Base64Buffer;
+  };
 }
 /**
  * How the shape is turned from the way its file has it: a point p of `positions` is at rotation * p + offset (ADR-217 D9). Absent = not turned.

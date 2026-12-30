@@ -28,7 +28,8 @@
  * SceneObjectDTO (ImportedMesh):
  * { type: 'ImportedMesh', id, name,
  *   positions: <base64 Float32Array>, normals: <base64 Float32Array>|null,
- *   indices: <base64 Uint32Array>|null, offset: {x,y,z} }
+ *   indices: <base64 Uint32Array>|null, offset: {x,y,z},
+ *   original?: { up: 'z'|'y', file: <base64 of the gzipped STEP file> } }
  *
  * SceneObjectDTO (AnnotatedLine):
  * { type: 'AnnotatedLine', id, name, description, placeType: string|null,
@@ -219,6 +220,7 @@ export function serializeScene(scene) {
           indices:   bufs.indices  ? u32ToBase64(bufs.indices)  : null,
           offset:    bufs.offset,
           ...(bufs.rotation ? { rotation: bufs.rotation } : {}),   // only when turned (ADR-217 D9)
+          ...(obj.original ? { original: { ...obj.original } } : {}),   // the STEP file itself (ADR-246 D3)
         })
       }
     } else if (obj instanceof AnnotatedLine) {

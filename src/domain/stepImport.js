@@ -6,6 +6,7 @@
  *
  * @module domain/stepImport
  */
+import { gzipSync, gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
 
 /** Where one import stands. Only one runs at a time; none is `null` (STATE_TRANSITIONS §STEP import). */
 export const STEP_PHASE = Object.freeze({ READING: 'reading', CHECKING: 'checking', FAILED: 'failed' })
@@ -50,6 +51,33 @@ export function turnedUp(xyz, up) {
     for (let to = 0; to < 3; to++) out[i + to] = axes[to][1] * xyz[i + axes[to][0]]
   }
   return out
+}
+
+/** The turn `turnedUp` makes, as a quaternion. @param {string} up  a `FILE_UP` */
+export function fileUpTurn(up) {
+  toWorldOrThrow(up)
+  return up === FILE_UP.Y ? { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 } : { x: 0, y: 0, z: 0, w: 1 }
+}
+
+/**
+ * The file a shape came from, kept so that it can go out again as it was drawn (ADR-246 D3).
+ * @typedef {{up: 'z'|'y', file: string}} StepOriginal  `up` a `FILE_UP`; `file` its bytes, gzip, base64
+ */
+
+/** A file's bytes as `StepOriginal.file`. @param {Uint8Array} bytes */
+export function keptFile(bytes) {
+  const zipped = gzipSync(bytes, { mtime: 0 })
+  let text = ''
+  for (let i = 0; i < zipped.length; i += 0x8000) text += String.fromCharCode(...zipped.subarray(i, i + 0x8000))
+  return btoa(text)
+}
+
+/** The file as it was, one char per byte. @param {{file: string}} original */
+export function originalText({ file }) {
+  const bytes = gunzipSync(Uint8Array.from(atob(file), c => c.charCodeAt(0)))
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return text
 }
 
 /**

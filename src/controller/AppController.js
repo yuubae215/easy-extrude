@@ -56,6 +56,8 @@ import { createReparentFrameCommand } from '../command/ReparentFrameCommand.js'
 import { createMoveCommand }          from '../command/MoveCommand.js'         // N-panel typed position (post-hoc push)
 import { createFrameRotateCommand }   from '../command/FrameRotateCommand.js'  // N-panel typed frame rotation (post-hoc push)
 import { downloadSceneJson }          from '../service/SceneExporter.js'
+import { stepBytes, stepThingsOf } from '../service/StepExporter.js'
+import { downloadBlob } from '../service/BrowserDownload.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { routeOnScreen }   from '../domain/traffic.js'
@@ -677,10 +679,10 @@ export class AppController {
       frame:         bounds => this.frameBox(bounds),
       currentView:   () => this.currentView(),
       returnToView:  view => this.flyToView(view),
-      add:           (name, mesh) => this._addImportedShape(name, mesh),
+      add:           (name, mesh, original) => this._addImportedShape(name, mesh, original),
     })
+    useUIStore.getState().actions.registerCallback('onStepImportStart', () => this._stepImportCtrl.start())
     for (const [name, press] of Object.entries({
-      onStepImportStart:  () => this._stepImportCtrl.start(),
       onStepImportUp:     up => this._stepImportCtrl.chooseUp(up),
       onStepImportAccept: () => this._stepImportCtrl.accept(),
       onStepImportClose:  () => this._stepImportCtrl.close(),
@@ -2342,9 +2344,9 @@ export class AppController {
   }
 
   /** Put a shape read from a STEP file into the scene, undone in one step (ADR-217). */
-  _addImportedShape(name, mesh) {
+  _addImportedShape(name, mesh, original) {
     if (this._scene.selectionMode === 'edit') this.setMode('object')
-    const obj = this._service.addImportedShape(name, mesh)
+    const obj = this._service.addImportedShape(name, mesh, original)
     this._commandStack.push(createAddImportedMeshCommand(
       obj, this._service, () => this._selectAnotherThan(obj.id), id => this._selMgr.selectOnly(id)))
     this._selMgr.selectOnly(obj.id)
@@ -5457,6 +5459,7 @@ export class AppController {
 
     // Wire Export / Import JSON buttons
     this._uiView.onExportJson(() => this._exportSceneJson())
+    useUIStore.getState().actions.registerCallback('onExportStep', () => this._exportStep())
     this._uiView.onImportJson(() => this._triggerImportSceneJson())
 
     // Context DSL demo via URL param (?demo=context) — same path as the
@@ -5491,6 +5494,25 @@ export class AppController {
     } catch (err) {
       console.error('[AppController] Export failed:', err)
       this._uiView.showToast('Export failed', { type: 'error' })
+    }
+  }
+
+  /** The layout as one STEP file for a CAD program (ADR-246). What could not go out is said, and stays longer to be read. */
+  _exportStep() {
+    try {
+      const shown = this._sceneView.robotStages?.previewStates?.() ?? {}
+      const when = new Date().toISOString(), name = this._ctxCtrl.documentName ?? 'layout'
+      const what = stepThingsOf(this._scene.objects.values(), {
+        poseOf: id => this._service.worldPoseOf(id), armOf: judgedArmOf, jointsOf: id => shown[id]?.joints ?? null,
+      })
+      const file = stepBytes(name, what, when)
+      const left = (file?.left ?? what.left).map(l => `\n• ${l}`).join('')
+      if (!file) { this._uiView.showToast(`Nothing here can go into a STEP file.${left}`, { type: 'warn', duration: 15000 }); return }
+      const filename = downloadBlob(new Blob([file.bytes], { type: 'model/step' }), name, `-${when.replace(/[:.]/g, '-').slice(0, 19)}.step`, 'layout')
+      this._uiView.showToast(`Exported: ${filename} (${file.count} ${file.count === 1 ? 'part' : 'parts'})${left && `\nLeft out:${left}`}`, left ? { type: 'warn', duration: 15000 } : {})
+    } catch (err) {
+      console.error('[AppController] STEP export failed:', err)
+      this._uiView.showToast('The STEP file could not be made', { type: 'error' })
     }
   }
 

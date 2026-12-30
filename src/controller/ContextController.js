@@ -3630,6 +3630,9 @@ export class ContextController {
     input.click()
   }
 
+  /** What the open project is called, or null when it has no name. */
+  get documentName() { return this._ctxService.getDoc()?.meta?.name ?? null }
+
   /**
    * Download the project as a `.ctx.json` file: the document as it is, and beside it
    * what is only on the screen (ADR-243).

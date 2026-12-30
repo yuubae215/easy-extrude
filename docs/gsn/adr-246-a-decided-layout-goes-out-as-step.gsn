@@ -1,0 +1,172 @@
+GOALS adr_246_a_decided_layout_goes_out_as_step
+
+goal TheReceiverEditsInsteadOfRedrawing
+uuid 8d7cf149-3e34-44f5-b124-0f537dde16de
+summary "ADR-246 は C_support を下げる: 決めた配置を受け取った人が、CAD で描き直さずに、測って、直せる"
+state Approved
+labels schema-adr, adr-246, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-246-a-decided-layout-goes-out-as-step.md"
+
+    context HowItWasBefore
+    uuid 63e11308-84b3-492b-8dd4-00c92986b572
+    summary "現状: 渡せるのは JSON だけで、STEP は取り込みのときに捨てていた (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 35cf7442-756d-45e5-9f5e-4a6ba715eeb0
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 9dc20f52-d6c2-4092-b45c-f79c73b4dc5c
+        summary "結論まで安く速く着く: 作る前に、元の STEP に位置を付けて 1 つに入れ、読み返す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 8d81363c-ad16-403b-a8df-14d5e6b58e54
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 5af4a055-6b85-4a5d-834a-f9d4d6092361
+                summary "1 段で、単位の違う 3 つのファイルが正しい位置に、同じ面の数で戻ると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 5f471b61-1663-44f0-9a8d-d89d1f37d280
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid cf0034fb-7733-4554-8206-b07412c14065
+                    summary "単位の違うファイルを 1 つに入れて読み返す"
+                    artifacts
+                    - "src/step/stepFile.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 6441deb3-fb4b-41fa-af0b-f534f284b44f
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid da8eed97-80d9-4a11-923f-ac555123b4df
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 822b241b-b8db-4cb4-9b8a-99c4d93eb64b
+                summary "物ごとに名前の付いた立体で出す"
+                labels decision-D1
+
+                    context D1Form
+                    uuid eb318804-be06-47d6-914e-8bb41c106aef
+                    summary "一般形: 受け手が続きをできる形で渡す"
+
+                    justification D1Rejected
+                    uuid b6e33cc4-ed0d-4c56-9b56-9da315561059
+                    summary "却下: 三角形で渡す — 描き直しになる"
+
+                    solution D1Evidence
+                    uuid bef59045-7f08-439f-a1f6-e604d767c5ef
+                    summary "読み返した角と体積が画面と同じことを問う"
+                    artifacts
+                    - "src/service/StepExporter.test.js"
+                    - "e2e/step-export.spec.js"
+
+                goal D2Decision
+                uuid e942b268-4877-4cbe-b4bc-c0502f6d6983
+                summary "取り込んだ形は元の文面のまま入れる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 66e2b159-852f-4058-8f61-385bb9b192f8
+                    summary "一般形: 導出物から正本を作り直さない"
+
+                    justification D2Rejected
+                    uuid 8f581b64-76cb-420e-853a-34cf3908f8f1
+                    summary "却下: 三角形から面を推し量る — 元の面に戻らない"
+
+                    solution D2Evidence
+                    uuid aba8f568-a4c0-4aea-906b-a5e17c456166
+                    summary "面の数と位置、入れ子の組み立てを問う"
+                    artifacts
+                    - "src/step/stepFile.test.js"
+
+                goal D3Decision
+                uuid 10f5e2d6-f311-4f24-b7b6-eecd73c67842
+                summary "取り込むときに元の STEP を残す"
+                labels decision-D3
+
+                    context D3Form
+                    uuid fd45a7f6-4e6f-4bf7-916a-e1353d14d78c
+                    summary "一般形: 戻せない変換の前の物を残す"
+
+                    justification D3Rejected
+                    uuid 783072c9-360d-490f-8809-9e4b39e17723
+                    summary "却下: 書き出すときに選び直してもらう — 毎回の手間になる"
+
+                    solution D3Evidence
+                    uuid a1ff0a5d-29ed-4a81-83f7-1d4db87e096f
+                    summary "残した物が 1 バイトも違わないことと、保存して開いた後も出せることを問う"
+                    artifacts
+                    - "src/service/StepExporter.test.js"
+                    - "e2e/step-export.spec.js"
+
+                goal D4Decision
+                uuid 47d1bb17-d5eb-4b3f-8480-a7ac8ed7e4f0
+                summary "ロボットは判定に使う円柱の腕で出す"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid 31868a00-c325-4d26-9536-c15d8a148fd3
+                    summary "一般形: 権利のある物の代わりに、自分の測った近似を渡す。崩れ: 本物の形ではない"
+
+                    justification D4Rejected
+                    uuid f690c7b0-a5dc-4cc3-b47f-6aaaa2883ea8
+                    summary "却下: メーカーの形を出す — 権利がある / 何も出さない — 位置と姿勢が伝わらない"
+
+                    solution D4Evidence
+                    uuid de15282f-62c2-4788-828a-9589f1663b18
+                    summary "円柱の数と、画面の姿勢に従うことを問う"
+                    artifacts
+                    - "src/service/StepExporter.test.js"
+
+                goal D5Decision
+                uuid 55606508-6594-4a8e-9c05-c9f65c2256e9
+                summary "出せない物は名前と理由を言う"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 3bf78a33-de18-46a6-8180-e8f0b366f763
+                    summary "一般形: 欠けは黙らない"
+
+                    justification D5Rejected
+                    uuid 8676fd25-55fe-4e4f-b4aa-174ad717d19e
+                    summary "却下: 出せる物だけ黙って出す — 受け手が足りないことに気づけない"
+
+                    solution D5Evidence
+                    uuid 0a7a8c08-0bc1-4325-af1f-cec74b6acb4e
+                    summary "言う文と、見出しに書くことを問う"
+                    artifacts
+                    - "src/service/StepExporter.test.js"
+                    - "e2e/step-export.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid b1a1f4da-8ba5-4881-8762-5abe382c9836
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid fa4f5533-7fa9-490d-8659-60d9893f46cc
+            summary "残しと崩れごとに論じる"
+
+                goal TheRobotIsOnlyCylinders
+                uuid 858ddd73-d586-487f-8496-66c447e9015f
+                summary "ロボットの細かい形が要る人は、メーカーの CAD データを台座の原点に置くことを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 09a89cd7-38b2-46b1-9e1b-ec43cd5f7d11
+                    summary "崩れを開き直す条件: 受け手が、円柱の腕では干渉を見られないと言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 046d19c8-b7b0-40d4-ba15-8cbb95382892
+                    summary "名前に approximate と出て、原点が台座であることを見る"
+                    artifacts
+                    - "src/service/StepExporter.test.js"

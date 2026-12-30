@@ -1488,17 +1488,17 @@ test('始める 5 種すべてが 1 つの入口から到達できる (ADR-108 D
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })
 
-test('持ち出す / 持ち込む が 2 入口 × 3 対象になっている (ADR-108 D1)', async ({ page }) => {
+test('持ち出す / 持ち込む が 2 入口 × 4 対象になっている (ADR-108 D1)', async ({ page }) => {
   const errors = await boot(page)
 
-  for (const [verb, sceneLabel, serverLabel, projectLabel] of [
-    ['Save', 'Export model only', 'Scene to server',   'Save project'],
-    ['Open', 'Import a model',    'Scene from server', 'Open project'],
+  for (const [verb, sceneLabel, cadLabel, serverLabel, projectLabel] of [
+    ['Save', 'Export model only', 'Export as STEP', 'Scene to server',   'Save project'],
+    ['Open', 'Import a model',    'Import STEP',    'Scene from server', 'Open project'],
   ]) {
     await page.getByRole('button', { name: new RegExp(`^${verb}`) }).click()
     // exact ではなく部分一致 — 行のアクセシブル名にはショートカット表示が入る
     // (`Scene as JSON Ctrl+E`)。名前の完全一致を要求すると、近道を出したこと自体で落ちる。
-    for (const target of [sceneLabel, serverLabel, projectLabel]) {
+    for (const target of [sceneLabel, cadLabel, serverLabel, projectLabel]) {
       await expect(page.getByRole('button', { name: target })).toBeVisible()
     }
     // BFF 未接続でもサーバ対象は**消えない** — 消える入口は入口の個数を接続状態の

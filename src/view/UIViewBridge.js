@@ -106,7 +106,7 @@ export class UIViewBridge {
   // ── Toasts ────────────────────────────────────────────────────────────────
 
   showToast(msg, opts = {}) {
-    return useUIStore.getState().actions.pushToast(msg, opts.type ?? 'info', { action: opts.action ?? null })
+    return useUIStore.getState().actions.pushToast(msg, opts.type ?? 'info', { action: opts.action ?? null, ...(opts.duration ? { duration: opts.duration } : {}) })
   }
 
   dismissToast(id) {

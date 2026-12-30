@@ -46,7 +46,7 @@ function everyKind() {
   camera.translation.set(0.12345678, 0, 5)
   const mesh = Object.assign(new ImportedMesh('mesh', 'Bracket', /** @type {any} */ ({ getGeometryBuffers: () => ({
     positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), normals: null, indices: new Uint32Array([0, 1, 2]),
-    offset: { x: 5, y: 6, z: 7 }, rotation: { x: 0, y: 0, z: 1, w: 0 } }) })), { ifcClass: 'IfcPlate' })
+    offset: { x: 5, y: 6, z: 7 }, rotation: { x: 0, y: 0, z: 1, w: 0 } }) })), { ifcClass: 'IfcPlate', original: { up: 'y', file: 'AAAA' } })
   mesh.initCorners(boxCorners.map(c => at(...c)))
   const model = new SceneModel()
   for (const obj of [

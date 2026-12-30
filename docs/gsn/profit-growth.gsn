@@ -1253,6 +1253,12 @@ labels meta-goal, term-profit
                     uuid 2eac608c-aed7-4fc4-b5bf-25a865236ecf
                     summary "プレースホルダ: UsersReachGraspValue と同じ改善が経費側にも効く (入力できないユーザは問い合わせに来る) — 枝は売上側に吊ったが寄与は両側。測定手段は未設定"
 
+                    solution Adr246Tree
+                    uuid ba8612a6-f3f9-4f8e-a69d-4dfb73e9e957
+                    summary "ADR-246 の論証木 (top goal TheReceiverEditsInsteadOfRedrawing) を吊る。C_support を下げる: 決めた配置を受け取った人が、CAD で描き直さずに、測って、直せる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-246-a-decided-layout-goes-out-as-step.gsn"
+
                     solution Adr245Tree
                     uuid 64020373-4186-49cd-9e71-7a1afdd6c735
                     summary "ADR-245 の論証木 (top goal AWrongFieldIsSeenBeforeItRuns) を吊る。C_support を下げる: 要件の文書を扱うコードで、欄の名前や値の種類を書き間違えたら、動かす前に分かる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

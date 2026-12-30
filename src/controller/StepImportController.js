@@ -21,7 +21,7 @@ export class StepImportController {
    *   frame: (bounds: import('../domain/stepImport.js').Bounds) => void,
    *   currentView: () => object,
    *   returnToView: (view: object) => void,
-   *   add: (name: string, mesh: object) => void,
+   *   add: (name: string, mesh: object, original: import('../domain/stepImport.js').StepOriginal|null) => void,
    *   now?: () => number,
    * }} deps  `makeRoom` clears the bar's place, `showBar` only what lies over it
    */
@@ -55,7 +55,7 @@ export class StepImportController {
     job.stop = null
     if (answer.failure) { this._fail(job, answer.failure); return }
     Object.assign(job, {
-      phase: STEP_PHASE.CHECKING, up: FILE_UP.Z, mesh: answer.mesh, bounds: boundsOfPoints(answer.mesh.positions),
+      phase: STEP_PHASE.CHECKING, up: FILE_UP.Z, mesh: answer.mesh, file: answer.file, bounds: boundsOfPoints(answer.mesh.positions),
       viewBefore: this._deps.currentView(), preview: this._deps.createPreview(),
     })
     this._publish()
@@ -80,7 +80,7 @@ export class StepImportController {
     const job = this._job
     if (job?.phase !== STEP_PHASE.CHECKING) return
     this._leave()
-    this._deps.add(nameFromFile(job.filename), this._worldMesh(job))
+    this._deps.add(nameFromFile(job.filename), this._worldMesh(job), job.file ? { up: job.up, file: job.file } : null)
   }
 
   /** Cancel, or close the reason why it failed. The scene and the view are as before. */

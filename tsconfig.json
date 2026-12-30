@@ -21,6 +21,8 @@
     "src/robotics/**/*.js",
     "src/layout/**/*.js",
     "src/command/**/*.js",
+    "src/step/**/*.js",
+    "src/service/StepExporter.js",
     "src/service/ContextService.js",
     "src/service/SceneSerializer.js",
     "src/service/SceneImporter.js"

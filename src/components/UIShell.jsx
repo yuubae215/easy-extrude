@@ -188,9 +188,9 @@ function ToastStack({ toasts }) {
             // A reason is only a reason if all of it can be read (原則 #11):
             // wrap, and break a long ref or path rather than overflow the screen.
             maxWidth: '100%',
-            whiteSpace: 'normal',
+            whiteSpace: 'pre-line',   // a list keeps its lines
             overflowWrap: 'anywhere',
-            textAlign: 'center',
+            textAlign: toast.msg.includes('\n') ? 'left' : 'center',
             pointerEvents: isExiting ? 'none' : 'auto',
             cursor: 'pointer',
             boxShadow: '0 2px 8px rgba(0,0,0,0.5)',

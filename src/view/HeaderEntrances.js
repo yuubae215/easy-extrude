@@ -78,6 +78,8 @@ export const HEADER_VERB = Object.freeze({
 export const FILE_OBJECT = Object.freeze({
   /** シーンの raw ジオメトリ (`.json` — ADR-050)。 */
   SCENE: 'scene',
+  /** CAD で開くための STEP (ADR-246)。 */
+  CAD: 'cad',
   /** BFF が持つサーバ側のシーン。 */
   SERVER: 'server',
   /** Context 文書 (`.ctx.json` が正準 — ADR-050)。 */
@@ -141,6 +143,11 @@ export const FILE_TARGETS_BY_VERB = Object.freeze({
       why: '画面の写し (ADR-242)。用途は、別のプロジェクトに足すことと、他の道具に渡すこと。',
     }),
     Object.freeze({
+      object: FILE_OBJECT.CAD, label: 'Export as STEP', term: TERM.STEP_FILE, callback: 'onExportStep',
+      shortcut: null, requires: null,
+      why: '決めた配置を CAD で開く人に渡す。三角形ではなく立体で出す (ADR-246 D1)。',
+    }),
+    Object.freeze({
       object: FILE_OBJECT.SERVER, label: 'Scene to server', term: TERM.SERVER_SCENE, callback: 'onSaveScene',
       shortcut: null, requires: REQUIRES.BFF,
       why: '同じ「持ち出す」で、宛先がファイルではなく BFF。動詞は同じなので入口も同じ。',
@@ -156,6 +163,11 @@ export const FILE_TARGETS_BY_VERB = Object.freeze({
       object: FILE_OBJECT.SCENE, label: 'Import a model', term: TERM.SCENE_JSON, callback: 'onImportJson',
       shortcut: 'Ctrl+I', requires: null,
       why: '持ち出しの逆写像。今のシーンに足せるのはこちらだけ。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.CAD, label: 'Import STEP', term: TERM.STEP_FILE, callback: 'onStepImportStart',
+      shortcut: null, requires: null,
+      why: '持ち出しの逆写像。追加メニューの Import STEP と同じ取り込み (ADR-217)。',
     }),
     Object.freeze({
       object: FILE_OBJECT.SERVER, label: 'Scene from server', term: TERM.SERVER_SCENE, callback: 'onLoadScene',

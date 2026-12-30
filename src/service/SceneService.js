@@ -624,6 +624,7 @@ export class SceneService extends EventEmitter {
         const meshView  = this._newImportedMeshView()
         const entity    = new ImportedMesh(dto.id, dto.name, meshView)
         entity.ifcClass = dto.ifcClass ?? null
+        entity.original = dto.original ?? null
         const positions = base64ToF32(dto.positions)
         const normals   = dto.normals  ? base64ToF32(dto.normals)  : null
         const indices   = dto.indices  ? base64ToU32(dto.indices)  : null
@@ -917,6 +918,7 @@ export class SceneService extends EventEmitter {
       const meshView  = this._newImportedMeshView()
       const entity    = new ImportedMesh(newId, dto.name ?? 'ImportedMesh', meshView)
       entity.ifcClass = dto.ifcClass ?? null
+      entity.original = dto.original ?? null
       const positions = base64ToF32(buffers.positions)
       const normals   = buffers.normals ? base64ToF32(buffers.normals) : null
       const indices   = buffers.indices ? base64ToU32(buffers.indices) : null
@@ -4162,11 +4164,13 @@ export class SceneService extends EventEmitter {
    * Emits: 'objectAdded'
    * @param {string} name  wished for; numbered when taken
    * @param {{positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}} mesh  world axes, mm
+   * @param {import('../domain/stepImport.js').StepOriginal|null} [original]  the file it was read from
    * @returns {import('../domain/ImportedMesh.js').ImportedMesh}
    */
-  addImportedShape(name, { positions, normals, indices }) {
+  addImportedShape(name, { positions, normals, indices }, original = null) {
     const id     = `imp_${this._model.objects.size}_${Date.now()}`
     const entity = new ImportedMesh(id, this._nextEntityName(name), this._newImportedMeshView())
+    entity.original = original
     entity.meshView.updateGeometryBuffers(positions, normals, indices)
     entity.initCorners(entity.meshView.getInitialCorners8())
     entity.setMesh(positions, indices)

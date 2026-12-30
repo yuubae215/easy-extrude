@@ -94,7 +94,9 @@ test('a project nobody wrote requirements for is saved with Ctrl+S and opened; t
   const file = JSON.parse(Buffer.concat(chunks).toString('utf8'))
   const model = await exported(page)
   const mesh = o => o.type === 'ImportedMesh'
-  expect(JSON.stringify(file.onScreen.objects.find(mesh)).length).toBeLessThan(JSON.stringify(model.objects.find(mesh)).length / 2)
+  // The triangles alone: the STEP file beside them (ADR-246 D3) is packed once and the same in both.
+  const size = (scene) => { const { original: _file, ...shape } = scene.objects.find(mesh); return JSON.stringify(shape).length }
+  expect(size(file.onScreen)).toBeLessThan(size(model) / 2)
 
   await page.reload()
   await expect.poll(() => page.evaluate(() => !!window.__easyExtrude)).toBe(true)

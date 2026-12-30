@@ -63,6 +63,7 @@ export const TERM = Object.freeze({
   QUEST_TOUR:            'quest-tour',
   GUIDED_INTAKE:         'guided-intake',
   SCENE_JSON:            'scene-json',
+  STEP_FILE:             'step-file',
   SERVER_SCENE:          'server-scene',
   // ── the editor's own surfaces (#496) ──
   PROPERTIES_PANEL:      'properties-panel',
@@ -255,6 +256,12 @@ export const GLOSSARY = Object.freeze({
     explain:  'Only the shapes and where they stand, as a .json file \u2014 to add to another project or hand to another tool. No requirements.',
     retired:  [/\bscene JSON\b/i],
   },
+  [TERM.STEP_FILE]: {
+    internal: 'STEP export / import (ADR-246, ADR-217)',
+    label:    'STEP file',
+    explain:  'Solid shapes a CAD program can open, measure and edit. Robots go out as plain cylinders, not as the maker\u2019s shape.',
+    retired:  [],
+  },
   [TERM.SERVER_SCENE]: {
     internal: 'scene saved through the BFF',
     label:    'scene on the server',
@@ -361,6 +368,7 @@ export const TERM_ICON = Object.freeze({
   [TERM.ADJUST_RANGES]:         'adjust-range',
   [TERM.UNDECIDED_RANGES]:      'undecided-range',
   [TERM.SCENE_JSON]:            'scene-json',
+  [TERM.STEP_FILE]:             'step-file',
   [TERM.SERVER_SCENE]:          'server',
   [TERM.REQUIREMENTS_FILE]:     'requirements-file',
 })

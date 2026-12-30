@@ -41,11 +41,11 @@ const nums = (s) => (s ?? '0 0 0').trim().split(/\s+/).map(Number)
  *
  * The ROOT link's cylinder is left out: it stands on whatever the robot is mounted
  * on, so it would always touch it, and no joint moves it (ADR-145 leaves the same
- * link out).
+ * link out). It is handed back apart, as `stand`, for whoever draws the arm elsewhere.
  *
  * @param {string} urdfText
  * @param {Record<string, number>} restPose  joint name → angle (rad)
- * @returns {{chain: {joints: object[]}, links: LocalPart[][], rest: number[]}}
+ * @returns {{chain: {joints: object[]}, links: LocalPart[][], stand: LocalPart[], rest: number[]}}
  *   `links[i]` = the parts carried by joint i
  */
 export function armBodyFromUrdf(urdfText, restPose) {
@@ -56,7 +56,9 @@ export function armBodyFromUrdf(urdfText, restPose) {
     .map(([, head, body]) => [attr(head, 'name'), cylindersOf(attr(head, 'name'), body)]))
   const links = chain.joints.map(j => partsOf.get(childOf.get(j.name)) ?? [])
   if (!links.some(l => l.length)) throw new MalformedUrdf('armBodyFromUrdf: the URDF draws no cylinder on any moving link — there is no arm to judge')
-  return { chain, links, rest: restPoseToQ(chain, restPose) }
+  const moved = new Set(childOf.values())
+  const stand = [...partsOf].filter(([link]) => !moved.has(link)).flatMap(([, parts]) => parts)
+  return { chain, links, stand, rest: restPoseToQ(chain, restPose) }
 }
 
 /** @returns {LocalPart[]} */
@@ -100,6 +102,19 @@ export function axesOf(q) {
   return [arr(quatRotateVec(q, v([1, 0, 0]))), arr(quatRotateVec(q, v([0, 1, 0]))), arr(quatRotateVec(q, v([0, 0, 1])))]
 }
 
+/** A part of a link, in the world, mm. @returns {WorldPart} */
+function placed(/** @type {LocalPart} */ p, /** @type {V3} */ pos, /** @type {Quat} */ quat) {
+  const c = quatRotateVec(quat, v(p.center.map(mToMM)))
+  return { part: p.part, round: p.round, half: /** @type {V3} */ (p.half.map(mToMM)),
+    center: /** @type {V3} */ ([pos[0] + c.x, pos[1] + c.y, pos[2] + c.z]), axes: axesOf(quatMul(quat, p.rotation)) }
+}
+
+/** What the arm stands on and no joint moves: drawn, never judged.
+ *  @param {ReturnType<typeof armBodyFromUrdf>} arm @param {{position: {x:number,y:number,z:number}, rotation: Quat}} base */
+export function standingParts(arm, base) {
+  return arm.stand.map(p => placed(p, arr(base.position), base.rotation))
+}
+
 /**
  * Every part of the arm and its tool in the world, mm, for one joint vector.
  * @param {ReturnType<typeof armBodyFromUrdf>} arm
@@ -113,11 +128,7 @@ export function axesOf(q) {
 export function posedParts(arm, tool, base, q) {
   let pos = arr(base.position)
   let quat = base.rotation
-  const placeAt = (/** @type {Quat} */ quat) => (/** @type {LocalPart} */ p) => {
-    const c = quatRotateVec(quat, v(p.center.map(mToMM)))
-    return { part: p.part, round: p.round, half: /** @type {V3} */ (p.half.map(mToMM)),
-      center: /** @type {V3} */ ([pos[0] + c.x, pos[1] + c.y, pos[2] + c.z]), axes: axesOf(quatMul(quat, p.rotation)) }
-  }
+  const placeAt = (/** @type {Quat} */ quat) => (/** @type {LocalPart} */ p) => placed(p, pos, quat)
   const fixed = []
   const last = arm.chain.joints.findLastIndex(j => j.type !== 'fixed')
   let k = 0
