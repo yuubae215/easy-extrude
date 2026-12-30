@@ -51,7 +51,7 @@ artifacts
 
                     solution ReadWhatHoldsWhatOnThePhone
                     uuid f219d9a2-2111-4936-8528-d82f9f31cbdf
-                    summary "試用: 端末: スマホ (Android、Brave) / 感想: 「表示自体はいいね。」 / 直した点: 別の物の一部 (Workbench top center、tcp) を Graph の木の中に実線で描いた (ADR-207 D3) / 迷った箇所: Not linked to anything の 3 つを見て「これらは何でリンクされてないのだっけ？」 (PR #{"message":"Validation, 2026-12-30)"
+                    summary "試用: 端末: スマホ (Android、Brave) / 感想: 「表示自体はいいね。」 / 直した点: 別の物の一部 (Workbench top center、tcp) を Graph の木の中に実線で描いた (ADR-207 D3) / 迷った箇所: Not linked to anything の 3 つを見て「これらは何でリンクされてないのだっけ？」 (PR #603, 2026-12-30)"
                     artifacts
                     - "docs/adr/ADR-225-what-a-thing-stands-on-is-read-from-where-it-is.md"
 
