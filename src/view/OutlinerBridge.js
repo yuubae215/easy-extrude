@@ -129,6 +129,11 @@ export class OutlinerBridge {
     if (this._reactEnabled) useUIStore.getState().actions.outlinerSetRelations(relations)
   }
 
+  /** @param {object} flow  who moves what from where to where (ADR-248) */
+  setFlow(flow) {
+    if (this._reactEnabled) useUIStore.getState().actions.outlinerSetFlow(flow)
+  }
+
   reparentObject(id, newParentId) {
     if (this._native) this._native.reparentObject(id, newParentId)
     if (this._reactEnabled)

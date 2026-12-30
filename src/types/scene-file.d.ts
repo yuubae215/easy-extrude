@@ -322,7 +322,7 @@ export interface CoordinateFrame {
    */
   robotModel?: "ur5e" | "ur20" | null;
   /**
-   * ADR-178 S2: what this robot base moves, from where to where — the layout's `transfers` with refs mapped to scene ids (`src/domain/transfer.js`). null/absent = none declared.
+   * ADR-178 S2: what this robot base, or this person (`frameRole: viewer`, ADR-248 D3), moves, from where to where — the layout's `transfers` with refs mapped to scene ids (`src/domain/transfer.js`). null/absent = none declared.
    */
   transfers?: {
     /**

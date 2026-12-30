@@ -13,6 +13,7 @@ import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { RowMark, WordBadge } from './RowGlyphs.jsx'
 import { PartnerName } from './PartnerName.jsx'
 import { SceneGraph } from './SceneGraph.jsx'
+import { FlowView } from './FlowView.jsx'
 import { LONG_PRESS } from '../../view/LongPress.js'
 import { BOTTOM_TIER, bottomEdgeOffset, LEFT_DOCK, LEFT_DRAWER_WIDTH } from '../../view/EdgeOccupancy.js'
 import { useLeftDockWidth, useIsNarrowViewport, useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
@@ -675,6 +676,7 @@ export function Outliner() {
   const actions = useUIStore(s => s.actions)
   // The guided story reveals the links at its own step, so the rows do not name them before it.
   const relations = useUIStore(s => (s.demo.active ? NO_RELATIONS : s.outlinerRelations))
+  const flow = useUIStore(s => s.outlinerFlow)
   const rows = foldRows(withRelations(outlinerRows(items, robots), relations), useUIStore(s => s.outlinerOpenRows), picking)
 
   // The guided story has not told the links yet: it needs the rows, whichever form was chosen.
@@ -752,6 +754,9 @@ export function Outliner() {
         {side === NAVIGATOR_SIDE.GEOMETRY
           ? form === SCENE_FORM.GRAPH
           ? <SceneGraph items={items} relations={relations} width={isMobile ? LEFT_DRAWER_WIDTH : dockWidth} callbacks={callbacks} linkFrom={linkFrom}
+              selectedIds={selection.kind === SELECTION_KIND.ENTITIES ? selection.members : []} />
+          : form === SCENE_FORM.FLOW
+          ? <FlowView flow={flow} width={isMobile ? LEFT_DRAWER_WIDTH : dockWidth} callbacks={callbacks}
               selectedIds={selection.kind === SELECTION_KIND.ENTITIES ? selection.members : []} />
           : rows.map(row => (
             <OutlinerRow

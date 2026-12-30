@@ -229,6 +229,7 @@ const SELECTION_PAINTERS = [
   { kind: '3D body light (box and imported)', file: 'src/view/bodyLight.js' },
   { kind: 'CoordinateFrame origin sphere',    file: 'src/view/CoordinateFrameView.js' },
   { kind: 'Scene graph node (React panel)',   file: 'src/components/Outliner/SceneGraph.jsx' },
+  { kind: 'Flow place, move and lane',        file: 'src/components/Outliner/FlowView.jsx' },
   { kind: 'Mobile toolbar active tool',       file: 'src/components/Toolbar/ToolbarButton.jsx' },
   { kind: 'Entity floating label',            file: 'src/view/EntityLabel.js' },
   { kind: 'Rubber-band rectangle select',     file: 'src/controller/SelectionManager.js' },

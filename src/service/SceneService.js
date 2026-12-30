@@ -81,7 +81,8 @@ import {
   isCameraFrame, resolveCameras, nextCameraName, cameraSeedPose, DEFAULT_CAMERA_DECLARATION,
   cameraDeclarationOf,
 } from '../domain/visionCamera.js'
-import { isFrameRole } from '../domain/viewerFrame.js'
+import { FRAME_ROLE, isFrameRole, isViewerFrame, nextPersonName, personSeedPose } from '../domain/viewerFrame.js'
+import { carriesThings } from '../domain/flowGraph.js'
 import { GRIPPER_KIND } from '../context/GraspDeclarationCatalog.js'
 import {
   ORIGIN_FRAME_NAME, isOriginFrame, isOriginFrameName, findOriginFrame,
@@ -4489,7 +4490,7 @@ export class SceneService extends EventEmitter {
    * panel and undo/redo go through here; the robot roster re-publishes from
    * `robotTransfersChanged`.
    *
-   * Refuses anything that is not a robot base (returns false). Throws, with the
+   * Refuses anything that is neither a robot base nor a person (returns false). Throws, with the
    * reason, for a malformed list (`assertTransfers`) or for an end on the scene
    * that cannot be one (a robot frame, or something that moves with this robot —
    * `transferEndpointRefusal`). An end that names nothing on the scene is NOT
@@ -4502,7 +4503,7 @@ export class SceneService extends EventEmitter {
    */
   setRobotTransfers(frameId, transfers) {
     const frame = this._model.objects.get(frameId)
-    if (!(frame instanceof CoordinateFrame) || !isRobotBaseFrame(frame)) return false
+    if (!(frame instanceof CoordinateFrame) || !carriesThings(frame)) return false
     const next = normalizeTransfers(transfers ?? [])
     assertTransferEndpoints(next, { baseFrame: frame }, this._model.objects.values())
     const value = next.length > 0 ? next : null
@@ -4582,6 +4583,15 @@ export class SceneService extends EventEmitter {
     frame.camera = { ...DEFAULT_CAMERA_DECLARATION }
     _syncCameraFrustum(frame)
     this.emit('frameCameraChanged', frame.id)
+    this.declareExplicitVisible(frame, VISIBILITY_ENTRY.USER_ADDED)
+    return frame
+  }
+
+  /** Adds a person: a standpoint in the cell, who may say what they move (ADR-248 D3). @returns {CoordinateFrame} */
+  addPerson() {
+    const objects = [...this._model.objects.values()]
+    const frame = this.createWorldFrame(nextPersonName(objects), personSeedPose(objects.filter(isViewerFrame).length))
+    frame.frameRole = FRAME_ROLE.VIEWER
     this.declareExplicitVisible(frame, VISIBILITY_ENTRY.USER_ADDED)
     return frame
   }
@@ -5001,7 +5011,7 @@ function _restoreRobotRole(frame, dto, remapId = id => id) {
   // ADR-178 S2: the robot's transfers. A malformed list is refused with the
   // reason (never dropped to "none declared"); a deleted end is NOT malformed —
   // it stays, and the transfer reads as broken.
-  if (dto.transfers != null && isRobotBaseFrame(frame)) {
+  if (dto.transfers != null && carriesThings(frame)) {
     const transfers = normalizeTransfers(dto.transfers).map(t => ({ ...t, from: remapId(t.from), to: remapId(t.to) }))
     frame.transfers = transfers.length > 0 ? transfers : null
   }

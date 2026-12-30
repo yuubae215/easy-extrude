@@ -202,6 +202,9 @@ export const useUIStore = create((set, get) => ({
   // The links and supports as ids, which the rows put into words (`RowRelations`) and the graph draws (ADR-205).
   // A display copy of the scene's links and the declared supports; sole writer AppController.
   outlinerRelations: NO_RELATIONS,
+  // Who moves what from where to where (`domain/flowGraph`), and what can be named as a place (ADR-248).
+  // A display copy of the declared transfers; sole writer AppController.
+  outlinerFlow: { lanes: [], places: [], moves: [], endpoints: [] },
   // A link target is being picked: every row is a candidate, so none is folded.
   outlinerPicking: null,
   // ADR-111 — which SIDE of the navigator is showing. The geometry side lists
@@ -656,6 +659,7 @@ export const useUIStore = create((set, get) => ({
       try { localStorage.setItem(LEFT_DOCK_KEY, String(outlinerWidth)) } catch { /* session only */ }
       set({ outlinerWidth })
     },
+    outlinerSetFlow: (outlinerFlow) => set({ outlinerFlow }),
     outlinerSetRelations: (outlinerRelations) => set({ outlinerRelations }),
     outlinerSetPicking: (sourceId)  => set({ outlinerPicking: sourceId }),
     outlinerClearActive:  ()           => set({ outlinerActiveId: null }),

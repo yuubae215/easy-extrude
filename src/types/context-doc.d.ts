@@ -810,7 +810,7 @@ export interface HydratedEntity {
     pictureTime?: number | Ref;
   };
   /**
-   * ADR-178 S2: WHAT this robot moves, FROM where TO where. Mirrors layout-1.1 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.
+   * ADR-178 S2: WHAT this robot, or this person (ADR-248 D3), moves, FROM where TO where. Mirrors layout-1.1 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.
    */
   transfers?: {
     /**

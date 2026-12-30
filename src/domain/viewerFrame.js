@@ -21,6 +21,9 @@
  *   - `robotRole` names a role in a robot's TF tree. Riding it would make one
  *     field carry two facts (原則 #33-1). `frameRole` is its own field.
  *
+ * A person may also say what they move (`transfers`, ADR-248 D3): a person who works in the cell
+ * and the one a direction is seen from are the same person, standing in the same place.
+ *
  * ## Cardinality (原則 #31)
  *
  * `0..N` viewers. 0 is legal — then no relative direction can be declared (the
@@ -62,6 +65,17 @@ export function isFrameRole(value) {
 export function isViewerFrame(obj) {
   const isFrame = obj instanceof CoordinateFrame || obj?.type === 'CoordinateFrame'
   return isFrame && obj.frameRole === FRAME_ROLE.VIEWER
+}
+
+/** The first free name for a person. @param {Iterable<{name?: string}>} objects */
+export function nextPersonName(objects) {
+  const taken = new Set([...objects].map(o => o?.name))
+  for (let i = 1; ; i++) { const name = i === 1 ? 'person' : `person_${i}`; if (!taken.has(name)) return name }
+}
+
+/** Where a person added from the menu stands: on the floor, facing the origin, each beside the last (mm). @param {number} count */
+export function personSeedPose(count = 0) {
+  return { position: { x: -1200, y: count * 700, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }
 }
 
 /**
