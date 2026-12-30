@@ -8,9 +8,9 @@ import { TOOLBAR } from '../../view/ToolbarPresence.js'
  * MobileToolbar — React replacement for UIView's native mobile toolbar.
  *
  * Reads button descriptors from the Zustand store (set by AppController via
- * UIViewBridge.setMobileToolbar). Visible on the narrow layout (<768px), and on
- * a touch device of any width while the row is an operation's exit — there the
- * row is the only way to confirm or cancel (`toolbarPresence`, Issue #491).
+ * UIViewBridge.setMobileToolbar). Visible on the narrow layout , and on
+ * a touch device of any width — there the
+ * row is the only way to begin an operation and to end it (`toolbarPresence`, Issue #491).
  *
  * Layout: position:fixed, sits directly on the InfoBar (EdgeOccupancy owns the
  * offset — 原則 #26), height 60px.
@@ -22,7 +22,7 @@ export function MobileToolbar() {
   const pushToast = useUIStore(s => s.actions.pushToast)
   const presence = useToolbarPresence()
 
-  // Not drawn while waiting on a wide layout, nor while a narrow layout has
+  // Not drawn on a wide layout with a mouse, nor while a narrow layout has
   // yielded the row's height to the requirements panel (ADR-194 D1) — an exit
   // row never yields, so a Grab started there can still be confirmed.
   if (presence === TOOLBAR.NONE || presence === TOOLBAR.YIELDED) return null

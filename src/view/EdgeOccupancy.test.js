@@ -37,22 +37,12 @@ test('ツールバーの出方を渡さない呼び手は throw する — NONE 
   assert.throws(() => bottomEdgeOffset({ isMobile: true, tier: BOTTOM_TIER.DOCK }), /ツールバーの出方/)
 })
 
-test('一時のツールバー (広い画面のタッチ) — z が上の浮遊物は持ち上がり、z が下の常設は下に入る (PR #500 指摘 1)', () => {
-  const lifted = tier => bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier })
+test('広い画面のタッチの列は常設 — 上の住人は全部その上に立ち、場の高さは広いレイアウトのもの (#618)', () => {
+  const lifted = tier => bottomEdgeOffset({ toolbar: TOOLBAR.WIDE_TOUCH, tier })
                        - bottomEdgeOffset({ toolbar: TOOLBAR.NONE, tier })
-  // StoryBar (z 100) / Toast は、持ち上げないと Confirm の上に重なってタップを奪う。
-  assert.equal(lifted(BOTTOM_TIER.FLOATING), 60)
-  assert.equal(lifted(BOTTOM_TIER.TOAST), 60)
-  // Outliner / N パネル (z 90) と場 (z 85) は操作のたびに上下しない。ツールバーが一時的に上に重なる。
-  assert.equal(lifted(BOTTOM_TIER.DOCK), 0)
-  assert.equal(lifted(BOTTOM_TIER.FLOOR), 0)
-  // ツールバー自身の住所は出方で変わらない。
-  assert.equal(lifted(BOTTOM_TIER.ABOVE_INFOBAR), 0)
-  // 場の高さは広いレイアウトのもの (TRANSIENT は狭くない)。
-  assert.equal(
-    bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier: BOTTOM_TIER.DOCK, floor: FLOOR_STANCE.HALF })
-      - bottomEdgeOffset({ toolbar: TOOLBAR.TRANSIENT, tier: BOTTOM_TIER.DOCK }),
-    floorHeight({ toolbar: TOOLBAR.NONE, floor: FLOOR_STANCE.HALF }))
+  for (const tier of [BOTTOM_TIER.FLOOR, BOTTOM_TIER.DOCK, BOTTOM_TIER.FLOATING, BOTTOM_TIER.TOAST]) assert.equal(lifted(tier), 60, tier)
+  assert.equal(lifted(BOTTOM_TIER.ABOVE_INFOBAR), 0, 'ツールバー自身の住所')
+  assert.equal(floorHeight({ toolbar: TOOLBAR.WIDE_TOUCH, floor: FLOOR_STANCE.HALF }), floorHeight({ toolbar: TOOLBAR.NONE, floor: FLOOR_STANCE.HALF }))
 })
 
 test('宣言された段はすべて計算できる (宣言と実装が揃っている)', () => {

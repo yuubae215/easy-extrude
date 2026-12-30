@@ -2,6 +2,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { ModeDropdown } from './ModeDropdown.jsx'
 import { COLOR } from '../../theme/tokens.js'
 import { tierAMotion, lockedStyle } from '../../view/ChromeMath.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { gateUndo, gateRedo } from '../../view/ChromeGates.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { IconWord, useHoverPress, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
@@ -83,19 +84,13 @@ export function Header() {
 
 function MobileHeaderContents() {
   const callbacks   = useUIStore(s => s.callbacks)
-  const pushToast   = useUIStore(s => s.actions.pushToast)
-  const undoEnabled = useUIStore(s => s.undoEnabled)
-  const redoEnabled = useUIStore(s => s.redoEnabled)
-  // disabled-as-quest (ADR-065 named rule 5): the disable flag AND its reason
-  // come from the same gate-predicate return value.
-  const gUndo = gateUndo(undoEnabled)
-  const gRedo = gateRedo(redoEnabled)
+  const { undo, redo } = useUndoRedo()
   const propertiesWaiting = usePropertiesWaiting()
   return (
     <>
       <IconBtn icon="tree"      label="Toggle outliner" word="Scene"       onClick={() => callbacks.onOutlinerToggle?.()} narrow />
-      <IconBtn icon="undo"      label="Undo" word="Undo"                  onClick={() => callbacks.onUndoClick?.()}      border narrow disabled={!gUndo.enabled} reason={gUndo.reason} onLockedTap={(r) => pushToast(r, 'info')} />
-      <IconBtn icon="redo"      label="Redo" word="Redo"                  onClick={() => callbacks.onRedoClick?.()}      border narrow disabled={!gRedo.enabled} reason={gRedo.reason} onLockedTap={(r) => pushToast(r, 'info')} />
+      <IconBtn icon="undo"      label="Undo" word="Undo" {...undo} />
+      <IconBtn icon="redo"      label="Redo" word="Redo" {...redo} />
       <ModeDropdown compact />
       {/* Invisible flex:1 spacer — keeps ⋯ and N right-aligned (matching UIView's visibility:hidden pattern) */}
       <div style={{ flex: '1', visibility: 'hidden' }} />
@@ -108,6 +103,19 @@ function MobileHeaderContents() {
       <IconBtn icon="npanel" label="Toggle properties panel" word={glossary(TERM.PROPERTIES_PANEL).label} onClick={() => callbacks.onNPanelToggle?.()} narrow waiting={propertiesWaiting} />
     </>
   )
+}
+
+/**
+ * What Undo and Redo do and why they may not — for a hand without a keyboard: on a phone, and
+ * on a tablet too (#618). disabled-as-quest (ADR-065 named rule 5): the disable flag AND its
+ * reason come from the same gate-predicate return value.
+ */
+function useUndoRedo() {
+  const callbacks = useUIStore(s => s.callbacks)
+  const pushToast = useUIStore(s => s.actions.pushToast)
+  const gates = [gateUndo(useUIStore(s => s.undoEnabled)), gateRedo(useUIStore(s => s.redoEnabled))]
+  const [undo, redo] = gates.map(gate => ({ border: true, narrow: true, disabled: !gate.enabled, reason: gate.reason, onLockedTap: (r) => pushToast(r, 'info') }))
+  return { undo: { ...undo, onClick: () => callbacks.onUndoClick?.() }, redo: { ...redo, onClick: () => callbacks.onRedoClick?.() } }
 }
 
 /**
@@ -129,9 +137,13 @@ function usePropertiesWaiting() {
 // ── Desktop header ────────────────────────────────────────────────────────
 
 function DesktopHeaderContents() {
+  const { undo, redo } = useUndoRedo()
+  const touch = !hasFinePointer()
   return (
     <>
       <ModeDropdown />
+      {touch && <IconBtn icon="undo" label="Undo" word="Undo" {...undo} />}
+      {touch && <IconBtn icon="redo" label="Redo" word="Redo" {...redo} />}
       {/* D4 — the Node Editor is a SECOND EDITOR, not a file action. It used to
           sit beside Save / Load because all three shared the display condition
           "only while the BFF is connected"; a shared display condition is not a

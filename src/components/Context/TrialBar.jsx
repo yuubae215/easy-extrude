@@ -67,18 +67,19 @@ function Bar({ bar }) {
         <Answers checks={trial?.checks ?? []} narrow={narrow} onShow={ref => callbacks.onShowTried?.(ref)} />
       </div>
       <div style={{ flexShrink: 0 }}>
-        <div title={bar.description ?? undefined} style={{ fontSize: '11px', color: COLOR.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.description ?? conflict.variable}</div>
-        {scale && <Slider scale={scale} ranges={yes.ranges} value={trial?.nominal ?? null} noun={noun} onValue={tryIt} />}
-        {words && <div data-trial-yes-range style={{ fontSize: '11px', color: COLOR.textSecondary }}>{words}</div>}
+        {/* A phone has one line for this: whom the value leaves out matters more than what the variable means. */}
+        {!(narrow && bar.wanted.length) && <div title={bar.description ?? undefined} style={{ fontSize: '11px', color: COLOR.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.description ?? conflict.variable}</div>}
         {bar.wanted.length > 0 && (
-          <div data-trial-wanted style={{ display: 'flex', flexWrap: 'wrap', columnGap: '12px', fontSize: '11px', color: COLOR.textSecondary }}>
+          <div data-trial-wanted style={{ display: 'flex', ...(narrow ? { overflow: 'hidden', whiteSpace: 'nowrap' } : { flexWrap: 'wrap' }), columnGap: '12px', fontSize: '11px', color: COLOR.textSecondary }}>
             <span>Wanted by</span>
-            {wantedRows(bar.wanted, trial?.nominal ?? null, unit).map(row => (
+            {wantedRows(bar.wanted, trial?.nominal ?? null, unit).sort((a, b) => (a.inside === false ? 0 : 1) - (b.inside === false ? 0 : 1)).map(row => (
               <span key={row.requirement} data-wanted-by={row.requirement} data-inside={row.inside ?? undefined}
                 style={{ color: row.inside === false ? COLOR.cautionTone : COLOR.textSecondary }}>{row.words}</span>
             ))}
           </div>
         )}
+        {scale && <Slider scale={scale} ranges={yes.ranges} value={trial?.nominal ?? null} noun={noun} onValue={tryIt} />}
+        {words && <div data-trial-yes-range style={{ fontSize: '11px', color: COLOR.textSecondary }}>{words}</div>}
       </div>
       <Decide bar={bar} hasValue={!!trial} callbacks={callbacks} />
     </ValueBarShell>

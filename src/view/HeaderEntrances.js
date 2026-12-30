@@ -491,11 +491,11 @@ export const HEADER_ENTRANCES = Object.freeze({
     why: '同上 (N パネル)。',
   }),
   'IconBtn:Undo': Object.freeze({
-    verb: HEADER_VERB.UNDO, layouts: [LAYOUT.MOBILE],
+    verb: HEADER_VERB.UNDO, layouts: [LAYOUT.MOBILE, LAYOUT.DESKTOP],
     why: '一手戻す。Redo とは逆向きの別の動詞なので、畳むと向きが引数になってしまう。',
   }),
   'IconBtn:Redo': Object.freeze({
-    verb: HEADER_VERB.REDO, layouts: [LAYOUT.MOBILE],
+    verb: HEADER_VERB.REDO, layouts: [LAYOUT.MOBILE, LAYOUT.DESKTOP],
     why: '一手進める。',
   }),
   'MoreMenu': Object.freeze({
