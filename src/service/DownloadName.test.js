@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { downloadBaseName, MAX_BASE_LENGTH } from './DownloadName.js'
+import { downloadBaseName, fileTimestamp, MAX_BASE_LENGTH } from './DownloadName.js'
 
 test('downloadBaseName: どの言語の名前も残し、ファイルシステムが拒む記号だけを替える (#496, PR #516)', () => {
   // 名前を付けて保存したら、その名前で見分けられる — 日本語の名前が代わりの名前に化けない。
@@ -39,4 +39,14 @@ test('anchor の download を書くのは src/service/BrowserDownload.js だけ'
     .filter(p => /\.download\s*=(?!=)/.test(readFileSync(p, 'utf8')))
     .map(p => relative(root, p))
   assert.deepEqual(writers, ['service/BrowserDownload.js'])
+})
+
+test('the time in a file name is the clock of the person who saves (Issue 610)', () => {
+  const [before, at] = [process.env.TZ, new Date('2026-12-30T13:27:41Z')]
+  try {
+    process.env.TZ = 'Asia/Tokyo'
+    assert.equal(fileTimestamp(at), '2026-12-30T22-27-41')
+  } finally {
+    if (before === undefined) delete process.env.TZ; else process.env.TZ = before
+  }
 })

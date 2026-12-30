@@ -585,7 +585,7 @@ function DescriptionSection({ description, onCommit }) {
         onFocus={e => { e.target.style.borderColor = COLOR.accent }}
         onBlur={e => {
           e.target.style.borderColor = '#444'
-          onCommit?.(e.target.value)
+          if (e.target.value !== (description ?? '')) onCommit?.(e.target.value)
         }}
         onKeyDown={e => e.stopPropagation()}
         style={{

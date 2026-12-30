@@ -43,6 +43,7 @@ import { NodeEditorView }  from '../view/NodeEditorView.js'
 import { viewElevation }   from '../view/MapVisualMath.js'
 import { CommandStack }              from '../service/CommandStack.js'
 import { createExtrudeSketchCommand } from '../command/ExtrudeSketchCommand.js'
+import { keyBelongsToField, takesTyping } from '../view/TypingField.js'
 import { createAddSolidCommand }      from '../command/AddSolidCommand.js'
 import { createAddProfileCommand }    from '../command/AddProfileCommand.js'
 import { createAddImportedMeshCommand } from '../command/AddImportedMeshCommand.js'
@@ -64,6 +65,7 @@ import { createAddAnnotationCommand } from '../command/AddAnnotationCommand.js'
 import { HELP_PLACE } from '../view/HelpTopics.js'
 import { NAVIGATOR_SIDE } from '../view/NavigatorSides.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
+import { fileTimestamp } from '../service/DownloadName.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { routeOnScreen }   from '../domain/traffic.js'
@@ -954,7 +956,9 @@ export class AppController {
     })
     uiView.onDescriptionChange(desc => {
       const obj = this._activeObj
-      if (obj) obj.description = desc
+      if (!obj) return
+      obj.description = desc
+      this._commandStack.noteUnrecordedWork()   // no step holds it, and it is lost all the same (Issue 610)
     })
     uiView.onIfcClassChange(ifcClass => {
       const obj = this._activeObj
@@ -1175,6 +1179,8 @@ export class AppController {
         }
         // Not every push refreshes the history's screen state by itself.
         this._refreshUndoRedoState()
+        // Whatever was made, undone or redone, the panel says what holds now (Issue 609).
+        this._updateNPanel()
         this._spawnLandingFx(landing)
         this._updateTour(landing)
         // … and what stands on what (ADR-225).
@@ -2933,6 +2939,9 @@ export class AppController {
       // A key released while the window is away (Alt+Tab) never sends keyup —
       // a held Alt would silently keep the face snap off (ADR-185 D1, 原則 #11).
       blur:        () => this._setAltHeld(false),
+      // Reloading or closing the page takes everything not saved with it (Issue 610). The
+      // browser asks, in its own words, and only when there is something to lose.
+      beforeunload: e => { if (this._commandStack.hasWorkAtStake) { e.preventDefault(); e.returnValue = true } },
       wheel:       e => this._onWheel(e),
       contextmenu: e => {
         e.preventDefault()
@@ -2962,6 +2971,7 @@ export class AppController {
     window.addEventListener('keydown',     this._handlers.keydown)
     window.addEventListener('keyup',       this._handlers.keyup)
     window.addEventListener('blur',        this._handlers.blur)
+    window.addEventListener('beforeunload', this._handlers.beforeunload)
     window.addEventListener('wheel',       this._handlers.wheel, { passive: false })
     window.addEventListener('contextmenu', this._handlers.contextmenu)
     window.addEventListener('dblclick',    this._handlers.dblclick)
@@ -3061,6 +3071,7 @@ export class AppController {
     window.removeEventListener('keydown',     this._handlers.keydown)
     window.removeEventListener('keyup',       this._handlers.keyup)
     window.removeEventListener('blur',        this._handlers.blur)
+    window.removeEventListener('beforeunload', this._handlers.beforeunload)
     window.removeEventListener('wheel',       this._handlers.wheel)
     window.removeEventListener('contextmenu', this._handlers.contextmenu)
     window.removeEventListener('dblclick',    this._handlers.dblclick)
@@ -3367,6 +3378,7 @@ export class AppController {
     this._commandStack.clear()
     this._refreshUndoRedoState()
     this._selMgr.clearSelection()
+    this._graspCtrl?.endSearch()
     if (onScreen) { this._frameScene(); return }
     if (doc === null) return   // a scene file opens under the view as it is
 
@@ -4070,6 +4082,10 @@ export class AppController {
     // face selection before the button's click handler fires (e.g. Extrude).
     if (e.target !== this._sceneView.renderer.domElement) return
 
+    // A number still being typed is about what is selected NOW: take it before this press
+    // selects something else (the browser moves the focus only after this handler).
+    if (takesTyping(document.activeElement)) document.activeElement.blur()
+
     // The first canvas interaction pre-empts the boot fly-in (ADR-067) and any
     // in-flight focus flight (ADR-068) so the camera is settled BEFORE any
     // hit-test below reads it.
@@ -4592,6 +4608,9 @@ export class AppController {
         this._rotateHandler.updateStatus()
       }
     }
+
+    // Letters typed into a field are the field's (Issue 616). Asked here, once, for every field.
+    if (keyBelongsToField(e)) return
 
     // ── Undo / Redo (ADR-022) ──────────────────────────────────────────────
     // Intercept Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z before any operation-specific
@@ -5580,7 +5599,7 @@ export class AppController {
    * poses, measurement distances, and metadata for every scene object.
    */
   _exportSceneJson() {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const timestamp = fileTimestamp()
     const filename  = `model-${timestamp}.json`
     try {
       downloadSceneJson(
@@ -5606,7 +5625,7 @@ export class AppController {
       const file = stepBytes(name, what, when)
       const left = (file?.left ?? what.left).map(l => `\n• ${l}`).join('')
       if (!file) { this._uiView.showToast(`Nothing here can go into a STEP file.${left}`, { type: 'warn', duration: 15000 }); return }
-      const filename = downloadBlob(new Blob([file.bytes], { type: 'model/step' }), name, `-${when.replace(/[:.]/g, '-').slice(0, 19)}.step`, 'layout')
+      const filename = downloadBlob(new Blob([file.bytes], { type: 'model/step' }), name, `-${fileTimestamp()}.step`, 'layout')
       this._uiView.showToast(`Exported: ${filename} (${file.count} ${file.count === 1 ? 'part' : 'parts'})${left && `\nLeft out:${left}`}`, left ? { type: 'warn', duration: 15000 } : {})
     } catch (err) {
       console.error('[AppController] STEP export failed:', err)
@@ -5621,7 +5640,7 @@ export class AppController {
       this._uiView.showToast('Nothing says what is moved yet. Say it in Scene → Flow.', { type: 'warn', duration: 8000 })
       return
     }
-    const when = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const when = fileTimestamp()
     const filename = downloadBlob(new Blob([file.text], { type: 'application/xml' }), name, `-${when}.bpmn`, 'flow')
     const left = file.left.map(l => `\n• ${l}`).join('')
     this._uiView.showToast(`Exported: ${filename}. Open it at bpmn.io.${left && `\nLeft out:${left}`}`, { ...(left ? { type: 'warn' } : {}), duration: left ? 15000 : 6000 })

@@ -76,10 +76,10 @@ export const SELECTION_SHAPE_BY_KIND = Object.freeze({
  */
 export const NPANEL_BY_SELECTION_KIND = Object.freeze({
   [SELECTION_KIND.EMPTY]: Object.freeze({
-    body: 'activeEntity',
-    why:  'Clearing the selection does not clear the active entity (ADR-099 `clearSelection`): ' +
-          'the panel keeps talking about it, exactly as before. 0 selected is a legal, ' +
-          'frequent state — not a reason to blank the slot (原則 #15).',
+    body: 'editedEntity',
+    why:  'Edit Mode clears the selection and works on the active entity, so the panel is about ' +
+          'that one. Outside it nothing is selected, and the panel says so: numbers of a thing ' +
+          'nobody selected looked like the selected thing\'s, and typing there moved it (Issue 609).',
   }),
   [SELECTION_KIND.ENTITIES]: Object.freeze({
     body: 'activeEntity',

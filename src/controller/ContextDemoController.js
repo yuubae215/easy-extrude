@@ -152,6 +152,7 @@ export class ContextDemoController {
     // Clear stale selection state from the replaced scene (header would keep
     // showing "<old object> selected" otherwise) — same pattern as empty-tap deselect.
     ctrl._selMgr.clearSelection()
+    ctrl._graspCtrl?.endSearch()
 
     const layoutDsl = compiled.layoutDsl
     this._layoutDsl = layoutDsl

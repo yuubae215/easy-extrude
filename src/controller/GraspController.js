@@ -896,6 +896,19 @@ export class GraspController {
     this._store.getState().actions.contextSetGrasp({ status: 'no-layout' })
   }
 
+  /**
+   * Another scene was opened (Issue 609): a search on screen was about the one before, and its
+   * candidates name things that are gone.
+   */
+  endSearch() {
+    this._sceneTurn = (this._sceneTurn ?? 0) + 1   // an answer still on its way is for the old scene
+    this._clearGhost()
+    this._endReplay()
+    this._selectedTargetRef = null
+    this._store.getState().actions.contextSetGrasp(null)
+    this._store.getState().actions.contextSetGraspAnalysis?.(null)
+  }
+
   // ── Grasp relations (ADR-164 D2) ─────────────────────────────────────────────
   //
   // The relation (object × tcp) is DERIVED from the document's grasp declaration
@@ -1695,11 +1708,14 @@ export class GraspController {
 
     // Step A — round-trip verify the DSL compiles to a scene on the BFF.
     ui.contextSetGrasp({ status: 'compiling', layout })
+    const turn = this._sceneTurn
     let compiledObjects = 0
     try {
       const scene = await bff.compileLayout(dsl)
+      if (turn !== this._sceneTurn) return
       compiledObjects = (scene.objects ?? []).length
     } catch (err) {
+      if (turn !== this._sceneTurn) return
       return this._graspError(err, 'compile')
     }
 
@@ -1708,6 +1724,7 @@ export class GraspController {
     ui.contextSetGrasp({ status: 'solving', layout, request })
     try {
       const res = await bff.graspSearch(request)
+      if (turn !== this._sceneTurn) return
       const candidates = res.candidates ?? []
       // diagnostics is the contract-v3 rejection funnel — passed through as a
       // wire fact (presentation derives from it in GraspFunnelMath / the panel).
@@ -1720,6 +1737,7 @@ export class GraspController {
       })
       ctrl._uiView.showToast(`grasp-search: ${candidates.length} candidate(s)`, { type: 'info' })
     } catch (err) {
+      if (turn !== this._sceneTurn) return
       return this._graspError(err, 'solve')
     }
   }
@@ -1762,11 +1780,13 @@ export class GraspController {
     // obligation sits on the event that fires it).
     this._endReplay()
     ui.contextSetGraspAnalysis({ status: 'running', request: searched })
+    const turn = this._sceneTurn
     try {
       const res = await bff.graspSearch({
         ...searched,
         graspSearch: { ...searched.graspSearch, interferenceAnalysis: 'allPhases' },
       })
+      if (turn !== this._sceneTurn) return
       const analysis = res?.diagnostics?.interferenceAnalysis
       if (analysis?.kind !== 'allPhases') {
         // Not silently "no hits": a backend that ignored the ask is a failure to say.
@@ -1775,6 +1795,7 @@ export class GraspController {
       ui.contextSetGraspAnalysis({ status: 'done', request: searched, analysis, obstacleLabels })
       ctrl._uiView.showToast('Interference analysis ready', { type: 'info' })
     } catch (err) {
+      if (turn !== this._sceneTurn) return
       const message = err?.message ?? String(err)
       ui.contextSetGraspAnalysis({ status: 'failed', request: searched, message })
       ctrl._uiView.showToast(`Interference analysis failed — ${message}`, { type: 'error' })

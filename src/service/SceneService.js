@@ -4010,6 +4010,8 @@ export class SceneService extends EventEmitter {
     this.emit('objectAdded', solid)
     // Body frame: Origin CF always exists at Solid centroid (ADR-037)
     this.createCoordinateFrame(solid.id, ORIGIN_FRAME_NAME, null)
+    // The row was taken out and put back, and lost its mark on the way (Issue 609).
+    if (this._model.activeId === id) this.emit('activeChanged', id)
     return solid
   }
 

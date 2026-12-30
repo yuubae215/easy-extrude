@@ -341,6 +341,11 @@ export class UIViewBridge {
 
   // ── N-Panel state bridges ─────────────────────────────────────────────────
 
+  /** The panel has no subject: nothing is selected, or what is being drawn has no size yet. */
+  clearNPanel() {
+    useUIStore.getState().actions.setNPanelData(null)
+  }
+
   updateNPanel(centroid, dimensions, name = '', description = '', options = {}) {
     useUIStore.getState().actions.setNPanelData({
       type: 'generic',

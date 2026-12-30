@@ -74,7 +74,9 @@ export function EditRow({ axis, color, value, onChange }) {
   function handleBlur() {
     const input = inputRef.current
     const v = parseFloat(input.value)
-    if (!isNaN(v)) onChange(v)
+    // The field shows the number rounded, so writing back what it shows is an edit
+    // nobody made: a field left as it was does nothing (Issue 609).
+    if (!isNaN(v) && v !== Number(panelNumber(value))) onChange(v)
     // A number that was not taken goes back to the one that holds. A taken one
     // comes back as a new `value`, which remounts the field (`key`).
     input.value = panelNumber(value)
@@ -129,7 +131,7 @@ export function NameInput({ name, onCommit }) {
 
   function handleBlur() {
     const val = inputRef.current.value.trim() || name
-    onCommit?.(val)
+    if (val !== name) onCommit?.(val)
     inputRef.current.style.borderColor = '#444'
   }
 

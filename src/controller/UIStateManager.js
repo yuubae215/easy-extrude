@@ -72,8 +72,12 @@ export class UIStateManager {
       return
     }
 
-    const obj = ctrl._activeObj
-    if (!obj) return
+    // Nothing selected, nothing said: the numbers of a thing that is gone, or no longer
+    // selected, are not left standing (Issue 609). Edit Mode selects parts of the active
+    // entity, so there the panel is about that entity.
+    const edited = body === 'editedEntity' && ctrl._scene.selectionMode === 'edit'
+    const obj = body === 'activeEntity' || edited ? ctrl._activeObj : null
+    if (!obj) { ctrl._uiView.clearNPanel(); return }
 
     if (obj instanceof CoordinateFrame) {
       const frameLinks = ctrl._service.getLinksOf(obj.id)
@@ -147,7 +151,7 @@ export class UIStateManager {
     }
 
     const corners = ctrl._corners
-    if (!corners.length) return
+    if (!corners.length) { ctrl._uiView.clearNPanel(); return }   // a sketch with nothing drawn yet
     const centroid = getCentroid(corners)
     const bMin = new THREE.Vector3(Infinity, Infinity, Infinity)
     const bMax = new THREE.Vector3(-Infinity, -Infinity, -Infinity)

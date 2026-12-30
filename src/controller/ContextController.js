@@ -168,6 +168,7 @@ import { screenRectOfNdc } from '../view/TermCoach.js'
 import { FLOOR_MODE } from '../view/FloorMode.js'
 import { confirmReplaceScene } from './ReplaceSceneGate.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
+import { fileTimestamp } from '../service/DownloadName.js'
 
 /**
  * Bundled example docs the template gallery (ADR-051 Phase 2) can seed from,
@@ -3658,11 +3659,12 @@ export class ContextController {
       return
     }
     const name      = doc?.meta?.name ?? 'project'
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const timestamp = fileTimestamp()
     const blob      = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
     // BrowserDownload is the one place that hands a file over; it keeps the
     // name in any script and replaces only what a file system refuses (#496).
     const filename  = downloadBlob(blob, name, `-${timestamp}.ctx.json`, 'context')
+    this._ctrl._commandStack.noteSaved()
     this._ctrl._uiView.showToast(`Saved: ${filename}`)
   }
 
