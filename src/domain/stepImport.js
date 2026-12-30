@@ -6,6 +6,7 @@
  *
  * @module domain/stepImport
  */
+import { solidsWritten } from '../step/stepSolids.js'
 import { gzipSync, gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
 
 /** Where one import stands. Only one runs at a time; none is `null` (STATE_TRANSITIONS §STEP import). */
@@ -130,18 +131,36 @@ export function mergedMesh(meshes) {
 }
 
 /**
+ * What the file holds and the reader did not bring, or null when nothing is known to be
+ * missing. The reader calls such a reading a success (#623).
+ * @typedef {{solids: number, written: number, faces: number}} Missing
+ *   `solids` of the `written` ones in the file did not come out; `faces` of the others have no surface
+ * @param {object[]} meshes  as `occt-import-js` returns them
+ * @param {Uint8Array} bytes
+ * @returns {Missing|null}
+ */
+export function missingFrom(meshes, bytes) {
+  const drawn = meshes.filter(m => m.index?.array?.length > 0)
+  const faces = drawn.reduce((n, m) => n + (m.brep_faces ?? []).filter(f => f.last < f.first).length, 0)
+  let written = 0
+  try { written = solidsWritten(new TextDecoder('latin1').decode(bytes)) } catch { /* a file too long to be one text, or one the reader is more lenient with: nothing is known */ }
+  const solids = Math.max(0, written - drawn.length)
+  return solids || faces ? { solids, written, faces } : null
+}
+
+/**
  * Read a STEP file. Lengths come out in mm whatever unit the file is written in.
  *
  * @param {{ReadStepFile: (bytes: Uint8Array, params: object|null) => {success: boolean, meshes?: object[]}}} occt
  * @param {Uint8Array} bytes
- * @returns {{mesh: {positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}} | {failure: string}}
+ * @returns {{mesh: {positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}, missing: Missing|null} | {failure: string}}
  */
 export function readStep(occt, bytes) {
   try {
     const result = occt.ReadStepFile(bytes, { linearUnit: 'millimeter' })
     if (!result.success) return { failure: STEP_FAILURE.UNREADABLE }
     const mesh = mergedMesh(result.meshes ?? [])
-    return mesh ? { mesh } : { failure: STEP_FAILURE.EMPTY }
+    return mesh ? { mesh, missing: missingFrom(result.meshes, bytes) } : { failure: STEP_FAILURE.EMPTY }
   } catch (err) {
     const outOfMemory = err instanceof RangeError || /out of memory|alloc|OOM|enlarge memory/i.test(String(err?.message ?? err))
     return { failure: outOfMemory ? STEP_FAILURE.MEMORY : STEP_FAILURE.UNREADABLE }

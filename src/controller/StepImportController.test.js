@@ -44,7 +44,7 @@ async function checking() {
 
 test('the shape goes in only when Import is pressed, the way up it was shown', async () => {
   const t = await checking()
-  assert.deepEqual(t.state(), { phase: 'checking', filename: 'part.step', up: 'z', size: [60, 40, 30] })
+  assert.deepEqual(t.state(), { phase: 'checking', filename: 'part.step', up: 'z', missing: null, size: [60, 40, 30] })
   assert.ok(!t.log.some(l => l[0] === 'add'))
   t.ctrl.chooseUp('y')
   assert.deepEqual(t.state().size, [60, 30, 40])

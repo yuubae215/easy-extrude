@@ -55,7 +55,7 @@ export class StepImportController {
     job.stop = null
     if (answer.failure) { this._fail(job, answer.failure); return }
     Object.assign(job, {
-      phase: STEP_PHASE.CHECKING, up: FILE_UP.Z, mesh: answer.mesh, file: answer.file, bounds: boundsOfPoints(answer.mesh.positions),
+      phase: STEP_PHASE.CHECKING, up: FILE_UP.Z, mesh: answer.mesh, missing: answer.missing ?? null, file: answer.file, bounds: boundsOfPoints(answer.mesh.positions),
       viewBefore: this._deps.currentView(), preview: this._deps.createPreview(),
     })
     this._publish()
@@ -116,7 +116,7 @@ export class StepImportController {
       case STEP_PHASE.FAILED:   this._deps.publish({ phase, filename, failure: job.failure }); return
       case STEP_PHASE.CHECKING: {
         const { min, max } = boundsTurnedUp(job.bounds, job.up)
-        this._deps.publish({ phase, filename, up: job.up, size: max.map((top, i) => top - min[i]) })
+        this._deps.publish({ phase, filename, up: job.up, missing: job.missing, size: max.map((top, i) => top - min[i]) })
         return
       }
       default: throw new Error(`StepImportController: undeclared phase "${phase}"`)

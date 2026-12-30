@@ -26,3 +26,16 @@ const length = mm => String(mm < 10 ? Math.round(mm * 10) / 10 : Math.round(mm))
 export function sizeWords([x, y, z]) {
   return `${length(z)} mm high, ${length(x)} × ${length(y)} mm across`
 }
+
+/**
+ * What did not come out of the file, said before it is imported (#623).
+ * @param {import('../domain/stepImport.js').Missing} missing
+ */
+export function missingWords({ solids, written, faces }) {
+  const count = (/** @type {number} */ n, /** @type {string} */ one) => `${n} ${one}${n === 1 ? '' : 's'}`
+  const what = [
+    ...(solids ? [`${solids} of the ${written} solids in this file could not be read`] : []),
+    ...(faces ? [`${count(faces, 'face')} could not be drawn`] : []),
+  ].join(', and ')
+  return `${what}. What you see is not the whole file. A file with fewer parts, or a computer with more memory, may bring the rest.`
+}
