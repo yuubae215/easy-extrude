@@ -3742,11 +3742,9 @@ export class AppController {
     this._meshView.clearSketchRect()
     this._uiView.clearExtrusionLabel()
 
-    // Background Wasm rebuild via the profile-specific path (ADR-027 Phase 3).
-    // `profileRef.vertices` holds the original 2D profile vertices before the swap.
-    // Silently falls back to the JS geometry above if the worker is not ready.
-    const profileVerts2d = profileRef.vertices.map(v => v.position)
-    cuboid.meshView.rebuildExtrudedProfile(profileVerts2d, height).catch(() => {})
+    // Drawn once, by the same path as every box. A second drawing used to come from the
+    // general-polygon engine, whose faces are in another order, and the pick reads the face
+    // from that order: the top answered as a side and the wrong one was pulled (Issue 607).
 
     this._uiView.setStatusRich([
       { text: 'Extruded', color: '#6ab04c' },

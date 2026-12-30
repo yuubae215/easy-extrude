@@ -523,49 +523,6 @@ export class MeshView {
     this._updateLabelAnchor(corners)
   }
 
-  /**
-   * Async geometry rebuild for a Profile extrusion — uses Wasm `build_extruded_profile`
-   * via GeometryEngine.  Falls back to the synchronous cuboid path automatically.
-   *
-   * Use this after Profile→Solid conversion (SceneService.extrudeProfile) so the
-   * geometry is computed off the main thread.
-   *
-   * @param {Array<{x: number, y: number}>|Float32Array} vertices2d  n ≥ 3 profile vertices (XY)
-   * @param {number} height  signed extrusion height in world Z units
-   * @returns {Promise<void>}
-   */
-  async rebuildExtrudedProfile(vertices2d, height) {
-    // Label anchor from the profile footprint: centroid XY, top of the extrusion.
-    // Accepts both input shapes ({x,y}[] or flat Float32Array).
-    if (vertices2d?.length) {
-      let sx = 0, sy = 0, n = 0
-      if (typeof vertices2d[0] === 'number') {
-        const flat = /** @type {Float32Array} */ (vertices2d)
-        for (let i = 0; i + 1 < flat.length; i += 2) { sx += flat[i]; sy += flat[i + 1]; n++ }
-      } else {
-        const pts = /** @type {Array<{x: number, y: number}>} */ (vertices2d)
-        for (const v of pts) { sx += v.x; sy += v.y; n++ }
-      }
-      if (n > 0) {
-        this._labelAnchor.set(sx / n, sy / n, Math.max(0, height))
-        this._hasLabelAnchor = true
-      }
-    }
-    this._drawnCorners = null
-    const { positions, normals, indices } = await geometryEngine.computeExtrudedProfile(vertices2d, height)
-    const newGeo = new THREE.BufferGeometry()
-    newGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-    newGeo.setAttribute('normal',   new THREE.BufferAttribute(normals, 3))
-    newGeo.setIndex(new THREE.BufferAttribute(indices, 1))
-    this.cuboid.geometry.dispose()
-    this.cuboid.geometry = newGeo
-    this.wireframe.geometry.dispose()
-    this.wireframe.geometry = new THREE.EdgesGeometry(newGeo, 1)
-    this.boxHelper.geometry.dispose()
-    this.boxHelper.geometry = new THREE.EdgesGeometry(newGeo, 1)
-    this._syncPickable()
-  }
-
   /** Updates the visual appearance for object-selected state */
   setObjectSelected(sel) {
     this._selected = sel     // a TARGET — tick(t) lands the outline (ADR-166 M4d2)

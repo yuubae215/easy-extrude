@@ -95,3 +95,24 @@ test('leaving asks only while something is not saved, and letters typed in a fie
   expect(await store(page, 'return [s.outlinerItems.length, s.nPanelVisible]')).toEqual([objects, true])
   expect(await asks()).toBe(false)
 })
+
+test('a face pointed at on a box just made from a sketch is the one that is pulled (Issue 607)', async ({ page }) => {
+  await boot(page)
+  await openPanel(page)
+  await page.locator('#canvas-container canvas').hover({ position: { x: 640, y: 400 } })
+  await page.keyboard.press('Shift+A')
+  await page.getByText(/^Sketch/).first().click()
+  await page.mouse.move(400, 420); await page.mouse.down(); await page.mouse.move(640, 560, { steps: 5 }); await page.mouse.up()
+  for (const k of ['Enter', '6', '0', 'Enter']) await page.keyboard.press(k)
+  const size = () => store(page, 'const d = s.nPanelData?.dimensions; return d ? [d.x, d.y, d.z] : null')
+  await expect.poll(async () => (await size())?.[2]).toBeCloseTo(60, 6)
+  const before = await size()
+  await page.waitForTimeout(1000)   // whatever still draws the box again in the background has done so
+  // The middle of the top: every other face is somewhere else on the screen.
+  const { centroid: c } = await store(page, 'return s.nPanelData')
+  const { x, y } = await page.evaluate(([x, y]) => window.__easyExtrude.worldToScreen(x, y, 60), [c.x, c.y])
+  await page.keyboard.press('3')
+  await page.mouse.move(x, y); await page.mouse.click(x, y)
+  for (const k of ['e', '4', '0', 'Enter']) await page.keyboard.press(k)
+  await expect.poll(size).toEqual([before[0], before[1], 100])
+})
