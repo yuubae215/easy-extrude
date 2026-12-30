@@ -87,7 +87,7 @@
  *
  * ## Cardinality (原則 #31 — the reason this file is testable at all)
  *
- *   0 — nothing declared (no link, no support): no nodes, no edges. The caller says so in words;
+ *   0 — no link, no support, nothing part of another: no nodes, no edges. The caller says so in words;
  *       `computeLayout` reports it as an empty result rather than an empty canvas.
  *   1 — a single node pair: one column.
  *   N — the interesting one. Folding, wrapping and stacking appear only with several
@@ -236,6 +236,8 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
       if (infos.has(id)) seeds.push(id)
     }
   }
+  // What is part of another thing has that thing for a partner, linked or not (ADR-207 D3, 2026-12-30).
+  for (const id of infos.keys()) if (!fuseInto.has(id) && parentOf(id) != null) seeds.push(id)
   const includedIds = new Set()
   for (const seed of seeds) {
     let cur = seed
@@ -364,7 +366,7 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
     edges.set(`contested:${a}\u2194${b}`, declaredArc(a, b, 'contested'))
   }
   // Nothing declared at all (原則 #31: 0 is a stated result).
-  const attached = [...nodes.values()].some(nd => nd.parentKind === 'fixed' || nd.parentKind === 'support')
+  const attached = [...nodes.values()].some(nd => nd.parentKind != null)
   if (edges.size === 0 && !attached) return empty
   for (const e of edges.values()) delete e.jointType
   // Canonical edge order — the z-stacking of two crossing links. The caller's list is
@@ -389,7 +391,9 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
     else roots.push(id)
   }
   roots.sort(byNameId)
-  for (const list of childrenOf.values()) list.sort(byNameId)
+  // A thing's own parts first, then what hangs from it: the two never share a wrapped row.
+  const partFirst = (id) => Number(isAttached(nodes.get(id)))
+  for (const list of childrenOf.values()) list.sort((a, b) => partFirst(a) - partFirst(b) || byNameId(a, b))
 
   // The tree as it is walked. A cycle in `parentId` leaves its members unreached from any
   // root; they are walked as roots of their own rather than dropped (原則 #11).
@@ -416,7 +420,7 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
   let rowX = 0, rowY = 0, rowH = 0, contentRight = 0
   for (const top of tops) {
     const block = fitTree(top, { nodes, kidsOf, avail, touch })
-    if (rowX > 0 && rowX + block.w > avail) { rowX = 0; rowY += rowH + TREE_GAP; rowH = 0 }
+    if (rowX > 0 && (block.railed || rowX + block.w > avail)) { rowX = 0; rowY += rowH + TREE_GAP; rowH = 0 }
     const at = { x: MARGIN + rowX, y: MARGIN + rowY }
     for (const it of block.items) {
       const nd = nodes.get(it.id)
@@ -481,7 +485,8 @@ const isAttached = (nd) => nd.parentKind === 'fixed' || nd.parentKind === 'suppo
 
 /**
  * One tree, folded to `avail`. Coordinates are the block's own, `x` its top's.
- * @returns {{w: number, h: number, x: number, items: object[], segs: Segment[]}}
+ * `railed`: its rail runs just left of it.
+ * @returns {{w: number, h: number, x: number, items: object[], segs: Segment[], railed?: boolean}}
  */
 function fitTree(top, { nodes, kidsOf, avail, touch }) {
   const rowH = touch ? 40 : 24
@@ -536,24 +541,30 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
     const kids = kidsOf.get(id)
     if (kids.length === 0) return under(id)
     if (listed.has(id)) return list(id)
+    // The top's rail runs in the margin, so that folding it costs no width; a branch's takes its own.
+    const indent = id === top ? 0 : INDENT
     const total = (blocks) => blocks.reduce((sum, b) => sum + b.w, 0)
     let blocks = kids.map(k => branch(k, budget))
     const wraps = kids.length > 1 && total(blocks) > budget
-    if (wraps) blocks = kids.map(k => branch(k, budget - INDENT))
+    if (wraps) blocks = kids.map(k => branch(k, budget - indent))
 
     /** @type {number[][]} indexes into `kids`, row by row */
     const rows = [[]]
     let used = 0
     blocks.forEach((b, i) => {
-      if (wraps && used > 0 && used + b.w > budget - INDENT) { rows.push([]); used = 0 }
+      const newKind = i > 0 && attached(kids[i]) !== attached(kids[i - 1])
+      if (wraps && used > 0 && (newKind || used + b.w > budget - indent)) { rows.push([]); used = 0 }
       rows[rows.length - 1].push(i)
       used += b.w
     })
 
     const head = under(id)
-    const all = kids.every(attached), rests = kids.every(supported)
-    const left = wraps ? INDENT : 0
-    const railX = 3
+    /** The look of a line that leads to all of these. */
+    const leadsTo = (ids) => ({ attached: ids.every(attached), support: ids.every(supported) })
+    /** What the rows from `r` on hold. */
+    const rowsFrom = (r) => rows.slice(r).flat().map(i => kids[i])
+    const left = wraps ? indent : 0
+    const railX = id === top ? -3 : 3
     const lay = rows.map(row => {
       let x = left
       return row.map(i => { const at = x; x += blocks[i].w; return at })
@@ -567,9 +578,12 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
     rows.forEach((row, r) => {
       const barY = y + DROP
       const xs = row.map((i, n) => lay[r][n] + blocks[i].x + shift)
-      const from = wraps ? railX : Math.min(x, xs[0]), to = Math.max(r === 0 ? x : 0, xs[xs.length - 1])
-      if (r === 0) segs.push({ x1: x, y1: y, x2: x, y2: barY, attached: all, support: rests })
-      if (to > from) segs.push({ x1: from, y1: barY, x2: to, y2: barY, attached: all, support: rests })
+      const here = leadsTo(row.map(i => kids[i]))
+      // The first row's bar starts at the stem, a later one's at the rail; the rail leaves the first bar on its left.
+      const from = r === 0 ? Math.min(x, xs[0]) : railX, to = Math.max(r === 0 ? x : 0, xs[xs.length - 1])
+      if (r === 0) segs.push({ x1: x, y1: y, x2: x, y2: barY, ...leadsTo(kids) })
+      if (r === 0 && rows.length > 1) segs.push({ x1: railX, y1: barY, x2: from, y2: barY, ...leadsTo(rowsFrom(1)) })
+      if (to > from) segs.push({ x1: from, y1: barY, x2: to, y2: barY, ...here })
       const kidY = barY + DROP + 1 + NODE_R - HALF_TOP
       let bottom = 0
       row.forEach((i, n) => {
@@ -579,10 +593,10 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
         bottom = Math.max(bottom, kidY + b.h)
         w = Math.max(w, lay[r][n] + shift + b.w)
       })
-      if (r < rows.length - 1) segs.push({ x1: railX, y1: barY, x2: railX, y2: bottom + DROP, attached: all, support: rests })
+      if (r < rows.length - 1) segs.push({ x1: railX, y1: barY, x2: railX, y2: bottom + DROP, ...leadsTo(rowsFrom(r + 1)) })
       y = bottom
     })
-    return { w, h: y, x, items, segs }
+    return { w, h: y, x, items, segs, railed: rows.length > 1 }
   }
 
   const natural = () => { memo.clear(); return branch(top, Infinity).w }

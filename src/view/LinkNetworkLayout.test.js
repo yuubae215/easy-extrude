@@ -246,7 +246,9 @@ test('a parentId cycle still places every member — as roots, never dropped', (
 // ── 3. Cardinality: 0 / 1 / N (原則 #31) ────────────────────────────────────
 
 test('0 links — an empty result, not an empty canvas', () => {
-  const { infos } = twoSolidScene()
+  const infos = new Map()
+  solidWithFrames(infos, { id: 'solidA', name: 'Base' })
+  solidWithFrames(infos, { id: 'solidB', name: 'Arm' })
   const out = computeLayout(infos, [])
 
   assert.equal(out.nodes.size, 0)
@@ -264,8 +266,18 @@ test('0 links drawn reserve no headroom — an absent thing is not pre-allocated
   assert.equal(links.length, 1)
 })
 
+test('0 links, but a thing with a part of its own — the two are drawn, and only they', () => {
+  const infos = new Map()
+  solidWithFrames(infos, { id: 'solidA', name: 'Base', userFrames: [{ id: 'cfA', name: 'Mount' }] })
+  solidWithFrames(infos, { id: 'solidB', name: 'Arm' })
+  const { nodes } = computeLayout(infos, [])
+  assert.deepEqual([...nodes.keys()].sort(), ['cfA', 'solidA'])
+  assert.equal(nodes.get('cfA').parentKind, 'owner')
+})
+
 test('0 links because every endpoint is missing from the scene', () => {
-  const { infos } = twoSolidScene()
+  const infos = new Map()
+  solidWithFrames(infos, { id: 'solidA', name: 'Base' })
   const out = computeLayout(infos, [link('ghost', 'deleted1', 'deleted2')])
   assert.equal(out.edges.size, 0)
   assert.equal(out.nodes.size, 0)
@@ -399,10 +411,13 @@ test('the cell keeps its branching at the panel\'s first width: only the workpie
     const { nodes } = computeLayout(infos, links, held, room)
     const listed = [...nodes.values()].filter(nd => nd.beside).map(nd => nd.label).sort()
     assert.deepEqual(listed, ['Workpiece 1', 'Workpiece 2', 'Workpiece 3'])
-    const onBench = [...nodes.values()].filter(nd => nd.parentId === 'solid_worktable')
+    const onBench = [...nodes.values()].filter(nd => nd.parentKind === 'support')
     assert.equal(onBench.length, 3)
     assert.equal(new Set(onBench.map(nd => nd.y)).size, 1, 'what rests on the bench stands side by side')
-    assert.equal(nodes.get('solid_worktable').x, onBench.map(nd => nd.x).sort((a, b) => a - b)[1])
+    // The bench's own part has the row above them to itself, straight under the bench.
+    const own = [...nodes.values()].find(nd => nd.label === 'Workbench top center')
+    assert.equal(own.x, nodes.get('solid_worktable').x)
+    assert.ok(own.y < onBench[0].y)
   }
 })
 
@@ -574,11 +589,11 @@ function compiledScene(file) {
 const roots = (layout) => [...layout.nodes.values()].filter(n => n.layer === 0).map(n => n.label).sort()
 const drawnArcs = (layout) => [...layout.edges.values()].filter(e => !e.tree)
 
-test('S3: the pick & place template hangs — 2 roots, depth 4, 1 arc', () => {
+test('S3: the pick & place template hangs — 2 roots, depth 5, 1 arc', () => {
   const { infos, links, held } = compiledScene('layout_pick_place_cell.json')
   const layout = computeLayout(infos, links, held)
   assert.deepEqual(roots(layout), ['Power inlet (100V)', 'Workbench'])
-  assert.equal(layout.depth, 4)
+  assert.equal(layout.depth, 5)   // … robot mounting surface, robot_base, tcp
   assert.equal(drawnArcs(layout).length, 1, 'only the power connection is left as an arc')
   // A workpiece hangs under the bin's floor frame — the frame it is fixed to.
   for (const id of ['solid_work_1', 'solid_work_2', 'solid_work_3']) {
@@ -732,9 +747,12 @@ test('S3: an attached elbow is styled apart from an owner elbow; a shared bar on
   assert.equal(stem.attached, true)
   assert.equal(stem.support, false, 'fixed, not only standing')
   // What stands on the workbench hangs by a line of its own kind (ADR-225).
-  const bench = [...layout.nodes].find(([, n]) => n.label === 'Workbench')[1]
-  const under = segs.find(s => s.x1 === bench.x && s.x2 === bench.x && s.y1 === bench.box.y + bench.box.h)
-  assert.equal(under.support, true)
+  const pedestal = layout.nodes.get('solid_robot_pedestal'), centre = [...layout.nodes.values()].find(n => n.label === 'Workbench top center')
+  const into = (nd) => segs.find(s => s.x1 === nd.x && s.x2 === nd.x && s.y2 > s.y1 && s.y2 < nd.y && s.y2 > nd.y - 12)
+  assert.equal(into(pedestal).support, true)
+  // … and its bar too, while the bench's own part keeps its solid line.
+  assert.ok(segs.some(s => s.support && s.y1 === s.y2 && s.y1 === into(pedestal).y1 && s.x2 > s.x1))
+  assert.deepEqual([into(centre).support, into(centre).attached], [false, false])
 })
 
 test('ADR-225: a thing fixed to what it also stands on has one line, not two', () => {
