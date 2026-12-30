@@ -194,17 +194,19 @@ export class Solid {
   }
 
   /**
-   * Decomposes 8 world corners back into the primary triple.
-   * Uses the centroid of the given worldCorners as the new _position.
-   * Called by MoveCommand.apply() to restore from legacy world-corner snapshots.
+   * Decomposes 8 world corners back into the primary triple, keeping the body-frame origin
+   * where it is in the body. A snapshot of the same shape somewhere else therefore changes
+   * `_position` alone: `localCorners` stay what the other commands recorded. (Taking the centroid
+   * as the new origin moved the frame after an extrude, and undoing that extrude then wrote
+   * corners of the old frame into the new one — Issue 608.)
+   * Called by MoveCommand.apply() to restore from world-corner snapshots.
    * @param {Vector3[]} worldCorners  8 world-space positions (snapshot from before the move)
    */
   setWorldCorners(worldCorners) {
-    // New _position = centroid of snapshot
-    this._position.set(0, 0, 0)
-    for (const c of worldCorners) this._position.add(c)
-    this._position.divideScalar(worldCorners.length)
-    // localCorners[i] = Q⁻¹ × (worldCorner - centroid)
+    const mean = (points) => points.reduce((sum, p) => sum.add(p), new Vector3()).divideScalar(points.length)
+    const localCentre = mean(this.localCorners)
+    this._position.copy(mean(worldCorners)).sub(localCentre.applyQuaternion(this.orientation))
+    // localCorners[i] = Q⁻¹ × (worldCorner - _position)
     const invQ = this.orientation.clone().invert()
     for (let i = 0; i < 8; i++) {
       this.localCorners[i].copy(worldCorners[i]).sub(this._position).applyQuaternion(invQ)
