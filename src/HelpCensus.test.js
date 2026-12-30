@@ -16,6 +16,8 @@ import { HELP_SEARCH_WORDS } from './view/HelpSearchWords.js'
 import { OVERFLOW_VERBS, menuFor, SURFACE_TOGGLES } from './view/HeaderEntrances.js'
 import { SCENE_FORMS } from './view/NavigatorSides.js'
 import { PROPERTIES_GROUPS } from './view/PropertiesGroups.js'
+import { TOOL_ICON, HEADER_ICON, helpIcon } from './view/HelpIcons.js'
+import { HELP_FIGURES, PANEL } from './view/HelpFigures.js'
 import { PLACE_TOOLS } from './controller/place/PlaceToolController.js'
 
 const devices = [false, true].flatMap(touch => [false, true].map(narrow => ({ touch, narrow })))
@@ -111,4 +113,34 @@ test('a row is found by what one would say, in either language', () => {
   ]) assert.ok(found(typed).slice(0, 2).includes(id), `${typed}: ${found(typed)}`)
   assert.equal(found('').length, HELP_TOPICS.length)
   assert.deepEqual(found('zzz'), [])
+})
+
+test('the picture beside a word is the one its button has', () => {
+  const tools = source('src/controller/UIStateManager.js')
+  /** @type {Set<string>} */
+  const onScreen = new Set([
+    ...[...tools.matchAll(/ICONS\.(\w+),\s*'([^']+)'\)/g)].map(m => `${m[2]}: ${m[1]}`),
+    ...[...tools.matchAll(/icon: (?:\w+ \? ICONS\.(\w+) : )?ICONS\.(\w+),\s*label: (?:\w+ \? '([^']+)' : )?'([^']+)'/g)]
+      .flatMap(m => [m[1] && `${m[3]}: ${m[1]}`, `${m[4]}: ${m[2]}`]).filter(Boolean),
+  ])
+  assert.deepEqual(Object.entries(TOOL_ICON).map(([w, k]) => `${w}: ${k}`).sort(), [...onScreen].sort(), 'src/view/HelpIcons.js and the tool row')
+  const header = source('src/components/Header/Header.jsx') + source('src/components/Header/HeaderMenus.jsx')
+  for (const [word, key] of Object.entries(HEADER_ICON)) {
+    const line = header.split('\n').find(l => (l.includes(`word="${word}"`) || (word === 'Properties' && l.includes('PROPERTIES_PANEL).label'))) && /icon/i.test(l))
+    assert.ok(line && (line.includes(`icon="${key}"`) || line.includes(`iconFor('${key}')`)), `${word} has another picture in the header than ${key}`)
+  }
+  for (const verb of OVERFLOW_VERBS) for (const row of menuFor(verb).items) assert.ok(helpIcon(row.label), row.label)
+})
+
+test('a drawing belongs to a row, speaks of the device in hand, and stays in its frame', () => {
+  const label = piecesOf('label')
+  for (const [id, draw] of Object.entries(HELP_FIGURES)) {
+    assert.ok(HELP_TOPICS.some(t => t.id === id), id)
+    for (const touch of [true, false]) for (const { says, shapes, wide } of draw(touch)) {
+      assert.ok(!(touch ? /click|mouse|button|wheel/i : /finger|pinch|\bpress/i).test(says), `${id}: ${says}`)
+      assert.ok(!shapes.some(s => s.kind === (touch ? 'mouse' : 'finger')), `${id}: ${says}`)
+      for (const p of stepPieces(says)) if (p.kind === 'label') assert.ok(label.has(p.text), p.text)
+      for (const s of shapes) if ('y' in s) assert.ok(s.x >= 8 && s.x <= (wide ? 2 : 1) * PANEL.w - 8 && s.y >= 8 && s.y <= PANEL.h - (s.kind === 'finger' ? 9 : 4), `${id}: ${s.kind} at ${s.x} ${s.y}`)
+    }
+  }
 })

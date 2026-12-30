@@ -7,6 +7,9 @@ import { hasFinePointer } from '../../view/Viewport.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { enterMotion } from '../../view/ChromeMath.js'
+import { helpIcon } from '../../view/HelpIcons.js'
+import { iconMarkup } from '../../view/IconMarkup.js'
+import { HelpFigure } from './HelpFigure.jsx'
 
 /**
  * HelpScreen — look up how to do something by what one wants to do (ADR-249).
@@ -97,8 +100,9 @@ function Topic({ topic, facts, size, open, onPress, onGo }) {
       </button>
       {open && (
         <div style={{ padding: '0 0 14px' }}>
+          <HelpFigure id={topic.id} touch={facts.touch} words={words} />
           <ol style={{ margin: 0, padding: steps.length > 1 ? '0 0 0 20px' : 0, listStyle: steps.length > 1 ? 'decimal' : 'none', fontSize: 14, lineHeight: '24px' }}>
-            {steps.map((s, i) => <li key={i}>{stepPieces(s).map((p, k) => (p.kind === 'text' ? p.text : <Mark key={k} {...p} />))}</li>)}
+            {steps.map((s, i) => <li key={i}>{words(s)}</li>)}
           </ol>
           {topic.go && (
             <button type="button" onClick={() => onGo(topic.go)} style={{
@@ -112,9 +116,15 @@ function Topic({ topic, facts, size, open, onPress, onGo }) {
   )
 }
 
-/** A word that is on the screen, or a key. */
+const words = said => stepPieces(said).map((p, k) => (p.kind === 'text' ? p.text : <Mark key={k} {...p} />))
+
+/** A word that is on the screen, with the picture its button has there; or a key. */
 function Mark({ kind, text }) {
-  return kind === 'key'
-    ? <kbd style={{ padding: '1px 5px', borderRadius: 4, border: `1px solid ${COLOR.border}`, background: COLOR.surfaceRaised, fontFamily: 'inherit', fontSize: 12 }}>{text}</kbd>
-    : <b style={{ padding: '1px 5px', borderRadius: 4, background: COLOR.surfaceRaised, fontWeight: 600, fontSize: 13 }}>{text}</b>
+  if (kind === 'key') return <kbd style={{ padding: '1px 5px', borderRadius: 4, border: `1px solid ${COLOR.border}`, background: COLOR.surfaceRaised, fontFamily: 'inherit', fontSize: 12 }}>{text}</kbd>
+  const icon = helpIcon(text)
+  return (
+    <b style={{ padding: '1px 5px', borderRadius: 4, background: COLOR.surfaceRaised, fontWeight: 600, fontSize: 13, whiteSpace: icon || text.length < 20 ? 'nowrap' : undefined }}>
+      {icon && <span aria-hidden="true" data-help-icon style={{ display: 'inline-flex', verticalAlign: '-3px', marginRight: 4 }} dangerouslySetInnerHTML={iconMarkup(icon)} />}{text}
+    </b>
+  )
 }

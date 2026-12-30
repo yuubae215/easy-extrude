@@ -41,6 +41,22 @@ test('looked up in Japanese, it says the steps and opens the place; coming back,
   await expect(page.getByRole('dialog', { name: 'Help' })).toHaveCount(0)
 })
 
+test('the steps carry the pictures of their buttons, and a gesture is drawn', async ({ page }) => {
+  await boot(page)
+  await openHelp(page)
+  for (const id of ['view', 'pull', 'measure', 'link', 'flow-next']) {
+    await row(page, id).getByRole('button').first().tap()
+    await expect(row(page, id).locator('[data-help-figure] svg').first()).toBeVisible()
+    await row(page, id).scrollIntoViewIfNeeded()
+    if (process.env.SHOT) await page.waitForTimeout(400)
+    await shot(page, `help-fig-${id}`)
+  }
+  await row(page, 'move').getByRole('button').first().tap()
+  await expect(row(page, 'move').locator('[data-help-icon] svg')).toHaveCount(8)
+  await shot(page, 'help-icons')
+  expect(await page.locator('[data-help-list]').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+})
+
 test('what it says works: measure from its button, and nothing found has a way out', async ({ page }) => {
   await boot(page)
   await openHelp(page)
@@ -64,6 +80,10 @@ test.describe('with a keyboard', () => {
     await expect(page.locator('[data-help-topic]').first()).toBeVisible()
     await page.locator('[data-help-topic="move"]').getByRole('button').first().click()
     await shot(page, 'help-3')
+    await page.getByLabel('Search the help').fill('view')
+    await page.locator('[data-help-topic="view"]').getByRole('button').first().click()
+    await expect(page.locator('[data-help-figure="view"]')).toContainText('Right button: turn')
+    await shot(page, 'help-4')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog', { name: 'Help' })).toHaveCount(0)
     expect(await page.evaluate(() => window.__easyExtrude.selectionState().names)).not.toEqual([])

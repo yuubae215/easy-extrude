@@ -269,6 +269,7 @@ This directory records the project's design decisions.
 | [ADR-248](ADR-248-the-flow-is-seen-and-joined-in-the-app.md) | **物の流れを、アプリの中で図を見ながらつなぐ** (当事者の返事 2026-12-30。D1 流れの読み方は 1 つ。D2 置き場を押すと次に取る人を聞く。D3 人は立ち位置に運搬を持たせる。D4 人の時間は見積もらない) | Accepted | 2026-12-30 | ADR-247, ADR-181, ADR-168, ADR-205 |
 | [ADR-249](ADR-249-help-is-looked-up-by-what-one-wants-to-do.md) | **操作は、やりたいことから引く** (当事者の依頼 2026-12-30。D1 1 行は 1 つのやりたいこと。D2 入口は `Help` と `?`。D3 探す言葉は日英、手順は英語。D4 食い違いは検査が両方向に落とす) | Accepted | 2026-12-30 | ADR-108, ADR-113, ADR-161 |
 | [ADR-250](ADR-250-a-place-is-where-things-change-hands.md) | **置き場とは、物の持ち手が変わる所、または流れの始まりと終わり** (当事者「リンチのノードの定義を使えば良い」2026-12-30。D1 定義を画面に書く。D2 図の中で Hub を足す。D3 画面だけの置き場は運搬と一緒に要件へ入る。D4 線は箱を突き抜けない) | Accepted | 2026-12-30 | ADR-248, ADR-181, ADR-163 |
+| [ADR-251](ADR-251-the-help-shows-the-button-and-draws-the-gesture.md) | **ヘルプは、ボタンの絵を見せ、指の動きを図にする** (当事者「図つき？」2026-12-30。D1 ボタンの名前に絵を並べる。D2 図は指の動きと 2 つの物の関係だけ。D3 絵の食い違いは検査が落とす) | Accepted | 2026-12-30 | ADR-249, ADR-100 |
 
 ## How to Add a New ADR
 

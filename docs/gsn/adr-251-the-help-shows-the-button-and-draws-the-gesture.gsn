@@ -1,0 +1,131 @@
+GOALS adr_251_the_help_shows_the_button_and_draws_the_gesture
+
+goal TheHelpIsSeen
+uuid 463105a1-8bdd-4224-889c-4e1cede6df9b
+summary "ADR-251 は C_support を下げる: 手順を読んだ人が、どのボタンか、指をどう動かすかを、読み解かずに分かる"
+state Approved
+labels schema-adr, adr-251, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-251-the-help-shows-the-button-and-draws-the-gesture.md"
+
+    context HowItWasBefore
+    uuid 5010869f-2904-411c-b579-def7b4c794f1
+    summary "現状: ヘルプは文字だけで、指の動きも文で読む (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 0cf654c2-ca42-480d-a7dc-c0c28c67951f
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 821311c8-34d0-460f-838d-161397a2c8aa
+        summary "結論まで安く速く着く: 画面の絵をそのまま使い、図は言葉で伝わりにくい 5 つから始める"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid d7f56379-4514-4d47-948a-7967a82bd7a2
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 17654cbe-371d-47a6-af64-4c31f16fc13e
+                summary "1 段で、スマホの幅に図と手順が一緒に収まると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 0ae64665-96f9-4641-9102-2d6827b4196f
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 6fbc69ca-5ba0-4516-8e86-9f8a12acbe5e
+                    summary "スマホの幅で、図と絵が出て、はみ出さないことを問う"
+                    artifacts
+                    - "e2e/help-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 3cb73848-186f-43a5-a2f6-a3aa620bb4c2
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 2b7680cc-6336-4c17-94ae-cdd3501474b7
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 881ee733-6b2f-4e1b-a49f-29e70ba90fd0
+                summary "ボタンの名前に絵を並べる"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 9a7d6cb4-7162-4834-9bb3-592f4226f8f5
+                    summary "一般形: 探す物の姿を見せる"
+
+                    justification D1Rejected
+                    uuid a35f8aa3-cba5-4a2a-acf2-1c4775a812a8
+                    summary "却下: 画面の写真 — 直した日に古くなる"
+
+                    solution D1Evidence
+                    uuid 791c9136-58ec-4a7e-9e97-85a5bcb823a8
+                    summary "手順の中に、画面のボタンと同じ絵が出ることを問う"
+                    artifacts
+                    - "e2e/help-phone.spec.js"
+
+                goal D2Decision
+                uuid 3bff3183-be45-459e-93b8-22fd0c4ae52f
+                summary "指の動きと 2 つの物の関係だけを図にする"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 30727877-99ea-4bbe-bca8-7d69a647e413
+                    summary "一般形: 言葉で長くなる物だけ描く。崩れ: 止まった図で動きを言う"
+
+                    justification D2Rejected
+                    uuid b8043515-f185-4186-a8ec-5d38f6ac2f19
+                    summary "却下: すべての行に図 — 読む物が増える"
+
+                    solution D2Evidence
+                    uuid 51f8bf61-ce75-41b3-9069-1bdc6f544b16
+                    summary "図が指とマウスで描き分けられ、枠に収まることを問う"
+                    artifacts
+                    - "src/HelpCensus.test.js"
+
+                goal D3Decision
+                uuid d7bac96e-dfe8-4fbc-8d58-58b100965152
+                summary "絵の食い違いを検査が落とす"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 200d4b76-a436-4821-b91e-20fb93896830
+                    summary "一般形: 写しを元と突き合わせる"
+
+                    justification D3Rejected
+                    uuid b24d09b5-3349-4611-b4f1-d7f3f5dd2735
+                    summary "却下: 気をつけて直す — 絵を直した人はヘルプを思い出さない"
+
+                    solution D3Evidence
+                    uuid 0b56ed93-8292-453a-b9c2-d1369bc29f72
+                    summary "ヘルプの絵と画面の絵の差が 0 であることを問う"
+                    artifacts
+                    - "src/HelpCensus.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 88527bba-b211-4f72-8552-33b138c60387
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid dd90da92-6117-4901-9517-a4639fb3388c
+            summary "残しと崩れごとに論じる"
+
+                goal TheDrawingStandsStill
+                uuid eedb1660-ede0-4ee2-9507-773dde041cd8
+                summary "動きを、止まった図と矢印で言うことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhen
+                    uuid ae4fc470-7efe-4074-80ae-9bae7ecea320
+                    summary "崩れを開き直す条件: 図を見ても動かし方が分からないと当事者が言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 67603dbd-a072-4171-a2cd-d9abdc416b57
+                    summary "図の下に言葉があることを見る"
+                    artifacts
+                    - "src/HelpCensus.test.js"
