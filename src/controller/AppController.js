@@ -60,6 +60,7 @@ import { downloadSceneJson }          from '../service/SceneExporter.js'
 import { stepBytes, stepThingsOf } from '../service/StepExporter.js'
 import { flowBpmn } from '../service/FlowExporter.js'
 import { flowGraph } from '../domain/flowGraph.js'
+import { createAddAnnotationCommand } from '../command/AddAnnotationCommand.js'
 import { HELP_PLACE } from '../view/HelpTopics.js'
 import { NAVIGATOR_SIDE } from '../view/NavigatorSides.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
@@ -2473,6 +2474,17 @@ export class AppController {
     return frame.id
   }
 
+  /**
+   * Adds a hub for the flow (ADR-250 D2). The panel that asked keeps what it was showing.
+   * @param {string} [nearId]  who carries: it stands beside them until it is moved
+   * @returns {string} its id
+   */
+  _addHub(nearId) {
+    const hub = this._service.addHub(nearId, { camera: this._sceneView.camera, renderer: this._sceneView.renderer, container: document.body })
+    this._commandStack.push(createAddAnnotationCommand(hub, this._service, () => { if (this._scene.activeId === hub.id) this._selMgr.clearSelection() }))
+    return hub.id
+  }
+
   _addCamera() {
     if (this._scene.selectionMode === 'edit') this.setMode('object')
     const frame = this._service.addCamera()
@@ -3292,6 +3304,9 @@ export class AppController {
   _restoreSelectionAfterProjection() {
     const kept = this._selectionBeforeProjection
     this._selectionBeforeProjection = null
+    // Something else was selected while the scene was made again: that is the newer choice (ADR-250 D2).
+    const now = this._scene.activeId
+    if (now && now !== kept?.activeId && this._scene.getObject(now)) return
     let idByRef = null
     const next = selectionAfterProjection(kept, {
       exists:      (id)  => !!this._scene.getObject(id),
@@ -5522,6 +5537,7 @@ export class AppController {
     useUIStore.getState().actions.registerCallback('onExportStep', () => this._exportStep())
     useUIStore.getState().actions.registerCallback('onExportFlow', () => this._exportFlow())
     useUIStore.getState().actions.registerCallback('onAddPersonToFlow', () => this._addPerson(false))
+    useUIStore.getState().actions.registerCallback('onAddHubToFlow', (nearId) => this._addHub(nearId))
     this._uiView.onImportJson(() => this._triggerImportSceneJson())
 
     // Context DSL demo via URL param (?demo=context) — same path as the

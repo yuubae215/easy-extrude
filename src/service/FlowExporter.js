@@ -21,8 +21,9 @@ const xml = (/** @type {string} */ s) => s.replace(/[\u0000-\u0008\u000b\u000c\u
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\n/g, '&#10;')
 
 /** What a place is, in words. */
-export function placeWords(/** @type {{node: {kind?: string, arrangement?: string}|null, missing: boolean}} */ { node, missing }) {
+export function placeWords(/** @type {{node: {kind?: string, arrangement?: string}|null, placeType: string|null, missing: boolean}} */ { node, placeType, missing }) {
   if (missing) return 'not on the screen'
+  if (!node?.kind && placeType) return placeType.toLowerCase()
   return node?.kind ? [node.kind, node.arrangement].filter(Boolean).map(w => localize(w, 'en')).join(', ') : 'kind not declared'
 }
 

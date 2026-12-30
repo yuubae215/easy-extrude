@@ -53,6 +53,11 @@ test('a person has a lane, and carriers two rows apart are joined through the on
   assert.equal(of('DataStoreReference').length, 4, 'each place once')
 })
 
+test('a hub is a place, and says so', async () => {
+  const { of } = await read([robot('r', 'R', [{ from: 'conv', to: 'h', steps: [] }]), CONVEYOR, { ...place('h', 'Hub'), placeType: 'Hub' }])
+  assert.equal(of('DataStoreReference')[1].name, 'Hub\n(hub)')
+})
+
 test('what nobody declared is said, never filled in', async () => {
   const { rows, notes, file, process, of } = await read([
     robot('r', 'R', [{ from: 'conv', to: 'gone' }], null), robot('idle', 'Idle', []), CONVEYOR,

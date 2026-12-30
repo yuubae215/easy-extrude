@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { flowPicture } from '../../view/FlowPicture.js'
@@ -18,7 +18,7 @@ import { ChoiceSelect } from '../NPanel/ChoiceSelect.jsx'
  *
  * Holds which move is pressed and what is being filled in; the rest is its props.
  */
-const NEW_PERSON = '+ a new person'
+const NEW_PERSON = '+ a new person', NEW_HUB = '+ a new hub'
 const moveKey = (m) => `${m.lane} ${m.key}`
 const STEP_WORD = Object.freeze({ [TRANSFER_STEP.INSPECT]: 'inspect', [TRANSFER_STEP.PROCESS]: 'process' })
 const stepsWords = (steps) => (steps === null ? 'not declared' : steps.length ? steps.map(s => STEP_WORD[s]).join(' → ') : 'carry')
@@ -26,11 +26,12 @@ const stepsWords = (steps) => (steps === null ? 'not declared' : steps.length ? 
 export function FlowView({ flow, width, selectedIds, callbacks }) {
   const touch = !hasFinePointer()
   const [pressed, setPressed] = useState(null)   // a move's key
+  const [awaited, setAwaited] = useState(null), [newHub, setNewHub] = useState(null)
   const picture = useMemo(() => flowPicture(flow, { width: width - 1, touch }), [flow, width, touch])
   const move = flow.moves.find(m => moveKey(m) === pressed) ?? null
   const place = move ? null : flow.places.find(p => selectedIds.includes(p.id)) ?? null
   const lane = move || place ? null : flow.lanes.find(l => selectedIds.includes(l.id)) ?? null
-  const select = (id) => { setPressed(null); callbacks.outlinerOnSelect?.(id) }
+  const select = (id) => { setPressed(null); setAwaited(null); callbacks.outlinerOnSelect?.(id) }
 
   /** What one carrier declared, as `transfers` holds it. */
   const declaredOf = (carrierId) => {
@@ -41,8 +42,21 @@ export function FlowView({ flow, width, selectedIds, callbacks }) {
   const write = (carrierId, list) => callbacks.onSetRobotTransfers?.(carrierId, list)
   const add = (who, from, to) => {
     const carrier = who === NEW_PERSON ? callbacks.onAddPersonToFlow?.() : who
-    if (carrier && write(carrier, [...(who === NEW_PERSON ? [] : declaredOf(who)), { from, to }])) select(to)
+    if (!carrier) return
+    const at = (end) => (end === NEW_HUB ? callbacks.onAddHubToFlow?.(carrier) : end), said = who === NEW_PERSON ? [] : declaredOf(who)
+    if (write(carrier, [...said, { from: at(from), to: at(to) }])) setAwaited({ carrier, count: said.length + 1, hub: from === NEW_HUB || to === NEW_HUB })
   }
+  // The chain goes on from where it was put. A thing that entered the requirements with the
+  // move has a new id (ADR-250 D3), so what to select is read back from the flow.
+  useEffect(() => {
+    if (!awaited) return
+    const lane = flow.lanes.findIndex(l => l.id === awaited.carrier), said = flow.moves.filter(m => m.lane === lane)
+    if (said.length !== awaited.count) return
+    setAwaited(null)
+    const { to } = said.find(m => m.order === awaited.count - 1)
+    setNewHub(awaited.hub ? to : null)
+    select(to)
+  }, [flow, awaited])
 
   const size = touch ? 44 : 24
   const look = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'absolute', boxSizing: 'border-box',
@@ -102,7 +116,7 @@ export function FlowView({ flow, width, selectedIds, callbacks }) {
           ? <MoveStrip key={pressed} move={move} who={flow.lanes[move.lane].name} nameOf={id => flow.places.find(p => p.id === id)?.name} size={size}
               onSteps={steps => write(flow.lanes[move.lane].id, declaredOf(flow.lanes[move.lane].id).map((t, i) => (i !== move.order ? t : { from: t.from, to: t.to, ...(steps ? { steps: steps.map(kind => ({ kind })) } : {}) })))}
               onRemove={() => { setPressed(null); write(flow.lanes[move.lane].id, declaredOf(flow.lanes[move.lane].id).filter((_, i) => i !== move.order)) }} />
-          : <JoinStrip key={place?.id ?? lane?.id ?? 'none'} flow={flow} place={place} lane={lane} size={size} onAdd={add} />}
+          : <JoinStrip key={place?.id ?? lane?.id ?? 'none'} flow={flow} place={place} lane={lane} size={size} onAdd={add} moveIt={!!place && place.id === newHub} />}
       </div>
     </div>
   )
@@ -133,19 +147,20 @@ function MoveStrip({ move, who, nameOf, size, onSteps, onRemove }) {
 }
 
 /** Say one more move. What is selected fills in its end of it. */
-function JoinStrip({ flow, place, lane, size, onAdd }) {
+function JoinStrip({ flow, place, lane, size, onAdd, moveIt }) {
   const [who, setWho] = useState(lane?.id ?? ''), [from, setFrom] = useState(place?.id ?? ''), [to, setTo] = useState('')
   const taken = who && flow.moves.some(m => flow.lanes[m.lane].id === who && m.key === transferKey({ from, to }))
   const ready = who && from && to && from !== to && !taken
   const row = { display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, minHeight: size }
   const label = { width: 34, flexShrink: 0, color: COLOR.textSecondary }
-  const ends = (other) => flow.endpoints.map(e => ({ value: e.id, label: e.label, disabled: e.id === other }))
+  const ends = (other) => [...flow.endpoints.map(e => ({ value: e.id, label: e.label, disabled: e.id === other })), { value: NEW_HUB, label: NEW_HUB, disabled: other === NEW_HUB }]
   return (
     <>
       <div style={{ overflowWrap: 'anywhere' }}>
         {place ? <>Who takes from <b>{place.name}</b> next?</> : lane ? <>What does <b>{lane.name}</b> move?</>
           : flow.moves.length ? 'Tap a place to say who takes from it next, or a box to say what happens on the way.' : 'Say who moves something, and from where to where.'}
       </div>
+      {moveIt && <div style={{ color: COLOR.textSecondary }}>The new hub stands beside who carries. Move it in the 3D view to where it is.</div>}
       {!lane && <div style={row}><span style={label}>who</span><ChoiceSelect label="who" testId="flow-who" value={who} onChange={setWho}
         options={[...flow.lanes.map(l => ({ value: l.id, label: l.name })), { value: NEW_PERSON, label: NEW_PERSON }]} /></div>}
       {!place && <div style={row}><span style={label}>from</span><ChoiceSelect label="from" testId="flow-from" value={from} onChange={setFrom} options={ends(to)} /></div>}
@@ -153,7 +168,7 @@ function JoinStrip({ flow, place, lane, size, onAdd }) {
       <button type="button" data-testid="flow-add" disabled={!ready} style={{ ...buttonStyle(size, !!ready), width: '100%', marginTop: 6 }} onClick={() => onAdd(who, from, to)}>
         {taken ? 'Already said' : ready ? 'Add this move' : 'Choose who, from and to'}
       </button>
-      {flow.endpoints.length < 2 && <div style={{ marginTop: 4, color: COLOR.textSecondary }}>A move needs two things on the screen, such as a conveyor and a pallet.</div>}
+      {!place && <div style={{ marginTop: 4, color: COLOR.textSecondary }}>A place is where things change hands, or where they start or end. Nothing stands there yet? Choose {NEW_HUB}.</div>}
     </>
   )
 }

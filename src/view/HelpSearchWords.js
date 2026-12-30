@@ -39,6 +39,7 @@ export const HELP_SEARCH_WORDS = Object.freeze({
   frame: ['point', 'coordinate', 'tcp', '座標系', 'フレーム', '点', '把持位置', '基準'],
   'flow-say': ['transfer', 'pick', 'swimlane', '運', '流れ', '搬送', 'フロー', 'どこから', 'どこへ', 'レーン'],
   'flow-next': ['swimlane', 'chain', 'join', '次', '渡す', '受け渡', 'またぐ', '跨', 'スイムレーン', 'レーン', '流れ', 'つな'],
+  'flow-hub': ['hub', 'node', 'buffer', 'ノード', 'ハブ', '置き場', '仮置', '受け渡', '中継', '流れ'],
   'flow-steps': ['inspect', 'process', '検査', '加工', '途中', '手順', '工程', '流れ'],
   'flow-node': ['pallet', 'conveyor', 'パレット', 'コンベア', 'コンベヤ', '種類', '機械', '置き場'],
   grasp: ['pick', 'grip', '把持', '掴め', 'つかめ', '取れ', '持てる'],

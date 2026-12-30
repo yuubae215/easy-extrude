@@ -43,6 +43,21 @@ test('nothing in the picture lies on anything else, and all of it can be pressed
   }
 })
 
+test('two moves from one place do not read as one after the other: no line runs through a box', () => {
+  const g = flowGraph([robot('r', [move('a', 'b'), move('a', 'c')]), person('p', [move('c', 'd'), move('b', 'd')]), ...things('a', 'b', 'c', 'd')])
+  const pic = flowPicture(g, { width: 260, touch: true }), boxes = [...pic.places.values(), ...pic.moves.values()]
+  for (const { key, path } of pic.lines) {
+    let [x, y] = [0, 0]
+    for (const [, op, one, two] of path.matchAll(/([MHV])([\d.]+)(?: ([\d.]+))?/g)) {
+      const [px, py] = [x, y]
+      if (op === 'M') { x = +one; y = +two; continue }
+      if (op === 'H') x = +one; else y = +one
+      const crossed = boxes.filter(b => Math.max(px, x) > b.x + 0.5 && Math.min(px, x) < b.x + b.w - 0.5 && Math.max(py, y) > b.y + 0.5 && Math.min(py, y) < b.y + b.h - 0.5)
+      assert.deepEqual(crossed, [], key)
+    }
+  }
+})
+
 test('a person carries, and is not a place', () => {
   const p = person('p', null)
   assert.equal(carriesThings(p), true)

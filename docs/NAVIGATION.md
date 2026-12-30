@@ -112,6 +112,7 @@ ADR の正準インデックスは `docs/adr/README.md` (`/adr <topic>` で検�
 | STEP で書き出す / CAD に渡す / `Export as STEP` / `original` / `Left out` / ロボットを円柱で出す | **ADR-246**, `src/service/StepExporter.js` (何を出すか), `src/step/stepFile.js` (書き手), `src/step/stepOriginal.js` (元の STEP を入れる) |
 | 物の流れを渡す / BPMN / bpmn.io / `Export the flow` / `EXPORT_ONLY` | **ADR-247**, `src/service/FlowExporter.js` |
 | 流れの図 / スイムレーン / 人のレーン / `Scene → Flow` / `Add → Person` | **ADR-248**, `src/domain/flowGraph.js`, `src/view/FlowPicture.js`, `src/components/Outliner/FlowView.jsx` |
+| 置き場の定義 / Hub を置き場にする / `+ a new hub` | **ADR-250**, `src/domain/flowGraph.js`, `src/components/Outliner/FlowView.jsx`, `ContextController.declareRobotTransfers` |
 | ヘルプ / 操作の引き方 / 操作を足したときの説明 / `HelpCensus` | **ADR-249**, `src/view/HelpTopics.js`, `src/view/HelpSearchWords.js`, `src/components/Help/HelpScreen.jsx` |
 | 掴む姿勢・置く姿勢 / 置ける / 置き先 / 持ち替え / `can_grip` / `can_place` / `putPlace` / 手首カメラ / `lookDistance` | **ADR-214**, `src/context/GripPreconditions.js`, `src/robotics/gripSurvey.js`, `src/context/WristCamera.js`, `src/context/PoseChecks.js`, `src/domain/putPlace.js`, `src/components/NPanel/declarations/PutPlaceDeclarations.jsx` |
 | 見る場所 / ワークの一部だけ写ればよい / 刻印・穴・角 / place to look at / `lookArea` / `margin` / ずれの余裕 / `faces_away` | **ADR-208**, `src/domain/lookPlace.js`, `src/context/SensingPreconditions.js`, `src/controller/LookPlaceController.js`, `src/components/NPanel/declarations/LookPlaceDeclarations.jsx`, `src/controller/handler/LookAreaDrawHandler.js` (面になぞって置く — ADR-210) |

@@ -9,8 +9,8 @@
 
 /** px. A finger needs 44 (原則: touch targets). */
 const SIZE = Object.freeze({
-  touch: Object.freeze({ head: 44, place: 44, move: 44, gap: 20, column: 100, side: 6 }),
-  mouse: Object.freeze({ head: 34, place: 34, move: 28, gap: 18, column: 92, side: 6 }),
+  touch: Object.freeze({ head: 44, place: 44, move: 44, gap: 20, column: 108, side: 11 }),
+  mouse: Object.freeze({ head: 34, place: 34, move: 28, gap: 18, column: 100, side: 11 }),
 })
 
 /**
@@ -41,19 +41,36 @@ export function flowPicture({ lanes, places, moves }, { width, touch }) {
   const moveKey = (/** @type {import('../domain/flowGraph.js').FlowMove} */ m) => `${m.lane} ${m.key}`
   const moveBox = new Map(moves.map(m => [moveKey(m), box(m.lane, moveTop[m.rank], m.slot, s.move, 8)]))
 
-  /** Out of the bottom of one, into the top of the other; one that leads back up goes round the side. */
-  const path = (/** @type {Box} */ a, /** @type {Box} */ b) => {
-    const x1 = a.x + a.w / 2, y1 = a.y + a.h, x2 = b.x + b.w / 2, y2 = b.y
-    if (y2 >= y1) { const mid = y2 - s.gap / 2; return x1 === x2 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}V${mid}H${x2}V${y2}` }
-    const side = Math.max(a.x + a.w, b.x + b.w) + 3
-    return `M${a.x + a.w} ${a.y + a.h / 2}H${side}V${b.y + b.h / 2}H${b.x + b.w}`
+  /** Is this the lowest of what stands in its lane and rank? */
+  const lowest = (/** @type {typeof places|typeof moves} */ of, /** @type {{lane: number, rank: number, slot: number}} */ o) =>
+    !of.some(p => p.lane === o.lane && p.rank === o.rank && p.slot > o.slot)
+  /**
+   * Out of the bottom of one, into the top of the other. What stands above or below another in
+   * the same block is left by the right side and reached by the left, along the edge of its lane:
+   * a line through its neighbour would read as one thing after the other. What leads back up
+   * goes round the side.
+   * @param {Box} a @param {{lane: number, free: boolean}} from  free = nothing in the way below it
+   * @param {Box} b @param {{lane: number, slot: number, top: number}} to  top = of its block
+   */
+  const path = (a, from, b, to) => {
+    const x2 = b.x + b.w / 2, mid = to.top - s.gap / 2
+    if (to.top < a.y + a.h) {
+      const side = Math.max(a.x + a.w, b.x + b.w) + 3
+      return `M${a.x + a.w} ${a.y + a.h / 2}H${side}V${b.y + b.h / 2}H${b.x + b.w}`
+    }
+    const x1 = from.free ? a.x + a.w / 2 : (from.lane + 1) * column - 3
+    const start = from.free ? `M${x1} ${a.y + a.h}` : `M${a.x + a.w} ${a.y + a.h / 2}H${x1}`
+    if (to.slot > 0) return `${start}V${mid}H${to.lane * column + 3}V${b.y + b.h / 2}H${b.x}`
+    return x1 === x2 ? `${start}V${b.y}` : `${start}V${mid}H${x2}V${b.y}`
   }
-  const rankOf = new Map(places.map(p => [p.id, p.rank]))
+  const placeOf = new Map(places.map(p => [p.id, p]))
   const lines = moves.flatMap(m => {
-    const at = moveBox.get(moveKey(m)), back = rankOf.get(m.to) <= m.rank
+    const at = moveBox.get(moveKey(m)), from = placeOf.get(m.from), to = placeOf.get(m.to)
     return [
-      { key: `${moveKey(m)} in`, path: path(placeBox.get(m.from), at), back: false },
-      { key: `${moveKey(m)} out`, path: path(at, placeBox.get(m.to)), back },
+      { key: `${moveKey(m)} in`, back: false,
+        path: path(placeBox.get(m.from), { lane: from.lane, free: lowest(places, from) }, at, { lane: m.lane, slot: m.slot, top: moveTop[m.rank] }) },
+      { key: `${moveKey(m)} out`, back: to.rank <= m.rank,
+        path: path(at, { lane: m.lane, free: lowest(moves, m) && to.rank === m.rank + 1 }, placeBox.get(m.to), { lane: to.lane, slot: to.slot, top: placeTop[to.rank] }) },
     ]
   })
   return { width: column * lanes.length, height: y, column, head: s.head, places: placeBox, moves: moveBox, lines }

@@ -80,6 +80,36 @@ test('a place is joined to a person, the person to the next place, and it is sti
 test('an empty screen says what a move needs', async ({ page }) => {
   await boot(page)
   await showFlow(page)
-  await expect(page.locator('[data-flow-strip]')).toContainText('A move needs two things on the screen')
+  await expect(page.locator('[data-flow-strip]')).toContainText('A place is where things change hands')
   await shot(page, 'flow-0')
+})
+
+test('a robot of the requirements puts to a new hub, a person takes from it, and undo takes the hub away', async ({ page }) => {
+  await boot(page)
+  const layout = JSON.parse(readFileSync(new URL('../examples/layout_palletizing.json', import.meta.url), 'utf8'))
+  await openFile(page, 'p.ctx.json', Buffer.from(JSON.stringify(docFromLayout(layout, 'Palletizing'))))
+  await expect.poll(() => moves(page)).toHaveLength(1)
+  const [robot, conveyor, pallet] = (await moves(page))[0]
+  await showFlow(page)
+
+  // A person first: what they name follows when it enters the requirements later.
+  await pick(page, 'flow-who', '+ a new person')
+  await pick(page, 'flow-from', '+ a new hub')
+  await pick(page, 'flow-to', 'Stacked box 1')
+  await page.getByTestId('flow-add').tap()
+  await expect.poll(() => moves(page)).toHaveLength(2)
+
+  await page.locator(`[data-flow-place="${conveyor}"]`).tap()
+  await pick(page, 'flow-who', robot)
+  await pick(page, 'flow-to', 'Hub')
+  await page.getByTestId('flow-add').tap()
+  await expect.poll(async () => (await moves(page)).map(m => m.slice(0, 3)).sort()).toEqual([['person', 'Hub', 'Stacked box 1'], [robot, conveyor, 'Hub'], [robot, conveyor, pallet]].sort())
+  await expect(page.locator('[data-flow-strip]')).toContainText('Who takes from Hub next?')
+  await expect(page.locator('[data-flow-place="Hub"]')).toHaveCount(1)
+  await expect(page.locator('[data-flow-place="Hub"]')).toContainText('hub')
+  if (process.env.SHOT) { await page.waitForTimeout(500); await shot(page, 'hub-1') }
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).first().tap()
+  await expect.poll(() => moves(page)).toHaveLength(2)
+  expect((await moves(page)).some(m => m.includes('Hub'))).toBe(true)
 })

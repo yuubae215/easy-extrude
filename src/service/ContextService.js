@@ -435,7 +435,7 @@ export class ContextService extends EventEmitter {
     for (const id of adoptedIds) this._projectedIds.add(id)
     try {
       const result = await this.applyContextDoc(afterDoc, viewContext, { regenerate: true })
-      this._scene.renameMeasured?.(new Map([...adoptedIds].flatMap(id => {
+      this._scene.renameNamed?.(new Map([...adoptedIds].flatMap(id => {
         const now = this._refToId.get(refOf.get(id) ?? '')
         return now && now !== id ? [[id, now]] : []
       })))

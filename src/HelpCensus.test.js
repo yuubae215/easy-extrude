@@ -50,6 +50,7 @@ const ALSO_ON_SCREEN = [
   { word: 'Robot', file: 'src/components/AddMenu/AddMenu.jsx' },
   { word: 'Assets', file: 'src/components/AddMenu/AddMenu.jsx' },
   { word: 'Place', file: 'src/components/AddMenu/AddMenu.jsx' },
+  { word: '+ a new hub', file: 'src/components/Outliner/FlowView.jsx' },
   { word: '+ a new person', file: 'src/components/Outliner/FlowView.jsx' },
   { word: 'Add this move', file: 'src/components/Outliner/FlowView.jsx' },
   { word: 'Remove', file: 'src/components/Outliner/FlowView.jsx' },

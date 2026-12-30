@@ -1417,17 +1417,21 @@ export class ContextController {
     if (!ref) return null
     // The same refusal as the scene's writer — the domain's one check (原則 #25).
     assertTransferEndpoints(transfers, { baseFrame: { id: frameId } }, this._ctrl._scene.objects.values())
-    const toRef = (id) => {
-      const r = this._ctxService.refForSceneId(id)
-      if (r) return r
-      // an end already broken in the document keeps its ref as written
-      const kept = (this._ctxService.getDoc()?.specification?.layout?.entities ?? [])
-        .find(e => e?.ref === ref)?.transfers?.flatMap(t => [t.from, t.to]).includes(id)
-      if (kept) return id
-      throw new Error(`transfers: that end is not in the document — only things the document knows can be named`)
-    }
-    const asRefs = (transfers ?? []).map(t => ({ ...t, from: toRef(t.from), to: toRef(t.to) }))
     const beforeDoc = this._ctxService.getDoc()
+    // an end already broken in the document keeps its ref as written
+    const kept = new Set((beforeDoc?.specification?.layout?.entities ?? [])
+      .find(e => e?.ref === ref)?.transfers?.flatMap(t => [t.from, t.to]))
+    const toRef = (id, entering = null) => this._ctxService.refForSceneId(id) ?? entering?.get(id) ?? (kept.has(id) ? id : null)
+    const withRefs = (entering = null) => (transfers ?? []).map(t => ({ ...t, from: toRef(t.from, entering), to: toRef(t.to, entering) }))
+    // A place that is only on the screen enters the document with the move that names it (ADR-250 D3).
+    const strangers = [...new Set((transfers ?? []).flatMap(t => [t.from, t.to]))].filter(id => toRef(id) === null)
+    if (strangers.length > 0) {
+      const sceneJson = this._ctrl._service.snapshotJson()
+      const plan = planAdoptionOf(sceneJson, strangers, this._documentReading())
+      return this._adoptAndWrite(sceneJson, plan, doc => setEntityTransfers(doc, ref, withRefs(plan.ok ? plan.refOf : null)), 'Set transfers', 'Could not save the transfers')
+        ?? Promise.resolve()
+    }
+    const asRefs = withRefs()
     const afterDoc  = setEntityTransfers(beforeDoc, ref, asRefs)
     return this._runDocEdit(beforeDoc, afterDoc, 'Set transfers', 'Could not save the transfers')
   }

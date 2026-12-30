@@ -2,7 +2,8 @@
  * flowGraph — what is moved, by whom, from place to place, as one graph (ADR-248).
  *
  * The one reading of the declared flow for whoever draws it: the panel's Flow picture and
- * the BPMN file. Lanes are who carries, a place is what a move picks from or puts to, and
+ * the BPMN file. Lanes are who carries. A place is where things change hands, or where they
+ * start or end — Lynch's node, asked of what is carried (ADR-250): whatever a move names. And
  * two carriers that name the same place are joined through it. Ranks say how far down the
  * chain something stands; they are for drawing, never an order somebody declared.
  *
@@ -20,9 +21,12 @@ export const CARRIER = Object.freeze({ ROBOT: 'robot', PERSON: 'person' })
 /** Can this thing say what it moves? A robot's base, or a person's standpoint. */
 export const carriesThings = (/** @type {any} */ obj) => isRobotBaseFrame(obj) || isViewerFrame(obj)
 
+/** Where a hub added for a move stands: on the ground beside `near`, each beside the last (mm). */
+export const hubSeedPoint = (/** @type {{x: number, y: number}|null} */ near, count = 0) => ({ x: (near?.x ?? 0) + 900, y: (near?.y ?? 0) + count * 500, z: 0 })
+
 /**
  * @typedef {{id: string, name: string, kind: 'robot'|'person', model: string|null}} FlowLane
- * @typedef {{id: string, name: string, node: {kind?: string, arrangement?: string}|null, missing: boolean,
+ * @typedef {{id: string, name: string, node: {kind?: string, arrangement?: string}|null, placeType: string|null, missing: boolean,
  *   rank: number, lane: number, slot: number}} FlowPlace
  *   `slot` = its number among the places of its lane and rank
  * @typedef {{lane: number, key: string, from: string, to: string, steps: ReadonlyArray<string>|null, order: number, rank: number, slot: number}} FlowMove
@@ -78,7 +82,7 @@ export function flowGraph(objects) {
   const places = [...rank].sort((a, b) => a[1] - b[1]).map(([id, r]) => {
     // Where it is put, or, for the first ones, where it is taken from.
     const lane = (moves.find(m => m.to === id && m.rank < r) ?? moves.find(m => m.from === id) ?? moves.find(m => m.to === id)).lane
-    return { id, name: nameOf(id), node: byId.get(id)?.flowNode ?? null, missing: !byId.has(id), rank: r, lane, slot: slotAt(`place ${lane} ${r}`) }
+    return { id, name: nameOf(id), node: byId.get(id)?.flowNode ?? null, placeType: byId.get(id)?.placeType ?? null, missing: !byId.has(id), rank: r, lane, slot: slotAt(`place ${lane} ${r}`) }
   })
   return {
     lanes: ordered.map(({ frame, kind }) => {

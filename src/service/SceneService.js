@@ -82,7 +82,7 @@ import {
   cameraDeclarationOf,
 } from '../domain/visionCamera.js'
 import { FRAME_ROLE, isFrameRole, isViewerFrame, nextPersonName, personSeedPose } from '../domain/viewerFrame.js'
-import { carriesThings } from '../domain/flowGraph.js'
+import { carriesThings, hubSeedPoint } from '../domain/flowGraph.js'
 import { GRIPPER_KIND } from '../context/GraspDeclarationCatalog.js'
 import {
   ORIGIN_FRAME_NAME, isOriginFrame, isOriginFrameName, findOriginFrame,
@@ -1325,12 +1325,16 @@ export class SceneService extends EventEmitter {
   }
 
   /**
-   * Things came back under other ids: what is measured of them is measured under the new
-   * ones (ADR-243). A measurement of anything else is not touched.
+   * Things came back under other ids: what is measured of them, or carried from or to them, is
+   * said of the new ones (ADR-243, ADR-250 D3). What names anything else is not touched.
    * @param {ReadonlyMap<string, string>} idNow  old id → new id
    */
-  renameMeasured(idNow) {
+  renameNamed(idNow) {
     for (const obj of this._model.objects.values()) {
+      if (obj instanceof CoordinateFrame && obj.transfers?.some(t => idNow.has(t.from) || idNow.has(t.to))) {
+        obj.transfers = obj.transfers.map(t => ({ ...t, from: idNow.get(t.from) ?? t.from, to: idNow.get(t.to) ?? t.to }))
+        this.emit('robotTransfersChanged', obj.id)
+      }
       if (!(obj instanceof MeasureLine) || !measuredRefs(obj.measures).some(r => idNow.has(r.objectId))) continue
       obj.measures = measuresFromDto({ measures: obj.measures }, id => idNow.get(id) ?? id)
     }
@@ -4585,6 +4589,16 @@ export class SceneService extends EventEmitter {
     this.emit('frameCameraChanged', frame.id)
     this.declareExplicitVisible(frame, VISIBILITY_ENTRY.USER_ADDED)
     return frame
+  }
+
+  /** Adds a hub on the ground, for things to change hands at (ADR-250 D2). @param {string} [nearId] @returns {AnnotatedPoint} */
+  addHub(nearId = undefined, viewContext = {}) {
+    const count = [...this._model.objects.values()].filter(o => o instanceof AnnotatedPoint).length
+    const { x, y } = hubSeedPoint(nearId ? this.entityWorldPosition(nearId) : null, count), at = new Vector3(x, y, 0)
+    at.z = this.highestSurfaceZAt([at])
+    const hub = this.createAnnotatedPoint(at, this.nextEntityName('Hub'), viewContext)
+    this.setPlaceType(hub.id, 'Hub')
+    return hub
   }
 
   /** Adds a person: a standpoint in the cell, who may say what they move (ADR-248 D3). @returns {CoordinateFrame} */
