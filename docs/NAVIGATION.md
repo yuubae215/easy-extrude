@@ -112,6 +112,7 @@ ADR の正準インデックスは `docs/adr/README.md` (`/adr <topic>` で検�
 | 古い版のファイルが開くか / 版を上げるとき / 知らない欄・綴り間違いを言う / `not all of it was read` | `fixtures/old-files/README.md`, `src/OldFiles.test.js`, `src/context/UnknownFields.js` (表 `documentFields.json` は schema から `pnpm gen:types`), `e2e/old-files.spec.js` |
 | 要件ファイルの保存と開く / STEP の形・測った線が保存で消える / `onScreen` | **ADR-243**, `src/context/OnScreenPart.js`, `src/service/ContextService.js` (`getFile`, `loadContext`), `cli/unseenBodies.js` |
 | 保存と書き出しの名前 / `Save project` / `Export model only` / STEP の形の圧縮 | **ADR-244**, `src/view/HeaderEntrances.js`, `src/context/PackedShape.js` |
+| データの関係図 / 概念図 / ER 図 / データモデル | `docs/DATA_MODEL.md` (検査: `src/DataModelDoc.test.js`) |
 | データの型 / `ContextDoc` / `ProjectFile` / `pnpm gen:types` / 型検査の範囲 | **ADR-245**, `src/types/context-file.d.ts`, `scripts/gen-types.mjs`, `tsconfig.json` |
 | STEP で書き出す / CAD に渡す / `Export as STEP` / `original` / `Left out` / ロボットを円柱で出す | **ADR-246**, `src/service/StepExporter.js` (何を出すか), `src/step/stepFile.js` (書き手), `src/step/stepOriginal.js` (元の STEP を入れる) |
 | 物の流れを渡す / BPMN / bpmn.io / `Export the flow` / `EXPORT_ONLY` | **ADR-247**, `src/service/FlowExporter.js` |
