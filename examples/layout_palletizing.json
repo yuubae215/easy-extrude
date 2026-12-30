@@ -14,9 +14,9 @@
       "placeType": "Zone",
       "vertices": [
         { "x": -700, "y": -1100 },
-        { "x": 1400, "y": -1100 },
-        { "x": 1400, "y":  1100 },
-        { "x": -700, "y":  1100 }
+        { "x": 1500, "y": -1100 },
+        { "x": 1500, "y":  1400 },
+        { "x": -700, "y":  1400 }
       ]
     },
     {
@@ -124,6 +124,9 @@
     }
   ],
   "constraints": [
+    { "source": "cell_footprint", "target": "robot_pedestal", "jointType": null, "semanticType": "contains" },
+    { "source": "cell_footprint", "target": "pallet", "jointType": null, "semanticType": "contains" },
+    { "source": "cell_footprint", "target": "infeed_conveyor", "jointType": null, "semanticType": "contains" },
     {
       "source": "robot_base",
       "target": "robot_mount",

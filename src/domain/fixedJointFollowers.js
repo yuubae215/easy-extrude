@@ -51,11 +51,12 @@ export function fixedJointFollowers(objects, links, movedIds) {
   const rootOf = id => {
     let node = byId.get(id)
     const seen = new Set()
-    while (node?.isFrame && !seen.has(node.id)) {
+    // A frame that is part of nothing (a robot base) is moved as itself.
+    while (node?.isFrame && node.parentId != null && !seen.has(node.id)) {
       seen.add(node.id)
       node = byId.get(node.parentId)
     }
-    return node && !node.isFrame ? node.id : null
+    return node && !seen.has(node.id) ? node.id : null
   }
   const driving = links.filter(drivesSourcePose)
     .map(l => ({ from: rootOf(l.targetId), to: rootOf(l.sourceId) }))

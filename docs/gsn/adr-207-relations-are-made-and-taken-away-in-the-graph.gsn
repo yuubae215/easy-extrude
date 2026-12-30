@@ -90,7 +90,7 @@ artifacts
 
                 goal D3Decision
                 uuid 7b1f066f-1daa-4bf5-9c74-78b98f39348a
-                summary "関係の無い物も図の下に名前で並べ、相手に選べる"
+                summary "関係の無い物も図の下に名前で並べ、相手に選べる。別の物の一部は木の中に描く"
                 labels decision-D3
 
                     context D3Form
@@ -106,6 +106,7 @@ artifacts
                     summary "単体テスト・画面操作テストが問う"
                     artifacts
                     - "src/view/GraphRelations.test.js"
+                    - "src/view/LinkNetworkLayout.test.js"
                     - "e2e/scene-graph.spec.js"
 
                 goal D4Decision

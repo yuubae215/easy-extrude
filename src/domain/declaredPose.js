@@ -10,7 +10,7 @@
  *   - `CoordinateFrame` — 親を持つなら**親からの局所オフセット** (`translation`)、
  *     親が無いならそれがそのまま世界姿勢 (`LayoutCompiler` の CF 分岐)
  *   - `AnnotatedPoint` — 世界座標の点
- *   - `AnnotatedLine` — `position` を持たず、世界座標の頂点の並び (`vertices`)
+ *   - `AnnotatedLine` / `AnnotatedRegion` — `position` を持たず、世界座標の頂点の並び (`vertices`)
  *
  * 呼び出し側で `obj._position ?? obj.translation` と書くと、この違いが *偶然*
  * 吸収される。偶然は次の種が来た日に破れ、しかも**破れたことが値として妥当に見える**
@@ -38,6 +38,7 @@ export const POSE_ENTITY_KIND = Object.freeze({
   COORDINATE_FRAME: 'CoordinateFrame',
   ANNOTATED_POINT:  'AnnotatedPoint',
   ANNOTATED_LINE:   'AnnotatedLine',
+  ANNOTATED_REGION: 'AnnotatedRegion',
 })
 
 /** 世界座標から測り直した数の端数 (1e-13 など) を文書に書かない。 */
@@ -46,6 +47,9 @@ const tidy = (v) => Object.fromEntries(['x', 'y', 'z', 'w'].filter(k => v[k] !==
 
 /** @param {{position: object, rotation: object}} pose @returns {{position: any, rotation: any}} */
 export const tidyPose = ({ position, rotation }) => ({ position: tidy(position), rotation: tidy(rotation) })
+
+/** @param {any} obj */
+const verticesOf = (obj) => ({ vertices: obj.corners.map(c => ({ x: c.x, y: c.y, z: c.z })) })
 
 /**
  * **宣言表** — 種ごとに「確定した姿勢をどこから読むか」。
@@ -67,7 +71,11 @@ const DECLARED_POSE_BY_KIND = Object.freeze({
   }),
   [POSE_ENTITY_KIND.ANNOTATED_LINE]: Object.freeze({
     why:  '頂点が世界座標そのもの。書かないと、動かした線を検査が元の場所で読む (ADR-197 D11)',
-    read: (obj) => ({ vertices: obj.corners.map(c => ({ x: c.x, y: c.y, z: c.z })) }),
+    read: verticesOf,
+  }),
+  [POSE_ENTITY_KIND.ANNOTATED_REGION]: Object.freeze({
+    why:  '線と同じく頂点が世界座標そのもの。書かないと、動かしたゾーンだけが次の編集で元の場所へ戻り、中の物と離れる (ADR-170 S5)',
+    read: verticesOf,
   }),
 })
 

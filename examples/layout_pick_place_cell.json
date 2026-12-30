@@ -240,6 +240,7 @@
     }
   ],
   "constraints": [
+    { "source": "cell_footprint", "target": "worktable", "jointType": null, "semanticType": "contains" },
     {
       "source": "robot_base",
       "target": "robot_mount",

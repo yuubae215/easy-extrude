@@ -61,7 +61,7 @@ export function linkWords(byId, { links }, linkId) {
 }
 
 /**
- * The things the tree does not draw, because nothing was declared about them. They stand
+ * The things the tree does not draw, because they have no partner at all. They stand
  * below it by name, so that they can be linked too. An `Origin` is its object's.
  * @template {{id: string, name: string, parentId?: string|null}} I
  * @param {ReadonlyArray<I>} items

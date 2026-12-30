@@ -42,3 +42,9 @@ test('mounts と非 fixed は運ばない (同じ述語 drivesSourcePose)', () =
 test('両方とも選択されていれば、運ばれた物として数えない (既に動いている)', () => {
   assert.equal(fixedJointFollowers(objects, [fastened(1)], ['bin', 'w1']).size, 0)
 })
+
+test('何の一部でもない座標系 (ロボットの台座) は、それ自身が運ばれる', () => {
+  const objs = [...objects, { id: 'base', parentId: null, isFrame: true }, { id: 'tcp', parentId: 'base', isFrame: true }, { id: 'lost', parentId: 'gone', isFrame: true }]
+  const to = (sourceId) => ({ sourceId, targetId: 'floor', jointType: 'fixed', semanticType: 'fastened' })
+  assert.deepEqual([...fixedJointFollowers(objs, [to('base'), to('lost')], ['bin'])], ['base'])
+})

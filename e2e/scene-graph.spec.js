@@ -1,4 +1,5 @@
 import { test, expect, devices } from '@playwright/test'
+import { store } from './uiStore.js'
 
 /**
  * The left panel shows the scene as rows or as a graph (ADR-205): the top-down tree that
@@ -32,8 +33,13 @@ test('the graph hangs things from what holds them, and shares the selection with
   expect(Math.abs((await place(page, 'Robot pedestal')).y - (await place(page, 'Output tray')).y)).toBeLessThan(5)
   expect(await page.locator('[data-scene-graph-scroll]').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
   await expect(page.locator('[data-graph-link]')).toHaveCount(1)
-  // What nobody linked stands under the tree by name.
-  await expect(page.locator('[data-scene-graph-loose]').getByRole('button')).toHaveText(['Cell footprint', 'Workbench top center (Workbench)', 'tcp (robot_base)'])
+  // The bench is in the cell's area (ADR-170 S5), and hangs from it by a line of its own colour.
+  expect(bench.y).toBeGreaterThan((await place(page, 'Cell footprint')).y + 20)
+  expect(await page.locator('line[data-graph-belongs]').count()).toBeGreaterThan(0)
+  // What is part of a thing hangs from it, so everything here has its place in the tree.
+  await expect(node(page, 'Workbench top center')).toHaveCount(1)
+  await expect(node(page, 'tcp')).toHaveCount(1)
+  await expect(page.locator('[data-scene-graph-loose]')).toHaveCount(0)
 
   for (const name of ['Output tray', 'Robot pedestal', 'Output tray']) {
     await node(page, name).hover()
@@ -67,6 +73,14 @@ test('the graph follows the scene, and says so when there is nothing to draw', a
   }
 })
 
+/** What a frame is part of, and the graph hangs it below that. */
+const holderOf = async (page, name) => {
+  const holder = await store(page, `
+    const items = s.outlinerItems, at = id => items.find(i => i.id === id)
+    const up = at(items.find(i => i.name === ${JSON.stringify(name)}).parentId)
+    return (up.name === 'Origin' ? at(up.parentId) : up).name`)
+  return (await place(page, name)).y > (await place(page, holder)).y ? holder : `drawn above ${holder}`
+}
 const strip = (page) => page.locator('[data-graph-strip]')
 const kind = (page, label) => page.locator(`[data-link-option="${label}"]`)
 const relation = (page, text) => page.locator('[data-graph-relation]').filter({ hasText: text })
@@ -75,6 +89,10 @@ const undo = (page) => page.locator('button:not([aria-label])').getByText('Undo'
 test('two things are joined and parted from the graph by presses, more than once', async ({ page }) => {
   await openCell(page)
   await show(page, 'Graph').click()
+  // What has no partner at all stands under the tree by name.
+  await node(page, 'Workbench').click()
+  await relation(page, 'contains ← Cell footprint').getByRole('button', { name: 'Disconnect' }).click()
+  await expect(page.locator('[data-scene-graph-loose]').getByRole('button')).toHaveText(['Cell footprint'])
 
   for (let round = 0; round < 2; round++) {
     await node(page, 'Output tray').click()
@@ -94,6 +112,7 @@ test('two things are joined and parted from the graph by presses, more than once
 })
 
 test('one name dragged onto another joins them, and a press on the line parts them, more than once', async ({ page }) => {
+  test.setTimeout(120_000)   // 50 s on a slow development machine
   await openCell(page)
   await show(page, 'Graph').click()
   await node(page, 'Output tray').click()
@@ -148,12 +167,12 @@ test('a frame changes parent from the graph, and what cannot be joined says why'
   await expect(strip(page).getByRole('button', { name: 'Change parent…' })).toHaveCount(0)
 
   for (let round = 0; round < 2; round++) {
-    await node(page, 'Workbench top center (Workbench)').click()
+    await node(page, 'Workbench top center').click()
     await strip(page).getByRole('button', { name: 'Change parent…' }).click()
     await page.getByRole('menuitem', { name: 'Output tray', exact: true }).click()
-    await expect(node(page, 'Workbench top center (Output tray)')).toHaveCount(1)
+    await expect.poll(() => holderOf(page, 'Workbench top center')).toBe('Output tray')
     await page.keyboard.press('Control+z')
-    await expect(node(page, 'Workbench top center (Workbench)')).toHaveCount(1)
+    await expect.poll(() => holderOf(page, 'Workbench top center')).toBe('Workbench')
   }
 
   // What already moves with something is not offered a second holder.
@@ -185,10 +204,10 @@ test('what is joined, parted and put under another stays so when things are move
   await node(page, 'Power inlet (100V)').click()
   await relation(page, 'connects → Workbench').getByRole('button', { name: 'Disconnect' }).click()
   await expect(page.locator('[data-graph-link]')).toHaveCount(1)
-  await node(page, 'Workbench top center (Workbench)').click()
+  await node(page, 'Workbench top center').click()
   await strip(page).getByRole('button', { name: 'Change parent…' }).click()
   await page.getByRole('menuitem', { name: 'Output tray', exact: true }).click()
-  await expect(node(page, 'Workbench top center (Output tray)')).toHaveCount(1)
+  await expect.poll(() => holderOf(page, 'Workbench top center')).toBe('Output tray')
 
   // A thing only on the screen, joined to one the document holds.
   await page.keyboard.press('Shift+A')
@@ -202,7 +221,7 @@ test('what is joined, parted and put under another stays so when things are move
     await moveY(page, 'Output tray', mm)
     await expect(relation(page, 'references → Robot pedestal')).toHaveCount(1)
     await expect(relation(page, `fastened ← ${name}`)).toHaveCount(1)
-    await expect(node(page, 'Workbench top center (Output tray)')).toHaveCount(1)
+    await expect.poll(() => holderOf(page, 'Workbench top center')).toBe('Output tray')
     await node(page, 'Power inlet (100V)').click()
     await expect(relation(page, 'connects')).toHaveCount(0)
   }

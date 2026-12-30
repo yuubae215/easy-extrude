@@ -3,7 +3,7 @@ GOALS adr225_what_a_thing_stands_on_is_read_from_where_it_is
 goal WhatHoldsAThingIsReadInOnePanel
 uuid 40743bd0-fd42-4661-8d34-68a7018b592f
 summary "ADR-225 は p_operate を上げる: 置いた物が今どれに載っているかを、左パネルだけで読める"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-225, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-225-what-a-thing-stands-on-is-read-from-where-it-is.md"
@@ -43,15 +43,17 @@ artifacts
                 goal StageTrial
                 uuid 5b069120-12a2-4b85-95a3-f651530a58bd
                 summary "当事者が自分のスマホの左パネルで、何が何に載っているかを読める"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid 83f1b647-1999-4d28-bef7-97a46d377c0d
                     summary "工数: 見積 当事者 3 分"
 
-                    assumption ReadWhatHoldsWhatOnThePhone
-                    uuid ef6a50d6-dd1b-4001-886e-8e56e3dd3254
-                    summary "当事者の実利用待ち: 左上の Scene を開き、上に載せた物の名前の下に相手が出るか、相手の名前を押すと 3D でどれか分かるか、Graph の点線と破線の違いが分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+                    solution ReadWhatHoldsWhatOnThePhone
+                    uuid f219d9a2-2111-4936-8528-d82f9f31cbdf
+                    summary "試用: 端末: スマホ (Android、Brave) / 感想: 「表示自体はいいね。」 / 直した点: 別の物の一部 (Workbench top center、tcp) を Graph の木の中に実線で描いた (ADR-207 D3) / 迷った箇所: Not linked to anything の 3 つを見て「これらは何でリンクされてないのだっけ？」 (PR #603, 2026-12-30)"
+                    artifacts
+                    - "docs/adr/ADR-225-what-a-thing-stands-on-is-read-from-where-it-is.md"
 
         goal TheDesignMirrorsGeneralForms
         uuid 60c73cd4-679c-4bf1-ba0f-2c590e18ef4e

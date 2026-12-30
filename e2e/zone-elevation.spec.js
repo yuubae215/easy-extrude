@@ -95,6 +95,7 @@ test('moving a zone to a second floor is refused with the reason; a zone alone m
   await expect(page.getByText(/would put it on two floors/).first()).toBeVisible()
   await page.keyboard.press('Enter')
   expect((await stateOf(page, 'Assembly')).bottomZ).toBeCloseTo(0, 3)
+  expect((await stateOf(page, 'Work')).bottomZ, 'the member stays with the zone that was refused').toBeCloseTo(0, 3)
 
   // Store's only member belongs nowhere else: a basement is allowed.
   await select(page, 'Store')
@@ -175,35 +176,44 @@ test('S2: no zone, no floor — a thing that belongs to nothing goes under Z = 0
   expect(errors, errors.join(' | ')).toEqual([])
 })
 
-test('S2 Q3: a floor that arrives above a member does not make it jump on the next grab — twice', async ({ page }) => {
-  // Raising the zone puts the member's floor 4000 above it. The member is not
-  // moved (no silent write), and the next grab must not pop it up to the floor
-  // either — the ADR-169 symptom, now from a floor that moved instead of a body.
+test('S5: a zone that goes up or down takes its member along, and the member keeps its floor', async ({ page }) => {
+  // The member's floor is read from the zone's segment start + its delta while both move
+  // (`_gestureElevationReader`, 原則 #24), so each way is asked twice.
   const errors = await boot(page)
-  await load(page, [zone('a', 'Assembly', 0), box('w', 'Work', 500)], [contains('a', 'w')])
+  await load(page, [zone('a', 'Assembly', 0), box('w', 'Work', 500), box('n', 'Next door', 1500)], [contains('a', 'w')])
   await select(page, 'Assembly')
   await page.mouse.move(600, 400)
-  await typeKeys(page, ['g', 'z', '4', '0', '0', '0', 'Enter'])
-  await expect.poll(async () => (await stateOf(page, 'Assembly')).bottomZ).toBeCloseTo(4000, 3)
-  const raised = await stateOf(page, 'Work')
-  expect(raised.floorZ).toBeCloseTo(4000, 3)
-  expect(raised.bottomZ, 'raising the zone moved its member').toBeCloseTo(0, 3)
+  let z = 0
+  for (const step of ['4000', '1000', '-3000', '-3000']) {
+    await typeKeys(page, ['g', 'z', ...step, 'Enter'])
+    z += Number(step)
+    await expect.poll(async () => (await stateOf(page, 'Assembly')).bottomZ).toBeCloseTo(z, 3)
+    const work = await stateOf(page, 'Work')
+    expect([work.floorZ, work.bottomZ].map(Math.round)).toEqual([z, z])
+  }
+  expect((await stateOf(page, 'Next door')).bottomZ).toBeCloseTo(0, 3)
 
+  await select(page, 'Work')
+  await page.mouse.move(600, 400)
+  await typeKeys(page, ['g', 'x', '1', '0', '0', 'Enter'])
+  await expect.poll(async () => (await stateOf(page, 'Work')).footprint.x).toBeCloseTo(600, 0)
+  expect((await stateOf(page, 'Work')).bottomZ).toBeCloseTo(z, 3)
+  expect(errors, errors.join(' | ')).toEqual([])
+})
+
+test('S2 Q3: belonging declared to a thing under the floor does not make it jump on the next grab, twice', async ({ page }) => {
+  const errors = await boot(page)
+  await load(page, [zone('m', 'Mezzanine', 4000), box('w', 'Work', 500)], [contains('m', 'w')])
+  expect((await stateOf(page, 'Work')).floorZ).toBeCloseTo(4000, 3)
   await select(page, 'Work')
   await page.mouse.move(600, 400)
   for (let i = 1; i <= 2; i++) {
     await typeKeys(page, ['g', 'x', '1', '0', '0', 'Enter'])
     await expect.poll(async () => (await stateOf(page, 'Work')).footprint.x).toBeCloseTo(500 + 100 * i, 0)
-    expect((await stateOf(page, 'Work')).bottomZ, `grab ${i} popped the member up to its new floor`).toBeCloseTo(0, 3)
+    expect((await stateOf(page, 'Work')).bottomZ, `grab ${i} popped the member up to its floor`).toBeCloseTo(0, 3)
   }
   expect(errors, errors.join(' | ')).toEqual([])
 })
-
-// Not driven here: a zone and its member grabbed TOGETHER. The code reads the
-// member's floor from the zone's segment start + its delta (`_gestureElevationReader`,
-// 原則 #24), but no window can select both today — a zone plate has no cuboid,
-// so the rectangle selection skips it, and the Outliner has no add-to-selection.
-// Declared in ADR-170 実装メモ (S2) rather than tested through a debug hook.
 
 // ── S3: owners and overlaps (ADR-170 O2 / D2) ────────────────────────────────
 //

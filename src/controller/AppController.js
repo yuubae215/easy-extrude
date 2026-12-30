@@ -1018,18 +1018,21 @@ export class AppController {
       // assist — the eighth site the ADR predicted, already present. It now goes
       // through the same entry as every gesture, so typing Z = -5 into an
       // entity that has a floor clamps exactly like dragging it down does.
-      const startCorners = new Map([[obj.id, corners.map(c => c.clone())]])
-      const startPositions = (obj instanceof Solid)
-        ? new Map([[obj.id, obj._position.clone()]]) : null
+      const moving = [...this._service.movedWith([obj.id])].map(id => this._scene.getObject(id))
+      const cornersNow = () => new Map(moving.map(o => [o.id, _grabHandlesOf(o).map(c => c.clone())]))
+      const startCorners = cornersNow()
+      const startPositions = new Map(moving.filter(o => o instanceof Solid).map(o => [o.id, o._position.clone()]))
       const { refused, stoppedAtFloorZ } = this._service.applyPreviewTranslation(startCorners, startPositions, delta, { activeId: obj.id })
       if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel() }
       if (stoppedAtFloorZ !== null) this._uiView.showToast(stoppedAtFloorText(stoppedAtFloorZ, hasFinePointer()), { type: 'warn' })
       if (this._objSelected) obj.meshView.updateBoxHelper()
-      const endCorners = new Map([[obj.id, _grabHandlesOf(obj).map(c => c.clone())]])
+      const endCorners = cornersNow()
       const unchanged = endCorners.get(obj.id).every((c, i) => c.equals(startCorners.get(obj.id)[i]))
       if (unchanged) return
-      this._recordTypedEdit(obj, 'Move', () =>
-        createMoveCommand('Move', startCorners, endCorners, this._scene, this._service))
+      this._recordTypedEdit(obj, 'Move', (ids) => {
+        const of = (map) => new Map([...map].filter(([id]) => ids.has(id)))
+        return createMoveCommand('Move', of(startCorners), of(endCorners), this._scene, this._service)
+      }, moving)
     })
 
     // ── Mobile drawer coordination ─────────────────────────────────────────
@@ -1690,17 +1693,19 @@ export class AppController {
    *
    * @param {object} obj           the entity the typed value moved / turned
    * @param {string} label         undo label for a declared entity
-   * @param {() => {label: string, execute(): void, undo(): void}} makeCommand
+   * @param {(undeclared: Set<string>) => {label: string, execute(): void, undo(): void}} makeCommand  told what of it the document does not own
+   * @param {object[]} [moved]     everything it moved, `obj` among them
    */
-  _recordTypedEdit(obj, label, makeCommand) {
-    const declared = this._ctxCtrl?.declarablePoseIds?.([obj.id]) ?? new Set()
-    if (declared.size > 0) {
-      this._ctxCtrl.recordConfirmedPoses(declared, label)
-      return
+  _recordTypedEdit(obj, label, makeCommand, moved = [obj]) {
+    const ids = moved.map(o => o.id)
+    const declared = this._ctxCtrl?.declarablePoseIds?.(ids) ?? new Set()
+    const undeclared = new Set(ids.filter(id => !declared.has(id)))
+    if (undeclared.size > 0) {
+      this._commandStack.push(makeCommand(undeclared))
+      this._refreshUndoRedoState()
     }
-    this._commandStack.push(makeCommand())
-    this._refreshUndoRedoState()
-    this._updateNPanel()   // the rest of the panel reads the number too (ADR-238)
+    if (declared.size > 0) this._ctxCtrl.recordConfirmedPoses(declared, label)
+    else this._updateNPanel()   // the rest of the panel reads the number too (ADR-238)
   }
 
   /** Returns the grab-handle array for the active object.
@@ -4122,7 +4127,7 @@ export class AppController {
           const gs = this._grabHandler.state
           gs.segmentStartCorners = new Map()
           gs.segmentStartPositions = new Map()
-          for (const id of this._selectedIds) {
+          for (const id of gs.movingIds) {
             const selObj = this._scene.getObject(id)
             if (selObj) {
               gs.segmentStartCorners.set(id, _grabHandlesOf(selObj).map(c => c.clone()))
