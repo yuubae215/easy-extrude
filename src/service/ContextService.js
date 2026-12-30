@@ -30,6 +30,7 @@
  *
  * @module service/ContextService
  */
+import { onScreenPart, splitFile, withOnScreen } from '../context/OnScreenPart.js'
 import { canLean, leanOf } from '../context/TrayLean.js'
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
@@ -221,9 +222,10 @@ export class ContextService extends EventEmitter {
    * @param {object} viewContext
    * @param {{preserveUndeclared?: boolean}} [opts]
    *   `false` = 全消し (文書の読み込み・破棄。投影が無いので保存する意味も無い)
+   *   `onScreen` = ファイルが持っていた、画面だけの物 (ADR-243)。一緒に置き、footprint には入れない
    * @returns {Promise<object>} importFromJson の結果
    */
-  async _projectScene(scene, viewContext, { preserveUndeclared = true } = {}) {
+  async _projectScene(scene, viewContext, { preserveUndeclared = true, onScreen = null } = {}) {
     // Announced BEFORE the scene is cleared (ADR-164 D1): the clear drops every
     // projected entity — and with it the selection — even when the same ids come
     // straight back. Whoever owns the selection hears it here, on the event that
@@ -233,10 +235,11 @@ export class ContextService extends EventEmitter {
     // A link is on the same terms as a thing (ADR-207): one the document did not project
     // stays, though the clear takes it with the end the document re-creates.
     const links = preserveUndeclared ? (this._scene.getLinks?.() ?? []).filter(l => !this._linkIds.includes(l.id)) : []
-    const result = await this._scene.importFromJson(scene, viewContext, { clear: true, preserve })
+    const whole = onScreen ? withOnScreen(scene, onScreen) : { scene, ids: [] }
+    const result = await this._scene.importFromJson(whole.scene, viewContext, { clear: true, preserve })
     if (links.length > 0) this._scene.restoreLinks(links)
     const live = new Set(this._sceneObjectIds())
-    for (const id of preserve ?? []) live.delete(id)
+    for (const id of [...(preserve ?? []), ...whole.ids]) live.delete(id)
     this._projectedIds = live
     return result
   }
@@ -261,6 +264,18 @@ export class ContextService extends EventEmitter {
   get loaded() { return this._doc !== null }
 
   getDoc()             { return this._doc }
+
+  /**
+   * The requirements file: the document, and beside it what is on the screen that the
+   * document does not hold (ADR-243). Made anew on each call; null without a document.
+   * @returns {object|null}
+   */
+  getFile() {
+    if (!this._doc) return null
+    const onScreen = onScreenPart(this._scene.snapshotJson?.() ?? {}, { ids: this._undeclaredIds(), docLinkIds: this._linkIds })
+    return onScreen ? { ...this._doc, onScreen } : this._doc
+  }
+
   getValidatorResult() { return this._validatorResult }
   getCompiled()        { return this._compiled }
   getRefToId()         { return this._refToId }
@@ -277,6 +292,9 @@ export class ContextService extends EventEmitter {
    * import failure; the caller surfaces it (PHILOSOPHY #11) — the service never
    * shows UI itself (PHILOSOPHY #3).
    *
+   * What the file kept from the screen (`onScreen`, ADR-243) is put back beside it, and is
+   * no part of the document held from here on.
+   *
    * @param {object} source — Context DSL object (context/0.x)
    * @param {object} viewContext — { camera, renderer, container } for importFromJson
    * @returns {Promise<{imported:number, skipped:number}>}
@@ -285,31 +303,33 @@ export class ContextService extends EventEmitter {
     // A retired relation word (`above` / `adjacent`) in the layout is read into
     // an unclaimed relation, its trace following it (ADR-168 S2-2). The document
     // held from here on is the moved one, so a save writes the new form.
-    const { doc } = migrateDocRelations(source, LAYOUT_DSL_VERSION)
+    const { doc: said, onScreen } = splitFile(source)
+    const { doc } = migrateDocRelations(said, LAYOUT_DSL_VERSION)
     const validatorResult = this._validate(doc)
     if (!validatorResult.valid) {
       throw new Error(`Context DSL validation failed:\n  - ${validatorResult.errors.join('\n  - ')}`)
     }
-    const compiled = compileContext(doc)                 // throws on invalid doc
+    // A document with no layout yet (an empty project, saved) opens as it was.
+    const compiled = doc.specification === undefined ? null : compileContext(doc)   // throws on invalid doc
 
     // A requirements-only doc compiles to a layout with no renderable entities
     // (要求のみの文書の空レイアウト). LayoutValidator rejects
     // an empty `entities` array (a legitimate guard for the CLI layout path,
     // ADR-045), so derive an empty scene here rather than letting compileLayout
     // throw — an empty layout is a valid context, just not a 3-D one.
-    const hasEntities = (compiled.layoutDsl.entities ?? []).length > 0
+    const hasEntities = (compiled?.layoutDsl.entities ?? []).length > 0
     const scene = hasEntities ? compileLayout(compiled.layoutDsl) : this._emptyScene()
 
     // 文書を新しく読み込むのは投影の差し替えではなく**入れ替え**なので、
     // 未宣言の実体も含めて全部消える (ADR-131 — 保存するのは再生成のときだけ)。
-    const importResult = await this._projectScene(scene, viewContext, { preserveUndeclared: false })
+    const importResult = await this._projectScene(scene, viewContext, { preserveUndeclared: false, onScreen })
 
     this._doc             = doc
     this._validatorResult = validatorResult
     this._compiled        = compiled
     this._rebuildDerivation(compiled)
 
-    this.emit('contextLoaded', { doc, validatorResult, compiled, importResult })
+    this.emit('contextLoaded', { doc, validatorResult, compiled, importResult, onScreen: onScreen !== null })
     return importResult
   }
 
@@ -402,13 +422,20 @@ export class ContextService extends EventEmitter {
    * @param {object} afterDoc
    * @param {Iterable<string>} adoptedIds
    * @param {object} viewContext
+   * @param {ReadonlyMap<string, string>} [refOf]  scene id → document ref of what enters: a
+   *   measurement of it, which stays on the screen, measures it under its new id
    * @returns {Promise<object>} the new validator result
    */
-  async adoptFromScene(afterDoc, adoptedIds, viewContext) {
+  async adoptFromScene(afterDoc, adoptedIds, viewContext, refOf = new Map()) {
     const before = new Set(this._projectedIds)
     for (const id of adoptedIds) this._projectedIds.add(id)
     try {
-      return await this.applyContextDoc(afterDoc, viewContext, { regenerate: true })
+      const result = await this.applyContextDoc(afterDoc, viewContext, { regenerate: true })
+      this._scene.renameMeasured?.(new Map([...adoptedIds].flatMap(id => {
+        const now = this._refToId.get(refOf.get(id) ?? '')
+        return now && now !== id ? [[id, now]] : []
+      })))
+      return result
     } catch (err) {
       this._projectedIds = before
       throw err
@@ -1313,7 +1340,7 @@ export class ContextService extends EventEmitter {
   }
 
   _rebuildDerivation(compiled) {
-    const layoutDsl = compiled.layoutDsl
+    const layoutDsl = compiled?.layoutDsl ?? { entities: [] }   // no layout: nothing is derived
     this._refToId = buildRefMap(layoutDsl.entities)
 
     this._constraintToLinkId = new Map()
@@ -1323,7 +1350,7 @@ export class ContextService extends EventEmitter {
     this._linkIds = (layoutDsl.constraints ?? []).map((c, i) => linkIdForConstraint(i, c))
 
     this._traceByFrom = new Map()
-    for (const link of compiled.trace ?? []) {
+    for (const link of compiled?.trace ?? []) {
       if (!this._traceByFrom.has(link.from)) this._traceByFrom.set(link.from, [])
       this._traceByFrom.get(link.from).push(link.to)
     }

@@ -1321,6 +1321,18 @@ export class SceneService extends EventEmitter {
   }
 
   /**
+   * Things came back under other ids: what is measured of them is measured under the new
+   * ones (ADR-243). A measurement of anything else is not touched.
+   * @param {ReadonlyMap<string, string>} idNow  old id → new id
+   */
+  renameMeasured(idNow) {
+    for (const obj of this._model.objects.values()) {
+      if (!(obj instanceof MeasureLine) || !measuredRefs(obj.measures).some(r => idNow.has(r.objectId))) continue
+      obj.measures = measuresFromDto({ measures: obj.measures }, id => idNow.get(id) ?? id)
+    }
+  }
+
+  /**
    * Reads every measurement anew, once per animation frame at the end of
    * _updateWorldPoses(): the endpoints go where the line is drawn now, and the
    * view shows what it reads (ADR-213).

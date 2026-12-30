@@ -1172,7 +1172,7 @@ export class ContextController {
     }
     const cmd = createAdoptFromSceneCommand(this._ctxService, {
       beforeDoc, afterDoc, adoptedIds: plan.sceneIds,
-      sceneJson, projectedIds: this._ctxService.getProjectedIds(),
+      sceneJson, projectedIds: this._ctxService.getProjectedIds(), refOf: plan.refOf,
     }, label, this._viewContext())
     const ctrl = this._ctrl
     return Promise.resolve(cmd.execute())
@@ -1253,7 +1253,8 @@ export class ContextController {
 
   /**
    * Start a requirements document from everything on the screen, keeping it — one
-   * undo (ADR-201 D1). What a layout cannot say stays on the screen and is named.
+   * undo (ADR-201 D1). What a layout cannot say stays on the screen and is named;
+   * the saved file keeps it (ADR-243).
    */
   startFromScene() {
     if (this._ctxService.loaded) return
@@ -1261,12 +1262,13 @@ export class ContextController {
     const sceneJson = this._ctrl._service?.snapshotJson?.()
     if (!sceneJson || ids.length === 0) return
     const plan = this._planWith(sceneJson, [], ids)
+    const label = 'Write requirements for the scene', failMsg = 'Could not start the requirements'
+    // Only a STEP shape or a measurement: an empty document, and the file keeps them beside it (ADR-243).
     if (plan === null) {
-      this._ctrl._uiView.showToast('Nothing on the screen can be written in a requirements file yet — place a box first.', { type: 'warn' })
-      return
+      const none = /** @type {any} */ ({ ok: true, entities: [], constraints: [], sceneIds: [], refOf: new Map() })
+      return this._adoptAndWrite(sceneJson, none, () => createBlankDoc('Scene on screen'), label, failMsg, sceneStartToast(none, sceneJson))
     }
-    return this._adoptAndWrite(sceneJson, plan, doc => doc, 'Write requirements for the scene', 'Could not start the requirements',
-      plan.ok ? sceneStartToast(plan, sceneJson) : undefined)
+    return this._adoptAndWrite(sceneJson, plan, doc => doc, label, failMsg, plan.ok ? sceneStartToast(plan, sceneJson) : undefined)
   }
 
   /**
@@ -3624,11 +3626,11 @@ export class ContextController {
   }
 
   /**
-   * Download the current canonical Context DSL document as a `.ctx.json` file.
-   * The doc IS the project artifact — no compilation or conversion needed.
+   * Download the project as a `.ctx.json` file: the document as it is, and beside it
+   * what is only on the screen (ADR-243).
    */
   exportContextFile() {
-    const doc = this._ctxService.getDoc()
+    const doc = this._ctxService.getFile()
     if (!doc) {
       this._ctrl._uiView.showToast('No context is loaded', { type: 'warn' })
       return

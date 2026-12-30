@@ -555,7 +555,7 @@ export class AppController {
         : obj instanceof ImportedMesh ? { name: obj.name, writable: false, corners: obj.corners.map(({ x, y, z }) => ({ x, y, z })) }
         : obj instanceof AnnotatedLine ? routeOnScreen(obj) : null),
     })
-    this._ctxService.on('contextLoaded', ({ doc, compiled }) => this._onContextLoaded(doc, compiled))
+    this._ctxService.on('contextLoaded', ({ doc, compiled, onScreen }) => this._onContextLoaded(doc, compiled, onScreen))
     // The grasp roster is a projection of the document's declarations (ADR-129),
     // so it re-derives on the document edge — not only after the panel's own
     // setter resolves. Without this, Ctrl+Z of a declaration left the panel
@@ -3295,8 +3295,9 @@ export class AppController {
    * mm-scale derived scene must be framed (PHILOSOPHY #27).
    * @param {object|null} doc — null: a scene file took the place of the document (ADR-242)
    * @param {object|null} compiled — compileContext() output ({ layoutDsl, ... })
+   * @param {boolean} [onScreen] — the file also put things on the screen that no layout says (ADR-243)
    */
-  _onContextLoaded(doc, compiled) {
+  _onContextLoaded(doc, compiled, onScreen = false) {
     // A context load frames its own scene — the boot fly-in / focus flight yield.
     this._finishBootReveal()
     this._finishCameraFlight()
@@ -3304,6 +3305,7 @@ export class AppController {
     this._refreshUndoRedoState()
     this._selMgr.clearSelection()
     if (doc === null) return   // a scene file opens under the view as it is
+    if (onScreen) { this._frameScene(); return }
 
     // A blank / spec-less doc (ADR-051 Entry A) adopts with `compiled: null` —
     // there is no layout to frame, so fall through to the empty-box default fit.

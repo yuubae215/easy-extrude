@@ -204,6 +204,18 @@
     "specification": {
       "$ref": "#/$defs/specification"
     },
+    "onScreen": {
+      "description": "ADR-243 (additive within context/0.7): what was on the screen and in no document when the file was saved — measurements, STEP shapes, things nobody wrote requirements for — in the scene file's own words (scene-1.5.schema.json, where the shape of each entry is said). No part of the document: no rule, check or trace reads it. Absent = the document says it all.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "objects"],
+      "properties": {
+        "version": { "type": "string" },
+        "objects": { "type": "array", "items": { "type": "object" } },
+        "links": { "type": "array", "items": { "type": "object" } },
+        "unclaimedRelations": { "type": "array", "items": { "type": "object" } }
+      }
+    },
     "acceptance": {
       "type": "array",
       "items": {

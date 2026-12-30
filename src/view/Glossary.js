@@ -174,7 +174,7 @@ export const GLOSSARY = Object.freeze({
   [TERM.REQUIREMENTS_FILE]: {
     internal: 'context document (.ctx.json)',
     label:    'requirements file',
-    explain:  'The .ctx.json file that holds the requirements, the shared design variables and who owns each value.',
+    explain:  'The .ctx.json file that holds the whole project: the requirements, the shared design variables, who owns each value, and what is on the screen.',
     retired:  [/\bcontext document\b/i, /\brequirements document\b/i, /\bcontext template\b/i, /\badopt (?:a|one) (?:context )?document\b/i],
   },
   [TERM.UNDECIDED_RANGES]: {
