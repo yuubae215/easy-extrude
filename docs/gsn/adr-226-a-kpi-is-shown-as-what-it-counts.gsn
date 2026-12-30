@@ -70,6 +70,21 @@ artifacts
                     artifacts
                     - "src/context/KpiPicture.test.js"
 
+                goal StageFour
+                uuid 91ef9d1c-de0c-49a0-a175-9aac17715512
+                summary "サイクル時間が何に掛かっているかが図から読める: 直線・関節・指の色と、一番多く掛かっているもの"
+                labels stage-4
+
+                    context CostStageFour
+                    uuid a76f189c-2fcc-4e81-96df-3d8a925a0bd4
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageFour
+                    uuid 98ea79fd-304a-4e7f-a6b1-01b3a827cad8
+                    summary "区間の種類ごとの秒数が答えの内訳と合い、まっすぐと言う区間がまっすぐで、一番掛かるものが変数の名前で出ることを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+
                 goal StageTrial
                 uuid 767be56e-6b96-47ab-944e-dca08c6028db
                 summary "当事者が自分のスマホで、KPI の図を見て何の数字かが分かる"

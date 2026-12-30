@@ -142,6 +142,10 @@ test('cycle time in the bar: the way the hand goes, with what each part of it ta
   await store(page, "s.callbacks.onMoveTried('v_lift', 136)")
   await expect(picture).toHaveAttribute('data-kpi-picture', 'cycle_path', { timeout: 30_000 })
   for (const words of ['picture', 'to the part', 'take it', 'carry it', 'put down', 'back', 'at most 5.8']) await expect(picture).toContainText(words)
+  for (const words of ['straight', 'joints', 'hand', 'v_lift 136 mm × 4']) await expect(picture).toContainText(words)
+  await expect(picture).toContainText(/most: straight [\d.]+ s/)
+  // Taking and putting down are two straight ways with the hand between.
+  await expect(picture.locator('[data-move]')).toHaveCount(10)
   await expect(page.locator('[data-arm-shows="a_can_carry"]')).toBeVisible()
   await expect(why).toContainText(/cycle time would be [\d.]+ s — needs at most 5\.8/)
   await shot(page, 'cycle')

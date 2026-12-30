@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three'
 import { COLOR, rgba, Z } from '../theme/tokens.js'
-import { pictureLabels, secondsWords } from './KpiPictureWords.js'
+import { MOVE_WORDS, mostWords, pictureLabels, secondsWords } from './KpiPictureWords.js'
 import { panelNumber } from './PanelNumbers.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -40,6 +40,9 @@ const cornersOf = ({ position, rotation, size }) => size && [-1, 1].flatMap(x =>
 
 /** The parts of a cycle: a line each, with a bar as long as its time and the longest this wide. */
 const CYCLE = { row: 17, bar: 56, name: 11 }
+/** How the arm moves, by colour: the same on the way and in the list. The picture has a line of its own there, so the key leaves it out. */
+const MOVE_TONE = { lines: TONE, turns: COLOR.snapTone, hand: COLOR.textPrimary, picture: COLOR.textSecondary }
+const KEYED = ['lines', 'turns', 'hand']
 
 /** Where a thing stands, asked each frame: what the document does not place hangs on the arm. */
 const standsNow = (thing, standsOnScreen) => () => [thing.position ?? standsOnScreen(thing.ref)].filter(Boolean).map(vec)
@@ -157,24 +160,36 @@ export class KpiPictureView {
     this._text(needs, beside, top + 44, neededTone(picture), inset)
   }
 
-  /** The way of the hand, a number on each part of it, and what each takes in a list with the same numbers. */
+  /** The way of the hand, a number on each part of it, and what each takes in a list with the same numbers: how the arm moves by colour, and below what takes most. */
   _cycle(picture) {
-    const { parts, ways, needed } = picture, { has, needs } = pictureLabels(picture), top = 28
-    this._points = ways.flat().map(vec)
-    for (const way of ways) this._line(way.map(vec), { width: 3 })
+    const { parts, ways, most, needed } = picture, { has, needs } = pictureLabels(picture), top = 28, under = top + parts.length * CYCLE.row, words = mostWords(most)
+    this._points = ways.flatMap(w => w.points).map(vec)
+    for (const { move, points } of ways) this._line(points.map(vec), { width: 3, color: MOVE_TONE[move] })
     parts.forEach(({ at }, i) => this._follow(this._number(i + 1), [vec(at)], (node, [p]) => put(node, { transform: `translate(${p.x},${p.y})` })))
-    const bars = 26 + CYCLE.name * LETTER + 6, width = Math.max(bars + CYCLE.bar + 6 + 6 * LETTER + 6, 10 + (has.length + 1 + (needs?.length ?? 0)) * LETTER + 8)
-    this._plate = { width, height: top + parts.length * CYCLE.row + 4 }
+    const bars = 26 + CYCLE.name * LETTER + 6, width = Math.max(bars + CYCLE.bar + 6 + 6 * LETTER + 6, 10 + (has.length + 1 + (needs?.length ?? 0)) * LETTER + 8, ...words.map(w => 18 + w.length * LETTER))
+    this._plate = { width, height: under + 3 * CYCLE.row + 6 }
     const inset = this._inset(has, width, this._plate.height, null)
     if (needed) this._text(needs, 10 + (has.length + 1) * LETTER, 16, neededTone(picture), inset)
     const longest = Math.max(...parts.map(p => p.seconds))
-    parts.forEach(({ name, seconds }, i) => {
+    parts.forEach(({ name, seconds, moves }, i) => {
       const y = top + i * CYCLE.row
       put(this._number(i + 1, inset), { transform: `translate(14,${y + 7})` })
       this._text(name, 26, y + 11, COLOR.textPrimary, inset)
-      this._el('rect', { x: bars, y: y + 3, width: Math.max(1, seconds / longest * CYCLE.bar), height: 8, fill: TONE }, inset)
-      this._text(secondsWords(seconds), bars + CYCLE.bar + 6, y + 11, TONE, inset)
+      let x = bars
+      for (const m of moves) {
+        const long = m.seconds / longest * CYCLE.bar
+        this._el('rect', { x, y: y + 3, width: Math.max(1, long), height: 8, fill: MOVE_TONE[m.move], 'data-move': m.move }, inset)
+        x += long
+      }
+      this._text(secondsWords(seconds), bars + CYCLE.bar + 6, y + 11, COLOR.textPrimary, inset)
     })
+    let x = 10
+    for (const move of KEYED) {
+      this._el('rect', { x, y: under + 5, width: 9, height: 8, fill: MOVE_TONE[move] }, inset)
+      this._text(MOVE_WORDS[move], x + 13, under + 13, COLOR.textSecondary, inset)
+      x += 13 + MOVE_WORDS[move].length * LETTER + 12
+    }
+    words.forEach((line, i) => this._text(line, 10, under + 13 + (i + 1) * CYCLE.row, COLOR.textPrimary, inset))
   }
 
   /** A number in a circle, about its middle. */

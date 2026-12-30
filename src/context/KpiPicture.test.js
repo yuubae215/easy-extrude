@@ -11,7 +11,7 @@ import { judgeCameraSees, resolveSensingOperands } from './SensingPreconditions.
 import { questionsOf, withValues } from './ManyTrial.js'
 import { removeDocEntry } from './DocBuilder.js'
 import { robotModelById } from '../domain/robotModel.js'
-import { pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
+import { mostWords, pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
 import { KPI_PICTURES } from './ContextDslSchema.js'
 import { QUOTIENT_TABLE, canonicalKeyIn } from './SynonymQuotient.js'
 
@@ -146,11 +146,25 @@ test('a cycle: its parts come to the time that is answered, and the way goes fro
   const [take, put] = [p.parts[2], p.parts[4]], top = cycle.pick.center.z + cycle.size.z / 2
   near(take.at.z, top - 30, 0.5)
   near(put.at.x, cycle.put.center.x, 0.5); near(put.at.y, cycle.put.center.y, 0.5)
-  near(p.parts[0].at.x, p.ways[0][0].x)
+  near(p.parts[0].at.x, p.ways[0].points[0].x)
   // One way without a gap, back to where it began.
-  for (const [i, way] of p.ways.entries()) near(far(way.at(-1), p.ways[(i + 1) % p.ways.length][0]), 0, 0.5)
+  for (const [i, way] of p.ways.entries()) near(far(way.points.at(-1), p.ways[(i + 1) % p.ways.length].points[0]), 0, 0.5)
   assert.deepEqual(pictureLabels(p), { has: `one cycle ${time.kpi.toFixed(2)} s`, needs: 'at most 5.8' })
   assert.equal(pictureSays(p), '')
+})
+
+test('a cycle: each part says how the arm moves in it, a straight way is straight, and what takes most is named by its variable', () => {
+  const { p, time } = cycleOf(YES)
+  assert.deepEqual(p.parts.map(x => x.moves.map(m => m.move).join(' ')), ['picture', 'turns', 'lines hand lines', 'turns', 'lines hand lines', 'turns'])
+  for (const x of p.parts) near(x.moves.reduce((sum, m) => sum + m.seconds, 0), x.seconds)
+  const bow = ({ points }) => { const [a, b] = [points[0], points.at(-1)]; return Math.max(...points.map(q => far(a, q) + far(q, b) - far(a, b))) }
+  for (const way of p.ways) assert.ok(way.move === 'lines' ? bow(way) < 0.5 : bow(way) > 1, `${way.move}: ${bow(way)}`)
+  near(p.most.seconds, time.parts.lines)
+  assert.deepEqual([p.most.move, p.most.times, p.most.each], ['lines', 4, { variable: 'v_lift', mm: 136 }])
+  assert.deepEqual(mostWords(p.most), [`most: straight ${time.parts.lines.toFixed(2)} s`, 'v_lift 136 mm × 4'])
+  // A slow arm: the joints take most, and the list keeps its two lines.
+  const slow = cycleOf({ ...YES, v_joint_speed: 30 }).p.most
+  assert.deepEqual([slow.move, mostWords(slow)[1]], ['turns', 'done × 3'])
 })
 
 test('no way to carry, no cycle to show: what its values move, and the answer itself says why', () => {
