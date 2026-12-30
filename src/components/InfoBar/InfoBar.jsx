@@ -19,21 +19,21 @@ export function InfoBar() {
   const mode        = useUIStore(s => s.mode)
   const editSubtype = useUIStore(s => s.editSubtype)
   const statusParts = useUIStore(s => s.statusParts)
-  const extraHint   = useUIStore(s => s.extraHint)
   const exitRow     = useUIStore(s => s.toolbarExit)
   const selected    = useUIStore(s => s.selection.kind !== 'empty')
+  const now         = useUIStore(s => s.keysNow)
   const reduced     = useReducedMotion()
 
   const narrow = useIsNarrowViewport()
   const fine   = hasFinePointer()
   // On the narrow bar a running operation's status takes the whole line.
   const hints  = fine
-    ? (narrow && exitRow ? [] : getInfoText(mode, editSubtype))
+    ? (narrow && exitRow ? [] : getInfoText(mode, editSubtype, now))
     : getTouchInfoText({ mode, selected, exitRow })
   // Keyed remount replays the entry slide-fade exactly when the hint set
   // changes (mode/substate switch) — Tier A "these shortcuts are new"
   // (ADR-065 Phase 3); reduced motion swaps the hints in place.
-  const hintsKey = `${mode}/${editSubtype ?? ''}/${extraHint?.key ?? ''}/${hints.length}`
+  const hintsKey = `${mode}/${editSubtype ?? ''}/${hints.map(([key]) => key).join()}`
 
   return (
     <div data-testid="info-bar" style={{
@@ -64,7 +64,7 @@ export function InfoBar() {
       )}
       {hints.length > 0 && (
         <div key={hintsKey} style={{ display: 'flex', alignItems: 'center', minWidth: 0, flexShrink: 0, ...enterMotion(reduced) }}>
-          <HintsContent shortcuts={hints} extraHint={fine ? extraHint : null} />
+          <HintsContent shortcuts={hints} />
         </div>
       )}
     </div>
@@ -86,7 +86,7 @@ function StatusContent({ parts }) {
   ))
 }
 
-function HintsContent({ shortcuts, extraHint }) {
+function HintsContent({ shortcuts }) {
   return (
     <>
       {shortcuts.map(([key, desc], i) => (
@@ -107,24 +107,6 @@ function HintsContent({ shortcuts, extraHint }) {
           <span>{desc}</span>
         </span>
       ))}
-      {extraHint && (
-        <span style={{ display: 'flex', alignItems: 'center' }}>
-          <span style={{ color: '#555', padding: '0 5px' }}>|</span>
-          <span style={{
-            background: '#444',
-            border: '1px solid #666',
-            borderRadius: '3px',
-            padding: '0 4px',
-            color: '#ddd',
-            fontSize: '11px',
-            marginRight: '3px',
-            fontFamily: 'monospace',
-          }}>
-            {extraHint.key}
-          </span>
-          <span>{extraHint.desc}</span>
-        </span>
-      )}
     </>
   )
 }

@@ -82,5 +82,5 @@ test('the touch hints: what the finger can do, nothing while an operation runs',
   assert.deepEqual(at({ selected: true })[0], ['Hold it', 'Menu'])
   assert.deepEqual(at({ mode: 'edit' }), [['Back', 'Done editing']])
   assert.deepEqual(at({ selected: true, exitRow: true }), [])
-  assert.ok(getInfoText('object').some(h => h[0] === 'G'), 'the keyboard hints are unchanged')
+  assert.ok(getInfoText('object').some(h => h[0] === 'Shift+A'), 'the keyboard hints name keys')
 })

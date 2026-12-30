@@ -63,6 +63,9 @@ export const useUIStore = create((set, get) => ({
   // ── Mode ───────────────────────────────────────────────────────────────────
   mode: 'object',
   editSubtype: null,
+  // What the keyboard can act on now (#612): the running operation and what the selection
+  // allows. Written by AppController._readKeysNow alone, read by InfoBar.
+  keysNow: null,
 
   // ── Toasts ─────────────────────────────────────────────────────────────────
   toasts: [],
@@ -98,9 +101,6 @@ export const useUIStore = create((set, get) => ({
 
   // ── Extrusion label ────────────────────────────────────────────────────────
   extrusionLabel: null,
-
-  // ── Info bar extra hint (desktop only) ────────────────────────────────────
-  extraHint: null,
 
   // ── Header ────────────────────────────────────────────────────────────────
   bffConnected: false,
@@ -538,6 +538,7 @@ export const useUIStore = create((set, get) => ({
     setCursor: (style) => set({ cursor: style }),
 
     updateMode: (mode, editSubtype = null) => set({ mode, editSubtype }),
+    setKeysNow: (keysNow) => set({ keysNow }),
 
     // `action` = one thing the toast lets you do, `{label, run}`. A toast with an
     // action stays longer: it has to be read AND reached. Returns the id so the
@@ -570,8 +571,6 @@ export const useUIStore = create((set, get) => ({
     setBackdrop: (cb) => set({ backdropCallback: cb }),
 
     setExtrusionLabel: (text, x, y) => set({ extrusionLabel: text != null ? { text, x, y } : null }),
-
-    setExtraHint: (key, desc) => set({ extraHint: key ? { key, desc } : null }),
 
     setBffConnected: (val) => set({ bffConnected: val }),
     setNodeEditorOpen: (val) => set({ nodeEditorOpen: val }),

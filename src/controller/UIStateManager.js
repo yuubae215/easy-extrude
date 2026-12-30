@@ -479,10 +479,6 @@ export class UIStateManager {
       { text: 'selected', color: '#888' },
     ]
     ctrl._uiView.setStatusRich(parts)
-    ctrl._uiView.appendInfoHint(
-      ctrl._activeObj instanceof CoordinateFrame ? 'R' : null,
-      'Rotate',
-    )
   }
 
   refreshEditMode1DStatus() {

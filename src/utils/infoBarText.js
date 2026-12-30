@@ -1,25 +1,58 @@
+/** An operation that is running, for the keys that work in it (#612). `null` = none. */
+export const RUNNING = Object.freeze({
+  GRAB: 'grab', GRAB_ALONG: 'grabAlong', GRAB_OFFER: 'grabOffer', GRAB_PIVOT: 'grabPivot', ROTATE: 'rotate', PULL: 'pull',
+  DRAG: 'drag', RECT: 'rect', MEASURE: 'measure', LINK: 'link', FRAME: 'frame', LOOK: 'look', MOUNT: 'mount', PLACE: 'place',
+})
+
+const OUT = Object.freeze([['Enter', 'Confirm'], ['Esc', 'Cancel']])
+const KINDS = Object.freeze([['1 / 2 / 3', 'Vertex / Edge / Face']])
+
+/** Every running operation has a row, and shows only keys that do something in it (原則 #31). */
+const KEYS_IN = Object.freeze({
+  [RUNNING.GRAB]:       [['Move', 'Drag it'], ['X / Y / Z', 'Along one axis'], ['S', 'Stack on / off'], ['Alt', 'No snap while held'], ['V', 'Pivot'], ...OUT],
+  [RUNNING.GRAB_ALONG]: [['0-9', 'Type the distance'], ['X / Y / Z', 'Another axis'], ...OUT],
+  [RUNNING.GRAB_OFFER]: [['Enter', 'Confirm and take the offer'], ['Tab', 'Next offer'], ['X / Y / Z', 'Along one axis'], ['Esc', 'Cancel']],
+  [RUNNING.GRAB_PIVOT]: [['Click', 'Choose the pivot'], ...KINDS, ['Esc', 'Back to the grab']],
+  [RUNNING.ROTATE]:     [['Move', 'Turn it'], ['X / Y / Z', 'About one axis'], ['0-9', 'Type the angle'], ['Ctrl', 'In steps'], ...OUT],
+  [RUNNING.PULL]:       [['Move', 'Pull the face'], ['0-9', 'Type how far'], ...OUT],
+  [RUNNING.DRAG]:       [['Release', 'Put it down']],
+  [RUNNING.RECT]:       [['Release', 'Select what is inside']],
+  [RUNNING.MEASURE]:    [['Click', 'Choose what to measure'], ...KINDS, ['Enter', 'Keep'], ['Esc', 'Close']],
+  [RUNNING.LINK]:       [['Click', 'Choose what to link to'], ['Esc', 'Cancel']],
+  [RUNNING.FRAME]:      [['Click', 'Place the frame'], ['Esc', 'Cancel']],
+  [RUNNING.LOOK]:       [['Drag', 'Draw the place to look at'], ['Esc', 'Cancel']],
+  [RUNNING.MOUNT]:      [['Click', 'Choose the frame'], ['Esc', 'Cancel']],
+  [RUNNING.PLACE]:      [['Click / Drag', 'Draw'], ['Enter', 'Finish the line'], ['Esc', 'Done']],
+})
+
 /**
- * Returns keyboard shortcut pairs for the info bar based on mode/subtype.
- * Pure function — no DOM, no side effects.
- * Extracted from UIView._setInfoText() for use in the React InfoBar component.
+ * What the keyboard and the mouse can do now, for the info bar (#612): the keys of the
+ * operation that runs; else those that work on what is selected; with nothing selected,
+ * how to begin. Pure function — no DOM, no side effects.
  *
  * @param {string} mode
- * @param {string|null} subtype
+ * @param {string|null} [subtype]
+ * @param {{running: string|null, selected: boolean, can: Record<'grab'|'rotate'|'edit'|'duplicate'|'delete'|'stack'|'snap'|'pivot', boolean>}|null} [now]
+ *   null before the first frame
  * @returns {Array<[string, string]>} Array of [key, description] pairs
  */
-export function getInfoText(mode, subtype = null) {
+export function getInfoText(mode, subtype = null, now = null) {
+  if (now?.running) {
+    const keys = KEYS_IN[now.running]
+    if (!keys) throw new Error(`infoBarText: undeclared operation "${now.running}" — add a row to KEYS_IN`)
+    return keys.filter(([key]) => (key !== 'S' || now.can.stack) && (key !== 'Alt' || now.can.snap) && (key !== 'V' || now.can.pivot))
+  }
   if (mode === 'object') {
+    const always = [['Shift+A', 'Add'], ['M', 'Measure'], ['F', 'Show all'], ['N', 'Properties'], ['?', 'All keys']]
+    if (!now?.selected) return [['Click', 'Select'], ['Drag', 'Select several'], ...always]
+    const { can } = now
     return [
-      ['Tab', 'Edit Mode'],
-      ['G', 'Grab'],
-      ['G > X/Y/Z', 'Axis'],
-      ['G > S', 'Free place (stack off)'],
-      ['G > V', 'Pivot'],
-      ['Shift+A', 'Add'],
-      ['Shift+D', 'Duplicate'],
-      ['M', 'Measure'],
-      ['X', 'Delete'],
-      ['N', 'Properties'],
+      ...(can.grab ? [['G', 'Grab']] : []),
+      ...(can.rotate ? [['R', 'Rotate']] : []),
+      ...(can.edit ? [['Tab', 'Edit shape']] : []),
+      ...(can.duplicate ? [['Shift+D', 'Duplicate']] : []),
+      ...(can.delete ? [['X', 'Delete']] : []),
+      ...always.map(([key, says]) => (key === 'F' ? [key, 'Look at it'] : [key, says])),
     ]
   }
   if (subtype === '2d') {

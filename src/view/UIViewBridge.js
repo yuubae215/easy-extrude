@@ -85,12 +85,9 @@ export class UIViewBridge {
     useUIStore.getState().actions.updateMode(mode, subtype)
   }
 
-  appendInfoHint(key, desc) {
-    useUIStore.getState().actions.setExtraHint(key ?? null, desc)
-  }
-
-  clearExtraHint() {
-    useUIStore.getState().actions.setExtraHint(null)
+  /** @param {object} now  see `getInfoText` */
+  setKeysNow(now) {
+    useUIStore.getState().actions.setKeysNow(now)
   }
 
   // ── Extrusion label ───────────────────────────────────────────────────────

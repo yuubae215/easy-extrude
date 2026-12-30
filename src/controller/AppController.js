@@ -22,7 +22,8 @@ import { ImportedMesh }      from '../domain/ImportedMesh.js'
 import { isTurnable }        from '../domain/turnable.js'
 import { MeasureLine }       from '../domain/MeasureLine.js'
 import { transferEndpointRefusal } from '../domain/transfer.js'
-import { gateMeasuredLine }  from '../view/ChromeGates.js'
+import { gateMeasuredLine, gateGrab, gateRotate, gateEdit, gateDelete, gateStack } from '../view/ChromeGates.js'
+import { RUNNING } from '../utils/infoBarText.js'
 import { CoordinateFrame }   from '../domain/CoordinateFrame.js'
 import { CONTEXTUAL }        from '../view/VisibilityAxes.js'
 import { reparentBlockedReason } from './frameParentOptions.js'
@@ -2938,6 +2939,48 @@ export class AppController {
     this._outlinerView?.setFlow(flow)
   }
 
+  /** The operation that is running, as the info bar names it; null = none. */
+  _runningNow() {
+    switch (this._opState.state) {
+      case S_GRAB_ACTIVE: {
+        const gh = this._grabHandler
+        if (gh.pivotSelectMode) return RUNNING.GRAB_PIVOT
+        if (gh.isSuggesting) return RUNNING.GRAB_OFFER
+        return gh.axis ? RUNNING.GRAB_ALONG : RUNNING.GRAB
+      }
+      case S_ROTATE_ACTIVE:   return RUNNING.ROTATE
+      case S_FACE_EXTRUDE:    return RUNNING.PULL
+      case S_QUICK_DRAG:      return RUNNING.DRAG
+      case S_RECT_SELECT:     return RUNNING.RECT
+      case S_MEASURE_PLACING: return RUNNING.MEASURE
+      case S_LINK_MODE:       return RUNNING.LINK
+      case S_FRAME_PLACEMENT: return RUNNING.FRAME
+      case S_LOOK_AREA_DRAW:  return RUNNING.LOOK
+      case S_MOUNT_PICKING:   return RUNNING.MOUNT
+      case S_OBJECT_IDLE:     return this._placeToolCtrl.hasTool ? RUNNING.PLACE : null
+      default: throw new Error(`AppController: no info-bar row for "${this._opState.state}"`)
+    }
+  }
+
+  /** Tells the info bar which keys do something now (#612). Written only when it changed. */
+  _readKeysNow() {
+    const obj = this._objSelected ? this._activeObj : null
+    const now = {
+      running: this._runningNow(),
+      selected: obj !== null,
+      can: {
+        grab: gateGrab(obj).enabled, rotate: gateRotate(obj).enabled, edit: gateEdit(obj).enabled,
+        delete: gateDelete(obj).enabled, stack: gateStack(obj).enabled,
+        duplicate: obj instanceof Solid, snap: obj instanceof Solid,
+        pivot: obj instanceof Solid || obj instanceof Profile,
+      },
+    }
+    const signature = JSON.stringify(now)
+    if (signature === this._keysNowSignature) return
+    this._keysNowSignature = signature
+    this._uiView.setKeysNow(now)
+  }
+
   // ─── Event binding ─────────────────────────────────────────────────────────
   _bindEvents() {
     // Store bound references so dispose() can remove them.
@@ -5574,6 +5617,7 @@ export class AppController {
       // the rim's lifetime is owned by the handler, not the governor).
       this._faceExtrudeHandler.tick(t)
       this._measureHandler.tick()
+      this._readKeysNow()
     }
     loop()
 
