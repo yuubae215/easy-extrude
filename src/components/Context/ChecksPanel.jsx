@@ -5,7 +5,8 @@ import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { COLOR } from '../../theme/tokens.js'
 import { SENSING_PREDICATE_KINDS } from '../../context/SensingPreconditions.js'
 import { GRIP_PREDICATE_KINDS } from '../../context/GripPreconditions.js'
-import { armCheckLines, cameraCheckLines, gripCheckLines } from '../../context/SensingCheckOffers.js'
+import { armCheckLines, cameraCheckLines, checkQuestion, gripCheckLines } from '../../context/SensingCheckOffers.js'
+import { checkShort } from '../../view/ManyTrialWords.js'
 import { TryValueButton } from './TryValueButton.jsx'
 import { checkStatusKeys, checkTransitions, unsettledCount, checkMeter } from '../../view/CheckFeedbackMath.js'
 
@@ -101,12 +102,10 @@ function CheckCard({ check, tick, flash }) {
           }}>
             {s.label}
           </span>
-          <span style={{ marginLeft: '6px', fontFamily: 'monospace', fontSize: '11px', color: '#c8c8c8' }}>
-            {check.ref}
+          {/* What it asks, as Properties words it. Its name in the file is for whoever edits the file. */}
+          <span data-check-card={check.ref} title={`In the file: ${check.ref}`} style={{ marginLeft: '6px', fontSize: '11px', color: '#c8c8c8' }}>
+            {checkQuestion(check) ?? (check.kind ? `${check.ref} (${checkShort(check)})` : check.ref)}
           </span>
-          {check.kind && (
-            <span style={{ marginLeft: '5px', fontSize: '9px', color: '#777' }}>{check.kind}</span>
-          )}
         </div>
 
         {check.status === 'blocked' && check.blockedBy.length > 0 && (

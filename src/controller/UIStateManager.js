@@ -14,6 +14,7 @@ import { ImportedMesh }    from '../domain/ImportedMesh.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { isOriginFrame } from '../domain/originFrame.js'
+import { isRobotBaseFrame, robotNameOf } from '../domain/robotFrames.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { isZone }          from '../domain/zone.js'
@@ -208,6 +209,8 @@ export class UIStateManager {
       // The frame it is placed from (ADR-231); null when only the screen holds it.
       // Which of its numbers a value decides (ADR-238).
       numberValues: obj instanceof Solid ? (ctrl._ctxCtrl?.numberValuesOf(obj.id) ?? null) : null,
+      // What stands on it, and whether a move takes it along (ADR-170 S6).
+      standing: obj instanceof Solid ? ctrl.standingPanel(obj.id) : null,
       placedOn: obj instanceof Solid ? (ctrl._ctxCtrl?.placedOnPanel(obj.id) ?? null) : null,
       showIfcClass,
       ifcClass: showIfcClass ? (obj.ifcClass ?? null) : undefined,
@@ -480,6 +483,8 @@ export class UIStateManager {
     }
     const parts = [
       { text: ctrl._activeObj.name, bold: true, color: '#e8e8e8' },
+      // The list calls the robot by its arm, the selected thing is its base frame: said together (Issue 614).
+      ...(isRobotBaseFrame(ctrl._activeObj) && robotNameOf(ctrl._activeObj) !== ctrl._activeObj.name ? [{ text: `base of ${robotNameOf(ctrl._activeObj)}`, color: '#888' }] : []),
       { text: 'selected', color: '#888' },
     ]
     ctrl._uiView.setStatusRich(parts)

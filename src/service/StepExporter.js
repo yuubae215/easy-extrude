@@ -109,7 +109,8 @@ export function stepThingsOf(objects, { poseOf, armOf, jointsOf }) {
     const posed = posedParts(body, length ? toolBody(toolParts(handOf(robot).hand, length)) : [], HERE_FLAT, joints)
     const { arm, tool } = posed.turning(0)
     things.push({
-      name: `${robot.label} (${model.model.label}, approximate)`, position: list(base.position), rotation: turn(base.quaternion),
+      // Named by nobody, the robot goes by its arm: said once.
+      name: robot.label === model.model.name ? `${model.model.label}, approximate` : `${robot.label} (${model.model.label}, approximate)`, position: list(base.position), rotation: turn(base.quaternion),
       bodies: [...standingParts(body, HERE_FLAT), ...posed.fixed, ...arm, ...tool].map(armPart),
     })
   }

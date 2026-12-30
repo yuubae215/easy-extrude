@@ -10,7 +10,7 @@
  * Pure: no THREE, no DOM.
  * @module domain/flowGraph
  */
-import { resolveRobots, isRobotBaseFrame } from './robotFrames.js'
+import { resolveRobots, isRobotBaseFrame, robotNameOf } from './robotFrames.js'
 import { resolveTransfers } from './transfer.js'
 import { robotModelOf, ROBOT_MODEL_STATE } from './robotModel.js'
 import { isViewerFrame } from './viewerFrame.js'
@@ -87,7 +87,7 @@ export function flowGraph(objects) {
   return {
     lanes: ordered.map(({ frame, kind }) => {
       const model = kind === CARRIER.ROBOT ? robotModelOf(frame) : null
-      return { id: frame.id, name: nameOf(frame.id), kind, model: model?.state === ROBOT_MODEL_STATE.DECLARED ? model.model.label : null }
+      return { id: frame.id, name: kind === CARRIER.ROBOT ? robotNameOf(frame) : nameOf(frame.id), kind, model: model?.state === ROBOT_MODEL_STATE.DECLARED ? model.model.label : null }
     }),
     places, moves,
   }

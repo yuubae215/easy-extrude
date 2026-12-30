@@ -373,6 +373,7 @@ export class UIViewBridge {
       zone:                 options.zone                ?? null,
       placedOn:             options.placedOn            ?? null,
       numberValues:       options.numberValues      ?? null,
+      standing:           options.standing          ?? null,
     })
   }
 

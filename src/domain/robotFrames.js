@@ -50,6 +50,7 @@
  */
 
 import { MM_PER_METER } from './worldUnits.js'
+import { isRobotModelId, robotModelById } from './robotModel.js'
 
 /** @type {'robot_base'} */
 export const ROBOT_BASE_FRAME_NAME = 'robot_base'
@@ -167,6 +168,24 @@ export function isRobotTcpFrame(obj) {
   return obj.name === TCP_FRAME_NAME
 }
 
+/** `robot_base`, `robot_base_2`: the name a base frame gets when nobody named it. */
+const GIVEN_BASE_NAME = new RegExp(`^${ROBOT_BASE_FRAME_NAME}(?:_(\\d+))?$`)
+
+/**
+ * What a robot is called wherever the screen speaks of it (Issue 614). A name somebody
+ * gave its base frame is said as it is. The name the app gave says nothing about the
+ * robot, so the arm's own name (or `Robot`, while no arm is chosen) stands in its place, with the same number behind it.
+ * @param {{name?: string, robotModel?: string|null}} base  a base frame, or its entity in a document
+ * @returns {string}
+ */
+export function robotNameOf(base) {
+  const name = base.name ?? ROBOT_BASE_FRAME_NAME
+  const given = GIVEN_BASE_NAME.exec(name)
+  if (!given) return name
+  const arm = isRobotModelId(base.robotModel) ? robotModelById(/** @type {string} */ (base.robotModel)).name : 'Robot'
+  return given[1] ? `${arm} ${given[1]}` : arm
+}
+
 /**
  * One robot: the typed aggregate that IS the answer to "which robot" (ADR-090
  * Decision 1). Identity is `baseFrame.id` — a stable entity id, not a name — so
@@ -192,8 +211,8 @@ export class Robot {
   /** Stable identity — the base frame's entity id. */
   get id() { return this.baseFrame.id }
 
-  /** Display label (the base frame's name; duplicates are allowed). */
-  get label() { return this.baseFrame.name ?? ROBOT_BASE_FRAME_NAME }
+  /** Display label: what `robotNameOf` calls it (duplicates are allowed). */
+  get label() { return robotNameOf(this.baseFrame) }
 
   /** A complete TF tree (base + tcp) — what a grasp declaration needs. */
   get hasTcp() { return this.tcpFrame !== null }

@@ -3092,14 +3092,17 @@ export class SceneService extends EventEmitter {
    * What a translation of `ids` moves: the things themselves, and what a zone among them
    * carries (`carriedByZones` — ADR-170 S5). Asked once, when the gesture starts: what stands
    * on what is read from where things are, which the gesture changes.
+   * With `standing`, what stands on the things themselves goes along too, and what stands on
+   * that (S6): the person says so, for a bench is often moved to where it should have been.
    * @param {Iterable<string>} ids
+   * @param {{standing?: boolean}} [how]
    * @returns {Set<string>}
    */
-  movedWith(ids) {
+  movedWith(ids, { standing = false } = {}) {
     const moved = new Set(ids)
-    if (![...moved].some(id => isZone(this._model.getObject(id)))) return moved
+    if (!standing && ![...moved].some(id => isZone(this._model.getObject(id)))) return moved
     const objects = [...this._model.objects.values()].map(o => ({
-      id: o.id, parentId: o.parentId ?? null, isZone: isZone(o), placedOn: o.placedOn?.frameId ?? null,
+      id: o.id, parentId: o.parentId ?? null, isZone: isZone(o), placedOn: o.placedOn?.frameId ?? null, carries: isZone(o) || (standing && moved.has(o.id)),
     }))
     for (const id of carriedByZones({ objects, links: [...this._model.links.values()], resting: this.restingPairs(), movedIds: moved })) moved.add(id)
     return moved

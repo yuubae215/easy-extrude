@@ -790,6 +790,12 @@ export class AppController {
     this._objDragAllStartCorners = new Map()
     /** @type {Map<string, import('three').Vector3>} Solid._position snapshot at mouse-drag start (ADR-040) */
     this._objDragAllStartPositions = new Map()
+    /** Said by the person: a moved thing takes along what stands on it (ADR-170 S6). */
+    this._takeStanding = false
+    /** What will be left standing by the drag that began. */
+    this._dragBehind = null
+    /** The toast that offers to bring it along (`_offerTakeAlong`). @type {number|null} */
+    this._takeAlongToast = null
     this._objRotateStartX           = 0
     this._objRotateCentroid         = new THREE.Vector3()
     this._objRotateStartCorners     = []
@@ -1083,22 +1089,11 @@ export class AppController {
       // assist — the eighth site the ADR predicted, already present. It now goes
       // through the same entry as every gesture, so typing Z = -5 into an
       // entity that has a floor clamps exactly like dragging it down does.
-      const moving = [...this._service.movedWith([obj.id])].map(id => this._scene.getObject(id))
-      const cornersNow = () => new Map(moving.map(o => [o.id, _grabHandlesOf(o).map(c => c.clone())]))
-      const startCorners = cornersNow()
-      const startPositions = new Map(moving.filter(o => o instanceof Solid).map(o => [o.id, o._position.clone()]))
-      const { refused, stoppedAtFloorZ } = this._service.applyPreviewTranslation(startCorners, startPositions, delta, { activeId: obj.id })
-      if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel() }
-      if (stoppedAtFloorZ !== null) this._uiView.showToast(stoppedAtFloorText(stoppedAtFloorZ, hasFinePointer()), { type: 'warn' })
-      if (this._objSelected) obj.meshView.updateBoxHelper()
-      const endCorners = cornersNow()
-      const unchanged = endCorners.get(obj.id).every((c, i) => c.equals(startCorners.get(obj.id)[i]))
-      if (unchanged) return
-      this._recordTypedEdit(obj, 'Move', (ids) => {
-        const of = (map) => new Map([...map].filter(([id]) => ids.has(id)))
-        return createMoveCommand('Move', of(startCorners), of(endCorners), this._scene, this._service)
-      }, moving)
+      const behind = this._standingBehind([obj.id])
+      const went = this._moveTogether([...this._movedWith([obj.id])], obj, delta, 'Move')
+      if (went) this._offerTakeAlong(behind, went)
     })
+    useUIStore.getState().actions.registerCallback('onTakeStandingChange', (on) => { this._takeStanding = on; this._updateNPanel() })
 
     // ── Mobile drawer coordination ─────────────────────────────────────────
     // Each handler moves DRAWERS ONLY and then re-derives the backdrop
@@ -1775,6 +1770,92 @@ export class AppController {
     else this._updateNPanel()   // the rest of the panel reads the number too (ADR-238)
   }
 
+  // ─── What stands on the moved thing (ADR-170 S6) ──────────────────────────
+
+  /** What a move of `ids` moves: with what stands on it, when the person said so. @param {Iterable<string>} ids */
+  _movedWith(ids) { return this._service.movedWith(ids, { standing: this._takeStanding }) }
+
+  /**
+   * What stands on `ids` and will stay where it is. Read before the move: the move changes
+   * what stands on what.
+   * @param {Iterable<string>} ids
+   * @returns {{of: string, things: {id: string, ref: string|null}[]}|null}
+   */
+  _standingBehind(ids) {
+    this._endTakeAlongOffer()
+    const all = [...ids], goes = this._movedWith(all)
+    const things = [...this._service.movedWith(all, { standing: true })].filter(id => !goes.has(id))
+    if (things.length === 0) return null
+    return {
+      of: all.length === 1 ? `“${this._scene.getObject(all[0])?.name}”` : 'what you moved',
+      things: things.map(id => ({ id, ref: this._ctxService.refForSceneId(id) ?? null })),
+    }
+  }
+
+  /**
+   * After the move: says what stayed in the air, with the press that brings it along. The press
+   * is a step of its own in the history.
+   * @param {ReturnType<AppController['_standingBehind']>} behind
+   * @param {THREE.Vector3} delta  how far the thing under them went
+   */
+  _offerTakeAlong(behind, delta) {
+    if (!behind || delta.lengthSq() < 1e-6) return
+    const n = behind.things.length
+    const id = this._uiView.showToast(`${n === 1 ? 'One thing that stood' : `${n} things that stood`} on ${behind.of} stayed where ${n === 1 ? 'it was' : 'they were'}.`, {
+      type: 'warn', duration: 12000,
+      action: {
+        label: n === 1 ? 'Take it along' : 'Take them along',
+        run: () => {
+          // A move that the document holds draws its things anew, under other ids.
+          const ids = behind.things.map(t => (t.ref !== null && this._ctxService.sceneIdForRef(t.ref)) || t.id).filter(one => this._scene.getObject(one))
+          if (ids.length > 0) this._moveTogether(ids, this._scene.getObject(ids[0]), delta, 'Take along')
+        },
+      },
+    })
+    this._takeAlongToast = id
+  }
+
+  /** The offer is about the last move: another move, or a step of the history, ends it. */
+  _endTakeAlongOffer() {
+    if (this._takeAlongToast !== null) this._uiView.dismissToast(this._takeAlongToast)
+    this._takeAlongToast = null
+  }
+
+  /**
+   * Moves things by the same way and records it as one step.
+   * @param {string[]} ids
+   * @param {any} obj  the one a refusal is read from
+   * @param {THREE.Vector3} delta
+   * @param {string} label
+   * @returns {THREE.Vector3|null} how far `obj` went, or null when it stayed
+   */
+  _moveTogether(ids, obj, delta, label) {
+    const moving = ids.map(id => this._scene.getObject(id)).filter(Boolean)
+    const cornersNow = () => new Map(moving.map(o => [o.id, _grabHandlesOf(o).map(c => c.clone())]))
+    const startCorners = cornersNow()
+    const startPositions = new Map(moving.filter(o => o instanceof Solid).map(o => [o.id, o._position.clone()]))
+    const { refused, stoppedAtFloorZ } = this._service.applyPreviewTranslation(startCorners, startPositions, delta, { activeId: obj.id })
+    if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel() }
+    if (stoppedAtFloorZ !== null) this._uiView.showToast(stoppedAtFloorText(stoppedAtFloorZ, hasFinePointer()), { type: 'warn' })
+    if (this._objSelected) this._activeObj?.meshView.updateBoxHelper()
+    const endCorners = cornersNow()
+    const went = new THREE.Vector3().subVectors(endCorners.get(obj.id)[0], startCorners.get(obj.id)[0])
+    if (went.lengthSq() === 0) return null
+    this._recordTypedEdit(obj, label, (/** @type {Set<string>} */ own) => {
+      const of = (map) => new Map([...map].filter(([id]) => own.has(id)))
+      return createMoveCommand(label, of(startCorners), of(endCorners), this._scene, this._service)
+    }, moving)
+    return went
+  }
+
+  /** How many things stand on the selected one, for its panel. Not asked anew while something moves. @param {string} id */
+  standingPanel(id) {
+    if (this._opState.is(S_OBJECT_IDLE) || this._standingRead?.id !== id) {
+      this._standingRead = { id, count: this._service.movedWith([id], { standing: true }).size - 1 }
+    }
+    return this._standingRead.count > 0 ? { count: this._standingRead.count, on: this._takeStanding } : null
+  }
+
   /** Returns the grab-handle array for the active object.
    *  Geometry → world-space corners; CoordinateFrame → localOffset. */
   get _corners() {
@@ -1984,7 +2065,8 @@ export class AppController {
   _offerAfterMove() {
     const nameOf = (id) => this._scene.getObject(id)?.name ?? '?'
     const offers = this._suggestionsForSelection().slice(0, OFFER_CAP).map(o => {
-      const [sourceId, targetId] = o.kind === 'arrangement' ? [o.subjectId, o.partnerId] : [o.sourceId, o.targetId]
+      // A link is written zone → thing, and its words are said from the thing: “Cube belongs to Cell footprint” (Issue 617).
+      const [sourceId, targetId] = o.kind === 'arrangement' ? [o.subjectId, o.partnerId] : [o.targetId, o.sourceId]
       return { ...o, sourceName: nameOf(sourceId), targetName: nameOf(targetId) }
     })
     if (offers.length === 0) return null
@@ -2037,11 +2119,14 @@ export class AppController {
       this._refreshUndoRedoState()
     }
 
+    const [first] = this._selectedIds, dragged = this._scene.getObject(first)
+    const went = start.has(first) && dragged ? new THREE.Vector3().subVectors(dragged.corners[0], start.get(first)[0]) : null
     const offer = accept ? null : this._offerAfterMove()
     this._grabHandler.endMoveEvidence()
     const moveRecord = this._ctxCtrl?.recordConfirmedPoses?.(declaredPoseIds, label) ?? null
     if (accept) this._acceptSuggestion(accept, moveRecord)
     else        this._showOffer(offer, moveRecord)
+    if (went) this._offerTakeAlong(this._dragBehind, went)
   }
 
   /**
@@ -2305,6 +2390,7 @@ export class AppController {
    */
   _stepHistory(dir) {
     if (this._opState.is(S_GRAB_ACTIVE) || this._opState.is(S_ROTATE_ACTIVE) || this._opState.is(S_FACE_EXTRUDE)) return false
+    this._endTakeAlongOffer()
     const cmd = dir === 'undo' ? this._commandStack.undo() : this._commandStack.redo()
     if (cmd) this._uiView.showToast(`${dir === 'undo' ? 'Undo' : 'Redo'}: ${cmd.label}`)
     this._refreshUndoRedoState()
@@ -2546,7 +2632,7 @@ export class AppController {
     // path, which also frames what it just brought in from outside the view.
     this._frameScene()
     // The toast names the arm too (S3 Q3): the menu row was the only place it was said.
-    this._uiView.showToast(`Robot "${robot.label}" (${robotModelById(modelId).label}) added — place it with G / R`, { type: 'info' })
+    this._uiView.showToast(`Robot “${robot.label}” added — place it with G / R`, { type: 'info' })
   }
 
   /**
@@ -4515,7 +4601,9 @@ export class AppController {
         // the once-per-gesture below-grade warning (ADR-071).
         this._grabHandler._snapFxPrev  = { geometry: null, stack: null }
         this._grabHandler.watchGround()
-        for (const id of this._selectedIds) {
+        // Ctrl+drag turns: what stands on the thing is taken along by a move alone.
+        this._dragBehind = e.ctrlKey ? null : this._standingBehind(this._selectedIds)
+        for (const id of e.ctrlKey ? this._selectedIds : this._movedWith(this._selectedIds)) {
           const selObj = this._scene.getObject(id)
           // CoordinateFrame uses localOffset (not corners); exclude it from mouse-drag
           // (frames are moved via G-key grab only — PHILOSOPHY #21 Phase 3).

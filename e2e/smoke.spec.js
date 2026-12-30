@@ -606,7 +606,7 @@ test('a second robot can be added and is a distinct entity (ADR-090 G1)', async 
   // hidden; that asymmetry is gone, so the per-robot keying below is now tested by
   // hiding one rather than by revealing the one that started hidden.
   const roster = await page.evaluate(() => window.__easyExtrude.robotState())
-  expect(roster.map(r => r.label)).toEqual(['robot_base', 'robot_base_2'])
+  expect(roster.map(r => r.label)).toEqual(['UR5e', 'UR5e 2'])
   expect(roster.map(r => r.skeletonVisible)).toEqual([true, true])
   expect(roster.every(r => r.hasTcp)).toBe(true)
 

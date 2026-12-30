@@ -115,6 +115,27 @@ for (const [name, viewport] of [
       await expect(toolbar(page).getByRole('button', { name: /^grab$/i })).toBeVisible()
     })
 
+    test('every operation of an upright phone is on the screen, also after the device is turned (#618)', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      const cube = await boot(page)
+      const words = () => toolbar(page).getByRole('button').evaluateAll(bs => bs.map(b => b.textContent.trim()))
+      const button = name => toolbar(page).getByRole('button', { name, exact: true })
+      const upright = await words()
+      await page.setViewportSize(viewport)
+      await expect.poll(words, 'turning the device takes nothing away').toEqual(upright)
+      await page.touchscreen.tap(viewport.width / 2, (await page.locator('#canvas-container canvas').boundingBox()).height / 2 + 10)
+      for (const name of ['Grab', 'Rotate', 'Stack', 'Edit']) await expectUncovered(button(name))
+      for (const name of ['Undo', 'Redo']) await expectUncovered(page.getByRole('banner').getByLabel(name))
+
+      // While something moves, what the line at the bottom says stays on one line.
+      await button('Grab').tap()
+      const line = page.getByTestId('info-bar')
+      expect((await line.boundingBox()).height).toBeLessThanOrEqual(32)
+      await button('Cancel').tap()
+      await button('Edit').tap()
+      for (const name of ['Vertex', 'Edge', 'Face']) await expectUncovered(button(name))
+    })
+
     test('a grab can be cancelled by a tap', async ({ page }) => {
       const cube = await boot(page)
       await page.touchscreen.tap(cube.x, cube.y)
@@ -129,6 +150,7 @@ for (const [name, viewport] of [
     })
 
     test('the requirements panel and what stands beside it do not lie over each other (#618)', async ({ page }) => {
+      await page.addInitScript(() => { try { localStorage.setItem('ee_onboarded', '1') } catch { /* denied */ } })
       await boot(page)
       await store(page, "s.callbacks.onSelectTemplate('cell_simple')")
       await expect.poll(() => store(page, 'return s.outlinerItems.some(i => i.name === "Workpiece")')).toBe(true)
@@ -138,6 +160,11 @@ for (const [name, viewport] of [
       await expect(page.getByText('Resolve conflicts').first()).toBeVisible()
       const top = (await panel.boundingBox()).y
       expect(top, 'it leaves the header alone').toBeGreaterThan(40)
+      // Its title, its tabs and the place to answer are not under anything.
+      await expectUncovered(page.getByText('Resolve conflicts').first())
+      await page.getByRole('button', { name: /^Questions/ }).first().tap()
+      await expectUncovered(page.getByRole('button', { name: /^Questions/ }).first())
+      await expectUncovered(page.locator('[data-floor-contents]').getByRole('button', { name: 'Answer', exact: true }).first())
       const add = page.getByRole('button', { name: '+ Add', exact: true })
       const a = await add.count() ? await add.boundingBox() : null
       if (a && a.x >= 0) {   // a closed drawer waits left of the screen

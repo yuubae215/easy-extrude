@@ -96,13 +96,14 @@ test('leaving asks only while something is not saved, and letters typed in a fie
   expect(await asks()).toBe(false)
 })
 
-test('a face pointed at on a box just made from a sketch is the one that is pulled (Issue 607)', async ({ page }) => {
+// The other two ways, and all six sides, are asked of the shape itself in `SketchedBox.test.js`.
+for (const [way, from, to] of [['to the lower right', [400, 420], [640, 560]], ['to the upper left', [640, 560], [400, 420]]]) test(`a face pointed at on a box just made from a sketch drawn ${way} is the one that is pulled (Issue 607)`, async ({ page }) => {
   await boot(page)
   await openPanel(page)
   await page.locator('#canvas-container canvas').hover({ position: { x: 640, y: 400 } })
   await page.keyboard.press('Shift+A')
   await page.getByText(/^Sketch/).first().click()
-  await page.mouse.move(400, 420); await page.mouse.down(); await page.mouse.move(640, 560, { steps: 5 }); await page.mouse.up()
+  await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 5 }); await page.mouse.up()
   for (const k of ['Enter', '6', '0', 'Enter']) await page.keyboard.press(k)
   const size = () => store(page, 'const d = s.nPanelData?.dimensions; return d ? [d.x, d.y, d.z] : null')
   await expect.poll(async () => (await size())?.[2]).toBeCloseTo(60, 6)

@@ -164,6 +164,7 @@ import suctionContext from '../../examples/cell_suction_context.json' with { typ
 import roboticsContext from '../../examples/cell_robotics_context.json' with { type: 'json' }
 import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
+import { notOpenedWords } from '../view/NotOpenedWords.js'
 import { screenRectOfNdc } from '../view/TermCoach.js'
 import { FLOOR_MODE } from '../view/FloorMode.js'
 import { confirmReplaceScene } from './ReplaceSceneGate.js'
@@ -193,11 +194,11 @@ for (const file of exampleFiles()) {
   }
 }
 
-/** Who writes each number of a thing that can read a value, and what the value is called by who made it. */
 /** A project file from this many bytes on takes a second or more to open: it holds large imported shapes. */
 const BIG_FILE = 5_000_000
 const parsedOrNull = (/** @type {string} */ text) => { try { return JSON.parse(text) } catch { return null } }
 
+/** Who writes each number of a thing that can read a value, and what the value is called by who made it. */
 const NUMBER_OF_THING = Object.freeze({
   position: Object.freeze({ write: linkPosition, letGo: unlinkPosition, says: axis => `${axis.toUpperCase()} of its position` }),
   size:     Object.freeze({ write: linkSize, letGo: unlinkSize, says: axis => `its ${{ x: 'width', y: 'depth', z: 'height' }[axis]}` }),
@@ -2419,8 +2420,8 @@ export class ContextController {
     if (this.isActive) { this._showFloor(); return }
     if (this._ctxService.loaded) { this._startNegotiation(); return }
     this._ctrl._uiView.showToast(
-      'No context loaded. Start one from New Project, open a saved project, or try the Tutorial.',
-      { type: 'warn' },
+      'No requirements file is open, so there is nothing to decide yet. Start one with Start ▾ → From a requirements template, or open yours with Open ▾ → Open project.',
+      { type: 'warn', duration: 8000 },
     )
   }
 
@@ -3900,7 +3901,7 @@ export class ContextController {
       // scene-side housekeeping (clear undo/selection, frame the camera).
       read = await this._ctxService.loadContext(doc, this._viewContext())
     } catch (err) {
-      this._ctrl._uiView.showToast(`Context load failed: ${toastReason(err)}`, { type: 'error' })
+      this._ctrl._uiView.showToast(notOpenedWords(doc, err), { type: 'error', duration: 10000 })
       console.error('[ContextController]', err)
       return
     }

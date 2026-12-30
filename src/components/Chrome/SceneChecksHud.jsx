@@ -60,6 +60,8 @@ const GLYPH = {
   [CHECKS_KIND.FAILING]:       '!',
 }
 
+const checkCount = (/** @type {number} */ n) => `${n} check${n === 1 ? '' : 's'}`
+
 export function SceneChecksHud() {
   const summary   = useUIStore(s => s.context.checksSummary)
   const checks    = useUIStore(s => s.context.checks)
@@ -140,10 +142,10 @@ export function SceneChecksHud() {
         <span style={{ color: tone, fontWeight: 'bold' }}>{glyph}</span>
         <span style={{ color: tone, fontWeight: 'bold' }}>{decl.headline}</span>
         {summary.kind === CHECKS_KIND.ALL_PASS && (
-          <span style={{ color: TONE.quiet }}>{summary.total} checks</span>
+          <span style={{ color: TONE.quiet }}>{checkCount(summary.total)}</span>
         )}
         {summary.kind === CHECKS_KIND.PASS_AWAITING && (
-          <span style={{ color: TONE.quiet }}>{summary.total} checks · {summary.awaiting} awaiting approval</span>
+          <span style={{ color: TONE.quiet }}>{checkCount(summary.total)} · {summary.awaiting} awaiting approval</span>
         )}
         {summary.kind === CHECKS_KIND.FAILING && (
           <span style={{ color: TONE.quiet }}>

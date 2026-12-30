@@ -28,7 +28,7 @@ const GENERIC_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations
  */
 export function NPanelGeneric({ data, part }) {
   const {
-    centroid, dimensions, bodySize, sizeEditable, turnedBy, innerSize, name, description,
+    centroid, dimensions, bodySize, standing, sizeEditable, turnedBy, innerSize, name, description,
     locationEditable,
     showIfcClass, ifcClass,
     showPlaceType, placeType, placeTypeGeometry,
@@ -59,6 +59,12 @@ export function NPanelGeneric({ data, part }) {
       <Section title="Location (World)" unit={WORLD_LENGTH_UNIT}>
         {/* Placed from a frame, its own numbers are the ones measured from there. */}
         <PositionRows position={centroid} values={placedOn?.position ? null : numberValues?.position ?? null} onChange={locationEditable ? (axis, v) => callbacks.onNPanelLocationChange?.(axis, v) : null} />
+        {standing && (
+          <label data-take-standing style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: !hasFinePointer() ? '44px' : '22px', color: '#aaa', fontSize: '11px', cursor: 'pointer' }}>
+            <input type="checkbox" checked={standing.on} onChange={e => callbacks.onTakeStandingChange?.(e.target.checked)} />
+            A move takes along what stands on it ({standing.count})
+          </label>
+        )}
       </Section>
 
       {placedOn && <PlacedOnSection {...placedOn} values={numberValues?.position ?? null} onChange={id => callbacks.onNPanelPlacedOnChange?.(id)} />}

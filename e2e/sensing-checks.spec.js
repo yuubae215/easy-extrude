@@ -63,7 +63,7 @@ test('the drawer shows seen / not grippable / needs a declaration, from the layo
   await expect(page.locator('[data-check-needs="a_pixels"]')).toContainText('set it in Properties')
   // The arm's check is judged here from the layout, and says from how many directions.
   await expect(page.getByText(/works from \d+ of 100 directions/)).toBeVisible()
-  await expect(page.getByText(/no_side_fits_stroke/)).toBeVisible()
+  await expect(page.getByText(/no side of it fits between the fingers/)).toBeVisible()
 })
 
 async function openProperties(page) {
@@ -91,7 +91,7 @@ test('a check is added from the selected part, and a device preset makes it answ
   await row.getByRole('button', { name: 'Can “camera” see it?' }).click()
   await expect.poll(() => store(page, 'return s.context.checks.map(c => [c.kind, c.status])')).toHaveLength(1)
   // Still the same part, now asked: nothing was filled in, so it says what it did not look at (ADR-209 D3).
-  await expect(row).toContainText('not looked at: how many pixels are on it')
+  await expect(row).toContainText('this answer leaves out: how many pixels are on it')
 
   const pixels = row.getByLabel(/pixels needed/)
   await pixels.fill('40')

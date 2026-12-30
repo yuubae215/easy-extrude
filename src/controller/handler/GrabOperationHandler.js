@@ -81,6 +81,8 @@ export class GrabOperationHandler {
       /** Grab-handle snapshots for the active object at grab start. */
       startCorners:    [],
       /** @type {Map<string, import('three').Vector3[]>} corners snapshot for all selected objects */
+      /** What stands on the selection and stays where it is (`_standingBehind`). */
+      behind: null,
       /** What this gesture moves: the selection, and what a zone in it carries (`movedWith`). */
       movingIds:       new Set(),
       allStartCorners: new Map(),
@@ -292,7 +294,8 @@ export class GrabOperationHandler {
     s.startMouse.copy(ctrl._mouse)
     s.startCorners = ctrl._corners.map(c => c.clone())
     // Snapshot corners of every selected object for multi-object grab
-    s.movingIds = ctrl._service.movedWith(ctrl._selectedIds)
+    s.movingIds = ctrl._movedWith(ctrl._selectedIds)
+    s.behind = ctrl._standingBehind(ctrl._selectedIds)
     s.allStartCorners = new Map()
     for (const id of s.movingIds) {
       const selObj = ctrl._scene.getObject(id)
@@ -546,6 +549,8 @@ export class GrabOperationHandler {
     // What to offer is read from the scene NOW, before the write below tears it
     // down; it is shown (or the accepted one taken) once the move is recorded.
     const offer = accept ? null : ctrl._offerAfterMove()
+    const [first] = ctrl._selectedIds
+    const went = endCornersMap.has(first) && s.allStartCorners.has(first) ? new THREE.Vector3().subVectors(endCornersMap.get(first)[0], s.allStartCorners.get(first)[0]) : null
     this.endMoveEvidence()
 
     // ── The declaration, LAST (ADR-129 D1) ───────────────────────────────
@@ -556,6 +561,7 @@ export class GrabOperationHandler {
     const moveRecord = ctrl._ctxCtrl?.recordConfirmedPoses?.(declaredPoseIds, declaredPoseLabel) ?? null
     if (accept) ctrl._acceptSuggestion(accept, moveRecord)
     else        ctrl._showOffer(offer, moveRecord)
+    if (went) ctrl._offerTakeAlong(s.behind, went)
   }
 
   /**

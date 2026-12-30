@@ -8,7 +8,7 @@
  * and a measurement names its points as vertices: 0 = the origin, 1 = the flange.
  */
 import { isOriginFrame } from './originFrame.js'
-import { isRobotBaseFrame, isRobotTcpFrame } from './robotFrames.js'
+import { isRobotBaseFrame, isRobotTcpFrame, robotNameOf } from './robotFrames.js'
 
 /** What a point of a frame is. */
 export const FRAME_POINT = Object.freeze({
@@ -31,7 +31,7 @@ export class FrameOrigin {
     this.ofBody = isOriginFrame(frame)
     const tcp = isRobotTcpFrame(frame)
     /** Whose point it is: a box's own Origin is the box's, a tcp is its robot's. */
-    this.name = (this.ofBody || tcp) && parent ? parent.name : frame.name
+    this.name = tcp && parent ? robotNameOf(parent) : isRobotBaseFrame(frame) ? robotNameOf(frame) : this.ofBody && parent ? parent.name : frame.name
     const at = (p) => Object.freeze({ position: p.clone() })
     this.vertices = Object.freeze(flange ? [at(position), at(flange)] : [at(position)])
     this._origin = isRobotBaseFrame(frame) ? FRAME_POINT.BASE : tcp ? FRAME_POINT.TCP : FRAME_POINT.ORIGIN

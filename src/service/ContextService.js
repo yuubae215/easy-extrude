@@ -52,7 +52,7 @@ import { isLookPlace } from '../domain/lookPlace.js'
 import { isPutPlace } from '../domain/putPlace.js'
 import { resolveHand } from '../domain/robotHand.js'
 import { isRobotModelId } from '../domain/robotModel.js'
-import { isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
+import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn, robotNameOf } from '../domain/robotFrames.js'
 import { cameraDeclarationOf } from '../domain/visionCamera.js'
 import { carriedFrames } from '../domain/carriedFrames.js'
 import { validateContext } from '../context/ContextValidator.js'
@@ -109,6 +109,21 @@ import { SCENE_JSON_VERSION, LAYOUT_DSL_VERSION } from '../layout/LayoutDslSchem
 import { migrateDocRelations } from '../layout/LegacyRelations.js'
 import { reportArrangements } from '../layout/ArrangementReport.js'
 
+
+/**
+ * What the screen calls the things of a document whose ref it does not say: those made on the
+ * screen, and a robot, whose base and hand both go by the robot's name (Issue 614).
+ * @param {object[]} entities
+ * @returns {Record<string, string>}
+ */
+const screenNamesOf = (entities) => Object.fromEntries(entities.flatMap(e => {
+  const base = isRobotBaseFrame(e) ? e : isRobotTcpFrame(e) ? entities.find(b => b.ref === e.parentRef && isRobotBaseFrame(b)) : null
+  if (base) return [[e.ref, robotNameOf(base)]]
+  return e.name && isScreenMadeRef(e.ref) ? [[e.ref, e.name]] : []
+}))
+
+/** A document that does not hold together. `errors` = what was found, one line each. @param {string[]} errors */
+const invalidDocument = (errors) => Object.assign(new Error(`Context DSL validation failed:\n  - ${errors.join('\n  - ')}`), { errors })
 
 export class ContextService extends EventEmitter {
   /**
@@ -311,7 +326,7 @@ export class ContextService extends EventEmitter {
     const { doc } = migrateDocRelations(said, LAYOUT_DSL_VERSION)
     const validatorResult = this._validate(doc)
     if (!validatorResult.valid) {
-      throw new Error(`Context DSL validation failed:\n  - ${validatorResult.errors.join('\n  - ')}`)
+      throw invalidDocument(validatorResult.errors)
     }
     // A document with no layout yet (an empty project, saved) opens as it was.
     const compiled = doc.specification === undefined ? null : compileContext(doc)   // throws on invalid doc
@@ -496,7 +511,7 @@ export class ContextService extends EventEmitter {
   async adoptDoc(doc, viewContext) {
     const validatorResult = this._validate(doc)
     if (!validatorResult.valid) {
-      throw new Error(`Context DSL validation failed:\n  - ${validatorResult.errors.join('\n  - ')}`)
+      throw invalidDocument(validatorResult.errors)
     }
 
     // Clear the scene without a layout compile step.
@@ -1180,7 +1195,7 @@ export class ContextService extends EventEmitter {
       kind:       predicate?.kind ?? null,
       placeName:  named(predicate?.target, isLookPlace),   // ADR-208 — null = not about a place to look at
       putName:    named(predicate?.place, isPutPlace),     // ADR-214 — null = not about a place to put down
-      screenNames: Object.fromEntries((doc.specification?.layout?.entities ?? []).filter(e => e.name && isScreenMadeRef(e.ref)).map(e => [e.ref, e.name])),   // ADR-238
+      screenNames: screenNamesOf(doc.specification?.layout?.entities ?? []),   // ADR-238
       predicate,
       tied:       tiedNumbers((doc.acceptance ?? []).find(c => c.ref === r.check)?.predicate),   // ADR-240 — the numbers it asks with that a value decides
     }

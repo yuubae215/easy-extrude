@@ -132,7 +132,7 @@ test('Add ▸ Robot lists both arms; picking UR20 draws a UR20 — upper arm 862
     expect(Math.abs(forearm - Math.hypot(dh.a3, dh.d4)), `${r.model} forearm ${forearm.toFixed(1)} mm`).toBeLessThan(TOL_MM)
   }
   // The toast says which arm was added — the menu row was the only other place it was said.
-  await expect(page.getByText(/\(UR5e \(6-axis\)\) added/)).toBeVisible()
+  await expect(page.getByText(/Robot “UR5e 2” added/)).toBeVisible()
   expect(errors).toEqual([])
 })
 
