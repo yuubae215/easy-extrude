@@ -71,3 +71,9 @@ it has to pass through the loader first. The scene JSON took the same step
 1.5 says what a `MeasureLine` measures (ADR-213). An older one without it is
 read as the distance of two points. An `ImportedMesh` may also say `rotation`
 (ADR-217 D9); without it the shape is not turned, so the version stays.
+
+## Files of older versions
+
+`fixtures/old-files/` keeps a file of each older version, written by the code of its time.
+`src/OldFiles.test.js` fails when a version the app says it reads has none, so raising a version
+starts with writing one.

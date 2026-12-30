@@ -30,7 +30,7 @@ import { migrateSceneRelations, unclaimedIssues } from '../layout/LegacyRelation
 
 /** @typedef {'Solid'|'Profile'|'MeasureLine'|'CoordinateFrame'|'ImportedMesh'} ObjType */
 
-const SUPPORTED_VERSIONS = new Set(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'])
+export const SUPPORTED_VERSIONS = new Set(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'])
 
 /**
  * Scene object types that round-trip through serialize/deserialize. Single
@@ -52,7 +52,8 @@ const VALID_LEGACY_LINK_TYPES = new Set([...VALID_SEMANTIC_TYPES])
  * Parse and lightly validate the JSON text of an exported scene file.
  *
  * @param {string} jsonText  Raw text content of the .json file.
- * @returns {{ version: string, objects: object[], links: object[], unclaimedRelations: object[] }}
+ * @returns {{ version: string, objects: object[], links: object[], unclaimedRelations: object[], unread: number }}
+ *   `unread`: entries left out because nothing here knows their kind or they have no id
  * @throws {Error} if the JSON is malformed or the schema is invalid, or an old
  *   link says a retired relation word and has a joint (RetiredRelationError).
  */
@@ -78,7 +79,7 @@ export function parseImportJson(jsonText) {
     throw new Error('The objects field is not an array')
   }
 
-  // Light per-entry type check (no deep validation — invalid entries are skipped on import)
+  // Light per-entry type check (no deep validation — invalid entries are left out and counted)
   const knownTypes = new Set(KNOWN_TYPES)
   const objects = root.objects.filter(o => {
     if (!o || typeof o !== 'object') return false
@@ -115,5 +116,6 @@ export function parseImportJson(jsonText) {
     if (issues.length > 0) throw new Error(`unclaimedRelations[${i}]: ${issues.join('; ')}`)
   }
 
-  return { version: root.version, objects, links, unclaimedRelations }
+  const unread = root.objects.length - objects.length + (Array.isArray(root.links) ? root.links.length - links.length : 0)
+  return { version: root.version, objects, links, unclaimedRelations, unread }
 }

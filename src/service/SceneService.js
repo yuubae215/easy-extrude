@@ -703,7 +703,7 @@ export class SceneService extends EventEmitter {
    *
    * Emits: 'objectAdded' for each successfully reconstructed entity.
    *
-   * @param {{ version: string, objects: object[] }} source  output of parseImportJson() or a compiled scene
+   * @param {{ version: string, objects: object[], unread?: number }} source  output of parseImportJson() or a compiled scene
    * @param {{ camera?: import('three').Camera, renderer?: import('three').WebGLRenderer, container?: HTMLElement }} viewContext
    * @param {{ clear?: boolean }} [options]
    * @returns {{ imported: number, skipped: number }}
@@ -733,7 +733,7 @@ export class SceneService extends EventEmitter {
     const frames    = orderFramesParentFirst(parsed.objects.filter(o => o.type === 'CoordinateFrame'))
 
     let imported = 0
-    let skipped  = 0
+    let skipped  = source.unread ?? 0   // what `parseImportJson` left out is not here either
     const solids = []
 
     for (const dto of [...nonFrames, ...frames]) {

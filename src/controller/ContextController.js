@@ -73,6 +73,7 @@ import {
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
 import { sensingCheckFor, asksWhatIsAround } from '../context/SensingCheckOffers.js'
+import { notReadWhole, unknownFields } from '../context/UnknownFields.js'
 import { isModelFile } from '../context/OnScreenPart.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
@@ -3877,16 +3878,19 @@ export class ContextController {
 
   /** Load a document then run a start function; toasts on failure (PHILOSOPHY #11). */
   async _loadThen(doc, start) {
+    let read
     try {
       // loadContext emits contextLoaded → AppController._onContextLoaded does the
       // scene-side housekeeping (clear undo/selection, frame the camera).
-      await this._ctxService.loadContext(doc, this._viewContext())
+      read = await this._ctxService.loadContext(doc, this._viewContext())
     } catch (err) {
       this._ctrl._uiView.showToast(`Context load failed: ${toastReason(err)}`, { type: 'error' })
       console.error('[ContextController]', err)
       return
     }
     start()
+    const missed = notReadWhole({ unknown: unknownFields(doc), skipped: read?.skipped })
+    if (missed) this._ctrl._uiView.showToast(missed, { type: 'warn', duration: 12000 })   // names to read, not a word in passing
   }
 
   /** Single-variable region requirements of a doc (the authorable / ghostable set). */

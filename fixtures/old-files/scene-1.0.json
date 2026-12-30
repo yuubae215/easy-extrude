@@ -1,0 +1,480 @@
+{
+ "version": "1.0",
+ "coordinateSystem": "ROS REP-103 (+X forward, +Y left, +Z up)",
+ "exportedAt": "2026-01-01T00:00:00.000Z",
+ "objects": [
+  {
+   "type": "Solid",
+   "id": "box",
+   "name": "Bin",
+   "description": "kept from an old file",
+   "boundingBox": {
+    "min": {
+     "x": 150,
+     "y": -50,
+     "z": 0
+    },
+    "max": {
+     "x": 250,
+     "y": 50,
+     "z": 80
+    },
+    "size": {
+     "x": 100,
+     "y": 100,
+     "z": 80
+    },
+    "center": {
+     "x": 200,
+     "y": 0,
+     "z": 40
+    }
+   },
+   "centroid": {
+    "x": 200,
+    "y": 0,
+    "z": 40
+   },
+   "vertices": [
+    {
+     "id": "box_v0",
+     "x": 150,
+     "y": -50,
+     "z": 0
+    },
+    {
+     "id": "box_v1",
+     "x": 250,
+     "y": -50,
+     "z": 0
+    },
+    {
+     "id": "box_v2",
+     "x": 250,
+     "y": 50,
+     "z": 0
+    },
+    {
+     "id": "box_v3",
+     "x": 150,
+     "y": 50,
+     "z": 0
+    },
+    {
+     "id": "box_v4",
+     "x": 150,
+     "y": -50,
+     "z": 80
+    },
+    {
+     "id": "box_v5",
+     "x": 250,
+     "y": -50,
+     "z": 80
+    },
+    {
+     "id": "box_v6",
+     "x": 250,
+     "y": 50,
+     "z": 80
+    },
+    {
+     "id": "box_v7",
+     "x": 150,
+     "y": 50,
+     "z": 80
+    }
+   ],
+   "faces": [
+    {
+     "index": 0,
+     "name": "Front (+X)",
+     "normal": {
+      "x": 1,
+      "y": 0,
+      "z": 0
+     },
+     "center": {
+      "x": 250,
+      "y": 0,
+      "z": 40
+     }
+    },
+    {
+     "index": 1,
+     "name": "Back (-X)",
+     "normal": {
+      "x": -1,
+      "y": 0,
+      "z": 0
+     },
+     "center": {
+      "x": 150,
+      "y": 0,
+      "z": 40
+     }
+    },
+    {
+     "index": 2,
+     "name": "Top (+Z)",
+     "normal": {
+      "x": 0,
+      "y": 0,
+      "z": 1
+     },
+     "center": {
+      "x": 200,
+      "y": 0,
+      "z": 80
+     }
+    },
+    {
+     "index": 3,
+     "name": "Bottom (-Z)",
+     "normal": {
+      "x": 0,
+      "y": 0,
+      "z": -1
+     },
+     "center": {
+      "x": 200,
+      "y": 0,
+      "z": 0
+     }
+    },
+    {
+     "index": 4,
+     "name": "Left (+Y)",
+     "normal": {
+      "x": 0,
+      "y": 1,
+      "z": 0
+     },
+     "center": {
+      "x": 200,
+      "y": 50,
+      "z": 40
+     }
+    },
+    {
+     "index": 5,
+     "name": "Right (-Y)",
+     "normal": {
+      "x": 0,
+      "y": -1,
+      "z": 0
+     },
+     "center": {
+      "x": 200,
+      "y": -50,
+      "z": 40
+     }
+    }
+   ],
+   "attachedFrames": [
+    {
+     "id": "frame",
+     "name": "Grip",
+     "translation": {
+      "x": 0,
+      "y": 0,
+      "z": 60
+     },
+     "rotation": {
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+     },
+     "eulerZYX_deg": {
+      "roll": 0,
+      "pitch": 0,
+      "yaw": 0
+     }
+    }
+   ]
+  },
+  {
+   "type": "Solid",
+   "id": "table",
+   "name": "Table",
+   "description": "kept from an old file",
+   "boundingBox": {
+    "min": {
+     "x": 150,
+     "y": 250,
+     "z": 0
+    },
+    "max": {
+     "x": 250,
+     "y": 350,
+     "z": 80
+    },
+    "size": {
+     "x": 100,
+     "y": 100,
+     "z": 80
+    },
+    "center": {
+     "x": 200,
+     "y": 300,
+     "z": 40
+    }
+   },
+   "centroid": {
+    "x": 200,
+    "y": 300,
+    "z": 40
+   },
+   "vertices": [
+    {
+     "id": "table_v0",
+     "x": 150,
+     "y": 250,
+     "z": 0
+    },
+    {
+     "id": "table_v1",
+     "x": 250,
+     "y": 250,
+     "z": 0
+    },
+    {
+     "id": "table_v2",
+     "x": 250,
+     "y": 350,
+     "z": 0
+    },
+    {
+     "id": "table_v3",
+     "x": 150,
+     "y": 350,
+     "z": 0
+    },
+    {
+     "id": "table_v4",
+     "x": 150,
+     "y": 250,
+     "z": 80
+    },
+    {
+     "id": "table_v5",
+     "x": 250,
+     "y": 250,
+     "z": 80
+    },
+    {
+     "id": "table_v6",
+     "x": 250,
+     "y": 350,
+     "z": 80
+    },
+    {
+     "id": "table_v7",
+     "x": 150,
+     "y": 350,
+     "z": 80
+    }
+   ],
+   "faces": [
+    {
+     "index": 0,
+     "name": "Front (+X)",
+     "normal": {
+      "x": 1,
+      "y": 0,
+      "z": 0
+     },
+     "center": {
+      "x": 250,
+      "y": 300,
+      "z": 40
+     }
+    },
+    {
+     "index": 1,
+     "name": "Back (-X)",
+     "normal": {
+      "x": -1,
+      "y": 0,
+      "z": 0
+     },
+     "center": {
+      "x": 150,
+      "y": 300,
+      "z": 40
+     }
+    },
+    {
+     "index": 2,
+     "name": "Top (+Z)",
+     "normal": {
+      "x": 0,
+      "y": 0,
+      "z": 1
+     },
+     "center": {
+      "x": 200,
+      "y": 300,
+      "z": 80
+     }
+    },
+    {
+     "index": 3,
+     "name": "Bottom (-Z)",
+     "normal": {
+      "x": 0,
+      "y": 0,
+      "z": -1
+     },
+     "center": {
+      "x": 200,
+      "y": 300,
+      "z": 0
+     }
+    },
+    {
+     "index": 4,
+     "name": "Left (+Y)",
+     "normal": {
+      "x": 0,
+      "y": 1,
+      "z": 0
+     },
+     "center": {
+      "x": 200,
+      "y": 350,
+      "z": 40
+     }
+    },
+    {
+     "index": 5,
+     "name": "Right (-Y)",
+     "normal": {
+      "x": 0,
+      "y": -1,
+      "z": 0
+     },
+     "center": {
+      "x": 200,
+      "y": 250,
+      "z": 40
+     }
+    }
+   ],
+   "attachedFrames": []
+  },
+  {
+   "type": "Profile",
+   "id": "profile",
+   "name": "Outline",
+   "description": "",
+   "sketchRect": {
+    "p1": {
+     "x": 0,
+     "y": -200,
+     "z": 0
+    },
+    "p2": {
+     "x": 30,
+     "y": -180,
+     "z": 0
+    }
+   },
+   "boundingBox": {
+    "min": {
+     "x": 0,
+     "y": -200,
+     "z": 0
+    },
+    "max": {
+     "x": 30,
+     "y": -180,
+     "z": 0
+    },
+    "size": {
+     "x": 30,
+     "y": 20,
+     "z": 0
+    },
+    "center": {
+     "x": 15,
+     "y": -190,
+     "z": 0
+    }
+   },
+   "attachedFrames": []
+  },
+  {
+   "type": "MeasureLine",
+   "id": "measure",
+   "name": "Reach",
+   "p1": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+   },
+   "p2": {
+    "x": 30,
+    "y": 40,
+    "z": 0
+   },
+   "distance": 50
+  },
+  {
+   "type": "CoordinateFrame",
+   "id": "frame",
+   "name": "Grip",
+   "parentId": "box",
+   "translation": {
+    "x": 0,
+    "y": 0,
+    "z": 60
+   },
+   "rotation": {
+    "x": 0,
+    "y": 0,
+    "z": 0,
+    "w": 1
+   },
+   "eulerZYX_deg": {
+    "roll": 0,
+    "pitch": 0,
+    "yaw": 0
+   }
+  },
+  {
+   "type": "ImportedMesh",
+   "id": "mesh",
+   "name": "Bracket",
+   "boundingBox": {
+    "min": {
+     "x": 5,
+     "y": 6,
+     "z": 7
+    },
+    "max": {
+     "x": 65,
+     "y": 46,
+     "z": 37
+    },
+    "size": {
+     "x": 60,
+     "y": 40,
+     "z": 30
+    },
+    "center": {
+     "x": 35,
+     "y": 26,
+     "z": 22
+    }
+   },
+   "attachedFrames": [],
+   "offset": {
+    "x": 5,
+    "y": 6,
+    "z": 7
+   }
+  }
+ ]
+}

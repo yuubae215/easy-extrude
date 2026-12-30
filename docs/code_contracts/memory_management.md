@@ -48,9 +48,17 @@ _clearScene() {
 - **Concrete Rule**: A scene file that replaces everything is opened through `ContextService.replaceWithScene()`, never `importFromJson({clear: true})` from a controller: the open document would set its things among the new ones at its next regeneration.
 - **Test**: `src/service/SceneExporter.test.js` (every kind in `KNOWN_TYPES`), `e2e/scene-file-copy.spec.js`.
 
+## A File Is Asked of Its Real Writer, Old Files Are Kept, and What Is Not Read Is Told
+
+- **Principle**: A schema checked against a scene made up in the test agrees with the test, not with the app. `scene-1.5` refused every coordinate frame (`transfers: null`) and every tray (`innerDimensions`) that `serializeScene()` wrote, and no test failed.
+- **Concrete Rule**: The scene schema is held to the output of `serializeScene()` itself, with every word said and with none.
+- **Concrete Rule**: Every older version in `SUPPORTED_VERSIONS` (scene and context) has a file its own code wrote, in `fixtures/old-files/`. Raising a version writes one with the last commit of the old version. These files are not edited afterwards.
+- **Concrete Rule**: Opening a requirements file tells the names the schema does not have (`UnknownFields`) and the things that could not be shown; it does not refuse them, for the file may come from a newer version. The table of names is made from the schema by `pnpm gen:types`.
+- **Test**: `src/service/SceneExporter.test.js`, `src/OldFiles.test.js`, `src/context/UnknownFields.test.js`, `e2e/old-files.spec.js`.
+
 ## SceneImporter KNOWN_TYPES Must Mirror Every Serializable Entity Type
 
-- **Principle**: `SceneImporter.parseImportJson()` silently drops any object whose `type` field is not in `KNOWN_TYPES`. If a new entity type is added to the serializer but not to `KNOWN_TYPES`, exported files containing that type will silently lose those objects on import.
+- **Principle**: `SceneImporter.parseImportJson()` leaves out any object whose `type` field is not in `KNOWN_TYPES`, and counts it (`unread`, told as skipped). If a new entity type is added to the serializer but not to `KNOWN_TYPES`, exported files containing that type will lose those objects on import.
 - **Concrete Rule**: Whenever a new domain entity type is added to `SceneSerializer` (export) and `SceneService._deserializeEntities` (import), add its type string to the `KNOWN_TYPES` set in `SceneImporter.parseImportJson()` in the same commit. The three sets must stay in sync: `serializeScene()` branches, `_deserializeEntities` branches, and `KNOWN_TYPES`.
 - **Root bug**: `AnnotatedLine`, `AnnotatedRegion`, `AnnotatedPoint` were added to the serializer and deserializer but never added to `KNOWN_TYPES`, causing them to be silently filtered out on every import.
 

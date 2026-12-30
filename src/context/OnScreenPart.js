@@ -10,7 +10,7 @@
  *
  * Pure: no THREE objects, no DOM, no I/O.
  *
- * @typedef {{ version: string, objects: object[], links: object[], unclaimedRelations?: object[] }} OnScreen
+ * @typedef {{ version: string, objects: object[], links: object[], unclaimedRelations?: object[], unread?: number }} OnScreen
  * @module context/OnScreenPart
  */
 import { SCENE_JSON_VERSION } from '../layout/LayoutDslSchema.js'
@@ -75,6 +75,7 @@ export function withOnScreen(scene, onScreen) {
     scene: {
       ...scene, objects: [...scene.objects, ...objects], links: [...(scene.links ?? []), ...links],
       ...(unclaimed.length > 0 ? { unclaimedRelations: unclaimed } : {}),
+      ...(onScreen.unread ? { unread: onScreen.unread } : {}),
     },
     ids,
   }

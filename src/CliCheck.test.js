@@ -123,3 +123,14 @@ test('a file that shows more than its layout holds: "touches nothing" is not sai
   }
   assert.deepEqual([ask(shape({ x: part.x + 90000, y: 0, z: 0 })).status, ask(shape(part)).status], ['pass', 'blocked'])
 })
+
+test('a name the app does not know is said beside the answer, which stays as it was', () => {
+  const doc = JSON.parse(readFileSync(join(ROOT, CELL), 'utf8'))
+  doc.requirements[0].wieght = 2
+  const file = join(mkdtempSync(join(tmpdir(), 'ee-check-')), 'cell.json')
+  writeFileSync(file, JSON.stringify(doc))
+  const said = run(file, '--json'), plain = run(CELL, '--json')
+  assert.match(said.err, /does not know: requirements\.\S+\.wieght/)
+  assert.equal(plain.err, '')
+  assert.deepEqual(answer(said).results, answer(plain).results)
+})

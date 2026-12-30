@@ -170,6 +170,10 @@
             }
           }
         },
+        "innerDimensions": {
+          "description": "ADR-155 D2: the inside of a tray, open at the top. Mirrors layout-1.1 `entity.innerDimensions`. Absent = a solid body.",
+          "$ref": "#/$defs/vec3"
+        },
         "localCorners": { "type": "array", "items": { "$ref": "#/$defs/vec3" } }
       }
     },
@@ -512,7 +516,7 @@
         },
         "transfers": {
           "description": "ADR-178 S2: what this robot base, or this person (`frameRole: viewer`, ADR-248 D3), moves, from where to where — the layout's `transfers` with refs mapped to scene ids (`src/domain/transfer.js`). null/absent = none declared.",
-          "type": "array",
+          "type": ["array", "null"],
           "items": {
             "type": "object",
             "additionalProperties": false,

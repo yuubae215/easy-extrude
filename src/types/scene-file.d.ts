@@ -106,6 +106,7 @@ export interface Solid {
      */
     moving?: boolean;
   } | null;
+  innerDimensions?: Vec31;
   localCorners: Vec3[];
 }
 export interface Vec3 {
@@ -118,6 +119,14 @@ export interface Quaternion {
   y: number;
   z: number;
   w: number;
+}
+/**
+ * ADR-155 D2: the inside of a tray, open at the top. Mirrors layout-1.1 `entity.innerDimensions`. Absent = a solid body.
+ */
+export interface Vec31 {
+  x: number;
+  y: number;
+  z: number;
 }
 export interface Profile {
   type: "Profile";
@@ -324,25 +333,27 @@ export interface CoordinateFrame {
   /**
    * ADR-178 S2: what this robot base, or this person (`frameRole: viewer`, ADR-248 D3), moves, from where to where — the layout's `transfers` with refs mapped to scene ids (`src/domain/transfer.js`). null/absent = none declared.
    */
-  transfers?: {
-    /**
-     * Scene id of the entity the robot picks at (an id that names nothing on the scene is kept: the transfer is broken).
-     */
-    from: string;
-    /**
-     * Scene id of the entity the robot puts to.
-     */
-    to: string;
-    /**
-     * ADR-181 S2 (D4): the steps between pick and put, IN ORDER — an inspection or a process the item passes through on its way from `from` to `to` (`src/domain/transfer.js` TRANSFER_STEPS). Order is the meaning: an inspect before the first process is an entry check, one after the last is an exit check. Absent = UNDECLARED (says nothing); [] = declared NOTHING between (a plain move). Every measured row was taken with nothing between, so a transfer with one or more steps finds no matching row and says so; since ADR-181 S4 an UNDECLARED `steps` finds no row either (the line says it is undeclared). A `task` field (ADR-178 S2) is retired by ADR-181 S4: the task name is derived from the two nodes' `flowNode`.
-     */
-    steps?: {
-      /**
-       * inspect = the item is checked (yields information; the item is unchanged). process = the item is changed (machined, assembled, labelled…).
-       */
-      kind: "inspect" | "process";
-    }[];
-  }[];
+  transfers?:
+    | {
+        /**
+         * Scene id of the entity the robot picks at (an id that names nothing on the scene is kept: the transfer is broken).
+         */
+        from: string;
+        /**
+         * Scene id of the entity the robot puts to.
+         */
+        to: string;
+        /**
+         * ADR-181 S2 (D4): the steps between pick and put, IN ORDER — an inspection or a process the item passes through on its way from `from` to `to` (`src/domain/transfer.js` TRANSFER_STEPS). Order is the meaning: an inspect before the first process is an entry check, one after the last is an exit check. Absent = UNDECLARED (says nothing); [] = declared NOTHING between (a plain move). Every measured row was taken with nothing between, so a transfer with one or more steps finds no matching row and says so; since ADR-181 S4 an UNDECLARED `steps` finds no row either (the line says it is undeclared). A `task` field (ADR-178 S2) is retired by ADR-181 S4: the task name is derived from the two nodes' `flowNode`.
+         */
+        steps?: {
+          /**
+           * inspect = the item is checked (yields information; the item is unchanged). process = the item is changed (machined, assembled, labelled…).
+           */
+          kind: "inspect" | "process";
+        }[];
+      }[]
+    | null;
   translation: Vec3;
   rotation: Quaternion;
 }
