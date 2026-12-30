@@ -28,7 +28,7 @@ test('a row says what its thing rests on and what it is linked to, and follows t
   await expect(lines(page, 'Supply bin (bulk workpieces)')).toHaveText(['on Workbench'])
   await expect(lines(page, 'Output tray')).toHaveText(['on Workbench'])
   await expect(lines(page, 'Power inlet (100V)')).toHaveText(['connects → Workbench'])
-  await expect(lines(page, 'Workbench')).toHaveText(['connects ← Power inlet (100V)'])
+  await expect(lines(page, 'Workbench')).toHaveText(['contains ← Cell footprint', 'connects ← Power inlet (100V)'])
   await expect(page.getByText('Link Network', { exact: true })).toHaveCount(0)
 
   for (let round = 0; round < 2; round++) {

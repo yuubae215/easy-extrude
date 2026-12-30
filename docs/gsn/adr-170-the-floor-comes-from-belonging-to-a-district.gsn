@@ -54,12 +54,12 @@ artifacts
 
         goal AFloorThatArrivesLaterMovesNothing
         uuid 83b15c22-4c73-4c8f-b690-380d64609877
-        summary "床が物の上へ後から来ても (所属の宣言・ゾーンを上げる・Region をゾーンにする)、物は動かず、次の掴みで床まで跳ね上げられない — 守る床は min(floorZ, 開始時の底) (S2 Q3、ADR-169 の押し出しと同じ規則)"
+        summary "床が物の上へ後から来ても (所属の宣言・Region をゾーンにする)、物は動かず、次の掴みで床まで跳ね上げられない — 守る床は min(floorZ, 開始時の底) (S2 Q3、ADR-169 の押し出しと同じ規則)"
         labels support-verified
 
             solution FloorArrivingLaterIsExecuted
             uuid 76bff606-1f1f-48be-b5a6-f16a88de956d
-            summary "src/domain/placement.test.js (S2 Q3: 水平に動かしても Z 0 のまま・沈めない・上へは動ける・同じ要求を 2 回通しても同じ、押し出しも同じ) + e2e/zone-elevation.spec.js (ゾーンを 4000 へ上げても所属物の底は 0 のまま、続く 2 回の X の掴みで跳ねない)。走らせていないもの: ゾーンと所属物を同時に掴む操作 — いまの画面には両方を選ぶ入口が無い"
+            summary "src/domain/placement.test.js (S2 Q3: 水平に動かしても Z 0 のまま・沈めない・上へは動ける・同じ要求を 2 回通しても同じ、押し出しも同じ) + e2e/zone-elevation.spec.js (4000 のゾーンに属する、底が 0 の物を 2 回 X に掴んでも跳ねない)"
             artifacts
             - "src/domain/placement.test.js"
             - "e2e/zone-elevation.spec.js"
@@ -115,3 +115,16 @@ artifacts
             summary "スマホの大きさ (Pixel 5 の模擬) で公開中と同じ版を動かした記録を ADR-170 の「実測 (床下の動き)」に書いた。当事者の予感「z0未満にできないのは何かで制約を受けそう」(2026-12-29) を受けて測った"
             artifacts
             - "docs/adr/ADR-170-the-floor-comes-from-belonging-to-a-district.md"
+
+        goal WhatIsInAZoneGoesWithIt
+        uuid 32179af6-06c1-40a2-b7df-e1249840db1f
+        summary "地区を動かすと、属する物とその上に載っている物が一緒に動き、属する物を 1 つ動かしても地区は動かない (当事者 2026-12-30「フットプリントを動かしたら、設備も動いて欲しい」)"
+        state Approved
+
+            solution TheCellGoesWithItsFootprint
+            uuid 0836229d-9ee2-4697-8600-ec13ea1190c7
+            summary "数値で 2 回と Undo 2 回、指で 2 度触る Grab と取り消し、設備を 1 つだけ動かす、をスマホの大きさで問う。上下は 4 回。固定・マウント・座標系に載せた物を二重に動かさないことは単体で問う"
+            artifacts
+            - "src/domain/zoneCarry.test.js"
+            - "e2e/zone-carries-phone.spec.js"
+            - "e2e/zone-elevation.spec.js"

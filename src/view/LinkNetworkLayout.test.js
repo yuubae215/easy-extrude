@@ -580,7 +580,7 @@ function compiledScene(file) {
   const TYPE = { Solid: 'cuboid', CoordinateFrame: 'frame', AnnotatedPoint: 'annot-point', AnnotatedRegion: 'annot-region', AnnotatedLine: 'annot-line' }
   const infos = new Map()
   for (const o of compiled.objects) {
-    infos.set(o.id, { name: o.name, type: TYPE[o.type] ?? 'cuboid', parentId: o.parentId ?? null })
+    infos.set(o.id, { name: o.name, type: TYPE[o.type] ?? 'cuboid', parentId: o.parentId ?? null, placeType: o.placeType ?? null })
   }
   const links = compiled.links.map(l => ({ ...l }))
   return { infos, links, held: supportsOf({ unclaimed: compiled.unclaimedRelations ?? [] }) }
@@ -589,11 +589,12 @@ function compiledScene(file) {
 const roots = (layout) => [...layout.nodes.values()].filter(n => n.layer === 0).map(n => n.label).sort()
 const drawnArcs = (layout) => [...layout.edges.values()].filter(e => !e.tree)
 
-test('S3: the pick & place template hangs — 2 roots, depth 5, 1 arc', () => {
+test('S3: the pick & place template hangs — 2 roots, depth 6, 1 arc', () => {
   const { infos, links, held } = compiledScene('layout_pick_place_cell.json')
   const layout = computeLayout(infos, links, held)
-  assert.deepEqual(roots(layout), ['Power inlet (100V)', 'Workbench'])
-  assert.equal(layout.depth, 5)   // … robot mounting surface, robot_base, tcp
+  assert.deepEqual(roots(layout), ['Cell footprint', 'Power inlet (100V)'])
+  assert.equal(layout.nodes.get('solid_worktable').parentKind, 'belongs')
+  assert.equal(layout.depth, 6)   // … robot mounting surface, robot_base, tcp
   assert.equal(drawnArcs(layout).length, 1, 'only the power connection is left as an arc')
   // A workpiece hangs under the bin's floor frame — the frame it is fixed to.
   for (const id of ['solid_work_1', 'solid_work_2', 'solid_work_3']) {
@@ -617,15 +618,16 @@ test('S3: with nothing attached the same scene is a row of roots — the hanging
   // The owner forest alone. (ADR-168 counted 9 roots when the supports were
   // still `above` links; as unclaimed relations, the tray had no link left.)
   const before = computeLayout(infos, links.map(l => ({ ...l, jointType: null })))
+  // The bench is under its zone.
   assert.equal(roots(before).length, 8)
-  assert.equal(before.depth, 2)
+  assert.equal(before.depth, 3)
 })
 
 test('S3: a consumed fixed link stays in edges as `tree` — counted, never a bow', () => {
   const { infos, links, held } = compiledScene('layout_pick_place_cell.json')
   const layout = computeLayout(infos, links, held)
   const consumed = [...layout.edges.values()].filter(e => e.tree)
-  assert.equal(consumed.length, 4)
+  assert.equal(consumed.length, 5)   // four fixed, and the bench in its zone
   for (const e of consumed) {
     assert.equal(e.cx, null)
   }
@@ -761,4 +763,24 @@ test('ADR-225: a thing fixed to what it also stands on has one line, not two', (
   const layout = computeLayout(infos, links, { supports: [{ subject: 'part', of: 'bin' }] })
   assert.equal(layout.nodes.get('part').parentKind, 'fixed')
   assert.deepEqual([...layout.edges.values()].filter(e => !e.tree), [])
+})
+
+test('ADR-170 S5: what belongs to a zone hangs from it, and what stands on that hangs from that', () => {
+  const infos = new Map([['z', { name: 'Zone', placeType: 'Zone' }], ['y', { name: 'Yard', placeType: 'Zone' }], ['n', { name: 'Note' }],
+    ['bench', { name: 'Bench' }], ['cup', { name: 'Cup' }], ['cup_f', { name: 'Rim', parentId: 'cup' }]])
+  const contains = (sourceId, targetId) => ({ id: `${sourceId}>${targetId}`, sourceId, targetId, semanticType: 'contains', jointType: null })
+  const held = { supports: [{ subject: 'cup', of: 'bench' }] }
+  const kinds = (links) => {
+    const layout = computeLayout(infos, links, held)
+    return { of: Object.fromEntries([...layout.nodes].map(([id, n]) => [id, n.parentKind && `${n.parentKind} ${n.parentId}`])), arcs: drawnArcs(layout).length, layout }
+  }
+  const one = kinds([contains('z', 'bench'), contains('z', 'cup')])
+  assert.deepEqual(one.of, { z: null, bench: 'belongs z', cup: 'support bench', cup_f: 'owner cup' })
+  assert.equal(one.arcs, 0, 'the cup hangs from the zone already, by the bench')
+  const line = one.layout.segments.filter(s => s.belongs)
+  assert.ok(line.length > 0 && line.some(s => s.linkId === 'z>bench'), 'its line is the link, to be pressed')
+  // Two zones: one holds it, the other keeps its link in sight. A note holds nothing, nor does a zone a part of a thing.
+  const two = kinds([contains('y', 'bench'), contains('z', 'bench'), contains('n', 'bench'), contains('z', 'cup_f')])
+  assert.equal(two.of.bench, 'belongs y')
+  assert.equal(two.arcs, 3)
 })

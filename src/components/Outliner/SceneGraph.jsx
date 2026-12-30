@@ -31,6 +31,7 @@ const TREE_WIDTH = 1.6
 const TREE_DASH = '5 2.5'   // hangs by a fixed link, not by its owner
 const REST_DASH = '0.1 4.2', REST_WIDTH = 2.8   // stands on it: a row of dots
 const SCROLLBAR = 11   // `scrollbar-width: thin`
+const BELONGS_STROKE = '#' + LINK_TYPE_COLORS.contains.toString(16).padStart(6, '0')   // is in that zone
 const LINK_DASH = '3.5 2.5'
 const DRAG_SLOP = 5
 
@@ -162,10 +163,10 @@ export function SceneGraph({ items, relations, width, selectedIds, linkFrom, cal
               </marker>
             ))}
           </defs>
-          {segments.map(({ x1, y1, x2, y2, attached, support, linkId }, i) => (
-            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={TREE_STROKE} data-graph-rests={support || undefined}
+          {segments.map(({ x1, y1, x2, y2, attached, support, belongs, linkId }, i) => (
+            <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={belongs ? BELONGS_STROKE : TREE_STROKE} data-graph-rests={support || undefined} data-graph-belongs={belongs || undefined}
                   strokeWidth={support ? REST_WIDTH : TREE_WIDTH + (linkId != null && linkId === line ? 1.4 : 0)}
-                  strokeLinecap="round" strokeDasharray={support ? REST_DASH : attached ? TREE_DASH : undefined} />
+                  strokeLinecap="round" strokeDasharray={support ? REST_DASH : attached && !belongs ? TREE_DASH : undefined} />
           ))}
           {[...edges].map(([id, e]) => {
             if (e.tree) return null
@@ -247,6 +248,7 @@ export function SceneGraph({ items, relations, width, selectedIds, linkFrom, cal
           <LineKey text="part of" stroke={TREE_STROKE} />
           <LineKey text="fixed to" stroke={TREE_STROKE} dash={TREE_DASH} />
           <LineKey text="resting on" stroke={TREE_STROKE} dash={REST_DASH} width={REST_WIDTH} />
+          <LineKey text="in the zone" stroke={BELONGS_STROKE} />
           <LineKey text="linked" stroke={linkColor('connects')} dash={LINK_DASH} curved />
         </div>
       </div>

@@ -79,6 +79,8 @@ export class GrabOperationHandler {
       /** Grab-handle snapshots for the active object at grab start. */
       startCorners:    [],
       /** @type {Map<string, import('three').Vector3[]>} corners snapshot for all selected objects */
+      /** What this gesture moves: the selection, and what a zone in it carries (`movedWith`). */
+      movingIds:       new Set(),
       allStartCorners: new Map(),
       /** @type {Map<string, import('three').Vector3[]>} corners at the start of the current drag segment (touch re-grab) */
       segmentStartCorners: new Map(),
@@ -288,8 +290,9 @@ export class GrabOperationHandler {
     s.startMouse.copy(ctrl._mouse)
     s.startCorners = ctrl._corners.map(c => c.clone())
     // Snapshot corners of every selected object for multi-object grab
+    s.movingIds = ctrl._service.movedWith(ctrl._selectedIds)
     s.allStartCorners = new Map()
-    for (const id of ctrl._selectedIds) {
+    for (const id of s.movingIds) {
       const selObj = ctrl._scene.getObject(id)
       if (selObj) s.allStartCorners.set(id, _grabHandlesOf(selObj).map(c => c.clone()))
     }
@@ -301,7 +304,7 @@ export class GrabOperationHandler {
     )
     // Solid _position snapshots for move() — separate from corner snapshots (ADR-040)
     s.segmentStartPositions = new Map()
-    for (const id of ctrl._selectedIds) {
+    for (const id of s.movingIds) {
       const selObj = ctrl._scene.getObject(id)
       if (selObj instanceof Solid) s.segmentStartPositions.set(id, selObj._position.clone())
     }
@@ -464,7 +467,7 @@ export class GrabOperationHandler {
 
     // ADR-032 §6: after grab on mounted Annotated* entities, sync local positions
     // so _updateMountedAnnotations uses the new world positions going forward.
-    for (const id of ctrl._selectedIds) {
+    for (const id of s.movingIds) {
       ctrl._service.syncMountedPosition(id)
     }
 
@@ -475,12 +478,12 @@ export class GrabOperationHandler {
     let declaredPoseIds   = new Set()
     let declaredPoseLabel = ''
     const endCornersMap = new Map()
-    for (const id of ctrl._selectedIds) {
+    for (const id of s.movingIds) {
       const obj = ctrl._scene.getObject(id)
       if (obj) endCornersMap.set(id, _grabHandlesOf(obj).map(c => c.clone()))
     }
     if (endCornersMap.size > 0) {
-      const label = endCornersMap.size === 1 ? 'Move' : `Move ${endCornersMap.size} objects`
+      const label = ctrl._selectedIds.size === 1 ? 'Move' : `Move ${ctrl._selectedIds.size} objects`
       // ADR-129 D1: a CONFIRMED grab is a declaration, not a scene tweak. For
       // entities the document owns, the placement goes to the document through
       // the one doc-edit path — writing it to the SceneModel instead is what made
@@ -617,7 +620,7 @@ export class GrabOperationHandler {
     // the X offset). Mirrors the touch re-grab pattern (pointerdown in S_GRAB_ACTIVE).
     s.segmentStartCorners   = new Map()
     s.segmentStartPositions = new Map()
-    for (const id of ctrl._selectedIds) {
+    for (const id of s.movingIds) {
       const selObj = ctrl._scene.getObject(id)
       if (selObj) {
         s.segmentStartCorners.set(id, _grabHandlesOf(selObj).map(c => c.clone()))
@@ -632,10 +635,11 @@ export class GrabOperationHandler {
     if (ctrl._activeObj instanceof CoordinateFrame) {
       const pos = ctrl._service.worldPoseOf(ctrl._activeObj.id)?.position
       if (pos) { s.centroid.copy(pos); s.pivot.copy(pos) }
-    } else if (s.segmentStartPositions.size > 0) {
+    } else if ([...ctrl._selectedIds].some(id => s.segmentStartPositions.has(id))) {
+      const held = [...ctrl._selectedIds].filter(id => s.segmentStartPositions.has(id))   // not what a zone carries
       const avg = new THREE.Vector3()
-      for (const p of s.segmentStartPositions.values()) avg.add(p)
-      avg.divideScalar(s.segmentStartPositions.size)
+      for (const id of held) avg.add(s.segmentStartPositions.get(id))
+      avg.divideScalar(held.length)
       s.centroid.copy(avg)
       s.pivot.copy(avg)
     }

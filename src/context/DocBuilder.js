@@ -183,7 +183,7 @@ export function updateRequirement(doc, requirement) {
  * @param {string} ref  Layout DSL entity ref
  * @param {{position?: {x:number,y:number,z:number},
  *          rotation?: {x:number,y:number,z:number,w:number},
- *          vertices?: Array<{x:number,y:number,z:number}>}} pose  `vertices` = a line's
+ *          vertices?: Array<{x:number,y:number,z:number}>}} pose  `vertices` = a line's or a region's
  * @returns {object} new doc
  */
 export function setEntityPose(doc, ref, pose) {

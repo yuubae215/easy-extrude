@@ -1541,6 +1541,7 @@ flowchart LR
   (`placeTypeRefusal` — N パネル) / ファイルを読む (`zoneElevationConflicts` — `LayoutValidator`、
   報告して読み込まない)。呼び手の個数は `src/ZoneElevationOwnership.test.js` が数える。
 - **禁止:** 高さの違う 2 つのゾーンに属する (同じ物が 2 つの階に在る)。
+- **ゾーンを動かす (S5):** 属する物も同じだけ動くので、中 / 外は変わらない。
 - **基数:** 所属先 `0..N`、ただし高さは `0..1`。**0 は正当** (S2 から: 床を持たない — D4)。
 - **undo / redo:** 宣言・高さ・種類の復元は guard を通さない (すでに guard を通った状態へ戻るだけ —
   通すと undo が非対称になる。ADR-097 の MoveCommand と同じ理由)。

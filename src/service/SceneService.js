@@ -100,6 +100,7 @@ import { RoleService } from './RoleService.js'
 import { constraintSolver } from './ConstraintSolver.js'
 import { fixedJointFollowers, drivesSourcePose } from '../domain/fixedJointFollowers.js'
 import { keptTogether } from '../domain/placedOnFrame.js'
+import { carriedByZones } from '../domain/zoneCarry.js'
 import { getIFCClassEntry } from '../domain/IFCClassRegistry.js'
 import { hollowBodyGap, sizeOfCorners } from '../domain/hollowBody.js'
 import {
@@ -1680,7 +1681,17 @@ export class SceneService extends EventEmitter {
 
       const source = this._model.getObject(sourceId)
       const parent = this._model.getObject(source.parentId)
-      if (!parent) continue
+      if (!parent) {
+        if (source.parentId != null) continue
+        // A frame that is part of nothing (a robot base on its stand) has its world pose for
+        // its own: what is part of it reads the new one at the next pass.
+        source.translation.set(wpx, wpy, wpz)
+        source.rotation.set(wqx, wqy, wqz, wqw)
+        this._worldPoseCache.set(sourceId, { position: source.translation.clone(), quaternion: source.rotation.clone() })
+        source.meshView.updatePosition(source.translation)
+        source.meshView.updateRotation(source.rotation)
+        continue
+      }
 
       // § 1 — Chain propagation (ADR-035): walk up to the root Solid, move it by
       // the delta, then re-propagate the intermediate CF chain so every cached
@@ -3048,6 +3059,23 @@ export class SceneService extends EventEmitter {
     return carried
   }
 
+  /**
+   * What a translation of `ids` moves: the things themselves, and what a zone among them
+   * carries (`carriedByZones` — ADR-170 S5). Asked once, when the gesture starts: what stands
+   * on what is read from where things are, which the gesture changes.
+   * @param {Iterable<string>} ids
+   * @returns {Set<string>}
+   */
+  movedWith(ids) {
+    const moved = new Set(ids)
+    if (![...moved].some(id => isZone(this._model.getObject(id)))) return moved
+    const objects = [...this._model.objects.values()].map(o => ({
+      id: o.id, parentId: o.parentId ?? null, isZone: isZone(o), placedOn: o.placedOn?.frameId ?? null,
+    }))
+    for (const id of carriedByZones({ objects, links: [...this._model.links.values()], resting: this.restingPairs(), movedIds: moved })) moved.add(id)
+    return moved
+  }
+
   /** Returns true when any fastened-source CF has the given solid as its root ancestor. */
   hasFastenedChild(solidId) {
     for (const { sourceId } of this._fixedJointTransforms.values()) {
@@ -3591,6 +3619,8 @@ export class SceneService extends EventEmitter {
         stoppedAtFloorZ = this._floorZOf(obj, elevationOf)
       }
       this._applyEntityDelta(obj, startCorners, segStartPositions?.get(id), delta)
+      // A zone kept at its height keeps what it carries there too (ADR-170 S5).
+      if (refusals.length > 0) worldDelta = new Vector3(worldDelta.x, worldDelta.y, 0)
     }
 
     const stackContact = stackAssist

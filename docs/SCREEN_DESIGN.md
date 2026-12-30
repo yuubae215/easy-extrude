@@ -115,7 +115,7 @@ gate module.
 - Marks are drawn, never emoji or typed characters. (On every screen, emoji are out: a sign beside a word is a
   `<Mark name>` from `components/Chrome/Mark.jsx`, in the text's colour and size — `src/EmojiCensus.test.js`.)
 - **`List` / `Graph`** (ADR-205) — two buttons under the side tabs, on the geometry side only. `Graph` draws what hangs from
-  what from top to bottom (solid = part of, dashed = fixed to, dotted = resting on now — ADR-225), links as coloured bows over it. It is folded to the
+  what from top to bottom (solid = part of, dashed = fixed to, dotted = resting on now — ADR-225, violet = in that zone — ADR-170 S5), links as coloured bows over it. It is folded to the
   panel's width: siblings side by side while they fit, leaves down a rail when they do not, then branches wrap to the next
   row — so it scrolls down, not sideways. A press selects;
   what is selected keeps its partners bright and is scrolled into view. The key below the graph stays put. A thing's

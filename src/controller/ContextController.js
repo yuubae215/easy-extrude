@@ -92,6 +92,7 @@ import { Solid }            from '../domain/Solid.js'
 import { CoordinateFrame }  from '../domain/CoordinateFrame.js'
 import { AnnotatedPoint }   from '../domain/AnnotatedPoint.js'
 import { AnnotatedLine }    from '../domain/AnnotatedLine.js'
+import { AnnotatedRegion }  from '../domain/AnnotatedRegion.js'
 import { withTrafficField } from '../domain/traffic.js'
 import { createSetRouteTrafficCommand } from '../command/SetRouteTrafficCommand.js'
 
@@ -109,6 +110,7 @@ function poseKindOf(obj) {
   if (obj instanceof CoordinateFrame) return POSE_ENTITY_KIND.COORDINATE_FRAME
   if (obj instanceof AnnotatedPoint)  return POSE_ENTITY_KIND.ANNOTATED_POINT
   if (obj instanceof AnnotatedLine)   return POSE_ENTITY_KIND.ANNOTATED_LINE
+  if (obj instanceof AnnotatedRegion) return POSE_ENTITY_KIND.ANNOTATED_REGION
   return null
 }
 import { getTemplateMeta, exampleFiles } from '../context/TemplateCatalog.js'

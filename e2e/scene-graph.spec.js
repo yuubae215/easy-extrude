@@ -33,10 +33,13 @@ test('the graph hangs things from what holds them, and shares the selection with
   expect(Math.abs((await place(page, 'Robot pedestal')).y - (await place(page, 'Output tray')).y)).toBeLessThan(5)
   expect(await page.locator('[data-scene-graph-scroll]').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
   await expect(page.locator('[data-graph-link]')).toHaveCount(1)
-  // What is part of a thing hangs from it; what has no partner at all stands under the tree by name.
+  // The bench is in the cell's area (ADR-170 S5), and hangs from it by a line of its own colour.
+  expect(bench.y).toBeGreaterThan((await place(page, 'Cell footprint')).y + 20)
+  expect(await page.locator('line[data-graph-belongs]').count()).toBeGreaterThan(0)
+  // What is part of a thing hangs from it, so everything here has its place in the tree.
   await expect(node(page, 'Workbench top center')).toHaveCount(1)
   await expect(node(page, 'tcp')).toHaveCount(1)
-  await expect(page.locator('[data-scene-graph-loose]').getByRole('button')).toHaveText(['Cell footprint'])
+  await expect(page.locator('[data-scene-graph-loose]')).toHaveCount(0)
 
   for (const name of ['Output tray', 'Robot pedestal', 'Output tray']) {
     await node(page, name).hover()
@@ -86,6 +89,10 @@ const undo = (page) => page.locator('button:not([aria-label])').getByText('Undo'
 test('two things are joined and parted from the graph by presses, more than once', async ({ page }) => {
   await openCell(page)
   await show(page, 'Graph').click()
+  // What has no partner at all stands under the tree by name.
+  await node(page, 'Workbench').click()
+  await relation(page, 'contains ← Cell footprint').getByRole('button', { name: 'Disconnect' }).click()
+  await expect(page.locator('[data-scene-graph-loose]').getByRole('button')).toHaveText(['Cell footprint'])
 
   for (let round = 0; round < 2; round++) {
     await node(page, 'Output tray').click()
@@ -105,6 +112,7 @@ test('two things are joined and parted from the graph by presses, more than once
 })
 
 test('one name dragged onto another joins them, and a press on the line parts them, more than once', async ({ page }) => {
+  test.setTimeout(120_000)   // 50 s on a slow development machine
   await openCell(page)
   await show(page, 'Graph').click()
   await node(page, 'Output tray').click()

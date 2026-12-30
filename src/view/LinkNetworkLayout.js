@@ -60,7 +60,7 @@
  * ## Where a thing hangs (ADR-168 S3)
  *
  * The tree's parent is a thing's **attachment** — what it hangs from — and it
- * comes in three kinds, tried in this order:
+ * comes in four kinds, tried in this order:
  *
  *   owner   — `parentId`: the frame was defined on that entity. A CF can hang
  *             from nothing else, and an owner edge is never cut.
@@ -72,12 +72,14 @@
  *   support — the thing stands on another now, read from where the two are
  *             (`SceneService.restingPairs` — ADR-225; until then a declared
  *             relation). Only an owner root can be supported.
+ *   belongs — a zone `contains` it (ADR-170 S5). Last, for what stands on a member
+ *             is found through the member.
  *
  * Before ADR-168 S3 the tree was the `parentId` forest alone (ADR-048 §2.2.1
  * "the CF tree is the kinematic spanning tree"), and everything a person means
  * by "hangs from" was an arc — so a pick & place cell drew 9 roots in a row.
  *
- * A thing gets at most ONE attachment. Candidates are taken fixed-before-support,
+ * A thing gets at most ONE attachment. Candidates are taken in that order,
  * then in a canonical order; one that would close a cycle, or that arrives for a
  * thing already attached, is left as an arc (a fixed link stays the arc it
  * always was; a support becomes a `support` arc). A contested support — the
@@ -102,6 +104,7 @@
  */
 import { isOriginFrame } from '../domain/originFrame.js'
 import { mobilityBetween, MOBILITY } from '../domain/arrangement.js'
+import { isZonePlaceType } from '../domain/zone.js'
 
 /** Max parentId hops when walking ancestor chains (cycle/corruption guard). */
 export const MAX_ANCESTOR_HOPS = 16
@@ -136,16 +139,16 @@ const HALF_TOP = NODE_R + 4           // room above a dot
 const LINK_BEND = 14
 
 /**
- * @typedef {{name: string, type: string, parentId?: string|null}} EntityInfo
+ * @typedef {{name: string, type: string, parentId?: string|null, placeType?: string|null}} EntityInfo
  * @typedef {{id: string, sourceId: string, targetId: string,
  *            semanticType?: string|null, jointType?: string|null}} LinkInfo
  * @typedef {{label: string, type: string, parentId: string|null,
- *            parentKind: 'owner'|'fixed'|'support'|null, layer: number,
+ *            parentKind: 'owner'|'fixed'|'support'|'belongs'|null, layer: number,
  *            x: number, y: number, beside: boolean, lines: string[],
  *            box: {x: number, y: number, w: number, h: number},
  *            linkId: string|null, entityId: string, frameId: string|null, fused: boolean}} LayoutNode
- * @typedef {{x1: number, y1: number, x2: number, y2: number, attached: boolean,
- *            linkId?: string|null}} Segment  `linkId`: the fixed link this line stands for
+ * @typedef {{x1: number, y1: number, x2: number, y2: number, attached: boolean, support?: boolean, belongs?: boolean,
+ *            linkId?: string|null}} Segment  `linkId`: the link this line stands for
  */
 
 /**
@@ -322,6 +325,10 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
     if (m.kind !== MOBILITY.DECLARED || m.jointType !== 'fixed' || e.jointType !== 'fixed') continue
     candidates.push({ rank: 0, child: ownerRoot(e.source), parent: e.target, edgeId, from: e.source })
   }
+  for (const [edgeId, e] of edges) {
+    if (e.semanticType !== 'contains' || !isZonePlaceType(infos.get(e.source).placeType) || nodes.get(e.target).parentKind === 'owner') continue
+    candidates.push({ rank: 2, child: e.target, parent: e.source, edgeId, from: e.target })
+  }
   const supportEdges = new Map()
   for (const s of supportList) {
     const subject = resolve(s.subject), of = resolve(s.of)
@@ -348,10 +355,12 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
     if (won) {
       const nd = nodes.get(c.child)
       nd.parentId = c.parent
-      nd.parentKind = c.rank === 0 ? 'fixed' : 'support'
-      if (c.rank === 0) { edges.get(c.edgeId).tree = true; nd.linkId = c.edgeId }
+      nd.parentKind = /** @type {const} */ (['fixed', 'support', 'belongs'])[c.rank]
+      if (c.rank !== 1) { edges.get(c.edgeId).tree = true; nd.linkId = c.edgeId }
     } else if (c.rank === 1 && !reaches(c.from, c.parent)) {   // already hangs from it: no second line
       supportArcs.push(c)
+    } else if (c.rank === 2 && reaches(c.from, c.parent)) {
+      edges.delete(c.edgeId)
     }
   }
   const declaredArc = (source, target, kind) => ({
@@ -480,8 +489,8 @@ export function computeLayout(entityInfos, links, held = null, { width = 240, to
   }
 }
 
-/** Does a thing hang by a fixed link or a support, rather than by its owner? */
-const isAttached = (nd) => nd.parentKind === 'fixed' || nd.parentKind === 'support'
+/** Does a thing hang by a relation, rather than by its owner? */
+const isAttached = (nd) => nd.parentKind != null && nd.parentKind !== 'owner'
 
 /**
  * One tree, folded to `avail`. Coordinates are the block's own, `x` its top's.
@@ -492,8 +501,14 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
   const rowH = touch ? 40 : 24
   /** Forks whose leaves go down a rail. */
   const listed = new Set()
+  /** The top, and down from it as long as there is only one: nothing stands to the left of these. */
+  const flush = new Set([top])
+  for (let id = top; kidsOf.get(id).length === 1;) flush.add(id = kidsOf.get(id)[0])
   const attached = (id) => isAttached(nodes.get(id))
-  const supported = (id) => nodes.get(id).parentKind === 'support'
+  /** The look of a line that leads to all of these. */
+  const leadsTo = (ids) => ({
+    attached: ids.every(attached), support: ids.every(id => nodes.get(id).parentKind === 'support'), belongs: ids.every(id => nodes.get(id).parentKind === 'belongs'),
+  })
 
   /** A thing with its label under the dot, at the block's top; `h` ends below the label. */
   const under = (id) => {
@@ -512,9 +527,9 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
     const head = under(id), kids = kidsOf.get(id)
     const railX = NODE_R + 2, dotX = railX + INDENT
     const room = id === top ? Math.max(UNDER_W, avail - dotX - BESIDE_DX - GAP) : BESIDE_W
-    const all = kids.every(attached), rests = kids.every(supported)
+    const all = leadsTo(kids)
     const items = [...head.items], barY = head.h + DROP
-    const segs = [{ x1: head.x, y1: head.h, x2: head.x, y2: barY, attached: all, support: rests }, { x1: head.x, y1: barY, x2: railX, y2: barY, attached: all, support: rests }]
+    const segs = [{ x1: head.x, y1: head.h, x2: head.x, y2: barY, ...all }, { x1: head.x, y1: barY, x2: railX, y2: barY, ...all }]
     let y = barY, w = head.w, railEnd = barY
     for (const kid of kids) {
       const lines = labelLines(nodes.get(kid).label, room)
@@ -522,11 +537,11 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
       const lineW = Math.max(...lines.map(estimateTextWidth))
       railEnd = y + h / 2
       items.push({ id: kid, x: dotX, y: railEnd, beside: true, lines, box: { x: dotX - NODE_R - 3, y, w: NODE_R + 3 + BESIDE_DX + lineW + 3, h } })
-      segs.push({ x1: railX, y1: railEnd, x2: dotX - NODE_R - 1, y2: railEnd, attached: attached(kid), support: supported(kid), linkId: nodes.get(kid).linkId })
+      segs.push({ x1: railX, y1: railEnd, x2: dotX - NODE_R - 1, y2: railEnd, ...leadsTo([kid]), linkId: nodes.get(kid).linkId })
       w = Math.max(w, dotX + BESIDE_DX + lineW + GAP)
       y += h
     }
-    segs.push({ x1: railX, y1: barY, x2: railX, y2: railEnd, attached: all, support: rests })
+    segs.push({ x1: railX, y1: barY, x2: railX, y2: railEnd, ...all })
     return { w, h: y, x: head.x, items, segs }
   }
 
@@ -541,8 +556,8 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
     const kids = kidsOf.get(id)
     if (kids.length === 0) return under(id)
     if (listed.has(id)) return list(id)
-    // The top's rail runs in the margin, so that folding it costs no width; a branch's takes its own.
-    const indent = id === top ? 0 : INDENT
+    // A flush one's rail runs in the margin, so that folding it costs no width; a branch's takes its own.
+    const indent = flush.has(id) ? 0 : INDENT
     const total = (blocks) => blocks.reduce((sum, b) => sum + b.w, 0)
     let blocks = kids.map(k => branch(k, budget))
     const wraps = kids.length > 1 && total(blocks) > budget
@@ -559,12 +574,10 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
     })
 
     const head = under(id)
-    /** The look of a line that leads to all of these. */
-    const leadsTo = (ids) => ({ attached: ids.every(attached), support: ids.every(supported) })
     /** What the rows from `r` on hold. */
     const rowsFrom = (r) => rows.slice(r).flat().map(i => kids[i])
     const left = wraps ? indent : 0
-    const railX = id === top ? -3 : 3
+    const railX = flush.has(id) ? -3 : 3
     const lay = rows.map(row => {
       let x = left
       return row.map(i => { const at = x; x += blocks[i].w; return at })
@@ -588,7 +601,7 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
       let bottom = 0
       row.forEach((i, n) => {
         const b = moved(blocks[i], lay[r][n] + shift, kidY)
-        segs.push({ x1: b.x, y1: barY, x2: b.x, y2: barY + DROP, attached: attached(kids[i]), support: supported(kids[i]), linkId: nodes.get(kids[i]).linkId })
+        segs.push({ x1: b.x, y1: barY, x2: b.x, y2: barY + DROP, ...leadsTo([kids[i]]), linkId: nodes.get(kids[i]).linkId })
         items.push(...b.items); segs.push(...b.segs)
         bottom = Math.max(bottom, kidY + b.h)
         w = Math.max(w, lay[r][n] + shift + b.w)
@@ -596,7 +609,7 @@ function fitTree(top, { nodes, kidsOf, avail, touch }) {
       if (r < rows.length - 1) segs.push({ x1: railX, y1: barY, x2: railX, y2: bottom + DROP, ...leadsTo(rowsFrom(r + 1)) })
       y = bottom
     })
-    return { w, h: y, x, items, segs, railed: rows.length > 1 }
+    return { w, h: y, x, items, segs, railed: rows.length > 1 || (flush.has(id) && blocks[0].railed) }
   }
 
   const natural = () => { memo.clear(); return branch(top, Infinity).w }
