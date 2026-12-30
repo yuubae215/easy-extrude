@@ -169,7 +169,7 @@ const CHECKS_DECLARATION = Object.freeze({
     // `acceptance` list and no form adds them (#496) — say which is which.
     detail:   'The requirements file declares no checks, so nothing was judged. '
             + 'To ask whether a part can be seen, reached or gripped, select it and add the check under Properties \u2192 Checks. '
-            + 'Other checks are written by hand in the saved file (Export ▾ → Requirements file).',
+            + 'Other checks are written by hand in the saved file (Save ▾ → Save project).',
     exit:     'Add a check',
     exitCallback: 'onAddCheck',
   }),

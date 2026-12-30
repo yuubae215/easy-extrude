@@ -30,7 +30,8 @@
  *
  * @module service/ContextService
  */
-import { onScreenPart, splitFile, withOnScreen } from '../context/OnScreenPart.js'
+import { CONTEXT_DSL_VERSION } from '../context/ContextDslSchema.js'
+import { isWithoutDocument, onScreenPart, splitFile, withOnScreen } from '../context/OnScreenPart.js'
 import { canLean, leanOf } from '../context/TrayLean.js'
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
@@ -266,14 +267,14 @@ export class ContextService extends EventEmitter {
   getDoc()             { return this._doc }
 
   /**
-   * The requirements file: the document, and beside it what is on the screen that the
-   * document does not hold (ADR-243). Made anew on each call; null without a document.
+   * The project as a file: the document, and beside it what is on the screen that the
+   * document does not hold (ADR-243). Made anew on each call. Without a document it is
+   * the screen alone (ADR-244 D3); null when there is nothing at all.
    * @returns {object|null}
    */
   getFile() {
-    if (!this._doc) return null
     const onScreen = onScreenPart(this._scene.snapshotJson?.() ?? {}, { ids: this._undeclaredIds(), docLinkIds: this._linkIds })
-    return onScreen ? { ...this._doc, onScreen } : this._doc
+    return onScreen ? { ...(this._doc ?? { version: CONTEXT_DSL_VERSION }), onScreen } : this._doc
   }
 
   getValidatorResult() { return this._validatorResult }
@@ -303,7 +304,9 @@ export class ContextService extends EventEmitter {
     // A retired relation word (`above` / `adjacent`) in the layout is read into
     // an unclaimed relation, its trace following it (ADR-168 S2-2). The document
     // held from here on is the moved one, so a save writes the new form.
-    const { doc: said, onScreen } = splitFile(source)
+    const file = splitFile(source)
+    if (isWithoutDocument(file)) return this.replaceWithScene(file.onScreen, viewContext, { opened: true })
+    const { doc: said, onScreen } = file
     const { doc } = migrateDocRelations(said, LAYOUT_DSL_VERSION)
     const validatorResult = this._validate(doc)
     if (!validatorResult.valid) {
@@ -520,9 +523,10 @@ export class ContextService extends EventEmitter {
    *
    * @param {object} sceneJson  what `parseImportJson` returned
    * @param {object} viewContext
+   * @param {{opened?: boolean}} [opts]  `opened`: a saved project nobody has written requirements for (ADR-244 D3)
    * @returns {Promise<{imported:number, skipped:number}>}
    */
-  async replaceWithScene(sceneJson, viewContext) {
+  async replaceWithScene(sceneJson, viewContext, { opened = false } = {}) {
     const importResult = await this._projectScene(sceneJson, viewContext, { preserveUndeclared: false })
     this._projectedIds       = new Set()   // no document put any of it there
     this._doc                = null
@@ -532,7 +536,7 @@ export class ContextService extends EventEmitter {
     this._traceByFrom        = new Map()
     this._constraintToLinkId = new Map()
     this._linkIds            = []
-    this.emit('contextLoaded', { doc: null, validatorResult: null, compiled: null, importResult })
+    this.emit('contextLoaded', { doc: null, validatorResult: null, compiled: null, importResult, onScreen: opened })
     return importResult
   }
 

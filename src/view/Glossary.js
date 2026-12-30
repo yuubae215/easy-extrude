@@ -174,7 +174,7 @@ export const GLOSSARY = Object.freeze({
   [TERM.REQUIREMENTS_FILE]: {
     internal: 'context document (.ctx.json)',
     label:    'requirements file',
-    explain:  'The .ctx.json file that holds the whole project: the requirements, the shared design variables, who owns each value, and what is on the screen.',
+    explain:  'The .ctx.json file that holds the whole project \u2014 what is on the screen, the requirements, the shared design variables and who owns each value. Open it to go on.',
     retired:  [/\bcontext document\b/i, /\brequirements document\b/i, /\bcontext template\b/i, /\badopt (?:a|one) (?:context )?document\b/i],
   },
   [TERM.UNDECIDED_RANGES]: {
@@ -251,9 +251,9 @@ export const GLOSSARY = Object.freeze({
   },
   [TERM.SCENE_JSON]: {
     internal: 'scene JSON export / import',
-    label:    'scene JSON',
-    explain:  'A copy of what is on the screen, as a .json file. The requirements are not in it.',
-    retired:  [],
+    label:    'model file',
+    explain:  'Only the shapes and where they stand, as a .json file \u2014 to add to another project or hand to another tool. No requirements.',
+    retired:  [/\bscene JSON\b/i],
   },
   [TERM.SERVER_SCENE]: {
     internal: 'scene saved through the BFF',

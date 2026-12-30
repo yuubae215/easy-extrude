@@ -30,6 +30,8 @@ const KEYBOARD_ONLY = [
   { file: 'src/components/Onboarding/EmptyScenePrompt.jsx', has: 'Shift+A lists everything', why: 'drawn only under hasFinePointer()' },
   { file: 'src/controller/handler/ContextMenuHandler.js', has: "shortcut: 'Shift+D'", why: 'ContextMenu draws shortcuts only under hasFinePointer()' },
   { file: 'src/view/HeaderEntrances.js', has: "shortcut: 'Ctrl+E'", why: 'the shortcut column of a menu row, not an instruction' },
+  { file: 'src/view/HeaderEntrances.js', has: "shortcut: 'Ctrl+S'", why: 'the shortcut column of a menu row, not an instruction' },
+  { file: 'src/view/HeaderEntrances.js', has: "shortcut: 'Ctrl+O'", why: 'the shortcut column of a menu row, not an instruction' },
   { file: 'src/view/HeaderEntrances.js', has: "shortcut: 'Ctrl+I'", why: 'the shortcut column of a menu row, not an instruction' },
   { file: 'src/controller/handler/GrabOperationHandler.js', has: "'Scroll to change'", why: 'shown while Ctrl is held' },
   { file: 'src/controller/handler/GrabOperationHandler.js', has: "'Esc to cancel'", why: 'pivot pick — entered by the V key' },

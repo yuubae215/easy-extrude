@@ -324,6 +324,7 @@ Detail: `docs/code_contracts/memory_management.md`
 | SceneSerializer Entity Coverage | Every domain entity must be explicitly handled (or commented) in `serializeScene()` |
 | One Writer of a Scene (ADR-242) | `serializeScene()` alone writes what a scene says; `exportScene()` only adds derived numbers the import ignores. A scene file that replaces everything goes through `ContextService.replaceWithScene()`, which closes the document |
 | The File Is the Document and the Screen Beside It (ADR-243) | Save through `ContextService.getFile()`, never `getDoc()`; the document in memory never holds `onScreen`. Whoever reads a file for a check hands its `onScreen` bodies to `withUnseenBodies` |
+| A Saved Shape Is Packed Without Loss (ADR-244) | A shape goes into a project file through `packed` and comes out through `unpacked` (`splitFile` does it). Never round. `SceneExporter` stays plain so another tool can read it |
 | SceneImporter KNOWN_TYPES Coverage | `KNOWN_TYPES` in `SceneImporter` must include every type in `serializeScene()` + `_deserializeEntities`; add in same commit as domain entity |
 | ImportedMesh Serialization | Base64 buffers; `place(offset, rotation)` and set `orientation` BEFORE calling `initCorners()` |
 | THREE.Mesh Requires Valid Geometry | Never pass `null` to `new THREE.Mesh(null, mat)` — use `new THREE.BufferGeometry()` as placeholder; `updateMorphTargets()` throws on null geometry |

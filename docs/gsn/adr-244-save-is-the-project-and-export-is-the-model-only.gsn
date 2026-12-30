@@ -1,0 +1,170 @@
+GOALS adr_244_save_is_the_project_and_export_is_the_model_only
+
+goal AFileSaysWhatItIsFor
+uuid b03b3f03-2f31-4c7b-acc6-893ccfc80a28
+summary "ADR-244 は C_support を下げる: どのファイルを何に使うかが押す前に名前で分かり、保存したファイルは形を変えずに小さい"
+state Approved
+labels schema-adr, adr-244, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-244-save-is-the-project-and-export-is-the-model-only.md"
+
+    context HowItWasBefore
+    uuid 5a5e6289-7306-4c43-b79c-631c79d20fbe
+    summary "現状: 保存と書き出しが形式の名前で並び、どちらを使うか当事者が 3 度聞いた (2026-12-30、ADR-243 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid cc785137-91f5-43e4-893b-c8a2fc7bf828
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 481b9253-22ad-414b-bb13-66bf02776083
+        summary "結論まで安く速く着く: 圧縮のしかたを、作る前に実物の形の大きさで比べる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 709b76a7-2c80-4b0c-afb7-b50353eb6657
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 3b720dc4-f4b8-4aa6-847e-b3f4343abc27
+                summary "1 段で、並べ替えてから gzip にかければ、丸めなくても足りると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 648db619-f85f-41f8-bce0-04e97f7c042b
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid c4ff42ad-6127-4c0e-b328-182b5100f10b
+                    summary "曲がった形が半分より小さくなり、同じ数に戻ることを問う"
+                    artifacts
+                    - "src/context/PackedShape.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid d148e69b-204c-4f52-adf3-59c9858ed646
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 7fc2affe-cb56-4e28-ab53-6221d36a916c
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 280419ff-fdbe-4866-8730-cdd91499a36d
+                summary "保存と開くは Save / Open、モデルだけの出し入れは用途の名前で並べる"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 83c51c2c-5c95-4a21-88e4-50830d5aec6b
+                    summary "一般形: 作業の続きを持つ形式と、受け渡しの形式を分ける"
+
+                    justification D1Rejected
+                    uuid 62ecb7d4-822c-4915-80fb-fb902aa972a2
+                    summary "却下: 入口を 2 つ増やす — ヘッダが伸びる"
+
+                    solution D1Evidence
+                    uuid 6be194d6-8323-4a65-94ef-4a1921a8772c
+                    summary "2 つの入口に 3 つずつ、用途の名前で並ぶことを問う"
+                    artifacts
+                    - "e2e/smoke.spec.js"
+
+                goal D2Decision
+                uuid 0f5d26cf-0cb4-4974-9686-998cf9e36940
+                summary "保存と開くに、どのアプリとも同じキーを使う"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 54228255-7976-48b5-a1da-1767ba991692
+                    summary "一般形: 同じ意味には同じ押し方"
+
+                    justification D2Rejected
+                    uuid a5e5c77d-0ea3-4e9f-85b0-d34376858c60
+                    summary "却下: キーを付けない — ブラウザのページ保存が開く"
+
+                    solution D2Evidence
+                    uuid 9cc86e47-eabf-45b0-9420-daa57b62bf8f
+                    summary "キーで保存したファイルの名前を問う"
+                    artifacts
+                    - "e2e/requirements-file-screen.spec.js"
+
+                goal D3Decision
+                uuid d98a34f7-ad6f-4fd9-bc8f-5738838e1266
+                summary "要件が無くても保存でき、開くと要件の無いプロジェクトに戻る"
+                labels decision-D3
+
+                    context D3Form
+                    uuid f9cfd1d3-2fd1-4985-a804-cd7c2daff991
+                    summary "一般形: 書く・読むの合成が恒等になる 1 組"
+
+                    justification D3Rejected
+                    uuid 5ff47040-fdfa-4298-8ffb-1df44b47110f
+                    summary "却下: 空の要件を足して保存する — 開くと、誰も始めていない要件が在る"
+
+                    solution D3Evidence
+                    uuid 682fe908-6849-4735-ab74-36d38a5cfea5
+                    summary "保存して開いた後に文書が無いことを問う"
+                    artifacts
+                    - "src/context/OnScreenPart.test.js"
+                    - "e2e/requirements-file-screen.spec.js"
+
+                goal D4Decision
+                uuid 0e4fdecd-cb33-4a05-91e9-15b72f87cfc8
+                summary "取り違えたファイルは、どこから開くかを言う"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 9f0634c9-351b-41c4-b118-ef39b7553d8a
+                    summary "一般形: 断るときは次の手を言う"
+
+                    justification D4Rejected
+                    uuid fb9b55c2-969b-4241-b8aa-f710e176c1fa
+                    summary "却下: 形式の違いだけを言う — どうすればよいか分からない"
+
+                    solution D4Evidence
+                    uuid 272429b5-83e8-4d0e-997b-5df2e62afaf5
+                    summary "モデルだけのファイルを開こうとしたときの言葉を問う"
+                    artifacts
+                    - "e2e/requirements-file-screen.spec.js"
+
+                goal D5Decision
+                uuid 29ef77e1-05c2-46b7-a0e6-8fca59d853b2
+                summary "保存する STEP の形を、数を変えずに圧縮する"
+                labels decision-D5, not-homomorphic
+
+                    context D5Form
+                    uuid 04c2326c-6622-4ac1-99b7-a066f9e045a8
+                    summary "一般形: 可逆の変換の合成は可逆。崩れ: 他の道具からは読めない"
+
+                    justification D5Rejected
+                    uuid 253a5cff-9b78-4a14-b7c3-c27124c5502e
+                    summary "却下: 数を丸める — 測った長さが変わる"
+
+                    solution D5Evidence
+                    uuid 60e47c64-421c-4613-93ed-905d8f978a8d
+                    summary "1 ビットも違わずに戻ることを問う"
+                    artifacts
+                    - "src/context/PackedShape.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 2951a0f0-31ff-4450-8eaf-958a03f8b1bb
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 2fdc4846-c682-4a14-bffb-8878c02101cc
+            summary "残しと崩れごとに論じる"
+
+                goal ASavedShapeIsReadByThisAppOnly
+                uuid af444375-5ff3-41a7-949e-d202bf00e1bb
+                summary "保存したファイルの中の形を、このアプリの外では読めないことを受け入れる"
+                labels from-D5, accepted-break
+
+                    assumption ReopenWhen
+                    uuid e85e9319-32e8-4cf1-92be-84ee0a291646
+                    summary "崩れを開き直す条件: 当事者が、プロジェクトのファイルを他の道具に直に読ませたいと言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 9146961b-424e-407f-a983-2329c2c63d01
+                    summary "知らない詰め方を、名指しで断ることを問う"
+                    artifacts
+                    - "src/context/PackedShape.test.js"

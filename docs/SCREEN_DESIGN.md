@@ -70,7 +70,7 @@ gate module.
 |---------|---------|
 | Mode selector | `Object Mode ▾` |
 | Status | (empty) |
-| Header actions | **動詞ごとに 1 入口** (ADR-108): desktop = `Nodes` (作業面トグル) / `Start ▾` / `Export ▾` / `Import ▾` / 発見カウンタ / `Context ▾`、mobile = `⋯` が同じ 4 動詞を畳む。**対象は入口ではなく引数** — シーン JSON / サーバ / Context 文書は `Export ▾` `Import ▾` の中、レイアウトテンプレ / Context テンプレ / 物語 / クエスト / 誘導フォームは `Start ▾` の中。BFF 未接続でも**消えず**理由つき disabled (原則 #15 / #11) |
+| Header actions | **動詞ごとに 1 入口** (ADR-108): desktop = `Nodes` (作業面トグル) / `Start ▾` / `Save ▾` / `Open ▾` / 発見カウンタ / `Context ▾`、mobile = `⋯` が同じ 4 動詞を畳む。**対象は入口ではなく引数** — プロジェクト / モデルだけ / サーバは `Save ▾` `Open ▾` の中、レイアウトテンプレ / Context テンプレ / 物語 / クエスト / 誘導フォームは `Start ▾` の中。BFF 未接続でも**消えず**理由つき disabled (原則 #15 / #11) |
 
 #### [B] Outliner
 - **Two SIDES, one dock** (ADR-111): `Scene Collection` (geometry — entities with a
@@ -1154,7 +1154,7 @@ shows no preview (PHILOSOPHY #11). Clicking a card fires
 authoritative path (`adoptDoc` for blank, `loadContext` for examples) and opens the negotiate overlay
 [M]. The header, above the cards, says that picking one replaces the current scene (#499). When an
 edit or an import is at stake, loading and forking both ask first (ADR-134, `confirmReplaceScene`) — the
-Home screen's cards [S-19] and Import ▾ → Requirements file ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
+Home screen's cards [S-19] and Open ▾ → Open project ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
 
 Each example card carries a secondary **✎ Use as a starting point (fork & edit)** action
 (ADR-058 Phase 1) → `onForkTemplate(id)` → `forkExample(id)`: it clones the example as the working
@@ -1258,7 +1258,7 @@ UI only declares the request and displays candidates — solving is the external
 
 #### [A] Header
 Desktop (ADR-108 — 入口は動詞、対象は引数): **`Start ▾`** (レイアウトテンプレ / Context テンプレ /
-物語 / クエスト / 誘導フォーム) · **`Export ▾`** · **`Import ▾`** (どちらもシーン JSON / サーバ /
+物語 / クエスト / 誘導フォーム) · **`Save ▾`** · **`Open ▾`** (どちらもシーン JSON / サーバ /
 Context 文書の 3 対象) · **`Context ▾`** (Negotiate / Author / Region Ghosts / Grasp Search…)。
 Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の段で出す (同じ宣言表
 `src/view/HeaderEntrances.js` から出るので 2 レイアウトはズレない)。

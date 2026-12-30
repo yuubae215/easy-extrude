@@ -116,7 +116,7 @@ test('a scene file in place of everything closes the open document, and leaves n
 
   assert.deepEqual([scene.calls.at(-1).scene, scene.calls.at(-1).opts.clear, scene.calls.at(-1).opts.preserve ?? null], [FROM_FILE, true, null])
   assert.deepEqual([svc.loaded, svc.getDoc(), svc.getCompiled(), svc.getRefToId().size, svc.saysSomething], [false, null, null, 0, false])
-  assert.deepEqual(told, { doc: null, validatorResult: null, compiled: null, importResult: res })
+  assert.deepEqual(told, { doc: null, validatorResult: null, compiled: null, importResult: res, onScreen: false })
   assert.equal(res.imported, 1)
 })
 

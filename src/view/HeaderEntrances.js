@@ -98,7 +98,7 @@ export const REQUIRES = Object.freeze({
  */
 const REQUIREMENT_REASON = Object.freeze({
   [REQUIRES.BFF]:          'Needs the server version — not available in the online demo.',
-  [REQUIRES.CONTEXT_DOC]:  'No requirements file yet — start from a template or import a .ctx.json first.',
+  [REQUIRES.CONTEXT_DOC]:  'No requirements file yet — start from a template or open a project first.',
 })
 
 /**
@@ -131,36 +131,36 @@ export function requirementReason(requirement) {
 export const FILE_TARGETS_BY_VERB = Object.freeze({
   [HEADER_VERB.EXPORT]: Object.freeze([
     Object.freeze({
-      object: FILE_OBJECT.SCENE, label: 'Scene as JSON', term: TERM.SCENE_JSON, callback: 'onExportJson',
+      object: FILE_OBJECT.CONTEXT, label: 'Save project', term: TERM.REQUIREMENTS_FILE, callback: 'onExportCtxJson',
+      shortcut: 'Ctrl+S', requires: null,
+      why: '続きをするためのファイルは 1 つ (ADR-243, ADR-244 D1)。要件が無くても保存できる (D3)。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.SCENE, label: 'Export model only', term: TERM.SCENE_JSON, callback: 'onExportJson',
       shortcut: 'Ctrl+E', requires: null,
-      why: 'raw ジオメトリの持ち出し。ADR-050 が「Context を伴わないシーンは .json」と決めた対象。',
+      why: '画面の写し (ADR-242)。用途は、別のプロジェクトに足すことと、他の道具に渡すこと。',
     }),
     Object.freeze({
       object: FILE_OBJECT.SERVER, label: 'Scene to server', term: TERM.SERVER_SCENE, callback: 'onSaveScene',
       shortcut: null, requires: REQUIRES.BFF,
       why: '同じ「持ち出す」で、宛先がファイルではなく BFF。動詞は同じなので入口も同じ。',
     }),
-    Object.freeze({
-      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', term: TERM.REQUIREMENTS_FILE, callback: 'onExportCtxJson',
-      shortcut: null, requires: REQUIRES.CONTEXT_DOC,
-      why: '.ctx.json が正準 (ADR-050)。UI の都合でシーンと統合しない — 却下案 C。',
-    }),
   ]),
   [HEADER_VERB.IMPORT]: Object.freeze([
     Object.freeze({
-      object: FILE_OBJECT.SCENE, label: 'Scene from JSON', term: TERM.SCENE_JSON, callback: 'onImportJson',
+      object: FILE_OBJECT.CONTEXT, label: 'Open project', term: TERM.REQUIREMENTS_FILE, callback: 'onImportCtxJson',
+      shortcut: 'Ctrl+O', requires: null,
+      why: '保存の逆写像。文書の採択そのものなので、文書が無い状態こそが正しい起点 (前提を持たない)。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.SCENE, label: 'Import a model', term: TERM.SCENE_JSON, callback: 'onImportJson',
       shortcut: 'Ctrl+I', requires: null,
-      why: '持ち出しの逆写像。対象が同じなので同じ引数名で並ぶ。',
+      why: '持ち出しの逆写像。今のシーンに足せるのはこちらだけ。',
     }),
     Object.freeze({
       object: FILE_OBJECT.SERVER, label: 'Scene from server', term: TERM.SERVER_SCENE, callback: 'onLoadScene',
       shortcut: null, requires: REQUIRES.BFF,
       why: 'BFF 未接続でも**消さない** — 消える入口は入口の個数を接続状態の関数にする。',
-    }),
-    Object.freeze({
-      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', term: TERM.REQUIREMENTS_FILE, callback: 'onImportCtxJson',
-      shortcut: null, requires: null,
-      why: '文書の採択そのものなので、文書が無い状態こそが正しい起点 (前提を持たない)。',
     }),
   ]),
 })
@@ -494,8 +494,8 @@ export const MULTI_ENTRANCE_VERBS = Object.freeze({
  */
 const MENU_TRIGGER_BY_VERB = Object.freeze({
   [HEADER_VERB.START]:      Object.freeze({ label: 'Start',   icon: 'layouts', title: 'Start something — layout / requirements template, tutorial, tour, guided intake' }),
-  [HEADER_VERB.EXPORT]:     Object.freeze({ label: 'Export',  icon: 'export',  title: 'Save a copy — scene JSON, server, requirements file' }),
-  [HEADER_VERB.IMPORT]:     Object.freeze({ label: 'Import',  icon: 'import',  title: 'Open a file — scene JSON, server, requirements file' }),
+  [HEADER_VERB.EXPORT]:     Object.freeze({ label: 'Save',    icon: 'export',  title: 'Save the project, or export the model only' }),
+  [HEADER_VERB.IMPORT]:     Object.freeze({ label: 'Open',    icon: 'import',  title: 'Open a project, or import a model' }),
   [HEADER_VERB.OPEN_FLOOR]: Object.freeze({ label: 'Context', icon: 'demo',    title: 'Requirements — what the cell must satisfy and where requirements conflict; the 3D layout is checked against them' }),
 })
 
@@ -511,7 +511,8 @@ function itemsForVerb(verb) {
     }))
   }
   if (verb === HEADER_VERB.EXPORT || verb === HEADER_VERB.IMPORT) {
-    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, ...t }))
+    // What the file is for is the term's own sentence (ADR-244 D1).
+    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, ...t, hint: glossary(t.term).explain }))
   }
   if (verb === HEADER_VERB.OPEN_FLOOR) {
     return FLOOR_TARGETS.map(t => withIcon({ key: t.object, ...t }))

@@ -76,5 +76,5 @@ export function nextStepAfterApproval(census, { questions, checks }) {
     const n = checks.failed + checks.blocked
     return { text: `Next: see the ${n === 1 ? 'check that does' : `${n} checks that do`} not pass`, callback: 'onShowFailingChecks', args: [] }
   }
-  return { text: 'Next: save the requirements file with these decisions', callback: 'onExportCtxJson', args: [] }
+  return { text: 'Next: save the project with these decisions', callback: 'onExportCtxJson', args: [] }
 }

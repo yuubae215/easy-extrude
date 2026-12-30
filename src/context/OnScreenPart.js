@@ -4,7 +4,7 @@
  *
  * The document says what the layout is; a measurement, a STEP shape or a box nobody
  * wrote requirements for is on the screen only. The file holds both, apart: `onScreen`
- * is in the scene file's own words, and is no part of the document — no rule, check or
+ * is in the scene file's own words, an imported shape packed (ADR-244), and is no part of the document — no rule, check or
  * trace reads it. It is taken off on opening and put on anew on saving, so an open
  * document never holds a copy of what the screen owns.
  *
@@ -15,6 +15,7 @@
  */
 import { SCENE_JSON_VERSION } from '../layout/LayoutDslSchema.js'
 import { parseImportJson } from '../service/SceneImporter.js'
+import { packed, unpacked } from './PackedShape.js'
 
 /**
  * The part of a serialized scene that the document does not hold.
@@ -29,7 +30,7 @@ export function onScreenPart(scene, { ids, docLinkIds }) {
   const links = (scene.links ?? []).filter(l => !drawn.has(l.id))
   const unclaimed = (scene.unclaimedRelations ?? []).filter(u => only.has(u.subject) || only.has(u.of))
   if (objects.length + links.length + unclaimed.length === 0) return null
-  return { version: SCENE_JSON_VERSION, objects, links, ...(unclaimed.length > 0 ? { unclaimedRelations: unclaimed } : {}) }
+  return { version: SCENE_JSON_VERSION, objects: objects.map(packed), links, ...(unclaimed.length > 0 ? { unclaimedRelations: unclaimed } : {}) }
 }
 
 /**
@@ -43,11 +44,18 @@ export function splitFile(file) {
   if (file?.onScreen === undefined) return { doc: file, onScreen: null }
   const { onScreen, ...doc } = file
   try {
-    return { doc, onScreen: parseImportJson(JSON.stringify(onScreen)) }
+    const objects = Array.isArray(onScreen?.objects) ? onScreen.objects.map(unpacked) : onScreen?.objects
+    return { doc, onScreen: parseImportJson(JSON.stringify({ ...onScreen, objects })) }
   } catch (err) {
     throw new Error(`The part "onScreen" of the file cannot be read: ${/** @type {Error} */ (err).message}`)
   }
 }
+
+/** Does a file taken apart hold no document at all — a project nobody has written requirements for (ADR-244 D3)? */
+export const isWithoutDocument = ({ doc, onScreen }) => onScreen !== null && Object.keys(doc).every(key => key === 'version')
+
+/** Is this the model alone, as `exportScene` writes it — a file that opens no project? */
+export const isModelFile = (file) => Array.isArray(file?.objects) && !String(file?.version ?? '').startsWith('context/')
 
 /**
  * The scene the document draws, with what was only on the screen beside it. Where both

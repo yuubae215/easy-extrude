@@ -8,13 +8,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ContextService } from '../service/ContextService.js'
 import { createBlankDoc } from './DocBuilder.js'
-import { onScreenPart, splitFile, withOnScreen } from './OnScreenPart.js'
+import { isModelFile, onScreenPart, splitFile, withOnScreen } from './OnScreenPart.js'
+import { packed } from './PackedShape.js'
 
 const VC = { camera: null, renderer: null, container: null }
 const factory = () => JSON.parse(readFileSync(new URL('../../examples/factory_context.json', import.meta.url), 'utf8'))
 const line = { type: 'MeasureLine', id: 'm1', name: 'Reach', p1: { x: 0, y: 0, z: 0 }, p2: { x: 9, y: 0, z: 0 },
   measures: { kind: 'distance', from: { objectId: 'solid_workbench', type: 'vertex', index: 0 }, to: null } }
-const shape = { type: 'ImportedMesh', id: 'mesh1', name: 'Bracket', positions: 'AAAA', normals: null, indices: null, offset: { x: 1, y: 2, z: 3 } }
+const shape = { type: 'ImportedMesh', id: 'mesh1', name: 'Bracket', positions: 'AACAPwAAAEAAAEBA', normals: null, indices: null, offset: { x: 1, y: 2, z: 3 } }
 
 /** A scene that holds what is put into it, and says it back. */
 function memoryScene() {
@@ -43,7 +44,7 @@ test('saved and opened again: the document as it was, and beside it the measurem
   scene.add(line); scene.add(shape)
   scene.link({ type: 'SpatialLink', id: 'l1', sourceId: 'mesh1', targetId: 'solid_workbench', jointType: null, semanticType: 'references', properties: {} })
   const file = JSON.parse(JSON.stringify(svc.getFile()))
-  assert.deepEqual(file.onScreen.objects, [line, shape])
+  assert.deepEqual(file.onScreen.objects, [line, packed(shape)], 'the shape is packed (ADR-244)')
   assert.deepEqual(file.onScreen.links.map(l => l.id), ['l1'], 'not the links the document draws')
   assert.equal('onScreen' in svc.getDoc(), false)
 
@@ -66,6 +67,21 @@ test('an empty project with only a shape on the screen is saved and opened', asy
   const again = new ContextService(/** @type {any} */ (memoryScene()))
   await again.loadContext(svc.getFile(), VC)
   assert.deepEqual([again.getDoc(), again.getCompiled(), again.idsOnlyOnScreen()], [svc.getDoc(), null, ['mesh1']])
+})
+
+test('without requirements the screen alone is saved, and opened with no document (ADR-244 D3)', async () => {
+  const scene = memoryScene(), svc = new ContextService(/** @type {any} */ (scene))
+  assert.equal(svc.getFile(), null, 'nothing is there to save')
+  scene.add(shape)
+  const file = JSON.parse(JSON.stringify(svc.getFile()))
+  assert.deepEqual(Object.keys(file), ['version', 'onScreen'])
+  const again = new ContextService(/** @type {any} */ (memoryScene()))
+  let told = null
+  again.on('contextLoaded', p => { told = p })
+  await again.loadContext(file, VC)
+  assert.deepEqual([again.loaded, told.doc, told.onScreen, again.idsOnlyOnScreen()], [false, null, true, ['mesh1']])
+  assert.deepEqual(JSON.parse(JSON.stringify(again.getFile())), file)
+  assert.deepEqual([isModelFile(file), isModelFile({ version: '1.5', objects: [] }), isModelFile(factory())], [false, true, false])
 })
 
 test('a part that cannot be read is refused before anything is opened, and says which part', async () => {

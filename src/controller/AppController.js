@@ -3304,8 +3304,8 @@ export class AppController {
     this._commandStack.clear()
     this._refreshUndoRedoState()
     this._selMgr.clearSelection()
-    if (doc === null) return   // a scene file opens under the view as it is
     if (onScreen) { this._frameScene(); return }
+    if (doc === null) return   // a scene file opens under the view as it is
 
     // A blank / spec-less doc (ADR-051 Entry A) adopts with `compiled: null` —
     // there is no layout to frame, so fall through to the empty-box default fit.
@@ -4525,14 +4525,26 @@ export class AppController {
       return
     }
 
-    // ── Ctrl+E: export scene JSON ─────────────────────────────────────────
+    // ── Ctrl+S / Ctrl+O: save / open the project (ADR-244) ────────────────
+    if (e.ctrlKey && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault()
+      if (!e.repeat) this._ctxCtrl.exportContextFile()
+      return
+    }
+    if (e.ctrlKey && !e.shiftKey && (e.key === 'o' || e.key === 'O')) {
+      e.preventDefault()
+      if (!e.repeat) this._ctxCtrl.importContextFile()
+      return
+    }
+
+    // ── Ctrl+E: export the model only ─────────────────────────────────────
     if (e.ctrlKey && (e.key === 'e' || e.key === 'E')) {
       e.preventDefault()
       this._exportSceneJson()
       return
     }
 
-    // ── Ctrl+I: import scene JSON ─────────────────────────────────────────
+    // ── Ctrl+I: import a model ─────────────────────────────────────────
     if (e.ctrlKey && (e.key === 'i' || e.key === 'I')) {
       e.preventDefault()
       this._triggerImportSceneJson()
@@ -5468,7 +5480,7 @@ export class AppController {
    */
   _exportSceneJson() {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-    const filename  = `scene-${timestamp}.json`
+    const filename  = `model-${timestamp}.json`
     try {
       downloadSceneJson(
         this._scene,
@@ -5516,6 +5528,10 @@ export class AppController {
     try {
       parsed = parseImportJson(jsonText)
     } catch (err) {
+      if (/"version"\s*:\s*"context\//.test(jsonText)) {
+        this._uiView.showToast(`"${filename}" is a saved project — open it with Open ▾ → Open project.`, { type: 'warn' })
+        return
+      }
       this._uiView.showToast(`Import failed: ${toastReason(err)}`, { type: 'error' })
       return
     }

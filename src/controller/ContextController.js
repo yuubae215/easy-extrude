@@ -73,6 +73,7 @@ import {
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
 import { sensingCheckFor, asksWhatIsAround } from '../context/SensingCheckOffers.js'
+import { isModelFile } from '../context/OnScreenPart.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, tidyPose, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
@@ -2241,7 +2242,7 @@ export class ContextController {
     // document" is ContextService — never a UI mirror (ADR-106 D4).
     if (!this._ctxService.loaded) {
       this._ctrl._uiView.showToast(
-        'Committing writes variables into a requirements file — start one from New Project or import a .ctx.json first.',
+        'Committing writes variables into a requirements file — start one from New Project or open a project first.',
         { type: 'warn' },
       )
       return
@@ -2399,7 +2400,7 @@ export class ContextController {
     if (this.isActive) { this._showFloor(); return }
     if (this._ctxService.loaded) { this._startNegotiation(); return }
     this._ctrl._uiView.showToast(
-      'No context loaded. Start one from New Project, import a .ctx.json, or try the Tutorial.',
+      'No context loaded. Start one from New Project, open a saved project, or try the Tutorial.',
       { type: 'warn' },
     )
   }
@@ -3617,8 +3618,12 @@ export class ContextController {
           this._ctrl._uiView.showToast(`JSON parse error: ${file.name}`, { type: 'error' })
           return
         }
+        if (isModelFile(doc)) {
+          this._ctrl._uiView.showToast(`"${file.name}" holds only a model — bring it in with Open ▾ → Import a model.`, { type: 'warn' })
+          return
+        }
         // A requirements file replaces the scene like a template does (ADR-134).
-        confirmReplaceScene(this._ctrl, file.name, () => this._loadThen(doc, () => this._startNegotiation()))
+        confirmReplaceScene(this._ctrl, file.name, () => this._loadThen(doc, () => { if (this._ctxService.loaded) this._startNegotiation() }))
       }
       reader.readAsText(file)
     })
@@ -3632,10 +3637,10 @@ export class ContextController {
   exportContextFile() {
     const doc = this._ctxService.getFile()
     if (!doc) {
-      this._ctrl._uiView.showToast('No context is loaded', { type: 'warn' })
+      this._ctrl._uiView.showToast('Nothing to save yet — place something first.', { type: 'warn' })
       return
     }
-    const name      = doc?.meta?.name ?? 'context'
+    const name      = doc?.meta?.name ?? 'project'
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     const blob      = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
     // BrowserDownload is the one place that hands a file over; it keeps the

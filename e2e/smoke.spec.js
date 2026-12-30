@@ -1491,14 +1491,14 @@ test('始める 5 種すべてが 1 つの入口から到達できる (ADR-108 D
 test('持ち出す / 持ち込む が 2 入口 × 3 対象になっている (ADR-108 D1)', async ({ page }) => {
   const errors = await boot(page)
 
-  for (const [verb, sceneLabel, serverLabel] of [
-    ['Export', 'Scene as JSON',   'Scene to server'],
-    ['Import', 'Scene from JSON', 'Scene from server'],
+  for (const [verb, sceneLabel, serverLabel, projectLabel] of [
+    ['Save', 'Export model only', 'Scene to server',   'Save project'],
+    ['Open', 'Import a model',    'Scene from server', 'Open project'],
   ]) {
     await page.getByRole('button', { name: new RegExp(`^${verb}`) }).click()
     // exact ではなく部分一致 — 行のアクセシブル名にはショートカット表示が入る
     // (`Scene as JSON Ctrl+E`)。名前の完全一致を要求すると、近道を出したこと自体で落ちる。
-    for (const target of [sceneLabel, serverLabel, 'Requirements file (.ctx.json)']) {
+    for (const target of [sceneLabel, serverLabel, projectLabel]) {
       await expect(page.getByRole('button', { name: target })).toBeVisible()
     }
     // BFF 未接続でもサーバ対象は**消えない** — 消える入口は入口の個数を接続状態の
@@ -1508,7 +1508,7 @@ test('持ち出す / 持ち込む が 2 入口 × 3 対象になっている (AD
     await expect(server).toHaveAttribute('title', /Needs the server version/)
     // 熟練者の近道は畳んでも残る — 対象を選ぶ手が 1 つ増えるコストの受け皿 (ADR-108)。
     await expect(page.getByRole('button', { name: sceneLabel }))
-      .toContainText(verb === 'Export' ? 'Ctrl+E' : 'Ctrl+I')
+      .toContainText(verb === 'Save' ? 'Ctrl+E' : 'Ctrl+I')
     await page.mouse.click(400, 300)
   }
 
@@ -1524,7 +1524,7 @@ test('Node Editor はファイル群から出て、BFF 未接続でも理由つ�
   await expect(nodes).toHaveAttribute('aria-disabled', 'true')
 
   // そして `Export ▾` / `Import ▾` の引数ではない (動詞を共有していない)。
-  await page.getByRole('button', { name: /^Export/ }).click()
+  await page.getByRole('button', { name: /^Save/ }).click()
   await expect(page.getByRole('button', { name: /Nodes/ })).toHaveCount(1)  // ヘッダの 1 つだけ
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
@@ -1552,23 +1552,23 @@ test('⋯ の一段目は潜れ、どの閉じ方の後でも次は一段目 (AD
   await more.click()
 
   // 一段目 = 動詞。ここで押した行が「何も起きない」のが報告された症状。
-  const exportRow = page.getByRole('button', { name: /^Export/ })
+  const exportRow = page.getByRole('button', { name: /^Save/ })
   await expect(exportRow).toBeVisible()
   await exportRow.click()
 
   // 二段目が実際に出ること (閉じてしまわないこと)。
-  await expect(page.getByRole('button', { name: 'Scene as JSON Ctrl+E' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Export model only Ctrl+E' })).toBeVisible()
 
   // 戻る → 一段目へ。
-  await page.getByRole('button', { name: /^Export/ }).first().click()
-  await expect(page.getByRole('button', { name: /^Import/ })).toBeVisible()
+  await page.getByRole('button', { name: /^Save/ }).first().click()
+  await expect(page.getByRole('button', { name: /^Open/ })).toBeVisible()
 
   // 外側 click で閉じ、**もう一度開く** — ここが 1 手では見えない場所。
   await page.mouse.click(210, 620)
-  await expect(page.getByRole('button', { name: /^Import/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Open/ })).toHaveCount(0)
   await more.click()
   await expect(page.getByRole('button', { name: /^Start/ })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Scene as JSON Ctrl+E' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Export model only Ctrl+E' })).toHaveCount(0)
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })

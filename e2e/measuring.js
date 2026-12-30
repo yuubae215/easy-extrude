@@ -36,8 +36,8 @@ export const cube = (page) => page.evaluate(() => window.__easyExtrude.placement
 export const toScreen = (page, ...p) => page.evaluate((p) => window.__easyExtrude.worldToScreen(...p), p)
 
 export async function exported(page) {
-  await page.getByRole('button', { name: /^Export/ }).click()
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByText(/^Scene (as|to) JSON/).first().click()])
+  await page.getByRole('button', { name: /^Save/ }).click()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByText(/^Export model only/).first().click()])
   const chunks = []
   for await (const c of await download.createReadStream()) chunks.push(c)
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
@@ -47,8 +47,8 @@ export async function opened(page, scene) {
   const said = page.getByText(/^Imported \d+ objects/)
   await expect(said).toHaveCount(0)   // the word about the file before this one
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: /^Import/ }).click()
-  await page.getByText(/^Scene from JSON/).first().click()
+  await page.getByRole('button', { name: /^Open/ }).click()
+  await page.getByText(/^Import a model/).first().click()
   await (await chooser).setFiles({ name: 'mine.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(scene)) })
   await page.getByRole('button', { name: /Clear/ }).click()
   await expect(said).toBeVisible()

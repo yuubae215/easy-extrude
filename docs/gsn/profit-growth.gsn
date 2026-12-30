@@ -1245,13 +1245,19 @@ labels meta-goal, term-profit
 
                 goal SupportCostMinimized
                 uuid 3bf47205-f6df-4673-aa5f-74523c6a02fb
-                summary "C_support: ユーザが自力で価値に到達でき、取り返しのつかない操作を黙って受けないため、問い合わせ由来のサポート工数が最小化されている。支えは 3 本入ったが問い合わせ量は未測定 (SupportEvidenceUnset)"
+                summary "C_support: ユーザが自力で価値に到達でき、取り返しのつかない操作を黙って受けないため、問い合わせ由来のサポート工数が最小化されている。支えは 4 本入ったが問い合わせ量は未測定 (SupportEvidenceUnset)"
                 state ToBeDeveloped
                 labels term-c-support, admits-safety
 
                     assumption SupportEvidenceUnset
                     uuid 2eac608c-aed7-4fc4-b5bf-25a865236ecf
                     summary "プレースホルダ: UsersReachGraspValue と同じ改善が経費側にも効く (入力できないユーザは問い合わせに来る) — 枝は売上側に吊ったが寄与は両側。測定手段は未設定"
+
+                    solution Adr244Tree
+                    uuid e0e83bfe-96a2-43de-a306-6b6cea065941
+                    summary "ADR-244 の論証木 (top goal AFileSaysWhatItIsFor) を吊る。どのファイルを何に使うかが押す前に名前で分かり、保存したファイルは形を変えずに小さい。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-244-save-is-the-project-and-export-is-the-model-only.gsn"
 
                     solution Adr243Tree
                     uuid a21a98f1-55a0-4e4d-a250-15605ebc81aa
