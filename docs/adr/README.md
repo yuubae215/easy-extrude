@@ -260,6 +260,7 @@ This directory records the project's design decisions.
 | [ADR-239](ADR-239-what-is-fastened-goes-along-with-a-value.md) | **固定でつないだ物は、値を動かしても付いてくる** (当事者の返事 2026-12-29。D1 関節の `at`。D2 出す所は 1 つ。D3 値を読む日に書く。D4 位置を言うのは 1 つ。D5 外すとその場に残る。D6 画面だけの物も入る) | Accepted | 2026-12-29 | ADR-238, ADR-231 |
 | [ADR-240](ADR-240-sizes-and-what-a-check-asks-with-become-values.md) | **大きさと、検査の数字を、画面から決めたい値にする** (当事者の返事 2026-12-29。D1 何が残るかを聞く。D2 動く側の物は一緒に。D3 トレーの厚さ。D4 位置と一緒に。D5 同じ数は 1 つの値。D6 1 つでも試せる。D7 引いた面を文書に書く) | Accepted | 2026-12-29 | ADR-238, ADR-155 |
 | [ADR-241](ADR-241-which-way-a-thing-faces-becomes-a-value.md) | **向きを、画面から決めたい値にする** (当事者の返事 2026-12-29。D1 いまの向きから自分の軸で何度。D2 向きは変わらない。D3 何回でも足せる。D4 手では回せない) | Accepted | 2026-12-29 | ADR-238, ADR-206 |
+| [ADR-242](ADR-242-the-scene-file-is-a-copy-of-the-screen.md) | **シーンのファイルは、画面の写しにする** (当事者の返事 2026-12-30。D1 書き手は 1 つ。D2 メッシュはどちらの書き方でも読む。D3 消して読み込むと文書も閉じる。D4 正本は要件ファイル) | Accepted | 2026-12-30 | ADR-220, ADR-131 |
 
 ## How to Add a New ADR
 

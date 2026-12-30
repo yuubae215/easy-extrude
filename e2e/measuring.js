@@ -72,7 +72,8 @@ export async function withStep(page) {
   const step = structuredClone(cubeDto)
   step.id = 'step'
   step.name = 'Step'
-  for (const v of step.vertices) { v.y += 150; v.z += 35 }
+  step.position.y += 150
+  step.position.z += 35
   return { ...scene, objects: [cubeDto, step] }
 }
 

@@ -41,6 +41,13 @@ _clearScene() {
 - **Principle**: Silently skipping an entity type in `serializeScene()` causes that type to disappear on the next load with no error. This is a silent data-loss bug — the save succeeds, the load succeeds, but objects are gone.
 - **Concrete Rule**: Every domain entity class added to `SceneModel` (e.g. `Solid`, `Profile`, `MeasureLine`, `CoordinateFrame`, `ImportedMesh`) must be explicitly handled in `serializeScene()` — either serialized with a matching `_deserializeEntities` branch, or skipped with a comment explaining why. Verify that new entity types are covered in SceneSerializer in the same commit they are added to the domain layer.
 
+## One Writer of a Scene
+
+- **Principle**: Two functions that each write a scene drift apart, and nothing reports what the second one leaves out. The exported file lost annotations, orientation, tags and link properties while the undo snapshot kept them (ADR-242).
+- **Concrete Rule**: `serializeScene()` is the only writer. `exportScene()` spreads its DTOs over derived, read-only numbers (`readableOf`); the import must never need one of those. A new field goes into `serializeScene()` and both readers (`_deserializeEntities`, `_reconstructEntity`).
+- **Concrete Rule**: A scene file that replaces everything is opened through `ContextService.replaceWithScene()`, never `importFromJson({clear: true})` from a controller: the open document would set its things among the new ones at its next regeneration.
+- **Test**: `src/service/SceneExporter.test.js` (every kind in `KNOWN_TYPES`), `e2e/scene-file-copy.spec.js`.
+
 ## SceneImporter KNOWN_TYPES Must Mirror Every Serializable Entity Type
 
 - **Principle**: `SceneImporter.parseImportJson()` silently drops any object whose `type` field is not in `KNOWN_TYPES`. If a new entity type is added to the serializer but not to `KNOWN_TYPES`, exported files containing that type will silently lose those objects on import.

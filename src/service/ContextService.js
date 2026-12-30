@@ -483,6 +483,38 @@ export class ContextService extends EventEmitter {
     return importResult
   }
 
+  /**
+   * Put a scene that came from no document in place of everything (ADR-242 D3): the
+   * open document described the scene that goes, so it goes with it. Left open, its next
+   * regeneration would set its own things among the new ones.
+   *
+   * Emits `contextLoaded` with `doc: null` — a project was opened, and it has no
+   * requirements yet. A scene that cannot be read throws before anything is changed.
+   *
+   * @param {object} sceneJson  what `parseImportJson` returned
+   * @param {object} viewContext
+   * @returns {Promise<{imported:number, skipped:number}>}
+   */
+  async replaceWithScene(sceneJson, viewContext) {
+    const importResult = await this._projectScene(sceneJson, viewContext, { preserveUndeclared: false })
+    this._projectedIds       = new Set()   // no document put any of it there
+    this._doc                = null
+    this._validatorResult    = null
+    this._compiled           = null
+    this._refToId            = new Map()
+    this._traceByFrom        = new Map()
+    this._constraintToLinkId = new Map()
+    this._linkIds            = []
+    this.emit('contextLoaded', { doc: null, validatorResult: null, compiled: null, importResult })
+    return importResult
+  }
+
+  /** Does the open document say anything yet? False for none, and for the blank one of an empty project. */
+  get saysSomething() {
+    return Object.entries(this._doc ?? {}).some(([key, said]) =>
+      key !== 'version' && key !== 'meta' && (Array.isArray(said) ? said.length > 0 : said != null))
+  }
+
   // ── Authoring mutations (each yields a new doc — PHILOSOPHY #6) ─────────────
 
   /**

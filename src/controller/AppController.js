@@ -555,7 +555,7 @@ export class AppController {
         : obj instanceof ImportedMesh ? { name: obj.name, writable: false, corners: obj.corners.map(({ x, y, z }) => ({ x, y, z })) }
         : obj instanceof AnnotatedLine ? routeOnScreen(obj) : null),
     })
-    this._ctxService.on('contextLoaded', ({ compiled }) => this._onContextLoaded(compiled))
+    this._ctxService.on('contextLoaded', ({ doc, compiled }) => this._onContextLoaded(doc, compiled))
     // The grasp roster is a projection of the document's declarations (ADR-129),
     // so it re-derives on the document edge — not only after the panel's own
     // setter resolves. Without this, Ctrl+Z of a declaration left the panel
@@ -3293,15 +3293,17 @@ export class AppController {
    * A context load is a project-open boundary, not a user edit — it must not
    * appear in undo history (§3.5; same contract as the demo's _start) — and the
    * mm-scale derived scene must be framed (PHILOSOPHY #27).
-   * @param {object} compiled — compileContext() output ({ layoutDsl, ... })
+   * @param {object|null} doc — null: a scene file took the place of the document (ADR-242)
+   * @param {object|null} compiled — compileContext() output ({ layoutDsl, ... })
    */
-  _onContextLoaded(compiled) {
+  _onContextLoaded(doc, compiled) {
     // A context load frames its own scene — the boot fly-in / focus flight yield.
     this._finishBootReveal()
     this._finishCameraFlight()
     this._commandStack.clear()
     this._refreshUndoRedoState()
     this._selMgr.clearSelection()
+    if (doc === null) return   // a scene file opens under the view as it is
 
     // A blank / spec-less doc (ADR-051 Entry A) adopts with `compiled: null` —
     // there is no layout to frame, so fall through to the empty-box default fit.
@@ -5503,7 +5505,7 @@ export class AppController {
 
   /**
    * Parses the JSON text and shows the import modal.
-   * On confirmation, delegates to SceneService.importFromJson().
+   * On confirmation, replaces the whole project with the file's scene, or merges it in.
    * @param {string} filename
    * @param {string} jsonText
    */
@@ -5516,7 +5518,7 @@ export class AppController {
       return
     }
 
-    const choice = await this._uiView.showImportModal(filename)
+    const choice = await this._uiView.showImportModal(filename, { closesRequirements: this._ctxService.saysSomething })
     if (choice === null) return    // user cancelled
 
     const viewContext = {
@@ -5526,14 +5528,12 @@ export class AppController {
     }
 
     try {
-      const { imported, skipped } = await this._service.importFromJson(
-        parsed,
-        viewContext,
-        { clear: choice === 'clear' },
-      )
-      // The old scene is gone, so the steps that edited it lead nowhere: Undo
-      // said "Undo: Add Solid" and changed nothing.
-      if (choice === 'clear') this._commandStack.clear()
+      // Clearing takes the open requirements with the scene they described (ADR-242 D3);
+      // `contextLoaded` clears the undo steps, which edited what is gone.
+      if (choice === 'clear') this._ctxCtrl.exit()
+      const { imported, skipped } = choice === 'clear'
+        ? await this._ctxService.replaceWithScene(parsed, viewContext)
+        : await this._service.importFromJson(parsed, viewContext, { clear: false })
       // An import is no step of its own, but it is the user's to lose (#499).
       if (imported > 0) this._commandStack.noteUnrecordedWork()
       this._refreshUndoRedoState()

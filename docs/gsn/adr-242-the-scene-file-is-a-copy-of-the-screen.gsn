@@ -1,0 +1,152 @@
+GOALS adr_242_the_scene_file_is_a_copy_of_the_screen
+
+goal TheFileOpensAsTheSameScene
+uuid a0d39998-ca01-4792-a1fb-5e1630d1d26f
+summary "ADR-242 は C_support を下げる: 書き出したシーンのファイルを開くと同じシーンが戻り、前の文書の物は戻ってこない"
+state Approved
+labels schema-adr, adr-242, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-242-the-scene-file-is-a-copy-of-the-screen.md"
+
+    context HowItWasBefore
+    uuid d11042fe-1832-43ee-9b1c-63ddd91a9526
+    summary "現状: ファイルから線・向き・種類などが落ち、消して読み込んだ後に前の文書の物が混ざった (2026-12-30、画面で確かめた)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 04c1298f-b7e7-414f-91af-c019ad99ed28
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 48c4f107-85a4-4ba7-ac3f-b1022d94d685
+        summary "結論まで安く速く着く: 直す前に、書き出しと読み込みの前後を比べ、落ちる物の一覧を先に出す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 0f97ff52-133b-423d-b7a4-9bc3da29a7d6
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 287da4f8-8a1a-4b4b-b8bc-d9d77e796feb
+                summary "1 段で、書き手を 1 つにすれば欠けがまとめて埋まると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid e01bc2d0-5fba-4582-898b-f812648b6525
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid c4156d0a-1438-444d-8800-30b91e363ebc
+                    summary "8 種類すべての言葉がファイルに在ることを問う"
+                    artifacts
+                    - "src/service/SceneExporter.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 3579a96b-ae4f-4b1c-8699-297d8ac0edc6
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 5cc6fed2-d293-4f58-b780-d7037e792f14
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid e36cf5e3-439c-40ba-95de-3242ae8d3ccc
+                summary "シーンを書くのは 1 か所だけにし、読む人向けの数は添えるだけにする"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 5bca12ab-68bb-47a2-b0ba-c79107236724
+                    summary "一般形: 書く・読むの合成が恒等になる 1 組"
+
+                    justification D1Rejected
+                    uuid 667d4380-302b-4454-af59-fb889932881e
+                    summary "却下: 欠けた項目を書き出しに足す — 次の項目でまた落ちる"
+
+                    solution D1Evidence
+                    uuid 3689aec7-9431-4510-9ef9-75244baa3dd6
+                    summary "8 種類すべての言葉がファイルに在ることを問う"
+                    artifacts
+                    - "src/service/SceneExporter.test.js"
+                    - "e2e/scene-file-copy.spec.js"
+
+                goal D2Decision
+                uuid df343028-c017-4726-a586-055890feec54
+                summary "メッシュの形は 2 つの書き方のどちらでも読む"
+                labels decision-D2
+
+                    context D2Form
+                    uuid f7af84a3-b03d-4f95-bebc-4da40ddbc736
+                    summary "一般形: 読む側は前の版も受ける"
+
+                    justification D2Rejected
+                    uuid 35cbd395-fb22-48a5-86cc-d91190eac61d
+                    summary "却下: 前のファイルを読めなくする — 手元のファイルの形が消える"
+
+                    solution D2Evidence
+                    uuid f2cfc6c8-5ebc-49bd-a02f-26fd05f8bbab
+                    summary "取り消しの後も STEP の形が残ることを問う"
+                    artifacts
+                    - "e2e/scene-file-copy.spec.js"
+
+                goal D3Decision
+                uuid 68878e89-97eb-413c-84d5-7cab715c0adf
+                summary "消して読み込むと、開いている文書も閉じ、押す前にそう言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 843cabff-37e6-4842-a71f-2456c605c16e
+                    summary "一般形: 1 つの物の正本は 1 つ"
+
+                    justification D3Rejected
+                    uuid 255cfb5b-c5d3-43b5-8449-046255177cf4
+                    summary "却下: ファイルから文書を自動で起こす — 誰も言っていない要件ができる"
+
+                    solution D3Evidence
+                    uuid cf9b9f4a-739d-4736-9927-8e0dad3bc0f8
+                    summary "文書が閉じ、前の物が戻らず、読めないファイルでは何も変わらないことを問う"
+                    artifacts
+                    - "src/service/ContextService.test.js"
+                    - "e2e/scene-file-copy.spec.js"
+
+                goal D4Decision
+                uuid 7e101f8d-c4c2-4c77-8f70-f3e8bc31b7a4
+                summary "正本は要件ファイルで、シーンのファイルは画面の写しと呼ぶ"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid 989748bb-71b3-4511-ad8a-17bfb5c66fb1
+                    summary "一般形: 元と、元から導ける写し。崩れ: 測った線と STEP の形は写しにだけ在る"
+
+                    justification D4Rejected
+                    uuid 0f2b9a35-e70b-4bf5-9dd3-2d8654da9148
+                    summary "却下: シーンのファイルに文書も入れる — 正本が 2 つのファイルに分かれる"
+
+                    solution D4Evidence
+                    uuid b24be189-fe1d-422f-94a8-2847fa5c0b24
+                    summary "文書を閉じる前に、残し方を断ることを問う"
+                    artifacts
+                    - "e2e/scene-file-copy.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid dea180db-49d1-4cda-9f36-4bea1d505307
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 247a0c95-bb2e-46e8-9095-4e70bf71adef
+            summary "残しと崩れごとに論じる"
+
+                goal MeasuresAndStepLiveInTheSceneFileOnly
+                uuid 729f719e-2195-476b-8cd0-aa44d22d4d05
+                summary "測った線と STEP の形が、シーンのファイルにだけ残ることを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhen
+                    uuid ce675303-9a98-406b-9131-587bd155196e
+                    summary "崩れを開き直す条件: 当事者が、要件ファイルだけで画面を元どおりにしたいと言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 3b82170b-a799-42a4-b5eb-69e15167ae43
+                    summary "その 2 つがシーンのファイルには在ることを問う"
+                    artifacts
+                    - "src/service/SceneExporter.test.js"

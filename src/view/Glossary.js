@@ -252,7 +252,7 @@ export const GLOSSARY = Object.freeze({
   [TERM.SCENE_JSON]: {
     internal: 'scene JSON export / import',
     label:    'scene JSON',
-    explain:  'The 3D layout alone, as a .json file \u2014 without its requirements.',
+    explain:  'A copy of what is on the screen, as a .json file. The requirements are not in it.',
     retired:  [],
   },
   [TERM.SERVER_SCENE]: {

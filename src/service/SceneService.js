@@ -696,8 +696,7 @@ export class SceneService extends EventEmitter {
    * imported; the `attachedFrames` arrays inside each parent entry are ignored
    * (they are informational duplicates).
    *
-   * ImportedMesh objects are imported only when the export JSON contains a
-   * `geometry` field (v1.1+); they are silently skipped otherwise.
+   * An ImportedMesh without its buffers (a v1.0 file) is skipped, and counted as skipped.
    *
    * Emits: 'objectAdded' for each successfully reconstructed entity.
    *
@@ -912,13 +911,14 @@ export class SceneService extends EventEmitter {
     }
 
     if (dto.type === 'ImportedMesh') {
-      if (!dto.geometry?.positions) return null   // v1.0 export — no buffers, skip
+      const buffers = dto.geometry ?? dto   // an exported file before ADR-242 kept them one level down
+      if (!buffers.positions) return null   // v1.0 export — no buffers, skip
       const meshView  = this._newImportedMeshView()
       const entity    = new ImportedMesh(newId, dto.name ?? 'ImportedMesh', meshView)
       entity.ifcClass = dto.ifcClass ?? null
-      const positions = base64ToF32(dto.geometry.positions)
-      const normals   = dto.geometry.normals ? base64ToF32(dto.geometry.normals) : null
-      const indices   = dto.geometry.indices ? base64ToU32(dto.geometry.indices) : null
+      const positions = base64ToF32(buffers.positions)
+      const normals   = buffers.normals ? base64ToF32(buffers.normals) : null
+      const indices   = buffers.indices ? base64ToU32(buffers.indices) : null
       meshView.updateGeometryBuffers(positions, normals, indices)
       meshView.place(dto.offset, dto.rotation)
       entity.orientation.copy(meshView.cuboid.quaternion)
@@ -955,7 +955,7 @@ export class SceneService extends EventEmitter {
       if (dto.declaredBy === 'modeller' || dto.declaredBy === 'integrator') {
         frame.declaredBy = dto.declaredBy
       }
-      _restoreRobotRole(frame, dto)
+      _restoreRobotRole(frame, dto, remapId)
       return frame
     }
 
@@ -4960,7 +4960,7 @@ function orderFramesParentFirst(frames) {
  * @param {CoordinateFrame} frame
  * @param {{robotRole?: unknown}} dto
  */
-function _restoreRobotRole(frame, dto) {
+function _restoreRobotRole(frame, dto, remapId = id => id) {
   if (isRobotRole(dto.robotRole)) frame.robotRole = dto.robotRole
   // ADR-168 D2: a declared viewer. Unknown / absent stays null (原則 #31).
   if (isFrameRole(dto.frameRole)) frame.frameRole = dto.frameRole
@@ -4985,7 +4985,7 @@ function _restoreRobotRole(frame, dto) {
   // reason (never dropped to "none declared"); a deleted end is NOT malformed —
   // it stays, and the transfer reads as broken.
   if (dto.transfers != null && isRobotBaseFrame(frame)) {
-    const transfers = normalizeTransfers(dto.transfers)
+    const transfers = normalizeTransfers(dto.transfers).map(t => ({ ...t, from: remapId(t.from), to: remapId(t.to) }))
     frame.transfers = transfers.length > 0 ? transfers : null
   }
   // ADR-164 D3: the camera declaration, as stored (a malformed fov stays

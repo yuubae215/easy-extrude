@@ -322,6 +322,7 @@ Detail: `docs/code_contracts/memory_management.md`
 | Object Lifecycle Symmetry | Every `scene.add()` must have matching `scene.remove()` + `.dispose()` in `dispose()` |
 | _clearScene Emit Order | Emit `objectRemoved` for each object BEFORE replacing `this._model` |
 | SceneSerializer Entity Coverage | Every domain entity must be explicitly handled (or commented) in `serializeScene()` |
+| One Writer of a Scene (ADR-242) | `serializeScene()` alone writes what a scene says; `exportScene()` only adds derived numbers the import ignores. A scene file that replaces everything goes through `ContextService.replaceWithScene()`, which closes the document |
 | SceneImporter KNOWN_TYPES Coverage | `KNOWN_TYPES` in `SceneImporter` must include every type in `serializeScene()` + `_deserializeEntities`; add in same commit as domain entity |
 | ImportedMesh Serialization | Base64 buffers; `place(offset, rotation)` and set `orientation` BEFORE calling `initCorners()` |
 | THREE.Mesh Requires Valid Geometry | Never pass `null` to `new THREE.Mesh(null, mat)` — use `new THREE.BufferGeometry()` as placeholder; `updateMorphTargets()` throws on null geometry |

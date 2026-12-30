@@ -1245,13 +1245,19 @@ labels meta-goal, term-profit
 
                 goal SupportCostMinimized
                 uuid 3bf47205-f6df-4673-aa5f-74523c6a02fb
-                summary "C_support: ユーザが自力で価値に到達でき、取り返しのつかない操作を黙って受けないため、問い合わせ由来のサポート工数が最小化されている。支えは 1 本入ったが問い合わせ量は未測定 (SupportEvidenceUnset)"
+                summary "C_support: ユーザが自力で価値に到達でき、取り返しのつかない操作を黙って受けないため、問い合わせ由来のサポート工数が最小化されている。支えは 2 本入ったが問い合わせ量は未測定 (SupportEvidenceUnset)"
                 state ToBeDeveloped
                 labels term-c-support, admits-safety
 
                     assumption SupportEvidenceUnset
                     uuid 2eac608c-aed7-4fc4-b5bf-25a865236ecf
                     summary "プレースホルダ: UsersReachGraspValue と同じ改善が経費側にも効く (入力できないユーザは問い合わせに来る) — 枝は売上側に吊ったが寄与は両側。測定手段は未設定"
+
+                    solution Adr242Tree
+                    uuid 4d979af9-f91f-4d28-bdb4-ffa706a5d6fe
+                    summary "ADR-242 の論証木 (top goal TheFileOpensAsTheSameScene) を吊る。書き出したシーンのファイルを開くと同じシーンが戻り、前の文書の物は戻ってこない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-242-the-scene-file-is-a-copy-of-the-screen.gsn"
 
                     solution Adr134Tree
                     uuid 1193c803-7251-40b1-b3b1-b05219e1622d

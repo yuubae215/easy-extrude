@@ -1,7 +1,8 @@
 /**
  * SceneSerializer — convert between live domain entities and plain JSON DTOs.
  *
- * Used by SceneService when saving to / loading from the BFF REST API (ADR-015).
+ * The one writer of a scene (ADR-242): the exported file (SceneExporter), the snapshot an
+ * undo goes back to, and saving to the BFF REST API (ADR-015) all come from here.
  *
  * DTO format (stored in the BFF DB):
  * {
@@ -100,12 +101,10 @@ export { f32ToBase64, u32ToBase64, base64ToF32, base64ToU32 }
 // ── Serialise ─────────────────────────────────────────────────────────────────
 
 /**
- * What a coordinate frame DECLARES, apart from where it stands. Both files that
- * keep a scene write it from here: the exported one used to leave it out, and a
- * robot opened from it had no arm (ADR-220 D11).
+ * What a coordinate frame DECLARES, apart from where it stands.
  * @param {import('../domain/CoordinateFrame.js').CoordinateFrame} obj
  */
-export function frameDeclarations(obj) {
+function frameDeclarations(obj) {
   return {
     declaredBy: obj.declaredBy ?? null,
     // Robot TF role (ADR-090): identity is the entity, so the role must ride

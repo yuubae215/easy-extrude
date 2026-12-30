@@ -224,9 +224,13 @@ export class UIViewBridge {
     useUIStore.getState().actions.hideImportProgress()
   }
 
-  showImportModal(filename) {
+  /**
+   * @param {string} filename
+   * @param {{closesRequirements?: boolean}} [opts]  clearing would close requirements that say something
+   */
+  showImportModal(filename, { closesRequirements = false } = {}) {
     return new Promise(resolve => {
-      useUIStore.getState().actions.showModal({ type: 'import', filename, resolve })
+      useUIStore.getState().actions.showModal({ type: 'import', filename, closesRequirements, resolve })
     })
   }
 
