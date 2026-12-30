@@ -49,5 +49,5 @@
 - `src/view/RowRelations.test.js`、`src/view/GraphRelations.test.js`、`src/view/LinkNetworkLayout.test.js`、`src/view/EdgeOccupancy.test.js`。
 - `e2e/row-relations.spec.js` — スマホの大きさで、上に置いただけの物が相手を言うこと、外して戻す動きを 2 回、隠した相手、名前を押すと
   相手が引き出しの外に出ること、グラフの点線。`e2e/scene-graph.spec.js` — 凡例と線の種類。
-- 当事者がスマホで試すのはこれから。記録は木の `StageTrial`。
+- 当事者は 2026-12-30 にスマホで試した。記録は木の `StageTrial`。
 - goal ごとの支えの正本は `docs/gsn/adr-225-what-a-thing-stands-on-is-read-from-where-it-is.gsn`。
