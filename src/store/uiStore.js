@@ -226,7 +226,7 @@ export const useUIStore = create((set, get) => ({
   // Discriminated union, replaced wholesale; sole writer AppController via the
   // pure TourMath transitions (same discipline as context.grasp/wizard):
   //   null                            — not shown (mobile, or persisted done/dismissed)
-  //   { status:'active', step }       — the open quest (step = TOUR_STEPS id)
+  //   { status:'active', step }       — the open quest (step = an id of TOUR_TRAILS)
   //   { status:'done' }               — trail finished (completion banner)
   // This is user-visible APP state (which quest is open), NOT presentation
   // history — the uiStore placement is the ADR-065 §2 carve-out from ADR-062.

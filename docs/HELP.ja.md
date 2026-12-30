@@ -96,12 +96,12 @@
 
 **マウスで**
 
-1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour (5 quests)</b> で、箱を足す、動かす、形を変える、を試せます。
+1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour</b> で、箱を足す、動かす、形を変える、を試せます。
 2. <img src="help/icon-guided-story-tutorial.svg" width="18" alt=""> <b>Guided story (tutorial)</b> では、要件と食い違いの見方が分かります。
 
 **スマホで**
 
-1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour (5 quests)</b> で、箱を足す、動かす、形を変える、を試せます。
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour</b> で、箱を足す、動かす、形を変える、を試せます。
 2. <img src="help/icon-guided-story-tutorial.svg" width="18" alt=""> <b>Guided story (tutorial)</b> では、要件と食い違いの見方が分かります。
 
 ---

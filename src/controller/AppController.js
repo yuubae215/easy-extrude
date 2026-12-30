@@ -33,7 +33,7 @@ import { LONG_PRESS }        from '../view/LongPress.js'
 import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
 import { NO_RELATIONS } from '../view/RowRelations.js'
 import { inheritsPose } from '../domain/fixedJointFollowers.js'
-import { isRobotBaseFrame, isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp } from '../domain/robotFrames.js'
+import { isRobotBaseFrame, isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp, resolveRobots } from '../domain/robotFrames.js'
 import { carriedFrames, composePose } from '../domain/carriedFrames.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason, toolMountOf } from '../domain/robotTool.js'
 import { handOf } from '../domain/robotHand.js'
@@ -115,7 +115,7 @@ import { lifecycleDescriptor, landingAnchor, boundsOf } from '../view/CommandFee
 import { SnapFlash }                  from '../view/SnapFlash.js'
 import { CelebrationField }           from '../view/CelebrationField.js'
 import { commandMilestone, celebrationDescriptor } from '../view/CelebrationMath.js'
-import { startTour, nextTourState, TOUR_SELECTION } from '../view/TourMath.js'
+import { startTour, nextTourState, TOUR_ANSWER, TOUR_SELECTION } from '../view/TourMath.js'
 // Launch / Home screen (ADR-089): the Layout DSL entry. The catalog is pure
 // metadata; the controller owns the file → DSL import map (a static JSON import
 // side effect, PHILOSOPHY #3), and the load opens the DSL as a Context
@@ -148,7 +148,7 @@ import { useUIStore }                 from '../store/uiStore.js'
 import { selectionAfterProjection } from '../domain/selectionAcrossProjection.js'
 import { relationRef }               from '../domain/selection.js'
 import { renderableEndEffectorFrame } from '../view/GraspGhostMath.js'
-import { mPointToMM } from '../domain/worldUnits.js'
+import { mPointToMM, MM_PER_METER } from '../domain/worldUnits.js'
 import { SCREEN_CLAIM }               from '../view/ScreenClaim.js'
 import { RotationHandler }            from './handler/RotationHandler.js'
 import { GrabOperationHandler }       from './handler/GrabOperationHandler.js'
@@ -209,9 +209,7 @@ const WORDS_SHOWN_MS = 200
 
 /** Field-wise equality of two TourFacts snapshots (skips a store write per event). */
 function sameTourFacts(a, b) {
-  return !!a && !!b && a.solidCount === b.solidCount && a.selection === b.selection &&
-    a.mode === b.mode && a.lastLabel === b.lastLabel && a.lastPhase === b.lastPhase &&
-    a.lastAdded === b.lastAdded
+  return !!a && !!b && Object.keys(b).every(key => a[key] === b[key])
 }
 
 export class AppController {
@@ -1165,6 +1163,8 @@ export class AppController {
     // The gizmo offset is owned by _updateGizmoOffset() alone (PHILOSOPHY #4).
     useUIStore.subscribe((s, prev) => {
       if (s.nPanelVisible !== prev.nPanelVisible) this._updateGizmoOffset()
+      // An answer comes after the edit that asked for it, and the pose is shown by no edit at all.
+      if (s.tour?.status === 'active' && (s.context.checks !== prev.context.checks || s.context.armCheck !== prev.context.armCheck)) this._updateTour()
     })
 
     this._bindEvents()
@@ -5401,6 +5401,30 @@ export class AppController {
       lastLabel: this._tourLastLanding?.label ?? null,
       lastPhase: this._tourLastLanding?.phase ?? null,
       lastAdded: this._tourLastLanding?.added ?? TOUR_SELECTION.NONE,
+      ...this._tourReachFacts(selection === TOUR_SELECTION.BOX ? active : null),
+    }
+  }
+
+  /**
+   * What the tour reads about “can the robot reach it?” (Issue 617). The robot is the first
+   * one of the scene; the answer is that of the selected box.
+   * @param {Solid|null} box
+   */
+  _tourReachFacts(box) {
+    const robot = resolveRobots(this._scene.objects.values())[0] ?? null
+    const model = robot ? robotModelOf(robot.baseFrame) : null
+    const reach = model?.state === ROBOT_MODEL_STATE.DECLARED ? model.model.reach.reachMax * MM_PER_METER : null
+    const base = robot ? this._service.worldPoseOf(robot.id)?.position ?? null : null
+    const { checks, armCheck } = useUIStore.getState().context
+    const target = box ? this._ctxService.refForSceneId(box.id) : null
+    const check = target == null ? null : (checks ?? []).find(c => c.kind === 'robot_reach' && c.predicate?.target === target) ?? null
+    return {
+      // An arm nobody chose has no reach to ask about: the scene counts as one without a robot.
+      robot: reach === null ? null : robot.label,
+      reach,
+      outOfReach: !!box && !!base && reach !== null && Math.min(...box.corners.map(c => c.distanceTo(base))) > reach,
+      reachAnswer: check?.status ?? TOUR_ANSWER.NOT_ASKED,
+      poseShown: check !== null && armCheck?.ref === check.ref,
     }
   }
 

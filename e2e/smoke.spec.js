@@ -1476,7 +1476,7 @@ test('始める 5 種すべてが 1 つの入口から到達できる (ADR-108 D
     'From a layout template',
     'From a requirements template (New Project)',
     'Guided story (tutorial)',
-    'Quest tour (5 quests)',
+    'Quest tour',
     'Guided intake (wizard)',
   ]
   for (const label of labels) {

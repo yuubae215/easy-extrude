@@ -46,7 +46,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: f => [`${more(f, '[Start]')} → [From a layout template]: pick the closest one, then move things.`, `To start from who needs what instead: [From a requirements template (New Project)].`],
     go: { callback: 'onOpenHome', label: 'Choose a layout' } },
   { id: 'learn', group: 'Start', want: 'Practise the basics',
-    steps: f => [`${more(f, '[Start]')} → [Quest tour (5 quests)]: add, move and shape a box.`, '[Guided story (tutorial)] shows how requirements and conflicts work.'],
+    steps: f => [`${more(f, '[Start]')} → [Quest tour]: add, move and shape a box.`, '[Guided story (tutorial)] shows how requirements and conflicts work.'],
     go: { callback: 'onTourRestart', label: 'Start the tour' } },
 
   { id: 'save', group: 'Files', want: 'Save, and go on later',

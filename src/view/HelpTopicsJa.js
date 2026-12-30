@@ -56,7 +56,7 @@ export const HELP_TOPICS_JA = Object.freeze({
   start: { want: '新しいセルを作り始める',
     steps: f => [`${more(f, '[Start]')} → [From a layout template] で、いちばん近い物を選んでから動かします。`, '誰が何を必要としているかから始めるなら、[From a requirements template (New Project)] を選びます。'] },
   learn: { want: '基本の操作を練習する',
-    steps: f => [`${more(f, '[Start]')} → [Quest tour (5 quests)] で、箱を足す、動かす、形を変える、を試せます。`, '[Guided story (tutorial)] では、要件と食い違いの見方が分かります。'] },
+    steps: f => [`${more(f, '[Start]')} → [Quest tour] で、箱を足す、動かす、形を変える、を試せます。`, '[Guided story (tutorial)] では、要件と食い違いの見方が分かります。'] },
 
   save: { want: '保存して、あとで続ける',
     steps: f => [`${more(f, '[Save]')} → [Save project]${f.touch ? '' : ' (<Ctrl+S> でも同じ)'}。全部が 1 つのファイルに入ります。`, `続けるときは ${more(f, '[Open]')} → [Open project] です。`] },

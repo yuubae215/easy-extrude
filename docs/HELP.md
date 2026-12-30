@@ -96,12 +96,12 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 **With a mouse**
 
-1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour (5 quests)</b>: add, move and shape a box.
+1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour</b>: add, move and shape a box.
 2. <img src="help/icon-guided-story-tutorial.svg" width="18" alt=""> <b>Guided story (tutorial)</b> shows how requirements and conflicts work.
 
 **On a phone**
 
-1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour (5 quests)</b>: add, move and shape a box.
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour</b>: add, move and shape a box.
 2. <img src="help/icon-guided-story-tutorial.svg" width="18" alt=""> <b>Guided story (tutorial)</b> shows how requirements and conflicts work.
 
 ---

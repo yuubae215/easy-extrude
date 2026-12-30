@@ -302,7 +302,7 @@ export const START_ENTRY_BY_KIND = Object.freeze({
   }),
   [START_KIND.QUESTS]: Object.freeze({
     group: START_GROUP.LEARN,
-    label: 'Quest tour (5 quests)', term: TERM.QUEST_TOUR, callback: 'onTourRestart', shortcut: null, requires: null,
+    label: 'Quest tour', term: TERM.QUEST_TOUR, callback: 'onTourRestart', shortcut: null, requires: null,
     adr: 'ADR-065',
     why: '左下のカードは**初回だけ**種が撒かれ、✕ を押すと二度と戻らなかった = 入口が無かった。 '
        + '畳むにあたって再入口 (`onTourRestart`) を作った — 畳むことは消すことではない (原則 #16)。',
