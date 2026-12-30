@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { kpiPictureOf, AGREES_WITHIN } from './KpiPicture.js'
+import { checkPictureOf, kpiPictureOf, AGREES_WITHIN } from './KpiPicture.js'
 import { validateContext } from './ContextValidator.js'
 import { layoutForChecks, predicateForChecks } from './LayoutReferences.js'
 import { answerCheck } from './PoseChecks.js'
@@ -11,7 +11,7 @@ import { judgeCameraSees, resolveSensingOperands } from './SensingPreconditions.
 import { questionsOf, withValues } from './ManyTrial.js'
 import { removeDocEntry } from './DocBuilder.js'
 import { robotModelById } from '../domain/robotModel.js'
-import { mostWords, pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
+import { handWords, mostWords, pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
 import { KPI_PICTURES } from './ContextDslSchema.js'
 import { QUOTIENT_TABLE, canonicalKeyIn } from './SynonymQuotient.js'
 
@@ -165,6 +165,42 @@ test('a cycle: each part says how the arm moves in it, a straight way is straigh
   // A slow arm: the joints take most, and the list keeps its two lines.
   const slow = cycleOf({ ...YES, v_joint_speed: 30 }).p.most
   assert.deepEqual([slow.move, mostWords(slow)[1]], ['turns', 'done × 3'])
+})
+
+/** The hand's picture and the row it stands by, with the part or the hand changed. */
+const handOf = (values, change = () => {}) => {
+  const doc = withValues(read('cell_together'), values)
+  change(ref => doc.specification.layout.entities.find(e => e.ref === ref), doc)
+  const row = rowsOf(doc).find(c => c.ref === 'a_hand_fits')
+  return { p: checkPictureOf(doc, row), row }
+}
+
+test('a hand that opens: each side of the part with the room beside it, and one of them has to fit', () => {
+  const { p } = handOf({ v_opening: 124 })
+  assert.deepEqual([p.kind, p.ref, p.opening, p.clearance, p.status], ['hand_opens', 'a_hand_fits', 124, 8, 'pass'])
+  assert.deepEqual(p.sides.map(s => [s.width, s.fits]), [[120, false], [80, true], [60, true]])
+  assert.deepEqual(handWords(p), { title: 'hand opens 124 mm', sides: ['120 + 8 mm', '80 + 8 mm', '60 + 8 mm'], fit: 'one side has to fit: 2 of 3', deep: 'hold 30 mm deep, fingers 60 mm' })
+  // Exactly as wide as asked goes in.
+  assert.deepEqual([127.9, 128].map(v => handOf({ v_opening: v }).p.sides[0].fits), [false, true])
+  assert.equal(handWords(handOf({ v_opening: 60 }).p).fit, 'one side has to fit: none')
+})
+
+test('the hand\'s picture and the check say the same, whatever the hand and the part are', () => {
+  const said = new Set()
+  for (const v_opening of [60, 68, 88, 128]) for (const v_hand_length of [110, 120, 150]) for (const z of [20, 30, 60]) for (const minOpening of [undefined, 70]) {
+    const { p, row } = handOf({ v_opening, v_hand_length }, of => { of('part').dimensions.z = z; if (minOpening && minOpening < v_opening) of('tcp').hand.minOpening = minOpening })
+    assert.equal(p.status, row.status)
+    assert.equal(p.sides.some(s => s.held), row.status === 'pass')
+    said.add(`${row.status} ${p.sides.some(s => s.fits)}`)
+  }
+  assert.deepEqual([...said].sort(), ['fail false', 'fail true', 'pass true'])
+})
+
+test('a cup, a hand that says nothing and another check have no such picture', () => {
+  assert.equal(handOf({}, of => { of('tcp').hand = { kind: 'suctionCup', cupDiameter: 40 } }).p, null)
+  assert.equal(handOf({}, of => { delete of('tcp').hand }).p, null)
+  const doc = read('cell_together')
+  assert.equal(checkPictureOf(doc, rowsOf(doc).find(c => c.ref === 'a_camera_sees')), null)
 })
 
 test('no way to carry, no cycle to show: what its values move, and the answer itself says why', () => {

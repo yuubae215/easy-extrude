@@ -7,6 +7,8 @@
  *   finger_bend   — one finger of the hand, how long it is and how far its tip gives way
  *   cycle_path    — the way the hand goes in one cycle, and how long each part of it takes; what a KPI
  *                   that is `measuredBy` a carrying is shown as, with nothing more to declare (ADR-228)
+ *   hand_opens    — the three sides of the part against how wide the hand opens; what the CHECK `hand_fits` is
+ *                   shown as (`checkPictureOf`): it is no KPI, it says yes or no
  *   things        — no picture is declared, or it cannot be drawn yet (then `reason` says why):
  *                   the things the KPI's variables place, or, where they place none, the things the
  *                   file traces the requirement to (`by` says which)
@@ -23,11 +25,12 @@
  *
  * @module context/KpiPicture
  */
-import { resolveSensingOperands } from './SensingPreconditions.js'
+import { jawWaysOf, resolveSensingOperands } from './SensingPreconditions.js'
 import { decisionOnVariable, entitiesUsingVariable, layoutForChecks, predicateForChecks, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { layoutWorldPose } from '../domain/lookPlace.js'
-import { handTipZ, resolveHand } from '../domain/robotHand.js'
+import { handTipZ, resolveHand, strokeTakes } from '../domain/robotHand.js'
+import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { LEG, tipWay } from '../robotics/cyclePath.js'
 import { cycleTimeOf, timePartOf } from './CycleLoad.js'
 import { readHold } from './GripPreconditions.js'
@@ -52,7 +55,10 @@ export const AGREES_WITHIN = 0.02
  * @typedef {{name: string, seconds: number, at: Vec, moves: {move: Move, seconds: number}[]}} CyclePart  `at`: where its number stands on the way; `moves`: what its time goes into, in order
  * @typedef {{move: Move, seconds: number, times: number, each: {variable: string|null, mm: number}|null}} CycleMost  what most of the time goes into, how often it is done, and for the straight ways how long each is and the variable that says so
  * @typedef {{kind: 'cycle_path', ref: string, parts: CyclePart[], ways: {move: Move, points: Vec[]}[], most: CycleMost, seconds: number, unit: string, needed: {op: string, value: number}|null, status: 'pass'|'fail'|null}} CyclePicture
- * @typedef {CameraPicture|FingerPicture|CyclePicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
+ * @typedef {{axis: 'x'|'y'|'z', width: number, fits: boolean, held: boolean}} HandSide  one side of the part: `fits` — it goes between the open jaws; `held` — and the fingers take hold as deep as asked
+ * @typedef {{kind: 'hand_opens', ref: string, opening: number, least: number|null, clearance: number, sides: HandSide[], depth: {asked: number, fingers: number}|null, status: 'pass'|'fail', part: KpiThing}} HandPicture
+ *   `least` — how far the jaws close, null = not said; `clearance` — room asked beside the part, both sides together; `depth` null = no depth is asked. All mm
+ * @typedef {CameraPicture|FingerPicture|CyclePicture|HandPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
  */
 
 /**
@@ -175,6 +181,26 @@ function cameraPicture(/** @type {ContextDoc} */ doc, requirement, check) {
     at: world(mean('x'), mean('y')),
     formula, agrees: formula === null || Math.abs(formula - measured) <= AGREES_WITHIN * Math.abs(measured),
     seen: check.status === 'pass', pose, armless: onArm && pose === null,
+  }
+}
+
+/**
+ * What stands for a check in the 3D view, or null: only whether a jaw opens wide enough has a picture of its own; the
+ * others show their answer by the arm's pose. A cup has no opening, and what is not said yet the answer asks for.
+ * @param {ContextDoc} doc  as in `kpiPictureOf`
+ * @param {object} check  a row of it
+ * @returns {HandPicture|null}
+ */
+export function checkPictureOf(doc, check) {
+  if (check.predicate?.kind !== 'hand_fits') return null
+  const read = resolveSensingOperands(check.predicate, layoutForChecks(doc))
+  if (read.blockedBy || read.operands.hand.kind !== GRIPPER_KIND.PARALLEL_JAW) return null
+  const { hand, target, gripDepth } = read.operands, ways = jawWaysOf(hand, target.size, gripDepth)
+  return {
+    kind: 'hand_opens', ref: check.ref, opening: hand.maxOpening, least: hand.minOpening ?? null, clearance: hand.fingerClearance ?? 0,
+    sides: /** @type {const} */ (['x', 'y', 'z']).map(axis => ({ axis, width: target.size[axis], fits: strokeTakes(hand, target.size[axis]), held: ways.some(w => w.across === axis) })),
+    depth: gripDepth === null ? null : { asked: gripDepth, fingers: hand.fingers.length },
+    status: ways.length ? 'pass' : 'fail', part: thingsOf(doc, [check.predicate.target])[0],
   }
 }
 

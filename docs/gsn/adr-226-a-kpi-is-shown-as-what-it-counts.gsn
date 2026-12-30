@@ -85,6 +85,21 @@ artifacts
                     artifacts
                     - "src/context/KpiPicture.test.js"
 
+                goal StageFive
+                uuid 45db4044-6ac1-4439-8937-ac8576b49158
+                summary "手が部品に足りるだけ開くかが図になる: 部品の 3 つの辺を、開いた爪の間に並べる"
+                labels stage-5
+
+                    context CostStageFive
+                    uuid 42142517-f235-442c-9f82-412551d50dc0
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageFive
+                    uuid 32ffdec2-2fc5-4dee-9ea9-7f7552a46c7d
+                    summary "手の開き・指の長さ・部品の厚みを変えても、図の辺の可否と検査の答えが同じになることを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+
                 goal StageTrial
                 uuid 767be56e-6b96-47ab-944e-dca08c6028db
                 summary "当事者が自分のスマホで、KPI の図を見て何の数字かが分かる"

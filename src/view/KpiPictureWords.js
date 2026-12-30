@@ -20,6 +20,20 @@ export const mostWords = ({ move, seconds, times, each }) => [
   `${each ? `${each.variable ? `${each.variable} ` : ''}${panelNumber(each.mm)} mm` : 'done'} × ${times}`,
 ]
 
+/**
+ * What stands on the picture of a hand's opening: over it, beside each side of the part, and in two lines under it, whatever the answer.
+ * @param {import('../context/KpiPicture.js').HandPicture} p
+ */
+export function handWords({ opening, clearance, sides, depth }) {
+  const fit = sides.filter(s => s.fits).length, held = sides.some(s => s.held)
+  return {
+    title: `hand opens ${panelNumber(opening)} mm`,
+    sides: sides.map(s => (clearance ? `${panelNumber(s.width)} + ${panelNumber(clearance)} mm` : `${panelNumber(s.width)} mm`)),
+    fit: `one side has to fit: ${fit === 0 ? 'none' : `${fit} of ${sides.length}`}`,
+    deep: !depth ? 'no depth is asked' : fit > 0 && !held && depth.fingers >= depth.asked ? `hold ${panelNumber(depth.asked)} mm deep: part is thinner` : `hold ${panelNumber(depth.asked)} mm deep, fingers ${panelNumber(depth.fingers)} mm`,
+  }
+}
+
 /** The two labels of a picture: what is there, and what is needed (null = no number is asked). */
 export const pictureLabels = ({ kind, measured, bend, seconds, unit, needed }) => kind === 'cycle_path' ? { has: `one cycle ${secondsWords(seconds)}`, needs: needed && need(needed) } : kind === 'finger_bend' ? { has: `bends ${panelNumber(bend)} ${unit}`, needs: needed && need(needed) } : ({
   has: kind === 'view_width' ? `sees ${measuredNumber(measured)} ${unit}` : `${measuredNumber(measured)} px`,
@@ -33,7 +47,7 @@ export const pictureLabels = ({ kind, measured, bend, seconds, unit, needed }) =
 export function pictureSays(p) {
   if (p.kind === 'none') return p.reason ? `No picture yet: ${p.reason}.` : 'Nothing in the 3D view stands by this KPI.'
   if (p.kind === 'things') return `${p.reason ? `No picture yet: ${p.reason}. ` : ''}${p.by === 'values' ? 'Its values move' : 'It is about'} `
-  if (p.kind === 'finger_bend' || p.kind === 'cycle_path') return ''
+  if (p.kind === 'finger_bend' || p.kind === 'cycle_path' || p.kind === 'hand_opens') return ''
   return [
     ...(p.formula === null ? [`The 3D view measures ${measuredNumber(p.measured)} ${p.unit}.`] : []),
     ...(p.agrees ? [] : [`The 3D view measures ${measuredNumber(p.measured)} ${p.unit}, the formula says ${measuredNumber(p.formula)}: one of them is off.`]),

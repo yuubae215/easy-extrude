@@ -3,7 +3,7 @@
  * KpiPictureView — a KPI's picture on the 3D view (ADR-226): the camera's rays, what it sees at the
  * part with its width and the width that is needed; or one millimetre of the part magnified, with the
  * camera's pixels in it; or one finger of the hand with its bend enlarged; or the way
- * the hand goes in a cycle with the time each part of it takes; or an outline around the things the KPI's values place.
+ * the hand goes in a cycle with the time each part of it takes; or the sides of the part between the open jaws; or an outline around the things the KPI's values place.
  *
  * It is drawn on the page over the canvas, from points of the world: a line of the 3D view is one pixel
  * wide, which is lost on a phone, and a measure has to be read through what stands in front of it.
@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three'
 import { COLOR, rgba, Z } from '../theme/tokens.js'
-import { MOVE_WORDS, mostWords, pictureLabels, secondsWords } from './KpiPictureWords.js'
+import { handWords, MOVE_WORDS, mostWords, pictureLabels, secondsWords } from './KpiPictureWords.js'
 import { panelNumber } from './PanelNumbers.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -30,6 +30,8 @@ const FINGER = { scale: 0.6, long: 96, asked: 24, bent: 38 }
 
 /** How much of the cell is shown around things that are pointed at, mm: a frame alone has no size, and close up the view stands inside the bench. */
 const AROUND_THINGS = 450
+/** Around the part whose sides are numbered: near enough that the numbers stand apart, and the arm of the next answer is still seen. */
+const AROUND_PART = 140
 
 const vec = (p) => new THREE.Vector3(p.x, p.y, p.z)
 const BOX_EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]
@@ -43,6 +45,11 @@ const CYCLE = { row: 17, bar: 56, name: 11 }
 /** How the arm moves, by colour: the same on the way and in the list. The picture has a line of its own there, so the key leaves it out. */
 const MOVE_TONE = { lines: TONE, turns: COLOR.snapTone, hand: COLOR.textPrimary, picture: COLOR.textSecondary }
 const KEYED = ['lines', 'turns', 'hand']
+
+/** The open hand: a line for each side of the part, how much room the longest leaves in it, how wide that is drawn, and the least that stands out past a jaw to be seen. */
+const HAND = { row: 24, across: 112, spare: 1.3, jaw: 6, seen: 3 }
+/** The corner of `cornersOf` at the other end of the edge along x, y, z. */
+const OTHER_END = { x: 4, y: 2, z: 1 }
 
 /** Where a thing stands, asked each frame: what the document does not place hangs on the arm. */
 const standsNow = (thing, standsOnScreen) => () => [thing.position ?? standsOnScreen(thing.ref)].filter(Boolean).map(vec)
@@ -73,6 +80,7 @@ export class KpiPictureView {
     if (picture.kind === 'things') this._things(picture.things, standsOnScreen)
     else if (picture.kind === 'finger_bend') this._finger(picture, standsOnScreen)
     else if (picture.kind === 'cycle_path') this._cycle(picture)
+    else if (picture.kind === 'hand_opens') this._hand(picture)
     else if (picture.kind !== 'none') this._camera(picture)
   }
 
@@ -80,7 +88,13 @@ export class KpiPictureView {
   points() { return this._points }
 
   /** And how much around it at least, mm. */
-  around() { return ['things', 'finger_bend'].includes(this._svg.dataset.kpiPicture) ? AROUND_THINGS : 0 }
+  around() {
+    const kind = this._svg.dataset.kpiPicture
+    return kind === 'hand_opens' ? AROUND_PART : ['things', 'finger_bend'].includes(kind) ? AROUND_THINGS : 0
+  }
+
+  /** How far off, in framing distances, it can still be read; undefined = as any thing. */
+  farOff() { return this._svg.dataset.kpiPicture === 'hand_opens' ? 1.2 : undefined }
 
   /** The list its points have to stand clear of, px, or null: the other plates have a line to their place. @returns {{width: number, height: number}|null} */
   plate() { return this._plate }
@@ -192,6 +206,46 @@ export class KpiPictureView {
     words.forEach((line, i) => this._text(line, 10, under + 13 + (i + 1) * CYCLE.row, COLOR.textPrimary, inset))
   }
 
+  /**
+   * Each side of the part, to one scale, between the open jaws: what stands out past them does not go in. The same
+   * numbers stand on the part, at the three edges next to the eye.
+   */
+  _hand(picture) {
+    const { opening, least, clearance, sides, depth, part, status } = picture, words = handWords(picture), corners = cornersOf(part)
+    this._points = corners
+    // Whole, for the wall of a tray may hide the part.
+    for (const [a, b] of BOX_EDGES) this._line([corners[a], corners[b]], { width: 1.5, opacity: 0.55 })
+    sides.forEach(({ axis }, i) => {
+      const edge = (at) => { const near = at.reduce((best, p, k) => (p.away < at[best].away ? k : best), 0); return [at[near], at[near ^ OTHER_END[axis]]] }
+      this._follow(this._el('path', { fill: 'none', stroke: TONE, 'stroke-width': 3 }), corners, (node, at) => { const [a, b] = edge(at); put(node, { d: `M${a.x},${a.y}L${b.x},${b.y}` }) })
+      this._follow(this._number(i + 1), corners, (node, at) => { const [a, b] = edge(at); put(node, { transform: `translate(${(a.x + b.x) / 2},${(a.y + b.y) / 2})` }) })
+    })
+    const left = 30 + HAND.jaw, right = left + HAND.across, middle = (left + right) / 2, top = 28, under = top + sides.length * HAND.row
+    const width = Math.max(right + HAND.jaw + 8 + Math.max(...words.sides.map(w => w.length)) * LETTER + 6, ...[words.title, words.fit, words.deep].map(w => 18 + w.length * LETTER))
+    this._plate = { width, height: under + 2 * CYCLE.row + 8 }
+    const inset = this._inset(words.title, width, this._plate.height, null)
+    // The scale is the part's, so that a wider hand is seen to open.
+    const scale = HAND.across / (HAND.spare * (Math.max(...sides.map(s => s.width)) + clearance)), jaws = Math.min(opening * scale, HAND.across)
+    const bar = (wide, y, attributes) => this._el('rect', { x: middle - wide / 2, y: y + 4, width: wide, height: 12, ...attributes }, inset)
+    /** @type {number[][]} */
+    const tooWide = []
+    sides.forEach(({ width: mm, fits }, i) => {
+      const y = top + i * HAND.row, asked = (mm + clearance) * scale, over = Math.max(0, asked - jaws) / 2
+      put(this._number(i + 1, inset), { transform: `translate(14,${y + 10})` })
+      bar(asked, y, { fill: TONE, opacity: 0.35 })
+      bar(mm * scale, y, { fill: TONE })
+      if (over) tooWide.push([y + 4, Math.max(over, HAND.seen)])
+      this._text(words.sides[i], right + HAND.jaw + 8, y + 14, fits ? COLOR.textPrimary : COLOR.cautionTone, inset)
+    })
+    for (const x of [middle - jaws / 2 - HAND.jaw, middle + jaws / 2]) this._el('rect', { x, y: top - 2, width: HAND.jaw, height: sides.length * HAND.row, fill: COLOR.textPrimary, 'data-jaw': '' }, inset)
+    // Over the jaws: a millimetre too much would be lost under them.
+    for (const [y, over] of tooWide) for (const x of [middle - jaws / 2 - over, middle + jaws / 2]) this._el('rect', { x, y, width: over, height: 12, fill: COLOR.cautionTone, 'data-too-wide': '' }, inset)
+    if (least) this._el('path', { d: [-1, 1].map(s => `M${middle + s * least * scale / 2},${top - 2}v${sides.length * HAND.row}`).join(''), stroke: COLOR.textPrimary, 'stroke-width': 1, 'stroke-dasharray': '3 3' }, inset)
+    const none = !sides.some(s => s.fits), tone = (no) => (no ? COLOR.cautionTone : COLOR.textPrimary)
+    this._text(words.fit, 10, under + 13, tone(none), inset)
+    this._text(words.deep, 10, under + 13 + CYCLE.row, tone(status === 'fail' && !none && depth), inset)
+  }
+
   /** A number in a circle, about its middle. */
   _number(n, parent = this._svg) {
     const node = this._el('g', {}, parent)
@@ -253,7 +307,7 @@ export class KpiPictureView {
     for (const { node, points, place } of this._following) {
       const at = (typeof points === 'function' ? points() : points).map(p => {
         const ndc = p.clone().project(camera)
-        return { x: (ndc.x + 1) / 2 * canvas.width + canvas.left, y: (1 - ndc.y) / 2 * canvas.height + canvas.top, hidden: ndc.z > 1 }
+        return { x: (ndc.x + 1) / 2 * canvas.width + canvas.left, y: (1 - ndc.y) / 2 * canvas.height + canvas.top, hidden: ndc.z > 1, away: ndc.z }
       })
       const hidden = (at.length === 0 && typeof points === 'function') || at.some(p => p.hidden)
       node.style.display = hidden ? 'none' : ''
