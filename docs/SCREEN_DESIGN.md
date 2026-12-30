@@ -31,6 +31,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-22` | 起動できなかった案内 (Issue #482) | 起動の同期区間が投げた (起動ゲート `src/main.js`)。3D を描けない (`NO_3D`) とアプリの不具合 (`EDITOR_ERROR`) で文言を分ける。editor shell の**代わり**に出る |
 | `S-23` | 空のシーンの案内 (ADR-189 / Issue #482) | 物が 0 個 (最後の物を消した) で、ホーム・テンプレートの一覧・要件パネル・案内ストーリーのどれも出ていない。400 ms 空のままのとき画面の中央に出る |
 | `S-24` | STEP の取り込み (ADR-217) | 追加メニューの `Import STEP` でファイルを選ぶと、3D の下のバーに出る。`Import` か `Cancel` で閉じる |
+| `S-25` | ヘルプ (ADR-249) | ヘッダの `Help`、スマホは `More → Help`、キーは `?`。`✕`、外側、`Escape` で閉じる |
 | `S-21` | 共有変数を選んでいる (ADR-107) | 場の行列の変数見出しセルをクリック (選択の種が `variables` になる。同じセルの再クリックで `empty` へ) |
 
 ---
@@ -70,7 +71,7 @@ gate module.
 |---------|---------|
 | Mode selector | `Object Mode ▾` |
 | Status | (empty) |
-| Header actions | **動詞ごとに 1 入口** (ADR-108): desktop = `Nodes` (作業面トグル) / `Start ▾` / `Export ▾` / `Import ▾` / 発見カウンタ / `Context ▾`、mobile = `⋯` が同じ 4 動詞を畳む。**対象は入口ではなく引数** — シーン JSON / サーバ / Context 文書は `Export ▾` `Import ▾` の中、レイアウトテンプレ / Context テンプレ / 物語 / クエスト / 誘導フォームは `Start ▾` の中。BFF 未接続でも**消えず**理由つき disabled (原則 #15 / #11) |
+| Header actions | **動詞ごとに 1 入口** (ADR-108): desktop = `Nodes` (作業面トグル) / `Start ▾` / `Save ▾` / `Open ▾` / 発見カウンタ / `Context ▾`、mobile = `⋯` が同じ 4 動詞を畳む。**対象は入口ではなく引数** — プロジェクト / モデルだけ / サーバは `Save ▾` `Open ▾` の中、レイアウトテンプレ / Context テンプレ / 物語 / クエスト / 誘導フォームは `Start ▾` の中。BFF 未接続でも**消えず**理由つき disabled (原則 #15 / #11) |
 
 #### [B] Outliner
 - **Two SIDES, one dock** (ADR-111): `Scene Collection` (geometry — entities with a
@@ -1154,7 +1155,7 @@ shows no preview (PHILOSOPHY #11). Clicking a card fires
 authoritative path (`adoptDoc` for blank, `loadContext` for examples) and opens the negotiate overlay
 [M]. The header, above the cards, says that picking one replaces the current scene (#499). When an
 edit or an import is at stake, loading and forking both ask first (ADR-134, `confirmReplaceScene`) — the
-Home screen's cards [S-19] and Import ▾ → Requirements file ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
+Home screen's cards [S-19] and Open ▾ → Open project ask the same question. ✕ / backdrop click closes (`onCloseTemplateGallery`).
 
 Each example card carries a secondary **✎ Use as a starting point (fork & edit)** action
 (ADR-058 Phase 1) → `onForkTemplate(id)` → `forkExample(id)`: it clones the example as the working
@@ -1258,7 +1259,7 @@ UI only declares the request and displays candidates — solving is the external
 
 #### [A] Header
 Desktop (ADR-108 — 入口は動詞、対象は引数): **`Start ▾`** (レイアウトテンプレ / Context テンプレ /
-物語 / クエスト / 誘導フォーム) · **`Export ▾`** · **`Import ▾`** (どちらもシーン JSON / サーバ /
+物語 / クエスト / 誘導フォーム) · **`Save ▾`** · **`Open ▾`** (どちらもシーン JSON / サーバ /
 Context 文書の 3 対象) · **`Context ▾`** (Negotiate / Author / Region Ghosts / Grasp Search…)。
 Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の段で出す (同じ宣言表
 `src/view/HeaderEntrances.js` から出るので 2 レイアウトはズレない)。
@@ -1491,6 +1492,19 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 読めなかった | 理由の 1 文 · `Close` · `Choose another file` | 今までのシーン |
 
 どの段でも `STEP reader: Open CASCADE (LGPL-2.1 licence)` からライセンスが開く。
+
+### S-25: ヘルプ (ADR-249)
+
+スマホでは画面の全部、広い画面では中央に出る。上から、見出し `What do you want to do?`、検索欄、やりたいことの一覧。
+
+| 段 | 出る物 |
+|------|------|
+| 何も打っていない | 全部の行を、束ごとに |
+| 打った | 合う行を、近い順に。1 行だけなら開いて出る |
+| 無い | `Nothing here says that.` と、全部を見るボタン |
+| 行を押した | 手順と、その場所を開くボタン |
+
+閉じても、打った語と開いた行は残る。中身の正本は `src/view/HelpTopics.js`。
 
 ## 画面の言葉 — 用語の対訳 (Issue #481)
 

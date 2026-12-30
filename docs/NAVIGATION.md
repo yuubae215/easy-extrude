@@ -105,6 +105,18 @@ ADR の正準インデックスは `docs/adr/README.md` (`/adr <topic>` で検�
 | 固定でつないだ物が値で付いてくる / 関節の `at` | **ADR-239**, `src/context/FastenedWith.js`, `src/domain/placedOnFrame.js` (`carriesSource`) |
 | 大きさ・掴む深さ・離れる距離を決めたい値にする / 面を引いた大きさを文書に書く | **ADR-240**, `src/context/SizeValue.js` (`setPulledSize`), `src/context/CheckNumberValue.js` |
 | 向きを決めたい値にする / カメラの角度を探す / `turns` | **ADR-241**, `src/context/TurnValue.js`, `src/domain/turnedRotation.js` |
+| シーンの書き出しと読み込み / `Export model only` / 読み込んだら前の物が戻る / 正本はどのファイルか | **ADR-242**, `src/service/SceneSerializer.js` (書き手), `src/service/SceneExporter.js`, `src/service/ContextService.js` (`replaceWithScene`) |
+| 要件ファイルの保存と開く / STEP の形・測った線が保存で消える / `onScreen` | **ADR-243**, `src/context/OnScreenPart.js`, `src/service/ContextService.js` (`getFile`, `loadContext`), `cli/unseenBodies.js` |
+| 保存と書き出しの名前 / `Save project` / `Export model only` / STEP の形の圧縮 | **ADR-244**, `src/view/HeaderEntrances.js`, `src/context/PackedShape.js` |
+| データの型 / `ContextDoc` / `ProjectFile` / `pnpm gen:types` / 型検査の範囲 | **ADR-245**, `src/types/context-file.d.ts`, `scripts/gen-types.mjs`, `tsconfig.json` |
+| STEP で書き出す / CAD に渡す / `Export as STEP` / `original` / `Left out` / ロボットを円柱で出す | **ADR-246**, `src/service/StepExporter.js` (何を出すか), `src/step/stepFile.js` (書き手), `src/step/stepOriginal.js` (元の STEP を入れる) |
+| 物の流れを渡す / BPMN / bpmn.io / `Export the flow` / `EXPORT_ONLY` | **ADR-247**, `src/service/FlowExporter.js` |
+| 流れの図 / スイムレーン / 人のレーン / `Scene → Flow` / `Add → Person` | **ADR-248**, `src/domain/flowGraph.js`, `src/view/FlowPicture.js`, `src/components/Outliner/FlowView.jsx` |
+| 置き場の定義 / Hub を置き場にする / `+ a new hub` | **ADR-250**, `src/domain/flowGraph.js`, `src/components/Outliner/FlowView.jsx`, `ContextController.declareRobotTransfers` |
+| ヘルプ / 操作の引き方 / 操作を足したときの説明 / `HelpCensus` | **ADR-249**, `src/view/HelpTopics.js`, `src/view/HelpSearchWords.js`, `src/components/Help/HelpScreen.jsx` |
+| ヘルプの図 / ヘルプの中のボタンの絵 | **ADR-251**, `src/view/HelpFigures.js`, `src/view/HelpIcons.js`, `src/components/Help/HelpFigure.jsx` |
+| GitHub で読むヘルプ / `docs/HELP.md` / `pnpm gen:help` | **ADR-252**, `scripts/gen-help.mjs`, `src/HelpPage.test.js` |
+| ヘルプの日本語 / 言語の切り替え / `docs/HELP.ja.md` | **ADR-253**, `src/view/HelpTopicsJa.js`, `helpIn` in `src/view/HelpTopics.js` |
 | 掴む姿勢・置く姿勢 / 置ける / 置き先 / 持ち替え / `can_grip` / `can_place` / `putPlace` / 手首カメラ / `lookDistance` | **ADR-214**, `src/context/GripPreconditions.js`, `src/robotics/gripSurvey.js`, `src/context/WristCamera.js`, `src/context/PoseChecks.js`, `src/domain/putPlace.js`, `src/components/NPanel/declarations/PutPlaceDeclarations.jsx` |
 | 見る場所 / ワークの一部だけ写ればよい / 刻印・穴・角 / place to look at / `lookArea` / `margin` / ずれの余裕 / `faces_away` | **ADR-208**, `src/domain/lookPlace.js`, `src/context/SensingPreconditions.js`, `src/controller/LookPlaceController.js`, `src/components/NPanel/declarations/LookPlaceDeclarations.jsx`, `src/controller/handler/LookAreaDrawHandler.js` (面になぞって置く — ADR-210) |
 | 選択の往復 / パネルから選べない / クリックしても選択が動かない / hover で再描画が止まらない / 選択の唯一の入口 / selectOnly / selectMany / clearSelection / 多重選択 / 選択の基数 / 選択したのに何も見えない / reveal on select / 選択したら軸が出すぎる / 多数選択で画面が混む / DIMMED と FULL の使い分け / 文脈可視性の強度 | **ADR-099** (選択の往復を 1 つの入口へ), ADR-096 (選択が主張するのは contextual 軸), `src/controller/SelectionManager.js` (唯一の書き手), `src/SelectionOwnership.test.js` (書ける場所の個数検査), `src/controller/SelectionManager.test.js` (書いた結果が部分集合でないこと), `docs/STATE_LEDGER.md` §選択 (基数 0·1·N)、`src/controller/SelectionManager.js` `_claimContext` (強度は 1 規則 — 当人 FULL / 連鎖 DIMMED、`FULL(claim) === 選択集合`) |

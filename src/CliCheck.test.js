@@ -104,3 +104,22 @@ test('--grip-depth and --put-at ask one hold for both places, in words (ADR-214)
   assert.match(noDepth.out, /needs: how deep the fingers must hold/)
   assert.equal(answer(run(file, '--target', 'part', '--grip-depth', '30', '--put-at', 'spot', '--move', 'belt=0,2000,0', '--json')).status, 'fail')
 })
+
+test('a file that shows more than its layout holds: "touches nothing" is not said over it (ADR-243)', () => {
+  const doc = JSON.parse(readFileSync(join(ROOT, CELL), 'utf8'))
+  const part = doc.specification.layout.entities.find(e => e.ref === 'workpiece').position
+  const dir = mkdtempSync(join(tmpdir(), 'ee-check-'))
+  const ask = (objects) => {
+    const file = join(dir, 'cell.ctx.json')
+    writeFileSync(file, JSON.stringify({ ...doc, ...(objects ? { onScreen: { version: '1.5', objects, links: [] } } : {}) }))
+    return answer(run(file, '--target', 'workpiece', '--json')).results.find(r => r.kind === 'collision_free')
+  }
+  assert.equal(ask(null).status, 'pass')
+  const box = ask([{ type: 'Solid', id: 'b', name: 'Post' }])
+  assert.deepEqual([box.status, box.needs], ['blocked', ['"Post" is only on the screen — add it to the requirements so the arm is checked against it']])
+  const shape = (offset) => {
+    const f = new Float32Array([-400, -400, -400, 400, 400, 400, 0, 0, 0])
+    return [{ type: 'ImportedMesh', id: 'm', name: 'Frame', positions: Buffer.from(f.buffer).toString('base64'), normals: null, indices: null, offset }]
+  }
+  assert.deepEqual([ask(shape({ x: part.x + 90000, y: 0, z: 0 })).status, ask(shape(part)).status], ['pass', 'blocked'])
+})

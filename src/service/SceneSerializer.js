@@ -1,7 +1,8 @@
 /**
  * SceneSerializer — convert between live domain entities and plain JSON DTOs.
  *
- * Used by SceneService when saving to / loading from the BFF REST API (ADR-015).
+ * The one writer of a scene (ADR-242): the exported file (SceneExporter), the snapshot an
+ * undo goes back to, and saving to the BFF REST API (ADR-015) all come from here.
  *
  * DTO format (stored in the BFF DB):
  * {
@@ -27,7 +28,8 @@
  * SceneObjectDTO (ImportedMesh):
  * { type: 'ImportedMesh', id, name,
  *   positions: <base64 Float32Array>, normals: <base64 Float32Array>|null,
- *   indices: <base64 Uint32Array>|null, offset: {x,y,z} }
+ *   indices: <base64 Uint32Array>|null, offset: {x,y,z},
+ *   original?: { up: 'z'|'y', file: <base64 of the gzipped STEP file> } }
  *
  * SceneObjectDTO (AnnotatedLine):
  * { type: 'AnnotatedLine', id, name, description, placeType: string|null,
@@ -100,12 +102,10 @@ export { f32ToBase64, u32ToBase64, base64ToF32, base64ToU32 }
 // ── Serialise ─────────────────────────────────────────────────────────────────
 
 /**
- * What a coordinate frame DECLARES, apart from where it stands. Both files that
- * keep a scene write it from here: the exported one used to leave it out, and a
- * robot opened from it had no arm (ADR-220 D11).
+ * What a coordinate frame DECLARES, apart from where it stands.
  * @param {import('../domain/CoordinateFrame.js').CoordinateFrame} obj
  */
-export function frameDeclarations(obj) {
+function frameDeclarations(obj) {
   return {
     declaredBy: obj.declaredBy ?? null,
     // Robot TF role (ADR-090): identity is the entity, so the role must ride
@@ -143,9 +143,10 @@ const placedOnJson = ({ frameId, position: p, rotation: q }) => (
  * suitable for the BFF REST API.
  *
  * @param {import('../model/SceneModel.js').SceneModel} scene
- * @returns {{ objects: object[], links: object[], transformGraph: { nodes: [], edges: [] } }}
+ * @returns {Omit<import('../types/scene-file').SceneDTO, 'version'>}
  */
 export function serializeScene(scene) {
+  /** @type {import('../types/scene-file').Object[]} */
   const objects = []
 
   for (const obj of scene.objects.values()) {
@@ -193,7 +194,7 @@ export function serializeScene(scene) {
         id:         obj.id,
         name:       obj.name,
         parentId:   obj.parentId,
-        ...frameDeclarations(obj),
+        .../** @type {any} */ (frameDeclarations(obj)),   // held to the schema by SceneSchema.test.js
         translation: {
           x: obj.translation.x,
           y: obj.translation.y,
@@ -219,6 +220,7 @@ export function serializeScene(scene) {
           indices:   bufs.indices  ? u32ToBase64(bufs.indices)  : null,
           offset:    bufs.offset,
           ...(bufs.rotation ? { rotation: bufs.rotation } : {}),   // only when turned (ADR-217 D9)
+          ...(obj.original ? { original: { ...obj.original } } : {}),   // the STEP file itself (ADR-246 D3)
         })
       }
     } else if (obj instanceof AnnotatedLine) {
@@ -264,6 +266,7 @@ export function serializeScene(scene) {
   }
 
   // Serialize SpatialLinks (ADR-038 v1.3 format).
+  /** @type {import('../types/scene-file').Link[]} */
   const links = []
   for (const link of scene.links.values()) {
     links.push({

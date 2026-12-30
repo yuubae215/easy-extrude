@@ -29,7 +29,7 @@ export const sameValues = (a, b) => Object.keys({ ...a, ...b }).every(ref => a[r
 
 /**
  * Keep these values as a set of their own.
- * @param {object} doc @param {Values} values
+ * @param {ContextDoc} doc @param {Values} values
  * @param {string|null} [by]  who keeps them; left out when nobody is known to act, never guessed
  * @param {string} [note]
  */
@@ -39,10 +39,10 @@ export function keepValues(doc, values, by = null, note = '') {
   return { ...doc, valueSets: [...sets, { ref, values: { ...values }, ...(by ? { by } : {}), ...(note ? { note } : {}) }] }
 }
 
-/** @param {object} doc @param {string} ref */
+/** @param {ContextDoc} doc @param {string} ref */
 export const removeValueSet = (doc, ref) => withSets(doc, (doc.valueSets ?? []).filter(s => s.ref !== ref))
 
-/** @param {object} doc @param {string} ref @param {string} note  empty = none */
+/** @param {ContextDoc} doc @param {string} ref @param {string} note  empty = none */
 export function noteValueSet(doc, ref, note) {
   return withSets(doc, (doc.valueSets ?? []).map(s => {
     if (s.ref !== ref) return s
@@ -52,13 +52,13 @@ export function noteValueSet(doc, ref, note) {
 }
 
 /** A variable left the document: its value leaves the sets, and a set of nothing else goes with it. */
-export function withoutVariable(doc, variable) {
+export function withoutVariable(/** @type {ContextDoc} */ doc, variable) {
   if (!doc.valueSets) return doc
   const left = doc.valueSets.map(s => ({ ...s, values: Object.fromEntries(Object.entries(s.values).filter(([ref]) => ref !== variable)) }))
   return withSets(doc, left.filter(s => Object.keys(s.values).length > 0))
 }
 
-function withSets(doc, sets) {
+function withSets(/** @type {ContextDoc} */ doc, sets) {
   const { valueSets: _, ...rest } = doc
   return sets.length ? { ...rest, valueSets: sets } : rest
 }
@@ -71,7 +71,7 @@ export const asksTheSame = (a, b) => Object.keys({ ...a, ...b }).every(key => ke
 
 /**
  * R17 — the shape of `valueSets[]` against the document.
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @returns {string[]}
  */
 export function valueSetIssues(ctx) {
@@ -92,3 +92,5 @@ export function valueSetIssues(ctx) {
   }
   return errors
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

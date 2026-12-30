@@ -111,7 +111,7 @@ export function rectOnFace(from, to, size) {
  *
  * @param {Map<string, any>} byRef  the layout's entities
  * @param {any} entity
- * @returns {{pose: Pose}|{stops: any}}  `stops` = the entity that gives no pose
+ * @returns {import('../types/one-of').OneOf<{pose: Pose}|{stops: any}>}  `stops` = the entity that gives no pose
  */
 export function layoutWorldPose(byRef, entity) {
   /** @type {Pose} */

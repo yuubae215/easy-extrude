@@ -511,7 +511,7 @@
           ]
         },
         "transfers": {
-          "description": "ADR-178 S2: what this robot base moves, from where to where — the layout's `transfers` with refs mapped to scene ids (`src/domain/transfer.js`). null/absent = none declared.",
+          "description": "ADR-178 S2: what this robot base, or this person (`frameRole: viewer`, ADR-248 D3), moves, from where to where — the layout's `transfers` with refs mapped to scene ids (`src/domain/transfer.js`). null/absent = none declared.",
           "type": "array",
           "items": {
             "type": "object",
@@ -571,7 +571,12 @@
         "normals": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/base64Buffer" }] },
         "indices": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/base64Buffer" }] },
         "offset": { "$ref": "#/$defs/vec3" },
-        "rotation": { "description": "How the shape is turned from the way its file has it: a point p of `positions` is at rotation * p + offset (ADR-217 D9). Absent = not turned.", "$ref": "#/$defs/quaternion" }
+        "rotation": { "description": "How the shape is turned from the way its file has it: a point p of `positions` is at rotation * p + offset (ADR-217 D9). Absent = not turned.", "$ref": "#/$defs/quaternion" },
+        "original": {
+          "description": "The STEP file the shape was read from, so that it can go out as STEP again (ADR-246 D3): its bytes, gzip then base64, and which axis of the file points up. Absent = not kept.",
+          "type": "object", "additionalProperties": false, "required": ["up", "file"],
+          "properties": { "up": { "enum": ["z", "y"] }, "file": { "$ref": "#/$defs/base64Buffer" } }
+        }
       }
     },
     "annotatedLine": {

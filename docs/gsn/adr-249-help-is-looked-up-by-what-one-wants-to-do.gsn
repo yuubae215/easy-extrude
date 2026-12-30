@@ -1,0 +1,150 @@
+GOALS adr_249_help_is_looked_up_by_what_one_wants_to_do
+
+goal TheWayIsFoundFromTheWish
+uuid e11d23b9-8245-4b74-9d7d-97d9a504fd4f
+summary "ADR-249 は C_support を下げる: 操作を忘れた人が、アプリの中で、やりたいことから手順に着ける。手順は画面と食い違わない"
+state Approved
+labels schema-adr, adr-249, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-249-help-is-looked-up-by-what-one-wants-to-do.md"
+
+    context HowItWasBefore
+    uuid 7180973e-4dc9-4d2f-bb0f-5200cfa5d4a8
+    summary "現状: 操作は 60 を超え、まとめて引ける場所が無い (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 274ef557-b97f-43c5-99bc-da9d6f9d7392
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 48a8d75e-0f2f-4ef7-80ca-ef930834f702
+        summary "結論まで安く速く着く: 先に画面の表から操作を数え、説明の無い物を検査に出させる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid d62db312-4dd3-46be-a794-ffcc84cc67ad
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid bec7ce81-e46d-4c6c-858d-8de13ab34e7b
+                summary "1 段で、検査が説明の漏れと、もう無い語を出すと分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 79ed90fc-79ba-4813-b45a-26aedfdfd42e
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid e51c4330-09ff-4800-845a-e588da3900fb
+                    summary "スマホで、日本語で引いて、その場所を開けることを問う"
+                    artifacts
+                    - "e2e/help-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 7e59054e-73a1-4ca4-8b3e-88ad272b08ff
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 2046b832-9995-4673-87b2-12dbd7c4c63f
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid a17daa51-18c1-4cfe-ba48-8e1c8ef30759
+                summary "やりたいことを 1 行にする"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 0d83a1bc-fe71-4076-9f5e-b3d0be4612af
+                    summary "一般形: 名前ではなく目的で引く"
+
+                    justification D1Rejected
+                    uuid 781cc5bd-8663-47f7-b039-95130f9e9a9a
+                    summary "却下: ボタンの名前の一覧 — 忘れた人は名前も忘れている"
+
+                    solution D1Evidence
+                    uuid d23f38cd-7a2f-4ca7-9458-c1b7795db50e
+                    summary "引いた手順をたどって、書いてあるとおりに動くことを問う"
+                    artifacts
+                    - "e2e/help-phone.spec.js"
+
+                goal D2Decision
+                uuid 0629b200-844d-4fe0-a9a6-887d104a22d3
+                summary "入口をヘッダの表に置く"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 7e930161-db34-4844-9f6b-c652f1a89b1c
+                    summary "一般形: 迷った人の入口は迷わない所に"
+
+                    justification D2Rejected
+                    uuid 46839f99-79bd-4add-b50e-8cd9bd2139ef
+                    summary "却下: Start の奥 — 入口を忘れた人が着けない"
+
+                    solution D2Evidence
+                    uuid 4d1b9f18-37b8-41bf-bd9a-00652d66a288
+                    summary "入口の数が、宣言した数と一致することを問う"
+                    artifacts
+                    - "src/HeaderEntranceCensus.test.js"
+
+                goal D3Decision
+                uuid b7d72797-07f8-4390-a54b-57fa92f2c056
+                summary "探す言葉は日英、手順は英語"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 93c3fc46-99ae-4f4d-b634-68549b891774
+                    summary "一般形: 入力と表示の言語を分ける。崩れ: 日本語で探した人が英語を読む"
+
+                    justification D3Rejected
+                    uuid e23f8ce1-e547-40a0-80b8-1e544b89c146
+                    summary "却下: 手順だけ日本語 — ボタンの語と言葉が混ざり、画面の言語の決まりも破る"
+
+                    solution D3Evidence
+                    uuid 786aa4fd-a6c9-4fac-9faa-dd02cae9e164
+                    summary "日本語でも英語でも同じ行が先に出ることを問う"
+                    artifacts
+                    - "src/HelpCensus.test.js"
+
+                goal D4Decision
+                uuid 757635ee-0c7f-4dfb-9cc9-443cb543af05
+                summary "食い違いを両方向に落とす"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 29926aeb-3343-433a-aa75-faaae5b7df8c
+                    summary "一般形: 説明を画面の表と突き合わせる"
+
+                    justification D4Rejected
+                    uuid 14c17313-4262-4e20-a3ce-49e8dc5f2b23
+                    summary "却下: 気をつけて直す — 画面を直した人は説明を思い出さない"
+
+                    solution D4Evidence
+                    uuid 36f6fc4a-1fdc-4c50-a8b3-b5a6d87c081d
+                    summary "説明の無い操作と、画面に無い語が、どちらも 0 個であることを問う"
+                    artifacts
+                    - "src/HelpCensus.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid a6f015f6-73bc-4caa-910c-af00cc495e36
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 124c0b7a-0962-4e65-96c7-055e74ffedc6
+            summary "残しと崩れごとに論じる"
+
+                goal TheStepsAreInEnglish
+                uuid b173db34-7a3a-48d8-bc24-7ce42387991b
+                summary "日本語で探しても、手順は英語で出ることを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 5a2fbc5c-20fe-4476-bd9c-1bd155c245d1
+                    summary "崩れを開き直す条件: 手順が読みにくいと当事者が言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 25b7e562-9d35-4eea-95c5-7076a7f1ef33
+                    summary "日本語の語で行に着けることを見る"
+                    artifacts
+                    - "src/HelpCensus.test.js"

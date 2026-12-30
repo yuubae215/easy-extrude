@@ -89,7 +89,7 @@ function pileFor(o) {
 
 /**
  * @param {object} layout  resolved @param {string} targetRef
- * @returns {{blockedBy: string[]}|{holder: string, arrangement: string, wanted: number|null, places: LyingPlace[]}|null}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{holder: string, arrangement: string, wanted: number|null, places: LyingPlace[]}|null>}
  *   `wanted`: how many are said to lie there, loose; fewer places = no more go in. null = nobody has said how the parts lie, or it is one nothing is asked about
  */
 export function lyingPlaces(layout, targetRef) {

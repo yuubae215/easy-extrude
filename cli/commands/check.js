@@ -28,7 +28,7 @@
 import { layoutForChecks } from '../../src/context/LayoutReferences.js'
 import { readFileSync } from 'node:fs'
 import { validateContext } from '../../src/context/ContextValidator.js'
-import { ARM_PREDICATE_KINDS, armFromUrdf, isNamedArmPredicate } from '../../src/context/ArmPreconditions.js'
+import { ARM_PREDICATE_KINDS, armFromUrdf, isNamedArmPredicate, withUnseenBodies } from '../../src/context/ArmPreconditions.js'
 import { judgeInLayout } from '../../src/context/PoseChecks.js'
 import { cameraCheckLines, gripCheckLines, peopleLines } from '../../src/context/SensingCheckOffers.js'
 import { GRIP_PREDICATE_KINDS } from '../../src/context/GripPreconditions.js'
@@ -38,6 +38,8 @@ import { robotModelById } from '../../src/domain/robotModel.js'
 import { migrateDocRelations, migrateLayoutRelations } from '../../src/layout/LegacyRelations.js'
 import { LAYOUT_DSL_VERSION } from '../../src/layout/LayoutDslSchema.js'
 import { validateLayoutDsl } from '../../src/layout/LayoutValidator.js'
+import { splitFile } from '../../src/context/OnScreenPart.js'
+import { unseenBodies } from '../unseenBodies.js'
 
 const EXIT = Object.freeze({ pass: 0, fail: 2, blocked: 3 })
 
@@ -83,7 +85,7 @@ function parseMove(text) {
   return { ref: m[1], by }
 }
 
-/** @returns {{doc: object|null, layout: object}} `doc` null when the file is a layout alone */
+/** @returns {{doc: object|null, layout: object, unseen: object[]}} `doc` null when the file is a layout alone; `unseen` = what the file shows and its layout does not hold (ADR-243) */
 function readInput(path) {
   let source
   try {
@@ -92,16 +94,17 @@ function readInput(path) {
     throw new Error(`cannot read ${path}: ${err.message}`)
   }
   if (source?.specification) {
-    const { doc } = migrateDocRelations(source, LAYOUT_DSL_VERSION)
+    const { doc: said, onScreen } = splitFile(source)
+    const { doc } = migrateDocRelations(said, LAYOUT_DSL_VERSION)
     // Judged and moved where the document's own values put things (ADR-201 D3).
     if (doc.specification.layout) doc.specification.layout = layoutForChecks(doc)
-    return { doc, layout: doc.specification.layout ?? { entities: [] } }
+    return { doc, layout: doc.specification.layout ?? { entities: [] }, unseen: unseenBodies(onScreen) }
   }
   if (Array.isArray(source?.entities)) {
     const { dsl } = migrateLayoutRelations(source, LAYOUT_DSL_VERSION)
     const { valid, errors } = validateLayoutDsl(dsl)
     if (!valid) throw Object.assign(new Error('the layout is not valid'), { errors })
-    return { doc: null, layout: dsl }
+    return { doc: null, layout: dsl, unseen: [] }
   }
   throw new Error(`${path} is neither a requirements file (specification) nor a layout (entities)`)
 }
@@ -136,9 +139,10 @@ function armReader() {
 
 /** One answer per check, whichever way it was asked. */
 function judge(opts) {
-  const { doc, layout } = readInput(opts.input)
+  const { doc, layout, unseen } = readInput(opts.input)
   for (const m of opts.moves) move(layout, m)
   const armOf = armReader()
+  const around = (result, predicate) => withUnseenBodies(result, unseen, more => judgeInLayout(predicate, layout, armOf, more))
 
   if (opts.target !== null) {
     const robot = theRobot(layout, opts.robot)
@@ -155,7 +159,7 @@ function judge(opts) {
       const r = judgeInLayout(predicate, layout, armOf)
       return r.blockedBy
         ? { check: kind, kind, from: 'layout', status: 'blocked', needs: r.blockedBy }
-        : { check: kind, kind, from: 'layout', status: r.pass ? 'pass' : 'fail', violations: r.violations, detail: r.detail }
+        : around({ check: kind, kind, from: 'layout', status: r.pass ? 'pass' : 'fail', violations: r.violations, detail: r.detail }, predicate)
     })
   }
 
@@ -168,7 +172,7 @@ function judge(opts) {
     const p = predicateOf.get(r.check)
     // Numbers written in the file do not follow a --move: say which these are.
     const recorded = ARM_PREDICATE_KINDS.includes(p.kind) && !isNamedArmPredicate(p)
-    return { check: r.check, kind: p.kind, from: recorded ? 'numbersInFile' : 'layout', ...r }
+    return { check: r.check, kind: p.kind, from: recorded ? 'numbersInFile' : 'layout', ...around(r, p) }
   })
 }
 

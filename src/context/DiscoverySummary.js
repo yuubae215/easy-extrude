@@ -60,7 +60,7 @@ export const CHECKS_KIND = Object.freeze({
  * 変わる理由ではないからである (D4)。依存する軸は「文書を採ったか」ただ 1 つ。
  *
  * @param {object} input
- * @param {boolean} input.loaded  文書を採ったか (`ContextService.loaded`)
+ * @param {boolean} [input.loaded]  文書を採ったか (`ContextService.loaded`)
  * @param {{conflicts:number, agenda:number, unowned:number}} [input.counters]
  *        `agendaCounters()` の返り値。`loaded` のとき**必須**。
  * @returns {{kind:'unexamined'} | {kind:'examined', conflicts:number, agenda:number, unowned:number}}
@@ -90,7 +90,7 @@ export function discoverySummary({ loaded = false, counters = null } = {}) {
  * 嘘であり、何も出さないのは原則 #15 (Fixed Slots) 違反である。
  *
  * @param {object} input
- * @param {boolean} input.loaded
+ * @param {boolean} [input.loaded]
  * @param {{status:'pass'|'fail'|'blocked'}[]} [input.checks]  `projectChecks()` の返り値
  * @returns {{kind:'unexamined'} | {kind:'none-declared'} |
  *           {kind:'all-pass', total:number} |
@@ -169,7 +169,7 @@ const CHECKS_DECLARATION = Object.freeze({
     // `acceptance` list and no form adds them (#496) — say which is which.
     detail:   'The requirements file declares no checks, so nothing was judged. '
             + 'To ask whether a part can be seen, reached or gripped, select it and add the check under Properties \u2192 Checks. '
-            + 'Other checks are written by hand in the saved file (Export ▾ → Requirements file).',
+            + 'Other checks are written by hand in the saved file (Save ▾ → Save project).',
     exit:     'Add a check',
     exitCallback: 'onAddCheck',
   }),

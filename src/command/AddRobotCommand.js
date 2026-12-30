@@ -41,7 +41,7 @@ export function createAddRobotCommand(robot, service, onAfterUndo, onAfterRedo) 
 
     undo() {
       // Child first, so the tcp is never left pointing at a detached parent.
-      for (const frame of [tcp, base]) {
+      for (const frame of /** @type {import('../domain/CoordinateFrame.js').CoordinateFrame[]} */ ([tcp, base])) {
         if (!frame) continue
         // The lifecycle primitive, NOT an axis write (ADR-096): after
         // detachObject the composition resolves through getObject() and can no

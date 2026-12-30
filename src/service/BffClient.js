@@ -346,7 +346,7 @@ export class BffClient {
     try { payload = await res.json() } catch { /* non-JSON body */ }
 
     if (!res.ok) {
-      const err = new Error(payload?.error ?? `HTTP ${res.status}`)
+      const err = /** @type {Error & {status?: number, details?: any[]}} */ (new Error(payload?.error ?? `HTTP ${res.status}`))
       err.status  = res.status
       err.details = payload?.details ?? []
       throw err

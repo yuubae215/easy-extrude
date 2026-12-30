@@ -73,6 +73,7 @@ import {
 } from '../context/DocBuilder.js'
 import { assertTransferEndpoints } from '../domain/transfer.js'
 import { sensingCheckFor, asksWhatIsAround } from '../context/SensingCheckOffers.js'
+import { isModelFile } from '../context/OnScreenPart.js'
 import { planSceneAdoption, planAdoptionOf, adoptionRefusalMessage, adoptionToast, sceneStartToast } from '../domain/sceneAdoption.js'
 import { createAdoptFromSceneCommand } from '../command/AdoptFromSceneCommand.js'
 import { declaredPoseOf, tidyPose, POSE_ENTITY_KIND } from '../domain/declaredPose.js'
@@ -523,7 +524,7 @@ export class ContextController {
    * The loaded file's name and version, plus how many things its layout puts in
    * the 3D view — so a blank view after loading a requirements-only file can say
    * why (ADR-194 D3). One builder for every mode's `contextStart`.
-   * @param {object|null} doc
+   * @param {ContextDoc|null} doc
    */
   _docMeta(doc) {
     return {
@@ -1172,7 +1173,7 @@ export class ContextController {
     }
     const cmd = createAdoptFromSceneCommand(this._ctxService, {
       beforeDoc, afterDoc, adoptedIds: plan.sceneIds,
-      sceneJson, projectedIds: this._ctxService.getProjectedIds(),
+      sceneJson, projectedIds: this._ctxService.getProjectedIds(), refOf: plan.refOf,
     }, label, this._viewContext())
     const ctrl = this._ctrl
     return Promise.resolve(cmd.execute())
@@ -1253,7 +1254,8 @@ export class ContextController {
 
   /**
    * Start a requirements document from everything on the screen, keeping it — one
-   * undo (ADR-201 D1). What a layout cannot say stays on the screen and is named.
+   * undo (ADR-201 D1). What a layout cannot say stays on the screen and is named;
+   * the saved file keeps it (ADR-243).
    */
   startFromScene() {
     if (this._ctxService.loaded) return
@@ -1261,12 +1263,13 @@ export class ContextController {
     const sceneJson = this._ctrl._service?.snapshotJson?.()
     if (!sceneJson || ids.length === 0) return
     const plan = this._planWith(sceneJson, [], ids)
+    const label = 'Write requirements for the scene', failMsg = 'Could not start the requirements'
+    // Only a STEP shape or a measurement: an empty document, and the file keeps them beside it (ADR-243).
     if (plan === null) {
-      this._ctrl._uiView.showToast('Nothing on the screen can be written in a requirements file yet — place a box first.', { type: 'warn' })
-      return
+      const none = /** @type {any} */ ({ ok: true, entities: [], constraints: [], sceneIds: [], refOf: new Map() })
+      return this._adoptAndWrite(sceneJson, none, () => createBlankDoc('Scene on screen'), label, failMsg, sceneStartToast(none, sceneJson))
     }
-    return this._adoptAndWrite(sceneJson, plan, doc => doc, 'Write requirements for the scene', 'Could not start the requirements',
-      plan.ok ? sceneStartToast(plan, sceneJson) : undefined)
+    return this._adoptAndWrite(sceneJson, plan, doc => doc, label, failMsg, plan.ok ? sceneStartToast(plan, sceneJson) : undefined)
   }
 
   /**
@@ -1414,17 +1417,21 @@ export class ContextController {
     if (!ref) return null
     // The same refusal as the scene's writer — the domain's one check (原則 #25).
     assertTransferEndpoints(transfers, { baseFrame: { id: frameId } }, this._ctrl._scene.objects.values())
-    const toRef = (id) => {
-      const r = this._ctxService.refForSceneId(id)
-      if (r) return r
-      // an end already broken in the document keeps its ref as written
-      const kept = (this._ctxService.getDoc()?.specification?.layout?.entities ?? [])
-        .find(e => e?.ref === ref)?.transfers?.flatMap(t => [t.from, t.to]).includes(id)
-      if (kept) return id
-      throw new Error(`transfers: that end is not in the document — only things the document knows can be named`)
-    }
-    const asRefs = (transfers ?? []).map(t => ({ ...t, from: toRef(t.from), to: toRef(t.to) }))
     const beforeDoc = this._ctxService.getDoc()
+    // an end already broken in the document keeps its ref as written
+    const kept = new Set((beforeDoc?.specification?.layout?.entities ?? [])
+      .find(e => e?.ref === ref)?.transfers?.flatMap(t => [t.from, t.to]))
+    const toRef = (id, entering = null) => this._ctxService.refForSceneId(id) ?? entering?.get(id) ?? (kept.has(id) ? id : null)
+    const withRefs = (entering = null) => (transfers ?? []).map(t => ({ ...t, from: toRef(t.from, entering), to: toRef(t.to, entering) }))
+    // A place that is only on the screen enters the document with the move that names it (ADR-250 D3).
+    const strangers = [...new Set((transfers ?? []).flatMap(t => [t.from, t.to]))].filter(id => toRef(id) === null)
+    if (strangers.length > 0) {
+      const sceneJson = this._ctrl._service.snapshotJson()
+      const plan = planAdoptionOf(sceneJson, strangers, this._documentReading())
+      return this._adoptAndWrite(sceneJson, plan, doc => setEntityTransfers(doc, ref, withRefs(plan.ok ? plan.refOf : null)), 'Set transfers', 'Could not save the transfers')
+        ?? Promise.resolve()
+    }
+    const asRefs = withRefs()
     const afterDoc  = setEntityTransfers(beforeDoc, ref, asRefs)
     return this._runDocEdit(beforeDoc, afterDoc, 'Set transfers', 'Could not save the transfers')
   }
@@ -1872,7 +1879,7 @@ export class ContextController {
    * requiring one was an artefact of them having been floor tabs.
    *
    * @param {string} tab — DOC_INTAKE_TAB value
-   * @param {string|null} [focus] — DOC_INTAKE_FOCUS value: the field to land on
+   * @param {string|null} [focus]  DOC_INTAKE_FOCUS value: the field to land on
    */
   openDocIntake(tab, focus = null) {
     if (!this._ctxService.loaded) {
@@ -1889,7 +1896,7 @@ export class ContextController {
    * Bring Document intake to the front with its contents in view. On a phone it is a
    * sheet at the bottom edge (ADR-202), which stands folded under an open drawer.
    * @param {string} tab — DOC_INTAKE_TAB value
-   * @param {string|null} [focus] — DOC_INTAKE_FOCUS value
+   * @param {string|null} [focus]  DOC_INTAKE_FOCUS value
    */
   _showDocIntake(tab, focus = null) {
     this.closeValueBar()
@@ -1913,7 +1920,7 @@ export class ContextController {
    * it is the guided intake (the entry cards' route). The criteria hearing
    * starts with its first end user answering, when there is one (ADR-165 D3).
    *
-   * @param {string} [defId] — a WIZARD_CATALOG id
+   * @param {string} [defId]  a WIZARD_CATALOG id
    */
   startWizard(defId = CELL_INTAKE_WIZARD.id) {
     if (!this._ctxService.loaded) {
@@ -2239,7 +2246,7 @@ export class ContextController {
     // document" is ContextService — never a UI mirror (ADR-106 D4).
     if (!this._ctxService.loaded) {
       this._ctrl._uiView.showToast(
-        'Committing writes variables into a requirements file — start one from New Project or import a .ctx.json first.',
+        'Committing writes variables into a requirements file — start one from New Project or open a project first.',
         { type: 'warn' },
       )
       return
@@ -2397,7 +2404,7 @@ export class ContextController {
     if (this.isActive) { this._showFloor(); return }
     if (this._ctxService.loaded) { this._startNegotiation(); return }
     this._ctrl._uiView.showToast(
-      'No context loaded. Start one from New Project, import a .ctx.json, or try the Tutorial.',
+      'No context loaded. Start one from New Project, open a saved project, or try the Tutorial.',
       { type: 'warn' },
     )
   }
@@ -2828,7 +2835,7 @@ export class ContextController {
    * records the projection as the controller-local presentation history the
    * resolve choreography diffs against.
    *
-   * @param {object[]} [ghosts] — projectGhosts() output (recomputed if absent)
+   * @param {object[]} [ghosts]  projectGhosts() output (recomputed if absent)
    */
   _buildRegionGhosts(ghosts = this._ctxService.projectGhosts()) {
     for (const v of this._regionGhosts) v.dispose()
@@ -2865,7 +2872,7 @@ export class ContextController {
    * here whenever the OTHER input changes — entering / leaving ghost mode. That
    * is an edge, not a poll (原則 #5).
    *
-   * @param {string[]} [refs] — selected variable refs; defaults to re-reading the
+   * @param {string[]} [refs]  selected variable refs; defaults to re-reading the
    *   selection authority when only the mode changed
    */
   showVariableBands(refs = [...(this._ctrl._selMgr?.variableRefs ?? [])]) {
@@ -3615,25 +3622,32 @@ export class ContextController {
           this._ctrl._uiView.showToast(`JSON parse error: ${file.name}`, { type: 'error' })
           return
         }
+        if (isModelFile(doc)) {
+          this._ctrl._uiView.showToast(`"${file.name}" holds only a model — bring it in with Open ▾ → Import a model.`, { type: 'warn' })
+          return
+        }
         // A requirements file replaces the scene like a template does (ADR-134).
-        confirmReplaceScene(this._ctrl, file.name, () => this._loadThen(doc, () => this._startNegotiation()))
+        confirmReplaceScene(this._ctrl, file.name, () => this._loadThen(doc, () => { if (this._ctxService.loaded) this._startNegotiation() }))
       }
       reader.readAsText(file)
     })
     input.click()
   }
 
+  /** What the open project is called, or null when it has no name. */
+  get documentName() { return this._ctxService.getDoc()?.meta?.name ?? null }
+
   /**
-   * Download the current canonical Context DSL document as a `.ctx.json` file.
-   * The doc IS the project artifact — no compilation or conversion needed.
+   * Download the project as a `.ctx.json` file: the document as it is, and beside it
+   * what is only on the screen (ADR-243).
    */
   exportContextFile() {
-    const doc = this._ctxService.getDoc()
+    const doc = this._ctxService.getFile()
     if (!doc) {
-      this._ctrl._uiView.showToast('No context is loaded', { type: 'warn' })
+      this._ctrl._uiView.showToast('Nothing to save yet — place something first.', { type: 'warn' })
       return
     }
-    const name      = doc?.meta?.name ?? 'context'
+    const name      = doc?.meta?.name ?? 'project'
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     const blob      = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
     // BrowserDownload is the one place that hands a file over; it keeps the
@@ -3922,3 +3936,5 @@ export class ContextController {
 function fmtNum(n) {
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

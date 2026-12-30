@@ -15,7 +15,7 @@
  *
  * Phase P-4 (backlog): replace _currentRole with a read from the Auth session.
  *
- * @see ADR-034 §8.3
+ * See ADR-034 §8.3
  */
 
 /** @type {'modeller' | 'integrator' | null} */

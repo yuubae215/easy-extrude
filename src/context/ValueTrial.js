@@ -17,15 +17,15 @@ import { cameraDeclarationOf } from '../domain/visionCamera.js'
 const TRIAL_REF = 'd_trial'
 
 /** The document as if this conflict were decided with this value. */
-export const withTrial = (doc, conflict, nominal) => ({
+export const withTrial = (/** @type {ContextDoc} */ doc, conflict, nominal) => (/** @type {ContextDoc} */ ({
   ...doc,
   decisions: [...(doc.decisions ?? []), {
     ref: TRIAL_REF, resolves: conflict.ref, nominal, status: 'proposed', decidedBy: [], rationale: 'trial',
   }],
-})
+}))
 
 /** Ref → the compiled thing, for what a layout draws at the top level. */
-function placed(doc) {
+function placed(/** @type {ContextDoc} */ doc) {
   if (!doc.specification?.layout) return { layout: { entities: [] }, undecided: [], byRef: new Map() }   // a file of requirements alone
   const { layout, undecided } = drawableLayout(doc.specification.layout, resolverOf(doc))
   if (layout.entities.length === 0) return { layout, undecided, byRef: new Map() }
@@ -46,7 +46,7 @@ function poseOf(object) {
  * trial (ADR-208 D4): what has to be seen, next to the camera the value places. One row
  * per place; when several checks ask about it, one "no" is a "no". A place nothing could
  * be said about is not drawn.
- * @param {object} doc     `withTrial(…)`
+ * @param {ContextDoc} doc     `withTrial(…)`
  * @param {object[]} checks  rows of `ContextService.projectChecks()` for that document
  * @returns {{ref: string, status: 'pass'|'fail', frame: object[], margin: object[]|null}[]}
  */
@@ -70,7 +70,7 @@ export function trialPlaces(doc, checks) {
  * The things that stand elsewhere, or are another size, with these values than in the document
  * (ADR-215 D4), drawn as a trial draws them. What hangs on a moved thing moves with it and has
  * no row of its own.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {object} tried  the document with other values in it
  * @returns {TrialThing[]}
  */
@@ -102,7 +102,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)
 
 /**
  * The things that get a position from this value.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {object} conflict  the live conflict being decided
  * @param {number|Record<string, number>} nominal
  * @returns {TrialThing[]}  empty when nothing in 3D waits for the value
@@ -130,3 +130,5 @@ export function trialThings(doc, conflict, nominal) {
     }
   })
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -260,6 +260,18 @@ This directory records the project's design decisions.
 | [ADR-239](ADR-239-what-is-fastened-goes-along-with-a-value.md) | **固定でつないだ物は、値を動かしても付いてくる** (当事者の返事 2026-12-29。D1 関節の `at`。D2 出す所は 1 つ。D3 値を読む日に書く。D4 位置を言うのは 1 つ。D5 外すとその場に残る。D6 画面だけの物も入る) | Accepted | 2026-12-29 | ADR-238, ADR-231 |
 | [ADR-240](ADR-240-sizes-and-what-a-check-asks-with-become-values.md) | **大きさと、検査の数字を、画面から決めたい値にする** (当事者の返事 2026-12-29。D1 何が残るかを聞く。D2 動く側の物は一緒に。D3 トレーの厚さ。D4 位置と一緒に。D5 同じ数は 1 つの値。D6 1 つでも試せる。D7 引いた面を文書に書く) | Accepted | 2026-12-29 | ADR-238, ADR-155 |
 | [ADR-241](ADR-241-which-way-a-thing-faces-becomes-a-value.md) | **向きを、画面から決めたい値にする** (当事者の返事 2026-12-29。D1 いまの向きから自分の軸で何度。D2 向きは変わらない。D3 何回でも足せる。D4 手では回せない) | Accepted | 2026-12-29 | ADR-238, ADR-206 |
+| [ADR-242](ADR-242-the-scene-file-is-a-copy-of-the-screen.md) | **シーンのファイルは、画面の写しにする** (当事者の返事 2026-12-30。D1 書き手は 1 つ。D2 メッシュはどちらの書き方でも読む。D3 消して読み込むと文書も閉じる。D4 正本は要件ファイル) | Accepted | 2026-12-30 | ADR-220, ADR-131 |
+| [ADR-243](ADR-243-the-requirements-file-keeps-what-is-only-on-the-screen.md) | **要件ファイル 1 つに、画面の物も入れて保存する** (当事者の返事 2026-12-30。D1 文書の隣に `onScreen`。D2 開いた文書は持たない。D3 測った線は付いていく。D4 検査は見ていないと言う。D5 STEP だけでも起こせる) | Accepted | 2026-12-30 | ADR-242, ADR-131, ADR-197 |
+| [ADR-244](ADR-244-save-is-the-project-and-export-is-the-model-only.md) | **保存はプロジェクト、書き出しはモデルだけ** (当事者の返事 2026-12-30。D1 `Save` / `Open` と用途の 1 文。D2 `Ctrl+S` / `Ctrl+O`。D3 要件が無くても保存。D4 取り違えは行き先を言う。D5 STEP の形を、数を変えずに圧縮) | Accepted | 2026-12-30 | ADR-243, ADR-108 |
+| [ADR-245](ADR-245-the-types-of-the-data-come-from-its-schema.md) | **データの型は、schema から作る** (当事者の返事 2026-12-30。D1 `pnpm gen:types`。D2 `ContextDoc` / `ProjectFile`。D3 文書を読み書きするコードを型検査に入れる。D4 画面の側はまだ) | Accepted | 2026-12-30 | ADR-064, ADR-243 |
+| [ADR-246](ADR-246-a-decided-layout-goes-out-as-step.md) | **決めた配置を、CAD で直せる STEP で渡す** (当事者の返事 2026-12-30。D1 三角形なしで物ごとの部品。D2 取り込んだ形は元の STEP のまま。D3 元の STEP を残す。D4 ロボットは円柱の腕。D5 出せない物は言う) | Accepted | 2026-12-30 | ADR-217, ADR-197, ADR-244 |
+| [ADR-247](ADR-247-the-declared-flow-goes-out-as-bpmn.md) | **宣言した物の流れを、BPMN で渡す** (当事者の返事 2026-12-30。D1 宣言だけから図を作る。D2 運搬どうしの順番は書かない。D3 置き場はデータストア。D4 読み込みは無い) | Accepted | 2026-12-30 | ADR-181, ADR-246, ADR-108 |
+| [ADR-248](ADR-248-the-flow-is-seen-and-joined-in-the-app.md) | **物の流れを、アプリの中で図を見ながらつなぐ** (当事者の返事 2026-12-30。D1 流れの読み方は 1 つ。D2 置き場を押すと次に取る人を聞く。D3 人は立ち位置に運搬を持たせる。D4 人の時間は見積もらない) | Accepted | 2026-12-30 | ADR-247, ADR-181, ADR-168, ADR-205 |
+| [ADR-249](ADR-249-help-is-looked-up-by-what-one-wants-to-do.md) | **操作は、やりたいことから引く** (当事者の依頼 2026-12-30。D1 1 行は 1 つのやりたいこと。D2 入口は `Help` と `?`。D3 探す言葉は日英、手順は英語。D4 食い違いは検査が両方向に落とす) | Accepted | 2026-12-30 | ADR-108, ADR-113, ADR-161 |
+| [ADR-250](ADR-250-a-place-is-where-things-change-hands.md) | **置き場とは、物の持ち手が変わる所、または流れの始まりと終わり** (当事者「リンチのノードの定義を使えば良い」2026-12-30。D1 定義を画面に書く。D2 図の中で Hub を足す。D3 画面だけの置き場は運搬と一緒に要件へ入る。D4 線は箱を突き抜けない) | Accepted | 2026-12-30 | ADR-248, ADR-181, ADR-163 |
+| [ADR-251](ADR-251-the-help-shows-the-button-and-draws-the-gesture.md) | **ヘルプは、ボタンの絵を見せ、指の動きを図にする** (当事者「図つき？」2026-12-30。D1 ボタンの名前に絵を並べる。D2 図は指の動きと 2 つの物の関係だけ。D3 絵の食い違いは検査が落とす) | Accepted | 2026-12-30 | ADR-249, ADR-100 |
+| [ADR-252](ADR-252-the-help-is-read-on-github-too.md) | **ヘルプは GitHub でも読める。書くのは 1 か所** (当事者「Github にも載せたいね」2026-12-30。D1 ページは `pnpm gen:help` が作る。D2 違えばテストが落ちる。D3 マウスとスマホを両方並べる。D4 README に入口) | Accepted | 2026-12-30 | ADR-249, ADR-251, ADR-245 |
+| [ADR-253](ADR-253-the-help-is-read-in-japanese-or-english.md) | **ヘルプは日本語でも英語でも読める** (当事者「日本語、英語両対応に」2026-12-30。D1 ボタンの名前は画面のまま。D2 初めは端末の言葉、ボタンで切り替え。D3 同じボタンと手順の数を検査が問う。D4 GitHub のページも 2 つ) | Accepted | 2026-12-30 | ADR-161, ADR-249, ADR-252 |
 
 ## How to Add a New ADR
 

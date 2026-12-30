@@ -1,0 +1,151 @@
+GOALS adr_247_the_declared_flow_goes_out_as_bpmn
+
+goal TheFlowIsReadWithoutTheApp
+uuid e1c3e378-f0aa-45dd-8ab7-6a2a3f1bfb03
+summary "ADR-247 は C_support を下げる: どのロボットが、何をどこからどこへ運ぶかを、このアプリを持たない人が読めて、直せる"
+state Approved
+labels schema-adr, adr-247, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-247-the-declared-flow-goes-out-as-bpmn.md"
+
+    context HowItWasBefore
+    uuid 04faf327-0e69-4b07-892f-1d5d48f7a851
+    summary "現状: 流れは要件ファイルに在るが、読めるのはこのアプリだけ (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid c52c7b75-5cf9-4b33-8693-8230dbf979f4
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 1db510b6-a1ed-46d4-8737-b1e6692ce40c
+        summary "結論まで安く速く着く: 入口を作る前に、書いたファイルを bpmn.io と同じ部品で開いて見る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid f66de42a-58a6-4868-b85e-d4752b8725d0
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 2bfc48ee-0140-4f28-b62b-ea84d3d87b18
+                summary "1 段で、警告なしに開き、置き場を挟んだ 2 台がつながって見えると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid b1ec07c0-b23d-473a-aafb-5c8c6200dc92
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 50422aca-cdb6-47f4-aaa1-6b8e45cb3ceb
+                    summary "bpmn.io の読む部品で警告なしに読めることを問う"
+                    artifacts
+                    - "src/service/FlowExporter.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 79152c8f-7960-413a-af4e-5c44bfc5ffa3
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 9c95280a-8109-4b2c-8ff8-abfe155ba50e
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 05d79584-0788-4ddd-9b81-f0edbc7d0d83
+                summary "宣言だけから図を作る"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 1519fbeb-3248-47d8-96fc-6b16e50c5d3c
+                    summary "一般形: 正本からの導出"
+
+                    justification D1Rejected
+                    uuid 4931589a-45e7-4b35-a3c3-a9f8f917b9fb
+                    summary "却下: 画像で渡す — 受け手が直せない"
+
+                    solution D1Evidence
+                    uuid fbda79bf-974b-4f29-bdf1-f0e75457942a
+                    summary "途中の手順と、言っていないことの注記を問う"
+                    artifacts
+                    - "src/service/FlowExporter.test.js"
+                    - "e2e/flow-export.spec.js"
+
+                goal D2Decision
+                uuid 4dd65f0e-c4a8-45bc-b6d2-6b2a0a85ed86
+                summary "運搬どうしの順番は書かない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 6e61ac04-056c-4549-a4ce-540796a5787f
+                    summary "一般形: 知らないことを図にしない"
+
+                    justification D2Rejected
+                    uuid 9bf9e90b-4b2f-4a9c-bc64-50b01b3979a8
+                    summary "却下: 1 本の線につなぐ — 誰も言っていない順番を言うことになる"
+
+                    solution D2Evidence
+                    uuid 67037393-1b2b-4909-bef1-eda077866854
+                    summary "行ごとに始まりと終わりがあり、共有の置き場でだけつながることを問う"
+                    artifacts
+                    - "src/service/FlowExporter.test.js"
+
+                goal D3Decision
+                uuid 2841fbe5-5e7a-46aa-90ce-c3c19e4b784b
+                summary "置き場をデータストアで代わりに書く"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid f9ef23f2-eb07-43b4-a964-510c01542823
+                    summary "一般形: 近い記号を借りる。崩れ: 物の置き場という意味は BPMN に無い"
+
+                    justification D3Rejected
+                    uuid 835095af-b33c-4607-ad16-87ea0b1bcc27
+                    summary "却下: 作業の箱で書く — 置き場が作業に見える"
+
+                    solution D3Evidence
+                    uuid 30a2e121-ab1e-4259-836d-0a71970f8c06
+                    summary "置き場の名前と種類が付くことを問う"
+                    artifacts
+                    - "src/service/FlowExporter.test.js"
+
+                goal D4Decision
+                uuid 7dbd752c-921e-4f65-9c48-89fa4f30475a
+                summary "読み込みは作らない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 6dd292dc-8123-4b2d-971a-bd84444a76a2
+                    summary "一般形: 戻せない変換は一方向と言う"
+
+                    justification D4Rejected
+                    uuid e0856f57-ee64-4f4f-9566-229dd2a81b6f
+                    summary "却下: 読み込みの入口だけ置く — 押しても何も起きない"
+
+                    solution D4Evidence
+                    uuid 2a39439e-307f-48f4-9ebc-2ebfa7a2919c
+                    summary "片方だけの入口が、理由と一緒に宣言されていることを問う"
+                    artifacts
+                    - "src/HeaderEntranceCensus.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 3d4c2d3b-8fa2-4f10-b110-65aca82bc909
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 67774bea-991f-419c-9b07-464e19f60080
+            summary "残しと崩れごとに論じる"
+
+                goal ThePlaceBorrowsASymbol
+                uuid 32325fec-2dda-42fa-ad60-fcefce6cd155
+                summary "置き場がデータの記号で出ることを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhen
+                    uuid bf37758d-dd8a-41f1-bac5-591e16be46dd
+                    summary "崩れを開き直す条件: 受け手が置き場をデータと読み違えた"
+
+                    solution WhatIsAskedOfIt
+                    uuid 34d9b713-ed2c-4938-b7fe-c872c3284282
+                    summary "名前の下に種類が出ることを見る"
+                    artifacts
+                    - "src/service/FlowExporter.test.js"

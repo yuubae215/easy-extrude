@@ -21,7 +21,7 @@ import { COLOR } from '../../theme/tokens.js'
 
 export class SketchDrawState {
   /**
-   * @param {object} ctx
+   * @param {ContextDoc} ctx
    * @returns {boolean} false if the ground plane was not hit (enter should be aborted)
    */
   enter(ctx) {
@@ -35,7 +35,7 @@ export class SketchDrawState {
     return true
   }
 
-  /** @param {object} ctx */
+  /** @param {ContextDoc} ctx */
   onPointerMove(ctx) {
     const { mouse, raycaster, camera, groundPlane, sketch, meshView } = ctx
     raycaster.setFromCamera(mouse, camera)
@@ -49,7 +49,7 @@ export class SketchDrawState {
   /**
    * Finalises the sketch rect on the domain object if large enough.
    * Leaves sketch.p1 / sketch.p2 populated so _enterExtrudePhase can use them.
-   * @param {object} ctx
+   * @param {ContextDoc} ctx
    */
   confirm(ctx) {
     const { obj, controls, uiView, sketch, onMobileToolbarUpdate } = ctx
@@ -67,7 +67,7 @@ export class SketchDrawState {
     }
   }
 
-  /** @param {object} ctx */
+  /** @param {ContextDoc} ctx */
   cancel(ctx) {
     const { controls, sketch } = ctx
     controls.enabled = true
@@ -75,3 +75,5 @@ export class SketchDrawState {
     sketch.p2 = null
   }
 }
+
+/** @typedef {import('../../types/context-file').ContextDoc} ContextDoc */

@@ -30,6 +30,8 @@
  *
  * @module service/ContextService
  */
+import { CONTEXT_DSL_VERSION } from '../context/ContextDslSchema.js'
+import { isWithoutDocument, onScreenPart, splitFile, withOnScreen } from '../context/OnScreenPart.js'
 import { canLean, leanOf } from '../context/TrayLean.js'
 import { EventEmitter } from '../core/EventEmitter.js'
 import { compileContext } from '../context/ContextCompiler.js'
@@ -127,7 +129,7 @@ export class ContextService extends EventEmitter {
     /** @type {WeakMap<object, {key: string, result: object}>} see `_judgedOnScreen` */
     this._onScreen = new WeakMap()
 
-    /** @type {object|null} canonical Context DSL document (the project artifact) */
+    /** @type {ContextDoc|null} canonical Context DSL document (the project artifact) */
     this._doc = null
     /** @type {object|null} validateContext(_doc) output */
     this._validatorResult = null
@@ -221,9 +223,10 @@ export class ContextService extends EventEmitter {
    * @param {object} viewContext
    * @param {{preserveUndeclared?: boolean}} [opts]
    *   `false` = 全消し (文書の読み込み・破棄。投影が無いので保存する意味も無い)
+   *   `onScreen` = ファイルが持っていた、画面だけの物 (ADR-243)。一緒に置き、footprint には入れない
    * @returns {Promise<object>} importFromJson の結果
    */
-  async _projectScene(scene, viewContext, { preserveUndeclared = true } = {}) {
+  async _projectScene(scene, viewContext, { preserveUndeclared = true, onScreen = null } = {}) {
     // Announced BEFORE the scene is cleared (ADR-164 D1): the clear drops every
     // projected entity — and with it the selection — even when the same ids come
     // straight back. Whoever owns the selection hears it here, on the event that
@@ -233,10 +236,11 @@ export class ContextService extends EventEmitter {
     // A link is on the same terms as a thing (ADR-207): one the document did not project
     // stays, though the clear takes it with the end the document re-creates.
     const links = preserveUndeclared ? (this._scene.getLinks?.() ?? []).filter(l => !this._linkIds.includes(l.id)) : []
-    const result = await this._scene.importFromJson(scene, viewContext, { clear: true, preserve })
+    const whole = onScreen ? withOnScreen(scene, onScreen) : { scene, ids: [] }
+    const result = await this._scene.importFromJson(whole.scene, viewContext, { clear: true, preserve })
     if (links.length > 0) this._scene.restoreLinks(links)
     const live = new Set(this._sceneObjectIds())
-    for (const id of preserve ?? []) live.delete(id)
+    for (const id of [...(preserve ?? []), ...whole.ids]) live.delete(id)
     this._projectedIds = live
     return result
   }
@@ -260,7 +264,20 @@ export class ContextService extends EventEmitter {
   /** True once a context document has been loaded. */
   get loaded() { return this._doc !== null }
 
+  /** @returns {ContextDoc|null} */
   getDoc()             { return this._doc }
+
+  /**
+   * The project as a file: the document, and beside it what is on the screen that the
+   * document does not hold (ADR-243). Made anew on each call. Without a document it is
+   * the screen alone (ADR-244 D3); null when there is nothing at all.
+   * @returns {import('../types/context-file').ProjectFile|null}
+   */
+  getFile() {
+    const onScreen = onScreenPart(this._scene.snapshotJson?.() ?? {}, { ids: this._undeclaredIds(), docLinkIds: this._linkIds })
+    return onScreen ? { ...(this._doc ?? { version: CONTEXT_DSL_VERSION }), onScreen } : this._doc
+  }
+
   getValidatorResult() { return this._validatorResult }
   getCompiled()        { return this._compiled }
   getRefToId()         { return this._refToId }
@@ -277,6 +294,9 @@ export class ContextService extends EventEmitter {
    * import failure; the caller surfaces it (PHILOSOPHY #11) — the service never
    * shows UI itself (PHILOSOPHY #3).
    *
+   * What the file kept from the screen (`onScreen`, ADR-243) is put back beside it, and is
+   * no part of the document held from here on.
+   *
    * @param {object} source — Context DSL object (context/0.x)
    * @param {object} viewContext — { camera, renderer, container } for importFromJson
    * @returns {Promise<{imported:number, skipped:number}>}
@@ -285,31 +305,35 @@ export class ContextService extends EventEmitter {
     // A retired relation word (`above` / `adjacent`) in the layout is read into
     // an unclaimed relation, its trace following it (ADR-168 S2-2). The document
     // held from here on is the moved one, so a save writes the new form.
-    const { doc } = migrateDocRelations(source, LAYOUT_DSL_VERSION)
+    const file = splitFile(source)
+    if (isWithoutDocument(file)) return this.replaceWithScene(file.onScreen, viewContext, { opened: true })
+    const { doc: said, onScreen } = file
+    const { doc } = migrateDocRelations(said, LAYOUT_DSL_VERSION)
     const validatorResult = this._validate(doc)
     if (!validatorResult.valid) {
       throw new Error(`Context DSL validation failed:\n  - ${validatorResult.errors.join('\n  - ')}`)
     }
-    const compiled = compileContext(doc)                 // throws on invalid doc
+    // A document with no layout yet (an empty project, saved) opens as it was.
+    const compiled = doc.specification === undefined ? null : compileContext(doc)   // throws on invalid doc
 
     // A requirements-only doc compiles to a layout with no renderable entities
     // (要求のみの文書の空レイアウト). LayoutValidator rejects
     // an empty `entities` array (a legitimate guard for the CLI layout path,
     // ADR-045), so derive an empty scene here rather than letting compileLayout
     // throw — an empty layout is a valid context, just not a 3-D one.
-    const hasEntities = (compiled.layoutDsl.entities ?? []).length > 0
+    const hasEntities = (compiled?.layoutDsl.entities ?? []).length > 0
     const scene = hasEntities ? compileLayout(compiled.layoutDsl) : this._emptyScene()
 
     // 文書を新しく読み込むのは投影の差し替えではなく**入れ替え**なので、
     // 未宣言の実体も含めて全部消える (ADR-131 — 保存するのは再生成のときだけ)。
-    const importResult = await this._projectScene(scene, viewContext, { preserveUndeclared: false })
+    const importResult = await this._projectScene(scene, viewContext, { preserveUndeclared: false, onScreen })
 
     this._doc             = doc
     this._validatorResult = validatorResult
     this._compiled        = compiled
     this._rebuildDerivation(compiled)
 
-    this.emit('contextLoaded', { doc, validatorResult, compiled, importResult })
+    this.emit('contextLoaded', { doc, validatorResult, compiled, importResult, onScreen: onScreen !== null })
     return importResult
   }
 
@@ -399,16 +423,23 @@ export class ContextService extends EventEmitter {
    *
    * On failure the footprint is restored, so nothing is half-adopted.
    *
-   * @param {object} afterDoc
+   * @param {ContextDoc} afterDoc
    * @param {Iterable<string>} adoptedIds
    * @param {object} viewContext
+   * @param {ReadonlyMap<string, string>} [refOf]  scene id → document ref of what enters: a
+   *   measurement of it, which stays on the screen, measures it under its new id
    * @returns {Promise<object>} the new validator result
    */
-  async adoptFromScene(afterDoc, adoptedIds, viewContext) {
+  async adoptFromScene(afterDoc, adoptedIds, viewContext, refOf = new Map()) {
     const before = new Set(this._projectedIds)
     for (const id of adoptedIds) this._projectedIds.add(id)
     try {
-      return await this.applyContextDoc(afterDoc, viewContext, { regenerate: true })
+      const result = await this.applyContextDoc(afterDoc, viewContext, { regenerate: true })
+      this._scene.renameNamed?.(new Map([...adoptedIds].flatMap(id => {
+        const now = this._refToId.get(refOf.get(id) ?? '')
+        return now && now !== id ? [[id, now]] : []
+      })))
+      return result
     } catch (err) {
       this._projectedIds = before
       throw err
@@ -458,7 +489,7 @@ export class ContextService extends EventEmitter {
    * Called by `ContextController.selectTemplate('blank')` (the New Project gallery's
    * Empty Project card) for Entry A (ADR-051 §3).
    *
-   * @param {object} doc — blank Context DSL doc (createBlankDoc() output)
+   * @param {ContextDoc} doc — blank Context DSL doc (createBlankDoc() output)
    * @param {object} viewContext — { camera, renderer, container }
    * @returns {Promise<{imported:number, skipped:number}>}
    */
@@ -483,6 +514,39 @@ export class ContextService extends EventEmitter {
     return importResult
   }
 
+  /**
+   * Put a scene that came from no document in place of everything (ADR-242 D3): the
+   * open document described the scene that goes, so it goes with it. Left open, its next
+   * regeneration would set its own things among the new ones.
+   *
+   * Emits `contextLoaded` with `doc: null` — a project was opened, and it has no
+   * requirements yet. A scene that cannot be read throws before anything is changed.
+   *
+   * @param {object} sceneJson  what `parseImportJson` returned
+   * @param {object} viewContext
+   * @param {{opened?: boolean}} [opts]  `opened`: a saved project nobody has written requirements for (ADR-244 D3)
+   * @returns {Promise<{imported:number, skipped:number}>}
+   */
+  async replaceWithScene(sceneJson, viewContext, { opened = false } = {}) {
+    const importResult = await this._projectScene(sceneJson, viewContext, { preserveUndeclared: false })
+    this._projectedIds       = new Set()   // no document put any of it there
+    this._doc                = null
+    this._validatorResult    = null
+    this._compiled           = null
+    this._refToId            = new Map()
+    this._traceByFrom        = new Map()
+    this._constraintToLinkId = new Map()
+    this._linkIds            = []
+    this.emit('contextLoaded', { doc: null, validatorResult: null, compiled: null, importResult, onScreen: opened })
+    return importResult
+  }
+
+  /** Does the open document say anything yet? False for none, and for the blank one of an empty project. */
+  get saysSomething() {
+    return Object.entries(this._doc ?? {}).some(([key, said]) =>
+      key !== 'version' && key !== 'meta' && (Array.isArray(said) ? said.length > 0 : said != null))
+  }
+
   // ── Authoring mutations (each yields a new doc — PHILOSOPHY #6) ─────────────
 
   /**
@@ -493,7 +557,7 @@ export class ContextService extends EventEmitter {
    * @param {string} reqRef
    * @param {object} admissible — `{interval}` | `{region}` (ADR-050 §4.5 future: `{pose}`)
    * @param {object} viewContext
-   * @param {{regenerate?: boolean}} [opts] — defaults to regenerating (geometry changed)
+   * @param {{regenerate?: boolean}} [opts]  defaults to regenerating (geometry changed)
    * @returns {Promise<object>} the new validator result
    */
   applyAdmissible(reqRef, admissible, viewContext, { regenerate = true } = {}) {
@@ -1184,7 +1248,7 @@ export class ContextService extends EventEmitter {
    * ref — the one place that owns both halves.
    *
    * @param {string} sceneId — a scene entity id (as held by SceneService)
-   * @param {{lang?:'ja'|'en'}} [opts] — narration language (default en)
+   * @param {{lang?:'ja'|'en'}} [opts]  narration language (default en)
    * @returns {object|null}
    */
   recoverProvenance(sceneId, opts = { lang: 'en' }) {
@@ -1281,7 +1345,7 @@ export class ContextService extends EventEmitter {
   }
 
   _rebuildDerivation(compiled) {
-    const layoutDsl = compiled.layoutDsl
+    const layoutDsl = compiled?.layoutDsl ?? { entities: [] }   // no layout: nothing is derived
     this._refToId = buildRefMap(layoutDsl.entities)
 
     this._constraintToLinkId = new Map()
@@ -1291,7 +1355,7 @@ export class ContextService extends EventEmitter {
     this._linkIds = (layoutDsl.constraints ?? []).map((c, i) => linkIdForConstraint(i, c))
 
     this._traceByFrom = new Map()
-    for (const link of compiled.trace ?? []) {
+    for (const link of compiled?.trace ?? []) {
       if (!this._traceByFrom.has(link.from)) this._traceByFrom.set(link.from, [])
       this._traceByFrom.get(link.from).push(link.to)
     }
@@ -1319,3 +1383,5 @@ function conflictsEqual(a, b) {
   const sb = b.map(sig).sort()
   return sa.every((s, i) => s === sb[i])
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

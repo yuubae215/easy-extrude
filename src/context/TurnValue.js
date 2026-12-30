@@ -17,7 +17,7 @@ const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 })
 
 /**
  * The turns of a thing that a value decides.
- * @param {object|null} doc @param {string|null} ref
+ * @param {ContextDoc|null} doc @param {string|null} ref
  * @returns {{index: number, axis: Axis, variables: string[], says: string, degrees: number|null}[]}  `degrees` null = not decided
  */
 export function readTurns(doc, ref) {
@@ -30,7 +30,7 @@ export function readTurns(doc, ref) {
 
 /**
  * What stands in the way of turning it by this value, in words, or null.
- * @param {object|null} doc @param {string|null} ref @param {Axis} axis  its own, as it stands
+ * @param {ContextDoc|null} doc @param {string|null} ref @param {Axis} axis  its own, as it stands
  * @param {import('./NumberValue.js').Link} link  `zeroAt` — how far it is turned from today where the value is 0
  */
 export function whyNotTurn(doc, ref, axis, link) {
@@ -43,7 +43,7 @@ export function whyNotTurn(doc, ref, axis, link) {
 
 /**
  * Turn a thing about one of its own axes by a value. It faces the way it does.
- * @param {object} doc @param {string} ref @param {Axis} axis @param {import('./NumberValue.js').Link} link
+ * @param {ContextDoc} doc @param {string} ref @param {Axis} axis @param {import('./NumberValue.js').Link} link
  * @throws {Error} what `whyNotTurn` says
  */
 export function linkTurn(doc, ref, axis, link) {
@@ -58,7 +58,7 @@ export function linkTurn(doc, ref, axis, link) {
 
 /**
  * Write how far it is turned as a number again; with no value left, the way it faces.
- * @param {object} doc @param {string} ref @param {number} index  among its turns
+ * @param {ContextDoc} doc @param {string} ref @param {number} index  among its turns
  */
 export function unlinkTurn(doc, ref, index) {
   const clone = structuredClone(doc), entity = entityOf(clone, ref), turn = isTurned(entity?.rotation) ? entity.rotation.turns[index] : null
@@ -69,3 +69,5 @@ export function unlinkTurn(doc, ref, index) {
   dropStoodProposals(clone, read.variables)
   return clone
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

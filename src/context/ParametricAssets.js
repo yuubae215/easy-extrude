@@ -157,7 +157,7 @@ export function getParametricAsset(id) {
  * @returns {Record<string, number>} complete clamped map (only schema keys)
  */
 export function clampParams(asset, values = {}) {
-  const out = {}
+  const out = /** @type {Record<string, number>} */ ({})
   for (const p of asset.params) {
     const raw = values[p.key]
     const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : p.default
@@ -173,7 +173,7 @@ export function clampParams(asset, values = {}) {
  * into the canonical doc itself.
  *
  * @param {ParametricAsset} asset
- * @param {Record<string, number>} [values] — clamped internally
+ * @param {Record<string, number>} [values]  clamped internally
  * @returns {{version:string, strategy:'manual', entities:object[]}}
  */
 export function instantiateAsset(asset, values = {}) {
@@ -224,10 +224,10 @@ export function assetCommitEntries(asset, values = {}) {
  * deterministic ref). The result is a NEW doc for the caller's before/after
  * command snapshot (PHILOSOPHY #6 — the undo boundary lives in the caller).
  *
- * @param {object} doc — canonical Context DSL doc
+ * @param {ContextDoc} doc — canonical Context DSL doc
  * @param {ParametricAsset} asset
  * @param {Record<string, number>} [values]
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function applyAssetCommit(doc, asset, values = {}) {
   const { variables, fact } = assetCommitEntries(asset, values)
@@ -236,3 +236,5 @@ export function applyAssetCommit(doc, asset, values = {}) {
   next = removeDocEntry(next, 'fact', fact.ref)
   return addFact(next, fact)
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -19,7 +19,7 @@
 /**
  * Replace one requirement's admissible with a hand-authored (`stated`) one.
  *
- * @param {object} ctx     — Context DSL object
+ * @param {ContextDoc} ctx     — Context DSL object
  * @param {string} reqRef  — requirement ref to edit
  * @param {object} admissible — `{ interval: [lo,hi] }` or `{ region: {axis:[lo,hi]} }`
  *   (the `source` is forced to `'stated'`; any `promotedFrom` is dropped)
@@ -34,3 +34,5 @@ export function applyAdmissibleEdit(ctx, reqRef, admissible) {
   })
   return { ...ctx, requirements }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

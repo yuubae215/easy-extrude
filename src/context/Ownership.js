@@ -82,7 +82,7 @@ export const TARGET_KIND = Object.freeze({
  * thought about" indistinguishable, which is the absence of a decision wearing
  * the costume of one.
  *
- * @type {Readonly<Record<string, {writable: boolean, read: (ctx: object, target: object) => any}>>}
+ * @type {Readonly<Record<string, {writable: boolean, read: (ctx: object, target: object) => any, owner: (ctx: object, target: object) => string|undefined, exists: (ctx: object, target: object) => boolean}>>}
  */
 const CLAIM_ACCESS_BY_KIND = Object.freeze({
   [TARGET_KIND.REQUIREMENT_ADMISSIBLE]: {
@@ -121,11 +121,11 @@ const CLAIM_ACCESS_BY_KIND = Object.freeze({
   },
 })
 
-/** @param {object} ctx @param {{ref: string}} target */
+/** @param {ContextDoc} ctx @param {{ref: string}} target */
 const requirementOf = (ctx, target) =>
   (ctx?.requirements ?? []).find(r => r.ref === target.ref) ?? null
 
-/** @param {object} ctx @param {{ref: string}} target */
+/** @param {ContextDoc} ctx @param {{ref: string}} target */
 const actorOf = (ctx, target) =>
   (ctx?.actors ?? []).find(a => a.ref === target.ref) ?? null
 
@@ -154,7 +154,7 @@ export function isDerivedTarget(target) {
  * The current value of a claim — the left side of a proposal's diff and the
  * operand of the optimistic-locking guard (ADR-104 U2).
  *
- * @param {object} ctx     — Context DSL object
+ * @param {ContextDoc} ctx     — Context DSL object
  * @param {{kind: string, ref: string}} target
  * @returns {any} the claim's value, or `null` when the target does not exist
  */
@@ -165,7 +165,7 @@ export function readClaim(ctx, target) {
 /**
  * The owner of a claim.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {{kind: string, ref: string}} target
  * @returns {string|undefined} an actor ref, `OWNER_NONE_DECLARED`, or
  *   `undefined` when nobody has declared one (the counted case — D2)
@@ -175,7 +175,7 @@ export function ownerOf(ctx, target) {
 }
 
 /** True when the claim a target names is present in the document. */
-export function claimExists(ctx, target) {
+export function claimExists(/** @type {ContextDoc} */ ctx, target) {
   return accessFor(target).exists(ctx, target)
 }
 
@@ -197,7 +197,7 @@ export const isOwnerlessDeclared = owner => owner === OWNER_NONE_DECLARED
  * exactly one third of the time, so it is surfaced and counted rather than
  * defaulted away (ratchet, same shape as ADR-100).
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @returns {{kind: string, ref: string}[]} targets in document order
  */
 export function undeclaredOwners(ctx) {
@@ -214,7 +214,7 @@ export function undeclaredOwners(ctx) {
  * loses the reason along the way.
  *
  * @param {Set<string>|string[]} keyring — held keys (`0..N`; empty is legitimate)
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {{kind: string, ref: string}} target
  * @returns {{permission: string, reason: string}} the answer and why, from one call
  */
@@ -273,7 +273,7 @@ export function editPermission(keyring, ctx, target) {
 /**
  * Declare (or clear) a claim's owner — the pure document transform.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} reqRef
  * @param {string|null} owner — an actor ref, `OWNER_NONE_DECLARED`, or `null` to
  *   return the claim to the undeclared (counted) state
@@ -301,7 +301,7 @@ export function declareOwner(ctx, reqRef, owner) {
 /**
  * The declared owner of a zone: an actor ref, `OWNER_NONE_DECLARED`, or
  * `undefined` (nobody has said — the counted case).
- * @param {object|null} ctx
+ * @param {ContextDoc|null} ctx
  * @param {string} zoneRef
  * @returns {string|undefined}
  */
@@ -326,10 +326,10 @@ export function zoneOwnerKind(owner) {
  * declared in S3 — changing a declared owner is decided with DEF-077, so it
  * throws with the reason rather than writing over someone (原則 #11). The
  * owner must be an actor of the document or `OWNER_NONE_DECLARED`.
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} zoneRef
  * @param {string} owner
- * @returns {object} new ctx
+ * @returns {ContextDoc} new ctx
  */
 export function declareZoneOwner(ctx, zoneRef, owner) {
   const current = zoneOwnerOf(ctx, zoneRef)
@@ -342,3 +342,5 @@ export function declareZoneOwner(ctx, zoneRef, owner) {
   }
   return { ...ctx, owners: [...(ctx.owners ?? []).map(o => ({ ...o })), { of: zoneRef, owner }] }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

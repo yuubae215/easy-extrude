@@ -40,6 +40,7 @@ export const RESTS_WITHIN = 1
 export const HELD_PART = 'held part'
 
 const AXES = Object.freeze(['x', 'y', 'z'])
+/** @type {readonly string[]} */
 const ORDER = Object.freeze([PHASE.AT_PART, PHASE.LINE])
 const conj = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w })
 const unit = (axis, sign = 1) => ({ x: 0, y: 0, z: 0, [axis]: sign })
@@ -129,7 +130,7 @@ export function solutionsForFlange(arm, base, { origin, x, z }) {
  * One place, asked one way to hold at a time: every arm pose that holds the part there, followed
  * along the straight line as far as it goes.
  * @param {HoldInput} o
- * @returns {(grip: Grip) => Generator<{line: number[][]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]}>}
+ * @returns {(grip: Grip) => Generator<import('../types/one-of').OneOf<{line: number[][]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]}>>}
  *   `line` — it all holds: the poses from the hold outwards, the hold first
  */
 export function holdsAt(o) {

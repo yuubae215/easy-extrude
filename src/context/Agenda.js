@@ -78,11 +78,11 @@ export const AGENDA_SOURCE = Object.freeze({
 /**
  * Table a conflict — the human act that starts the record (D4).
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} ref        — `ag_*`
  * @param {string} conflictRef — an R6 conflict ref (`conflict_*`)
  * @param {string} by          — who put it on the floor
- * @param {{supersedes?: string}} [opts] — the settled item this one re-opens (U3)
+ * @param {{supersedes?: string}} [opts]  the settled item this one re-opens (U3)
  * @returns {object} a new context object
  * @throws {Error} when the conflict already awaits a decision (0..1 — see `raiseGuards`)
  */
@@ -99,7 +99,7 @@ export function tableConflict(ctx, ref, conflictRef, by, { supersedes } = {}) {
 }
 
 /** The one item under which this conflict awaits a decision, or null (0..1). */
-export function openItemFor(ctx, conflictRef) {
+export function openItemFor(/** @type {ContextDoc} */ ctx, conflictRef) {
   return (ctx?.agenda ?? []).find(a => a.conflict === conflictRef && a.state === AGENDA_STATE.OPEN) ?? null
 }
 
@@ -109,7 +109,7 @@ export function openItemFor(ctx, conflictRef) {
  * so a refusal always has its reason (PHILOSOPHY #11), and the lineage
  * (`supersedes`, U3) is derived from the record, never supplied by a caller.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} conflictRef
  * @param {{ inConflict: boolean, settled: boolean }} standing — read by the
  *   caller through `isSettled`, the one completion predicate
@@ -132,11 +132,11 @@ export function openAgendaCount(rows) {
 }
 
 /** Remove a tabled item — the **undo** of tabling, not a domain transition. */
-export function removeAgendaItem(ctx, ref) {
+export function removeAgendaItem(/** @type {ContextDoc} */ ctx, ref) {
   return { ...ctx, agenda: (ctx.agenda ?? []).filter(a => a.ref !== ref) }
 }
 
-/** @param {object} ctx @param {string} ref */
+/** @param {ContextDoc} ctx @param {string} ref */
 export function findAgendaItem(ctx, ref) {
   return (ctx?.agenda ?? []).find(a => a.ref === ref) ?? null
 }
@@ -147,7 +147,7 @@ export function findAgendaItem(ctx, ref) {
  * (ADR-049 invariant 8) — a conflict over one variable is settled once, by
  * everyone, not pairwise.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {object} conflict — an R6 conflict (`{ ref, variable, between[] }`)
  * @returns {string[]} distinct declared owners, in document order
  */
@@ -166,11 +166,11 @@ export function involvedOwners(ctx, conflict) {
  * **The settlement gate** — every reason a settlement is refused, from one call
  * (PHILOSOPHY #11, same shape as `approvalGuards`).
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {object} item      — the agenda item
  * @param {object} conflict  — the R6 conflict it tabled (live, re-derived)
  * @param {Set<string>|string[]} keyring
- * @returns {{ok: boolean, reasons: string[], required: string[], held: string[]}}
+ * @returns {{ok: boolean, reasons: string[], required: string[], held: string[], conflict: object|null, decision: object|null, [more: string]: any}}
  */
 export function settlementGuards(ctx, item, conflict, keyring) {
   const keys = keyring instanceof Set ? keyring : new Set(keyring ?? [])
@@ -208,7 +208,7 @@ export function settlementGuards(ctx, item, conflict, keyring) {
  * The Decision that resolves this conflict, or null (0..1 — ADR-199). The last
  * one wins, as the validator stamps `resolvedBy`.
  */
-export function decisionFor(ctx, conflictRef) {
+export function decisionFor(/** @type {ContextDoc} */ ctx, conflictRef) {
   return (ctx?.decisions ?? []).findLast(d => d.resolves === conflictRef) ?? null
 }
 
@@ -237,7 +237,7 @@ export function outcomeProblems(conflict, outcome) {
 }
 
 /** Replace one agenda item, checking the transition is legal. */
-function withAgendaState(ctx, ref, state, extra = {}) {
+function withAgendaState(/** @type {ContextDoc} */ ctx, ref, state, extra = {}) {
   const agenda = (ctx.agenda ?? []).map(item => {
     if (item.ref !== ref) return item
     const legal = AGENDA_TRANSITIONS[item.state] ?? []
@@ -266,10 +266,10 @@ function withAgendaState(ctx, ref, state, extra = {}) {
  * **counted** — the context that made it correct cannot be re-derived once more
  * people join (D4).
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} ref
  * @param {{decidedBy: string[], keyCardinality: number}} signature
- * @param {{nominal: number|object, rationale: string}|null} [outcome] — read only
+ * @param {{nominal: number|object, rationale: string}|null} [outcome]  read only
  *   when no Decision resolves the conflict yet; then required
  * @returns {object} a new context object
  */
@@ -311,7 +311,7 @@ export function settleAgendaItem(ctx, ref, { decidedBy, keyCardinality }, outcom
  * Reverse `settleAgendaItem` — the **undo** path only. The item reopens and its
  * Decision goes back to `priorDecision`, or away when settling wrote it (`null`).
  */
-export function unsettleAgendaItem(ctx, ref, priorDecision) {
+export function unsettleAgendaItem(/** @type {ContextDoc} */ ctx, ref, priorDecision) {
   const { decision } = findAgendaItem(ctx, ref) ?? {}
   if (!decision) throw new Error(`[Agenda] "${ref}" names no decision to take back`)
   return {
@@ -326,7 +326,7 @@ export function unsettleAgendaItem(ctx, ref, priorDecision) {
  * Close a tabled conflict without a conclusion. Terminal, and **also** a
  * receipt (D4) — it needs no key set, because nobody is claiming agreement.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} ref
  * @param {{by: string, note?: string}} closer
  * @returns {object} a new context object
@@ -337,7 +337,7 @@ export function closeAgendaItemUndecided(ctx, ref, { by, note }) {
 }
 
 /** Reverse a terminal transition — the **undo** path only (never a domain move). */
-export function restoreAgendaState(ctx, ref, state) {
+export function restoreAgendaState(/** @type {ContextDoc} */ ctx, ref, state) {
   const agenda = (ctx.agenda ?? []).map(item => {
     if (item.ref !== ref) return item
     const next = { ...item, state }
@@ -359,8 +359,8 @@ export function restoreAgendaState(ctx, ref, state) {
  * which is why an approval does not also have to remember to close an agenda
  * row (there is no row to forget).
  *
- * @param {object} ctx
- * @param {{conflicts?: object[]}} [validatorResult] — live R6 output
+ * @param {ContextDoc} ctx
+ * @param {{conflicts?: object[]}} [validatorResult]  live R6 output
  * @returns {{ref: string, source: string, state: string, subject: string,
  *            by: string|undefined, live: boolean, supersedes?: string}[]}
  */
@@ -418,8 +418,8 @@ export function projectAgenda(ctx, validatorResult = {}) {
  *
  * Zero is displayed, not hidden (PHILOSOPHY #15 / #31).
  *
- * @param {object} ctx
- * @param {{conflicts?: object[]}} [validatorResult]
+ * @param {ContextDoc} ctx
+ * @param {{conflicts?: object[]}|null|undefined} validatorResult
  * @param {{openConflicts: number, undeclaredOwners?: number}} counts — `openConflicts`
  *   is read by the caller through `isSettled` (#483): R6 keeps deriving a conflict
  *   after its decision is approved, so the raw list is not what is left to resolve
@@ -433,3 +433,5 @@ export function agendaCounters(ctx, validatorResult, counts) {
     unowned:   counts.undeclaredOwners ?? 0,
   }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

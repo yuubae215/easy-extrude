@@ -91,6 +91,7 @@ import { Solid } from '../domain/Solid.js'
 import { createSetFlowNodeCommand } from '../command/SetFlowNodeCommand.js'
 import { normalizeFlowNode, withFlowNodeField } from '../domain/flowNode.js'
 import { resolveTransfers, transferEndpointRefusal, transferEstimates } from '../domain/transfer.js'
+import { carriesThings } from '../domain/flowGraph.js'
 import { estimateLine } from '../view/ThroughputEstimateMath.js'
 import { taskNameLine } from '../view/TransferTaskMath.js'
 import { swingArcPicture, swingArcSignature } from '../view/SwingArcMath.js'
@@ -596,7 +597,7 @@ export class GraspController {
   }
 
   /**
-   * Declare a robot's transfers — the whole list (ADR-178 S2). A base the
+   * Declare what a robot, or a person (ADR-248 D3), moves — the whole list (ADR-178 S2). A base the
    * DOCUMENT knows is declared there (one doc-edit, undoable; every end must be
    * an entity the document knows); a scene-only robot is written through the
    * scene's one writer as ONE undoable command. A refusal is said, never silent.
@@ -605,7 +606,8 @@ export class GraspController {
    * @returns {boolean} whether it was written
    */
   setRobotTransfers(robotId, transfers) {
-    const robot = this._robots().find(r => r.id === robotId)
+    const person = this._ctrl._scene?.objects?.get(robotId)
+    const robot = this._robots().find(r => r.id === robotId) ?? (carriesThings(person) ? { baseFrame: person } : null)
     if (!robot) return false
     const ui = this._ctrl._uiView
     try {

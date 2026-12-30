@@ -135,7 +135,9 @@ const LABEL_HISTORY = {
   [TERM.GUIDED_STORY]: ['guided story'],
   [TERM.QUEST_TOUR]: ['quest tour'],
   [TERM.GUIDED_INTAKE]: ['guided intake'],
-  [TERM.SCENE_JSON]: ['scene JSON'],
+  [TERM.SCENE_JSON]: ['scene JSON', 'model file'],
+  [TERM.STEP_FILE]: ['STEP file'],
+  [TERM.FLOW_DIAGRAM]: ['flow diagram'],
   [TERM.SERVER_SCENE]: ['scene on the server'],
   [TERM.PROPERTIES_PANEL]: ['Item', 'Properties'],
   [TERM.GRASP_RELATION]:   ['Grasp'], // the panel's section heading already said Grasp; the tab's lowercase 'grasp:' never shipped

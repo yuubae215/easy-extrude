@@ -25,7 +25,7 @@ export function createMoveCommand(label, startCornersMap, endCornersMap, sceneMo
       if (obj instanceof CoordinateFrame) {
         // CoordinateFrame exposes localOffset (LocalVector3[]); no corners (PHILOSOPHY #21 Phase 3).
         obj.localOffset.forEach((c, i) => c.copy(corners[i]))
-        obj.meshView.updateGeometry(obj.localOffset)
+        obj.meshView.updateGeometry()
       } else if (obj instanceof Solid) {
         // Solid: decompose world-corner snapshot back into _position + localCorners (ADR-040).
         // Keeps the primary triple consistent — direct corner copy would leave _position stale.

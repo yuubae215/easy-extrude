@@ -43,7 +43,7 @@ export function judgeInLayout(predicate, layout, armOf, more) {
  * @param {object|null|undefined} layout  `layoutForChecks(doc)`
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {import('./ManyTrial.js').Answer|null} [carried]  for `stays_held`: the answer to its `can_carry`, where it is known already
- * @returns {{status: 'pass'|'fail', violations: object[], detail?: object}|{status: 'blocked', needs: string[], waitsForYes?: true}}
+ * @returns {import('../types/one-of').OneOf<{status: 'pass'|'fail', violations: object[], detail?: object}|{status: 'blocked', needs: string[], waitsForYes?: true}>}
  * @throws {Error} `MalformedPredicate` / `MalformedSensingPredicate`
  */
 export function answerCheck(predicate, layout, armOf, carried = null) {

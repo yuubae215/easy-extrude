@@ -135,7 +135,7 @@ export function readTarget(byRef, ref, kind) {
  * @param {object} predicate  `{kind:'camera_sees', camera, target, margin?, minPixels?}` or
  *                            `{kind:'hand_fits', hand, target, gripDepth?}`
  * @param {object|null|undefined} layout  `specification.layout`
- * @returns {{blockedBy: string[]}|{operands: object}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{operands: object}>}
  * @throws {MalformedSensingPredicate}
  */
 export function resolveSensingOperands(predicate, layout) {

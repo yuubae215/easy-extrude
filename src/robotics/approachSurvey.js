@@ -43,6 +43,7 @@ export const JOINT_STEP = Math.PI / 60
 
 /** How far an attempt got, in order. */
 export const PHASE = Object.freeze({ AT_PART: 'atPart', LINE: 'approachLine', JOINT_MOVE: 'jointMove' })
+/** @type {readonly string[]} */
 const ORDER = Object.freeze([PHASE.AT_PART, PHASE.LINE, PHASE.JOINT_MOVE])
 
 const conj = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w })
@@ -74,7 +75,7 @@ export function sphereDirections(n) {
 
 /**
  * @param {SurveyInput} o
- * @returns {{directions: number, rolls: number, reached: number, ok: number,
+ * @returns {{directions: number, rolls: number, reached: number, ok: number, okAt: number[],
  *   example: {from: object, joints: number[]}|null,
  *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number, joints: number[]}>}}
  *   `okAt` = which directions those of `ok` are (their place in `sphereDirections`);
@@ -137,7 +138,7 @@ function tryDirection(o, from) {
  * hand at once: the tool sits straight on the flange, so turning it is the last
  * joint alone and the rest of the arm stands where it stood. A turn that hits is
  * dropped; when the last one drops, that is how far this attempt got.
- * @returns {{joints: number[]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]}}
+ * @returns {import('../types/one-of').OneOf<{joints: number[]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]}>}
  */
 function attempt(o, point, from, q, solvedRoll) {
   const last = q.length - 1

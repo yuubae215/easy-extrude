@@ -33,14 +33,14 @@ import { TARGET_KIND } from './Ownership.js'
  * asks blanks, so this fires only on a hand-built answer — loudly, because a
  * silent skip would consume the input and do nothing (PHILOSOPHY #11).
  */
-function assertNotFrozen(doc, target) {
+function assertNotFrozen(/** @type {ContextDoc} */ doc, target) {
   if (isFrozenLineTarget(doc, target)) {
     throw new Error(`[FormApplication] "${target.ref}" is part of the agreed criteria line — propose the change instead (ADR-165 D5)`)
   }
 }
 
 /** Replace the actor `ref` in a (cloned) doc by `next(actor)`; throws when absent. */
-function replaceActor(doc, ref, next, what) {
+function replaceActor(/** @type {ContextDoc} */ doc, ref, next, what) {
   const i = (doc.actors ?? []).findIndex(a => a.ref === ref)
   if (i < 0) throw new Error(`[FormApplication] no actor "${ref}" to ${what}`)
   doc.actors[i] = next(doc.actors[i])
@@ -55,10 +55,10 @@ export function criteriaRequirementRef(actorRef, elementKey) {
  * Apply a form question answer to a document, returning a new document.
  * The input document is never mutated (PHILOSOPHY #6).
  *
- * @param {object} doc — canonical Context DSL document
+ * @param {ContextDoc} doc — canonical Context DSL document
  * @param {{ ref: string, target: string, answerKind: string }} question — from projectForm()
  * @param {object} answer — shape depends on answerKind (see module header)
- * @returns {object} new document with the answer applied
+ * @returns {ContextDoc} new document with the answer applied
  */
 export function applyQuestionAnswer(doc, question, answer) {
   const newDoc = JSON.parse(JSON.stringify(doc))
@@ -178,3 +178,5 @@ export function applyQuestionAnswer(doc, question, answer) {
 
   return newDoc
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

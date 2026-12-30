@@ -68,7 +68,7 @@ const KIND_BY_RULE = {
  * declaration the field is absent and the question keeps its number box.
  *
  * @param {{ openQuestions: object[] }} result — output of validateContext()
- * @param {object} [doc] — the document (for `against`); omitted → no `against`
+ * @param {ContextDoc} [doc]  the document (for `against`); omitted → no `against`
  * @returns {Array<{ ref: string, raisedBy: string, target: string, prompt: string, answerKind: string, against?: object }>}
  *          sorted by ref (deterministic)
  */
@@ -95,3 +95,5 @@ export function projectForm(result, doc = null) {
 
   return questions.sort((x, y) => x.ref.localeCompare(y.ref))
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

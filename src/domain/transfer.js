@@ -23,7 +23,7 @@
  *
  * ## Where it lives, how many
  *
- * Declared on the robot's base frame as `transfers: [{from, to, steps?}]` — the
+ * Declared on the robot's base frame, or on a person's standpoint (ADR-248 D3), as `transfers: [{from, to, steps?}]` — the
  * robot owns "I move things from X to Y" (ADR-164: a declaration lives on the
  * entity that owns the fact). 0, 1 or many per robot (owner 2026-12-10, Q2).
  * Which one is said by the pair (`from`, `to`): the same pair twice is refused
@@ -54,6 +54,7 @@
 import { ESTIMATE_KIND, estimateThroughput, cameraConfigurationFor, swingOf, azimuthJ1Error } from './throughputEstimate.js'
 import { mToMM } from './worldUnits.js'
 import { isRobotBaseFrame, isRobotTcpFrame } from './robotFrames.js'
+import { isViewerFrame } from './viewerFrame.js'
 import { taskNameOf, namesStillPossible, movingOf, pairPatternOfName, TASK_NAME_STATE } from './transferTask.js'
 
 /**
@@ -201,7 +202,7 @@ function hangsFrom(obj, ancestorId, byId) {
  * Why `endpoint` cannot be an end of a transfer of `robot`, or null when it can.
  * Asked when the end is CHOSEN (the panel's list and the writers), not on read.
  *
- *   - a robot's own frames (base / tcp of any robot) are not places
+ *   - a robot's own frames (base / tcp of any robot) are not places, nor is a person (ADR-248 D3)
  *   - anything hanging from THIS robot moves with it — its azimuth from the base
  *     never changes, so no swing could be read off it
  *
@@ -213,6 +214,7 @@ function hangsFrom(obj, ancestorId, byId) {
 export function transferEndpointRefusal(endpoint, robot, objects) {
   if (!endpoint) return 'it is not on the scene'
   if (isRobotBaseFrame(endpoint) || isRobotTcpFrame(endpoint)) return 'a robot\'s own frame is not a place to pick at or put to'
+  if (isViewerFrame(/** @type {any} */ (endpoint))) return 'a person is not a place — name what they put it on'
   const byId = new Map([...(objects ?? [])].map(o => [o.id, o]))
   if (hangsFrom(endpoint, robot.baseFrame.id, byId)) return 'it moves with this robot, so the robot never swings toward it'
   return null

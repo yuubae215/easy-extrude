@@ -63,6 +63,8 @@ export const TERM = Object.freeze({
   QUEST_TOUR:            'quest-tour',
   GUIDED_INTAKE:         'guided-intake',
   SCENE_JSON:            'scene-json',
+  STEP_FILE:             'step-file',
+  FLOW_DIAGRAM:          'flow-diagram',
   SERVER_SCENE:          'server-scene',
   // ── the editor's own surfaces (#496) ──
   PROPERTIES_PANEL:      'properties-panel',
@@ -174,7 +176,7 @@ export const GLOSSARY = Object.freeze({
   [TERM.REQUIREMENTS_FILE]: {
     internal: 'context document (.ctx.json)',
     label:    'requirements file',
-    explain:  'The .ctx.json file that holds the requirements, the shared design variables and who owns each value.',
+    explain:  'The .ctx.json file that holds the whole project \u2014 what is on the screen, the requirements, the shared design variables and who owns each value. Open it to go on.',
     retired:  [/\bcontext document\b/i, /\brequirements document\b/i, /\bcontext template\b/i, /\badopt (?:a|one) (?:context )?document\b/i],
   },
   [TERM.UNDECIDED_RANGES]: {
@@ -251,8 +253,20 @@ export const GLOSSARY = Object.freeze({
   },
   [TERM.SCENE_JSON]: {
     internal: 'scene JSON export / import',
-    label:    'scene JSON',
-    explain:  'The 3D layout alone, as a .json file \u2014 without its requirements.',
+    label:    'model file',
+    explain:  'Only the shapes and where they stand, as a .json file \u2014 to add to another project or hand to another tool. No requirements.',
+    retired:  [/\bscene JSON\b/i],
+  },
+  [TERM.FLOW_DIAGRAM]: {
+    internal: 'BPMN export of the declared transfers (ADR-247)',
+    label:    'flow diagram',
+    explain:  'What each robot moves, from where to where, as a .bpmn file. Open and change it at bpmn.io or in another BPMN editor.',
+    retired:  [],
+  },
+  [TERM.STEP_FILE]: {
+    internal: 'STEP export / import (ADR-246, ADR-217)',
+    label:    'STEP file',
+    explain:  'Solid shapes a CAD program can open, measure and edit. Robots go out as plain cylinders, not as the maker\u2019s shape.',
     retired:  [],
   },
   [TERM.SERVER_SCENE]: {
@@ -361,6 +375,8 @@ export const TERM_ICON = Object.freeze({
   [TERM.ADJUST_RANGES]:         'adjust-range',
   [TERM.UNDECIDED_RANGES]:      'undecided-range',
   [TERM.SCENE_JSON]:            'scene-json',
+  [TERM.STEP_FILE]:             'step-file',
+  [TERM.FLOW_DIAGRAM]:          'flow-diagram',
   [TERM.SERVER_SCENE]:          'server',
   [TERM.REQUIREMENTS_FILE]:     'requirements-file',
 })

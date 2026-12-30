@@ -1,0 +1,150 @@
+GOALS adr_245_the_types_of_the_data_come_from_its_schema
+
+goal AWrongFieldIsSeenBeforeItRuns
+uuid e096b434-e0d4-4d52-9960-5e0c13aa7ab1
+summary "ADR-245 は C_support を下げる: 要件の文書を扱うコードで、欄の名前や値の種類を書き間違えたら、動かす前に分かる"
+state Approved
+labels schema-adr, adr-245, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-245-the-types-of-the-data-come-from-its-schema.md"
+
+    context HowItWasBefore
+    uuid b19d5867-cb0d-44a2-a5c8-d6b024af9cff
+    summary "現状: 正本の文書はコードで object とだけ書かれ、型検査は domain だけを見ていた (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 7cfa6e65-b374-4c2e-80f2-4a51f5e45783
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid b66f03fb-6ff0-41d3-a29d-6efb0dc084da
+        summary "結論まで安く速く着く: 直す前に、検査に入れると何か所落ちるかを数える"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid f1ad36df-75c5-4a45-afae-d6b1c2af9579
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid ffe8a600-5c73-452a-9946-803a3524dd93
+                summary "1 段で、文書を扱うコードは約 180 か所を直せば入ると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 33796060-da46-4096-8d79-dfe5d858a9b9
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 32cc81a3-eab7-410b-90ff-6b60bbe16ad7
+                    summary "作った型が schema と同じことを問う"
+                    artifacts
+                    - "src/schema/GeneratedTypes.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c2ecdf06-aef5-4666-8b8f-43c702fc5744
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 355d695b-f433-4eb2-9356-ad2e7e890d3f
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 2db571d5-f7f1-46fc-9da0-c03a1a90a889
+                summary "型を schema から作る"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 49162c54-1903-403a-b735-5921e7bdf99b
+                    summary "一般形: 正本は 1 つ、ほかは導出"
+
+                    justification D1Rejected
+                    uuid 71910e49-d0ac-492c-8bea-84bbe0a0a322
+                    summary "却下: 手で型を書く — schema とずれる"
+
+                    solution D1Evidence
+                    uuid 75eac1b3-61d6-4137-aa62-1204af4c49a9
+                    summary "作り直した型と同じことを問う"
+                    artifacts
+                    - "src/schema/GeneratedTypes.test.js"
+
+                goal D2Decision
+                uuid 30053c95-666d-4525-876b-690dec691674
+                summary "メモリの文書と保存するファイルに別の型を付ける"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 103319df-b99d-4045-8de0-30ddafb101cd
+                    summary "一般形: 境界の内と外で型を分ける"
+
+                    justification D2Rejected
+                    uuid 22d33538-11ed-455f-be20-5063fd329cb7
+                    summary "却下: 1 つの型にする — 画面だけの物を文書が持てることになる"
+
+                    solution D2Evidence
+                    uuid 75afa5df-0968-415a-a9f9-2e2bab8a5d55
+                    summary "型の宣言が 2 つに分かれている"
+                    artifacts
+                    - "src/types/context-file.d.ts"
+
+                goal D3Decision
+                uuid a7d10a02-f319-43e9-be75-34ffbe9beaa2
+                summary "文書を読み書きするコードを型検査に入れる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 91cf1df2-6964-44a0-b490-c21d73468df0
+                    summary "一般形: 正本に触れる所から先に守る"
+
+                    justification D3Rejected
+                    uuid e0b6b8db-70c2-457c-8543-a2f94c2eb248
+                    summary "却下: TypeScript へ書き直す — レビューできない"
+
+                    solution D3Evidence
+                    uuid 2f9d30a2-6849-4278-a8da-4bbf4fb618f1
+                    summary "検査の範囲が宣言されている"
+                    artifacts
+                    - "tsconfig.json"
+
+                goal D4Decision
+                uuid 06ccf18a-1dfd-4db7-8fa6-7d9db5800c16
+                summary "画面の側はまだ入れない"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid 1646c4e4-cdec-41b0-ba9d-8dd7a9e64b61
+                    summary "一般形: 範囲を宣言して広げる。崩れ: 全部は守らない"
+
+                    justification D4Rejected
+                    uuid 7eb8e7f9-de11-4f58-a821-8bac0311181b
+                    summary "却下: 一度に全部 — 文書の安全は増えない"
+
+                    solution D4Evidence
+                    uuid 1d408ec6-858e-45b2-ba8c-bd439d6771a0
+                    summary "入れない所が先頭でそう言う"
+                    artifacts
+                    - "src/service/SceneService.js"
+
+        goal TheTradeoffsAreNamed
+        uuid fa10d50b-83da-424a-bfc3-52bb78582a10
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 0c550f01-29e7-4e7e-a07e-d4ace8c6a05a
+            summary "残しと崩れごとに論じる"
+
+                goal TheScreenSideIsNotChecked
+                uuid 74b02000-a7a8-47fc-8218-32de9ac94a61
+                summary "画面の側の書き間違いは、今までどおり動かすまで分からないことを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 8471445b-fc02-4af7-94e1-68f868621e76
+                    summary "崩れを開き直す条件: 画面の側で、欄の名前の書き間違いが不具合として出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid bfe46d55-d5b8-43bd-98da-154890fcfb38
+                    summary "範囲の外が宣言されていることを見る"
+                    artifacts
+                    - "tsconfig.json"

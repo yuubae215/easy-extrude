@@ -1,3 +1,4 @@
+// @ts-nocheck — the screen's side: views and three.js are not under the type check yet (ADR-245 D4).
 /**
  * SceneService - Application Service layer (DDD Phase 3).
  *
@@ -80,7 +81,8 @@ import {
   isCameraFrame, resolveCameras, nextCameraName, cameraSeedPose, DEFAULT_CAMERA_DECLARATION,
   cameraDeclarationOf,
 } from '../domain/visionCamera.js'
-import { isFrameRole } from '../domain/viewerFrame.js'
+import { FRAME_ROLE, isFrameRole, isViewerFrame, nextPersonName, personSeedPose } from '../domain/viewerFrame.js'
+import { carriesThings, hubSeedPoint } from '../domain/flowGraph.js'
 import { GRIPPER_KIND } from '../context/GraspDeclarationCatalog.js'
 import {
   ORIGIN_FRAME_NAME, isOriginFrame, isOriginFrameName, findOriginFrame,
@@ -623,6 +625,7 @@ export class SceneService extends EventEmitter {
         const meshView  = this._newImportedMeshView()
         const entity    = new ImportedMesh(dto.id, dto.name, meshView)
         entity.ifcClass = dto.ifcClass ?? null
+        entity.original = dto.original ?? null
         const positions = base64ToF32(dto.positions)
         const normals   = dto.normals  ? base64ToF32(dto.normals)  : null
         const indices   = dto.indices  ? base64ToU32(dto.indices)  : null
@@ -696,8 +699,7 @@ export class SceneService extends EventEmitter {
    * imported; the `attachedFrames` arrays inside each parent entry are ignored
    * (they are informational duplicates).
    *
-   * ImportedMesh objects are imported only when the export JSON contains a
-   * `geometry` field (v1.1+); they are silently skipped otherwise.
+   * An ImportedMesh without its buffers (a v1.0 file) is skipped, and counted as skipped.
    *
    * Emits: 'objectAdded' for each successfully reconstructed entity.
    *
@@ -912,13 +914,15 @@ export class SceneService extends EventEmitter {
     }
 
     if (dto.type === 'ImportedMesh') {
-      if (!dto.geometry?.positions) return null   // v1.0 export — no buffers, skip
+      const buffers = dto.geometry ?? dto   // an exported file before ADR-242 kept them one level down
+      if (!buffers.positions) return null   // v1.0 export — no buffers, skip
       const meshView  = this._newImportedMeshView()
       const entity    = new ImportedMesh(newId, dto.name ?? 'ImportedMesh', meshView)
       entity.ifcClass = dto.ifcClass ?? null
-      const positions = base64ToF32(dto.geometry.positions)
-      const normals   = dto.geometry.normals ? base64ToF32(dto.geometry.normals) : null
-      const indices   = dto.geometry.indices ? base64ToU32(dto.geometry.indices) : null
+      entity.original = dto.original ?? null
+      const positions = base64ToF32(buffers.positions)
+      const normals   = buffers.normals ? base64ToF32(buffers.normals) : null
+      const indices   = buffers.indices ? base64ToU32(buffers.indices) : null
       meshView.updateGeometryBuffers(positions, normals, indices)
       meshView.place(dto.offset, dto.rotation)
       entity.orientation.copy(meshView.cuboid.quaternion)
@@ -955,7 +959,7 @@ export class SceneService extends EventEmitter {
       if (dto.declaredBy === 'modeller' || dto.declaredBy === 'integrator') {
         frame.declaredBy = dto.declaredBy
       }
-      _restoreRobotRole(frame, dto)
+      _restoreRobotRole(frame, dto, remapId)
       return frame
     }
 
@@ -1318,6 +1322,22 @@ export class SceneService extends EventEmitter {
       placedOn.rotation.copy(/** @type {any} */ (next.on.rotation))
     }
     this._placedSeen.set(solid, { frame, body: plain(solid._position, solid.orientation) })
+  }
+
+  /**
+   * Things came back under other ids: what is measured of them, or carried from or to them, is
+   * said of the new ones (ADR-243, ADR-250 D3). What names anything else is not touched.
+   * @param {ReadonlyMap<string, string>} idNow  old id → new id
+   */
+  renameNamed(idNow) {
+    for (const obj of this._model.objects.values()) {
+      if (obj instanceof CoordinateFrame && obj.transfers?.some(t => idNow.has(t.from) || idNow.has(t.to))) {
+        obj.transfers = obj.transfers.map(t => ({ ...t, from: idNow.get(t.from) ?? t.from, to: idNow.get(t.to) ?? t.to }))
+        this.emit('robotTransfersChanged', obj.id)
+      }
+      if (!(obj instanceof MeasureLine) || !measuredRefs(obj.measures).some(r => idNow.has(r.objectId))) continue
+      obj.measures = measuresFromDto({ measures: obj.measures }, id => idNow.get(id) ?? id)
+    }
   }
 
   /**
@@ -4149,11 +4169,13 @@ export class SceneService extends EventEmitter {
    * Emits: 'objectAdded'
    * @param {string} name  wished for; numbered when taken
    * @param {{positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}} mesh  world axes, mm
+   * @param {import('../domain/stepImport.js').StepOriginal|null} [original]  the file it was read from
    * @returns {import('../domain/ImportedMesh.js').ImportedMesh}
    */
-  addImportedShape(name, { positions, normals, indices }) {
+  addImportedShape(name, { positions, normals, indices }, original = null) {
     const id     = `imp_${this._model.objects.size}_${Date.now()}`
     const entity = new ImportedMesh(id, this._nextEntityName(name), this._newImportedMeshView())
+    entity.original = original
     entity.meshView.updateGeometryBuffers(positions, normals, indices)
     entity.initCorners(entity.meshView.getInitialCorners8())
     entity.setMesh(positions, indices)
@@ -4472,7 +4494,7 @@ export class SceneService extends EventEmitter {
    * panel and undo/redo go through here; the robot roster re-publishes from
    * `robotTransfersChanged`.
    *
-   * Refuses anything that is not a robot base (returns false). Throws, with the
+   * Refuses anything that is neither a robot base nor a person (returns false). Throws, with the
    * reason, for a malformed list (`assertTransfers`) or for an end on the scene
    * that cannot be one (a robot frame, or something that moves with this robot —
    * `transferEndpointRefusal`). An end that names nothing on the scene is NOT
@@ -4485,7 +4507,7 @@ export class SceneService extends EventEmitter {
    */
   setRobotTransfers(frameId, transfers) {
     const frame = this._model.objects.get(frameId)
-    if (!(frame instanceof CoordinateFrame) || !isRobotBaseFrame(frame)) return false
+    if (!(frame instanceof CoordinateFrame) || !carriesThings(frame)) return false
     const next = normalizeTransfers(transfers ?? [])
     assertTransferEndpoints(next, { baseFrame: frame }, this._model.objects.values())
     const value = next.length > 0 ? next : null
@@ -4565,6 +4587,25 @@ export class SceneService extends EventEmitter {
     frame.camera = { ...DEFAULT_CAMERA_DECLARATION }
     _syncCameraFrustum(frame)
     this.emit('frameCameraChanged', frame.id)
+    this.declareExplicitVisible(frame, VISIBILITY_ENTRY.USER_ADDED)
+    return frame
+  }
+
+  /** Adds a hub on the ground, for things to change hands at (ADR-250 D2). @param {string} [nearId] @returns {AnnotatedPoint} */
+  addHub(nearId = undefined, viewContext = {}) {
+    const count = [...this._model.objects.values()].filter(o => o instanceof AnnotatedPoint).length
+    const { x, y } = hubSeedPoint(nearId ? this.entityWorldPosition(nearId) : null, count), at = new Vector3(x, y, 0)
+    at.z = this.highestSurfaceZAt([at])
+    const hub = this.createAnnotatedPoint(at, this.nextEntityName('Hub'), viewContext)
+    this.setPlaceType(hub.id, 'Hub')
+    return hub
+  }
+
+  /** Adds a person: a standpoint in the cell, who may say what they move (ADR-248 D3). @returns {CoordinateFrame} */
+  addPerson() {
+    const objects = [...this._model.objects.values()]
+    const frame = this.createWorldFrame(nextPersonName(objects), personSeedPose(objects.filter(isViewerFrame).length))
+    frame.frameRole = FRAME_ROLE.VIEWER
     this.declareExplicitVisible(frame, VISIBILITY_ENTRY.USER_ADDED)
     return frame
   }
@@ -4960,7 +5001,7 @@ function orderFramesParentFirst(frames) {
  * @param {CoordinateFrame} frame
  * @param {{robotRole?: unknown}} dto
  */
-function _restoreRobotRole(frame, dto) {
+function _restoreRobotRole(frame, dto, remapId = id => id) {
   if (isRobotRole(dto.robotRole)) frame.robotRole = dto.robotRole
   // ADR-168 D2: a declared viewer. Unknown / absent stays null (原則 #31).
   if (isFrameRole(dto.frameRole)) frame.frameRole = dto.frameRole
@@ -4984,8 +5025,8 @@ function _restoreRobotRole(frame, dto) {
   // ADR-178 S2: the robot's transfers. A malformed list is refused with the
   // reason (never dropped to "none declared"); a deleted end is NOT malformed —
   // it stays, and the transfer reads as broken.
-  if (dto.transfers != null && isRobotBaseFrame(frame)) {
-    const transfers = normalizeTransfers(dto.transfers)
+  if (dto.transfers != null && carriesThings(frame)) {
+    const transfers = normalizeTransfers(dto.transfers).map(t => ({ ...t, from: remapId(t.from), to: remapId(t.to) }))
     frame.transfers = transfers.length > 0 ? transfers : null
   }
   // ADR-164 D3: the camera declaration, as stored (a malformed fov stays

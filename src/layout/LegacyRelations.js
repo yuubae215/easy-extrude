@@ -195,7 +195,7 @@ export function migrateSceneRelations(scene, version) {
  * still traces to where it came from. The same object comes back when there is
  * nothing to move.
  *
- * @param {object} doc  a Context DSL document
+ * @param {ContextDoc} doc  a Context DSL document
  * @param {string} version  the layout version a moved layout is labelled with
  * @returns {{doc: object, moved: {subject: string, of: string}[]}}
  * @throws {RetiredRelationError}
@@ -213,3 +213,5 @@ export function migrateDocRelations(doc, version) {
   if (doc.specification.trace !== undefined) specification.trace = trace
   return { doc: { ...doc, specification }, moved }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

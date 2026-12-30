@@ -42,6 +42,8 @@ export function AddMenu() {
     // Camera (ADR-164 D3) — the vision camera "can it be seen" is asked from.
     // Always offered for the same reason as Robot: the way out of 0 cameras.
     cbs.onCamera     && { label: 'Camera',       hint: null,        cb: cbs.onCamera },
+    // A person stands somewhere and may move things (ADR-248 D3).
+    cbs.onPerson     && { label: 'Person',       hint: null,        cb: cbs.onPerson },
     cbs.onImportStep && { label: 'Import STEP',  hint: null,        cb: cbs.onImportStep },
   ].filter(Boolean)
 

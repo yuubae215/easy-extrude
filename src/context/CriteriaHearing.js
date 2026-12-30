@@ -46,12 +46,12 @@ import {
 } from './CriteriaLine.js'
 
 /** Every trial in the document, in recording order. */
-export function trialsOf(ctx) {
+export function trialsOf(/** @type {ContextDoc} */ ctx) {
   return ctx?.criteriaHearing?.trials ?? []
 }
 
 /** One end user's trials, in recording order (the 1-based index is the trial number). */
-export function trialsOfActor(ctx, actorRef) {
+export function trialsOfActor(/** @type {ContextDoc} */ ctx, actorRef) {
   return trialsOf(ctx).filter(t => t.actor === actorRef)
 }
 
@@ -61,7 +61,7 @@ export function trialsOfActor(ctx, actorRef) {
  *
  * @returns {{mix: object[], elements: object[], duplicates: object[]}}
  */
-export function respondentBlanks(ctx, actorRef) {
+export function respondentBlanks(/** @type {ContextDoc} */ ctx, actorRef) {
   const census = countUnheard(ctx)
   const mine = census.blanks.filter(b => b.actor === actorRef)
   return {
@@ -72,7 +72,7 @@ export function respondentBlanks(ctx, actorRef) {
 }
 
 /** True once the agreement froze this end user's line (they answer by proposal from then on). */
-export function isRespondentFrozen(ctx, actorRef) {
+export function isRespondentFrozen(/** @type {ContextDoc} */ ctx, actorRef) {
   return isFrozenLineTarget(ctx, { kind: TARGET_KIND.ACTOR_MIX, ref: actorRef })
 }
 
@@ -80,7 +80,7 @@ export function isRespondentFrozen(ctx, actorRef) {
  * **The trial gate** — every reason `actorRef` cannot open "Try it" now, from
  * one call (PHILOSOPHY #11: the disabled flag and its explanation share a return).
  */
-export function trialGuards(ctx, actorRef) {
+export function trialGuards(/** @type {ContextDoc} */ ctx, actorRef) {
   const reasons = []
   const actor = (ctx?.actors ?? []).find(a => a.ref === actorRef)
   if (!actor || !isEndUser(actor)) {
@@ -108,9 +108,9 @@ export function trialGuards(ctx, actorRef) {
  * Returns the same document when the line equals their last trial (no new
  * look). Throws when the gate refuses — a refused act is never a silent no-op.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} actorRef
- * @param {object[]} [seen] — the candidates shown, as snapshots
+ * @param {object[]} [seen]  the candidates shown, as snapshots
  *        (`CriteriaTrialWire.seenSnapshotOf`); `[]` = none were shown
  * @returns {object} a new context object (or `ctx` itself when nothing changed)
  */
@@ -129,7 +129,7 @@ export function recordTrial(ctx, actorRef, seen = []) {
  * Every reason `actorRef` cannot pick `candidateId` now. The pick belongs to
  * the person's latest look, and only to a candidate that look showed.
  */
-export function chooseGuards(ctx, actorRef, candidateId) {
+export function chooseGuards(/** @type {ContextDoc} */ ctx, actorRef, candidateId) {
   const mine = trialsOfActor(ctx, actorRef)
   const last = mine[mine.length - 1]
   if (!last) return { ok: false, reasons: [`"${actorRef}" has not tried the line yet — there is nothing to choose from.`] }
@@ -145,7 +145,7 @@ export function chooseGuards(ctx, actorRef, candidateId) {
  * choose"). Writes `chosen` on that end user's last trial; picking again
  * replaces the pick of the same look. Throws when the gate refuses.
  */
-export function chooseCandidate(ctx, actorRef, candidateId) {
+export function chooseCandidate(/** @type {ContextDoc} */ ctx, actorRef, candidateId) {
   const g = chooseGuards(ctx, actorRef, candidateId)
   if (!g.ok) throw new Error(`[CriteriaHearing] ${g.reasons.join(' ')}`)
   const trials = trialsOf(ctx)
@@ -157,7 +157,7 @@ export function chooseCandidate(ctx, actorRef, candidateId) {
 }
 
 /** The line an end user's last round ends at: the agreed snapshot once frozen, else the line now. */
-function lineAtEndOf(ctx, actorRef) {
+function lineAtEndOf(/** @type {ContextDoc} */ ctx, actorRef) {
   const agreed = agreementOf(ctx)?.agreed
   if (agreed?.line?.[actorRef]) return agreed.line[actorRef]
   return currentLine(ctx)[actorRef] ?? null
@@ -194,7 +194,7 @@ function sliceChanges(from, to) {
  * says which trial (1-based, per person) and what was shown. A round that
  * cut safety says so — derived, never typed.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @returns {Array<{actor: string, afterTrial: number, seen: object[], chosen: string|null, changes: object[], safetyCut: boolean}>}
  */
 export function hearingHistory(ctx) {
@@ -272,7 +272,7 @@ export function hearingStepGaps(stepId, docLike, respondent) {
  * trials) — what the store carries on the document edge so the panel can ask
  * the same pure gates the controller asks on the whole doc.
  */
-export function criteriaSliceOf(doc) {
+export function criteriaSliceOf(/** @type {ContextDoc} */ doc) {
   return {
     actors:            doc?.actors ?? [],
     requirements:      doc?.requirements ?? [],
@@ -280,3 +280,5 @@ export function criteriaSliceOf(doc) {
     criteriaHearing:   doc?.criteriaHearing ?? null,
   }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

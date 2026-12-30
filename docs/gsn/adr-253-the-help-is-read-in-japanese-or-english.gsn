@@ -1,0 +1,150 @@
+GOALS adr_253_the_help_is_read_in_japanese_or_english
+
+goal TheHelpIsReadInOnesOwnLanguage
+uuid cb6391e8-ae3f-4abb-8336-abcf8b3c423e
+summary "ADR-253 は C_support を下げる: 読む人の言葉で手順が読め、二つの言葉が別のことを言わない"
+state Approved
+labels schema-adr, adr-253, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-253-the-help-is-read-in-japanese-or-english.md"
+
+    context HowItWasBefore
+    uuid a14bec92-ea85-400b-b1a7-11571b60e90f
+    summary "現状: 日本語で探せるが、手順は英語で出る (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid bc287532-10c9-4e8c-aefb-6c9294328fed
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 71c4e306-5fcb-4a5a-bc99-5a82c28890b6
+        summary "結論まで安く速く着く: ヘルプの文だけを日本語でも持ち、同じボタンを言うかを検査に問わせる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 66f3791e-3305-4f3a-b723-bcee6f8596c5
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 43460129-bb46-4251-a861-87e56403bbc5
+                summary "1 段で、スマホの幅に日本語の手順と図が収まると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid c658fe41-5a84-439a-b8ff-1f6c9d65d392
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid fdb18175-242e-4b46-ac2d-69c0e3bee329
+                    summary "日本語の端末で日本語で開き、英語に替えられることを問う"
+                    artifacts
+                    - "e2e/help-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 853a6236-b83a-46bf-afab-e2777a6fd211
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid b32b3c01-88ac-4af2-b9f5-1a63b5c378bd
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid e87ec684-e344-4914-a336-036533e56c68
+                summary "ヘルプの文だけを日本語でも持つ"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 992832a6-7ee5-4924-9283-d28580940aa1
+                    summary "一般形: 読む文と、画面の名前を分ける。崩れ: 日本語の文に英語の名前が混ざる"
+
+                    justification D1Rejected
+                    uuid e7e4444a-d6d3-4da3-9bfc-405cd6621867
+                    summary "却下: アプリ全体を訳す — ボタンの名前が人によって変わる"
+
+                    solution D1Evidence
+                    uuid c1e09a3f-707c-49a5-9316-26f62eceb8b1
+                    summary "日本語の手順が、画面に在る名前だけを名指しすることを問う"
+                    artifacts
+                    - "src/HelpCensus.test.js"
+
+                goal D2Decision
+                uuid c59d68ea-4a0b-4d05-82bc-faeb960420cd
+                summary "初めは端末の言葉で開く"
+                labels decision-D2
+
+                    context D2Form
+                    uuid c725a6e4-abad-4633-b295-7cc162754b7f
+                    summary "一般形: 聞く前に分かることは聞かない"
+
+                    justification D2Rejected
+                    uuid ca8ccb6c-273b-4cd0-a0ae-a2260cbfabdb
+                    summary "却下: いつも英語で始める — 日本語があると気づかない"
+
+                    solution D2Evidence
+                    uuid efba9655-79ca-4093-bde0-c1151bbd76f8
+                    summary "選んだ言葉が、端末の言葉より先に立つことを問う"
+                    artifacts
+                    - "src/HelpCensus.test.js"
+
+                goal D3Decision
+                uuid 1f946623-78f1-4213-bd3a-e9bd226cc22f
+                summary "同じボタンと手順の数を検査が問う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 6dcac34a-47f1-4890-812d-13a68a39439e
+                    summary "一般形: 2 つの写しを突き合わせる"
+
+                    justification D3Rejected
+                    uuid 5ed9fcdc-423f-471d-bb8d-e3bd6a5a9a66
+                    summary "却下: 気をつけて直す — 片方だけ直る"
+
+                    solution D3Evidence
+                    uuid 04d1ca24-ae6a-4f85-ab42-24daa26f9291
+                    summary "2 つの言葉で名指しする物の差が 0 であることを問う"
+                    artifacts
+                    - "src/HelpCensus.test.js"
+
+                goal D4Decision
+                uuid dc6282f1-cc1c-4857-8717-5d26b66be185
+                summary "GitHub のページも 2 つ作る"
+                labels decision-D4
+
+                    context D4Form
+                    uuid c5f6c91f-c029-4a60-a964-6c56243fa06e
+                    summary "一般形: 1 つの正本から出す"
+
+                    justification D4Rejected
+                    uuid 1b0eed8c-03d3-43f0-9254-4c8697fa1ee8
+                    summary "却下: 1 枚に両方並べる — 長さが倍になる"
+
+                    solution D4Evidence
+                    uuid 8de86bb3-c1f0-48d2-b973-008bac7384dc
+                    summary "2 つのページが今のヘルプと同じことを問う"
+                    artifacts
+                    - "src/HelpPage.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 26b459bd-7cae-4f50-9b75-0afec0a98891
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 11e963b0-98ea-4017-9206-2052b07d6f46
+            summary "残しと崩れごとに論じる"
+
+                goal TheButtonsStayInEnglish
+                uuid 3ff6a4da-78fb-4f11-a6d6-b3b5e05d91f9
+                summary "日本語の文の中に、英語のボタンの名前が混ざることを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 9f903589-645e-4d0b-961f-15845ce0f95c
+                    summary "崩れを開き直す条件: 画面のボタンも日本語にすると当事者が決めた"
+
+                    solution WhatIsAskedOfIt
+                    uuid 5106f908-5da3-4c2b-af65-79688cf50633
+                    summary "名指しする名前が画面に在ることを見る"
+                    artifacts
+                    - "src/HelpCensus.test.js"

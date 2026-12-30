@@ -110,7 +110,7 @@ export const CRITERIA_HEARING_WIZARD = Object.freeze({
   name:    'Criteria hearing',
   review:  'agreement',
   // The definition's own state: the first end user answers, when there is one.
-  initial: (doc) => ({ respondent: endUsersOf(doc)[0]?.ref ?? null }),
+  initial: (/** @type {ContextDoc} */ doc) => ({ respondent: endUsersOf(doc)[0]?.ref ?? null }),
   steps: Object.freeze([
     Object.freeze({
       id:    HEARING_STEP.END_USERS,
@@ -255,3 +255,5 @@ export function wizardTrail(def, state, docLike) {
   })
   return nodes
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -56,7 +56,7 @@ export const AGREES_WITHIN = 0.02
  */
 
 /**
- * @param {object} doc  with the values it is asked about decided in it (`withValues`, `withTrial`)
+ * @param {ContextDoc} doc  with the values it is asked about decided in it (`withValues`, `withTrial`)
  * @param {object} requirement
  * @param {object[]} checks  the checks' rows for that document (`ContextService._checksOf`)
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} [armOf]  the arm's shape, for the way it goes
@@ -79,13 +79,13 @@ export function kpiPictureOf(doc, requirement, checks, armOf = null) {
 }
 
 /** The values the document has for these variables. */
-const valuesIn = (doc, variables) => Object.fromEntries(variables.flatMap(v => {
+const valuesIn = (/** @type {ContextDoc} */ doc, variables) => Object.fromEntries(variables.flatMap(v => {
   const d = decisionOnVariable(doc.decisions ?? [], v), value = d?.nominals?.[v] ?? d?.nominal
   return typeof value === 'number' ? [[v, value]] : []
 }))
 
 /** The formula's number for the values the document has, and whether it is what is asked for; null = it gives none. */
-function saidBy(doc, requirement) {
+function saidBy(/** @type {ContextDoc} */ doc, requirement) {
   const { criterion } = requirement, formula = kpiWith(requirement, valuesIn(doc, requirement.constrains ?? []), doc.given)
   return {
     formula, needed: criterion ? { op: criterion.op, value: criterion.value } : null,
@@ -99,8 +99,8 @@ const CYCLE_PARTS = Object.freeze([
   { name: 'carry it', legs: [LEG.CARRY] }, { name: 'put down', legs: [LEG.LOWER, LEG.LET_GO, LEG.LEAVE] }, { name: 'back', legs: [LEG.BACK] },
 ])
 
-/** Why there is no time is the answer's to say, so no reason is given here. @returns {CyclePicture|{reason: null}} */
-function cyclePicture(doc, requirement, checks, armOf) {
+/** Why there is no time is the answer's to say, so no reason is given here. @returns {import('../types/one-of').OneOf<CyclePicture|{reason: null}>} */
+function cyclePicture(/** @type {ContextDoc} */ doc, requirement, checks, armOf) {
   const from = measuredFrom(requirement, doc), row = from && checks.find(c => c.ref === from.carry.ref)
   const cycle = row?.detail?.carry?.cycle
   if (!cycle || !armOf) return { reason: null }
@@ -110,7 +110,7 @@ function cyclePicture(doc, requirement, checks, armOf) {
   const { r, arm } = /** @type {any} */ (readHold(carry, layout, armOf, { enclosed: [] }))
   const ways = tipWay(cycle, { body: arm.body, base: r.base, handLength: handTipZ(r.hand) })
   const moves = cycle.legs.map(l => timePartOf(l.phase))
-  const parts = CYCLE_PARTS.map(({ name, legs }) => {
+  const parts = CYCLE_PARTS.map((/** @type {{name: string, legs: readonly string[]}} */ { name, legs }) => {
     const own = cycle.legs.flatMap((l, i) => (legs.includes(l.phase) ? [i] : []))
     // A turn is named in its middle; what is done at a place, where the hand stands still.
     const stands = ways[own.find(i => ways[i].length === 1) ?? own[0]]
@@ -118,15 +118,16 @@ function cyclePicture(doc, requirement, checks, armOf) {
       moves: own.map(i => ({ move: moves[i], seconds: time.legs[i].seconds })) }
   })
   const [move, spent] = /** @type {[Move, number][]} */ (Object.entries(time.parts)).reduce((a, b) => (b[1] > a[1] ? b : a))
+  const near = from.carry.predicate.preGraspDistance
   const most = { move, seconds: spent, times: moves.filter(m => m === move).length,
-    each: move === 'lines' ? { variable: from.carry.predicate.preGraspDistance?.$variable ?? null, mm: cycle.straight } : null }
+    each: move === 'lines' ? { variable: typeof near === 'object' ? near.$variable : null, mm: cycle.straight } : null }
   const { kpi, criterion } = requirement
   return { kind: 'cycle_path', ref: requirement.ref, parts, ways: ways.flatMap((points, i) => (points.length > 1 ? [{ move: moves[i], points }] : [])), most, seconds: time.seconds, unit: kpi.unit,
     needed: criterion ? { op: criterion.op, value: criterion.value } : null, status: criterion ? (meetsCriterion(criterion, time.seconds) ? 'pass' : 'fail') : null }
 }
 
-/** @returns {FingerPicture|{reason: string}} */
-function fingerPicture(doc, requirement, { predicate }) {
+/** @returns {import('../types/one-of').OneOf<FingerPicture|{reason: string}>} */
+function fingerPicture(/** @type {ContextDoc} */ doc, requirement, { predicate }) {
   const entity = layoutForChecks(doc)?.entities?.find(e => e.ref === predicate.hand)
   const length = resolveHand(entity?.hand).hand?.fingers?.length
   if (!(length > 0)) return { reason: `the hand of “${predicate.hand}” does not say how long its fingers are` }
@@ -135,8 +136,8 @@ function fingerPicture(doc, requirement, { predicate }) {
   return { kind: 'finger_bend', ref: requirement.ref, length, bend: formula, unit: requirement.kpi.unit, needed, status, hand: thingsOf(doc, [entity.ref])[0] }
 }
 
-/** @returns {CameraPicture|{reason: string}} */
-function cameraPicture(doc, requirement, check) {
+/** @returns {import('../types/one-of').OneOf<CameraPicture|{reason: string}>} */
+function cameraPicture(/** @type {ContextDoc} */ doc, requirement, check) {
   const { kpi } = requirement
   const { predicate } = check, look = check.detail?.look ?? null
   const layout = layoutForChecks(doc)
@@ -178,7 +179,7 @@ function cameraPicture(doc, requirement, check) {
 }
 
 /** These things of the layout, in its order; what is traced and is no thing (a relation) is left out. */
-function thingsOf(doc, refs) {
+function thingsOf(/** @type {ContextDoc} */ doc, refs) {
   const entities = layoutForChecks(doc)?.entities ?? [], byRef = new Map(entities.map(e => [e.ref, e]))
   return entities.filter(e => refs.includes(e.ref)).map(e => {
     const at = layoutWorldPose(byRef, e), d = e.dimensions
@@ -186,3 +187,5 @@ function thingsOf(doc, refs) {
     return { ref: e.ref, name: e.name ?? e.ref, position: at.pose?.position ?? null, rotation: at.pose?.rotation ?? null, size }
   })
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -54,6 +54,11 @@ const NOT_UI_TEXT = [
   { key: 'src/context/ProvenanceNarrative.js',
     why: "`lang: 'ja'` で明示的に求めたときだけの日本語版。既定は英語で、既定が英語で "
        + 'あることは下の test が問う (ADR-161 D3)' },
+  { key: 'src/view/HelpSearchWords.js',
+    why: '入力の語彙 (「保存」「測る」など、ヘルプの検索欄に打つ語)。画面には出さない (ADR-249 D3)' },
+  { key: 'src/view/HelpTopicsJa.js',
+    why: '画面に出す。ヘルプだけは日英を選んで読む (ADR-253)。英語版と同じボタンを同じ数の手順で '
+       + '言うことは HelpCensus が問う。ほかの画面の文言をここに置いてはいけない' },
   { key: 'src/domain/IFCNameWords.js',
     why: '入力の語彙 (柵・センサ・制御盤 など、物の名前に書かれる語)。名前から IFC クラスを '
        + '決定的に引くための表で、画面には出さない — 出るのはレジストリの英語ラベル (ADR-186)' },

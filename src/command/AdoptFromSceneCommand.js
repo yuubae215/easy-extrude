@@ -17,17 +17,17 @@
  *
  * @param {import('../service/ContextService.js').ContextService} ctxService
  * @param {{ beforeDoc: object|null, afterDoc: object, adoptedIds: string[],
- *           sceneJson: object, projectedIds: Set<string> }} plan
+ *           sceneJson: object, projectedIds: Set<string>, refOf?: ReadonlyMap<string, string> }} plan
  * @param {string} label
  * @param {object} viewContext
  * @returns {{ label: string, execute(): Promise, undo(): Promise }}
  */
 export function createAdoptFromSceneCommand(ctxService, plan, label, viewContext) {
-  const { beforeDoc, afterDoc, adoptedIds, sceneJson, projectedIds } = plan
+  const { beforeDoc, afterDoc, adoptedIds, sceneJson, projectedIds, refOf } = plan
   return {
     label,
     execute() {
-      return Promise.resolve(ctxService.adoptFromScene(afterDoc, adoptedIds, viewContext))
+      return Promise.resolve(ctxService.adoptFromScene(afterDoc, adoptedIds, viewContext, refOf))
     },
     undo() {
       return Promise.resolve(ctxService.restoreSnapshot(

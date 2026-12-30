@@ -55,7 +55,7 @@ function tcpUnder(p, layout) {
 /** Does this check ask a camera on a robot's wrist? */
 export const asksWristCamera = (p, layout) => tcpUnder(p, layout) !== null
 
-/** The first check of a document that asks a camera on this robot's wrist: where a cycle of the robot begins and ends. @param {object} doc @param {string} robot @returns {object|null} */
+/** The first check of a document that asks a camera on this robot's wrist: where a cycle of the robot begins and ends. @param {ContextDoc} doc @param {string} robot @returns {object|null} */
 export const pictureCheckOf = (doc, robot) =>
   (doc.acceptance ?? []).find(c => c.predicate && typeof c.predicate === 'object' && tcpUnder(c.predicate, doc.specification?.layout)?.parentRef === robot) ?? null
 
@@ -64,12 +64,12 @@ export const pictureCheckOf = (doc, robot) =>
  * @param {object} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {{enclosed: Array<{name: string, corners: object[]}>}} [more]  as in `judgeArmPredicate`
- * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}>}
  * @throws {MalformedSensingPredicate}
  */
 export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: [] }) {
   const read = readWristCamera(p, layout, armOf, enclosed)
-  if ('blockedBy' in read) return read
+  if ('blockedBy' in read) return /** @type {any} */ (read)
   const { robot, camera, looks, said, takeFrom } = read
 
   let best = null
@@ -92,7 +92,7 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
 
 /**
  * The camera, the arm and the places the check has it look from, ready to be asked.
- * @returns {{blockedBy: string[]}|{robot: string, camera: object, operands: object, looks: Look[], said: object, obstacles: object[], takeFrom: (look: Look, of?: object) => Taken}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{robot: string, camera: object, operands: object, looks: Look[], said: object, obstacles: object[], takeFrom: (look: Look, of?: object) => Taken}>}
  *   `takeFrom`: of what the check looks at, or `of` another part with a margin of its own (`{target, margin}`)
  */
 export function readWristCamera(p, layout, armOf, enclosed) {
@@ -157,7 +157,7 @@ export function readWristCamera(p, layout, armOf, enclosed) {
 /** The tool on a flange that stands here. */
 function handAt(tool, origin, rotation) {
   const still = { chain: { joints: [{ type: 'revolute', axis: { x: 0, y: 0, z: 1 } }] }, links: [[]] }
-  return posedParts(still, tool, { position: origin, rotation }, [0]).turning(0).tool
+  return posedParts(/** @type {any} */ (still), tool, { position: origin, rotation }, [0]).turning(0).tool
 }
 
 /** A place to look at, as it was read: its centre, the way it faces, one of its edges. */
@@ -182,3 +182,5 @@ function unitFrom(a, b) {
   const n = Math.hypot(d.x, d.y, d.z)
   return { x: d.x / n, y: d.y / n, z: d.z / n }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

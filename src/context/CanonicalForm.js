@@ -75,7 +75,7 @@ export const CANONICAL_FORM_VERSION = 'canonical-form/1.0'
  * `reconcile` consume the `Map`-based `colorOf` and the raw `nodes` directly. For
  * the finalized, JSON-serializable output use `canonicalForm` instead.
  *
- * @param {object} ctx — Context DSL object
+ * @param {ContextDoc} ctx — Context DSL object
  * @returns {{
  *   docSignature: string,                 // sorted-multiset signature over all nodes
  *   rootSignature: string,                // sorted-multiset signature over the Why roots
@@ -131,7 +131,7 @@ export function canonicalSignature(ctx) {
  * doc-meaningful `(kind, ref)` pair (unique by construction). This is the stable
  * machine contract a consumer (or the future external recommender lane) reads.
  *
- * @param {object} ctx — Context DSL object
+ * @param {ContextDoc} ctx — Context DSL object
  * @returns {{
  *   version: string,
  *   docSignature: string,
@@ -218,7 +218,7 @@ function _serializableNodes(sig) {
 export function structuralDiff(a, b) {
   const sa = canonicalSignature(a)
   const sb = canonicalSignature(b)
-  const out = {}
+  const out = /** @type {any} */ ({})
 
   for (const layer of PROVENANCE_LAYERS) {
     const aNodes = sa.nodes.filter(n => n.layer === layer)
@@ -351,7 +351,7 @@ function relationLabel(relation) {
  */
 function identityPayload(node) {
   const d = node?.data ?? {}
-  const out = {}
+  const out = /** @type {any} */ ({})
   const crit = d.criterion
   if (crit && typeof crit === 'object') {
     out.op = canonicalKey(crit.op) ?? operatorSymbol(crit.op)
@@ -411,3 +411,5 @@ function _tupleCompare(x, y) {
 function _byRef(x, y) {
   return x.ref.localeCompare(y.ref)
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

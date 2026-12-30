@@ -114,7 +114,7 @@ import { valueSetIssues } from './ValueSets.js'
 export { navigate } from './LayoutReferences.js'
 
 /**
- * @param {object} ctx — Context DSL object
+ * @param {ContextDoc} ctx — Context DSL object
  * @param {{armOf?: ((modelId: string) => import('./ArmPreconditions.js').Arm)|null}} [options]
  *   `armOf` — the arm's shape, for the checks that name a robot (ADR-197 S2); without it they are blocked and say so
  * @returns {{ valid: boolean, errors: string[], openQuestions: object[], blockedChecks: object[],
@@ -558,7 +558,7 @@ export function validateContext(ctx, { armOf = null } = {}) {
 
   // ── R14: line integrity (ADR-165 D5) ────────────────────────────────────────
   const agreement = agreementOf(ctx)
-  for (const [part, rec] of [['agreed', agreement?.agreed], ['pending', agreement?.pending]]) {
+  for (const [part, rec] of /** @type {[string, any][]} */ ([['agreed', agreement?.agreed], ['pending', agreement?.pending]])) {
     if (!rec) continue
     for (const ref of rec.by ?? []) {
       if (!(ctx.actors ?? []).some(a => a.ref === ref)) {
@@ -730,7 +730,7 @@ export function validateContext(ctx, { armOf = null } = {}) {
  * requirement still says all it did, and the screen says why there is no picture (`KpiPicture`).
  * @returns {string[]}
  */
-function kpiShowsIssues({ ref, kpi }, acceptance) {
+function kpiShowsIssues(/** @type {import('../types/context-doc').Requirement} */ { ref, kpi }, acceptance) {
   const shows = kpi?.shows
   if (shows === undefined) return []
   const picture = Object.hasOwn(KPI_PICTURES, shows?.picture) ? KPI_PICTURES[shows.picture] : null
@@ -762,7 +762,7 @@ export function constraintRef(c) {
 
 /**
  * R16 — the shape of `owners[]` against the document (ADR-170 S3). Pure.
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @returns {string[]}
  */
 export function zoneOwnerIssues(ctx) {
@@ -788,3 +788,5 @@ export function zoneOwnerIssues(ctx) {
   }
   return errors
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

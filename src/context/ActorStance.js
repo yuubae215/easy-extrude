@@ -63,6 +63,8 @@ export function withoutEndUserStance(actor) {
 }
 
 /** End users of a document, in actor order. Cardinality 1..N; 0 is reported, never defaulted. */
-export function endUsersOf(ctx) {
+export function endUsersOf(/** @type {ContextDoc} */ ctx) {
   return (ctx?.actors ?? []).filter(isEndUser)
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

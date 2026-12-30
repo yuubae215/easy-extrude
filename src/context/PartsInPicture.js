@@ -48,7 +48,7 @@ const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z
  *   `kind`: of the violation, or `COVERED`; `by`: what is before it or touched, `other` which of the lying parts that is; `part`: of the arm or the hand; `has` / `needs`: pixels, or the share that is seen
  * @typedef {{is: string, share: number|null, why: Unseen|null, poses: number[][]|null}} Seen
  *   `share`: of the part that is not covered in the picture that has it; `why`: of the picture over it, or of the one there is; `poses`: of the arm, for a picture of its own
- * @typedef {{blockedBy: string[]}|{outline: {x: number, y: number}[]|null, of: (place: import('./LyingPlaces.js').LyingPlace) => Seen}} Pictures
+ * @typedef {import('../types/one-of').OneOf<{blockedBy: string[]}|{outline: {x: number, y: number}[]|null, of: (place: import('./LyingPlaces.js').LyingPlace) => Seen}>} Pictures
  *   `outline`: what the one picture covers, in the frame of the tray at the height of the drawn part's top; null = none can be taken
  */
 

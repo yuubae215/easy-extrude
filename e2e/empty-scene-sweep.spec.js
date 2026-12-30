@@ -20,6 +20,7 @@ import { openRequirementsOnly } from './requirementsOnly.js'
 /** Callbacks that put objects back on purpose. Re-emptied after each. */
 const FILLS_THE_SCENE = new Set([
   'outlinerOnAdd',          // + Add / the empty-scene card's "Add a box"
+  'onAddPersonToFlow',      // the Flow picture's "+ a new person" (ADR-248 D3)
   'onUndoClick',            // undoes the delete
   'onStartEmptyProject',    // seeds the default Cube — at once when there is nothing
                             // to lose, after "Replace the current scene?" otherwise

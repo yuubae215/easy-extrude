@@ -1,0 +1,171 @@
+GOALS adr_243_the_requirements_file_keeps_what_is_only_on_the_screen
+
+goal OneFileBringsTheScreenBack
+uuid a6c8ae63-0d0c-43bc-8f23-79b570c954fc
+summary "ADR-243 は C_support を下げる: 要件ファイルを保存して開けば、測った線も STEP の形も含めて画面が元に戻る"
+state Approved
+labels schema-adr, adr-243, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-243-the-requirements-file-keeps-what-is-only-on-the-screen.md"
+
+    context HowItWasBefore
+    uuid 3f10bb05-17ae-4767-935d-753fcf0ff181
+    summary "現状: 測った線・STEP の形・要件に入れていない箱は、要件ファイルを保存しても入らず、黙って消えた (2026-12-30、ADR-242 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid da775f7c-a294-499a-98e7-0d4f5f2fbd57
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 57a99a97-3ea3-416a-99c4-dde2724f8758
+        summary "結論まで安く速く着く: 文書が描いていない物を数える所が既に在るかを先に見る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid a25010d6-a381-4902-b568-c9ba750deeba
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 74d5be63-a204-4c66-bb40-c74472948937
+                summary "1 段で、在る引き算 (画面の物 − 文書が描いた物) をファイルに書けば足りると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid f0c23b02-007c-47bb-9535-22a4e3e44301
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 98d8ee14-1ddd-40fc-8097-aae13ea46a27
+                    summary "保存して開くと、文書も画面だけの物も同じことを問う"
+                    artifacts
+                    - "src/context/OnScreenPart.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 6b7738c7-5351-48ee-83e0-4f8b76c12a02
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 91df07ab-e243-4ffb-b384-0ee9dbca3f04
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 200f1e14-064f-4a61-96b0-b103f0bcbe1f
+                summary "文書の隣に、画面にだけ在る物の欄を置く"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid f77b7260-e009-4d4d-8294-2a1f18ac8a6e
+                    summary "一般形: 全体 = 文書が言う分 + 残り (排他な和)。崩れ: 残りは要件ではないので、出所を持たない"
+
+                    justification D1Rejected
+                    uuid 44204e17-1041-4644-91ac-8bbd090c0cd8
+                    summary "却下: 配置の形式に種類を足す — 要件に入れていない箱は残らないまま"
+
+                    solution D1Evidence
+                    uuid 5bb74104-120e-4229-a8d2-8b6890cb467d
+                    summary "箱・STEP の形・測った線が、要件ファイルだけで戻ることを問う"
+                    artifacts
+                    - "src/context/OnScreenPart.test.js"
+                    - "e2e/requirements-file-screen.spec.js"
+
+                goal D2Decision
+                uuid ff28d1df-63d2-4543-899d-fcdde47a83bf
+                summary "開いた文書は欄を持たず、保存のたびに画面から作る"
+                labels decision-D2
+
+                    context D2Form
+                    uuid c94b4f5b-77b0-4533-8dcc-a1504eb39425
+                    summary "一般形: 導ける物は保存した写しを持たない"
+
+                    justification D2Rejected
+                    uuid 97d56963-37e6-4864-80ea-5beca64c52c9
+                    summary "却下: 文書に持たせて編集のたびに合わせる — 同じ物の正本が 2 つになる"
+
+                    solution D2Evidence
+                    uuid da3a8821-b3a5-4be1-8ee7-3bc67391c7f5
+                    summary "開いた文書に欄が無く、保存し直すと同じファイルになることを問う"
+                    artifacts
+                    - "src/context/OnScreenPart.test.js"
+
+                goal D3Decision
+                uuid edcb3674-3b17-4ae0-95f9-25da082ef742
+                summary "測った線は、箱の新しい id に付け替える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid df7857e6-8fef-4743-aed8-b02b26b79f28
+                    summary "一般形: 名前を変えるときは、指す側も同じ写像で変える"
+
+                    justification D3Rejected
+                    uuid 0cac2f16-49f2-49fc-96ee-4c015e26f78d
+                    summary "却下: 線を外して点の距離にする — 箱を動かしても数が変わらなくなる"
+
+                    solution D3Evidence
+                    uuid 820adf85-2a14-497d-8358-0898548cd99e
+                    summary "箱が要件に入った後も長さが出ることを問う"
+                    artifacts
+                    - "e2e/requirements-file-screen.spec.js"
+
+                goal D4Decision
+                uuid caebd1dd-d7da-4833-a940-27faa088cc45
+                summary "検査は、画面にだけ在る物をまだ見ていないと言う"
+                labels decision-D4
+
+                    context D4Form
+                    uuid f2b7fd7f-8a49-4a7e-8da1-1346d3adbc7a
+                    summary "一般形: 知らないことと、無いことを分ける"
+
+                    justification D4Rejected
+                    uuid 96d452d2-6279-4a0a-9333-29d78a7ec5a1
+                    summary "却下: コマンドでは読み飛ばす — 画面と違う答えになる"
+
+                    solution D4Evidence
+                    uuid 312fe418-1d1a-4926-9cbd-7ee3b29815b8
+                    summary "離れた形では通り、囲む形では保留になることを問う"
+                    artifacts
+                    - "src/CliCheck.test.js"
+
+                goal D5Decision
+                uuid bb755cc8-a1e4-4b1c-bcd2-ef99e8cc1433
+                summary "STEP の形だけの画面からも要件を起こせる"
+                labels decision-D5
+
+                    context D5Form
+                    uuid fb6772ab-538c-4109-bf32-88cafc48cfea
+                    summary "一般形: 空の文書も文書である"
+
+                    justification D5Rejected
+                    uuid 79082798-a794-4977-9b89-b72d4acd90b8
+                    summary "却下: 先に箱を置いてもらう — 保存のためだけの箱が残る"
+
+                    solution D5Evidence
+                    uuid b6062482-fa8e-4e03-aba6-fd7900a80172
+                    summary "STEP の形だけの画面を保存して開けることを問う"
+                    artifacts
+                    - "src/context/OnScreenPart.test.js"
+                    - "e2e/requirements-file-screen.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid ca5bdfec-a5ce-48d9-be17-92c295196103
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 1ce2f1b5-0efa-4d0f-8973-e3349f36a75e
+            summary "残しと崩れごとに論じる"
+
+                goal WhatIsBesideHasNoSource
+                uuid 3e51ff4a-127e-4134-bcb2-22d9d3bc51f1
+                summary "隣の欄の物が、誰が求めたかを言わないまま保存されることを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhen
+                    uuid a3d354a1-8b31-4263-849a-306382d4b285
+                    summary "崩れを開き直す条件: 当事者が、STEP の形そのものを要件として扱いたいと言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 96cd529e-cadd-448d-9ed6-d3e77b2526fd
+                    summary "欄の物が文書に混ざらないことを問う"
+                    artifacts
+                    - "src/context/OnScreenPart.test.js"

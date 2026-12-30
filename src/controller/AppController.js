@@ -21,6 +21,7 @@ import { Profile }         from '../domain/Profile.js'
 import { ImportedMesh }      from '../domain/ImportedMesh.js'
 import { isTurnable }        from '../domain/turnable.js'
 import { MeasureLine }       from '../domain/MeasureLine.js'
+import { transferEndpointRefusal } from '../domain/transfer.js'
 import { gateMeasuredLine }  from '../view/ChromeGates.js'
 import { CoordinateFrame }   from '../domain/CoordinateFrame.js'
 import { CONTEXTUAL }        from '../view/VisibilityAxes.js'
@@ -56,6 +57,13 @@ import { createReparentFrameCommand } from '../command/ReparentFrameCommand.js'
 import { createMoveCommand }          from '../command/MoveCommand.js'         // N-panel typed position (post-hoc push)
 import { createFrameRotateCommand }   from '../command/FrameRotateCommand.js'  // N-panel typed frame rotation (post-hoc push)
 import { downloadSceneJson }          from '../service/SceneExporter.js'
+import { stepBytes, stepThingsOf } from '../service/StepExporter.js'
+import { flowBpmn } from '../service/FlowExporter.js'
+import { flowGraph } from '../domain/flowGraph.js'
+import { createAddAnnotationCommand } from '../command/AddAnnotationCommand.js'
+import { HELP_PLACE } from '../view/HelpTopics.js'
+import { NAVIGATOR_SIDE } from '../view/NavigatorSides.js'
+import { downloadBlob } from '../service/BrowserDownload.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { routeOnScreen }   from '../domain/traffic.js'
@@ -361,17 +369,20 @@ export class AppController {
     // rebuilds on the next sync), its flange and the grasp roster all re-read
     // (the event owns the refresh — 原則 #32).
     this._service.on('robotModelChanged', () => {
+      this._publishRowRelations()
       this._invalidateRobotRoster()
       this._updateNPanel()
     })
     // ADR-178 S2: what a robot moves, from where to where, changed — the arm's
     // panel re-reads its transfers from the roster (the event owns the refresh).
     this._service.on('robotTransfersChanged', () => {
+      this._publishRowRelations()
       this._graspCtrl?.refreshRobots()
       this._updateNPanel()
     })
     // ADR-181 S1: a Solid's node declaration changed — its own panel re-reads.
     this._service.on('flowNodeChanged', () => {
+      this._publishRowRelations()
       this._updateNPanel()
     })
     this._service.on('routeTrafficChanged', (id, traffic) => {
@@ -555,7 +566,7 @@ export class AppController {
         : obj instanceof ImportedMesh ? { name: obj.name, writable: false, corners: obj.corners.map(({ x, y, z }) => ({ x, y, z })) }
         : obj instanceof AnnotatedLine ? routeOnScreen(obj) : null),
     })
-    this._ctxService.on('contextLoaded', ({ compiled }) => this._onContextLoaded(compiled))
+    this._ctxService.on('contextLoaded', ({ doc, compiled, onScreen }) => this._onContextLoaded(doc, compiled, onScreen))
     // The grasp roster is a projection of the document's declarations (ADR-129),
     // so it re-derives on the document edge — not only after the panel's own
     // setter resolves. Without this, Ctrl+Z of a declaration left the panel
@@ -677,10 +688,10 @@ export class AppController {
       frame:         bounds => this.frameBox(bounds),
       currentView:   () => this.currentView(),
       returnToView:  view => this.flyToView(view),
-      add:           (name, mesh) => this._addImportedShape(name, mesh),
+      add:           (name, mesh, original) => this._addImportedShape(name, mesh, original),
     })
+    useUIStore.getState().actions.registerCallback('onStepImportStart', () => this._stepImportCtrl.start())
     for (const [name, press] of Object.entries({
-      onStepImportStart:  () => this._stepImportCtrl.start(),
       onStepImportUp:     up => this._stepImportCtrl.chooseUp(up),
       onStepImportAccept: () => this._stepImportCtrl.accept(),
       onStepImportClose:  () => this._stepImportCtrl.close(),
@@ -2291,6 +2302,7 @@ export class AppController {
       onRobot:      (modelId) => this._addRobot(modelId),
       // Camera (ADR-164 D3): the way out of the 0-camera state — never gated.
       onCamera:     () => this._addObject('camera'),
+      onPerson:     () => this._addPerson(),
       // The five place types (ADR-103) — annotations are ordinary objects,
       // so they are added the same way everything else is.
       onPlace:      (type) => this._placeToolCtrl.setTool(type),
@@ -2342,9 +2354,9 @@ export class AppController {
   }
 
   /** Put a shape read from a STEP file into the scene, undone in one step (ADR-217). */
-  _addImportedShape(name, mesh) {
+  _addImportedShape(name, mesh, original) {
     if (this._scene.selectionMode === 'edit') this.setMode('object')
-    const obj = this._service.addImportedShape(name, mesh)
+    const obj = this._service.addImportedShape(name, mesh, original)
     this._commandStack.push(createAddImportedMeshCommand(
       obj, this._service, () => this._selectAnotherThan(obj.id), id => this._selMgr.selectOnly(id)))
     this._selMgr.selectOnly(obj.id)
@@ -2443,6 +2455,36 @@ export class AppController {
    * like Robot, it is offered whatever is selected. A camera is one frame, so
    * the frame's own add command records it.
    */
+  /**
+   * Adds a person (ADR-248 D3): a standpoint that may say what it moves.
+   * @param {boolean} [select]  false = the panel that asked keeps what it was showing
+   * @returns {string} its id
+   */
+  _addPerson(select = true) {
+    if (this._scene.selectionMode === 'edit') this.setMode('object')
+    const frame = this._service.addPerson()
+    this._commandStack.push(createCreateCoordinateFrameCommand(
+      frame, this._service,
+      () => { if (this._scene.activeId === frame.id) this._selMgr.clearSelection() },
+      (id) => { if (select) this._selMgr.selectOnly(id) },
+    ))
+    if (!select) return frame.id
+    this._selMgr.selectOnly(frame.id)
+    this._uiView.showToast(`Person "${frame.name}" added — say what they move in Scene → Flow`, { type: 'info' })
+    return frame.id
+  }
+
+  /**
+   * Adds a hub for the flow (ADR-250 D2). The panel that asked keeps what it was showing.
+   * @param {string} [nearId]  who carries: it stands beside them until it is moved
+   * @returns {string} its id
+   */
+  _addHub(nearId) {
+    const hub = this._service.addHub(nearId, { camera: this._sceneView.camera, renderer: this._sceneView.renderer, container: document.body })
+    this._commandStack.push(createAddAnnotationCommand(hub, this._service, () => { if (this._scene.activeId === hub.id) this._selMgr.clearSelection() }))
+    return hub.id
+  }
+
   _addCamera() {
     if (this._scene.selectionMode === 'edit') this.setMode('object')
     const frame = this._service.addCamera()
@@ -2859,6 +2901,20 @@ export class AppController {
         semanticType: l.semanticType, jointType: l.jointType ?? null, posed: inheritsPose(l),
       }))
     this._outlinerView?.setRelations({ links, supports, unmet, contested })
+    this._readFlow()
+  }
+
+  /** Tells the left panel who moves what from where to where (ADR-248). Written only when it changed. */
+  _readFlow() {
+    const objects = [...this._scene.objects.values()]
+    const endpoints = objects
+      .filter(o => !(o instanceof MeasureLine) && !(o instanceof CoordinateFrame && isOriginFrame(o)))
+      .filter(o => transferEndpointRefusal(o, { baseFrame: { id: '' } }, objects) === null)
+      .map(o => ({ id: o.id, label: o.name || o.id }))
+    const flow = { ...flowGraph(objects), endpoints }, signature = JSON.stringify(flow)
+    if (signature === this._flowSignature) return
+    this._flowSignature = signature
+    this._outlinerView?.setFlow(flow)
   }
 
   // ─── Event binding ─────────────────────────────────────────────────────────
@@ -3248,6 +3304,9 @@ export class AppController {
   _restoreSelectionAfterProjection() {
     const kept = this._selectionBeforeProjection
     this._selectionBeforeProjection = null
+    // Something else was selected while the scene was made again: that is the newer choice (ADR-250 D2).
+    const now = this._scene.activeId
+    if (now && now !== kept?.activeId && this._scene.getObject(now)) return
     let idByRef = null
     const next = selectionAfterProjection(kept, {
       exists:      (id)  => !!this._scene.getObject(id),
@@ -3293,15 +3352,19 @@ export class AppController {
    * A context load is a project-open boundary, not a user edit — it must not
    * appear in undo history (§3.5; same contract as the demo's _start) — and the
    * mm-scale derived scene must be framed (PHILOSOPHY #27).
-   * @param {object} compiled — compileContext() output ({ layoutDsl, ... })
+   * @param {ContextDoc|null} doc — null: a scene file took the place of the document (ADR-242)
+   * @param {object|null} compiled — compileContext() output ({ layoutDsl, ... })
+   * @param {boolean} [onScreen]  the file also put things on the screen that no layout says (ADR-243)
    */
-  _onContextLoaded(compiled) {
+  _onContextLoaded(doc, compiled, onScreen = false) {
     // A context load frames its own scene — the boot fly-in / focus flight yield.
     this._finishBootReveal()
     this._finishCameraFlight()
     this._commandStack.clear()
     this._refreshUndoRedoState()
     this._selMgr.clearSelection()
+    if (onScreen) { this._frameScene(); return }
+    if (doc === null) return   // a scene file opens under the view as it is
 
     // A blank / spec-less doc (ADR-051 Entry A) adopts with `compiled: null` —
     // there is no layout to frame, so fall through to the empty-box default fit.
@@ -4521,14 +4584,26 @@ export class AppController {
       return
     }
 
-    // ── Ctrl+E: export scene JSON ─────────────────────────────────────────
+    // ── Ctrl+S / Ctrl+O: save / open the project (ADR-244) ────────────────
+    if (e.ctrlKey && !e.shiftKey && (e.key === 's' || e.key === 'S')) {
+      e.preventDefault()
+      if (!e.repeat) this._ctxCtrl.exportContextFile()
+      return
+    }
+    if (e.ctrlKey && !e.shiftKey && (e.key === 'o' || e.key === 'O')) {
+      e.preventDefault()
+      if (!e.repeat) this._ctxCtrl.importContextFile()
+      return
+    }
+
+    // ── Ctrl+E: export the model only ─────────────────────────────────────
     if (e.ctrlKey && (e.key === 'e' || e.key === 'E')) {
       e.preventDefault()
       this._exportSceneJson()
       return
     }
 
-    // ── Ctrl+I: import scene JSON ─────────────────────────────────────────
+    // ── Ctrl+I: import a model ─────────────────────────────────────────
     if (e.ctrlKey && (e.key === 'i' || e.key === 'I')) {
       e.preventDefault()
       this._triggerImportSceneJson()
@@ -4760,6 +4835,7 @@ export class AppController {
       this.setMode(this._scene.selectionMode === 'object' ? 'edit' : 'object')
       return
     }
+    if (e.key === '?') { e.preventDefault(); this._openHelp(); return }
     if (e.key === 'n' || e.key === 'N') {
       this._toggleNPanel()
       return
@@ -5138,6 +5214,9 @@ export class AppController {
     registerCallback('onToggleHomeSkip',       (on) => this._persistHomeFlag(on ? 'skip' : null))
     registerCallback('onCloseHome',            ()   => this._closeHome())
     registerCallback('onOpenHome',             ()   => this._openHome())
+    registerCallback('onOpenHelp',             ()   => this._openHelp())
+    registerCallback('onCloseHelp',            ()   => this._closeHelp())
+    registerCallback('onHelpGoTo',             (place) => this._goTo(place))
 
     if (new URLSearchParams(location.search).get('demo') === 'context') return
     let flag = null
@@ -5154,6 +5233,20 @@ export class AppController {
     ui.claimStage(SCREEN_CLAIM.LAUNCH_HOME)
   }
   _closeHome() { useUIStore.getState().actions.releaseStage(SCREEN_CLAIM.LAUNCH_HOME) }
+
+  /** The help covers the screen while it is read (ADR-249). */
+  _openHelp()  { useUIStore.getState().actions.claimStage(SCREEN_CLAIM.HELP) }
+  _closeHelp() { useUIStore.getState().actions.releaseStage(SCREEN_CLAIM.HELP) }
+
+  /** Opens the place a help row is about. @param {string} place  one of `HELP_PLACE` */
+  _goTo(place) {
+    const ui = useUIStore.getState()
+    if (place === HELP_PLACE.ADD) { this._openAddMenu(window.innerWidth / 2, window.innerHeight / 2); return }
+    if (place === HELP_PLACE.PROPERTIES) { if (!ui.nPanelVisible) this._toggleNPanel(); return }
+    ui.actions.outlinerSetSide(NAVIGATOR_SIDE.GEOMETRY)
+    ui.actions.outlinerSetForm(place)
+    if (isNarrowViewport() && !ui.outlinerDrawerOpen) ui.callbacks.onOutlinerToggle?.()
+  }
 
   /**
    * Floor plans for the Home cards (ADR-166 M4c), keyed by example file. The
@@ -5269,7 +5362,7 @@ export class AppController {
    * selection and framing the scene is `_onContextLoaded`'s, the same as any
    * document load.
    * @param {object} dsl — a layout/1.0 DSL object
-   * @param {string} [name] — the project name (the template card's title)
+   * @param {string} [name]  the project name (the template card's title)
    * @returns {Promise<boolean>} true on success
    */
   async _loadLayoutTemplateDsl(dsl, name) {
@@ -5441,6 +5534,10 @@ export class AppController {
 
     // Wire Export / Import JSON buttons
     this._uiView.onExportJson(() => this._exportSceneJson())
+    useUIStore.getState().actions.registerCallback('onExportStep', () => this._exportStep())
+    useUIStore.getState().actions.registerCallback('onExportFlow', () => this._exportFlow())
+    useUIStore.getState().actions.registerCallback('onAddPersonToFlow', () => this._addPerson(false))
+    useUIStore.getState().actions.registerCallback('onAddHubToFlow', (nearId) => this._addHub(nearId))
     this._uiView.onImportJson(() => this._triggerImportSceneJson())
 
     // Context DSL demo via URL param (?demo=context) — same path as the
@@ -5464,7 +5561,7 @@ export class AppController {
    */
   _exportSceneJson() {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-    const filename  = `scene-${timestamp}.json`
+    const filename  = `model-${timestamp}.json`
     try {
       downloadSceneJson(
         this._scene,
@@ -5476,6 +5573,38 @@ export class AppController {
       console.error('[AppController] Export failed:', err)
       this._uiView.showToast('Export failed', { type: 'error' })
     }
+  }
+
+  /** The layout as one STEP file for a CAD program (ADR-246). What could not go out is said, and stays longer to be read. */
+  _exportStep() {
+    try {
+      const shown = this._sceneView.robotStages?.previewStates?.() ?? {}
+      const when = new Date().toISOString(), name = this._ctxCtrl.documentName ?? 'layout'
+      const what = stepThingsOf(this._scene.objects.values(), {
+        poseOf: id => this._service.worldPoseOf(id), armOf: judgedArmOf, jointsOf: id => shown[id]?.joints ?? null,
+      })
+      const file = stepBytes(name, what, when)
+      const left = (file?.left ?? what.left).map(l => `\n• ${l}`).join('')
+      if (!file) { this._uiView.showToast(`Nothing here can go into a STEP file.${left}`, { type: 'warn', duration: 15000 }); return }
+      const filename = downloadBlob(new Blob([file.bytes], { type: 'model/step' }), name, `-${when.replace(/[:.]/g, '-').slice(0, 19)}.step`, 'layout')
+      this._uiView.showToast(`Exported: ${filename} (${file.count} ${file.count === 1 ? 'part' : 'parts'})${left && `\nLeft out:${left}`}`, left ? { type: 'warn', duration: 15000 } : {})
+    } catch (err) {
+      console.error('[AppController] STEP export failed:', err)
+      this._uiView.showToast('The STEP file could not be made', { type: 'error' })
+    }
+  }
+
+  /** What the robots move, as a diagram other people can open and change (ADR-247). */
+  _exportFlow() {
+    const name = this._ctxCtrl.documentName ?? 'flow', file = flowBpmn(name, flowGraph(this._scene.objects.values()))
+    if (!file) {
+      this._uiView.showToast('Nothing says what is moved yet. Say it in Scene → Flow.', { type: 'warn', duration: 8000 })
+      return
+    }
+    const when = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const filename = downloadBlob(new Blob([file.text], { type: 'application/xml' }), name, `-${when}.bpmn`, 'flow')
+    const left = file.left.map(l => `\n• ${l}`).join('')
+    this._uiView.showToast(`Exported: ${filename}. Open it at bpmn.io.${left && `\nLeft out:${left}`}`, { ...(left ? { type: 'warn' } : {}), duration: left ? 15000 : 6000 })
   }
 
   // ── Scene JSON import ─────────────────────────────────────────────────────
@@ -5503,7 +5632,7 @@ export class AppController {
 
   /**
    * Parses the JSON text and shows the import modal.
-   * On confirmation, delegates to SceneService.importFromJson().
+   * On confirmation, replaces the whole project with the file's scene, or merges it in.
    * @param {string} filename
    * @param {string} jsonText
    */
@@ -5512,11 +5641,15 @@ export class AppController {
     try {
       parsed = parseImportJson(jsonText)
     } catch (err) {
+      if (/"version"\s*:\s*"context\//.test(jsonText)) {
+        this._uiView.showToast(`"${filename}" is a saved project — open it with Open ▾ → Open project.`, { type: 'warn' })
+        return
+      }
       this._uiView.showToast(`Import failed: ${toastReason(err)}`, { type: 'error' })
       return
     }
 
-    const choice = await this._uiView.showImportModal(filename)
+    const choice = await this._uiView.showImportModal(filename, { closesRequirements: this._ctxService.saysSomething })
     if (choice === null) return    // user cancelled
 
     const viewContext = {
@@ -5526,14 +5659,12 @@ export class AppController {
     }
 
     try {
-      const { imported, skipped } = await this._service.importFromJson(
-        parsed,
-        viewContext,
-        { clear: choice === 'clear' },
-      )
-      // The old scene is gone, so the steps that edited it lead nowhere: Undo
-      // said "Undo: Add Solid" and changed nothing.
-      if (choice === 'clear') this._commandStack.clear()
+      // Clearing takes the open requirements with the scene they described (ADR-242 D3);
+      // `contextLoaded` clears the undo steps, which edited what is gone.
+      if (choice === 'clear') this._ctxCtrl.exit()
+      const { imported, skipped } = choice === 'clear'
+        ? await this._ctxService.replaceWithScene(parsed, viewContext)
+        : await this._service.importFromJson(parsed, viewContext, { clear: false })
       // An import is no step of its own, but it is the user's to lose (#499).
       if (imported > 0) this._commandStack.noteUnrecordedWork()
       this._refreshUndoRedoState()
@@ -5568,3 +5699,4 @@ function _grabHandlesOf(obj) {
   return (obj instanceof CoordinateFrame) ? obj.localOffset : obj.corners
 }
 
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

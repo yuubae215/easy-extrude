@@ -443,7 +443,7 @@ const NO_ACTORS_NOTE = 'The document has no actors — add one to claim relation
  * its own with its own words — never a default actor (原則 #31): a claim needs
  * a claimant, and choosing one for the user would be inferring it (ADR-168 D5).
  *
- * @param {object|null} doc
+ * @param {ContextDoc|null} doc
  * @param {string|null} speaker   the chosen actor ref (null = nobody)
  * @param {string|null} lost      a speaker the document no longer has (said once, not silently dropped)
  * @returns {{current: string|null, choices: Array<{ref: string, label: string}>, note: string|null}|null}
@@ -517,3 +517,5 @@ export function unclaimedPanel({ doc, sceneList, speaker, claimedPairs, nameOf =
   })
   return { rows, canClaim, note }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

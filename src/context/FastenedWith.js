@@ -28,8 +28,8 @@ const called = (layout, ref) => `"${layout.entities.find(e => e.ref === ref)?.na
 /**
  * The document with every joint that has something moved by a value under it told how its two
  * ends stand. One that knows already, or whose body has a value of its own, stays as it is.
- * @param {object} doc @param {string[]} [changing]  bodies a value is about to change
- * @returns {object} the same document when no joint had to be told
+ * @param {ContextDoc} doc @param {string[]} [changing]  bodies a value is about to change
+ * @returns {ContextDoc} the same document when no joint had to be told
  */
 export function keepFastened(doc, changing = []) {
   const layout = doc.specification?.layout, joints = jointsOf(layout)
@@ -50,7 +50,7 @@ export function keepFastened(doc, changing = []) {
 /**
  * Why no value can be given a say in where this stands, or null: something else says it, or what
  * is fastened to it has a value of its own and would not come along.
- * @param {object|null} doc @param {string|null} ref
+ * @param {ContextDoc|null} doc @param {string|null} ref
  * @returns {string|null}
  */
 export function whyNotMoved(doc, ref) {
@@ -65,7 +65,7 @@ export function whyNotMoved(doc, ref) {
 
 /**
  * Before a joint is taken off: the body it carried is written where it stands.
- * @param {object} clone  written to @param {object} doc  with the joint still in it @param {any[]} joints  the ones that go
+ * @param {object} clone  written to @param {ContextDoc} doc  with the joint still in it @param {any[]} joints  the ones that go
  */
 export function letStand(clone, doc, joints) {
   if (!joints.some(carriesSource)) return
@@ -77,3 +77,5 @@ export function letStand(clone, doc, joints) {
     Object.assign(body, { position }, rotation.w === 1 && body.rotation == null ? {} : { rotation })
   }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -38,6 +38,7 @@ import {
   CLOSED, isMenuOpen, toggleMenu, closeMenu, descendTo, ascend, verbOf,
 } from '../../view/OverflowMenuState.js'
 import { iconMarkup } from '../../view/IconMarkup.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 
 // ── shared dropdown plumbing ──────────────────────────────────────────────
 
@@ -224,8 +225,14 @@ function useAvailabilityFacts() {
   return { bffConnected, contextLoaded }
 }
 
+/** The way into the help (ADR-249): pressing it opens the screen, there is nothing to choose first. */
+export function HelpButton() {
+  const callbacks = useUIStore(s => s.callbacks)
+  return <MenuTrigger icon="help" label="Help" menu={false} title={`Look up how to do something${hasFinePointer() ? ' (?)' : ''}`} onClick={() => callbacks.onOpenHelp?.()} />
+}
+
 /** Trigger button shared by every verb menu (and by the ⋯ overflow). */
-function MenuTrigger({ btnRef, open, onClick, icon, label, title, ariaLabel }) {
+function MenuTrigger({ btnRef, open = false, onClick, icon, label, title, ariaLabel, menu = true }) {
   const reduced = useReducedMotion()
   const { hovered, pressed, handlers } = useHoverPress()
   return (
@@ -234,7 +241,7 @@ function MenuTrigger({ btnRef, open, onClick, icon, label, title, ariaLabel }) {
       onClick={onClick}
       title={title}
       aria-label={ariaLabel}
-      aria-expanded={open}
+      aria-expanded={menu ? open : undefined}
       {...handlers}
       style={{
         padding: '4px 8px', background: hovered ? 'rgba(255,255,255,0.07)' : 'transparent',
@@ -249,7 +256,7 @@ function MenuTrigger({ btnRef, open, onClick, icon, label, title, ariaLabel }) {
       }}
     >
       <span dangerouslySetInnerHTML={iconMarkup(iconFor(icon))} style={{ display: 'flex' }} />
-      <span>{label} ▾</span>
+      <span>{label}{menu && ' ▾'}</span>
     </button>
   )
 }
@@ -343,13 +350,19 @@ export function MoreMenu() {
       {open && (
         <MenuSurface pos={pos} minWidth="220px" surfaceRef={surfaceRef}>
           {menu === null
-            ? OVERFLOW_VERBS.map((v, i) => {
-                const m = menuFor(v)
-                return (
-                  <MenuRow key={v} index={i} icon={m.icon} label={m.label} enabled reason={null}
-                           trailing="›" onSelect={() => setMenuState(s => descendTo(s, v))} />
-                )
-              })
+            ? (
+              <>
+                {OVERFLOW_VERBS.map((v, i) => {
+                  const m = menuFor(v)
+                  return (
+                    <MenuRow key={v} index={i} icon={m.icon} label={m.label} enabled reason={null}
+                             trailing="›" onSelect={() => setMenuState(s => descendTo(s, v))} />
+                  )
+                })}
+                <MenuRow index={OVERFLOW_VERBS.length} icon="help" label="Help" hint="Look up how to do something" enabled reason={null}
+                         onSelect={() => { close(); callbacks.onOpenHelp?.() }} />
+              </>
+            )
             : (
               <>
                 <MenuRow key="back" index={0} icon="back" label={menu.label} enabled reason={null}

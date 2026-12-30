@@ -21,7 +21,7 @@ export const STOOD_NOTE = 'Where it stood when it became a value to decide.'
 /** @param {number} x */
 export const tidy = (x) => Math.round(x * 1e6) / 1e6 + 0
 
-/** @param {object} doc @param {string} ref @returns {number|null} */
+/** @param {ContextDoc} doc @param {string} ref @returns {number|null} */
 export function decidedOf(doc, ref) {
   const d = decisionOnVariable(doc.decisions ?? [], ref)
   return d?.nominals?.[ref] ?? d?.nominal ?? null
@@ -70,7 +70,7 @@ export function goingWith(node, variable, times, by) {
 
 /**
  * A number that no longer goes with these values: it stays what it is today, and still goes with the others.
- * @param {any} node @param {(variable: string, times: number) => boolean} gone @param {object} doc
+ * @param {any} node @param {(variable: string, times: number) => boolean} gone @param {ContextDoc} doc
  */
 export function notGoingWith(node, gone, doc) {
   const sum = sumOf(node)
@@ -85,7 +85,7 @@ export function moved(node, by) {
   return sum ? written({ ...sum, base: sum.base + by }) : { $expr: `${markerOf(node) === '$expr' ? `(${node.$expr})` : node[markerOf(node)]} ${by < 0 ? '-' : '+'} ${plain(by)}` }
 }
 
-/** The variables a marker reads, and how it says it; null for a number. @param {object|null} doc @param {any} node */
+/** The variables a marker reads, and how it says it; null for a number. @param {ContextDoc|null} doc @param {any} node */
 export function readsValue(doc, node) {
   const marker = markerOf(node)
   return marker ? { variables: variableRefsOf(node, new Map((doc?.variables ?? []).map(v => [v.ref, v]))), says: String(node[marker]) } : null
@@ -93,19 +93,19 @@ export function readsValue(doc, node) {
 
 /**
  * The values of the document a number in this unit could read: one number each.
- * @param {object|null} doc @param {string} unit
- * @returns {{ref: string, description: string|null, domain: [number, number], decided: number|null}[]}
+ * @param {ContextDoc|null} doc @param {string} unit
+ * @returns {{ref: string, description: string|null, domain: number[], decided: number|null}[]}
  */
 export const linkableValues = (doc, unit) => (doc?.variables ?? [])
   .filter(v => (ALSO[v.unit] ?? v.unit) === unit && !v.region && Array.isArray(v.domain) && v.domain.every(Number.isFinite))
   .map(v => ({ ref: v.ref, description: v.description ?? null, domain: v.domain, decided: decidedOf(doc, v.ref) }))
 
-const refsOf = (doc) => new Set(Object.values(doc ?? {}).filter(Array.isArray).flat().map(e => e?.ref))
-/** A name of `stem_what` nothing in the document has. @param {object|null} doc @param {string} stem @param {string} what */
+const refsOf = (/** @type {ContextDoc} */ doc) => new Set(Object.values(doc ?? {}).filter(Array.isArray).flat().map(e => e?.ref))
+/** A name of `stem_what` nothing in the document has. @param {ContextDoc|null} doc @param {string} stem @param {string} what */
 export function freeValueName(doc, stem, what) {
   return freeRef(doc, `v_${stem}_${what}`.replace(/\W+/g, '_'))
 }
-function freeRef(doc, stem) {
+function freeRef(/** @type {ContextDoc} */ doc, stem) {
   const taken = refsOf(doc)
   let ref = stem
   for (let n = 2; taken.has(ref); n++) ref = `${stem}_${n}`
@@ -119,7 +119,7 @@ function freeRef(doc, stem) {
 
 /**
  * What stands in the way of this link, in words, or null.
- * @param {object|null} doc @param {number} now  the number of today @param {Link} link
+ * @param {ContextDoc|null} doc @param {number} now  the number of today @param {Link} link
  * @param {{unit: string, above?: number, least?: number}} [kind]  `above` / `least` — what the number must stay above, or not go below
  */
 export function whyNotLink(doc, now, { variable, isNew, zeroAt, domain }, { unit, above, least } = { unit: NUMBER_UNIT.LENGTH }) {
@@ -160,7 +160,7 @@ export function takeValue(clone, now, link, kind) {
 
 /**
  * The number a marker stands for, to write in its place.
- * @param {any} node @param {object} doc
+ * @param {any} node @param {ContextDoc} doc
  * @throws {Error} while its value is not decided
  */
 export function numberOf(node, doc) {
@@ -178,3 +178,5 @@ export function dropStoodProposals(clone, mine) {
   const read = new Set([...variablesReadIn(clone.specification?.layout, clone), ...variablesReadIn(clone.acceptance, clone), ...(clone.requirements ?? []).flatMap(r => r.constrains ?? [])])
   clone.decisions = (clone.decisions ?? []).filter(d => !(d.rationale === STOOD_NOTE && d.status === 'proposed' && variablesDecidedBy(d).every(v => mine.includes(v) && !read.has(v))))
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -268,7 +268,8 @@ export function sceneStartToast(plan, sceneJson) {
   const entered = new Set(plan.sceneIds)
   const left = (sceneJson.objects ?? []).filter(o => !entered.has(o.id)).map(o => `"${o.name ?? o.id}"`)
   const n = plan.entities.length
-  const stayed = left.length === 0 ? '' : ` ${left.join(', ')} ${left.length === 1 ? 'stays' : 'stay'} on the screen only.`
+  const stayed = left.length === 0 ? '' : ` ${left.join(', ')} ${left.length === 1 ? 'is' : 'are'} not in the requirements; the saved file keeps ${left.length === 1 ? 'it' : 'them'} beside.`
+  if (n === 0) return `Started empty requirements.${stayed}`
   return `Started the requirements with the ${n === 1 ? '1 thing' : `${n} things`} on the screen.${stayed}`
 }
 

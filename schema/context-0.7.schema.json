@@ -100,6 +100,11 @@
         "$ref": "#/$defs/proposal"
       }
     },
+    "kpiCatalog": {
+      "description": "ADR-049 Phase 2: this project's own list of the KPIs each discipline has to answer, in place of the built-in one. A row is a KPI name, or the KPI with its unit and expression as RoleKpiCatalog.js has it.",
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } }] } }
+    },
     "criteriaAgreement": {
       "description": "ADR-165 D5. The end users' agreement to the criteria line (every end user × {mix, expectation, weight per element}). `agreed` is the snapshot every end user agreed to (version 1 the first time, the current version on a re-hearing); `pending` gathers agreements toward the next completion. Status, current version and drift are derived (CriteriaLine.js) — never stored.",
       "type": "object",
@@ -203,6 +208,18 @@
     },
     "specification": {
       "$ref": "#/$defs/specification"
+    },
+    "onScreen": {
+      "description": "ADR-243 (additive within context/0.7): what was on the screen and in no document when the file was saved — measurements, STEP shapes, things nobody wrote requirements for — in the scene file's own words (scene-1.5.schema.json, where the shape of each entry is said), except that a STEP shape's numbers may be packed without loss (ADR-244, src/context/PackedShape.js). No part of the document: no rule, check or trace reads it. Absent = the document says it all.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "objects"],
+      "properties": {
+        "version": { "type": "string" },
+        "objects": { "type": "array", "items": { "type": "object" } },
+        "links": { "type": "array", "items": { "type": "object" } },
+        "unclaimedRelations": { "type": "array", "items": { "type": "object" } }
+      }
     },
     "acceptance": {
       "type": "array",
@@ -1462,7 +1479,7 @@
           }
         },
         "transfers": {
-          "description": "ADR-178 S2: WHAT this robot moves, FROM where TO where. Mirrors layout-1.1 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.",
+          "description": "ADR-178 S2: WHAT this robot, or this person (ADR-248 D3), moves, FROM where TO where. Mirrors layout-1.1 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.",
           "type": "array",
           "items": {
             "type": "object",

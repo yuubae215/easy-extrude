@@ -103,7 +103,7 @@ export function pileOf({ size, room, count, heap, first, seed }) {
   }
 
   /** Lying on a point of its underside's middle, turned by `yaw` and then tilted with the ground. */
-  function laid(under, yaw, [sx, sy], turn, height) {
+  function laid(under, yaw, /** @type {number[]} */ [sx, sy], turn, height) {
     const long = Math.hypot(sx, sy, 1), n = { x: -sx / long, y: -sy / long, z: 1 / long }
     const along = { x: Math.cos(yaw), y: Math.sin(yaw), z: sx * Math.cos(yaw) + sy * Math.sin(yaw) }, l = Math.hypot(along.x, along.y, along.z)
     const x = { x: along.x / l, y: along.y / l, z: along.z / l }, y = { x: n.y * x.z - n.z * x.y, y: n.z * x.x - n.x * x.z, z: n.x * x.y - n.y * x.x }
@@ -138,7 +138,7 @@ export function liesOn(upper, lower, size) {
   return FEEL_DOWN.some(down => touches(boxOf({ ...upper, position: { ...p, z: p.z - down } }, size), under, -INTO))
 }
 
-/** Where a function with one valley is lowest between the steepest slopes. @returns {[number, number]} */
+/** Where a function with one valley is lowest between the steepest slopes. @returns {number[]} */
 function lowest(f) {
   let [a, b] = [-STEEPEST, STEEPEST]
   for (let i = 0; i < 10; i++) { const p = a + (b - a) / 3, q = b - (b - a) / 3; if (f(p) <= f(q)) b = q; else a = p }

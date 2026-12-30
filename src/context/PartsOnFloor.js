@@ -51,7 +51,7 @@ function intoTray(holder) {
 
 /**
  * @param {import('./SupplySurvey.js').SupplyAsked} o @param {{holder: string, arrangement: string, places: import('./LyingPlaces.js').LyingPlace[]}} lying
- * @returns {{blockedBy: string[]}|{slope: number, is: typeof IN_A_HEAP}|{slope: number, each: (import('../robotics/restsOn.js').Rests|null)[]}|null}  null = the tray is level: nothing moves
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{slope: number, is: typeof IN_A_HEAP}|{slope: number, each: (import('../robotics/restsOn.js').Rests|null)[]}|null>}  null = the tray is level: nothing moves
  */
 export function restsIn(o, lying) {
   const holder = holderIn(o, lying), { way, turn, point } = intoTray(holder), down = way({ x: 0, y: 0, z: -1 }), slope = Math.acos(Math.min(1, -down.z)) * 180 / Math.PI
@@ -65,7 +65,7 @@ export function restsIn(o, lying) {
 }
 
 /**
- * @typedef {{blockedBy: string[]}|{is: typeof IN_A_HEAP}|{ways: Record<string, number>, best: import('../robotics/pushAside.js').Aside & {lean: number}}} AsideTold
+ * @typedef {import('../types/one-of').OneOf<{blockedBy: string[]}|{is: typeof IN_A_HEAP}|{ways: Record<string, number>, best: import('../robotics/pushAside.js').Aside & {lean: number}}>} AsideTold
  *   `ways`: how many ways to hold it come to each of `ASIDE`; `best`: the best of them, the one that moves least, `lean` how far the hand leans there, degrees
  */
 
@@ -97,7 +97,7 @@ export function* asideFor(o, lying, index, holds) {
     }
     return false
   }
-  const count = Object.fromEntries(Object.values(ASIDE).map(is => [is, 0])), order = Object.values(ASIDE), far = (a) => a.moved.reduce((sum, m) => sum + m.far, 0)
+  const count = Object.fromEntries(Object.values(ASIDE).map(is => [is, 0])), order = /** @type {string[]} */ (Object.values(ASIDE)), far = (a) => a.moved.reduce((sum, m) => sum + m.far, 0)
   let best = null
   for (const i of holds) {
     yield

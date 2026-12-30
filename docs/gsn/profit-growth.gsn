@@ -1245,13 +1245,85 @@ labels meta-goal, term-profit
 
                 goal SupportCostMinimized
                 uuid 3bf47205-f6df-4673-aa5f-74523c6a02fb
-                summary "C_support: ユーザが自力で価値に到達でき、取り返しのつかない操作を黙って受けないため、問い合わせ由来のサポート工数が最小化されている。支えは 1 本入ったが問い合わせ量は未測定 (SupportEvidenceUnset)"
+                summary "C_support: ユーザが自力で価値に到達でき、取り返しのつかない操作を黙って受けないため、問い合わせ由来のサポート工数が最小化されている。支えは 4 本入ったが問い合わせ量は未測定 (SupportEvidenceUnset)"
                 state ToBeDeveloped
                 labels term-c-support, admits-safety
 
                     assumption SupportEvidenceUnset
                     uuid 2eac608c-aed7-4fc4-b5bf-25a865236ecf
                     summary "プレースホルダ: UsersReachGraspValue と同じ改善が経費側にも効く (入力できないユーザは問い合わせに来る) — 枝は売上側に吊ったが寄与は両側。測定手段は未設定"
+
+                    solution Adr253Tree
+                    uuid be448940-e6ed-4f54-b16f-e356c5dbabee
+                    summary "ADR-253 の論証木 (top goal TheHelpIsReadInOnesOwnLanguage) を吊る。C_support を下げる: 読む人の言葉で手順が読め、二つの言葉が別のことを言わない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-253-the-help-is-read-in-japanese-or-english.gsn"
+
+                    solution Adr252Tree
+                    uuid 1dc695af-2c2d-4a35-ad20-74c7fbf7dddf
+                    summary "ADR-252 の論証木 (top goal TheHelpIsReadBeforeTheAppIsOpened) を吊る。C_support を下げる: アプリを開く前の人も同じヘルプを読め、二つのヘルプが食い違わない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-252-the-help-is-read-on-github-too.gsn"
+
+                    solution Adr251Tree
+                    uuid c9377e2f-153e-4e16-abba-496fce6a8d3f
+                    summary "ADR-251 の論証木 (top goal TheHelpIsSeen) を吊る。C_support を下げる: 手順を読んだ人が、どのボタンか、指をどう動かすかを、読み解かずに分かる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-251-the-help-shows-the-button-and-draws-the-gesture.gsn"
+
+                    solution Adr250Tree
+                    uuid 31c86849-8c63-4edc-9319-ae5ffdd31b14
+                    summary "ADR-250 の論証木 (top goal WhatIsAPlaceIsSaid) を吊る。C_support を下げる: 何を置き場にするかで迷わず、まだ何も無い所もその場で置き場にできる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-250-a-place-is-where-things-change-hands.gsn"
+
+                    solution Adr249Tree
+                    uuid af8c08c8-aba0-48fd-90e1-b804bc73a907
+                    summary "ADR-249 の論証木 (top goal TheWayIsFoundFromTheWish) を吊る。C_support を下げる: 操作を忘れた人が、アプリの中で、やりたいことから手順に着ける。手順は画面と食い違わない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-249-help-is-looked-up-by-what-one-wants-to-do.gsn"
+
+                    solution Adr248Tree
+                    uuid 6af44a49-3506-48f0-9d26-096a18046997
+                    summary "ADR-248 の論証木 (top goal TheFlowIsJoinedWhereItIsSeen) を吊る。C_support を下げる: レーンをまたぐ流れを、図を見ながらつなげて、書き出してから気づくことが無い。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-248-the-flow-is-seen-and-joined-in-the-app.gsn"
+
+                    solution Adr247Tree
+                    uuid 560dc169-6365-4de8-9410-0bd0efbaf773
+                    summary "ADR-247 の論証木 (top goal TheFlowIsReadWithoutTheApp) を吊る。C_support を下げる: どのロボットが、何をどこからどこへ運ぶかを、このアプリを持たない人が読めて、直せる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-247-the-declared-flow-goes-out-as-bpmn.gsn"
+
+                    solution Adr246Tree
+                    uuid ba8612a6-f3f9-4f8e-a69d-4dfb73e9e957
+                    summary "ADR-246 の論証木 (top goal TheReceiverEditsInsteadOfRedrawing) を吊る。C_support を下げる: 決めた配置を受け取った人が、CAD で描き直さずに、測って、直せる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-246-a-decided-layout-goes-out-as-step.gsn"
+
+                    solution Adr245Tree
+                    uuid 64020373-4186-49cd-9e71-7a1afdd6c735
+                    summary "ADR-245 の論証木 (top goal AWrongFieldIsSeenBeforeItRuns) を吊る。C_support を下げる: 要件の文書を扱うコードで、欄の名前や値の種類を書き間違えたら、動かす前に分かる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-245-the-types-of-the-data-come-from-its-schema.gsn"
+
+                    solution Adr244Tree
+                    uuid e0e83bfe-96a2-43de-a306-6b6cea065941
+                    summary "ADR-244 の論証木 (top goal AFileSaysWhatItIsFor) を吊る。どのファイルを何に使うかが押す前に名前で分かり、保存したファイルは形を変えずに小さい。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-244-save-is-the-project-and-export-is-the-model-only.gsn"
+
+                    solution Adr243Tree
+                    uuid a21a98f1-55a0-4e4d-a250-15605ebc81aa
+                    summary "ADR-243 の論証木 (top goal OneFileBringsTheScreenBack) を吊る。要件ファイルを保存して開けば、測った線も STEP の形も含めて画面が元に戻る。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-243-the-requirements-file-keeps-what-is-only-on-the-screen.gsn"
+
+                    solution Adr242Tree
+                    uuid 4d979af9-f91f-4d28-bdb4-ffa706a5d6fe
+                    summary "ADR-242 の論証木 (top goal TheFileOpensAsTheSameScene) を吊る。書き出したシーンのファイルを開くと同じシーンが戻り、前の文書の物は戻ってこない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-242-the-scene-file-is-a-copy-of-the-screen.gsn"
 
                     solution Adr134Tree
                     uuid 1193c803-7251-40b1-b3b1-b05219e1622d

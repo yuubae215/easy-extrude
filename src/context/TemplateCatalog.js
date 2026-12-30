@@ -20,11 +20,11 @@
  * @property {string} name        — display title
  * @property {string} description — one-line summary shown on the card
  * @property {string} category    — grouping label (e.g. 'Starter', 'Robot Cell')
- * @property {{kind:'blank'}|{kind:'example', file:string}} source
+ * @property {{kind: 'blank'|'example', file?: string}} source   `file` is there for an example
  *           — how the doc is obtained: built from `createBlankDoc`, or a bundled
  *             example JSON resolved by the controller's import map.
- * @property {boolean} [together] — open the bar that tries its values together (ADR-215)
- * @property {boolean} [wizard] — start the guided-intake wizard right after the
+ * @property {boolean} [together]  open the bar that tries its values together (ADR-215)
+ * @property {boolean} [wizard]  start the guided-intake wizard right after the
  *           doc is adopted (ADR-063 Phase 5 — the gallery is a wizard entry point).
  */
 

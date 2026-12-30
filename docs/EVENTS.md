@@ -318,15 +318,17 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 | Key | Condition | Action |
 |-----|-----------|--------|
 | `Tab` | Not in grab.active / faceExtrude.active | Toggle mode (object ↔ edit) — while a grab or drag shows live offers, Tab steps them instead (§提案の帯) |
+| `?` | Not in an operation | Open the help (ADR-249). While it is open the other keys wait; `Escape` closes it |
+| `N` | Not in an operation | Open / close Properties |
 | `F` / `Home` | Not in an operation | `focusSelection()` — smooth camera flight framing the selection (or whole scene), ADR-068 |
 | `Escape` | During any operation | Cancel (grab, faceExtrude, rectSel, sketch, rotate, measure) |
 | `Enter` | During any operation | Confirm (grab → `_confirmGrab()`, faceExtrude → `_confirmFaceExtrude()`, 2d-sketch → `_enterExtrudePhase()`) |
 | `Ctrl+Z` | All modes | `_commandStack.undo()` |
 | `Ctrl+Y` | All modes | `_commandStack.redo()` |
-| `Ctrl+E` | Object Mode | Export scene JSON |
-| `Ctrl+I` | Object Mode | Show scene JSON import modal |
-| `Ctrl+S` | Object Mode | Save scene (BFF) |
-| `Ctrl+O` | Object Mode | Load scene (BFF) |
+| `Ctrl+E` | Object Mode | Export model only (ADR-244) |
+| `Ctrl+I` | Object Mode | Import a model (ADR-244) |
+| `Ctrl+S` | All modes | Save project (ADR-244) |
+| `Ctrl+O` | All modes | Open project (ADR-244) |
 
 ### Object Mode
 

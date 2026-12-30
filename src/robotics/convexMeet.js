@@ -6,7 +6,7 @@
  * @module robotics/convexMeet
  */
 
-/** @typedef {[number, number, number]} V3 */
+/** x, y, z. @typedef {number[]} V3 */
 /** `normals` and `edges` are directions; opposite ones count once. @typedef {{points: V3[], normals: V3[], edges: V3[]}} Convex */
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]

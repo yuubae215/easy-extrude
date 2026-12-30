@@ -25,13 +25,13 @@ import { buildRefMap } from '../layout/LayoutCompiler.js'
 export const AGAINST_AXES = Object.freeze(['x', 'y', 'z'])
 
 /** Layout entities in the document's specification (the 3D things). */
-function layoutEntities(doc) {
+function layoutEntities(/** @type {ContextDoc} */ doc) {
   return doc?.specification?.layout?.entities ?? []
 }
 
 /**
  * The declared comparison for one question target, or null when none is declared.
- * @param {object} doc — a Context DSL document
+ * @param {ContextDoc} doc — a Context DSL document
  * @param {string} about — the OpenQuestion's `about`, `"<factRef>.attrs.<key>"`
  * `objectId` is the id the layout compiler gives that thing in the scene, so the
  * card can ask whether it is in 3D now (it may be deleted — ADR-189) before it
@@ -46,13 +46,13 @@ export function againstOf(doc, about) {
   if (!row) return null
   const entity = layoutEntities(doc).find(e => e.ref === row.ref)
   if (!entity?.dimensions || !AGAINST_AXES.includes(row.axis)) return null   // the validator reports it
-  return { ref: row.ref, axis: row.axis, name: entity.name ?? row.ref, size: { ...entity.dimensions },
+  return { ref: row.ref, axis: row.axis, name: entity.name ?? row.ref, size: /** @type {{x: number, y: number, z: number}} */ ({ ...entity.dimensions }),
     objectId: buildRefMap([entity]).get(row.ref) }
 }
 
 /**
  * Meaning errors of every `against` row (shape is the schema's job).
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @returns {string[]}
  */
 export function againstErrors(doc) {
@@ -77,3 +77,5 @@ export function againstErrors(doc) {
   }
   return errors
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

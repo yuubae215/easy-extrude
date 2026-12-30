@@ -1,0 +1,150 @@
+GOALS adr_250_a_place_is_where_things_change_hands
+
+goal WhatIsAPlaceIsSaid
+uuid 2e5cf425-9d98-4765-9dad-5e044727df4b
+summary "ADR-250 は C_support を下げる: 何を置き場にするかで迷わず、まだ何も無い所もその場で置き場にできる"
+state Approved
+labels schema-adr, adr-250, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-250-a-place-is-where-things-change-hands.md"
+
+    context HowItWasBefore
+    uuid 529dc1c6-9b9a-4d92-bc48-744ff327c618
+    summary "現状: 置き場の定義が無く、Hub を置き場にしても種類が空白になる (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid fd0bc888-e025-4699-8aaf-9359b8f1872c
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid afaf85b5-bff4-4ac8-962f-f90f1724159c
+        summary "結論まで安く速く着く: 宣言を増やさず、今ある Hub を図の中から足してみる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid ca39f583-2015-408d-9d68-2301f93bbad8
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid a150107d-a7d9-4e4b-80c4-8ee82feda1db
+                summary "1 段で、要件から来たロボットと人が新しい Hub でつながると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 48af965b-b179-4438-b0c5-46a1a971a5d7
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 45cf9732-4798-460b-b3e8-57946faa5832
+                    summary "スマホの幅で、ロボットが新しい Hub へ置き、人がそこから取れることを問う"
+                    artifacts
+                    - "e2e/flow-picture-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 835b95d4-4830-4b88-9de5-4d27e53a8bd0
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid a6429e7f-ca00-4c4e-9d3b-e65ff501be9a
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 21c4370b-bec0-42c0-a486-9b229380daf4
+                summary "持ち手が変わる所を置き場と呼ぶ"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 8511b82d-cd9c-4e12-a921-ae6f96c8100c
+                    summary "一般形: 街のノードの定義を物の流れに当てる。崩れ: 街のノードには人が入るが、置き場には物が置かれる"
+
+                    justification D1Rejected
+                    uuid 1e0dc885-8de9-4621-8033-17da9fd59a8b
+                    summary "却下: flowNode と placeType をまとめる — 物の種類と場所の意味が混ざる"
+
+                    solution D1Evidence
+                    uuid dd5322b4-de09-4fc3-bcc5-2ed7c696bc3d
+                    summary "Hub が hub と書かれ、箱の種類の言葉は変わらないことを問う"
+                    artifacts
+                    - "src/service/FlowExporter.test.js"
+
+                goal D2Decision
+                uuid cc5b94af-d0d5-4cb5-9a93-8373e3cd4fc7
+                summary "図の中で Hub を足す"
+                labels decision-D2
+
+                    context D2Form
+                    uuid a68c4ffe-2402-4e46-aeda-0c642ab49878
+                    summary "一般形: 今いる所で足りない物を足す"
+
+                    justification D2Rejected
+                    uuid e2348a9a-cb58-43cd-912d-d580bf90e3cf
+                    summary "却下: 3D で足してから戻る — 言いかけた運搬を忘れる"
+
+                    solution D2Evidence
+                    uuid 804b20d1-debd-4069-ac69-84a53a5973ef
+                    summary "足した Hub が選ばれ、次に取る人を聞くことを問う"
+                    artifacts
+                    - "e2e/flow-picture-phone.spec.js"
+
+                goal D3Decision
+                uuid 94010574-e136-4a58-a97f-79fcba751f88
+                summary "名指しした運搬と一緒に要件へ入れる"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 06c2983a-d616-4c50-82eb-0a90f29f04fa
+                    summary "一般形: 参照と参照先を 1 回で書く"
+
+                    justification D3Rejected
+                    uuid 09081e46-b752-4653-9ea2-2b74cd2bcc34
+                    summary "却下: 断って理由を言う — 直し方が画面の外にある"
+
+                    solution D3Evidence
+                    uuid c82e0a4d-4c86-4f84-b6b1-37a2f44fe48f
+                    summary "元に戻すと Hub と運搬が一緒に消えることを問う"
+                    artifacts
+                    - "e2e/flow-picture-phone.spec.js"
+
+                goal D4Decision
+                uuid 9471f6d1-f26c-45ff-8c0a-7209a0b6dd83
+                summary "線は箱を突き抜けない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 55c468c0-41eb-4d52-aee2-05d322c7abec
+                    summary "一般形: 図の線は順番を言う"
+
+                    justification D4Rejected
+                    uuid f18e593c-98c3-489d-aca3-72bbe3029a27
+                    summary "却下: 線を箱の後ろに隠す — 順に起きると読める"
+
+                    solution D4Evidence
+                    uuid 14b99773-198a-405d-b533-ad9e9b70c6a9
+                    summary "同じ段に箱が重なっても線が箱を横切らないことを問う"
+                    artifacts
+                    - "src/domain/flowGraph.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 4c34e449-46e5-461e-bd1e-b1c1f7303809
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid c78759cd-c392-4e8f-8f0b-42b12894accb
+            summary "残しと崩れごとに論じる"
+
+                goal ThePlaceIsForThings
+                uuid d1766d19-254e-416d-a343-64e58b213174
+                summary "街のノードと違い、置き場は物のための点であることを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 7fea424b-87ed-4ba8-a903-0500e0dfda68
+                    summary "崩れを開き直す条件: 人の通り道の集まる所も同じ図に描きたい場面が出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid 8cc7d73b-16bf-4202-80d2-c34c7c633234
+                    summary "置き場の種類の言葉が物の流れの言葉であることを見る"
+                    artifacts
+                    - "src/service/FlowExporter.test.js"

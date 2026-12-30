@@ -46,6 +46,12 @@ export class ImportedMesh {
     this._mesh = null
     /** @type {import('./meshElements.js').MeshElements|null}  read from `_mesh` when first asked for */
     this._elements = null
+    /**
+     * The STEP file it was read from, as `domain/stepImport` keeps it, and which axis of it
+     * points up (ADR-246 D3); null = not kept, so it cannot go out as STEP.
+     * @type {import('./stepImport.js').StepOriginal|null}
+     */
+    this.original = null
     /** The low corner of the triangles: where `_corners8[0]` is while nothing has moved. */
     this._low = new THREE.Vector3()
   }
@@ -117,11 +123,16 @@ export class ImportedMesh {
     return { center: this._placer()(ball.center), reach: ball.radius }
   }
 
+  /** Where the frame its triangles were read in stands now: a point p of them is at rotation * p + position. */
+  placement() {
+    const { orientation: rotation } = this
+    return { rotation, position: this._corners8[0].clone().sub(this._low.clone().applyQuaternion(rotation)) }
+  }
+
   /** @returns {(p: THREE.Vector3) => THREE.Vector3}  from the frame of the mesh to where the shape is now */
   _placer() {
-    const { orientation } = this
-    const by = this._corners8[0].clone().sub(this._low.clone().applyQuaternion(orientation))
-    return (p) => p.clone().applyQuaternion(orientation).add(by)
+    const { rotation, position } = this.placement()
+    return (p) => p.clone().applyQuaternion(rotation).add(position)
   }
 
   /** Renames the entity. */

@@ -46,7 +46,7 @@ export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place', 'can
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {{enclosed: Array<{name: string, corners: object[]}>}} more  as in `judgeArmPredicate`
- * @returns {{blockedBy: string[]}|{target: object, r: object, arm: import('./ArmPreconditions.js').Arm, put: {pose: object, turns: number[], said: boolean}|null, obstacles: object[], said: object, isCup: boolean}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{target: object, r: object, arm: import('./ArmPreconditions.js').Arm, put: {pose: object, turns: number[], said: boolean}|null, obstacles: object[], said: object, isCup: boolean}>}
  * @throws {MalformedSensingPredicate}
  */
 export function readHold(p, layout, armOf, { enclosed }) {
@@ -73,7 +73,7 @@ export function readHold(p, layout, armOf, { enclosed }) {
   const arm = armOf(r.modelId)
   const { target } = t
   const { obstacles, said } = around.of(p, r, arm, enclosed, Math.hypot(target.size.x, target.size.y, target.size.z))
-  return { target, r, arm, put, obstacles, said, isCup: r.hand.kind === GRIPPER_KIND.SUCTION }
+  return { target, r, arm, put: /** @type {any} */ (put), obstacles, said, isCup: r.hand.kind === GRIPPER_KIND.SUCTION }
 }
 
 /**
@@ -82,12 +82,12 @@ export function readHold(p, layout, armOf, { enclosed }) {
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {{enclosed: Array<{name: string, corners: object[]}>, holds?: number[]}} [more]  as in `judgeArmPredicate`; `holds`: which of `waysToHold` are asked, null = all
- * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}>}
  * @throws {MalformedSensingPredicate}
  */
 export function judgeHolds(p, layout, armOf, { enclosed, holds } = { enclosed: [] }) {
   const read = readHold(p, layout, armOf, { enclosed })
-  if (read.blockedBy) return read
+  if (read.blockedBy) return /** @type {any} */ (read)
   const { kind } = p
   const { target, r, arm, put, obstacles, said, isCup } = read
   const all = waysToHold(r.hand, target.size, p.gripDepth ?? 0), grips = holds ? holds.map(i => all[i]) : all

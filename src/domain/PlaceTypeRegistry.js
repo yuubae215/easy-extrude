@@ -79,7 +79,7 @@ export const PLACE_TYPES = [
     group:       'Point',
     geometry:    'point',
     color:       '#F39C12',
-    description: 'Junctions / datum points — junctions, doorways, datum holes, fixture points',
+    description: 'Where things change hands or paths meet — hand-over spots, junctions, doorways, datum holes',
   },
   {
     name:        'Anchor',

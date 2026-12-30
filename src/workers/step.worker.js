@@ -5,11 +5,11 @@
  * means ending the worker; that also gives back the memory it took.
  *
  * In:  the file's `ArrayBuffer` (transferred)
- * Out: `{ready: true}` once the library runs, then the answer of `readStep`
+ * Out: `{ready: true}` once the library runs, then the answer of `readStep`, with `file`, the file itself to keep
  */
 import occtimportjs from 'occt-import-js'
 import wasmUrl from 'occt-import-js/dist/occt-import-js.wasm?url'
-import { readStep, STEP_FAILURE } from '../domain/stepImport.js'
+import { keptFile, readStep, STEP_FAILURE } from '../domain/stepImport.js'
 
 self.onmessage = async ({ data }) => {
   let occt
@@ -21,7 +21,8 @@ self.onmessage = async ({ data }) => {
     return
   }
   self.postMessage({ ready: true })
-  const answer = readStep(occt, new Uint8Array(data))
+  const bytes = new Uint8Array(data)
+  const answer = readStep(occt, bytes)
   const { positions, normals, indices } = answer.mesh ?? {}
-  self.postMessage(answer, [positions, normals, indices].filter(Boolean).map(a => a.buffer))
+  self.postMessage(answer.failure ? answer : { ...answer, file: keptFile(bytes) }, [positions, normals, indices].filter(Boolean).map(a => a.buffer))
 }

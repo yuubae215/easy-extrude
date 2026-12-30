@@ -50,9 +50,9 @@ export function createBlankDoc(name = 'New Project') {
 /**
  * Add an actor to the doc (input-immutable).
  *
- * @param {object} doc
- * @param {{ ref: string, role: string, discipline?: string }} actor
- * @returns {object} new doc
+ * @param {ContextDoc} doc
+ * @param {import('../types/context-doc').Actor} actor
+ * @returns {ContextDoc} new doc
  */
 export function addActor(doc, actor) {
   const clone = _clone(doc)
@@ -63,9 +63,9 @@ export function addActor(doc, actor) {
 /**
  * Add a given fact to the doc (input-immutable).
  *
- * @param {object} doc
- * @param {{ ref: string, subject: string, attrs: object, status: string, evidence?: string[], note?: string }} fact
- * @returns {object} new doc
+ * @param {ContextDoc} doc
+ * @param {import('../types/context-doc').Fact} fact
+ * @returns {ContextDoc} new doc
  */
 export function addFact(doc, fact) {
   const clone = _clone(doc)
@@ -76,9 +76,9 @@ export function addFact(doc, fact) {
 /**
  * Add a shared design variable to the doc (input-immutable).
  *
- * @param {object} doc
- * @param {{ ref: string, unit: string, domain: [number, number], description?: string }} variable
- * @returns {object} new doc
+ * @param {ContextDoc} doc
+ * @param {import('../types/context-doc').Variable} variable
+ * @returns {ContextDoc} new doc
  */
 export function addVariable(doc, variable) {
   const clone = _clone(doc)
@@ -91,9 +91,9 @@ export function addVariable(doc, variable) {
  * Admissible interval `[lo, hi)` is `stated`; the validator promotes it to
  * `derived` once the KPI backing is satisfiable (ADR-049 §2.2 / R9).
  *
- * @param {object} doc
- * @param {{ ref: string, by: string, kpi: {name:string,expr:string,unit:string}, criterion: {op:string,value:number}, constrains: string[], negotiability: string, admissible: {interval:[number,number],source:'stated'}, evidence?: string[], note?: string }} requirement
- * @returns {object} new doc
+ * @param {ContextDoc} doc
+ * @param {import('../types/context-doc').Requirement} requirement
+ * @returns {ContextDoc} new doc
  */
 export function addRequirement(doc, requirement) {
   const clone = _clone(doc)
@@ -115,9 +115,9 @@ export function addRequirement(doc, requirement) {
 
 /**
  * Replace the actor sharing `actor.ref` with `actor` (input-immutable).
- * @param {object} doc
- * @param {{ ref: string, role: string, discipline?: string }} actor
- * @returns {object} new doc
+ * @param {ContextDoc} doc
+ * @param {import('../types/context-doc').Actor} actor
+ * @returns {ContextDoc} new doc
  */
 export function updateActor(doc, actor) {
   const clone = _clone(doc)
@@ -127,9 +127,9 @@ export function updateActor(doc, actor) {
 
 /**
  * Replace the variable sharing `variable.ref` with `variable` (input-immutable).
- * @param {object} doc
- * @param {{ ref: string, unit: string, domain: [number, number], description?: string }} variable
- * @returns {object} new doc
+ * @param {ContextDoc} doc
+ * @param {import('../types/context-doc').Variable} variable
+ * @returns {ContextDoc} new doc
  */
 export function updateVariable(doc, variable) {
   const clone = _clone(doc)
@@ -140,9 +140,9 @@ export function updateVariable(doc, variable) {
 /**
  * Replace the requirement sharing `requirement.ref` with `requirement`
  * (input-immutable).
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {object} requirement — full requirement entry (same shape as addRequirement)
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function updateRequirement(doc, requirement) {
   const clone = _clone(doc)
@@ -179,12 +179,12 @@ export function updateRequirement(doc, requirement) {
  * carrier entity for a pose would fabricate geometry (原則 #11), the same reason
  * `setEntityGraspFeature` refuses to.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  Layout DSL entity ref
  * @param {{position?: {x:number,y:number,z:number},
  *          rotation?: {x:number,y:number,z:number,w:number},
  *          vertices?: Array<{x:number,y:number,z:number}>}} pose  `vertices` = a line's or a region's
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setEntityPose(doc, ref, pose) {
   const clone    = _clone(doc)
@@ -194,7 +194,7 @@ export function setEntityPose(doc, ref, pose) {
   if (i === -1) return clone
   if (pose?.position) {
     const p = pose.position
-    entities[i].position = keepRead(entities[i].position ?? entities[i].translation, p)
+    entities[i].position = keepRead(entities[i].position ?? /** @type {any} */ (entities[i]).translation, p)
   }
   if (pose?.rotation && mayFace(entities[i], pose.rotation)) {
     const q = pose.rotation
@@ -208,9 +208,9 @@ export function setEntityPose(doc, ref, pose) {
  * Write a link between two things the document holds (ADR-207), input-immutable. It is
  * traced to what the source rests on (validator R3 — nothing unrequested).
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {{source: string, target: string, jointType: string|null, semanticType: string, properties?: object}} link
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function addConstraint(doc, link) {
   const clone = _clone(doc)
@@ -224,9 +224,9 @@ export function addConstraint(doc, link) {
  * Take the link at `index` of `layout.constraints` out of the document (ADR-207),
  * input-immutable. Its trace goes with it unless another link joins the same two things
  * (`constraintRef` names the pair).
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {number} index
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function removeConstraint(doc, index) {
   const clone = _clone(doc)
@@ -241,32 +241,32 @@ export function removeConstraint(doc, index) {
 /**
  * Put a frame the document holds under another of its entities (ADR-207), input-immutable.
  * It becomes a frame of its own with a `parentRef`, wherever it was written before.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  the frame's
  * @param {{parentRef: string, position: {x: number, y: number, z: number}, rotation: {x: number, y: number, z: number, w: number}}} place
  *        `position` / `rotation` are local to the parent
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setFrameParent(doc, ref, { parentRef, position, rotation }) {
   const clone = _clone(doc)
   const { layout } = clone.specification
   const own = layout.entities.find(e => e.ref === ref)
-  if (own) { Object.assign(own, { parentRef, position, rotation }); delete own.translation; return keepFastened(clone) }
+  if (own) { Object.assign(own, { parentRef, position, rotation }); delete /** @type {any} */ (own).translation; return keepFastened(clone) }
   const holder = layout.entities.find(e => e.frames?.some(f => f.ref === ref))
   if (!holder) return clone
   const { translation: _was, ...frame } = holder.frames.find(f => f.ref === ref)
   holder.frames = holder.frames.filter(f => f.ref !== ref)
-  layout.entities.push({ ...frame, name: frame.name ?? ref, type: 'CoordinateFrame', parentRef, position, rotation })
+  layout.entities.push({ ...frame, ref, name: frame.name ?? ref, type: 'CoordinateFrame', parentRef, position, rotation })
   _traceLike(clone.specification, holder.ref, ref)
   return clone
 }
 
 /**
  * Place a body the document holds from a frame of its layout, or from the world (ADR-231), input-immutable.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  the body's
  * @param {{parentRef: string|null, position: object, rotation: object}} place  `position` / `rotation` from that frame; `parentRef` null = from the world
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setPlacedOn(doc, ref, { parentRef, position, rotation }) {
   const clone = _clone(doc), body = clone.specification?.layout?.entities?.find(e => e.ref === ref && e.type === 'Solid')
@@ -306,12 +306,12 @@ function _traceLike(spec, like, to) {
  * append: unlike an actor, a grasp feature has no meaning without the solid it
  * sits on, so inventing a carrier entity would fabricate geometry (PHILOSOPHY #11).
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  Layout DSL entity ref of the Solid
  * @param {object|null} feature  `{kind:'anywhere'}` | `{kind:'specs', specs:[…], strategy?}` | null to clear
  *   (ADR-152 D1: the writer never writes the legacy `faces` kind — it is read and
  *   migrated by `resolveGraspFeature`, and the panel writes specs back)
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setEntityGraspFeature(doc, ref, feature) {
   if (feature != null) {
@@ -366,10 +366,10 @@ function _putGraspFeature(entity, feature) {
  * nothing about where (原則 #11: no invented `anywhere`). Clearing the last field
  * of a relation removes the declaration.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref   Layout DSL entity ref of the Solid
- * @param {{along:string, distance:number}|null} lift  null to clear
- * @returns {object} new doc
+ * @param {{along: 'reverseApproach'|'worldUp', distance: number}|null} lift  null to clear
+ * @returns {ContextDoc} new doc
  */
 export function setEntityGraspLift(doc, ref, lift) {
   const clone    = _clone(doc)
@@ -392,9 +392,9 @@ export function setEntityGraspLift(doc, ref, lift) {
  * relation on the next read (ADR-164 D4). The exit of a broken relation whose
  * object is gone. A ref with no entity is a no-op clone.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  Layout DSL entity ref of the Solid
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function removeEntityGraspRelation(doc, ref) {
   const clone    = _clone(doc)
@@ -422,10 +422,10 @@ export function removeEntityGraspRelation(doc, ref) {
  * `tcpRef === null` deletes the key — back to "the hand is not declared", never
  * a default (ADR-164 §俯瞰: not even when the scene has one tcp).
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref     Layout DSL entity ref of the Solid
  * @param {string|null} tcpRef  Layout DSL ref of a robot tcp, or null
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setEntityGraspTcp(doc, ref, tcpRef) {
   const clone    = _clone(doc)
@@ -458,11 +458,11 @@ export const MASS_DECLARATION_KEYS = Object.freeze(['mass', 'centerOfMass'])
  * absent centre of mass is not the centroid). A ref with no entity is a no-op
  * clone. An unknown key throws — a new declaration is added here on purpose.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  Layout DSL entity ref of the Solid
  * @param {'mass'|'centerOfMass'} key
  * @param {number|object|null} value
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setEntityMassDeclaration(doc, ref, key, value) {
   if (!MASS_DECLARATION_KEYS.includes(key)) {
@@ -489,10 +489,10 @@ export function setEntityMassDeclaration(doc, ref, key, value) {
  * `hand === null` deletes the key (UNDECLARED — never a default). A ref with no
  * matching entity is a no-op clone.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  Layout DSL entity ref of the tcp CoordinateFrame
  * @param {object|null} hand  mm
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setEntityHand(doc, ref, hand) {
   const clone    = _clone(doc)
@@ -516,10 +516,10 @@ export function setEntityHand(doc, ref, hand) {
  * `modelId === null` deletes the key (UNDECLARED — never a default, D2). A ref
  * with no matching entity is a no-op clone.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  Layout DSL entity ref of the robot base CoordinateFrame
- * @param {string|null} modelId  a `ROBOT_MODELS` id
- * @returns {object} new doc
+ * @param {import('../types/context-doc').HydratedEntity['robotModel']|null} modelId  a `ROBOT_MODELS` id
+ * @returns {ContextDoc} new doc
  */
 export function setEntityRobotModel(doc, ref, modelId) {
   const clone    = _clone(doc)
@@ -541,10 +541,10 @@ export function setEntityRobotModel(doc, ref, modelId) {
  * (`assertTransfers`); `[]` / null deletes the key (none declared). A ref with
  * no matching entity is a no-op clone.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  Layout DSL entity ref of the robot base CoordinateFrame
  * @param {Array<{from: string, to: string, task?: string|null}>|null} transfers
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setEntityTransfers(doc, ref, transfers) {
   const next = normalizeTransfers(transfers ?? [])
@@ -554,7 +554,7 @@ export function setEntityTransfers(doc, ref, transfers) {
   const i = entities.findIndex(e => e?.ref === ref)
   if (i === -1) return clone
   if (next.length === 0) delete entities[i].transfers
-  else entities[i].transfers = next
+  else entities[i].transfers = /** @type {any} */ (next)   // checked by `normalizeTransfers`
   return clone
 }
 
@@ -567,11 +567,11 @@ export function setEntityTransfers(doc, ref, transfers) {
  * `camera === null` deletes the key (the frame stops being a camera). `pose`,
  * when given, is written in the same edit ("copy the current view" is one act).
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref
  * @param {object|null} camera  `{ fovHalfAngles? }`
  * @param {{position?: object, rotation?: object}} [pose]
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setEntityCamera(doc, ref, camera, pose = null) {
   const clone    = pose ? setEntityPose(doc, ref, pose) : _clone(doc)
@@ -588,9 +588,9 @@ export function setEntityCamera(doc, ref, camera, pose = null) {
  * Add a check — one `acceptance` entry (ADR-197 S1b), input-immutable. The ref is
  * made unique among the document's checks.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {{ref: string, predicate: object}} check
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function addCheck(doc, { ref, predicate }) {
   const clone = _clone(doc)
@@ -606,11 +606,11 @@ export function addCheck(doc, { ref, predicate }) {
  * Set (or, with `null`, take off) one value a check asks — `minPixels`,
  * `gripDepth` (ADR-197 S1b). A ref with no check is a no-op clone.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref
  * @param {string} key
  * @param {number|null} value
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setCheckValue(doc, ref, key, value) {
   const clone = _clone(doc)
@@ -634,11 +634,11 @@ function _freeRef(layout, stem) {
  * enough was said of the thing it asked about (400 across a part are not 400 across a mark on
  * it), so that number is given anew or left out. A ref with no check is a no-op clone.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref     of the check
  * @param {string} target  ref of the part, or of a place to look at on it
  * @param {number|null} [minPixels]  needed across the new thing
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setCheckTarget(doc, ref, target, minPixels = null) {
   const clone = _clone(doc)
@@ -654,10 +654,10 @@ export function setCheckTarget(doc, ref, target, minPixels = null) {
  * Put a place to look at on a part (ADR-208), input-immutable: a frame of its own under
  * it, traced to what the part rests on. It has no size until somebody says one.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} partRef
  * @param {import('../domain/lookPlace.js').Pose} pose  local to the part
- * @param {number[]|null} [size]  mm, when it was drawn
+ * @param {[number, number]|null} [size]  mm, when it was drawn
  * @returns {{doc: object, ref: string}}  the new document and the place's ref
  */
 export function addLookPlace(doc, partRef, { position, rotation }, size = null) {
@@ -676,12 +676,12 @@ export function addLookPlace(doc, partRef, { position, rotation }, size = null) 
 const asksAbout = (check, refs) => refs.has(check?.predicate?.target) || refs.has(check?.predicate?.place)
 
 /** The checks that ask about a thing, by its ref. */
-export function checksAbout(doc, ref) {
+export function checksAbout(/** @type {ContextDoc} */ doc, ref) {
   return (doc?.acceptance ?? []).filter(c => asksAbout(c, new Set([ref])))
 }
 
 /** `clone` without the checks that ask about these refs; a check of a thing that is gone could not be read. */
-function _dropChecksAbout(clone, refs) {
+function _dropChecksAbout(/** @type {ContextDoc} */ clone, refs) {
   for (const c of (clone.acceptance ?? []).filter(c => asksAbout(c, refs))) withoutPicturesOf(clone, c.ref)
   if (clone.acceptance) clone.acceptance = clone.acceptance.filter(c => !asksAbout(c, refs))
 }
@@ -691,10 +691,10 @@ function _dropChecksAbout(clone, refs) {
  * frame again — then the checks about it go too (ADR-208). Input-immutable. A frame written
  * inside its part becomes an entity of its own, which is where the declaration lives.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref
  * @param {{size?: number[]}|null} area
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export const setLookArea = (doc, ref, area) => setFrameDeclaration(doc, ref, 'lookArea', area)
 
@@ -703,18 +703,18 @@ export const setLookArea = (doc, ref, area) => setFrameDeclaration(doc, ref, 'lo
  * that it is a plain frame again — then the checks about it go too (ADR-214).
  * Input-immutable, as `setLookArea`.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref
  * @param {{turns?: number[]}|null} place
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export const setPutPlace = (doc, ref, place) => setFrameDeclaration(doc, ref, 'putPlace', place)
 
-function setFrameDeclaration(doc, ref, key, value) {
+function setFrameDeclaration(/** @type {ContextDoc} */ doc, ref, key, value) {
   const holder = doc.specification?.layout?.entities?.find(e => e.frames?.some(f => f.ref === ref))
   const inside = holder?.frames.find(f => f.ref === ref)
   const clone = inside
-    ? setFrameParent(doc, ref, { parentRef: holder.ref, position: inside.translation ?? { x: 0, y: 0, z: 0 }, rotation: inside.rotation ?? { x: 0, y: 0, z: 0, w: 1 } })
+    ? setFrameParent(doc, ref, { parentRef: holder.ref, position: /** @type {any} */ (inside.translation) ?? { x: 0, y: 0, z: 0 }, rotation: /** @type {any} */ (inside).rotation ?? { x: 0, y: 0, z: 0, w: 1 } })
     : _clone(doc)
   const entity = clone.specification?.layout?.entities?.find(e => e.ref === ref)
   if (!entity) return clone
@@ -726,9 +726,9 @@ function setFrameDeclaration(doc, ref, key, value) {
 /**
  * Take a place to look at off its part (ADR-208), input-immutable: the frame, what hangs
  * from it, their traces and links, and the checks about them.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function removeLookPlace(doc, ref) {
   const clone = _clone(doc)
@@ -747,7 +747,7 @@ export function removeLookPlace(doc, ref) {
 }
 
 /** Name an entity of the layout, input-immutable. A ref with no entity is a no-op clone. */
-export function setEntityName(doc, ref, name) {
+export function setEntityName(/** @type {ContextDoc} */ doc, ref, name) {
   const clone = _clone(doc)
   const entity = clone.specification?.layout?.entities?.find(e => e.ref === ref)
   if (entity) entity.name = name
@@ -774,7 +774,7 @@ export const ON_SCREEN_FACT_REF = 'f_on_screen'
  * True when the document carries a layout entity with this ref — i.e. a
  * declaration about it has somewhere to be written. The one reading of "is this
  * object in the document" for the declaring path (ADR-159).
- * @param {object|null} doc
+ * @param {ContextDoc|null} doc
  * @param {string} ref
  * @returns {boolean}
  */
@@ -798,10 +798,10 @@ export function docDeclaresEntity(doc, ref) {
  * A ref the document already has is a contradiction in the inputs (the plan only
  * cuts objects outside the footprint), so it throws rather than writing a twin.
  *
- * @param {object|null} doc
+ * @param {ContextDoc|null} doc
  * @param {{entities: object[], constraints?: object[]}} adopted  from `planSceneAdoption`
  * @param {string} [name]  name of a newly started document
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function adoptSceneEntities(doc, { entities, constraints = [] }, name = 'Scene on screen') {
   const clone = doc ? _clone(doc) : createBlankDoc(name)
@@ -820,7 +820,7 @@ export function adoptSceneEntities(doc, { entities, constraints = [] }, name = '
       note:    'Brought into this document from the screen when something was declared about them.',
     })
   }
-  const spec = clone.specification = clone.specification ?? {}
+  const spec = clone.specification = clone.specification ?? /** @type {import('../types/context-doc').Specification} */ ({})
   spec.layout = spec.layout ?? { version: LAYOUT_DSL_VERSION, strategy: 'manual', entities: [] }
   spec.layout.entities = [...(spec.layout.entities ?? []), ...entities.map(_clone)]
   if (constraints.length > 0) {
@@ -880,10 +880,10 @@ export function docFromLayout(layoutDsl, name) {
 /**
  * Remove the entry of `kind` matching `ref` (input-immutable). A ref with no
  * match is a no-op clone (never throws — the caller may have stale UI state).
- * @param {object} doc
- * @param {'actor'|'variable'|'requirement'|'fact'} kind
+ * @param {ContextDoc} doc
+ * @param {'actor'|'variable'|'requirement'|'fact'|'check'} kind
  * @param {string} ref
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function removeDocEntry(doc, kind, ref) {
   const arrKey = KIND_ARRAY[kind]
@@ -895,7 +895,7 @@ export function removeDocEntry(doc, kind, ref) {
 }
 
 /** The KPIs shown through a check that is gone lose their picture, not their number (ADR-226). Writes to the clone it is given. */
-function withoutPicturesOf(clone, checkRef) {
+function withoutPicturesOf(/** @type {ContextDoc} */ clone, checkRef) {
   for (const { kpi } of clone.requirements ?? []) if (kpi?.shows?.check === checkRef) delete kpi.shows
 }
 
@@ -906,9 +906,9 @@ function withoutPicturesOf(clone, checkRef) {
  * already claims this pair (in either order) — one claim per person per pair
  * (ADR-168 D5); a second would overwrite the first in the reader's head.
  *
- * @param {object} doc
- * @param {{by: string, subject: string, side: {of: string, contact?: string, toward?: unknown}}} claim
- * @returns {object} new doc
+ * @param {ContextDoc} doc
+ * @param {{by: string, subject: string, side: import('../types/context-doc').ArrangementSide}} claim
+ * @returns {ContextDoc} new doc
  */
 export function claimArrangement(doc, { by, subject, side }) {
   const existing = doc.arrangements ?? []
@@ -937,9 +937,9 @@ export function claimArrangement(doc, { by, subject, side }) {
  * The relation's `properties` (e.g. an old `note`) do not travel: an
  * Arrangement has no field for them.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {{by: string, key: string}} claim  `key` = `unclaimedKey` of the relation
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function claimUnclaimed(doc, { by, key }) {
   const layout = doc.specification?.layout
@@ -948,7 +948,7 @@ export function claimUnclaimed(doc, { by, key }) {
   if (i === -1) throw new Error(`No unclaimed relation "${key}" in the document`)
   const u = list[i]
   const side = { of: u.of, ...sideOfCell(u.cell) }
-  const claimed = claimArrangement(doc, { by, subject: u.subject, side })
+  const claimed = claimArrangement(doc, { by, subject: u.subject, side: /** @type {any} */ (side) })
   const ref = claimed.arrangements[claimed.arrangements.length - 1].ref
   const rest = list.filter((_, j) => j !== i)
   const nextLayout = { ...claimed.specification.layout }
@@ -974,9 +974,12 @@ function _upsertByRef(arr, entry) {
   return next
 }
 
-/** Deep clone via JSON round-trip (Context DSL docs are JSON-serializable). */
-function _clone(doc) {
-  return JSON.parse(JSON.stringify(doc))
+/**
+ * Deep clone via JSON round-trip (Context DSL docs are JSON-serializable).
+ * @template T @param {T} value @returns {T}
+ */
+function _clone(value) {
+  return JSON.parse(JSON.stringify(value))
 }
 
 /**
@@ -984,10 +987,10 @@ function _clone(doc) {
  * in the document's layout; `null` takes the field off. A ref that names no line is a
  * no-op clone.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref
  * @param {{traffic?: object|null, placeType?: string|null}} fields  only the given ones are written
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setLineFields(doc, ref, fields) {
   const clone = _clone(doc)
@@ -1009,10 +1012,10 @@ export function setLineFields(doc, ref, fields) {
  * the reason; null deletes the key (not a node). A ref that names no Solid is a
  * no-op clone.
  *
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {string} ref  Layout DSL entity ref of the Solid
  * @param {{kind?: string, arrangement?: string, moving?: boolean}|null} flowNode
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setEntityFlowNode(doc, ref, flowNode) {
   const next = normalizeFlowNode(flowNode)
@@ -1022,6 +1025,8 @@ export function setEntityFlowNode(doc, ref, flowNode) {
   const i = entities.findIndex(e => e?.ref === ref && e?.type === 'Solid')
   if (i === -1) return clone
   if (next == null) delete entities[i].flowNode
-  else entities[i].flowNode = { ...next }
+  else entities[i].flowNode = /** @type {any} */ ({ ...next })   // checked by `normalizeFlowNode`
   return clone
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

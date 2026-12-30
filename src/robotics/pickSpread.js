@@ -91,7 +91,7 @@ export function* pickAgain({ cycle, tool, handLength, gripDepth, fingerWidth, ho
   const part = { part: 'part', round: false, center: arr(held.position), axes: axesOf(held.rotation), half }
   const hand = tool.map(p => ({ part: p.part, round: p.round, center: { x: mToMM(p.center[0]), y: mToMM(p.center[1]), z: mToMM(p.center[2]) - handLength }, rotation: p.rotation, half: p.half.map(mToMM) }))
   const wide = Math.max(...hand.map(p => Math.hypot(...arr(p.center)) + Math.hypot(...p.half))) + 5 * spread.place + 50
-  const steps = Math.max(1, Math.ceil(straight / LINE_STEP_MM)), near = { round: false, axes: axesOf({ x: 0, y: 0, z: 0, w: 1 }), center: [0, 0, -straight / 2], half: [wide, wide, wide + straight / 2] }
+  const steps = Math.max(1, Math.ceil(straight / LINE_STEP_MM)), near = { part: 'near', round: false, axes: axesOf({ x: 0, y: 0, z: 0, w: 1 }), center: [0, 0, -straight / 2], half: [wide, wide, wide + straight / 2] }
   const beside = obstacles.filter(o => o.clearance === undefined).map(o => seen(o.box)).filter(b => touches(near, b, 0))
   const extent = (axis) => { const a = rotateVec3(axis, back); return Math.abs(a.x) * size.x + Math.abs(a.y) * size.y + Math.abs(a.z) * size.z }
   const face = { y: extent({ x: 0, y: 1, z: 0 }), z: extent({ x: 0, y: 0, z: 1 }) }

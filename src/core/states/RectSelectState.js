@@ -15,28 +15,30 @@
  *   controls, rectSel, rectSelEl, updateDisplay(), finalize()
  */
 export class RectSelectState {
-  /** @param {object} ctx  @param {PointerEvent} e */
+  /** @param {ContextDoc} ctx  @param {PointerEvent} e */
   enter(ctx, e) {
     ctx.rectSel.startPx   = { x: e.clientX, y: e.clientY }
     ctx.rectSel.currentPx = { x: e.clientX, y: e.clientY }
   }
 
-  /** @param {object} ctx  @param {PointerEvent} e */
+  /** @param {ContextDoc} ctx  @param {PointerEvent} e */
   onPointerMove(ctx, e) {
     ctx.rectSel.currentPx = { x: e.clientX, y: e.clientY }
     ctx.updateDisplay()
   }
 
-  /** @param {object} ctx */
+  /** @param {ContextDoc} ctx */
   confirm(ctx) {
     ctx.rectSelEl.style.display = 'none'
     ctx.controls.enabled        = true
     ctx.finalize()
   }
 
-  /** @param {object} ctx */
+  /** @param {ContextDoc} ctx */
   cancel(ctx) {
     ctx.rectSelEl.style.display = 'none'
     ctx.controls.enabled        = true
   }
 }
+
+/** @typedef {import('../../types/context-file').ContextDoc} ContextDoc */

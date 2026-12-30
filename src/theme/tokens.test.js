@@ -229,6 +229,7 @@ const SELECTION_PAINTERS = [
   { kind: '3D body light (box and imported)', file: 'src/view/bodyLight.js' },
   { kind: 'CoordinateFrame origin sphere',    file: 'src/view/CoordinateFrameView.js' },
   { kind: 'Scene graph node (React panel)',   file: 'src/components/Outliner/SceneGraph.jsx' },
+  { kind: 'Flow place, move and lane',        file: 'src/components/Outliner/FlowView.jsx' },
   { kind: 'Mobile toolbar active tool',       file: 'src/components/Toolbar/ToolbarButton.jsx' },
   { kind: 'Entity floating label',            file: 'src/view/EntityLabel.js' },
   { kind: 'Rubber-band rectangle select',     file: 'src/controller/SelectionManager.js' },
@@ -276,6 +277,7 @@ const ACCENT_NON_PAINTERS = [
   // ADR-164 D1 moved the declaration chips out of GraspSearchPanel (which no
   // longer reads the accent) into one shared module; the meaning moved with them.
   { key: 'src/components/Grasp/GraspFields.jsx',     why: 'the declared hand kind and the declared grasp faces (FaceChip, shared by every owner panel since ADR-164 D1) — a declaration is not an entity' },
+  { key: 'src/components/Help/HelpFigure.jsx',      why: 'the face or the place being worked on, in a drawing of the help (ADR-251) — a picture of a selection, not one' },
   { key: 'src/components/Onboarding/TourCard.jsx',  why: 'the onboarding step you are on (ADR-063 tour), paired with factTone for done steps' },
   { key: 'src/view/ChromeMath.js',                  why: 'the breathing glow that marks an affordance asking for attention (ADR-065/080) — an invitation, not a selection' },
   { key: 'src/components/ProjectionToggle/ProjectionToggle.jsx', why: 'the active PROJECTION (ADR-103) — a view setting, the same "what you are operating in" meaning as ModeDropdown, not an entity' },

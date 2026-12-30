@@ -36,7 +36,7 @@ export const tidy = (x) => Number(x.toPrecision(12))
 /**
  * The scale a value is tried on: the variable's declared domain, or else what the
  * requirements allow with half as much room beyond. Null when neither says a number.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {object} variable  a `variables[]` entry
  * @param {number} [steps]  about how many places it has
  * @returns {TrialScale|null}
@@ -65,7 +65,7 @@ export function valuesOn({ from, to, step }) {
 }
 
 /**
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {{ref: string}} conflict  the variable's conflict
  * @param {object[]} predicates  of the checks that wait for the variable
  * @param {TrialScale} scale
@@ -89,3 +89,5 @@ export function yesRanges(doc, conflict, predicates, scale) {
   }
   return { ranges: answered ? ranges : [], asked: asked.length, notAsked: predicates.length - asked.length, answered }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -41,7 +41,7 @@ const STEPS = 250
 /**
  * The variables that can be moved together: a single number with a scale, read by a
  * requirement, a check or something in the layout. A region is decided on the Floor tab.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @returns {Knob[]}
  */
 export function knobsOf(doc) {
@@ -64,18 +64,19 @@ export const startOf = (knobs) => Object.fromEntries(knobs.map(k => [k.ref, k.de
 
 /**
  * The document as if all these values were decided, whichever way its markers read them.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {Values} values
+ * @returns {ContextDoc}
  */
 export function withValues(doc, values) {
-  const tried = (d) => {
+  const tried = (/** @type {import('../types/context-doc').Decision} */ d) => {
     const mine = variablesDecidedBy(d).filter(v => v in values)
     if (mine.length === 0) return d
     return d.nominals ? { ...d, nominals: { ...d.nominals, ...Object.fromEntries(mine.map(v => [v, values[v]])) } } : { ...d, nominal: values[mine[0]] }
   }
   const undecided = Object.keys(values).filter(v => !decisionOnVariable(doc.decisions ?? [], v))
   return { ...doc, decisions: [...(doc.decisions ?? []).map(tried), ...undecided.map(v => (
-    { ref: `d_trial_${v}`, resolves: `${CONFLICT_REF_PREFIX}${v}`, nominal: values[v], status: 'proposed', decidedBy: [], rationale: 'trial' }))] }
+    /** @type {import('../types/context-doc').Decision} */ ({ ref: `d_trial_${v}`, resolves: `${CONFLICT_REF_PREFIX}${v}`, nominal: values[v], status: 'proposed', decidedBy: [], rationale: 'trial' })))] }
 }
 
 /** By its number where that can be computed, else by the range somebody stated. */
@@ -94,7 +95,7 @@ function answerRequirement(r, values, given) {
  * What a check's answer is read from: its own numbers, the things it names and what they hang from, and for an arm
  * everything it could touch. `stays_held` reads the carrying it is about, and what the way asks of the grip.
  */
-function readBy(predicate, doc) {
+function readBy(predicate, /** @type {ContextDoc} */ doc) {
   const { layout } = doc.specification ?? {}, entities = layout?.entities ?? []
   const carry = carryUnder(predicate, doc)
   if (predicate.kind === 'stays_held') return carry ? [predicate, ...readBy(carry, doc), ...loadsRead(carry, layout, FOR_GRIP)] : [predicate]
@@ -111,15 +112,15 @@ function readBy(predicate, doc) {
 }
 
 /** What a requirement's number is measured from (ADR-228): the check that finds the way, and the one that asks the grip on it. */
-export function measuredFrom(r, doc) {
+export function measuredFrom(r, /** @type {ContextDoc} */ doc) {
   const carry = r.kpi?.measuredBy && (doc.acceptance ?? []).find(c => c.ref === r.kpi.measuredBy)
   return carry ? { carry, held: (doc.acceptance ?? []).find(c => carryUnder(c.predicate, doc) === carry.predicate) ?? null } : null
 }
 
 /** What a requirement measured on a cycle is read from. */
-const readByTime = ({ carry, held }, doc) => [...readBy(carry.predicate, doc), ...loadsRead(carry.predicate, doc.specification?.layout, FOR_TIME), ...(held ? readBy(held.predicate, doc) : [])]
+const readByTime = ({ carry, held }, /** @type {ContextDoc} */ doc) => [...readBy(carry.predicate, doc), ...loadsRead(carry.predicate, doc.specification?.layout, FOR_TIME), ...(held ? readBy(held.predicate, doc) : [])]
 
-/** Every requirement and check, with what its answer is read from in the document: the numbers of a formula are its own. @param {object} doc @returns {Map<string, any[]>} */
+/** Every requirement and check, with what its answer is read from in the document: the numbers of a formula are its own. @param {ContextDoc} doc @returns {Map<string, any[]>} */
 export function readsByQuestion(doc) {
   return new Map([
     ...(doc.requirements ?? []).map(r => { const from = measuredFrom(r, doc); return /** @type {[string, any[]]} */ ([r.ref, from ? readByTime(from, doc) : [{ $expr: r.kpi?.expr ?? '' }]]) }),
@@ -130,7 +131,7 @@ export function readsByQuestion(doc) {
 /**
  * Everything the document asks, ready to be asked again and again with other values. An answer
  * is kept for as long as the values it reads stay the same.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {{armOf: ((modelId: string) => object)|null, waiting?: string[], unseen?: object[]}} reads
  *   `waiting` — the checks that wait for a fact (`blockedChecks`): no value here answers them;
  *   `unseen` — what only the screen shows (`withUnseenBodies`)
@@ -320,3 +321,5 @@ export function placesOn(scale, n, value) {
   const places = Array.from({ length: n + 1 }, (_, i) => valueAt(scale, Math.round(i / n * steps)))
   return [...new Set([...places, value])].filter(Number.isFinite).sort((a, b) => a - b)
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

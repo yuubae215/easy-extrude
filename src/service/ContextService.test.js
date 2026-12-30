@@ -100,6 +100,45 @@ test('loadContext rejects (does not mutate state) on an invalid document', async
   assert.equal(svc.getDoc(), null)
 })
 
+// ── replaceWithScene: a scene file takes the place of the document (ADR-242 D3) ──
+
+const FROM_FILE = { version: '1.5', objects: [{ type: 'Solid', id: 'from_file', name: 'From file' }], links: [] }
+
+test('a scene file in place of everything closes the open document, and leaves nothing of it to come back', async () => {
+  const scene = fakeScene()
+  const svc = new ContextService(scene)
+  await svc.loadContext(factory(), VC)
+  assert.equal(svc.saysSomething, true)
+  let told = null
+  svc.on('contextLoaded', p => { told = p })
+
+  const res = await svc.replaceWithScene(FROM_FILE, VC)
+
+  assert.deepEqual([scene.calls.at(-1).scene, scene.calls.at(-1).opts.clear, scene.calls.at(-1).opts.preserve ?? null], [FROM_FILE, true, null])
+  assert.deepEqual([svc.loaded, svc.getDoc(), svc.getCompiled(), svc.getRefToId().size, svc.saysSomething], [false, null, null, 0, false])
+  assert.deepEqual(told, { doc: null, validatorResult: null, compiled: null, importResult: res, onScreen: false })
+  assert.equal(res.imported, 1)
+})
+
+test('a scene file that cannot be read leaves the open document as it was', async () => {
+  const scene = fakeScene()
+  const svc = new ContextService(scene)
+  const doc = factory()
+  await svc.loadContext(doc, VC)
+  scene.importFromJson = async () => { throw new Error('unreadable') }
+  await assert.rejects(svc.replaceWithScene(FROM_FILE, VC), /unreadable/)
+  assert.strictEqual(svc.getDoc(), doc)
+  assert.ok(svc.getRefToId().size > 0)
+})
+
+test('a blank document says nothing yet; one actor is something', async () => {
+  const svc = new ContextService(fakeScene())
+  await svc.adoptDoc(createBlankDoc(), VC)
+  assert.equal(svc.saysSomething, false)
+  await svc.adoptDoc(addActor(createBlankDoc(), { id: 'a', name: 'A', discipline: 'mech' }), VC)
+  assert.equal(svc.saysSomething, true)
+})
+
 // ── Blank / requirements-only docs (no renderable layout) ────────────────────
 
 test('adoptDoc accepts a blank doc, imports an empty scene, and emits contextLoaded', async () => {

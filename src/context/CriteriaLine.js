@@ -100,7 +100,7 @@ export const MARGIN_KIND = Object.freeze({
  * PR4 and is not gated. Given the document (`ctx`), a STALE margin also needs
  * reading — what it said was about an older line.
  */
-export function marginNeedsReading(proposal, ctx = null) {
+export function marginNeedsReading(proposal, /** @type {ContextDoc} */ ctx = null) {
   const m = proposal?.margin
   if (!m) return false
   if (ctx && marginIsStale(ctx, proposal)) return true
@@ -118,7 +118,7 @@ export function marginNeedsReading(proposal, ctx = null) {
  * DERIVED: `margin.lineVersion < lineVersion(ctx)`. False when there is no
  * margin, or its version was never recorded (age unknown — see the module doc).
  */
-export function marginIsStale(ctx, proposal) {
+export function marginIsStale(/** @type {ContextDoc} */ ctx, proposal) {
   const at = proposal?.margin?.lineVersion
   const now = lineVersion(ctx)
   return typeof at === 'number' && typeof now === 'number' && at < now
@@ -128,7 +128,7 @@ export function marginIsStale(ctx, proposal) {
  * The approvers whose reading of the margin still counts: reads are of one
  * version of the line, so they are void once the line has moved past them.
  */
-export function marginReadBy(ctx, proposal) {
+export function marginReadBy(/** @type {ContextDoc} */ ctx, proposal) {
   const reads = proposal?.offeringsReadBy ?? []
   const at = proposal?.offeringsReadAtVersion
   if (typeof at !== 'number') return marginIsStale(ctx, proposal) ? [] : reads
@@ -140,7 +140,7 @@ export function marginReadBy(ctx, proposal) {
  * row text share it). Given the document, a stale margin says which version it
  * is about.
  */
-export function marginSentence(proposal, ctx = null) {
+export function marginSentence(proposal, /** @type {ContextDoc} */ ctx = null) {
   const said = marginKindSentence(proposal)
   if (said && ctx && marginIsStale(ctx, proposal)) {
     return `${said} — but that was assessed against line v${proposal.margin.lineVersion}, and the line is now v${lineVersion(ctx)}`
@@ -180,7 +180,7 @@ const isSubset = (needed, have) => needed.every(r => have.includes(r))
  * One end user's slice of the line: only the fields that are answered, so a
  * snapshot never invents a value for a blank.
  */
-function sliceOf(ctx, actor) {
+function sliceOf(/** @type {ContextDoc} */ ctx, actor) {
   const slice = { mix: {}, elements: {} }
   for (const c of CRITERIA_CATEGORIES) {
     if (typeof actor.mix?.[c] === 'number') slice.mix[c] = actor.mix[c]
@@ -199,7 +199,7 @@ function sliceOf(ctx, actor) {
 
 /**
  * The line as the document states it right now.
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @returns {Record<string, {mix: object, elements: Record<string, {criterion?: object, weight?: number}>}>}
  */
 export function currentLine(ctx) {
@@ -207,7 +207,7 @@ export function currentLine(ctx) {
 }
 
 /** The stored agreement record, or null when nobody has agreed to anything yet. */
-export function agreementOf(ctx) {
+export function agreementOf(/** @type {ContextDoc} */ ctx) {
   return ctx?.criteriaAgreement ?? null
 }
 
@@ -219,7 +219,7 @@ export function agreementOf(ctx) {
  * weight of a requirement that answers a catalog element for the end user who
  * owns it.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {{kind: string, ref: string}} target
  * @returns {{actor: string, field: string, element?: string, category?: string}|null}
  */
@@ -246,14 +246,14 @@ export function lineFieldOf(ctx, target) {
  * field of an end user covered by the last completed agreement. Stays true
  * through re-hearing (a newcomer does not unfreeze the others' rows).
  */
-export function isFrozenLineTarget(ctx, target) {
+export function isFrozenLineTarget(/** @type {ContextDoc} */ ctx, target) {
   const f = lineFieldOf(ctx, target)
   const agreed = agreementOf(ctx)?.agreed
   return Boolean(f && agreed && agreed.line?.[f.actor])
 }
 
 /** A line proposal = a proposal against a frozen line field (ADR-165 D5). */
-export function isLineProposal(ctx, proposal) {
+export function isLineProposal(/** @type {ContextDoc} */ ctx, proposal) {
   return isFrozenLineTarget(ctx, proposal?.target)
 }
 
@@ -261,7 +261,7 @@ export function isLineProposal(ctx, proposal) {
  * The current version, or null before the first agreement.
  * `max(agreed.version, lineVersion of every approved line proposal)`.
  */
-export function lineVersion(ctx) {
+export function lineVersion(/** @type {ContextDoc} */ ctx) {
   const agreed = agreementOf(ctx)?.agreed
   if (!agreed) return null
   return (ctx?.proposals ?? [])
@@ -274,26 +274,26 @@ export function lineVersion(ctx) {
  * An approved proposal answers with what was required *then* (stored), since
  * end users may come and go afterwards.
  */
-export function requiredApprovers(ctx, proposal) {
+export function requiredApprovers(/** @type {ContextDoc} */ ctx, proposal) {
   if (Array.isArray(proposal?.approversRequired)) return proposal.approversRequired
   return refsOf(endUsersOf(ctx)).filter(r => r !== proposal?.by)
 }
 
 /** Approvers still missing from a line proposal. */
-export function outstandingApprovers(ctx, proposal) {
+export function outstandingApprovers(/** @type {ContextDoc} */ ctx, proposal) {
   const have = proposal?.approvals ?? []
   return requiredApprovers(ctx, proposal).filter(r => !have.includes(r))
 }
 
 /** True when the pending agreement was given to a line the document no longer states. */
-function isPendingStale(ctx, pending) {
+function isPendingStale(/** @type {ContextDoc} */ ctx, pending) {
   return Boolean(pending) && !sameClaimValue(pending.line, currentLine(ctx))
 }
 
 /**
  * **The line's state**, derived. Never stored.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @returns {{
  *   status: string, version: number|null, endUsers: string[],
  *   agreedBy: string[], awaiting: string[], pendingStale: boolean,
@@ -345,9 +345,9 @@ export function lineStatus(ctx) {
  * **The agreement gate** — every reason `actorRef` cannot agree now, from one
  * call (PHILOSOPHY #11: the disabled flag and its explanation share a return).
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} actorRef
- * @param {Set<string>|string[]} [keyring] — omit to skip the key check (pure transforms)
+ * @param {Set<string>|string[]} [keyring]  omit to skip the key check (pure transforms)
  * @returns {{ok: boolean, reasons: string[]}}
  */
 export function agreementGuards(ctx, actorRef, keyring) {
@@ -387,7 +387,7 @@ export function agreementGuards(ctx, actorRef, keyring) {
  * carried over). When every end user has agreed, the snapshot becomes
  * `agreed` — v1 the first time, the current version on a re-hearing.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} actorRef
  * @returns {object} a new context object
  */
@@ -424,7 +424,7 @@ export function agreeToLine(ctx, actorRef) {
  *
  * @returns {{ok: boolean, reasons: string[], approvers: string[], outstanding: string[], required: string[]}}
  */
-export function lineApprovalGuards(ctx, proposal, keyring) {
+export function lineApprovalGuards(/** @type {ContextDoc} */ ctx, proposal, keyring) {
   const keys = keyring instanceof Set ? keyring : new Set(keyring ?? [])
   const reasons = []
   const required = requiredApprovers(ctx, proposal)
@@ -460,7 +460,7 @@ export function lineApprovalGuards(ctx, proposal, keyring) {
  *
  * @returns {{ok: boolean, reasons: string[], readers: string[]}}
  */
-export function marginReadGuards(ctx, proposal, keyring) {
+export function marginReadGuards(/** @type {ContextDoc} */ ctx, proposal, keyring) {
   const keys = keyring instanceof Set ? keyring : new Set(keyring ?? [])
   const reasons = []
   if (proposal.state !== PROPOSAL_STATE.PROPOSED) reasons.push(`This proposal is already ${proposal.state}.`)
@@ -475,7 +475,7 @@ export function marginReadGuards(ctx, proposal, keyring) {
 }
 
 /** Record that `readers` read the margin. Throws when the gate refuses (never a silent no-op). */
-export function readMargin(ctx, ref, keyring) {
+export function readMargin(/** @type {ContextDoc} */ ctx, ref, keyring) {
   const proposal = (ctx?.proposals ?? []).find(p => p.ref === ref)
   if (!proposal) throw new Error(`[CriteriaLine] no proposal "${ref}"`)
   const g = marginReadGuards(ctx, proposal, keyring)
@@ -502,7 +502,7 @@ export function readMargin(ctx, ref, keyring) {
  *
  * @returns {{ok: boolean, reasons: string[]}}
  */
-export function marginReassessGuards(ctx, proposal) {
+export function marginReassessGuards(/** @type {ContextDoc} */ ctx, proposal) {
   const reasons = []
   if (proposal.state !== PROPOSAL_STATE.PROPOSED) reasons.push(`This proposal is already ${proposal.state}.`)
   if (!isLineProposal(ctx, proposal)) reasons.push('Only a change to the agreed line has a margin.')
@@ -529,7 +529,7 @@ export function marginAtVersion(margin, version) {
  * caller with the version it was asked against). Nobody has read the new
  * record. Throws when the gate refuses (never a silent no-op).
  */
-export function withReassessedMargin(ctx, ref, margin) {
+export function withReassessedMargin(/** @type {ContextDoc} */ ctx, ref, margin) {
   const proposal = (ctx?.proposals ?? []).find(p => p.ref === ref)
   if (!proposal) throw new Error(`[CriteriaLine] no proposal "${ref}"`)
   const g = marginReassessGuards(ctx, proposal)
@@ -549,7 +549,7 @@ export function withReassessedMargin(ctx, ref, margin) {
  * user may reject — the zero-sum counterpart's veto, at the same weight as an
  * approval (ADR-165 §PR2 の俯瞰 C).
  */
-export function lineRejectionGuards(ctx, proposal, keyring) {
+export function lineRejectionGuards(/** @type {ContextDoc} */ ctx, proposal, keyring) {
   const keys = keyring instanceof Set ? keyring : new Set(keyring ?? [])
   const reasons = []
   const eligible = requiredApprovers(ctx, proposal).filter(r => hasKey(keys, r))
@@ -577,7 +577,7 @@ function writeSliceField(slice, f, value) {
  * (in this app or in the file). `agreed.line ⊕ approved line proposals after
  * agreed.version`, replayed in version order, must equal the current line.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @returns {Array<{actor: string, field: string, element?: string, expected: any, actual: any}>}
  */
 export function lineDrift(ctx) {
@@ -646,7 +646,7 @@ export function isSafetyCut(f, change) {
  * The other half of D4 — changes made *after seeing a trial* before the
  * agreement — is `CriteriaHearing.hearingHistory` (PR3).
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  */
 export function lineHistory(ctx) {
   return (ctx?.proposals ?? [])
@@ -683,7 +683,7 @@ export function lineHistory(ctx) {
  * the menu of the "propose a line change" form. Only frozen fields appear
  * (an unfrozen one is answered directly).
  */
-export function lineTargets(ctx) {
+export function lineTargets(/** @type {ContextDoc} */ ctx) {
   const out = []
   for (const u of endUsersOf(ctx)) {
     const mixTarget = { kind: TARGET_KIND.ACTOR_MIX, ref: u.ref }
@@ -705,6 +705,8 @@ export function lineTargets(ctx) {
 }
 
 /** The read model the floor renders (status + history + menu), in one call. */
-export function projectCriteriaLine(ctx) {
+export function projectCriteriaLine(/** @type {ContextDoc} */ ctx) {
   return { ...lineStatus(ctx), history: lineHistory(ctx), targets: lineTargets(ctx) }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

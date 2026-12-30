@@ -3,31 +3,12 @@
  *
  * Pure computation: no I/O, no DOM, no Three.js scene mutations.
  *
- * Export format (v1.5):
- * {
- *   version: "1.5",
- *   coordinateSystem: "ROS REP-103 (+X forward, +Y left, +Z up)",
- *   exportedAt: <ISO timestamp>,
- *   objects: SceneExportObject[],
- *   links: SpatialLinkExport[],
- *   unclaimedRelations?: { subject, of, cell, was, properties? }[]   // v1.4 — ADR-168 S2-2
- * }
+ * What the scene says is written by `serializeScene` and by nothing else (ADR-242);
+ * this module only adds `coordinateSystem`, `exportedAt` and, on each object, numbers
+ * worked out from it for a reader without this app (`readableOf`): bounding boxes,
+ * corners, faces, world poses, lengths. The import ignores those.
  *
- * SceneExportObject discriminated union by `type`:
- *  - "Solid"           — cuboid geometry (8 vertices, 6 faces, bounding box)
- *  - "Profile"         — 2-D sketch rect (p1/p2 + bounding box)
- *  - "MeasureLine"     — two endpoints + what it measures (`measures`, v1.5 — ADR-213) + the length it reads (null: no answer)
- *  - "CoordinateFrame" — SE(3) frame relative to parent; world pose included when cached
- *  - "ImportedMesh"    — server-computed mesh; AABB from synthetic corners + offset + base64 geometry buffers
- *
- * SpatialLinkExport (v1.3):
- *  { type: "SpatialLink", id, sourceId, targetId, jointType: JointType|null, semanticType: SemanticType }
- *
- * Every solid/profile/importedMesh entry also includes an `attachedFrames` array
- * listing all CoordinateFrame children with their world poses.
- *
- * Backward compatibility:
- *  v1.0 / v1.1 files missing the `links` array are loaded with links treated as [].
+ * The file is a copy of the screen. The project itself is the requirements file.
  */
 
 import * as THREE from 'three'
@@ -36,10 +17,10 @@ import { Profile }         from '../domain/Profile.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { ImportedMesh }    from '../domain/ImportedMesh.js'
-import { readMeasurement, measuresToDto } from '../domain/measurement.js'
+import { readMeasurement } from '../domain/measurement.js'
 import { SCENE_JSON_VERSION } from '../layout/LayoutDslSchema.js'
 import { FACES, computeOutwardFaceNormal, getCentroid } from '../model/CuboidModel.js'
-import { f32ToBase64, frameDeclarations, u32ToBase64 } from './SceneSerializer.js'
+import { serializeScene } from './SceneSerializer.js'
 import { downloadBlob } from './BrowserDownload.js'
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -121,158 +102,81 @@ function attachedFrames(parentId, scene, worldPoseOf) {
     })
 }
 
+// ── What a person or another tool reads from the file ────────────────────────
+
+/**
+ * Numbers worked out from what the scene says, for whoever reads the file without this
+ * app. The import never reads them: everything it needs is written by `serializeScene`.
+ *
+ * @param {import('../model/SceneModel.js').SceneObject} obj
+ * @param {import('../model/SceneModel.js').SceneModel} scene
+ * @param {(id: string) => {position: THREE.Vector3, quaternion: THREE.Quaternion}|null} worldPoseOf
+ * @returns {object}
+ */
+function readableOf(obj, scene, worldPoseOf) {
+  if (obj instanceof CoordinateFrame) {
+    const wp = worldPoseOf(obj.id)
+    return {
+      eulerZYX_deg: eulerZYX(obj.rotation),
+      ...(wp ? {
+        worldPosition:     vec3(wp.position),
+        worldRotation:     quat(wp.quaternion),
+        worldEulerZYX_deg: eulerZYX(wp.quaternion),
+      } : {}),
+    }
+  }
+
+  if (obj instanceof MeasureLine) {
+    const { value } = readMeasurement(obj, id => scene.getObject(id))
+    return { distance: value === undefined ? null : round(value) }
+  }
+
+  if (obj instanceof Solid) {
+    const corners = obj.corners
+    return {
+      boundingBox: boundingBox(corners),
+      centroid:    vec3(getCentroid(corners)),
+      vertices:    obj.vertices.map(v => ({ id: v.id, ...vec3(v.position) })),
+      faces: FACES.map((face, index) => ({
+        index,
+        name:   face.name,
+        normal: vec3(computeOutwardFaceNormal(corners, index)),
+        center: vec3(getCentroid(face.corners.map(ci => corners[ci]))),
+      })),
+      attachedFrames: attachedFrames(obj.id, scene, worldPoseOf),
+    }
+  }
+
+  if (obj instanceof Profile || obj instanceof ImportedMesh) {
+    return {
+      boundingBox:    boundingBox(obj.corners),
+      attachedFrames: attachedFrames(obj.id, scene, worldPoseOf),
+    }
+  }
+
+  return {}   // a line, a region or a point on the floor: its own numbers are readable as they are
+}
+
 // ── Main export function ──────────────────────────────────────────────────────
 
 /**
- * Serialize the current scene into a structured JSON-ready object.
+ * The current scene as a JSON-ready object: what `serializeScene` writes — the one
+ * writer of a scene (ADR-242) — with numbers to read beside it.
  *
  * @param {import('../model/SceneModel.js').SceneModel} scene
  * @param {(id: string) => {position: THREE.Vector3, quaternion: THREE.Quaternion}|null} worldPoseOf
  *   Callback that returns the cached world pose for a CoordinateFrame id.
  *   Pass `(id) => sceneService.worldPoseOf(id)` from AppController.
- * @returns {object} Plain JSON-serializable object (v1.2).
+ * @returns {object} Plain JSON-serializable object.
  */
 export function exportScene(scene, worldPoseOf) {
-  const objects = []
-
-  for (const obj of scene.objects.values()) {
-    // ── CoordinateFrame: emitted standalone (also listed under parent) ──────
-    if (obj instanceof CoordinateFrame) {
-      const wp = worldPoseOf(obj.id)
-      const entry = {
-        type:     'CoordinateFrame',
-        id:       obj.id,
-        name:     obj.name,
-        parentId: obj.parentId,
-        ...frameDeclarations(obj),
-        translation:  vec3(obj.translation),
-        rotation:     quat(obj.rotation),
-        eulerZYX_deg: eulerZYX(obj.rotation),
-      }
-      if (wp) {
-        entry.worldPosition    = vec3(wp.position)
-        entry.worldRotation    = quat(wp.quaternion)
-        entry.worldEulerZYX_deg = eulerZYX(wp.quaternion)
-      }
-      objects.push(entry)
-      continue
-    }
-
-    // ── MeasureLine ──────────────────────────────────────────────────────────
-    if (obj instanceof MeasureLine) {
-      const reading = readMeasurement(obj, id => scene.getObject(id))
-      objects.push({
-        type:     'MeasureLine',
-        id:       obj.id,
-        name:     obj.name,
-        p1:       vec3(reading.p1),
-        p2:       vec3(reading.p2),
-        measures: measuresToDto(obj.measures),
-        distance: reading.value === undefined ? null : round(reading.value),
-      })
-      continue
-    }
-
-    // ── Solid (cuboid) ───────────────────────────────────────────────────────
-    if (obj instanceof Solid) {
-      const corners = obj.corners          // THREE.Vector3[]
-      const centroid = getCentroid(corners)
-
-      const faces = FACES.map((faceDef, fi) => {
-        const normal = computeOutwardFaceNormal(corners, fi)
-        const faceCenter = faceDef.corners
-          .reduce((acc, ci) => acc.clone().add(corners[ci]), new THREE.Vector3())
-          .divideScalar(faceDef.corners.length)
-        return {
-          index:  fi,
-          name:   faceDef.name,
-          normal: vec3(normal),
-          center: vec3(faceCenter),
-        }
-      })
-
-      objects.push({
-        type:        'Solid',
-        id:          obj.id,
-        name:        obj.name,
-        description: obj.description ?? '',
-        boundingBox: boundingBox(corners),
-        centroid:    vec3(centroid),
-        vertices:    obj.vertices.map(v => ({
-          id: v.id,
-          x: round(v.position.x),
-          y: round(v.position.y),
-          z: round(v.position.z),
-        })),
-        faces,
-        attachedFrames: attachedFrames(obj.id, scene, worldPoseOf),
-      })
-      continue
-    }
-
-    // ── Profile (2-D sketch) ─────────────────────────────────────────────────
-    if (obj instanceof Profile) {
-      const sr = obj.sketchRect
-      const corners = obj.corners
-      const entry = {
-        type:        'Profile',
-        id:          obj.id,
-        name:        obj.name,
-        description: obj.description ?? '',
-        sketchRect:  sr ? {
-          p1: vec3(sr.p1),
-          p2: vec3(sr.p2),
-        } : null,
-        boundingBox: corners.length ? boundingBox(corners) : null,
-        attachedFrames: attachedFrames(obj.id, scene, worldPoseOf),
-      }
-      objects.push(entry)
-      continue
-    }
-
-    // ── ImportedMesh ─────────────────────────────────────────────────────────
-    if (obj instanceof ImportedMesh) {
-      const corners = obj.corners          // synthetic AABB corners (8×)
-      const bufs    = obj.meshView?.getGeometryBuffers?.()
-      const entry = {
-        type:        'ImportedMesh',
-        id:          obj.id,
-        name:        obj.name,
-        boundingBox: corners.length ? boundingBox(corners) : null,
-        attachedFrames: attachedFrames(obj.id, scene, worldPoseOf),
-      }
-      if (bufs?.offset) entry.offset = bufs.offset
-      if (bufs?.rotation) entry.rotation = bufs.rotation   // only when turned (ADR-217 D9)
-      if (bufs?.positions) {
-        entry.geometry = {
-          positions: f32ToBase64(bufs.positions),
-          normals:   bufs.normals ? f32ToBase64(bufs.normals) : null,
-          indices:   bufs.indices ? u32ToBase64(bufs.indices) : null,
-        }
-      }
-      objects.push(entry)
-      continue
-    }
-  }
-
-  // Serialize SpatialLinks (ADR-038 v1.3 format).
-  const links = [...scene.links.values()].map(link => ({
-    type:         'SpatialLink',
-    id:           link.id,
-    sourceId:     link.sourceId,
-    targetId:     link.targetId,
-    jointType:    link.jointType,
-    semanticType: link.semanticType,
-  }))
-
+  const { transformGraph: _unused, objects, ...rest } = serializeScene(scene)   // the graph is a stub nobody reads
   return {
     version:          SCENE_JSON_VERSION,
     coordinateSystem: 'ROS REP-103 (+X forward, +Y left, +Z up)',
     exportedAt:       new Date().toISOString(),
-    objects,
-    links,
-    // Relations nobody has claimed yet (ADR-168 S2-2) — written back as read.
-    ...(scene.unclaimedRelations?.length > 0 ? { unclaimedRelations: scene.unclaimedRelations.map(u => structuredClone(u)) } : {}),
+    objects: objects.map(dto => ({ ...readableOf(scene.getObject(dto.id), scene, worldPoseOf), ...dto })),
+    ...rest,
   }
 }
 

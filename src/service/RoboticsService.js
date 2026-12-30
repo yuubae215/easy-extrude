@@ -45,12 +45,12 @@ export class RoboticsService extends EventEmitter {
    * Measure reachability of an acceptance check's taught targets and bake the
    * `{ ref, reachable, margin }` operands into its `robot_reach` predicate.
    *
-   * @param {object} doc — the canonical document (never mutated)
+   * @param {ContextDoc} doc — the canonical document (never mutated)
    * @param {object} args
    * @param {string} args.acceptanceRef — the acceptance check carrying a robot_reach predicate
    * @param {object} args.chain — kinematic chain (see Kinematics.js)
    * @param {Array<object>} args.targets — taught TCP targets `{ ref, x, y, z }`
-   * @param {object} [args.options] — `{ samples, tolerance }`
+   * @param {object} [args.options]  `{ samples, tolerance }`
    * @returns {Promise<object>} a new document with the measured operands baked in
    */
   async measureReach(doc, { acceptanceRef, chain, targets, options }) {
@@ -64,13 +64,13 @@ export class RoboticsService extends EventEmitter {
    * Measure interference for an acceptance check and bake the
    * `{ a, b, clearance }` contacts into its `collision_free` predicate.
    *
-   * @param {object} doc — the canonical document (never mutated)
+   * @param {ContextDoc} doc — the canonical document (never mutated)
    * @param {object} args
    * @param {string} args.acceptanceRef — the acceptance check carrying a collision_free predicate
    * @param {'self'|'env'} [args.scope='self']
    * @param {Array<object>} args.links — `{ ref, box }` (robot links)
-   * @param {Array<object>} [args.obstacles] — `{ ref, box }` (scope 'env')
-   * @param {Array<[string,string]>} [args.ignore] — link pairs to skip
+   * @param {Array<object>} [args.obstacles]  `{ ref, box }` (scope 'env')
+   * @param {Array<[string,string]>} [args.ignore]  link pairs to skip
    * @returns {Promise<object>} a new document with the measured contacts baked in
    */
   async measureCollision(doc, { acceptanceRef, scope = 'self', links, obstacles, ignore }) {
@@ -87,11 +87,11 @@ export class RoboticsService extends EventEmitter {
    * (only `assumed`/`unknown` do — ADR-046 invariant 3), so the term resolves and
    * its criterion can be evaluated. Input-immutable.
    *
-   * @param {object} doc
+   * @param {ContextDoc} doc
    * @param {object} args
    * @param {string} args.factRef
    * @param {object} args.attrs — e.g. `{ cycleTime: { value: 8.2, unit: 's' } }`
-   * @returns {object} a new document
+   * @returns {ContextDoc} a new document
    */
   applyMeasuredFact(doc, { factRef, attrs }) {
     const given = doc?.given
@@ -135,3 +135,5 @@ export class RoboticsService extends EventEmitter {
     }
   }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

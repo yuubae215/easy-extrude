@@ -34,11 +34,11 @@ import { handTipZ } from '../domain/robotHand.js'
 /**
  * The checks a cycle is made of, or null: nothing here says where a part is put down.
  * `carry` — the check that asks the way between the two places, null = none; its own values are then the ones the cycle is planned with.
- * @param {object} doc
+ * @param {ContextDoc} doc
  */
 export function cycleAsked(doc) {
   const checks = (doc.acceptance ?? []).filter(c => c.predicate && typeof c.predicate === 'object')
-  const isAbout = ({ robot, target, place }) => c => c.predicate.robot === robot && c.predicate.target === target && c.predicate.place === place
+  const isAbout = (/** @type {import('../types/context-doc').PredicateObject} */ { robot, target, place }) => (/** @type {import('../types/context-file').Check} */ c) => c.predicate.robot === robot && c.predicate.target === target && c.predicate.place === place
   const carries = checks.filter(c => c.predicate.kind === 'can_carry'), places = checks.filter(c => c.predicate.kind === 'can_place')
   const place = places[0] ?? null
   const carry = (place ? carries.find(isAbout(place.predicate)) : carries[0]) ?? null
@@ -92,3 +92,5 @@ function poseAt({ legs }, { phase, at }) {
   const { points } = legs.find(l => l.phase === phase), along = at * (points.length - 1), i = Math.min(points.length - 2, Math.floor(along))
   return between(points[i], points[i + 1], along - i)
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

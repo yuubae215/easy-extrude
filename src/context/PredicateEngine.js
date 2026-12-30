@@ -69,7 +69,7 @@ export class MalformedPredicate extends Error {
  * Evaluate a structured acceptance predicate.
  *
  * @param {object} predicate — { kind, ... } (see module doc for per-kind shape)
- * @returns {{ kind: string, pass: boolean, violations: object[], detail?: object }}
+ * @returns {{ kind?: string, pass: boolean, violations: object[], detail?: object }}
  * @throws {MalformedPredicate}
  */
 export function evaluatePredicate(predicate) {

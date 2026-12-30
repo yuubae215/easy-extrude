@@ -57,7 +57,7 @@ export function planFor(p, { target, r, arm, put, obstacles }, start) {
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {{enclosed: Array<{name: string, corners: object[]}>, poses?: number[][]|null}} [more]  as in `judgeArmPredicate`; `poses`: that take the picture, where they are known already
- * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}>}
  *   `detail.carry` is there when the part can be held at both ends; without it the answer is the one of the end that fails.
  *   Its `cycle` is the one that is answered about, null = none turns so little
  * @throws {MalformedSensingPredicate}
@@ -65,9 +65,9 @@ export function planFor(p, { target, r, arm, put, obstacles }, start) {
 export function judgeCarry(p, layout, armOf, { enclosed, poses: known } = { enclosed: [] }) {
   if (p.maxTurn != null && !(Number.isFinite(p.maxTurn) && p.maxTurn > 0)) throw new MalformedSensingPredicate(`can_carry: maxTurn must be a number > 0 (degrees) — got ${JSON.stringify(p.maxTurn)}`)
   const read = readHold(p, layout, armOf, { enclosed })
-  if (read.blockedBy) return read
+  if (read.blockedBy) return /** @type {any} */ (read)
   const poses = known === undefined ? picturePoses(p.picture, layout, armOf, enclosed) : known
-  const { cycle, held, leastTurn } = run(planFor(p, read, poses && { poses, picture: true }))
+  const { cycle, held, leastTurn } = run(planFor(p, /** @type {any} */ (read), poses && { poses, picture: true }))
   if (!held) return judgeHolds(p, layout, armOf, { enclosed })
 
   const about = { robot: p.robot, target: p.target, place: p.place }

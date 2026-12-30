@@ -1,0 +1,151 @@
+GOALS adr_248_the_flow_is_seen_and_joined_in_the_app
+
+goal TheFlowIsJoinedWhereItIsSeen
+uuid a14a82c5-a46a-4a74-bb8d-8b907ab90784
+summary "ADR-248 は C_support を下げる: レーンをまたぐ流れを、図を見ながらつなげて、書き出してから気づくことが無い"
+state Approved
+labels schema-adr, adr-248, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-248-the-flow-is-seen-and-joined-in-the-app.md"
+
+    context HowItWasBefore
+    uuid 8f964842-e0f1-4cb9-98ed-7b5226f929a8
+    summary "現状: 2 台がつながったかは、BPMN に書き出すまで見えない。人が運ぶ工程は言えない (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid ebb99d00-31bf-48fa-93c0-bdb5605c0695
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 527530ce-12b2-44c7-9716-260b1f15e7ed
+        summary "結論まで安く速く着く: 図の読み方を先に 1 つにし、スマホの幅で 1 本つないで見る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 6f47c01b-9d3e-4718-a79d-463dbd3e89d5
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid e922e94b-d225-4188-8ef3-f461f8a231e5
+                summary "1 段で、260 px の幅に 2 レーンが入り、置き場から人へつないだ線が見えると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 396f06ee-b00c-440b-8b16-5122b67e571a
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 873dedbd-6567-49ee-98ab-4de49a0054ba
+                    summary "スマホの幅で、つないで、保存して、開き直しても同じであることを問う"
+                    artifacts
+                    - "e2e/flow-picture-phone.spec.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c0c88972-6884-4dfb-b56c-7e846d71d9dd
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 726e406f-cda9-4510-9505-09b912ef0ff3
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 9d913fbb-fabb-48bd-a23b-1be958f563fd
+                summary "流れの読み方を 1 つにする"
+                labels decision-D1
+
+                    context D1Form
+                    uuid d909d816-fca6-486d-8c36-871a2b002efd
+                    summary "一般形: 1 つの正本から 2 つの見せ方"
+
+                    justification D1Rejected
+                    uuid 0f973c47-c2a4-4c3e-a1a6-73e2b4db84e1
+                    summary "却下: 図ごとに読む — 画面とファイルで違う流れになる"
+
+                    solution D1Evidence
+                    uuid 2774f7bc-a4b1-4095-a22c-066c957e34ce
+                    summary "共有の置き場が 1 回だけ描かれ、離れたレーンがつながることを問う"
+                    artifacts
+                    - "src/domain/flowGraph.test.js"
+                    - "src/service/FlowExporter.test.js"
+
+                goal D2Decision
+                uuid cc7bff72-e893-4f4d-934f-b93cd4f51cc4
+                summary "置き場から次へつなぐ"
+                labels decision-D2
+
+                    context D2Form
+                    uuid c5fc36a3-3539-4d28-8d38-852b39f22357
+                    summary "一般形: 今いる所から次の 1 手を聞く"
+
+                    justification D2Rejected
+                    uuid cde59009-8c4a-4a5c-b706-15b91cddbfd7
+                    summary "却下: 線を指で引く — 狭い画面で置き場が指に隠れる"
+
+                    solution D2Evidence
+                    uuid f45bf82a-5310-4893-9818-9a033dd39fcb
+                    summary "置き場を押して足すと、置いた先が選ばれることを問う"
+                    artifacts
+                    - "e2e/flow-picture-phone.spec.js"
+
+                goal D3Decision
+                uuid c2cd1064-fb5d-4413-8851-afbd91dff8d4
+                summary "人は立ち位置に運搬を持たせる"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid a945a18d-76c1-4515-b789-64cfe615e96a
+                    summary "一般形: 同じ物に事実を足す。崩れ: 立ち位置は見る向きのための物だった"
+
+                    justification D3Rejected
+                    uuid e8dd922e-d134-4d83-9ab2-1b4ffeed6159
+                    summary "却下: 人という新しい種類 — 同じ人が 2 つになる"
+
+                    solution D3Evidence
+                    uuid 5dcc699d-34b8-442a-8a3d-124927a9be9c
+                    summary "人がレーンになり、置き場にはならないことを問う"
+                    artifacts
+                    - "src/domain/flowGraph.test.js"
+
+                goal D4Decision
+                uuid 8db50db6-e0ba-4b94-a929-f76e88d274ef
+                summary "人の時間は見積もらない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid e67c1fbf-3f72-460e-8042-62710f017d47
+                    summary "一般形: 根拠の無い数字を出さない"
+
+                    justification D4Rejected
+                    uuid 2ca0acf5-7d59-4ebc-8ca2-5113483f33ae
+                    summary "却下: 平均の時間を置く — 誰も言っていない数字になる"
+
+                    solution D4Evidence
+                    uuid 44d0f177-a3dd-4295-98c8-37708e305f1a
+                    summary "見積もりがロボットだけから作られることを問う"
+                    artifacts
+                    - "src/domain/transfer.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid fe87c338-b03a-4a7b-9964-73409da63fd1
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid ccf09c63-07c2-428f-a07f-9f8c2bf2c130
+            summary "残しと崩れごとに論じる"
+
+                goal ThePersonStandsWhereTheySee
+                uuid f8717733-65c4-419b-9acf-2026fb1e578d
+                summary "運ぶ人と、向きを言う人が同じ立ち位置であることを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 565b7d2a-6f90-4bcd-9bf0-619f9a4c5502
+                    summary "崩れを開き直す条件: 運ぶ人と見る人を別に置きたい場面が出た"
+
+                    solution WhatIsAskedOfIt
+                    uuid f4e39ac1-db82-4661-b30e-b7d0e0792f4b
+                    summary "人が立ち位置として保存されることを見る"
+                    artifacts
+                    - "e2e/flow-picture-phone.spec.js"

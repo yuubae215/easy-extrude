@@ -66,8 +66,8 @@ for (const pick of PICKS) {
 
 /** A scene file holding a box named `Imported`, as Export ▾ would write it. */
 async function sceneFile(page) {
-  await page.getByRole('button', { name: /^Export/ }).click()
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByText(/^Scene (as|to) JSON/).first().click()])
+  await page.getByRole('button', { name: /^Save/ }).click()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByText(/^Export model only/).first().click()])
   const chunks = []
   for await (const c of await download.createReadStream()) chunks.push(c)
   const scene = JSON.parse(Buffer.concat(chunks).toString('utf8'))
@@ -77,7 +77,7 @@ async function sceneFile(page) {
 
 async function importFile(page, entry, file) {
   const chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: /^Import/ }).click()
+  await page.getByRole('button', { name: /^Open/ }).click()
   await page.getByText(entry, { exact: true }).click()
   await (await chooser).setFiles(file)
 }
@@ -87,7 +87,7 @@ for (const how of ['Clear and import', 'Merge into scene']) {
     await boot(page)
     const file = await sceneFile(page)
     await page.getByRole('button', { name: /^\+ Add/ }).click()
-    await importFile(page, 'Scene from JSON', file)
+    await importFile(page, 'Import a model', file)
     await page.getByRole('button', { name: how, exact: true }).click()
     await expect.poll(() => itemNames(page)).toContain('Imported')
 
@@ -113,12 +113,12 @@ test('importing a requirements file asks when you placed a box, and replaces on 
   await expect.poll(() => itemNames(page)).toContain('Cube.001')
   const doc = { name: 'cell.ctx.json', mimeType: 'application/json', buffer: readFileSync(new URL('../examples/cell_conflict_context.json', import.meta.url)) }
 
-  await importFile(page, 'Requirements file (.ctx.json)', doc)
+  await importFile(page, 'Open project', doc)
   await expect(page.getByText(/^Replace the current scene with "cell\.ctx\.json"/)).toBeVisible()
   await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   expect(await itemNames(page)).toContain('Cube.001')
 
-  await importFile(page, 'Requirements file (.ctx.json)', doc)
+  await importFile(page, 'Open project', doc)
   await page.getByRole('button', { name: 'Replace', exact: true }).click()
   await expect.poll(() => itemNames(page)).not.toContain('Cube.001')
 })

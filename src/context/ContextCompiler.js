@@ -31,7 +31,7 @@ import { resolverOf, drawableLayout, markerOf, decisionRefsOf, UndecidedVariable
 export { resolveNode } from './LayoutReferences.js'
 
 /**
- * @param {object} ctx — Context DSL object (context/0.1, 0.2, or 0.3)
+ * @param {ContextDoc} ctx — Context DSL object (context/0.1, 0.2, or 0.3)
  * @returns {{ layoutDsl: object, undecided: string[], openQuestions: object[], blockedChecks: object[], trace: object[],
  *             provenance: object[], conflicts: object[], negotiationClusters: object[],
  *             promoted: string[], checkResults: object[] }}
@@ -81,7 +81,7 @@ export function compileContext(ctx) {
  * entityRef is the layout entity ref, or constraintRef(c) for constraints.
  * path is dot-joined relative to the entity ("position.x", "frames.0.translation.z").
  *
- * @param {object} ctx — Context DSL object (context/0.1)
+ * @param {ContextDoc} ctx — Context DSL object (context/0.1)
  * @returns {object[]}
  */
 export function extractProvenance(ctx) {
@@ -103,7 +103,7 @@ export function extractProvenance(ctx) {
       const path = segs.join('.')
       if (marker === '$decision') {
         const decision = decisions.get(decisionRefsOf(node, decisions)[0])
-        const fact     = decision ? facts.get(decision.resolves) : undefined
+        const fact     = decision ? facts.get(/** @type {string} */ (decision.resolves)) : undefined
         records.push({
           entityRef, path, marker: 'decision',
           ref:          decision?.ref ?? node.$decision,
@@ -137,3 +137,5 @@ export function extractProvenance(ctx) {
 
   return records
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

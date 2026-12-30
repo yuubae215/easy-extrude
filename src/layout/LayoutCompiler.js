@@ -420,10 +420,10 @@ export function compileLayout(source) {
   const { dsl } = migrateLayoutRelations(source, LAYOUT_DSL_VERSION)
   const validation = validateLayoutDsl(dsl)
   if (!validation.valid) {
-    const err = new Error(
+    const err = /** @type {Error & {errors?: string[]}} */ (new Error(
       'Layout DSL validation failed:\n' +
       validation.errors.map(e => `  - ${e}`).join('\n')
-    )
+    ))
     err.errors = validation.errors
     throw err
   }

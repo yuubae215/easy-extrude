@@ -76,7 +76,7 @@ export function askAt(o, lying, lies) {
     const how = v?.kind === 'turns_too_far' ? TAKEN.TURNS : v?.kind === 'changes_form' ? TAKEN.TURNS_OVER : v?.kind === 'no_shared_grip' ? TAKEN.NOT_PUT : by ? TAKEN.TOUCHES : told.detail.ways === 0 ? TAKEN.NO_FIT : TAKEN.NO_WAY
     return { place: is(how, { by, part: v?.part ?? null, at: v?.kind === 'no_shared_grip' || v?.kind === 'no_room_to_put_down' ? 'put' : v?.kind === 'touches_on_the_way' ? 'way' : v?.at ?? null }), layout, carried: told, held: null, time: null }
   }
-  const carried = { status: 'pass', detail: told.detail }
+  const carried = /** @type {import('./ManyTrial.js').Answer} */ ({ status: 'pass', detail: told.detail })
   const stays = held && judgeStaysHeld({ ...held, carry }, layout, armOf, carried)
   const lasts = cycleTimeOf(carry, held, layout, armOf, carried), seconds = 'seconds' in lasts ? lasts.seconds : null
   if (seen?.is === IN_PICTURE.NONE) return { place: is(TAKEN.UNSEEN, { by: seen.why?.by ?? null }), layout, carried: told, held: null, time: null }
@@ -91,7 +91,7 @@ export function askAt(o, lying, lies) {
  */
 export function* surveySupply(o) {
   const lying = lyingPlaces(o.layout, o.carry.target)
-  if (!lying || 'blockedBy' in lying) return lying
+  if (!lying || 'blockedBy' in lying) return /** @type {any} */ (lying)
   const read = readHold(o.carry, o.layout, o.armOf, { enclosed: o.enclosed })
   if ('blockedBy' in read) return { blockedBy: read.blockedBy }
   const places = [], holder = holderOf(o.layout, o.carry.target), seed = seedOf(holder.flowNode), loads = readLoads(o.carry, o.layout, o.armOf)

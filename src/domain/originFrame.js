@@ -104,9 +104,10 @@ export function isOriginFrameName(name) {
  * `objects` may be any iterable of entities — a whole scene's `objects.values()`
  * or an already-parent-scoped child list; the `parentId` filter makes both safe.
  *
- * @param {Iterable<{name?: string, parentId?: string|null}>|null|undefined} objects
+ * @template {{name?: string, parentId?: string|null}} T
+ * @param {Iterable<T>|null|undefined} objects
  * @param {string|null|undefined} parentId
- * @returns {{name?: string, parentId?: string|null}|null}
+ * @returns {T|null}
  */
 export function findOriginFrame(objects, parentId) {
   if (parentId == null) return null

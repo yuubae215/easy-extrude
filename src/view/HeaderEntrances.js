@@ -68,6 +68,8 @@ export const HEADER_VERB = Object.freeze({
   UNDO: 'undo',
   /** 一手進める。 */
   REDO: 'redo',
+  /** 操作を引く (ADR-249)。対象は「やりたいこと」で、画面の中で選ぶ。 */
+  LOOK_UP: 'look-up',
   /** 狭い画面で入口そのものを畳む (モバイルの `⋯`)。 */
   OVERFLOW: 'overflow',
 })
@@ -78,10 +80,21 @@ export const HEADER_VERB = Object.freeze({
 export const FILE_OBJECT = Object.freeze({
   /** シーンの raw ジオメトリ (`.json` — ADR-050)。 */
   SCENE: 'scene',
+  /** CAD で開くための STEP (ADR-246)。 */
+  CAD: 'cad',
+  /** 物の流れの図 (BPMN — ADR-247)。 */
+  FLOW: 'flow',
   /** BFF が持つサーバ側のシーン。 */
   SERVER: 'server',
   /** Context 文書 (`.ctx.json` が正準 — ADR-050)。 */
   CONTEXT: 'context',
+})
+
+/**
+ * 片方の動詞にしか無い対象と、その理由 (ADR-247 D4)。ここに無い対象は、どちらの入口からも行ける。
+ */
+export const EXPORT_ONLY = Object.freeze({
+  [FILE_OBJECT.FLOW]: Object.freeze({ why: '図は宣言から作る。直した図を宣言へ戻す決まりはまだ無い。' }),
 })
 
 /** 引数が使える前提。満たされないとき入口は**消えず**理由を出す。 */
@@ -98,7 +111,7 @@ export const REQUIRES = Object.freeze({
  */
 const REQUIREMENT_REASON = Object.freeze({
   [REQUIRES.BFF]:          'Needs the server version — not available in the online demo.',
-  [REQUIRES.CONTEXT_DOC]:  'No requirements file yet — start from a template or import a .ctx.json first.',
+  [REQUIRES.CONTEXT_DOC]:  'No requirements file yet — start from a template or open a project first.',
 })
 
 /**
@@ -131,36 +144,51 @@ export function requirementReason(requirement) {
 export const FILE_TARGETS_BY_VERB = Object.freeze({
   [HEADER_VERB.EXPORT]: Object.freeze([
     Object.freeze({
-      object: FILE_OBJECT.SCENE, label: 'Scene as JSON', term: TERM.SCENE_JSON, callback: 'onExportJson',
+      object: FILE_OBJECT.CONTEXT, label: 'Save project', term: TERM.REQUIREMENTS_FILE, callback: 'onExportCtxJson',
+      shortcut: 'Ctrl+S', requires: null,
+      why: '続きをするためのファイルは 1 つ (ADR-243, ADR-244 D1)。要件が無くても保存できる (D3)。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.SCENE, label: 'Export model only', term: TERM.SCENE_JSON, callback: 'onExportJson',
       shortcut: 'Ctrl+E', requires: null,
-      why: 'raw ジオメトリの持ち出し。ADR-050 が「Context を伴わないシーンは .json」と決めた対象。',
+      why: '画面の写し (ADR-242)。用途は、別のプロジェクトに足すことと、他の道具に渡すこと。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.CAD, label: 'Export as STEP', term: TERM.STEP_FILE, callback: 'onExportStep',
+      shortcut: null, requires: null,
+      why: '決めた配置を CAD で開く人に渡す。三角形ではなく立体で出す (ADR-246 D1)。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.FLOW, label: 'Export the flow', term: TERM.FLOW_DIAGRAM, callback: 'onExportFlow',
+      shortcut: null, requires: null,
+      why: 'STEP は形だけを運ぶ。どこからどこへ運ぶかは、この図で渡す (ADR-247 D1)。',
     }),
     Object.freeze({
       object: FILE_OBJECT.SERVER, label: 'Scene to server', term: TERM.SERVER_SCENE, callback: 'onSaveScene',
       shortcut: null, requires: REQUIRES.BFF,
       why: '同じ「持ち出す」で、宛先がファイルではなく BFF。動詞は同じなので入口も同じ。',
     }),
-    Object.freeze({
-      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', term: TERM.REQUIREMENTS_FILE, callback: 'onExportCtxJson',
-      shortcut: null, requires: REQUIRES.CONTEXT_DOC,
-      why: '.ctx.json が正準 (ADR-050)。UI の都合でシーンと統合しない — 却下案 C。',
-    }),
   ]),
   [HEADER_VERB.IMPORT]: Object.freeze([
     Object.freeze({
-      object: FILE_OBJECT.SCENE, label: 'Scene from JSON', term: TERM.SCENE_JSON, callback: 'onImportJson',
+      object: FILE_OBJECT.CONTEXT, label: 'Open project', term: TERM.REQUIREMENTS_FILE, callback: 'onImportCtxJson',
+      shortcut: 'Ctrl+O', requires: null,
+      why: '保存の逆写像。文書の採択そのものなので、文書が無い状態こそが正しい起点 (前提を持たない)。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.SCENE, label: 'Import a model', term: TERM.SCENE_JSON, callback: 'onImportJson',
       shortcut: 'Ctrl+I', requires: null,
-      why: '持ち出しの逆写像。対象が同じなので同じ引数名で並ぶ。',
+      why: '持ち出しの逆写像。今のシーンに足せるのはこちらだけ。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.CAD, label: 'Import STEP', term: TERM.STEP_FILE, callback: 'onStepImportStart',
+      shortcut: null, requires: null,
+      why: '持ち出しの逆写像。追加メニューの Import STEP と同じ取り込み (ADR-217)。',
     }),
     Object.freeze({
       object: FILE_OBJECT.SERVER, label: 'Scene from server', term: TERM.SERVER_SCENE, callback: 'onLoadScene',
       shortcut: null, requires: REQUIRES.BFF,
       why: 'BFF 未接続でも**消さない** — 消える入口は入口の個数を接続状態の関数にする。',
-    }),
-    Object.freeze({
-      object: FILE_OBJECT.CONTEXT, label: 'Requirements file (.ctx.json)', term: TERM.REQUIREMENTS_FILE, callback: 'onImportCtxJson',
-      shortcut: null, requires: null,
-      why: '文書の採択そのものなので、文書が無い状態こそが正しい起点 (前提を持たない)。',
     }),
   ]),
 })
@@ -445,6 +473,11 @@ export const HEADER_ENTRANCES = Object.freeze({
     why: 'D4 — Geometry DAG の**第二の編集器**。`Save`/`Load` の隣に居たのは表示条件が '
        + '一致していたからで、持ち出し / 持ち込みの動詞を持つからではない。',
   }),
+  'HelpButton': Object.freeze({
+    verb: HEADER_VERB.LOOK_UP, layouts: [LAYOUT.DESKTOP],
+    why: '操作を忘れた人の入口 (ADR-249 D2)。`Start` の奥に置くと、入口の場所を忘れた人が辿り着けない。'
+       + '狭い画面では `⋯` の一段目に並ぶ。',
+  }),
   'DiscoveryCounters': Object.freeze({
     verb: HEADER_VERB.READ_DISCOVERY, layouts: [LAYOUT.DESKTOP, LAYOUT.MOBILE],
     why: '読みが主で、クリックはその読みが名指しする出口 (ADR-105 D1)。',
@@ -494,8 +527,8 @@ export const MULTI_ENTRANCE_VERBS = Object.freeze({
  */
 const MENU_TRIGGER_BY_VERB = Object.freeze({
   [HEADER_VERB.START]:      Object.freeze({ label: 'Start',   icon: 'layouts', title: 'Start something — layout / requirements template, tutorial, tour, guided intake' }),
-  [HEADER_VERB.EXPORT]:     Object.freeze({ label: 'Export',  icon: 'export',  title: 'Save a copy — scene JSON, server, requirements file' }),
-  [HEADER_VERB.IMPORT]:     Object.freeze({ label: 'Import',  icon: 'import',  title: 'Open a file — scene JSON, server, requirements file' }),
+  [HEADER_VERB.EXPORT]:     Object.freeze({ label: 'Save',    icon: 'export',  title: 'Save the project, or export the model only' }),
+  [HEADER_VERB.IMPORT]:     Object.freeze({ label: 'Open',    icon: 'import',  title: 'Open a project, or import a model' }),
   [HEADER_VERB.OPEN_FLOOR]: Object.freeze({ label: 'Context', icon: 'demo',    title: 'Requirements — what the cell must satisfy and where requirements conflict; the 3D layout is checked against them' }),
 })
 
@@ -511,7 +544,8 @@ function itemsForVerb(verb) {
     }))
   }
   if (verb === HEADER_VERB.EXPORT || verb === HEADER_VERB.IMPORT) {
-    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, ...t }))
+    // What the file is for is the term's own sentence (ADR-244 D1).
+    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, ...t, hint: glossary(t.term).explain }))
   }
   if (verb === HEADER_VERB.OPEN_FLOOR) {
     return FLOOR_TARGETS.map(t => withIcon({ key: t.object, ...t }))

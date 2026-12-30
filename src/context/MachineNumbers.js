@@ -32,7 +32,7 @@ export const FOR_SUPPLY = 'supply:places'
  *   `path`: as a `$fact` marker names it; `provisional`: nobody has measured it; `isFriction`: of two faces, so that a table or a slope can give it; `pair`: of `FRICTION_PAIRS`, the row it was taken from; `of`: the requirements and checks whose answer reads it
  */
 
-/** @param {object} doc @returns {MachineNumber[]}  in the order of the document's facts */
+/** @param {ContextDoc} doc @returns {MachineNumber[]}  in the order of the document's facts */
 export function machineNumbers(doc) {
   const reads = [...readsByQuestion(doc)].map(([id, nodes]) => ({ id, paths: factPathsIn(nodes) }))
   reads.push(...readsOfSupply(doc, reads))
@@ -51,7 +51,7 @@ export function machineNumbers(doc) {
 }
 
 /** What the overview of the places reads: all that the carrying, the holding and its time do, how far apart the parts in rows lie or how many lie loose, their friction on the tray, and what differs from pick to pick. */
-function readsOfSupply(doc, reads) {
+function readsOfSupply(/** @type {ContextDoc} */ doc, reads) {
   const carry = cycleAsked(doc)?.carry, holder = carry && holderOf(layoutForChecks(doc), carry.predicate.target)
   if (!holder?.flowNode) return []
   const about = new Set([carry.ref, ...(doc.acceptance ?? []).filter(c => carryUnder(c.predicate, doc) === carry.predicate).map(c => c.ref), ...(doc.requirements ?? []).filter(isCycleTime).map(r => r.ref)])
@@ -75,11 +75,11 @@ export const canStand = ({ mayBeZero, whole, isShare }, value) => Number.isFinit
  * The document with this number in it. A number that is only tried stays `assumed`, so that
  * going down with the friction claims nothing; to say that it is the real one is a step of its own.
  * A friction may be taken from a table: the row, `pair`, stays beside the number until another is typed or measured.
- * @param {object} doc @param {string} path @param {number} value @param {boolean} measured @param {string|null} [pair]
+ * @param {ContextDoc} doc @param {string} path @param {number} value @param {boolean} measured @param {string|null} [pair]
  */
 export function withNumber(doc, path, value, measured, pair = null) {
   const [ref, ...rest] = path.split('.')
-  const set = (node, [key, ...more]) => {
+  const set = (/** @type {any} */ node, /** @type {string[]} */ [key, ...more]) => {
     if (more.length) return { ...node, [key]: set(node[key], more) }
     const { pair: _before, ...as } = node
     return { ...as, [key]: value, ...(pair === null ? {} : { pair }) }
@@ -90,7 +90,7 @@ export function withNumber(doc, path, value, measured, pair = null) {
 /**
  * What closes each jaw of the document: air or a motor. A thing one knows, not a number, so it is chosen.
  * @typedef {{ref: string, name: string, kind: string}} JawDrive
- * @param {object} doc @returns {JawDrive[]}
+ * @param {ContextDoc} doc @returns {JawDrive[]}
  */
 export function jawDrives(doc) {
   return (doc.specification?.layout?.entities ?? []).filter(e => JAW_DRIVES.includes(e.hand?.drive?.kind))
@@ -100,7 +100,7 @@ export function jawDrives(doc) {
 /**
  * The document with this jaw closed by the other kind of drive. What was measured on the one says
  * nothing of the other, so every number the drive reads is provisional again until it is.
- * @param {object} doc @param {string} ref @param {string} kind  one of `DRIVE`
+ * @param {ContextDoc} doc @param {string} ref @param {string} kind  one of `DRIVE`
  */
 export function withDriveKind(doc, ref, kind) {
   const { layout } = doc.specification
@@ -109,3 +109,5 @@ export function withDriveKind(doc, ref, kind) {
   return { ...doc, specification: { ...doc.specification, layout: { ...layout, entities } },
     given: doc.given.map(f => (reads.has(f.ref) ? { ...f, status: 'assumed' } : f)) }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -16,8 +16,8 @@
  * (PHILOSOPHY #11: never silently skip a step that might matter).
  *
  * @param {import('../service/ContextService.js').ContextService} ctxService
- * @param {object} beforeDoc — full doc snapshot BEFORE the mutation
- * @param {object} afterDoc  — full doc snapshot AFTER the mutation
+ * @param {ContextDoc} beforeDoc — full doc snapshot BEFORE the mutation
+ * @param {ContextDoc} afterDoc  — full doc snapshot AFTER the mutation
  * @param {string} label     — human-readable label for undo history
  * @param {object} viewContext — { camera, renderer, container }
  * @param {{regenerate?: boolean}} [options]  false: the edit is of something no geometry reads (a kept set of values, ADR-218)
@@ -34,3 +34,5 @@ export function createDocEditCommand(ctxService, beforeDoc, afterDoc, label, vie
     },
   }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

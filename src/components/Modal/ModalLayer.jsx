@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { SCREEN_TIER, tierZIndex } from '../../view/ScreenClaim.js'
+import { COLOR } from '../../theme/tokens.js'
 
 export function ModalLayer() {
   const modal      = useUIStore(s => s.modal)
@@ -185,11 +186,17 @@ function ImportModal({ modal, onClose }) {
         }}
       >
         <div style={{ color: '#aad4f5', fontWeight: 'bold', marginBottom: '6px', fontSize: '13px' }}>
-          Import JSON
+          Import a model
         </div>
         <div style={{ color: '#7a9ab5', marginBottom: '16px', wordBreak: 'break-all' }}>
           {modal.filename}
         </div>
+        {modal.closesRequirements && (
+          <div style={{ color: COLOR.cautionTone, marginBottom: '16px', lineHeight: 1.5 }}>
+            Clear and import also closes the open requirements: this file has none.
+            To keep them, cancel and save the project first.
+          </div>
+        )}
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <button
             onClick={() => choose(null)}

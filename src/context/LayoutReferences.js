@@ -27,7 +27,7 @@ export function navigate(obj, segments) {
 const byRef = (list) => new Map((list ?? []).map(e => [e.ref, e]))
 
 /** The resolver of a document's own facts, decisions and variables. */
-export const resolverOf = (doc) => makeResolver(byRef(doc?.given), byRef(doc?.decisions), byRef(doc?.variables))
+export const resolverOf = (/** @type {ContextDoc} */ doc) => makeResolver(byRef(doc?.given), byRef(doc?.decisions), byRef(doc?.variables))
 
 /** Every marker a layout number can be written as. */
 const MARKERS = Object.freeze(['$fact', '$decision', '$variable', '$expr'])
@@ -82,7 +82,7 @@ export function markerOf(node) {
  * One that waits for a variable becomes `{ $undecided: <variable> }`, so that the
  * answer can name what to decide (`undecidedVariableIn`). A body placed from a frame
  * comes out where it stands in the world (ADR-231), as every check reads a body.
- * @param {object|null|undefined} doc
+ * @param {ContextDoc|null|undefined} doc
  * @returns {object|undefined}
  */
 export const layoutForChecks = (doc) => solidsInWorld(valuesForChecks(doc?.specification?.layout, doc))
@@ -91,7 +91,7 @@ export const layoutForChecks = (doc) => solidsInWorld(valuesForChecks(doc?.speci
  * A check's own numbers, read the same way (ADR-215 D3): how far away a picture is taken
  * is decided like where a thing stands, so it can be written as a marker too.
  * @param {object} predicate
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @returns {object}
  */
 export function predicateForChecks(predicate, doc) {
@@ -100,13 +100,13 @@ export function predicateForChecks(predicate, doc) {
 }
 
 /** What `stays_held` asks about: the carrying of the same part by the same robot to the same place, read from the check that asks for it (ADR-228). @returns {object|null} */
-export const carryUnder = (predicate, doc) => (predicate?.kind === 'stays_held' && (doc?.acceptance ?? []).find(({ predicate: c }) =>
+export const carryUnder = (predicate, /** @type {ContextDoc} */ doc) => (predicate?.kind === 'stays_held' && (doc?.acceptance ?? []).find(({ predicate: c }) =>
   c?.kind === 'can_carry' && c.robot === predicate.robot && c.target === predicate.target && c.place === predicate.place)?.predicate) || null
 
 /** What `can_carry` asks about besides itself: the picture its cycle begins and ends with, read from the check that asks for it (ADR-223). @returns {object|null} */
-export const pictureUnder = (predicate, doc) => (predicate?.kind === 'can_carry' && pictureCheckOf(doc, predicate.robot)?.predicate) || null
+export const pictureUnder = (predicate, /** @type {ContextDoc} */ doc) => (predicate?.kind === 'can_carry' && pictureCheckOf(doc, predicate.robot)?.predicate) || null
 
-/** Markers replaced by their values, and nothing else: a body placed from a frame is still said from there. @param {any} node @param {object} doc */
+/** Markers replaced by their values, and nothing else: a body placed from a frame is still said from there. @param {any} node @param {ContextDoc} doc */
 export function valuesForChecks(node, doc) {
   const resolver = resolverOf(doc)
   const walk = (node) => {
@@ -150,7 +150,7 @@ export function decisionRefsOf(node, decisions) {
  * Every variable whose value the markers under a node read, decided or not, by its own name
  * or through a decision on it (ADR-215 D3).
  * @param {any} node
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @returns {Set<string>}
  */
 export function variablesReadIn(node, doc) {
@@ -169,16 +169,16 @@ export function factPathsIn(node) {
  * A thing without how fast it goes, how hard it holds and how heavy it is (ADR-228): its place, its
  * shape and every pose about it stay the same whatever those are.
  */
-export function withoutLoads({ motion: _motion, mass: _mass, flowNode: _flowNode, hand, camera, ...others }) {
+export function withoutLoads(/** @type {any} */ { motion: _motion, mass: _mass, flowNode: _flowNode, hand, camera, ...others }) {
   const { minVisible: _minVisible, ...sees } = camera ?? {}, rest = camera ? { ...others, camera: sees } : others   // read by the overview of the tray alone
   if (!hand) return rest
   const { hold: _hold, drive: _drive, spread: _spread, ...shape } = hand
   return { ...rest, hand: shape }
 }
 
-/** The variables a decision gives a value. */
-export const variablesDecidedBy = ({ nominals, resolves }) => (nominals ? Object.keys(nominals)
-  : String(resolves).startsWith(CONFLICT_REF_PREFIX) ? [resolves.slice(CONFLICT_REF_PREFIX.length)] : [])
+/** The variables a decision gives a value. @returns {string[]} */
+export const variablesDecidedBy = (/** @type {import('../types/context-doc').Decision} */ { nominals, resolves }) => (nominals ? Object.keys(nominals)
+  : String(resolves).startsWith(CONFLICT_REF_PREFIX) ? [String(resolves).slice(CONFLICT_REF_PREFIX.length)] : [])
 
 /** The variables one marker reads, decided or not. */
 export const variableRefsOf = (node, variables) => [...new Set(namesIn(node))].filter(name => variables.has(name))
@@ -193,7 +193,7 @@ function markersIn(node) {
  * The layout entities whose place or shape a variable's value decides, in layout order (ADR-206):
  * those that read it, and the bodies placed from (ADR-231) or carried by (ADR-239) what reads it.
  * Empty says nothing in 3D uses it.
- * @param {object|null|undefined} doc
+ * @param {ContextDoc|null|undefined} doc
  * @param {string} variable
  * @returns {object[]}
  */
@@ -210,7 +210,7 @@ export function entitiesUsingVariable(doc, variable) {
  * drawn scene to still be the document's.
  * @returns {string} comparable; equal strings place everything alike
  */
-export function variableValuesInLayout(doc) {
+export function variableValuesInLayout(/** @type {ContextDoc} */ doc) {
   const decisions = doc?.decisions ?? []
   const names = new Set(markersIn(doc?.specification?.layout).flatMap(namesIn))
   return JSON.stringify((doc?.variables ?? []).filter(v => names.has(v.ref)).map(v => {
@@ -254,7 +254,7 @@ export function drawableLayout(layout, resolver) {
  * Which layout entities each decision's value is used in (ADR-201 D5). A
  * decision nothing reads has an empty list — "nothing in 3D uses it" is an
  * answer, not a missing row.
- * @param {object|null|undefined} doc
+ * @param {ContextDoc|null|undefined} doc
  * @returns {Map<string, string[]>}  decision ref → entity refs, in layout order
  */
 export function entitiesUsingDecisions(doc) {
@@ -419,3 +419,5 @@ function tokenize(source) {
   }
   return tokens
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

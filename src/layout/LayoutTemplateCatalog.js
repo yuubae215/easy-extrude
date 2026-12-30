@@ -22,7 +22,7 @@
  * @property {string} name        — display title
  * @property {string} description — one-line summary shown on the card
  * @property {string} category    — grouping label (e.g. 'Process Layout')
- * @property {{kind:'example', file:string}|{kind:'empty'}} source
+ * @property {{kind: 'example'|'empty', file?: string}} source   `file` is there for an example
  *           — how the scene is obtained: a bundled Layout DSL example resolved by
  *             the controller's import map, or the empty escape hatch (replaces
  *             the scene with the default one — the same starter cube boot seeds;

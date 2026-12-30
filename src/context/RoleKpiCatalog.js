@@ -151,7 +151,7 @@ export function requiredKpis(discipline, catalog = ROLE_KPI_CATALOG) {
  * stay visibly incomplete rather than silently guessing (PHILOSOPHY #11).
  *
  * @param {{ exprTemplate?: string, params?: {key: string, example?: *}[] }} asset
- * @param {string} [varRef] — the constrained variable's ref ('' leaves `{var}`)
+ * @param {string} [varRef]  the constrained variable's ref ('' leaves `{var}`)
  * @returns {string}
  */
 export function instantiateKpiExpr(asset, varRef = '') {
