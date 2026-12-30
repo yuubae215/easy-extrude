@@ -5,7 +5,7 @@
 - Deciders: yuubae215 (アプリの中の画面にすること), Claude (引き方・入口・検査・起票・実装)
 - 状態台帳: 新しい欄は無い。`stage` (ADR-113) に入る面が 1 つ増えた
 - Retires: none
-- Supersedes / Superseded by: none。ADR-108 D2 の入口の上界 (desktop) を 7 から 8 に上げた
+- Supersedes / Superseded by: D3 の「手順は英語で書く」は ADR-253 が置き換えた。ADR-108 D2 の入口の上界 (desktop) を 7 から 8 に上げた
 
 ## Context — Goal と力学
 

@@ -11,7 +11,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, repoPath } from './census/sources.js'
 import { assertCoversPopulation, assertDeclarationsExist } from './census/partition.js'
-import { HELP_TOPICS, HELP_GROUPS, HELP_PLACE, helpFor, stepPieces } from './view/HelpTopics.js'
+import { HELP_TOPICS, HELP_GROUPS, HELP_LANG, HELP_PLACE, firstHelpLang, helpFor, helpIn, stepPieces } from './view/HelpTopics.js'
+import { HELP_GO_JA, HELP_GROUPS_JA, HELP_SAYS_JA, HELP_TOPICS_JA } from './view/HelpTopicsJa.js'
 import { HELP_SEARCH_WORDS } from './view/HelpSearchWords.js'
 import { OVERFLOW_VERBS, menuFor, SURFACE_TOGGLES } from './view/HeaderEntrances.js'
 import { SCENE_FORMS } from './view/NavigatorSides.js'
@@ -143,4 +144,29 @@ test('a drawing belongs to a row, speaks of the device in hand, and stays in its
       for (const s of shapes) if ('y' in s) assert.ok(s.x >= 8 && s.x <= (wide ? 2 : 1) * PANEL.w - 8 && s.y >= 8 && s.y <= PANEL.h - (s.kind === 'finger' ? 9 : 4), `${id}: ${s.kind} at ${s.x} ${s.y}`)
     }
   }
+})
+
+test('the Japanese help names the same buttons and keys, in as many steps, on every device', () => {
+  assert.deepEqual(Object.keys(HELP_TOPICS_JA), HELP_TOPICS.map(t => t.id))
+  const named = (/** @type {string} */ s) => stepPieces(s).filter(p => p.kind !== 'text').map(p => `${p.kind} ${p.text}`).sort()
+  for (const t of HELP_TOPICS) for (const f of devices) {
+    const en = t.steps(f), ja = HELP_TOPICS_JA[t.id].steps(f), at = `${t.id} ${JSON.stringify(f)}`
+    assert.equal(ja.length, en.length, at)
+    ja.forEach((s, i) => assert.deepEqual(named(s), named(en[i]), `${at} ${i + 1}`))
+    if (f.touch) for (const s of ja) assert.ok(!/クリック|マウス|ホイール/.test(s), `${at}: ${s}`)
+  }
+  const said = Object.entries(HELP_FIGURES).flatMap(([, draw]) => [true, false].flatMap(touch => draw(touch).map(p => p.says)))
+  for (const s of said) assert.deepEqual(named(HELP_SAYS_JA[s] ?? ''), named(s), s)
+  assert.deepEqual(Object.keys(HELP_SAYS_JA).sort(), [...new Set(said)].sort())
+  assert.deepEqual(Object.keys(HELP_GROUPS_JA), [...HELP_GROUPS])
+  assert.deepEqual(Object.keys(HELP_GO_JA).sort(), [...new Set(HELP_TOPICS.flatMap(t => (t.go ? [t.go.label] : [])))].sort())
+  assert.deepEqual(Object.keys(helpIn(HELP_LANG.JA).page), Object.keys(helpIn(HELP_LANG.EN).page))
+})
+
+test('the help begins in the language chosen before, else in the device\'s', () => {
+  assert.equal(firstHelpLang(null, 'ja-JP'), 'ja')
+  assert.equal(firstHelpLang(null, 'de'), 'en')
+  assert.equal(firstHelpLang(null, undefined), 'en')
+  assert.equal(firstHelpLang('en', 'ja'), 'en')
+  assert.equal(firstHelpLang('xx', 'ja'), 'ja')
 })

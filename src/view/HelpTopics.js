@@ -14,6 +14,7 @@
  */
 import { HELP_SEARCH_WORDS } from './HelpSearchWords.js'
 import { glossary, TERM } from './Glossary.js'
+import { HELP_GO_JA, HELP_GROUPS_JA, HELP_PAGE_JA, HELP_SAYS_JA, HELP_TOPICS_JA } from './HelpTopicsJa.js'
 
 /** Where a row can take the person (`AppController._goTo`). */
 export const HELP_PLACE = Object.freeze({ LIST: 'list', GRAPH: 'graph', FLOW: 'flow', ADD: 'add', PROPERTIES: 'properties' })
@@ -151,6 +152,37 @@ export const HELP_TOPICS = Object.freeze([
     go: { callback: 'onContextRegionGhost', label: 'Show them' } },
 ])
 
+/** The languages the help is read in (ADR-253). The rest of the screen is in English (ADR-161). */
+export const HELP_LANG = Object.freeze({ JA: 'ja', EN: 'en' })
+
+/** The page's own words; the last ones are for the page on GitHub (`scripts/gen-help.mjs`). */
+export const HELP_PAGE = Object.freeze({
+  title: 'What do you want to do?', close: 'Close the help', search: 'Search the help', hint: 'Search, in English or Japanese', none: 'Nothing here says that. Try one shorter word, or ', all: 'see everything',
+  file: 'How do I …?', app: 'app', intro: ['The same help is in the ', ': press [Help] at the top (on a phone, [More] → [Help]), or <?>. There you can search it, in English or Japanese, and a button takes you to the place.'], mouse: 'With a mouse', phone: 'On a phone',
+})
+
+/**
+ * The help in one language: a row, a group, a drawing's words, the page's own.
+ * @param {string} lang one of `HELP_LANG`
+ */
+export function helpIn(lang) {
+  const ja = lang === HELP_LANG.JA
+  const from = (/** @type {Readonly<Record<string, string>>} */ table) => (/** @type {string} */ said) => {
+    if (!ja) return said
+    if (!table[said]) throw new Error(`[HelpTopics] "${said}" が HelpTopicsJa.js に無い`)
+    return table[said]
+  }
+  return {
+    page: ja ? HELP_PAGE_JA : HELP_PAGE,
+    row: (/** @type {HelpTopic} */ t) => (ja ? HELP_TOPICS_JA[t.id] : t),
+    group: from(HELP_GROUPS_JA), go: from(HELP_GO_JA), says: from(HELP_SAYS_JA),
+  }
+}
+
+/** The language to begin with: what was chosen before, else the device's. @param {string|null} chosen @param {string|undefined} device */
+export const firstHelpLang = (chosen, device) => (
+  Object.values(HELP_LANG).find(l => l === chosen) ?? (device?.toLowerCase().startsWith('ja') ? HELP_LANG.JA : HELP_LANG.EN))
+
 /** One step in pieces: words, words on the screen, keys. @returns {{kind: 'text'|'label'|'key', text: string}[]} */
 export function stepPieces(/** @type {string} */ step) {
   return step.split(/(\[[^\]]+\]|<[^>]+>)/).filter(Boolean).map(s => (
@@ -172,9 +204,9 @@ export function helpFor(typed, facts) {
   if (!said) return HELP_TOPICS
   const words = said.split(/\s+/), each = (/** @type {string} */ text) => words.every(w => text.includes(w))
   const score = (/** @type {HelpTopic} */ t) => {
-    const find = HELP_SEARCH_WORDS[/** @type {keyof typeof HELP_SEARCH_WORDS} */ (t.id)].map(plain), want = plain(t.want)
+    const find = HELP_SEARCH_WORDS[/** @type {keyof typeof HELP_SEARCH_WORDS} */ (t.id)].map(plain), want = plain(t.want), ja = HELP_TOPICS_JA[t.id]
     const heard = find.filter(w => said.includes(w)).reduce((n, w) => n + w.length, 0)
-    return heard + (each(`${want}\n${find.join('\n')}`) ? 20 : each([want, ...t.steps(facts).map(plain)].join('\n')) ? 5 : 0)
+    return heard + (each(`${want}\n${find.join('\n')}`) ? 20 : each([want, ...t.steps(facts), ja.want, ...ja.steps(facts)].map(plain).join('\n')) ? 5 : 0)
   }
   return HELP_TOPICS.map(t => ({ t, n: score(t) })).filter(r => r.n > 0).sort((a, b) => b.n - a.n).map(r => r.t)
 }

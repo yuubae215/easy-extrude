@@ -57,6 +57,29 @@ test('the steps carry the pictures of their buttons, and a gesture is drawn', as
   expect(await page.locator('[data-help-list]').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
 })
 
+test.describe('on a phone in Japanese', () => {
+  test.use({ locale: 'ja-JP' })
+  test('it begins in Japanese, changes to English at a press, and stays so', async ({ page }) => {
+    await boot(page)
+    await openHelp(page)
+    await expect(page.getByText('何をしたいですか？')).toBeVisible()
+    await shot(page, 'help-ja-1')
+    for (const id of ['view', 'move', 'flow-next']) {
+      await row(page, id).getByRole('button').first().tap()
+      await row(page, id).scrollIntoViewIfNeeded()
+      if (process.env.SHOT) await page.waitForTimeout(400)
+      await shot(page, `help-ja-${id}`)
+    }
+    await expect(row(page, 'flow-next').getByRole('button', { name: 'Flow を開く' })).toBeVisible()
+    expect(await page.locator('[data-help-list]').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+    await page.getByRole('button', { name: 'English' }).tap()
+    await expect(row(page, 'flow-next')).toContainText('Press the place where the first one puts them.')
+    await page.reload()
+    await openHelp(page)
+    await expect(page.getByText('What do you want to do?')).toBeVisible()
+  })
+})
+
 test('what it says works: measure from its button, and nothing found has a way out', async ({ page }) => {
   await boot(page)
   await openHelp(page)

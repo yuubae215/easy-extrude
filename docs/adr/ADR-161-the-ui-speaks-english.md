@@ -5,7 +5,7 @@
 - Deciders: yuubae215, Claude
 - 段: なし (横断の規約。製品の段表には載らない)
 - Retires: なし — 退役させる仕組みが無い (言語はこれまで決められていなかった。消した日本語の文言は検査が全体で数える)
-- Supersedes / Superseded by: なし
+- Supersedes / Superseded by: ヘルプの文だけは ADR-253 が日英の両方にした (D1 の例外)。ほかは変わらない
 
 ## Context — Goal と力学
 

@@ -1253,6 +1253,12 @@ labels meta-goal, term-profit
                     uuid 2eac608c-aed7-4fc4-b5bf-25a865236ecf
                     summary "プレースホルダ: UsersReachGraspValue と同じ改善が経費側にも効く (入力できないユーザは問い合わせに来る) — 枝は売上側に吊ったが寄与は両側。測定手段は未設定"
 
+                    solution Adr253Tree
+                    uuid be448940-e6ed-4f54-b16f-e356c5dbabee
+                    summary "ADR-253 の論証木 (top goal TheHelpIsReadInOnesOwnLanguage) を吊る。C_support を下げる: 読む人の言葉で手順が読め、二つの言葉が別のことを言わない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-253-the-help-is-read-in-japanese-or-english.gsn"
+
                     solution Adr252Tree
                     uuid 1dc695af-2c2d-4a35-ad20-74c7fbf7dddf
                     summary "ADR-252 の論証木 (top goal TheHelpIsReadBeforeTheAppIsOpened) を吊る。C_support を下げる: アプリを開く前の人も同じヘルプを読め、二つのヘルプが食い違わない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

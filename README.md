@@ -89,7 +89,7 @@ Coordinates follow ROS ([REP-103](https://www.ros.org/reps/rep-0103.html)): +X f
 </tr>
 </table>
 
-**[All of the help, with a mouse and on a phone →](docs/HELP.md)** It is in the app too: press **Help**, or `?`.
+**[All of the help, with a mouse and on a phone →](docs/HELP.md)** · **[日本語](docs/HELP.ja.md)** It is in the app too: press **Help**, or `?`.
 
 ---
 

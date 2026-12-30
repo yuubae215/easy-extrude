@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * gen-help — the app's help as a page to read on GitHub (ADR-252): `docs/HELP.md` and the
- * pictures in `docs/help/`.
+ * gen-help — the app's help as a page to read on GitHub (ADR-252): `docs/HELP.md`,
+ * the same in Japanese as `docs/HELP.ja.md` (ADR-253), and the pictures in `docs/help/`.
  *
  * Nothing is written here that the app does not say: the rows are `src/view/HelpTopics.js`, the
  * drawings are drawn by the app's own `HelpFigure.jsx`, and a button's picture is the button's.
@@ -15,20 +15,21 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { HELP_GROUPS, HELP_TOPICS, stepPieces } from '../src/view/HelpTopics.js'
+import { HELP_GROUPS, HELP_LANG, HELP_TOPICS, helpIn, stepPieces } from '../src/view/HelpTopics.js'
+import { JAPANESE } from '../src/view/HelpTopicsJa.js'
 import { HELP_FIGURES, PANEL } from '../src/view/HelpFigures.js'
 import { helpIcon } from '../src/view/HelpIcons.js'
 import { COLOR } from '../src/theme/tokens.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-const PAGE = 'docs/HELP.md', PICTURES = 'docs/help'
+const PAGE = Object.freeze({ [HELP_LANG.EN]: 'docs/HELP.md', [HELP_LANG.JA]: 'docs/HELP.ja.md' }), PICTURES = 'docs/help'
 const APP = 'https://yuubae215.github.io/easy-extrude/'
 const MOUSE = { touch: false, narrow: false }, PHONE = { touch: true, narrow: true }
 
 const safe = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 /** What GitHub makes of a heading. */
-const anchor = s => s.toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-')
+export const anchor = s => s.toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, '').replace(/ /g, '-')
 
 /** Every file of the page: path from the root → its text. @returns {Promise<Map<string, string>>} */
 export async function helpPage() {
@@ -51,42 +52,47 @@ export async function helpPage() {
   const words = said => stepPieces(said).map(p => (
     p.kind === 'text' ? safe(p.text) : p.kind === 'key' ? `<kbd>${safe(p.text)}</kbd>` : `${iconTag(p.text)}<b>${safe(p.text)}</b>`)).join('')
 
-  const drawing = (id, touch) => {
+  const drawing = (say, id, touch) => {
     const cells = HELP_FIGURES[id](touch).map((panel, i) => {
       const w = panel.wide ? 2 * PANEL.w : PANEL.w, path = `${id}-${touch ? 'finger' : 'mouse'}-${i + 1}.svg`
       files.set(`${PICTURES}/${path}`, `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 2}" height="${PANEL.h * 2}" viewBox="0 0 ${w} ${PANEL.h}" font-family="system-ui, sans-serif"><rect width="${w}" height="${PANEL.h}" rx="4" fill="${COLOR.surfaceSunken}"/>${renderToStaticMarkup(createElement(Shapes, { shapes: panel.shapes }))}</svg>\n`)
-      return `<td><img src="help/${path}" width="${panel.wide ? 400 : 200}" alt=""><br>${words(panel.says)}</td>`
+      return `<td><img src="help/${path}" width="${panel.wide ? 400 : 200}" alt=""><br>${words(say.says(panel.says))}</td>`
     })
     return `<table><tr>${cells.join('')}</tr></table>`
   }
-  const steps = (topic, facts) => [
-    ...(HELP_FIGURES[topic.id] ? [drawing(topic.id, facts.touch), ''] : []),
-    ...topic.steps(facts).map((s, i) => `${i + 1}. ${words(s)}`)]
 
-  const lines = [
-    '<!-- Made by `pnpm gen:help` from src/view/HelpTopics.js. Do not edit here. -->', '',
-    '# How do I …?', '',
-    `The same help is in the [app](${APP}): press ${words('[Help]')} at the top, or <kbd>?</kbd>. There you can search it, in English or Japanese, and a button takes you to the place.`, '']
-  for (const g of HELP_GROUPS) {
-    lines.push(`**${g}**`, '', ...HELP_TOPICS.filter(t => t.group === g).map(t => `- [${t.want}](#${anchor(t.want)})`), '')
-  }
-  for (const g of HELP_GROUPS) {
-    lines.push('---', '', `## ${g}`, '')
-    for (const t of HELP_TOPICS.filter(t => t.group === g)) {
-      const mouse = steps(t, MOUSE), phone = steps(t, PHONE)
-      lines.push(`### ${t.want}`, '')
-      if (mouse.join() === phone.join()) lines.push(...mouse, '')
-      else lines.push('**With a mouse**', '', ...mouse, '', '**On a phone**', '', ...phone, '')
+  for (const [lang, path] of Object.entries(PAGE)) {
+    const say = helpIn(lang), { file, app, intro, mouse: withMouse, phone: onPhone } = say.page
+    const steps = (topic, facts) => [
+      ...(HELP_FIGURES[topic.id] ? [drawing(say, topic.id, facts.touch), ''] : []),
+      ...say.row(topic).steps(facts).map((s, i) => `${i + 1}. ${words(s)}`)]
+    const want = topic => say.row(topic).want
+    const lines = [
+      '<!-- Made by `pnpm gen:help` from src/view/HelpTopics.js and HelpTopicsJa.js. Do not edit here. -->', '',
+      `# ${file}`, '',
+      lang === HELP_LANG.EN ? `English · [${JAPANESE}](HELP.ja.md)` : `[English](HELP.md) · ${JAPANESE}`, '',
+      `${words(intro[0])}[${app}](${APP})${words(intro[1])}`, '']
+    for (const g of HELP_GROUPS) {
+      lines.push(`**${say.group(g)}**`, '', ...HELP_TOPICS.filter(t => t.group === g).map(t => `- [${want(t)}](#${anchor(want(t))})`), '')
     }
+    for (const g of HELP_GROUPS) {
+      lines.push('---', '', `## ${say.group(g)}`, '')
+      for (const t of HELP_TOPICS.filter(t => t.group === g)) {
+        const mouse = steps(t, MOUSE), phone = steps(t, PHONE)
+        lines.push(`### ${want(t)}`, '')
+        if (mouse.join() === phone.join()) lines.push(...mouse, '')
+        else lines.push(`**${withMouse}**`, '', ...mouse, '', `**${onPhone}**`, '', ...phone, '')
+      }
+    }
+    files.set(path, `${lines.join('\n').trimEnd()}\n`)
   }
-  files.set(PAGE, `${lines.join('\n').trimEnd()}\n`)
   return files
 }
 
 /** The files on disk that the page is made of. @returns {Map<string, string>} */
 export function helpPageOnDisk() {
   const read = path => /** @type {[string, string]} */ ([path, readFileSync(join(ROOT, path), 'utf8')])
-  return new Map([read(PAGE), ...readdirSync(join(ROOT, PICTURES)).map(f => read(`${PICTURES}/${f}`))])
+  return new Map([...Object.values(PAGE).map(read), ...readdirSync(join(ROOT, PICTURES)).map(f => read(`${PICTURES}/${f}`))])
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -94,5 +100,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   rmSync(join(ROOT, PICTURES), { recursive: true, force: true })
   mkdirSync(join(ROOT, PICTURES), { recursive: true })
   for (const [path, text] of files) writeFileSync(join(ROOT, path), text)
-  console.log(`gen-help: ${PAGE} and ${files.size - 1} pictures`)
+  console.log(`gen-help: ${files.size} files`)
 }

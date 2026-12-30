@@ -1,8 +1,10 @@
-<!-- Made by `pnpm gen:help` from src/view/HelpTopics.js. Do not edit here. -->
+<!-- Made by `pnpm gen:help` from src/view/HelpTopics.js and HelpTopicsJa.js. Do not edit here. -->
 
 # How do I …?
 
-The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press <b>Help</b> at the top, or <kbd>?</kbd>. There you can search it, in English or Japanese, and a button takes you to the place.
+English · [日本語](HELP.ja.md)
+
+The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press <b>Help</b> at the top (on a phone, <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <b>Help</b>), or <kbd>?</kbd>. There you can search it, in English or Japanese, and a button takes you to the place.
 
 **Start**
 
