@@ -29,7 +29,7 @@ import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { layoutWorldPose } from '../domain/lookPlace.js'
 import { handTipZ, resolveHand } from '../domain/robotHand.js'
 import { LEG, tipWay } from '../robotics/cyclePath.js'
-import { cycleTimeOf } from './CycleLoad.js'
+import { cycleTimeOf, timePartOf } from './CycleLoad.js'
 import { readHold } from './GripPreconditions.js'
 import { measuredFrom } from './ManyTrial.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
@@ -48,8 +48,10 @@ export const AGREES_WITHIN = 0.02
  *   camera hangs on an arm and no pose of it takes the picture
  * @typedef {{ref: string, name: string, position: Vec|null, rotation: object|null, size: Vec|null}} KpiThing  `position` null = the document does not say where it stands
  * @typedef {{kind: 'finger_bend', ref: string, length: number, bend: number, unit: string, needed: {op: string, value: number}|null, status: 'pass'|'fail'|null, hand: KpiThing}} FingerPicture
- * @typedef {{name: string, seconds: number, at: Vec}} CyclePart  `at`: where its number stands on the way
- * @typedef {{kind: 'cycle_path', ref: string, parts: CyclePart[], ways: Vec[][], seconds: number, unit: string, needed: {op: string, value: number}|null, status: 'pass'|'fail'|null}} CyclePicture
+ * @typedef {keyof import('./CycleLoad.js').TimeParts} Move  how the arm moves, or what it stands for
+ * @typedef {{name: string, seconds: number, at: Vec, moves: {move: Move, seconds: number}[]}} CyclePart  `at`: where its number stands on the way; `moves`: what its time goes into, in order
+ * @typedef {{move: Move, seconds: number, times: number, each: {variable: string|null, mm: number}|null}} CycleMost  what most of the time goes into, how often it is done, and for the straight ways how long each is and the variable that says so
+ * @typedef {{kind: 'cycle_path', ref: string, parts: CyclePart[], ways: {move: Move, points: Vec[]}[], most: CycleMost, seconds: number, unit: string, needed: {op: string, value: number}|null, status: 'pass'|'fail'|null}} CyclePicture
  * @typedef {CameraPicture|FingerPicture|CyclePicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
  */
 
@@ -107,14 +109,19 @@ function cyclePicture(doc, requirement, checks, armOf) {
   if ('blockedBy' in time) return { reason: null }
   const { r, arm } = /** @type {any} */ (readHold(carry, layout, armOf, { enclosed: [] }))
   const ways = tipWay(cycle, { body: arm.body, base: r.base, handLength: handTipZ(r.hand) })
+  const moves = cycle.legs.map(l => timePartOf(l.phase))
   const parts = CYCLE_PARTS.map(({ name, legs }) => {
     const own = cycle.legs.flatMap((l, i) => (legs.includes(l.phase) ? [i] : []))
     // A turn is named in its middle; what is done at a place, where the hand stands still.
     const stands = ways[own.find(i => ways[i].length === 1) ?? own[0]]
-    return { name, seconds: own.reduce((sum, i) => sum + time.legs[i].seconds, 0), at: stands[Math.floor(stands.length / 2)] }
+    return { name, seconds: own.reduce((sum, i) => sum + time.legs[i].seconds, 0), at: stands[Math.floor(stands.length / 2)],
+      moves: own.map(i => ({ move: moves[i], seconds: time.legs[i].seconds })) }
   })
+  const [move, spent] = /** @type {[Move, number][]} */ (Object.entries(time.parts)).reduce((a, b) => (b[1] > a[1] ? b : a))
+  const most = { move, seconds: spent, times: moves.filter(m => m === move).length,
+    each: move === 'lines' ? { variable: from.carry.predicate.preGraspDistance?.$variable ?? null, mm: cycle.straight } : null }
   const { kpi, criterion } = requirement
-  return { kind: 'cycle_path', ref: requirement.ref, parts, ways: ways.filter(w => w.length > 1), seconds: time.seconds, unit: kpi.unit,
+  return { kind: 'cycle_path', ref: requirement.ref, parts, ways: ways.flatMap((points, i) => (points.length > 1 ? [{ move: moves[i], points }] : [])), most, seconds: time.seconds, unit: kpi.unit,
     needed: criterion ? { op: criterion.op, value: criterion.value } : null, status: criterion ? (meetsCriterion(criterion, time.seconds) ? 'pass' : 'fail') : null }
 }
 

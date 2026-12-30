@@ -30,6 +30,15 @@ import { gripNeeded, leastFriction, leastToLift, loadsOnTheWay, slipOn } from '.
 
 const DEG = Math.PI / 180
 const LINES = Object.freeze([LEG.DOWN, LEG.LIFT, LEG.LOWER, LEG.LEAVE])
+const HAND = Object.freeze([LEG.TAKE, LEG.LET_GO])
+/** Which of `TimeParts` the time of a leg goes into. @param {string} phase @returns {keyof TimeParts} */
+export function timePartOf(phase) {
+  if (TURNS.includes(phase)) return 'turns'
+  if (LINES.includes(phase)) return 'lines'
+  if (HAND.includes(phase)) return 'hand'
+  if (phase === LEG.PICTURE) return 'picture'
+  throw new Error(`CycleLoad: undeclared leg "${phase}": say what its time goes into`)
+}
 /** What each answer needs of the arm's motion. */
 export const FOR_GRIP = Object.freeze(['jointSpeed', 'jointAcceleration', 'lineAcceleration'])
 export const FOR_TIME = Object.freeze(['jointSpeed', 'jointAcceleration', 'lineSpeed', 'lineAcceleration', 'pictureTime'])
@@ -165,7 +174,7 @@ export function cycleTimeOf(carry, heldCheck, layout, armOf, carried) {
     }
   }
   const legs = cycle.legs.map(paceOfLeg)
-  const sumOf = (/** @type {readonly string[]} */ phases) => legs.reduce((sum, l, i) => sum + (phases.includes(cycle.legs[i].phase) ? l.seconds : 0), 0)
-  const parts = { turns: sumOf(TURNS), lines: sumOf(LINES), hand: sumOf([LEG.TAKE, LEG.LET_GO]), picture: sumOf([LEG.PICTURE]) }
+  const parts = { turns: 0, lines: 0, hand: 0, picture: 0 }
+  legs.forEach((l, i) => { parts[timePartOf(cycle.legs[i].phase)] += l.seconds })
   return { seconds: legs.reduce((sum, l) => sum + l.seconds, 0), parts, legs }
 }

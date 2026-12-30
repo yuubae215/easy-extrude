@@ -11,6 +11,15 @@ const need = ({ op, value }) => `${localizeOperator(op, 'en')} ${panelNumber(val
 /** How long something takes, to compare by. */
 export const secondsWords = (/** @type {number} */ s) => `${s.toFixed(2)} s`
 
+/** What a cycle's time goes into, in a word. */
+export const MOVE_WORDS = Object.freeze({ lines: 'straight', turns: 'joints', hand: 'hand', picture: 'picture' })
+
+/** What most of a cycle's time goes into, and what that is made of: two lines, whatever it is. @param {import('../context/KpiPicture.js').CycleMost} m */
+export const mostWords = ({ move, seconds, times, each }) => [
+  `most: ${MOVE_WORDS[move]} ${secondsWords(seconds)}`,
+  `${each ? `${each.variable ? `${each.variable} ` : ''}${panelNumber(each.mm)} mm` : 'done'} × ${times}`,
+]
+
 /** The two labels of a picture: what is there, and what is needed (null = no number is asked). */
 export const pictureLabels = ({ kind, measured, bend, seconds, unit, needed }) => kind === 'cycle_path' ? { has: `one cycle ${secondsWords(seconds)}`, needs: needed && need(needed) } : kind === 'finger_bend' ? { has: `bends ${panelNumber(bend)} ${unit}`, needs: needed && need(needed) } : ({
   has: kind === 'view_width' ? `sees ${measuredNumber(measured)} ${unit}` : `${measuredNumber(measured)} px`,
