@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useUIStore } from '../store/uiStore.js'
 import { Header } from './Header/Header.jsx'
 import { MobileToolbar } from './Toolbar/MobileToolbar.jsx'
+import { OperationNumber } from './Toolbar/OperationNumber.jsx'
 import { NPanel } from './NPanel/NPanel.jsx'
 import { ExtrusionLabel } from './ExtrusionLabel/ExtrusionLabel.jsx'
 import { InfoBar } from './InfoBar/InfoBar.jsx'
@@ -84,6 +85,7 @@ export function UIShell() {
       <FieldAboveKeyboard />
       <Header />
       <MobileToolbar />
+      <OperationNumber />
       <NPanel />
       <ExtrusionLabel />
       <InfoBar />

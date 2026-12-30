@@ -181,6 +181,22 @@ export class FaceExtrudeHandler {
   }
 
   /**
+   * A finger comes down again while the face is held: the pull goes on from where it stands,
+   * in place of a number typed before.
+   */
+  resume() {
+    const { _ctrl: ctrl } = this
+    const s = this.state
+    s.dist     = s.appliedDist
+    s.inputStr = ''
+    s.hasInput = false
+    ctrl._raycaster.setFromCamera(ctrl._mouse, ctrl._camera)
+    const pt = new THREE.Vector3()
+    if (ctrl._raycaster.ray.intersectPlane(s.dragPlane, pt)) s.startPoint.copy(pt).addScaledVector(s.normal, -s.dist)
+    ctrl._updateMobileToolbar()
+  }
+
+  /**
    * Applies the current extrusion distance to the active Solid.
    * Uses the mouse-driven dist (state.dist) — not the typed input.
    */

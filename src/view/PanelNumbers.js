@@ -37,11 +37,11 @@ export const lengthText = (length) => `${panelNumber(length)} ${WORLD_LENGTH_UNI
  * input the device has (原則 #13 / PR #515 review). A fine pointer has the Tab
  * and E keys; on touch, Edit and Face are toolbar buttons and a tapped face
  * starts the extrude by itself (AppController's face-tap auto-start), so the
- * drag is the whole gesture.
+ * drag is the whole gesture; a tap leaves it held for a number (#621).
  */
 export const SIZE_CHANGE_NOTE = Object.freeze({
   fine:   'To change the size: Edit mode (Tab), pick a face, then Extrude (E).',
-  coarse: 'To change the size: tap Edit, then Face, then drag a face.',
+  coarse: 'To change the size: tap Edit, then Face, then drag a face — or tap one and type how far.',
 })
 
 /** @param {boolean} finePointer  `hasFinePointer()` */

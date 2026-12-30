@@ -12,7 +12,7 @@ import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { SpatialLink } from '../domain/SpatialLink.js'
 import {
-  S_GRAB_ACTIVE, S_ROTATE_ACTIVE, S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LOOK_AREA_DRAW, S_LINK_MODE, S_MOUNT_PICKING,
+  S_FACE_EXTRUDE, S_GRAB_ACTIVE, S_ROTATE_ACTIVE, S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LOOK_AREA_DRAW, S_LINK_MODE, S_MOUNT_PICKING,
 } from '../core/editorStates.js'
 
 /**
@@ -33,7 +33,9 @@ function rowFor({ op = null, selected = null, mode = 'object', substate = null, 
     _placeToolCtrl: { hasTool: tool },
     _opState: { is: s => s === op },
     _grabHandler: { axis: null, stackMode, state: { faceSnapOff: false } },
-    _rotateHandler: { axis: null },
+    _rotateHandler: { axis: null, state: {} },
+    _faceExtrudeHandler: { state: {} },
+    _extrudePhase: {},
     _measureHandler: { filter: null, first: null, measured: null },
     _objSelected: selected !== null, _activeObj: selected,
     _sketch: {}, _editSelectMode: 'face',
@@ -53,6 +55,7 @@ const STATES = {
   rotate:           { op: S_ROTATE_ACTIVE, selected: of(Solid) },
   'measure placing': { op: S_MEASURE_PLACING }, 'frame placing': { op: S_FRAME_PLACEMENT }, 'look area drawing': { op: S_LOOK_AREA_DRAW },
   'link target':    { op: S_LINK_MODE }, 'mount target': { op: S_MOUNT_PICKING },
+  'pull a face':    { op: S_FACE_EXTRUDE, mode: 'edit', substate: '3d', selected: of(Solid) },
   'place tool':     { tool: true },
   'edit sketch':    { mode: 'edit', substate: '2d-sketch' }, 'edit extrude': { mode: 'edit', substate: '2d-extrude' },
   'edit 3D':        { mode: 'edit', substate: '3d' }, 'edit line': { mode: 'edit', substate: '1d' },

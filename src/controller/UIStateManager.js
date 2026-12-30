@@ -31,7 +31,7 @@ import {
 import { toolbarRow } from '../view/ToolbarRow.js'
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
 import {
-  S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
+  S_FACE_EXTRUDE, S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
   S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LOOK_AREA_DRAW, S_LINK_MODE, S_MOUNT_PICKING,
 } from '../core/editorStates.js'
 import { npanelBodyFor } from '../view/SelectionKinds.js'
@@ -351,6 +351,23 @@ export class UIStateManager {
       return
     }
 
+    // What a keyboard types during these four, a finger types into the field above the row (#621).
+    const typed = (label, unit, state, refresh) => ({
+      ...EXIT_ROW,
+      number: { label, unit, start: state.inputStr, onText: (/** @type {string} */ text) => {
+        state.inputStr = text
+        state.hasInput = Number.isFinite(parseFloat(text))
+        refresh()
+      } },
+    })
+
+    if (ctrl._opState.is(S_FACE_EXTRUDE)) {
+      const h = ctrl._faceExtrudeHandler
+      show({ first: cancelButton(() => h.cancel()), last: confirmButton(() => h.confirm()) },
+        typed('Pull the face by', 'mm', h.state, () => { h.applyFromInput(); h.updateStatus() }))
+      return
+    }
+
     if (ctrl._opState.is(S_ROTATE_ACTIVE)) {
       const h = ctrl._rotateHandler
       const around = (axis, icon, label) => ({ icon, label, onClick: () => h.setAxis(axis), active: h.axis === axis })
@@ -362,7 +379,7 @@ export class UIStateManager {
           around('z', ICONS.turnZ, 'Turn Z'),
         ],
         last: confirmButton(() => h.confirm()),
-      }, EXIT_ROW)
+      }, typed(h.axis ? `Turn about ${h.axis.toUpperCase()} by` : 'Turn by', '°', h.state, () => { h.apply(); h.updateStatus() }))
       return
     }
 
@@ -383,7 +400,7 @@ export class UIStateManager {
             : null,
         ],
         last: confirmButton(() => h.confirm()),
-      }, EXIT_ROW)
+      }, h.axis ? typed(`Move along ${h.axis.toUpperCase()} by`, 'mm', h.state, () => { h.apply(); h.updateStatus() }) : EXIT_ROW)
       return
     }
 
@@ -430,7 +447,7 @@ export class UIStateManager {
       show({
         first: cancelButton(() => ctrl._cancelExtrudePhase()),
         last: confirmButton(() => ctrl._confirmExtrudePhase()),
-      }, EXIT_ROW)
+      }, typed('Height', 'mm', ctrl._extrudePhase, () => { ctrl._applyExtrudePreview(); ctrl._updateExtrudePhaseStatus() }))
       return
     }
 

@@ -45,6 +45,8 @@ export const useUIStore = create((set, get) => ({
   toolbar: [],
   /** 今の列が操作の出口か (Confirm / Cancel / Done) — `toolbarPresence` が読む (Issue #491) */
   toolbarExit: false,
+  /** The number the running operation takes from the field above the row (touch), or null: {label, unit, start, onText}. */
+  toolbarNumber: null,
   // IFC classes this person used, most recent first (ADR-186). Feeds the
   // one-tap chips under the IFC field. A display SETTING kept on this device
   // (localStorage `ee_ifc_recent`, ADR-186 D5 revised) — not saved with the
@@ -523,7 +525,7 @@ export const useUIStore = create((set, get) => ({
   // ══ Actions ════════════════════════════════════════════════════════════════
 
   actions: {
-    setToolbar: (buttons, { exit = false } = {}) => set({ toolbar: buttons, toolbarExit: exit }),
+    setToolbar: (buttons, { exit = false, number = null } = {}) => set({ toolbar: buttons, toolbarExit: exit, toolbarNumber: number }),
     noteIfcClassUsed: (cls) => set(st => {
       const ifcRecent = rememberIfcClass(st.ifcRecent, cls)
       try { localStorage.setItem(IFC_RECENT_KEY, serializeIfcRecent(ifcRecent)) } catch { /* session only */ }

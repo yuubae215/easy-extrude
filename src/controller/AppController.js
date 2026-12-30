@@ -192,6 +192,8 @@ import { confirmReplaceScene } from './ReplaceSceneGate.js'
  */
 const GRASP_STUB_ENABLED = import.meta.env.VITE_GRASP_STUB === '1'
 
+/** A finger that moved less than this between down and up tapped (px). */
+const TAP_SLOP_PX = 8
 /** 1 km, in mm: past it a cell is nowhere on the screen, and a typed place is a slip of the finger (Issue 613). */
 const FARTHEST_PLACE = 1_000_000
 
@@ -891,6 +893,8 @@ export class AppController {
     // ── Pointer tracking (Pointer Events API — mouse + touch + stylus) ─────
     /** @type {number|null} pointerId of the active edit drag; null when idle */
     this._activeDragPointerId = null
+    /** Where the finger came down on the face being pulled (client px), or null. */
+    this._faceTapAt = null
 
     // ── Double-tap evidence (ADR-114 D3) ──────────────────────────────────
     // `dblclick` arrives AFTER both taps, carrying only the second one's
@@ -4276,6 +4280,8 @@ export class AppController {
         // Don't confirm immediately — let pointermove update the distance,
         // then confirm on pointerup. This allows touch-drag to set distance.
         this._activeDragPointerId = e.pointerId
+        this._faceTapAt = { x: e.clientX, y: e.clientY }
+        if (!hasFinePointer()) this._faceExtrudeHandler.resume()
         return
       }
       if (e.button === 2) { this._faceExtrudeHandler.cancel(); return }
@@ -4504,6 +4510,7 @@ export class AppController {
       if (faces.length > 0) {
         this._faceExtrudeHandler.start(faces[0])
         this._activeDragPointerId = e.pointerId
+        this._faceTapAt = { x: e.clientX, y: e.clientY }
       }
     }
   }
@@ -4557,7 +4564,9 @@ export class AppController {
     if (this._opState.is(S_FACE_EXTRUDE)) {
       // Only confirm when a canvas drag was started; prevents double-confirm
       // when the mobile Confirm toolbar button fires both pointerup and click.
-      if (wasDragging) this._faceExtrudeHandler.confirm()
+      // A tap is no pull: the face stays held, for a number or a drag, until Confirm (#621).
+      const tapped = !hasFinePointer() && this._faceTapAt && Math.hypot(e.clientX - this._faceTapAt.x, e.clientY - this._faceTapAt.y) < TAP_SLOP_PX
+      if (wasDragging && !tapped) this._faceExtrudeHandler.confirm()
       return
     }
     if (this._editOpState.is(EO_2D_SKETCH_DRAW) && wasDragging) {
