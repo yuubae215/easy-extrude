@@ -1,0 +1,150 @@
+GOALS adr_252_the_help_is_read_on_github_too
+
+goal TheHelpIsReadBeforeTheAppIsOpened
+uuid 315ee097-120f-4f43-a8fb-d524ab4aa659
+summary "ADR-252 は C_support を下げる: アプリを開く前の人も同じヘルプを読め、二つのヘルプが食い違わない"
+state Approved
+labels schema-adr, adr-252, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-252-the-help-is-read-on-github-too.md"
+
+    context HowItWasBefore
+    uuid cc1eee3a-7d3a-49a6-9a1b-f73ea56c8fd4
+    summary "現状: ヘルプはアプリの中にしか無い (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 6fabfbf4-1075-4fdd-9faa-0b9fd9ead4b9
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 37e8fee6-13f6-4806-be11-dd8ecf607f9a
+        summary "結論まで安く速く着く: アプリの部品をそのまま使ってページを作り、差を検査に出させる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 4176d744-019d-4274-9d19-9a2d6512e9a1
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 82d9220b-6261-44e3-bfcb-8b32e35c16d8
+                summary "1 段で、全部の行と図がアプリの部品から作れると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 358b49be-a916-4c35-867a-c67c906f79f2
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid f84c5f5f-1d1c-47ac-84db-bfff11e23814
+                    summary "置いてあるページが、いまのアプリのヘルプから作る物と同じことを問う"
+                    artifacts
+                    - "src/HelpPage.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 4e6dfe40-3ebb-4f8a-8e39-658067e2dc8b
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 02fa10a7-ce40-4f23-af8b-1cb5e73544cc
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid c4ccff06-3455-412a-a942-7c00127a3ab3
+                summary "ページをアプリのヘルプから作る"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 00f040af-ad24-4c5b-a5f2-3763addbd713
+                    summary "一般形: 1 つの正本から 2 つの見せ方"
+
+                    justification D1Rejected
+                    uuid f5c68b68-9cc2-41e4-8b37-0798f6d953af
+                    summary "却下: 手で書く — 写した日から古くなる"
+
+                    solution D1Evidence
+                    uuid 6579cc32-f673-472a-90d9-9e9b03171a9c
+                    summary "全部の行と絵がページに在ることを問う"
+                    artifacts
+                    - "src/HelpPage.test.js"
+
+                goal D2Decision
+                uuid fbb8f12a-7cc7-417c-9970-638824e43949
+                summary "違えばテストが落ちる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid f43efab7-47a8-4634-a684-c93020c21a57
+                    summary "一般形: 作った物を元と突き合わせる"
+
+                    justification D2Rejected
+                    uuid 100a64e1-3f50-4c3d-84a6-e72046a82f0b
+                    summary "却下: 公開のときに作る — リポジトリで読めない"
+
+                    solution D2Evidence
+                    uuid 70d8557b-cfd7-4737-947b-44c8eee06d7a
+                    summary "置いた物と作った物の差が 0 であることを問う"
+                    artifacts
+                    - "src/HelpPage.test.js"
+
+                goal D3Decision
+                uuid af7dc857-2aa4-497c-abc1-7fa806719e38
+                summary "マウスとスマホを両方並べる"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid ca1452ca-48f3-43a7-abe6-199e473fe602
+                    summary "一般形: 読む人の道具が分からなければ両方言う。崩れ: アプリは道具を見て片方だけ言う"
+
+                    justification D3Rejected
+                    uuid 7b56061c-895f-4a3e-9f15-4d7bc5a77755
+                    summary "却下: マウスだけ — スマホで使う人が読めない"
+
+                    solution D3Evidence
+                    uuid d3347440-71ae-4897-9f8b-f922428e7c95
+                    summary "違う手順の行だけが 2 つに分かれることを問う"
+                    artifacts
+                    - "src/HelpPage.test.js"
+
+                goal D4Decision
+                uuid e087cf11-053b-47fe-ba48-74cf7256b339
+                summary "README に入口を置く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 255f4a16-a217-47cb-bfaf-815e3f3955b1
+                    summary "一般形: 最初に見る所に置く"
+
+                    justification D4Rejected
+                    uuid 1e0427c6-c9b8-4355-a9b7-93f5927243d6
+                    summary "却下: docs の表だけ — 見つからない"
+
+                    solution D4Evidence
+                    uuid a00a6b43-9ab2-483d-a9ff-961e2e7286a9
+                    summary "README の入口と絵が在る物を指すことを問う"
+                    artifacts
+                    - "src/HelpPage.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 30df77e1-23af-480b-973a-fcf600f97c00
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 6c96c87a-e716-4f94-afe8-e75df4c74c76
+            summary "残しと崩れごとに論じる"
+
+                goal ThePageSaysBoth
+                uuid 90a40055-153c-40e6-9112-b6adb6f72e4e
+                summary "ページはアプリより長くなることを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhen
+                    uuid d36e445e-7d76-47c9-af5f-b95c937d067b
+                    summary "崩れを開き直す条件: 長くて読めないと当事者が言った"
+
+                    solution WhatIsAskedOfIt
+                    uuid 7542cdfa-1c1f-4c34-8e31-410da0b63202
+                    summary "ページの初めの一覧から行に飛べることを見る"
+                    artifacts
+                    - "src/HelpPage.test.js"

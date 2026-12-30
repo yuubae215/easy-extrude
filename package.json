@@ -27,6 +27,7 @@
     "test:contract": "pnpm --filter easy-extrude-bff run test:contract && pnpm --filter @easy-extrude/grasp-contract run test:contract",
     "typecheck": "tsc --noEmit",
     "gen:types": "node scripts/gen-types.mjs",
+    "gen:help": "node scripts/gen-help.mjs",
     "test": "node --test \"src/**/*.test.js\"",
     "test:adr": "node scripts/check-adr-status.mjs",
     "test:deferrals": "node --test scripts/deferral-removal.test.mjs && node scripts/check-deferrals.mjs",

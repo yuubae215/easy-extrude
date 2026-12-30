@@ -270,6 +270,7 @@ This directory records the project's design decisions.
 | [ADR-249](ADR-249-help-is-looked-up-by-what-one-wants-to-do.md) | **操作は、やりたいことから引く** (当事者の依頼 2026-12-30。D1 1 行は 1 つのやりたいこと。D2 入口は `Help` と `?`。D3 探す言葉は日英、手順は英語。D4 食い違いは検査が両方向に落とす) | Accepted | 2026-12-30 | ADR-108, ADR-113, ADR-161 |
 | [ADR-250](ADR-250-a-place-is-where-things-change-hands.md) | **置き場とは、物の持ち手が変わる所、または流れの始まりと終わり** (当事者「リンチのノードの定義を使えば良い」2026-12-30。D1 定義を画面に書く。D2 図の中で Hub を足す。D3 画面だけの置き場は運搬と一緒に要件へ入る。D4 線は箱を突き抜けない) | Accepted | 2026-12-30 | ADR-248, ADR-181, ADR-163 |
 | [ADR-251](ADR-251-the-help-shows-the-button-and-draws-the-gesture.md) | **ヘルプは、ボタンの絵を見せ、指の動きを図にする** (当事者「図つき？」2026-12-30。D1 ボタンの名前に絵を並べる。D2 図は指の動きと 2 つの物の関係だけ。D3 絵の食い違いは検査が落とす) | Accepted | 2026-12-30 | ADR-249, ADR-100 |
+| [ADR-252](ADR-252-the-help-is-read-on-github-too.md) | **ヘルプは GitHub でも読める。書くのは 1 か所** (当事者「Github にも載せたいね」2026-12-30。D1 ページは `pnpm gen:help` が作る。D2 違えばテストが落ちる。D3 マウスとスマホを両方並べる。D4 README に入口) | Accepted | 2026-12-30 | ADR-249, ADR-251, ADR-245 |
 
 ## How to Add a New ADR
 

@@ -15,7 +15,7 @@ export function HelpFigure({ id, touch, words }) {
         <figure key={p.says} style={{ flex: 1, minWidth: 0, margin: 0 }}>
           <svg viewBox={`0 0 ${p.wide ? 2 * PANEL.w : PANEL.w} ${PANEL.h}`} aria-hidden="true"
             style={{ display: 'block', width: '100%', maxHeight: 170, background: COLOR.surfaceSunken, borderRadius: 6 }}>
-            {p.shapes.map((s, i) => <Shape key={i} {...s} />)}
+            <Shapes shapes={p.shapes} />
           </svg>
           <figcaption style={{ marginTop: 4, fontSize: 12, lineHeight: '16px', color: COLOR.textSecondary }}>{words(p.says)}</figcaption>
         </figure>
@@ -23,6 +23,9 @@ export function HelpFigure({ id, touch, words }) {
     </div>
   )
 }
+
+/** What stands in one panel; `scripts/gen-help.mjs` draws the page on GitHub with it too (ADR-252). */
+export const Shapes = ({ shapes }) => shapes.map((s, i) => <Shape key={i} {...s} />)
 
 const LINE = { fill: 'none', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' }
 const HEAD = 5

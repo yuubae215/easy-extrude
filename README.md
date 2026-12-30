@@ -79,11 +79,26 @@ Coordinates follow ROS ([REP-103](https://www.ros.org/reps/rep-0103.html)): +X f
 
 ---
 
+## How do I …?
+
+<table>
+<tr>
+<td align="center"><a href="docs/HELP.md#turn-move-and-zoom-the-view"><img src="docs/help/view-finger-1.svg" width="200" alt="A finger turns the view of a box"></a><br><a href="docs/HELP.md#turn-move-and-zoom-the-view">Turn, move and zoom the view</a></td>
+<td align="center"><a href="docs/HELP.md#change-the-shape-of-a-box"><img src="docs/help/pull-finger-2.svg" width="200" alt="The top face of a box is pulled up"></a><br><a href="docs/HELP.md#change-the-shape-of-a-box">Change the shape of a box</a></td>
+<td align="center"><a href="docs/HELP.md#hand-things-on-to-the-next-robot-or-person"><img src="docs/help/flow-next-finger-1.svg" width="280" alt="A robot puts things on a pallet and a person takes them from it"></a><br><a href="docs/HELP.md#hand-things-on-to-the-next-robot-or-person">Hand things on to the next robot or person</a></td>
+</tr>
+</table>
+
+**[All of the help, with a mouse and on a phone →](docs/HELP.md)** It is in the app too: press **Help**, or `?`.
+
+---
+
 ## Learn more
 
 | | |
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How it's built — frontend → contract → backend |
+| [`docs/HELP.md`](docs/HELP.md) | How to do things in the app, with pictures |
 | [`docs/EVENTS.md`](docs/EVENTS.md) | All keyboard shortcuts and gestures |
 | [`docs/adr/`](docs/adr/) | Why it's built that way (Architecture Decision Records) |
 | [`core/README.md`](core/README.md) | The Python grasp-search engine |
