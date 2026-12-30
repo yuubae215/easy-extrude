@@ -19,6 +19,7 @@ test('the base of the robot, its TCP and its flange are measured, and a kept lin
   const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) })
   await touch('touchStart', [300, 540])
   for (const x of [260, 220, 180]) await touch('touchMove', [x, 540])
+  await page.waitForTimeout(150)   // the finger rests before it lifts, or the browser takes the next tap as the one that stops a fling
   await touch('touchEnd')
   await viewStill(page)
 
