@@ -15,6 +15,7 @@ Detail file for `docs/CODE_CONTRACTS.md` Section 3.
 | Grab | Cancel | Along X | Along Y | Along Z | Snap / No snap (a Solid only) | Confirm |
 | Rotate | Cancel | Turn X | Turn Y | Turn Z | — | Confirm |
 | Edit 3D | Back | Vertex | Edge | Face | — | — |
+| Pulling a face | Cancel | — | — | — | — | Confirm |
 | Edit 1D | Back | — | — | — | — | — |
 | Edit 2D sketch | Back | — | — | — | — | Extrude |
 | Edit 2D extrude | Cancel | — | — | — | — | Confirm |
@@ -26,7 +27,7 @@ Detail file for `docs/CODE_CONTRACTS.md` Section 3.
 - **One picture, one meaning.** Two buttons that do different things do not share an icon, and an on/off button shows its off state with a slash and a word (`No stack`). The word says the act, not the icon again (`Along X`, not `X`).
 - **A word fits its slot at 320px** (about 46px of 11px text: `Confirm`, `No stack`, `Along X` are the longest).
 - Slot 6 takes a second tap meant for Confirm, so nothing there may delete or declare anything.
-- Duplicate and the other rare acts are in the long-press menu. Face extrude is a gesture (drag a face; lifting confirms).
+- Duplicate and the other rare acts are in the long-press menu. Face extrude is a gesture (drag a face; lifting confirms). A tap on a face holds it instead, so that how far can be typed (#621).
 - The Stack button sets `stackMode` before the Grab starts; `GrabOperationHandler.start()` keeps it, and the end of the gesture turns the assist back on (ADR-071).
 
 Asked at: `src/view/ToolbarRow.test.js` (every state: slot count, role places, icon meanings, one caller) and `e2e/toolbar-labels-phone.spec.js` (rendered places and cut words at 320 / 375px).
@@ -237,10 +238,10 @@ Export/Import hidden on mobile; replaced by `_moreMenuBtn` (⋯) dropdown. `_hea
    配置ツールの Done、スケッチの Extrude、押し出しの Confirm・Cancel) は
    `setMobileToolbar(buttons, EXIT_ROW)` で**出口であることを宣言する**。
    出方は `toolbarPresence({ narrow, finePointer, exitRow })` ただ 1 つが答える —
-   `TOOLBAR.STANDING` (狭いレイアウトでは常に) / `TOOLBAR.TRANSIENT` (広いレイアウトで、タッチ
-   (精密ポインタなし) かつ出口の列のときだけ) / `TOOLBAR.NONE`。下端の持ち上げ
-   (`bottomEdgeOffset({ toolbar, tier, floor })`) も同じ値を受け取り、段ごとに standing /
-   transient のどちらで避けるかを宣言する — 一時のツールバーを StoryBar・トーストが覆わない。
+   `TOOLBAR.STANDING` (狭いレイアウト) / `YIELDED` (要件パネルに譲る、ADR-194 D1) / `WIDE_TOUCH` (広いレイアウトのタッチで
+   常に — 操作のあいだだけ出していた頃は、タブレットで Grab も Edit も始める場所が無かった、#618) / `TOOLBAR.NONE`。下端の持ち上げ
+   (`bottomEdgeOffset({ toolbar, tier, floor })`) も同じ値を受け取り、段ごとにどの出方を
+   避けるかを宣言する — 列を StoryBar・トーストが覆わない。
    タッチでは指を離しても確定しないので (ADR-023 §6)、キーボードの無い端末ではこの列が唯一の出口。
 2. **入力で出す飾りも幅を問う。** クエストカードの置き方は広いレイアウトのものだけで、狭い窓では
    ツールバーに重なり、Confirm のクリックを奪った。いまは狭い画面でツールバーの上に帯で立ち
@@ -254,7 +255,7 @@ Grab を始めると、確定も取消もできなかった (#491)。幅 375px �
 
 ### 機械側の問い所
 
-`src/view/ToolbarPresence.test.js` (8 通りを列挙)、`src/view/TourMath.test.js` (`drawerOpen`)、`e2e/touch-tour-phone.spec.js` (カードの下端がツールバーの上端より上)、
+`src/view/ToolbarPresence.test.js` (全部の組を列挙)、`src/view/TourMath.test.js` (`drawerOpen`)、`e2e/touch-tour-phone.spec.js` (カードの下端がツールバーの上端より上)、
 `e2e/operation-exit.spec.js` (狭い窓 + マウスのクリック、広い画面 + タッチのタップ — どちらも Grab が終わる)。
 
 
@@ -475,3 +476,36 @@ The design vocabulary is precise inside the ADRs and opaque on screen: a first-t
 narrow layout get 44px controls and text of at least 13px from the rules at the top of `CHROME_CSS`. Write the
 desktop size inline and do not branch on the width in each panel. Text inside an SVG is left alone: its size is
 in the drawing's own units. Asked by `e2e/panel-sizes-phone.spec.js` and `e2e/doc-intake-phone.spec.js` (every tab, 320 and 375px).
+
+## A Screen Says What Holds Now (Issues #607–#624)
+
+One person used the app from the first screen on, by mouse, phone and tablet. What went wrong was mostly one thing:
+the screen said something that had stopped being true, or said nothing.
+
+**Rules:**
+
+1. **Undo and redo refresh what reads the thing.** A command's end goes through the one place that refreshes the panel
+   (`UIStateManager.updateNPanel`); a field left as it was writes nothing, so Redo survives a click (#609).
+2. **A key typed into a field belongs to the field.** `_onKeyDown` asks `keyBelongsToField` first; a key handled by a
+   shortcut must not reach the 3D view from a text field (#616).
+3. **The info bar names keys that do something now.** `getInfoText` reads `keysNow`, which `AppController._readKeysNow`
+   alone writes: the running operation (`_runningNow`, throws on an operation without a row in `KEYS_IN`), else what the
+   selection's own gates allow (#612). Do not add a hint anywhere else.
+4. **What a pointer can drag, a finger can type.** An operation that sets a number passes `typed(label, unit, state,
+   refresh)` to its toolbar row; `OperationNumber` draws the field (#621).
+5. **A list, a check and a bar that speak of the same thing read the same function** (#613). A pass that still waits for a
+   decision is `PASS_AWAITING`, never a plain pass.
+6. **"Out of reach" says how much and which way** — `moveToReach` asks the same survey again with the part moved (#615).
+7. **An input that works says so, and one that cannot work says why** — `Try values together` with nothing to search (#619).
+8. **A STEP reading says what it did not bring.** The library calls a file with a missing solid a success;
+   `missingFrom` counts what the file writes against what came out, and the bar says it before Import (#623).
+9. **A big shape is not read or asked whole on the main thread (#624).** `MeshElementsReader` has its elements read by a
+   worker when it is added; `ImportedMeshView` sends rays through `raycastInChunks`; bytes become text through
+   `domain/base64`. `meshElements` keeps the ORDER of its lists: a saved measurement names a place in them.
+10. **The guided story and its tabs are one panel** (`ContextDemoLayer`); its words come from the tables the screen uses
+    (`StoryTabs`), and the checks card and the counters stay away while it is told (#611).
+
+Asked by: `e2e/work-is-not-lost.spec.js` (1, 2), `e2e/next-keys.spec.js` and `src/utils/infoBarText.test.js` (3),
+`e2e/exact-number-phone.spec.js` (4), `e2e/says-the-same.spec.js` (5, 7), `src/robotics/ArmPreconditions.test.js` (6),
+`src/domain/stepImport.test.js` and `e2e/step-import.spec.js` (8), `src/view/ChunkedRaycast.test.js`,
+`src/domain/meshElements.test.js` and `src/domain/base64.test.js` (9), `e2e/guided-story.spec.js` (10).

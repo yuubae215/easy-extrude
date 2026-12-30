@@ -90,3 +90,5 @@ goal ごとの支えの正本は論証木 `docs/gsn/adr-194-the-phone-panel-has-
 - `e2e/phone-panel-room.spec.js` — 列が譲り閉じると戻る、要件パネル 280px、全部のタブに届く、名前が 1 行。
 - `e2e/checks-landing.spec.js` — HUD と Properties から通らなかった check と理由へ、閉じた状態でも
   引き出しが空にならない、待ちの check から Questions へ (閉じた状態・別のタブから)、カードの語と 3D の注記。
+
+- **追記 (2026-12-30, #618)**: 広いレイアウトのタッチ端末では、操作の列を操作のあいだだけでなく常に出す (`TOOLBAR.WIDE_TOUCH`)。D1 の「譲る」はスマホの幅のままで、広いレイアウトの列は譲らない。

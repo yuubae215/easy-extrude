@@ -387,10 +387,13 @@ The `wasDragging` guard prevents double-confirm when the toolbar button is tappe
 
 ## Mobile Toolbar State Machine
 
-On narrow screens (`window.innerWidth < 768`), a floating toolbar replaces keyboard shortcuts.
+On narrow screens and on every touch screen (`toolbarPresence`), a floating toolbar replaces keyboard shortcuts.
 Every state shows the same six slots; what a state cannot do is locked or left as an empty place,
 never removed (ADR-204). The buttons of each state: `docs/code_contracts/ui_layout.md` § Mobile Toolbar
 Stability (the one table).
+
+A face tapped with a finger stays held (`S_FACE_EXTRUDE`) until Confirm or Cancel, so that the distance can be
+typed; a face dragged confirms when the finger lifts (#621).
 
 Toolbar button taps use `click` events, not pointer events, so they are
 unaffected by the canvas target guard above.
@@ -1889,7 +1892,7 @@ To add a new operation state:
       "outputs": {
         "orbitEnabled": false,
         "faceExtrude.active": true,
-        "mobileToolbarSlots": "edit-3d"
+        "mobileToolbarSlots": "face-extrude"
       }
     },
     "S_MEASURE_PLACING": {

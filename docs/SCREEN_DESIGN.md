@@ -914,7 +914,13 @@ is staged per story step. Exiting (✕) leaves the scene as a normal editable sc
 - Step ⑤: base_plate → robot → container_a/b staggered reveal (150 ms apart,
   green ripple each) followed by all SpatialLink views
 
-#### [G] Context Inspector (bottom expanding panel, desktop only)
+#### [G] Story panel (bottom, #611)
+
+The story (dots, title, words, Back / Next, ✕) and the tabs Overview / Questions / Floor / Why / Checks stand in **one**
+bottom panel, so nothing lies over the 3D view. Below: what each view holds. The tabs carry the names the working
+screen uses, read from the same tables (`src/view/StoryTabs.js`).
+
+#### [G] Context Inspector (inside the story panel)
 
 住所は **production の場と同じ下部の器** (ADR-106 D2)。かつては右端 280px の縦
 ストリップで、`_updateGizmoOffset()` の `+280` 項の**出所**でもあった — production の場を
@@ -939,10 +945,9 @@ Row click → `onDemoItemSelect` → trace resolution → real selection highlig
 Subject, interval → nominal, rationale, decidedBy, status pill, and the
 **「承認して確定」** button. After approval: green border + agreed state.
 
-#### [I] Story Bar (bottom-center overlay)
-Step dots ①–⑥, title + 1–2 line narration (Japanese), ← 戻る / 次へ →, ✕ exit.
+#### [I] Story Bar (the head of the story panel, #611)
+Step dots ①–⑥, title + 1–2 line narration, Back / Next, ✕ exit.
 **Next is disabled at step ④ until the interval Decision is approved.**
-Desktop `bottom: 36px`; mobile `bottom: 96px` (above the toolbar).
 
 #### [J] Region Authoring sub-mode (ADR-049 Phase 3, Header **Author** button)
 A separate single-step overlay (`enterAuthoring()`, loads `cell_region_context`). Each

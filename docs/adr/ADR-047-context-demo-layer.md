@@ -112,3 +112,5 @@ Solid について偽だった。`_deserializeEntities` をミラーする v1.3 
 2. acceptance static 述語(`footprint_within` 等)の実行エンジンと結果の live 表示
 3. 任意の context/0.1 ファイルをドロップしてデモ化(現状は `examples/factory_context.json` 固定)
 4. モバイル対応(現状 Inspector は <768px 非表示、StoryBar/DecisionCard は表示のみ対応)
+
+> **注記 (2026-12-30, #611)** — 話 (Story Bar) と Inspector は下端の 1 枚のパネルに入った。タブの名前と中身は、実際の画面と同じ表から読む。
