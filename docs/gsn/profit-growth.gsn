@@ -1253,6 +1253,12 @@ labels meta-goal, term-profit
                     uuid 2eac608c-aed7-4fc4-b5bf-25a865236ecf
                     summary "プレースホルダ: UsersReachGraspValue と同じ改善が経費側にも効く (入力できないユーザは問い合わせに来る) — 枝は売上側に吊ったが寄与は両側。測定手段は未設定"
 
+                    solution Adr247Tree
+                    uuid 560dc169-6365-4de8-9410-0bd0efbaf773
+                    summary "ADR-247 の論証木 (top goal TheFlowIsReadWithoutTheApp) を吊る。C_support を下げる: どのロボットが、何をどこからどこへ運ぶかを、このアプリを持たない人が読めて、直せる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-247-the-declared-flow-goes-out-as-bpmn.gsn"
+
                     solution Adr246Tree
                     uuid ba8612a6-f3f9-4f8e-a69d-4dfb73e9e957
                     summary "ADR-246 の論証木 (top goal TheReceiverEditsInsteadOfRedrawing) を吊る。C_support を下げる: 決めた配置を受け取った人が、CAD で描き直さずに、測って、直せる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

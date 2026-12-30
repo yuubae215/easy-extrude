@@ -80,10 +80,19 @@ export const FILE_OBJECT = Object.freeze({
   SCENE: 'scene',
   /** CAD で開くための STEP (ADR-246)。 */
   CAD: 'cad',
+  /** 物の流れの図 (BPMN — ADR-247)。 */
+  FLOW: 'flow',
   /** BFF が持つサーバ側のシーン。 */
   SERVER: 'server',
   /** Context 文書 (`.ctx.json` が正準 — ADR-050)。 */
   CONTEXT: 'context',
+})
+
+/**
+ * 片方の動詞にしか無い対象と、その理由 (ADR-247 D4)。ここに無い対象は、どちらの入口からも行ける。
+ */
+export const EXPORT_ONLY = Object.freeze({
+  [FILE_OBJECT.FLOW]: Object.freeze({ why: '図は宣言から作る。直した図を宣言へ戻す決まりはまだ無い。' }),
 })
 
 /** 引数が使える前提。満たされないとき入口は**消えず**理由を出す。 */
@@ -146,6 +155,11 @@ export const FILE_TARGETS_BY_VERB = Object.freeze({
       object: FILE_OBJECT.CAD, label: 'Export as STEP', term: TERM.STEP_FILE, callback: 'onExportStep',
       shortcut: null, requires: null,
       why: '決めた配置を CAD で開く人に渡す。三角形ではなく立体で出す (ADR-246 D1)。',
+    }),
+    Object.freeze({
+      object: FILE_OBJECT.FLOW, label: 'Export the flow', term: TERM.FLOW_DIAGRAM, callback: 'onExportFlow',
+      shortcut: null, requires: null,
+      why: 'STEP は形だけを運ぶ。どこからどこへ運ぶかは、この図で渡す (ADR-247 D1)。',
     }),
     Object.freeze({
       object: FILE_OBJECT.SERVER, label: 'Scene to server', term: TERM.SERVER_SCENE, callback: 'onSaveScene',

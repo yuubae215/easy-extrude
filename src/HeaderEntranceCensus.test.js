@@ -46,7 +46,7 @@ import {
   HEADER_VERB, HEADER_ENTRANCES, MULTI_ENTRANCE_VERBS, LAYOUT,
   START_KIND, START_ENTRY_BY_KIND, startEntryFor,
   START_GROUP, startGroupLabel,
-  FILE_OBJECT, FILE_TARGETS_BY_VERB, fileTargetsFor,
+  EXPORT_ONLY, FILE_OBJECT, FILE_TARGETS_BY_VERB, fileTargetsFor,
   SURFACE, SURFACE_TOGGLES, surfaceToggleFor,
   FLOOR_TARGETS, OVERFLOW_VERBS, menuFor,
   REQUIRES, requirementReason, availabilityOf,
@@ -297,7 +297,9 @@ test('the start kinds are the five doors ADR-108 folded, plus the hearing ADR-16
 test('each file verb carries every target exactly once — the product lives in the arguments', () => {
   for (const verb of [HEADER_VERB.EXPORT, HEADER_VERB.IMPORT]) {
     const objects = fileTargetsFor(verb).map(t => t.object)
-    assert.deepEqual([...objects].sort(), [...Object.values(FILE_OBJECT)].sort(),
+    // 片方だけの対象は、理由と一緒に宣言したものに限る (ADR-247 D4)。
+    const expected = Object.values(FILE_OBJECT).filter(o => verb === HEADER_VERB.EXPORT || !EXPORT_ONLY[o])
+    assert.deepEqual([...objects].sort(), expected.sort(),
       `${verb} の対象が FILE_OBJECT と一致しない (実測 ${objects.join(', ')})。\n` +
       '  対象が動詞ごとにズレると「どちらの入口から行けるか」を覚える必要が戻ってくる。')
     assert.equal(new Set(objects).size, objects.length, `${verb} に同じ対象が 2 行ある`)

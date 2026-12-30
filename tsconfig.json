@@ -23,6 +23,7 @@
     "src/command/**/*.js",
     "src/step/**/*.js",
     "src/service/StepExporter.js",
+    "src/service/FlowExporter.js",
     "src/service/ContextService.js",
     "src/service/SceneSerializer.js",
     "src/service/SceneImporter.js"

@@ -64,6 +64,7 @@ export const TERM = Object.freeze({
   GUIDED_INTAKE:         'guided-intake',
   SCENE_JSON:            'scene-json',
   STEP_FILE:             'step-file',
+  FLOW_DIAGRAM:          'flow-diagram',
   SERVER_SCENE:          'server-scene',
   // ── the editor's own surfaces (#496) ──
   PROPERTIES_PANEL:      'properties-panel',
@@ -256,6 +257,12 @@ export const GLOSSARY = Object.freeze({
     explain:  'Only the shapes and where they stand, as a .json file \u2014 to add to another project or hand to another tool. No requirements.',
     retired:  [/\bscene JSON\b/i],
   },
+  [TERM.FLOW_DIAGRAM]: {
+    internal: 'BPMN export of the declared transfers (ADR-247)',
+    label:    'flow diagram',
+    explain:  'What each robot moves, from where to where, as a .bpmn file. Open and change it at bpmn.io or in another BPMN editor.',
+    retired:  [],
+  },
   [TERM.STEP_FILE]: {
     internal: 'STEP export / import (ADR-246, ADR-217)',
     label:    'STEP file',
@@ -369,6 +376,7 @@ export const TERM_ICON = Object.freeze({
   [TERM.UNDECIDED_RANGES]:      'undecided-range',
   [TERM.SCENE_JSON]:            'scene-json',
   [TERM.STEP_FILE]:             'step-file',
+  [TERM.FLOW_DIAGRAM]:          'flow-diagram',
   [TERM.SERVER_SCENE]:          'server',
   [TERM.REQUIREMENTS_FILE]:     'requirements-file',
 })

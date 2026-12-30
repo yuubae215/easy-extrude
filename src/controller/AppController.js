@@ -57,6 +57,7 @@ import { createMoveCommand }          from '../command/MoveCommand.js'         /
 import { createFrameRotateCommand }   from '../command/FrameRotateCommand.js'  // N-panel typed frame rotation (post-hoc push)
 import { downloadSceneJson }          from '../service/SceneExporter.js'
 import { stepBytes, stepThingsOf } from '../service/StepExporter.js'
+import { flowBpmn, flowOf } from '../service/FlowExporter.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
@@ -5460,6 +5461,7 @@ export class AppController {
     // Wire Export / Import JSON buttons
     this._uiView.onExportJson(() => this._exportSceneJson())
     useUIStore.getState().actions.registerCallback('onExportStep', () => this._exportStep())
+    useUIStore.getState().actions.registerCallback('onExportFlow', () => this._exportFlow())
     this._uiView.onImportJson(() => this._triggerImportSceneJson())
 
     // Context DSL demo via URL param (?demo=context) — same path as the
@@ -5514,6 +5516,20 @@ export class AppController {
       console.error('[AppController] STEP export failed:', err)
       this._uiView.showToast('The STEP file could not be made', { type: 'error' })
     }
+  }
+
+  /** What the robots move, as a diagram other people can open and change (ADR-247). */
+  _exportFlow() {
+    const name = this._ctxCtrl.documentName ?? 'flow', flow = flowOf(this._scene.objects.values())
+    const text = flowBpmn(name, flow)
+    if (!text) {
+      this._uiView.showToast('Nothing says what is moved yet. Select a robot, then Properties → Transfers (from → to).', { type: 'warn', duration: 8000 })
+      return
+    }
+    const when = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const filename = downloadBlob(new Blob([text], { type: 'application/xml' }), name, `-${when}.bpmn`, 'flow')
+    const left = flow.left.map(l => `\n• ${l}`).join('')
+    this._uiView.showToast(`Exported: ${filename}. Open it at bpmn.io.${left && `\nLeft out:${left}`}`, { ...(left ? { type: 'warn' } : {}), duration: left ? 15000 : 6000 })
   }
 
   // ── Scene JSON import ─────────────────────────────────────────────────────
