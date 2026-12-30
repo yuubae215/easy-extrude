@@ -182,6 +182,7 @@ export const FILE_TARGETS_BY_VERB = Object.freeze({
     }),
     Object.freeze({
       object: FILE_OBJECT.CAD, label: 'Import STEP', term: TERM.STEP_FILE, callback: 'onStepImportStart',
+      hint: 'A shape drawn in a CAD program, read on this device. You see it and say which way is up before it goes in.',
       shortcut: null, requires: null,
       why: '持ち出しの逆写像。追加メニューの Import STEP と同じ取り込み (ADR-217)。',
     }),
@@ -545,7 +546,7 @@ function itemsForVerb(verb) {
   }
   if (verb === HEADER_VERB.EXPORT || verb === HEADER_VERB.IMPORT) {
     // What the file is for is the term's own sentence (ADR-244 D1).
-    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, ...t, hint: glossary(t.term).explain }))
+    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, hint: glossary(t.term).explain, ...t }))
   }
   if (verb === HEADER_VERB.OPEN_FLOOR) {
     return FLOOR_TARGETS.map(t => withIcon({ key: t.object, ...t }))

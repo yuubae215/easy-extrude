@@ -8,6 +8,7 @@ test('entering Edit Mode on the box finishes its quest', async ({ page }) => {
   const card = page.locator('[data-tour-card]')
   await expect(card).toHaveAttribute('data-tour-card', 'add')
   await page.getByRole('button', { name: /\+ Add/ }).click()
+  await page.getByText('Box', { exact: true }).click()
   await expect(card).toHaveAttribute('data-tour-card', 'grab')
   const { width, height } = page.viewportSize()
   await page.mouse.move(width / 2, height / 2)

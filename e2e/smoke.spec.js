@@ -152,9 +152,9 @@ test('box add then undo round-trips through the command stack', async ({ page })
 
   const before = await objectCount(page)
 
-  // The Outliner footer "+ Add" adds a Box directly (_addObject defaults to
-  // 'box'); the Shift+A menu is the alternative path.
+  // The Outliner footer "+ Add" opens the menu that Shift+A opens.
   await page.getByRole('button', { name: /\+ Add/ }).click()
+  await page.getByText('Box', { exact: true }).click()
 
   await expect.poll(() => objectCount(page)).toBeGreaterThan(before)
 
@@ -274,7 +274,7 @@ test('place tool: Anchor は + Add から置け、undo で消える (ADR-103 / A
   await page.waitForTimeout(700)
 
   // 5 つの place type は `+ Add` の Place グループに居る — モードに入る必要は無い。
-  // Shift+A で Add メニューを開く (Outliner の "+ Add" は Box 直行なので別経路)。
+  // Shift+A で Add メニューを開く (Outliner の "+ Add" も同じメニュー)。
   await page.keyboard.press('Shift+A')
   await page.getByText('Anchor', { exact: true }).click()
 
@@ -409,6 +409,7 @@ test('grab + stack mode engages the snap and its flash wiring stays live', async
 
   // Add a second box (auto-selected) so the initial cube is a stack target.
   await page.getByRole('button', { name: /\+ Add/ }).click()
+  await page.getByText('Box', { exact: true }).click()
   await expect.poll(() => objectCount(page)).toBeGreaterThan(1)
 
   // G grab (stack default ON), then sweep across the initial cube at centre.
@@ -449,6 +450,7 @@ test('desktop onboarding tour derives its quest from scene facts', async ({ page
   // Completing the quest through the real affordance advances the trail:
   // the added box is auto-selected, so "select" is skipped and "grab" opens.
   await page.getByRole('button', { name: /\+ Add/ }).click()
+  await page.getByText('Box', { exact: true }).click()
   await expect(page.getByText('Move it')).toBeVisible()
 
   // Skip hides the card and persists the dismissal as a display setting
@@ -1113,6 +1115,8 @@ test('同じ不変条件が corners で測る実体にも成り立つ (ADR-101 �
   const errors = await boot(page)
 
   await page.getByRole('button', { name: /\+ Add/ }).click()
+
+  await page.getByText('Box', { exact: true }).click()
   await expect.poll(() => objectCount(page)).toBeGreaterThan(1)
   // 追加ボタンにフォーカスが残ると Grab のキー入力がボタンへ行く (新しい箱は
   // 追加時点で選択済みなので、選び直す必要はない)。

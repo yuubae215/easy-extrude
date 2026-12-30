@@ -58,23 +58,25 @@ function stepsLine(census) {
 }
 
 /**
- * What to do once every step is approved (#483: the panel said "done" and
+ * The way on from this line. While proposals wait, to where they are approved: the words alone
+ * looked like something to press (#622). What to do once every step is approved (#483: the panel said "done" and
  * stopped). One step, the most useful first: questions still open, checks that
- * do not pass, then saving. `null` while something is left to resolve, or when
+ * do not pass, then saving. `null` while something is left to propose, or when
  * there was nothing to resolve — the panel then has its own line.
  *
- * @param {{ total: number, open: number }} census
+ * @param {{ total: number, open: number, proposed: number }} census
  * @param {{ questions: number, checks: {kind: string, failed?: number, blocked?: number} }} rest
- * @returns {{ text: string, callback: string, args: string[] }|null}
+ * @returns {{ text: string, callback: string, args: string[], stays: boolean }|null}  `stays` — on a phone it does not scroll away
  */
 export function nextStepAfterApproval(census, { questions, checks }) {
-  if (census.total === 0 || census.open > 0) return null
+  if (census.total === 0) return null
+  if (census.open > 0) return census.proposed > 0 ? { text: 'Go to Approve', callback: 'onShowApprovalSteps', args: [], stays: false } : null
   if (questions > 0) {
-    return { text: `Next: answer ${questions === 1 ? 'the open question' : `the ${questions} open questions`}`, callback: 'onOpenRequirementsTab', args: [FLOOR_TAB.QUESTIONS] }
+    return { text: `Next: answer ${questions === 1 ? 'the open question' : `the ${questions} open questions`}`, callback: 'onOpenRequirementsTab', args: [FLOOR_TAB.QUESTIONS], stays: true }
   }
   if (checks?.kind === CHECKS_KIND.FAILING) {
     const n = checks.failed + checks.blocked
-    return { text: `Next: see the ${n === 1 ? 'check that does' : `${n} checks that do`} not pass`, callback: 'onShowFailingChecks', args: [] }
+    return { text: `Next: see the ${n === 1 ? 'check that does' : `${n} checks that do`} not pass`, callback: 'onShowFailingChecks', args: [], stays: true }
   }
-  return { text: 'Next: save the project with these decisions', callback: 'onExportCtxJson', args: [] }
+  return { text: 'Next: save the project with these decisions', callback: 'onExportCtxJson', args: [], stays: true }
 }

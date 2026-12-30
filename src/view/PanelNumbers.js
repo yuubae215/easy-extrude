@@ -33,15 +33,15 @@ export function panelNumber(value) {
 export const lengthText = (length) => `${panelNumber(length)} ${WORLD_LENGTH_UNIT}`
 
 /**
- * How the read-only size boxes say the size is changed — in the words of the
+ * What the size fields say of the other way to change a size, by pulling a face — in the words of the
  * input the device has (原則 #13 / PR #515 review). A fine pointer has the Tab
  * and E keys; on touch, Edit and Face are toolbar buttons and a tapped face
  * starts the extrude by itself (AppController's face-tap auto-start), so the
  * drag is the whole gesture; a tap leaves it held for a number (#621).
  */
 export const SIZE_CHANGE_NOTE = Object.freeze({
-  fine:   'To change the size: Edit mode (Tab), pick a face, then Extrude (E).',
-  coarse: 'To change the size: tap Edit, then Face, then drag a face — or tap one and type how far.',
+  fine:   'Type a size, or pull a face: Edit mode (Tab), pick a face, then Extrude (E).',
+  coarse: 'Type a size, or pull a face: tap Edit, then Face, then drag it.',
 })
 
 /** @param {boolean} finePointer  `hasFinePointer()` */

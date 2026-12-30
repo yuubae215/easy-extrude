@@ -1,3 +1,4 @@
+import { hasFinePointer } from '../../view/Viewport.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { TEMPLATE_CATALOG } from '../../context/TemplateCatalog.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
@@ -117,8 +118,10 @@ export function TemplateGallery() {
           <button
             onClick={close}
             title="Close"
+            aria-label="Close"
             style={{
-              marginLeft: 'auto', background: 'transparent', border: 'none',
+              ...(hasFinePointer() ? {} : { minWidth: '44px', minHeight: '44px', margin: '-10px -14px -10px 0' }),
+              marginLeft: 'auto', flexShrink: 0, background: 'transparent', border: 'none',
               color: '#999', cursor: 'pointer', fontSize: '18px', lineHeight: 1,
             }}
           >

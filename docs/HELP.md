@@ -238,12 +238,12 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 **With a mouse**
 
 1. Press <kbd>Shift+A</kbd> over the 3D view and choose <b>Box</b>.
-2. <b>+ Add</b> in the panel on the left does it too.
+2. <b>+ Add</b> in the panel on the left opens the same menu.
 
 **On a phone**
 
 1. Press <img src="help/icon-add.svg" width="18" alt=""> <b>Add</b> and choose <b>Box</b>.
-2. <b>+ Add</b> in the panel on the left does it too.
+2. <b>+ Add</b> in the panel on the left opens the same menu.
 
 ### Add a robot
 
@@ -592,7 +592,7 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 ### See what does not pass
 
 1. <b>Checks</b> in <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> has the answers for what is selected.
-2. The numbers at the top right count conflicts, items to decide and what was not checked. Press them to open it.
+2. The numbers at the top right count conflicts, items to decide and values with no owner. Press them to open it.
 
 ---
 

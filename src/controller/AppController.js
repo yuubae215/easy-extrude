@@ -18,6 +18,7 @@ import {
 import { SceneService }    from '../service/SceneService.js'
 import { Solid }           from '../domain/Solid.js'
 import { Profile }         from '../domain/Profile.js'
+import { besideWhatHidesIt, clearSpot } from '../domain/freePlace.js'
 import { ImportedMesh }      from '../domain/ImportedMesh.js'
 import { isTurnable }        from '../domain/turnable.js'
 import { MeasureLine }       from '../domain/MeasureLine.js'
@@ -32,7 +33,7 @@ import { LONG_PRESS }        from '../view/LongPress.js'
 import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
 import { NO_RELATIONS } from '../view/RowRelations.js'
 import { inheritsPose } from '../domain/fixedJointFollowers.js'
-import { isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp } from '../domain/robotFrames.js'
+import { isRobotBaseFrame, isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp } from '../domain/robotFrames.js'
 import { carriedFrames, composePose } from '../domain/carriedFrames.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason, toolMountOf } from '../domain/robotTool.js'
 import { handOf } from '../domain/robotHand.js'
@@ -47,6 +48,7 @@ import { createExtrudeSketchCommand } from '../command/ExtrudeSketchCommand.js'
 import { keyBelongsToField, takesTyping } from '../view/TypingField.js'
 import { createAddSolidCommand }      from '../command/AddSolidCommand.js'
 import { createAddProfileCommand }    from '../command/AddProfileCommand.js'
+import { createSolidRotateCommand } from '../command/SolidRotateCommand.js'
 import { createAddImportedMeshCommand } from '../command/AddImportedMeshCommand.js'
 import { StepImportController } from './StepImportController.js'
 import { StepPreviewView } from '../view/StepPreviewView.js'
@@ -198,6 +200,12 @@ const GRASP_STUB_ENABLED = import.meta.env.VITE_GRASP_STUB === '1'
 const TAP_SLOP_PX = 8
 /** 1 km, in mm: past it a cell is nowhere on the screen, and a typed place is a slip of the finger (Issue 613). */
 const FARTHEST_PLACE = 1_000_000
+/** The side of a box that is added (ADR-136), mm. */
+const NEW_BOX = 100
+/** From this many triangles on, writing or placing shapes can hold the page for a second. */
+const isHeavy = (/** @type {number} */ triangles) => triangles > 200_000
+/** Long enough for the words of `sayWhile` to have faded in. */
+const WORDS_SHOWN_MS = 200
 
 /** Field-wise equality of two TourFacts snapshots (skips a store write per event). */
 function sameTourFacts(a, b) {
@@ -698,7 +706,9 @@ export class AppController {
       frame:         bounds => this.frameBox(bounds),
       currentView:   () => this.currentView(),
       returnToView:  view => this.flyToView(view),
-      add:           (name, mesh, original) => this._addImportedShape(name, mesh, original),
+      say:           words => this._uiView.showToast(words),
+      placeFor:      bounds => besideWhatHidesIt(bounds, this._boxesMadeHere()),
+      add:           (name, mesh, original, dx) => { this.sayWhile('Putting the shape in…', isHeavy(mesh.indices.length / 3), () => this._addImportedShape(name, mesh, original, dx)) },
     })
     useUIStore.getState().actions.registerCallback('onStepImportStart', () => this._stepImportCtrl.start())
     for (const [name, press] of Object.entries({
@@ -936,9 +946,9 @@ export class AppController {
       outlinerView.onShowPartner(id    => { this._onOutlinerSelect(id); this.bringIntoView(id) })
       outlinerView.onDelete(  id       => this._deleteObject(id))
       outlinerView.onAdd(  ()          => this._addObject())
-      outlinerView.onAddMenu(()        => {
+      outlinerView.onAddMenu((at)      => {
         if (this._scene.selectionMode === 'edit') this.setMode('object')   // the menu's items are Object Mode's
-        this._openAddMenu(innerWidth / 2, innerHeight / 2)
+        this._openAddMenu(at?.x ?? innerWidth / 2, at?.y ?? innerHeight / 2)
       })
       outlinerView.onVisible( (id, v)  => this._setObjectVisible(id, v))
       outlinerView.onRename(  (id, nm) => this._renameObject(id, nm))
@@ -1026,6 +1036,28 @@ export class AppController {
       if (frame.rotation.equals(startQuat)) return
       this._recordTypedEdit(frame, 'Rotate Frame', () => createFrameRotateCommand(
         frame, startQuat, frame.rotation.clone(), this._service, () => this._updateNPanel()))
+    })
+    uiView.onBodyRotationChange((axis, val) => {
+      const obj = this._activeObj
+      if (!obj || !isTurnable(obj)) return
+      if (this._service.hasFastenedChild(obj.id)) {
+        this._uiView.showToast('This object is held by a fastened constraint. Unfasten it first to turn it.', { type: 'warn' })
+        this._updateNPanel()
+        return
+      }
+      const from = obj.orientation.clone(), at = obj._position.clone()
+      const angles = new THREE.Euler().setFromQuaternion(from, 'ZYX')
+      angles[axis] = THREE.MathUtils.degToRad(val)
+      const turn = new THREE.Quaternion().setFromEuler(angles).multiply(from.clone().invert())
+      this._service.applyPreviewRotation(obj, { segStartOrientation: from, segStartPos: at, pivot: at.clone() }, turn)
+      if (this._objSelected) this._selMgr.reassertHighlight()
+      this._recordTypedEdit(obj, 'Rotate', () => createSolidRotateCommand(
+        obj, from, obj.orientation.clone(), at, obj._position.clone(), this._service, () => this._updateNPanel()))
+    })
+    uiView.onSizeChange((axis, val) => {
+      if (val > 0 && val <= FARTHEST_PLACE) { this._faceExtrudeHandler.typeSize(axis, val); return }
+      this._uiView.showToast(`A size is more than 0 and at most ${FARTHEST_PLACE.toLocaleString('en-US')} mm.`, { type: 'warn' })
+      this._updateNPanel()
     })
     uiView.onLocationChange((axis, val) => {
       const obj = this._activeObj
@@ -2309,9 +2341,8 @@ export class AppController {
 
   /**
    * Opens the menu of everything that can be added, at a screen point. The one
-   * list behind Shift+A, the toolbar's Add and — on touch — the left panel's
-   * `+ Add` (Issue #490): a wide touch screen draws no toolbar while idle, so
-   * without the panel it had no way to add a robot or a camera.
+   * list behind Shift+A, the toolbar's Add and the left panel's `+ Add`: the button
+   * that made a box at once said the same words and did another thing (#617).
    */
   _openAddMenu(x, y) {
     const canAddFrame = this._objSelected && !(this._activeObj instanceof MeasureLine) && !(this._activeObj instanceof ImportedMesh)
@@ -2349,7 +2380,7 @@ export class AppController {
     // Exit Edit Mode cleanly before adding, so the previous object's visual state is cleared
     if (this._scene.selectionMode === 'edit') this.setMode('object')
 
-    const obj = this._service.createSolid()
+    const obj = this._service.createSolid(this._clearSpot())
 
     // ── Record undo snapshot (ADR-022 Phase 3) ────────────────────────────
     const childrenRefs = [...this._selMgr.collectAllDescendantFrames(obj.id)]
@@ -2377,10 +2408,54 @@ export class AppController {
     else this._selMgr.clearSelection()
   }
 
+  /** Where a new box stands free and is seen from here, not behind what is there (#617). */
+  _clearSpot() {
+    const { rect, view } = this._freeView(), eye = this._camera.position
+    const inView = ([x, y]) => [0, NEW_BOX].every(z => {
+      const p = new THREE.Vector3(x, y, z).project(this._camera)
+      const at = { x: (p.x + 1) / 2 * view.width, y: (1 - p.y) / 2 * view.height }
+      return p.z < 1 && at.x > rect.left && at.x < rect.right && at.y > rect.top && at.y < rect.bottom
+    })
+    const things = [...this._scene.objects.values()].filter(o => o instanceof Solid || o instanceof ImportedMesh).map(o => new THREE.Box3().setFromPoints(o.corners))
+    // An arm has no box of its own; it stands on its base and is about as tall as a person.
+    const arms = [...this._scene.objects.values()].filter(isRobotBaseFrame).flatMap(o => {
+      const at = this._service.worldPoseOf(o.id)?.position
+      return at ? [new THREE.Box3(new THREE.Vector3(at.x - 150, at.y - 150, 0), new THREE.Vector3(at.x + 150, at.y + 150, at.z + 1000))] : []
+    })
+    return clearSpot({ size: NEW_BOX, boxes: [...things, ...arms].map(b => ({ min: b.min.toArray(), max: b.max.toArray() })), eye: eye.toArray(), inView, from: [this._controls.target.x, this._controls.target.y] })
+  }
+
+  /** The boxes of the bodies made here, by name: what a shape from a file could start inside of. */
+  _boxesMadeHere() {
+    return [...this._scene.objects.values()].filter(o => o instanceof Solid && !o.innerDimensions).map(o => {
+      const box = new THREE.Box3().setFromPoints(o.corners)
+      return { name: o.name, box: { min: box.min.toArray(), max: box.max.toArray() } }
+    })
+  }
+
+  /** Does the scene hold shapes big enough to make saving or writing it out take a second? */
+  get isHeavy() {
+    return isHeavy([...this._scene.objects.values()].reduce((n, o) => n + (o instanceof ImportedMesh ? o.triangleCount : 0), 0))
+  }
+
+  /**
+   * Say what the app is busy with, and only then begin: such work holds the page, and words put
+   * up with it would show when it is over (#624). Work that takes no time is done at once.
+   * @param {string} words  @param {boolean} long  @param {() => any} work
+   */
+  async sayWhile(words, long, work) {
+    if (!long) return work()
+    const said = this._uiView.showToast(words, { duration: 10 * 60_000 })
+    await new Promise(resolve => setTimeout(resolve, WORDS_SHOWN_MS))
+    try { return await work() } finally { this._uiView.dismissToast(said) }
+  }
+
   /** Put a shape read from a STEP file into the scene, undone in one step (ADR-217). */
-  _addImportedShape(name, mesh, original) {
+  _addImportedShape(name, mesh, original, dx) {
     if (this._scene.selectionMode === 'edit') this.setMode('object')
     const obj = this._service.addImportedShape(name, mesh, original)
+    // Moved, not redrawn: its triangles stay those of the file it came from.
+    if (dx) this._service.applyPreviewTranslation(new Map([[obj.id, obj.corners.map(c => c.clone())]]), new Map(), new THREE.Vector3(dx, 0, 0), { activeId: obj.id })
     this._commandStack.push(createAddImportedMeshCommand(
       obj, this._service, () => this._selectAnotherThan(obj.id), id => this._selMgr.selectOnly(id)))
     this._selMgr.selectOnly(obj.id)
@@ -3592,10 +3667,15 @@ export class AppController {
     this._hoveredEdge   = null
     this._scene.clearEditSelection()
 
+    const sketched = this._scene.editSubstate?.startsWith('2d') ? this._activeObj : null
+
     // ── Substate reset and mode dispatch ───────────────────────────────────
     this._cleanupEditSubstate()
     this._scene.setSelectionMode(mode)
     this._controls.enabled = true
+
+    // A sketch nobody drew on is nothing: left, its row goes again, with the step that made it (#612).
+    if (sketched instanceof Profile && !sketched.sketchRect) this._commandStack.takeBackAdded(sketched)
 
     if (mode === 'object') {
       // Restore selection state when returning from Edit Mode — the active
@@ -4856,7 +4936,7 @@ export class AppController {
         }
         return
       }
-      if (e.key === 'Escape') { this.setMode('object'); return }
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); this.setMode('object'); return }
       return
     }
 
@@ -5659,7 +5739,9 @@ export class AppController {
    * Includes geometry, bounding boxes, face normals, coordinate frames with world
    * poses, measurement distances, and metadata for every scene object.
    */
-  _exportSceneJson() {
+  _exportSceneJson() { return this.sayWhile('Writing the model…', this.isHeavy, () => this._writeSceneJson()) }
+
+  _writeSceneJson() {
     const timestamp = fileTimestamp()
     const filename  = `model-${timestamp}.json`
     try {
@@ -5676,7 +5758,9 @@ export class AppController {
   }
 
   /** The layout as one STEP file for a CAD program (ADR-246). What could not go out is said, and stays longer to be read. */
-  _exportStep() {
+  _exportStep() { return this.sayWhile('Writing the STEP file…', this.isHeavy, () => this._writeStep()) }
+
+  _writeStep() {
     try {
       const shown = this._sceneView.robotStages?.previewStates?.() ?? {}
       const when = new Date().toISOString(), name = this._ctxCtrl.documentName ?? 'layout'

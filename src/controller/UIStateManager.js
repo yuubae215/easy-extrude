@@ -18,7 +18,7 @@ import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { isZone }          from '../domain/zone.js'
 import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
-import { sizeOfCorners } from '../domain/hollowBody.js'
+import { isContainer, sizeOfCorners } from '../domain/hollowBody.js'
 import { flowNodeOf } from '../domain/flowNode.js'
 import { routeTrafficOf } from '../domain/traffic.js'
 import { SpatialLink }     from '../domain/SpatialLink.js'
@@ -43,6 +43,12 @@ import { npanelBodyFor } from '../view/SelectionKinds.js'
  * narrow layout's standing action row and is drawn only there.
  */
 const EXIT_ROW = Object.freeze({ exit: true })
+
+/** How something is turned, in degrees about X, Y and Z, as the panel reads and takes it. @param {THREE.Quaternion} turn */
+const degreesOf = (turn) => {
+  const { x, y, z } = new THREE.Euler().setFromQuaternion(turn, 'ZYX'), degrees = THREE.MathUtils.radToDeg
+  return { x: degrees(x), y: degrees(y), z: degrees(z) }
+}
 
 export class UIStateManager {
   /** @param {import('./AppController.js').AppController} ctrl */
@@ -100,16 +106,11 @@ export class UIStateManager {
         )
         return
       }
-      const euler = new THREE.Euler().setFromQuaternion(obj.rotation, 'ZYX')
       const parentOptions = frameParentOptions(ctrl._scene, ctrl._service, obj)
       const childFrames = [...ctrl._scene.objects.values()]
         .filter(o => o instanceof CoordinateFrame && o.parentId === obj.id)
         .map(f => ({ id: f.id, name: f.name, unreferenced: ctrl._service.getLinksOf(f.id).length === 0 }))
-      ctrl._uiView.updateNPanelForFrame(obj.translation, {
-        x: THREE.MathUtils.radToDeg(euler.x),
-        y: THREE.MathUtils.radToDeg(euler.y),
-        z: THREE.MathUtils.radToDeg(euler.z),
-      }, obj.name, false, parentOptions, obj.parentId, frameUnreferenced,
+      ctrl._uiView.updateNPanelForFrame(obj.translation, degreesOf(obj.rotation), obj.name, false, parentOptions, obj.parentId, frameUnreferenced,
         childFrames,
         () => ctrl._promptAddFrame(obj.id),
         (fid) => ctrl._selMgr.selectOnly(fid),
@@ -199,6 +200,9 @@ export class UIStateManager {
       // A Solid's own size in its BODY frame, read as W/D/H (ADR-155 D4) — the
       // world box above is not W/D/H once the body is turned. A tray adds its cavity.
       bodySize:  obj instanceof Solid ? sizeOfCorners(obj.localCorners) : null,
+      turnedBy:  obj instanceof Solid || obj instanceof ImportedMesh ? degreesOf(obj.orientation) : null,
+      // Typed, its faces are pulled (#621). A tray's walls would have to go along.
+      sizeEditable: obj instanceof Solid && !isContainer(obj),
       innerSize: obj instanceof Solid ? (obj.innerDimensions ?? null) : null,
       locationEditable,
       // The frame it is placed from (ADR-231); null when only the screen holds it.

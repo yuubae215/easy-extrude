@@ -45,13 +45,14 @@ export function PositionRows({ position, values, onChange }) {
   )
 }
 
-/** The size of a body, by the words for it (ADR-155 D4), and which of the three a value decides (ADR-240). @param {{size: object, values: object|null}} props */
-export function SizeRows({ size, values }) {
+/** The size of a body, by the words for it (ADR-155 D4), and which of the three a value decides (ADR-240). Others are typed where `onChange` is there. @param {{size: object, values: object|null, onChange: ((axis: string, v: number) => void)|null}} props */
+export function SizeRows({ size, values, onChange }) {
   return (
     <>
       {DIMENSION_WORDS.map(({ word, axis }) => {
         const read = values?.read.find(r => r.axis === axis), row = { axis: word, color: AXIS_COLORS[upper(axis)], value: size[axis] }
-        return read ? <Decided key={axis} what="size" which={axis} values={values} row={row}>decided by {read.says}</Decided> : <NumRow key={axis} {...row} />
+        return read ? <Decided key={axis} what="size" which={axis} values={values} row={row}>decided by {read.says}</Decided>
+          : onChange ? <EditRow key={axis} {...row} onChange={v => onChange(axis, v)} /> : <NumRow key={axis} {...row} />
       })}
       {values && (
         <DecideOneOf key={values.id} what="size" values={values} open="Make one of these a value to decide" question="Which size is to be decided?" word={sizeWord} unit={NUMBER_UNIT.LENGTH} stays={!values.atJoint} />

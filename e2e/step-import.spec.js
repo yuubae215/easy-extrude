@@ -46,7 +46,8 @@ test('a bracket is looked at, turned, taken in, undone, and still there after th
 
   // The file's Y is the scene's up, and its Z comes towards the viewer: turned, not mirrored.
   const scene = await exported(page)
-  expectBox(scene, 'bracket-mm', { min: [0, -30, 0], max: [60, 0, 40] })
+  // The file puts it inside the Cube: it stands beside it instead, at its own height (Issue 620).
+  expectBox(scene, 'bracket-mm', { min: [70, -30, 0], max: [130, 0, 40] })
 
   await page.keyboard.press('Control+z')
   await expect.poll(() => names(page)).toEqual(['Cube'])
@@ -54,7 +55,7 @@ test('a bracket is looked at, turned, taken in, undone, and still there after th
   await expect.poll(() => names(page)).toEqual(['Cube', 'bracket-mm'])
 
   await opened(page, scene)
-  expectBox(await exported(page), 'bracket-mm', { min: [0, -30, 0], max: [60, 0, 40] })
+  expectBox(await exported(page), 'bracket-mm', { min: [70, -30, 0], max: [130, 0, 40] })
 })
 
 test('a file that is not STEP says so and adds nothing; another can be chosen', async ({ page }) => {

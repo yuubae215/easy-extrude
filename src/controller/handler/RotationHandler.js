@@ -32,6 +32,8 @@ export class RotationHandler {
     this.state = {
       /** World-space axis to rotate around: null = view-space Z, 'x'|'y'|'z' = world axes. */
       axis:       null,
+      /** False while `axis` is the one a body starts with and nobody picked one. */
+      axisPicked: false,
       /** Screen-angle (radians) from projected pivot to mouse at start. */
       startAngle: 0,
       /** Saved rotation quaternion at the moment rotation begins (CoordinateFrame only). */
@@ -142,7 +144,10 @@ export class RotationHandler {
     if (!ctrl._opState.send('BEGIN_ROTATE')) return
 
     const s = this.state
-    s.axis     = null
+    // A body stands on something: it turns about the vertical until another axis is picked. About
+    // the way the camera looks, a typed angle tipped it off the floor (#612).
+    s.axis       = obj instanceof CoordinateFrame ? null : 'z'
+    s.axisPicked = false
     s.inputStr = ''
     s.hasInput = false
 
@@ -183,6 +188,7 @@ export class RotationHandler {
     }
 
     this.refreshSectorPreview()
+    if (s.axis) ctrl._showAxisGuide(s.axis, s.segStartPivot.clone(), 'rotate')
     ctrl._controls.enabled = false
     this.updateStatus()
     if (window.matchMedia('(pointer: coarse)').matches) ctrl._updateMobileToolbar()
@@ -277,13 +283,14 @@ export class RotationHandler {
 
   /**
    * Sets the world-axis constraint for the current rotation.
-   * Toggling the same axis clears the constraint (free rotation).
+   * Picking the picked axis again clears the constraint (free rotation).
    * @param {'x'|'y'|'z'} axis
    */
   setAxis(axis) {
     const { _ctrl: ctrl } = this
     const s  = this.state
-    s.axis     = (s.axis === axis) ? null : axis
+    s.axis       = (s.axisPicked && s.axis === axis) ? null : axis
+    s.axisPicked = s.axis !== null
     s.inputStr = ''
     s.hasInput = false
     const obj  = ctrl._activeObj
@@ -458,6 +465,7 @@ export class RotationHandler {
   _resetState() {
     const s = this.state
     s.axis                = null
+    s.axisPicked          = false
     s.inputStr            = ''
     s.hasInput            = false
     s.startOrientation    = null

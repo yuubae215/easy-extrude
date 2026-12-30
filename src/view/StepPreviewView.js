@@ -32,8 +32,9 @@ export class StepPreviewView {
     scene.add(this._mesh, this._through)
   }
 
-  /** @param {{positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}} mesh  in world axes */
-  show({ positions, normals, indices }) {
+  /** @param {{positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}} mesh  in world axes  @param {number} dx  how far beside its own place it goes in */
+  show({ positions, normals, indices }, dx) {
+    this._mesh.position.x = this._through.position.x = dx
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     geometry.setIndex(new THREE.BufferAttribute(indices, 1))

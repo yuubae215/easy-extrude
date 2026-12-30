@@ -109,10 +109,10 @@ test('a file whose solids did not all come out says how many are missing (#623)'
 
   const { meshes } = occt.ReadStepFile(bytes, { linearUnit: 'millimeter' })
   assert.equal(meshes.length, 4)
-  assert.deepEqual(missingFrom(meshes.slice(1), bytes), { solids: 1, written: 4, faces: 0 })
-  assert.deepEqual(missingFrom([{ ...meshes[0], index: { array: [] } }, ...meshes.slice(1)], bytes), { solids: 1, written: 4, faces: 0 })
-  assert.deepEqual(missingFrom([{ ...meshes[0], brep_faces: [{ first: 0, last: -1 }] }, ...meshes.slice(1)], bytes), { solids: 0, written: 4, faces: 1 })
-  assert.match(missingWords({ solids: 1, written: 4, faces: 1 }), /^1 of the 4 solids in this file could not be read, and 1 face could not be drawn\./)
+  assert.deepEqual(missingFrom(meshes.slice(1), bytes), { solids: 1, written: 4, faces: 0, memory: false })
+  assert.deepEqual(missingFrom([{ ...meshes[0], index: { array: [] } }, ...meshes.slice(1)], bytes), { solids: 1, written: 4, faces: 0, memory: false })
+  assert.deepEqual(missingFrom([{ ...meshes[0], brep_faces: [{ first: 0, last: -1 }] }, ...meshes.slice(1)], bytes), { solids: 0, written: 4, faces: 1, memory: false })
+  assert.match(missingWords({ solids: 1, written: 4, faces: 1, memory: false }), /^1 of the 4 solids in this file could not be read, and 1 face could not be drawn\./)
   for (const name of ['bracket-mm', 'bracket-m', 'bracket-inch']) assert.equal(read(`${name}.step`).missing, null)
 })
 
@@ -124,5 +124,18 @@ test('a solid the reader cannot make is noticed on a real reading, which itself 
   assert.notEqual(broken, text)
   const answer = readStep(occt, new TextEncoder().encode(broken))
   assert.ok(answer.mesh, 'the reader calls it a success')
-  assert.deepEqual(answer.missing, { solids: 1, written: 2, faces: 0 })
+  assert.deepEqual(answer.missing, { solids: 1, written: 2, faces: 0, memory: false })
+})
+
+test('parts with nothing in them are told apart: out of memory, not read, and nothing there (#623)', () => {
+  const triangle = { attributes: { position: { array: [0, 0, 0, 1, 0, 0, 0, 1, 0] } }, index: { array: [0, 1, 2] }, brep_faces: [{ first: 0, last: 0 }] }
+  const unread = { attributes: { position: { array: [] } }, index: { array: [] }, brep_faces: [{ first: 0, last: -1 }] }
+  const lines = { ...unread, brep_faces: [] }
+  const answer = (meshes, heap = 1000) => readStep({ HEAPU8: { length: heap }, ReadStepFile: () => ({ success: true, meshes }) }, new Uint8Array())
+  assert.deepEqual(answer([triangle, unread, unread]).missing, { solids: 2, written: 3, faces: 0, memory: false })
+  assert.equal(answer([triangle, lines]).missing, null, 'a part of lines only had no surface to begin with')
+  assert.match(missingWords(answer([triangle, unread], 2 ** 31).missing), /ran out of memory/)
+  assert.equal(answer([unread], 2 ** 31).failure, STEP_FAILURE.MEMORY)
+  assert.equal(answer([unread]).failure, STEP_FAILURE.NONE_READ)
+  assert.equal(answer([lines]).failure, STEP_FAILURE.EMPTY)
 })

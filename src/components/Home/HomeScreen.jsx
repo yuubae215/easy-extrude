@@ -1,3 +1,4 @@
+import { hasFinePointer } from '../../view/Viewport.js'
 import { useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { LAYOUT_TEMPLATE_CATALOG } from '../../layout/LayoutTemplateCatalog.js'
@@ -135,7 +136,8 @@ export function HomeScreen() {
             onClick={close}
             title="Close (keep the current scene)"
             style={{
-              marginLeft: '6px', background: 'transparent', border: 'none',
+              ...(hasFinePointer() ? {} : { minWidth: '44px', minHeight: '44px', margin: '-10px -14px -10px 0', alignSelf: 'flex-start' }),
+              marginLeft: '6px', flexShrink: 0, background: 'transparent', border: 'none',
               color: COLOR.textSecondary, cursor: 'pointer', fontSize: '20px', lineHeight: 1,
             }}
           >

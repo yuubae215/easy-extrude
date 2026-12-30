@@ -1,5 +1,6 @@
 import { COLOR } from '../../theme/tokens.js'
 import { useRef } from 'react'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { panelNumber } from '../../view/PanelNumbers.js'
 
 // ── Shared building blocks for NPanel components ──────────────────────────
@@ -67,8 +68,10 @@ export function NumRow({ axis, color, value }) {
   )
 }
 
-// Editable XYZ row — calls onChange(value: number) on blur/Enter
+// Editable XYZ row — calls onChange(value: number) on blur/Enter. A finger needs 44px and a gap
+// between two of them (#621), and 16px text, or a phone zooms the page into the field.
 export function EditRow({ axis, color, value, onChange }) {
+  const finger = !hasFinePointer()
   const inputRef = useRef(null)
 
   function handleBlur() {
@@ -94,7 +97,7 @@ export function EditRow({ axis, color, value, onChange }) {
       display: 'grid',
       gridTemplateColumns: '18px 1fr',
       gap: '2px 4px',
-      padding: '1px 0',
+      padding: finger ? '4px 0' : '1px 0',
       alignItems: 'center',
     }}>
       <span style={{ color, fontWeight: 'bold', fontSize: '11px' }}>{axis}</span>
@@ -110,12 +113,13 @@ export function EditRow({ axis, color, value, onChange }) {
         style={{
           width: '100%',
           boxSizing: 'border-box',
+          minHeight: finger ? '44px' : undefined,
           background: '#383838',
           border: '1px solid #444',
           borderRadius: '3px',
           padding: '2px 6px',
           color: '#e8e8e8',
-          fontSize: '12px',
+          fontSize: finger ? '16px' : '12px',
           textAlign: 'right',
           fontFamily: 'monospace',
           outline: 'none',

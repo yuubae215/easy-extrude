@@ -43,7 +43,7 @@ export function getInfoText(mode, subtype = null, now = null) {
     return keys.filter(([key]) => (key !== 'S' || now.can.stack) && (key !== 'Alt' || now.can.snap) && (key !== 'V' || now.can.pivot))
   }
   if (mode === 'object') {
-    const always = [['Shift+A', 'Add'], ['M', 'Measure'], ['F', 'Show all'], ['N', 'Properties'], ['?', 'All keys']]
+    const always = [['Shift+A', 'Add'], ['M', 'Measure'], ['F', 'Show all'], ['N', 'Properties'], ['Right-drag', 'Turn the view'], ['?', 'All keys']]
     if (!now?.selected) return [['Click', 'Select'], ['Drag', 'Select several'], ...always]
     const { can } = now
     return [

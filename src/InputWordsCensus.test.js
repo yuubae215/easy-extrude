@@ -28,7 +28,7 @@ const KEYBOARD_ONLY = [
   { file: 'src/view/TourMath.js', has: 'TOUR', any: true, why: 'each step and detour carries its own touch wording; TourMath.test.js asks that it names no key' },
   { file: 'src/view/HelpTopics.js', has: 'HELP_TOPICS', any: true, why: 'each step is worded per input; HelpCensus.test.js asks that the touch wording names no key' },
   { file: 'src/view/HelpTopicsJa.js', has: 'HELP_TOPICS', any: true, why: 'each step is worded per input; HelpCensus.test.js asks that the touch wording names no key' },
-  { file: 'src/components/AddMenu/AddMenu.jsx', has: "hint: 'Shift+A'", why: 'drawn only under hasFinePointer()' },
+  { file: 'src/components/AddMenu/AddMenu.jsx', has: "{'Shift+A'}", why: 'drawn only under hasFinePointer()' },
   { file: 'src/components/Onboarding/EmptyScenePrompt.jsx', has: 'Shift+A lists everything', why: 'drawn only under hasFinePointer()' },
   { file: 'src/controller/handler/ContextMenuHandler.js', has: "shortcut: 'Shift+D'", why: 'ContextMenu draws shortcuts only under hasFinePointer()' },
   { file: 'src/view/HeaderEntrances.js', has: "shortcut: 'Ctrl+E'", why: 'the shortcut column of a menu row, not an instruction' },

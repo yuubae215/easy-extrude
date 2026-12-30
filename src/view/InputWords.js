@@ -21,13 +21,10 @@ import { hasFinePointer } from './Viewport.js'
 const row = (fine, coarse) => Object.freeze({ fine, coarse })
 
 export const INPUT_WORDS = Object.freeze({
-  // Where to add a thing. On a desktop the panel's `+ Add` makes a box at once,
-  // so the menu that holds Robot / Camera is reached by the key. On touch both the
-  // panel's `+ Add` and the narrow layout's toolbar button open that menu — the
-  // panel is there on a tablet, where no toolbar is drawn while idle.
-  ADD_ROBOT:        row('Shift+A → Robot', '+ Add → Robot'),
-  ADD_CAMERA:       row('Shift+A → Camera', '+ Add → Camera'),
-  ADD_SOLID:        row('Shift+A', '+ Add → Box'),
+  // Where to add a thing. The panel's `+ Add`, the toolbar's and Shift+A open one menu.
+  ADD_ROBOT:        row('+ Add → Robot', '+ Add → Robot'),
+  ADD_CAMERA:       row('+ Add → Camera', '+ Add → Camera'),
+  ADD_SOLID:        row('+ Add → Box', '+ Add → Box'),
 
   PANEL_ADD:        row('+ Add  [Shift+A]', '+ Add'),
 

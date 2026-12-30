@@ -350,6 +350,8 @@ export class UIViewBridge {
       dimensions: { x: dimensions.x, y: dimensions.y, z: dimensions.z },
       bodySize:             options.bodySize            ?? null,
       innerSize:            options.innerSize           ?? null,
+      sizeEditable:         options.sizeEditable        ?? false,
+      turnedBy:             options.turnedBy            ?? null,
       name, description,
       locationEditable:     options.locationEditable    ?? false,
       showIfcClass:         options.showIfcClass        ?? false,
@@ -462,6 +464,14 @@ export class UIViewBridge {
 
   onLocationChange(cb) {
     useUIStore.getState().actions.registerCallback('onNPanelLocationChange', cb)
+  }
+
+  onSizeChange(cb) {
+    useUIStore.getState().actions.registerCallback('onNPanelSizeChange', cb)
+  }
+
+  onBodyRotationChange(cb) {
+    useUIStore.getState().actions.registerCallback('onNPanelBodyRotationChange', cb)
   }
 
   onFramePositionChange(cb) {

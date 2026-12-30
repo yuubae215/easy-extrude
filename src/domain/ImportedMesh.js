@@ -79,6 +79,9 @@ export class ImportedMesh {
     this._low = new THREE.Vector3(...low)
   }
 
+  /** How many triangles it is made of; 0 when they are not known. */
+  get triangleCount() { return (this._mesh?.indices?.length ?? 0) / 3 }
+
   /** The triangles, for a reader of `elements` that works aside; null = nothing left to read. */
   get unreadMesh() { return this._elements ? null : this._mesh }
 

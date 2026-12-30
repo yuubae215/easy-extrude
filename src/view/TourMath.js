@@ -81,8 +81,7 @@ const isBoxAdded = (f) => f.lastAdded === TOUR_SELECTION.BOX
  * a robot selected).
  *
  * `touch` is the instruction where there is no mouse or keyboard (Issue #490). It
- * names only what every touch layout has: the hold menu and the header's mode menu
- * are on a phone and on a tablet, while the operation toolbar is a phone's.
+ * names the row at the bottom, which every touch layout has (#618).
  *
  * `title` / `text` may be functions of the facts, so the card speaks about the
  * scene that is there: "Add a box" on an empty scene, "Add another box" when the
@@ -92,7 +91,7 @@ export const TOUR_STEPS = Object.freeze([
   Object.freeze({
     id:       'add',
     title:    (f) => (f.solidCount > 0 ? 'Add another box' : 'Add a box'),
-    text:     'Click “+ Add” in the Scene Collection — or press',
+    text:     'Click “+ Add” in the Scene Collection and choose Box. The same menu opens with',
     touch:    'Tap “+ Add”, then choose Box.',
     keys:     Object.freeze(['Shift+A']),
     anchor:   'outliner-add',
@@ -117,7 +116,7 @@ export const TOUR_STEPS = Object.freeze([
     id:       'grab',
     title:    'Move it',
     text:     'Press G, move the mouse, then click to place the box.',
-    touch:    'Hold the box and choose Grab. Drag anywhere to move it, then tap Confirm.',
+    touch:    'Tap Grab in the row at the bottom. Drag anywhere to move it, then tap Confirm.',
     keys:     Object.freeze(['G']),
     anchor:   'canvas',
     mode:     'object',
@@ -131,7 +130,7 @@ export const TOUR_STEPS = Object.freeze([
     id:       'edit',
     title:    'Enter Edit Mode',
     text:     'Press Tab to edit the box’s vertices, edges and faces.',
-    touch:    'Open the Object menu at the top and choose Edit Mode.',
+    touch:    'Tap Edit in the row at the bottom.',
     keys:     Object.freeze(['Tab']),
     anchor:   'canvas',
     mode:     'object',
@@ -141,9 +140,9 @@ export const TOUR_STEPS = Object.freeze([
   Object.freeze({
     id:       'extrude',
     title:    'Extrude a face',
-    text:     'Click a face, drag to pull it out, then click to confirm.',
+    text:     'Click a face, press E, move the mouse, then click to finish.',
     touch:    'Drag a face to pull it out. Lift your finger to finish.',
-    keys:     Object.freeze([]),
+    keys:     Object.freeze(['E']),
     anchor:   'canvas',
     mode:     'edit',
     needsBox: true,
@@ -232,14 +231,14 @@ export function tourDetour(step, facts, finePointer = hasFinePointer()) {
   if (facts.mode !== step.mode) {
     if (step.mode === 'object') {
       return say('You are in Edit Mode. Go back to Object Mode first — press', 'Tab',
-        'You are in Edit Mode. Open the Edit menu at the top and choose Object Mode first.')
+        'You are in Edit Mode. Tap Back in the row at the bottom first.')
     }
     if (step.mode === 'edit') {
       return facts.selection === TOUR_SELECTION.BOX
         ? say('Enter Edit Mode first — press', 'Tab',
-          'Enter Edit Mode first: open the Object menu at the top.')
+          'Enter Edit Mode first: tap Edit in the row at the bottom.')
         : say('Select a box, then enter Edit Mode — press', 'Tab',
-          'Tap a box, then enter Edit Mode from the Object menu at the top.')
+          'Tap a box, then Edit in the row at the bottom.')
     }
   }
   if (step.needsBox && facts.selection !== TOUR_SELECTION.BOX) {

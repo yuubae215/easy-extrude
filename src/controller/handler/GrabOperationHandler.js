@@ -50,6 +50,7 @@ import { faceSnapCapture } from '../../domain/arrangementGeometry.js'
 import { SUBELEMENT_COLORS } from '../../theme/semantic.js'
 import { inputWords } from '../../view/InputWords.js'
 import { hasFinePointer } from '../../view/Viewport.js'
+import { panelNumber } from '../../view/PanelNumbers.js'
 
 /**
  * Returns the appropriate handles array for grab/move operations.
@@ -878,12 +879,18 @@ export class GrabOperationHandler {
       const solid = ctrl._activeObj instanceof Solid ? ctrl._activeObj : null
       const d = solid ? solid._position.clone().sub(s.centroid) : s.lastDelta
       const at = solid ? getCentroid(ctrl._corners) : s.centroid.clone().add(d)
-      const [cx, cy, cz] = [at.x, at.y, at.z].map(v => v.toFixed(2))
-      parts.push({ text: `X:${cx} Y:${cy} Z:${cz}`, color: '#546e7a' })
+      // With a finger the screen has room for one of the two: how far it went (#622, #618).
+      if (hasFinePointer()) {
+        const [cx, cy, cz] = [at.x, at.y, at.z].map(v => v.toFixed(2))
+        parts.push({ text: `X:${cx} Y:${cy} Z:${cz}`, color: '#546e7a' })
+      }
       if (d.lengthSq() === 0 && !hasFinePointer()) {
         // Nothing moved yet: a zero Δ says less than how to move and how to end —
         // on touch the grab follows a drag and ends only at Confirm (#490).
         parts.push({ text: inputWords('CONFIRM_CANCEL'), color: COLOR.textSecondary })
+      } else if (!hasFinePointer()) {
+        const went = ['x', 'y', 'z'].filter(a => Math.abs(d[a]) >= 0.05).map(a => `${a.toUpperCase()} ${d[a] > 0 ? '+' : '−'}${panelNumber(Math.round(Math.abs(d[a]) * 10) / 10)}`)
+        parts.push({ text: went.length ? `Moved ${went.join('  ')}` : 'Not moved', color: COLOR.textSecondary })
       } else {
         const dx = (d.x >= 0 ? '+' : '') + d.x.toFixed(2)
         const dy = (d.y >= 0 ? '+' : '') + d.y.toFixed(2)

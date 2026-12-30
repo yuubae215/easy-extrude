@@ -89,6 +89,21 @@ export class CommandStack {
   }
 
   /**
+   * Take back the newest step when it is the one that added `entity`, and leave nothing to redo:
+   * what it added was never made into anything.
+   * @param {object} entity
+   * @returns {boolean}  was it?
+   */
+  takeBackAdded(entity) {
+    const cmd = this._undo.at(-1)
+    if (!cmd || cmd.addedEntity !== entity) return false
+    this._undo.pop()
+    cmd.undo()
+    this._notifyLanding('undo', cmd)
+    return true
+  }
+
+  /**
    * Undo the most recent command.
    * @returns {{label: string} | null} The undone command, or null if stack is empty.
    */

@@ -2440,17 +2440,20 @@ export class SceneService extends EventEmitter {
 
   /**
    * Creates a new Solid entity + MeshView, registers it in the scene, and returns it.
-   * Offsets successive objects so they do not stack.
+   * Without a place, offsets successive objects so they do not stack.
    * Emits: 'objectAdded'
+   * @param {[number, number]|null} [at]  where its middle stands on the ground, x and y
    * @returns {import('../domain/Solid.js').Solid}
    */
-  createSolid() {
+  createSolid(at = null) {
     const idx  = this._model.objects.size
     const id   = `obj_${idx}_${Date.now()}`
     const name = this._nextEntityName('Cube')
 
     const positions = createInitialCorners()
-    if (idx > 0) {
+    if (at) {
+      positions.forEach(c => { c.x += at[0]; c.y += at[1] })
+    } else if (idx > 0) {
       // Stagger by a quarter of the default cube's full extent (100mm — ADR-136)
       // so successive additions do not stack exactly on top of each other.
       const step = idx * 25

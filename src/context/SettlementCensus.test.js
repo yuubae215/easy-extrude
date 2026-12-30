@@ -102,11 +102,13 @@ test('the top line adds the variable count in the Document tab\'s words, only wh
 test('after the last approval the panel names one next step, and none before it (#483)', () => {
   const done = { total: 2, open: 0 }
   const failing = { kind: 'failing', failed: 1, blocked: 1 }
-  assert.equal(nextStepAfterApproval({ total: 2, open: 1 }, { questions: 1, checks: failing }), null)
+  assert.equal(nextStepAfterApproval({ total: 2, open: 1, proposed: 0 }, { questions: 1, checks: failing }), null)
+  // While one waits for approval, the way to where it is approved (#622).
+  assert.equal(nextStepAfterApproval({ total: 2, open: 1, proposed: 1 }, { questions: 1, checks: failing }).callback, 'onShowApprovalSteps')
   assert.equal(nextStepAfterApproval({ total: 0, open: 0 }, { questions: 1, checks: failing }), null)
   assert.equal(nextStepAfterApproval(done, { questions: 1, checks: failing }).callback, 'onOpenRequirementsTab')
   assert.deepEqual(nextStepAfterApproval(done, { questions: 0, checks: failing }),
-    { text: 'Next: see the 2 checks that do not pass', callback: 'onShowFailingChecks', args: [] })
+    { text: 'Next: see the 2 checks that do not pass', callback: 'onShowFailingChecks', args: [], stays: true })
   assert.equal(nextStepAfterApproval(done, { questions: 0, checks: { kind: 'all-pass' } }).callback, 'onExportCtxJson')
 })
 

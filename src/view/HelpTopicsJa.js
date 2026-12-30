@@ -82,7 +82,7 @@ export const HELP_TOPICS_JA = Object.freeze({
   hide: { want: '物をしばらく隠す',
     steps: f => [`${menu(f)}、[Hide] を選びます。`, `また出すには、${list(f)}、その行の目の印を押します。メニューの [Show] でも出ます。`] },
 
-  'add-box': { want: '箱を足す', steps: f => [add(f, ' [Box] '), '左のパネルの [+ Add] でも足せます。'] },
+  'add-box': { want: '箱を足す', steps: f => [add(f, ' [Box] '), '左のパネルの [+ Add] でも同じメニューが開きます。'] },
   'add-robot': { want: 'ロボットを足す', steps: f => [add(f, ' [Robot] の下の機種'), '機種は、あとから [Properties] で変えられます。'] },
   'add-asset': { want: 'コンベヤやロボットの架台を足す', steps: f => [add(f, ' [Assets] の下の物'), '大きさは [Properties] で決めます。'] },
   'add-sketch': { want: '形を描いて、高さを付ける',
@@ -128,7 +128,7 @@ export const HELP_TOPICS_JA = Object.freeze({
   'flow-node': { want: '物がパレット、コンベヤ、機械だと言う', steps: f => [properties(f), '[Declarations] を開いて、[Flow node] を探します。'] },
 
   grasp: { want: 'ロボットが部品をつかめるかを聞く', steps: () => ['ロボットを選びます。', '[Properties] の [Checks] の下で、[Grasp candidates…] を押します。'] },
-  checks: { want: '合っていない所を見る', steps: () => ['[Properties] の [Checks] に、選んだ物についての答えが出ます。', '右上の数字は、食い違い、決めること、まだ確かめていないことの数です。押すと開きます。'] },
+  checks: { want: '合っていない所を見る', steps: () => ['[Properties] の [Checks] に、選んだ物についての答えが出ます。', '右上の数字は、食い違い、決めること、持ち主のいない値の数です。押すと開きます。'] },
 
   require: { want: 'セルが満たすべきことを書く', steps: f => [`${more(f, '[Start]')} → [Guided intake (wizard)] が、1 つずつ聞いてくれます。`, '[Collect the criteria (end users)] は、どうなれば満足かを一人ずつに聞きます。'] },
   conflict: { want: '食い違う要件の間で決める', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts]。`, '誰が何を望んでいるかを見て、値を選び、[Decide] を押します。'] },

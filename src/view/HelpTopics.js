@@ -78,7 +78,7 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'hide', group: 'Look around', want: 'Hide a thing for a while',
     steps: f => [`${menu(f)} and choose [Hide].`, `To see it again: ${list(f)}, and press the eye in its row, or [Show] in its menu.`], go: { place: HELP_PLACE.LIST, label: 'Open List' } },
 
-  { id: 'add-box', group: 'Add', want: 'Add a box', steps: f => [add(f, '[Box]'), '[+ Add] in the panel on the left does it too.'], go: GO_ADD },
+  { id: 'add-box', group: 'Add', want: 'Add a box', steps: f => [add(f, '[Box]'), '[+ Add] in the panel on the left opens the same menu.'], go: GO_ADD },
   { id: 'add-robot', group: 'Add', want: 'Add a robot',
     steps: f => [add(f, 'its model under [Robot]'), 'The model can be changed later in [Properties].'], go: GO_ADD },
   { id: 'add-asset', group: 'Add', want: 'Add a conveyor or a robot stand',
@@ -140,7 +140,7 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'grasp', group: 'Check', want: 'Ask whether the robot can pick a part up',
     steps: () => ['Select the robot.', 'Press [Grasp candidates…] under [Checks] in [Properties].'], go: GO_PROPERTIES },
   { id: 'checks', group: 'Check', want: 'See what does not pass',
-    steps: () => ['[Checks] in [Properties] has the answers for what is selected.', 'The numbers at the top right count conflicts, items to decide and what was not checked. Press them to open it.'], go: GO_PROPERTIES },
+    steps: () => ['[Checks] in [Properties] has the answers for what is selected.', 'The numbers at the top right count conflicts, items to decide and values with no owner. Press them to open it.'], go: GO_PROPERTIES },
 
   { id: 'require', group: 'Requirements', want: 'Write down what the cell has to do',
     steps: f => [`${more(f, '[Start]')} → [Guided intake (wizard)] asks one question at a time.`, `[Collect the criteria (end users)] asks each person when they would be content.`] },

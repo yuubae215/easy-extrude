@@ -194,6 +194,10 @@ for (const file of exampleFiles()) {
 }
 
 /** Who writes each number of a thing that can read a value, and what the value is called by who made it. */
+/** A project file from this many bytes on takes a second or more to open: it holds large imported shapes. */
+const BIG_FILE = 5_000_000
+const parsedOrNull = (/** @type {string} */ text) => { try { return JSON.parse(text) } catch { return null } }
+
 const NUMBER_OF_THING = Object.freeze({
   position: Object.freeze({ write: linkPosition, letGo: unlinkPosition, says: axis => `${axis.toUpperCase()} of its position` }),
   size:     Object.freeze({ write: linkSize, letGo: unlinkSize, says: axis => `its ${{ x: 'width', y: 'depth', z: 'height' }[axis]}` }),
@@ -3625,12 +3629,11 @@ export class ContextController {
       const file = input.files?.[0]
       if (!file) return
       const reader = new FileReader()
-      reader.onload = (ev) => {
-        let doc
-        try {
-          doc = JSON.parse(ev.target.result)
-        } catch {
-          this._ctrl._uiView.showToast(`JSON parse error: ${file.name}`, { type: 'error' })
+      const big = file.size > BIG_FILE
+      reader.onload = async (ev) => {
+        const doc = await this._ctrl.sayWhile(`Reading ${file.name}…`, big, () => parsedOrNull(ev.target.result))
+        if (!doc) {
+          this._ctrl._uiView.showToast(`“${file.name}” is not a project file, or it is damaged. A saved project ends in .ctx.json.`, { type: 'error', duration: 8000 })
           return
         }
         if (isModelFile(doc)) {
@@ -3638,7 +3641,7 @@ export class ContextController {
           return
         }
         // A requirements file replaces the scene like a template does (ADR-134).
-        confirmReplaceScene(this._ctrl, file.name, () => this._loadThen(doc, () => { if (this._ctxService.loaded) this._startNegotiation() }))
+        confirmReplaceScene(this._ctrl, file.name, () => this._ctrl.sayWhile(`Opening ${file.name}…`, big, () => this._loadThen(doc, () => { if (this._ctxService.loaded) this._startNegotiation() })))
       }
       reader.readAsText(file)
     })
@@ -3652,7 +3655,9 @@ export class ContextController {
    * Download the project as a `.ctx.json` file: the document as it is, and beside it
    * what is only on the screen (ADR-243).
    */
-  exportContextFile() {
+  exportContextFile() { return this._ctrl.sayWhile('Saving the project…', this._ctrl.isHeavy, () => this._saveFile()) }
+
+  _saveFile() {
     const doc = this._ctxService.getFile()
     if (!doc) {
       this._ctrl._uiView.showToast('Nothing to save yet — place something first.', { type: 'warn' })
