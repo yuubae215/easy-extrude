@@ -12,11 +12,12 @@ import { findOriginFrame } from '../domain/originFrame.js'
  * @param {number}  height   Extrusion height (signed)
  * @param {import('../service/SceneService.js').SceneService} sceneService
  * @param {(id: string) => void} onActivate  Callback to update AppController active state after swap
- * @returns {{label: string, execute(): void, undo(): void}}
+ * @returns {{label: string, entityId: string, execute(): void, undo(): void}}
  */
 export function createExtrudeSketchCommand(profileRef, height, sceneService, onActivate) {
   return {
     label: 'Extrude',
+    entityId: profileRef.id,   // what appears / vanishes (`landingAnchor`)
 
     execute() {
       // Redo: Profile → Solid.

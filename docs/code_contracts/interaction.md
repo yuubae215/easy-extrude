@@ -33,6 +33,8 @@ this._handleEditClick(e.shiftKey)
 
   For **Grab on touch**: each `_onPointerDown` with `e.pointerType === 'touch'` re-snapshots `_grab.segmentStartCorners` / `startPoint` / `dragPlane` from the current object position and camera, then sets `_activeDragPointerId`. `_onPointerUp` does nothing — grab stays active. The toolbar Confirm button calls `_confirmGrab()` directly; no double-confirm risk because `_activeDragPointerId` is never set for toolbar taps (canvas guard).
 
+  For **sketch extrude (`2d-extrude`)**: each `_onPointerDown` calls `_anchorExtrudeDrag()`, which takes the pointer's position and the height drawn now as the drag's start. Do not reuse the position held when the Extrude button was pressed: on touch that is where the finger left the rectangle, and the height jumps on the next touch (`e2e/sketch-extrude-phone.spec.js`).
+
   For **FaceExtrude on touch**: `_onPointerDown` sets `_activeDragPointerId`; `_onPointerUp` calls `_confirmFaceExtrude()` when `wasDragging`.
 
 ```js

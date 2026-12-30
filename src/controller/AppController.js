@@ -105,7 +105,7 @@ import { CameraFlight }               from '../view/CameraFlight.js'
 import { clipPlanesFor, frustumForDistance, panIntoRect, reframed, facePose, sphereIntoRect } from '../view/CameraMath.js'
 import { createLandingEffect, planLandingEffect } from '../view/LandingEffects.js'
 import { lifecycleShapeOf }           from './lifecycleShape.js'
-import { lifecycleDescriptor, boundsOf } from '../view/CommandFeedbackMath.js'
+import { lifecycleDescriptor, landingAnchor, boundsOf } from '../view/CommandFeedbackMath.js'
 import { SnapFlash }                  from '../view/SnapFlash.js'
 import { CelebrationField }           from '../view/CelebrationField.js'
 import { commandMilestone, celebrationDescriptor } from '../view/CelebrationMath.js'
@@ -258,7 +258,7 @@ export class AppController {
       // The lifecycle voxels are cut from the entity's declared shape
       // (ADR-166 M5 — by type, not by corner count).
       const lifecycleBounds = boundsOf(obj.corners)
-      if (lifecycleBounds) this._lifecycleAnchors.added = { ...lifecycleBounds, shape: lifecycleShapeOf(obj) }
+      if (lifecycleBounds) this._lifecycleAnchors.added = { id: obj.id, ...lifecycleBounds, shape: lifecycleShapeOf(obj) }
       const type = obj instanceof ImportedMesh
         ? 'imported'
         : obj instanceof MeasureLine
@@ -342,7 +342,7 @@ export class AppController {
     this._service.on('objectRemoved', (id, obj) => {
       this._ctxCtrl?.noteSceneBodiesChanged()
       const lifecycleBounds = boundsOf(obj?.corners)
-      if (lifecycleBounds) this._lifecycleAnchors.removed = { ...lifecycleBounds, shape: lifecycleShapeOf(obj) }
+      if (lifecycleBounds) this._lifecycleAnchors.removed = { id, ...lifecycleBounds, shape: lifecycleShapeOf(obj) }
       if ((obj instanceof AnnotatedPoint || obj instanceof AnnotatedLine || obj instanceof AnnotatedRegion)
           && obj.meshView?.drawn) {
         this._exitingAnnotations.add(obj)
@@ -748,6 +748,8 @@ export class AppController {
     this._extrudePhase = {
       dragPlane:  new THREE.Plane(),
       startPoint: new THREE.Vector3(),
+      /** The height the drag started from: a drag adds to what is drawn. */
+      startHeight: 0,
       height:     0,
       inputStr:   '',
       hasInput:   false,
@@ -3622,6 +3624,24 @@ export class AppController {
     this._extrudePhase.inputStr = ''
     this._extrudePhase.hasInput = false
 
+    this._anchorExtrudeDrag()
+
+    // Show cuboid mesh for preview
+    if (this._meshView) this._meshView.setVisible(true)
+    this._applyExtrudePreview()
+    this._uiView.updateMode('edit', '2d-extrude')
+    this._updateExtrudePhaseStatus()
+    this._updateMobileToolbar()
+    if (!hasFinePointer()) this._controls.enabled = false
+  }
+
+  /**
+   * Starts a height drag from where the pointer is now and from the height drawn
+   * now, so nothing jumps when the drag begins. Called on entry (a mouse is
+   * already there) and on every press: a finger has no position until it lands,
+   * and lands somewhere else each time.
+   */
+  _anchorExtrudeDrag() {
     // Drag plane at sketch center, with horizontal normal (allows Z variation on mouse move)
     const p1 = this._sketch.p1, p2 = this._sketch.p2
     const sketchCenter = new THREE.Vector3((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, 0)
@@ -3639,14 +3659,9 @@ export class AppController {
     } else {
       this._extrudePhase.startPoint.copy(sketchCenter)
     }
-
-    // Show cuboid mesh for preview
-    if (this._meshView) this._meshView.setVisible(true)
-    this._applyExtrudePreview()
-    this._uiView.updateMode('edit', '2d-extrude')
-    this._updateExtrudePhaseStatus()
-    this._updateMobileToolbar()
-    if (!hasFinePointer()) this._controls.enabled = false
+    // The allowed height, not the asked one: a drag that ended under the floor
+    // is continued from the floor, where the shape is drawn.
+    this._extrudePhase.startHeight = this._allowedExtrudeHeight()
   }
 
   /**
@@ -3900,7 +3915,7 @@ export class AppController {
         const pt = new THREE.Vector3()
         this._raycaster.setFromCamera(this._mouse, this._camera)
         if (this._raycaster.ray.intersectPlane(this._extrudePhase.dragPlane, pt)) {
-          this._extrudePhase.height = pt.z - this._extrudePhase.startPoint.z
+          this._extrudePhase.height = this._extrudePhase.startHeight + pt.z - this._extrudePhase.startPoint.z
         }
       }
       this._applyExtrudePreview()
@@ -4253,6 +4268,7 @@ export class AppController {
 
     // ── 2D extrude height drag ────────────────────────────────────────────
     if (this._scene.editSubstate === '2d-extrude') {
+      this._anchorExtrudeDrag()
       this._activeDragPointerId = e.pointerId
       return
     }
@@ -5003,8 +5019,10 @@ export class AppController {
    * Honest degrades (#11 as silence, not fabrication): an unrecognised or
    * pose-op label, or a missing anchor (CoordinateFrame without corners)
    * spawns nothing. Anchors come from the objectAdded/objectRemoved capture
-   * and are consumed (reset) on EVERY landing so a scene load's event flood
-   * cannot anchor a later effect.
+   * and are consumed (reset) on EVERY landing. Entities also come and go with no
+   * command (boot, scene load), so an anchor is used only when it is the
+   * command's own entity (`landingAnchor`): the first sketch must not show the
+   * boot cube appearing.
    * @param {{phase: 'push'|'undo'|'redo', label: string}} landing
    */
   _spawnLandingFx(landing) {
@@ -5025,7 +5043,7 @@ export class AppController {
     this._lifecycleAnchors = { added: null, removed: null } // consumed per landing
     const desc = lifecycleDescriptor(landing)
     if (!desc) return
-    const plan = planLandingEffect(anchors[desc.direction], desc)
+    const plan = planLandingEffect(landingAnchor(anchors, desc, landing.command), desc)
     if (!plan) return
     this._motion.spawn(reduced =>
       createLandingEffect(this._sceneView.scene, plan, desc, { reduced }))

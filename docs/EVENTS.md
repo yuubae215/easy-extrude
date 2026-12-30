@@ -221,6 +221,7 @@ Prevents `_handleEditClick()` from firing erroneously on toolbar or UI panel cli
 | `faceExtrude.active` + button=0 | Set `_activeDragPointerId` (confirmed on pointerup) |
 | `faceExtrude.active` + button=2 | `_cancelFaceExtrude()` |
 | `editSubstate === '2d-sketch'` | `_sketch.drawing = true`, disable orbit |
+| `editSubstate === '2d-extrude'` | `_anchorExtrudeDrag()` — the height drag starts from this point and the height drawn now |
 | `selectionMode === 'object'` + object hit | `_objDragging = true`, disable orbit |
 | `selectionMode === 'object'` + miss | `_rectSel.active = true` (desktop only) |
 | `editSubstate === '3d'` | Re-run hit test → `_handleEditClick()` |

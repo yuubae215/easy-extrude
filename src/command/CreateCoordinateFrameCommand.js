@@ -18,11 +18,12 @@
  * @param {import('../service/SceneService.js').SceneService} service
  * @param {() => void} onAfterUndo  Called after undo to update AppController state.
  * @param {(id: string) => void} onAfterRedo  Called with frameRef.id after redo.
- * @returns {{label: string, execute(): void, undo(): void}}
+ * @returns {{label: string, entityId: string, execute(): void, undo(): void}}
  */
 export function createCreateCoordinateFrameCommand(frameRef, service, onAfterUndo, onAfterRedo) {
   return {
     label: `Add Frame "${frameRef.name}"`,
+    entityId: frameRef.id,   // what appears / vanishes (`landingAnchor`)
 
     execute() {
       service.reattachObject(frameRef)

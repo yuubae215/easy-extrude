@@ -90,6 +90,22 @@ export function lifecycleDescriptor(landing) {
 }
 
 /**
+ * The captured anchor this landing may render at: the command's own entity, or
+ * nothing. Entities that arrive with no command (boot, scene load) leave an
+ * anchor behind, and an entity with no extent (an undrawn sketch, a frame)
+ * leaves none, so "the last one captured" can be somebody else's.
+ *
+ * @param {{added?: object|null, removed?: object|null}} anchors each `{id, ...bounds}`
+ * @param {{direction: 'added'|'removed'}} desc
+ * @param {{entityId?: string}} [command]
+ * @returns {object|null}
+ */
+export function landingAnchor(anchors, desc, command) {
+  const anchor = anchors?.[desc.direction] ?? null
+  return anchor && anchor.id === command?.entityId ? anchor : null
+}
+
+/**
  * Bounding anchor of a point cloud (entity world corners): centre = midpoint
  * of the axis-aligned min/max (NOT the centroid average — display-only here,
  * but the min/max midpoint is scale-stable), radius = half diagonal.
