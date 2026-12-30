@@ -72,7 +72,7 @@ export function wireLineOf(line) {
  * "the line an answer was asked for" against the line now (IDENTITY_RULES).
  *
  * @param {object} requestedLine — the `currentLine` value captured when asking
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  */
 export function isAnswerForLine(requestedLine, ctx) {
   return sameClaimValue(requestedLine, currentLine(ctx))
@@ -83,7 +83,7 @@ export function isAnswerForLine(requestedLine, ctx) {
  * field written. A closed-form rewrite of one field — the assessment of what
  * it gives up is core/'s.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {{kind: string, ref: string}} target — a line field (`lineFieldOf` non-null)
  * @param {any} to
  * @returns {object|null} the line value, or null when the target is not a line field
@@ -134,3 +134,5 @@ export function marginOf(wireProposal) {
       throw new Error(`[CriteriaTrialWire] no margin declared for proposal kind "${wireProposal?.kind}"`)
   }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

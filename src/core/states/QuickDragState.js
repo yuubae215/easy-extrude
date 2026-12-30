@@ -43,7 +43,7 @@
 import { followOffers, stepOffer, takeOffer } from '../../service/OfferChoice.js'
 
 export class QuickDragState {
-  /** @param {object} ctx */
+  /** @param {ContextDoc} ctx */
   enter(ctx) {
     ctx.controls.enabled = false
     ctx.uiView.setCursor('grabbing')
@@ -55,7 +55,7 @@ export class QuickDragState {
   /** SUGGESTING (an offer is live). */
   get isSuggesting() { return this._choice !== null }
 
-  /** @param {object} ctx  @param {PointerEvent} e */
+  /** @param {ContextDoc} ctx  @param {PointerEvent} e */
   onPointerMove(ctx, e) {
     ctx.applyMove(e)
     // 【遷移】DRAGGING ⇄ SUGGESTING — show / update / hide follow the offers
@@ -68,7 +68,7 @@ export class QuickDragState {
 
   /**
    * Handles keydown during the drag.
-   * @param {object}    ctx
+   * @param {ContextDoc}    ctx
    * @param {KeyboardEvent} e
    * @returns {boolean} true if the key was consumed
    */
@@ -94,14 +94,14 @@ export class QuickDragState {
     return false
   }
 
-  /** @param {object} ctx */
+  /** @param {ContextDoc} ctx */
   confirm(ctx) {
     this._clearSuggestion(ctx)
     ctx.controls.enabled = true
     ctx.finish()
   }
 
-  /** @param {object} ctx */
+  /** @param {ContextDoc} ctx */
   cancel(ctx) {
     this._clearSuggestion(ctx)
     ctx.controls.enabled = true
@@ -116,3 +116,5 @@ export class QuickDragState {
     }
   }
 }
+
+/** @typedef {import('../../types/context-file').ContextDoc} ContextDoc */

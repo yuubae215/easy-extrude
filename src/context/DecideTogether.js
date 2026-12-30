@@ -19,19 +19,19 @@ export const BEFORE_NOTE = 'Before deciding'
 
 const valueIn = (d, ref) => d.nominals?.[ref] ?? d.nominal
 /** The decisions that hold one of these values, and whether each says the same number. */
-const holders = (doc, values) => (doc.decisions ?? []).flatMap(decision => {
+const holders = (/** @type {ContextDoc} */ doc, values) => (doc.decisions ?? []).flatMap(decision => {
   const mine = variablesDecidedBy(decision).filter(v => v in values)
   return mine.length ? [{ decision, mine, same: mine.every(v => valueIn(decision, v) === values[v]) }] : []
 })
-const isApproved = ({ status }) => APPROVED_DECISION_STATUS.has(status)
+const isApproved = (/** @type {import('../types/context-doc').Decision} */ { status }) => APPROVED_DECISION_STATUS.has(status)
 
 /** Are these the decided values already, every one of them approved? */
-export const isDecided = (doc, values) => Object.keys(values).every(v => decisionOnVariable(doc.decisions ?? [], v))
+export const isDecided = (/** @type {ContextDoc} */ doc, values) => Object.keys(values).every(v => decisionOnVariable(doc.decisions ?? [], v))
   && holders(doc, values).every(h => h.same && isApproved(h.decision))
 
 /**
  * What stands in the way of deciding on these values, or null.
- * @param {object} doc @param {Values} values
+ * @param {ContextDoc} doc @param {Values} values
  */
 export function whyNotDecide(doc, values) {
   const signed = holders(doc, values).find(h => h.decision.status === 'signed' && !h.same)
@@ -40,7 +40,7 @@ export function whyNotDecide(doc, values) {
 
 /**
  * The values that are decided along with these, because one decision holds both.
- * @param {object} doc @param {Values} values
+ * @param {ContextDoc} doc @param {Values} values
  * @returns {string[]}
  */
 export const decidedAlong = (doc, values) => [...new Set(holders(doc, values).filter(h => !(h.same && isApproved(h.decision)))
@@ -49,7 +49,7 @@ export const decidedAlong = (doc, values) => [...new Set(holders(doc, values).fi
 /**
  * Decide on these values. The ones that held until now are kept as a set, to look back at.
  * Only who pressed is recorded: whoever agreed to the numbers before did not agree to these.
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {Values} values
  * @param {{rationale: string, by: string|null, keys: number, conflicts: string[]}} said
  *   `conflicts` — the refs of the document's conflicts (R6): a value nobody decided settles its own
@@ -78,7 +78,9 @@ export function decideTogether(doc, values, { rationale, by, keys, conflicts }) 
   for (const v of disputed) decisions.push({ ref: freeRef(`d_${v}`), resolves: `${CONFLICT_REF_PREFIX}${v}`, nominal: values[v], ...receipt })
   if (rest.length) decisions.push({ ref: freeRef('d_together'), resolves: rest, nominals: Object.fromEntries(rest.map(v => [v, values[v]])), ...receipt })
 
-  const decided = { ...doc, decisions }
+  const decided = /** @type {ContextDoc} */ ({ ...doc, decisions })
   const worthKeeping = Object.keys(before).some(v => before[v] !== values[v]) && !(doc.valueSets ?? []).some(s => sameValues(s.values, before))
   return worthKeeping ? keepValues(decided, before, null, BEFORE_NOTE) : decided
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

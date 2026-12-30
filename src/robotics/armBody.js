@@ -23,7 +23,7 @@ import { parseUrdfChain, restPoseToQ, MalformedUrdf } from './UrdfChain.js'
 import { quatFromAxisAngle, quatFromRpy, quatMul, quatRotateVec } from './Kinematics.js'
 import { mToMM } from '../domain/worldUnits.js'
 
-/** @typedef {[number, number, number]} V3 */
+/** x, y, z. @typedef {number[]} V3 */
 /** @typedef {{x:number,y:number,z:number,w:number}} Quat */
 /** A box in the world, mm: centre, unit axes, half extents along them.
  *  @typedef {{center: V3, axes: [V3, V3, V3], half: V3}} WorldBox */

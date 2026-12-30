@@ -52,7 +52,7 @@ const LAYER_BY_KIND = {
 /**
  * Build the Why-rooted 5W1H tree for a context document.
  *
- * @param {object} ctx — Context DSL object (context/0.1 – 0.3)
+ * @param {ContextDoc} ctx — Context DSL object (context/0.1 – 0.3)
  * @returns {{
  *   nodes: Array<{id:string, layer:string, kind:string, ref:string, label:string, data:object}>,
  *   edges: Array<{from:string, to:string, relation:string}>,
@@ -77,7 +77,7 @@ export function buildWhyTree(ctx) {
  * by `conflict_<variable>`); this function returns the constrained `variables`
  * so the caller can join the gap in without ProvenanceTree re-implementing R6.
  *
- * @param {object} ctx — Context DSL object
+ * @param {ContextDoc} ctx — Context DSL object
  * @param {string} entityRef — a layout entity ref (or a "constraint:a→b" ref)
  * @returns {{
  *   entityRef:string, found:boolean,
@@ -166,7 +166,7 @@ export function recoverProvenance(ctx, entityRef) {
  * ("this number is not yet tied to anything in the scene"), which the caller
  * must state rather than treat as an empty default (原則 #31).
  *
- * @param {object} ctx — Context DSL object
+ * @param {ContextDoc} ctx — Context DSL object
  * @param {string} varRef — a `variables[].ref`
  * @returns {string[]} layout entity refs, sorted (deterministic output)
  */
@@ -201,7 +201,7 @@ function _reachesVariable(g, startId, varRef) {
 // ── Internal graph builder (pure; owns only its own maps) ─────────────────────
 
 class ProvenanceGraph {
-  /** @param {object} ctx */
+  /** @param {ContextDoc} ctx */
   constructor(ctx) {
     /** @type {Map<string, object>} id → node */
     this._nodes = new Map()
@@ -287,7 +287,7 @@ class ProvenanceGraph {
     return id
   }
 
-  _build(ctx) {
+  _build(/** @type {ContextDoc} */ ctx) {
     if (!ctx || typeof ctx !== 'object') return
 
     // Why nodes ---------------------------------------------------------------
@@ -415,6 +415,7 @@ class ProvenanceGraph {
  * The node ids a Decision's `resolves` field points at. Handles the four shapes:
  * a `conflict_<var>` ref, an `nc_<v1+v2>` cluster ref, a plain fact/variable ref,
  * and an array of variable refs (the n-ary joint Decision).
+ * @returns {{variable?: string, ref?: string}[]}
  */
 function resolveTargets(d) {
   const out = []
@@ -435,3 +436,5 @@ function resolveTargets(d) {
   for (const v of Object.keys(d.nominals ?? {})) out.push({ variable: v })
   return out
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

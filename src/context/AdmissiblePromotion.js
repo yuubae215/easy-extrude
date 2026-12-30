@@ -98,7 +98,7 @@ export function kpiWith(requirement, values, given) {
 /**
  * Whether a KPI's value meets the requirement's criterion. Throws nothing a valid document
  * can cause: its `op` is one of the validator's.
- * @param {{op: string, value: number}} criterion
+ * @param {import('../types/context-doc').Criterion} criterion
  * @param {number} kpi
  */
 export const meetsCriterion = (criterion, kpi) => makePredicate(criterion)(kpi)
@@ -254,7 +254,7 @@ function invertCriterion(kpi, criterion, a, b) {
 }
 
 /** Build x → boolean from a {op, value} criterion. */
-function makePredicate({ op, value }) {
+function makePredicate(/** @type {import('../types/context-doc').Criterion} */ { op, value }) {
   switch (op) {
     case '>=': return (y) => y >= value
     case '>':  return (y) => y >  value

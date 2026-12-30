@@ -105,7 +105,7 @@ export function assertArmFields(p) {
  * @param {{enclosed: Array<{name: string, corners: Vec3[]}>, only: number[]|null}} [more]
  *   more things for `collision_free` to miss, each known only by corners of a box
  *   around it, asked of the directions `only` (`detail.okAt` of the answer without them)
- * @returns {{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{pass: boolean, violations: object[], detail: object}>}
  * @throws {MalformedSensingPredicate}
  */
 export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclosed: [], only: null }) {
@@ -168,7 +168,7 @@ export const NO_ARM_HANDED_REASON = 'the arm\'s shape, which this reading of the
  * The box holds the whole shape: missing the box is missing the shape, and the pass
  * stands. Meeting the box says nothing about the shape, so that is blocked, never a fail.
  *
- * @template {{status: string}} R
+ * @template {{status: string, detail?: any}} R
  * @param {R} result  one of `validateContext().checkResults`
  * @param {Array<{name: string, writable: boolean, corners?: Vec3[], unsaid?: boolean}>} unseen
  *   bodies, and Routes people may walk on, only on the screen; `unsaid` = a Route nobody

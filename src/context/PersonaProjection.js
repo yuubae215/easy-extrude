@@ -64,6 +64,7 @@ export const RESOLUTION = Object.freeze({
   PROPOSED:   'proposed',   // a Decision references it, not yet approved
   RESOLVED:   'resolved',   // the referencing Decision is approved
 })
+/** @type {Set<string>} */
 const RESOLUTION_VALUES = new Set(Object.values(RESOLUTION))
 
 /** Decision statuses that count as "approved" for the projection gate. */
@@ -74,7 +75,7 @@ export const APPROVED_DECISION_STATUS = Object.freeze(new Set(['agreed', 'signed
  * projection takes. One derivation shared by ContextService (canonical doc)
  * and the authoring overlay (its live edit copy).
  *
- * @param {object} doc — Context DSL document
+ * @param {ContextDoc} doc — Context DSL document
  * @returns {Set<string>}
  */
 export function approvedDecisionRefs(doc) {
@@ -145,7 +146,7 @@ export function settlementCensus(order) {
 /**
  * Build the actor × variable conflict matrix.
  *
- * @param {object} ctx — raw Context DSL object (reads actors/variables/requirements)
+ * @param {ContextDoc} ctx — raw Context DSL object (reads actors/variables/requirements)
  * @param {{ conflicts: object[] }} validatorResult — validateContext() output
  * @param {{ approvedRefs: Set<string> }|typeof NO_APPROVAL_GATE} opts — the
  *   approval gate (required): an unapproved resolving Decision reads `proposed`.
@@ -165,7 +166,7 @@ export function settlementCensus(order) {
  *     gap: any,
  *     between: string[],
  *     resolvedBy: string|null,
- *     resolution: 'unresolved'|'proposed'|'resolved'|null,  — null when not in conflict; read via isSettled
+ *     resolution: 'unresolved'|'proposed'|'resolved'|null,
  *     actors: string[],
  *   }>,
  * }}
@@ -183,7 +184,7 @@ export function projectConflictMatrix(ctx, validatorResult, opts) {
   const conflictByVar = new Map(conflicts.map(c => [c.variable, c]))
 
   // Seed every (actor, variable) cell empty so the grid is dense and stable.
-  const cells = {}
+  const cells = /** @type {Record<string, any>} */ ({})
   for (const a of actorRefs) {
     for (const v of varRefs) {
       cells[`${a}|${v}`] = { state: 'none', coupled: false, requirements: [], admissible: [], criteria: [] }
@@ -232,7 +233,7 @@ export function projectConflictMatrix(ctx, validatorResult, opts) {
   }
 
   // Per-variable roll-up (drives the matrix-tab badge + summary row).
-  const variableSummary = {}
+  const variableSummary = /** @type {Record<string, any>} */ ({})
   for (const v of varRefs) {
     const conflict = conflictByVar.get(v)
     const between  = conflict?.between ?? []
@@ -261,7 +262,7 @@ export function projectConflictMatrix(ctx, validatorResult, opts) {
  * sort (ready set ordered by ref, matching RequirementGraph's stable-output
  * convention) gives the meeting sequence.
  *
- * @param {object} ctx — raw Context DSL object (reads requirements for authors)
+ * @param {ContextDoc} ctx — raw Context DSL object (reads requirements for authors)
  * @param {{ conflicts: object[], negotiationClusters: object[] }} validatorResult
  * @param {{ approvedRefs: Set<string> }|typeof NO_APPROVAL_GATE} opts — the
  *   approval gate (required); gates each step's `resolution`.
@@ -274,7 +275,7 @@ export function projectConflictMatrix(ctx, validatorResult, opts) {
  *   requirements: string[],
  *   decisionKind: 'single'|'n-ary',
  *   resolvedBy: string|null,
- *   resolution: 'unresolved'|'proposed'|'resolved',   — read via isSettled
+ *   resolution: 'unresolved'|'proposed'|'resolved',
  *   dependsOn: string[],
  * }[]}
  */
@@ -421,7 +422,7 @@ function topoSort(stepList) {
  * `approvedRefs` gate), and `resolved` once approved (or whenever `resolvedBy` is
  * set under the declared `NO_APPROVAL_GATE`).
  *
- * @param {object} ctx — raw Context DSL object (reads variables/requirements/actors/decisions)
+ * @param {ContextDoc} ctx — raw Context DSL object (reads variables/requirements/actors/decisions)
  * @param {{ conflicts: object[] }} validatorResult — validateContext() output
  * @param {{ approvedRefs: Set<string> }|typeof NO_APPROVAL_GATE} opts — required gate
  * @returns {{
@@ -447,7 +448,7 @@ export function projectRegionGhosts(ctx, validatorResult, opts) {
   const conflicts   = validatorResult?.conflicts ?? []
   const conflictByVar = new Map(conflicts.map(c => [c.variable, c]))
 
-  const ghosts = []
+  const ghosts = /** @type {any[]} */ ([])
   for (const v of variables) {
     if (!v.region) continue // scalar variable — no footprint to overlay
     const axes = v.region.axes ?? AXIS_ORDER.filter(a => v.region.domain?.[a])
@@ -494,3 +495,5 @@ export function projectRegionGhosts(ctx, validatorResult, opts) {
   }
   return ghosts
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -9,14 +9,16 @@
  * delegates rather than duplicating the body.
  *
  * @param {import('../service/ContextService.js').ContextService} ctxService
- * @param {object} beforeDoc — full doc snapshot BEFORE the addition
- * @param {object} afterDoc  — full doc snapshot AFTER the addition
+ * @param {ContextDoc} beforeDoc — full doc snapshot BEFORE the addition
+ * @param {ContextDoc} afterDoc  — full doc snapshot AFTER the addition
  * @param {string} label     — human-readable label for undo history (e.g. "Add actor")
  * @param {object} viewContext — { camera, renderer, container }
  * @returns {{ label: string, execute(): Promise, undo(): Promise }}
  */
 import { createDocEditCommand } from './DocEditCommand.js'
 
-export function createAddDocEntryCommand(ctxService, beforeDoc, afterDoc, label, viewContext) {
+export function createAddDocEntryCommand(ctxService, /** @type {ContextDoc} */ beforeDoc, /** @type {ContextDoc} */ afterDoc, label, viewContext) {
   return createDocEditCommand(ctxService, beforeDoc, afterDoc, label, viewContext)
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

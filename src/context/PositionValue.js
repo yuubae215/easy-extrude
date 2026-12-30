@@ -25,7 +25,7 @@ const placeOf = (entity) => entity?.position ?? entity?.translation ?? null
 
 /**
  * What decides each number of a thing's position instead of a typed one.
- * @param {object|null} doc @param {string|null} ref
+ * @param {ContextDoc|null} doc @param {string|null} ref
  * @returns {{axis: Axis, variables: string[], says: string, bySize: boolean}[]}  only the axes that read something;
  *   `says` — as it is written; `bySize` — it only keeps a side of the thing where it is while the size changes (ADR-240)
  */
@@ -59,12 +59,12 @@ export function mayFace(entity, rotation) {
   })
 }
 
-/** What stands in the way of tying this axis, in words, or null. @param {object|null} doc @param {string|null} ref @param {number} now @param {Link} link */
+/** What stands in the way of tying this axis, in words, or null. @param {ContextDoc|null} doc @param {string|null} ref @param {number} now @param {Link} link */
 export const whyNotPosition = (doc, ref, now, link) => whyNotMoved(doc, ref) ?? whyNotLink(doc, now, link, KIND)
 
 /**
  * Have one number of a thing's position read a value.
- * @param {object} doc @param {string} ref @param {Axis} axis @param {Link} link
+ * @param {ContextDoc} doc @param {string} ref @param {Axis} axis @param {Link} link
  * @throws {Error} what `whyNotPosition` says
  */
 export function linkPosition(doc, ref, axis, link) {
@@ -82,7 +82,7 @@ export function linkPosition(doc, ref, axis, link) {
 
 /**
  * Write the number the thing stands at again.
- * @param {object} doc @param {string} ref @param {Axis} axis
+ * @param {ContextDoc} doc @param {string} ref @param {Axis} axis
  */
 export function unlinkPosition(doc, ref, axis) {
   const clone = structuredClone(doc), place = placeOf(entityOf(clone, ref)), read = readsValue(doc, place?.[axis])
@@ -100,7 +100,7 @@ export const keepRead = (was, now) => Object.fromEntries(AXES.map(a => [a, marke
 
 /**
  * The decided numbers a move would have changed, by what decides them; `turn` stands for the way it faces (ADR-241).
- * @param {object} doc @param {string} ref @param {{position?: {x: number, y: number, z: number}, rotation?: {x: number, y: number, z: number, w: number}}} pose
+ * @param {ContextDoc} doc @param {string} ref @param {{position?: {x: number, y: number, z: number}, rotation?: {x: number, y: number, z: number, w: number}}} pose
  * @returns {{axis: Axis|'turn', says: string}[]}
  */
 export function heldBack(doc, ref, { position, rotation }) {
@@ -115,3 +115,5 @@ export function heldBack(doc, ref, { position, rotation }) {
   const by = isTurned(entity.rotation) ? entity.rotation.turns.map(t => t.by) : AXES.filter(a => keepsSide(entity, a)).map(a => entity.dimensions[a])
   return same ? held : [...held, { axis: 'turn', says: by.flatMap(node => readsValue(doc, node)?.says ?? []).join(' and ') }]
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

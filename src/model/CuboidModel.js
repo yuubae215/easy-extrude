@@ -186,7 +186,7 @@ export function buildCuboidFromRect(p1, p2, height) {
  *   'edge'   — Edge midpoints only
  *   'face'   — Face centers
  *   'all'    — all of the above
- * @param {Set<string>} [excludeIds=new Set()] — object IDs to skip (e.g. objects currently being grabbed)
+ * @param {Set<string>} [excludeIds=new Set()]  object IDs to skip (e.g. objects currently being grabbed)
  * @returns {{ label: string, position: THREE.Vector3, type: string }[]}
  */
 export function collectSnapTargets(objects, mode = 'all', excludeIds = new Set()) {

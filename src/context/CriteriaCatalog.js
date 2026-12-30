@@ -62,7 +62,7 @@ const BY_KEY = new Map(CRITERIA_ELEMENTS.map(e => [e.key, e]))
  * Which criteria element a requirement answers, or null when it answers none
  * (an ordinary design requirement). The one reader of "kpi.name as element".
  *
- * @param {object} requirement
+ * @param {{kpi?: {name?: string}}} requirement
  * @returns {object|null}
  */
 export function criteriaElementOf(requirement) {

@@ -20,7 +20,7 @@
  *
  * @param {import('../service/ContextService.js').ContextService} ctxService
  * @param {string} ref — the proposal ref
- * @param {{decidedBy: string[], keyCardinality: number}} signature — from
+ * @param {{decidedBy: string[], keyCardinality: number, noApproversRequired?: boolean}} signature — from
  *   `signatureForProposal()`; `null` there means the approval is refused and
  *   this command must not be built
  * @param {object} viewContext — { camera, renderer, container }

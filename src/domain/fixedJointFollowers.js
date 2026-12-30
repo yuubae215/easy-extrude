@@ -20,7 +20,7 @@
 /**
  * True when a link drives its source frame's pose from its target — the one
  * reading of "this link carries" (SceneService `_reactivateLiveLinks` uses it too).
- * @param {{jointType?: string|null, semanticType?: string|null}} link
+ * @param {{jointType?: any, semanticType?: string|null, [more: string]: any}} link
  * @returns {boolean}
  */
 export function drivesSourcePose(link) {
@@ -30,7 +30,7 @@ export function drivesSourcePose(link) {
 /**
  * True when the link's source takes its position from its target, whichever way:
  * a fixed joint, or a `mounts` (an annotation placed on a frame).
- * @param {{jointType?: string|null, semanticType?: string|null}} link
+ * @param {{jointType?: any, semanticType?: string|null, [more: string]: any}} link
  * @returns {boolean}
  */
 export function inheritsPose(link) {

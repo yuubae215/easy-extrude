@@ -142,7 +142,7 @@ export function* whatWouldDo({ knobs, supplyOf, refusals }, open, values, index)
   const before = new Set(noes(values)), now = howAt(knobs[0]?.ref, values[knobs[0]?.ref]), found = []
   // A speed or a force changes no pose: where there is no way at all, it is not asked.
   const posesOf = (/** @type {import('./ManyTrial.js').Values} */ v) => { const o = supplyOf(v); return JSON.stringify([o?.layout.entities.map(withoutLoads), o?.carry]) }
-  const ofLoads = [TAKEN.SLOW, TAKEN.SLIPS, TAKEN.PEELS].includes(now), here = posesOf(values)
+  const ofLoads = /** @type {string[]} */ ([TAKEN.SLOW, TAKEN.SLIPS, TAKEN.PEELS]).includes(now), here = posesOf(values)
   for (const { ref, scale } of knobs) {
     if (!ofLoads && [scale.from, scale.to].every(v => posesOf({ ...values, [ref]: v }) === here)) continue
     const was = values[ref], far = (/** @type {number} */ v) => Math.abs(v - was)

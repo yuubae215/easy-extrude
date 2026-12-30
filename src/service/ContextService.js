@@ -129,7 +129,7 @@ export class ContextService extends EventEmitter {
     /** @type {WeakMap<object, {key: string, result: object}>} see `_judgedOnScreen` */
     this._onScreen = new WeakMap()
 
-    /** @type {object|null} canonical Context DSL document (the project artifact) */
+    /** @type {ContextDoc|null} canonical Context DSL document (the project artifact) */
     this._doc = null
     /** @type {object|null} validateContext(_doc) output */
     this._validatorResult = null
@@ -264,13 +264,14 @@ export class ContextService extends EventEmitter {
   /** True once a context document has been loaded. */
   get loaded() { return this._doc !== null }
 
+  /** @returns {ContextDoc|null} */
   getDoc()             { return this._doc }
 
   /**
    * The project as a file: the document, and beside it what is on the screen that the
    * document does not hold (ADR-243). Made anew on each call. Without a document it is
    * the screen alone (ADR-244 D3); null when there is nothing at all.
-   * @returns {object|null}
+   * @returns {import('../types/context-file').ProjectFile|null}
    */
   getFile() {
     const onScreen = onScreenPart(this._scene.snapshotJson?.() ?? {}, { ids: this._undeclaredIds(), docLinkIds: this._linkIds })
@@ -422,7 +423,7 @@ export class ContextService extends EventEmitter {
    *
    * On failure the footprint is restored, so nothing is half-adopted.
    *
-   * @param {object} afterDoc
+   * @param {ContextDoc} afterDoc
    * @param {Iterable<string>} adoptedIds
    * @param {object} viewContext
    * @param {ReadonlyMap<string, string>} [refOf]  scene id → document ref of what enters: a
@@ -488,7 +489,7 @@ export class ContextService extends EventEmitter {
    * Called by `ContextController.selectTemplate('blank')` (the New Project gallery's
    * Empty Project card) for Entry A (ADR-051 §3).
    *
-   * @param {object} doc — blank Context DSL doc (createBlankDoc() output)
+   * @param {ContextDoc} doc — blank Context DSL doc (createBlankDoc() output)
    * @param {object} viewContext — { camera, renderer, container }
    * @returns {Promise<{imported:number, skipped:number}>}
    */
@@ -556,7 +557,7 @@ export class ContextService extends EventEmitter {
    * @param {string} reqRef
    * @param {object} admissible — `{interval}` | `{region}` (ADR-050 §4.5 future: `{pose}`)
    * @param {object} viewContext
-   * @param {{regenerate?: boolean}} [opts] — defaults to regenerating (geometry changed)
+   * @param {{regenerate?: boolean}} [opts]  defaults to regenerating (geometry changed)
    * @returns {Promise<object>} the new validator result
    */
   applyAdmissible(reqRef, admissible, viewContext, { regenerate = true } = {}) {
@@ -1247,7 +1248,7 @@ export class ContextService extends EventEmitter {
    * ref — the one place that owns both halves.
    *
    * @param {string} sceneId — a scene entity id (as held by SceneService)
-   * @param {{lang?:'ja'|'en'}} [opts] — narration language (default en)
+   * @param {{lang?:'ja'|'en'}} [opts]  narration language (default en)
    * @returns {object|null}
    */
   recoverProvenance(sceneId, opts = { lang: 'en' }) {
@@ -1382,3 +1383,5 @@ function conflictsEqual(a, b) {
   const sb = b.map(sig).sort()
   return sa.every((s, i) => s === sb[i])
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

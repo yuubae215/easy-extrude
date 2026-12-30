@@ -3293,9 +3293,9 @@ export class AppController {
    * A context load is a project-open boundary, not a user edit — it must not
    * appear in undo history (§3.5; same contract as the demo's _start) — and the
    * mm-scale derived scene must be framed (PHILOSOPHY #27).
-   * @param {object|null} doc — null: a scene file took the place of the document (ADR-242)
+   * @param {ContextDoc|null} doc — null: a scene file took the place of the document (ADR-242)
    * @param {object|null} compiled — compileContext() output ({ layoutDsl, ... })
-   * @param {boolean} [onScreen] — the file also put things on the screen that no layout says (ADR-243)
+   * @param {boolean} [onScreen]  the file also put things on the screen that no layout says (ADR-243)
    */
   _onContextLoaded(doc, compiled, onScreen = false) {
     // A context load frames its own scene — the boot fly-in / focus flight yield.
@@ -5285,7 +5285,7 @@ export class AppController {
    * selection and framing the scene is `_onContextLoaded`'s, the same as any
    * document load.
    * @param {object} dsl — a layout/1.0 DSL object
-   * @param {string} [name] — the project name (the template card's title)
+   * @param {string} [name]  the project name (the template card's title)
    * @returns {Promise<boolean>} true on success
    */
   async _loadLayoutTemplateDsl(dsl, name) {
@@ -5586,3 +5586,4 @@ function _grabHandlesOf(obj) {
   return (obj instanceof CoordinateFrame) ? obj.localOffset : obj.corners
 }
 
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

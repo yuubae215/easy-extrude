@@ -53,7 +53,7 @@ export function isWeightAnswered(requirement) {
  * the person who may write it (`owner`), not to whoever typed it (`by`).
  * More than one is ambiguous and is reported, never silently picked.
  */
-export function answersOf(ctx, endUserRef, elementKey) {
+export function answersOf(/** @type {ContextDoc} */ ctx, endUserRef, elementKey) {
   return (ctx?.requirements ?? []).filter(r =>
     r.owner === endUserRef && criteriaElementOf(r)?.key === elementKey)
 }
@@ -61,7 +61,7 @@ export function answersOf(ctx, endUserRef, elementKey) {
 /**
  * Count the unheard fields of a Context DSL document.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @returns {{
  *   started: boolean,
  *   endUsers: string[],
@@ -107,3 +107,5 @@ export function countUnheard(ctx) {
     complete: started && blanks.length === 0 && duplicates.length === 0,
   }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

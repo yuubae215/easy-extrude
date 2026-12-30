@@ -33,13 +33,13 @@ function* formulasIn(node, path = []) {
 }
 
 /**
- * @param {object} doc
+ * @param {ContextDoc} doc
  * @param {import('./ManyTrial.js').Values} values  one for every knob
  * @returns {FollowingNumber[]}  in the document's order
  */
 export function followingNumbers(doc, values) {
   const tried = withValues(doc, values)
-  const rowsOf = (kind, { ref, name }, written, read) => [...formulasIn(written)].flatMap(({ path, formula }) => {
+  const rowsOf = (/** @type {string} */ kind, /** @type {{ref: string, name?: string}} */ { ref, name }, /** @type {any} */ written, /** @type {any} */ read) => [...formulasIn(written)].flatMap(({ path, formula }) => {
     const of = [...variablesReadIn(navigate(written, path), doc)].filter(v => v in values)
     if (of.length === 0 || (kind === 'thing' && keepsASide(path, formula, of))) return []
     const place = path.join('.'), value = navigate(read, path)
@@ -53,3 +53,5 @@ export function followingNumbers(doc, values) {
     ...(doc.acceptance ?? []).flatMap(c => rowsOf('check', c, c.predicate, predicateForChecks(c.predicate, tried))),
   ]
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

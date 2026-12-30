@@ -25,7 +25,7 @@ const KIND = Object.freeze({ unit: NUMBER_UNIT.LENGTH, above: 0 })
 const SAME = 1e-6
 const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 })
 
-/** The sizes of a body a value decides. @param {object|null} doc @param {string|null} ref @returns {{axis: Axis, variables: string[], says: string}[]} */
+/** The sizes of a body a value decides. @param {ContextDoc|null} doc @param {string|null} ref @returns {{axis: Axis, variables: string[], says: string}[]} */
 export const readSizes = (doc, ref) => AXES.flatMap(axis => {
   const read = readsValue(doc, entityOf(doc, ref)?.dimensions?.[axis])
   return read ? [{ axis, ...read }] : []
@@ -33,11 +33,11 @@ export const readSizes = (doc, ref) => AXES.flatMap(axis => {
 
 const carrying = (/** @type {object|null} */ doc, /** @type {string|null} */ ref) => (ref === null ? null
   : (doc?.specification?.layout?.constraints ?? []).find(c => carriesSource(c) && bodyRefOf(doc.specification.layout, c.source) === ref) ?? null)
-/** Is this body placed by a joint (ADR-239)? @param {object|null} doc @param {string|null} ref */
+/** Is this body placed by a joint (ADR-239)? @param {ContextDoc|null} doc @param {string|null} ref */
 export const isCarried = (doc, ref) => carrying(doc, ref) !== null
 const isOwnOrigin = (/** @type {string} */ end, /** @type {string} */ ref) => end === `${ref}_origin` || end === ref
 
-/** Is it held by a frame on it? Then that point stays, whatever its size. @param {object|null} doc @param {string|null} ref */
+/** Is it held by a frame on it? Then that point stays, whatever its size. @param {ContextDoc|null} doc @param {string|null} ref */
 export function staysAtJoint(doc, ref) {
   const joint = carrying(doc, ref)
   return joint !== null && !isOwnOrigin(joint.source, ref)
@@ -58,12 +58,12 @@ function shiftOf(at, size, stays) {
 }
 
 /** What the size takes along: numbers of the document, each with how far it goes per mm. @returns {{holder: object, key: string, times: number, name: string}[]} */
-function goesAlong(doc, layout, body, axis, size, stays) {
+function goesAlong(/** @type {ContextDoc} */ doc, layout, body, axis, size, stays) {
   const numberIn = (/** @type {any} */ node) => { const n = valuesForChecks(node ?? 0, doc); return typeof n === 'number' ? n : 0 }
-  const joint = carrying({ specification: { layout } }, body.ref), place = joint?.at ?? body
+  const joint = carrying(/** @type {any} */ ({ specification: { layout } }), body.ref), place = joint?.at ?? body
   const rotation = isTurned(place.rotation) ? place.rotation.from : place.rotation ?? IDENTITY
   const way = rotateVec3({ x: 0, y: 0, z: 0, [axis]: stays === STAYS.LOW ? 0.5 : -0.5 }, rotation)
-  const itself = stays === STAYS.MIDDLE || staysAtJoint({ specification: { layout } }, body.ref) ? [] : AXES.map(key => ({ holder: place.position, key, times: way[key], name: '' }))
+  const itself = stays === STAYS.MIDDLE || staysAtJoint(/** @type {any} */ ({ specification: { layout } }), body.ref) ? [] : AXES.map(key => ({ holder: place.position, key, times: way[key], name: '' }))
   const others = onBody(layout, body).map(({ place, name }) => ({ holder: place, key: axis, times: shiftOf(numberIn(place[axis]), size, stays), name }))
   const inner = body.innerDimensions ? [{ holder: body.innerDimensions, key: axis, times: 1, name: 'its inside' }] : []
   return [...itself, ...others, ...inner].filter(g => !(Math.abs(g.times) < SAME))
@@ -71,7 +71,7 @@ function goesAlong(doc, layout, body, axis, size, stays) {
 
 /**
  * What stands in the way of tying this size, in words, or null.
- * @param {object|null} doc @param {string|null} ref  null = the document does not hold the body yet
+ * @param {ContextDoc|null} doc @param {string|null} ref  null = the document does not hold the body yet
  * @param {Axis} axis @param {number} now @param {SizeLink} link
  * @returns {string|null}
  */
@@ -101,7 +101,7 @@ export function whyNotSize(doc, ref, axis, now, link) {
 }
 
 /** A tray is at least as long as it is deep, for every value of the other side too. */
-function otherEnd(doc, body, outer, axis) {
+function otherEnd(/** @type {ContextDoc} */ doc, body, outer, axis) {
   const other = axis === 'x' ? 'y' : 'x', read = axis === 'z' ? null : readsValue(doc, body.dimensions[other])
   const v = read && (doc.variables ?? []).find(x => x.ref === read.variables[0])
   if (!v?.domain) return outer
@@ -111,7 +111,7 @@ function otherEnd(doc, body, outer, axis) {
 
 /**
  * Have a size of a body read a value.
- * @param {object} doc @param {string} ref @param {Axis} axis @param {SizeLink} link
+ * @param {ContextDoc} doc @param {string} ref @param {Axis} axis @param {SizeLink} link
  * @throws {Error} what `whyNotSize` says
  */
 export function linkSize(doc, ref, axis, link) {
@@ -129,7 +129,7 @@ export function linkSize(doc, ref, axis, link) {
 
 /**
  * Write the size it has again, and where it and what is on it stand with it.
- * @param {object} doc @param {string} ref @param {Axis} axis
+ * @param {ContextDoc} doc @param {string} ref @param {Axis} axis
  */
 export function unlinkSize(doc, ref, axis) {
   const clone = structuredClone(doc), body = entityOf(clone, ref), read = readsValue(doc, body?.dimensions?.[axis])
@@ -150,9 +150,9 @@ export function unlinkSize(doc, ref, axis) {
  * A body somebody pulled a side of: its new size, and where its middle went. What is said to be on
  * the body stays where it was, and so does what is fastened to it. A size a value decides is not
  * written: it is changed by its value only.
- * @param {object} doc @param {string} ref
+ * @param {ContextDoc} doc @param {string} ref
  * @param {{size: import('../domain/hollowBody.js').Vec3, middle: import('../domain/hollowBody.js').Vec3}} pulled  `middle` — from where it was, along the body's own axes
- * @returns {object} new doc
+ * @returns {ContextDoc} new doc
  */
 export function setPulledSize(doc, ref, { size, middle }) {
   const clone = structuredClone(doc), body = entityOf(clone, ref)
@@ -167,3 +167,5 @@ export function setPulledSize(doc, ref, { size, middle }) {
   if (joint && isOwnOrigin(joint.source, ref)) shift(joint.at.position, rotateVec3(middle, joint.at.rotation))
   return clone
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

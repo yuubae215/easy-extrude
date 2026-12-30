@@ -372,3 +372,9 @@ test('kept sets of values conform (ADR-218); an answer written with one, or an e
   assert.equal(validate(withSet({ ref: 'set_1', values: { v_a: 1 }, yes: 8 })), false)
   assert.equal(validate(withSet({ ref: 'A', values: { v_a: 1 } })), false)
 })
+
+test('a document may bring its own list of the KPIs each discipline has to answer', () => {
+  const doc = { version: 'context/0.7', kpiCatalog: { vision: ['pixel_size', { name: 'depth', unit: 'mm' }] } }
+  assert.equal(validate(doc), true, JSON.stringify(validate.errors))
+  assert.equal(validate({ ...doc, kpiCatalog: { vision: [{ unit: 'mm' }] } }), false)
+})

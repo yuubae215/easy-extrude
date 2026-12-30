@@ -524,7 +524,7 @@ export class ContextController {
    * The loaded file's name and version, plus how many things its layout puts in
    * the 3D view — so a blank view after loading a requirements-only file can say
    * why (ADR-194 D3). One builder for every mode's `contextStart`.
-   * @param {object|null} doc
+   * @param {ContextDoc|null} doc
    */
   _docMeta(doc) {
     return {
@@ -1875,7 +1875,7 @@ export class ContextController {
    * requiring one was an artefact of them having been floor tabs.
    *
    * @param {string} tab — DOC_INTAKE_TAB value
-   * @param {string|null} [focus] — DOC_INTAKE_FOCUS value: the field to land on
+   * @param {string|null} [focus]  DOC_INTAKE_FOCUS value: the field to land on
    */
   openDocIntake(tab, focus = null) {
     if (!this._ctxService.loaded) {
@@ -1892,7 +1892,7 @@ export class ContextController {
    * Bring Document intake to the front with its contents in view. On a phone it is a
    * sheet at the bottom edge (ADR-202), which stands folded under an open drawer.
    * @param {string} tab — DOC_INTAKE_TAB value
-   * @param {string|null} [focus] — DOC_INTAKE_FOCUS value
+   * @param {string|null} [focus]  DOC_INTAKE_FOCUS value
    */
   _showDocIntake(tab, focus = null) {
     this.closeValueBar()
@@ -1916,7 +1916,7 @@ export class ContextController {
    * it is the guided intake (the entry cards' route). The criteria hearing
    * starts with its first end user answering, when there is one (ADR-165 D3).
    *
-   * @param {string} [defId] — a WIZARD_CATALOG id
+   * @param {string} [defId]  a WIZARD_CATALOG id
    */
   startWizard(defId = CELL_INTAKE_WIZARD.id) {
     if (!this._ctxService.loaded) {
@@ -2831,7 +2831,7 @@ export class ContextController {
    * records the projection as the controller-local presentation history the
    * resolve choreography diffs against.
    *
-   * @param {object[]} [ghosts] — projectGhosts() output (recomputed if absent)
+   * @param {object[]} [ghosts]  projectGhosts() output (recomputed if absent)
    */
   _buildRegionGhosts(ghosts = this._ctxService.projectGhosts()) {
     for (const v of this._regionGhosts) v.dispose()
@@ -2868,7 +2868,7 @@ export class ContextController {
    * here whenever the OTHER input changes — entering / leaving ghost mode. That
    * is an edge, not a poll (原則 #5).
    *
-   * @param {string[]} [refs] — selected variable refs; defaults to re-reading the
+   * @param {string[]} [refs]  selected variable refs; defaults to re-reading the
    *   selection authority when only the mode changed
    */
   showVariableBands(refs = [...(this._ctrl._selMgr?.variableRefs ?? [])]) {
@@ -3929,3 +3929,5 @@ export class ContextController {
 function fmtNum(n) {
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

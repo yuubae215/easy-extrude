@@ -17,8 +17,8 @@
  *
  * @param {import('../service/ContextService.js').ContextService} ctxService
  * @param {string} qRef — the OpenQuestion ref being answered (e.g. "oq_kpi_r_foo")
- * @param {object} beforeDoc — canonical doc snapshot before the answer
- * @param {object} afterDoc  — canonical doc snapshot after the answer applied
+ * @param {ContextDoc} beforeDoc — canonical doc snapshot before the answer
+ * @param {ContextDoc} afterDoc  — canonical doc snapshot after the answer applied
  * @param {object} viewContext — { camera, renderer, container }
  * @returns {{ label: string, execute(): Promise, undo(): Promise }}
  */
@@ -29,3 +29,5 @@ export function createAnswerQuestionCommand(ctxService, qRef, beforeDoc, afterDo
     undo()    { return ctxService.applyContextDoc(beforeDoc, viewContext, { regenerate: true }) },
   }
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

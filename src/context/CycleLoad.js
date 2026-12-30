@@ -29,11 +29,13 @@ import { letGoTime, paceOf, pressTime, travelTime } from '../robotics/cycleTimin
 import { gripNeeded, leastFriction, leastToLift, loadsOnTheWay, slipOn } from '../robotics/gripLoad.js'
 
 const DEG = Math.PI / 180
+/** @type {readonly string[]} */
 const LINES = Object.freeze([LEG.DOWN, LEG.LIFT, LEG.LOWER, LEG.LEAVE])
+/** @type {readonly string[]} */
 const HAND = Object.freeze([LEG.TAKE, LEG.LET_GO])
 /** Which of `TimeParts` the time of a leg goes into. @param {string} phase @returns {keyof TimeParts} */
 export function timePartOf(phase) {
-  if (TURNS.includes(phase)) return 'turns'
+  if (/** @type {readonly string[]} */ (TURNS).includes(phase)) return 'turns'
   if (LINES.includes(phase)) return 'lines'
   if (HAND.includes(phase)) return 'hand'
   if (phase === LEG.PICTURE) return 'picture'
@@ -75,7 +77,7 @@ const cycleOf = (/** @type {import('./ManyTrial.js').Answer|null} */ carried) =>
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {object[]} [enclosed]  as in `judgeArmPredicate`
- * @returns {{blockedBy: string[]}|{read: any, hold: {force: number, friction: number}, momentsOf: (cycle: object, more?: object) => import('../robotics/gripLoad.js').LoadMoment[]}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{read: any, hold: {force: number, friction: number}, momentsOf: (cycle: object, more?: object) => import('../robotics/gripLoad.js').LoadMoment[]}>}
  *   `more`: what differs from how the part is meant to be held
  */
 export function readLoads(carry, layout, armOf, enclosed = []) {
@@ -100,11 +102,11 @@ export function readLoads(carry, layout, armOf, enclosed = []) {
 
 /**
  * How hard each finger has to press on the way of this cycle, with no margin.
- * @returns {{blockedBy: string[]}|{needed: import('../robotics/gripLoad.js').GripNeed, moments: import('../robotics/gripLoad.js').LoadMoment[], hold: {force: number, friction: number}}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[]}|{needed: import('../robotics/gripLoad.js').GripNeed, moments: import('../robotics/gripLoad.js').LoadMoment[], hold: {force: number, friction: number}}>}
  */
 function needOf(carry, cycle, layout, armOf) {
   const loads = readLoads(carry, layout, armOf)
-  if ('blockedBy' in loads) return loads
+  if ('blockedBy' in loads) return /** @type {any} */ (loads)
   const { hold, momentsOf } = loads, moments = momentsOf(cycle)
   return { needed: gripNeeded(moments, hold.friction), moments, hold }
 }
@@ -116,16 +118,16 @@ function needOf(carry, cycle, layout, armOf) {
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {import('./ManyTrial.js').Answer|null} carried  the answer to `carry`
- * @returns {{blockedBy: string[], waitsForYes?: boolean}|{pass: boolean, violations: object[], detail: object}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[], waitsForYes?: boolean}|{pass: boolean, violations: object[], detail: object}>}
  * @throws {MalformedSensingPredicate}
  */
 export function judgeStaysHeld(p, layout, armOf, carried) {
   if (p.safety != null && !(Number.isFinite(p.safety) && p.safety >= 1)) throw new MalformedSensingPredicate(`stays_held: safety must be a number ≥ 1 (times the force that is needed); got ${JSON.stringify(p.safety)}`)
   if (!p.carry) return { blockedBy: ['the way the part goes: add “can carry” for the same part and place'] }
   const way = cycleOf(carried)
-  if (way.blockedBy) return way
+  if (way.blockedBy) return /** @type {any} */ (way)
   const need = needOf(p.carry, way.cycle, layout, armOf)
-  if (need.blockedBy) return need
+  if (need.blockedBy) return /** @type {any} */ (need)
   if (p.safety == null) return { blockedBy: ['how many times the needed force the fingers must press with'] }
   const { needed, moments, hold } = need, { force } = hold, wanted = needed.force * p.safety
   const slip = slipOn(moments, hold), keeps = leastFriction(moments, force)
@@ -142,12 +144,12 @@ export function judgeStaysHeld(p, layout, armOf, carried) {
  * @param {object|null|undefined} layout
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
  * @param {import('./ManyTrial.js').Answer|null} carried
- * @returns {{blockedBy: string[], waitsForYes?: boolean}|{seconds: number, parts: TimeParts, legs: import('../robotics/cycleTiming.js').Pace[]}}
+ * @returns {import('../types/one-of').OneOf<{blockedBy: string[], waitsForYes?: boolean}|{seconds: number, parts: TimeParts, legs: import('../robotics/cycleTiming.js').Pace[]}>}
  *   `legs`: one for each leg of the cycle
  */
 export function cycleTimeOf(carry, heldCheck, layout, armOf, carried) {
   const way = cycleOf(carried)
-  if (way.blockedBy) return way
+  if (way.blockedBy) return /** @type {any} */ (way)
   const { cycle } = way
   if (!cycle.legs.some(l => l.phase === LEG.PICTURE)) return { blockedBy: ['where the cycle begins and ends: a camera on the robot\'s wrist that can take its picture'], waitsForYes: !!carry.picture }
   const read = /** @type {any} */ (readHold(carry, layout, armOf, { enclosed: [] }))
@@ -164,7 +166,7 @@ export function cycleTimeOf(carry, heldCheck, layout, armOf, carried) {
   const m = /** @type {import('../domain/robotMotion.js').RobotMotion} */ (motion)
   const still = (/** @type {number} */ seconds) => ({ seconds, ramp: 0 })
   const paceOfLeg = ({ phase, points }) => {
-    if (TURNS.includes(phase)) return paceOf(turnOf(points[0], points[1]) / DEG, m.jointSpeed, m.jointAcceleration)
+    if (/** @type {readonly string[]} */ (TURNS).includes(phase)) return paceOf(turnOf(points[0], points[1]) / DEG, m.jointSpeed, m.jointAcceleration)
     if (LINES.includes(phase)) return paceOf(cycle.straight, m.lineSpeed, m.lineAcceleration)
     switch (phase) {
       case LEG.PICTURE: return still(m.pictureTime)

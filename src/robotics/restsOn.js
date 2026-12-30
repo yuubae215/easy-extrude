@@ -87,4 +87,4 @@ function footOf({ center, axes, half }) {
   return foot.sort((a, b) => Math.atan2(a[1] - my, a[0] - mx) - Math.atan2(b[1] - my, b[0] - mx))
 }
 
-const insideHull = (corners, [x, y]) => corners.every((a, i) => { const b = corners[(i + 1) % corners.length]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= -1e-9 })
+const insideHull = (/** @type {number[][]} */ corners, /** @type {number[]} */ [x, y]) => corners.every((a, i) => { const b = corners[(i + 1) % corners.length]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= -1e-9 })

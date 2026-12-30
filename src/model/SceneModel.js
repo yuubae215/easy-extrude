@@ -8,7 +8,7 @@
  * (Solid | Profile | ImportedMesh | MeasureLine | CoordinateFrame) defined
  * in src/domain/. SceneModel acts as the aggregate root / in-memory repository.
  *
- * @typedef {import('../domain/Solid.js').Solid | import('../domain/Profile.js').Profile | import('../domain/ImportedMesh.js').ImportedMesh | import('../domain/MeasureLine.js').MeasureLine | import('../domain/CoordinateFrame.js').CoordinateFrame} SceneObject
+ * @typedef {import('../domain/Solid.js').Solid | import('../domain/Profile.js').Profile | import('../domain/ImportedMesh.js').ImportedMesh | import('../domain/MeasureLine.js').MeasureLine | import('../domain/CoordinateFrame.js').CoordinateFrame | import('../domain/AnnotatedLine.js').AnnotatedLine | import('../domain/AnnotatedRegion.js').AnnotatedRegion | import('../domain/AnnotatedPoint.js').AnnotatedPoint} SceneObject
  */
 export class SceneModel {
   constructor() {
@@ -70,6 +70,7 @@ export class SceneModel {
   get links() { return this._links }
 
   /** Relations nobody has claimed yet, by scene id (ADR-168 S2-2). */
+  /** @returns {readonly any[]} */
   get unclaimedRelations() { return this._unclaimed }
 
   /** Replace the unclaimed relations (the sole writer of the list). */
@@ -110,7 +111,7 @@ export class SceneModel {
    * @returns {SceneObject[]}
    */
   getChildren(parentId) {
-    return [...this._objects.values()].filter(o => o.parentId === parentId)
+    return [...this._objects.values()].filter(o => /** @type {any} */ (o).parentId === parentId)
   }
 
   /**
@@ -119,7 +120,7 @@ export class SceneModel {
    * @returns {SceneObject[]}
    */
   getRoots() {
-    return [...this._objects.values()].filter(o => !o.parentId)
+    return [...this._objects.values()].filter(o => !(/** @type {any} */ (o).parentId))
   }
 
   /**

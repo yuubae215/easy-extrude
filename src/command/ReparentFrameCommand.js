@@ -12,7 +12,7 @@
  * @returns {{label: string, execute(): void, undo(): void}}
  */
 export function createReparentFrameCommand(frameId, newParentId, service) {
-  const frame          = service.scene.getObject(frameId)
+  const frame          = /** @type {import('../domain/CoordinateFrame.js').CoordinateFrame} */ (service.scene.getObject(frameId))
   const oldParentId    = frame.parentId
   const oldTranslation = frame.translation.clone()
   return {

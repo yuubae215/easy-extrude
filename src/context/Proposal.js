@@ -108,7 +108,7 @@ export function makeProposal({ ref, by, target, from, to, rationale }) {
   return Object.freeze({ ref, by, target, from, to, rationale, state: PROPOSAL_STATE.PROPOSED })
 }
 
-/** @param {object} ctx @param {string} ref */
+/** @param {ContextDoc} ctx @param {string} ref */
 export function findProposal(ctx, ref) {
   return (ctx?.proposals ?? []).find(p => p.ref === ref) ?? null
 }
@@ -117,7 +117,7 @@ export function findProposal(ctx, ref) {
  * **Derived** staleness (U2): the proposal's `from` no longer matches the claim.
  * Never stored — asked.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {object} proposal
  * @returns {boolean}
  */
@@ -139,10 +139,10 @@ export function isStale(ctx, proposal) {
  *    is the choice `docs/CONCURRENCY.md` requires be made before the code
  *    (PHILOSOPHY #7) — optimistic, favouring responsiveness.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {object} proposal
  * @param {Set<string>|string[]} keyring
- * @returns {{ok: boolean, reasons: string[], owner: string|undefined}}
+ * @returns {{ok: boolean, reasons: string[], owner: string|undefined, line?: boolean, [more: string]: any}}
  */
 export function approvalGuards(ctx, proposal, keyring) {
   // ADR-165 D5: a proposal against the agreed line is approved by the other
@@ -174,7 +174,7 @@ export function approvalGuards(ctx, proposal, keyring) {
 }
 
 /** Append a proposal to the document. */
-export function addProposal(ctx, proposal) {
+export function addProposal(/** @type {ContextDoc} */ ctx, proposal) {
   return { ...ctx, proposals: [...(ctx.proposals ?? []), proposal] }
 }
 
@@ -184,12 +184,12 @@ export function addProposal(ctx, proposal) {
  * no trace by design, the same split the CommandStack already draws between
  * ordinary edits and document facts.
  */
-export function removeProposal(ctx, ref) {
+export function removeProposal(/** @type {ContextDoc} */ ctx, ref) {
   return { ...ctx, proposals: (ctx.proposals ?? []).filter(p => p.ref !== ref) }
 }
 
 /** Replace one proposal, checking the transition is legal. */
-function withProposalState(ctx, ref, state, extra = {}) {
+function withProposalState(/** @type {ContextDoc} */ ctx, ref, state, extra = {}) {
   const proposals = (ctx.proposals ?? []).map(p => {
     if (p.ref !== ref) return p
     const legal = PROPOSAL_TRANSITIONS[p.state] ?? []
@@ -206,7 +206,7 @@ function withProposalState(ctx, ref, state, extra = {}) {
 
 /**
  * Withdraw a proposal (the proposer takes it back). Terminal.
- * @param {object} ctx @param {string} ref
+ * @param {ContextDoc} ctx @param {string} ref
  */
 export function withdrawProposal(ctx, ref) {
   return withProposalState(ctx, ref, PROPOSAL_STATE.WITHDRAWN)
@@ -225,7 +225,7 @@ export function withdrawProposal(ctx, ref) {
  * signature is the intersection with the owner (U4). "Decided with a key I do
  * not hold" has no argument shape.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} ref — proposal ref
  * @param {{decidedBy: string[], keyCardinality: number}} signature
  * @returns {object} a new context object
@@ -265,7 +265,7 @@ export function approveProposal(ctx, ref, { decidedBy, keyCardinality }) {
  * says "still in conflict". Being unable to write that state is the property,
  * and it has to hold in both directions or it does not hold.
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {string} ref
  * @returns {object} a new context object
  */
@@ -286,7 +286,7 @@ export function unapproveProposal(ctx, ref, signature) {
  * rewinds history, which is a different act from changing one's mind (that is
  * a new proposal — see the transition table above).
  */
-export function restoreProposalState(ctx, ref, state) {
+export function restoreProposalState(/** @type {ContextDoc} */ ctx, ref, state) {
   const proposals = (ctx.proposals ?? []).map(p => {
     if (p.ref !== ref) return p
     const next = { ...p, state }
@@ -305,7 +305,7 @@ export function restoreProposalState(ctx, ref, state) {
  * only path that moves a claim someone else owns — the direct-edit path already
  * has its own entry (`applyAdmissibleEdit`).
  *
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {{kind: string, ref: string}} target
  * @param {any} value
  * @returns {object} a new context object
@@ -333,7 +333,7 @@ export function writeClaim(ctx, target, value) {
 
 /**
  * Add approvals to a line proposal; apply it when the set is complete.
- * @param {object} ctx
+ * @param {ContextDoc} ctx
  * @param {object} proposal
  * @param {{decidedBy: string[], keyCardinality: number}} signature — the approvers being added now
  */
@@ -375,7 +375,7 @@ function approveLineProposal(ctx, proposal, { decidedBy, keyCardinality }) {
  * Undo of one line approval: remove the approvers that approval added, and,
  * if it was the completing one, unwind claim + state + receipt together (U1).
  */
-function unapproveLineProposal(ctx, proposal, signature) {
+function unapproveLineProposal(/** @type {ContextDoc} */ ctx, proposal, signature) {
   const added = new Set(signature?.decidedBy ?? [])
   let next = ctx
   if (proposal.state === PROPOSAL_STATE.APPROVED) {
@@ -398,7 +398,7 @@ function unapproveLineProposal(ctx, proposal, signature) {
  *
  * @returns {{ok: boolean, reasons: string[], by: string[]}}
  */
-export function rejectionGuards(ctx, proposal, keyring) {
+export function rejectionGuards(/** @type {ContextDoc} */ ctx, proposal, keyring) {
   if (isLineProposal(ctx, proposal)) return lineRejectionGuards(ctx, proposal, keyring)
   const keys = keyring instanceof Set ? keyring : new Set(keyring ?? [])
   const reasons = []
@@ -415,7 +415,7 @@ export function rejectionGuards(ctx, proposal, keyring) {
 /**
  * Reject a proposal. Terminal and kept (a human act — ADR-104 D4). The claim
  * does not move and no receipt is written: a receipt records what was agreed.
- * @param {object} ctx @param {string} ref @param {string[]} rejectedBy
+ * @param {ContextDoc} ctx @param {string} ref @param {string[]} rejectedBy
  */
 export function rejectProposal(ctx, ref, rejectedBy) {
   if (!rejectedBy?.length) {
@@ -423,3 +423,5 @@ export function rejectProposal(ctx, ref, rejectedBy) {
   }
   return withProposalState(ctx, ref, PROPOSAL_STATE.REJECTED, { rejectedBy })
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

@@ -125,7 +125,7 @@ export const REVEAL_TIMELINE = Object.freeze({ approachMs: 400, closeMs: 240, sc
  * stage: everything the animation would eventually show is shown immediately.
  *
  * @param {number} elapsedMs — ms since the select landed
- * @param {boolean} [reduced=false] — prefers-reduced-motion (single boundary)
+ * @param {boolean} [reduced=false]  prefers-reduced-motion (single boundary)
  * @returns {{approach: number, close: number, score: number}} each ∈ [0,1]
  */
 export function revealFrame(elapsedMs, reduced = false) {

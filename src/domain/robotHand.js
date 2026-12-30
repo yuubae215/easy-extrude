@@ -49,6 +49,7 @@ export const HAND_STATE = Object.freeze({
 
 /** What closes a jaw (ADR-228): air behind a piston, or a motor. What a cup has is a vacuum that comes up (ADR-234). */
 export const DRIVE = Object.freeze({ PNEUMATIC: 'pneumatic', ELECTRIC: 'electric', VACUUM: 'vacuum' })
+/** @type {readonly string[]} */
 export const JAW_DRIVES = Object.freeze([DRIVE.PNEUMATIC, DRIVE.ELECTRIC])
 
 /** Housing shapes — a closed union; a mesh would be a new kind (ADR-152 案 C). */

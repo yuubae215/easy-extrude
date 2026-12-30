@@ -142,9 +142,10 @@ const placedOnJson = ({ frameId, position: p, rotation: q }) => (
  * suitable for the BFF REST API.
  *
  * @param {import('../model/SceneModel.js').SceneModel} scene
- * @returns {{ objects: object[], links: object[], transformGraph: { nodes: [], edges: [] } }}
+ * @returns {Omit<import('../types/scene-file').SceneDTO, 'version'>}
  */
 export function serializeScene(scene) {
+  /** @type {import('../types/scene-file').Object[]} */
   const objects = []
 
   for (const obj of scene.objects.values()) {
@@ -192,7 +193,7 @@ export function serializeScene(scene) {
         id:         obj.id,
         name:       obj.name,
         parentId:   obj.parentId,
-        ...frameDeclarations(obj),
+        .../** @type {any} */ (frameDeclarations(obj)),   // held to the schema by SceneSchema.test.js
         translation: {
           x: obj.translation.x,
           y: obj.translation.y,
@@ -263,6 +264,7 @@ export function serializeScene(scene) {
   }
 
   // Serialize SpatialLinks (ADR-038 v1.3 format).
+  /** @type {import('../types/scene-file').Link[]} */
   const links = []
   for (const link of scene.links.values()) {
     links.push({

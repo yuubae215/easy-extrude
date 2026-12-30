@@ -100,6 +100,11 @@
         "$ref": "#/$defs/proposal"
       }
     },
+    "kpiCatalog": {
+      "description": "ADR-049 Phase 2: this project's own list of the KPIs each discipline has to answer, in place of the built-in one. A row is a KPI name, or the KPI with its unit and expression as RoleKpiCatalog.js has it.",
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "oneOf": [{ "type": "string" }, { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } }] } }
+    },
     "criteriaAgreement": {
       "description": "ADR-165 D5. The end users' agreement to the criteria line (every end user × {mix, expectation, weight per element}). `agreed` is the snapshot every end user agreed to (version 1 the first time, the current version on a re-hearing); `pending` gathers agreements toward the next completion. Status, current version and drift are derived (CriteriaLine.js) — never stored.",
       "type": "object",

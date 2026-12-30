@@ -1,3 +1,4 @@
+// @ts-nocheck — the screen's side: views and three.js are not under the type check yet (ADR-245 D4).
 /**
  * SceneService - Application Service layer (DDD Phase 3).
  *

@@ -28,7 +28,7 @@ export function kindOfNumber(key) {
   return kind
 }
 
-const checkOf = (doc, ref) => (doc.acceptance ?? []).find(c => c.ref === ref) ?? null
+const checkOf = (/** @type {ContextDoc} */ doc, ref) => (doc.acceptance ?? []).find(c => c.ref === ref) ?? null
 
 /** The numbers of a check that a value decides, each as it is written. @param {object|null} predicate @returns {Record<string, string>} */
 export const tiedNumbers = (predicate) => Object.fromEntries(VALUE_KEYS.flatMap(key => {
@@ -36,13 +36,13 @@ export const tiedNumbers = (predicate) => Object.fromEntries(VALUE_KEYS.flatMap(
   return marker ? [[key, String(predicate[key][marker])]] : []
 }))
 
-/** The other checks about the same thing that ask with the same number. @param {object} doc @param {string} ref @param {string} key @returns {string[]} */
+/** The other checks about the same thing that ask with the same number. @param {ContextDoc} doc @param {string} ref @param {string} key @returns {string[]} */
 export function askTheSame(doc, ref, key) {
   const asked = checkOf(doc, ref)?.predicate
   return (doc.acceptance ?? []).filter(c => c.ref !== ref && c.predicate?.target === asked?.target && typeof c.predicate?.[key] === 'number' && c.predicate[key] === asked[key]).map(c => c.ref)
 }
 
-/** @param {object} doc @param {string} ref @param {string} key @param {import('./NumberValue.js').Link} link @returns {string|null} */
+/** @param {ContextDoc} doc @param {string} ref @param {string} key @param {import('./NumberValue.js').Link} link @returns {string|null} */
 export function whyNotCheckNumber(doc, ref, key, link) {
   const now = checkOf(doc, ref)?.predicate?.[key]
   return typeof now === 'number' ? whyNotLink(doc, now, link, kindOfNumber(key)) : 'Type a number first.'
@@ -50,7 +50,7 @@ export function whyNotCheckNumber(doc, ref, key, link) {
 
 /**
  * Have a number of a check, and the same number in the other checks about the thing, read a value.
- * @param {object} doc @param {string} ref  the check @param {string} key @param {import('./NumberValue.js').Link} link
+ * @param {ContextDoc} doc @param {string} ref  the check @param {string} key @param {import('./NumberValue.js').Link} link
  * @throws {Error} what `whyNotCheckNumber` says
  */
 export function linkCheckNumber(doc, ref, key, link) {
@@ -64,7 +64,7 @@ export function linkCheckNumber(doc, ref, key, link) {
 
 /**
  * Write the number of today again, in every check about the thing that reads the value the same way.
- * @param {object} doc @param {string} ref @param {string} key
+ * @param {ContextDoc} doc @param {string} ref @param {string} key
  */
 export function unlinkCheckNumber(doc, ref, key) {
   const clone = structuredClone(doc), asked = checkOf(doc, ref)?.predicate, read = readsValue(doc, asked?.[key])
@@ -74,3 +74,5 @@ export function unlinkCheckNumber(doc, ref, key) {
   dropStoodProposals(clone, read.variables)
   return clone
 }
+
+/** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

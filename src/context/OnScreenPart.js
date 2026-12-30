@@ -36,8 +36,8 @@ export function onScreenPart(scene, { ids, docLinkIds }) {
 /**
  * A requirements file, taken apart. The document is the same object when the file has
  * no such part.
- * @param {object} file
- * @returns {{ doc: object, onScreen: OnScreen|null }}
+ * @param {import('../types/context-file').ProjectFile} file
+ * @returns {{ doc: import('../types/context-file').ContextDoc, onScreen: OnScreen|null }}
  * @throws {Error} on a part that cannot be read — before anything is opened
  */
 export function splitFile(file) {

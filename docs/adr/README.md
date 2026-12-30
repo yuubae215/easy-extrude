@@ -263,6 +263,7 @@ This directory records the project's design decisions.
 | [ADR-242](ADR-242-the-scene-file-is-a-copy-of-the-screen.md) | **シーンのファイルは、画面の写しにする** (当事者の返事 2026-12-30。D1 書き手は 1 つ。D2 メッシュはどちらの書き方でも読む。D3 消して読み込むと文書も閉じる。D4 正本は要件ファイル) | Accepted | 2026-12-30 | ADR-220, ADR-131 |
 | [ADR-243](ADR-243-the-requirements-file-keeps-what-is-only-on-the-screen.md) | **要件ファイル 1 つに、画面の物も入れて保存する** (当事者の返事 2026-12-30。D1 文書の隣に `onScreen`。D2 開いた文書は持たない。D3 測った線は付いていく。D4 検査は見ていないと言う。D5 STEP だけでも起こせる) | Accepted | 2026-12-30 | ADR-242, ADR-131, ADR-197 |
 | [ADR-244](ADR-244-save-is-the-project-and-export-is-the-model-only.md) | **保存はプロジェクト、書き出しはモデルだけ** (当事者の返事 2026-12-30。D1 `Save` / `Open` と用途の 1 文。D2 `Ctrl+S` / `Ctrl+O`。D3 要件が無くても保存。D4 取り違えは行き先を言う。D5 STEP の形を、数を変えずに圧縮) | Accepted | 2026-12-30 | ADR-243, ADR-108 |
+| [ADR-245](ADR-245-the-types-of-the-data-come-from-its-schema.md) | **データの型は、schema から作る** (当事者の返事 2026-12-30。D1 `pnpm gen:types`。D2 `ContextDoc` / `ProjectFile`。D3 文書を読み書きするコードを型検査に入れる。D4 画面の側はまだ) | Accepted | 2026-12-30 | ADR-064, ADR-243 |
 
 ## How to Add a New ADR
 
