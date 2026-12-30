@@ -13,11 +13,12 @@
  * @param {import('../service/SceneService.js').SceneService} sceneService
  * @param {() => void}          onAfterUndo   Called after undo to update AppController state
  * @param {(id: string) => void} onAfterRedo   Called with solidRef.id after redo
- * @returns {{label: string, addedEntity: object, execute(): void, undo(): void}}
+ * @returns {{label: string, entityId: string, addedEntity: object, execute(): void, undo(): void}}
  */
 export function createAddSolidCommand(solidRef, childrenRefs, sceneService, onAfterUndo, onAfterRedo) {
   return {
     label: `Add "${solidRef.name}"`,
+    entityId: solidRef.id,   // what appears / vanishes (`landingAnchor`)
     // What this command added, for readers that ask by type (the tour: a box is
     // a Solid) — never by parsing `label` (PHILOSOPHY #2, PR #507 review).
     addedEntity: solidRef,

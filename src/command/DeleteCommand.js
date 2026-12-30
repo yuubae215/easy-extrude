@@ -18,11 +18,12 @@ import { CoordinateFrame } from '../domain/CoordinateFrame.js'
  * @param {import('../service/SceneService.js').SceneService} sceneService
  * @param {(id: string) => void} onAfterUndo   Called with entityRef.id after undo
  * @param {(id: string) => void} onAfterRedo   Called with entityRef.id after redo (to switch active)
- * @returns {{label: string, execute(): void, undo(): void}}
+ * @returns {{label: string, entityId: string, execute(): void, undo(): void}}
  */
 export function createDeleteCommand(entityRef, childrenRefs, sceneService, onAfterUndo, onAfterRedo) {
   return {
     label: `Delete "${entityRef.name}"`,
+    entityId: entityRef.id,   // what appears / vanishes (`landingAnchor`)
 
     execute() {
       // Redo: soft-delete children (deepest first), then the entity.

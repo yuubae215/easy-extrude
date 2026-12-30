@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import {
-  lifecycleDescriptor, boundsOf,
+  lifecycleDescriptor, landingAnchor, boundsOf,
   voxelDelay, localProgress, STAGGER_SPREAD,
 } from './CommandFeedbackMath.js'
 import { STAGE_LIGHT } from './StageMath.js'
@@ -112,3 +113,24 @@ test('the boundary flash lights toward the ONE stage light, not a private white 
   }
 })
 
+
+test('a landing renders only at its own entity: the boot cube does not appear with the first sketch', () => {
+  const boot = { id: 'cube', radius: 1 }
+  const added = { direction: 'added' }, removed = { direction: 'removed' }
+  assert.equal(landingAnchor({ added: boot, removed: null }, added, { entityId: 'sketch' }), null)
+  assert.equal(landingAnchor({ added: null, removed: boot }, removed, { entityId: 'sketch' }), null)
+  assert.equal(landingAnchor({ added: boot, removed: null }, added, { entityId: 'cube' }), boot)
+  assert.equal(landingAnchor({ added: boot, removed: null }, added, {}), null)
+  assert.equal(landingAnchor(undefined, added, undefined), null)
+})
+
+test('every command whose label appears / vanishes says which entity it is (population from the source)', () => {
+  // Without `entityId` the command would go silent, with nothing on screen to say so.
+  const dir = new URL('../command/', import.meta.url)
+  const lifecycle = readdirSync(dir).filter(f => f.endsWith('Command.js')).filter(f => {
+    const label = /\n    label: *(['`])(.*)\1,/.exec(readFileSync(new URL(f, dir), 'utf8'))?.[2]
+    return label && lifecycleDescriptor({ phase: 'push', label })
+  })
+  assert.ok(lifecycle.length >= 6, `found ${lifecycle}`)
+  for (const f of lifecycle) assert.match(readFileSync(new URL(f, dir), 'utf8'), /\n    entityId: /, f)
+})
