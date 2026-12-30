@@ -95,6 +95,8 @@ export const SCREEN_CLAIM = Object.freeze({
   LAUNCH_HOME:              'launch-home',
   /** New Project — Context DSL テンプレの選択 (ADR-051 Phase 2)。 */
   CONTEXT_TEMPLATE_GALLERY: 'context-template-gallery',
+  /** やりたいことから操作を引くヘルプ (ADR-249)。 */
+  HELP:                     'help',
   /** 初回ジェスチャヒント (touch のみ、10 秒で自動退場)。 */
   GESTURE_HINT:             'gesture-hint',
   /** 初出の語の説明 — 実画面の該当箇所を照らす (語ごとに 1 度だけ — ADR-188)。 */
@@ -122,6 +124,11 @@ export const CLAIM_DECLARATION = Object.freeze({
     component: 'src/components/Context/TemplateGallery.jsx',
     why: '「何から始めるか」のもう一方 (Context 文書)。起動ホームと**同じ z-index 300** で、'
        + '勝者は UIShell のマウント順が決めていた — それが ADR-113 の出発点。',
+  }),
+  [SCREEN_CLAIM.HELP]: Object.freeze({
+    tier: SCREEN_TIER.STAGE,
+    component: 'src/components/Help/HelpScreen.jsx',
+    why: '読むあいだ画面を占め、読み終えたら閉じて手を動かす (ADR-249)。起動ホームや New Project と同時に立つ意味が無い。',
   }),
   [SCREEN_CLAIM.GESTURE_HINT]: Object.freeze({
     tier: SCREEN_TIER.COACH,

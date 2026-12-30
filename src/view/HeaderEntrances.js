@@ -68,6 +68,8 @@ export const HEADER_VERB = Object.freeze({
   UNDO: 'undo',
   /** 一手進める。 */
   REDO: 'redo',
+  /** 操作を引く (ADR-249)。対象は「やりたいこと」で、画面の中で選ぶ。 */
+  LOOK_UP: 'look-up',
   /** 狭い画面で入口そのものを畳む (モバイルの `⋯`)。 */
   OVERFLOW: 'overflow',
 })
@@ -470,6 +472,11 @@ export const HEADER_ENTRANCES = Object.freeze({
     verb: HEADER_VERB.TOGGLE_SURFACE, layouts: [LAYOUT.DESKTOP],
     why: 'D4 — Geometry DAG の**第二の編集器**。`Save`/`Load` の隣に居たのは表示条件が '
        + '一致していたからで、持ち出し / 持ち込みの動詞を持つからではない。',
+  }),
+  'HelpButton': Object.freeze({
+    verb: HEADER_VERB.LOOK_UP, layouts: [LAYOUT.DESKTOP],
+    why: '操作を忘れた人の入口 (ADR-249 D2)。`Start` の奥に置くと、入口の場所を忘れた人が辿り着けない。'
+       + '狭い画面では `⋯` の一段目に並ぶ。',
   }),
   'DiscoveryCounters': Object.freeze({
     verb: HEADER_VERB.READ_DISCOVERY, layouts: [LAYOUT.DESKTOP, LAYOUT.MOBILE],

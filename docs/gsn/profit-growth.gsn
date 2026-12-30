@@ -1253,6 +1253,12 @@ labels meta-goal, term-profit
                     uuid 2eac608c-aed7-4fc4-b5bf-25a865236ecf
                     summary "プレースホルダ: UsersReachGraspValue と同じ改善が経費側にも効く (入力できないユーザは問い合わせに来る) — 枝は売上側に吊ったが寄与は両側。測定手段は未設定"
 
+                    solution Adr249Tree
+                    uuid af8c08c8-aba0-48fd-90e1-b804bc73a907
+                    summary "ADR-249 の論証木 (top goal TheWayIsFoundFromTheWish) を吊る。C_support を下げる: 操作を忘れた人が、アプリの中で、やりたいことから手順に着ける。手順は画面と食い違わない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-249-help-is-looked-up-by-what-one-wants-to-do.gsn"
+
                     solution Adr248Tree
                     uuid 6af44a49-3506-48f0-9d26-096a18046997
                     summary "ADR-248 の論証木 (top goal TheFlowIsJoinedWhereItIsSeen) を吊る。C_support を下げる: レーンをまたぐ流れを、図を見ながらつなげて、書き出してから気づくことが無い。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

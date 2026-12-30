@@ -31,6 +31,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-22` | 起動できなかった案内 (Issue #482) | 起動の同期区間が投げた (起動ゲート `src/main.js`)。3D を描けない (`NO_3D`) とアプリの不具合 (`EDITOR_ERROR`) で文言を分ける。editor shell の**代わり**に出る |
 | `S-23` | 空のシーンの案内 (ADR-189 / Issue #482) | 物が 0 個 (最後の物を消した) で、ホーム・テンプレートの一覧・要件パネル・案内ストーリーのどれも出ていない。400 ms 空のままのとき画面の中央に出る |
 | `S-24` | STEP の取り込み (ADR-217) | 追加メニューの `Import STEP` でファイルを選ぶと、3D の下のバーに出る。`Import` か `Cancel` で閉じる |
+| `S-25` | ヘルプ (ADR-249) | ヘッダの `Help`、スマホは `More → Help`、キーは `?`。`✕`、外側、`Escape` で閉じる |
 | `S-21` | 共有変数を選んでいる (ADR-107) | 場の行列の変数見出しセルをクリック (選択の種が `variables` になる。同じセルの再クリックで `empty` へ) |
 
 ---
@@ -1491,6 +1492,19 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 読めなかった | 理由の 1 文 · `Close` · `Choose another file` | 今までのシーン |
 
 どの段でも `STEP reader: Open CASCADE (LGPL-2.1 licence)` からライセンスが開く。
+
+### S-25: ヘルプ (ADR-249)
+
+スマホでは画面の全部、広い画面では中央に出る。上から、見出し `What do you want to do?`、検索欄、やりたいことの一覧。
+
+| 段 | 出る物 |
+|------|------|
+| 何も打っていない | 全部の行を、束ごとに |
+| 打った | 合う行を、近い順に。1 行だけなら開いて出る |
+| 無い | `Nothing here says that.` と、全部を見るボタン |
+| 行を押した | 手順と、その場所を開くボタン |
+
+閉じても、打った語と開いた行は残る。中身の正本は `src/view/HelpTopics.js`。
 
 ## 画面の言葉 — 用語の対訳 (Issue #481)
 

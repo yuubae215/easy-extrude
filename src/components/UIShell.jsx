@@ -29,6 +29,7 @@ import { ManyBar } from './Context/ManyBar.jsx'
 import { TemplateGallery } from './Context/TemplateGallery.jsx'
 import { DocIntakeLayer } from './Doc/DocIntakeLayer.jsx'
 import { HomeScreen } from './Home/HomeScreen.jsx'
+import { HelpScreen } from './Help/HelpScreen.jsx'
 import { ChromeDefs, FieldAboveKeyboard, useBottomEdge } from './Chrome/ChromePrimitives.jsx'
 import { SceneChecksHud } from './Chrome/SceneChecksHud.jsx'
 import { useReducedMotion } from './Feedback/FeedbackPrimitives.jsx'
@@ -110,6 +111,7 @@ export function UIShell() {
       <TemplateGallery />
       <DocIntakeLayer />
       <HomeScreen />
+      <HelpScreen />
       <ToastStack toasts={toasts} />
       <TouchTip />
     </>

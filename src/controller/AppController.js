@@ -60,6 +60,8 @@ import { downloadSceneJson }          from '../service/SceneExporter.js'
 import { stepBytes, stepThingsOf } from '../service/StepExporter.js'
 import { flowBpmn } from '../service/FlowExporter.js'
 import { flowGraph } from '../domain/flowGraph.js'
+import { HELP_PLACE } from '../view/HelpTopics.js'
+import { NAVIGATOR_SIDE } from '../view/NavigatorSides.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
@@ -4818,6 +4820,7 @@ export class AppController {
       this.setMode(this._scene.selectionMode === 'object' ? 'edit' : 'object')
       return
     }
+    if (e.key === '?') { e.preventDefault(); this._openHelp(); return }
     if (e.key === 'n' || e.key === 'N') {
       this._toggleNPanel()
       return
@@ -5196,6 +5199,9 @@ export class AppController {
     registerCallback('onToggleHomeSkip',       (on) => this._persistHomeFlag(on ? 'skip' : null))
     registerCallback('onCloseHome',            ()   => this._closeHome())
     registerCallback('onOpenHome',             ()   => this._openHome())
+    registerCallback('onOpenHelp',             ()   => this._openHelp())
+    registerCallback('onCloseHelp',            ()   => this._closeHelp())
+    registerCallback('onHelpGoTo',             (place) => this._goTo(place))
 
     if (new URLSearchParams(location.search).get('demo') === 'context') return
     let flag = null
@@ -5212,6 +5218,20 @@ export class AppController {
     ui.claimStage(SCREEN_CLAIM.LAUNCH_HOME)
   }
   _closeHome() { useUIStore.getState().actions.releaseStage(SCREEN_CLAIM.LAUNCH_HOME) }
+
+  /** The help covers the screen while it is read (ADR-249). */
+  _openHelp()  { useUIStore.getState().actions.claimStage(SCREEN_CLAIM.HELP) }
+  _closeHelp() { useUIStore.getState().actions.releaseStage(SCREEN_CLAIM.HELP) }
+
+  /** Opens the place a help row is about. @param {string} place  one of `HELP_PLACE` */
+  _goTo(place) {
+    const ui = useUIStore.getState()
+    if (place === HELP_PLACE.ADD) { this._openAddMenu(window.innerWidth / 2, window.innerHeight / 2); return }
+    if (place === HELP_PLACE.PROPERTIES) { if (!ui.nPanelVisible) this._toggleNPanel(); return }
+    ui.actions.outlinerSetSide(NAVIGATOR_SIDE.GEOMETRY)
+    ui.actions.outlinerSetForm(place)
+    if (isNarrowViewport() && !ui.outlinerDrawerOpen) ui.callbacks.onOutlinerToggle?.()
+  }
 
   /**
    * Floor plans for the Home cards (ADR-166 M4c), keyed by example file. The

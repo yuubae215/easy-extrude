@@ -7,7 +7,7 @@ import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { IconWord, useHoverPress, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { HEADER_METRICS } from '../../view/EdgeOccupancy.js'
 import { DiscoveryCounters } from '../Chrome/DiscoveryCounters.jsx'
-import { VerbMenu, MoreMenu } from './HeaderMenus.jsx'
+import { VerbMenu, MoreMenu, HelpButton } from './HeaderMenus.jsx'
 import { iconFor } from './HeaderIcons.js'
 import {
   HEADER_VERB, SURFACE, surfaceToggleFor, availabilityOf,
@@ -147,6 +147,7 @@ function DesktopHeaderContents() {
           entrance) so the reading and the door are one glance apart. */}
       <DiscoveryCounters compact />
       <VerbMenu verb={HEADER_VERB.OPEN_FLOOR} />
+      <HelpButton />
     </>
   )
 }
