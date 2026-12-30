@@ -14,17 +14,20 @@ const at = (page, name) => page.evaluate(n => window.__easyExtrude.placementStat
 const toScreen = (page, x) => page.evaluate(x => window.__easyExtrude.worldToScreen(x, 0, 50), x)
 const typeAt = (page, axis, v) => store(page, `s.callbacks.onNPanelLocationChange('${axis}', ${v})`)
 
-/** One finger from `from` by the screen vector of world X `x0` → `x1`; `until` may end the move early. */
-async function dragX(page, from, x0, x1, until = async () => false) {
-  const a = await toScreen(page, x0), b = await toScreen(page, x1), n = 60
+/**
+ * One finger from `from` by the screen vector of world X `x0` → `x1`. With `until` the finger goes to
+ * `near` (0..1 of the way) at once and on in small steps, until `until` holds: a frame costs up to a second in CI.
+ */
+async function dragX(page, from, x0, x1, { until = null, near = 0 } = {}) {
+  const a = await toScreen(page, x0), b = await toScreen(page, x1), n = until ? 60 : 6
   const cdp = await page.context().newCDPSession(page)
   const finger = i => [{ x: from.x + (b.x - a.x) * i / n, y: from.y + (b.y - a.y) * i / n }]
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: finger(0) })
   let met = false
-  for (let i = 1; i <= n && !met; i++) {
+  for (let i = Math.max(1, Math.floor(n * near)); i <= n && !met; i++) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: finger(i) })
     await page.evaluate(() => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(r)) }).then(() => null))
-    met = await until()
+    met = until ? await until() : false
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   return met
@@ -68,7 +71,10 @@ for (const [what, pulled, x] of [
     await pick(page, 'Cube')
     await button(page, 'Grab').tap()
     await button(page, 'Along X').tap()
-    const met = await dragX(page, { x: 200, y: 450 }, 0, x, async () => Math.abs((await at(page, 'Cube')).footprint.x - beside) < 0.01)
+    const met = await dragX(page, { x: 200, y: 450 }, 0, x, {
+      near: 0.6 * (beside - mine / 2) / x,
+      until: async () => Math.abs((await at(page, 'Cube')).footprint.x - beside) < 0.01,
+    })
     expect(met, 'the snap holds the two sides together').toBe(true)
     await expect(page.getByTestId('info-bar')).toContainText('side of Cube.001')
     expect((await at(page, 'Cube')).bottomZ).toBeCloseTo(0, 3)
