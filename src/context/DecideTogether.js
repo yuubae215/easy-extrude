@@ -7,6 +7,7 @@
  *
  * Pure: a new document, sharing what did not change.
  */
+import { APPROVAL_OF, withApprovals } from './Approvals.js'
 import { CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
 import { decisionOnVariable, variablesDecidedBy } from './LayoutReferences.js'
 import { APPROVED_DECISION_STATUS } from './PersonaProjection.js'
@@ -51,14 +52,14 @@ export const decidedAlong = (doc, values) => [...new Set(holders(doc, values).fi
  * Only who pressed is recorded: whoever agreed to the numbers before did not agree to these.
  * @param {ContextDoc} doc
  * @param {Values} values
- * @param {{rationale: string, by: string|null, keys: number, conflicts: string[]}} said
+ * @param {{rationale: string, by: string|null, keys: number, conflicts: string[], at: string, condition?: string}} said
  *   `conflicts` — the refs of the document's conflicts (R6): a value nobody decided settles its own
  */
-export function decideTogether(doc, values, { rationale, by, keys, conflicts }) {
+export function decideTogether(doc, values, { rationale, by, keys, conflicts, at, condition }) {
   const refusal = whyNotDecide(doc, values)
   if (refusal) throw new Error(refusal)
   if (!rationale?.trim()) throw new Error('A decision needs its reason')
-  const receipt = { status: 'agreed', rationale: rationale.trim(), decidedBy: by ? [by] : [], keyCardinalityAtDecision: keys }
+  const receipt = { status: /** @type {const} */ ('agreed'), rationale: rationale.trim(), decidedBy: by ? [by] : [], keyCardinalityAtDecision: keys }
   const held = new Map(holders(doc, values).map(h => [h.decision, h]))
   const before = Object.fromEntries(Object.keys(values).flatMap(v => {
     const d = decisionOnVariable(doc.decisions ?? [], v)
@@ -78,7 +79,9 @@ export function decideTogether(doc, values, { rationale, by, keys, conflicts }) 
   for (const v of disputed) decisions.push({ ref: freeRef(`d_${v}`), resolves: `${CONFLICT_REF_PREFIX}${v}`, nominal: values[v], ...receipt })
   if (rest.length) decisions.push({ ref: freeRef('d_together'), resolves: rest, nominals: Object.fromEntries(rest.map(v => [v, values[v]])), ...receipt })
 
-  const decided = /** @type {ContextDoc} */ ({ ...doc, decisions })
+  const asItWas = new Set(doc.decisions ?? [])
+  const decided = decisions.filter(d => !asItWas.has(d)).reduce((next, { ref }) => withApprovals(next, { kind: APPROVAL_OF.DECISION, ref }, [by], { at, condition }),
+    /** @type {ContextDoc} */ ({ ...doc, decisions }))
   const worthKeeping = Object.keys(before).some(v => before[v] !== values[v]) && !(doc.valueSets ?? []).some(s => sameValues(s.values, before))
   return worthKeeping ? keepValues(decided, before, null, BEFORE_NOTE) : decided
 }

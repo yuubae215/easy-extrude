@@ -68,6 +68,10 @@
  *   R17 value set          — every `valueSets[]` row holds numbers for variables
  *                            of the document, and names an actor if anyone → error
  *
+ * ADR-256 rule (additive within context/0.7):
+ *   R18 approval           — every `approvals[]` row names a thing and an actor of
+ *                            the document, and a time in UTC        → error
+ *
  * @module context/ContextValidator
  */
 
@@ -111,6 +115,7 @@ import { layoutForChecks, navigate, predicateForChecks } from './LayoutReference
 import { againstErrors } from './ValueAgainst.js'
 import { valueSetIssues } from './ValueSets.js'
 import { outcomeIssues } from './Outcomes.js'
+import { approvalIssues } from './Approvals.js'
 
 export { navigate } from './LayoutReferences.js'
 
@@ -497,6 +502,9 @@ export function validateContext(ctx, { armOf = null } = {}) {
       }
     }
   }
+
+  // ── R18: approvals (ADR-256) ────────────────────────────────────────────────
+  errors.push(...approvalIssues(ctx))
 
   // ── ADR-165 D1: stance and job function are two fields ──────────────────────
   for (const actor of ctx.actors ?? []) {

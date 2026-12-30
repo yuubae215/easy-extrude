@@ -25,6 +25,7 @@ import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { legWords, noCycleWords, paceWords, slipWords, touchWords } from '../../view/CycleWords.js'
 import { againWords, howWords, isAsked, shareWords, soFarWords, isYes, LYING, supplyCount, supplyWords } from '../../view/SupplyWords.js'
 import { changesTitle, changeWords, whyShort, whyWords } from '../../view/WhyWords.js'
+import { ConditionField } from './ApprovalFields.jsx'
 import { CHECK_WORD } from '../ContextDemo/NegotiationClusterView.jsx'
 
 /**
@@ -173,6 +174,7 @@ function DecideOnThese({ bar, narrow, onDecide }) {
   const keyring = useUIStore(s => s.context.keyring) ?? []
   const [by, setBy]   = useActingActor(actors, keyring)
   const [why, setWhy] = useState('')
+  const [condition, setCondition] = useState('')
   const ready = why.trim() !== '' && bar.told && !bar.refusal
   if (actors.length > 0 && !by && !bar.refusal) {
     return (
@@ -185,11 +187,15 @@ function DecideOnThese({ bar, narrow, onDecide }) {
   return (
     <>
       <div data-decide-why style={{ ...small, flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto' }}>
-        <NoteField label="Why these values?" value={why} narrow={narrow} onChange={setWhy} />
+        {/* Side by side: what the decision gives up stays in sight under them. */}
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ flex: 3, minWidth: 0 }}><NoteField label="Why these values?" value={why} narrow={narrow} onChange={setWhy} /></div>
+          <div style={{ flex: 2, minWidth: 0 }}><ConditionField value={condition} onChange={setCondition} placeholder="Condition" /></div>
+        </div>
         <div data-decide-says>{decideWords(bar)}{by && ` · by ${by}`}</div>
       </div>
       <button type="button" data-decide-now disabled={!ready} title={ready ? undefined : bar.refusal ?? (bar.told ? 'Write why first' : 'The answers are still being asked')}
-        onClick={() => onDecide(by || null, why)} style={{ ...press(ready), flexShrink: 0, borderColor: ready ? COLOR.factTone : COLOR.border, fontWeight: 600 }}>Decide</button>
+        onClick={() => onDecide(by || null, why, condition)} style={{ ...press(ready), flexShrink: 0, borderColor: ready ? COLOR.factTone : COLOR.border, fontWeight: 600 }}>Decide</button>
     </>
   )
 }
@@ -599,7 +605,7 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow, onChoose }) {
   )
   return (
     <div data-many-words style={{ flexShrink: 0, height: WORDS_HEIGHT, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: '10px', padding: '2px 4px 2px 8px', marginBottom: '2px', background: COLOR.surfaceSunken, borderRadius: '6px' }}>
-      {deciding ? <DecideOnThese bar={bar} narrow={narrow} onDecide={(by, reason) => callbacks.onDecideTogether?.(by, reason)} /> : why !== null
+      {deciding ? <DecideOnThese bar={bar} narrow={narrow} onDecide={(by, reason, condition) => callbacks.onDecideTogether?.(by, reason, condition)} /> : why !== null
         ? <div data-many-why style={{ ...small, flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto' }}>{why}</div>
         : stopped ? <div data-why-short style={{ flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto', fontSize: '12px', opacity: stopped.current ? 1 : 0.6 }}><b>Part {stopped.place + 1}:</b> {whyShort(stopped.why)}</div>
         : (

@@ -238,10 +238,10 @@ test('承認し終えた衝突はヘッダーの ≈ に数えない — R6 が�
   const svc = await loaded()
   const conflict = svc.getValidatorResult().conflicts.find(c => c.resolvedBy)
   const before = svc.agendaCounters().conflicts
-  await svc.approveDecision(conflict.resolvedBy, VC)
+  await svc.approveDecision(conflict.resolvedBy, { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
   assert.ok(svc.getValidatorResult().conflicts.some(c => c.ref === conflict.ref), '衝突の導出そのものは消えない')
   assert.equal(svc.agendaCounters().conflicts, before - 1)
-  await svc.unapproveDecision(conflict.resolvedBy, VC)
+  await svc.unapproveDecision(conflict.resolvedBy, '2026-12-31T00:00:00Z', VC)
   assert.equal(svc.agendaCounters().conflicts, before)
 })
 
@@ -379,6 +379,7 @@ test('議題が指す決定は、その衝突の承認済みの決定に限る�
   assert.ok(errorsOf({}, { resolves: 'v_camera_standoff' }).some(e => /not this item's conflict/.test(e)))
   const old = { ...d, agenda: [{ ...d.agenda[0], decision: undefined }], decisions: d.decisions.filter(x => x.ref !== 'd_ag_1') }
   delete old.agenda[0].decision
+  delete old.approvals
   assert.deepEqual(validateContext(old).errors, [])
   assert.equal(validateContext(old).conflicts.some(c => c.ref === conflict.ref), true)
 })

@@ -73,6 +73,7 @@
 
 - [セルが満たすべきことを書く](#セルが満たすべきことを書く)
 - [食い違う要件の間で決める](#食い違う要件の間で決める)
+- [誰が・いつ・どんな条件で認めたかを見る](#誰がいつどんな条件で認めたかを見る)
 - [まだ決まっていない範囲を、3D で見る・変える](#まだ決まっていない範囲を3d-で見る変える)
 - [案件がどう落ち着いたかを残して、ほかの案件と比べる](#案件がどう落ち着いたかを残してほかの案件と比べる)
 
@@ -623,6 +624,20 @@
 
 1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b>。
 2. 誰が何を望んでいるかを見て、値を選び、<b>Decide</b> を押します。
+
+### 誰が・いつ・どんな条件で認めたかを見る
+
+**マウスで**
+
+1. <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b> を開き、<b>Floor</b> へ。いちばん下に <b>Approvals on record</b> があります。
+2. 同じ値をもう 1 人が認めるときは <b>Add an approval</b>。
+3. 日付を残す前の承認は、日付なしで並びます。
+
+**スマホで**
+
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b> を開き、<b>Floor</b> へ。いちばん下に <b>Approvals on record</b> があります。
+2. 同じ値をもう 1 人が認めるときは <b>Add an approval</b>。
+3. 日付を残す前の承認は、日付なしで並びます。
 
 ### まだ決まっていない範囲を、3D で見る・変える
 

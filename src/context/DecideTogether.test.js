@@ -8,7 +8,7 @@ import { layoutForChecks, predicateForChecks } from './LayoutReferences.js'
 import { knobsOf, startOf, withValues } from './ManyTrial.js'
 
 const example = (name) => JSON.parse(readFileSync(new URL(`../../examples/${name}_context.json`, import.meta.url), 'utf8'))
-const SAID = { rationale: ' longer fingers ', by: 'robot_engineer', keys: 1, conflicts: [] }
+const SAID = { rationale: ' longer fingers ', by: 'robot_engineer', keys: 1, conflicts: [], at: '2026-12-31T00:00:00Z' }
 const conflictsOf = (doc) => validateContext(doc).conflicts.map(c => c.ref)
 const judged = (doc) => [layoutForChecks(doc), (doc.acceptance ?? []).map(c => predicateForChecks(c.predicate ?? {}, doc))]
 

@@ -135,7 +135,7 @@ test('提案の遷移は宣言された 3 本だけ — 終端からの復帰は
       // その `from` 状態の文書を作る (undo 用の復元経路は使わず、正規の道で運ぶ)
       let doc = addProposal(seedDoc(), seedProposal())
       if (from === PROPOSAL_STATE.APPROVED) {
-        doc = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 1 })
+        doc = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 1, at: '2026-12-31T00:00:00Z' })
       } else if (from === PROPOSAL_STATE.WITHDRAWN) {
         doc = withdrawProposal(doc, 'prop_1')
       } else if (from === PROPOSAL_STATE.REJECTED) {
@@ -144,7 +144,7 @@ test('提案の遷移は宣言された 3 本だけ — 終端からの復帰は
 
       try {
         if (to === PROPOSAL_STATE.APPROVED) {
-          approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 1 })
+          approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 1, at: '2026-12-31T00:00:00Z' })
         } else if (to === PROPOSAL_STATE.WITHDRAWN) {
           withdrawProposal(doc, 'prop_1')
         } else if (to === PROPOSAL_STATE.REJECTED) {
@@ -190,14 +190,14 @@ test('議題の遷移は宣言された 2 本だけ — 再燃は新しい議題
 
       let doc = tableConflict(seedDoc(), 'ag_1', 'conflict_v_wd', 'mech')
       if (from === AGENDA_STATE.SETTLED) {
-        doc = settleAgendaItem(doc, 'ag_1', { decidedBy: ['vision'], keyCardinality: 1 }, { nominal: 1, rationale: 'r' })
+        doc = settleAgendaItem(doc, 'ag_1', { decidedBy: ['vision'], keyCardinality: 1, at: '2026-12-31T00:00:00Z' }, { nominal: 1, rationale: 'r' })
       } else if (from === AGENDA_STATE.CLOSED_UNDECIDED) {
         doc = closeAgendaItemUndecided(doc, 'ag_1', { by: 'mech' })
       }
 
       try {
         if (to === AGENDA_STATE.SETTLED) {
-          settleAgendaItem(doc, 'ag_1', { decidedBy: ['vision'], keyCardinality: 1 }, { nominal: 1, rationale: 'r' })
+          settleAgendaItem(doc, 'ag_1', { decidedBy: ['vision'], keyCardinality: 1, at: '2026-12-31T00:00:00Z' }, { nominal: 1, rationale: 'r' })
         } else if (to === AGENDA_STATE.CLOSED_UNDECIDED) {
           closeAgendaItemUndecided(doc, 'ag_1', { by: 'mech' })
         } else {
@@ -318,7 +318,7 @@ test('未宣言の種は throw する — fall-through は「決定の不在」�
 
 test('承認は主張・状態・証憑を 1 つの文書で動かす — 分けた状態は書けない (U1)', () => {
   const doc = addProposal(seedDoc(), seedProposal())
-  const after = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 2 })
+  const after = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 2, at: '2026-12-31T00:00:00Z' })
 
   assert.deepEqual(after.requirements[0].admissible, { interval: [300, 450], source: 'stated' },
     '主張が希望値へ動いていない')
@@ -333,7 +333,7 @@ test('承認は主張・状態・証憑を 1 つの文書で動かす — 分け
 
 test('「証憑だけ残して主張を戻す」形は validator が拒否する (U1 の逆向き)', () => {
   const doc = addProposal(seedDoc(), seedProposal())
-  const approved = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 2 })
+  const approved = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 2, at: '2026-12-31T00:00:00Z' })
 
   // 手で引き剥がす — 証憑は残し、主張と提案状態だけ戻す
   const torn = {
@@ -348,7 +348,7 @@ test('「証憑だけ残して主張を戻す」形は validator が拒否する
 
 test('undo も 3 つまとめて巻き戻す — 片方だけ戻る経路が無い (U1)', () => {
   const doc = addProposal(seedDoc(), seedProposal())
-  const approved = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 2 })
+  const approved = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 2, at: '2026-12-31T00:00:00Z' })
   const undone = unapproveProposal(approved, 'prop_1')
 
   assert.deepEqual(undone.requirements[0].admissible, doc.requirements[0].admissible)
@@ -392,7 +392,7 @@ test('同一変数への提案は併存する — 後勝ちで上書きしない
   assert.equal(doc.proposals.length, 2)
 
   // 片方を承認すると、もう片方は「残るが承認できない」— 消さずに理由で止める
-  const approved = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 1 })
+  const approved = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 1, at: '2026-12-31T00:00:00Z' })
   assert.equal(approved.proposals.length, 2)
   const second = approvalGuards(approved, findProposal(approved, 'prop_2'), keyringOf(['vision']))
   assert.equal(second.ok, false)
@@ -410,9 +410,9 @@ test('差分の無い提案・理由の無い提案は構築できない (D3)', 
 
 test('署名は鍵集合の部分集合 — 持っていない鍵で決めた形は書けない (U4)', () => {
   const doc = addProposal(seedDoc(), seedProposal())
-  assert.throws(() => approveProposal(doc, 'prop_1', { decidedBy: [], keyCardinality: 0 }),
+  assert.throws(() => approveProposal(doc, 'prop_1', { decidedBy: [], keyCardinality: 0, at: '2026-12-31T00:00:00Z' }),
     /needs at least one held key/)
-  const approved = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 1 })
+  const approved = approveProposal(doc, 'prop_1', { decidedBy: ['vision'], keyCardinality: 1, at: '2026-12-31T00:00:00Z' })
   assert.equal(approved.decisions.at(-1).keyCardinalityAtDecision, 1)
 })
 

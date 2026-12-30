@@ -136,6 +136,11 @@
  *                           which picture says in 3D what the KPI counts, and the
  *                           check (`camera_sees`, `hand_fits`) it is read from: `{picture:
  *                           "view_width", check: "a_sees"}` (KPI_PICTURES; R0' asks it).
+ *
+ * ADR-256 additive field (optional, still context/0.7 — same precedent):
+ *   approvals[]             one row for each approval: `{ref: "ap_1", of: {kind, ref?,
+ *                           version?}, by?, at, values?, condition?}`. Only ever added to; an
+ *                           approval from before has none (context/Approvals.js; R18).
  */
 
 import { PROPOSAL_STATE, PROPOSAL_REF_PREFIX } from './Proposal.js'

@@ -309,12 +309,13 @@ test('an unreachable solver still records the look with seen = [] and names why'
 
 test('a change to the agreed line carries the margin core/ assessed — or says it was not assessed', async () => {
   const { agreeToLine } = await import('../context/CriteriaLine.js')
+  const said = { at: '2026-12-31T00:00:00Z' }
   const { useUIStore } = await import('../store/uiStore.js')
   const asked = []
   const offerings = [{ actor: 'b', key: 'humanClearance', from: 400, to: 200 }]
   const bff = { async criteriaTrial(req) { asked.push(req); return { ...wireAnswer(['a', 'b']), proposal: { kind: 'evaluated', baseline: 'x', proposed: 'y', offerings } } } }
   const { svc, cc } = await hearingSetup(bff, ['a', 'b'])
-  await svc.applyContextDoc(agreeToLine(agreeToLine(svc.getDoc(), 'a'), 'b'), { camera: null, renderer: null, container: null })
+  await svc.applyContextDoc(agreeToLine(agreeToLine(svc.getDoc(), 'a', said), 'b', said), { camera: null, renderer: null, container: null })
   assert.ok(svc.getDoc().criteriaAgreement?.agreed, 'the line is agreed (v1)')
   const target = { kind: 'requirement.criterion', ref: 'crit_a_takt' }
   const pushed = []

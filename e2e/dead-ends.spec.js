@@ -98,6 +98,7 @@ test('approving changes the standing in all three panels, and Properties says no
   await page.locator('[data-variable-row="v_camera_standoff"]').click()
   await page.locator('[data-open-in-requirements="v_camera_standoff"]').click()
   await openProperties(page)
+  await page.locator('[data-approve-as="vision_engineer"]').click()
   await page.locator('[data-approve-value="d_standoff"]').click()
 
   await expect(page.locator('[data-variable-row="v_camera_standoff"]')).toHaveAttribute('data-variable-standing', 'resolved')

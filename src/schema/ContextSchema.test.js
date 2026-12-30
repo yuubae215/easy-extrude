@@ -40,6 +40,7 @@ import {
   VALID_PROPOSAL_STATE,
   VALID_AGENDA_STATE,
 } from '../context/ContextDslSchema.js'
+import { APPROVAL_OF } from '../context/Approvals.js'
 import { TARGET_KIND } from '../context/Ownership.js'
 import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS } from '../context/CriteriaCatalog.js'
 import { OUTCOME_BASIS, OUTCOME_STAGE } from '../context/Outcomes.js'
@@ -216,6 +217,17 @@ test('schema proposal state enum matches VALID_PROPOSAL_STATE', () => {
 
 test('schema agenda state enum matches VALID_AGENDA_STATE', () => {
   assert.deepEqual(schema.$defs.agendaItem.properties.state.enum, [...VALID_AGENDA_STATE])
+})
+
+test('schema approval kind enum matches APPROVAL_OF, and a row without a time is rejected (ADR-256)', () => {
+  const { of } = schema.$defs.approval.properties
+  assert.deepEqual([...of.properties.kind.enum].sort(), Object.values(APPROVAL_OF).sort())
+  const row = { ref: 'ap_1', of: { kind: 'decision', ref: 'd' }, by: 'a', at: '2026-12-31T00:00:00Z', values: { v: 1 }, condition: 'after the test' }
+  const conforms = (approval) => validate({ version: 'context/0.7', approvals: [approval] })
+  assert.ok(conforms(row), JSON.stringify(validate.errors))
+  const { at: _at, ...undated } = row
+  assert.equal(conforms(undated), false)
+  assert.equal(conforms({ ...row, stands: true }), false, 'whether it stands is read, never stored')
 })
 
 test('schema claim-target kind enum matches TARGET_KIND', () => {

@@ -113,7 +113,7 @@ test('a trial is refused with blanks, for a non-end-user, and after agreement â€
   assert.match(trialGuards(blank, 'a').reasons.join(' '), /still blank/)
   assert.throws(() => recordTrial(blank, 'a'), /cannot record a trial/)
   assert.match(trialGuards(heard(['a']), 'zz').reasons.join(' '), /is not an end user/)
-  const agreed = agreeToLine(heard(['a']), 'a')
+  const agreed = agreeToLine(heard(['a']), 'a', { at: '2026-12-31T00:00:00Z' })
   assert.match(trialGuards(agreed, 'a').reasons.join(' '), /agreed to the criteria/)
 })
 
@@ -153,7 +153,7 @@ test('the pick belongs to the latest look and only to a candidate it showed', ()
   doc = recordTrial(doc, 'a', seenSnapshotOf(WIRE_CANDIDATES))
   doc = chooseCandidate(doc, 'a', 'nominal:scara-fast')
   assert.deepEqual(trialsOfActor(doc, 'a').map(t => t.chosen), ['nominal:cobot', 'nominal:scara-fast'])
-  assert.throws(() => chooseCandidate(agreeToLine(heard(['a']), 'a'), 'a', 'x'), /not tried|agreed/)
+  assert.throws(() => chooseCandidate(agreeToLine(heard(['a']), 'a', { at: '2026-12-31T00:00:00Z' }), 'a', 'x'), /not tried|agreed/)
 })
 
 test('walking back and forth without changing anything is not a new trial', () => {
@@ -207,7 +207,7 @@ test('N=2: each person\'s rounds are their own', () => {
 test('after agreement the trial half ends at the agreed snapshot; later moves are proposals (lineHistory)', () => {
   let doc = recordTrial(heard(['a']), 'a')
   doc = say(doc, 'a', { takt: { criterion: { op: '<=', value: 12 } } })
-  doc = agreeToLine(doc, 'a')
+  doc = agreeToLine(doc, 'a', { at: '2026-12-31T00:00:00Z' })
   const rounds = hearingHistory(doc)
   assert.equal(rounds.length, 1)
   assert.deepEqual(rounds[0].changes[0].to, { op: '<=', value: 12 })

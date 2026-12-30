@@ -1,6 +1,6 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { ConflictMatrix } from '../ContextDemo/ConflictMatrix.jsx'
-import { NegotiationClusterView } from '../ContextDemo/NegotiationClusterView.jsx'
+import { ApprovalSteps } from './ApprovalSteps.jsx'
 import { FormPanel } from './FormPanel.jsx'
 import { AgendaPanel } from './AgendaPanel.jsx'
 import { RaiseConflict } from './RaiseConflict.jsx'
@@ -297,14 +297,7 @@ export function ContextLayer() {
           />
         )}
         {ctx.mode === 'negotiate' && ctx.inspectorTab === FLOOR_TAB.CLUSTER && (
-          <NegotiationClusterView
-            order={ctx.resolutionOrder}
-            clusters={ctx.negotiationClusters}
-            filter={ctx.personaFilter}
-            onApprove={ref => callbacks.onApproveContextDecision?.(ref)}
-            checks={ctx.checks}
-            onSelectPlaced={id => callbacks.onSelectPlaced?.(id)}
-          />
+          <ApprovalSteps />
         )}
         {ctx.mode === 'negotiate' && ctx.inspectorTab === FLOOR_TAB.QUESTIONS && (
           <FormPanel />

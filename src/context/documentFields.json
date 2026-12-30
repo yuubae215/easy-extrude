@@ -82,6 +82,12 @@
     "$ref": "outcome"
    }
   },
+  "approvals": {
+   "type": "array",
+   "items": {
+    "$ref": "approval"
+   }
+  },
   "decisions": {
    "type": "array",
    "items": {
@@ -701,6 +707,46 @@
     },
     "keyCardinalityAtDecision": {
      "type": "integer"
+    }
+   },
+   "closed": true
+  },
+  "approval": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "of": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "decision",
+        "proposal",
+        "criteria"
+       ]
+      },
+      "ref": {
+       "type": "string"
+      },
+      "version": {
+       "type": "integer"
+      }
+     },
+     "closed": true
+    },
+    "by": {
+     "type": "string"
+    },
+    "at": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object"
+    },
+    "condition": {
+     "type": "string"
     }
    },
    "closed": true

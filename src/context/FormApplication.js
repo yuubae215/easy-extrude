@@ -162,7 +162,7 @@ export function applyQuestionAnswer(doc, question, answer) {
       // R12 (unagreed): one end user agrees to the line as it stands. The
       // transform refuses when the census is not complete or the person has
       // already agreed — the same guard the widget shows (ADR-165 D5).
-      return agreeToLine(newDoc, answer.actorRef)
+      return agreeToLine(newDoc, answer.actorRef, answer)
     }
 
     default:

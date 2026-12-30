@@ -41,14 +41,15 @@ const heard = (refs) => ({
   actors: refs.map(endUser),
   requirements: refs.flatMap(r => CRITERIA_ELEMENTS.map(e => answer(r, e))),
 })
-const agreedBy = (doc, refs) => refs.reduce((d, r) => agreeToLine(d, r), doc)
+const agreedBy = (doc, refs) => refs.reduce((d, r) => agreeToLine(d, r, SAID), doc)
 
 const takt = (owner) => ({ kind: TARGET_KIND.REQUIREMENT_CRITERION, ref: `crit_${owner}_takt` })
 const clearance = (owner) => ({ kind: TARGET_KIND.REQUIREMENT_CRITERION, ref: `crit_${owner}_humanClearance` })
 const propose = (doc, { ref = 'prop_1', by, target, to, from }) => addProposal(doc, makeProposal({
   ref, by, target, from: from ?? { op: '<=', value: 10 }, to, rationale: 'need the takt',
 }))
-const sig = (decidedBy) => ({ decidedBy, keyCardinality: decidedBy.length })
+const SAID = { at: '2026-12-31T00:00:00Z' }
+const sig = (decidedBy) => ({ decidedBy, keyCardinality: decidedBy.length, ...SAID })
 
 // ── hearing → agreed ──────────────────────────────────────────────────────────
 
@@ -58,7 +59,7 @@ test('the line cannot be agreed while anything is unheard, and the reason is nam
   const g = agreementGuards(doc, 'a', ['a'])
   assert.equal(g.ok, false)
   assert.match(g.reasons.join(' '), /2 criteria answers are still blank/)
-  assert.throws(() => agreeToLine(doc, 'a'), /cannot agree/)
+  assert.throws(() => agreeToLine(doc, 'a', SAID), /cannot agree/)
 })
 
 test('agreeing needs the person\'s own key (the act is theirs)', () => {
@@ -68,13 +69,13 @@ test('agreeing needs the person\'s own key (the act is theirs)', () => {
 })
 
 test('N=2: one agreement leaves the line hearing; the second makes it agreed v1', () => {
-  const one = agreeToLine(heard(['a', 'b']), 'a')
+  const one = agreeToLine(heard(['a', 'b']), 'a', SAID)
   assert.equal(lineStatus(one).status, LINE_STATUS.HEARING)
   assert.deepEqual(lineStatus(one).agreedBy, ['a'])
   assert.deepEqual(lineStatus(one).awaiting, ['b'])
   assert.equal(lineVersion(one), null, '合意前に版は無い')
 
-  const both = agreeToLine(one, 'b')
+  const both = agreeToLine(one, 'b', SAID)
   const s = lineStatus(both)
   assert.equal(s.status, LINE_STATUS.AGREED)
   assert.equal(s.version, 1)
@@ -83,20 +84,20 @@ test('N=2: one agreement leaves the line hearing; the second makes it agreed v1'
 })
 
 test('an agreement given to an earlier line does not carry over to a changed one', () => {
-  const one = agreeToLine(heard(['a', 'b']), 'a')
+  const one = agreeToLine(heard(['a', 'b']), 'a', SAID)
   // b edits their own answer before agreeing (still hearing — direct edit is legal)
   const edited = { ...one, requirements: one.requirements.map(r => r.ref === 'crit_b_takt' ? { ...r, weight: 5 } : r) }
   assert.equal(lineStatus(edited).pendingStale, true)
   assert.deepEqual(lineStatus(edited).agreedBy, [], '古い線への合意は数えない')
-  const after = agreeToLine(edited, 'b')
+  const after = agreeToLine(edited, 'b', SAID)
   assert.deepEqual(after.criteriaAgreement.pending.by, ['b'], '集め直しは今の人から')
   assert.equal(lineStatus(after).status, LINE_STATUS.HEARING)
 })
 
 test('agreeing twice, or after agreement, is refused', () => {
-  const one = agreeToLine(heard(['a', 'b']), 'a')
+  const one = agreeToLine(heard(['a', 'b']), 'a', SAID)
   assert.match(agreementGuards(one, 'a').reasons.join(' '), /already agreed/)
-  const both = agreeToLine(one, 'b')
+  const both = agreeToLine(one, 'b', SAID)
   assert.match(agreementGuards(both, 'a').reasons.join(' '), /already agreed \(v1\)/)
 })
 
@@ -104,7 +105,7 @@ test('the agreement is reachable through the form alone, and the form then empti
   let doc = heard(['a'])
   const q = projectForm(validateContext(doc)).find(x => x.answerKind === ANSWER_KIND.AGREEMENT)
   assert.ok(q, 'heard in full → the agreement is asked')
-  doc = applyQuestionAnswer(doc, q, { actorRef: 'a' })
+  doc = applyQuestionAnswer(doc, q, { actorRef: 'a', ...SAID })
   const result = validateContext(doc)
   assert.deepEqual(projectForm(result).filter(x => x.raisedBy.startsWith('R12')), [])
   assert.deepEqual(result.errors, [])

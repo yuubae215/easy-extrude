@@ -1,3 +1,5 @@
+import { signedNow } from './signedNow.js'
+
 /**
  * ApproveProposalCommand — the owner accepts a proposal (ADR-104 U1).
  *
@@ -20,7 +22,7 @@
  *
  * @param {import('../service/ContextService.js').ContextService} ctxService
  * @param {string} ref — the proposal ref
- * @param {{decidedBy: string[], keyCardinality: number, noApproversRequired?: boolean}} signature — from
+ * @param {{decidedBy: string[], keyCardinality: number, noApproversRequired?: boolean, condition?: string, at?: string}} signature — from
  *   `signatureForProposal()`; `null` there means the approval is refused and
  *   this command must not be built
  * @param {object} viewContext — { camera, renderer, container }
@@ -35,9 +37,10 @@ export function createApproveProposalCommand(ctxService, ref, signature, viewCon
       'Call ContextService.signatureForProposal(ref, keyring) and show its guard reasons ' +
       'instead of approving unsigned (ADR-104 D5 / PHILOSOPHY #11).')
   }
+  const said = signedNow(signature)
   return {
     label: `Approve proposal ${ref}`,
-    execute() { return ctxService.approveProposal(ref, signature, viewContext) },
-    undo()    { return ctxService.unapproveProposal(ref, viewContext, signature) },
+    execute() { return ctxService.approveProposal(ref, said, viewContext) },
+    undo()    { return ctxService.unapproveProposal(ref, viewContext, said) },
   }
 }

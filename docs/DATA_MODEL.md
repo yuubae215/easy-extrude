@@ -95,6 +95,13 @@ erDiagram
     string rationale "理由"
     string status
   }
+  approvals["承認"] {
+    string ref
+    string by "誰が"
+    string at "いつ (UTC)"
+    object values "そのときの値"
+    string condition "どんな条件で"
+  }
   acceptance["検査"] {
     string ref
     object predicate "確かめること"
@@ -112,6 +119,8 @@ erDiagram
   requirements }o--o{ variables : "範囲を絞る (constrains)"
   decisions }o--o{ variables : "値を決める (resolves)"
   actors }|--o{ decisions : "決めた (decidedBy)"
+  decisions ||--o{ approvals : "認められた (of)"
+  actors |o--o{ approvals : "認めた (by)"
   given ||--o{ entities : "値を渡す ($fact)"
   variables ||--o{ entities : "値を渡す ($variable)"
   decisions ||--o{ entities : "値を渡す ($decision)"
@@ -205,6 +214,7 @@ erDiagram
 | `requirements` | `Requirement[]` | 要求 |
 | `variables` | `Variable[]` | 変数 |
 | `decisions` | `Decision[]` | 決定 |
+| `approvals` | `Approval[]` | 誰が・いつ・どの値を・どんな条件で認めたか。1 件 1 行で、足すだけ |
 | `acceptance` | `Acceptance[]` | 検査 |
 | `specification` | `Specification` | 配置 (`layout`) と、要求から物までのたどり方 (`trace`) |
 | `version` | 決まった文字列 | 書き方の版 |

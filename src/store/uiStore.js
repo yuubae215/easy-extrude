@@ -352,6 +352,7 @@ export const useUIStore = create((set, get) => ({
     valuesToTry: 0,   // how many values of the document the bar would move (ADR-215); 0 = the bar is not offered
     valueToDecide: null,     // {conflict, nominal} the try bar hands to the Floor row, taken once by that row | null (ADR-209)
     agendaRows: [],          // ContextService.projectAgenda() — tabled conflicts ∪ live proposals
+    approvals: [],           // ContextService.approvalRecord() — what was approved, by whom and when (ADR-256)
     criteriaLine: null,      // ContextService.criteriaLine() — the line's status, version, history (ADR-165 D4/D5)
     // ── ADR-105: the discovery aggregate, which lives OUTSIDE the floor ───────
     // A `kind`-discriminated union, not three numbers (ADR-105 D2): the reader
@@ -780,6 +781,9 @@ export const useUIStore = create((set, get) => ({
     })),
     contextSetCriteriaLine: (criteriaLine) => set(state => ({
       context: { ...state.context, criteriaLine },
+    })),
+    contextSetApprovals: (approvals) => set(state => ({
+      context: { ...state.context, approvals },
     })),
     contextSetLookDrawing: (lookDrawing) => set(state => ({
       context: { ...state.context, lookDrawing },

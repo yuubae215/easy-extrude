@@ -53,7 +53,7 @@ test('a value nobody decided begins where the thing stands, as a proposal, and c
   const linked = linkPosition(doc, 'robot_pedestal', 'z', { variable: 'v_free', isNew: false, zeroAt: 0 })
   assert.deepEqual(linked.decisions.at(-1), { ref: 'd_v_free', resolves: ['v_free'], nominals: { v_free: 200 }, decidedBy: [], status: 'proposed', rationale: STOOD_NOTE })
   const values = { ...startOf(knobsOf(linked)), v_free: 250 }
-  const decided = decideTogether(linked, values, { rationale: 'Higher is better.', by: null, keys: 1, conflicts: [] })
+  const decided = decideTogether(linked, values, { rationale: 'Higher is better.', by: null, keys: 1, conflicts: [], at: '2026-12-31T00:00:00Z' })
   assert.equal(stands(decided, 'robot_pedestal').z, 250)
   assert.equal(unlinkPosition(decided, 'robot_pedestal', 'z').decisions.length, decided.decisions.length, 'a decision somebody made stays')
 })

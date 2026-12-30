@@ -40,7 +40,7 @@ test('execute() approves the decision: status agreed + matrix cell resolved', as
   const svc = new ContextService(fakeScene())
   await svc.loadContext(conflict(), VC)
 
-  const cmd = createApproveDecisionCommand(svc, 'd_standoff', VC)
+  const cmd = createApproveDecisionCommand(svc, 'd_standoff', { by: 'vision_engineer' }, VC)
   cmd.execute()
 
   assert.equal(svc.getDoc().decisions.find(d => d.ref === 'd_standoff').status, 'agreed')
@@ -51,7 +51,7 @@ test('undo() reverses the approval: status proposed + matrix cell proposed', asy
   const svc = new ContextService(fakeScene())
   await svc.loadContext(conflict(), VC)
 
-  const cmd = createApproveDecisionCommand(svc, 'd_standoff', VC)
+  const cmd = createApproveDecisionCommand(svc, 'd_standoff', { by: 'vision_engineer' }, VC)
   cmd.execute()
   cmd.undo()
 
@@ -65,7 +65,7 @@ test('approval is geometry-invariant: neither execute nor undo regenerates the s
   await svc.loadContext(conflict(), VC)
   assert.equal(scene.calls.length, 1) // initial load only
 
-  const cmd = createApproveDecisionCommand(svc, 'd_standoff', VC)
+  const cmd = createApproveDecisionCommand(svc, 'd_standoff', { by: 'vision_engineer' }, VC)
   cmd.execute()
   cmd.undo()
   assert.equal(scene.calls.length, 1) // no re-import on approve / unapprove
@@ -75,7 +75,7 @@ test('re-execute (redo) re-approves — round-trips cleanly', async () => {
   const svc = new ContextService(fakeScene())
   await svc.loadContext(conflict(), VC)
 
-  const cmd = createApproveDecisionCommand(svc, 'd_standoff', VC)
+  const cmd = createApproveDecisionCommand(svc, 'd_standoff', { by: 'vision_engineer' }, VC)
   cmd.execute()
   cmd.undo()
   cmd.execute() // redo path
