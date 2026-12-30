@@ -4,7 +4,7 @@ import { checksNaming } from '../../context/SensingCheckOffers.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
 import { valueWords } from '../../view/RangeWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
-import { Answers, NameButton, press, ValueBarShell } from './ValueBarShell.jsx'
+import { Answers, BAR_WIDTH, NameButton, press, ValueBarShell } from './ValueBarShell.jsx'
 
 /**
  * ApprovalBar — one proposed value with everything it is approved on: what it places in the
@@ -29,7 +29,7 @@ function Bar({ bar }) {
   const show      = ref => callbacks.onShowTried?.(ref)
   const asked     = checksNaming(checks, bar.placed.map(p => p.ref))
   return (
-    <ValueBarShell mark={{ 'data-approval-bar': bar.decision }} open={floorShowsContents(edge.floor)} edge={edge} title={
+    <ValueBarShell width={BAR_WIDTH.ONE_VALUE} mark={{ 'data-approval-bar': bar.decision }} open={floorShowsContents(edge.floor)} edge={edge} title={
       <>
         <b>Approve {bar.values.length === 1 ? 'a value' : `${bar.values.length} values together`}</b>
         {bar.left > 0 && <span data-approvals-left={bar.left} style={{ ...small, marginLeft: '8px' }}>then {bar.left} more</span>}

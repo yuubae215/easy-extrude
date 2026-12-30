@@ -4,7 +4,7 @@ import { COLOR } from '../../theme/tokens.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
 import { valueNoun, wantedRows, yesWords } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
-import { Answers, press, ValueBarShell } from './ValueBarShell.jsx'
+import { Answers, BAR_WIDTH, press, ValueBarShell } from './ValueBarShell.jsx'
 import { useActingActor } from './ActorPicker.jsx'
 
 /**
@@ -47,7 +47,7 @@ function Bar({ bar }) {
   const open  = floorShowsContents(edge.floor)   // under a drawer only the title row stands
 
   return (
-    <ValueBarShell mark={{ 'data-trial-bar': conflict.variable }} open={open} edge={edge} title={
+    <ValueBarShell width={BAR_WIDTH.ONE_VALUE} mark={{ 'data-trial-bar': conflict.variable }} open={open} edge={edge} title={
       <>
         <b>{drawing ? 'Drag across the place to look at' : `Try a ${noun}`}</b>
         {open && (
