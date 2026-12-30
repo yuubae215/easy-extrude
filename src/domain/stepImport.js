@@ -6,6 +6,7 @@
  *
  * @module domain/stepImport
  */
+import { fromBase64, toBase64 } from './base64.js'
 import { solidsWritten } from '../step/stepSolids.js'
 import { gzipSync, gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
 
@@ -67,15 +68,12 @@ export function fileUpTurn(up) {
 
 /** A file's bytes as `StepOriginal.file`. @param {Uint8Array} bytes */
 export function keptFile(bytes) {
-  const zipped = gzipSync(bytes, { mtime: 0 })
-  let text = ''
-  for (let i = 0; i < zipped.length; i += 0x8000) text += String.fromCharCode(...zipped.subarray(i, i + 0x8000))
-  return btoa(text)
+  return toBase64(gzipSync(bytes, { mtime: 0 }))
 }
 
 /** The file as it was, one char per byte. @param {{file: string}} original */
 export function originalText({ file }) {
-  const bytes = gunzipSync(Uint8Array.from(atob(file), c => c.charCodeAt(0)))
+  const bytes = gunzipSync(fromBase64(file))
   let text = ''
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return text

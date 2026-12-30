@@ -50,6 +50,7 @@ import { createAddProfileCommand }    from '../command/AddProfileCommand.js'
 import { createAddImportedMeshCommand } from '../command/AddImportedMeshCommand.js'
 import { StepImportController } from './StepImportController.js'
 import { StepPreviewView } from '../view/StepPreviewView.js'
+import { readElementsAside } from '../service/MeshElementsReader.js'
 import { readStepFile } from '../service/StepReader.js'
 import { createDeleteCommand }        from '../command/DeleteCommand.js'
 import { createRenameCommand }        from '../command/RenameCommand.js'
@@ -263,6 +264,7 @@ export class AppController {
     this._service.on('objectAdded',   obj       => {
       this._ctxCtrl?.noteSceneBodiesChanged()
       this._exitingAnnotations.delete(obj)
+      readElementsAside(obj)
       // The lifecycle voxels are cut from the entity's declared shape
       // (ADR-166 M5 — by type, not by corner count).
       const lifecycleBounds = boundsOf(obj.corners)

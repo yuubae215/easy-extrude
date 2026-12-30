@@ -37,7 +37,8 @@ const CORNER_COS = Math.cos(35 * Math.PI / 180)
 
 /** Which face each triangle belongs to; faces are numbered as they first appear. */
 function facesOfTriangles(indices, vertexCount) {
-  const parent = Int32Array.from({ length: vertexCount }, (_, i) => i)
+  const parent = new Int32Array(vertexCount)
+  for (let i = 0; i < vertexCount; i++) parent[i] = i
   const root = (i) => {
     while (parent[i] !== i) i = parent[i] = parent[parent[i]]
     return i
@@ -47,12 +48,38 @@ function facesOfTriangles(indices, vertexCount) {
     parent[root(indices[t + 1])] = a
     parent[root(indices[t + 2])] = a
   }
-  const numberOf = new Map()
-  return Int32Array.from({ length: indices.length / 3 }, (_, t) => {
+  const numberOf = new Int32Array(vertexCount).fill(-1), faceOf = new Int32Array(indices.length / 3)
+  for (let t = 0, count = 0; t < faceOf.length; t++) {
     const r = root(indices[t * 3])
-    if (!numberOf.has(r)) numberOf.set(r, numberOf.size)
-    return numberOf.get(r)
-  })
+    if (numberOf[r] < 0) numberOf[r] = count++
+    faceOf[t] = numberOf[r]
+  }
+  return faceOf
+}
+
+/**
+ * Numbers what it is asked about, in the order of first asking: the same numbers in,
+ * the same number out. A plain `Map` over text keys took seconds for a big shape (#624).
+ * @param {number} most  how many different ones there can be
+ * @returns {(a: number, b: number, c?: number) => number}
+ */
+function numbering(most) {
+  const size = 2 ** Math.ceil(Math.log2(most * 2 + 2))
+  const slots = new Int32Array(size), keys = new Float64Array(most * 3)   // a slot holds its number + 1; 0 = free
+  let count = 0
+  return (a, b, c = 0) => {
+    let h = Math.imul(a, 0x9E3779B1) ^ Math.imul(b, 0x85EBCA6B) ^ Math.imul(c, 0xC2B2AE35)
+    h = Math.imul(h ^ (h >>> 15), 0x2C1B3C6D)
+    for (let slot = (h ^ (h >>> 13)) & (size - 1); ; slot = (slot + 1) & (size - 1)) {
+      const n = slots[slot] - 1
+      if (n < 0) {
+        slots[slot] = count + 1
+        keys[count * 3] = a; keys[count * 3 + 1] = b; keys[count * 3 + 2] = c
+        return count++
+      }
+      if (keys[n * 3] === a && keys[n * 3 + 1] === b && keys[n * 3 + 2] === c) return n
+    }
+  }
 }
 
 /** The circle through all `points`, or null. */
@@ -188,36 +215,40 @@ export function meshElements(positions, indices) {
   const faceCount = faceOfTriangle.reduce((most, f) => Math.max(most, f + 1), 0)
 
   // A side of only one triangle is on the outline of its face.
-  const sides = new Map()
-  for (let i = 0; i < indices.length; i++) {
-    const a = indices[i], b = indices[i % 3 === 2 ? i - 2 : i + 1]
-    const key = Math.min(a, b) * vertexCount + Math.max(a, b)
-    sides.set(key, sides.has(key) ? null : { a, b, face: faceOfTriangle[Math.floor(i / 3)] })
+  const next = (i) => i % 3 === 2 ? i - 2 : i + 1
+  const sideOf = numbering(indices.length)
+  const firstAt = new Int32Array(indices.length), alone = new Uint8Array(indices.length)
+  for (let i = 0, told = 0; i < indices.length; i++) {
+    const a = indices[i], b = indices[next(i)]
+    const side = sideOf(Math.min(a, b), Math.max(a, b))
+    if (side === told) { firstAt[side] = i; alone[i] = 1; told++ } else alone[firstAt[side]] = 0
   }
 
   // The same point has a vertex in every face that meets there.
-  const nodeAt = new Map(), places = []
+  const placeOf = numbering(vertexCount), places = []
+  const welded = (at) => Math.round(positions[at] / WELD_MM)
+  const nodeOfVertex = new Int32Array(vertexCount).fill(-1)
   const nodeOf = (i) => {
-    const p = place(i)
-    const key = p.toArray().map(c => Math.round(c / WELD_MM)).join()
-    if (!nodeAt.has(key)) { nodeAt.set(key, places.length); places.push(p) }
-    return nodeAt.get(key)
+    if (nodeOfVertex[i] >= 0) return nodeOfVertex[i]
+    const node = placeOf(welded(i * 3), welded(i * 3 + 1), welded(i * 3 + 2))
+    if (node === places.length) places.push(place(i))
+    return nodeOfVertex[i] = node
   }
   const segmentsOf = Array.from({ length: faceCount }, () => [])
-  const facesAt = new Map()
-  for (const side of sides.values()) {
-    if (!side) continue
-    const a = nodeOf(side.a), b = nodeOf(side.b)
+  const lineOf = numbering(indices.length), facesAt = []
+  for (let i = 0; i < indices.length; i++) {
+    if (!alone[i]) continue
+    const a = nodeOf(indices[i]), b = nodeOf(indices[next(i)])
     if (a === b) continue
-    const key = `${Math.min(a, b)}_${Math.max(a, b)}`
-    segmentsOf[side.face].push({ a, b, key })
-    if (!facesAt.has(key)) facesAt.set(key, [])
-    facesAt.get(key).push(side.face)
+    const key = lineOf(Math.min(a, b), Math.max(a, b)), face = faceOfTriangle[Math.floor(i / 3)]
+    segmentsOf[face].push({ a, b, key })
+    if (key === facesAt.length) facesAt.push([])
+    facesAt[key].push(face)
   }
 
   // The outline of each face. Where a face meets itself (the seam of a cylinder) there is no edge.
   const outlines = segmentsOf.map((segments, face) => chains(segments.flatMap((s) => {
-    const at = facesAt.get(s.key), others = at.filter(f => f !== face)
+    const at = facesAt[s.key], others = at.filter(f => f !== face)
     if (at.length > 1 && others.length === 0) return []
     return [{ ...s, others: others.length ? others : [-1] }]
   })))
@@ -249,9 +280,9 @@ export function meshElements(positions, indices) {
     const sum = [0, 0, 0], middle = [0, 0, 0]
     let area = 0
     for (const t of triangles) {
-      const [a, b, c] = [indices[t * 3] * 3, indices[t * 3 + 1] * 3, indices[t * 3 + 2] * 3]
-      const [ux, uy, uz] = [positions[b] - positions[a], positions[b + 1] - positions[a + 1], positions[b + 2] - positions[a + 2]]
-      const [vx, vy, vz] = [positions[c] - positions[a], positions[c + 1] - positions[a + 1], positions[c + 2] - positions[a + 2]]
+      const a = indices[t * 3] * 3, b = indices[t * 3 + 1] * 3, c = indices[t * 3 + 2] * 3
+      const ux = positions[b] - positions[a], uy = positions[b + 1] - positions[a + 1], uz = positions[b + 2] - positions[a + 2]
+      const vx = positions[c] - positions[a], vy = positions[c + 1] - positions[a + 1], vz = positions[c + 2] - positions[a + 2]
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
       const size = Math.hypot(nx, ny, nz)
       sum[0] += nx; sum[1] += ny; sum[2] += nz
@@ -271,4 +302,28 @@ export function meshElements(positions, indices) {
   const corners = [...cornerNodes]
   const seamEnds = new Set(corners.flatMap((node, i) => circleNodes.has(node) ? [i] : []))
   return { vertices: corners.map(node => places[node]), seamEnds, edges, faces, faceOfTriangle }
+}
+
+/**
+ * The same lists after a trip between threads, where a `Vector3` arrives as plain data.
+ * A point that several of them share is shared again.
+ * @param {MeshElements} plain  @returns {MeshElements}
+ */
+export function revivedElements(plain) {
+  /** @type {Map<object, Vector3>} */
+  const made = new Map()
+  const point = (p) => {
+    if (!made.has(p)) made.set(p, new Vector3(p.x, p.y, p.z))
+    return made.get(p)
+  }
+  const points = (list) => list.map(point)
+  return {
+    ...plain,
+    vertices: points(plain.vertices),
+    edges: plain.edges.map(e => ({
+      ...e, points: points(e.points), round: e.round && { ...e.round, center: point(e.round.center) },
+      ball: new Sphere(point(e.ball.center), e.ball.radius),
+    })),
+    faces: plain.faces.map(f => ({ ...f, corners: f.corners && points(f.corners), center: point(f.center), loops: f.loops.map(points) })),
+  }
 }

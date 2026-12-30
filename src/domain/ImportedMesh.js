@@ -74,8 +74,21 @@ export class ImportedMesh {
   setMesh(positions, indices) {
     this._mesh = indices?.length ? { positions, indices } : null
     this._elements = null
-    this._low = new THREE.Vector3(Infinity, Infinity, Infinity)
-    for (let i = 0; i < positions.length; i += 3) this._low.min(new THREE.Vector3(positions[i], positions[i + 1], positions[i + 2]))
+    const low = [Infinity, Infinity, Infinity]
+    for (let i = 0; i < positions.length; i++) if (positions[i] < low[i % 3]) low[i % 3] = positions[i]
+    this._low = new THREE.Vector3(...low)
+  }
+
+  /** The triangles, for a reader of `elements` that works aside; null = nothing left to read. */
+  get unreadMesh() { return this._elements ? null : this._mesh }
+
+  /**
+   * Takes over what was read aside, unless the shape has got other triangles since.
+   * @param {{positions: ArrayLike<number>, indices: ArrayLike<number>}} mesh  the `unreadMesh` it was read from
+   * @param {import('./meshElements.js').MeshElements} elements
+   */
+  adoptElements(mesh, elements) {
+    if (this._mesh === mesh && !this._elements) this._elements = elements
   }
 
   /** The corners, edges and faces in the frame of the mesh, or null when it has none to tell. */
