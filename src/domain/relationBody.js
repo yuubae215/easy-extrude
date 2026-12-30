@@ -23,7 +23,7 @@
  * `null` is the declared answer, never a fallback to a default shape (原則 #31).
  *
  * Reads a live scene entity and a compiled layout object alike: the live Solid
- * keeps its centre in `_position`, the compiled one in `position`; a live frame
+ * keeps its origin in `_position`, the compiled one in `position`; a live frame
  * is a `CoordinateFrame`, a compiled one says `type: 'CoordinateFrame'`.
  *
  * @module domain/relationBody
@@ -31,7 +31,8 @@
 import { Solid } from './Solid.js'
 import { CoordinateFrame } from './CoordinateFrame.js'
 import { isRobotBaseFrame } from './robotFrames.js'
-import { sizeOfCorners } from './hollowBody.js'
+import { rotateVec3 } from './rotateVec3.js'
+import { sizeOfCorners, middleOfCorners } from './hollowBody.js'
 
 const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 })
 const POINT = Object.freeze({ x: 0, y: 0, z: 0 })
@@ -51,6 +52,18 @@ function isFrame(entity) {
 }
 
 /**
+ * Where the middle of a box is when its origin stands at `origin`. The origin is not the
+ * middle once a face was pulled in Edit Mode (ADR-040: `_position` stays, the corners move),
+ * so whoever asks for the middle asks here and never reads `_position` as one.
+ * @param {{x:number,y:number,z:number}} origin
+ * @param {{localCorners: ReadonlyArray<{x:number,y:number,z:number}>, orientation?: any}} box
+ */
+export function middleOfBody(origin, box) {
+  const off = rotateVec3(middleOfCorners(box.localCorners), quat(box.orientation))
+  return { x: origin.x + off.x, y: origin.y + off.y, z: origin.z + off.z }
+}
+
+/**
  * The body a relation reads `entity` as, or null when it has none.
  *
  * @param {any} entity  a live scene entity or a compiled layout object
@@ -60,7 +73,7 @@ function isFrame(entity) {
 export function relationBodyOf(entity) {
   if (entity instanceof Solid) {
     return {
-      center:   vec(entity._position),
+      center:   middleOfBody(entity._position, entity),
       size:     sizeOfCorners(entity.localCorners),
       rotation: quat(entity.orientation),
       inner:    entity.innerDimensions ?? null,
@@ -68,7 +81,7 @@ export function relationBodyOf(entity) {
   }
   if (entity?.type === 'Solid' && entity.position && entity.localCorners) {
     return {
-      center:   vec(entity.position),
+      center:   middleOfBody(entity.position, entity),
       size:     sizeOfCorners(entity.localCorners),
       rotation: quat(entity.orientation),
       inner:    entity.innerDimensions ?? null,

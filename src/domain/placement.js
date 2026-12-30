@@ -435,6 +435,35 @@ function bottomFaceCorners(corners) {
 }
 
 /**
+ * 足跡の角を、両隣の角へ向けて接地許容 (1 mm) ずつ内側へ寄せる。
+ *
+ * 横の面どうしが付いた 2 つの箱は、足跡の縁を共有するが重なってはいない。角そのものを
+ * 真下へ撃つと、共有する縁に当たるかは丸め次第で、横に吸着した物が相手の上へ跳ね上がった。
+ * 縁の重なりが許容以下なら「触れている」で「載っている」ではない (関係の語彙と同じ 1 mm)。
+ * 辺の半分より先へは寄せない。順序と点数は変えない。
+ *
+ * @param {{x:number,y:number}[]} points
+ * @param {{x:number,y:number}} centre
+ * @returns {{x:number,y:number}[]}
+ */
+function insetFootprint(points, centre) {
+  const angle = (/** @type {{x:number,y:number}} */ p) => Math.atan2(p.y - centre.y, p.x - centre.x)
+  const ring = [...points].sort((a, b) => angle(a) - angle(b))
+  return points.map(p => {
+    const i = ring.indexOf(p), n = ring.length
+    const out = { x: p.x, y: p.y }
+    for (const next of new Set([ring[(i + 1) % n], ring[(i + n - 1) % n]])) {
+      const dx = next.x - p.x, dy = next.y - p.y, len = Math.hypot(dx, dy)
+      if (len === 0) continue
+      const step = Math.min(SUPPORT_TOLERANCE, len / 2) / len
+      out.x += dx * step
+      out.y += dy * step
+    }
+    return out
+  })
+}
+
+/**
  * **宣言どおりに足跡を取る純粋関数** — 幾何は呼び手が渡す (原則 #3)。
  *
  * `SceneService` 側は宣言を読んで幾何を渡すだけの薄い実行系になり、種の分岐を
@@ -460,8 +489,7 @@ export function footprintSamplesFor(probe, { corners = [], worldPosition = null 
     const samples = face.map(c => ({ x: c.x, y: c.y }))
     const cx = samples.reduce((a, s) => a + s.x, 0) / samples.length
     const cy = samples.reduce((a, s) => a + s.y, 0) / samples.length
-    samples.push({ x: cx, y: cy })
-    return samples
+    return [...insetFootprint(samples, { x: cx, y: cy }), { x: cx, y: cy }]
   }
   throw new Error(
     `[placement] unknown footprint probe "${kind}". ` +

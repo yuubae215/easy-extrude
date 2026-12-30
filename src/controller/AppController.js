@@ -91,7 +91,7 @@ import { SketchDrawState }   from '../core/states/SketchDrawState.js'
 import { QuickDragState }    from '../core/states/QuickDragState.js'
 import { RectSelectState }   from '../core/states/RectSelectState.js'
 import { inferSuggestions, touchingSolidIds } from '../service/SemanticInferencer.js'
-import { relationBodyOf } from '../domain/relationBody.js'
+import { relationBodyOf, middleOfBody } from '../domain/relationBody.js'
 import { faceCorners } from '../view/ArrangementStatusMath.js'
 import { ClaimFaceEffect } from '../view/ClaimFaceEffect.js'
 import { OFFER_CAP, offerPhase, selectedOffer } from '../service/OfferChoice.js'
@@ -1020,9 +1020,10 @@ export class AppController {
       if (!corners.length) return
       const delta = new THREE.Vector3()
       if (obj instanceof Solid) {
-        // ADR-040: use _position directly — getCentroid(corners) introduces FP rounding
-        // that feeds back into _position each call (PHILOSOPHY #24 manifestation c).
-        delta[axis] = val - obj._position[axis]
+        // The field shows the middle, which `_position` is not once a face was pulled.
+        // `middleOfBody` gives exactly `_position` when none was, so nothing is averaged
+        // back into the pose (PHILOSOPHY #24 manifestation c).
+        delta[axis] = val - middleOfBody(obj._position, obj)[axis]
       } else {
         delta[axis] = val - getCentroid(corners)[axis]
       }
@@ -1797,7 +1798,7 @@ export class AppController {
               this._objDragAllStartPositions,
               delta,
               { stackAssist: this._grabHandler.stackMode, activeId: this._activeObj?.id ?? null,
-                faceAssist: this._grabHandler.faceAssist(null) },   // the hand's path (ADR-185 D1)
+                faceAssist: this._grabHandler.faceAssist(null, delta, this._objDragAllStartPositions) },   // the hand's path (ADR-185 D1)
             )
             this._grabHandler.state.stacking = stacking
             if (stackContact) this._grabHandler.state.stackContact = stackContact
@@ -4215,7 +4216,7 @@ export class AppController {
           gs.startCorners = this._corners.map(c => c.clone())
           const grabCenter = (this._activeObj instanceof CoordinateFrame)
             ? (this._service.worldPoseOf(this._activeObj.id)?.position?.clone() ?? getCentroid(this._corners))
-            : (this._activeObj instanceof Solid ? this._activeObj._position.clone() : getCentroid(this._corners))
+            : (this._activeObj instanceof Solid ? new THREE.Vector3().copy(middleOfBody(this._activeObj._position, this._activeObj)) : getCentroid(this._corners))
           gs.centroid.copy(grabCenter)
           gs.pivot.copy(grabCenter)
           gs.lastDelta.set(0, 0, 0)

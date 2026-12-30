@@ -12,6 +12,7 @@ import * as THREE from 'three'
 import { SUPPORT_TOLERANCE } from '../../domain/placement.js'
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
 import { isOriginFrame }   from '../../domain/originFrame.js'
+import { middleOfBody } from '../../domain/relationBody.js'
 import { Solid }           from '../../domain/Solid.js'
 import { MeasureLine }     from '../../domain/MeasureLine.js'
 import { gateMeasuredLine } from '../../view/ChromeGates.js'
@@ -313,7 +314,7 @@ export class GrabOperationHandler {
     // the frame's actual world location (ADR-020).
     const grabCenter = (ctrl._activeObj instanceof CoordinateFrame)
       ? (ctrl._service.worldPoseOf(ctrl._activeObj.id)?.position?.clone() ?? getCentroid(ctrl._corners))
-      : (ctrl._activeObj instanceof Solid ? ctrl._activeObj._position.clone() : getCentroid(ctrl._corners))
+      : (ctrl._activeObj instanceof Solid ? new THREE.Vector3().copy(middleOfBody(ctrl._activeObj._position, ctrl._activeObj)) : getCentroid(ctrl._corners))
     s.centroid.copy(grabCenter)
     s.pivot.copy(s.centroid)
     s.lastDelta.set(0, 0, 0)
@@ -402,17 +403,24 @@ export class GrabOperationHandler {
    * grade"), Ctrl's grid or the point snap is driving, or the active thing is
    * not a Solid. The reach is on screen (FACE_SNAP_REACH_PX at the thing's
    * depth), capped in mm (D2).
+   * The depth is the one of the place ASKED FOR (segment start + request), never
+   * of the pose on screen: a snap moves the thing, and a reach measured after it
+   * can be a hair shorter than the gap it just closed — the next apply (Confirm
+   * among them) let go again (原則 #24).
    * @param {import('three').Vector3|null} along  the constrained axis, if any
+   * @param {import('three').Vector3} delta  the requested move
+   * @param {Map<string, import('three').Vector3>|null} [startPositions]  segment-start origins
    * @returns {{capture: number, along: {x:number,y:number,z:number}|null}|null}
    */
-  faceAssist(along = null) {
+  faceAssist(along, delta, startPositions = this.state.segmentStartPositions) {
     const { _ctrl: ctrl } = this
     const s = this.state
     const obj = ctrl._activeObj
     if (ctrl._altHeld || s.faceSnapOff || s.autoSnap || ctrl._ctrlHeld || !(obj instanceof Solid)) return null
     const cam = ctrl._camera
-    if (!cam?.isPerspectiveCamera) return null
-    const depth = cam.position.distanceTo(obj._position)
+    const start = startPositions?.get(obj.id)
+    if (!cam?.isPerspectiveCamera || !start) return null
+    const depth = cam.position.distanceTo(start.clone().add(delta))
     const screenH = ctrl._sceneView?.renderer?.domElement?.clientHeight || 0
     if (!(depth > 0) || !(screenH > 0)) return null
     const mmPerPixel = (2 * depth * Math.tan((cam.fov * Math.PI) / 360)) / screenH
@@ -1092,7 +1100,7 @@ export class GrabOperationHandler {
       const _fgTension = ctrl._service.getLinkDragTension()
       if (_fgTension > 0) delta.multiplyScalar(Math.max(0.15, 1.0 - Math.min(_fgTension, 1.0) * 0.85))
     }
-    this._applyDeltaToAll(delta, this.faceAssist(null))
+    this._applyDeltaToAll(delta, this.faceAssist(null, delta))
   }
 
   /**
@@ -1155,7 +1163,8 @@ export class GrabOperationHandler {
       s.snappedTarget = null
       const _acTension = ctrl._service.getLinkDragTension()
       const _acDist    = _acTension > 0 ? dist * Math.max(0.15, 1.0 - Math.min(_acTension, 1.0) * 0.85) : dist
-      this._applyDeltaToAll(axisVec.clone().multiplyScalar(_acDist), this.faceAssist(axisVec))
+      const delta = axisVec.clone().multiplyScalar(_acDist)
+      this._applyDeltaToAll(delta, this.faceAssist(axisVec, delta))
     }
   }
 
