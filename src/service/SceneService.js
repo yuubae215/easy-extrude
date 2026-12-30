@@ -43,7 +43,7 @@ import { EventEmitter } from '../core/EventEmitter.js'
 import { SceneModel } from '../model/SceneModel.js'
 import { MeshView } from '../view/MeshView.js'
 import { Solid }   from '../domain/Solid.js'
-import { relationBodyOf } from '../domain/relationBody.js'
+import { relationBodyOf, middleOfBody } from '../domain/relationBody.js'
 import { faceSnapDelta } from '../domain/arrangementGeometry.js'
 import { Profile } from '../domain/Profile.js'
 import { createInitialCorners } from '../model/CuboidModel.js'
@@ -3671,9 +3671,11 @@ export class SceneService extends EventEmitter {
     // snap and the contact read the same body; a point (a robot base) has no
     // face, and `faceSnapDelta` declines a body without extent (ADR-185 D3).
     const active = activeId ? this._model.getObject(activeId) : null
-    const start = activeId ? segStartPositions?.get(activeId) : null
-    const shape = active && start ? relationBodyOf(active) : null
+    const origin = activeId ? segStartPositions?.get(activeId) : null
+    const shape = active && origin ? relationBodyOf(active) : null
     if (!shape) return null
+    // The snapshot is the body's ORIGIN; the faces lie around its MIDDLE.
+    const start = middleOfBody(origin, active)
     const center = { x: start.x + worldDelta.x, y: start.y + worldDelta.y, z: start.z + worldDelta.z }
     const subject = { ...shape, center }
     const partners = []

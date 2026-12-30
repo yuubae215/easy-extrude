@@ -699,6 +699,10 @@ return obj._position.clone()
 
 `getCentroid(corners)` / `avg(corners)` accumulates FP error and must NOT be used for geometry traversal, SpatialLink endpoints, snap, undo/redo, or constraint solver inputs (Verification). Permitted only for N-panel display, label positioning, heuristic proximity, and visual-only annotations (Validation). For Solid: use `obj._position` (ADR-040); for CF: use `_worldPoseCache.get(id).position`. See `docs/code_contracts/architecture.md` §"Centroid Is Validation-Only".
 
+**The origin is not the middle.** `extrudeFace` moves corners and leaves `_position` (ADR-040), so after a pulled side `_position` is off the middle by half the pull. Code that puts a size around a centre (the face snap, relations, a typed Location) must ask `middleOfBody(origin, solid)` in `src/domain/relationBody.js`; pairing `sizeOfCorners` with `_position` reads a box that is not where it is drawn. It derives the middle from the body-frame corners, so no world average enters the pose, and returns `_position` itself when nothing was pulled. Asked by `src/domain/relationBody.test.js` and `e2e/snap-pulled-phone.spec.js`.
+
+**The stack footprint is 1 mm inside the bottom face** (`insetFootprint` in `src/domain/placement.js`). Two boxes side by side share an edge and overlap nowhere; a ray shot at the shared corner hit the neighbour or not by rounding, and a box laid flat beside another jumped on top of it.
+
 ## _hitAnyEntityForLink Must Prioritise CoordinateFrame Over Parent Solid
 
 - **Principle**: CFs are visually rendered on top of (and often at the origin of) their parent Solid. A cuboid raycast (step 1) reaches the Solid first, making it impossible for the user to select a CF as a link target by tapping.

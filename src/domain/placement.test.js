@@ -416,6 +416,17 @@ test('bottomFaceAndCentroid は最下面だけを採る — 傾いた実体の�
   assert.deepEqual(samples[4], { x: 1, y: 1 }, '重心は最下面の重心')
 })
 
+test('足跡の角は 1 mm 内側 — 縁を共有するだけの隣には載らない', () => {
+  const probe = { footprint: FOOTPRINT_PROBE.BOTTOM_FACE_AND_CENTROID }
+  const box = (w, d) => [[0, 0], [w, 0], [w, d], [0, d]].map(([x, y]) => ({ x, y, z: 0 }))
+  assert.deepEqual(footprintSamplesFor(probe, { corners: box(100, 40) }),
+    [{ x: 1, y: 1 }, { x: 99, y: 1 }, { x: 99, y: 39 }, { x: 1, y: 39 }, { x: 50, y: 20 }])
+  // 許容より細い物は中央線まで (裏返らない)。
+  for (const s of footprintSamplesFor(probe, { corners: box(100, 1) })) assert.equal(s.y, 0.5)
+  // 傾いて角 1 点で立つ物は、その点のまま。
+  assert.deepEqual(footprintSamplesFor(probe, { corners: [{ x: 3, y: 4, z: 0 }, { x: 9, y: 9, z: 5 }] }), [{ x: 3, y: 4 }, { x: 3, y: 4 }])
+})
+
 test('originPoint は world 原点 1 点、原点が無ければ 0 点 (推測で足跡を作らない)', () => {
   const probe = { footprint: FOOTPRINT_PROBE.ORIGIN_POINT }
   assert.deepEqual(footprintSamplesFor(probe, { worldPosition: { x: 3, y: 4, z: 5 } }), [{ x: 3, y: 4 }])
