@@ -6,7 +6,7 @@
  * goes out. A document that is only replaced by another one takes nothing out.
  */
 import { createDocEditCommand } from '../command/DocEditCommand.js'
-import { decidedValue, draftOutcome, OUTCOME_STAGE, outcomeFrom, whyNotSave, withOutcome, withoutOutcome } from '../context/Outcomes.js'
+import { decidedValue, draftOutcome, OUTCOME_STAGE, outcomeFrom, whyNotSave, withOutcome, withoutOutcome, withRatios } from '../context/Outcomes.js'
 import { openManyTrial } from '../service/ManyTrialClient.js'
 import { changeShelf, readShelf } from '../service/ResultsShelf.js'
 import { useUIStore } from '../store/uiStore.js'
@@ -64,12 +64,12 @@ export class OutcomeController {
     this._show({ face: OUTCOME_FACE.LIST, results: readShelf(), inFile: this._inFile.map(o => o.ref), kept, back: stage?.claim === SCREEN_CLAIM.LAUNCH_HOME || (outcome?.back ?? false) })
   }
 
-  /** @param {{stage: string, project: string, entered: Record<string, number>, why: string}} said */
+  /** @param {{stage: string, project: string, entered: Record<string, number>, why: string, ratios: Record<string, Record<string, number>>}} said  `ratios` go to the people of the document too, in the same step */
   async save(said) {
     const on = useUIStore.getState().outcome, { ctxService } = this._deps
     if (on?.face !== OUTCOME_FACE.RECORD || (on.told === 'asking' && said.stage === OUTCOME_STAGE.DECIDED) || whyNotSave(on.draft, said)) return
     const outcome = outcomeFrom(on.draft, { ...said, ref: `out_${crypto.randomUUID()}`, on: today() }), before = ctxService.getDoc()
-    const ok = await this._deps.run(this._edit(before, withOutcome(before, outcome), 'Record result'), 'Could not record the result')
+    const ok = await this._deps.run(this._edit(before, withOutcome(withRatios(before, on.draft, said.ratios), outcome), 'Record result'), 'Could not record the result')
     if (ok) this.showResults({ kept: outcome.ref })
   }
 
