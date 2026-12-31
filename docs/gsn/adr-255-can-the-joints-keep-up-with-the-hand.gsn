@@ -3,7 +3,7 @@ GOALS adr255_can_the_joints_keep_up_with_the_hand
 goal AWayTheJointsCannotFollowSaysNo
 uuid 55c139fc-879a-4e2b-a8b9-dca40125123a
 summary "ADR-255 は L_blind を下げる: 関節が限界を超えて実機が止まる組は、決める前に no と分かり、どの関節がどこで何のせいで超えるかが読める"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-255, term-l-blind, change-diagnosis
 artifacts
 - "docs/adr/ADR-255-can-the-joints-keep-up-with-the-hand.md"
@@ -59,7 +59,7 @@ artifacts
                 goal StageTrial
                 uuid c19d088a-a9be-4a15-8e8a-1f0b49fee2a8
                 summary "当事者が自分のスマホで、joints keep up と can pick up の図から、関節がどこで超えるか、腕がなぜ動けないかを読める"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid 9cef3448-b7ba-4e18-8c4f-2d534308c4ef
@@ -67,11 +67,11 @@ artifacts
 
                     assumption PressJointsKeepUpOnThePhone
                     uuid 5824790a-5921-4417-a8a0-f6462771ab0c
-                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで Arm の joints を押し、v_robot_distance を 700 にして、何が足りないかが図だけで分かるかを答える。次に Arm の pick up を押し、v_robot_distance を 800、v_lift を 200 にして、腕がなぜ止まるかが分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+                    summary "Robot Cell — Decide Together のバーで Arm の joints を押し、v_robot_distance を 700 にして、何が足りないかが図だけで分かるかを答える。次に Arm の pick up を押し、v_robot_distance を 800、v_lift を 200 にして、腕がなぜ止まるかが分かるかを答える。迷った箇所も聞く"
 
-                    solution TheTrialIsAsked
+                    solution TheTrialOnThePhone
                     uuid 130ab3d7-1a49-4c18-9693-e62485037757
-                    summary "ADR-255 の検証の節が、まだ確かめていないと書く"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「はい、図はわかりやすくなってると思います」 (印の言葉を直した後) / 直した点: 3D の印と一覧の行を同じ丸で結んだ (PR #633)、印を加速度と部品からの距離だと分かる言葉にした (PR #638) / 迷った箇所: 入口の Try values together の場所、singularity 6 が原因の行かどうか、加速度を速さと、181 mm を通り数と読んだ (2026-12-31)"
                     artifacts
                     - "docs/adr/ADR-255-can-the-joints-keep-up-with-the-hand.md"
 
