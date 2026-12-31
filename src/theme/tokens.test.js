@@ -258,6 +258,7 @@ const SELECTION_PAINTERS = [
  * deliberate exclusion if nobody writes one down (原則 #29 / ADR-102).
  */
 const ACCENT_NON_PAINTERS = [
+  { key: 'src/components/Outcomes/OutcomeScreen.jsx', why: 'the stage and the job in effect, and the one button that goes on — a choice in a form, not an entity selection (ADR-254)' },
   { key: 'src/components/NPanel/ChoiceSelect.jsx',  why: 'keyboard focus ring, and the choice in effect in a list — a value of the field, not an entity selection' },
   { key: 'src/components/NPanel/PickerSurface.jsx', why: 'keyboard focus ring on the picker search field' },
   { key: 'src/components/NPanel/NPanelGeneric.jsx', why: 'keyboard focus ring on a numeric input' },

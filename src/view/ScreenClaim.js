@@ -97,6 +97,8 @@ export const SCREEN_CLAIM = Object.freeze({
   CONTEXT_TEMPLATE_GALLERY: 'context-template-gallery',
   /** やりたいことから操作を引くヘルプ (ADR-249)。 */
   HELP:                     'help',
+  /** 結果を記録する / 記録を並べて見る (ADR-254)。 */
+  RESULTS:                  'results',
   /** 初回ジェスチャヒント (touch のみ、10 秒で自動退場)。 */
   GESTURE_HINT:             'gesture-hint',
   /** 初出の語の説明 — 実画面の該当箇所を照らす (語ごとに 1 度だけ — ADR-188)。 */
@@ -129,6 +131,11 @@ export const CLAIM_DECLARATION = Object.freeze({
     tier: SCREEN_TIER.STAGE,
     component: 'src/components/Help/HelpScreen.jsx',
     why: '読むあいだ画面を占め、読み終えたら閉じて手を動かす (ADR-249)。起動ホームや New Project と同時に立つ意味が無い。',
+  }),
+  [SCREEN_CLAIM.RESULTS]: Object.freeze({
+    tier: SCREEN_TIER.STAGE,
+    component: 'src/components/Outcomes/OutcomeScreen.jsx',
+    why: '記録と一覧は 1 つの面の 2 つの顔 (ADR-254)。3D を見ながらする操作ではなく、起動ホームやヘルプと同時に立つ意味が無い。',
   }),
   [SCREEN_CLAIM.GESTURE_HINT]: Object.freeze({
     tier: SCREEN_TIER.COACH,

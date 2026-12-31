@@ -1,0 +1,191 @@
+GOALS adr_254_a_project_keeps_how_it_turned_out
+
+goal HowProjectsTurnedOutIsReadSideBySide
+uuid 81381611-dce7-42ed-ae66-6a2c72583780
+summary "ADR-254 は L_blind を下げる: 誰のどんな基準に対して、どの値で、どう落ち着いたかを、ほかの案件と並べて読める"
+state ToBeDeveloped
+labels schema-adr, adr-254, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-254-a-project-keeps-how-it-turned-out.md"
+
+    context TheFileKnewOnlyToday
+    uuid f670e115-fd83-4b2c-9a93-f0a23861deca
+    summary "現状: 要件ファイルは今の決定だけを持ち、日付も実際の QCDS も残らない。前の案件と比べるには、ファイルを 1 つずつ開くしかない (2026-12-31)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 66397825-63a1-4bd8-a9d7-d2a7dd9682cf
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 63a614e6-c766-4850-abf7-988d2960d18d
+        summary "結論まで安く速く着く: 作る前に画面の見本を見せて範囲を選んでもらい、ログインもサーバも作らずに始める"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 88d472ad-3441-4261-8d94-c6879f34feed
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 905e9ef6-8a16-4a27-92fb-510cd02c478a
+                summary "1 段で、記録から一覧までがスマホ幅で通ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid c997713c-a709-41c2-9522-7ea517502094
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 491c10c0-15b8-424c-8222-378d587f454a
+                    summary "記録の形と、見本のセルの数字が検査の答えと同じことを問う"
+                    artifacts
+                    - "src/context/Outcomes.test.js"
+
+                goal StageTrial
+                uuid 7a8b0465-fce6-4fed-98ae-7a35cca3283d
+                summary "当事者が自分のスマホで、案件の結果を残し、並べて見て役に立つかを答える"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 49c1af0f-9c0d-49dd-9dfb-8576e6fb538d
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption TheOwnerRecordsAResultOnThePhone
+                    uuid 4d4035a5-7ba2-4b41-98c1-44e37ab9fe30
+                    summary "当事者の実利用待ち (スマホで): 見本の Decide together を開き、Record result で設備費などを入れて保存し、Results で並べて見る。入力が面倒でないか、一覧で知りたいことが読めるかを答える。結果を試用の記録として solution に書き、owner-trial を外す。満期=DATE:2027-01-20"
+
+                    solution TheTrialIsNamed
+                    uuid f77a87be-1c68-4e55-b356-c4ce2a5689cf
+                    summary "ADR-254 の「見逃すもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-254-a-project-keeps-how-it-turned-out.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid d22d327c-635a-4e4b-9b11-60af4651a50e
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 2b7bcbab-d035-469e-afa9-0fabdcd85996
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid ea1b2546-e02b-429c-a511-5ca20174de5b
+                summary "記録はある日の写しで、文書の何も参照しない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid d868778e-a222-45cc-ba1a-7645b5c615aa
+                    summary "一般形: 起きた事は書き足すだけで、後から書き換えない"
+
+                    justification D1Rejected
+                    uuid 54fec8a2-da46-459d-90dc-94ad30cc3b96
+                    summary "却下: 今の文書への参照で持つ — 要件や値を変えると過去が変わる"
+
+                    solution D1Evidence
+                    uuid 23693403-583d-42c3-9623-0466071b5163
+                    summary "文書から全部を消しても、記録が変わらず読めることを問う"
+                    artifacts
+                    - "src/context/Outcomes.test.js"
+                    - "src/schema/ContextSchema.test.js"
+
+                goal D2Decision
+                uuid 520a0f0f-6ee0-482d-b5fa-e3a667532257
+                summary "数字は出所を名乗り、空欄は空欄のまま残る"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 42396b6f-7df4-45d7-acd1-002870b91607
+                    summary "一般形: 値と一緒に、その値の出所を持つ"
+
+                    justification D2Rejected
+                    uuid 94598a3d-144a-4236-a08e-c3476a9f3d9e
+                    summary "却下: 分からない要素に仮の値を入れる — 後の推薦が仮の値を学ぶ"
+
+                    solution D2Evidence
+                    uuid 38aa26b3-335e-4a78-916e-e80843c3b604
+                    summary "空欄・計算・手入力・実測が別々に残ることを問う"
+                    artifacts
+                    - "src/context/Outcomes.test.js"
+
+                goal D3Decision
+                uuid 9478114e-1e58-4e18-ad43-43818f3c1428
+                summary "ファイルが正本で、ブラウザの一覧はその写し"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 756751ca-c6a9-455f-a1fe-4a1f2fe66077
+                    summary "一般形: 正本 1 つと、作り直せる索引。崩れ: 索引が端末ごとに分かれ、全部を見る 1 つの一覧は無い"
+
+                    justification D3Rejected
+                    uuid 4a2f0d24-9170-4ea2-add7-442dfbefb7f7
+                    summary "却下: ブラウザだけに残す — データが消えると記録も失われる"
+
+                    solution D3Evidence
+                    uuid 86d3cab3-6bc1-4ae8-a6c3-c3818822bc8c
+                    summary "二度入れて 1 件、消えた一覧がファイルから戻ることを問う"
+                    artifacts
+                    - "src/service/ResultsShelf.test.js"
+                    - "e2e/results-phone.spec.js"
+
+                goal D4Decision
+                uuid 86a4dde1-2a39-418d-973c-49ee40592b49
+                summary "決めたときと動かした後は、同じ形の別の記録"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 94b53e47-6582-4b15-8b19-c3fa28e2c33f
+                    summary "一般形: 見込みと実績を同じ欄で持ち、上書きしない"
+
+                    justification D4Rejected
+                    uuid f2e1764f-e20c-45b1-98a4-ae7a745c56d9
+                    summary "却下: 同じ記録に実績を書き足す — 決めたときの見込みが消える"
+
+                    solution D4Evidence
+                    uuid 06ea87bf-f50c-4c5e-a8d7-1a83dafced82
+                    summary "動かした後の記録に、計算した値が実際として入らないことを問う"
+                    artifacts
+                    - "src/context/Outcomes.test.js"
+                    - "e2e/results-phone.spec.js"
+
+                goal D5Decision
+                uuid c3295fb4-3d78-484f-89f1-912aee73e9fa
+                summary "期待に届いたかは残さず、読むときに人ごとに出す"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 041b563a-80c6-4c51-953f-7519733bb441
+                    summary "一般形: 導出は保存しない"
+
+                    justification D5Rejected
+                    uuid afd1a23c-21d8-4b3d-a6a4-9ede8c594283
+                    summary "却下: 合計点を付ける — 重みの組み合わせ方を隠して決めることになる"
+
+                    solution D5Evidence
+                    uuid 7a391e56-1e14-4758-bd21-4cc88dd86976
+                    summary "同じ数字が 1 人には届き、別の 1 人には届かないことを問う"
+                    artifacts
+                    - "src/context/Outcomes.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid d59466db-dd71-4540-a323-6092cd19e076
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 50362b6c-cdc5-46a6-9d7e-597cdee7a8ce
+            summary "残しと崩れごとに論じる"
+
+                goal TheListIsOneDevicesOwn
+                uuid b9cb44ca-5060-4b09-abe3-a428fd2b4202
+                summary "一覧が端末ごとに分かれることを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 40a872aa-13c3-4ce0-9c66-d9bd5403ca02
+                    summary "崩れを開き直す条件: 使う人が 2 人以上になるか、当事者がスマホと PC で同じ一覧を求めた"
+
+                    solution WhatIsAskedOfIt
+                    uuid 7aad6d9f-3c7c-4541-979c-8b7ec06faa13
+                    summary "消えた一覧が、ファイルを開くと戻ることを見る"
+                    artifacts
+                    - "e2e/results-phone.spec.js"

@@ -272,6 +272,7 @@ This directory records the project's design decisions.
 | [ADR-251](ADR-251-the-help-shows-the-button-and-draws-the-gesture.md) | **ヘルプは、ボタンの絵を見せ、指の動きを図にする** (当事者「図つき？」2026-12-30。D1 ボタンの名前に絵を並べる。D2 図は指の動きと 2 つの物の関係だけ。D3 絵の食い違いは検査が落とす) | Accepted | 2026-12-30 | ADR-249, ADR-100 |
 | [ADR-252](ADR-252-the-help-is-read-on-github-too.md) | **ヘルプは GitHub でも読める。書くのは 1 か所** (当事者「Github にも載せたいね」2026-12-30。D1 ページは `pnpm gen:help` が作る。D2 違えばテストが落ちる。D3 マウスとスマホを両方並べる。D4 README に入口) | Accepted | 2026-12-30 | ADR-249, ADR-251, ADR-245 |
 | [ADR-253](ADR-253-the-help-is-read-in-japanese-or-english.md) | **ヘルプは日本語でも英語でも読める** (当事者「日本語、英語両対応に」2026-12-30。D1 ボタンの名前は画面のまま。D2 初めは端末の言葉、ボタンで切り替え。D3 同じボタンと手順の数を検査が問う。D4 GitHub のページも 2 つ) | Accepted | 2026-12-30 | ADR-161, ADR-249, ADR-252 |
+| [ADR-254](ADR-254-a-project-keeps-how-it-turned-out.md) | **案件がどう落ち着いたかを残し、ほかの案件と並べて見る** (当事者の選択 2026-12-31。D1 文書に `outcomes[]`、ある日の写しで何も参照しない。D2 数字は出所を名乗り、空欄は空欄のまま。D3 ファイルが正本、ブラウザの一覧は写し。D4 決めたときと動かした後は別の記録。D5 届いたかは読むときに人ごとに出す) | Accepted | 2026-12-31 | ADR-165, ADR-218, ADR-219 |
 
 ## How to Add a New ADR
 

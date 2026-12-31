@@ -110,6 +110,7 @@ import { arrangementWorldOf } from '../layout/ArrangementReport.js'
 import { layoutForChecks, navigate, predicateForChecks } from './LayoutReferences.js'
 import { againstErrors } from './ValueAgainst.js'
 import { valueSetIssues } from './ValueSets.js'
+import { outcomeIssues } from './Outcomes.js'
 
 export { navigate } from './LayoutReferences.js'
 
@@ -661,6 +662,9 @@ export function validateContext(ctx, { armOf = null } = {}) {
 
   // ── R17: kept sets of values (ADR-218) ───────────────────────────────────────
   errors.push(...valueSetIssues(ctx))
+
+  // ── R18: how the project turned out (ADR-254) ────────────────────────────────
+  errors.push(...outcomeIssues(ctx))
 
   // ── R5: blocked acceptance checks ────────────────────────────────────────────
   for (const check of ctx.acceptance ?? []) {
