@@ -51,7 +51,7 @@ const HAND = { row: 24, across: 112, spare: 1.3, jaw: 6, seen: 3 }
 /** What each joint is asked for: a line each, how wide all it can do is drawn, and how much past that at most; the longest words under the list, so that the plate keeps its size. */
 const LOAD = { row: 17, all: 84, past: 34, letters: 24 }
 /** How the ways to hold end: a line each, and how wide all of them are drawn; the longest title, so that the plate keeps its size. */
-const HOLDS = { row: 17, all: 72, name: 12, count: 3, letters: 24 }
+const HOLDS = { row: 17, all: 72, name: 12, count: 3, ring: 18, letters: 27 }
 /** The corner of `cornersOf` at the other end of the edge along x, y, z. */
 const OTHER_END = { x: 4, y: 2, z: 1 }
 
@@ -275,7 +275,7 @@ export class KpiPictureView {
 
   /** How many ways to hold the part end how, and one the arm cannot do: as far as it gets drawn whole, the rest of the straight way dashed. */
   _holds(picture) {
-    const { ways, ends, stuck, part } = picture, words = holdWords(picture)
+    const { ways, ends, stuck, shown, part } = picture, words = holdWords(picture)
     this._points = part.position ? cornersOf(part) ?? [vec(part.position)] : []
     if (stuck) {
       const tip = vec(stuck.tip), on = (/** @type {number} */ far) => tip.clone().addScaledVector(vec(stuck.away), far), stop = on(stuck.along ?? 0)
@@ -284,16 +284,24 @@ export class KpiPictureView {
       this._points = [...this._points, tip, on(stuck.of ?? 0)]
       this._mark(stop, words.spot, COLOR.cautionTone, COLOR.cautionTone, { 'data-stuck': stuck.why })
     }
-    const left = 10 + HOLDS.name * LETTER + 6, top = 28, width = Math.max(left + HOLDS.all + 6 + HOLDS.count * LETTER + 8, 18 + HOLDS.letters * LETTER)
-    this._plate = { width, height: top + ends.length * HOLDS.row + 6 }
+    const left = 10 + HOLDS.name * LETTER + 6, top = 28, width = Math.max(left + HOLDS.all + 6 + HOLDS.count * LETTER + HOLDS.ring + 4, 18 + HOLDS.letters * LETTER)
+    this._plate = { width, height: top + (ends.length + 1) * HOLDS.row + 10 }
     const inset = this._inset(words.title, width, this._plate.height, null)
     ends.forEach(({ end, ways: n }, i) => {
       const y = top + i * HOLDS.row, no = end !== 'works'
       this._text(words.ends[i], 10, y + 11, n ? COLOR.textPrimary : COLOR.textSecondary, inset)
       if (n) this._el('rect', { x: left, y: y + 2, width: Math.max(2, n / ways * HOLDS.all), height: 10, fill: no ? COLOR.cautionTone : TONE, 'data-end': end }, inset)
       this._text(String(n), left + HOLDS.all + 6, y + 11, n ? COLOR.textPrimary : COLOR.textSecondary, inset)
+      if (end === shown) this._ring(left + HOLDS.all + 6 + HOLDS.count * LETTER + 10, y + 7, inset, { 'data-shown': end })
     })
+    // Under the list the same ring says what the one in the 3D view is.
+    const y = top + ends.length * HOLDS.row + 4
+    if (stuck) this._ring(15, y + 7, inset)
+    this._text(words.under, stuck ? 26 : 10, y + 11, COLOR.textPrimary, inset)
   }
+
+  /** The ring of a place in the 3D view, beside the words that are about it. */
+  _ring(cx, cy, parent, attributes = {}) { this._el('circle', { cx, cy, r: 5, fill: COLOR.surface, stroke: COLOR.cautionTone, 'stroke-width': 2.5, ...attributes }, parent) }
 
   /** A ring at a place of the way, with its words beside it on the side that has room. */
   _mark(place, words, tone, color, attributes) {
