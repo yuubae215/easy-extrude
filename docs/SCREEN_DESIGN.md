@@ -274,6 +274,8 @@ gate module.
   there; where no way gets that far, the ring stands where the hand would be, with `6 mm out of reach`. The line of the list it belongs to has the same ring, and under the list
   stands `came nearest, shown in 3D`, for that line need not be the longest; on a yes `one that works is enough`. Where ways only touch something, the arm stands in
   the one that lacks the least room, the ring stands where it touches, with `2 mm more room needed`, and the line `touches` has the ring (D8). `can carry` shows the same where it already fails at one of the two.
+- **The arm against itself (ADR-260):** where nothing around is in the way and the arm would touch itself, the reasons say `the wrist 1 link touches the arm's own shoulder link`, without the marks a
+  thing of the cell is named in; the 3D view shows that pose with the ring where the two meet. Such an answer has no `Check pose`, for that asks only about what stands around.
 - **The pose looked at by another tool (ADR-259):** an answer about touching, pressed, has `Check pose` beside `Back`. Pressed, the first lines say
   `Rapier agrees, for this pose only: the nearest is tool finger to “tray”, 30 mm.`, or in the colour of caution `Rapier disagrees, …` or `Not checked: …`; under them what was not
   looked at, then the reasons as before. Nothing changes place, the count stays, and the words go when a value moves. An answer that says nothing about touching has no such button.

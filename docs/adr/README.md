@@ -278,6 +278,7 @@ This directory records the project's design decisions.
 | [ADR-257](ADR-257-earlier-projects-that-cared-about-the-same.md) | **大事にする物が似た前の案件を、例として見せる** (当事者の同意 2026-12-31。D1 比重で移す点の数が 10 点まで。D2 比重を型の言葉で出し、残さない。D3 例で、助言ではない。D4 並べる値は名前と単位が同じ物だけ) | Accepted | 2026-12-31 | ADR-254, ADR-165, ADR-176 |
 | [ADR-258](ADR-258-a-project-names-its-equipment-and-keeps-the-numbers.md) | **機器の値は台帳に 1 つ。案件は型番と版で名乗り、数字は案件にも残す** (当事者「よいです」2026-12-31。D1 1 行 = 1 つの型番の 1 つの版で、書き換えない。D2 案件に `equipment: {model, rev}` と数字の写し。D3 新しい版は知らせるだけで、違いを見て取り込む。D4 案件が決めた値は変えない。D5 台帳はブラウザとファイル。D6 無い版は無いと言う。D7 載せるのは機器の数字だけ) | Accepted | 2026-12-31 | ADR-197, ADR-228, ADR-254, ADR-256 |
 | [ADR-259](ADR-259-a-proof-function-is-asked-over-a-contract.md) | **証明の関数は、約束ごしに足せるようにする。最初は、見えている姿勢を別の道具でも確かめる** (当事者の返事 2026-12-31。D1 表示・約束・関数に分ける。D2 答えは根拠をデータで持つ。D3 ブラウザの中で動き、押したときに読み込む。D4 見せている姿勢 1 つを聞き、答えも yes の数も変えない。D5 落ちた・来ないは「言えない」) | Accepted | 2026-12-31 | ADR-082, ADR-214, ADR-215 |
+| [ADR-260](ADR-260-the-arm-may-not-touch-itself.md) | **腕は自分にも当たってはいけない** (当事者の返事 2026-12-31。D1 間に関節が 2 つ以上ある組を全部見て、いつも重なる組は形から求めて外す。D2 触れたら当たりで、余裕は 0 mm。D3 当たる姿勢だけを外す。D4 わけの文は先にまわりの物を言う。D5 別の道具への問いには渡さない) | Accepted | 2026-12-31 | ADR-197, ADR-214, ADR-221, ADR-255, ADR-259 |
 
 ## How to Add a New ADR
 

@@ -27,7 +27,7 @@
 import { armFormOf, forwardKinematicsChain, inverseKinematics, withinJointLimits } from './urKinematics.js'
 import { countUnreached, firstHit, LINE_STEP_MM, PHASE } from './approachSurvey.js'
 import { continueFrom, stopBetween, whyNoPose } from './cannotMove.js'
-import { posedParts, touches, axesOf, placeBetween } from './armBody.js'
+import { isOwnPart, posedParts, selfHit, selfPair, touches, axesOf, placeBetween } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { mmToM } from '../domain/worldUnits.js'
 import { strokeTakes } from '../domain/robotHand.js'
@@ -205,7 +205,7 @@ export function holdsAt(o) {
     const posed = posedParts(o.arm.body, o.tool, o.base, q)
     const { arm, tool } = posed.turning(0)
     const holds = (/** @type {{part: string}} */ p) => p.part === 'tool finger' || p.part === 'tool cup'
-    return firstHit(asked, [...posed.fixed, ...arm, ...tool.filter(p => !holds(p))], tool.filter(holds))
+    return firstHit(asked, [...posed.fixed, ...arm, ...tool.filter(p => !holds(p))], tool.filter(holds)) ?? selfHit(o.arm.body, o.base, [...posed.fixed, ...arm, ...tool])
   }
 }
 
@@ -251,7 +251,8 @@ export function surveyGrips(o) {
 
 /**
  * Of the ways to hold that touch something, the one that came nearest to working: with the least less
- * room around everything it would have held. Of those as near as each other the arm that a person
+ * room around everything it would have held. An arm that meets itself is not helped by room around the
+ * others: it is shown only where every way ends so. Of those as near as each other the arm that a person
  * would choose over a level table: the elbow up, then the hand leaning least, then the wrist on the
  * side of the base (ADR-255 D8). It chooses what is SHOWN, after every way has failed; no answer reads it.
  * @param {HoldInput & {grips: Grip[]}} o  asked already, and none of them works
@@ -277,7 +278,7 @@ export function nearestTouch(o) {
     way.short = works
     least = Math.min(least, works)
   }
-  const near = ways.some(w => w.short !== null) ? ways.filter(w => w.short !== null && w.short <= least + AS_NEAR) : ways
+  const near = ways.some(w => w.short !== null) ? ways.filter(w => w.short !== null && w.short <= least + AS_NEAR) : ways.some(w => !isOwnPart(w.stop.by)) ? ways.filter(w => !isOwnPart(w.stop.by)) : ways
   const rank = near.map(w => ({ ...w, ...standsHow(o, w.stop.stoppedAt) }))
     .sort((a, b) => Number(b.elbowUp) - Number(a.elbowUp) || a.grip.lean - b.grip.lean || Number(b.wristIn) - Number(a.wristIn))
   if (!rank.length) return null
@@ -290,6 +291,11 @@ function placeOf(o, joints, name, by) {
   if (name === HELD_PART) return o.part.center
   const posed = posedParts(o.arm.body, o.tool, o.base, joints), last = posed.turning(0)
   const target = { ref: o.part.ref, box: boxOfPart(o.part) }
+  if (isOwnPart(by)) {
+    const own = selfPair(o.arm.body, o.base, [...posed.fixed, ...last.arm, ...last.tool])
+    const [x, y, z] = own ? placeBetween(own[1], own[0]) : [o.part.center.x, o.part.center.y, o.part.center.z]
+    return { x, y, z }
+  }
   // One name can be several shapes, and one thing several boxes: the pair that is nearest.
   const pairs = [...posed.fixed, ...last.arm, ...last.tool].filter(p => p.part === name)
     .flatMap(p => [...o.obstacles, target].filter(b => b.ref === by).map(({ box }) => ({ p, box })))

@@ -21,6 +21,7 @@
 
 import { parseUrdfChain, restPoseToQ, MalformedUrdf } from './UrdfChain.js'
 import { quatFromAxisAngle, quatFromRpy, quatMul, quatRotateVec } from './Kinematics.js'
+import { convexMeet, solidOf } from './convexMeet.js'
 import { mToMM } from '../domain/worldUnits.js'
 
 /** x, y, z. @typedef {number[]} V3 */
@@ -29,7 +30,8 @@ import { mToMM } from '../domain/worldUnits.js'
  *  @typedef {{center: V3, axes: [V3, V3, V3], half: V3}} WorldBox */
 /** A part of the arm or tool, in its link's frame, METERS. `round` = a cylinder along its own +Z.
  *  @typedef {{part: string, center: V3, rotation: Quat, half: V3, round: boolean}} LocalPart */
-/** @typedef {WorldBox & {part: string, round: boolean}} WorldPart */
+/** `body`: which rigid body it belongs to, counted from the base: -1 = what stands, i = what movable joint i carries (the tool and what it holds go with the last); none = a thing that is not of the arm.
+ *  @typedef {WorldBox & {part: string, round: boolean, body?: number}} WorldPart */
 
 const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 })
 
@@ -45,8 +47,8 @@ const nums = (s) => (s ?? '0 0 0').trim().split(/\s+/).map(Number)
  *
  * @param {string} urdfText
  * @param {Record<string, number>} restPose  joint name → angle (rad)
- * @returns {{chain: {joints: object[]}, links: LocalPart[][], stand: LocalPart[], rest: number[]}}
- *   `links[i]` = the parts carried by joint i
+ * @returns {{chain: {joints: object[]}, links: LocalPart[][], stand: LocalPart[], rest: number[], builtIn: Set<string>}}
+ *   `links[i]` = the parts carried by joint i; `builtIn` = the pairs of parts that lie in each other however the arm stands (`selfHit`)
  */
 export function armBodyFromUrdf(urdfText, restPose) {
   const chain = parseUrdfChain(urdfText)
@@ -58,7 +60,8 @@ export function armBodyFromUrdf(urdfText, restPose) {
   if (!links.some(l => l.length)) throw new MalformedUrdf('armBodyFromUrdf: the URDF draws no cylinder on any moving link — there is no arm to judge')
   const moved = new Set(childOf.values())
   const stand = [...partsOf].filter(([link]) => !moved.has(link)).flatMap(([, parts]) => parts)
-  return { chain, links, stand, rest: restPoseToQ(chain, restPose) }
+  const arm = { chain, links, stand, rest: restPoseToQ(chain, restPose), builtIn: new Set() }
+  return { ...arm, builtIn: alwaysMeeting(arm) }
 }
 
 /** @returns {LocalPart[]} */
@@ -103,9 +106,9 @@ export function axesOf(q) {
 }
 
 /** A part of a link, in the world, mm. @returns {WorldPart} */
-function placed(/** @type {LocalPart} */ p, /** @type {V3} */ pos, /** @type {Quat} */ quat) {
+function placed(/** @type {LocalPart} */ p, /** @type {V3} */ pos, /** @type {Quat} */ quat, body = -1) {
   const c = quatRotateVec(quat, v(p.center.map(mToMM)))
-  return { part: p.part, round: p.round, half: /** @type {V3} */ (p.half.map(mToMM)),
+  return { part: p.part, round: p.round, body, half: /** @type {V3} */ (p.half.map(mToMM)),
     center: /** @type {V3} */ ([pos[0] + c.x, pos[1] + c.y, pos[2] + c.z]), axes: axesOf(quatMul(quat, p.rotation)) }
 }
 
@@ -128,7 +131,7 @@ export function standingParts(arm, base) {
 export function posedParts(arm, tool, base, q) {
   let pos = arr(base.position)
   let quat = base.rotation
-  const placeAt = (/** @type {Quat} */ quat) => (/** @type {LocalPart} */ p) => placed(p, pos, quat)
+  const placeAt = (/** @type {Quat} */ quat) => (/** @type {LocalPart} */ p) => placed(p, pos, quat, k - 1)
   const fixed = []
   const last = arm.chain.joints.findLastIndex(j => j.type !== 'fixed')
   let k = 0
@@ -155,6 +158,90 @@ export function looksTheSameTurned(arm, tool) {
   const last = arm.chain.joints.findLastIndex(j => j.type !== 'fixed')
   const onAxis = (/** @type {LocalPart} */ p) => p.round && Math.hypot(p.center[0], p.center[1]) < 1e-9 && Math.abs(Math.abs(axesOf(p.rotation)[2][2]) - 1) < 1e-9
   return Math.abs(Math.abs(arm.chain.joints[last].axis[2]) - 1) < 1e-9 && [...arm.links.slice(last).flat(), ...tool].every(onAxis)
+}
+
+/** What a part of the arm is called where the thing it touches would be named. */
+const OWN = 'the arm\'s own '
+export const isOwnPart = (/** @type {string|null|undefined} */ by) => !!by?.startsWith(OWN)
+
+/**
+ * The first two parts of the arm, its tool and what it holds that touch each other, or null (ADR-260).
+ * Two bodies with one joint between them are not asked: they are built to meet there. Nor are the parts
+ * that lie in each other in every pose (`builtIn`), for that is how the arm is drawn.
+ * @param {ReturnType<typeof armBodyFromUrdf>} arm
+ * @param {{position: {x:number,y:number,z:number}, rotation: Quat}} base
+ * @param {WorldPart[]} parts  posed by `posedParts`
+ * @param {WorldPart[]|null} [others]  only the pairs of one of `parts` and one of these; null = the pairs among `parts`, and with what stands
+ * @returns {{by: string, part: string}|null}  `part` = the one farther out
+ */
+export function selfHit(arm, base, parts, others = null) {
+  const pair = /** @type {[WorldPart, WorldPart]|null} */ (selfPair(arm, base, parts, others))
+  return pair && { by: `${OWN}${pair[0].part.replaceAll('_', ' ')}`, part: pair[1].part }
+}
+
+/** The two parts `selfHit` names, the one nearer to the base first. @returns {[WorldPart, WorldPart]|null} */
+export function selfPair(arm, base, parts, others = null) {
+  const near = others ?? [...standingParts(arm, base), ...parts]
+  for (const b of parts) for (const a of near) {
+    if (b.body - a.body >= 2 && partsMeet(a, b) && !arm.builtIn.has(pairOf(a, b))) return [a, b]
+  }
+  return null
+}
+
+/** The parts of a link are told apart by their size: they share its name. */
+const pairOf = (/** @type {WorldPart} */ a, /** @type {WorldPart} */ b) => [a, b].map(p => `${p.part} ${p.half.map(h => h.toFixed(2))}`).join(' | ')
+
+/** Every so far a joint is turned to see what is always so. */
+const BUILT_IN_TURNS = 12
+/** The pairs with two joints between them that meet at every turn of both. With more between, no pair of a real arm does. */
+function alwaysMeeting(arm) {
+  const count = arm.rest.length, base = { position: { x: 0, y: 0, z: 0 }, rotation: IDENTITY }, always = new Set()
+  for (let i = -1; i + 2 < count; i++) {
+    let pairs = /** @type {Set<string>|null} */ (null)
+    for (let m = 0; m < BUILT_IN_TURNS ** 2 && pairs?.size !== 0; m++) {
+      const q = arm.rest.map((x, j) => (j === i + 1 ? m % BUILT_IN_TURNS : j === i + 2 ? Math.floor(m / BUILT_IN_TURNS) : 0) * 2 * Math.PI / BUILT_IN_TURNS + x)
+      const posed = posedParts(arm, [], base, q), all = [...standingParts(arm, base), ...posed.fixed, ...posed.turning(0).arm]
+      const meeting = new Set(all.filter(p => p.body === i).flatMap(a => all.filter(p => p.body === i + 2 && partsMeet(a, p)).map(b => pairOf(a, b))))
+      pairs = pairs === null ? meeting : new Set([...pairs].filter(p => meeting.has(p)))
+    }
+    for (const p of pairs ?? []) always.add(p)
+  }
+  return always
+}
+
+/**
+ * Do two parts share a point? A box is asked as `touches` asks it. Two cylinders: their axes farther apart than
+ * both are wide are a proof that they do not, and nearest to each other between their ends, that they do. What is
+ * left is asked along the directions that mostly tell, then in full (`convexMeet`).
+ */
+export function partsMeet(/** @type {WorldPart} */ a, /** @type {WorldPart} */ b) {
+  if (!spheresMeet(a, b, 0)) return false
+  if (!a.round || !b.round) return a.round ? touches(a, b) : touches(b, a)
+  const { gap, between } = axesApart(a, b), wide = a.half[0] + b.half[0]
+  if (dot(gap, gap) > wide * wide) return false
+  if (between) return true
+  const d = [0, 1, 2].map(i => a.center[i] - b.center[i])
+  return ![a.axes[2], b.axes[2], gap].some(axis => cylindersApart(a, b, d, axis)) && convexMeet(solidOf(a), solidOf(b))
+}
+
+/** Do two cylinders lie apart along `axis`? */
+function cylindersApart(a, b, d, axis) {
+  const square = dot(axis, axis)
+  if (square < 1e-12) return false
+  const reach = (/** @type {WorldPart} */ { axes, half }) => { const along = dot(axes[2], axis); return half[2] * Math.abs(along) + half[0] * Math.sqrt(Math.max(0, square - along * along)) }
+  return Math.abs(dot(d, axis)) > reach(a) + reach(b) + 1e-9
+}
+
+/**
+ * From the axis of one cylinder to that of the other, both as long as they are, where they come nearest (Ericson,
+ * closest points of two segments); `between` = that is at the end of neither, so the way across is square to both.
+ */
+function axesApart(a, b) {
+  const [u, v] = [a.axes[2], b.axes[2]], [h, k] = [a.half[2], b.half[2]], d = [0, 1, 2].map(i => a.center[i] - b.center[i])
+  const within = (/** @type {number} */ x, /** @type {number} */ most) => Math.min(most, Math.max(-most, x))
+  const uv = dot(u, v), du = dot(d, u), dv = dot(d, v), square = 1 - uv * uv
+  const t = within(uv * (square > 1e-9 ? within((uv * dv - du) / square, h) : 0) + dv, k), s = within(uv * t - du, h)
+  return { gap: d.map((x, i) => x + u[i] * s - v[i] * t), between: square > 1e-9 && Math.abs(s) < h && Math.abs(t) < k }
 }
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -245,11 +332,11 @@ const inCylinder = (/** @type {{half: number[]}} */ { half: [radius, , along] })
   return [l[0] * s, l[1] * s, Math.min(along, Math.max(-along, l[2]))]
 }
 
-/** Where a part comes nearest to a box, or a place in both: to point at, not to judge by. @param {WorldPart} part @param {WorldBox} box @returns {V3} */
+/** Where a part comes nearest to a box or another part, or a place in both: to point at, not to judge by. @param {WorldPart} part @param {WorldBox & {round?: boolean}} box @returns {V3} */
 export function placeBetween(part, box) {
   let p = part.center, onBox = p
   for (let k = 0; k < NEAREST_ROUNDS; k++) {
-    onBox = nearestIn(box, p, inBox(box))
+    onBox = nearestIn(box, p, (box.round ? inCylinder : inBox)(box))
     p = nearestIn(part, onBox, (part.round ? inCylinder : inBox)(part))
   }
   return /** @type {V3} */ (p.map((x, i) => (x + onBox[i]) / 2))

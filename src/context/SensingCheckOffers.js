@@ -18,6 +18,7 @@ import { MOVE_TO_REACH, PHASE } from '../robotics/approachSurvey.js'
 import { LEG } from '../robotics/cyclePath.js'
 import { HELD_PART } from '../robotics/gripSurvey.js'
 import { nearestStuck } from '../robotics/cannotMove.js'
+import { isOwnPart } from '../robotics/armBody.js'
 import { noMoveWords } from './NoMoveWords.js'
 
 const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight approach over (mm)' })
@@ -137,7 +138,7 @@ const WHY_NOT_SEEN = Object.freeze({
   too_few_pixels:     v => (v.pixels === null ? 'its pixels cannot be counted: some of it is behind the camera' : `${v.pixels} pixels across it, ${v.required} needed`),
   hand_in_the_picture: v => `the robot's own hand is in front of it (${v.part})`,
   arm_does_not_get_there: v => `the arm cannot hold the camera ${v.lookDistance} mm away from it`,
-  arm_touches:        v => `with the camera there, the ${v.part.replaceAll('_', ' ')} touches “${v.by}”`,
+  arm_touches:        v => `with the camera there, the ${v.part.replaceAll('_', ' ')} touches ${touched(v.by)}`,
   depth_out_of_range: v => `it is ${v.depth.near} to ${v.depth.far} mm away, the camera measures ${v.range.near} to ${v.range.far} mm`,
 })
 
@@ -399,10 +400,13 @@ function lacks(s, d) {
 /** In whole mm, rounded up, for with less it is not enough; a hair over a whole one is how it was found. */
 export const missingRoom = (/** @type {number} */ short) => `${Math.max(1, Math.ceil(short - 0.1))} mm`
 
+/** A thing of the cell by its name, a part of the arm itself as what it is. */
+export const touched = (/** @type {string} */ by) => (isOwnPart(by) ? by : `“${by}”`)
+
 /** What stopped the arm: a thing it touches, or a place people walk. */
 function meets(s, d) {
   const { part, people } = metBy(s, d)
-  return people ? `${part} comes into “${s.by}”, where people walk,` : `${part} touches “${s.by}”`
+  return people ? `${part} comes into “${s.by}”, where people walk,` : `${part} touches ${touched(s.by)}`
 }
 
 const metBy = (s, d) => ({ part: s.part === HELD_PART ? 'the part in the hand' : s.part.replaceAll('_', ' '), people: d.people?.routes.includes(s.by) ?? false })

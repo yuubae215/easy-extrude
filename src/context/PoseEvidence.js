@@ -18,7 +18,7 @@ import { nearestStuck } from '../robotics/cannotMove.js'
 import { heldInFlange, LEG } from '../robotics/cyclePath.js'
 import { HELD_PART } from '../robotics/gripSurvey.js'
 import { PHASE } from '../robotics/approachSurvey.js'
-import { axesOf, posedParts } from '../robotics/armBody.js'
+import { axesOf, isOwnPart, posedParts } from '../robotics/armBody.js'
 import { partPutDown } from '../domain/putPlace.js'
 import { handTipZ } from '../domain/robotHand.js'
 import { quaternionFromBasis } from '../domain/visionCamera.js'
@@ -43,7 +43,7 @@ export const EVIDENCE = Object.freeze({ ASKING: 'asking', AGREES: 'agrees', DISA
 
 /**
  * What an answer says about touching, at the very pose the arm shows; null = nothing: it shows none, or it
- * says that the arm cannot get there or go on.
+ * says that the arm cannot get there or go on, or that it touches itself: only what stands around is asked.
  * @param {object} check  a row of `ContextService.rowsOfMany().checks`
  * @returns {PoseClaim|null}
  */
@@ -52,12 +52,12 @@ export function poseClaimOf(check) {
   // Only an answer that looked at what is around says `within` (ArmPreconditions).
   if (!armCheckPose(check) || !d.within || !(kind === 'collision_free' || kind === 'camera_sees' || Number.isFinite(d.ways) || d.carry)) return null
   if (status === 'pass') return { touches: false }
-  if (d.carry) return { touches: true, moving: violations[0].part, standing: violations[0].by }
+  if (d.carry) return isOwnPart(violations[0].by) ? null : { touches: true, moving: violations[0].part, standing: violations[0].by }
   // The pose of a way that is stuck is shown before one that touches (`armCheckPose`).
   if (Number.isFinite(d.ways) && nearestStuck(d)?.joints) return null
   const s = d.nearest ?? d.stopped[0]
   // A held part that touches on its way out does so farther on than the pose that is shown.
-  return s.by === null || s.part === HELD_PART ? null : { touches: true, moving: s.part, standing: s.by }
+  return s.by === null || isOwnPart(s.by) || s.part === HELD_PART ? null : { touches: true, moving: s.part, standing: s.by }
 }
 
 /**
