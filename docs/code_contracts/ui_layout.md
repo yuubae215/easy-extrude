@@ -502,7 +502,7 @@ the screen said something that had stopped being true, or said nothing.
 8. **A STEP reading says what it did not bring.** The library calls a file with a missing solid a success;
    `missingFrom` counts what the file writes against what came out, and the bar says it before Import (#623).
 9. **A big shape is not read or asked whole on the main thread (#624).** `MeshElementsReader` has its elements read by a
-   worker when it is added; `ImportedMeshView` sends rays through `raycastInChunks`; bytes become text through
+   worker when it is added, and until then a pick says so (`PICK_MISS.READING`) instead of reading them on the spot; `ImportedMeshView` sends rays through `raycastInChunks`; bytes become text through
    `domain/base64`. `meshElements` keeps the ORDER of its lists: a saved measurement names a place in them.
 10. **The guided story and its tabs are one panel** (`ContextDemoLayer`); its words come from the tables the screen uses
     (`StoryTabs`), and the checks card and the counters stay away while it is told (#611). It takes the place of the open
@@ -520,6 +520,6 @@ the screen said something that had stopped being true, or said nothing.
 Asked by: `e2e/work-is-not-lost.spec.js` (1, 2), `e2e/next-keys.spec.js` and `src/utils/infoBarText.test.js` (3),
 `e2e/exact-number-phone.spec.js` (4), `e2e/says-the-same.spec.js` (5, 7), `src/robotics/ArmPreconditions.test.js` (6),
 `src/domain/stepImport.test.js` and `e2e/step-import.spec.js` (8), `src/view/ChunkedRaycast.test.js`,
-`src/domain/meshElements.test.js` and `src/domain/base64.test.js` (9), `e2e/guided-story.spec.js` (10),
+`src/domain/meshElements.test.js`, `src/domain/base64.test.js` and `e2e/measure-while-reading.spec.js` (9), `e2e/guided-story.spec.js` (10),
 `src/domain/robotFrames.test.js` (11), `src/context/SensingCheckOffers.test.js` (12), `src/view/NotOpenedWords.test.js` (13),
 `e2e/measure-imported-phone.spec.js` and `e2e/draw-look-place.spec.js` (15), `src/domain/freePlace.test.js` (16). Rule 14 has no test of its own: the wait before the work is only seen by eye.

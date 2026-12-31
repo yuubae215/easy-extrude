@@ -12,6 +12,7 @@ import { Vertex } from '../../graph/Vertex.js'
 import { shellCornerSets } from '../../domain/hollowBody.js'
 import { buildGeometry } from '../../model/CuboidModel.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { missText } from '../../view/MeasureWords.js'
 import { projectToScreen } from './SnapSystem.js'
 import { EDGE_PICK_PX, POINT_PICK_PX, pickForMeasure } from './MeasurePicking.js'
 
@@ -164,6 +165,12 @@ function disc(id, at) {
   shape.setMesh(positions, indices)
   return shape
 }
+
+test('a shape whose edges are still being read says so, hides what is behind it, and is not read on the spot (#624)', () => {
+  const part = { id: 'part', name: 'part', meshView: { cuboid: cube().meshView.cuboid }, elementsOnTheWay: true, get elements() { throw new Error('read on the spot') } }
+  for (const filter of [null, 'vertex', 'edge', 'face']) assert.equal(name(pickAt([part], TOP_MIDDLE, { filter })), 'miss:reading', `${filter}`)
+  assert.equal(missText('reading', 'edge'), 'Still reading the edges and faces of this shape. Try again in a moment')
+})
 
 test('an imported shape is picked by its edges and flat faces, a round edge also by its centre, where it stands now', () => {
   for (const kind of ['perspective', 'orthographic']) {
