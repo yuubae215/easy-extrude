@@ -96,12 +96,12 @@
 
 **マウスで**
 
-1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour</b> で、箱を足す、動かす、形を変える、を試せます。
+1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour.svg" width="18" alt=""> <b>Quest tour</b> で、箱を足す、動かす、形を変える、を試せます。ロボットが居るシーンでは、箱に届くかを確かめます。
 2. <img src="help/icon-guided-story-tutorial.svg" width="18" alt=""> <b>Guided story (tutorial)</b> では、要件と食い違いの見方が分かります。
 
 **スマホで**
 
-1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour</b> で、箱を足す、動かす、形を変える、を試せます。
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour.svg" width="18" alt=""> <b>Quest tour</b> で、箱を足す、動かす、形を変える、を試せます。ロボットが居るシーンでは、箱に届くかを確かめます。
 2. <img src="help/icon-guided-story-tutorial.svg" width="18" alt=""> <b>Guided story (tutorial)</b> では、要件と食い違いの見方が分かります。
 
 ---
@@ -332,12 +332,14 @@
 1. 物をドラッグします。<kbd>G</kbd> を押してマウスを動かしても同じです。
 2. <kbd>X</kbd>、<kbd>Y</kbd>、<kbd>Z</kbd> で、1 つの向きだけに動きます。続けて数字を打つと、mm の距離になります。
 3. <kbd>Enter</kbd> で決まり、<kbd>Esc</kbd> で元に戻ります。
+4. 上に載っている物は、その場に残ります。<b>Take them along</b> を押すか、<img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> で <b>A move takes along what stands on it</b> に印を付けると、一緒に動きます。
 
 **スマホで**
 
 1. 物をタップし、<img src="help/icon-grab.svg" width="18" alt=""> <b>Grab</b> を押して、ドラッグします。
 2. <img src="help/icon-along-x.svg" width="18" alt=""> <b>Along X</b>、<img src="help/icon-along-y.svg" width="18" alt=""> <b>Along Y</b>、<img src="help/icon-along-z.svg" width="18" alt=""> <b>Along Z</b> で、1 つの向きだけに動きます。<img src="help/icon-snap.svg" width="18" alt=""> <b>Snap</b> は面を相手の面に付けます。押すと <img src="help/icon-no-snap.svg" width="18" alt=""> <b>No snap</b> に変わります。
 3. <img src="help/icon-confirm.svg" width="18" alt=""> <b>Confirm</b> で決まり、<img src="help/icon-cancel.svg" width="18" alt=""> <b>Cancel</b> で元に戻ります。
+4. 上に載っている物は、その場に残ります。<b>Take them along</b> を押すか、<img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> で <b>A move takes along what stands on it</b> に印を付けると、一緒に動きます。
 
 ### 位置や大きさを数字で決める
 

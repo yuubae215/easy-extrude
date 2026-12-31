@@ -40,13 +40,16 @@ const GO_FLOW = Object.freeze({ place: HELP_PLACE.FLOW, label: 'Open Flow' })
 const GO_ADD = Object.freeze({ place: HELP_PLACE.ADD, label: 'Open Add' })
 const GO_PROPERTIES = Object.freeze({ place: HELP_PLACE.PROPERTIES, label: 'Open Properties' })
 
+/** A thing leaves what stands on it where it is, unless asked (ADR-170 S6). */
+const BRING_ALONG = 'What stands on it stays. Press [Take them along], or tick [A move takes along what stands on it] in [Properties].'
+
 /** @type {ReadonlyArray<HelpTopic>} */
 export const HELP_TOPICS = Object.freeze([
   { id: 'start', group: 'Start', want: 'Start a new cell',
     steps: f => [`${more(f, '[Start]')} → [From a layout template]: pick the closest one, then move things.`, `To start from who needs what instead: [From a requirements template (New Project)].`],
     go: { callback: 'onOpenHome', label: 'Choose a layout' } },
   { id: 'learn', group: 'Start', want: 'Practise the basics',
-    steps: f => [`${more(f, '[Start]')} → [Quest tour]: add, move and shape a box.`, '[Guided story (tutorial)] shows how requirements and conflicts work.'],
+    steps: f => [`${more(f, '[Start]')} → [Quest tour]: add, move and shape a box. In a scene with a robot, ask whether it reaches the box.`, '[Guided story (tutorial)] shows how requirements and conflicts work.'],
     go: { callback: 'onTourRestart', label: 'Start the tour' } },
 
   { id: 'save', group: 'Files', want: 'Save, and go on later',
@@ -94,8 +97,8 @@ export const HELP_TOPICS = Object.freeze([
 
   { id: 'move', group: 'Move and shape', want: 'Move a thing',
     steps: f => (f.touch
-      ? ['Tap it, press [Grab], and drag.', '[Along X], [Along Y] and [Along Z] keep it on one line. [Snap] lays its face against another; press it for [No snap].', finish(f)]
-      : ['Drag it, or press <G> and move the mouse.', '<X>, <Y> or <Z> keeps it on one line. Then a number is the distance in mm.', finish(f)]) },
+      ? ['Tap it, press [Grab], and drag.', '[Along X], [Along Y] and [Along Z] keep it on one line. [Snap] lays its face against another; press it for [No snap].', finish(f), BRING_ALONG]
+      : ['Drag it, or press <G> and move the mouse.', '<X>, <Y> or <Z> keeps it on one line. Then a number is the distance in mm.', finish(f), BRING_ALONG]) },
   { id: 'exact', group: 'Move and shape', want: 'Put a thing at an exact place, or give it an exact size',
     steps: f => [`${properties(f)}.`, 'Type the numbers under [Shape & position].'], go: GO_PROPERTIES },
   { id: 'stack', group: 'Move and shape', want: 'Stop things from landing on top of others',

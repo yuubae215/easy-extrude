@@ -201,8 +201,9 @@ gate module.
 - **Numbers and words (ADR-191 / Issue #496):** positions and sizes keep up to 3
   decimals with trailing zeros dropped (`panelNumber()` in `src/view/PanelNumbers.js`);
   the unit is stated once in the heading — `Location (World, mm)`, `Rotation (Local · RPY, °)`
-  — and is not uppercased with it. The size boxes are read-only and say how to change
-  the size in the device's words (keys with a mouse, Edit → Face → drag on touch — `SIZE_CHANGE_NOTE`). A variable's ranges, firmness and conflict gap
+  — and is not uppercased with it. The size boxes of a solid take a typed number (#621): the face on the `+` side moves. Below them stands how to
+  pull a face instead, in the device's words (`sizeChangeNote`). A tray's sizes and a sketch's stay read-only.
+  Under Location, `A move takes along what stands on it (n)` is there while something stands on the thing (ADR-170 S6). A variable's ranges, firmness and conflict gap
   are words from `src/view/RangeWords.js`: `200–350 mm (350 excluded) · flexible`,
   `No overlap: 30 mm apart (350–380 mm)`; firmness is `firm` / `flexible` on screen
   (glossary `TERM.FIRM` / `TERM.FLEXIBLE`) while the file keeps `must` / `should`.
@@ -1282,9 +1283,11 @@ Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の�
 ### S-18: Onboarding tour quest card (ADR-065 Phase 6)
 
 A small fixed card in the bottom-left corner (offset past the Outliner and the InfoBar; PHILOSOPHY #26) that renders the **open quest** of the onboarding tour: label
-`GETTING STARTED · n/5`, quest title + one-line instruction (with `kbd` chips for keys),
-progress dots, and a ✕ **Skip tour** button. The trail is the core-modeling loop:
-**add → select → move (G) → Edit Mode (Tab) → face extrude**. Step eligibility derives
+`GETTING STARTED · n/N`, quest title + one-line instruction (with `kbd` chips for keys),
+progress dots, and a ✕ **Skip tour** button. In a scene without a robot the trail is the core-modeling loop:
+**add → select → move (G) → Edit Mode (Tab) → face extrude**. With a robot whose arm is chosen it is the
+question of this app (Issue #617): **add → select → move it out of reach → ask `Can … reach it?` (no) →
+bring it back (yes) → `Show this pose`**; the last card names what else can be asked there. Step eligibility derives
 from committed scene facts via the pure `TourMath` (object count, selection, mode, last
 CommandStack landing) — a step the user already satisfied is skipped, progress never
 regresses, and malformed facts render nothing (#11: no hint beats a wrong hint).
@@ -1294,7 +1297,7 @@ the user's own add (a loaded layout does not count); select / move / edit act on
 (a selected robot does not satisfy them). When the open quest cannot be done in the current
 state — an Object Mode step while in Edit Mode, extrude outside Edit Mode, a box step with no
 box (or not a box) selected — the card shows the detour instead ("You are in Edit Mode. Go back
-to Object Mode first — press Tab"), keeps `n/5`, and nothing pulses. While the
+to Object Mode first — press Tab"), keeps `n/N`, and nothing pulses. While the
 open quest is **add**, the Outliner "+ Add" button breathes (`activeGlow` — Tier A
 affordance motion pointing at the same anchor the card names). Completing the last quest
 shows the green `TOUR COMPLETE` banner (✕ **Close tour**). The card never blocks input

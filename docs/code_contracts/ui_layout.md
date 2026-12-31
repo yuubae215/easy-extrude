@@ -503,9 +503,19 @@ the screen said something that had stopped being true, or said nothing.
    worker when it is added; `ImportedMeshView` sends rays through `raycastInChunks`; bytes become text through
    `domain/base64`. `meshElements` keeps the ORDER of its lists: a saved measurement names a place in them.
 10. **The guided story and its tabs are one panel** (`ContextDemoLayer`); its words come from the tables the screen uses
-    (`StoryTabs`), and the checks card and the counters stay away while it is told (#611).
+    (`StoryTabs`), and the checks card and the counters stay away while it is told (#611). It takes the place of the open
+    project through `ContextService.replaceWithScene`, never of its scene alone (#617).
+11. **A robot has one name.** `robotNameOf(base)` in `domain/robotFrames.js`: the name somebody gave it, else its arm's.
+    A frame's own name is for the frame's row and its label (#614).
+12. **A check is shown as its question** (`checkQuestion`), its ref only in the tooltip. What an answer leaves out begins
+    with `NOT_COVERED`, so that it does not read as a second verdict beside a “yes” (#614).
+13. **A file that is not opened says the next step** — `notOpenedWords`, not the validator's sentence (#614).
+14. **Work that holds the page is announced before it starts** — `AppController.sayWhile(words, long, work)` (#624).
+15. **A new thing stands where it is seen** — `clearSpot` for `+ Add`, `besideWhatHidesIt` for a STEP file (#617, #620).
 
 Asked by: `e2e/work-is-not-lost.spec.js` (1, 2), `e2e/next-keys.spec.js` and `src/utils/infoBarText.test.js` (3),
 `e2e/exact-number-phone.spec.js` (4), `e2e/says-the-same.spec.js` (5, 7), `src/robotics/ArmPreconditions.test.js` (6),
 `src/domain/stepImport.test.js` and `e2e/step-import.spec.js` (8), `src/view/ChunkedRaycast.test.js`,
-`src/domain/meshElements.test.js` and `src/domain/base64.test.js` (9), `e2e/guided-story.spec.js` (10).
+`src/domain/meshElements.test.js` and `src/domain/base64.test.js` (9), `e2e/guided-story.spec.js` (10),
+`src/domain/robotFrames.test.js` (11), `src/context/SensingCheckOffers.test.js` (12), `src/view/NotOpenedWords.test.js` (13),
+`src/domain/freePlace.test.js` (15). Rule 14 has no test of its own: the wait before the work is only seen by eye.

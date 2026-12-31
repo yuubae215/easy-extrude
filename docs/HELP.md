@@ -96,12 +96,12 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 **With a mouse**
 
-1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour</b>: add, move and shape a box.
+1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour.svg" width="18" alt=""> <b>Quest tour</b>: add, move and shape a box. In a scene with a robot, ask whether it reaches the box.
 2. <img src="help/icon-guided-story-tutorial.svg" width="18" alt=""> <b>Guided story (tutorial)</b> shows how requirements and conflicts work.
 
 **On a phone**
 
-1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour-5-quests.svg" width="18" alt=""> <b>Quest tour</b>: add, move and shape a box.
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-quest-tour.svg" width="18" alt=""> <b>Quest tour</b>: add, move and shape a box. In a scene with a robot, ask whether it reaches the box.
 2. <img src="help/icon-guided-story-tutorial.svg" width="18" alt=""> <b>Guided story (tutorial)</b> shows how requirements and conflicts work.
 
 ---
@@ -332,12 +332,14 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 1. Drag it, or press <kbd>G</kbd> and move the mouse.
 2. <kbd>X</kbd>, <kbd>Y</kbd> or <kbd>Z</kbd> keeps it on one line. Then a number is the distance in mm.
 3. <kbd>Enter</kbd> keeps it, <kbd>Esc</kbd> puts it back.
+4. What stands on it stays. Press <b>Take them along</b>, or tick <b>A move takes along what stands on it</b> in <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b>.
 
 **On a phone**
 
 1. Tap it, press <img src="help/icon-grab.svg" width="18" alt=""> <b>Grab</b>, and drag.
 2. <img src="help/icon-along-x.svg" width="18" alt=""> <b>Along X</b>, <img src="help/icon-along-y.svg" width="18" alt=""> <b>Along Y</b> and <img src="help/icon-along-z.svg" width="18" alt=""> <b>Along Z</b> keep it on one line. <img src="help/icon-snap.svg" width="18" alt=""> <b>Snap</b> lays its face against another; press it for <img src="help/icon-no-snap.svg" width="18" alt=""> <b>No snap</b>.
 3. <img src="help/icon-confirm.svg" width="18" alt=""> <b>Confirm</b> keeps it, <img src="help/icon-cancel.svg" width="18" alt=""> <b>Cancel</b> puts it back.
+4. What stands on it stays. Press <b>Take them along</b>, or tick <b>A move takes along what stands on it</b> in <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b>.
 
 ### Put a thing at an exact place, or give it an exact size
 
