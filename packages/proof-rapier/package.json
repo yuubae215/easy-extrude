@@ -1,0 +1,24 @@
+{
+  "name": "@easy-extrude/proof-rapier",
+  "version": "0.1.0",
+  "description": "A proof function: is this one pose clear, and what is nearest? Measured with Rapier (WebAssembly), in the browser or in node.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "files": [
+    "index.js"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0"
+  },
+  "devDependencies": {
+    "@easy-extrude/proof-contract": "workspace:*",
+    "ajv": "^8.17.1"
+  },
+  "exports": {
+    ".": "./index.js"
+  }
+}

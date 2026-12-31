@@ -1,0 +1,14 @@
+{
+  "contractVersion": 1,
+  "question": "pose_is_clear",
+  "unit": "mm",
+  "moving": [
+    { "name": "forearm", "shape": { "kind": "cylinder", "radius": 50, "length": 400 }, "position": { "x": 0, "y": 0, "z": 500 }, "rotation": { "x": 0, "y": 0.7071067811865476, "z": 0, "w": 0.7071067811865476 } },
+    { "name": "finger", "shape": { "kind": "box", "size": { "x": 20, "y": 20, "z": 100 } }, "position": { "x": 200, "y": 0, "z": 80 }, "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 } }
+  ],
+  "standing": [
+    { "name": "tray", "shape": { "kind": "box", "size": { "x": 300, "y": 200, "z": 10 } }, "position": { "x": 200, "y": 0, "z": -5 }, "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 }, "keepAway": 5 },
+    { "name": "part", "shape": { "kind": "box", "size": { "x": 40, "y": 40, "z": 60 } }, "position": { "x": 200, "y": 0, "z": 30 }, "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 }, "keepAway": 0 }
+  ],
+  "mayTouch": [{ "moving": "finger", "standing": "part" }]
+}

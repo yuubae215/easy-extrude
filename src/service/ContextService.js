@@ -42,6 +42,7 @@ import { layoutForChecks, predicateForChecks, entitiesUsingDecisions, entitiesUs
 import { changedThings, trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
 import { checkPictureOf, kpiPictureOf } from '../context/KpiPicture.js'
 import { knobsOf, withValues } from '../context/ManyTrial.js'
+import { poseQuestion } from '../context/PoseEvidence.js'
 import { cycleAsked } from '../context/CycleTrial.js'
 import { holderOf, seedOf } from '../context/LyingPlaces.js'
 import { followingNumbers } from '../context/FollowingNumbers.js'
@@ -1133,6 +1134,15 @@ export class ContextService extends EventEmitter {
       requirements: (this._doc.requirements ?? []).filter(r => byId.has(r.ref)).map(requirement => ({ ref: requirement.ref, requirement, ...byId.get(requirement.ref) })),
       checks: (this._doc.acceptance ?? []).filter(c => byId.has(c.ref)).map(c => this._checkRow({ check: c.ref, ...byId.get(c.ref) }, tried)),
     }
+  }
+
+  /**
+   * The pose an answer is shown with, as a question for a proof function (ADR-259).
+   * @param {object} check  a row of `rowsOfMany(values, …)` for which `poseClaimOf` is not null
+   * @param {import('../context/ManyTrial.js').Values} values
+   */
+  poseQuestionOf(check, values) {
+    return poseQuestion(check, layoutForChecks(withValues(this._doc, values)), this._armOf, this.bodiesOnlyOnScreen())
   }
 
   /**

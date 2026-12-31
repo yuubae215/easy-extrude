@@ -314,6 +314,15 @@ export const QUOTIENT_TABLE = Object.freeze([
   // ADR-255: what a speed of the hand does not say: whether each joint can turn, and speed up, as fast as that takes.
   { key: 'joints_keep_up', en: 'joints keep up', ja: '関節がついてくる', cat: 'check',
     synonyms: ['joints keep up', 'joint keeps up', 'within joint speed limits', 'no over-acceleration', '関節がついてくる', '関節が追いつく', '関節の限界を超えない', '過加速度で止まらない', '過加速度', '過速度', '速すぎない'] },
+  // ADR-259: what stands behind an answer, and what a second one says about it. Scoped: 「同じ」 and 「根拠」 are everyday words elsewhere.
+  { key: 'evidence', en: 'evidence', ja: '根拠', cat: 'proof',
+    synonyms: ['evidence', 'proof', '根拠', '証拠', '裏付け'] },
+  { key: 'agrees', en: 'agrees', ja: '同じ答え', cat: 'proof',
+    synonyms: ['agrees', 'says the same', '同じ答え', '一致', '一致する'] },
+  { key: 'disagrees', en: 'disagrees', ja: '食い違い', cat: 'proof',
+    synonyms: ['disagrees', 'says otherwise', '食い違い', '食い違う', '不一致', '答えが割れる'] },
+  { key: 'cannot_tell', en: 'cannot tell', ja: '言えない', cat: 'proof',
+    synonyms: ['cannot tell', 'no answer', '言えない', '答えられない', '判断できない'] },
   // ADR-255 D6: why the arm cannot be there or go on (`NO_MOVE`). One fact each: 「動けない」 alone says none of them. Scoped: 届かない is not the check 届く turned round.
   { key: 'far', en: 'out of reach', ja: '届かない', cat: 'cannotMove',
     synonyms: ['out of reach', 'does not reach', 'stretched out', '届かない', '伸びきり', '腕が短い'] },
@@ -455,6 +464,7 @@ export const CATEGORY_SCOPE = Object.freeze({
   kpiPicture: 'scoped',
   outcome:  'scoped',
   cannotMove: 'scoped',
+  proof:    'scoped',
 })
 
 /**

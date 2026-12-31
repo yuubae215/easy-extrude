@@ -49,6 +49,8 @@ easy-extrude/
                      #   (engine / api / contract / recommendation / scene)
   packages/
     grasp-contract/  # Neutral I/O contract (@easy-extrude/grasp-contract, in-repo — ADR-082)
+    proof-contract/  # What a proof function is asked and answers (ADR-259)
+    proof-rapier/    # The first proof function: is this pose clear, by Rapier (WASM, ADR-259)
   wasm-engine/       # Rust → wasm geometry engine (ADR-027)
   robotics-wasm/     # C++ KDL + ruckig → wasm build lane (ADR-053 §11)
   e2e/               # Playwright smoke tests (ADR-064 Phase 4)
@@ -326,6 +328,7 @@ All wires are either **contracted** (closed, versioned JSON Schema) or
 | Context DSL v0.7 | `schema/context-0.7.schema.json` | requirement context: Facts / Decisions / OpenQuestions / KPIs / regions / robotics predicates (ADR-046/049/053) + ownership / proposals / agenda (ADR-104) + end-user stance / QCD+S mix / expectation weights (ADR-165) + declared arrangements (ADR-168); compiles to Layout DSL |
 | Scene JSON v1.5 | `schema/scene-1.5.schema.json` | `SceneSerializer` round-trip; validated at BFF `/api/scenes` (ADR-064 Phase 3). Older versions are read; retired relation words become `unclaimedRelations` (ADR-168 S2-2) |
 | BFF ⇄ core API | `packages/grasp-contract` (in-repo, ADR-082) | grasp search request/response + diagnostics; `contractVersion` guarded (ADR-074/079) |
+| app ⇄ proof functions | `packages/proof-contract` | one question so far, `pose_is_clear`, and the answer with its evidence; in the browser, through a worker (ADR-259) |
 | ws geometry / import | declared uncontracted | declarations at `server/src/ws/sessionManager.js` / `server/src/routes/import.js` |
 
 Semantic validation stays in `src/layout/LayoutValidator.js` /

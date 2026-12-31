@@ -277,6 +277,7 @@ This directory records the project's design decisions.
 | [ADR-256](ADR-256-each-approval-is-a-row.md) | **承認は 1 件 1 行で残す。誰が・いつ・どの値を・どんな条件で** (当事者「はい、お願いします」2026-12-30。D1 `approvals[]` に 1 件 1 行。D2 足すだけで、いまも通用するかは導く。D3 値の承認でも誰が認めるかを聞く。D4 日付の無い古い承認はそう言う。D5 あとから 1 人ずつ足せる) | Accepted | 2026-12-30 | ADR-104, ADR-165, ADR-199, ADR-211, ADR-219 |
 | [ADR-257](ADR-257-earlier-projects-that-cared-about-the-same.md) | **大事にする物が似た前の案件を、例として見せる** (当事者の同意 2026-12-31。D1 比重で移す点の数が 10 点まで。D2 比重を型の言葉で出し、残さない。D3 例で、助言ではない。D4 並べる値は名前と単位が同じ物だけ) | Accepted | 2026-12-31 | ADR-254, ADR-165, ADR-176 |
 | [ADR-258](ADR-258-a-project-names-its-equipment-and-keeps-the-numbers.md) | **機器の値は台帳に 1 つ。案件は型番と版で名乗り、数字は案件にも残す** (当事者「よいです」2026-12-31。D1 1 行 = 1 つの型番の 1 つの版で、書き換えない。D2 案件に `equipment: {model, rev}` と数字の写し。D3 新しい版は知らせるだけで、違いを見て取り込む。D4 案件が決めた値は変えない。D5 台帳はブラウザとファイル。D6 無い版は無いと言う。D7 載せるのは機器の数字だけ) | Accepted | 2026-12-31 | ADR-197, ADR-228, ADR-254, ADR-256 |
+| [ADR-259](ADR-259-a-proof-function-is-asked-over-a-contract.md) | **証明の関数は、約束ごしに足せるようにする。最初は、見えている姿勢を別の道具でも確かめる** (当事者の返事 2026-12-31。D1 表示・約束・関数に分ける。D2 答えは根拠をデータで持つ。D3 ブラウザの中で動き、押したときに読み込む。D4 見せている姿勢 1 つを聞き、答えも yes の数も変えない。D5 落ちた・来ないは「言えない」) | Accepted | 2026-12-31 | ADR-082, ADR-214, ADR-215 |
 
 ## How to Add a New ADR
 

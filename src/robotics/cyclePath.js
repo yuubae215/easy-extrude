@@ -245,7 +245,7 @@ export function fallFrom(cycle, joints, { body, base, handLength, obstacles }) {
 }
 
 /** The part in the hand as one more thing bolted to the flange, metres as every part of the arm. */
-function heldInFlange({ position: c, rotation }, size, handLength) {
+export function heldInFlange({ position: c, rotation }, size, handLength) {
   return { part: HELD_PART, round: false, rotation, center: [mmToM(c.x), mmToM(c.y), mmToM(c.z + handLength)], half: [size.x, size.y, size.z].map(s => mmToM(s / 2)) }
 }
 

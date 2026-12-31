@@ -44,7 +44,7 @@ const crossOf = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z,
 const arr = (v) => /** @type {[number, number, number]} */ ([v.x, v.y, v.z])
 
 /** The tcp a check's camera hangs from, or null: the camera stands in the world, or on something else. */
-function tcpUnder(p, layout) {
+export function tcpUnder(p, layout) {
   if (p?.kind !== 'camera_sees') return null
   const entities = layout?.entities ?? []
   const camera = entities.find(e => e?.ref === p.camera)

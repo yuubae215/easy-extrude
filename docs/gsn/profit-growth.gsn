@@ -888,6 +888,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-227-a-moved-value-shows-what-follows-and-moves-nothing-else.gsn"
 
+                                    solution Adr259Tree
+                                    uuid 048cfc2f-da11-4eeb-8559-dd98b178fc91
+                                    summary "ADR-259 の論証木 (top goal AnotherToolLooksAtThePose) を吊る。自前の判定が見落とした当たりを、別の人の道具が同じ姿勢で見つけられる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-259-a-proof-function-is-asked-over-a-contract.gsn"
+
                                     solution Adr255Tree
                                     uuid 558b8907-07c0-4fc2-a6d4-b971a1083f41
                                     summary "ADR-255 の論証木 (top goal AWayTheJointsCannotFollowSaysNo) を吊る。関節が限界を超えて実機が止まる組は、決める前に no と分かり、どの関節がどこで何のせいで超えるかが読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

@@ -1,0 +1,10 @@
+{
+  "contractVersion": 1,
+  "question": "pose_is_clear",
+  "status": "fail",
+  "by": { "id": "@easy-extrude/proof-rapier", "version": "0.1.0" },
+  "method": { "kind": "geometry", "name": "Rapier", "ref": "https://rapier.rs" },
+  "numbers": [{ "name": "gap", "value": 3.2, "needed": 5, "unit": "mm", "between": { "moving": "finger", "standing": "tray" } }],
+  "assumes": ["every thing is the box or the cylinder it was given as"],
+  "leavesOut": ["the way to this pose and from it"]
+}
