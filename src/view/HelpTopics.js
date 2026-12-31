@@ -160,7 +160,8 @@ export const HELP_TOPICS = Object.freeze([
     steps: f => [`${more(f, '[Context]')} → [Resolve conflicts], then [Record result]. Enter what you know and press [Save this result].`, 'When the cell runs, open the project again and record it once more with [After running].', `All of them: ${more(f, '[Start]')} → [From a layout template], then [Results] at the top.`, 'Earlier projects whose people cared about the same: fill in D, Q, C and S in [Record result], then press [Show].'],
     go: { callback: 'onContextNegotiate', label: `Open ${glossary(TERM.RESOLVE_CONFLICTS).label}` } },
   { id: 'equipment', group: 'Requirements', want: 'Keep the numbers of a hand, an arm or a camera in one place, for every project',
-    steps: f => [`${more(f, '[Start]')} → [From a layout template], then [Equipment] at the top.`, 'Under [In this project], [Put its numbers in the list…] keeps what this project has, and [Choose from the list…] takes what the list has.', 'A number was wrong: open the model, press [New version…] and put it right. No project changes by itself.', 'A project with an older version says so. [See what differs] shows what differs, and [Take these numbers] takes it.'] },
+    steps: f => [`${more(f, '[Start]')} → [From a layout template], then [Equipment] at the top. Or select the arm, the hand or the camera: [Declarations] in [Properties] has [Equipment list…].`, 'Under [In this project], [Put its numbers in the list…] keeps what this project has, and [Choose from the list…] takes what the list has.', 'A number was wrong: open the model, press [New version…] and put it right. No project changes by itself.', 'A project with an older version says so. [See what differs] shows what differs, and [Take these numbers] takes it.'],
+    go: { callback: 'onShowEquipment', label: 'Open the equipment list' } },
 ])
 
 /** The languages the help is read in (ADR-253). The rest of the screen is in English (ADR-161). */

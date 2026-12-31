@@ -3,12 +3,12 @@ import { EVIDENCE } from '../context/PoseEvidence.js'
 import { panelNumber } from './PanelNumbers.js'
 
 const mm = (/** @type {number} */ n) => `${panelNumber(Math.round(n * 10) / 10)} mm`
-const named = (/** @type {string} */ part) => (part === 'held part' ? 'the part in the hand' : part.replaceAll('_', ' '))
+const named = (/** @type {string} */ part) => (part === 'held part' ? 'the part in the hand' : part.replace(/^tool /, '').replaceAll('_', ' '))
 const listed = (/** @type {string[]} */ names) => names.map(n => n.trim()).join(', ')
 
 /**
  * @param {import('../context/PoseEvidence.js').Evidence} evidence
- * @returns {{says: string, tone: 'plain'|'caution', more: string[]}}  `more` — what it rests on and leaves out
+ * @returns {{says: string, by?: string, tone: 'plain'|'caution', more: string[]}}  `says`, `by` (whose word it is, and of how much) and the first of `more` (what it leaves out) are a line each on a phone, so they are read together
  */
 export function evidenceWords(evidence) {
   switch (evidence.kind) {
@@ -24,12 +24,14 @@ export function evidenceWords(evidence) {
 function told({ kind, answer, about, rounding, notHanded }) {
   const agrees = kind === EVIDENCE.AGREES
   return {
-    says: `${answer.method.name} ${agrees ? 'agrees' : 'disagrees'}, for this pose only: ${gapWords(about)}`,
+    says: gapWords(about),
+    by: `${answer.method.name} ${agrees ? 'agrees' : 'disagrees'}, for this pose only.`,
     tone: agrees ? 'plain' : 'caution',
     more: [
+      `Not looked at: ${listed([...notHanded, ...answer.leavesOut])}.`,
+      ...(about ? ['The gap is the smallest there is in this pose.'] : []),
       ...(rounding ? ['The app takes shapes a little too large, so it says “touches” slightly early. That can explain the difference.'] : []),
       ...(agrees ? [] : ['The count of answers that say yes is not changed by this.']),
-      `Not looked at: ${listed([...notHanded, ...answer.leavesOut])}.`,
       ...(answer.assumes.length ? [`Taken as given: ${listed(answer.assumes)}.`] : []),
       `Checked by ${answer.by.id} ${answer.by.version}.`,
     ],
@@ -38,9 +40,9 @@ function told({ kind, answer, about, rounding, notHanded }) {
 
 /** @param {import('../context/PoseEvidence.js').Gap|null} gap */
 function gapWords(gap) {
-  if (!gap) return 'nothing stands around the arm.'
+  if (!gap) return 'Nothing stands around the arm'
   const { value, needed, between: { moving, standing } } = gap
-  const asked = needed > 0 ? `, and ${mm(needed)} is asked` : ''
-  if (value > needed) return `the nearest is ${named(moving)} to “${standing}”, ${mm(value)}.`
-  return value > 0 ? `${named(moving)} is only ${mm(value)} from “${standing}”${asked}.` : `${named(moving)} touches “${standing}”.`
+  const pair = `${named(moving)} to “${standing}”`
+  if (value > needed) return `Gap ${mm(value)}: ${pair}`
+  return value > 0 ? `Gap ${mm(value)}, ${panelNumber(needed)} asked: ${pair}` : `${named(moving)} touches “${standing}”`
 }

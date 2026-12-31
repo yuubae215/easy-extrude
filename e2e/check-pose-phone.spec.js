@@ -35,7 +35,7 @@ test('a press has another tool look at the pose; it is told with the nearest gap
   const stood = await place(), said = await count(page).textContent()
   await press(page).tap()
   await expect(told(page)).toHaveAttribute('data-pose-checked', 'agrees', { timeout: 60_000 })
-  await expect(told(page)).toContainText('Rapier agrees, for this pose only:')
+  await expect(told(page)).toContainText('Rapier agrees, for this pose only.')
   expect(await place()).toEqual(stood)
   await expect(count(page)).toHaveText(said)
   await shot(page, 'no')
@@ -47,9 +47,15 @@ test('a press has another tool look at the pose; it is told with the nearest gap
   await expect(count(page)).toHaveText('All 11 say yes', { timeout: 30_000 })
   await tapAnswer(page, 'a_can_grip')
   await press(page).tap()
-  await expect(told(page)).toContainText('the nearest is tool finger to “tray”, 30 mm', { timeout: 60_000 })
+  await expect(told(page)).toContainText('Gap 30 mm: finger to “tray”', { timeout: 60_000 })
   // What was asked for is read without scrolling.
-  expect(await told(page).locator('div').first().evaluate(e => { const b = e.getBoundingClientRect(), w = e.closest('[data-many-why]').getBoundingClientRect(); return b.top >= w.top - 1 && b.bottom <= w.bottom + 1 })).toBe(true)
+  // So is that something was not looked at: the first line of what it leaves out (yuki, 2027-01-01).
+  expect(await told(page).evaluate(e => {
+    const w = e.closest('[data-many-why]').getBoundingClientRect(), left = [...e.children].find(c => c.textContent.startsWith('Not looked at')), words = document.createRange()
+    words.selectNodeContents(left)
+    const said = e.firstElementChild.getBoundingClientRect(), first = words.getClientRects()[0]
+    return said.top >= w.top - 1 && first.bottom <= w.bottom + 1
+  })).toBe(true)
   await shot(page, 'yes')
 
   // It is about these values and this answer alone.

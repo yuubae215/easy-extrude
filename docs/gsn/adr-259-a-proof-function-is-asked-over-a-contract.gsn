@@ -51,7 +51,13 @@ artifacts
 
                     assumption PressCheckPoseOnThePhone
                     uuid 909fe587-7458-4abb-a8c3-911dfeb4cb49
-                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで Arm の can pick up を押し、Check pose を押して、返事が来るまでの長さと、確かめたのがこの姿勢だけだと読めるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで Arm の can pick up を押し、Check pose を押して、すき間の数と、見ていないものがあることが読めるかを、文を直した後の画面で答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+                    solution TheOwnerPressedCheckPose
+                    uuid dbaf97fe-2c6e-4fb6-a87b-6c0a8d74901f
+                    summary "試用: 端末: スマホ (Android、Brave) / 感想: まだ無い (質問だけ) / 直した点: すき間を文の先頭に置き、誰の答えかと見ていないものを続く 2 行に置いた。設備リストを Help から開けるようにした / 迷った箇所: 「the nearest is … 30 mm」を見て「30mm 隙間があるという意味？」、見ていないものの行が枠の下に隠れていた、「設備リストは、起動時のスプラッシュウィンドウ以外ではどう開くの？」 (2027-01-01)"
+                    artifacts
+                    - "docs/adr/ADR-259-a-proof-function-is-asked-over-a-contract.md"
 
                     solution TheTrialIsAsked
                     uuid a0e58c81-ee8f-472f-a7c5-266eb05abaa9

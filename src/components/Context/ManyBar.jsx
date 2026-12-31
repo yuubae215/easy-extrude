@@ -310,10 +310,10 @@ function Why({ check, onShow }) {
 
 /** What another tool says about the pose the arm is shown in (ADR-259), over the reasons of the answer, which it does not change. */
 function PoseChecked({ evidence }) {
-  const { says, tone, more } = evidenceWords(evidence)
+  const { says, by, tone, more } = evidenceWords(evidence)
   return (
     <div data-pose-checked={evidence.kind} role="status" style={{ marginBottom: '4px' }}>
-      <div style={{ color: tone === 'caution' ? COLOR.cautionTone : COLOR.textPrimary }}>{says}</div>
+      <div style={{ color: tone === 'caution' ? COLOR.cautionTone : COLOR.textPrimary }}>{says}{by && <div>{by}</div>}</div>
       {more.map(m => <div key={m}>{m}</div>)}
     </div>
   )

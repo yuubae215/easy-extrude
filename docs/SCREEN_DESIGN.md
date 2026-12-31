@@ -33,7 +33,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-24` | STEP の取り込み (ADR-217) | 追加メニューの `Import STEP` でファイルを選ぶと、3D の下のバーに出る。`Import` か `Cancel` で閉じる |
 | `S-25` | ヘルプ (ADR-249) | ヘッダの `Help`、スマホは `More → Help`、キーは `?`。`✕`、外側、`Escape` で閉じる |
 | `S-26` | 結果の記録と一覧 (ADR-254) | 記録: 要件パネル (`Resolve conflicts`) の `Record result`。一覧: 起動ホームの `Results`、または記録を保存した後。`✕` か `Escape` で閉じ、ホームから来たならホームへ戻る |
-| `S-27` | 機器の台帳 (ADR-258) | 起動ホームの `Equipment`、または腕・手・カメラの Properties (`Declarations`) の `Equipment list…`。`✕` か `Escape` で閉じ、ホームから来たならホームへ戻る |
+| `S-27` | 機器の台帳 (ADR-258) | 起動ホームの `Equipment`、`Help` の「Open the equipment list」、または腕・手・カメラの Properties (`Declarations`) の `Equipment list…`。`✕` か `Escape` で閉じ、ホームから来たならホームへ戻る |
 | `S-21` | 共有変数を選んでいる (ADR-107) | 場の行列の変数見出しセルをクリック (選択の種が `variables` になる。同じセルの再クリックで `empty` へ) |
 
 ---
@@ -276,9 +276,9 @@ gate module.
   the one that lacks the least room, the ring stands where it touches, with `2 mm more room needed`, and the line `touches` has the ring (D8). `can carry` shows the same where it already fails at one of the two.
 - **The arm against itself (ADR-260):** where nothing around is in the way and the arm would touch itself, the reasons say `the wrist 1 link touches the arm's own shoulder link`, without the marks a
   thing of the cell is named in; the 3D view shows that pose with the ring where the two meet. Such an answer has no `Check pose`, for that asks only about what stands around.
-- **The pose looked at by another tool (ADR-259):** an answer about touching, pressed, has `Check pose` beside `Back`. Pressed, the first lines say
-  `Rapier agrees, for this pose only: the nearest is tool finger to “tray”, 30 mm.`, or in the colour of caution `Rapier disagrees, …` or `Not checked: …`; under them what was not
-  looked at, then the reasons as before. Nothing changes place, the count stays, and the words go when a value moves. An answer that says nothing about touching has no such button.
+- **The pose looked at by another tool (ADR-259):** an answer about touching, pressed, has `Check pose` beside `Back`. Pressed, the gap comes first, whose word it is
+  second and what was not looked at third, a line each, so a phone shows all three before anything is scrolled, where the names are short: `Gap 30 mm: finger to “tray”`, `Rapier agrees, for this pose only.`,
+  `Not looked at: …`. `Rapier disagrees, …` and `Not checked: …` stand in the colour of caution. Under them the reasons as before. Nothing changes place, the count stays, and the words go when a value moves. An answer that says nothing about touching has no such button.
 - **How the parts lie (ADR-229):** `Every part 2 of 4` stands first among the answers and is no check: pressed, it says how many parts of the tray can be
   taken as they lie, the fastest and slowest time, what stops the others, and what is not looked at. Below the sliders, `In rows` / `Flat, loose` /
   `In a heap` and the tray from above, every part in it with its number, green where it can be taken in time; round it stands on which side the robot and the
