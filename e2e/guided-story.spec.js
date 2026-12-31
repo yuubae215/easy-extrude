@@ -23,7 +23,9 @@ test('from the first step to the last: Next never moves, the 3D view is free, an
   const at = await next.boundingBox()
   for (let step = 1; step <= 6; step++) {
     await expect(page.locator('[data-story-panel]')).toContainText(`${step}/6`)
-    expect(await next.boundingBox(), `Next at step ${step}`).toEqual(at)
+    // Not to the last digit: beside a third item the browser lays it out 1/64 px away, which nobody sees.
+    const now = await next.boundingBox()
+    for (const side of ['x', 'y', 'width', 'height']) expect(Math.abs(now[side] - at[side]), `Next at step ${step}: ${side}`).toBeLessThan(0.5)
     expect((await page.locator('[data-story-panel]').boundingBox()).y).toBeGreaterThan(769 / 2)
     // The words fit without scrolling, and no name of the code is among them.
     expect(await page.locator('[data-story-words]').evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0)
