@@ -3,7 +3,7 @@ GOALS adr226_a_kpi_is_shown_as_what_it_counts
 goal AKpiIsShownAsWhatItCounts
 uuid bdee2f7e-d568-4bbb-afe0-0f769c4c5d30
 summary "ADR-226 は p_operate を上げる: 要求を読んでいて KPI の意味が分からなくなったとき、名前を押せばその場の 3D で分かる"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-226, term-p-operate, change-presentation
 artifacts
 - "docs/adr/ADR-226-a-kpi-is-shown-as-what-it-counts.md"
@@ -103,19 +103,15 @@ artifacts
                 goal StageTrial
                 uuid 767be56e-6b96-47ab-944e-dca08c6028db
                 summary "当事者が自分のスマホで、KPI の図を見て何の数字かが分かる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid fed4998a-5d6a-4a5a-b546-d1ff93344c38
                     summary "工数: 見積 当事者 3 分"
 
-                    assumption PressTheKpisOnThePhone
-                    uuid bc76f24d-4f9d-4133-9035-0f9189db5613
-                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで view width と resolution を押し、図だけで何の数字かが分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
-
-                    solution TheTrialIsAsked
-                    uuid b516adfa-0290-4a9f-93a0-6aa555b23a5b
-                    summary "ADR-226 の検証の節が、まだ確かめていないと書く"
+                    solution PressTheKpisOnThePhone
+                    uuid 728dff2b-4bc8-4f8e-af16-49d3e036f1ef
+                    summary "試用: 端末: スマホ (Android) / 感想: 「いえ、大丈夫です。分かりやすかったです」 (view width・resolution・finger bending・cycle time・hand opens enough の 5 つの図について) / 直した点: サイクル時間の図を動きの種類で塗り分け、一番多く掛かっているものを言うようにした (PR #604) / 迷った箇所: サイクル時間の 3 と 5 が長いわけを「直交座標系で直線移動だから？」と尋ねた。直す前の図からは読めなかった (PR #626, 2026-12-31)"
                     artifacts
                     - "docs/adr/ADR-226-a-kpi-is-shown-as-what-it-counts.md"
 
