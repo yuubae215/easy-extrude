@@ -281,4 +281,19 @@ test('the check on taking hold in the bar: how the ways end, and how far along t
     expect(far.y + far.height).toBeLessThan(words.y)
   }).toPass({ timeout: 5_000 })
   await shot(page, 'holds-far')
+
+  // Seen in the middle of a phone, neither side of the ring has room for the words: they stand clear of it all the same.
+  await store(page, "s.callbacks.onMoveTried('v_picture_distance', 460)")
+  await store(page, "s.callbacks.onMoveTried('v_lift', 208)")
+  await store(page, "s.callbacks.onMoveTried('v_robot_distance', 806)")
+  await expect(picture).toContainText(/singularity at \d+ of 208 mm/, { timeout: 30_000 })
+  // Seen from farther off the ring comes to the middle.
+  const ringAt = async () => { const b = await picture.locator('[data-stuck]').boundingBox(); return b.x + b.width / 2 }
+  await page.mouse.move(196, 330)
+  await expect(async () => { await page.mouse.wheel(0, 240); expect(Math.abs(await ringAt() - 196)).toBeLessThan(18) }).toPass({ timeout: 15_000 })
+  await expect(async () => {
+    const ring = await picture.locator('[data-stuck]').boundingBox(), words = await picture.locator('g:has(> text)', { hasText: /of 208 mm/ }).locator('rect').boundingBox()
+    expect(words.x > ring.x + ring.width || words.x + words.width < ring.x || words.y > ring.y + ring.height || words.y + words.height < ring.y).toBe(true)
+  }).toPass({ timeout: 5_000 })
+  await shot(page, 'holds-middle')
 })

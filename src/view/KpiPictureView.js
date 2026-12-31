@@ -14,6 +14,7 @@ import * as THREE from 'three'
 import { COLOR, rgba, Z } from '../theme/tokens.js'
 import { handWords, holdWords, jointWords, MOVE_WORDS, mostWords, pictureLabels, secondsWords } from './KpiPictureWords.js'
 import { panelNumber } from './PanelNumbers.js'
+import { labelBeside } from './PictureLabelMath.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 const TONE = COLOR.measure
@@ -295,13 +296,13 @@ export class KpiPictureView {
     })
   }
 
-  /** A ring at a place of the way, with its words beside it on the side that has room. */
+  /** A ring at a place of the way, with its words beside it where there is room, and never on it. */
   _mark(place, words, tone, color, attributes) {
     const spot = [place], label = this._labels([[words, color]])
     this._follow(this._el('circle', { r: 7, fill: COLOR.surface, stroke: tone, 'stroke-width': 3, ...attributes }), spot, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
     this._follow(label.node, spot, (node, [p], rect) => {
-      const right = p.x + 14, x = right + label.width <= rect.right ? right : p.x - 14 - label.width
-      put(node, { transform: `translate(${clamp(x, 4, rect.right - label.width)},${clamp(p.y - label.height / 2, rect.top, rect.bottom - label.height)})` })
+      const { x, y } = labelBeside(p, label, { ...rect, left: 0, top: Math.max(rect.top, plateCorner(rect).y + (this._plate?.height ?? 0)) })
+      put(node, { transform: `translate(${x},${y})` })
     })
   }
 
@@ -320,11 +321,9 @@ export class KpiPictureView {
     const inset = this._el('g', {})
     this._el('rect', { width, height, rx: 6, fill: rgba(COLOR.surface, 0.92), stroke: TONE, 'stroke-width': 1.5 }, inset)
     this._text(title, 10, 16, COLOR.textPrimary, inset)
-    // Top left in what no panel covers, and under the checks' card where that stands there.
-    const corner = (rect) => ({ x: Math.max(4, rect.left - 16), y: Math.max(rect.top - 16, (document.querySelector('[data-checks-hud]')?.getBoundingClientRect().bottom ?? 0) + 6) })
-    if (at) this._follow(leader, at, (node, [p], rect) => { const { x, y } = corner(rect); put(node, { d: `M${x + width / 2},${y + height}L${p.x},${p.y}` }) })
+    if (at) this._follow(leader, at, (node, [p], rect) => { const { x, y } = plateCorner(rect); put(node, { d: `M${x + width / 2},${y + height}L${p.x},${p.y}` }) })
     if (at) this._follow(spot, at, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
-    this._follow(inset, at ?? [], (node, _, rect) => { const { x, y } = corner(rect); put(node, { transform: `translate(${x},${y})` }) })
+    this._follow(inset, at ?? [], (node, _, rect) => { const { x, y } = plateCorner(rect); put(node, { transform: `translate(${x},${y})` }) })
     return inset
   }
 
@@ -387,5 +386,7 @@ export class KpiPictureView {
   }
 }
 
+/** Where a plate stands: top left in what no panel covers, and under the checks' card where that stands there. */
+const plateCorner = (rect) => ({ x: Math.max(4, rect.left - 16), y: Math.max(rect.top - 16, (document.querySelector('[data-checks-hud]')?.getBoundingClientRect().bottom ?? 0) + 6) })
 const put = (node, attributes) => { for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value)) }
 const clamp = (x, least, most) => Math.min(Math.max(x, least), Math.max(least, most))
