@@ -272,7 +272,7 @@ test('the joints: how much of its limit each is asked for, and the place on the 
   assert.deepEqual([p.kind, p.status, p.joints.length, p.ways.length, tight.length], ['joint_load', 'fail', 6, 7, 1])
   assert.deepEqual(p.joints.map(j => j.share > 1), [false, false, true, false, false, false])
   near(far(p.tightest.at, tight[0].points[0]), 0)
-  assert.deepEqual(jointWords(p), { title: 'of what each joint can do', joints: ['87 %', '47 %', '107 %', '84 %', '0 %', '87 %'], spot: 'J3 306 of 286 °/s²', most: 'most: J3 speeding up', why: 'elbow 15° from straight' })
+  assert.deepEqual(jointWords(p), { title: 'of what each joint can do', joints: ['87 %', '47 %', '107 %', '84 %', '0 %', '87 %'], spot: 'J3 needs 306 °/s², limit 286', most: 'most: J3 acceleration', why: 'elbow 15° from straight' })
   const fine = jointsOf({})
   assert.equal(fine.status, 'pass')
   assert.equal(jointWords(fine).why, 'on a move by joints')
@@ -290,7 +290,7 @@ test('the ways to hold: each ends in one of five ways, and where the arm cannot 
   assert.deepEqual(counts(p), { works: 0, reach: 92, limit: 0, singular: 6, touches: 46 })
   assert.equal(p.ends.reduce((sum, e) => sum + e.ways, 0), p.ways)
   assert.deepEqual([p.kind, p.at, p.status, p.stuck.why], ['ways_to_hold', 'pick', 'fail', 'flips'])
-  assert.deepEqual(holdWords(p), { title: '144 ways to take hold', ends: ['works', 'out of reach', 'joint limit', 'singularity', 'touches'], spot: 'singularity at 181 of 200 mm', under: 'came nearest, shown in 3D' })
+  assert.deepEqual(holdWords(p), { title: '144 ways to take hold', ends: ['works', 'out of reach', 'joint limit', 'singularity', 'touches'], spot: 'singularity 181 mm from the part', under: 'came nearest, shown in 3D' })
   assert.equal(p.shown, 'singular')
   // The arm stands where the way stops: the hand as far along as is said.
   const { row } = holdsOf('a_can_grip', { v_robot_distance: 800, v_lift: 200 })

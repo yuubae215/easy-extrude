@@ -26,9 +26,9 @@ export function noMoveWords({ why, short, joint, along, of }) {
   }
 }
 
-/** The same beside its place in the 3D view. @param {Stuck} s */
-export function noMoveShort({ why, short, joint, along, of }) {
-  const at = along === null ? '' : ` at ${Math.round(along)} of ${Math.round(of)} mm`
+/** The same beside its place in the 3D view: how far from the part that is, for `181 of 200` beside a count of ways reads as ways (yuki, 2026-12-31). @param {Stuck} s */
+export function noMoveShort({ why, short, joint, along }) {
+  const at = along === null ? '' : ` ${Math.round(along)} mm from the part`
   switch (why) {
     case NO_MOVE.FAR: return along === null ? `${short === null ? '' : `${mm(short)} `}out of reach` : `stretched out${at}`
     case NO_MOVE.NEAR: return along === null ? 'too near to the arm' : `folded up${at}`
