@@ -1,6 +1,7 @@
 import { test, expect, devices } from '@playwright/test'
 import { store } from './uiStore.js'
 import { openPropertiesGroups } from './propertiesGroups.js'
+import { closeAnswers } from './manyBar.js'
 
 /**
  * From an empty project to values that move the 3D view and its answers, on the screen alone
@@ -157,10 +158,11 @@ test('where a robot stands becomes a value: too far away it cannot reach the par
   const bar = page.locator('[data-many-bar]')
   await expect(bar).toContainText('0 of 1')
   await expect(bar.locator('[data-take-proposal]')).toBeVisible()
+  await bar.locator('[data-answer-group="Arm"]').tap()
   await bar.getByRole('button', { name: /arm reaches/ }).tap()
   await expect(bar.locator('[data-many-words]')).toContainText(/Can.*UR\d+e?.*reach.*Cube.*too far: it is \d+ mm from the base and the arm gets there once it is \d+ mm nearer/)
   await shot(page, 'robot-far')
-  await bar.getByRole('button', { name: 'Back' }).tap()
+  await closeAnswers(page)
   await bar.locator('[data-take-proposal]').tap()
   await expect(bar).toContainText('All 1 say yes')
   await shot(page, 'robot-taken')
