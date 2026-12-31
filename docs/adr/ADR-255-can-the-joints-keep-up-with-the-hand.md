@@ -46,6 +46,7 @@
 - **D7 (段 2) — `can pick up` と `can put down` を押すと、掴み方の終わり方を数えて並べる。** `works` / `out of reach` / `joint limit` / `singularity` / `touches` の 5 行で、合計は試した掴み方の数。
   no のときは、道のうち進めた分を実線、残りを注意の色の破線で引き、止まる所に `singularity at 181 of 200 mm` と書く。印は「掴むことはできて、途中で止まる」ものを先に選び、
   腕もその姿勢を取る (いちばん yes に近いから)。それが無ければ、手先が在るはずの所に `6 mm out of reach` と書く。
+  一覧では、印の掴み方が入る行に同じ丸を付け、下の行で `came nearest, shown in 3D` と言う。いちばん多い行と印の行は違うことがあるので、図だけで見分けられるようにする。
 
 Tier: Simulation (原則 #30)。図は動かない線と数字だけ。
 
@@ -68,6 +69,8 @@ Tier: Simulation (原則 #30)。図は動かない線と数字だけ。
 - `src/context/KpiPicture.test.js`、`e2e/kpi-picture-phone.spec.js` — 棒と印の数、一覧の大きさが変わらないこと、印がスマホの画面で一覧とバーに隠れないこと。
 - `src/robotics/cannotMove.test.js` — 4 つのわけを、作った姿勢ごとに言い分ける。伸びきりで止まる道は、足りない長さが 1 mm 未満になる所まで詰まる。
 - 段 2 の数え方と図は `src/context/KpiPicture.test.js` (5 行の合計が掴み方の数) と `e2e/kpi-picture-phone.spec.js` (印が一覧と説明の行に隠れない)。
+- 試用の途中 (2026-12-31、当事者のスマホ (Android)、`can pick up`): 「singularity 6 ってなってるけど、これが引っかかってる指標？」。いちばん多い `out of reach` 92 と、
+  3D に出ている 6 の関係が図だけでは読めなかったので、丸と下の 1 行を足した (D7)。入口の `Try values together` も見つけにくかった。`joints keep up` の感想はまだ聞いていない。
 - 実機とは比べていない。当事者のスマホでもまだ見ていない (論証木の `StageTrial`)。
 
 ## References

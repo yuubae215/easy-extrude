@@ -290,18 +290,19 @@ test('the ways to hold: each ends in one of five ways, and where the arm cannot 
   assert.deepEqual(counts(p), { works: 0, reach: 92, limit: 0, singular: 6, touches: 46 })
   assert.equal(p.ends.reduce((sum, e) => sum + e.ways, 0), p.ways)
   assert.deepEqual([p.kind, p.at, p.status, p.stuck.why], ['ways_to_hold', 'pick', 'fail', 'flips'])
-  assert.deepEqual(holdWords(p), { title: '144 ways to take hold', ends: ['works', 'out of reach', 'joint limit', 'singularity', 'touches'], spot: 'singularity at 181 of 200 mm' })
+  assert.deepEqual(holdWords(p), { title: '144 ways to take hold', ends: ['works', 'out of reach', 'joint limit', 'singularity', 'touches'], spot: 'singularity at 181 of 200 mm', under: 'came nearest, shown in 3D' })
+  assert.equal(p.shown, 'singular')
   // The arm stands where the way stops: the hand as far along as is said.
   const { row } = holdsOf('a_can_grip', { v_robot_distance: 800, v_lift: 200 })
   assert.match(armCheckPose(row).words, /^where there is a singularity after 181 mm/)
   assert.ok(gripCheckLines(row).some(l => /^88: the arm does not reach, it is \d+ mm too short at best$/.test(l)))
   // None gets as far as the straight way: how much is missing, where the hand would be.
   const away = holdsOf('a_can_grip', { v_robot_distance: 900 }).p
-  assert.deepEqual([away.stuck.why, away.stuck.along], ['far', null])
+  assert.deepEqual([away.stuck.why, away.stuck.along, away.shown], ['far', null, 'reach'])
   assert.match(holdWords(away).spot, /^\d+ mm out of reach$/)
   // One way is enough: nothing is marked, the others are counted.
   const yes = holdsOf('a_can_grip', {}).p
-  assert.deepEqual([yes.status, yes.stuck, counts(yes).works], ['pass', null, 8])
+  assert.deepEqual([yes.status, yes.stuck, yes.shown, counts(yes).works, holdWords(yes).under], ['pass', null, null, 8, 'one that works is enough'])
   const put = holdsOf('a_can_place', {}).p
   assert.deepEqual([holdWords(put).title, put.ends.reduce((sum, e) => sum + e.ways, 0)], ['8 ways to put it down', 8])
   // A carrying has a picture of its own ways only where it fails to hold.

@@ -263,6 +263,9 @@ test('the check on taking hold in the bar: how the ways end, and how far along t
   await store(page, "s.callbacks.onMoveTried('v_robot_distance', 800)")
   await expect(picture.locator('[data-stuck="flips"]')).toHaveCount(1, { timeout: 30_000 })
   await expect(picture).toContainText('singularity at 181 of 200 mm')
+  // Few ways end so, and it is still the one drawn: the list says which line the ring is about, and why that one.
+  await expect(picture.locator('[data-shown]')).toHaveAttribute('data-shown', 'singular')
+  await expect(picture).toContainText('came nearest, shown in 3D')
   await expect(picture.locator('[data-end="works"]')).toHaveCount(0)
   await expect(page.locator('[data-arm-shows="a_can_grip"]')).toContainText('singularity after 181 mm')
   await shot(page, 'holds-singular')
