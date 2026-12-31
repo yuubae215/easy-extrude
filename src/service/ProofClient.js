@@ -47,7 +47,7 @@ export function openProof({ createWorker = defaultWorker, patience = PATIENCE } 
       waiting.set(id, { resolve, reject, timer: setTimeout(() => giveUp(`the tool did not answer within ${Math.round(patience / 1000)} s`), patience) })
       worker ??= start()
       if (worker) worker.postMessage({ id, question })
-      else import('@easy-extrude/proof-rapier').then(({ answer }) => answer(question)).then(reply => settle(id, one => one.resolve(reply)), e => settle(id, one => one.reject(new Error(`the tool stopped: ${e.message}`))))
+      else import('@easy-extrude/proof-rapier').then(({ load }) => load()).then(answer => answer(question)).then(reply => settle(id, one => one.resolve(reply)), e => settle(id, one => one.reject(new Error(`the tool stopped: ${e.message}`))))
     }),
     close: () => {
       for (const { timer } of waiting.values()) clearTimeout(timer)

@@ -47,6 +47,7 @@ import { cycleAsked } from '../context/CycleTrial.js'
 import { holderOf, seedOf } from '../context/LyingPlaces.js'
 import { followingNumbers } from '../context/FollowingNumbers.js'
 import { jawDrives, machineNumbers } from '../context/MachineNumbers.js'
+import { loadProofsOf } from '../context/ProofFunctions.js'
 import { checksNaming } from '../context/SensingCheckOffers.js'
 import { checksAbout } from '../context/DocBuilder.js'
 import { isLookPlace } from '../domain/lookPlace.js'
@@ -208,6 +209,19 @@ export class ContextService extends EventEmitter {
   _validate(doc) { return validateContext(doc, { armOf: this._armOf }) }
 
   /**
+   * Bring the tools that this document's checks are answered by, and read it once more when they are here (ADR-262).
+   * Until then those checks cannot tell; nothing else waits. A document without such a check brings none.
+   */
+  _loadTools() {
+    const doc = this._doc, loading = loadProofsOf(doc)
+    loading?.then(() => {
+      if (this._doc !== doc) return   // whoever put the newer one there asked for its tools
+      this._validatorResult = this._validate(doc)
+      this.emit('contextChanged', { doc, validatorResult: this._validatorResult, regenerated: false })
+    })
+  }
+
+  /**
    * The bodies on the screen the document does not hold (ADR-197 D9).
    * @returns {Array<{id: string, name: string, writable: boolean, corners?: object[]}>}
    */
@@ -352,6 +366,7 @@ export class ContextService extends EventEmitter {
     this._rebuildDerivation(compiled)
 
     this.emit('contextLoaded', { doc, validatorResult, compiled, importResult, onScreen: onScreen !== null })
+    this._loadTools()
     return importResult
   }
 
@@ -412,6 +427,7 @@ export class ContextService extends EventEmitter {
     this._validatorResult = validatorResult
 
     this.emit('contextChanged', { doc: newDoc, validatorResult, regenerated: regenerate })
+    this._loadTools()
     if (!conflictsEqual(prevConflicts, validatorResult.conflicts)) {
       this.emit('conflictsChanged', { conflicts: validatorResult.conflicts })
     }
@@ -493,6 +509,7 @@ export class ContextService extends EventEmitter {
       this._linkIds            = []
     }
     this.emit('contextChanged', { doc, validatorResult: this._validatorResult, regenerated: true })
+    this._loadTools()
   }
 
   // ── Blank-doc adoption (ADR-051 Phase 1) ────────────────────────────────────
@@ -529,6 +546,7 @@ export class ContextService extends EventEmitter {
     this._linkIds         = []
 
     this.emit('contextLoaded', { doc, validatorResult, compiled: null, importResult })
+    this._loadTools()
     return importResult
   }
 

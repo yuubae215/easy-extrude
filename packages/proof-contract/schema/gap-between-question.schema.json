@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easy-extrude.dev/proof-contract/gap-between-question.schema.json",
+  "title": "Question: is there enough room between these two things?",
+  "description": "Two things standing still in one frame, right-handed. Every length is in mm. Is the shortest distance between `one` and `other` at least `needed`? A distance equal to `needed` is enough. Nothing is asked about what else stands there.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "question", "unit", "one", "other", "needed"],
+  "properties": {
+    "contractVersion": { "const": 2 },
+    "question": { "const": "gap_between" },
+    "unit": { "const": "mm" },
+    "one": { "$ref": "#/$defs/thing" },
+    "other": { "$ref": "#/$defs/thing" },
+    "needed": { "type": "number", "exclusiveMinimum": 0 }
+  },
+  "$defs": {
+    "thing": {
+      "description": "One thing, of one solid or more (a tray is its floor and its walls).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "solids"],
+      "properties": { "name": { "type": "string", "minLength": 1 }, "solids": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/solid" } } }
+    },
+    "solid": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shape", "position", "rotation"],
+      "properties": { "shape": { "$ref": "#/$defs/shape" }, "position": { "$ref": "#/$defs/position" }, "rotation": { "$ref": "#/$defs/rotation" } }
+    },
+    "length": { "type": "number", "exclusiveMinimum": 0 },
+    "position": {
+      "description": "The middle of the solid.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" } }
+    },
+    "rotation": {
+      "description": "A unit quaternion that turns the solid's own axes into the frame of the question.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z", "w"],
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "z": { "type": "number" }, "w": { "type": "number" } }
+    },
+    "shape": {
+      "oneOf": [
+        {
+          "title": "box",
+          "description": "`size` is the whole length along each of its own axes.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "size"],
+          "properties": {
+            "kind": { "const": "box" },
+            "size": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y", "z"],
+              "properties": { "x": { "$ref": "#/$defs/length" }, "y": { "$ref": "#/$defs/length" }, "z": { "$ref": "#/$defs/length" } }
+            }
+          }
+        },
+        {
+          "title": "cylinder",
+          "description": "It stands along its own Z axis; `length` is the whole of it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "radius", "length"],
+          "properties": { "kind": { "const": "cylinder" }, "radius": { "$ref": "#/$defs/length" }, "length": { "$ref": "#/$defs/length" } }
+        }
+      ]
+    }
+  }
+}

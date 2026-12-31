@@ -279,6 +279,9 @@ gate module.
 - **The pose looked at by another tool (ADR-259):** an answer about touching, pressed, has `Check pose` beside `Back`. Pressed, the gap comes first, whose word it is
   second and what was not looked at third, a line each, so a phone shows all three before anything is scrolled, where the names are short: `Gap 30 mm: finger to “tray”`, `Rapier agrees on this pose.`,
   `Not looked at: …`. `Rapier disagrees, …` and `Not checked: …` stand in the colour of caution. Under them the reasons as before. Nothing changes place, the count stays, and the words go when a value moves. An answer that says nothing about touching has no such button.
+- **Room between two things (ADR-262):** the Checks of a box in Properties end with `How much room is there to another box?` and one list of the other boxes. Choosing one adds the
+  check: `Is “Bench” far enough from it?`, a place for the number, then `220 mm between them, 235 mm needed`, `measured by Rapier` and what was not looked at. The other box shows the same
+  check. In the bar it is `gap ✕ 220 mm` under `Cell`; its number keeps its place, `–`, while the tool comes. A tool that is missing leaves `cannot tell` with its name, and is not counted.
 - **How the parts lie (ADR-229):** `Every part 2 of 4` stands first among the answers and is no check: pressed, it says how many parts of the tray can be
   taken as they lie, the fastest and slowest time, what stops the others, and what is not looked at. Below the sliders, `In rows` / `Flat, loose` /
   `In a heap` and the tray from above, every part in it with its number, green where it can be taken in time; round it stands on which side the robot and the

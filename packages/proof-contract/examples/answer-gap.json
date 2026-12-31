@@ -1,0 +1,10 @@
+{
+  "contractVersion": 2,
+  "question": "gap_between",
+  "status": "pass",
+  "by": { "id": "@easy-extrude/proof-rapier", "version": "0.2.0" },
+  "method": { "kind": "geometry", "name": "Rapier", "ref": "https://rapier.rs" },
+  "numbers": [{ "name": "gap", "value": 220, "needed": 200, "unit": "mm", "between": { "one": "pedestal", "other": "bench" } }],
+  "assumes": ["every thing is the boxes and the cylinders it was given as"],
+  "leavesOut": ["what else stands between them"]
+}

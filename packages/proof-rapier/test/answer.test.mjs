@@ -4,12 +4,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import Ajv2020 from 'ajv/dist/2020.js'
-import { answer } from '../index.js'
+import { load } from '../index.js'
 
 const require = createRequire(import.meta.url)
 const contract = path => JSON.parse(readFileSync(require.resolve(`@easy-extrude/proof-contract/${path}`), 'utf8'))
 const ajv = new Ajv2020({ strict: true, strictRequired: false, formats: { uri: true } })
-const isAnswer = ajv.compile(contract('schema/answer.schema.json')), isQuestion = ajv.compile(contract('schema/pose-is-clear-question.schema.json'))
+const isAnswer = ajv.compile(contract('schema/answer.schema.json')), isQuestion = ajv.compile(contract('schema/pose-is-clear-question.schema.json')), isGapQuestion = ajv.compile(contract('schema/gap-between-question.schema.json'))
+const answer = await load()
 const example = contract('examples/pose-is-clear-question.json')
 
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 }, S = Math.SQRT1_2
@@ -18,7 +19,7 @@ const rod = (name, radius, length, at, rotation = UPRIGHT) => ({ name, shape: { 
 async function ask(moving, standing, mayTouch = []) {
   const question = { ...example, moving, standing, mayTouch }
   assert.ok(isQuestion(question), JSON.stringify(isQuestion.errors))
-  const said = await answer(question)
+  const said = answer(question)
   assert.ok(isAnswer(said), JSON.stringify(isAnswer.errors))
   return said
 }
@@ -66,9 +67,41 @@ test('with nothing around it is clear', async () => {
   assert.deepEqual([status, numbers], ['pass', []])
 })
 
+const thing = (name, ...solids) => ({ name, solids: solids.map(({ name: _, ...solid }) => solid) })
+function askGap(one, other, needed) {
+  const question = { ...contract('examples/gap-between-question.json'), one, other, needed }
+  assert.ok(isGapQuestion(question), JSON.stringify(isGapQuestion.errors))
+  const said = answer(question)
+  assert.ok(isAnswer(said), JSON.stringify(isAnswer.errors))
+  return { status: said.status, gap: said.numbers[0].value }
+}
+
+test('the gap between two boxes, and just as much as was asked for is enough', () => {
+  const a = thing('a', box('', [100, 100, 100], [0, 0, 0])), b = thing('b', box('', [100, 100, 100], [335.1, 0, 0]))
+  assert.deepEqual(askGap(a, b, 235.1), { status: 'pass', gap: 235.1 })
+  assert.deepEqual(askGap(b, a, 235.2), { status: 'fail', gap: 235.1 })
+})
+
+test('the gap to a turned box is measured from its corner', () => {
+  const turned = { rotation: { x: 0, y: 0, z: Math.sin(Math.PI / 8), w: Math.cos(Math.PI / 8) } }
+  near(askGap(thing('a', box('', [100, 100, 100], [0, 0, 0])), thing('b', box('', [100, 100, 100], [300, 0, 0], turned)), 1).gap, 250 - 50 * Math.SQRT2)
+})
+
+test('a tray is its walls and its floor: a part in it is as far as the nearest of them', () => {
+  const tray = thing('tray', box('', [300, 200, 10], [0, 0, 5]), box('', [10, 200, 60], [-145, 0, 40]), box('', [10, 200, 60], [145, 0, 40]))
+  assert.deepEqual(askGap(thing('part', box('', [40, 40, 40], [100, 0, 60])), tray, 10), { status: 'pass', gap: 20 })
+  assert.deepEqual(askGap(thing('part', box('', [40, 40, 40], [100, 0, 30])), tray, 10), { status: 'fail', gap: 0 })
+})
+
+test('one in the other is below 0', () => {
+  const { status, gap } = askGap(thing('a', box('', [100, 100, 100], [0, 0, 0])), thing('b', box('', [100, 100, 100], [90, 0, 0])), 5)
+  assert.equal(status, 'fail')
+  near(gap, -10)
+})
+
 test('another question or another version is not answered', async () => {
-  for (const other of [{ ...example, contractVersion: 2 }, { ...example, question: 'is_cheap' }, null]) {
-    const said = await answer(other)
+  for (const other of [{ ...example, contractVersion: 1 }, { ...example, question: 'is_cheap' }, { ...example, question: 'toString' }, null]) {
+    const said = answer(other)
     assert.equal(said.status, 'blocked')
     assert.ok(isAnswer(said), JSON.stringify(isAnswer.errors))
   }

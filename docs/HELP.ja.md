@@ -67,6 +67,7 @@
 **確かめる**
 
 - [ロボットが部品をつかめるかを聞く](#ロボットが部品をつかめるかを聞く)
+- [2 つの物の間が足りているかを聞く](#2-つの物の間が足りているかを聞く)
 - [合っていない所を見る](#合っていない所を見る)
 
 **要件**
@@ -592,6 +593,12 @@
 
 1. ロボットを選びます。
 2. <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> の <b>Checks</b> の下で、<b>Grasp candidates…</b> を押します。
+
+### 2 つの物の間が足りているかを聞く
+
+1. 片方を選びます。
+2. <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> の <b>Checks</b> の下で、<b>How much room is there to another box?</b> から相手を選びます。
+3. 何 mm 要るかを入れます。
 
 ### 合っていない所を見る
 

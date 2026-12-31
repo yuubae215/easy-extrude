@@ -142,6 +142,8 @@ export const HELP_TOPICS = Object.freeze([
 
   { id: 'grasp', group: 'Check', want: 'Ask whether the robot can pick a part up',
     steps: () => ['Select the robot.', 'Press [Grasp candidates…] under [Checks] in [Properties].'], go: GO_PROPERTIES },
+  { id: 'gap', group: 'Check', want: 'Ask whether two things stand far enough apart',
+    steps: () => ['Select one of them.', 'Under [Checks] in [Properties], choose the other one below [How much room is there to another box?].', 'Type how many mm there have to be.'], go: GO_PROPERTIES },
   { id: 'checks', group: 'Check', want: 'See what does not pass',
     steps: () => ['[Checks] in [Properties] has the answers for what is selected.', 'The numbers at the top right count conflicts, items to decide and values with no owner. Press them to open it.'], go: GO_PROPERTIES },
 

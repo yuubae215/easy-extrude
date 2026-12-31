@@ -314,6 +314,9 @@ export const QUOTIENT_TABLE = Object.freeze([
   // ADR-255: what a speed of the hand does not say: whether each joint can turn, and speed up, as fast as that takes.
   { key: 'joints_keep_up', en: 'joints keep up', ja: '関節がついてくる', cat: 'check',
     synonyms: ['joints keep up', 'joint keeps up', 'within joint speed limits', 'no over-acceleration', '関節がついてくる', '関節が追いつく', '関節の限界を超えない', '過加速度で止まらない', '過加速度', '過速度', '速すぎない'] },
+  // ADR-262: how much room there is between two things that stand still. An arm that comes near is `collision_free`.
+  { key: 'gap_between', en: 'room between them', ja: 'すき間がある', cat: 'check',
+    synonyms: ['gap between', 'gap', 'room between', 'room between them', 'すき間がある', 'すき間', '隙間', '間を空ける', '空きがある'] },
   // ADR-259: what stands behind an answer, and what a second one says about it. Scoped: 「同じ」 and 「根拠」 are everyday words elsewhere.
   { key: 'evidence', en: 'evidence', ja: '根拠', cat: 'proof',
     synonyms: ['evidence', 'proof', '根拠', '証拠', '裏付け'] },

@@ -27,10 +27,11 @@
  */
 import { layoutForChecks } from '../../src/context/LayoutReferences.js'
 import { readFileSync } from 'node:fs'
+import { loadProofsOf } from '../../src/context/ProofFunctions.js'
 import { validateContext } from '../../src/context/ContextValidator.js'
 import { ARM_PREDICATE_KINDS, armFromUrdf, isNamedArmPredicate, withUnseenBodies } from '../../src/context/ArmPreconditions.js'
 import { judgeInLayout } from '../../src/context/PoseChecks.js'
-import { cameraCheckLines, gripCheckLines, peopleLines } from '../../src/context/SensingCheckOffers.js'
+import { cameraCheckLines, gapCheckLines, gripCheckLines, peopleLines } from '../../src/context/SensingCheckOffers.js'
 import { GRIP_PREDICATE_KINDS } from '../../src/context/GripPreconditions.js'
 import { isRobotBaseFrame } from '../../src/domain/robotFrames.js'
 import { PHASE } from '../../src/robotics/approachSurvey.js'
@@ -141,7 +142,7 @@ function armReader() {
 }
 
 /** One answer per check, whichever way it was asked. */
-function judge(opts) {
+async function judge(opts) {
   const { doc, layout, unseen } = readInput(opts.input)
   for (const m of opts.moves) move(layout, m)
   const armOf = armReader()
@@ -167,6 +168,7 @@ function judge(opts) {
   }
 
   if (doc === null) throw new Error('a layout alone holds no checks — ask about a part with --target <ref>')
+  await loadProofsOf(doc)
   const result = validateContext(doc, { armOf })
   if (!result.valid) throw Object.assign(new Error('the requirements file is not valid'), { errors: result.errors })
   if (result.checkResults.length === 0) throw new Error('the file holds no check that can be judged — add one, or ask about a part with --target <ref>')
@@ -198,6 +200,7 @@ function describe(r) {
     if (d.notJudged?.length) lines.push(`not judged: ${d.notJudged.join(', ')}`)
   }
   if (Number.isFinite(d?.ways)) lines.push(...gripCheckLines(r))
+  lines.push(...gapCheckLines(r))
   if (r.kind === 'camera_sees' && d) lines.push(...cameraCheckLines(r))
   if (r.from === 'numbersInFile') lines.push('from numbers written in the file, not measured from the layout')
   for (const x of r.violations ?? []) lines.push(JSON.stringify(x))
@@ -208,7 +211,7 @@ function describe(r) {
 
 export async function check(args) {
   const opts = parseArgs(args)
-  const results = judge(opts)
+  const results = await judge(opts)
   const status = ['fail', 'blocked'].find(s => results.some(r => r.status === s)) ?? 'pass'
   if (opts.json) process.stdout.write(JSON.stringify({ status, moved: opts.moves, results }, null, 2) + '\n')
   else process.stdout.write(results.map(describe).join('\n') + '\n')

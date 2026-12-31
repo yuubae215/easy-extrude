@@ -131,6 +131,7 @@ export const HELP_TOPICS_JA = Object.freeze({
   'flow-node': { want: '物がパレット、コンベヤ、機械だと言う', steps: f => [properties(f), '[Declarations] を開いて、[Flow node] を探します。'] },
 
   grasp: { want: 'ロボットが部品をつかめるかを聞く', steps: () => ['ロボットを選びます。', '[Properties] の [Checks] の下で、[Grasp candidates…] を押します。'] },
+  gap: { want: '2 つの物の間が足りているかを聞く', steps: () => ['片方を選びます。', '[Properties] の [Checks] の下で、[How much room is there to another box?] から相手を選びます。', '何 mm 要るかを入れます。'] },
   checks: { want: '合っていない所を見る', steps: () => ['[Properties] の [Checks] に、選んだ物についての答えが出ます。', '右上の数字は、食い違い、決めること、持ち主のいない値の数です。押すと開きます。'] },
 
   require: { want: 'セルが満たすべきことを書く', steps: f => [`${more(f, '[Start]')} → [Guided intake (wizard)] が、1 つずつ聞いてくれます。`, '[Collect the criteria (end users)] は、どうなれば満足かを一人ずつに聞きます。'] },

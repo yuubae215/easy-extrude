@@ -2211,7 +2211,8 @@
             "can_place",
             "can_carry",
             "stays_held",
-            "joints_keep_up"
+            "joints_keep_up",
+            "gap_between"
           ]
         },
         "scope": {
@@ -2329,7 +2330,7 @@
         },
         "target": {
           "type": "string",
-          "description": "ADR-197: camera_sees / hand_fits, and the named form of robot_reach / collision_free — the ref of the part, a Solid with box dimensions (specification.layout)."
+          "description": "ADR-197: camera_sees / hand_fits, and the named form of robot_reach / collision_free — the ref of the part, a Solid with box dimensions (specification.layout). ADR-262: gap_between -- the first of the two things."
         },
         "robot": {
           "type": "string",
@@ -2404,6 +2405,27 @@
             }
           ],
           "description": "ADR-214: camera_sees with a camera on a robot's tcp — how far from the surface the picture is taken, mm. Absent = the check waits for it."
+        },
+        "other": {
+          "type": "string",
+          "description": "ADR-262: gap_between -- the ref of the second thing, a Solid (specification.layout); `target` is the first."
+        },
+        "gap": {
+          "oneOf": [
+            { "type": "number", "exclusiveMinimum": 0 },
+            { "$ref": "#/$defs/ref" }
+          ],
+          "description": "ADR-262: gap_between -- how much room there has to be between them at least, mm. Absent = the check waits for it."
+        },
+        "by": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "version"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1, "description": "The name of its package." },
+            "version": { "type": "string", "minLength": 1, "description": "The one it was first asked of. A newer one answers too." }
+          },
+          "description": "ADR-262: gap_between -- the proof function that answers it. Its name only, never its code: a program without it cannot tell."
         },
         "path": {
           "type": "array",

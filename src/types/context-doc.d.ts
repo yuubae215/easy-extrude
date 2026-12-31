@@ -1283,7 +1283,8 @@ export interface PredicateObject {
     | "can_place"
     | "can_carry"
     | "stays_held"
-    | "joints_keep_up";
+    | "joints_keep_up"
+    | "gap_between";
   scope?: string;
   clearance?: NumOrRef;
   marginMin?: number;
@@ -1325,7 +1326,7 @@ export interface PredicateObject {
    */
   hand?: string;
   /**
-   * ADR-197: camera_sees / hand_fits, and the named form of robot_reach / collision_free — the ref of the part, a Solid with box dimensions (specification.layout).
+   * ADR-197: camera_sees / hand_fits, and the named form of robot_reach / collision_free — the ref of the part, a Solid with box dimensions (specification.layout). ADR-262: gap_between -- the first of the two things.
    */
   target?: string;
   /**
@@ -1368,6 +1369,27 @@ export interface PredicateObject {
    * ADR-214: camera_sees with a camera on a robot's tcp — how far from the surface the picture is taken, mm. Absent = the check waits for it.
    */
   lookDistance?: number | Ref;
+  /**
+   * ADR-262: gap_between -- the ref of the second thing, a Solid (specification.layout); `target` is the first.
+   */
+  other?: string;
+  /**
+   * ADR-262: gap_between -- how much room there has to be between them at least, mm. Absent = the check waits for it.
+   */
+  gap?: number | Ref;
+  /**
+   * ADR-262: gap_between -- the proof function that answers it. Its name only, never its code: a program without it cannot tell.
+   */
+  by?: {
+    /**
+     * The name of its package.
+     */
+    id: string;
+    /**
+     * The one it was first asked of. A newer one answers too.
+     */
+    version: string;
+  };
   path?: {
     x?: number;
     y?: number;

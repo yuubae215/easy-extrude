@@ -264,7 +264,7 @@ export function readRobot(byRef, entities, ref, kind) {
  *   `held` = how far a part in the hand can stand out beyond it, mm
  */
 export function readAround(entities, targetRef) {
-  const bodies = readObstacles(entities, targetRef)
+  const bodies = bodiesOf(entities, targetRef)
   const routes = readRoutes(entities)
   return {
     blockedBy: [...bodies.blockedBy, ...routes.blockedBy],
@@ -294,7 +294,7 @@ export function readAround(entities, targetRef) {
  * or place is not known blocks the check: leaving it out would say "touches nothing"
  * about a thing nobody looked at.
  */
-function readObstacles(entities, targetRef) {
+export function bodiesOf(entities, targetRef) {
   const others = entities.filter(e => e.type === 'Solid' && e.ref !== targetRef)
   const bodies = resolveBodies(others)
   const known = new Set(bodies.map(b => b.ref))

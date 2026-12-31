@@ -2048,7 +2048,8 @@
       "can_place",
       "can_carry",
       "stays_held",
-      "joints_keep_up"
+      "joints_keep_up",
+      "gap_between"
      ]
     },
     "scope": {
@@ -2243,6 +2244,31 @@
        "$ref": "ref"
       }
      ]
+    },
+    "other": {
+     "type": "string"
+    },
+    "gap": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "by": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string"
+      },
+      "version": {
+       "type": "string"
+      }
+     },
+     "closed": true
     },
     "path": {
      "type": "array",

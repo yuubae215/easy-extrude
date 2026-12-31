@@ -1,9 +1,10 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
-import { sensingCheckRows, armCheckLines, armCheckPose, cameraCheckLines, gripCheckLines } from '../../context/SensingCheckOffers.js'
+import { sensingCheckRows, armCheckLines, armCheckPose, cameraCheckLines, gapCheckLines, gripCheckLines } from '../../context/SensingCheckOffers.js'
 import { TryValueButton } from '../Context/TryValueButton.jsx'
 import { CommitField } from '../Grasp/GraspFields.jsx'
 import { DecideCheckNumber, LinkButton } from './ValueRows.jsx'
+import { ChoiceSelect } from './ChoiceSelect.jsx'
 import { TryTogetherButton } from '../Context/ManyBar.jsx'
 
 /**
@@ -14,7 +15,8 @@ import { TryTogetherButton } from '../Context/ManyBar.jsx'
  * One row per question and device in the scene: an
  * offer to add the check, or the check with its verdict. A part also lists its places to
  * look at (ADR-208), each with its answers, and starts a new one; a place is asked of the
- * cameras on its own panel.
+ * cameras on its own panel. How much room there is to another box (ADR-262) is asked by choosing that box: one
+ * place to press, however many boxes there are.
  */
 
 const VERDICT = Object.freeze({
@@ -32,10 +34,10 @@ export function SensingChecks({ sensing }) {
   const checks = useUIStore(s => s.context.checks)
   const callbacks = useUIStore(s => s.callbacks)
   if (!sensing) return null
-  const rows = sensingCheckRows(sensing, checks)
+  const all = sensingCheckRows(sensing, checks), notAsked = all.filter(r => r.kind === 'gap_between' && !r.check), rows = all.filter(r => !notAsked.includes(r))
   return (
     <div data-sensing-checks style={{ marginTop: '8px', fontSize: '10px', color: COLOR.textSecondary, lineHeight: '1.45' }}>
-      {rows.length === 0 && (sensing.isPlace ? 'Add a camera to the scene to ask whether it sees this place.'
+      {!all.some(r => r.kind !== 'gap_between') && (sensing.isPlace ? 'Add a camera to the scene to ask whether it sees this place.'
         : 'Add a camera or a robot to the scene to ask whether this part can be seen, reached or gripped.')}
       {rows.map(r => (
         <div key={r.check?.ref ?? `${r.kind}:${r.id ?? r.ref}:${r.place?.ref ?? ''}`} data-sensing-row={`${r.kind}:${r.label}`} style={{ marginBottom: '6px' }}>
@@ -50,7 +52,19 @@ export function SensingChecks({ sensing }) {
           )}
         </div>
       ))}
+      {notAsked.length > 0 && <AskGap things={notAsked} onAsk={thing => callbacks.onAddSensingCheck?.(thing, sensing.partId)} />}
       {!sensing.isPlace && rows.some(r => r.kind === 'camera_sees') && <LookPlaces sensing={sensing} checks={checks} callbacks={callbacks} />}
+    </div>
+  )
+}
+
+/** The room to another box: the box is chosen, and the check stands above with a place for the number. */
+function AskGap({ things, onAsk }) {
+  return (
+    <div data-ask-gap style={{ marginBottom: '6px' }}>
+      <div>How much room is there to another box?</div>
+      <ChoiceSelect label="The other box" testId="gap-other" value="" placeholder="+ Choose the other box…" onChange={id => { const thing = things.find(t => t.id === id); if (thing) onAsk(thing) }}
+        options={things.map(t => ({ value: /** @type {string} */ (t.id), label: t.label }))} />
     </div>
   )
 }
@@ -85,6 +99,7 @@ function AskedRow({ row, callbacks }) {
       {armCheckLines(check).map((l, i) => <div key={i} data-arm-check-line>{l}</div>)}
       {cameraCheckLines(check).map((l, i) => <div key={i} data-camera-check-line>{l}</div>)}
       {gripCheckLines(check).map((l, i) => <div key={i} data-grip-check-line>{l}</div>)}
+      {gapCheckLines(check).map((l, i) => <div key={i} data-gap-check-line>{l}</div>)}
       <ShownPose check={check} callbacks={callbacks} />
       {check.needs.map((n, i) => <div key={i} style={{ color: COLOR.cautionTone }}>needs: {n}</div>)}
       {check.waitsFor && <TryValueButton waitsFor={check.waitsFor} />}

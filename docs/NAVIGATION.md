@@ -100,6 +100,7 @@ ADR の正準インデックスは `docs/adr/README.md` (`/adr <topic>` で検�
 | 届かない / IK が解けない / 特異点を跨ぐ / 関節の角度の限界 / 掴み方の内訳 / `ways_to_hold` | **ADR-255** D6 D7, `src/robotics/cannotMove.js`, `src/context/NoMoveWords.js`, `src/context/KpiPicture.js` (`holdPicture`) |
 | 腕が自分に当たる / 自己干渉 / 近すぎる / 隣のリンク / `selfHit` / `builtIn` / `the arm's own …` | **ADR-260**, `src/robotics/armBody.js`, `docs/CODE_CONTRACTS.md` § Every Pose Is Asked Against the Arm Itself Too |
 | 別の道具でも確かめる / 証明の関数 / 根拠 / 食い違い / いちばん近いすき間 / Rapier / `Check pose` / `evidence` | **ADR-259**, `packages/proof-contract`, `packages/proof-rapier`, `src/context/PoseEvidence.js`, `src/service/ProofClient.js`, `src/view/EvidenceWords.js` |
+| すき間 / 間を空ける / 足した関数の検査 / 関数を足す / `gap_between` / `by` / 道具が読み込めない | **ADR-262**, `src/context/AddedChecks.js`, `src/context/ProofFunctions.js`, `src/context/ProofContract.js`, `packages/proof-contract`, `packages/proof-rapier` |
 | ワークの置かれ方 / 整列・平置きばら・ばら積み / 山・重なり / 取れる部品と取れない部品 / `scattered` / `flowNode.gap`・`count` | **ADR-229**, `src/robotics/partPile.js`, `src/context/LyingPlaces.js`, `src/context/SupplySurvey.js`, `src/view/SupplyWords.js` |
 | 位置のばらつき / 何回中何回取れるか / 摩擦円錐・斜めに挟まる / シード・再現性・乱数 / `hand.spread` / `flowNode.seed` | **ADR-230**, `src/robotics/pickSpread.js`, `src/robotics/lots.js`, `src/context/SupplySurvey.js` |
 | 物を CF から置く / トレーを動かすと部品もついてくる・傾ける / `parentRef` on a Solid / `placedOn` / `Placed from` | **ADR-231**, `src/domain/placedOnFrame.js`, `src/service/SceneService.js` (`_carryPlacedSolid`), `src/context/LayoutReferences.js` (`layoutForChecks`) |

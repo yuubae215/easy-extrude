@@ -21,19 +21,17 @@ import { PHASE } from '../robotics/approachSurvey.js'
 import { axesOf, isOwnPart, posedParts } from '../robotics/armBody.js'
 import { partPutDown } from '../domain/putPlace.js'
 import { handTipZ } from '../domain/robotHand.js'
-import { quaternionFromBasis } from '../domain/visionCamera.js'
+import { isAnswer, PROOF_CONTRACT_VERSION, PROOF_QUESTION, solidOf } from './ProofContract.js'
 
-/** The version of `@easy-extrude/proof-contract` that is spoken here. */
-export const PROOF_CONTRACT_VERSION = 1
-const QUESTION = 'pose_is_clear'
+const QUESTION = PROOF_QUESTION.POSE_IS_CLEAR
 
 /** How what was asked of somebody else stands to the answer; no evidence at all = nobody has asked. */
 export const EVIDENCE = Object.freeze({ ASKING: 'asking', AGREES: 'agrees', DISAGREES: 'disagrees', CANNOT_TELL: 'cannot_tell' })
 
 /**
  * @typedef {{touches: false}|{touches: true, moving: string, standing: string}} PoseClaim
- * @typedef {{name: 'gap', value: number, needed: number, unit: 'mm', between: {moving: string, standing: string}}} Gap
- * @typedef {{status: 'pass'|'fail', by: {id: string, version: string}, method: {kind: string, name: string, ref?: string}, numbers: Gap[], assumes: string[], leavesOut: string[]}} ProofAnswer
+ * @typedef {import('./ProofContract.js').Gap} Gap
+ * @typedef {import('./ProofContract.js').ProofAnswer} ProofAnswer
  * @typedef {{kind: 'asking'}
  *   |{kind: 'agrees'|'disagrees', answer: ProofAnswer, about: Gap|null, rounding: boolean, notHanded: string[]}
  *   |{kind: 'cannot_tell', reason: string}} Evidence
@@ -77,12 +75,12 @@ export function poseQuestion(check, layout, armOf, unseen) {
   const posed = posedParts(arm.body, held ? [...r.tool, held] : r.tool, r.base, joints), last = posed.turning(0)
   const moving = [...posed.fixed, ...last.arm, ...last.tool]
   const keepAway = d.lookDistance === undefined ? p.clearance ?? 0 : 0
-  const standing = obstacles.map(o => ({ ...solidOf(o.ref, o.box), keepAway: o.clearance ?? keepAway }))
-  if (part) standing.push({ ...solidOf(p.target, part.box), keepAway: 0 })
+  const standing = obstacles.map(o => ({ name: o.ref, ...solidOf(o.box), keepAway: o.clearance ?? keepAway }))
+  if (part) standing.push({ name: p.target, ...solidOf(part.box), keepAway: 0 })
   return {
     question: {
       contractVersion: PROOF_CONTRACT_VERSION, question: QUESTION, unit: 'mm',
-      moving: moving.map(m => solidOf(m.part, m)), standing,
+      moving: moving.map(m => ({ name: m.part, ...solidOf(m) })), standing,
       mayTouch: part ? [...new Set(last.tool.map(t => t.part).filter(part.mayTouch))].map(name => ({ moving: name, standing: p.target })) : [],
     },
     notHanded: [...(Number.isFinite(d.ways) ? ['the part in the hand'] : []), ...(d.notJudged ?? [])],
@@ -115,14 +113,6 @@ function surroundingsOf({ predicate: p, detail: d }, layout, armOf, enclosed) {
 
 const holds = (/** @type {string} */ part) => part === 'tool finger' || part === 'tool cup'
 const boxAt = (c, rotation, size) => ({ center: [c.x, c.y, c.z], axes: axesOf(rotation), half: [size.x / 2, size.y / 2, size.z / 2], round: false })
-const vec = ([x, y, z]) => ({ x, y, z })
-
-function solidOf(name, { center, axes, half, round }) {
-  return {
-    name, position: vec(center), rotation: quaternionFromBasis(...axes.map(vec)),
-    shape: round ? { kind: 'cylinder', radius: half[0], length: half[2] * 2 } : { kind: 'box', size: vec(half.map(h => h * 2)) },
-  }
-}
 
 /** Shapes are taken a little too large here: a cylinder as a prism around it (mm), and what must stay `needed` away as a box grown by that, corners too. */
 const PRISM_OVER = 1.5
@@ -136,24 +126,10 @@ const withinRounding = ({ value, needed }) => value > needed && value <= needed 
  */
 export function evidenceOf(claim, reply, notHanded) {
   const cannotTell = (/** @type {string} */ reason) => /** @type {Evidence} */ ({ kind: EVIDENCE.CANNOT_TELL, reason })
-  if (!isAnswer(reply)) return cannotTell('what came back is not an answer')
+  if (!isAnswer(reply, QUESTION)) return cannotTell('what came back is not an answer')
   if (reply.status === 'blocked') return cannotTell(reply.reason)
   const ofClaim = claim.touches ? reply.numbers.find(n => n.between.moving === claim.moving && n.between.standing === claim.standing) : null
   const agrees = claim.touches ? reply.status === 'fail' && !!ofClaim && ofClaim.value <= ofClaim.needed : reply.status === 'pass'
   const about = ofClaim ?? (agrees ? null : reply.numbers.find(n => n.value <= n.needed)) ?? reply.numbers[0] ?? null
   return { kind: agrees ? EVIDENCE.AGREES : EVIDENCE.DISAGREES, answer: reply, about, rounding: !agrees && claim.touches && !!about && withinRounding(about), notHanded }
-}
-
-const isText = x => typeof x === 'string' && x !== ''
-const areTexts = x => Array.isArray(x) && x.every(isText)
-const isGap = n => n?.name === 'gap' && Number.isFinite(n.value) && Number.isFinite(n.needed) && n.unit === 'mm' && isText(n.between?.moving) && isText(n.between?.standing)
-
-/** Is it an answer as `answer.schema.json` has it? By hand, for a schema validator would be loaded by everybody who opens the page. */
-export function isAnswer(a) {
-  if (a?.contractVersion !== PROOF_CONTRACT_VERSION || a.question !== QUESTION) return false
-  if (!isText(a.by?.id) || !isText(a.by.version) || !isText(a.method?.name) || !isText(a.method.kind)) return false
-  if (!Array.isArray(a.numbers) || !a.numbers.every(isGap) || !areTexts(a.assumes) || !areTexts(a.leavesOut)) return false
-  if (a.status === 'blocked') return isText(a.reason)
-  // The numbers have to say the same as the word before them.
-  return a.status === 'pass' ? a.numbers.every(n => n.value > n.needed) : a.status === 'fail' && a.numbers.some(n => n.value <= n.needed)
 }

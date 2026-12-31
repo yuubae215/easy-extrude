@@ -1791,6 +1791,22 @@ stateDiagram-v2
 
 A reply to a question that is no longer there is dropped. No state changes the answer, the count or the proposal.
 
+## An added proof function (ADR-262)
+
+`ProofFunctions`, one per function that a document names; the page and each worker have their own.
+
+```mermaid
+stateDiagram-v2
+  [*] --> not_here: a document names one that is not in the list
+  [*] --> not_yet: it is in the list
+  not_yet --> loading: a document with such a check is opened or changed
+  loading --> usable: it came
+  loading --> unusable: it did not / 60 s
+  unusable --> loading: the document is opened or changed again
+```
+
+Only `usable` answers. In the other four the check cannot tell and says why, and every other check is answered as before. When `loading` ends, whoever asked reads the document once more.
+
 ## Playing one cycle (ADR-221)
 
 `CyclePlayer._shown`, at most one, only while the bar that tries values together is open.

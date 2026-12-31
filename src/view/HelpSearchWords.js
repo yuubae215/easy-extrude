@@ -43,6 +43,7 @@ export const HELP_SEARCH_WORDS = Object.freeze({
   'flow-steps': ['inspect', 'process', '検査', '加工', '途中', '手順', '工程', '流れ'],
   'flow-node': ['pallet', 'conveyor', 'パレット', 'コンベア', 'コンベヤ', '種類', '機械', '置き場'],
   grasp: ['pick', 'grip', '把持', '掴め', 'つかめ', '取れ', '持てる'],
+  gap: ['gap', 'room', 'distance', 'apart', 'space', 'すき間', '隙間', '間隔', '離', '空け'],
   checks: ['check', 'fail', 'error', '判定', '確認', 'チェック', '不合格', '干渉', '届'],
   require: ['requirement', '要件', '要求', '基準', '聞き取'],
   conflict: ['decide', 'conflict', '衝突', '対立', '食い違', '決め', '合意', '矛盾'],

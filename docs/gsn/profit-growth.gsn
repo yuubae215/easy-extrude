@@ -894,6 +894,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-259-a-proof-function-is-asked-over-a-contract.gsn"
 
+                                    solution Adr262Tree
+                                    uuid 7fe8e242-4bb9-5960-98ab-c79cbfff671c
+                                    summary "ADR-262 の論証木 (top goal AQuestionTheAppDidNotKnow) を吊る。今のアプリに無い問いを、関数を足すだけで聞け、その答えが yes の数と案に入る。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-262-a-check-can-be-answered-by-an-added-function.gsn"
+
                                     solution Adr260Tree
                                     uuid fd3fa8ea-c656-4008-90de-57470ae4041c
                                     summary "ADR-260 の論証木 (top goal AYesStandsClearOfTheArmItself) を吊る。腕が自分に当たる姿勢に yes と言わず、当たらない姿勢があればそれを使う。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

@@ -1145,7 +1145,7 @@ export class GraspController {
 
   /**
    * What can be asked of this part — every camera ("can it see it"), every
-   * robot ("can it reach it", "without touching anything") and its hand ("can it grip it") in the scene, by scene id with the document
+   * robot ("can it reach it", "without touching anything"), its hand ("can it grip it") and every other box ("how much room is there", ADR-262) in the scene, by scene id with the document
    * ref when it has one (ADR-197 S1b). The panel joins them with the document's
    * checks. A camera that waits for a value is only on the document (`id: null`); it can be
    * asked before the value is decided (ADR-208). An empty list is "no camera and no robot", which the panel says.
@@ -1176,6 +1176,7 @@ export class GraspController {
           const robot = { id: r.baseFrame.id, ref: refOf(r.baseFrame.id), label: r.label }
           return [{ kind: 'can_grip', ...robot }, ...putPlaces.flatMap(place => ['can_place', 'can_carry', 'stays_held', 'joints_keep_up'].map(kind => ({ kind, ...robot, place })))]
         }),
+        ...[...this._ctrl._scene.objects.values()].filter(o => o instanceof Solid && o.id !== partId).map(o => ({ kind: 'gap_between', id: o.id, ref: refOf(o.id), label: o.name })),
       ],
     }
   }

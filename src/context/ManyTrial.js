@@ -327,9 +327,21 @@ const PLACES = 24
  * @param {Questions} asking @param {Values} values @param {Knob} knob @param {Set<string>} leaveOut
  * @returns {Generator<void, {from: number, to: number}[]>}  one step per value asked, so that it can be stopped between
  */
-export function* rangeOf(asking, values, { ref, scale }, leaveOut) {
-  const yesAt = (value) => asking.refusals({ ...values, [ref]: value }, leaveOut).length === 0
-  const places = placesOn(scale, PLACES, values[ref])
+export function rangeOf(asking, values, { ref, scale }, leaveOut) {
+  return yesOn(scale, values[ref], value => asking.refusals({ ...values, [ref]: value }, leaveOut).length === 0)
+}
+
+/**
+ * The same for one question alone, where nothing but this knob changes its answer: true whatever the others are.
+ * @param {Questions} asking @param {Values} values @param {Knob} knob @param {string} id
+ * @returns {Generator<void, {from: number, to: number}[]>}
+ */
+export function rangeOfOne(asking, values, { ref, scale }, id) {
+  return yesOn(scale, values[ref], value => asking.answerOf(id, { ...values, [ref]: value }).status === 'pass')
+}
+
+function* yesOn(scale, now, yesAt) {
+  const places = placesOn(scale, PLACES, now)
   const said = []
   for (const value of places) { said.push(yesAt(value)); yield }
   /** From a yes towards a no: the last yes. */
