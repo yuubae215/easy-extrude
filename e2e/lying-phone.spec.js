@@ -3,6 +3,9 @@ import { store } from './uiStore.js'
 
 /** How the parts lie in the tray, and which of them can be taken, on a phone (ADR-229). */
 test.use({ ...devices['Pixel 5'] })
+// Each of these asks the arm about every part, more than once, and waits up to 40 s for one answer. CI runners differ by 2x:
+// the same test took 31 s on one and 60 s, all it had, on another.
+test.describe.configure({ timeout: 120_000 })
 
 const shot = async (page, name) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) }
 
