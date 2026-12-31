@@ -5,10 +5,10 @@ app, with an animated cursor, key HUD, lower-third captions, title cards and a
 virtual camera. Design record: [ADR-160](../../docs/adr/ADR-160-screencasts-are-declared-scenarios-recorded-on-virtual-time.md).
 
 ```bash
-pnpm screencast validate tools/screencast/scenarios/hero-reach.screencast.json
-pnpm screencast plan     tools/screencast/scenarios/hero-reach.screencast.json   # timeline, no browser
-pnpm screencast record   tools/screencast/scenarios/hero-reach.screencast.json --stills 9000,16000
-pnpm screencast record   tools/screencast/scenarios/hero-reach.screencast.json   # full render + encode
+pnpm screencast validate tools/screencast/scenarios/hero-together.screencast.json
+pnpm screencast plan     tools/screencast/scenarios/hero-together.screencast.json   # timeline, no browser
+pnpm screencast record   tools/screencast/scenarios/hero-together.screencast.json --stills 9000,16000
+pnpm screencast record   tools/screencast/scenarios/hero-together.screencast.json   # full render + encode
 pnpm screencast record   <scenario> --url http://localhost:5174/easy-extrude/ --out-dir /tmp/before   # another tree
 pnpm test:screencast     # schema ⇄ registry drift, macros, planner (no browser)
 ```

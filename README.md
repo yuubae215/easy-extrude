@@ -2,12 +2,14 @@
 
 # easy-extrude
 
-**Lay out a robot work cell in 3D, write down what it must satisfy, and check the layout against it — right in your browser.**
+**Move the robot, and the camera loses sight of the part. Fix the camera, and the arm hits the tray. Change the gripper, and the part slips on the way.**
+
+Decide them together instead: change one value, see every requirement answer at once, and get a change that makes them all pass. In your browser.
 
 [![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=githubpages)](https://yuubae215.github.io/easy-extrude/)
 [![License](https://img.shields.io/github/license/yuubae215/easy-extrude?style=for-the-badge)](LICENSE)
 
-<img src="docs/media/hero-reach.gif" alt="Open the palletizing cell → add a box far away → ask whether the robot reaches it: no → bring it back: yes → see the arm at the box" width="880">
+<img src="docs/media/hero-together.gif" alt="Open a robot cell → 5 of 11 requirements say yes → change the 2 values the app found → all 11 say yes → watch the arm run one cycle" width="880">
 
 <sub>Recorded from the real app with <a href="tools/screencast/README.md"><code>pnpm screencast</code></a>.</sub>
 
@@ -16,6 +18,8 @@
 ---
 
 ## What it's for
+
+Lay out a robot work cell in 3D, check what the robot can reach, the gripper can hold and the camera can see, and decide the values together until every requirement passes.
 
 For people planning a robot work cell — where the robot, the parts and the stations go, and whether that layout does what the cell needs.
 
@@ -36,13 +40,16 @@ You can start from either end: model first and add requirements later, or pick a
 
 **[yuubae215.github.io/easy-extrude →](https://yuubae215.github.io/easy-extrude/)**
 
-Pick a template on the Home screen (or close it to start from a cube), then:
+Do what the film above does:
 
-```
-Shift+A → Sketch  ·  drag on the ground  ·  Enter  ·  drag up  ·  Enter
-```
+1. Close the Home screen, then **Start ▾ → From a requirements template (New Project) → Robot Cell — Decide Together**.
+2. Read the answers for the camera, the hand and the arm. 5 of 11 say yes.
+3. Press **Try these**. The app found the fewest values to change, and now all 11 say yes.
+4. Press **Cycle** and watch the arm pick the part and carry it across. Then move any slider and see which answers change.
 
-That's a solid. Works on desktop and mobile — nothing to install.
+To draw a shape of your own, press `Shift+A` → Sketch, drag on the ground, `Enter`, drag up, `Enter`. That's a solid.
+
+Works on desktop and mobile — nothing to install.
 
 ### 2 commands — run it locally
 
