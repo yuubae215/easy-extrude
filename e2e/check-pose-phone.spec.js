@@ -35,7 +35,7 @@ test('a press has another tool look at the pose; it is told with the nearest gap
   const stood = await place(), said = await count(page).textContent()
   await press(page).tap()
   await expect(told(page)).toHaveAttribute('data-pose-checked', 'agrees', { timeout: 60_000 })
-  await expect(told(page)).toContainText('Rapier agrees, for this pose only.')
+  await expect(told(page)).toContainText('Rapier agrees on this pose.')
   expect(await place()).toEqual(stood)
   await expect(count(page)).toHaveText(said)
   await shot(page, 'no')

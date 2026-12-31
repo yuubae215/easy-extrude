@@ -25,7 +25,7 @@ function told({ kind, answer, about, rounding, notHanded }) {
   const agrees = kind === EVIDENCE.AGREES
   return {
     says: gapWords(about),
-    by: `${answer.method.name} ${agrees ? 'agrees' : 'disagrees'}, for this pose only.`,
+    by: `${answer.method.name} ${agrees ? 'agrees' : 'disagrees'} on this pose.`,
     tone: agrees ? 'plain' : 'caution',
     more: [
       `Not looked at: ${listed([...notHanded, ...answer.leavesOut])}.`,
