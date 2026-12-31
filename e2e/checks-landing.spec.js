@@ -31,19 +31,21 @@ test('"Not clear" opens the failing checks with their reasons, from the HUD and 
 
   // From the HUD.
   await page.getByRole('button', { name: 'Show what did not pass' }).first().click()
-  await expect(page.getByText('a_fence_clearance', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-check-card="a_fence_clearance"]')).toBeVisible()
   await expect(page.getByText(/3 short/)).toBeVisible()
+  // Its measurements are listed in the file, so it names no arm and no part: its name is shown, not a question with holes.
+  await expect(page.locator('[data-check-card="a_fence_clearance"]')).toHaveText('a_fence_clearance (touches nothing)')
   // No internal words in the drawer's sentence.
   await expect(page.getByText(/Acceptance verdicts|operands/)).toHaveCount(0)
 
   // From Properties, with the drawer closed again.
   await page.getByText(/1 failed · 1 blocked/).click()
-  await expect(page.getByText('a_fence_clearance', { exact: true })).toHaveCount(0)
+  await expect(page.locator('[data-check-card="a_fence_clearance"]')).toHaveCount(0)
   await page.getByText('Workpiece', { exact: true }).first().click()
   if (await page.locator('[data-properties-tab]').count()) await page.locator('[data-properties-tab]').click()
   const inProperties = page.getByRole('button', { name: 'Show what did not pass' })
   await inProperties.last().click()
-  await expect(page.getByText('a_fence_clearance', { exact: true })).toBeVisible()
+  await expect(page.locator('[data-check-card="a_fence_clearance"]')).toBeVisible()
 })
 
 test('a blocked check is one press from its question — with the panel closed or on another tab', async ({ page }) => {

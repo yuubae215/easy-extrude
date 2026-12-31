@@ -511,11 +511,13 @@ the screen said something that had stopped being true, or said nothing.
     with `NOT_COVERED`, so that it does not read as a second verdict beside a “yes” (#614).
 13. **A file that is not opened says the next step** — `notOpenedWords`, not the validator's sentence (#614).
 14. **Work that holds the page is announced before it starts** — `AppController.sayWhile(words, long, work)` (#624).
-15. **A new thing stands where it is seen** — `clearSpot` for `+ Add`, `besideWhatHidesIt` for a STEP file (#617, #620).
+15. **While a finger works, the checks card is one line.** Its ways on are 44px each and lie over the thing being
+    measured or drawn on, so they wait until the operation ends (`toolbarExit` in `SceneChecksHud`).
+16. **A new thing stands where it is seen** — `clearSpot` for `+ Add`, `besideWhatHidesIt` for a STEP file (#617, #620).
 
 Asked by: `e2e/work-is-not-lost.spec.js` (1, 2), `e2e/next-keys.spec.js` and `src/utils/infoBarText.test.js` (3),
 `e2e/exact-number-phone.spec.js` (4), `e2e/says-the-same.spec.js` (5, 7), `src/robotics/ArmPreconditions.test.js` (6),
 `src/domain/stepImport.test.js` and `e2e/step-import.spec.js` (8), `src/view/ChunkedRaycast.test.js`,
 `src/domain/meshElements.test.js` and `src/domain/base64.test.js` (9), `e2e/guided-story.spec.js` (10),
 `src/domain/robotFrames.test.js` (11), `src/context/SensingCheckOffers.test.js` (12), `src/view/NotOpenedWords.test.js` (13),
-`src/domain/freePlace.test.js` (15). Rule 14 has no test of its own: the wait before the work is only seen by eye.
+`e2e/measure-imported-phone.spec.js` and `e2e/draw-look-place.spec.js` (15), `src/domain/freePlace.test.js` (16). Rule 14 has no test of its own: the wait before the work is only seen by eye.

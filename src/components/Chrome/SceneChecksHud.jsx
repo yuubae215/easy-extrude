@@ -3,6 +3,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
 import { leftEdgeOffset, belowHeaderOffset } from '../../view/EdgeOccupancy.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { TryTogetherButton } from '../Context/ManyBar.jsx'
 import { TryValueButton } from '../Context/TryValueButton.jsx'
 import { ChecksPanel } from '../Context/ChecksPanel.jsx'
@@ -101,6 +102,9 @@ export function SceneChecksHud() {
   const together = useUIStore(s => s.context.valueBar?.kind === 'many')
   // The guided story has its own document, whose checks it shows itself: “No checks yet” beside them is false (#611).
   const story = useUIStore(s => s.demo.active)
+  // While a finger has an operation under way, only the answer stays: the ways on lead out of the operation, and
+  // 44px each they lay over the very thing being measured, drawn on or moved.
+  const underWay = useUIStore(s => s.toolbarExit) && !hasFinePointer()
   if (together || story) return null
 
   // The values some check waits for, each once: the way on is a press here (ADR-209 D1).
@@ -157,8 +161,8 @@ export function SceneChecksHud() {
         {hasDetail && <span style={{ marginLeft: 'auto', color: TONE.quiet }}>{open ? '▾' : '▸'}</span>}
       </div>
 
-      {waitsFor.map(v => <TryValueButton key={v.ref} waitsFor={v} named={waitsFor.length > 1} />)}
-      <TryTogetherButton />
+      {!underWay && waitsFor.map(v => <TryValueButton key={v.ref} waitsFor={v} named={waitsFor.length > 1} />)}
+      {!underWay && <TryTogetherButton />}
 
       {/* The per-check verdicts that used to be the floor's `Checks` tab. */}
       {open && (
@@ -168,7 +172,7 @@ export function SceneChecksHud() {
       )}
 
       {/* A stated zero always names its exit — never a silent dead end (#11). */}
-      <div style={{ marginTop: '3px', fontSize: '10px' }}><ChecksExits decl={decl} /></div>
+      {!underWay && <div style={{ marginTop: '3px', fontSize: '10px' }}><ChecksExits decl={decl} /></div>}
       {picking && <PartPicker onDone={() => setPicking(false)} />}
     </div>
   )

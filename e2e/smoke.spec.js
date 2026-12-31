@@ -412,13 +412,12 @@ test('grab + stack mode engages the snap and its flash wiring stays live', async
   await page.getByText('Box', { exact: true }).click()
   await expect.poll(() => objectCount(page)).toBeGreaterThan(1)
 
-  // G grab (stack default ON), then sweep across the initial cube at centre.
-  const canvas = await page.locator('#canvas-container canvas').boundingBox()
-  const cx = canvas.x + canvas.width / 2
-  const cy = canvas.y + canvas.height / 2
-  await page.mouse.move(cx + 100, cy)
+  // G grab (stack default ON), then carry it from where it was put onto the initial cube.
+  const at = (name) => page.evaluate((name) => { const { x, y } = window.__easyExtrude.placementState().find(o => o.name === name).footprint; return window.__easyExtrude.worldToScreen(x, y, 100) }, name)
+  const from = await at('Cube.001'), to = await at('Cube')
+  await page.mouse.move(from.x, from.y)
   await page.keyboard.press('g')
-  await page.mouse.move(cx, cy, { steps: 12 })
+  await page.mouse.move(to.x, to.y, { steps: 12 })
   await expect(page.getByText('Stack: ON')).toBeVisible()
 
   // S now DISABLES the assist (ADR-071) — the escaped state is visible.

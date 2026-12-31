@@ -122,8 +122,9 @@ export const NOT_COVERED = 'this answer leaves out'
  * @returns {string|null}
  */
 export function checkQuestion(check) {
-  const row = ROW_BY_KIND[check.kind]
-  return row ? checksNaming([check], [check.predicate[row.deviceKey]])[0].question : null
+  // Two of these kinds are also written with their measurements listed, which name neither (`robot_reach`, `collision_free`).
+  const row = ROW_BY_KIND[check.kind], { [row?.deviceKey]: device, target } = check.predicate ?? {}
+  return row && device && target ? checksNaming([check], [check.predicate[row.deviceKey]])[0].question : null
 }
 
 /** Why a camera does not see it, one sentence per thing found. */

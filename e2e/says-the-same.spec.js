@@ -23,7 +23,10 @@ test('two boxes on the ground stand on nothing; one put on the other does', asyn
   expect(await on()).not.toMatch(/"on Cube/)
   await expect(page.getByText(/^on Cube/)).toHaveCount(0)
   if (!await store(page, 'return s.nPanelVisible')) await page.locator('[data-properties-tab]').click()
-  const [x, , z] = await Promise.all([0, 1, 2].map(i => page.locator('[data-section-title^="Location"] input').nth(i)))
+  const [x, y, z] = await Promise.all([0, 1, 2].map(i => page.locator('[data-section-title^="Location"] input').nth(i)))
+  // It was put beside the first one, so it goes over it and up.
+  await x.fill('0'); await x.press('Enter')
+  await y.fill('0'); await y.press('Enter')
   await z.fill('150'); await z.press('Enter')
   await expect(page.getByText(/^on Cube/).first()).toBeVisible()
   // A slip of the finger is said, and changes nothing.

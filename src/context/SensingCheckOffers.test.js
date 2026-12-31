@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sensingCheckFor, sensingCheckRows, asksWhatIsAround, armCheckLines, cameraCheckLines, checksNaming, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
+import { sensingCheckFor, sensingCheckRows, asksWhatIsAround, armCheckLines, cameraCheckLines, checksNaming, checkQuestion, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
 import { SENSING_PREDICATE_KINDS } from './SensingPreconditions.js'
 import { GRIP_PREDICATE_KINDS } from './GripPreconditions.js'
 import { ARM_PREDICATE_KINDS, isNamedArmPredicate } from './ArmPreconditions.js'
@@ -237,4 +237,9 @@ test('too far, too close and the wrong height are three sentences (#615)', () =>
   assert.match(say({ move: 'further', mm: 40, away: 60 }), /^too close: .*40 mm further out/)
   assert.match(say({ move: 'toShoulder', mm: 300, away: 0 }), /^too high or too low/)
   assert.throws(() => say({ move: 'sideways', mm: 1, away: 1 }), /undeclared move/)
+})
+
+test('a check that lists its measurements names no device and part, and has no question', () => {
+  assert.equal(checkQuestion({ ref: 'a_fence_clearance', kind: 'collision_free', predicate: { kind: 'collision_free', scope: 'env', clearance: 25, contacts: [] } }), null)
+  assert.equal(checkQuestion({ ref: 'a_tcp_reach', kind: 'robot_reach', predicate: { kind: 'robot_reach', marginMin: 25, targets: [] } }), null)
 })

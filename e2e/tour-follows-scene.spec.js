@@ -35,6 +35,7 @@ test('a loaded layout does not count as "added"', async ({ page }) => {
   await expect(page.getByText('Start from a process layout')).not.toBeVisible()
 
   // Still the first quest: the layout's boxes were loaded, not added by the user.
-  await expect(page.getByText('Getting started · 1/5')).toBeVisible()
+  // It has a robot, so the trail is the six steps that ask whether it reaches (#617).
+  await expect(page.getByText('Getting started · 1/6')).toBeVisible()
   await expect(card(page).getByText('Add another box')).toBeVisible()
 })
