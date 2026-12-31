@@ -3,7 +3,7 @@ GOALS adr215_values_that_hang_together_are_moved_together
 goal FailingValuesComeWithWhatToChange
 uuid b7a6db7f-a9fc-4598-8c00-89c84f2ca0d6
 summary "ADR-215 は L_blind を下げる: 依存し合う値をまとめて動かすと全部の答えが一度に出て、通らないときは変える数のいちばん少ない組が示される"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-215, term-l-blind, change-diagnosis
 artifacts
 - "docs/adr/ADR-215-values-that-hang-together-are-moved-together.md"
@@ -43,7 +43,7 @@ artifacts
                 goal StageTrial
                 uuid e557b58a-b17a-44a4-98bb-513fa9db7b2c
                 summary "当事者が自分のスマホで、横に滑らせずに答えを読め、値を固定して案を探せる"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid c6e15c3f-ba46-4575-a451-6988bc891b51
@@ -51,11 +51,11 @@ artifacts
 
                     assumption ReadTheAnswersAndFixAValueOnThePhone
                     uuid 9d7e571a-a2e3-4b0e-9f26-38d8a85c5ee6
-                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで Arm を押して答えを読み、もう一度押して Try these に戻れるかを答える。次に v_picture_distance の右端の鍵を押し、案がその値を変えないかを答える (ADR-227 の D4)。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+                    summary "Robot Cell — Decide Together のバーで Arm を押して答えを読み、もう一度押して Try these に戻れるかを答える。次に v_picture_distance の右端の鍵を押し、案がその値を変えないかを答える (ADR-227 の D4)。迷った箇所も聞く"
 
-                    solution TheTrialIsAsked
+                    solution TheTrialOnThePhone
                     uuid 5e013dcc-e400-4de0-8cf3-6989a1b80cda
-                    summary "ADR-215 の D7 が、当事者の選んだ形を書く。使った感想はまだ無い"
+                    summary "試用: 端末: スマホ (Android) / 感想: 「いけてました」 (Arm の答えを開いて戻ることと、固定した値を案が変えないことについて) / 直した点: なし / 迷った箇所: 言及なし (2026-12-31)"
                     artifacts
                     - "docs/adr/ADR-215-values-that-hang-together-are-moved-together.md"
 
