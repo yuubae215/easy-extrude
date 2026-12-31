@@ -55,7 +55,7 @@ export function poseClaimOf(check) {
   if (d.carry) return { touches: true, moving: violations[0].part, standing: violations[0].by }
   // The pose of a way that is stuck is shown before one that touches (`armCheckPose`).
   if (Number.isFinite(d.ways) && nearestStuck(d)?.joints) return null
-  const [s] = d.stopped
+  const s = d.nearest ?? d.stopped[0]
   // A held part that touches on its way out does so farther on than the pose that is shown.
   return s.by === null || s.part === HELD_PART ? null : { touches: true, moving: s.part, standing: s.by }
 }

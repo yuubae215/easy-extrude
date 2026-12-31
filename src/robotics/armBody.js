@@ -230,12 +230,8 @@ function boxesTouch(a, b, clearance) {
 function apartAtNearest(cyl, box, clearance, apart) {
   let p = cyl.center
   for (let k = 0; k < NEAREST_ROUNDS; k++) {
-    const onBox = nearestIn(box, p, l => l.map((x, i) => Math.min(box.half[i], Math.max(-box.half[i], x))))
-    p = nearestIn(cyl, onBox, l => {
-      const h = Math.hypot(l[0], l[1])
-      const s = h > cyl.half[0] ? cyl.half[0] / h : 1
-      return [l[0] * s, l[1] * s, Math.min(cyl.half[2], Math.max(-cyl.half[2], l[2]))]
-    })
+    const onBox = nearestIn(box, p, inBox(box))
+    p = nearestIn(cyl, onBox, inCylinder(cyl))
     const gap = p.map((x, i) => x - onBox[i])
     if (Math.hypot(...gap) <= clearance + 1e-6) return false
     if (apart(gap)) return true
@@ -243,6 +239,21 @@ function apartAtNearest(cyl, box, clearance, apart) {
   return false
 }
 const NEAREST_ROUNDS = 40
+const inBox = ({ half }) => (/** @type {number[]} */ l) => l.map((x, i) => Math.min(half[i], Math.max(-half[i], x)))
+const inCylinder = (/** @type {{half: number[]}} */ { half: [radius, , along] }) => (/** @type {number[]} */ l) => {
+  const h = Math.hypot(l[0], l[1]), s = h > radius ? radius / h : 1
+  return [l[0] * s, l[1] * s, Math.min(along, Math.max(-along, l[2]))]
+}
+
+/** Where a part comes nearest to a box, or a place in both: to point at, not to judge by. @param {WorldPart} part @param {WorldBox} box @returns {V3} */
+export function placeBetween(part, box) {
+  let p = part.center, onBox = p
+  for (let k = 0; k < NEAREST_ROUNDS; k++) {
+    onBox = nearestIn(box, p, inBox(box))
+    p = nearestIn(part, onBox, (part.round ? inCylinder : inBox)(part))
+  }
+  return /** @type {V3} */ (p.map((x, i) => (x + onBox[i]) / 2))
+}
 
 /** `p` in the body's own axes, moved by `clamp`, back in the world. */
 function nearestIn({ center, axes }, p, clamp) {

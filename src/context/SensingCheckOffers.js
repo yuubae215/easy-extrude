@@ -257,9 +257,9 @@ function holdPose({ status, detail: d, predicate: { robot, target } }) {
   // A way that holds the part and only cannot go on came nearer than one that touches something.
   const near = status === 'fail' ? nearestStuck(d) : null
   if (near?.joints) return { robot, target, joints: near.joints, words: `where ${noMoveWords(near.stuck)}` }
-  const s = status === 'fail' ? d.stopped[0] : null
+  const s = status === 'fail' ? d.nearest ?? d.stopped[0] : null
   if (!s) return null
-  return { robot, target, joints: s.joints, words: `where the ${meets(s, d)} ${HOLD_WORDS[d.at][s.phase]}` }
+  return { robot, target, joints: s.joints, words: `where ${s.part === HELD_PART ? '' : 'the '}${lacks(s, d)} ${HOLD_WORDS[d.at][s.phase]}` }
 }
 
 /** The ways no pose of the arm does, under why. */
@@ -304,6 +304,7 @@ export function gripCheckLines(check) {
     if (putting && d.at === 'pick') lines.unshift('it cannot be picked up to begin with:')
     // First those that hold the part and only cannot go on: they came nearest, and the arm is shown there (`holdPose`).
     const stuck = d.stopped.filter(s => s.stuck).sort((a, b) => b.stuck.along - a.stuck.along)
+    if (d.nearest) lines.push(`nearest to working: ${d.nearest.lean === 0 ? 'straight at a face' : `leaning ${d.nearest.lean}°`}, ${lacks(d.nearest, d)}`)
     lines.push(...stuck.map(s => `${s.directions}: ${noMoveWords(s.stuck)}`), ...unreachedLines(d))
     for (const s of d.stopped.filter(s => !s.stuck).slice(0, 3)) lines.push(`${s.directions}: ${meets(s, d)} ${HOLD_WORDS[d.at][s.phase]}`)
   }
@@ -389,11 +390,22 @@ function rateLines([no], { tightest: t }) {
   ]
 }
 
+/** How much room is missing where a way came near to working; else what is touched. `short`: `Nearly` of `gripSurvey`. */
+function lacks(s, d) {
+  if (s.short == null) return meets(s, d)
+  const { part, people } = metBy(s, d)
+  return `${part} needs ${missingRoom(s.short)} more room to “${s.by}”${people ? ', where people walk,' : ''}`
+}
+/** In whole mm, rounded up, for with less it is not enough; a hair over a whole one is how it was found. */
+export const missingRoom = (/** @type {number} */ short) => `${Math.max(1, Math.ceil(short - 0.1))} mm`
+
 /** What stopped the arm: a thing it touches, or a place people walk. */
 function meets(s, d) {
-  const part = s.part === HELD_PART ? 'the part in the hand' : s.part.replaceAll('_', ' ')
-  return d.people?.routes.includes(s.by) ? `${part} comes into “${s.by}”, where people walk,` : `${part} touches “${s.by}”`
+  const { part, people } = metBy(s, d)
+  return people ? `${part} comes into “${s.by}”, where people walk,` : `${part} touches “${s.by}”`
 }
+
+const metBy = (s, d) => ({ part: s.part === HELD_PART ? 'the part in the hand' : s.part.replaceAll('_', ' '), people: d.people?.routes.includes(s.by) ?? false })
 
 const quoted = refs => refs.map(r => `“${r}”`).join(', ')
 

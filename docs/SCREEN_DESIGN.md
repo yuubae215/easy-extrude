@@ -272,7 +272,8 @@ gate module.
 - **How the ways to hold end (ADR-255 D7):** `can pick up` or `can put down`, pressed, puts five lines top left: `works`, `out of reach`, `joint limit`, `singularity`, `touches`, each with
   how many of the ways end so. On a no, the straight way is drawn as far as the arm gets and dashed from there, with a ring and `singularity 181 mm from the part`, and the arm stands
   there; where no way gets that far, the ring stands where the hand would be, with `6 mm out of reach`. The line of the list it belongs to has the same ring, and under the list
-  stands `came nearest, shown in 3D`, for that line need not be the longest; on a yes `one that works is enough`. `can carry` shows the same where it already fails at one of the two.
+  stands `came nearest, shown in 3D`, for that line need not be the longest; on a yes `one that works is enough`. Where ways only touch something, the arm stands in
+  the one that lacks the least room, the ring stands where it touches, with `2 mm more room needed`, and the line `touches` has the ring (D8). `can carry` shows the same where it already fails at one of the two.
 - **The pose looked at by another tool (ADR-259):** an answer about touching, pressed, has `Check pose` beside `Back`. Pressed, the first lines say
   `Rapier agrees, for this pose only: the nearest is tool finger to “tray”, 30 mm.`, or in the colour of caution `Rapier disagrees, …` or `Not checked: …`; under them what was not
   looked at, then the reasons as before. Nothing changes place, the count stays, and the words go when a value moves. An answer that says nothing about touching has no such button.

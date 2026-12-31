@@ -309,3 +309,28 @@ test('the ways to hold: each ends in one of five ways, and where the arm cannot 
   assert.equal(holdsOf('a_can_carry', {}).p, null)
   assert.equal(holdsOf('a_can_carry', { v_robot_distance: 900 }).p.kind, 'ways_to_hold')
 })
+
+test('where a way only lacks a little room, that one is shown: the arm, the mark and the words are about it (ADR-255 D8)', () => {
+  const shownOf = (ref, more) => {
+    const values = { ...YES, ...more }, doc = withValues(read('cell_together'), values), asking = questionsOf(doc, { armOf })
+    const { predicate } = doc.acceptance.find(c => c.ref === ref), answer = asking.answerOf(ref, values)
+    const row = { ref, predicate, kind: predicate.kind, ...asking.toShow(values, new Map([[ref, answer]]))[0][1] }
+    return { row, answer, p: checkPictureOf(doc, row, [row], armOf), pose: armCheckPose(row) }
+  }
+  // The fingers go 124 apart and are 10 thick; the wall of the tray is 75 from the middle of the part: 3 mm are left, and 5 are asked.
+  const first = { v_hand_length: 150, v_opening: 124, v_lift: 100 }, { row, answer, p, pose } = shownOf('a_can_grip', first), { nearest } = row.detail
+  assert.deepEqual([nearest.part, nearest.by, nearest.lean, nearest.phase], ['tool finger', 'tray', 0, 'atPart'])
+  near(nearest.short, 2, 0.1)
+  assert.equal(pose.words, 'where the tool finger needs 2 mm more room to “tray” holding the part where it is')
+  assert.deepEqual([p.shown, p.stuck, holdWords(p).spot, holdWords(p).under], ['touches', null, '2 mm more room needed', 'came nearest, shown in 3D'])
+  // Between the finger and the wall, which stands at y 150.
+  assert.ok(p.touch.place.y > 146 && p.touch.place.y < 151, `${p.touch.place.y}`)
+  assert.ok(gripCheckLines(row).includes('nearest to working: straight at a face, tool finger needs 2 mm more room to “tray”'))
+  // The answer is the one it was: only what is shown of it is more.
+  const { nearest: _, ...rest } = row.detail
+  assert.deepEqual({ ...answer }, { status: row.status, violations: row.violations, detail: rest })
+  // A carrying that fails there shows the same; a yes, and a way that only cannot go on, are left as they are.
+  assert.deepEqual(shownOf('a_can_carry', first).pose.joints, pose.joints)
+  assert.equal(shownOf('a_can_grip', {}).row.detail.nearest, undefined)
+  assert.equal(shownOf('a_can_grip', { v_robot_distance: 800, v_lift: 200 }).p.shown, 'singular')
+})
