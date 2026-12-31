@@ -3,7 +3,7 @@
  * KpiPictureView — a KPI's picture on the 3D view (ADR-226): the camera's rays, what it sees at the
  * part with its width and the width that is needed; or one millimetre of the part magnified, with the
  * camera's pixels in it; or one finger of the hand with its bend enlarged; or the way
- * the hand goes in a cycle with the time each part of it takes; or the sides of the part between the open jaws; or how much each joint is asked for and where the most; or an outline around the things the KPI's values place.
+ * the hand goes in a cycle with the time each part of it takes; or the sides of the part between the open jaws; or how much each joint is asked for and where the most; or how the ways to hold a part end and where the arm cannot go on; or an outline around the things the KPI's values place.
  *
  * It is drawn on the page over the canvas, from points of the world: a line of the 3D view is one pixel
  * wide, which is lost on a phone, and a measure has to be read through what stands in front of it.
@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three'
 import { COLOR, rgba, Z } from '../theme/tokens.js'
-import { handWords, jointWords, MOVE_WORDS, mostWords, pictureLabels, secondsWords } from './KpiPictureWords.js'
+import { handWords, holdWords, jointWords, MOVE_WORDS, mostWords, pictureLabels, secondsWords } from './KpiPictureWords.js'
 import { panelNumber } from './PanelNumbers.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -50,6 +50,8 @@ const KEYED = ['lines', 'turns', 'hand']
 const HAND = { row: 24, across: 112, spare: 1.3, jaw: 6, seen: 3 }
 /** What each joint is asked for: a line each, how wide all it can do is drawn, and how much past that at most; the longest words under the list, so that the plate keeps its size. */
 const LOAD = { row: 17, all: 84, past: 34, letters: 24 }
+/** How the ways to hold end: a line each, and how wide all of them are drawn; the longest title, so that the plate keeps its size. */
+const HOLDS = { row: 17, all: 72, name: 12, count: 3, letters: 24 }
 /** The corner of `cornersOf` at the other end of the edge along x, y, z. */
 const OTHER_END = { x: 4, y: 2, z: 1 }
 
@@ -84,6 +86,7 @@ export class KpiPictureView {
     else if (picture.kind === 'cycle_path') this._cycle(picture)
     else if (picture.kind === 'hand_opens') this._hand(picture)
     else if (picture.kind === 'joint_load') this._joints(picture)
+    else if (picture.kind === 'ways_to_hold') this._holds(picture)
     else if (picture.kind !== 'none') this._camera(picture)
   }
 
@@ -93,7 +96,7 @@ export class KpiPictureView {
   /** And how much around it at least, mm. */
   around() {
     const kind = this._svg.dataset.kpiPicture
-    return kind === 'hand_opens' ? AROUND_PART : ['things', 'finger_bend'].includes(kind) ? AROUND_THINGS : 0
+    return kind === 'hand_opens' ? AROUND_PART : ['things', 'finger_bend', 'ways_to_hold'].includes(kind) ? AROUND_THINGS : 0
   }
 
   /** How far off, in framing distances, it can still be read; undefined = as any thing. */
@@ -254,12 +257,7 @@ export class KpiPictureView {
     const { joints, tightest, ways, status } = picture, words = jointWords(picture), over = status === 'fail', tone = over ? COLOR.cautionTone : TONE
     this._points = ways.flatMap(w => w.points).map(vec)
     for (const { points, tight } of [...ways].sort((a, b) => Number(a.tight) - Number(b.tight))) this._line(points.map(vec), tight ? { width: 4, color: tone } : { width: 2, opacity: 0.55 })
-    const spot = [vec(tightest.at)], label = this._labels([[words.spot, over ? COLOR.cautionTone : COLOR.textPrimary]])
-    this._follow(this._el('circle', { r: 7, fill: COLOR.surface, stroke: tone, 'stroke-width': 3, 'data-tightest': '' }), spot, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
-    this._follow(label.node, spot, (node, [p], rect) => {
-      const right = p.x + 14, x = right + label.width <= rect.right ? right : p.x - 14 - label.width
-      put(node, { transform: `translate(${clamp(x, 4, rect.right - label.width)},${clamp(p.y - label.height / 2, rect.top, rect.bottom - label.height)})` })
-    })
+    this._mark(vec(tightest.at), words.spot, tone, over ? COLOR.cautionTone : COLOR.textPrimary, { 'data-tightest': '' })
     const left = 32, top = 28, under = top + joints.length * LOAD.row, width = Math.max(left + LOAD.all + LOAD.past + 6 + 6 * LETTER + 4, 18 + LOAD.letters * LETTER, 18 + words.title.length * LETTER)
     this._plate = { width, height: under + 2 * LOAD.row + 8 }
     const inset = this._inset(words.title, width, this._plate.height, null)
@@ -273,6 +271,38 @@ export class KpiPictureView {
     this._el('path', { d: `M${left + LOAD.all},${top - 3}V${under}`, stroke: COLOR.textPrimary, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, inset)
     this._text(words.most, 10, under + 14, over ? COLOR.cautionTone : COLOR.textPrimary, inset)
     this._text(words.why, 10, under + 14 + LOAD.row, over && tightest.near ? COLOR.cautionTone : COLOR.textPrimary, inset)
+  }
+
+  /** How many ways to hold the part end how, and one the arm cannot do: as far as it gets drawn whole, the rest of the straight way dashed. */
+  _holds(picture) {
+    const { ways, ends, stuck, part } = picture, words = holdWords(picture)
+    this._points = part.position ? cornersOf(part) ?? [vec(part.position)] : []
+    if (stuck) {
+      const tip = vec(stuck.tip), on = (/** @type {number} */ far) => tip.clone().addScaledVector(vec(stuck.away), far), stop = on(stuck.along ?? 0)
+      if (stuck.along) this._line([tip, stop], { width: 4 })
+      if (stuck.of) this._line([stop, on(stuck.of)], { width: 3, dash: '7 5', color: COLOR.cautionTone })
+      this._points = [...this._points, tip, on(stuck.of ?? 0)]
+      this._mark(stop, words.spot, COLOR.cautionTone, COLOR.cautionTone, { 'data-stuck': stuck.why })
+    }
+    const left = 10 + HOLDS.name * LETTER + 6, top = 28, width = Math.max(left + HOLDS.all + 6 + HOLDS.count * LETTER + 8, 18 + HOLDS.letters * LETTER)
+    this._plate = { width, height: top + ends.length * HOLDS.row + 6 }
+    const inset = this._inset(words.title, width, this._plate.height, null)
+    ends.forEach(({ end, ways: n }, i) => {
+      const y = top + i * HOLDS.row, no = end !== 'works'
+      this._text(words.ends[i], 10, y + 11, n ? COLOR.textPrimary : COLOR.textSecondary, inset)
+      if (n) this._el('rect', { x: left, y: y + 2, width: Math.max(2, n / ways * HOLDS.all), height: 10, fill: no ? COLOR.cautionTone : TONE, 'data-end': end }, inset)
+      this._text(String(n), left + HOLDS.all + 6, y + 11, n ? COLOR.textPrimary : COLOR.textSecondary, inset)
+    })
+  }
+
+  /** A ring at a place of the way, with its words beside it on the side that has room. */
+  _mark(place, words, tone, color, attributes) {
+    const spot = [place], label = this._labels([[words, color]])
+    this._follow(this._el('circle', { r: 7, fill: COLOR.surface, stroke: tone, 'stroke-width': 3, ...attributes }), spot, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
+    this._follow(label.node, spot, (node, [p], rect) => {
+      const right = p.x + 14, x = right + label.width <= rect.right ? right : p.x - 14 - label.width
+      put(node, { transform: `translate(${clamp(x, 4, rect.right - label.width)},${clamp(p.y - label.height / 2, rect.top, rect.bottom - label.height)})` })
+    })
   }
 
   /** A number in a circle, about its middle. */

@@ -11,6 +11,8 @@
  *                   shown as (`checkPictureOf`): it is no KPI, it says yes or no
  *   joint_load    — how much of what it can do each joint is asked for, and where on the way it is the most; what the
  *                   CHECK `joints_keep_up` is shown as (ADR-255)
+ *   ways_to_hold  — how the ways to take hold of the part, or to put it down, end, and where the arm cannot go on; what the CHECKS
+ *                   `can_grip` and `can_place` are shown as, and a carrying that fails at one of the two (ADR-255 D7)
  *   things        — no picture is declared, or it cannot be drawn yet (then `reason` says why):
  *                   the things the KPI's variables place, or, where they place none, the things the
  *                   file traces the requirement to (`by` says which)
@@ -36,6 +38,7 @@ import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { LEG, tipWay } from '../robotics/cyclePath.js'
 import { cycleTimeOf, timePartOf } from './CycleLoad.js'
 import { shareOf } from './JointsKeepUp.js'
+import { nearestStuck, NO_MOVE } from '../robotics/cannotMove.js'
 import { readHold } from './GripPreconditions.js'
 import { measuredFrom } from './ManyTrial.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
@@ -63,7 +66,10 @@ export const AGREES_WITHIN = 0.02
  *   `least` — how far the jaws close, null = not said; `clearance` — room asked beside the part, both sides together; `depth` null = no depth is asked. All mm
  * @typedef {{kind: 'joint_load', ref: string, joints: {share: number, what: 'speed'|'acceleration'}[], tightest: Omit<import('./JointsKeepUp.js').Tightest, 'at'|'joints'> & {at: Vec}, ways: {points: Vec[], tight: boolean}[], status: 'pass'|'fail'}} JointPicture
  *   `share` of its limit, 1 = all of it, by `what` it is asked the most of; `ways`: `tight` = the one the tightest place lies on
- * @typedef {CameraPicture|FingerPicture|CyclePicture|HandPicture|JointPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
+ * @typedef {typeof HOLD_ENDS[number]} HoldEnd  how a way to hold ends
+ * @typedef {{kind: 'ways_to_hold', ref: string, at: 'pick'|'put', ways: number, ends: {end: HoldEnd, ways: number}[], stuck: import('../robotics/cannotMove.js').Stuck|null, status: 'pass'|'fail', part: KpiThing}} HoldPicture
+ *   `ends` in the order of `HOLD_ENDS`, all of them; `stuck` — what the arm itself cannot do (`nearestStuck`); null = there is none, or one way works
+ * @typedef {CameraPicture|FingerPicture|CyclePicture|HandPicture|JointPicture|HoldPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
  */
 
 /**
@@ -190,16 +196,17 @@ function cameraPicture(/** @type {ContextDoc} */ doc, requirement, check) {
 }
 
 /**
- * What stands for a check in the 3D view, or null: only whether a jaw opens wide enough, and whether the joints keep up, have a picture of their own; the
+ * What stands for a check in the 3D view, or null: only whether a jaw opens wide enough, whether the joints keep up, and in how many ways the part is held, have a picture of their own; the
  * others show their answer by the arm's pose. A cup has no opening, and what is not said yet the answer asks for.
  * @param {ContextDoc} doc  as in `kpiPictureOf`
  * @param {object} check  a row of it
  * @param {object[]} checks  the rows it is one of
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} [armOf]
- * @returns {HandPicture|JointPicture|null}
+ * @returns {HandPicture|JointPicture|HoldPicture|null}
  */
 export function checkPictureOf(doc, check, checks, armOf = null) {
   if (check.predicate?.kind === 'joints_keep_up') return jointPicture(doc, check, checks, armOf)
+  if (HOLDING.includes(check.predicate?.kind) && check.status !== 'blocked' && Number.isFinite(check.detail?.ways) && check.detail.carry === undefined) return holdPicture(doc, check)
   if (check.predicate?.kind !== 'hand_fits') return null
   const read = resolveSensingOperands(check.predicate, layoutForChecks(doc))
   if (read.blockedBy || read.operands.hand.kind !== GRIPPER_KIND.PARALLEL_JAW) return null
@@ -210,6 +217,23 @@ export function checkPictureOf(doc, check, checks, armOf = null) {
     depth: gripDepth === null ? null : { asked: gripDepth, fingers: hand.fingers.length },
     status: ways.length ? 'pass' : 'fail', part: thingsOf(doc, [check.predicate.target])[0],
   }
+}
+
+/** The checks that look at every way to hold the part; a carrying says so only where it already fails there. */
+const HOLDING = Object.freeze(['can_grip', 'can_place', 'can_carry'])
+/** How a way to hold can end, in the order it is listed. */
+export const HOLD_ENDS = Object.freeze(/** @type {const} */ (['works', 'reach', 'limit', 'singular', 'touches']))
+/** What the arm itself cannot do, as an end. */
+const END_OF = Object.freeze(/** @type {const} */ ({ [NO_MOVE.FAR]: 'reach', [NO_MOVE.NEAR]: 'reach', [NO_MOVE.LIMIT]: 'limit', [NO_MOVE.FLIPS]: 'singular' }))
+
+/** @returns {HoldPicture} */
+function holdPicture(/** @type {ContextDoc} */ doc, { ref, status, predicate, detail: d }) {
+  const ways = d.at === 'put' ? d.gripped : d.ways, stuck = [...d.stopped, ...d.unreached].filter(r => r.stuck)
+  const count = { works: d.ok, reach: 0, limit: 0, singular: 0, touches: ways - d.ok }
+  // What is left touches something: also all of them, where something stands on the place itself.
+  for (const { stuck: s, directions } of stuck) { count[END_OF[s.why]] += directions; count.touches -= directions }
+  return { kind: 'ways_to_hold', ref, status, at: d.at, ways, ends: HOLD_ENDS.map(end => ({ end, ways: count[end] })),
+    stuck: status === 'fail' ? nearestStuck(d)?.stuck ?? null : null, part: thingsOf(doc, [predicate.target])[0] }
 }
 
 /** @returns {JointPicture|null}  null = there is no answer yet, and it says what it waits for */

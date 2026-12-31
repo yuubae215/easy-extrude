@@ -314,6 +314,15 @@ export const QUOTIENT_TABLE = Object.freeze([
   // ADR-255: what a speed of the hand does not say: whether each joint can turn, and speed up, as fast as that takes.
   { key: 'joints_keep_up', en: 'joints keep up', ja: '関節がついてくる', cat: 'check',
     synonyms: ['joints keep up', 'joint keeps up', 'within joint speed limits', 'no over-acceleration', '関節がついてくる', '関節が追いつく', '関節の限界を超えない', '過加速度で止まらない', '過加速度', '過速度', '速すぎない'] },
+  // ADR-255 D6: why the arm cannot be there or go on (`NO_MOVE`). One fact each: 「動けない」 alone says none of them. Scoped: 届かない is not the check 届く turned round.
+  { key: 'far', en: 'out of reach', ja: '届かない', cat: 'cannotMove',
+    synonyms: ['out of reach', 'does not reach', 'stretched out', '届かない', '伸びきり', '腕が短い'] },
+  { key: 'near', en: 'too near to the arm', ja: '近すぎる', cat: 'cannotMove',
+    synonyms: ['too near to the arm', 'folded up', '近すぎる', '畳みきれない'] },
+  { key: 'limit', en: 'joint limit', ja: '関節の角度の限界', cat: 'cannotMove',
+    synonyms: ['joint limit', 'joint angle limit', 'end of its range', '関節の角度の限界', '関節の範囲の外', '可動域の外'] },
+  { key: 'flips', en: 'singularity', ja: '特異点', cat: 'cannotMove',
+    synonyms: ['singularity', 'crosses a singularity', '特異点', '特異点を跨ぐ', '腕の形が変わる', '裏返る'] },
   { key: 'put_place', en: 'place to put down', ja: '置き先', cat: 'what',
     synonyms: ['place to put down', 'put place', '置き先', '置く所', '置く場所'] },
   { key: 'look_distance', en: 'distance to look from', ja: '撮る距離', cat: 'what',
@@ -445,6 +454,7 @@ export const CATEGORY_SCOPE = Object.freeze({
   measurement: 'scoped',
   kpiPicture: 'scoped',
   outcome:  'scoped',
+  cannotMove: 'scoped',
 })
 
 /**

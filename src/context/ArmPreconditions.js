@@ -143,7 +143,9 @@ export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclo
     example: survey.example,
     // The reach asks no obstacle, and a joint move with nothing in the way always works.
     asked: p.preGraspDistance == null ? [PHASE.AT_PART] : asksHits ? [PHASE.AT_PART, PHASE.LINE, PHASE.JOINT_MOVE] : [PHASE.AT_PART, PHASE.LINE],
-    ...(surroundings ? { ...surroundings.said, stopped: survey.stopped } : {}),
+    unreached: survey.unreached,
+    ...(surroundings ? surroundings.said : {}),
+    stopped: survey.stopped,
   }
   if (survey.reached === 0) {
     if (asksHits) return { blockedBy: [`robot "${p.robot}" does not reach "${p.target}" — whether it touches something there can be asked once it does`] }

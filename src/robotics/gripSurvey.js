@@ -25,7 +25,8 @@
  */
 
 import { inverseKinematics, withinJointLimits } from './urKinematics.js'
-import { continueFrom, firstHit, LINE_STEP_MM, PHASE } from './approachSurvey.js'
+import { countUnreached, firstHit, LINE_STEP_MM, PHASE } from './approachSurvey.js'
+import { continueFrom, stopBetween, whyNoPose } from './cannotMove.js'
 import { posedParts, touches, axesOf } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { mmToM } from '../domain/worldUnits.js'
@@ -40,8 +41,10 @@ export const RESTS_WITHIN = 1
 export const HELD_PART = 'held part'
 
 const AXES = Object.freeze(['x', 'y', 'z'])
+/** No pose of the arm holds it there at all: before every `PHASE`. */
+const NO_POSE = 'noPose'
 /** @type {readonly string[]} */
-const ORDER = Object.freeze([PHASE.AT_PART, PHASE.LINE])
+const ORDER = Object.freeze([NO_POSE, PHASE.AT_PART, PHASE.LINE])
 const conj = (q) => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w })
 const unit = (axis, sign = 1) => ({ x: 0, y: 0, z: 0, [axis]: sign })
 const mix = (a, s, b, t) => ({ x: a.x * s + b.x * t, y: a.y * s + b.y * t, z: a.z * s + b.z * t })
@@ -95,6 +98,19 @@ function cupWays(hand, size) {
   })
 }
 
+/** A flange of the world as the closed form takes it. @param {{position: Vec3, rotation: object}} base @param {{origin: Vec3, x: Vec3, z: Vec3}} flange @returns {number[]} */
+function flangeInBase(base, { origin, x, z }) {
+  const inBase = conj(base.rotation)
+  const p = rotateVec3(mix(origin, 1, base.position, -1), inBase)
+  const bx = rotateVec3(x, inBase), bz = rotateVec3(z, inBase), by = crossOf(bz, bx)
+  return [
+    bx.x, by.x, bz.x, mmToM(p.x),
+    bx.y, by.y, bz.y, mmToM(p.y),
+    bx.z, by.z, bz.z, mmToM(p.z),
+    0, 0, 0, 1,
+  ]
+}
+
 /**
  * The joint solutions that put a flange somewhere, inside the limits.
  * @param {{dh: object, jointLimits: object[]|null}} arm
@@ -102,17 +118,7 @@ function cupWays(hand, size) {
  * @param {{origin: Vec3, x: Vec3, z: Vec3}} flange  world: where it stands, its X and the way it points
  * @returns {number[][]}
  */
-export function solutionsForFlange(arm, base, { origin, x, z }) {
-  const inBase = conj(base.rotation)
-  const p = rotateVec3(mix(origin, 1, base.position, -1), inBase)
-  const bx = rotateVec3(x, inBase), bz = rotateVec3(z, inBase), by = crossOf(bz, bx)
-  return inverseKinematics(arm.dh, [
-    bx.x, by.x, bz.x, mmToM(p.x),
-    bx.y, by.y, bz.y, mmToM(p.y),
-    bx.z, by.z, bz.z, mmToM(p.z),
-    0, 0, 0, 1,
-  ]).filter(q => withinJointLimits(q, arm.jointLimits))
-}
+export const solutionsForFlange = (arm, base, flange) => inverseKinematics(arm.dh, flangeInBase(base, flange)).filter(q => withinJointLimits(q, arm.jointLimits))
 
 /**
  * @typedef {object} HoldInput
@@ -130,8 +136,9 @@ export function solutionsForFlange(arm, base, { origin, x, z }) {
  * One place, asked one way to hold at a time: every arm pose that holds the part there, followed
  * along the straight line as far as it goes.
  * @param {HoldInput} o
- * @returns {(grip: Grip) => Generator<import('../types/one-of').OneOf<{line: number[][]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]}>>}
- *   `line` — it all holds: the poses from the hold outwards, the hold first
+ * @returns {(grip: Grip) => Generator<import('../types/one-of').OneOf<{line: number[][]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]|null, stuck?: Stuck}>>}
+ *   `line` — it all holds: the poses from the hold outwards, the hold first; `stuck` where nothing is touched and the arm cannot, `stoppedAt` null = it has no pose there at all
+ * @typedef {import('./cannotMove.js').Stuck} Stuck
  */
 export function holdsAt(o) {
   const { center, rotation, size } = o.part
@@ -164,17 +171,24 @@ export function holdsAt(o) {
     const z = rotateVec3(grip.approach, rotation)
     const x = rotateVec3(grip.closing, rotation)
     const tip = mix(center, 1, rotateVec3(grip.tip, rotation), 1)
-    const solutions = (/** @type {number} */ back) => solutionsForFlange(o.arm, o.base, { origin: mix(tip, 1, z, -o.handLength - back), x, z })
-    for (const start of solutions(0)) yield follow(start, solutions, z)
+    const flange = (/** @type {number} */ back) => ({ origin: mix(tip, 1, z, -o.handLength - back), x, z })
+    const solutions = (/** @type {number} */ back) => solutionsForFlange(o.arm, o.base, flange(back)), starts = solutions(0)
+    const targetAt = (/** @type {number} */ back) => flangeInBase(o.base, flange(back)), away = times(z, -1)
+    if (starts.length === 0) yield { phase: NO_POSE, by: null, part: null, stoppedAt: null, stuck: { ...whyNoPose(o.arm, targetAt(0)), along: null, of: o.straight, tip, away } }
+    const stopsAfter = (/** @type {number[]} */ q, /** @type {number} */ gets, /** @type {number} */ fails) => {
+      const { pose, stop } = stopBetween(o.arm, targetAt, q, gets, fails)
+      return { stoppedAt: pose, stuck: { ...stop, of: o.straight, tip, away } }
+    }
+    for (const start of starts) yield follow(start, solutions, z, stopsAfter)
   }
 
-  function follow(/** @type {number[]} */ start, /** @type {(back: number) => number[][]} */ solutions, /** @type {Vec3} */ approach) {
+  function follow(/** @type {number[]} */ start, /** @type {(back: number) => number[][]} */ solutions, /** @type {Vec3} */ approach, /** @type {(q: number[], gets: number, fails: number) => {stoppedAt: number[], stuck: Stuck}} */ stopsAfter) {
     let hit = hitAt(start)
     if (hit) return { phase: PHASE.AT_PART, ...hit, stoppedAt: start }
     const line = [start]
     for (let k = 1; k <= steps; k++) {
       const next = continueFrom(line.at(-1), solutions(o.straight * k / steps), o.arm.jointLimits)
-      if (!next) return { phase: PHASE.LINE, by: null, part: null, stoppedAt: line.at(-1) }
+      if (!next) return { phase: PHASE.LINE, by: null, part: null, ...stopsAfter(line.at(-1), o.straight * (k - 1) / steps, o.straight * k / steps) }
       line.push(next)
       if ((hit = hitAt(next))) return { phase: PHASE.LINE, ...hit, stoppedAt: next }
     }
@@ -192,20 +206,24 @@ export function holdsAt(o) {
 /**
  * @param {HoldInput & {grips: Grip[]}} o
  * @returns {{reached: number, ok: number, okAt: number[], example: {joints: number[], lean: number}|null,
- *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number, joints: number[]}>}}
- *   `okAt` = which of `grips`; `stopped` as in `surveyApproaches`, counted in ways to hold
+ *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number, joints: number[], stuck?: Stuck}>,
+ *   unreached: Array<{directions: number, stuck: Stuck}>}}
+ *   `okAt` = which of `grips`; `stopped` as in `surveyApproaches`, counted in ways to hold; `unreached`: the ways no pose of the arm holds it, by why
  */
 export function surveyGrips(o) {
   const attempts = holdsAt(o)
-  const result = { reached: 0, ok: 0, okAt: [], example: null, stopped: [] }
-  const stopped = new Map()
+  const result = { reached: 0, ok: 0, okAt: [], example: null, stopped: [], unreached: [] }
+  const stopped = new Map(), unreached = new Map()
   for (const [i, grip] of o.grips.entries()) {
     let furthest = null
     for (const r of attempts(grip)) {
       if (furthest === null || r.line || ORDER.indexOf(r.phase) > ORDER.indexOf(furthest.phase)) furthest = r
       if (r.line) break
     }
-    if (furthest === null) continue
+    if (furthest.phase === NO_POSE) {
+      countUnreached(unreached, furthest.stuck)
+      continue
+    }
     result.reached++
     if (furthest.line) {
       result.ok++
@@ -213,12 +231,15 @@ export function surveyGrips(o) {
       result.example ??= { joints: furthest.line[0], lean: grip.lean }
       continue
     }
-    const key = JSON.stringify([furthest.phase, furthest.by, furthest.part])
-    const row = stopped.get(key) ?? { phase: furthest.phase, by: furthest.by, part: furthest.part, directions: 0, joints: furthest.stoppedAt }
+    const key = JSON.stringify([furthest.phase, furthest.by, furthest.part, furthest.stuck?.why])
+    const row = stopped.get(key) ?? { phase: furthest.phase, by: furthest.by, part: furthest.part, directions: 0, joints: furthest.stoppedAt, ...(furthest.stuck ? { stuck: furthest.stuck } : {}) }
     row.directions++
+    if (furthest.stuck?.along > row.stuck?.along) Object.assign(row, { joints: furthest.stoppedAt, stuck: furthest.stuck })
     stopped.set(key, row)
   }
-  result.stopped = [...stopped.values()].sort((a, b) => b.directions - a.directions)
+  const most = (a, b) => b.directions - a.directions
+  result.stopped = [...stopped.values()].sort(most)
+  result.unreached = [...unreached.values()].sort(most)
   return result
 }
 

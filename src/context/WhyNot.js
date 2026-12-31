@@ -30,8 +30,9 @@ export const NO_PICTURE = 'no_picture'
 const PLACES = 8
 
 /**
- * @typedef {{is: string, by: string|null, part: string|null, ways: number, others: number[]}} StopRow
- *   `ways`: how many ways to hold it end so; `part`: what touches most often; `others`: which parts of `Supply.places` are touched, where it is they
+ * @typedef {{is: string, by: string|null, part: string|null, ways: number, others: number[], stuck?: import('../robotics/cannotMove.js').Stuck}} StopRow
+ *   `ways`: how many ways to hold it end so; `part`: what touches most often; `others`: which parts of `Supply.places` are touched, where it is they;
+ *   `stuck`: why the arm cannot (`far`, `line`)
  * @typedef {{kind: 'force', has: number, needs: number, phase: string, safety: number, cup: boolean, peels: boolean}|{kind: 'time', has: number, needs: number, longest: string|null}|{kind: 'turn', has: number, needs: number}|{kind: 'slides', has: number, needs: number, slope: number}|{kind: 'topples', has: number, needs: number}} Short  what is there and what is asked
  * @typedef {{index: number, how: string, at: 'pick'|'put'|'way', ways: number, alone: number|null, rows: StopRow[], without: {by: string, ways: number}[], tooWide: number[], opens: number|null, shared: {pick: number, put: number}|null,
  *   unseen: import('./PartsInPicture.js').Unseen|null, way: {by: string, part: string, phase: string}|null, short: Short|null, aside: import('./PartsOnFloor.js').AsideTold|null, gone: number[]|null}} Why
@@ -83,14 +84,14 @@ function* countHolds(o, lying, layout, index, why) {
   const numberOf = (/** @type {string} */ by) => { const n = Number(by.slice(NEXT_PART.length + 1)) - 1; return n < index ? n : n + 1 }
   if (there.ok > 0) {   // it is taken hold of, and not put down
     const { violations, detail } = /** @type {any} */ (judgeHolds(o.carry, layout, o.armOf, { enclosed: o.enclosed })), shared = violations.find(v => v.kind === 'no_shared_grip'), full = violations.filter(v => v.kind === 'no_room_to_put_down')
-    Object.assign(why, { at: AT.PUT, ways: detail.gripped, rows: full.length ? full.map(v => ({ is: STOPS.FULL, by: v.by, part: null, ways: detail.gripped, others: [] })) : rowsOf(detail, detail.gripped, numberOf), shared: shared ? { pick: shared.atPick, put: shared.atPlace } : null })
+    Object.assign(why, { at: AT.PUT, ways: detail.gripped, rows: full.length ? full.map(v => ({ is: STOPS.FULL, by: v.by, part: null, ways: detail.gripped, others: [] })) : rowsOf(detail, numberOf), shared: shared ? { pick: shared.atPick, put: shared.atPlace } : null })
     return
   }
   yield
   const cell = layout.entities.filter(e => !isNextPart(e.ref)), alone = holds(taking, cell)
   Object.assign(why, { at: AT.PICK, ways: there.ways, alone: alone.ok })
-  if (alone.ok > 0) { why.rows = rowsOf(holds(taking, layout.entities, alone.okAt), alone.ok, numberOf); why.aside = yield* asideFor(o, lying, index, alone.okAt); return }
-  why.rows = rowsOf(alone, alone.ways, numberOf)
+  if (alone.ok > 0) { why.rows = rowsOf(holds(taking, layout.entities, alone.okAt), numberOf); why.aside = yield* asideFor(o, lying, index, alone.okAt); return }
+  why.rows = rowsOf(alone, numberOf)
   for (const by of why.rows.flatMap(row => (cell.some(e => e.ref === row.by) ? [row.by] : []))) {
     yield
     const { ok } = holds(taking, cell.filter(e => e.ref !== by))
@@ -99,17 +100,16 @@ function* countHolds(o, lying, layout, index, why) {
 }
 
 /** The ways to hold it, under what they touch, or that no pose of the arm holds it so; the most frequent first. */
-function rowsOf({ stopped, reached }, asked, numberOf) {
+function rowsOf({ stopped, unreached }, numberOf) {
   const rows = new Map()
-  for (const { by, part, directions } of stopped) {   // the most frequent first: that part names the row
-    const other = by !== null && isNextPart(by), key = other ? NEXT_PART : by
-    const row = rows.get(key) ?? { is: by === null ? STOPS.LINE : STOPS.TOUCHES, by: key, part, ways: 0, others: [] }
+  for (const { by, part, directions, stuck } of stopped) {   // the most frequent first: that part names the row
+    const other = by !== null && isNextPart(by), name = other ? NEXT_PART : by, key = stuck ? `${STOPS.LINE} ${stuck.why}` : name
+    const row = rows.get(key) ?? { is: stuck ? STOPS.LINE : STOPS.TOUCHES, by: name, part, ways: 0, others: [], ...(stuck ? { stuck } : {}) }
     row.ways += directions
     if (other) row.others = [...new Set([...row.others, numberOf(by)])].sort((a, b) => a - b)
     rows.set(key, row)
   }
-  const far = asked - reached
-  return [...rows.values(), ...(far > 0 ? [{ is: STOPS.FAR, by: null, part: null, ways: far, others: [] }] : [])].sort((a, b) => b.ways - a.ways)
+  return [...rows.values(), ...unreached.map((/** @type {{directions: number, stuck: object}} */ { directions, stuck }) => ({ is: STOPS.FAR, by: null, part: null, ways: directions, others: [], stuck }))].sort((a, b) => b.ways - a.ways)
 }
 
 /** Of a part that does not stay: the friction, or the slope. @returns {Short} */
