@@ -238,10 +238,12 @@ gate module.
 - **Trying values together (ADR-215):** with two or more values that have a range, the checks card has `Try values together` (`Try the value` where one alone moves a thing, ADR-238); the template
   `Robot Cell — Decide Together` opens on it. The bar's title counts the answers (`5 of 8 say yes`, `not saved`, `Start again`). Below, one
   place for words that keeps its height: `Change 2 values and every answer is yes`, the changes, `Try these`; or that nothing has to
-  change; or, with an answer pressed, why, and `Back`. Then every answer as a button on one line that slides sideways, in the order of
-  the first answers, the ones that said no first (pressed: the arm takes that pose), then one row per value: its name (pressed: what the
+  change; or, with an answer pressed, why, and `Back`. Then a button per group of answers, `Camera ✓ 3/3`, `Hand`, `Arm`, `Cell`, and `Parts` for the tray; pressed, its answers open
+  in the place for words, all of them on the screen, and pressed again they close (ADR-215 D7). An answer pressed says why, and the arm takes that pose; `Back` leads
+  to its group. On a wide screen the groups stand side by side with their answers, and nothing has to be opened. Neither a group nor an answer
+  changes place. Then one row per value: its name (pressed: what the
   value is and what it moves, in the place for words; the names there show their things in 3D) and where it
-  works, a slider with that part green, the number. A range still being asked is pale. What the values move is drawn see-through in
+  works, a slider with that part green, the number, and a lock: with it on, the value is grey, nothing moves it and no proposal names it (ADR-227 D4). A range still being asked is pale. What the values move is drawn see-through in
   place of the thing itself, the hand in its tried size. The checks card is away while the bar is open.
 - **Keeping values to compare (ADR-218):** between the words and the answers of that bar, `Keep`, then the kept sets as `A 8 / 8`, `B 5 / 8`
   on a line that slides sideways. A set pressed turns the sliders, the 3D view and the answers to its values, and the place for words
@@ -256,8 +258,8 @@ gate module.
   words read `Leave v_robot_distance at 525, change one value …`, or `The others alone do not do it. Change …`. Nothing moves before `Try these`.
 - **Numbers of the real machine (ADR-228):** below the sliders, what nobody decides: the mass, the friction, the speed on straight ways, the drive of
   the fingers. No slider; a field, its unit, and a button that says `Provisional`; a number typed is only tried and stays so, pressed it is
-  `Measured`. `What closes the fingers` is `Air` or `Motor`. An answer that stands on a number nobody has measured says `provisional`
-  on its button and, pressed, names the numbers. A cycle time that cannot be told yet keeps the place of its number (`–`).
+  `Measured`. `What closes the fingers` is `Air` or `Motor`. An answer that stands on a number nobody has measured has a dashed
+  line around its button and, pressed, names the numbers. A cycle time that cannot be told yet keeps the place of its number (`–`).
 - **Staying in the hand (ADR-228):** `stays in hand` stands after `can carry`. Pressed, it says how hard each finger presses, how hard it has to,
   and which move asks for the most. Where it slips it says first which it is, not lifted by its weight or dropped on the way by the acceleration,
   with the friction at which each begins; the cycle, played, leaves the part or lets it fall there and stops. The cycle time, pressed, says what the turning, the straight ways, the fingers and the picture take.

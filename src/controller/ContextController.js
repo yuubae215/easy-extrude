@@ -436,6 +436,8 @@ export class ContextController {
     registerCallback('onDecideTogether',         (by, why)    => this.decideTogether(by, why))
     registerCallback('onStartTrialAgain',        ()           => this._many.startAgain())
     registerCallback('onChooseAnswer',           (ref)        => this._many.choose('answer', ref))
+    registerCallback('onChooseGroup',            (name)       => this._many.choose('group', name))
+    registerCallback('onFixValue',               (ref)        => this._many.toggleFixed(ref))
     registerCallback('onChooseValue',            (ref)        => this._many.choose('value', ref))
     registerCallback('onValueBarClose',          ()           => this.closeValueBar())
     registerCallback('onShowApprovalSteps',      ()           => this.showApprovalSteps())

@@ -1,5 +1,6 @@
 import { test, expect, devices } from '@playwright/test'
 import { store } from './uiStore.js'
+import { closeAnswers, statusOf, tapAnswer } from './manyBar.js'
 
 /** What a KPI counts, shown in the 3D view from the bar that tries values together, with a finger (ADR-226). Panel and desktop half: `kpi-picture.spec.js`. */
 test.use({ ...devices['Pixel 5'] })
@@ -16,13 +17,13 @@ test('a KPI pressed in the bar: its picture on the part, the arm that takes it, 
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
   await expect(page.locator('[data-many-count]')).toHaveText('5 of 11 say yes', { timeout: 30_000 })
 
-  const picture = page.locator('[data-kpi-picture]'), answer = ref => page.locator(`[data-many-answer="${ref}"]`), why = page.locator('[data-many-why]')
+  const picture = page.locator('[data-kpi-picture]'), why = page.locator('[data-many-why]')
   const places = () => page.evaluate(() => ['[data-many-words]', '[data-many-answers]', '[data-knob]'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top))
-    .concat([...document.querySelectorAll('[data-many-answer]')].map(e => `${e.dataset.manyAnswer} ${e.offsetLeft}`)))
+    .concat([...document.querySelectorAll('[data-answer-group]')].map(e => `${e.dataset.answerGroup} ${e.offsetLeft}`)))
   const stood = await places()
   await expect(picture).toHaveCount(0)
 
-  await answer('r_part_off_its_spot').tap()
+  await tapAnswer(page, 'r_part_off_its_spot')
   await expect(picture).toHaveAttribute('data-kpi-picture', 'view_width')
   await expect(picture).toContainText('sees 186 mm')
   await expect(picture).toContainText('needs at least 160')
@@ -41,7 +42,7 @@ test('a KPI pressed in the bar: its picture on the part, the arm that takes it, 
   await shot(page, 'width')
 
   // From one KPI to the next, and the picture follows a value moved under it.
-  await answer('r_detail').tap()
+  await tapAnswer(page, 'r_detail')
   await expect(picture).toHaveCount(1)
   await expect(picture).toHaveAttribute('data-kpi-picture', 'pixels_per_mm')
   await expect(picture).toContainText('13.1 px')
@@ -54,7 +55,7 @@ test('a KPI pressed in the bar: its picture on the part, the arm that takes it, 
   await expect(picture).toContainText('13.1 px', { timeout: 30_000 })
 
   // No picture of its own: what its values move is pointed out, by name too.
-  await answer('r_cycle_time').tap()
+  await tapAnswer(page, 'r_cycle_time')
   await expect(picture).toHaveAttribute('data-kpi-picture', 'things')
   await expect(why).toContainText('Its values move')
   expect(await why.locator('[data-show-tried]').count()).toBeGreaterThan(0)
@@ -67,7 +68,7 @@ test('a KPI pressed in the bar: its picture on the part, the arm that takes it, 
   await shot(page, 'things')
 
   // The hand is a spot without a size: the cell around them stays in sight, and the view outside the bench.
-  await answer('r_fingers_stay_stiff').tap()
+  await tapAnswer(page, 'r_fingers_stay_stiff')
   await expect(picture).toHaveAttribute('data-kpi-picture', 'finger_bend')
   for (const words of ['60 mm', 'bends 0.005 mm', 'at most 0.1']) await expect(picture).toContainText(words)
   await expect(why).toContainText("Grows with the cube of the finger's length")
@@ -83,9 +84,9 @@ test('a KPI pressed in the bar: its picture on the part, the arm that takes it, 
   await store(page, "s.callbacks.onStartTrialAgain()")
 
   // Let go, taken again, then gone with the bar: nothing stays in the 3D view.
-  await page.locator('[data-why-close]').tap()
+  await closeAnswers(page)
   await expect(picture).toHaveCount(0)
-  await answer('r_part_off_its_spot').tap()
+  await tapAnswer(page, 'r_part_off_its_spot')
   await expect(picture).toHaveCount(1)
   // A cycle played is another thing asked of the arm.
   await page.locator('[data-cycle-press]').tap()
@@ -131,11 +132,11 @@ test('cycle time in the bar: the way the hand goes, with what each part of it ta
   await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
   await expect(page.locator('[data-many-count]')).toHaveText('5 of 11 say yes', { timeout: 30_000 })
-  const picture = page.locator('[data-kpi-picture]'), answer = page.locator('[data-many-answer="r_cycle_time"]'), why = page.locator('[data-many-why]')
+  const picture = page.locator('[data-kpi-picture]'), why = page.locator('[data-many-why]')
   const seconds = async () => Number((await picture.textContent()).match(/one cycle ([\d.]+) s/)[1])
 
   // While nothing can be carried there is no time: it says so, and points at what the values move.
-  await answer.tap()
+  await tapAnswer(page, 'r_cycle_time')
   await expect(picture).toHaveAttribute('data-kpi-picture', 'things')
   await shot(page, 'cycle-none')
   await store(page, "s.callbacks.onMoveTried('v_opening', 128)")
@@ -176,8 +177,8 @@ test('the check on the hand\'s opening in the bar: each side of the part between
   await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
   await expect(page.locator('[data-many-count]')).toHaveText('5 of 11 say yes', { timeout: 30_000 })
-  const picture = page.locator('[data-kpi-picture]'), answer = page.locator('[data-many-answer="a_hand_fits"]')
-  await answer.tap()
+  const picture = page.locator('[data-kpi-picture]')
+  await tapAnswer(page, 'a_hand_fits')
   await expect(picture).toHaveAttribute('data-kpi-picture', 'hand_opens')
   for (const words of ['hand opens 124 mm', '120 + 8 mm', '80 + 8 mm', '60 + 8 mm', '2 of 3', 'hold 30 mm deep, fingers 60 mm']) await expect(picture).toContainText(words)
   await shot(page, 'hand')
@@ -200,7 +201,7 @@ test('the check on the hand\'s opening in the bar: each side of the part between
   expect((await picture.locator('rect').first().boundingBox()).height).toBe(plate.height)
   await shot(page, 'hand-no')
   // A check without a picture of its own takes it away.
-  await page.locator('[data-many-answer="a_camera_sees"]').tap()
+  await tapAnswer(page, 'a_camera_sees')
   await expect(picture).toHaveCount(0)
 })
 
@@ -216,7 +217,7 @@ test('the check on the joints in the bar: how much of what it can do each is ask
   await store(page, "s.callbacks.onMoveTried('v_lift', 136)")
   await expect(count).toHaveText('All 11 say yes', { timeout: 30_000 })
   const picture = page.locator('[data-kpi-picture]'), plateNow = () => picture.locator('g > rect').nth(1).boundingBox()
-  await page.locator('[data-many-answer="a_joints_keep_up"]').tap()
+  await tapAnswer(page, 'a_joints_keep_up')
   await expect(picture).toHaveAttribute('data-kpi-picture', 'joint_load')
   for (const words of ['J1', 'J6', '87 %', 'on a move by joints']) await expect(picture).toContainText(words)
   await expect(picture.locator('[data-over]')).toHaveCount(0)
@@ -226,7 +227,7 @@ test('the check on the joints in the bar: how much of what it can do each is ask
   // Farther away the arm is nearly stretched out: the hand goes as fast as before, the elbow cannot (and the cycle takes too long).
   await store(page, "s.callbacks.onMoveTried('v_robot_distance', 700)")
   await expect(count).toHaveText('9 of 11 say yes', { timeout: 30_000 })
-  await expect(page.locator('[data-many-answer="r_cycle_time"]')).toHaveAttribute('data-status', 'fail')
+  expect(await store(page, statusOf('r_cycle_time'))).toBe('fail')
   await expect(picture).toContainText('J3 306 of 286 °/s²')
   await expect(picture).toContainText('elbow 15° from straight')
   await expect(picture.locator('[data-over="J3"]')).toHaveCount(1)
@@ -252,7 +253,7 @@ test('the check on taking hold in the bar: how the ways end, and how far along t
   await store(page, "s.callbacks.onMoveTried('v_lift', 136)")
   await expect(count).toHaveText('All 11 say yes', { timeout: 30_000 })
   const picture = page.locator('[data-kpi-picture]'), plateNow = () => picture.locator('g > rect').nth(0).boundingBox()
-  await page.locator('[data-many-answer="a_can_grip"]').tap()
+  await tapAnswer(page, 'a_can_grip')
   await expect(picture).toHaveAttribute('data-kpi-picture', 'ways_to_hold')
   await expect(picture.locator('[data-end="works"]')).toHaveCount(1)
   await expect(picture.locator('[data-stuck]')).toHaveCount(0)

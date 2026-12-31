@@ -4,7 +4,7 @@ import { VALID_PREDICATE_KINDS } from '../context/ContextDslSchema.js'
 import { checkShort, countWords, followingWords, formulaWords, knobRangeWords, proposalWords, provisionalWords, requirementShort, requirementWhy, decideWords, setWords, standingWords } from './ManyTrialWords.js'
 
 const time = { ref: 'r_t', kpi: { name: 'cycle time', unit: 's' }, criterion: { op: '<=', value: 5 }, constrains: ['v_a', 'v_b'] }
-const bar = (proposal, more = {}) => ({ proposal, numbers: [], answered: true, checks: [], open: [], values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time, status: 'pass' }], ...more })
+const bar = (proposal, more = {}) => ({ proposal, fixed: [], numbers: [], answered: true, checks: [], open: [], values: { v_a: 10, v_b: 20 }, knobs: [{ ref: 'v_a', unit: 'mm' }, { ref: 'v_b', unit: null }], requirements: [{ ref: 'r_t', requirement: time, status: 'pass' }], ...more })
 
 test('every kind of check has a short name', () => {
   for (const kind of VALID_PREDICATE_KINDS) assert.ok(checkShort({ kind }))
@@ -53,6 +53,11 @@ test('the proposal: searching is not none, and none says what would have to give
   const none = proposalWords(bar({ kind: 'none', tried: 80, concession: { requirement: 'r_t', kpi: 5.6, values: { v_a: 15, v_b: 9 }, changed: ['v_a', 'v_b'] } }))
   assert.match(none.says, /No combination found \(80 tried\)\. .*cycle time may be 5\.6 s instead of 5/)
   assert.equal(proposalWords(bar({ kind: 'none', tried: 80, concession: null })).press, null)
+  // With values fixed it is said which, and that letting one go may do.
+  const fixed = (proposal, refs) => proposalWords(bar(proposal, { fixed: refs })).says
+  assert.equal(fixed({ kind: 'found', values: { v_a: 15, v_b: 20 }, changed: ['v_a'], stay: null }, ['v_b']), 'With v_b fixed, change one value and every answer is yes:')
+  assert.match(fixed({ kind: 'none', tried: 80, concession: null, stopped: true }, ['v_b']), /with v_b fixed \(80 tried, then the time was up\)\. Letting a value go may do/)
+  assert.match(fixed({ kind: 'none', tried: 0, concession: null, stopped: false }, ['v_a', 'v_b']), /^Every value is fixed/)
 })
 
 test('what follows a value by a formula: its number under the slider, the formula where there is room', () => {

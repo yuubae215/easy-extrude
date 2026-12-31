@@ -29,7 +29,8 @@ const EVERY = Object.freeze({ most: Infinity, places: PLACES })
 /**
  * @typedef {{kind: 'found', values: import('./ManyTrial.js').Values, changed: string[], stay: string|null}} Found
  *   `stay` — the value somebody just moved; it is among the `changed` where the others alone did not do
- * @typedef {{kind: 'none', tried: number, concession: {requirement: string, kpi: number, values: import('./ManyTrial.js').Values, changed: string[]}|null}} None
+ * @typedef {{kind: 'none', tried: number, concession: {requirement: string, kpi: number, values: import('./ManyTrial.js').Values, changed: string[]}|null, stopped: boolean}} None
+ *   `stopped` — the time was up before all of them were tried
  *   `concession` — the one requirement whose number would have to give, how far, and with which values
  */
 
@@ -67,13 +68,15 @@ const setTo = (values, moves) => ({ ...values, ...Object.fromEntries(moves.map(m
 /**
  * The fewest of these knobs, at most `most` and each at `places` + 1 places, that turn every answer to yes.
  * @param {(at: import('./ManyTrial.js').Values, changed: string[], no: string) => void} [refused]  told of every combination that did not
+ * @param {() => boolean} goOn  false = the time is up
  * @returns {Generator<void, {values: import('./ManyTrial.js').Values, changed: string[]}|null>}
  */
-function* fewest(asking, knobs, values, leaveOut, { most, places }, refused = () => {}) {
+function* fewest(asking, knobs, values, leaveOut, { most, places }, goOn, refused = () => {}) {
   const alone = yield* byOneAlone(asking, knobs, values, leaveOut)
   if (alone) return { values: { ...values, [alone.ref]: alone.value }, changed: [alone.ref] }
   for (let k = 1; k <= Math.min(most, knobs.length); k++) {
     for (const { moves } of combinations(knobs, values, k, places)) {
+      if (!goOn()) return null
       const at = setTo(values, moves), changed = moves.map(m => m.ref)
       const [no] = asking.refusals(at, leaveOut)
       yield
@@ -90,17 +93,18 @@ function* fewest(asking, knobs, values, leaveOut, { most, places }, refused = ()
  * @param {Set<string>} leaveOut  questions no value here answers
  * @param {object[]} requirements  the document's, for what could give
  * @param {string|null} [stay]  the knob somebody just moved
+ * @param {() => boolean} [goOn]  false = the time is up: it says what it has
  * @returns {Generator<void, Found|None>}
  */
-export function* proposalFrom(asking, values, leaveOut, requirements, stay = null) {
+export function* proposalFrom(asking, values, leaveOut, requirements, stay = null, goOn = () => true) {
   const { knobs } = asking
-  const around = stay && (yield* fewest(asking, knobs.filter(k => k.ref !== stay), values, leaveOut, AROUND))
+  const around = stay && (yield* fewest(asking, knobs.filter(k => k.ref !== stay), values, leaveOut, AROUND, goOn))
   if (around) return { kind: 'found', ...around, stay }
   const canGive = new Map(requirements.filter(r => Number.isFinite(r.criterion?.value) && r.criterion.value !== 0).map(r => [r.ref, r.criterion.value]))
   /** What a requirement alone might stand in the way of. Asked only when nothing is found: it costs the arm's checks. */
   const near = []
   let tried = 0
-  const found = yield* fewest(asking, knobs, values, leaveOut, EVERY, (at, changed, no) => {
+  const found = yield* fewest(asking, knobs, values, leaveOut, EVERY, goOn, (at, changed, no) => {
     tried++
     const kpi = canGive.has(no) ? asking.answerOf(no, at).kpi : null
     if (kpi !== null) near.push({ requirement: no, kpi, values: at, changed, gives: Math.abs(kpi / canGive.get(no) - 1) })
@@ -109,9 +113,10 @@ export function* proposalFrom(asking, values, leaveOut, requirements, stay = nul
   for (const { gives, ...concession } of near.sort((a, b) => a.gives - b.gives)) {
     const others = asking.refusals(concession.values, new Set([...leaveOut, concession.requirement]))
     yield
-    if (others.length === 0) return { kind: 'none', tried, concession }
+    if (others.length === 0) return { kind: 'none', tried, concession, stopped: !goOn() }
+    if (!goOn()) break
   }
-  return { kind: 'none', tried, concession: null }
+  return { kind: 'none', tried, concession: null, stopped: !goOn() }
 }
 
 /** Each changed value as near to where it was as every "yes" allows, one after the other, and again for as long as one of them makes room for another. */

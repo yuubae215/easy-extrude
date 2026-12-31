@@ -1,6 +1,7 @@
 import { test, expect, devices } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { store } from './uiStore.js'
+import { tapAnswer } from './manyBar.js'
 
 /** Play one whole cycle with the values in the bar, on a phone (ADR-221). */
 test.use({ ...devices['Pixel 5'] })
@@ -101,12 +102,12 @@ test('a value moved while it plays is played on with, up to what is touched, and
   await expect(says).toContainText('The part in the hand touches “tray” here. Carrying the part is not clear.', { timeout: 20_000 })
   await expect(count).toHaveText('10 of 11 say yes')
   await shot(page, 'low')
-  await page.locator('[data-many-answer="a_can_carry"]').tap()
+  await tapAnswer(page, 'a_can_carry')
   await expect(page.locator('[data-many-why]')).toContainText('the part in the hand touches “tray”')
   await shot(page, 'low-why')
 
   // An answer pressed has the arm back.
-  await page.locator('[data-many-answer="a_camera_sees"]').tap()
+  await tapAnswer(page, 'a_camera_sees')
   await expect(page.locator('[data-arm-shows="a_camera_sees"]')).toBeVisible()
   expect(await shown(page)).toBeNull()
   expect(errors).toEqual([])
@@ -140,7 +141,7 @@ test('with less and less friction the part drops on the way, and then is not lif
     await shot(page, `friction-${mu}`)
   }
   await expect(row.getByRole('button')).toHaveText('Provisional')
-  await page.locator('[data-many-answer="a_stays_held"]').tap()
+  await tapAnswer(page, 'a_stays_held')
   await expect(page.locator('[data-many-why]')).toContainText('its weight alone is too much')
   await friction.fill('0.3')
   await friction.press('Enter')
