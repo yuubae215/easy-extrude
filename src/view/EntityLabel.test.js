@@ -6,7 +6,7 @@ import * as THREE from 'three'
 globalThis.document ??= {
   createElement: () => ({ style: {}, set textContent(v) { this._t = v }, get textContent() { return this._t } }),
 }
-const { EntityLabel } = await import('./EntityLabel.js')
+const { EntityLabel, placeEntityLabels } = await import('./EntityLabel.js')
 
 function setup() {
   const container = { appendChild() {} }
@@ -39,10 +39,33 @@ test('highlighting a label keeps its position (ADR-166 M3b — one writer of tra
   assert.match(label._el.style.transform, /^translate3d\(106px,34px,0\) scale/)
   label.setHighlighted(false)
   assert.equal(label._el.style.transform, placed)
+  label._el.remove = () => {}
+  label.dispose()
 })
 
 test('highlighting before the first projection writes no transform', () => {
   const label = new EntityLabel({ domElement: {} }, { appendChild() {} })
   label.setHighlighted(true)
   assert.equal(label._el.style.transform, undefined)
+})
+
+test('two labels at one point stand apart, and each keeps its place when highlighted', () => {
+  const a = setup(), b = setup()
+  for (const { label } of [a, b]) Object.assign(label._el, { offsetWidth: 40, offsetHeight: 14, remove() {} })
+  const view = { left: 0, top: 0, right: 200, bottom: 100 }
+  const at = ({ label }) => label._el.style.transform
+  a.label.setHighlighted(true)
+  placeEntityLabels([], view)
+  assert.equal(at(a), 'translate3d(106px,34px,0) scale(1.18)')
+  const apart = at(b)
+  assert.notEqual(apart, 'translate3d(106px,34px,0)')
+  // A still camera, and the next frame: nothing moves.
+  b.label.updatePosition(b.cam, new THREE.Vector3(0, 0, 0))
+  placeEntityLabels([], view)
+  assert.equal(at(b), apart)
+  // The other one goes: the place is free again.
+  a.label.setWanted(false)
+  placeEntityLabels([], view)
+  assert.equal(at(b), 'translate3d(106px,34px,0)')
+  a.label.dispose(); b.label.dispose()
 })

@@ -61,6 +61,7 @@
 | 届くか (検査 `robot_reach`、名前で指す形) | ワークを囲む球に Fibonacci 格子で均等に置いた 100 方向 × ロール 8 で UR の閉形式 IK を解き、解の在る方向の割合。手先は「中心からその方向へ出る点」。`preGraspDistance` があれば 20 mm 刻みの MOVL を、関節の飛び ≤ 0.6 rad で辿れるか (ADR-197 D8) | `src/robotics/approachSurvey.js: surveyApproaches` / `src/context/ArmPreconditions.js` | front |
 | 当たらないか (検査 `collision_free`、名前で指す形) | 骨組みの円柱と障害物の箱を、カプセルの距離と、円柱の幅で測る分離軸 (最後は最近点を往復して得た向き) の**両方**が離れていると言えなければ当たり。手先の回転は最後の関節だけなので、腕は 1 度・手は 8 通り。MOVJ は待機姿勢から関節空間の直線を 3° 刻み (ADR-197 D8) | `src/robotics/armBody.js: touches` / 同上 | front (腕に太さが在る。core は線分 — ADR-145) |
 | 宣言の確認の絵 | 面領域の角・深さ面・爪の断面・手のプレビューを局所 → 世界へ置く (判定しない) | `src/view/GraspDeclarationMath.js` | front (公知の閉形式・表示) |
+| 3D の名札の置き場所 | 選んだ名札を先に、残りを作った順に、自分の点の右上 → 右下 → 左上 → 左下 → その上下の段 (5 段まで) と試し、ほかの名札・gizmo・PERSP と 2 px 以上離れる最初の所に置く。戻るときだけ 6 px 求める | `src/view/LabelPlaces.js: placeNames` | front |
 | リーチ判定 | 球殻 `[reach_min, reach_max]` の距離比較 | `core/…/engine/feasibility.py: within_reach` | core のみ |
 | 干渉 (進入経路) | 線分 vs 障害物の表面距離 | `core/…/engine/feasibility.py: NaivePathCollisionChecker` | core のみ |
 | 干渉 (腕リンク + ツール) | FK チェーンの各リンクを線分近似 + フランジ→TCP のツール区間 (ADR-150) | `core/…/engine/feasibility.py: NaiveArmSweepCollisionChecker` | core のみ |

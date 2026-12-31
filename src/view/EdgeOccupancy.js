@@ -455,6 +455,9 @@ export const RIGHT_CORNER_STACK = Object.freeze([
   { occupant: 'properties-tab', height: 40 },
 ])
 
+/** gizmo と PERSP の幅 (gizmo は正方形、PERSP はそれに揃う)。 */
+export const RIGHT_CORNER_WIDTH = 128
+
 /** 積み上げの住人どうしの隙間。 */
 const RIGHT_CORNER_GAP = 8
 
@@ -480,4 +483,17 @@ export function rightCornerTop(occupant) {
   // 起点 (gizmo の上端) はヘッダーの真下 — belowHeaderOffset() から読む。手で 46 と書くと
   // ヘッダーの高さを変えたとき右上の角だけ取り残される (§1.1 / PR #513 レビュー)。
   return RIGHT_CORNER_STACK.slice(0, at).reduce((top, r) => top + r.height + RIGHT_CORNER_GAP, belowHeaderOffset())
+}
+
+/**
+ * 右上の角で 3D の上に浮いている住人 (gizmo と PERSP) の四角 — 3D の名札がよけるために読む。
+ * 閉じた Properties のタブは入れない: 幅が中の文字で決まり、ここからは分からない。
+ * @param {{rightOffset: number, viewportWidth: number}} occupancy  `rightOffset` は `uiStore.gizmoRightOffset`
+ * @returns {{x: number, y: number, w: number, h: number}[]}
+ */
+export function rightCornerBoxes({ rightOffset, viewportWidth }) {
+  return ['gizmo', 'projection'].map(occupant => ({
+    x: viewportWidth - rightOffset - RIGHT_CORNER_WIDTH, y: rightCornerTop(occupant),
+    w: RIGHT_CORNER_WIDTH, h: rightCornerHeight(occupant),
+  }))
 }

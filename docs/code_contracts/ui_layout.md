@@ -137,6 +137,21 @@ On the narrow layout, status text is shown in the info bar (`InfoBar.jsx`) inste
 
 ---
 
+## The Names in the 3D View Are Placed Together
+
+Every `EntityLabel` wants the same spot, up and right of its own point. Two things at one point then write over each other, and no single label can see that. So `placeEntityLabels(fixed, view)` runs once per frame, after every `updatePosition()`, and `LabelPlaces.placeNames` gives each shown label a place:
+
+- The selected (highlighted) label keeps its own spot; the others make room, in the order they were made.
+- A label also keeps clear of what floats over the 3D view in the right corner: the gizmo and the PERSP button (`EdgeOccupancy.rightCornerBoxes`). It is moved only to where no panel covers it (`freeViewRect`).
+- With no free spot it stands clear of the other labels only, and failing that on its own spot. It is never hidden for want of room.
+- A moved label returns only when there is 6 px of room (2 px is enough to stay), so it does not flicker while the camera turns.
+
+Not covered: the words of a measured line (`MeasureLineView` places its own) and the closed Properties tab, whose width depends on its words.
+
+**Bug history:** with the pedestal selected, `⌖ Robot` lay on `Pedestal` and only its last two letters could be read; `TCP` stood under the PERSP button. **Asked at:** `src/view/LabelPlaces.test.js`, `src/view/EntityLabel.test.js`, `e2e/names-apart.spec.js`.
+
+---
+
 ## CF Label getBoundingClientRect Cache
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.

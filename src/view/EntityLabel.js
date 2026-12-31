@@ -12,7 +12,8 @@
  *   - the accent bar colour ONLY through setAccent()
  *   - desired visibility ONLY through setWanted()
  *   - the screen transform ONLY through `_writeTransform()`, which composes
- *     the position (updatePosition) and the highlight scale (setHighlighted).
+ *     the position (updatePosition), the shift that keeps it clear of the others
+ *     (placeEntityLabels) and the highlight scale (setHighlighted).
  *     Before ADR-166 M3b, setHighlighted wrote `transform: scale(…)` itself and
  *     erased the position: a highlighted label jumped to the screen corner and
  *     stayed there while the camera was still (the dead-zone filter skips the
@@ -28,12 +29,31 @@
  * to updatePosition() so ortho mode projects correctly.
  */
 import { Z, COLOR, DURATION, EASING, rgba } from '../theme/tokens.js'
+import { placeNames } from './LabelPlaces.js'
 
 const BG_DEFAULT     = 'rgba(18,22,36,0.82)'
 const FG_DEFAULT     = '#b8c4d8'
 const ACCENT_DEFAULT = COLOR.accent
 const BG_HIGHLIGHT   = rgba(COLOR.accent, 0.88)
 const ACCENT_HL      = COLOR.accent
+const HIGHLIGHT_SCALE = 1.18
+/** Where a label stands from the point it names, on the screen. */
+const FROM_POINT = { x: 6, y: -16 }
+
+/** Every label there is, in the order they were made. @type {Set<EntityLabel>} */
+const labels = new Set()
+
+/**
+ * Keep the labels on the screen clear of each other and of what stands on it.
+ * Call once per frame, after every `updatePosition()`.
+ * @param {import('./LabelPlaces.js').Box[]} fixed
+ * @param {{left:number, top:number, right:number, bottom:number}} view  the part of the screen no panel covers
+ */
+export function placeEntityLabels(fixed, view) {
+  const shown = [...labels].filter(l => l._shown && l._lblX !== null)
+  const places = placeNames(shown.map(l => l._asName()), fixed, view)
+  shown.forEach((l, i) => l._setPlace(places[i]))
+}
 
 export class EntityLabel {
   /**
@@ -57,6 +77,11 @@ export class EntityLabel {
     this._cachedRectW = 0      // canvas clientWidth at cache time
     this._cachedRectH = 0      // canvas clientHeight at cache time
     this._scale       = 1      // highlight scale — composed into the transform, never written alone
+    this._shown       = false  // on the screen now
+    this._slot        = 0      // which spot it stands on (LabelPlaces); 0 = its own
+    this._shift       = { x: 0, y: 0 }   // from its own spot to that one, in pixels
+    /** @type {{w:number, h:number}|null} measured only when the text changes: asking every frame would lay the page out every frame */
+    this._size        = null
 
     this._el = document.createElement('div')
     this._el.className = 'ee-entity-label'   // semantic hook (styling/debug); content stays owner-written
@@ -82,11 +107,14 @@ export class EntityLabel {
       willChange:      'transform',
     })
     container.appendChild(this._el)
+    labels.add(this)
   }
 
   /** Sole writer of the label text. Cheap no-op when unchanged. */
   setText(text) {
-    if (this._el && this._el.textContent !== text) this._el.textContent = text
+    if (!this._el || this._el.textContent === text) return
+    this._el.textContent = text
+    this._size = null
   }
 
   /** Sole writer of the accent bar colour (e.g. IFC class colour, ADR-070 決定2-A). */
@@ -115,19 +143,38 @@ export class EntityLabel {
         color:       FG_DEFAULT,
       })
     }
-    this._scale = highlighted ? 1.18 : 1
+    this._scale = highlighted ? HIGHLIGHT_SCALE : 1
     this._writeTransform()
   }
 
   /**
    * Sole writer of `style.transform`: the last projected position composed
-   * with the highlight scale. Nothing to write before the first projection.
+   * with the shift and the highlight scale. Nothing to write before the first projection.
    */
   _writeTransform() {
     if (!this._el || this._lblX === null) return
-    this._el.style.transform = this._scale === 1
-      ? `translate3d(${this._lblX}px,${this._lblY}px,0)`
-      : `translate3d(${this._lblX}px,${this._lblY}px,0) scale(${this._scale})`
+    const at = `translate3d(${this._lblX + this._shift.x}px,${this._lblY + this._shift.y}px,0)`
+    this._el.style.transform = this._scale === 1 ? at : `${at} scale(${this._scale})`
+  }
+
+  /** What `placeNames` asks of a label: the box it is drawn in on its own spot (it grows from its left middle). */
+  _asName() {
+    this._size ??= { w: this._el.offsetWidth, h: this._el.offsetHeight }
+    const w = this._size.w * this._scale, h = this._size.h * this._scale
+    return {
+      box:   { x: this._lblX, y: this._lblY - (h - this._size.h) / 2, w, h },
+      point: { x: this._lblX - FROM_POINT.x, y: this._lblY - FROM_POINT.y },
+      first: this._scale !== 1,
+      slot:  this._slot,
+    }
+  }
+
+  /** Sole writer of the shift. @param {{slot:number, shift:{x:number, y:number}}} place */
+  _setPlace({ slot, shift }) {
+    this._slot = slot
+    if (shift.x === this._shift.x && shift.y === this._shift.y) return
+    this._shift = shift
+    this._writeTransform()
   }
 
   /**
@@ -180,8 +227,8 @@ export class EntityLabel {
     this._lastRawX = sx
     this._lastRawY = sy
 
-    const rx = Math.round(sx + 6)
-    const ry = Math.round(sy - 16)
+    const rx = Math.round(sx + FROM_POINT.x)
+    const ry = Math.round(sy + FROM_POINT.y)
     this._lblX = rx
     this._lblY = ry
     this._writeTransform()
@@ -190,11 +237,13 @@ export class EntityLabel {
 
   /** @param {boolean} show */
   _setDisplay(show) {
+    this._shown = show
     if (this._el) this._el.style.display = show ? 'block' : 'none'
   }
 
   /** Removes the DOM element. Safe to call twice. */
   dispose() {
+    labels.delete(this)
     this._el?.remove()
     this._el = null
   }

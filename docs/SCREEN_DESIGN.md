@@ -187,6 +187,8 @@ gate module.
   an assigned IFC class adds a `· Class` badge, colours the accent bar, and
   tints the mesh base colour. CF labels show `⌖ name` (+ RPY readout while
   selected). Shared `EntityLabel` helper; screen-space sizing (#27).
+  Names at one place stand apart: the selected one keeps its spot, the others move,
+  and none stands under the gizmo or the PERSP button (`view/LabelPlaces.js`).
 
 #### [D] N Panel
 - Empty (no object selected; hidden or blank)
