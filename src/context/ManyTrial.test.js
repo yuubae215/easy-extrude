@@ -235,4 +235,7 @@ test('the search ends when its time is up, and says so', async () => {
   await ask({ kind: 'fix', fixed: ['v_a'] })
   await ask({ kind: 'try', run: 1, values: { v_a: 1, v_b: 1 }, moved: null })
   assert.deepEqual(replies.at(-1).proposal, { kind: 'none', tried: 0, concession: null, stopped: true })
+  // With nothing fixed it looks to the end, as long as that takes.
+  await ask({ kind: 'fix', fixed: [] })
+  assert.equal(replies.at(-1).proposal.kind === 'none' && replies.at(-1).proposal.stopped, false)
 })

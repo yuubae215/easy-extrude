@@ -14,8 +14,8 @@ import { questionsOf, rangeOf } from './ManyTrial.js'
 import { proposalFrom } from './TrialProposal.js'
 import { whatWouldDo, whyNot } from './WhyNot.js'
 
-/** How long to look for what to change (ms). With values fixed there may be nothing to find, and all the combinations of the others are a million and more. */
-export const SEARCH_FOR = 20_000
+/** How long to work on what to change (ms), the pauses not counted: in place, the page draws in them, and the same search would find less. Only with values fixed: then there may be nothing to find, and all the combinations of the others are a million and more. What is found took 12 s and more on a fast machine, so a phone needs the minute. */
+export const SEARCH_FOR = 60_000
 
 /** How long to work before looking for newer values (ms): under one long task. */
 const SLICE = 25
@@ -60,18 +60,23 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
   let fixed = []
   /** The values whose proposal is wanted, once the answers and the ranges are told. @type {{run: number, values: import('./ManyTrial.js').Values, moved: string|null, of: NonNullable<typeof subject>}|null} */
   let proposing = null
+  /** What has been worked in `finish` (ms), and since when it works now. */
+  let worked = 0, since = 0
+  const workedSoFar = () => worked + performance.now() - since
   /** The last asking why, whose answer is still wanted. */
   let whyAsked = null
 
   /** Run a generator to its end, or give up (`undefined`) when newer values came or it is wanted no more. */
   async function finish(steps, run, wanted = () => true) {
-    for (let from = performance.now(); ;) {
-      const step = steps.next()
-      if (step.done) return step.value
-      if (performance.now() - from < SLICE) continue
+    for (;;) {
+      since = performance.now()
+      do {
+        const step = steps.next()
+        if (step.done) return step.value
+      } while (performance.now() - since < SLICE)
+      worked += performance.now() - since
       await pause()
       if (run !== latest || !wanted()) return undefined
-      from = performance.now()
     }
   }
 
@@ -116,8 +121,9 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
   /** What to change so that all say yes; begun anew when a value is fixed or let go meanwhile. */
   async function propose(wanted) {
     proposing = wanted
-    const { run, values, moved, of: { asking, open, requirements } } = wanted, until = performance.now() + searchFor
-    const search = () => proposalFrom(loose(asking), values, open, requirements, fixed.includes(moved) ? null : moved, () => performance.now() < until)
+    const { run, values, moved, of: { asking, open, requirements } } = wanted
+    worked = 0
+    const search = () => proposalFrom(loose(asking), values, open, requirements, fixed.includes(moved) ? null : moved, () => fixed.length === 0 || workedSoFar() < searchFor)
     const proposal = asking.refusals(values, open).length ? await finish(search(), run, () => proposing === wanted) : null
     if (proposal !== undefined) post({ kind: 'proposal', run, proposal })
   }

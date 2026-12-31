@@ -131,7 +131,7 @@ artifacts
 
                 goal D5Decision
                 uuid 46cd46cb-b4b1-4542-a76a-4e030fa2d52c
-                summary "案を探すのは 20 秒までで、時間切れを言う"
+                summary "値を固定しているとき、案を探すのは 1 分までで、時間切れを言う"
                 labels decision-D5
 
                     context D5Form
