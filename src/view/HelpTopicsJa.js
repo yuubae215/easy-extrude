@@ -137,5 +137,5 @@ export const HELP_TOPICS_JA = Object.freeze({
   conflict: { want: '食い違う要件の間で決める', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts]。`, '誰が何を望んでいるかを見て、値を選び、[Decide] を押します。'] },
   approvals: { want: '誰が・いつ・どんな条件で認めたかを見る', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts] を開き、[Floor] へ。いちばん下に [Approvals on record] があります。`, '同じ値をもう 1 人が認めるときは [Add an approval]。', '日付を残す前の承認は、日付なしで並びます。'] },
   ranges: { want: 'まだ決まっていない範囲を、3D で見る・変える', steps: f => [`${more(f, '[Context]')} → [Undecided ranges] で表示します。`, '[Adjust ranges in 3D] にすると、ドラッグして変えられます。'] },
-  results: { want: '案件がどう落ち着いたかを残して、ほかの案件と比べる', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts] を開いて、[Record result] を押します。分かる数字を入れて、[Save this result] を押します。`, '動かした後は、同じプロジェクトを開いて、[After running] でもう一度記録します。', `一覧は、${more(f, '[Start]')} → [From a layout template] を開いて、上の [Results] を押します。`] },
+  results: { want: '案件がどう落ち着いたかを残して、ほかの案件と比べる', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts] を開いて、[Record result] を押します。分かる数字を入れて、[Save this result] を押します。`, '動かした後は、同じプロジェクトを開いて、[After running] でもう一度記録します。', `一覧は、${more(f, '[Start]')} → [From a layout template] を開いて、上の [Results] を押します。`, '大事にする物が似た前の案件を見るには、[Record result] で D・Q・C・S を入れて、[Show] を押します。'] },
 })

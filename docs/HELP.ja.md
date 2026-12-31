@@ -658,9 +658,11 @@
 1. <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b> を開いて、<b>Record result</b> を押します。分かる数字を入れて、<b>Save this result</b> を押します。
 2. 動かした後は、同じプロジェクトを開いて、<b>After running</b> でもう一度記録します。
 3. 一覧は、<img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Results</b> を押します。
+4. 大事にする物が似た前の案件を見るには、<b>Record result</b> で D・Q・C・S を入れて、<b>Show</b> を押します。
 
 **スマホで**
 
 1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b> を開いて、<b>Record result</b> を押します。分かる数字を入れて、<b>Save this result</b> を押します。
 2. 動かした後は、同じプロジェクトを開いて、<b>After running</b> でもう一度記録します。
 3. 一覧は、<img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Results</b> を押します。
+4. 大事にする物が似た前の案件を見るには、<b>Record result</b> で D・Q・C・S を入れて、<b>Show</b> を押します。
