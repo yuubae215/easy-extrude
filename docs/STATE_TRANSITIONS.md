@@ -28,7 +28,7 @@ OBJECT MODE  ──────────────────────�
   |   → _addObject('box') → OBJECT MODE             |
   |                                                 |
   | Shift+A → Add Sketch                            |
-  |   → _addSketchObject() → EDIT MODE · 2D         |
+  |   → _addProfileObject() → EDIT MODE · 2D        |
   |                                                 |
   | X / Delete (selected)                           |
   |   → _deleteObject() → OBJECT MODE               |
@@ -115,7 +115,7 @@ Enter EDIT MODE
     v
 instanceof Solid ?───> EDIT · 3D ('3d')
     |                       |
-    | No                    | Tab / O key / setMode('object')
+    | No                    | Tab / setMode('object')
     |                       v
 instanceof Profile ?──> OBJECT MODE
     |
@@ -132,7 +132,7 @@ EDIT · 2D-EXTRUDE ('2d-extrude')
     v                v
 EDIT · 3D      EDIT · 2D-SKETCH (back)
     |
-    | Tab / O key
+    | Tab
     v
 OBJECT MODE
 
@@ -160,58 +160,70 @@ instanceof MeasureLine ?──> EDIT · 1D ('1d')
 ```
 setMode(mode) called
     |
-    1. Cancel in-progress operations
-    |    - grab.active → _cancelGrab()
-    |    - faceDragging → clearExtrusionDisplay()
-    |    - objDragging → reset flags
+    0. Refuse 'edit' with a toast, before anything changes
+    |    - nothing active / ImportedMesh / CoordinateFrame / Annotated* / SpatialLink
+    |    - a length that measures a gap, a container
+    |
+    1. Cancel the operation in progress (`_opState`)
+    |    - grab, rotate, face extrude, frame placement, look-area draw, measure,
+    |      mount picking, quick drag, rectangle select → each handler's own cancel()
     |
     2. Clear active object visual state
     |    - setFaceHighlight(null)
     |    - clearExtrusionDisplay()
-    |    - clearSketchRect()
+    |    - clearSketchRect(), vertex / edge hover, edit selection
     |    - uiView.clearExtrusionLabel()
     |
     3. Reset controller internal state
-    |    - _hoveredFace = null
-    |    - _cleanupEditSubstate() → SceneModel.setEditSubstate(null)
+    |    - _hoveredFace / _hoveredVertex / _hoveredEdge = null
+    |    - _cleanupEditSubstate() → SceneModel.setEditSubstate(null), cancels `_editOpState`
     |
-    4. SceneModel.setSelectionMode(mode)
+    4. SceneModel.setSelectionMode(mode), orbit back on
+    |    - a sketch nobody drew on is taken back, with the step that made it
     |
     5. Dispatch to new mode
-         mode === 'object' → UI update only
+         mode === 'object' → the active object is selected again (`_selMgr.selectOnly`)
          mode === 'edit'   → dispatch on active object runtime type (instanceof)
                              instanceof MeasureLine → _enterEditMode1D()
                              instanceof Profile     → _enterEditMode2D()
                              instanceof Solid       → _enterEditMode3D()
 ```
 
-**Important**: Always call `setMode('object')` before switching the active object.
-Calling `_switchActiveObject()` while in Edit Mode leaves the previous object's visual state dirty.
+**Important**: The active object is switched only through `SelectionManager.selectOnly()`, which leaves
+Edit Mode by itself first (ADR-099). A switch that skips it leaves the previous object's visual state dirty.
 
 ---
 
 ## State Transitions on Object Add / Delete
 
 ```
-_addObject(type) / _addSketchObject()
+_addObject(type) / _addProfileObject()
     |
     if selectionMode === 'edit'
         → setMode('object')  ← required: clean up Edit Mode
     |
-    → SceneModel.addObject(obj)
-    → _switchActiveObject(id, true)
+    → SceneService.createSolid() / createProfile()  → SceneModel.addObject(obj)
+    → CommandStack.push(Add…Command)
+    → _selMgr.selectOnly(id)
     |
     only when type === 'sketch'
         → setMode('edit')  ← enter Edit Mode · 2D immediately
 
 _deleteObject(id)
     |
-    if id === activeId && selectionMode === 'edit'
-        → setMode('object')  ← required: clear visual state before dispose
+    refused with a toast: an Origin frame, a frame another role declared
+    asked first: a robot's base frame, a frame that links refer to
     |
-    → meshView.dispose()
-    → SceneModel.removeObject(id)
-    → _switchActiveObject() (to another object)
+    v
+_execDeleteObject(id)
+    |
+    if id === activeId && selectionMode === 'edit'
+        → setMode('object')  ← required: clear visual state before it leaves
+    |
+    → child frames, then the object: SceneService.detachObject()
+    → meshView.setVisible(false)   ← a soft delete: nothing is disposed, so undo can bring it back
+    → CommandStack.push(DeleteCommand)
+    → _selMgr.selectOnly(another object), when one is left (an empty scene is allowed)
 ```
 
 ---
@@ -223,24 +235,26 @@ Blender-style grab operation started with G key in Object Mode.
 ```
 OBJECT MODE (selected)
     |
-    G key → _startGrab()
+    G key → _grabHandler.start()
     |
     v
 GRAB ACTIVE (grab.active = true)
     |
-    |── mouse move → _applyGrab()
-    |── X/Y/Z key → _setGrabAxis(axis)  (axis lock)
+    |── mouse move → _grabHandler.apply()
+    |── X/Y/Z key → _grabHandler.setAxis(axis)  (axis lock)
     |       re-snapshots segmentStartCorners/segmentStartPositions to current positions
     |       and resets startMouse — preserves accumulated offset from previous constraint
     |       (e.g. X→Y keeps the X movement; switching back to free grab also resets startPoint)
     |── V key → PIVOT SELECT MODE (grab.pivotSelectMode = true)
-    |       |── mouse move → _updatePivotHover()
+    |       |── mouse move → updatePivotHover()
     |       |── left click → _confirmPivotSelect() → GRAB ACTIVE
-    |       └── Escape    → _cancelPivotSelect()  → GRAB ACTIVE
-    |── 0-9/. key (while axis locked) → numeric input → _applyGrabFromInput()
-    |── Ctrl held → _trySnapToOrigin() (origin snap)
-    |── Enter / left click → _confirmGrab() → OBJECT MODE
-    └── Escape / right click → _cancelGrab() → restore corner positions → OBJECT MODE
+    |       └── Escape    → cancelPivotSelect()  → GRAB ACTIVE
+    |── 0-9/. key (while axis locked) → numeric input → apply() takes the typed distance
+    |── Ctrl held → grid steps (Ctrl + wheel changes the step)
+    |── S key → stack on what is below: on / off (on at the start of each grab — ADR-071)
+    |── Alt held → no face snap (ADR-185)
+    |── Enter / left click → _grabHandler.confirm() → OBJECT MODE
+    └── Escape / right click → _grabHandler.cancel() → restore corner positions → OBJECT MODE
 ```
 
 ---
@@ -252,20 +266,20 @@ Face extrusion operation in Edit Mode · 3D.
 ```
 EDIT MODE · 3D (face mode)
     |
-    mouse move → _hitFace() → setFaceHighlight(fi)
+    mouse move → _hitTest.hitFace() → setFaceHighlight(fi)
     |
-    left click → _handleEditClick() → add Face to editSelection
+    left click → _editSelHandler.handleEditClick() → add Face to editSelection
     |
-    E key (at least one face selected) → _startFaceExtrude(face)
+    E key (at least one face selected) → _faceExtrudeHandler.start(face)
     |
     v
 FACE EXTRUDE ACTIVE (faceExtrude.active = true)
     |
-    |── mouse move → compute distance + _applyFaceExtrude() + setExtrusionLabel()
-    |── Ctrl held → _trySnapFaceExtrude() for geometry snap
-    |── numeric keys → _applyFaceExtrudeFromInput() (numeric input mode)
-    |── Enter / left click → _confirmFaceExtrude() → EDIT MODE · 3D
-    └── Escape / right click → _cancelFaceExtrude() → restore corners → EDIT MODE · 3D
+    |── mouse move → compute distance + applyPreview() + setExtrusionLabel()
+    |── Ctrl held → trySnap() for geometry snap
+    |── numeric keys → applyFromInput() (numeric input mode)
+    |── Enter / left click → confirm() → EDIT MODE · 3D
+    └── Escape / right click → cancel() → restore corners → EDIT MODE · 3D
 ```
 
 ---
@@ -282,49 +296,52 @@ IDLE (_activeDragPointerId = null)
     |
     pointerdown (canvas target) ─────────────────────────────────────────────┐
     |                                                                         |
-    ├─ grab.active ──────────────────────────────────────────────────────────>│
-    │   button=0 → _confirmGrab()           (IDLE)                           |
-    │   button=2 → _cancelGrab()            (IDLE)                           |
+    ├─ S_GRAB_ACTIVE ────────────────────────────────────────────────────────>│
+    │   mouse button=0 → _grabHandler.confirm() (IDLE)                        |
+    │   finger         → starts the next drag segment; Confirm button ends it |
+    │   button=2       → _grabHandler.cancel()  (IDLE)                        |
     │                                                                         |
-    ├─ faceExtrude.active ───────────────────────────────────────────────────>│
+    ├─ S_FACE_EXTRUDE ───────────────────────────────────────────────────────>│
     │   button=0 → set _activeDragPointerId ← do NOT confirm yet             |
     │              (wait for pointermove to set distance, confirm on up)      |
-    │   button=2 → _cancelFaceExtrude()     (IDLE)                           |
+    │   button=2 → _faceExtrudeHandler.cancel() (IDLE)                        |
     │                                                                         |
     ├─ editSubstate === '2d-sketch' ─────────────────────────────────────────>│
-    │   ray hits ground plane → _sketch.drawing=true                          |
+    │   ray hits ground plane → EO_2D_SKETCH_DRAW                             |
     │   _controls.enabled = false   ← orbit must not interfere with draw      |
     │   set _activeDragPointerId                                               |
     │                                                                         |
     ├─ selectionMode === 'object' ───────────────────────────────────────────>│
-    │   hit object → _objDragging=true                                        |
+    │   hit object → selected; mouse only: S_QUICK_DRAG                       |
+    │                (a finger orbits, and a long press opens the menu)       |
     │                _controls.enabled = false                                |
     │                set _activeDragPointerId                                  |
-    │   no hit     → _rectSel.active=true                                    |
+    │   no hit     → mouse only: S_RECT_SELECT (a finger deselects)           |
     │                set _activeDragPointerId                                  |
     │                (_controls stays ENABLED — orbit must remain usable)     |
     │                                                                         |
     └─ editSubstate === '3d' ────────────────────────────────────────────────>│
         re-run hit test (touch has no prior pointermove)                      |
         → _hoveredFace / _hoveredVertex / _hoveredEdge refreshed              |
-        → _handleEditClick()                                                  |
+        → _editSelHandler.handleEditClick()                                   |
+        → a finger on a face: _faceExtrudeHandler.start() (S_FACE_EXTRUDE)    |
                                                                               ▼
                                               DRAG (_activeDragPointerId set)
                                                   |
                                                   | pointermove (same pointerId)
-                                                  |── rectSel: update overlay rect
-                                                  |── objDragging: move object(s)
-                                                  |── sketch.drawing: update rect p2
-                                                  |── faceExtrude: update distance
-                                                  |── grab: apply grab
+                                                  |── S_RECT_SELECT: update overlay rect
+                                                  |── S_QUICK_DRAG: move object(s)
+                                                  |── EO_2D_SKETCH_DRAW: update rect p2
+                                                  |── S_FACE_EXTRUDE: update distance
+                                                  |── S_GRAB_ACTIVE: apply grab
                                                   |
                                                   | pointerup (same pointerId)
                                                   │   wasDragging = true
                                                   │   _activeDragPointerId = null
-                                                  │──  faceExtrude → _confirmFaceExtrude()
-                                                  │──  sketch.drawing → _confirmSketchRect()
-                                                  │──  rectSel → _finalizeRectSel()
-                                                  │──  objDragging → reset flags
+                                                  │──  S_FACE_EXTRUDE → confirm (a finger's tap: stays held)
+                                                  │──  EO_2D_SKETCH_DRAW → _sketchDrawHandler.confirm()
+                                                  │──  S_RECT_SELECT → _rectSelHandler.confirm()
+                                                  │──  S_QUICK_DRAG → _confirmQuickDrag()
                                                   v
                                               IDLE
 ```
@@ -336,7 +353,7 @@ DRAG (_activeDragPointerId set) + second touch arrives
     |
     pointerdown (e.pointerType === 'touch', different pointerId)
     |
-    ├─ _rectSel.active
+    ├─ S_RECT_SELECT
     │   → cancel rect selection
     │   → _activeDragPointerId = null   ← release ownership
     │   → return                        ← OrbitControls takes two-finger gesture
@@ -357,9 +374,10 @@ pointerdown fired
     (toolbar click listeners handle these via the 'click' event instead)
 ```
 
-Without this guard, a toolbar tap fires `_handleEditClick` (clears face/vertex/edge
+Without this guard, a toolbar tap fires `handleEditClick` (clears face/vertex/edge
 selection) **before** the button's own `click` handler fires — because `pointerdown`
-precedes `click`. The classic failure: tapping "Extrude" clears the face selection.
+precedes `click`. The classic failure, when Edit · 3D still had an "Extrude" button: tapping it
+cleared the face selection.
 
 ### Face extrude confirm flow (touch vs. desktop)
 
@@ -368,17 +386,18 @@ Desktop:
   left-click (pointerdown+pointerup without move) → confirm immediately on pointerup
 
 Touch:
-  tap "Extrude" button → _startFaceExtrude()
-      |
-      Touch canvas to start drag → _activeDragPointerId set (pointerdown)
+  touch a face → _faceExtrudeHandler.start(), _activeDragPointerId set (pointerdown)
       |
       Drag finger → pointermove updates distance
       |
-      Lift finger → pointerup: wasDragging=true → _confirmFaceExtrude()
+      Lift finger → pointerup: wasDragging=true → confirm()
+
+  tap a face without dragging → the face stays held, for a typed number or the next drag,
+      until Confirm or Cancel (#621)
 
   tap "Confirm" toolbar button → fires both pointerup AND click
       pointerup: wasDragging=false (no canvas drag started) → skip confirm
-      click:     → _confirmFaceExtrude()   ← only this path fires
+      click:     → confirm()   ← only this path fires
 ```
 
 The `wasDragging` guard prevents double-confirm when the toolbar button is tapped.
@@ -722,8 +741,6 @@ Shift+A → Add Box  /  Extrude Profile  /  Duplicate Solid
 OBJECT MODE — Solid selected
     Outliner: Solid
                └── Origin (CF, locked icon, at centroid)
-    TC proxy: position = Origin CF worldPos (= centroid)
-              quaternion = Origin CF worldQuat (= Solid.bodyRotation)
 ```
 
 ### User CF creation — parent is always Origin CF
@@ -731,8 +748,8 @@ OBJECT MODE — Solid selected
 ```
 OBJECT MODE (Solid selected)
     |
-    Long-press → "Add Interface Frame"   OR
-    Add menu → "Frame" → pick-sub-mode → click
+    Right-click / long-press → "Add interface frame" (named by itself)   OR
+    Add menu → "Frame" → S_FRAME_PLACEMENT → click
     |
     Solid already has Origin CF (guaranteed since Solid creation)
     effectiveParentId = Origin CF id
@@ -751,7 +768,7 @@ OBJECT MODE — user CF selected
 ```
 Undo AddSolidCommand
     |
-    childrenRefs (collected by _collectAllDescendantFrames) includes Origin CF
+    childrenRefs (collected by _selMgr.collectAllDescendantFrames) includes Origin CF
     |
     for each child (reverse order): hide + detach
     detach Solid
@@ -786,13 +803,13 @@ ABSENT  ── (before Solid creation)
 PRESENT ── AddSolidCommand.undo() ──────────────────────→ ABSENT
 PRESENT ── ExtrudeSketchCommand.undo() ─────────────────→ ABSENT (deleteObject disposes it)
 PRESENT ── explicit delete attempt ──────────────────────→ PRESENT (blocked with toast)
-PRESENT ── cascade delete (parent Solid deleted) ────────→ gone (disposed)
+PRESENT ── cascade delete (parent Solid deleted) ────────→ ABSENT (detached; undo brings it back)
 ```
 
 ### Origin CF invariants
 
 - `translation = (0,0,0)` in parent-local → worldPos = Solid centroid
-- `rotation = identity` in parent-local → worldQuat = Solid.bodyRotation
+- `rotation = identity` in parent-local → worldQuat = `Solid.orientation`
 - `name === 'Origin'`
 - Always a direct child of a Solid (`parentId = solid.id`)
 
@@ -800,14 +817,18 @@ Protected operations (toast shown, operation blocked):
 
 | Operation | Guard location |
 |-----------|---------------|
-| Grab / drag | `_startGrab()` |
-| N-panel translation | `onFramePositionChange` (existing) |
-| N-panel rotation | `onFrameRotationChange` (existing) |
+| Grab / drag | `GrabOperationHandler.start()` |
+| N-panel translation | `onFramePositionChange` (no toast: the fields are not offered) |
+| N-panel rotation | `onFrameRotationChange` (no toast: the fields are not offered) |
 | Rename | `_renameObject()` |
 | Delete | `_deleteObject()` |
-| Reparent | `onReparent`, `onFrameParentChange` (existing) |
+| Reparent | `_reparentFrame()` — asks `reparentBlockedReason()` |
 
-### TC proxy orientation for Solid (ADR-037 §3)
+### TC proxy orientation for Solid (ADR-037 §3) — retired
+
+The TransformControls gizmo is gone from the code; `_attachMobileTransform` no longer exists. On touch a
+grab or a rotate shows the axis guide (`_showAxisGuide`) and the toolbar's axis buttons. The diagram below is
+kept as the record of what ADR-037 §3 decided.
 
 ```
 Solid selected → _attachMobileTransform(solid)
@@ -828,7 +849,7 @@ Solid selected → _attachMobileTransform(solid)
 ## CoordinateFrame Role under Fixed-Joint SpatialLink (ADR-038)
 
 A CF's **kinematic role** in the constraint graph determines which user operations are
-permitted on it every animation frame. The role is derived from `_fastenedTransforms`
+permitted on it every animation frame. The role is derived from `_fixedJointTransforms`
 (keyed by SpatialLink.id where `jointType === 'fixed' && semanticType !== 'mounts'`).
 
 ### CF kinematic role states
@@ -838,7 +859,7 @@ permitted on it every animation frame. The role is derived from `_fastenedTransf
 │ State          │ Definition                           │ Managed by           │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │ FREE           │ Not in any fixed-joint chain         │ default              │
-│ JOINT_SOURCE   │ _fastenedTransforms[link.id]         │ fastenFrame()        │
+│ JOINT_SOURCE   │ _fixedJointTransforms[link.id]       │ fastenFrame()        │
 │                │   .sourceId === this.id              │ unfastenFrame()      │
 │ SOURCE_ANCESTOR│ parentId chain of JOINT_SOURCE       │ derived (no field)   │
 │                │ includes this CF                     │                      │
@@ -869,30 +890,33 @@ SOURCE_ANCESTOR ── all JOINT_SOURCE CFs in chain unfastened ───→ FRE
 
 | Operation | FREE | JOINT_SOURCE | SOURCE_ANCESTOR | JOINT_TARGET |
 |-----------|------|--------------|-----------------|--------------|
-| Grab (translate) | ✓ | ✗ toast | ✗ toast | ✓ |
+| Grab (translate) | ✓ | ✗ toast | ✓ (the body it belongs to: ✗ toast) | ✗ toast while fastened |
 | R-key rotate | ✓ | ✗ toast | ✗ toast | ✓ |
-| TC drag | ✓ | ✗ toast | ✓ (TC blocked separately) | ✓ |
-| N-panel translate | ✓ | ✓ (constraint overwrites) | ✓ | ✓ |
-| N-panel rotate | ✓ | ✓ (constraint overwrites) | ✓ | ✓ |
+| N-panel translate | ✓ | ✓ (the joint still holds: its body moves instead) | ✓ | ✓ |
+| N-panel rotate | ✓ | ✗ toast | ✗ toast | ✓ |
 | Delete | ✓ | ✓ (link removed too) | ✓ | ✓ |
 | Rename | ✓ | ✓ | ✓ | ✓ |
 
-**R-key on SOURCE_ANCESTOR** was previously unguarded (bug #GxGK6):
+A grab is allowed again when both ends of the fastened link are selected (`checkMoveGuardrail`).
+
+**R-key on SOURCE_ANCESTOR** was previously unguarded (bug #GxGK6; the names are the ones of that time):
 - `_applyRotate()` wrote `Origin CF.rotation` using the LIVE `Solid.bodyRotation`
 - `_updateFastenedFrames()` corrected `Solid.bodyRotation` each frame
 - Each frame `_applyRotate()` read the corrected bodyRot → produced a different
   CF rotation → different constraint delta → bodyRot accumulated unboundedly
-- Fix: `_startRotate()` CF branch calls `isInFixedJointSourceChain(obj.id)`,
+- Fix: `RotationHandler.start()` CF branch calls `isInFixedJointSourceChain(obj.id)`,
   which checks both JOINT_SOURCE and SOURCE_ANCESTOR states.
 
-### `_updateFastenedFrames()` per-frame writes (constraint active)
+### `_updateFixedJointFrames()` per-frame writes (constraint active)
 
-Every animation frame while `_fastenedTransforms` is non-empty:
+Every animation frame while `_fixedJointTransforms` is non-empty:
 
 ```
 JOINT_SOURCE CF:
-  ├── source.translation  ← overwritten (world→local back-conversion)
-  ├── source.rotation     ← overwritten (world→local back-conversion)
+  ├── source.translation / rotation
+  │     under a Solid     ← NOT written: the whole body moves, so they stay what they were
+  │     under frames only ← overwritten (world→local back-conversion)
+  │     under nothing     ← the world pose itself (a robot base on its stand)
   ├── _worldPoseCache[sourceId] ← overwritten with solver result
   └── source.meshView     ← updatePosition, updateRotation, updateConnectionLine
 
@@ -901,14 +925,14 @@ SOURCE_ANCESTOR CFs (chain between JOINT_SOURCE and rootSolid):
   └── cf.meshView             ← updatePosition, updateRotation, updateConnectionLine
 
 rootSolid (Solid in JOINT_SOURCE's ancestor chain):
-  ├── corners[]          ← rigid-body rotated around source CF pivot → translated
-  ├── bodyRotation       ← premultiplied by dq (world-space delta quaternion)
+  ├── position / orientation ← `restorePose()`, computed from the source's world pose
+  │                            and the unchanged local chain (corners follow)
   ├── meshView.updateGeometry
   └── meshView.updateBoxHelper
 ```
 
 JOINT_TARGET CF is **read-only** for the constraint: only `_worldPoseCache[targetId]`
-is consumed; target entity fields are never written by `_updateFastenedFrames()`.
+is consumed; target entity fields are never written by `_updateFixedJointFrames()`.
 
 ---
 
@@ -1739,11 +1763,11 @@ stateDiagram-v2
 - **ADR-029**: Spatial annotation system — `AnnotatedLine/Region/Point`, `PlaceTypeRegistry`
 - **ADR-030**: SpatialLink — typed semantic edges; `L` key two-phase creation flow
 - **ADR-031**: Map Mode interaction model — `drawState`, PC vs Mobile platform split (ADR-073 collapsed the FSM to two states: immediate creation, no name form; **ADR-103 took the mode away and kept the tool**)
-- **ADR-037**: Body Frame Architecture — Origin CF created atomically with Solid; TC proxy follows Origin CF world pose
+- **ADR-037**: Body Frame Architecture — Origin CF created atomically with Solid; the TC proxy it describes is retired
 - **ADR-093**: Map annotation motion — per-entity animation phase from the entity id (population lockstep is a cardinality defect, #31); ADR-031 §8 replaced
 - **ADR-090**: Robot roster — identity moved from the magic name to the entity (`robotRole`), 0/1/N cardinality as an explicit state, grasp gated on a resolved robot
 - **ADR-103**: Map is a viewpoint, not a mode — top-level modes back to 2, projection and place tool as orthogonal axes
-- **ADR-104**: Ownership / proposal / receipt — the 提案 and 議題 sections above (design only; implementation is IA redesign Phase 4)
+- **ADR-104**: Ownership / proposal / receipt — the 提案 and 議題 sections above (implemented: the proposal commands in `src/command/`, asked by `src/OwnershipProposalCensus.test.js`)
 
 ---
 
@@ -1963,7 +1987,7 @@ To add a new operation state:
       "to": "S_GRAB_ACTIVE",
       "event": "keyG",
       "guard": [
-        ["activeObj !== null", "NOT isFastenedSource(activeObj)"]
+        ["selected", "activeObj NOT SpatialLink / Origin / another role's frame", "NOT checkMoveGuardrail(selection).blocked"]
       ],
       "actions": {
         "grab.allStartCorners": "snapshot(_grabHandlesOf(activeObj))",
@@ -1997,13 +2021,13 @@ To add a new operation state:
       "to": "S_ROTATE_ACTIVE",
       "event": "keyR",
       "guard": [
-        ["activeObj instanceof Solid", "NOT hasFastenedChild(activeObj.id)"]
+        ["isTurnable(activeObj)", "NOT hasFastenedChild(activeObj.id)"],
+        ["activeObj instanceof CoordinateFrame", "RoleService.canEdit(activeObj)", "NOT mounted on a flange", "NOT isInFixedJointSourceChain(activeObj.id)"]
       ],
       "actions": {
-        "rotate.startCorners": "snapshot(activeObj.corners)",
-        "rotate.pivot": "centroid(activeObj.corners)",
-        "rotate.axis": "null",
-        "rotate.isMobile": "false"
+        "rotate.startOrientation / startPos": "snapshot(orientation, position)  // a frame: startRot",
+        "rotate.segStartPivot": "activeObj position",
+        "rotate.axis": "'z' for a body, null (= the view direction) for a frame"
       }
     },
     {
@@ -2012,8 +2036,7 @@ To add a new operation state:
       "event": "confirmRotate",
       "guard": [],
       "actions": {
-        "commandStack.push": "createSolidRotateCommand(startCorners, currentCorners)",
-        "_syncMobileTransformProxy": "call()"
+        "commandStack.push": "createSolidRotateCommand(…) | createFrameRotateCommand(…)  // a declared pose goes to the document instead (ADR-129)"
       }
     },
     {
@@ -2022,7 +2045,7 @@ To add a new operation state:
       "event": "keyEscape",
       "guard": [],
       "actions": {
-        "activeObj.corners": "restore(rotate.startCorners)"
+        "activeObj": "restorePose(rotate.startPos, rotate.startOrientation)  // a frame: rotation = startRot"
       }
     },
     {
@@ -2040,7 +2063,7 @@ To add a new operation state:
       "event": "targetSelected",
       "guard": [["sourceId !== targetId"]],
       "actions": {
-        "showLinkTypePicker": "call(_computeLinkOptions(source, target))"
+        "showLinkTypePicker": "_linkHandler.showTypePicker(…)  // options: src/domain/linkOptions.js"
       }
     },
     {
@@ -2113,7 +2136,7 @@ To add a new operation state:
       "from": "S_FRAME_PLACEMENT",
       "to": "S_OBJECT_IDLE",
       "event": "pointerDown_left",
-      "guard": [["pickFramePlacementPoint() !== null"]],
+      "guard": [["_framePlacementHandler.pickPoint() !== null"]],
       "actions": {
         "commandStack.push": "createCreateCoordinateFrameCommand(placedFrame)",
         "parentAxesOverlay.visible": false,

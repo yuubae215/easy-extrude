@@ -3,7 +3,7 @@
 **Responsibility**: Define Express route handlers for the BFF REST API.
 Translate HTTP requests into service calls and return JSON responses.
 
-Files: `scenes.js`, `auth.js`
+Files: `scenes.js`, `layout.js`, `grasp.js`, `criteria.js`, `auth.js`
 
 ---
 
@@ -31,12 +31,36 @@ Route handlers are thin. Business logic belongs in `services/`; geometry in `geo
 
 Scene `data` payload always contains `objects[]` and `transformGraph` (ADR-016).
 Missing fields are initialised to empty defaults on create and update.
+On create and update it is validated against `schema/scene-1.5.schema.json`
+(`src/scenes/sceneContract.js`, ADR-064 Phase 3).
+
+### layout.js — mounted at `/api/layout` (ADR-045)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/compile` | Compile a Layout DSL document (`{ dsl }`) to scene JSON; stores nothing |
+| `POST` | `/scenes`  | Compile and save as a scene (`{ name, dsl }`) |
+
+### grasp.js — mounted at `/api/grasp` (ADR-074)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/search` | Validate against the contract and hand to the core API's `/grasp-search` |
+
+### criteria.js — mounted at `/api/criteria` (ADR-165)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `POST` | `/trial` | Validate against the contract and hand to the core API's `/criteria-trial` |
 
 ### auth.js — mounted at `/api/auth`
 
 | Method | Path | Description |
 |--------|------|-------------|
 | `GET` | `/token` | Issue a dev JWT (Phase A — no credentials required) |
+
+`server/index.js` itself serves `GET /api/health` and the API documents at `/api/docs`.
+All but `auth`, `health` and `docs` go through `middleware/auth.js`.
 
 ## Validation rules
 

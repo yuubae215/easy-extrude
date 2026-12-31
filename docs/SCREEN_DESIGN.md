@@ -25,9 +25,9 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-08` | Face Extrude in progress | Edit 3D + select face + E key |
 | `S-09` | Measure placement in progress | M key |
 | `S-10` | Rect selection in progress (desktop only) | Drag on empty space |
-| `S-17` | Context DSL Demo overlay (ADR-047) | Header **Demo** button / `?demo=context` / `window.__easyExtrude.demoContext()` |
+| `S-17` | Context DSL Demo overlay (ADR-047) | **Start ▾ → Guided story (tutorial)** / `?demo=context` / `window.__easyExtrude.demoContext()` |
 | `S-18` | Onboarding tour quest card (ADR-065 Phase 6) | First run on a fine pointer (no `ee_tour` localStorage flag); on any device from **Start ▾ → Quest tour** and the empty-scene card (Issue #490); advances from scene facts; suppressed while any Context/demo/gallery overlay is active, and on a phone while a side drawer is open |
-| `S-19` | Home / Launch screen (ADR-089) | On startup when no `ee_home='skip'` flag; reopened via Header **Layout gallery** slot |
+| `S-19` | Home / Launch screen (ADR-089) | On startup when no `ee_home='skip'` flag; reopened via **Start ▾ → From a layout template** |
 | `S-22` | 起動できなかった案内 (Issue #482) | 起動の同期区間が投げた (起動ゲート `src/main.js`)。3D を描けない (`NO_3D`) とアプリの不具合 (`EDITOR_ERROR`) で文言を分ける。editor shell の**代わり**に出る |
 | `S-23` | 空のシーンの案内 (ADR-189 / Issue #482) | 物が 0 個 (最後の物を消した) で、ホーム・テンプレートの一覧・要件パネル・案内ストーリーのどれも出ていない。400 ms 空のままのとき画面の中央に出る |
 | `S-24` | STEP の取り込み (ADR-217) | 追加メニューの `Import STEP` でファイルを選ぶと、3D の下のバーに出る。`Import` か `Cancel` で閉じる |
@@ -73,7 +73,7 @@ gate module.
 |---------|---------|
 | Mode selector | `Object Mode ▾` |
 | Status | (empty) |
-| Header actions | **動詞ごとに 1 入口** (ADR-108): desktop = `Nodes` (作業面トグル) / `Start ▾` / `Save ▾` / `Open ▾` / 発見カウンタ / `Context ▾`、mobile = `⋯` が同じ 4 動詞を畳む。**対象は入口ではなく引数** — プロジェクト / モデルだけ / サーバは `Save ▾` `Open ▾` の中、レイアウトテンプレ / Context テンプレ / 物語 / クエスト / 誘導フォームは `Start ▾` の中。BFF 未接続でも**消えず**理由つき disabled (原則 #15 / #11) |
+| Header actions | **動詞ごとに 1 入口** (ADR-108): desktop = `Nodes` (作業面トグル) / `Start ▾` / `Save ▾` / `Open ▾` / 発見カウンタ / `Context ▾` / `Help`、mobile = `⋯` が同じ 4 動詞を畳む。**対象は入口ではなく引数** — プロジェクト / モデルだけ / STEP / 工程の流れ (書き出しだけ) / サーバは `Save ▾` `Open ▾` の中、レイアウトテンプレ / Context テンプレ / 物語 / クエスト / 誘導フォームは `Start ▾` の中。BFF 未接続でも**消えず**理由つき disabled (原則 #15 / #11) |
 
 #### [B] Outliner
 - **Two SIDES, one dock** (ADR-111): `Scene Collection` (geometry — entities with a
@@ -467,15 +467,18 @@ Add enabled · the other five locked with "Select an object first"
 
 #### [C] 3D Viewport
 - Selected body lit in the accent colour, with its own edges drawn (a box) or without them (a shape from a file — ADR-217). No bounding box
-- Selected object's CoordinateFrame shown in X-ray
+- Selected object's CoordinateFrames shown, dimmed, through the body (X-ray)
 
 #### [D] N Panel
 | Field | Content |
 |-------|---------|
-| Name | Text input (editable on double-click) |
-| Description | Textarea |
-| Location (World, mm) | X / Y / Z (read-only numbers, trailing zeros dropped — ADR-191) |
-| Rotation (RPY) | R / P / Y, unit: deg (read-only, ZYX Euler order) |
+| Name | Text input |
+| Location (World, mm) | X / Y / Z, typed (trailing zeros dropped — ADR-191) |
+| Size (W × D × H, mm) | Typed for a solid; a tray has an outer and an inner size; a sketch has width and depth. Other kinds show `Dimensions`, read-only |
+| Rotation (°) | X / Y / Z, typed (a solid or an imported shape) |
+| Description | Textarea, in the Declarations group |
+
+The fields stand in the four groups described under S-01 [D] (ADR-192).
 
 #### [E] Status Bar
 ```
@@ -493,12 +496,13 @@ Add · Grab · Rotate · Delete · Stack · Edit
 | Field | Content |
 |-------|---------|
 | Name | Text input |
-| Location (Local) | X / Y / Z (local coordinates) |
-| Rotation (RPY) | R / P / Y, unit: deg (ZYX Euler order) |
+| Location (Local, mm) | X / Y / Z, typed. An `Origin` shows `Location (World)`, read-only |
+| Rotation (Local · RPY, °) | X / Y / Z, typed (ZYX Euler order); read-only on an `Origin` |
+| Parent | A choice of frames and objects (not on an `Origin`) |
 
 #### [E] Status Bar
 ```
-R = Rotate   G = Grab   Delete   Shift+A = Add Frame
+R = Rotate   G = Grab   X = Delete   Shift+A = Add
 ```
 
 #### [F] Mobile Toolbar (six slots — ADR-204)
@@ -516,7 +520,7 @@ R = Rotate   G = Grab   Delete   Shift+A = Add Frame
 | Field | Content |
 |-------|---------|
 | Name | Object name |
-| Area | Rectangle area (m²) |
+| Size (W × D, mm) | Width and depth, typed, once a rectangle is drawn |
 
 #### [E] Status Bar
 ```
@@ -539,11 +543,13 @@ Back · — · — · — · — · Extrude (locked until the rectangle has an a
 | Field | Content |
 |-------|---------|
 | Name | Object name |
-| Height | Extrusion height (m, editable) |
+| Size (W × D, mm) | Width and depth of the sketch |
+
+The height is not in the panel: it stands on the 3D label and in the status bar, and is typed there (0-9).
 
 #### [E] Status Bar
 ```
-Height: 1.00 m   Enter to confirm / Escape to cancel
+Extrude · H: 100.000   0-9 = Type height   Enter = Confirm   Esc = Back to sketch
 ```
 
 #### [F] Mobile Toolbar (six slots — ADR-204)
@@ -565,13 +571,11 @@ Cancel · — · — · — · — · Confirm
 #### [D] N Panel
 | Field | Content |
 |-------|---------|
-| Name | Object name |
-| Sub Mode | Vertex / Edge / Face |
-| Selected | Selected sub-element name / count |
+| (as S-02) | The solid's name, place and size. The kind being picked and what is selected are in the status bar |
 
 #### [E] Status Bar
 ```
-1 = Vertex   2 = Edge   3 = Face   E = Extrude   Ctrl = Snap
+Edit · Face · Click a face, then E to pull it out
 ```
 
 #### [F] Mobile Toolbar (six slots — ADR-204)
@@ -603,9 +607,9 @@ Back alone, in slot 1
 - Axis lock active: red/green/blue line along the constrained axis
 - Stack assist (default ON, ADR-071): object rests on the surface below — another
   object or the ground plane (Z=0); an explicit Z-axis lock suspends the assist
-- Ctrl snap: yellow marker on snap target
+- Ctrl held: the move goes in grid steps; the wheel changes the step
 
-#### [D] N Panel
+#### What is on (status bar)
 | Field | Content |
 |-------|---------|
 | Axis | X / Y / Z / Free |
@@ -615,7 +619,7 @@ Back alone, in slot 1
 
 #### [E] Status Bar
 ```
-X/Y/Z = Axis lock   V = Pivot select   Ctrl = Snap   Alt (hold) = No face snap   S = Free place (stack off)   Enter = Confirm
+X/Y/Z = Axis lock   V = Pivot select   Ctrl = Grid steps   Alt (hold) = No face snap   S = Free place (stack off)   Enter = Confirm
 ```
 Stack-off shows `Free (S: stack)`; dragging below grade fires a one-shot warning
 toast (never a clamp — footings/piles stay possible, ADR-071).
@@ -635,16 +639,15 @@ Cancel · Along X · Along Y · Along Z · Snap / No snap (a Solid only — ADR-
 #### [D] N Panel
 | Field | Content |
 |-------|---------|
-| Face | Selected face name |
-| Distance | Extrusion distance (m) |
+| (as S-02) | The solid's place and size. The distance stands on the 3D label and in the status bar, in mm |
 
 #### [E] Status Bar
 ```
-Distance: 0.50 m   Ctrl = Snap   Enter = Confirm / Escape = Cancel
+Extrude Face · D: 50.000   0-9 = Type how far   Enter = Confirm   Esc = Cancel
 ```
 
 #### [F] Mobile Toolbar (six slots — ADR-204)
-the Edit row stays; lifting the finger finishes the drag
+Cancel · — · — · — · — · Confirm while a tapped face is held, with a field for how far (#621). A dragged face is finished by lifting the finger
 
 ---
 
@@ -718,57 +721,52 @@ Priority of information in each area (highest user attention → lowest):
 
 | Information Area | Desktop | Mobile |
 |-----------------|---------|--------|
-| Export / Import | Header buttons | `⋯` dropdown |
-| Header status | Center of header | `visibility:hidden` (preserves spacer) |
-| Status string | In header | Footer (`_infoEl`) |
+| Start / Save / Open / Context | Header menus | behind `⋯ More` |
+| Header status | Center of header | Not in the header (an empty spacer keeps its place) |
+| Status string | In header | Info bar (`InfoBar.jsx`) |
 | Outliner | Always visible (left sidebar) | Drawer opened by the `Scene` button at the top left (a branching-list icon) |
-| N Panel | Always visible (right sidebar) | Drawer opened via N button |
-| Toolbar | Hidden | Fixed at bottom, 86px tall |
+| N Panel | Right sidebar; closed, a `◂ Properties` tab stays on the edge | Drawer opened with the `Properties` button at the top right |
+| Toolbar | Hidden with a mouse; on touch shown while an operation needs its exit row | Fixed above the info bar, 60px tall (with the info bar's 26px, 86px) |
 | Context menu (3D view and left-panel rows) | Right-click; a row's ⋮ | Long press (400ms+, movement < 8px); the selected row's ⋮ |
 
 ---
 
 ---
 
-## Lynch Urban Object Screens (planned — ADR-026)
+## Place Object Screens (ADR-026, as built since ADR-029 / ADR-103)
 
-The three new 2D entity types (`UrbanPolyline`, `UrbanPolygon`, `UrbanMarker`)
-follow the same Object Mode screen structure as existing entities.  This section
-documents the **planned** UX differences from S-02 (Object Mode, object selected).
-
-> These screens are not yet implemented.  Rendering layer (Phase 1) is required
-> first.  See `docs/ROADMAP.md` — Lynch Urban Elements Phase 1–3.
+The three annotation entities (`AnnotatedLine`, `AnnotatedRegion`, `AnnotatedPoint` — planned as
+`UrbanPolyline` / `UrbanPolygon` / `UrbanMarker`) follow the same Object Mode screen structure as
+other entities. This section says what differs from S-02 (Object Mode, object selected). What such
+a thing is, is its **place type** (`src/domain/PlaceTypeRegistry.js`), which took the place of the
+planned Lynch class. They are drawn with the place tools (S-15, S-16).
 
 ---
 
-### S-11: Object Mode (UrbanPolyline selected)
+### S-11: Object Mode (AnnotatedLine selected)
 
 #### [B] Outliner
-- Icon: `⟿` (linear path icon) in Lynch color (`#4A90D9` for Path, `#E74C3C` for Edge)
-- Lynch class badge displayed when `lynchClass` is set (same position as IFC badge)
+- The place type's own mark (`PLACE_MARKS`), and its name as a badge (same position as the IFC badge)
 
 #### [C] 3D Viewport
-- Bounding box (`boxHelper`) on selected entity
-- Polyline rendered as thick colored line (Lynch color); unclassified = grey
+- The line in its place type's colour; without a place type, grey
 
 #### [D] N Panel
 
 | Field | Content |
 |-------|---------|
 | Name | Text input |
+| Location (World, mm) | X / Y / Z |
+| Dimensions (mm) | X / Y / Z (read-only) |
+| What passes here | A Route only: people or things, and the width (ADR-197 D11) |
+| **Place Type** | Coloured badge (`Route` / `Boundary`) or "Not set" |
+|  | `Set / Change` button → opens the picker (place types for `line`) |
+|  | `✕` button → clears it |
 | Description | Textarea |
-| **Lynch Class** | Coloured badge (`Path` / `Edge`) or "Not set" (muted grey) |
-|  | `Set / Change` button → opens Lynch picker (filtered to `geometry = 'polyline'`) |
-|  | `✕` button → clears classification |
-| Vertex count | N vertices (read-only) |
-
-**Lynch Class picker (polyline filter):**
-Shows only `Path` and `Edge` entries from `LynchClassRegistry`.
-Each row: colored square + label + description.
 
 #### [E] Status Bar
 ```
-G = Grab   X = Delete   Lynch class: Path / Edge
+<name> · selected
 ```
 
 #### [F] Mobile Toolbar (six slots — ADR-204)
@@ -776,30 +774,25 @@ the Object row of S-02; what this kind cannot do is locked with its reason
 
 ---
 
-### S-12: Object Mode (UrbanPolygon selected)
+### S-12: Object Mode (AnnotatedRegion selected)
 
 #### [B] Outliner
-- Icon: `⬡` (hexagon — areal region) in Lynch color (`#27AE60` for District)
-- Lynch class badge when classified
+- The place type's own mark (a dashed plate for `Zone`), and its name as a badge
 
 #### [C] 3D Viewport
-- Bounding box on selected entity
-- Polygon rendered as thick colored closed ring + translucent fill; unclassified = grey
+- A closed outline and a translucent fill in the place type's colour; without a place type, grey
 
 #### [D] N Panel
 
 | Field | Content |
 |-------|---------|
 | Name | Text input |
+| Location (World, mm) | X / Y / Z |
+| Dimensions (mm) | X / Y / Z (read-only) |
+| **Place Type** | Coloured badge (`Zone`) or "Not set" |
+|  | `Set / Change` button → opens the picker (place types for `region`) |
+|  | `✕` button → clears it |
 | Description | Textarea |
-| **Lynch Class** | Coloured badge (`District`) or "Not set" |
-|  | `Set / Change` button → opens Lynch picker (filtered to `geometry = 'polygon'`) |
-|  | `✕` button → clears classification |
-| Vertex count | N vertices (read-only) |
-| Area (approx.) | Signed XY area m² (read-only, Shoelace formula) |
-
-**Lynch Class picker (polygon filter):**
-Shows only `District`.
 
 **Zone section (ADR-170 S3 — placeType が Zone のときだけ):**
 
@@ -812,7 +805,7 @@ Shows only `District`.
 
 #### [E] Status Bar
 ```
-G = Grab   X = Delete   Lynch class: District
+<name> · selected
 ```
 
 #### [F] Mobile Toolbar (six slots — ADR-204)
@@ -820,33 +813,28 @@ the Object row of S-02; what this kind cannot do is locked with its reason
 
 ---
 
-### S-13: Object Mode (UrbanMarker selected)
+### S-13: Object Mode (AnnotatedPoint selected)
 
 #### [B] Outliner
-- Icon: `⬤` (filled circle — point marker) in Lynch color (`#F39C12` Node, `#9B59B6` Landmark)
-- Lynch class badge when classified
+- The place type's own mark, and its name as a badge
 
 #### [C] 3D Viewport
-- Bounding box on selected entity
-- Marker rendered as colored sprite/circle with label; unclassified = grey
+- A marker with its label in the place type's colour; without a place type, grey
 
 #### [D] N Panel
 
 | Field | Content |
 |-------|---------|
 | Name | Text input |
+| Location (World, mm) | X / Y / Z |
+| **Place Type** | Coloured badge (`Hub` / `Anchor`) or "Not set" |
+|  | `Set / Change` button → opens the picker (place types for `point`) |
+|  | `✕` button → clears it |
 | Description | Textarea |
-| **Lynch Class** | Coloured badge (`Node` / `Landmark`) or "Not set" |
-|  | `Set / Change` button → opens Lynch picker (filtered to `geometry = 'marker'`) |
-|  | `✕` button → clears classification |
-| Location (World) | X / Y / Z (read-only) |
-
-**Lynch Class picker (marker filter):**
-Shows `Node` and `Landmark`.
 
 #### [E] Status Bar
 ```
-G = Grab   X = Delete   Lynch class: Node / Landmark
+<name> · selected
 ```
 
 #### [F] Mobile Toolbar (six slots — ADR-204)
@@ -930,7 +918,7 @@ Done alone, in slot 6 (what was drawn stays)
 
 ### S-17: Context DSL Demo overlay
 
-Entered from the header **Demo** button (desktop) / ⋯ MoreMenu (mobile) /
+Entered from **Start ▾ → Guided story (tutorial)** (`⋯ → Start` on mobile) /
 `?demo=context` / `window.__easyExtrude.demoContext()`. A confirm dialog replaces
 the current scene with the compiled `examples/factory_context.json`.
 Not an FSM mode — orbit / select / grab stay fully active; only entity visibility
@@ -959,17 +947,17 @@ screen uses, read from the same tables (`src/view/StoryTabs.js`).
 UI における §1.1 違反でもある (「場はどこにあるか」が 2 箇所に書かれ、片方が古い)。
 | Tab | Content |
 |-----|---------|
-| Given | facts with status badges (measured 緑 / asserted 青 / assumed 琥珀 / unknown 赤点滅), interval display |
-| OQ | validator-generated OpenQuestions (count badge) + blocked checks |
-| Decision | resolves/nominal/rationale/decidedBy; status flips proposed → agreed on approval |
-| Trace | from —kind→ to rows; click highlights the derived 3D entity |
-| Accept | acceptance checks; blocked rows show the `blockedBy` chain in red |
-| Conflict | live R6 output (ADR-049): per shared variable, the gap in words (`200 mm apart (600–800 mm)`, per axis for a region — `RangeWords.gapWords`, ADR-191), the conflicting requirements, and `resolved`/`conflict` badge. Unresolved-count badge on the tab. Populated live during region authoring. |
-| Matrix | (ADR-049 Phase 4) actor × variable grid. Cell mark/colour by state: ✕赤=未解決衝突 / ◐琥珀=承認待ち(Decision 提案済) / ✓緑=確定済 / ●緑=主張あり / 空=関与なし、↔=多変数結合。**列ヘッダクリック → ペルソナ射影**(`personaFilter`: 選択 actor 以外を減光)。下部に変数ごとの衝突サマリ(gap・between・resolvedBy + `conflict`/`proposed`/`resolved` バッジ)。バッジ=未承認衝突変数数。 |
-| Cluster | (ADR-049 Phase 4) 交渉クラスター解消順序(DSM partitioning)。番号付き縦リストで single/n-ary バッジ・変数・関与 actor・`← after`(dependsOn)。各 step の解消行は **承認ボタン**(single=「確定」、n-ary=「合同確定」)/ 承認済は `resolved · d_ref ✓`。n-ary 合同確定は上流の単一衝突がすべて承認済みのときのみ有効(無効時「← 先に X を確定」)。全承認で上部に完了バナー。バッジ=未承認 step 数。 決定案のある段は、その値が 3D で置いている物 (押すと選ばれる。タブは Cluster のまま、パネルや画面の外に隠れていれば 3D の視点が見える所まで平行に動く — #499) とその物の検査の答えを言い、無ければ `Nothing in the 3D view uses this value.` (ADR-201 D5) |
+| Overview | facts with status badges (measured 緑 / asserted 青 / assumed 琥珀 / unknown 赤点滅), interval display |
+| Questions | validator-generated OpenQuestions (count badge) + blocked checks |
+| Floor | resolves/nominal/rationale/decidedBy; status flips proposed → agreed on approval |
+| Why | from —kind→ to rows; click highlights the derived 3D entity |
+| Checks | acceptance checks; blocked rows show the `blockedBy` chain in red |
+| Conflict (not in the story — author mode, [M]) | live R6 output (ADR-049): per shared variable, the gap in words (`200 mm apart (600–800 mm)`, per axis for a region — `RangeWords.gapWords`, ADR-191), the conflicting requirements, and `resolved`/`conflict` badge. Unresolved-count badge on the tab. Populated live during region authoring. |
+| Matrix (not in the story — [M]) | (ADR-049 Phase 4) actor × variable grid. Cell mark/colour by state: ✕赤=未解決衝突 / ◐琥珀=承認待ち(Decision 提案済) / ✓緑=確定済 / ●緑=主張あり / 空=関与なし、↔=多変数結合。**列ヘッダクリック → ペルソナ射影**(`personaFilter`: 選択 actor 以外を減光)。下部に変数ごとの衝突サマリ(gap・between・resolvedBy + `conflict`/`proposed`/`resolved` バッジ)。バッジ=未承認衝突変数数。 |
+| Cluster (not in the story — [M]) | (ADR-049 Phase 4) 交渉クラスター解消順序(DSM partitioning)。番号付き縦リストで single/n-ary バッジ・変数・関与 actor・`← after`(dependsOn)。各 step の解消行は **承認ボタン**(single=「確定」、n-ary=「合同確定」)/ 承認済は `resolved · d_ref ✓`。n-ary 合同確定は上流の単一衝突がすべて承認済みのときのみ有効(無効時「← 先に X を確定」)。全承認で上部に完了バナー。バッジ=未承認 step 数。 決定案のある段は、その値が 3D で置いている物 (押すと選ばれる。タブは Cluster のまま、パネルや画面の外に隠れていれば 3D の視点が見える所まで平行に動く — #499) とその物の検査の答えを言い、無ければ `Nothing in the 3D view uses this value.` (ADR-201 D5) |
 
 Row click → `onDemoItemSelect` → trace resolution → real selection highlight
-(`_switchActiveObject`), link flash + toast for constraint-only targets, or a
+(`SelectionManager.selectOnly`), link flash + toast for constraint-only targets, or a
 "appears in a later step" toast for not-yet-revealed entities (never silent).
 
 #### [H] Decision Card (floating, step ④+)
@@ -980,7 +968,9 @@ Subject, interval → nominal, rationale, decidedBy, status pill, and the
 Step dots ①–⑥, title + 1–2 line narration, Back / Next, ✕ exit.
 **Next is disabled at step ④ until the interval Decision is approved.**
 
-#### [J] Region Authoring sub-mode (ADR-049 Phase 3, Header **Author** button)
+#### [J] Region Authoring sub-mode (ADR-049 Phase 3) — retired
+Gone since ADR-050 Phase 5; the working screen's `author` mode does this ([M], `ContextLayer`). As it was:
+
 A separate single-step overlay (`enterAuthoring()`, loads `cell_region_context`). Each
 engineer's設置許容ゾーン is a draggable AABB widget on the ground plane — 4 corner handles
 (resize) + center handle (translate). Dragging runs R6 live: widgets are **green** when clear
@@ -988,7 +978,9 @@ and **red** when their shared variable is in conflict; the Inspector **Conflict*
 each frame. The text DSL stays the contract — a dragged region is written back as a `stated`
 admissible (invariant 9). Exit via Story Bar ✕ (disposes widgets).
 
-#### [K] Negotiation sub-mode (ADR-049 Phase 4, Header **交渉** button)
+#### [K] Negotiation sub-mode (ADR-049 Phase 4) — retired
+Gone since ADR-050 Phase 5; the working screen's `negotiate` mode does this ([M]). As it was:
+
 A data-only overlay (`enterNegotiation()`, loads `cell_conflict_context` — **scene is not
 replaced**). The Inspector opens on the **Matrix** tab; Matrix and Cluster tabs read the
 persona projections (`projectConflictMatrix` / `projectResolutionOrder`). On open nothing is
@@ -999,7 +991,9 @@ widgets/ghost. **Mobile**: because this overlay has no 3D dependency, the Inspec
 full-width below 768px (the only Inspector context that does); reachable via the ⋯ MoreMenu **交渉**.
 Exit via Story Bar ✕ (clears projections + approvals).
 
-#### [L] Region ghost overlay (ADR-049 §5.3, Header **ゴースト** button)
+#### [L] Region ghost overlay (ADR-049 §5.3) — retired
+Gone since ADR-050 Phase 5; the working screen's `ghost` mode does this ([M]). As it was:
+
 A single-step overlay (`enterRegionGhost()`, loads `cell_region_context`, **scene replaced** like
 authoring; compiled zone meshes hidden). Each actor's設置許容フットプリント is drawn as a
 **persona-coloured** translucent ghost (fill + edge) overlaid on the ground plane; the common
@@ -1022,14 +1016,14 @@ an `actor × variable` **table**, and a 280px vertical strip is the worst possib
 the unreadable tab labels were the symptom, not the defect. It does **not** cover the 3-D view
 (`d_ref` is a spatial quantity; a negotiation whose subject is hidden is what this move fixes),
 and it does not delete the N panel, the gizmo or the projection toggle
-— they step up, because the bottom edge has one occupancy owner (`view/EdgeOccupancy.js`). Opened via Header **Context ▾ → Negotiate** (`enterNegotiation()`): it
+— they step up, because the bottom edge has one occupancy owner (`view/EdgeOccupancy.js`). Opened via Header **Context ▾ → Resolve conflicts** (`enterNegotiation()`): it
 operates on the **already-loaded** document and never replaces the scene — if no doc is loaded it
 shows a guiding warn toast instead of bootstrapping an example (2026-06-18; the cell examples are
 reachable as **New Project** templates). The Cluster tab's approve buttons
 fire `onApproveContextDecision(ref, {by, condition})` → `createApproveDecisionCommand` (**undoable** on the single
 CommandStack — Ctrl+Z reverts the approval and the Matrix cell flips ✓→◐). Panel header shows the
 doc name + a live "N unresolved conflicts" line; ✕ closes the overlay (`onContextExit`). Distinct from
-[K]: [K] is a tutorial story (transient approvals), [M] mutates the canonical document.
+[K]: [K] was a tutorial story (transient approvals), [M] mutates the canonical document.
 
 Once every step is approved, the panel's top line adds one next step (#483): the open questions, the checks
 that do not pass, or saving the requirements file.
@@ -1168,17 +1162,17 @@ distinguished by `context.mode`:
   approval. The other four duties left: 発見 (Checks → 3-D HUD, Grasp → N panel) and 入力
   (Assets → AddMenu, Wizard / Intake → document intake). The vocabulary is `src/view/FloorTabs.js`
   and `contextSetTab` throws on a retired value.
-- **`author`** (Phase 3) — opened via **Context ▾ → 領域オーサリング** (`enterAuthoring()`). No
+- **`author`** (Phase 3) — opened via **Context ▾ → Adjust ranges in 3D** (`enterAuthoring()`). No
   tabs; the panel lists the live R6 conflicts (green when clear) while the **3D**
   `RegionAuthoringWidget`s are the editing surface — drag a handle to resize/move a footprint;
   release commits an **undoable** region edit to the document (`createEditAdmissibleCommand`).
-- **`ghost`** (Phase 3) — opened via **Context ▾ → 許容領域ゴースト** (`enterRegionGhost()`). Matrix
+- **`ghost`** (Phase 3) — opened via **Context ▾ → Undecided ranges** (`enterRegionGhost()`). Matrix
   tab only; each actor's admissible footprint is overlaid in 3D in its persona colour
   (`RegionGhostView`), and clicking an actor column dims the other personas' ghosts.
 
 #### [N] Template Gallery (ADR-051 Phase 2, Entry B)
 A transient full-screen modal (`TemplateGallery.jsx`, z-index 300 — above all edge panels,
-PHILOSOPHY #26) opened via Header **Context ▾ → New Project** (`openTemplateGallery()`). This is the
+PHILOSOPHY #26) opened via Header **Start ▾ → From a requirements template (New Project)** (`openTemplateGallery()`). This is the
 single "create new" entry — the former **New Context** direct item was removed (its Empty Project
 card here is the blank path). Lists the static `TEMPLATE_CATALOG` as category-grouped cards (Starter:
 **Guided Intake (Wizard)** — a blank doc that auto-starts the wizard FSM, ADR-063 Phase 5; Robot
@@ -1204,7 +1198,7 @@ tab; the provisional address is `DocIntakeLayer`, until ADR-108 consolidates the
 admissible values (an editable anchor; the `ref` is suffixed `_copy`) so the user tweaks a filled
 example instead of facing a blank schema. The blank (Empty Project) card has no fork action.
 
-#### [O] Grasp Search panel (ADR-057 placement, ADR-054 thread; Header **Context ▾ → Grasp Search…**)
+#### [O] Grasp Search panel (ADR-057 placement, ADR-054 thread; opened from the Checks group of Properties)
 A **section inside the N panel**, beside the robot it is about (ADR-105 D5 / ADR-106 D3) — no
 longer a central modal (ADR-057 §B) and no longer a tab of the floor. `onOpenGrasp` →
 `GraspController.openGrasp()` seeds `context.grasp` (which *is* the section's availability) and
@@ -1215,7 +1209,7 @@ was an artefact of the old address. It rides the existing 200px right dock, so i
 **no new screen-edge footprint** (PHILOSOPHY #26). Shows the source-layout summary (`version`,
 entity count from `ContextService.getCompiled().layoutDsl`), then **three domain declaration
 cards** (ADR-081 Decision 5) — **Seen** (vision camera: preset chips, a **📷 use current view**
-button that copies the live viewport camera via `onCaptureViewportCamera`, position / view axis /
+button that copies the live viewport camera (`onCopyViewToCamera` — on the camera's own panel since ADR-164 D3), position / view axis /
 FOV fields), **Reached** (always on: the **robot picker** (ADR-090) in a fixed slot that
 reports the roster's cardinality honestly — `none` names the way out ("add one with Shift+A →
 Robot"), `single` shows the implied robot read-only, `multi` is a `<select>` that starts UNSET
@@ -1298,8 +1292,8 @@ UI only declares the request and displays candidates — solving is the external
 
 #### [A] Header
 Desktop (ADR-108 — 入口は動詞、対象は引数): **`Start ▾`** (レイアウトテンプレ / Context テンプレ /
-物語 / クエスト / 誘導フォーム) · **`Save ▾`** · **`Open ▾`** (どちらもシーン JSON / サーバ /
-Context 文書の 3 対象) · **`Context ▾`** (Negotiate / Author / Region Ghosts / Grasp Search…)。
+物語 / クエスト / 誘導フォーム / 判定基準の聞き取り) · **`Save ▾`** · **`Open ▾`** (プロジェクト / モデル /
+STEP / サーバ、`Save ▾` には工程の流れも) · **`Context ▾`** (Resolve conflicts / Adjust ranges in 3D / Undecided ranges)。
 Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の段で出す (同じ宣言表
 `src/view/HeaderEntrances.js` から出るので 2 レイアウトはズレない)。
 

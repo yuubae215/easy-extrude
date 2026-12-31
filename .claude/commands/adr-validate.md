@@ -22,7 +22,7 @@ Only load the full text of relevant ADRs (to avoid unnecessary reads).
 | File pattern | Relevant ADRs |
 |---|---|
 | `src/controller/AppController.js` | ADR-008, ADR-006, ADR-003 |
-| `src/domain/Cuboid.js`, `src/domain/Sketch.js` | ADR-009, ADR-010, ADR-012 |
+| `src/domain/Solid.js`, `src/domain/Profile.js` | ADR-009, ADR-010, ADR-012 |
 | `src/domain/ImportedMesh.js` | ADR-009, ADR-015 (read-only, no vertex graph) |
 | `src/domain/MeasureLine.js` | ADR-009, ADR-014 (not editable, no graph) |
 | `src/graph/Vertex.js`, `Edge.js`, `Face.js` | ADR-012 |
@@ -53,7 +53,7 @@ Key contracts to enforce:
 - `setMode('object')` called before any active-object swap when in edit mode.
 
 **ADR-009 / ADR-010** — Entity types and behaviour.
-- `Sketch` and `Cuboid` are the only entity classes. No plain objects used as scene entities.
+- Every scene entity is a class in `src/domain/` (`Profile` and `Solid` — `Sketch` and `Cuboid` when the ADR was written — and the kinds added since). No plain objects used as scene entities.
 - Behaviour methods (`move`, `extrudeFace`, `extrude`, `rename`) live on entities — not in the controller.
 
 **ADR-011** — ApplicationService layer.
@@ -61,8 +61,8 @@ Key contracts to enforce:
 - Controllers must not call `SceneModel` directly for entity creation / deletion.
 
 **ADR-012** — Graph-based geometry (`Vertex`, `Edge`, `Face`).
-- `Cuboid` has `vertices: Vertex[]`, `edges: Edge[12]`, `faces: Face[6]`.
-- `get corners()` on `Cuboid` / `Sketch` provides backward-compat access.
+- `Solid` has `vertices: Vertex[]`, `edges: Edge[12]`, `faces: Face[6]`.
+- `get corners()` on `Solid` / `Profile` provides backward-compat access.
 - `extrudeFace` takes a `Face` object, not a numeric index.
 
 **ADR-013** — Domain Events / Observable.

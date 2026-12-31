@@ -14,11 +14,12 @@ Defines the placement, dimensions, and responsive behavior of UI components in e
 
 | Category | Condition | Key Changes |
 |----------|-----------|-------------|
-| **Desktop** | `window.innerWidth >= 768` | Sidebars always visible, toolbar hidden |
-| **Mobile** | `window.innerWidth < 768` | Sidebars become drawers, toolbar shown |
+| **Desktop** (wide) | everything else | Sidebars beside the 3D view, toolbar hidden (on touch it is shown while an operation runs) |
+| **Mobile** (narrow) | width < 768px, or a phone on its side: width < 1000px and height < 500px | Sidebars become drawers, toolbar shown |
 
-> Touch input detection uses `matchMedia('(pointer: coarse)')`.
-> This is independent of the `innerWidth` size check.
+> Both questions are answered in `src/view/Viewport.js` (`isNarrowViewport()`, `hasFinePointer()`).
+> Touch input detection uses `matchMedia('(pointer: coarse)')` and is independent of the size check.
+> The smallest supported width is 320px (`MIN_SUPPORTED_WIDTH`).
 
 ---
 
@@ -27,9 +28,9 @@ Defines the placement, dimensions, and responsive behavior of UI components in e
 ```mermaid
 block-beta
   columns 3
-  header["HEADER\nfixed, h:40px, z:100\n[≡] [↶] [↷] [Mode▾] — status — [Export][Import][Save]"]:3
-  outliner["OUTLINER\nfixed, w:240px (drag 160–480)\nz:100"] viewport["3D VIEWPORT (canvas)\nabsolute\ntop:40px, bottom:24px\nleft:240px, right:240px\n\nGizmo 96×96px (top-right)"] npanel["N PANEL\nfixed, w:240px\nz:100"]
-  statusbar["STATUS BAR\nfixed, h:24px, z:100 — key hints / operation guidance"]:3
+  header["HEADER\nfixed, h:40px, z:100\n[Mode▾] [Nodes] — status — [Start▾][Save▾][Open▾] [counters] [Context▾] [Help]"]:3
+  outliner["OUTLINER\nfixed, w:240px (drag 160–480)\nz:90"] viewport["3D VIEWPORT (canvas)\nabsolute\ntop:40px, the panels lie over it\n\nGizmo 128×128px (top-right)"] npanel["N PANEL\nfixed, w:200px\nz:90"]
+  statusbar["INFO BAR\nfixed, h:26px, z:100 — key hints / operation guidance"]:3
 ```
 
 ### Component Dimensions (Desktop)
@@ -37,19 +38,19 @@ block-beta
 | Component | Size | Position | z-index |
 |-----------|------|----------|---------|
 | Header | w:100vw, h:40px | fixed top:0 left:0 | 100 |
-| Outliner sidebar | w:240px at first, 160–480px by dragging its right edge (≤ half the window; `EdgeOccupancy.LEFT_DOCK`), h:calc(100vh-64px) | fixed top:40px left:0 | 100 |
-| N Panel sidebar | w:240px, h:calc(100vh-64px) | fixed top:40px right:0 | 100 |
+| Outliner sidebar | w:240px at first, 160–480px by dragging its right edge (≤ half the window; `EdgeOccupancy.LEFT_DOCK`), from the header to the info bar (`bottom` = `EdgeOccupancy` DOCK) | fixed top:40px left:0 | 90 |
+| N Panel sidebar | w:200px, from the header to the info bar (`bottom` = `EdgeOccupancy` DOCK) | fixed top:40px right:0 | 90 |
 | 3D Canvas | w:calc(100vw-440px), h:calc(100vh-64px) | absolute top:40px | 0 |
-| Status bar | w:100vw, h:24px | fixed bottom:0 left:0 | 100 |
-| Gizmo | w:96px, h:96px | fixed top:46px right:16px (+200px when N panel open — `_updateGizmoOffset()`, **2 項**)。ADR-106 D2 で `+280` (Context Inspector) の項は消えた: 器が下端へ移り、右端の常設は N パネルだけになったため | 10 |
+| Info bar (key hints) | w:100vw, h:26px | fixed bottom:0 left:0 | 100 |
+| Gizmo | w:128px, h:128px | fixed top:46px right:16px (+200px when N panel open — `_updateGizmoOffset()`, **2 項**)。ADR-106 D2 で `+280` (Context Inspector) の項は消えた: 器が下端へ移り、右端の常設は N パネルだけになったため | 10 |
 | Projection toggle | w:128px, h:20px | fixed top = `rightCornerTop('projection')` (182px), right = gizmo offset (ADR-103 — ギズモ直下。右端の占有計算は `_updateGizmoOffset()` ただ 1 箇所が持つ, 原則 #26) | 10 (`Z.gizmo`) |
 | Properties tab (ADR-190 — desktop, panel closed) | w:auto (max 180px), h:40px | fixed top = `rightCornerTop('properties-tab')` (210px) right:0 — **右上の角の積み順 (ギズモ → PERSP → タブ) は `view/EdgeOccupancy.js` の `RIGHT_CORNER_STACK` ただ 1 箇所が持つ** (原則 #26)。パネル自身の閉じた姿なので右端の常設は 1 つのまま (ADR-106 D2) | 90 (`Z.edgePanel`) |
 | Scene checks HUD (ADR-105 D1/D3) | w:auto (max-w:244px), h:auto | fixed top:46px left: panel width + 8px (**左端の占有計算は `view/EdgeOccupancy.js` の `leftEdgeOffset()` ただ 1 箇所が持つ**, 原則 #26 / ADR-105 D6。上端は `belowHeaderOffset()`)。場の開閉と独立に常設 — `ctx.active` を読まない | 10 (`Z.gizmo`) |
 | Discovery counters (ADR-105 D1) | w:auto, h:22px | ヘッダ内 (`Context ▾` の左隣)。desktop は `≈ conflicts / ⚑ on the floor / ◇ unowned`、mobile は glyph + 数のみ (`compact`)。**新しい端は食わない** — ヘッダの既存 flex 行に載る | 100 (Header) |
-| Toast | w:auto, max-w:320px | fixed bottom:32px, centered | 150 |
+| Toast | w:auto, wraps inside a 16px gutter on each side | fixed, centered; `bottom` = `EdgeOccupancy` TOAST (96px with nothing open: info bar 26 + gap 8 + 62) | 200 |
 | Onboarding tour card (ADR-065 Phase 6) | w:248px, h:auto | fixed bottom:38px left: panel width + 8px (offset past Outliner + InfoBar 26px — #26; toasts are bottom-center and never collide). Narrow layout: `left/right` 8px, above the operation toolbar (Issue #490) | 90 (`Z.edgePanel` — under the header, whose menus drop over it on a phone) |
-| Context menu | w:auto | absolute (cursor position) | 200 |
-| Mode dropdown | w:140px | absolute (below button) | 200 |
+| Context menu | w:auto | fixed (cursor position) | 400 |
+| Mode dropdown, header menus | min-w:140px / 230px, max-w:340px (header menus) | fixed (below the button, from its `getBoundingClientRect()`) | 200 |
 
 ---
 
@@ -58,16 +59,16 @@ block-beta
 ```mermaid
 block-beta
   columns 1
-  header["HEADER\nfixed, h:40px, z:100\n[≡][↶][↷][Mode▾] · · · [status] · · · [⋯][N]"]
-  viewport["3D VIEWPORT (canvas)\ntop:40px, bottom:86px, w:100vw\n\nGizmo 96×96px (top-right)"]
-  infobar["INFO BAR\nfixed, h:26px, z:100\n(mobile status text)"]
-  toolbar["MOBILE TOOLBAR\nfixed, h:60px, z:100\n[Btn1]  [Btn2]  [Btn3]  [Btn4]"]
+  header["HEADER\nfixed, h:40px, z:100\n[Scene][Undo][Redo][Mode▾] · · · [counters][⋯ More][Properties]"]
+  viewport["3D VIEWPORT (canvas)\nw:100vw\n\nGizmo 128×128px (top-right)"]
+  toolbar["MOBILE TOOLBAR\nfixed, bottom:26px, h:60px, z:95\n[1] [2] [3] [4] [5] [6]"]
+  infobar["INFO BAR\nfixed, bottom:0, h:26px, z:100\n(status text and hints)"]
 ```
 
 **Drawers (overlay, not in main flow):**
 
-- **Outliner Drawer** — slides in from left: `fixed top:40px bottom:0 left:0`, w:260px, z:110
-- **N Panel Drawer** — slides in from right: `fixed top:40px bottom:0 right:0`, w:240px, z:110
+- **Outliner Drawer** — slides in from left: `fixed top:40px left:0`, `bottom` = `EdgeOccupancy` DOCK, w:260px, z:90
+- **N Panel Drawer** — slides in from right: `fixed top:40px right:0`, `bottom` = `EdgeOccupancy` DOCK, w:200px, z:90 (its backdrop z:80)
 
 ### Component Dimensions (Mobile)
 
@@ -75,30 +76,32 @@ block-beta
 |-----------|------|----------|---------|
 | Header | w:100vw, h:40px | fixed top:0 left:0 | 100 |
 | 3D Canvas | w:100vw, h:calc(100vh-126px) | top:40px | 0 |
-| Info bar | w:100vw, h:26px | fixed bottom:60px left:0 | 100 |
-| Mobile toolbar | w:100vw, h:60px | fixed bottom:0 left:0 | 100 |
-| Outliner drawer | w:260px, h:calc(100vh-40px) | fixed top:40px left:0 | 110 |
-| N Panel drawer | w:240px, h:calc(100vh-40px) | fixed top:40px right:0 | 110 |
-| Toast | w:auto, max-w:280px | fixed centered、`bottom` は `EdgeOccupancy` の `toast` 段が計算する (ADR-106 D6)。かつては `96px` の literal で、**mobile でも同じ値**だった (ツールバーだけで 86px 食う) | 150 |
-| Context menu | w:auto | absolute (tap position) | 200 |
-| Gizmo | w:96px, h:96px | absolute top:48px right:8px | 50 |
+| Info bar | w:100vw, h:26px | fixed bottom:0 left:0 | 100 |
+| Mobile toolbar | w:100vw, h:60px | fixed bottom:26px left:0 (above the info bar) | 95 |
+| Outliner drawer | w:260px, from the header to the toolbar | fixed top:40px left:0 | 90 |
+| N Panel drawer | w:200px, from the header to the toolbar | fixed top:40px right:0 | 90 |
+| Toast | w:auto, wraps inside a 16px gutter on each side | fixed centered、`bottom` は `EdgeOccupancy` の `toast` 段が計算する (ADR-106 D6)。かつては `96px` の literal で、**mobile でも同じ値**だった (ツールバーだけで 86px 食う) | 200 |
+| Context menu | w:auto | fixed (tap position) | 400 |
+| Gizmo | w:128px, h:128px | fixed top:46px right:16px | 10 |
 
-> **Toast bottom** must be toolbar (60px) + margin (36px) = **96px**.
-> On desktop (no toolbar): bottom:32px.
+> **Toast bottom** is never written by hand: `bottomEdgeOffset({ …, tier: BOTTOM_TIER.TOAST })`
+> gives 96px with nothing open, 156px with the toolbar, and more while the panel at the bottom is open.
 
 ---
 
 ## Header Internal Layout
 
-**入口は動詞、対象は引数** (ADR-108)。常設入口の個数は **desktop 7 / mobile 7** で
+**入口は動詞、対象は引数** (ADR-108)。常設入口の個数は **desktop 10 / mobile 7** で
 固定され、`src/HeaderEntranceCensus.test.js` の ratchet が**超えても下回っても**落とす。
 母集団は `Header.jsx` の JSX から構文で導出するので、ここに書いた図は正本ではなく
 **写し**である (§1.1 — 数の正本は検査、分類の正本は `src/view/HeaderEntrances.js`)。
 
-### Desktop (7)
+### Desktop (10)
 ```
-[Mode▾] [Nodes] │ ──flex:1── status ──flex:1── │ [Start▾] [Export▾] [Import▾] [◌ 発見] [Context▾]
+[Mode▾] ([Undo] [Redo]) [Nodes] │ ── status (flex:1) ── │ [Start▾] [Save▾] [Open▾] [◌ 発見] [Context▾] [Help]
 ```
+
+`Undo` と `Redo` はタッチの端末だけに出る (#618 — キーボードがあれば `Ctrl+Z` で足りる)。
 
 `Nodes` は**作業面のトグル**であってファイル動詞ではない (ADR-108 D4 — `Save`/`Load` の
 隣に居たのは表示条件が一致していたからで、動詞を共有していたからではない)。BFF 未接続でも
@@ -106,15 +109,18 @@ block-beta
 
 ### Mobile (7)
 ```
-[≡] [↶] [↷] [Mode▾] │ visibility:hidden (flex:1 spacer) │ [◌ 発見] [⋯] [N]
+[Scene] [Undo] [Redo] [Mode▾] │ visibility:hidden (flex:1 spacer) │ [◌ 発見] [⋯ More] [Properties]
 ```
 
-`⋯` は**動詞を先に**出し (Start / Export / Import / Context)、選んだ動詞の対象を次の段で
+アイコンの下に語が付く。各住人の幅は `EdgeOccupancy.TOP_EDGE_OCCUPANTS` が宣言し、320px に
+収まるかを検査が問う (ADR-114)。
+
+`⋯` は**動詞を先に**出し (Start / Save / Open / Context と `Help`)、選んだ動詞の対象を次の段で
 出す。以前はここに 11 項目が平坦に並んでいた — 狭い画面ほど直積が効くので、モバイル側を
 畳まないとデスクトップだけ整理した形になる。
 
-- `_headerStatusEl` must use **`visibility:hidden`**, not `display:none`.
-  → It must continue to function as a `flex:1` spacer. Using `display:none` breaks the layout.
+- The spacer must use **`visibility:hidden`**, not `display:none`: it has to go on taking the `flex:1` room.
+  The status text itself is in the info bar on this layout.
 
 ---
 
@@ -131,25 +137,31 @@ takes its 60px (`TOOLBAR.YIELDED` — ADR-194 D1); folded to its title row, the 
 ## z-index Hierarchy
 
 ```
-z:200  ── Modal dialogs (rename, unit conversion)
-        ── Dropdown menus (mode selector, ⋯ menu, add menu, context menu)
-
-z:150  ── Toast notifications
-
-z:110  ── Drawers (Outliner, N Panel) ← overlaps header
-        ── Context demo Decision Card (ADR-047)
-
-z:100  ── Header (fixed top)
-        ── Mobile toolbar (fixed bottom)
-        ── Status bar / Info bar (fixed bottom)
-        ── Context demo Inspector / Story Bar (ADR-047)
-
-z:50   ── Gizmo (overlay on Three.js canvas)
-
-z:10   ── Three.js labels (MeasureLine distance labels)
+z:500  ── Dialogs (rename, unit conversion …)                       SCREEN_TIER.DIALOG
+z:400  ── First-use hints (gesture overlay, term coach)               SCREEN_TIER.COACH
+        ── Context menu
+z:300  ── Whole-screen claims (Home, template gallery, Help,
+          Results, Equipment)                                       SCREEN_TIER.STAGE
+        ── Add menu
+z:200  ── Toast notifications
+        ── Header dropdowns (mode, Start / Save / Open / Context, ⋯)
+        ── Pickers of the N panel, link type picker
+z:150  ── Extrusion distance label
+z:120  ── Document intake (desktop)
+z:110  ── Guided story: Decision Card (ADR-047)
+z:100  ── Header (fixed top) · Info bar (fixed bottom)
+z:95   ── Mobile toolbar
+z:90   ── Outliner · N Panel (sidebars and drawers), Properties tab, tour card
+z:85   ── Requirements panel · value bars · guided story · Document intake (phone)
+z:80   ── Backdrop of a drawer
+z:50   ── Labels in the 3D view (entity names, measured lengths)
+z:10   ── Gizmo, projection toggle, scene checks HUD
 
 z:0    ── 3D canvas (Three.js renderer)
 ```
+
+The order of the top three is declared in `src/view/ScreenClaim.js` (`tierZIndex`), the common tiers
+in `Z` of `src/theme/tokens.js`; the rest are written where the component is.
 
 ---
 
@@ -157,26 +169,24 @@ z:0    ── 3D canvas (Three.js renderer)
 
 ```
 ┌─────────────────────────────────┐
-│  [×] Close (mobile only)        │
+│  Properties ⓘ               [▸] │  ← sticky heading, ▸ closes
 ├─────────────────────────────────┤
-│  ITEM  Property Group           │
-│  ─────────────────────────────  │
-│  Name:                          │
-│  ┌───────────────────────────┐  │
-│  │ Cube                      │  │
-│  └───────────────────────────┘  │
-│  Description:                   │
-│  ┌───────────────────────────┐  │
-│  │                           │  │
-│  └───────────────────────────┘  │
+│  NAME                           │
+│  [ Cube                       ] │
 ├─────────────────────────────────┤
-│  TRANSFORM  ─────────────────── │
-│  Location (World):              │
-│  X: [  1.00]  Y: [  0.00]      │
-│  Z: [  0.00]                    │
-│  Rotation (RPY, deg):           │
-│  R: [  0.0]  P: [  0.0]        │
-│  Y: [  0.0]                     │
+│  ▾ Shape & position             │
+│  Location (World, mm)           │
+│  X [ 100 ]  Y [ 0 ]  Z [ 50 ]   │
+│  Size (W × D × H, mm)           │
+│  X [ 100 ]  Y [ 100 ] Z [ 100 ] │
+│  Rotation (°)                   │
+│  X [ 0 ]    Y [ 0 ]   Z [ 0 ]   │
+├─────────────────────────────────┤
+│  ▾ Checks                       │
+├─────────────────────────────────┤
+│  ▸ Relations                    │
+├─────────────────────────────────┤
+│  ▸ Declarations                 │  ← IFC class, mass …, description
 └─────────────────────────────────┘
 ```
 
@@ -209,9 +219,9 @@ z:0    ── 3D canvas (Three.js renderer)
 どの body が出るかは `NPANEL_BY_SELECTION_KIND` の宣言で決まり、未宣言の種は throw する
 (`src/view/SelectionKinds.js`)。
 
-- Numeric fields are read-only (not directly editable)
-- N Panel width: 240px
-- Group headings: `font-size:11px, opacity:0.6`
+- Location, size and rotation are typed in where the thing can be moved, sized or turned; otherwise they are read-only
+- N Panel width: 200px
+- Which group holds what: `src/view/PropertiesGroups.js` (ADR-192)
 
 ---
 
@@ -233,8 +243,8 @@ z:0    ── 3D canvas (Three.js renderer)
 
 - Icon legend: the boxes above are schematic; the marks are declared in `src/view/OutlinerRowMath.js` (`ROW_MARKS`)
 - Indent: CoordinateFrame indented 12px under its parent
-- Row height: 24px, one line, with a mouse. On touch 44px, growing when the name wraps or a badge goes to the next line (Issue #495)
-- Active row: `background: #3d3d6b`
+- Row height: one line, with a mouse (`rowMetrics` in `OutlinerRowMath.js`). On touch 44px, growing when the name wraps or a badge goes to the next line (Issue #495)
+- Active row: `accentSoft`
 
 ---
 
@@ -249,7 +259,7 @@ z:0    ── 3D canvas (Three.js renderer)
 | Grasp Search panel (ADR-057 placement — UI→DSL→BFF→grasp-search verification) | A **section inside `NPanel`**, beside the selected robot (ADR-105 D5 / ADR-106 D3). It was the `'grasp'` tab of the floor, which meant a single-owner question was routed through the room built for multi-owner ones. Rides the existing right dock, so **no new edge footprint / no `_updateGizmoOffset` term** (PHILOSOPHY #26) | weights/topN input row + Run button + status line + ranked candidate cards (boolean chips + `objectiveScores` bars + client sort + `selectedRank` highlight) |
 | Parametric asset viewer (ADR-063 Phase 4) | Catalog = the **Assets group of the AddMenu**; sliders = a section inside `NPanel` (ADR-106 D3 — shaping a jig is modelling) | one slider per parameter + commit preview |
 | Decision Card | `fixed; right:12px; top:56px` — top-anchored so it never covers the ghost-collapse animation or the StoryBar ✕; shown at step ④ only. The `292px` dodge is gone with the 280px slot (ADR-106 D2) | width 320px max |
-| Story Bar | `fixed; left:50%; bottom:<EdgeOccupancy FLOATING>` | `min(620px, 100vw − 24px)` |
+| Story Bar | the head of the guided story's panel at the bottom (`StoryPanel`, #611) — no longer floating | beside the Inspector; on a phone the panel holds the Story Bar alone |
 | Uncertainty ghost label | HTML overlay, projected via `SceneView.activeCamera` | z-index 50 (Three.js label tier) |
 
 Demo colors: uncertainty amber `#d5a23a`, decision blue `#3a7bd5`, reveal ripple green `#10b981`.
@@ -272,7 +282,7 @@ Demo colors: uncertainty amber `#d5a23a`, decision blue `#3a7bd5`, reveal ripple
 
 **下端の占有 (ADR-106 D6):** 下端も共有資源であり、右端で起きたことを繰り返さないため
 **器を移す前に**所有者を置いた。占有量の計算は `src/view/EdgeOccupancy.js` の
-`bottomEdgeOffset({ toolbar, tier, floorOpen })` ただ 1 箇所。下端は占有物が
+`bottomEdgeOffset({ toolbar, tier, floor, viewportHeight, keyboard })` ただ 1 箇所。下端は占有物が
 **積み重なる**ので 1 つの数ではなく**段の関数**になっており、段は `BOTTOM_TIER` に
 列挙して**未宣言の段では throw する** (原則 #31):
 
@@ -281,7 +291,8 @@ Demo colors: uncertainty amber `#d5a23a`, decision blue `#3a7bd5`, reveal ripple
 | `above-infobar` | 操作ツールバー | 動かない (InfoBar は下端の基準 — 位置も高さも変えない) | — (自分自身) |
 | `floor` | 場の器そのもの (production / tutorial) | 自分の高さは数えない | 下に入る (z 85 < 95) |
 | `dock` | Outliner · N パネル · 文書の入口 | 場の高さだけ退く | 下に入る (z 90 < 95) |
-| `floating` | StoryBar · TourCard | 同上 + 余白 | 持ち上がる (StoryBar z 100 — 重なるとタップを奪う) |
+| `operation` | 打つ数の札 (`OperationNumber`) · 寄せた先の提案 | 動かない (場に重なる — 操作のあいだ 3D を狭めない、#621) | 持ち上がる |
+| `floating` | TourCard | 同上 + 余白 | 持ち上がる |
 | `toast` | Toast | 同上 + 中央下の帯 (StoryBar / 場のヘッダ) の予約分 | 持ち上がる |
 
 操作ツールバーの出方は `toolbarPresence` (`src/view/ToolbarPresence.js`) の 3 値で、
@@ -378,8 +389,8 @@ All transient 3D effects run through `MotionGovernor` (budget 8, reduced-motion
 
 | Element | Animation | Duration |
 |---------|-----------|----------|
-| Drawer slide in/out | `transform: translateX()` | 200ms ease (`drawer`) |
-| Dropdown show/hide (Context ▾ / ⋯ menus) | `eaChromeEnter` slide-fade on open / none when reduced (ADR-065 Phase 3) | 180ms (`chromeEnter`) |
+| Drawer slide in/out | `transform: translateX()`, in on `land`, out on `exit` / none when reduced | 200ms (`drawer`) |
+| Dropdown / menu open | `eaPopoverEnter` scale-fade from the trigger, rows one after another (`eaChromeEnter`) / none when reduced (ADR-080 Phase 1) | 150ms (`popoverEnter`), 24ms per row (`menuStagger`) |
 | Toast appear | `eaChromeEnter` slide-fade / in place when reduced (ADR-065 Phase 3) | 150ms (`toastIn`) |
 | Toast disappear | after 3000ms (7000ms when it carries an action): `opacity: 1 → 0` | 300ms (`toastOut`) |
 | Button hover (header chrome) | `background`/`border` brighten + 1px lift (`tierAMotion`); colour only when reduced | 150ms (`hover`) |
@@ -388,10 +399,10 @@ All transient 3D effects run through `MotionGovernor` (budget 8, reduced-motion
 | Locked control (disabled-as-quest, ADR-065 rule 5) | static: dashed border + `cursor:help`; tap prints the gate reason as a toast | — |
 | Info-bar hints swap (mode change) | `eaChromeEnter` slide-fade of the new hint set / in place when reduced | 180ms (`chromeEnter`) |
 | Proof-feedback landing flash (DOM, ADR-062) | keyframe fade / static tint when reduced | 700ms (`flash`) |
-| Link-acceptance ripple (3D) | wireframe sphere expand 1×→4× + fade | 600ms (`ripple`) |
-| Lifecycle voxel — materialize (3D, ADR-065 Phase 2 volume revision; ADR-166 M5) | every shape (a cuboid included — ADR-166 M5b retired its outline construction) is cut into its own surface cells (`ShapeVoxelMath.voxelCells`) and each cell flies to ITS place, lands square, lights toward the stage light and melts into the surface — nothing gathers at a point (`factTone`); every cell held in place at half size when reduced | 520ms (`voxelMaterialize`) |
-| Lifecycle voxel — dissolve (3D, ADR-166 M5) | the entity breaks into its own surface cells where it stands, which fly off their faces on `land`, tumble and leave on `exit` in a wave from the centre (`infoTone`); every cell held in place when reduced. Pose ops (Move / Rotate / Face Extrude + their undo/redo) render NOTHING — silent by the volume design | 700ms (`voxelDissolve`) |
-| Celebration burst (DOM, ADR-065 Phase 4) | `eaCelebrateBanner` pop + `eaCelebrateParticle` radial fan / static glowing banner, no particles when reduced | 1600ms (`celebration`) |
+| "Something arrived here" ripple (3D, guided story) | wireframe sphere expand 1×→4× + fade (a new link is drawn by `LinkBindEffect` since ADR-166 M4b) | 600ms (`ripple`) |
+| Lifecycle voxel — materialize (3D, ADR-065 Phase 2 volume revision; ADR-166 M5) | every shape (a cuboid included — ADR-166 M5b retired its outline construction) is cut into its own surface cells (`ShapeVoxelMath.voxelCells`) and each cell flies to ITS place, lands square, lights toward the stage light and melts into the surface — nothing gathers at a point (`factTone`); every cell held in place at half size when reduced | 640ms (`voxelMaterialize`) |
+| Lifecycle voxel — dissolve (3D, ADR-166 M5) | the entity breaks into its own surface cells where it stands, which fly off their faces on `land`, tumble and leave on `exit` in a wave from the centre (`infoTone`); every cell held in place when reduced. Pose ops (Move / Rotate / Face Extrude + their undo/redo) render NOTHING — silent by the volume design | 860ms (`voxelDissolve`) |
+| Celebration burst (DOM, ADR-065 Phase 4) | `eaCelebrateBanner` pop + `eaCelebrateParticleFly` / `eaCelebrateParticleFade` radial fan / static glowing banner, no particles when reduced | 1600ms (`celebration`) |
 | Celebration field (3D, ADR-065 Phase 4) | InstancedMesh radial particle burst (`particleFrame` curve) / frozen mid-burst cue when reduced | 1600ms (`celebration`) |
 | Grasp three-beat reveal (3D, ADR-065 Phase 5) | committed select: approach slide → finger close → neutral→score colour flood + caption (`revealFrame`); hover previews and reduced motion jump to the final stage | 900ms total (`REVEAL_TIMELINE` 400/240/260) |
 | Region-conflict resolve (3D, ADR-065 Phase 5) | old gap band recolours red→green then dissolves (`resolveFrame`, `RegionResolveEffect` via MotionGovernor); the rebuilt settled state renders instantly underneath / static settled-green cue when reduced | 700ms (`regionResolve`) |
@@ -399,10 +410,10 @@ All transient 3D effects run through `MotionGovernor` (budget 8, reduced-motion
 | Onboarding tour card entry (ADR-065 Phase 6) | `eaChromeEnter` slide-fade keyed per quest advance / in place when reduced; the "+ Add" anchor pulse reuses `eaBreatheGlow` (static midpoint glow when reduced) | 180ms (`chromeEnter`) / 2600ms loop (`breathe`) |
 | Map annotation entry (3D, ADR-093) | every new annotation pops in on `easeOutBack` scale × `easeOutCubic` opacity (re-armed on the undo of a soft delete) / in place when reduced | 280ms (`ENTRY_POP`) |
 | Map Hub ping (3D, Tier A, ADR-093) | a train of 2 rings, `easeOutCubic` radius against a `(1-p)³` alpha tail (brightest while small), over a two-frequency core/halo breathe. **Phase per entity** (`phaseFor(entityId)`) so no two Hubs ping together / one parked ring when reduced | 2600ms loop (`HUB_PING_PERIOD`), 700ms when tact-violated |
-| Map Anchor datum (3D, Tier A, ADR-093) | graduated survey crosshair + 45° datum square; a long HOLD then a short overshoot re-seat (stillness is the assertion) / still crosshair when reduced | 4200ms loop (`ANCHOR_PERIOD`), 1000ms when tolerance-violated |
+| Map Anchor datum (3D, Tier A, ADR-093 / ADR-166 M3) | crosshair over a tight spot of light on the floor; a long HOLD then a short overshoot re-seat (stillness is the assertion) / still crosshair when reduced | 4200ms loop (`ANCHOR_PERIOD`), 1000ms when tolerance-violated |
 | Map Route flow (3D, Tier A, ADR-093) | 5 comet heads + 3 tapering trail beads each, ONE InstancedMesh, additive; bounded positional wobble (never speed offsets — those integrate and bunch) / beads parked at spawn offsets when reduced | continuous (0.20 length/s) |
-| Map Boundary hatch (3D, Tier A, ADR-093) | perpendicular hatch ticks with a crest travelling along the wall (per-tick vertex colour, no allocation); replaces ADR-031 §8's deliberate stillness / uniform mid intensity when reduced | 5200ms sweep + 0.30 units/s dash march |
-| Map Zone area (3D, Tier A/D, ADR-093) | drifting diagonal drafting hatch (pitch from the region's own bbox) + `breathe()` fill (0.16–0.46, seamless sin²) + 2 rim rings on `easeOutCubic` radius, all on the entity's own phase; L corner ticks are static / frozen hatch + mid-band fill + one held rim when reduced | 6400ms fill loop, 3000ms rim loop |
+| Map Boundary light wall (3D, Tier A, ADR-093 / ADR-166 M3) | a light curtain standing on the wall, with a crest travelling along it; replaces ADR-031 §8's deliberate stillness / uniform mid intensity when reduced | 5200ms sweep + 0.30 units/s dash march |
+| Map Zone area (3D, Tier A/D, ADR-093) | light on the floor (an edge band and a light curtain) that breathes on `breathe()` (0.16–0.46, seamless sin²) + 2 rim rings on `easeOutCubic` radius, all on the entity's own phase / light held mid-band + one held rim when reduced | 6400ms fill loop, 3000ms rim loop |
 
 ---
 
@@ -412,4 +423,4 @@ All transient 3D effects run through `MotionGovernor` (budget 8, reduced-motion
 - `docs/STATE_TRANSITIONS.md` — state transitions
 - `docs/adr/ADR-023-mobile-input-model.md` — mobile input model
 - `docs/adr/ADR-024-mobile-toolbar-architecture.md` — mobile toolbar architecture
-- `.claude/mental_model/3_ui_layout.md` — UI layout coding rules
+- `docs/code_contracts/ui_layout.md` — UI layout coding rules

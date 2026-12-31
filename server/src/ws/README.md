@@ -52,7 +52,7 @@ Clients must reconnect and send `session.resume` to restore graph state from the
 | `graph.edge.add` | `{ edge }` | Echo after an edge is added |
 | `graph.edge.remove` | `{ edgeId }` | Echo after an edge is removed |
 | `graph.node.setParam` | `{ nodeId, param, value }` | Echo after a param is updated |
-| `geometry.update` | `{ objectId, positions, normals, indices }` | Geometry buffers for a node |
+| `geometry.update` | `{ objectId, positionsB64, normalsB64, indicesB64 }` | Geometry buffers for a node, as base64 |
 | `error` | `{ code, message, requestOp }` | Structured error response |
 
 ## Autosave

@@ -66,18 +66,18 @@ _clearScene() {
 
 - **Principle**: `THREE.Mesh(null, material)` throws `TypeError: Cannot read properties of null (reading 'morphAttributes')` in Three.js r172 because the constructor calls `updateMorphTargets()` which accesses `this.geometry.morphAttributes` unconditionally.
 - **Concrete Rule**: Never pass `null` as the geometry argument to `new THREE.Mesh(...)`. When the real geometry will be set later (e.g. in `_setPoints()`), use `new THREE.BufferGeometry()` as a valid empty placeholder. Store the placeholder in the same instance field that tracks the geometry (e.g. `this._fillGeo`) so that `_setPoints` can dispose it correctly with `if (this._fillGeo) { this._fillGeo.dispose() }` before assigning the real geometry.
-- **Root bug**: `AnnotatedRegionView` used `new THREE.Mesh(null, mat)` for both `_fillMesh` and `_rimRing`, causing `createAnnotatedRegion()` to throw on every call, silently swallowed by the try-catch in `_mapConfirmDrawing()`, so Zone was never created.
+- **Root bug**: `AnnotatedRegionView` used `new THREE.Mesh(null, mat)` for both `_fillMesh` and the rim ring, causing `createAnnotatedRegion()` to throw on every call, silently swallowed by the try-catch in the drawing's confirm (now `PlaceToolController._createAnnotation()`), so Zone was never created.
 
 ## Zone Rim Ring Must Use Polygon ShapeGeometry, Not RingGeometry
 
 - **Principle**: `THREE.RingGeometry` always produces a circular ring regardless of the polygon's actual shape. When this is used for an animation that is meant to "pulse outward from the boundary", rectangular or irregular Zones get a visually mismatched circular pulse.
-- **Concrete Rule**: In `AnnotatedRegionView._setPoints()`, build the rim ring as a `THREE.ShapeGeometry` with a polygonal hole: outer boundary = polygon vertices in local space (centroid at origin); inner boundary = vertices scaled 92% toward centroid. Position `_rimRing` at the centroid in world space. `scale.setScalar()` in `tick()` then expands the ring outward along the real polygon shape.
+- **Concrete Rule**: In `AnnotatedRegionView._setPoints()`, build the rim ring as a `THREE.ShapeGeometry` with a polygonal hole: outer boundary = polygon vertices in local space (centroid at origin); inner boundary = vertices scaled 92% toward centroid. Position the rim rings (`_rims`) at the centroid in world space. `scale.setScalar()` in `tick()` then expands the ring outward along the real polygon shape.
 
 ## BoxHelper Must Not Be Used for World-Space Baked Geometry
 
 - **Principle**: `THREE.BoxHelper` computes an **axis-aligned bounding box (AABB)** from the mesh's geometry vertices. In `MeshView`, corner positions are baked directly into geometry as world-space vertices (no Three.js mesh transform is applied). After an R-key rotation, the AABB is axis-aligned and larger than the actual solid — it does not follow the solid's orientation.
 - **Concrete Rule**: In `MeshView`, the selection highlight (`boxHelper`) must be a `THREE.LineSegments` with `THREE.EdgesGeometry` built from the actual corner positions, not a `THREE.BoxHelper`. Update `boxHelper.geometry` in `updateGeometry()` and `rebuildGeometry()` (both geometry-update paths; their faces are in `FACES` order, which the face pick reads — Issue 607). `updateBoxHelper()` is a no-op; `setObjectSelected()` only toggles `visible`. Dispose `boxHelper.geometry` in `dispose()`.
-- **Root bug**: After confirming rotation (`_confirmRotate` → `setObjectSelected(true)` → `boxHelper.update()`), the AABB of the rotated geometry was displayed — axis-aligned, larger than the solid, and visually rotating independently from it.
+- **Root bug**: After confirming rotation (`RotationHandler.confirm` → `setObjectSelected(true)` → `boxHelper.update()`), the AABB of the rotated geometry was displayed — axis-aligned, larger than the solid, and visually rotating independently from it.
 
 ## Annotation View Materials Must Use depthTest: true
 

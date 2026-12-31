@@ -35,5 +35,5 @@ export function computeGeometry(params) {
 ## Concurrency Note
 
 High-frequency `editSelection` updates are lock-free (optimistic). Heavy
-consistency-critical operations (e.g. export) have their `isProcessing` flag
-managed by the Service layer. See `docs/CONCURRENCY.md` §2–3.
+work runs in a worker (`src/workers/`); if an operation ever needs a lock, the
+Service layer owns it, not the Model. See `docs/CONCURRENCY.md` §2–3.

@@ -7,9 +7,16 @@ intentionally thin — business logic must not live here.
 Files: `AppController.js` (3D editor), `ContextController.js` (requirement
 context — ADR-050), `GraspController.js` (grasp search FSM — ADR-057),
 `ContextDemoController.js` (demo layer — ADR-047), `place/PlaceToolController.js`
-(2D map mode — ADR-031/072), `handler/` (per-operation handlers, e.g.
-`GrabOperationHandler`), `snap/` (snap logic), `HitTestService.js`,
-`SelectionManager.js`, `UIStateManager.js`
+(the tool that draws routes, zones and points — ADR-103), `handler/`
+(per-operation handlers, e.g. `GrabOperationHandler`), `snap/` (snap logic),
+`HitTestService.js`, `SelectionManager.js`, `UIStateManager.js`
+
+One controller per concern, each the one writer of its slice of `uiStore`:
+`ArrangementController` (relations), `ZoneOwnershipController`,
+`LookPlaceController`, `OfferBannerController`, `ManyTrialController` and
+`CyclePlayer` (values tried together, ADR-215/221), `KpiPictureController`,
+`EquipmentController` (ADR-258), `OutcomeController` (ADR-254),
+`StepImportController` (ADR-217), `ReplaceSceneGate` (ADR-134)
 
 ---
 
@@ -29,9 +36,7 @@ logic, domain calculations, or rendering code.
 ## Mode Transition Contract (ADR-008, `docs/code_contracts/architecture.md`)
 
 `AppController.setMode(mode)` is the **single entry point** for all mode
-transitions. Before switching the active object, always call `setMode('object')`
-first if currently in Edit mode. This guarantees all in-progress operations
-and visual states are cleaned up before the swap.
+transitions, and it cleans up all in-progress operations and visual states.
 
 ```js
 // Selecting normalises the mode itself (ADR-099) — the caller does NOT
@@ -55,10 +60,10 @@ assigning to them throws, and the census test counts the write sites.
 The Controller subscribes to `SceneService` events and delegates to View:
 
 ```js
-this._scene.on('objectAdded',   obj  => this._outliner.addItem(obj))
-this._scene.on('objectRemoved', id   => this._outliner.removeItem(id))
-this._scene.on('objectRenamed', obj  => this._outliner.renameItem(obj))
-this._scene.on('activeChanged', obj  => this._outliner.setActive(obj?.id))
+this._service.on('objectAdded',   obj        => outlinerView?.addObject(obj.id, obj.name, type, …))
+this._service.on('objectRemoved', id         => outlinerView?.removeObject(id))
+this._service.on('objectRenamed', (id, name) => outlinerView?.setObjectName(id, name))
+this._service.on('activeChanged', id         => …)
 ```
 
 The Controller must never call `SceneService` from inside View callbacks, or
@@ -67,11 +72,12 @@ dependencies.
 
 ## Entity Type Guards
 
-Before invoking Edit Mode, Grab, or drag operations, the Controller must check
-entity type and show user feedback for unsupported types:
+Before invoking Edit Mode, Grab, Rotate or drag operations, the Controller must
+check entity type and show user feedback for unsupported types. An `ImportedMesh`
+can be grabbed and turned; only Edit Mode is refused:
 
 ```js
-if (obj instanceof ImportedMesh || obj instanceof MeasureLine) {
+if (obj instanceof ImportedMesh) {
   this._uiView.showToast('...')
   return
 }

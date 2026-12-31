@@ -3,7 +3,9 @@
 **Responsibility**: All database read/write operations for scene persistence.
 Provides a typed async API over the raw `db` client.
 
-Files: `sceneStore.js`
+Files: `sceneStore.js`, `LayoutService.js` (`compileLayout`, taken from
+`src/layout/LayoutCompiler.js`, and `compileAndSaveLayout(name, dsl)`, which
+saves the result through `sceneStore` — ADR-045)
 
 ---
 
@@ -39,7 +41,7 @@ All functions are `async` and must be `await`ed by callers (see `docs/code_contr
 
 ```js
 {
-  objects: SceneObjectDTO[],       // serialised Cuboid / Sketch entities
+  objects: SceneObjectDTO[],       // serialised entities (schema/scene-1.5.schema.json)
   transformGraph: {                // ADR-016
     nodes: TransformNode[],
     edges: TransformEdge[]

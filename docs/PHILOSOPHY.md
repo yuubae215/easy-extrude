@@ -60,7 +60,7 @@ Lifecycle: unmarked = active; ✗ Retired = superseded or encoded structurally, 
 Every critical state transition has exactly one designated entry point. Never bypass it.
 
 - `setMode()` is the sole entry point for all mode transitions.
-- Before calling `_switchActiveObject()` from edit mode, always pass through `setMode('object')`.
+- The active object is switched only through `SelectionManager`, which passes through `setMode('object')` from edit mode.
 - Bypassing creates split-brain: the model and view believe different modes are active —
   the resulting bugs are non-deterministic and nearly impossible to reproduce.
 
@@ -120,7 +120,7 @@ Each piece of visual state is written by exactly one method. No scattered assign
 Views and Controllers subscribe to domain events. They do not hold back-references into the model.
 
 - `SceneService` emits `objectAdded`, `objectRemoved`, `objectRenamed`, `geometryApplied`.
-- `OutlinerView` reacts to events — it does not poll or reference `SceneModel` directly.
+- The Outliner (`OutlinerBridge`) reacts to events — it does not poll or reference `SceneModel` directly.
 - Direct references couple modules; events decouple them, making each independently testable.
 
 *Underlies CODE_CONTRACTS rules: Entity Swap Must Emit Events, _clearScene Emit Order*
@@ -132,7 +132,7 @@ Views and Controllers subscribe to domain events. They do not hold back-referenc
 Transformation verbs produce a new entity without mutating the source.
 
 - `Profile.extrude(height)` returns a new `Solid`. The Profile is unchanged.
-- `SceneService.extrudeSketch()` performs the model swap — the domain method stays pure.
+- `SceneService.extrudeProfile()` performs the model swap — the domain method stays pure.
 - Immutable transformations make undo/redo natural and eliminate hidden mutation bugs.
 
 *Underlies CODE_CONTRACTS rules: Entity Swap Must Emit Events, Soft-Delete Pattern*
@@ -179,7 +179,7 @@ rotation (many frames), invisible under fast rotation, reset at the origin: matc
 reported symptoms exactly.
 
 Fixed by replacing `avg(corners)` with `parent._position` directly (the authoritative
-ADR-040 primary triple). In `_updateFastenedFrames`, `solidLocalOffset` now seeds from
+ADR-040 primary triple). In `_updateFixedJointFrames`, `solidLocalOffset` now seeds from
 `new Vector3()` (exact zero) instead of `avg(localCorners)` (≈ zero but not exact).
 
 **d) A pose writer measuring the pose it had just written** (fourth fix, ADR-101)
@@ -238,7 +238,7 @@ Decide whether an operation is *optimistic* (prioritise responsiveness) or
 | Optimistic (non-blocking) | User needs immediate feedback | Object drag, camera orbit, sub-element selection |
 | Pessimistic (blocking) | Data integrity is critical | Boolean ops, scene save/load, file import |
 
-- Pessimistic operations set `isProcessing = true`, disable input, and show a spinner.
+- Pessimistic operations disable input while they run and show that they are running. (`isProcessing` is the name of the policy; no single flag of that name exists in the code — see `docs/CONCURRENCY.md`.)
 - Mixing strategies produces either a frozen UI or silent data corruption.
 
 *Underlies CODE_CONTRACTS rules: `isProcessing` flag, Concurrency strategy (CLAUDE.md)*
@@ -315,7 +315,7 @@ Primary spatial operations complete in a single unbroken gesture, not a multi-st
 
 Touch devices do not fire `pointermove` before `pointerdown`. Never assume hover state precedes a tap.
 
-- `_onPointerDown` always re-runs `_hitFace()` before edit selection logic, regardless of `_hoveredFace`.
+- `_onPointerDown` always re-runs `_hitTest.hitFace()` before edit selection logic, regardless of `_hoveredFace`.
 - Violating this means touch taps never select sub-elements — a complete silent failure.
 
 *Underlies CODE_CONTRACTS rules: Touch vs. Pointer Asymmetry*
@@ -358,19 +358,20 @@ When entity A is a child of entity B and both occupy the same screen region, tes
 The parent's geometry physically covers the child; testing the parent first silently
 redirects every tap intended for the child.
 
-- `_onPointerDown` runs `_hitAnyCoordinateFrame()` before `_hitAnyObject()` (cuboid).
+- `HitTestService.resolveClickTarget()` ranks a CoordinateFrame before a body (ADR-140 — the one place that decides).
   A CF rendered on top of its parent Solid: testing the Solid first would select the Solid —
   the CF long-press context menu never fires, "Link to..." stores the Solid id as source,
-  and the subsequent `_confirmFastenFrame` instanceof check fails.
-- `_hitAnyEntityForLink()` checks CF (Step 0) before the cuboid raycast (Step 1) for the
+  and the subsequent `confirmFasten` instanceof check fails.
+- `hitAnyEntityForLink()` checks CF (Step 0) before the cuboid raycast (Step 1) for the
   same reason: the Solid behind the CF would otherwise be returned as the link target,
-  causing `_computeValidLinkTypes(CF, Solid)` to omit "fastened".
+  causing `linkOptions(CF, Solid)` to omit "fastened".
 
 **b) Tool gizmo drag and object selection are independent operations.**
 A tool gizmo (e.g. TransformControls) must not shadow unrelated scene entities
 through its collision volumes — neither visible nor invisible.
 
-- On mobile, `_hitAnyObject()` tests only domain cuboids. TC gizmo meshes are
+- (TransformControls has since been removed; the example is kept for the rule.)
+  On mobile, `hitAnyObject()` tests only domain cuboids. TC gizmo meshes are
   never in the result, so no explicit hit-guard is needed. TC handles its own
   drag via its own pointer listeners; AppController handles selection independently.
 - On touch, tapping empty space (no entity in `result`) immediately deselects —
@@ -512,8 +513,8 @@ the user drags a CoordinateFrame and it teleports.
 When an entity is replaced outside the standard create/delete path, always emit the
 corresponding domain events — `objectRemoved` before the swap, `objectAdded` after.
 
-- `extrudeSketch()` emits both events. It does not silently swap the model.
-- Without events, `OutlinerView` and `AppController` diverge from the model state invisibly.
+- `extrudeProfile()` emits both events. It does not silently swap the model.
+- Without events, the Outliner and `AppController` diverge from the model state invisibly.
 - Every direct `addObject()` / `removeObject()` call is a suspect — verify it emits.
 
 *Underlies CODE_CONTRACTS rules: Entity Swap Must Emit Events, _clearScene Emit Order*

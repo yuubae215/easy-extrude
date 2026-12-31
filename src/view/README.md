@@ -5,8 +5,9 @@
 Representative files: per-entity views (`MeshView`, `ImportedMeshView`,
 `CoordinateFrameView`, `MeasureLineView`, `SpatialLinkView`,
 `Annotated{Line,Region,Point}View`), scene infrastructure (`SceneView`,
-`SceneStage`, `GizmoView`), DOM UI (`UIView`, `OutlinerBridge`,
-`NodeEditorView`, bridges to React), and the motion system
+`SceneStage`, `GizmoView`), DOM UI (`NodeEditorView`; the panels, header and
+toasts are React components in `src/components/`, reached through `UIViewBridge`
+and `OutlinerBridge`; `UIView` is what is left of the old shell), and the motion system
 (`MotionGovernor`, `CameraFlight`, `BootReveal`, effect views — ADR-065…068).
 
 **`*Math.js` companion pattern** (pure/side-effect separation): every
@@ -48,12 +49,12 @@ in the same commit as the allocation.
 
 - The visible button set is fixed per mode. Use `disabled` instead of hiding
   buttons that are temporarily unavailable.
-- `showToast()` must check `_isMobile()` and set `bottom: 96px` (desktop:
-  `64px`) so the toast appears above the mobile toolbar.
+- What stands at the bottom edge asks `EdgeOccupancy.js` for its place
+  (`bottomEdgeOffset`), so a toast appears above the mobile toolbar.
 
 ## Lock Feedback (Concurrency)
 
-When the Service emits `isProcessing = true`, the View is responsible for
-disabling pointer events on the affected object and showing a loading
-indicator. The `isProcessing` check logic must not live in the View — it is
-delegated via a Controller method call. See `docs/CONCURRENCY.md` §4.
+No operation takes a lock today; a long rebuild shows its progress
+(`batchRebuildStart` / `batchRebuildProgress` / `batchRebuildEnd`). If one ever
+does, the View disables pointer events on the affected object and shows a
+loading indicator, and the check itself stays in the Controller. See `docs/CONCURRENCY.md` §4.

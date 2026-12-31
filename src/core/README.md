@@ -1,7 +1,7 @@
 # Core Layer — Shared Infrastructure Utilities
 
-**Responsibility**: Minimal, dependency-free utilities shared across all
-other layers.
+**Responsibility**: Minimal utilities shared across all other layers, and the
+drag states of the operation state machine.
 
 Files: `EventEmitter.js`, `StateMachine.js`, `editorStates.js`, `states/`
 (operation state definitions — ADR-039)
@@ -10,11 +10,16 @@ Files: `EventEmitter.js`, `StateMachine.js`, `editorStates.js`, `states/`
 
 ## Meta Model: Zero Dependencies
 
-Code in this layer **must have no imports** from any other `src/` layer or
+`EventEmitter.js`, `StateMachine.js` and `editorStates.js` **must have no imports** from any other `src/` layer or
 from external libraries. It is the innermost ring — nothing inside the project
 depends on nothing else inside the project.
 
-| Prohibited | Reason |
+`states/` is the exception: its files (`EndpointDragState`, `QuickDragState`,
+`RectSelectState`, `SketchDrawState`) turn pointer input into calls on the
+controller, so they import `three` math, `src/theme/`, `src/view/InputWords.js`,
+a command and the entity they check for.
+
+| Prohibited (outside `states/`) | Reason |
 |------------|--------|
 | `import` from `three` | Rendering concern — belongs in View. |
 | `import` from `src/domain/` or any other layer | Core must not depend inward. |

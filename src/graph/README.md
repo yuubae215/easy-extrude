@@ -11,7 +11,8 @@ Files: `Vertex.js`, `Edge.js`, `Face.js`
 
 Graph primitives are pure value objects with stable `id`s. They hold no
 rendering state and perform no side effects. They are owned by any
-`LocalGeometry` entity (`Solid`, `Profile`, `MeasureLine`).
+`LocalGeometry` entity (`Solid`, `Profile`, `MeasureLine`, `AnnotatedLine`,
+`AnnotatedRegion`, `AnnotatedPoint`).
 
 | Prohibited | Reason |
 |------------|--------|
