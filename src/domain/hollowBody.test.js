@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   DIMENSION_WORDS, SHELL_ROLES, hollowBodyGap, trayNormalFormGap,
-  shellParts, shellCornerSets, sizeInWords,
+  shellParts, shellCornerSets, sizeInWords, trayAfterTyping,
 } from './hollowBody.js'
 
 const BIN_OUT = { x: 200, y: 150, z: 150 }
@@ -83,4 +83,15 @@ test('shellCornerSets: the shell rides the outer corners — moved and turned al
   const cy = wxn.reduce((s, c) => s + c.y, 0) / 8
   const cx = wxn.reduce((s, c) => s + c.x, 0) / 8
   assert.ok(Math.abs(cx - 500) < 1e-9 && Math.abs(cy - -96) < 1e-9, `got (${cx}, ${cy})`)
+})
+
+test('a typed outer size keeps the walls and the floor, a typed inner size keeps the outside (Issue 621)', () => {
+  const tray = { outer: BIN_OUT, inner: BIN_IN }
+  assert.deepEqual(trayAfterTyping(tray, 'x', 300, false), { outer: { ...BIN_OUT, x: 300 }, inner: { ...BIN_IN, x: 284 }, refusal: null })
+  assert.deepEqual(trayAfterTyping(tray, 'z', 100, false), { outer: { ...BIN_OUT, z: 100 }, inner: { ...BIN_IN, z: 90 }, refusal: null })
+  assert.deepEqual(trayAfterTyping(tray, 'y', 140, true), { outer: BIN_OUT, inner: { ...BIN_IN, y: 140 }, refusal: null })
+  assert.match(trayAfterTyping(tray, 'x', 16, false).refusal, /more than 16 mm: its two walls/)
+  assert.match(trayAfterTyping(tray, 'z', 8, false).refusal, /more than 10 mm: its bottom/)
+  assert.match(trayAfterTyping(tray, 'x', 200, true).refusal, /less than the outer W, 200 mm/)
+  assert.match(trayAfterTyping(tray, 'x', 140, false).refusal, /W is never less than its D/)
 })

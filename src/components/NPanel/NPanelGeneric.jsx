@@ -9,12 +9,11 @@ import { ChoiceSelect } from './ChoiceSelect.jsx'
 import { PickerSurface, PickerRow, PickerSearch } from './PickerSurface.jsx'
 import { Section, EditRow, NumRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
 import { PositionRows, SizeRows, TurnRows } from './ValueRows.jsx'
-import { ANGLE_UNIT, WORLD_LENGTH_UNIT, sizeChangeNote } from '../../view/PanelNumbers.js'
+import { ANGLE_UNIT, TRAY_SIZE_NOTE, WORLD_LENGTH_UNIT, sizeChangeNote } from '../../view/PanelNumbers.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { pickerPlacement } from '../../view/PickerPlacement.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { AXES } from '../../context/PositionValue.js'
-import { DIMENSION_WORDS } from '../../domain/hollowBody.js'
 
 const GENERIC_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations'])
 
@@ -28,7 +27,7 @@ const GENERIC_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations
  */
 export function NPanelGeneric({ data, part }) {
   const {
-    centroid, dimensions, bodySize, standing, sizeEditable, turnedBy, innerSize, name, description,
+    centroid, dimensions, bodySize, sketchSize, standing, sizeEditable, turnedBy, innerSize, name, description,
     locationEditable,
     showIfcClass, ifcClass,
     showPlaceType, placeType, placeTypeGeometry,
@@ -76,17 +75,19 @@ export function NPanelGeneric({ data, part }) {
           <Section title={innerSize ? 'Outer size (W × D × H)' : 'Size (W × D × H)'} unit={WORLD_LENGTH_UNIT}>
             <SizeRows size={bodySize} values={numberValues?.size ?? null} onChange={sizeEditable ? (axis, v) => callbacks.onNPanelSizeChange?.(axis, v) : null} />
             {sizeEditable && <div data-size-note style={{ color: '#888', fontSize: '10px', marginTop: '4px', lineHeight: 1.4 }}>
-              {sizeChangeNote(hasFinePointer())}
+              {innerSize ? TRAY_SIZE_NOTE : sizeChangeNote(hasFinePointer())}
             </div>}
           </Section>
           {innerSize && (
             <Section title="Inner size (W × D × H)" unit={WORLD_LENGTH_UNIT}>
-              {DIMENSION_WORDS.map(({ word, axis }) => (
-                <NumRow key={word} axis={word} color={AXIS_COLORS[axis.toUpperCase()]} value={innerSize[axis]} />
-              ))}
+              <SizeRows size={innerSize} values={null} onChange={(axis, v) => callbacks.onNPanelSizeChange?.(axis, v, { inside: true })} />
             </Section>
           )}
         </>
+      ) : sketchSize ? (
+        <Section title="Size (W × D)" unit={WORLD_LENGTH_UNIT}>
+          <SizeRows size={sketchSize} values={null} onChange={(axis, v) => callbacks.onNPanelSizeChange?.(axis, v)} />
+        </Section>
       ) : (
         <Section title="Dimensions" unit={WORLD_LENGTH_UNIT}>
           <NumRow axis="X" color={AXIS_COLORS.X} value={dimensions.x} />

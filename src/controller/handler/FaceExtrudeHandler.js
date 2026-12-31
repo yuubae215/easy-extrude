@@ -18,7 +18,7 @@ import { computeOutwardFaceNormal, collectSnapTargets } from '../../model/Cuboid
 import { ExtrudeFrontView }         from '../../view/ExtrudeFrontView.js'
 import { prefersReducedMotion }     from '../../theme/motion.js'
 import { mm }                       from '../../domain/worldUnits.js'
-import { sizeOfCorners } from '../../domain/hollowBody.js'
+import { isContainer, sizeOfCorners, trayAfterTyping } from '../../domain/hollowBody.js'
 import { inputWords } from '../../view/InputWords.js'
 import { COLOR } from '../../theme/tokens.js'
 
@@ -293,21 +293,33 @@ export class FaceExtrudeHandler {
   /**
    * Give the selected body the size that was typed (#621): the same faces are pulled, so the same
    * floor, step and document are asked. What stays is what a tied size keeps first (ADR-240 D1):
-   * the bottom for its height, the middle for its width and depth.
+   * the bottom for its height, the middle for its width and depth. A tray's inside goes with it
+   * (`trayAfterTyping`), or is what was typed.
    * @param {'x'|'y'|'z'} axis  of the body  @param {number} size  mm, more than 0
+   * @param {{inside?: boolean}} [which]  the size of a tray's inside
    */
-  typeSize(axis, size) {
+  typeSize(axis, size, { inside = false } = {}) {
     const { _ctrl: ctrl } = this, obj = ctrl._activeObj
     if (!(obj instanceof Solid) || !ctrl._opState.is(S_OBJECT_IDLE)) return
-    const grow = size - sizeOfCorners(obj.localCorners)[axis]
-    if (grow === 0) return
-    const pulls = (axis === 'z' ? [[1, grow]] : [[1, grow / 2], [-1, grow / 2]]).map(([side, by]) => {
+    const outer = sizeOfCorners(obj.localCorners), inner = obj.innerDimensions
+    if (inside && !isContainer(obj)) return
+    const grow = inside ? 0 : size - outer[axis]
+    if (inside ? size === inner[axis] : grow === 0) return
+    const tray = inner && trayAfterTyping({ outer, inner }, axis, size, inside)
+    if (tray?.refusal) { ctrl._uiView.showToast(tray.refusal, { type: 'warn' }); ctrl._updateNPanel(); return }
+    const pulls = (inside ? [] : axis === 'z' ? [[1, grow]] : [[1, grow / 2], [-1, grow / 2]]).map(([side, by]) => {
       const face = faceTowards(obj, axis, side), normal = new THREE.Vector3()
       normal[axis] = side
       return { face, normal, by, start: face.vertices.map(v => obj.localCorners[obj.vertices.indexOf(v)].clone()) }
     })
     for (const p of pulls) p.by = ctrl._service.applyPreviewFaceExtrude(obj, p.face, p.start, p.normal, p.by)
-    const put = share => pulls.forEach(p => ctrl._service.restoreFaceExtrude(obj, p.face, p.start, p.normal, p.by * share))
+    // What the floor allowed is what the inside goes along with.
+    const inside1 = tray && (inside ? tray.inner : { ...inner, [axis]: inner[axis] + pulls.reduce((sum, p) => sum + p.by, 0) })
+    const put = share => {
+      pulls.forEach(p => ctrl._service.restoreFaceExtrude(obj, p.face, p.start, p.normal, p.by * share))
+      if (tray) ctrl._service.setInnerDimensions(obj, share ? inside1 : inner)
+    }
+    put(1)
     this._record(obj, { label: 'Size', execute: () => { put(1); ctrl._updateNPanel() }, undo: () => { put(0); ctrl._updateNPanel() } })
     ctrl._updateNPanel()
   }

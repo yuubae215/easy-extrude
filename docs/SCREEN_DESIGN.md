@@ -202,7 +202,9 @@ gate module.
   decimals with trailing zeros dropped (`panelNumber()` in `src/view/PanelNumbers.js`);
   the unit is stated once in the heading — `Location (World, mm)`, `Rotation (Local · RPY, °)`
   — and is not uppercased with it. The size boxes of a solid take a typed number (#621): the face on the `+` side moves. Below them stands how to
-  pull a face instead, in the device's words (`sizeChangeNote`). A tray's sizes and a sketch's stay read-only.
+  pull a face instead, in the device's words (`sizeChangeNote`). A tray takes both its outer and its
+  inner size: a typed outer size keeps the walls and the floor as thick as they are, a typed inner size leaves the outside. A
+  drawn sketch takes its width and depth, and its middle stays.
   Under Location, `A move takes along what stands on it (n)` is there while something stands on the thing (ADR-170 S6). A variable's ranges, firmness and conflict gap
   are words from `src/view/RangeWords.js`: `200–350 mm (350 excluded) · flexible`,
   `No overlap: 30 mm apart (350–380 mm)`; firmness is `firm` / `flexible` on screen

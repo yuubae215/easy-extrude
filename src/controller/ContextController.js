@@ -1601,14 +1601,14 @@ export class ContextController {
   pulledSizeOf(id) {
     const ref = this._ctxService.loaded ? this._ctxService.refForSceneId(id) : null, body = this._ctrl._scene.getObject(id)
     if (!ref) return null
-    const size = sizeOfCorners(body.localCorners), middle = middleOfCorners(body.localCorners), doc = this._ctxService.getDoc()
-    const was = layoutForChecks(doc).entities.find(e => e.ref === ref).dimensions
-    const held = readSizes(doc, ref).find(({ axis }) => Math.abs(was[axis] - size[axis]) > 1e-3)
+    const size = sizeOfCorners(body.localCorners), middle = middleOfCorners(body.localCorners), doc = this._ctxService.getDoc(), inner = body.innerDimensions ?? null
+    const { dimensions: was, innerDimensions: wasInside } = layoutForChecks(doc).entities.find(e => e.ref === ref)
+    const held = readSizes(doc, ref).find(({ axis }) => Math.abs(was[axis] - size[axis]) > 1e-3 || (inner && wasInside && Math.abs(wasInside[axis] - inner[axis]) > 1e-3))
     if (held) {
       this._ctrl._uiView.showToast(`${held.says} decides that size of "${body.name}". Move the value to change it.`, { type: 'info' })
       return { write: null }
     }
-    return { write: () => this._recordDocEdit(d => setPulledSize(d, ref, { size, middle }), 'Face Extrude', 'Could not save the size').settled }
+    return { write: () => this._recordDocEdit(d => setPulledSize(d, ref, { size, middle, inner }), 'Face Extrude', 'Could not save the size').settled }
   }
 
   /**
