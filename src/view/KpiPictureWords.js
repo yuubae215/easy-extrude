@@ -42,12 +42,12 @@ const whole = (/** @type {number} */ x) => (x < 1e4 ? String(Math.round(x)) : 'â
  * @param {import('../context/KpiPicture.js').JointPicture} p
  */
 export function jointWords({ joints, tightest: t }) {
-  const spot = `J${t.joint + 1} ${whole(t.value)} of ${whole(t.limit)} ${RATE_UNIT[t.what]}`
+  const spot = `J${t.joint + 1} needs ${whole(t.value)} ${RATE_UNIT[t.what]}, limit ${whole(t.limit)}`
   return {
     title: 'of what each joint can do',
     joints: joints.map(({ share }) => `${share < 9.995 ? Math.round(share * 100) : '>999'} %`),
     spot,
-    most: `most: J${t.joint + 1} ${t.what === 'speed' ? 'turning' : 'speeding up'}`,
+    most: `most: J${t.joint + 1} ${t.what}`,
     why: t.near ? `${t.near.joint} ${Math.round(t.near.off)}Â° from straight` : t.along === null ? 'on a move by joints' : 'on a straight way',
   }
 }

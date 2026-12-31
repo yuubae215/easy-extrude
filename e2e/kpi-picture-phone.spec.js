@@ -228,7 +228,8 @@ test('the check on the joints in the bar: how much of what it can do each is ask
   await store(page, "s.callbacks.onMoveTried('v_robot_distance', 700)")
   await expect(count).toHaveText('9 of 11 say yes', { timeout: 30_000 })
   expect(await store(page, statusOf('r_cycle_time'))).toBe('fail')
-  await expect(picture).toContainText('J3 306 of 286 °/s²')
+  await expect(picture).toContainText('J3 needs 306 °/s², limit 286')
+  await expect(picture).toContainText('most: J3 acceleration')
   await expect(picture).toContainText('elbow 15° from straight')
   await expect(picture.locator('[data-over="J3"]')).toHaveCount(1)
   await expect(page.locator('[data-many-why]')).toContainText(/J3 would have to speed up at 306/)
@@ -263,7 +264,7 @@ test('the check on taking hold in the bar: how the ways end, and how far along t
   await store(page, "s.callbacks.onMoveTried('v_lift', 200)")
   await store(page, "s.callbacks.onMoveTried('v_robot_distance', 800)")
   await expect(picture.locator('[data-stuck="flips"]')).toHaveCount(1, { timeout: 30_000 })
-  await expect(picture).toContainText('singularity at 181 of 200 mm')
+  await expect(picture).toContainText('singularity 181 mm from the part')
   // Few ways end so, and it is still the one drawn: the list says which line the ring is about, and why that one.
   await expect(picture.locator('[data-shown]')).toHaveAttribute('data-shown', 'singular')
   await expect(picture).toContainText('came nearest, shown in 3D')
@@ -290,13 +291,13 @@ test('the check on taking hold in the bar: how the ways end, and how far along t
   await store(page, "s.callbacks.onMoveTried('v_picture_distance', 460)")
   await store(page, "s.callbacks.onMoveTried('v_lift', 208)")
   await store(page, "s.callbacks.onMoveTried('v_robot_distance', 806)")
-  await expect(picture).toContainText(/singularity at \d+ of 208 mm/, { timeout: 30_000 })
+  await expect(picture).toContainText(/singularity \d+ mm from the part/, { timeout: 30_000 })
   // Seen from farther off the ring comes to the middle.
   const ringAt = async () => { const b = await picture.locator('[data-stuck]').boundingBox(); return b.x + b.width / 2 }
   await page.mouse.move(196, 330)
   await expect(async () => { await page.mouse.wheel(0, 240); expect(Math.abs(await ringAt() - 196)).toBeLessThan(18) }).toPass({ timeout: 15_000 })
   await expect(async () => {
-    const ring = await picture.locator('[data-stuck]').boundingBox(), words = await picture.locator('g:has(> text)', { hasText: /of 208 mm/ }).locator('rect').boundingBox()
+    const ring = await picture.locator('[data-stuck]').boundingBox(), words = await picture.locator('g:has(> text)', { hasText: /mm from the part/ }).locator('rect').boundingBox()
     expect(words.x > ring.x + ring.width || words.x + words.width < ring.x || words.y > ring.y + ring.height || words.y + words.height < ring.y).toBe(true)
   }).toPass({ timeout: 5_000 })
   await shot(page, 'holds-middle')

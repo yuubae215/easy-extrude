@@ -51,8 +51,8 @@ test('every reason has a word in the dictionary, and one for the start and one f
   assert.deepEqual(QUOTIENT_TABLE.filter(e => e.cat === 'cannotMove').map(e => e.key).sort(), Object.values(NO_MOVE).sort())
   assert.equal(canonicalKeyIn('特異点を跨ぐ', 'cannotMove'), NO_MOVE.FLIPS)
   const stuck = { short: 12, joint: 3, of: 200, tip: { x: 0, y: 0, z: 0 }, away: { x: 0, y: 0, z: 1 } }
-  for (const why of Object.values(NO_MOVE)) for (const say of [noMoveWords, noMoveShort]) {
-    assert.match(say({ ...stuck, why, along: 80 }), /80 (mm )?of (the )?200 mm/)
+  for (const why of Object.values(NO_MOVE)) for (const [say, far] of /** @type {const} */ ([[noMoveWords, /80 mm of the 200 mm/], [noMoveShort, /80 mm from the part/]])) {
+    assert.match(say({ ...stuck, why, along: 80 }), far)
     // With no pose to come from there is none it would have to flip out of.
     if (why === NO_MOVE.FLIPS) assert.throws(() => say({ ...stuck, why, along: null }), /undeclared/)
     else assert.ok(say({ ...stuck, why, along: null }))
