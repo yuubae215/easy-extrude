@@ -99,3 +99,11 @@ test.describe('a tablet: touch, wide layout, the toolbar stands while idle (Issu
     await addRobotFromPanel(page)
   })
 })
+
+test.describe('on its side', () => {
+  test.use({ viewport: { width: 844, height: 390 } })
+  test('every gesture and the way out of them are on the screen (Issue 618)', async ({ page }) => {
+    await boot(page)
+    for (const words of ['Orbit view', 'Tap to close']) await expect(page.getByText(words, { exact: false }).last()).toBeInViewport({ ratio: 1 })
+  })
+})
