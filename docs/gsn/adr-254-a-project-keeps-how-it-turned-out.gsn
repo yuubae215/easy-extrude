@@ -166,6 +166,26 @@ artifacts
                     artifacts
                     - "src/context/Outcomes.test.js"
 
+                goal D6Decision
+                uuid 02c145aa-b5fb-4636-a16f-db49bd3503d2
+                summary "比重が無い人には、記録する画面で聞き、その人の答えとして文書にも残す"
+                labels decision-D6
+
+                    context D6Form
+                    uuid d79e79b8-596d-4b33-bd6d-4e8d40ec1671
+                    summary "一般形: 足りない入力は、それが要る場所で聞き、正本へ書く"
+
+                    justification D6Rejected
+                    uuid 96b0d622-043d-41cb-822e-0362ebb4f9a6
+                    summary "却下: 比重を記録だけに書く — その人の比重が文書では空のまま残り、源が 2 つになる"
+
+                    solution D6Evidence
+                    uuid 6b1641cd-301d-42d5-89b7-8922db925103
+                    summary "記録と文書の両方に入り、1 回の取り消しで戻り、無いときは図でなく言葉が出ることを問う"
+                    artifacts
+                    - "src/context/Outcomes.test.js"
+                    - "e2e/results-phone.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid d59466db-dd71-4540-a323-6092cd19e076
         summary "折り合いが名指しされている"

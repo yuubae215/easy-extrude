@@ -9,7 +9,7 @@ import { validateContext } from './ContextValidator.js'
 import { manyTrialSession } from './ManyTrialSession.js'
 import { knobsOf, questionsOf, startOf } from './ManyTrial.js'
 import { QUOTIENT_TABLE } from './SynonymQuotient.js'
-import { actualOf, draftOutcome, metIn, OUTCOME_BASIS, OUTCOME_STAGE, outcomeFrom, outcomeIssues, whyNotSave, withOutcome, withoutOutcome } from './Outcomes.js'
+import { actualOf, draftOutcome, metIn, OUTCOME_BASIS, OUTCOME_STAGE, outcomeFrom, outcomeIssues, whyNotSave, withOutcome, withoutOutcome, withRatios } from './Outcomes.js'
 
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 const { DECIDED, RAN } = OUTCOME_STAGE
@@ -45,6 +45,20 @@ test('it keeps the decided values, says which are open, and whose criteria they 
   assert.deepEqual(draft.people, [{ actor: 'ann', role: 'maintainer', mix: { D: 20, Q: 45, C: 15, S: 20 } }, { actor: 'bob', role: 'productionEng' }])
   assert.deepEqual(rowOf(draft, 'takt').number.expected, [{ by: 'ann', op: '<=', value: 6, weight: 3 }, { by: 'bob', op: '<=', value: 5 }])
   assert.deepEqual(rowOf(draft, 'r3').number.expected, [{ op: '>=', value: 160 }], 'who typed it is not who wanted it')
+})
+
+test('a ratio said while recording is in the result and is the person\'s answer in the document', () => {
+  const doc = heard(), before = structuredClone(doc)
+  doc.actors[2].mix = undefined
+  doc.requirements.push({ ref: 'r4', by: 'cy', owner: 'cy', kpi: { name: 'holdMargin' }, criterion: { op: '>=', value: 2 } })
+  const draft = draftOutcome(doc, NOTHING), ratios = { ann: { D: 99 }, bob: { D: 3, S: 1 }, cy: { Q: 1 } }
+  assert.deepEqual(draft.unrated, [{ actor: 'bob', blank: ['D', 'Q', 'C', 'S'], joins: false }, { actor: 'cy', blank: ['D', 'Q', 'C', 'S'], joins: true }])
+  assert.deepEqual(outcomeFrom(draft, said({ ratios })).people.map(p => p.mix), [{ D: 20, Q: 45, C: 15, S: 20 }, { D: 3, S: 1 }, { Q: 1 }], 'what was said before stays, and blanks stay blank')
+  const after = withRatios(doc, draft, ratios)
+  assert.deepEqual(after.actors.map(a => [a.endUser ?? false, a.mix]), [[true, before.actors[0].mix], [true, { D: 3, S: 1 }], [true, { Q: 1 }]])
+  assert.equal(withRatios(doc, draft, {}), doc, 'nothing said, nothing changed')
+  assert.match(whyNotSave(draft, said({ ratios: { bob: { D: 0, Q: 0, C: 0, S: 0 } } })), /above 0/)
+  assert.match(whyNotSave(draft, said({ ratios: { bob: { D: -1 } } })), /below 0/)
 })
 
 test('one result meets one person and misses another', () => {

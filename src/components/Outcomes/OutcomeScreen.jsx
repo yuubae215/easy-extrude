@@ -3,8 +3,8 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
 import { BASIS_WORD, expectedWords, jobWords, metWords, numberWords, STAGE_WORD, typedNumber } from '../../view/OutcomeWords.js'
-import { actualOf, metIn, nameOfNumber, OUTCOME_STAGE, whyNotSave } from '../../context/Outcomes.js'
-import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS } from '../../context/CriteriaCatalog.js'
+import { actualOf, metIn, nameOfNumber, OUTCOME_STAGE, ratedPeople, whyNotSave } from '../../context/Outcomes.js'
+import { CRITERIA_CATEGORIES, CRITERIA_CATEGORY_LABELS, CRITERIA_ELEMENTS, MIX_ARCHETYPES } from '../../context/CriteriaCatalog.js'
 import { meetsCriterion } from '../../context/AdmissiblePromotion.js'
 import { radarShape } from '../../view/MixRadarMath.js'
 import { hasFinePointer } from '../../view/Viewport.js'
@@ -21,7 +21,7 @@ import { Mark } from '../Chrome/Mark.jsx'
  * while the screen is closed, and is forgotten when another project is opened.
  */
 const quiet = { fontSize: 12, lineHeight: '18px', color: COLOR.textSecondary }
-const NOTHING_TYPED = Object.freeze({ docKey: null, stage: OUTCOME_STAGE.DECIDED, project: null, entered: {}, why: '' })
+const NOTHING_TYPED = Object.freeze({ docKey: null, stage: OUTCOME_STAGE.DECIDED, project: null, entered: {}, ratios: {}, why: '' })
 const buttonStyle = (size, main = false) => ({
   minHeight: size, padding: '0 14px', borderRadius: 6, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer',
   border: `1px solid ${main ? COLOR.accent : COLOR.border}`, background: COLOR.surfaceRaised, color: COLOR.textPrimary,
@@ -79,11 +79,14 @@ function Record({ outcome, size, typed, setTyped, callbacks }) {
   const { draft, told } = outcome, project = typed.project ?? outcome.project
   const numbers = Object.fromEntries(Object.entries(typed.entered).map(([key, text]) => [key, typedNumber(text)]))
   const wrong = draft.rows.find(r => Number.isNaN(numbers[r.key]))
-  const entered = Object.fromEntries(Object.entries(numbers).filter(([, n]) => n !== null && !Number.isNaN(n)))
-  const said = { stage: typed.stage, project, entered, why: typed.why }, ran = typed.stage === OUTCOME_STAGE.RAN
+  const entered = onlyNumbers(numbers)
+  const ratioOf = Object.fromEntries(Object.entries(typed.ratios).map(([actor, texts]) => [actor, Object.fromEntries(Object.entries(texts).map(([c, text]) => [c, typedNumber(text)]))]))
+  const wrongRatio = draft.unrated.flatMap(u => u.blank.filter(c => Number.isNaN(ratioOf[u.actor]?.[c])).map(c => typed.ratios[u.actor][c]))[0]
+  const ratios = Object.fromEntries(Object.entries(ratioOf).map(([actor, of]) => [actor, onlyNumbers(of)]))
+  const said = { stage: typed.stage, project, entered, ratios, why: typed.why }, ran = typed.stage === OUTCOME_STAGE.RAN
   const elements = draft.rows.filter(r => r.category), others = draft.rows.filter(r => !r.category)
   const filled = draft.rows.filter(r => actualOf(r, typed.stage, entered[r.key])).length
-  const refusal = wrong ? `“${typed.entered[wrong.key]}” is not a number (${wrong.label}).` : told === 'asking' && !ran ? 'Working out what the checks can tell…' : whyNotSave(draft, said)
+  const refusal = wrong ? `“${typed.entered[wrong.key]}” is not a number (${wrong.label}).` : wrongRatio !== undefined ? `“${wrongRatio}” is not a number (ratio).` : told === 'asking' && !ran ? 'Working out what the checks can tell…' : whyNotSave(draft, said)
   const set = (change) => setTyped({ ...typed, ...change })
   const row = r => <NumberRow key={r.key} row={r} ran={ran} asking={told === 'asking'} size={size} text={typed.entered[r.key] ?? ''} wrong={wrong === r}
     onText={text => set({ entered: { ...typed.entered, [r.key]: text } })} />
@@ -105,7 +108,15 @@ function Record({ outcome, size, typed, setTyped, callbacks }) {
         <div style={quiet}>{ran ? 'Enter what you read off the running cell. What was calculated before is shown for comparison only.' : 'What the checks can tell is filled in. Enter what you know of the rest.'}</div>
         <div style={{ ...quiet, margin: '10px 0' }} data-outcome-people>
           {draft.people.length === 0 && 'Nobody in this project has criteria yet, so the result will belong to nobody.'}
-          {draft.people.map(p => <div key={p.actor}><b style={{ color: COLOR.textPrimary, fontWeight: 600 }}>{p.actor}</b> · {jobWords(p.role)} · {mixWords(p.mix)}</div>)}
+          {ratedPeople(draft, ratios).map(p => {
+            const unrated = draft.unrated.find(u => u.actor === p.actor)
+            return (
+              <div key={p.actor}>
+                <b style={{ color: COLOR.textPrimary, fontWeight: 600 }}>{p.actor}</b> · {jobWords(p.role)}{!unrated && ` · ${mixWords(p.mix)}`}
+                {unrated && <RatioAsk person={p} unrated={unrated} size={size} texts={typed.ratios[p.actor] ?? {}} onTexts={texts => set({ ratios: { ...typed.ratios, [p.actor]: texts } })} />}
+              </div>
+            )
+          })}
           <div>{`${draft.values.length} decided value${draft.values.length === 1 ? '' : 's'} will be kept${draft.undecided.length ? `; ${draft.undecided.length} still undecided` : ''}.`}</div>
         </div>
         {told === 'failed' && <div role="alert" style={{ ...quiet, color: COLOR.cautionTone }}>The checks could not be worked out. You can still enter the numbers yourself.</div>}
@@ -117,11 +128,43 @@ function Record({ outcome, size, typed, setTyped, callbacks }) {
         </label>
       </div>
       <div style={{ padding: '10px 16px', borderTop: `1px solid ${COLOR.border}`, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span role="status" style={{ ...quiet, flex: 1, color: wrong ? COLOR.cautionTone : COLOR.textSecondary }}>{refusal}</span>
+        <span role="status" style={{ ...quiet, flex: 1, color: wrong || wrongRatio !== undefined ? COLOR.cautionTone : COLOR.textSecondary }}>{refusal}</span>
         <button type="button" disabled={refusal !== null} onClick={() => callbacks.onSaveOutcome?.(said)}
           style={{ ...buttonStyle(size, refusal === null), flexShrink: 0, ...(refusal === null ? {} : { color: COLOR.textSecondary, cursor: 'default' }) }}>Save this result</button>
       </div>
     </>
+  )
+}
+
+const onlyNumbers = (/** @type {Record<string, number|null>} */ of) => Object.fromEntries(Object.entries(of).filter(([, n]) => n !== null && !Number.isNaN(n)))
+
+/** What matters more to this person: asked here where the project does not say it yet. */
+function RatioAsk({ person, unrated, size, texts, onTexts }) {
+  const whole = unrated.blank.length === CRITERIA_CATEGORIES.length
+  return (
+    <div role="group" aria-label={`What matters more to ${person.actor}`} style={{ margin: '6px 0 12px' }}>
+      <div>What matters more to them? Bigger numbers matter more. It gives the result its shape in the list (optional).</div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'end', margin: '6px 0' }}>
+        {CRITERIA_CATEGORIES.map(c => (
+          <label key={c} title={CRITERIA_CATEGORY_LABELS[c]} style={{ flex: 1, minWidth: 0, maxWidth: 90, textAlign: 'center' }}>{c}
+            {unrated.blank.includes(c)
+              ? <input inputMode="decimal" aria-label={`${CRITERIA_CATEGORY_LABELS[c]}, ${person.actor}`} value={texts[c] ?? ''} onChange={e => onTexts({ ...texts, [c]: e.target.value })} style={{ ...fieldStyle(size), padding: '0 4px', textAlign: 'center' }} />
+              : <span style={{ display: 'block', minHeight: size, lineHeight: `${size}px`, fontSize: 16, color: COLOR.textPrimary }}>{person.mix[c]}</span>}
+          </label>
+        ))}
+        <MixShape mix={person.mix} />
+      </div>
+      {whole && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {MIX_ARCHETYPES.map(a => {
+            const on = CRITERIA_CATEGORIES.every(c => person.mix?.[c] === a.mix[c])
+            return <button key={a.key} type="button" aria-pressed={on} onClick={() => onTexts(Object.fromEntries(CRITERIA_CATEGORIES.map(c => [c, String(a.mix[c])])))}
+              style={{ ...buttonStyle(size, on), background: on ? COLOR.accentSoft : 'transparent' }}>{a.label}</button>
+          })}
+        </div>
+      )}
+      <div style={{ marginTop: 6 }}>{unrated.joins ? `Saving it also makes ${person.actor} an end user of the project, so Questions will ask for the rest of what they expect.` : 'It is saved as their ratio in the project too.'}</div>
+    </div>
   )
 }
 
@@ -194,7 +237,7 @@ function ResultCard({ result, job, open, here, size, onPress, onRemove }) {
         <span style={{ ...quiet, display: 'block' }}>{STAGE_WORD[result.stage]} · {result.on}</span>
         {people.map(p => (
           <span key={p.actor} style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 6 }}>
-            <MixShape mix={p.mix} />
+            {p.mix && <MixShape mix={p.mix} />}
             <span style={quiet}>
               {p.actor} · {jobWords(p.role)}<br />{mixWords(p.mix)}<br />
               <span style={{ color: COLOR.textPrimary }}>{metWords(metIn(result, p.actor))}</span>
@@ -250,7 +293,7 @@ function Compared({ numbers }) {
   )
 }
 
-const mixWords = mix => (mix ? CRITERIA_CATEGORIES.map(c => `${c} ${mix[c] ?? '–'}`).join('  ') : 'ratio not said')
+const mixWords = mix => (mix ? CRITERIA_CATEGORIES.map(c => `${c} ${mix[c] ?? '–'}`).join('  ') : 'No ratio was said, so there is no shape')
 
 const BOX = Object.freeze({ cx: 22, cy: 22, r: 20 })
 /** The ratio as the shape it has in the hearing, small. */
@@ -259,7 +302,7 @@ function MixShape({ mix }) {
   const most = Math.max(...CRITERIA_CATEGORIES.map(c => mix?.[c] ?? 0))
   const { vertices } = radarShape(most > 0 ? Object.fromEntries(CRITERIA_CATEGORIES.map(c => [c, (mix[c] ?? 0) / most * 100])) : {}, BOX)
   return (
-    <svg width="44" height="44" aria-hidden="true" style={{ flexShrink: 0 }}>
+    <svg data-mix-shape width="44" height="44" aria-hidden="true" style={{ flexShrink: 0 }}>
       <polygon points={vertices.map(v => `${v.tipX},${v.tipY}`).join(' ')} fill="none" stroke={COLOR.border} />
       {most > 0 && <polygon points={vertices.map(v => `${v.x},${v.y}`).join(' ')} fill={COLOR.infoTone} fillOpacity="0.35" stroke={COLOR.infoTone} strokeWidth="1.5" />}
     </svg>

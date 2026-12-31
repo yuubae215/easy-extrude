@@ -16,6 +16,8 @@ import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS, criteriaElementOf } from './Cri
 import { isEndUser, jobFunctionOf } from './ActorStance.js'
 import { decisionOnVariable } from './LayoutReferences.js'
 import { meetsCriterion } from './AdmissiblePromotion.js'
+import { isRespondentFrozen } from './CriteriaHearing.js'
+import { applyQuestionAnswer } from './FormApplication.js'
 
 /** When the numbers were true: on paper, or on the real machine. */
 export const OUTCOME_STAGE = Object.freeze({ DECIDED: 'decided', RAN: 'ran' })
@@ -27,7 +29,8 @@ export const OUTCOME_BASIS = Object.freeze({ DERIVED: 'derived', DECLARED: 'decl
 /** @typedef {import('../types/context-doc').OutcomeNumber} OutcomeNumber */
 /** @typedef {import('../types/context-doc').OutcomePerson} OutcomePerson */
 /** @typedef {{key: string, label: string, category: string|null, number: OutcomeNumber, calculated: number|null}} DraftRow */
-/** @typedef {{people: OutcomePerson[], values: {variable: string, value: number, unit?: string}[], undecided: string[], rows: DraftRow[]}} OutcomeDraft */
+/** @typedef {{actor: string, blank: string[], joins: boolean}} Unrated  whose QCD + S ratio has blanks; `joins` = is no end user yet */
+/** @typedef {{people: OutcomePerson[], unrated: Unrated[], values: {variable: string, value: number, unit?: string}[], undecided: string[], rows: DraftRow[]}} OutcomeDraft */
 
 const REF = /^out_[A-Za-z0-9-]+$/, DAY = /^\d{4}-\d{2}-\d{2}$/
 const ELEMENT = new Map(CRITERIA_ELEMENTS.map(e => [e.key, e]))
@@ -76,7 +79,12 @@ export function draftOutcome(doc, told) {
     if (value === null) undecided.push(v.ref)
     else values.push({ variable: v.ref, value, ...(v.unit ? { unit: v.unit } : {}) })
   }
-  return { people, values, undecided, rows: /** @type {DraftRow[]} */ ([...elements, ...others]) }
+  // An agreed line changes by a proposal only, so its blanks are not asked for here.
+  const unrated = people.flatMap(({ actor, mix }) => {
+    const blank = CRITERIA_CATEGORIES.filter(c => mix?.[c] === undefined)
+    return blank.length && !isRespondentFrozen(doc, actor) ? [{ actor, blank, joins: !isEndUser(actors.find(a => a.ref === actor)) }] : []
+  })
+  return { people, unrated, values, undecided, rows: /** @type {DraftRow[]} */ ([...elements, ...others]) }
 }
 
 /** @returns {number|null} the number the document decides for a variable */
@@ -97,24 +105,45 @@ export function actualOf(row, stage, entered) {
 }
 
 /** Why this cannot be saved yet, or null. */
-export function whyNotSave(/** @type {OutcomeDraft} */ draft, { stage, project, entered }) {
+export function whyNotSave(/** @type {OutcomeDraft} */ draft, { stage, project, entered, ratios = {} }) {
   if (!project.trim()) return 'Give the project a name first: it is how you find this result again.'
+  for (const { actor, mix } of ratedPeople(draft, ratios)) {
+    if (CRITERIA_CATEGORIES.some(c => (mix?.[c] ?? 0) < 0)) return `The ratio of ${actor} cannot go below 0.`
+    if (mix && CRITERIA_CATEGORIES.every(c => mix[c] === 0)) return `The ratio of ${actor} needs at least one number above 0.`
+  }
   if (draft.rows.some(r => actualOf(r, stage, entered[r.key]))) return null
   if (stage === OUTCOME_STAGE.RAN) return 'Enter at least one number read off the running cell.'
   return draft.values.length ? null : 'Nothing is decided yet, and there is no number to keep.'
 }
 
+/** The people of the draft with the ratios said just now in their blanks. @param {OutcomeDraft} draft @param {Record<string, Record<string, number>>} ratios */
+export const ratedPeople = (draft, ratios) => draft.people.map(p => {
+  const blank = draft.unrated.find(u => u.actor === p.actor)?.blank ?? [], said = Object.entries(ratios[p.actor] ?? {}).filter(([c]) => blank.includes(c))
+  return said.length ? { ...p, mix: { ...p.mix, ...Object.fromEntries(said) } } : p
+})
+
+/**
+ * The same ratios as answers of those people in the document: a ratio is theirs, not the result's.
+ * Whoever has one is an end user (R12), so somebody who was none yet becomes one.
+ * @param {ContextDoc} doc @param {OutcomeDraft} draft @param {Record<string, Record<string, number>>} ratios @returns {ContextDoc}
+ */
+export const withRatios = (doc, draft, ratios) => ratedPeople(draft, ratios).reduce((now, p, i) => {
+  if (p === draft.people[i]) return now
+  const joined = draft.unrated.some(u => u.actor === p.actor && u.joins) ? applyQuestionAnswer(now, { ref: '', target: '', answerKind: 'endUserStance' }, { actorRef: p.actor }) : now
+  return applyQuestionAnswer(joined, { ref: '', target: p.actor, answerKind: 'criteria' }, { mix: p.mix })
+}, doc)
+
 /**
  * @param {OutcomeDraft} draft
- * @param {{ref: string, on: string, project: string, stage: string, entered: Record<string, number>, why: string}} said
+ * @param {{ref: string, on: string, project: string, stage: string, entered: Record<string, number>, why: string, ratios?: Record<string, Record<string, number>>}} said
  * @returns {Outcome}
  */
-export function outcomeFrom(draft, { ref, on, project, stage, entered, why }) {
+export function outcomeFrom(draft, { ref, on, project, stage, entered, why, ratios = {} }) {
   const numbers = draft.rows.flatMap(row => {
     const actual = actualOf(row, stage, entered[row.key])
     return actual || row.number.expected ? [{ ...row.number, ...(actual ? { actual } : {}) }] : []
   })
-  return /** @type {Outcome} */ ({ ref, on, stage, project: project.trim(), people: draft.people, values: draft.values, numbers, ...(why.trim() ? { why: why.trim() } : {}) })
+  return /** @type {Outcome} */ ({ ref, on, stage, project: project.trim(), people: ratedPeople(draft, ratios), values: draft.values, numbers, ...(why.trim() ? { why: why.trim() } : {}) })
 }
 
 /** @param {ContextDoc} doc @param {Outcome} outcome @returns {ContextDoc} */
