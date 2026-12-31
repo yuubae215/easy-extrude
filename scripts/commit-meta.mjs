@@ -46,7 +46,9 @@ export function parseConventionalType(subject) {
 // `.claude/` と同じレイヤに属する。ビルド設定とロックファイルも同様に build。
 // (最初の実装はこれを root に落として最大バケツを無意味にした — 実データで発見。)
 const LAYER_RULES = [
-  [/^packages\/grasp-contract\//, 'contract'],
+  [/^packages\/(grasp|proof)-contract\//, 'contract'],
+  // 証明の関数 (ADR-259) はブラウザの中で動き、`core/` を通らない。だから front。
+  [/^packages\/proof-rapier\//, 'front'],
   [/^core\//, 'core'],
   [/^templates\//, 'core'],
   // `mocks/` は `core/` の代役 (ADR-117/118): 粗いとはいえリーチ・可視性・干渉を

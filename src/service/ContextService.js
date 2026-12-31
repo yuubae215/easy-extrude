@@ -42,6 +42,7 @@ import { layoutForChecks, predicateForChecks, entitiesUsingDecisions, entitiesUs
 import { changedThings, trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
 import { checkPictureOf, kpiPictureOf } from '../context/KpiPicture.js'
 import { knobsOf, withValues } from '../context/ManyTrial.js'
+import { poseQuestion } from '../context/PoseEvidence.js'
 import { cycleAsked } from '../context/CycleTrial.js'
 import { holderOf, seedOf } from '../context/LyingPlaces.js'
 import { followingNumbers } from '../context/FollowingNumbers.js'
@@ -99,6 +100,7 @@ import { trialScale, yesRanges } from '../context/TrialRange.js'
 import { variableWaitedFor } from '../context/SensingPreconditions.js'
 import { withUnseenBodies } from '../context/ArmPreconditions.js'
 import { judgeInLayout } from '../context/PoseChecks.js'
+import { withNearest } from '../context/GripPreconditions.js'
 import { discoverySummary, checksSummary } from '../context/DiscoverySummary.js'
 import { declareOwner, undeclaredOwners, editPermission } from '../context/Ownership.js'
 import { decidedAlong, decideTogether, isDecided, whyNotDecide } from '../context/DecideTogether.js'
@@ -1136,6 +1138,15 @@ export class ContextService extends EventEmitter {
   }
 
   /**
+   * The pose an answer is shown with, as a question for a proof function (ADR-259).
+   * @param {object} check  a row of `rowsOfMany(values, …)` for which `poseClaimOf` is not null
+   * @param {import('../context/ManyTrial.js').Values} values
+   */
+  poseQuestionOf(check, values) {
+    return poseQuestion(check, layoutForChecks(withValues(this._doc, values)), this._armOf, this.bodiesOnlyOnScreen())
+  }
+
+  /**
    * The cameras the document knows and the screen does not have yet, because where they
    * stand waits for a value (ADR-206 D1). A check can name one before that value is decided.
    * @returns {{ref: string, label: string}[]}
@@ -1183,8 +1194,8 @@ export class ContextService extends EventEmitter {
   }
 
   _checksOf(doc, validatorResult) {
-    const unseen = this.bodiesOnlyOnScreen()
-    return (validatorResult?.checkResults ?? []).map(judged => this._checkRow(this._judgedOnScreen(judged, unseen, doc), doc))
+    const unseen = this.bodiesOnlyOnScreen(), found = new Map()
+    return (validatorResult?.checkResults ?? []).map(judged => this._checkRow(this._judgedOnScreen(judged, unseen, doc, found), doc))
   }
 
   /** One check of a document with its answer, as every panel reads it. */
@@ -1215,15 +1226,16 @@ export class ContextService extends EventEmitter {
   }
 
   /**
-   * `withUnseenBodies`, kept while neither the verdict nor what is on the screen
+   * `withUnseenBodies`, and `withNearest` (`found` is shared by the checks of one document), kept while neither the verdict nor what is on the screen
    * changed: the panel and the summary both read it, and judging again costs a survey.
    */
-  _judgedOnScreen(judged, unseen, doc) {
+  _judgedOnScreen(judged, unseen, doc, found) {
     const key = JSON.stringify(unseen)
     const kept = this._onScreen.get(judged)
     if (kept?.key === key) return kept.result
     const predicate = this._predicateOf(judged.check, doc)
-    const result = withUnseenBodies(judged, unseen, more => judgeInLayout(predicate, layoutForChecks(doc), this._armOf, more))
+    const layout = layoutForChecks(doc)
+    const result = withUnseenBodies(withNearest(predicate, layout, this._armOf, found, judged), unseen, more => judgeInLayout(predicate, layout, this._armOf, more))
     this._onScreen.set(judged, { key, result })
     return result
   }

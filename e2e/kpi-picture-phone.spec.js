@@ -277,13 +277,15 @@ test('the check on taking hold in the bar: how the ways end, and how far along t
   expect(mark.y > plate.y + plate.height || mark.x > plate.x + plate.width).toBe(true)
   expect(mark.y + mark.height).toBeLessThan(line.y)
 
-  // Farther still no pose of the arm holds it: how much is missing stands where the hand would be.
+  // Farther still most ways are out of reach, and of those that are not one lacks a little room: that one is shown (D8), the others are counted.
   await store(page, "s.callbacks.onMoveTried('v_robot_distance', 900)")
-  await expect(picture.locator('[data-stuck="far"]')).toHaveCount(1, { timeout: 30_000 })
-  await expect(picture).toContainText('mm out of reach')
+  await expect(picture.locator('[data-touch]')).toHaveCount(1, { timeout: 30_000 })
+  await expect(picture).toContainText('4 mm more room needed')
+  await expect(picture.locator('[data-shown]')).toHaveAttribute('data-shown', 'touches')
+  await expect(page.locator('[data-many-why]')).toContainText('the arm does not reach')
   await expect(async () => {
-    const far = await picture.locator('[data-stuck]').boundingBox(), words = await page.locator('[data-arm-shows]').boundingBox()
-    expect(far.y + far.height).toBeLessThan(words.y)
+    const ring = await picture.locator('[data-touch]').boundingBox(), words = await page.locator('[data-arm-shows]').boundingBox()
+    expect(ring.y + ring.height).toBeLessThan(words.y)
   }).toPass({ timeout: 5_000 })
   await shot(page, 'holds-far')
 
@@ -301,4 +303,24 @@ test('the check on taking hold in the bar: how the ways end, and how far along t
     expect(words.x > ring.x + ring.width || words.x + words.width < ring.x || words.y > ring.y + ring.height || words.y + words.height < ring.y).toBe(true)
   }).toPass({ timeout: 5_000 })
   await shot(page, 'holds-middle')
+})
+
+test('where the ways only touch something, the arm and the ring stand where the least room is missing', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+  await expect(page.locator('[data-many-count]')).toHaveText('5 of 11 say yes', { timeout: 30_000 })
+  const picture = page.locator('[data-kpi-picture]')
+  await tapAnswer(page, 'a_can_grip')
+  await expect(page.locator('[data-arm-shows="a_can_grip"]')).toHaveText('The arm shows where the tool finger needs 2 mm more room to “tray” holding the part where it is')
+  await expect(picture.locator('[data-shown]')).toHaveAttribute('data-shown', 'touches')
+  await expect(picture).toContainText('2 mm more room needed')
+  await expect(picture).toContainText('came nearest, shown in 3D')
+  await expect(picture.locator('[data-stuck]')).toHaveCount(0)
+  await shot(page, 'holds-nearly')
+  const plate = await picture.locator('g:has(> [data-end]) > rect').first().boundingBox(), ring = await picture.locator('[data-touch]').boundingBox(), line = await page.locator('[data-arm-shows]').boundingBox()
+  expect(ring.y > plate.y + plate.height || ring.x > plate.x + plate.width).toBe(true)
+  expect(ring.y + ring.height).toBeLessThan(line.y)
 })

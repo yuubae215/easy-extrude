@@ -399,6 +399,12 @@ test('a result conforms (ADR-254), and its words are the catalog\'s; a judgement
   assert.deepEqual(outcome.properties.stage.enum, Object.values(OUTCOME_STAGE))
 })
 
+test('a thing names a row of the equipment list by model and version (ADR-258); a copy of the row does not go there', () => {
+  const holds = (equipment) => validate({ version: 'context/0.7', specification: { layout: { version: 'layout/1.1', entities: [{ ref: 'tcp', type: 'CoordinateFrame', robotRole: 'tcp', equipment }] } } })
+  assert.equal(holds({ model: 'Jaw 60', rev: 2 }), true, JSON.stringify(validate.errors))
+  for (const wrong of [{ model: 'Jaw 60' }, { model: 'Jaw 60', rev: 0 }, { model: '', rev: 1 }, { model: 'Jaw 60', rev: 1, values: {} }]) assert.equal(holds(wrong), false)
+})
+
 test('a document may bring its own list of the KPIs each discipline has to answer', () => {
   const doc = { version: 'context/0.7', kpiCatalog: { vision: ['pixel_size', { name: 'depth', unit: 'mm' }] } }
   assert.equal(validate(doc), true, JSON.stringify(validate.errors))

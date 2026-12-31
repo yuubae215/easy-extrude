@@ -152,6 +152,7 @@ import { canStand, withDriveKind, withNumber } from '../context/MachineNumbers.j
 import { frictionOf, pairById } from '../domain/frictionPairs.js'
 import { ManyTrialController } from './ManyTrialController.js'
 import { OutcomeController } from './OutcomeController.js'
+import { EquipmentController } from './EquipmentController.js'
 import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
 import { PROPERTIES_GROUP } from '../view/PropertiesGroups.js'
@@ -200,6 +201,15 @@ for (const file of exampleFiles()) {
 /** A project file from this many bytes on takes a second or more to open: it holds large imported shapes. */
 const BIG_FILE = 5_000_000
 const parsedOrNull = (/** @type {string} */ text) => { try { return JSON.parse(text) } catch { return null } }
+
+/** Let somebody choose a file, and read it as text. Only from a press. */
+function pickTextFile(/** @type {string} */ accept, /** @type {(name: string, text: string) => void} */ onText) {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = accept
+  input.addEventListener('change', () => { const file = input.files?.[0]; file?.text().then(text => onText(file.name, text)) })
+  input.click()
+}
 
 /** Who writes each number of a thing that can read a value, and what the value is called by who made it. */
 const NUMBER_OF_THING = Object.freeze({
@@ -288,6 +298,15 @@ export class ContextController {
       viewContext: () => this._viewContext(),
       run: (command, failed) => this._executeAndRecord(command, failed),
       toast: (text, options) => this._ctrl._uiView.showToast(text, options),
+      openHome: () => useUIStore.getState().callbacks.onOpenHome?.(),
+    })
+    /** The equipment list, and what the project takes from it (ADR-258). */
+    this._equipment = new EquipmentController({
+      ctxService: this._ctxService,
+      viewContext: () => this._viewContext(),
+      run: (command, failed) => this._executeAndRecord(command, failed),
+      toast: (text, options) => this._ctrl._uiView.showToast(text, options),
+      pickText: (accept, onText) => pickTextFile(accept, onText),
       openHome: () => useUIStore.getState().callbacks.onOpenHome?.(),
     })
     /** The picture of one KPI in the 3D view (ADR-226). */
@@ -440,6 +459,7 @@ export class ContextController {
     registerCallback('onDecideTogether',         (by, why, cond) => this.decideTogether(by, why, cond))
     registerCallback('onStartTrialAgain',        ()           => this._many.startAgain())
     registerCallback('onChooseAnswer',           (ref)        => this._many.choose('answer', ref))
+    registerCallback('onCheckPose',              ()           => this._many.checkPose())
     registerCallback('onChooseGroup',            (name)       => this._many.choose('group', name))
     registerCallback('onFixValue',               (ref)        => this._many.toggleFixed(ref))
     registerCallback('onChooseValue',            (ref)        => this._many.choose('value', ref))

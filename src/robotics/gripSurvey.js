@@ -24,10 +24,10 @@
  * @module robotics/gripSurvey
  */
 
-import { inverseKinematics, withinJointLimits } from './urKinematics.js'
+import { armFormOf, forwardKinematicsChain, inverseKinematics, withinJointLimits } from './urKinematics.js'
 import { countUnreached, firstHit, LINE_STEP_MM, PHASE } from './approachSurvey.js'
 import { continueFrom, stopBetween, whyNoPose } from './cannotMove.js'
-import { posedParts, touches, axesOf } from './armBody.js'
+import { isOwnPart, posedParts, selfHit, selfPair, touches, axesOf, placeBetween } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { mmToM } from '../domain/worldUnits.js'
 import { strokeTakes } from '../domain/robotHand.js'
@@ -37,6 +37,10 @@ export const LEAN_STEP_DEG = 15
 export const CUP_TURNS = 8
 /** What a part stands on or against it touches; that counts as in the way only from this deep, mm. */
 export const RESTS_WITHIN = 1
+/** A way that needs more room than this, mm, is not told by how much: past the radius of a link `armBody.touches` cannot say how deep it is in. */
+export const NEARLY_WITHIN = 30
+/** Two ways that lack as much to within this, mm, came as near as each other. */
+const AS_NEAR = 1
 /** What the held part is called where an arm's link would be named. */
 export const HELD_PART = 'held part'
 
@@ -98,6 +102,9 @@ function cupWays(hand, size) {
   })
 }
 
+/** The part where it stands. @param {{center: Vec3, rotation: object, size: Vec3}} part @returns {import('./armBody.js').WorldPart} */
+const boxOfPart = ({ center, rotation, size }) => ({ part: HELD_PART, round: false, center: [center.x, center.y, center.z], axes: axesOf(/** @type {any} */ (rotation)), half: [size.x / 2, size.y / 2, size.z / 2] })
+
 /** A flange of the world as the closed form takes it. @param {{position: Vec3, rotation: object}} base @param {{origin: Vec3, x: Vec3, z: Vec3}} flange @returns {number[]} */
 function flangeInBase(base, { origin, x, z }) {
   const inBase = conj(base.rotation)
@@ -136,14 +143,13 @@ export const solutionsForFlange = (arm, base, flange) => inverseKinematics(arm.d
  * One place, asked one way to hold at a time: every arm pose that holds the part there, followed
  * along the straight line as far as it goes.
  * @param {HoldInput} o
- * @returns {(grip: Grip) => Generator<import('../types/one-of').OneOf<{line: number[][]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]|null, stuck?: Stuck}>>}
- *   `line` — it all holds: the poses from the hold outwards, the hold first; `stuck` where nothing is touched and the arm cannot, `stoppedAt` null = it has no pose there at all
+ * @returns {(grip: Grip, nth?: number) => Generator<import('../types/one-of').OneOf<{line: number[][]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]|null, stuck?: Stuck}>>}
+ *   `nth`: that one of the arm poses alone; `line` — it all holds: the poses from the hold outwards, the hold first; `stuck` where nothing is touched and the arm cannot, `stoppedAt` null = it has no pose there at all
  * @typedef {import('./cannotMove.js').Stuck} Stuck
  */
 export function holdsAt(o) {
-  const { center, rotation, size } = o.part
-  const axes = axesOf(rotation)
-  const half = [size.x / 2, size.y / 2, size.z / 2]
+  const { center, rotation } = o.part
+  const { axes, half } = boxOfPart(o.part)
   const partAt = (/** @type {Vec3} */ c) => ({ part: HELD_PART, round: false, center: [c.x, c.y, c.z], axes, half })
   const target = { ref: o.part.ref, box: partAt(center) }
   // What the part already stands in is how the layout is drawn, not something this way to hold ran into.
@@ -167,7 +173,7 @@ export function holdsAt(o) {
     }
     return carried.get(key)
   }
-  return function* (grip) {
+  return function* (grip, nth) {
     const z = rotateVec3(grip.approach, rotation)
     const x = rotateVec3(grip.closing, rotation)
     const tip = mix(center, 1, rotateVec3(grip.tip, rotation), 1)
@@ -179,7 +185,7 @@ export function holdsAt(o) {
       const { pose, stop } = stopBetween(o.arm, targetAt, q, gets, fails)
       return { stoppedAt: pose, stuck: { ...stop, of: o.straight, tip, away } }
     }
-    for (const start of starts) yield follow(start, solutions, z, stopsAfter)
+    for (const start of nth === undefined ? starts : [starts[nth]]) yield follow(start, solutions, z, stopsAfter)
   }
 
   function follow(/** @type {number[]} */ start, /** @type {(back: number) => number[][]} */ solutions, /** @type {Vec3} */ approach, /** @type {(q: number[], gets: number, fails: number) => {stoppedAt: number[], stuck: Stuck}} */ stopsAfter) {
@@ -199,7 +205,7 @@ export function holdsAt(o) {
     const posed = posedParts(o.arm.body, o.tool, o.base, q)
     const { arm, tool } = posed.turning(0)
     const holds = (/** @type {{part: string}} */ p) => p.part === 'tool finger' || p.part === 'tool cup'
-    return firstHit(asked, [...posed.fixed, ...arm, ...tool.filter(p => !holds(p))], tool.filter(holds))
+    return firstHit(asked, [...posed.fixed, ...arm, ...tool.filter(p => !holds(p))], tool.filter(holds)) ?? selfHit(o.arm.body, o.base, [...posed.fixed, ...arm, ...tool])
   }
 }
 
@@ -244,12 +250,85 @@ export function surveyGrips(o) {
 }
 
 /**
+ * Of the ways to hold that touch something, the one that came nearest to working: with the least less
+ * room around everything it would have held. An arm that meets itself is not helped by room around the
+ * others: it is shown only where every way ends so. Of those as near as each other the arm that a person
+ * would choose over a level table: the elbow up, then the hand leaning least, then the wrist on the
+ * side of the base (ADR-255 D8). It chooses what is SHOWN, after every way has failed; no answer reads it.
+ * @param {HoldInput & {grips: Grip[]}} o  asked already, and none of them works
+ * @returns {Nearly|null}  null = nothing is touched: the arm has no pose there, or cannot go on
+ * @typedef {{joints: number[], phase: string, by: string, part: string, short: number|null, lean: number, place: Vec3}} Nearly
+ *   `short`: how much room is missing, mm, null = more than `NEARLY_WITHIN`; `by` / `part`: the two that touch last as the room shrinks; `place`: where, world
+ */
+export function nearestTouch(o) {
+  const ways = o.grips.map(grip => ({ grip, tries: [...holdsAt(o)(grip)] }))
+    .flatMap(({ grip, tries }) => tries.flatMap((r, nth) => (r.by ? [{ grip, nth, stop: r, short: /** @type {number|null} */ (null) }] : [])))
+  const stopAt = (/** @type {typeof ways[number]} */ { grip, nth }, /** @type {number} */ less) => {
+    const r = /** @type {any} */ (holdsAt(withLessRoom(o, less))(grip, nth).next().value)
+    return r.line ? null : r
+  }
+  let least = NEARLY_WITHIN
+  for (const way of ways) {
+    let works = Math.min(NEARLY_WITHIN, least + AS_NEAR), fails = 0
+    if (stopAt(way, works)) continue
+    while (works - fails > 0.05) {
+      const less = (works + fails) / 2, stop = stopAt(way, less)
+      if (stop) { fails = less; way.stop = stop } else works = less
+    }
+    way.short = works
+    least = Math.min(least, works)
+  }
+  const near = ways.some(w => w.short !== null) ? ways.filter(w => w.short !== null && w.short <= least + AS_NEAR) : ways.some(w => !isOwnPart(w.stop.by)) ? ways.filter(w => !isOwnPart(w.stop.by)) : ways
+  const rank = near.map(w => ({ ...w, ...standsHow(o, w.stop.stoppedAt) }))
+    .sort((a, b) => Number(b.elbowUp) - Number(a.elbowUp) || a.grip.lean - b.grip.lean || Number(b.wristIn) - Number(a.wristIn))
+  if (!rank.length) return null
+  const [{ stop: { phase, by, part, stoppedAt }, short, grip }] = rank
+  return { joints: stoppedAt, phase, by, part, short, lean: grip.lean, place: placeOf(o, stoppedAt, part, by) }
+}
+
+/** Where in the world the two touch, or come too near; the part in the hand is pointed at itself. */
+function placeOf(o, joints, name, by) {
+  if (name === HELD_PART) return o.part.center
+  const posed = posedParts(o.arm.body, o.tool, o.base, joints), last = posed.turning(0)
+  const target = { ref: o.part.ref, box: boxOfPart(o.part) }
+  if (isOwnPart(by)) {
+    const own = selfPair(o.arm.body, o.base, [...posed.fixed, ...last.arm, ...last.tool])
+    const [x, y, z] = own ? placeBetween(own[1], own[0]) : [o.part.center.x, o.part.center.y, o.part.center.z]
+    return { x, y, z }
+  }
+  // One name can be several shapes, and one thing several boxes: the pair that is nearest.
+  const pairs = [...posed.fixed, ...last.arm, ...last.tool].filter(p => p.part === name)
+    .flatMap(p => [...o.obstacles, target].filter(b => b.ref === by).map(({ box }) => ({ p, box })))
+  let lo = -NEARLY_WITHIN, hi = Math.max(o.clearance, ...o.obstacles.map(b => b.clearance ?? 0)), pair = pairs.find(({ p, box }) => touches(p, box, hi))
+  while (pair && hi - lo > 0.05) {
+    const middle = (lo + hi) / 2, still = pairs.find(({ p, box }) => touches(p, box, middle))
+    if (still) { hi = middle; pair = still } else lo = middle
+  }
+  const [x, y, z] = pair ? placeBetween(pair.p, pair.box) : [o.part.center.x, o.part.center.y, o.part.center.z]
+  return { x, y, z }
+}
+
+/** The same place asked with less room around everything. */
+const withLessRoom = (/** @type {HoldInput} */ o, /** @type {number} */ less) => ({
+  ...o, clearance: o.clearance - less, obstacles: o.obstacles.map(b => (b.clearance === undefined ? b : { ...b, clearance: b.clearance - less })),
+})
+
+/** Is the elbow over the line from the shoulder to the wrist, as the world has it, and joint 4 nearer to the base's axis than joint 5? */
+function standsHow({ arm, base }, joints) {
+  const chain = forwardKinematicsChain(arm.dh, joints), at = (/** @type {number} */ i) => ({ x: chain[i][3], y: chain[i][7], z: chain[i][11] })
+  const [shoulder, elbow, wrist, next] = [1, 2, 3, 4].map(at), out = Math.hypot(wrist.x - shoulder.x, wrist.y - shoulder.y, wrist.z - shoulder.z)
+  const along = out < 1e-9 ? 0 : ((elbow.x - shoulder.x) * (wrist.x - shoulder.x) + (elbow.y - shoulder.y) * (wrist.y - shoulder.y) + (elbow.z - shoulder.z) * (wrist.z - shoulder.z)) / out ** 2
+  const over = mix(elbow, 1, mix(shoulder, 1 - along, wrist, along), -1)
+  return { elbowUp: rotateVec3(over, base.rotation).z > 1e-9, wristIn: Math.hypot(wrist.x, wrist.y) < Math.hypot(next.x, next.y) }
+}
+
+/**
  * What stands where the part would be put down, by ref.
  * @param {{center: Vec3, rotation: object, size: Vec3}} part
  * @param {Array<{ref: string, box: object}>} obstacles
  * @returns {string[]}
  */
 export function standsInTheWay({ center, rotation, size }, obstacles) {
-  const box = { part: HELD_PART, round: false, center: [center.x, center.y, center.z], axes: axesOf(rotation), half: [size.x / 2, size.y / 2, size.z / 2] }
+  const box = boxOfPart({ center, rotation, size })
   return [...new Set(obstacles.filter(b => touches(box, b.box, -RESTS_WITHIN)).map(b => b.ref))]
 }

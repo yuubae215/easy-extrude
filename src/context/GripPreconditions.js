@@ -35,7 +35,8 @@ import { isPutPlace, putPlaceIssues, partPutDown } from '../domain/putPlace.js'
 import { layoutWorldPose } from '../domain/lookPlace.js'
 import { mToMM } from '../domain/worldUnits.js'
 import { PHASE } from '../robotics/approachSurvey.js'
-import { surveyGrips, waysToHold, standsInTheWay } from '../robotics/gripSurvey.js'
+import { nearestStuck } from '../robotics/cannotMove.js'
+import { nearestTouch, surveyGrips, waysToHold, standsInTheWay } from '../robotics/gripSurvey.js'
 
 /** The kinds about holding a part. `can_carry` is judged by `CarryPreconditions`, `stays_held` by `CycleLoad`, `joints_keep_up` by `JointsKeepUp`, the others here. */
 export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place', 'can_carry', 'stays_held', 'joints_keep_up'])
@@ -91,10 +92,7 @@ export function judgeHolds(p, layout, armOf, { enclosed, holds } = { enclosed: [
   const { kind } = p
   const { target, r, arm, put, obstacles, said, isCup } = read
   const all = waysToHold(r.hand, target.size, p.gripDepth ?? 0), grips = holds ? holds.map(i => all[i]) : all
-  const ask = (/** @type {object[]} */ ways, /** @type {{center: object, rotation: object}} */ at) => surveyGrips({
-    arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), grips: ways, part: { ref: p.target, size: target.size, ...at },
-    obstacles, clearance: p.clearance ?? 0, straight: p.preGraspDistance ?? null,
-  })
+  const ask = (/** @type {object[]} */ ways, /** @type {{center: object, rotation: object}} */ at) => surveyGrips(placeAsked(p, /** @type {any} */ (read), ways, at))
   const asked = p.preGraspDistance == null ? [PHASE.AT_PART] : [PHASE.AT_PART, PHASE.LINE]
   /** What both answers say; `ok` / `okAt` / `example` / `stopped` are of the place the answer is about. */
   const detailOf = (/** @type {object} */ survey, more = {}) => ({ ways: grips.length, asked, isCup, ...survey, ...said, ...more })
@@ -125,6 +123,39 @@ export function judgeHolds(p, layout, armOf, { enclosed, holds } = { enclosed: [
   const failed = answer(survey, AT.PUT, p)
   return { pass: false, detail, violations: other > 0
     ? [{ kind: 'no_shared_grip', robot: p.robot, target: p.target, place: p.place, atPick: pick.ok, atPlace: other }, ...failed.violations] : failed.violations }
+}
+
+/** One of the two places, as the survey is asked about it. */
+const placeAsked = (p, { target, r, arm, obstacles }, grips, { center, rotation }) => ({
+  arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), grips, part: { ref: p.target, size: target.size, center, rotation },
+  obstacles, clearance: p.clearance ?? 0, straight: p.preGraspDistance ?? null,
+})
+
+/**
+ * A "no" of a check on holding, with the way that came nearest to working (`detail.nearest`, ADR-255 D8),
+ * for whoever shows it. It costs several surveys, so it is asked of the answers that are shown and never
+ * in a search. Every other answer comes back as it is.
+ * @param {object} p  the predicate it is the answer to
+ * @param {object|null|undefined} layout @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
+ * @param {Map<string, import('../robotics/gripSurvey.js').Nearly|null>} known  what is found for this layout: `can_grip`, `can_place` and `can_carry` fail at the same place alike
+ * @template {{status: string, detail?: any}} A @param {A} answer @returns {A}
+ */
+export function withNearest(p, layout, armOf, known, answer) {
+  const d = answer.detail
+  // A way that holds the part and only cannot go on came nearer than one that touches something (`nearestStuck`).
+  if (answer.status !== 'fail' || !GRIP_PREDICATE_KINDS.includes(p.kind) || !Number.isFinite(d?.ways) || !d.stopped.some(s => s.by !== null) || nearestStuck(d)?.joints) return answer
+  const key = JSON.stringify([d.at, p.robot, p.target, p.gripDepth, p.preGraspDistance, p.clearance, p.peopleClearance, ...(d.at === AT.PUT ? [p.place, d.turn] : [])])
+  if (!known.has(key)) {
+    // A "no" is of the document alone: what only the screen shows turns a yes into "cannot tell".
+    const read = /** @type {any} */ (readHold(p, layout, armOf, { enclosed: [] })), { target, r, put } = read
+    const all = waysToHold(r.hand, target.size, p.gripDepth ?? 0), pick = placeAsked(p, read, all, target)
+    if (d.at === AT.PICK) known.set(key, nearestTouch(pick))
+    else {
+      const { position: center, rotation } = partPutDown(put.pose, target.size, d.turn)
+      known.set(key, nearestTouch(placeAsked(p, read, surveyGrips(pick).okAt.map(i => all[i]), { center, rotation })))
+    }
+  }
+  return { ...answer, detail: { ...d, nearest: known.get(key) } }
 }
 
 /** Which of the two places an answer is about. */

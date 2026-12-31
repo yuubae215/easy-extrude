@@ -185,6 +185,29 @@ erDiagram
 
 置き場は、物の持ち手が変わる所、または流れの始まりと終わりです ([ADR-250](adr/ADR-250-a-place-is-where-things-change-hands.md))。専用のデータは無く、運搬の `from` と `to` に名指しされた物が置き場になります。箱と Hub のほか、区画や通り道も名指しできます。
 
+### 機器の台帳
+
+腕・手・カメラは、どの機器かを型番と版で名乗れます (`equipment` の `model` と `rev`、[ADR-258](adr/ADR-258-a-project-names-its-equipment-and-keeps-the-numbers.md))。台帳は案件の外に 1 つあり、ブラウザが持ち、`.equipment.json` のファイルで渡します。
+
+```mermaid
+flowchart LR
+  subgraph list["機器の台帳 (案件の外に 1 つ)"]
+    v1["型番 A 版 1<br/>書き換えない"]
+    v2["型番 A 版 2<br/>直した数字と、わけ"]
+  end
+  subgraph cell1["案件 1 のファイル"]
+    hand1["手<br/>equipment: 型番 A 版 1<br/>版 1 の数字の写し"]
+  end
+  subgraph cell2["案件 2 のファイル"]
+    hand2["手<br/>equipment: 型番 A 版 2<br/>版 2 の数字の写し"]
+  end
+  v1 -->|"取り込んだ"| hand1
+  v2 -->|"取り込んだ"| hand2
+  v2 -.->|"新しい版があると知らせるだけ"| hand1
+```
+
+数字は案件にも残るので、台帳が無くても案件は開けて、検査もできます。案件が自分で決めている値 (変数や決定) は、取り込んでも変わりません。
+
 ## 4. 画面の物とデータの型
 
 画面の物は、種類ごとに型があります。要件に書くと、どれも `HydratedEntity` という 1 つの型になり、`type` の欄が種類を言います。

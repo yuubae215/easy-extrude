@@ -1789,6 +1789,27 @@ stateDiagram-v2
   Approve --> Closed: requirements panel, Document intake, another file
 ```
 
+## What another tool says about the pose of an answer (ADR-259)
+
+`valueBar.evidence`, at most one, only while an answer is read about. No evidence = nobody has asked, and nothing is said.
+
+```mermaid
+stateDiagram-v2
+  [*] --> asking: Check pose
+  asking --> agrees: an answer, the same as the claim
+  asking --> disagrees: an answer, not the same
+  asking --> cannot_tell: blocked / not an answer of the contract / it fell over / not loaded / 30 s
+  agrees --> asking: Check pose
+  disagrees --> asking: Check pose
+  cannot_tell --> asking: Check pose
+  asking --> [*]: a value moved / new answers / another thing read about / the bar closed
+  agrees --> [*]: the same
+  disagrees --> [*]: the same
+  cannot_tell --> [*]: the same
+```
+
+A reply to a question that is no longer there is dropped. No state changes the answer, the count or the proposal.
+
 ## Playing one cycle (ADR-221)
 
 `CyclePlayer._shown`, at most one, only while the bar that tries values together is open.

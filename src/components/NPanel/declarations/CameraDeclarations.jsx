@@ -4,6 +4,7 @@ import { DEFAULT_CAMERA_DECLARATION, CAMERA_STATE, withFieldOfView, withSensing 
 import { CAMERA_DEVICE_PRESETS, matchingDevice, withDevice } from '../../../context/DevicePresets.js'
 import { CommitField, PairField, DeviceChips, FaceChip } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
+import { EquipmentLine, useEquipmentOf } from '../../Equipment/EquipmentLine.jsx'
 import { TERM } from '../../../view/Glossary.js'
 import { TermHint } from '../../Chrome/TermHint.jsx'
 import { Mark } from '../../Chrome/Mark.jsx'
@@ -49,6 +50,7 @@ export function CameraDeclarations({ camera, frameId }) {
 }
 
 function CameraEditor({ camera, frameId, onSet, callbacks }) {
+  const inProject = useEquipmentOf(frameId) !== undefined
   const fov = camera.fov ?? null
   const malformed = camera.state === CAMERA_STATE.MALFORMED
   // One field edited at a time; the other keeps its value. With no field of view
@@ -66,11 +68,13 @@ function CameraEditor({ camera, frameId, onSet, callbacks }) {
         </div>
       )}
       {(camera.sensing?.errors ?? []).map((e, i) => <div key={i} style={{ color: COLOR.cautionTone }}>· {e}</div>)}
-      <DeviceChips
+      {/* In a project the device comes from the equipment list (ADR-258). */}
+      <EquipmentLine id={frameId} />
+      {!inProject && <DeviceChips
         presets={CAMERA_DEVICE_PRESETS}
         active={matchingDevice('camera', camera.stored, CAMERA_DEVICE_PRESETS)}
         onPick={(p) => onSet(withDevice('camera', camera.stored, p))}
-      />
+      />}
       <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap', marginBottom: '4px' }}>
         <CommitField
           label="half angle across (rad)"

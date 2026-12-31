@@ -23,6 +23,8 @@ import { KpiShownWords } from './KpiShown.jsx'
 import { Mark } from '../Chrome/Mark.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { legWords, noCycleWords, paceWords, slipWords, touchWords } from '../../view/CycleWords.js'
+import { EVIDENCE, poseClaimOf } from '../../context/PoseEvidence.js'
+import { evidenceWords } from '../../view/EvidenceWords.js'
 import { againWords, howWords, isAsked, shareWords, soFarWords, isYes, LYING, supplyCount, supplyWords } from '../../view/SupplyWords.js'
 import { changesTitle, changeWords, whyShort, whyWords } from '../../view/WhyWords.js'
 import { ConditionField } from './ApprovalFields.jsx'
@@ -303,6 +305,17 @@ function Why({ check, onShow }) {
       {questionParts(asked).map((p, i) => 'words' in p ? <span key={i}>{p.words}</span> : <Name key={i} thing={p} onShow={onShow} />)}
       {asked.why.map(w => ` · ${w}`).join('')}
     </>
+  )
+}
+
+/** What another tool says about the pose the arm is shown in (ADR-259), over the reasons of the answer, which it does not change. */
+function PoseChecked({ evidence }) {
+  const { says, tone, more } = evidenceWords(evidence)
+  return (
+    <div data-pose-checked={evidence.kind} role="status" style={{ marginBottom: '4px' }}>
+      <div style={{ color: tone === 'caution' ? COLOR.cautionTone : COLOR.textPrimary }}>{says}</div>
+      {more.map(m => <div key={m}>{m}</div>)}
+    </div>
   )
 }
 
@@ -595,7 +608,7 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow, onChoose }) {
   const said = requirement ?? check, words = said && provisionalWords(bar.numbers, said.ref)
   const doubt = words && <div data-many-provisional style={{ color: COLOR.cautionTone }}>{words}</div>
   const doubtOfSupply = provisionalWords(bar.numbers, FOR_SUPPLY)
-  const why = set ? <KeptSet key={set.ref} set={set} bar={bar} narrow={narrow} onNote={note => callbacks.onNoteSet?.(set.ref, note)} /> : requirement ? <><WhyNumber row={requirement} />{doubt}</> : check ? <><Why check={check} onShow={onShow} />{doubt}</>
+  const why = set ? <KeptSet key={set.ref} set={set} bar={bar} narrow={narrow} onNote={note => callbacks.onNoteSet?.(set.ref, note)} /> : requirement ? <><WhyNumber row={requirement} />{doubt}</> : check ? <>{bar.evidence && <PoseChecked evidence={bar.evidence} />}<Why check={check} onShow={onShow} />{doubt}</>
     : isChosen(bar, 'supply', 'supply') ? <div data-supply-says>{bar.supply?.places ? supplyWords(bar.supply) : bar.supply?.blockedBy ? `Not said yet: ${bar.supply.blockedBy.join(', ')}.` : 'Asking for every part…'}{doubtOfSupply && <div style={{ color: COLOR.cautionTone }}>{doubtOfSupply}</div>}</div>
     : knob ? <Meaning knob={knob} places={bar.places[knob.ref]} formulas={formulaWords(bar.following, knob.ref)} onShow={onShow} /> : null
   const deciding = isChosen(bar, 'decide', 'decide'), stopped = !deciding && why === null && bar.why
@@ -615,6 +628,7 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow, onChoose }) {
           </div>
         )}
       {set && button({ 'data-remove-set': set.label }, 'Remove', () => callbacks.onRemoveSet?.(set.ref), COLOR.border)}
+      {check && poseClaimOf(check) !== null && button({ 'data-check-pose': '', disabled: !bar.told || bar.evidence?.kind === EVIDENCE.ASKING, title: 'Have another tool look at the pose the arm is shown in' }, 'Check pose', () => callbacks.onCheckPose?.(), COLOR.border)}
       {deciding || why !== null ? button({ 'data-why-close': '' }, 'Back', onBack, COLOR.border)
         : stopped ? button({ 'data-why-all': '' }, 'All of it', e => e.currentTarget.closest('[data-many-bar]').querySelector('[data-why]')?.scrollIntoView({ block: 'start' }), COLOR.border)
         : proposal.saves ? button({ 'data-save-decided': '' }, proposal.press, () => callbacks.onExportCtxJson?.(), COLOR.factTone)

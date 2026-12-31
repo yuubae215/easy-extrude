@@ -20,8 +20,7 @@
  *
  * Asked without a `start` it plans the carrying alone, from the hold to the hold (`can_carry`, ADR-222).
  *
- * Not judged: the arm against itself, the fingers closing (the jaw is asked open), whether the
- * part slips.
+ * Not judged: the fingers closing (the jaw is asked open), whether the part slips.
  *
  * Units: mm, radians.
  *
@@ -30,7 +29,7 @@
 
 import { armFormOf, sameForm, withinJointLimits } from './urKinematics.js'
 import { firstHit, JOINT_STEP } from './approachSurvey.js'
-import { posedParts, touches, axesOf } from './armBody.js'
+import { posedParts, selfHit, touches, axesOf } from './armBody.js'
 import { holdsAt, HELD_PART } from './gripSurvey.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { quaternionFromBasis } from '../domain/visionCamera.js'
@@ -87,10 +86,13 @@ export function* planCycle(o) {
       const asked = { obstacles: o.obstacles, clearance: o.clearance, target: beside && { ref: part.ref, box: beside } }
       const hit = beside ? firstHit(asked, all, []) : firstHit(asked, [], all)
       if (hit) return { ...hit, at: i / n }
-      if (!held) continue
-      const inHand = tool.find(p => p.part === HELD_PART)
-      const by = o.obstacles.find(b => touches(inHand, b.box, b.clearance ?? o.clearance))
-      if (by) return { by: by.ref, part: HELD_PART, at: i / n }
+      if (held) {
+        const inHand = tool.find(p => p.part === HELD_PART)
+        const by = o.obstacles.find(b => touches(inHand, b.box, b.clearance ?? o.clearance))
+        if (by) return { by: by.ref, part: HELD_PART, at: i / n }
+      }
+      const own = selfHit(o.arm.body, o.base, [...posed.fixed, ...arm, ...tool])
+      if (own) return { ...own, at: i / n }
     }
     return null
   }
@@ -245,7 +247,7 @@ export function fallFrom(cycle, joints, { body, base, handLength, obstacles }) {
 }
 
 /** The part in the hand as one more thing bolted to the flange, metres as every part of the arm. */
-function heldInFlange({ position: c, rotation }, size, handLength) {
+export function heldInFlange({ position: c, rotation }, size, handLength) {
   return { part: HELD_PART, round: false, rotation, center: [mmToM(c.x), mmToM(c.y), mmToM(c.z + handLength)], half: [size.x, size.y, size.z].map(s => mmToM(s / 2)) }
 }
 

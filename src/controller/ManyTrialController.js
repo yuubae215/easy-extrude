@@ -6,7 +6,9 @@
  * It also has the arm play one cycle with these values (ADR-221): `CyclePlayer` says which moment,
  * and here the arm, the jaw and the part are brought to it.
  *
- * Sole owner of the worker, the drawn ghosts, the tried tools and the part a cycle carries; all of them live from `open`
+ * It has the pose of an answer looked at by another tool (ADR-259): asked by a press, told beside the answer, and gone when either changes.
+ *
+ * Sole owner of the workers, the drawn ghosts, the tried tools and the part a cycle carries; all of them live from `open`
  * to `close` (原則 #9).
  */
 import { TrialView } from '../view/TrialView.js'
@@ -14,6 +16,8 @@ import { asksTheSame, sameValues, setLabel } from '../context/ValueSets.js'
 import { startOf } from '../context/ManyTrial.js'
 import { armCheckPose } from '../context/SensingCheckOffers.js'
 import { openManyTrial } from '../service/ManyTrialClient.js'
+import { openProof } from '../service/ProofClient.js'
+import { EVIDENCE, evidenceOf, poseClaimOf } from '../context/PoseEvidence.js'
 import { FLOW_NODE_ARRANGEMENT } from '../domain/flowNode.js'
 import { TAKEN } from '../context/SupplySurvey.js'
 import { cycleAsked } from '../context/CycleTrial.js'
@@ -29,8 +33,9 @@ import { CyclePlayer } from './CyclePlayer.js'
  *   hasCycle: boolean, answered: boolean, fixed: string[], requirements: object[], checks: object[], open: string[],
  *   ranges: Record<string, {ranges: {from: number, to: number}[], current: boolean}>,
  *   proposal: {kind: 'not_asked'}|{kind: 'searching'}|import('../context/TrialProposal.js').Found|import('../context/TrialProposal.js').None,
- *   sets: KeptSet[], holder: {ref: string, name: string, arrangement: string|null, seed: number, lean: import('../context/TrayLean.js').Lean|null}|null, supply: ((import('../context/SupplySurvey.js').Supply|{blockedBy: string[]}) & {current: boolean})|null, place: number|null, why: {place: number, current: boolean, why: import('../context/WhyNot.js').Why, changes: import('../context/WhyNot.js').Change[]|null}|null, emptying: {gone: number[], seconds: number|null, left: object[]|null}|null, told: boolean, decided: boolean, refusal: string|null, along: string[], chosen: {kind: 'answer'|'value'|'set'|'decide'|'supply'|'group', ref: string}|null, shown: string|null}} ManyBar
+ *   sets: KeptSet[], holder: {ref: string, name: string, arrangement: string|null, seed: number, lean: import('../context/TrayLean.js').Lean|null}|null, supply: ((import('../context/SupplySurvey.js').Supply|{blockedBy: string[]}) & {current: boolean})|null, place: number|null, why: {place: number, current: boolean, why: import('../context/WhyNot.js').Why, changes: import('../context/WhyNot.js').Change[]|null}|null, emptying: {gone: number[], seconds: number|null, left: object[]|null}|null, told: boolean, decided: boolean, refusal: string|null, along: string[], chosen: {kind: 'answer'|'value'|'set'|'decide'|'supply'|'group', ref: string}|null, evidence: import('../context/PoseEvidence.js').Evidence|null, shown: string|null}} ManyBar
  *   `following` — the numbers the values decide by a formula; `numbers` — what only the real machine can tell; `drives` — what closes each jaw; `holder` — the tray the carried part lies in, `supply` — the part at every place it may lie at, `place` — the one of them the arm goes for, `why` — what stops that one, null while it is a yes or not told yet; `emptying` — the tray while one after another is taken: those `gone`, in how long, and `left` once no more can be; `moved` — the value somebody moved last, null when all were set at once; `hasCycle` — the document says where a part is put down, so a cycle can be played; `answered` — false until the first answers are in; `fixed` — the values somebody locked: nothing proposed moves them, nor a slider; `current` — false while a range is still the one of the values before;
+ *   `evidence` — what another tool says about the pose of the answer that is read about; null = nobody has asked (ADR-259)
  *   `told` — the answers are about these values, not the ones before; `decided` — the values it was opened with are decided and approved; `refusal` — what stands in the way of deciding on these values (ADR-219); `along` — what is decided along with them; `sets` — the kept sets of the document; `chosen` — the answer, the value, the set or the group of answers somebody pressed to read about; `shown` — the check whose pose the arm stands in
  */
 
@@ -85,8 +90,8 @@ export class ManyTrialController {
     const kept = Object.fromEntries(Object.entries(values ?? {}).filter(([ref]) => ref in start))
     const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e.message), () => this._deps.inPlace())
     this._on = {
-      client, view: this._deps.createView(), run: 0, tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(), things: [], frame: null, part: null, next: null, asked: '', lying: { places: null, goes: null, emptying: null, target: null, parts: [] },
-      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, following: this._deps.ctxService.followingOf({ ...start, ...kept }), numbers: this._deps.ctxService.machineNumbersOf(), drives: this._deps.ctxService.jawDrivesOf(), moved: moved !== null && moved in start ? moved : null, hasCycle: cycleAsked(this._deps.ctxService.getDoc()) !== null, answered: false, fixed: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, holder: this._deps.ctxService.holderOfCarried(), supply: null, place: null, why: null, emptying: null, sets: [], told: false, ...this._deps.ctxService.standingOf(start, { ...start, ...kept }), chosen: null, shown: null },
+      client, proof: openProof(), view: this._deps.createView(), run: 0, tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(), things: [], frame: null, part: null, next: null, asked: '', lying: { places: null, goes: null, emptying: null, target: null, parts: [] },
+      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, following: this._deps.ctxService.followingOf({ ...start, ...kept }), numbers: this._deps.ctxService.machineNumbersOf(), drives: this._deps.ctxService.jawDrivesOf(), moved: moved !== null && moved in start ? moved : null, hasCycle: cycleAsked(this._deps.ctxService.getDoc()) !== null, answered: false, fixed: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, holder: this._deps.ctxService.holderOfCarried(), supply: null, place: null, why: null, emptying: null, sets: [], told: false, ...this._deps.ctxService.standingOf(start, { ...start, ...kept }), chosen: null, evidence: null, shown: null },
     }
     client.send(many.request)
     this._ask(this._on.bar.moved)
@@ -188,6 +193,24 @@ export class ManyTrialController {
     const { bar } = this._on
     if (kind === 'answer') this._player.stop()   // its pose is asked for
     this._show({ chosen: bar.chosen?.kind === kind && bar.chosen.ref === ref ? null : { kind, ref } })
+  }
+
+  /** The pose of the answer that is read about is looked at by another tool. The answer and the count stay what they are. */
+  async checkPose() {
+    const on = this._on, check = on?.bar.told && on.bar.chosen?.kind === 'answer' && on.bar.checks.find(c => c.ref === on.bar.chosen.ref), claim = check && poseClaimOf(check)
+    if (!claim || on.bar.evidence?.kind === EVIDENCE.ASKING) return
+    this._player.stop()   // the pose that is asked about is the one that is shown
+    const asking = { kind: EVIDENCE.ASKING }
+    this._show({ evidence: asking })
+    let evidence
+    try {
+      const { question, notHanded } = this._deps.ctxService.poseQuestionOf(check, on.bar.values)
+      evidence = evidenceOf(claim, await on.proof.ask(question), notHanded)
+    } catch (e) {
+      evidence = { kind: EVIDENCE.CANNOT_TELL, reason: e.message }
+    }
+    // Another value, another answer or a closed bar since: this is about nothing that is there.
+    if (this._on === on && on.bar.evidence === asking) this._show({ evidence })
   }
 
   /** @param {string|null|undefined} tcpId  a scene id @returns {{mount: object, hand: object|null, carried: Map<string, import('../domain/carriedFrames.js').Pose>}|null}  `carried` by scene id */
@@ -342,6 +365,7 @@ export class ManyTrialController {
     if (!this._on) return
     this._player.stop()
     this._on.client.close()
+    this._on.proof.close()
     for (const part of this._on.lying.parts) part.dispose()
     this._on.view.dispose()
     this._deps.drawDecided(this._on.away, true)
@@ -353,7 +377,7 @@ export class ManyTrialController {
     const { bar } = this._on
     // A knob's range depends on the others only: moving one leaves its own as it is.
     const ranges = Object.fromEntries(Object.entries(bar.ranges).map(([ref, r]) => [ref, { ...r, current: r.current && ref === moved }]))
-    this._on.bar = { ...bar, values, following: this._deps.ctxService.followingOf(values), moved, ranges, proposal: NOT_ASKED, supply: bar.supply && { ...bar.supply, current: false }, why: bar.why && { ...bar.why, current: false }, emptying: bar.emptying && NOTHING_GONE, chosen, told: false, ...this._deps.ctxService.standingOf(bar.start, values) }
+    this._on.bar = { ...bar, values, evidence: null, following: this._deps.ctxService.followingOf(values), moved, ranges, proposal: NOT_ASKED, supply: bar.supply && { ...bar.supply, current: false }, why: bar.why && { ...bar.why, current: false }, emptying: bar.emptying && NOTHING_GONE, chosen, told: false, ...this._deps.ctxService.standingOf(bar.start, values) }
     this._ask(moved)
     this._deps.setBar(this._on.bar)
   }
@@ -401,6 +425,7 @@ export class ManyTrialController {
   _show(more) {
     const on = this._on
     const bar = { ...on.bar, ...more }
+    if (bar.chosen !== on.bar.chosen || bar.checks !== on.bar.checks) bar.evidence = null
     const posed = bar.checks.filter(c => armCheckPose(c) !== null)
     const pressed = bar.chosen?.kind === 'answer' ? bar.chosen.ref : null
     const pictured = bar.requirements.find(r => r.ref === pressed)?.requirement.kpi, readFrom = pictured?.shows?.check ?? pictured?.measuredBy

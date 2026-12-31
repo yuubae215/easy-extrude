@@ -1,0 +1,169 @@
+GOALS adr260_the_arm_may_not_touch_itself
+
+goal AYesStandsClearOfTheArmItself
+uuid bdce2b90-0257-47bb-a150-9a76f85f4a13
+summary "ADR-260 は L_blind を下げる: 腕が自分に当たる姿勢に yes と言わず、当たらない姿勢があればそれを使う"
+state Approved
+labels schema-adr, adr-260, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-260-the-arm-may-not-touch-itself.md"
+
+    context OnlyTheSurroundingsWereAsked
+    uuid 2a4c9fd7-3748-4148-ab33-34850cde705a
+    summary "現状: 当たりはまわりの物とだけ見ていて、土台に近い所で前腕や手首が肩の柱に入る姿勢にも yes と言う (2026-12-31)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 31d4f1f5-d918-4be5-ab42-3b08c6b68586
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid fa1d0847-cdfa-4017-ac09-6d17cb798903
+        summary "結論まで安く速く着く: 今の姿勢の検査に 1 つ問いを足し、見本の答えが変わるかを数える"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid f47b9c78-c07d-4c04-a377-c659c661eaed
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 87e75d44-5436-4b07-bb06-2279d2fa7b59
+                summary "1 段で、近い所の当たる姿勢だけが外れ、当たらない姿勢が残ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 496dac3b-65ae-4ad8-9708-efc55fff5f54
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 8a8a989c-e64c-4626-a2ca-ab55d62b71f6
+                    summary "近い所で片方の手首だけが当たり、遠い所ではどれも当たらないことを問う"
+                    artifacts
+                    - "src/robotics/selfHit.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 21868359-44c1-46c5-9f4c-5acc3aed3d69
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 1a5f156c-ed6c-4a8c-9a4a-a838648fb7d6
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 42baa456-da0b-4653-9a9c-a927a67645d3
+                summary "間に関節が 2 つ以上ある組を全部見て、いつも重なる組は形から求めて外す"
+                labels decision-D1
+
+                    context D1Form
+                    uuid f16f27a6-79c2-46cd-b8de-c3b9440d3975
+                    summary "一般形: 隣接リンクを外した全組の干渉判定 (MoveIt の Setup Assistant が作る表と同じ考え)"
+
+                    justification D1Rejected
+                    uuid 8b5b5cbe-fd36-4c3c-b3ba-b3c758abf975
+                    summary "却下: ロボットごとに見ない組の表を持つ — 描いた形から決まるものを二重に持つ"
+
+                    solution D1Evidence
+                    uuid 7643faf1-60c9-4f29-a731-94ca3e66c37b
+                    summary "隣と、いつも重なる組だけが外れることを問う"
+                    artifacts
+                    - "src/robotics/selfHit.test.js"
+
+                goal D2Decision
+                uuid 17610821-3638-4b82-b7cd-9d5c8819f63d
+                summary "当たりは触れることで、余裕は 0 mm"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 8916f960-c43d-45db-b10a-ac2350a65603
+                    summary "一般形: 凸な形どうしの分離軸の判定。崩れ: 形は描いた円柱で、実機の外形ではない"
+
+                    justification D2Rejected
+                    uuid 1731113c-585f-4cf4-9273-9a61769fda3f
+                    summary "却下: 決めた離す距離を腕の組にも求める — 造りのうえで近い組が、いつも no になる"
+
+                    solution D2Evidence
+                    uuid 349841e3-5057-468d-bb25-143cbfcae415
+                    summary "円柱どうしの判定が、全部の軸を見る判定より多く当たりと言わないことを問う"
+                    artifacts
+                    - "src/robotics/selfHit.test.js"
+
+                goal D3Decision
+                uuid c6be773a-2bea-4bd0-b7d8-642470fb4cfe
+                summary "当たる姿勢だけを外し、別の姿勢でできるなら yes のまま"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 455b1105-0554-4330-a2fe-2a8a361786e2
+                    summary "一般形: 逆運動学の枝ごとの判定"
+
+                    justification D3Rejected
+                    uuid d22892fc-fa02-4f28-bf94-1a6712b7b999
+                    summary "却下: 手先までの距離の式で決める — 手の形や傾きが変わると外れる"
+
+                    solution D3Evidence
+                    uuid c8caba28-003a-4697-b73f-c2c0b60988d4
+                    summary "残る姿勢があれば yes、無ければ no になることを問う"
+                    artifacts
+                    - "src/robotics/selfHit.test.js"
+
+                goal D4Decision
+                uuid c293920a-c313-4ae8-b003-55325ab73a59
+                summary "わけの文は先にまわりの物を言い、腕の部分は引用符を付けない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 927b44fa-8f5a-47a7-a41d-34ae98473fc6
+                    summary "一般形: 直せる原因を先に言う"
+
+                    justification D4Rejected
+                    uuid d3e82b45-2fdb-45de-ba82-ebe39c3ab017
+                    summary "却下: 腕どうしを先に言う — 動かせる物が見えなくなる"
+
+                    solution D4Evidence
+                    uuid e5ea52c2-b5c9-4d1c-b4d7-e3944a2331b1
+                    summary "まわりの物が先に言われることと、文の形を問う"
+                    artifacts
+                    - "src/robotics/selfHit.test.js"
+
+                goal D5Decision
+                uuid 0796fddc-ace4-44ad-a636-2e423595467d
+                summary "自己干渉の no は、別の道具への問いに渡さない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 9e829a74-d41e-4de1-8ffd-921193c7ceb7
+                    summary "一般形: 問いの範囲の外は、答えを求めない"
+
+                    justification D5Rejected
+                    uuid 6b59a218-6ef8-425c-8132-f3abb2300ccf
+                    summary "却下: 今の問いのまま渡す — まわりの物しか聞かないので、いつも食い違いと出る"
+
+                    solution D5Evidence
+                    uuid f8bd710c-2848-4e18-959c-6a2b87617915
+                    summary "自己干渉の答えが主張を持たないことを問う"
+                    artifacts
+                    - "src/robotics/selfHit.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid b2cd7378-b2da-45c8-8821-c49436183045
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 181f8100-9861-4c37-a285-636f2261040c
+            summary "残しと崩れごとに論じる"
+
+                goal TheDrawnArmIsJudged
+                uuid 41b2b0ca-995f-4ae8-b1da-7ce9786cf7fc
+                summary "描いた円柱で判定し、実機の外形やケーブルは見ないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenTheRealArmDiffers
+                    uuid bb6fd6b2-244c-4d1b-bac2-f7807d6b0eeb
+                    summary "崩れを開き直す条件: yes と出た姿勢で実機が自分に当たった、または no の姿勢を実機が余裕を持って取れた"
+
+                    solution ItIsWrittenDown
+                    uuid fca1c920-a094-4f81-8eb9-7bcf185ee570
+                    summary "ADR-260 が、払うものとして境目の数 mm の違いを書く"
+                    artifacts
+                    - "docs/adr/ADR-260-the-arm-may-not-touch-itself.md"

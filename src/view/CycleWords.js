@@ -1,6 +1,7 @@
 /** CycleWords — what is said of a cycle while it plays (ADR-221). Pure. */
 import { LEG } from '../robotics/cyclePath.js'
 import { HELD_PART } from '../robotics/gripSurvey.js'
+import { touched } from '../context/SensingCheckOffers.js'
 import { emptiedWords, howWords } from './SupplyWords.js'
 import { panelNumber } from './PanelNumbers.js'
 
@@ -19,7 +20,7 @@ export function legWords(phase) {
 
 /** `the held part touches “Tray” here, while carrying the part`. */
 export const touchWords = ({ by, part, phase }) =>
-  `The ${part === HELD_PART ? 'part in the hand' : part.replaceAll('_', ' ')} touches “${by}” here. ${legWords(phase)} is not clear.`
+  `The ${part === HELD_PART ? 'part in the hand' : part.replaceAll('_', ' ')} touches ${touched(by)} here. ${legWords(phase)} is not clear.`
 
 /** What becomes of the part (ADR-228 D6): never lifted, or lost on the way, by its weight alone or by how fast it goes. */
 export function slipWords({ phase, by, how }) {

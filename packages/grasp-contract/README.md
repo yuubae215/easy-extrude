@@ -8,9 +8,12 @@ both derive/validate from it.
 
 | Repo | Job | What never leaks out of it |
 |---|---|---|
-| **private** | Proof/search API logic (grasp solving, equivalence evidence) | Internal representations, solver details |
+| **private** | Search API logic (grasp solving) | Internal representations, solver details |
 | **public** | Playful, game-feel UI + BFF that makes data entry painless | Presentation (approach vectors, ghost colors, animation) — derived client-side, never on the wire |
 | **contract** (this repo) | The canonical contract schema, and nothing else | — it has no code to leak; it depends on nothing |
+
+A function that answers a check with its evidence is not kept private: it is asked over
+`packages/proof-contract`, and anybody can add one (ADR-259).
 
 Both other repos depend on this one; this one depends on neither. The schema is
 the source of truth: consumers generate types, they do not redefine the

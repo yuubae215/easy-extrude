@@ -84,6 +84,8 @@ test('追跡中の全ファイルが宣言済みレイヤに落ちる (未分類
 test('contract は packages/ の一般規則より先に判定される (具体 → 一般)', () => {
   // 順序が壊れると contract レイヤが root に落ち、契約変更が分析から消える。
   assert.deepEqual(layersForPaths(['packages/grasp-contract/contract-version.json']), ['contract']);
+  assert.deepEqual(layersForPaths(['packages/proof-contract/contract-version.json']), ['contract']);
+  assert.deepEqual(layersForPaths(['packages/proof-rapier/index.js']), ['front']);
 });
 
 test('複数レイヤは重複排除してソート結合される (順序は入力に依存しない)', () => {

@@ -1718,6 +1718,16 @@
             }
           }
         },
+        "equipment": {
+          "description": "ADR-258 (additive): which arm, hand or camera of the equipment list this is, by model and version. Mirrors layout-1.1 `entity.equipment`. The numbers stay written on the entity (and in the facts it reads), so the file says the same whatever becomes of the list; a newer version changes nothing until somebody takes it. Whether the numbers are still those of that version is read, never stored. Only on a robot base, a robot tcp or a camera. Absent = nobody said which one it is.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["model", "rev"],
+          "properties": {
+            "model": { "type": "string", "minLength": 1, "description": "The model name, as the list has it." },
+            "rev": { "type": "integer", "minimum": 1, "description": "The version of its row in the list." }
+          }
+        },
         "robotModel": {
           "description": "ADR-179 D1: WHICH ARM a robot base is. Mirrors layout-1.1 `entity.robotModel`. Absent = UNDECLARED (ADR-179 D2).",
           "enum": [

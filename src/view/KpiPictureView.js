@@ -276,7 +276,7 @@ export class KpiPictureView {
 
   /** How many ways to hold the part end how, and one the arm cannot do: as far as it gets drawn whole, the rest of the straight way dashed. */
   _holds(picture) {
-    const { ways, ends, stuck, shown, part } = picture, words = holdWords(picture)
+    const { ways, ends, stuck, touch, shown, part } = picture, words = holdWords(picture)
     this._points = part.position ? cornersOf(part) ?? [vec(part.position)] : []
     if (stuck) {
       const tip = vec(stuck.tip), on = (/** @type {number} */ far) => tip.clone().addScaledVector(vec(stuck.away), far), stop = on(stuck.along ?? 0)
@@ -284,6 +284,11 @@ export class KpiPictureView {
       if (stuck.of) this._line([stop, on(stuck.of)], { width: 3, dash: '7 5', color: COLOR.cautionTone })
       this._points = [...this._points, tip, on(stuck.of ?? 0)]
       this._mark(stop, words.spot, COLOR.cautionTone, COLOR.cautionTone, { 'data-stuck': stuck.why })
+    }
+    if (touch) {
+      const place = vec(touch.place)
+      this._points = [...this._points, place]
+      this._mark(place, words.spot, COLOR.cautionTone, COLOR.cautionTone, { 'data-touch': '' })
     }
     const left = 10 + HOLDS.name * LETTER + 6, top = 28, width = Math.max(left + HOLDS.all + 6 + HOLDS.count * LETTER + HOLDS.ring + 4, 18 + HOLDS.letters * LETTER)
     this._plate = { width, height: top + (ends.length + 1) * HOLDS.row + 10 }
@@ -297,8 +302,8 @@ export class KpiPictureView {
     })
     // Under the list the same ring says what the one in the 3D view is.
     const y = top + ends.length * HOLDS.row + 4
-    if (stuck) this._ring(15, y + 7, inset)
-    this._text(words.under, stuck ? 26 : 10, y + 11, COLOR.textPrimary, inset)
+    if (shown) this._ring(15, y + 7, inset)
+    this._text(words.under, shown ? 26 : 10, y + 11, COLOR.textPrimary, inset)
   }
 
   /** The ring of a place in the 3D view, beside the words that are about it. */

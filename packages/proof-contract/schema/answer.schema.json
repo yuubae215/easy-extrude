@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://easy-extrude.dev/proof-contract/answer.schema.json",
+  "title": "Answer of a proof function, with its evidence",
+  "description": "`pass` and `fail` are answers; `blocked` is none, and says why. Who answers, how, with which numbers, and what was not looked at are part of every answer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contractVersion", "question", "status", "by", "method", "numbers", "assumes", "leavesOut"],
+  "properties": {
+    "contractVersion": { "const": 1 },
+    "question": { "const": "pose_is_clear" },
+    "status": { "enum": ["pass", "fail", "blocked"] },
+    "reason": { "description": "Why there is no answer, in words for a person.", "type": "string", "minLength": 1 },
+    "by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version"],
+      "properties": { "id": { "description": "The name of the package.", "type": "string", "minLength": 1 }, "version": { "type": "string", "minLength": 1 } }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name"],
+      "properties": {
+        "kind": { "description": "A formula, shapes laid against each other, a simulation, many draws of chance, or a measurement.", "enum": ["formula", "geometry", "simulation", "sampling", "measurement"] },
+        "name": { "description": "The tool, as people call it.", "type": "string", "minLength": 1 },
+        "ref": { "description": "Where to read about it.", "type": "string", "format": "uri", "pattern": "^https://" }
+      }
+    },
+    "numbers": {
+      "description": "For `pose_is_clear`, smallest value first: the nearest pair of names, and with it every pair that is too close.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "value", "needed", "unit", "between"],
+        "properties": {
+          "name": { "const": "gap" },
+          "value": { "description": "The shortest distance between the two. Below 0: how far one is in the other.", "type": "number" },
+          "needed": { "description": "More than this was asked for.", "type": "number" },
+          "unit": { "const": "mm" },
+          "between": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["moving", "standing"],
+            "properties": { "moving": { "type": "string", "minLength": 1 }, "standing": { "type": "string", "minLength": 1 } }
+          }
+        }
+      }
+    },
+    "assumes": { "description": "What it took as given, in words for a person.", "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "leavesOut": { "description": "What it did not look at, in words for a person.", "type": "array", "items": { "type": "string", "minLength": 1 } }
+  },
+  "if": { "properties": { "status": { "const": "blocked" } } },
+  "then": { "required": ["reason"], "properties": { "numbers": { "type": "array", "maxItems": 0 } } },
+  "else": { "not": { "required": ["reason"] } }
+}

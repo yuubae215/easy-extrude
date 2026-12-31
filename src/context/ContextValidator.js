@@ -115,6 +115,7 @@ import { layoutForChecks, navigate, predicateForChecks } from './LayoutReference
 import { againstErrors } from './ValueAgainst.js'
 import { valueSetIssues } from './ValueSets.js'
 import { outcomeIssues } from './Outcomes.js'
+import { equipmentIssues } from './Equipment.js'
 import { approvalIssues } from './Approvals.js'
 
 export { navigate } from './LayoutReferences.js'
@@ -673,6 +674,9 @@ export function validateContext(ctx, { armOf = null } = {}) {
 
   // ── R18: how the project turned out (ADR-254) ────────────────────────────────
   errors.push(...outcomeIssues(ctx))
+
+  // ── R19: which row of the equipment list a thing is (ADR-258) ────────────────
+  errors.push(...equipmentIssues(ctx))
 
   // ── R5: blocked acceptance checks ────────────────────────────────────────────
   for (const check of ctx.acceptance ?? []) {

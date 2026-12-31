@@ -16,6 +16,7 @@ import { CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
 import { carryUnder, decisionOnVariable, heldCheckOf, layoutForChecks, ON_THE_WAY, pictureUnder, predicateForChecks, variablesDecidedBy, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { answerCheck, judgeInLayout, needsAnArm } from './PoseChecks.js'
+import { withNearest } from './GripPreconditions.js'
 import { MalformedPredicate } from './PredicateEngine.js'
 import { MalformedSensingPredicate } from './SensingPreconditions.js'
 import { withUnseenBodies } from './ArmPreconditions.js'
@@ -237,6 +238,14 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
     /** What the arm does for the part at one of those places. @param {Values} values @param {number} index */
     planAt: (values, index) => { const asked = supplyAsked(values); return asked && planAt(asked, index) },
     questions: /** @type {Question[]} */ (questions),
+    /** Answers to these values as they are shown: a "no" about holding with the way that came nearest (ADR-255 D8). @param {Values} values @param {Map<string, Answer>} answers @returns {[string, Answer][]} */
+    toShow: (values, answers) => {
+      const { doc: tried, layout } = at(values), found = new Map()
+      return [...answers].map(([id, a]) => {
+        const check = tried.acceptance?.find(c => c.ref === id)
+        return [id, check ? withNearest(predicateForChecks(check.predicate, tried), layout, armOf, found, a) : a]
+      })
+    },
     /**
      * What can be worked out with these values alone (ADR-254): the number of each requirement, how long
      * each cycle lasts, and how many times the needed force each hand holds with. A question that

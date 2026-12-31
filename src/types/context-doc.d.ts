@@ -892,6 +892,19 @@ export interface HydratedEntity {
     turns?: (90 | 180 | 270)[];
   };
   /**
+   * ADR-258 (additive): which arm, hand or camera of the equipment list this is, by model and version. Mirrors layout-1.1 `entity.equipment`. The numbers stay written on the entity (and in the facts it reads), so the file says the same whatever becomes of the list; a newer version changes nothing until somebody takes it. Whether the numbers are still those of that version is read, never stored. Only on a robot base, a robot tcp or a camera. Absent = nobody said which one it is.
+   */
+  equipment?: {
+    /**
+     * The model name, as the list has it.
+     */
+    model: string;
+    /**
+     * The version of its row in the list.
+     */
+    rev: number;
+  };
+  /**
    * ADR-179 D1: WHICH ARM a robot base is. Mirrors layout-1.1 `entity.robotModel`. Absent = UNDECLARED (ADR-179 D2).
    */
   robotModel?: "ur5e" | "ur20";

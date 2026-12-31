@@ -523,6 +523,10 @@ export const useUIStore = create((set, get) => ({
   // {face: 'list', results, inFile, kept, …} | null = closed. The one writer is OutcomeController.
   outcome: null,
 
+  // The equipment list (ADR-258): `rows` of the list, `project` = the arms, hands and cameras of the open document
+  // against it, `open` = the face shown ({face: 'list' | 'take' | 'edit', …}) or null. The one writer is EquipmentController.
+  equipment: { rows: [], project: [], open: null },
+
   // ══ Actions ════════════════════════════════════════════════════════════════
 
   actions: {
@@ -963,6 +967,7 @@ export const useUIStore = create((set, get) => ({
     })),
     setTemplateGalleryPreviews: (previews) => set({ templateGalleryPreviews: previews }),
     setOutcome: (outcome) => set({ outcome }),
+    setEquipment: (patch) => set(state => ({ equipment: { ...state.equipment, ...patch } })),
     setLaunchHomePlans: (plans) => set({ launchHomePlans: plans }),
 
     // ADR-058 — read-only seed doc retained when a project is forked from an

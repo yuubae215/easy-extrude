@@ -29,7 +29,7 @@
 import { inverseKinematics, isWristSingular, withinJointLimits, wrapAngle } from './urKinematics.js'
 import { continueFrom, NO_MOVE, stopBetween, whyNoPose } from './cannotMove.js'
 import { flangeTarget } from './graspPoseGauge.js'
-import { posedParts, touches, looksTheSameTurned } from './armBody.js'
+import { posedParts, selfHit, touches, looksTheSameTurned } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { mmToM, mToMM } from '../domain/worldUnits.js'
 
@@ -231,12 +231,19 @@ function attempt(o, point, from, q, solvedRoll) {
     const at = (/** @type {number} */ roll) => joints.map((x, i) => (i === last ? x + turnOf(roll) : x))
     hit = firstHit(o, parts.fixed, [])
     if (hit) { hit = { ...hit, stoppedAt: at(turns[0]) }; return false }
-    turns = turns.filter(roll => {
-      const t = parts.turning(turnOf(roll))
-      const h = toolAvoidsPart ? firstHit(o, [...t.arm, ...t.tool], []) : firstHit(o, t.arm, t.tool)
-      if (h) hit = { ...h, stoppedAt: at(roll) }
-      return h === null
-    })
+    const keep = (/** @type {(t: ReturnType<typeof parts.turning>) => {by: string, part: string}|null} */ hitOf) => {
+      turns = turns.filter(roll => {
+        const h = hitOf(parts.turning(turnOf(roll)))
+        if (h) hit = { ...h, stoppedAt: at(roll) }
+        return h === null
+      })
+    }
+    keep(t => (toolAvoidsPart ? firstHit(o, [...t.arm, ...t.tool], []) : firstHit(o, t.arm, t.tool)))
+    if (!turns.length) return false
+    // What stands around is named first: the arm meets itself only where nothing else is in the way.
+    const own = selfHit(o.arm.body, o.base, parts.fixed)
+    if (own) { hit = { ...own, stoppedAt: at(turns[0]) }; return false }
+    keep(t => selfHit(o.arm.body, o.base, [...t.arm, ...t.tool], parts.fixed))
     return turns.length > 0
   }
 

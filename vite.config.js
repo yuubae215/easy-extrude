@@ -38,9 +38,9 @@ export default defineConfig({
   // both during `vite dev` and `vite build`.
   assetsInclude: ['**/*.wasm'],
 
-  // The STEP reader is first imported inside a worker (ADR-217). Left to be found there, the
+  // The STEP reader is first imported inside a worker (ADR-217), and so is Rapier (ADR-259). Left to be found there, the
   // dev server bundles it on the first import and reloads the page under the person's file.
-  optimizeDeps: { include: ['occt-import-js'] },
+  optimizeDeps: { include: ['occt-import-js', '@easy-extrude/proof-rapier > @dimforge/rapier3d-compat'] },
 
   build: {
     // Ensure the wasm-engine pkg output (src/engine/wasm/) is included in the build.

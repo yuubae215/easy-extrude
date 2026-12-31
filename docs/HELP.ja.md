@@ -76,6 +76,7 @@
 - [誰が・いつ・どんな条件で認めたかを見る](#誰がいつどんな条件で認めたかを見る)
 - [まだ決まっていない範囲を、3D で見る・変える](#まだ決まっていない範囲を3d-で見る変える)
 - [案件がどう落ち着いたかを残して、ほかの案件と比べる](#案件がどう落ち着いたかを残してほかの案件と比べる)
+- [ハンド・ロボット・カメラの数字を、全部の案件で 1 か所にまとめる](#ハンドロボットカメラの数字を全部の案件で-1-か所にまとめる)
 
 ---
 
@@ -666,3 +667,19 @@
 2. 動かした後は、同じプロジェクトを開いて、<b>After running</b> でもう一度記録します。
 3. 一覧は、<img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Results</b> を押します。
 4. 大事にする物が似た前の案件を見るには、<b>Record result</b> で D・Q・C・S を入れて、<b>Show</b> を押します。
+
+### ハンド・ロボット・カメラの数字を、全部の案件で 1 か所にまとめる
+
+**マウスで**
+
+1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Equipment</b> を押します。
+2. <b>In this project</b> の <b>Put its numbers in the list…</b> で、この案件の数字を台帳に入れます。<b>Choose from the list…</b> は、台帳の数字を案件に入れます。
+3. 数字が間違っていたら、型番を開いて <b>New version…</b> で直します。案件が勝手に変わることはありません。
+4. 前の版を使っている案件は、そう知らせます。<b>See what differs</b> で違いを見て、<b>Take these numbers</b> で取り込みます。
+
+**スマホで**
+
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Equipment</b> を押します。
+2. <b>In this project</b> の <b>Put its numbers in the list…</b> で、この案件の数字を台帳に入れます。<b>Choose from the list…</b> は、台帳の数字を案件に入れます。
+3. 数字が間違っていたら、型番を開いて <b>New version…</b> で直します。案件が勝手に変わることはありません。
+4. 前の版を使っている案件は、そう知らせます。<b>See what differs</b> で違いを見て、<b>Take these numbers</b> で取り込みます。

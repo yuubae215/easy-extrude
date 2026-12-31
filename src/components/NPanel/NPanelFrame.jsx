@@ -108,7 +108,7 @@ export function NPanelFrame({ data, part }) {
     <div>
       {/* The declarations this frame OWNS (ADR-164 D1): a robot's tcp carries
           its hand, a robot's base carries what is declared about the arm. */}
-      {robotRole === ROBOT_ROLE.TCP  && <HandDeclarations hand={hand ?? null} />}
+      {robotRole === ROBOT_ROLE.TCP  && <HandDeclarations hand={hand ?? null} frameId={entityId ?? null} />}
       {robotRole === ROBOT_ROLE.BASE && <ArmDeclarations robotId={entityId ?? null} />}
       {/* …and any other movable frame may BE a vision camera (ADR-164 D3). */}
       {!robotRole && !locked && !lookArea && !putPlace && <CameraDeclarations camera={camera ?? null} frameId={entityId ?? null} />}

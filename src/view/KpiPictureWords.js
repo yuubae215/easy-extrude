@@ -1,6 +1,7 @@
 /**
  * KpiPictureWords — what is written on and beside a KPI's picture in the 3D view (ADR-226). Pure.
  */
+import { missingRoom } from '../context/SensingCheckOffers.js'
 import { localizeOperator } from '../context/SynonymQuotient.js'
 import { noMoveShort } from '../context/NoMoveWords.js'
 import { panelNumber } from './PanelNumbers.js'
@@ -58,11 +59,11 @@ const END_WORDS = Object.freeze({ works: 'works', reach: 'out of reach', limit: 
  * that end so may be few, and it is still the one that came nearest (yuki's question of 2026-12-31: is this 6 what it hangs on?).
  * @param {import('../context/KpiPicture.js').HoldPicture} p
  */
-export const holdWords = ({ at, ways, ends, stuck, status }) => ({
+export const holdWords = ({ at, ways, ends, stuck, touch, status }) => ({
   title: `${ways} ${ways === 1 ? 'way' : 'ways'} to ${at === 'put' ? 'put it down' : 'take hold'}`,
   ends: ends.map(e => END_WORDS[e.end]),
-  spot: stuck && noMoveShort(stuck),
-  under: status === 'pass' ? 'one that works is enough' : stuck ? 'came nearest, shown in 3D' : ways === 0 ? 'no side fits the hand' : 'every way touches',
+  spot: touch ? touch.short === null ? 'touches' : `${missingRoom(touch.short)} more room needed` : stuck && noMoveShort(stuck),
+  under: status === 'pass' ? 'one that works is enough' : stuck || touch ? 'came nearest, shown in 3D' : ways === 0 ? 'no side fits the hand' : 'every way touches',
 })
 
 /** The two labels of a picture: what is there, and what is needed (null = no number is asked). */

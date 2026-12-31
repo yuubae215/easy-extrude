@@ -24,7 +24,7 @@
     "server:install": "pnpm --filter easy-extrude-bff install",
     "server:dev": "pnpm --filter easy-extrude-bff run dev",
     "server:start": "pnpm --filter easy-extrude-bff run start",
-    "test:contract": "pnpm --filter easy-extrude-bff run test:contract && pnpm --filter @easy-extrude/grasp-contract run test:contract",
+    "test:contract": "pnpm --filter easy-extrude-bff run test:contract && pnpm --filter @easy-extrude/grasp-contract run test:contract && pnpm --filter \"@easy-extrude/proof-*\" run test",
     "typecheck": "tsc --noEmit",
     "gen:types": "node scripts/gen-types.mjs",
     "gen:help": "node scripts/gen-help.mjs",
@@ -51,6 +51,7 @@
     "easy-extrude-layout": "./cli/index.js"
   },
   "dependencies": {
+    "@easy-extrude/proof-rapier": "workspace:*",
     "occt-import-js": "0.0.23",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

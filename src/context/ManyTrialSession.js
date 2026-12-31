@@ -100,7 +100,7 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     // What cannot be told with the first values lacks something else than a value, unless it waits for another answer to be yes.
     subject.open ??= new Set([...answers].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id))
     const { open } = subject
-    post({ kind: 'answers', run, answers: [...answers], open: [...open] })
+    post({ kind: 'answers', run, answers: asking.toShow(values, answers), open: [...open] })
     await count()
     if (run !== latest) return
     const survey = asking.supply(values), supply = survey && await finish(survey, run)

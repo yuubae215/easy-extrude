@@ -1,0 +1,11 @@
+{
+  "contractVersion": 1,
+  "question": "pose_is_clear",
+  "status": "blocked",
+  "reason": "this function reads version 1 of the contract",
+  "by": { "id": "@easy-extrude/proof-rapier", "version": "0.1.0" },
+  "method": { "kind": "geometry", "name": "Rapier", "ref": "https://rapier.rs" },
+  "numbers": [],
+  "assumes": [],
+  "leavesOut": []
+}

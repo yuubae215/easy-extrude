@@ -6,3 +6,7 @@ packages:
   # types/validators from it by name. Editing it is a deliberate versioned
   # act: schema changes require a contractVersion bump (CI contract-wall).
   - "packages/grasp-contract"
+  # What a proof function is asked and answers, and the first function that
+  # keeps to it (ADR-259). The function depends on the contract alone.
+  - "packages/proof-contract"
+  - "packages/proof-rapier"

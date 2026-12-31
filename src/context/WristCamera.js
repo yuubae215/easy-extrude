@@ -28,7 +28,7 @@ import { lookRectangle } from '../domain/lookPlace.js'
 import { rotateVec3, quatMul } from '../domain/rotateVec3.js'
 import { quaternionFromBasis } from '../domain/visionCamera.js'
 import { mToMM } from '../domain/worldUnits.js'
-import { posedParts } from '../robotics/armBody.js'
+import { posedParts, selfHit } from '../robotics/armBody.js'
 import { firstHit } from '../robotics/approachSurvey.js'
 import { solutionsForFlange } from '../robotics/gripSurvey.js'
 import { convexMeet, sightOf, solidOf } from '../robotics/convexMeet.js'
@@ -44,7 +44,7 @@ const crossOf = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z,
 const arr = (v) => /** @type {[number, number, number]} */ ([v.x, v.y, v.z])
 
 /** The tcp a check's camera hangs from, or null: the camera stands in the world, or on something else. */
-function tcpUnder(p, layout) {
+export function tcpUnder(p, layout) {
   if (p?.kind !== 'camera_sees') return null
   const entities = layout?.entities ?? []
   const camera = entities.find(e => e?.ref === p.camera)
@@ -145,7 +145,8 @@ export function readWristCamera(p, layout, armOf, enclosed) {
     for (const joints of solutions) {
       const posed = posedParts(arm.body, r.tool, r.base, joints)
       const last = posed.turning(0)
-      const h = firstHit({ obstacles, clearance: 0, target: null }, [], [...posed.fixed, ...last.arm, ...last.tool])
+      const all = [...posed.fixed, ...last.arm, ...last.tool]
+      const h = firstHit({ obstacles, clearance: 0, target: null }, [], all) ?? selfHit(arm.body, r.base, all)
       if (!h) clear.push(joints)
       hit ??= h
     }

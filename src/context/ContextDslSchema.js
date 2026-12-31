@@ -141,6 +141,12 @@
  *   approvals[]             one row for each approval: `{ref: "ap_1", of: {kind, ref?,
  *                           version?}, by?, at, values?, condition?}`. Only ever added to; an
  *                           approval from before has none (context/Approvals.js; R18).
+ *
+ * ADR-258 additive field (optional, still context/0.7 — same precedent):
+ *   specification.layout.entities[].equipment
+ *                           which row of the equipment list an arm, a hand or a camera is:
+ *                           `{model: "OnRobot RG2", rev: 2}`. The numbers stay on the entity,
+ *                           so the list never changes a project (context/Equipment.js; R19).
  */
 
 import { PROPOSAL_STATE, PROPOSAL_REF_PREFIX } from './Proposal.js'

@@ -221,6 +221,28 @@ artifacts
                     - "e2e/kpi-picture-phone.spec.js"
 
 
+                goal D8Decision
+                uuid 06b8ac96-2aff-48eb-be02-764aa3faf46b
+                summary "当たるだけの no では、足りないすき間がいちばん少ない掴み方を見せる"
+                labels decision-D8
+
+                    context D8Form
+                    uuid 6b619086-3a60-4269-b596-8d26289092fc
+                    summary "一般形: 条件を少しずつ緩め、最初に通るものを見せる"
+
+                    justification D8Rejected
+                    uuid 28a40042-aebf-4ecb-b14e-851881ba1bdb
+                    summary "却下: 肘が上でない掴み方を候補から外す — 上に棚があると、肘が下でないと通れない所がある"
+
+                    solution D8Evidence
+                    uuid 62e49b31-1f02-44c9-815b-799f426588e7
+                    summary "手で出した足りない量と合い、yes と no が変わらないことを問う"
+                    artifacts
+                    - "src/robotics/nearestTouch.test.js"
+                    - "src/context/KpiPicture.test.js"
+                    - "e2e/kpi-picture-phone.spec.js"
+
+
         goal TheTradeoffsAreNamed
         uuid a307cc94-befa-4a60-a636-2c53df889f65
         summary "折り合いが名指しされている"

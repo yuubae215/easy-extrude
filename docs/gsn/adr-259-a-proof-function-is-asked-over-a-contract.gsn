@@ -1,0 +1,191 @@
+GOALS adr259_a_proof_function_is_asked_over_a_contract
+
+goal AnotherToolLooksAtThePose
+uuid 65baf350-c7c6-4523-8fa8-3a87a9e30469
+summary "ADR-259 は L_blind を下げる: 自前の判定が見落とした当たりを、別の人の道具が同じ姿勢で見つけられる"
+state ToBeDeveloped
+labels schema-adr, adr-259, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-259-a-proof-function-is-asked-over-a-contract.md"
+
+    context NobodyElseLooked
+    uuid 35888d2c-3b46-4451-a365-dfc41fd22622
+    summary "現状: 判定は全部このリポジトリの実装で、外の道具が 1 つも入っていない。間違いは実機で当たるまで見えない (2026-12-31、PR #637 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 8b54cbb5-32b3-458c-9c55-d3b508770073
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 266ce4fb-0d5a-4b12-98cd-96dbb17ac405
+        summary "結論まで安く速く着く: 今の検査を載せ替える前に、1 つの姿勢の 1 つの問いで約束の形を試す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 706c7681-0d10-4da3-81af-9704d34e8acf
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 624831c3-106a-432b-9374-10f86cb9b82e
+                summary "1 段で、約束のデータだけから、外の道具が今の答えと比べられる答えを返せると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid bc3995ee-332e-4cd7-963c-c132a09f8766
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 42498d2c-a1a7-4d47-8949-4b69b283a04d
+                    summary "検査の種類ごとの yes と no の姿勢で、Rapier が今の答えと同じになることを問う"
+                    artifacts
+                    - "src/context/PoseEvidence.test.js"
+
+                goal StageTrial
+                uuid 2fa17b49-948c-4c52-abd7-b94a705ef9da
+                summary "当事者が自分のスマホで、何が確かめられ、何が確かめられていないかを読める"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid bc1d843b-ee38-464d-b2e2-4130eed5c564
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption PressCheckPoseOnThePhone
+                    uuid 909fe587-7458-4abb-a8c3-911dfeb4cb49
+                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで Arm の can pick up を押し、Check pose を押して、返事が来るまでの長さと、確かめたのがこの姿勢だけだと読めるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+                    solution TheTrialIsAsked
+                    uuid a0e58c81-ee8f-472f-a7c5-266eb05abaa9
+                    summary "ADR-259 の検証の節が、まだ確かめていないと書く"
+                    artifacts
+                    - "docs/adr/ADR-259-a-proof-function-is-asked-over-a-contract.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 318e6abd-a20f-404b-9496-7faf54cc6691
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 89467633-ed29-401b-9598-5ddfe08d1c4f
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 1e0bc23d-0b5e-4e57-9cc9-10b7d7412e4f
+                summary "関数は約束だけを知り、アプリを 1 つも読み込まない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid d3f6001e-20a6-43f1-a654-fad807e86af3
+                    summary "一般形: 依存の向きを抽象へそろえる (ポートとアダプタ)"
+
+                    justification D1Rejected
+                    uuid 0a6f5a3e-96ec-463b-8a12-7135ed3b85f5
+                    summary "却下: 関数にアプリの部品を渡す — 足す人が内部の変更に付き合わされる"
+
+                    solution D1Evidence
+                    uuid 4ac6ddd0-a41b-4775-af1c-d2b51cc5bf38
+                    summary "関数の読み込み先が Rapier 1 つだけであることを問う"
+                    artifacts
+                    - "packages/proof-rapier/test/answer.test.mjs"
+
+                goal D2Decision
+                uuid 54d5b7c6-014d-4aa7-9fd4-43272c4491bc
+                summary "答えは、作者・方法・数・前提・見ていないことをデータで持つ"
+                labels decision-D2
+
+                    context D2Form
+                    uuid e5f368be-93b3-4756-9f6b-ebe0ce8ab966
+                    summary "一般形: 証拠つきの答え"
+
+                    justification D2Rejected
+                    uuid 571b49b6-17e4-40b5-bee5-e4974c898e99
+                    summary "却下: yes と no だけを返す — 何が確かめられたのかを読む人が分からない"
+
+                    solution D2Evidence
+                    uuid cdc76a4e-b857-4745-8ae7-6b6156761344
+                    summary "根拠のどれかが欠けた答えが、約束に合わないことを問う"
+                    artifacts
+                    - "packages/proof-contract/test/contract.test.mjs"
+
+                goal D3Decision
+                uuid 8544108e-8e75-4d04-8985-0ca0be16dc1f
+                summary "関数はブラウザの中で動き、押したときに初めて読み込む"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 278a2430-924a-4b52-bfe6-7c2ca7624f78
+                    summary "一般形: 遅延読み込みと、失敗の隔離"
+
+                    justification D3Rejected
+                    uuid daea0b92-21e3-4bf3-8f90-3d3c9e9e4333
+                    summary "却下: Python のサーバーをつなぐ — 使う人の全員に実行環境が要る"
+
+                    solution D3Evidence
+                    uuid 24e7daab-7a10-4c35-806a-ac261721e189
+                    summary "押す前に道具を読み込まないことを、スマホの幅で問う"
+                    artifacts
+                    - "e2e/check-pose-phone.spec.js"
+
+                goal D4Decision
+                uuid 0a851e09-1cff-4bc1-81a1-a4e46a7a3570
+                summary "見せている姿勢 1 つを聞き、答えも yes の数も案も変えない"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid a7a0542c-d750-4c75-84b5-9e7dd186cda9
+                    summary "一般形: 独立な二重の検査。崩れ: 答えは全部の姿勢を探した結果だが、確かめるのはその 1 つだけ"
+
+                    justification D4Rejected
+                    uuid 0a0ec210-4db6-47b3-8c50-901934053364
+                    summary "却下: 食い違った答えを yes から外す — 1 つの姿勢は、全体の答えを覆す根拠に弱い"
+
+                    solution D4Evidence
+                    uuid 0ea00b39-4c10-41fb-9fc1-56d237716519
+                    summary "同じと食い違いの両方が、主張と比べて言われることを問う"
+                    artifacts
+                    - "src/context/PoseEvidence.test.js"
+                    - "e2e/check-pose-phone.spec.js"
+
+                goal D5Decision
+                uuid 70dff177-4cee-40a2-98ad-16f8cc97ef0c
+                summary "落ちた・返事が無い・形が違うは、yes にも no にもならない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid d603a688-6a7a-4334-8a7f-e289a1096781
+                    summary "一般形: 三値の答え"
+
+                    justification D5Rejected
+                    uuid a1f025a0-5c5e-42c2-a269-8caec2cb3633
+                    summary "却下: 失敗を no と数える — 道具の故障が、当たると読める"
+
+                    solution D5Evidence
+                    uuid 9baa7783-bb62-44c8-8cec-d9bf0c07ff5c
+                    summary "読み込めない・答えない・壊れた答えと、遅れて来た答えを問う"
+                    artifacts
+                    - "src/service/ProofClient.test.js"
+                    - "src/controller/ManyTrialController.test.js"
+                    - "src/context/PoseEvidence.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid ec30f030-2a46-4f27-b1a1-7bb4acf34107
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 8069baa0-2647-4832-8b24-0244ad6feb61
+            summary "残しと崩れごとに論じる"
+
+                goal OnePoseIsLookedAtTwice
+                uuid 5cd54223-4aa3-4a2d-a544-50219a213352
+                summary "二重に確かめるのが 1 つの姿勢だけで、道もほかの姿勢も見ないことを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenReadAsProof
+                    uuid af28737e-c19a-49bb-aafc-31e52e93414a
+                    summary "崩れを開き直す条件: 「同じ」と出た答えの道の途中で実機が当たった、または全体が確かめられたと読まれた"
+
+                    solution ItIsSaidEveryTime
+                    uuid 4e9a9619-e8ff-4b03-bdac-5fd17eb7eb27
+                    summary "どの結果も「この姿勢だけ」と言い、見ていないことを並べることを問う"
+                    artifacts
+                    - "src/view/EvidenceWords.test.js"
