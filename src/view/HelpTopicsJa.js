@@ -40,7 +40,7 @@ export const HELP_GROUPS_JA = Object.freeze({
 export const HELP_GO_JA = Object.freeze({
   'Open Flow': 'Flow を開く', 'Open Add': 'Add を開く', 'Open Properties': 'Properties を開く', 'Open Graph': 'Graph を開く', 'Open List': 'List を開く',
   'Choose a layout': 'レイアウトを選ぶ', 'Start the tour': 'ツアーを始める', 'Save now': 'いま保存する', 'Export now': 'いま書き出す', 'Choose a file': 'ファイルを選ぶ',
-  'Open Resolve conflicts': 'Resolve conflicts を開く', 'Show them': '表示する',
+  'Open Resolve conflicts': 'Resolve conflicts を開く', 'Open the equipment list': '設備リストを開く', 'Show them': '表示する',
 })
 
 /** What stands under a drawing (`HelpFigures.js`). */
@@ -138,5 +138,5 @@ export const HELP_TOPICS_JA = Object.freeze({
   approvals: { want: '誰が・いつ・どんな条件で認めたかを見る', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts] を開き、[Floor] へ。いちばん下に [Approvals on record] があります。`, '同じ値をもう 1 人が認めるときは [Add an approval]。', '日付を残す前の承認は、日付なしで並びます。'] },
   ranges: { want: 'まだ決まっていない範囲を、3D で見る・変える', steps: f => [`${more(f, '[Context]')} → [Undecided ranges] で表示します。`, '[Adjust ranges in 3D] にすると、ドラッグして変えられます。'] },
   results: { want: '案件がどう落ち着いたかを残して、ほかの案件と比べる', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts] を開いて、[Record result] を押します。分かる数字を入れて、[Save this result] を押します。`, '動かした後は、同じプロジェクトを開いて、[After running] でもう一度記録します。', `一覧は、${more(f, '[Start]')} → [From a layout template] を開いて、上の [Results] を押します。`, '大事にする物が似た前の案件を見るには、[Record result] で D・Q・C・S を入れて、[Show] を押します。'] },
-  equipment: { want: 'ハンド・ロボット・カメラの数字を、全部の案件で 1 か所にまとめる', steps: f => [`${more(f, '[Start]')} → [From a layout template] を開いて、上の [Equipment] を押します。`, '[In this project] の [Put its numbers in the list…] で、この案件の数字を台帳に入れます。[Choose from the list…] は、台帳の数字を案件に入れます。', '数字が間違っていたら、型番を開いて [New version…] で直します。案件が勝手に変わることはありません。', '前の版を使っている案件は、そう知らせます。[See what differs] で違いを見て、[Take these numbers] で取り込みます。'] },
+  equipment: { want: 'ハンド・ロボット・カメラの数字を、全部の案件で 1 か所にまとめる', steps: f => [`${more(f, '[Start]')} → [From a layout template] を開いて、上の [Equipment] を押します。腕・手・カメラを選んで、[Properties] の [Declarations] にある [Equipment list…] を押しても開きます。`, '[In this project] の [Put its numbers in the list…] で、この案件の数字を台帳に入れます。[Choose from the list…] は、台帳の数字を案件に入れます。', '数字が間違っていたら、型番を開いて [New version…] で直します。案件が勝手に変わることはありません。', '前の版を使っている案件は、そう知らせます。[See what differs] で違いを見て、[Take these numbers] で取り込みます。'] },
 })

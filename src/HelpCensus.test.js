@@ -65,6 +65,7 @@ const ALSO_ON_SCREEN = [
   { word: 'After running', file: 'src/view/OutcomeWords.js' },
   { word: 'Results', file: 'src/components/Home/HomeScreen.jsx' },
   { word: 'Equipment', file: 'src/components/Home/HomeScreen.jsx' },
+  { word: 'Equipment list…', file: 'src/components/Equipment/EquipmentLine.jsx' },
   { word: 'In this project', file: 'src/components/Equipment/EquipmentScreen.jsx' },
   { word: 'Put its numbers in the list…', file: 'src/components/Equipment/EquipmentScreen.jsx' },
   { word: 'Choose from the list…', file: 'src/components/Equipment/EquipmentScreen.jsx' },
@@ -118,7 +119,8 @@ test('each row has a group, search words, and a way to go that exists', () => {
   assert.equal(new Set(ids).size, ids.length)
   assert.deepEqual(Object.keys(HELP_SEARCH_WORDS).sort(), [...ids].sort())
   assert.deepEqual([...new Set(HELP_TOPICS.map(t => t.group))], [...HELP_GROUPS], 'rows stand in the order of their groups')
-  const callbacks = new Set(OVERFLOW_VERBS.flatMap(v => menuFor(v).items.map(i => i.callback)))
+  // What a menu row opens, and the one screen that no menu has (ADR-258).
+  const callbacks = new Set([...OVERFLOW_VERBS.flatMap(v => menuFor(v).items.map(i => i.callback)), ...source('src/controller/EquipmentController.js').match(/(?<=registerCallback\(')onShowEquipment(?=')/g)])
   for (const { id, go } of HELP_TOPICS) if (go) assert.ok(go.place ? Object.values(HELP_PLACE).includes(go.place) : callbacks.has(go.callback), id)
 })
 

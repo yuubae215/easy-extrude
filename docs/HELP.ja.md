@@ -672,14 +672,14 @@
 
 **マウスで**
 
-1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Equipment</b> を押します。
+1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Equipment</b> を押します。腕・手・カメラを選んで、<img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> の <b>Declarations</b> にある <b>Equipment list…</b> を押しても開きます。
 2. <b>In this project</b> の <b>Put its numbers in the list…</b> で、この案件の数字を台帳に入れます。<b>Choose from the list…</b> は、台帳の数字を案件に入れます。
 3. 数字が間違っていたら、型番を開いて <b>New version…</b> で直します。案件が勝手に変わることはありません。
 4. 前の版を使っている案件は、そう知らせます。<b>See what differs</b> で違いを見て、<b>Take these numbers</b> で取り込みます。
 
 **スマホで**
 
-1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Equipment</b> を押します。
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Equipment</b> を押します。腕・手・カメラを選んで、<img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> の <b>Declarations</b> にある <b>Equipment list…</b> を押しても開きます。
 2. <b>In this project</b> の <b>Put its numbers in the list…</b> で、この案件の数字を台帳に入れます。<b>Choose from the list…</b> は、台帳の数字を案件に入れます。
 3. 数字が間違っていたら、型番を開いて <b>New version…</b> で直します。案件が勝手に変わることはありません。
 4. 前の版を使っている案件は、そう知らせます。<b>See what differs</b> で違いを見て、<b>Take these numbers</b> で取り込みます。
