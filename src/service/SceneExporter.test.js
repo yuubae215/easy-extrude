@@ -18,10 +18,15 @@ import { AnnotatedLine } from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { AnnotatedPoint } from '../domain/AnnotatedPoint.js'
 import { SpatialLink } from '../domain/SpatialLink.js'
+import { readFileSync } from 'node:fs'
+import Ajv2020 from 'ajv/dist/2020.js'
 import { SceneModel } from '../model/SceneModel.js'
 import { exportScene } from './SceneExporter.js'
 import { KNOWN_TYPES, parseImportJson } from './SceneImporter.js'
 import { serializeScene } from './SceneSerializer.js'
+
+const conforms = new Ajv2020({ allErrors: true, strict: false })
+  .compile(JSON.parse(readFileSync(new URL('../../schema/scene-1.5.schema.json', import.meta.url), 'utf8')))
 
 const at = (x, y, z) => new Vector3(x, y, z)
 const views = /** @type {any} */ (null)
@@ -39,10 +44,10 @@ function everyKind() {
   profile.setRect(at(0, 0, 0), at(30, 20, 0))
   const ends = [new Vertex('m_v0', at(0, 0, 0)), new Vertex('m_v1', at(3, 4, 0))]
   const base = Object.assign(new CoordinateFrame('base', 'Robot', null, null), {
-    robotRole: 'base', robotModel: 'ur5e', transfers: [{ from: 'box', to: 'floor', steps: [{ kind: 'pick' }] }] })
+    robotRole: 'base', robotModel: 'ur5e', transfers: [{ from: 'box', to: 'floor', steps: [{ kind: 'process' }] }] })
   const tcp = Object.assign(new CoordinateFrame('tcp', 'tcp', 'base', null), { robotRole: 'tcp', mountedOn: 'flange', hand: { kind: 'suction' } })
   const camera = Object.assign(new CoordinateFrame('camera', 'camera', 'box', null), {
-    camera: { fovHalfAngles: { x: 0.5, y: 0.4 } }, declaredBy: 'integrator', frameRole: 'viewer' })
+    camera: { fovHalfAngles: { horizontal: 0.5, vertical: 0.4 } }, declaredBy: 'integrator', frameRole: 'viewer' })
   camera.translation.set(0.12345678, 0, 5)
   const mesh = Object.assign(new ImportedMesh('mesh', 'Bracket', /** @type {any} */ ({ getGeometryBuffers: () => ({
     positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), normals: null, indices: new Uint32Array([0, 1, 2]),
@@ -84,4 +89,19 @@ test('opening the file loses none of it, and the numbers for a reader stay besid
   assert.equal(of('m').distance, 5)
   assert.deepEqual(of('mesh').boundingBox.max, { x: 50, y: 50, z: 80 })
   assert.equal(of('camera').translation.x, 0.12345678, 'what the import reads is not rounded')
+})
+
+/** Everything `serializeScene` writes is in the scene's schema: the writer itself is asked, not a scene made up beside it. */
+test('what the writer writes is what the schema says, with every word said and with none', () => {
+  const plain = new SceneModel()
+  plain.addObject(/** @type {any} */ (new CoordinateFrame('f', 'Frame', null, null)))
+  plain.addObject(/** @type {any} */ (new Solid('s', 'Box', boxCorners.map((c, i) => new Vertex(`s_v${i}`, at(...c))), views)))
+  for (const scene of [everyKind(), plain])
+    assert.equal(conforms({ version: '1.5', ...said(scene) }), true, JSON.stringify(conforms.errors?.filter(e => e.keyword !== 'const'), null, 1))
+})
+
+test('a kind nobody knows, a thing without an id and a link that says nothing are counted, not just left out', () => {
+  const box = { type: 'Solid', id: 'a' }
+  const read = parseImportJson(JSON.stringify({ version: '1.5', objects: [box, { type: 'Torus', id: 'b' }, { type: 'Solid' }], links: [{ id: 'l' }] }))
+  assert.deepEqual([read.objects, read.links, read.unread], [[box], [], 3])
 })

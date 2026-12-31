@@ -1,0 +1,268 @@
+{
+  "version": "context/0.6",
+  "meta": {
+    "name": "Conveyor line",
+    "baseline": null
+  },
+  "actors": [
+    {
+      "ref": "mech",
+      "role": "developer",
+      "discipline": "mech"
+    },
+    {
+      "ref": "line",
+      "role": "maintainer",
+      "endUser": true,
+      "mix": {
+        "D": 3,
+        "Q": 2,
+        "C": 1,
+        "S": 4
+      }
+    }
+  ],
+  "sources": [],
+  "given": [
+    {
+      "ref": "f_layout_template",
+      "subject": "the layout template this project was started from",
+      "status": "asserted",
+      "note": "Every object and constraint of the template derives from it (ADR-162)."
+    }
+  ],
+  "variables": [
+    {
+      "ref": "v_standoff",
+      "unit": "mm",
+      "domain": [
+        100,
+        600
+      ],
+      "description": "camera height"
+    }
+  ],
+  "requirements": [
+    {
+      "ref": "r_near",
+      "by": "mech",
+      "owner": "mech",
+      "constrains": [
+        "v_standoff"
+      ],
+      "negotiability": "should",
+      "admissible": {
+        "interval": [
+          200,
+          350
+        ],
+        "source": "stated"
+      }
+    },
+    {
+      "ref": "r_far",
+      "by": "line",
+      "owner": "line",
+      "constrains": [
+        "v_standoff"
+      ],
+      "negotiability": "should",
+      "admissible": {
+        "interval": [
+          400,
+          500
+        ],
+        "source": "stated"
+      },
+      "weight": 2
+    }
+  ],
+  "obligations": [],
+  "decisions": [],
+  "specification": {
+    "layout": {
+      "version": "layout/1.0",
+      "meta": {
+        "name": "Straight conveyor line",
+        "description": "A straight line of 4 stations — infeed, 2× processing, outfeed — evenly spaced along the transport direction (+X). Stations are auto-aligned by the linear strategy."
+      },
+      "strategy": "linear",
+      "strategyOptions": {
+        "axis": "+X",
+        "spacing": 1500
+      },
+      "entities": [
+        {
+          "ref": "conveyor_lane",
+          "type": "AnnotatedRegion",
+          "name": "Transport lane footprint",
+          "description": "Floor area occupied by the conveyor line",
+          "placeType": "Zone",
+          "vertices": [
+            {
+              "x": -900,
+              "y": -500
+            },
+            {
+              "x": 5400,
+              "y": -500
+            },
+            {
+              "x": 5400,
+              "y": 500
+            },
+            {
+              "x": -900,
+              "y": 500
+            }
+          ]
+        },
+        {
+          "ref": "infeed_station",
+          "type": "Solid",
+          "name": "Infeed station",
+          "description": "Start point where workpieces enter the line.",
+          "ifcClass": "IfcTransportElement",
+          "dimensions": {
+            "x": 600,
+            "y": 600,
+            "z": 900
+          }
+        },
+        {
+          "ref": "process_station_1",
+          "type": "Solid",
+          "name": "Processing station 1",
+          "description": "First processing step.",
+          "ifcClass": "IfcTransportElement",
+          "dimensions": {
+            "x": 600,
+            "y": 600,
+            "z": 900
+          }
+        },
+        {
+          "ref": "process_station_2",
+          "type": "Solid",
+          "name": "Processing station 2",
+          "description": "Second processing step.",
+          "ifcClass": "IfcTransportElement",
+          "dimensions": {
+            "x": 600,
+            "y": 600,
+            "z": 900
+          }
+        },
+        {
+          "ref": "outfeed_station",
+          "type": "Solid",
+          "name": "Outfeed station",
+          "description": "End point where finished workpieces leave the line.",
+          "ifcClass": "IfcTransportElement",
+          "dimensions": {
+            "x": 600,
+            "y": 600,
+            "z": 900
+          }
+        }
+      ],
+      "constraints": [
+        {
+          "source": "process_station_1",
+          "target": "infeed_station",
+          "jointType": null,
+          "semanticType": "adjacent",
+          "properties": {
+            "note": "Adjacent along the transport direction"
+          }
+        },
+        {
+          "source": "process_station_2",
+          "target": "process_station_1",
+          "jointType": null,
+          "semanticType": "adjacent",
+          "properties": {
+            "note": "Adjacent along the transport direction"
+          }
+        },
+        {
+          "source": "outfeed_station",
+          "target": "process_station_2",
+          "jointType": null,
+          "semanticType": "adjacent",
+          "properties": {
+            "note": "Adjacent along the transport direction"
+          }
+        }
+      ]
+    },
+    "trace": [
+      {
+        "from": "f_layout_template",
+        "to": "conveyor_lane",
+        "kind": "derives"
+      },
+      {
+        "from": "f_layout_template",
+        "to": "infeed_station",
+        "kind": "derives"
+      },
+      {
+        "from": "f_layout_template",
+        "to": "process_station_1",
+        "kind": "derives"
+      },
+      {
+        "from": "f_layout_template",
+        "to": "process_station_2",
+        "kind": "derives"
+      },
+      {
+        "from": "f_layout_template",
+        "to": "outfeed_station",
+        "kind": "derives"
+      },
+      {
+        "from": "f_layout_template",
+        "to": "constraint:process_station_1→infeed_station",
+        "kind": "derives"
+      },
+      {
+        "from": "f_layout_template",
+        "to": "constraint:process_station_2→process_station_1",
+        "kind": "derives"
+      },
+      {
+        "from": "f_layout_template",
+        "to": "constraint:outfeed_station→process_station_2",
+        "kind": "derives"
+      }
+    ]
+  },
+  "proposals": [
+    {
+      "ref": "prop_1",
+      "by": "mech",
+      "target": {
+        "kind": "requirement.admissible",
+        "ref": "r_far"
+      },
+      "from": {
+        "interval": [
+          400,
+          500
+        ],
+        "source": "stated"
+      },
+      "to": {
+        "interval": [
+          300,
+          500
+        ],
+        "source": "stated"
+      },
+      "rationale": "a shorter lens",
+      "state": "proposed"
+    }
+  ]
+}

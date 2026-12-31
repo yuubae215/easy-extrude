@@ -1,0 +1,2346 @@
+{
+ "$comment": "Made from schema/context-0.7.schema.json by pnpm gen:types. Change the schema, not this file.",
+ "type": "object",
+ "properties": {
+  "version": {
+   "enum": [
+    "context/0.1",
+    "context/0.2",
+    "context/0.3",
+    "context/0.4",
+    "context/0.5",
+    "context/0.6",
+    "context/0.7"
+   ]
+  },
+  "meta": {
+   "$ref": "meta"
+  },
+  "actors": {
+   "type": "array",
+   "items": {
+    "$ref": "actor"
+   }
+  },
+  "sources": {
+   "type": "array",
+   "items": {
+    "$ref": "source"
+   }
+  },
+  "given": {
+   "type": "array",
+   "items": {
+    "$ref": "fact"
+   }
+  },
+  "intents": {
+   "type": "array",
+   "items": {
+    "$ref": "intent"
+   }
+  },
+  "obligations": {
+   "type": "array",
+   "items": {
+    "$ref": "obligation"
+   }
+  },
+  "variables": {
+   "type": "array",
+   "items": {
+    "$ref": "variable"
+   }
+  },
+  "requirements": {
+   "type": "array",
+   "items": {
+    "$ref": "requirement"
+   }
+  },
+  "arrangements": {
+   "type": "array",
+   "items": {
+    "$ref": "arrangement"
+   }
+  },
+  "owners": {
+   "type": "array",
+   "items": {
+    "$ref": "entityOwner"
+   }
+  },
+  "valueSets": {
+   "type": "array",
+   "items": {
+    "$ref": "valueSet"
+   }
+  },
+  "decisions": {
+   "type": "array",
+   "items": {
+    "$ref": "decision"
+   }
+  },
+  "proposals": {
+   "type": "array",
+   "items": {
+    "$ref": "proposal"
+   }
+  },
+  "kpiCatalog": {
+   "type": "object",
+   "values": {
+    "type": "array",
+    "items": {
+     "oneOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "criteriaAgreement": {
+   "type": "object",
+   "properties": {
+    "agreed": {
+     "type": "object",
+     "properties": {
+      "line": {
+       "type": "object",
+       "values": {
+        "$ref": "criteriaLineSlice"
+       }
+      },
+      "version": {
+       "type": "integer"
+      },
+      "by": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "closed": true
+    },
+    "pending": {
+     "type": "object",
+     "properties": {
+      "line": {
+       "type": "object",
+       "values": {
+        "$ref": "criteriaLineSlice"
+       }
+      },
+      "by": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "closed": true
+    }
+   },
+   "closed": true
+  },
+  "criteriaHearing": {
+   "type": "object",
+   "properties": {
+    "trials": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "actor": {
+        "type": "string"
+       },
+       "line": {
+        "$ref": "criteriaLineSlice"
+       },
+       "seen": {
+        "type": "array",
+        "items": {
+         "$ref": "seenCandidate"
+        }
+       },
+       "chosen": {
+        "type": "string"
+       }
+      },
+      "closed": true
+     }
+    }
+   },
+   "closed": true
+  },
+  "agenda": {
+   "type": "array",
+   "items": {
+    "$ref": "agendaItem"
+   }
+  },
+  "specification": {
+   "$ref": "specification"
+  },
+  "onScreen": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string"
+    },
+    "objects": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    },
+    "links": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    },
+    "unclaimedRelations": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    }
+   },
+   "closed": true
+  },
+  "acceptance": {
+   "type": "array",
+   "items": {
+    "$ref": "acceptance"
+   }
+  }
+ },
+ "closed": true,
+ "$defs": {
+  "interval": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   }
+  },
+  "ref": {
+   "type": "object",
+   "properties": {
+    "$fact": {
+     "type": "string"
+    },
+    "$decision": {
+     "type": "string"
+    },
+    "$variable": {
+     "type": "string"
+    },
+    "$expr": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "numOrRef": {
+   "oneOf": [
+    {
+     "type": "number"
+    },
+    {
+     "$ref": "ref"
+    }
+   ]
+  },
+  "meta": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "baseline": {}
+   },
+   "closed": true
+  },
+  "actor": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "role": {
+     "enum": [
+      "developer",
+      "maintainer",
+      "agent",
+      "customer",
+      "approver",
+      "productionEng",
+      "manufacturingEng",
+      "ehs",
+      "integrator",
+      "endUser"
+     ]
+    },
+    "discipline": {
+     "type": "string"
+    },
+    "endUser": {
+     "type": "boolean"
+    },
+    "mix": {
+     "type": "object",
+     "properties": {
+      "D": {
+       "type": "number"
+      },
+      "Q": {
+       "type": "number"
+      },
+      "C": {
+       "type": "number"
+      },
+      "S": {
+       "type": "number"
+      }
+     },
+     "closed": true
+    }
+   },
+   "closed": true
+  },
+  "source": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "by": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "capturedAt": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "fact": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "subject": {
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "measured",
+      "asserted",
+      "assumed",
+      "unknown"
+     ]
+    },
+    "attrs": {
+     "type": "object"
+    },
+    "against": {
+     "type": "object",
+     "values": {
+      "type": "object",
+      "properties": {
+       "ref": {
+        "type": "string"
+       },
+       "axis": {
+        "enum": [
+         "x",
+         "y",
+         "z"
+        ]
+       }
+      },
+      "closed": true
+     }
+    },
+    "quantity": {
+     "type": "object",
+     "properties": {
+      "interval": {
+       "$ref": "interval"
+      },
+      "unit": {
+       "type": "string"
+      }
+     },
+     "closed": true
+    },
+    "evidence": {
+     "type": "array"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "intent": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "verb": {
+     "type": "string"
+    },
+    "summary": {
+     "type": "string"
+    },
+    "parent": {
+     "type": "string"
+    },
+    "successCriteria": {
+     "type": "string"
+    },
+    "inputs": {
+     "type": "object"
+    },
+    "outputs": {
+     "type": "object"
+    }
+   },
+   "closed": true
+  },
+  "obligation": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "deliverable": {
+     "type": "string"
+    },
+    "defectScope": {
+     "type": "string"
+    },
+    "responsible": {
+     "type": "string"
+    },
+    "dependsOn": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "closed": true
+  },
+  "variable": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "domain": {
+     "$ref": "interval"
+    },
+    "region": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "aabb"
+       ]
+      },
+      "axes": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "domain": {
+       "type": "object",
+       "values": {
+        "$ref": "interval"
+       }
+      }
+     },
+     "closed": true
+    }
+   },
+   "closed": true
+  },
+  "criterion": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "type": "string"
+    },
+    "value": {
+     "type": "number"
+    }
+   },
+   "closed": true
+  },
+  "requirement": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "by": {
+     "type": "string"
+    },
+    "owner": {
+     "type": "string"
+    },
+    "kpi": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "measuredBy": {
+       "type": "string"
+      },
+      "expr": {
+       "type": "string"
+      },
+      "unit": {
+       "type": "string"
+      },
+      "shows": {
+       "type": "object",
+       "properties": {
+        "picture": {
+         "enum": [
+          "view_width",
+          "pixels_per_mm",
+          "finger_bend"
+         ]
+        },
+        "check": {
+         "type": "string"
+        }
+       },
+       "closed": true
+      }
+     },
+     "closed": true
+    },
+    "criterion": {
+     "$ref": "criterion"
+    },
+    "weight": {
+     "type": "number"
+    },
+    "constrains": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "admissible": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "enum": [
+        "stated",
+        "derived"
+       ]
+      },
+      "interval": {
+       "$ref": "interval"
+      },
+      "region": {
+       "type": "object",
+       "values": {
+        "$ref": "interval"
+       }
+      },
+      "promotedFrom": {
+       "type": "string"
+      }
+     },
+     "closed": true
+    },
+    "negotiability": {
+     "enum": [
+      "must",
+      "should"
+     ]
+    },
+    "evidence": {
+     "type": "array"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "entityOwner": {
+   "type": "object",
+   "properties": {
+    "of": {
+     "type": "string"
+    },
+    "owner": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "decision": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "decidedBy": {
+     "oneOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     ]
+    },
+    "status": {
+     "enum": [
+      "proposed",
+      "agreed",
+      "signed"
+     ]
+    },
+    "rationale": {
+     "type": "string"
+    },
+    "resolves": {
+     "oneOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     ]
+    },
+    "nominal": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "array"
+      },
+      {
+       "type": "object"
+      }
+     ]
+    },
+    "nominals": {
+     "type": "object",
+     "values": {
+      "type": "number"
+     }
+    },
+    "relaxes": {
+     "type": "object",
+     "properties": {
+      "requirement": {
+       "type": "string"
+      },
+      "oldCriterion": {
+       "$ref": "criterion"
+      },
+      "newCriterion": {
+       "$ref": "criterion"
+      },
+      "note": {
+       "type": "string"
+      }
+     },
+     "closed": true
+    },
+    "keyCardinalityAtDecision": {
+     "type": "integer"
+    }
+   },
+   "closed": true
+  },
+  "proposal": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "by": {
+     "type": "string"
+    },
+    "target": {
+     "$ref": "claimTarget"
+    },
+    "from": {},
+    "to": {},
+    "rationale": {
+     "type": "string"
+    },
+    "state": {
+     "enum": [
+      "proposed",
+      "approved",
+      "withdrawn",
+      "rejected"
+     ]
+    },
+    "decidedBy": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "keyCardinalityAtDecision": {
+     "type": "integer"
+    },
+    "approvals": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "approversRequired": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "lineVersion": {
+     "type": "integer"
+    },
+    "rejectedBy": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "margin": {
+     "$ref": "proposalMargin"
+    },
+    "offeringsReadBy": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "offeringsReadAtVersion": {
+     "type": "integer"
+    }
+   },
+   "closed": true
+  },
+  "claimTarget": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "requirement.admissible",
+      "requirement.criterion",
+      "requirement.weight",
+      "actor.mix",
+      "conflict"
+     ]
+    },
+    "ref": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "valueSet": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "values": {
+     "type": "object",
+     "values": {
+      "type": "number"
+     }
+    },
+    "by": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "agendaItem": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "conflict": {
+     "type": "string"
+    },
+    "by": {
+     "type": "string"
+    },
+    "state": {
+     "enum": [
+      "open",
+      "settled",
+      "closed_undecided"
+     ]
+    },
+    "supersedes": {
+     "type": "string"
+    },
+    "decision": {
+     "type": "string"
+    },
+    "decidedBy": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "keyCardinalityAtDecision": {
+     "type": "integer"
+    },
+    "closedBy": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "specification": {
+   "type": "object",
+   "properties": {
+    "layout": {
+     "$ref": "hydratedLayout"
+    },
+    "trace": {
+     "type": "array",
+     "items": {
+      "$ref": "trace"
+     }
+    }
+   },
+   "closed": true
+  },
+  "trace": {
+   "type": "object",
+   "properties": {
+    "from": {
+     "type": "string"
+    },
+    "to": {
+     "type": "string"
+    },
+    "kind": {
+     "enum": [
+      "derives",
+      "satisfies",
+      "constrains"
+     ]
+    }
+   },
+   "closed": true
+  },
+  "hydratedLayout": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string"
+    },
+    "meta": {
+     "type": "object",
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "description": {
+       "type": "string"
+      }
+     },
+     "closed": true
+    },
+    "strategy": {
+     "type": "string"
+    },
+    "strategyOptions": {
+     "type": "object"
+    },
+    "entities": {
+     "type": "array",
+     "items": {
+      "$ref": "hydratedEntity"
+     }
+    },
+    "constraints": {
+     "type": "array",
+     "items": {
+      "$ref": "hydratedConstraint"
+     }
+    },
+    "unclaimedRelations": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "subject": {
+        "type": "string"
+       },
+       "of": {
+        "type": "string"
+       },
+       "cell": {
+        "type": "string"
+       },
+       "was": {
+        "enum": [
+         "above",
+         "adjacent"
+        ]
+       },
+       "properties": {
+        "type": "object"
+       }
+      },
+      "closed": true
+     }
+    }
+   },
+   "closed": true
+  },
+  "hydratedVec": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "$ref": "numOrRef"
+    },
+    "y": {
+     "$ref": "numOrRef"
+    },
+    "z": {
+     "$ref": "numOrRef"
+    }
+   },
+   "closed": true
+  },
+  "hydratedEntity": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "type": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "description": {
+     "type": "string"
+    },
+    "placeType": {
+     "type": "string"
+    },
+    "ifcClass": {
+     "type": "string"
+    },
+    "dimensions": {
+     "$ref": "hydratedVec"
+    },
+    "innerDimensions": {
+     "$ref": "hydratedVec"
+    },
+    "position": {
+     "$ref": "hydratedVec"
+    },
+    "frames": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ref": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "translation": {
+        "$ref": "hydratedVec"
+       }
+      },
+      "closed": true
+     }
+    },
+    "vertices": {
+     "oneOf": [
+      {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "x": {
+          "$ref": "numOrRef"
+         },
+         "y": {
+          "$ref": "numOrRef"
+         },
+         "z": {
+          "$ref": "numOrRef"
+         }
+        },
+        "closed": true
+       }
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "rotation": {
+     "oneOf": [
+      {
+       "$ref": "hydratedQuat"
+      },
+      {
+       "$ref": "hydratedTurns"
+      }
+     ]
+    },
+    "parentRef": {
+     "type": "string"
+    },
+    "robotRole": {
+     "enum": [
+      "base",
+      "tcp"
+     ]
+    },
+    "frameRole": {
+     "enum": [
+      "viewer"
+     ]
+    },
+    "mountedOn": {
+     "enum": [
+      "flange"
+     ]
+    },
+    "camera": {
+     "type": "object",
+     "properties": {
+      "fovHalfAngle": {
+       "type": "number"
+      },
+      "fovHalfAngles": {
+       "type": "object",
+       "properties": {
+        "horizontal": {
+         "type": "number"
+        },
+        "vertical": {
+         "type": "number"
+        }
+       },
+       "closed": true
+      },
+      "resolution": {
+       "type": "object",
+       "properties": {
+        "width": {
+         "type": "integer"
+        },
+        "height": {
+         "type": "integer"
+        }
+       },
+       "closed": true
+      },
+      "minVisible": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "depthRange": {
+       "type": "object",
+       "properties": {
+        "near": {
+         "type": "number"
+        },
+        "far": {
+         "type": "number"
+        }
+       },
+       "closed": true
+      }
+     },
+     "closed": true
+    },
+    "hand": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "parallelJaw",
+        "suction"
+       ]
+      },
+      "maxOpening": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "minOpening": {
+       "type": "number"
+      },
+      "fingerClearance": {
+       "type": "number"
+      },
+      "cupDiameter": {
+       "type": "number"
+      },
+      "sealTiltTolerance": {
+       "type": "number"
+      },
+      "body": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "cylinder",
+          "box"
+         ]
+        },
+        "radius": {
+         "type": "number"
+        },
+        "length": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        },
+        "size": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         }
+        }
+       },
+       "closed": true
+      },
+      "fingers": {
+       "type": "object",
+       "properties": {
+        "length": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        },
+        "thickness": {
+         "type": "number"
+        },
+        "width": {
+         "type": "number"
+        }
+       },
+       "closed": true
+      },
+      "cupHeight": {
+       "type": "number"
+      },
+      "hold": {
+       "type": "object",
+       "properties": {
+        "force": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        },
+        "friction": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        }
+       },
+       "closed": true
+      },
+      "drive": {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "pneumatic",
+          "electric",
+          "vacuum"
+         ]
+        },
+        "timeConstant": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        },
+        "delay": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        },
+        "speed": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        }
+       },
+       "closed": true
+      },
+      "spread": {
+       "type": "object",
+       "properties": {
+        "place": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        },
+        "turn": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        },
+        "friction": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        },
+        "give": {
+         "oneOf": [
+          {
+           "type": "number"
+          },
+          {
+           "$ref": "ref"
+          }
+         ]
+        }
+       },
+       "closed": true
+      }
+     },
+     "closed": true
+    },
+    "lookArea": {
+     "type": "object",
+     "properties": {
+      "size": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       }
+      }
+     },
+     "closed": true
+    },
+    "putPlace": {
+     "type": "object",
+     "properties": {
+      "turns": {
+       "type": "array",
+       "items": {
+        "enum": [
+         90,
+         180,
+         270
+        ]
+       }
+      }
+     },
+     "closed": true
+    },
+    "robotModel": {
+     "enum": [
+      "ur5e",
+      "ur20"
+     ]
+    },
+    "motion": {
+     "type": "object",
+     "properties": {
+      "jointSpeed": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "jointAcceleration": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "lineSpeed": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "lineAcceleration": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "pictureTime": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      }
+     },
+     "closed": true
+    },
+    "transfers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": "string"
+       },
+       "steps": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "kind": {
+           "enum": [
+            "inspect",
+            "process"
+           ]
+          }
+         },
+         "closed": true
+        }
+       }
+      },
+      "closed": true
+     }
+    },
+    "graspFeature": {
+     "type": "object",
+     "properties": {
+      "tcp": {
+       "type": "string"
+      },
+      "lift": {
+       "type": "object",
+       "properties": {
+        "along": {
+         "enum": [
+          "reverseApproach",
+          "worldUp"
+         ]
+        },
+        "distance": {
+         "type": "number"
+        }
+       },
+       "closed": true
+      },
+      "kind": {
+       "enum": [
+        "anywhere",
+        "specs",
+        "faces"
+       ]
+      },
+      "specs": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string"
+         },
+         "hand": {
+          "enum": [
+           "parallelJaw",
+           "suction"
+          ]
+         },
+         "approach": {
+          "type": "object",
+          "properties": {
+           "from": {
+            "enum": [
+             "+x",
+             "-x",
+             "+y",
+             "-y",
+             "+z",
+             "-z"
+            ]
+           },
+           "region": {
+            "type": "object",
+            "properties": {
+             "uMin": {
+              "type": "number"
+             },
+             "uMax": {
+              "type": "number"
+             },
+             "vMin": {
+              "type": "number"
+             },
+             "vMax": {
+              "type": "number"
+             }
+            },
+            "closed": true
+           },
+           "tiltTolerance": {
+            "type": "number"
+           }
+          },
+          "closed": true
+         },
+         "closing": {
+          "enum": [
+           "x",
+           "y",
+           "z"
+          ]
+         },
+         "depth": {
+          "type": "number"
+         }
+        },
+        "closed": true
+       }
+      },
+      "strategy": {
+       "type": "object",
+       "properties": {
+        "order": {
+         "enum": [
+          "priority",
+          "score"
+         ]
+        },
+        "fallback": {
+         "enum": [
+          "none",
+          "derived"
+         ]
+        }
+       },
+       "closed": true
+      },
+      "faces": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "face": {
+          "enum": [
+           "+x",
+           "-x",
+           "+y",
+           "-y",
+           "+z",
+           "-z"
+          ]
+         },
+         "region": {
+          "type": "object",
+          "properties": {
+           "uMin": {
+            "type": "number"
+           },
+           "uMax": {
+            "type": "number"
+           },
+           "vMin": {
+            "type": "number"
+           },
+           "vMax": {
+            "type": "number"
+           }
+          },
+          "closed": true
+         }
+        },
+        "closed": true
+       }
+      }
+     },
+     "closed": true
+    },
+    "mass": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "centerOfMass": {
+     "oneOf": [
+      {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "measured"
+         ]
+        },
+        "point": {
+         "type": "array",
+         "items": {
+          "type": "number"
+         }
+        }
+       },
+       "closed": true
+      },
+      {
+       "type": "object",
+       "properties": {
+        "kind": {
+         "enum": [
+          "assumedHomogeneous"
+         ]
+        }
+       },
+       "closed": true
+      }
+     ]
+    },
+    "traffic": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "people",
+        "things"
+       ]
+      },
+      "width": {
+       "type": "number"
+      }
+     },
+     "closed": true
+    },
+    "flowNode": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "pallet",
+        "conveyor",
+        "container",
+        "cageCart",
+        "fixture",
+        "machine"
+       ]
+      },
+      "arrangement": {
+       "enum": [
+        "stacked",
+        "scattered",
+        "bulk",
+        "arranged"
+       ]
+      },
+      "gap": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "count": {
+       "oneOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "seed": {
+       "type": "integer"
+      },
+      "friction": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
+      },
+      "moving": {
+       "type": "boolean"
+      }
+     },
+     "closed": true
+    },
+    "lift": {
+     "type": "object",
+     "properties": {
+      "along": {
+       "enum": [
+        "reverseApproach",
+        "worldUp"
+       ]
+      },
+      "distance": {
+       "type": "number"
+      }
+     },
+     "closed": true
+    }
+   },
+   "closed": true
+  },
+  "hydratedConstraint": {
+   "type": "object",
+   "properties": {
+    "source": {
+     "type": "string"
+    },
+    "target": {
+     "type": "string"
+    },
+    "jointType": {
+     "oneOf": [
+      {
+       "type": "null"
+      },
+      {
+       "type": "string"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "semanticType": {
+     "type": "string"
+    },
+    "properties": {
+     "type": "object"
+    },
+    "at": {
+     "type": "object",
+     "properties": {
+      "position": {
+       "$ref": "hydratedVec"
+      },
+      "rotation": {
+       "$ref": "hydratedQuat"
+      }
+     },
+     "closed": true
+    }
+   },
+   "closed": true
+  },
+  "acceptance": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "mode": {
+     "enum": [
+      "static",
+      "witnessed"
+     ]
+    },
+    "evaluateAt": {
+     "type": "string"
+    },
+    "requires": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "predicate": {
+     "oneOf": [
+      {
+       "type": "string"
+      },
+      {
+       "$ref": "predicateObject"
+      }
+     ]
+    }
+   },
+   "closed": true
+  },
+  "predicateObject": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "no_overlap",
+      "reach_covers",
+      "swept_volume",
+      "robot_reach",
+      "collision_free",
+      "camera_sees",
+      "hand_fits",
+      "can_grip",
+      "can_place",
+      "can_carry",
+      "stays_held"
+     ]
+    },
+    "scope": {
+     "type": "string"
+    },
+    "clearance": {
+     "$ref": "numOrRef"
+    },
+    "marginMin": {
+     "type": "number"
+    },
+    "radius": {
+     "type": "number"
+    },
+    "within": {
+     "type": "object",
+     "values": {
+      "$ref": "interval"
+     }
+    },
+    "boxes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ref": {
+        "type": "string"
+       },
+       "x": {
+        "$ref": "interval"
+       },
+       "y": {
+        "$ref": "interval"
+       },
+       "z": {
+        "$ref": "interval"
+       }
+      },
+      "closed": true
+     }
+    },
+    "obstacles": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ref": {
+        "type": "string"
+       },
+       "x": {
+        "$ref": "interval"
+       },
+       "y": {
+        "$ref": "interval"
+       },
+       "z": {
+        "$ref": "interval"
+       }
+      },
+      "closed": true
+     }
+    },
+    "contacts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "a": {
+        "type": "string"
+       },
+       "b": {
+        "type": "string"
+       },
+       "clearance": {
+        "type": "number"
+       }
+      },
+      "closed": true
+     }
+    },
+    "targets": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "ref": {
+        "type": "string"
+       },
+       "x": {
+        "type": "number"
+       },
+       "y": {
+        "type": "number"
+       },
+       "z": {
+        "type": "number"
+       },
+       "reachable": {
+        "type": "boolean"
+       },
+       "margin": {
+        "type": "number"
+       }
+      },
+      "closed": true
+     }
+    },
+    "camera": {
+     "type": "string"
+    },
+    "hand": {
+     "type": "string"
+    },
+    "target": {
+     "type": "string"
+    },
+    "robot": {
+     "type": "string"
+    },
+    "preGraspDistance": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "peopleClearance": {
+     "$ref": "numOrRef"
+    },
+    "margin": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "minPixels": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "gripDepth": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "place": {
+     "type": "string"
+    },
+    "maxTurn": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "safety": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "lookDistance": {
+     "oneOf": [
+      {
+       "type": "number"
+      },
+      {
+       "$ref": "ref"
+      }
+     ]
+    },
+    "path": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "number"
+       },
+       "y": {
+        "type": "number"
+       },
+       "z": {
+        "type": "number"
+       }
+      },
+      "closed": true
+     }
+    },
+    "envelope": {
+     "type": "object",
+     "properties": {
+      "shape": {
+       "type": "string"
+      },
+      "radius": {
+       "type": "number"
+      },
+      "center": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "number"
+        },
+        "y": {
+         "type": "number"
+        },
+        "z": {
+         "type": "number"
+        }
+       },
+       "closed": true
+      }
+     },
+     "closed": true
+    }
+   },
+   "closed": true
+  },
+  "hydratedTurns": {
+   "type": "object",
+   "properties": {
+    "from": {
+     "$ref": "hydratedQuat"
+    },
+    "turns": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "about": {
+        "enum": [
+         "x",
+         "y",
+         "z"
+        ]
+       },
+       "by": {
+        "$ref": "numOrRef"
+       }
+      },
+      "closed": true
+     }
+    }
+   },
+   "closed": true
+  },
+  "hydratedQuat": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "$ref": "numOrRef"
+    },
+    "y": {
+     "$ref": "numOrRef"
+    },
+    "z": {
+     "$ref": "numOrRef"
+    },
+    "w": {
+     "$ref": "numOrRef"
+    }
+   },
+   "closed": true
+  },
+  "criteriaLineSlice": {
+   "type": "object",
+   "properties": {
+    "mix": {
+     "type": "object",
+     "values": {
+      "type": "number"
+     }
+    },
+    "elements": {
+     "type": "object",
+     "values": {
+      "type": "object",
+      "properties": {
+       "criterion": {
+        "$ref": "criterion"
+       },
+       "weight": {
+        "type": "number"
+       }
+      },
+      "closed": true
+     }
+    }
+   },
+   "closed": true
+  },
+  "seenCandidate": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "actuals": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "key": {
+        "type": "string"
+       },
+       "value": {
+        "type": "number"
+       },
+       "basis": {
+        "enum": [
+         "nominal",
+         "derived",
+         "declared"
+        ]
+       },
+       "range": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       }
+      },
+      "closed": true
+     }
+    }
+   },
+   "closed": true
+  },
+  "proposalMargin": {
+   "oneOf": [
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "evaluated"
+       ]
+      },
+      "baseline": {
+       "type": "string"
+      },
+      "proposed": {
+       "type": "string"
+      },
+      "offerings": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "actor": {
+          "type": "string"
+         },
+         "key": {
+          "type": "string"
+         },
+         "from": {
+          "type": "number"
+         },
+         "to": {
+          "type": "number"
+         }
+        },
+        "closed": true
+       }
+      },
+      "lineVersion": {
+       "type": "integer"
+      }
+     },
+     "closed": true
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "unsatisfiable"
+       ]
+      },
+      "lineVersion": {
+       "type": "integer"
+      }
+     },
+     "closed": true
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "noBaseline"
+       ]
+      },
+      "lineVersion": {
+       "type": "integer"
+      }
+     },
+     "closed": true
+    },
+    {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "unassessed"
+       ]
+      },
+      "reason": {
+       "type": "string"
+      },
+      "lineVersion": {
+       "type": "integer"
+      }
+     },
+     "closed": true
+    }
+   ]
+  },
+  "arrangement": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "by": {
+     "type": "string"
+    },
+    "subject": {
+     "type": "string"
+    },
+    "sides": {
+     "type": "array",
+     "items": {
+      "$ref": "arrangementSide"
+     }
+    }
+   },
+   "closed": true
+  },
+  "arrangementSide": {
+   "type": "object",
+   "properties": {
+    "of": {
+     "type": "string"
+    },
+    "contact": {
+     "enum": [
+      "touching",
+      "apart"
+     ]
+    },
+    "toward": {
+     "oneOf": [
+      {
+       "enum": [
+        "+x",
+        "-x",
+        "+y",
+        "-y",
+        "+z",
+        "-z",
+        "above",
+        "below"
+       ]
+      },
+      {
+       "type": "object",
+       "properties": {
+        "dir": {
+         "enum": [
+          "front",
+          "back",
+          "left",
+          "right"
+         ]
+        },
+        "viewer": {
+         "type": "string"
+        }
+       },
+       "closed": true
+      }
+     ]
+    }
+   },
+   "closed": true
+  }
+ }
+}

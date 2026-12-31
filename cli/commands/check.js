@@ -39,6 +39,7 @@ import { migrateDocRelations, migrateLayoutRelations } from '../../src/layout/Le
 import { LAYOUT_DSL_VERSION } from '../../src/layout/LayoutDslSchema.js'
 import { validateLayoutDsl } from '../../src/layout/LayoutValidator.js'
 import { splitFile } from '../../src/context/OnScreenPart.js'
+import { notReadWhole, unknownFields } from '../../src/context/UnknownFields.js'
 import { unseenBodies } from '../unseenBodies.js'
 
 const EXIT = Object.freeze({ pass: 0, fail: 2, blocked: 3 })
@@ -95,6 +96,8 @@ function readInput(path) {
   }
   if (source?.specification) {
     const { doc: said, onScreen } = splitFile(source)
+    const missed = notReadWhole({ unknown: unknownFields(source), skipped: onScreen?.unread })
+    if (missed) console.error(missed)   // beside the answer: stdout is the answer's
     const { doc } = migrateDocRelations(said, LAYOUT_DSL_VERSION)
     // Judged and moved where the document's own values put things (ADR-201 D3).
     if (doc.specification.layout) doc.specification.layout = layoutForChecks(doc)
