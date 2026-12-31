@@ -8,6 +8,7 @@
  * @module controller/StepImportController
  */
 import { STEP_PHASE, STEP_FAILURE, FILE_UP, boundsOfPoints, boundsTurnedUp, nameFromFile, turnedUp } from '../domain/stepImport.js'
+import { busyWords } from '../view/StepImportWords.js'
 
 export class StepImportController {
   /**
@@ -17,11 +18,13 @@ export class StepImportController {
    *   publish: (state: object|null) => void,
    *   makeRoom: () => void,
    *   showBar: () => void,
-   *   createPreview: () => {show: (mesh: object) => void, dispose: () => void},
+   *   say: (words: string) => void,
+   *   placeFor: (bounds: import('../domain/stepImport.js').Bounds) => {dx: number, name: string}|null,
+   *   createPreview: () => {show: (mesh: object, dx: number) => void, dispose: () => void},
    *   frame: (bounds: import('../domain/stepImport.js').Bounds) => void,
    *   currentView: () => object,
    *   returnToView: (view: object) => void,
-   *   add: (name: string, mesh: object, original: import('../domain/stepImport.js').StepOriginal|null) => void,
+   *   add: (name: string, mesh: object, original: import('../domain/stepImport.js').StepOriginal|null, dx: number) => void,
    *   now?: () => number,
    * }} deps  `makeRoom` clears the bar's place, `showBar` only what lies over it
    */
@@ -33,7 +36,7 @@ export class StepImportController {
 
   /** Import STEP was pressed. A file already being read or checked keeps its place. */
   start() {
-    if (this._job && this._job.phase !== STEP_PHASE.FAILED) { this._deps.showBar(); return }
+    if (this._job && this._job.phase !== STEP_PHASE.FAILED) { this._deps.showBar(); this._deps.say(busyWords(this._job)); return }
     this._deps.pickFile(file => { this.open(file) })
   }
 
@@ -55,7 +58,7 @@ export class StepImportController {
     job.stop = null
     if (answer.failure) { this._fail(job, answer.failure); return }
     Object.assign(job, {
-      phase: STEP_PHASE.CHECKING, up: FILE_UP.Z, mesh: answer.mesh, file: answer.file, bounds: boundsOfPoints(answer.mesh.positions),
+      phase: STEP_PHASE.CHECKING, up: FILE_UP.Z, mesh: answer.mesh, missing: answer.missing ?? null, file: answer.file, bounds: boundsOfPoints(answer.mesh.positions),
       viewBefore: this._deps.currentView(), preview: this._deps.createPreview(),
     })
     this._publish()
@@ -79,8 +82,9 @@ export class StepImportController {
   accept() {
     const job = this._job
     if (job?.phase !== STEP_PHASE.CHECKING) return
+    const beside = this._beside(job)
     this._leave()
-    this._deps.add(nameFromFile(job.filename), this._worldMesh(job), job.file ? { up: job.up, file: job.file } : null)
+    this._deps.add(nameFromFile(job.filename), this._worldMesh(job), job.file ? { up: job.up, file: job.file } : null, beside?.dx ?? 0)
   }
 
   /** Cancel, or close the reason why it failed. The scene and the view are as before. */
@@ -102,9 +106,13 @@ export class StepImportController {
     return { positions: turnedUp(mesh.positions, up), normals: mesh.normals && turnedUp(mesh.normals, up), indices: mesh.indices }
   }
 
+  /** What the shape would start inside of, and how far beside it it goes instead (#620). */
+  _beside({ bounds, up }) { return this._deps.placeFor(boundsTurnedUp(bounds, up)) }
+
   _showPreview() {
-    this._job.preview.show(this._worldMesh(this._job))
-    this._deps.frame(boundsTurnedUp(this._job.bounds, this._job.up))
+    const { min, max } = boundsTurnedUp(this._job.bounds, this._job.up), dx = this._beside(this._job)?.dx ?? 0
+    this._job.preview.show(this._worldMesh(this._job), dx)
+    this._deps.frame({ min: [min[0] + dx, min[1], min[2]], max: [max[0] + dx, max[1], max[2]] })
   }
 
   _publish() {
@@ -116,7 +124,7 @@ export class StepImportController {
       case STEP_PHASE.FAILED:   this._deps.publish({ phase, filename, failure: job.failure }); return
       case STEP_PHASE.CHECKING: {
         const { min, max } = boundsTurnedUp(job.bounds, job.up)
-        this._deps.publish({ phase, filename, up: job.up, size: max.map((top, i) => top - min[i]) })
+        this._deps.publish({ phase, filename, up: job.up, missing: job.missing, beside: this._beside(job)?.name ?? null, size: max.map((top, i) => top - min[i]) })
         return
       }
       default: throw new Error(`StepImportController: undeclared phase "${phase}"`)

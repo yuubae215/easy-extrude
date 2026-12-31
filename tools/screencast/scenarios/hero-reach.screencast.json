@@ -1,0 +1,70 @@
+{
+  "$schema": "../schema/screencast-1.0.schema.json",
+  "version": "screencast/1.0",
+  "meta": {
+    "id": "hero-reach",
+    "title": "README hero — can the robot reach it?",
+    "description": "The question of this app in ~25s: open the palletizing cell, put a box far away, ask whether the robot reaches it (no), bring it back (yes), and see the arm there. It is the way the first tour goes in a scene with a robot. Starts and ends on the same title card so the GIF loops seamlessly.",
+    "tags": ["readme", "hero"]
+  },
+  "app": {
+    "url": "http://localhost:5173/easy-extrude/",
+    "server": { "command": "pnpm dev --port 5173 --strictPort" },
+    "viewport": { "width": 1280, "height": 720 },
+    "deviceScaleFactor": 1,
+    "storage": { "ee_tour": "dismissed", "ee_onboarded": "1", "ee_properties_groups": "{\"shape\":false,\"checks\":true,\"relations\":false,\"declarations\":false}" },
+    "ready": { "text": "Start from a process layout" },
+    "settleMs": 800,
+    "probes": { "worldToScreen": "window.__easyExtrude.worldToScreen" }
+  },
+  "capture": { "fps": 30, "clock": "virtual", "format": "png" },
+  "style": {
+    "accent": "#ff7d2e",
+    "cursor": { "visible": true, "size": 22, "trail": true },
+    "keys": { "visible": true, "holdMs": 1200, "anchor": "bottom-center", "inset": [90, 58] },
+    "captions": { "anchor": "bottom-left", "inset": [260, 58] }
+  },
+  "outputs": [
+    { "format": "gif", "path": "../../../docs/media/hero-reach.gif", "width": 800, "fps": 10, "quality": "draft" },
+    { "format": "mp4", "path": "../../../docs/media/hero-reach.mp4", "width": 1280, "fps": 30, "quality": "high" }
+  ],
+  "steps": [
+    { "do": "title", "text": "easy-extrude", "sub": "can the robot reach it?  ·  in your browser", "duration": 1900, "enter": false },
+
+    { "do": "caption", "index": 1, "text": "Open a cell" },
+    { "do": "click", "target": { "text": "Palletizing cell", "exact": true }, "duration": 900 },
+    { "do": "wait", "duration": 900 },
+
+    { "do": "caption", "index": 2, "text": "Add a box, far away" },
+    { "do": "click", "target": { "text": "+ Add" }, "duration": 700 },
+    { "do": "click", "target": { "text": "Box", "exact": true }, "duration": 600 },
+    { "do": "wait", "duration": 300 },
+    { "do": "move", "to": { "world": [350, -200, 50] }, "duration": 600 },
+    { "do": "key", "keys": "g" },
+    { "do": "move", "to": { "world": [1000, -2000, 50] }, "duration": 1300, "ease": "inOutCubic", "arc": 0 },
+    { "do": "key", "keys": "Enter" },
+
+    { "do": "caption", "index": 3, "text": "Ask: can the robot reach it?" },
+    { "do": "key", "keys": "n" },
+    { "do": "click", "target": { "text": "Can “UR20” reach it?" }, "duration": 900 },
+    { "do": "focus", "target": { "viewport": [0.9, 0.36] }, "zoom": 1.6, "duration": 800, "note": "the answer is small print on an 880 px picture" },
+    { "do": "wait", "duration": 2100 },
+    { "do": "focus", "zoom": 1, "duration": 700 },
+
+    { "do": "caption", "index": 4, "text": "No. Bring it back" },
+    { "do": "move", "to": { "world": [1000, -2000, 50] }, "duration": 800 },
+    { "do": "key", "keys": "g" },
+    { "do": "move", "to": { "world": [500, -600, 50] }, "duration": 1300, "ease": "inOutCubic", "arc": 0 },
+    { "do": "key", "keys": "Enter" },
+    { "do": "wait", "duration": 900 },
+
+    { "do": "caption", "index": 5, "text": "Yes. See how" },
+    { "do": "click", "target": { "text": "Show this pose", "exact": true }, "duration": 900 },
+    { "do": "wait", "duration": 1700 },
+    { "do": "drag", "from": { "canvas": [0.45, 0.88] }, "to": { "relative": [-150, 10] }, "button": "right", "hideCursor": true, "duration": 2000, "ease": "inOutSine", "note": "a camera move, not a gesture" },
+    { "do": "wait", "duration": 700 },
+
+    { "do": "caption", "text": null },
+    { "do": "title", "text": "easy-extrude", "sub": "can the robot reach it?  ·  in your browser", "duration": 2200, "exit": false }
+  ]
+}

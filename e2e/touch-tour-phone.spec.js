@@ -78,6 +78,6 @@ test('the card steps aside for a drawer, and the Start menu offers the tour', as
   await card(page).getByRole('button', { name: 'Skip tour' }).tap()
   await page.getByRole('button', { name: 'More actions' }).tap()
   await page.getByText('Start', { exact: true }).last().tap()
-  await page.getByText('Quest tour (5 quests)').first().tap()
+  await page.getByText('Quest tour').first().tap()
   await expect(card(page)).toBeVisible()
 })

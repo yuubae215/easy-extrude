@@ -31,7 +31,7 @@ import { continueFrom, NO_MOVE, stopBetween, whyNoPose } from './cannotMove.js'
 import { flangeTarget } from './graspPoseGauge.js'
 import { posedParts, touches, looksTheSameTurned } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
-import { mmToM } from '../domain/worldUnits.js'
+import { mmToM, mToMM } from '../domain/worldUnits.js'
 
 export const DIRECTIONS = 100
 export const ROLLS = 8
@@ -115,6 +115,58 @@ export function surveyApproaches(o) {
   const most = (/** @type {{directions: number}} */ a, /** @type {{directions: number}} */ b) => b.directions - a.directions
   return { directions: DIRECTIONS, rolls: ROLLS, reached, ok, okAt, example,
     stopped: [...stopped.values()].sort(most), unreached: [...unreached.values()].sort(most) }
+}
+
+/** Where to move the part so that the arm gets there (原則 #31). */
+export const MOVE_TO_REACH = Object.freeze({ NEARER: 'nearer', FURTHER: 'further', TO_SHOULDER: 'toShoulder', NOWHERE: 'nowhere' })
+/** The part is tried every this many mm along the way, and then to 1 mm. */
+const MOVE_STEP_MM = 50
+
+/**
+ * A part no direction reaches: how far it would have to move for one to. The same
+ * question is asked again with the part moved, so this is never another opinion of
+ * the reach: first level, towards the base and away from it; then straight at the shoulder,
+ * for a part that is too high or too low.
+ * @param {SurveyInput} o
+ * @returns {{move: string, mm: number|null, away: number}} `away` = how far the part's
+ *   centre is from the base now, level
+ */
+export function moveToReach(o) {
+  const { dh } = o.arm
+  const longest = mToMM(Object.values(dh).reduce((s, l) => s + Math.abs(l), 0) + o.toolLength)
+    + Math.hypot(o.target.size.x, o.target.size.y, o.target.size.z) / 2
+  const c = o.target.center
+  const up = rotateVec3({ x: 0, y: 0, z: mToMM(dh.d1) }, o.base.rotation)
+  const level = { x: o.base.position.x - c.x, y: o.base.position.y - c.y, z: 0 }
+  const toShoulder = { x: level.x + up.x, y: level.y + up.y, z: o.base.position.z + up.z - c.z }
+  const reachOnly = { ...o, obstacles: null, preGraspDistance: null }
+  const reaches = (/** @type {{x:number,y:number,z:number}} */ dir, /** @type {number} */ mm) => {
+    const at = { ...reachOnly, target: { ...o.target, center: { x: c.x + dir.x * mm, y: c.y + dir.y * mm, z: c.z + dir.z * mm } } }
+    return sphereDirections(DIRECTIONS).some(from => !tryDirection(at, from).unreached)
+  }
+  const along = (/** @type {{x:number,y:number,z:number}} */ v, /** @type {number} */ from, /** @type {number} */ to, sign = 1) => {
+    const n = Math.hypot(v.x, v.y, v.z)
+    const dir = n < 1e-9 ? { x: 1, y: 0, z: 0 } : { x: sign * v.x / n, y: sign * v.y / n, z: sign * v.z / n }
+    let missed = from
+    while (missed < to) {
+      let got = Math.min(missed + MOVE_STEP_MM, to)
+      if (reaches(dir, got)) {
+        while (got - missed > 1) { const mid = (got + missed) / 2; if (reaches(dir, mid)) got = mid; else missed = mid }
+        return Math.ceil(got)
+      }
+      missed = got
+    }
+    return null
+  }
+  const away = Math.hypot(level.x, level.y)
+  const rounded = Math.round(away)
+  const nearer = along(level, Math.max(0, away - longest), away)
+  const further = away < longest ? along(level, 0, Math.min(longest - away, nearer ?? Infinity), -1) : null
+  if (further !== null && further < (nearer ?? Infinity)) return { move: MOVE_TO_REACH.FURTHER, mm: further, away: rounded }
+  if (nearer !== null) return { move: MOVE_TO_REACH.NEARER, mm: nearer, away: rounded }
+  const straight = Math.hypot(toShoulder.x, toShoulder.y, toShoulder.z)
+  const mm = along(toShoulder, Math.max(0, straight - longest), straight)
+  return { move: mm === null ? MOVE_TO_REACH.NOWHERE : MOVE_TO_REACH.TO_SHOULDER, mm, away: rounded }
 }
 
 /** One more that no pose of the arm reaches; told is the one that misses least. @param {Map<string, {directions: number, stuck: Stuck}>} rows @param {Stuck} stuck */

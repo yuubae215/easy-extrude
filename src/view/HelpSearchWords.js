@@ -28,7 +28,7 @@ export const HELP_SEARCH_WORDS = Object.freeze({
   exact: ['size', 'position', 'dimension', 'number', '数値', '寸法', '座標', '位置', 'サイズ', '大きさ'],
   stack: ['stack', '積', '重ね', '載せ', '乗'],
   turn: ['rotate', 'angle', '回転', '回す', '向き', '角度', '傾'],
-  pull: ['edit', 'extrude', '形', '変形', '伸ば', '編集', '面'],
+  pull: ['size', '大きさ', 'サイズ', '寸法', 'edit', 'extrude', '形', '変形', '伸ば', '編集', '面'],
   copy: ['duplicate', 'コピー', '複製', '増や'],
   rename: ['name', '名前', '名称', 'リネーム'],
   delete: ['remove', 'undo', 'redo', '削除', '消す', '消し', '戻す', '元に戻', '取り消', 'やり直'],

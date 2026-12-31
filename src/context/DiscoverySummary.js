@@ -49,6 +49,7 @@ export const CHECKS_KIND = Object.freeze({
   NONE_DECLARED: 'none-declared',
   /** 検査が在り、blocked も fail も 0 件。**ここだけが「✓ 全部パス」を名乗ってよい。** */
   ALL_PASS:      'all-pass',
+  PASS_AWAITING: 'pass-awaiting',
   /** 検査が在り、通っていないものが在る。 */
   FAILING:       'failing',
 })
@@ -92,11 +93,13 @@ export function discoverySummary({ loaded = false, counters = null } = {}) {
  * @param {object} input
  * @param {boolean} [input.loaded]
  * @param {{status:'pass'|'fail'|'blocked'}[]} [input.checks]  `projectChecks()` の返り値
+ * @param {number} [input.awaiting]  承認待ちの決定の数 — 検査はその値で判定している
  * @returns {{kind:'unexamined'} | {kind:'none-declared'} |
  *           {kind:'all-pass', total:number} |
+ *           {kind:'pass-awaiting', total:number, awaiting:number} |
  *           {kind:'failing', failed:number, blocked:number, passed:number, total:number}}
  */
-export function checksSummary({ loaded = false, checks = null } = {}) {
+export function checksSummary({ loaded = false, checks = null, awaiting = 0 } = {}) {
   if (!loaded) return { kind: CHECKS_KIND.UNEXAMINED }
   if (!Array.isArray(checks)) {
     throw new Error(
@@ -108,7 +111,12 @@ export function checksSummary({ loaded = false, checks = null } = {}) {
 
   const failed  = checks.filter(c => c.status === 'fail').length
   const blocked = checks.filter(c => c.status === 'blocked').length
-  if (failed + blocked === 0) return { kind: CHECKS_KIND.ALL_PASS, total: checks.length }
+  // 承認待ちの値での合格は、決まった値での合格とは別の種 (Issue 613)。
+  if (failed + blocked === 0) {
+    return awaiting > 0
+      ? { kind: CHECKS_KIND.PASS_AWAITING, total: checks.length, awaiting }
+      : { kind: CHECKS_KIND.ALL_PASS, total: checks.length }
+  }
   return {
     kind:    CHECKS_KIND.FAILING,
     failed,
@@ -179,6 +187,13 @@ const CHECKS_DECLARATION = Object.freeze({
     detail:   'Every declared check was judged and passed.',
     exit:     null,   // 出口が無いのが正しい唯一の種 — 何もしなくてよい
     exitCallback: null,
+  }),
+  [CHECKS_KIND.PASS_AWAITING]: Object.freeze({
+    headline: 'Pass if approved',
+    tone:     'caution',
+    detail:   'Every declared check passed with values that are still awaiting approval. Approve them in the requirements panel to settle it.',
+    exit:     'Show what to approve',
+    exitCallback: 'onShowApprovalSteps',
   }),
   [CHECKS_KIND.FAILING]: Object.freeze({
     headline: 'Not clear',

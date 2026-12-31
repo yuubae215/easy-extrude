@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { questionParts, tryWords, yesWords } from './TrialBarWords.js'
+import { questionParts, tryWords, yesWords, wantedRows } from './TrialBarWords.js'
 
 const SCALE = { from: 0, to: 1000 }
 const yes = (ranges, more = {}) => ({ ranges, asked: 1, notAsked: 0, answered: true, ...more })
@@ -28,4 +28,11 @@ test('the button names the variable only when there is more than one', () => {
   assert.equal(tryWords({ ref: 'v_a', unit: 'mm' }, false), 'Try a distance')
   assert.equal(tryWords({ ref: 'v_a', unit: 'deg' }, false), 'Try a value')
   assert.equal(tryWords({ ref: 'v_a', unit: 'mm' }, true), 'Try v_a')
+})
+
+test('a value the checks like can still be outside what someone wants (#615)', () => {
+  const wanted = [{ requirement: 'r_resolution', by: 'vision_engineer', set: [100, 350] }, { requirement: 'r_wd_floor', by: 'robot_engineer', set: [400, 600] }]
+  assert.deepEqual(wantedRows(wanted, 441, 'mm').map(r => [r.inside, r.words]), [
+    [false, '✕ outside vision_engineer: 100–350 mm (350 excluded)'], [true, '✓ robot_engineer: 400–600 mm (600 excluded)']])
+  assert.deepEqual(wantedRows(wanted, null, 'mm').map(r => r.inside), [null, null])
 })

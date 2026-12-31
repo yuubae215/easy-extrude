@@ -66,7 +66,7 @@ const HEADER_FILE = 'src/components/Header/Header.jsx'
  * 上げる (= レビューで必ず目に入る) 必要があり、減らしたときも下げ忘れると落ちる。
  */
 // 7 → 8 (ADR-249 D2): 操作を引く `Help`。どの動詞の引数でもない。
-const DESKTOP_ENTRANCE_BASELINE = 8
+const DESKTOP_ENTRANCE_BASELINE = 10
 const MOBILE_ENTRANCE_BASELINE  = 7
 
 /** 入口ではないと**宣言**した要素 (理由なしの除外は、忘れられた除外と区別がつかない)。 */

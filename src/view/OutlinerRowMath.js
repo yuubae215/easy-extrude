@@ -24,7 +24,6 @@
  *     per visual flag).
  */
 import { COLOR } from '../theme/tokens.js'
-import { robotModelById } from '../domain/robotModel.js'
 import { ROBOT_ROLE } from '../domain/robotFrames.js'
 import { IFC_CLASS_MAP } from '../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP } from '../domain/PlaceTypeRegistry.js'
@@ -304,11 +303,11 @@ function carriedUnder(items) {
  * frame (ADR-090) — so without this the robot was the one thing whose parts had
  * no whole. The robot row is DERIVED here and stored nowhere: it carries the base
  * frame's id, so selecting, hiding or deleting it does that to the robot. Its name
- * is the arm's model, or `Robot` while none is declared.
+ * is the one the rest of the screen uses (`robotNameOf`).
  * A thing that moves with another sits under the frame it is fixed to (`carriedUnder`).
  *
  * @param {ReadonlyArray<{id: string, parentId: string|null, name: string}>} items
- * @param {ReadonlyArray<{id: string, model?: {id: string|null}|null}>} robots  the roster (`context.robots.list`)
+ * @param {ReadonlyArray<{id: string, label: string}>} robots  the roster (`context.robots.list`)
  * @returns {Array<{key: string, item: any, depth: number, robot: boolean}>}
  */
 export function outlinerRows(items, robots = []) {
@@ -324,7 +323,7 @@ export function outlinerRows(items, robots = []) {
   const rows = []
   const visit = (item, depth) => {
     const robot = robotById.get(item.id)
-    if (robot) rows.push({ key: `robot:${item.id}`, item: { ...item, name: robot.model?.id ? robotModelById(robot.model.id).name : 'Robot' }, depth: depth++, robot: true })
+    if (robot) rows.push({ key: `robot:${item.id}`, item: { ...item, name: robot.label }, depth: depth++, robot: true })
     rows.push({ key: item.id, item, depth, robot: false })
     for (const child of byParent.get(item.id) ?? []) visit(child, depth + 1)
   }

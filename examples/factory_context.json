@@ -126,7 +126,7 @@
       "nominal": 2800,
       "decidedBy": "sier",
       "status": "proposed",
-      "rationale": "Nominal value that minimises cell depth while keeping wiring slack within the \"just under 3m\" run [2700, 3000)"
+      "rationale": "Nominal value that minimises cell depth while keeping wiring slack within the \"just under 3m\" run"
     },
     {
       "ref": "d_cell_bounds",
@@ -317,26 +317,26 @@
     {
       "ref": "a_plate_fit",
       "mode": "static",
-      "predicate": "footprint_within(base_plate, workbench_top)",
+      "predicate": "The base plate fits within the workbench top",
       "requires": []
     },
     {
       "ref": "a_no_overlap",
       "mode": "static",
-      "predicate": "no_overlap(robot, container_a, container_b) on workbench_top, clearance >= 0mm",
+      "predicate": "The robot and both containers stand on the workbench top without overlapping",
       "requires": []
     },
     {
       "ref": "a_cable",
       "mode": "static",
-      "predicate": "cable_length(floor_outlet → robot_base) <= rated_cable",
+      "predicate": "The cable reaches from the floor outlet to the robot base",
       "evaluateAt": "worst_case(f_outlet_to_bench) = 3000mm",
       "requires": []
     },
     {
       "ref": "a_power",
       "mode": "witnessed",
-      "predicate": "Current under real load <= outlet rated current",
+      "predicate": "The current under real load stays within what the outlet is rated for",
       "requires": ["f_outlet.attrs.ratedCurrent"]
     },
     {
@@ -348,7 +348,7 @@
     {
       "ref": "a_depal_cycle",
       "mode": "witnessed",
-      "predicate": "g_depal.successCriteria met for N consecutive cycles",
+      "predicate": "Unloading succeeds for N cycles in a row",
       "requires": []
     }
   ]

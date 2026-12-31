@@ -36,7 +36,7 @@ export function AddMenu() {
 
   const items = [
     cbs.onMeasure    && { label: 'Measure Line', hint: 'M',         cb: cbs.onMeasure },
-    cbs.onBox        && { label: 'Box',          hint: 'Shift+A',   cb: cbs.onBox },
+    cbs.onBox        && { label: 'Box',          hint: null,   cb: cbs.onBox },
     cbs.onSketch     && { label: 'Sketch',       hint: null,        cb: cbs.onSketch },
     cbs.onFrame      && { label: 'Coordinate Frame', hint: null,    cb: cbs.onFrame },
     // Camera (ADR-164 D3) — the vision camera "can it be seen" is asked from.
@@ -103,12 +103,13 @@ export function AddMenu() {
         maxHeight: `${Math.max(120, maxHeight)}px`,
         overflowY: 'auto',
         zIndex: 300,
+        fontFamily: 'system-ui, -apple-system, sans-serif',
         pointerEvents: 'auto',
         // Grows from the click point (Tier A, ADR-080 Phase 1)
         ...popoverEnterMotion(reduced, flipUp ? 'bottom left' : 'top left'),
       }}
     >
-      <GroupLabel>Add</GroupLabel>
+      <GroupLabel>Add{hasFinePointer() && <span style={{ float: 'right', textTransform: 'none' }}>{'Shift+A'}</span>}</GroupLabel>
       {items.map((item, i) => (
         <Item key={`add-${i}`} item={item} index={i} reduced={reduced} onPick={hideAddMenu} />
       ))}

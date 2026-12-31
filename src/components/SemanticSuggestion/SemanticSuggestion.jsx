@@ -82,10 +82,15 @@ export function SemanticSuggestion() {
           </button>
         ))}
       </div>
+      <div data-offer-question style={{ color: COLOR.textSecondary, fontSize: '11px' }}>
+        {current.kind === 'arrangement'
+          ? 'Should it stay like this? Claim it, and the app says so when it no longer holds. Close this if it does not matter.'
+          : 'Link them, and it stays with that place when the place moves. Close this if it does not matter.'}
+      </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: 'flex-end' }}>
         {current.kind === 'arrangement' && (
           <label style={{ color: COLOR.textSecondary, display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {phase === 'needs-speaker' ? 'Who is speaking?' : 'as'}
+            {phase === 'needs-speaker' ? 'Who wants it?' : 'as'}
             <select
               data-testid="offer-speaker"
               value={speaker ?? ''}

@@ -67,8 +67,8 @@ export const AGREES_WITHIN = 0.02
  * @typedef {{kind: 'joint_load', ref: string, joints: {share: number, what: 'speed'|'acceleration'}[], tightest: Omit<import('./JointsKeepUp.js').Tightest, 'at'|'joints'> & {at: Vec}, ways: {points: Vec[], tight: boolean}[], status: 'pass'|'fail'}} JointPicture
  *   `share` of its limit, 1 = all of it, by `what` it is asked the most of; `ways`: `tight` = the one the tightest place lies on
  * @typedef {typeof HOLD_ENDS[number]} HoldEnd  how a way to hold ends
- * @typedef {{kind: 'ways_to_hold', ref: string, at: 'pick'|'put', ways: number, ends: {end: HoldEnd, ways: number}[], stuck: import('../robotics/cannotMove.js').Stuck|null, status: 'pass'|'fail', part: KpiThing}} HoldPicture
- *   `ends` in the order of `HOLD_ENDS`, all of them; `stuck` — what the arm itself cannot do (`nearestStuck`); null = there is none, or one way works
+ * @typedef {{kind: 'ways_to_hold', ref: string, at: 'pick'|'put', ways: number, ends: {end: HoldEnd, ways: number}[], stuck: import('../robotics/cannotMove.js').Stuck|null, shown: HoldEnd|null, status: 'pass'|'fail', part: KpiThing}} HoldPicture
+ *   `ends` in the order of `HOLD_ENDS`, all of them; `stuck` — what the arm itself cannot do (`nearestStuck`); null = there is none, or one way works; `shown` — which of the `ends` that is
  * @typedef {CameraPicture|FingerPicture|CyclePicture|HandPicture|JointPicture|HoldPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
  */
 
@@ -232,8 +232,9 @@ function holdPicture(/** @type {ContextDoc} */ doc, { ref, status, predicate, de
   const count = { works: d.ok, reach: 0, limit: 0, singular: 0, touches: ways - d.ok }
   // What is left touches something: also all of them, where something stands on the place itself.
   for (const { stuck: s, directions } of stuck) { count[END_OF[s.why]] += directions; count.touches -= directions }
+  const nearest = status === 'fail' ? nearestStuck(d)?.stuck ?? null : null
   return { kind: 'ways_to_hold', ref, status, at: d.at, ways, ends: HOLD_ENDS.map(end => ({ end, ways: count[end] })),
-    stuck: status === 'fail' ? nearestStuck(d)?.stuck ?? null : null, part: thingsOf(doc, [predicate.target])[0] }
+    stuck: nearest, shown: nearest ? END_OF[nearest.why] : null, part: thingsOf(doc, [predicate.target])[0] }
 }
 
 /** @returns {JointPicture|null}  null = there is no answer yet, and it says what it waits for */

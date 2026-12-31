@@ -62,40 +62,14 @@ import { ImportedMesh }     from '../domain/ImportedMesh.js'
 import { AnnotatedLine }    from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion }  from '../domain/AnnotatedRegion.js'
 import { AnnotatedPoint }   from '../domain/AnnotatedPoint.js'
+import { fromBase64, toBase64 } from '../domain/base64.js'
 
 // ── Base64 helpers for typed arrays ──────────────────────────────────────────
 
-/** @param {Float32Array} arr */
-function f32ToBase64(arr) {
-  const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength)
-  let str = ''
-  for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i])
-  return btoa(str)
-}
-
-/** @param {string} b64 @returns {Float32Array} */
-function base64ToF32(b64) {
-  const str   = atob(b64)
-  const bytes = new Uint8Array(str.length)
-  for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i)
-  return new Float32Array(bytes.buffer)
-}
-
-/** @param {Uint32Array} arr */
-function u32ToBase64(arr) {
-  const bytes = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength)
-  let str = ''
-  for (let i = 0; i < bytes.length; i++) str += String.fromCharCode(bytes[i])
-  return btoa(str)
-}
-
-/** @param {string} b64 @returns {Uint32Array} */
-function base64ToU32(b64) {
-  const str   = atob(b64)
-  const bytes = new Uint8Array(str.length)
-  for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i)
-  return new Uint32Array(bytes.buffer)
-}
+const f32ToBase64 = (/** @type {Float32Array} */ arr) => toBase64(arr)
+const u32ToBase64 = (/** @type {Uint32Array} */ arr) => toBase64(arr)
+const base64ToF32 = (/** @type {string} */ text) => new Float32Array(fromBase64(text).buffer)
+const base64ToU32 = (/** @type {string} */ text) => new Uint32Array(fromBase64(text).buffer)
 
 export { f32ToBase64, u32ToBase64, base64ToF32, base64ToU32 }
 

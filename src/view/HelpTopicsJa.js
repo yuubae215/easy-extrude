@@ -19,6 +19,9 @@ const menu = (/** @type {HelpFacts} */ f) => (f.touch ? '物をタップして�
 const finish = (/** @type {HelpFacts} */ f) => (f.touch ? '[Confirm] で決まり、[Cancel] で元に戻ります。' : '<Enter> で決まり、<Esc> で元に戻ります。')
 const flow = (/** @type {HelpFacts} */ f) => `${list(f)}、[Flow] を選びます。`
 
+/** 上に載っている物は、頼まれるまで動かない (ADR-170 S6)。 */
+const BRING_ALONG = '上に載っている物は、その場に残ります。[Take them along] を押すか、[Properties] で [A move takes along what stands on it] に印を付けると、一緒に動きます。'
+
 /** The page's own words, as `HELP_PAGE` in `HelpTopics.js`. */
 export const HELP_PAGE_JA = Object.freeze({
   title: '何をしたいですか？', close: 'ヘルプを閉じる', search: 'ヘルプを探す', hint: '日本語か英語で探す', none: '見つかりません。もっと短い言葉で探すか、', all: '全部を見る',
@@ -56,7 +59,7 @@ export const HELP_TOPICS_JA = Object.freeze({
   start: { want: '新しいセルを作り始める',
     steps: f => [`${more(f, '[Start]')} → [From a layout template] で、いちばん近い物を選んでから動かします。`, '誰が何を必要としているかから始めるなら、[From a requirements template (New Project)] を選びます。'] },
   learn: { want: '基本の操作を練習する',
-    steps: f => [`${more(f, '[Start]')} → [Quest tour (5 quests)] で、箱を足す、動かす、形を変える、を試せます。`, '[Guided story (tutorial)] では、要件と食い違いの見方が分かります。'] },
+    steps: f => [`${more(f, '[Start]')} → [Quest tour] で、箱を足す、動かす、形を変える、を試せます。ロボットが居るシーンでは、箱に届くかを確かめます。`, '[Guided story (tutorial)] では、要件と食い違いの見方が分かります。'] },
 
   save: { want: '保存して、あとで続ける',
     steps: f => [`${more(f, '[Save]')} → [Save project]${f.touch ? '' : ' (<Ctrl+S> でも同じ)'}。全部が 1 つのファイルに入ります。`, `続けるときは ${more(f, '[Open]')} → [Open project] です。`] },
@@ -82,7 +85,7 @@ export const HELP_TOPICS_JA = Object.freeze({
   hide: { want: '物をしばらく隠す',
     steps: f => [`${menu(f)}、[Hide] を選びます。`, `また出すには、${list(f)}、その行の目の印を押します。メニューの [Show] でも出ます。`] },
 
-  'add-box': { want: '箱を足す', steps: f => [add(f, ' [Box] '), '左のパネルの [+ Add] でも足せます。'] },
+  'add-box': { want: '箱を足す', steps: f => [add(f, ' [Box] '), '左のパネルの [+ Add] でも同じメニューが開きます。'] },
   'add-robot': { want: 'ロボットを足す', steps: f => [add(f, ' [Robot] の下の機種'), '機種は、あとから [Properties] で変えられます。'] },
   'add-asset': { want: 'コンベヤやロボットの架台を足す', steps: f => [add(f, ' [Assets] の下の物'), '大きさは [Properties] で決めます。'] },
   'add-sketch': { want: '形を描いて、高さを付ける',
@@ -94,8 +97,8 @@ export const HELP_TOPICS_JA = Object.freeze({
 
   move: { want: '物を動かす',
     steps: f => (f.touch
-      ? ['物をタップし、[Grab] を押して、ドラッグします。', '[Along X]、[Along Y]、[Along Z] で、1 つの向きだけに動きます。[Snap] は面を相手の面に付けます。押すと [No snap] に変わります。', finish(f)]
-      : ['物をドラッグします。<G> を押してマウスを動かしても同じです。', '<X>、<Y>、<Z> で、1 つの向きだけに動きます。続けて数字を打つと、mm の距離になります。', finish(f)]) },
+      ? ['物をタップし、[Grab] を押して、ドラッグします。', '[Along X]、[Along Y]、[Along Z] で、1 つの向きだけに動きます。[Snap] は面を相手の面に付けます。押すと [No snap] に変わります。', finish(f), BRING_ALONG]
+      : ['物をドラッグします。<G> を押してマウスを動かしても同じです。', '<X>、<Y>、<Z> で、1 つの向きだけに動きます。続けて数字を打つと、mm の距離になります。', finish(f), BRING_ALONG]) },
   exact: { want: '位置や大きさを数字で決める', steps: f => [properties(f), '[Shape & position] の下に数字を打ちます。'] },
   stack: { want: '動かした物が、ほかの物の上に載らないようにする',
     steps: f => (f.touch ? ['動かす前に [Stack] を押すと、[No stack] に変わります。もう一度押すと戻ります。'] : ['動かしている間に <S> を押します。']) },
@@ -128,7 +131,7 @@ export const HELP_TOPICS_JA = Object.freeze({
   'flow-node': { want: '物がパレット、コンベヤ、機械だと言う', steps: f => [properties(f), '[Declarations] を開いて、[Flow node] を探します。'] },
 
   grasp: { want: 'ロボットが部品をつかめるかを聞く', steps: () => ['ロボットを選びます。', '[Properties] の [Checks] の下で、[Grasp candidates…] を押します。'] },
-  checks: { want: '合っていない所を見る', steps: () => ['[Properties] の [Checks] に、選んだ物についての答えが出ます。', '右上の数字は、食い違い、決めること、まだ確かめていないことの数です。押すと開きます。'] },
+  checks: { want: '合っていない所を見る', steps: () => ['[Properties] の [Checks] に、選んだ物についての答えが出ます。', '右上の数字は、食い違い、決めること、持ち主のいない値の数です。押すと開きます。'] },
 
   require: { want: 'セルが満たすべきことを書く', steps: f => [`${more(f, '[Start]')} → [Guided intake (wizard)] が、1 つずつ聞いてくれます。`, '[Collect the criteria (end users)] は、どうなれば満足かを一人ずつに聞きます。'] },
   conflict: { want: '食い違う要件の間で決める', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts]。`, '誰が何を望んでいるかを見て、値を選び、[Decide] を押します。'] },

@@ -14,11 +14,12 @@ import { ImportedMesh }    from '../domain/ImportedMesh.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { isOriginFrame } from '../domain/originFrame.js'
+import { isRobotBaseFrame, robotNameOf } from '../domain/robotFrames.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { isZone }          from '../domain/zone.js'
 import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
-import { sizeOfCorners } from '../domain/hollowBody.js'
+import { isContainer, sizeOfCorners } from '../domain/hollowBody.js'
 import { flowNodeOf } from '../domain/flowNode.js'
 import { routeTrafficOf } from '../domain/traffic.js'
 import { SpatialLink }     from '../domain/SpatialLink.js'
@@ -31,7 +32,7 @@ import {
 import { toolbarRow } from '../view/ToolbarRow.js'
 import { createCreateCoordinateFrameCommand } from '../command/CreateCoordinateFrameCommand.js'
 import {
-  S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
+  S_FACE_EXTRUDE, S_GRAB_ACTIVE, S_ROTATE_ACTIVE,
   S_MEASURE_PLACING, S_FRAME_PLACEMENT, S_LOOK_AREA_DRAW, S_LINK_MODE, S_MOUNT_PICKING,
 } from '../core/editorStates.js'
 import { npanelBodyFor } from '../view/SelectionKinds.js'
@@ -43,6 +44,12 @@ import { npanelBodyFor } from '../view/SelectionKinds.js'
  * narrow layout's standing action row and is drawn only there.
  */
 const EXIT_ROW = Object.freeze({ exit: true })
+
+/** How something is turned, in degrees about X, Y and Z, as the panel reads and takes it. @param {THREE.Quaternion} turn */
+const degreesOf = (turn) => {
+  const { x, y, z } = new THREE.Euler().setFromQuaternion(turn, 'ZYX'), degrees = THREE.MathUtils.radToDeg
+  return { x: degrees(x), y: degrees(y), z: degrees(z) }
+}
 
 export class UIStateManager {
   /** @param {import('./AppController.js').AppController} ctrl */
@@ -72,8 +79,12 @@ export class UIStateManager {
       return
     }
 
-    const obj = ctrl._activeObj
-    if (!obj) return
+    // Nothing selected, nothing said: the numbers of a thing that is gone, or no longer
+    // selected, are not left standing (Issue 609). Edit Mode selects parts of the active
+    // entity, so there the panel is about that entity.
+    const edited = body === 'editedEntity' && ctrl._scene.selectionMode === 'edit'
+    const obj = body === 'activeEntity' || edited ? ctrl._activeObj : null
+    if (!obj) { ctrl._uiView.clearNPanel(); return }
 
     if (obj instanceof CoordinateFrame) {
       const frameLinks = ctrl._service.getLinksOf(obj.id)
@@ -96,16 +107,11 @@ export class UIStateManager {
         )
         return
       }
-      const euler = new THREE.Euler().setFromQuaternion(obj.rotation, 'ZYX')
       const parentOptions = frameParentOptions(ctrl._scene, ctrl._service, obj)
       const childFrames = [...ctrl._scene.objects.values()]
         .filter(o => o instanceof CoordinateFrame && o.parentId === obj.id)
         .map(f => ({ id: f.id, name: f.name, unreferenced: ctrl._service.getLinksOf(f.id).length === 0 }))
-      ctrl._uiView.updateNPanelForFrame(obj.translation, {
-        x: THREE.MathUtils.radToDeg(euler.x),
-        y: THREE.MathUtils.radToDeg(euler.y),
-        z: THREE.MathUtils.radToDeg(euler.z),
-      }, obj.name, false, parentOptions, obj.parentId, frameUnreferenced,
+      ctrl._uiView.updateNPanelForFrame(obj.translation, degreesOf(obj.rotation), obj.name, false, parentOptions, obj.parentId, frameUnreferenced,
         childFrames,
         () => ctrl._promptAddFrame(obj.id),
         (fid) => ctrl._selMgr.selectOnly(fid),
@@ -147,7 +153,7 @@ export class UIStateManager {
     }
 
     const corners = ctrl._corners
-    if (!corners.length) return
+    if (!corners.length) { ctrl._uiView.clearNPanel(); return }   // a sketch with nothing drawn yet
     const centroid = getCentroid(corners)
     const bMin = new THREE.Vector3(Infinity, Infinity, Infinity)
     const bMax = new THREE.Vector3(-Infinity, -Infinity, -Infinity)
@@ -195,11 +201,16 @@ export class UIStateManager {
       // A Solid's own size in its BODY frame, read as W/D/H (ADR-155 D4) — the
       // world box above is not W/D/H once the body is turned. A tray adds its cavity.
       bodySize:  obj instanceof Solid ? sizeOfCorners(obj.localCorners) : null,
+      turnedBy:  obj instanceof Solid || obj instanceof ImportedMesh ? degreesOf(obj.orientation) : null,
+      // Typed, its faces are pulled (#621). A tray's walls would have to go along.
+      sizeEditable: obj instanceof Solid && !isContainer(obj),
       innerSize: obj instanceof Solid ? (obj.innerDimensions ?? null) : null,
       locationEditable,
       // The frame it is placed from (ADR-231); null when only the screen holds it.
       // Which of its numbers a value decides (ADR-238).
       numberValues: obj instanceof Solid ? (ctrl._ctxCtrl?.numberValuesOf(obj.id) ?? null) : null,
+      // What stands on it, and whether a move takes it along (ADR-170 S6).
+      standing: obj instanceof Solid ? ctrl.standingPanel(obj.id) : null,
       placedOn: obj instanceof Solid ? (ctrl._ctxCtrl?.placedOnPanel(obj.id) ?? null) : null,
       showIfcClass,
       ifcClass: showIfcClass ? (obj.ifcClass ?? null) : undefined,
@@ -347,6 +358,23 @@ export class UIStateManager {
       return
     }
 
+    // What a keyboard types during these four, a finger types into the field above the row (#621).
+    const typed = (label, unit, state, refresh) => ({
+      ...EXIT_ROW,
+      number: { label, unit, start: state.inputStr, onText: (/** @type {string} */ text) => {
+        state.inputStr = text
+        state.hasInput = Number.isFinite(parseFloat(text))
+        refresh()
+      } },
+    })
+
+    if (ctrl._opState.is(S_FACE_EXTRUDE)) {
+      const h = ctrl._faceExtrudeHandler
+      show({ first: cancelButton(() => h.cancel()), last: confirmButton(() => h.confirm()) },
+        typed('Pull the face by', 'mm', h.state, () => { h.applyFromInput(); h.updateStatus() }))
+      return
+    }
+
     if (ctrl._opState.is(S_ROTATE_ACTIVE)) {
       const h = ctrl._rotateHandler
       const around = (axis, icon, label) => ({ icon, label, onClick: () => h.setAxis(axis), active: h.axis === axis })
@@ -358,7 +386,7 @@ export class UIStateManager {
           around('z', ICONS.turnZ, 'Turn Z'),
         ],
         last: confirmButton(() => h.confirm()),
-      }, EXIT_ROW)
+      }, typed(h.axis ? `Turn about ${h.axis.toUpperCase()} by` : 'Turn by', '°', h.state, () => { h.apply(); h.updateStatus() }))
       return
     }
 
@@ -379,7 +407,7 @@ export class UIStateManager {
             : null,
         ],
         last: confirmButton(() => h.confirm()),
-      }, EXIT_ROW)
+      }, h.axis ? typed(`Move along ${h.axis.toUpperCase()} by`, 'mm', h.state, () => { h.apply(); h.updateStatus() }) : EXIT_ROW)
       return
     }
 
@@ -426,7 +454,7 @@ export class UIStateManager {
       show({
         first: cancelButton(() => ctrl._cancelExtrudePhase()),
         last: confirmButton(() => ctrl._confirmExtrudePhase()),
-      }, EXIT_ROW)
+      }, typed('Height', 'mm', ctrl._extrudePhase, () => { ctrl._applyExtrudePreview(); ctrl._updateExtrudePhaseStatus() }))
       return
     }
 
@@ -455,13 +483,11 @@ export class UIStateManager {
     }
     const parts = [
       { text: ctrl._activeObj.name, bold: true, color: '#e8e8e8' },
+      // The list calls the robot by its arm, the selected thing is its base frame: said together (Issue 614).
+      ...(isRobotBaseFrame(ctrl._activeObj) && robotNameOf(ctrl._activeObj) !== ctrl._activeObj.name ? [{ text: `base of ${robotNameOf(ctrl._activeObj)}`, color: '#888' }] : []),
       { text: 'selected', color: '#888' },
     ]
     ctrl._uiView.setStatusRich(parts)
-    ctrl._uiView.appendInfoHint(
-      ctrl._activeObj instanceof CoordinateFrame ? 'R' : null,
-      'Rotate',
-    )
   }
 
   refreshEditMode1DStatus() {

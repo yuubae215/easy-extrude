@@ -54,13 +54,15 @@ export function jointWords({ joints, tightest: t }) {
 
 const END_WORDS = Object.freeze({ works: 'works', reach: 'out of reach', limit: 'joint limit', singular: 'singularity', touches: 'touches' })
 /**
- * What stands on the picture of the ways to hold a part: over the list, beside each end, and at the place where the arm cannot (null = none is shown).
+ * What stands on the picture of the ways to hold a part: over the list, beside each end, at the place where the arm cannot (null = none is shown), and under the list what that place is: the ways
+ * that end so may be few, and it is still the one that came nearest (yuki's question of 2026-12-31: is this 6 what it hangs on?).
  * @param {import('../context/KpiPicture.js').HoldPicture} p
  */
-export const holdWords = ({ at, ways, ends, stuck }) => ({
+export const holdWords = ({ at, ways, ends, stuck, status }) => ({
   title: `${ways} ${ways === 1 ? 'way' : 'ways'} to ${at === 'put' ? 'put it down' : 'take hold'}`,
   ends: ends.map(e => END_WORDS[e.end]),
   spot: stuck && noMoveShort(stuck),
+  under: status === 'pass' ? 'one that works is enough' : stuck ? 'came nearest, shown in 3D' : ways === 0 ? 'no side fits the hand' : 'every way touches',
 })
 
 /** The two labels of a picture: what is there, and what is needed (null = no number is asked). */

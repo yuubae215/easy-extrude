@@ -24,8 +24,8 @@ test('the height starts from where the finger lands, every time it lands', async
   await page.getByRole('button', { name: 'Extrude', exact: true }).tap()
   await expect.poll(height).toBe(1)
 
-  // Far above the rectangle, then far below: the landing changes nothing, 40 px up adds.
-  for (const y of [300, 600]) {
+  // Far above the rectangle, then far below (over the field for the exact height): the landing changes nothing, 40 px up adds.
+  for (const y of [300, 560]) {
     const before = await height()
     await touch('touchStart', { x: 200, y })
     await touch('touchMove', { x: 200, y: y - 1 })

@@ -16,6 +16,7 @@ import * as THREE from 'three'
 import { EntityLabel } from './EntityLabel.js'
 import { prefersReducedMotion, onReducedMotionChange } from '../theme/motion.js'
 import { CUE_REST, HOVER_CUE, SELECTION_CUE, cueLevel, retargetCue, blendLayers } from './CueFollowMath.js'
+import { chunkBoxes, raycastInChunks } from './ChunkedRaycast.js'
 import { RGB_DARK, RGB_HOVERED, RGB_SELECTED } from './bodyLight.js'
 
 /** Default imported-mesh body colour — the base setIfcTint restores. */
@@ -39,6 +40,11 @@ export class ImportedMeshView {
 
     /** Named `cuboid` for API compatibility with AppController raycasting. */
     this.cuboid = new THREE.Mesh(this._geo, this._mat)
+    /** @type {import('three').Box3[]|null}  made when a ray first asks, for the triangles held now (#624) */
+    this._chunks = null
+    this.cuboid.raycast = (raycaster, found) => {
+      if (this._geo.attributes.position) raycastInChunks(this.cuboid, this._chunks ??= chunkBoxes(this._geo), raycaster, found)
+    }
     scene.add(this.cuboid)
 
     // ── Floating name/class label (ADR-070; shared EntityLabel helper) ────
@@ -105,6 +111,7 @@ export class ImportedMeshView {
     } else {
       this._geo.setIndex(null)
     }
+    this._chunks = null
     this._geo.computeBoundingBox()
     this._geo.computeBoundingSphere()
     const s = this._geo.boundingSphere

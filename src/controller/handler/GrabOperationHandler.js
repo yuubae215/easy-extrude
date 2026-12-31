@@ -50,6 +50,7 @@ import { faceSnapCapture } from '../../domain/arrangementGeometry.js'
 import { SUBELEMENT_COLORS } from '../../theme/semantic.js'
 import { inputWords } from '../../view/InputWords.js'
 import { hasFinePointer } from '../../view/Viewport.js'
+import { panelNumber } from '../../view/PanelNumbers.js'
 
 /**
  * Returns the appropriate handles array for grab/move operations.
@@ -80,6 +81,8 @@ export class GrabOperationHandler {
       /** Grab-handle snapshots for the active object at grab start. */
       startCorners:    [],
       /** @type {Map<string, import('three').Vector3[]>} corners snapshot for all selected objects */
+      /** What stands on the selection and stays where it is (`_standingBehind`). */
+      behind: null,
       /** What this gesture moves: the selection, and what a zone in it carries (`movedWith`). */
       movingIds:       new Set(),
       allStartCorners: new Map(),
@@ -291,7 +294,8 @@ export class GrabOperationHandler {
     s.startMouse.copy(ctrl._mouse)
     s.startCorners = ctrl._corners.map(c => c.clone())
     // Snapshot corners of every selected object for multi-object grab
-    s.movingIds = ctrl._service.movedWith(ctrl._selectedIds)
+    s.movingIds = ctrl._movedWith(ctrl._selectedIds)
+    s.behind = ctrl._standingBehind(ctrl._selectedIds)
     s.allStartCorners = new Map()
     for (const id of s.movingIds) {
       const selObj = ctrl._scene.getObject(id)
@@ -545,6 +549,8 @@ export class GrabOperationHandler {
     // What to offer is read from the scene NOW, before the write below tears it
     // down; it is shown (or the accepted one taken) once the move is recorded.
     const offer = accept ? null : ctrl._offerAfterMove()
+    const [first] = ctrl._selectedIds
+    const went = endCornersMap.has(first) && s.allStartCorners.has(first) ? new THREE.Vector3().subVectors(endCornersMap.get(first)[0], s.allStartCorners.get(first)[0]) : null
     this.endMoveEvidence()
 
     // ── The declaration, LAST (ADR-129 D1) ───────────────────────────────
@@ -555,6 +561,7 @@ export class GrabOperationHandler {
     const moveRecord = ctrl._ctxCtrl?.recordConfirmedPoses?.(declaredPoseIds, declaredPoseLabel) ?? null
     if (accept) ctrl._acceptSuggestion(accept, moveRecord)
     else        ctrl._showOffer(offer, moveRecord)
+    if (went) ctrl._offerTakeAlong(s.behind, went)
   }
 
   /**
@@ -873,15 +880,23 @@ export class GrabOperationHandler {
     }
 
     if (!s.hasInput) {
-      const d = s.lastDelta
-      const cx = (s.centroid.x + d.x).toFixed(2)
-      const cy = (s.centroid.y + d.y).toFixed(2)
-      const cz = (s.centroid.z + d.z).toFixed(2)
-      parts.push({ text: `X:${cx} Y:${cy} Z:${cz}`, color: '#546e7a' })
+      // Where the box is drawn, not where the pointer asked: a stack or a floor moves it further
+      // (Issue 613 — the bar said Z 50 beside a panel that said 150).
+      const solid = ctrl._activeObj instanceof Solid ? ctrl._activeObj : null
+      const d = solid ? solid._position.clone().sub(s.centroid) : s.lastDelta
+      const at = solid ? getCentroid(ctrl._corners) : s.centroid.clone().add(d)
+      // With a finger the screen has room for one of the two: how far it went (#622, #618).
+      if (hasFinePointer()) {
+        const [cx, cy, cz] = [at.x, at.y, at.z].map(v => v.toFixed(2))
+        parts.push({ text: `X:${cx} Y:${cy} Z:${cz}`, color: '#546e7a' })
+      }
       if (d.lengthSq() === 0 && !hasFinePointer()) {
         // Nothing moved yet: a zero Δ says less than how to move and how to end —
         // on touch the grab follows a drag and ends only at Confirm (#490).
         parts.push({ text: inputWords('CONFIRM_CANCEL'), color: COLOR.textSecondary })
+      } else if (!hasFinePointer()) {
+        const went = ['x', 'y', 'z'].filter(a => Math.abs(d[a]) >= 0.05).map(a => `${a.toUpperCase()} ${d[a] > 0 ? '+' : '−'}${panelNumber(Math.round(Math.abs(d[a]) * 10) / 10)}`)
+        parts.push({ text: went.length ? `Moved ${went.join('  ')}` : 'Not moved', color: COLOR.textSecondary })
       } else {
         const dx = (d.x >= 0 ? '+' : '') + d.x.toFixed(2)
         const dy = (d.y >= 0 ? '+' : '') + d.y.toFixed(2)

@@ -45,21 +45,23 @@ test('loaded なのに counters が無ければ throw — 0 で埋めない', ()
 
 // ── 共有 KPI の集約 (D3) ────────────────────────────────────────────────────
 
-test('4 つの入力が 4 通りの異なる kind を返す', () => {
+test('5 つの入力が 5 通りの異なる kind を返す', () => {
   const kinds = [
     checksSummary({ loaded: false }),
     checksSummary({ loaded: true, checks: [] }),
     checksSummary({ loaded: true, checks: [{ status: 'pass' }, { status: 'pass' }] }),
-    checksSummary({ loaded: true, checks: [{ status: 'pass' }, { status: 'fail' }] }),
+    checksSummary({ loaded: true, checks: [{ status: 'pass' }], awaiting: 1 }),   // まだ決まっていない値での合格 (Issue 613)
+    checksSummary({ loaded: true, checks: [{ status: 'pass' }, { status: 'fail' }], awaiting: 1 }),
   ].map(s => s.kind)
 
   assert.deepEqual(kinds, [
     CHECKS_KIND.UNEXAMINED,
     CHECKS_KIND.NONE_DECLARED,
     CHECKS_KIND.ALL_PASS,
+    CHECKS_KIND.PASS_AWAITING,
     CHECKS_KIND.FAILING,
   ])
-  assert.equal(new Set(kinds).size, 4, '4 入力が 4 通りに割れていない = 0 が潰れている')
+  assert.equal(new Set(kinds).size, 5, '5 入力が 5 通りに割れていない = 0 が潰れている')
 })
 
 test('blocked は「通っていない」側 — 全部パスを名乗らせない', () => {

@@ -17,7 +17,7 @@ import { RowMark } from '../Outliner/RowGlyphs.jsx'
 import { ROBOT_MARK } from '../../view/OutlinerRowMath.js'
 import { useActingActor } from './ActorPicker.jsx'
 import { Slider, SLIDER_CSS, ValueField } from './TrialBar.jsx'
-import { MARK, press, ValueBarShell } from './ValueBarShell.jsx'
+import { BAR_WIDTH, inColumns, MARK, press, ValueBarShell } from './ValueBarShell.jsx'
 import { KpiShownWords } from './KpiShown.jsx'
 import { Mark } from '../Chrome/Mark.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
@@ -57,7 +57,7 @@ function Bar({ bar }) {
   const kept      = bar.sets.find(s => sameValues(s.values, bar.values))
   const moved     = bar.knobs.some(k => bar.values[k.ref] !== bar.start[k.ref])
   return (
-    <ValueBarShell mark={{ 'data-many-bar': '' }} open={floorShowsContents(edge.floor)} edge={edge} title={
+    <ValueBarShell mark={{ 'data-many-bar': '' }} width={BAR_WIDTH.MANY_VALUES} open={floorShowsContents(edge.floor)} edge={edge} title={
       <>
         <b data-many-count style={{ minWidth: '96px' }}>{bar.answered ? countWords(rows, bar.open) : 'Asking…'}</b>
         <span style={{ ...small, marginLeft: '8px', minWidth: '60px' }}>{standingWords(bar, !moved, kept?.label ?? null)}</span>
@@ -72,12 +72,16 @@ function Bar({ bar }) {
       <Sets bar={bar} kept={kept} decided={bar.decided && !moved} narrow={narrow} callbacks={callbacks} />
       <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} onSupply={() => callbacks.onChooseSupply?.()} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
-        {bar.knobs.map(knob => (
-          <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} following={followingWords(bar.following, knob.ref)} range={bar.ranges[knob.ref]} narrow={narrow}
-            chosen={isChosen(bar, 'value', knob.ref)} onChoose={() => callbacks.onChooseValue?.(knob.ref)} onValue={value => callbacks.onMoveTried?.(knob.ref, value)} />
-        ))}
-        {bar.holder && <Lying key={`${bar.holder.ref} ${bar.holder.arrangement}`} bar={bar} narrow={narrow} onLying={kind => callbacks.onLyingKind?.(kind)} onLean={lean => callbacks.onTrayLean?.(lean)} onSeed={seed => callbacks.onLyingSeed?.(seed)} onPlace={index => callbacks.onPlayPlace?.(index)} onEmpty={() => callbacks.onEmptyTray?.()} onTry={(ref, value) => callbacks.onMoveTried?.(ref, value)} />}
-        {bar.numbers.length + bar.drives.length > 0 && <MachineNumbers numbers={bar.numbers} drives={bar.drives} narrow={narrow} onNumber={(path, value) => callbacks.onMachineNumber?.(path, value)} onPair={(path, id) => callbacks.onFrictionPair?.(path, id)} onConfirm={path => callbacks.onConfirmNumber?.(path)} onDrive={(ref, kind) => callbacks.onDriveKind?.(ref, kind)} />}
+        <div data-many-knobs style={inColumns(420)}>
+          {bar.knobs.map(knob => (
+            <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} following={followingWords(bar.following, knob.ref)} range={bar.ranges[knob.ref]} narrow={narrow}
+              chosen={isChosen(bar, 'value', knob.ref)} onChoose={() => callbacks.onChooseValue?.(knob.ref)} onValue={value => callbacks.onMoveTried?.(knob.ref, value)} />
+          ))}
+        </div>
+        <div style={inColumns(420)}>
+          {bar.holder && <Lying key={`${bar.holder.ref} ${bar.holder.arrangement}`} bar={bar} narrow={narrow} onLying={kind => callbacks.onLyingKind?.(kind)} onLean={lean => callbacks.onTrayLean?.(lean)} onSeed={seed => callbacks.onLyingSeed?.(seed)} onPlace={index => callbacks.onPlayPlace?.(index)} onEmpty={() => callbacks.onEmptyTray?.()} onTry={(ref, value) => callbacks.onMoveTried?.(ref, value)} />}
+          {bar.numbers.length + bar.drives.length > 0 && <MachineNumbers numbers={bar.numbers} drives={bar.drives} narrow={narrow} onNumber={(path, value) => callbacks.onMachineNumber?.(path, value)} onPair={(path, id) => callbacks.onFrictionPair?.(path, id)} onConfirm={path => callbacks.onConfirmNumber?.(path)} onDrive={(ref, kind) => callbacks.onDriveKind?.(ref, kind)} />}
+        </div>
       </div>
     </ValueBarShell>
   )

@@ -1,7 +1,7 @@
 /** ADR-215 — several values at once: every answer, the ranges, and what to change. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { armFromUrdf } from './ArmPreconditions.js'
 import { validateContext } from './ContextValidator.js'
 import { robotModelById } from '../domain/robotModel.js'
@@ -186,4 +186,26 @@ test('the bench top tilted, the tray and the part lean with it, and the answers 
   const held = (doc) => { const { status, violations } = questionsOf(doc, { armOf }).answers(values).get('a_stays_held'); return [status, violations.map(v => v.kind)] }
   assert.deepEqual(held(cell()), ['pass', []])
   assert.deepEqual(held(tilted), ['fail', ['slips']], 'the weight now pulls along the fingers too')
+})
+
+test('every example that has values to move can be opened; what cannot be computed says so and the rest answers (Issue 619)', () => {
+  const opened = []
+  for (const file of readdirSync(new URL('../../examples/', import.meta.url)).filter(f => f.endsWith('_context.json'))) {
+    const doc = JSON.parse(read(`examples/${file}`))
+    const knobs = knobsOf(doc)
+    if (knobs.length === 0) continue
+    const answers = questionsOf(doc, { armOf }).answers(startOf(knobs))
+    const moved = new Set(knobs.map(k => k.ref))   // a region is decided on the Floor tab
+    for (const q of doc.requirements ?? []) if (q.constrains.every(v => moved.has(v))) assert.ok(answers.get(q.ref)?.status, `${file}: ${q.ref}`)
+    opened.push(file)
+  }
+  assert.ok(opened.includes('cell_conflict_context.json'))
+
+  const conflict = JSON.parse(read('examples/cell_conflict_context.json'))
+  const solverOnly = conflict.requirements.filter(r => /motion_time/.test(r.kpi?.expr)).map(r => r.ref)
+  assert.equal(solverOnly.length, 1)
+  const said = questionsOf(conflict, { armOf }).answers(startOf(knobsOf(conflict))).get(solverOnly[0])
+  assert.equal(said.status, 'blocked')
+  assert.match(said.needs[0], /formula that can be computed/)
+  assert.ok([...questionsOf(conflict, { armOf }).answers(startOf(knobsOf(conflict))).values()].some(a => a.status !== 'blocked'))
 })

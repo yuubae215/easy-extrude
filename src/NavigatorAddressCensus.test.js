@@ -201,9 +201,8 @@ test('走査が空回りしていない (母数の liveness)', () => {
 
 test('下のボタンは、その側が並べているものを足す (#495)', () => {
   const none = { kind: SEMANTIC_SIDE_KIND.NO_DOCUMENT }
-  assert.equal(navigatorAdd(SIDE.GEOMETRY, none, true).callback, 'outlinerOnAdd')
-  // Without a Shift+A key the button is the way to the whole menu (#490).
-  assert.equal(navigatorAdd(SIDE.GEOMETRY, none, false).callback, 'outlinerOnAddMenu')
+  // The whole menu, the one Shift+A opens (#490, #617).
+  for (const fine of [true, false]) assert.equal(navigatorAdd(SIDE.GEOMETRY, none, fine).callback, 'outlinerOnAddMenu')
   assert.equal(navigatorAdd(SIDE.SEMANTIC, none), null)
   for (const kind of [SEMANTIC_SIDE_KIND.NO_VARIABLES, SEMANTIC_SIDE_KIND.VARIABLES]) {
     assert.equal(navigatorAdd(SIDE.SEMANTIC, { kind }).callback, 'onAddVariable')

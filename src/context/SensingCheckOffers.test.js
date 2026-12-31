@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { sensingCheckFor, sensingCheckRows, asksWhatIsAround, armCheckLines, cameraCheckLines, checksNaming, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
+import { sensingCheckFor, sensingCheckRows, asksWhatIsAround, armCheckLines, cameraCheckLines, checksNaming, checkQuestion, armCheckPose, peopleLines, OFFERED_CHECK_KINDS } from './SensingCheckOffers.js'
 import { SENSING_PREDICATE_KINDS } from './SensingPreconditions.js'
 import { GRIP_PREDICATE_KINDS } from './GripPreconditions.js'
 import { ARM_PREDICATE_KINDS, isNamedArmPredicate } from './ArmPreconditions.js'
@@ -192,9 +192,9 @@ test('what the answer says about people: none declared, near, out of reach, not 
 
 test('a camera\'s check says why not, and that the part off its spot was not looked at (ADR-208)', () => {
   const check = (violations, detail) => ({ kind: 'camera_sees', violations, detail: { corners: 4, margin: null, pixels: 500, ...detail } })
-  assert.deepEqual(cameraCheckLines(check([], {})), ['not looked at: the part off its spot'])
+  assert.deepEqual(cameraCheckLines(check([], {})), ['this answer leaves out: a part that stands off its spot'])
   assert.deepEqual(cameraCheckLines(check([{ kind: 'out_of_view', cornersOutside: 2 }], { margin: 10 })), ['2 of its 4 corners can fall outside the view'])
-  assert.deepEqual(cameraCheckLines(check([], { pixels: undefined })), ['not looked at: how many pixels are on it, the part off its spot'])
+  assert.deepEqual(cameraCheckLines(check([], { pixels: undefined })), ['this answer leaves out: how many pixels are on it, a part that stands off its spot'])
   assert.deepEqual(cameraCheckLines(check([], { pixels: null, margin: 5 })), [], 'asked, but behind the camera: the violation says it')
   assert.deepEqual(cameraCheckLines({ kind: 'camera_sees', violations: [], detail: null }), [], 'nothing judged, nothing said')
   assert.throws(() => cameraCheckLines(check([{ kind: 'new' }], {})), /undeclared violation/)
@@ -230,4 +230,20 @@ test('the question of every kind can be cut at its names, in the order they are 
     const about = named.question.includes('“Belt”') ? named.about : named.about.slice(0, 2)
     assert.deepEqual(questionParts({ ...named, about }).filter(p => p.ref).map(p => p.ref), about.map(a => a.ref), kind)
   }
+})
+
+test('too far, too close and the wrong height are three sentences (#615)', () => {
+  const unreached = [{ directions: 100, stuck: { why: 'far', short: 90, joint: null, along: null, of: null } }]
+  const lines = toReach => armCheckLines({ detail: { directions: 100, rolls: 8, reached: 0, ok: 0, asked: ['atPart'], stopped: [], unreached, toReach } })
+  const say = toReach => lines(toReach)[0]
+  assert.equal(lines({ move: 'nearer', mm: 90, away: 1176 }).filter(l => /90 mm/.test(l)).length, 1, 'how much is missing is said once')
+  assert.match(say({ move: 'nearer', mm: 90, away: 1176 }), /^too far: .*1176 mm.*90 mm nearer/)
+  assert.match(say({ move: 'further', mm: 40, away: 60 }), /^too close: .*40 mm further out/)
+  assert.match(say({ move: 'toShoulder', mm: 300, away: 0 }), /^too high or too low/)
+  assert.throws(() => say({ move: 'sideways', mm: 1, away: 1 }), /undeclared move/)
+})
+
+test('a check that lists its measurements names no device and part, and has no question', () => {
+  assert.equal(checkQuestion({ ref: 'a_fence_clearance', kind: 'collision_free', predicate: { kind: 'collision_free', scope: 'env', clearance: 25, contacts: [] } }), null)
+  assert.equal(checkQuestion({ ref: 'a_tcp_reach', kind: 'robot_reach', predicate: { kind: 'robot_reach', marginMin: 25, targets: [] } }), null)
 })

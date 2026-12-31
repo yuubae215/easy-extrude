@@ -164,10 +164,12 @@ import suctionContext from '../../examples/cell_suction_context.json' with { typ
 import roboticsContext from '../../examples/cell_robotics_context.json' with { type: 'json' }
 import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
+import { notOpenedWords } from '../view/NotOpenedWords.js'
 import { screenRectOfNdc } from '../view/TermCoach.js'
 import { FLOOR_MODE } from '../view/FloorMode.js'
 import { confirmReplaceScene } from './ReplaceSceneGate.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
+import { fileTimestamp } from '../service/DownloadName.js'
 
 /**
  * Bundled example docs the template gallery (ADR-051 Phase 2) can seed from,
@@ -191,6 +193,10 @@ for (const file of exampleFiles()) {
     console.error(`[ContextController] TemplateCatalog references "${file}" but no bundled doc is mapped in TEMPLATE_DOCS`)
   }
 }
+
+/** A project file from this many bytes on takes a second or more to open: it holds large imported shapes. */
+const BIG_FILE = 5_000_000
+const parsedOrNull = (/** @type {string} */ text) => { try { return JSON.parse(text) } catch { return null } }
 
 /** Who writes each number of a thing that can read a value, and what the value is called by who made it. */
 const NUMBER_OF_THING = Object.freeze({
@@ -2414,8 +2420,8 @@ export class ContextController {
     if (this.isActive) { this._showFloor(); return }
     if (this._ctxService.loaded) { this._startNegotiation(); return }
     this._ctrl._uiView.showToast(
-      'No context loaded. Start one from New Project, open a saved project, or try the Tutorial.',
-      { type: 'warn' },
+      'No requirements file is open, so there is nothing to decide yet. Start one with Start ▾ → From a requirements template, or open yours with Open ▾ → Open project.',
+      { type: 'warn', duration: 8000 },
     )
   }
 
@@ -3624,12 +3630,11 @@ export class ContextController {
       const file = input.files?.[0]
       if (!file) return
       const reader = new FileReader()
-      reader.onload = (ev) => {
-        let doc
-        try {
-          doc = JSON.parse(ev.target.result)
-        } catch {
-          this._ctrl._uiView.showToast(`JSON parse error: ${file.name}`, { type: 'error' })
+      const big = file.size > BIG_FILE
+      reader.onload = async (ev) => {
+        const doc = await this._ctrl.sayWhile(`Reading ${file.name}…`, big, () => parsedOrNull(ev.target.result))
+        if (!doc) {
+          this._ctrl._uiView.showToast(`“${file.name}” is not a project file, or it is damaged. A saved project ends in .ctx.json.`, { type: 'error', duration: 8000 })
           return
         }
         if (isModelFile(doc)) {
@@ -3637,7 +3642,7 @@ export class ContextController {
           return
         }
         // A requirements file replaces the scene like a template does (ADR-134).
-        confirmReplaceScene(this._ctrl, file.name, () => this._loadThen(doc, () => { if (this._ctxService.loaded) this._startNegotiation() }))
+        confirmReplaceScene(this._ctrl, file.name, () => this._ctrl.sayWhile(`Opening ${file.name}…`, big, () => this._loadThen(doc, () => { if (this._ctxService.loaded) this._startNegotiation() })))
       }
       reader.readAsText(file)
     })
@@ -3651,18 +3656,21 @@ export class ContextController {
    * Download the project as a `.ctx.json` file: the document as it is, and beside it
    * what is only on the screen (ADR-243).
    */
-  exportContextFile() {
+  exportContextFile() { return this._ctrl.sayWhile('Saving the project…', this._ctrl.isHeavy, () => this._saveFile()) }
+
+  _saveFile() {
     const doc = this._ctxService.getFile()
     if (!doc) {
       this._ctrl._uiView.showToast('Nothing to save yet — place something first.', { type: 'warn' })
       return
     }
     const name      = doc?.meta?.name ?? 'project'
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const timestamp = fileTimestamp()
     const blob      = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' })
     // BrowserDownload is the one place that hands a file over; it keeps the
     // name in any script and replaces only what a file system refuses (#496).
     const filename  = downloadBlob(blob, name, `-${timestamp}.ctx.json`, 'context')
+    this._ctrl._commandStack.noteSaved()
     this._ctrl._uiView.showToast(`Saved: ${filename}`)
   }
 
@@ -3893,7 +3901,7 @@ export class ContextController {
       // scene-side housekeeping (clear undo/selection, frame the camera).
       read = await this._ctxService.loadContext(doc, this._viewContext())
     } catch (err) {
-      this._ctrl._uiView.showToast(`Context load failed: ${toastReason(err)}`, { type: 'error' })
+      this._ctrl._uiView.showToast(notOpenedWords(doc, err), { type: 'error', duration: 10000 })
       console.error('[ContextController]', err)
       return
     }

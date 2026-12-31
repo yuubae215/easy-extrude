@@ -22,18 +22,20 @@
  * ## なぜ真偽値ではなく 3 値か (PR #500 のレビュー指摘 1)
  *
  * 下端の隣人にとって「出ている」は 1 通りではない。狭いレイアウトでは**常設**
- * (いつも 60px 占める — 隣は持ち上がって住む)、広いタッチでは操作のあいだだけの
- * **一時** (隣の常設パネルが操作のたびに上下すると、それ自体が雑音になる)。
- * どちらの出方で持ち上がるかは段ごとに `EdgeOccupancy` が宣言する。
+ * (いつも 60px 占める — 隣は持ち上がって住む) か、要求パネルに譲って描かれないか。広いタッチ
+ * でも常設で (#618)、場の高さは広いレイアウトのもの、譲りもしない。
  */
 
 export const TOOLBAR = Object.freeze({
-  /** 描かれていない — 広いレイアウトで待機中、またはマウスの端末 (Enter / Esc が出口)。 */
+  /** 描かれていない — 広いレイアウトのマウスの端末 (Enter / Esc が出口)。 */
   NONE: 'none',
   /** 狭いレイアウトの常設の列。狭いこと ⇔ STANDING。 */
   STANDING: 'standing',
-  /** 広いレイアウト × タッチ × 出口の列 — 操作のあいだだけ出る。 */
-  TRANSIENT: 'transient',
+  /**
+   * 広いレイアウト × タッチの**常設**の列 (#618)。操作のあいだだけ出していた頃は、タブレットで
+   * Grab も Edit も始める場所が無かった — キーボードの無い端末ではこの列が出口であり、入口でもある。
+   */
+  WIDE_TOUCH: 'wideTouch',
   /**
    * 狭いレイアウトで、要求パネル (場) が開いていて、今の列が出口ではない —
    * 列は**場に高さを譲って**描かれない (ADR-194 D1)。Add / Grab … は場で話している
@@ -58,5 +60,5 @@ export const isNarrowPresence = presence =>
  */
 export function toolbarPresence({ narrow, finePointer, exitRow, floorOpen = false }) {
   if (narrow) return floorOpen && !exitRow ? TOOLBAR.YIELDED : TOOLBAR.STANDING
-  return exitRow && !finePointer ? TOOLBAR.TRANSIENT : TOOLBAR.NONE
+  return finePointer ? TOOLBAR.NONE : TOOLBAR.WIDE_TOUCH
 }

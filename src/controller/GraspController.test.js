@@ -970,7 +970,7 @@ test('refreshRobots publishes the roster as a labelled read-model', () => {
   const robots = store.getState().context.robots
   assert.equal(robots.cardinality, 'single')
   assert.deepEqual(robots.list, [{
-    id: 'f_base', label: 'robot_base', hasTcp: true, tcpId: 'f_tcp',
+    id: 'f_base', label: 'UR5e', hasTcp: true, tcpId: 'f_tcp',
     // WHICH ARM, per row (ADR-179 D4). No arms injected here, so no envelope.
     model: { state: 'declared', id: 'ur5e', label: 'UR5e (6-axis)', reach: null },
     // WHAT it moves, from where to where, per row (ADR-178 S2) — none declared,

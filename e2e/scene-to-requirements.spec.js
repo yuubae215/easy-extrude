@@ -82,7 +82,7 @@ test('a resolution step says what its value places in 3D, and what the checks an
   await store(page, "s.callbacks.onOpenRequirementsTab('cluster')")
   const joint = page.locator('[data-placed="2"]')
   await expect(joint).toContainText('This value places:')
-  await expect(joint.locator('[data-placed-check="pass"]')).toContainText('Can “robot_base” reach “workpiece”?')
+  await expect(joint.locator('[data-placed-check="pass"]')).toContainText('Can “UR5e” reach “workpiece”?')
 
   await joint.getByRole('button', { name: 'Robot pedestal' }).click()
   await expect.poll(() => store(page, 'return s.outlinerItems.find(i => i.id === s.outlinerActiveId)?.name')).toBe('Robot pedestal')

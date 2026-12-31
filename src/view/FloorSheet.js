@@ -101,9 +101,9 @@ export function sheetIsBehind(state, sheet, narrow) {
  * on a narrow layout, so the panel stands folded while one is open — derived, not
  * written, so closing the drawer gives back the size the person picked.
  *
- * The tutorial's Inspector shares the address but has no size to pick: always half.
+ * The guided story shares the address but has no size to pick: half from its first step to its last.
  *
- * @param {{ stepImport?: object|null, context: {active: boolean, floorSize: string, valueBar?: object|null, lookDrawing?: boolean}, demo: {inspectorTab: string|null},
+ * @param {{ stepImport?: object|null, context: {active: boolean, floorSize: string, valueBar?: object|null, lookDrawing?: boolean}, demo: {active: boolean},
  *           docIntake: object|null, docIntakeSheet: {size: string, behind: boolean},
  *           nPanelVisible: boolean, outlinerDrawerOpen: boolean }} state  the uiStore state
  * @param {boolean} narrow
@@ -111,7 +111,7 @@ export function sheetIsBehind(state, sheet, narrow) {
  */
 export function floorStance(state, narrow) {
   const front = narrow || state.context.valueBar || state.stepImport ? sheetInFront(state) : state.context.active ? SHEET.REQUIREMENTS : null
-  if (!front) return state.demo.inspectorTab ? FLOOR_STANCE.HALF : FLOOR_STANCE.CLOSED
+  if (!front) return state.demo.active ? FLOOR_STANCE.HALF : FLOOR_STANCE.CLOSED
   if (!narrow) return FLOOR_STANCE.HALF
   if (state.nPanelVisible || state.outlinerDrawerOpen) return FLOOR_STANCE.FOLDED
   if (front === SHEET.STEP) return FLOOR_STANCE.HALF

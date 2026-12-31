@@ -18,11 +18,13 @@ import {
 import { SceneService }    from '../service/SceneService.js'
 import { Solid }           from '../domain/Solid.js'
 import { Profile }         from '../domain/Profile.js'
+import { besideWhatHidesIt, clearSpot } from '../domain/freePlace.js'
 import { ImportedMesh }      from '../domain/ImportedMesh.js'
 import { isTurnable }        from '../domain/turnable.js'
 import { MeasureLine }       from '../domain/MeasureLine.js'
 import { transferEndpointRefusal } from '../domain/transfer.js'
-import { gateMeasuredLine }  from '../view/ChromeGates.js'
+import { gateMeasuredLine, gateGrab, gateRotate, gateEdit, gateDelete, gateStack } from '../view/ChromeGates.js'
+import { RUNNING } from '../utils/infoBarText.js'
 import { CoordinateFrame }   from '../domain/CoordinateFrame.js'
 import { CONTEXTUAL }        from '../view/VisibilityAxes.js'
 import { reparentBlockedReason } from './frameParentOptions.js'
@@ -31,7 +33,7 @@ import { LONG_PRESS }        from '../view/LongPress.js'
 import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
 import { NO_RELATIONS } from '../view/RowRelations.js'
 import { inheritsPose } from '../domain/fixedJointFollowers.js'
-import { isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp } from '../domain/robotFrames.js'
+import { isRobotBaseFrame, isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp, resolveRobots } from '../domain/robotFrames.js'
 import { carriedFrames, composePose } from '../domain/carriedFrames.js'
 import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason, toolMountOf } from '../domain/robotTool.js'
 import { handOf } from '../domain/robotHand.js'
@@ -43,11 +45,14 @@ import { NodeEditorView }  from '../view/NodeEditorView.js'
 import { viewElevation }   from '../view/MapVisualMath.js'
 import { CommandStack }              from '../service/CommandStack.js'
 import { createExtrudeSketchCommand } from '../command/ExtrudeSketchCommand.js'
+import { keyBelongsToField, takesTyping } from '../view/TypingField.js'
 import { createAddSolidCommand }      from '../command/AddSolidCommand.js'
 import { createAddProfileCommand }    from '../command/AddProfileCommand.js'
+import { createSolidRotateCommand } from '../command/SolidRotateCommand.js'
 import { createAddImportedMeshCommand } from '../command/AddImportedMeshCommand.js'
 import { StepImportController } from './StepImportController.js'
 import { StepPreviewView } from '../view/StepPreviewView.js'
+import { readElementsAside } from '../service/MeshElementsReader.js'
 import { readStepFile } from '../service/StepReader.js'
 import { createDeleteCommand }        from '../command/DeleteCommand.js'
 import { createRenameCommand }        from '../command/RenameCommand.js'
@@ -64,6 +69,7 @@ import { createAddAnnotationCommand } from '../command/AddAnnotationCommand.js'
 import { HELP_PLACE } from '../view/HelpTopics.js'
 import { NAVIGATOR_SIDE } from '../view/NavigatorSides.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
+import { fileTimestamp } from '../service/DownloadName.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { routeOnScreen }   from '../domain/traffic.js'
@@ -109,7 +115,7 @@ import { lifecycleDescriptor, landingAnchor, boundsOf } from '../view/CommandFee
 import { SnapFlash }                  from '../view/SnapFlash.js'
 import { CelebrationField }           from '../view/CelebrationField.js'
 import { commandMilestone, celebrationDescriptor } from '../view/CelebrationMath.js'
-import { startTour, nextTourState, TOUR_SELECTION } from '../view/TourMath.js'
+import { startTour, nextTourState, TOUR_ANSWER, TOUR_SELECTION } from '../view/TourMath.js'
 // Launch / Home screen (ADR-089): the Layout DSL entry. The catalog is pure
 // metadata; the controller owns the file → DSL import map (a static JSON import
 // side effect, PHILOSOPHY #3), and the load opens the DSL as a Context
@@ -142,7 +148,7 @@ import { useUIStore }                 from '../store/uiStore.js'
 import { selectionAfterProjection } from '../domain/selectionAcrossProjection.js'
 import { relationRef }               from '../domain/selection.js'
 import { renderableEndEffectorFrame } from '../view/GraspGhostMath.js'
-import { mPointToMM } from '../domain/worldUnits.js'
+import { mPointToMM, MM_PER_METER } from '../domain/worldUnits.js'
 import { SCREEN_CLAIM }               from '../view/ScreenClaim.js'
 import { RotationHandler }            from './handler/RotationHandler.js'
 import { GrabOperationHandler }       from './handler/GrabOperationHandler.js'
@@ -190,11 +196,20 @@ import { confirmReplaceScene } from './ReplaceSceneGate.js'
  */
 const GRASP_STUB_ENABLED = import.meta.env.VITE_GRASP_STUB === '1'
 
+/** A finger that moved less than this between down and up tapped (px). */
+const TAP_SLOP_PX = 8
+/** 1 km, in mm: past it a cell is nowhere on the screen, and a typed place is a slip of the finger (Issue 613). */
+const FARTHEST_PLACE = 1_000_000
+/** The side of a box that is added (ADR-136), mm. */
+const NEW_BOX = 100
+/** From this many triangles on, writing or placing shapes can hold the page for a second. */
+const isHeavy = (/** @type {number} */ triangles) => triangles > 200_000
+/** Long enough for the words of `sayWhile` to have faded in. */
+const WORDS_SHOWN_MS = 200
+
 /** Field-wise equality of two TourFacts snapshots (skips a store write per event). */
 function sameTourFacts(a, b) {
-  return !!a && !!b && a.solidCount === b.solidCount && a.selection === b.selection &&
-    a.mode === b.mode && a.lastLabel === b.lastLabel && a.lastPhase === b.lastPhase &&
-    a.lastAdded === b.lastAdded
+  return !!a && !!b && Object.keys(b).every(key => a[key] === b[key])
 }
 
 export class AppController {
@@ -255,6 +270,7 @@ export class AppController {
     this._service.on('objectAdded',   obj       => {
       this._ctxCtrl?.noteSceneBodiesChanged()
       this._exitingAnnotations.delete(obj)
+      readElementsAside(obj)
       // The lifecycle voxels are cut from the entity's declared shape
       // (ADR-166 M5 — by type, not by corner count).
       const lifecycleBounds = boundsOf(obj.corners)
@@ -688,7 +704,9 @@ export class AppController {
       frame:         bounds => this.frameBox(bounds),
       currentView:   () => this.currentView(),
       returnToView:  view => this.flyToView(view),
-      add:           (name, mesh, original) => this._addImportedShape(name, mesh, original),
+      say:           words => this._uiView.showToast(words),
+      placeFor:      bounds => besideWhatHidesIt(bounds, this._boxesMadeHere()),
+      add:           (name, mesh, original, dx) => { this.sayWhile('Putting the shape in…', isHeavy(mesh.indices.length / 3), () => this._addImportedShape(name, mesh, original, dx)) },
     })
     useUIStore.getState().actions.registerCallback('onStepImportStart', () => this._stepImportCtrl.start())
     for (const [name, press] of Object.entries({
@@ -770,6 +788,12 @@ export class AppController {
     this._objDragAllStartCorners = new Map()
     /** @type {Map<string, import('three').Vector3>} Solid._position snapshot at mouse-drag start (ADR-040) */
     this._objDragAllStartPositions = new Map()
+    /** Said by the person: a moved thing takes along what stands on it (ADR-170 S6). */
+    this._takeStanding = false
+    /** What will be left standing by the drag that began. */
+    this._dragBehind = null
+    /** The toast that offers to bring it along (`_offerTakeAlong`). @type {number|null} */
+    this._takeAlongToast = null
     this._objRotateStartX           = 0
     this._objRotateCentroid         = new THREE.Vector3()
     this._objRotateStartCorners     = []
@@ -886,6 +910,8 @@ export class AppController {
     // ── Pointer tracking (Pointer Events API — mouse + touch + stylus) ─────
     /** @type {number|null} pointerId of the active edit drag; null when idle */
     this._activeDragPointerId = null
+    /** Where the finger came down on the face being pulled (client px), or null. */
+    this._faceTapAt = null
 
     // ── Double-tap evidence (ADR-114 D3) ──────────────────────────────────
     // `dblclick` arrives AFTER both taps, carrying only the second one's
@@ -924,9 +950,9 @@ export class AppController {
       outlinerView.onShowPartner(id    => { this._onOutlinerSelect(id); this.bringIntoView(id) })
       outlinerView.onDelete(  id       => this._deleteObject(id))
       outlinerView.onAdd(  ()          => this._addObject())
-      outlinerView.onAddMenu(()        => {
+      outlinerView.onAddMenu((at)      => {
         if (this._scene.selectionMode === 'edit') this.setMode('object')   // the menu's items are Object Mode's
-        this._openAddMenu(innerWidth / 2, innerHeight / 2)
+        this._openAddMenu(at?.x ?? innerWidth / 2, at?.y ?? innerHeight / 2)
       })
       outlinerView.onVisible( (id, v)  => this._setObjectVisible(id, v))
       outlinerView.onRename(  (id, nm) => this._renameObject(id, nm))
@@ -954,7 +980,9 @@ export class AppController {
     })
     uiView.onDescriptionChange(desc => {
       const obj = this._activeObj
-      if (obj) obj.description = desc
+      if (!obj) return
+      obj.description = desc
+      this._commandStack.noteUnrecordedWork()   // no step holds it, and it is lost all the same (Issue 610)
     })
     uiView.onIfcClassChange(ifcClass => {
       const obj = this._activeObj
@@ -1013,11 +1041,38 @@ export class AppController {
       this._recordTypedEdit(frame, 'Rotate Frame', () => createFrameRotateCommand(
         frame, startQuat, frame.rotation.clone(), this._service, () => this._updateNPanel()))
     })
+    uiView.onBodyRotationChange((axis, val) => {
+      const obj = this._activeObj
+      if (!obj || !isTurnable(obj)) return
+      if (this._service.hasFastenedChild(obj.id)) {
+        this._uiView.showToast('This object is held by a fastened constraint. Unfasten it first to turn it.', { type: 'warn' })
+        this._updateNPanel()
+        return
+      }
+      const from = obj.orientation.clone(), at = obj._position.clone()
+      const angles = new THREE.Euler().setFromQuaternion(from, 'ZYX')
+      angles[axis] = THREE.MathUtils.degToRad(val)
+      const turn = new THREE.Quaternion().setFromEuler(angles).multiply(from.clone().invert())
+      this._service.applyPreviewRotation(obj, { segStartOrientation: from, segStartPos: at, pivot: at.clone() }, turn)
+      if (this._objSelected) this._selMgr.reassertHighlight()
+      this._recordTypedEdit(obj, 'Rotate', () => createSolidRotateCommand(
+        obj, from, obj.orientation.clone(), at, obj._position.clone(), this._service, () => this._updateNPanel()))
+    })
+    uiView.onSizeChange((axis, val) => {
+      if (val > 0 && val <= FARTHEST_PLACE) { this._faceExtrudeHandler.typeSize(axis, val); return }
+      this._uiView.showToast(`A size is more than 0 and at most ${FARTHEST_PLACE.toLocaleString('en-US')} mm.`, { type: 'warn' })
+      this._updateNPanel()
+    })
     uiView.onLocationChange((axis, val) => {
       const obj = this._activeObj
       if (!obj || typeof obj.move !== 'function') return
       const corners = this._corners
       if (!corners.length) return
+      if (Math.abs(val) > FARTHEST_PLACE) {
+        this._uiView.showToast(`${val} mm is too far to be seen here. Type a place within ${FARTHEST_PLACE.toLocaleString('en-US')} mm of the origin.`, { type: 'warn' })
+        this._updateNPanel()
+        return
+      }
       const delta = new THREE.Vector3()
       if (obj instanceof Solid) {
         // The field shows the middle, which `_position` is not once a face was pulled.
@@ -1032,22 +1087,11 @@ export class AppController {
       // assist — the eighth site the ADR predicted, already present. It now goes
       // through the same entry as every gesture, so typing Z = -5 into an
       // entity that has a floor clamps exactly like dragging it down does.
-      const moving = [...this._service.movedWith([obj.id])].map(id => this._scene.getObject(id))
-      const cornersNow = () => new Map(moving.map(o => [o.id, _grabHandlesOf(o).map(c => c.clone())]))
-      const startCorners = cornersNow()
-      const startPositions = new Map(moving.filter(o => o instanceof Solid).map(o => [o.id, o._position.clone()]))
-      const { refused, stoppedAtFloorZ } = this._service.applyPreviewTranslation(startCorners, startPositions, delta, { activeId: obj.id })
-      if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel() }
-      if (stoppedAtFloorZ !== null) this._uiView.showToast(stoppedAtFloorText(stoppedAtFloorZ, hasFinePointer()), { type: 'warn' })
-      if (this._objSelected) obj.meshView.updateBoxHelper()
-      const endCorners = cornersNow()
-      const unchanged = endCorners.get(obj.id).every((c, i) => c.equals(startCorners.get(obj.id)[i]))
-      if (unchanged) return
-      this._recordTypedEdit(obj, 'Move', (ids) => {
-        const of = (map) => new Map([...map].filter(([id]) => ids.has(id)))
-        return createMoveCommand('Move', of(startCorners), of(endCorners), this._scene, this._service)
-      }, moving)
+      const behind = this._standingBehind([obj.id])
+      const went = this._moveTogether([...this._movedWith([obj.id])], obj, delta, 'Move')
+      if (went) this._offerTakeAlong(behind, went)
     })
+    useUIStore.getState().actions.registerCallback('onTakeStandingChange', (on) => { this._takeStanding = on; this._updateNPanel() })
 
     // ── Mobile drawer coordination ─────────────────────────────────────────
     // Each handler moves DRAWERS ONLY and then re-derives the backdrop
@@ -1119,6 +1163,8 @@ export class AppController {
     // The gizmo offset is owned by _updateGizmoOffset() alone (PHILOSOPHY #4).
     useUIStore.subscribe((s, prev) => {
       if (s.nPanelVisible !== prev.nPanelVisible) this._updateGizmoOffset()
+      // An answer comes after the edit that asked for it, and the pose is shown by no edit at all.
+      if (s.tour?.status === 'active' && (s.context.checks !== prev.context.checks || s.context.armCheck !== prev.context.armCheck)) this._updateTour()
     })
 
     this._bindEvents()
@@ -1175,6 +1221,8 @@ export class AppController {
         }
         // Not every push refreshes the history's screen state by itself.
         this._refreshUndoRedoState()
+        // Whatever was made, undone or redone, the panel says what holds now (Issue 609).
+        this._updateNPanel()
         this._spawnLandingFx(landing)
         this._updateTour(landing)
         // … and what stands on what (ADR-225).
@@ -1722,6 +1770,92 @@ export class AppController {
     else this._updateNPanel()   // the rest of the panel reads the number too (ADR-238)
   }
 
+  // ─── What stands on the moved thing (ADR-170 S6) ──────────────────────────
+
+  /** What a move of `ids` moves: with what stands on it, when the person said so. @param {Iterable<string>} ids */
+  _movedWith(ids) { return this._service.movedWith(ids, { standing: this._takeStanding }) }
+
+  /**
+   * What stands on `ids` and will stay where it is. Read before the move: the move changes
+   * what stands on what.
+   * @param {Iterable<string>} ids
+   * @returns {{of: string, things: {id: string, ref: string|null}[]}|null}
+   */
+  _standingBehind(ids) {
+    this._endTakeAlongOffer()
+    const all = [...ids], goes = this._movedWith(all)
+    const things = [...this._service.movedWith(all, { standing: true })].filter(id => !goes.has(id))
+    if (things.length === 0) return null
+    return {
+      of: all.length === 1 ? `“${this._scene.getObject(all[0])?.name}”` : 'what you moved',
+      things: things.map(id => ({ id, ref: this._ctxService.refForSceneId(id) ?? null })),
+    }
+  }
+
+  /**
+   * After the move: says what stayed in the air, with the press that brings it along. The press
+   * is a step of its own in the history.
+   * @param {ReturnType<AppController['_standingBehind']>} behind
+   * @param {THREE.Vector3} delta  how far the thing under them went
+   */
+  _offerTakeAlong(behind, delta) {
+    if (!behind || delta.lengthSq() < 1e-6) return
+    const n = behind.things.length
+    const id = this._uiView.showToast(`${n === 1 ? 'One thing that stood' : `${n} things that stood`} on ${behind.of} stayed where ${n === 1 ? 'it was' : 'they were'}.`, {
+      type: 'warn', duration: 12000,
+      action: {
+        label: n === 1 ? 'Take it along' : 'Take them along',
+        run: () => {
+          // A move that the document holds draws its things anew, under other ids.
+          const ids = behind.things.map(t => (t.ref !== null && this._ctxService.sceneIdForRef(t.ref)) || t.id).filter(one => this._scene.getObject(one))
+          if (ids.length > 0) this._moveTogether(ids, this._scene.getObject(ids[0]), delta, 'Take along')
+        },
+      },
+    })
+    this._takeAlongToast = id
+  }
+
+  /** The offer is about the last move: another move, or a step of the history, ends it. */
+  _endTakeAlongOffer() {
+    if (this._takeAlongToast !== null) this._uiView.dismissToast(this._takeAlongToast)
+    this._takeAlongToast = null
+  }
+
+  /**
+   * Moves things by the same way and records it as one step.
+   * @param {string[]} ids
+   * @param {any} obj  the one a refusal is read from
+   * @param {THREE.Vector3} delta
+   * @param {string} label
+   * @returns {THREE.Vector3|null} how far `obj` went, or null when it stayed
+   */
+  _moveTogether(ids, obj, delta, label) {
+    const moving = ids.map(id => this._scene.getObject(id)).filter(Boolean)
+    const cornersNow = () => new Map(moving.map(o => [o.id, _grabHandlesOf(o).map(c => c.clone())]))
+    const startCorners = cornersNow()
+    const startPositions = new Map(moving.filter(o => o instanceof Solid).map(o => [o.id, o._position.clone()]))
+    const { refused, stoppedAtFloorZ } = this._service.applyPreviewTranslation(startCorners, startPositions, delta, { activeId: obj.id })
+    if (refused) { this._uiView.showToast(refused, { type: 'warn' }); this._updateNPanel() }
+    if (stoppedAtFloorZ !== null) this._uiView.showToast(stoppedAtFloorText(stoppedAtFloorZ, hasFinePointer()), { type: 'warn' })
+    if (this._objSelected) this._activeObj?.meshView.updateBoxHelper()
+    const endCorners = cornersNow()
+    const went = new THREE.Vector3().subVectors(endCorners.get(obj.id)[0], startCorners.get(obj.id)[0])
+    if (went.lengthSq() === 0) return null
+    this._recordTypedEdit(obj, label, (/** @type {Set<string>} */ own) => {
+      const of = (map) => new Map([...map].filter(([id]) => own.has(id)))
+      return createMoveCommand(label, of(startCorners), of(endCorners), this._scene, this._service)
+    }, moving)
+    return went
+  }
+
+  /** How many things stand on the selected one, for its panel. Not asked anew while something moves. @param {string} id */
+  standingPanel(id) {
+    if (this._opState.is(S_OBJECT_IDLE) || this._standingRead?.id !== id) {
+      this._standingRead = { id, count: this._service.movedWith([id], { standing: true }).size - 1 }
+    }
+    return this._standingRead.count > 0 ? { count: this._standingRead.count, on: this._takeStanding } : null
+  }
+
   /** Returns the grab-handle array for the active object.
    *  Geometry → world-space corners; CoordinateFrame → localOffset. */
   get _corners() {
@@ -1931,7 +2065,8 @@ export class AppController {
   _offerAfterMove() {
     const nameOf = (id) => this._scene.getObject(id)?.name ?? '?'
     const offers = this._suggestionsForSelection().slice(0, OFFER_CAP).map(o => {
-      const [sourceId, targetId] = o.kind === 'arrangement' ? [o.subjectId, o.partnerId] : [o.sourceId, o.targetId]
+      // A link is written zone → thing, and its words are said from the thing: “Cube belongs to Cell footprint” (Issue 617).
+      const [sourceId, targetId] = o.kind === 'arrangement' ? [o.subjectId, o.partnerId] : [o.targetId, o.sourceId]
       return { ...o, sourceName: nameOf(sourceId), targetName: nameOf(targetId) }
     })
     if (offers.length === 0) return null
@@ -1984,11 +2119,14 @@ export class AppController {
       this._refreshUndoRedoState()
     }
 
+    const [first] = this._selectedIds, dragged = this._scene.getObject(first)
+    const went = start.has(first) && dragged ? new THREE.Vector3().subVectors(dragged.corners[0], start.get(first)[0]) : null
     const offer = accept ? null : this._offerAfterMove()
     this._grabHandler.endMoveEvidence()
     const moveRecord = this._ctxCtrl?.recordConfirmedPoses?.(declaredPoseIds, label) ?? null
     if (accept) this._acceptSuggestion(accept, moveRecord)
     else        this._showOffer(offer, moveRecord)
+    if (went) this._offerTakeAlong(this._dragBehind, went)
   }
 
   /**
@@ -2252,6 +2390,7 @@ export class AppController {
    */
   _stepHistory(dir) {
     if (this._opState.is(S_GRAB_ACTIVE) || this._opState.is(S_ROTATE_ACTIVE) || this._opState.is(S_FACE_EXTRUDE)) return false
+    this._endTakeAlongOffer()
     const cmd = dir === 'undo' ? this._commandStack.undo() : this._commandStack.redo()
     if (cmd) this._uiView.showToast(`${dir === 'undo' ? 'Undo' : 'Redo'}: ${cmd.label}`)
     this._refreshUndoRedoState()
@@ -2288,9 +2427,8 @@ export class AppController {
 
   /**
    * Opens the menu of everything that can be added, at a screen point. The one
-   * list behind Shift+A, the toolbar's Add and — on touch — the left panel's
-   * `+ Add` (Issue #490): a wide touch screen draws no toolbar while idle, so
-   * without the panel it had no way to add a robot or a camera.
+   * list behind Shift+A, the toolbar's Add and the left panel's `+ Add`: the button
+   * that made a box at once said the same words and did another thing (#617).
    */
   _openAddMenu(x, y) {
     const canAddFrame = this._objSelected && !(this._activeObj instanceof MeasureLine) && !(this._activeObj instanceof ImportedMesh)
@@ -2328,7 +2466,7 @@ export class AppController {
     // Exit Edit Mode cleanly before adding, so the previous object's visual state is cleared
     if (this._scene.selectionMode === 'edit') this.setMode('object')
 
-    const obj = this._service.createSolid()
+    const obj = this._service.createSolid(this._clearSpot())
 
     // ── Record undo snapshot (ADR-022 Phase 3) ────────────────────────────
     const childrenRefs = [...this._selMgr.collectAllDescendantFrames(obj.id)]
@@ -2356,10 +2494,54 @@ export class AppController {
     else this._selMgr.clearSelection()
   }
 
+  /** Where a new box stands free and is seen from here, not behind what is there (#617). */
+  _clearSpot() {
+    const { rect, view } = this._freeView(), eye = this._camera.position
+    const inView = ([x, y]) => [0, NEW_BOX].every(z => {
+      const p = new THREE.Vector3(x, y, z).project(this._camera)
+      const at = { x: (p.x + 1) / 2 * view.width, y: (1 - p.y) / 2 * view.height }
+      return p.z < 1 && at.x > rect.left && at.x < rect.right && at.y > rect.top && at.y < rect.bottom
+    })
+    const things = [...this._scene.objects.values()].filter(o => o instanceof Solid || o instanceof ImportedMesh).map(o => new THREE.Box3().setFromPoints(o.corners))
+    // An arm has no box of its own; it stands on its base and is about as tall as a person.
+    const arms = [...this._scene.objects.values()].filter(isRobotBaseFrame).flatMap(o => {
+      const at = this._service.worldPoseOf(o.id)?.position
+      return at ? [new THREE.Box3(new THREE.Vector3(at.x - 150, at.y - 150, 0), new THREE.Vector3(at.x + 150, at.y + 150, at.z + 1000))] : []
+    })
+    return clearSpot({ size: NEW_BOX, boxes: [...things, ...arms].map(b => ({ min: b.min.toArray(), max: b.max.toArray() })), eye: eye.toArray(), inView, from: [this._controls.target.x, this._controls.target.y] })
+  }
+
+  /** The boxes of the bodies made here, by name: what a shape from a file could start inside of. */
+  _boxesMadeHere() {
+    return [...this._scene.objects.values()].filter(o => o instanceof Solid && !o.innerDimensions).map(o => {
+      const box = new THREE.Box3().setFromPoints(o.corners)
+      return { name: o.name, box: { min: box.min.toArray(), max: box.max.toArray() } }
+    })
+  }
+
+  /** Does the scene hold shapes big enough to make saving or writing it out take a second? */
+  get isHeavy() {
+    return isHeavy([...this._scene.objects.values()].reduce((n, o) => n + (o instanceof ImportedMesh ? o.triangleCount : 0), 0))
+  }
+
+  /**
+   * Say what the app is busy with, and only then begin: such work holds the page, and words put
+   * up with it would show when it is over (#624). Work that takes no time is done at once.
+   * @param {string} words  @param {boolean} long  @param {() => any} work
+   */
+  async sayWhile(words, long, work) {
+    if (!long) return work()
+    const said = this._uiView.showToast(words, { duration: 10 * 60_000 })
+    await new Promise(resolve => setTimeout(resolve, WORDS_SHOWN_MS))
+    try { return await work() } finally { this._uiView.dismissToast(said) }
+  }
+
   /** Put a shape read from a STEP file into the scene, undone in one step (ADR-217). */
-  _addImportedShape(name, mesh, original) {
+  _addImportedShape(name, mesh, original, dx) {
     if (this._scene.selectionMode === 'edit') this.setMode('object')
     const obj = this._service.addImportedShape(name, mesh, original)
+    // Moved, not redrawn: its triangles stay those of the file it came from.
+    if (dx) this._service.applyPreviewTranslation(new Map([[obj.id, obj.corners.map(c => c.clone())]]), new Map(), new THREE.Vector3(dx, 0, 0), { activeId: obj.id })
     this._commandStack.push(createAddImportedMeshCommand(
       obj, this._service, () => this._selectAnotherThan(obj.id), id => this._selMgr.selectOnly(id)))
     this._selMgr.selectOnly(obj.id)
@@ -2450,7 +2632,7 @@ export class AppController {
     // path, which also frames what it just brought in from outside the view.
     this._frameScene()
     // The toast names the arm too (S3 Q3): the menu row was the only place it was said.
-    this._uiView.showToast(`Robot "${robot.label}" (${robotModelById(modelId).label}) added — place it with G / R`, { type: 'info' })
+    this._uiView.showToast(`Robot “${robot.label}” added — place it with G / R`, { type: 'info' })
   }
 
   /**
@@ -2920,6 +3102,48 @@ export class AppController {
     this._outlinerView?.setFlow(flow)
   }
 
+  /** The operation that is running, as the info bar names it; null = none. */
+  _runningNow() {
+    switch (this._opState.state) {
+      case S_GRAB_ACTIVE: {
+        const gh = this._grabHandler
+        if (gh.pivotSelectMode) return RUNNING.GRAB_PIVOT
+        if (gh.isSuggesting) return RUNNING.GRAB_OFFER
+        return gh.axis ? RUNNING.GRAB_ALONG : RUNNING.GRAB
+      }
+      case S_ROTATE_ACTIVE:   return RUNNING.ROTATE
+      case S_FACE_EXTRUDE:    return RUNNING.PULL
+      case S_QUICK_DRAG:      return RUNNING.DRAG
+      case S_RECT_SELECT:     return RUNNING.RECT
+      case S_MEASURE_PLACING: return RUNNING.MEASURE
+      case S_LINK_MODE:       return RUNNING.LINK
+      case S_FRAME_PLACEMENT: return RUNNING.FRAME
+      case S_LOOK_AREA_DRAW:  return RUNNING.LOOK
+      case S_MOUNT_PICKING:   return RUNNING.MOUNT
+      case S_OBJECT_IDLE:     return this._placeToolCtrl.hasTool ? RUNNING.PLACE : null
+      default: throw new Error(`AppController: no info-bar row for "${this._opState.state}"`)
+    }
+  }
+
+  /** Tells the info bar which keys do something now (#612). Written only when it changed. */
+  _readKeysNow() {
+    const obj = this._objSelected ? this._activeObj : null
+    const now = {
+      running: this._runningNow(),
+      selected: obj !== null,
+      can: {
+        grab: gateGrab(obj).enabled, rotate: gateRotate(obj).enabled, edit: gateEdit(obj).enabled,
+        delete: gateDelete(obj).enabled, stack: gateStack(obj).enabled,
+        duplicate: obj instanceof Solid, snap: obj instanceof Solid,
+        pivot: obj instanceof Solid || obj instanceof Profile,
+      },
+    }
+    const signature = JSON.stringify(now)
+    if (signature === this._keysNowSignature) return
+    this._keysNowSignature = signature
+    this._uiView.setKeysNow(now)
+  }
+
   // ─── Event binding ─────────────────────────────────────────────────────────
   _bindEvents() {
     // Store bound references so dispose() can remove them.
@@ -2933,6 +3157,9 @@ export class AppController {
       // A key released while the window is away (Alt+Tab) never sends keyup —
       // a held Alt would silently keep the face snap off (ADR-185 D1, 原則 #11).
       blur:        () => this._setAltHeld(false),
+      // Reloading or closing the page takes everything not saved with it (Issue 610). The
+      // browser asks, in its own words, and only when there is something to lose.
+      beforeunload: e => { if (this._commandStack.hasWorkAtStake) { e.preventDefault(); e.returnValue = true } },
       wheel:       e => this._onWheel(e),
       contextmenu: e => {
         e.preventDefault()
@@ -2962,6 +3189,7 @@ export class AppController {
     window.addEventListener('keydown',     this._handlers.keydown)
     window.addEventListener('keyup',       this._handlers.keyup)
     window.addEventListener('blur',        this._handlers.blur)
+    window.addEventListener('beforeunload', this._handlers.beforeunload)
     window.addEventListener('wheel',       this._handlers.wheel, { passive: false })
     window.addEventListener('contextmenu', this._handlers.contextmenu)
     window.addEventListener('dblclick',    this._handlers.dblclick)
@@ -3061,6 +3289,7 @@ export class AppController {
     window.removeEventListener('keydown',     this._handlers.keydown)
     window.removeEventListener('keyup',       this._handlers.keyup)
     window.removeEventListener('blur',        this._handlers.blur)
+    window.removeEventListener('beforeunload', this._handlers.beforeunload)
     window.removeEventListener('wheel',       this._handlers.wheel)
     window.removeEventListener('contextmenu', this._handlers.contextmenu)
     window.removeEventListener('dblclick',    this._handlers.dblclick)
@@ -3367,6 +3596,7 @@ export class AppController {
     this._commandStack.clear()
     this._refreshUndoRedoState()
     this._selMgr.clearSelection()
+    this._graspCtrl?.endSearch()
     if (onScreen) { this._frameScene(); return }
     if (doc === null) return   // a scene file opens under the view as it is
 
@@ -3523,10 +3753,15 @@ export class AppController {
     this._hoveredEdge   = null
     this._scene.clearEditSelection()
 
+    const sketched = this._scene.editSubstate?.startsWith('2d') ? this._activeObj : null
+
     // ── Substate reset and mode dispatch ───────────────────────────────────
     this._cleanupEditSubstate()
     this._scene.setSelectionMode(mode)
     this._controls.enabled = true
+
+    // A sketch nobody drew on is nothing: left, its row goes again, with the step that made it (#612).
+    if (sketched instanceof Profile && !sketched.sketchRect) this._commandStack.takeBackAdded(sketched)
 
     if (mode === 'object') {
       // Restore selection state when returning from Edit Mode — the active
@@ -3730,11 +3965,9 @@ export class AppController {
     this._meshView.clearSketchRect()
     this._uiView.clearExtrusionLabel()
 
-    // Background Wasm rebuild via the profile-specific path (ADR-027 Phase 3).
-    // `profileRef.vertices` holds the original 2D profile vertices before the swap.
-    // Silently falls back to the JS geometry above if the worker is not ready.
-    const profileVerts2d = profileRef.vertices.map(v => v.position)
-    cuboid.meshView.rebuildExtrudedProfile(profileVerts2d, height).catch(() => {})
+    // Drawn once, by the same path as every box. A second drawing used to come from the
+    // general-polygon engine, whose faces are in another order, and the pick reads the face
+    // from that order: the top answered as a side and the wrong one was pulled (Issue 607).
 
     this._uiView.setStatusRich([
       { text: 'Extruded', color: '#6ab04c' },
@@ -4070,6 +4303,10 @@ export class AppController {
     // face selection before the button's click handler fires (e.g. Extrude).
     if (e.target !== this._sceneView.renderer.domElement) return
 
+    // A number still being typed is about what is selected NOW: take it before this press
+    // selects something else (the browser moves the focus only after this handler).
+    if (takesTyping(document.activeElement)) document.activeElement.blur()
+
     // The first canvas interaction pre-empts the boot fly-in (ADR-067) and any
     // in-flight focus flight (ADR-068) so the camera is settled BEFORE any
     // hit-test below reads it.
@@ -4254,6 +4491,8 @@ export class AppController {
         // Don't confirm immediately — let pointermove update the distance,
         // then confirm on pointerup. This allows touch-drag to set distance.
         this._activeDragPointerId = e.pointerId
+        this._faceTapAt = { x: e.clientX, y: e.clientY }
+        if (!hasFinePointer()) this._faceExtrudeHandler.resume()
         return
       }
       if (e.button === 2) { this._faceExtrudeHandler.cancel(); return }
@@ -4362,7 +4601,9 @@ export class AppController {
         // the once-per-gesture below-grade warning (ADR-071).
         this._grabHandler._snapFxPrev  = { geometry: null, stack: null }
         this._grabHandler.watchGround()
-        for (const id of this._selectedIds) {
+        // Ctrl+drag turns: what stands on the thing is taken along by a move alone.
+        this._dragBehind = e.ctrlKey ? null : this._standingBehind(this._selectedIds)
+        for (const id of e.ctrlKey ? this._selectedIds : this._movedWith(this._selectedIds)) {
           const selObj = this._scene.getObject(id)
           // CoordinateFrame uses localOffset (not corners); exclude it from mouse-drag
           // (frames are moved via G-key grab only — PHILOSOPHY #21 Phase 3).
@@ -4482,6 +4723,7 @@ export class AppController {
       if (faces.length > 0) {
         this._faceExtrudeHandler.start(faces[0])
         this._activeDragPointerId = e.pointerId
+        this._faceTapAt = { x: e.clientX, y: e.clientY }
       }
     }
   }
@@ -4535,7 +4777,9 @@ export class AppController {
     if (this._opState.is(S_FACE_EXTRUDE)) {
       // Only confirm when a canvas drag was started; prevents double-confirm
       // when the mobile Confirm toolbar button fires both pointerup and click.
-      if (wasDragging) this._faceExtrudeHandler.confirm()
+      // A tap is no pull: the face stays held, for a number or a drag, until Confirm (#621).
+      const tapped = !hasFinePointer() && this._faceTapAt && Math.hypot(e.clientX - this._faceTapAt.x, e.clientY - this._faceTapAt.y) < TAP_SLOP_PX
+      if (wasDragging && !tapped) this._faceExtrudeHandler.confirm()
       return
     }
     if (this._editOpState.is(EO_2D_SKETCH_DRAW) && wasDragging) {
@@ -4592,6 +4836,9 @@ export class AppController {
         this._rotateHandler.updateStatus()
       }
     }
+
+    // Letters typed into a field are the field's (Issue 616). Asked here, once, for every field.
+    if (keyBelongsToField(e)) return
 
     // ── Undo / Redo (ADR-022) ──────────────────────────────────────────────
     // Intercept Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z before any operation-specific
@@ -4777,7 +5024,7 @@ export class AppController {
         }
         return
       }
-      if (e.key === 'Escape') { this.setMode('object'); return }
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); this.setMode('object'); return }
       return
     }
 
@@ -5154,6 +5401,30 @@ export class AppController {
       lastLabel: this._tourLastLanding?.label ?? null,
       lastPhase: this._tourLastLanding?.phase ?? null,
       lastAdded: this._tourLastLanding?.added ?? TOUR_SELECTION.NONE,
+      ...this._tourReachFacts(selection === TOUR_SELECTION.BOX ? active : null),
+    }
+  }
+
+  /**
+   * What the tour reads about “can the robot reach it?” (Issue 617). The robot is the first
+   * one of the scene; the answer is that of the selected box.
+   * @param {Solid|null} box
+   */
+  _tourReachFacts(box) {
+    const robot = resolveRobots(this._scene.objects.values())[0] ?? null
+    const model = robot ? robotModelOf(robot.baseFrame) : null
+    const reach = model?.state === ROBOT_MODEL_STATE.DECLARED ? model.model.reach.reachMax * MM_PER_METER : null
+    const base = robot ? this._service.worldPoseOf(robot.id)?.position ?? null : null
+    const { checks, armCheck } = useUIStore.getState().context
+    const target = box ? this._ctxService.refForSceneId(box.id) : null
+    const check = target == null ? null : (checks ?? []).find(c => c.kind === 'robot_reach' && c.predicate?.target === target) ?? null
+    return {
+      // An arm nobody chose has no reach to ask about: the scene counts as one without a robot.
+      robot: reach === null ? null : robot.label,
+      reach,
+      outOfReach: !!box && !!base && reach !== null && Math.min(...box.corners.map(c => c.distanceTo(base))) > reach,
+      reachAnswer: check?.status ?? TOUR_ANSWER.NOT_ASKED,
+      poseShown: check !== null && armCheck?.ref === check.ref,
     }
   }
 
@@ -5540,6 +5811,7 @@ export class AppController {
       // the rim's lifetime is owned by the handler, not the governor).
       this._faceExtrudeHandler.tick(t)
       this._measureHandler.tick()
+      this._readKeysNow()
     }
     loop()
 
@@ -5579,8 +5851,10 @@ export class AppController {
    * Includes geometry, bounding boxes, face normals, coordinate frames with world
    * poses, measurement distances, and metadata for every scene object.
    */
-  _exportSceneJson() {
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+  _exportSceneJson() { return this.sayWhile('Writing the model…', this.isHeavy, () => this._writeSceneJson()) }
+
+  _writeSceneJson() {
+    const timestamp = fileTimestamp()
     const filename  = `model-${timestamp}.json`
     try {
       downloadSceneJson(
@@ -5596,7 +5870,9 @@ export class AppController {
   }
 
   /** The layout as one STEP file for a CAD program (ADR-246). What could not go out is said, and stays longer to be read. */
-  _exportStep() {
+  _exportStep() { return this.sayWhile('Writing the STEP file…', this.isHeavy, () => this._writeStep()) }
+
+  _writeStep() {
     try {
       const shown = this._sceneView.robotStages?.previewStates?.() ?? {}
       const when = new Date().toISOString(), name = this._ctxCtrl.documentName ?? 'layout'
@@ -5606,7 +5882,7 @@ export class AppController {
       const file = stepBytes(name, what, when)
       const left = (file?.left ?? what.left).map(l => `\n• ${l}`).join('')
       if (!file) { this._uiView.showToast(`Nothing here can go into a STEP file.${left}`, { type: 'warn', duration: 15000 }); return }
-      const filename = downloadBlob(new Blob([file.bytes], { type: 'model/step' }), name, `-${when.replace(/[:.]/g, '-').slice(0, 19)}.step`, 'layout')
+      const filename = downloadBlob(new Blob([file.bytes], { type: 'model/step' }), name, `-${fileTimestamp()}.step`, 'layout')
       this._uiView.showToast(`Exported: ${filename} (${file.count} ${file.count === 1 ? 'part' : 'parts'})${left && `\nLeft out:${left}`}`, left ? { type: 'warn', duration: 15000 } : {})
     } catch (err) {
       console.error('[AppController] STEP export failed:', err)
@@ -5621,7 +5897,7 @@ export class AppController {
       this._uiView.showToast('Nothing says what is moved yet. Say it in Scene → Flow.', { type: 'warn', duration: 8000 })
       return
     }
-    const when = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const when = fileTimestamp()
     const filename = downloadBlob(new Blob([file.text], { type: 'application/xml' }), name, `-${when}.bpmn`, 'flow')
     const left = file.left.map(l => `\n• ${l}`).join('')
     this._uiView.showToast(`Exported: ${filename}. Open it at bpmn.io.${left && `\nLeft out:${left}`}`, { ...(left ? { type: 'warn' } : {}), duration: left ? 15000 : 6000 })

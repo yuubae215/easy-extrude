@@ -89,13 +89,21 @@ test('on a phone the panel + Add reaches a robot', async ({ page }) => {
   await addRobotFromPanel(page)
 })
 
-test.describe('a tablet: touch, wide layout, no toolbar while idle', () => {
+test.describe('a tablet: touch, wide layout, the toolbar stands while idle (Issue 618)', () => {
   test.use({ viewport: { width: 1024, height: 768 } })
 
   test('the panel + Add reaches a robot, as the "no robot" sentence says', async ({ page }) => {
     await boot(page)
     await gestures(page).tap()
-    await expect(toolbar(page)).toHaveCount(0)
+    await expect(toolbar(page)).toBeVisible()
     await addRobotFromPanel(page)
+  })
+})
+
+test.describe('on its side', () => {
+  test.use({ viewport: { width: 844, height: 390 } })
+  test('every gesture and the way out of them are on the screen (Issue 618)', async ({ page }) => {
+    await boot(page)
+    for (const words of ['Orbit view', 'Tap to close']) await expect(page.getByText(words, { exact: false }).last()).toBeInViewport({ ratio: 1 })
   })
 })

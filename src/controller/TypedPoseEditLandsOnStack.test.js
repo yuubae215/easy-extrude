@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs'
 
 const source = readFileSync(new URL('./AppController.js', import.meta.url), 'utf8')
 
-const poseWrite = /\.translation\[[^\]]+\]\s*=|\.rotation\.setFromEuler\(|applyPreviewTranslation\(/
+const poseWrite = /\.translation\[[^\]]+\]\s*=|\.rotation\.setFromEuler\(|applyPreview(?:Translation|Rotation)\(/
 
 /** Body of the arrow callback registered at `start` (brace-matched). */
 function callbackBody(text, start) {
@@ -34,10 +34,19 @@ function callbackBody(text, start) {
   throw new Error(`unbalanced callback at ${start}`)
 }
 
+/** Body of a method, found by its declaration. */
+function methodBody(name) {
+  const at = source.indexOf(`\n  ${name}(`), end = source.indexOf('\n  }\n', at)
+  if (at === -1) throw new Error(`no method ${name}`)
+  return source.slice(at, end)
+}
+
 function poseWritingHandlers() {
   const out = []
   for (const m of source.matchAll(/uiView\.(on\w+)\(\s*\(/g)) {
-    const body = callbackBody(source, m.index)
+    let body = callbackBody(source, m.index)
+    // A move and the bringing along of what stood on the thing share one writer: it is read with its callers.
+    if (body.includes('_moveTogether(')) body += methodBody('_moveTogether')
     if (poseWrite.test(body)) out.push({ name: m[1], body })
   }
   return out
@@ -45,8 +54,8 @@ function poseWritingHandlers() {
 
 test('the population is not empty (the census sees the handlers it is about)', () => {
   const names = poseWritingHandlers().map(h => h.name).sort()
-  // Today: frame position, frame rotation, entity location. More is fine; fewer means the pattern stopped matching.
-  assert.ok(names.length >= 3, `expected ≥ 3 pose-writing N-panel handlers, saw ${names.join(', ')}`)
+  // Today: frame position, frame rotation, entity location, body rotation. More is fine; fewer means the pattern stopped matching.
+  assert.ok(names.length >= 4, `expected ≥ 4 pose-writing N-panel handlers, saw ${names.join(', ')}`)
 })
 
 test('every pose-writing N-panel handler records the edit through _recordTypedEdit', () => {

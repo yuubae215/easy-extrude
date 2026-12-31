@@ -246,6 +246,46 @@ artifacts
                     - "src/domain/ImportedMesh.test.js"
                     - "e2e/step-import-phone.spec.js"
 
+                goal D10Decision
+                uuid 944821f2-29e3-4462-b342-00cd7a3ac26e
+                summary "ほかの物に隠れる所には置かず、隣へずらして、そう言う"
+                labels decision-D10
+
+                    context D10Form
+                    uuid a7c2ab28-497e-4e89-9e64-0f7c92f3041e
+                    summary "一般形: 空いた場所を 1 度だけ探し、見せた場所と入れる場所を同じ値にする"
+
+                    justification D10Rejected
+                    uuid be140fe3-c940-4bda-af8d-1c8742aaa41d
+                    summary "却下: 書かれた場所に必ず置く — 箱の中に入ると、取り込めたのに何も起きていないように見える"
+
+                    solution D10Evidence
+                    uuid 5eebeea5-4710-4d67-b2d7-53dac7f7b0ed
+                    summary "箱の中に始まる部品は隣に立ち、触れているだけの部品はファイルの場所に残る"
+                    artifacts
+                    - "src/domain/freePlace.test.js"
+                    - "e2e/step-import.spec.js"
+
+                goal D11Decision
+                uuid 19c4da2e-945a-43c5-8489-f5715de3e204
+                summary "読めなかった部品は、入れる前に数で言う"
+                labels decision-D11
+
+                    context D11Form
+                    uuid 25c3c41c-c754-4017-89b7-96b97cafca20
+                    summary "一般形: 頼んだ数と届いた数を比べ、欠けを成功と呼ばない"
+
+                    justification D11Rejected
+                    uuid df2c6d8a-dbc9-4336-be7a-e0410c1935d0
+                    summary "却下: 読めた分だけを黙って入れる — 足りない部品に気づくのが、使った後になる"
+
+                    solution D11Evidence
+                    uuid 78ad55e5-22fb-4dc8-8433-11db726d37ac
+                    summary "欠けた数を言い、線だけの部品は数えず、メモリ不足と読めない部品を分ける"
+                    artifacts
+                    - "src/domain/stepImport.test.js"
+                    - "e2e/step-import.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid 8b6000f1-7d1d-4ab0-b6b2-2c34c7ced9ac
         summary "折り合いが名指しされている"

@@ -14,7 +14,7 @@
  * away from things (`clearance`) and from people (`peopleClearance`) are the user's.
  */
 
-import { PHASE } from '../robotics/approachSurvey.js'
+import { MOVE_TO_REACH, PHASE } from '../robotics/approachSurvey.js'
 import { LEG } from '../robotics/cyclePath.js'
 import { HELD_PART } from '../robotics/gripSurvey.js'
 import { nearestStuck } from '../robotics/cannotMove.js'
@@ -112,8 +112,22 @@ export function checksNaming(checks, refs) {
     return [device, part, c.predicate.place].some(r => refs.includes(r))
       ? [{ ref: c.ref, kind: c.kind, status: c.status, question: row.question(says(device), `“${c.placeName ?? says(part)}”`, c.putName ?? c.predicate.place),
           about: [{ ref: device, name: says(device) }, { ref: part, name: c.placeName ?? says(part) }, ...(c.putName == null ? [] : [{ ref: c.predicate.place, name: c.putName }])],
-          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c), ...(c.violations?.some(v => v.kind === 'no_direction_reaches') ? ['the arm reaches it from no direction'] : [])] }] : []
+          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c), ...(c.violations?.some(v => v.kind === 'no_direction_reaches') ? [c.detail?.toReach ? toReachLine(c.detail.toReach) : 'the arm reaches it from no direction'] : [])] }] : []
   })
+}
+
+/** What stands before the things an answer leaves out. Said of the answer, not of the part: beside a “yes”, “not looked at” read as a second verdict (Issue 614). */
+export const NOT_COVERED = 'this answer leaves out'
+
+/**
+ * What a check asks, in the words of the screen, or null for one that names no device and part.
+ * @param {object} check  a row of `ContextService.projectChecks()`
+ * @returns {string|null}
+ */
+export function checkQuestion(check) {
+  // Two of these kinds are also written with their measurements listed, which name neither (`robot_reach`, `collision_free`).
+  const row = ROW_BY_KIND[check.kind], { [row?.deviceKey]: device, target } = check.predicate ?? {}
+  return row && device && target ? checksNaming([check], [check.predicate[row.deviceKey]])[0].question : null
 }
 
 /** Why a camera does not see it, one sentence per thing found. */
@@ -137,7 +151,7 @@ export function cameraCheckLines(check) {
   if (check.kind !== 'camera_sees' || !check.detail) return []
   const unseen = [
     ...(check.detail.pixels === undefined ? ['how many pixels are on it'] : []),
-    ...(check.detail.margin === null ? ['the part off its spot'] : []),
+    ...(check.detail.margin === null ? ['a part that stands off its spot'] : []),
     ...(check.detail.lookDistance === undefined ? [] : [...check.detail.notJudged, 'the way to where the picture is taken']),
   ]
   return [
@@ -146,7 +160,7 @@ export function cameraCheckLines(check) {
       if (!say) throw new Error(`cameraCheckLines: undeclared violation "${v.kind}"`)
       return say(v, check.detail)
     }),
-    ...(unseen.length ? [`not looked at: ${unseen.join(', ')}`] : []),
+    ...(unseen.length ? [`${NOT_COVERED}: ${unseen.join(', ')}`] : []),
   ]
 }
 
@@ -155,6 +169,21 @@ const PHASE_WORDS = Object.freeze({
   [PHASE.LINE]: 'on the straight approach',
   [PHASE.JOINT_MOVE]: 'on the way from the rest pose',
 })
+
+/** Which way and how far the part would have to move, one sentence per way (ADR-197). */
+const TO_REACH = Object.freeze({
+  [MOVE_TO_REACH.NEARER]:      t => `too far: it is ${t.away} mm from the base and the arm gets there once it is ${t.mm} mm nearer`,
+  [MOVE_TO_REACH.FURTHER]:     t => `too close: it is ${t.away} mm from the base and the arm gets there once it is ${t.mm} mm further out`,
+  [MOVE_TO_REACH.TO_SHOULDER]: t => `too high or too low: the arm gets there once it is ${t.mm} mm nearer to the shoulder`,
+  [MOVE_TO_REACH.NOWHERE]:     () => 'moving it straight at the arm does not help: the size of the part or the joint limits are in the way',
+})
+
+/** @param {{move: string, mm: number|null, away: number}} t */
+function toReachLine(t) {
+  const say = TO_REACH[t.move]
+  if (!say) throw new Error(`toReachLine: undeclared move "${t.move}"`)
+  return say(t)
+}
 
 /**
  * What an arm's check found, in words (ADR-197 D9): from how many of the directions,
@@ -169,8 +198,10 @@ export function armCheckLines(check) {
   const lines = [`works from ${d.ok} of ${d.directions} directions around the part`
     + (d.ok < d.reached ? ` (${d.reached} reach it)` : '')]
   lines.push(`asked ${d.asked.map(p => PHASE_WORDS[p] ?? undeclaredPhase(p)).join(', ')}${d.asked.length === 1 ? ' only' : ''}`)
+  if (d.toReach) lines.unshift(toReachLine(d.toReach))
   if (d.ok === 0) {
-    lines.push(...unreachedLines(d))
+    // How far to move the part already says how much is missing (#615): not said twice.
+    if (!d.toReach) lines.push(...unreachedLines(d))
     for (const s of d.stopped.slice(0, 3)) {
       lines.push(s.by === null ? `${s.directions}: ${noMoveWords(s.stuck)}`
         : `${s.directions}: ${meets(s, d)} ${PHASE_WORDS[s.phase]}`)
@@ -179,7 +210,7 @@ export function armCheckLines(check) {
   if (d.obstacles?.length === 0) lines.push('there is nothing else in the requirements to touch')
   lines.push(...peopleLines(d))
   for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
-  for (const n of d.notJudged ?? []) lines.push(`not looked at: ${n}`)
+  for (const n of d.notJudged ?? []) lines.push(`${NOT_COVERED}: ${n}`)
   return lines
 }
 
@@ -257,13 +288,15 @@ export function gripCheckLines(check) {
   if (d?.carry) return carryLines(check)
   if (d?.held) return heldLines(d.held)
   if (d?.rates) return rateLines(check.violations, d.rates)
-  if (!Number.isFinite(d?.ways)) return []
-  const putting = check.kind !== 'can_grip'
-  const lines = check.violations.flatMap(v => {
+  const whyNot = () => check.violations.flatMap(v => {
     const say = WHY_NOT_HELD[v.kind]
     if (say === undefined) throw new Error(`gripCheckLines: undeclared violation "${v.kind}"`)
     return say === null ? [] : [say(v)]
   })
+  if (check.kind === 'hand_fits') return whyNot()
+  if (!Number.isFinite(d?.ways)) return []
+  const putting = check.kind !== 'can_grip'
+  const lines = whyNot()
   if (check.status === 'pass') {
     lines.push(putting ? `${d.ok} of the ${d.gripped} ways that pick it up also put it down${d.turn === 0 ? '' : `, turned ${d.turn}°`}` : `works in ${d.ok} of ${d.ways} ways to hold it`)
     if (!d.isCup) lines.push(d.example.lean === 0 ? 'the hand can go straight at a face' : `the hand has to lean ${d.example.lean}°`)
@@ -279,7 +312,7 @@ export function gripCheckLines(check) {
   lines.push(...peopleLines(d))
   for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
   const unseen = [...d.notJudged, ...(d.asked.includes(PHASE.LINE) ? [] : ['the way in and out']), 'the way there', 'whether the part slips']
-  return [...lines, `not looked at: ${unseen.join(', ')}`]
+  return [...lines, `${NOT_COVERED}: ${unseen.join(', ')}`]
 }
 
 /** Which of the moves of a carrying, each on its own (原則 #31). */
@@ -304,7 +337,7 @@ function carryLines({ violations, detail: d }) {
   if (d.obstacles.length === 0) lines.push('there is nothing else in the requirements to touch')
   lines.push(...peopleLines(d))
   for (const n of d.asBox ?? []) lines.push(`“${n}” is imported: looked at as the box around it`)
-  return [...lines, `not looked at: ${[...d.notJudged, ...(from ? [] : ['the way to the part and back']), 'a way round what is in the way', 'whether the part slips'].join(', ')}`]
+  return [...lines, `${NOT_COVERED}: ${[...d.notJudged, ...(from ? [] : ['the way to the part and back']), 'a way round what is in the way', 'whether the part slips'].join(', ')}`]
 }
 
 /** Where on the way a grip is asked most. */
@@ -321,14 +354,14 @@ function heldLines({ cup, peels, given, wanted, force, safety, phase, slide, twi
     `the cup sucks with ${newtons(given)}, and ${newtons(wanted)} is needed: ${newtons(force)} to just keep it, times ${safety}`,
     `most is asked while ${HELD_WORDS[phase]}, ${peels ? 'to keep the edge of the cup from peeling off, for the part hangs beside it or swings' : 'to keep the part from sliding on the cup'}`,
     peels ? 'a stronger vacuum, a wider cup, or taking hold nearer to the middle of its weight helps; friction does not' : frictionLine(friction, given),
-    'not looked at: a leak, a face that is not flat or not clean, the give of the bellows, a jolt or an emergency stop',
+    `${NOT_COVERED}: a leak, a face that is not flat or not clean, the give of the bellows, a jolt or an emergency stop`,
   ]
   return [
     ...stands,
     `each finger presses with ${newtons(given)}, and ${newtons(wanted)} is needed: ${newtons(force)} to just keep it, times ${safety}`,
     `most is asked while ${HELD_WORDS[phase]}, ${twist > slide ? 'more to keep it from turning between the fingers than from sliding' : 'more to keep it from sliding than from turning between the fingers'}`,
     frictionLine(friction, given),
-    'not looked at: pressure that is not even, a jolt or an emergency stop, an oily face',
+    `${NOT_COVERED}: pressure that is not even, a jolt or an emergency stop, an oily face`,
   ]
 }
 

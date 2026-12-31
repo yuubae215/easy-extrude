@@ -13,13 +13,20 @@
 
 import * as THREE from 'three'
 import { Solid }                    from '../../domain/Solid.js'
-import { S_FACE_EXTRUDE }           from '../../core/editorStates.js'
+import { S_FACE_EXTRUDE, S_OBJECT_IDLE } from '../../core/editorStates.js'
 import { computeOutwardFaceNormal, collectSnapTargets } from '../../model/CuboidModel.js'
 import { ExtrudeFrontView }         from '../../view/ExtrudeFrontView.js'
 import { prefersReducedMotion }     from '../../theme/motion.js'
 import { mm }                       from '../../domain/worldUnits.js'
+import { sizeOfCorners } from '../../domain/hollowBody.js'
 import { inputWords } from '../../view/InputWords.js'
 import { COLOR } from '../../theme/tokens.js'
+
+/** The face of a body on the `side` (1 / -1) of its own `axis`: the one whose corners all lie furthest that way. */
+const faceTowards = (solid, axis, side) => {
+  const reach = face => face.vertices.reduce((sum, v) => sum + side * solid.localCorners[solid.vertices.indexOf(v)][axis], 0)
+  return solid.faces.reduce((far, face) => (reach(face) > reach(far) ? face : far))
+}
 
 /**
  * Face-extrude snap radius — **15 mm** (ADR-137 D1/D2「宣言された物理長」).
@@ -181,6 +188,22 @@ export class FaceExtrudeHandler {
   }
 
   /**
+   * A finger comes down again while the face is held: the pull goes on from where it stands,
+   * in place of a number typed before.
+   */
+  resume() {
+    const { _ctrl: ctrl } = this
+    const s = this.state
+    s.dist     = s.appliedDist
+    s.inputStr = ''
+    s.hasInput = false
+    ctrl._raycaster.setFromCamera(ctrl._mouse, ctrl._camera)
+    const pt = new THREE.Vector3()
+    if (ctrl._raycaster.ray.intersectPlane(s.dragPlane, pt)) s.startPoint.copy(pt).addScaledVector(s.normal, -s.dist)
+    ctrl._updateMobileToolbar()
+  }
+
+  /**
    * Applies the current extrusion distance to the active Solid.
    * Uses the mouse-driven dist (state.dist) — not the typed input.
    */
@@ -248,16 +271,45 @@ export class FaceExtrudeHandler {
         },
       }
       this._finish()
-      // A body the document holds has its size there (ADR-240). Writing it makes the body anew, so
-      // its faces are let go of first, and offered again after.
-      const recorded = ctrl._ctxCtrl?.pulledSizeOf?.(obj.id) ?? null
-      if (recorded === null) { ctrl._commandStack.push(cmd); return }
-      if (!recorded.write) { cmd.undo(); return }
-      ctrl.setMode('object')
-      recorded.write().then(() => { if (ctrl._activeObj?.id === obj.id && ctrl._scene.selectionMode === 'object') ctrl.setMode('edit') })
+      this._record(obj, cmd)
       return
     }
     this._finish()
+  }
+
+  /** Keep a change of size: as a step, or in the document for a body it holds. */
+  _record(obj, cmd) {
+    const { _ctrl: ctrl } = this
+    // A body the document holds has its size there (ADR-240). Writing it makes the body anew, so
+    // its faces are let go of first, and offered again after.
+    const recorded = ctrl._ctxCtrl?.pulledSizeOf?.(obj.id) ?? null
+    if (recorded === null) { ctrl._commandStack.push(cmd); return }
+    if (!recorded.write) { cmd.undo(); return }
+    const editing = ctrl._scene.selectionMode === 'edit'
+    if (editing) ctrl.setMode('object')
+    recorded.write().then(() => { if (editing && ctrl._activeObj?.id === obj.id && ctrl._scene.selectionMode === 'object') ctrl.setMode('edit') })
+  }
+
+  /**
+   * Give the selected body the size that was typed (#621): the same faces are pulled, so the same
+   * floor, step and document are asked. What stays is what a tied size keeps first (ADR-240 D1):
+   * the bottom for its height, the middle for its width and depth.
+   * @param {'x'|'y'|'z'} axis  of the body  @param {number} size  mm, more than 0
+   */
+  typeSize(axis, size) {
+    const { _ctrl: ctrl } = this, obj = ctrl._activeObj
+    if (!(obj instanceof Solid) || !ctrl._opState.is(S_OBJECT_IDLE)) return
+    const grow = size - sizeOfCorners(obj.localCorners)[axis]
+    if (grow === 0) return
+    const pulls = (axis === 'z' ? [[1, grow]] : [[1, grow / 2], [-1, grow / 2]]).map(([side, by]) => {
+      const face = faceTowards(obj, axis, side), normal = new THREE.Vector3()
+      normal[axis] = side
+      return { face, normal, by, start: face.vertices.map(v => obj.localCorners[obj.vertices.indexOf(v)].clone()) }
+    })
+    for (const p of pulls) p.by = ctrl._service.applyPreviewFaceExtrude(obj, p.face, p.start, p.normal, p.by)
+    const put = share => pulls.forEach(p => ctrl._service.restoreFaceExtrude(obj, p.face, p.start, p.normal, p.by * share))
+    this._record(obj, { label: 'Size', execute: () => { put(1); ctrl._updateNPanel() }, undo: () => { put(0); ctrl._updateNPanel() } })
+    ctrl._updateNPanel()
   }
 
   _finish() {

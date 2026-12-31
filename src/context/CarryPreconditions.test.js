@@ -150,7 +150,7 @@ test('the ways from the picture and back to it are asked too, and without a yes 
   const far = answer(whole, values), across = answer(alone, values)
   assert.equal(far.violations[0].kind, 'turns_too_far', 'across it turns 36°, to the part 39°')
   assert.equal(across.status, 'pass')
-  assert.ok(gripCheckLines(across).some(l => /not looked at:.*the way to the part and back/.test(l)))
+  assert.ok(gripCheckLines(across).some(l => /leaves out:.*the way to the part and back/.test(l)))
   const yes = gripCheckLines(answer(cell(), values))
   assert.ok(yes.some(l => /begins and ends where “hand_camera” takes the picture/.test(l)))
   assert.ok(!yes.some(l => /the way to the part and back/.test(l)))

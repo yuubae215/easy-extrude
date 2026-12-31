@@ -52,6 +52,7 @@ import { PropertiesGroup, usePropertiesGroups } from './PropertiesGroup.jsx'
 export function NPanel() {
   const nPanelVisible  = useUIStore(s => s.nPanelVisible)
   const nPanelData     = useUIStore(s => s.nPanelData)
+  const mode           = useUIStore(s => s.mode)
   const backdropCb     = useUIStore(s => s.backdropCallback)
   const grasp          = useUIStore(s => s.context.grasp)
   const assetViewer    = useUIStore(s => s.context.assetViewer)
@@ -181,6 +182,14 @@ export function NPanel() {
         {/* A grasp relation is the third selectable kind (ADR-164 D2) — its body
             is its own declarations (how to grasp, how to lift, which hand). */}
         {nPanelData?.type === 'relation' && <RelationDeclarations objectRef={nPanelData.objectRef} />}
+
+        {!nPanelData && (
+          <div data-properties-empty style={{ padding: '10px', color: COLOR.textSecondary, lineHeight: 1.5 }}>
+            {mode === 'edit'
+              ? 'The place and size show here once something is drawn.'
+              : 'Nothing is selected. Select an object to see its place and size.'}
+          </div>
+        )}
 
         {groupRowsFor(nPanelData).map(({ id, contents }) => (
           <PropertiesGroup key={id} id={id} contents={contents} attention={id === PROPERTIES_GROUP.DECLARATIONS ? attention : null} open={groupsOpen[id]} onToggle={toggleGroup}>

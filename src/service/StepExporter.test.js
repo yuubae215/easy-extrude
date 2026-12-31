@@ -89,7 +89,7 @@ test('a robot goes out as cylinders in the posture it has on the screen, and say
   tcp.translation.set(0, 0, 150)
   const { result, left } = back([base, tcp])
   assert.deepEqual(left, [])
-  assert.match(result.root.children[0].children[0].name, /^robot_base \(UR5e \(6-axis\), approximate\)$/)
+  assert.match(result.root.children[0].children[0].name, /^UR5e \(6-axis\), approximate$/)
   const drawn = arm.body.links.flat().length + arm.body.stand.length + 1   // and the tool's rod
   assert.ok(arm.body.stand.length > 0)
   assert.equal(result.meshes.length, drawn)

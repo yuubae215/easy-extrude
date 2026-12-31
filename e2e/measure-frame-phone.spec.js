@@ -19,6 +19,7 @@ test('the base of the robot, its TCP and its flange are measured, and a kept lin
   const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) })
   await touch('touchStart', [300, 540])
   for (const x of [260, 220, 180]) await touch('touchMove', [x, 540])
+  await page.waitForTimeout(150)   // the finger rests before it lifts, or the browser takes the next tap as the one that stops a fling
   await touch('touchEnd')
   await viewStill(page)
 
@@ -31,16 +32,16 @@ test('the base of the robot, its TCP and its flange are measured, and a kept lin
   })
   const tap = async (p) => { const at = await toScreen(page, ...p); await page.touchscreen.tap(at.x, at.y) }
   await tap(base)
-  await expect(points(page)).toHaveText(['Robot base · robot_base'])
+  await expect(points(page)).toHaveText(['Robot base · UR5e'])
   await tap(tcp)
-  await expect(points(page)).toHaveText(['Robot base · robot_base', 'TCP · robot_base'])
+  await expect(points(page)).toHaveText(['Robot base · UR5e', 'TCP · UR5e'])
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-frames.png' })
   const mm = Math.hypot(...base.map((c, i) => c - tcp[i]))
   await expect(label(page, new RegExp(`^${Math.floor(mm)}[. ]`))).toBeVisible()
 
   // The hand of this sample is 150 mm long.
   await tap(flange)
-  await expect(points(page)).toHaveText(['Flange · robot_base'])
+  await expect(points(page)).toHaveText(['Flange · UR5e'])
   await tap(tcp)
   await expect(label(page, /^150 mm/)).toBeVisible()
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-hand.png' })

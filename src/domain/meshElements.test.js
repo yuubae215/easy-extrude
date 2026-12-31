@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { Vector3 } from 'three'
 import { mergedMesh, readStep } from './stepImport.js'
-import { meshElements } from './meshElements.js'
+import { meshElements, revivedElements } from './meshElements.js'
 import { ImportedMesh } from './ImportedMesh.js'
 import { MEASURE_KIND, READING, SIZE, pointOf, readMeasurement } from './measurement.js'
 
@@ -127,4 +127,20 @@ test('where two halves of a round wall meet is no corner: it is told apart, and 
   assert.equal(seamEnds.size, 46)
   for (const i of seamEnds) assert.ok(onCircle(vertices[i]))
   assert.equal(meshElements(bracket().positions, bracket().indices).seamEnds.size, 0)
+})
+
+test('what a worker read is the same after the trip, and an old reading is not taken over (#624)', () => {
+  const { positions, indices } = bracket()
+  const read = meshElements(positions, indices)
+  const back = revivedElements(structuredClone(read))
+  assert.deepEqual(back, read)
+  const shape = new ImportedMesh('a', 'a', null)
+  shape.setMesh(positions, indices)
+  const asked = shape.unreadMesh
+  shape.adoptElements(asked, back)
+  assert.equal(shape.elements, back)
+  assert.equal(shape.unreadMesh, null)
+  shape.setMesh(positions, indices)
+  shape.adoptElements(asked, back)
+  assert.notEqual(shape.elements, back)
 })

@@ -66,8 +66,9 @@ export function Onboarding() {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 28,
-        padding: 32,
+        // A phone on its side is 390 px high: every line and the way out fit (Issue 618).
+        gap: 'min(28px, 2.5vh)',
+        padding: 'min(32px, 3vh) 32px',
         fontFamily: 'system-ui, -apple-system, sans-serif',
         color: '#e8e8e8',
         userSelect: 'none',

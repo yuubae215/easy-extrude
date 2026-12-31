@@ -23,5 +23,5 @@ test('on a phone the size note names the touch gesture, not keys', async ({ page
   await page.goto('./')
   await store(page, `s.callbacks.outlinerOnSelect(s.outlinerItems.find(i => i.name === 'Cube').id)`)
   await page.getByRole('button', { name: 'Toggle properties panel' }).tap()
-  await expect(page.locator('[data-size-readonly-note]')).toHaveText('To change the size: tap Edit, then Face, then drag a face.')
+  await expect(page.locator('[data-size-note]')).toHaveText('Type a size, or pull a face: tap Edit, then Face, then drag it.')
 })

@@ -89,3 +89,33 @@ test('one thing moved by itself leaves the area and the rest', async ({ page }) 
   await expect.poll(async () => { const s = await cellShift(page, was); return [s['Robot pedestal'], s.robot_base] }).toEqual([[100, 0, 0], [100, 0, 0]])
   await expect.poll(() => page.evaluate(() => window.__easyExtrude.robotState().length)).toBe(1)
 })
+
+test('a bench moved by itself says what it left in the air and brings it along, or takes it from the start (Issue 614)', async ({ page }) => {
+  await openCell(page)
+  const was = await places(page)
+  const others = IN_CELL.filter(n => n !== 'Cell footprint')
+  const went = async () => { const s = await cellShift(page, was); return others.map(n => s[n]) }
+  const all = d => others.map(() => d)
+
+  await select(page, 'Workbench')
+  await type(page, 'x', 400)
+  await expect(page.getByText(/things that stood on “Workbench” stayed where they were/)).toBeVisible()
+  await page.getByRole('button', { name: 'Take them along', exact: true }).tap()
+  await expect.poll(went).toEqual(all([400, 0, 0]))
+  await expect(page.getByRole('button', { name: 'Take them along', exact: true })).toHaveCount(0)
+  await undo(page)
+  await expect.poll(async () => (await cellShift(page, was))['Output tray']).toEqual([0, 0, 0])
+  await undo(page)
+  await expect.poll(went).toEqual(all([0, 0, 0]))
+
+  // Said once in Properties, it holds for every move that follows.
+  if (!await store(page, 'return s.nPanelVisible')) await store(page, 's.callbacks.onNPanelToggle()')
+  await select(page, 'Workbench')
+  await page.locator('[data-take-standing] input').tap()
+  await expect.poll(() => store(page, 'return s.nPanelData?.standing ?? null')).toMatchObject({ on: true })
+  await type(page, 'y', 200)
+  await expect.poll(went).toEqual(all([0, 200, 0]))
+  await expect(page.getByText(/stayed where/)).toHaveCount(0)
+  await undo(page)
+  await expect.poll(went).toEqual(all([0, 0, 0]))
+})

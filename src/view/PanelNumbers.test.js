@@ -21,5 +21,5 @@ test('lengthText: 数と単位を一緒に言う — world の 100 は 100 mm �
 test('大きさの変え方は端末の入力の言葉で言う — タッチでキーの名前を出さない (原則 #13 / PR #515 レビュー)', () => {
   assert.match(sizeChangeNote(true), /\(Tab\).*\(E\)/)
   assert.doesNotMatch(sizeChangeNote(false), /\bTab\b|\(E\)/)
-  assert.match(sizeChangeNote(false), /tap Edit, then Face/)
+  assert.match(sizeChangeNote(false), /^Type a size.*tap Edit, then Face/)
 })

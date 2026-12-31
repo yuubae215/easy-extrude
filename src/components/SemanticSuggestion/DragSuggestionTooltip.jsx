@@ -1,6 +1,9 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { isNarrowViewport } from '../../view/Viewport.js'
 import { COLOR } from '../../theme/tokens.js'
+import { BOTTOM_TIER, OPERATION_NUMBER_RESERVE, bottomEdgeOffset } from '../../view/EdgeOccupancy.js'
+import { useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
+import { useOperationNumber } from '../Toolbar/OperationNumber.jsx'
 
 const COLOR_MAP = {
   contains: '#8B5CF6',
@@ -24,15 +27,19 @@ const isMobile = () => isNarrowViewport()
 
 export function DragSuggestionTooltip() {
   const dragTooltip = useUIStore(s => s.dragTooltip)
+  const edge = useBottomEdge()
+  const number = useOperationNumber()
 
   if (!dragTooltip) return null
 
   const { suggestion, index = 0, count = 1, needsSpeaker = false } = dragTooltip
   const color  = suggestion.kind === 'arrangement' ? COLOR.infoTone : getColor(suggestion.semanticType)
-  const bottom = isMobile() ? '120px' : '88px'
+  // Above the number a finger types, never over it (#621).
+  const aboveNumber = number ? bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.OPERATION }) + OPERATION_NUMBER_RESERVE : 0
+  const bottom = `${Math.max(isMobile() ? 120 : 88, aboveNumber)}px`
 
   return (
-    <div style={{
+    <div data-drag-offer style={{
       position: 'fixed',
       bottom,
       left: '50%',

@@ -3,7 +3,7 @@
  *
  * A zone is where its members are, so moving it moves them: what belongs to it, what stands
  * on that, and so on up. A member moved by itself leaves the zone where it is, and what stands
- * on it too: only a zone carries.
+ * on it too: only a zone carries, unless the person says that the moved thing does (S6).
  *
  * What takes its place from something else (a fixed joint, a `mounts`, a body placed from a
  * frame) is reached through but not in the answer: its holder brings it, and moving it a second
@@ -15,10 +15,11 @@
 import { inheritsPose } from './fixedJointFollowers.js'
 
 /**
- * @param {{objects: Iterable<{id: string, parentId?: string|null, isZone: boolean, placedOn?: string|null}>,
+ * @param {{objects: Iterable<{id: string, parentId?: string|null, isZone: boolean, carries?: boolean, placedOn?: string|null}>,
  *          links: Iterable<{sourceId: string, targetId: string, jointType?: string|null, semanticType?: string|null}>,
  *          resting: Iterable<{subject: string, of: string}>,
  *          movedIds: Iterable<string>}} p  `placedOn`: the frame a body is placed from (ADR-231);
+ *        `carries`: a zone does, and a moved thing the person said takes along what stands on it (S6);
  *        `resting`: what stands on what now (`SceneService.restingPairs`)
  * @returns {Set<string>} what goes along, without `movedIds`
  */
@@ -44,7 +45,7 @@ export function carriedByZones({ objects, links, resting, movedIds }) {
   for (const { subject, of } of resting) add(top(of), top(subject))
 
   const moved = new Set(movedIds)
-  const reached = new Set([...moved].filter(id => byId.get(id)?.isZone))
+  const reached = new Set([...moved].filter(id => byId.get(id)?.carries ?? byId.get(id)?.isZone))
   // A held thing is reached only through its holder: declared to belong, it does not go by itself.
   const holders = new Map()
   for (const link of links) if (inheritsPose(link)) holders.set(top(link.sourceId), top(link.targetId))

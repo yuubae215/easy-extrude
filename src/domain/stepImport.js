@@ -6,6 +6,8 @@
  *
  * @module domain/stepImport
  */
+import { fromBase64, toBase64 } from './base64.js'
+import { solidsWritten } from '../step/stepSolids.js'
 import { gzipSync, gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
 
 /** Where one import stands. Only one runs at a time; none is `null` (STATE_TRANSITIONS §STEP import). */
@@ -15,6 +17,7 @@ export const STEP_PHASE = Object.freeze({ READING: 'reading', CHECKING: 'checkin
 export const STEP_FAILURE = Object.freeze({
   UNREADABLE: 'unreadable',
   EMPTY:      'empty',
+  NONE_READ:  'none-read',
   MEMORY:     'memory',
   READER:     'reader',
   FILE:       'file',
@@ -66,15 +69,12 @@ export function fileUpTurn(up) {
 
 /** A file's bytes as `StepOriginal.file`. @param {Uint8Array} bytes */
 export function keptFile(bytes) {
-  const zipped = gzipSync(bytes, { mtime: 0 })
-  let text = ''
-  for (let i = 0; i < zipped.length; i += 0x8000) text += String.fromCharCode(...zipped.subarray(i, i + 0x8000))
-  return btoa(text)
+  return toBase64(gzipSync(bytes, { mtime: 0 }))
 }
 
 /** The file as it was, one char per byte. @param {{file: string}} original */
 export function originalText({ file }) {
-  const bytes = gunzipSync(Uint8Array.from(atob(file), c => c.charCodeAt(0)))
+  const bytes = gunzipSync(fromBase64(file))
   let text = ''
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return text
@@ -130,18 +130,45 @@ export function mergedMesh(meshes) {
 }
 
 /**
+ * What the file holds and the reader did not bring, or null when nothing is known to be
+ * missing. The reader calls such a reading a success (#623).
+ * @typedef {{solids: number, written: number, faces: number, memory: boolean}} Missing
+ *   `solids` of the `written` ones in the file did not come out; `faces` of the others have no surface;
+ *   `memory`: the reader had all the memory it can get
+ * @param {object[]} meshes  as `occt-import-js` returns them
+ * @param {Uint8Array} bytes
+ * @returns {Missing|null}
+ */
+export function missingFrom(meshes, bytes, memory = false) {
+  const drawn = meshes.filter(m => m.index?.array?.length > 0)
+  const faces = drawn.reduce((n, m) => n + (m.brep_faces ?? []).filter(f => f.last < f.first).length, 0)
+  // A part that has faces and no triangle was there and was not read; one without faces may be only lines.
+  const bare = meshes.filter(m => !(m.index?.array?.length > 0) && m.brep_faces?.length > 0).length
+  let written = 0
+  try { written = solidsWritten(new TextDecoder('latin1').decode(bytes)) } catch { /* a file too long to be one text, or one the reader is more lenient with: nothing is known */ }
+  const solids = Math.max(bare, written - drawn.length)
+  return solids || faces ? { solids, written: Math.max(written, drawn.length + bare), faces, memory } : null
+}
+
+/** The reader's memory grows up to 2 GB; near that, the next part does not fit. */
+const MEMORY_FULL = 2 ** 31 * 0.95
+
+/**
  * Read a STEP file. Lengths come out in mm whatever unit the file is written in.
  *
- * @param {{ReadStepFile: (bytes: Uint8Array, params: object|null) => {success: boolean, meshes?: object[]}}} occt
+ * @param {{HEAPU8?: Uint8Array, ReadStepFile: (bytes: Uint8Array, params: object|null) => {success: boolean, meshes?: object[]}}} occt
  * @param {Uint8Array} bytes
- * @returns {{mesh: {positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}} | {failure: string}}
+ * @returns {{mesh: {positions: Float32Array, normals: Float32Array|null, indices: Uint32Array}, missing: Missing|null} | {failure: string}}
  */
 export function readStep(occt, bytes) {
   try {
     const result = occt.ReadStepFile(bytes, { linearUnit: 'millimeter' })
     if (!result.success) return { failure: STEP_FAILURE.UNREADABLE }
-    const mesh = mergedMesh(result.meshes ?? [])
-    return mesh ? { mesh } : { failure: STEP_FAILURE.EMPTY }
+    // Out of memory, the reader says success and hands back parts with nothing in them (#623).
+    const memory = (occt.HEAPU8?.length ?? 0) >= MEMORY_FULL
+    const mesh = mergedMesh(result.meshes ?? []), missing = missingFrom(result.meshes ?? [], bytes, memory)
+    if (mesh) return { mesh, missing }
+    return { failure: memory ? STEP_FAILURE.MEMORY : missing?.solids ? STEP_FAILURE.NONE_READ : STEP_FAILURE.EMPTY }
   } catch (err) {
     const outOfMemory = err instanceof RangeError || /out of memory|alloc|OOM|enlarge memory/i.test(String(err?.message ?? err))
     return { failure: outOfMemory ? STEP_FAILURE.MEMORY : STEP_FAILURE.UNREADABLE }

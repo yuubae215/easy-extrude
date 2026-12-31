@@ -3,6 +3,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { CHECKS_KIND, checksDeclaration } from '../../context/DiscoverySummary.js'
 import { leftEdgeOffset, belowHeaderOffset } from '../../view/EdgeOccupancy.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { TryTogetherButton } from '../Context/ManyBar.jsx'
 import { TryValueButton } from '../Context/TryValueButton.jsx'
 import { ChecksPanel } from '../Context/ChecksPanel.jsx'
@@ -56,8 +57,11 @@ const GLYPH = {
   [CHECKS_KIND.UNEXAMINED]:    '◌',
   [CHECKS_KIND.NONE_DECLARED]: '◌',
   [CHECKS_KIND.ALL_PASS]:      '✓',
+  [CHECKS_KIND.PASS_AWAITING]: '◐',   // the mark `awaiting approval` has everywhere (VariableStanding)
   [CHECKS_KIND.FAILING]:       '!',
 }
+
+const checkCount = (/** @type {number} */ n) => `${n} check${n === 1 ? '' : 's'}`
 
 export function SceneChecksHud() {
   const summary   = useUIStore(s => s.context.checksSummary)
@@ -91,12 +95,17 @@ export function SceneChecksHud() {
   }
 
   const tone = TONE[decl.tone] ?? TONE.quiet
-  const hasDetail = summary.kind === CHECKS_KIND.ALL_PASS || summary.kind === CHECKS_KIND.FAILING
+  const hasDetail = [CHECKS_KIND.ALL_PASS, CHECKS_KIND.PASS_AWAITING, CHECKS_KIND.FAILING].includes(summary.kind)
   const open = expanded && hasDetail
 
   // The document's answers beside the ones being tried read as a contradiction (ADR-215): the bar speaks alone.
   const together = useUIStore(s => s.context.valueBar?.kind === 'many')
-  if (together) return null
+  // The guided story has its own document, whose checks it shows itself: “No checks yet” beside them is false (#611).
+  const story = useUIStore(s => s.demo.active)
+  // While a finger has an operation under way, only the answer stays: the ways on lead out of the operation, and
+  // 44px each they lay over the very thing being measured, drawn on or moved.
+  const underWay = useUIStore(s => s.toolbarExit) && !hasFinePointer()
+  if (together || story) return null
 
   // The values some check waits for, each once: the way on is a press here (ADR-209 D1).
   const waitsFor = [...new Map((checks ?? []).filter(c => c.waitsFor).map(c => [c.waitsFor.ref, c.waitsFor])).values()]
@@ -137,7 +146,10 @@ export function SceneChecksHud() {
         <span style={{ color: tone, fontWeight: 'bold' }}>{glyph}</span>
         <span style={{ color: tone, fontWeight: 'bold' }}>{decl.headline}</span>
         {summary.kind === CHECKS_KIND.ALL_PASS && (
-          <span style={{ color: TONE.quiet }}>{summary.total} checks</span>
+          <span style={{ color: TONE.quiet }}>{checkCount(summary.total)}</span>
+        )}
+        {summary.kind === CHECKS_KIND.PASS_AWAITING && (
+          <span style={{ color: TONE.quiet }}>{checkCount(summary.total)} · {summary.awaiting} awaiting approval</span>
         )}
         {summary.kind === CHECKS_KIND.FAILING && (
           <span style={{ color: TONE.quiet }}>
@@ -149,8 +161,8 @@ export function SceneChecksHud() {
         {hasDetail && <span style={{ marginLeft: 'auto', color: TONE.quiet }}>{open ? '▾' : '▸'}</span>}
       </div>
 
-      {waitsFor.map(v => <TryValueButton key={v.ref} waitsFor={v} named={waitsFor.length > 1} />)}
-      <TryTogetherButton />
+      {!underWay && waitsFor.map(v => <TryValueButton key={v.ref} waitsFor={v} named={waitsFor.length > 1} />)}
+      {!underWay && <TryTogetherButton />}
 
       {/* The per-check verdicts that used to be the floor's `Checks` tab. */}
       {open && (
@@ -160,7 +172,7 @@ export function SceneChecksHud() {
       )}
 
       {/* A stated zero always names its exit — never a silent dead end (#11). */}
-      <div style={{ marginTop: '3px', fontSize: '10px' }}><ChecksExits decl={decl} /></div>
+      {!underWay && <div style={{ marginTop: '3px', fontSize: '10px' }}><ChecksExits decl={decl} /></div>}
       {picking && <PartPicker onDone={() => setPicking(false)} />}
     </div>
   )

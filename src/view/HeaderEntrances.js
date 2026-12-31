@@ -182,6 +182,7 @@ export const FILE_TARGETS_BY_VERB = Object.freeze({
     }),
     Object.freeze({
       object: FILE_OBJECT.CAD, label: 'Import STEP', term: TERM.STEP_FILE, callback: 'onStepImportStart',
+      hint: 'A shape drawn in a CAD program, read on this device. You see it and say which way is up before it goes in.',
       shortcut: null, requires: null,
       why: '持ち出しの逆写像。追加メニューの Import STEP と同じ取り込み (ADR-217)。',
     }),
@@ -301,7 +302,7 @@ export const START_ENTRY_BY_KIND = Object.freeze({
   }),
   [START_KIND.QUESTS]: Object.freeze({
     group: START_GROUP.LEARN,
-    label: 'Quest tour (5 quests)', term: TERM.QUEST_TOUR, callback: 'onTourRestart', shortcut: null, requires: null,
+    label: 'Quest tour', term: TERM.QUEST_TOUR, callback: 'onTourRestart', shortcut: null, requires: null,
     adr: 'ADR-065',
     why: '左下のカードは**初回だけ**種が撒かれ、✕ を押すと二度と戻らなかった = 入口が無かった。 '
        + '畳むにあたって再入口 (`onTourRestart`) を作った — 畳むことは消すことではない (原則 #16)。',
@@ -491,11 +492,11 @@ export const HEADER_ENTRANCES = Object.freeze({
     why: '同上 (N パネル)。',
   }),
   'IconBtn:Undo': Object.freeze({
-    verb: HEADER_VERB.UNDO, layouts: [LAYOUT.MOBILE],
+    verb: HEADER_VERB.UNDO, layouts: [LAYOUT.MOBILE, LAYOUT.DESKTOP],
     why: '一手戻す。Redo とは逆向きの別の動詞なので、畳むと向きが引数になってしまう。',
   }),
   'IconBtn:Redo': Object.freeze({
-    verb: HEADER_VERB.REDO, layouts: [LAYOUT.MOBILE],
+    verb: HEADER_VERB.REDO, layouts: [LAYOUT.MOBILE, LAYOUT.DESKTOP],
     why: '一手進める。',
   }),
   'MoreMenu': Object.freeze({
@@ -545,7 +546,7 @@ function itemsForVerb(verb) {
   }
   if (verb === HEADER_VERB.EXPORT || verb === HEADER_VERB.IMPORT) {
     // What the file is for is the term's own sentence (ADR-244 D1).
-    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, ...t, hint: glossary(t.term).explain }))
+    return fileTargetsFor(verb).map(t => withIcon({ key: t.object, hint: glossary(t.term).explain, ...t }))
   }
   if (verb === HEADER_VERB.OPEN_FLOOR) {
     return FLOOR_TARGETS.map(t => withIcon({ key: t.object, ...t }))

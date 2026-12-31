@@ -16,6 +16,8 @@ export class CommandStack {
     this._redo = []
     /** Work entered the scene without a step of its own (an import) — see `hasWorkAtStake`. */
     this._unrecordedWork = false
+    /** The newest step when the project was last saved or opened; null = no step yet. */
+    this._savedAt = null
     /** @type {((landing: {phase: 'push'|'undo'|'redo', label: string, command: object}) => void)|null} */
     this._onLanding = null
   }
@@ -87,6 +89,21 @@ export class CommandStack {
   }
 
   /**
+   * Take back the newest step when it is the one that added `entity`, and leave nothing to redo:
+   * what it added was never made into anything.
+   * @param {object} entity
+   * @returns {boolean}  was it?
+   */
+  takeBackAdded(entity) {
+    const cmd = this._undo.at(-1)
+    if (!cmd || cmd.addedEntity !== entity) return false
+    this._undo.pop()
+    cmd.undo()
+    this._notifyLanding('undo', cmd)
+    return true
+  }
+
+  /**
    * Undo the most recent command.
    * @returns {{label: string} | null} The undone command, or null if stack is empty.
    */
@@ -121,6 +138,7 @@ export class CommandStack {
     this._undo = []
     this._redo = []
     this._unrecordedWork = false
+    this._savedAt = null
   }
 
   /**
@@ -133,12 +151,21 @@ export class CommandStack {
   }
 
   /**
-   * Whether replacing the scene would lose something the user did since the last
-   * project-open boundary — the one answer `confirmReplaceScene` reads (ADR-134).
-   * Not `canUndo`: an imported scene has no undo step, and was replaced without a
-   * question because of it (#499).
+   * Say that the project was saved as it stands now. The steps stay undoable; what they
+   * made is in the file (Issue 610).
    */
-  get hasWorkAtStake() { return this.canUndo || this._unrecordedWork }
+  noteSaved() {
+    this._savedAt = this._undo.at(-1) ?? null
+    this._unrecordedWork = false
+  }
+
+  /**
+   * Whether leaving this scene would lose something the user did since it was last saved or
+   * opened — the one answer `confirmReplaceScene` (ADR-134) and the page's own leaving read.
+   * Not `canUndo`: an imported scene has no undo step (#499), and a saved one still has them.
+   * Undoing past the save is a change again: the file no longer says what is on the screen.
+   */
+  get hasWorkAtStake() { return (this._undo.at(-1) ?? null) !== this._savedAt || this._unrecordedWork }
 
   get canUndo() { return this._undo.length > 0 }
   get canRedo() { return this._redo.length > 0 }

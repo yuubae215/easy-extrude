@@ -8,9 +8,9 @@ const MESH = { positions: new Float32Array([0, 0, 0, 60, 40, 30, 0, 40, 0]), nor
 const FILE = (name = 'part.step') => ({ name, arrayBuffer: async () => new ArrayBuffer(8) })
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
-function setup() {
+function setup({ inside = false } = {}) {
   const log = [], reads = []
-  let state = null
+  let state = null, framed = null
   const ctrl = new StepImportController({
     pickFile: onFile => { log.push('pick'); ctrl.picked = onFile },
     read: () => {
@@ -22,18 +22,20 @@ function setup() {
     publish: s => { state = s },
     makeRoom: () => log.push('room'),
     showBar: () => log.push('show bar'),
-    createPreview: () => { log.push('preview'); return { show: m => log.push(['shown', [...m.positions].slice(3, 6)]), dispose: () => log.push('preview gone') } },
-    frame: () => {},
+    say: words => log.push(['said', words]),
+    placeFor: b => (inside && b.min[0] < 50 ? { dx: 70, name: 'Cube' } : null),
+    createPreview: () => { log.push('preview'); return { show: (m, dx) => log.push(['shown', [...m.positions].slice(3, 6), ...(dx ? [dx] : [])]), dispose: () => log.push('preview gone') } },
+    frame: b => { framed = b },
     currentView: () => 'the old view',
     returnToView: view => log.push(['view', view]),
-    add: (name, mesh) => log.push(['add', name, [...mesh.positions].slice(3, 6)]),
+    add: (name, mesh, _original, dx) => log.push(['add', name, [...mesh.positions].slice(3, 6), ...(dx ? [dx] : [])]),
     now: () => 1000,
   })
-  return { ctrl, log, reads, state: () => state }
+  return { ctrl, log, reads, state: () => state, framed: () => framed }
 }
 
-async function checking() {
-  const t = setup()
+async function checking(scene) {
+  const t = setup(scene)
   t.ctrl.open(FILE())
   await settle()
   assert.deepEqual(t.state(), { phase: 'reading', filename: 'part.step', startedAt: 1000 })
@@ -44,7 +46,7 @@ async function checking() {
 
 test('the shape goes in only when Import is pressed, the way up it was shown', async () => {
   const t = await checking()
-  assert.deepEqual(t.state(), { phase: 'checking', filename: 'part.step', up: 'z', size: [60, 40, 30] })
+  assert.deepEqual(t.state(), { phase: 'checking', filename: 'part.step', up: 'z', missing: null, beside: null, size: [60, 40, 30] })
   assert.ok(!t.log.some(l => l[0] === 'add'))
   t.ctrl.chooseUp('y')
   assert.deepEqual(t.state().size, [60, 30, 40])
@@ -88,7 +90,7 @@ test('Cancel before the file is even in memory starts no reader', async () => {
 test('one file at a time: pressing Import STEP again shows the bar and keeps the first', async () => {
   const t = await checking()
   t.ctrl.start()
-  assert.equal(t.log.at(-1), 'show bar')
+  assert.deepEqual(t.log.slice(-2), ['show bar', ['said', 'part.step waits below: import it or cancel it first.']])
   assert.equal(t.state().phase, 'checking')
 })
 
@@ -119,4 +121,22 @@ test('every failure has words, and the size reads as height first', () => {
   assert.throws(() => failureWords('nope'), /undeclared failure/)
   assert.equal(sizeWords([200, 150, 84.2]), '84 mm high, 200 × 150 mm across')
   assert.equal(sizeWords([2.54, 0.5, 9.96]), '10 mm high, 2.5 × 0.5 mm across')
+})
+
+test('a shape that would start inside a box is shown, framed and put in beside it, and that is said (#620)', async () => {
+  const t = await checking({ inside: true })
+  assert.equal(t.state().beside, 'Cube')
+  assert.deepEqual(t.log.at(-1), ['shown', [60, 40, 30], 70])
+  assert.deepEqual([t.framed().min[0], t.framed().max[0]], [70, 130])
+  t.ctrl.accept()
+  assert.deepEqual(t.log.at(-1), ['add', 'part', [60, 40, 30], 70], 'its triangles stay those of the file')
+})
+
+test('Import STEP pressed while a file is being read says that it is (#624)', async () => {
+  const t = setup()
+  t.ctrl.open(FILE())
+  await settle()
+  t.ctrl.start()
+  assert.match(t.log.at(-1)[1], /^Still reading part\.step\./)
+  assert.ok(!t.log.includes('pick'))
 })

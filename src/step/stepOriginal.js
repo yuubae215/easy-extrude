@@ -10,7 +10,7 @@
  */
 
 /** The same text at the same places, with nothing inside a string or a comment to be misread. */
-const masked = (text) => text.replace(/'[^']*'|\/\*[\s\S]*?\*\//g, s => (s[0] === "'" ? `'${' '.repeat(s.length - 2)}'` : ' '.repeat(s.length)))
+export const masked = (text) => text.replace(/'[^']*'|\/\*[\s\S]*?\*\//g, s => (s[0] === "'" ? `'${' '.repeat(s.length - 2)}'` : ' '.repeat(s.length)))
 
 /** What stands between the bracket at `open` and its partner, cut at the commas of that level. */
 function argsAt(mask, open) {
@@ -26,11 +26,11 @@ function argsAt(mask, open) {
 }
 
 /** Every simple entity of one kind: its number and its arguments. */
-function* entities(mask, kind) {
+export function* entities(mask, kind) {
   for (const m of mask.matchAll(new RegExp(`#(\\d+)\\s*=\\s*${kind}\\s*\\(`, 'g'))) yield { id: Number(m[1]), args: argsAt(mask, m.index + m[0].length - 1) }
 }
 
-const ref = (arg) => (/^#\d+$/.test(arg ?? '') ? Number(arg.slice(1)) : null)
+export const ref = (arg) => (/^#\d+$/.test(arg ?? '') ? Number(arg.slice(1)) : null)
 
 /**
  * @typedef {object} Original

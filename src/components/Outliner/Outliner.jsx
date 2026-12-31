@@ -788,7 +788,7 @@ export function Outliner() {
         flexShrink: 0,
       }}>
         <button
-          onClick={() => callbacks[add.callback]?.()}
+          onClick={e => { const { left, top } = e.currentTarget.getBoundingClientRect(); callbacks[add.callback]?.({ x: left, y: top - 4 }) }}
           onMouseEnter={e => e.currentTarget.style.background = '#4a4a4a'}
           onMouseLeave={e => e.currentTarget.style.background = '#3c3c3c'}
           style={{

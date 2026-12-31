@@ -325,14 +325,13 @@ export function semanticSideDeclaration(summary) {
  *
  * @param {string} side `NAVIGATOR_SIDE` の値
  * @param {{kind: string}} semantic `semanticSideSummary()` の返り値
- * @param {boolean} [finePointer] `hasFinePointer()` — タッチでは箱を直に作らずメニューを開く
+ * @param {boolean} [finePointer] `hasFinePointer()` — 言葉だけが変わる
  * @returns {{label: string, callback: string}|null}
  */
 export function navigatorAdd(side, semantic, finePointer = hasFinePointer()) {
   if (navigatorSideOrThrow(side) === NAVIGATOR_SIDE.GEOMETRY) {
-    // Shift+A の無い端末では、このボタンが追加メニューの入口になる (Issue #490) —
-    // 広いタッチ画面は待機中ツールバーを描かないので、ほかに道が無い。
-    return { label: inputWords('PANEL_ADD', finePointer), callback: finePointer ? 'outlinerOnAdd' : 'outlinerOnAddMenu' }
+    // ボタンは Shift+A と同じメニューを開く。名前の同じ 2 つが別の事をしていた (#617)。
+    return { label: inputWords('PANEL_ADD', finePointer), callback: 'outlinerOnAddMenu' }
   }
   if (semantic.kind === SEMANTIC_SIDE_KIND.NO_DOCUMENT) return null
   return { label: '+ Add a variable', callback: 'onAddVariable' }

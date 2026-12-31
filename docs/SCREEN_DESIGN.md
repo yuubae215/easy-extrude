@@ -201,8 +201,9 @@ gate module.
 - **Numbers and words (ADR-191 / Issue #496):** positions and sizes keep up to 3
   decimals with trailing zeros dropped (`panelNumber()` in `src/view/PanelNumbers.js`);
   the unit is stated once in the heading — `Location (World, mm)`, `Rotation (Local · RPY, °)`
-  — and is not uppercased with it. The size boxes are read-only and say how to change
-  the size in the device's words (keys with a mouse, Edit → Face → drag on touch — `SIZE_CHANGE_NOTE`). A variable's ranges, firmness and conflict gap
+  — and is not uppercased with it. The size boxes of a solid take a typed number (#621): the face on the `+` side moves. Below them stands how to
+  pull a face instead, in the device's words (`sizeChangeNote`). A tray's sizes and a sketch's stay read-only.
+  Under Location, `A move takes along what stands on it (n)` is there while something stands on the thing (ADR-170 S6). A variable's ranges, firmness and conflict gap
   are words from `src/view/RangeWords.js`: `200–350 mm (350 excluded) · flexible`,
   `No overlap: 30 mm apart (350–380 mm)`; firmness is `firm` / `flexible` on screen
   (glossary `TERM.FIRM` / `TERM.FLEXIBLE`) while the file keeps `must` / `should`.
@@ -265,7 +266,8 @@ gate module.
   what is over it in the colour of a no; on the way a ring with `J3 306 of 286 °/s²`. Two lines under the bars say what is asked and why; the list keeps its size.
 - **How the ways to hold end (ADR-255 D7):** `can pick up` or `can put down`, pressed, puts five lines top left: `works`, `out of reach`, `joint limit`, `singularity`, `touches`, each with
   how many of the ways end so. On a no, the straight way is drawn as far as the arm gets and dashed from there, with a ring and `singularity at 181 of 200 mm`, and the arm stands
-  there; where no way gets that far, the ring stands where the hand would be, with `6 mm out of reach`. `can carry` shows the same where it already fails at one of the two.
+  there; where no way gets that far, the ring stands where the hand would be, with `6 mm out of reach`. The line of the list it belongs to has the same ring, and under the list
+  stands `came nearest, shown in 3D`, for that line need not be the longest; on a yes `one that works is enough`. `can carry` shows the same where it already fails at one of the two.
 - **How the parts lie (ADR-229):** `Every part 2 of 4` stands first among the answers and is no check: pressed, it says how many parts of the tray can be
   taken as they lie, the fastest and slowest time, what stops the others, and what is not looked at. Below the sliders, `In rows` / `Flat, loose` /
   `In a heap` and the tray from above, every part in it with its number, green where it can be taken in time; round it stands on which side the robot and the
@@ -920,7 +922,13 @@ is staged per story step. Exiting (✕) leaves the scene as a normal editable sc
 - Step ⑤: base_plate → robot → container_a/b staggered reveal (150 ms apart,
   green ripple each) followed by all SpatialLink views
 
-#### [G] Context Inspector (bottom expanding panel, desktop only)
+#### [G] Story panel (bottom, #611)
+
+The story (dots, title, words, Back / Next, ✕) and the tabs Overview / Questions / Floor / Why / Checks stand in **one**
+bottom panel, so nothing lies over the 3D view. Below: what each view holds. The tabs carry the names the working
+screen uses, read from the same tables (`src/view/StoryTabs.js`).
+
+#### [G] Context Inspector (inside the story panel)
 
 住所は **production の場と同じ下部の器** (ADR-106 D2)。かつては右端 280px の縦
 ストリップで、`_updateGizmoOffset()` の `+280` 項の**出所**でもあった — production の場を
@@ -945,10 +953,9 @@ Row click → `onDemoItemSelect` → trace resolution → real selection highlig
 Subject, interval → nominal, rationale, decidedBy, status pill, and the
 **「承認して確定」** button. After approval: green border + agreed state.
 
-#### [I] Story Bar (bottom-center overlay)
-Step dots ①–⑥, title + 1–2 line narration (Japanese), ← 戻る / 次へ →, ✕ exit.
+#### [I] Story Bar (the head of the story panel, #611)
+Step dots ①–⑥, title + 1–2 line narration, Back / Next, ✕ exit.
 **Next is disabled at step ④ until the interval Decision is approved.**
-Desktop `bottom: 36px`; mobile `bottom: 96px` (above the toolbar).
 
 #### [J] Region Authoring sub-mode (ADR-049 Phase 3, Header **Author** button)
 A separate single-step overlay (`enterAuthoring()`, loads `cell_region_context`). Each
@@ -1283,9 +1290,11 @@ Mobile: `⋯` が**動詞を先に**見せ、選んだ動詞の対象を次の�
 ### S-18: Onboarding tour quest card (ADR-065 Phase 6)
 
 A small fixed card in the bottom-left corner (offset past the Outliner and the InfoBar; PHILOSOPHY #26) that renders the **open quest** of the onboarding tour: label
-`GETTING STARTED · n/5`, quest title + one-line instruction (with `kbd` chips for keys),
-progress dots, and a ✕ **Skip tour** button. The trail is the core-modeling loop:
-**add → select → move (G) → Edit Mode (Tab) → face extrude**. Step eligibility derives
+`GETTING STARTED · n/N`, quest title + one-line instruction (with `kbd` chips for keys),
+progress dots, and a ✕ **Skip tour** button. In a scene without a robot the trail is the core-modeling loop:
+**add → select → move (G) → Edit Mode (Tab) → face extrude**. With a robot whose arm is chosen it is the
+question of this app (Issue #617): **add → select → move it out of reach → ask `Can … reach it?` (no) →
+bring it back (yes) → `Show this pose`**; the last card names what else can be asked there. Step eligibility derives
 from committed scene facts via the pure `TourMath` (object count, selection, mode, last
 CommandStack landing) — a step the user already satisfied is skipped, progress never
 regresses, and malformed facts render nothing (#11: no hint beats a wrong hint).
@@ -1295,7 +1304,7 @@ the user's own add (a loaded layout does not count); select / move / edit act on
 (a selected robot does not satisfy them). When the open quest cannot be done in the current
 state — an Object Mode step while in Edit Mode, extrude outside Edit Mode, a box step with no
 box (or not a box) selected — the card shows the detour instead ("You are in Edit Mode. Go back
-to Object Mode first — press Tab"), keeps `n/5`, and nothing pulses. While the
+to Object Mode first — press Tab"), keeps `n/N`, and nothing pulses. While the
 open quest is **add**, the Outliner "+ Add" button breathes (`activeGlow` — Tier A
 affordance motion pointing at the same anchor the card names). Completing the last quest
 shows the green `TOUR COMPLETE` banner (✕ **Close tour**). The card never blocks input
