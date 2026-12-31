@@ -10,7 +10,7 @@ test('the bar uses the width of a wide screen, and an answer moves none of it', 
   await page.goto('./')
   await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
-  await expect(page.locator('[data-many-count]')).toHaveText('5 of 10 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('5 of 11 say yes', { timeout: 30_000 })
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-wide.png` })
 
   const knobs = () => page.locator('[data-knob]').evaluateAll(all => all.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top)] }))
@@ -19,6 +19,6 @@ test('the bar uses the width of a wide screen, and an answer moves none of it', 
   expect(new Set(stood.map(k => k[0])).size, 'in columns').toBeGreaterThan(1)
 
   await page.locator('[data-take-proposal]').click()
-  await expect(page.locator('[data-many-count]')).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('All 11 say yes', { timeout: 30_000 })
   expect(await knobs()).toEqual(stood)
 })
