@@ -39,3 +39,17 @@ test('from the first step to the last: Next never moves, the 3D view is free, an
   await expect(page.locator('[data-story-panel]')).toHaveCount(0)
   expect(await dockBottom()).toBe(before)
 })
+
+test('the project that was open goes with its scene: no check of it is left during the story or after it (Issue 617)', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1'); localStorage.setItem('ee_tour', 'dismissed') } catch { /* denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onContextDemoClick')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_robotics')")
+  await expect.poll(() => store(page, 'return s.context.checks?.length ?? 0')).toBeGreaterThan(0)
+  await store(page, 's.callbacks.onContextDemoClick()')
+  await expect(page.locator('[data-story-panel]')).toBeVisible()
+  expect(await store(page, 'return s.context.checks?.length ?? 0')).toBe(0)
+  await page.getByRole('button', { name: 'Close the guided story' }).click()
+  await expect(page.locator('[data-checks-hud]')).toContainText('Not checked yet')
+  await expect(page.locator('[data-checks-hud]')).not.toContainText(/fail|pass|clear/i)
+})

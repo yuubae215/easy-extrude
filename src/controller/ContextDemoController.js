@@ -136,7 +136,11 @@ export class ContextDemoController {
     }
 
     try {
-      await ctrl._service.importFromJson(scene, viewContext, { clear: true })
+      // The open project goes with its scene: left behind, its checks spoke of things that are
+      // gone, and the next edit would have drawn the old scene over the story's (Issue 617).
+      ctrl._ctxCtrl?.exit()   // its panel stood over the story's
+      if (ctrl._ctxService.loaded) await ctrl._ctxService.replaceWithScene(scene, viewContext)
+      else await ctrl._service.importFromJson(scene, viewContext, { clear: true })
     } catch (err) {
       ctrl._uiView.showToast(`The guided story could not be opened: ${toastReason(err)}`, { type: 'error' })
       console.error('[ContextDemoController]', err)
