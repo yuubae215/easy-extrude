@@ -4,6 +4,7 @@ import { COLOR, rgba } from '../../theme/tokens.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
 import { BASIS_WORD, expectedWords, jobWords, metWords, numberWords, STAGE_WORD, typedNumber } from '../../view/OutcomeWords.js'
 import { actualOf, metIn, nameOfNumber, OUTCOME_STAGE, ratedPeople, whyNotSave } from '../../context/Outcomes.js'
+import { byLikeness, projectsIn, sideBySide, typeOfRatio } from '../../context/AlikeOutcomes.js'
 import { CRITERIA_CATEGORIES, CRITERIA_CATEGORY_LABELS, CRITERIA_ELEMENTS, MIX_ARCHETYPES } from '../../context/CriteriaCatalog.js'
 import { meetsCriterion } from '../../context/AdmissiblePromotion.js'
 import { radarShape } from '../../view/MixRadarMath.js'
@@ -117,6 +118,7 @@ function Record({ outcome, size, typed, setTyped, callbacks }) {
               </div>
             )
           })}
+          <AlikeHint outcome={outcome} mixes={ratedPeople(draft, ratios).map(p => p.mix)} size={size} onShow={() => callbacks.onShowResults?.({ ratios })} />
           <div>{`${draft.values.length} decided value${draft.values.length === 1 ? '' : 's'} will be kept${draft.undecided.length ? `; ${draft.undecided.length} still undecided` : ''}.`}</div>
         </div>
         {told === 'failed' && <div role="alert" style={{ ...quiet, color: COLOR.cautionTone }}>The checks could not be worked out. You can still enter the numbers yourself.</div>}
@@ -133,6 +135,22 @@ function Record({ outcome, size, typed, setTyped, callbacks }) {
           style={{ ...buttonStyle(size, refusal === null), flexShrink: 0, ...(refusal === null ? {} : { color: COLOR.textSecondary, cursor: 'default' }) }}>Save this result</button>
       </div>
     </>
+  )
+}
+
+/** How many earlier projects cared about the same, once there are any to compare with. */
+function AlikeHint({ outcome, mixes, size, onShow }) {
+  const { alike, rest } = byLikeness(outcome.results, mixes, outcome.inFile), n = projectsIn(alike)
+  if (alike.length + rest.length === 0) return null
+  const said = mixes.some(m => typeof m === 'object' && CRITERIA_CATEGORIES.every(c => m[c] !== undefined))
+  return (
+    <div data-alike-hint style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: size + 4, border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: '8px 12px', margin: '0 0 12px' }}>
+      <span style={{ flex: 1 }}>
+        {n > 0 && <b style={{ display: 'block', color: COLOR.textPrimary, fontWeight: 600 }}>{n === 1 ? '1 earlier project' : `${n} earlier projects`} cared about the same.</b>}
+        {n > 0 ? 'See what was decided there, and what it came to.' : said ? 'No earlier project cared about the same yet.' : 'Fill in all four, and earlier projects that cared about the same are counted here.'}
+      </span>
+      {n > 0 && <button type="button" onClick={onShow} style={{ ...buttonStyle(size, true), flexShrink: 0 }}>Show</button>}
+    </div>
   )
 }
 
@@ -194,12 +212,20 @@ function NumberRow({ row, ran, asking, size, text, wrong, onText }) {
 }
 
 function Results({ outcome, size, callbacks, forget }) {
-  const { results, inFile, kept } = outcome
+  const { results, inFile, kept, here, told } = outcome
   const [job, setJob] = useState(/** @type {string|null} */ (null)), [opened, setOpened] = useState(kept)
   // What was typed has been saved.
   useEffect(() => { if (kept) { forget(); setOpened(kept) } }, [kept])
   const jobs = [...new Set(results.flatMap(o => o.people.flatMap(p => p.role ?? [])))].sort()
+  const ofHere = (here?.people ?? []).map(p => p.mix).filter(m => CRITERIA_CATEGORIES.every(c => m?.[c] !== undefined))
+  // Held to the open project first; pressed again, a choice is off and the newest stands first.
+  const [chosen, setLike] = useState(HERE), like = chosen === HERE && ofHere.length === 0 ? null : chosen
+  const likes = [...(ofHere.length ? [{ key: HERE, label: 'This project' }] : []), ...MIX_ARCHETYPES]
+  // With nothing but its own results there is nothing to hold them against.
+  const rated = results.some(o => (chosen !== HERE || !inFile.includes(o.ref)) && o.people.some(p => p.mix))
   const wanted = jobs.includes(job) ? job : null, shown = results.filter(o => wanted === null || o.people.some(p => p.role === wanted))
+  const { mine, alike, rest } = byLikeness(shown, like === HERE ? ofHere : MIX_ARCHETYPES.filter(t => t.key === like).map(t => t.mix), like === null ? [] : inFile), n = projectsIn(alike)
+  const card = o => <ResultCard key={o.ref} result={o} job={wanted} open={opened === o.ref} here={inFile.includes(o.ref)} beside={inFile.includes(o.ref) ? null : here} told={told} size={size} onPress={() => setOpened(r => (r === o.ref ? null : o.ref))} onRemove={() => callbacks.onRemoveOutcome?.(o.ref)} />
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '12px 16px 24px' }}>
       {kept && (
@@ -211,6 +237,15 @@ function Results({ outcome, size, callbacks, forget }) {
       {results.length === 0
         ? <div style={{ fontSize: 13, lineHeight: '20px', color: COLOR.textSecondary }}>No results yet. When a project is decided, open its requirements and press “Record result”. Projects you open that already have results show up here too.</div>
         : <div style={{ ...quiet, paddingBottom: 8 }}>{results.length} result{results.length === 1 ? '' : 's'} on this device. Opening a project file adds the ones in it.</div>}
+      {rated && (
+        <div role="group" aria-label="Closest to" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+          <span style={{ ...quiet, flexBasis: '100%' }}>Closest to</span>
+          {likes.map(t => (
+            <button key={t.key} type="button" aria-pressed={like === t.key} onClick={() => setLike(like === t.key ? null : t.key)}
+              style={{ ...buttonStyle(size, like === t.key), padding: '0 10px', background: like === t.key ? COLOR.accentSoft : 'transparent' }}>{t.label}</button>
+          ))}
+        </div>
+      )}
       {jobs.length > 1 && (
         <div role="group" aria-label="Whose criteria" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '10px 0' }}>
           {[null, ...jobs].map(j => (
@@ -219,12 +254,28 @@ function Results({ outcome, size, callbacks, forget }) {
           ))}
         </div>
       )}
-      {shown.map(o => <ResultCard key={o.ref} result={o} job={wanted} open={opened === o.ref} here={inFile.includes(o.ref)} size={size} onPress={() => setOpened(r => (r === o.ref ? null : o.ref))} onRemove={() => callbacks.onRemoveOutcome?.(o.ref)} />)}
+      {like === null || !rated ? shown.map(card) : <>
+        {mine.length > 0 && <Group title="This project">{mine.map(card)}</Group>}
+        <Group title={n === 0 ? 'No project alike yet' : `${n === 1 ? '1 project' : `${n} projects`} alike`} note={n === 0 ? null : 'Examples, not advice: this list cannot say what works.'}>{alike.map(card)}</Group>
+        {rest.length > 0 && <Group title="Other priorities, or none said">{rest.map(card)}</Group>}
+      </>}
     </div>
   )
 }
 
-function ResultCard({ result, job, open, here, size, onPress, onRemove }) {
+const HERE = 'here'
+
+function Group({ title, note = null, children }) {
+  return (
+    <section aria-label={title} style={{ marginBottom: 14 }}>
+      <h3 style={{ margin: '0 0 4px', fontSize: 12, fontWeight: 600, color: COLOR.textSecondary }}>{title}</h3>
+      {note && <div style={{ ...quiet, paddingBottom: 6 }}>{note}</div>}
+      {children}
+    </section>
+  )
+}
+
+function ResultCard({ result, job, open, here, beside, told, size, onPress, onRemove }) {
   const [asking, setAsking] = useState(false)
   const people = job === null ? result.people : result.people.filter(p => p.role === job)
   return (
@@ -239,7 +290,9 @@ function ResultCard({ result, job, open, here, size, onPress, onRemove }) {
           <span key={p.actor} style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 6 }}>
             {p.mix && <MixShape mix={p.mix} />}
             <span style={quiet}>
-              {p.actor} · {jobWords(p.role)}<br />{mixWords(p.mix)}<br />
+              {p.actor} · {jobWords(p.role)}<br />
+              {typeOfRatio(p.mix) && <><b style={{ color: COLOR.textPrimary, fontSize: 14 }}>{typeWords(p.mix)}</b><br /></>}
+              {mixWords(p.mix)}<br />
               <span style={{ color: COLOR.textPrimary }}>{metWords(metIn(result, p.actor))}</span>
             </span>
           </span>
@@ -248,8 +301,8 @@ function ResultCard({ result, job, open, here, size, onPress, onRemove }) {
       </button>
       {open && (
         <div style={{ paddingBottom: 14 }}>
-          <Compared numbers={result.numbers} />
-          {result.values.length > 0 && (
+          {beside ? <Beside that={result} here={beside} told={told} /> : <Compared numbers={result.numbers} />}
+          {!beside && result.values.length > 0 && (
             <div style={{ ...quiet, marginTop: 10 }}>Decided: {result.values.map(v => `${v.variable} ${numberWords(v.value)}${v.unit ? ` ${v.unit}` : ''}`).join(', ')}</div>
           )}
           {result.why && <div style={{ ...quiet, marginTop: 6 }}>Why: <span style={{ color: COLOR.textPrimary }}>{result.why}</span></div>}
@@ -293,6 +346,45 @@ function Compared({ numbers }) {
   )
 }
 
+const right = { ...cell, textAlign: /** @type {const} */ ('right') }
+const amount = (value, unit) => `${numberWords(value)}${unit ? ` ${unit}` : ''}`
+
+/** What was decided there and what it came to, each beside the open project's. */
+function Beside({ that, here, told }) {
+  const { values, onlyThere, numbers } = sideBySide(that, here)
+  const head = (what) => <thead><tr style={quiet}><th style={{ textAlign: 'left', fontWeight: 400, width: '40%' }}>{what}</th><th style={{ textAlign: 'right', fontWeight: 400 }}>This project</th><th style={{ textAlign: 'right', fontWeight: 400 }}>That one</th></tr></thead>
+  const cameTo = (n) => {
+    const missed = n?.actual && (n.expected ?? []).some(e => !meetsCriterion(e, n.actual.value))
+    return (
+      <td style={{ ...right, color: missed ? COLOR.cautionTone : COLOR.textPrimary }}>
+        {n?.actual ? amount(n.actual.value, n.unit) : <span style={quiet}>{n && told === 'asking' ? '…' : 'blank'}</span>}
+        <div style={{ ...quiet, fontSize: 11 }}>{expectedWords(n ?? {}).map(w => <div key={w}>{w}</div>)}{n?.actual && `${missed ? 'not met · ' : ''}${BASIS_WORD[n.actual.basis]}`}</div>
+      </td>
+    )
+  }
+  const table = { width: '100%', borderCollapse: /** @type {const} */ ('collapse'), tableLayout: /** @type {const} */ ('fixed'), fontSize: 13, lineHeight: '18px', marginBottom: 12, overflowWrap: /** @type {const} */ ('anywhere') }
+  return (
+    <div data-beside>
+      {values.length > 0 && (
+        <table style={table}>{head('Decided value')}<tbody>
+          {values.map(v => (
+            <tr key={v.that.variable}><td style={{ ...cell, paddingLeft: 0 }}>{v.that.variable}</td><td style={right}>{amount(v.here.value, v.here.unit)}</td>
+              <td style={{ ...right, fontWeight: v.here.value === v.that.value ? 400 : 700 }}>{amount(v.that.value, v.that.unit)}</td></tr>
+          ))}
+        </tbody></table>
+      )}
+      {onlyThere.length > 0 && <div style={{ ...quiet, marginBottom: 12 }}>{values.length ? 'Decided only there' : 'It decided other values than this project, so they are not set side by side'}: {onlyThere.map(v => `${v.variable} ${amount(v.value, v.unit)}`).join(', ')}</div>}
+      {numbers.length > 0 && (
+        <table style={{ ...table, marginBottom: 0 }}>{head('What it came to')}<tbody>
+          {numbers.map((n, i) => <tr key={i}><td style={{ ...cell, paddingLeft: 0 }}><span style={{ color: COLOR.textSecondary }}>{CATEGORY_OF.get(n.that.element)}</span> {nameOfNumber(n.that)}</td>{cameTo(n.here)}{cameTo(n.that)}</tr>)}
+        </tbody></table>
+      )}
+    </div>
+  )
+}
+
+/** `Nobody gets hurt`, or `Leans to Nobody gets hurt`. */
+const typeWords = mix => { const t = typeOfRatio(mix); return t && (t.exact ? t.label : `Leans to ${t.label}`) }
 const mixWords = mix => (mix ? CRITERIA_CATEGORIES.map(c => `${c} ${mix[c] ?? '–'}`).join('  ') : 'No ratio was said, so there is no shape')
 
 const BOX = Object.freeze({ cx: 22, cy: 22, r: 20 })

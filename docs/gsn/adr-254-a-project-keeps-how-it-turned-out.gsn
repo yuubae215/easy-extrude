@@ -3,7 +3,7 @@ GOALS adr_254_a_project_keeps_how_it_turned_out
 goal HowProjectsTurnedOutIsReadSideBySide
 uuid 81381611-dce7-42ed-ae66-6a2c72583780
 summary "ADR-254 は L_blind を下げる: 誰のどんな基準に対して、どの値で、どう落ち着いたかを、ほかの案件と並べて読める"
-state ToBeDeveloped
+state Approved
 labels schema-adr, adr-254, term-l-blind, change-diagnosis
 artifacts
 - "docs/adr/ADR-254-a-project-keeps-how-it-turned-out.md"
@@ -43,19 +43,15 @@ artifacts
                 goal StageTrial
                 uuid 7a8b0465-fce6-4fed-98ae-7a35cca3283d
                 summary "当事者が自分のスマホで、案件の結果を残し、並べて見て役に立つかを答える"
-                labels stage-trial, owner-trial
+                labels stage-trial
 
                     context CostStageTrial
                     uuid 49c1af0f-9c0d-49dd-9dfb-8576e6fb538d
                     summary "工数: 見積 当事者 5 分"
 
-                    assumption TheOwnerRecordsAResultOnThePhone
-                    uuid 4d4035a5-7ba2-4b41-98c1-44e37ab9fe30
-                    summary "当事者の実利用待ち (スマホで): 見本の Decide together を開き、Record result で設備費などを入れて保存し、Results で並べて見る。入力が面倒でないか、一覧で知りたいことが読めるかを答える。結果を試用の記録として solution に書き、owner-trial を外す。満期=DATE:2027-01-20"
-
-                    solution TheTrialIsNamed
-                    uuid f77a87be-1c68-4e55-b356-c4ce2a5689cf
-                    summary "ADR-254 の「見逃すもの」が書く"
+                    solution TheOwnerRecordedAResultOnThePhone
+                    uuid b93398f6-a58c-4228-ae62-faabd4df5539
+                    summary "試用: 端末: スマホ (Android) / 感想: 「たしかにレシオのプリセットが文脈になってるのはいいね」 (入力が面倒か、一覧が読めるかには触れていない — ADR-257 の試用で続けて聞く) / 直した点: 比重を記録する画面で聞き、比重が無い記録に空の図を出さない (D6, PR #636) / 迷った箇所: 「なんで、レーダーチャート出ないんだっけ？」 — 見本の人に比重が無かった (2026-12-31)"
                     artifacts
                     - "docs/adr/ADR-254-a-project-keeps-how-it-turned-out.md"
 

@@ -142,3 +142,52 @@ test('where nobody said a ratio, it is asked while recording, and goes with one 
   await store(page, 's.callbacks.onShowResults()')
   await expect(cards(page)).toHaveCount(1)
 })
+
+test('earlier projects that cared about the same are counted while recording, and stand first beside this one', async ({ page }) => {
+  const past = (ref, project, on, mix, takt, values) => ({ ref: `out_${ref}`, on, stage: 'ran', project, people: [{ actor: 'boss', role: 'productionEng', mix }],
+    values, numbers: [{ element: 'takt', unit: 's', expected: [{ by: 'boss', op: '<=', value: 7 }], actual: { value: takt, basis: 'measured' } }], why: 'Slower, further away' })
+  const distance = value => ({ variable: 'v_robot_distance', value, unit: 'mm' })
+  const shelf = [
+    past('d', 'Tray loader', '2026-12-04', { D: 35, Q: 25, C: 15, S: 25 }, 5, [distance(600)]),
+    past('b', 'Bin picking, dock B', '2026-11-20', { D: 20, Q: 20, C: 15, S: 45 }, 7.6, [{ variable: 'v_other', value: 3, unit: 'mm' }]),
+    past('a', 'Pallet cell, line 3', '2026-11-18', { D: 15, Q: 20, C: 15, S: 50 }, 6.9, [distance(820), { variable: 'v_other', value: 3, unit: 'mm' }]),
+  ]
+  await page.addInitScript(kept => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1'); localStorage.setItem('ee_results', kept) } catch { /* storage denied */ } }, JSON.stringify(shelf))
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onImportCtxJson')).toBe(true)
+  const doc = JSON.parse(readFileSync(new URL('../examples/cell_together_context.json', import.meta.url), 'utf8'))
+  Object.assign(doc.decisions[0].nominals, { v_opening: 128, v_lift: 136 })
+  await open(page, doc)
+
+  await page.getByRole('button', { name: 'Record result' }).tap()
+  const hint = page.locator('[data-alike-hint]'), closest = page.getByRole('group', { name: 'Closest to' }), alike = page.getByRole('region', { name: '2 projects alike' })
+  await expect(hint).toContainText('Fill in all four')
+  await page.getByRole('button', { name: 'Cheap and fast' }).tap()
+  await expect(hint).toContainText('No earlier project cared about the same yet')
+  await page.getByRole('button', { name: 'Nobody gets hurt' }).tap()
+  await expect(hint).toContainText('2 earlier projects cared about the same')
+  await shot(page, 'alike-hint')
+  await hint.getByRole('button', { name: 'Show' }).tap()
+
+  // The nearest first, although it is the oldest; the other one is still there, below.
+  await expect(closest.getByRole('button', { name: 'This project' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(alike.locator('[data-result]')).toHaveText([/Pallet cell, line 3.*Nobody gets hurt/, /Bin picking, dock B.*Leans to Nobody gets hurt/])
+  await expect(page.getByRole('region', { name: /Other priorities/ })).toContainText('Tray loader')
+  await shot(page, 'alike-list')
+  await alike.getByRole('button', { name: /Pallet cell/ }).tap()
+  const beside = page.locator('[data-beside]')
+  await expect(beside.getByRole('row', { name: /v_robot_distance/ })).toContainText('820 mm')
+  await expect(beside).toContainText('Decided only there: v_other 3 mm')
+  await expect(beside.getByRole('row', { name: /Takt time/ })).toContainText('calculated', { timeout: 30_000 })
+  expect(await results(page).evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+  await shot(page, 'alike-beside')
+
+  await closest.getByRole('button', { name: 'Never stop the line' }).tap()
+  await expect(page.getByRole('region', { name: '1 project alike' })).toContainText('Tray loader')
+  await closest.getByRole('button', { name: 'Never stop the line' }).tap()
+  await expect(cards(page).first()).toContainText('Tray loader')
+
+  // Closing leads back to what was being recorded, with what was typed.
+  await page.getByRole('button', { name: 'Close Results' }).tap()
+  await expect(page.getByLabel('Safety, line_manager')).toHaveValue('50')
+})

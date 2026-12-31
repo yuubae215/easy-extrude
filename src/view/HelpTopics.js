@@ -157,7 +157,7 @@ export const HELP_TOPICS = Object.freeze([
     steps: f => [`${more(f, '[Context]')} → [Undecided ranges] shows them.`, '[Adjust ranges in 3D] lets you drag them.'],
     go: { callback: 'onContextRegionGhost', label: 'Show them' } },
   { id: 'results', group: 'Requirements', want: 'Keep how a project turned out, and compare it with others',
-    steps: f => [`${more(f, '[Context]')} → [Resolve conflicts], then [Record result]. Enter what you know and press [Save this result].`, 'When the cell runs, open the project again and record it once more with [After running].', `All of them: ${more(f, '[Start]')} → [From a layout template], then [Results] at the top.`],
+    steps: f => [`${more(f, '[Context]')} → [Resolve conflicts], then [Record result]. Enter what you know and press [Save this result].`, 'When the cell runs, open the project again and record it once more with [After running].', `All of them: ${more(f, '[Start]')} → [From a layout template], then [Results] at the top.`, 'Earlier projects whose people cared about the same: fill in D, Q, C and S in [Record result], then press [Show].'],
     go: { callback: 'onContextNegotiate', label: `Open ${glossary(TERM.RESOLVE_CONFLICTS).label}` } },
 ])
 

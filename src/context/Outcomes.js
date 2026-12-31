@@ -104,6 +104,10 @@ export function actualOf(row, stage, entered) {
   return stage === OUTCOME_STAGE.DECIDED && row.calculated !== null ? { value: row.calculated, basis: OUTCOME_BASIS.DERIVED } : null
 }
 
+/** Are these the same decided values? What was said about one set holds for the other only then. */
+export const decisionsStand = (/** @type {OutcomeDraft['values']} */ a, /** @type {OutcomeDraft['values']} */ b) =>
+  a.length === b.length && a.every(v => b.some(w => w.variable === v.variable && w.value === v.value && w.unit === v.unit))
+
 /** Why this cannot be saved yet, or null. */
 export function whyNotSave(/** @type {OutcomeDraft} */ draft, { stage, project, entered, ratios = {} }) {
   if (!project.trim()) return 'Give the project a name first: it is how you find this result again.'
