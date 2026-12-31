@@ -888,6 +888,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-227-a-moved-value-shows-what-follows-and-moves-nothing-else.gsn"
 
+                                    solution Adr254Tree
+                                    uuid 558b8907-07c0-4fc2-a6d4-b971a1083f41
+                                    summary "ADR-254 の論証木 (top goal AWayTheJointsCannotFollowSaysNo) を吊る。関節が限界を超えて実機が止まる組は、決める前に no と分かり、どの関節がどこで何のせいで超えるかが読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-254-can-the-joints-keep-up-with-the-hand.gsn"
+
                                     solution Adr228Tree
                                     uuid 31f8a333-8e8a-4010-b8d9-1f4cc0755565
                                     summary "ADR-228 の論証木 (top goal TimeAndGripComeFromOneWay) を吊る。速さ・掴む力・配置を変えると、サイクルタイムと滑らないかが同じ 1 つの動きから答えられ、測っていない数に立つ答えはそう言う。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

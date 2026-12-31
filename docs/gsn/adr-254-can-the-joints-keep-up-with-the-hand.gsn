@@ -1,0 +1,189 @@
+GOALS adr254_can_the_joints_keep_up_with_the_hand
+
+goal AWayTheJointsCannotFollowSaysNo
+uuid 55c139fc-879a-4e2b-a8b9-dca40125123a
+summary "ADR-254 は L_blind を下げる: 関節が限界を超えて実機が止まる組は、決める前に no と分かり、どの関節がどこで何のせいで超えるかが読める"
+state ToBeDeveloped
+labels schema-adr, adr-254, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-254-can-the-joints-keep-up-with-the-hand.md"
+
+    context OnlyTheHandWasAsked
+    uuid f7528ca9-d2c5-4cd8-9faa-2ce8b11d3b5d
+    summary "現状: まっすぐな動きは手先の速さだけで計算し、伸びきりに近い腕の関節が何度毎秒毎秒で回るかを誰も問わない (2026-12-31、PR #626 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 74433d03-19ae-463b-855c-c61de6eb5cb1
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 7a4022c5-866e-4fc8-933e-8c890e53571e
+        summary "結論まで安く速く着く: 見つけてある道を使い捨ての差分で読み、答えが yes のまま限界を超える組が在ることを先に知る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid a4be4947-b40b-400e-9341-d6177d823394
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 851a7c60-e655-468c-9d17-5a045de9ca23
+                summary "1 段で、700 mm の組が関節の限界を超えると分かり、no になる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 0ab11c15-b24c-47db-878e-890464da65cd
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 8cf0b667-36be-497a-9702-38b44bb64df0
+                    summary "650 mm は yes、700 mm は第 3 関節の no になることを問う"
+                    artifacts
+                    - "src/context/JointsKeepUp.test.js"
+
+                goal StageTrial
+                uuid c19d088a-a9be-4a15-8e8a-1f0b49fee2a8
+                summary "当事者が自分のスマホで、joints keep up の図から、どの関節がどこで超えるかを読める"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 9cef3448-b7ba-4e18-8c4f-2d534308c4ef
+                    summary "工数: 見積 当事者 3 分"
+
+                    assumption PressJointsKeepUpOnThePhone
+                    uuid 5824790a-5921-4417-a8a0-f6462771ab0c
+                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで joints keep up を押し、v_robot_distance を 700 にして、何が足りないかが図だけで分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+
+                    solution TheTrialIsAsked
+                    uuid 130ab3d7-1a49-4c18-9693-e62485037757
+                    summary "ADR-254 の検証の節が、まだ確かめていないと書く"
+                    artifacts
+                    - "docs/adr/ADR-254-can-the-joints-keep-up-with-the-hand.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 75e14746-cef7-476c-a221-7c92625a8ff2
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid d662ce86-1ec3-4d14-b72c-efba3392c351
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 47d3e747-6663-405c-bc00-f90707e5cd60
+                summary "関節の速さと加速度を、サイクル全体で限界と比べる検査を足す"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 7002515d-781d-4cfc-b845-686a85d459fa
+                    summary "一般形: 軌道の実行可能性の検査"
+
+                    justification D1Rejected
+                    uuid 1dfbead9-1e44-460b-8d32-dace50f4be9b
+                    summary "却下: 関節が間に合うまで遅くして時間を延ばす — 止まる制御装置では、時間の数字から止まることが読めない"
+
+                    solution D1Evidence
+                    uuid 4908bb23-741a-4418-a525-3719f9b65f38
+                    summary "まっすぐな動きと姿勢の間の両方で、超えれば no、限界ちょうどは yes になることを問う"
+                    artifacts
+                    - "src/context/JointsKeepUp.test.js"
+
+                goal D2Decision
+                uuid d1e0ee39-f332-4774-b543-01e2c1b28a15
+                summary "まっすぐな動きの関節の速さと加速度を、ヤコビアンの逆と、その道に沿った変わり方から計算する"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid deb49152-d541-4485-9f96-b254dacac1f3
+                    summary "一般形: 微分逆運動学。崩れ: 速さは角のある台形で、角の丸めを入れない"
+
+                    justification D2Rejected
+                    uuid 50bacbea-cb08-489f-8f9b-d1bdb7afa42b
+                    summary "却下: 検査の刻み (20 mm) の関節角を差分する — 伸びきりの近くで粗すぎて、限界の近くの答えが裏返る"
+
+                    solution D2Evidence
+                    uuid 0e6af030-5608-446c-9d76-99e22c8d71ed
+                    summary "閉じた形の逆運動学を 1 ms ごとに追った値と合うことを問う"
+                    artifacts
+                    - "src/robotics/jointLoad.test.js"
+
+                goal D3Decision
+                uuid 7d4cbedd-a503-4476-9f6f-3ce8ed1ae8f3
+                summary "速さの限界はアームのモデルから、加速度の限界はロボットの宣言から読み、無ければ待つ"
+                labels decision-D3
+
+                    context D3Form
+                    uuid dd136063-cc37-4831-b5bb-feffd6d49bdd
+                    summary "一般形: 前提の出所を、結論まで伝える"
+
+                    justification D3Rejected
+                    uuid a93c40fb-c659-4a39-a3ec-c789a2241e42
+                    summary "却下: 加速度の限界をアプリが決めて埋める — 根拠の無い yes になる"
+
+                    solution D3Evidence
+                    uuid 7a916c1f-9a39-4439-955c-b9cfca546a88
+                    summary "数が無いときに名前で聞き、仮の数に立つ答えに仮と付くことを問う"
+                    artifacts
+                    - "src/context/JointsKeepUp.test.js"
+
+                goal D4Decision
+                uuid 738b0ea1-7b34-4c0a-88ca-6991091db34b
+                summary "時間の数字も道も変えない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid cf18cd3d-e63b-40fa-8ef2-5f998a53805a
+                    summary "一般形: 1 つの検査は 1 つの問いに答える"
+
+                    justification D4Rejected
+                    uuid 38d1ff51-e8d9-445f-b747-51ed70b79fca
+                    summary "却下: 限界に収まる掴み方を探し直す — 運べる道の答えが、別の検査の数で変わる"
+
+                    solution D4Evidence
+                    uuid 0aaa71b8-7f4d-4172-b790-641e02a2f7f7
+                    summary "検査が在っても無くても時間が同じことを問う"
+                    artifacts
+                    - "src/context/JointsKeepUp.test.js"
+
+                goal D5Decision
+                uuid f09bfbb3-b875-4367-8b34-e66a8875ad2f
+                summary "押すと、関節ごとの棒と、道の上の一番きつい所を出す"
+                labels decision-D5
+
+                    context D5Form
+                    uuid a57efc20-3bc7-412c-844c-f2973e2cbdef
+                    summary "一般形: 限界に対する割合で並べる"
+
+                    justification D5Rejected
+                    uuid 81fc43c0-b2d0-437c-9e6a-84719c33dd56
+                    summary "却下: 文だけで言う — 1 つだけ飛び抜けているのか、どれもきついのかが読めない"
+
+                    solution D5Evidence
+                    uuid c9d19797-900a-4871-81c2-81d546709eb8
+                    summary "棒と印が答えの数と同じで、スマホで隠れず、一覧の大きさが変わらないことを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+                    - "e2e/kpi-picture-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid a307cc94-befa-4a60-a636-2c53df889f65
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid c749b3b9-a3c6-4dea-84e2-0b3d87247708
+            summary "残しと崩れごとに論じる"
+
+                goal OneLimitWithoutTheLoad
+                uuid 83bb905e-749c-41a9-a4ea-32ae5b9e3ca5
+                summary "加速度の限界を、どの関節も同じ 1 つの数とし、角の丸めと荷重で下がる分を見ないことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenTheMachineStops
+                    uuid 032c9465-e29b-4c43-bc8d-c6dbde0865f6
+                    summary "崩れを開き直す条件: yes と答えた値で、実機が加速度の超過で止まった"
+
+                    solution TheLimitIsRecorded
+                    uuid 6a8c1291-5c31-4913-a5df-45db5d8b505a
+                    summary "ADR-254 の D2・D3 と「払うもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-254-can-the-joints-keep-up-with-the-hand.md"

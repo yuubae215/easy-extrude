@@ -90,7 +90,7 @@ const vec = (xyz) => ({ x: xyz?.[0] ?? 0, y: xyz?.[1] ?? 0, z: xyz?.[2] ?? 0 })
  *
  * @param {{joints: any[]}} chain
  * @returns {{local: {x:number,y:number,z:number}, axis: {x:number,y:number,z:number},
- *            limit: {lower:number, upper:number}|null, name: string}[]}
+ *            limit: {lower:number, upper:number, velocity?:number}|null, name: string}[]}
  */
 function movableJointFrames(chain) {
   const out = []
@@ -144,7 +144,7 @@ const orthogonal = (a, b) => Math.abs(dot(a, b)) < AXIS_EPS
  *            are the genuine DH convention and are kept.
  *
  * @param {{joints: any[]}} chain  a parsed URDF chain
- * @returns {{ dh: object, jointLimits: {min:number,max:number}[]|null }
+ * @returns {{ dh: object, jointLimits: {min:number,max:number}[]|null, jointSpeedLimits: number[]|null }
  *           | { reason: string, detail: string }}
  */
 export function readUrKinematics(chain) {
@@ -198,7 +198,12 @@ export function readUrKinematics(chain) {
     ? limits.map(l => ({ min: l.lower, max: l.upper }))
     : null
 
-  return { dh, jointLimits }
+  // The same for how fast each may turn. The URDF rounds π to 3.14, so whole degrees say what was meant.
+  const jointSpeedLimits = limits.every(l => l && l.velocity > 0 && Number.isFinite(l.velocity))
+    ? limits.map(l => Math.round(l.velocity * 180 / Math.PI))
+    : null
+
+  return { dh, jointLimits, jointSpeedLimits }
 }
 
 const notUr = (detail) => ({ reason: NOT_UR_REASONS.STRUCTURE, detail })
@@ -229,6 +234,12 @@ export function kinematicsDeclarationFromUrdf(urdfText) {
     dh: read.dh,
     ...(read.jointLimits ? { jointLimits: read.jointLimits } : {}),
   }
+}
+
+/** How fast each joint may turn at most, °/s, or null where the URDF does not say it of all of them (ADR-254). @param {string} urdfText @returns {number[]|null} */
+export function jointSpeedLimitsFromUrdf(urdfText) {
+  const read = readUrKinematics(parseUrdfChain(urdfText))
+  return 'reason' in read ? null : read.jointSpeedLimits
 }
 
 /** Number of movable joints in a chain — used by the URDF-agreement test. */

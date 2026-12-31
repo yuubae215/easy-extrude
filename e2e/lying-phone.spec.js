@@ -7,7 +7,7 @@ test.use({ ...devices['Pixel 5'] })
 const shot = async (page, name) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) }
 
 /** The sample with values all of its answers say yes to. @returns what the page threw */
-async function allYes(page, template = 'cell_together', count = 10) {
+async function allYes(page, template = 'cell_together', count = 11) {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })

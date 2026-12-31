@@ -1414,6 +1414,16 @@
          "$ref": "ref"
         }
        ]
+      },
+      "jointAccelerationLimit": {
+       "oneOf": [
+        {
+         "type": "number"
+        },
+        {
+         "$ref": "ref"
+        }
+       ]
       }
      },
      "closed": true
@@ -1826,7 +1836,8 @@
       "can_grip",
       "can_place",
       "can_carry",
-      "stays_held"
+      "stays_held",
+      "joints_keep_up"
      ]
     },
     "scope": {

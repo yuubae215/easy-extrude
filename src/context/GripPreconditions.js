@@ -37,8 +37,8 @@ import { mToMM } from '../domain/worldUnits.js'
 import { PHASE } from '../robotics/approachSurvey.js'
 import { surveyGrips, waysToHold, standsInTheWay } from '../robotics/gripSurvey.js'
 
-/** The kinds about holding a part. `can_carry` is judged by `CarryPreconditions`, `stays_held` by `CycleLoad`, the others here. */
-export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place', 'can_carry', 'stays_held'])
+/** The kinds about holding a part. `can_carry` is judged by `CarryPreconditions`, `stays_held` by `CycleLoad`, `joints_keep_up` by `JointsKeepUp`, the others here. */
+export const GRIP_PREDICATE_KINDS = Object.freeze(['can_grip', 'can_place', 'can_carry', 'stays_held', 'joints_keep_up'])
 
 /**
  * What a check on holding asks about, read out of the layout, or what the layout does not say yet.

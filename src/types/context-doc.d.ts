@@ -808,6 +808,10 @@ export interface HydratedEntity {
      * s the arm stands still for the picture
      */
     pictureTime?: number | Ref;
+    /**
+     * °/s² any joint of this arm may speed up at most (ADR-254); what `joints_keep_up` asks. The arm's, not the program's
+     */
+    jointAccelerationLimit?: number | Ref;
   };
   /**
    * ADR-178 S2: WHAT this robot, or this person (ADR-248 D3), moves, FROM where TO where. Mirrors layout-1.1 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.
@@ -1154,7 +1158,8 @@ export interface PredicateObject {
     | "can_grip"
     | "can_place"
     | "can_carry"
-    | "stays_held";
+    | "stays_held"
+    | "joints_keep_up";
   scope?: string;
   clearance?: NumOrRef;
   marginMin?: number;

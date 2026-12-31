@@ -259,6 +259,9 @@ gate module.
 - **Staying in the hand (ADR-228):** `stays in hand` stands after `can carry`. Pressed, it says how hard each finger presses, how hard it has to,
   and which move asks for the most. Where it slips it says first which it is, not lifted by its weight or dropped on the way by the acceleration,
   with the friction at which each begins; the cycle, played, leaves the part or lets it fall there and stops. The cycle time, pressed, says what the turning, the straight ways, the fingers and the picture take.
+- **Joints keep up (ADR-254):** `joints keep up` stands after `stays in hand`. Pressed, it says which joint is asked for the most of what it can do, on which move, and
+  whether the elbow or the wrist is nearly straight there. In the 3D view the arm stands there; top left six bars, J1 to J6, against a dashed line that is all a joint can do,
+  what is over it in the colour of a no; on the way a ring with `J3 306 of 286 °/s²`. Two lines under the bars say what is asked and why; the list keeps its size.
 - **How the parts lie (ADR-229):** `Every part 2 of 4` stands first among the answers and is no check: pressed, it says how many parts of the tray can be
   taken as they lie, the fastest and slowest time, what stops the others, and what is not looked at. Below the sliders, `In rows` / `Flat, loose` /
   `In a heap` and the tray from above, every part in it with its number, green where it can be taken in time; round it stands on which side the robot and the

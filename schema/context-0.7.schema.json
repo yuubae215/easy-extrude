@@ -1475,7 +1475,8 @@
             "jointAcceleration": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "°/s² of the same joint" },
             "lineSpeed": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm/s on a straight line" },
             "lineAcceleration": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm/s² on a straight line" },
-            "pictureTime": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "s the arm stands still for the picture" }
+            "pictureTime": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "s the arm stands still for the picture" },
+            "jointAccelerationLimit": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "°/s² any joint of this arm may speed up at most (ADR-254); what `joints_keep_up` asks. The arm's, not the program's" }
           }
         },
         "transfers": {
@@ -1940,7 +1941,8 @@
             "can_grip",
             "can_place",
             "can_carry",
-            "stays_held"
+            "stays_held",
+            "joints_keep_up"
           ]
         },
         "scope": {

@@ -36,7 +36,7 @@ import { isContainer, hollowBodyGap, shellParts } from '../domain/hollowBody.js'
 import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
 import { isRobotModelId, robotModelById, UNDECLARED_ROBOT_MODEL_REASON } from '../domain/robotModel.js'
 import { ROBOT_REST_POSE } from '../domain/robotConfig.js'
-import { kinematicsDeclarationFromUrdf } from '../domain/robotKinematics.js'
+import { jointSpeedLimitsFromUrdf, kinematicsDeclarationFromUrdf } from '../domain/robotKinematics.js'
 import { axialToolLengthM, toolParts, TOOL_MOUNT_NOT_AXIAL_REASON } from '../domain/robotTool.js'
 import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
@@ -68,7 +68,7 @@ export function isNamedArmPredicate(p) {
 
 /**
  * @typedef {{x: number, y: number, z: number}} Vec3
- * @typedef {{dh: object, jointLimits: object[]|null, body: object}} Arm
+ * @typedef {{dh: object, jointLimits: object[]|null, jointSpeedLimits?: number[]|null, body: object}} Arm
  * The arm of a robot model, from its skeleton URDF.
  * @param {string} modelId
  * @param {string} urdfText
@@ -77,7 +77,7 @@ export function isNamedArmPredicate(p) {
 export function armFromUrdf(modelId, urdfText) {
   const kin = kinematicsDeclarationFromUrdf(urdfText)
   if (!kin) throw new Error(`armFromUrdf: the URDF of "${modelId}" is not an arm the closed form can solve`)
-  return { dh: kin.dh, jointLimits: kin.jointLimits ?? null, body: armBodyFromUrdf(urdfText, ROBOT_REST_POSE) }
+  return { dh: kin.dh, jointLimits: kin.jointLimits ?? null, jointSpeedLimits: jointSpeedLimitsFromUrdf(urdfText), body: armBodyFromUrdf(urdfText, ROBOT_REST_POSE) }
 }
 
 /**

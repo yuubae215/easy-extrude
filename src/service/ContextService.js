@@ -1013,7 +1013,7 @@ export class ContextService extends EventEmitter {
     const check = requirement ? null : checks?.find(c => c.ref === ref)
     if (!requirement && !check) return null
     const doc = values ? withValues(this._doc, values) : trial ? withTrial(this._doc, trial.conflict, trial.nominal) : this._doc
-    if (check) return checkPictureOf(doc, check)
+    if (check) return checkPictureOf(doc, check, checks, this._armOf)
     return kpiPictureOf(doc, requirement, checks ?? this._checksOf(doc, trial ? this._validate(doc) : this._validatorResult), this._armOf)
   }
 

@@ -99,9 +99,15 @@ export function predicateForChecks(predicate, doc) {
   return { ...asked, ...(picture ? { picture: valuesForChecks(picture, doc) } : {}), ...(carry ? { carry: predicateForChecks(carry, doc) } : {}) }
 }
 
-/** What `stays_held` asks about: the carrying of the same part by the same robot to the same place, read from the check that asks for it (ADR-228). @returns {object|null} */
-export const carryUnder = (predicate, /** @type {ContextDoc} */ doc) => (predicate?.kind === 'stays_held' && (doc?.acceptance ?? []).find(({ predicate: c }) =>
+/** The checks on a way that `can_carry` finds. */
+export const ON_THE_WAY = Object.freeze(['stays_held', 'joints_keep_up'])
+
+/** What a check `ON_THE_WAY` asks about: the carrying of the same part by the same robot to the same place, read from the check that asks for it (ADR-228). @returns {object|null} */
+export const carryUnder = (predicate, /** @type {ContextDoc} */ doc) => (ON_THE_WAY.includes(predicate?.kind) && (doc?.acceptance ?? []).find(({ predicate: c }) =>
   c?.kind === 'can_carry' && c.robot === predicate.robot && c.target === predicate.target && c.place === predicate.place)?.predicate) || null
+
+/** The check that asks how the part is held on the way of this carrying, or null. @param {object} carry  its predicate @returns {object|null} */
+export const heldCheckOf = (carry, /** @type {ContextDoc} */ doc) => (doc?.acceptance ?? []).find(c => c.predicate?.kind === 'stays_held' && carryUnder(c.predicate, doc) === carry) ?? null
 
 /** What `can_carry` asks about besides itself: the picture its cycle begins and ends with, read from the check that asks for it (ADR-223). @returns {object|null} */
 export const pictureUnder = (predicate, /** @type {ContextDoc} */ doc) => (predicate?.kind === 'can_carry' && pictureCheckOf(doc, predicate.robot)?.predicate) || null

@@ -543,7 +543,8 @@
             "jointAcceleration": { "type": "number", "exclusiveMinimum": 0, "description": "°/s² of the same joint" },
             "lineSpeed": { "type": "number", "exclusiveMinimum": 0, "description": "mm/s on a straight line" },
             "lineAcceleration": { "type": "number", "exclusiveMinimum": 0, "description": "mm/s² on a straight line" },
-            "pictureTime": { "type": "number", "minimum": 0, "description": "s the arm stands still for the picture" }
+            "pictureTime": { "type": "number", "minimum": 0, "description": "s the arm stands still for the picture" },
+            "jointAccelerationLimit": { "type": "number", "exclusiveMinimum": 0, "description": "°/s² any joint of this arm may speed up at most (ADR-254); what `joints_keep_up` asks. The arm's, not the program's" }
           }
         },
         "transfers": {

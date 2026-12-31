@@ -13,7 +13,7 @@
  */
 
 import { CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
-import { carryUnder, decisionOnVariable, layoutForChecks, pictureUnder, predicateForChecks, variablesDecidedBy, variablesReadIn, withoutLoads } from './LayoutReferences.js'
+import { carryUnder, decisionOnVariable, heldCheckOf, layoutForChecks, ON_THE_WAY, pictureUnder, predicateForChecks, variablesDecidedBy, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { answerCheck, judgeInLayout, needsAnArm } from './PoseChecks.js'
 import { MalformedPredicate } from './PredicateEngine.js'
@@ -22,7 +22,7 @@ import { withUnseenBodies } from './ArmPreconditions.js'
 import { middleOf, trialScale, valueAt } from './TrialRange.js'
 import { nextFromTop, planAt, surveySupply } from './SupplySurvey.js'
 import { cycleAsked, isCycleTime, planCycleFor } from './CycleTrial.js'
-import { cycleTimeOf, FOR_GRIP, FOR_TIME, loadsRead } from './CycleLoad.js'
+import { cycleTimeOf, FOR_GRIP, FOR_JOINTS, FOR_TIME, loadsRead, motionRead } from './CycleLoad.js'
 
 /**
  * @typedef {Record<string, number>} Values  variable ref → value
@@ -93,12 +93,12 @@ function answerRequirement(r, values, given) {
 
 /**
  * What a check's answer is read from: its own numbers, the things it names and what they hang from, and for an arm
- * everything it could touch. `stays_held` reads the carrying it is about, and what the way asks of the grip.
+ * everything it could touch. A check on the way reads the carrying it is about, and what the way asks of the grip or of the joints.
  */
 function readBy(predicate, /** @type {ContextDoc} */ doc) {
   const { layout } = doc.specification ?? {}, entities = layout?.entities ?? []
   const carry = carryUnder(predicate, doc)
-  if (predicate.kind === 'stays_held') return carry ? [predicate, ...readBy(carry, doc), ...loadsRead(carry, layout, FOR_GRIP)] : [predicate]
+  if (ON_THE_WAY.includes(predicate.kind)) return carry ? [predicate, ...readBy(carry, doc), ...(predicate.kind === 'stays_held' ? loadsRead(carry, layout, FOR_GRIP) : motionRead(carry, layout, FOR_JOINTS))] : [predicate]
   const byRef = new Map(entities.map(e => [e.ref, e]))
   const picture = pictureUnder(predicate, doc)
   const named = new Set([...Object.values(predicate), ...Object.values(picture ?? {})].filter(v => typeof v === 'string' && byRef.has(v)))
@@ -114,7 +114,7 @@ function readBy(predicate, /** @type {ContextDoc} */ doc) {
 /** What a requirement's number is measured from (ADR-228): the check that finds the way, and the one that asks the grip on it. */
 export function measuredFrom(r, /** @type {ContextDoc} */ doc) {
   const carry = r.kpi?.measuredBy && (doc.acceptance ?? []).find(c => c.ref === r.kpi.measuredBy)
-  return carry ? { carry, held: (doc.acceptance ?? []).find(c => carryUnder(c.predicate, doc) === carry.predicate) ?? null } : null
+  return carry ? { carry, held: heldCheckOf(carry.predicate, doc) } : null
 }
 
 /** What a requirement measured on a cycle is read from. */
@@ -198,7 +198,7 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
     const q = checks.find(c => c.id === ref)
     return !q ? { status: 'blocked' } : kept.has(ref) ? ask(q, values) : q.answer(values)
   }
-  /** What `stays_held` builds on is asked once for both. */
+  /** What a check on the way builds on is asked once for all of them. */
   function carriedFor(predicate, values) {
     const carry = carryUnder(predicate, doc)
     return carry && answerNow(doc.acceptance.find(c => c.predicate === carry).ref, values)
@@ -208,7 +208,7 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
   function supplyAsked(values) {
     const carry = cycleAsked(doc)?.carry
     if (!carry || !armOf) return null
-    const stays = (doc.acceptance ?? []).find(c => carryUnder(c.predicate, doc) === carry.predicate), picture = pictureUnder(carry.predicate, doc)
+    const stays = heldCheckOf(carry.predicate, doc), picture = pictureUnder(carry.predicate, doc)
     const time = (doc.requirements ?? []).find(r => isCycleTime(r) && r.criterion)
     const { doc: tried, layout } = at(values), looked = picture ?? doc.acceptance.find(c => c.predicate?.kind === 'camera_sees' && c.predicate.target === carry.predicate.target)?.predicate ?? null
     const seen = picture && answerNow(doc.acceptance.find(c => c.predicate === picture).ref, values)
@@ -269,7 +269,7 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
       if (!asked || !armOf) return null
       const time = doc.requirements?.find(isCycleTime), from = time && measuredFrom(time, doc)
       const { doc: tried, layout } = at(values)
-      const stays = asked.carry && doc.acceptance.find(c => carryUnder(c.predicate, doc) === asked.carry.predicate)
+      const stays = asked.carry && heldCheckOf(asked.carry.predicate, doc)
       return planCycleFor({ asked, answerOf: ({ ref }) => answerNow(ref, values), predicateOf: c => predicateForChecks(c.predicate, tried), layout, armOf, unseen,
         seconds: time ? requirements.find(q => q.id === time.ref).answer(values).kpi : null,
         slip: (stays && answerNow(stays.ref, values).detail?.held?.slip) ?? null,

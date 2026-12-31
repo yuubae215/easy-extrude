@@ -16,7 +16,7 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
 
   const bar = page.locator('[data-many-bar]'), count = page.locator('[data-many-count]'), proposal = page.locator('[data-many-proposal]')
-  await expect(count).toHaveText('5 of 10 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('5 of 11 say yes', { timeout: 30_000 })
   await expect(proposal).toContainText('Change 2 values and every answer is yes', { timeout: 30_000 })
   const decided = await store(page, 'return JSON.stringify(s.context.checks.map(c => [c.ref, c.status]))')
   await shot(page, 'start')
@@ -49,7 +49,7 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await shot(page, 'meaning')
   await page.locator('[data-why-close]').tap()
   await page.locator('[data-take-proposal]').tap()
-  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 11 say yes', { timeout: 30_000 })
   await expect(proposal).toContainText('Nothing has to change')
   expect(await places()).toEqual(stood)
   // It is said which pose the arm is in, and the camera on the hand is drawn there with it, not where the arm rests.
@@ -71,7 +71,7 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   // The part stands elsewhere: drawn there, with the arm at it.
   await page.getByLabel('The v_robot_distance to try').fill('670')
   await expect(page.locator('[data-knob="v_robot_distance"] [data-trial-yes]').first()).toBeAttached()
-  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 11 say yes', { timeout: 30_000 })
   await shot(page, 'moved')
 
   // What follows by a formula shows its number under the value, and follows at once (ADR-227).
@@ -87,7 +87,7 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   expect(await tried('v_picture_distance')).toBe(420)
   await shot(page, 'leave')
   await page.locator('[data-take-proposal]').tap()
-  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 11 say yes', { timeout: 30_000 })
   expect(await tried('v_robot_distance')).toBe(420)
 
   // A number of the real machine is put in: it is no longer provisional, and what stands on it is asked again.
@@ -116,7 +116,7 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await page.locator('[data-drive]').getByRole('button', { name: 'Air' }).tap()
   await expect(page.locator('[data-drive]').getByRole('button', { name: 'Air' })).toHaveAttribute('aria-pressed', 'true')
   await expect(mass.getByRole('textbox')).toHaveValue('0.8')
-  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 11 say yes', { timeout: 30_000 })
 
   // Two sets side by side: kept, looked at in turn, one removed and brought back. Nothing on the bar moves with them.
   const values = () => store(page, 'return JSON.stringify(s.context.valueBar.values)')
@@ -124,15 +124,15 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   const first = await values()
   await page.locator('[data-knob="v_hand_length"]').scrollIntoViewIfNeeded()   // the list was scrolled to type
   await keep.tap()
-  await expect(a).toContainText('10 / 10')
+  await expect(a).toContainText('11 / 11')
   await expect(keep).toHaveText('Kept')
   await page.locator('[data-start-again]').tap()
   await keep.tap()
-  await expect(b).toContainText('5 / 10')
+  await expect(b).toContainText('5 / 11')
   expect(await places()).toEqual(stood)
   await a.tap()
   expect(await values()).toBe(first)
-  await expect(count).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(count).toHaveText('All 11 say yes', { timeout: 30_000 })
   await page.getByLabel('A note on A').fill('longer fingers')
   await page.getByLabel('A note on A').press('Enter')
   expect(await places()).toEqual(stood)
@@ -140,16 +140,16 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await page.locator('[data-remove-set]').tap()
   await expect(a).toHaveCount(0)
   await page.getByRole('button', { name: 'Undo' }).first().tap()
-  await expect(a).toContainText('10 / 10')
-  await expect(count).toHaveText('All 10 say yes')
+  await expect(a).toContainText('11 / 11')
+  await expect(count).toHaveText('All 11 say yes')
 
   // Out and in again: no check was touched, it begins with the decided values, and the sets are there.
   await bar.getByRole('button', { name: 'Close' }).tap()
   await expect(bar).toHaveCount(0)
   expect(await store(page, 'return JSON.stringify(s.context.checks.map(c => [c.ref, c.status]))')).toBe(decided)
   await page.locator('[data-try-together]').tap()
-  await expect(count).toHaveText('5 of 10 say yes', { timeout: 30_000 })
-  await expect(a).toContainText('10 / 10')
+  await expect(count).toHaveText('5 of 11 say yes', { timeout: 30_000 })
+  await expect(a).toContainText('11 / 11')
   await a.tap()
   await expect(page.getByLabel('A note on A')).toHaveValue('longer fingers')
   expect(errors).toEqual([])

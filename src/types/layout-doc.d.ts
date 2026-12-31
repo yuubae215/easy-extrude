@@ -263,6 +263,10 @@ export interface Entity {
      * s the arm stands still for the picture
      */
     pictureTime?: number;
+    /**
+     * °/s² any joint of this arm may speed up at most (ADR-254); what `joints_keep_up` asks. The arm's, not the program's
+     */
+    jointAccelerationLimit?: number;
   };
   /**
    * ADR-178 S2: WHAT this robot moves, FROM where TO where — on a robot base (`robotRole: base`), or on a person's standpoint (`frameRole: viewer`, ADR-248 D3). Each item is one directed edge of the material flow: the robot picks at `from` and puts at `to` (pick / place are what happens AT an end, not field names). 0, 1 or many per robot; WHICH transfer is said by its pair of ends, so the same from → to twice is refused (`transferKey`). The swing between the two ends, seen from the base, is what the throughput estimate reads (ADR-178 D3). A ref that names no entity is kept and the transfer is BROKEN (shown, never dropped). Absent = no transfer declared: the estimate says the ends are not declared.

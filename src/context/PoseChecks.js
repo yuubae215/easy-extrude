@@ -10,10 +10,15 @@ import { isNamedArmPredicate, judgeArmPredicate } from './ArmPreconditions.js'
 import { GRIP_PREDICATE_KINDS, judgeHolds } from './GripPreconditions.js'
 import { judgeCarry } from './CarryPreconditions.js'
 import { judgeStaysHeld } from './CycleLoad.js'
+import { judgeJointsKeepUp } from './JointsKeepUp.js'
 import { asksWristCamera, judgeWristCamera } from './WristCamera.js'
 import { SENSING_PREDICATE_KINDS, resolveSensingOperands } from './SensingPreconditions.js'
 import { evaluatePredicate } from './PredicateEngine.js'
-import { undecidedVariableIn } from './LayoutReferences.js'
+import { ON_THE_WAY, undecidedVariableIn } from './LayoutReferences.js'
+
+/** A check on the way of a carrying, answered on that carrying's answer. */
+const judgeOnTheWay = (/** @type {any} */ predicate, layout, armOf, /** @type {import('./ManyTrial.js').Answer|null} */ carried) =>
+  (predicate.kind === 'stays_held' ? judgeStaysHeld : judgeJointsKeepUp)(predicate, layout, armOf, carried)
 
 /** Does a check need an arm's pose? @param {object} predicate @param {object|null|undefined} layout  resolved or not */
 export const needsAnArm = (predicate, layout) =>
@@ -28,7 +33,7 @@ export const needsAnArm = (predicate, layout) =>
  *   null = this check needs no arm's pose; its own judge answers it
  */
 export function judgeInLayout(predicate, layout, armOf, more) {
-  if (predicate.kind === 'stays_held') return judgeStaysHeld(predicate, layout, armOf, predicate.carry ? answerCheck(predicate.carry, layout, armOf) : null)
+  if (ON_THE_WAY.includes(predicate.kind)) return judgeOnTheWay(predicate, layout, armOf, predicate.carry ? answerCheck(predicate.carry, layout, armOf) : null)
   if (predicate.kind === 'can_carry') return judgeCarry(predicate, layout, armOf, more)
   if (GRIP_PREDICATE_KINDS.includes(predicate.kind)) return judgeHolds(predicate, layout, armOf, more)
   if (isNamedArmPredicate(predicate)) return judgeArmPredicate(predicate, layout, armOf, more)
@@ -42,14 +47,14 @@ export function judgeInLayout(predicate, layout, armOf, more) {
  * @param {object} predicate  its numbers resolved (`predicateForChecks`)
  * @param {object|null|undefined} layout  `layoutForChecks(doc)`
  * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} armOf
- * @param {import('./ManyTrial.js').Answer|null} [carried]  for `stays_held`: the answer to its `can_carry`, where it is known already
+ * @param {import('./ManyTrial.js').Answer|null} [carried]  for a check `ON_THE_WAY`: the answer to its `can_carry`, where it is known already
  * @returns {import('../types/one-of').OneOf<{status: 'pass'|'fail', violations: object[], detail?: object}|{status: 'blocked', needs: string[], waitsForYes?: true}>}
  * @throws {Error} `MalformedPredicate` / `MalformedSensingPredicate`
  */
 export function answerCheck(predicate, layout, armOf, carried = null) {
   const variable = undecidedVariableIn(predicate)
   if (variable) return { status: 'blocked', needs: [`the value of ${variable}, which this check asks with, and nobody has decided it`] }
-  const posed = predicate.kind === 'stays_held' && carried ? judgeStaysHeld(predicate, layout, armOf, carried) : judgeInLayout(predicate, layout, armOf)
+  const posed = ON_THE_WAY.includes(predicate.kind) && carried ? judgeOnTheWay(predicate, layout, armOf, carried) : judgeInLayout(predicate, layout, armOf)
   if (posed?.blockedBy) return { status: 'blocked', needs: posed.blockedBy, ...(posed.waitsForYes ? { waitsForYes: true } : {}) }
   let asked = predicate
   if (!posed && SENSING_PREDICATE_KINDS.includes(predicate.kind)) {

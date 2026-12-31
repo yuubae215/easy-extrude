@@ -37,7 +37,7 @@ test('it begins with what is decided, and asks every requirement and check', () 
   assert.deepEqual(startOf(asking.knobs), START)
   assert.deepEqual(statuses(asking, START), {
     r_detail: 'pass', r_part_off_its_spot: 'pass', r_fingers_stay_stiff: 'pass', r_cycle_time: 'blocked',
-    a_hand_fits: 'pass', a_camera_sees: 'pass', a_can_grip: 'fail', a_can_place: 'fail', a_can_carry: 'fail', a_stays_held: 'blocked',
+    a_hand_fits: 'pass', a_camera_sees: 'pass', a_can_grip: 'fail', a_can_place: 'fail', a_can_carry: 'fail', a_stays_held: 'blocked', a_joints_keep_up: 'blocked',
   })
   const undecided = { ...doc, decisions: [] }
   assert.equal(startOf(knobsOf(undecided)).v_opening, 110, 'nobody decided it: the middle of 60–160')
@@ -75,9 +75,11 @@ test('the green range is what asking one by one says, for each value while the o
 test('with an arm in it: the edges found are edges', () => {
   const asking = questionsOf(cell(), { armOf }), values = { ...START, v_hand_length: 195, v_opening: 128, v_lift: 140, v_joint_speed: 180, v_joint_acceleration: 500, v_grip_force: 90 }
   const knob = asking.knobs.find(k => k.ref === 'v_opening')
-  const ranges = run(rangeOf(asking, values, knob, NONE))
+  // So quick that the time lets both through; that a joint cannot speed up like that is another check's to say.
+  const others = new Set(['a_joints_keep_up'])
+  const ranges = run(rangeOf(asking, values, knob, others))
   assert.equal(ranges.length, 2, 'the open fingers meet the tray in between')
-  const yes = value => asking.refusals({ ...values, v_opening: value }, NONE).length === 0
+  const yes = value => asking.refusals({ ...values, v_opening: value }, others).length === 0
   for (const { from, to } of ranges) {
     assert.ok(yes(from) && yes(to))
     if (from > knob.scale.from) assert.ok(!yes(from - knob.scale.step))
