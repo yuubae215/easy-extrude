@@ -8,6 +8,7 @@ import { ASIDE } from '../robotics/pushAside.js'
 import { legWords } from './CycleWords.js'
 import { partWords } from './SupplyWords.js'
 import { changesWords, checkShort, requirementShort } from './ManyTrialWords.js'
+import { noMoveWords } from '../context/NoMoveWords.js'
 import { panelNumber } from './PanelNumbers.js'
 
 const round = (/** @type {number} */ n) => panelNumber(Math.round(n * 10) / 10)
@@ -16,11 +17,11 @@ const listed = (/** @type {string[]} */ names, last = 'and') => (names.length < 
 const partsWords = (/** @type {number[]} */ others, last = 'and') => `${others.length > 1 && last === 'and' ? 'parts' : 'part'} ${listed(others.map(i => String(i + 1)), last)}`
 
 /** What stops some of the ways. @param {import('../context/WhyNot.js').StopRow} row @param {'pick'|'put'|'way'} at */
-function rowWords({ is, by, part, others }, at) {
+function rowWords({ is, by, part, others, stuck }, at) {
   switch (is) {
     case STOPS.TOUCHES: return `${partWords(part)} touches ${by === NEXT_PART ? partsWords(others) : by}`
-    case STOPS.FAR: return at === 'put' ? 'the arm does not reach where it is put down' : 'the arm does not reach'
-    case STOPS.LINE: return 'the arm cannot follow the straight way in and out'
+    case STOPS.FAR: return `${at === 'put' ? 'where it is put down, ' : ''}${noMoveWords(stuck)}`
+    case STOPS.LINE: return noMoveWords(stuck)
     case STOPS.FULL: return `${by} stands where it is put down`
     default: throw new Error(`WhyWords: undeclared stop "${is}"`)
   }

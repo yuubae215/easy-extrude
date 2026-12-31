@@ -2,6 +2,7 @@
  * KpiPictureWords — what is written on and beside a KPI's picture in the 3D view (ADR-226). Pure.
  */
 import { localizeOperator } from '../context/SynonymQuotient.js'
+import { noMoveShort } from '../context/NoMoveWords.js'
 import { panelNumber } from './PanelNumbers.js'
 
 /** Measured off the cell: three figures, so that a formula's rounded constants do not read as another answer. */
@@ -51,6 +52,17 @@ export function jointWords({ joints, tightest: t }) {
   }
 }
 
+const END_WORDS = Object.freeze({ works: 'works', reach: 'out of reach', limit: 'joint limit', singular: 'singularity', touches: 'touches' })
+/**
+ * What stands on the picture of the ways to hold a part: over the list, beside each end, and at the place where the arm cannot (null = none is shown).
+ * @param {import('../context/KpiPicture.js').HoldPicture} p
+ */
+export const holdWords = ({ at, ways, ends, stuck }) => ({
+  title: `${ways} ${ways === 1 ? 'way' : 'ways'} to ${at === 'put' ? 'put it down' : 'take hold'}`,
+  ends: ends.map(e => END_WORDS[e.end]),
+  spot: stuck && noMoveShort(stuck),
+})
+
 /** The two labels of a picture: what is there, and what is needed (null = no number is asked). */
 export const pictureLabels = ({ kind, measured, bend, seconds, unit, needed }) => kind === 'cycle_path' ? { has: `one cycle ${secondsWords(seconds)}`, needs: needed && need(needed) } : kind === 'finger_bend' ? { has: `bends ${panelNumber(bend)} ${unit}`, needs: needed && need(needed) } : ({
   has: kind === 'view_width' ? `sees ${measuredNumber(measured)} ${unit}` : `${measuredNumber(measured)} px`,
@@ -64,7 +76,7 @@ export const pictureLabels = ({ kind, measured, bend, seconds, unit, needed }) =
 export function pictureSays(p) {
   if (p.kind === 'none') return p.reason ? `No picture yet: ${p.reason}.` : 'Nothing in the 3D view stands by this KPI.'
   if (p.kind === 'things') return `${p.reason ? `No picture yet: ${p.reason}. ` : ''}${p.by === 'values' ? 'Its values move' : 'It is about'} `
-  if (p.kind === 'finger_bend' || p.kind === 'cycle_path' || p.kind === 'hand_opens' || p.kind === 'joint_load') return ''
+  if (p.kind === 'finger_bend' || p.kind === 'cycle_path' || p.kind === 'hand_opens' || p.kind === 'joint_load' || p.kind === 'ways_to_hold') return ''
   return [
     ...(p.formula === null ? [`The 3D view measures ${measuredNumber(p.measured)} ${p.unit}.`] : []),
     ...(p.agrees ? [] : [`The 3D view measures ${measuredNumber(p.measured)} ${p.unit}, the formula says ${measuredNumber(p.formula)}: one of them is off.`]),
