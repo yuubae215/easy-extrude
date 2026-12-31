@@ -2,6 +2,7 @@ import { hasFinePointer } from '../../view/Viewport.js'
 import { useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { LAYOUT_TEMPLATE_CATALOG } from '../../layout/LayoutTemplateCatalog.js'
+import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { enterMotion, itemEnterMotion, itemEnterDelay, tierAMotion } from '../../view/ChromeMath.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
@@ -28,6 +29,7 @@ import { APP_PURPOSE } from '../../view/AppPurpose.js'
  *   onStartEmptyProject()      — replace the scene with the default one (Empty card)
  *   onToggleHomeSkip(bool)     — persist the Blender-style skip preference
  *   onShowResults()            — the results of earlier projects (ADR-254)
+ *   onShowEquipment()          — the list of arms, hands and cameras (ADR-258)
  *   onCloseHome()              — ✕ (close onto whatever scene is loaded)
  *
  * Motion (ADR-166 M4c — the motion identity in docs/motion/identity.md): the panel enters
@@ -50,6 +52,7 @@ export function HomeScreen() {
   const callbacks = useUIStore(s => s.callbacks)
   const plans     = useUIStore(s => s.launchHomePlans)
   const reduced   = useReducedMotion()
+  const narrow    = useIsNarrowViewport()
   const [hot, setHot] = useState(null)
 
   // The skip preference authority is localStorage (ee_home); mirror it into the
@@ -121,17 +124,18 @@ export function HomeScreen() {
               Start from a process layout — pick the closest setup, then adjust
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => callbacks.onShowResults?.()}
-            style={{
-              marginLeft: 'auto', flexShrink: 0, minHeight: '44px', padding: '0 14px', cursor: 'pointer',
-              background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '6px',
-              color: COLOR.textPrimary, fontSize: '13px', fontFamily: 'inherit',
-            }}
-          >
-            Results
-          </button>
+          <div style={{ marginLeft: 'auto', flexShrink: 0, display: 'flex', flexWrap: 'wrap', flexDirection: narrow ? 'column' : 'row', gap: '6px' }}>
+            {[['Results', callbacks.onShowResults], ['Equipment', callbacks.onShowEquipment]].map(([word, show]) => (
+              <button key={word} type="button" onClick={() => show?.()}
+                style={{
+                  minHeight: '44px', padding: '0 14px', cursor: 'pointer',
+                  background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '6px',
+                  color: COLOR.textPrimary, fontSize: '13px', fontFamily: 'inherit',
+                }}>
+                {word}
+              </button>
+            ))}
+          </div>
           <button
             onClick={close}
             title="Close (keep the current scene)"

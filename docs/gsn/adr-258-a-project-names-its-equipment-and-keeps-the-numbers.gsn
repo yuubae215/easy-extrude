@@ -1,0 +1,210 @@
+GOALS adr_257_a_project_names_its_equipment
+
+goal ANumberIsPutRightOnce
+uuid 003ed1cc-a881-4068-87d2-f81ee86a17e5
+summary "ADR-258 は C_support を下げる: 機器の数字の間違いは 1 か所で直せ、直しても合意済みの案件は、誰かが取り込むまで変わらない"
+state Approved
+labels schema-adr, adr-258, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-258-a-project-names-its-equipment-and-keeps-the-numbers.md"
+
+    context HowItWasBefore
+    uuid 1694e53f-ea64-4d19-ad72-84b193935d71
+    summary "現状: 機器の数字は案件ごとに直に書かれ、どの機器のどの版かはどのファイルにも残っていなかった (2026-12-31)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 469e4d5f-3b42-486b-86ed-84b64785e722
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid ffdcfcdf-4fb6-4273-a217-ce90560408f9
+        summary "結論まで安く速く着く: 画面の前に、見本の案件 1 つへの取り込みを純粋な関数で書いて確かめる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 467d9c8b-c2b4-4ccf-80b1-f29dce80ec86
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid ceafdd7d-5cc3-415b-a36b-0a7d6deae57b
+                summary "1 段で、事実を指す今の書き方のままで取り込みが書けると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 430c67c0-0f94-48a6-90f8-bc4328803dbe
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 85eff6fc-c6a9-4fa2-91bd-caef321e426f
+                    summary "見本の案件への取り込みを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c2b4bdfd-cb8d-4b87-9da9-cf8c4dbad2fe
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 53e1bb7b-327a-43ce-ae52-aa7ac326ce91
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid a5a9af62-ba65-47ad-a132-dd75566daaad
+                summary "台帳の 1 行は 1 つの型番の 1 つの版で、書き換えない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 0ffbba9d-a48b-441f-8efa-8255db2b40eb
+                    summary "一般形: 出した版は変えず、直しは次の版で出す"
+
+                    justification D1Rejected
+                    uuid a06bad24-f64a-4800-a490-54584d7aa41a
+                    summary "却下: 行をその場で直す — 前の数字で合意した案件が、何を見ていたか分からなくなる"
+
+                    solution D1Evidence
+                    uuid f8c5ca95-056d-4c91-9f2d-a0e0da85fa94
+                    summary "版が使い回されず、何を変えたかを言うことを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+                goal D2Decision
+                uuid 9612055f-98c6-4bb9-9128-e3013ac2f94c
+                summary "案件は型番と版を名乗り、数字は自分で持つ"
+                labels decision-D2
+
+                    context D2Form
+                    uuid a8abca1c-c5c6-4fbe-867e-1160d668b2ad
+                    summary "一般形: 使った版の名前と写しを、使う側に留める"
+
+                    justification D2Rejected
+                    uuid e62d3e2f-c024-4f6a-bc2e-e7379c141806
+                    summary "却下: 型番だけを持って開くたびに台帳から読む — 台帳が無いと開けない"
+
+                    solution D2Evidence
+                    uuid f6862c45-7251-4310-b5b2-ef73269b9685
+                    summary "名乗りの形と意味を問う"
+                    artifacts
+                    - "src/schema/ContextSchema.test.js"
+                    - "src/context/Equipment.test.js"
+
+                goal D3Decision
+                uuid c8aad7e8-7e2f-4a44-898f-63fdff900de8
+                summary "台帳は案件を書き換えず、取り込みは違いを見た後の 1 回の操作"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 384f5bae-ff04-43da-bb01-63519979aab9
+                    summary "一般形: 更新は知らせるだけで、入れるのは使う側"
+
+                    justification D3Rejected
+                    uuid 0ff0f163-cbd1-4f7e-ab6a-4b072ceb40a7
+                    summary "却下: 新しい版を自動で入れる — 合意済みの答えが黙って変わる"
+
+                    solution D3Evidence
+                    uuid 79b16407-312f-422a-ae1b-3203bbafa438
+                    summary "新しい版が出ても文書が 1 文字も変わらず、取り込みが 1 回の取り消しで戻ることを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+                    - "e2e/equipment-phone.spec.js"
+
+                goal D4Decision
+                uuid f9bc8b01-f607-4bd5-ba4d-e7c02aace14a
+                summary "取り込んでも、案件が決めている値は変えない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 96fbc192-5953-42cf-9b85-cef35e4dc08a
+                    summary "一般形: 決めた人のいる値は、部品の更新で上書きしない"
+
+                    justification D4Rejected
+                    uuid cf6c22c0-10ab-4005-80c5-397097aa74b2
+                    summary "却下: 機器の数字で変数の決定を置き換える — 決めた記録と実際の値が食い違う"
+
+                    solution D4Evidence
+                    uuid 6225c8e1-64a2-4571-a5a3-4eae41b316a2
+                    summary "変数と式が残り、事実は機器の数字を受けることを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+                goal D5Decision
+                uuid 5d679e09-3e5b-4d87-979c-4b35b9cc1004
+                summary "台帳はブラウザが持ち、ファイルで渡す"
+                labels decision-D5, not-homomorphic
+
+                    context D5Form
+                    uuid ab5f6694-5a63-49d1-8590-93153b37d0f2
+                    summary "一般形: 写しを持ち寄り、足りない分だけを足す。崩れ: 版の番号を配る 1 つの場所が無い"
+
+                    justification D5Rejected
+                    uuid e4752241-c624-4a9f-bd24-493a431a7f5d
+                    summary "却下: サーバに置く — 公開版にサーバが無い"
+
+                    solution D5Evidence
+                    uuid 3bc3cf54-628c-48c0-a849-d5042f174d0a
+                    summary "合わせ方と、同じ版の食い違いを言うことを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+                    - "src/service/EquipmentShelf.test.js"
+
+                goal D6Decision
+                uuid 3e540794-d29a-43b0-bfbf-d0906f65889e
+                summary "台帳に無い型番や版は無いと言う"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 2a84fecd-2a87-48c9-b304-9c3443a1600d
+                    summary "一般形: 不明は不明と書く"
+
+                    justification D6Rejected
+                    uuid dd542b90-ad89-46d8-9b89-2b7e0d7ad862
+                    summary "却下: いちばん近い版で埋める — 使っていない数字で答える"
+
+                    solution D6Evidence
+                    uuid cfe0ff3d-6191-4f79-a1c7-1d0de4c8fed9
+                    summary "無い版が埋められないことを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+                goal D7Decision
+                uuid c10f2569-8069-4365-bd26-f379cc86c386
+                summary "台帳が言えるのは機器の数字だけ"
+                labels decision-D7
+
+                    context D7Form
+                    uuid 9ce41862-ad4b-4ee8-9403-123aec69b431
+                    summary "一般形: 事実は、それを決める物の所に置く"
+
+                    justification D7Rejected
+                    uuid d7877387-c8a3-4324-83c2-a2d187351243
+                    summary "却下: 握る力や摩擦も載せる — 部品が変わると嘘になる"
+
+                    solution D7Evidence
+                    uuid a5650c48-ddec-4f46-83ec-ba7333fafaf5
+                    summary "取り込みで握り方の数字が変わらないことを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 44866888-60ff-4bd9-996f-7c4ab03d7257
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid caf4fac5-0fe9-4c8b-ad7c-679682d476b2
+            summary "残しと崩れごとに論じる"
+
+                goal TwoListsMayGiveOneNumber
+                uuid b0085062-a266-405f-b4cd-9bb581579138
+                summary "2 つの端末が別々に同じ版の番号を付けうることを受け入れる"
+                labels from-D5, accepted-break
+
+                    assumption ReopenWhen
+                    uuid 00abf2b9-b702-45ef-9c9a-2d3597dc24e9
+                    summary "崩れを開き直す条件: 台帳に書く人が 2 人以上になる、またはサーバを置く"
+
+                    solution WhatIsAskedOfIt
+                    uuid 970c7c0d-ebd9-4024-adcf-b99ed0cf9d30
+                    summary "食い違う行を黙って置き換えず、名指しで言うことまでを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"

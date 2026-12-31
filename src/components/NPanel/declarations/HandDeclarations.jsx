@@ -9,6 +9,7 @@ import { mToMM } from '../../../domain/worldUnits.js'
 import { handDevicePresetsFor, matchingDevice, withDevice } from '../../../context/DevicePresets.js'
 import { CommitField, NumField, PresetChips, DeviceChips, FaceChip } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
+import { EquipmentLine, useEquipmentOf } from '../../Equipment/EquipmentLine.jsx'
 import { explainTerm, TERM } from '../../../view/Glossary.js'
 import { TermHint } from '../../Chrome/TermHint.jsx'
 
@@ -27,8 +28,9 @@ import { TermHint } from '../../Chrome/TermHint.jsx'
  * undoable edit through the scene's writer (or the document's, for a tcp the
  * document knows — `GraspController.setRobotHand`).
  */
-export function HandDeclarations({ hand: handProj }) {
+export function HandDeclarations({ hand: handProj, frameId }) {
   const callbacks = useUIStore(s => s.callbacks)
+  const inProject = useEquipmentOf(frameId) !== undefined
   if (!handProj) return null
   const setHand = (next) => callbacks.onSetRobotHand?.(handProj.robotId, next)
   const declared = handProj.state === 'declared' || handProj.state === 'malformed'
@@ -47,7 +49,8 @@ export function HandDeclarations({ hand: handProj }) {
           No hand: every grasp passes, and the arm ends in a bare rod.
         </div>
       )}
-      <HandEditor handProj={handProj} onSet={setHand} />
+      <EquipmentLine id={frameId} />
+      <HandEditor handProj={handProj} inProject={inProject} onSet={setHand} />
     </Section>
   )
 }
@@ -58,8 +61,10 @@ export function HandDeclarations({ hand: handProj }) {
  * gate parameters; then the SHAPE the arm draws and core/ judges. Lengths are mm
  * (the scene's unit); a field commits on blur as ONE undoable edit, never per
  * keystroke. Contradictions with the tool mount are printed, not corrected.
+ * In a project the device comes from the equipment list (ADR-258), so its chips are
+ * only offered for a hand no project knows.
  */
-function HandEditor({ handProj, onSet }) {
+function HandEditor({ handProj, inProject, onSet }) {
   const hand = handProj?.hand ?? null
   if (!handProj || handProj.state === 'undeclared') return null
   if (!hand) {
@@ -97,8 +102,8 @@ function HandEditor({ handProj, onSet }) {
         parallel jaw<TermHint term={TERM.PARALLEL_JAW} /> · suction<TermHint term={TERM.SUCTION} />
       </div>
       <PresetChips presets={presets} activeId={matchingPresetId(presets, wire)} onPick={applyPreset} />
-      <DeviceChips presets={devices} active={matchingDevice(hand.kind, hand, devices)}
-        onPick={(p) => onSet(withDevice(hand.kind, hand, p))} />
+      {!inProject && <DeviceChips presets={devices} active={matchingDevice(hand.kind, hand, devices)}
+        onPick={(p) => onSet(withDevice(hand.kind, hand, p))} />}
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
         {jaw ? (
           <>

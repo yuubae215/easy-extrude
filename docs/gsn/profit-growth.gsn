@@ -1271,6 +1271,12 @@ labels meta-goal, term-profit
                     uuid 2eac608c-aed7-4fc4-b5bf-25a865236ecf
                     summary "プレースホルダ: UsersReachGraspValue と同じ改善が経費側にも効く (入力できないユーザは問い合わせに来る) — 枝は売上側に吊ったが寄与は両側。測定手段は未設定"
 
+                    solution Adr258Tree
+                    uuid c7897467-c86f-463a-92b3-0da6822938d6
+                    summary "ADR-258 の論証木 (top goal ANumberIsPutRightOnce) を吊る。C_support を下げる: 機器の数字の間違いは 1 か所で直せ、合意済みの案件は、誰かが取り込むまで変わらない。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                    artifacts
+                    - "docs/gsn/adr-258-a-project-names-its-equipment-and-keeps-the-numbers.gsn"
+
                     solution Adr256Tree
                     uuid 7463b28b-1a2b-401b-8165-b43b6c568501
                     summary "ADR-256 の論証木 (top goal WhoApprovedIsRead) を吊る。C_support を下げる: 決めた値を後から見た人が、誰が・いつ・どんな条件で認めたかを、人に聞かずに読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

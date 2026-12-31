@@ -1555,6 +1555,18 @@
      },
      "closed": true
     },
+    "equipment": {
+     "type": "object",
+     "properties": {
+      "model": {
+       "type": "string"
+      },
+      "rev": {
+       "type": "integer"
+      }
+     },
+     "closed": true
+    },
     "robotModel": {
      "enum": [
       "ur5e",

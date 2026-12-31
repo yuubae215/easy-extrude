@@ -33,6 +33,7 @@ Defines the structure and content of information displayed on each screen of eas
 | `S-24` | STEP の取り込み (ADR-217) | 追加メニューの `Import STEP` でファイルを選ぶと、3D の下のバーに出る。`Import` か `Cancel` で閉じる |
 | `S-25` | ヘルプ (ADR-249) | ヘッダの `Help`、スマホは `More → Help`、キーは `?`。`✕`、外側、`Escape` で閉じる |
 | `S-26` | 結果の記録と一覧 (ADR-254) | 記録: 要件パネル (`Resolve conflicts`) の `Record result`。一覧: 起動ホームの `Results`、または記録を保存した後。`✕` か `Escape` で閉じ、ホームから来たならホームへ戻る |
+| `S-27` | 機器の台帳 (ADR-258) | 起動ホームの `Equipment`、または腕・手・カメラの Properties (`Declarations`) の `Equipment list…`。`✕` か `Escape` で閉じ、ホームから来たならホームへ戻る |
 | `S-21` | 共有変数を選んでいる (ADR-107) | 場の行列の変数見出しセルをクリック (選択の種が `variables` になる。同じセルの再クリックで `empty` へ) |
 
 ---
@@ -1543,6 +1544,18 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 入口の `Record result` は、決着の行の隣に在る。スマホで未決着が残るあいだだけ、する事の後 (パネルの中身の最後) に出る。
 保存できない理由は、ボタンの隣にいつも出る。打った数字は、保存するか別の文書を開くまで、閉じても残る。
+
+### S-27: 機器の台帳 (ADR-258)
+
+1 つの面の 3 つの顔。スマホでは画面の全部、広い画面では中央に出る。
+
+| 顔 | 上から出る物 |
+|------|------|
+| `Equipment` | 直前にしたことの結果、`In this project` (腕・手・カメラごとに、型番と版、台帳との違い、`See what differs`、`Choose from the list…`、`Put its numbers in the list…`)、`The list` (型番ごと。開くと版ごとの数字・出どころ・わけと、`New version…`・`Remove…`)、`New equipment…`・`Open a list…`・`Save the list` |
+| `Compare with the list` | 違う数字だけを「ここ / 台帳」で並べる。案件が決めている値は「そのまま」、案件で測った値はそう言う。`Take these numbers` を押すまで何も変わらない |
+| `Add to the list` | 型番 (次の版なら型番と版の番号)、数字の欄 (空欄は空欄のまま)、どう知ったか、どこからか、何を変えたか、`Save version N` |
+
+新しい版が台帳にある案件を開くと、そう知らせる。数字は変わらない。要件に書いた手とカメラでは、Properties の機器のボタンの列の代わりに、この台帳への行が出る。
 
 ## 画面の言葉 — 用語の対訳 (Issue #481)
 

@@ -579,7 +579,10 @@ export function setEntityCamera(doc, ref, camera, pose = null) {
   if (!Array.isArray(entities)) return clone
   const i = entities.findIndex(e => e?.ref === ref)
   if (i === -1) return clone
-  if (camera == null) delete entities[i].camera
+  if (camera == null) {
+    delete entities[i].camera
+    if (!entities[i].robotRole) delete entities[i].equipment   // a frame that is no camera is no row of the equipment list (ADR-258)
+  }
   else entities[i].camera = JSON.parse(JSON.stringify(camera))
   return clone
 }

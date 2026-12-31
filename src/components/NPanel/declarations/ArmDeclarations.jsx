@@ -4,6 +4,7 @@ import { COLOR } from '../../../theme/tokens.js'
 import { reachPresetsFor } from '../../../context/GraspDeclarationCatalog.js'
 import { NumField } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
+import { EquipmentLine } from '../../Equipment/EquipmentLine.jsx'
 import { ChoiceSelect } from '../ChoiceSelect.jsx'
 import { ROBOT_MODELS, ROBOT_MODEL_STATE, REALISTIC_LOOK } from '../../../domain/robotModel.js'
 import { TRANSFER_STEP, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
@@ -92,6 +93,7 @@ export function ArmDeclarations({ robotId }) {
   return (
     <>
     <Section title="Declarations (arm)">
+      <EquipmentLine id={robotId} />
       <label data-declaration="robotModel"
         style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '10px', color: COLOR.textSecondary, margin: '0 0 4px' }}>
         model

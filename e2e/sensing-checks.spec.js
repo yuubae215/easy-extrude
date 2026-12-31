@@ -77,7 +77,7 @@ const names = (page) => store(page, 'return s.outlinerItems.map(i => i.name)')
  * screen, the check added from the box, the device picked from the list
  * (ADR-197 S1b).
  */
-test('a check is added from the selected part, and a device preset makes it answerable', async ({ page }) => {
+test('a check is added from the selected part, and a device from the list makes it answerable', async ({ page }) => {
   await boot(page)
   const partName = (await names(page))[0]
   await page.locator('#canvas-container canvas').click()
@@ -99,8 +99,15 @@ test('a check is added from the selected part, and a device preset makes it answ
   await expect(row).toContainText('declares no resolution')
 
   await pick(page, 'camera')
-  await page.getByRole('button', { name: 'RealSense D435' }).click()
-  await expect(page.locator('[data-device-presets]')).toContainText('ideal range')
+  // The box brought a project with it, so the device comes from the equipment list (ADR-258).
+  await page.getByRole('button', { name: 'Equipment list…' }).click()
+  await page.locator('[data-equipment-in-project]').getByRole('button', { name: 'Choose from the list…' }).click()
+  await page.locator('[data-equipment="RealSense D435"]').getByRole('button').first().click()
+  await expect(page.locator('[data-equipment="RealSense D435"]')).toContainText('ideal range')
+  await page.getByRole('button', { name: 'Compare version 1' }).click()
+  await page.getByRole('button', { name: 'Take these numbers' }).click()
+  await page.getByRole('button', { name: 'Close Equipment' }).click()
+  await expect(page.locator('[data-equipment-of]')).toContainText('RealSense D435, version 1')
   await expect(page.getByLabel('image width (px)')).toHaveValue('1280')
 
   await pick(page, partName)

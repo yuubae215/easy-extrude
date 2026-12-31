@@ -76,6 +76,7 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 - [See who approved what, when, and on what condition](#see-who-approved-what-when-and-on-what-condition)
 - [See or change what is still open, in 3D](#see-or-change-what-is-still-open-in-3d)
 - [Keep how a project turned out, and compare it with others](#keep-how-a-project-turned-out-and-compare-it-with-others)
+- [Keep the numbers of a hand, an arm or a camera in one place, for every project](#keep-the-numbers-of-a-hand-an-arm-or-a-camera-in-one-place-for-every-project)
 
 ---
 
@@ -666,3 +667,19 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 2. When the cell runs, open the project again and record it once more with <b>After running</b>.
 3. All of them: <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b>, then <b>Results</b> at the top.
 4. Earlier projects whose people cared about the same: fill in D, Q, C and S in <b>Record result</b>, then press <b>Show</b>.
+
+### Keep the numbers of a hand, an arm or a camera in one place, for every project
+
+**With a mouse**
+
+1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b>, then <b>Equipment</b> at the top.
+2. Under <b>In this project</b>, <b>Put its numbers in the list…</b> keeps what this project has, and <b>Choose from the list…</b> takes what the list has.
+3. A number was wrong: open the model, press <b>New version…</b> and put it right. No project changes by itself.
+4. A project with an older version says so. <b>See what differs</b> shows what differs, and <b>Take these numbers</b> takes it.
+
+**On a phone**
+
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b>, then <b>Equipment</b> at the top.
+2. Under <b>In this project</b>, <b>Put its numbers in the list…</b> keeps what this project has, and <b>Choose from the list…</b> takes what the list has.
+3. A number was wrong: open the model, press <b>New version…</b> and put it right. No project changes by itself.
+4. A project with an older version says so. <b>See what differs</b> shows what differs, and <b>Take these numbers</b> takes it.

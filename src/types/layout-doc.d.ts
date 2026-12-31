@@ -236,6 +236,19 @@ export interface Entity {
     turns?: (90 | 180 | 270)[];
   };
   /**
+   * ADR-258 (additive): which arm, hand or camera of the equipment list this is, by model and version. The numbers stay written on the entity (and in the facts it reads), so the file says the same whatever becomes of the list; a newer version changes nothing until somebody takes it. Whether the numbers are still those of that version is read, never stored. Only on a robot base, a robot tcp or a camera. Absent = nobody said which one it is.
+   */
+  equipment?: {
+    /**
+     * The model name, as the list has it.
+     */
+    model: string;
+    /**
+     * The version of its row in the list.
+     */
+    rev: number;
+  };
+  /**
    * ADR-179 D1: WHICH ARM a robot is — only on a robot base (`robotRole: base`), exactly one per robot: an id of the front's robot model catalog (`src/domain/robotModel.js` ROBOT_MODELS). The drawn chain, the `robot.kinematics` the grasp search sends, the reach envelope and the flange the tcp is composed through are all derived from it. Absent = the model is UNDECLARED (ADR-179 D2): the robot draws no arm and offers no kinematics, and says why — an older document is never read as a UR5e.
    */
   robotModel?: "ur5e" | "ur20";
