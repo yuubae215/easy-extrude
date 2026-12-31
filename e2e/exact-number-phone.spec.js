@@ -54,6 +54,22 @@ test('a place, an angle and a side are set to the number typed', async ({ page }
   await expect.poll(async () => (await shape(page)).size.toSorted((a, b) => a - b)).toEqual([100, 100, 125])
 })
 
+test('the number and the offer of the same Grab stand one above the other, and both leave the 3D view above the panel free', async ({ page }) => {
+  await openLayout(page, { name: 'bench', entities: [
+    { ref: 'a', type: 'Solid', name: 'Bench', position: { x: 0, y: 0, z: 50 }, dimensions: { x: 600, y: 600, z: 100 } },
+    { ref: 'b', type: 'Solid', name: 'Cube', position: { x: 0, y: 0, z: 150 }, dimensions: { x: 100, y: 100, z: 100 } },
+  ] })
+  await store(page, "s.callbacks.outlinerOnSelect(s.outlinerItems.find(i => i.name === 'Cube').id)")
+  await button(page, 'Grab').tap()
+  await button(page, 'Along X').tap()
+  const number = await page.locator('[data-operation-number]').boundingBox()
+  const offer = await page.locator('[data-drag-offer]').boundingBox()
+  expect(offer.y + offer.height).toBeLessThanOrEqual(number.y)
+  const row = await page.getByTestId('mobile-toolbar').boundingBox()
+  expect(row.y - (number.y + number.height)).toBeGreaterThanOrEqual(0)
+  expect(row.y - (number.y + number.height)).toBeLessThan(20)
+})
+
 test('the height of a sketch', async ({ page }) => {
   await page.getByRole('button', { name: 'Add', exact: true }).last().tap()
   await page.getByText('Sketch', { exact: true }).and(page.locator(':not(.ee-entity-label)')).first().tap()

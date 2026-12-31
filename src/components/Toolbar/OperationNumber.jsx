@@ -10,13 +10,20 @@ import { useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
  * keyboard (#621). With one, digits typed anywhere go to the operation; a finger has nowhere to
  * type them. Same words, same input string, same Confirm.
  *
- * It stands above the operation row, and above the screen keyboard while that is up.
+ * It stands above the operation row, over an open requirements panel and not over the 3D view
+ * that is left, and above the screen keyboard while that is up.
  */
 export function OperationNumber() {
-  const number = useUIStore(s => s.toolbarNumber)
-  if (!number || hasFinePointer()) return null
+  const number = useOperationNumber()
+  if (!number) return null
   // Another operation, or another axis, starts from an empty field.
   return <Field key={number.label} {...number} />
+}
+
+/** The number the running operation takes from a finger, or null. */
+export function useOperationNumber() {
+  const number = useUIStore(s => s.toolbarNumber)
+  return number && !hasFinePointer() ? number : null
 }
 
 const cell = { minHeight: '40px', boxSizing: 'border-box', borderRadius: '6px', border: `1px solid ${COLOR.border}`, background: COLOR.surfaceSunken, color: COLOR.textPrimary, fontFamily: 'inherit', fontSize: '16px' }
@@ -30,7 +37,7 @@ function Field({ label, unit, start, onText }) {
   return (
     // A finger on the field is not a finger on the thing being moved.
     <div data-operation-number onPointerDown={keep} onPointerMove={keep} onPointerUp={keep} style={{
-      position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.FLOATING })}px`,
+      position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.OPERATION })}px`,
       display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 8px', zIndex: Z.edgePanel, whiteSpace: 'nowrap', pointerEvents: 'auto',
       background: COLOR.surface, border: `1px solid ${COLOR.border}`, borderRadius: '8px', color: COLOR.textPrimary, fontSize: '13px', fontFamily: 'system-ui, -apple-system, sans-serif',
     }}>

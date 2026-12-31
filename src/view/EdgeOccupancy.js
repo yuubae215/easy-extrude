@@ -274,6 +274,9 @@ export const BOTTOM_TIER = Object.freeze({
   FLOOR: 'floor',
   /** 端に密着する常設パネル (Outliner / N パネル)。余白を取らない。 */
   DOCK: 'dock',
+  /** 動いている操作の持ち物 (打つ数、寄せた先の提案)。操作の列のすぐ上で、開いた場には重なる —
+   *  操作のあいだ 3D を狭めない (#621)。 */
+  OPERATION: 'operation',
   /** 浮遊する要素 (StoryBar / ツアーカード)。DOCK + 余白。 */
   FLOATING: 'floating',
   /** Toast — 画面中央下で StoryBar / 場のヘッダと重なるので、その分だけ高く出る。 */
@@ -300,9 +303,13 @@ const BOTTOM_TIER_LIFT = Object.freeze({
   [BOTTOM_TIER.ABOVE_INFOBAR]: { toolbar: false, floor: false, gap: 0 },
   [BOTTOM_TIER.FLOOR]:         { toolbar: true, floor: false, gap: 0 },
   [BOTTOM_TIER.DOCK]:          { toolbar: true, floor: true,  gap: 0 },
+  [BOTTOM_TIER.OPERATION]:     { toolbar: true, floor: false, gap: EDGE_GAP },
   [BOTTOM_TIER.FLOATING]:      { toolbar: true, floor: true,  gap: EDGE_GAP },
   [BOTTOM_TIER.TOAST]:         { toolbar: true, floor: true,  gap: EDGE_GAP + CENTRE_BAR_RESERVE },
 })
+
+/** 打つ数の札 (`OperationNumber`) が段の上に占める高さと余白。提案の札はこの上に座る (#621)。 */
+export const OPERATION_NUMBER_RESERVE = 50 + EDGE_GAP
 
 /** これより低い欠けは文字キーボードではない (ブラウザの帯や丸め)。 */
 const KEYBOARD_MIN_HEIGHT = 120

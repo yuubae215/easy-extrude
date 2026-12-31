@@ -492,7 +492,9 @@ the screen said something that had stopped being true, or said nothing.
    alone writes: the running operation (`_runningNow`, throws on an operation without a row in `KEYS_IN`), else what the
    selection's own gates allow (#612). Do not add a hint anywhere else.
 4. **What a pointer can drag, a finger can type.** An operation that sets a number passes `typed(label, unit, state,
-   refresh)` to its toolbar row; `OperationNumber` draws the field (#621).
+   refresh)` to its toolbar row; `OperationNumber` draws the field (#621). It stands
+   on `BOTTOM_TIER.OPERATION`: over an open requirements panel, not over the 3D view that is left,
+   and the offer of the same Grab (`DragSuggestionTooltip`) sits above it, never on it.
 5. **A list, a check and a bar that speak of the same thing read the same function** (#613). A pass that still waits for a
    decision is `PASS_AWAITING`, never a plain pass.
 6. **"Out of reach" says how much and which way** — `moveToReach` asks the same survey again with the part moved (#615).
