@@ -1058,8 +1058,12 @@ export class AppController {
       this._recordTypedEdit(obj, 'Rotate', () => createSolidRotateCommand(
         obj, from, obj.orientation.clone(), at, obj._position.clone(), this._service, () => this._updateNPanel()))
     })
-    uiView.onSizeChange((axis, val) => {
-      if (val > 0 && val <= FARTHEST_PLACE) { this._faceExtrudeHandler.typeSize(axis, val); return }
+    uiView.onSizeChange((axis, val, which) => {
+      if (val > 0 && val <= FARTHEST_PLACE) {
+        if (this._activeObj instanceof Profile) this._typeSketchSize(axis, val)
+        else this._faceExtrudeHandler.typeSize(axis, val, which)
+        return
+      }
       this._uiView.showToast(`A size is more than 0 and at most ${FARTHEST_PLACE.toLocaleString('en-US')} mm.`, { type: 'warn' })
       this._updateNPanel()
     })
@@ -3805,6 +3809,28 @@ export class AppController {
     }
     this._hoveredEndpointIndex = null
     if (this._meshView) this._meshView.clearEndpointHover?.()
+  }
+
+  /** A drawn rectangle takes the width or depth that was typed (Issue 621). Its middle stays, as a box's does. */
+  _typeSketchSize(/** @type {'x'|'y'} */ axis, /** @type {number} */ size) {
+    const sketch = this._activeObj, rect = sketch.sketchRect
+    if (!rect || Math.abs(rect.p2[axis] - rect.p1[axis]) === size) return
+    const was = { p1: rect.p1.clone(), p2: rect.p2.clone() }, now = { p1: rect.p1.clone(), p2: rect.p2.clone() }
+    const middle = (was.p1[axis] + was.p2[axis]) / 2, side = Math.sign(was.p2[axis] - was.p1[axis]) || 1
+    now.p1[axis] = middle - side * size / 2
+    now.p2[axis] = middle + side * size / 2
+    const put = ({ p1, p2 }) => {
+      sketch.setRect(p1, p2)
+      sketch.meshView.showSketchRect(p1, p2)
+      if (this._activeObj === sketch && this._scene.selectionMode === 'edit') {
+        this._sketch.p1 = p1.clone()
+        this._sketch.p2 = p2.clone()
+        if (this._scene.editSubstate === '2d-extrude') this._applyExtrudePreview()
+      }
+      this._updateNPanel()
+    }
+    put(now)
+    this._commandStack.push({ label: 'Size', execute: () => put(now), undo: () => put(was) })
   }
 
   _enterEditMode2D() {

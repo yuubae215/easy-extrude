@@ -78,7 +78,8 @@ import {
   rejectProposal,
   PROPOSAL_STATE,
 } from '../context/Proposal.js'
-import { projectCriteriaLine, agreementGuards } from '../context/CriteriaLine.js'
+import { projectCriteriaLine, agreementGuards, lineStatus } from '../context/CriteriaLine.js'
+import { approvalRecord, approveDecision, unapproveDecision } from '../context/Approvals.js'
 import {
   tableConflict,
   removeAgendaItem,
@@ -590,18 +591,19 @@ export class ContextService extends EventEmitter {
    * `unapproveDecision` (§3.5).
    *
    * @param {string} ref — the Decision ref to approve
+   * @param {{by: string|null, at: string, condition?: string}} said — one row of `approvals[]` (ADR-256)
    * @param {object} viewContext
    * @returns {Promise<object>}
    */
-  approveDecision(ref, viewContext) {
-    const p = this.applyContextDoc(this._withDecisionStatus(ref, 'agreed'), viewContext)
+  approveDecision(ref, said, viewContext) {
+    const p = this.applyContextDoc(approveDecision(this._doc, ref, said), viewContext)
     this.emit('decisionApproved', { ref })
     return p
   }
 
   /** Reverse of `approveDecision` (`agreed → proposed`) — the undo path (§3.5). */
-  unapproveDecision(ref, viewContext) {
-    return this.applyContextDoc(this._withDecisionStatus(ref, 'proposed'), viewContext)
+  unapproveDecision(ref, at, viewContext) {
+    return this.applyContextDoc(unapproveDecision(this._doc, ref, at), viewContext)
   }
 
   // ── Ownership / proposals / agenda (ADR-104) ────────────────────────────────
@@ -657,7 +659,7 @@ export class ContextService extends EventEmitter {
    * they do not hold (U4).
    *
    * @param {string} ref
-   * @param {{decidedBy: string[], keyCardinality: number}} signature
+   * @param {{decidedBy: string[], keyCardinality: number, at: string, condition?: string}} signature
    */
   approveProposal(ref, signature, viewContext) {
     const p = this.applyContextDoc(
@@ -729,8 +731,8 @@ export class ContextService extends EventEmitter {
   }
 
   /** Undo of `settleAgendaItem` — the item and its Decision together. */
-  unsettleAgendaItem(ref, priorDecision, viewContext) {
-    return this.applyContextDoc(unsettleAgendaItem(this._doc, ref, priorDecision), viewContext)
+  unsettleAgendaItem(ref, priorDecision, at, viewContext) {
+    return this.applyContextDoc(unsettleAgendaItem(this._doc, ref, priorDecision, at), viewContext)
   }
 
   /** Undo of `closeAgendaItemUndecided`. */
@@ -795,6 +797,11 @@ export class ContextService extends EventEmitter {
   /** The criteria line as the floor reads it: status, version, history, menu (ADR-165 D4 / D5). */
   criteriaLine() {
     return projectCriteriaLine(this._doc ?? {})
+  }
+
+  /** Every approval on record, by what was approved (ADR-256). @returns {import('../context/Approvals.js').ApprovalEntry[]} */
+  approvalRecord() {
+    return this._doc ? approvalRecord(this._doc, lineStatus(this._doc).agreedBy) : []
   }
 
   /** Every reason settling this agenda item would be refused. */
@@ -1046,8 +1053,8 @@ export class ContextService extends EventEmitter {
   }
 
   /** The document with these values decided (ADR-219); it is not applied here. */
-  decidedWith(values, { rationale, by, keyring }) {
-    return decideTogether(this._doc, values, { rationale, by, keys: keyCardinality(keyring), conflicts: this._validatorResult.conflicts.map(c => c.ref) })
+  decidedWith(values, { rationale, by, keyring, at, condition }) {
+    return decideTogether(this._doc, values, { rationale, by, at, condition, keys: keyCardinality(keyring), conflicts: this._validatorResult.conflicts.map(c => c.ref) })
   }
 
   /** The sets of values kept to be compared (ADR-218), in the order they were kept. @returns {import('../context/ValueSets.js').ValueSet[]} */
@@ -1389,13 +1396,6 @@ export class ContextService extends EventEmitter {
   }
 
   /** A new document with `ref`'s Decision status set to `status` (immutable). */
-  _withDecisionStatus(ref, status) {
-    return {
-      ...this._doc,
-      decisions: (this._doc?.decisions ?? []).map(d => (d.ref === ref ? { ...d, status } : d)),
-    }
-  }
-
   /** Refs of Decisions currently approved (agreed/signed) — the projection gate. */
   _approvedRefs() {
     return approvedDecisionRefs(this._doc)

@@ -7,6 +7,7 @@ import { CRITERIA_CATEGORIES, CRITERIA_CATEGORY_LABELS, CRITERIA_ELEMENTS } from
 import { CRITERION_OPS } from '../../context/IntakeVocabulary.js'
 import { jobFunctionOf } from '../../context/ActorStance.js'
 import { COLOR } from '../../theme/tokens.js'
+import { ConditionField } from './ApprovalFields.jsx'
 import { DeltaChip, LandingFlash, usePrevOnChange } from '../Feedback/FeedbackPrimitives.jsx'
 import { questionRows } from '../../view/QuestionWords.js'
 import { listDelta, settledRefs } from '../../view/FeedbackMath.js'
@@ -433,19 +434,21 @@ function AgreementWidget({ onAnswer }) {
   const line      = useUIStore(s => s.context.criteriaLine)
   const callbacks = useUIStore(s => s.callbacks)
   useUIStore(s => s.context.keyring)   // re-render when keys change — the verdict depends on them
+  const [condition, setCondition] = useState('')
   const awaiting = line?.awaiting ?? []
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }} data-testid="agreement-widget">
       {line?.agreedBy?.length > 0 && (
         <div style={{ fontSize: '10px', color: COLOR.textSecondary }}>Agreed: {line.agreedBy.join(', ')}</div>
       )}
+      {awaiting.some(ref => callbacks.onCriteriaAgreementGuards?.(ref)?.ok) && <ConditionField value={condition} onChange={setCondition} />}
       {awaiting.map(ref => {
         const g = callbacks.onCriteriaAgreementGuards?.(ref) ?? { ok: false, reasons: [] }
         return (
           <div key={ref} style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
             <button
               disabled={!g.ok}
-              onClick={() => onAnswer({ actorRef: ref })}
+              onClick={() => { onAnswer({ actorRef: ref, condition }); setCondition('') }}
               title={g.ok ? `Agree to the line as ${ref}` : g.reasons.join(' ')}
               data-testid={`agree-${ref}`}
               style={{

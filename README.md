@@ -98,6 +98,7 @@ Coordinates follow ROS ([REP-103](https://www.ros.org/reps/rep-0103.html)): +X f
 | | |
 |---|---|
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How it's built — frontend → contract → backend |
+| [`docs/DATA_MODEL.md`](docs/DATA_MODEL.md) | What the data is and what points at what, as diagrams (in Japanese) |
 | [`docs/HELP.md`](docs/HELP.md) | How to do things in the app, with pictures |
 | [`docs/EVENTS.md`](docs/EVENTS.md) | All keyboard shortcuts and gestures |
 | [`docs/adr/`](docs/adr/) | Why it's built that way (Architecture Decision Records) |

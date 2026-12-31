@@ -81,6 +81,7 @@ const NOTHING_HERE = Object.freeze({ vertex: 'No corner here', edge: 'No edge he
 export function missText(miss, wanted) {
   switch (miss) {
     case PICK_MISS.NONE:     return wanted ? NOTHING_HERE[wanted] : 'Nothing to measure here'
+    case PICK_MISS.READING:  return 'Still reading the edges and faces of this shape. Try again in a moment'
     case PICK_MISS.IMPORTED: return 'An imported shape has only corners to measure'
     case PICK_MISS.CURVED_FACE: return 'This face is not flat: pick its round edge'
     case PICK_MISS.CURVED_EDGE: return 'Only straight and round edges can be measured'

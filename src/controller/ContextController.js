@@ -37,6 +37,9 @@
 import * as THREE from 'three'
 import { useUIStore } from '../store/uiStore.js'
 import { SCREEN_CLAIM } from '../view/ScreenClaim.js'
+import { ANSWER_KIND } from '../context/FormProjection.js'
+import { signedNow } from '../command/signedNow.js'
+import { addApproval, whyNotAdd, whyNotApprove } from '../context/Approvals.js'
 import { createApproveDecisionCommand } from '../command/ApproveDecisionCommand.js'
 import { createEditAdmissibleCommand } from '../command/EditAdmissibleCommand.js'
 import { createAnswerQuestionCommand } from '../command/AnswerQuestionCommand.js'
@@ -360,7 +363,8 @@ export class ContextController {
     registerCallback('onContextAuthor',          ()           => this.enterAuthoring())
     registerCallback('onContextRegionGhost',     ()           => this.enterRegionGhost())
     registerCallback('onSelectPlaced',           (id)         => this.selectPlaced(id))
-    registerCallback('onApproveContextDecision', (ref)        => this.approveDecision(ref))
+    registerCallback('onApproveContextDecision', (ref, said)  => this.approveDecision(ref, said))
+    registerCallback('onAddApproval',            (ref, said)  => this.addApproval(ref, said))
     registerCallback('onAnswerQuestion',         (ref, q, a)  => this.answerQuestion(ref, q, a))
     registerCallback('onAddDocEntry',            (type, data) => this.addDocEntry(type, data))
     registerCallback('onEditDocEntry',           (type, data) => this.editDocEntry(type, data))
@@ -384,7 +388,7 @@ export class ContextController {
     registerCallback('onHearingAddEndUser',      (actor)      => this.hearingAddEndUser(actor))
     registerCallback('onHearingStandAsEndUser',  (ref)        => this.hearingStandAsEndUser(ref))
     registerCallback('onHearingAnswer',          (answer)     => this.hearingAnswer(answer))
-    registerCallback('onHearingAgree',           (ref)        => this.hearingAgree(ref))
+    registerCallback('onHearingAgree',           (ref, cond)  => this.hearingAgree(ref, cond))
     registerCallback('onHearingChoose',          (id)         => this.hearingChoose(id))
     registerCallback('onProposalMarginRead',     (ref)        => this.readProposalMargin(ref))
     registerCallback('onProposalMarginReadGuards', (ref)      => this.marginReadGuardsFor(ref))
@@ -396,7 +400,7 @@ export class ContextController {
     // ── ADR-104 ownership / proposals / agenda ────────────────────────────────
     registerCallback('onProposalSubmitDraft',    (why, by)    => this.submitProposalDraft(why, by))
     registerCallback('onProposalDiscardDraft',   ()           => this.discardProposalDraft())
-    registerCallback('onProposalApprove',        (ref)        => this.approveProposal(ref))
+    registerCallback('onProposalApprove',        (ref, cond)  => this.approveProposal(ref, cond))
     registerCallback('onProposalWithdraw',       (ref)        => this.withdrawProposal(ref))
     registerCallback('onProposalReject',         (ref)        => this.rejectProposal(ref))
     // ── ADR-165 D5 the criteria line ──────────────────────────────────────────
@@ -404,7 +408,7 @@ export class ContextController {
     registerCallback('onLineChangePropose',      ({ target, from, to, rationale, by }) => this.proposeChange(target, from, to, rationale, by))
     registerCallback('onConflictTable',          (ref, by)    => this.tableConflict(ref, by))
     registerCallback('onRaiseGuards',            (ref)        => this._ctxService.raiseGuards(ref))
-    registerCallback('onAgendaSettle',           (ref, outcome) => this.settleAgendaItem(ref, outcome))
+    registerCallback('onAgendaSettle',           (ref, outcome, cond) => this.settleAgendaItem(ref, outcome, cond))
     registerCallback('onAgendaClose',            (ref, by)    => this.closeAgendaItemUndecided(ref, by))
     // A read, not a command: the panel asks the same predicate that decides, so
     // a disabled control always has the reason next to it (PHILOSOPHY #11 —
@@ -433,7 +437,7 @@ export class ContextController {
     registerCallback('onPlayPlace',              (index)      => this._many.playPlace(index))
     registerCallback('onDriveKind',              (ref, kind)  => this.setDriveKind(ref, kind))
     registerCallback('onChooseDecide',           ()           => this._many.choose('decide', 'decide'))
-    registerCallback('onDecideTogether',         (by, why)    => this.decideTogether(by, why))
+    registerCallback('onDecideTogether',         (by, why, cond) => this.decideTogether(by, why, cond))
     registerCallback('onStartTrialAgain',        ()           => this._many.startAgain())
     registerCallback('onChooseAnswer',           (ref)        => this._many.choose('answer', ref))
     registerCallback('onChooseGroup',            (name)       => this._many.choose('group', name))
@@ -1601,14 +1605,14 @@ export class ContextController {
   pulledSizeOf(id) {
     const ref = this._ctxService.loaded ? this._ctxService.refForSceneId(id) : null, body = this._ctrl._scene.getObject(id)
     if (!ref) return null
-    const size = sizeOfCorners(body.localCorners), middle = middleOfCorners(body.localCorners), doc = this._ctxService.getDoc()
-    const was = layoutForChecks(doc).entities.find(e => e.ref === ref).dimensions
-    const held = readSizes(doc, ref).find(({ axis }) => Math.abs(was[axis] - size[axis]) > 1e-3)
+    const size = sizeOfCorners(body.localCorners), middle = middleOfCorners(body.localCorners), doc = this._ctxService.getDoc(), inner = body.innerDimensions ?? null
+    const { dimensions: was, innerDimensions: wasInside } = layoutForChecks(doc).entities.find(e => e.ref === ref)
+    const held = readSizes(doc, ref).find(({ axis }) => Math.abs(was[axis] - size[axis]) > 1e-3 || (inner && wasInside && Math.abs(wasInside[axis] - inner[axis]) > 1e-3))
     if (held) {
       this._ctrl._uiView.showToast(`${held.says} decides that size of "${body.name}". Move the value to change it.`, { type: 'info' })
       return { write: null }
     }
-    return { write: () => this._recordDocEdit(d => setPulledSize(d, ref, { size, middle }), 'Face Extrude', 'Could not save the size').settled }
+    return { write: () => this._recordDocEdit(d => setPulledSize(d, ref, { size, middle, inner }), 'Face Extrude', 'Could not save the size').settled }
   }
 
   /**
@@ -2098,14 +2102,14 @@ export class ContextController {
   }
 
   /** Review: one end user agrees to the line — their own act, so their key is required. */
-  hearingAgree(ref) {
+  hearingAgree(ref, condition = '') {
     const g = this._ctxService.agreementGuards(ref, this._keyring)
     if (!g.ok) {
       this._ctrl._uiView.showToast(g.reasons.join(' '), { type: 'warn' })
       return
     }
     this._commitHearing(`Agree to the line (${ref})`, doc =>
-      applyQuestionAnswer(doc, { ref: 'hearing', target: ref, answerKind: 'agreement' }, { actorRef: ref }))
+      applyQuestionAnswer(doc, { ref: 'hearing', target: ref, answerKind: 'agreement' }, signedNow({ actorRef: ref, condition })))
   }
 
   /**
@@ -2941,12 +2945,15 @@ export class ContextController {
    * service's `contextChanged` event.
    *
    * @param {string} decisionRef — e.g. d_standoff (single), d_cell_joint (n-ary)
+   * @param {{by?: string|null, condition?: string}} [said]  who approves, and on what condition (ADR-256)
    */
-  approveDecision(decisionRef) {
+  approveDecision(decisionRef, { by = null, condition = '' } = {}) {
     if (!this.isNegotiation && this._valueBar?.decision !== decisionRef) return
     const ctrl = this._ctrl
+    const refusal = whyNotApprove(this._ctxService.getDoc(), by)
+    if (refusal) { ctrl._uiView.showToast(refusal, { type: 'warn' }); return }
 
-    const cmd = createApproveDecisionCommand(this._ctxService, decisionRef, this._viewContext())
+    const cmd = createApproveDecisionCommand(this._ctxService, decisionRef, { by, condition }, this._viewContext())
     cmd.execute()                       // mutates the doc → emits contextChanged → _reproject()
     ctrl._commandStack.push(cmd)        // post-hoc record (CODE_CONTRACTS push vs execute)
     ctrl._refreshUndoRedoState()
@@ -2954,6 +2961,19 @@ export class ContextController {
     const doc = this._ctxService.getDoc()
     const words = decisionWords((doc?.decisions ?? []).find(x => x.ref === decisionRef), doc?.variables)
     ctrl._uiView.showToast(`Approved: ${words || decisionRef}`, { type: 'info' })
+  }
+
+  /**
+   * One more person approves what is approved already: a row is added, and nothing else changes (ADR-256).
+   * @param {string} decisionRef
+   * @param {{by: string|null, condition?: string}} said
+   */
+  addApproval(decisionRef, said) {
+    const beforeDoc = this._ctxService.getDoc()
+    const refusal = whyNotAdd(beforeDoc, decisionRef, said.by)
+    if (refusal) { this._ctrl._uiView.showToast(refusal, { type: 'warn' }); return }
+    const afterDoc = addApproval(beforeDoc, decisionRef, signedNow(said))
+    return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, afterDoc, `Approval by ${said.by}`, this._viewContext()), 'Could not record the approval')
   }
 
   // ── Ownership / proposals / agenda (ADR-104) ─────────────────────────────────
@@ -3083,7 +3103,7 @@ export class ContextController {
    * and hands back the reasons. A refusal is shown, never swallowed: "the button
    * did nothing" is the worst failure shape (PHILOSOPHY #11 / ADR-065).
    */
-  approveProposal(proposalRef) {
+  approveProposal(proposalRef, condition = '') {
     const ctrl = this._ctrl
     const signature = this._ctxService.signatureForProposal(proposalRef, this._keyring)
     if (!signature) {
@@ -3092,7 +3112,7 @@ export class ContextController {
       return null
     }
 
-    const cmd = createApproveProposalCommand(this._ctxService, proposalRef, signature, this._viewContext())
+    const cmd = createApproveProposalCommand(this._ctxService, proposalRef, { ...signature, condition }, this._viewContext())
     return Promise.resolve(cmd.execute()).then(() => {
       ctrl._commandStack.push(cmd)
       ctrl._refreshUndoRedoState()
@@ -3219,12 +3239,13 @@ export class ContextController {
    * stays, on what is now decided.
    * @param {string|null} by  who decides; null only in a document that names nobody
    * @param {string} rationale
+   * @param {string} [condition]  on what condition, for the row of the approval (ADR-256)
    */
-  decideTogether(by, rationale) {
+  decideTogether(by, rationale, condition = '') {
     const values = this._many.values, bar = this._valueBar
     if (!values || !bar.told || bar.refusal) return
     const beforeDoc = this._ctxService.getDoc()
-    const afterDoc = this._ctxService.decidedWith(values, { rationale, by, keyring: this._keyring })
+    const afterDoc = this._ctxService.decidedWith(values, signedNow({ rationale, by, condition, keyring: this._keyring }))
     return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, afterDoc, 'Decide on the values together', this._viewContext()), 'Could not decide')
       .then(ok => { if (ok) this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together. Save the file to keep them.`, { type: 'info' }) })
   }
@@ -3554,7 +3575,7 @@ export class ContextController {
    * Settle a tabled conflict — needs every involved party's key (D5), and a value
    * and a reason when no Decision resolves the conflict yet (ADR-199 D2).
    */
-  settleAgendaItem(agendaRef, outcome = null) {
+  settleAgendaItem(agendaRef, outcome = null, condition = '') {
     const ctrl = this._ctrl
     const signature = this._ctxService.signatureForSettlement(agendaRef, this._keyring)
     const guards = this._ctxService.settlementGuards(agendaRef, this._keyring)
@@ -3563,7 +3584,7 @@ export class ContextController {
       ctrl._uiView.showToast(reasons.join(' '), { type: 'error' })
       return null
     }
-    const cmd = createSettleAgendaCommand(this._ctxService, agendaRef, signature, outcome, this._viewContext())
+    const cmd = createSettleAgendaCommand(this._ctxService, agendaRef, { ...signature, condition }, outcome, this._viewContext())
     return Promise.resolve(cmd.execute()).then(() => {
       ctrl._commandStack.push(cmd)
       ctrl._refreshUndoRedoState()
@@ -3602,7 +3623,7 @@ export class ContextController {
     if (!this.isNegotiation) return
     const ctrl = this._ctrl
     const beforeDoc = this._ctxService.getDoc()
-    const afterDoc  = applyQuestionAnswer(beforeDoc, question, answer)
+    const afterDoc  = applyQuestionAnswer(beforeDoc, question, question.answerKind === ANSWER_KIND.AGREEMENT ? signedNow(answer) : answer)
     const cmd = createAnswerQuestionCommand(this._ctxService, qRef, beforeDoc, afterDoc, this._viewContext())
     Promise.resolve(cmd.execute())
       .then(() => {
@@ -3787,6 +3808,7 @@ export class ContextController {
     // Document intake shows what was added, and its steps open on it, with the
     // floor closed (ADR-106 D4) — same edge (#480).
     ui.contextSetActors(doc?.actors ?? [])
+    ui.contextSetApprovals(this._ctxService.approvalRecord())
     ui.contextSetRequirements(doc?.requirements ?? [], doc?.given ?? [])
     // An arm showing a check's pose follows the answer (ADR-197 D10).
     this._ctrl._graspCtrl?.syncArmCheck?.()

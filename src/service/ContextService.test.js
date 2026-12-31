@@ -218,7 +218,7 @@ test('approveDecision flips status proposed→agreed in a NEW doc, never mutatin
   await svc.loadContext(doc, VC)
 
   const before = svc.getDoc()
-  await svc.approveDecision('d_standoff', VC)
+  await svc.approveDecision('d_standoff', { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
 
   // input doc untouched (PHILOSOPHY #6)
   assert.equal(doc.decisions.find(d => d.ref === 'd_standoff').status, 'proposed')
@@ -233,7 +233,7 @@ test('approveDecision does NOT regenerate the scene (geometry invariant under st
   await svc.loadContext(conflict(), VC)
   assert.equal(scene.calls.length, 1) // only the initial load
 
-  await svc.approveDecision('d_standoff', VC)
+  await svc.approveDecision('d_standoff', { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
   assert.equal(scene.calls.length, 1) // no re-import
 })
 
@@ -244,7 +244,7 @@ test('approveDecision emits contextChanged and decisionApproved', async () => {
   const events = []
   svc.on('contextChanged',  () => events.push('contextChanged'))
   svc.on('decisionApproved', ({ ref }) => events.push(`decisionApproved:${ref}`))
-  await svc.approveDecision('d_standoff', VC)
+  await svc.approveDecision('d_standoff', { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
 
   assert.ok(events.includes('contextChanged'))
   assert.ok(events.includes('decisionApproved:d_standoff'))
@@ -257,17 +257,17 @@ test('approvedRefs gate is doc-derived: matrix cell goes proposed → resolved o
   const cellKey = 'vision_engineer|v_camera_standoff'
   assert.equal(svc.projectMatrix().cells[cellKey].state, 'proposed')
 
-  await svc.approveDecision('d_standoff', VC)
+  await svc.approveDecision('d_standoff', { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
   assert.equal(svc.projectMatrix().cells[cellKey].state, 'resolved')
 })
 
 test('unapproveDecision reverses approval (agreed → proposed) — the undo path', async () => {
   const svc = new ContextService(fakeScene())
   await svc.loadContext(conflict(), VC)
-  await svc.approveDecision('d_standoff', VC)
+  await svc.approveDecision('d_standoff', { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
   assert.equal(svc.getDoc().decisions.find(d => d.ref === 'd_standoff').status, 'agreed')
 
-  await svc.unapproveDecision('d_standoff', VC)
+  await svc.unapproveDecision('d_standoff', '2026-12-31T00:00:00Z', VC)
   assert.equal(svc.getDoc().decisions.find(d => d.ref === 'd_standoff').status, 'proposed')
   assert.equal(svc.projectMatrix().cells['vision_engineer|v_camera_standoff'].state, 'proposed')
 })
@@ -295,7 +295,7 @@ test('conflictsChanged fires only when the conflict set actually differs', async
   svc.on('conflictsChanged', () => { fired++ })
   // Approving a decision does not change validateContext().conflicts (resolvedBy
   // is set independent of status) → no conflictsChanged.
-  await svc.approveDecision('d_standoff', VC)
+  await svc.approveDecision('d_standoff', { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
   assert.equal(fired, 0)
 })
 
@@ -505,11 +505,11 @@ test('approving walks from the single value to the joint one, with what each var
   assert.equal(first.left, 1)
   assert.deepEqual(first.values.map(v => v.ref), ['v_camera_standoff'])
   assert.ok(first.values[0].description && first.values[0].unit && first.rationale)
-  await service.approveDecision('d_standoff', VC)
+  await service.approveDecision('d_standoff', { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
   const joint = service.approvalOf('v_robot_base_x')
   assert.equal(joint.decision, 'd_cell_joint')
   assert.equal(joint.left, 0)
   assert.ok(joint.values.length > 1)
-  await service.approveDecision('d_cell_joint', VC)
+  await service.approveDecision('d_cell_joint', { by: 'vision_engineer', at: '2026-12-31T00:00:00Z' }, VC)
   assert.equal(service.approvalOf('v_robot_base_x'), null)
 })

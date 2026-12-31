@@ -19,7 +19,7 @@ import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { isZone }          from '../domain/zone.js'
 import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
-import { isContainer, sizeOfCorners } from '../domain/hollowBody.js'
+import { sizeOfCorners } from '../domain/hollowBody.js'
 import { flowNodeOf } from '../domain/flowNode.js'
 import { routeTrafficOf } from '../domain/traffic.js'
 import { SpatialLink }     from '../domain/SpatialLink.js'
@@ -148,7 +148,7 @@ export class UIStateManager {
       const { p1, p2 } = obj.sketchRect
       const centroid = new THREE.Vector3((p1.x + p2.x) / 2, (p1.y + p2.y) / 2, 0)
       const dims = new THREE.Vector3(Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y), 0)
-      ctrl._uiView.updateNPanel(centroid, dims, obj.name, obj.description ?? '')
+      ctrl._uiView.updateNPanel(centroid, dims, obj.name, obj.description ?? '', { sketchSize: { x: dims.x, y: dims.y } })
       return
     }
 
@@ -202,8 +202,8 @@ export class UIStateManager {
       // world box above is not W/D/H once the body is turned. A tray adds its cavity.
       bodySize:  obj instanceof Solid ? sizeOfCorners(obj.localCorners) : null,
       turnedBy:  obj instanceof Solid || obj instanceof ImportedMesh ? degreesOf(obj.orientation) : null,
-      // Typed, its faces are pulled (#621). A tray's walls would have to go along.
-      sizeEditable: obj instanceof Solid && !isContainer(obj),
+      // Typed, its faces are pulled, and a tray's walls go along (#621).
+      sizeEditable: obj instanceof Solid,
       innerSize: obj instanceof Solid ? (obj.innerDimensions ?? null) : null,
       locationEditable,
       // The frame it is placed from (ADR-231); null when only the screen holds it.

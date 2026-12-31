@@ -12,6 +12,7 @@ import { hearingHistory, isRespondentFrozen, trialsOfActor } from '../../context
 import { gapOf, GAP, GAP_MARK } from '../../view/CriteriaGapMath.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
+import { ConditionField } from './ApprovalFields.jsx'
 import { MixRadar } from './MixRadar.jsx'
 import { expectationScaleOf, sliderRest, WEIGHT_SLIDER } from '../../view/CriteriaScale.js'
 import { LINE_STANCE, STANCE_WORDS } from '../../view/LineStance.js'
@@ -462,6 +463,7 @@ export function AgreementReview({ doc, callbacks }) {
   const census = countUnheard(doc)
   const line = lineStatus(doc)
   const agreed = line.status !== LINE_STATUS.HEARING
+  const [condition, setCondition] = useState('')
   return (
     <div data-testid="hearing-review">
       <div style={text('10px', COLOR.textPrimary)}>
@@ -470,6 +472,7 @@ export function AgreementReview({ doc, callbacks }) {
           : census.started ? `${census.count} answers are still blank — the criteria cannot be agreed yet.`
           : 'No end users yet.'}
       </div>
+      {!agreed && endUsersOf(doc).some(u => callbacks.onCriteriaAgreementGuards?.(u.ref)?.ok) && <ConditionField value={condition} onChange={setCondition} />}
       {endUsersOf(doc).map(u => {
         const blanks = census.blanks.filter(b => b.actor === u.ref).length
         const done = line.agreedBy.includes(u.ref)
@@ -480,7 +483,7 @@ export function AgreementReview({ doc, callbacks }) {
               {u.name ?? u.ref} — {blanks ? `${blanks} blank` : 'answered'}{done ? ' · agreed' : ''}
             </span>
             {g && (
-              <button style={button(!g.ok)} disabled={!g.ok} title={g.reasons.join(' ')} onClick={() => callbacks.onHearingAgree?.(u.ref)}>
+              <button style={button(!g.ok)} disabled={!g.ok} title={g.reasons.join(' ')} onClick={() => { callbacks.onHearingAgree?.(u.ref, condition); setCondition('') }}>
                 Agree as {u.ref}
               </button>
             )}

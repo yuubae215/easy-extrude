@@ -137,7 +137,9 @@ test('what a worker read is the same after the trip, and an old reading is not t
   const shape = new ImportedMesh('a', 'a', null)
   shape.setMesh(positions, indices)
   const asked = shape.unreadMesh
+  shape.elementsOnTheWay = true
   shape.adoptElements(asked, back)
+  assert.equal(shape.elementsOnTheWay, false)
   assert.equal(shape.elements, back)
   assert.equal(shape.unreadMesh, null)
   shape.setMesh(positions, indices)

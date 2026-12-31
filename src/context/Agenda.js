@@ -41,6 +41,7 @@
  */
 
 import { ownerOf, TARGET_KIND, isOwnerUndeclared, isOwnerlessDeclared } from './Ownership.js'
+import { APPROVAL_OF, withApprovals, withoutApprovals } from './Approvals.js'
 import { PROPOSAL_STATE } from './Proposal.js'
 import {
   isLineProposal, requiredApprovers, marginNeedsReading, marginSentence, marginIsStale, marginReadBy,
@@ -268,12 +269,14 @@ function withAgendaState(/** @type {ContextDoc} */ ctx, ref, state, extra = {}) 
  *
  * @param {ContextDoc} ctx
  * @param {string} ref
- * @param {{decidedBy: string[], keyCardinality: number}} signature
+ * @param {{decidedBy: string[], keyCardinality: number, at: string, condition?: string}} signature
+ *   `at` and `condition` go to one row of `approvals[]` for each of them (ADR-256)
  * @param {{nominal: number|object, rationale: string}|null} [outcome]  read only
  *   when no Decision resolves the conflict yet; then required
  * @returns {object} a new context object
  */
-export function settleAgendaItem(ctx, ref, { decidedBy, keyCardinality }, outcome = null) {
+export function settleAgendaItem(ctx, ref, signature, outcome = null) {
+  const { decidedBy, keyCardinality } = signature
   if (!decidedBy?.length) {
     throw new Error(`[Agenda] settling "${ref}" needs at least one held key (ADR-104 D5 / U4)`)
   }
@@ -283,6 +286,7 @@ export function settleAgendaItem(ctx, ref, { decidedBy, keyCardinality }, outcom
   if (!existing && (outcome?.nominal == null || !outcome.rationale?.trim())) {
     throw new Error(`[Agenda] "${item.conflict}" has no decision yet — settling "${ref}" needs a value and a reason (ADR-199 D2)`)
   }
+  /** @type {import('../types/context-doc').Decision} */
   const decision = existing
     ? { ...existing, status: APPROVED_DECISION_STATUS.has(existing.status) ? existing.status : 'agreed' }
     : {
@@ -299,23 +303,24 @@ export function settleAgendaItem(ctx, ref, { decidedBy, keyCardinality }, outcom
     keyCardinalityAtDecision: keyCardinality,
     decision: decision.ref,
   })
-  return {
+  return withApprovals({
     ...settled,
     decisions: existing
       ? ctx.decisions.map(d => (d === existing ? decision : d))
       : [...(ctx.decisions ?? []), decision],
-  }
+  }, { kind: APPROVAL_OF.DECISION, ref: decision.ref }, decidedBy, signature)
 }
 
 /**
  * Reverse `settleAgendaItem` — the **undo** path only. The item reopens and its
  * Decision goes back to `priorDecision`, or away when settling wrote it (`null`).
+ * The rows given `at` that time go too.
  */
-export function unsettleAgendaItem(/** @type {ContextDoc} */ ctx, ref, priorDecision) {
+export function unsettleAgendaItem(/** @type {ContextDoc} */ ctx, ref, priorDecision, /** @type {string} */ at) {
   const { decision } = findAgendaItem(ctx, ref) ?? {}
   if (!decision) throw new Error(`[Agenda] "${ref}" names no decision to take back`)
   return {
-    ...restoreAgendaState(ctx, ref, AGENDA_STATE.OPEN),
+    ...restoreAgendaState(withoutApprovals(ctx, { kind: APPROVAL_OF.DECISION, ref: decision }, { at }), ref, AGENDA_STATE.OPEN),
     decisions: priorDecision
       ? ctx.decisions.map(d => (d.ref === decision ? priorDecision : d))
       : ctx.decisions.filter(d => d.ref !== decision),

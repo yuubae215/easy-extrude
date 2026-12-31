@@ -111,8 +111,10 @@ function liesOn(quad, p) {
  * @returns {PickAnswer}
  */
 export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx, marked = null }) {
-  const shown  = [...objects].filter(([, o]) => isShown(o))
-  const meshes = shown.flatMap(([, o]) => o.meshView?.cuboid ? [o.meshView.cuboid] : [])
+  const drawn  = [...objects].filter(([, o]) => isShown(o))
+  // One that is still being read hides what is behind it, and has nothing to pick yet.
+  const shown  = drawn.filter(([, o]) => !o.elementsOnTheWay)
+  const meshes = drawn.flatMap(([, o]) => o.meshView?.cuboid ? [o.meshView.cuboid] : [])
   const objectOf = (id) => objects.get(id)
   const caster = new Raycaster()
   const aim = (x, y) => {
@@ -211,7 +213,8 @@ export function pickForMeasure({ objects, sx, sy, camera, filter, first, edgePx,
   }
 
   const front = aim(sx, sy)
-  const [id, body] = front ? shown.find(([, o]) => o.meshView?.cuboid === front.object) : []
+  const [id, body] = front ? drawn.find(([, o]) => o.meshView?.cuboid === front.object) : []
+  if (body?.elementsOnTheWay) return { pick: null, miss: PICK_MISS.READING }
   const imported = body && !body.vertices && !body.elements
 
   if (may(FACE) && front) {

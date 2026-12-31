@@ -349,6 +349,7 @@ export class UIViewBridge {
       centroid: { x: centroid.x, y: centroid.y, z: centroid.z },
       dimensions: { x: dimensions.x, y: dimensions.y, z: dimensions.z },
       bodySize:             options.bodySize            ?? null,
+      sketchSize:           options.sketchSize          ?? null,
       innerSize:            options.innerSize           ?? null,
       sizeEditable:         options.sizeEditable        ?? false,
       turnedBy:             options.turnedBy            ?? null,

@@ -1,3 +1,5 @@
+import { signedNow } from './signedNow.js'
+
 /**
  * CloseAgendaCommand — the two ways a tabled conflict leaves the floor
  * (ADR-104 D4 / D5 / U4).
@@ -27,7 +29,7 @@
 /**
  * @param {import('../service/ContextService.js').ContextService} ctxService
  * @param {string} ref — the agenda-item ref
- * @param {{decidedBy: string[], keyCardinality: number}} signature — from
+ * @param {{decidedBy: string[], keyCardinality: number, condition?: string, at?: string}} signature — from
  *   `signatureForSettlement()`; `null` there means the settlement is refused
  * @param {{nominal: number|object, rationale: string}|null} outcome — the value and
  *   reason, when the conflict has no Decision yet
@@ -40,14 +42,15 @@ export function createSettleAgendaCommand(ctxService, ref, signature, outcome, v
       'Call ContextService.signatureForSettlement(ref, keyring) and show its guard reasons ' +
       'instead of settling unsigned (ADR-104 D5 / PHILOSOPHY #11).')
   }
+  const said = signedNow(signature)
   let priorDecision = null
   return {
     label: `Decide ${ref}`,
     execute() {
       priorDecision = ctxService.decisionForItem(ref)
-      return ctxService.settleAgendaItem(ref, signature, outcome, viewContext)
+      return ctxService.settleAgendaItem(ref, said, outcome, viewContext)
     },
-    undo()    { return ctxService.unsettleAgendaItem(ref, priorDecision, viewContext) },
+    undo()    { return ctxService.unsettleAgendaItem(ref, priorDecision, said.at, viewContext) },
   }
 }
 

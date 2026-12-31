@@ -27,6 +27,7 @@ import { NOTHING_TO_RESOLVE } from '../../view/SettlementLine.js'
  * @param {Array}    props.clusters — negotiationClusters (R7 output)
  * @param {string|null} props.filter — selected actor ref (persona filter)
  * @param {(decisionRef:string)=>void} props.onApprove — approve handler
+ * @param {string|null} [props.approveBlocked] — why no step can be approved yet (who approves is not said)
  * @param {object[]|null} [props.checks] — the document's checks with their verdicts
  * @param {(sceneId:string)=>void} [props.onSelectPlaced] — select a thing the step's value places.
  *   A step carries `placed` only where a 3D scene is behind it; without it nothing is said.
@@ -34,7 +35,7 @@ import { NOTHING_TO_RESOLVE } from '../../view/SettlementLine.js'
 
 const shortActor = (ref) => ref.split('_')[0]
 
-export function NegotiationClusterView({ order, clusters, filter, onApprove, checks = null, onSelectPlaced }) {
+export function NegotiationClusterView({ order, clusters, filter, onApprove, approveBlocked = null, checks = null, onSelectPlaced }) {
   // Proof-feedback wiring (ADR-062 Phase 3): approval flows through the
   // CommandStack and re-projects this order; the flash on a freshly-settled
   // step and the unsettled-count delta chip only display that fact. Hooks run
@@ -125,7 +126,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove, che
                 ) : step.resolvedBy ? (
                   (() => {
                     const unmet = step.dependsOn.filter(d => !approvedByRef[d])
-                    const ready = unmet.length === 0
+                    const ready = unmet.length === 0 && !approveBlocked
                     return (
                       <>
                         <button
@@ -133,7 +134,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove, che
                           disabled={!ready}
                           title={ready
                             ? `Approve ${step.resolvedBy} — it decides ${step.variables.join(' + ')}`
-                            : `Approve ${unmet.map(names).join(', ')} first`}
+                            : unmet.length ? `Approve ${unmet.map(names).join(', ')} first` : approveBlocked}
                           style={{
                             padding: '3px 9px', borderRadius: '4px', fontSize: '10px',
                             fontFamily: 'inherit', cursor: ready ? 'pointer' : 'not-allowed',
@@ -146,7 +147,7 @@ export function NegotiationClusterView({ order, clusters, filter, onApprove, che
                         </button>
                         {!ready && (
                           <div style={{ fontSize: '10px', color: '#c8923a', marginTop: '2px' }}>
-                            ← Approve {unmet.map(names).join(', ')} first
+                            {unmet.length ? <>← Approve {unmet.map(names).join(', ')} first</> : approveBlocked}
                           </div>
                         )}
                       </>

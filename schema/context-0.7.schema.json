@@ -94,6 +94,13 @@
         "$ref": "#/$defs/outcome"
       }
     },
+    "approvals": {
+      "description": "ADR-256 (additive within context/0.7): one row for each approval, only ever added. A decision that takes a new number keeps the rows of the old one. Absent = nothing was approved since rows are kept; what was approved before has no row, and its date is unknown. Meaning (the thing approved and the person are in the document) is R18.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/approval"
+      }
+    },
     "decisions": {
       "type": "array",
       "items": {
@@ -759,6 +766,64 @@
           "description": "ADR-104 U4. How many keys were held when this receipt was written. Never a gate — later arrivals do not invalidate past decisions; the count is kept so that 'decided while only one party was in the room' stays visible, because that context cannot be re-derived afterwards.",
           "type": "integer",
           "minimum": 0
+        }
+      }
+    },
+    "approval": {
+      "description": "ADR-256. Who approved what, when, and on what condition.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "of",
+        "at"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^ap_[1-9][0-9]*$"
+        },
+        "of": {
+          "description": "What was approved: a decision or a proposal by its ref, or the end users' criteria by their version. The receipt of an approved proposal has no rows of its own.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "decision",
+                "proposal",
+                "criteria"
+              ]
+            },
+            "ref": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "by": {
+          "description": "The actor who approved. Absent = the document named nobody.",
+          "type": "string"
+        },
+        "at": {
+          "description": "When, in UTC.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+        },
+        "values": {
+          "description": "For a decision: the values it had then, by what it decides. A number, or one per axis. Different from the decision's own = approved before it was changed.",
+          "type": "object",
+          "additionalProperties": true
+        },
+        "condition": {
+          "description": "On what condition, in the approver's words. Absent = none was said. No check reads it.",
+          "type": "string"
         }
       }
     },

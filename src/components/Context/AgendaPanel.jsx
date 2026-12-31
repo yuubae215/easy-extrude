@@ -10,6 +10,8 @@ import { glossary, explainTerm, TERM } from '../../view/Glossary.js'
 import { COLOR } from '../../theme/tokens.js'
 import { TermHint } from '../Chrome/TermHint.jsx'
 import { ActorPicker, useActingActor } from './ActorPicker.jsx'
+import { ConditionField } from './ApprovalFields.jsx'
+import { ApprovalRecord } from './ApprovalRecord.jsx'
 import { RAISE_ANCHOR } from './RaiseConflict.jsx'
 import { FLOOR_TAB } from '../../view/FloorTabs.js'
 import { RangePicture } from './RangePicture.jsx'
@@ -298,6 +300,7 @@ function DecideConflict({ row, guards, actors, form, requirements, given, variab
   const rowRef = useRef(/** @type {HTMLDivElement|null} */ (null))
   const [value, setValue] = useState({})
   const [why, setWhy] = useState('')
+  const [condition, setCondition] = useState('')
   const touch = isNarrowViewport()
   const { conflict, decision } = guards
   const unit = conflict ? unitOfVariable(variables, conflict.variable) : undefined
@@ -350,9 +353,10 @@ function DecideConflict({ row, guards, actors, form, requirements, given, variab
           <TrialIn3D places={guards.places} trial={shown} />
         </OutcomeFields>
       )}
+      {guards.ok && <ConditionField value={condition} onChange={setCondition} />}
       <button
         data-decide={row.subject}
-        onClick={() => callbacks.onAgendaSettle?.(row.ref, outcome)}
+        onClick={() => callbacks.onAgendaSettle?.(row.ref, outcome, condition)}
         disabled={!ready}
         title={ready ? explainTerm(TERM.DECIDE) : reasons.join(' ')}
         style={{
@@ -398,6 +402,7 @@ function DecidedValue({ row, matrix, variables }) {
 function AgendaRow({ row, guards, actors, keyring, ctx, callbacks }) {
   // Closing names who closed it, so nobody is assumed (#483).
   const [closer, setCloser] = useActingActor(actors, keyring)
+  const [condition, setCondition] = useState('')
   const style = STATE_STYLE[row.state] ?? STATE_STYLE[AGENDA_STATE.OPEN]
   const isProposal = row.source === AGENDA_SOURCE.PROPOSAL
   const open = row.state === AGENDA_STATE.OPEN
@@ -431,8 +436,9 @@ function AgendaRow({ row, guards, actors, keyring, ctx, callbacks }) {
           {!isProposal && guards && (
             <DecideConflict row={row} guards={guards} actors={actors} form={ctx.form ?? []} requirements={ctx.requirements ?? []} given={ctx.given ?? []} trial={ctx.trial} variables={ctx.variables ?? []} callbacks={callbacks} />
           )}
+          {isProposal && !blocked && <ConditionField value={condition} onChange={setCondition} />}
           {isProposal && <button
-            onClick={() => callbacks.onProposalApprove?.(row.ref)}
+            onClick={() => { callbacks.onProposalApprove?.(row.ref, condition); setCondition('') }}
             disabled={blocked}
             title={blocked ? reason : 'Approve: the value changes and the decision record is saved with it'}
             style={{
@@ -557,6 +563,8 @@ export function AgendaPanel() {
           callbacks={callbacks}
         />
       ))}
+
+      <ApprovalRecord />
     </div>
   )
 }

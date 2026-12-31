@@ -63,11 +63,11 @@ export function isContainer(body) {
 }
 
 /**
- * Why a tray cannot enter Edit Mode — quest-phrased. Resizing a tray on screen is
- * 未実装 (DEF-055): it has to move outer and inner together, which is undecided.
+ * Why a tray cannot enter Edit Mode — quest-phrased. Its sizes are typed (`trayAfterTyping`);
+ * pulling its faces is 未実装 (DEF-055): a face of the shell is not a face of the body.
  */
 export const CONTAINER_EDIT_DEFERRED_REASON =
-  'Edit Mode is not available for a tray yet: its faces are the shell, and resizing it means changing the outer and inner size together. Change "dimensions" / "innerDimensions" in the layout for now.'
+  'Edit Mode is not available for a tray yet: its faces are the shell. Type its outer and inner sizes in Properties.'
 
 /** @param {any} v */
 export function isSize(v) {
@@ -138,6 +138,25 @@ export function trayNormalFormGap(outer) {
       `swap x and y and turn it 90° about +z with "rotation"`
   }
   return null
+}
+
+/**
+ * A tray after one of its numbers was typed (Issue 621). Outside: the walls and the floor keep their
+ * thickness, as when a value moves the size (ADR-240). Inside: the outside stays, and the wall or the floor
+ * takes the difference.
+ * @param {{outer: Vec3, inner: Vec3}} tray
+ * @param {'x'|'y'|'z'} axis @param {number} size  mm @param {boolean} inside  is it the inner size that was typed?
+ * @returns {{outer: Vec3, inner: Vec3, refusal: string|null}}  `refusal` — why it cannot be, in the words of the screen
+ */
+export function trayAfterTyping({ outer, inner }, axis, size, inside) {
+  const { word } = DIMENSION_WORDS.find(d => d.axis === axis), wall = outer[axis] - inner[axis], num = (/** @type {number} */ n) => +n.toFixed(3)
+  const next = inside ? { outer, inner: { ...inner, [axis]: size } } : { outer: { ...outer, [axis]: size }, inner: { ...inner, [axis]: size - wall } }
+  if (hollowBodyGap(next.outer, next.inner)) {
+    return { ...next, refusal: inside ? `The inner ${word} has to be less than the outer ${word}, ${num(outer[axis])} mm.`
+      : `The outer ${word} has to be more than ${num(wall)} mm: ${axis === 'z' ? 'its bottom is' : 'its two walls together are'} that thick.` }
+  }
+  if (trayNormalFormGap(next.outer)) return { ...next, refusal: `A tray’s W is never less than its D: W ${num(next.outer.x)}, D ${num(next.outer.y)}. For a tray that is longer the other way, turn it by 90°.` }
+  return { ...next, refusal: null }
 }
 
 /**

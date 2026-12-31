@@ -73,6 +73,7 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 - [Write down what the cell has to do](#write-down-what-the-cell-has-to-do)
 - [Decide between requirements that disagree](#decide-between-requirements-that-disagree)
+- [See who approved what, when, and on what condition](#see-who-approved-what-when-and-on-what-condition)
 - [See or change what is still open, in 3D](#see-or-change-what-is-still-open-in-3d)
 - [Keep how a project turned out, and compare it with others](#keep-how-a-project-turned-out-and-compare-it-with-others)
 
@@ -623,6 +624,20 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b>.
 2. Look at who wants what, choose a value and press <b>Decide</b>.
+
+### See who approved what, when, and on what condition
+
+**With a mouse**
+
+1. <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b>, then <b>Floor</b>. <b>Approvals on record</b> is at the end.
+2. One more person approves the same value: <b>Add an approval</b>.
+3. An approval from before dates were kept is listed with no date.
+
+**On a phone**
+
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b>, then <b>Floor</b>. <b>Approvals on record</b> is at the end.
+2. One more person approves the same value: <b>Add an approval</b>.
+3. An approval from before dates were kept is listed with no date.
 
 ### See or change what is still open, in 3D
 

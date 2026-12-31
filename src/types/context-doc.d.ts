@@ -45,6 +45,10 @@ export interface ContextDSL {
    * ADR-254 (additive within context/0.7): how the project turned out, one row for each time it was recorded. Each is a copy of that day on purpose: it refers to nothing in the document and nothing reads it to decide. Cardinality 0..N. Meaning is R18.
    */
   outcomes?: Outcome[];
+  /**
+   * ADR-256 (additive within context/0.7): one row for each approval, only ever added. A decision that takes a new number keeps the rows of the old one. Absent = nothing was approved since rows are kept; what was approved before has no row, and its date is unknown. Meaning (the thing approved and the person are in the document) is R18.
+   */
+  approvals?: Approval[];
   decisions?: Decision[];
   /**
    * ADR-104 D3. What an edit gesture becomes when its author holds no key for the claim's owner: a stored diff plus a rationale. Cardinality 0..N — several proposals may stand against the same claim at once; approval carries the optimistic-locking guard (from === current value, U2) rather than last-write-wins.
@@ -413,6 +417,38 @@ export interface OutcomeNumber {
      */
     basis: "derived" | "declared" | "measured";
   };
+}
+/**
+ * ADR-256. Who approved what, when, and on what condition.
+ */
+export interface Approval {
+  ref: string;
+  /**
+   * What was approved: a decision or a proposal by its ref, or the end users' criteria by their version. The receipt of an approved proposal has no rows of its own.
+   */
+  of: {
+    kind: "decision" | "proposal" | "criteria";
+    ref?: string;
+    version?: number;
+  };
+  /**
+   * The actor who approved. Absent = the document named nobody.
+   */
+  by?: string;
+  /**
+   * When, in UTC.
+   */
+  at: string;
+  /**
+   * For a decision: the values it had then, by what it decides. A number, or one per axis. Different from the decision's own = approved before it was changed.
+   */
+  values?: {
+    [k: string]: unknown;
+  };
+  /**
+   * On what condition, in the approver's words. Absent = none was said. No check reads it.
+   */
+  condition?: string;
 }
 export interface Decision {
   ref: string;

@@ -151,13 +151,15 @@ export function unlinkSize(doc, ref, axis) {
  * the body stays where it was, and so does what is fastened to it. A size a value decides is not
  * written: it is changed by its value only.
  * @param {ContextDoc} doc @param {string} ref
- * @param {{size: import('../domain/hollowBody.js').Vec3, middle: import('../domain/hollowBody.js').Vec3}} pulled  `middle` — from where it was, along the body's own axes
+ * @param {{size: import('../domain/hollowBody.js').Vec3, middle: import('../domain/hollowBody.js').Vec3, inner?: import('../domain/hollowBody.js').Vec3|null}} pulled
+ *   `middle` — from where it was, along the body's own axes; `inner` — the inside of a tray
  * @returns {ContextDoc} new doc
  */
-export function setPulledSize(doc, ref, { size, middle }) {
+export function setPulledSize(doc, ref, { size, middle, inner = null }) {
   const clone = structuredClone(doc), body = entityOf(clone, ref)
   if (!body || AXES.some(a => markerOf(body.dimensions?.[a]) && Math.abs(numberOf(body.dimensions[a], doc) - size[a]) > SAME)) return clone
   for (const a of AXES) if (!markerOf(body.dimensions?.[a])) body.dimensions = { ...body.dimensions, [a]: tidy(size[a]) }
+  if (inner && body.innerDimensions) for (const a of AXES) if (!markerOf(body.innerDimensions[a])) body.innerDimensions = { ...body.innerDimensions, [a]: tidy(inner[a]) }
   const { layout } = clone.specification, went = rotateVec3(middle, valuesForChecks({ rotation: body.rotation ?? IDENTITY }, doc).rotation)
   const shift = (/** @type {object} */ at, /** @type {object} */ by) => { for (const a of AXES) if (Math.abs(by[a]) > SAME) at[a] = moved(at[a], by[a]) }
   if (body.position) shift(body.position, went)

@@ -12,6 +12,7 @@ test('the next step is in reach of a finger and lands where it says', async ({ p
   await expect.poll(() => store(page, 'return !!s.context.variableStandings')).toBe(true)
   await store(page, 's.callbacks.onContextNegotiate()')
   await page.locator('[data-floor-tabs]').getByRole('button', { name: /^Cluster/ }).tap()
+  await page.getByLabel('Who approves').selectOption({ index: 1 })
   await page.getByRole('button', { name: 'Approve · d_footprint' }).tap()
   await page.getByRole('button', { name: 'Approve · d_standoff' }).tap()
 

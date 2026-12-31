@@ -44,5 +44,8 @@ export const SIZE_CHANGE_NOTE = Object.freeze({
   coarse: 'Type a size, or pull a face: tap Edit, then Face, then drag it.',
 })
 
+/** What the size fields of a tray say: which of its two sizes takes the walls along (#621). */
+export const TRAY_SIZE_NOTE = 'The walls and the bottom keep their thickness when an outer size changes. An inner size changes them.'
+
 /** @param {boolean} finePointer  `hasFinePointer()` */
 export const sizeChangeNote = (finePointer) => SIZE_CHANGE_NOTE[finePointer ? 'fine' : 'coarse']

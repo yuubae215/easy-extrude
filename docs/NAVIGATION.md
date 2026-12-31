@@ -84,6 +84,7 @@ ADR の正準インデックスは `docs/adr/README.md` (`/adr <topic>` で検�
 | 取り込んだ形を測る / 直径 / `⌀` / 半径 / 円の中心 / `This face is not flat` | **ADR-220**, `src/domain/meshElements.js`, `src/domain/ImportedMesh.js` (`elementAt`), `src/controller/snap/MeasurePicking.js` |
 | STEP / `Import STEP` / 取り込み / 上の軸 / `Which way is up` / occt-import-js / LGPL | **ADR-217**, `src/domain/stepImport.js`, `src/controller/StepImportController.js`, `src/workers/step.worker.js`, `src/service/StepReader.js`, `src/components/ImportUI/StepImportBar.jsx`, `src/view/StepPreviewView.js` |
 | 承認のバー / `Review and approve` / `awaiting approval ▸` / 承認の順番 / `valueBar` | **ADR-211**, `src/components/Context/ApprovalBar.jsx`, `ContextService.approvalOf`, `src/context/PersonaProjection.js` (`stepToApprove`) |
+| 承認の記録 / いつ・誰が・どんな条件で認めたか / `approvals[]` / `Approvals on record` / `Add an approval` / `On what condition?` | **ADR-256**, `src/context/Approvals.js`, `src/command/signedNow.js`, `src/components/Context/ApprovalRecord.jsx`, `src/view/ApprovalWords.js` |
 | まとめて試す / 複数の値を同時に / つまみ / 案を出す / 変える数がいちばん少ない / `Try values together` / `Try these` / `kind: 'many'` | **ADR-215**, `src/context/ManyTrial.js`, `src/context/TrialProposal.js`, `src/context/ManyTrialSession.js`, `src/controller/ManyTrialController.js`, `src/components/Context/ManyBar.jsx`, `src/view/ManyTrialWords.js` |
 | 値の組を残す / 候補を並べる / 見比べる / `Keep` / `valueSets` | **ADR-218**, `src/context/ValueSets.js`, `src/controller/ContextController.js` (`_editValueSets`), `src/components/Context/ManyBar.jsx` (`Sets`) |
 | 結果の記録 / 実績 / 案件を見比べる / QCDS の期待と実際 / `Record result` / `Results` / `outcomes` | **ADR-254**, `src/context/Outcomes.js`, `src/controller/OutcomeController.js`, `src/service/ResultsShelf.js`, `src/components/Outcomes/OutcomeScreen.jsx` |
@@ -112,6 +113,7 @@ ADR の正準インデックスは `docs/adr/README.md` (`/adr <topic>` で検�
 | 古い版のファイルが開くか / 版を上げるとき / 知らない欄・綴り間違いを言う / `not all of it was read` | `fixtures/old-files/README.md`, `src/OldFiles.test.js`, `src/context/UnknownFields.js` (表 `documentFields.json` は schema から `pnpm gen:types`), `e2e/old-files.spec.js` |
 | 要件ファイルの保存と開く / STEP の形・測った線が保存で消える / `onScreen` | **ADR-243**, `src/context/OnScreenPart.js`, `src/service/ContextService.js` (`getFile`, `loadContext`), `cli/unseenBodies.js` |
 | 保存と書き出しの名前 / `Save project` / `Export model only` / STEP の形の圧縮 | **ADR-244**, `src/view/HeaderEntrances.js`, `src/context/PackedShape.js` |
+| データの関係図 / 概念図 / ER 図 / データモデル | `docs/DATA_MODEL.md` (検査: `src/DataModelDoc.test.js`) |
 | データの型 / `ContextDoc` / `ProjectFile` / `pnpm gen:types` / 型検査の範囲 | **ADR-245**, `src/types/context-file.d.ts`, `scripts/gen-types.mjs`, `tsconfig.json` |
 | STEP で書き出す / CAD に渡す / `Export as STEP` / `original` / `Left out` / ロボットを円柱で出す | **ADR-246**, `src/service/StepExporter.js` (何を出すか), `src/step/stepFile.js` (書き手), `src/step/stepOriginal.js` (元の STEP を入れる) |
 | 物の流れを渡す / BPMN / bpmn.io / `Export the flow` / `EXPORT_ONLY` | **ADR-247**, `src/service/FlowExporter.js` |

@@ -1,0 +1,171 @@
+GOALS adr_256_each_approval_is_a_row
+
+goal WhoApprovedIsRead
+uuid 31486060-0980-4764-812e-72ccbcd8a3d7
+summary "ADR-256 は C_support を下げる: 決めた値を後から見た人が、誰が・いつ・どんな条件で認めたかを、人に聞かずに読める"
+state Approved
+labels schema-adr, adr-256, term-c-support, change-safety
+artifacts
+- "docs/adr/ADR-256-each-approval-is-a-row.md"
+
+    context HowItWasBefore
+    uuid 9b4419fb-564b-45dd-a537-d7cd4ce79f19
+    summary "現状: 承認の入口 5 つはどれも名前の一覧だけを残し、値の承認は押した人も残していなかった (2026-12-30)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 4ed477df-363f-4deb-b975-40a68119243f
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 41e33f4d-2565-4c39-857c-82039a7003a1
+        summary "結論まで安く速く着く: 直す前に、承認の入口と、それぞれが何を残すかを数える"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 4bf0fead-cd7c-4edd-8636-1c997b9ae22b
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid a0751d02-8923-4864-aa8e-9789dd6ceaf5
+                summary "1 段で、5 つの入口が同じ 1 つの書き手を通せば足りると分かった"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid d4dd2e79-5735-41ad-9fb9-4ba5f0653ac9
+                    summary "工数: 見積 1 commit / 実績 2026-12-30 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 27d7b92b-2343-4be1-987d-e50b51d55845
+                    summary "入口ごとに行が書かれることを問う"
+                    artifacts
+                    - "src/context/Approvals.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid a89ead30-bda5-41d7-a21d-f542d5c5e12e
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 490eee4b-1369-4339-b7c3-f33936bf13db
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid b998105a-4821-4ca5-a1dc-b262e83f57b4
+                summary "承認は 1 件 1 行"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 6bdc8fef-20fd-4952-ad8a-3011961df965
+                    summary "一般形: 起きたことは 1 件ずつ台帳に足す"
+
+                    justification D1Rejected
+                    uuid 0adee3d2-0033-47ca-8130-d0352b2938f8
+                    summary "却下: 決定の中に行を入れる — 決め直すと前の行が消える"
+
+                    solution D1Evidence
+                    uuid 6c0b5e33-660b-4aea-ae5a-748b3b23801e
+                    summary "行の形と意味を問う"
+                    artifacts
+                    - "src/schema/ContextSchema.test.js"
+                    - "src/context/Approvals.test.js"
+
+                goal D2Decision
+                uuid 3a746b52-edac-4f76-86da-be2797fc480f
+                summary "行は足すだけで、いまも通用するかは導く"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 8cbed0be-e125-4795-a9d5-ff15ab8dd765
+                    summary "一般形: 導ける事実は保存しない"
+
+                    justification D2Rejected
+                    uuid 9f2e72bd-b1f3-4e73-94c8-6bd4642f2d71
+                    summary "却下: 名前の一覧をやめて行から導く — 古いファイルには行が無い"
+
+                    solution D2Evidence
+                    uuid aacc9d14-f5ab-4171-8ad9-73d58a9d469a
+                    summary "決め直しで前の行が残り、通用しないと読めることを問う"
+                    artifacts
+                    - "src/context/Approvals.test.js"
+
+                goal D3Decision
+                uuid 3a45f9cf-8d30-47e9-ae96-3ad43331a865
+                summary "値の承認でも、誰が認めるかを聞く"
+                labels decision-D3
+
+                    context D3Form
+                    uuid c3addb17-d5bf-4cca-8d51-ffd3d987a56f
+                    summary "一般形: 名乗っていない人を仮に入れない"
+
+                    justification D3Rejected
+                    uuid 7a09147f-b6d7-4343-b9c4-7cceba017857
+                    summary "却下: 案を出した人を認めた人とみなす — していないことが記録に残る"
+
+                    solution D3Evidence
+                    uuid f2283014-1326-402b-b440-7e1d69de8054
+                    summary "名前を選ぶまで押せないことを問う"
+                    artifacts
+                    - "e2e/approve-value.spec.js"
+                    - "e2e/all-approved.spec.js"
+
+                goal D4Decision
+                uuid 09f3f993-016f-4ba4-975c-e0741d325c2b
+                summary "日付の無い古い承認は、そう言う"
+                labels decision-D4
+
+                    context D4Form
+                    uuid bba359a7-19cb-447a-953c-28cda489285c
+                    summary "一般形: 不明は不明と書く"
+
+                    justification D4Rejected
+                    uuid f15a7753-d189-4e44-b8d0-59691a40157d
+                    summary "却下: ファイルを開いた日を入れる — 起きていないことを書く"
+
+                    solution D4Evidence
+                    uuid 06e1e8b3-4c76-4fd9-bedc-a0f8e4957571
+                    summary "古い文書に行が足されないことを問う"
+                    artifacts
+                    - "src/context/Approvals.test.js"
+
+                goal D5Decision
+                uuid 8670ea86-83ed-4e5c-810f-ba24eb765a87
+                summary "承認済みの値に、あとから 1 人ずつ承認を足せる"
+                labels decision-D5, not-homomorphic
+
+                    context D5Form
+                    uuid 1bd092fe-ae53-4950-a90f-764f007da711
+                    summary "一般形: 記録を足す行為は、決めたことを変えない。崩れ: 本人かどうかは確かめない"
+
+                    justification D5Rejected
+                    uuid 00d85732-4a2a-43dc-98d5-eec96878946f
+                    summary "却下: 値を決め直して足す — 決めていないのに決定が書き換わる"
+
+                    solution D5Evidence
+                    uuid e2f8e8ca-2ce3-4b07-b458-a4a0510bcfc1
+                    summary "行のほかは何も変わらないことを問う"
+                    artifacts
+                    - "src/context/Approvals.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid e04cede5-da3c-47ca-b546-700d6ee2fa25
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 966a87b2-ca9f-4d70-a5bb-0fc7bbbe50a5
+            summary "残しと崩れごとに論じる"
+
+                goal TheNameIsNotProved
+                uuid 68e8a8e2-a2c9-4cf0-b3c7-1b368b025920
+                summary "名前は選んだもの、時刻は端末の時計で、本人かどうかは確かめないことを受け入れる"
+                labels from-D5, accepted-break
+
+                    assumption ReopenWhen
+                    uuid a7f20f36-a0e2-4ee7-a105-4ca304e1a6aa
+                    summary "崩れを開き直す条件: 承認の記録を、社外との約束や監査の証拠に使う"
+
+                    solution WhatIsAskedOfIt
+                    uuid 14546387-19cd-4b4c-8c27-bd22bea235c4
+                    summary "行の人が文書に書かれた人であることまでを問う"
+                    artifacts
+                    - "src/context/Approvals.test.js"

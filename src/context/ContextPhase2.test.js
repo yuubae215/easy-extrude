@@ -201,7 +201,7 @@ test('form projection: answering every question empties the form (machine-checka
     assert.ok(q, `a ${ruleKind} question is asked`)
     doc = applyQuestionAnswer(doc, q, answerFor(q))
   }
-  answerOne(ANSWER_KIND.END_USER, () => ({ actorRef: ctx.actors[0].ref }))
+  answerOne(ANSWER_KIND.END_USER, () => ({ actorRef: ctx.actors[0].ref, at: '2026-12-31T00:00:00Z' }))
   if (projectForm(validateContext(doc)).some(q => q.answerKind === ANSWER_KIND.JOB_FUNCTION)) {
     answerOne(ANSWER_KIND.JOB_FUNCTION, () => ({ role: 'maintainer' }))
   }
@@ -210,7 +210,7 @@ test('form projection: answering every question empties the form (machine-checka
     elements: Object.fromEntries(CRITERIA_ELEMENTS.map(e => [e.key, { criterion: { op: e.op, value: 1 }, weight: 1 }])),
   }))
   // ADR-165 PR2: heard in full is half the gate — the end user agrees to the line.
-  answerOne(ANSWER_KIND.AGREEMENT, () => ({ actorRef: ctx.actors[0].ref }))
+  answerOne(ANSWER_KIND.AGREEMENT, () => ({ actorRef: ctx.actors[0].ref, at: '2026-12-31T00:00:00Z' }))
 
   const result = validateContext(doc)
   assert.deepStrictEqual(projectForm(result), [], '全問に答えるとフォームが空になること')

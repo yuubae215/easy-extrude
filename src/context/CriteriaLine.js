@@ -71,6 +71,7 @@ import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS, criteriaElementOf } from './Cri
 import { answersOf, countUnheard } from './CriteriaElicitation.js'
 import { endUsersOf, isEndUser } from './ActorStance.js'
 import { TARGET_KIND } from './Ownership.js'
+import { APPROVAL_OF, withApprovals } from './Approvals.js'
 import { PROPOSAL_STATE, sameClaimValue, isStale } from './Proposal.js'
 import { hasKey } from './Keyring.js'
 
@@ -389,9 +390,10 @@ export function agreementGuards(ctx, actorRef, keyring) {
  *
  * @param {ContextDoc} ctx
  * @param {string} actorRef
+ * @param {import('./Approvals.js').Said} said  when, and on what condition (ADR-256)
  * @returns {object} a new context object
  */
-export function agreeToLine(ctx, actorRef) {
+export function agreeToLine(ctx, actorRef, said) {
   const guards = agreementGuards(ctx, actorRef)
   if (!guards.ok) throw new Error(`[CriteriaLine] cannot agree as "${actorRef}": ${guards.reasons.join(' ')}`)
 
@@ -401,12 +403,11 @@ export function agreeToLine(ctx, actorRef) {
     ? { line: snapshot, by: [...prior.pending.by, actorRef] }
     : { line: snapshot, by: [actorRef] }
 
-  const endUsers = refsOf(endUsersOf(ctx))
-  if (isSubset(endUsers, pending.by)) {
-    const agreed = { line: snapshot, version: lineVersion(ctx) ?? 1, by: pending.by }
-    return { ...ctx, criteriaAgreement: { agreed } }
-  }
-  return { ...ctx, criteriaAgreement: { ...(prior.agreed ? { agreed: prior.agreed } : {}), pending } }
+  const endUsers = refsOf(endUsersOf(ctx)), version = lineVersion(ctx) ?? 1
+  const criteriaAgreement = isSubset(endUsers, pending.by)
+    ? { agreed: { line: snapshot, version, by: pending.by } }
+    : { ...(prior.agreed ? { agreed: prior.agreed } : {}), pending }
+  return withApprovals({ ...ctx, criteriaAgreement }, { kind: APPROVAL_OF.CRITERIA, version }, [actorRef], said)
 }
 
 /**

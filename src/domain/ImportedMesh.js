@@ -46,6 +46,8 @@ export class ImportedMesh {
     this._mesh = null
     /** @type {import('./meshElements.js').MeshElements|null}  read from `_mesh` when first asked for */
     this._elements = null
+    /** Are they being read aside? Whoever only looks for something to pick waits for them; a saved measurement does not. */
+    this.elementsOnTheWay = false
     /**
      * The STEP file it was read from, as `domain/stepImport` keeps it, and which axis of it
      * points up (ADR-246 D3); null = not kept, so it cannot go out as STEP.
@@ -74,6 +76,7 @@ export class ImportedMesh {
   setMesh(positions, indices) {
     this._mesh = indices?.length ? { positions, indices } : null
     this._elements = null
+    this.elementsOnTheWay = false
     const low = [Infinity, Infinity, Infinity]
     for (let i = 0; i < positions.length; i++) if (positions[i] < low[i % 3]) low[i % 3] = positions[i]
     this._low = new THREE.Vector3(...low)
@@ -91,12 +94,17 @@ export class ImportedMesh {
    * @param {import('./meshElements.js').MeshElements} elements
    */
   adoptElements(mesh, elements) {
-    if (this._mesh === mesh && !this._elements) this._elements = elements
+    if (this._mesh !== mesh) return
+    this.elementsOnTheWay = false
+    if (!this._elements) this._elements = elements
   }
 
   /** The corners, edges and faces in the frame of the mesh, or null when it has none to tell. */
   get elements() {
-    if (!this._elements && this._mesh) this._elements = meshElements(this._mesh.positions, this._mesh.indices)
+    if (!this._elements && this._mesh) {
+      this._elements = meshElements(this._mesh.positions, this._mesh.indices)
+      this.elementsOnTheWay = false
+    }
     return this._elements
   }
 

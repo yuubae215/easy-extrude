@@ -33,6 +33,7 @@
 
 import { readClaim, ownerOf, isOwnerUndeclared, isOwnerlessDeclared, TARGET_KIND } from './Ownership.js'
 import { hasKey } from './Keyring.js'
+import { APPROVAL_OF, withApprovals, withoutApprovals } from './Approvals.js'
 import { isLineProposal, lineApprovalGuards, lineRejectionGuards, lineVersion } from './CriteriaLine.js'
 
 /** Ref prefix for proposals (parallel to `conflict_` / `nc_`). */
@@ -227,13 +228,15 @@ export function withdrawProposal(ctx, ref) {
  *
  * @param {ContextDoc} ctx
  * @param {string} ref — proposal ref
- * @param {{decidedBy: string[], keyCardinality: number}} signature
+ * @param {{decidedBy: string[], keyCardinality: number, at: string, condition?: string}} signature
+ *   `at` and `condition` go to the rows of `approvals[]` (ADR-256)
  * @returns {object} a new context object
  */
-export function approveProposal(ctx, ref, { decidedBy, keyCardinality }) {
+export function approveProposal(ctx, ref, signature) {
+  const { decidedBy, keyCardinality } = signature
   const proposal = findProposal(ctx, ref)
   if (!proposal) throw new Error(`[Proposal] no proposal "${ref}"`)
-  if (isLineProposal(ctx, proposal)) return approveLineProposal(ctx, proposal, { decidedBy, keyCardinality })
+  if (isLineProposal(ctx, proposal)) return approveLineProposal(ctx, proposal, signature)
   if (!decidedBy?.length) {
     throw new Error(
       `[Proposal] approving "${ref}" needs at least one held key — ` +
@@ -245,6 +248,7 @@ export function approveProposal(ctx, ref, { decidedBy, keyCardinality }) {
     decidedBy,
     keyCardinalityAtDecision: keyCardinality,
   })
+  /** @type {import('../types/context-doc').Decision} */
   const receipt = {
     ref: `d_${ref}`,
     resolves: ref,
@@ -253,8 +257,11 @@ export function approveProposal(ctx, ref, { decidedBy, keyCardinality }) {
     rationale: proposal.rationale,
     keyCardinalityAtDecision: keyCardinality,
   }
-  return { ...withState, decisions: [...(withState.decisions ?? []), receipt] }
+  return withApprovals({ ...withState, decisions: [...(withState.decisions ?? []), receipt] }, rowsAre(ref), decidedBy, signature)
 }
+
+/** What the rows of a proposal's approvals are of (ADR-256). */
+const rowsAre = (/** @type {string} */ ref) => ({ kind: APPROVAL_OF.PROPOSAL, ref })
 
 /**
  * **The inverse of `approveProposal`** — the undo path (§3.5).
@@ -273,7 +280,7 @@ export function unapproveProposal(ctx, ref, signature) {
   const proposal = findProposal(ctx, ref)
   if (!proposal) throw new Error(`[Proposal] no proposal "${ref}"`)
   if (Array.isArray(proposal.approvals)) return unapproveLineProposal(ctx, proposal, signature)
-  const withClaim = writeClaim(ctx, proposal.target, proposal.from)
+  const withClaim = withoutApprovals(writeClaim(ctx, proposal.target, proposal.from), rowsAre(ref))
   return {
     ...restoreProposalState(withClaim, ref, PROPOSAL_STATE.PROPOSED),
     decisions: (withClaim.decisions ?? []).filter(d => d.resolves !== ref),
@@ -335,9 +342,10 @@ export function writeClaim(ctx, target, value) {
  * Add approvals to a line proposal; apply it when the set is complete.
  * @param {ContextDoc} ctx
  * @param {object} proposal
- * @param {{decidedBy: string[], keyCardinality: number}} signature — the approvers being added now
+ * @param {{decidedBy: string[], keyCardinality: number, at: string, condition?: string}} signature — the approvers being added now
  */
-function approveLineProposal(ctx, proposal, { decidedBy, keyCardinality }) {
+function approveLineProposal(ctx, proposal, signature) {
+  const { decidedBy, keyCardinality } = signature
   const guards = lineApprovalGuards(ctx, proposal, decidedBy ?? [])
   if (!guards.ok) {
     throw new Error(`[Proposal] cannot approve line proposal "${proposal.ref}": ${guards.reasons.join(' ')}`)
@@ -346,7 +354,7 @@ function approveLineProposal(ctx, proposal, { decidedBy, keyCardinality }) {
   const complete = guards.required.every(r => approvals.includes(r))
   if (!complete) {
     const proposals = ctx.proposals.map(p => (p.ref === proposal.ref ? { ...p, approvals } : p))
-    return { ...ctx, proposals }
+    return withApprovals({ ...ctx, proposals }, rowsAre(proposal.ref), guards.approvers, signature)
   }
 
   const version = (lineVersion(ctx) ?? 0) + 1
@@ -358,6 +366,7 @@ function approveLineProposal(ctx, proposal, { decidedBy, keyCardinality }) {
     lineVersion: version,
     keyCardinalityAtDecision: keyCardinality,
   })
+  /** @type {import('../types/context-doc').Decision} */
   const receipt = {
     ref: `d_${proposal.ref}`,
     resolves: proposal.ref,
@@ -368,7 +377,7 @@ function approveLineProposal(ctx, proposal, { decidedBy, keyCardinality }) {
       : proposal.rationale,
     keyCardinalityAtDecision: keyCardinality,
   }
-  return { ...withState, decisions: [...(withState.decisions ?? []), receipt] }
+  return withApprovals({ ...withState, decisions: [...(withState.decisions ?? []), receipt] }, rowsAre(proposal.ref), guards.approvers, signature)
 }
 
 /**
@@ -388,7 +397,7 @@ function unapproveLineProposal(/** @type {ContextDoc} */ ctx, proposal, signatur
   const proposals = next.proposals.map(p => (p.ref === proposal.ref
     ? { ...p, approvals: (p.approvals ?? []).filter(r => !added.has(r)) }
     : p))
-  return { ...next, proposals }
+  return withoutApprovals({ ...next, proposals }, rowsAre(proposal.ref), { by: [...added] })
 }
 
 /**

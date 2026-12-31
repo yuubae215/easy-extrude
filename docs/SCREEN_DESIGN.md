@@ -202,7 +202,9 @@ gate module.
   decimals with trailing zeros dropped (`panelNumber()` in `src/view/PanelNumbers.js`);
   the unit is stated once in the heading — `Location (World, mm)`, `Rotation (Local · RPY, °)`
   — and is not uppercased with it. The size boxes of a solid take a typed number (#621): the face on the `+` side moves. Below them stands how to
-  pull a face instead, in the device's words (`sizeChangeNote`). A tray's sizes and a sketch's stay read-only.
+  pull a face instead, in the device's words (`sizeChangeNote`). A tray takes both its outer and its
+  inner size: a typed outer size keeps the walls and the floor as thick as they are, a typed inner size leaves the outside. A
+  drawn sketch takes its width and depth, and its middle stays.
   Under Location, `A move takes along what stands on it (n)` is there while something stands on the thing (ADR-170 S6). A variable's ranges, firmness and conflict gap
   are words from `src/view/RangeWords.js`: `200–350 mm (350 excluded) · flexible`,
   `No overlap: 30 mm apart (350–380 mm)`; firmness is `firm` / `flexible` on screen
@@ -326,6 +328,11 @@ gate module.
   same place: the value, what the variable is, `Places` with the names of the things it places (pressed, they are shown in 3D), the
   checks' answers, who proposed it and why, `Approve`, and `All steps ▸` to the Cluster tab. A step that has to be settled first comes
   first; `then 1 more` in the title counts what is left, and after the last one the bar closes.
+- **Who approved, when, on what condition (ADR-256):** a file that names people is approved by one of them: `Who approves?` comes before
+  `Approve as …`, once while the bar is open, and `On what condition? (optional)` stands above the button. The Cluster tab asks the same above
+  its steps, and every other place that approves or agrees has the condition. `Approvals on record` at the end of the Floor tab lists every
+  approval with its time; one given for a value that changed says so, one from before dates were kept says it has no date, and
+  `Add an approval` adds one more person to an approved value.
 - **Places to look at (ADR-208):** under the camera's rows a part lists its places (name,
   the answers about it, `▸` selects it) and offers `+ Add a place to look at`. The view closes in on
   the part and waits for a stroke across the place, or a tap on its middle (on a phone the Properties drawer steps aside);
@@ -1005,7 +1012,7 @@ and it does not delete the N panel, the gizmo or the projection toggle
 operates on the **already-loaded** document and never replaces the scene — if no doc is loaded it
 shows a guiding warn toast instead of bootstrapping an example (2026-06-18; the cell examples are
 reachable as **New Project** templates). The Cluster tab's approve buttons
-fire `onApproveContextDecision(ref)` → `createApproveDecisionCommand` (**undoable** on the single
+fire `onApproveContextDecision(ref, {by, condition})` → `createApproveDecisionCommand` (**undoable** on the single
 CommandStack — Ctrl+Z reverts the approval and the Matrix cell flips ✓→◐). Panel header shows the
 doc name + a live "N unresolved conflicts" line; ✕ closes the overlay (`onContextExit`). Distinct from
 [K]: [K] is a tutorial story (transient approvals), [M] mutates the canonical document.
