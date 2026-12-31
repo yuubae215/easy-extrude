@@ -209,3 +209,33 @@ test('every example that has values to move can be opened; what cannot be comput
   assert.match(said.needs[0], /formula that can be computed/)
   assert.ok([...questionsOf(conflict, { armOf }).answers(startOf(knobsOf(conflict))).values()].some(a => a.status !== 'blocked'))
 })
+
+test('a value fixed is moved by no proposal, and one let go may be again', async () => {
+  const replies = [], ask = manyTrialSession(r => replies.push(r)), last = () => replies.at(-1).proposal
+  await ask({ kind: 'open', doc: sums(), arms: {}, waiting: [], unseen: [] })
+  await ask({ kind: 'try', run: 1, values: { v_a: 10, v_b: 25 }, moved: null })
+  assert.deepEqual([last().kind, last().changed], ['found', ['v_a']])
+  const before = replies.length
+  await ask({ kind: 'fix', fixed: ['v_a'] })
+  assert.deepEqual(replies.slice(before).map(r => r.kind), ['proposal'], 'no value moved: only the proposal is asked again')
+  assert.ok(last().kind === 'none' || !last().changed.includes('v_a'))
+  await ask({ kind: 'fix', fixed: ['v_a', 'v_b'] })
+  assert.deepEqual([last().kind, last().tried], ['none', 0])
+  // It holds for the values tried after it, also for the one that was moved.
+  await ask({ kind: 'fix', fixed: ['v_a'] })
+  await ask({ kind: 'try', run: 2, values: { v_a: 12, v_b: 25 }, moved: 'v_a' })
+  assert.ok(last().kind === 'none' || !last().changed.includes('v_a'))
+  await ask({ kind: 'fix', fixed: [] })
+  assert.deepEqual([last().kind, last().changed], ['found', ['v_a']])
+})
+
+test('the search ends when its time is up, and says so', async () => {
+  const replies = [], ask = manyTrialSession(r => replies.push(r), undefined, 0)
+  await ask({ kind: 'open', doc: sums(), arms: {}, waiting: [], unseen: [] })
+  await ask({ kind: 'fix', fixed: ['v_a'] })
+  await ask({ kind: 'try', run: 1, values: { v_a: 1, v_b: 1 }, moved: null })
+  assert.deepEqual(replies.at(-1).proposal, { kind: 'none', tried: 0, concession: null, stopped: true })
+  // With nothing fixed it looks to the end, as long as that takes.
+  await ask({ kind: 'fix', fixed: [] })
+  assert.equal(replies.at(-1).proposal.kind === 'none' && replies.at(-1).proposal.stopped, false)
+})

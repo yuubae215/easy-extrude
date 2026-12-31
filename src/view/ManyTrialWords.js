@@ -99,7 +99,7 @@ const refused = ({ requirements, checks, open }) => [...requirements, ...checks]
  */
 export function proposalWords(bar) {
   const { proposal: p, values, knobs, requirements } = bar
-  const count = n => (n === 1 ? 'one value' : `${n} values`)
+  const count = n => (n === 1 ? 'one value' : `${n} values`), fixed = bar.fixed.length === 1 ? bar.fixed[0] : `${bar.fixed.length} values`
   switch (p.kind) {
     case 'not_asked':
       if (!bar.answered) return { says: 'Asking…', changes: [], press: null }
@@ -111,13 +111,14 @@ export function proposalWords(bar) {
     case 'searching': return SEARCHING
     case 'found': {
       const change = `hange ${count(p.changed.length)} and every answer is yes:`
-      const says = p.stay === null ? `C${change}` : p.changed.includes(p.stay) ? `The others alone do not do it. C${change}`
+      const says = bar.fixed.length && (p.stay === null || p.changed.includes(p.stay)) ? `With ${fixed} fixed, c${change}` : p.stay === null ? `C${change}` : p.changed.includes(p.stay) ? `The others alone do not do it. C${change}`
         : `Leave ${p.stay} at ${panelNumber(values[p.stay])}, c${change}`
       return { says, changes: changesWords(p, values, knobs), press: 'Try these' }
     }
     case 'none': {
-      const said = `No combination found (${p.tried} tried).`
-      if (!p.concession) return { says: `${said} No single requirement stands in the way alone.`, changes: [], press: null }
+      if (bar.fixed.length === knobs.length) return { says: 'Every value is fixed. Let one go to see what would do.', changes: [], press: null }
+      const said = `No combination found${bar.fixed.length ? ` with ${fixed} fixed` : ''} (${p.tried} tried${p.stopped ? ', then the time was up' : ''}).`
+      if (!p.concession) return { says: `${said}${p.stopped ? '' : ' No single requirement stands in the way alone.'}${bar.fixed.length ? ' Letting a value go may do.' : ''}`, changes: [], press: null }
       const { requirement: r } = requirements.find(x => x.ref === p.concession.requirement)
       return { says: `${said} Every other answer is yes if ${r.kpi.name} may be ${valueWords(roundTo(p.concession.kpi), r.kpi.unit)} instead of ${panelNumber(r.criterion.value)}:`,
         changes: changesWords(p.concession, values, knobs), press: 'Try these' }

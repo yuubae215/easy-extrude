@@ -3,6 +3,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { armCheckPose, checksNaming } from '../../context/SensingCheckOffers.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
+import { answerGroups, checkNameInGroup } from '../../view/AnswerGroups.js'
 import { checkShort, countWords, decideWords, followingWords, formulaWords, knobRangeWords, proposalWords, provisionalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
 import { questionParts } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
@@ -68,13 +69,13 @@ function Bar({ bar }) {
       <style>{SLIDER_CSS}</style>
       <ArmShows bar={bar} callbacks={callbacks} />
       <Words bar={bar} narrow={narrow} callbacks={callbacks} onTake={() => callbacks.onTakeProposal?.()} onShow={ref => callbacks.onShowTried?.(ref)}
-        onBack={() => ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet, supply: callbacks.onChooseSupply, decide: callbacks.onChooseDecide })[bar.chosen.kind]?.(bar.chosen.ref)} />
+        onChoose={ref => callbacks.onChooseAnswer?.(ref)} onBack={() => bar.chosen.kind === 'answer' && narrow ? callbacks.onChooseGroup?.(answerGroups(bar).find(g => g.answers.some(a => a.ref === bar.chosen.ref))?.name) : ({ value: callbacks.onChooseValue, answer: callbacks.onChooseAnswer, set: callbacks.onTakeSet, supply: callbacks.onChooseSupply, decide: callbacks.onChooseDecide })[bar.chosen.kind]?.(bar.chosen.ref)} />
       <Sets bar={bar} kept={kept} decided={bar.decided && !moved} narrow={narrow} callbacks={callbacks} />
-      <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} onSupply={() => callbacks.onChooseSupply?.()} />
+      <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} onGroup={name => callbacks.onChooseGroup?.(name)} onSupply={() => callbacks.onChooseSupply?.()} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
         <div data-many-knobs style={inColumns(420)}>
           {bar.knobs.map(knob => (
-            <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} following={followingWords(bar.following, knob.ref)} range={bar.ranges[knob.ref]} narrow={narrow}
+            <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} following={followingWords(bar.following, knob.ref)} range={bar.ranges[knob.ref]} narrow={narrow} fixed={bar.fixed.includes(knob.ref)} onFix={() => callbacks.onFixValue?.(knob.ref)}
               chosen={isChosen(bar, 'value', knob.ref)} onChoose={() => callbacks.onChooseValue?.(knob.ref)} onValue={value => callbacks.onMoveTried?.(knob.ref, value)} />
           ))}
         </div>
@@ -213,38 +214,73 @@ function KeptSet({ set, bar, narrow, onNote }) {
 }
 
 /**
- * Every answer as a button, on one line that slides sideways; the pressed one says why, and the arm takes its pose.
- * Raised, or they read as labels (told by the person who uses it, 2026-12-26); the robot marks the ones with a pose, bright on the one the arm is in.
+ * One answer as a button: its name in its group, and under it the mark and the number. Raised, or it reads as a label (told
+ * by the person who uses it, 2026-12-26); the arm marks the ones with a pose, bright on the one the arm is in. A dashed line = it stands on numbers nobody has measured.
  */
-function Together({ bar, narrow, onChoose, onSupply }) {
-  const chip = ({ ref, status, words, arm, pose }) => {
-    const provisional = bar.numbers.some(n => n.provisional && n.of.includes(ref))
-    const { color } = CHECK_WORD[status], on = isChosen(bar, 'answer', ref)
+function Answer({ row, bar, onChoose }) {
+  const { ref, status } = row, { color } = CHECK_WORD[status], on = isChosen(bar, 'answer', ref)
+  const provisional = bar.numbers.some(n => n.provisional && n.of.includes(ref))
+  const { name, number, unit } = row.requirement ? requirementShort(row) : { name: checkNameInGroup(row), number: null, unit: '' }
+  const whole = row.requirement ? name : checkShort(row)
+  return (
+    <button type="button" data-many-answer={ref} data-status={status} aria-pressed={on} aria-label={`${whole}: ${CHECK_WORD[status].word}${provisional ? ', provisional' : ''}`}
+      title={provisional ? `${whole}: stands on numbers nobody has measured` : whole} onClick={() => onChoose(ref)}
+      style={{ ...press(true), flex: '1 0 62px', minWidth: 0, minHeight: 0, height: ANSWER_HEIGHT, padding: '1px 2px', lineHeight: 1.3, fontSize: '12px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', borderStyle: provisional ? 'dashed' : 'solid', borderColor: on ? COLOR.textPrimary : status === 'pass' ? COLOR.border : color, background: on ? COLOR.surfaceSunken : COLOR.surfaceRaised }}>
+      <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+      <span data-provisional={provisional ? '' : undefined} style={{ display: 'block', fontSize: '11px' }}>
+        <b style={{ color }}>{MARK[status]}</b>{number !== null && ` ${number} ${unit}`}
+        {row.kind && asksArm(row) && <span data-arm-mark={ref === bar.shown ? 'shown' : ''} style={{ marginLeft: '4px', verticalAlign: '-2px', display: 'inline-block', visibility: armCheckPose(row) ? 'visible' : 'hidden', opacity: ref === bar.shown ? 1 : 0.5 }}>
+          <RowMark mark={ROBOT_MARK} size={13} /></span>}
+      </span>
+    </button>
+  )
+}
+const ANSWER_HEIGHT = '44px'
+
+/**
+ * Every answer, by what it is about (`AnswerGroups`). On a phone a button per group with how many say yes; pressed, its answers
+ * open in the one place for words, so nothing below moves and nothing slides sideways. On a wide screen all of them stand side by side.
+ */
+function Together({ bar, narrow, onChoose, onGroup, onSupply }) {
+  const groups = answerGroups(bar), supply = isAsked(bar.holder) && <Parts bar={bar} narrow={narrow} onSupply={onSupply} />
+  if (!narrow) {
     return (
-      <button key={ref} type="button" data-many-answer={ref} data-status={status} aria-pressed={on} onClick={() => onChoose(ref)}
-        style={{ ...press(true), flexShrink: 0, whiteSpace: 'nowrap', minHeight: narrow ? '36px' : '26px', padding: '2px 8px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', borderColor: on ? COLOR.textPrimary : status === 'pass' ? COLOR.border : color, background: on ? COLOR.surfaceSunken : COLOR.surfaceRaised }}>
-        <b style={{ color, display: 'inline-block', width: '12px' }}>{MARK[status]}</b> {words}
-        {provisional && <span data-provisional title="Stands on numbers nobody has measured" style={{ marginLeft: '6px', color: COLOR.cautionTone, fontSize: '11px' }}>provisional</span>}
-        {arm && <span title="Shows its pose on the arm" data-arm-mark={ref === bar.shown ? 'shown' : ''} style={{ marginLeft: '6px', verticalAlign: '-2px', display: 'inline-block', visibility: pose ? 'visible' : 'hidden', opacity: ref === bar.shown ? 1 : 0.5 }}>
-          <RowMark mark={ROBOT_MARK} size={14} /></span>}
-      </button>
+      <div data-many-answers style={{ flexShrink: 0, height: ANSWER_HEIGHT, display: 'flex', gap: '14px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+        {groups.map(g => (
+          <div key={g.name} role="group" aria-label={g.name} style={{ flex: `${g.answers.length} 0 auto`, display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ ...small, marginRight: '2px' }}>{g.name}</span>
+            {g.answers.map(row => <Answer key={row.ref} row={row} bar={bar} onChoose={onChoose} />)}
+          </div>
+        ))}
+        {supply}
+      </div>
     )
   }
-  const chips = [...bar.requirements.map(r => ({ ...r, words: <NumberWords {...requirementShort(r)} /> })), ...bar.checks.map(c => ({ ...c, words: checkShort(c), arm: asksArm(c), pose: armCheckPose(c) !== null }))]
-    .sort((a, b) => bar.order.indexOf(a.ref) - bar.order.indexOf(b.ref))
   return (
-    <div data-many-answers style={{ flexShrink: 0, minHeight: narrow ? '36px' : '26px', display: 'flex', gap: '5px', overflowX: 'auto', scrollbarWidth: 'none', margin: '0 -14px', padding: '0 14px' }}>
-      {isAsked(bar.holder) && <button type="button" data-supply-count aria-pressed={isChosen(bar, 'supply', 'supply')} title="Each part that lies in the tray" onClick={onSupply}
-        style={{ ...press(true), flexShrink: 0, whiteSpace: 'nowrap', minHeight: narrow ? '36px' : '26px', padding: '2px 8px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', ...(isChosen(bar, 'supply', 'supply') ? { background: COLOR.surfaceSunken, borderColor: COLOR.textPrimary } : { background: COLOR.surfaceRaised }), opacity: bar.supply?.current === false ? 0.6 : 1 }}>
-        Every part <span style={{ display: 'inline-block', minWidth: '7ch' }}>{bar.supply?.places ? `${supplyCount(bar.supply).yes} of ${bar.supply.places.length}` : '…'}</span></button>}
-      {chips.map(chip)}
+    <div data-many-answers style={{ flexShrink: 0, height: '40px', boxSizing: 'border-box', display: 'flex', borderBottom: `1px solid ${COLOR.border}` }}>
+      {groups.map(g => (
+        <button key={g.name} type="button" data-answer-group={g.name} data-status={g.status} data-holds={g.answers.map(a => a.ref).join(' ')} aria-expanded={isChosen(bar, 'group', g.name)}
+          title={isChosen(bar, 'group', g.name) ? `Close the answers about the ${g.name.toLowerCase()}` : `The answers about the ${g.name.toLowerCase()}`} onClick={() => onGroup(g.name)} style={tab(bar.chosen?.kind === 'group' ? isChosen(bar, 'group', g.name) : g.answers.some(a => isChosen(bar, 'answer', a.ref)))}>
+          {g.name} <b style={{ color: CHECK_WORD[g.status].color, whiteSpace: 'nowrap' }}>{MARK[g.status]} {g.yes}/{g.asked}</b>
+        </button>
+      ))}
+      {supply}
     </div>
   )
 }
+/** A button of the row of groups, with a line under the one whose words are read. */
+const tab = (on) => ({ ...press(true), flex: 1, minWidth: 0, minHeight: 0, height: '40px', padding: 0, border: 'none', borderBottom: `2px solid ${on ? COLOR.textPrimary : 'transparent'}`, borderRadius: 0, fontSize: '12px', lineHeight: 1.25, color: on ? COLOR.textPrimary : COLOR.textSecondary, fontVariantNumeric: 'tabular-nums' })
 
-/** The number keeps its room whatever it is: the buttons after it stay where they are. */
-const NumberWords = ({ name, number, unit }) => number === null ? name
-  : <>{name} <span style={{ display: 'inline-block', minWidth: '6ch' }}>{number}</span> {unit}</>
+/** Each part that lies in the tray: no answer of its own, so it stands after the groups. */
+function Parts({ bar, narrow, onSupply }) {
+  const on = isChosen(bar, 'supply', 'supply'), count = bar.supply?.places && supplyCount(bar.supply), all = count && count.yes === count.asked
+  return (
+    <button type="button" data-supply-count aria-pressed={on} title="Each part that lies in the tray" onClick={onSupply}
+      style={{ ...(narrow ? tab(on) : { ...press(true), flex: '0 0 92px', minHeight: 0, height: ANSWER_HEIGHT, padding: '1px 2px', fontSize: '12px', fontVariantNumeric: 'tabular-nums', background: on ? COLOR.surfaceSunken : COLOR.surfaceRaised, borderColor: on ? COLOR.textPrimary : COLOR.border }), opacity: bar.supply?.current === false ? 0.6 : 1 }}>
+      Parts <b style={{ color: count ? CHECK_WORD[all ? 'pass' : 'fail'].color : undefined, whiteSpace: 'nowrap' }}>{count ? `${MARK[all ? 'pass' : 'fail']} ${count.yes}/${count.asked}` : '…'}</b>
+    </button>
+  )
+}
 
 /** A thing's name in a sentence; pressed, the 3D view shows which one it is. Inline, for the words keep to three lines. */
 const Name = ({ thing, onShow }) => (
@@ -284,21 +320,23 @@ function Meaning({ knob, places, formulas, onShow }) {
   )
 }
 
-/** One value on one row: its name (pressed: what it means) and where it works, the slider, the number; under it what follows by a formula, with nothing to pull. */
-function Knob({ knob, value, following, range, narrow, chosen, onChoose, onValue }) {
+/** One value on one row: its name (pressed: what it means) and where it works, the slider, the number, the lock that fixes it; under it what follows by a formula, with nothing to pull. */
+function Knob({ knob, value, following, range, narrow, chosen, onChoose, onValue, fixed, onFix }) {
   const { ref, unit, scale } = knob
   return (
     <div data-knob={ref}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
         <button type="button" data-knob-name={ref} aria-pressed={chosen} title="What this value is" onClick={onChoose}
-          style={{ width: '116px', flexShrink: 0, minHeight: '44px', padding: 0, border: 'none', background: chosen ? COLOR.surfaceSunken : 'transparent', color: COLOR.textPrimary, fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
+          style={{ width: '112px', flexShrink: 0, minHeight: '44px', padding: 0, border: 'none', background: chosen ? COLOR.surfaceSunken : 'transparent', color: COLOR.textPrimary, fontFamily: 'inherit', fontSize: '12px', textAlign: 'left', cursor: 'pointer', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>
           <span style={{ textDecoration: 'underline dotted', textUnderlineOffset: '3px' }}>{ref}</span>
-          <div data-knob-range style={{ ...small, overflow: 'hidden', textOverflow: 'ellipsis' }}>{knobRangeWords(range, unit)}</div>
+          <div data-knob-range style={{ ...small, overflow: 'hidden', textOverflow: 'ellipsis' }}>{fixed ? 'fixed' : knobRangeWords(range, unit)}</div>
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <Slider scale={scale} ranges={range?.ranges ?? []} stale={!range?.current} value={value} noun={ref} onValue={onValue} />
+          <Slider scale={scale} ranges={range?.ranges ?? []} stale={!range?.current} value={value} noun={ref} onValue={onValue} fixed={fixed} />
         </div>
-        <ValueField value={value} noun={ref} narrow={narrow} width="62px" onValue={onValue} />
+        <ValueField value={value} noun={ref} narrow={narrow} width="62px" onValue={onValue} fixed={fixed} />
+        <button type="button" data-fix={ref} aria-pressed={fixed} aria-label={`Fix ${ref}`} title={fixed ? `${ref} is fixed: press to let it move` : `Fix ${ref}: what is proposed leaves it as it is`} onClick={onFix}
+          style={{ ...press(true), flexShrink: 0, width: '36px', minHeight: narrow ? '44px' : '30px', padding: 0, fontSize: '15px', borderColor: fixed ? COLOR.textPrimary : 'transparent', background: fixed ? COLOR.surfaceRaised : 'transparent', color: fixed ? COLOR.textPrimary : COLOR.textSecondary }}><Mark name={fixed ? 'lock' : 'unlock'} /></button>
       </div>
       {following && <div data-following={ref} title={`Follows ${ref}`} style={{ ...small, height: '16px', lineHeight: '16px', marginTop: '-6px', paddingBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>↳ {following}</div>}
     </div>
@@ -535,7 +573,15 @@ function MachineNumber({ number, narrow, onNumber, onConfirm }) {
 }
 
 /** What was pressed, the reason of an answer, the meaning of a value or a kept set, what stops a part of the tray, else what to change: in one place, one at a time. */
-function Words({ bar, narrow, callbacks, onTake, onBack, onShow }) {
+function Words({ bar, narrow, callbacks, onTake, onBack, onShow, onChoose }) {
+  const group = bar.chosen?.kind === 'group' && answerGroups(bar).find(g => g.name === bar.chosen.ref)
+  if (group) {
+    return (
+      <div data-many-words data-answers-of={group.name} role="group" aria-label={group.name} style={{ flexShrink: 0, height: WORDS_HEIGHT, marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+        {group.answers.map(row => <Answer key={row.ref} row={row} bar={bar} onChoose={onChoose} />)}
+      </div>
+    )
+  }
   const requirement = bar.requirements.find(r => isChosen(bar, 'answer', r.ref))
   const check = bar.checks.find(c => isChosen(bar, 'answer', c.ref))
   const knob = bar.knobs.find(k => isChosen(bar, 'value', k.ref))

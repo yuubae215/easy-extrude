@@ -109,6 +109,46 @@ artifacts
                     artifacts
                     - "src/context/CycleLoad.test.js"
 
+                goal D4Decision
+                uuid 047aa2eb-2c18-462b-8179-190d097a9850
+                summary "値ごとの鍵で固定でき、案は固定した値を動かさない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid b64b350d-f34d-4192-9aee-2ec8c82b7ab4
+                    summary "一般形: 利用者が固定した変数の下での制約充足"
+
+                    justification D4Rejected
+                    uuid c8529066-584c-4c51-bece-491c35d1c2d6
+                    summary "却下: 固定した値も手では動かせるままにする — 一覧を滑らせる指で、決めた値が動く"
+
+                    solution D4Evidence
+                    uuid 022781e5-e477-4b3d-9747-fed2071c6bc3
+                    summary "固定した値が案に入らず、外すと戻り、つまみも動かないことを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+                    - "e2e/try-together-phone.spec.js"
+
+                goal D5Decision
+                uuid 46cd46cb-b4b1-4542-a76a-4e030fa2d52c
+                summary "値を固定しているとき、案を探すのは 1 分までで、時間切れを言う"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 0518ee55-b931-45d9-b3ea-d6de6134fe85
+                    summary "一般形: いつでも止められる探索 (anytime search)"
+
+                    justification D5Rejected
+                    uuid 88727327-127e-40b8-9da0-48053379398c
+                    summary "却下: 試す数で切る — 1 組の重さが大きく違い、待つ時間が決まらない"
+
+                    solution D5Evidence
+                    uuid 5e727cd6-0b96-4bc7-8072-c4a58c74a573
+                    summary "時間が来ると探すのをやめ、時間切れだと言うことを問う"
+                    artifacts
+                    - "src/context/ManyTrial.test.js"
+                    - "src/view/ManyTrialWords.test.js"
+
         goal TheTradeoffsAreNamed
         uuid 39cb0b23-acfc-4b31-91ee-ca1eb3686518
         summary "折り合いが名指しされている"

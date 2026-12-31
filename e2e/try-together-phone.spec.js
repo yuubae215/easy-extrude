@@ -1,5 +1,6 @@
 import { test, expect, devices } from '@playwright/test'
 import { store } from './uiStore.js'
+import { closeAnswers, statusOf, tapAnswer } from './manyBar.js'
 
 /** Try several values together with a finger: every answer, the ranges, and what to change (ADR-215). */
 test.use({ ...devices['Pixel 5'] })
@@ -23,19 +24,32 @@ test('the template opens on its values; a proposal turns every answer to yes, an
 
   // Where things are is told once, and holds for every answer after it.
   const places = () => page.evaluate(() => ['[data-many-words]', '[data-many-answers]', '[data-knob]', '[data-knob="v_grip_force"]'].map(q => Math.round(document.querySelector(q).getBoundingClientRect().top))
-    .concat([...document.querySelectorAll('[data-many-answer]')].map(e => `${e.dataset.manyAnswer} ${e.offsetLeft}`)))
+    .concat([...document.querySelectorAll('[data-answer-group]')].map(e => `${e.dataset.answerGroup} ${e.offsetLeft}`)))
   const stood = await places()
 
   // Why it is a no, with the arm where it is stopped.
+  const group = name => page.locator(`[data-answer-group="${name}"]`)
+  await expect(group('Arm')).toHaveText(/Arm . 0\/5/)
+  await group('Arm').tap()
+  await expect(page.locator('[data-answers-of="Arm"] [data-many-answer]')).toHaveCount(5)
+  // All of them are on the screen: nothing slides sideways.
+  expect(await page.locator('[data-answers-of="Arm"]').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+  expect(await page.locator('[data-many-answers]').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+  // A name is read whole.
+  expect(await page.locator('[data-many-answer] > span:first-child').evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent))).toEqual([])
+  expect(await places()).toEqual(stood)
+  await shot(page, 'group')
   await bar.getByRole('button', { name: /can pick up/ }).tap()
   await expect(page.locator('[data-many-why]')).toContainText('touches')
   expect(await places()).toEqual(stood)
   await shot(page, 'why')
 
-  // The arm on the button says which answer has the arm now.
+  // The arm on the button says which answer has the arm now; back from the reasons are the answers they belong to.
+  await page.locator('[data-why-close]').tap()
   await expect(page.locator('[data-arm-mark="shown"]')).toHaveCount(1)
   await expect(page.locator('[data-many-answer="a_can_grip"] [data-arm-mark="shown"]')).toBeVisible()
-  await page.locator('[data-why-close]').tap()
+  await closeAnswers(page)
+  await expect(proposal).toBeVisible()
 
   // What a value is and what it moves, without a pointer to hover with; a name shows its thing.
   await page.locator('[data-knob-name="v_hand_length"]').tap()
@@ -92,17 +106,18 @@ test('the template opens on its values; a proposal turns every answer to yes, an
 
   // A number of the real machine is put in: it is no longer provisional, and what stands on it is asked again.
   const mass = page.locator('[data-machine-number^="f_part_mass"]'), held = page.locator('[data-many-answer="a_stays_held"]')
-  await held.tap()
+  await tapAnswer(page, 'a_stays_held')
   await expect(page.locator('[data-many-why]')).toContainText('each finger presses with')
   await expect(page.locator('[data-many-provisional]')).toContainText('mass of the part (0.8 kg)')
   await shot(page, 'held')
   await page.locator('[data-why-close]').tap()
   await expect(held.locator('[data-provisional]')).toBeVisible()
+  await closeAnswers(page)
   await mass.scrollIntoViewIfNeeded()
   await shot(page, 'machine')
   await mass.getByRole('textbox').fill('2.5')
   await mass.getByRole('textbox').press('Enter')
-  await expect(held).toHaveAttribute('data-status', 'fail', { timeout: 30_000 })
+  await expect.poll(() => store(page, statusOf('a_stays_held')), { timeout: 30_000 }).toBe('fail')
   await expect(proposal).toContainText('v_grip_force', { timeout: 30_000 })
   await page.getByRole('button', { name: 'Undo' }).first().tap()
   // Air or a motor: what was measured on the one is provisional again on the other.
@@ -153,4 +168,35 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await a.tap()
   await expect(page.getByLabel('A note on A')).toHaveValue('longer fingers')
   expect(errors).toEqual([])
+})
+
+test('a value fixed stays where it is: what is proposed leaves it alone, and the slider does not move it', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+  const count = page.locator('[data-many-count]'), proposal = page.locator('[data-many-proposal]'), tried = ref => store(page, `return s.context.valueBar.values.${ref}`)
+  await expect(proposal).toContainText('v_lift 100 → 136 mm', { timeout: 30_000 })
+  const row = page.locator('[data-knob="v_lift"]'), lock = page.locator('[data-fix="v_lift"]'), top = () => row.evaluate(e => e.offsetTop)
+  const stood = await top()
+  await store(page, "s.callbacks.onMoveTried('v_lift', 140)")
+  await expect(proposal).toContainText('Leave v_lift at 140', { timeout: 30_000 })
+  await lock.scrollIntoViewIfNeeded()
+  await lock.tap()
+  await expect(lock).toHaveAttribute('aria-pressed', 'true')
+  await expect(row).toContainText('fixed')
+  await expect(row.getByRole('slider')).toBeDisabled()
+  await expect(row.getByRole('textbox')).toBeDisabled()
+  expect(await top()).toBe(stood)
+  expect(await page.locator('[data-many-knobs]').evaluate(e => e.parentElement.scrollWidth - e.parentElement.clientWidth), 'the list slides up and down only').toBe(0)
+  // Another value moved since: without the lock only that one would be left alone.
+  await store(page, "s.callbacks.onMoveTried('v_opening', 100)")
+  await expect(proposal).toContainText('With v_lift fixed, change', { timeout: 30_000 })
+  await shot(page, 'fixed')
+  await page.locator('[data-take-proposal]').tap()
+  await expect(count).toHaveText('All 11 say yes', { timeout: 30_000 })
+  expect(await tried('v_lift')).toBe(140)
+  await lock.tap()
+  await expect(row.getByRole('slider')).toBeEnabled()
 })

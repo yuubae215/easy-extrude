@@ -107,7 +107,7 @@ function Look({ look, named, drawing, onChoose }) {
 }
 
 /** The value as a number, for the exact one a slider cannot be set to. An unfinished number tries nothing. */
-export function ValueField({ value, noun, narrow, onValue, width = '76px' }) {
+export function ValueField({ value, noun, narrow, onValue, width = '76px', fixed = false }) {
   const [text, setText] = useState('')
   const [typing, setTyping] = useState(false)
   useEffect(() => { if (!typing) setText(value === null ? '' : String(value)) }, [value, typing])
@@ -115,6 +115,7 @@ export function ValueField({ value, noun, narrow, onValue, width = '76px' }) {
     <input
       aria-label={`The ${noun} to try`}
       inputMode="decimal"
+      disabled={fixed}
       value={text}
       onFocus={() => setTyping(true)}
       onBlur={() => setTyping(false)}
@@ -135,10 +136,10 @@ export function ValueField({ value, noun, narrow, onValue, width = '76px' }) {
 }
 
 /** The scale, green where every check says yes; pale while that is still being asked. */
-export function Slider({ scale, ranges, value, noun, onValue, stale = false }) {
+export function Slider({ scale, ranges, value, noun, onValue, stale = false, fixed = false }) {
   const at = v => `${(v - scale.from) / (scale.to - scale.from) * 100}%`
   return (
-    <div style={{ position: 'relative', height: '44px' }}>
+    <div style={{ position: 'relative', height: '44px', ...(fixed ? { opacity: 0.45, filter: 'grayscale(1)', pointerEvents: 'none' } : {}) }}>
       <div style={{ position: 'absolute', left: `${THUMB / 2}px`, right: `${THUMB / 2}px`, top: '18px', height: '8px', borderRadius: '4px', background: COLOR.border }}>
         {ranges.map(r => (
           <div key={r.from} data-trial-yes={`${r.from}-${r.to}`} style={{ position: 'absolute', top: 0, bottom: 0, minWidth: '2px', left: at(r.from), width: `calc(${at(r.to)} - ${at(r.from)})`, background: COLOR.factTone, opacity: stale ? 0.35 : 1, borderRadius: '4px' }} />
@@ -146,6 +147,7 @@ export function Slider({ scale, ranges, value, noun, onValue, stale = false }) {
       </div>
       <input
         type="range" className="ee-trial-slider" aria-label={`Slide the ${noun}`}
+        disabled={fixed}
         min={scale.from} max={scale.to} step={scale.step} value={value ?? scale.from}
         onChange={e => onValue(Number(e.target.value))}
       />

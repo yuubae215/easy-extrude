@@ -14,6 +14,9 @@ import { questionsOf, rangeOf } from './ManyTrial.js'
 import { proposalFrom } from './TrialProposal.js'
 import { whatWouldDo, whyNot } from './WhyNot.js'
 
+/** How long to work on what to change (ms), the pauses not counted: in place, the page draws in them, and the same search would find less. Only with values fixed: then there may be nothing to find, and all the combinations of the others are a million and more. What is found took 12 s and more on a fast machine, so a phone needs the minute. */
+export const SEARCH_FOR = 60_000
+
 /** How long to work before looking for newer values (ms): under one long task. */
 const SLICE = 25
 
@@ -24,6 +27,7 @@ const SLICE = 25
  *   |{kind: 'why', run: number, values: import('./ManyTrial.js').Values, place: number|null}
  *   |{kind: 'empty', run: number, values: import('./ManyTrial.js').Values, gone: number[]}
  *   |{kind: 'now', values: import('./ManyTrial.js').Values}
+ *   |{kind: 'fix', fixed: string[]}
  *   |{kind: 'try', run: number, values: import('./ManyTrial.js').Values, moved: string|null}} Request
  * @typedef {{kind: 'answers', run: number, answers: [string, import('./ManyTrial.js').Answer][], open: string[]}
  *   |{kind: 'range', run: number, ref: string, ranges: {from: number, to: number}[]}
@@ -45,24 +49,34 @@ const SLICE = 25
 /**
  * @param {(reply: Reply) => void} post
  * @param {() => Promise<void>} [pause]  lets newer requests in
+ * @param {number} [searchFor]  ms
  * @returns {(request: Request) => Promise<void>}
  */
-export function manyTrialSession(post, pause = () => new Promise(done => setTimeout(done))) {
+export function manyTrialSession(post, pause = () => new Promise(done => setTimeout(done)), searchFor = SEARCH_FOR) {
   /** @type {{asking: import('./ManyTrial.js').Questions, requirements: object[], open: Set<string>|null, uncounted: {ref: string, values: import('./ManyTrial.js').Values}[]}|null} */
   let subject = null
   let latest = 0
+  /** The values nothing proposed may move. @type {string[]} */
+  let fixed = []
+  /** The values whose proposal is wanted, once the answers and the ranges are told. @type {{run: number, values: import('./ManyTrial.js').Values, moved: string|null, of: NonNullable<typeof subject>}|null} */
+  let proposing = null
+  /** What has been worked in `finish` (ms), and since when it works now. */
+  let worked = 0, since = 0
+  const workedSoFar = () => worked + performance.now() - since
   /** The last asking why, whose answer is still wanted. */
   let whyAsked = null
 
   /** Run a generator to its end, or give up (`undefined`) when newer values came or it is wanted no more. */
   async function finish(steps, run, wanted = () => true) {
-    for (let from = performance.now(); ;) {
-      const step = steps.next()
-      if (step.done) return step.value
-      if (performance.now() - from < SLICE) continue
+    for (;;) {
+      since = performance.now()
+      do {
+        const step = steps.next()
+        if (step.done) return step.value
+      } while (performance.now() - since < SLICE)
+      worked += performance.now() - since
       await pause()
       if (run !== latest || !wanted()) return undefined
-      from = performance.now()
     }
   }
 
@@ -78,9 +92,10 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
 
   async function attempt({ run, values, moved }) {
     latest = run
+    proposing = null
     await pause()   // a slider sends many: only the last one is worth answering
     if (run !== latest || !subject) return
-    const { asking, requirements } = subject
+    const of = subject, { asking } = of
     const answers = asking.answers(values)
     // What cannot be told with the first values lacks something else than a value, unless it waits for another answer to be yes.
     subject.open ??= new Set([...answers].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id))
@@ -97,7 +112,19 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
       if (ranges === undefined) return
       post({ kind: 'range', run, ref: knob.ref, ranges })
     }
-    const proposal = asking.refusals(values, open).length ? await finish(proposalFrom(asking, values, open, requirements, moved), run) : null
+    await propose({ run, values, moved, of })
+  }
+
+  /** The questions, with only the values that may move. */
+  const loose = asking => ({ ...asking, knobs: asking.knobs.filter(k => !fixed.includes(k.ref)) })
+
+  /** What to change so that all say yes; begun anew when a value is fixed or let go meanwhile. */
+  async function propose(wanted) {
+    proposing = wanted
+    const { run, values, moved, of: { asking, open, requirements } } = wanted
+    worked = 0
+    const search = () => proposalFrom(loose(asking), values, open, requirements, fixed.includes(moved) ? null : moved, () => fixed.length === 0 || workedSoFar() < searchFor)
+    const proposal = asking.refusals(values, open).length ? await finish(search(), run, () => proposing === wanted) : null
     if (proposal !== undefined) post({ kind: 'proposal', run, proposal })
   }
 
@@ -125,12 +152,16 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     const told = asked && await finish(whyNot(asked, place), run, wanted)
     if (!told) return
     post({ kind: 'why', run, place, why: told, changes: null })
-    const changes = await finish(whatWouldDo(asking, open ?? new Set(), values, place), run, wanted)
+    const changes = await finish(whatWouldDo(loose(asking), open ?? new Set(), values, place), run, wanted)
     if (changes) post({ kind: 'why', run, place, why: told, changes })
   }
 
   return async (request) => {
     if (request.kind === 'why') return why(request)
+    if (request.kind === 'fix') {
+      fixed = request.fixed
+      return proposing?.run === latest ? propose({ ...proposing }) : undefined
+    }
     if (request.kind === 'empty') return empty(request)
     if (request.kind === 'try') return attempt(request)
     if (request.kind === 'cycle') return cycle(request)
