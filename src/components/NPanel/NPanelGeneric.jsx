@@ -7,12 +7,13 @@ import { IFC_CLASSES, IFC_GROUPS, getIFCClassEntry, ifcQuickPicks } from '../../
 import { PLACE_TYPE_MAP, getPlaceTypesByGeometry } from '../../domain/PlaceTypeRegistry.js'
 import { ChoiceSelect } from './ChoiceSelect.jsx'
 import { PickerSurface, PickerRow, PickerSearch } from './PickerSurface.jsx'
-import { Section, NumRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
+import { Section, EditRow, NumRow, NameInput, AXIS_COLORS, LINK_COLORS } from './npanelShared.jsx'
 import { PositionRows, SizeRows, TurnRows } from './ValueRows.jsx'
-import { WORLD_LENGTH_UNIT, sizeChangeNote } from '../../view/PanelNumbers.js'
+import { ANGLE_UNIT, WORLD_LENGTH_UNIT, sizeChangeNote } from '../../view/PanelNumbers.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { pickerPlacement } from '../../view/PickerPlacement.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
+import { AXES } from '../../context/PositionValue.js'
 import { DIMENSION_WORDS } from '../../domain/hollowBody.js'
 
 const GENERIC_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations'])
@@ -27,7 +28,7 @@ const GENERIC_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations
  */
 export function NPanelGeneric({ data, part }) {
   const {
-    centroid, dimensions, bodySize, innerSize, name, description,
+    centroid, dimensions, bodySize, standing, sizeEditable, turnedBy, innerSize, name, description,
     locationEditable,
     showIfcClass, ifcClass,
     showPlaceType, placeType, placeTypeGeometry,
@@ -58,6 +59,12 @@ export function NPanelGeneric({ data, part }) {
       <Section title="Location (World)" unit={WORLD_LENGTH_UNIT}>
         {/* Placed from a frame, its own numbers are the ones measured from there. */}
         <PositionRows position={centroid} values={placedOn?.position ? null : numberValues?.position ?? null} onChange={locationEditable ? (axis, v) => callbacks.onNPanelLocationChange?.(axis, v) : null} />
+        {standing && (
+          <label data-take-standing style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: !hasFinePointer() ? '44px' : '22px', color: '#aaa', fontSize: '11px', cursor: 'pointer' }}>
+            <input type="checkbox" checked={standing.on} onChange={e => callbacks.onTakeStandingChange?.(e.target.checked)} />
+            A move takes along what stands on it ({standing.count})
+          </label>
+        )}
       </Section>
 
       {placedOn && <PlacedOnSection {...placedOn} values={numberValues?.position ?? null} onChange={id => callbacks.onNPanelPlacedOnChange?.(id)} />}
@@ -67,12 +74,10 @@ export function NPanelGeneric({ data, part }) {
       {bodySize ? (
         <>
           <Section title={innerSize ? 'Outer size (W × D × H)' : 'Size (W × D × H)'} unit={WORLD_LENGTH_UNIT}>
-            <SizeRows size={bodySize} values={numberValues?.size ?? null} />
-            {/* Size is read-only here; say how to change it instead of a grey box
-                that just refuses (#496). */}
-            <div data-size-readonly-note style={{ color: '#888', fontSize: '10px', marginTop: '4px', lineHeight: 1.4 }}>
+            <SizeRows size={bodySize} values={numberValues?.size ?? null} onChange={sizeEditable ? (axis, v) => callbacks.onNPanelSizeChange?.(axis, v) : null} />
+            {sizeEditable && <div data-size-note style={{ color: '#888', fontSize: '10px', marginTop: '4px', lineHeight: 1.4 }}>
               {sizeChangeNote(hasFinePointer())}
-            </div>
+            </div>}
           </Section>
           {innerSize && (
             <Section title="Inner size (W × D × H)" unit={WORLD_LENGTH_UNIT}>
@@ -89,9 +94,13 @@ export function NPanelGeneric({ data, part }) {
           <NumRow axis="Z" color={AXIS_COLORS.Z} value={dimensions.z} />
         </Section>
       )}
-      {numberValues && (
-        <Section title="Rotation">
-          <TurnRows values={numberValues.turn} />
+      {(turnedBy || numberValues) && (
+        <Section title="Rotation" unit={ANGLE_UNIT}>
+          {turnedBy && AXES.map(axis => {
+            const row = { axis: axis.toUpperCase(), color: AXIS_COLORS[axis.toUpperCase()], value: turnedBy[axis] }
+            return numberValues?.turn?.read.length ? <NumRow key={axis} {...row} /> : <EditRow key={axis} {...row} onChange={v => callbacks.onNPanelBodyRotationChange?.(axis, v)} />
+          })}
+          {numberValues && <TurnRows values={numberValues.turn} />}
         </Section>
       )}
       {/* How wide a Route is and what passes: open from the start, a check waits for it. */}
@@ -585,7 +594,7 @@ function DescriptionSection({ description, onCommit }) {
         onFocus={e => { e.target.style.borderColor = COLOR.accent }}
         onBlur={e => {
           e.target.style.borderColor = '#444'
-          onCommit?.(e.target.value)
+          if (e.target.value !== (description ?? '')) onCommit?.(e.target.value)
         }}
         onKeyDown={e => e.stopPropagation()}
         style={{

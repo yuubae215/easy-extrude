@@ -55,7 +55,7 @@ const CELL = {
 
 const shortActor = (ref) => ref.split('_')[0]
 
-export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables = [], onSelectVariable = null, renderConflictAction = null }) {
+export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables = [], onSelectVariable = null, renderConflictAction = null, onAwaiting = null }) {
   const docVariables = useUIStore(s => s.context.variables)
   // "Take me to this variable" (ADR-193 D3): bring its row into view, so the
   // person who pressed Resolve does not have to scroll to find where they are.
@@ -183,7 +183,10 @@ export function ConflictMatrix({ matrix, filter, onSetFilter, selectedVariables 
               }}>
               <div>
                 {/* The Document tab's and Properties' word for it (ADR-193 D1). */}
-                <Badge color={standing.tone} pulse={standing.open ? v : undefined}>{standing.mark} {standing.word}</Badge>
+                {onAwaiting && variableStanding(s) === STANDING.AWAITING_APPROVAL ? (
+                  <button type="button" data-go-approve={v} title="Go to where it is approved" onClick={onAwaiting}
+                    style={{ padding: 0, background: 'none', border: 'none', color: standing.tone, font: 'inherit', cursor: 'pointer', textDecoration: 'underline dotted' }}>{standing.mark} {standing.word} ▸</button>
+                ) : <Badge color={standing.tone} pulse={standing.open ? v : undefined}>{standing.mark} {standing.word}</Badge>}
                 <span style={{ marginLeft: '5px' }}>{v}</span>
               </div>
               {/* What to do comes before the details: at the foot of the card it was

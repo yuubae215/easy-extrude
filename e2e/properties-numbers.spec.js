@@ -26,7 +26,7 @@ test('a box reads its position and size in mm, without trailing zeros, and says 
   // The unit is not uppercased with its heading ("MM" would read as megametres).
   await expect(page.locator('[data-section-unit="mm"]').first()).toHaveCSS('text-transform', 'none')
   await expect(page.locator('input[type="number"]').nth(2)).toHaveValue('50')
-  await expect(page.locator('[data-size-readonly-note]')).toContainText('Edit mode (Tab)')
+  await expect(page.locator('[data-size-note]')).toContainText('Edit mode (Tab)')
   await expect(page.getByText('100.000')).toHaveCount(0)
 })
 

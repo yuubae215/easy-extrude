@@ -96,9 +96,8 @@ test('選択の種すべてが N パネルの body を宣言している (D6 / �
               + '既定として選ぶのは、決定の不在を既定値で埋める形 (原則 #31)',
   })
   assert.throws(() => npanelBodyFor('gestures'), /no declared N-panel body/)
-  // `empty` にも答えが要る: 選択 0 個でもパネルは直前の active を語り続ける
-  // (ADR-099 clearSelection の契約) — 「消える」ではない (原則 #15)。
-  assert.equal(npanelBodyFor(SELECTION_KIND.EMPTY).body, 'activeEntity')
+  // `empty` にも答えが要る: 編集中は編集している物、それ以外は「何も選んでいない」(Issue 609)。
+  assert.equal(npanelBodyFor(SELECTION_KIND.EMPTY).body, 'editedEntity')
 })
 
 test('宣言された body は NPanel が実際に描き分けている (宣言が空回りしていない)', () => {

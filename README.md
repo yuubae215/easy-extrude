@@ -7,7 +7,7 @@
 [![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=githubpages)](https://yuubae215.github.io/easy-extrude/)
 [![License](https://img.shields.io/github/license/yuubae215/easy-extrude?style=for-the-badge)](LICENSE)
 
-<img src="docs/media/hero-sketch-extrude.gif" alt="Open the editor → sketch a rectangle on the ground → extrude it into a solid → orbit" width="880">
+<img src="docs/media/hero-reach.gif" alt="Open the palletizing cell → add a box far away → ask whether the robot reaches it: no → bring it back: yes → see the arm at the box" width="880">
 
 <sub>Recorded from the real app with <a href="tools/screencast/README.md"><code>pnpm screencast</code></a>.</sub>
 

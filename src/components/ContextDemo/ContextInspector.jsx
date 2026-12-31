@@ -1,37 +1,17 @@
 import { useUIStore } from '../../store/uiStore.js'
-import { ConflictMatrix } from './ConflictMatrix.jsx'
-import { isSettled, settlementCensus } from '../../context/PersonaProjection.js'
-import { NegotiationClusterView } from './NegotiationClusterView.jsx'
-import { FeedbackDefs, useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
-import { BOTTOM_TIER, bottomEdgeOffset, floorHeight } from '../../view/EdgeOccupancy.js'
-import { isNarrowViewport } from '../../view/Viewport.js'
+import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { attentionBreath } from '../../view/ChromeMath.js'
-import { useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
-import { gapWords } from '../../view/RangeWords.js'
+import { STORY_TABS } from '../../view/StoryTabs.js'
+import { rangeWords } from '../../view/RangeWords.js'
 import { Mark } from '../Chrome/Mark.jsx'
 
 /**
- * ContextInspector — requirement tree panel for the Context DSL demo (ADR-047).
+ * ContextInspector — what the requirements say at the current step of the guided story
+ * (ADR-047), beside the story's own words in the one panel at the bottom (`StoryPanel`).
  *
- * Bottom expanding panel — the SAME address as the production floor (ADR-106 D2).
- * Tabs follow the story step (set by ContextDemoController) but remain
- * user-clickable. Row click fires onDemoItemSelect → 3D highlight via trace links.
- *
- * ## Why the tutorial moved with production
- *
- * A tutorial teaches the real screen. If the real container moves to the bottom
- * and the tutorial keeps teaching a right-edge strip, it is no longer a tutorial —
- * it is a second, stale source for the same fact ("where does the floor live",
- * §1.1). Mechanically it also had to move: this panel, not the production floor,
- * was the source of the `+280` term in `AppController._updateGizmoOffset()`, so
- * moving only production would have left the right-edge slot alive and Phase 3's
- * completion condition open. `03-implementation-order.md` had that backwards and
- * ADR-106 records the correction (原則 #19).
- *
- * Desktop-first: hidden under 768px (declared in ADR-047) — EXCEPT the
- * negotiation view (ADR-049 Phase 4), which is a pure data overlay with no 3D
- * dependency, so it renders on mobile too. Negotiation is detected by the
- * presence of a projected `conflictMatrix`.
+ * The tab follows the story step but stays clickable. A row pressed lights up what came of
+ * it in 3D, through the trace. The tab names are the real screen's (`view/StoryTabs`): a
+ * tutorial teaches the real screen (ADR-106 D2).
  */
 
 const STATUS_COLORS = {
@@ -41,91 +21,33 @@ const STATUS_COLORS = {
   unknown:  '#f43f5e',
 }
 
-const TABS = [
-  { id: 'facts',         label: 'Given' },
-  { id: 'openQuestions', label: 'OQ' },
-  { id: 'decisions',     label: 'Decision' },
-  { id: 'trace',         label: 'Trace' },
-  { id: 'acceptance',    label: 'Accept' },
-  { id: 'conflicts',     label: 'Conflict' },
-  { id: 'matrix',        label: 'Matrix' },   // ADR-049 Phase 4
-  { id: 'cluster',       label: 'Cluster' },  // ADR-049 Phase 4
-]
-
 export function ContextInspector() {
   const demo      = useUIStore(s => s.demo)
   const callbacks = useUIStore(s => s.callbacks)
   const setTab    = useUIStore(s => s.actions.demoSetTab)
-  const setFilter = useUIStore(s => s.actions.demoSetPersonaFilter)
-
-  const isMobile      = isNarrowViewport()
-  const edge          = useBottomEdge()
-  const isNegotiation = !!demo.conflictMatrix
-  // Story/authoring inspector pairs with the 3D scene → desktop only. The
-  // negotiation overlay is 3D-independent → allowed full-width on mobile.
-  if (isMobile && !isNegotiation) return null
-  if (!demo.inspectorTab) return null
-
   const select = (ref) => callbacks.onDemoItemSelect?.(ref)
+  const badges = { openQuestions: demo.openQuestions.length, acceptance: demo.blockedChecks.length }
 
   return (
-    <div style={{
-      position:   'fixed',
-      // Same container as the production floor (ADR-106 D2) — including the one
-      // owner of the bottom edge's occupancy (原則 #26 / D6).
-      left:       '0',
-      right:      '0',
-      bottom:     `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.FLOOR })}px`,
-      height:     `${floorHeight(edge)}px`,
-      background: 'rgba(30, 30, 30, 0.96)',
-      borderTop:  '1px solid #3a3a3a',
-      zIndex:     85,
-      display:    'flex',
-      flexDirection: 'column',
-      fontFamily: 'system-ui, -apple-system, sans-serif',
-      fontSize:   '12px',
-      color:      '#e8e8e8',
-      pointerEvents: 'auto',
-      boxSizing:  'border-box',
-    }}>
-      {/* Shared landing-flash keyframes for the embedded Matrix/Cluster (ADR-062). */}
-      <FeedbackDefs />
-      <div style={{ padding: '8px 10px 4px', fontWeight: 'bold', fontSize: '12px', color: '#c8c8c8' }}>
-        Context Inspector
-        <span style={{ float: 'right', fontFamily: 'monospace', fontWeight: 'normal', color: '#666' }}>
-          context/0.1
-        </span>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ display: 'flex', borderBottom: '1px solid #3a3a3a', overflowX: 'auto', flexShrink: 0, scrollbarWidth: 'thin' }}>
-        {TABS.map(tab => {
+    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      <div data-story-tabs style={{ display: 'flex', borderBottom: '1px solid #3a3a3a', overflowX: 'auto', flexShrink: 0, scrollbarWidth: 'thin' }}>
+        {STORY_TABS.map(tab => {
           const active = demo.inspectorTab === tab.id
-          const badge =
-            tab.id === 'openQuestions' ? demo.openQuestions.length :
-            tab.id === 'acceptance'    ? demo.blockedChecks.length :
-            tab.id === 'conflicts'     ? (demo.conflicts?.filter(c => !c.resolvedBy).length ?? 0) :
-            tab.id === 'matrix'        ? (demo.conflictMatrix ? Object.values(demo.conflictMatrix.variableSummary).filter(s => s.inConflict && !isSettled(s)).length : 0) :
-            tab.id === 'cluster'       ? settlementCensus(demo.resolutionOrder).open : 0
           return (
             <button
               key={tab.id}
               onClick={() => setTab(tab.id)}
               style={{
-                // Width-driven, not fraction-driven — the container is wide now.
-                padding: '6px 14px', background: 'transparent', border: 'none',
+                padding: '8px 14px 6px', background: 'transparent', border: 'none',
                 borderBottom: active ? '2px solid #3a7bd5' : '2px solid transparent',
                 color: active ? '#5a9bf5' : '#999', cursor: 'pointer', fontSize: '11px',
                 fontFamily: 'inherit', whiteSpace: 'nowrap',
               }}
             >
               {tab.label}
-              {badge > 0 && (
-                <span style={{
-                  marginLeft: '3px', background: tab.id === 'openQuestions' ? '#f43f5e' : '#7a3030',
-                  color: '#fff', borderRadius: '7px', padding: '0 4px', fontSize: '9px',
-                }}>
-                  {badge}
+              {badges[tab.id] > 0 && (
+                <span style={{ marginLeft: '3px', background: '#7a3030', color: '#fff', borderRadius: '7px', padding: '0 4px', fontSize: '9px' }}>
+                  {badges[tab.id]}
                 </span>
               )}
             </button>
@@ -134,27 +56,12 @@ export function ContextInspector() {
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '6px 8px' }}>
+        {demo.inspectorTab === null            && <div style={{ color: '#999', fontSize: '11px' }}>Nothing is written down yet.</div>}
         {demo.inspectorTab === 'facts'         && <FactsTab demo={demo} select={select} />}
         {demo.inspectorTab === 'openQuestions' && <OpenQuestionsTab demo={demo} select={select} />}
         {demo.inspectorTab === 'decisions'     && <DecisionsTab demo={demo} select={select} />}
         {demo.inspectorTab === 'trace'         && <TraceTab demo={demo} select={select} />}
         {demo.inspectorTab === 'acceptance'    && <AcceptanceTab demo={demo} />}
-        {demo.inspectorTab === 'conflicts'     && <ConflictsTab demo={demo} select={select} />}
-        {demo.inspectorTab === 'matrix'        && (
-          <ConflictMatrix
-            matrix={demo.conflictMatrix}
-            filter={demo.personaFilter}
-            onSetFilter={setFilter}
-          />
-        )}
-        {demo.inspectorTab === 'cluster'       && (
-          <NegotiationClusterView
-            order={demo.resolutionOrder}
-            clusters={demo.negotiationClusters}
-            filter={demo.personaFilter}
-            onApprove={ref => callbacks.onApproveNegotiationDecision?.(ref)}
-          />
-        )}
       </div>
     </div>
   )
@@ -187,7 +94,7 @@ export function Row({ onClick, selected, children }) {
  *
  * Reduced motion: no breath — the badge stays at full opacity, so the "needs
  * attention" marker is still shown, just static (ADR-064 Phase 4). The hook
- * must run unconditionally: `pulse` flips at runtime (ConflictsTab passes the
+ * must run unconditionally: `pulse` flips at runtime (a caller passes the
  * ref only while unresolved), and short-circuiting the hook behind it would
  * change the hook count between renders and throw.
  */
@@ -222,7 +129,7 @@ function FactsTab({ demo, select }) {
         </div>
         {fact.quantity?.interval && (
           <div style={{ color: '#d5a23a', fontFamily: 'monospace', fontSize: '11px' }}>
-            interval [{fact.quantity.interval[0]}, {fact.quantity.interval[1]}] {fact.quantity.unit}
+            {rangeWords(fact.quantity.interval, fact.quantity.unit)}
           </div>
         )}
         {unknownAttrs.map(([key]) => (
@@ -241,24 +148,23 @@ function OpenQuestionsTab({ demo, select }) {
   return (
     <>
       <div style={{ color: '#999', marginBottom: '6px', fontSize: '11px' }}>
-        Open items generated mechanically by the validator — not written by a person.
+        Found by the tool from what was written down. Nobody typed these.
       </div>
       {demo.openQuestions.map(oq => (
         <Row key={oq.ref} onClick={() => select(oq.ref)} selected={demo.selectedItemRef === oq.ref}>
           <div>
-            <Badge color="#f43f5e">{oq.raisedBy.split(':')[0]}</Badge>
-            <span style={{ marginLeft: '5px' }}>{oq.summary}</span>
+            <span>{oq.summary}</span>
           </div>
           <Ref>{oq.ref}</Ref>
         </Row>
       ))}
       <div style={{ color: '#999', margin: '8px 0 4px', fontSize: '11px' }}>
-        Blocked acceptance checks: {demo.blockedChecks.length}
+        Checks that wait for an answer: {demo.blockedChecks.length}
       </div>
       {demo.blockedChecks.map(b => (
         <Row key={b.check}>
-          <span style={{ color: '#f43f5e' }}><Mark name="blocked" /> {b.check}</span>
-          <div style={{ fontSize: '10px', color: '#888' }}>← {b.blockedBy.join(', ')}</div>
+          <span style={{ color: '#f43f5e' }}><Mark name="blocked" /> {demo.acceptance.find(a => a.ref === b.check)?.predicate ?? b.check}</span>
+          <div style={{ fontSize: '10px', color: '#888' }}>waits for: {b.blockedBy.map(ref => demo.openQuestions.find(q => q.ref === ref)?.summary ?? ref).join(' · ')}</div>
         </Row>
       ))}
     </>
@@ -272,17 +178,17 @@ function DecisionsTab({ demo, select }) {
     return (
       <Row key={d.ref} onClick={() => select(d.ref)} selected={demo.selectedItemRef === d.ref}>
         <div>
-          resolves <Ref>{d.resolves}</Ref>
+          {fact?.subject ?? d.resolves}
           <Badge color={approved ? '#22C55E' : '#f59e0b'}>{approved ? 'agreed' : d.status}</Badge>
         </div>
         {fact?.quantity?.interval && (
           <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#d5a23a' }}>
-            [{fact.quantity.interval[0]}, {fact.quantity.interval[1]}] {fact.quantity.unit}
+            {rangeWords(fact.quantity.interval, fact.quantity.unit)}
             <span style={{ color: '#5a9bf5' }}> → {d.nominal}</span>
           </div>
         )}
         <div style={{ color: '#999', fontSize: '10px' }}>{d.rationale}</div>
-        <Ref>{d.ref} · decidedBy: {d.decidedBy}</Ref>
+        <Ref>{d.ref} · decided by {d.decidedBy}</Ref>
       </Row>
     )
   })
@@ -292,43 +198,13 @@ function TraceTab({ demo, select }) {
   return (
     <>
       <div style={{ color: '#999', marginBottom: '6px', fontSize: '11px' }}>
-        Every specification element traces back to a requirement. Click a row to highlight it in 3D.
+        Everything in the scene is there because of something that was said. Click a row to light it up in 3D.
       </div>
       {demo.trace.map((link, i) => (
         <Row key={i} onClick={() => select(link.from)}>
           <Ref>{link.from}</Ref>
           <span style={{ color: '#666', margin: '0 4px' }}>—{link.kind}→</span>
           <Ref>{link.to}</Ref>
-        </Row>
-      ))}
-    </>
-  )
-}
-
-function ConflictsTab({ demo, select }) {
-  const conflicts = demo.conflicts ?? []
-  return (
-    <>
-      <div style={{ color: '#999', marginBottom: '6px', fontSize: '11px' }}>
-        Detected by intersecting admissible regions per shared design variable. Drag zones to overlap and the conflict clears.
-        Conflicts are emitted by rules, not written by a person.
-      </div>
-      {conflicts.length === 0 && (
-        <div style={{ color: '#22C55E', fontSize: '11px' }}>✓ No conflicts — all admissible regions intersect</div>
-      )}
-      {conflicts.map(c => (
-        <Row key={c.ref} onClick={() => select(c.variable)} selected={demo.selectedItemRef === c.variable}>
-          <div>
-            <Badge color={c.resolvedBy ? '#22C55E' : '#cc3333'} pulse={c.resolvedBy ? null : c.ref}>
-              {c.resolvedBy ? 'resolved' : 'conflict'}
-            </Badge>
-            <span style={{ marginLeft: '5px' }}>{c.variable}</span>
-          </div>
-          <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#cc6666' }}>
-            {gapWords(c.gap)}
-          </div>
-          <div style={{ fontSize: '10px', color: '#888' }}>{c.between.join('  ×  ')}</div>
-          <Ref>{c.ref}{c.resolvedBy ? ` · by ${c.resolvedBy}` : ''}</Ref>
         </Row>
       ))}
     </>
@@ -352,7 +228,7 @@ function AcceptanceTab({ demo }) {
         </div>
         {blockedBy && (
           <div style={{ fontSize: '10px', color: '#f43f5e' }}>
-            blocked → {blockedBy.join(', ')}
+            waits for: {blockedBy.map(ref => demo.openQuestions.find(q => q.ref === ref)?.summary ?? ref).join(' · ')}
           </div>
         )}
         <Ref>{check.ref}</Ref>

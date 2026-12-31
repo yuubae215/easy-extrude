@@ -1,7 +1,7 @@
 import { useUIStore } from '../../store/uiStore.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { enterMotion } from '../../view/ChromeMath.js'
-import { tourStepDescriptor, tourVisible } from '../../view/TourMath.js'
+import { TOUR_DONE_WORDS, tourStepDescriptor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
 import { hasFinePointer } from '../../view/Viewport.js'
@@ -107,8 +107,7 @@ export function TourCard() {
 
       {done ? (
         <div style={{ marginTop: 6, lineHeight: 1.5 }}>
-          You know the core loop — add, move, edit, extrude. The rest is
-          discoverable from here.
+          {TOUR_DONE_WORDS[tour.trail]}
         </div>
       ) : (
         <>

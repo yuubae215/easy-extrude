@@ -274,6 +274,9 @@ export const BOTTOM_TIER = Object.freeze({
   FLOOR: 'floor',
   /** 端に密着する常設パネル (Outliner / N パネル)。余白を取らない。 */
   DOCK: 'dock',
+  /** 動いている操作の持ち物 (打つ数、寄せた先の提案)。操作の列のすぐ上で、開いた場には重なる —
+   *  操作のあいだ 3D を狭めない (#621)。 */
+  OPERATION: 'operation',
   /** 浮遊する要素 (StoryBar / ツアーカード)。DOCK + 余白。 */
   FLOATING: 'floating',
   /** Toast — 画面中央下で StoryBar / 場のヘッダと重なるので、その分だけ高く出る。 */
@@ -297,12 +300,16 @@ export const BOTTOM_TIER = Object.freeze({
  * 既定へ落ちず throw する。
  */
 const BOTTOM_TIER_LIFT = Object.freeze({
-  [BOTTOM_TIER.ABOVE_INFOBAR]: { toolbar: { standing: false, transient: false }, floor: false, gap: 0 },
-  [BOTTOM_TIER.FLOOR]:         { toolbar: { standing: true,  transient: false }, floor: false, gap: 0 },
-  [BOTTOM_TIER.DOCK]:          { toolbar: { standing: true,  transient: false }, floor: true,  gap: 0 },
-  [BOTTOM_TIER.FLOATING]:      { toolbar: { standing: true,  transient: true  }, floor: true,  gap: EDGE_GAP },
-  [BOTTOM_TIER.TOAST]:         { toolbar: { standing: true,  transient: true  }, floor: true,  gap: EDGE_GAP + CENTRE_BAR_RESERVE },
+  [BOTTOM_TIER.ABOVE_INFOBAR]: { toolbar: false, floor: false, gap: 0 },
+  [BOTTOM_TIER.FLOOR]:         { toolbar: true, floor: false, gap: 0 },
+  [BOTTOM_TIER.DOCK]:          { toolbar: true, floor: true,  gap: 0 },
+  [BOTTOM_TIER.OPERATION]:     { toolbar: true, floor: false, gap: EDGE_GAP },
+  [BOTTOM_TIER.FLOATING]:      { toolbar: true, floor: true,  gap: EDGE_GAP },
+  [BOTTOM_TIER.TOAST]:         { toolbar: true, floor: true,  gap: EDGE_GAP + CENTRE_BAR_RESERVE },
 })
+
+/** 打つ数の札 (`OperationNumber`) が段の上に占める高さと余白。提案の札はこの上に座る (#621)。 */
+export const OPERATION_NUMBER_RESERVE = 50 + EDGE_GAP
 
 /** これより低い欠けは文字キーボードではない (ブラウザの帯や丸め)。 */
 const KEYBOARD_MIN_HEIGHT = 120
@@ -325,13 +332,13 @@ export function keyboardOcclusion({ layoutHeight, visual }) {
   return { top, inset: Math.max(0, Math.round(layoutHeight - visual.offsetTop - visual.height)) }
 }
 
-/** `TOOLBAR` の値 → 段の宣言のどちらを読むか。`NONE` は持ち上げない。 */
-const LIFT_KEY_BY_PRESENCE = Object.freeze({
-  [TOOLBAR.NONE]:      null,
-  [TOOLBAR.STANDING]:  'standing',
-  [TOOLBAR.TRANSIENT]: 'transient',
+/** `TOOLBAR` の値 → 列が描かれていて、上の段を持ち上げるか。 */
+const ROW_STANDS = Object.freeze({
+  [TOOLBAR.NONE]:       false,
+  [TOOLBAR.STANDING]:   true,
+  [TOOLBAR.WIDE_TOUCH]: true,
   // 譲った列は描かれないので何も持ち上げない — その高さは場が受け取る (floorHeight)。
-  [TOOLBAR.YIELDED]:   null,
+  [TOOLBAR.YIELDED]:    false,
 })
 
 /**
@@ -365,7 +372,7 @@ export function floorHeight({ toolbar, floor, viewportHeight, keyboard = null })
 }
 
 function pickedFloorHeight({ toolbar, floor, viewportHeight }) {
-  if (!(toolbar in LIFT_KEY_BY_PRESENCE)) {
+  if (!(toolbar in ROW_STANDS)) {
     throw new Error(`EdgeOccupancy: ツールバーの出方 "${toolbar}" は TOOLBAR のいずれでもない (原則 #31)`)
   }
   switch (floor) {
@@ -424,14 +431,13 @@ export function bottomEdgeOffset({ toolbar, tier, floor = FLOOR_STANCE.CLOSED, v
       `EdgeOccupancy: 未宣言の下端の段 "${tier}" — BOTTOM_TIER に段を足すこと。` +
       'bottom に literal を書くのは原則 #26 違反 (下端は共有資源で、占有量の計算は 1 箇所)')
   }
-  if (!(toolbar in LIFT_KEY_BY_PRESENCE)) {
+  if (!(toolbar in ROW_STANDS)) {
     // 既定で NONE にすると、ツールバーの出方を知らない呼び手が沈黙で通る (原則 #31)。
     throw new Error(
       `EdgeOccupancy: ツールバーの出方 "${toolbar}" は TOOLBAR のいずれでもない — ` +
       'toolbarPresence() の答えを渡すこと (Issue #491)')
   }
-  const key = LIFT_KEY_BY_PRESENCE[toolbar]
-  const fixedRows = INFOBAR_HEIGHT + (key && lift.toolbar[key] ? MOBILE_TOOLBAR_HEIGHT : 0)
+  const fixedRows = INFOBAR_HEIGHT + (ROW_STANDS[toolbar] && lift.toolbar ? MOBILE_TOOLBAR_HEIGHT : 0)
   return Math.max(fixedRows, keyboard?.inset ?? 0)
     + (lift.floor ? floorLift(tier, { toolbar, floor, viewportHeight, keyboard }) : 0)
     + lift.gap

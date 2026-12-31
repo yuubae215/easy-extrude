@@ -112,7 +112,8 @@ function sideLabel(side) {
   const cell = cellOfSide(side)
   const combo = PHRASE_TABLE.find(p => phraseKind(p) === 'combination' && p.cells[0] === cell)
   if (combo) return combo.en[0].toUpperCase() + combo.en.slice(1)
-  return side.toward ? `Touching ${side.toward}` : 'Touching'
+  if (side.toward === '-z') return 'Touching the underside of'
+  return side.toward ? `Touching the ${side.toward} side of` : 'Touching'
 }
 
 /**

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { STEP_PHASE, FILE_UP } from '../../domain/stepImport.js'
-import { failureWords, sizeWords } from '../../view/StepImportWords.js'
+import { failureWords, missingWords, sizeWords } from '../../view/StepImportWords.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
 import { useBottomEdge } from '../Chrome/ChromePrimitives.jsx'
 import { press, ValueBarShell } from '../Context/ValueBarShell.jsx'
@@ -49,7 +49,7 @@ function Reading({ bar, callbacks }) {
   return (
     <>
       <div>Reading… {seconds} s</div>
-      <div style={{ color: COLOR.textSecondary }}>Large files can take a minute or more. You can keep looking around.</div>
+      <div style={{ color: COLOR.textSecondary }}>The reader cannot say how long it will be; a large file takes minutes. While the seconds go on, it is being read. You can keep looking around, or stop it with Cancel.</div>
       <Row><Choice onClick={() => callbacks.onStepImportClose?.()}>Cancel</Choice></Row>
       <Licence />
     </>
@@ -63,11 +63,13 @@ function Checking({ bar, callbacks }) {
   return (
     <>
       <div data-step-size style={{ color: COLOR.textSecondary }}>{sizeWords(bar.size)}</div>
+      {bar.missing && <div data-step-missing role="alert" style={{ color: COLOR.cautionTone }}>{missingWords(bar.missing)}</div>}
+      {bar.beside && <div data-step-beside style={{ color: COLOR.textSecondary }}>The file puts it inside “{bar.beside}”, so it goes in beside it.</div>}
       <div id="step-up-question">Which way is up in this file?</div>
       <Row role="group" aria-labelledby="step-up-question">{upChoice(FILE_UP.Z, 'Z is up')}{upChoice(FILE_UP.Y, 'Y is up')}</Row>
       <Row>
         <Choice onClick={() => callbacks.onStepImportClose?.()}>Cancel</Choice>
-        <Choice primary onClick={() => callbacks.onStepImportAccept?.()}>Import</Choice>
+        <Choice primary onClick={() => callbacks.onStepImportAccept?.()}>{bar.missing ? 'Import without them' : 'Import'}</Choice>
       </Row>
       <Licence />
     </>

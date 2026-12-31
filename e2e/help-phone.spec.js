@@ -52,7 +52,7 @@ test('the steps carry the pictures of their buttons, and a gesture is drawn', as
     await shot(page, `help-fig-${id}`)
   }
   await row(page, 'move').getByRole('button').first().tap()
-  await expect(row(page, 'move').locator('[data-help-icon] svg')).toHaveCount(8)
+  await expect(row(page, 'move').locator('[data-help-icon] svg')).toHaveCount(9)
   await shot(page, 'help-icons')
   expect(await page.locator('[data-help-list]').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
 })

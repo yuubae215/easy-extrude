@@ -33,3 +33,13 @@ export function downloadBaseName(name, fallback) {
   const safe = Array.from(kept).slice(0, MAX_BASE_LENGTH).join('').replace(EDGES, '')
   return safe || fallback
 }
+
+/**
+ * The time in a file's name, on the clock of the person who saves it: `2026-12-30T22-27-41`.
+ * (`toISOString` is UTC, nine hours behind in Japan — Issue 610.)
+ * @param {Date} [now]
+ */
+export function fileTimestamp(now = new Date()) {
+  const two = (n) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}T${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`
+}

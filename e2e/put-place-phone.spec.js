@@ -59,7 +59,7 @@ test('a frame becomes a place to put down, the part is asked about it, and both 
   await row.getByLabel(/how deep the fingers hold/).fill('25')
   await row.getByLabel(/how deep the fingers hold/).press('Enter')
   await expect(row).toContainText(/ways that pick it up also put it down/)
-  await expect(row).toContainText('not looked at: the way in and out, the way there')
+  await expect(row).toContainText('this answer leaves out: the way in and out, the way there')
   await row.getByRole('button', { name: 'Show this pose' }).tap()
   await expect(row).toContainText('a pose that puts the part down')
   await row.scrollIntoViewIfNeeded()

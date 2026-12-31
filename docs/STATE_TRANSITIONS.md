@@ -387,10 +387,13 @@ The `wasDragging` guard prevents double-confirm when the toolbar button is tappe
 
 ## Mobile Toolbar State Machine
 
-On narrow screens (`window.innerWidth < 768`), a floating toolbar replaces keyboard shortcuts.
+On narrow screens and on every touch screen (`toolbarPresence`), a floating toolbar replaces keyboard shortcuts.
 Every state shows the same six slots; what a state cannot do is locked or left as an empty place,
 never removed (ADR-204). The buttons of each state: `docs/code_contracts/ui_layout.md` § Mobile Toolbar
 Stability (the one table).
+
+A face tapped with a finger stays held (`S_FACE_EXTRUDE`) until Confirm or Cancel, so that the distance can be
+typed; a face dragged confirms when the finger lifts (#621).
 
 Toolbar button taps use `click` events, not pointer events, so they are
 unaffected by the canvas target guard above.
@@ -536,7 +539,7 @@ null (not shown: not started on touch, or persisted ee_tour flag)
   ──[onTourRestart — Start menu / empty scene, any input]→ { status:'active', step:firstOpen }
 active(step)
   ──[fact source fires, step.done(facts)]──────────────→ active(next open step)   (satisfied steps SKIPPED)
-  ──[fact source fires, last step done]────────────────→ { status:'done' }        (+ persist ee_tour='done')
+  ──[fact source fires, last step done]────────────────→ { status:'done', trail } (+ persist ee_tour='done')
   ──[fact source fires, step still open]───────────────→ active(step)             (SAME reference — no store write)
   ──[malformed facts]──────────────────────────────────→ active(step)             (held, never advanced on garbage)
   ──[corrupt state (unknown step id)]──────────────────→ null                     (no hint beats a wrong hint #11)
@@ -547,8 +550,12 @@ done
 
 **Guards / invariants**
 
-- Quest trail (pure `TOUR_STEPS` in `src/view/TourMath.js`): add → select →
-  grab → edit → extrude. Every `done` predicate reads only **committed** facts:
+- Two trails (pure `TOUR_TRAILS` in `src/view/TourMath.js`), which share add → select. In a
+  scene **without a robot**: grab → edit → extrude (`shape`). **With one whose arm is chosen**
+  (Issue #617): far (out of its reach) → ask (`Can … reach it?` exists) → near (the answer is
+  yes) → pose (`Show this pose`) (`reach`). `trailOf` reads the scene only while a shared step
+  is open; after it the step itself says the trail, so opening a layout later changes nothing.
+  `done` carries the trail, for its last words. Every `done` predicate reads only **committed** facts:
   Solid count, the committed selection **by kind** (`TOUR_SELECTION`:
   `none` / `box` / `other` — decided by `instanceof Solid`), `selectionMode`, and
   the last CommandStack landing `{label, phase}` (a landing is a committed
@@ -574,7 +581,8 @@ done
   added box does not resurrect the add quest; the affordance was demonstrated).
 - Fact sources → `AppController._updateTour()`: CommandStack landing listener,
   `objectAdded`, `objectRemoved`, `activeChanged`, every selection transition
-  (`SelectionManager._apply`), `setMode()`. Sole writer: AppController
+  (`SelectionManager._apply`), `setMode()`, and the store's `context.checks` / `context.armCheck`
+  (an answer comes after the edit that asked for it). Sole writer: AppController
   (PHILOSOPHY #5); `TourCard` and the Outliner anchor pulse only read.
 - An active overlay (Context / demo / template gallery), or a drawer open on the
   narrow layout, suppresses rendering
@@ -1822,7 +1830,9 @@ stateDiagram-v2
   Failed --> [*]: Close
 ```
 
-`Import STEP` pressed while reading or checking opens nothing new: it shows the bar that stands.
+`Import STEP` pressed while reading or checking opens nothing new: it shows the bar that stands, and says so in a toast (#624).
+A shape that would stand inside or behind something goes in beside it: `besideWhatHidesIt` gives the
+shift once, when `Checking` begins, and `Import` uses the shift that was drawn (#620).
 
 ## Drawing a place to look at (ADR-210)
 
@@ -1889,7 +1899,7 @@ To add a new operation state:
       "outputs": {
         "orbitEnabled": false,
         "faceExtrude.active": true,
-        "mobileToolbarSlots": "edit-3d"
+        "mobileToolbarSlots": "face-extrude"
       }
     },
     "S_MEASURE_PLACING": {

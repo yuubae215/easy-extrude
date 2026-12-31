@@ -71,7 +71,7 @@ test.describe('phone', () => {
 
     for (const h of HEADINGS) await expect(page.getByText(h, { exact: true })).toHaveCount(1)
     await expect(page.getByText(/^You get a 3D cell/)).toBeVisible()
-    const quest = page.getByRole('button', { name: 'Quest tour (5 quests)', exact: true })
+    const quest = page.getByRole('button', { name: 'Quest tour', exact: true })
     await expect(quest).not.toHaveAttribute('aria-disabled', 'true')
     const wizard = page.getByRole('button', { name: 'Guided intake (wizard)', exact: true })
     await expect(wizard).toHaveAttribute('aria-disabled', 'true')

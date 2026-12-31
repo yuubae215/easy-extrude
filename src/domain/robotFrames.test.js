@@ -18,7 +18,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  isRobotBaseFrame, isRobotTcpFrame, resolveRobots, selectRobot, robotCardinality,
+  isRobotBaseFrame, isRobotTcpFrame, resolveRobots, robotNameOf, selectRobot, robotCardinality,
   nextRobotBaseName, nextRobotTcpName, robotBaseSeedPose, Robot,
   ROBOT_ROLE, ROBOT_CARDINALITY, ROBOT_BASE_FRAME_NAME, TCP_FRAME_NAME,
   TCP_MOUNTED_ON, isTcpMountedOn, isFlangeMountedTcp, isLegacyBaseRelativeTcp,
@@ -81,7 +81,7 @@ test('one robot pairs its base with the tcp child', () => {
   const robots  = resolveRobots(objects)
   assert.equal(robots.length, 1)
   assert.equal(robots[0].id, 'b')                       // identity = the base ENTITY id
-  assert.equal(robots[0].label, 'robot_base')
+  assert.equal(robots[0].label, 'Robot')
   assert.equal(robots[0].tcpFrame.id, 't')
   assert.equal(robots[0].hasTcp, true)
   assert.equal(robotCardinality(robots), ROBOT_CARDINALITY.SINGLE)
@@ -201,4 +201,11 @@ test('the mount vocabulary has exactly one member — the tool mount is the only
   assert.deepEqual(Object.values(TCP_MOUNTED_ON), ['flange'])
   assert.equal(isTcpMountedOn('flange'), true)
   for (const v of [null, undefined, '', 'base', 'Flange']) assert.equal(isTcpMountedOn(v), false)
+})
+
+test('a robot nobody named goes by its arm, and one with a name keeps it (Issue 614)', () => {
+  assert.equal(robotNameOf({ name: 'robot_base', robotModel: 'ur5e' }), 'UR5e')
+  assert.equal(robotNameOf({ name: 'robot_base_2', robotModel: 'ur20' }), 'UR20 2')
+  assert.equal(robotNameOf({ name: 'robot_base' }), 'Robot')
+  assert.equal(robotNameOf({ name: 'Loader', robotModel: 'ur5e' }), 'Loader')
 })

@@ -120,8 +120,10 @@ inCubic 退場、新しいキーは古いキーを即座に引退させる (列�
 
 ## Consequences
 
-- README の hero (`docs/media/hero-sketch-extrude.gif` / `.mp4`) は
-  `pnpm screencast record tools/screencast/scenarios/hero-sketch-extrude.screencast.json` で再生成できる。
+- README の hero (`docs/media/hero-reach.gif` / `.mp4`) は
+  `pnpm screencast record tools/screencast/scenarios/hero-reach.screencast.json` で再生成できる。
+  *(2026-12-31 — #617)* それまでの hero (`hero-sketch-extrude`、四角を描いて引き出す) は、題名の「置いて届くか確かめる」を
+  見せていなかったので替えた。前の台本と動画は残してある。
 - 収録は遅い (≈1.2 s/frame ⇒ 15 s の動画で ≈10 分)。`--stills` で任意時刻だけ撮れば
   構図の確認は数分で回る。
 - `docs/media/` に生成物 (GIF ≈ 数 MB) が入る。再生成のたびに git 履歴が太るので、

@@ -17,7 +17,7 @@ test('all steps approved: no conflict is counted, and one next step is offered',
 
   const count = page.getByRole('button', { name: /^Requirement counts/ })
   await expect(count).toContainText('≈2')
-  await expect(page.locator('[data-next-step]')).toHaveCount(0)
+  await expect(page.locator('[data-next-step]')).toHaveText(/Go to Approve/)   // the way on while steps wait (#622)
 
   await page.getByRole('button', { name: 'Approve · d_footprint' }).click()
   await expect(page.getByText('Approved: v_base_footprint = x 1250 · y 0 mm')).toBeVisible()
@@ -33,5 +33,5 @@ test('all steps approved: no conflict is counted, and one next step is offered',
 
   await page.keyboard.press('Control+z')
   await expect(count).toContainText('≈1')
-  await expect(page.locator('[data-next-step]')).toHaveCount(0)
+  await expect(page.locator('[data-next-step]')).toHaveText(/Go to Approve/)
 })

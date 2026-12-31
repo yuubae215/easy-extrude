@@ -138,10 +138,10 @@ test('every declared place type has its own mark', () => {
   assert.equal(rowMark('annot-point', null), ROW_MARKS['annot-point'])
 })
 
-test('each robot has one row above its frames, named by its arm; 0 robots add none', () => {
+test('each robot has one row above its frames, with the name the screen calls it; 0 robots add none', () => {
   const f = (id, parentId = null) => ({ id, name: id, parentId })
   const items = [f('box'), f('b1'), f('b2'), f('t1', 'b1'), f('t2', 'b2')]
-  const robots = [{ id: 'b1', model: { id: 'ur5e' } }, { id: 'b2', model: { id: null } }]
+  const robots = [{ id: 'b1', label: 'UR5e' }, { id: 'b2', label: 'Robot' }]
   assert.deepEqual(outlinerRows(items, robots).map(r => [r.item.name, r.depth, r.robot]), [
     ['box', 0, false],
     ['UR5e', 0, true], ['b1', 1, false], ['t1', 2, false],
@@ -161,7 +161,7 @@ const treeOf = () => {
   const n = (id, type, parentId = null, linked = false) => ({ id, name: id, type, parentId, linked: { asSource: linked, asTarget: false } })
   const items = [n('zone', 'annot-region'), n('bench', 'cuboid'), n('o1', 'frame', 'bench'), n('top', 'frame', 'o1', true),
     n('box', 'cuboid'), n('o2', 'frame', 'box'), n('base', 'frame'), n('tcp', 'frame', 'base')]
-  return outlinerRows(items, [{ id: 'base', model: { id: 'ur5e' } }])
+  return outlinerRows(items, [{ id: 'base', label: 'UR5e' }])
 }
 const seen = rows => rows.map(r => r.key)
 

@@ -129,7 +129,8 @@ function MenuSurface({ pos, minWidth = '230px', surfaceRef, children }) {
  * return value (`availabilityOf`) — the row cannot show a lock without also
  * being able to say why (原則 #11 / #25).
  */
-function MenuRow({ index, icon, label, hint, shortcut, enabled, reason, trailing, onSelect }) {
+function MenuRow({ index, icon, label, hint, shortcut: key, enabled, reason, trailing, onSelect }) {
+  const shortcut = hasFinePointer() ? key : null   // a finger has no such key (#622)
   const pushToast = useUIStore(s => s.actions.pushToast)
   const reduced = useReducedMotion()
   const id = useId()

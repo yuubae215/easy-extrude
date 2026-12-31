@@ -10,19 +10,12 @@
  * @module context/PackedShape
  */
 import { gzipSync, gunzipSync } from 'three/examples/jsm/libs/fflate.module.js'
+import { fromBase64, toBase64 } from '../domain/base64.js'
 
 /** How the bytes are laid out. A reader that does not know the word refuses the file. */
 export const PACKING = 'axes-ranks-gzip'
 
 const BUFFERS = Object.freeze(['positions', 'normals', 'indices'])
-
-function toBase64(bytes) {
-  let text = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(text)
-}
-
-const fromBase64 = (text) => Uint8Array.from(atob(text), c => c.charCodeAt(0))
 
 /** Four-byte numbers → their first bytes, then their second bytes, and so on; `back` undoes it. */
 function byRank(bytes, back = false) {

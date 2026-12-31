@@ -158,7 +158,7 @@ test('where a robot stands becomes a value: too far away it cannot reach the par
   await expect(bar).toContainText('0 of 1')
   await expect(bar.locator('[data-take-proposal]')).toBeVisible()
   await bar.getByRole('button', { name: /arm reaches/ }).tap()
-  await expect(bar.locator('[data-many-words]')).toContainText(/Can.*robot_base.*reach.*Cube.*the arm reaches it from no direction/)
+  await expect(bar.locator('[data-many-words]')).toContainText(/Can.*UR\d+e?.*reach.*Cube.*too far: it is \d+ mm from the base and the arm gets there once it is \d+ mm nearer/)
   await shot(page, 'robot-far')
   await bar.getByRole('button', { name: 'Back' }).tap()
   await bar.locator('[data-take-proposal]').tap()

@@ -261,9 +261,9 @@ export function ContextLayer() {
         </div>
       )}
 
-      {/* On a phone the line scrolls with the contents, unless it offers the next step —
-          after the last approval that button has to stay in reach (#483). */}
-      {!folded && (!isMobile || nextStep) && settlement}
+      {/* On a phone the line scrolls with the contents, unless it offers what comes
+          after everything is approved — after the last approval that button has to stay in reach (#483). */}
+      {!folded && (!isMobile || nextStep?.stays) && settlement}
 
       {/* Folded, the contents stay mounted but hidden: a half-typed answer and the
           scroll position survive looking at the 3D view (ADR-200 D1). */}
@@ -272,7 +272,7 @@ export function ContextLayer() {
         {/* On a phone the one-line status and the legend scroll with the contents:
             fixed, they took the lines the 44px rows above need (ADR-200 D4). The
             status comes first, the legend last (below). */}
-        {isMobile && !nextStep && settlement}
+        {isMobile && !nextStep?.stays && settlement}
         {/* Authoring is where a drag on someone else's claim becomes a proposal,
             so the floor is rendered here too — otherwise the proposal a gesture
             just created would have nowhere to appear (PHILOSOPHY #11). */}
@@ -292,6 +292,7 @@ export function ContextLayer() {
             onSelectVariable={callbacks.onSelectVariable}
             // Raising writes the record, so only the deciding mode offers it —
             // the read-only persona view and the tutorial pass nothing (#483).
+            onAwaiting={ctx.mode === 'negotiate' ? callbacks.onShowApprovalSteps : null}
             renderConflictAction={ctx.mode === 'negotiate' ? (ref => <RaiseConflict conflictRef={ref} />) : null}
           />
         )}

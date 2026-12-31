@@ -38,3 +38,9 @@ test('a zone in a zone goes with its own members; naming a part of a thing pulls
   const note = [body('n'), body('x')]
   assert.deepEqual(carried({ objects: note, movedIds: ['n'], links: [contains('n', 'x')] }), [], 'a Region that is no zone is a note')
 })
+
+test('a moved thing that was said to carry takes what stands on it, and not the rest of its zone (S6)', () => {
+  const objects = [zone('z'), body('bench', { carries: true }), body('tray'), body('part'), body('shelf')]
+  const world = { objects, links: [contains('z', 'bench'), contains('z', 'shelf')], resting: [on('tray', 'bench'), on('part', 'tray')] }
+  assert.deepEqual(carried({ ...world, movedIds: ['bench'] }), ['part', 'tray'])
+})

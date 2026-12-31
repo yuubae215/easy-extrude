@@ -39,6 +39,7 @@ for (const pick of PICKS) {
   test(`${pick.name}: asks when you placed a box, Cancel keeps it, Replace replaces`, async ({ page }) => {
     await boot(page)
     await page.getByRole('button', { name: /^\+ Add/ }).click()
+    await page.getByText('Box', { exact: true }).click()
     await expect.poll(() => itemNames(page)).toContain('Cube.001')
 
     await openGallery(page, pick.entry)
@@ -87,6 +88,7 @@ for (const how of ['Clear and import', 'Merge into scene']) {
     await boot(page)
     const file = await sceneFile(page)
     await page.getByRole('button', { name: /^\+ Add/ }).click()
+    await page.getByText('Box', { exact: true }).click()
     await importFile(page, 'Import a model', file)
     await page.getByRole('button', { name: how, exact: true }).click()
     await expect.poll(() => itemNames(page)).toContain('Imported')
@@ -110,6 +112,7 @@ for (const how of ['Clear and import', 'Merge into scene']) {
 test('importing a requirements file asks when you placed a box, and replaces on Replace', async ({ page }) => {
   await boot(page)
   await page.getByRole('button', { name: /^\+ Add/ }).click()
+  await page.getByText('Box', { exact: true }).click()
   await expect.poll(() => itemNames(page)).toContain('Cube.001')
   const doc = { name: 'cell.ctx.json', mimeType: 'application/json', buffer: readFileSync(new URL('../examples/cell_conflict_context.json', import.meta.url)) }
 

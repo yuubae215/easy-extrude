@@ -40,13 +40,16 @@ const GO_FLOW = Object.freeze({ place: HELP_PLACE.FLOW, label: 'Open Flow' })
 const GO_ADD = Object.freeze({ place: HELP_PLACE.ADD, label: 'Open Add' })
 const GO_PROPERTIES = Object.freeze({ place: HELP_PLACE.PROPERTIES, label: 'Open Properties' })
 
+/** A thing leaves what stands on it where it is, unless asked (ADR-170 S6). */
+const BRING_ALONG = 'What stands on it stays. Press [Take them along], or tick [A move takes along what stands on it] in [Properties].'
+
 /** @type {ReadonlyArray<HelpTopic>} */
 export const HELP_TOPICS = Object.freeze([
   { id: 'start', group: 'Start', want: 'Start a new cell',
     steps: f => [`${more(f, '[Start]')} → [From a layout template]: pick the closest one, then move things.`, `To start from who needs what instead: [From a requirements template (New Project)].`],
     go: { callback: 'onOpenHome', label: 'Choose a layout' } },
   { id: 'learn', group: 'Start', want: 'Practise the basics',
-    steps: f => [`${more(f, '[Start]')} → [Quest tour (5 quests)]: add, move and shape a box.`, '[Guided story (tutorial)] shows how requirements and conflicts work.'],
+    steps: f => [`${more(f, '[Start]')} → [Quest tour]: add, move and shape a box. In a scene with a robot, ask whether it reaches the box.`, '[Guided story (tutorial)] shows how requirements and conflicts work.'],
     go: { callback: 'onTourRestart', label: 'Start the tour' } },
 
   { id: 'save', group: 'Files', want: 'Save, and go on later',
@@ -78,7 +81,7 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'hide', group: 'Look around', want: 'Hide a thing for a while',
     steps: f => [`${menu(f)} and choose [Hide].`, `To see it again: ${list(f)}, and press the eye in its row, or [Show] in its menu.`], go: { place: HELP_PLACE.LIST, label: 'Open List' } },
 
-  { id: 'add-box', group: 'Add', want: 'Add a box', steps: f => [add(f, '[Box]'), '[+ Add] in the panel on the left does it too.'], go: GO_ADD },
+  { id: 'add-box', group: 'Add', want: 'Add a box', steps: f => [add(f, '[Box]'), '[+ Add] in the panel on the left opens the same menu.'], go: GO_ADD },
   { id: 'add-robot', group: 'Add', want: 'Add a robot',
     steps: f => [add(f, 'its model under [Robot]'), 'The model can be changed later in [Properties].'], go: GO_ADD },
   { id: 'add-asset', group: 'Add', want: 'Add a conveyor or a robot stand',
@@ -94,8 +97,8 @@ export const HELP_TOPICS = Object.freeze([
 
   { id: 'move', group: 'Move and shape', want: 'Move a thing',
     steps: f => (f.touch
-      ? ['Tap it, press [Grab], and drag.', '[Along X], [Along Y] and [Along Z] keep it on one line. [Snap] lays its face against another; press it for [No snap].', finish(f)]
-      : ['Drag it, or press <G> and move the mouse.', '<X>, <Y> or <Z> keeps it on one line. Then a number is the distance in mm.', finish(f)]) },
+      ? ['Tap it, press [Grab], and drag.', '[Along X], [Along Y] and [Along Z] keep it on one line. [Snap] lays its face against another; press it for [No snap].', finish(f), BRING_ALONG]
+      : ['Drag it, or press <G> and move the mouse.', '<X>, <Y> or <Z> keeps it on one line. Then a number is the distance in mm.', finish(f), BRING_ALONG]) },
   { id: 'exact', group: 'Move and shape', want: 'Put a thing at an exact place, or give it an exact size',
     steps: f => [`${properties(f)}.`, 'Type the numbers under [Shape & position].'], go: GO_PROPERTIES },
   { id: 'stack', group: 'Move and shape', want: 'Stop things from landing on top of others',
@@ -140,7 +143,7 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'grasp', group: 'Check', want: 'Ask whether the robot can pick a part up',
     steps: () => ['Select the robot.', 'Press [Grasp candidates…] under [Checks] in [Properties].'], go: GO_PROPERTIES },
   { id: 'checks', group: 'Check', want: 'See what does not pass',
-    steps: () => ['[Checks] in [Properties] has the answers for what is selected.', 'The numbers at the top right count conflicts, items to decide and what was not checked. Press them to open it.'], go: GO_PROPERTIES },
+    steps: () => ['[Checks] in [Properties] has the answers for what is selected.', 'The numbers at the top right count conflicts, items to decide and values with no owner. Press them to open it.'], go: GO_PROPERTIES },
 
   { id: 'require', group: 'Requirements', want: 'Write down what the cell has to do',
     steps: f => [`${more(f, '[Start]')} → [Guided intake (wizard)] asks one question at a time.`, `[Collect the criteria (end users)] asks each person when they would be content.`] },

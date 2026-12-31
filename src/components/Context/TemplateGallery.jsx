@@ -1,9 +1,11 @@
+import { hasFinePointer } from '../../view/Viewport.js'
 import { useUIStore } from '../../store/uiStore.js'
 import { TEMPLATE_CATALOG } from '../../context/TemplateCatalog.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
 import { COLOR } from '../../theme/tokens.js'
 import { layoutWords } from '../../view/LayoutPresence.js'
 import { UNEXAMINED_LEGEND } from '../../view/DiscoveryLegend.js'
+import { DISCOVERY_KIND } from '../../context/DiscoverySummary.js'
 import { Mark } from '../Chrome/Mark.jsx'
 
 /**
@@ -21,7 +23,7 @@ import { Mark } from '../Chrome/Mark.jsx'
  * loads immediately.
  *
  * Structure preview (ADR-062 Phase 5): each example card shows a Why/How/What
- * stacked bar + node counts + the doc-signature prefix, all derived from the
+ * stacked bar + node counts, both derived from the
  * ADR-056 canonical form (`templateGalleryPreviews`, pushed by the controller).
  * A card without a preview entry renders nothing extra — never a guessed
  * structure (PHILOSOPHY #11). Layer colours match WhyTreeView.
@@ -32,6 +34,9 @@ const CARD_BORDER = '1px solid #3a3a3a'
 /** 5W1H layer colours — kept identical to WhyTreeView's LAYER_META. */
 const LAYER_COLOR = { why: '#5a9bf5', how: '#d59b3a', what: '#5aa86a' }
 
+/** What each layer of a requirements file holds, said without its name in the file (Issue 614). */
+const LAYER_WORDS = { why: 'goals and checks', how: 'decisions', what: 'things and values' }
+
 /** Mini structure preview strip on an example card (fact-fed, display-only). */
 function StructurePreview({ preview }) {
   if (!preview) return null
@@ -39,7 +44,7 @@ function StructurePreview({ preview }) {
     <div style={{ marginTop: '2px' }}>
       <div style={{ display: 'flex', height: '4px', borderRadius: '2px', overflow: 'hidden', background: '#333' }}>
         {preview.layers.map(l => l.count > 0 && (
-          <div key={l.layer} title={`${l.layer}: ${l.count}`} style={{
+          <div key={l.layer} title={`${LAYER_WORDS[l.layer]}: ${l.count}`} style={{
             width: `${Math.max(l.fraction * 100, 2)}%`,
             background: LAYER_COLOR[l.layer] ?? '#777',
           }} />
@@ -48,12 +53,9 @@ function StructurePreview({ preview }) {
       <div style={{ display: 'flex', gap: '6px', marginTop: '3px', fontSize: '9px', color: '#888' }}>
         {preview.layers.map(l => (
           <span key={l.layer}>
-            <span style={{ color: LAYER_COLOR[l.layer] ?? '#888' }}>●</span> {l.layer} {l.count}
+            <span style={{ color: LAYER_COLOR[l.layer] ?? '#888' }}>●</span> {LAYER_WORDS[l.layer]} {l.count}
           </span>
         ))}
-        <span style={{ marginLeft: 'auto', fontFamily: 'monospace', color: '#666' }}>
-          ⌗{preview.signature}
-        </span>
       </div>
     </div>
   )
@@ -67,6 +69,7 @@ export function TemplateGallery() {
   const stage     = useUIStore(s => s.stage)
   const previews  = useUIStore(s => s.templateGalleryPreviews)
   const callbacks = useUIStore(s => s.callbacks)
+  const unexamined = useUIStore(s => s.context.discovery.kind === DISCOVERY_KIND.UNEXAMINED)
 
   if (!stageIs(stage, SCREEN_CLAIM.CONTEXT_TEMPLATE_GALLERY)) return null
 
@@ -115,8 +118,10 @@ export function TemplateGallery() {
           <button
             onClick={close}
             title="Close"
+            aria-label="Close"
             style={{
-              marginLeft: 'auto', background: 'transparent', border: 'none',
+              ...(hasFinePointer() ? {} : { minWidth: '44px', minHeight: '44px', margin: '-10px -14px -10px 0' }),
+              marginLeft: 'auto', flexShrink: 0, background: 'transparent', border: 'none',
               color: '#999', cursor: 'pointer', fontSize: '18px', lineHeight: 1,
             }}
           >
@@ -124,11 +129,12 @@ export function TemplateGallery() {
           </button>
         </div>
         {/* What the header's ◌ means, printed — the counter button opens this
-            gallery while nothing is checked, and a phone cannot hover it (#481). */}
-        <div data-unexamined-legend style={{ padding: '6px 18px', borderBottom: CARD_BORDER, fontSize: '11px', color: COLOR.textSecondary }}>
+            gallery while nothing is checked, and a phone cannot hover it (#481). With a
+            requirements file open it is not true, and not said (Issue 613). */}
+        {unexamined && <div data-unexamined-legend style={{ padding: '6px 18px', borderBottom: CARD_BORDER, fontSize: '11px', color: COLOR.textSecondary }}>
           <span aria-hidden="true" style={{ color: COLOR.textPrimary, marginRight: '4px' }}>{UNEXAMINED_LEGEND.glyph}</span>
           {UNEXAMINED_LEGEND.headline} — {UNEXAMINED_LEGEND.detail}
-        </div>
+        </div>}
 
         <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px' }}>
           {groups.map(group => (

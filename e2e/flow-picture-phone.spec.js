@@ -51,7 +51,7 @@ test('a place is joined to a person, the person to the next place, and it is sti
   await pick(page, 'flow-to', box)
   await shot(page, 'flow-2')
   await page.getByTestId('flow-add').tap()
-  await expect.poll(() => moves(page)).toEqual([['robot_base', conveyor, pallet, []], ['person', pallet, box, null]])
+  await expect.poll(() => moves(page)).toEqual([['UR20', conveyor, pallet, []], ['person', pallet, box, null]])
   // The chain goes on from where it was put.
   await expect(page.locator('[data-flow-strip]')).toContainText(`Who takes from ${box} next?`)
 
@@ -68,7 +68,7 @@ test('a place is joined to a person, the person to the next place, and it is sti
   await page.reload()
   await boot(page)
   await openFile(page, 'again.ctx.json', saved)
-  await expect.poll(() => moves(page)).toEqual([['robot_base', conveyor, pallet, []], ['person', pallet, box, ['inspect']]])
+  await expect.poll(() => moves(page)).toEqual([['UR20', conveyor, pallet, []], ['person', pallet, box, ['inspect']]])
 
   await showFlow(page)
   await page.locator('[data-flow-move]').nth(1).tap()

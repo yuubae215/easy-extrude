@@ -70,6 +70,8 @@ function compactCount(n) {
 }
 
 export function DiscoveryCounters({ compact = false }) {
+  // The guided story shows its own document's counts; “Not checked yet” beside them is false (#611).
+  const story = useUIStore(s => s.demo.active)
   const discovery = useUIStore(s => s.context.discovery)
   const callbacks = useUIStore(s => s.callbacks)
   const reduced   = useReducedMotion()
@@ -83,6 +85,8 @@ export function DiscoveryCounters({ compact = false }) {
   const onClick = unexamined
     ? callbacks.onOpenTemplateGallery
     : callbacks.onContextNegotiate
+
+  if (story) return null
 
   return (
     <button

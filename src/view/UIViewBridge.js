@@ -85,12 +85,9 @@ export class UIViewBridge {
     useUIStore.getState().actions.updateMode(mode, subtype)
   }
 
-  appendInfoHint(key, desc) {
-    useUIStore.getState().actions.setExtraHint(key ?? null, desc)
-  }
-
-  clearExtraHint() {
-    useUIStore.getState().actions.setExtraHint(null)
+  /** @param {object} now  see `getInfoText` */
+  setKeysNow(now) {
+    useUIStore.getState().actions.setKeysNow(now)
   }
 
   // ── Extrusion label ───────────────────────────────────────────────────────
@@ -341,6 +338,11 @@ export class UIViewBridge {
 
   // ── N-Panel state bridges ─────────────────────────────────────────────────
 
+  /** The panel has no subject: nothing is selected, or what is being drawn has no size yet. */
+  clearNPanel() {
+    useUIStore.getState().actions.setNPanelData(null)
+  }
+
   updateNPanel(centroid, dimensions, name = '', description = '', options = {}) {
     useUIStore.getState().actions.setNPanelData({
       type: 'generic',
@@ -348,6 +350,8 @@ export class UIViewBridge {
       dimensions: { x: dimensions.x, y: dimensions.y, z: dimensions.z },
       bodySize:             options.bodySize            ?? null,
       innerSize:            options.innerSize           ?? null,
+      sizeEditable:         options.sizeEditable        ?? false,
+      turnedBy:             options.turnedBy            ?? null,
       name, description,
       locationEditable:     options.locationEditable    ?? false,
       showIfcClass:         options.showIfcClass        ?? false,
@@ -369,6 +373,7 @@ export class UIViewBridge {
       zone:                 options.zone                ?? null,
       placedOn:             options.placedOn            ?? null,
       numberValues:       options.numberValues      ?? null,
+      standing:           options.standing          ?? null,
     })
   }
 
@@ -460,6 +465,14 @@ export class UIViewBridge {
 
   onLocationChange(cb) {
     useUIStore.getState().actions.registerCallback('onNPanelLocationChange', cb)
+  }
+
+  onSizeChange(cb) {
+    useUIStore.getState().actions.registerCallback('onNPanelSizeChange', cb)
+  }
+
+  onBodyRotationChange(cb) {
+    useUIStore.getState().actions.registerCallback('onNPanelBodyRotationChange', cb)
   }
 
   onFramePositionChange(cb) {

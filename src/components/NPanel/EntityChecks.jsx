@@ -107,7 +107,7 @@ export function EntityChecks() {
       <div style={{ marginTop: '7px', fontSize: '10px', color: COLOR.textSecondary, lineHeight: '1.45' }}>
         <span style={{
           color: summary.kind === CHECKS_KIND.ALL_PASS ? COLOR.factTone
-               : summary.kind === CHECKS_KIND.FAILING  ? COLOR.cautionTone
+               : summary.kind === CHECKS_KIND.FAILING || summary.kind === CHECKS_KIND.PASS_AWAITING ? COLOR.cautionTone
                : COLOR.textSecondary,
           fontWeight: 'bold',
         }}>

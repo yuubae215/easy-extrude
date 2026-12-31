@@ -30,7 +30,7 @@
  * 約束を下げる (= この定数を上げる) のは意図的な行為で、レビューで必ず目に入る。
  */
 
-/** 狭いレイアウトへ切り替わる幅 (px)。この値未満が「狭い」。 */
+/** 狭いレイアウトへ切り替わる幅 (px)。この値未満は、高さによらず「狭い」。 */
 export const MOBILE_BREAKPOINT = 768
 
 /**
@@ -41,17 +41,25 @@ export const MOBILE_BREAKPOINT = 768
  */
 export const MIN_SUPPORTED_WIDTH = 320
 
+/**
+ * 横向きのスマホ (#618)。幅は 768px を超えるが、高さは 320〜430px しか無い: 広いレイアウトの
+ * 常設パネルと下部の場を縦に重ねると互いに覆い合うので、これも「狭い」。問うのは窓の寸法だけで、
+ * 入力の粗さは混ぜない。
+ */
+const LANDSCAPE_PHONE = Object.freeze({ width: 1000, height: 500 })
+
 /** 狭いレイアウトの media query 文字列 — 購読側が式を組み立て直さないための正本。 */
-export const NARROW_MEDIA_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px)`
+export const NARROW_MEDIA_QUERY = `(max-width: ${MOBILE_BREAKPOINT - 1}px), (max-width: ${LANDSCAPE_PHONE.width - 1}px) and (max-height: ${LANDSCAPE_PHONE.height - 1}px)`
 
 /**
  * このビューポートは狭いレイアウトか。
  *
  * @param {number} [width] 省略時は `window.innerWidth`
+ * @param {number} [height] 省略時は `window.innerHeight`
  * @returns {boolean}
  */
-export function isNarrowViewport(width = globalThis.window?.innerWidth ?? MOBILE_BREAKPOINT) {
-  return width < MOBILE_BREAKPOINT
+export function isNarrowViewport(width = globalThis.window?.innerWidth ?? MOBILE_BREAKPOINT, height = globalThis.window?.innerHeight ?? Infinity) {
+  return width < MOBILE_BREAKPOINT || (width < LANDSCAPE_PHONE.width && height < LANDSCAPE_PHONE.height)
 }
 
 /**

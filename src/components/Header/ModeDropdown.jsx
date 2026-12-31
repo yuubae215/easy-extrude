@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { popoverEnterMotion, itemEnterMotion } from '../../view/ChromeMath.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { COLOR, DURATION, EASING } from '../../theme/tokens.js'
 import { isInsideDropdown } from '../../view/DropdownContainment.js'
 
@@ -138,7 +139,7 @@ export function ModeDropdown({ compact = false }) {
               onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
             >
               <span>{label}</span>
-              <span style={{ color: '#888', fontSize: '11px' }}>{hint}</span>
+              {hasFinePointer() && <span style={{ color: '#888', fontSize: '11px' }}>{hint}</span>}
             </div>
           ))}
         </div>

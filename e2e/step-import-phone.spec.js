@@ -23,7 +23,7 @@ test('every button is on the screen and large enough, and the shape goes in as i
   await expect(bar(page)).toHaveCount(0)
   expect(await names(page)).toEqual(['Cube', 'bracket-m'])
   await page.getByRole('button', { name: /^More/ }).tap()
-  expectBox(await exported(page), 'bracket-m', { min: [0, 0, 0], max: [60, 40, 30] })
+  expectBox(await exported(page), 'bracket-m', { min: [70, 0, 0], max: [130, 40, 30] })
 })
 
 /** One finger, down at `from`, slowly to `to`, still for a moment, and up. Lifted while it

@@ -64,6 +64,8 @@ const ALSO_ON_SCREEN = [
   { word: 'Save this result', file: 'src/components/Outcomes/OutcomeScreen.jsx' },
   { word: 'After running', file: 'src/view/OutcomeWords.js' },
   { word: 'Results', file: 'src/components/Home/HomeScreen.jsx' },
+  { word: 'Take them along', file: 'src/controller/AppController.js' },
+  { word: 'A move takes along what stands on it', file: 'src/components/NPanel/NPanelGeneric.jsx' },
 ]
 /** Commands of the undo list, not things on the screen. */
 const NOT_AN_OPERATION = [

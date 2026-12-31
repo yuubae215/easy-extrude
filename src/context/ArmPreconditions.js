@@ -41,7 +41,7 @@ import { axialToolLengthM, toolParts, TOOL_MOUNT_NOT_AXIAL_REASON } from '../dom
 import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { armBodyFromUrdf, toolBody, axesOf, farthestOf } from '../robotics/armBody.js'
-import { surveyApproaches, PHASE } from '../robotics/approachSurvey.js'
+import { surveyApproaches, moveToReach, PHASE } from '../robotics/approachSurvey.js'
 import { readTarget, waitsForValue, MalformedSensingPredicate } from './SensingPreconditions.js'
 
 /** The kinds that have a named form. */
@@ -126,14 +126,15 @@ export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclo
   if (blockedBy.length) return { blockedBy }
 
   const surroundings = around ? around.of(p, r, armOf(r.modelId), enclosed) : null
-  const survey = surveyApproaches({
+  const asked = {
     arm: armOf(r.modelId), base: r.base, toolLength: r.toolLength, tool: r.tool,
     target: { ...t.target, box: boxOf(t.target.center, t.target.rotation, t.target.size) },
     obstacles: surroundings?.obstacles ?? null,
     only,
     clearance: p.clearance ?? 0,
     preGraspDistance: p.preGraspDistance ?? null,
-  })
+  }
+  const survey = surveyApproaches(asked)
   const detail = {
     directions: survey.directions,
     rolls: survey.rolls,
@@ -149,7 +150,7 @@ export function judgeArmPredicate(p, layout, armOf, { enclosed, only } = { enclo
   }
   if (survey.reached === 0) {
     if (asksHits) return { blockedBy: [`robot "${p.robot}" does not reach "${p.target}" — whether it touches something there can be asked once it does`] }
-    return { pass: false, detail, violations: [{ kind: 'no_direction_reaches', robot: p.robot, target: p.target, directionsTried: survey.directions }] }
+    return { pass: false, detail: { ...detail, toReach: moveToReach(asked) }, violations: [{ kind: 'no_direction_reaches', robot: p.robot, target: p.target, directionsTried: survey.directions }] }
   }
   if (survey.ok > 0) return { pass: true, violations: [], detail }
   return { pass: false, detail, violations: survey.stopped.map(s => ({

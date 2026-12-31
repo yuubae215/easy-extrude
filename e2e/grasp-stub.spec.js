@@ -69,6 +69,7 @@ async function reachGraspPanel(page, scenario) {
   const errors = await boot(page, scenario)
   await page.locator('#canvas-container canvas').click()
   await page.getByRole('button', { name: /\+ Add/ }).click()   // a second graspable solid
+  await page.getByText('Box', { exact: true }).click()
   await page.locator('#canvas-container canvas').click()
   await page.keyboard.press('Shift+A')
   await page.locator('[data-robot-model="ur5e"]').click()   // Add ▸ Robot ▸ UR5e (ADR-179 S3)
@@ -294,7 +295,7 @@ test('S11 — core/ が居なくても腕は動き、かつ「解いた腕」を
     .toBeGreaterThan(0)
 
   // 画面側の名乗り: 行は「ワイヤに解は無い」と言い、近似であることを述べる。
-  await expect(page.getByText(/solved by this\s+browser and checked against nothing/).first()).toBeVisible()
+  await expect(page.getByText(/worked out by this\s+screen, and nobody checked/).first()).toBeVisible()
 
   expect(errors, `unexpected page errors: ${errors.join(' | ')}`).toEqual([])
 })
@@ -588,6 +589,7 @@ test('S16 — 画面で留めた箱 2 個の片方へ質量を宣言すると、
   const errors = await boot(page, 'solve')
   await page.locator('#canvas-container canvas').click()
   await page.getByRole('button', { name: /\+ Add/ }).click()   // Cube.001
+  await page.getByText('Box', { exact: true }).click()
 
   // 本物の Fasten: Cube の Origin を選び、L、Cube.001 の Origin の行、Fixed · Fastened。
   const origins = page.locator('[draggable]').filter({ hasText: 'Origin' })

@@ -76,7 +76,7 @@ _clearScene() {
 ## BoxHelper Must Not Be Used for World-Space Baked Geometry
 
 - **Principle**: `THREE.BoxHelper` computes an **axis-aligned bounding box (AABB)** from the mesh's geometry vertices. In `MeshView`, corner positions are baked directly into geometry as world-space vertices (no Three.js mesh transform is applied). After an R-key rotation, the AABB is axis-aligned and larger than the actual solid — it does not follow the solid's orientation.
-- **Concrete Rule**: In `MeshView`, the selection highlight (`boxHelper`) must be a `THREE.LineSegments` with `THREE.EdgesGeometry` built from the actual corner positions, not a `THREE.BoxHelper`. Update `boxHelper.geometry` in `updateGeometry()`, `rebuildGeometry()`, and `rebuildExtrudedProfile()` (all three geometry-update paths). `updateBoxHelper()` is a no-op; `setObjectSelected()` only toggles `visible`. Dispose `boxHelper.geometry` in `dispose()`.
+- **Concrete Rule**: In `MeshView`, the selection highlight (`boxHelper`) must be a `THREE.LineSegments` with `THREE.EdgesGeometry` built from the actual corner positions, not a `THREE.BoxHelper`. Update `boxHelper.geometry` in `updateGeometry()` and `rebuildGeometry()` (both geometry-update paths; their faces are in `FACES` order, which the face pick reads — Issue 607). `updateBoxHelper()` is a no-op; `setObjectSelected()` only toggles `visible`. Dispose `boxHelper.geometry` in `dispose()`.
 - **Root bug**: After confirming rotation (`_confirmRotate` → `setObjectSelected(true)` → `boxHelper.update()`), the AABB of the rotated geometry was displayed — axis-aligned, larger than the solid, and visually rotating independently from it.
 
 ## Annotation View Materials Must Use depthTest: true

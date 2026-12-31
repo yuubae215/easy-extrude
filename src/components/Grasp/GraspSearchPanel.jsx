@@ -312,8 +312,8 @@ export function GraspSearchPanel() {
     // not a reason, 原則 #11).
     <div style={{ fontSize: '12px', color: '#ddd', overflowWrap: 'anywhere' }}>
       <div style={{ color: '#888', fontSize: '10px', marginBottom: '8px', lineHeight: 1.5 }}>
-        UI → DSL → BFF → grasp-search (verify). The request is a query — geometry is unchanged,
-        so it is not on the undo stack.
+        Looks for ways to grasp the part. It only asks: nothing in the scene moves,
+        and there is nothing to undo.
       </div>
 
       {/* Source layout — WHERE each half came from is shown, not inferred
@@ -1322,14 +1322,14 @@ function ArmPreviewFooter({ reachSolution }) {
   if (reachSolution.kind === 'solved') {
     return (
       <div style={{ marginTop: '3px', fontSize: '10px', color: '#7a9' }}>
-        arm: solver's joint solution
+        arm: the pose the search found
       </div>
     )
   }
   return (
     <div style={{ marginTop: '3px', fontSize: '10px', color: '#886' }}>
-      arm: no joint solution on the wire — any arm shown is solved by this
-      browser and checked against nothing (no interference or visibility)
+      arm: the search gave no arm pose for this one. An arm drawn here is worked out by this
+      screen, and nobody checked whether it touches or hides something
     </div>
   )
 }

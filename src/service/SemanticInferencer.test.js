@@ -81,7 +81,7 @@ test('side by side: touching the bench\'s +x face', () => {
   const beside = boxSolid('bin', [300, -50, 0], [400, 50, 100])
   const [s] = inferSuggestions(beside, [bench, beside], ctx())
   assert.deepEqual(s.side, { of: 'worktable', contact: 'touching', toward: '+x' })
-  assert.equal(s.label, 'Touching +x')
+  assert.equal(s.label, 'Touching the +x side of')
 })
 
 test('on an edge two faces touch: contact only — saying either face would choose', () => {

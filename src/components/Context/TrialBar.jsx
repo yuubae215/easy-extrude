@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR } from '../../theme/tokens.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
-import { valueNoun, yesWords } from '../../view/TrialBarWords.js'
+import { valueNoun, wantedRows, yesWords } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
-import { Answers, press, ValueBarShell } from './ValueBarShell.jsx'
+import { Answers, BAR_WIDTH, press, ValueBarShell } from './ValueBarShell.jsx'
 import { useActingActor } from './ActorPicker.jsx'
 
 /**
@@ -47,7 +47,7 @@ function Bar({ bar }) {
   const open  = floorShowsContents(edge.floor)   // under a drawer only the title row stands
 
   return (
-    <ValueBarShell mark={{ 'data-trial-bar': conflict.variable }} open={open} edge={edge} title={
+    <ValueBarShell width={BAR_WIDTH.ONE_VALUE} mark={{ 'data-trial-bar': conflict.variable }} open={open} edge={edge} title={
       <>
         <b>{drawing ? 'Drag across the place to look at' : `Try a ${noun}`}</b>
         {open && (
@@ -67,7 +67,17 @@ function Bar({ bar }) {
         <Answers checks={trial?.checks ?? []} narrow={narrow} onShow={ref => callbacks.onShowTried?.(ref)} />
       </div>
       <div style={{ flexShrink: 0 }}>
-        <div title={bar.description ?? undefined} style={{ fontSize: '11px', color: COLOR.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.description ?? conflict.variable}</div>
+        {/* A phone has one line for this: whom the value leaves out matters more than what the variable means. */}
+        {!(narrow && bar.wanted.length) && <div title={bar.description ?? undefined} style={{ fontSize: '11px', color: COLOR.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{bar.description ?? conflict.variable}</div>}
+        {bar.wanted.length > 0 && (
+          <div data-trial-wanted style={{ display: 'flex', ...(narrow ? { overflow: 'hidden', whiteSpace: 'nowrap' } : { flexWrap: 'wrap' }), columnGap: '12px', fontSize: '11px', color: COLOR.textSecondary }}>
+            <span>Wanted by</span>
+            {wantedRows(bar.wanted, trial?.nominal ?? null, unit).sort((a, b) => (a.inside === false ? 0 : 1) - (b.inside === false ? 0 : 1)).map(row => (
+              <span key={row.requirement} data-wanted-by={row.requirement} data-inside={row.inside ?? undefined}
+                style={{ color: row.inside === false ? COLOR.cautionTone : COLOR.textSecondary }}>{row.words}</span>
+            ))}
+          </div>
+        )}
         {scale && <Slider scale={scale} ranges={yes.ranges} value={trial?.nominal ?? null} noun={noun} onValue={tryIt} />}
         {words && <div data-trial-yes-range style={{ fontSize: '11px', color: COLOR.textSecondary }}>{words}</div>}
       </div>

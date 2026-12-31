@@ -143,6 +143,12 @@ function _minDistPolylineToPoints(linePoints, testPoints) {
   return minDist
 }
 
+/** Where a look down begins when nothing says otherwise (mm). */
+const ABOVE_EVERYTHING = 10000
+
+/** Whether a ray met the side of a body that faces up, as it stands in the world. */
+const facesUp = (hit) => hit.face.normal.clone().transformDirection(hit.object.matrixWorld).z > 0
+
 /**
  * The flange pose used when no arm model is injected (headless / node tests):
  * the flange coincides with the base. Declared rather than defaulted inline so
@@ -2434,17 +2440,20 @@ export class SceneService extends EventEmitter {
 
   /**
    * Creates a new Solid entity + MeshView, registers it in the scene, and returns it.
-   * Offsets successive objects so they do not stack.
+   * Without a place, offsets successive objects so they do not stack.
    * Emits: 'objectAdded'
+   * @param {[number, number]|null} [at]  where its middle stands on the ground, x and y
    * @returns {import('../domain/Solid.js').Solid}
    */
-  createSolid() {
+  createSolid(at = null) {
     const idx  = this._model.objects.size
     const id   = `obj_${idx}_${Date.now()}`
     const name = this._nextEntityName('Cube')
 
     const positions = createInitialCorners()
-    if (idx > 0) {
+    if (at) {
+      positions.forEach(c => { c.x += at[0]; c.y += at[1] })
+    } else if (idx > 0) {
       // Stagger by a quarter of the default cube's full extent (100mm — ADR-136)
       // so successive additions do not stack exactly on top of each other.
       const step = idx * 25
@@ -3083,14 +3092,17 @@ export class SceneService extends EventEmitter {
    * What a translation of `ids` moves: the things themselves, and what a zone among them
    * carries (`carriedByZones` — ADR-170 S5). Asked once, when the gesture starts: what stands
    * on what is read from where things are, which the gesture changes.
+   * With `standing`, what stands on the things themselves goes along too, and what stands on
+   * that (S6): the person says so, for a bench is often moved to where it should have been.
    * @param {Iterable<string>} ids
+   * @param {{standing?: boolean}} [how]
    * @returns {Set<string>}
    */
-  movedWith(ids) {
+  movedWith(ids, { standing = false } = {}) {
     const moved = new Set(ids)
-    if (![...moved].some(id => isZone(this._model.getObject(id)))) return moved
+    if (!standing && ![...moved].some(id => isZone(this._model.getObject(id)))) return moved
     const objects = [...this._model.objects.values()].map(o => ({
-      id: o.id, parentId: o.parentId ?? null, isZone: isZone(o), placedOn: o.placedOn?.frameId ?? null,
+      id: o.id, parentId: o.parentId ?? null, isZone: isZone(o), placedOn: o.placedOn?.frameId ?? null, carries: isZone(o) || (standing && moved.has(o.id)),
     }))
     for (const id of carriedByZones({ objects, links: [...this._model.links.values()], resting: this.restingPairs(), movedIds: moved })) moved.add(id)
     return moved
@@ -3199,10 +3211,12 @@ export class SceneService extends EventEmitter {
    * @param {number} [groundZ]  the level that catches a thing when nothing higher does:
    *   0, or lower for a thing that stands below the ground (`landingGroundZ`)
    * @param {{fromZ?: number, hiddenToo?: boolean}} [how]  look down from this height (default:
-   *   above everything), and whether a body taken off the screen still counts
+   *   above everything), and whether a body taken off the screen still counts. Looking from
+   *   lower down can start inside a body, whose underside then comes first: nothing stands on
+   *   that, so only a surface that faces up is taken
    * @returns {{ z: number, entityId: string|null }}
    */
-  highestSurfaceAt(samples2D, excludeIds = [], groundZ = 0, { fromZ = 10000, hiddenToo = false } = {}) {
+  highestSurfaceAt(samples2D, excludeIds = [], groundZ = 0, { fromZ = ABOVE_EVERYTHING, hiddenToo = false } = {}) {
     const exclude = excludeIds instanceof Set ? excludeIds : new Set(excludeIds)
     // 「支える側になれるか」は種ではなく宣言が決める (ADR-102 §Decision 2)。
     // ここに在った `!(o instanceof MeasureLine)` が、載る側を方針へ移した
@@ -3219,11 +3233,12 @@ export class SceneService extends EventEmitter {
     for (const s of samples2D) {
       ray.set(new Vector3(s.x, s.y, fromZ), downDir)
       const hits = ray.intersectObjects(targetMeshes)
-      if (hits.length > 0) {
-        const hz = hits[0].point.z
+      const hit = fromZ < ABOVE_EVERYTHING ? hits.find(facesUp) : hits[0]
+      if (hit) {
+        const hz = hit.point.z
         if (best === null || hz > best) {
           best   = hz
-          bestId = meshToId.get(hits[0].object) ?? null
+          bestId = meshToId.get(hit.object) ?? null
         }
       }
     }
@@ -4010,6 +4025,8 @@ export class SceneService extends EventEmitter {
     this.emit('objectAdded', solid)
     // Body frame: Origin CF always exists at Solid centroid (ADR-037)
     this.createCoordinateFrame(solid.id, ORIGIN_FRAME_NAME, null)
+    // The row was taken out and put back, and lost its mark on the way (Issue 609).
+    if (this._model.activeId === id) this.emit('activeChanged', id)
     return solid
   }
 

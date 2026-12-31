@@ -45,6 +45,8 @@ export const useUIStore = create((set, get) => ({
   toolbar: [],
   /** 今の列が操作の出口か (Confirm / Cancel / Done) — `toolbarPresence` が読む (Issue #491) */
   toolbarExit: false,
+  /** The number the running operation takes from the field above the row (touch), or null: {label, unit, start, onText}. */
+  toolbarNumber: null,
   // IFC classes this person used, most recent first (ADR-186). Feeds the
   // one-tap chips under the IFC field. A display SETTING kept on this device
   // (localStorage `ee_ifc_recent`, ADR-186 D5 revised) — not saved with the
@@ -61,6 +63,9 @@ export const useUIStore = create((set, get) => ({
   // ── Mode ───────────────────────────────────────────────────────────────────
   mode: 'object',
   editSubtype: null,
+  // What the keyboard can act on now (#612): the running operation and what the selection
+  // allows. Written by AppController._readKeysNow alone, read by InfoBar.
+  keysNow: null,
 
   // ── Toasts ─────────────────────────────────────────────────────────────────
   toasts: [],
@@ -96,9 +101,6 @@ export const useUIStore = create((set, get) => ({
 
   // ── Extrusion label ────────────────────────────────────────────────────────
   extrusionLabel: null,
-
-  // ── Info bar extra hint (desktop only) ────────────────────────────────────
-  extraHint: null,
 
   // ── Header ────────────────────────────────────────────────────────────────
   bffConnected: false,
@@ -224,7 +226,7 @@ export const useUIStore = create((set, get) => ({
   // Discriminated union, replaced wholesale; sole writer AppController via the
   // pure TourMath transitions (same discipline as context.grasp/wizard):
   //   null                            — not shown (mobile, or persisted done/dismissed)
-  //   { status:'active', step }       — the open quest (step = TOUR_STEPS id)
+  //   { status:'active', step }       — the open quest (step = an id of TOUR_TRAILS)
   //   { status:'done' }               — trail finished (completion banner)
   // This is user-visible APP state (which quest is open), NOT presentation
   // history — the uiStore placement is the ADR-065 §2 carve-out from ADR-062.
@@ -523,7 +525,7 @@ export const useUIStore = create((set, get) => ({
   // ══ Actions ════════════════════════════════════════════════════════════════
 
   actions: {
-    setToolbar: (buttons, { exit = false } = {}) => set({ toolbar: buttons, toolbarExit: exit }),
+    setToolbar: (buttons, { exit = false, number = null } = {}) => set({ toolbar: buttons, toolbarExit: exit, toolbarNumber: number }),
     noteIfcClassUsed: (cls) => set(st => {
       const ifcRecent = rememberIfcClass(st.ifcRecent, cls)
       try { localStorage.setItem(IFC_RECENT_KEY, serializeIfcRecent(ifcRecent)) } catch { /* session only */ }
@@ -536,6 +538,7 @@ export const useUIStore = create((set, get) => ({
     setCursor: (style) => set({ cursor: style }),
 
     updateMode: (mode, editSubtype = null) => set({ mode, editSubtype }),
+    setKeysNow: (keysNow) => set({ keysNow }),
 
     // `action` = one thing the toast lets you do, `{label, run}`. A toast with an
     // action stays longer: it has to be read AND reached. Returns the id so the
@@ -568,8 +571,6 @@ export const useUIStore = create((set, get) => ({
     setBackdrop: (cb) => set({ backdropCallback: cb }),
 
     setExtrusionLabel: (text, x, y) => set({ extrusionLabel: text != null ? { text, x, y } : null }),
-
-    setExtraHint: (key, desc) => set({ extraHint: key ? { key, desc } : null }),
 
     setBffConnected: (val) => set({ bffConnected: val }),
     setNodeEditorOpen: (val) => set({ nodeEditorOpen: val }),
@@ -743,7 +744,7 @@ export const useUIStore = create((set, get) => ({
       demo: { ...state.demo, personaFilter },
     })),
     demoEnd: () => set(state => ({
-      demo: { ...state.demo, active: false },
+      demo: { ...state.demo, active: false, inspectorTab: null },
     })),
 
     // ── Context-first project (ADR-050) ──────────────────────────────────────

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { stepFile as writtenStep } from '../src/step/stepFile.js'
 import { boot, exported, opened, pressRow } from './measuring.js'
 import { bar, expectBox, names, pickStep, stepFile } from './stepImport.js'
 
@@ -45,7 +46,8 @@ test('a bracket is looked at, turned, taken in, undone, and still there after th
 
   // The file's Y is the scene's up, and its Z comes towards the viewer: turned, not mirrored.
   const scene = await exported(page)
-  expectBox(scene, 'bracket-mm', { min: [0, -30, 0], max: [60, 0, 40] })
+  // The file puts it inside the Cube: it stands beside it instead, at its own height (Issue 620).
+  expectBox(scene, 'bracket-mm', { min: [70, -30, 0], max: [130, 0, 40] })
 
   await page.keyboard.press('Control+z')
   await expect.poll(() => names(page)).toEqual(['Cube'])
@@ -53,7 +55,7 @@ test('a bracket is looked at, turned, taken in, undone, and still there after th
   await expect.poll(() => names(page)).toEqual(['Cube', 'bracket-mm'])
 
   await opened(page, scene)
-  expectBox(await exported(page), 'bracket-mm', { min: [0, -30, 0], max: [60, 0, 40] })
+  expectBox(await exported(page), 'bracket-mm', { min: [70, -30, 0], max: [130, 0, 40] })
 })
 
 test('a file that is not STEP says so and adds nothing; another can be chosen', async ({ page }) => {
@@ -108,4 +110,21 @@ test('the licence of the reader opens from the bar', async ({ page }) => {
   const text = await (await page.request.get(href)).text()
   expect(text).toContain('GNU LESSER GENERAL PUBLIC LICENSE')
   expect(text).toContain('https://github.com/Open-Cascade-SAS/OCCT')
+})
+
+test('a file whose solids did not all come out says so before it goes in (#623), and the shape shows through a box around it (#620)', async ({ page }) => {
+  await boot(page)
+  await openAddMenu(page)
+  const id = { x: 0, y: 0, z: 0, w: 1 }
+  const bodies = ['good', 'broken'].map((name, i) => ({ name, center: [i * 20, 0, 50], axis: [0, 0, 1], across: [1, 0, 0], radius: 10, length: 20 }))
+  const text = writtenStep('two', [{ name: 'two', position: [0, 0, 0], rotation: id, bodies }]).text
+    .replace(/MANIFOLD_SOLID_BREP\('broken',#\d+\)/, "MANIFOLD_SOLID_BREP('broken',#999999)")
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByText('Import STEP', { exact: true }).click()
+  await (await chooser).setFiles({ name: 'two.step', mimeType: 'application/step', buffer: Buffer.from(text) })
+  await expect(page.locator('[data-step-missing]')).toContainText('1 of the 2 solids in this file could not be read')
+  await expect(button(page, 'Import without them')).toBeVisible()
+  if (process.env.SHOT) { await page.waitForTimeout(1200); await page.screenshot({ path: `${process.env.SHOT}-step.png` }) }
+  await button(page, 'Cancel').click()
+  expect(await names(page)).toEqual(['Cube'])
 })

@@ -27,6 +27,8 @@ import { UncertaintyGhostView } from '../view/UncertaintyGhostView.js'
 import { RippleEffect } from '../view/RippleEffect.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import factoryContext from '../../examples/factory_context.json'
+import { confirmReplaceScene } from './ReplaceSceneGate.js'
+import { glossary, TERM } from '../view/Glossary.js'
 import { toastReason } from '../view/ToastReason.js'
 
 /** Inspector tab shown for each story step (null = inspector closed). */
@@ -37,28 +39,28 @@ const REVEAL_INTERVAL = 0.15
 
 export const DEMO_STEPS = [
   {
-    title: '① Customer utterance',
+    title: '① What the customer says',
     narration: '"I want to automate one step of the cell. There\'s a workbench a little under 3m from the floor outlet, and I want to put a robot on it." — requirements always start out vague.',
   },
   {
-    title: '② Capture as Facts',
-    narration: 'The utterance is recorded as Facts. "A little under 3m" is kept as the interval [2700, 3000] mm — never rounded to a single value. Unconfirmed attributes stay as unknown.',
+    title: '② Write it down as it was said',
+    narration: '"A little under 3m" is kept as a range, 2700–3000 mm — never rounded to one value. What nobody has confirmed stays marked unknown.',
   },
   {
-    title: '③ Detect OpenQuestions',
-    narration: 'The validator mechanically lists the unknowns and unassigned responsibilities, so spotting omissions no longer relies on human attention.',
+    title: '③ What nobody has answered',
+    narration: 'The tool lists what is unknown and what nobody is responsible for, so finding what is missing no longer depends on someone noticing.',
   },
   {
-    title: '④ Approve a Decision',
-    narration: 'Only a Decision can settle an interval to a single value. Approve the nominal value 2800mm to fix the workbench position.',
+    title: '④ Approve a decision',
+    narration: 'Only a decision turns a range into one value. Approve 2800 mm to fix where the workbench stands.',
   },
   {
-    title: '⑤ Compile → scene appears',
-    narration: 'The scene is generated from the settled specification (layout/1.0). Every placement and constraint traces back to a requirement. The robot\'s fastened constraint is real — try dragging it.',
+    title: '⑤ The cell appears',
+    narration: 'The scene is built from what was decided. Everything in it traces back to something that was said. The robot is really fastened — try dragging it.',
   },
   {
-    title: '⑥ Acceptance checks',
-    narration: 'Acceptance checks that depend on unknown / assumed facts are automatically "blocked", so the structure tells you what to confirm to move forward.',
+    title: '⑥ What can be checked',
+    narration: 'A check that rests on something unknown or only assumed is marked blocked, so you can see what to confirm next.',
   },
 ]
 
@@ -117,16 +119,12 @@ export class ContextDemoController {
       scene    = compileLayout(compiled.layoutDsl)
     } catch (err) {
       // Never a silent no-op (PHILOSOPHY #11)
-      this._ctrl._uiView.showToast(`Context compile failed: ${toastReason(err)}`, { type: 'error' })
+      this._ctrl._uiView.showToast(`The guided story could not be opened: ${toastReason(err)}`, { type: 'error' })
       console.error('[ContextDemoController]', err)
       return
     }
 
-    this._ctrl._uiView.showConfirmDialog(
-      'Replace the current scene and start the Context DSL demo?',
-      (ok) => { if (ok) this._start(compiled, scene) },
-      { title: 'Context DSL Demo', confirmLabel: 'Start' },
-    )
+    confirmReplaceScene(this._ctrl, glossary(TERM.GUIDED_STORY).label, () => this._start(compiled, scene))
   }
 
   async _start(compiled, scene) {
@@ -138,9 +136,13 @@ export class ContextDemoController {
     }
 
     try {
-      await ctrl._service.importFromJson(scene, viewContext, { clear: true })
+      // The open project goes with its scene: left behind, its checks spoke of things that are
+      // gone, and the next edit would have drawn the old scene over the story's (Issue 617).
+      ctrl._ctxCtrl?.exit()   // its panel stood over the story's
+      if (ctrl._ctxService.loaded) await ctrl._ctxService.replaceWithScene(scene, viewContext)
+      else await ctrl._service.importFromJson(scene, viewContext, { clear: true })
     } catch (err) {
-      ctrl._uiView.showToast(`Demo scene load failed: ${toastReason(err)}`, { type: 'error' })
+      ctrl._uiView.showToast(`The guided story could not be opened: ${toastReason(err)}`, { type: 'error' })
       console.error('[ContextDemoController]', err)
       return
     }
@@ -152,6 +154,7 @@ export class ContextDemoController {
     // Clear stale selection state from the replaced scene (header would keep
     // showing "<old object> selected" otherwise) — same pattern as empty-tap deselect.
     ctrl._selMgr.clearSelection()
+    ctrl._graspCtrl?.endSearch()
 
     const layoutDsl = compiled.layoutDsl
     this._layoutDsl = layoutDsl
@@ -220,6 +223,10 @@ export class ContextDemoController {
       trace:         compiled.trace,
     })
 
+    // The whole cell in the part of the view the story's panel leaves free: each step's change is in sight.
+    const half = radius / Math.sqrt(3)
+    ctrl.frameBox({ min: [center.x - half, center.y - half, center.z - half], max: [center.x + half, center.y + half, center.z + half] })
+
     this._active     = true
     this._approved   = false
     this._revealDone = false
@@ -256,7 +263,7 @@ export class ContextDemoController {
     // Step ③→④ is gated on approval — "intervals never collapse silently",
     // expressed structurally. (The StoryBar also disables Next; double guard.)
     if (step >= 4 && !this._approved) {
-      this._ctrl._uiView.showToast('Cannot proceed until the Decision is approved', { type: 'warn' })
+      this._ctrl._uiView.showToast('Approve the decision first', { type: 'warn' })
       return
     }
 

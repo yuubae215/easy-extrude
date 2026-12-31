@@ -1,4 +1,5 @@
 import { useUIStore } from '../../store/uiStore.js'
+import { hasFinePointer } from '../../view/Viewport.js'
 import { COLOR } from '../../theme/tokens.js'
 
 /**
@@ -22,7 +23,7 @@ export function ChecksExits({ decl }) {
       type="button"
       onClick={() => callbacks[callback]?.()}
       style={{
-        display: 'block', padding: '2px 0', background: 'transparent', border: 'none',
+        display: 'block', padding: '2px 0', minHeight: hasFinePointer() ? undefined : '44px', background: 'transparent', border: 'none',
         color: COLOR.textSecondary, fontSize: '10px', fontFamily: 'inherit', textAlign: 'left',
         cursor: 'pointer', textDecoration: 'underline dotted', pointerEvents: 'auto',
       }}

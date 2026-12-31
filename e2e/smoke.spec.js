@@ -152,9 +152,9 @@ test('box add then undo round-trips through the command stack', async ({ page })
 
   const before = await objectCount(page)
 
-  // The Outliner footer "+ Add" adds a Box directly (_addObject defaults to
-  // 'box'); the Shift+A menu is the alternative path.
+  // The Outliner footer "+ Add" opens the menu that Shift+A opens.
   await page.getByRole('button', { name: /\+ Add/ }).click()
+  await page.getByText('Box', { exact: true }).click()
 
   await expect.poll(() => objectCount(page)).toBeGreaterThan(before)
 
@@ -274,7 +274,7 @@ test('place tool: Anchor は + Add から置け、undo で消える (ADR-103 / A
   await page.waitForTimeout(700)
 
   // 5 つの place type は `+ Add` の Place グループに居る — モードに入る必要は無い。
-  // Shift+A で Add メニューを開く (Outliner の "+ Add" は Box 直行なので別経路)。
+  // Shift+A で Add メニューを開く (Outliner の "+ Add" も同じメニュー)。
   await page.keyboard.press('Shift+A')
   await page.getByText('Anchor', { exact: true }).click()
 
@@ -409,15 +409,15 @@ test('grab + stack mode engages the snap and its flash wiring stays live', async
 
   // Add a second box (auto-selected) so the initial cube is a stack target.
   await page.getByRole('button', { name: /\+ Add/ }).click()
+  await page.getByText('Box', { exact: true }).click()
   await expect.poll(() => objectCount(page)).toBeGreaterThan(1)
 
-  // G grab (stack default ON), then sweep across the initial cube at centre.
-  const canvas = await page.locator('#canvas-container canvas').boundingBox()
-  const cx = canvas.x + canvas.width / 2
-  const cy = canvas.y + canvas.height / 2
-  await page.mouse.move(cx + 100, cy)
+  // G grab (stack default ON), then carry it from where it was put onto the initial cube.
+  const at = (name) => page.evaluate((name) => { const { x, y } = window.__easyExtrude.placementState().find(o => o.name === name).footprint; return window.__easyExtrude.worldToScreen(x, y, 100) }, name)
+  const from = await at('Cube.001'), to = await at('Cube')
+  await page.mouse.move(from.x, from.y)
   await page.keyboard.press('g')
-  await page.mouse.move(cx, cy, { steps: 12 })
+  await page.mouse.move(to.x, to.y, { steps: 12 })
   await expect(page.getByText('Stack: ON')).toBeVisible()
 
   // S now DISABLES the assist (ADR-071) — the escaped state is visible.
@@ -449,6 +449,7 @@ test('desktop onboarding tour derives its quest from scene facts', async ({ page
   // Completing the quest through the real affordance advances the trail:
   // the added box is auto-selected, so "select" is skipped and "grab" opens.
   await page.getByRole('button', { name: /\+ Add/ }).click()
+  await page.getByText('Box', { exact: true }).click()
   await expect(page.getByText('Move it')).toBeVisible()
 
   // Skip hides the card and persists the dismissal as a display setting
@@ -604,7 +605,7 @@ test('a second robot can be added and is a distinct entity (ADR-090 G1)', async 
   // hidden; that asymmetry is gone, so the per-robot keying below is now tested by
   // hiding one rather than by revealing the one that started hidden.
   const roster = await page.evaluate(() => window.__easyExtrude.robotState())
-  expect(roster.map(r => r.label)).toEqual(['robot_base', 'robot_base_2'])
+  expect(roster.map(r => r.label)).toEqual(['UR5e', 'UR5e 2'])
   expect(roster.map(r => r.skeletonVisible)).toEqual([true, true])
   expect(roster.every(r => r.hasTcp)).toBe(true)
 
@@ -1113,6 +1114,8 @@ test('同じ不変条件が corners で測る実体にも成り立つ (ADR-101 �
   const errors = await boot(page)
 
   await page.getByRole('button', { name: /\+ Add/ }).click()
+
+  await page.getByText('Box', { exact: true }).click()
   await expect.poll(() => objectCount(page)).toBeGreaterThan(1)
   // 追加ボタンにフォーカスが残ると Grab のキー入力がボタンへ行く (新しい箱は
   // 追加時点で選択済みなので、選び直す必要はない)。
@@ -1472,7 +1475,7 @@ test('始める 5 種すべてが 1 つの入口から到達できる (ADR-108 D
     'From a layout template',
     'From a requirements template (New Project)',
     'Guided story (tutorial)',
-    'Quest tour (5 quests)',
+    'Quest tour',
     'Guided intake (wizard)',
   ]
   for (const label of labels) {

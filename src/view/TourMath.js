@@ -42,6 +42,12 @@ export const TOUR_SELECTION = Object.freeze({
   OTHER: 'other',
 })
 
+/** What “can the robot reach it?” says about the selected box: not asked, or a check's status. */
+export const TOUR_ANSWER = Object.freeze({ NOT_ASKED: 'none', YES: 'pass', NO: 'fail', UNKNOWN: 'blocked' })
+
+/** Which way the tour goes once a box is there. A scene with a robot asks it; one without shapes the box. */
+export const TOUR_TRAIL = Object.freeze({ SHAPE: 'shape', REACH: 'reach' })
+
 /**
  * @typedef {object} TourFacts
  * @property {number} solidCount     Solid entities currently in the scene
@@ -50,13 +56,18 @@ export const TOUR_SELECTION = Object.freeze({
  * @property {string|null} lastLabel committed label of the most recent
  *                                   CommandStack landing (null before any)
  * @property {string|null} lastPhase 'push'|'undo'|'redo' of that landing
+ * @property {string|null} robot    what the scene's robot is called; null = none
+ * @property {number|null} reach     how far its arm reaches, in mm
+ * @property {boolean} outOfReach    the selected box is farther away than that
+ * @property {string} reachAnswer    a `TOUR_ANSWER`: what the check says of the selected box
+ * @property {boolean} poseShown     the arm stands in the pose behind that answer
  * @property {string} lastAdded      what that landing ADDED, as a `TOUR_SELECTION`
  *                                   value (`none` unless it was a push of an
  *                                   add command; `box` = a Solid, by type)
  */
 
 /**
- * @typedef {{status:'active', step:string}|{status:'done'}} TourState
+ * @typedef {{status:'active', step:string}|{status:'done', trail:string}} TourState
  * `null` (not shown: not started on touch / persisted done / dismissed) is the third
  * member of the union at the store level.
  */
@@ -67,6 +78,12 @@ export const TOUR_SELECTION = Object.freeze({
  * sketches land as `Add "…"` too (PR #507 review — PHILOSOPHY #2).
  */
 const isBoxAdded = (f) => f.lastAdded === TOUR_SELECTION.BOX
+
+/** A committed move of the selected box: `Move`, `Move N objects` (GrabOperationHandler). */
+const isBoxMoved = (f) => f.lastPhase === 'push' && /^Move( |$)/.test(f.lastLabel ?? '') && f.selection === TOUR_SELECTION.BOX
+
+/** A distance as the card says it: `1,750 mm`. */
+const mm = (n) => `${Math.round(n).toLocaleString('en-US')} mm`
 
 /**
  * The ordered quest trail (desktop core-modeling loop, S-01…S-06).
@@ -81,18 +98,17 @@ const isBoxAdded = (f) => f.lastAdded === TOUR_SELECTION.BOX
  * a robot selected).
  *
  * `touch` is the instruction where there is no mouse or keyboard (Issue #490). It
- * names only what every touch layout has: the hold menu and the header's mode menu
- * are on a phone and on a tablet, while the operation toolbar is a phone's.
+ * names the row at the bottom, which every touch layout has (#618).
  *
  * `title` / `text` may be functions of the facts, so the card speaks about the
  * scene that is there: "Add a box" on an empty scene, "Add another box" when the
  * boot Cube (or a loaded layout) already has some.
  */
-export const TOUR_STEPS = Object.freeze([
+const ADD_AND_SELECT = Object.freeze([
   Object.freeze({
     id:       'add',
     title:    (f) => (f.solidCount > 0 ? 'Add another box' : 'Add a box'),
-    text:     'Click “+ Add” in the Scene Collection — or press',
+    text:     'Click “+ Add” in the Scene Collection and choose Box. The same menu opens with',
     touch:    'Tap “+ Add”, then choose Box.',
     keys:     Object.freeze(['Shift+A']),
     anchor:   'outliner-add',
@@ -113,25 +129,27 @@ export const TOUR_STEPS = Object.freeze([
     needsBox: false,
     done:     (f) => f.selection === TOUR_SELECTION.BOX,
   }),
+])
+
+/** Without a robot in the scene: move the box and shape it. */
+const SHAPE_STEPS = Object.freeze([
   Object.freeze({
     id:       'grab',
     title:    'Move it',
     text:     'Press G, move the mouse, then click to place the box.',
-    touch:    'Hold the box and choose Grab. Drag anywhere to move it, then tap Confirm.',
+    touch:    'Tap Grab in the row at the bottom. Drag anywhere to move it, then tap Confirm.',
     keys:     Object.freeze(['G']),
     anchor:   'canvas',
     mode:     'object',
     needsBox: true,
-    // MoveCommand labels are 'Move' / 'Move N objects' (GrabOperationHandler).
     // The box must still be the selection: moving a robot is not this quest.
-    done:     (f) => f.lastPhase === 'push' && /^Move( |$)/.test(f.lastLabel ?? '') &&
-                     f.selection === TOUR_SELECTION.BOX,
+    done:     isBoxMoved,
   }),
   Object.freeze({
     id:       'edit',
     title:    'Enter Edit Mode',
     text:     'Press Tab to edit the box’s vertices, edges and faces.',
-    touch:    'Open the Object menu at the top and choose Edit Mode.',
+    touch:    'Tap Edit in the row at the bottom.',
     keys:     Object.freeze(['Tab']),
     anchor:   'canvas',
     mode:     'object',
@@ -141,9 +159,9 @@ export const TOUR_STEPS = Object.freeze([
   Object.freeze({
     id:       'extrude',
     title:    'Extrude a face',
-    text:     'Click a face, drag to pull it out, then click to confirm.',
+    text:     'Click a face, press E, move the mouse, then click to finish.',
     touch:    'Drag a face to pull it out. Lift your finger to finish.',
-    keys:     Object.freeze([]),
+    keys:     Object.freeze(['E']),
     anchor:   'canvas',
     mode:     'edit',
     needsBox: true,
@@ -151,9 +169,82 @@ export const TOUR_STEPS = Object.freeze([
   }),
 ])
 
+/** With a robot in the scene: the question of this app, answered no and then yes by the person's own hand (Issue 617). */
+const REACH_STEPS = Object.freeze([
+  Object.freeze({
+    id:       'far',
+    title:    (f) => `Move it far from “${f.robot}”`,
+    text:     (f) => `The arm reaches ${mm(f.reach ?? 0)}. Move the box farther away than that: click to place it. Start with`,
+    touch:    'Tap Grab in the row at the bottom, drag the box far away from the robot, then tap Confirm.',
+    keys:     Object.freeze(['G']),
+    anchor:   'canvas',
+    mode:     'object',
+    needsBox: true,
+    done:     (f) => f.outOfReach,
+  }),
+  Object.freeze({
+    id:       'ask',
+    title:    'Ask if the robot reaches it',
+    text:     (f) => `In Properties, under Checks, press + Can “${f.robot}” reach it? Properties opens with`,
+    touch:    'Open Properties. Under Checks, tap + Can “…” reach it?',
+    keys:     Object.freeze(['N']),
+    anchor:   'canvas',
+    mode:     'object',
+    needsBox: true,
+    done:     (f) => f.reachAnswer !== TOUR_ANSWER.NOT_ASKED,
+  }),
+  Object.freeze({
+    id:       'near',
+    title:    (f) => (f.reachAnswer === TOUR_ANSWER.NO ? 'The answer is “no”: bring it back' : 'Bring it back'),
+    text:     (f) => `Move the box next to “${f.robot}”, until the answer in Properties is “yes”. Start with`,
+    touch:    'Tap Grab, drag the box next to the robot and tap Confirm, until the answer in Properties is “yes”.',
+    keys:     Object.freeze(['G']),
+    anchor:   'canvas',
+    mode:     'object',
+    needsBox: true,
+    done:     (f) => f.reachAnswer === TOUR_ANSWER.YES,
+  }),
+  Object.freeze({
+    id:       'pose',
+    title:    'The answer is “yes”: see how',
+    text:     'Press “Show this pose” under the answer. The arm goes to the box.',
+    touch:    'In Properties, tap “Show this pose” under the answer. The arm goes to the box.',
+    keys:     Object.freeze([]),
+    anchor:   'canvas',
+    mode:     'object',
+    needsBox: true,
+    done:     (f) => f.poseShown,
+  }),
+])
+
+/** Each trail from its first step to its last. The first two steps are the same ones. */
+export const TOUR_TRAILS = Object.freeze({
+  [TOUR_TRAIL.SHAPE]: Object.freeze([...ADD_AND_SELECT, ...SHAPE_STEPS]),
+  [TOUR_TRAIL.REACH]: Object.freeze([...ADD_AND_SELECT, ...REACH_STEPS]),
+})
+
+/** What the last card says, by the way that was taken. */
+export const TOUR_DONE_WORDS = Object.freeze({
+  [TOUR_TRAIL.SHAPE]: 'You can add, move and shape a box. Next, ask whether a robot reaches it: put one in with “+ Add”, then start the tour again under Start ▾.',
+  [TOUR_TRAIL.REACH]: 'You asked whether the robot reaches a part, and moved the part until it does. The same place in Properties asks whether it can be seen, gripped and carried.',
+})
+
+/**
+ * The trail an open step is on. A step that both share goes by the scene as it is now, so a
+ * layout opened meanwhile changes the way; after it, the step itself says which.
+ * @param {string} id  a step id
+ * @param {TourFacts} facts
+ * @returns {string|null}  a `TOUR_TRAIL`; null for a step nobody declared
+ */
+export function trailOf(id, facts) {
+  if (ADD_AND_SELECT.some(s => s.id === id)) return facts?.robot != null ? TOUR_TRAIL.REACH : TOUR_TRAIL.SHAPE
+  return Object.values(TOUR_TRAIL).find(t => TOUR_TRAILS[t].some(s => s.id === id)) ?? null
+}
+
 const NO_KEYS = Object.freeze([])
 
 const SELECTIONS = new Set(Object.values(TOUR_SELECTION))
+const ANSWERS = new Set(Object.values(TOUR_ANSWER))
 
 /** Facts validation — anything off-shape means "derive nothing" (#11). */
 function isTourFacts(f) {
@@ -161,6 +252,8 @@ function isTourFacts(f) {
     Number.isFinite(f.solidCount) && f.solidCount >= 0 &&
     SELECTIONS.has(f.selection) &&
     SELECTIONS.has(f.lastAdded) &&
+    (f.robot === null || typeof f.robot === 'string') && ANSWERS.has(f.reachAnswer) &&
+    typeof f.outOfReach === 'boolean' && typeof f.poseShown === 'boolean' &&
     typeof f.mode === 'string' && f.mode.length > 0 &&
     (f.lastLabel === null || typeof f.lastLabel === 'string') &&
     (f.lastPhase === null || f.lastPhase === 'push' ||
@@ -168,9 +261,9 @@ function isTourFacts(f) {
 }
 
 /** First step at or after `from` whose `done(facts)` is false; -1 if none. */
-function firstOpenIndex(facts, from = 0) {
-  for (let i = Math.max(from, 0); i < TOUR_STEPS.length; i++) {
-    if (!TOUR_STEPS[i].done(facts)) return i
+function firstOpenIndex(steps, facts, from = 0) {
+  for (let i = Math.max(from, 0); i < steps.length; i++) {
+    if (!steps[i].done(facts)) return i
   }
   return -1
 }
@@ -185,9 +278,10 @@ function firstOpenIndex(facts, from = 0) {
  */
 export function startTour(facts) {
   if (!isTourFacts(facts)) return null
-  const i = firstOpenIndex(facts)
+  const steps = TOUR_TRAILS[trailOf('add', facts)]
+  const i = firstOpenIndex(steps, facts)
   if (i === -1) return null
-  return { status: 'active', step: TOUR_STEPS[i].id }
+  return { status: 'active', step: steps[i].id }
 }
 
 /**
@@ -205,12 +299,13 @@ export function startTour(facts) {
 export function nextTourState(state, facts) {
   if (!state || state.status !== 'active') return state
   if (!isTourFacts(facts)) return state
-  const cur = TOUR_STEPS.findIndex(s => s.id === state.step)
-  if (cur === -1) return null
-  if (!TOUR_STEPS[cur].done(facts)) return state
-  const nxt = firstOpenIndex(facts, cur + 1)
-  if (nxt === -1) return { status: 'done' }
-  return { status: 'active', step: TOUR_STEPS[nxt].id }
+  const trail = trailOf(state.step, facts)
+  if (trail === null) return null
+  const steps = TOUR_TRAILS[trail], cur = steps.findIndex(s => s.id === state.step)
+  if (!steps[cur].done(facts)) return state
+  const nxt = firstOpenIndex(steps, facts, cur + 1)
+  if (nxt === -1) return { status: 'done', trail }
+  return { status: 'active', step: steps[nxt].id }
 }
 
 /**
@@ -219,7 +314,7 @@ export function nextTourState(state, facts) {
  * when the step can be done as written. Mode first (it changes what every key
  * does), then the selection the step acts on.
  *
- * @param {object} step a `TOUR_STEPS` entry
+ * @param {object} step an entry of `TOUR_TRAILS`
  * @param {TourFacts} facts
  * @param {boolean} [finePointer]  `hasFinePointer()`
  * @returns {{text: string, keys: readonly string[]}|null}
@@ -232,14 +327,14 @@ export function tourDetour(step, facts, finePointer = hasFinePointer()) {
   if (facts.mode !== step.mode) {
     if (step.mode === 'object') {
       return say('You are in Edit Mode. Go back to Object Mode first — press', 'Tab',
-        'You are in Edit Mode. Open the Edit menu at the top and choose Object Mode first.')
+        'You are in Edit Mode. Tap Back in the row at the bottom first.')
     }
     if (step.mode === 'edit') {
       return facts.selection === TOUR_SELECTION.BOX
         ? say('Enter Edit Mode first — press', 'Tab',
-          'Enter Edit Mode first: open the Object menu at the top.')
+          'Enter Edit Mode first: tap Edit in the row at the bottom.')
         : say('Select a box, then enter Edit Mode — press', 'Tab',
-          'Tap a box, then enter Edit Mode from the Object menu at the top.')
+          'Tap a box, then Edit in the row at the bottom.')
     }
   }
   if (step.needsBox && facts.selection !== TOUR_SELECTION.BOX) {
@@ -271,9 +366,9 @@ export function tourDetour(step, facts, finePointer = hasFinePointer()) {
  */
 export function tourStepDescriptor(state, facts, finePointer = hasFinePointer()) {
   if (!state || state.status !== 'active') return null
-  const i = TOUR_STEPS.findIndex(s => s.id === state.step)
-  if (i === -1) return null
-  const step = TOUR_STEPS[i]
+  const trail = trailOf(state.step, facts)
+  if (trail === null) return null
+  const steps = TOUR_TRAILS[trail], i = steps.findIndex(s => s.id === state.step), step = steps[i]
   const resolve = (v) => (typeof v === 'function' ? v(facts ?? {}) : v)
   return {
     id: step.id,
@@ -282,7 +377,7 @@ export function tourStepDescriptor(state, facts, finePointer = hasFinePointer())
     keys: finePointer ? step.keys : NO_KEYS,
     anchor: step.anchor,
     index: i + 1,
-    total: TOUR_STEPS.length,
+    total: steps.length,
     detour: tourDetour(step, facts, finePointer),
   }
 }

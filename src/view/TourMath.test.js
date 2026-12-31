@@ -1,21 +1,24 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  TOUR_STEPS, TOUR_SELECTION, startTour, nextTourState, tourStepDescriptor,
+  TOUR_ANSWER, TOUR_DONE_WORDS, TOUR_SELECTION, TOUR_TRAIL, TOUR_TRAILS, startTour, nextTourState, tourStepDescriptor,
   tourAnchor, tourVisible, tourDetour,
 } from './TourMath.js'
 
 const { NONE, BOX, OTHER } = TOUR_SELECTION
+const TOUR_STEPS = TOUR_TRAILS[TOUR_TRAIL.SHAPE]
+const NO_ROBOT = { robot: null, reach: null, outOfReach: false, reachAnswer: TOUR_ANSWER.NOT_ASKED, poseShown: false }
 
 // Fresh desktop boot: one solid, selected, object mode, nothing committed.
 const bootFacts = () => ({
-  solidCount: 1, selection: BOX, mode: 'object',
+  ...NO_ROBOT, solidCount: 1, selection: BOX, mode: 'object',
   lastLabel: null, lastPhase: null, lastAdded: NONE,
 })
 
 // ── Catalog shape ────────────────────────────────────────────────────────────
 
-test('TOUR_STEPS is a frozen ordered trail with unique ids and total predicates', () => {
+for (const [way, steps] of Object.entries(TOUR_TRAILS)) test(`the trail "${way}" is frozen and ordered, with unique ids and total predicates`, () => {
+  const TOUR_STEPS = steps
   assert.ok(Object.isFrozen(TOUR_STEPS))
   assert.ok(TOUR_STEPS.length >= 3)
   const ids = TOUR_STEPS.map(s => s.id)
@@ -69,7 +72,7 @@ test('the add step speaks about the scene that is there', () => {
 
 test('startTour opens the first quest the facts leave open', () => {
   const facts = {
-    solidCount: 3, selection: BOX, mode: 'object',
+    ...NO_ROBOT, solidCount: 3, selection: BOX, mode: 'object',
     lastLabel: 'Add "Box.003"', lastPhase: 'push', lastAdded: BOX,
   }
   // add and select are demonstrated by these facts; grab wants a Move landing.
@@ -121,10 +124,10 @@ test('select and grab are about a BOX — a selected robot satisfies neither (Is
 test('the last quest completion lands on done', () => {
   const state = { status: 'active', step: 'extrude' }
   const facts = {
-    solidCount: 2, selection: BOX, mode: 'edit',
+    ...NO_ROBOT, solidCount: 2, selection: BOX, mode: 'edit',
     lastLabel: 'Face Extrude', lastPhase: 'push', lastAdded: NONE,
   }
-  assert.deepEqual(nextTourState(state, facts), { status: 'done' })
+  assert.deepEqual(nextTourState(state, facts), { status: 'done', trail: 'shape' })
 })
 
 test('nextTourState never regresses: an undone box does not resurrect add', () => {
@@ -238,4 +241,37 @@ test('on touch every step and every detour is worded for a finger, with no keys 
     }
   }
   assert.equal(new Set(said).size, TOUR_STEPS.length + 6, 'five steps and six detours')
+})
+
+// ── The way with a robot (Issue 617) ─────────────────────────────────────────
+
+test('with a robot, the person makes the answer no and then yes, and sees the pose', () => {
+  const at = more => ({ ...bootFacts(), robot: 'UR20', reach: 1750, ...more })
+  const walk = [
+    [{}, 'add'],
+    [{ lastAdded: BOX, lastPhase: 'push', lastLabel: 'Add "Cube"' }, 'far'],
+    [{ lastPhase: 'push', lastLabel: 'Move' }, 'far'],          // moved, and still within reach
+    [{ outOfReach: true }, 'ask'],
+    [{ outOfReach: true, reachAnswer: TOUR_ANSWER.NO }, 'near'],
+    [{ reachAnswer: TOUR_ANSWER.NO }, 'near'],
+    [{ reachAnswer: TOUR_ANSWER.YES }, 'pose'],
+  ]
+  let state = startTour(at({}))
+  for (const [facts, step] of walk) {
+    state = nextTourState(state, at(facts))
+    assert.equal(state.step, step)
+    assert.equal(tourStepDescriptor(state, at(facts), true).total, TOUR_TRAILS.reach.length)
+  }
+  assert.match(tourStepDescriptor({ status: 'active', step: 'far' }, at({}), true).text, /1,750 mm/)
+  assert.match(tourStepDescriptor({ status: 'active', step: 'near' }, at({ reachAnswer: TOUR_ANSWER.NO }), true).title, /“no”/)
+  assert.deepEqual(nextTourState(state, at({ reachAnswer: TOUR_ANSWER.YES, poseShown: true })), { status: 'done', trail: 'reach' })
+  assert.deepEqual(Object.keys(TOUR_DONE_WORDS).sort(), Object.keys(TOUR_TRAILS).sort())
+})
+
+test('a layout with a robot opened before a box is added changes the way; after it, nothing does', () => {
+  const add = { status: 'active', step: 'add' }, box = { lastAdded: BOX, lastPhase: 'push', lastLabel: 'Add "Cube"' }
+  assert.equal(nextTourState(add, { ...bootFacts(), ...box, robot: 'UR5e', reach: 850 }).step, 'far')
+  assert.equal(nextTourState(add, { ...bootFacts(), ...box }).step, 'grab')
+  const grab = { status: 'active', step: 'grab' }
+  assert.equal(nextTourState(grab, { ...bootFacts(), robot: 'UR5e', reach: 850, lastPhase: 'push', lastLabel: 'Move' }).step, 'edit')
 })

@@ -79,7 +79,7 @@ test('One place, one stroke, and the answer is about that place — then whole, 
   expect(place).toMatch(/^workpiece_place/)
   await expect.poll(async () => (await answers(page))[0]?.[0]).toMatch(/“Place 1”/)
   await expect(page.locator('[data-trial-yes-range]')).toBeInViewport()
-  await expect(page.getByText(/not looked at: how many pixels/)).toBeInViewport()
+  await expect(page.getByText(/this answer leaves out: how many pixels/)).toBeInViewport()
   await expect(page.locator('[data-ask-for-decision]')).toBeInViewport()
   await expect.poll(() => seenFrom(page)).toEqual(home)   // back beside the camera that has to see it
   const after = await touches(page)
