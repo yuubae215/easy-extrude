@@ -1046,10 +1046,15 @@ export class ContextService extends EventEmitter {
     const knobs = knobsOf(this._doc)
     if (knobs.length === 0) return null
     if (knobs.length === 1 && (this._validatorResult.conflicts.some(c => c.ref === `${CONFLICT_REF_PREFIX}${knobs[0].ref}`) || !this._changesAnything(knobs[0].ref))) return null
+    const places = Object.fromEntries(knobs.map(k => [k.ref, entitiesUsingVariable(this._doc, k.ref).map(e => ({ ref: e.ref, name: e.name ?? e.ref }))]))
+    return { knobs, places, request: this.askingRequest() }
+  }
+
+  /** What a `ManyTrialSession` is opened with to be asked about this document. */
+  askingRequest() {
     const models = new Set((this._doc.specification?.layout?.entities ?? []).flatMap(e => e.robotModel ?? []).filter(isRobotModelId))
     const arms = Object.fromEntries(this._armOf ? [...models].map(id => [id, this._armOf(id)]) : [])
-    const places = Object.fromEntries(knobs.map(k => [k.ref, entitiesUsingVariable(this._doc, k.ref).map(e => ({ ref: e.ref, name: e.name ?? e.ref }))]))
-    return { knobs, places, request: { kind: 'open', doc: this._doc, arms, waiting: this._validatorResult.blockedChecks.map(b => b.check), unseen: this.bodiesOnlyOnScreen() } }
+    return { kind: 'open', doc: this._doc, arms, waiting: this._validatorResult.blockedChecks.map(b => b.check), unseen: this.bodiesOnlyOnScreen() }
   }
 
   /** Does a value move something, or does a check ask with it? @param {string} variable */

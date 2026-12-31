@@ -30,6 +30,7 @@ import { TemplateGallery } from './Context/TemplateGallery.jsx'
 import { DocIntakeLayer } from './Doc/DocIntakeLayer.jsx'
 import { HomeScreen } from './Home/HomeScreen.jsx'
 import { HelpScreen } from './Help/HelpScreen.jsx'
+import { OutcomeScreen } from './Outcomes/OutcomeScreen.jsx'
 import { ChromeDefs, FieldAboveKeyboard, useBottomEdge } from './Chrome/ChromePrimitives.jsx'
 import { SceneChecksHud } from './Chrome/SceneChecksHud.jsx'
 import { useReducedMotion } from './Feedback/FeedbackPrimitives.jsx'
@@ -112,6 +113,7 @@ export function UIShell() {
       <DocIntakeLayer />
       <HomeScreen />
       <HelpScreen />
+      <OutcomeScreen />
       <ToastStack toasts={toasts} />
       <TouchTip />
     </>

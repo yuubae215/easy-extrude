@@ -335,6 +335,34 @@ export const QUOTIENT_TABLE = Object.freeze([
     gloss: { says: '平行な 2 面の、面に垂直な間隔。横のずれは入らない', notSays: '面が向かい合っているか・物どうしがいちばん近い所の離れ・目標との差 (why の gap)' },
     example: { ja: '箱と架台のすき間は 35 mm', term: 'すき間' } },
 
+  // ── Outcomes (ADR-254 — how a project turned out) ──────────────────────────
+  // key === OUTCOME_STAGE / OUTCOME_BASIS (context/Outcomes.js), pinned by Outcomes.test.js.
+  // Scoped: 決定 and 実測 already mean a Decision and a fact in the shared lookup.
+  { key: 'outcome', en: 'result', ja: '結果の記録', cat: 'outcome',
+    synonyms: ['result', 'outcome', '結果の記録', '結果', '実績'],
+    gloss: { says: 'ある日の写し 1 つ — 決めた値、誰の基準か、実際の値', notSays: '今の決定 (それは decision)・検査の答え (毎回出し直す)' },
+    example: { ja: 'この案件の結果を残す', term: '結果' } },
+  { key: 'decided', en: 'when decided', ja: '決めたとき', cat: 'outcome',
+    synonyms: ['when decided', 'decided', '決めたとき', '決定時'],
+    gloss: { says: '数字が、決めた値から出した見込みであること', notSays: '全員が合意したか・その値で動いたか' },
+    example: { ja: '決めたときのタクトは 5.4 秒', term: '決めたとき' } },
+  { key: 'ran', en: 'after running', ja: '動かした後', cat: 'outcome',
+    synonyms: ['after running', 'ran', '動かした後', '運転後', '稼働後'],
+    gloss: { says: '数字を、動いている実物から読んだこと', notSays: '期待に届いたか' },
+    example: { ja: '動かした後のタクトは 6.1 秒', term: '動かした後' } },
+  { key: 'derived', en: 'calculated', ja: '計算した値', cat: 'outcome',
+    synonyms: ['calculated', 'derived', '計算した値', '計算値'],
+    gloss: { says: '決めた値から、このアプリの検査が出した数字', notSays: '実物がそうなること' },
+    example: { ja: '落とさない余裕は計算値', term: '計算値' } },
+  { key: 'declared', en: 'entered', ja: '手で入れた値', cat: 'outcome',
+    synonyms: ['entered', 'declared', '手で入れた値', '見積もり', '見積'],
+    gloss: { says: '人が知っている、または見積もった数字', notSays: '実物を測ったこと' },
+    example: { ja: '設備費は見積もり', term: '見積もり' } },
+  { key: 'measured', en: 'measured', ja: '測った値', cat: 'outcome',
+    synonyms: ['measured', 'read off', '測った値', '実測値'],
+    gloss: { says: '動いている実物から人が読んだ数字', notSays: '測り方や回数' },
+    example: { ja: 'タクトの実測値は 6.1 秒', term: '実測値' } },
+
   // ── Spatial relation (ADR-168 — Arrangement axis values ⇄ NL) ─────────────
   // key === the domain's declarable value (domain/arrangement.js), pinned both
   // ways by src/SpatialRelationModelDoc.test.js. Scoped: never reached by the
@@ -416,6 +444,7 @@ export const CATEGORY_SCOPE = Object.freeze({
   check:    'scoped',
   measurement: 'scoped',
   kpiPicture: 'scoped',
+  outcome:  'scoped',
 })
 
 /**

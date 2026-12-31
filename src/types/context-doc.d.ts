@@ -41,6 +41,10 @@ export interface ContextDSL {
    * ADR-218 (additive within context/0.7): sets of values kept to be compared. A set decides nothing and no marker reads it; what it answers is never written with it. Cardinality 0..N. Meaning (each key a variable, `by` an actor) is R17.
    */
   valueSets?: ValueSet[];
+  /**
+   * ADR-254 (additive within context/0.7): how the project turned out, one row for each time it was recorded. Each is a copy of that day on purpose: it refers to nothing in the document and nothing reads it to decide. Cardinality 0..N. Meaning is R18.
+   */
+  outcomes?: Outcome[];
   decisions?: Decision[];
   /**
    * ADR-104 D3. What an edit gesture becomes when its author holds no key for the claim's owner: a stored diff plus a rationale. Cardinality 0..N — several proposals may stand against the same claim at once; approval carries the optimistic-locking guard (from === current value, U2) rather than last-write-wins.
@@ -338,6 +342,77 @@ export interface ValueSet {
    */
   by?: string;
   note?: string;
+}
+/**
+ * ADR-254. One picture of one day: what was decided, who wanted what, and what it came to.
+ */
+export interface Outcome {
+  /**
+   * `out_<id>`, unique across files, so that the same outcome opened twice is one.
+   */
+  ref: string;
+  /**
+   * The day it was recorded.
+   */
+  on: string;
+  /**
+   * Bound to OUTCOME_STAGE: when decided, or after the cell ran.
+   */
+  stage: "decided" | "ran";
+  project: string;
+  people: OutcomePerson[];
+  /**
+   * The decided variables. A variable without a decision is not here.
+   */
+  values: {
+    variable: string;
+    value: number;
+    unit?: string;
+  }[];
+  numbers: OutcomeNumber[];
+  why?: string;
+}
+/**
+ * ADR-254. Whose criteria they were: the job and the QCD + S ratio of that day.
+ */
+export interface OutcomePerson {
+  actor: string;
+  role?: string;
+  mix?: OutcomeMix;
+}
+export interface OutcomeMix {
+  D?: number;
+  Q?: number;
+  C?: number;
+  S?: number;
+}
+/**
+ * ADR-254. What was expected of one thing and what it came to. `element` (bound to CRITERIA_ELEMENTS) or, for any other KPI, `name`. No `actual` = nobody said: a blank, never a default.
+ */
+export interface OutcomeNumber {
+  element?:
+    | "takt"
+    | "positionAccuracy"
+    | "holdMargin"
+    | "equipmentCost"
+    | "maintainability"
+    | "humanClearance"
+    | "stoppingDistance";
+  name?: string;
+  unit?: string;
+  expected?: {
+    by?: string;
+    op: string;
+    value: number;
+    weight?: number;
+  }[];
+  actual?: {
+    value: number;
+    /**
+     * Bound to OUTCOME_BASIS: worked out by a check, said by a person, or read off the running cell.
+     */
+    basis: "derived" | "declared" | "measured";
+  };
 }
 export interface Decision {
   ref: string;

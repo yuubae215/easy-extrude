@@ -26,6 +26,7 @@ import { APP_PURPOSE } from '../../view/AppPurpose.js'
  *   onSelectLayoutTemplate(id) — load a layout template (scene replacement)
  *   onStartEmptyProject()      — replace the scene with the default one (Empty card)
  *   onToggleHomeSkip(bool)     — persist the Blender-style skip preference
+ *   onShowResults()            — the results of earlier projects (ADR-254)
  *   onCloseHome()              — ✕ (close onto whatever scene is loaded)
  *
  * Motion (ADR-166 M4c — the motion identity in docs/motion/identity.md): the panel enters
@@ -120,10 +121,21 @@ export function HomeScreen() {
             </div>
           </div>
           <button
+            type="button"
+            onClick={() => callbacks.onShowResults?.()}
+            style={{
+              marginLeft: 'auto', flexShrink: 0, minHeight: '44px', padding: '0 14px', cursor: 'pointer',
+              background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '6px',
+              color: COLOR.textPrimary, fontSize: '13px', fontFamily: 'inherit',
+            }}
+          >
+            Results
+          </button>
+          <button
             onClick={close}
             title="Close (keep the current scene)"
             style={{
-              marginLeft: 'auto', background: 'transparent', border: 'none',
+              marginLeft: '6px', background: 'transparent', border: 'none',
               color: COLOR.textSecondary, cursor: 'pointer', fontSize: '20px', lineHeight: 1,
             }}
           >

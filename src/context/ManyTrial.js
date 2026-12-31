@@ -237,6 +237,34 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
     /** What the arm does for the part at one of those places. @param {Values} values @param {number} index */
     planAt: (values, index) => { const asked = supplyAsked(values); return asked && planAt(asked, index) },
     questions: /** @type {Question[]} */ (questions),
+    /**
+     * What can be worked out with these values alone (ADR-254): the number of each requirement, how long
+     * each cycle lasts, and how many times the needed force each hand holds with. A question that
+     * reads a variable without a value here is left out, not asked with a middle one.
+     * @param {Values} values  not every variable has to be there
+     * @returns {{numbers: Record<string, number>, seconds: number[], holds: number[]}}
+     */
+    now: (values) => {
+      const told = (/** @type {string[]} */ reads) => reads.every(ref => ref in values), seconds = [], holds = []
+      /** @type {Record<string, number>} */
+      const numbers = {}
+      for (const q of requirements) {
+        const kpi = told(q.reads) ? q.answer(values).kpi : null
+        if (kpi != null) numbers[q.id] = kpi
+      }
+      for (const c of checks) {
+        if (!told(c.reads)) continue
+        const check = doc.acceptance.find(a => a.ref === c.id), { kind } = check.predicate
+        if (kind === 'can_carry') {
+          const from = measuredFrom({ kpi: { measuredBy: c.id } }, doc)
+          const time = told(reading(variablesReadIn(readByTime(from, doc), doc))) ? timeOf(from, values) : null
+          if (time && 'seconds' in time) seconds.push(time.seconds)
+        }
+        const held = kind === 'stays_held' ? answerNow(c.id, values).detail?.held : null
+        if (held?.force > 0) holds.push(held.given / held.force)
+      }
+      return { numbers, seconds, holds }
+    },
     /** One question's answer. @param {string} id @param {Values} values @returns {Answer} */
     answerOf: (id, values) => ask(questions.find(q => q.id === id), values),
     /** Every answer. @param {Values} values @returns {Map<string, Answer>} */

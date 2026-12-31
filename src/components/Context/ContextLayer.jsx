@@ -129,6 +129,15 @@ export function ContextLayer() {
       {ctx.docMeta?.name ?? 'Context'}
     </span>
   )
+  const recordResult = ctx.mode === 'negotiate' && (
+    <button type="button" onClick={() => callbacks.onRecordOutcome?.()}
+      style={{ marginLeft: '8px', background: 'transparent', border: `1px solid ${COLOR.border}`, borderRadius: '3px', color: COLOR.textPrimary, padding: '2px 8px', fontSize: '11px', cursor: 'pointer', ...(isMobile ? { minHeight: '44px', padding: '2px 12px' } : {}) }}>
+      Record result
+    </button>
+  )
+  // On a phone, while something is still to be decided, it comes after what there is to do:
+  // beside the line it pushed "Raise for a decision" out of the half-height panel (ADR-254).
+  const recordLast = isMobile && !headline.settled
   const settlement = (
     <LandingFlash tick={conflictTick} active={clearedNow}
       style={{ padding: '4px 8px 0', fontSize: '10px', color: headline.settled ? '#22C55E' : '#cc6666' }}>
@@ -141,6 +150,7 @@ export function ContextLayer() {
           {nextStep.text} ▸
         </button>
       )}
+      {!recordLast && recordResult}
     </LandingFlash>
   )
 
@@ -304,6 +314,7 @@ export function ContextLayer() {
         {ctx.mode === 'negotiate' && ctx.inspectorTab === FLOOR_TAB.TREE && (
           <WhyTreeView />
         )}
+        {recordLast && recordResult}
         {/* The legend explains, so it comes after what there is to do: above it, at
             13px it pushed "Raise for a decision" out of the half-height panel (#483, #492). */}
         {isMobile && (

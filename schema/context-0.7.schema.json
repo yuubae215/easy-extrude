@@ -87,6 +87,13 @@
         "$ref": "#/$defs/valueSet"
       }
     },
+    "outcomes": {
+      "description": "ADR-254 (additive within context/0.7): how the project turned out, one row for each time it was recorded. Each is a copy of that day on purpose: it refers to nothing in the document and nothing reads it to decide. Cardinality 0..N. Meaning is R18.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/outcome"
+      }
+    },
     "decisions": {
       "type": "array",
       "items": {
@@ -904,6 +911,193 @@
         },
         "note": {
           "type": "string"
+        }
+      }
+    },
+    "outcome": {
+      "description": "ADR-254. One picture of one day: what was decided, who wanted what, and what it came to.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "on",
+        "stage",
+        "project",
+        "people",
+        "values",
+        "numbers"
+      ],
+      "properties": {
+        "ref": {
+          "description": "`out_<id>`, unique across files, so that the same outcome opened twice is one.",
+          "type": "string",
+          "pattern": "^out_[A-Za-z0-9-]+$"
+        },
+        "on": {
+          "description": "The day it was recorded.",
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "stage": {
+          "description": "Bound to OUTCOME_STAGE: when decided, or after the cell ran.",
+          "enum": [
+            "decided",
+            "ran"
+          ]
+        },
+        "project": {
+          "type": "string",
+          "minLength": 1
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/outcomePerson"
+          }
+        },
+        "values": {
+          "description": "The decided variables. A variable without a decision is not here.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "variable",
+              "value"
+            ],
+            "properties": {
+              "variable": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "numbers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/outcomeNumber"
+          }
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "outcomePerson": {
+      "description": "ADR-254. Whose criteria they were: the job and the QCD + S ratio of that day.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actor"
+      ],
+      "properties": {
+        "actor": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "mix": {
+          "$ref": "#/$defs/outcomeMix"
+        }
+      }
+    },
+    "outcomeMix": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "D": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Q": {
+          "type": "number",
+          "minimum": 0
+        },
+        "C": {
+          "type": "number",
+          "minimum": 0
+        },
+        "S": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "outcomeNumber": {
+      "description": "ADR-254. What was expected of one thing and what it came to. `element` (bound to CRITERIA_ELEMENTS) or, for any other KPI, `name`. No `actual` = nobody said: a blank, never a default.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "element": {
+          "enum": [
+            "takt",
+            "positionAccuracy",
+            "holdMargin",
+            "equipmentCost",
+            "maintainability",
+            "humanClearance",
+            "stoppingDistance"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "expected": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "op",
+              "value"
+            ],
+            "properties": {
+              "by": {
+                "type": "string"
+              },
+              "op": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              },
+              "weight": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "actual": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "basis"
+          ],
+          "properties": {
+            "value": {
+              "type": "number"
+            },
+            "basis": {
+              "description": "Bound to OUTCOME_BASIS: worked out by a check, said by a person, or read off the running cell.",
+              "enum": [
+                "derived",
+                "declared",
+                "measured"
+              ]
+            }
+          }
         }
       }
     },
