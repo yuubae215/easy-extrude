@@ -14,6 +14,7 @@
  * Copy is for the person at the screen (#481): no exception text, no internal
  * names. The only technical word is "WebGL 2", offered as a search term.
  */
+import { APP_NAME } from './AppPurpose.js'
 
 export const BOOT_OUTCOME = Object.freeze({
   STARTED:      'started',
@@ -38,7 +39,7 @@ export function bootFailureCopy(outcome, { touch }) {
     case BOOT_OUTCOME.NO_3D:
       return {
         title: 'This browser can’t show 3D right now',
-        body: 'Easy Extrude draws its workspace in 3D, and this browser or device did not allow it, '
+        body: `${APP_NAME} draws its workspace in 3D, and this browser or device did not allow it, `
             + 'so the editor could not open. Nothing was changed or lost.',
         actions: touch
           ? [
@@ -59,7 +60,7 @@ export function bootFailureCopy(outcome, { touch }) {
     case BOOT_OUTCOME.EDITOR_ERROR:
       return {
         title: 'The editor couldn’t open',
-        body: 'Something went wrong while Easy Extrude was starting. This is a problem in the app, '
+        body: `Something went wrong while ${APP_NAME} was starting. This is a problem in the app, `
             + 'not in your browser. Nothing was changed or lost.',
         actions: [
           'Reload the page.',
