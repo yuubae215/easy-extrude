@@ -26,12 +26,16 @@ test('every button is on the screen and large enough, and the shape goes in as i
   expectBox(await exported(page), 'bracket-m', { min: [0, 0, 0], max: [60, 40, 30] })
 })
 
-/** One finger, down at `from`, slowly to `to`, and up. */
+/** One finger, down at `from`, slowly to `to`, still for a moment, and up. Lifted while it
+ *  moves, it is a fling, and the browser takes a tap that comes right after one as "stop":
+ *  the button gets pointerdown and pointerup but no click. */
 async function drag(page, from, to) {
   const cdp = await page.context().newCDPSession(page)
   const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points })
   await send('touchStart', [from])
   for (let i = 1; i <= 8; i++) await send('touchMove', [{ x: from.x + (to.x - from.x) * i / 8, y: from.y + (to.y - from.y) * i / 8 }])
+  await page.waitForTimeout(200)
+  await send('touchMove', [to])
   await send('touchEnd', [])
 }
 
