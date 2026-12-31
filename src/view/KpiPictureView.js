@@ -3,7 +3,7 @@
  * KpiPictureView — a KPI's picture on the 3D view (ADR-226): the camera's rays, what it sees at the
  * part with its width and the width that is needed; or one millimetre of the part magnified, with the
  * camera's pixels in it; or one finger of the hand with its bend enlarged; or the way
- * the hand goes in a cycle with the time each part of it takes; or the sides of the part between the open jaws; or an outline around the things the KPI's values place.
+ * the hand goes in a cycle with the time each part of it takes; or the sides of the part between the open jaws; or how much each joint is asked for and where the most; or an outline around the things the KPI's values place.
  *
  * It is drawn on the page over the canvas, from points of the world: a line of the 3D view is one pixel
  * wide, which is lost on a phone, and a measure has to be read through what stands in front of it.
@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three'
 import { COLOR, rgba, Z } from '../theme/tokens.js'
-import { handWords, MOVE_WORDS, mostWords, pictureLabels, secondsWords } from './KpiPictureWords.js'
+import { handWords, jointWords, MOVE_WORDS, mostWords, pictureLabels, secondsWords } from './KpiPictureWords.js'
 import { panelNumber } from './PanelNumbers.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -48,6 +48,8 @@ const KEYED = ['lines', 'turns', 'hand']
 
 /** The open hand: a line for each side of the part, how much room the longest leaves in it, how wide that is drawn, and the least that stands out past a jaw to be seen. */
 const HAND = { row: 24, across: 112, spare: 1.3, jaw: 6, seen: 3 }
+/** What each joint is asked for: a line each, how wide all it can do is drawn, and how much past that at most; the longest words under the list, so that the plate keeps its size. */
+const LOAD = { row: 17, all: 84, past: 34, letters: 24 }
 /** The corner of `cornersOf` at the other end of the edge along x, y, z. */
 const OTHER_END = { x: 4, y: 2, z: 1 }
 
@@ -81,6 +83,7 @@ export class KpiPictureView {
     else if (picture.kind === 'finger_bend') this._finger(picture, standsOnScreen)
     else if (picture.kind === 'cycle_path') this._cycle(picture)
     else if (picture.kind === 'hand_opens') this._hand(picture)
+    else if (picture.kind === 'joint_load') this._joints(picture)
     else if (picture.kind !== 'none') this._camera(picture)
   }
 
@@ -244,6 +247,32 @@ export class KpiPictureView {
     const none = !sides.some(s => s.fits), tone = (no) => (no ? COLOR.cautionTone : COLOR.textPrimary)
     this._text(words.fit, 10, under + 13, tone(none), inset)
     this._text(words.deep, 10, under + 13 + CYCLE.row, tone(status === 'fail' && !none && depth), inset)
+  }
+
+  /** How much of its limit each joint is asked for, against one line that is all of it; on the way of the hand, where it is the most. */
+  _joints(picture) {
+    const { joints, tightest, ways, status } = picture, words = jointWords(picture), over = status === 'fail', tone = over ? COLOR.cautionTone : TONE
+    this._points = ways.flatMap(w => w.points).map(vec)
+    for (const { points, tight } of [...ways].sort((a, b) => Number(a.tight) - Number(b.tight))) this._line(points.map(vec), tight ? { width: 4, color: tone } : { width: 2, opacity: 0.55 })
+    const spot = [vec(tightest.at)], label = this._labels([[words.spot, over ? COLOR.cautionTone : COLOR.textPrimary]])
+    this._follow(this._el('circle', { r: 7, fill: COLOR.surface, stroke: tone, 'stroke-width': 3, 'data-tightest': '' }), spot, (node, [p]) => put(node, { cx: p.x, cy: p.y }))
+    this._follow(label.node, spot, (node, [p], rect) => {
+      const right = p.x + 14, x = right + label.width <= rect.right ? right : p.x - 14 - label.width
+      put(node, { transform: `translate(${clamp(x, 4, rect.right - label.width)},${clamp(p.y - label.height / 2, rect.top, rect.bottom - label.height)})` })
+    })
+    const left = 32, top = 28, under = top + joints.length * LOAD.row, width = Math.max(left + LOAD.all + LOAD.past + 6 + 6 * LETTER + 4, 18 + LOAD.letters * LETTER, 18 + words.title.length * LETTER)
+    this._plate = { width, height: under + 2 * LOAD.row + 8 }
+    const inset = this._inset(words.title, width, this._plate.height, null)
+    joints.forEach(({ share }, i) => {
+      const y = top + i * LOAD.row, no = share > 1 + 1e-9, long = share * LOAD.all
+      this._text(`J${i + 1}`, 10, y + 11, COLOR.textPrimary, inset)
+      this._el('rect', { x: left, y: y + 2, width: Math.max(1, Math.min(long, LOAD.all)), height: 10, fill: TONE }, inset)
+      if (no) this._el('rect', { x: left + LOAD.all, y: y + 2, width: clamp(long - LOAD.all, HAND.seen, LOAD.past), height: 10, fill: COLOR.cautionTone, 'data-over': `J${i + 1}` }, inset)
+      this._text(words.joints[i], left + LOAD.all + LOAD.past + 6, y + 11, no ? COLOR.cautionTone : COLOR.textPrimary, inset)
+    })
+    this._el('path', { d: `M${left + LOAD.all},${top - 3}V${under}`, stroke: COLOR.textPrimary, 'stroke-width': 1.5, 'stroke-dasharray': '4 3' }, inset)
+    this._text(words.most, 10, under + 14, over ? COLOR.cautionTone : COLOR.textPrimary, inset)
+    this._text(words.why, 10, under + 14 + LOAD.row, over && tightest.near ? COLOR.cautionTone : COLOR.textPrimary, inset)
   }
 
   /** A number in a circle, about its middle. */

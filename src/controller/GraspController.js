@@ -1161,7 +1161,7 @@ export class GraspController {
         ...this._robots().filter(r => r.hasTcp).map(r => ({ kind: 'hand_fits', id: r.tcpFrame.id, ref: refOf(r.tcpFrame.id), label: r.label })),
         ...this._robots().filter(r => r.hasTcp).flatMap(r => {
           const robot = { id: r.baseFrame.id, ref: refOf(r.baseFrame.id), label: r.label }
-          return [{ kind: 'can_grip', ...robot }, ...putPlaces.flatMap(place => ['can_place', 'can_carry', 'stays_held'].map(kind => ({ kind, ...robot, place })))]
+          return [{ kind: 'can_grip', ...robot }, ...putPlaces.flatMap(place => ['can_place', 'can_carry', 'stays_held', 'joints_keep_up'].map(kind => ({ kind, ...robot, place })))]
         }),
       ],
     }

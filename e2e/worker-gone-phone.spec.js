@@ -14,7 +14,7 @@ test('values are still tried together when the worker file is gone from the serv
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
 
   await expect(page.getByText('Part of this page could not be loaded')).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('[data-many-count]')).toHaveText('5 of 10 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('5 of 11 say yes', { timeout: 30_000 })
   await page.locator('[data-take-proposal]').tap()
-  await expect(page.locator('[data-many-count]')).toHaveText('All 10 say yes', { timeout: 30_000 })
+  await expect(page.locator('[data-many-count]')).toHaveText('All 11 say yes', { timeout: 30_000 })
 })

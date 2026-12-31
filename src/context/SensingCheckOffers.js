@@ -36,6 +36,7 @@ const ROW_BY_KIND = Object.freeze({
     values: Object.freeze([...HOLD_VALUES.map(v => (v.key === 'preGraspDistance' ? { ...v, needed: true } : v)), { key: 'maxTurn', label: 'no joint turns more than, in one move (°)' }]) }),
   stays_held:  Object.freeze({ deviceKey: 'robot', refWord: 'keep', question: (l, part, place) => `Can “${l}” keep ${part} in its hand all the way to “${place}”?`,
     values: Object.freeze([{ key: 'safety', label: 'press this many times as hard as needed', needed: true }]) }),
+  joints_keep_up: Object.freeze({ deviceKey: 'robot', refWord: 'keep_up', question: (l, part, place) => `Can the joints of “${l}” keep up on the way with ${part} to “${place}”?`, values: Object.freeze([]) }),
   collision_free: Object.freeze({ aroundIt: true, deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
     values: Object.freeze([PRE_GRASP, ...AWAY]) }),
 })
@@ -194,6 +195,7 @@ export function armCheckPose(check) {
     if (!d.example || check.status === 'blocked') return null
     return { robot, target, joints: d.example.joints, words: stop ? `where ${meets(stop, d)} ${MOVE_WORDS[stop.phase]}${stop.phase === LEG.CARRY ? ' (the part is drawn where it is picked)' : ''}` : 'the middle of the way across' }
   }
+  if (d?.rates) return { robot: check.predicate.robot, target: check.predicate.target, joints: d.rates.tightest.joints, words: `where J${d.rates.tightest.joint + 1} is asked the most of what it can do, ${LEG_WORDS[d.rates.tightest.phase]}` }
   if (Number.isFinite(d?.ways)) return holdPose(check)
   if (d?.lookDistance !== undefined) {
     return check.status === 'pass' && d.example ? { robot: d.robot, target: check.predicate.target, joints: d.example.joints, words: 'a pose that takes the picture' } : null
@@ -246,6 +248,7 @@ export function gripCheckLines(check) {
   const d = check.detail
   if (d?.carry) return carryLines(check)
   if (d?.held) return heldLines(d.held)
+  if (d?.rates) return rateLines(check.violations, d.rates)
   if (!Number.isFinite(d?.ways)) return []
   const putting = check.kind !== 'can_grip'
   const lines = check.violations.flatMap(v => {
@@ -325,6 +328,23 @@ function frictionLine({ given, safe, keeps, phase, lifts }, force) {
   if (!Number.isFinite(keeps)) return `pressing with ${newtons(force)}, no friction keeps it`
   const up = (/** @type {number} */ x) => (Math.ceil(x * 100 - 1e-9) / 100).toFixed(2)
   return `friction is ${given} now: ${Number.isFinite(safe) ? `the margin needs ${up(safe)}` : 'no friction gives the margin'}, under ${up(keeps)} it slips ${HELD_WORDS[phase]}, under ${up(lifts)} its weight alone keeps it from being lifted`
+}
+
+/** On which leg a joint is asked. */
+const LEG_WORDS = Object.freeze({ [LEG.CARRY]: HELD_WORDS[LEG.CARRY], [LEG.TO_PART]: 'moving to the part', [LEG.DOWN]: 'going straight in to the part', [LEG.LIFT]: 'drawing the part straight back', [LEG.LOWER]: 'putting it straight down', [LEG.LEAVE]: 'drawing back from it', [LEG.BACK]: 'moving back' })
+const RATE = Object.freeze({ speed: Object.freeze({ does: 'turn at', unit: '°/s' }), acceleration: Object.freeze({ does: 'speed up at', unit: '°/s²' }) })
+
+/** What the way asks of the joints (ADR-255). @param {any[]} violations @param {import('./JointsKeepUp.js').JointRates} rates */
+function rateLines([no], { tightest: t }) {
+  const { does, unit } = RATE[t.what], value = Number.isFinite(t.value) ? `${Math.round(t.value)} ${unit}` : 'no end of it', others = (no?.joints ?? []).filter(j => j !== t.joint + 1)
+  const spot = `${LEG_WORDS[t.phase]}${t.along === null ? '' : t.at < 0.01 ? ', as it sets off' : t.at > 0.99 ? ', as it stops' : `, ${Math.round(t.along)} mm along`}`
+  return [
+    no ? `J${t.joint + 1} would have to ${does} ${value} ${spot}, over its limit of ${t.limit} ${unit}: a real arm may stop there` : `the tightest is J${t.joint + 1}: it has to ${does} ${value} ${spot}, and its limit is ${t.limit} ${unit}`,
+    ...(t.near ? [`${t.near.joint === 'elbow' ? `the elbow is only ${Math.round(t.near.off)}° from stretched out` : `the wrist is only ${Math.round(t.near.off)}° from lined up`} there, where joints turn much for a small step of the hand`] : []),
+    ...(others.length ? [`over the limit too: ${others.map(j => `J${j}`).join(', ')}`] : []),
+    ...(no ? [t.along === null ? 'a slower joint speed or acceleration helps' : 'a gentler straight way helps, or the arm less stretched out'] : []),
+    'not looked at: the torque that takes with this load, how the controller rounds the speeding up',
+  ]
 }
 
 /** What stopped the arm: a thing it touches, or a place people walk. */

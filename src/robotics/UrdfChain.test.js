@@ -35,7 +35,7 @@ test('parses the skeleton into the 6-joint UR serial chain, base→flange order'
   assert.equal(lift.type, 'revolute')
   assert.deepEqual(lift.origin.rpy, [1.570796327, 0, 0])
   assert.deepEqual(lift.axis, [0, 0, 1])
-  assert.deepEqual(chain.joints[0].limit, { lower: -6.2832, upper: 6.2832 })
+  assert.deepEqual(chain.joints[0].limit, { lower: -6.2832, upper: 6.2832, velocity: 3.14 })
 })
 
 test('restPoseToQ maps named angles to an ordered q vector (absent joints = 0)', () => {
