@@ -130,7 +130,7 @@ export function judgeHolds(p, layout, armOf, { enclosed, holds } = { enclosed: [
 /** Which of the two places an answer is about. */
 export const AT = Object.freeze({ PICK: 'pick', PUT: 'put' })
 
-const NOTHING_ASKED = Object.freeze({ reached: 0, ok: 0, okAt: Object.freeze([]), example: null, stopped: Object.freeze([]) })
+const NOTHING_ASKED = Object.freeze({ reached: 0, ok: 0, okAt: Object.freeze([]), example: null, stopped: Object.freeze([]), unreached: Object.freeze([]) })
 
 function answer(survey, at, p) {
   if (survey.ok > 0) return { pass: true, violations: [] }

@@ -41,9 +41,10 @@ test('rows: one per device; a check is matched by what it names, whoever wrote i
 })
 
 test('an arm\'s check says from how many directions, what was asked, and what stopped it', () => {
-  const detail = { directions: 100, rolls: 8, reached: 90, ok: 3, asked: ['atPart'], obstacles: ['shelf'], stopped: [{ phase: 'atPart', by: 'shelf', part: 'forearm_link', directions: 87 }], notJudged: [] }
+  const detail = { directions: 100, rolls: 8, reached: 90, ok: 3, asked: ['atPart'], obstacles: ['shelf'], stopped: [{ phase: 'atPart', by: 'shelf', part: 'forearm_link', directions: 87 }], unreached: [{ directions: 10, stuck: { why: 'far', short: 41.6, joint: null, along: null, of: 100 } }], notJudged: [] }
   assert.deepEqual(armCheckLines({ detail }), ['works from 3 of 100 directions around the part (90 reach it)', 'asked at the part only'])
   assert.ok(armCheckLines({ detail: { ...detail, ok: 0 } }).includes('87: forearm link touches “shelf” at the part'))
+  assert.ok(armCheckLines({ detail: { ...detail, ok: 0 } }).includes('10: the arm does not reach, it is 42 mm too short at best'))
   assert.ok(armCheckLines({ detail: { ...detail, obstacles: [] } }).some(l => /nothing else/.test(l)))
   assert.deepEqual(armCheckLines({ detail: null }), [])
   assert.throws(() => armCheckLines({ detail: { ...detail, asked: ['later'] } }), /undeclared phase/)
@@ -51,12 +52,12 @@ test('an arm\'s check says from how many directions, what was asked, and what st
 
 test('an answer is shown with the pose behind it; "cannot tell yet" has none to show', () => {
   const predicate = { kind: 'collision_free', robot: 'rb', target: 'part' }
-  const detail = { directions: 100, ok: 3, example: { joints: [1] }, stopped: [{ phase: 'approachLine', by: 'shelf', part: 'forearm_link', directions: 40, joints: [2] }, { phase: 'approachLine', by: null, part: null, directions: 5, joints: [3] }] }
+  const detail = { directions: 100, ok: 3, example: { joints: [1] }, stopped: [{ phase: 'approachLine', by: 'shelf', part: 'forearm_link', directions: 40, joints: [2] }, { phase: 'approachLine', by: null, part: null, directions: 5, joints: [3], stuck: { why: 'flips', short: null, joint: null, along: 31.3, of: 300 } }] }
   const pose = (status, d = detail) => armCheckPose({ status, predicate, detail: d })
   assert.deepEqual(pose('pass'), { robot: 'rb', target: 'part', joints: [1], words: 'one of the 3 directions that work' })
   assert.deepEqual(pose('fail').joints, [2])
   assert.equal(pose('fail').words, 'where the forearm link touches “shelf” on the straight approach')
-  assert.match(pose('fail', { ...detail, stopped: detail.stopped.slice(1) }).words, /cannot follow/)
+  assert.match(pose('fail', { ...detail, stopped: detail.stopped.slice(1) }).words, /^where there is a singularity after 31 mm of the 300 mm straight way/)
   assert.equal(pose('blocked'), null)
   assert.equal(pose('fail', { ...detail, stopped: [] }), null, 'nothing reaches: no pose exists')
   assert.equal(armCheckPose({ status: 'pass', predicate: { kind: 'camera_sees' }, detail: null }), null)
@@ -232,7 +233,10 @@ test('the question of every kind can be cut at its names, in the order they are 
 })
 
 test('too far, too close and the wrong height are three sentences (#615)', () => {
-  const say = toReach => armCheckLines({ detail: { directions: 100, rolls: 8, reached: 0, ok: 0, asked: ['atPart'], toReach } })[0]
+  const unreached = [{ directions: 100, stuck: { why: 'far', short: 90, joint: null, along: null, of: null } }]
+  const lines = toReach => armCheckLines({ detail: { directions: 100, rolls: 8, reached: 0, ok: 0, asked: ['atPart'], stopped: [], unreached, toReach } })
+  const say = toReach => lines(toReach)[0]
+  assert.equal(lines({ move: 'nearer', mm: 90, away: 1176 }).filter(l => /90 mm/.test(l)).length, 1, 'how much is missing is said once')
   assert.match(say({ move: 'nearer', mm: 90, away: 1176 }), /^too far: .*1176 mm.*90 mm nearer/)
   assert.match(say({ move: 'further', mm: 40, away: 60 }), /^too close: .*40 mm further out/)
   assert.match(say({ move: 'toShoulder', mm: 300, away: 0 }), /^too high or too low/)

@@ -163,9 +163,10 @@ export function wrapAngle(angle) {
  *
  * @param {{d1:number,a2:number,a3:number,d4:number,d5:number,d6:number}} dh
  * @param {number[]} target  ベース座標系のフランジ目標 (row-major 4x4)
+ * @param {(over: number) => void} [missed]  解にならなかった枝ごとに、腕の長さをどれだけ外れたか (m)。正 = 伸びきっても足りない、負 = 畳みきっても近すぎる (ADR-255 D6)
  * @returns {number[][]} 最大 8 本の関節ベクトル
  */
-export function inverseKinematics(dh, target) {
+export function inverseKinematics(dh, target, missed) {
   const { d1, a2, a3, d4, d5, d6 } = dh
   const [nx, ox, ax, px, ny, oy, ay, py, nz, oz, az, pz] = target
   const solutions = []
@@ -174,7 +175,7 @@ export function inverseKinematics(dh, target) {
   const p05x = px - d6 * ax
   const p05y = py - d6 * ay
   const rXy = Math.hypot(p05x, p05y)
-  if (rXy < Math.abs(d4) - 1e-9) return []   // 肩のオフセットより内側 — 届かない
+  if (rXy < Math.abs(d4) - 1e-9) { missed?.(rXy - Math.abs(d4)); return [] }   // 肩のオフセットより内側 — 届かない
   const psi = Math.atan2(p05y, p05x)
   const phi = rXy > EPS ? Math.acos(clampUnit(d4 / rXy)) : 0
 
@@ -216,7 +217,7 @@ export function inverseKinematics(dh, target) {
       const denom = 2 * a2 * a3
       if (Math.abs(denom) < EPS) continue
       const c3 = (len13sq - a2 * a2 - a3 * a3) / denom
-      if (Math.abs(c3) > 1 + 1e-9) continue   // 伸びきり/畳みきりの外
+      if (Math.abs(c3) > 1 + 1e-9) { missed?.(c3 > 0 ? len13 - Math.abs(a2 + a3) : len13 - Math.abs(a2 - a3)); continue }   // 伸びきり/畳みきりの外
       const a3ang = Math.acos(clampUnit(c3))
 
       for (const theta3 of [a3ang, -a3ang]) {

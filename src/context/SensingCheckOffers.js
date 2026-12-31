@@ -17,6 +17,8 @@
 import { MOVE_TO_REACH, PHASE } from '../robotics/approachSurvey.js'
 import { LEG } from '../robotics/cyclePath.js'
 import { HELD_PART } from '../robotics/gripSurvey.js'
+import { nearestStuck } from '../robotics/cannotMove.js'
+import { noMoveWords } from './NoMoveWords.js'
 
 const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight approach over (mm)' })
 
@@ -198,8 +200,10 @@ export function armCheckLines(check) {
   lines.push(`asked ${d.asked.map(p => PHASE_WORDS[p] ?? undeclaredPhase(p)).join(', ')}${d.asked.length === 1 ? ' only' : ''}`)
   if (d.toReach) lines.unshift(toReachLine(d.toReach))
   if (d.ok === 0) {
-    for (const s of (d.stopped ?? []).slice(0, 3)) {
-      lines.push(s.by === null ? `${s.directions}: the arm cannot follow the straight approach`
+    // How far to move the part already says how much is missing (#615): not said twice.
+    if (!d.toReach) lines.push(...unreachedLines(d))
+    for (const s of d.stopped.slice(0, 3)) {
+      lines.push(s.by === null ? `${s.directions}: ${noMoveWords(s.stuck)}`
         : `${s.directions}: ${meets(s, d)} ${PHASE_WORDS[s.phase]}`)
     }
   }
@@ -237,7 +241,7 @@ export function armCheckPose(check) {
   }
   const s = check.status === 'fail' ? d.stopped?.[0] : null
   if (!s) return null
-  return { robot, target, joints: s.joints, words: s.by === null ? 'where the arm cannot follow the straight approach any further'
+  return { robot, target, joints: s.joints, words: s.by === null ? `where ${noMoveWords(s.stuck)}`
     : `where the ${meets(s, d)} ${PHASE_WORDS[s.phase] ?? undeclaredPhase(s.phase)}` }
 }
 
@@ -250,11 +254,16 @@ function holdPose({ status, detail: d, predicate: { robot, target } }) {
   if (status === 'pass' && d.example) {
     return { robot, target, joints: d.example.joints, words: d.at === 'put' ? 'a pose that puts the part down (the part is drawn where it is picked)' : 'a pose that holds the part' }
   }
+  // A way that holds the part and only cannot go on came nearer than one that touches something.
+  const near = status === 'fail' ? nearestStuck(d) : null
+  if (near?.joints) return { robot, target, joints: near.joints, words: `where ${noMoveWords(near.stuck)}` }
   const s = status === 'fail' ? d.stopped[0] : null
   if (!s) return null
-  return { robot, target, joints: s.joints, words: s.by === null ? 'where the arm cannot follow the straight way any further'
-    : `where the ${meets(s, d)} ${HOLD_WORDS[d.at][s.phase]}` }
+  return { robot, target, joints: s.joints, words: `where the ${meets(s, d)} ${HOLD_WORDS[d.at][s.phase]}` }
 }
+
+/** The ways no pose of the arm does, under why. */
+const unreachedLines = (/** @type {{unreached: {directions: number, stuck: import('./NoMoveWords.js').Stuck}[]}} */ { unreached }) => unreached.map(u => `${u.directions}: ${noMoveWords(u.stuck)}`)
 
 /** Why there is no way to hold it, one sentence per thing found. */
 const WHY_NOT_HELD = Object.freeze({
@@ -293,9 +302,10 @@ export function gripCheckLines(check) {
     if (!d.isCup) lines.push(d.example.lean === 0 ? 'the hand can go straight at a face' : `the hand has to lean ${d.example.lean}°`)
   } else {
     if (putting && d.at === 'pick') lines.unshift('it cannot be picked up to begin with:')
-    for (const s of d.stopped.slice(0, 3)) {
-      lines.push(s.by === null ? `${s.directions}: the arm cannot follow the straight way` : `${s.directions}: ${meets(s, d)} ${HOLD_WORDS[d.at][s.phase]}`)
-    }
+    // First those that hold the part and only cannot go on: they came nearest, and the arm is shown there (`holdPose`).
+    const stuck = d.stopped.filter(s => s.stuck).sort((a, b) => b.stuck.along - a.stuck.along)
+    lines.push(...stuck.map(s => `${s.directions}: ${noMoveWords(s.stuck)}`), ...unreachedLines(d))
+    for (const s of d.stopped.filter(s => !s.stuck).slice(0, 3)) lines.push(`${s.directions}: ${meets(s, d)} ${HOLD_WORDS[d.at][s.phase]}`)
   }
   if (putting && d.at === 'put' && !d.turnsSaid) lines.push('only the direction of the place is asked: nobody has said that another is fine')
   if (d.obstacles.length === 0) lines.push('there is nothing else in the requirements to touch')
@@ -314,7 +324,7 @@ function carryLines({ violations, detail: d }) {
   const lines = violations.map(v => {
     switch (v.kind) {
       case 'touches_on_the_way': return `${MOVE_WORDS[v.phase]}, ${meets(v, d)}`
-      case 'changes_form': return 'every way turns the shoulder, the elbow or the wrist over to its other side, and the arm would swing round'
+      case 'changes_form': return 'every way crosses a singularity: it turns the shoulder, the elbow or the wrist over to its other side, and the arm would swing round'
       case 'turns_too_far': return `every way turns a joint ${v.turn}° or more, and ${v.maxTurn}° is allowed`
       default: throw new Error(`gripCheckLines: undeclared violation "${v.kind}"`)
     }

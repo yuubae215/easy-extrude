@@ -40,18 +40,34 @@ artifacts
                     artifacts
                     - "src/context/JointsKeepUp.test.js"
 
+                goal StageTwo
+                uuid 3c6fa081-a23c-4235-bfd2-a4e7b0035ba5
+                summary "2 段で、腕が動けないわけが、届かない・関節の角度の限界・特異点に分かれ、道のどこで止まるかが図に出る"
+                labels stage-2
+
+                    context CostStageTwo
+                    uuid 2612f5a5-ca02-4b00-9e68-e29ddc664c6c
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageTwo
+                    uuid 4182b1f0-f794-41c2-a0c7-a815aeaf52d4
+                    summary "見本の 800 mm・v_lift 200 で、特異点が 181 mm の所に在ると数え、画面に出すことを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+                    - "e2e/kpi-picture-phone.spec.js"
+
                 goal StageTrial
                 uuid c19d088a-a9be-4a15-8e8a-1f0b49fee2a8
-                summary "当事者が自分のスマホで、joints keep up の図から、どの関節がどこで超えるかを読める"
+                summary "当事者が自分のスマホで、joints keep up と can pick up の図から、関節がどこで超えるか、腕がなぜ動けないかを読める"
                 labels stage-trial, owner-trial
 
                     context CostStageTrial
                     uuid 9cef3448-b7ba-4e18-8c4f-2d534308c4ef
-                    summary "工数: 見積 当事者 3 分"
+                    summary "工数: 見積 当事者 5 分"
 
                     assumption PressJointsKeepUpOnThePhone
                     uuid 5824790a-5921-4417-a8a0-f6462771ab0c
-                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで joints keep up を押し、v_robot_distance を 700 にして、何が足りないかが図だけで分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
+                    summary "当事者の実利用待ち: Robot Cell — Decide Together のバーで joints keep up を押し、v_robot_distance を 700 にして、何が足りないかが図だけで分かるかを答える。次に can pick up を押し、v_robot_distance を 800、v_lift を 200 にして、腕がなぜ止まるかが分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-20"
 
                     solution TheTrialIsAsked
                     uuid 130ab3d7-1a49-4c18-9693-e62485037757
@@ -163,6 +179,47 @@ artifacts
                     artifacts
                     - "src/context/KpiPicture.test.js"
                     - "e2e/kpi-picture-phone.spec.js"
+
+                goal D6Decision
+                uuid 02ca5d39-479a-4d03-8c36-af6c83c6e464
+                summary "腕がその姿勢を取れない・先へ進めないわけを、届かない・近すぎる・関節の角度の限界・特異点に分けて言う"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 51838949-f924-4e04-b09b-bb8945ac38b0
+                    summary "一般形: 失敗の型を、起きた層で名付けて上へ渡す"
+
+                    justification D6Rejected
+                    uuid d5ca615a-52dd-48b6-b987-e6cb0289f207
+                    summary "却下: 解が無いことだけを言う — ロボットを近づけるのか、向きを変えるのかが選べない"
+
+                    solution D6Evidence
+                    uuid 07304c97-47d2-4a8a-9804-f425ce5770b4
+                    summary "4 つのわけを、作った姿勢ごとに言い分けることを問う"
+                    artifacts
+                    - "src/robotics/cannotMove.test.js"
+
+
+                goal D7Decision
+                uuid 00fde8e4-632f-47a7-af7d-4d0b50465c34
+                summary "掴み方の終わり方を 5 行で数え、まっすぐな道の止まる所を印で出す"
+                labels decision-D7
+
+                    context D7Form
+                    uuid e787324f-82b4-437a-a8c3-ee051efe8c6d
+                    summary "一般形: 全数を分け、いちばん近い失敗を見せる"
+
+                    justification D7Rejected
+                    uuid fe04d437-a1e2-43a8-ba2e-0a19f767c433
+                    summary "却下: いちばん多いわけだけを出す — あと少しで掴める掴み方が、多数の届かない掴み方に隠れる"
+
+                    solution D7Evidence
+                    uuid f107dcad-6401-4747-879e-e778cda7b170
+                    summary "5 行の合計が掴み方の数で、印がスマホで隠れないことを問う"
+                    artifacts
+                    - "src/context/KpiPicture.test.js"
+                    - "e2e/kpi-picture-phone.spec.js"
+
 
         goal TheTradeoffsAreNamed
         uuid a307cc94-befa-4a60-a636-2c53df889f65

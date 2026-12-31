@@ -264,6 +264,9 @@ gate module.
 - **Joints keep up (ADR-255):** `joints keep up` stands after `stays in hand`. Pressed, it says which joint is asked for the most of what it can do, on which move, and
   whether the elbow or the wrist is nearly straight there. In the 3D view the arm stands there; top left six bars, J1 to J6, against a dashed line that is all a joint can do,
   what is over it in the colour of a no; on the way a ring with `J3 306 of 286 °/s²`. Two lines under the bars say what is asked and why; the list keeps its size.
+- **How the ways to hold end (ADR-255 D7):** `can pick up` or `can put down`, pressed, puts five lines top left: `works`, `out of reach`, `joint limit`, `singularity`, `touches`, each with
+  how many of the ways end so. On a no, the straight way is drawn as far as the arm gets and dashed from there, with a ring and `singularity at 181 of 200 mm`, and the arm stands
+  there; where no way gets that far, the ring stands where the hand would be, with `6 mm out of reach`. `can carry` shows the same where it already fails at one of the two.
 - **How the parts lie (ADR-229):** `Every part 2 of 4` stands first among the answers and is no check: pressed, it says how many parts of the tray can be
   taken as they lie, the fastest and slowest time, what stops the others, and what is not looked at. Below the sliders, `In rows` / `Flat, loose` /
   `In a heap` and the tray from above, every part in it with its number, green where it can be taken in time; round it stands on which side the robot and the

@@ -11,7 +11,8 @@ import { judgeCameraSees, resolveSensingOperands } from './SensingPreconditions.
 import { questionsOf, withValues } from './ManyTrial.js'
 import { removeDocEntry } from './DocBuilder.js'
 import { robotModelById } from '../domain/robotModel.js'
-import { handWords, jointWords, mostWords, pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
+import { handWords, holdWords, jointWords, mostWords, pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
+import { armCheckPose, gripCheckLines } from './SensingCheckOffers.js'
 import { KPI_PICTURES } from './ContextDslSchema.js'
 import { QUOTIENT_TABLE, canonicalKeyIn } from './SynonymQuotient.js'
 
@@ -276,4 +277,34 @@ test('the joints: how much of its limit each is asked for, and the place on the 
   assert.equal(fine.status, 'pass')
   assert.equal(jointWords(fine).why, 'on a move by joints')
   assert.equal(jointsOf({ v_opening: 124 }), null, 'no way, no numbers')
+})
+
+test('the ways to hold: each ends in one of five ways, and where the arm cannot go on is told (ADR-255 D7)', () => {
+  const holdsOf = (ref, more) => {
+    const values = { ...YES, ...more }, doc = withValues(read('cell_together'), values)
+    const row = { ref, predicate: doc.acceptance.find(c => c.ref === ref).predicate, ...questionsOf(doc, { armOf }).answerOf(ref, values) }
+    return { p: checkPictureOf(doc, row, [row], armOf), row }
+  }
+  const counts = (p) => Object.fromEntries(p.ends.map(e => [e.end, e.ways]))
+  const { p } = holdsOf('a_can_grip', { v_robot_distance: 800, v_lift: 200 })
+  assert.deepEqual(counts(p), { works: 0, reach: 92, limit: 0, singular: 6, touches: 46 })
+  assert.equal(p.ends.reduce((sum, e) => sum + e.ways, 0), p.ways)
+  assert.deepEqual([p.kind, p.at, p.status, p.stuck.why], ['ways_to_hold', 'pick', 'fail', 'flips'])
+  assert.deepEqual(holdWords(p), { title: '144 ways to take hold', ends: ['works', 'out of reach', 'joint limit', 'singularity', 'touches'], spot: 'singularity at 181 of 200 mm' })
+  // The arm stands where the way stops: the hand as far along as is said.
+  const { row } = holdsOf('a_can_grip', { v_robot_distance: 800, v_lift: 200 })
+  assert.match(armCheckPose(row).words, /^where there is a singularity after 181 mm/)
+  assert.ok(gripCheckLines(row).some(l => /^88: the arm does not reach, it is \d+ mm too short at best$/.test(l)))
+  // None gets as far as the straight way: how much is missing, where the hand would be.
+  const away = holdsOf('a_can_grip', { v_robot_distance: 900 }).p
+  assert.deepEqual([away.stuck.why, away.stuck.along], ['far', null])
+  assert.match(holdWords(away).spot, /^\d+ mm out of reach$/)
+  // One way is enough: nothing is marked, the others are counted.
+  const yes = holdsOf('a_can_grip', {}).p
+  assert.deepEqual([yes.status, yes.stuck, counts(yes).works], ['pass', null, 8])
+  const put = holdsOf('a_can_place', {}).p
+  assert.deepEqual([holdWords(put).title, put.ends.reduce((sum, e) => sum + e.ways, 0)], ['8 ways to put it down', 8])
+  // A carrying has a picture of its own ways only where it fails to hold.
+  assert.equal(holdsOf('a_can_carry', {}).p, null)
+  assert.equal(holdsOf('a_can_carry', { v_robot_distance: 900 }).p.kind, 'ways_to_hold')
 })

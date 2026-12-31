@@ -27,6 +27,7 @@
  */
 
 import { inverseKinematics, isWristSingular, withinJointLimits, wrapAngle } from './urKinematics.js'
+import { continueFrom, NO_MOVE, stopBetween, whyNoPose } from './cannotMove.js'
 import { flangeTarget } from './graspPoseGauge.js'
 import { posedParts, touches, looksTheSameTurned } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
@@ -36,8 +37,6 @@ export const DIRECTIONS = 100
 export const ROLLS = 8
 /** MOVL is asked every this many mm. */
 export const LINE_STEP_MM = 20
-/** Between two MOVL steps no joint may turn more than this, or the arm changed its shape. */
-const LINE_MAX_TURN = 0.6
 /** MOVJ is asked every time some joint has turned this much (rad, 3°). */
 export const JOINT_STEP = Math.PI / 60
 
@@ -77,37 +76,45 @@ export function sphereDirections(n) {
  * @param {SurveyInput} o
  * @returns {{directions: number, rolls: number, reached: number, ok: number, okAt: number[],
  *   example: {from: object, joints: number[]}|null,
- *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number, joints: number[]}>}}
+ *   stopped: Array<{phase: string, by: string|null, part: string|null, directions: number, joints: number[], stuck?: Stuck}>,
+ *   unreached: Array<{directions: number, stuck: Stuck}>}}
  *   `okAt` = which directions those of `ok` are (their place in `sphereDirections`);
  *   `reached` = directions with a pose at the part; `ok` = those where everything asked
  *   holds; `stopped` = why the others failed, each direction counted once at the
  *   attempt that got furthest (`by: null` = no joint solution along the line);
- *   its `joints` = the pose where the first of those directions stopped
+ *   its `joints` = the pose where the first of those directions stopped, and where the arm could not go on
+ *   (`stuck`) the one that got farthest; `unreached` = the directions with no pose at the part, by why
+ * @typedef {import('./cannotMove.js').Stuck} Stuck
  */
 export function surveyApproaches(o) {
   let reached = 0
   let ok = 0
   let example = null
-  const stopped = new Map()
+  const stopped = new Map(), unreached = new Map()
   const okAt = []
   for (const [i, from] of sphereDirections(DIRECTIONS).entries()) {
     if (o.only && !o.only.includes(i)) continue
     const r = tryDirection(o, from)
-    if (r === null) continue
+    if (r.unreached) {
+      countUnreached(unreached, r.unreached)
+      continue
+    }
     reached++
     if (r.joints) {
       ok++
       okAt.push(i)
       example ??= { from, joints: r.joints }
     } else {
-      const key = JSON.stringify([r.phase, r.by, r.part])
-      const row = stopped.get(key) ?? { phase: r.phase, by: r.by, part: r.part, directions: 0, joints: r.stoppedAt }
+      const key = JSON.stringify([r.phase, r.by, r.part, r.stuck?.why])
+      const row = stopped.get(key) ?? { phase: r.phase, by: r.by, part: r.part, directions: 0, joints: r.stoppedAt, ...(r.stuck ? { stuck: r.stuck } : {}) }
       row.directions++
+      if (r.stuck?.along > row.stuck?.along) Object.assign(row, { joints: r.stoppedAt, stuck: r.stuck })
       stopped.set(key, row)
     }
   }
+  const most = (/** @type {{directions: number}} */ a, /** @type {{directions: number}} */ b) => b.directions - a.directions
   return { directions: DIRECTIONS, rolls: ROLLS, reached, ok, okAt, example,
-    stopped: [...stopped.values()].sort((a, b) => b.directions - a.directions) }
+    stopped: [...stopped.values()].sort(most), unreached: [...unreached.values()].sort(most) }
 }
 
 /** Where to move the part so that the arm gets there (原則 #31). */
@@ -135,7 +142,7 @@ export function moveToReach(o) {
   const reachOnly = { ...o, obstacles: null, preGraspDistance: null }
   const reaches = (/** @type {{x:number,y:number,z:number}} */ dir, /** @type {number} */ mm) => {
     const at = { ...reachOnly, target: { ...o.target, center: { x: c.x + dir.x * mm, y: c.y + dir.y * mm, z: c.z + dir.z * mm } } }
-    return sphereDirections(DIRECTIONS).some(from => tryDirection(at, from) !== null)
+    return sphereDirections(DIRECTIONS).some(from => !tryDirection(at, from).unreached)
   }
   const along = (/** @type {{x:number,y:number,z:number}} */ v, /** @type {number} */ from, /** @type {number} */ to, sign = 1) => {
     const n = Math.hypot(v.x, v.y, v.z)
@@ -162,7 +169,18 @@ export function moveToReach(o) {
   return { move: mm === null ? MOVE_TO_REACH.NOWHERE : MOVE_TO_REACH.TO_SHOULDER, mm, away: rounded }
 }
 
-/** null = no pose reaches it; `{joints}` = everything asked holds; else the furthest failure. */
+/** One more that no pose of the arm reaches; told is the one that misses least. @param {Map<string, {directions: number, stuck: Stuck}>} rows @param {Stuck} stuck */
+export function countUnreached(rows, stuck) {
+  const row = rows.get(stuck.why) ?? { directions: 0, stuck }
+  row.directions++
+  if (stuck.short !== null && stuck.short < row.stuck.short) row.stuck = stuck
+  rows.set(stuck.why, row)
+}
+
+/**
+ * `unreached` = no pose reaches it, and why; `{joints}` = everything asked holds; else the furthest failure.
+ * @returns {import('../types/one-of').OneOf<{unreached: Stuck}|{joints: number[]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[], stuck?: Stuck}>}
+ */
 function tryDirection(o, from) {
   const point = exitPoint(o.target, from)
   let furthest = null
@@ -173,6 +191,9 @@ function tryDirection(o, from) {
   }
   let way = null
   const found = solutionsAt(o, point, from, 0, 0)
+  if (found.length === 0) {
+    return { unreached: { ...whyNoPose(o.arm, flangeAt(o, point, from, 0, 0)), along: null, of: o.preGraspDistance, tip: point, away: from } }
+  }
   for (const q of found) if ((way = follow(q, 0))) return way
   // With the wrist in line the last joint does not turn the hand alone: the arm
   // moves with it, so there each turn is a pose of its own.
@@ -190,7 +211,7 @@ function tryDirection(o, from) {
  * hand at once: the tool sits straight on the flange, so turning it is the last
  * joint alone and the rest of the arm stands where it stood. A turn that hits is
  * dropped; when the last one drops, that is how far this attempt got.
- * @returns {import('../types/one-of').OneOf<{joints: number[]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[]}>}
+ * @returns {import('../types/one-of').OneOf<{joints: number[]}|{phase: string, by: string|null, part: string|null, stoppedAt: number[], stuck?: Stuck}>}
  */
 function attempt(o, point, from, q, solvedRoll) {
   const last = q.length - 1
@@ -202,7 +223,7 @@ function attempt(o, point, from, q, solvedRoll) {
     .map(roll => (inRange(q[last] + roll) ? roll : roll - 2 * Math.PI)).filter(roll => inRange(q[last] + roll))
   let hit = null
   /** Nothing was touched, but no joint solution carries on past `joints`. */
-  const noWay = (/** @type {number[]} */ joints) => ({ by: null, part: null, stoppedAt: joints.map((x, i) => (i === last ? x + (turns[0] ?? 0) : x)) })
+  const noWay = (/** @type {number[]} */ joints, /** @type {import('./cannotMove.js').NoMove & {along: number}} */ stop = { why: NO_MOVE.LIMIT, short: null, joint: last, along: 0 }) => ({ by: null, part: null, stoppedAt: joints.map((x, i) => (i === last ? x + (turns[0] ?? 0) : x)), stuck: { ...stop, of: o.preGraspDistance, tip: point, away: from } })
   /** Drops the turns that touch something at `joints`; true while one is left. */
   const clear = (joints, toolAvoidsPart, turnOf = (/** @type {number} */ roll) => roll) => {
     if (o.obstacles === null) return turns.length > 0
@@ -224,13 +245,16 @@ function attempt(o, point, from, q, solvedRoll) {
   if (o.preGraspDistance === null) return holds()
 
   let at = q
-  const steps = Math.max(1, Math.ceil(o.preGraspDistance / LINE_STEP_MM))
+  const steps = Math.max(1, Math.ceil(o.preGraspDistance / LINE_STEP_MM)), backAt = (/** @type {number} */ i) => o.preGraspDistance * i / steps
   for (let i = 1; i <= steps; i++) {
-    const next = continueFrom(at, solutionsAt(o, point, from, o.preGraspDistance * i / steps, solvedRoll), o.arm.jointLimits)
-    if (!next) return { phase: PHASE.LINE, ...noWay(at) }
+    const next = continueFrom(at, solutionsAt(o, point, from, backAt(i), solvedRoll), o.arm.jointLimits)
+    if (!next) {
+      const { pose, stop } = stopBetween(o.arm, back => flangeAt(o, point, from, back, solvedRoll), at, backAt(i - 1), backAt(i))
+      return { phase: PHASE.LINE, ...noWay(pose, stop) }
+    }
     at = next
     turns = turns.filter(roll => inRange(at[last] + roll))
-    if (!clear(at, false)) return { phase: PHASE.LINE, ...(hit ?? noWay(at)) }
+    if (!clear(at, false)) return { phase: PHASE.LINE, ...(hit ?? noWay(at, { why: NO_MOVE.LIMIT, short: null, joint: last, along: backAt(i) })) }
   }
   if (o.obstacles === null) return holds()
 
@@ -251,8 +275,8 @@ function attempt(o, point, from, q, solvedRoll) {
   return holds()
 }
 
-/** Joint solutions with the tool point `back` mm before the part. */
-function solutionsAt(o, point, from, back, roll) {
+/** The flange with the tool point `back` mm before the part, as the closed form takes it. */
+function flangeAt(o, point, from, back, roll) {
   const inBase = conj(o.base.rotation)
   const p = rotateVec3({
     x: point.x + from.x * back - o.base.position.x,
@@ -260,20 +284,13 @@ function solutionsAt(o, point, from, back, roll) {
     z: point.z + from.z * back - o.base.position.z,
   }, inBase)
   const a = rotateVec3({ x: -from.x, y: -from.y, z: -from.z }, inBase)
-  const flange = flangeTarget({ position: [mmToM(p.x), mmToM(p.y), mmToM(p.z)], approach: [a.x, a.y, a.z], roll }, o.toolLength)
-  return flange === null ? [] : inverseKinematics(o.arm.dh, flange).filter(q => withinJointLimits(q, o.arm.jointLimits))
+  return flangeTarget({ position: [mmToM(p.x), mmToM(p.y), mmToM(p.z)], approach: [a.x, a.y, a.z], roll }, o.toolLength)
 }
 
-/** The solution that carries on from `q` without the arm changing its shape, or null. */
-export function continueFrom(q, solutions, limits) {
-  let best = null
-  let bestTurn = Infinity
-  for (const s of solutions) {
-    const next = s.map((x, i) => q[i] + wrapAngle(x - q[i]))
-    const turn = Math.max(...next.map((x, i) => Math.abs(x - q[i])))
-    if (turn < bestTurn && withinJointLimits(next, limits)) { best = next; bestTurn = turn }
-  }
-  return bestTurn <= LINE_MAX_TURN ? best : null
+/** Joint solutions there. */
+function solutionsAt(o, point, from, back, roll) {
+  const flange = flangeAt(o, point, from, back, roll)
+  return flange === null ? [] : inverseKinematics(o.arm.dh, flange).filter(q => withinJointLimits(q, o.arm.jointLimits))
 }
 
 /**
