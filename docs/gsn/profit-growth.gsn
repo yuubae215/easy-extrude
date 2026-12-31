@@ -978,6 +978,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-241-which-way-a-thing-faces-becomes-a-value.gsn"
 
+                                    solution Adr257Tree
+                                    uuid 75541ca6-3e53-4f82-abfd-d4c7a93b61c2
+                                    summary "ADR-257 の論証木 (top goal EarlierProjectsAlikeAreReadWithoutSearching) を吊る。いまの案件と同じ物を大事にした前の案件が、何を決め、どうなったかを、探さずに読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
+                                    artifacts
+                                    - "docs/gsn/adr-257-earlier-projects-that-cared-about-the-same.gsn"
+
                                     solution Adr254Tree
                                     uuid 64adb6a5-9818-49ed-b29b-90d555a4c0dc
                                     summary "ADR-254 の論証木 (top goal HowProjectsTurnedOutIsReadSideBySide) を吊る。誰のどんな基準に対して、どの値で、どう落ち着いたかを、ほかの案件と並べて読める。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

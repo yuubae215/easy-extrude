@@ -1,0 +1,171 @@
+GOALS adr_257_earlier_projects_that_cared_about_the_same
+
+goal EarlierProjectsAlikeAreReadWithoutSearching
+uuid 9c3ae821-40be-4f51-bf53-a1c3d7e3dfa0
+summary "ADR-257 は L_blind を下げる: いまの案件と同じ物を大事にした前の案件が、何を決め、どうなったかを、探さずに読める"
+state ToBeDeveloped
+labels schema-adr, adr-257, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-257-earlier-projects-that-cared-about-the-same.md"
+
+    context TheListKnewOnlyDates
+    uuid ab0ed915-4d96-427f-9359-8cc753155842
+    summary "現状: Results は日付の順に並ぶだけで、比重は数字 4 つで出る。似た案件は 1 件ずつ開いて探すしかない (2026-12-31)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 23d86c33-cf63-44e6-87ee-be58960ab7ec
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid e40e72f0-fee0-4c75-9a76-9d326f9247fe
+        summary "結論まで安く速く着く: 画面の見本を先に見せて同意を取り、保存形式を変えずに在る一覧へ足す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 64ccb063-f12e-46ea-bfec-65485130295b
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid acf8a89a-a916-40cc-956e-9dc4c6282254
+                summary "1 段で、似た案件の件数から見比べまでがスマホ幅で通ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid d7c65b21-1afa-4dd1-844d-a4dc0ab79997
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 1b171a02-cf38-4c31-805d-b0b74c630604
+                    summary "近さと順番と、並べてよい値を問う"
+                    artifacts
+                    - "src/context/AlikeOutcomes.test.js"
+
+                goal StageTrial
+                uuid da1dcd98-b7d5-41ff-a147-3dfc75390af1
+                summary "当事者が自分のスマホで似た案件を見て、値を決める役に立つかを答える"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 85d53ec9-1e66-41bd-8000-14ee5ac40c8f
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption TheOwnerLooksAtAnAlikeProject
+                    uuid b253ec8c-f09a-4acd-924c-432aa2d81d42
+                    summary "当事者の実利用待ち (スマホで): 案件を 2 つ以上記録し、Record result で比重を選んで Show を押し、横に並んだ値と結果を読む。知りたいことが読めるか、似ていると言われて納得するかを答える。結果を試用の記録として solution に書き、owner-trial を外す。満期=DATE:2027-01-20"
+
+                    solution TheTrialIsNamed
+                    uuid a28da7ec-f897-443d-96ee-285f68fcb583
+                    summary "ADR-257 の「見逃すもの」が書く"
+                    artifacts
+                    - "docs/adr/ADR-257-earlier-projects-that-cared-about-the-same.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 0c4a1b70-5823-414e-9fd5-7f8583582d6b
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 3b3591b6-9977-45ed-a723-87f66012abbf
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 265d1028-0863-47b3-8136-aec22cd560e3
+                summary "近さは、合計を 100 とした比重で移す点の数"
+                labels decision-D1
+
+                    context D1Form
+                    uuid f0e01911-65c1-4ce1-a921-2c88a952816d
+                    summary "一般形: 2 つの配分の総変動距離"
+
+                    justification D1Rejected
+                    uuid 234ccd7c-489c-4c07-a213-a4d8f8a62729
+                    summary "却下: 値や要求の近さ — 名前が同じでも同じ物とは限らない"
+
+                    solution D1Evidence
+                    uuid 52392539-331f-4331-856b-8eb4b40f3cb8
+                    summary "距離・空欄・型どうしの離れを問う"
+                    artifacts
+                    - "src/context/AlikeOutcomes.test.js"
+
+                goal D2Decision
+                uuid 27512b9d-f20a-4d4c-b054-19427b14d21d
+                summary "比重を型の言葉で出し、残さない"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 78529d10-b678-4ed7-8f87-0a64c59dbcb6
+                    summary "一般形: いちばん近い名前付きの点で呼び、導出は保存しない"
+
+                    justification D2Rejected
+                    uuid 80c9ba17-84e0-4ea1-be40-6b1f88159c6d
+                    summary "却下: 選んだ型の名前を記録に残す — 数字を直すと言葉と食い違う"
+
+                    solution D2Evidence
+                    uuid d12c5f7c-1b89-425f-9fa3-9b35a5a8ce25
+                    summary "型と同じ・寄り・名前なしを問う"
+                    artifacts
+                    - "src/context/AlikeOutcomes.test.js"
+                    - "e2e/results-phone.spec.js"
+
+                goal D3Decision
+                uuid 7672fe2c-9232-4ae0-a116-9cc1c41dc36f
+                summary "例として並べ、助言しない"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 4e8104b7-fae3-4916-84f1-16de9b98e8bc
+                    summary "一般形: 事例ベース推論の検索だけを行い、適合はしない。崩れ: 似た例から値を作る段が無い"
+
+                    justification D3Rejected
+                    uuid 5f10a0a7-bdee-4486-8523-2e969140a6e2
+                    summary "却下: 似た案件の値からおすすめを出す — 数件からは言えない"
+
+                    solution D3Evidence
+                    uuid a8f15e5f-f38e-4b1f-938a-d972e77ddae7
+                    summary "何も隠れず、順番だけが変わることを問う"
+                    artifacts
+                    - "src/context/AlikeOutcomes.test.js"
+                    - "e2e/results-phone.spec.js"
+
+                goal D4Decision
+                uuid 8f9f426a-0537-4373-b2fb-d05e9e78f8c9
+                summary "並べる値は、名前と単位が両方同じ物だけ"
+                labels decision-D4
+
+                    context D4Form
+                    uuid f317ec7e-65ce-4e6c-9674-08b9f4e91f53
+                    summary "一般形: 等しい鍵だけで結合する"
+
+                    justification D4Rejected
+                    uuid 07f4f882-a4f6-445b-b5b0-12bd4eec818c
+                    summary "却下: 似た名前を同じ値と見なす — 別の物を比べてしまう"
+
+                    solution D4Evidence
+                    uuid 32181d72-bddc-4e85-8233-a1b578b2eb90
+                    summary "単位が違う値と、古い値への手入力が並ばないことを問う"
+                    artifacts
+                    - "src/context/AlikeOutcomes.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 19e19660-f30b-4582-b745-d79ee0b41433
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid be058a56-f327-4972-9312-80cdb8054990
+            summary "残しと崩れごとに論じる"
+
+                goal NoValueIsRecommended
+                uuid 98da305c-c2fc-4a09-9dd0-9627ba7c09de
+                summary "おすすめの値が出ないことを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhen
+                    uuid dbf8d9a8-1efb-4468-8681-13e548d7ba76
+                    summary "崩れを開き直す条件: 同じ名前の値を持つ動かした後の記録が 10 案件を超えるか、当事者が値の提案を求めた"
+
+                    solution WhatIsAskedOfIt
+                    uuid 1d8d8f6f-4d4d-4170-bdb3-5dd8e676f647
+                    summary "一覧が例だと言うことを見る"
+                    artifacts
+                    - "e2e/results-phone.spec.js"
