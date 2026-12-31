@@ -60,6 +60,10 @@ const ALSO_ON_SCREEN = [
   { word: 'Flow node', file: 'src/components/NPanel/declarations/WorkDeclarations.jsx' },
   { word: 'Grasp candidates…', file: 'src/components/NPanel/EntityChecks.jsx' },
   { word: 'Decide', file: 'src/view/Glossary.js' },
+  { word: 'Record result', file: 'src/components/Context/ContextLayer.jsx' },
+  { word: 'Save this result', file: 'src/components/Outcomes/OutcomeScreen.jsx' },
+  { word: 'After running', file: 'src/view/OutcomeWords.js' },
+  { word: 'Results', file: 'src/components/Home/HomeScreen.jsx' },
 ]
 /** Commands of the undo list, not things on the screen. */
 const NOT_AN_OPERATION = [

@@ -46,5 +46,6 @@ export const HELP_SEARCH_WORDS = Object.freeze({
   checks: ['check', 'fail', 'error', '判定', '確認', 'チェック', '不合格', '干渉', '届'],
   require: ['requirement', '要件', '要求', '基準', '聞き取'],
   conflict: ['decide', 'conflict', '衝突', '対立', '食い違', '決め', '合意', '矛盾'],
+  results: ['result', 'outcome', 'compare', 'record', '結果', '実績', '記録', '比べ', '比較', '過去'],
   ranges: ['range', '範囲', '未確定', '未決', '調整'],
 })

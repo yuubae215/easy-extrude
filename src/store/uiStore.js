@@ -516,6 +516,10 @@ export const useUIStore = create((set, get) => ({
   // template whose derivation failed — #11 degrade, never a guessed plan).
   launchHomePlans: null,
 
+  // Recording a result, and the list of them (ADR-254): {face: 'record', draft, told, project, docKey, …} |
+  // {face: 'list', results, inFile, kept, …} | null = closed. The one writer is OutcomeController.
+  outcome: null,
+
   // ══ Actions ════════════════════════════════════════════════════════════════
 
   actions: {
@@ -953,6 +957,7 @@ export const useUIStore = create((set, get) => ({
       },
     })),
     setTemplateGalleryPreviews: (previews) => set({ templateGalleryPreviews: previews }),
+    setOutcome: (outcome) => set({ outcome }),
     setLaunchHomePlans: (plans) => set({ launchHomePlans: plans }),
 
     // ADR-058 — read-only seed doc retained when a project is forked from an

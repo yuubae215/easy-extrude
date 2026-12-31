@@ -23,6 +23,7 @@ const SLICE = 25
  *   |{kind: 'cycle', run: number, values: import('./ManyTrial.js').Values, place: number|null}
  *   |{kind: 'why', run: number, values: import('./ManyTrial.js').Values, place: number|null}
  *   |{kind: 'empty', run: number, values: import('./ManyTrial.js').Values, gone: number[]}
+ *   |{kind: 'now', values: import('./ManyTrial.js').Values}
  *   |{kind: 'try', run: number, values: import('./ManyTrial.js').Values, moved: string|null}} Request
  * @typedef {{kind: 'answers', run: number, answers: [string, import('./ManyTrial.js').Answer][], open: string[]}
  *   |{kind: 'range', run: number, ref: string, ranges: {from: number, to: number}[]}
@@ -31,7 +32,9 @@ const SLICE = 25
  *   |{kind: 'next', run: number, gone: number[], plan: import('./CycleTrial.js').CyclePlan|import('./SupplySurvey.js').EmptiedPlan}
  *   |{kind: 'supply', run: number, supply: import('./SupplySurvey.js').Supply|{blockedBy: string[]}}
  *   |{kind: 'why', run: number, place: number, why: import('./WhyNot.js').Why, changes: import('./WhyNot.js').Change[]|null}
+ *   |{kind: 'now', told: {numbers: Record<string, number>, seconds: number[], holds: number[]}}
  *   |{kind: 'count', ref: string, yes: number, asked: number}} Reply
+ *   `now` — what can be worked out with the decided values alone, for an outcome (ADR-254);
  *   `supply` — the part at every place it may lie at (ADR-229), told only where somebody has said how the parts lie; `place` — the one of them a cycle is asked for, null = the one that is drawn;
  *   `next` — the part to take after those `gone`, from the top (ADR-229);
  *   `why` — what stops that part, told twice: first with `changes` null, then with what would do; asked for no part (`place` null), the asking ends;
@@ -132,6 +135,7 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     if (request.kind === 'try') return attempt(request)
     if (request.kind === 'cycle') return cycle(request)
     if (request.kind === 'sets') { subject.uncounted = [...request.sets]; return count() }
+    if (request.kind === 'now') return post({ kind: 'now', told: subject.asking.now(request.values) })
     const { doc, arms, waiting, unseen } = request
     subject = { asking: questionsOf(doc, { armOf: id => arms[id], waiting, unseen }), requirements: doc.requirements ?? [], open: null, uncounted: [] }
   }

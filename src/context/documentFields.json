@@ -76,6 +76,12 @@
     "$ref": "valueSet"
    }
   },
+  "outcomes": {
+   "type": "array",
+   "items": {
+    "$ref": "outcome"
+   }
+  },
   "decisions": {
    "type": "array",
    "items": {
@@ -804,6 +810,153 @@
     },
     "note": {
      "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "outcome": {
+   "type": "object",
+   "properties": {
+    "ref": {
+     "type": "string"
+    },
+    "on": {
+     "type": "string"
+    },
+    "stage": {
+     "enum": [
+      "decided",
+      "ran"
+     ]
+    },
+    "project": {
+     "type": "string"
+    },
+    "people": {
+     "type": "array",
+     "items": {
+      "$ref": "outcomePerson"
+     }
+    },
+    "values": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "variable": {
+        "type": "string"
+       },
+       "value": {
+        "type": "number"
+       },
+       "unit": {
+        "type": "string"
+       }
+      },
+      "closed": true
+     }
+    },
+    "numbers": {
+     "type": "array",
+     "items": {
+      "$ref": "outcomeNumber"
+     }
+    },
+    "why": {
+     "type": "string"
+    }
+   },
+   "closed": true
+  },
+  "outcomePerson": {
+   "type": "object",
+   "properties": {
+    "actor": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "mix": {
+     "$ref": "outcomeMix"
+    }
+   },
+   "closed": true
+  },
+  "outcomeMix": {
+   "type": "object",
+   "properties": {
+    "D": {
+     "type": "number"
+    },
+    "Q": {
+     "type": "number"
+    },
+    "C": {
+     "type": "number"
+    },
+    "S": {
+     "type": "number"
+    }
+   },
+   "closed": true
+  },
+  "outcomeNumber": {
+   "type": "object",
+   "properties": {
+    "element": {
+     "enum": [
+      "takt",
+      "positionAccuracy",
+      "holdMargin",
+      "equipmentCost",
+      "maintainability",
+      "humanClearance",
+      "stoppingDistance"
+     ]
+    },
+    "name": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "expected": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "by": {
+        "type": "string"
+       },
+       "op": {
+        "type": "string"
+       },
+       "value": {
+        "type": "number"
+       },
+       "weight": {
+        "type": "number"
+       }
+      },
+      "closed": true
+     }
+    },
+    "actual": {
+     "type": "object",
+     "properties": {
+      "value": {
+       "type": "number"
+      },
+      "basis": {
+       "enum": [
+        "derived",
+        "declared",
+        "measured"
+       ]
+      }
+     },
+     "closed": true
     }
    },
    "closed": true

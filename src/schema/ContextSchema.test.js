@@ -41,7 +41,8 @@ import {
   VALID_AGENDA_STATE,
 } from '../context/ContextDslSchema.js'
 import { TARGET_KIND } from '../context/Ownership.js'
-import { CRITERIA_CATEGORIES } from '../context/CriteriaCatalog.js'
+import { CRITERIA_CATEGORIES, CRITERIA_ELEMENTS } from '../context/CriteriaCatalog.js'
+import { OUTCOME_BASIS, OUTCOME_STAGE } from '../context/Outcomes.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..')
@@ -371,6 +372,19 @@ test('kept sets of values conform (ADR-218); an answer written with one, or an e
   assert.equal(validate(withSet({ ref: 'set_1', values: {} })), false)
   assert.equal(validate(withSet({ ref: 'set_1', values: { v_a: 1 }, yes: 8 })), false)
   assert.equal(validate(withSet({ ref: 'A', values: { v_a: 1 } })), false)
+})
+
+test('a result conforms (ADR-254), and its words are the catalog\'s; a judgement written with it does not', () => {
+  const result = { ref: 'out_1', on: '2026-12-31', stage: 'ran', project: 'Cell', people: [{ actor: 'ann', mix: { D: 40 } }], values: [{ variable: 'v_a', value: 1 }],
+    numbers: [{ element: 'takt', unit: 's', expected: [{ by: 'ann', op: '<=', value: 6 }], actual: { value: 5, basis: 'measured' } }] }
+  const holds = (more) => validate({ version: 'context/0.7', outcomes: [{ ...result, ...more }] })
+  assert.equal(holds({}), true, JSON.stringify(validate.errors))
+  assert.equal(holds({ met: 1 }), false)
+  assert.equal(holds({ on: 'yesterday' }), false)
+  const { outcomeNumber, outcome } = schema.$defs
+  assert.deepEqual(outcomeNumber.properties.element.enum, CRITERIA_ELEMENTS.map(e => e.key))
+  assert.deepEqual(outcomeNumber.properties.actual.properties.basis.enum, Object.values(OUTCOME_BASIS))
+  assert.deepEqual(outcome.properties.stage.enum, Object.values(OUTCOME_STAGE))
 })
 
 test('a document may bring its own list of the KPIs each discipline has to answer', () => {

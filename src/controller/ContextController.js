@@ -148,6 +148,7 @@ import { MOST_LEAN, withLean } from '../context/TrayLean.js'
 import { canStand, withDriveKind, withNumber } from '../context/MachineNumbers.js'
 import { frictionOf, pairById } from '../domain/frictionPairs.js'
 import { ManyTrialController } from './ManyTrialController.js'
+import { OutcomeController } from './OutcomeController.js'
 import { FLOOR_SIZE, FLOOR_STANCE, SHEET, floorStance, sheetInFront } from '../view/FloorSheet.js'
 import { FLOOR_TAB } from '../view/FloorTabs.js'
 import { PROPERTIES_GROUP } from '../view/PropertiesGroups.js'
@@ -271,6 +272,14 @@ export class ContextController {
           this._ctrl._scene.objects.get(id)?.meshView.setVisible(drawn && this._ctrl._service.isExplicitVisible(id))
         }
       },
+    })
+    /** How the project turned out, and the results of the others (ADR-254). */
+    this._outcomes = new OutcomeController({
+      ctxService: this._ctxService,
+      viewContext: () => this._viewContext(),
+      run: (command, failed) => this._executeAndRecord(command, failed),
+      toast: (text, options) => this._ctrl._uiView.showToast(text, options),
+      openHome: () => useUIStore.getState().callbacks.onOpenHome?.(),
     })
     /** The picture of one KPI in the 3D view (ADR-226). */
     this._kpi = new KpiPictureController({

@@ -74,6 +74,7 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 - [Write down what the cell has to do](#write-down-what-the-cell-has-to-do)
 - [Decide between requirements that disagree](#decide-between-requirements-that-disagree)
 - [See or change what is still open, in 3D](#see-or-change-what-is-still-open-in-3d)
+- [Keep how a project turned out, and compare it with others](#keep-how-a-project-turned-out-and-compare-it-with-others)
 
 ---
 
@@ -632,3 +633,17 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-undecided-ranges.svg" width="18" alt=""> <b>Undecided ranges</b> shows them.
 2. <img src="help/icon-adjust-ranges-in-3d.svg" width="18" alt=""> <b>Adjust ranges in 3D</b> lets you drag them.
+
+### Keep how a project turned out, and compare it with others
+
+**With a mouse**
+
+1. <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b>, then <b>Record result</b>. Enter what you know and press <b>Save this result</b>.
+2. When the cell runs, open the project again and record it once more with <b>After running</b>.
+3. All of them: <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b>, then <b>Results</b> at the top.
+
+**On a phone**
+
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b>, then <b>Record result</b>. Enter what you know and press <b>Save this result</b>.
+2. When the cell runs, open the project again and record it once more with <b>After running</b>.
+3. All of them: <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b>, then <b>Results</b> at the top.

@@ -126,6 +126,11 @@
  *                           values: {<variable>: number}, by?, note?}`. They decide
  *                           nothing (context/ValueSets.js; R17 asks the shape).
  *
+ * ADR-254 additive field (optional, still context/0.7 — same precedent):
+ *   outcomes[]              how the project turned out: a copy of the decided values,
+ *                           whose criteria they were and what they came to, on one day.
+ *                           Refers to nothing here (context/Outcomes.js; R18 asks it).
+ *
  * ADR-226 additive field (optional, still context/0.7 — same precedent):
  *   requirements[].kpi.shows
  *                           which picture says in 3D what the KPI counts, and the

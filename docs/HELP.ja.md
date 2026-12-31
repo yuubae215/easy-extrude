@@ -74,6 +74,7 @@
 - [セルが満たすべきことを書く](#セルが満たすべきことを書く)
 - [食い違う要件の間で決める](#食い違う要件の間で決める)
 - [まだ決まっていない範囲を、3D で見る・変える](#まだ決まっていない範囲を3d-で見る変える)
+- [案件がどう落ち着いたかを残して、ほかの案件と比べる](#案件がどう落ち着いたかを残してほかの案件と比べる)
 
 ---
 
@@ -632,3 +633,17 @@
 
 1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-undecided-ranges.svg" width="18" alt=""> <b>Undecided ranges</b> で表示します。
 2. <img src="help/icon-adjust-ranges-in-3d.svg" width="18" alt=""> <b>Adjust ranges in 3D</b> にすると、ドラッグして変えられます。
+
+### 案件がどう落ち着いたかを残して、ほかの案件と比べる
+
+**マウスで**
+
+1. <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b> を開いて、<b>Record result</b> を押します。分かる数字を入れて、<b>Save this result</b> を押します。
+2. 動かした後は、同じプロジェクトを開いて、<b>After running</b> でもう一度記録します。
+3. 一覧は、<img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Results</b> を押します。
+
+**スマホで**
+
+1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-context.svg" width="18" alt=""> <b>Context</b> → <img src="help/icon-resolve-conflicts.svg" width="18" alt=""> <b>Resolve conflicts</b> を開いて、<b>Record result</b> を押します。分かる数字を入れて、<b>Save this result</b> を押します。
+2. 動かした後は、同じプロジェクトを開いて、<b>After running</b> でもう一度記録します。
+3. 一覧は、<img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b> を開いて、上の <b>Results</b> を押します。

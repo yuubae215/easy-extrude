@@ -150,6 +150,9 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'ranges', group: 'Requirements', want: 'See or change what is still open, in 3D',
     steps: f => [`${more(f, '[Context]')} → [Undecided ranges] shows them.`, '[Adjust ranges in 3D] lets you drag them.'],
     go: { callback: 'onContextRegionGhost', label: 'Show them' } },
+  { id: 'results', group: 'Requirements', want: 'Keep how a project turned out, and compare it with others',
+    steps: f => [`${more(f, '[Context]')} → [Resolve conflicts], then [Record result]. Enter what you know and press [Save this result].`, 'When the cell runs, open the project again and record it once more with [After running].', `All of them: ${more(f, '[Start]')} → [From a layout template], then [Results] at the top.`],
+    go: { callback: 'onContextNegotiate', label: `Open ${glossary(TERM.RESOLVE_CONFLICTS).label}` } },
 ])
 
 /** The languages the help is read in (ADR-253). The rest of the screen is in English (ADR-161). */
