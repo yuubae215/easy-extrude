@@ -77,6 +77,18 @@
       "note": "As the robot program sets it."
     },
     {
+      "ref": "f_joint_acceleration_limit",
+      "subject": "Most a joint of the robot may speed up",
+      "attrs": {
+        "value": {
+          "value": 286,
+          "unit": "°/s²"
+        }
+      },
+      "status": "assumed",
+      "note": "The data sheet gives only what torque a joint can take. 286 °/s² (5 rad/s²) is a careful value from the maker's own planning setup; with a light part the arm may do more."
+    },
+    {
       "ref": "f_picture_time",
       "subject": "Standing still for the picture",
       "attrs": {
@@ -491,6 +503,9 @@
             },
             "pictureTime": {
               "$fact": "f_picture_time.attrs.value.value"
+            },
+            "jointAccelerationLimit": {
+              "$fact": "f_joint_acceleration_limit.attrs.value.value"
             }
           }
         },
@@ -909,6 +924,17 @@
         "target": "part",
         "place": "put_down",
         "safety": 2
+      },
+      "requires": []
+    },
+    {
+      "ref": "a_joints_keep_up",
+      "mode": "static",
+      "predicate": {
+        "kind": "joints_keep_up",
+        "robot": "robot_base",
+        "target": "part",
+        "place": "put_down"
       },
       "requires": []
     }

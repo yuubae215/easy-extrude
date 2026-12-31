@@ -12,7 +12,7 @@
  */
 
 import { factPathsIn, layoutForChecks, navigate } from './LayoutReferences.js'
-import { carryUnder } from './LayoutReferences.js'
+import { heldCheckOf } from './LayoutReferences.js'
 import { cycleAsked, isCycleTime } from './CycleTrial.js'
 import { holderOf } from './LyingPlaces.js'
 import { FLOW_NODE_ARRANGEMENT } from '../domain/flowNode.js'
@@ -54,7 +54,7 @@ export function machineNumbers(doc) {
 function readsOfSupply(/** @type {ContextDoc} */ doc, reads) {
   const carry = cycleAsked(doc)?.carry, holder = carry && holderOf(layoutForChecks(doc), carry.predicate.target)
   if (!holder?.flowNode) return []
-  const about = new Set([carry.ref, ...(doc.acceptance ?? []).filter(c => carryUnder(c.predicate, doc) === carry.predicate).map(c => c.ref), ...(doc.requirements ?? []).filter(isCycleTime).map(r => r.ref)])
+  const about = new Set([carry.ref, heldCheckOf(carry.predicate, doc)?.ref, ...(doc.requirements ?? []).filter(isCycleTime).map(r => r.ref)])
   const { gap, count, friction } = doc.specification.layout.entities.find(e => e.ref === holder.ref).flowNode, { arrangement } = holder.flowNode
   const lies = factPathsIn([arrangement === FLOW_NODE_ARRANGEMENT.ARRANGED ? gap : arrangement === FLOW_NODE_ARRANGEMENT.SCATTERED || arrangement === FLOW_NODE_ARRANGEMENT.BULK ? count : null, arrangement === FLOW_NODE_ARRANGEMENT.BULK ? null : friction, ...doc.specification.layout.entities.filter(e => e.parentRef === carry.predicate.robot).map(e => e.hand?.spread)])
   const sees = factPathsIn(doc.specification.layout.entities.map(e => e.camera?.minVisible))

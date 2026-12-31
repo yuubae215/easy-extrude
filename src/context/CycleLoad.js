@@ -44,6 +44,7 @@ export function timePartOf(phase) {
 /** What each answer needs of the arm's motion. */
 export const FOR_GRIP = Object.freeze(['jointSpeed', 'jointAcceleration', 'lineAcceleration'])
 export const FOR_TIME = Object.freeze(['jointSpeed', 'jointAcceleration', 'lineSpeed', 'lineAcceleration', 'pictureTime'])
+export const FOR_JOINTS = Object.freeze(['jointSpeed', 'jointAcceleration', 'lineSpeed', 'lineAcceleration', 'jointAccelerationLimit'])
 
 /**
  * What of the layout an answer about a carrying is read from besides its poses, as it is written there.
@@ -51,13 +52,16 @@ export const FOR_TIME = Object.freeze(['jointSpeed', 'jointAcceleration', 'lineS
  * @param {readonly string[]} needs  `FOR_GRIP` or `FOR_TIME`
  */
 export function loadsRead({ robot, target }, layout, needs) {
-  const motion = entityOf(layout, robot)?.motion ?? {}, part = entityOf(layout, target)
+  const part = entityOf(layout, target)
   const hand = layout?.entities?.find(e => e?.parentRef === robot && e.hand)?.hand
-  return [...needs.map(k => motion[k]), hand?.hold, ...(needs === FOR_GRIP ? [part?.mass, part?.centerOfMass] : [hand?.drive])]
+  return [...motionRead({ robot }, layout, needs), hand?.hold, ...(needs === FOR_GRIP ? [part?.mass, part?.centerOfMass] : [hand?.drive])]
 }
 
+/** Of those, what the arm's own motion says. @param {object} carry  a `can_carry` predicate @param {readonly string[]} needs */
+export const motionRead = ({ robot }, layout, needs) => { const motion = entityOf(layout, robot)?.motion ?? {}; return needs.map(k => motion[k]) }
+
 const entityOf = (layout, ref) => layout?.entities?.find(e => e?.ref === ref)
-const motionFor = (layout, robot, needs) => {
+export const motionFor = (layout, robot, needs) => {
   const { motion, missing } = readMotion(entityOf(layout, robot)?.motion)
   return { motion, gaps: needs.filter(k => missing[k]).map(k => `${missing[k]}, on robot "${robot}"`) }
 }
@@ -66,7 +70,7 @@ const motionFor = (layout, robot, needs) => {
  * The cycle an answer to `can_carry` is about, or why there is none. `waitsForYes`: another check
  * says no with these values, so with others this can be told.
  */
-const cycleOf = (/** @type {import('./ManyTrial.js').Answer|null} */ carried) => {
+export const cycleOf = (/** @type {import('./ManyTrial.js').Answer|null} */ carried) => {
   const cycle = carried?.detail?.carry?.cycle ?? null
   return cycle ? { cycle } : { blockedBy: ['a way to carry the part: “can carry” has to find one first'], waitsForYes: carried?.status === 'fail' }
 }

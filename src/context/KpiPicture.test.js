@@ -11,7 +11,7 @@ import { judgeCameraSees, resolveSensingOperands } from './SensingPreconditions.
 import { questionsOf, withValues } from './ManyTrial.js'
 import { removeDocEntry } from './DocBuilder.js'
 import { robotModelById } from '../domain/robotModel.js'
-import { handWords, mostWords, pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
+import { handWords, jointWords, mostWords, pictureLabels, pictureSays } from '../view/KpiPictureWords.js'
 import { KPI_PICTURES } from './ContextDslSchema.js'
 import { QUOTIENT_TABLE, canonicalKeyIn } from './SynonymQuotient.js'
 
@@ -172,7 +172,7 @@ const handOf = (values, change = () => {}) => {
   const doc = withValues(read('cell_together'), values)
   change(ref => doc.specification.layout.entities.find(e => e.ref === ref), doc)
   const row = rowsOf(doc).find(c => c.ref === 'a_hand_fits')
-  return { p: checkPictureOf(doc, row), row }
+  return { p: checkPictureOf(doc, row, [row]), row }
 }
 
 test('a hand that opens: each side of the part with the room beside it, and one of them has to fit', () => {
@@ -200,7 +200,7 @@ test('a cup, a hand that says nothing and another check have no such picture', (
   assert.equal(handOf({}, of => { of('tcp').hand = { kind: 'suctionCup', cupDiameter: 40 } }).p, null)
   assert.equal(handOf({}, of => { delete of('tcp').hand }).p, null)
   const doc = read('cell_together')
-  assert.equal(checkPictureOf(doc, rowsOf(doc).find(c => c.ref === 'a_camera_sees')), null)
+  assert.equal(checkPictureOf(doc, rowsOf(doc).find(c => c.ref === 'a_camera_sees'), rowsOf(doc)), null)
 })
 
 test('no way to carry, no cycle to show: what its values move, and the answer itself says why', () => {
@@ -259,4 +259,21 @@ test('a cycle time measured on the way points at what its values move, and at wh
   const { kind, by, things } = kpiPictureOf(doc, doc.requirements.find(r => r.ref === 'r_cycle_time'), [])
   assert.deepEqual([kind, by, things.map(t => t.name)], ['things', 'values', ['TCP', 'Hand camera', 'Bench', 'Tray', 'Part', 'Conveyor', 'Guide left', 'Guide right']])
   assert.ok(things.filter(t => t.size).every(t => t.position))
+})
+
+test('the joints: how much of its limit each is asked for, and the place on the way where it is the most', () => {
+  const jointsOf = (more) => {
+    const values = { ...YES, ...more }, doc = withValues(read('cell_together'), values), asking = questionsOf(doc, { armOf })
+    const rows = ['a_can_carry', 'a_joints_keep_up'].map(ref => ({ ref, predicate: doc.acceptance.find(c => c.ref === ref).predicate, ...asking.answerOf(ref, values) }))
+    return checkPictureOf(doc, rows[1], rows, armOf)
+  }
+  const p = jointsOf({ v_robot_distance: 700 }), tight = p.ways.filter(w => w.tight)
+  assert.deepEqual([p.kind, p.status, p.joints.length, p.ways.length, tight.length], ['joint_load', 'fail', 6, 7, 1])
+  assert.deepEqual(p.joints.map(j => j.share > 1), [false, false, true, false, false, false])
+  near(far(p.tightest.at, tight[0].points[0]), 0)
+  assert.deepEqual(jointWords(p), { title: 'of what each joint can do', joints: ['87 %', '47 %', '107 %', '84 %', '0 %', '87 %'], spot: 'J3 306 of 286 °/s²', most: 'most: J3 speeding up', why: 'elbow 15° from straight' })
+  const fine = jointsOf({})
+  assert.equal(fine.status, 'pass')
+  assert.equal(jointWords(fine).why, 'on a move by joints')
+  assert.equal(jointsOf({ v_opening: 124 }), null, 'no way, no numbers')
 })

@@ -52,7 +52,7 @@ function nums(value) {
  *
  * @param {string} urdfText  the full URDF document as a string
  * @returns {{ joints: Array<{ name:string, type:string, axis?:number[],
- *   origin?:{ xyz?:number[], rpy?:number[] }, limit?:{lower:number,upper:number} }> }}
+ *   origin?:{ xyz?:number[], rpy?:number[] }, limit?:{lower:number,upper:number,velocity?:number} }> }}
  */
 export function parseUrdfChain(urdfText) {
   if (typeof urdfText !== 'string' || urdfText.length === 0) {
@@ -92,7 +92,7 @@ export function parseUrdfChain(urdfText) {
     if (limitEl) {
       const lower = Number(attr(limitEl[0], 'lower'))
       const upper = Number(attr(limitEl[0], 'upper'))
-      if (!Number.isNaN(lower) && !Number.isNaN(upper)) joint.limit = { lower, upper }
+      if (!Number.isNaN(lower) && !Number.isNaN(upper)) joint.limit = { lower, upper, ...(Number(attr(limitEl[0], 'velocity')) > 0 ? { velocity: Number(attr(limitEl[0], 'velocity')) } : {}) }
     }
     parsed.push(joint)
   }

@@ -9,6 +9,8 @@
  *                   that is `measuredBy` a carrying is shown as, with nothing more to declare (ADR-228)
  *   hand_opens    — the three sides of the part against how wide the hand opens; what the CHECK `hand_fits` is
  *                   shown as (`checkPictureOf`): it is no KPI, it says yes or no
+ *   joint_load    — how much of what it can do each joint is asked for, and where on the way it is the most; what the
+ *                   CHECK `joints_keep_up` is shown as (ADR-255)
  *   things        — no picture is declared, or it cannot be drawn yet (then `reason` says why):
  *                   the things the KPI's variables place, or, where they place none, the things the
  *                   file traces the requirement to (`by` says which)
@@ -26,13 +28,14 @@
  * @module context/KpiPicture
  */
 import { jawWaysOf, resolveSensingOperands } from './SensingPreconditions.js'
-import { decisionOnVariable, entitiesUsingVariable, layoutForChecks, predicateForChecks, variablesReadIn, withoutLoads } from './LayoutReferences.js'
+import { carryUnder, decisionOnVariable, entitiesUsingVariable, layoutForChecks, predicateForChecks, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { layoutWorldPose } from '../domain/lookPlace.js'
 import { handTipZ, resolveHand, strokeTakes } from '../domain/robotHand.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { LEG, tipWay } from '../robotics/cyclePath.js'
 import { cycleTimeOf, timePartOf } from './CycleLoad.js'
+import { shareOf } from './JointsKeepUp.js'
 import { readHold } from './GripPreconditions.js'
 import { measuredFrom } from './ManyTrial.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
@@ -58,7 +61,9 @@ export const AGREES_WITHIN = 0.02
  * @typedef {{axis: 'x'|'y'|'z', width: number, fits: boolean, held: boolean}} HandSide  one side of the part: `fits` — it goes between the open jaws; `held` — and the fingers take hold as deep as asked
  * @typedef {{kind: 'hand_opens', ref: string, opening: number, least: number|null, clearance: number, sides: HandSide[], depth: {asked: number, fingers: number}|null, status: 'pass'|'fail', part: KpiThing}} HandPicture
  *   `least` — how far the jaws close, null = not said; `clearance` — room asked beside the part, both sides together; `depth` null = no depth is asked. All mm
- * @typedef {CameraPicture|FingerPicture|CyclePicture|HandPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
+ * @typedef {{kind: 'joint_load', ref: string, joints: {share: number, what: 'speed'|'acceleration'}[], tightest: Omit<import('./JointsKeepUp.js').Tightest, 'at'|'joints'> & {at: Vec}, ways: {points: Vec[], tight: boolean}[], status: 'pass'|'fail'}} JointPicture
+ *   `share` of its limit, 1 = all of it, by `what` it is asked the most of; `ways`: `tight` = the one the tightest place lies on
+ * @typedef {CameraPicture|FingerPicture|CyclePicture|HandPicture|JointPicture|{kind: 'things', ref: string, by: 'values'|'trace', things: KpiThing[], reason: string|null}|{kind: 'none', ref: string, reason: string|null}} KpiPicture
  */
 
 /**
@@ -185,13 +190,16 @@ function cameraPicture(/** @type {ContextDoc} */ doc, requirement, check) {
 }
 
 /**
- * What stands for a check in the 3D view, or null: only whether a jaw opens wide enough has a picture of its own; the
+ * What stands for a check in the 3D view, or null: only whether a jaw opens wide enough, and whether the joints keep up, have a picture of their own; the
  * others show their answer by the arm's pose. A cup has no opening, and what is not said yet the answer asks for.
  * @param {ContextDoc} doc  as in `kpiPictureOf`
  * @param {object} check  a row of it
- * @returns {HandPicture|null}
+ * @param {object[]} checks  the rows it is one of
+ * @param {((modelId: string) => import('./ArmPreconditions.js').Arm)|null} [armOf]
+ * @returns {HandPicture|JointPicture|null}
  */
-export function checkPictureOf(doc, check) {
+export function checkPictureOf(doc, check, checks, armOf = null) {
+  if (check.predicate?.kind === 'joints_keep_up') return jointPicture(doc, check, checks, armOf)
   if (check.predicate?.kind !== 'hand_fits') return null
   const read = resolveSensingOperands(check.predicate, layoutForChecks(doc))
   if (read.blockedBy || read.operands.hand.kind !== GRIPPER_KIND.PARALLEL_JAW) return null
@@ -201,6 +209,21 @@ export function checkPictureOf(doc, check) {
     sides: /** @type {const} */ (['x', 'y', 'z']).map(axis => ({ axis, width: target.size[axis], fits: strokeTakes(hand, target.size[axis]), held: ways.some(w => w.across === axis) })),
     depth: gripDepth === null ? null : { asked: gripDepth, fingers: hand.fingers.length },
     status: ways.length ? 'pass' : 'fail', part: thingsOf(doc, [check.predicate.target])[0],
+  }
+}
+
+/** @returns {JointPicture|null}  null = there is no answer yet, and it says what it waits for */
+function jointPicture(/** @type {ContextDoc} */ doc, check, checks, armOf) {
+  const rates = check.detail?.rates, carry = carryUnder(check.predicate, doc)
+  const cycle = rates && checks.find(c => c.ref === doc.acceptance.find(a => a.predicate === carry)?.ref)?.detail?.carry?.cycle
+  if (!cycle || !armOf) return null
+  const { r, arm } = /** @type {any} */ (readHold(predicateForChecks(carry, doc), layoutForChecks(doc), armOf, { enclosed: [] }))
+  const hand = { body: arm.body, base: r.base, handLength: handTipZ(r.hand) }, { joints, ...tightest } = rates.tightest
+  const [[at]] = tipWay({ ...cycle, legs: [{ phase: LEG.TAKE, points: [joints] }] }, hand)
+  return {
+    kind: 'joint_load', ref: check.ref, status: check.status, tightest: { ...tightest, at },
+    joints: rates.joints.map(({ speed, acceleration }) => (shareOf(speed) > shareOf(acceleration) ? { share: shareOf(speed), what: 'speed' } : { share: shareOf(acceleration), what: 'acceleration' })),
+    ways: tipWay(cycle, hand).flatMap((points, leg) => (points.length > 1 ? [{ points, tight: leg === tightest.leg }] : [])),
   }
 }
 
