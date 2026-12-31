@@ -1,7 +1,7 @@
 /**
  * KpiPictureController — which KPI is shown in the 3D view, and that what is drawn follows the values
  * and the answers (ADR-226). `0..1` at a time. In the bar that tries values together it is the
- * requirement somebody pressed there; in the requirements panel it is the one asked for with `toggle`.
+ * requirement or the check somebody pressed there; in the requirements panel it is the one asked for with `toggle`.
  *
  * Sole owner of the picture and sole writer of `context.kpiShown` (原則 #1 / #4 / #9).
  */
@@ -20,10 +20,10 @@ export class KpiPictureController {
    * @param {() => boolean} deps.isPanelOpen
    * @param {() => string|null} deps.tab  the open tab of the panel
    * @param {() => boolean} deps.isCyclePlayed
-   * @param {(ref: string, values: object|null, checks: object[]|null) => import('../context/KpiPicture.js').KpiPicture|null} deps.pictureOf  null = the document has no such requirement
+   * @param {(ref: string, values: object|null, checks: object[]|null) => import('../context/KpiPicture.js').KpiPicture|null} deps.pictureOf  null = nothing is drawn for it
    * @param {(ref: string) => {x: number, y: number, z: number}|null} deps.standsOnScreen  now; asked each frame, for the arm may still be on its way
    * @param {() => import('../view/KpiPictureView.js').KpiPictureView} deps.createView
-   * @param {(points: object[], room: {around: number, under: {width: number, height: number}|null}) => void} deps.bringIntoView  `around` — mm to be shown around them at least; `under` — the plate they stand clear of, px
+   * @param {(points: object[], room: {around: number, under: {width: number, height: number}|null, farOff: number|undefined}) => void} deps.bringIntoView  `around` — mm to be shown around them at least; `under` — the plate they stand clear of, px; `farOff` — as in `reframed`
    * @param {(shown: KpiShown|null) => void} deps.setShown
    */
   constructor(deps) {
@@ -49,7 +49,7 @@ export class KpiPictureController {
     // Between a moved value and its answers the picture stays that of the answers on the bar.
     if (bar && !bar.told && this._on?.ref === bar.chosen?.ref) return
     const ref = !bar ? this._asked?.ref ?? null
-      : bar.chosen?.kind === 'answer' && bar.told && !this._deps.isCyclePlayed() && bar.requirements.some(r => r.ref === bar.chosen.ref) ? bar.chosen.ref : null
+      : bar.chosen?.kind === 'answer' && bar.told && !this._deps.isCyclePlayed() ? bar.chosen.ref : null
     const from = bar && ref !== null ? [ref, bar.values, bar.checks] : null
     if (from && this._from?.every((x, i) => x === from[i])) return
     this._from = from
@@ -67,7 +67,7 @@ export class KpiPictureController {
     view.show(picture, this._deps.standsOnScreen)
     this._deps.setShown({ ref, kind: picture.kind, says: pictureSays(picture), things: picture.kind === 'things' ? picture.things.map(t => ({ ref: t.ref, name: t.name })) : [],
       pose: !bar && 'pose' in picture ? picture.pose : null })
-    if (fresh) this._deps.bringIntoView(view.points(), { around: view.around(), under: view.plate() })
+    if (fresh) this._deps.bringIntoView(view.points(), { around: view.around(), under: view.plate(), farOff: view.farOff() })
   }
 
   tick(camera, renderer, rect) {

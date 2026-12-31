@@ -242,12 +242,13 @@ const FAR_OFF = 3
 /**
  * The pose that shows `sphere` in `rect`, or null when `points` can be read as they
  * are: all in sight, and the camera not far off (ADR-206 D4).
+ * @param {number} [farOff]  how many times the framing distance is far; less for what is read off the thing itself
  * @returns {ReturnType<typeof sphereIntoRect>|null}
  */
-export function reframed(points, { center, radius }, pose, view, rect) {
+export function reframed(points, { center, radius }, pose, view, rect, farOff = FAR_OFF) {
   const end = sphereIntoRect(center, radius, pose, view, rect)
   const away = Math.hypot(...Object.values(sub(pose.position, pose.target)))
-  return away <= FAR_OFF * end.dist && allInRect(points, pose, view, rect) ? null : end
+  return away <= farOff * end.dist && allInRect(points, pose, view, rect) ? null : end
 }
 
 /** How far off square a face is looked at: `up` stays the world's, so straight down has no way up. */

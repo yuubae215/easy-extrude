@@ -300,7 +300,8 @@ gate module.
   same place top left: as long as it is, its bend enlarged, and a dashed line at the bend that is allowed.
   A cycle time that is measured is the way the hand goes, numbered 1 to 6, and top left a list with the same numbers: a bar and the seconds for each part.
   Bars and way have the colour of the move: straight, joints, hand. Two lines under the list say what takes most of the time and the variable a straight way's length comes from; the list keeps its size. The way is
-  framed clear of the list, under it on a phone. A KPI without a
+  framed clear of the list, under it on a phone.
+  `hand opens enough`, a check and no KPI, is shown the same way: top left the three sides of the part between the open jaws, what does not go in sticking out in the colour of a no, and the same numbers on the part's edges. A KPI without a
   picture has a blue outline around what its values move, with their names in the words. One at a time; pressed again, it goes. The place for words
   and `Overview` also say why the number is asked for (the requirement's note).
 - **Deciding on what the bar shows (ADR-219):** `Decide` stands last in that row. Pressed, the place for words asks who decides when nobody is

@@ -306,6 +306,21 @@ export function judgeCameraSees({ camera, target, margin = null, minPixels }) {
 }
 
 /**
+ * The ways a jaw takes hold of a box: closing across one side, coming along another. THE one place that says
+ * which sides do; the answer and its picture (ADR-226) both read it.
+ * @param {object} hand  a resolved parallel jaw
+ * @param {{x: number, y: number, z: number}} size  mm
+ * @param {number|null} gripDepth  how deep the fingers must hold, mm; null = not asked
+ * @returns {{across: 'x'|'y'|'z', along: 'x'|'y'|'z'}[]}
+ */
+export function jawWaysOf(hand, size, gripDepth) {
+  const AXES = /** @type {const} */ (['x', 'y', 'z'])
+  return AXES.filter(across => strokeTakes(hand, size[across])).flatMap(across => AXES
+    .filter(along => along !== across && (gripDepth == null || (hand.fingers.length >= gripDepth && size[along] >= gripDepth)))
+    .map(along => ({ across, along })))
+}
+
+/**
  * @param {{hand: object, target: object, gripDepth: number|null}} o  resolved operands
  * @returns {{pass: boolean, violations: object[], detail: object}}
  */
@@ -325,14 +340,7 @@ export function judgeHandFits({ hand, target, gripDepth }) {
   // A jaw: close across one axis of the part, approach along another.
   const clearance = hand.fingerClearance ?? 0
   const min = hand.minOpening ?? null
-  const ways = []
-  for (const across of AXES) {
-    if (!strokeTakes(hand, size[across])) continue
-    for (const along of AXES) {
-      if (along === across) continue
-      if (gripDepth == null || (hand.fingers.length >= gripDepth && size[along] >= gripDepth)) ways.push({ across, along })
-    }
-  }
+  const ways = jawWaysOf(hand, size, gripDepth)
   const detail = {
     stroke: { min, max: hand.maxOpening },
     minOpeningAsked: min !== null,

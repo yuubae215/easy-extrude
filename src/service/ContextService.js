@@ -40,7 +40,7 @@ import { isScreenMadeRef } from '../context/PositionValue.js'
 import { tiedNumbers } from '../context/CheckNumberValue.js'
 import { layoutForChecks, predicateForChecks, entitiesUsingDecisions, entitiesUsingVariable, variableValuesInLayout, variablesReadIn } from '../context/LayoutReferences.js'
 import { changedThings, trialPlaces, trialThings, withTrial } from '../context/ValueTrial.js'
-import { kpiPictureOf } from '../context/KpiPicture.js'
+import { checkPictureOf, kpiPictureOf } from '../context/KpiPicture.js'
 import { knobsOf, withValues } from '../context/ManyTrial.js'
 import { cycleAsked } from '../context/CycleTrial.js'
 import { holderOf, seedOf } from '../context/LyingPlaces.js'
@@ -1002,6 +1002,7 @@ export class ContextService extends EventEmitter {
   /**
    * What stands for a requirement's KPI in the 3D view (ADR-226), with the values that are being tried, else
    * with the decided ones. Null = no such requirement.
+   * One of the `checks` rows has a picture too, where it is one that can be drawn (`checkPictureOf`).
    * @param {string} ref
    * @param {{values?: import('../context/ManyTrial.js').Values|null, checks?: object[]|null, trial?: {conflict: object, nominal: number|Record<string, number>}|null}} tried
    *   `values` with the `checks` rows about them, or `trial` = the one value typed for a conflict
@@ -1009,8 +1010,10 @@ export class ContextService extends EventEmitter {
    */
   kpiPicture(ref, { values = null, checks = null, trial = null }) {
     const requirement = (this._doc?.requirements ?? []).find(r => r.ref === ref)
-    if (!requirement) return null
+    const check = requirement ? null : checks?.find(c => c.ref === ref)
+    if (!requirement && !check) return null
     const doc = values ? withValues(this._doc, values) : trial ? withTrial(this._doc, trial.conflict, trial.nominal) : this._doc
+    if (check) return checkPictureOf(doc, check)
     return kpiPictureOf(doc, requirement, checks ?? this._checksOf(doc, trial ? this._validate(doc) : this._validatorResult), this._armOf)
   }
 

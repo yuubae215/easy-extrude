@@ -169,3 +169,37 @@ test('cycle time in the bar: the way the hand goes, with what each part of it ta
   await page.locator('[data-cycle-press]').tap()
   await expect(picture).toHaveCount(0)
 })
+
+test('the check on the hand\'s opening in the bar: each side of the part between the jaws, and on the part', async ({ page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })
+  await page.goto('./')
+  await expect.poll(() => store(page, 'return !!s.callbacks.onSelectTemplate')).toBe(true)
+  await store(page, "s.callbacks.onSelectTemplate('cell_together')")
+  await expect(page.locator('[data-many-count]')).toHaveText('5 of 10 say yes', { timeout: 30_000 })
+  const picture = page.locator('[data-kpi-picture]'), answer = page.locator('[data-many-answer="a_hand_fits"]')
+  await answer.tap()
+  await expect(picture).toHaveAttribute('data-kpi-picture', 'hand_opens')
+  for (const words of ['hand opens 124 mm', '120 + 8 mm', '80 + 8 mm', '60 + 8 mm', '2 of 3', 'hold 30 mm deep, fingers 60 mm']) await expect(picture).toContainText(words)
+  await shot(page, 'hand')
+  // 124 for 128: one side stands out a little, at both jaws.
+  await expect(picture.locator('[data-too-wide]')).toHaveCount(2)
+  const plate = await picture.locator('rect').first().boundingBox(), line = await page.locator('[data-arm-shows]').boundingBox()
+  const marks = await picture.locator(':scope > g > circle').evaluateAll(all => all.filter(c => c.parentNode.childElementCount === 2).map(c => c.getBoundingClientRect().toJSON()))
+  expect(marks).toHaveLength(3)
+  for (const m of marks) {
+    expect(m.y).toBeGreaterThan(plate.y + plate.height)
+    expect(m.bottom).toBeLessThan(line.y)
+    // Near enough that no number covers another.
+    for (const o of marks) if (o !== m) expect(Math.hypot(o.x - m.x, o.y - m.y)).toBeGreaterThan(m.width)
+  }
+  // The jaws move with the value, and the plate keeps its size.
+  const jaw = async () => (await picture.locator('[data-jaw]').first().boundingBox()).x, stood = await jaw()
+  await store(page, "s.callbacks.onMoveTried('v_opening', 60)")
+  await expect(picture).toContainText('one side has to fit: none', { timeout: 30_000 })
+  expect(await jaw()).toBeGreaterThan(stood + 10)
+  expect((await picture.locator('rect').first().boundingBox()).height).toBe(plate.height)
+  await shot(page, 'hand-no')
+  // A check without a picture of its own takes it away.
+  await page.locator('[data-many-answer="a_camera_sees"]').tap()
+  await expect(picture).toHaveCount(0)
+})
