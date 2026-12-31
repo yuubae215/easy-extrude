@@ -10,7 +10,7 @@
  *   hand_opens    — the three sides of the part against how wide the hand opens; what the CHECK `hand_fits` is
  *                   shown as (`checkPictureOf`): it is no KPI, it says yes or no
  *   joint_load    — how much of what it can do each joint is asked for, and where on the way it is the most; what the
- *                   CHECK `joints_keep_up` is shown as (ADR-254)
+ *                   CHECK `joints_keep_up` is shown as (ADR-255)
  *   things        — no picture is declared, or it cannot be drawn yet (then `reason` says why):
  *                   the things the KPI's variables place, or, where they place none, the things the
  *                   file traces the requirement to (`by` says which)

@@ -1,4 +1,4 @@
-/** ADR-254: whether the joints can do what the way asks of them, on the way `can_carry` finds. */
+/** ADR-255: whether the joints can do what the way asks of them, on the way `can_carry` finds. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

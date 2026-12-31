@@ -1,7 +1,7 @@
 /**
  * robotMotion (domain): how fast an arm is told to move, declared on the robot's base
  * (`motion`, ADR-228). It is what the program sets, not what the arm could do at most; that is said
- * by one number of its own, `jointAccelerationLimit` (ADR-254), for no data sheet of these arms gives it.
+ * by one number of its own, `jointAccelerationLimit` (ADR-255), for no data sheet of these arms gives it.
  *
  * Every number may be missing on its own, and a missing one stays missing: whoever needs it
  * says which (原則 #31). Never filled in from the robot's model, for the model does not know the program.

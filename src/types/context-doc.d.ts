@@ -809,7 +809,7 @@ export interface HydratedEntity {
      */
     pictureTime?: number | Ref;
     /**
-     * °/s² any joint of this arm may speed up at most (ADR-254); what `joints_keep_up` asks. The arm's, not the program's
+     * °/s² any joint of this arm may speed up at most (ADR-255); what `joints_keep_up` asks. The arm's, not the program's
      */
     jointAccelerationLimit?: number | Ref;
   };

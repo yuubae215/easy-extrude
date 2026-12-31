@@ -1,12 +1,12 @@
-GOALS adr254_can_the_joints_keep_up_with_the_hand
+GOALS adr255_can_the_joints_keep_up_with_the_hand
 
 goal AWayTheJointsCannotFollowSaysNo
 uuid 55c139fc-879a-4e2b-a8b9-dca40125123a
-summary "ADR-254 は L_blind を下げる: 関節が限界を超えて実機が止まる組は、決める前に no と分かり、どの関節がどこで何のせいで超えるかが読める"
+summary "ADR-255 は L_blind を下げる: 関節が限界を超えて実機が止まる組は、決める前に no と分かり、どの関節がどこで何のせいで超えるかが読める"
 state ToBeDeveloped
-labels schema-adr, adr-254, term-l-blind, change-diagnosis
+labels schema-adr, adr-255, term-l-blind, change-diagnosis
 artifacts
-- "docs/adr/ADR-254-can-the-joints-keep-up-with-the-hand.md"
+- "docs/adr/ADR-255-can-the-joints-keep-up-with-the-hand.md"
 
     context OnlyTheHandWasAsked
     uuid f7528ca9-d2c5-4cd8-9faa-2ce8b11d3b5d
@@ -55,9 +55,9 @@ artifacts
 
                     solution TheTrialIsAsked
                     uuid 130ab3d7-1a49-4c18-9693-e62485037757
-                    summary "ADR-254 の検証の節が、まだ確かめていないと書く"
+                    summary "ADR-255 の検証の節が、まだ確かめていないと書く"
                     artifacts
-                    - "docs/adr/ADR-254-can-the-joints-keep-up-with-the-hand.md"
+                    - "docs/adr/ADR-255-can-the-joints-keep-up-with-the-hand.md"
 
         goal TheDesignMirrorsGeneralForms
         uuid 75e14746-cef7-476c-a221-7c92625a8ff2
@@ -184,6 +184,6 @@ artifacts
 
                     solution TheLimitIsRecorded
                     uuid 6a8c1291-5c31-4913-a5df-45db5d8b505a
-                    summary "ADR-254 の D2・D3 と「払うもの」が書く"
+                    summary "ADR-255 の D2・D3 と「払うもの」が書く"
                     artifacts
-                    - "docs/adr/ADR-254-can-the-joints-keep-up-with-the-hand.md"
+                    - "docs/adr/ADR-255-can-the-joints-keep-up-with-the-hand.md"

@@ -236,7 +236,7 @@ export function kinematicsDeclarationFromUrdf(urdfText) {
   }
 }
 
-/** How fast each joint may turn at most, °/s, or null where the URDF does not say it of all of them (ADR-254). @param {string} urdfText @returns {number[]|null} */
+/** How fast each joint may turn at most, °/s, or null where the URDF does not say it of all of them (ADR-255). @param {string} urdfText @returns {number[]|null} */
 export function jointSpeedLimitsFromUrdf(urdfText) {
   const read = readUrKinematics(parseUrdfChain(urdfText))
   return 'reason' in read ? null : read.jointSpeedLimits

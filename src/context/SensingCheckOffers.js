@@ -334,7 +334,7 @@ function frictionLine({ given, safe, keeps, phase, lifts }, force) {
 const LEG_WORDS = Object.freeze({ [LEG.CARRY]: HELD_WORDS[LEG.CARRY], [LEG.TO_PART]: 'moving to the part', [LEG.DOWN]: 'going straight in to the part', [LEG.LIFT]: 'drawing the part straight back', [LEG.LOWER]: 'putting it straight down', [LEG.LEAVE]: 'drawing back from it', [LEG.BACK]: 'moving back' })
 const RATE = Object.freeze({ speed: Object.freeze({ does: 'turn at', unit: '°/s' }), acceleration: Object.freeze({ does: 'speed up at', unit: '°/s²' }) })
 
-/** What the way asks of the joints (ADR-254). @param {any[]} violations @param {import('./JointsKeepUp.js').JointRates} rates */
+/** What the way asks of the joints (ADR-255). @param {any[]} violations @param {import('./JointsKeepUp.js').JointRates} rates */
 function rateLines([no], { tightest: t }) {
   const { does, unit } = RATE[t.what], value = Number.isFinite(t.value) ? `${Math.round(t.value)} ${unit}` : 'no end of it', others = (no?.joints ?? []).filter(j => j !== t.joint + 1)
   const spot = `${LEG_WORDS[t.phase]}${t.along === null ? '' : t.at < 0.01 ? ', as it sets off' : t.at > 0.99 ? ', as it stops' : `, ${Math.round(t.along)} mm along`}`

@@ -1,4 +1,4 @@
-/** ADR-254: what a straight way asks of the joints, against the closed-form inverse followed in small steps of time. */
+/** ADR-255: what a straight way asks of the joints, against the closed-form inverse followed in small steps of time. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'

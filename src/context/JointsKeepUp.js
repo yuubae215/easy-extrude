@@ -1,5 +1,5 @@
 /**
- * JointsKeepUp: can the arm's joints do what the way asks of them (`joints_keep_up`, ADR-254)?
+ * JointsKeepUp: can the arm's joints do what the way asks of them (`joints_keep_up`, ADR-255)?
  *
  * `can_carry` finds the way and the program says how fast the hand goes on it. Whether the joints can
  * follow is a question of its own: the nearer the arm is to stretched out, the more a joint has to turn for

@@ -73,7 +73,7 @@ test('what would do is found, is no more than is needed, and says what it costs'
   assert.equal(why(ROWS, 0, { v_opening: change.value }), null)
   assert.notEqual(why(ROWS, 0, { v_opening: change.value - 0.5 }), null)
   const slow = finish(whatWouldDo(ROWS, new Set(), YES, 1)), nearer = slow.find(c => c.no.includes('a_can_carry'))
-  // Speeding up alone would do for the time, and is told with what it costs: more than a joint can (ADR-254).
+  // Speeding up alone would do for the time, and is told with what it costs: more than a joint can (ADR-255).
   assert.deepEqual(slow.find(c => c.ref === 'v_joint_acceleration').no, ['a_joints_keep_up'])
   const words = changeWords(nearer, { values: YES, knobs: ROWS.knobs, requirements: [], checks: [{ ref: 'a_can_carry', kind: 'can_carry' }] })
   assert.match(words.press, /^v_hand_length 150 → /)

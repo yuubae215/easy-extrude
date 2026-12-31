@@ -1476,7 +1476,7 @@
             "lineSpeed": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm/s on a straight line" },
             "lineAcceleration": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "mm/s² on a straight line" },
             "pictureTime": { "oneOf": [{ "type": "number", "minimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "s the arm stands still for the picture" },
-            "jointAccelerationLimit": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "°/s² any joint of this arm may speed up at most (ADR-254); what `joints_keep_up` asks. The arm's, not the program's" }
+            "jointAccelerationLimit": { "oneOf": [{ "type": "number", "exclusiveMinimum": 0 }, { "$ref": "#/$defs/ref" }], "description": "°/s² any joint of this arm may speed up at most (ADR-255); what `joints_keep_up` asks. The arm's, not the program's" }
           }
         },
         "transfers": {

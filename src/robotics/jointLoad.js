@@ -1,5 +1,5 @@
 /**
- * jointLoad: how fast each joint of the arm has to turn, and to speed up, on every leg of a cycle (ADR-254). Pure.
+ * jointLoad: how fast each joint of the arm has to turn, and to speed up, on every leg of a cycle (ADR-255). Pure.
  *
  * On a move from pose to pose every joint keeps its share of the one that turns most. On a straight way the hand
  * is told how fast it goes, and the joints follow: with the pose turned by J (the geometric Jacobian) and the

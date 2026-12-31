@@ -311,7 +311,7 @@ export const QUOTIENT_TABLE = Object.freeze([
   // ADR-228: what the poses do not ask: whether the fingers press hard enough for the way at its speed.
   { key: 'stays_held', en: 'stays in the hand', ja: '滑らない', cat: 'check',
     synonyms: ['stays held', 'stays in the hand', 'does not slip', '滑らない', '滑らないか', '落とさない', 'ずれない', '把持力が足りる'] },
-  // ADR-254: what a speed of the hand does not say: whether each joint can turn, and speed up, as fast as that takes.
+  // ADR-255: what a speed of the hand does not say: whether each joint can turn, and speed up, as fast as that takes.
   { key: 'joints_keep_up', en: 'joints keep up', ja: '関節がついてくる', cat: 'check',
     synonyms: ['joints keep up', 'joint keeps up', 'within joint speed limits', 'no over-acceleration', '関節がついてくる', '関節が追いつく', '関節の限界を超えない', '過加速度で止まらない', '過加速度', '過速度', '速すぎない'] },
   { key: 'put_place', en: 'place to put down', ja: '置き先', cat: 'what',
