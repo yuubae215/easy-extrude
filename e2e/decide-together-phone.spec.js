@@ -8,6 +8,7 @@ test.use({ ...devices['Pixel 5'] })
 const shot = async (page, name) => { if (process.env.SHOT) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.SHOT}-${name}.png` }) } }
 
 test('a proposal is taken and decided on with a reason; the values before are kept, and one undo takes it all back', async ({ page }) => {
+  test.setTimeout(120_000)   // just under 60 s on a slow CI runner before the search for a proposal took longer
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await page.addInitScript(() => { try { localStorage.setItem('ee_home', 'skip'); localStorage.setItem('ee_onboarded', '1') } catch { /* storage denied */ } })

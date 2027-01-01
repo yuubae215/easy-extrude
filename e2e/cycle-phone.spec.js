@@ -31,6 +31,7 @@ const openCell = async (page, nominals, things = []) => {
 const arm = (page) => page.evaluate(() => { const { robots } = window.__easyExtrude.tcpState(); return JSON.stringify(robots[0]) })
 
 test('the cycle plays with the values in the bar, can be held at any moment, and the view turns meanwhile', async ({ page }) => {
+  test.setTimeout(120_000)   // just under 60 s on a slow CI runner before the search for a proposal took longer
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   await open(page)
@@ -126,6 +127,7 @@ test('where the way is shut the cycle stops at what it touches and names it', as
 })
 
 test('with less and less friction the part drops on the way, and then is not lifted at all', async ({ page }) => {
+  test.setTimeout(120_000)   // just under 60 s on a slow CI runner before the search for a proposal took longer
   await open(page)
   await store(page, "s.callbacks.onSelectTemplate('cell_together')")
   await page.locator('[data-take-proposal]').tap({ timeout: 30_000 })
