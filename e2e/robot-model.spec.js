@@ -136,7 +136,7 @@ test('Add ▸ Robot lists both arms; picking UR20 draws a UR20 — upper arm 862
   expect(errors).toEqual([])
 })
 
-test('in the realistic look, a UR20 is drawn from its primitive build on the same joints — no fallback, and the panel says it is an approximation (ADR-179 S4)', async ({ page }) => {
+test('in the realistic look, each arm is drawn from its primitive build on the same joints — no fallback, and the panel says it is an approximation (ADR-179 S4, ADR-261)', async ({ page }) => {
   const errors = await boot(page)
   // The boot declares the realistic look (ADR-149), so each added arm adopts it.
   const appearance = () => page.evaluate(() => window.__easyExtrude.robotAppearance())
@@ -156,7 +156,7 @@ test('in the realistic look, a UR20 is drawn from its primitive build on the sam
     expect(Math.abs(forearm - Math.hypot(dh.a3, dh.d4)), `${r.model} forearm ${forearm.toFixed(1)} mm`).toBeLessThan(TOL_MM)
   }
   // Nothing fell back: no failure toast, and the UR20's own panel says what it shows (Q6 — the panel, not a toast).
-  await expect(page.getByText(/Could not load the realistic robot mesh/)).toHaveCount(0)
+  await expect(page.getByText(/Could not draw the realistic robot/)).toHaveCount(0)
   await selectRobotRow(page)
   await openRobotPanel(page)
   await expect(page.getByTestId('robot-appearance-status')).toHaveText(/realistic — UR20 \(6-axis\) built from primitive shapes/)

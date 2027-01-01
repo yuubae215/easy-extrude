@@ -1254,9 +1254,10 @@ enabled for a search that has no robot to solve for.
   Run is gated when the grasp names another robot's hand than the search subject's.
 - **Robot base** — `Declarations (arm)`: `declare reach envelope` (per robot; seeded from the URDF the
   viewport draws, never re-seeded once edited; a different arm than the one on screen is stated), and
-  the **appearance statement** (ADR-164 D5): `realistic mesh` / `loading the realistic mesh…` /
-  `⚠ lightweight skeleton — the realistic mesh could not be loaded`. There is no realistic / lightweight
-  toggle any more; under `ProjectionToggle` a `LOADING…` notice exists only while the mesh loads.
+  the **appearance statement** (ADR-164 D5): `realistic — <model> built from primitive shapes (an approximation; …)` (every model, ADR-261) /
+  `⚠ lightweight skeleton — the realistic look could not be drawn`. There is no realistic / lightweight
+  toggle any more; under `ProjectionToggle` a `LOADING…` notice exists only while
+  the look is being built, which is shorter than a frame.
 A doc edit re-projects the scene; the selection is restored by identity afterwards (id, else layout
 ref), so the owner's panel shows the value just declared.
 Below the cards: `topN` + the **Run** button (`onRunGraspSearch`, now carrying the optional

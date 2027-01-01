@@ -2,7 +2,6 @@
 import { RobotStage } from './RobotStage.js'
 import { previewAssignments } from '../domain/robotConfig.js'
 import { ROBOT_RENDER_STYLE, assertRenderStyle } from '../domain/robotVisualStyle.js'
-import { prefetchRealisticRobot } from './realisticRobotAsset.js'
 
 /**
  * RobotStageSet — the N-robot seat for skeleton views (ADR-090).
@@ -50,22 +49,15 @@ export class RobotStageSet {
      * next stage created adopts it, which is exactly the case a fan-out
      * cannot express.
      *
-     * Default is REALISTIC (ADR-149): the first look at the app shows the
-     * real UR5e mesh with no user action. `RobotAppearanceToggle` gives an
-     * always-reachable way back to the zero-network `skeleton` for users who
-     * want it — this class's OWNERSHIP of the declaration (this field, this
-     * setter) is unchanged, only the initial value and the number of callers
-     * that can reach `setRenderStyle` moved.
+     * Default is REALISTIC (ADR-149): the first look at the app shows an arm
+     * that looks like the real one, built from cylinders (ADR-261). The
+     * `skeleton` is reached from the console only (ADR-164 D5).
      */
     this._renderStyle = ROBOT_RENDER_STYLE.REALISTIC
     /** @type {number} style loads in flight across all stages (ADR-150 D3) */
     this._loadsInFlight = 0
     /** @type {Set<(event: RobotStageSetEvent) => void>} */
     this._listeners = new Set()
-    // Start the one shared mesh load now, not on the first spawn (ADR-150 D1):
-    // by the time an arm is added, the asset is usually `ready` and the first
-    // look costs a clone, not a fetch.
-    if (this._renderStyle === ROBOT_RENDER_STYLE.REALISTIC) prefetchRealisticRobot()
   }
 
   /**
@@ -159,11 +151,9 @@ export class RobotStageSet {
       this._stages.set(id, stage)
       // The obligation "a new stage draws the style this scene declared" lives
       // HERE, on the event that creates the stage, not next to the declaration
-      // (原則 #32). A `RobotStage` boots into the bundled skeleton by design
-      // (zero network); adopting the scene's style is the set's business — no
-      // second place encodes which style is the default (ADR-149: the
-      // default is REALISTIC, so this call fetches the ~9 MB mesh for every
-      // newly created stage unless the scene has switched to skeleton).
+      // (原則 #32). A `RobotStage` boots into the bundled skeleton
+      // by design; adopting the scene's style is the set's business — no
+      // second place encodes which style is the default.
       const style = this._renderStyle
       this._track(stage.setRenderStyle(style)).catch(error => {
         console.error(`RobotStageSet.sync: "${id}" could not adopt the scene's "${style}" style.`, error)
@@ -350,8 +340,8 @@ export class RobotStageSet {
   }
 
   /**
-   * Declare which geometry this scene draws (bundled skeleton ↔ Universal
-   * Robots' own visual meshes) and apply it to every live stage.
+   * Declare which geometry this scene draws (the skeleton the checks judge ↔
+   * the UR-like look) and apply it to every live stage.
    * `window.__easyExtrude.setRobotAppearance` is the console entry point;
    * ADR-141's "which arm" axis is untouched by this (see
    * `RobotStage.setRenderStyle`).

@@ -57,9 +57,6 @@ importers:
       concurrently:
         specifier: ^9.2.1
         version: 9.2.1
-      meshoptimizer:
-        specifier: 1.0.1
-        version: 1.0.1
       typescript:
         specifier: 5.7.3
         version: 5.7.3
@@ -1060,7 +1057,6 @@ packages:
 
   libsql@0.5.28:
     resolution: {integrity: sha512-wKqx9FgtPcKHdPfR/Kfm0gejsnbuf8zV+ESPmltFvsq5uXwdeN9fsWn611DmqrdXj1e94NkARcMA2f1syiAqOg==}
-    cpu: [x64, arm64, wasm32, arm]
     os: [darwin, linux, win32]
 
   lodash.includes@4.3.0:

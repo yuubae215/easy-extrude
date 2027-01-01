@@ -55,7 +55,7 @@ import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
  * 8. ModalLayer: RenameDialog, ConfirmDialog, ImportModal
  * 9. ProjectionToggle: ortho/perspective switch under the world gizmo (ADR-103)
  * 9a. RobotMeshLoadingNotice: why a new arm is not drawn yet, under ProjectionToggle, only while
- *     the realistic mesh loads (ADR-150 D2; the ADR-149 toggle it replaced was removed by ADR-164 D5)
+ *     its realistic look is being built (ADR-150 D2; the ADR-149 toggle it replaced was removed by ADR-164 D5)
  * 9b. SceneChecksHud: scene-scope acceptance verdicts, outside the floor (ADR-105)
  * 10. ContextMenu: long-press / right-click context menu
  * 12. AddMenu: Shift+A add object menu

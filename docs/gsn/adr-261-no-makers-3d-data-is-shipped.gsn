@@ -1,0 +1,164 @@
+GOALS adr261_no_makers_3d_data_is_shipped
+
+goal NoMakersDataAndStillTheRealArm
+uuid 6ae59924-a5c1-4ffa-ad12-491cfbcd3312
+summary "ADR-261: メーカーの 3D データを 1 つも配らず、それでも画面の腕の部品の位置と長さが実物と合っている"
+state ToBeDeveloped
+labels schema-adr, adr-261, term-q, change-depiction-parity
+artifacts
+- "docs/adr/ADR-261-no-makers-3d-data-is-shipped.md"
+
+    context OneArmWasDrawnFromTheMakersFiles
+    uuid ed55d04d-7c52-43ac-afeb-bf894686227b
+    summary "現状: UR5e だけがメーカーの 3D データ (約 9.5 MB) で描かれ、判定と STEP は前から円柱の骨組みを使う (2027-01-01)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid f2fe40bd-d75a-4fbb-9929-895c5999ef45
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 5d6fcc22-8be3-4bd5-a773-cd878e0a7a8d
+        summary "結論まで安く速く着く: UR20 で使っている作り方をそのまま UR5e に当て、消す前のデータから測った数字と比べる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid fbc4db39-62a2-4e0a-89d3-128409522cec
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid b09a7460-8c36-4045-971e-d893b31b82cf
+                summary "1 段で、データが無くても骨組みと見た目の寸法を問い続けられると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 27f41f29-38ff-442b-99fa-34b4529a935d
+                    summary "工数: 見積 1 commit / 実績 2027-01-01 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 32a04336-f3bd-41ce-bbeb-0b361db0fbe3
+                    summary "骨組みと見た目の両方を、出所つきで書いた数字と比べる"
+                    artifacts
+                    - "src/RobotVisualStyleAgreement.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid da102b84-b294-424b-a757-fc4dca1f2bff
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 0284f1d4-e812-4311-b230-872f50539de1
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 23d2437a-d142-42bd-bc73-56ef76123a13
+                summary "メーカーの 3D データを持たず、円柱だけの URDF しか置かない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid e73237a7-998d-46d1-ba82-893338724a51
+                    summary "一般形: 権利を確かめ続ける資産を使わず、自前で作る"
+
+                    justification D1Rejected
+                    uuid 0566fe30-b11f-43ba-97fd-90ebeb2e2c2a
+                    summary "却下: 表示だけ替えてデータは残す — 配り続けることに変わりがない"
+
+                    solution D1Evidence
+                    uuid 72961ed5-11fa-49e2-a1a1-9cb9690f68db
+                    summary "public/robot のファイルの一覧が機種の表と一致し、mesh 要素が 0 であることを問う"
+                    artifacts
+                    - "src/RobotVisualStyleAgreement.test.js"
+
+                goal D2Decision
+                uuid f411e111-64cf-4399-a368-ec433461afa8
+                summary "どの機種の行も、見た目の URDF を 1 つ名指し、関節は骨組みの写しである"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 356a8bb2-b139-4d56-9dc6-f04899aeb613
+                    summary "一般形: 同じ鎖に 2 つの形を載せ、鎖の一致を機械が問う。崩れ: 見た目は円柱の近似で、実物の外形ではない"
+
+                    justification D2Rejected
+                    uuid 3606c3a4-cb16-4995-b675-f35452d63d13
+                    summary "却下: 見た目をやめて骨組みを描く — UR20 と見た目がそろわない"
+
+                    solution D2Evidence
+                    uuid 76cd3480-d84a-4c2e-9a34-d4abab67be03
+                    summary "関節の名前・型・原点・軸・限界と、フランジの位置が同じことを機種ごとに問う"
+                    artifacts
+                    - "src/RobotVisualStyleAgreement.test.js"
+                    - "src/RobotModelAgreement.test.js"
+
+                goal D3Decision
+                uuid a17b767c-7115-44b5-bd1f-788e2a89221d
+                summary "比べる相手は、消す前のデータから測った、出所つきの数字である"
+                labels decision-D3
+
+                    context D3Form
+                    uuid be791ff6-6921-47b6-887c-63a097fe2e8b
+                    summary "一般形: 基準の値を、出所と測った日を添えて固定する"
+
+                    justification D3Rejected
+                    uuid 3393e221-cbc3-486d-a40e-808a38288ab7
+                    summary "却下: 比べる検査も消す — Issue #640 のずれが戻っても誰も気づかない"
+
+                    solution D3Evidence
+                    uuid 43906838-40c3-490c-896f-ff2a7874155f
+                    summary "台座と前腕の端、管の位置、関節の原点を 0.1 mm で問う"
+                    artifacts
+                    - "src/RobotVisualStyleAgreement.test.js"
+
+                goal D4Decision
+                uuid dba913b6-dc08-4e19-8197-b231b7cf1071
+                summary "見た目は同梱し、腕を足しても何も取りに行かない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 6e73e31b-9b49-456e-8e36-efe0caab2f78
+                    summary "一般形: 要らない通信と、その失敗の道を持たない"
+
+                    justification D4Rejected
+                    uuid 52ac3bda-fb7a-4a44-a718-e57e2d838828
+                    summary "却下: 小さい URDF を実行時に取りに行く — 失敗の道だけが残る"
+
+                    solution D4Evidence
+                    uuid b585cc13-629a-419c-a888-4c1db416b41f
+                    summary "腕を足す間の通信が 0 本であることと、描けないときに骨組みへ落ちることを問う"
+                    artifacts
+                    - "e2e/robot-appearance.spec.js"
+                    - "src/view/RobotStageFirstLook.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid d41b9509-9ba7-41f3-9bdd-ac72904cfa0e
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 1d2da797-74be-4a24-9d27-9842652345dc
+            summary "残しと崩れごとに論じる"
+
+                goal TheLookIsAnApproximation
+                uuid f8abc53e-5157-4b2c-8f41-7a1af6313108
+                summary "画面の腕は円柱の近似で、細かい形は無く、太さは丸めた値であることを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenTheLookMisleads
+                    uuid 6a973da9-c3f5-4590-8b2e-8fe4d794ceb5
+                    summary "崩れを開き直す条件: 当事者か利用者が、画面の腕を見て機種を取り違えた、または形のせいで配置の判断を誤った"
+
+                    solution ThePanelSaysSo
+                    uuid e9b2d0ea-b9d9-4021-bf70-693e42d6ad2d
+                    summary "ロボットのパネルが、プリミティブの近似だと言う"
+                    artifacts
+                    - "src/components/NPanel/declarations/ArmDeclarations.jsx"
+                    - "e2e/robot-model.spec.js"
+
+                goal TheWaitingPartStays
+                uuid d9309a71-1af2-4000-9d52-5bf4f37581b1
+                summary "腕の初見を待つ仕組みは、待ちが見えないほど短くなっても、片付けるか決めるまで残す"
+                labels def-098
+
+                    solution TheWaitingPartIsRegistered
+                    uuid b326fe6a-e721-4b6e-9918-bd717b62b0e3
+                    summary "DEFERRAL_LEDGER の DEF-098 (満期は RobotStage から _awaitingFirstLook が消えたとき)"
+                    artifacts
+                    - "docs/DEFERRAL_LEDGER.md"

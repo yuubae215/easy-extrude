@@ -4,7 +4,7 @@ import { Z } from '../../theme/tokens.js'
 /**
  * RobotMeshLoadingNotice — says why a newly placed arm is not on screen yet.
  *
- * A new arm stays HIDDEN while the realistic mesh loads rather than flashing the
+ * A new arm stays HIDDEN while its realistic look is being built rather than flashing the
  * skeleton first (ADR-150 D2), so something has to say why the base is empty
  * (原則 #11). That used to be the loading state of the realistic / lightweight
  * toggle under `ProjectionToggle`. ADR-164 D5 removed the toggle (the skeleton is
@@ -25,7 +25,7 @@ export function RobotMeshLoadingNotice() {
       role="status"
       aria-live="polite"
       data-testid="robot-mesh-loading"
-      title="Loading the realistic UR5e mesh…"
+      title="Drawing the robot…"
       style={{
         // 182px (ProjectionToggle top) + ~20px (its height) + 8px gap
         position:      'fixed',

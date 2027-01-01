@@ -1,6 +1,6 @@
 # 150. ツールはフランジに固定され、腕は一度だけ現れる
 
-- Status: Accepted
+- Status: Partially superseded by ADR-261 (2027-01-01 — D1 の共有アセットを退役。取りに行くメッシュが無くなった。D2 以降はそのまま)
 - Date: 2026-09-23
 - Deciders: yuubae215 (当事者の報告と合意), Claude (実装)
 - Retires: GREP:src/view/RobotStage.js::_loadRealisticRobot · GREP:core/easy_extrude_core/engine/ur_solver.py::_basis_from_z · GREP:src/robotics/CrossLanguageDerivation.test.js::楽な近道の否定

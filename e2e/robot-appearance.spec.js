@@ -19,6 +19,10 @@ import { expandAll } from './outlinerRows.js'
  * numbers. A snapshot of intent alone would have been green for both defects,
  * which is the whole reason the read-back exists (ADR-137 `worldSpan()`,
  * ADR-144 `armPreview()` — same move).
+ *
+ * Since ADR-261 both looks are bundled and nothing is downloaded, so this lane can
+ * no longer hold the first look back or break it. The waiting arm and the fallback
+ * are asked in `src/view/RobotStageFirstLook.test.js`.
  */
 
 const appearance = (page) => page.evaluate(() => window.__easyExtrude.robotAppearance())
@@ -45,14 +49,13 @@ async function addRobot(page) {
   await expandAll(page)   // its frames' rows
 }
 
-test('boot declares the realistic UR5e mesh — the first-look default, with 0 arms', async ({ page }) => {
+test('boot declares the realistic look — the first-look default, with 0 arms', async ({ page }) => {
   await boot(page)
   const a = await appearance(page)
   // Cardinality 0 is legitimate and the declaration still exists: this is the
   // case a fan-out over live stages cannot express at all (原則 #31).
-  // Default flipped skeleton → realistic in ADR-149 so the first look shows
-  // the real UR5e mesh with no user action. Since ADR-164 D5 `skeleton` is
-  // reached on screen only as the automatic fallback (the toggle is gone).
+  // Default flipped skeleton → realistic in ADR-149. Since ADR-164 D5 `skeleton`
+  // is reached on screen only as the automatic fallback (the toggle is gone).
   expect(a.declared).toBe('realistic')
   expect(Object.keys(a.drawn)).toHaveLength(0)
 })
@@ -68,22 +71,20 @@ test('no realistic / lightweight toggle on screen — the skeleton is only a fal
   // The robot's own panel states what is drawn instead.
   await page.locator('[draggable]').filter({ hasText: 'robot_base' }).first().click()
   await page.keyboard.press('n')
-  await expect(page.getByTestId('robot-appearance-status')).toHaveText('appearance: realistic mesh')
+  await expect(page.getByTestId('robot-appearance-status')).toHaveText(/realistic — UR5e \(6-axis\) built from primitive shapes/)
 })
 
-test('a mesh that cannot load falls back to the skeleton by itself, and the robot panel says so (ADR-164 D5)', async ({ page }) => {
-  // Fail the realistic URDF before the boot-time prefetch can fetch it.
-  await page.route('**/ur5e.urdf', route => route.abort())
+test("an arm is drawn without downloading anything — no manufacturer's 3D data (ADR-261)", async ({ page }) => {
   const errors = await boot(page)
+  /** @type {string[]} */
+  const asked = []
+  page.on('request', r => { if (/\/robot\/|\.(dae|glb|gltf|stl|obj|urdf)(\?|$)/i.test(r.url())) asked.push(r.url()) })
   await addRobot(page)
-  await expect.poll(async () => (await drawnStyles(page)).length).toBe(1)
-  // The automatic fallback (ADR-150 D3) — not a click — put the skeleton there.
-  await expect.poll(async () => (await drawnStyles(page)).join(), { timeout: 30_000 }).toBe('skeleton')
-  await page.locator('[draggable]').filter({ hasText: 'robot_base' }).first().click()
-  await page.keyboard.press('n')
-  // …and it is still said after the toast is gone (原則 #11).
-  await expect(page.getByTestId('robot-appearance-status'))
-    .toHaveText(/lightweight skeleton — the realistic mesh could not be loaded/)
+  await expect.poll(async () => Object.values((await appearance(page)).shown).join()).toBe('realistic')
+  expect(asked).toEqual([])
+  // The files the meshes used to be served from are gone from the site too.
+  const old = await page.request.get('/easy-extrude/robot/ur5e_visual/meshes/ur5e/visual/base.dae')
+  expect(await old.text()).not.toContain('COLLADA')
   expect(errors).toEqual([])
 })
 
@@ -97,8 +98,8 @@ test('switching styles moves the arm AND the declaration together', async ({ pag
   expect(a.declared).toBe('realistic')
   expect(Object.values(a.drawn)).toEqual(['realistic'])
 
-  // The realistic asset must land in the SAME mm world the skeleton does
-  // (ADR-136/137) — a ~9 MB swap that silently reverts to metres would draw a
+  // The realistic look must land in the SAME mm world the skeleton does
+  // (ADR-136/137) — a swap that silently reverts to metres would draw a
   // 0.9-unit arm on a 300mm pedestal.
   const w = await page.evaluate(() => window.__easyExtrude.worldScale())
   expect(w.skeletonHeights[0]).toBeGreaterThan(100)
@@ -132,9 +133,8 @@ test('two requests back to back: the LAST one wins, not the one that loaded firs
   await addRobot(page)
   await expect.poll(async () => (await drawnStyles(page)).length).toBe(1)
 
-  // Fire both without awaiting the first, so the second lands while the ~9 MB
-  // realistic load is still in the air. Before ADR-148 the second call matched
-  // the DRAWN style ('skeleton', since nothing had committed yet), returned
+  // Fire both without awaiting the first, so the second comes before the first
+  // has landed. Before ADR-148 the second call matched the DRAWN style, returned
   // early without bumping the supersession token, and the realistic geometry
   // it was meant to cancel landed and stayed.
   await page.evaluate(() => {
@@ -145,8 +145,8 @@ test('two requests back to back: the LAST one wins, not the one that loaded firs
     .toBe('skeleton')
   expect((await appearance(page)).declared).toBe('skeleton')
 
-  // Give the superseded load time to land, then assert it did NOT clobber.
-  await page.waitForTimeout(3000)
+  // Give the superseded look time to land, then assert it did NOT clobber.
+  await page.waitForTimeout(500)
   expect(await drawnStyles(page)).toEqual(['skeleton'])
 })
 
@@ -172,15 +172,9 @@ test('an undeclared style is refused, not silently drawn as the skeleton', async
 
 /**
  * ADR-150 — the spawn flash. Before it, every Add ▸ Robot drew the SKELETON
- * for the ~1 s the realistic mesh took to load, then swapped. `drawn` could not
- * see that: it reports the style each arm is HEADING FOR, which was
- * 'realistic' during exactly the frames the skeleton was on screen. So this
- * samples `shown` — what is actually visible — on EVERY animation frame from
- * the click until the arm is realistic.
- *
- * Spawned twice on purpose: the first spawn can be rescued by the boot-time
- * prefetch alone, the second is only instant if the asset is SHARED (one
- * fetch, cloned per arm) rather than loaded again per stage.
+ * first and then swapped. `drawn` could not see that: it reports the style each
+ * arm is HEADING FOR. So this samples `shown` — what is actually visible — on
+ * EVERY animation frame from the click until the arm is realistic.
  */
 async function framesUntilRealistic(page, index) {
   return page.evaluate((i) => new Promise((resolve, reject) => {
@@ -198,80 +192,20 @@ async function framesUntilRealistic(page, index) {
   }), index)
 }
 
-test('a spawned arm never shows the skeleton before its realistic first look (ADR-150)', async ({ page }) => {
-  // HOLD the mesh until the arm has been spawned. Left alone, the boot
-  // prefetch lands before the click on any fast server and the flash cannot
-  // happen whether or not the arm is hidden — the first version of this test
-  // was green with the hide rule disabled (a delay did not help either: boot
-  // itself outlasts it). Holding the response is the only way to put the
-  // spawn inside the load, which is where the dogfooder saw the flash.
-  let release
-  const gate = new Promise(r => { release = r })
-  await page.route('**/robot/ur5e_visual/urdf/ur5e.urdf', async route => {
-    await gate
-    await route.continue()
-  })
+test('a spawned arm never shows the skeleton before its realistic first look, and its light goes out (ADR-150, ADR-166 M4d3b)', async ({ page }) => {
   const errors = await boot(page)
-
-  const first = framesUntilRealistic(page, 0)
-  await addRobot(page)
-  await expect.poll(async () => Object.keys((await appearance(page)).shown).length).toBe(1)
-  // The load is still held: the arm exists, is hidden, and the chrome says why.
-  await page.waitForTimeout(500)
-  expect(Object.values((await appearance(page)).shown)).toEqual([null])
-  expect((await appearance(page)).loading).toBe(true)
-  await expect(page.getByText('LOADING…', { exact: true })).toBeVisible()
-  release()
-  const seenFirst = await first
-  expect(seenFirst, `arm #1 frames: ${[...new Set(seenFirst)].join(' → ')}`).not.toContain('skeleton')
-
-  // Second spawn: only instant if the asset is SHARED, not fetched per stage.
-  const second = framesUntilRealistic(page, 1)
-  await addRobot(page)
-  const seenSecond = await second
-  expect(seenSecond, `arm #2 frames: ${[...new Set(seenSecond)].join(' → ')}`).not.toContain('skeleton')
-
+  for (const index of [0, 1]) {
+    const frames = framesUntilRealistic(page, index)
+    await addRobot(page)
+    const seen = await frames
+    expect(seen, `arm #${index + 1} frames: ${[...new Set(seen)].join(' → ')}`).not.toContain('skeleton')
+  }
   expect(Object.values((await appearance(page)).shown)).toEqual(['realistic', 'realistic'])
-  await expect.poll(async () => (await appearance(page)).loading).toBe(false)
-  expect(errors).toEqual([])
-})
-
-test('when the mesh cannot load, the arm is shown as the skeleton and the user is told (ADR-150)', async ({ page }) => {
-  await page.route('**/robot/ur5e_visual/urdf/ur5e.urdf', route => route.fulfill({ status: 404, body: '' }))
-  await boot(page)
-  await addRobot(page)
-  // Never an invisible arm: the fallback is the skeleton, visibly.
-  await expect.poll(async () => Object.values((await appearance(page)).shown).join(),
-    { timeout: 30_000 }).toBe('skeleton')
-  await expect(page.getByText(/Could not load the realistic robot mesh/)).toBeVisible()
-  await expect.poll(async () => (await appearance(page)).loading).toBe(false)
-  // The fallback is a first look too: the waiting light hands the spot over (ADR-166 M4d3b).
-  await expect.poll(async () => Object.values((await appearance(page)).beacons).join()).toBe('false')
-})
-
-test('while the first look loads, the base shows WHERE the arm is coming; the light goes out when it lands (ADR-166 M4d3b)', async ({ page }) => {
-  // Hold the mesh so the spawn sits inside the load (same gate as the ADR-150 test).
-  let release
-  const gate = new Promise(r => { release = r })
-  await page.route('**/robot/ur5e_visual/urdf/ur5e.urdf', async route => {
-    await gate
-    await route.continue()
-  })
-  const errors = await boot(page)
-  await addRobot(page)
-  await expect.poll(async () => Object.keys((await appearance(page)).shown).length).toBe(1)
-  await page.waitForTimeout(500)
-  // Waiting: the arm is hidden, the light is on its base, and a hidden arm casts nothing.
-  let a = await appearance(page)
-  expect(Object.values(a.shown)).toEqual([null])
-  expect(Object.values(a.beacons)).toEqual([true])
-  expect(Object.values(a.shadows)).toEqual([false])
-  release()
-  // Landed: the arm is drawn, the light has gone out (and been released), the arm casts the stage light's shadow (ADR-166 M6).
-  await expect.poll(async () => Object.values((await appearance(page)).shown).join(), { timeout: 30_000 }).toBe('realistic')
-  await expect.poll(async () => Object.values((await appearance(page)).beacons).join()).toBe('false')
-  a = await appearance(page)
-  expect(Object.values(a.shadows)).toEqual([true])
+  // Landed: the light has gone out (and been released), and the arm casts the stage light's shadow (ADR-166 M6).
+  await expect.poll(async () => Object.values((await appearance(page)).beacons).join()).toBe('false,false')
+  const a = await appearance(page)
+  expect(a.loading).toBe(false)
+  expect(Object.values(a.shadows)).toEqual([true, true])
   expect(errors).toEqual([])
 })
 

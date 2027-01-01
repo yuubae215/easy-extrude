@@ -23,7 +23,7 @@ labels adr-148, adr-090, adr-141, adr-143, adr-114, adr-137, principle-3, princi
 
     assumption BothStylesRemainTheSameArm
     uuid a617f0c8-0dba-4f9d-a8e8-9672918d976e
-    summary "反証されうる前提: realistic URDF (Universal Robots 純正、無改変) の 6 関節原点が skeleton_arm.urdf と数値一致し続けること。上流が base_link-base_link_inertia の rpy を変えれば REALISTIC_BASE_YAW_CORRECTION は嘘になり、腕は自分の TCP マーカーから 180° ズレる。この前提は RobotVisualStyleAgreement.test.js が固定値ごと assert しているので、崩れたら緑では通らない"
+    summary "2027-01-01 (ADR-261): 純正の URDF は無くなり、見た目の URDF は骨組みの関節の写しになった。一致は同じ検査が機種ごとに問う。以下は当時の記録: 反証されうる前提: realistic URDF (Universal Robots 純正、無改変) の 6 関節原点が skeleton_arm.urdf と数値一致し続けること。上流が base_link-base_link_inertia の rpy を変えれば REALISTIC_BASE_YAW_CORRECTION は嘘になり、腕は自分の TCP マーカーから 180° ズレる。この前提は RobotVisualStyleAgreement.test.js が固定値ごと assert しているので、崩れたら緑では通らない"
 
     strategy ByGivingTheSetTheAuthorityAndComparingAgainstWhatIsSettled
     uuid 70fcc725-b8b0-4a7b-ac84-f762f213e109

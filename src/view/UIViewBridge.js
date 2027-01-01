@@ -264,7 +264,7 @@ export class UIViewBridge {
    * to say why there is no arm yet (原則 #11).
    * @param {boolean} loading
    */
-  /** ADR-164 D5 — robots drawn as the skeleton because the mesh could not load. */
+  /** ADR-164 D5 — robots drawn as the skeleton because the realistic look could not be drawn. */
   setRobotMeshFallbacks(ids) {
     useUIStore.getState().actions.setRobotMeshFallbacks(ids)
   }
