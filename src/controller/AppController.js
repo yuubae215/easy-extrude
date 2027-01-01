@@ -69,6 +69,7 @@ import { createAddAnnotationCommand } from '../command/AddAnnotationCommand.js'
 import { HELP_PLACE } from '../view/HelpTopics.js'
 import { NAVIGATOR_SIDE } from '../view/NavigatorSides.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
+import { pickFile } from '../service/BrowserFilePick.js'
 import { fileTimestamp } from '../service/DownloadName.js'
 import { parseImportJson }            from '../service/SceneImporter.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
@@ -2556,12 +2557,8 @@ export class AppController {
 
   /** Let the person pick a STEP file. Side-effectful; call it from a press only. */
   _pickStepFile(onFile) {
-    const input = document.createElement('input')
-    input.type = 'file'
     // Phones have no file type for STEP and grey such files out when asked for it.
-    if (hasFinePointer()) input.accept = '.step,.stp'
-    input.addEventListener('change', () => { if (input.files?.[0]) onFile(input.files[0]) })
-    input.click()
+    pickFile(hasFinePointer() ? '.step,.stp' : null, onFile)
   }
 
   /**
@@ -5949,19 +5946,13 @@ export class AppController {
    * Side-effectful; must only be called from user gestures.
    */
   _triggerImportSceneJson() {
-    const input = document.createElement('input')
-    input.type   = 'file'
-    input.accept = '.json'
-    input.addEventListener('change', () => {
-      const file = input.files?.[0]
-      if (!file) return
+    pickFile('.json', file => {
       const reader = new FileReader()
       reader.onload = (ev) => {
         this._handleImportJsonText(file.name, ev.target.result)
       }
       reader.readAsText(file)
     })
-    input.click()
   }
 
   /**

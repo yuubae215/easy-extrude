@@ -173,6 +173,7 @@ import { screenRectOfNdc } from '../view/TermCoach.js'
 import { FLOOR_MODE } from '../view/FloorMode.js'
 import { confirmReplaceScene } from './ReplaceSceneGate.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
+import { pickFile } from '../service/BrowserFilePick.js'
 import { fileTimestamp } from '../service/DownloadName.js'
 
 /**
@@ -204,11 +205,7 @@ const parsedOrNull = (/** @type {string} */ text) => { try { return JSON.parse(t
 
 /** Let somebody choose a file, and read it as text. Only from a press. */
 function pickTextFile(/** @type {string} */ accept, /** @type {(name: string, text: string) => void} */ onText) {
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = accept
-  input.addEventListener('change', () => { const file = input.files?.[0]; file?.text().then(text => onText(file.name, text)) })
-  input.click()
+  pickFile(accept, file => { file.text().then(text => onText(file.name, text)) })
 }
 
 /** Who writes each number of a thing that can read a value, and what the value is called by who made it. */
@@ -3666,12 +3663,7 @@ export class ContextController {
    * Side-effectful; must only be called from a user gesture.
    */
   importContextFile() {
-    const input = document.createElement('input')
-    input.type   = 'file'
-    input.accept = '.ctx.json,.json'
-    input.addEventListener('change', () => {
-      const file = input.files?.[0]
-      if (!file) return
+    pickFile('.ctx.json,.json', file => {
       const reader = new FileReader()
       const big = file.size > BIG_FILE
       reader.onload = async (ev) => {
@@ -3689,7 +3681,6 @@ export class ContextController {
       }
       reader.readAsText(file)
     })
-    input.click()
   }
 
   /** What the open project is called, or null when it has no name. */
