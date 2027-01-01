@@ -258,6 +258,13 @@ function coloursOf(urdfText) {
     .map(([, name, rgba]) => [name, `#${rgba.split(' ').slice(0, 3).map(c => shown(Number(c))).join('')}`]))
 }
 
+test('the housing of the shoulder lift starts past the axis of the turning one: no piece of it comes out at the back', () => {
+  for (const { id, realisticUrdf } of Object.values(ROBOT_MODELS)) {
+    const text = readFileSync(path(`../${realisticUrdf}`), 'utf8')
+    for (const c of uprightCylinders('upper_arm_link', text)) assert.ok(c.from >= 0, `${id}: a housing of the upper arm starts ${-c.from * 1000} mm behind the shoulder's axis`)
+  }
+})
+
 test('the looks share their colours, each stands out from the backdrop, and the hue of "it touches here" is on the base alone', () => {
   const looks = Object.values(ROBOT_MODELS).map(m => readFileSync(path(`../${m.realisticUrdf}`), 'utf8'))
   const colours = coloursOf(looks[0])

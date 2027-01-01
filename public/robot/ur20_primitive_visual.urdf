@@ -95,11 +95,14 @@
   </joint>
 
   <!-- upper_arm_link: J2 housing along the lift axis, its cap and ring, and the
-       upper-arm tube spanning a2 along -X on the tube plane z = 0.260 -->
+       upper-arm tube spanning a2 along -X on the tube plane z = 0.260. The housing is as
+       thick as J1's, so it starts just past J1's axis: begun before it, its white would
+       come out through the violet on the far side. The tubes run to the elbow's axis for the
+       same reason, or their flat ends show beside it. -->
   <link name="upper_arm_link">
     <visual>
-      <origin xyz="0 0 0.1435" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.091" length="0.367"/></geometry>
+      <origin xyz="0 0 0.166" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.091" length="0.322"/></geometry>
       <material name="body_white"/>
     </visual>
     <visual>
@@ -128,8 +131,8 @@
       <material name="body_white"/>
     </visual>
     <visual>
-      <origin xyz="-0.503 0 0.26" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.0755" length="0.576"/></geometry>
+      <origin xyz="-0.536 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0755" length="0.642"/></geometry>
       <material name="body_white"/>
     </visual>
   </link>
@@ -161,8 +164,8 @@
       <material name="body_white"/>
     </visual>
     <visual>
-      <origin xyz="-0.1 0 0.043" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.0755" length="0.08"/></geometry>
+      <origin xyz="-0.0725 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0755" length="0.135"/></geometry>
       <material name="body_white"/>
     </visual>
     <visual>
