@@ -42,7 +42,7 @@
 - **D3 — 指が閉じる途中で通る場所は、全部空いていなければならない。** 開き切りから掴む幅までを 3 つに切り、その間の指が全部入る箱を 1 本あたり 3 つ置く。箱は手の胴から先まで届くので、途中の指は必ず中にある。ほんとうより少し広く、狭いことは無い。
 - **D4 — 絵も閉じる。** 掴んだ姿勢と 1 サイクルの再生で、指は前へ出ながら閉じ、リンクも付いてくる。
 - **D5 — カップが並ぶ手は `hand.cups` に、縦横の数と間隔を書く。** カップは全部が 1 つの面に載らなければならない。力は全部のカップの合計として読み、傾ける力には一番外の列が先に負けるとして数える。
-- **D6 — 寸法の分かった製品をリストに足す。** Zimmer GEP2010、OnRobot VGC10・VGP20、Convum SGS (PJG60・PJG80・PBG75)、Schmalz FMG (12・3・2 個)。図面に数字の無い寸法は、図面の縮尺から測り、どれがそうかを行の説明に書く。前に入った 3 つの手は、版 3 を足す。図面を読めなかった製品は入れない: 鍋屋バイテックと TAIYO は、ページが自動の読み取りを断る。
+- **D6 — 寸法の分かった製品をリストに足す。** Zimmer GEP2010、OnRobot VGC10・VGP20、Convum SGS (PJG60・PJG80・PBG75)、Schmalz FMG (12・3・2 個)、SMC の平行エアグリッパー (MHZ2-16・20・25、RMHZ2、RMHF2)、CKD の平行エアグリッパー (LSH-A16・A20・A25、RLSH、RHLF)。図面に数字の無い寸法は、図面の縮尺から測り、どれがそうかを行の説明に書く。前に入った 3 つの手は、版 3 を足す。図面を読めなかった製品は入れない: 鍋屋バイテックと TAIYO は、ページが自動の読み取りを断る。日東工器の電動吸着ハンド EVE-500 は、胴の大きさは分かったが、カップの並びと高さの図面をまだ読めていない。
 
 Tier: Contract (原則 #29)。
 
@@ -53,7 +53,8 @@ Tier: Contract (原則 #29)。
 - **払うもの:** Robotiq の、指が物に巻き付く掴み方 (劣駆動) は扱わない。平行に挟む掴み方だけ。
 - **払うもの:** カップを 1 個ずつ切れる製品でも、全部が載ることを求める。
 - **払うもの:** FMG のカップは、吸う時に 10 mm 伸びる。いつも伸びた姿で検査する。
-- Convum SGS と GEP2010 の片側だけの出っ張りは、両側にあるとして箱にした。
+- Convum SGS と GEP2010 の片側だけの出っ張りは、両側にあるとして箱にした。SMC の RMH と CKD の RLSH のコネクタも同じ。
+- **払うもの:** エアグリッパーは、製品に付いている爪だけの姿で入る。物を掴む指は使う人が作るので、その長さと厚みは人が入れ直す。CKD の RHLF だけは、試し掴み用の指を付けた姿で入る。
 
 ### 検証 (証拠)
 
@@ -68,3 +69,4 @@ Tier: Contract (原則 #29)。
 - ADR-151 (取付けの長さ), ADR-152 (手の形の宣言), ADR-214 (掴み方の判定), ADR-221 (1 サイクル), ADR-258 (機器の台帳), ADR-265 (メーカーの手の大きさ)
 - [OnRobot RG2](https://onrobot.com/storage/datasheets/rg2/datasheet_rg2_v1.8_en.pdf) の作業範囲図、[Robotiq 2F](https://blog.robotiq.com/hubfs/support-files/2F-85_2F-140_General_PDF_20210623.pdf) Fig. 5-1 から 5-4、[ROS-Industrial の手の記述](https://github.com/ros-industrial/robotiq)
 - [OnRobot VGC10](https://onrobot.com/storage/datasheets/vgc10/datasheet_vgc10_v1.7_en.pdf)、[VGP20](https://onrobot.com/storage/datasheets/vgp20/datasheet_vgp20_v1.7_en.pdf)、[Convum SGS](https://www.convum.co.jp/product/catalog/sgs-j.pdf)、[Zimmer GEP2010](https://www.zimmer-group.com/fileadmin/pim/MER/GD/PG/MER_GD_PG_GEP2010IL-00-A__SEN__APD__V1.pdf)、[Schmalz FMG](https://pimmedia.schmalz.com/MAM_Library/Dokumente/Datenblatt_Produktfamilie/0_/062/06292/Datasheet_Matrix%20Area%20Grippers%20FMG_en-EN.pdf)
+- [SMC MHZ2](https://ca01.smcworld.com/catalog/en/rotary_airchuck/MHZ_2-E/7-6-3-p0469-0549-MHZ_en/data/7-6-3-p0469-0549-MHZ_en.pdf)、[SMC RMHZ2・RMHF2](https://ca01.smcworld.com/catalog/New-products/mpv/S160-7-RMH/data/S160-7-RMH.pdf)、[CKD の空圧シリンダ総合カタログ 5](https://www.ckd.co.jp/kiki/en/digitalcatalog/rj_006aa/) の LSH-A-HP1・RLSH-UR・RHLF-UR の外形図

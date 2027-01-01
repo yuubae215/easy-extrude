@@ -124,7 +124,8 @@ test('cups in rows hold a tipping part by the row that is farthest out, as worke
 })
 
 test('the new hands are as long and as wide as their makers draw them', () => {
-  const drawn = { 'Zimmer GEP2010': 99.5, 'OnRobot VGC10': 101.5, 'OnRobot VGP20': 92, 'Convum SGS PJG60': 71, 'Convum SGS PJG80': 72, 'Convum SGS PBG75': 92, 'Schmalz FMG 12 ⌀20': 130, 'Schmalz FMG 3 ⌀50': 130, 'Schmalz FMG 2 ⌀100': 130 }
+  const drawn = { 'Zimmer GEP2010': 99.5, 'OnRobot VGC10': 101.5, 'OnRobot VGP20': 92, 'Convum SGS PJG60': 71, 'Convum SGS PJG80': 72, 'Convum SGS PBG75': 92, 'Schmalz FMG 12 ⌀20': 130, 'Schmalz FMG 3 ⌀50': 130, 'Schmalz FMG 2 ⌀100': 130,
+    'SMC MHZ2-16D': 67.3, 'SMC MHZ2-20D': 84.8, 'SMC MHZ2-25D': 102.7, 'SMC RMHZ2': 138, 'SMC RMHF2': 89.3, 'CKD LSH-A16D1-HP1': 67.3, 'CKD LSH-A20D1-HP1': 84.8, 'CKD LSH-A25D1-HP1': 102.7, 'CKD RLSH-A20D1 (UR)': 142, 'CKD RHLF-16CS (UR, Y2)': 131.8 }
   for (const [model, out] of Object.entries(drawn)) {
     const { hand, position } = BUILT_IN.find(r => r.model === model && r.rev === 1).values
     near(position.z, out)

@@ -117,6 +117,34 @@ const fmg = (/** @type {number} */ n, /** @type {number} */ cupDiameter, /** @ty
   shapes: [cupShape({ mass, box: [180, 60, 130 - cup], cup, source: FMG, left: 'With the cups out, 10 mm further than at rest. The height of the cups is measured on the drawing. The plate to the flange is the user’s own and is left out; the plug stands 13 mm up beside it.' })],
 })
 
+/** A pneumatic gripper on rails, its jaws straight: the numbers are all on the maker's drawing but where `left` says otherwise. */
+const air = (/** @type {any} */ { id, label, open, note, mass, box, finger, left, source }) => row({
+  id, label, facts: { minOpening: open[0], maxOpening: open[1] }, isNew: true, note, missing: null, source,
+  shapes: [jawShape({ mass, box, finger, look: HAND_LOOK.RAIL, left, source })],
+})
+const OWN_FINGERS = 'With its own jaws alone: the fingers that hold the part are the user’s to make, so put in yours.'
+const NO_PLATE = `${OWN_FINGERS} The plate to the flange, the sensors and the air tubes are left out.`
+const MHZ2 = { title: 'SMC MHZ2 series catalogue, dimensions and weight', url: 'https://ca01.smcworld.com/catalog/en/rotary_airchuck/MHZ_2-E/7-6-3-p0469-0549-MHZ_en/data/7-6-3-p0469-0549-MHZ_en.pdf' }
+const RMH = { title: 'SMC RMHZ2 / RMHF2 catalogue S160-7, outline drawing and specifications', url: 'https://ca01.smcworld.com/catalog/New-products/mpv/S160-7-RMH/data/S160-7-RMH.pdf' }
+const RMH_LEFT = `${OWN_FINGERS} The connector stands out on one side only: the housing is taken as wide on both, and how far that is from the middle is measured on the drawing. The cover and the cable are left out.`
+/** @param {string} page  the page of CKD's own catalogue, as its viewer numbers it */
+const ckd = (/** @type {string} */ title, page) => ({ title: `CKD Pneumatic Cylinders 5 catalogue, ${title}`, url: `https://www.ckd.co.jp/kiki/en/digitalcatalog/rj_006aa/pdf/${page}.pdf` })
+const AIR_JAWS = Object.freeze([
+  air({ id: 'smc-mhz2-16', label: 'SMC MHZ2-16D', open: [14.9, 20.9], note: 'Air, stroke 6 mm.', mass: 0.115, box: [38, 23.6, 52.3], finger: [15, 5, 8], left: NO_PLATE, source: MHZ2 }),
+  air({ id: 'smc-mhz2-20', label: 'SMC MHZ2-20D', open: [16.3, 26.3], note: 'Air, stroke 10 mm.', mass: 0.23, box: [50, 27.6, 64.8], finger: [20, 8, 10], left: NO_PLATE, source: MHZ2 }),
+  air({ id: 'smc-mhz2-25', label: 'SMC MHZ2-25D', open: [19.3, 33.3], note: 'Air, stroke 14 mm.', mass: 0.42, box: [63, 33.6, 77.7], finger: [25, 10, 12], left: NO_PLATE, source: MHZ2 }),
+  air({ id: 'smc-rmhz2', label: 'SMC RMHZ2', open: [20, 34], note: 'Air, for a robot’s flange, stroke 14 mm.', mass: 0.638, box: [63, 74, 115.5], finger: [22.5, 8, 12], left: RMH_LEFT, source: RMH }),
+  air({ id: 'smc-rmhf2', label: 'SMC RMHF2', open: [0, 64], note: 'Air, for a robot’s flange, stroke 64 mm.', mass: 0.945, box: [142, 74, 80.1], finger: [9.2, 39.4, 27], source: RMH,
+    left: `${RMH_LEFT} Its jaws are flat plates, and how far they stand out of the housing is measured too.` }),
+  air({ id: 'ckd-lsh-a16', label: 'CKD LSH-A16D1-HP1', open: [14.9, 20.9], note: 'Air, stroke 6 mm.', mass: 0.135, box: [44, 23.6, 52.3], finger: [15, 5, 8], left: NO_PLATE, source: ckd('LSH-A-HP1 outline drawing', '0071') }),
+  air({ id: 'ckd-lsh-a20', label: 'CKD LSH-A20D1-HP1', open: [16.3, 26.3], note: 'Air, stroke 10 mm.', mass: 0.275, box: [58, 27.6, 64.8], finger: [20, 8, 12], left: NO_PLATE, source: ckd('LSH-A-HP1 outline drawing', '0072') }),
+  air({ id: 'ckd-lsh-a25', label: 'CKD LSH-A25D1-HP1', open: [19.3, 33.3], note: 'Air, stroke 14 mm.', mass: 0.49, box: [72, 33.6, 77.7], finger: [25, 10, 12], left: NO_PLATE, source: ckd('LSH-A-HP1 outline drawing', '0073') }),
+  air({ id: 'ckd-rlsh', label: 'CKD RLSH-A20D1 (UR)', open: [16.3, 34.3], note: 'Air, for a robot’s flange, stroke 18 mm.', mass: 0.8, box: [97.4, 76, 121.6], finger: [20.4, 8, 12], source: ckd('RLSH-UR external dimensions', '0573'),
+    left: `${OWN_FINGERS} The cable’s root stands out on one side only: the housing is taken as wide on both, measured on the drawing. The cable, and the 6 mm of the robot flange piece that goes round the robot’s own flange, are left out.` }),
+  air({ id: 'ckd-rhlf', label: 'CKD RHLF-16CS (UR, Y2)', open: [54.4, 86.4], note: 'Air, for a robot’s flange, stroke 32 mm, with CKD’s attachments for testing.', mass: 1.05, box: [138, 79, 109.4], finger: [22.4, 11.2, 34], source: ckd('RHLF-UR external dimensions', '0575'),
+    left: 'The attachments are resin, for trying a grip. Their arms, 15 mm deep, are taken as part of the housing; that depth and the thickness of the fingers are measured on the drawing. The cable, and the 6 mm that goes round the robot’s own flange, are left out.' }),
+])
+
 /** `facts` are the keys of a tcp's `hand` declaration that this device fixes; `shapes` its versions with a size; `isNew`: the list never had it without one. */
 export const HAND_DEVICE_PRESETS_BY_KIND = Object.freeze({
   [GRIPPER_KIND.PARALLEL_JAW]: Object.freeze([
@@ -134,6 +162,7 @@ export const HAND_DEVICE_PRESETS_BY_KIND = Object.freeze({
       source: { title: 'Zimmer GEP2010IL data sheet, technical drawing', url: 'https://www.zimmer-group.com/fileadmin/pim/MER/GD/PG/MER_GD_PG_GEP2010IL-00-A__SEN__APD__V1.pdf' },
       shapes: [jawShape({ mass: 0.31, box: [68.8, 26, 78], finger: [21.5, 10.5, 10], look: HAND_LOOK.RAIL, source: { title: 'Zimmer GEP2010IL data sheet, technical drawing', url: 'https://www.zimmer-group.com/fileadmin/pim/MER/GD/PG/MER_GD_PG_GEP2010IL-00-A__SEN__APD__V1.pdf' },
         left: 'With its own jaws alone: fingers are the user’s to make, up to 80 mm long, so put in yours. The plug stands out 7.5 mm on one side only: the housing is taken as wide on both.' })] }),
+    ...AIR_JAWS,
   ]),
   [GRIPPER_KIND.SUCTION]: Object.freeze([
     ...[15, 30, 40].map(d => row({ id: `onrobot-vg10-${d}`, label: `OnRobot VG10 ⌀${d}`, facts: { cupDiameter: d }, note: `One cup, external diameter ${d} mm.`, missing: null, source: VG10 })),
