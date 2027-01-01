@@ -1412,6 +1412,36 @@
       "look": {
        "type": "string"
       },
+      "swing": {
+       "type": "object",
+       "properties": {
+        "link": {
+         "type": "number"
+        },
+        "travel": {
+         "type": "number"
+        }
+       },
+       "closed": true
+      },
+      "cups": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "integer"
+        },
+        "y": {
+         "type": "integer"
+        },
+        "pitchX": {
+         "type": "number"
+        },
+        "pitchY": {
+         "type": "number"
+        }
+       },
+       "closed": true
+      },
       "cupHeight": {
        "type": "number"
       },

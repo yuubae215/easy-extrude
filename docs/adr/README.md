@@ -284,6 +284,7 @@ This directory records the project's design decisions.
 | [ADR-263](ADR-263-an-ai-tries-values-and-a-person-decides.md) | **AI は値を試して案を残し、人が決める** (当事者の選択 2027-01-01。D1 MCP の道具は一覧・読む・試す・探す・残すの 5 つで、決める道具は無い。D2 答えは画面と同じ関数。D3 書くのは新しい写しだけ。D4 AI の組はメモが `AI: ` で始まる。D5 探すのは 45 秒まで) | Accepted | 2027-01-01 | ADR-045, ADR-197, ADR-215, ADR-218, ADR-219, ADR-229, ADR-259 |
 | [ADR-264](ADR-264-a-box-may-wear-a-look-and-stays-in-sight.md) | **箱に現実に近い見た目を着せ、判定している箱も薄く見せる** (当事者の選択 2027-01-01。D1 文書の箱に `look` の名前を書ける。検査は読まない。D2 判定している箱を 10 % で重ねる。D3 大きさが違えば箱を描く。D4 はみ出さず、トレーの中を空ける。D5 形は SolidCraft で作り、作り方を置く。D6 来なければ箱。D7 ハンドと指とカップも、宣言した寸法から作って見せる。D8 見本の手はレールまで検査する) | Accepted | 2027-01-01 | ADR-100, ADR-155, ADR-217, ADR-261 |
 | [ADR-265](ADR-265-a-makers-hand-comes-in-its-own-size.md) | **リストから選んだ手は、メーカーの図面の大きさで入る** (当事者「やります！」2027-01-01。D1 図面に書かれた数だけ、開いた姿で。Robotiq 2F-85・2F-140 と OnRobot RG2 の版 2。D2 胴と指の計算式は数に替わり、変数は残る。D3 先端が合わない手は断って長さを言う。D4 リンクの形で描く。D5 VG10 は入れない) | Accepted | 2027-01-01 | ADR-152, ADR-197, ADR-258, ADR-264 |
+| [ADR-266](ADR-266-fingertips-move-as-the-hand-closes.md) | **閉じると先が前へ出る手は、その動きごと検査する。カップが並ぶ手も書ける** (当事者「干渉のストローク工夫した？」2027-01-01。D1 リンクの長さと出る量を宣言。D2 部品は閉じた先で持つ。D3 閉じる途中の場所も空いていること。D4 絵も閉じる。D5 `hand.cups`。D6 GEP2010・VGC10・VGP20・Convum SGS・Schmalz FMG をリストへ、図面を読めない製品は入れない) | Accepted | 2027-01-01 | ADR-151, ADR-152, ADR-214, ADR-258, ADR-265 |
 
 ## How to Add a New ADR
 

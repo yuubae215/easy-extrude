@@ -20,7 +20,7 @@
  *
  * Asked without a `start` it plans the carrying alone, from the hold to the hold (`can_carry`, ADR-222).
  *
- * Not judged: the fingers closing (the jaw is asked open), whether the part slips.
+ * Not judged: a jaw on a rail closing (it is asked open; one on links over all of its closing, ADR-266), whether the part slips.
  *
  * Units: mm, radians.
  *
@@ -30,7 +30,7 @@
 import { armFormOf, sameForm, withinJointLimits } from './urKinematics.js'
 import { firstHit, JOINT_STEP } from './approachSurvey.js'
 import { posedParts, selfHit, touches, axesOf } from './armBody.js'
-import { holdsAt, HELD_PART } from './gripSurvey.js'
+import { heldBy as handFor, holdsAt, HELD_PART } from './gripSurvey.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { quaternionFromBasis } from '../domain/visionCamera.js'
 import { mmToM } from '../domain/worldUnits.js'
@@ -77,18 +77,18 @@ export function* planCycle(o) {
   const [pickBox, ...putBoxes] = [part, ...puts].map(boxAt)
 
   /** What one move meets first, or null. `held` = with this part in the hand; `beside` = the part stands here meanwhile. */
-  function moveMeets(from, to, { held, beside }) {
+  function moveMeets(from, to, { tool: inHand, held, beside }) {
     const n = Math.max(1, Math.ceil(turnOf(from, to) / JOINT_STEP))
     for (let i = 0; i <= n; i++) {
-      const posed = posedParts(o.arm.body, held ? [...o.tool, held] : o.tool, o.base, between(from, to, i / n))
+      const posed = posedParts(o.arm.body, held ? [...inHand, held] : inHand, o.base, between(from, to, i / n))
       const { arm, tool } = posed.turning(0)
       const all = [...posed.fixed, ...arm, ...tool.filter(p => p.part !== HELD_PART)]
       const asked = { obstacles: o.obstacles, clearance: o.clearance, target: beside && { ref: part.ref, box: beside } }
       const hit = beside ? firstHit(asked, all, []) : firstHit(asked, [], all)
       if (hit) return { ...hit, at: i / n }
       if (held) {
-        const inHand = tool.find(p => p.part === HELD_PART)
-        const by = o.obstacles.find(b => touches(inHand, b.box, b.clearance ?? o.clearance))
+        const carried = tool.find(p => p.part === HELD_PART)
+        const by = o.obstacles.find(b => touches(carried, b.box, b.clearance ?? o.clearance))
         if (by) return { by: by.ref, part: HELD_PART, at: i / n }
       }
       const own = selfHit(o.arm.body, o.base, [...posed.fixed, ...arm, ...tool])
@@ -158,13 +158,14 @@ export function* planCycle(o) {
       // The joints' limits may leave only the longer turn, and that one may lead through another form.
       if (moves.some(([a, b]) => (maxTurn !== null && turnOf(a, b) > maxTurn) || !keepsForm(a, b))) continue
       const way = { grip, k, up, down, pose }
+      const { tool, handLength } = handFor(o, grip)
       // Carrying is asked first: where it is shut, the way there matters only if this gets farther than any before.
-      const inHand = meets(`with ${grips.indexOf(grip)}`, above, over, { held: heldInFlange(heldBy(grip), part.size, o.handLength), beside: null })
+      const inHand = meets(`with ${grips.indexOf(grip)}`, above, over, { tool, held: heldInFlange(heldBy(grip), part.size, handLength), beside: null })
       yield
       if (inHand && !tells(pose, 1 + inHand.at)) continue
-      const before = pose && meets('to', pose, above, { held: null, beside: pickBox })
+      const before = pose && meets(`to ${o.closedOn ? grip.width : ''}`, pose, above, { tool, held: null, beside: pickBox })
       yield
-      const after = pose && !before && !inHand && meets(`from ${k}`, over, pose, { held: null, beside: putBoxes[k] })
+      const after = pose && !before && !inHand && meets(`from ${k} ${o.closedOn ? grip.width : ''}`, over, pose, { tool, held: null, beside: putBoxes[k] })
       yield
       const [phase, hit, i] = before ? [LEG.TO_PART, before, 0] : inHand ? [LEG.CARRY, inHand, 1] : [LEG.BACK, after, 2]
       if (!hit) return { cycle: cycleOf(way, null), held, leastTurn }

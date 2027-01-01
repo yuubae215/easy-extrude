@@ -1096,6 +1096,12 @@ labels meta-goal, term-profit
                             artifacts
                             - "docs/gsn/adr-265-a-makers-hand-comes-in-its-own-size.gsn"
 
+                            solution Adr266Tree
+                            uuid b8dc299b-4361-4631-8675-c586e4e49294
+                            summary "ADR-266 の論証木 (top goal TheHandIsJudgedWhereItHolds) を吊る。リンクの手は閉じた先の位置で検査され、カップの並ぶ手も書ける。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                            artifacts
+                            - "docs/gsn/adr-266-fingertips-move-as-the-hand-closes.gsn"
+
                             solution Adr173Tree
                             uuid 6b0f3e2a-9c41-4d7e-8a35-2f1c7d9e4b80
                             summary "ADR-173 の論証木 (top goal DisagreementWithRealityIsCountedAndAttributed) を吊る。ずれを潰す 3 本の枝と違い、q そのものを実機の試行で測る — 判定と結果の食い違いを段へ帰属させ、エンジンを直したら同じ試行で数え直す (ADR は Proposed — 吊り先は決まっていても主張はまだ未来形)。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"

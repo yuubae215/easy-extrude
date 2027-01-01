@@ -13,9 +13,9 @@ const row = (more = {}) => ({ kind: 'hand', model: 'Jaw 60', rev: 1, on: '2026-1
 const said = (more = {}) => { const { rev: _rev, ...rest } = row(more); return rest }
 const lineOf = (plan, path) => plan.lines.find(l => l.path === path)
 
-test('every row that comes with the app is a row; a hand with its size is version 2 and says what it adds', () => {
+test('every row that comes with the app is a row; a hand with its size is version 2, one that counts its closing version 3, and each says what it adds', () => {
   for (const r of BUILT_IN) assert.deepEqual([r.model, rowIssues(r), !r.why], [r.model, [], r.rev === 1])
-  assert.deepEqual(BUILT_IN.filter(r => r.rev !== 1).map(r => [r.model, r.rev]), [['Robotiq 2F-85', 2], ['Robotiq 2F-140', 2], ['OnRobot RG2', 2]])
+  assert.deepEqual(BUILT_IN.filter(r => r.rev !== 1).map(r => [r.model, r.rev]), [['Robotiq 2F-85', 2], ['Robotiq 2F-85', 3], ['Robotiq 2F-140', 2], ['Robotiq 2F-140', 3], ['OnRobot RG2', 2], ['OnRobot RG2', 3]])
   assert.equal(new Set(BUILT_IN.map(r => `${r.model} ${r.rev}`)).size, BUILT_IN.length, 'no name stands for two of them')
 })
 

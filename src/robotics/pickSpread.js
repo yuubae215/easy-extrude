@@ -72,6 +72,7 @@ export function staysCrooked(tilt, along, width, friction, give) {
  * @param {object} o
  * @param {import('./cyclePath.js').Cycle} o.cycle  as it was meant
  * @param {object[]} o.tool       `armBody.toolBody(...)`, the jaw open
+ * @param {object[]} [o.closing]  the same over all of its closing, where that takes more room (ADR-266)
  * @param {number} o.handLength   mm
  * @param {number} o.gripDepth    mm
  * @param {number} o.fingerWidth  mm
@@ -82,15 +83,16 @@ export function staysCrooked(tilt, along, width, friction, give) {
  * @param {number} o.seed
  * @returns {Generator<void, {picks: number, ok: number, crooked: number, most: number, lost: Record<string, number>}>}  `crooked`: how many of those that work may be put down crooked, and by how much at the `most`, degrees
  */
-export function* pickAgain({ cycle, tool, handLength, gripDepth, fingerWidth, hold, spread, obstacles, loadsOf, seed }) {
+export function* pickAgain({ cycle, tool, closing = tool, handLength, gripDepth, fingerWidth, hold, spread, obstacles, loadsOf, seed }) {
   const { held, size, width, pick, straight } = cycle
   const back = conj(held.rotation), half = [size.x / 2, size.y / 2, size.z / 2]
   // Everything as the hand would see it from where it is meant to be.
   const turned = quatMul(pick.rotation, back), at = less(pick.center, rotateVec3(held.position, turned)), toHand = conj(turned)
   const seen = (box) => ({ ...box, center: arr(rotateVec3(less(vec(box.center), at), toHand)), axes: box.axes.map(a => arr(rotateVec3(vec(a), toHand))) })
   const part = { part: 'part', round: false, center: arr(held.position), axes: axesOf(held.rotation), half }
-  const hand = tool.map(p => ({ part: p.part, round: p.round, center: { x: mToMM(p.center[0]), y: mToMM(p.center[1]), z: mToMM(p.center[2]) - handLength }, rotation: p.rotation, half: p.half.map(mToMM) }))
-  const wide = Math.max(...hand.map(p => Math.hypot(...arr(p.center)) + Math.hypot(...p.half))) + 5 * spread.place + 50
+  const fromTips = (/** @type {object[]} */ of) => of.map(p => ({ part: p.part, round: p.round, center: { x: mToMM(p.center[0]), y: mToMM(p.center[1]), z: mToMM(p.center[2]) - handLength }, rotation: p.rotation, half: p.half.map(mToMM) }))
+  const hand = fromTips(tool), swept = fromTips(closing)
+  const wide = Math.max(...swept.map(p => Math.hypot(...arr(p.center)) + Math.hypot(...p.half))) + 5 * spread.place + 50
   const steps = Math.max(1, Math.ceil(straight / LINE_STEP_MM)), near = { part: 'near', round: false, axes: axesOf({ x: 0, y: 0, z: 0, w: 1 }), center: [0, 0, -straight / 2], half: [wide, wide, wide + straight / 2] }
   const beside = obstacles.filter(o => o.clearance === undefined).map(o => seen(o.box)).filter(b => touches(near, b, 0))
   const extent = (axis) => { const a = rotateVec3(axis, back); return Math.abs(a.x) * size.x + Math.abs(a.y) * size.y + Math.abs(a.z) * size.z }
@@ -109,9 +111,9 @@ export function* pickAgain({ cycle, tool, handLength, gripDepth, fingerWidth, ho
 
   function pickOnce(off, turn, friction) {
     for (let k = steps; k >= 0; k--) {
-      const posed = hand.map(p => ({ ...p, center: arr(add(off, rotateVec3({ ...p.center, z: p.center.z - straight * k / steps }, turn))), axes: axesOf(quatMul(turn, p.rotation)) }))
-      if (posed.some(p => touches(p, part))) return { is: PICK.LANDS, crooked: 0 }
-      if (posed.some(p => beside.some(b => touches(p, b)))) return { is: PICK.TOUCHES, crooked: 0 }
+      const posed = (/** @type {typeof hand} */ of) => of.map(p => ({ ...p, center: arr(add(off, rotateVec3({ ...p.center, z: p.center.z - straight * k / steps }, turn))), axes: axesOf(quatMul(turn, p.rotation)) }))
+      if (posed(hand).some(p => touches(p, part))) return { is: PICK.LANDS, crooked: 0 }
+      if (posed(swept).some(p => beside.some(b => touches(p, b)))) return { is: PICK.TOUCHES, crooked: 0 }
     }
     // From here on as the hand sees it that stands aside.
     const seenTurned = conj(turn), middle = rotateVec3(less(held.position, off), seenTurned), normal = rotateVec3({ x: 1, y: 0, z: 0 }, seenTurned)

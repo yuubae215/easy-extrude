@@ -64,50 +64,93 @@ export const CAMERA_DEVICE_PRESETS = Object.freeze([
 
 const ROBOTIQ = { title: 'Robotiq 2F-85 / 2F-140 manual, 5.2 Mechanical specifications', url: 'https://blog.robotiq.com/hubfs/support-files/2F-85_2F-140_General_PDF_20210623.pdf' }
 const VG10 = { title: 'OnRobot VG10 datasheet v2.6, Vacuum cups', url: 'https://onrobot.com/storage/datasheets/vg10/datasheet_vg10_v2.6_en.pdf' }
+const VGC10 = { title: 'OnRobot VGC10 datasheet v1.7, 1.3', url: 'https://onrobot.com/storage/datasheets/vgc10/datasheet_vgc10_v1.7_en.pdf' }
+const VGP20 = { title: 'OnRobot VGP20 datasheet v1.7, 4 Channels and the drawing', url: 'https://onrobot.com/storage/datasheets/vgp20/datasheet_vgp20_v1.7_en.pdf' }
 const ROBOTIQ_MISSING = 'Min opening is left empty: the manual states a smallest object only for the encompassing grip.'
 
 /** Sums of numbers with one decimal, back to one decimal. */
 const tenth = (/** @type {number} */ v) => Math.round(v * 10) / 10
 
+const READ_2027 = '2027-01-01'
 /**
  * The hand itself, from the maker's drawings with the fingers OPEN, as they come down over a part (ADR-265): a box around the housing
- * and the links, and two fingers. mm from the flange, kg. `left` = what of the real hand stands outside it, said where it is taken.
- * A hand whose drawing does not state enough has none: VG10 gives no cup height, and its cups are on arms, not in the middle.
+ * and the links, and two fingers, or the cups. mm from the flange, kg. `left` = what of the real hand stands outside it, and which number was
+ * measured on the drawing because none is written, said where it is taken.
+ * A hand whose drawing does not state enough has none: VG10 gives no cup height, and its cups are on arms that are turned by hand.
  */
-const shape = (/** @type {any} */ { mass, box: [x, y, z], finger: [length, thickness, width], why, left, source }) => Object.freeze({
-  read: '2027-01-01', why, left, source,
-  values: { mass, position: { z: tenth(z + length) }, hand: { body: { kind: HAND_BODY_KIND.BOX, size: [x, y, tenth(z)] }, fingers: { length, thickness, width }, look: HAND_LOOK.LINKS } },
+const jawShape = (/** @type {any} */ { mass, box: [x, y, z], finger: [length, thickness, width], look, swing, why, left, source }) => Object.freeze({
+  read: READ_2027, why, left, source,
+  values: { mass, position: { z: tenth(z + length) }, hand: { body: { kind: HAND_BODY_KIND.BOX, size: [x, y, tenth(z)] }, fingers: { length, thickness, width }, look, ...(swing ? { swing } : {}) } },
 })
+const cupShape = (/** @type {any} */ { mass, box, cup, left, source }) => Object.freeze({
+  read: READ_2027, left, source, values: { mass, position: { z: tenth(box[2] + cup) }, hand: { body: { kind: HAND_BODY_KIND.BOX, size: box }, cupHeight: cup } },
+})
+/** The two versions of a hand on links: as it stands open (ADR-265), and with the way its tips go as it closes (ADR-266). */
+const linked = (/** @type {any} */ o) => Object.freeze([
+  jawShape({ ...o, look: HAND_LOOK.LINKS, swing: undefined, why: SIZE, left: o.left[0] }),
+  jawShape({ ...o, look: HAND_LOOK.LINKS, why: SWING, left: o.left[1] }),
+])
 /** What the coupling adds between the flange and the hand: the manual's TCP, 174 and 244, over its greatest height, 162.8 and 232.8. */
 const COUPLING = 11.2
 const ROBOTIQ_DRAWING = { ...ROBOTIQ, title: 'Robotiq 2F-85 / 2F-140 manual, Fig. 5-1 to 5-4 and 5.2.3' }
 const SIZE = 'The size of the housing and the fingers, the mass, and how the fingers move'
+const SWING = 'The fingertips come further out as the hand closes, and the checks count it'
+const KNUCKLE = 'The knuckle behind each finger, 11.4 mm out and 13.5 mm up from the housing, is left out.'
+const LINK_85 = 'The length of the link is from the ROS-Industrial description of the hand, for the manual does not give it.'
+const RG2 = 'https://onrobot.com/storage/datasheets/rg2/datasheet_rg2_v1.8_en.pdf'
+const RG2_LEFT = 'without rubber tips.'
+const RG2_OUT = 'The Quick Changer on the flange is left out, for the datasheet does not give its height, and so are the joints beside the top of each finger.'
+const CHANGER = 'The Quick Changer on the flange is left out, for the datasheet does not give its height.'
+const SGS = { title: 'Convum SGS series catalogue, outline drawing and mass table', url: 'https://www.convum.co.jp/product/catalog/sgs-j.pdf' }
+const FMG = { title: 'Schmalz Matrix Area Grippers FMG 180 × 60 data sheet, design and technical data', url: 'https://pimmedia.schmalz.com/MAM_Library/Dokumente/Datenblatt_Produktfamilie/0_/062/06292/Datasheet_Matrix%20Area%20Grippers%20FMG_en-EN.pdf' }
 
-/** `facts` are the keys of a tcp's `hand` declaration that this device fixes. */
+/** One pad of the SGS: the silencer stands out on one side, 54 mm from the middle on the drawing, and the box reaches as far on the other. */
+const sgs = (/** @type {string} */ pad, /** @type {number} */ cupDiameter, /** @type {number} */ cup, /** @type {number} */ mass) => row({
+  id: `convum-sgs-${pad.toLowerCase()}`, label: `Convum SGS ${pad}`, facts: { cupDiameter }, isNew: true, missing: null, source: SGS,
+  note: `One pad, ${cupDiameter} mm, with its ejector; not the swivelling kinds.`,
+  shapes: [cupShape({ mass, box: [108, 58, 48.5], cup, source: SGS, left: 'The silencer stands out on one side only: the housing is taken as wide on both. How far it does is measured on the drawing.' })],
+})
+/** The cups of an FMG come 10 mm out to hold: they are taken so all the time. */
+const fmg = (/** @type {number} */ n, /** @type {number} */ cupDiameter, /** @type {object} */ cups, /** @type {number} */ cup, /** @type {number} */ mass) => row({
+  id: `schmalz-fmg-${n}-${cupDiameter}`, label: `Schmalz FMG ${n} ⌀${cupDiameter}`, facts: { cupDiameter, cups }, isNew: true, missing: null, source: FMG,
+  note: `${n} cups of ${cupDiameter} mm on 180 × 60 mm. Each can be turned on alone; the checks want all of them on the part.`,
+  shapes: [cupShape({ mass, box: [180, 60, 130 - cup], cup, source: FMG, left: 'With the cups out, 10 mm further than at rest. The height of the cups is measured on the drawing. The plate to the flange is the user’s own and is left out; the plug stands 13 mm up beside it.' })],
+})
+
+/** `facts` are the keys of a tcp's `hand` declaration that this device fixes; `shapes` its versions with a size; `isNew`: the list never had it without one. */
 export const HAND_DEVICE_PRESETS_BY_KIND = Object.freeze({
   [GRIPPER_KIND.PARALLEL_JAW]: Object.freeze([
     row({ id: 'robotiq-2f85',  label: 'Robotiq 2F-85',  facts: { maxOpening: 85 },  note: 'Stroke 85 mm.',  missing: ROBOTIQ_MISSING, source: ROBOTIQ,
-      shape: shape({ mass: 0.921, box: [152.4, 75, 111.3 + COUPLING], finger: [38, 7.8, 22], why: SIZE, source: ROBOTIQ_DRAWING,
-        left: 'Open, with its coupling. Closing, the tips come up to 13.5 mm further out. The knuckle behind each finger, 11.4 mm out and 13.5 mm up from the housing, is left out.' }) }),
+      shapes: linked({ mass: 0.921, box: [152.4, 75, 111.3 + COUPLING], finger: [38, 7.8, 22], swing: { link: 57.1, travel: 13.5 }, source: ROBOTIQ_DRAWING,
+        left: [`Open, with its coupling. Closing, the tips come up to 13.5 mm further out. ${KNUCKLE}`, `With its coupling. ${KNUCKLE} ${LINK_85} Only the parallel grip: how the fingers wrap round a part is not told.`] }) }),
     row({ id: 'robotiq-2f140', label: 'Robotiq 2F-140', facts: { maxOpening: 140 }, note: 'Stroke 140 mm.', missing: ROBOTIQ_MISSING, source: ROBOTIQ,
-      shape: shape({ mass: 1.013, box: [207, 75, 144.2 + COUPLING], finger: [65.5, 7.8, 27], why: SIZE, source: ROBOTIQ_DRAWING,
-        left: 'Open, with its coupling. Closing, the tips come up to 23.1 mm further out. The knuckle behind each finger, 11.4 mm out and 13.5 mm up from the housing, is left out.' }) }),
+      shapes: linked({ mass: 1.013, box: [207, 75, 144.2 + COUPLING], finger: [65.5, 7.8, 27], swing: { link: 100, travel: 23.1 }, source: ROBOTIQ_DRAWING,
+        left: [`Open, with its coupling. Closing, the tips come up to 23.1 mm further out. ${KNUCKLE}`, `With its coupling. ${KNUCKLE} ${LINK_85} Only the parallel grip: how the fingers wrap round a part is not told.`] }) }),
     row({ id: 'onrobot-rg2',   label: 'OnRobot RG2',    facts: { minOpening: 0, maxOpening: 110 }, note: 'Total stroke 0–110 mm.', missing: null,
-      source: { title: 'OnRobot RG2 datasheet v1.8', url: 'https://onrobot.com/storage/datasheets/rg2/datasheet_rg2_v1.8_en.pdf' },
-      shape: shape({ mass: 0.78, box: [149, 36, 131.4], finger: [42.6, 7, 11.6], why: SIZE, source: { title: 'OnRobot RG2 datasheet v1.8, 1.3 and the work range', url: 'https://onrobot.com/storage/datasheets/rg2/datasheet_rg2_v1.8_en.pdf' },
-        left: 'Open, without rubber tips. Closing, the tips come up to 39 mm further out. The Quick Changer on the flange is left out, for the datasheet does not give its height, and so are the joints beside the top of each finger.' }) }),
+      source: { title: 'OnRobot RG2 datasheet v1.8', url: RG2 },
+      shapes: linked({ mass: 0.78, box: [149, 36, 131.4], finger: [42.6, 7, 11.6], swing: { link: 55, travel: 39.2 }, source: { title: 'OnRobot RG2 datasheet v1.8, 1.3 and the work range', url: RG2 },
+        left: [`Open, ${RG2_LEFT} Closing, the tips come up to 39 mm further out. ${RG2_OUT}`, `The hand ${RG2_LEFT} ${RG2_OUT}`] }) }),
+    row({ id: 'zimmer-gep2010', label: 'Zimmer GEP2010', facts: { minOpening: 12.8, maxOpening: 32.8 }, isNew: true, note: '10 mm stroke per jaw.', missing: null,
+      source: { title: 'Zimmer GEP2010IL data sheet, technical drawing', url: 'https://www.zimmer-group.com/fileadmin/pim/MER/GD/PG/MER_GD_PG_GEP2010IL-00-A__SEN__APD__V1.pdf' },
+      shapes: [jawShape({ mass: 0.31, box: [68.8, 26, 78], finger: [21.5, 10.5, 10], look: HAND_LOOK.RAIL, source: { title: 'Zimmer GEP2010IL data sheet, technical drawing', url: 'https://www.zimmer-group.com/fileadmin/pim/MER/GD/PG/MER_GD_PG_GEP2010IL-00-A__SEN__APD__V1.pdf' },
+        left: 'With its own jaws alone: fingers are the user’s to make, up to 80 mm long, so put in yours. The plug stands out 7.5 mm on one side only: the housing is taken as wide on both.' })] }),
   ]),
-  [GRIPPER_KIND.SUCTION]: Object.freeze([15, 30, 40].map(d => row({
-    id: `onrobot-vg10-${d}`, label: `OnRobot VG10 ⌀${d}`, facts: { cupDiameter: d },
-    note: `One cup, external diameter ${d} mm.`, missing: null, source: VG10,
-  }))),
+  [GRIPPER_KIND.SUCTION]: Object.freeze([
+    ...[15, 30, 40].map(d => row({ id: `onrobot-vg10-${d}`, label: `OnRobot VG10 ⌀${d}`, facts: { cupDiameter: d }, note: `One cup, external diameter ${d} mm.`, missing: null, source: VG10 })),
+    row({ id: 'onrobot-vgc10', label: 'OnRobot VGC10', facts: { cupDiameter: 30, cups: { x: 2, y: 2, pitchX: 35, pitchY: 35 } }, isNew: true, note: 'Four cups of 30 mm in its own holes.', missing: null, source: VGC10,
+      shapes: [cupShape({ mass: 0.814, box: [100, 100, 74.8], cup: 26.7, source: VGC10, left: `The height of the cups is measured on the drawing. ${CHANGER}` })] }),
+    row({ id: 'onrobot-vgp20', label: 'OnRobot VGP20', facts: { cupDiameter: 40, cups: { x: 4, y: 4, pitchX: 75, pitchY: 48 } }, isNew: true, note: 'Sixteen cups of 40 mm in four channels. Each channel can be turned on alone; the checks want all the cups on the part.', missing: null, source: VGP20,
+      shapes: [cupShape({ mass: 2.55, box: [264, 184, 63], cup: 29, source: VGP20, left: `The height of the cups and how far apart they are is measured on the drawing. ${CHANGER}` })] }),
+    sgs('PJG60', 60, 22.5, 0.477), sgs('PJG80', 80, 23.5, 0.52), sgs('PBG75', 75, 43.5, 0.527),
+    fmg(12, 20, { x: 6, y: 2, pitchX: 30, pitchY: 30 }, 24, 0.985), fmg(3, 50, { x: 3, y: 1, pitchX: 60 }, 28, 0.87), fmg(2, 100, { x: 2, y: 1, pitchX: 120 }, 30, 0.99),
+  ]),
 })
 
 /** The keys a device's row decides: one it does not state is taken off, not kept from the last device. */
 const DECIDED_KEYS = Object.freeze({
   camera: Object.freeze(['fovHalfAngles', 'fovHalfAngle', 'resolution', 'depthRange']),
   [GRIPPER_KIND.PARALLEL_JAW]: Object.freeze(['maxOpening', 'minOpening']),
-  [GRIPPER_KIND.SUCTION]: Object.freeze(['cupDiameter']),
+  [GRIPPER_KIND.SUCTION]: Object.freeze(['cupDiameter', 'cups']),
 })
 
 /**
@@ -121,7 +164,7 @@ export function handDevicePresetsFor(kind) {
 
 /**
  * The declaration with this device's values. What the device does not decide
- * (finger clearance, the hand's shape) stays as it was.
+ * (finger clearance, the hand's shape) stays as it was; how the last one's tips come out as it closes does not (ADR-266).
  *
  * @param {'camera'|string} subject  'camera', or the hand's `GRIPPER_KIND`
  * @param {object} declaration
@@ -129,7 +172,7 @@ export function handDevicePresetsFor(kind) {
  */
 export function withDevice(subject, declaration, preset) {
   const next = { ...declaration }
-  for (const key of DECIDED_KEYS[subject]) delete next[key]
+  for (const key of [...DECIDED_KEYS[subject], 'swing']) delete next[key]
   return { ...next, ...JSON.parse(JSON.stringify(preset.facts)) }
 }
 

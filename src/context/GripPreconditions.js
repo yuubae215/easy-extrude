@@ -127,7 +127,7 @@ export function judgeHolds(p, layout, armOf, { enclosed, holds } = { enclosed: [
 
 /** One of the two places, as the survey is asked about it. */
 const placeAsked = (p, { target, r, arm, obstacles }, grips, { center, rotation }) => ({
-  arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), grips, part: { ref: p.target, size: target.size, center, rotation },
+  arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), closedOn: r.closedOn, grips, part: { ref: p.target, size: target.size, center, rotation },
   obstacles, clearance: p.clearance ?? 0, straight: p.preGraspDistance ?? null,
 })
 

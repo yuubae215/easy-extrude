@@ -61,6 +61,10 @@ export const EQUIPMENT_FIELDS = Object.freeze({
     { path: 'hand.minOpening', label: 'Min opening', unit: 'mm', when: isJaw, clears: true },
     { path: 'hand.cupDiameter', label: 'Cup diameter', unit: 'mm', when: isCup },
     { path: 'hand.cupHeight', label: 'Cup height', unit: 'mm', when: isCup },
+    { path: 'hand.cups.x', label: 'Cups along x', when: isCup, clears: true },
+    { path: 'hand.cups.y', label: 'Cups along y', when: isCup, clears: true },
+    { path: 'hand.cups.pitchX', label: 'Middle to middle along x', unit: 'mm', when: isCup, clears: true },
+    { path: 'hand.cups.pitchY', label: 'Middle to middle along y', unit: 'mm', when: isCup, clears: true },
     { path: 'hand.sealTiltTolerance', label: 'Tilt the cup still seals at', unit: '°', scale: DEGREES, when: isCup },
     { path: 'hand.body.kind', label: 'Housing', words: [HAND_BODY_KIND.CYLINDER, HAND_BODY_KIND.BOX] },
     { path: 'hand.body.radius', label: 'Housing radius', unit: 'mm', when: hasBody(HAND_BODY_KIND.CYLINDER) },
@@ -72,6 +76,8 @@ export const EQUIPMENT_FIELDS = Object.freeze({
     { path: 'hand.fingers.thickness', label: 'Finger thickness', unit: 'mm', when: isJaw },
     { path: 'hand.fingers.width', label: 'Finger width', unit: 'mm', when: isJaw },
     { path: 'hand.look', label: 'Fingers move on', words: Object.values(HAND_LOOK), when: isJaw, clears: true },
+    { path: 'hand.swing.link', label: 'Length of the swinging link', unit: 'mm', when: isJaw, clears: true },
+    { path: 'hand.swing.travel', label: 'Tips come out on closing', unit: 'mm', when: isJaw, clears: true },
     { path: 'hand.drive.kind', label: 'Driven by', words: v => (isCup(v) ? [DRIVE.VACUUM] : JAW_DRIVES) },
     { path: 'hand.drive.speed', label: 'Speed of one finger', unit: 'mm/s', when: v => isJaw(v) && hasDrive(v) },
     { path: 'hand.drive.delay', label: 'Delay before it moves', unit: 's', when: hasDrive },
@@ -110,10 +116,10 @@ const isModel = (/** @type {EquipmentRow} */ row, /** @type {string} */ model) =
 
 // ── The rows ──────────────────────────────────────────────────────────────────
 
-/** Rows that come with the app, from the makers' own pages (ADR-197). None is ever changed: version 2 of a hand is the one with its size (ADR-265). @type {readonly EquipmentRow[]} */
+/** Rows that come with the app, from the makers' own pages (ADR-197). None is ever changed: version 2 of a hand is the one with its size (ADR-265), version 3 the one whose tips come out as it closes (ADR-266). @type {readonly EquipmentRow[]} */
 export const BUILT_IN = Object.freeze([
   ...Object.values(ROBOT_MODELS).map(m => ({ kind: EQUIPMENT_KIND.ARM, model: m.name, rev: 1, on: '2026-12-31', basis: /** @type {const} */ ('asserted'), from: 'The arm this app draws and calculates with', values: { robotModel: m.id } })),
-  ...Object.entries(HAND_DEVICE_PRESETS_BY_KIND).flatMap(([kind, presets]) => presets.flatMap(p => [builtIn(EQUIPMENT_KIND.HAND, p, { hand: { kind, ...p.facts } }), ...(p.shape ? [shaped(p, kind)] : [])])),
+  ...Object.entries(HAND_DEVICE_PRESETS_BY_KIND).flatMap(([kind, presets]) => presets.flatMap(p => [...(p.isNew ? [] : [builtIn(EQUIPMENT_KIND.HAND, p, { hand: { kind, ...p.facts } })]), ...(p.shapes ?? []).map((/** @type {any} */ shape, /** @type {number} */ i) => shaped(p, shape, kind, p.isNew ? i + 1 : i + 2))])),
   ...CAMERA_DEVICE_PRESETS.map(p => builtIn(EQUIPMENT_KIND.CAMERA, p, { camera: p.facts })),
 ])
 /** @returns {EquipmentRow} */
@@ -121,8 +127,8 @@ function builtIn(/** @type {EquipmentKind} */ kind, /** @type {any} */ { label, 
   return { kind, model: label, rev: 1, on: source.read, basis: 'asserted', from: source.title, url: source.url, note: [note, missing].filter(Boolean).join(' '), values }
 }
 /** The same device with its size. @returns {EquipmentRow} */
-function shaped(/** @type {any} */ { label, note, missing, facts, shape: { values, why, left, source, read } }, /** @type {any} */ kind) {
-  return { kind: EQUIPMENT_KIND.HAND, model: label, rev: 2, on: read, basis: 'asserted', from: source.title, url: source.url, why, note: [note, left, missing].filter(Boolean).join(' '), values: { ...values, hand: { kind, ...facts, ...values.hand } } }
+function shaped(/** @type {any} */ { label, note, missing, facts }, /** @type {any} */ { values, why, left, source, read }, /** @type {any} */ kind, /** @type {number} */ rev) {
+  return { kind: EQUIPMENT_KIND.HAND, model: label, rev, on: read, basis: 'asserted', from: source.title, url: source.url, ...(why ? { why } : {}), note: [note, left, missing].filter(Boolean).join(' '), values: { ...values, hand: { kind, ...facts, ...values.hand } } }
 }
 export const isBuiltIn = (/** @type {EquipmentRow} */ row) => BUILT_IN.some(b => b.kind === row.kind && b.rev === row.rev && isModel(b, row.model))
 
@@ -262,7 +268,7 @@ export function valuesIn(doc, ref) {
  * Taking a row for one arm, hand or camera: every line of it, and the document after. A value the project
  * decides (a variable, a decision, what is worked out from one) is never written over. A fact the entity
  * reads takes the number, unless another thing reads it too: then the number is written here alone. The housing and
- * the fingers are the device itself (ADR-265): where the row states both, a formula there gives way to another number.
+ * the fingers, or the cups, are the device itself (ADR-265): where the row states both, a formula there gives way to another number.
  * @param {ContextDoc} doc @param {string} ref @param {EquipmentRow} row
  * @returns {{lines: TakeLine[], doc: ContextDoc, refusal: string|null}}
  */
@@ -278,7 +284,7 @@ export function planTake(doc, ref, row) {
     entity = withAt(entity, whole, undefined)
     if (whole === 'hand') lines.push({ path: 'hand', label: 'Everything else said of the hand before', what: 'gone', now: '', then: undefined })
   }
-  const wholeShape = at(row.values, 'hand.body') !== undefined && at(row.values, 'hand.fingers') !== undefined
+  const wholeShape = at(row.values, 'hand.body') !== undefined && (at(row.values, 'hand.fingers') ?? at(row.values, 'hand.cupHeight')) !== undefined
   const another = !old.equipment || nameKey(old.equipment.model) !== nameKey(row.model)
   const others = new Set(factPathsIn(entitiesOf(doc).filter(e => e !== old)).map(path => path.split('.')[0]))
   for (const field of EQUIPMENT_FIELDS[row.kind]) {

@@ -9,8 +9,8 @@
  * @module context/PoseEvidence
  */
 
-import { armCheckPose } from './SensingCheckOffers.js'
-import { readAround, readRobot } from './ArmPreconditions.js'
+import { armCheckPose, heldWidthOf } from './SensingCheckOffers.js'
+import { handOn, readAround, readRobot } from './ArmPreconditions.js'
 import { AT, readHold } from './GripPreconditions.js'
 import { tcpUnder } from './WristCamera.js'
 import { readTarget } from './SensingPreconditions.js'
@@ -20,7 +20,6 @@ import { HELD_PART } from '../robotics/gripSurvey.js'
 import { PHASE } from '../robotics/approachSurvey.js'
 import { axesOf, isOwnPart, posedParts } from '../robotics/armBody.js'
 import { partPutDown } from '../domain/putPlace.js'
-import { handTipZ } from '../domain/robotHand.js'
 import { isAnswer, PROOF_CONTRACT_VERSION, PROOF_QUESTION, solidOf } from './ProofContract.js'
 
 const QUESTION = PROOF_QUESTION.POSE_IS_CLEAR
@@ -68,11 +67,11 @@ export function poseClaimOf(check) {
  */
 export function poseQuestion(check, layout, armOf, unseen) {
   const { predicate: p, detail: d } = check
-  const { joints } = armCheckPose(check)
+  const { joints } = armCheckPose(check), { width } = heldWidthOf(check)
   // Imported shapes are looked at as boxes, and only once the document alone gave a yes.
   const enclosed = d.asBox ? unseen.flatMap(b => (b.corners?.length ? [{ name: b.name, corners: b.corners }] : [])) : []
-  const { r, arm, obstacles, part, held } = surroundingsOf(check, layout, armOf, enclosed)
-  const posed = posedParts(arm.body, held ? [...r.tool, held] : r.tool, r.base, joints), last = posed.turning(0)
+  const { r, arm, obstacles, part, held } = surroundingsOf(check, layout, armOf, enclosed), tool = width === undefined ? r.tool : handOn(r, width).tool
+  const posed = posedParts(arm.body, held ? [...tool, held] : tool, r.base, joints), last = posed.turning(0)
   const moving = [...posed.fixed, ...last.arm, ...last.tool]
   const keepAway = d.lookDistance === undefined ? p.clearance ?? 0 : 0
   const standing = obstacles.map(o => ({ name: o.ref, ...solidOf(o.box), keepAway: o.clearance ?? keepAway }))
@@ -103,7 +102,7 @@ function surroundingsOf({ predicate: p, detail: d }, layout, armOf, enclosed) {
   const { r, arm, obstacles, target, put } = /** @type {any} */ (readHold(p, layout, armOf, { enclosed }))
   if (d.carry) {
     const { held, size, pick, put: down, touch, legs } = d.carry.cycle, phase = touch ? legs[touch.leg].phase : LEG.CARRY
-    if (phase === LEG.CARRY) return { r, arm, obstacles, part: null, held: heldInFlange(held, size, handTipZ(r.hand)) }
+    if (phase === LEG.CARRY) return { r, arm, obstacles, part: null, held: heldInFlange(held, size, handOn(r, d.carry.cycle.width).handLength) }
     const stand = phase === LEG.TO_PART ? pick : down
     return { r, arm, obstacles, held: null, part: { box: boxAt(stand.center, stand.rotation, size), mayTouch: () => false } }
   }

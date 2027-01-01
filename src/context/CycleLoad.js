@@ -22,7 +22,8 @@ import { MalformedSensingPredicate } from './SensingPreconditions.js'
 import { readHold } from './GripPreconditions.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { readMotion } from '../domain/robotMotion.js'
-import { handTipZ } from '../domain/robotHand.js'
+import { cupsReach } from '../domain/robotHand.js'
+import { handOn } from './ArmPreconditions.js'
 import { MASS_DECLARATION_STATE, resolveMassProperties } from '../domain/targetMass.js'
 import { LEG, TURNS, turnOf } from '../robotics/cyclePath.js'
 import { letGoTime, paceOf, pressTime, travelTime } from '../robotics/cycleTiming.js'
@@ -99,7 +100,7 @@ export function readLoads(carry, layout, armOf, enclosed = []) {
   if (blockedBy.length) return { blockedBy }
   const momentsOf = (/** @type {any} */ cycle, more = {}) => loadsOnTheWay({
     cycle, dh: arm.dh, baseRotation: r.base.rotation, middle: centerOfMass.local, mass: mass.kg,
-    handLength: handTipZ(r.hand), gripDepth: carry.gripDepth ?? null, fingerWidth: cup ? null : r.hand.fingers.width, cupDiameter: cup ? r.hand.cupDiameter : null, motion: /** @type {any} */ (motion), ...more,
+    handLength: handOn(r, cycle.width).handLength, gripDepth: carry.gripDepth ?? null, fingerWidth: cup ? null : r.hand.fingers.width, cupDiameter: cup ? r.hand.cupDiameter : null, cups: cup ? cupsReach(r.hand) : null, motion: /** @type {any} */ (motion), ...more,
   })
   return { read, hold: r.hand.hold, momentsOf }
 }

@@ -17,7 +17,7 @@ import { pictureCheckOf } from './WristCamera.js'
 import { readHold } from './GripPreconditions.js'
 import { planFor } from './CarryPreconditions.js'
 import { between, fallFrom, LEG } from '../robotics/cyclePath.js'
-import { handTipZ } from '../domain/robotHand.js'
+import { handOn } from './ArmPreconditions.js'
 
 /**
  * @typedef {{kind: 'none', why: 'cannot_take', checks: string[], robot: string, tcp: string, target: string, width: null, index: number, cycle: {size: object, pick: object}, joints: number[]|null, place: import('./SupplySurvey.js').AskedPlace}} StillPlan
@@ -84,7 +84,7 @@ export function* planCycleFor({ asked, answerOf, predicateOf, layout, armOf, uns
 
 /** The slip with how far the part falls from there. @param {import('../robotics/cyclePath.js').Cycle} cycle @param {import('../robotics/gripLoad.js').Slip|null|undefined} slip @param {any} read  of `readHold` @returns {PlayedSlip|null} */
 export function fallenFrom(cycle, slip, { arm, r, obstacles }) {
-  return slip ? { ...slip, fall: slip.phase === LEG.LIFT ? 0 : fallFrom(cycle, poseAt(cycle, slip), { body: arm.body, base: r.base, handLength: handTipZ(r.hand), obstacles }) } : null
+  return slip ? { ...slip, fall: slip.phase === LEG.LIFT ? 0 : fallFrom(cycle, poseAt(cycle, slip), { body: arm.body, base: r.base, handLength: handOn(r, cycle.width).handLength, obstacles }) } : null
 }
 
 /** The arm at a share of one leg. */

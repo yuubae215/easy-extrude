@@ -30,7 +30,7 @@ import { continueFrom, stopBetween, whyNoPose } from './cannotMove.js'
 import { isOwnPart, posedParts, selfHit, selfPair, touches, axesOf, placeBetween } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { mmToM } from '../domain/worldUnits.js'
-import { strokeTakes } from '../domain/robotHand.js'
+import { cupMiddles, strokeTakes } from '../domain/robotHand.js'
 import { GRIPPER_KIND } from '../context/GraspDeclarationCatalog.js'
 
 export const LEAN_STEP_DEG = 15
@@ -57,10 +57,10 @@ const crossOf = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z,
 
 /**
  * @typedef {{x:number,y:number,z:number}} Vec3
- * @typedef {{approach: Vec3, closing: Vec3, tip: Vec3, lean: number}} Grip
+ * @typedef {{approach: Vec3, closing: Vec3, tip: Vec3, lean: number, width?: number}} Grip
  *   In the part's frame: the way the hand points, the way the jaw closes (the flange's X),
  *   where the fingertips or the cup face stand (mm from the part's centre), and how far the
- *   hand leans from the nearest face, degrees.
+ *   hand leans from the nearest face, degrees; `width`: of the part between the fingers, mm, none for a cup.
  */
 
 /**
@@ -85,19 +85,21 @@ function jawWays(hand, size, gripDepth) {
       const out = Math.min(Math.abs(c) < 1e-9 ? Infinity : size[u] / 2 / Math.abs(c), Math.abs(s) < 1e-9 ? Infinity : size[v] / 2 / Math.abs(s))
       if (2 * out < gripDepth) continue   // the part ends before the fingers are that deep
       const off = deg % 90
-      for (const sign of [1, -1]) ways.push({ approach, closing: unit(across, sign), tip: times(approach, gripDepth - out), lean: Math.min(off, 90 - off) })
+      for (const sign of [1, -1]) ways.push({ approach, closing: unit(across, sign), tip: times(approach, gripDepth - out), lean: Math.min(off, 90 - off), width: size[across] })
     }
     return ways
   })
 }
 
 function cupWays(hand, size) {
+  // Every cup sits on the face, all round (ADR-266).
+  const middles = cupMiddles(hand), r = hand.cupDiameter / 2, hair = 1e-6
+  const sits = (/** @type {number} */ turn, /** @type {number} */ u, /** @type {number} */ v) => middles.every(({ x, y }) => Math.abs(x * Math.cos(turn) - y * Math.sin(turn)) + r <= u / 2 + hair && Math.abs(x * Math.sin(turn) + y * Math.cos(turn)) + r <= v / 2 + hair)
   return AXES.flatMap(axis => {
     const [u, v] = AXES.filter(a => a !== axis)
-    if (Math.min(size[u], size[v]) < hand.cupDiameter) return []
-    return [1, -1].flatMap(sign => Array.from({ length: CUP_TURNS }, (_, k) => {
-      const turn = k * 2 * Math.PI / CUP_TURNS
-      return { approach: unit(axis, -sign), closing: mix(unit(u), Math.cos(turn), unit(v), Math.sin(turn)), tip: unit(axis, sign * size[axis] / 2), lean: 0 }
+    return [1, -1].flatMap(sign => Array.from({ length: CUP_TURNS }, (_, k) => k * 2 * Math.PI / CUP_TURNS).flatMap(turn => {
+      // The flange's Y is across its X the other way round on the face below.
+      return !sits(turn, size[u], size[v]) ? [] : { approach: unit(axis, -sign), closing: mix(unit(u), Math.cos(turn), unit(v), Math.sin(turn)), tip: unit(axis, sign * size[axis] / 2), lean: 0 }
     }))
   })
 }
@@ -133,11 +135,15 @@ export const solutionsForFlange = (arm, base, flange) => inverseKinematics(arm.d
  * @property {{position: Vec3, rotation: object}} base  world, mm
  * @property {object[]} tool        `armBody.toolBody(...)`, the jaw open
  * @property {number} handLength    flange to fingertips or cup face, mm
+ * @property {((width: number) => {tool: object[], handLength: number})|null} [closedOn]  both of a hand whose tips come out as it closes (ADR-266), by the width it takes
  * @property {{ref: string, center: Vec3, rotation: object, size: Vec3}} part  where it stands
  * @property {Array<{ref: string, box: object, clearance?: number}>} obstacles  without the part
  * @property {number} clearance     mm, for the arm, the hand and the held part
  * @property {number|null} straight how far the hand goes straight away from there, mm; null = not asked
  */
+
+/** What is asked, with the hand as this way to hold has it. @template {{closedOn?: HoldInput['closedOn']}} T @param {T} o @param {{width?: number}} grip @returns {T} */
+export const heldBy = (o, { width }) => (o.closedOn && width !== undefined ? { ...o, ...o.closedOn(width) } : o)
 
 /**
  * One place, asked one way to hold at a time: every arm pose that holds the part there, followed
@@ -174,10 +180,11 @@ export function holdsAt(o) {
     return carried.get(key)
   }
   return function* (grip, nth) {
+    const { tool: inHand, handLength } = heldBy(o, grip)
     const z = rotateVec3(grip.approach, rotation)
     const x = rotateVec3(grip.closing, rotation)
     const tip = mix(center, 1, rotateVec3(grip.tip, rotation), 1)
-    const flange = (/** @type {number} */ back) => ({ origin: mix(tip, 1, z, -o.handLength - back), x, z })
+    const flange = (/** @type {number} */ back) => ({ origin: mix(tip, 1, z, -handLength - back), x, z })
     const solutions = (/** @type {number} */ back) => solutionsForFlange(o.arm, o.base, flange(back)), starts = solutions(0)
     const targetAt = (/** @type {number} */ back) => flangeInBase(o.base, flange(back)), away = times(z, -1)
     if (starts.length === 0) yield { phase: NO_POSE, by: null, part: null, stoppedAt: null, stuck: { ...whyNoPose(o.arm, targetAt(0)), along: null, of: o.straight, tip, away } }
@@ -185,24 +192,24 @@ export function holdsAt(o) {
       const { pose, stop } = stopBetween(o.arm, targetAt, q, gets, fails)
       return { stoppedAt: pose, stuck: { ...stop, of: o.straight, tip, away } }
     }
-    for (const start of nth === undefined ? starts : [starts[nth]]) yield follow(start, solutions, z, stopsAfter)
+    for (const start of nth === undefined ? starts : [starts[nth]]) yield follow(start, solutions, z, stopsAfter, inHand)
   }
 
-  function follow(/** @type {number[]} */ start, /** @type {(back: number) => number[][]} */ solutions, /** @type {Vec3} */ approach, /** @type {(q: number[], gets: number, fails: number) => {stoppedAt: number[], stuck: Stuck}} */ stopsAfter) {
-    let hit = hitAt(start)
+  function follow(/** @type {number[]} */ start, /** @type {(back: number) => number[][]} */ solutions, /** @type {Vec3} */ approach, /** @type {(q: number[], gets: number, fails: number) => {stoppedAt: number[], stuck: Stuck}} */ stopsAfter, /** @type {object[]} */ inHand) {
+    let hit = hitAt(start, inHand)
     if (hit) return { phase: PHASE.AT_PART, ...hit, stoppedAt: start }
     const line = [start]
     for (let k = 1; k <= steps; k++) {
       const next = continueFrom(line.at(-1), solutions(o.straight * k / steps), o.arm.jointLimits)
       if (!next) return { phase: PHASE.LINE, by: null, part: null, ...stopsAfter(line.at(-1), o.straight * (k - 1) / steps, o.straight * k / steps) }
       line.push(next)
-      if ((hit = hitAt(next))) return { phase: PHASE.LINE, ...hit, stoppedAt: next }
+      if ((hit = hitAt(next, inHand))) return { phase: PHASE.LINE, ...hit, stoppedAt: next }
     }
     const by = runsInto(approach)
     return by === null ? { line } : { phase: PHASE.LINE, by, part: HELD_PART, stoppedAt: start }
   }
-  function hitAt(/** @type {number[]} */ q) {
-    const posed = posedParts(o.arm.body, o.tool, o.base, q)
+  function hitAt(/** @type {number[]} */ q, /** @type {object[]} */ inHand) {
+    const posed = posedParts(o.arm.body, inHand, o.base, q)
     const { arm, tool } = posed.turning(0)
     const holds = (/** @type {{part: string}} */ p) => p.part === 'tool finger' || p.part === 'tool cup'
     return firstHit(asked, [...posed.fixed, ...arm, ...tool.filter(p => !holds(p))], tool.filter(holds)) ?? selfHit(o.arm.body, o.base, [...posed.fixed, ...arm, ...tool])
@@ -234,13 +241,13 @@ export function surveyGrips(o) {
     if (furthest.line) {
       result.ok++
       result.okAt.push(i)
-      result.example ??= { joints: furthest.line[0], lean: grip.lean }
+      result.example ??= { joints: furthest.line[0], lean: grip.lean, ...widthOf(o, grip) }
       continue
     }
     const key = JSON.stringify([furthest.phase, furthest.by, furthest.part, furthest.stuck?.why])
-    const row = stopped.get(key) ?? { phase: furthest.phase, by: furthest.by, part: furthest.part, directions: 0, joints: furthest.stoppedAt, ...(furthest.stuck ? { stuck: furthest.stuck } : {}) }
+    const row = stopped.get(key) ?? { phase: furthest.phase, by: furthest.by, part: furthest.part, directions: 0, joints: furthest.stoppedAt, ...widthOf(o, grip), ...(furthest.stuck ? { stuck: furthest.stuck } : {}) }
     row.directions++
-    if (furthest.stuck?.along > row.stuck?.along) Object.assign(row, { joints: furthest.stoppedAt, stuck: furthest.stuck })
+    if (furthest.stuck?.along > row.stuck?.along) Object.assign(row, { joints: furthest.stoppedAt, stuck: furthest.stuck, ...widthOf(o, grip) })
     stopped.set(key, row)
   }
   const most = (a, b) => b.directions - a.directions
@@ -257,7 +264,7 @@ export function surveyGrips(o) {
  * side of the base (ADR-255 D8). It chooses what is SHOWN, after every way has failed; no answer reads it.
  * @param {HoldInput & {grips: Grip[]}} o  asked already, and none of them works
  * @returns {Nearly|null}  null = nothing is touched: the arm has no pose there, or cannot go on
- * @typedef {{joints: number[], phase: string, by: string, part: string, short: number|null, lean: number, place: Vec3}} Nearly
+ * @typedef {{joints: number[], phase: string, by: string, part: string, short: number|null, lean: number, width?: number, place: Vec3}} Nearly
  *   `short`: how much room is missing, mm, null = more than `NEARLY_WITHIN`; `by` / `part`: the two that touch last as the room shrinks; `place`: where, world
  */
 export function nearestTouch(o) {
@@ -283,8 +290,11 @@ export function nearestTouch(o) {
     .sort((a, b) => Number(b.elbowUp) - Number(a.elbowUp) || a.grip.lean - b.grip.lean || Number(b.wristIn) - Number(a.wristIn))
   if (!rank.length) return null
   const [{ stop: { phase, by, part, stoppedAt }, short, grip }] = rank
-  return { joints: stoppedAt, phase, by, part, short, lean: grip.lean, place: placeOf(o, stoppedAt, part, by) }
+  return { joints: stoppedAt, phase, by, part, short, lean: grip.lean, ...widthOf(o, grip), place: placeOf(heldBy(o, grip), stoppedAt, part, by) }
 }
+
+/** How wide the fingers are apart there, for whoever shows the pose: only of a hand that is another one then. */
+const widthOf = (/** @type {HoldInput} */ o, /** @type {Grip} */ { width }) => (o.closedOn ? { width } : {})
 
 /** Where in the world the two touch, or come too near; the part in the hand is pointed at itself. */
 function placeOf(o, joints, name, by) {

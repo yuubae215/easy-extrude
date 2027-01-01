@@ -46,7 +46,7 @@ export function planFor(p, { target, r, arm, put, obstacles }, start) {
   const puts = put.turns.map(turn => partPutDown(put.pose, size, turn)).map(({ position, rotation }) => ({ center: position, rotation }))
     .filter(at => standsInTheWay({ ...at, size }, obstacles).length === 0)
   return planCycle({
-    arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), grips: waysToHold(r.hand, size, p.gripDepth ?? 0), puts, obstacles,
+    arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), closedOn: r.closedOn, grips: waysToHold(r.hand, size, p.gripDepth ?? 0), puts, obstacles,
     part: { ref: p.target, center: target.center, rotation: target.rotation, size },
     clearance: p.clearance ?? 0, straight: p.preGraspDistance, start, maxTurn: p.maxTurn == null ? null : p.maxTurn * DEG,
   })
@@ -77,7 +77,7 @@ export function judgeCarry(p, layout, armOf, { enclosed, poses: known } = { encl
   if (cycle === null) return { pass: false, violations: [{ kind: 'turns_too_far', ...about, turn: turnIn(leastTurn), maxTurn: p.maxTurn }], detail: { ...detail, ok: 0, example: null } }
   const { touch, legs } = cycle, moves = legs.filter(l => MOVES.includes(l.phase))
   const [from, to] = (touch ? legs[touch.leg] : legs.find(l => l.phase === LEG.CARRY)).points
-  const example = { joints: between(from, to, touch?.at ?? 0.5), turn: turnIn(Math.max(...moves.map(m => turnOf(m.points[0], m.points[1])))), lean: cycle.lean }
+  const example = { joints: between(from, to, touch?.at ?? 0.5), turn: turnIn(Math.max(...moves.map(m => turnOf(m.points[0], m.points[1])))), lean: cycle.lean, ...(read.r.closedOn ? { width: cycle.width } : {}) }
   return { pass: touch === null, violations: touch ? [{ kind: 'touches_on_the_way', ...about, phase: legs[touch.leg].phase, by: touch.by, part: touch.part }] : [], detail: { ...detail, ok: touch ? 0 : 1, example } }
 }
 

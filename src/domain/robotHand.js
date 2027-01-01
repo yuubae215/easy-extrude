@@ -55,6 +55,11 @@ export const JAW_DRIVES = Object.freeze([DRIVE.PNEUMATIC, DRIVE.ELECTRIC])
 /** How the housing of a jaw is drawn (ADR-265), a picture only. Any other name is drawn as a rail and kept as it is. */
 export const HAND_LOOK = Object.freeze({ RAIL: 'rail', LINKS: 'links' })
 
+/**
+ * Cups in rows (ADR-266): `x` of them along the flange's X and `y` along its Y, their middles this far apart, about the flange's axis.
+ * @typedef {{x: number, y: number, pitchX?: number, pitchY?: number}} CupRows
+ */
+
 /** Housing shapes — a closed union; a mesh would be a new kind (ADR-152 案 C). */
 export const HAND_BODY_KIND = Object.freeze({ CYLINDER: 'cylinder', BOX: 'box' })
 
@@ -163,6 +168,27 @@ function readSpread(spread, errors) {
 }
 
 /**
+ * Fingers that swing on links (ADR-266): how long the link is, and how much further out the tips come from wide open to closed.
+ * Both together; without them the tips stay where they are, as on a rail.
+ */
+function readSwing(swing, raw, errors) {
+  if (swing === undefined || swing === null) return null
+  const { link, travel } = swing, half = (raw.maxOpening - (raw.minOpening ?? 0)) / 2
+  if (!isPos(link) || !isPos(travel)) errors.push('hand.swing needs link > 0 and travel > 0 together (mm)')
+  else if (raw.fingers == null) errors.push('hand.swing needs the housing and the fingers')
+  else if (!(half > 0) || Math.hypot(half, travel) > 2 * link) errors.push('hand.swing: a link this short cannot bring the fingers from wide open to closed')
+  return { link, travel }
+}
+
+function readCups(cups, diameter, errors) {
+  if (cups === undefined || cups === null) return null
+  const counts = [cups.x, cups.y].every(n => Number.isInteger(n) && n >= 1)
+  const apart = [[cups.x, cups.pitchX], [cups.y, cups.pitchY]].every(([n, pitch]) => (pitch === undefined ? n === 1 : isPos(pitch) && pitch >= diameter))
+  if (!counts || !apart) errors.push('hand.cups needs how many along x and y, and how far apart their middles are (mm), no less than the cup is wide')
+  return { x: cups.x, y: cups.y, ...(cups.pitchX !== undefined ? { pitchX: cups.pitchX } : {}), ...(cups.pitchY !== undefined ? { pitchY: cups.pitchY } : {}) }
+}
+
+/**
  * **The single resolution point** for "which hand does this tcp carry" (§1.1).
  * Never throws on stored content — a broken hand comes back MALFORMED with
  * reasons (原則 #11).
@@ -196,17 +222,17 @@ export function resolveHand(raw) {
     }
     if ((body === null) !== (fingers === null)) errors.push('hand: declare body and fingers together (or neither) — half a shape cannot be placed')
     if (raw.look != null && (typeof raw.look !== 'string' || raw.look === '')) errors.push('hand.look must be a name')
-    const hold = readHold(raw.hold, errors), drive = readDrive(raw.drive, errors), spread = readSpread(raw.spread, errors)
+    const hold = readHold(raw.hold, errors), drive = readDrive(raw.drive, errors), spread = readSpread(raw.spread, errors), swing = readSwing(raw.swing, raw, errors)
     hand = { kind: raw.kind, maxOpening: raw.maxOpening, ...(raw.minOpening != null ? { minOpening: raw.minOpening } : {}),
-      ...(raw.fingerClearance != null ? { fingerClearance: raw.fingerClearance } : {}), ...(raw.look != null ? { look: raw.look } : {}),
+      ...(raw.fingerClearance != null ? { fingerClearance: raw.fingerClearance } : {}), ...(raw.look != null ? { look: raw.look } : {}), ...(swing ? { swing } : {}),
       ...(body ? { body } : {}), ...(fingers ? { fingers } : {}), ...(hold ? { hold } : {}), ...(drive ? { drive } : {}), ...(spread ? { spread } : {}) }
   } else {
     if (!isPos(raw.cupDiameter)) errors.push('hand.cupDiameter must be a number > 0 (mm)')
     if (raw.sealTiltTolerance != null && !isNonNeg(raw.sealTiltTolerance)) errors.push('hand.sealTiltTolerance must be a number ≥ 0 (rad)')
     if (raw.cupHeight != null && !isPos(raw.cupHeight)) errors.push('hand.cupHeight must be a number > 0 (mm)')
     if ((body === null) !== (raw.cupHeight == null)) errors.push('hand: declare body and cupHeight together (or neither)')
-    const hold = readHold(raw.hold, errors), drive = readVacuum(raw.drive, errors)
-    hand = { kind: raw.kind, cupDiameter: raw.cupDiameter,
+    const hold = readHold(raw.hold, errors), drive = readVacuum(raw.drive, errors), cups = readCups(raw.cups, raw.cupDiameter, errors)
+    hand = { kind: raw.kind, cupDiameter: raw.cupDiameter, ...(cups ? { cups } : {}),
       ...(raw.sealTiltTolerance != null ? { sealTiltTolerance: raw.sealTiltTolerance } : {}),
       ...(body ? { body } : {}), ...(raw.cupHeight != null ? { cupHeight: raw.cupHeight } : {}),
       ...(hold ? { hold } : {}), ...(drive ? { drive } : {}) }
@@ -238,6 +264,54 @@ export function bodyLength(body) {
 export function handTipZ(hand) {
   const palm = bodyLength(hand.body)
   return hand.kind === GRIPPER_KIND.SUCTION ? palm + hand.cupHeight : palm + hand.fingers.length
+}
+
+/** The links' turn: how far from straight out each stands, closed and wide open. One link of a parallelogram carries the fingertip round a circle. */
+function turnsOf({ swing: { link, travel }, maxOpening, minOpening = 0 }) {
+  const half = (maxOpening - minOpening) / 2, way = Math.atan2(travel, half), turn = Math.asin(Math.hypot(half, travel) / 2 / link)
+  return { closed: way - turn, open: way + turn }
+}
+
+/**
+ * How much further out the fingertips are with the fingers this far apart than wide open, mm (ADR-266). 0 for a jaw on a rail.
+ * @param {object} hand  a resolved parallel jaw @param {number} opening  mm
+ */
+export function tipShift(hand, opening) {
+  if (!hand.swing) return 0
+  const { link } = hand.swing, { closed, open } = turnsOf(hand)
+  const beside = link * Math.sin(closed) + (opening - (hand.minOpening ?? 0)) / 2
+  return Math.sqrt(link ** 2 - beside ** 2) - link * Math.cos(open)
+}
+
+/** The furthest out the fingertips come between these two openings, mm: a link that passes straight out on the way is furthest there. */
+export function furthestShift(hand, wider, narrower) {
+  if (!hand.swing) return 0
+  const straight = (hand.minOpening ?? 0) - 2 * hand.swing.link * Math.sin(turnsOf(hand).closed)
+  return Math.max(tipShift(hand, wider), tipShift(hand, narrower), straight < wider && straight > narrower ? tipShift(hand, straight) : 0)
+}
+
+/** The middles of the cups from the flange's axis, mm. @returns {{x: number, y: number}[]} */
+export function cupMiddles({ cups }) {
+  if (!cups) return [{ x: 0, y: 0 }]
+  const along = (/** @type {number} */ n, pitch = 0) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * pitch)
+  return along(cups.x, cups.pitchX).flatMap(x => along(cups.y, cups.pitchY).map(y => ({ x, y })))
+}
+
+/**
+ * How far out cups in rows hold, as the radius of one cup that would hold as much with the same force in all, mm (ADR-266). `tip`: tipped over the
+ * side they stand nearer to, the outermost row pulls the hardest: x_max / Σx² of the moment each; `twist`: how far they are from the middle on average.
+ */
+export function cupsReach(hand) {
+  if (!hand.cups) return null
+  const middles = cupMiddles(hand), r = hand.cupDiameter / 2, mean = (/** @type {number[]} */ of) => of.reduce((sum, v) => sum + v, 0) / of.length
+  const over = ['x', 'y'].map(a => { const most = Math.max(...middles.map(m => m[a])); return most > 0 ? 2 * mean(middles.map(m => m[a] ** 2)) / most : 0 })
+  return { twist: Math.max(r, mean(middles.map(m => Math.hypot(m.x, m.y)))), tip: Math.max(r, Math.min(...over)) }
+}
+
+/** The rectangle the cups take up, mm. @returns {[number, number]} */
+export function cupsSpan(hand) {
+  const middles = cupMiddles(hand)
+  return /** @type {[number, number]} */ (['x', 'y'].map(a => 2 * Math.max(...middles.map(m => m[a])) + hand.cupDiameter))
 }
 
 /** Relative tolerance for "the mount agrees with the shape" — the same number core/ uses. */
@@ -305,7 +379,8 @@ export function wireGripperFromHand(hand) {
   }
   return {
     kind: hand.kind,
-    cupDiameter: mmToM(hand.cupDiameter),
+    // The contract knows one cup: of several it gets the circle round them all, which asks too much room, never too little (ADR-266).
+    cupDiameter: mmToM(2 * Math.max(...cupMiddles(hand).map(m => Math.hypot(m.x, m.y))) + hand.cupDiameter),
     ...(hand.sealTiltTolerance != null ? { sealTiltTolerance: hand.sealTiltTolerance } : {}),
     ...(body ? { body, cupHeight: mmToM(hand.cupHeight) } : {}),
     // N and a ratio — no length in either, so nothing to convert (ADR-156 D2).

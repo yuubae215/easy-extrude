@@ -1835,6 +1835,12 @@ export class GraspController {
     return { pose: robotId ? pose : null, robotId }
   }
 
+  /** How wide the fingers of this arm stand in the pose it is shown with, mm; null = open (ADR-266). @param {string} robotId @returns {number|null} */
+  shownOpening(robotId) {
+    const shown = this._shownArmCheck()
+    return shown?.robotId === robotId ? shown.pose?.width ?? null : null
+  }
+
   /** The robot a document ref names, by scene id, or null. */
   _robotNamed(ref) { return robotForFrameId(this._robots(), this._ctrl._ctxService?.sceneIdForRef?.(ref))?.id ?? null }
 

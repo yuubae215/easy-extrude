@@ -219,7 +219,7 @@ export class ManyTrialController {
     if (!tool?.hand || !frame?.grip || frame.plan.width === null || this._deps.sceneIdOf(frame.plan.tcp) !== tcpId) return tool
     // The jaw closes on the part. By whole mm: each size is a hand built anew.
     const { maxOpening } = tool.hand
-    return { ...tool, hand: { ...tool.hand, maxOpening: Math.round(maxOpening + (frame.plan.width - maxOpening) * frame.grip) } }
+    return { ...tool, hand: { ...tool.hand, opening: Math.round(maxOpening + (frame.plan.width - maxOpening) * frame.grip) } }
   }
 
   /** The pose a cycle has the arm in, or null while none is played. @returns {{robot: string, joints: number[]}|null} */

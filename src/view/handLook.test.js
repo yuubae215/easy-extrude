@@ -17,6 +17,7 @@ const hands = [
   jaw({ kind: 'box', size: [40, 120, 15] }), jaw({ kind: 'cylinder', radius: 40, length: 90 }),
   ...[20, 85, 140].map(o => ({ ...jaw({ kind: 'box', size: [149, 75, 110] }, o, 50), look: 'links' })), { ...jaw({ kind: 'box', size: [149, 36, 120] }, 110, 60), look: 'links' },
   sucks(), sucks(8, 4, 20, 18), sucks(120, 60, 200, 10),
+  ...[[180, 60, 106], [264, 184, 63], [40, 40, 10]].map(size => ({ ...sucks(20, 24), cups: { x: 3, y: 2, pitchX: 30, pitchY: 25 }, body: { kind: 'box', size } })),
 ]
 const near = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) < 1e-6
 
@@ -60,6 +61,16 @@ test('every face looks outward, and there are shades but no colour', () => {
     }
     assert.ok(volume > 0, `${part.part} ${volume}`)
   }
+})
+
+test('as a hand on links closes, its housing stays and its bars go with the fingers', () => {
+  const hand = { ...jaw({ kind: 'box', size: [149, 36, 131] }, 110, 43), look: 'links', swing: { link: 55, travel: 39.2 } }
+  const boxOf = (/** @type {number} */ opening) => { const tool = toolParts({ ...hand, opening }, 0.174), g = handLook(tool[0], tool); g.computeBoundingBox(); return { box: g.boundingBox, tool } }
+  const open = boxOf(110), closed = boxOf(20), { in: come, out } = closed.tool[0].swung
+  assert.equal(open.tool[0].swung, undefined)
+  assert.ok(near(come, 0.045) && out > 0.038)
+  assert.ok(near(closed.box.min.z, open.box.min.z) && near(closed.box.max.z - open.box.max.z, out), 'the lower pins go as far out as the tips')
+  assert.ok(open.box.max.x > 0.074 && closed.box.max.x < 0.05, 'and the elbows come in, as far as the housing')
 })
 
 test('a hand whose shape nobody told stays a line', () => {

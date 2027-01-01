@@ -1644,7 +1644,8 @@ export class AppController {
       // the ones the request's `gripper` carries (null = undeclared → a rod).
       // While values are tried together, the tool is the tried one (ADR-215 D4).
       const tried = this._ctxCtrl?.triedToolOf(robot.tcpFrame?.id) ?? null
-      stages.setToolMount(robot.id, tried ? tried.mount : toolMountOf(robot), tried ? tried.hand : handOf(robot).hand)
+      const hand = tried ? tried.hand : handOf(robot).hand, opening = hand?.swing ? this._graspCtrl?.shownOpening(robot.id) ?? null : null
+      stages.setToolMount(robot.id, tried ? tried.mount : toolMountOf(robot), opening === null ? hand : { ...hand, opening })
       // The TCP label names the tcp ENTITY (ADR-155): `tcp_2` on a second arm, and
       // a rename reaches the screen — not a literal 'tcp' on every arm.
       stages.setTcpName(robot.id, robot.tcpFrame?.name ?? null)

@@ -37,8 +37,8 @@ import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn } from '../domain/rob
 import { isRobotModelId, robotModelById, UNDECLARED_ROBOT_MODEL_REASON } from '../domain/robotModel.js'
 import { ROBOT_REST_POSE } from '../domain/robotConfig.js'
 import { jointSpeedLimitsFromUrdf, kinematicsDeclarationFromUrdf } from '../domain/robotKinematics.js'
-import { axialToolLengthM, toolParts, TOOL_MOUNT_NOT_AXIAL_REASON } from '../domain/robotTool.js'
-import { resolveHand, HAND_STATE } from '../domain/robotHand.js'
+import { axialToolLengthM, closingParts, toolParts, TOOL_MOUNT_NOT_AXIAL_REASON } from '../domain/robotTool.js'
+import { handTipZ, hasShape, resolveHand, tipShift, HAND_STATE } from '../domain/robotHand.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { armBodyFromUrdf, toolBody, axesOf, farthestOf } from '../robotics/armBody.js'
 import { surveyApproaches, moveToReach, PHASE } from '../robotics/approachSurvey.js'
@@ -251,9 +251,23 @@ export function readRobot(byRef, entities, ref, kind) {
   if (hand.state === HAND_STATE.MALFORMED) blockedBy.push(`the hand on "${tcp.ref}": ${hand.errors.join('; ')}`)
   if (blockedBy.length) return { blockedBy }
   return { modelId: robotModelById(base.robotModel).id, base: { position: base.position, rotation }, toolLength,
-    tcpRef: tcp.ref, hand: hand.state === HAND_STATE.DECLARED ? hand.hand : null,
-    tool: toolBody(toolParts(hand.state === HAND_STATE.DECLARED ? hand.hand : null, toolLength)) }
+    tcpRef: tcp.ref, hand: hand.hand, tool: toolBody(toolParts(hand.hand, toolLength)), closedOn: closingOf(hand.hand, toolLength) }
 }
+
+/**
+ * The hand as it takes something this wide: the room its fingers go through as they close, and how far from the flange the tips then are (ADR-266).
+ * @returns {((width: number) => {tool: object[], handLength: number})|null}  null = nothing comes further out on closing: it is the open hand
+ */
+function closingOf(hand, toolLength) {
+  if (!hand?.swing || !hasShape(hand)) return null
+  const known = new Map()
+  return width => {
+    if (!known.has(width)) known.set(width, { tool: toolBody(closingParts(hand, toolLength, width)), handLength: handTipZ(hand) + tipShift(hand, width) })
+    return known.get(width)
+  }
+}
+/** The same for any hand that has a shape. @param {any} r  of `readRobot` @param {number} width  of the part between the fingers, mm */
+export const handOn = (r, width) => r.closedOn?.(width) ?? { tool: r.tool, handLength: handTipZ(r.hand) }
 
 /**
  * Everything an arm must miss around a part, read once for every check that asks it.
@@ -269,7 +283,7 @@ export function readAround(entities, targetRef) {
   return {
     blockedBy: [...bodies.blockedBy, ...routes.blockedBy],
     of: (p, r, arm, enclosed, held = 0) => {
-      const farthest = farthestOf(arm.body, r.tool) + held
+      const farthest = farthestOf(arm.body, r.closedOn?.(r.hand.minOpening ?? 0).tool ?? r.tool) + held
       const people = whereArmMeets(routes.people, r.base.position, farthest, p.peopleClearance ?? p.clearance ?? 0)
       return {
         // People first: where one pose meets both, that is the one to be told.

@@ -242,10 +242,20 @@ export function armCheckLines(check) {
  * a "yes" shows a pose that works, a "no" the one where the most directions stopped.
  * "Cannot tell yet" shows none, even where a pose was found on the way — it is no answer.
  * @param {object|null|undefined} check  a row of `ContextService.projectChecks()`
- * @returns {{robot: string, target: string, joints: number[], words: string}|null}
+ * @returns {{robot: string, target: string, joints: number[], words: string, width?: number}|null}
  *   `robot` / `target` = the refs the check names
  */
 export function armCheckPose(check) {
+  const pose = poseOf(check)
+  return pose && { ...pose, ...heldWidthOf(check) }
+}
+/** How wide the fingers stand apart in that pose, mm, of a hand that is another one then (ADR-266); none = it is open. @returns {{width?: number}} */
+export function heldWidthOf({ status, detail: d }) {
+  if (!d?.carry && !Number.isFinite(d?.ways)) return {}
+  const shown = d.carry || status === 'pass' ? d.example : nearestStuck(d)?.joints ? nearestStuck(d) : d.nearest ?? d.stopped?.[0]
+  return shown?.width === undefined ? {} : { width: shown.width }
+}
+function poseOf(check) {
   const d = check?.detail
   if (d?.carry) {
     const { robot, target } = check.predicate, [stop] = check.violations
@@ -292,6 +302,7 @@ const unreachedLines = (/** @type {{unreached: {directions: number, stuck: impor
 const WHY_NOT_HELD = Object.freeze({
   no_side_fits_stroke: v => `no side of it fits between the fingers: its sides are ${v.widths.join(', ')} mm, the hand opens to ${v.stroke.max} mm and wants ${v.fingerClearance} mm to spare`,
   grip_too_shallow:    v => `the fingers cannot hold ${v.gripDepth} mm deep: they are ${v.fingerLength} mm long`,
+  no_face_for_cups:    v => `no face of it takes all the cups (they need ${v.need.map(n => Math.round(n * 10) / 10).join(' × ')} mm)`,
   no_face_for_cup:     v => `no face of it is as wide as the cup (${v.cupDiameter} mm)`,
   no_way_to_hold_reaches: v => `the arm reaches no way to hold it ${v.at === 'put' ? 'where it is put down' : 'where it is'}`,
   no_room_to_put_down: v => `“${v.by}” is where the part would stand`,
