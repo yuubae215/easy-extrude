@@ -25,6 +25,8 @@ import { parseUrdfChain, restPoseToQ } from './robotics/UrdfChain.js'
 import { movableJoints, forwardKinematics } from './robotics/Kinematics.js'
 import { ROBOT_REST_POSE } from './domain/robotConfig.js'
 import { ROBOT_MODELS } from './domain/robotModel.js'
+import { COLOR, COLOR_RULES } from './theme/tokens.js'
+import { contrastRatio, hslOf, hueDistance, isNeutral } from './theme/colorMath.js'
 
 const path = (rel) => fileURLToPath(new URL(rel, import.meta.url))
 
@@ -248,6 +250,36 @@ for (const model of Object.values(ROBOT_MODELS)) {
     assert.ok(Math.abs(Math.max(...tops)) < 1e-9, `the flange face is at z=${Math.max(...tops)}, not on tool0`)
   })
 }
+
+/** The colours a look declares, as hex: URDFLoader takes the numbers of a URDF as linear light. */
+function coloursOf(urdfText) {
+  const shown = c => Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0')
+  return Object.fromEntries([...urdfText.matchAll(/<material name="([^"]+)">\s*<color rgba="([^"]+)"/g)]
+    .map(([, name, rgba]) => [name, `#${rgba.split(' ').slice(0, 3).map(c => shown(Number(c))).join('')}`]))
+}
+
+test('the housing of the shoulder lift starts past the axis of the turning one: no piece of it comes out at the back', () => {
+  for (const { id, realisticUrdf } of Object.values(ROBOT_MODELS)) {
+    const text = readFileSync(path(`../${realisticUrdf}`), 'utf8')
+    for (const c of uprightCylinders('upper_arm_link', text)) assert.ok(c.from >= 0, `${id}: a housing of the upper arm starts ${-c.from * 1000} mm behind the shoulder's axis`)
+  }
+})
+
+test('the looks share their colours, each stands out from the backdrop, and the hue of "it touches here" is on the base alone', () => {
+  const looks = Object.values(ROBOT_MODELS).map(m => readFileSync(path(`../${m.realisticUrdf}`), 'utf8'))
+  const colours = coloursOf(looks[0])
+  for (const text of looks) {
+    assert.deepEqual(coloursOf(text), colours)
+    for (const [, link, block] of text.matchAll(/<link name="([^"]+)">([\s\S]*?)<\/link>/g)) for (const [, used] of block.matchAll(/<material name="([^"]+)"\/>/g)) {
+      assert.ok(colours[used], `${link} is drawn in "${used}", which the file does not declare`)
+      const marks = !isNeutral(colours[used], COLOR_RULES.neutralMaxSaturation) && hueDistance(Number(hslOf(colours[used]).hue), Number(hslOf(COLOR.cautionTone).hue)) < 30
+      assert.ok(!marks || link === 'base_link', `${link} is drawn in ${colours[used]}, the hue a touch is marked with`)
+    }
+  }
+  for (const [name, hex] of Object.entries(colours)) for (const ground of ['backdropCenter', 'backdropEdge']) {
+    assert.ok(contrastRatio(hex, COLOR[ground]) >= COLOR_RULES.minEntityContrast, `${name} ${hex} on ${ground}: ${contrastRatio(hex, COLOR[ground]).toFixed(2)}`)
+  }
+})
 
 test("no manufacturer's 3D data is shipped: public/robot holds URDFs of cylinders and nothing else (ADR-261)", () => {
   const files = readdirSync(path('../public/robot'), { recursive: true }).map(String).sort()
