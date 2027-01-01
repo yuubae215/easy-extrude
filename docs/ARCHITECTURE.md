@@ -54,6 +54,7 @@ easy-extrude/
     proof-rapier/    # The first proof function: is this pose clear, is there room between two things; by Rapier (WASM, ADR-259, ADR-262)
   wasm-engine/       # Rust → wasm geometry engine (ADR-027)
   robotics-wasm/     # C++ KDL + ruckig → wasm build lane (ADR-053 §11)
+  tools/             # Development tools: screencast (ADR-160), looks = the shapes boxes wear (ADR-264)
   e2e/               # Playwright smoke tests (ADR-064 Phase 4)
   docs/              # This file, NAVIGATION, ADRs, contracts, philosophy
 ```

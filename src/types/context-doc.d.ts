@@ -685,6 +685,10 @@ export interface HydratedEntity {
   placeType?: string;
   ifcClass?: string;
   dimensions?: HydratedVec;
+  /**
+   * ADR-264: the name of a finer shape drawn over this box (`src/domain/bodyLooks.js`). A picture only: the checks and the STEP export read the box. It is drawn where the box has the size the look was made for; otherwise, and for a name the program does not know, the box is drawn. Absent = the box.
+   */
+  look?: string;
   innerDimensions?: HydratedVec1;
   position?: HydratedVec;
   frames?: {

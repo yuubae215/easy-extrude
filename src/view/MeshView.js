@@ -19,6 +19,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { shellCornerSets } from '../domain/hollowBody.js'
 import { geometryEngine } from '../service/GeometryEngine.js'
+import { WornLook } from './bodyLook.js'
 import { EntityLabel } from './EntityLabel.js'
 import { RGB_DARK, RGB_HOVERED, RGB_SELECTED, RGB_VIOLATION } from './bodyLight.js'
 import { COLOR, hexNumber } from '../theme/tokens.js'
@@ -86,6 +87,7 @@ export class MeshView {
 
     // Cuboid mesh
     this.cuboidMat = new THREE.MeshStandardMaterial({ color: BODY_COLOR, roughness: 0.3, metalness: 0.3, side: THREE.DoubleSide })
+    /** @type {THREE.Mesh<THREE.BufferGeometry, THREE.Material>} */
     this.cuboid = new THREE.Mesh(new THREE.BufferGeometry(), this.cuboidMat)
     scene.add(this.cuboid)
     /**
@@ -108,6 +110,9 @@ export class MeshView {
     this.cuboid.castShadow = true
     this.cuboid.receiveShadow = true
     this.cuboidMat.shadowSide = THREE.BackSide
+
+    /** The finer shape drawn over the box, where it has one (ADR-264). */
+    this._look = new WornLook(this.cuboid, this.cuboidMat)
 
     // ── Floating name/class label (ADR-070 決定1) ─────────────────────────
     // Staged disclosure: shown while selected or hovered (never always-on —
@@ -441,6 +446,12 @@ export class MeshView {
     return merged
   }
 
+  /** @param {string|null} name  one of `BODY_LOOKS`; any other is drawn as the box (ADR-264) */
+  setLook(name) { this._look.set(name) }
+
+  /** The name of the look that is on the screen now, or null = the box (read-only — e2e). */
+  get drawnLook() { return this._look.drawn }
+
   /**
    * Rebuilds geometry from the corner array and applies it to the mesh — unless
    * the corners (and the shell) are exactly the ones already drawn. Some callers
@@ -461,6 +472,7 @@ export class MeshView {
     this.boxHelper.geometry = new THREE.EdgesGeometry(newGeo, 1)
     this._syncPickable()
     this._updateLabelAnchor(corners)
+    this._look.sync(corners, this._shell?.inner ?? null)
     this._drawnCorners = { shell: this._shell, xyz: Float64Array.from(corners.flatMap(c => [c.x, c.y, c.z])) }
   }
 
@@ -521,6 +533,7 @@ export class MeshView {
     this.boxHelper.geometry = new THREE.EdgesGeometry(newGeo, 1)
     this._syncPickable()
     this._updateLabelAnchor(corners)
+    this._look.sync(corners, this._shell?.inner ?? null)
   }
 
   /** Updates the visual appearance for object-selected state */
@@ -1050,6 +1063,7 @@ export class MeshView {
       mark.material.dispose()
     }
     this._pickDotsGeo.dispose()
+    this._look.dispose()
     this.cuboid.geometry.dispose()
     this.wireframe.geometry.dispose()
     this.boxHelper.geometry.dispose()

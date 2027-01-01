@@ -466,6 +466,7 @@
           "ref": "robot_pedestal",
           "type": "Solid",
           "name": "Pedestal",
+          "look": "pedestal",
           "position": {
             "x": 0,
             "y": 0,
@@ -608,6 +609,7 @@
           "ref": "bench",
           "type": "Solid",
           "name": "Bench",
+          "look": "bench",
           "position": {
             "x": {
               "$variable": "v_robot_distance"
@@ -636,6 +638,7 @@
           "ref": "tray",
           "type": "Solid",
           "name": "Tray",
+          "look": "tray",
           "parentRef": "bench_top",
           "position": {
             "x": 0,
@@ -703,6 +706,7 @@
           "ref": "conveyor",
           "type": "Solid",
           "name": "Conveyor",
+          "look": "conveyor",
           "position": {
             "x": {
               "$variable": "v_robot_distance"
@@ -720,6 +724,7 @@
           "ref": "guide_left",
           "type": "Solid",
           "name": "Guide left",
+          "look": "guide",
           "parentRef": "conveyor_origin",
           "position": {
             "x": 0,
@@ -736,6 +741,7 @@
           "ref": "guide_right",
           "type": "Solid",
           "name": "Guide right",
+          "look": "guide",
           "parentRef": "conveyor_origin",
           "position": {
             "x": 0,

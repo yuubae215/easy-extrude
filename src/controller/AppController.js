@@ -1585,7 +1585,8 @@ export class AppController {
           floorZ:           this._service.floorZOf(o.id),
           support:          this._service.supportOf(o.id),
           bottomZ:          this._service._bottomZOf(o),
-          lit:              (o.meshView?.cuboid?.material?.emissive?.r ?? 0) > 0,   // the light of a selected or hovered body
+          lit:              ((o.meshView?.cuboidMat ?? o.meshView?.cuboid?.material)?.emissive?.r ?? 0) > 0,   // the light of a selected or hovered body
+          look:             o.meshView?.drawnLook ?? null,   // what is drawn over its box (ADR-264)
           footprint:        samples.length === 0 ? null : {
             x: samples.reduce((a, s) => a + s.x, 0) / samples.length,
             y: samples.reduce((a, s) => a + s.y, 0) / samples.length,

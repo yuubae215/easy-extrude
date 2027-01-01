@@ -700,6 +700,7 @@
             }
           }
         },
+        "look": { "type": "string", "minLength": 1, "description": "ADR-264: the name of a finer shape drawn over this box (`src/domain/bodyLooks.js`). A picture only: the checks and the STEP export read the box. It is drawn where the box has the size the look was made for; otherwise, and for a name the program does not know, the box is drawn. Absent = the box." },
         "innerDimensions": {
           "$ref": "#/$defs/vec3",
           "description": "Inner (cavity) full extents of a HOLLOW body such as a tray, bin or tote (ADR-133 D1). Wall and floor thicknesses are DERIVED from this and `dimensions` -- (outer-inner)/2 per horizontal axis, outer.z-inner.z for the floor -- rather than declared, so the two cannot disagree (§1.1). Absent means the body is solid; it is never defaulted to zero, which would make \"no cavity declared\" and \"a cavity of zero size\" the same value (原則 #31). The cavity is open at the top: a lid is a separate body."

@@ -182,6 +182,7 @@ export function decompileLayout(source) {
         if (o.ifcClass != null) entity.ifcClass = o.ifcClass
         entity.dimensions = dimsFromCorners(o.localCorners ?? [])
         if (o.innerDimensions) entity.innerDimensions = vec(o.innerDimensions)
+        if (o.look) entity.look = o.look
         // ADR-181 S1: the node declaration rides back as declared.
         if (o.flowNode != null) entity.flowNode = { ...o.flowNode }
         // A body placed from a frame rides back measured from it (ADR-231).

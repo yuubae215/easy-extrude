@@ -170,6 +170,7 @@
             }
           }
         },
+        "look": { "type": "string", "minLength": 1, "description": "ADR-264: the name of a finer shape drawn over this box (`src/domain/bodyLooks.js`). A picture only: the checks and the STEP export read the box. It is drawn where the box has the size the look was made for; otherwise, and for a name the program does not know, the box is drawn. Absent = the box." },
         "innerDimensions": {
           "description": "ADR-155 D2: the inside of a tray, open at the top. Mirrors layout-1.1 `entity.innerDimensions`. Absent = a solid body.",
           "$ref": "#/$defs/vec3"

@@ -217,6 +217,7 @@ function generateObjects(entities, refMap, positions, constraints) {
           ...(entity.innerDimensions
             ? { innerDimensions: { x: entity.innerDimensions.x, y: entity.innerDimensions.y, z: entity.innerDimensions.z } }
             : {}),
+          ...(entity.look ? { look: entity.look } : {}),   // the picture over the box (ADR-264)
           // ADR-181 S1: this Solid as a node of the material flow, as declared
           // (absent = not a node; never filled in on read).
           ...(entity.flowNode != null ? { flowNode: { ...entity.flowNode } } : {}),
