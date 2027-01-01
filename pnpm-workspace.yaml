@@ -10,3 +10,6 @@ packages:
   # keeps to it (ADR-259). The function depends on the contract alone.
   - "packages/proof-contract"
   - "packages/proof-rapier"
+  # The door for an AI: an MCP server over the app's own checks (ADR-263). Nothing
+  # of it is in the page; it is here so that one install and one test run cover it.
+  - "mcp"

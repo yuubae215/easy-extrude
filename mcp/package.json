@@ -1,0 +1,15 @@
+{
+  "name": "@easy-extrude/mcp",
+  "version": "0.1.0",
+  "description": "An MCP server: an AI tries the values of a work cell with the app's own checks, and leaves what it found for a person to decide.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "easy-extrude-mcp": "./index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "^4.2.0"
+  }
+}

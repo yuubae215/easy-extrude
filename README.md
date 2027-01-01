@@ -82,6 +82,7 @@ pnpm dev:stack                                          # core API + BFF + Vite
 - **Bring in a part** — open a STEP file from your CAD tool (`Shift+A` → Import STEP); it is read on your device and never uploaded
 - **Lay out a work cell** — start from process-layout templates; place zones, routes and frames; declare how things relate to each other
 - **Ask a robot** — declare a part, a gripper and a camera, and the grasp-search backend answers where and how the robot can pick it — and *why not* when it can't, with a 3D replay
+- **Let an AI look for values** — connect Claude to the [MCP server](mcp/README.md); it tries values against every check and leaves proposals in a copy of your file, and you compare and decide in the app
 - **Generate scenes from a file** — a declarative Layout DSL with a CLI, a REST API and an optional natural-language front end ([ADR-045](docs/adr/ADR-045-external-layout-api.md))
 
 Coordinates follow ROS ([REP-103](https://www.ros.org/reps/rep-0103.html)): +X forward, +Y left, +Z up, in millimetres.

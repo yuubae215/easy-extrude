@@ -18,7 +18,7 @@ grasp-search backend was co-located (2026-07), the repository is a
 
 | Layer | Location | Responsibility |
 |-------|----------|----------------|
-| **Frontend** | `src/` (+ `schema/`, `examples/`, `cli/`) | Browser 3D editor; Layout/Context DSL public schemas, compilers, validators; deterministic core (`SynonymQuotient`, `CanonicalForm`) |
+| **Frontend** | `src/` (+ `schema/`, `examples/`, `cli/`, `mcp/`) | Browser 3D editor; Layout/Context DSL public schemas, compilers, validators; deterministic core (`SynonymQuotient`, `CanonicalForm`) |
 | **Contract** | `packages/grasp-contract` (in-repo neutral canonical source — absorbed from the former git submodule, ADR-082) | BFF ⇄ core-API I/O JSON Schema + `contractVersion` (ADR-074) |
 | **Backend** | `server/` (BFF) + `core/` (Python judgement engine + FastAPI, uv-managed) | Constraint *solving*: candidate generation → reach/IK/collision filters → weighted scoring (ADR-075/076); propose-only recommendation lane (ADR-077); bin-picking scene layer (ADR-078) |
 
@@ -43,6 +43,7 @@ easy-extrude/
   templates/         # Hand-written complete DSL templates = backend acceptance
                      #   fixtures (consumed by core/tests/test_templates.py)
   cli/               # `pnpm layout` CLI: compile / import / interpret (ADR-045), check (ADR-197 D8)
+  mcp/               # MCP server: an AI tries values and leaves sets in a copy (ADR-263)
   server/            # BFF (Node/Express): scenes DB, WS geometry,
                      #   grasp proxy → core API (ADR-015/017/074)
   core/              # Python judgement engine + FastAPI HTTP boundary
@@ -329,6 +330,7 @@ All wires are either **contracted** (closed, versioned JSON Schema) or
 | Scene JSON v1.5 | `schema/scene-1.5.schema.json` | `SceneSerializer` round-trip; validated at BFF `/api/scenes` (ADR-064 Phase 3). Older versions are read; retired relation words become `unclaimedRelations` (ADR-168 S2-2) |
 | BFF ⇄ core API | `packages/grasp-contract` (in-repo, ADR-082) | grasp search request/response + diagnostics; `contractVersion` guarded (ADR-074/079) |
 | app ⇄ proof functions | `packages/proof-contract` | two questions, `pose_is_clear` (ADR-259) and `gap_between` (ADR-262), and the answer with its evidence; in the browser. The document names the function that answers a check |
+| AI client ⇄ `mcp/` | the input schemas of the tools in `mcp/server.js` | Model Context Protocol over stdio; replies are the app's own answers as JSON text (ADR-263) |
 | ws geometry / import | declared uncontracted | declarations at `server/src/ws/sessionManager.js` / `server/src/routes/import.js` |
 
 Semantic validation stays in `src/layout/LayoutValidator.js` /
