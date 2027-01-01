@@ -152,6 +152,21 @@ artifacts
                     - "src/components/NPanel/declarations/ArmDeclarations.jsx"
                     - "e2e/robot-model.spec.js"
 
+                goal TheArmCarriesColourThatSaysNoState
+                uuid 7d0c1f52-2b0e-4d5c-9a3e-5f4b8e6a1c27
+                summary "腕の紫と黄色は状態を言わず、ADR-100 の G1 の例外になることを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenTheColourReadsAsAState
+                    uuid 2c9e7a40-61d3-4f8b-8f15-c0a7d93be614
+                    summary "崩れを開き直す条件: 当事者か利用者が、腕の色を検査の答えや選択の印と取り違えた"
+
+                    solution YellowStaysAtTheBase
+                    uuid e35a86d1-0f7c-4b29-b6c4-19d2f5a07b83
+                    summary "当たる所の印と同じ色相の色が、台座の帯にしか無いことを機種ごとに問う"
+                    artifacts
+                    - "src/RobotVisualStyleAgreement.test.js"
+
                 goal TheWaitingPartStays
                 uuid d9309a71-1af2-4000-9d52-5bf4f37581b1
                 summary "腕の初見を待つ仕組みは、待ちが見えないほど短くなっても、片付けるか決めるまで残す"
