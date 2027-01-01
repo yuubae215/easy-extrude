@@ -1014,6 +1014,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-254-a-project-keeps-how-it-turned-out.gsn"
 
+                                    solution Adr267Tree
+                                    uuid 3e182f33-7cfb-4485-a5a6-a5a30c23a4a0
+                                    summary "ADR-267 の論証木 (top goal TheListIsTriedFromCloseUp) を吊る。合うハンドをリストの全部で確かめてから答え、合うものは写しで開ける。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-267-a-device-of-the-list-is-tried-from-close-up.gsn"
+
                                     solution Adr263Tree
                                     uuid 44d98418-43e4-4116-a01f-4816788376e4
                                     summary "ADR-263 の論証木 (top goal TheAiTriesAndThePersonDecides) を吊る。何十通りも試すのは AI で、人は理由の付いた数個の案を並べて比べる。この木の goal ごとの証拠と鮮度は木の側が持つ"

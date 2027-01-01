@@ -1,0 +1,217 @@
+GOALS adr267_a_device_of_the_list_is_tried_from_close_up
+
+goal TheListIsTriedFromCloseUp
+uuid 5649f872-4ad1-45e8-aa43-744252781355
+summary "ADR-267 は L_blind を下げる: どのハンドが部品に合うかを、AI がリストの全部で確かめてから答える"
+state ToBeDeveloped
+labels schema-adr, adr-267, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-267-a-device-of-the-list-is-tried-from-close-up.md"
+
+    context OnlyValuesWereMoved
+    uuid e837ec0b-28e1-4a57-a194-3e2581b735f0
+    summary "現状: AI は値しか動かせず、合う長さの製品があるかは人が 1 つずつ入れ替えて確かめる (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid ea0b524f-86a1-4735-8028-0a18ff8e69f6
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 66a01452-c977-4002-a4c0-27c4a2a1b6ce
+        summary "結論まで安く速く着く: 今ある検査と入れ替えの関数をつなぎ、見本のセルで全部のハンドを先に試す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 2c926246-cfda-4107-86d0-c8af61305c48
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid d71bfd45-1f14-4147-b99f-7a41a10ae7be
+                summary "1 段で、合うハンドの写しがスマホで開き、全部 yes になると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 96cd1cc5-8cb9-4a80-9638-6446c49c2733
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 5228498e-ee28-4fdc-8780-3be74d0bda88
+                    summary "本物の起動のしかたで全部のハンドを試し、写しの答えが試したときと同じことを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal StageTrial
+                uuid 35927b26-1c39-4b70-9e46-04447a2d77b2
+                summary "当事者の案件で、AI が合うハンドと合わない理由を答えられる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid ba52825d-57ec-4d0e-9ee6-89a43dacac31
+                    summary "工数: 見積 当事者 15 分"
+
+                    assumption AskAnAiForAHand
+                    uuid 637d2640-fbe2-40e8-9d58-ce28da07be00
+                    summary "当事者の実利用待ち: mcp/README.md の Try another hand の頼み方で、自分のセルに合うハンドを AI に聞き、外れた理由が納得できるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 1702373f-e0b4-4ffd-b49b-0ca49c070c06
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 9eb7bf61-2213-4013-89c6-7f89698100e5
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid ba103202-a77f-4943-83df-9d7e02ac93fa
+                summary "部品に近い段から順に見て、どこで止まったかと理由を言う"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 848060c6-a9f2-4c89-a462-61bedbdfa094
+                    summary "一般形: 安くて強い条件から先に絞る"
+
+                    justification D1Rejected
+                    uuid 29701dbe-db76-4351-9f1c-9dcd9d59e973
+                    summary "却下: 点数で並べる — なぜ外れたかが分からない"
+
+                    solution D1Evidence
+                    uuid 3f38cc41-478f-4edb-94a4-701f8af22328
+                    summary "見本のセルで、止まる段と理由を問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D2Decision
+                uuid 749c62a6-168c-4f49-9a96-b3d437152b42
+                summary "製品で決まる数はその製品の数に固定し、合わない式なら断る"
+                labels decision-D2
+
+                    context D2Form
+                    uuid a3ee8cda-5f08-451c-90d0-b1f3cce8f65d
+                    summary "一般形: 選んだ部品が自由な変数を減らす"
+
+                    justification D2Rejected
+                    uuid 02d6aa9c-c192-480a-8dca-fc2c98a1e400
+                    summary "却下: 近い値で答える — 無い製品の答えになる"
+
+                    solution D2Evidence
+                    uuid 27c10652-4b5c-40ad-94fd-4d901360d1d6
+                    summary "固定した値と、断る場合を問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+
+                goal D3Decision
+                uuid 5ea7ab46-48b7-40f4-acbd-e4ca86f02f00
+                summary "リストに無い数は、前の機器のままだと言う"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid f72d49ad-6a10-489f-9233-5a5046806f14
+                    summary "一般形: 分からないことは分からないと言う。崩れ: 前の数のまま答えは出す"
+
+                    justification D3Rejected
+                    uuid 69c8f6aa-1935-4037-bc9c-ce2caecc3b8f
+                    summary "却下: 無い数を普通の値で埋める — 出どころの無い数になる"
+
+                    solution D3Evidence
+                    uuid aa2eeefd-2886-4fdd-af68-b75ea3a6a0b6
+                    summary "前のままの数の名前と、前の式の印が返ることを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D4Decision
+                uuid a030ea4d-b210-4665-93bc-3b92643ea04c
+                summary "残すのは機器ごとの写しで、機器の数を決めていた決定は提案に戻る"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 80886f6b-c196-4a23-97a6-db0381c7a954
+                    summary "一般形: 承認は承認した中身にだけ付く"
+
+                    justification D4Rejected
+                    uuid 47f36d1e-eff5-4afe-85ca-b2e6f47194f4
+                    summary "却下: 承認を残して数だけ変える — 賛成していない数に名前が付く"
+
+                    solution D4Evidence
+                    uuid 83570c15-86c7-4d6c-ba59-6b344648241d
+                    summary "提案に戻ること、署名された決定では断ることを問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+                    - "e2e/ai-proposals-phone.spec.js"
+
+                goal D5Decision
+                uuid 08899b29-afd1-4c5b-b91c-d080c7b6e378
+                summary "自分のリストの製品も、内蔵のものと並べて試す"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 8fdb5457-a52a-46b7-a4fa-23a1c06024bf
+                    summary "一般形: 1 つの一覧に 1 つの読み方"
+
+                    justification D5Rejected
+                    uuid 4cc107f2-552e-49d0-8a2b-ea405a0ff477
+                    summary "却下: 内蔵だけを試す — 自作の指を付けたハンドが出てこない"
+
+                    solution D5Evidence
+                    uuid 6395c5ad-97be-4222-b15a-ee24c73c81dc
+                    summary "フォルダのリストの製品が答えに並ぶことを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D6Decision
+                uuid 8caea789-4e30-4c00-8e50-8b949ac11e88
+                summary "入れ替えの仕組みは、機器の種類を知らない"
+                labels decision-D6, not-homomorphic
+
+                    context D6Form
+                    uuid 083d99fe-2ef0-4112-b072-1d371a09b8d6
+                    summary "一般形: 種類は表の行で、手続きは 1 つ。崩れ: 入口はまだハンドだけ"
+
+                    justification D6Rejected
+                    uuid 30992b9b-c097-4271-af0e-6e4c25f4b289
+                    summary "却下: ハンド専用に書く — 次の段でもう一度作る"
+
+                    solution D6Evidence
+                    uuid d860e18f-eead-435e-9459-5739bb6ad323
+                    summary "入口がハンド以外を断ることを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid e57138c8-3e74-43b8-ab3a-4e572618bc6b
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid bc9ee87a-d305-4946-90f3-75f75655cf4e
+            summary "残しと崩れごとに論じる"
+
+                goal OldNumbersStillAnswer
+                uuid cc0fa90a-521e-4816-8573-687a1ecf7c17
+                summary "リストに無い数は、前の機器の数のまま答えに入る"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhenAnOldNumberMisleads
+                    uuid 74f0656d-4c2b-462c-9fa9-f8553cfb4bd2
+                    summary "開き直す条件: 前のハンドの速さや力のまま選び、実物で合わなかった案件が出た"
+
+                    solution TheOldNumbersAreNamed
+                    uuid fb2ba2fa-6137-4e44-a93d-03f407ef4776
+                    summary "前のままの数の名前が返ることを問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+
+                goal OnlyHandsAreOpen
+                uuid 10354f7d-3084-4585-a4e2-0c21e1248e8c
+                summary "カメラとアームの入口はまだ開けない"
+                labels from-D6, accepted-break
+
+                    assumption ReopenWhenTheHandTrialIsDone
+                    uuid f68bf3de-965e-42f0-87cc-8e30f3d33243
+                    summary "開き直す条件: 当事者がハンドの段を試し、次の段へ進むと言った"
+
+                    solution TheNextStagesAreWritten
+                    uuid a9f2d202-c0d5-4eae-81e1-44934b8e7a75
+                    summary "ADR-267 が、次の段の順を書く"
+                    artifacts
+                    - "docs/adr/ADR-267-a-device-of-the-list-is-tried-from-close-up.md"

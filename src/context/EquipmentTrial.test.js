@@ -1,0 +1,71 @@
+/** ADR-267 — a device of the list stands in: its own numbers are held, and a copy says nobody agreed to them. */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { BUILT_IN, rowsOf, valuesIn } from './Equipment.js'
+import { copyWith, standIn } from './EquipmentTrial.js'
+import { validateContext } from './ContextValidator.js'
+
+const cell = (name = 'together') => JSON.parse(readFileSync(new URL(`../../examples/cell_${name}_context.json`, import.meta.url), 'utf8'))
+const hand = (model) => rowsOf(BUILT_IN, 'hand', model)[0]
+const nominals = (doc) => doc.decisions[0].nominals
+const tcpOf = (doc) => doc.specification.layout.entities.find(e => e.ref === 'tcp')
+
+test('the values that stand for the hand become its numbers, and the project is not touched', () => {
+  const doc = cell(), before = JSON.stringify(doc)
+  const { doc: tried, held, notStated, refusal } = standIn(doc, 'tcp', hand('Robotiq 2F-140'))
+  assert.equal(refusal, null)
+  assert.deepEqual(held, { v_hand_length: 220.9, v_opening: 140 })
+  assert.equal(valuesIn(tried, 'tcp').position.z, 220.9)
+  assert.ok(notStated.includes('Time constant'), 'the closing time is still that of the hand before')
+  assert.equal(JSON.stringify(doc), before)
+})
+
+test('a value nobody has decided yet is held too', () => {
+  const doc = cell()
+  doc.decisions = []
+  assert.deepEqual(standIn(doc, 'tcp', hand('Robotiq 2F-140')).held, { v_hand_length: 220.9, v_opening: 140 })
+  assert.deepEqual(copyWith(doc, 'tcp', hand('Robotiq 2F-140'), 'AI: ').doc.decisions, [], 'nothing is decided for anybody')
+})
+
+test('a length worked out in another way is a refusal, not an answer about a hand that does not exist', () => {
+  const doc = cell()
+  tcpOf(doc).position.z = { $expr: 'v_hand_length + 10' }
+  const { held, refusal } = standIn(doc, 'tcp', hand('Robotiq 2F-140'))
+  assert.deepEqual(held, { v_opening: 140 })
+  assert.match(refusal, /comes to 160 mm; Robotiq 2F-140 has 220.9 mm/)
+})
+
+test('one value for two numbers of the hand cannot be both', () => {
+  const doc = cell()
+  tcpOf(doc).hand.maxOpening = { $variable: 'v_hand_length' }
+  assert.match(standIn(doc, 'tcp', hand('Robotiq 2F-140')).refusal, /Robotiq 2F-140 has/)
+})
+
+test('a copy has the hand and its numbers, and a decision on them is open again', () => {
+  const doc = cell()
+  doc.decisions[0].status = 'agreed'
+  const { doc: copy, reopened, widened } = copyWith(doc, 'tcp', hand('Robotiq 2F-140'), 'AI: ')
+  assert.deepEqual([reopened, widened], [['d_first_design'], []])
+  assert.deepEqual(nominals(copy), { ...nominals(doc), v_hand_length: 220.9, v_opening: 140 })
+  const [d] = copy.decisions
+  assert.deepEqual([d.status, d.decidedBy], ['proposed', []])
+  assert.match(d.rationale, /AI: v_hand_length 220.9, v_opening 140: Robotiq 2F-140\.$/)
+  assert.deepEqual(tcpOf(copy).equipment, { model: 'Robotiq 2F-140', rev: 3 })
+  assert.deepEqual(validateContext(copy).errors, [])
+})
+
+test('a hand outside the range widens it in the copy, and says so', () => {
+  const { doc: copy, widened } = copyWith(cell('suction'), 'tcp', hand('Convum SGS PJG80'), 'AI: ')
+  assert.deepEqual(widened, ['v_hand_length'])
+  assert.deepEqual(copy.variables.find(v => v.ref === 'v_hand_length').domain, [72, 300])
+  assert.deepEqual(validateContext(copy).errors, [])
+})
+
+test('what is signed stays: there is no copy with another number', () => {
+  const doc = cell()
+  doc.decisions[0].status = 'signed'
+  const { doc: copy, refusal } = copyWith(doc, 'tcp', hand('Robotiq 2F-140'), 'AI: ')
+  assert.equal(copy, null)
+  assert.match(refusal, /d_first_design is signed: v_hand_length, v_opening/)
+})

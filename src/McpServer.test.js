@@ -12,6 +12,7 @@ import { armFromUrdf } from './context/ArmPreconditions.js'
 import { manyTrialSession } from './context/ManyTrialSession.js'
 import { validateContext } from './context/ContextValidator.js'
 import { sensingCheckFor } from './context/SensingCheckOffers.js'
+import { equipmentFile } from './context/Equipment.js'
 import { supplyWords } from './view/SupplyWords.js'
 import { robotModelById } from './domain/robotModel.js'
 
@@ -52,7 +53,7 @@ test('an AI reads a cell, finds what does, and leaves it in a copy where nothing
   const dir = folder(), before = readFileSync(join(dir, CELL), 'utf8')
   const { hello, tools, call } = await connected(t, dir)
   assert.match(hello.instructions, /the person decides/)
-  assert.deepEqual((await tools()).map(x => [x.name, x.annotations.readOnlyHint]), [['list_cells', true], ['read_cell', true], ['try_values', true], ['find_values', true], ['keep_values', false]])
+  assert.deepEqual((await tools()).map(x => [x.name, x.annotations.readOnlyHint]), [['list_cells', true], ['read_cell', true], ['try_values', true], ['find_values', true], ['try_equipment', true], ['keep_values', false]])
 
   assert.deepEqual((await call('list_cells', {})).files, [CELL])
   const cell = await call('read_cell', { file: CELL })
@@ -101,6 +102,46 @@ test('what cannot be done is said, and writes nothing', async (t) => {
     ['keep_values', { file: CELL, sets: [{ values: BETTER, note: ' ' }] }, /note/],
     ['keep_values', { file: CELL, sets: [{ values: BETTER, note: 'a' }, { values: BETTER, note: 'b' }] }, /kept already/],
   ]) assert.match((await call(tool, args)).error ?? 'no error', why, `${tool} ${JSON.stringify(args)}`)
+  assert.deepEqual(readdirSync(dir), files)
+})
+
+test('every hand of the list is tried from close up, and the one that does is left in a copy of its own', async (t) => {
+  const dir = folder(), before = readFileSync(join(dir, CELL), 'utf8')
+  // The person's own hand, as the app exports the list: it is tried with the built-in ones.
+  const mine = { kind: 'hand', model: 'Our gripper', rev: 1, on: '2027-01-02', basis: 'measured', from: 'us', values: { position: { z: 200 }, hand: { kind: 'parallelJaw', maxOpening: 50 } } }
+  writeFileSync(join(dir, 'list.json'), JSON.stringify(equipmentFile([mine, { kind: 'hand' }])))
+  const { call } = await connected(t, dir)
+  assert.deepEqual((await call('list_cells', {})).files, [CELL], 'a list is no cell')
+
+  const all = await call('try_equipment', { file: CELL, kind: 'hand' })
+  assert.deepEqual(all.askedInThisOrder, ['part and hand', 'camera', 'arm', 'surroundings'])
+  assert.deepEqual(all.reached.map(h => h.hand), ['Robotiq 2F-140', 'OnRobot RG2', 'Robotiq 2F-85'])
+  assert.deepEqual([all.reached[0].says, all.reached[0].stopsAt, all.reached[0].because.map(b => b.ref)], ['10 of 11 say yes', 'arm', ['a_can_carry']])
+  const why = (model) => all.stopsCloseUp.find(h => h.hand === model).because[0]
+  assert.match(why('Our gripper').why, /the hand opens to 50 mm/)
+  assert.equal(why('Convum SGS PJG80').answer, 'cannot tell', 'a cup is not a no: the check asks a depth for fingers')
+  assert.deepEqual(all.notRead, ['list.json: 1 rows cannot be read'])
+
+  const equipment = { hand: 'robotiq 2f-140' }
+  const found = await call('find_values', { file: CELL, equipment })
+  assert.equal(found.says, 'All 11 say yes')
+  assert.deepEqual(found.changes.map(c => [c.ref, c.to]), [['v_lift', 136]])
+  assert.equal(found.answers.find(a => a.ref === 'r_fingers_stay_stiff').formulaOfTheDeviceBefore, true)
+
+  const kept = await call('keep_values', { file: CELL, equipment, sets: [{ values: { v_lift: 136 }, note: 'only the lift changes' }] })
+  assert.deepEqual(kept.took, { hand: 'Robotiq 2F-140', version: 3, sets: { v_hand_length: 220.9, v_opening: 140 } })
+  const copy = JSON.parse(readFileSync(kept.wrote, 'utf8'))
+  assert.equal(copy.valueSets[0].note, 'AI: Robotiq 2F-140: only the lift changes')
+  assert.deepEqual((await openCell(copy)).answer(copy.valueSets[0].values).answers.map(a => [a.ref, a.answer]), found.answers.map(a => [a.ref, a.answer]), 'the copy answers what the trial did')
+  assert.equal(readFileSync(join(dir, CELL), 'utf8'), before)
+
+  const files = readdirSync(dir)
+  for (const [tool, args, why] of [
+    ['try_values', { file: CELL, values: {}, equipment: { hand: 'nobody' } }, /no hand "nobody". It has .*Our gripper/],
+    ['try_values', { file: CELL, values: { v_opening: 120 }, equipment }, /v_opening is 140 mm with Robotiq 2F-140/],
+    ['try_values', { file: CELL, values: {}, equipment, on: 'bench' }, /"bench" is no hand of this cell. There is tcp/],
+    ['try_values', { file: CELL, values: {}, equipment: { camera: 'x' } }, /camera/],
+  ]) assert.match((await call(tool, args)).error ?? 'no error', why)
   assert.deepEqual(readdirSync(dir), files)
 })
 

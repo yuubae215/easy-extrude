@@ -910,7 +910,8 @@ if (outsideCi.length > 0) {
 // 2026-12-31: ADR-262 — すき間の検査をスマホで足す待ちを 1 つ足した (4 → 5)。
 // 2027-01-01: ADR-263 — AI が残した案をスマホで比べる待ちを 1 つ足した (5 → 6)。
 // 2027-01-01: ADR-264 — 箱の見た目をスマホで見る待ちを 1 つ足した (6 → 7)。
-const OWNER_TRIAL_BASELINE = 7
+// 2027-01-02: ADR-267 — 合うハンドを AI に聞く待ちを 1 つ足した (7 → 8)。ADR-263 の試しと同じ機会なので、満期も同じ日。
+const OWNER_TRIAL_BASELINE = 8
 const trials = []
 for (const tree of trees) {
   for (const n of readGsn(join(GSN_DIR, tree))) {

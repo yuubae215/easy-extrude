@@ -5,6 +5,7 @@
  */
 import { readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { readEquipmentFile } from '../src/context/Equipment.js'
 
 /** More than this is not a folder of cells; the AI is told that the list was cut. */
 const MOST_FILES = 200
@@ -32,23 +33,36 @@ export function filesIn(dirs) {
     try { return JSON.parse(readFileSync(path, 'utf8')) } catch (err) { throw new Error(`${basename(path)} cannot be read: ${err.message}`) }
   }
 
+  /** Every .json file of the folders that can be read, by its path in its folder. */
+  function* all() {
+    for (const root of roots) {
+      const names = readdirSync(root, { recursive: true, withFileTypes: true })
+        .filter(e => e.isFile() && extname(e.name).toLowerCase() === '.json').map(e => relative(root, join(e.parentPath, e.name)))
+        .filter(name => !name.split(sep).some(part => part.startsWith('.') || part === 'node_modules')).sort()
+      for (const name of names) {
+        let source = null
+        try { source = read(join(root, name)) } catch { continue }   // not JSON, so none of ours
+        yield { name, source }
+      }
+    }
+  }
+
   return {
     roots,
 
     /** Every requirements file, by its path in the folder. */
     list() {
       const found = []
-      for (const root of roots) {
-        const names = readdirSync(root, { recursive: true, withFileTypes: true })
-          .filter(e => e.isFile() && extname(e.name).toLowerCase() === '.json').map(e => relative(root, join(e.parentPath, e.name)))
-          .filter(name => !name.split(sep).some(part => part.startsWith('.') || part === 'node_modules')).sort()
-        for (const name of names) {
-          if (found.length === MOST_FILES) return { files: found, cut: true }
-          try { if (isCell(read(join(root, name)))) found.push(name) } catch { /* not JSON, so not a cell */ }
-        }
+      for (const { name, source } of all()) {
+        if (!isCell(source)) continue
+        if (found.length === MOST_FILES) return { files: found, cut: true }
+        found.push(name)
       }
       return { files: found, cut: false }
     },
+
+    /** The equipment lists that lie in the folders, as the app exports them (ADR-258). */
+    equipment: () => [...all()].flatMap(({ name, source }) => { const list = readEquipmentFile(source); return list ? [{ name, ...list }] : [] }),
 
     /** @param {string} name @returns {{path: string, changed: number, source: () => object}}  `changed` tells one state of the file from the next */
     open(name) {
