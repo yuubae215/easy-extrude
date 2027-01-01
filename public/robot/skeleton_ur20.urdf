@@ -17,12 +17,15 @@
   lies and ends comes from two published sources of the maker:
     - the planes of the two long bones (upper arm z=0.260, forearm z=0.043):
       config/ur20/visual_parameters.yaml of the package named above (BSD-3-Clause);
-    - the base (footprint 245 mm across), and where the base, the shoulder barrel, the
-      two knuckles and the wrist end of the forearm end: read off the drawing
-      "Dimensions and reach UR20" in the UR20 technical specification (December 2026),
-      to the millimetre and good to about 3 mm.
-  The other radii are still the UR5e skeleton's ×1.5, and the wrist links are as
-  they were. The joint ORIGINS do not depend on any of this.
+    - where the base, the shoulder barrel, the two knuckles and the wrist end of the
+      forearm end, and how thick every link is: read off the drawing "Dimensions and
+      reach UR20" in the UR20 technical specification (December 2026), to the
+      millimetre and good to about 3 mm. The footprint (245 mm across) and wrist 3 with
+      the tool flange (100 mm) are printed there as numbers.
+  The upper arm is thicker beside the shoulder and the forearm narrows all the way to
+  the wrist: each is drawn as cylinders in a row, within 5 mm of the outline. How LONG
+  the wrist links are is still the UR5e skeleton's ×1.5. The joint ORIGINS do not
+  depend on any of this.
 
   JOINT LIMITS: position / effort / velocity from the same package,
   config/ur20/joint_limits.yaml (which cites the UR20 e-Series user manual 5.14).
@@ -65,7 +68,7 @@
   <link name="shoulder_link">
     <visual>
       <origin xyz="0 0 -0.0215" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.093" length="0.225"/></geometry>
+      <geometry><cylinder radius="0.091" length="0.225"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -78,16 +81,22 @@
     <limit lower="-6.2832" upper="6.2832" effort="738" velocity="2.0944"/>
   </joint>
 
-  <!-- upper_arm_link: knuckle + bone spanning a2 along -X at z = 0.260 -->
+  <!-- upper_arm_link: knuckle + bone spanning a2 along -X at z = 0.260, thicker for the
+       first 200 mm -->
   <link name="upper_arm_link">
     <visual>
       <origin xyz="0 0 0.1615" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.087" length="0.383"/></geometry>
+      <geometry><cylinder radius="0.091" length="0.383"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
       <origin xyz="-0.431 0 0.26" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.075" length="0.862"/></geometry>
+      <geometry><cylinder radius="0.0755" length="0.862"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.1 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.091" length="0.2"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -100,23 +109,34 @@
     <limit lower="-3.1416" upper="3.1416" effort="433" velocity="2.618"/>
   </joint>
 
-  <!-- forearm_link: elbow knuckle, bone spanning a3 along -X at z = 0.043, then the
+  <!-- forearm_link: elbow knuckle, bone spanning a3 along -X at z = 0.043 and narrowing
+       toward the wrist (three cylinders in a row), then the
        wrist end: from the far side of the bone (z = -0.012) up to the d4 wrist
        plane (z = 0.201) at wrist_1 -->
   <link name="forearm_link">
     <visual>
       <origin xyz="0 0 0.15" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.069" length="0.376"/></geometry>
+      <geometry><cylinder radius="0.0755" length="0.376"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
       <origin xyz="-0.36435 0 0.043" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.06" length="0.7287"/></geometry>
+      <geometry><cylinder radius="0.055" length="0.7287"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.27 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.062" length="0.18"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.09 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0755" length="0.18"/></geometry>
       <material name="link_blue"/>
     </visual>
     <visual>
       <origin xyz="-0.7287 0 0.0945" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.057" length="0.213"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.213"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -133,12 +153,12 @@
   <link name="wrist_1_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.063" length="0.135"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.135"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
       <origin xyz="0 -0.07965 0" rpy="1.570796327 0 0"/>
-      <geometry><cylinder radius="0.057" length="0.1593"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.1593"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -155,12 +175,12 @@
   <link name="wrist_2_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.06" length="0.1275"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.1275"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
       <origin xyz="0 0.07715 0" rpy="1.570796327 0 0"/>
-      <geometry><cylinder radius="0.054" length="0.1543"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.1543"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -177,12 +197,12 @@
   <link name="wrist_3_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.057" length="0.075"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.075"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
       <origin xyz="0 0 0.045" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.0465" length="0.03"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.03"/></geometry>
       <material name="flange_orange"/>
     </visual>
   </link>

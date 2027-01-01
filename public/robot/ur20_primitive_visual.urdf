@@ -10,8 +10,9 @@
   構成したやつでいいよ"). This file draws a UR-like silhouette — light-grey joint
   housings and tubes, dark joint caps with a light-blue ring, a metal tool
   flange — from cylinders only. It is an APPROXIMATION of the arm's look, not
-  its shape: the radii below are chosen by eye at the UR20's scale. Where the
-  parts lie and end is as in skeleton_ur20.urdf, which names the sources.
+  its shape: caps and rings are placed by eye. Where the parts lie and end and
+  how thick they are is from the drawing that skeleton_ur20.urdf names; where a
+  tube narrows it is drawn in finer steps here than there.
 
   KINEMATICS: every joint (name, type, origin, axis, limits) is copied from
   skeleton_ur20.urdf — the one source of this arm's DH (ADR-179 D3). Only the
@@ -56,7 +57,7 @@
     </visual>
     <visual>
       <origin xyz="0 0 0.096" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.092" length="0.024"/></geometry>
+      <geometry><cylinder radius="0.091" length="0.024"/></geometry>
       <material name="cap_dark"/>
     </visual>
   </link>
@@ -73,7 +74,7 @@
   <link name="shoulder_link">
     <visual>
       <origin xyz="0 0 -0.0185" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.093" length="0.2196"/></geometry>
+      <geometry><cylinder radius="0.091" length="0.2196"/></geometry>
       <material name="housing_grey"/>
     </visual>
   </link>
@@ -91,22 +92,37 @@
   <link name="upper_arm_link">
     <visual>
       <origin xyz="0 0 0.1435" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.093" length="0.367"/></geometry>
+      <geometry><cylinder radius="0.091" length="0.367"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
       <origin xyz="0 0 0.34" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.094" length="0.026"/></geometry>
+      <geometry><cylinder radius="0.0905" length="0.026"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
       <origin xyz="0 0 0.321" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.0945" length="0.012"/></geometry>
+      <geometry><cylinder radius="0.092" length="0.012"/></geometry>
       <material name="ring_blue"/>
     </visual>
     <visual>
-      <origin xyz="-0.431 0 0.26" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.082" length="0.70"/></geometry>
+      <origin xyz="-0.125 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.091" length="0.09"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.18 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0855" length="0.02"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.2025 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0805" length="0.025"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.503 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0755" length="0.576"/></geometry>
       <material name="housing_grey"/>
     </visual>
   </link>
@@ -124,27 +140,62 @@
   <link name="forearm_link">
     <visual>
       <origin xyz="0 0 0.162" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.095" length="0.352"/></geometry>
+      <geometry><cylinder radius="0.0755" length="0.352"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
       <origin xyz="0 0 -0.026" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.096" length="0.024"/></geometry>
+      <geometry><cylinder radius="0.075" length="0.024"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
       <origin xyz="0 0 -0.008" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.0965" length="0.012"/></geometry>
+      <geometry><cylinder radius="0.0765" length="0.012"/></geometry>
       <material name="ring_blue"/>
     </visual>
     <visual>
-      <origin xyz="-0.364 0 0.043" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.064" length="0.60"/></geometry>
+      <origin xyz="-0.1 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0755" length="0.08"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.1525 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0705" length="0.025"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.1775 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0665" length="0.025"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.21 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.063" length="0.04"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.265 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0595" length="0.07"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.36 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0565" length="0.12"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.485 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.054" length="0.13"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.63 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0515" length="0.16"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
       <origin xyz="-0.7287 0 0.0645" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.07" length="0.153"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.153"/></geometry>
       <material name="housing_grey"/>
     </visual>
   </link>
@@ -161,17 +212,17 @@
   <link name="wrist_1_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.071" length="0.14"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.14"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
       <origin xyz="0 0 0.08" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.072" length="0.02"/></geometry>
+      <geometry><cylinder radius="0.0495" length="0.02"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
       <origin xyz="0 -0.08 0" rpy="1.570796327 0 0"/>
-      <geometry><cylinder radius="0.066" length="0.10"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.10"/></geometry>
       <material name="housing_grey"/>
     </visual>
   </link>
@@ -188,22 +239,22 @@
   <link name="wrist_2_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.068" length="0.135"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.135"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
       <origin xyz="0 0 0.0775" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.069" length="0.02"/></geometry>
+      <geometry><cylinder radius="0.0495" length="0.02"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
       <origin xyz="0 0 0.0615" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.0695" length="0.01"/></geometry>
+      <geometry><cylinder radius="0.051" length="0.01"/></geometry>
       <material name="ring_blue"/>
     </visual>
     <visual>
       <origin xyz="0 0.05 0" rpy="1.570796327 0 0"/>
-      <geometry><cylinder radius="0.062" length="0.06"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.06"/></geometry>
       <material name="housing_grey"/>
     </visual>
   </link>
@@ -221,12 +272,12 @@
   <link name="wrist_3_link">
     <visual>
       <origin xyz="0 0 -0.0625" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.064" length="0.075"/></geometry>
+      <geometry><cylinder radius="0.05" length="0.075"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
       <origin xyz="0 0 -0.02" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.0645" length="0.01"/></geometry>
+      <geometry><cylinder radius="0.051" length="0.01"/></geometry>
       <material name="ring_blue"/>
     </visual>
     <visual>

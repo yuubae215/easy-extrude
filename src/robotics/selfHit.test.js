@@ -74,7 +74,7 @@ test('the can is asked against the upper arm, and no turn of the shoulder brings
   for (const { body } of Object.values(ARMS)) for (let pan = 0; pan < 360; pan += 30) for (let lift = 0; lift < 360; lift += 5) {
     const q = [pan * Math.PI / 180, lift * Math.PI / 180, ...body.rest.slice(2)]
     const upper = posedParts(body, [], BASE, q).fixed.filter(p => p.part === 'upper_arm_link')
-    assert.equal(upper.length, 2)
+    assert.ok(upper.length >= 2)
     assert.ok(!upper.some(u => standingParts(body, BASE).some(c => partsMeet(c, u))), `pan ${pan} lift ${lift}`)
   }
 })

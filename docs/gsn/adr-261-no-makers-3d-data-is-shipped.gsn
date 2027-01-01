@@ -138,7 +138,7 @@ artifacts
 
                 goal TheLookIsAnApproximation
                 uuid f8abc53e-5157-4b2c-8f41-7a1af6313108
-                summary "画面の腕は円柱の近似で、細かい形は無く、太さは丸めた値であることを受け入れる"
+                summary "画面の腕は円柱の近似で、細かい形は無く、先細りの管は段になることを受け入れる"
                 labels from-D2, accepted-break
 
                     assumption ReopenWhenTheLookMisleads

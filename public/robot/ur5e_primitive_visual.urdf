@@ -9,7 +9,7 @@
   only. It is an APPROXIMATION of the arm's look, not its shape: where the
   parts lie and end is from sizes measured on those meshes before they were
   removed (UR5E_MEASURED in src/RobotVisualStyleAgreement.test.js, which names
-  the source), and the radii are rounded to what a cylinder can show.
+  the source), and so is how thick they are; a tube is a few cylinders in a row.
 
   KINEMATICS: every joint (name, type, origin, axis, limits) is copied from
   skeleton_arm.urdf, the one source of this arm's DH (ADR-088). Only the
@@ -39,7 +39,7 @@
   <link name="base_link">
     <visual>
       <origin xyz="0 0 0.008" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.075" length="0.016"/></geometry>
+      <geometry><cylinder radius="0.0755" length="0.016"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
@@ -82,12 +82,12 @@
     </visual>
     <visual>
       <origin xyz="0 0 0.066" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.058" length="0.011"/></geometry>
+      <geometry><cylinder radius="0.0565" length="0.011"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
       <origin xyz="0 -0.0372 0" rpy="1.570796327 0 0"/>
-      <geometry><cylinder radius="0.059" length="0.0744"/></geometry>
+      <geometry><cylinder radius="0.0585" length="0.0744"/></geometry>
       <material name="housing_grey"/>
     </visual>
   </link>
@@ -105,7 +105,7 @@
   <link name="upper_arm_link">
     <visual>
       <origin xyz="0 0 0.1241" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.06" length="0.1278"/></geometry>
+      <geometry><cylinder radius="0.0585" length="0.1278"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
@@ -115,27 +115,37 @@
     </visual>
     <visual>
       <origin xyz="0 0 0.2019" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.058" length="0.0158"/></geometry>
+      <geometry><cylinder radius="0.0575" length="0.0158"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
       <origin xyz="-0.2125 0 0.138" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.057" length="0.325"/></geometry>
+      <geometry><cylinder radius="0.043" length="0.325"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.065 0 0.138" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.058" length="0.04"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.36 0 0.138" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.058" length="0.04"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
       <origin xyz="-0.425 0 0.1241" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.06" length="0.1278"/></geometry>
+      <geometry><cylinder radius="0.058" length="0.1278"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
       <origin xyz="-0.425 0 0.191" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.0605" length="0.006"/></geometry>
+      <geometry><cylinder radius="0.06" length="0.006"/></geometry>
       <material name="ring_blue"/>
     </visual>
     <visual>
       <origin xyz="-0.425 0 0.2019" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.058" length="0.0158"/></geometry>
+      <geometry><cylinder radius="0.0575" length="0.0158"/></geometry>
       <material name="cap_dark"/>
     </visual>
   </link>
@@ -163,7 +173,12 @@
     </visual>
     <visual>
       <origin xyz="-0.205 0 0.007" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.043" length="0.32"/></geometry>
+      <geometry><cylinder radius="0.038" length="0.32"/></geometry>
+      <material name="housing_grey"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.0625 0 0.007" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.048" length="0.045"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
