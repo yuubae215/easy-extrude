@@ -55,7 +55,7 @@ function assertClose(actual, expected, msg, eps = 1e-6) {
  * `meshes/ur5e/visual/base.dae` and of `forearm.dae` past the axis of wrist_1.
  * `radii`: the footprint (151 mm across), wrist 3 (75) and the tool flange (63) are printed in the
  * drawings of the UR5e technical specification (December 2026); the others were cut out of the
- * same meshes. `tubes` is [how far from the link's joint, radius]: both tubes are thicker beside a joint.
+ * same meshes. `ends`: how far each part reaches along its own axis, the extent of each mesh. `tubes` is [how far from the link's joint, radius]: both tubes are thicker beside a joint.
  */
 const UR5E_MEASURED = Object.freeze({
   joints: {
@@ -68,6 +68,9 @@ const UR5E_MEASURED = Object.freeze({
   },
   upperArmPlane: 0.138, forearmPlane: 0.007,
   base: [0, 0.09910], forearmWristEnd: [-0.04945, 0.06045],
+  ends: {
+    shoulderTop: 0.0715, shoulderCap: 0.2098, elbowCap: 0.2098, wrist1Start: -0.0736, wrist1: [-0.0536, 0.0563], wrist2Start: -0.0461, wrist2: [-0.0567, 0.0531], wrist3: -0.0458,
+  },
   radii: {
     base: 0.0755, shoulder: 0.0601, upperArmJoint: 0.0585, elbow: 0.0579, forearmWrist: 0.0391, wrist1: 0.0378, wrist2: 0.0382, wrist3: 0.0375, flange: 0.0315,
     tubes: { upper_arm_link: [[0.07, 0.0582], [0.1, 0.0430], [0.3, 0.0430], [0.35, 0.0581]], forearm_link: [[0.07, 0.0484], [0.1, 0.0382], [0.3, 0.0380]] },
@@ -125,20 +128,18 @@ test('the UR5e skeleton and its look both have their parts where the maker has t
   }
 })
 
-test('the wrist end of the UR5e skeleton goes on to the wrist_1 joint — nothing else stands between them there', () => {
-  const [wx, , wz] = SKELETON_JOINTS.find(j => j.name === 'wrist_1_joint').origin.xyz
-  const wrist = uprightCylinders('forearm_link', SKELETON_URDF).find(c => Math.abs(c.x - wx) < 1e-9)
-  assertClose([wrist.to], [wz], 'the wrist_1 joint', UR5E_END_TOLERANCE)
-})
-
 /**
  * What the maker publishes of the UR20 (its 3D data was never opened — ADR-179 D6):
  * the planes of the two long bones in `config/ur20/visual_parameters.yaml` of
  * Universal_Robots_ROS2_Description (BSD-3-Clause), the rest read off the drawing "Dimensions
  * and reach UR20" of its technical specification, good to about 3 mm. Metres, in the link's frame.
- * Of `radii`, the footprint (245 mm across) and wrist 3 with the tool flange (100) are printed there.
+ * Of `radii`, the footprint (245 mm across) and wrist 3 with the tool flange (100) are printed there, and of
+ * `ends` the length of wrist 3 (56.10).
  */
 const UR20_PUBLISHED = { upperArmPlane: 0.260, forearmPlane: 0.043, baseTop: 0.108, footprint: 0.245, wristEnd: -0.012, read: 0.003,
+  ends: {
+    shoulderTop: 0.091, shoulderCap: 0.353, elbowCap: 0.338, wrist1Start: -0.080, wrist1: [-0.080, 0.051], wrist2Start: -0.0793, wrist2: [-0.053, 0.0982], wrist3: -0.0561,
+  },
   radii: {
     base: 0.1225, shoulder: 0.091, upperArmJoint: 0.091, elbow: 0.0755, forearmWrist: 0.050, wrist1: 0.050, wrist2: 0.050, wrist3: 0.050, flange: 0.050,
     tubes: { upper_arm_link: [[0.15, 0.091], [0.25, 0.0775], [0.5, 0.0755], [0.75, 0.0755]], forearm_link: [[0.1, 0.0755], [0.2, 0.063], [0.3, 0.058], [0.4, 0.056], [0.5, 0.054], [0.6, 0.0525], [0.7, 0.0505]] },
@@ -196,6 +197,35 @@ for (const [id, radii, housing, tube] of /** @type {const} */ ([['ur5e', UR5E_ME
         assert.ok(there.length, `${file}: ${link} has no tube ${from * 1000} mm from its joint`)
         same(`${link} ${from * 1000} mm from its joint`, Math.max(...there.map(c => c.radius)), wanted, tube)
       }
+    }
+  })
+}
+
+for (const [id, ends, good] of /** @type {const} */ ([['ur5e', UR5E_MEASURED.ends, 0.001], ['ur20', UR20_PUBLISHED.ends, UR20_PUBLISHED.read]])) {
+  test(`${id}: the parts of the skeleton and its look end where the maker's do, and nothing stands in front of the tool flange`, () => {
+    for (const file of [ROBOT_MODELS[id].urdf, ROBOT_MODELS[id].realisticUrdf]) {
+      const text = readFileSync(path(`../${file}`), 'utf8')
+      /** How far the cylinders that lie along the link's `axis` (1 = Y, 2 = Z) reach. */
+      const reach = (/** @type {string[]} */ links, axis, keep = (/** @type {any} */ _c) => true) => {
+        const along = links.flatMap(link => cylindersOf(link, text)).filter(c => (axis === 2 ? c.rpy.every(a => a === 0) : Math.abs(c.rpy[0] - Math.PI / 2) < 1e-6) && keep(c))
+        return [Math.min(...along.map(c => c.xyz[axis] - c.length / 2)), Math.max(...along.map(c => c.xyz[axis] + c.length / 2))]
+      }
+      const same = (what, drawn, wanted) => assert.ok(Math.abs(drawn - wanted) <= good + 1e-9, `${file}: ${what} is at ${(drawn * 1000).toFixed(1)} mm, the maker's at ${wanted * 1000}`)
+      same('the top of the shoulder', reach(['shoulder_link'], 2)[1], ends.shoulderTop)
+      same('the cap of the shoulder lift', reach(['upper_arm_link'], 2, c => c.xyz[0] === 0)[1], ends.shoulderCap)
+      // The elbow's housing and cap are of the upper arm or of the forearm; their joint is turned about the same line.
+      const elbow = movableJoints(parseUrdfChain(text)).find(j => j.name === 'elbow_joint').origin.xyz[0]
+      same('the cap of the elbow', Math.max(reach(['upper_arm_link'], 2, c => c.xyz[0] === elbow)[1], reach(['forearm_link'], 2, c => c.xyz[0] === 0)[1]), ends.elbowCap)
+      same('the start of wrist 1', reach(['wrist_1_link'], 2)[0], ends.wrist1Start)
+      same('the start of wrist 2', reach(['wrist_2_link'], 2)[0], ends.wrist2Start)
+      for (const k of [0, 1]) {
+        same(`end ${k} of wrist 1`, reach(['wrist_1_link'], 1)[k], ends.wrist1[k])
+        same(`end ${k} of wrist 2`, reach(['wrist_2_link'], 1)[k], ends.wrist2[k])
+      }
+      same('the back of wrist 3', reach(['wrist_3_link'], 2)[0], ends.wrist3)
+      assert.ok(Math.abs(reach(['wrist_3_link'], 2)[1]) < 1e-9, `${file}: wrist 3 ends at ${reach(['wrist_3_link'], 2)[1] * 1000} mm, not at the face of the tool flange`)
+      const wristX = movableJoints(parseUrdfChain(text)).find(j => j.name === 'wrist_1_joint').origin.xyz
+      assert.ok(reach(['forearm_link'], 2, c => c.xyz[0] !== 0)[1] >= wristX[2] + reach(['wrist_1_link'], 2)[0] - 1e-9, `${file}: a gap between the forearm and wrist 1`)
     }
   })
 }

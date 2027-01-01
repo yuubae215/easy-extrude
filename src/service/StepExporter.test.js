@@ -121,7 +121,7 @@ test('the UR5e in the file has the base and the wrist end of the forearm as long
   assert.ok(Math.abs(named('base_link')[0] - 99.1) < 0.01, `base_link ${named('base_link')}`)
   const forearm = named('forearm_link')
   assert.equal(forearm.length, 4)
-  assert.ok(Math.abs(forearm[3] - 182.8) < 0.01, `forearm_link ${forearm}`)
+  assert.ok(Math.abs(forearm[3] - 109.9) < 0.01, `forearm_link ${forearm}`)
 })
 
 test('what cannot go out is named, to the person and in the file', () => {
