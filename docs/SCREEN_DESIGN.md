@@ -279,6 +279,7 @@ gate module.
 - **The pose looked at by another tool (ADR-259):** an answer about touching, pressed, has `Check pose` beside `Back`. Pressed, the gap comes first, whose word it is
   second and what was not looked at third, a line each, so a phone shows all three before anything is scrolled, where the names are short: `Gap 30 mm: finger to “tray”`, `Rapier agrees on this pose.`,
   `Not looked at: …`. `Rapier disagrees, …` and `Not checked: …` stand in the colour of caution. Under them the reasons as before. Nothing changes place, the count stays, and the words go when a value moves. An answer that says nothing about touching has no such button.
+- **The hand (ADR-264 D7):** a housing, fingers with pads or a cup with folds, made for the numbers declared, and the shape that is judged over it in the same faint way.
 - **The things of a cell (ADR-264):** a box that wears a look is drawn as a bench, a conveyor, a tray; the box that is judged stays over it, its faces at 10 % and its edges as before. Pressed, both light up. With another size, or without the shape, the plain box is drawn.
 - **Room between two things (ADR-262):** the Checks of a box in Properties end with `How much room is there to another box?` and one list of the other boxes. Choosing one adds the
   check: `Is “Bench” far enough from it?`, a place for the number, then `220 mm between them, 235 mm needed`, `measured by Rapier` and what was not looked at. The other box shows the same

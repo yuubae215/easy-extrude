@@ -530,11 +530,7 @@
               "$variable": "v_opening"
             },
             "fingerClearance": 8,
-            "body": {
-              "kind": "cylinder",
-              "radius": 40,
-              "length": 90
-            },
+            "body": { "kind": "box", "size": [{ "$expr": "v_opening + 10" }, 60, 90] },
             "fingers": {
               "length": {
                 "$expr": "v_hand_length - 90"

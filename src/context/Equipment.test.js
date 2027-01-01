@@ -92,7 +92,9 @@ test('a cup in place of a jaw is another hand: nothing of the jaw is left in it'
   assert.deepEqual(entity(plan.doc, 'tcp').hand, { kind: 'suction', cupDiameter: 30 })
   assert.ok(plan.lines.some(l => l.path === 'hand' && l.what === 'gone'))
   assert.deepEqual(validateContext(plan.doc).errors.filter(e => /hand|equipment/.test(e)), [])
-  const box = planTake(example(), 'tcp', row({ values: { hand: { ...row().values.hand, body: { kind: 'box', size: [80, 60, 90] } } } }))
+  const round = example()
+  entity(round, 'tcp').hand.body = { kind: 'cylinder', radius: 40, length: 90 }
+  const box = planTake(round, 'tcp', row({ values: { hand: { ...row().values.hand, body: { kind: 'box', size: [80, 60, 90] } } } }))
   assert.deepEqual(entity(box.doc, 'tcp').hand.body, { kind: 'box', size: [80, 60, 90] })
 })
 

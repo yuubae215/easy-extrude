@@ -16,6 +16,7 @@ import { withValues } from './ManyTrial.js'
 /** What a place in an entity or a check is called. A path without a row is named by itself. */
 const PLACE = Object.freeze({
   'hand.fingers.length': 'finger length', 'hand.maxOpening': 'opening', 'hand.body.length': 'housing length',
+  'hand.body.size.0': 'housing width', 'hand.body.size.1': 'housing depth', 'hand.body.size.2': 'housing length',
   'innerDimensions.x': 'inside width', 'innerDimensions.y': 'inside depth', 'innerDimensions.z': 'inside height',
   gripDepth: 'grip depth', lookDistance: 'picture distance', preGraspDistance: 'straight way in',
 })

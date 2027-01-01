@@ -12,6 +12,7 @@ const told = (doc, values) => followingNumbers(doc, values).map(f => [f.owner, f
 test('every formula of the layout, with the value it reads and the number the checks are asked with', () => {
   const doc = cell(), values = { ...startOf(knobsOf(doc)), v_hand_length: 175, v_robot_distance: 610 }
   assert.deepEqual(told(doc, values), [
+    ['TCP', 'housing width', 'v_opening', 134],
     ['TCP', 'finger length', 'v_hand_length', 85],
     ['Hand camera', 'z', 'v_hand_length', -135],
   ], 'and not the bench, which stands at the value itself, nor what is placed from a frame on it')

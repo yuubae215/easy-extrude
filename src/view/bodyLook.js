@@ -66,7 +66,7 @@ export function bringLook(name, get = fetchLook) {
 }
 
 /** How much of the box stays over a look (D2): enough to see what is judged, too little to hide what it is. */
-const JUDGED_OPACITY = 0.1
+export const JUDGED_OPACITY = 0.1
 
 /**
  * One box and the look it wears. The box keeps its geometry, for every pick and snap reads it;

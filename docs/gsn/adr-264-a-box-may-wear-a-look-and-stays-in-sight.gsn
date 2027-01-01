@@ -176,6 +176,44 @@ artifacts
                     artifacts
                     - "e2e/body-looks-phone.spec.js"
 
+                goal D7Decision
+                uuid 0fa7b7a6-a4f4-485c-a38f-10bae1fd6081
+                summary "手の見た目は、宣言した寸法から作り、判定している形の中に収まる"
+                labels decision-D7
+
+                    context D7Form
+                    uuid 8b757e6c-8643-4b89-af7c-f1578e9f60a6
+                    summary "一般形: 寸法で決まる部品は、寸法から作る"
+
+                    justification D7Rejected
+                    uuid 55b9d1ea-8482-469e-b782-d7e0de11a030
+                    summary "却下: 作った形を伸ばす — 指を長くするとねじがゆがむ"
+
+                    solution D7Evidence
+                    uuid a256bc95-fe53-44e8-8e6e-29b405be58f3
+                    summary "いろいろな寸法で、はみ出さず端まで届くことを問う"
+                    artifacts
+                    - "src/view/handLook.test.js"
+
+                goal D8Decision
+                uuid 933e824e-2564-4587-8303-ab53f5bf9833
+                summary "見本の手は、指を載せるレールまで検査する"
+                labels decision-D8
+
+                    context D8Form
+                    uuid 4414bb76-25e0-469f-bb47-b10dd88b6c54
+                    summary "一般形: 見える物は、検査も見ている"
+
+                    justification D8Rejected
+                    uuid e43e438e-aad6-45ef-92c3-d43ce116e9f5
+                    summary "却下: レールを絵にだけ描く — 見えている物より検査が甘くなる"
+
+                    solution D8Evidence
+                    uuid 5cfe4805-40f8-444b-bfac-b20a195d8165
+                    summary "見本の指がどの間隔でもレールに付いていることを問う"
+                    artifacts
+                    - "src/view/handLook.test.js"
+
         goal TheTradeoffsAreNamed
         uuid 615b00ec-c2ce-4b9e-83b5-d93281b834d2
         summary "折り合いが名指しされている"
