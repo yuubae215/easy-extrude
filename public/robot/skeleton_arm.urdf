@@ -20,6 +20,15 @@
   and GitHub-Pages friendly. World frame follows ROS REP-103 (+X forward,
   +Y left, +Z up).
 
+  DIAMETERS: as thick as the UR5e. The footprint (151 mm), wrist 3 (75) and the
+  tool flange (63) are printed in the drawings of the UR5e technical
+  specification (December 2026); the others were measured on Universal Robots'
+  own shapes before they were removed (ADR-261), and a housing is drawn up to
+  2 mm more or less than that. Both tubes are thicker beside a joint, so each
+  is drawn as a thin cylinder with a thick one over its end. The small tool
+  plug on the side of wrist 3 (5 mm out) is not drawn. The numbers are asserted
+  in src/RobotVisualStyleAgreement.test.js.
+
   Joint names match the UR convention (shoulder_pan/lift, elbow, wrist_1/2/3)
   so RobotStage._applyRestPose and any future grasp-contract joint payload key
   against the same names.
@@ -45,7 +54,7 @@
   <link name="base_link">
     <visual>
       <origin xyz="0 0 0.04955" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.075" length="0.0991"/></geometry>
+      <geometry><cylinder radius="0.0755" length="0.0991"/></geometry>
       <material name="base_gray"/>
     </visual>
   </link>
@@ -62,7 +71,7 @@
   <link name="shoulder_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.062" length="0.14"/></geometry>
+      <geometry><cylinder radius="0.06" length="0.14"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -75,7 +84,8 @@
     <limit lower="-6.2832" upper="6.2832" effort="150" velocity="3.14"/>
   </joint>
 
-  <!-- upper_arm_link: horizontal shoulder knuckle + bone spanning a2 along -X.
+  <!-- upper_arm_link: horizontal shoulder knuckle + bone spanning a2 along -X,
+       with a thick sleeve over each end.
        The bone sits 0.138 out along the lift axis (+Z here), exactly where
        Universal Robots' own upperarm shape sits (ur5e.urdf visual origin
        z=0.138) — the UR shoulder offset is split between shoulder and elbow,
@@ -86,12 +96,22 @@
   <link name="upper_arm_link">
     <visual>
       <origin xyz="0 0 0.085" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.058" length="0.21"/></geometry>
+      <geometry><cylinder radius="0.06" length="0.21"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
       <origin xyz="-0.2125 0 0.138" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.05" length="0.425"/></geometry>
+      <geometry><cylinder radius="0.043" length="0.425"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.0425 0 0.138" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.058" length="0.085"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.3825 0 0.138" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.058" length="0.085"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -105,7 +125,8 @@
   </joint>
 
   <!-- forearm_link: elbow knuckle spanning from the upper arm's plane
-       (z=0.138) back to the forearm's (z=0.007), bone spanning a3 along -X at
+       (z=0.138) back to the forearm's (z=0.007), bone (with a thick sleeve over its
+       elbow end) spanning a3 along -X at
        z=0.007 (UR forearm mesh visual origin), then the wrist end: from the far
        side of the bone, where the UR forearm casting ends (z=-0.0495), up to the
        d4 wrist plane (z=0.1333) at wrist_1. This end and the can's are asserted
@@ -114,17 +135,22 @@
   <link name="forearm_link">
     <visual>
       <origin xyz="0 0 0.0725" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.046" length="0.225"/></geometry>
+      <geometry><cylinder radius="0.06" length="0.225"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
       <origin xyz="-0.1961 0 0.007" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.04" length="0.3922"/></geometry>
+      <geometry><cylinder radius="0.038" length="0.3922"/></geometry>
+      <material name="link_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.0425 0 0.007" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.048" length="0.085"/></geometry>
       <material name="link_blue"/>
     </visual>
     <visual>
       <origin xyz="-0.3922 0 0.0419" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.038" length="0.1828"/></geometry>
+      <geometry><cylinder radius="0.039" length="0.1828"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -141,7 +167,7 @@
   <link name="wrist_1_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.042" length="0.09"/></geometry>
+      <geometry><cylinder radius="0.038" length="0.09"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
@@ -163,12 +189,12 @@
   <link name="wrist_2_link">
     <visual>
       <origin xyz="0 0 0" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.04" length="0.085"/></geometry>
+      <geometry><cylinder radius="0.038" length="0.085"/></geometry>
       <material name="joint_dark"/>
     </visual>
     <visual>
       <origin xyz="0 0.0498 0" rpy="1.570796327 0 0"/>
-      <geometry><cylinder radius="0.036" length="0.0996"/></geometry>
+      <geometry><cylinder radius="0.038" length="0.0996"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>
@@ -190,7 +216,7 @@
     </visual>
     <visual>
       <origin xyz="0 0 0.03" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.031" length="0.02"/></geometry>
+      <geometry><cylinder radius="0.0315" length="0.02"/></geometry>
       <material name="flange_orange"/>
     </visual>
   </link>

@@ -36,7 +36,7 @@ export async function answer(question) {
   const pairs = new Map()
   for (const a of moving) for (const b of standing) {
     if (question.mayTouch.some(p => p.moving === a.name && p.standing === b.name)) continue
-    const value = (a.shape.contactShape(a.at, a.turn, b.shape, b.at, b.turn, FAR)?.distance ?? Infinity) / M
+    const value = gapOf(a, b) / M
     // Nothing to compare with is no answer: a pair passed over in silence would read as clear.
     if (!Number.isFinite(value)) throw new Error(`no distance between ${a.name} and ${b.name}`)
     const key = JSON.stringify([a.name, b.name]), before = pairs.get(key)
@@ -51,6 +51,16 @@ export async function answer(question) {
     assumes: ['every thing is the box or the cylinder it was given as'],
     leavesOut: ['the way to this pose and from it', 'the moving parts against each other'],
   }
+}
+
+/**
+ * The shortest distance, m, below 0 when one is in the other. Of two solids that all but graze, Rapier
+ * says nothing about once in 30 000 (every case found lay within 0.3 mm of touching): they are then
+ * 0 apart if it says they meet, and otherwise measured again 1 µm to the side.
+ */
+function gapOf(a, b) {
+  const measure = at => a.shape.contactShape(at, a.turn, b.shape, b.at, b.turn, FAR)?.distance
+  return measure(a.at) ?? (a.shape.intersectsShape(a.at, a.turn, b.shape, b.at, b.turn) ? 0 : measure({ ...a.at, x: a.at.x + 1e-6 }) ?? Infinity)
 }
 
 const isTooClose = ({ value, needed }) => value <= needed

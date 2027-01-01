@@ -51,6 +51,9 @@ function assertClose(actual, expected, msg, eps = 1e-6) {
  * 6507bb6756d0065d49b76230ff55f875f099a827: the joints and the planes of the two long
  * bones are the numbers in `urdf/ur5e.urdf`, the ends are the lowest and highest vertex of
  * `meshes/ur5e/visual/base.dae` and of `forearm.dae` past the axis of wrist_1.
+ * `radii`: the footprint (151 mm across), wrist 3 (75) and the tool flange (63) are printed in the
+ * drawings of the UR5e technical specification (December 2026); the others were cut out of the
+ * same meshes. `tubes` is [how far from the link's joint, radius]: both tubes are thicker beside a joint.
  */
 const UR5E_MEASURED = Object.freeze({
   joints: {
@@ -63,6 +66,10 @@ const UR5E_MEASURED = Object.freeze({
   },
   upperArmPlane: 0.138, forearmPlane: 0.007,
   base: [0, 0.09910], forearmWristEnd: [-0.04945, 0.06045],
+  radii: {
+    base: 0.0755, shoulder: 0.0601, upperArmJoint: 0.0585, elbow: 0.0579, forearmWrist: 0.0391, wrist1: 0.0378, wrist2: 0.0382, wrist3: 0.0375, flange: 0.0315,
+    tubes: { upper_arm_link: [[0.07, 0.0582], [0.1, 0.0430], [0.3, 0.0430], [0.35, 0.0581]], forearm_link: [[0.07, 0.0484], [0.1, 0.0382], [0.3, 0.0380]] },
+  },
 })
 const UR5E_END_TOLERANCE = 1e-4   // the sizes in the URDFs are rounded to 0.1 mm
 
@@ -127,8 +134,14 @@ test('the wrist end of the UR5e skeleton goes on to the wrist_1 joint — nothin
  * the planes of the two long bones in `config/ur20/visual_parameters.yaml` of
  * Universal_Robots_ROS2_Description (BSD-3-Clause), the rest read off the drawing "Dimensions
  * and reach UR20" of its technical specification, good to about 3 mm. Metres, in the link's frame.
+ * Of `radii`, the footprint (245 mm across) and wrist 3 with the tool flange (100) are printed there.
  */
-const UR20_PUBLISHED = { upperArmPlane: 0.260, forearmPlane: 0.043, baseTop: 0.108, footprint: 0.245, wristEnd: -0.012, read: 0.003 }
+const UR20_PUBLISHED = { upperArmPlane: 0.260, forearmPlane: 0.043, baseTop: 0.108, footprint: 0.245, wristEnd: -0.012, read: 0.003,
+  radii: {
+    base: 0.1225, shoulder: 0.091, upperArmJoint: 0.091, elbow: 0.0755, forearmWrist: 0.050, wrist1: 0.050, wrist2: 0.050, wrist3: 0.050, flange: 0.050,
+    tubes: { upper_arm_link: [[0.15, 0.091], [0.25, 0.0775], [0.5, 0.0755], [0.75, 0.0755]], forearm_link: [[0.1, 0.0755], [0.2, 0.063], [0.3, 0.058], [0.4, 0.056], [0.5, 0.054], [0.6, 0.0525], [0.7, 0.0505]] },
+  },
+}
 
 test('the UR20 skeleton and its primitive look both have their parts where the maker says the UR20 has them', () => {
   const { urdf, realisticUrdf } = ROBOT_MODELS.ur20, { read } = UR20_PUBLISHED
@@ -149,6 +162,41 @@ test('the UR20 skeleton and its primitive look both have their parts where the m
     assertClose([Math.min(...wrist.map(c => c.from))], [UR20_PUBLISHED.wristEnd], `${file}: the far side of the forearm`, read)
   }
 })
+
+/** Every cylinder of `linkName`: where, which way it lies (its rpy), how thick, how long. */
+function cylindersOf(linkName, urdfText) {
+  const block = urdfText.match(new RegExp(`<link\\s+name="${linkName}"\\s*>([\\s\\S]*?)</link>`))[1]
+  return [...block.matchAll(/<visual>([\s\S]*?)<\/visual>/g)].map(([, v]) => {
+    const origin = v.match(/<origin\b[^>]*>/)[0], cylinder = v.match(/<cylinder\b[^>]*>/)[0]
+    return { xyz: attrNums(origin, 'xyz'), rpy: attrNums(origin, 'rpy'), radius: attrNums(cylinder, 'radius')[0], length: attrNums(cylinder, 'length')[0] }
+  })
+}
+
+// A housing is one cylinder, good to `housing`. A tube that narrows is a few cylinders in a row, good to `tube`.
+for (const [id, radii, housing, tube] of /** @type {const} */ ([['ur5e', UR5E_MEASURED.radii, 0.0025, 0.0025], ['ur20', UR20_PUBLISHED.radii, 0.003, 0.005]])) {
+  test(`${id}: the skeleton and its look are as thick as the maker's arm, link by link`, () => {
+    for (const file of [ROBOT_MODELS[id].urdf, ROBOT_MODELS[id].realisticUrdf]) {
+      const text = readFileSync(path(`../${file}`), 'utf8')
+      const isUpright = c => c.rpy.every(a => a === 0), isTube = c => Math.abs(c.rpy[1] - Math.PI / 2) < 1e-6
+      const widest = (link, keep = (/** @type {any} */ _c) => true) => Math.max(...cylindersOf(link, text).filter(keep).map(c => c.radius))
+      const same = (what, drawn, wanted, good) => assert.ok(Math.abs(drawn - wanted) <= good + 1e-9, `${file}: ${what} is ${drawn * 2000} mm across, the maker's ${wanted * 2000}`)
+      same('the base', widest('base_link'), radii.base, 1e-4)
+      same('the shoulder', widest('shoulder_link'), radii.shoulder, housing)
+      same('the upper arm at the shoulder', widest('upper_arm_link', c => isUpright(c) && c.xyz[0] === 0), radii.upperArmJoint, housing)
+      same('the elbow', widest('forearm_link', c => isUpright(c) && c.xyz[0] === 0), radii.elbow, housing)
+      same('the wrist end of the forearm', widest('forearm_link', c => isUpright(c) && c.xyz[0] !== 0), radii.forearmWrist, housing)
+      for (const c of cylindersOf('wrist_1_link', text)) same('a part of wrist 1', c.radius, radii.wrist1, housing)
+      for (const c of cylindersOf('wrist_2_link', text)) same('a part of wrist 2', c.radius, radii.wrist2, housing)
+      same('wrist 3', widest('wrist_3_link'), radii.wrist3, housing)
+      same('the tool flange', cylindersOf('wrist_3_link', text).at(-1).radius, radii.flange, 1e-4)
+      for (const [link, points] of Object.entries(radii.tubes)) for (const [from, wanted] of points) {
+        const there = cylindersOf(link, text).filter(c => isTube(c) && Math.abs(c.xyz[0] + from) <= c.length / 2)
+        assert.ok(there.length, `${file}: ${link} has no tube ${from * 1000} mm from its joint`)
+        same(`${link} ${from * 1000} mm from its joint`, Math.max(...there.map(c => c.radius)), wanted, tube)
+      }
+    }
+  })
+}
 
 // ── The look and the judged arm are ONE arm — every catalog row is asked, so a third
 // model cannot ship a look whose joints nobody compared (原則 #31). ──

@@ -22,6 +22,8 @@ async function ask(moving, standing, mayTouch = []) {
   assert.ok(isAnswer(said), JSON.stringify(isAnswer.errors))
   return said
 }
+/** The contract's turn of a cylinder that Rapier is to stand in `q`: its own quarter turn about X taken off again. */
+const turnedBack = q => ({ x: S * (q.x - q.w), y: S * (q.y - q.z), z: S * (q.z + q.y), w: S * (q.w + q.x) })
 const near = (value, wanted) => assert.ok(Math.abs(value - wanted) < 0.01, `${value} is not ${wanted}`)
 
 test('the example of the contract: the finger is 30 mm over the tray, and the part it holds is not told', async () => {
@@ -78,4 +80,12 @@ test('it says the version of its package, and imports nothing but Rapier', () =>
   assert.ok(source.includes(`id: '${name}', version: '${version}'`))
   assert.deepEqual([...source.matchAll(/\bfrom\s+'([^']+)'|\bimport\(\s*'([^']+)'/g)].map(m => m[1] ?? m[2]), ['@dimforge/rapier3d-compat'])
   assert.deepEqual(Object.keys(dependencies), ['@dimforge/rapier3d-compat'])
+})
+
+test('two that graze where Rapier gives no distance are told as touching, not thrown out', async () => {
+  // A piece of the UR5e's forearm against a wall, as `PoseEvidence.test.js` came upon it.
+  const sleeve = rod('sleeve', 48, 85, [414.49657374575427, -84.08312731005152, 420.1269784103609], turnedBack({ x: 0.4927312906199948, y: -0.6130042045885988, z: -0.48137910749527896, w: 0.3869313573073428 }))
+  const said = await ask([sleeve], [box('wall', [300, 30, 200], [620, -62, 400], { keepAway: 0 })])
+  assert.equal(said.status, 'fail')
+  assert.ok(Math.abs(said.numbers[0].value) < 0.3, `${said.numbers[0].value}`)
 })

@@ -207,7 +207,7 @@ UR20 のメッシュは UR の「Terms and Conditions for use of Graphical Docum
 
 - **作り方 (Q4):** `public/robot/ur20_primitive_visual.urdf` — 関節 (名前・型・原点・軸・限界) は `skeleton_ur20.urdf` の写しで、
   違うのは `<visual>` だけ。明るい灰の関節の筐体と管、暗い端の蓋と水色の帯、金属のツールフランジを円柱だけで組む。
-  半径は UR20 の大きさに目で合わせた近似で、図面から読んだ数ではない。フランジ面は wrist_3_link の原点 (tool0) に置いた。
+  半径は UR20 の大きさに目で合わせた近似だった (2027-01-01 に、仕様書の図面から読んだ直径に直した。ADR-261 D3)。フランジ面は wrist_3_link の原点 (tool0) に置いた。
   円柱だけなので fetch せず `robotSkeleton.js` が `?raw` で同梱する。UR5e のメッシュと違い base の yaw の補正は要らない。
 - **語彙 (Q5):** (2027-01-01: ADR-261 で、どの機種もプリミティブになり、この語彙は消えた) カタログの `realisticShape: boolean` を、閉じた語彙 `realisticLook` (`vendorMeshes` / `primitives`) と
   `realisticUrdf` (primitives のときだけ) に置き換えた。読み込みは `realisticRobotAsset.instantiateRealisticRobot(arm)` の 1 か所で、
