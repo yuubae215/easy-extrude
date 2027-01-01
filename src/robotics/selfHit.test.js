@@ -59,22 +59,23 @@ test('with no way round it left it is a no, where the arm alone would have got t
 })
 
 test('neighbours are not asked, nor what lies in each other in every pose', () => {
-  // The UR20's can is drawn up into the knuckle of its upper arm. The UR5e's ends below it, as the real one does (Issue #640).
-  const drawnIntoEachOther = { ur5e: [], ur20: ['base_link | upper_arm_link'] }
-  for (const [id, arm] of Object.entries(ARMS)) {
-    assert.deepEqual([...arm.body.builtIn].map(p => p.replace(/ [\d.,]+/g, '')), drawnIntoEachOther[id], id)
+  // The cans end below the knuckle of the upper arm, as the real ones do (Issue #640). One drawn up to the shoulder joint lies in it.
+  const text = readFileSync(new URL(`../../${robotModelById('ur5e').urdf}`, import.meta.url), 'utf8')
+  const tall = text.replace('xyz="0 0 0.04955"', 'xyz="0 0 0.0815"').replace('length="0.0991"', 'length="0.163"')
+  assert.notEqual(tall, text)
+  for (const [arm, drawnIntoEachOther] of [[ARMS.ur5e, []], [ARMS.ur20, []], [armFromUrdf('ur5e', tall), ['base_link | upper_arm_link']]]) {
+    assert.deepEqual([...arm.body.builtIn].map(p => p.replace(/ [\d.,]+/g, '')), drawnIntoEachOther)
     const p = posedParts(arm.body, [], BASE, arm.body.rest)
     assert.equal(selfHit(arm.body, BASE, [...p.fixed, ...p.turning(0).arm]), null)
   }
 })
 
-test('the can of the UR5e is asked against its upper arm, and no turn of the shoulder brings them together', () => {
-  const { body } = ARMS.ur5e, can = standingParts(body, BASE)
-  for (let pan = 0; pan < 360; pan += 30) for (let lift = 0; lift < 360; lift += 5) {
+test('the can is asked against the upper arm, and no turn of the shoulder brings them together', () => {
+  for (const { body } of Object.values(ARMS)) for (let pan = 0; pan < 360; pan += 30) for (let lift = 0; lift < 360; lift += 5) {
     const q = [pan * Math.PI / 180, lift * Math.PI / 180, ...body.rest.slice(2)]
     const upper = posedParts(body, [], BASE, q).fixed.filter(p => p.part === 'upper_arm_link')
     assert.equal(upper.length, 2)
-    assert.ok(!upper.some(u => can.some(c => partsMeet(c, u))), `pan ${pan} lift ${lift}`)
+    assert.ok(!upper.some(u => standingParts(body, BASE).some(c => partsMeet(c, u))), `pan ${pan} lift ${lift}`)
   }
 })
 

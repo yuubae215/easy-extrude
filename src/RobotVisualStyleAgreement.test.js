@@ -224,8 +224,8 @@ function meshPoints(linkName) {
 }
 
 /** The ends of the upright cylinders the skeleton draws for `linkName`, in that link's frame, metres. */
-function uprightCylinders(linkName) {
-  const block = SKELETON_URDF.match(new RegExp(`<link\\s+name="${linkName}"\\s*>([\\s\\S]*?)</link>`))[1]
+function uprightCylinders(linkName, urdfText = SKELETON_URDF) {
+  const block = urdfText.match(new RegExp(`<link\\s+name="${linkName}"\\s*>([\\s\\S]*?)</link>`))[1]
   return [...block.matchAll(/<visual>([\s\S]*?)<\/visual>/g)].flatMap(([, v]) => {
     const origin = v.match(/<origin\b[^>]*>/)[0], length = attrNums(v.match(/<cylinder\b[^>]*>/)[0], 'length')[0]
     const [x, y, z] = attrNums(origin, 'xyz')
@@ -252,6 +252,34 @@ test("the forearm's wrist cylinder wraps the end of the UR forearm mesh and goes
   assertClose([wrist.from], [bottom], 'the far side of the forearm', MESH_END_TOLERANCE)
   assertClose([wrist.to], [wz], 'the wrist_1 joint', MESH_END_TOLERANCE)
   assert.ok(wrist.to > top, 'the mesh ends inside the cylinder on this side too')
+})
+
+/**
+ * The UR20 has no mesh here to ask (ADR-179 D6), so what the maker publishes is written down:
+ * the planes of the two long bones in `config/ur20/visual_parameters.yaml` of
+ * Universal_Robots_ROS2_Description (BSD-3-Clause), the rest read off the drawing "Dimensions
+ * and reach UR20" of its technical specification, good to about 3 mm. Metres, in the link's frame.
+ */
+const UR20_PUBLISHED = { upperArmPlane: 0.260, forearmPlane: 0.043, baseTop: 0.108, footprint: 0.245, wristEnd: -0.012, read: 0.003 }
+
+test('the UR20 skeleton and its primitive look both have their parts where the maker says the UR20 has them', () => {
+  const { urdf, realisticUrdf } = ROBOT_MODELS.ur20, { read } = UR20_PUBLISHED
+  for (const file of [urdf, realisticUrdf]) {
+    const text = readFileSync(path(`../${file}`), 'utf8')
+    for (const [link, plane] of [['upper_arm_link', UR20_PUBLISHED.upperArmPlane], ['forearm_link', UR20_PUBLISHED.forearmPlane]]) {
+      const bone = linkVisualOrigins(text, link).find(o => Math.abs(o.rpy[1] - Math.PI / 2) < 1e-6)
+      assertClose([bone.xyz[2]], [plane], `${file}: the plane of ${link}'s long bone`)
+    }
+    const base = uprightCylinders('base_link', text), joints = movableJoints(parseUrdfChain(text))
+    assertClose([Math.min(...base.map(c => c.from)), Math.max(...base.map(c => c.to))], [0, UR20_PUBLISHED.baseTop], `${file}: base_link ends`, read)
+    const widest = Math.max(...[...text.match(/<link\s+name="base_link"\s*>([\s\S]*?)<\/link>/)[1].matchAll(/radius="([^"]+)"/g)].map(m => Number(m[1])))
+    assertClose([2 * widest], [UR20_PUBLISHED.footprint], `${file}: footprint`)
+    const lowest = Math.min(...uprightCylinders('shoulder_link', text).map(c => c.from))
+    assert.ok(joints[0].origin.xyz[2] + lowest <= UR20_PUBLISHED.baseTop + read, `${file}: no gap below the shoulder`)
+    const wristX = joints.find(j => j.name === 'wrist_1_joint').origin.xyz[0]
+    const wrist = uprightCylinders('forearm_link', text).filter(c => Math.abs(c.x - wristX) < 1e-9)
+    assertClose([Math.min(...wrist.map(c => c.from))], [UR20_PUBLISHED.wristEnd], `${file}: the far side of the forearm`, read)
+  }
 })
 
 // ── ADR-179 S4: the UR20's realistic look is a primitive build on ITS skeleton's joints ──

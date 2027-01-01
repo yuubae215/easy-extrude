@@ -10,8 +10,8 @@
   構成したやつでいいよ"). This file draws a UR-like silhouette — light-grey joint
   housings and tubes, dark joint caps with a light-blue ring, a metal tool
   flange — from cylinders only. It is an APPROXIMATION of the arm's look, not
-  its shape: the radii below are chosen by eye at the UR20's scale, not read
-  from any drawing.
+  its shape: the radii below are chosen by eye at the UR20's scale. Where the
+  parts lie and end is as in skeleton_ur20.urdf, which names the sources.
 
   KINEMATICS: every joint (name, type, origin, axis, limits) is copied from
   skeleton_ur20.urdf — the one source of this arm's DH (ADR-179 D3). Only the
@@ -38,22 +38,27 @@
     <color rgba="0.55 0.57 0.60 1"/>
   </material>
 
-  <!-- ── base_link: floor plate, base column, J1 housing up to the shoulder (d1 = 0.2363) ── -->
+  <!-- ── base_link: floor plate, base column, light ring, seam below the shoulder ── -->
   <link name="base_link">
     <visual>
       <origin xyz="0 0 0.009" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.135" length="0.018"/></geometry>
+      <geometry><cylinder radius="0.1225" length="0.018"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
-      <origin xyz="0 0 0.0955" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.105" length="0.155"/></geometry>
+      <origin xyz="0 0 0.048" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.1" length="0.06"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
-      <origin xyz="0 0 0.179" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.107" length="0.012"/></geometry>
+      <origin xyz="0 0 0.081" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.094" length="0.006"/></geometry>
       <material name="ring_blue"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.096" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.092" length="0.024"/></geometry>
+      <material name="cap_dark"/>
     </visual>
   </link>
 
@@ -68,8 +73,8 @@
   <!-- shoulder_link: the rotating J1 housing, meeting the J2 housing -->
   <link name="shoulder_link">
     <visual>
-      <origin xyz="0 0 -0.0254" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.107" length="0.091"/></geometry>
+      <origin xyz="0 0 -0.0185" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.093" length="0.2196"/></geometry>
       <material name="housing_grey"/>
     </visual>
   </link>
@@ -83,25 +88,25 @@
   </joint>
 
   <!-- upper_arm_link: J2 housing along the lift axis, its cap and ring, and the
-       upper-arm tube spanning a2 along -X on the tube plane z = 0.2081 -->
+       upper-arm tube spanning a2 along -X on the tube plane z = 0.260 -->
   <link name="upper_arm_link">
     <visual>
-      <origin xyz="0 0 0.115" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.112" length="0.31"/></geometry>
+      <origin xyz="0 0 0.1435" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.093" length="0.367"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
-      <origin xyz="0 0 0.283" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.113" length="0.026"/></geometry>
+      <origin xyz="0 0 0.34" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.094" length="0.026"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
-      <origin xyz="0 0 0.264" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.1135" length="0.012"/></geometry>
+      <origin xyz="0 0 0.321" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0945" length="0.012"/></geometry>
       <material name="ring_blue"/>
     </visual>
     <visual>
-      <origin xyz="-0.431 0 0.2081" rpy="0 1.570796327 0"/>
+      <origin xyz="-0.431 0 0.26" rpy="0 1.570796327 0"/>
       <geometry><cylinder radius="0.082" length="0.70"/></geometry>
       <material name="housing_grey"/>
     </visual>
@@ -115,32 +120,32 @@
     <limit lower="-3.1416" upper="3.1416" effort="433" velocity="2.618"/>
   </joint>
 
-  <!-- forearm_link: elbow housing joining both tube planes (z 0.2081 and 0.0106),
+  <!-- forearm_link: elbow housing joining both tube planes (z 0.260 and 0.043),
        the forearm tube spanning a3, and the rise to the wrist plane (d4 = 0.201) -->
   <link name="forearm_link">
     <visual>
-      <origin xyz="0 0 0.115" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.095" length="0.30"/></geometry>
+      <origin xyz="0 0 0.162" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.095" length="0.352"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
-      <origin xyz="0 0 -0.047" rpy="0 0 0"/>
+      <origin xyz="0 0 -0.026" rpy="0 0 0"/>
       <geometry><cylinder radius="0.096" length="0.024"/></geometry>
       <material name="cap_dark"/>
     </visual>
     <visual>
-      <origin xyz="0 0 -0.029" rpy="0 0 0"/>
+      <origin xyz="0 0 -0.008" rpy="0 0 0"/>
       <geometry><cylinder radius="0.0965" length="0.012"/></geometry>
       <material name="ring_blue"/>
     </visual>
     <visual>
-      <origin xyz="-0.364 0 0.0106" rpy="0 1.570796327 0"/>
+      <origin xyz="-0.364 0 0.043" rpy="0 1.570796327 0"/>
       <geometry><cylinder radius="0.064" length="0.60"/></geometry>
       <material name="housing_grey"/>
     </visual>
     <visual>
-      <origin xyz="-0.7287 0 0.076" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.07" length="0.19"/></geometry>
+      <origin xyz="-0.7287 0 0.0645" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.07" length="0.153"/></geometry>
       <material name="housing_grey"/>
     </visual>
   </link>
