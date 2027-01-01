@@ -143,11 +143,11 @@ export const useUIStore = create((set, get) => ({
   // setRobotAppearance` (e2e とデバッグの入口) が解決したときの AppController
   // ただ 1 つ。既定は RobotStageSet の既定と一致させ 'realistic'。
   robotAppearance: 'realistic',
-  // 実写メッシュの読み込み中か (ADR-150 D3)。権威は `RobotStageSet` の
+  // 腕の見た目がまだ描かれていないか (ADR-150 D3)。権威は `RobotStageSet` の
   // `loading` イベントで、ここはその表示用の写し。AppController の購読だけが書く。
   robotAppearanceLoading: false,
-  // 実写を採れず軽量表示へ自動で落ちたロボットの id (ADR-164 D5)。基数 0..N —
-  // 0 が既定 (全台が実写)。書き手は `adoptFailed` を購読する AppController だけ。
+  // 既定の見た目を描けず軽量表示へ自動で落ちたロボットの id (ADR-164 D5)。基数 0..N —
+  // 0 が既定 (全台が既定の見た目)。書き手は `adoptFailed` を購読する AppController だけ。
   // ロボットのパネルがこれを読み「落ちた」ことを言い続ける (トーストは消えるため)。
   robotMeshFallbacks: [],
 
@@ -595,7 +595,7 @@ export const useUIStore = create((set, get) => ({
     setProjection: (kind) => set({ projection: kind }),
     setRobotAppearance: (style) => set({ robotAppearance: style }),
     setRobotAppearanceLoading: (loading) => set({ robotAppearanceLoading: loading }),
-    // ADR-164 D5 — the robots whose realistic mesh could not be adopted.
+    // ADR-164 D5 — the robots whose realistic look could not be adopted.
     setRobotMeshFallbacks: (ids) => set({ robotMeshFallbacks: ids }),
 
     setGizmoRightOffset: (px) => set({ gizmoRightOffset: px }),

@@ -28,17 +28,17 @@ labels adr-150, adr-149, adr-148, adr-147, adr-145, adr-127, adr-083, adr-084, p
 
             solution HeldResponseSampledEveryFrame
             uuid 96f20d4d-c143-4abb-8bcd-60e81b553f46
-            summary "e2e 'a spawned arm never shows the skeleton before its realistic first look': URDF 応答をスポーン後まで保留し、requestAnimationFrame ごとに robotAppearance().shown を標本化。1 台目・2 台目とも 'skeleton' を含まない。負の対照: 隠す規則を無効化すると shown が [\"skeleton\"] で落ちる。保留しない版は無効化しても緑だった (先読みが先に着く) ので保留する形にした"
+            summary "2027-01-01 (ADR-261): 取りに行くものが無くなったので、着地するまで隠れることは RobotStageFirstLook.test.js が着地の前に読み、e2e は保留せずに全フレームを見る。以下は当時の記録: e2e 'a spawned arm never shows the skeleton before its realistic first look': URDF 応答をスポーン後まで保留し、requestAnimationFrame ごとに robotAppearance().shown を標本化。1 台目・2 台目とも 'skeleton' を含まない。負の対照: 隠す規則を無効化すると shown が [\"skeleton\"] で落ちる。保留しない版は無効化しても緑だった (先読みが先に着く) ので保留する形にした"
             artifacts
             - "e2e/robot-appearance.spec.js"
+            - "src/view/RobotStageFirstLook.test.js"
             - "src/view/RobotStage.js"
 
             solution OneLoadForNRequestsPure
             uuid b45f28a4-d3ca-485f-8d90-56e887943941
-            summary "src/domain/robotVisualStyle.test.js: 遷移表 (禁止遷移は throw)、同時 3 要求で load 1 回、ready 後の要求で再 load 無し、失敗は非 sticky (次の要求で再試行)"
+            summary "2027-01-01 (ADR-261): 共有アセットは実体ごと退役した。1 台ずつが同梱の URDF を読み、形を共有しないことを RobotStageFirstLook.test.js が問う。以下は当時の記録: src/domain/robotVisualStyle.test.js: 遷移表 (禁止遷移は throw)、同時 3 要求で load 1 回、ready 後の要求で再 load 無し、失敗は非 sticky (次の要求で再試行)"
             artifacts
-            - "src/domain/robotVisualStyle.test.js"
-            - "src/domain/robotVisualStyle.js"
+            - "src/view/RobotStageFirstLook.test.js"
 
         goal AFailedLoadShowsTheSkeletonAndSaysSo
         uuid 103bc7da-f88d-46d1-a576-d16d2567df83
@@ -48,9 +48,9 @@ labels adr-150, adr-149, adr-148, adr-147, adr-145, adr-127, adr-083, adr-084, p
 
             solution RouteFulfilled404
             uuid 566985ff-fe9d-4cec-8f94-e4232adfc5eb
-            summary "e2e 'when the mesh cannot load…': URDF を 404 にして shown が 'skeleton'、toast 'Could not load the realistic robot mesh' が見え、appearance().loading が false に戻る。保留中は LOADING… と loading=true を同じ初見 e2e が焼く"
+            summary "2027-01-01 (ADR-261): 描けない URDF を渡して同じことを問う検査を RobotStageFirstLook.test.js へ移した (止める通信が無い)。以下は当時の記録: e2e 'when the mesh cannot load…': URDF を 404 にして shown が 'skeleton'、toast 'Could not load the realistic robot mesh' が見え、appearance().loading が false に戻る。保留中は LOADING… と loading=true を同じ初見 e2e が焼く"
             artifacts
-            - "e2e/robot-appearance.spec.js"
+            - "src/view/RobotStageFirstLook.test.js"
             - "src/controller/AppController.js"
             - "src/components/RobotMeshLoadingNotice/RobotMeshLoadingNotice.jsx"
 

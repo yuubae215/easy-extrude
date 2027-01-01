@@ -63,14 +63,15 @@ artifacts
 
         goal RealisticAppearanceFallsBackWithoutAToggle
         uuid 0e804743-ddc7-4a20-9060-89fbbc07ed65
-        summary "実写 / 軽量の常設トグルは画面に無い。実写メッシュが読めないときだけ軽量表示へ自動で落ち、落ちたことをロボットのパネルが言う"
+        summary "実写 / 軽量の常設トグルは画面に無い。既定の見た目を描けないときだけ軽量表示へ自動で落ち、落ちたことをロボットのパネルが言う"
         labels support-verified
 
             solution FallbackE2eIsExecuted
             uuid c99a4d09-0547-4207-804c-908b5869561d
-            summary "e2e/robot-appearance.spec.js (2026-10-11, 9 pass): REAL / LITE のどちらの文言も画面に 0 個、ロボットのパネルが『appearance: realistic mesh』。ur5e.urdf の取得を route.abort で止めると、押下なしで腕が skeleton になり、ロボットのパネルが『lightweight skeleton — the realistic mesh could not be loaded』と言い続ける。RobotAppearanceToggle.jsx は削除 (Retires の PATH)"
+            summary "2027-01-01 (ADR-261): 自動で落ちることは RobotStageFirstLook.test.js が、描けない URDF で問う。パネルの文言は『realistic — … built from primitive shapes』になった。以下は当時の記録: e2e/robot-appearance.spec.js (2026-10-11, 9 pass): REAL / LITE のどちらの文言も画面に 0 個、ロボットのパネルが『appearance: realistic mesh』。ur5e.urdf の取得を route.abort で止めると、押下なしで腕が skeleton になり、ロボットのパネルが『lightweight skeleton — the realistic mesh could not be loaded』と言い続ける。RobotAppearanceToggle.jsx は削除 (Retires の PATH)"
             artifacts
             - "e2e/robot-appearance.spec.js"
+            - "src/view/RobotStageFirstLook.test.js"
             - "src/components/NPanel/declarations/ArmDeclarations.jsx"
 
         goal TheLiftIsTheRelationsAndTheOldAddressIsRead

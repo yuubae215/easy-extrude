@@ -6,7 +6,7 @@ import { NumField } from '../../Grasp/GraspFields.jsx'
 import { Section } from '../npanelShared.jsx'
 import { EquipmentLine } from '../../Equipment/EquipmentLine.jsx'
 import { ChoiceSelect } from '../ChoiceSelect.jsx'
-import { ROBOT_MODELS, ROBOT_MODEL_STATE, REALISTIC_LOOK } from '../../../domain/robotModel.js'
+import { ROBOT_MODELS, ROBOT_MODEL_STATE } from '../../../domain/robotModel.js'
 import { TRANSFER_STEP, TRANSFER_STATE, transferKey } from '../../../domain/transfer.js'
 import { Mark } from '../../Chrome/Mark.jsx'
 
@@ -34,8 +34,8 @@ import { Mark } from '../../Chrome/Mark.jsx'
  *
  * ## Appearance (ADR-164 D5)
  *
- * The realistic / lightweight toggle is gone. The realistic mesh is the only
- * look the scene asks for; when it cannot be loaded the arm falls back to the
+ * The realistic / lightweight toggle is gone. The realistic look (cylinders,
+ * ADR-261) is the only one the scene asks for; when it cannot be built the arm falls back to the
  * lightweight skeleton by itself (`RobotStageSet` — ADR-150 D3), and THIS panel
  * says so for as long as it is true — the toast alone is gone in four seconds,
  * and a skeleton nobody explained is a silent failure (原則 #11).
@@ -142,16 +142,16 @@ export function ArmDeclarations({ robotId }) {
       {/* What the arm is drawn as (ADR-164 D5) — a statement, not a control. */}
       <div data-testid="robot-appearance-status" style={{ fontSize: '10px', color: fellBack ? COLOR.cautionTone : COLOR.textSecondary, marginTop: '6px' }}>
         {loading
-          ? 'appearance: loading the realistic mesh…'
+          ? 'appearance: drawing the realistic look…'
           : fellBack
-            ? <><Mark name="warning" /> appearance: lightweight skeleton — the realistic mesh could not be loaded</>
+            ? <><Mark name="warning" /> appearance: lightweight skeleton — the realistic look could not be drawn</>
             : declared === 'skeleton'
               ? 'appearance: lightweight skeleton (set from the console)'
               // ADR-179 S4 (Q6): said here once, not in a toast — the look is
-              // a primitive approximation, and judges nothing.
-              : declaredModel && ROBOT_MODELS[declaredModel.id]?.realisticLook === REALISTIC_LOOK.PRIMITIVES
+              // a primitive approximation, and judges nothing (every model, ADR-261).
+              : declaredModel
                 ? `appearance: realistic — ${declaredModel.label} built from primitive shapes (an approximation; the vendor meshes are not shipped)`
-                : 'appearance: realistic mesh'}
+                : 'appearance: no arm is drawn'}
       </div>
     </Section>
     <TransferDeclarations robotId={robotId} transfers={row?.transfers ?? null}

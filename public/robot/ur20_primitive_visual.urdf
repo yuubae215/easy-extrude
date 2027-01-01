@@ -17,8 +17,7 @@
   skeleton_ur20.urdf — the one source of this arm's DH (ADR-179 D3). Only the
   <visual> elements differ. `src/RobotVisualStyleAgreement.test.js` asserts the
   joints agree and that forward kinematics land the flange in the same pose, so
-  the drawn arm and the judged arm stay one arm. No base yaw correction is
-  needed (unlike the UR5e meshes): the root is the skeleton's own base_link.
+  the drawn arm and the judged arm stay one arm.
 
   FLANGE: the tool flange's face sits exactly on wrist_3_link's origin (tool0),
   +Z out of the face, so a tool drawn from the tcp mount starts on the metal.

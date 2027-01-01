@@ -223,7 +223,7 @@ artifacts
 
                     solution D6Evidence
                     uuid 721de66a-f49f-49c7-9280-bb51778f86aa
-                    summary "写実の作り方は機種カタログの閉じた語彙 realisticLook (vendorMeshes / primitives) で、realisticRobotAsset が語彙ごとの表で選び知らない語は throw。UR20 の写実の URDF は円柱だけ (mesh 要素 0 をテストが問う)。無いあいだの道 (NoRealisticShapeError) は S4 で退き、ADR-179 の Retires が不在を問う"
+                    summary "2027-01-01 (ADR-261): すべての機種がプリミティブになり、語彙 realisticLook は消えた。どの行も realisticUrdf を名指す。以下は当時の記録: 写実の作り方は機種カタログの閉じた語彙 realisticLook (vendorMeshes / primitives) で、realisticRobotAsset が語彙ごとの表で選び知らない語は throw。UR20 の写実の URDF は円柱だけ (mesh 要素 0 をテストが問う)。無いあいだの道 (NoRealisticShapeError) は S4 で退き、ADR-179 の Retires が不在を問う"
                     artifacts
                     - "src/RobotVisualStyleAgreement.test.js"
                     - "src/RobotModelAgreement.test.js"

@@ -1133,9 +1133,9 @@ export class AppController {
       this._uiView.setProjection(kind)
     })
 
-    // ── Robot mesh loading (ADR-150 D3) ─────────────────────────────────────
+    // ── Robot look landing (ADR-150 D3) ─────────────────────────────────────
     // A newly spawned arm stays hidden until the scene's declared style has
-    // loaded (no skeleton flash). The set announces the load and any failure;
+    // landed (no skeleton flash). The set announces the wait and any failure;
     // this only relays them to the chrome (原則 #5 — subscribe, don't poll).
     // A failed adoption leaves that arm drawn as the skeleton, and says so.
     this._sceneView.robotStages.subscribe(event => {
@@ -1143,7 +1143,7 @@ export class AppController {
         this._uiView.setRobotAppearanceLoading(event.loading)
       } else if (event.type === 'adoptFailed') {
         this._uiView.showToast(
-          `Could not load the ${event.style} robot mesh — showing the lightweight skeleton instead.`,
+          `Could not draw the ${event.style} robot — showing the lightweight skeleton instead.`,
           { type: 'error' })
         // ADR-164 D5: the automatic fallback is the only way to the skeleton now
         // (the toggle is gone), so the robot's panel keeps saying it happened —
@@ -1250,14 +1250,12 @@ export class AppController {
       pickMarks: () => this._meshView?.pickMarks?.() ?? null,
       /** How many parts of a tray are drawn beside the document's own (ADR-229): each answer's go with it. */
       traySceneParts: () => this._sceneView.scene.children.filter(o => o.name === 'cycle-part').length,
-      // Swaps every robot's drawn geometry between Universal Robots' own
-      // visual meshes ('realistic', default — ADR-149) and the bundled
-      // primitive skeleton ('skeleton', fetched lazily on the way back —
-      // RobotStage.setRenderStyle). Debugging/e2e only: ADR-164 D5 removed the
-      // persistent UI toggle — the skeleton is reached on screen only as the
-      // automatic fallback when the mesh cannot load.
-      // Rejects (rather than resolving either way) when the meshes could not
-      // be loaded, so the caller can tell a switch from a kept-old-style.
+      // Swaps every robot's drawn geometry between the UR-like look
+      // ('realistic', default — ADR-149, ADR-261) and the cylinders the checks
+      // judge ('skeleton'). Debugging/e2e only: ADR-164 D5 removed the
+      // persistent UI toggle.
+      // Rejects (rather than resolving either way) when the look could not
+      // be built, so the caller can tell a switch from a kept-old-style.
       setRobotAppearance: (style) => this._sceneView.robotStages.setRenderStyle(style).then(result => {
         // A switch that landed is a declaration, not a fallback: the robot
         // panel stops calling these arms "fell back" (ADR-164 D5).

@@ -12,8 +12,8 @@
   as in the official UR URDF; the rpy on shoulder_lift / wrist_2 / wrist_3 sets
   up the elbow and wrist planes.
 
-  GEOMETRY: no external mesh assets. We are not shipping the UR visual meshes
-  (they need STL/DAE files and a `packages` mapping); instead each link draws a
+  GEOMETRY: no external mesh assets, and no manufacturer's 3D data anywhere in
+  this app (ADR-261); each link draws a
   primitive-<geometry> "bone + knuckle" skeleton — a cylinder around each joint
   axis plus a cylinder spanning to the next joint. URDFLoader builds
   THREE.CylinderGeometry directly from this, so the file stays self-contained
@@ -77,7 +77,7 @@
 
   <!-- upper_arm_link: horizontal shoulder knuckle + bone spanning a2 along -X.
        The bone sits 0.138 out along the lift axis (+Z here), exactly where
-       Universal Robots' own upperarm mesh sits (ur5e.urdf visual origin
+       Universal Robots' own upperarm shape sits (ur5e.urdf visual origin
        z=0.138) — the UR shoulder offset is split between shoulder and elbow,
        NOT drawn all at the wrist. The joint ORIGINS are untouched (DH is
        identical either way); only where the bones are drawn moves, so both
@@ -109,7 +109,8 @@
        z=0.007 (UR forearm mesh visual origin), then the wrist end: from the far
        side of the bone, where the UR forearm casting ends (z=-0.0495), up to the
        d4 wrist plane (z=0.1333) at wrist_1. This end and the can's are asserted
-       against the meshes in src/RobotVisualStyleAgreement.test.js -->
+       against sizes measured on Universal Robots' own shapes, written down in
+       src/RobotVisualStyleAgreement.test.js -->
   <link name="forearm_link">
     <visual>
       <origin xyz="0 0 0.0725" rpy="0 0 0"/>

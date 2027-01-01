@@ -1141,6 +1141,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-150-the-tool-is-bolted-to-the-flange-and-the-arm-appears-once.gsn"
 
+                                    solution Adr261Tree
+                                    uuid c840d933-bbf5-4a93-9eed-3d06c2f00571
+                                    summary "ADR-261 の論証木 (top goal NoMakersDataAndStillTheRealArm) を吊る。メーカーの 3D データを持たずに、判定する円柱と画面の腕の両方を、実物から測った数字と比べる"
+                                    artifacts
+                                    - "docs/gsn/adr-261-no-makers-3d-data-is-shipped.gsn"
+
                                     solution Adr151Tree
                                     uuid 9ab237d3-52ab-4621-bc4d-1a613c6d6a7f
                                     summary "ADR-151 の論証木 (top goal TheTcpHasOneSourceAndEveryDepictionPointsAtIt) を吊る。TCP の源が 1 つ (tool0 → tcp) で、画面の印・探索に渡る値・ツール先端が常に同じ点を指す。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"

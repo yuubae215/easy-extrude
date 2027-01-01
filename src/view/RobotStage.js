@@ -5,8 +5,7 @@ import { jointValuesFor, drawsTranslucent } from '../domain/robotConfig.js'
 import { MM_PER_METER } from '../domain/worldUnits.js'
 import {
   ROBOT_RENDER_STYLE, assertRenderStyle, isRedundantStyleRequest, settledStyle,
-} from './robotVisualStyle.js'
-import { instantiateRealisticRobot } from './realisticRobotAsset.js'
+} from '../domain/robotVisualStyle.js'
 import { axialToolLengthM, tcpMarkerPose, toolParts } from '../domain/robotTool.js'
 import { COLOR } from '../theme/tokens.js'
 import { prefersReducedMotion, onReducedMotionChange } from '../theme/motion.js'
@@ -71,12 +70,12 @@ function sameHand(a, b) {
  * from primitive <geometry> (cylinder) bones — no external mesh assets, so
  * URDFLoader needs no `packages` mapping or mesh loader override.
  *
- * A stage can also draw Universal Robots' own visual meshes for this SAME
- * chain (`setRenderStyle('realistic')`, `robotVisualStyle.js`) — a second
- * GEOMETRY for the one UR5e this app has, not a second arm (ADR-141's "which
- * arm" axis, `ROBOT_MODELS`, is untouched). That asset is ~9 MB and fetched
- * lazily, so the constructor never awaits it — every stage boots holding the
- * bundled skeleton.
+ * A stage can also draw a UR-like silhouette for this SAME chain
+ * (`setRenderStyle('realistic')`) — a second GEOMETRY for its arm, not a second
+ * arm (ADR-141's "which arm" axis, `ROBOT_MODELS`, is untouched). It is built
+ * from cylinders in a bundled URDF too: no manufacturer's 3D data is shipped
+ * and nothing is fetched (ADR-261). The switch stays asynchronous, so every
+ * stage boots holding the bundled skeleton.
  *
  * FIRST LOOK (ADR-150 D2): a stage told at construction that its scene
  * declares another style keeps that skeleton BUILT (so every accessor —
@@ -117,7 +116,7 @@ export class RobotStage {
      * `robotSkeleton.js`, decided by the robot's base frame. Required: a stage
      * with no arm would have to pick one, and picking is the defect ADR-179
      * removes (a robot whose model is undeclared gets no stage — `RobotStageSet`).
-     * @type {{id: string, label: string, urdfText: string, jointNames: readonly string[], realisticLook: string, realisticUrdfText: string|null}}
+     * @type {{id: string, label: string, urdfText: string, jointNames: readonly string[], realisticUrdfText: string}}
      */
     if (!opts.arm?.urdfText) throw new Error('RobotStage: no arm given (ADR-179 D4 — which model is this robot?)')
     this.arm = opts.arm
@@ -170,8 +169,8 @@ export class RobotStage {
      */
     this._pendingStyle = null
     // Monotonic token invalidating an in-flight `setRenderStyle('realistic')`
-    // fetch that a LATER call (or `dispose()`) has superseded — the async
-    // mesh load must not clobber a stage that has since moved on (原則 #24).
+    // build that a LATER call (or `dispose()`) has superseded — it must not
+    // clobber a stage that has since moved on (原則 #24).
     this._styleLoadToken = 0
     /** @type {boolean} whether the skeleton currently draws an unverified pose */
     this._unverified = false
@@ -228,6 +227,16 @@ export class RobotStage {
     // (this model's `urdfText`, ADR-088 §1.1 / ADR-179 D4) — one source drives both the drawn flange
     // and the seed, and no runtime fetch is needed. `parse` is synchronous.
     return new URDFLoader().parse(this.arm.urdfText)
+  }
+
+  /**
+   * Parses the arm's on-screen look: its bundled URDF of cylinders (ADR-261).
+   * Async so that a look which cannot be built REJECTS like any other failed
+   * switch, and its root is the skeleton's own base_link — no yaw to correct.
+   */
+  async _buildRealisticRobot() {
+    if (!this.arm.realisticUrdfText) throw new Error(`RobotStage: ${this.arm.label} carries no URDF for its realistic look`)
+    return new URDFLoader().parse(this.arm.realisticUrdfText)
   }
 
   /**
@@ -292,9 +301,8 @@ export class RobotStage {
    *     looks like, and grasp search refuses it with a reason).
    *
    * Rebuilt on every attach (a style swap brings a new URDF tree) and on every
-   * mount change, and owned by this stage: its meshes are flagged `stageOwned`
-   * so `_disposeTree` frees them even under a realistic clone whose other
-   * geometry is shared (原則 #9), and its materials join `_materials` so the
+   * mount change, and owned by this stage like the rest of the tree, so
+   * `_disposeTree` frees it (原則 #9); its materials join `_materials` so the
    * unverified look reaches the tool too (原則 #4 — one owner of this arm's look).
    * @param {import('three').Object3D} robot
    */
@@ -321,7 +329,6 @@ export class RobotStage {
         const material = new THREE.MeshStandardMaterial({ color: color[part.part], roughness: 0.6, metalness: 0.2 })
         const mesh = new THREE.Mesh(geometry, material)
         mesh.position.set(...part.center)
-        mesh.userData.stageOwned = true
         tool.add(mesh)
         owned.push(material)
       }
@@ -370,7 +377,6 @@ export class RobotStage {
       rotate(geometry)
       const material = new THREE.MeshBasicMaterial({ color })
       const mesh = new THREE.Mesh(geometry, material)
-      mesh.userData.stageOwned = true
       marker.add(mesh)
       owned.push(material)
     }
@@ -531,9 +537,8 @@ export class RobotStage {
 
   /**
    * Swaps the drawn geometry between the bundled primitive skeleton and this
-   * model's realistic look — Universal Robots' own visual meshes for the UR5e,
-   * a primitive UR-like build for the UR20 (ADR-179 S4) — for the SAME chain
-   * (view-layer only — joints/kinematics are unaffected either way, and each
+   * model's realistic look — a UR-like build of cylinders (ADR-179 S4,
+   * ADR-261) — for the SAME chain (view-layer only — joints/kinematics are unaffected either way, and each
    * realistic URDF is asserted to share the skeleton's joints in
    * `RobotVisualStyleAgreement.test.js`).
    *
@@ -545,16 +550,14 @@ export class RobotStage {
    * the rule is pure and lives in `domain/robotVisualStyle.js` (原則 #3), and
    * this method only performs the write.
    *
-   * ASYNC LIFECYCLE: switching to `'realistic'` fetches ~9 MB of COLLADA
-   * meshes lazily. If this stage is disposed, or `setRenderStyle` is called
-   * again, before that fetch resolves, the stale result is DROPPED and its
-   * geometry disposed on the spot — the request that fired later (or the
-   * dispose) wins (原則 #24/#32), so a slow background load can never clobber
-   * whatever the arm is showing by the time it lands.
+   * ASYNC LIFECYCLE: the switch to `'realistic'` lands a microtask later. If
+   * this stage is disposed, or `setRenderStyle` is called again, before that,
+   * the stale result is DROPPED and its geometry disposed on the spot — the
+   * request that fired later (or the dispose) wins (原則 #24/#32).
    *
-   * FAILURE IS REPORTED, NOT SWALLOWED (原則 #11). A failed fetch leaves the
-   * arm showing whatever it drew before the call — a background asset failing
-   * to load must not blank an already-visible arm — but the returned promise
+   * FAILURE IS REPORTED, NOT SWALLOWED (原則 #11). A look that cannot be built
+   * leaves the arm showing whatever it drew before the call — it must not
+   * blank an already-visible arm — but the returned promise
    * REJECTS, so the caller can tell "switched" from "kept the old one". The
    * earlier shape resolved successfully either way, which left the only fact
    * distinguishing them in a `console.error` nothing can read back.
@@ -572,10 +575,8 @@ export class RobotStage {
     this._pendingStyle = style
     let robot
     try {
-      // Each model's own realistic build (ADR-179 S4): the UR5e's vendor
-      // meshes, the UR20's primitives — never another model's.
       robot = style === ROBOT_RENDER_STYLE.REALISTIC
-        ? await instantiateRealisticRobot(this.arm)
+        ? await this._buildRealisticRobot()
         : this._buildSkeletonRobot()
     } catch (err) {
       // Only the request still in flight may clear the pending marker; a later
@@ -589,8 +590,8 @@ export class RobotStage {
       throw err
     }
     if (token !== this._styleLoadToken || !this.robot) {
-      // Superseded or disposed while the meshes were in the air. Dispose what
-      // was loaded here rather than leaving it to GC — every load in this
+      // Superseded or disposed before the look landed. Dispose what
+      // was built here rather than leaving it to GC — every build in this
       // class has its release in this class (原則 #9).
       RobotStage._disposeTree(robot)
       return
@@ -627,13 +628,8 @@ export class RobotStage {
    */
   static _disposeTree(root) {
     if (!root) return
-    // A realistic clone draws the shared template's geometry (ADR-150 D1): its
-    // materials are this stage's own (cloned in `_attachRobot`), its geometry is
-    // not — releasing it would blank every other arm drawing the same mesh.
-    const ownsGeometry = !root.userData?.sharedGeometry
     root.traverse(child => {
-      // The tool (ADR-150 D4) is this stage's own even on a shared-geometry clone.
-      if (child.geometry && (ownsGeometry || child.userData?.stageOwned)) child.geometry.dispose()
+      child.geometry?.dispose()
       if (child.material) {
         const materials = Array.isArray(child.material) ? child.material : [child.material]
         for (const m of materials) m.dispose()
