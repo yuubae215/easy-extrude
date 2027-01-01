@@ -15,6 +15,7 @@ const hands = [
   ...Object.values(DEFAULT_HAND_BY_KIND),
   ...[60, 124, 160].flatMap(o => [5, 30, 60, 210].map(l => jaw({ kind: 'box', size: [o + 10, 60, 90] }, o, l))),
   jaw({ kind: 'box', size: [40, 120, 15] }), jaw({ kind: 'cylinder', radius: 40, length: 90 }),
+  ...[20, 85, 140].map(o => ({ ...jaw({ kind: 'box', size: [149, 75, 110] }, o, 50), look: 'links' })), { ...jaw({ kind: 'box', size: [149, 36, 120] }, 110, 60), look: 'links' },
   sucks(), sucks(8, 4, 20, 18), sucks(120, 60, 200, 10),
 ]
 const near = (/** @type {number} */ a, /** @type {number} */ b) => Math.abs(a - b) < 1e-6
@@ -48,7 +49,7 @@ test('the pad of each finger is on the face that holds, down to the tip', () => 
 })
 
 test('every face looks outward, and there are shades but no colour', () => {
-  const tool = toolParts(hands[3], 0.15), cups = toolParts(sucks(), 0.15)
+  const tool = [...toolParts(hands[3], 0.15), ...toolParts(hands.find(h => h.look), 0.15)], cups = toolParts(sucks(), 0.15)
   for (const [part, all] of [...tool.map(p => [p, tool]), ...cups.map(p => [p, cups])]) {
     const g = handLook(part, all), p = g.attributes.position, c = g.attributes.color
     let volume = 0

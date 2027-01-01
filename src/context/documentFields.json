@@ -1409,6 +1409,9 @@
        },
        "closed": true
       },
+      "look": {
+       "type": "string"
+      },
       "cupHeight": {
        "type": "number"
       },

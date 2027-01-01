@@ -52,6 +52,9 @@ export const DRIVE = Object.freeze({ PNEUMATIC: 'pneumatic', ELECTRIC: 'electric
 /** @type {readonly string[]} */
 export const JAW_DRIVES = Object.freeze([DRIVE.PNEUMATIC, DRIVE.ELECTRIC])
 
+/** How the housing of a jaw is drawn (ADR-265), a picture only. Any other name is drawn as a rail and kept as it is. */
+export const HAND_LOOK = Object.freeze({ RAIL: 'rail', LINKS: 'links' })
+
 /** Housing shapes — a closed union; a mesh would be a new kind (ADR-152 案 C). */
 export const HAND_BODY_KIND = Object.freeze({ CYLINDER: 'cylinder', BOX: 'box' })
 
@@ -192,9 +195,10 @@ export function resolveHand(raw) {
       fingers = { length: f.length, thickness: f.thickness, width: f.width }
     }
     if ((body === null) !== (fingers === null)) errors.push('hand: declare body and fingers together (or neither) — half a shape cannot be placed')
+    if (raw.look != null && (typeof raw.look !== 'string' || raw.look === '')) errors.push('hand.look must be a name')
     const hold = readHold(raw.hold, errors), drive = readDrive(raw.drive, errors), spread = readSpread(raw.spread, errors)
     hand = { kind: raw.kind, maxOpening: raw.maxOpening, ...(raw.minOpening != null ? { minOpening: raw.minOpening } : {}),
-      ...(raw.fingerClearance != null ? { fingerClearance: raw.fingerClearance } : {}),
+      ...(raw.fingerClearance != null ? { fingerClearance: raw.fingerClearance } : {}), ...(raw.look != null ? { look: raw.look } : {}),
       ...(body ? { body } : {}), ...(fingers ? { fingers } : {}), ...(hold ? { hold } : {}), ...(drive ? { drive } : {}), ...(spread ? { spread } : {}) }
   } else {
     if (!isPos(raw.cupDiameter)) errors.push('hand.cupDiameter must be a number > 0 (mm)')

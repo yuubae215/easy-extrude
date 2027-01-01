@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { HAND_LOOK } from '../domain/robotHand.js'
 import { mmToM, mToMM } from '../domain/worldUnits.js'
 import { COLOR } from '../theme/tokens.js'
 import { JUDGED_OPACITY } from './bodyLook.js'
@@ -88,6 +89,33 @@ function railHousing(x, y, h) {
   ]
 }
 
+/** A bar between two pins, seen from the front, `y` wide. @param {number} shade @param {number[]} from [x, z] @param {number[]} to @param {number} r @param {[number, number]} y */
+function bar(shade, [ax, az], [bx, bz], r, [y0, y1]) {
+  const turn = Math.atan2(bz - az, bx - ax), outline = new THREE.Shape()
+  outline.absarc(bx, bz, r, turn - Math.PI / 2, turn + Math.PI / 2, false)
+  outline.absarc(ax, az, r, turn + Math.PI / 2, turn + Math.PI * 1.5, false)
+  // Drawn in x and z: the shape's own depth, +Z, is turned to run along −Y.
+  return shaded(new THREE.ExtrudeGeometry(outline, { depth: y1 - y0, bevelEnabled: false, curveSegments: 8 }).rotateX(Math.PI / 2).translate(0, y1, 0), shade)
+}
+
+/** The housing of a jaw on links: a round foot, the body, and on each side two bars that swing the finger. @param {number} x @param {number} y @param {number} h halves @param {number} at how far out the fingers are */
+function linkHousing(x, y, h, at) {
+  const l = 2 * h, d = Math.min(x, y), foot = Math.min(14, l * 0.14), r = Math.min(7, l * 0.07, x * 0.1), knuckle = -h + l * 0.55, wide = Math.min(x * 0.62, Math.max(d * 0.95, x * 0.45))
+  const held = Math.min(at, x - r), inner = Math.max(held - 3.2 * r, r)
+  return [
+    turned(MID, [[d, -h], [d, -h + foot]]),
+    block(HOUSING, [-wide, wide], [-y, y], [-h + foot, knuckle - r], Math.min(10, y * 0.4)),
+    block(HOUSING, [-wide * 0.8, wide * 0.8], [-y * 0.8, y * 0.8], [knuckle - r, knuckle + r * 1.5], Math.min(8, y * 0.3)),
+    ...[-1, 1].flatMap(s => [
+      bar(MID, [s * wide * 0.7, knuckle], [s * (x - r), knuckle + l * 0.08], r, [-y * 0.6, y * 0.6]),
+      bar(LIGHT, [s * (x - r), knuckle + l * 0.08], [s * held, h - r], r, [-y * 0.45, y * 0.45]),
+      bar(MID, [s * wide * 0.35, knuckle + r], [s * inner, h - r], r * 0.8, [-y * 0.3, y * 0.3]),
+      bar(MID, [s * inner, h - r], [s * held, h - r], r, [-y * 0.3, y * 0.3]),
+      ...[[x - r, knuckle + l * 0.08], [held, h - r]].map(([px, pz]) => shaded(new THREE.CylinderGeometry(r * 0.5, r * 0.5, y * 1.3, 12).translate(s * px, 0, pz), DARK)),
+    ]),
+  ]
+}
+
 /** One finger: the carriage it is screwed to, the blade, a soft pad where it holds. `side` = which way the other finger is not. @param {number} t @param {number} w @param {number} h halves @param {1|-1} side */
 function finger(t, w, h, side) {
   const l = 2 * h, top = Math.min(18, l * 0.3), pad = Math.min(34, l * 0.55), lip = t * 0.5
@@ -123,7 +151,9 @@ export function handLook(part, tool) {
   const pieces = part.part === 'rod' ? null
     : part.part === 'cup' ? cup(s[0], s[1] / 2)
       : part.part === 'finger' ? finger(s[0] / 2, s[1] / 2, s[2] / 2, part.center[0] < 0 ? -1 : 1)
-        : part.shape === 'box' ? railHousing(s[0] / 2, s[1] / 2, s[2] / 2)
+        : part.shape === 'box' ? (part.look === HAND_LOOK.LINKS
+          ? linkHousing(s[0] / 2, s[1] / 2, s[2] / 2, mToMM(Math.max(...tool.map(p => p.center[0]))))
+          : railHousing(s[0] / 2, s[1] / 2, s[2] / 2))
           : cups ? cupHousing(s[0], s[1] / 2, mToMM(cups.size[0])) : roundHousing(s[0], s[1] / 2)
   if (!pieces) return null
   const whole = mergeGeometries(pieces)

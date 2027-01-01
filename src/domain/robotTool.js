@@ -134,7 +134,7 @@ export const TOOL_MOUNT_NOT_AXIAL_REASON =
 
 /**
  * @typedef {{part: 'body'|'finger'|'cup'|'rod', shape: 'cylinder'|'box',
- *   size: number[], center: [number, number, number]}} ToolPart
+ *   size: number[], center: [number, number, number], look?: string}} ToolPart  `look` = how the housing is drawn (ADR-265); no check reads it
  */
 
 /**
@@ -180,7 +180,7 @@ export function toolParts(hand, toolLength) {
   /** @type {ToolPart} */
   const body = b.kind === HAND_BODY_KIND.CYLINDER
     ? { part: 'body', shape: 'cylinder', size: [mmToM(b.radius), palm], center: [0, 0, palm / 2] }
-    : { part: 'body', shape: 'box', size: b.size.map(mmToM), center: [0, 0, palm / 2] }
+    : { part: 'body', shape: 'box', size: b.size.map(mmToM), center: [0, 0, palm / 2], ...(hand.look ? { look: hand.look } : {}) }
   if (hand.kind === GRIPPER_KIND.SUCTION) {
     const h = mmToM(hand.cupHeight)
     /** @type {ToolPart} */

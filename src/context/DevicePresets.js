@@ -16,6 +16,7 @@
  */
 
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
+import { HAND_BODY_KIND, HAND_LOOK } from '../domain/robotHand.js'
 
 const READ = '2026-12-22'
 /** A full angle in degrees → the half angle the declaration holds (rad, 1e-4). */
@@ -65,13 +66,36 @@ const ROBOTIQ = { title: 'Robotiq 2F-85 / 2F-140 manual, 5.2 Mechanical specific
 const VG10 = { title: 'OnRobot VG10 datasheet v2.6, Vacuum cups', url: 'https://onrobot.com/storage/datasheets/vg10/datasheet_vg10_v2.6_en.pdf' }
 const ROBOTIQ_MISSING = 'Min opening is left empty: the manual states a smallest object only for the encompassing grip.'
 
+/** Sums of numbers with one decimal, back to one decimal. */
+const tenth = (/** @type {number} */ v) => Math.round(v * 10) / 10
+
+/**
+ * The hand itself, from the maker's drawings with the fingers OPEN, as they come down over a part (ADR-265): a box around the housing
+ * and the links, and two fingers. mm from the flange, kg. `left` = what of the real hand stands outside it, said where it is taken.
+ * A hand whose drawing does not state enough has none: VG10 gives no cup height, and its cups are on arms, not in the middle.
+ */
+const shape = (/** @type {any} */ { mass, box: [x, y, z], finger: [length, thickness, width], why, left, source }) => Object.freeze({
+  read: '2027-01-01', why, left, source,
+  values: { mass, position: { z: tenth(z + length) }, hand: { body: { kind: HAND_BODY_KIND.BOX, size: [x, y, tenth(z)] }, fingers: { length, thickness, width }, look: HAND_LOOK.LINKS } },
+})
+/** What the coupling adds between the flange and the hand: the manual's TCP, 174 and 244, over its greatest height, 162.8 and 232.8. */
+const COUPLING = 11.2
+const ROBOTIQ_DRAWING = { ...ROBOTIQ, title: 'Robotiq 2F-85 / 2F-140 manual, Fig. 5-1 to 5-4 and 5.2.3' }
+const SIZE = 'The size of the housing and the fingers, the mass, and how the fingers move'
+
 /** `facts` are the keys of a tcp's `hand` declaration that this device fixes. */
 export const HAND_DEVICE_PRESETS_BY_KIND = Object.freeze({
   [GRIPPER_KIND.PARALLEL_JAW]: Object.freeze([
-    row({ id: 'robotiq-2f85',  label: 'Robotiq 2F-85',  facts: { maxOpening: 85 },  note: 'Stroke 85 mm.',  missing: ROBOTIQ_MISSING, source: ROBOTIQ }),
-    row({ id: 'robotiq-2f140', label: 'Robotiq 2F-140', facts: { maxOpening: 140 }, note: 'Stroke 140 mm.', missing: ROBOTIQ_MISSING, source: ROBOTIQ }),
+    row({ id: 'robotiq-2f85',  label: 'Robotiq 2F-85',  facts: { maxOpening: 85 },  note: 'Stroke 85 mm.',  missing: ROBOTIQ_MISSING, source: ROBOTIQ,
+      shape: shape({ mass: 0.921, box: [152.4, 75, 111.3 + COUPLING], finger: [38, 7.8, 22], why: SIZE, source: ROBOTIQ_DRAWING,
+        left: 'Open, with its coupling. Closing, the tips come up to 13.5 mm further out. The knuckle behind each finger, 11.4 mm out and 13.5 mm up from the housing, is left out.' }) }),
+    row({ id: 'robotiq-2f140', label: 'Robotiq 2F-140', facts: { maxOpening: 140 }, note: 'Stroke 140 mm.', missing: ROBOTIQ_MISSING, source: ROBOTIQ,
+      shape: shape({ mass: 1.013, box: [207, 75, 144.2 + COUPLING], finger: [65.5, 7.8, 27], why: SIZE, source: ROBOTIQ_DRAWING,
+        left: 'Open, with its coupling. Closing, the tips come up to 23.1 mm further out. The knuckle behind each finger, 11.4 mm out and 13.5 mm up from the housing, is left out.' }) }),
     row({ id: 'onrobot-rg2',   label: 'OnRobot RG2',    facts: { minOpening: 0, maxOpening: 110 }, note: 'Total stroke 0–110 mm.', missing: null,
-      source: { title: 'OnRobot RG2 datasheet v1.8', url: 'https://onrobot.com/storage/datasheets/rg2/datasheet_rg2_v1.8_en.pdf' } }),
+      source: { title: 'OnRobot RG2 datasheet v1.8', url: 'https://onrobot.com/storage/datasheets/rg2/datasheet_rg2_v1.8_en.pdf' },
+      shape: shape({ mass: 0.78, box: [149, 36, 131.4], finger: [42.6, 7, 11.6], why: SIZE, source: { title: 'OnRobot RG2 datasheet v1.8, 1.3 and the work range', url: 'https://onrobot.com/storage/datasheets/rg2/datasheet_rg2_v1.8_en.pdf' },
+        left: 'Open, without rubber tips. Closing, the tips come up to 39 mm further out. The Quick Changer on the flange is left out, for the datasheet does not give its height, and so are the joints beside the top of each finger.' }) }),
   ]),
   [GRIPPER_KIND.SUCTION]: Object.freeze([15, 30, 40].map(d => row({
     id: `onrobot-vg10-${d}`, label: `OnRobot VG10 ⌀${d}`, facts: { cupDiameter: d },

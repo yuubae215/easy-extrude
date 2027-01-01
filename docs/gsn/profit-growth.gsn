@@ -1090,6 +1090,12 @@ labels meta-goal, term-profit
                         state UnderReview
                         labels term-q, admits-depiction-parity, admits-quantity, admits-judgement-correctness
 
+                            solution Adr265Tree
+                            uuid 70ab81a1-b2f6-49e1-aa2b-777963927817
+                            summary "ADR-265 の論証木 (top goal TheHandChosenIsTheHandJudged) を吊る。リストから選んだ手の胴と指が、メーカーの図面の大きさで検査される。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                            artifacts
+                            - "docs/gsn/adr-265-a-makers-hand-comes-in-its-own-size.gsn"
+
                             solution Adr173Tree
                             uuid 6b0f3e2a-9c41-4d7e-8a35-2f1c7d9e4b80
                             summary "ADR-173 の論証木 (top goal DisagreementWithRealityIsCountedAndAttributed) を吊る。ずれを潰す 3 本の枝と違い、q そのものを実機の試行で測る — 判定と結果の食い違いを段へ帰属させ、エンジンを直したら同じ試行で数え直す (ADR は Proposed — 吊り先は決まっていても主張はまだ未来形)。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2: 1 本の木は事業木にちょうど 1 回吊られ、投資はその項へ帰属する)"

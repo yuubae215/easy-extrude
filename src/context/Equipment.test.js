@@ -13,9 +13,32 @@ const row = (more = {}) => ({ kind: 'hand', model: 'Jaw 60', rev: 1, on: '2026-1
 const said = (more = {}) => { const { rev: _rev, ...rest } = row(more); return rest }
 const lineOf = (plan, path) => plan.lines.find(l => l.path === path)
 
-test('every row that comes with the app is a row, at version 1', () => {
-  for (const r of BUILT_IN) assert.deepEqual([r.model, rowIssues(r), r.rev], [r.model, [], 1])
-  assert.equal(modelsOf(BUILT_IN).length, BUILT_IN.length, 'no name stands for two of them')
+test('every row that comes with the app is a row; a hand with its size is version 2 and says what it adds', () => {
+  for (const r of BUILT_IN) assert.deepEqual([r.model, rowIssues(r), !r.why], [r.model, [], r.rev === 1])
+  assert.deepEqual(BUILT_IN.filter(r => r.rev !== 1).map(r => [r.model, r.rev]), [['Robotiq 2F-85', 2], ['Robotiq 2F-140', 2], ['OnRobot RG2', 2]])
+  assert.equal(new Set(BUILT_IN.map(r => `${r.model} ${r.rev}`)).size, BUILT_IN.length, 'no name stands for two of them')
+})
+
+test('the size of each maker\'s hand is that of its drawing, open: how far out, how wide, how thick a finger', () => {
+  // Height open + coupling, width over all, width over the fingertips: each a number that stands on the drawing.
+  const drawn = { 'Robotiq 2F-85': [149.3 + 11.2, 152.4, 100.6], 'Robotiq 2F-140': [209.7 + 11.2, 207, 155.6], 'OnRobot RG2': [174, 149, 124] }
+  for (const [model, [out, wide, tips]] of Object.entries(drawn)) {
+    const { hand, position } = BUILT_IN.find(r => r.model === model && r.rev === 2).values, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${model}: ${a}, drawn ${b}`)
+    near(position.z, out)
+    near(hand.body.size[2] + hand.fingers.length, out)
+    near(hand.body.size[0], wide)
+    near(hand.maxOpening + 2 * hand.fingers.thickness, tips)
+  }
+})
+
+test('a maker\'s hand taken into the sample is its own size, once the project has the length for it', () => {
+  const two = BUILT_IN.find(r => r.model === 'Robotiq 2F-140' && r.rev === 2), doc = example()
+  assert.match(planTake(doc, 'tcp', two).refusal, /off the fingers.*it ends 220\.9 mm from the flange: set that length first/)
+  Object.assign(doc.decisions[0].nominals, { v_hand_length: 220.9, v_opening: 140 })
+  const plan = planTake(doc, 'tcp', two), hand = layoutForChecks(plan.doc).entities.find(e => e.ref === 'tcp').hand
+  assert.equal(plan.refusal, null)
+  assert.deepEqual([hand.body.size, hand.fingers, hand.look, hand.maxOpening], [two.values.hand.body.size, two.values.hand.fingers, 'links', 140])
+  assert.deepEqual(validateContext(plan.doc).errors, [])
 })
 
 test('taking a row writes the numbers, through the facts, and leaves alone what the project decides', () => {
@@ -26,9 +49,9 @@ test('taking a row writes the numbers, through the facts, and leaves alone what 
   assert.deepEqual(tcp.equipment, { model: 'Jaw 60', rev: 1 })
   assert.equal(tcp.hand.fingers.thickness, 12)
   assert.equal(tcp.mass, 0.9)
-  // The opening is a variable, the finger length is worked out from one.
-  assert.deepEqual([tcp.hand.maxOpening, tcp.hand.fingers.length], [{ $variable: 'v_opening' }, { $expr: 'v_hand_length - 90' }])
-  assert.deepEqual([lineOf(plan, 'hand.maxOpening').what, lineOf(plan, 'hand.fingers.length').what], ['decided', 'decided'])
+  // The opening is a variable. The finger is the device itself: what was worked out from a variable gives way (ADR-265).
+  assert.deepEqual([tcp.hand.maxOpening, tcp.hand.fingers.length], [{ $variable: 'v_opening' }, 72])
+  assert.deepEqual([lineOf(plan, 'hand.maxOpening').what, lineOf(plan, 'hand.fingers.length').what], ['decided', 'change'])
   // The speed is a fact: it takes the number, and how it is known.
   assert.deepEqual(tcp.hand.drive.speed, { $fact: 'f_grip_speed.attrs.value.value' })
   const speed = plan.doc.given.find(f => f.ref === 'f_grip_speed')
@@ -102,6 +125,18 @@ test('a row that does not go with a decided value is refused, with the reason', 
   const doc = example(), opening = layoutForChecks(doc).entities.find(e => e.ref === 'tcp').hand.maxOpening
   const { refusal } = planTake(doc, 'tcp', row({ values: { hand: { kind: 'parallelJaw', maxOpening: opening + 60, minOpening: opening + 50 } } }))
   assert.match(refusal, /minOpening/)
+})
+
+test('a formula of the shape stays where the row does not state the whole shape, or says the same number', () => {
+  const part = row({ values: { hand: { ...row().values.hand, body: undefined } } })
+  assert.equal(lineOf(planTake(example(), 'tcp', part), 'hand.fingers.length').what, 'decided')
+  const same = row({ values: { hand: { ...row().values.hand, fingers: { length: 60, thickness: 10, width: 20 } } } })
+  assert.deepEqual(entity(planTake(example(), 'tcp', same).doc, 'tcp').hand.fingers.length, { $expr: 'v_hand_length - 90' })
+})
+
+test('a hand that does not come to where the project has the TCP is refused, with both numbers', () => {
+  const long = row({ values: { hand: { ...row().values.hand, body: { kind: 'cylinder', radius: 40, length: 170 } } } })
+  assert.match(planTake(example(), 'tcp', long).refusal, /150 mm from the flange\) is off the fingers \(170–242 mm\)/)
 })
 
 test('what a project says of a hand can go into the list, without what nobody decided', () => {

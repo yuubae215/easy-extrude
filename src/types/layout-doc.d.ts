@@ -158,6 +158,10 @@ export interface Entity {
       width: number;
     };
     /**
+     * ADR-265: how the housing of a jaw is drawn inside its box: `links` = the fingers swing on links. A picture only, which no check reads. Absent, or a name this program does not know = fingers on a rail.
+     */
+    look?: string;
+    /**
      * Cup: height below the housing along the flange +Z (mm). The cup face is the TCP.
      */
     cupHeight?: number;

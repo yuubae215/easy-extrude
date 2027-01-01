@@ -439,6 +439,7 @@
                 }
               }
             },
+            "look": { "type": "string", "minLength": 1, "description": "ADR-265: how the housing of a jaw is drawn inside its box: `links` = the fingers swing on links. A picture only, which no check reads. Absent, or a name this program does not know = fingers on a rail." },
             "cupHeight": {
               "type": "number",
               "exclusiveMinimum": 0,
