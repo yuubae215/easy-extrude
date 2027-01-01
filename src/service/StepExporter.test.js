@@ -100,6 +100,30 @@ test('a robot goes out as cylinders in the posture it has on the screen, and say
   assert.ok(tip(turned).distanceTo(tip(result)) > 100, 'the arm moved on the screen is moved in the file')
 })
 
+test('the UR5e in the file has the base and the wrist end of the forearm as long as the real ones (Issue #640)', () => {
+  const base = Object.assign(new CoordinateFrame('r', 'robot_base', null, views), { robotRole: 'base', robotModel: 'ur5e' })
+  const tcp = Object.assign(new CoordinateFrame('t', 'tcp', 'r', views), { robotRole: 'tcp', mountedOn: 'flange' })
+  tcp.translation.set(0, 0, 150)
+  const { meshes } = back([base, tcp]).result
+  // The two flat ends are the faces whose corners all lie in one plane: as far apart as the cylinder is long.
+  const lengthOf = mesh => {
+    const points = pointsOf(mesh), ends = mesh.brep_faces.map(({ first, last }) => {
+      const at3 = [...new Set(mesh.index.array.slice(3 * first, 3 * last + 3))].map(i => points[i])
+      const normal = at3[1].clone().sub(at3[0]).cross(at3[2].clone().sub(at3[0])).normalize()
+      return { at: at3[0], normal, flat: at3.every(p => Math.abs(p.clone().sub(at3[0]).dot(normal)) < 1e-3) }
+    }).filter(f => f.flat)
+    assert.equal(ends.length, 2, 'a cylinder has two flat ends')
+    return Math.abs(ends[1].at.clone().sub(ends[0].at).dot(ends[0].normal))
+  }
+  // The reader gives no name to a body of a robot: they come in the order they were written in.
+  const order = [...arm.body.stand, ...arm.body.links.flat()].map(p => p.part)
+  const named = part => order.flatMap((name, i) => (name === part ? [lengthOf(meshes[i])] : []))
+  assert.ok(Math.abs(named('base_link')[0] - 99.1) < 0.01, `base_link ${named('base_link')}`)
+  const forearm = named('forearm_link')
+  assert.equal(forearm.length, 3)
+  assert.ok(Math.abs(forearm[2] - 182.8) < 0.01, `forearm_link ${forearm}`)
+})
+
 test('what cannot go out is named, to the person and in the file', () => {
   const old = Object.assign(bracket(FILE_UP.Z), { name: 'Old', original: null })
   const flat = box('Sheet', CORNERS.map(([x, y]) => [x, y, 0]))
