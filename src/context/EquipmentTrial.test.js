@@ -1,9 +1,10 @@
-/** ADR-267 — a device of the list stands in: its own numbers are held, and a copy says nobody agreed to them. */
+/** ADR-267, ADR-268 — a device of the list stands in: its own numbers are held, and a copy says nobody agreed to them. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { BUILT_IN, rowsOf, valuesIn } from './Equipment.js'
 import { copyWith, standIn } from './EquipmentTrial.js'
+import { kpiWith } from './AdmissiblePromotion.js'
 import { validateContext } from './ContextValidator.js'
 
 const cell = (name = 'together') => JSON.parse(readFileSync(new URL(`../../examples/cell_${name}_context.json`, import.meta.url), 'utf8'))
@@ -68,4 +69,40 @@ test('what is signed stays: there is no copy with another number', () => {
   const { doc: copy, refusal } = copyWith(doc, 'tcp', hand('Robotiq 2F-140'), 'AI: ')
   assert.equal(copy, null)
   assert.match(refusal, /d_first_design is signed: v_hand_length, v_opening/)
+})
+
+const camera = (model) => rowsOf(BUILT_IN, 'camera', model)[0]
+const numberOf = (doc, ref, d = 460) => kpiWith(doc.requirements.find(r => r.ref === ref), { v_picture_distance: d }, doc.given)
+
+test('a formula about the picture is brought to the camera that stands in', () => {
+  for (const name of ['together', 'suction']) {
+    const { doc, unclear } = standIn(cell(name), 'hand_camera', camera('RealSense D435'))
+    const wide = 2 * Math.tan(87 / 2 * Math.PI / 180) * 460
+    assert.ok(Math.abs(numberOf(doc, 'r_part_off_its_spot') / wide - 1) < 0.002, 'as wide as 87 degrees are')
+    assert.ok(Math.abs(numberOf(doc, 'r_detail') / (1280 / wide) - 1) < 0.002)
+    assert.deepEqual(unclear, {})
+  }
+})
+
+test('a number the camera does not state is no number, and not the one of the camera before', () => {
+  const { doc, unclear } = standIn(cell(), 'hand_camera', camera('Zivid 2+ M60'))
+  assert.match(unclear.r_detail, /Zivid 2\+ M60 does not say how many pixels/)
+  assert.equal(numberOf(doc, 'r_detail'), null)
+  assert.ok(numberOf(doc, 'r_part_off_its_spot') > 400)
+})
+
+test('a formula that does not say what it counts gives no number with another camera', () => {
+  const doc = cell()
+  for (const r of doc.requirements) delete r.kpi.shows
+  assert.deepEqual(Object.keys(standIn(doc, 'hand_camera', camera('RealSense D435')).unclear), ['r_detail', 'r_part_off_its_spot'])
+  // The same numbers as before: then the formula still is right.
+  const same = { kind: 'camera', model: 'The one there is', rev: 1, on: '2027-01-02', basis: 'measured', from: 'us', values: valuesIn(doc, 'hand_camera') }
+  assert.deepEqual(standIn(doc, 'hand_camera', same).unclear, {})
+})
+
+test('a copy with another camera has the formulas that were asked, and says so at each', () => {
+  const { doc: copy, rewritten, unclear } = copyWith(cell(), 'hand_camera', camera('Zivid 2+ M60'), 'AI: ')
+  assert.deepEqual([rewritten, unclear], [['r_part_off_its_spot'], ['r_detail']])
+  assert.match(copy.requirements.find(r => r.ref === 'r_part_off_its_spot').note, /AI: the formula is for Zivid 2\+ M60 now\.$/)
+  assert.deepEqual(validateContext(copy).errors, [])
 })

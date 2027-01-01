@@ -165,7 +165,7 @@ artifacts
 
                     context D6Form
                     uuid 083d99fe-2ef0-4112-b072-1d371a09b8d6
-                    summary "一般形: 種類は表の行で、手続きは 1 つ。崩れ: 入口はまだハンドだけ"
+                    summary "一般形: 種類は表の行で、手続きは 1 つ。崩れ: 入口はまだハンドとカメラだけ"
 
                     justification D6Rejected
                     uuid 30992b9b-c097-4271-af0e-6e4c25f4b289
@@ -173,7 +173,7 @@ artifacts
 
                     solution D6Evidence
                     uuid d860e18f-eead-435e-9459-5739bb6ad323
-                    summary "入口がハンド以外を断ることを問う"
+                    summary "入口がアームを断ることを問う"
                     artifacts
                     - "src/McpServer.test.js"
 
@@ -201,14 +201,14 @@ artifacts
                     artifacts
                     - "src/context/EquipmentTrial.test.js"
 
-                goal OnlyHandsAreOpen
+                goal TheArmIsNotOpenYet
                 uuid 10354f7d-3084-4585-a4e2-0c21e1248e8c
-                summary "カメラとアームの入口はまだ開けない"
+                summary "アームの入口はまだ開けない (カメラは ADR-268 で開けた)"
                 labels from-D6, accepted-break
 
                     assumption ReopenWhenTheHandTrialIsDone
                     uuid f68bf3de-965e-42f0-87cc-8e30f3d33243
-                    summary "開き直す条件: 当事者がハンドの段を試し、次の段へ進むと言った"
+                    summary "開き直す条件: 当事者がハンドとカメラの段を試し、次の段へ進むと言った"
 
                     solution TheNextStagesAreWritten
                     uuid a9f2d202-c0d5-4eae-81e1-44934b8e7a75

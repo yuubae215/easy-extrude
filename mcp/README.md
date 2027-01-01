@@ -43,7 +43,9 @@ Then open the new file (`cell_together_context.ai-1.json`) in the app with **Ope
 
 **Your own list counts too**: in the app, **Equipment → Save the list**, and put the file in the folder. An air gripper of the built-in list has no fingers of its own; a version with your fingers is what you want to be tried.
 
-With a hand, `keep_values` writes one copy for each hand. In the copy the cell has that hand, the values that stand for its numbers have them, and a decision on them is open again. Design: [ADR-267](../docs/adr/ADR-267-a-device-of-the-list-is-tried-from-close-up.md).
+With a hand or a camera, `keep_values` writes one copy for each hand. In the copy the cell has that hand, the values that stand for its numbers have them, and a decision on them is open again. Design: [ADR-267](../docs/adr/ADR-267-a-device-of-the-list-is-tried-from-close-up.md).
+
+**Then the camera.** Ask for the cameras with the hand that was found. A resolution or a width of view is worked out again for each camera. That needs the requirement to say which picture it counts (`kpi.shows`, as in the examples); without it the answer is "cannot tell", never a yes that was meant for the camera before. Design: [ADR-268](../docs/adr/ADR-268-a-camera-is-tried-with-its-own-picture.md).
 
 The list states no greatest grip force and no payload, and nothing checks them. Compare with the data sheet.
 
@@ -55,14 +57,14 @@ The list states no greatest grip force and no payload, and nothing checks them. 
 | `read_cell` | The values, their ranges, every answer now, what nobody has measured | – |
 | `try_values` | Every answer with other values | – |
 | `find_values` | The fewest changes that make every answer yes; up to 45 s | – |
-| `try_equipment` | Puts the hands of the equipment list into the cell in turn, and says how far each one gets | – |
+| `try_equipment` | Puts the hands or the cameras of the equipment list into the cell in turn, and says how far each one gets | – |
 | `keep_values` | Leaves sets of values, each with a note | a new copy |
 
-`try_values`, `find_values` and `keep_values` take `equipment`, such as `{"hand": "Robotiq 2F-140"}`, to ask the same with that hand.
+`try_values`, `find_values` and `keep_values` take `equipment`, such as `{"hand": "Robotiq 2F-140"}`, to ask the same with that hand, with `camera` beside it for both.
 
 There is no tool that decides or approves.
 
 ## What it does not do
 
 - It does not run on a phone or from claude.ai in a browser: the server runs on your computer.
-- It moves values and puts another hand in the place of the one there is. It does not add things to the cell or place them anew, and it does not exchange cameras or arms yet.
+- It moves values and puts another hand or camera in the place of the one there is. It does not add things to the cell or place them anew, and it does not exchange arms yet.

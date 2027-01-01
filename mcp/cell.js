@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import { armFromUrdf } from '../src/context/ArmPreconditions.js'
 import { machineNumbers } from '../src/context/MachineNumbers.js'
-import { knobsOf, questionsOf, startOf } from '../src/context/ManyTrial.js'
+import { knobsOf, questionsOf, rangeOf, startOf } from '../src/context/ManyTrial.js'
 import { splitFile } from '../src/context/OnScreenPart.js'
 import { armCheckLines, cameraCheckLines, checkQuestion, gapCheckLines, gripCheckLines } from '../src/context/SensingCheckOffers.js'
 import { proposalFrom } from '../src/context/TrialProposal.js'
@@ -22,7 +22,7 @@ import { ContextService } from '../src/service/ContextService.js'
 import { checkShort, countWords, requirementShort, requirementWhy } from '../src/view/ManyTrialWords.js'
 import { supplyWords } from '../src/view/SupplyWords.js'
 import { unseenBodies } from '../cli/unseenBodies.js'
-import { RINGS, ringsOf } from './rings.js'
+import { RINGS, RING_OF_KIND, ringsOf } from './rings.js'
 
 /** Enough to act on. The rest is on the screen, where somebody can look at it. */
 const MOST_REASONS = 4
@@ -44,10 +44,10 @@ function armOf(modelId) {
 
 /**
  * @param {object} source  a requirements file as it was read, or one a device of the list stands in (`standIn`)
- * @param {{held?: Record<string, number>, by?: string}} [with_]  `held`: values that are the device's own numbers and cannot be moved; `by`: its name
+ * @param {{held?: Record<string, number>, by?: string, unclear?: Record<string, string>}} [with_]  `held`: values that are the device's own numbers and cannot be moved; `by`: its name; `unclear`: why a requirement gives no number with it
  * @throws {Error} in the app's words, when it is not one or cannot be opened
  */
-export async function openCell(source, { held = {}, by = '' } = {}) {
+export async function openCell(source, { held = {}, by = '', unclear = {} } = {}) {
   const service = new ContextService(NO_SCREEN, { armOf })
   await service.loadContext(source, {})
   const doc = service.getDoc(), knobs = doc ? knobsOf(doc) : []
@@ -81,7 +81,7 @@ export async function openCell(source, { held = {}, by = '' } = {}) {
   /** A number about the device alone that the project wrote for the one it had: its formula knows nothing of this one. */
   const forTheOneBefore = ({ requirement: r }) => Object.keys(held).length > 0 && !!r.constrains?.length && r.constrains.every(v => v in held)
 
-  const requirementAnswer = (row) => ({ ref: row.ref, asks: requirementShort(row).name, answer: SAYS[row.status], why: [requirementWhy(row)], ...(forTheOneBefore(row) ? { formulaOfTheDeviceBefore: true } : {}) })
+  const requirementAnswer = (row) => ({ ref: row.ref, asks: requirementShort(row).name, answer: SAYS[row.status], why: [unclear[row.ref] ?? requirementWhy(row)], ...(forTheOneBefore(row) ? { formulaOfTheDeviceBefore: true } : {}) })
 
   function checkAnswer(row) {
     const lines = [...armCheckLines(row), ...cameraCheckLines(row), ...gripCheckLines(row), ...gapCheckLines(row), ...row.needs.map(n => `needs: ${n}`)]
@@ -100,12 +100,25 @@ export async function openCell(source, { held = {}, by = '' } = {}) {
 
   const rowsFor = (values) => service.rowsOfMany(values, asking.toShow(values, asking.answers(values)))
 
-  /** How far out from the part everything is a yes, and what stops it there. What becomes of the other parts in the tray is not asked. */
-  function reach(given) {
+  /**
+   * How far out everything is a yes, beginning at one ring, and what stops it there. What becomes of the other parts in the tray is not asked.
+   * `oneMove`: where it stops at that first ring, the values that would do it by themselves, each with where.
+   */
+  function reach(given, first = RINGS[0]) {
     const values = whole(given), { requirements, checks } = rowsFor(values), ring = ringsOf({ requirements, checks, open: [...open] })
+    for (const ref in unclear) ring.set(ref, RING_OF_KIND.camera)   // no picture says where it belongs, or the camera does not
+    const outward = RINGS.slice(RINGS.indexOf(first))
     const not = [...requirements.map(requirementAnswer), ...checks.map(checkAnswer)].filter(a => a.answer !== 'yes')
-    const stopsAt = RINGS.find(r => not.some(a => ring.get(a.ref) === r)) ?? null
-    return { says: countWords([...requirements, ...checks], [...open]), yes: requirements.length + checks.length - not.length, stopsAt, because: not.filter(a => ring.get(a.ref) === stopsAt), fartherOut: not.filter(a => ring.get(a.ref) !== stopsAt).map(a => a.ref) }
+    const stopsAt = outward.find(r => not.some(a => ring.get(a.ref) === r)) ?? null
+    const says = countWords([...requirements, ...checks], [...open]), nearer = not.filter(a => !outward.includes(ring.get(a.ref))).map(a => a.ref)
+    const mine = asking.questions.filter(q => ring.get(q.id) === first), others = new Set(asking.questions.filter(q => !mine.includes(q)).map(q => q.id))
+    const oneMove = stopsAt !== first ? {} : Object.fromEntries(knobs.filter(k => !(k.ref in held) && mine.some(q => q.reads.includes(k.ref))).flatMap(k => {
+      const steps = rangeOf(asking, values, k, others)
+      let step = steps.next()
+      while (!step.done) step = steps.next()
+      return step.value.length ? [[k.ref, step.value.map(r => `${r.from} to ${r.to}${k.unit ? ` ${k.unit}` : ''}`)]] : []
+    }))
+    return { says, oneMove, nearer, yes: requirements.length + checks.length - not.length, stopsAt, because: not.filter(a => ring.get(a.ref) === stopsAt), fartherOut: not.filter(a => ring.get(a.ref) !== stopsAt && outward.includes(ring.get(a.ref))).map(a => a.ref) }
   }
 
   /** Every answer to these values. */

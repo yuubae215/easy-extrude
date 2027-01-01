@@ -9,6 +9,8 @@ import { ANSWER_GROUPS, answerGroups } from '../src/view/AnswerGroups.js'
 /** A group of the bar that is missing here throws at the start. */
 const RING_OF_GROUP = Object.freeze({ Hand: 'part and hand', Camera: 'camera', Arm: 'arm', Cell: 'surroundings' })
 export const RINGS = Object.freeze(Object.values(RING_OF_GROUP))
+/** Where a kind of device begins: what is nearer is not its doing. */
+export const RING_OF_KIND = Object.freeze({ hand: RING_OF_GROUP.Hand, camera: RING_OF_GROUP.Camera, arm: RING_OF_GROUP.Arm })
 for (const g of ANSWER_GROUPS) if (!RING_OF_GROUP[g]) throw new Error(`rings: the group "${g}" has no ring`)
 
 /**
