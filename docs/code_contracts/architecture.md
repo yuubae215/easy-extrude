@@ -1327,3 +1327,11 @@ Handing a file to the browser goes through `src/service/BrowserDownload.js` `dow
 
 **Asked at:** `src/service/DownloadName.test.js` — names in any script survive, refused signs are replaced, and a census that no other module under `src/` writes `.download =`; `e2e/properties-dead-ends.spec.js` — a requirements file named `セル配置案 — 衝突/交渉` is saved as `セル配置案 — 衝突_交渉-<timestamp>.ctx.json`.
 
+## A File Comes In Through `pickFile`, Which Holds the Picker's Input
+
+Every picker is opened by `src/service/BrowserFilePick.js` `pickFile(accept, onFile)`, from a press only. The `<input type="file">` is never put in the page, so once the function that made it has returned nothing refers to it. The module holds the one of the open picker, and lets go of it on `change`, on `cancel`, or when another picker is opened.
+
+**History (2027-01-01, CI on main faa06a4):** four places each made their own input and held none. `e2e/phone-panel-room.spec.js` waited for a picker that never came, more and more often. Playwright drops the event without a word when the input is gone by the time it asks for it (`_onFileChooserOpened`).
+
+**Asked at:** `src/service/BrowserFilePick.test.js` — with the garbage collector run by hand: held while open, let go of afterwards, and a census that no other module under `src/` makes a file input.
+
