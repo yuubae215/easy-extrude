@@ -36,7 +36,8 @@ function parseArgs(args) {
   return opts
 }
 
-const SCHEMA_SUMMARY = `
+/** What the AI is told of the DSL. Every word it is told to use is one the validator takes (`src/InterpretPrompt.test.js`). */
+export const SCHEMA_SUMMARY = `
 Layout DSL v1.0 JSON schema:
 {
   "version": "${LAYOUT_DSL_VERSION}",         // required, exact string
@@ -79,8 +80,7 @@ Rules:
 - position is the centroid (center) of the Solid. If bottom should be at z=0, set z = dims.z/2.
 - For <ref>_origin in constraints: refers to the auto-generated Origin CF of entity <ref>.
 - Use "fastened" + jointType:"fixed" for rigid bolted connections.
-- Use "above" (jointType:null) for objects placed on top of another.
-- Use "adjacent" (jointType:null) for side-by-side objects.
+- For an object on top of another, or beside it, give its position. There is no constraint that says so.
 - Use "connects" (jointType:null) for utility connections (power, pipe, cable).
 - Refs must be unique, no spaces, ASCII only.
 - Output ONLY valid JSON. No explanation text. No markdown code fences.
