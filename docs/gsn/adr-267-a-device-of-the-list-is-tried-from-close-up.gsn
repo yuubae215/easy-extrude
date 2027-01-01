@@ -161,11 +161,11 @@ artifacts
                 goal D6Decision
                 uuid 8caea789-4e30-4c00-8e50-8b949ac11e88
                 summary "入れ替えの仕組みは、機器の種類を知らない"
-                labels decision-D6, not-homomorphic
+                labels decision-D6
 
                     context D6Form
                     uuid 083d99fe-2ef0-4112-b072-1d371a09b8d6
-                    summary "一般形: 種類は表の行で、手続きは 1 つ。崩れ: 入口はまだハンドとカメラだけ"
+                    summary "一般形: 種類は表の行で、手続きは 1 つ"
 
                     justification D6Rejected
                     uuid 30992b9b-c097-4271-af0e-6e4c25f4b289
@@ -173,7 +173,7 @@ artifacts
 
                     solution D6Evidence
                     uuid d860e18f-eead-435e-9459-5739bb6ad323
-                    summary "入口がアームを断ることを問う"
+                    summary "ハンド・カメラ・アームを同じ入口で試すことを問う"
                     artifacts
                     - "src/McpServer.test.js"
 
@@ -200,18 +200,3 @@ artifacts
                     summary "前のままの数の名前が返ることを問う"
                     artifacts
                     - "src/context/EquipmentTrial.test.js"
-
-                goal TheArmIsNotOpenYet
-                uuid 10354f7d-3084-4585-a4e2-0c21e1248e8c
-                summary "アームの入口はまだ開けない (カメラは ADR-268 で開けた)"
-                labels from-D6, accepted-break
-
-                    assumption ReopenWhenTheHandTrialIsDone
-                    uuid f68bf3de-965e-42f0-87cc-8e30f3d33243
-                    summary "開き直す条件: 当事者がハンドとカメラの段を試し、次の段へ進むと言った"
-
-                    solution TheNextStagesAreWritten
-                    uuid a9f2d202-c0d5-4eae-81e1-44934b8e7a75
-                    summary "ADR-267 が、次の段の順を書く"
-                    artifacts
-                    - "docs/adr/ADR-267-a-device-of-the-list-is-tried-from-close-up.md"

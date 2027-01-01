@@ -169,6 +169,38 @@ test('the cameras are tried with the hand that was found, each with its own pict
   assert.deepEqual((await openCell(copy)).answer(copy.valueSets[0].values).answers.map(a => [a.ref, a.answer, a.why?.[0]]), tried.answers.map(a => [a.ref, a.answer, a.why?.[0]]))
 })
 
+test('with the arm given, only the places a person allowed are moved; with it open, the arms are compared', async (t) => {
+  const dir = folder(), doc = source()
+  doc.specification.layout.entities.find(e => e.ref === 'conveyor').position.y = 820   // too far for a UR5e
+  writeFileSync(join(dir, 'far.json'), JSON.stringify(doc))
+  const { call } = await connected(t, dir)
+  const equipment = { hand: 'Robotiq 2F-140' }, values = { v_lift: 136 }, file = 'far.json'
+  assert.deepEqual((await call('read_cell', { file })).things.find(x => x.ref === 'tray'), { ref: 'tray', name: 'Tray', standsOn: ['bench'] })
+
+  const arms = await call('try_equipment', { file, kind: 'arm', equipment, values })
+  const says = Object.fromEntries(arms.reached.map(a => [a.arm, a]))
+  assert.deepEqual([says.UR20.says, says.UR20.because.map(b => b.ref)], ['All 10 say yes, 1 cannot be told yet', ['a_joints_keep_up']])
+  assert.match(says.UR5e.says, /^6 of 11/)
+
+  const move = [{ things: ['conveyor'], y: [-300, 100] }]
+  const found = await call('find_values', { file, equipment, values, move })
+  assert.equal(found.says, 'All 11 say yes')
+  assert.deepEqual(found.changes.map(c => c.ref), ['v_move_conveyor_y'], 'nothing else is moved')
+  assert.ok(found.changes[0].to < -200 && found.changes[0].to >= -300)
+
+  const sets = [{ values: { ...values, v_move_conveyor_y: found.changes[0].to }, note: 'the conveyor comes nearer' }]
+  const kept = await call('keep_values', { file, equipment, move, sets }), copy = JSON.parse(readFileSync(kept.wrote, 'utf8'))
+  assert.deepEqual([kept.places, kept.kept[0].says], [['v_move_conveyor_y'], 'All 11 say yes'])
+  assert.deepEqual((await openCell(copy)).answer(copy.valueSets[0].values).answers.map(a => a.answer), found.answers.map(a => a.answer))
+
+  for (const [args, why] of [
+    [{ move: [{ things: ['robot_pedestal'], x: [-50, 50] }] }, /name both/],
+    [{ move, free: ['v_nobody'] }, /not a value of this cell/],
+    [{ free: ['v_lift'] }, /free goes with move/],
+    [{ move, values: { v_move_conveyor_y: -301 } }, /-300 to 100 mm/],
+  ]) assert.match((await call('find_values', { file, ...args })).error ?? 'no error', why)
+})
+
 test('a folder that is not there is said at the start', () => {
   const r = spawnSync(process.execPath, [join(ROOT, 'mcp/index.js'), '--dir', join(tmpdir(), 'ee-nowhere')], { encoding: 'utf8' })
   assert.equal(r.status, 1)

@@ -11,7 +11,7 @@
  * @typedef {import('./Equipment.js').EquipmentRow} EquipmentRow
  * @typedef {import('./ManyTrial.js').Values} Values
  */
-import { fieldsFor, planTake, valuesIn } from './Equipment.js'
+import { fieldsFor, planTake, valuesIn, withAt } from './Equipment.js'
 import { decisionOnVariable, markerOf, navigate, valuesForChecks, variablesDecidedBy, variablesReadIn } from './LayoutReferences.js'
 import { withValues } from './ManyTrial.js'
 import { KPI_PICTURES } from './ContextDslSchema.js'
@@ -69,6 +69,13 @@ function formulasFor(before, after, ref, model) {
   return { requirements, rewritten, unclear }
 }
 
+/** Another arm does not speed its joints up as the one before did: where the list does not say how fast, nobody has said it (ADR-269). */
+function withoutOldLimit(/** @type {ContextDoc} */ before, /** @type {ContextDoc} */ after, /** @type {string} */ ref, /** @type {EquipmentRow} */ row) {
+  const path = 'motion.jointAccelerationLimit', { entities } = after.specification.layout
+  if (row.kind !== 'arm' || at(row.values, path) !== undefined || entityIn(before, ref).robotModel === row.values.robotModel || at(entityIn(after, ref), path) === undefined) return after
+  return { ...after, specification: { ...after.specification, layout: { ...after.specification.layout, entities: entities.map(e => (e.ref === ref ? withAt(e, path, undefined) : e)) } } }
+}
+
 /**
  * @param {ContextDoc} doc @param {string} ref  the arm, hand or camera @param {EquipmentRow} row
  * @returns {{doc: ContextDoc, held: Values, notStated: string[], unclear: Record<string, string>, refusal: string|null}}
@@ -79,10 +86,10 @@ function formulasFor(before, after, ref, model) {
 export function standIn(doc, ref, row) {
   const held = heldBy(doc, ref, row), plan = planTake(withValues(doc, held), ref, row)
   const off = plan.lines.find(l => l.what === 'decided' && l.then !== undefined && !isNear(l.now, l.then))
-  const unit = off?.unit ? ` ${off.unit}` : '', values = valuesIn(plan.doc, ref)
-  const { requirements, unclear } = formulasFor(doc, plan.doc, ref, row.model)
+  const unit = off?.unit ? ` ${off.unit}` : '', stood = withoutOldLimit(doc, plan.doc, ref, row), values = valuesIn(stood, ref)
+  const { requirements, unclear } = formulasFor(doc, stood, ref, row.model)
   return {
-    doc: requirements ? { ...plan.doc, requirements } : plan.doc, held, unclear,
+    doc: requirements ? { ...stood, requirements } : stood, held, unclear,
     notStated: fieldsFor(row.kind, values).filter(f => at(row.values, f.path) === undefined && at(values, f.path) !== undefined).map(f => f.label),
     refusal: off ? `${off.label} is worked out in this project${typeof off.now === 'number' ? ` and comes to ${off.now}${unit}` : ''}; ${row.model} has ${off.then}${unit}.` : plan.refusal,
   }
@@ -116,7 +123,7 @@ export function copyWith(doc, ref, row, by) {
   const widened = (doc.variables ?? []).filter(isOut).map(v => v.ref)
   const variables = doc.variables?.map(v => (isOut(v) ? { ...v, domain: [Math.min(v.domain[0], held[v.ref]), Math.max(v.domain[1], held[v.ref])] } : v))
   const ready = /** @type {ContextDoc} */ ({ ...doc, ...(moved.length ? { decisions: open } : {}), ...(widened.length ? { variables } : {}) })
-  const taken = planTake(ready, ref, row).doc, { requirements, rewritten, unclear } = formulasFor(doc, taken, ref, row.model)
+  const taken = withoutOldLimit(doc, planTake(ready, ref, row).doc, ref, row), { requirements, rewritten, unclear } = formulasFor(doc, taken, ref, row.model)
   const noted = requirements?.map((/** @type {any} */ r) => (rewritten.includes(r.ref) || r.ref in unclear ? { ...r, note: `${r.note ? `${r.note} ` : ''}${by}${r.ref in unclear ? unclear[r.ref] : `the formula is for ${row.model} now`}.` } : r))
   return { doc: noted ? { ...taken, requirements: noted } : taken, rewritten, unclear: Object.keys(unclear), held, widened, reopened: moved.filter(m => APPROVED_DECISION_STATUS.has(m.d.status)).map(m => m.d.ref), refusal: null }
 }

@@ -1014,6 +1014,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-254-a-project-keeps-how-it-turned-out.gsn"
 
+                                    solution Adr269Tree
+                                    uuid 7e872350-b61c-4d39-9ccc-2e2efcf9e426
+                                    summary "ADR-269 の論証木 (top goal TheArmOrThePlacesAreTried) を吊る。届かない時に、機種を替えるか、許された物を動かすかを試して答える。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-269-the-arm-or-what-stands-around-it.gsn"
+
                                     solution Adr268Tree
                                     uuid 07cef427-84d2-40b5-ad20-3796d0402fc8
                                     summary "ADR-268 の論証木 (top goal ACameraIsAnsweredByItsOwnPicture) を吊る。カメラを入れ替えた答えが、そのカメラの画角と画素で出る。この木の goal ごとの証拠と鮮度は木の側が持つ"

@@ -7,6 +7,7 @@
  */
 import { BUILT_IN, equipmentIn, kindOf, mergedLists, modelsOf, rowsOf } from '../src/context/Equipment.js'
 import { copyWith, standIn } from '../src/context/EquipmentTrial.js'
+import { withPlaces } from '../src/context/PlaceTrial.js'
 import { openCell } from './cell.js'
 import { RING_OF_KIND, RINGS } from './rings.js'
 
@@ -49,7 +50,12 @@ export function equipmentOf(files) {
     }
     return { doc, held, unclear, by: rows.map(r => r.model).join(' and ') }
   }
-  const cellWith = (source, rows, on) => { const { doc, ...with_ } = standing(source, rows, on); return openCell(doc, with_) }
+  /** The places somebody may move are made before the devices stand in: a copy is made in the same order. */
+  const placed = (source, move) => (move.length ? withPlaces(source, move, 'AI: ') : { doc: source, places: [] })
+  const cellWith = async (source, rows, on, move = []) => {
+    const { doc: moved, ...told } = placed(source, move), { doc, ...with_ } = standing(moved, rows, on)
+    return { ...await openCell(doc, with_), ...told }
+  }
 
   return {
     /** The rows somebody means by `{hand: 'Robotiq 2F-85'}`, the nearest to the part first. */
@@ -63,8 +69,8 @@ export function equipmentOf(files) {
     cellWith,
 
     /** The project with those rows taken, to be written as a copy, and what each one changed. */
-    taken(source, rows, on, by) {
-      let doc = source
+    taken(source, rows, on, by, move = []) {
+      let { doc } = placed(source, move)
       const took = rows.map(row => {
         const { refusal, held, ...copy } = copyWith(doc, placeFor(doc, row.kind, on), row, by)
         if (refusal) throw new Error(`${refusal} Nothing was written.`)
@@ -93,7 +99,8 @@ export function equipmentOf(files) {
         const stand = standIn(base.doc, place, row)
         if (stand.refusal) { cannotStand.push({ [kind]: row.model, why: stand.refusal }); continue }
         const r = await reachOf({ doc: stand.doc, held: { ...base.held, ...stand.held }, unclear: { ...base.unclear, ...stand.unclear }, by: row.model })
-        if (r.stopsAt === first) { closeUp.push({ [kind]: row.model, because: short(r.because), ...(Object.keys(r.oneMove).length ? { wouldDo: r.oneMove } : {}) }); continue }
+        // What an arm cannot do here, other places may make up for: it is told with the others.
+        if (r.stopsAt === first && kind !== 'arm') { closeUp.push({ [kind]: row.model, because: short(r.because), ...(Object.keys(r.oneMove).length ? { wouldDo: r.oneMove } : {}) }); continue }
         reached.push({ far: r, is: { [kind]: row.model, version: row.rev, sets: stand.held, ...told(r), ...(stand.notStated.length ? { notStated: stand.notStated } : {}), ...(row.url ? { dataSheet: row.url } : {}) } })
       }
       const far = (r) => (r.stopsAt === null ? RINGS.length : RINGS.indexOf(r.stopsAt))

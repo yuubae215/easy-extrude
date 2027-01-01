@@ -14,6 +14,7 @@ import { knobsOf, questionsOf, rangeOf, startOf } from '../src/context/ManyTrial
 import { splitFile } from '../src/context/OnScreenPart.js'
 import { armCheckLines, cameraCheckLines, checkQuestion, gapCheckLines, gripCheckLines } from '../src/context/SensingCheckOffers.js'
 import { proposalFrom } from '../src/context/TrialProposal.js'
+import { movableThings } from '../src/context/PlaceTrial.js'
 import { loadProofsOf } from '../src/context/ProofFunctions.js'
 import { notReadWhole, unknownFields } from '../src/context/UnknownFields.js'
 import { setLabel } from '../src/context/ValueSets.js'
@@ -112,7 +113,8 @@ export async function openCell(source, { held = {}, by = '', unclear = {} } = {}
     const stopsAt = outward.find(r => not.some(a => ring.get(a.ref) === r)) ?? null
     const says = countWords([...requirements, ...checks], [...open]), nearer = not.filter(a => !outward.includes(ring.get(a.ref))).map(a => a.ref)
     const mine = asking.questions.filter(q => ring.get(q.id) === first), others = new Set(asking.questions.filter(q => !mine.includes(q)).map(q => q.id))
-    const oneMove = stopsAt !== first ? {} : Object.fromEntries(knobs.filter(k => !(k.ref in held) && mine.some(q => q.reads.includes(k.ref))).flatMap(k => {
+    const oneMove = stopsAt !== first || first === RING_OF_KIND.arm ?   // for an arm that is a search of its own: `find`
+      {} : Object.fromEntries(knobs.filter(k => !(k.ref in held) && mine.some(q => q.reads.includes(k.ref))).flatMap(k => {
       const steps = rangeOf(asking, values, k, others)
       let step = steps.next()
       while (!step.done) step = steps.next()
@@ -141,12 +143,15 @@ export async function openCell(source, { held = {}, by = '', unclear = {} } = {}
       values: knobs.map(({ ref, unit, description, scale, decided }) => ({
         ref, ...(description ? { means: description } : {}), ...(unit ? { unit } : {}), from: scale.from, to: scale.to, step: scale.step, decided, startsAt: start[ref],
       })),
+      // For whoever asks a person which of it may move (ADR-269).
+      things: movableThings(doc),
       now: answer({}),
       // Once here, not beside every answer that stands on them: the list is the longest thing there is to say.
       ...(notMeasured.length ? { notMeasured: notMeasured.map(({ name, value, unit }) => `${name}: ${value}${unit ? ` ${unit}` : ''}`) } : {}),
       ...(waiting.length ? { waitForAFact: waiting } : {}),
       kept: (doc.valueSets ?? []).map(s => ({ name: setLabel(s.ref), values: s.values, ...(s.by ? { by: s.by } : {}), ...(s.note ? { note: s.note } : {}) })),
     }),
+    values: knobs.map(k => k.ref).filter(ref => !(ref in held)),
     answer,
     reach,
     whole,

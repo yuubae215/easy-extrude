@@ -30,7 +30,7 @@ export const isPlacedOnFrame = (e) => e?.type === 'Solid' && e.parentRef != null
  * @param {any[]|null|undefined} entities
  * @returns {Map<string, any>}
  */
-function framesAndBodies(entities) {
+export function framesAndBodies(entities) {
   const all = new Map()
   for (const e of entities ?? []) {
     if (e?.ref == null) continue

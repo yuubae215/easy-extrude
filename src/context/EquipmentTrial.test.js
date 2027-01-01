@@ -116,3 +116,13 @@ test('a camera with a lens sees what its maker says: the sensor behind the focal
   }
   assert.ok(Math.abs(camera('FLIR BFS-PGE-50S5 + 25 mm lens').values.camera.fovHalfAngles.horizontal - seen(18.9)) < 1e-4)
 })
+
+test('another arm does not take over how fast the joints of the one before speed up', () => {
+  const arm = (model) => rowsOf(BUILT_IN, 'arm', model)[0], limit = (doc) => doc.specification.layout.entities.find(e => e.ref === 'robot_base').motion.jointAccelerationLimit
+  assert.ok(limit(cell()))
+  for (const doc of [standIn(cell(), 'robot_base', arm('UR20')).doc, copyWith(cell(), 'robot_base', arm('UR20'), 'AI: ').doc]) {
+    assert.equal(limit(doc), undefined)
+    assert.deepEqual(validateContext(doc).errors, [])
+  }
+  assert.ok(limit(standIn(cell(), 'robot_base', arm('UR5e')).doc), 'the same arm keeps it')
+})
