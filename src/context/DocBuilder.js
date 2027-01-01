@@ -675,8 +675,8 @@ export function addLookPlace(doc, partRef, { position, rotation }, size = null) 
   return { doc: clone, ref }
 }
 
-/** Does a check ask about one of these — as its part, or as the place the part goes to? */
-const asksAbout = (check, refs) => refs.has(check?.predicate?.target) || refs.has(check?.predicate?.place)
+/** Does a check ask about one of these — as its part, as the place the part goes to, or as the thing it stands beside? */
+const asksAbout = (check, refs) => ['target', 'place', 'other'].some(key => refs.has(check?.predicate?.[key]))
 
 /** The checks that ask about a thing, by its ref. */
 export function checksAbout(/** @type {ContextDoc} */ doc, ref) {

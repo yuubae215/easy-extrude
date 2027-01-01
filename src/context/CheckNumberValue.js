@@ -13,7 +13,7 @@ import { NUMBER_UNIT, dropStoodProposals, numberOf, readsValue, takeValue, whyNo
 const LENGTH = Object.freeze({ unit: NUMBER_UNIT.LENGTH, above: 0 })
 /** What each number is counted in, and what it cannot be. */
 const KIND_OF = Object.freeze({
-  gripDepth: LENGTH, preGraspDistance: LENGTH, lookDistance: LENGTH, clearance: LENGTH, peopleClearance: LENGTH, margin: LENGTH,
+  gripDepth: LENGTH, preGraspDistance: LENGTH, lookDistance: LENGTH, clearance: LENGTH, gap: LENGTH, peopleClearance: LENGTH, margin: LENGTH,
   minPixels: Object.freeze({ unit: NUMBER_UNIT.PIXELS, above: 0 }),
   maxTurn: Object.freeze({ unit: NUMBER_UNIT.ANGLE, above: 0 }),
   safety: Object.freeze({ unit: NUMBER_UNIT.TIMES, least: 1 }),

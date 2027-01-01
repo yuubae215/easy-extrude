@@ -50,9 +50,9 @@ Use the Read tool on every identified file.
 
 - [ ] No off-by-one errors in index loops over `faces[6]` or `edges[12]`.
 - [ ] Geometry functions in `CuboidModel.js` are pure (no side effects, no `this`).
-- [ ] `instanceof` type guards match CODE_CONTRACTS §1 contracts (`instanceof Sketch` = 2D, `instanceof Cuboid` = 3D, `instanceof ImportedMesh` / `instanceof MeasureLine` = read-only).
-- [ ] Every code path that accesses `.corners` on a selected object guards with `selObj.corners` or `instanceof ImportedMesh` check — `ImportedMesh` has no vertex graph.
-- [ ] Every code path that calls `setMode('edit')` or `_startGrab()` for `ImportedMesh` / `MeasureLine` emits a `showToast('Imported geometry is read-only')` before returning.
+- [ ] `instanceof` type guards match CODE_CONTRACTS §1 contracts (`instanceof Profile` = 2D, `instanceof Solid` = 3D, `instanceof ImportedMesh` = moved and turned but not edited, `instanceof MeasureLine` = 1D).
+- [ ] Every code path that reads vertices, edges or faces of a selected object guards with an `instanceof ImportedMesh` check — `ImportedMesh` has no vertex graph; its `corners` are the 8 corners of its box.
+- [ ] Every code path that refuses an operation says so with a toast before returning (`setMode('edit')` on an `ImportedMesh`: `Edit Mode is not available for this object type`).
 
 #### G. Server-Side Async (Node.js BFF) — CODE_CONTRACTS §3.5
 

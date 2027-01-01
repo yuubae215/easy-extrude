@@ -172,7 +172,8 @@ import { TOUCH_DOF_ASSIGNMENT } from '../view/CameraGestures.js'
 import { inputWords } from '../view/InputWords.js'
 import { COLOR } from '../theme/tokens.js'
 import { isNarrowViewport, hasFinePointer } from '../view/Viewport.js'
-import { leftDockWidth, freeViewRect } from '../view/EdgeOccupancy.js'
+import { leftDockWidth, freeViewRect, rightCornerBoxes } from '../view/EdgeOccupancy.js'
+import { placeEntityLabels } from '../view/EntityLabel.js'
 import { stoppedAtFloorText } from '../view/FloorWords.js'
 import { floorStance, floorShowsContents } from '../view/FloorSheet.js'
 import { toolbarPresence } from '../view/ToolbarPresence.js'
@@ -1585,7 +1586,8 @@ export class AppController {
           floorZ:           this._service.floorZOf(o.id),
           support:          this._service.supportOf(o.id),
           bottomZ:          this._service._bottomZOf(o),
-          lit:              (o.meshView?.cuboid?.material?.emissive?.r ?? 0) > 0,   // the light of a selected or hovered body
+          lit:              ((o.meshView?.cuboidMat ?? o.meshView?.cuboid?.material)?.emissive?.r ?? 0) > 0,   // the light of a selected or hovered body
+          look:             o.meshView?.drawnLook ?? null,   // what is drawn over its box (ADR-264)
           footprint:        samples.length === 0 ? null : {
             x: samples.reduce((a, s) => a + s.x, 0) / samples.length,
             y: samples.reduce((a, s) => a + s.y, 0) / samples.length,
@@ -1643,7 +1645,8 @@ export class AppController {
       // the ones the request's `gripper` carries (null = undeclared → a rod).
       // While values are tried together, the tool is the tried one (ADR-215 D4).
       const tried = this._ctxCtrl?.triedToolOf(robot.tcpFrame?.id) ?? null
-      stages.setToolMount(robot.id, tried ? tried.mount : toolMountOf(robot), tried ? tried.hand : handOf(robot).hand)
+      const hand = tried ? tried.hand : handOf(robot).hand, opening = hand?.swing ? this._graspCtrl?.shownOpening(robot.id) ?? null : null
+      stages.setToolMount(robot.id, tried ? tried.mount : toolMountOf(robot), opening === null ? hand : { ...hand, opening })
       // The TCP label names the tcp ENTITY (ADR-155): `tcp_2` on a second arm, and
       // a rename reaches the screen — not a literal 'tcp' on every arm.
       stages.setTcpName(robot.id, robot.tcpFrame?.name ?? null)
@@ -3384,10 +3387,16 @@ export class AppController {
     this.flyToView({ position: at(position), target: at(target), up: at(up), ...clipPlanesFor(radius, dist, this._sceneView.camera.far) })
   }
 
+  /** The part of the screen no panel covers. */
+  _freeRect() {
+    const s = useUIStore.getState()
+    return freeViewRect({ ...this._edgeOccupancy(), rightOffset: s.gizmoRightOffset, drawerOpen: s.outlinerDrawerOpen, viewportWidth: window.innerWidth })
+  }
+
   /** The current pose, the canvas, and the part of it no panel covers, less a small edge. */
   _freeView() {
     const { camera, controls, projection } = this._sceneView
-    const free  = freeViewRect({ ...this._edgeOccupancy(), rightOffset: useUIStore.getState().gizmoRightOffset, drawerOpen: useUIStore.getState().outlinerDrawerOpen, viewportWidth: window.innerWidth })
+    const free  = this._freeRect()
     const inset = 24   // px: the centre just inside the edge still leaves most of the thing outside
     return {
       rect: { left: free.left + inset, top: free.top + inset, right: free.right - inset, bottom: free.bottom - inset },
@@ -5803,6 +5812,11 @@ export class AppController {
           obj.meshView.tick(t)   // context dimming + active sphere follow (ADR-166 M4a)
         }
       }
+      // Every name knows its own spot now: keep them clear of each other, the
+      // gizmo and the PERSP button.
+      placeEntityLabels(
+        rightCornerBoxes({ rightOffset: useUIStore.getState().gizmoRightOffset, viewportWidth: window.innerWidth }),
+        this._freeRect())
       // Map annotations still going out after a soft delete (ADR-166 M3b). A
       // view that is present again (re-shown elsewhere) or no longer drawn
       // (exit finished, or disposed) leaves the set — the exit is never ticked

@@ -4,7 +4,7 @@ import { COLOR, rgba } from '../../theme/tokens.js'
 import { armCheckPose, checksNaming } from '../../context/SensingCheckOffers.js'
 import { floorShowsContents } from '../../view/FloorSheet.js'
 import { answerGroups, checkNameInGroup } from '../../view/AnswerGroups.js'
-import { checkShort, countWords, decideWords, followingWords, formulaWords, knobRangeWords, proposalWords, provisionalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
+import { checkNumber, checkShort, countWords, decideWords, followingWords, formulaWords, knobRangeWords, proposalWords, provisionalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
 import { questionParts } from '../../view/TrialBarWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { sameValues } from '../../context/ValueSets.js'
@@ -228,7 +228,7 @@ function KeptSet({ set, bar, narrow, onNote }) {
 function Answer({ row, bar, onChoose }) {
   const { ref, status } = row, { color } = CHECK_WORD[status], on = isChosen(bar, 'answer', ref)
   const provisional = bar.numbers.some(n => n.provisional && n.of.includes(ref))
-  const { name, number, unit } = row.requirement ? requirementShort(row) : { name: checkNameInGroup(row), number: null, unit: '' }
+  const { name, number, unit } = row.requirement ? requirementShort(row) : { name: checkNameInGroup(row), ...checkNumber(row) }
   const whole = row.requirement ? name : checkShort(row)
   return (
     <button type="button" data-many-answer={ref} data-status={status} aria-pressed={on} aria-label={`${whole}: ${CHECK_WORD[status].word}${provisional ? ', provisional' : ''}`}

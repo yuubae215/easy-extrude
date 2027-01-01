@@ -3,7 +3,7 @@ import { useUIStore } from '../../store/uiStore.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { tierAMotion } from '../../view/ChromeMath.js'
 import { COLOR, Z, rgba } from '../../theme/tokens.js'
-import { rightCornerHeight, rightCornerTop } from '../../view/EdgeOccupancy.js'
+import { RIGHT_CORNER_WIDTH, rightCornerHeight, rightCornerTop } from '../../view/EdgeOccupancy.js'
 
 /**
  * ProjectionToggle — the orthographic / perspective switch, parked directly
@@ -58,7 +58,7 @@ export function ProjectionToggle() {
         height:       `${rightCornerHeight('projection')}px`,
         boxSizing:    'border-box',
         right:        `${offset}px`,
-        width:        '128px',
+        width:        `${RIGHT_CORNER_WIDTH}px`,
         padding:      '4px 0',
         background:   isOrtho ? rgba(COLOR.accent, 0.18) : 'rgba(24, 24, 40, 0.55)',
         border:       `1px solid ${isOrtho ? COLOR.accent : (hovered ? '#4a4a4a' : '#3a3a3a')}`,

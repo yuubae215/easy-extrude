@@ -67,6 +67,7 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 **Check**
 
 - [Ask whether the robot can pick a part up](#ask-whether-the-robot-can-pick-a-part-up)
+- [Ask whether two things stand far enough apart](#ask-whether-two-things-stand-far-enough-apart)
 - [See what does not pass](#see-what-does-not-pass)
 
 **Requirements**
@@ -592,6 +593,12 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 1. Select the robot.
 2. Press <b>Grasp candidates…</b> under <b>Checks</b> in <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b>.
+
+### Ask whether two things stand far enough apart
+
+1. Select one of them.
+2. Under <b>Checks</b> in <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b>, choose the other one below <b>How much room is there to another box?</b>.
+3. Type how many mm there have to be.
 
 ### See what does not pass
 

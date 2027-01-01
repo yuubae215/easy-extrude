@@ -594,6 +594,7 @@ export class SceneService extends EventEmitter {
         solid.description = dto.description ?? ''
         solid.ifcClass    = dto.ifcClass    ?? null
         if (dto.innerDimensions) this.setInnerDimensions(solid, dto.innerDimensions)
+        if (dto.look) this.setLook(solid, dto.look)
         // ADR-181 S1: restored AS DECLARED; a malformed one is refused with the reason.
         solid.flowNode = normalizeFlowNode(dto.flowNode)
         solid.placedOn = placedOnFrom(dto.placedOn, id => id)
@@ -883,6 +884,7 @@ export class SceneService extends EventEmitter {
       solid.description = dto.description ?? ''
       solid.ifcClass    = dto.ifcClass    ?? null
       if (dto.innerDimensions) this.setInnerDimensions(solid, dto.innerDimensions)
+      if (dto.look) this.setLook(solid, dto.look)
       solid.flowNode = normalizeFlowNode(dto.flowNode)   // ADR-181 S1
       solid.placedOn = placedOnFrom(dto.placedOn, remapId)
       this._syncIdentityVisuals(solid)
@@ -4126,6 +4128,16 @@ export class SceneService extends EventEmitter {
   }
 
   /**
+   * THE writer of what is drawn over a Solid's box (ADR-264). A name this version does not know is
+   * kept and drawn as the box, so a file from a newer one loses nothing here.
+   * @param {Solid} solid @param {string|null} look
+   */
+  setLook(solid, look) {
+    solid.look = look
+    solid.meshView?.setLook?.(look)
+  }
+
+  /**
    * Duplicates a Solid, giving it new ids and a slight XY offset.
    * No-ops if id is unknown or refers to a non-Solid.
    * Emits: 'objectAdded'
@@ -4151,6 +4163,7 @@ export class SceneService extends EventEmitter {
     const solid = new Solid(newId, newName, vertices, this._newMeshView())
     // A copy of a tray is a tray (ADR-155 D2) — the cavity is part of the body.
     if (src.innerDimensions) this.setInnerDimensions(solid, src.innerDimensions)
+    if (src.look) this.setLook(solid, src.look)
     // A copy of a pallet is a pallet (ADR-181 S1) — what the thing is travels with it.
     solid.flowNode = src.flowNode ?? null
     solid.meshView.updateGeometry(solid.corners)

@@ -13,6 +13,7 @@ import { judgeStaysHeld } from './CycleLoad.js'
 import { judgeJointsKeepUp } from './JointsKeepUp.js'
 import { asksWristCamera, judgeWristCamera } from './WristCamera.js'
 import { SENSING_PREDICATE_KINDS, resolveSensingOperands } from './SensingPreconditions.js'
+import { isAddedCheck, judgeAdded } from './AddedChecks.js'
 import { evaluatePredicate } from './PredicateEngine.js'
 import { ON_THE_WAY, undecidedVariableIn } from './LayoutReferences.js'
 
@@ -54,7 +55,8 @@ export function judgeInLayout(predicate, layout, armOf, more) {
 export function answerCheck(predicate, layout, armOf, carried = null) {
   const variable = undecidedVariableIn(predicate)
   if (variable) return { status: 'blocked', needs: [`the value of ${variable}, which this check asks with, and nobody has decided it`] }
-  const posed = ON_THE_WAY.includes(predicate.kind) && carried ? judgeOnTheWay(predicate, layout, armOf, carried) : judgeInLayout(predicate, layout, armOf)
+  /** @type {ReturnType<typeof judgeInLayout>} */
+  const posed = ON_THE_WAY.includes(predicate.kind) && carried ? judgeOnTheWay(predicate, layout, armOf, carried) : isAddedCheck(predicate) ? judgeAdded(predicate, layout) : judgeInLayout(predicate, layout, armOf)
   if (posed?.blockedBy) return { status: 'blocked', needs: posed.blockedBy, ...(posed.waitsForYes ? { waitsForYes: true } : {}) }
   let asked = predicate
   if (!posed && SENSING_PREDICATE_KINDS.includes(predicate.kind)) {

@@ -16,6 +16,7 @@ import { addCheck, setCheckValue, removeDocEntry, createBlankDoc } from './DocBu
 import { cameraDeclarationOf, cameraSensingOf, withSensing, CAMERA_STATE } from '../domain/visionCamera.js'
 import { resolveHand, defaultHandFor, HAND_STATE } from '../domain/robotHand.js'
 import { planAdoptionOf, adoptionToast, ADOPTION_REFUSAL } from '../domain/sceneAdoption.js'
+import { ADDED_CHECKS } from './AddedChecks.js'
 import { questionParts } from '../view/TrialBarWords.js'
 import { compileLayout } from '../layout/LayoutCompiler.js'
 
@@ -23,7 +24,7 @@ const CAMERA = { kind: 'camera_sees', id: 'c1', ref: 'cam', label: 'camera' }
 const HAND = { kind: 'hand_fits', id: 't1', ref: 'tcp', label: 'robot_base' }
 
 test('every check that names a device and a part is offered, and nothing else', () => {
-  assert.deepEqual([...OFFERED_CHECK_KINDS].sort(), [...SENSING_PREDICATE_KINDS, ...ARM_PREDICATE_KINDS, ...GRIP_PREDICATE_KINDS].sort())
+  assert.deepEqual([...OFFERED_CHECK_KINDS].sort(), [...SENSING_PREDICATE_KINDS, ...ARM_PREDICATE_KINDS, ...GRIP_PREDICATE_KINDS, ...Object.keys(ADDED_CHECKS)].sort())
   for (const kind of ARM_PREDICATE_KINDS) assert.ok(isNamedArmPredicate(sensingCheckFor(kind, 'a', 'b').predicate), kind)
   assert.throws(() => sensingCheckFor('swept_volume', 'a', 'b'), /undeclared check kind/)
 })

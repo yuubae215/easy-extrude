@@ -70,7 +70,8 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   await expect(page.locator('[data-arm-shows="a_camera_sees"]')).toHaveText('The arm shows a pose that takes the picture')
   await expect.poll(async () => {
     const [camera, hand] = await Promise.all([/^⌖ Hand camera/, /^TCP$/].map(name => page.getByText(name).last().boundingBox()))
-    return camera && hand && Math.abs(camera.x - hand.x) < 80 && camera.y < hand.y
+    // A name steps aside for another, to either side of its point: what is asked is the gap between the two.
+    return camera && hand && Math.max(camera.x - (hand.x + hand.width), hand.x - (camera.x + camera.width)) < 48 && camera.y < hand.y
   }).toBe(true)
   await expect(page.locator('[data-knob="v_picture_distance"] [data-trial-yes]')).not.toHaveCount(0)
   await shot(page, 'yes')

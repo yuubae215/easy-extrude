@@ -13,6 +13,7 @@ import { CUE_REST, settledCue, retargetCue } from './CueFollowMath.js'
 import {
   ARM_REVEAL_CUE, BEACON, BEACON_CUE, armReveal, beaconFrame,
 } from './RobotRevealMath.js'
+import { handLook, wornPart } from './handLook.js'
 import { radialSprite } from './DecalTextures.js'
 
 /**
@@ -70,11 +71,10 @@ function sameHand(a, b) {
  * from primitive <geometry> (cylinder) bones — no external mesh assets, so
  * URDFLoader needs no `packages` mapping or mesh loader override.
  *
- * A stage can also draw a UR-like silhouette for this SAME chain
- * (`setRenderStyle('realistic')`) — a second GEOMETRY for its arm, not a second
- * arm (ADR-141's "which arm" axis, `ROBOT_MODELS`, is untouched). It is built
- * from cylinders in a bundled URDF too: no manufacturer's 3D data is shipped
- * and nothing is fetched (ADR-261). The switch stays asynchronous, so every
+ * Both styles read that one file: the picture is the shape the checks judge
+ * (ADR-261 D5). `setRenderStyle('realistic')` is what runs the arrival; it does
+ * not bring a second geometry. No manufacturer's 3D data is shipped and nothing
+ * is fetched (ADR-261). The switch stays asynchronous, so every
  * stage boots holding the bundled skeleton.
  *
  * FIRST LOOK (ADR-150 D2): a stage told at construction that its scene
@@ -230,7 +230,7 @@ export class RobotStage {
   }
 
   /**
-   * Parses the arm's on-screen look: its bundled URDF of cylinders (ADR-261).
+   * Parses the arm's on-screen look: the same bundled cylinders the checks judge (ADR-261 D5).
    * Async so that a look which cannot be built REJECTS like any other failed
    * switch, and its root is the skeleton's own base_link — no yaw to correct.
    */
@@ -319,18 +319,18 @@ export class RobotStage {
     const owned = []
     const toolLength = axialToolLengthM(this._toolMount)
     if (toolLength !== null) {
-      const color = { body: COLOR.surfaceRaised, finger: COLOR.entityDefault, cup: COLOR.entityDefault, rod: COLOR.surfaceRaised }
-      for (const part of toolParts(this._hand, toolLength)) {
+      const parts = toolParts(this._hand, toolLength)
+      for (const part of parts) {
         const geometry = part.shape === 'cylinder'
           ? new THREE.CylinderGeometry(part.size[0], part.size[0], part.size[1], 24)
           : new THREE.BoxGeometry(part.size[0], part.size[1], part.size[2])
         // THREE's cylinder runs along +Y; the tool runs along the flange +Z.
         if (part.shape === 'cylinder') geometry.rotateX(Math.PI / 2)
-        const material = new THREE.MeshStandardMaterial({ color: color[part.part], roughness: 0.6, metalness: 0.2 })
-        const mesh = new THREE.Mesh(geometry, material)
-        mesh.position.set(...part.center)
-        tool.add(mesh)
-        owned.push(material)
+        for (const mesh of wornPart(geometry, handLook(part, parts))) {
+          mesh.position.set(...part.center)
+          tool.add(mesh)
+          owned.push(mesh.material)
+        }
       }
     }
     const marker = RobotStage._buildTcpMarker(tcpMarkerPose(this._toolMount), owned)
@@ -700,10 +700,10 @@ export class RobotStage {
     const k = (this._unverified ? UNVERIFIED_OPACITY : 1) * this._revealLevel
     const solid = k >= 1
     for (const [material, opacity] of this._materials) {
-      const transparent = !solid || opacity < 1
-      if (material.transparent !== transparent || material.depthWrite !== solid) {
+      const transparent = !solid || opacity < 1, depthWrite = solid && opacity >= 1   // what is faint by itself hides nothing
+      if (material.transparent !== transparent || material.depthWrite !== depthWrite) {
         material.transparent = transparent
-        material.depthWrite = solid
+        material.depthWrite = depthWrite
         material.needsUpdate = true
       }
       material.opacity = opacity * k
@@ -718,8 +718,7 @@ export class RobotStage {
     if (this.robot) {
       this.robot.traverse(child => {
         if (!child.isMesh) return
-        child.castShadow = solid
-        child.receiveShadow = solid
+        child.castShadow = child.receiveShadow = solid && !child.userData.judged
       })
     }
   }

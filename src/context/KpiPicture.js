@@ -33,12 +33,13 @@ import { jawWaysOf, resolveSensingOperands } from './SensingPreconditions.js'
 import { carryUnder, decisionOnVariable, entitiesUsingVariable, layoutForChecks, predicateForChecks, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { layoutWorldPose } from '../domain/lookPlace.js'
-import { handTipZ, resolveHand, strokeTakes } from '../domain/robotHand.js'
+import { resolveHand, strokeTakes } from '../domain/robotHand.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { LEG, tipWay } from '../robotics/cyclePath.js'
 import { cycleTimeOf, timePartOf } from './CycleLoad.js'
 import { shareOf } from './JointsKeepUp.js'
 import { nearestStuck, NO_MOVE } from '../robotics/cannotMove.js'
+import { handOn } from './ArmPreconditions.js'
 import { readHold } from './GripPreconditions.js'
 import { measuredFrom } from './ManyTrial.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
@@ -125,7 +126,7 @@ function cyclePicture(/** @type {ContextDoc} */ doc, requirement, checks, armOf)
   const time = cycleTimeOf(carry, from.held && predicateForChecks(from.held.predicate, doc), layout, armOf, row)
   if ('blockedBy' in time) return { reason: null }
   const { r, arm } = /** @type {any} */ (readHold(carry, layout, armOf, { enclosed: [] }))
-  const ways = tipWay(cycle, { body: arm.body, base: r.base, handLength: handTipZ(r.hand) })
+  const ways = tipWay(cycle, { body: arm.body, base: r.base, handLength: handOn(r, cycle.width).handLength })
   const moves = cycle.legs.map(l => timePartOf(l.phase))
   const parts = CYCLE_PARTS.map((/** @type {{name: string, legs: readonly string[]}} */ { name, legs }) => {
     const own = cycle.legs.flatMap((l, i) => (legs.includes(l.phase) ? [i] : []))
@@ -244,7 +245,7 @@ function jointPicture(/** @type {ContextDoc} */ doc, check, checks, armOf) {
   const cycle = rates && checks.find(c => c.ref === doc.acceptance.find(a => a.predicate === carry)?.ref)?.detail?.carry?.cycle
   if (!cycle || !armOf) return null
   const { r, arm } = /** @type {any} */ (readHold(predicateForChecks(carry, doc), layoutForChecks(doc), armOf, { enclosed: [] }))
-  const hand = { body: arm.body, base: r.base, handLength: handTipZ(r.hand) }, { joints, ...tightest } = rates.tightest
+  const hand = { body: arm.body, base: r.base, handLength: handOn(r, cycle.width).handLength }, { joints, ...tightest } = rates.tightest
   const [[at]] = tipWay({ ...cycle, legs: [{ phase: LEG.TAKE, points: [joints] }] }, hand)
   return {
     kind: 'joint_load', ref: check.ref, status: check.status, tightest: { ...tightest, at },

@@ -18,7 +18,7 @@
 import { CAMERA_DEVICE_PRESETS, HAND_DEVICE_PRESETS_BY_KIND } from './DevicePresets.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { factPathsIn, markerOf, navigate, valuesForChecks } from './LayoutReferences.js'
-import { DRIVE, HAND_BODY_KIND, HAND_STATE, JAW_DRIVES, resolveHand } from '../domain/robotHand.js'
+import { DRIVE, HAND_BODY_KIND, HAND_LOOK, HAND_STATE, JAW_DRIVES, handMountGap, resolveHand } from '../domain/robotHand.js'
 import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
 import { ROBOT_MODELS, isRobotModelId } from '../domain/robotModel.js'
 import { CAMERA_STATE, cameraDeclarationOf, cameraSensingOf } from '../domain/visionCamera.js'
@@ -61,6 +61,10 @@ export const EQUIPMENT_FIELDS = Object.freeze({
     { path: 'hand.minOpening', label: 'Min opening', unit: 'mm', when: isJaw, clears: true },
     { path: 'hand.cupDiameter', label: 'Cup diameter', unit: 'mm', when: isCup },
     { path: 'hand.cupHeight', label: 'Cup height', unit: 'mm', when: isCup },
+    { path: 'hand.cups.x', label: 'Cups along x', when: isCup, clears: true },
+    { path: 'hand.cups.y', label: 'Cups along y', when: isCup, clears: true },
+    { path: 'hand.cups.pitchX', label: 'Middle to middle along x', unit: 'mm', when: isCup, clears: true },
+    { path: 'hand.cups.pitchY', label: 'Middle to middle along y', unit: 'mm', when: isCup, clears: true },
     { path: 'hand.sealTiltTolerance', label: 'Tilt the cup still seals at', unit: '°', scale: DEGREES, when: isCup },
     { path: 'hand.body.kind', label: 'Housing', words: [HAND_BODY_KIND.CYLINDER, HAND_BODY_KIND.BOX] },
     { path: 'hand.body.radius', label: 'Housing radius', unit: 'mm', when: hasBody(HAND_BODY_KIND.CYLINDER) },
@@ -71,6 +75,9 @@ export const EQUIPMENT_FIELDS = Object.freeze({
     { path: 'hand.fingers.length', label: 'Finger length', unit: 'mm', when: isJaw },
     { path: 'hand.fingers.thickness', label: 'Finger thickness', unit: 'mm', when: isJaw },
     { path: 'hand.fingers.width', label: 'Finger width', unit: 'mm', when: isJaw },
+    { path: 'hand.look', label: 'Fingers move on', words: Object.values(HAND_LOOK), when: isJaw, clears: true },
+    { path: 'hand.swing.link', label: 'Length of the swinging link', unit: 'mm', when: isJaw, clears: true },
+    { path: 'hand.swing.travel', label: 'Tips come out on closing', unit: 'mm', when: isJaw, clears: true },
     { path: 'hand.drive.kind', label: 'Driven by', words: v => (isCup(v) ? [DRIVE.VACUUM] : JAW_DRIVES) },
     { path: 'hand.drive.speed', label: 'Speed of one finger', unit: 'mm/s', when: v => isJaw(v) && hasDrive(v) },
     { path: 'hand.drive.delay', label: 'Delay before it moves', unit: 's', when: hasDrive },
@@ -109,15 +116,19 @@ const isModel = (/** @type {EquipmentRow} */ row, /** @type {string} */ model) =
 
 // ── The rows ──────────────────────────────────────────────────────────────────
 
-/** Rows that come with the app, from the makers' own pages (ADR-197). Each is version 1 and stays so. @type {readonly EquipmentRow[]} */
+/** Rows that come with the app, from the makers' own pages (ADR-197). None is ever changed: version 2 of a hand is the one with its size (ADR-265), version 3 the one whose tips come out as it closes (ADR-266). @type {readonly EquipmentRow[]} */
 export const BUILT_IN = Object.freeze([
   ...Object.values(ROBOT_MODELS).map(m => ({ kind: EQUIPMENT_KIND.ARM, model: m.name, rev: 1, on: '2026-12-31', basis: /** @type {const} */ ('asserted'), from: 'The arm this app draws and calculates with', values: { robotModel: m.id } })),
-  ...Object.entries(HAND_DEVICE_PRESETS_BY_KIND).flatMap(([kind, presets]) => presets.map(p => builtIn(EQUIPMENT_KIND.HAND, p, { hand: { kind, ...p.facts } }))),
+  ...Object.entries(HAND_DEVICE_PRESETS_BY_KIND).flatMap(([kind, presets]) => presets.flatMap(p => [...(p.isNew ? [] : [builtIn(EQUIPMENT_KIND.HAND, p, { hand: { kind, ...p.facts } })]), ...(p.shapes ?? []).map((/** @type {any} */ shape, /** @type {number} */ i) => shaped(p, shape, kind, p.isNew ? i + 1 : i + 2))])),
   ...CAMERA_DEVICE_PRESETS.map(p => builtIn(EQUIPMENT_KIND.CAMERA, p, { camera: p.facts })),
 ])
 /** @returns {EquipmentRow} */
 function builtIn(/** @type {EquipmentKind} */ kind, /** @type {any} */ { label, note, missing, source }, /** @type {any} */ values) {
   return { kind, model: label, rev: 1, on: source.read, basis: 'asserted', from: source.title, url: source.url, note: [note, missing].filter(Boolean).join(' '), values }
+}
+/** The same device with its size. @returns {EquipmentRow} */
+function shaped(/** @type {any} */ { label, note, missing, facts }, /** @type {any} */ { values, why, left, source, read }, /** @type {any} */ kind, /** @type {number} */ rev) {
+  return { kind: EQUIPMENT_KIND.HAND, model: label, rev, on: read, basis: 'asserted', from: source.title, url: source.url, ...(why ? { why } : {}), note: [note, left, missing].filter(Boolean).join(' '), values: { ...values, hand: { kind, ...facts, ...values.hand } } }
 }
 export const isBuiltIn = (/** @type {EquipmentRow} */ row) => BUILT_IN.some(b => b.kind === row.kind && b.rev === row.rev && isModel(b, row.model))
 
@@ -256,7 +267,8 @@ export function valuesIn(doc, ref) {
 /**
  * Taking a row for one arm, hand or camera: every line of it, and the document after. A value the project
  * decides (a variable, a decision, what is worked out from one) is never written over. A fact the entity
- * reads takes the number, unless another thing reads it too: then the number is written here alone.
+ * reads takes the number, unless another thing reads it too: then the number is written here alone. The housing and
+ * the fingers, or the cups, are the device itself (ADR-265): where the row states both, a formula there gives way to another number.
  * @param {ContextDoc} doc @param {string} ref @param {EquipmentRow} row
  * @returns {{lines: TakeLine[], doc: ContextDoc, refusal: string|null}}
  */
@@ -272,15 +284,17 @@ export function planTake(doc, ref, row) {
     entity = withAt(entity, whole, undefined)
     if (whole === 'hand') lines.push({ path: 'hand', label: 'Everything else said of the hand before', what: 'gone', now: '', then: undefined })
   }
+  const wholeShape = at(row.values, 'hand.body') !== undefined && (at(row.values, 'hand.fingers') ?? at(row.values, 'hand.cupHeight')) !== undefined
   const another = !old.equipment || nameKey(old.equipment.model) !== nameKey(row.model)
   const others = new Set(factPathsIn(entitiesOf(doc).filter(e => e !== old)).map(path => path.split('.')[0]))
   for (const field of EQUIPMENT_FIELDS[row.kind]) {
     const { path, label, unit, scale } = field, then = at(row.values, path), raw = at(entity, path), marker = markerOf(raw), now = at(read, path)
     if (!isAsked(field, old) || (then === undefined && (raw === undefined || !field.clears || !another))) continue
     const line = (/** @type {TakeLine['what']} */ what, more = {}) => lines.push({ path, label, ...(unit ? { unit } : {}), ...(scale ? { scale } : {}), what, now: typeof now === 'object' ? undefined : now, then, ...more })
-    if (marker && marker !== '$fact') { line('decided'); continue }
+    const itself = marker === '$expr' && wholeShape && /^hand\.(body|fingers)\./.test(path)
+    if (marker && marker !== '$fact' && !itself) { line('decided'); continue }
     if (then === undefined) { line('gone'); entity = withAt(entity, path, undefined); continue }
-    const fact = marker && given.find(f => f.ref === raw.$fact.split('.')[0])
+    const fact = marker === '$fact' && given.find(f => f.ref === raw.$fact.split('.')[0])
     if (fact && !others.has(fact.ref)) {
       if (now !== then || (fact.status === 'assumed' && row.basis !== 'assumed')) {
         line(now === then ? 'basis' : 'change', fact.status === 'measured' ? { measured: true } : {})
@@ -293,11 +307,17 @@ export function planTake(doc, ref, row) {
   }
   entity = { ...entity, equipment: { model: row.model, rev: row.rev } }
   const after = { ...doc, ...(given ? { given } : {}), specification: { ...doc.specification, layout: { ...doc.specification.layout, entities: entitiesOf(doc).map(e => (e === old ? entity : e)) } } }
+  const tip = at(row.values, 'position.z')
   const before = new Set(brokenIn(read)), [broken] = brokenIn(valuesForChecks(entity, after)).filter(why => !before.has(why))
-  return { lines, doc: /** @type {ContextDoc} */ (after), refusal: broken ? `It does not go with what this project decides: ${broken}` : null }
+  return { lines, doc: /** @type {ContextDoc} */ (after), refusal: broken ? `It does not go with what this project decides: ${broken}${typeof tip === 'number' && broken.startsWith('The TCP') ? ` In the list it ends ${tip} mm from the flange: set that length first.` : ''}` : null }
+}
+/** A hand that reads, and whose fingertip or cup is where the project has the TCP. */
+function handBroken(/** @type {any} */ { hand, position }) {
+  const { errors, hand: read } = resolveHand(hand), gap = read && typeof position?.z === 'number' ? handMountGap(read, position.z) : null
+  return gap ? [...errors, gap] : errors
 }
 /** What the readers of a layout cannot read of this hand or camera. */
-const brokenIn = (/** @type {any} */ entity) => (entity.hand ? resolveHand(entity.hand).errors : entity.camera ? [cameraDeclarationOf(entity), cameraSensingOf(entity)].flatMap(r => r.errors) : [])
+const brokenIn = (/** @type {any} */ entity) => (entity.hand ? handBroken(entity) : entity.camera ? [cameraDeclarationOf(entity), cameraSensingOf(entity)].flatMap(r => r.errors) : [])
 
 /** Does the project say something else than the row, where the row has the say? @param {TakeLine[]} lines */
 export const differsFrom = (lines) => lines.some(l => l.what === 'change' || l.what === 'gone')

@@ -64,7 +64,8 @@ const LAYER_RULES = [
   // `.claude/` や `.githooks/` と同じ住人である。
   [/^fixtures\//, 'governance'],
   [/^server\//, 'bff'],
-  [/^(src|schema|examples|cli|public|e2e)\//, 'front'],
+  // `mcp/` は画面と同じ関数を AI に開く入口 (ADR-263) で、`cli/` と同じ住人。
+  [/^(src|schema|examples|cli|mcp|public|e2e)\//, 'front'],
   [/^vendor\/grasp-contract/, 'contract'],
   [/^docs\//, 'docs'],
   // `.githooks/` は git 側の hook 置き場だが、住んでいるのは統治のコード

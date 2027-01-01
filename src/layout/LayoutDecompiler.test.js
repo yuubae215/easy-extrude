@@ -366,6 +366,15 @@ const TRAY_DSL = {
   constraints: [],
 }
 
+test('the name of a look rides compile → scene → decompile, also one this version does not have (ADR-264)', () => {
+  const withLook = look => ({ ...TRAY_DSL, entities: [{ ...TRAY_DSL.entities[0], look }, TRAY_DSL.entities[1]] })
+  const scene = compileLayout(withLook('from_a_newer_version'))
+  assert.equal('look' in scene.objects.find(o => o.name === 'box'), false)
+  const { dsl } = decompileLayout(scene)
+  assert.equal(dsl.entities.find(e => e.ref === 'bin').look, 'from_a_newer_version')
+  assert.equal(validateLayoutDsl(withLook(3)).valid, false)
+})
+
 test('innerDimensions rides compile → scene → decompile, and a solid body gets no key (原則 #31)', () => {
   const scene = compileLayout(TRAY_DSL)
   assert.deepEqual(scene.objects.find(o => o.name === 'bin').innerDimensions, { x: 184, y: 134, z: 140 })

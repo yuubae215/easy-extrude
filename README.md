@@ -1,13 +1,17 @@
 <div align="center">
 
-# easy-extrude
+# Tutti Cell
 
-**Lay out a robot work cell in 3D, write down what it must satisfy, and check the layout against it — right in your browser.**
+Robot, gripper and camera, settled together.
+
+**Move the robot, and the camera loses sight of the part. Fix the camera, and the arm hits the tray. Change the gripper, and the part slips on the way.**
+
+Decide them together instead: change one value, see every requirement answer at once, and get a change that makes them all pass. In your browser.
 
 [![Live Demo](https://img.shields.io/badge/demo-live-brightgreen?style=for-the-badge&logo=githubpages)](https://yuubae215.github.io/easy-extrude/)
 [![License](https://img.shields.io/github/license/yuubae215/easy-extrude?style=for-the-badge)](LICENSE)
 
-<img src="docs/media/hero-reach.gif" alt="Open the palletizing cell → add a box far away → ask whether the robot reaches it: no → bring it back: yes → see the arm at the box" width="880">
+<img src="docs/media/hero-together.gif" alt="Open a robot cell → 5 of 11 requirements say yes → change the 2 values the app found → all 11 say yes → watch the arm run one cycle" width="880">
 
 <sub>Recorded from the real app with <a href="tools/screencast/README.md"><code>pnpm screencast</code></a>.</sub>
 
@@ -16,6 +20,8 @@
 ---
 
 ## What it's for
+
+Lay out a robot work cell in 3D, check what the robot can reach, the gripper can hold and the camera can see, and decide the values together until every requirement passes.
 
 For people planning a robot work cell — where the robot, the parts and the stations go, and whether that layout does what the cell needs.
 
@@ -36,13 +42,16 @@ You can start from either end: model first and add requirements later, or pick a
 
 **[yuubae215.github.io/easy-extrude →](https://yuubae215.github.io/easy-extrude/)**
 
-Pick a template on the Home screen (or close it to start from a cube), then:
+Do what the film above does:
 
-```
-Shift+A → Sketch  ·  drag on the ground  ·  Enter  ·  drag up  ·  Enter
-```
+1. Close the Home screen, then **Start ▾ → From a requirements template (New Project) → Robot Cell — Decide Together**.
+2. Read the answers for the camera, the hand and the arm. 5 of 11 say yes.
+3. Press **Try these**. The app found the fewest values to change, and now all 11 say yes.
+4. Press **Cycle** and watch the arm pick the part and carry it across. Then move any slider and see which answers change.
 
-That's a solid. Works on desktop and mobile — nothing to install.
+To draw a shape of your own, press `Shift+A` → Sketch, drag on the ground, `Enter`, drag up, `Enter`. That's a solid.
+
+Works on desktop and mobile — nothing to install.
 
 ### 2 commands — run it locally
 
@@ -71,8 +80,12 @@ pnpm dev:stack                                          # core API + BFF + Vite
 
 - **Model** — sketch → extrude, push faces (`E`), grab (`G`), duplicate, full undo/redo
 - **Bring in a part** — open a STEP file from your CAD tool (`Shift+A` → Import STEP); it is read on your device and never uploaded
+- **Measure** — a distance, an edge, a gap between faces, a diameter (`M`); a kept measurement follows what it measures
 - **Lay out a work cell** — start from process-layout templates; place zones, routes and frames; declare how things relate to each other
 - **Ask a robot** — declare a part, a gripper and a camera, and the grasp-search backend answers where and how the robot can pick it — and *why not* when it can't, with a 3D replay
+- **Decide values by trying them** — move one value or several, see at once which checks say yes, then approve; who approved, when and on what condition stays in the file
+- **Let an AI look for values** — connect Claude to the [MCP server](mcp/README.md); it tries values against every check and leaves proposals in a copy of your file, and you compare and decide in the app
+- **Save and hand on** — keep the project as a file, or export the shapes as STEP and the flow of parts as a diagram
 - **Generate scenes from a file** — a declarative Layout DSL with a CLI, a REST API and an optional natural-language front end ([ADR-045](docs/adr/ADR-045-external-layout-api.md))
 
 Coordinates follow ROS ([REP-103](https://www.ros.org/reps/rep-0103.html)): +X forward, +Y left, +Z up, in millimetres.

@@ -36,7 +36,7 @@ artifacts
 
                     solution EvidenceStageOne
                     uuid 32a04336-f3bd-41ce-bbeb-0b361db0fbe3
-                    summary "骨組みと見た目の両方を、出所つきで書いた数字と比べる"
+                    summary "腕の形を、出所つきで書いた数字と比べる"
                     artifacts
                     - "src/RobotVisualStyleAgreement.test.js"
 
@@ -70,20 +70,20 @@ artifacts
 
                 goal D2Decision
                 uuid f411e111-64cf-4399-a368-ec433461afa8
-                summary "どの機種の行も、見た目の URDF を 1 つ名指し、関節は骨組みの写しである"
+                summary "どの機種も、同じ作り方と同じ色の円柱で組む"
                 labels decision-D2, not-homomorphic
 
                     context D2Form
                     uuid 356a8bb2-b139-4d56-9dc6-f04899aeb613
-                    summary "一般形: 同じ鎖に 2 つの形を載せ、鎖の一致を機械が問う。崩れ: 見た目は円柱の近似で、実物の外形ではない"
+                    summary "一般形: 種類が増えても、作り方を 1 つに保つ。崩れ: 円柱の近似で、実物の外形ではない"
 
                     justification D2Rejected
                     uuid 3606c3a4-cb16-4995-b675-f35452d63d13
-                    summary "却下: 見た目をやめて骨組みを描く — UR20 と見た目がそろわない"
+                    summary "却下: 骨組みの形をそのまま描く — 蓋も帯も無く、端も実物と合わない"
 
                     solution D2Evidence
                     uuid 76cd3480-d84a-4c2e-9a34-d4abab67be03
-                    summary "関節の名前・型・原点・軸・限界と、フランジの位置が同じことを機種ごとに問う"
+                    summary "色の宣言が機種の間で同じこと、円柱だけであること、フランジ面の位置を機種ごとに問う"
                     artifacts
                     - "src/RobotVisualStyleAgreement.test.js"
                     - "src/RobotModelAgreement.test.js"
@@ -126,6 +126,26 @@ artifacts
                     artifacts
                     - "e2e/robot-appearance.spec.js"
                     - "src/view/RobotStageFirstLook.test.js"
+
+                goal D5Decision
+                uuid b02f615a-f345-4110-8636-e29d3a788ba0
+                summary "画面と検査と STEP が、同じ 1 つの形を読む"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 6cef89d6-ece2-4cd8-92c7-58f2e1eb9338
+                    summary "一般形: 1 つの事実に源は 1 つ"
+
+                    justification D5Rejected
+                    uuid d1cc8c55-bdbe-494b-9a1d-041df6551e40
+                    summary "却下: 検査だけ太くする — 画面で離れているのに当たると言う"
+
+                    solution D5Evidence
+                    uuid a837455c-216e-4c2e-bc32-763e46e27989
+                    summary "機種の行が名指す URDF が 1 つで、画面と検査が同じ文字列を読むこと、肩・肘・手首の端が測った値と 0.1 mm で合うことを問う"
+                    artifacts
+                    - "src/RobotVisualStyleAgreement.test.js"
+                    - "src/view/robotSkeleton.js"
 
         goal TheTradeoffsAreNamed
         uuid d41b9509-9ba7-41f3-9bdd-ac72904cfa0e

@@ -1,7 +1,7 @@
 {
   "name": "@easy-extrude/proof-rapier",
-  "version": "0.1.0",
-  "description": "A proof function: is this one pose clear, and what is nearest? Measured with Rapier (WebAssembly), in the browser or in node.",
+  "version": "0.2.0",
+  "description": "A proof function: is this one pose clear, and is there room enough between two things? Measured with Rapier (WebAssembly), in the browser or in node.",
   "license": "MIT",
   "private": true,
   "type": "module",

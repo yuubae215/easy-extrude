@@ -118,10 +118,12 @@ test('the UR5e in the file has the base and the wrist end of the forearm as long
   // The reader gives no name to a body of a robot: they come in the order they were written in.
   const order = [...arm.body.stand, ...arm.body.links.flat()].map(p => p.part)
   const named = part => order.flatMap((name, i) => (name === part ? [lengthOf(meshes[i])] : []))
-  assert.ok(Math.abs(named('base_link')[0] - 99.1) < 0.01, `base_link ${named('base_link')}`)
+  // Each is a few cylinders end to end: together as long as the real one (the forearm's wrist end is the last three).
+  const long = (/** @type {number[]} */ lengths) => lengths.reduce((a, b) => a + b, 0)
+  assert.ok(Math.abs(long(named('base_link')) - 99.1) < 0.01, `base_link ${named('base_link')}`)
   const forearm = named('forearm_link')
-  assert.equal(forearm.length, 4)
-  assert.ok(Math.abs(forearm[3] - 109.9) < 0.01, `forearm_link ${forearm}`)
+  assert.equal(forearm.length, 7)
+  assert.ok(Math.abs(long(forearm.slice(-3)) - 109.9) < 0.01, `forearm_link ${forearm}`)
 })
 
 test('what cannot go out is named, to the person and in the file', () => {

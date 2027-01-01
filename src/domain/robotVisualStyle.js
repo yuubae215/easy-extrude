@@ -15,7 +15,7 @@
  */
 export const ROBOT_RENDER_STYLE = Object.freeze({
   SKELETON:  'skeleton',   // the cylinders the checks judge and STEP exports (`ROBOT_MODELS[id].urdf`)
-  REALISTIC: 'realistic',  // a UR-like silhouette built from cylinders (`ROBOT_MODELS[id].realisticUrdf`) — the scene's default (ADR-149, ADR-261)
+  REALISTIC: 'realistic',  // the same cylinders, and the scene's default (ADR-149, ADR-261 D5)
 })
 
 /**

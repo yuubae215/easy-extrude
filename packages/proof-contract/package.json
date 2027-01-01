@@ -1,6 +1,6 @@
 {
   "name": "@easy-extrude/proof-contract",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "What a proof function is asked and what it answers (JSON Schema). A function that keeps to it can be shown by any display.",
   "license": "MIT",
   "private": true,

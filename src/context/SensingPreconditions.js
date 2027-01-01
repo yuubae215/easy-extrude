@@ -51,7 +51,7 @@
  */
 
 import { cameraDeclarationOf, cameraSensingOf, CAMERA_STATE } from '../domain/visionCamera.js'
-import { resolveHand, HAND_STATE, strokeTakes } from '../domain/robotHand.js'
+import { resolveHand, HAND_STATE, cupsSpan, strokeTakes } from '../domain/robotHand.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { undecidedVariableIn } from './LayoutReferences.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
@@ -320,6 +320,13 @@ export function jawWaysOf(hand, size, gripDepth) {
     .map(along => ({ across, along })))
 }
 
+/** Do cups in rows all sit on one face, along its sides either way? (ADR-266) */
+function judgeRowsFit(hand, { ref, size }) {
+  const need = cupsSpan(hand).sort((a, b) => b - a), faces = [['x', 'y'], ['x', 'z'], ['y', 'z']].map(([a, b]) => ({ face: `${a}${b}`, sides: [size[a], size[b]].sort((m, n) => n - m) }))
+  const on = faces.find(f => f.sides.every((side, i) => side >= need[i]))
+  return { pass: !!on, violations: on ? [] : [{ kind: 'no_face_for_cups', hand: hand.ref, target: ref, need }], detail: { face: on?.face ?? null, need, cupDiameter: hand.cupDiameter } }
+}
+
 /**
  * @param {{hand: object, target: object, gripDepth: number|null}} o  resolved operands
  * @returns {{pass: boolean, violations: object[], detail: object}}
@@ -327,6 +334,7 @@ export function jawWaysOf(hand, size, gripDepth) {
 export function judgeHandFits({ hand, target, gripDepth }) {
   const size = target.size
   if (hand.kind === GRIPPER_KIND.SUCTION) {
+    if (hand.cups) return judgeRowsFit(hand, target)
     // The faces of a box, each by its short side; the widest one is the best seat.
     const faces = [['x', 'y'], ['x', 'z'], ['y', 'z']].map(([a, b]) => ({ face: `${a}${b}`, short: Math.min(size[a], size[b]) }))
     const best = faces.reduce((m, f) => (f.short > m.short ? f : m))

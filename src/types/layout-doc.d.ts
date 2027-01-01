@@ -158,6 +158,44 @@ export interface Entity {
       width: number;
     };
     /**
+     * ADR-265: how the housing of a jaw is drawn inside its box: `links` = the fingers swing on links. A picture only, which no check reads. Absent, or a name this program does not know = fingers on a rail.
+     */
+    look?: string;
+    /**
+     * ADR-266: fingers that swing on links: their tips come further out as they close. The checks hold the part with the tips where they then are, and keep the whole way of the fingers clear. Absent = the tips stay where they are, as on a rail.
+     */
+    swing?: {
+      /**
+       * Length of the swinging link, middle to middle of its pins (mm).
+       */
+      link: number;
+      /**
+       * How much further out the tips are closed (at `minOpening`, or 0) than wide open (mm).
+       */
+      travel: number;
+    };
+    /**
+     * ADR-266: cups in rows about the flange axis, all of `cupDiameter` and `cupHeight`. All of them have to sit on the part. Absent = one cup, on the axis.
+     */
+    cups?: {
+      /**
+       * How many along the flange X.
+       */
+      x: number;
+      /**
+       * How many along the flange Y.
+       */
+      y: number;
+      /**
+       * Middle to middle along X (mm); needed where there is more than one.
+       */
+      pitchX?: number;
+      /**
+       * Middle to middle along Y (mm); needed where there is more than one.
+       */
+      pitchY?: number;
+    };
+    /**
      * Cup: height below the housing along the flange +Z (mm). The cup face is the TCP.
      */
     cupHeight?: number;
@@ -368,6 +406,10 @@ export interface Entity {
      */
     moving?: boolean;
   };
+  /**
+   * ADR-264: the name of a finer shape drawn over this box (`src/domain/bodyLooks.js`). A picture only: the checks and the STEP export read the box. It is drawn where the box has the size the look was made for; otherwise, and for a name the program does not know, the box is drawn. Absent = the box.
+   */
+  look?: string;
   innerDimensions?: Vec31;
 }
 export interface Vec3 {

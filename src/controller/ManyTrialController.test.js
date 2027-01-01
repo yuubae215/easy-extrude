@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { ManyTrialController } from './ManyTrialController.js'
 
 const CHECK = { ref: 'c', kind: 'can_grip', status: 'pass', violations: [], predicate: { robot: 'r', target: 't' }, detail: { ways: 1, at: 'pick', within: {}, stopped: [], unreached: [], example: { joints: [0] } } }
-const REPLY = { contractVersion: 1, question: 'pose_is_clear', status: 'pass', by: { id: 'x', version: '1' }, method: { kind: 'geometry', name: 'X' }, numbers: [], assumes: [], leavesOut: [] }
+const REPLY = { contractVersion: 2, question: 'pose_is_clear', status: 'pass', by: { id: 'x', version: '1' }, method: { kind: 'geometry', name: 'X' }, numbers: [], assumes: [], leavesOut: [] }
 
 /** An open bar on one answer, with a tool that answers when it is told to. */
 function open(more = {}) {

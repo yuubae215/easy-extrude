@@ -19,9 +19,10 @@ enum vocabularies. The **meaning** contract stays in the JS validators and is
 not duplicated here:
 
 - `LayoutValidator.js` — ref resolution, ref uniqueness, `<ref>_origin` targets.
-- `ContextValidator.js` — R1–R13 (orphan-spec, conflicts, negotiation clusters,
+- `ContextValidator.js` — R1–R19 (orphan-spec, conflicts, negotiation clusters,
   blocked acceptance, stated→derived promotion, role-KPI obligations, undeclared
-  ownership, proposal / agenda integrity, unheard criteria, undeclared job function). A schema cannot express "every spec
+  ownership, proposal / agenda integrity, unheard criteria, undeclared job function, line
+  integrity, arrangements, zone owners, kept sets of values, approvals and outcomes, equipment rows). A schema cannot express "every spec
   element has a trace link"; that is meaning, not shape. Nor can it express
   "a proposal's `from` must still match the current value" — that one is not even
   a document property, it is derived at the moment approval is attempted

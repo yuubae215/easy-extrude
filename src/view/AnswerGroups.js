@@ -24,6 +24,7 @@ const CHECK_ROW = Object.freeze({
   no_overlap:     ['Cell', 'no overlap'],
   reach_covers:   ['Cell', 'reach covers'],
   swept_volume:   ['Cell', 'swept volume'],
+  gap_between:    ['Cell', 'gap'],
 })
 
 /** What a KPI is read from, by the picture it declares (`kpi.shows.picture`). */

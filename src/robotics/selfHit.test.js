@@ -61,7 +61,7 @@ test('with no way round it left it is a no, where the arm alone would have got t
 test('neighbours are not asked, nor what lies in each other in every pose', () => {
   // The cans end below the knuckle of the upper arm, as the real ones do (Issue #640). One drawn up to the shoulder joint lies in it.
   const text = readFileSync(new URL(`../../${robotModelById('ur5e').urdf}`, import.meta.url), 'utf8')
-  const tall = text.replace('xyz="0 0 0.04955"', 'xyz="0 0 0.0815"').replace('length="0.0991"', 'length="0.163"')
+  const tall = text.replace('xyz="0 0 0.08655"', 'xyz="0 0 0.1185"').replace('radius="0.058" length="0.0251"', 'radius="0.075" length="0.089"')
   assert.notEqual(tall, text)
   for (const [arm, drawnIntoEachOther] of [[ARMS.ur5e, []], [ARMS.ur20, []], [armFromUrdf('ur5e', tall), ['base_link | upper_arm_link']]]) {
     assert.deepEqual([...arm.body.builtIn].map(p => p.replace(/ [\d.,]+/g, '')), drawnIntoEachOther)

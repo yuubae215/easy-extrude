@@ -35,7 +35,7 @@
 
 import { mToMM, mmToM } from './worldUnits.js'
 import { GRIPPER_KIND } from '../context/GraspDeclarationCatalog.js'
-import { hasShape, bodyLength, HAND_BODY_KIND } from './robotHand.js'
+import { hasShape, bodyLength, cupMiddles, furthestShift, tipShift, HAND_BODY_KIND } from './robotHand.js'
 import { isFlangeMountedTcp } from './robotFrames.js'
 
 /**
@@ -134,7 +134,7 @@ export const TOOL_MOUNT_NOT_AXIAL_REASON =
 
 /**
  * @typedef {{part: 'body'|'finger'|'cup'|'rod', shape: 'cylinder'|'box',
- *   size: number[], center: [number, number, number]}} ToolPart
+ *   size: number[], center: [number, number, number], look?: string, swung?: {in: number, out: number}}} ToolPart  `look` = how the housing is drawn (ADR-265), `swung` = how far the fingers on it have come in and out since they were open; no check reads either
  */
 
 /**
@@ -180,25 +180,47 @@ export function toolParts(hand, toolLength) {
   /** @type {ToolPart} */
   const body = b.kind === HAND_BODY_KIND.CYLINDER
     ? { part: 'body', shape: 'cylinder', size: [mmToM(b.radius), palm], center: [0, 0, palm / 2] }
-    : { part: 'body', shape: 'box', size: b.size.map(mmToM), center: [0, 0, palm / 2] }
+    : { part: 'body', shape: 'box', size: b.size.map(mmToM), center: [0, 0, palm / 2], ...(hand.look ? { look: hand.look } : {}) }
   if (hand.kind === GRIPPER_KIND.SUCTION) {
     const h = mmToM(hand.cupHeight)
-    /** @type {ToolPart} */
-    const cup = { part: 'cup', shape: 'cylinder', size: [mmToM(hand.cupDiameter) / 2, h], center: [0, 0, palm + h / 2] }
-    return [body, cup]
+    /** @type {ToolPart[]} */
+    const cups = cupMiddles(hand).map(({ x, y }) => ({ part: 'cup', shape: 'cylinder', size: [mmToM(hand.cupDiameter) / 2, h], center: [mmToM(x), mmToM(y), palm + h / 2] }))
+    return [body, ...cups]
   }
   const f = hand.fingers
   const t = mmToM(f.thickness)
   const len = mmToM(f.length)
-  const x = mmToM(hand.maxOpening) / 2 + t / 2
+  // `opening` is where the fingers are while a cycle is shown, not a fact of the hand: on links they come out as they close (ADR-266).
+  const opening = hand.opening ?? hand.maxOpening, out = mmToM(tipShift(hand, opening))
+  const x = mmToM(opening) / 2 + t / 2
   const size = [t, mmToM(f.width), len]
-  const z = palm + len / 2
+  const z = palm + len / 2 + out
   /** @type {ToolPart[]} */
   const fingers = [
     { part: 'finger', shape: 'box', size, center: [-x, 0, z] },
     { part: 'finger', shape: 'box', size, center: [x, 0, z] },
   ]
+  if (out > 0) body.swung = { in: mmToM(hand.maxOpening - opening) / 2, out }
   return [body, ...fingers]
+}
+
+/** Into so many pieces the way of a closing finger is cut. */
+const CLOSING_PIECES = 3
+/**
+ * The tool over the whole of its closing on something this wide (ADR-266): beside the housing, boxes that hold every place
+ * a finger on links has on the way, from the housing to the tip. On a rail the open hand is all there is: nothing comes further out.
+ * @param {object} hand  with a shape @param {number} toolLength  meters @param {number} width  mm
+ * @returns {ToolPart[]}
+ */
+export function closingParts(hand, toolLength, width) {
+  const [body, ...open] = toolParts(hand, toolLength)
+  if (!hand.swing) return [body, ...open]
+  const { length, thickness, width: wide } = hand.fingers, palm = bodyLength(hand.body), step = (hand.maxOpening - width) / CLOSING_PIECES
+  return [body, ...Array.from({ length: CLOSING_PIECES }, (_, i) => {
+    const from = hand.maxOpening - step * i, to = from - step
+    const inner = to / 2, outer = from / 2 + thickness, long = length + furthestShift(hand, from, to)
+    return [-1, 1].map(side => /** @type {ToolPart} */ ({ part: 'finger', shape: 'box', size: [outer - inner, wide, long].map(mmToM), center: /** @type {[number, number, number]} */ ([side * (outer + inner) / 2, 0, palm + long / 2].map(mmToM)) }))
+  }).flat()]
 }
 
 /**

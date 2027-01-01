@@ -4,6 +4,7 @@
  *
  * One row per camera, one per hand, and per robot its reach, what it touches, whether it takes
  * hold, and three for each place to put a part down: whether it can (ADR-214), the way there (ADR-222), and whether it stays in the hand on it (ADR-228).
+ * Two boxes can also be asked how much room there is between them (ADR-262): a check about both, so it is a row of either.
  * A row whose check exists carries the verdict; one without it is an offer to add. A row is matched by what
  * the check NAMES (its predicate's refs), so a check written in the file by hand is
  * the same row as one added here — there is no "added from the screen" mark.
@@ -20,6 +21,7 @@ import { HELD_PART } from '../robotics/gripSurvey.js'
 import { nearestStuck } from '../robotics/cannotMove.js'
 import { isOwnPart } from '../robotics/armBody.js'
 import { noMoveWords } from './NoMoveWords.js'
+import { ADDED_CHECKS, isAddedCheck } from './AddedChecks.js'
 
 const PRE_GRASP = Object.freeze({ key: 'preGraspDistance', label: 'straight approach over (mm)' })
 
@@ -42,6 +44,7 @@ const ROW_BY_KIND = Object.freeze({
   joints_keep_up: Object.freeze({ deviceKey: 'robot', refWord: 'keep_up', question: (l, part, place) => `Can the joints of “${l}” keep up on the way with ${part} to “${place}”?`, values: Object.freeze([]) }),
   collision_free: Object.freeze({ aroundIt: true, deviceKey: 'robot', refWord: 'clear', question: (l, part) => `Can “${l}” get ${part === 'it' ? 'there' : `to ${part}`} without touching anything?`,
     values: Object.freeze([PRE_GRASP, ...AWAY]) }),
+  gap_between: Object.freeze({ deviceKey: 'other', refWord: 'gap', question: (l, part) => `Is “${l}” far enough from ${part}?`, values: Object.freeze([{ key: 'gap', label: 'room needed between them (mm)', needed: true }]) }),
 })
 
 /** @param {string} kind */
@@ -69,9 +72,11 @@ export function sensingCheckFor(kind, deviceRef, partRef, placeRef = null) {
   const { deviceKey, refWord } = rowOf(kind)
   return {
     ref: `a_${refWord}_${deviceRef}_${partRef}${placeRef === null ? '' : `_${placeRef}`}`,
-    predicate: { kind, [deviceKey]: deviceRef, target: partRef, ...(placeRef === null ? {} : { place: placeRef }) },
+    predicate: { kind, [deviceKey]: deviceRef, target: partRef, ...(placeRef === null ? {} : { place: placeRef }), ...(isAddedCheck({ kind }) ? { by: { ...ADDED_CHECKS[kind].by } } : {}) },
   }
 }
+
+const names = (check, deviceKey, device, part) => check.predicate?.[deviceKey] === device && check.predicate.target === part
 
 /** A value the check asks with; one that waits for a decision is not a number yet. */
 const numberOr = (value) => (typeof value === 'number' ? value : null)
@@ -89,7 +94,8 @@ export function sensingCheckRows(sensing, checks) {
     const { deviceKey, question, values: own, wristValues } = rowOf(d.kind)
     const values = d.wrist ? [...wristValues, ...own] : own
     const asked = d.ref == null || sensing.partRef == null ? [] : (checks ?? []).filter(c =>
-      c.kind === d.kind && c.predicate?.[deviceKey] === d.ref && c.predicate?.target === sensing.partRef && (c.predicate.place ?? null) === (d.place?.ref ?? null))
+      c.kind === d.kind && (c.predicate.place ?? null) === (d.place?.ref ?? null)
+      && (names(c, deviceKey, d.ref, sensing.partRef) || (d.kind === 'gap_between' && names(c, deviceKey, sensing.partRef, d.ref))))
     const row = check => ({ ...d, question: question(d.label, 'it', d.place?.name), check,
       values: values.map(v => ({ ...v, value: numberOr(check?.predicate?.[v.key]) })) })
     // Two checks about the same pair (two pixel counts, say) are two rows.
@@ -113,7 +119,7 @@ export function checksNaming(checks, refs) {
     return [device, part, c.predicate.place].some(r => refs.includes(r))
       ? [{ ref: c.ref, kind: c.kind, status: c.status, question: row.question(says(device), `“${c.placeName ?? says(part)}”`, c.putName ?? c.predicate.place),
           about: [{ ref: device, name: says(device) }, { ref: part, name: c.placeName ?? says(part) }, ...(c.putName == null ? [] : [{ ref: c.predicate.place, name: c.putName }])],
-          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c), ...(c.violations?.some(v => v.kind === 'no_direction_reaches') ? [c.detail?.toReach ? toReachLine(c.detail.toReach) : 'the arm reaches it from no direction'] : [])] }] : []
+          why: c.status === 'blocked' ? c.needs : [...cameraCheckLines(c), ...gripCheckLines(c), ...gapCheckLines(c).slice(0, 2), ...(c.violations?.some(v => v.kind === 'no_direction_reaches') ? [c.detail?.toReach ? toReachLine(c.detail.toReach) : 'the arm reaches it from no direction'] : [])] }] : []
   })
 }
 
@@ -129,6 +135,22 @@ export function checkQuestion(check) {
   // Two of these kinds are also written with their measurements listed, which name neither (`robot_reach`, `collision_free`).
   const row = ROW_BY_KIND[check.kind], { [row?.deviceKey]: device, target } = check.predicate ?? {}
   return row && device && target ? checksNaming([check], [check.predicate[row.deviceKey]])[0].question : null
+}
+
+/**
+ * How much room there is, who measured it, and what that leaves out (ADR-262). No line for a check that has no answer.
+ * @param {object} check  a row of `ContextService.projectChecks()`
+ * @returns {string[]}
+ */
+export function gapCheckLines({ kind, detail: d, predicate }) {
+  if (kind !== 'gap_between' || !d) return []
+  const { by, method } = d, asked = predicate?.by.version ?? by.version
+  return [
+    d.gap < 0 ? `one is ${-d.gap} mm inside the other, ${d.needed} mm of room needed` : `${d.gap} mm between them, ${d.needed} mm needed`,
+    `measured by ${method.name}${by.version === asked ? '' : ` (${by.version} of the tool, first asked of ${asked})`}`,
+    ...d.assumes.map(a => `it takes as given: ${a}`),
+    ...d.leavesOut.map(l => `${NOT_COVERED}: ${l}`),
+  ]
 }
 
 /** Why a camera does not see it, one sentence per thing found. */
@@ -220,10 +242,20 @@ export function armCheckLines(check) {
  * a "yes" shows a pose that works, a "no" the one where the most directions stopped.
  * "Cannot tell yet" shows none, even where a pose was found on the way — it is no answer.
  * @param {object|null|undefined} check  a row of `ContextService.projectChecks()`
- * @returns {{robot: string, target: string, joints: number[], words: string}|null}
+ * @returns {{robot: string, target: string, joints: number[], words: string, width?: number}|null}
  *   `robot` / `target` = the refs the check names
  */
 export function armCheckPose(check) {
+  const pose = poseOf(check)
+  return pose && { ...pose, ...heldWidthOf(check) }
+}
+/** How wide the fingers stand apart in that pose, mm, of a hand that is another one then (ADR-266); none = it is open. @returns {{width?: number}} */
+export function heldWidthOf({ status, detail: d }) {
+  if (!d?.carry && !Number.isFinite(d?.ways)) return {}
+  const shown = d.carry || status === 'pass' ? d.example : nearestStuck(d)?.joints ? nearestStuck(d) : d.nearest ?? d.stopped?.[0]
+  return shown?.width === undefined ? {} : { width: shown.width }
+}
+function poseOf(check) {
   const d = check?.detail
   if (d?.carry) {
     const { robot, target } = check.predicate, [stop] = check.violations
@@ -270,6 +302,7 @@ const unreachedLines = (/** @type {{unreached: {directions: number, stuck: impor
 const WHY_NOT_HELD = Object.freeze({
   no_side_fits_stroke: v => `no side of it fits between the fingers: its sides are ${v.widths.join(', ')} mm, the hand opens to ${v.stroke.max} mm and wants ${v.fingerClearance} mm to spare`,
   grip_too_shallow:    v => `the fingers cannot hold ${v.gripDepth} mm deep: they are ${v.fingerLength} mm long`,
+  no_face_for_cups:    v => `no face of it takes all the cups (they need ${v.need.map(n => Math.round(n * 10) / 10).join(' × ')} mm)`,
   no_face_for_cup:     v => `no face of it is as wide as the cup (${v.cupDiameter} mm)`,
   no_way_to_hold_reaches: v => `the arm reaches no way to hold it ${v.at === 'put' ? 'where it is put down' : 'where it is'}`,
   no_room_to_put_down: v => `“${v.by}” is where the part would stand`,

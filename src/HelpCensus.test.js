@@ -58,6 +58,7 @@ const ALSO_ON_SCREEN = [
   { word: 'Add this move', file: 'src/components/Outliner/FlowView.jsx' },
   { word: 'Remove', file: 'src/components/Outliner/FlowView.jsx' },
   { word: 'Flow node', file: 'src/components/NPanel/declarations/WorkDeclarations.jsx' },
+  { word: 'How much room is there to another box?', file: 'src/components/NPanel/SensingChecks.jsx' },
   { word: 'Grasp candidates…', file: 'src/components/NPanel/EntityChecks.jsx' },
   { word: 'Decide', file: 'src/view/Glossary.js' },
   { word: 'Record result', file: 'src/components/Context/ContextLayer.jsx' },

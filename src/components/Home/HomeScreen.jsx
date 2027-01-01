@@ -9,7 +9,7 @@ import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/Scree
 import { PLAN_FRAME, planLightDelay, planTones, poolBreathTiming } from '../../view/LayoutPlanMath.js'
 import { BACKDROP } from '../../view/StageMath.js'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
-import { APP_PURPOSE } from '../../view/AppPurpose.js'
+import { APP_NAME, APP_TAGLINE, APP_PURPOSE } from '../../view/AppPurpose.js'
 
 /**
  * HomeScreen — the app's launch / Home overlay (ADR-089, screen S-19).
@@ -113,7 +113,10 @@ export function HomeScreen() {
         }}>
           <div>
             <div style={{ fontSize: '18px', fontWeight: 'bold', color: COLOR.textPrimary, letterSpacing: '0.01em' }}>
-              easy-extrude
+              {APP_NAME}
+            </div>
+            <div style={{ marginTop: '2px', fontSize: '13px', color: COLOR.textSecondary }}>
+              {APP_TAGLINE}
             </div>
             {/* What the tool is for, before how to start (#479). One source
                 (APP_PURPOSE); the README's copy is checked against it. */}

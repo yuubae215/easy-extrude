@@ -136,6 +136,8 @@ export function validateLayoutDsl(dsl) {
         if (form) errors.push(`entities[${i}] (Solid "${entity.ref}") dimensions: ${form}`)
       }
 
+      if (entity.look !== undefined && (typeof entity.look !== 'string' || entity.look === '')) errors.push(`entities[${i}].look must be the name of a look`)
+
       // Optional rotation (ADR-055, additive within layout/1.0): body orientation
       // quaternion. Omitted ⇒ identity. Lets a rotated Solid round-trip scene⇄DSL.
       if (entity.rotation !== undefined && entity.rotation !== null) {

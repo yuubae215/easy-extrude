@@ -13,8 +13,9 @@
 import { questionsOf, rangeOf } from './ManyTrial.js'
 import { proposalFrom } from './TrialProposal.js'
 import { whatWouldDo, whyNot } from './WhyNot.js'
+import { loadProofsOf } from './ProofFunctions.js'
 
-/** How long to work on what to change (ms), the pauses not counted: in place, the page draws in them, and the same search would find less. Only with values fixed: then there may be nothing to find, and all the combinations of the others are a million and more. What is found took 12 s and more on a fast machine, so a phone needs the minute. */
+/** How long to work on what to change (ms), the pauses not counted: in place, the page draws in them, and the same search would find less. There may be nothing to find, and all the combinations of eight values are a million and more. What is found took 12 s and more on a fast machine, so a phone needs the minute. */
 export const SEARCH_FOR = 60_000
 
 /** How long to work before looking for newer values (ms): under one long task. */
@@ -53,9 +54,11 @@ const SLICE = 25
  * @returns {(request: Request) => Promise<void>}
  */
 export function manyTrialSession(post, pause = () => new Promise(done => setTimeout(done)), searchFor = SEARCH_FOR) {
-  /** @type {{asking: import('./ManyTrial.js').Questions, requirements: object[], open: Set<string>|null, uncounted: {ref: string, values: import('./ManyTrial.js').Values}[]}|null} */
+  /** @type {{asking: import('./ManyTrial.js').Questions, requirements: object[], open: Set<string>|null, sets: {ref: string, values: import('./ManyTrial.js').Values}[], uncounted: {ref: string, values: import('./ManyTrial.js').Values}[]}|null} */
   let subject = null
   let latest = 0
+  /** What was answered last, to be answered again once a tool has come. @type {{run: number, values: import('./ManyTrial.js').Values, moved: string|null}|null} */
+  let tried = null
   /** The values nothing proposed may move. @type {string[]} */
   let fixed = []
   /** The values whose proposal is wanted, once the answers and the ranges are told. @type {{run: number, values: import('./ManyTrial.js').Values, moved: string|null, of: NonNullable<typeof subject>}|null} */
@@ -90,25 +93,27 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     }
   }
 
-  async function attempt({ run, values, moved }) {
+  async function attempt(request) {
+    const { run, values, moved } = request
     latest = run
     proposing = null
     await pause()   // a slider sends many: only the last one is worth answering
     if (run !== latest || !subject) return
-    const of = subject, { asking } = of
+    tried = request
+    const of = subject, { asking } = of, wanted = () => subject === of
     const answers = asking.answers(values)
     // What cannot be told with the first values lacks something else than a value, unless it waits for another answer to be yes.
     subject.open ??= new Set([...answers].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id))
     const { open } = subject
     post({ kind: 'answers', run, answers: asking.toShow(values, answers), open: [...open] })
     await count()
-    if (run !== latest) return
-    const survey = asking.supply(values), supply = survey && await finish(survey, run)
+    if (run !== latest || !wanted()) return
+    const survey = asking.supply(values), supply = survey && await finish(survey, run, wanted)
     if (supply === undefined) return
     if (supply) post({ kind: 'supply', run, supply })
     // The moved knob's own range is the one that did not change: the others first.
     for (const knob of asking.knobs.toSorted((a, b) => Number(a.ref === moved) - Number(b.ref === moved))) {
-      const ranges = await finish(rangeOf(asking, values, knob, open), run)
+      const ranges = await finish(rangeOf(asking, values, knob, open), run, wanted)
       if (ranges === undefined) return
       post({ kind: 'range', run, ref: knob.ref, ranges })
     }
@@ -123,7 +128,7 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     proposing = wanted
     const { run, values, moved, of: { asking, open, requirements } } = wanted
     worked = 0
-    const search = () => proposalFrom(loose(asking), values, open, requirements, fixed.includes(moved) ? null : moved, () => fixed.length === 0 || workedSoFar() < searchFor)
+    const search = () => proposalFrom(loose(asking), values, open, requirements, fixed.includes(moved) ? null : moved, () => workedSoFar() < searchFor)
     const proposal = asking.refusals(values, open).length ? await finish(search(), run, () => proposing === wanted) : null
     if (proposal !== undefined) post({ kind: 'proposal', run, proposal })
   }
@@ -165,9 +170,22 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     if (request.kind === 'empty') return empty(request)
     if (request.kind === 'try') return attempt(request)
     if (request.kind === 'cycle') return cycle(request)
-    if (request.kind === 'sets') { subject.uncounted = [...request.sets]; return count() }
+    if (request.kind === 'sets') { subject.sets = request.sets; subject.uncounted = [...request.sets]; return count() }
     if (request.kind === 'now') return post({ kind: 'now', told: subject.asking.now(request.values) })
-    const { doc, arms, waiting, unseen } = request
-    subject = { asking: questionsOf(doc, { armOf: id => arms[id], waiting, unseen }), requirements: doc.requirements ?? [], open: null, uncounted: [] }
+    return open(request)
+  }
+
+  /** The document's questions. Where one needs a tool that is still to be loaded, the others are answered meanwhile, and then all of them once more. */
+  async function open({ doc, arms, waiting, unseen }) {
+    const about = (/** @type {{ref: string, values: import('./ManyTrial.js').Values}[]} */ sets) =>
+      ({ asking: questionsOf(doc, { armOf: id => arms[id], waiting, unseen }), requirements: doc.requirements ?? [], open: null, sets, uncounted: [...sets] })
+    const before = subject = about([])
+    tried = null
+    const loading = loadProofsOf(doc)
+    if (!loading) return
+    await loading
+    if (subject !== before) return
+    subject = about(before.sets)
+    if (tried?.run === latest) await attempt(tried)   // newer values that wait are answered with the tool anyway
   }
 }

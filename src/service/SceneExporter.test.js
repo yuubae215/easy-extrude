@@ -36,7 +36,7 @@ const turn = new Quaternion().setFromAxisAngle(at(0, 0, 1), Math.PI / 6)
 /** One of every kind there is, each with every word it can say. */
 function everyKind() {
   const box = Object.assign(new Solid('box', 'Bin', boxCorners.map((c, i) => new Vertex(`box_v${i}`, at(...c))), views), {
-    description: 'a tray', ifcClass: 'IfcFurniture', innerDimensions: { x: 90, y: 90, z: 70 }, flowNode: { kind: 'container', moving: false },
+    description: 'a tray', ifcClass: 'IfcFurniture', innerDimensions: { x: 90, y: 90, z: 70 }, look: 'tray', flowNode: { kind: 'container', moving: false },
     placedOn: { frameId: 'base', position: at(1, 2, 3), rotation: turn.clone() },
   })
   box.restorePose(at(10, 20, 40), turn.clone())

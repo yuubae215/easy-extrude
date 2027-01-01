@@ -265,6 +265,7 @@ export const KPI_PICTURES = Object.freeze({
  *   it is put down (`GripPreconditions.js`).
  * can_carry — ADR-222: the way between the two with the part in the hand (`CarryPreconditions.js`).
  * stays_held — ADR-228: on that way the part does not move in the hand (`CycleLoad.js`).
+ * gap_between — ADR-262: at least so much room between two things. A proof function answers it, named in `by` (`AddedChecks.js`).
  * joints_keep_up — ADR-255: on that way no joint has to turn, or speed up, more than it can (`JointsKeepUp.js`).
  */
-export const VALID_PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits', 'can_grip', 'can_place', 'can_carry', 'stays_held', 'joints_keep_up']
+export const VALID_PREDICATE_KINDS = ['no_overlap', 'reach_covers', 'swept_volume', 'robot_reach', 'collision_free', 'camera_sees', 'hand_fits', 'can_grip', 'can_place', 'can_carry', 'stays_held', 'joints_keep_up', 'gap_between']

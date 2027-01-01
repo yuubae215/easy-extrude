@@ -439,6 +439,15 @@
                 }
               }
             },
+            "look": { "type": "string", "minLength": 1, "description": "ADR-265: how the housing of a jaw is drawn inside its box: `links` = the fingers swing on links. A picture only, which no check reads. Absent, or a name this program does not know = fingers on a rail." },
+            "swing": { "type": "object", "required": ["link", "travel"], "additionalProperties": false, "description": "ADR-266: fingers that swing on links: their tips come further out as they close. The checks hold the part with the tips where they then are, and keep the whole way of the fingers clear. Absent = the tips stay where they are, as on a rail.", "properties": {
+              "link": { "type": "number", "exclusiveMinimum": 0, "description": "Length of the swinging link, middle to middle of its pins (mm)." },
+              "travel": { "type": "number", "exclusiveMinimum": 0, "description": "How much further out the tips are closed (at `minOpening`, or 0) than wide open (mm)." } } },
+            "cups": { "type": "object", "required": ["x", "y"], "additionalProperties": false, "description": "ADR-266: cups in rows about the flange axis, all of `cupDiameter` and `cupHeight`. All of them have to sit on the part. Absent = one cup, on the axis.", "properties": {
+              "x": { "type": "integer", "minimum": 1, "description": "How many along the flange X." },
+              "y": { "type": "integer", "minimum": 1, "description": "How many along the flange Y." },
+              "pitchX": { "type": "number", "exclusiveMinimum": 0, "description": "Middle to middle along X (mm); needed where there is more than one." },
+              "pitchY": { "type": "number", "exclusiveMinimum": 0, "description": "Middle to middle along Y (mm); needed where there is more than one." } } },
             "cupHeight": {
               "type": "number",
               "exclusiveMinimum": 0,
@@ -700,6 +709,7 @@
             }
           }
         },
+        "look": { "type": "string", "minLength": 1, "description": "ADR-264: the name of a finer shape drawn over this box (`src/domain/bodyLooks.js`). A picture only: the checks and the STEP export read the box. It is drawn where the box has the size the look was made for; otherwise, and for a name the program does not know, the box is drawn. Absent = the box." },
         "innerDimensions": {
           "$ref": "#/$defs/vec3",
           "description": "Inner (cavity) full extents of a HOLLOW body such as a tray, bin or tote (ADR-133 D1). Wall and floor thicknesses are DERIVED from this and `dimensions` -- (outer-inner)/2 per horizontal axis, outer.z-inner.z for the floor -- rather than declared, so the two cannot disagree (§1.1). Absent means the body is solid; it is never defaulted to zero, which would make \"no cavity declared\" and \"a cavity of zero size\" the same value (原則 #31). The cavity is open at the top: a lid is a separate body."

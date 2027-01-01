@@ -1,5 +1,5 @@
 {
-  "contractVersion": 1,
+  "contractVersion": 2,
   "question": "pose_is_clear",
   "unit": "mm",
   "moving": [

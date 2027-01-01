@@ -1,0 +1,239 @@
+GOALS adr264_a_box_may_wear_a_look_and_stays_in_sight
+
+goal TheCellLooksLikeACell
+uuid d2aa1ebf-3ad6-4552-b15c-12e437163fa1
+summary "ADR-264 は P(operate) を上げる: ひな形が自分の現場のセルに見え、検査が何を見ているかも取り違えない"
+state ToBeDeveloped
+labels schema-adr, adr-264, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-264-a-box-may-wear-a-look-and-stays-in-sight.md"
+
+    context OnlyTheArmLookedReal
+    uuid d41c3bdc-63a7-4a35-8333-a5116ba1043a
+    summary "現状: 腕だけがそれらしく、作業台もコンベアもトレーもただの直方体 (2027-01-01)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 8c3c8450-d94b-4e57-a4e8-7c2c6d344dc9
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 36d0639c-0773-4a70-b296-6a5ad3d5b3ce
+        summary "結論まで安く速く着く: 2 つの形だけを仮に着せ、前と後の絵を並べて当事者に見せてから入れる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 31834068-2074-4d13-9168-d23bdfac796b
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid b7a1f48f-b791-4979-afde-96656819f543
+                summary "1 段で、見本の 6 つの物が見た目を着て、答えが変わらないと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 70d6bb32-57b4-4a88-9f7b-f0265f6ea0b9
+                    summary "工数: 見積 1 commit / 実績 2027-01-01 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 3317ad29-84c0-46b1-9488-f8abad2c04df
+                    summary "見た目を消した文書と答えが同じことを問う"
+                    artifacts
+                    - "src/domain/bodyLooks.test.js"
+
+                goal StageTrial
+                uuid 79dad979-c431-4e42-97ff-d157eb6a99f4
+                summary "当事者が自分のスマホで見て、現場のセルに見え、薄い箱が邪魔にならない"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid b09b7b5f-3c21-45f6-99e7-5806af522dca
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption LookAtTheCellOnThePhone
+                    uuid 4566e48e-f23c-4c58-905a-528cc2a5e755
+                    summary "当事者の実利用待ち: Robot Cell — Decide Together をスマホで開き、回して見て、作業台とコンベアに見えるか、薄い箱の濃さがちょうどよいかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid e783d154-6f1a-46ca-b079-8890218ffd6a
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 567f8879-28f9-4227-b954-78ffe8fd83a0
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 0da81385-c788-43ef-a051-4044bebf5e14
+                summary "見た目の名前は文書に残り、検査はそれを読まない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 47afec61-1bb2-4e22-9c39-9f8006170004
+                    summary "一般形: 見せる形と当たりの形を分けて持つ (URDF の visual と collision)"
+
+                    justification D1Rejected
+                    uuid da656734-8547-455d-b7bb-9c8ccc931ec0
+                    summary "却下: STEP の取り込みで置く — 検査が囲む箱になり、トレーの中がふさがる"
+
+                    solution D1Evidence
+                    uuid 58345c91-3be1-4bb9-9037-4bdc63e0c519
+                    summary "見た目を消しても全部の答えが同じことを問う"
+                    artifacts
+                    - "src/domain/bodyLooks.test.js"
+
+                goal D2Decision
+                uuid d7390c04-76a3-4281-abfc-0ad21b7e0755
+                summary "判定している箱は、見た目の上に薄く残る"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid d3e04a82-5f96-4a60-bae8-61986e07c13b
+                    summary "一般形: 当たりの形を半透明で重ねる表示。崩れ: 腕は絵と検査が同じ形だが (ADR-261 D5)、箱は違う形のまま重ねて見せる"
+
+                    justification D2Rejected
+                    uuid 2b77ca7d-e09e-4aa0-b1af-92f443e543e7
+                    summary "却下: 箱を隠す — 空いて見える所で当たると言われ、誤りに見える"
+
+                    solution D2Evidence
+                    uuid 19bec468-5200-4f53-b52e-e87ab7de1a5f
+                    summary "着ている間も箱が薄く描かれることを問う"
+                    artifacts
+                    - "src/view/bodyLook.test.js"
+
+                goal D3Decision
+                uuid e500c35a-049a-4ad5-98c7-e6bf39f8b873
+                summary "見た目は、作った大きさの箱だけが着る"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 7fb12cb9-78b1-424e-9d86-e0af9c1be753
+                    summary "一般形: 合わない部品は使わず、元の形に落ちる"
+
+                    justification D3Rejected
+                    uuid ab1c983f-285b-4eb2-9b15-2a197e7935d2
+                    summary "却下: 伸ばす — 脚やねじがゆがむ"
+
+                    solution D3Evidence
+                    uuid 3feb6bbf-5935-4841-b27b-a5b0364b35d7
+                    summary "大きさか空洞が違えば箱に戻ることを問う"
+                    artifacts
+                    - "src/view/bodyLook.test.js"
+
+                goal D4Decision
+                uuid 929b435b-913e-45a3-a86f-832414b34668
+                summary "見た目は箱の中に収まり、トレーの中を空けておく"
+                labels decision-D4
+
+                    context D4Form
+                    uuid ca8af304-fd41-4a09-a3c8-bf0329c24514
+                    summary "一般形: 当たりの形は、見える形を包む"
+
+                    justification D4Rejected
+                    uuid 392a4415-d57d-4ceb-81eb-d21968590e29
+                    summary "却下: 目で見て確かめる — 形を足すたびに抜ける"
+
+                    solution D4Evidence
+                    uuid 3939ac29-be22-4bb6-af45-532b8216ac72
+                    summary "形のファイルの全部の三角形を、箱と空洞に照らして問う"
+                    artifacts
+                    - "src/domain/bodyLooks.test.js"
+
+                goal D5Decision
+                uuid c932d593-5ff9-4777-a228-c2ce4a3d6904
+                summary "形は作り方から同じものが作れ、色を持たない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 69ec27dd-0140-434c-ad19-7da12c09ff5e
+                    summary "一般形: 生成物には作り方を添える"
+
+                    justification D5Rejected
+                    uuid d6ea3b04-9902-4117-b0bf-5a460b80c3bd
+                    summary "却下: できた形だけを置く — 直すときに寸法が分からない"
+
+                    solution D5Evidence
+                    uuid ce16cb28-1cce-48c8-a332-6a766c5b82b8
+                    summary "形のファイルと一覧が過不足なく、明るさしか持たないことを問う"
+                    artifacts
+                    - "src/domain/bodyLooks.test.js"
+
+                goal D6Decision
+                uuid efa2982f-1eb3-4fbb-b69e-8047413105cf
+                summary "形が来なくても、箱と答えはそのまま出る"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 53acde63-de69-477b-a8ad-2030c5a0d433
+                    summary "一般形: 飾りの失敗は本体を止めない"
+
+                    justification D6Rejected
+                    uuid 09a07c14-f6e6-4c8c-a84a-bed02b8d04d3
+                    summary "却下: 起動のときに全部読む — 使わない人も待つ"
+
+                    solution D6Evidence
+                    uuid bceaec06-a2dc-447d-851c-31a19e822ad1
+                    summary "形の通信を止めても答えが出ることを問う"
+                    artifacts
+                    - "e2e/body-looks-phone.spec.js"
+
+                goal D7Decision
+                uuid 0fa7b7a6-a4f4-485c-a38f-10bae1fd6081
+                summary "手の見た目は、宣言した寸法から作り、判定している形の中に収まる"
+                labels decision-D7
+
+                    context D7Form
+                    uuid 8b757e6c-8643-4b89-af7c-f1578e9f60a6
+                    summary "一般形: 寸法で決まる部品は、寸法から作る"
+
+                    justification D7Rejected
+                    uuid 55b9d1ea-8482-469e-b782-d7e0de11a030
+                    summary "却下: 作った形を伸ばす — 指を長くするとねじがゆがむ"
+
+                    solution D7Evidence
+                    uuid a256bc95-fe53-44e8-8e6e-29b405be58f3
+                    summary "いろいろな寸法で、はみ出さず端まで届くことを問う"
+                    artifacts
+                    - "src/view/handLook.test.js"
+
+                goal D8Decision
+                uuid 933e824e-2564-4587-8303-ab53f5bf9833
+                summary "見本の手は、指を載せるレールまで検査する"
+                labels decision-D8
+
+                    context D8Form
+                    uuid 4414bb76-25e0-469f-bb47-b10dd88b6c54
+                    summary "一般形: 見える物は、検査も見ている"
+
+                    justification D8Rejected
+                    uuid e43e438e-aad6-45ef-92c3-d43ce116e9f5
+                    summary "却下: レールを絵にだけ描く — 見えている物より検査が甘くなる"
+
+                    solution D8Evidence
+                    uuid 5cfe4805-40f8-444b-bfac-b20a195d8165
+                    summary "見本の指がどの間隔でもレールに付いていることを問う"
+                    artifacts
+                    - "src/view/handLook.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 615b00ec-c2ce-4b9e-83b5-d93281b834d2
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 13466581-37e9-4744-9eb1-b4df5a0b5e95
+            summary "残しと崩れごとに論じる"
+
+                goal TheGapIsJudgedFull
+                uuid 73393de0-6927-4e99-987e-dc08e35f7fac
+                summary "脚の間が空いて見えても、検査では埋まっていることを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenAnArmGoesThere
+                    uuid 959817ca-2793-433b-a151-02a74007db5a
+                    summary "崩れを開き直す条件: 脚の間や台の下に腕や物を通す案件が出た"
+
+                    solution ItIsWrittenDown
+                    uuid 5a1a634c-be50-4a0f-881c-0ea9c847d9ed
+                    summary "ADR-264 が、払うものとして書く"
+                    artifacts
+                    - "docs/adr/ADR-264-a-box-may-wear-a-look-and-stays-in-sight.md"

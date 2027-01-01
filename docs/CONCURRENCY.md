@@ -7,6 +7,13 @@ The concurrency model applies the philosophy of **RTOS interrupt handling
 (ISR vs. background task separation)** to the browser's single-threaded event
 loop.
 
+> **What is built and what is policy.** §2 is how the app works. No operation in
+> `src/` takes the lock of §3 today: heavy work runs in a worker of its own
+> (`src/workers/`: geometry, step, meshElements, manyTrial, proof), and a long
+> rebuild says how far it is with `batchRebuildStart` / `batchRebuildProgress` /
+> `batchRebuildEnd` (`docs/EVENTS.md`). §3, and the `isProcessing` flag in §4, are
+> the form to use when an operation cannot be moved out of the way.
+
 ---
 
 ## 1. Core Mental Model: The Render Loop Is an ISR

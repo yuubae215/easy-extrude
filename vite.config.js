@@ -42,6 +42,10 @@ export default defineConfig({
   // dev server bundles it on the first import and reloads the page under the person's file.
   optimizeDeps: { include: ['occt-import-js', '@easy-extrude/proof-rapier > @dimforge/rapier3d-compat'] },
 
+  // A worker loads a proof function only when a document asks it something (ADR-262): a part of a worker that is loaded
+  // later needs modules.
+  worker: { format: 'es' },
+
   build: {
     // Ensure the wasm-engine pkg output (src/engine/wasm/) is included in the build.
     // Vite's default asset handling copies any .wasm referenced via `new URL(…)`.

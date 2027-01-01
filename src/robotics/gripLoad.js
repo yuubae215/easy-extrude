@@ -78,10 +78,11 @@ export function meanRadius(a, b) {
  * @param {number|null} o.gripDepth  mm; null = a cup
  * @param {number|null} o.fingerWidth  mm; null = a cup
  * @param {number|null} [o.cupDiameter]  mm; null = a jaw
+ * @param {{twist: number, tip: number}|null} [o.cups]  of cups in rows: how far out they hold, mm (`cupsReach`)
  * @param {Pick<import('../domain/robotMotion.js').RobotMotion, 'jointSpeed'|'jointAcceleration'|'lineAcceleration'>} o.motion
  * @returns {LoadMoment[]}
  */
-export function loadsOnTheWay({ cycle, dh, baseRotation, middle, mass, handLength, gripDepth, fingerWidth, cupDiameter = null, motion }) {
+export function loadsOnTheWay({ cycle, dh, baseRotation, middle, mass, handLength, gripDepth, fingerWidth, cupDiameter = null, cups = null, motion }) {
   const { held, size, width } = cycle
   // Everything in the frame of the flange: X closes, Z points out of the hand.
   const contact = [0, 0, mmToM(handLength - (gripDepth ?? 0) / 2)]
@@ -104,7 +105,7 @@ export function loadsOnTheWay({ cycle, dh, baseRotation, middle, mass, handLengt
       twist = add(twist, cross(sub(p, contact), f))
     })
     // Of a cup, what presses the part on it helps as much as what pulls it away costs.
-    if (cupDiameter !== null) return [{ across: force[2], slide: Math.hypot(force[0], force[1]), twist: Math.abs(twist[2]) / r, tip: 2 * Math.hypot(twist[0], twist[1]) / r }]
+    if (cupDiameter !== null) return [{ across: force[2], slide: Math.hypot(force[0], force[1]), twist: Math.abs(twist[2]) / (cups ? mmToM(cups.twist) : r), tip: 2 * Math.hypot(twist[0], twist[1]) / (cups ? mmToM(cups.tip) : r) }]
     // A twist that tips the closing line is held by two opposite forces along the faces, `width` apart.
     const tip = [0, twist[2] / mmToM(width), -twist[1] / mmToM(width)]
     return [1, -1].map(side => ({ across: Math.abs(force[0]) / 2, slide: Math.hypot(force[1] / 2 + side * tip[1], force[2] / 2 + side * tip[2]), twist: Math.abs(twist[0]) / 2 / r, tip: 0 }))

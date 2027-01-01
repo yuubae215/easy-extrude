@@ -1,0 +1,191 @@
+GOALS adr262_a_check_can_be_answered_by_an_added_function
+
+goal AQuestionTheAppDidNotKnow
+uuid cd531d61-d744-565c-93b8-72591c6c1e09
+summary "ADR-262 は L_blind を下げる: 今のアプリに無い問いを、関数を足すだけで聞け、その答えが yes の数と案に入る"
+state ToBeDeveloped
+labels schema-adr, adr-262, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-262-a-check-can-be-answered-by-an-added-function.md"
+
+    context TwelveKindsOnly
+    uuid d30655ba-f556-5e50-941a-2f2c39fd2249
+    summary "現状: 聞けるのは決まった 12 種類だけで、2 つの物の間を何 mm 空けるかは聞けない。足した関数の答えは、数にも案にも入らない (2026-12-31、ADR-259 の後)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid b56c8b87-8841-5148-947f-74756c2ad4a2
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid c093c2c2-f503-5bb4-b6a7-0a28baa9f72f
+        summary "結論まで安く速く着く: 今の 12 種類を載せ替えず、新しい問い 1 つで通す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 5c1fae53-5fba-5ccf-92b4-0fa2ea1d7193
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 60208947-074c-52c4-b3f9-955dff3ebd3b
+                summary "1 段で、足した問いが数えられ、満たす値が案に出ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid bf33defc-51ba-5f13-86c4-6e1243922de9
+                    summary "工数: 見積 1 commit / 実績 2026-12-31 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 5e0fe2d2-7e72-57fb-b215-6998840280f0
+                    summary "見本のセルで 235 mm を求めると、ロボットの距離を 666 mm にする案になることを問う"
+                    artifacts
+                    - "src/context/AddedChecks.test.js"
+
+                goal StageTrial
+                uuid 7fd1a8ac-db86-5346-8e70-76d5af83855c
+                summary "当事者が自分のスマホで、すき間の検査を足し、案を使える"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 6af0d099-01dc-5b7a-b130-beeaa7df66ee
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption AskForRoomOnThePhone
+                    uuid fcf1c4a9-76a8-5819-855d-0ac385de877b
+                    summary "当事者の実利用待ち: Robot Cell — Decide Together で台座を選び、Properties の Checks で相手に Bench を選んで 235 と入れ、Try values together で案を使う。迷った所を答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+                    solution TheTrialIsAsked
+                    uuid aca45d0d-58b7-5904-9c70-bd231b684f75
+                    summary "ADR-262 の検証の節が、まだ確かめていないと書く"
+                    artifacts
+                    - "docs/adr/ADR-262-a-check-can-be-answered-by-an-added-function.md"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid a7e9cfd5-cea5-5f76-8f28-46855f527438
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid bbf84476-b43d-590e-ae99-4f1cbb5579ec
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 2cec035d-ef72-5fcf-97b3-814a766b7c5b
+                summary "文書には、問い・関数の名前と版・物・数だけを書き、コードは書かない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 0ed0bbb2-d869-5f83-b4e0-31c0f6b24d9f
+                    summary "一般形: 依存を名前と版で宣言する"
+
+                    justification D1Rejected
+                    uuid ab860aa0-ad4a-55a8-9068-b3e1d5461b53
+                    summary "却下: 関数のコードも文書に入れる — 開くだけで他人のコードが動く"
+
+                    solution D1Evidence
+                    uuid eec17672-7e61-5378-b9fd-54caec8abaef
+                    summary "足した検査に書かれる物と、版が違うときにそう言うことを問う"
+                    artifacts
+                    - "src/context/AddedChecks.test.js"
+
+                goal D2Decision
+                uuid 5d84fc71-2ed5-5b57-9b93-d73375b0c1e4
+                summary "1 つの検査に、答える関数は 1 つ"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 4e9a9daf-ac11-5d39-ad43-a7aaf6ff28a5
+                    summary "一般形: 1 つの事実に正本は 1 つ"
+
+                    justification D2Rejected
+                    uuid 32e201b5-33ad-54a0-8dcf-da25fcfcd9c5
+                    summary "却下: 複数の答えを並べる — 使う人が、どちらを信じるかを決められない"
+
+                    solution D2Evidence
+                    uuid a129bbae-b3f1-5f02-b002-700f67f30865
+                    summary "同じ組を 2 つの物のどちらから見ても、同じ 1 つの検査になることを問う"
+                    artifacts
+                    - "src/context/AddedChecks.test.js"
+
+                goal D3Decision
+                uuid db649b5b-e0bd-52d5-9d4d-82999f535058
+                summary "関数は聞かれたときに 1 度だけ読み込み、あとはその場で答える"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 46178952-1dec-5c1a-8ae8-cde76c4621fe
+                    summary "一般形: 遅延読み込みと、部分的に使える起動"
+
+                    justification D3Rejected
+                    uuid 709a1720-aaf7-5de8-bbd4-6bdccdb80e08
+                    summary "却下: 関数が来るまで全部の答えを待たせる — 遅い回線で何も読めない"
+
+                    solution D3Evidence
+                    uuid 58fdbf94-48a5-5e40-a827-64349c0157c3
+                    summary "読み込みの間もほかが答えること、聞かない人は読み込まないことを問う"
+                    artifacts
+                    - "src/context/AddedChecks.test.js"
+                    - "e2e/gap-between-phone.spec.js"
+
+                goal D4Decision
+                uuid 167634c8-7c57-52f6-8aeb-d0eab1cfe58e
+                summary "無い・読み込めない・止まった・形が違うは「言えない」で、ほかの答えは残る"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid 5e3f3737-b12a-5d34-84f8-d72a9e91dbb0
+                    summary "一般形: 三値の答えと、失敗の隔離。崩れ: 終わらない計算は隔離できない"
+
+                    justification D4Rejected
+                    uuid 13374897-43fd-5ff0-b587-bafd1af522c5
+                    summary "却下: 文書を開けなくする — 1 つの道具が無いだけで全部が読めなくなる"
+
+                    solution D4Evidence
+                    uuid 0437c983-63f6-576e-88b7-03b579cdb30f
+                    summary "失敗の種類ごとに yes にも no にもならず、文書が開くことを問う"
+                    artifacts
+                    - "src/context/AddedChecks.test.js"
+                    - "e2e/gap-between-phone.spec.js"
+
+                goal D5Decision
+                uuid bed223a8-d8d5-564f-b2ce-1b4615c303c3
+                summary "1 つの値だけで決まる問いの境目を、案の探す所に加え、時間に必ず上限を付ける"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 562350f2-daa8-5090-9db8-7ccba1bc917c
+                    summary "一般形: 制約の伝播 (1 変数の制約で候補を先に決める)"
+
+                    justification D5Rejected
+                    uuid 97353a7b-4e6b-52ee-928a-0d6c122afba6
+                    summary "却下: 試す所を一律に細かくする — 値が 8 つ在るので、組が何百倍にもなる"
+
+                    solution D5Evidence
+                    uuid a4f1ab8c-37b3-5de7-9f3f-b5009f1d911a
+                    summary "9 か所の間に在る正解が見つかること、時間で止まることを問う"
+                    artifacts
+                    - "src/context/AddedChecks.test.js"
+                    - "src/context/ManyTrial.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid b1d61ab5-a210-53ab-b28d-5be5cc05e2cd
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 428024d3-4258-553d-9579-4902094f3851
+            summary "残しと崩れごとに論じる"
+
+                goal AFunctionThatNeverEnds
+                uuid a3432ce0-f75d-50c4-b1c8-70a21b53a2a5
+                summary "計算の途中で止まらなくなる関数は、画面と案の Worker も止めることを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenOthersWriteThem
+                    uuid 96bb37ed-6d58-504f-9c93-b7730ae0b138
+                    summary "崩れを開き直す条件: このリポジトリの外の人が書いた関数を一覧に入れる、または関数が 1 回に 50 ms を超える"
+
+                    solution TheListIsReviewed
+                    uuid f1a2ff40-294c-5320-9254-f772d96006c9
+                    summary "一覧は 1 つのファイルに在り、入れるには PR が要ることを読む"
+                    artifacts
+                    - "src/context/ProofFunctions.js"

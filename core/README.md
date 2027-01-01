@@ -29,7 +29,14 @@ uv run python -m easy_extrude_core.api  # ローカル起動 (既定 127.0.0.1:4
 - `engine/objectives.py` : objective の raw 計算 + 絶対基準 0-1 正規化 (純粋)。
 - `engine/scoring.py`    : 正規化済み値の加重平均 (純粋)。
 - `engine/pipeline.py`   : 探索 orchestration (副作用境界。注入ソルバを呼ぶのはここだけ)。
-- `engine/pose_codec.py` : Pose <-> 契約境界の不透明 payload 変換。
+- `engine/pose_codec.py` : Pose <-> 契約境界の pose payload 変換 (閉じた kind 判別の union)。
+- `engine/types.py` の語彙で段を数える `engine/stages.py` (純粋。ADR-172)、干渉を動作の相ごとに問う
+  `engine/phases.py` (純粋。ADR-157)。
+- `engine/ur_kinematics.py`: UR 系 6 軸アームの順運動学と解析解 IK (純粋)。`engine/ur_solver.py` がそれを
+  `IkSolver` として注入する (ADR-127)。
+
+`easy_extrude_core/` の他のパッケージ: `contract/` (契約の型)、`recommendation/` (propose-only の推薦、
+ADR-077)、`scene/` (bin-picking のシーン層、ADR-078)、`criteria/` (判定基準の聞き取り、ADR-165)。
 
 ## HTTP 境界 (実装済み: `easy_extrude_core/api/`)
 純粋エンジンを「BFF が呼べる外部サービス」に変える薄い HTTP 境界 (ADR-076)。
@@ -43,6 +50,8 @@ uv run python -m easy_extrude_core.api  # ローカル起動 (既定 127.0.0.1:4
   `CriteriaTrialResponse` (案と実態値・関心・提案の評価)。評価は `criteria/` の純粋関数
   (ADR-165 D6 — 1 つのコスト関数 J、関心はその感度の有限差分)。案の出どころは
   `create_app(cell_source=...)` で差し替える (既定 = naive な名目セル表)。評価できない線は 400 + 理由。
+- `POST /recommendation`: body=`RecommendationRequest` -> 等価の*候補*のランキング (真偽値は返さない、ADR-077)。
+- `POST /pick-sequence`: body=`PickSequenceRequest` (属性付きエンティティの集合) -> ピック列 (ADR-078)。
 - `GET /healthz`: `{"status":"ok","contractVersion":N}` (可観測性 + デプロイ照合)。
 - エラーの約束: 400 (contractVersion 不一致, expected/received 付き) / 422 (形違い) /
   401 (内部トークン無し) / 413 (body 上限) / 504 (実行時間ガード) / 500 (想定外)。

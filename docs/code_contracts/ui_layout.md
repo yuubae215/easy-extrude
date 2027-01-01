@@ -19,7 +19,7 @@ Detail file for `docs/CODE_CONTRACTS.md` Section 3.
 | Edit 1D | Back | — | — | — | — | — |
 | Edit 2D sketch | Back | — | — | — | — | Extrude |
 | Edit 2D extrude | Cancel | — | — | — | — | Confirm |
-| Measuring | Cancel | Vertex | Edge | Face | — | — |
+| Measuring | — | Vertex | Edge | Face | Keep | Done |
 | Placing a frame, picking a link or mount target | Cancel | — | — | — | — | — |
 | Place tool armed | — | — | — | — | — | Done |
 
@@ -37,10 +37,10 @@ Asked at: `src/view/ToolbarRow.test.js` (every state: slot count, role places, i
 - **Principle**: On mobile, the primary navigation gesture (one-finger drag) must always orbit the camera. Intercepting it for object dragging makes navigation unreliable and forces two-step flows to do basic panning.
 - **Concrete Rule**: Touch (`e.pointerType === 'touch'`) in Object mode:
   - **Quick tap on object** -> selection (unchanged).
-  - **One-finger drag anywhere** -> orbit via OrbitControls (no `_objDragging`, no rect selection).
-  - **Long press >= 400 ms, < 8 px movement on a *selected* object** -> `_showLongPressContextMenu()` with options Grab / Duplicate / Delete / Rename. Timer stored in `_longPress.{ timer, pointerId, startX, startY }`. Cancelled in `_onPointerMove` (threshold exceeded) or `_onPointerUp` (quick release).
+  - **One-finger drag anywhere** -> orbit via OrbitControls (no object drag, no rect selection).
+  - **Long press >= 400 ms, < 8 px movement on a *selected* object** -> `_showLongPressContextMenu()` with what works on that entity (`ContextMenuHandler._itemsFor`). Timer stored in `_longPress.{ timer, pointerId, startX, startY }`. Cancelled in `_onPointerMove` (threshold exceeded) or `_onPointerUp` (quick release).
   - **Touch on empty space** -> orbit (no rect selection started).
-  - Rect selection and `_objDragging` are mouse-only paths.
+  - Rect selection (`S_RECT_SELECT`) and the object drag (`S_QUICK_DRAG`) are mouse-only paths.
 - **OrbitControls config**: `touches.ONE` must be `THREE.TOUCH.ROTATE` (not `null`). AppController returns early for touch so OrbitControls gets all single-finger events.
 
 ```js
@@ -72,30 +72,30 @@ if (e.pointerType === 'touch') {
 ## Stack Mode (Grab)
 
 - **Principle**: When stacking objects, the Z position should be determined by what is physically below the grabbed object, not by cursor height.
-- **Concrete Rule**: Stack mode is toggled with **S** during grab (or the Stack toolbar button on mobile). When active, `_applyStackSnap()` runs after the normal movement each frame — both during `_grab.active` (G-key path) **and** during `_objDragging` (touch-drag path). It casts downward rays (`(0,0,-1)`) from **Z=10000** (not from the object's current bottom) from the 4 bottom-face corners + centroid, and finds the highest surface among non-grabbed objects. `zOffset = highestHitZ - gZMin`; if `|zOffset| >= 0.001`, all selected objects' vertex Z is shifted by `zOffset` so the bottom face rests exactly on that surface. The `_grab.stacking` flag tracks whether a snap surface was found this frame.
-- **Why ray origin must be HIGH_Z**: casting from `gZMin + epsilon` misses surfaces whose top face is *above* the grabbed object's current bottom (e.g. target is taller than where we're dragging from). Starting from Z=10000 ensures the ray finds the topmost surface at (x,y) regardless of current object height.
-- **Why _objDragging path**: on desktop, mouse-dragging an object uses `_objDragging`, not `_grab.active`. Stack snap must be called in both paths. Note: touch no longer uses `_objDragging` (2026-03-28 — single-finger touch orbits; Grab via long-press uses `_grab.active`). The `_objDragging` path therefore only fires on desktop mouse drag.
+- **Concrete Rule**: Stack mode is on at the start of every grab and toggled with **S** (or the Stack toolbar button on mobile; ADR-071). `SceneService._applyStackAssist()` runs inside `applyPreviewTranslation()`, so the G-key grab and the mouse drag get the same answer. It casts downward rays (`(0,0,-1)`) from **Z=10000** (`ABOVE_EVERYTHING`, not from the object's current bottom) from the bottom footprint, and finds the highest surface among the things that are not moving — at least the ground, or the floor of the zone the thing belongs to (ADR-170). What moves is then seated on it: an absolute target measured from the start of the segment, never a correction to the current Z.
+- **Why ray origin must be high**: casting from just above the object's own bottom misses surfaces whose top face is *above* the grabbed object's current bottom (e.g. target is taller than where we're dragging from). Starting from Z=10000 ensures the ray finds the topmost surface at (x,y) regardless of current object height.
+- **Why not in the pointer handlers**: a mouse drag and a G-key grab are two gestures with one landing rule. When each called the snap for itself, a third path (typed numbers) had none. Touch has no object drag (one finger orbits), so there it is the grab alone.
 
 ## Viewport-Aware Z-Index and Positioning
 
 - **Principle**: Floating UI elements must dynamically adjust their spatial positioning to avoid colliding with or being hidden behind device-specific layouts (like mobile toolbars).
-- **Concrete Rule**: The mobile floating toolbar's top edge is at **86px** from the bottom (`bottom: 26px` + `height: 60px`). `showToast()` must check `_isMobile()` and set `bottom: 96px` (instead of the desktop `64px`) so it appears above the toolbar. If the toolbar height or position changes, update both the toolbar CSS and this constant together.
+- **Concrete Rule**: every bottom offset comes from `bottomEdgeOffset({ …, tier })` in `src/view/EdgeOccupancy.js`; a toast asks for `BOTTOM_TIER.TOAST` (`UIShell.jsx`) and so rises above the toolbar and an open floor by itself. The mobile toolbar's top edge is at **86px** from the bottom (info bar 26px + toolbar 60px); both numbers live there and nowhere else.
 
 ```js
-const bottomPx = this._isMobile() ? '96px' : '64px'
+bottom: `${bottomEdgeOffset({ ...edge, tier: BOTTOM_TIER.TOAST })}px`
 ```
 
 On the narrow layout, status text is shown in the info bar (`InfoBar.jsx`) instead of the header, because the narrow header has no room for it. **It must stay drawn there**: the React bar once dropped it, and a phone could read neither the angle of a Rotate nor how to end it (Issue #490). Which *hints* the bar shows is a different question — the input, not the width: keys for a fine pointer (`getInfoText`), gestures for touch (`getTouchInfoText`).
 
 **Mobile canvas status pill removed (2026-06-18)**: the React `CanvasStatusPill` (a rounded pill floating over the 3-D canvas at `bottom:96px`) was deleted. It frequently rendered an *empty rounded-rectangle background* because `setStatus('')` produced `[{ text: '' }]` (a non-empty array → the pill rendered with no text). Mobile status now lives only in the footer info bar; the desktop `HeaderStatus` (no background box) is unchanged. `setStatus('')` now yields `[]` so an empty status renders nothing on either surface. Do not reintroduce a canvas-overlay status pill — the empty-background artifact is the reason it was removed.
 
-**Mobile header right-alignment**: `_headerStatusEl` uses `visibility: hidden` (not `display: none`) on mobile so it still acts as a `flex: 1` spacer, pushing the right-side buttons (⋯ and N) to the far right without needing `marginLeft: auto` on any individual button.
+**Mobile header right-alignment**: in `Header.jsx` the narrow layout keeps an empty `flex: 1` element where the wide one has the status, pushing the right-side buttons to the far right without needing `marginLeft: auto` on any individual button.
 
-**Export/Import on mobile**: `_exportJsonBtn` and `_importJsonBtn` are hidden on mobile. They are replaced by `_moreMenuBtn` (⋯), a single overflow button that opens a dropdown containing Export and Import. This keeps the header width within the mobile viewport. The ⋯ button is inserted into the flex header before `_nToggleBtn`, giving the order: `⋯ | N` at the right edge.
+**Saving and opening on mobile**: the wide header's `Start▾` / `Save▾` / `Open▾` / `Context▾` are one overflow button there (`MoreMenu`, ⋯). This keeps the header width within the mobile viewport.
 
-**Map button text on mobile**: The Map button shows icon + "Map" label on desktop. On mobile the label is hidden (`display:none` on the `<span>`) and the padding is tightened to `4px`. Without this, the minimum content width of all header items exceeds 375px (a common phone width) by ~9px, causing the N-panel icon to be clipped by the viewport edge. `_applyMobileLayout` toggles both the span visibility and the padding. The header also has `overflow: hidden` so any future content addition cannot push icons off-screen.
+**Map button text on mobile** (retired with the button — ADR-103; the header's width is a declared budget now, see "The Top Edge Has a WIDTH Budget" below): The Map button shows icon + "Map" label on desktop. On mobile the label is hidden (`display:none` on the `<span>`) and the padding is tightened to `4px`. Without this, the minimum content width of all header items exceeds 375px (a common phone width) by ~9px, causing the N-panel icon to be clipped by the viewport edge. `_applyMobileLayout` toggles both the span visibility and the padding. The header also has `overflow: hidden` so any future content addition cannot push icons off-screen.
 
-**Mode dropdown must be appended to body**: `_modeDropdownEl` uses `position: fixed` and is appended to `document.body`, NOT to the `_modeSelectorEl` inside the header. The header has `overflow: hidden`, which clips absolutely-positioned children that extend below the header boundary. The dropdown's `top`/`left` are set dynamically via `getBoundingClientRect()` on the button each time it opens. The outside-click handler must check both `_modeSelectorEl` and `_modeDropdownEl` since they are now separate DOM subtrees.
+**A header menu must not be clipped by the header**: the header has `overflow: hidden`, which clips absolutely-positioned children that extend below its boundary. The menus (`ModeDropdown.jsx`, `HeaderMenus.jsx`) therefore use `position: fixed`, placed from the button's `getBoundingClientRect()` each time they open. The outside-click check must ask both the button and the menu, since the click may land in either (`isInsideDropdown`).
 
 ## Pointer-Anchored Popovers Clamp Themselves Into the Viewport
 
@@ -137,6 +137,21 @@ On the narrow layout, status text is shown in the info bar (`InfoBar.jsx`) inste
 
 ---
 
+## The Names in the 3D View Are Placed Together
+
+Every `EntityLabel` wants the same spot, up and right of its own point. Two things at one point then write over each other, and no single label can see that. So `placeEntityLabels(fixed, view)` runs once per frame, after every `updatePosition()`, and `LabelPlaces.placeNames` gives each shown label a place:
+
+- The selected (highlighted) label keeps its own spot; the others make room, in the order they were made.
+- A label also keeps clear of what floats over the 3D view in the right corner: the gizmo and the PERSP button (`EdgeOccupancy.rightCornerBoxes`). It is moved only to where no panel covers it (`freeViewRect`).
+- With no free spot it stands clear of the other labels only, and failing that on its own spot. It is never hidden for want of room.
+- A moved label returns only when there is 6 px of room (2 px is enough to stay), so it does not flicker while the camera turns.
+
+Not covered: the words of a measured line (`MeasureLineView` places its own) and the closed Properties tab, whose width depends on its words.
+
+**Bug history:** with the pedestal selected, `⌖ Robot` lay on `Pedestal` and only its last two letters could be read; `TCP` stood under the PERSP button. **Asked at:** `src/view/LabelPlaces.test.js`, `src/view/EntityLabel.test.js`, `e2e/names-apart.spec.js`.
+
+---
+
 ## CF Label getBoundingClientRect Cache
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
@@ -149,7 +164,7 @@ On the narrow layout, status text is shown in the info bar (`InfoBar.jsx`) inste
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-Export/Import hidden on mobile; replaced by `_moreMenuBtn` (⋯) dropdown. `_headerStatusEl` uses `visibility:hidden` (not `display:none`) to remain a flex:1 spacer. Map button hides its `<span>` text label on mobile (padding tightened to `4px`) — without this the N-panel icon is clipped on 375px viewports. Header has `overflow:hidden`. Mode dropdown (`_modeDropdownEl`) is appended to `document.body` with `position:fixed` and positioned via `getBoundingClientRect()` — if placed inside the header it gets clipped by `overflow:hidden`
+Saving and opening are behind the ⋯ button (`MoreMenu`) on mobile. An empty element stays in the status's place as a flex:1 spacer. Map button hides its `<span>` text label on mobile (padding tightened to `4px`) — without this the N-panel icon is clipped on 375px viewports. Header has `overflow:hidden`. The header's menus use `position:fixed` and are positioned via `getBoundingClientRect()` — if placed inside the header it gets clipped by `overflow:hidden`
 
 > **この節の "Map button …" の一文は、ADR-114 が置き換えた形の記録である。** Map ボタンは
 > ADR-103 で退役し、**パッチと一緒に予算の担い手も消えた**。以下が現行の規則。
@@ -518,7 +533,7 @@ the screen said something that had stopped being true, or said nothing.
 16. **A new thing stands where it is seen** — `clearSpot` for `+ Add`, `besideWhatHidesIt` for a STEP file (#617, #620).
 
 Asked by: `e2e/work-is-not-lost.spec.js` (1, 2), `e2e/next-keys.spec.js` and `src/utils/infoBarText.test.js` (3),
-`e2e/exact-number-phone.spec.js` (4), `e2e/says-the-same.spec.js` (5, 7), `src/robotics/ArmPreconditions.test.js` (6),
+`e2e/exact-number-phone.spec.js` (4), `e2e/says-the-same.spec.js` (5, 7), `src/context/ArmPreconditions.test.js` (6),
 `src/domain/stepImport.test.js` and `e2e/step-import.spec.js` (8), `src/view/ChunkedRaycast.test.js`,
 `src/domain/meshElements.test.js`, `src/domain/base64.test.js` and `e2e/measure-while-reading.spec.js` (9), `e2e/guided-story.spec.js` (10),
 `src/domain/robotFrames.test.js` (11), `src/context/SensingCheckOffers.test.js` (12), `src/view/NotOpenedWords.test.js` (13),

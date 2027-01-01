@@ -1,17 +1,16 @@
 /**
- * Is what an arm is DRAWN as the same arm the checks judge, and are both where
+ * Is what an arm is DRAWN as the same arm the checks judge, and is it where
  * the manufacturer says the real one is?
  *
- * Each model has two bundled URDFs (`ROBOT_MODELS`): `urdf`, the skeleton — the
- * ONE source of kinematics, TCP seed and reach envelope (ADR-088, ADR-141), and
- * the cylinders the checks and the STEP export read — and `realisticUrdf`, what
- * the screen shows. Both are cylinders. No manufacturer's 3D data is shipped
- * (ADR-261), so nothing here can be asked of a mesh: what the maker's own files
- * say is written down below as numbers, each with where it was read.
+ * Each model has one bundled URDF (`ROBOT_MODELS[id].urdf`): the ONE source of
+ * kinematics, TCP seed and reach envelope (ADR-088, ADR-141), and of the cylinders
+ * the screen draws, the checks judge and the STEP export writes (ADR-261 D5).
+ * No manufacturer's 3D data is shipped (ADR-261), so nothing here can be asked of
+ * a mesh: what the maker's own files say is written down below as numbers, each
+ * with where it was read.
  *
  * Two questions, asked of every model:
- *   1. the look has the skeleton's joints, so the tool and the TCP marker stand
- *      on the drawn flange;
+ *   1. there is no second shape for the look;
  *   2. the parts lie and end where the maker's do. Agreeing joint ORIGINS is not
  *      agreeing SILHOUETTES: the shoulder offset is a sum the kinematics never
  *      splits, and nothing in them says where a part ends (Issue #640).
@@ -21,9 +20,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { parseUrdfChain, restPoseToQ } from './robotics/UrdfChain.js'
-import { movableJoints, forwardKinematics } from './robotics/Kinematics.js'
-import { ROBOT_REST_POSE } from './domain/robotConfig.js'
+import { parseUrdfChain } from './robotics/UrdfChain.js'
+import { movableJoints } from './robotics/Kinematics.js'
 import { ROBOT_MODELS } from './domain/robotModel.js'
 import { COLOR, COLOR_RULES } from './theme/tokens.js'
 import { contrastRatio, hslOf, hueDistance, isNeutral } from './theme/colorMath.js'
@@ -108,8 +106,8 @@ function uprightCylinders(linkName, urdfText) {
   })
 }
 
-test('the UR5e skeleton and its look both have their parts where the maker has them', () => {
-  for (const file of [ROBOT_MODELS.ur5e.urdf, ROBOT_MODELS.ur5e.realisticUrdf]) {
+test('the UR5e has its parts where the maker has them', () => {
+  for (const file of [ROBOT_MODELS.ur5e.urdf]) {
     const text = readFileSync(path(`../${file}`), 'utf8')
     for (const [link, plane] of [['upper_arm_link', UR5E_MEASURED.upperArmPlane], ['forearm_link', UR5E_MEASURED.forearmPlane]]) {
       // The long bone is the one laid along -X (rpy pitch = π/2); knuckles run along +Z.
@@ -126,6 +124,21 @@ test('the UR5e skeleton and its look both have their parts where the maker has t
     assertClose([Math.min(...wrist.map(c => c.from))], [UR5E_MEASURED.forearmWristEnd[0]], `${file}: the far side of the forearm`, UR5E_END_TOLERANCE)
     assert.ok(Math.max(...wrist.map(c => c.to)) > UR5E_MEASURED.forearmWristEnd[1] - UR5E_END_TOLERANCE, `${file}: the near side of the forearm is inside the cylinder`)
   }
+})
+
+/** How far a link's cylinders reach along one axis of its frame, metres: those that lie along that axis. */
+function reachAlong(linkName, axis, keep = (/** @type {any} */ _c) => true) {
+  const lies = { y: c => Math.abs(Math.abs(c.rpy[0]) - Math.PI / 2) < 1e-6, z: c => c.rpy.every(a => a === 0) }[axis], at = { y: 1, z: 2 }[axis]
+  const ends = cylindersOf(linkName, SKELETON_URDF).filter(c => lies(c) && keep(c)).flatMap(c => [c.xyz[at] - c.length / 2, c.xyz[at] + c.length / 2])
+  return [Math.min(...ends), Math.max(...ends)]
+}
+
+test('no gap between the links of the UR5e: where the cylinder of one ends, that of the next has begun', () => {
+  const [d4, d5, d6] = [UR5E_MEASURED.joints.wrist_1_joint.xyz[2], -UR5E_MEASURED.joints.wrist_2_joint.xyz[1], UR5E_MEASURED.joints.wrist_3_joint.xyz[1]]
+  const close = 2e-4   // a drawn seam thinner than this is not seen
+  assert.ok(d4 + reachAlong('wrist_1_link', 'z')[0] <= reachAlong('forearm_link', 'z', c => c.xyz[0] !== 0)[1] + close, 'forearm and wrist 1')
+  assert.ok(d5 + reachAlong('wrist_2_link', 'z')[0] <= -reachAlong('wrist_1_link', 'y')[0] + close, 'wrist 1 and wrist 2')
+  assert.ok(d6 + reachAlong('wrist_3_link', 'z')[0] <= reachAlong('wrist_2_link', 'y')[1] + close, 'wrist 2 and wrist 3')
 })
 
 /**
@@ -146,9 +159,9 @@ const UR20_PUBLISHED = { upperArmPlane: 0.260, forearmPlane: 0.043, baseTop: 0.1
   },
 }
 
-test('the UR20 skeleton and its primitive look both have their parts where the maker says the UR20 has them', () => {
-  const { urdf, realisticUrdf } = ROBOT_MODELS.ur20, { read } = UR20_PUBLISHED
-  for (const file of [urdf, realisticUrdf]) {
+test('the UR20 has its parts where the maker says the UR20 has them', () => {
+  const { urdf } = ROBOT_MODELS.ur20, { read } = UR20_PUBLISHED
+  for (const file of [urdf]) {
     const text = readFileSync(path(`../${file}`), 'utf8')
     for (const [link, plane] of [['upper_arm_link', UR20_PUBLISHED.upperArmPlane], ['forearm_link', UR20_PUBLISHED.forearmPlane]]) {
       const bone = linkVisualOrigins(text, link).find(o => Math.abs(o.rpy[1] - Math.PI / 2) < 1e-6)
@@ -177,8 +190,8 @@ function cylindersOf(linkName, urdfText) {
 
 // A housing is one cylinder, good to `housing`. A tube that narrows is a few cylinders in a row, good to `tube`.
 for (const [id, radii, housing, tube] of /** @type {const} */ ([['ur5e', UR5E_MEASURED.radii, 0.0025, 0.0025], ['ur20', UR20_PUBLISHED.radii, 0.003, 0.005]])) {
-  test(`${id}: the skeleton and its look are as thick as the maker's arm, link by link`, () => {
-    for (const file of [ROBOT_MODELS[id].urdf, ROBOT_MODELS[id].realisticUrdf]) {
+  test(`${id}: the arm is as thick as the maker's, link by link`, () => {
+    for (const file of [ROBOT_MODELS[id].urdf]) {
       const text = readFileSync(path(`../${file}`), 'utf8')
       const isUpright = c => c.rpy.every(a => a === 0), isTube = c => Math.abs(c.rpy[1] - Math.PI / 2) < 1e-6
       const widest = (link, keep = (/** @type {any} */ _c) => true) => Math.max(...cylindersOf(link, text).filter(keep).map(c => c.radius))
@@ -202,76 +215,59 @@ for (const [id, radii, housing, tube] of /** @type {const} */ ([['ur5e', UR5E_ME
 }
 
 for (const [id, ends, good] of /** @type {const} */ ([['ur5e', UR5E_MEASURED.ends, 0.001], ['ur20', UR20_PUBLISHED.ends, UR20_PUBLISHED.read]])) {
-  test(`${id}: the parts of the skeleton and its look end where the maker's do, and nothing stands in front of the tool flange`, () => {
-    for (const file of [ROBOT_MODELS[id].urdf, ROBOT_MODELS[id].realisticUrdf]) {
-      const text = readFileSync(path(`../${file}`), 'utf8')
-      /** How far the cylinders that lie along the link's `axis` (1 = Y, 2 = Z) reach. */
-      const reach = (/** @type {string[]} */ links, axis, keep = (/** @type {any} */ _c) => true) => {
-        const along = links.flatMap(link => cylindersOf(link, text)).filter(c => (axis === 2 ? c.rpy.every(a => a === 0) : Math.abs(c.rpy[0] - Math.PI / 2) < 1e-6) && keep(c))
-        return [Math.min(...along.map(c => c.xyz[axis] - c.length / 2)), Math.max(...along.map(c => c.xyz[axis] + c.length / 2))]
-      }
-      const same = (what, drawn, wanted) => assert.ok(Math.abs(drawn - wanted) <= good + 1e-9, `${file}: ${what} is at ${(drawn * 1000).toFixed(1)} mm, the maker's at ${wanted * 1000}`)
-      same('the top of the shoulder', reach(['shoulder_link'], 2)[1], ends.shoulderTop)
-      same('the cap of the shoulder lift', reach(['upper_arm_link'], 2, c => c.xyz[0] === 0)[1], ends.shoulderCap)
-      // The elbow's housing and cap are of the upper arm or of the forearm; their joint is turned about the same line.
-      const elbow = movableJoints(parseUrdfChain(text)).find(j => j.name === 'elbow_joint').origin.xyz[0]
-      same('the cap of the elbow', Math.max(reach(['upper_arm_link'], 2, c => c.xyz[0] === elbow)[1], reach(['forearm_link'], 2, c => c.xyz[0] === 0)[1]), ends.elbowCap)
-      same('the start of wrist 1', reach(['wrist_1_link'], 2)[0], ends.wrist1Start)
-      same('the start of wrist 2', reach(['wrist_2_link'], 2)[0], ends.wrist2Start)
-      for (const k of [0, 1]) {
-        same(`end ${k} of wrist 1`, reach(['wrist_1_link'], 1)[k], ends.wrist1[k])
-        same(`end ${k} of wrist 2`, reach(['wrist_2_link'], 1)[k], ends.wrist2[k])
-      }
-      same('the back of wrist 3', reach(['wrist_3_link'], 2)[0], ends.wrist3)
-      assert.ok(Math.abs(reach(['wrist_3_link'], 2)[1]) < 1e-9, `${file}: wrist 3 ends at ${reach(['wrist_3_link'], 2)[1] * 1000} mm, not at the face of the tool flange`)
-      const wristX = movableJoints(parseUrdfChain(text)).find(j => j.name === 'wrist_1_joint').origin.xyz
-      assert.ok(reach(['forearm_link'], 2, c => c.xyz[0] !== 0)[1] >= wristX[2] + reach(['wrist_1_link'], 2)[0] - 1e-9, `${file}: a gap between the forearm and wrist 1`)
+  test(`${id}: the parts of the arm end where the maker's do, and nothing stands in front of the tool flange`, () => {
+    const file = ROBOT_MODELS[id].urdf
+    const text = readFileSync(path(`../${file}`), 'utf8')
+    /** How far the cylinders that lie along the link's `axis` (1 = Y, 2 = Z) reach. */
+    const reach = (/** @type {string[]} */ links, axis, keep = (/** @type {any} */ _c) => true) => {
+      const along = links.flatMap(link => cylindersOf(link, text)).filter(c => (axis === 2 ? c.rpy.every(a => a === 0) : Math.abs(c.rpy[0] - Math.PI / 2) < 1e-6) && keep(c))
+      return [Math.min(...along.map(c => c.xyz[axis] - c.length / 2)), Math.max(...along.map(c => c.xyz[axis] + c.length / 2))]
     }
+    const same = (what, drawn, wanted) => assert.ok(Math.abs(drawn - wanted) <= good + 1e-9, `${file}: ${what} is at ${(drawn * 1000).toFixed(1)} mm, the maker's at ${wanted * 1000}`)
+    same('the top of the shoulder', reach(['shoulder_link'], 2)[1], ends.shoulderTop)
+    same('the cap of the shoulder lift', reach(['upper_arm_link'], 2, c => c.xyz[0] === 0)[1], ends.shoulderCap)
+    // The elbow's housing and cap are of the upper arm or of the forearm; their joint is turned about the same line.
+    const elbow = movableJoints(parseUrdfChain(text)).find(j => j.name === 'elbow_joint').origin.xyz[0]
+    same('the cap of the elbow', Math.max(reach(['upper_arm_link'], 2, c => c.xyz[0] === elbow)[1], reach(['forearm_link'], 2, c => c.xyz[0] === 0)[1]), ends.elbowCap)
+    same('the start of wrist 1', reach(['wrist_1_link'], 2)[0], ends.wrist1Start)
+    same('the start of wrist 2', reach(['wrist_2_link'], 2)[0], ends.wrist2Start)
+    for (const k of [0, 1]) {
+      same(`end ${k} of wrist 1`, reach(['wrist_1_link'], 1)[k], ends.wrist1[k])
+      same(`end ${k} of wrist 2`, reach(['wrist_2_link'], 1)[k], ends.wrist2[k])
+    }
+    same('the back of wrist 3', reach(['wrist_3_link'], 2)[0], ends.wrist3)
+    assert.ok(Math.abs(reach(['wrist_3_link'], 2)[1]) < 1e-9, `${file}: wrist 3 ends at ${reach(['wrist_3_link'], 2)[1] * 1000} mm, not at the face of the tool flange`)
+    const wristX = movableJoints(parseUrdfChain(text)).find(j => j.name === 'wrist_1_joint').origin.xyz
+    assert.ok(reach(['forearm_link'], 2, c => c.xyz[0] !== 0)[1] >= wristX[2] + reach(['wrist_1_link'], 2)[0] - 1e-9, `${file}: a gap between the forearm and wrist 1`)
   })
 }
 
-// ── The look and the judged arm are ONE arm — every catalog row is asked, so a third
-// model cannot ship a look whose joints nobody compared (原則 #31). ──
+// ── The drawn arm and the judged arm are ONE arm — every catalog row is asked, so a third
+// model cannot bring a second shape (原則 #31). ──
+
+test('the screen, the checks and the STEP export read one shape: a row names one URDF, and the view hands that text to all (ADR-261 D5)', () => {
+  for (const model of Object.values(ROBOT_MODELS)) {
+    assert.deepEqual(Object.values(model).filter(v => typeof v === 'string' && v.endsWith('.urdf')), [model.urdf], model.id)
+  }
+  const view = readFileSync(path('./view/robotSkeleton.js'), 'utf8')
+  assert.equal(view.match(/\.urdf\?raw'/g)?.length, Object.keys(ROBOT_MODELS).length)
+  assert.match(view, /realisticUrdfText: urdfText,/)
+  assert.match(view, /armFromUrdf\(a\.id, a\.urdfText\)/)
+})
 
 for (const model of Object.values(ROBOT_MODELS)) {
-  const skeletonText = readFileSync(path(`../${model.urdf}`), 'utf8')
-  const lookText = readFileSync(path(`../${model.realisticUrdf}`), 'utf8')
-  const skeleton = parseUrdfChain(skeletonText)
-  const look = parseUrdfChain(lookText)
+  const text = readFileSync(path(`../${model.urdf}`), 'utf8')
+  const chain = parseUrdfChain(text)
 
-  test(`${model.id}: the primitive look has the skeleton's joints — names, origins, axes and limits`, () => {
-    assert.deepEqual(look.joints.map(j => j.name), skeleton.joints.map(j => j.name))
-    skeleton.joints.forEach((sj, i) => {
-      const lj = look.joints[i]
-      assert.equal(lj.type, sj.type, `${sj.name} type`)
-      assertClose(lj.origin?.xyz ?? [0, 0, 0], sj.origin?.xyz ?? [0, 0, 0], `${sj.name} xyz`, 1e-12)
-      assertClose(lj.origin?.rpy ?? [0, 0, 0], sj.origin?.rpy ?? [0, 0, 0], `${sj.name} rpy`, 1e-12)
-      if (sj.axis) assertClose(lj.axis ?? [0, 0, 0], sj.axis, `${sj.name} axis`, 1e-12)
-      // Limits are text-compared: the parser keeps only lower/upper, and the look
-      // must not carry a different arm's effort/velocity either, even though
-      // nothing reads them from it.
-      const limit = (text) => text.match(new RegExp(`<joint\\s+name="${sj.name}"[\\s\\S]*?(<limit\\b[^>]*>)`))?.[1]
-      assert.equal(limit(lookText), limit(skeletonText), `${sj.name} limit`)
-    })
-  })
-
-  test(`${model.id}: forward kinematics of the primitive look land the flange where the skeleton's does`, () => {
-    const a = forwardKinematics({ joints: movableJoints(skeleton) }, restPoseToQ({ joints: movableJoints(skeleton) }, ROBOT_REST_POSE))
-    const b = forwardKinematics({ joints: movableJoints(look) }, restPoseToQ({ joints: movableJoints(look) }, ROBOT_REST_POSE))
-    assertClose([b.position.x, b.position.y, b.position.z], [a.position.x, a.position.y, a.position.z], 'flange position', 1e-12)
-    const dot = a.quaternion.x * b.quaternion.x + a.quaternion.y * b.quaternion.y + a.quaternion.z * b.quaternion.z + a.quaternion.w * b.quaternion.w
-    assert.ok(Math.abs(Math.abs(dot) - 1) < 1e-12, `flange orientation mismatch (|dot|=${Math.abs(dot)})`)
-  })
-
-  test(`${model.id}: the primitive look ships no mesh — cylinders only (D6: no vendor geometry)`, () => {
-    assert.equal(/<mesh\b/.test(lookText), false)
-    assert.ok((lookText.match(/<cylinder\b/g) ?? []).length > 0)
+  test(`${model.id}: the arm ships no mesh — cylinders only (D6: no vendor geometry)`, () => {
+    assert.equal(/<mesh\b/.test(text), false)
+    assert.ok((text.match(/<cylinder\b/g) ?? []).length > 0)
   })
 
   test(`${model.id}: the tool flange's face sits on tool0 — the last link's visuals end at z = 0`, () => {
-    const lastJoint = skeleton.joints[skeleton.joints.length - 1].name
-    const lastLink = lookText.match(new RegExp(`<joint\\s+name="${lastJoint}"[\\s\\S]*?<child\\s+link="([^"]+)"`))[1]
-    const block = lookText.match(new RegExp(`<link\\s+name="${lastLink}"\\s*>([\\s\\S]*?)</link>`))[1]
+    const lastJoint = chain.joints[chain.joints.length - 1].name
+    const lastLink = text.match(new RegExp(`<joint\\s+name="${lastJoint}"[\\s\\S]*?<child\\s+link="([^"]+)"`))[1]
+    const block = text.match(new RegExp(`<link\\s+name="${lastLink}"\\s*>([\\s\\S]*?)</link>`))[1]
     const tops = [...block.matchAll(/<visual>([\s\S]*?)<\/visual>/g)].map(([, v]) => {
       const z = attrNums(v.match(/<origin\b[^>]*>/)[0], 'xyz')[2]
       const len = Number(v.match(/length="([^"]+)"/)[1])
@@ -289,14 +285,14 @@ function coloursOf(urdfText) {
 }
 
 test('the housing of the shoulder lift starts past the axis of the turning one: no piece of it comes out at the back', () => {
-  for (const { id, realisticUrdf } of Object.values(ROBOT_MODELS)) {
-    const text = readFileSync(path(`../${realisticUrdf}`), 'utf8')
+  for (const { id, urdf } of Object.values(ROBOT_MODELS)) {
+    const text = readFileSync(path(`../${urdf}`), 'utf8')
     for (const c of uprightCylinders('upper_arm_link', text)) assert.ok(c.from >= 0, `${id}: a housing of the upper arm starts ${-c.from * 1000} mm behind the shoulder's axis`)
   }
 })
 
 test('the looks share their colours, each stands out from the backdrop, and the hue of "it touches here" is on the base alone', () => {
-  const looks = Object.values(ROBOT_MODELS).map(m => readFileSync(path(`../${m.realisticUrdf}`), 'utf8'))
+  const looks = Object.values(ROBOT_MODELS).map(m => readFileSync(path(`../${m.urdf}`), 'utf8'))
   const colours = coloursOf(looks[0])
   for (const text of looks) {
     assert.deepEqual(coloursOf(text), colours)
@@ -313,6 +309,6 @@ test('the looks share their colours, each stands out from the backdrop, and the 
 
 test("no manufacturer's 3D data is shipped: public/robot holds URDFs of cylinders and nothing else (ADR-261)", () => {
   const files = readdirSync(path('../public/robot'), { recursive: true }).map(String).sort()
-  assert.deepEqual(files, Object.values(ROBOT_MODELS).flatMap(m => [m.urdf, m.realisticUrdf]).map(f => f.replace('public/robot/', '')).sort())
+  assert.deepEqual(files, Object.values(ROBOT_MODELS).map(m => m.urdf).map(f => f.replace('public/robot/', '')).sort())
   for (const file of files) assert.equal(/<mesh\b/.test(readFileSync(path(`../public/robot/${file}`), 'utf8')), false, `${file} names a mesh`)
 })

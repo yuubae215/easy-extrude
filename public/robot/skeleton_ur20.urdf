@@ -29,30 +29,59 @@
   JOINT LIMITS: position / effort / velocity from the same package,
   config/ur20/joint_limits.yaml (which cites the UR20 e-Series user manual 5.14).
 
+  ONE SHAPE (ADR-261 D5): the screen draws these cylinders, the checks judge them and
+  the STEP export writes them. There is no second file for the look, so a picture that
+  clears a thing and a check that says it touches cannot both stand.
+
+  COLOURS (chosen by the owner, 2027-01-01): white housings and tubes, violet on
+  the turning housing of the base, the elbow and the caps, and yellow on the ring
+  of the base alone, because yellow is what the app marks a touch with. The last
+  joint stays white: the tool's Z axis beside it is drawn in nearly the same
+  violet. A colour is written the way URDFLoader reads it, linear; the hex is the
+  same colour as a screen shows it.
+
+  FLANGE: the tool flange's face sits exactly on wrist_3_link's origin (tool0),
+  +Z out of the face, so a tool drawn from the tcp mount starts on the metal.
+
   Joint names match the UR convention, so the same rest pose and joint payloads
   apply to both models.
 -->
 <robot name="ur20_skeleton">
 
-  <material name="base_gray">
-    <color rgba="0.28 0.30 0.33 1"/>
+  <material name="body_white">
+    <color rgba="0.839 0.855 0.888 1"/>  <!-- #eceef2 -->
   </material>
-  <material name="link_blue">
-    <color rgba="0.38 0.56 0.86 1"/>
+  <material name="joint_violet">
+    <color rgba="0.195 0.175 0.624 1"/>  <!-- #7a74cf -->
   </material>
-  <material name="joint_dark">
-    <color rgba="0.20 0.22 0.26 1"/>
+  <material name="base_yellow">
+    <color rgba="0.807 0.546 0.042 1"/>  <!-- #e8c33a -->
   </material>
-  <material name="flange_orange">
-    <color rgba="0.95 0.55 0.15 1"/>
+  <material name="flange_metal">
+    <color rgba="0.262 0.283 0.319 1"/>  <!-- #8c9199 -->
   </material>
 
-  <!-- ── base_link: mounting can, up to the shoulder-pan joint (d1) ── -->
+  <!-- ── base_link: floor plate, base column, yellow ring, seam below the shoulder ── -->
   <link name="base_link">
     <visual>
-      <origin xyz="0 0 0.054" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.1225" length="0.108"/></geometry>
-      <material name="base_gray"/>
+      <origin xyz="0 0 0.009" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.1225" length="0.018"/></geometry>
+      <material name="joint_violet"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.048" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.1" length="0.06"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.081" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.094" length="0.006"/></geometry>
+      <material name="base_yellow"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.096" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.091" length="0.024"/></geometry>
+      <material name="joint_violet"/>
     </visual>
   </link>
 
@@ -64,11 +93,12 @@
     <limit lower="-6.2832" upper="6.2832" effort="738" velocity="2.0944"/>
   </joint>
 
+  <!-- shoulder_link: the rotating J1 housing, meeting the J2 housing -->
   <link name="shoulder_link">
     <visual>
-      <origin xyz="0 0 -0.0215" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.091" length="0.225"/></geometry>
-      <material name="link_blue"/>
+      <origin xyz="0 0 -0.0185" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.091" length="0.2196"/></geometry>
+      <material name="joint_violet"/>
     </visual>
   </link>
 
@@ -80,23 +110,46 @@
     <limit lower="-6.2832" upper="6.2832" effort="738" velocity="2.0944"/>
   </joint>
 
-  <!-- upper_arm_link: knuckle + bone spanning a2 along -X at z = 0.260, thicker for the
-       first 200 mm -->
+  <!-- upper_arm_link: J2 housing along the lift axis, its cap and ring, and the
+       upper-arm tube spanning a2 along -X on the tube plane z = 0.260. The housing is as
+       thick as J1's, so it starts just past J1's axis: begun before it, its white would
+       come out through the violet on the far side. The tubes run to the elbow's axis for the
+       same reason, or their flat ends show beside it. -->
   <link name="upper_arm_link">
     <visual>
-      <origin xyz="0 0 0.1765" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.091" length="0.353"/></geometry>
-      <material name="joint_dark"/>
+      <origin xyz="0 0 0.166" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.091" length="0.322"/></geometry>
+      <material name="body_white"/>
     </visual>
     <visual>
-      <origin xyz="-0.431 0 0.26" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.0755" length="0.862"/></geometry>
-      <material name="link_blue"/>
+      <origin xyz="0 0 0.34" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0905" length="0.026"/></geometry>
+      <material name="joint_violet"/>
     </visual>
     <visual>
-      <origin xyz="-0.1 0 0.26" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.091" length="0.2"/></geometry>
-      <material name="link_blue"/>
+      <origin xyz="0 0 0.321" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.092" length="0.012"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.125 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.091" length="0.09"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.18 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0855" length="0.02"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.2025 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0805" length="0.025"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.536 0 0.26" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0755" length="0.642"/></geometry>
+      <material name="body_white"/>
     </visual>
   </link>
 
@@ -108,35 +161,68 @@
     <limit lower="-3.1416" upper="3.1416" effort="433" velocity="2.618"/>
   </joint>
 
-  <!-- forearm_link: elbow knuckle, bone spanning a3 along -X at z = 0.043 and narrowing
-       toward the wrist (three cylinders in a row), then the
-       wrist end: from the far side of the bone (z = -0.012) up to where wrist 1
-       plane (z = 0.201) at wrist_1 -->
+  <!-- forearm_link: elbow housing joining both tube planes (z 0.260 and 0.043),
+       the forearm tube spanning a3, and the rise to the wrist plane (d4 = 0.201) -->
   <link name="forearm_link">
     <visual>
-      <origin xyz="0 0 0.15" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.0755" length="0.376"/></geometry>
-      <material name="joint_dark"/>
+      <origin xyz="0 0 0.162" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0755" length="0.352"/></geometry>
+      <material name="joint_violet"/>
     </visual>
     <visual>
-      <origin xyz="-0.36435 0 0.043" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.055" length="0.7287"/></geometry>
-      <material name="link_blue"/>
+      <origin xyz="0 0 -0.026" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.075" length="0.024"/></geometry>
+      <material name="body_white"/>
     </visual>
     <visual>
-      <origin xyz="-0.27 0 0.043" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.062" length="0.18"/></geometry>
-      <material name="link_blue"/>
+      <origin xyz="0 0 -0.008" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.0765" length="0.012"/></geometry>
+      <material name="body_white"/>
     </visual>
     <visual>
-      <origin xyz="-0.09 0 0.043" rpy="0 1.570796327 0"/>
-      <geometry><cylinder radius="0.0755" length="0.18"/></geometry>
-      <material name="link_blue"/>
+      <origin xyz="-0.0725 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0755" length="0.135"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.1525 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0705" length="0.025"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.1775 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0665" length="0.025"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.21 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.063" length="0.04"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.265 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0595" length="0.07"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.36 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0565" length="0.12"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.485 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.054" length="0.13"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="-0.63 0 0.043" rpy="0 1.570796327 0"/>
+      <geometry><cylinder radius="0.0515" length="0.16"/></geometry>
+      <material name="body_white"/>
     </visual>
     <visual>
       <origin xyz="-0.7287 0 0.0565" rpy="0 0 0"/>
       <geometry><cylinder radius="0.05" length="0.137"/></geometry>
-      <material name="link_blue"/>
+      <material name="body_white"/>
     </visual>
   </link>
 
@@ -148,18 +234,27 @@
     <limit lower="-6.2832" upper="6.2832" effort="107" velocity="3.6652"/>
   </joint>
 
-  <!-- wrist_1_link: the housing of J4, from the forearm up to the joint, and that of J5
-       along -Y to where wrist 2 begins; its corner stands out behind the joint (+Y) -->
+  <!-- wrist_1_link: J4 housing, and the J5 side of it along -Y with its ring and cap -->
   <link name="wrist_1_link">
     <visual>
       <origin xyz="0 0 -0.04" rpy="0 0 0"/>
       <geometry><cylinder radius="0.05" length="0.08"/></geometry>
-      <material name="joint_dark"/>
+      <material name="body_white"/>
     </visual>
     <visual>
-      <origin xyz="0 -0.0145 0" rpy="1.570796327 0 0"/>
-      <geometry><cylinder radius="0.05" length="0.131"/></geometry>
-      <material name="link_blue"/>
+      <origin xyz="0 -0.0215 0" rpy="1.570796327 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.117"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.04 0" rpy="1.570796327 0 0"/>
+      <geometry><cylinder radius="0.051" length="0.006"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0.047 0" rpy="1.570796327 0 0"/>
+      <geometry><cylinder radius="0.0495" length="0.008"/></geometry>
+      <material name="joint_violet"/>
     </visual>
   </link>
 
@@ -171,17 +266,27 @@
     <limit lower="-6.2832" upper="6.2832" effort="107" velocity="3.6652"/>
   </joint>
 
-  <!-- wrist_2_link: the same again, toward wrist 3 (+Y), with its corner behind (-Y) -->
+  <!-- wrist_2_link: J5 housing, and the J6 side of it along +Y with its ring and cap -->
   <link name="wrist_2_link">
     <visual>
       <origin xyz="0 0 -0.03965" rpy="0 0 0"/>
       <geometry><cylinder radius="0.05" length="0.0793"/></geometry>
-      <material name="joint_dark"/>
+      <material name="body_white"/>
     </visual>
     <visual>
-      <origin xyz="0 0.0226 0" rpy="1.570796327 0 0"/>
-      <geometry><cylinder radius="0.05" length="0.1512"/></geometry>
-      <material name="link_blue"/>
+      <origin xyz="0 0.0296 0" rpy="1.570796327 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.1372"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="0 -0.042 0" rpy="1.570796327 0 0"/>
+      <geometry><cylinder radius="0.051" length="0.006"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="0 -0.049 0" rpy="1.570796327 0 0"/>
+      <geometry><cylinder radius="0.0495" length="0.008"/></geometry>
+      <material name="joint_violet"/>
     </visual>
   </link>
 
@@ -193,18 +298,23 @@
     <limit lower="-6.2832" upper="6.2832" effort="107" velocity="3.6652"/>
   </joint>
 
-  <!-- wrist_3_link: all of it lies behind the tool flange's face, which is this link's
-       origin (tool0, +Z out of the face) -->
+  <!-- wrist_3_link: J6 housing behind the flange, its ring, and the metal tool
+       flange whose face is this link's origin (tool0, +Z out of the face) -->
   <link name="wrist_3_link">
     <visual>
-      <origin xyz="0 0 -0.03555" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.05" length="0.0411"/></geometry>
-      <material name="joint_dark"/>
+      <origin xyz="0 0 -0.03805" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.05" length="0.0361"/></geometry>
+      <material name="body_white"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 -0.0175" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.051" length="0.005"/></geometry>
+      <material name="body_white"/>
     </visual>
     <visual>
       <origin xyz="0 0 -0.0075" rpy="0 0 0"/>
       <geometry><cylinder radius="0.05" length="0.015"/></geometry>
-      <material name="flange_orange"/>
+      <material name="flange_metal"/>
     </visual>
   </link>
 

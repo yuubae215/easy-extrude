@@ -23,7 +23,7 @@ Read these before evaluating:
 
 - [ ] `CuboidModel.js` contains **only pure functions** — no `this`, no side effects, no Three.js imports.
 - [ ] `SceneModel.js` holds state only — no DOM access, no Three.js scene manipulation.
-- [ ] `SceneService.js` is the sole entry point for entity creation, CRUD, and `extrudeSketch`. Controllers do not create entities directly.
+- [ ] `SceneService.js` is the sole entry point for entity creation, CRUD, and `extrudeProfile`. Controllers do not create entities directly.
 - [ ] View classes (`MeshView`, `UIView`, `SceneView`, etc.) do not mutate domain state directly.
 - [ ] `AppController` handles input and view coordination only — no domain logic.
 
@@ -42,13 +42,13 @@ Read these before evaluating:
 
 #### D. DDD / Entity Contracts (CODE_CONTRACTS §1, ADR-009–012)
 
-- [ ] Type dispatch uses `instanceof Sketch` / `instanceof Cuboid` — not a `dimension` property.
-- [ ] `Sketch.extrude()` returns a new `Cuboid` and does not mutate `Sketch` itself.
-- [ ] `SceneService.extrudeSketch()` is used for the entity swap (not direct `_objects` mutation).
-- [ ] `Cuboid` always exposes: `faces: Face[6]`, `edges: Edge[12]`, `move()`, `extrudeFace()`.
-- [ ] `ImportedMesh` has no `corners` / vertex graph; code that iterates selected objects and accesses `.corners` guards with `selObj.corners` or `instanceof ImportedMesh`.
-- [ ] `MeasureLine` holds `p1`/`p2` (`THREE.Vector3`) + `MeasureLineView`. It has no vertex/edge/face graph and must be excluded from `collectSnapTargets` and `_hitAnyObject` raycasting.
-- [ ] Edit Mode and Grab are blocked for both `ImportedMesh` and `MeasureLine`; blocks emit a toast before returning.
+- [ ] Type dispatch uses `instanceof Profile` / `instanceof Solid` — not a `dimension` property.
+- [ ] `Profile.extrude()` returns a new `Solid` and does not mutate `Profile` itself.
+- [ ] `SceneService.extrudeProfile()` is used for the entity swap (not direct `_objects` mutation).
+- [ ] `Solid` always exposes: `faces: Face[6]`, `edges: Edge[12]`, `move()`, `extrudeFace()`.
+- [ ] `ImportedMesh` has no vertex/edge/face graph; its `corners` are the 8 corners of its box. Code that needs faces or edges guards with `instanceof ImportedMesh`.
+- [ ] `MeasureLine` holds `p1`/`p2` (`THREE.Vector3`) + `MeasureLineView`. It has no vertex/edge/face graph and must be excluded from `collectSnapTargets` and `HitTestService.hitAnyObject()` raycasting.
+- [ ] What a kind cannot do is decided by `src/view/ChromeGates.js` and said with its reason (a toast or a locked button): `ImportedMesh` can be moved and turned but not edited; a distance `MeasureLine` can be grabbed and has the 1D edit, a line measured on an edge or between faces cannot.
 - [ ] Every method called via `_meshView` in `AppController` exists as a no-op on `MeasureLineView` (see CODE_CONTRACTS §1 — MeasureLineView No-Op Interface Completeness for the full required list).
 
 #### E. Event / Observable Contracts (ADR-013)
@@ -69,18 +69,12 @@ Read these before evaluating:
 
 #### H. Mobile Toolbar Slots (CODE_CONTRACTS §3)
 
-- [ ] Every mode exposes exactly **4 slots** (matching the widest mode, Edit 3D).
+- [ ] Every state shows exactly **six equal slots**, built only through `toolbarRow({ first, tools, last })` (ADR-204).
 
-| Mode | Slot 1 | Slot 2 | Slot 3 | Slot 4 |
-|------|--------|--------|--------|--------|
-| Object | Add | Edit | Delete | Stack |
-| Edit 2D sketch | ← Object | Extrude | *(spacer)* | *(spacer)* |
-| Edit 2D extrude | Confirm | Cancel | *(spacer)* | *(spacer)* |
-| Edit 3D | ← Object | Vertex | Edge | Face |
-| Grab active | Confirm | Stack | Cancel | *(spacer)* |
+What each state puts in them: the table in `docs/code_contracts/ui_layout.md` § Mobile Toolbar Stability.
 
-- [ ] Slots that are absent for a given mode use `{ spacer: true }` (not conditional rendering), so toolbar width never changes.
-- [ ] Grab, Edit are disabled for `ImportedMesh` and `MeasureLine`. Delete remains enabled for all types.
+- [ ] A slot a state leaves empty stays as an empty slot (not conditional rendering), so the row never moves.
+- [ ] What a kind cannot do is locked in its place with its reason (`ChromeGates`), never left out.
 
 #### I. Vite / Build Config
 

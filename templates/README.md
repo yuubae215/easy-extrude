@@ -25,3 +25,4 @@
 
 - `bin-picking-thin-container/` - 薄型コンテナ + ランダム平置きワークの grasp search
   (上面 top-down 把持。壁・隣接ワークは球近似)。
+- `single-arm-pedestal-cell/` - 腕がペデスタルにめり込む配置の grasp search (ADR-145)。

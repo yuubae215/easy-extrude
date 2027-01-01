@@ -9,7 +9,7 @@ grasp-search backend was co-located (2026-07), the repository is a
 > granularity** and delegates per-file inventories to the layer READMEs
 > (`src/*/README.md`, `core/README.md`, `server/src/*/README.md`). Keyword →
 > "read first" lookup lives in `docs/NAVIGATION.md`; decision history lives in
-> `docs/adr/README.md` (ADR-001 … ADR-080). Do not re-grow a per-file listing
+> `docs/adr/README.md`. Do not re-grow a per-file listing
 > here — it drifts.
 
 ---
@@ -18,20 +18,30 @@ grasp-search backend was co-located (2026-07), the repository is a
 
 | Layer | Location | Responsibility |
 |-------|----------|----------------|
-| **Frontend** | `src/` (+ `schema/`, `examples/`, `cli/`) | Browser 3D editor; Layout/Context DSL public schemas, compilers, validators; deterministic core (`SynonymQuotient`, `CanonicalForm`) |
-| **Contract** | `packages/grasp-contract` (in-repo neutral canonical source — absorbed from the former git submodule, ADR-082) | BFF ⇄ core-API I/O JSON Schema + `contractVersion` (ADR-074) |
-| **Backend** | `server/` (BFF) + `core/` (Python judgement engine + FastAPI, uv-managed) | Constraint *solving*: candidate generation → reach/IK/collision filters → weighted scoring (ADR-075/076); propose-only recommendation lane (ADR-077); bin-picking scene layer (ADR-078) |
+| **Frontend** | `src/` (+ `schema/`, `examples/`, `cli/`, `mcp/`) | Browser 3D editor; Layout/Context DSL public schemas, compilers, validators; deterministic core (`SynonymQuotient`, `CanonicalForm`) |
+| **Contract** | `packages/grasp-contract` (in-repo neutral canonical source — absorbed from the former git submodule, ADR-082); `packages/proof-contract` | BFF ⇄ core-API I/O JSON Schema + `contractVersion` (ADR-074); what a proof function is asked and answers (ADR-259) |
+| **Backend** | `server/` (BFF) + `core/` (Python judgement engine + FastAPI, uv-managed) | Constraint *solving*: candidate generation → reach/IK/collision filters → weighted scoring (ADR-075/076); propose-only recommendation lane (ADR-077); bin-picking scene layer (ADR-078); criteria hearing lane (ADR-165 D6) |
 
 Invariants (see `CLAUDE.md` §スコープ境界 for the enforcement rules):
 
-- `src/` never contains solvers (IK / collision / reach / grasp stability).
-  The frontend *declares* predicate names in the DSL and *displays* results
-  received over the contract. There is no `src/` → `core/` import path.
+- **Where a computation goes is decided by its weight alone** (ADR-176). The
+  default is `src/`; one moves to `core/` only when it was *measured* to be
+  heavy (a response over 300 ms, repeated long tasks over 50 ms while the person
+  works, or it cannot run on the device), and after a Web Worker or the WASM
+  lane was considered. So `src/robotics/` does hold IK, reach and collision; a
+  computation both sides need has one source, and the other side is a
+  derivation bound by the shared fixtures in `fixtures/cross-language/`.
+- There is no `src/` → `core/` import path: crossing is HTTP + contract. An
+  answer found in the frontend is shown as the frontend's, never as the
+  engine's verdict.
 - **decide / propose verb boundary** (ADR-056/077): equivalence is *decided*
   by the frontend deterministic core; embeddings only *propose/rank* in
   `core/recommendation/` and never return a truth value.
-- The contract is never edited in this repo — change it upstream and bump
-  `contractVersion` (mismatch is rejected with 400 at the core API, ADR-074).
+- The contract's source of truth is `packages/grasp-contract` in this repo. A
+  **response** change is a version bump: Schema + `contract-version.json` + both
+  sides' derivation and conformance tests in one PR (a mismatch is rejected with
+  400 at the core API, ADR-074/082). An optional addition to a **request** needs
+  no bump (ADR-083/084).
 
 ## Repository Layout
 
@@ -43,17 +53,23 @@ easy-extrude/
   templates/         # Hand-written complete DSL templates = backend acceptance
                      #   fixtures (consumed by core/tests/test_templates.py)
   cli/               # `pnpm layout` CLI: compile / import / interpret (ADR-045), check (ADR-197 D8)
+  mcp/               # MCP server: an AI tries values and leaves sets in a copy (ADR-263)
   server/            # BFF (Node/Express): scenes DB, WS geometry,
                      #   grasp proxy → core API (ADR-015/017/074)
   core/              # Python judgement engine + FastAPI HTTP boundary
-                     #   (engine / api / contract / recommendation / scene)
+                     #   (engine / api / contract / criteria / recommendation / scene)
   packages/
     grasp-contract/  # Neutral I/O contract (@easy-extrude/grasp-contract, in-repo — ADR-082)
     proof-contract/  # What a proof function is asked and answers (ADR-259)
-    proof-rapier/    # The first proof function: is this pose clear, by Rapier (WASM, ADR-259)
+    proof-rapier/    # The first proof function: is this pose clear, is there room between two things; by Rapier (WASM, ADR-259, ADR-262)
   wasm-engine/       # Rust → wasm geometry engine (ADR-027)
   robotics-wasm/     # C++ KDL + ruckig → wasm build lane (ADR-053 §11)
+  tools/             # Development tools: screencast (ADR-160), looks = the shapes boxes wear (ADR-264)
   e2e/               # Playwright smoke tests (ADR-064 Phase 4)
+  fixtures/          # Inputs shared by tests: cross-language/, old-files/, step/
+  mocks/             # graspStub: the grasp API without a backend (`pnpm dev:stub`)
+  public/            # Robot models and their licences, the service worker
+  scripts/           # Generators (types, help) and the checks CI runs
   docs/              # This file, NAVIGATION, ADRs, contracts, philosophy
 ```
 
@@ -64,24 +80,31 @@ src/
   main.js       # Entry point: assembles MVC and calls start()
   domain/       # Pure entities: Solid, Profile, MeasureLine, CoordinateFrame,
                 #   ImportedMesh, AnnotatedLine/Region/Point, SpatialLink,
-                #   IFCClassRegistry, PlaceTypeRegistry
+                #   and the pure rules about them: relations (arrangement*),
+                #   placement, grasp (grasp*), robots (robot*), what is moved
+                #   (transfer*, flow*, traffic), zones, measurement, selection
   graph/        # Geometry graph primitives: Vertex, Edge, Face (ADR-012)
   model/        # CuboidModel (pure geometry fns) + SceneModel (aggregate root)
-  core/         # Dependency-free infra: EventEmitter, StateMachine,
-                #   editorStates + states/ (operation FSM, ADR-039)
-  command/      # Undo/redo command classes — one per operation (ADR-022);
+  core/         # EventEmitter, StateMachine, editorStates (no imports) +
+                #   states/ (drag states of the operation FSM, ADR-039)
+  command/      # Undo/redo command factories — one per operation (ADR-022);
                 #   includes context-doc commands (ApproveDecision, DocEdit, …)
-  service/      # Application services: SceneService, SceneSerializer (v1.3),
+  service/      # Application services: SceneService, SceneSerializer (v1.5),
                 #   Scene{Exporter,Importer}, CommandStack, BffClient,
-                #   ContextService, RoboticsService, GeometryEngine, …
-  layout/       # Layout DSL v1.0: schema consts, validator, compiler (ADR-045),
+                #   ContextService, RoboticsService, GeometryEngine,
+                #   Step{Reader,Exporter}, FlowExporter, worker clients, …
+  layout/       # Layout DSL v1.1: schema consts, validator, compiler (ADR-045),
                 #   decompiler = scene→DSL inverse up to normal form (ADR-055)
-  context/      # Context DSL v0.4 pure layer: compiler/validator, DocBuilder,
+  context/      # Context DSL v0.7 pure layer: compiler/validator, DocBuilder,
                 #   RequirementGraph, PredicateEngine, CanonicalForm,
-                #   SynonymQuotient, intake/wizard/parametric catalogs
-                #   (ADR-046/049/050/051/052/056/058/063)
-  robotics/     # Pure robotics measurement: Kinematics (FK), Collision,
-                #   ComputeBackend (ADR-053)
+                #   SynonymQuotient, intake/wizard/parametric catalogs,
+                #   the checks of an arm, a grip and a camera (*Preconditions),
+                #   values tried together (ManyTrial*), equipment, outcomes
+                #   (ADR-046/049/050/051/052/056/058/063/215/254/258)
+  robotics/     # Pure robotics: FK and closed-form IK (Kinematics,
+                #   urKinematics), Collision, grips and approaches, the cycle
+                #   and its time and loads, ComputeBackend (ADR-053/147/176)
+  step/         # Writes STEP files: one read earlier, or solids (ADR-246)
   engine/       # Committed wasm artifacts: wasm/ (Rust), robotics-wasm/ (C++)
   schema/       # Conformance tests binding DSLs to schema/*.schema.json
   view/         # Three.js + DOM views; paired `*Math.js` pure-computation
@@ -91,12 +114,15 @@ src/
                 #   Feedback primitives, Onboarding tour, …)
   store/        # uiStore (zustand) — React-side UI state bridge
   theme/        # Design tokens + motion.js (single reduced-motion boundary)
-  controller/   # AppController + ContextController, GraspController,
+  controller/   # AppController + one controller per concern (Context, Grasp,
+                #   Arrangement, ManyTrial, Equipment, StepImport, …),
                 #   PlaceToolController (place/), handler/, snap/, HitTestService,
                 #   SelectionManager, UIStateManager
-  types/        # Branded JSDoc coordinate types: WorldVector3 / LocalVector3
+  types/        # Branded JSDoc coordinate types (WorldVector3 / LocalVector3) and
+                #   the `.d.ts` generated from schema/ (`pnpm gen:types`)
   utils/        # Small pure helpers
-  workers/      # geometry.worker.js
+  census/       # Tools of the tests that count sources; not part of the app
+  workers/      # geometry, step, meshElements, manyTrial, proof
 ```
 
 ---
@@ -108,12 +134,12 @@ Per-layer contracts (permitted/prohibited tables, ownership rules) live in
 
 | Layer | Responsibility |
 |-------|---------------|
-| **Domain** | Pure entities; no Three.js / DOM / I/O. Depends on nothing. |
+| **Domain** | Pure entities and rules; no rendering / DOM / I/O. Of Three.js, only its math types. |
 | **Model** | `CuboidModel` pure geometry functions; `SceneModel` aggregate root holding `_objects` / `_links` / `_activeId` / mode state / `editSelection`. No Three.js. |
-| **Service** | The permitted side-effect boundary: CRUD + factories, observable domain events (ADR-013), BFF I/O, world-pose cache, lock ownership. |
+| **Service** | The permitted side-effect boundary: CRUD + factories, observable domain events (ADR-013), BFF I/O, world-pose cache. |
 | **View** | Three.js + DOM side-effect sink. Pure companion `*Math.js` modules keep animation/layout math testable (pure/side-effect separation). |
 | **Components + store** | React 19 panels (Context, Grasp, Outliner, Chrome) fed via `src/store/uiStore.js` (zustand); bridged from the controller — React never reaches into the Model directly. |
-| **Controller** | Thin translation of input events into Model/Service calls and View updates; `setMode()` is the sole mode-transition entry point (ADR-008). Split by concern: App / Context / Grasp / MapMode + handler/, snap/. |
+| **Controller** | Thin translation of input events into Model/Service calls and View updates; `setMode()` is the sole mode-transition entry point (ADR-008). Split by concern: App / Context / Grasp / Arrangement / ManyTrial / … + place/, handler/, snap/. |
 
 **Visual state ownership** (ADR-008 contract): every visual flag has exactly
 one owner method — e.g. `hlMesh.visible` ← `setFaceHighlight()`,
@@ -147,7 +173,7 @@ Service → Controller communication is event-driven (`objectAdded`,
 Full-stack path for grasp search (ADR-054/074/076):
 
 ```
-UI (GraspController) → Layout DSL → BFF /api/grasp-search → core API /grasp-search
+UI (GraspController) → Layout DSL → BFF /api/grasp/search → core API /grasp-search
                                    (contract schema, contractVersion guard)
 ```
 
@@ -172,6 +198,7 @@ The type (`instanceof`) determines available operations. There is no
   vertices:     Vertex[8],     // world corners, kept in sync (_rebuildWorldCorners)
   faces:        Face[6],       // ADR-012
   edges:        Edge[12],      // ADR-012
+  innerDimensions, placedOn, flowNode, belowGradeIntent,  // declarations; null / false when nobody said
   meshView:     MeshView,
 }
 ```
@@ -194,6 +221,7 @@ The type (`instanceof`) determines available operations. There is no
   name:     string,
   vertices: Vertex[2],        // [start, end]
   edges:    Edge[1],
+  measures: { kind, from, to }, // a distance, a length or a gap, and what it is on (ADR-213)
   meshView: MeasureLineView,
 }
 ```
@@ -203,19 +231,21 @@ The type (`instanceof`) determines available operations. There is no
 {
   id:          string,
   name:        string,
-  parentId:    string,        // parent object/frame id; may be a Solid id
+  parentId:    string|null,   // parent object/frame id; may be a Solid id; null = the world
   translation: Vector3,       // local translation relative to parent
   rotation:    Quaternion,    // local rotation relative to parent (ROS RPY convention)
-  localOffset: LocalVector3[],// SE(3) handle points in local space (ADR-033)
+  localOffset: LocalVector3[],// getter: [translation], the handle a move takes (ADR-033)
+  declaredBy, robotRole, frameRole, mountedOn, hand, robotModel, transfers, camera,
+                              // declarations; null when nobody said
   meshView:    CoordinateFrameView,
 }
 ```
 World pose is derived by `SceneService._worldPoseCache` (topological sort),
 never stored on the entity. ADR-033 abolished auto-Origin frames; **ADR-037
-(body frame architecture) reinstated them** — `createSolid()` now creates a
+(body frame architecture) reinstated them** — every Solid has a
 body `Origin` frame, matching the ROS/URDF link-frame model.
 
-**ImportedMesh** (can be moved and turned, not edited): `{ id, name, meshView }` —
+**ImportedMesh** (can be moved and turned, not edited): `{ id, name, ifcClass, orientation, localCorners, original, meshView }` —
 a shape read from a STEP file on the device (ADR-217) or streamed from the server; no local graph.
 
 **AnnotatedLine / AnnotatedRegion / AnnotatedPoint** (2D map annotations,
@@ -231,19 +261,20 @@ ADR-029): LocalGeometry entities with a `placeType`
   targetId:     string,
   jointType:    string|null,  // URDF-style kinematic axis: "fixed" | "revolute" | … (ADR-038)
   semanticType: string,       // domain meaning: "mounts" | "fastened" | "aligned" |
-                              // "adjacent" | "above" | "contains" | "connects" |
-                              // "bounded_by" | "references" | "represents"
+                              // "contains" | "connects" | "bounded_by" |
+                              // "references" | "represents"
   properties:   object,
 }
 ```
 The old single `linkType` field (scene ≤ v1.2) is migrated by
-`migrateLinkType()`. `SpatialLink` is not a `SceneObject` — it lives in
+`migrateLinkType()`; the retired words `above` / `adjacent` become
+`unclaimedRelations` (ADR-168 S2-2). `SpatialLink` is not a `SceneObject` — it lives in
 `SceneModel._links` (with `_mountsIndex` / `_mountedByIndex` for O(1) lookup),
 serializes as `scene.links[]`, and renders per-frame via
 `SceneService._linkViews`.
 
 `Profile.extrude(height)` does not mutate the Profile; it returns a new
-`Solid`. `SceneService.extrudeSketch(id, height)` swaps the entities and emits
+`Solid`. `SceneService.extrudeProfile(id, height)` swaps the entities and emits
 the lifecycle events (delete → add).
 
 ---
@@ -328,11 +359,14 @@ All wires are either **contracted** (closed, versioned JSON Schema) or
 | Context DSL v0.7 | `schema/context-0.7.schema.json` | requirement context: Facts / Decisions / OpenQuestions / KPIs / regions / robotics predicates (ADR-046/049/053) + ownership / proposals / agenda (ADR-104) + end-user stance / QCD+S mix / expectation weights (ADR-165) + declared arrangements (ADR-168); compiles to Layout DSL |
 | Scene JSON v1.5 | `schema/scene-1.5.schema.json` | `SceneSerializer` round-trip; validated at BFF `/api/scenes` (ADR-064 Phase 3). Older versions are read; retired relation words become `unclaimedRelations` (ADR-168 S2-2) |
 | BFF ⇄ core API | `packages/grasp-contract` (in-repo, ADR-082) | grasp search request/response + diagnostics; `contractVersion` guarded (ADR-074/079) |
-| app ⇄ proof functions | `packages/proof-contract` | one question so far, `pose_is_clear`, and the answer with its evidence; in the browser, through a worker (ADR-259) |
+| app ⇄ proof functions | `packages/proof-contract` | two questions, `pose_is_clear` (ADR-259) and `gap_between` (ADR-262), and the answer with its evidence; in the browser. The document names the function that answers a check |
+| AI client ⇄ `mcp/` | the input schemas of the tools in `mcp/server.js` | Model Context Protocol over stdio; replies are the app's own answers as JSON text (ADR-263) |
 | ws geometry / import | declared uncontracted | declarations at `server/src/ws/sessionManager.js` / `server/src/routes/import.js` |
 
 Semantic validation stays in `src/layout/LayoutValidator.js` /
-`src/context/ContextValidator.js`; the JSON Schemas bind *shape* only.
+`src/context/ContextValidator.js`; the JSON Schemas bind *shape* only. STEP
+files are on no wire any more: the browser reads them itself (ADR-217), so what
+is left of the uncontracted wire is `server/src/ws/sessionManager.js`.
 
 ### Layout API (ADR-045)
 
@@ -342,17 +376,17 @@ External CLI and REST API for generating scenes without a browser session:
 NL text (optional, --ai)
     │  Claude API → Layout DSL   (LLM generates DSL, never code — ADR-044)
     ▼
-Layout DSL v1.0 JSON             ← encodes 5W1H (ADR-044/052)
+Layout DSL v1.1 JSON             ← encodes 5W1H (ADR-044/052)
     │  compileLayout()           (pure, src/layout/LayoutCompiler.js)
     ▼
-Scene v1.3 JSON                  ← SceneImporter-compatible
+Scene v1.5 JSON                  ← SceneImporter-compatible
     │  importFromJson()
     ▼
 SceneService domain state        ← Solid / CoordinateFrame / SpatialLink
 ```
 
 Endpoints: `POST /api/layout/compile`, `POST /api/layout/scenes`; CLI:
-`pnpm layout compile|import|interpret` (`--ai` bridges Claude API → DSL).
+`pnpm layout compile|import|interpret|check` (`--ai` bridges Claude API → DSL).
 Ref namespace for constraints: `"<ref>"` (entity), `"<ref>_origin"`
 (auto body frame, ADR-037), `"<frame.ref>"` (user-defined child CF).
 
@@ -368,14 +402,17 @@ Canonical history: `git log` + `docs/adr/README.md`. Highlights since:
 Context DSL and requirement negotiation (ADR-046…052), robotics KPI methods
 (ADR-053), grasp search UI + backend co-location (ADR-054…061, 074…079),
 rigor retrofit / CI gates / schema promotion (ADR-064), motion & playfulness
-program (ADR-065…068, 080), UX parity pass (ADR-069…073).
+program (ADR-065…068, 080), UX parity pass (ADR-069…073), relations declared in
+the document (ADR-168), checks answered in the browser (ADR-176, 195…), STEP
+read on the device (ADR-217), values tried together (ADR-215…), proof functions
+anybody can add (ADR-259).
 
 ---
 
 ## Related Documents
 
 - `docs/NAVIGATION.md` — keyword → "read first" index (+ design-change impact table)
-- `docs/adr/README.md` — ADR index (ADR-001 … ADR-080; searchable via `/adr <topic>`)
+- `docs/adr/README.md` — ADR index (searchable via `/adr <topic>`)
 - `docs/STATE_TRANSITIONS.md` — mode FSM, operation state machine (ADR-039), component lifecycles
 - `docs/SCREEN_DESIGN.md` / `docs/LAYOUT_DESIGN.md` — information architecture / UI layout
 - `docs/EVENTS.md` — domain events, keyboard/pointer events

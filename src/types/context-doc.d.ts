@@ -685,6 +685,10 @@ export interface HydratedEntity {
   placeType?: string;
   ifcClass?: string;
   dimensions?: HydratedVec;
+  /**
+   * ADR-264: the name of a finer shape drawn over this box (`src/domain/bodyLooks.js`). A picture only: the checks and the STEP export read the box. It is drawn where the box has the size the look was made for; otherwise, and for a name the program does not know, the box is drawn. Absent = the box.
+   */
+  look?: string;
   innerDimensions?: HydratedVec1;
   position?: HydratedVec;
   frames?: {
@@ -812,6 +816,44 @@ export interface HydratedEntity {
        * mm
        */
       width: number;
+    };
+    /**
+     * ADR-265: how the housing of a jaw is drawn inside its box: `links` = the fingers swing on links. A picture only, which no check reads. Absent, or a name this program does not know = fingers on a rail.
+     */
+    look?: string;
+    /**
+     * ADR-266: fingers that swing on links: their tips come further out as they close. The checks hold the part with the tips where they then are, and keep the whole way of the fingers clear. Absent = the tips stay where they are, as on a rail.
+     */
+    swing?: {
+      /**
+       * Length of the swinging link, middle to middle of its pins (mm).
+       */
+      link: number;
+      /**
+       * How much further out the tips are closed (at `minOpening`, or 0) than wide open (mm).
+       */
+      travel: number;
+    };
+    /**
+     * ADR-266: cups in rows about the flange axis, all of `cupDiameter` and `cupHeight`. All of them have to sit on the part. Absent = one cup, on the axis.
+     */
+    cups?: {
+      /**
+       * How many along the flange X.
+       */
+      x: number;
+      /**
+       * How many along the flange Y.
+       */
+      y: number;
+      /**
+       * Middle to middle along X (mm); needed where there is more than one.
+       */
+      pitchX?: number;
+      /**
+       * Middle to middle along Y (mm); needed where there is more than one.
+       */
+      pitchY?: number;
     };
     /**
      * Cup: height below the housing along the flange +Z (mm). The cup face is the TCP.
@@ -1283,7 +1325,8 @@ export interface PredicateObject {
     | "can_place"
     | "can_carry"
     | "stays_held"
-    | "joints_keep_up";
+    | "joints_keep_up"
+    | "gap_between";
   scope?: string;
   clearance?: NumOrRef;
   marginMin?: number;
@@ -1325,7 +1368,7 @@ export interface PredicateObject {
    */
   hand?: string;
   /**
-   * ADR-197: camera_sees / hand_fits, and the named form of robot_reach / collision_free — the ref of the part, a Solid with box dimensions (specification.layout).
+   * ADR-197: camera_sees / hand_fits, and the named form of robot_reach / collision_free — the ref of the part, a Solid with box dimensions (specification.layout). ADR-262: gap_between -- the first of the two things.
    */
   target?: string;
   /**
@@ -1368,6 +1411,27 @@ export interface PredicateObject {
    * ADR-214: camera_sees with a camera on a robot's tcp — how far from the surface the picture is taken, mm. Absent = the check waits for it.
    */
   lookDistance?: number | Ref;
+  /**
+   * ADR-262: gap_between -- the ref of the second thing, a Solid (specification.layout); `target` is the first.
+   */
+  other?: string;
+  /**
+   * ADR-262: gap_between -- how much room there has to be between them at least, mm. Absent = the check waits for it.
+   */
+  gap?: number | Ref;
+  /**
+   * ADR-262: gap_between -- the proof function that answers it. Its name only, never its code: a program without it cannot tell.
+   */
+  by?: {
+    /**
+     * The name of its package.
+     */
+    id: string;
+    /**
+     * The one it was first asked of. A newer one answers too.
+     */
+    version: string;
+  };
   path?: {
     x?: number;
     y?: number;

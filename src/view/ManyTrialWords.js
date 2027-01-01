@@ -9,7 +9,7 @@ import { sameValues } from '../context/ValueSets.js'
 const CHECK_SHORT = Object.freeze({
   camera_sees: 'camera sees it', hand_fits: 'hand opens enough', can_grip: 'can pick up', can_place: 'can put down', can_carry: 'can carry', stays_held: 'stays in hand', joints_keep_up: 'joints keep up',
   robot_reach: 'arm reaches', collision_free: 'touches nothing',
-  no_overlap: 'no overlap', reach_covers: 'reach covers', swept_volume: 'swept volume',
+  no_overlap: 'no overlap', reach_covers: 'reach covers', swept_volume: 'swept volume', gap_between: 'room between them',
 })
 
 /** @param {{kind: string}} check  a row of `ContextService.rowsOfMany().checks` */
@@ -29,6 +29,13 @@ export function requirementShort({ requirement: r, kpi }) {
   if (kpi === null) return { name: r.kpi?.name ?? r.constrains.join(', '), number: r.kpi?.measuredBy ? '–' : null, unit: r.kpi?.measuredBy ? r.kpi.unit ?? '' : '' }
   return { name: r.kpi.name, number: panelNumber(roundTo(kpi)), unit: r.kpi.unit ?? '' }
 }
+
+/**
+ * The number a check has measured, for its button, or null for a kind that has none. It keeps its place while it is not known.
+ * @param {{kind: string, detail?: any}} check
+ * @returns {{number: string|null, unit: string}}
+ */
+export const checkNumber = ({ kind, detail }) => (kind === 'gap_between' ? { number: detail ? panelNumber(detail.gap) : '–', unit: 'mm' } : { number: null, unit: '' })
 
 /** What is behind a requirement's answer. */
 export function requirementWhy({ requirement: r, status, kpi, needs }) {

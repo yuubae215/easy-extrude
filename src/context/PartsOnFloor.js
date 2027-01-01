@@ -20,6 +20,7 @@ import { readHold } from './GripPreconditions.js'
 import { isNextPart, layoutLyingAt } from './LyingPlaces.js'
 import { FLOW_NODE_ARRANGEMENT } from '../domain/flowNode.js'
 import { handTipZ } from '../domain/robotHand.js'
+import { handOn } from './ArmPreconditions.js'
 import { MASS_DECLARATION_STATE, resolveMassProperties } from '../domain/targetMass.js'
 import { quatMul, rotateVec3 } from '../domain/rotateVec3.js'
 import { quaternionFromBasis } from '../domain/visionCamera.js'
@@ -88,8 +89,8 @@ export function* asideFor(o, lying, index, holds) {
   const boxAt = ({ position, rotation: q }) => ({ center: arr(point(position)), axes: axesOf(turn(q)), half })
   const others = lying.places.flatMap((p, other) => (other === index ? [] : [{ other, box: boxAt(p.stand) }])), part = boxAt(lies.stand)
   const inWorld = lying.places.filter(p => p !== lies).map(p => ({ center: arr(p.stand.position), axes: axesOf(p.stand.rotation), half }))
-  const ways = waysToHold(r.hand, size, pick.gripDepth ?? 0), handLength = handTipZ(r.hand)
-  const attempts = holdsAt({ arm, base: r.base, tool: r.tool, handLength, part: { ref: o.carry.target, center: target.center, rotation, size }, obstacles, clearance: pick.clearance ?? 0, straight: pick.preGraspDistance })
+  const ways = waysToHold(r.hand, size, pick.gripDepth ?? 0)
+  const attempts = holdsAt({ arm, base: r.base, tool: r.tool, handLength: handTipZ(r.hand), closedOn: r.closedOn, part: { ref: o.carry.target, center: target.center, rotation, size }, obstacles, clearance: pick.clearance ?? 0, straight: pick.preGraspDistance })
   /** The links of the arm push nothing: they are to stay clear. */
   const armClear = (grip) => {
     for (const { line } of attempts(grip)) {
@@ -104,7 +105,7 @@ export function* asideFor(o, lying, index, holds) {
     const grip = ways[i]
     if (!armClear(grip)) continue
     const z = rotateVec3(grip.approach, rotation), x = rotateVec3(grip.closing, rotation), stands = quaternionFromBasis(x, crossOf(z, x), z), tip = plus(target.center, rotateVec3(grip.tip, rotation))
-    const hand = r.tool.map(b => {
+    const { handLength } = handOn(r, grip.width), hand = r.tool.map(b => {
       const at = rotateVec3({ x: mToMM(b.center[0]), y: mToMM(b.center[1]), z: mToMM(b.center[2]) - handLength }, stands)
       return { part: b.part, round: b.round, center: arr(point(plus(tip, at))), axes: axesOf(turn(quatMul(stands, b.rotation))), half: b.half.map(mToMM) }
     })

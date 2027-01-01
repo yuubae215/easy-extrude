@@ -1,0 +1,62 @@
+{
+  "$schema": "../schema/screencast-1.0.schema.json",
+  "version": "screencast/1.0",
+  "meta": {
+    "id": "hero-together",
+    "title": "README hero — decide the values together",
+    "description": "What this app is for in ~27s: open the cell of the template Robot Cell — Decide Together, see which requirements say no, take the change of two values that makes all of them say yes, and watch the arm run one cycle with those values. Starts and ends on the same title card so the GIF loops seamlessly.",
+    "tags": ["readme", "hero"]
+  },
+  "app": {
+    "url": "http://localhost:5173/easy-extrude/",
+    "server": {"command": "pnpm dev --port 5173 --strictPort"},
+    "viewport": {"width": 1280, "height": 720},
+    "deviceScaleFactor": 1,
+    "storage": {"ee_tour": "dismissed", "ee_onboarded": "1", "ee_home": "skip"},
+    "ready": {"text": "Start ▾"},
+    "settleMs": 800,
+    "probes": {"worldToScreen": "window.__easyExtrude.worldToScreen"}
+  },
+  "capture": {"fps": 30, "clock": "virtual", "format": "png"},
+  "style": {
+    "accent": "#ff7d2e",
+    "cursor": {"visible": true, "size": 22, "trail": true},
+    "keys": {"visible": true, "holdMs": 1200, "anchor": "bottom-center", "inset": [90, 58]},
+    "captions": {"anchor": "top-left", "inset": [260, 58]}
+  },
+  "outputs": [
+    {"format": "gif", "path": "../../../docs/media/hero-together.gif", "width": 800, "fps": 10, "quality": "draft"},
+    {"format": "mp4", "path": "../../../docs/media/hero-together.mp4", "width": 1280, "fps": 30, "quality": "high"}
+  ],
+  "steps": [
+    {"do": "title", "text": "Tutti Cell", "sub": "Robot, gripper and camera, settled together.", "duration": 1900, "enter": false},
+    {"do": "caption", "index": 1, "text": "Open a robot cell"},
+    {"do": "wait", "duration": 700},
+    {"do": "click", "target": {"text": "Start ▾"}, "duration": 700},
+    {"do": "caption", "text": null},
+    {"do": "click", "target": {"text": "From a requirements template (New Project)"}, "duration": 700},
+    {"do": "wait", "duration": 500},
+    {"do": "click", "target": {"text": "Robot Cell — Decide Together"}, "duration": 900},
+    {"do": "wait", "duration": 1500},
+    {"do": "caption", "index": 2, "text": "Camera, hand, arm: 5 of 11 say yes"},
+    {"do": "move", "to": {"selector": "[data-many-count]"}, "duration": 800},
+    {"do": "wait", "duration": 600},
+    {"do": "move", "to": {"text": "sees it", "exact": true}, "duration": 700},
+    {"do": "wait", "duration": 500},
+    {"do": "move", "to": {"text": "stays in hand", "exact": true}, "duration": 700},
+    {"do": "wait", "duration": 700},
+    {"do": "move", "to": {"text": "pick up", "exact": true}, "duration": 700},
+    {"do": "wait", "duration": 900},
+    {"do": "caption", "index": 3, "text": "Change just 2 values"},
+    {"do": "focus", "target": {"selector": "[data-many-count]"}, "zoom": 1.7, "duration": 700, "note": "the proposed change is small print on an 880 px picture"},
+    {"do": "wait", "duration": 2000},
+    {"do": "focus", "zoom": 1, "duration": 700},
+    {"do": "click", "target": {"selector": "[data-take-proposal]"}, "duration": 900},
+    {"do": "wait", "duration": 1600},
+    {"do": "caption", "index": 4, "text": "All 11 say yes. Watch it run"},
+    {"do": "click", "target": {"selector": "[data-cycle-press]"}, "duration": 1000},
+    {"do": "wait", "duration": 6500},
+    {"do": "caption", "text": null},
+    {"do": "title", "text": "Tutti Cell", "sub": "Robot, gripper and camera, settled together.", "duration": 2200, "exit": false}
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "contractVersion": 2,
+  "question": "gap_between",
+  "unit": "mm",
+  "one": { "name": "pedestal", "solids": [{ "shape": { "kind": "box", "size": { "x": 200, "y": 200, "z": 400 } }, "position": { "x": 0, "y": 0, "z": 200 }, "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 } }] },
+  "other": { "name": "bench", "solids": [{ "shape": { "kind": "box", "size": { "x": 600, "y": 800, "z": 300 } }, "position": { "x": 620, "y": 0, "z": 150 }, "rotation": { "x": 0, "y": 0, "z": 0, "w": 1 } }] },
+  "needed": 200
+}

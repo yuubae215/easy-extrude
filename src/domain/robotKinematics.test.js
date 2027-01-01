@@ -133,7 +133,7 @@ test('フランジの規約 (+Z = approach) が、フロントが実際に描く
     assert.deepEqual([x, y, rpy], [0, 0, '0 0 0'], 'フランジ面が宣言軸の外に在る — 規約か描画のどちらかが動いた')
     return { material, from: z - Number(length) / 2, to: z + Number(length) / 2 }
   })
-  const flange = parts.find(p => p.material === 'flange_orange'), body = parts.filter(p => p !== flange)
+  const flange = parts.find(p => p.material === 'flange_metal'), body = parts.filter(p => p !== flange)
   assert.ok(flange && body.length, 'ツールフランジと、その後ろの部分が要る')
   assert.ok(Math.abs(flange.to) < 1e-9, `フランジ面は tool0 に在るべき、実際は z=${flange.to}`)
   for (const p of body) assert.ok(p.to <= flange.from + 1e-9, `フランジ面は +Z 側であるべき (宣言 FLANGE_Z_IS_APPROACH)、実際は z=${p.to} まで別の部分が在る`)

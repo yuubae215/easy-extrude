@@ -7,8 +7,8 @@
   "additionalProperties": false,
   "required": ["contractVersion", "question", "status", "by", "method", "numbers", "assumes", "leavesOut"],
   "properties": {
-    "contractVersion": { "const": 1 },
-    "question": { "const": "pose_is_clear" },
+    "contractVersion": { "const": 2 },
+    "question": { "description": "The one that was asked.", "enum": ["pose_is_clear", "gap_between"] },
     "status": { "enum": ["pass", "fail", "blocked"] },
     "reason": { "description": "Why there is no answer, in words for a person.", "type": "string", "minLength": 1 },
     "by": {
@@ -28,7 +28,7 @@
       }
     },
     "numbers": {
-      "description": "For `pose_is_clear`, smallest value first: the nearest pair of names, and with it every pair that is too close.",
+      "description": "For `pose_is_clear`, smallest value first: the nearest pair of names, and with it every pair that is too close. For `gap_between`, the one gap.",
       "type": "array",
       "items": {
         "type": "object",
@@ -37,13 +37,14 @@
         "properties": {
           "name": { "const": "gap" },
           "value": { "description": "The shortest distance between the two. Below 0: how far one is in the other.", "type": "number" },
-          "needed": { "description": "More than this was asked for.", "type": "number" },
+          "needed": { "description": "`pose_is_clear`: more than this was asked for. `gap_between`: this or more.", "type": "number" },
           "unit": { "const": "mm" },
           "between": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": ["moving", "standing"],
-            "properties": { "moving": { "type": "string", "minLength": 1 }, "standing": { "type": "string", "minLength": 1 } }
+            "description": "The two names, as the question calls them.",
+            "oneOf": [
+              { "type": "object", "additionalProperties": false, "required": ["moving", "standing"], "properties": { "moving": { "type": "string", "minLength": 1 }, "standing": { "type": "string", "minLength": 1 } } },
+              { "type": "object", "additionalProperties": false, "required": ["one", "other"], "properties": { "one": { "type": "string", "minLength": 1 }, "other": { "type": "string", "minLength": 1 } } }
+            ]
           }
         }
       }

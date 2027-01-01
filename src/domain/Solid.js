@@ -70,6 +70,12 @@ export class Solid {
      */
     this.innerDimensions = null
     /**
+     * The name of the finer shape drawn over this box (ADR-264), or null = the box alone. A picture
+     * only: no check reads it. Written only by `SceneService.setLook`.
+     * @type {string|null}
+     */
+    this.look = null
+    /**
      * This Solid as a node of the material flow (ADR-181 S1) — `{ kind?, arrangement?, moving? }`,
      * frozen, or null when not declared a node. Written only by `SceneService.setFlowNode`;
      * read through `flowNodeOf()` (`src/domain/flowNode.js`).

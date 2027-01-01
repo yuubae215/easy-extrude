@@ -16,18 +16,18 @@ and keyboard shortcuts — including their specifications.
 
 | Category | Source | Delivery Path |
 |----------|--------|---------------|
-| [A] Domain events | `SceneService` | `EventEmitter.emit()` → listeners |
-| [B] Pointer events | Browser Pointer Events API | `AppController._bind*()` |
+| [A] Domain events | `SceneService`, `ContextService` | `EventEmitter.emit()` → listeners |
+| [B] Pointer events | Browser Pointer Events API | `AppController._bindEvents()` |
 | [C] Keyboard events | Browser KeyboardEvent | `AppController._onKeyDown/Up()` |
 | [D] Touch-specific events | Browser + long-press timer | `AppController` (touch paths) |
-| [E] UI events | DOM `click` / `change` | `UIView` / `OutlinerView` callbacks |
+| [E] UI events | React components | callbacks registered in `uiStore` (`registerCallback`), through `UIViewBridge` / `OutlinerBridge` or by a controller itself |
 
 ---
 
 ## [A] Domain Events (SceneService.emit)
 
 `SceneService` extends `EventEmitter` and notifies subscribers (primarily
-`AppController` and `OutlinerView`) of entity lifecycle changes.
+`AppController`, which passes them to `OutlinerBridge`) of entity lifecycle changes.
 
 ### objectAdded
 
@@ -37,10 +37,10 @@ emit('objectAdded', entity)
 
 | Item | Description |
 |------|-------------|
-| Payload | `entity: Solid | Profile | MeasureLine | CoordinateFrame | ImportedMesh` |
-| Fired when | `createCuboid()`, `createProfile()`, `createImportedMesh()`, `createMeasureLine()`, `createCoordinateFrame()`, `duplicateCuboid()`, `extrudeSketch()` |
-| Primary receivers | `OutlinerView.addObject()` — adds a row to the Outliner |
-| Side effects | For CoordinateFrame, also updates parent object visibility logic |
+| Payload | `entity: Solid | Profile | MeasureLine | CoordinateFrame | ImportedMesh | AnnotatedLine | AnnotatedRegion | AnnotatedPoint` |
+| Fired when | every factory (`createSolid()`, `createProfile()`, `createImportedMesh()`, `addImportedShape()`, `createMeasureLine()`, `createCoordinateFrame()`, `createWorldFrame()`, `createAnnotated*()`), `duplicateSolid()`, `extrudeProfile()`, `reattachObject()`, and each entity of a loaded or imported scene |
+| Primary receivers | `OutlinerBridge.addObject()` — adds a row to the Outliner |
+| Side effects | For a CoordinateFrame, the robot roster is read again; the grasp relations are re-derived |
 
 ### objectRemoved
 
@@ -52,7 +52,7 @@ emit('objectRemoved', id, entity)
 |------|-------------|
 | Payload | `id: string`, `entity` (additive 2nd arg, ADR-065 Phase 2 volume revision — the just-removed entity, still readable thanks to soft delete; existing 1-arg subscribers are unaffected) |
 | Fired when | `deleteObject()`, `detachObject()`, `extrudeProfile()` (Profile→Solid swap), `_clearScene()` |
-| Primary receivers | `OutlinerView.removeObject()` — removes a row from the Outliner; `AppController` lifecycle-effect anchor capture (`boundsOf(entity.corners)`) |
+| Primary receivers | `OutlinerBridge.removeObject()` — removes a row from the Outliner; `AppController` lifecycle-effect anchor capture (`boundsOf(entity.corners)`) |
 | Note | In `_clearScene()`, `objectRemoved` must be emitted for each object BEFORE replacing `this._model` |
 
 ### objectRenamed
@@ -65,7 +65,7 @@ emit('objectRenamed', id, newName)
 |------|-------------|
 | Payload | `id: string`, `newName: string` |
 | Fired when | `renameObject()` |
-| Primary receivers | `OutlinerView.setObjectName()`, `AppController` (status update) |
+| Primary receivers | `OutlinerBridge.setObjectName()`, `AppController` (status update) |
 
 ### robotRoleChanged
 
@@ -101,8 +101,8 @@ emit('activeChanged', id)
 | Item | Description |
 |------|-------------|
 | Payload | `id: string | null` |
-| Fired when | `setActiveObject()` |
-| Primary receivers | `OutlinerView.setActive()` — updates Outliner highlight |
+| Fired when | `setActiveObject()`; `extrudeProfile()` when the profile was the active one |
+| Primary receivers | `OutlinerBridge.setActive()` — updates Outliner highlight |
 
 ### geometryApplied
 
@@ -113,8 +113,8 @@ emit('geometryApplied', { objectId })
 | Item | Description |
 |------|-------------|
 | Payload | `{ objectId: string }` |
-| Fired when | After STEP geometry is received and applied via WebSocket |
-| Primary receivers | `AppController` — camera fit (`fitCameraToSphere()`), hide progress indicator |
+| Fired when | After geometry from the server's Geometry Service is received and applied via WebSocket. A STEP file does not come this way: it is read on the device (ADR-217) |
+| Primary receivers | `AppController` — camera fit (`fitCameraToSphere()`) |
 
 ### geometryError
 
@@ -131,14 +131,48 @@ emit('geometryError', { objectId, message })
 ### wsConnected / wsDisconnected
 
 ```
-emit('wsConnected', {})
-emit('wsDisconnected', {})
+emit('wsConnected')
+emit('wsDisconnected')
 ```
 
 | Item | Description |
 |------|-------------|
-| Fired when | `WsChannel` WebSocket `open` / `close` events |
+| Fired when | `openGeometryChannel()` opened the channel / the channel closed |
 | Primary receivers | `NodeEditorView` — the connection mark |
+
+### What an entity declares, changed
+
+Each is fired by the one setter of the field, also on undo / redo. The receiver is `AppController`, which
+reads the panels and rosters that show the value again.
+
+| Event | Payload | Fired when |
+|-------|---------|------------|
+| `robotTcpMountReset` | `count` | an older file's tcp frames were reset to the default tool mount (toast) |
+| `robotTransfersChanged` | `robotId` (, `transfers`) | what a robot moves, from where to where (ADR-178) |
+| `tcpHandChanged` | `frameId` | the hand on a tcp (ADR-152 D3) |
+| `frameCameraChanged` | `frameId` | a camera was declared, moved or removed (ADR-164 D3) |
+| `flowNodeChanged` | `solidId, next` | what a body is in the material flow (ADR-181) |
+| `routeTrafficChanged` | `id, traffic` | who moves along a Route |
+| `objectIfcClassChanged` | `id, ifcClass` | `setIfcClass()` |
+| `objectPlaceTypeChanged` | `id, placeType` | `setPlaceType()` |
+| `innerDimensionsRejected` | `id, reason, name` | a tray's cavity does not fit its outer size, so it stays solid (toast) |
+| `explicitVisibilityChanged` | `id, visible` | the "always show this" axis was declared (ADR-096 / ADR-132) |
+
+### Relations and constraints
+
+| Event | Payload | Fired when |
+|-------|---------|------------|
+| `frameReparented` | `{ id, newParentId }` | a frame changed its parent (ADR-028) |
+| `spatialLinkAdded` | `link` | a link was created, loaded or brought back |
+| `spatialLinkRemoved` | `id` | a link was removed |
+| `unclaimedRelationsChanged` | `relations` | the relations read from a file that nobody has claimed changed; received by `ArrangementController` |
+| `constraintCycleDetected` | — | fixed joints form a cycle, so some are inactive (toast, ADR-035) |
+| `anchorToleranceConflict` | `{ cfIds: Set }` | Anchors with different tolerances constrain the same frame (toast) |
+
+### batchRebuildStart / batchRebuildProgress / batchRebuildEnd
+
+`{ total }` / `{ done, total }` / no payload: the geometry of a long import is being built. `AppController`
+shows and hides the progress.
 
 ---
 
@@ -152,14 +186,15 @@ live in the controller; the pure `src/context/*` layer emits nothing.
 ### contextLoaded
 
 ```
-emit('contextLoaded', { doc, validatorResult, compiled, importResult })
+emit('contextLoaded', { doc, validatorResult, compiled, importResult, onScreen })
 ```
 
 | Item | Description |
 |------|-------------|
-| Fired when | `loadContext()` adopts a new document (project-open boundary) |
+| Fired when | `loadContext()` / `adoptDoc()` adopts a new document (project-open boundary); `replaceWithScene()` with `doc: null` |
+| Payload | `onScreen: boolean` — whether the file also held things that are only on screen (ADR-243) |
 | Primary receivers | `AppController._onContextLoaded()` — clears undo history + selection, frames the camera |
-| Note | Loading a context regenerates the scene via `importFromJson({clear:true})` |
+| Note | Loading a context regenerates the scene through `_projectScene()` → `importFromJson()` |
 
 ### contextChanged
 
@@ -171,7 +206,7 @@ emit('contextChanged', { doc, validatorResult, regenerated })
 |------|-------------|
 | Fired when | Any document mutation (approval / admissible edit / form answer) via `applyContextDoc()` |
 | Payload | `regenerated: boolean` — whether the scene was re-imported |
-| Primary receivers | Inspector + 3D overlays (later phases) re-project from the new doc |
+| Primary receivers | `ContextController._reproject()`, `AppController`, and the Arrangement, Equipment and Outcome controllers read the new doc again |
 
 ### conflictsChanged
 
@@ -193,14 +228,33 @@ emit('decisionApproved', { ref })
 | Item | Description |
 |------|-------------|
 | Fired when | `approveDecision()` flips a Decision `status: proposed → agreed` |
-| Primary receivers | Matrix transition (`proposed ◐ → resolved ✓`), toast |
+| Primary receivers | none today: `contextChanged` carries the re-projection |
+
+### projectionReplacing
+
+`emit('projectionReplacing')` — before the scene is cleared to draw the document again. `AppController` keeps
+the selection and the open rows, and gives them back after `contextChanged` (ADR-164 D1).
+
+### Proposals and the agenda (ADR-104)
+
+| Event | Payload |
+|-------|---------|
+| `proposalRaised` / `proposalApproved` / `proposalRejected` | `{ ref }` |
+| `conflictTabled` | `{ ref, conflict }` |
+| `agendaSettled` / `agendaClosed` | `{ ref }` |
+
+They are announcements: the screen follows `contextChanged`, which every one of these mutations fires as well.
 
 ---
 
 ## [B] Pointer Events
 
 Pointer events are managed uniformly via the Pointer Events API.
-`pointerdown` is registered on `window`; `pointermove` / `pointerup` are captured on the canvas.
+All of them are registered on `window` (`_bindEvents()`).
+
+What is in progress is one state, not a set of flags: `_opState` for an operation, `_editOpState` for the drag
+inside Edit Mode (`src/core/editorStates.js`, ADR-039). Each operation has a handler with `start` / `apply` /
+`confirm` / `cancel` in `src/controller/handler/`; drags without a key are in `src/core/states/`.
 
 ### Canvas Target Guard
 
@@ -210,49 +264,55 @@ pointerdown fires
 if (e.target !== renderer.domElement) return  ← required guard
 ```
 
-Prevents `_handleEditClick()` from firing erroneously on toolbar or UI panel clicks.
+Prevents `_editSelHandler.handleEditClick()` from firing erroneously on toolbar or UI panel clicks.
 
 ### pointerdown
 
 | Condition | Action |
 |-----------|--------|
-| `grab.active` + button=0 | `_confirmGrab()` → IDLE |
-| `grab.active` + button=2 | `_cancelGrab()` → IDLE |
-| `faceExtrude.active` + button=0 | Set `_activeDragPointerId` (confirmed on pointerup) |
-| `faceExtrude.active` + button=2 | `_cancelFaceExtrude()` |
-| `editSubstate === '2d-sketch'` | `_sketch.drawing = true`, disable orbit |
+| `S_ROTATE_ACTIVE` + button=0 / button=2 | `_rotateHandler.confirm()` / `cancel()`; a finger starts the next drag segment instead |
+| `S_GRAB_ACTIVE` + button=0 | `_grabHandler.confirm()` → IDLE; a finger starts the next drag segment instead |
+| `S_GRAB_ACTIVE` + button=2 | `_grabHandler.cancel()` → IDLE |
+| `S_FACE_EXTRUDE` + button=0 | Set `_activeDragPointerId` (confirmed on pointerup) |
+| `S_FACE_EXTRUDE` + button=2 | `_faceExtrudeHandler.cancel()` |
+| `S_LINK_MODE` | on an entity: `_linkHandler.showTypePicker()`; on nothing or button=2: `cancel()` |
+| `S_MOUNT_PICKING` | on a frame: `_linkHandler.confirmMount()`; otherwise a hint or cancel |
+| `S_FRAME_PLACEMENT` / `S_LOOK_AREA_DRAW` / `S_MEASURE_PLACING` / a place tool is armed | their own handler takes the press |
+| `editSubstate === '2d-sketch'` | `_editOpState` → `EO_2D_SKETCH_DRAW` (`SketchDrawState.enter()`) |
 | `editSubstate === '2d-extrude'` | `_anchorExtrudeDrag()` — the height drag starts from this point and the height drawn now |
-| `selectionMode === 'object'` + object hit | `_objDragging = true`, disable orbit |
-| `selectionMode === 'object'` + miss | `_rectSel.active = true` (desktop only) |
-| `editSubstate === '3d'` | Re-run hit test → `_handleEditClick()` |
-| `editSubstate === '1d'` + near endpoint | Set `_endpointDrag` state, disable orbit, capture drag |
+| `selectionMode === 'object'` + object hit | Select it, then `S_QUICK_DRAG` (`QuickDragState.enter()`) — mouse only, and not for a line, a frame or an annotation; `Ctrl` turns instead of moving |
+| `selectionMode === 'object'` + miss | `S_RECT_SELECT` with a mouse; a finger clears the selection |
+| `editSubstate === '3d'` | Re-run hit test → `_editSelHandler.handleEditClick()`; on touch a face tap starts the extrude |
+| `editSubstate === '1d'` + near endpoint | `_editOpState` → `EO_1D_DRAG` (`EndpointDragState.enter()`) |
 | `editSubstate === '1d'` + miss | No-op (orbit controls remain active) |
-| Second touch (during rectSel) | Cancel rectSel, delegate to OrbitControls |
+| Second touch (during `S_RECT_SELECT`) | Cancel it, delegate to OrbitControls |
 
 ### pointermove
 
 | Condition | Action |
 |-----------|--------|
-| `_rectSel.active` | Update selection rectangle overlay |
-| `_objDragging` | Move object (direct drag, not Grab) |
-| `_sketch.drawing` | Update sketch rectangle p2 |
-| `faceExtrude.active` | Calculate distance + `_applyFaceExtrude()` + update label |
-| `grab.active` | `_applyGrab()` |
-| `_endpointDrag.active` | Project to drag plane → update endpoint position live |
-| hover (object mode, nothing active, fine pointer) | `hitAnyObject()` → `_setHoveredEntity()` → `MeshView.setHovered()` warm-emissive affordance (ADR-068 Tier A; touch skipped, #13) |
-| hover (edit 1d, nothing active) | `_findNearestVertex()` → `setEndpointHover()` |
-| hover (edit 3d, nothing active) | `_hitFace/Vertex/Edge()` → `setFaceHighlight()` |
-| Long-press timer active (`_longPressTimer`) | Cancel timer if movement > 8px |
+| `S_RECT_SELECT` | Update selection rectangle overlay |
+| `S_QUICK_DRAG` | Move object (direct drag, not Grab) |
+| `EO_2D_SKETCH_DRAW` | Update sketch rectangle p2 |
+| `S_FACE_EXTRUDE` | Calculate distance + `_faceExtrudeHandler.trySnap()` / `applyPreview()` + update label |
+| `S_GRAB_ACTIVE` | `_grabHandler.apply()` |
+| `S_ROTATE_ACTIVE` | `_rotateHandler.apply()` |
+| `EO_1D_DRAG` | Project to drag plane → update endpoint position live |
+| hover (object mode, nothing active, fine pointer) | `_hitTest.resolveClickTarget()` (what a click here would select) → `_setHoveredEntity()` → `MeshView.setHovered()` warm-emissive affordance (ADR-068 Tier A; touch skipped, #13) |
+| hover (edit 1d, nothing active) | `_editSelHandler.findNearestVertex()` → `setEndpointHover()` |
+| hover (edit 3d, nothing active) | `_hitTest.hitFace()` / `_editSelHandler.findNearestVertex()` / `findNearestEdge()` → its highlight |
+| Long-press timer active (`_longPress.timer`) | Cancel timer if movement > 8px |
 
 ### pointerup
 
 | Condition | Action |
 |-----------|--------|
-| `_endpointDrag.active` | Confirm drag → `createMoveCommand` → `_commandStack.push()` |
-| `faceExtrude.active` + `wasDragging` | `_confirmFaceExtrude()` |
-| `_sketch.drawing` + `wasDragging` | `_confirmSketchRect()` |
-| `_rectSel.active` + `wasDragging` | `_finalizeRectSel()` |
-| `_objDragging` | Reset flag |
+| `EO_1D_DRAG` | `EndpointDragState.confirm()` → `createMoveCommand` → `_commandStack.push()` |
+| `S_FACE_EXTRUDE` + `wasDragging` | `_faceExtrudeHandler.confirm()` — but a tap that pulled nothing on touch keeps the face held (#621) |
+| `EO_2D_SKETCH_DRAW` + `wasDragging` | `SketchDrawState.confirm()` |
+| `S_RECT_SELECT` + `wasDragging` | `RectSelectState.confirm()` → `_selMgr.finalizeRectSelection()` |
+| `S_QUICK_DRAG` + `wasDragging` | `_confirmQuickDrag()` |
+| `S_GRAB_ACTIVE` / `S_ROTATE_ACTIVE` | Nothing: a finger's operation ends with the Confirm button |
 | Always | `_activeDragPointerId = null` |
 
 ### wheel
@@ -260,8 +320,8 @@ Prevents `_handleEditClick()` from firing erroneously on toolbar or UI panel cli
 | Condition | Action |
 |-----------|--------|
 | Always (first) | `_finishBootReveal()` + `_finishCameraFlight()` — a zoom pre-empts any camera flight (ADR-067/068) |
-| `Ctrl` + `grab.active` | Cycle grid size (0.1, 0.5, 1, 5) |
-| `Ctrl` + `rotate.active` | Cycle rotation step size (1°, 5°, 10°, 45°) |
+| `Ctrl` + `S_GRAB_ACTIVE` | Cycle grid size (0.1, 0.25, 0.5, 1, 2.5, 5, 10 — `GrabOperationHandler.GRID_SIZES`) |
+| `Ctrl` + `S_ROTATE_ACTIVE` | Cycle rotation step size (1°, 5°, 10°, 15°, 22.5°, 45°, 90° — `RotationHandler.ANGLE_STEPS`) |
 | Otherwise | Delegate to OrbitControls zoom |
 
 ### dblclick (`_onDblClick`, ADR-068 / **ADR-114 D3**)
@@ -298,15 +358,15 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 ### contextmenu
 
 - `e.preventDefault()` suppresses the browser default menu
-- When `grab.active`, acts as a trigger for `_cancelGrab()`
+- In Object Mode, on an entity, opens its menu. The right press that cancels an operation (pointerdown, button=2) opens none
 - Opens no menu while an operation runs or a place tool is armed: Android sends it for any finger that stays down, also the one that opened the measuring magnifier (ADR-220 D7)
 
 ### Right-click (button === 2) — PC context menu (ADR-006)
 
 | State | Condition | Action |
 |-------|-----------|--------|
-| Operation in progress | `grab.active`, `measure.active`, `rotate.active`, etc. | Cancel the operation |
-| Object mode, hits object | `selectionMode === 'object'` + `pointerType !== 'touch'` | Select object + `showContextMenu()` (what works on it — `ContextMenuHandler._itemsFor`) |
+| Operation in progress | any state of `_opState` but idle, or an armed place tool | Cancel the operation; while measuring, a drag turns the view and a press without one cancels |
+| Object mode, hits object | `selectionMode === 'object'` | Select object + `showContextMenu()` (what works on it — `ContextMenuHandler._itemsFor`) |
 | On a left-panel row | No operation in progress | The same, under the row (`outlinerOnMenu` → `showRowMenu`); `Escape` closes the menu only |
 | Object mode, hits empty | No hit result | No-op; OrbitControls handles right-drag orbit |
 
@@ -318,28 +378,32 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 
 | Key | Condition | Action |
 |-----|-----------|--------|
-| `Tab` | Not in grab.active / faceExtrude.active | Toggle mode (object ↔ edit) — while a grab or drag shows live offers, Tab steps them instead (§提案の帯) |
+| `Tab` | No operation in progress | Toggle mode (object ↔ edit) — while a grab or drag shows live offers, Tab steps them instead (§提案の帯) |
 | `?` | Not in an operation | Open the help (ADR-249). While it is open the other keys wait; `Escape` closes it |
 | `N` | Not in an operation | Open / close Properties |
 | `F` / `Home` | Not in an operation | `focusSelection()` — smooth camera flight framing the selection (or whole scene), ADR-068 |
 | `Escape` | During any operation | Cancel (grab, faceExtrude, rectSel, sketch, rotate, measure) |
-| `Enter` | During any operation | Confirm (grab → `_confirmGrab()`, faceExtrude → `_confirmFaceExtrude()`, 2d-sketch → `_enterExtrudePhase()`) |
-| `Ctrl+Z` | All modes | `_commandStack.undo()` |
-| `Ctrl+Y` | All modes | `_commandStack.redo()` |
-| `Ctrl+E` | Object Mode | Export model only (ADR-244) |
-| `Ctrl+I` | Object Mode | Import a model (ADR-244) |
+| `Enter` | During any operation | Confirm (the handler's `confirm()`; 2d-sketch → `_enterExtrudePhase()`; 2d-extrude → `_confirmExtrudePhase()`) |
+| `Ctrl+Z` | All modes | `_stepHistory('undo')` |
+| `Ctrl+Y` / `Ctrl+Shift+Z` | All modes | `_stepHistory('redo')` |
+| `Ctrl+E` | All modes | Export model only (ADR-244) |
+| `Ctrl+I` | All modes | Import a model (ADR-244) |
 | `Ctrl+S` | All modes | Save project (ADR-244) |
 | `Ctrl+O` | All modes | Open project (ADR-244) |
+
+Keys typed into a field are the field's, except `Ctrl+S` / `Ctrl+O` / `Ctrl+E` / `Ctrl+I` (`keyBelongsToField`).
 
 ### Object Mode
 
 | Key | Action |
 |-----|--------|
-| `G` | `_startGrab()` |
-| `R` | `_startRotate()` (CoordinateFrame or Solid selected, ADR-019/ADR-036) |
-| `M` | `_startMeasurePlacement()` |
-| `Shift+A` | Show add menu (Box / Sketch / Measure Line / Coordinate Frame (needs a parent) / **Robot** (always available — the way out of a robot-less scene, ADR-090) / Import STEP) |
-| `Shift+D` | Duplicate selected object |
+| `G` | `_grabHandler.start()` |
+| `R` | `_rotateHandler.start()` (a CoordinateFrame, a Solid or an imported shape selected, ADR-019 / ADR-036 / ADR-217 D9) |
+| `M` | `_measureHandler.start()` |
+| `L` | `_linkHandler.start()` — link the selected thing to another (ADR-030) |
+| `Shift+S` | Select everything joined to the selected thing by fixed joints (`_selectAssembly()`) |
+| `Shift+A` | Show add menu (`AddMenu.jsx`: Measure Line, Box, Sketch, Coordinate Frame, Camera, Person, Import STEP, the **robots** (always available — ADR-090), the place tools and the parametric assets) |
+| `Shift+D` | Duplicate selected object and grab the copy |
 | `F2` | Rename selected object (dialog) |
 | `X` / `Delete` | Delete selected object |
 
@@ -350,8 +414,8 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 | `1` | Sub-element mode: Vertex |
 | `2` | Sub-element mode: Edge |
 | `3` | Sub-element mode: Face |
-| `E` | `_startFaceExtrude()` (face selected only) |
-| `O` | Return to Object Mode |
+| `E` | `_faceExtrudeHandler.start()` (face selected only) |
+| `Tab` | Return to Object Mode |
 
 ### Grab Active
 
@@ -360,10 +424,11 @@ a duplicate, and `DOLLY_ROTATE` left no fingers to assign pan to.
 | `X` | Lock to X axis |
 | `Y` | Lock to Y axis |
 | `Z` | Lock to Z axis |
-| `V` | Enable Pivot selection mode |
+| `V` | Enable Pivot selection mode (then `1` / `2` / `3` = corner / edge / face, `Escape` leaves it) |
+| `Ctrl` (hold) | Move in steps of the grid (`Ctrl`+wheel changes it) |
 | `S` | Toggle Stack assist (default **ON**, ADR-071 — S disables for free / below-grade placement) |
 | `Alt` (hold) | No face snap while held (ADR-185 D1 — momentary, nothing stored; released on window blur) |
-| `0`–`9` / `.` | Numeric input mode (requires axis lock) |
+| `0`–`9` / `.` / `-` / `Backspace` | Numeric input mode (requires axis lock) |
 | `Tab` / `Shift+Tab` | Next / previous live offer (only while one is showing — ADR-183). Never reaches the Object ⇄ Edit toggle: a grab is never in Edit Mode's key path |
 | `Enter` | Confirm; if the selected live offer can be taken (a link, or a relation with someone speaking) it is taken with the move — one undo. With nobody speaking, only the move is confirmed and the banner asks (ADR-183 D3) |
 
@@ -386,19 +451,20 @@ During a quick drag (mouse): `Tab` / `Shift+Tab` step the live offers, `Enter` t
 
 | Key | Action |
 |-----|--------|
-| `0`–`9` / `.` | Numeric input mode |
+| `0`–`9` / `.` / `-` / `Backspace` | Numeric input mode |
 | `Ctrl` (hold) | Enable snap mode |
 
-### Rotate Active (CoordinateFrame / Solid)
+### Rotate Active (CoordinateFrame / Solid / imported shape)
 
 | Key | Action |
 |-----|--------|
 | `X` | Rotate around X axis |
 | `Y` | Rotate around Y axis |
 | `Z` | Rotate around Z axis |
-| `0`–`9` / `.` | Numeric input mode (degrees) |
+| `0`–`9` / `.` / `-` / `Backspace` | Numeric input mode (degrees) |
+| `Ctrl` (hold) | Turn in steps (`Ctrl`+wheel changes the step) |
 
-Pivot: CoordinateFrame = frame world origin. Solid = centroid of corners at rotation start (ADR-036).
+Pivot: CoordinateFrame = frame world origin. Solid / imported shape = its `_position` at rotation start (ADR-040).
 
 ---
 
@@ -409,7 +475,7 @@ Pivot: CoordinateFrame = frame world origin. Solid = centroid of corners at rota
 ```
 pointerdown (touch, Object Mode, object already selected)
   ↓
-_longPressTimer = setTimeout(callback, 400ms) starts
+_longPress.timer = setTimeout(callback, LONG_PRESS.ms = 400) starts
   ↓
 pointermove: movement > 8px → clearTimeout (cancelled)
   ↓
@@ -424,9 +490,10 @@ The menu opens clear of the finger, and lifting it chooses nothing: an entry ans
 
 ```
 Mobile Grab flow:
-  Long press → context menu → tap "Grab" → grab.active = true
-  (Canvas drag is used for orbit, so drag does not move the object during grab)
-  → tap toolbar "✓ Confirm" button → _confirmGrab()
+  Long press → context menu → tap "Grab", or the toolbar's Grab → S_GRAB_ACTIVE
+  → a one-finger drag moves the object; it can be lifted and put down again
+    (each press starts a new segment from where the object stands now)
+  → tap toolbar "Confirm" button → _grabHandler.confirm()
 ```
 
 ### Face Extrude on Touch
@@ -437,7 +504,8 @@ Edit 3D + face selected → touch tap auto-starts extrude
   ↓
 Canvas drag → pointermove updates distance
   ↓
-Lift finger (pointerup, wasDragging=true) → _confirmFaceExtrude()
+Lift finger (pointerup, wasDragging=true) → _faceExtrudeHandler.confirm()
+  A tap that pulled nothing keeps the face held, for a number or a drag, until Confirm (#621)
 ```
 
 ---
@@ -450,24 +518,27 @@ Lift finger (pointerup, wasDragging=true) → _confirmFaceExtrude()
 |---------|-------|--------|
 | Mode selector button | `click` | Toggle dropdown |
 | Mode dropdown item | `click` | `setMode(value)` |
-| Undo button (↶) | `click` | `_commandStack.undo()` |
-| Redo button (↷) | `click` | `_commandStack.redo()` |
-| Export button | `click` | `SceneExporter.export()` + download |
-| Import button | `click` | Show import modal |
-| Save button | `click` | `SceneService.saveScene()` (BFF REST) |
-| Load button | `click` | `SceneService.loadScene()` (BFF REST) |
-| Demo button (desktop) / ⋯ menu Demo item (mobile) | `click` | `callbacks.onContextDemoClick` → `ContextDemoController.enter()` (ADR-047) |
-| ⋯ menu (mobile) | `click` | Show dropdown with Export / Import / Demo |
-| N button (mobile) | `click` | Toggle N Panel drawer via `_toggleNPanel()` — the **only** entry; the backdrop is derived from it, never written beside it (ADR-114 D4). Must be **inside the viewport at 320px** (`e2e/mobile-reach.spec.js`): it was clipped off-screen by `overflow:hidden` until ADR-114, present in the DOM and unpressable |
+| Undo / Redo button (touch) | `click` | `_stepHistory('undo')` / `_stepHistory('redo')` |
+| `Nodes` (desktop) | `click` | Open / close the Node Editor |
+| `Start ▾` | `click` | The ways to begin (`START_ENTRY_BY_KIND`); `Guided story (tutorial)` → `onContextDemoClick` (ADR-047) |
+| `Save ▾` | `click` | Save project / Export model only / Export as STEP / Export the flow / Scene to server |
+| `Open ▾` | `click` | Open project / Import a model / Import STEP / Scene from server |
+| Discovery counters | `click` | Open the floor where the counted things are (ADR-105) |
+| `Context ▾` | `click` | The ways onto the floor (below) |
+| Help | `click` | Open the help (ADR-249) |
+| ⋯ `More` (mobile) | `click` | The same entries as `Start` / `Save` / `Open` / `Context` / Help |
+| `Properties` button (mobile) | `click` | Toggle N Panel drawer via `_toggleNPanel()` — the **only** entry; the backdrop is derived from it, never written beside it (ADR-114 D4). Must be **inside the viewport at 320px** (`e2e/mobile-reach.spec.js`): it was clipped off-screen by `overflow:hidden` until ADR-114, present in the DOM and unpressable |
 | Backdrop (mobile, dimmed 3-D) | `click` | Close whichever drawer is open. Derived by `_syncDrawerBackdrop()`, so a drawer opened by ANY path (header button, `N` key, outliner coordination) has a way out |
 | `Scene` button, top left (mobile) | `click` | Toggle Outliner drawer |
+
+The entries, their words and what each needs are declared in `src/view/HeaderEntrances.js`.
 
 ### Outliner
 
 | Element | Event | Action |
 |---------|-------|--------|
-| Object row | `click` | `_switchActiveObject(id)` |
-| Visibility toggle (○) | `click` | `setVisible(id, toggle)` |
+| Object row | `click` | `outlinerOnSelect` → `SelectionManager` |
+| Visibility toggle (the eye) | `click` | `outlinerOnVisible` → `SceneService.setExplicitVisible()` (ADR-096) |
 | Delete button (✕) | `click` | `_deleteObject(id)` |
 | Object name | `dblclick` | Inline rename input or dialog |
 
@@ -475,24 +546,28 @@ Lift finger (pointerup, wasDragging=true) → _confirmFaceExtrude()
 
 | State | Button | Event | Action |
 |-------|--------|-------|--------|
-| grab.active | ✓ Confirm | `click` | `_confirmGrab()` |
-| grab.active | Stack | `click` | Toggle Stack assist (default ON, ADR-071 — the object-mode Stack/Free button is the disable toggle) |
-| grab.active | Snap | `click` | Turn the face snap off / on for this gesture (ADR-185 D1 — touch has no Alt; the slot is a spacer when the grabbed thing is not a Solid) |
-| grab.active | ✕ Cancel | `click` | `_cancelGrab()` |
-| faceExtrude.active | ✓ Confirm | `click` | `_confirmFaceExtrude()` |
-| faceExtrude.active | ✕ Cancel | `click` | `_cancelFaceExtrude()` |
+| Grab | Confirm / Cancel | `click` | `_grabHandler.confirm()` / `cancel()` |
+| Grab | Along X / Y / Z | `click` | `_grabHandler.setAxis()`; with an axis, a field above the row takes the number (#621) |
+| Grab | Snap | `click` | Turn the face snap off / on for this gesture (ADR-185 D1 — touch has no Alt; the slot is a spacer when the grabbed thing is not a Solid) |
+| Rotate | Turn X / Y / Z | `click` | `_rotateHandler.setAxis()` |
+| Rotate, face extrude | Confirm / Cancel | `click` | the handler's `confirm()` / `cancel()`; a field above the row takes the number |
+| Measuring | Vertex / Edge / Face / Keep / Done | `click` | `_measureHandler.toggleFilter()` / `keep()` / `close()` |
+| A place tool is armed | Done | `click` | `_placeToolCtrl.cancel()` — discards nothing that was drawn |
+| Picking a link, a mount, a frame's place, a place to look at | Cancel | `click` | the handler's `cancel()` |
 | Object Mode | + Add | `click` | Show add menu (`_openAddMenu`; on touch the left panel's `+ Add` opens the same menu) |
+| Object Mode | Grab / Rotate | `click` | `_grabHandler.start()` / `_rotateHandler.start(true)` |
+| Object Mode | Stack / No stack | `click` | Toggle Stack assist for the next grab (default ON, ADR-071) |
 | Object Mode | Edit | `click` | `setMode('edit')` |
 | Object Mode | Delete | `click` | `_deleteObject(activeId)` |
-| Object Mode (Frame) | Rotate | `click` | `_startRotate()` |
-| Object Mode (Frame) | Add Frame | `click` | `createCoordinateFrame()` |
-| Edit 2D-Sketch | ← Object | `click` | `setMode('object')` |
+| Object Mode (Frame) | + Frame (in the place of Add) | `click` | `_promptAddFrame()` |
+| Edit 2D-Sketch | Back | `click` | `setMode('object')` |
 | Edit 2D-Sketch | Extrude | `click` | `_enterExtrudePhase()` |
-| Edit 2D-Extrude | ✓ Confirm | `click` | `_confirmExtrude()` |
-| Edit 2D-Extrude | ✕ Cancel | `click` | `_cancelExtrude()` |
-| Edit 3D | ← Object | `click` | `setMode('object')` |
+| Edit 2D-Extrude | Confirm | `click` | `_confirmExtrudePhase()` |
+| Edit 2D-Extrude | Cancel | `click` | `_cancelExtrudePhase()` |
+| Edit 1D / 3D | Back | `click` | `setMode('object')` |
 | Edit 3D | Vertex/Edge/Face | `click` | Switch sub-element mode |
-| Edit 3D | Extrude | `click` | `_startFaceExtrude()` |
+
+What a kind of thing cannot do is locked in its own place and says why (ADR-204); the rows are built in `UIStateManager.updateMobileToolbar()`.
 
 > Toolbar buttons are handled on `click`, not `pointerdown`.
 > The canvas target guard causes `pointerdown` to ignore anything other than the canvas.
@@ -505,31 +580,27 @@ view-level visibility only.
 
 | Callback | Fired by | Action |
 |----------|----------|--------|
-| `onContextDemoClick` | Header Demo button / MoreMenu | `enter()` — compile + confirm + scene load |
-| `onDemoStepChange(n)` | StoryBar ← 戻る / 次へ → | `setStep(n)` — visibility diff + inspector tab (step ④ gated on approval) |
-| `onDemoApproveDecision(ref)` | DecisionCard 承認ボタン | `approveDecision()` — ghost collapse → reveal + ripple |
+| `onContextDemoClick` | `Start ▾` / ⋯ → Guided story (tutorial) | `enter()` — compile + confirm + scene load |
+| `onDemoStepChange(n)` | StoryBar back / next | `setStep(n)` — visibility diff + inspector tab (step ④ gated on approval) |
+| `onDemoApproveDecision(ref)` | DecisionCard approve button | `approveDecision()` — ghost collapse → reveal + ripple |
 | `onDemoItemSelect(ref)` | Inspector row click | `selectItem(ref)` — trace → 3D highlight / link flash / toast |
-| `onContextAuthorClick` | Header **Author** button / MoreMenu | `enterAuthoring()` — region scenario + draggable AABB widgets (ADR-049 Phase 3) |
-| `onContextNegotiationClick` | Header **交渉** button / MoreMenu | `enterNegotiation()` — conflict scenario, persona projections (matrix + cluster order), data-only overlay (ADR-049 Phase 4) |
-| `onApproveNegotiationDecision(ref)` | Cluster tab 承認ボタン(確定 / 合同確定) | `approveNegotiationDecision(ref)` — `demoApproveDecision` → re-project matrix/order with updated `approvedRefs` (no re-validation) + nominal toast (ADR-049 Phase 4) |
-| `onContextRegionGhostClick` | Header **ゴースト** button / MoreMenu | `enterRegionGhost()` — region scenario, actor-coloured admissible-region ghosts overlaid (empty intersection = red gap band), conflict matrix alongside; matrix actor-column `personaFilter` dims the 3D ghosts (ADR-049 §5.3) |
-| `onDemoExit` | StoryBar ✕ | `exit()` — restore all visibility, dispose authoring widgets / region ghosts, `demoEnd()` |
+| `onDemoExit` | StoryBar ✕ | `exit()` — restore all visibility, `demoEnd()` |
+
+The demo is the tutorial only. Its former authoring, negotiation and region-ghost modes moved to
+`ContextController` (ADR-050 Phase 5) and are in the next section.
 
 **Persona filter (ADR-049 Phase 4)**: the Matrix tab's actor column headers call
-`uiStore.actions.demoSetPersonaFilter(actorRef)` directly (pure UI state — no controller
-callback, no 3D side effect). Re-clicking the selected actor clears the filter. Matrix cells and
-Cluster steps not involving the filtered actor are dimmed. The negotiation overlay is data-only:
-no pointer delegation, no scene replacement. In the **region ghost overlay** (§5.3) the same
-`demoSetPersonaFilter` state additionally drives the 3D ghosts: `ContextDemoController.tick()`
-mirrors `demo.personaFilter` into each `RegionGhostView.setPersonaFilter()` (guarded by a
-last-value check), so clicking an actor column dims the other personas' 3D footprints too.
+`uiStore.actions.contextSetPersonaFilter(actorRef)` directly (pure UI state — no controller
+callback). Re-clicking the selected actor clears the filter. Matrix cells and Cluster steps not
+involving the filtered actor are dimmed. In the **region ghost overlay** (§5.3) the same state
+also drives the 3D ghosts: `ContextController` mirrors `context.personaFilter` into each
+`RegionGhostView.setPersonaFilter()`, so clicking an actor column dims the other personas' 3D
+footprints too.
 
 **n-ary approval flow (ADR-049 Phase 4)**: the Cluster tab's approve buttons fire
-`onApproveNegotiationDecision(decisionRef)`. The controller marks the Decision approved, rebuilds
-`approvedRefs`, and re-projects (matrix `proposed`◐ → `resolved`✓; step `approved` flag). A
-cluster's 合同確定 button is enabled only when every `dependsOn` step is approved (DAG order,
-invariant 8). The whole overlay is 3D-independent, so the Inspector renders full-width on mobile
-in negotiation mode (only context that lifts the `<768px` hide).
+`onApproveContextDecision(decisionRef, …)`; the doc changes, and `contextChanged` re-projects it
+(matrix `proposed`◐ → `resolved`✓). A cluster's joint approval is enabled only when every
+`dependsOn` step is approved (DAG order, invariant 8).
 
 ### Context-first Negotiation (ADR-050 Phase 2)
 
@@ -563,16 +634,15 @@ prop-driven Matrix·Cluster components. Reads the **`context`** uiStore slice
 | `onAssetParam(key, value)` | ParametricAssetPanel slider (live) | **(ADR-063 Phase 4)** `setAssetParam(key, value)` — clamp through the pure `clampParams`, replace the slice, rebuild the ghost. **No doc mutation, no CommandStack** — a preview keystroke is not a commit (optimistic preview / pessimistic commit) |
 | `onAssetViewerCommit` | ParametricAssetPanel **✓ Commit as variables + fact** | **(ADR-063 Phase 4)** `commitAsset()` — pure `applyAssetCommit` (per-param variable upsert + one asserted fact replaced by ref) → one undoable `createDocEditCommand` through the single write path. Recommit overwrites, never duplicates. Toast summarises what was written |
 | `onAssetViewerClose` | ParametricAssetPanel **← catalog** | **(ADR-063 Phase 4)** `closeAssetViewer()` — `context.assetViewer = null` + dispose the ghost preview (sole owner; also disposed on overlay `exit()` and `_startNegotiation` re-entry — PHILOSOPHY #9) |
-| `onOpenGrasp` | Header **Context ▾ → Grasp Search…** / ⋯ menu | **(ADR-057)** `GraspController.openGrasp()` — ensure the negotiate overlay (the grasp tab's host), seed `context.grasp = {status:'idle', layout}`, and select the `'grasp'` tab (`contextSetTab('grasp')`). The former top-level `graspPanelOpen` modal flag is gone — the entry is a tab selection. Warns and does not seed/select when there is no renderable layout |
-| `onRunGraspSearch({weights, topN, camera?, gripper?})` | GraspSearchPanel (grasp tab) **Run** button | **(ADR-057/081)** `GraspController.runGraspSearch(params)` — read `getCompiled().layoutDsl`, ensure a JWT'd `BffClient`, then the linear FSM `compiling` (Step A `compileLayout` round-trip verify) → `solving` (Step B `graspSearch`, BFF stamps `contractVersion` + delegates) → `results` \| `error{stage}`. `camera`/`gripper` are the domain-card declarations (ADR-081 Decision 5), gap-checked by `GraspDeclarationCatalog` predicates before Run enables and passed into the request's open payload **verbatim** (declaration only — solving stays in `core/`); a disabled card passes `null` and the key is omitted (that gate then passes vacuously). Replaces `context.grasp` wholesale with each discriminated-union state. A query, not a doc mutation — not on the CommandStack. 400/502/503/BFF-down surface their reason as a toast + the error state |
-| `onCaptureViewportCamera()` → `{position, viewAxis, fovHalfAngle\|null}\|null` | GraspSearchPanel vision card **📷 use current view** | **(ADR-081 Decision 5)** `GraspController.captureViewportCamera()` — a **synchronous value-returning** callback (unlike the fire-and-forget rows above): snapshots `SceneView.activeCamera` (position / matrixWorld / perspective fov) and derives the wire declaration through the pure `visionFromViewportCamera` (`GraspDeclarationCatalog`). Ortho camera (projection axis, ADR-103) → `fovHalfAngle: null` (the form keeps its previous value); no camera at all → `null`, which the panel reports inline ("viewport camera unavailable") — never a guessed declaration (#11) |
+| `onOpenGrasp` | Properties of a robot, and the other places that offer the search | **(ADR-057/106/130)** `GraspController.openGrasp()` — take the selected robot as the subject, seed `context.grasp = {status:'idle', layout}` and open the Properties panel, which draws the grasp panel while `context.grasp` is set (it is no tab of the floor any more — ADR-106 D3). Warns and does not seed when the scene has nothing to search |
+| `onRunGraspSearch({weights, topN, gripper?})` | GraspSearchPanel (Properties) **Run** button | **(ADR-057/081)** `GraspController.runGraspSearch(params)` — take the layout of the scene as it stands (ADR-132), ensure a JWT'd `BffClient`, then the linear FSM `compiling` (Step A `compileLayout` round-trip verify) → `solving` (Step B `graspSearch`, BFF stamps `contractVersion` + delegates) → `results` \| `error{stage}`. `gripper` is a declaration (ADR-081 Decision 5), gap-checked by `GraspDeclarationCatalog` predicates before Run enables and passed into the request's open payload **verbatim** (declaration only — solving stays in `core/`); a disabled card passes `null` and the key is omitted (that gate then passes vacuously). Replaces `context.grasp` wholesale with each discriminated-union state. A query, not a doc mutation — not on the CommandStack. 400/502/503/BFF-down surface their reason as a toast + the error state |
+| `onSelectCamera(id)` / `onSetCamera(frameId, camera)` / `onCopyViewToCamera(frameId)` | the grasp panel's camera choice / a camera's own Properties | **(ADR-164 D3)** a camera is a frame that carries `camera`: the search uses the one selected, and the view on screen can be copied into it (`GraspController.selectCamera` / `setCamera` / `copyViewToCamera`). It replaced the vision card of the grasp panel |
 | `onSelectGraspCandidate(rank)` | GraspSearchPanel candidate card click | **(ADR-057)** `GraspController.selectCandidate(rank)` — set `selectedRank` (results state only); a pure highlight in v1, the connection seat for the deferred spatial ghost (ADR-059). No 3-D side effect |
 
 **ADR-052 Phase 2 — Why breadcrumb (selection → provenance)**: there is **no UI
 callback** for this — the trigger is **entity selection**, not a button.
-`AppController._syncContextProvenance()` is called from `_switchActiveObject`
-(select) and `SelectionManager.setObjectSelected` / `finalizeRectSelection`
-(deselect / multi-select); it is the single reader of selection state and calls
+`AppController._syncContextProvenance()` is called from the one transition of
+`SelectionManager` (`_apply`); it is the single reader of selection state and calls
 `ContextController.showProvenance(id|null)` (no-op unless negotiate mode). The
 controller climbs φ⁻¹ (`ContextService.recoverProvenance`, which joins the R6 Gap),
 pushes `context.provenance`, and auto-switches to the `'why'` tab. Deselect / a
@@ -589,24 +659,22 @@ re-projection path as the matrix / form / breadcrumb (PHILOSOPHY #5). `context.w
 is reset by `contextEnd`.
 
 **Phase 3 pointer delegation** (CODE_CONTRACTS «Context Authoring Pointer Delegation»): when
-`_ctxCtrl.isAuthoring`, `_onPointerDown/Move/Up` delegate to `_ctxCtrl.onAuthor*(e)` (after
-`_hitTest.updateMouse`, alongside the existing `_demoCtrl.isAuthoring` branch). A live drag
+`_ctxCtrl.isAuthoring`, `_onPointerDown/Move/Up` delegate to
+`_ctxCtrl.onAuthorPointerDown/Move/Up(e)` (after `_hitTest.updateMouse`). A live drag
 **recolours only** (re-validates a cloned edit context); the finished edit is committed once on
 pointer-up through `createEditAdmissibleCommand` (**undoable** doc mutation + scene regen, ADR-050
 §3.5/§7). Re-projection (approve / region edit / undo / redo) flows through `ContextService`'s
 `contextChanged` event into `_reproject()` (PHILOSOPHY #5).
 
 The Matrix tab's actor column headers call `uiStore.actions.contextSetPersonaFilter`
-directly (pure UI state, mirroring the demo's `demoSetPersonaFilter`). The tab
+directly (pure UI state). The tab
 switch uses `contextSetTab` directly. **Approval re-projection is event-driven**:
 the controller subscribes to `ContextService`'s `contextChanged` (§A2) and
 re-projects from there, so approve / undo / redo all re-paint through one path.
 Because approval is a geometry-invariant status flip, neither `execute()` nor
 `undo()` regenerates the scene.
 
-**Region authoring pointer flow (ADR-049 Phase 3)**: while `_demoCtrl.isAuthoring`,
-`AppController._onPointerDown/Move/Up` delegate to `_demoCtrl.onAuthorPointerDown/Move/Up`
-right after `updateMouse` and before the normal op-state branches. The handler raycasts the
+**Region authoring pointer flow (ADR-049 Phase 3)**: the delegation comes right after `updateMouse` and before the normal op-state branches. The handler raycasts the
 widget handle meshes; on a hit it drags on the Z=0 ground plane, runs
 `applyAdmissibleEdit → validateContext` live (R6), recolours widgets + the Inspector
 **Conflict** tab, and consumes the event (OrbitControls disabled for the drag). A miss returns
@@ -631,11 +699,10 @@ When multiple events fire simultaneously:
    → Return immediately for UI element clicks
 
 2. Active operation handlers (high priority)
-   grab.active → grab handler
-   faceExtrude.active → faceExtrude handler
+   the handler of the current `_opState`
 
 3. Current mode handlers
-   'object' → object select / drag / rectSel
+   'object' → object select / quick drag / rect select
    'edit' (2d-sketch) → sketch drawing
    'edit' (3d) → sub-element selection
 
@@ -651,15 +718,21 @@ Commands are recorded post-hoc via `push()` — never use `execute()` for pre-ex
 
 | Command | Recorded When | Undo Operation |
 |---------|---------------|----------------|
-| `MoveCommand` | Inside `_confirmGrab()` | Restore corner coordinates to startCorners |
-| `AddSolidCommand` | After `_addObject()` confirmed | Delete the object |
-| `DeleteCommand` | After `_deleteObject()` confirmed | `attachObject()` + `setVisible(true)` |
-| `ExtrudeSketchCommand` | After `_confirmExtrude()` confirmed | Delete Solid, restore Profile |
-| `RenameCommand` | After `_confirmRename()` confirmed | Restore previous name |
-| `FrameRotateCommand` | After `_confirmRotate()` confirmed (CoordinateFrame) | Restore startQuat |
-| `SolidRotateCommand` | After `_confirmRotate()` confirmed (Solid) | Restore startCorners |
+| `MoveCommand` | At the end of `_grabHandler.confirm()`, `_confirmQuickDrag()`, `EndpointDragState.confirm()` and a typed place | Restore the places at the start |
+| `AddSolidCommand` | After `_addObject()` confirmed | `detachObject()` (soft delete) |
+| `DeleteCommand` | After `_deleteObject()` → `_execDeleteObject()` | `reattachObject()` + the visibility it had |
+| `ExtrudeSketchCommand` | After `_confirmExtrudePhase()` | Delete Solid, restore Profile |
+| `RenameCommand` | After `_renameObject()` | Restore previous name |
+| `FrameRotateCommand` | After `_rotateHandler.confirm()` (CoordinateFrame) | Restore the start quaternion |
+| `SolidRotateCommand` | After `_rotateHandler.confirm()` (Solid / imported shape) | Restore the start orientation and position (ADR-040) |
 | `AddAnnotationCommand` | After the place tool's `_createAnnotation()` created the entity (ADR-072 / ADR-073 / ADR-103) | `detachObject()` + `setVisible(false)` (soft delete) |
 | `AddRobotCommand` | After `_addRobot()` created the base + tcp pair (ADR-090) | Detach both frames, child first (the pair is one unit — a half-robot must not be reachable through undo) |
+
+Every command is a factory in `src/command/` (`createXCommand`), and its head comment says what it takes back:
+the rest add or link things (`AddProfile`, `AddImportedMesh`, `CreateCoordinateFrame`, `CreateSpatialLink`,
+`DeleteSpatialLink`, `FastenFrame`, `MountAnnotation`, `ReparentFrame`), change one declaration (`Set…`), or change the
+document (`DocEdit`, `AddDocEntry`, `AnswerQuestion`, `EditAdmissible`, `ApproveDecision`, `AdoptFromScene`,
+`ProposeChange` / `ApproveProposal` / `RejectProposal` / `WithdrawProposal`, `TableConflict`, `CloseAgenda`).
 
 ---
 
@@ -670,4 +743,4 @@ Commands are recorded post-hoc via `push()` — never use `execute()` for pre-ex
 - `docs/adr/ADR-013-domain-events-scene-service-observable.md` — domain events ADR
 - `docs/adr/ADR-022-undo-redo-command-pattern.md` — Undo/Redo command pattern ADR
 - `docs/adr/ADR-023-mobile-input-model.md` — mobile input model ADR
-- `.claude/mental_model/2_interaction.md` — interaction coding rules
+- `docs/code_contracts/interaction.md` — interaction coding rules

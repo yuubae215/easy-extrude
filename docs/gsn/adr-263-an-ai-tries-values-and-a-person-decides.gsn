@@ -1,0 +1,182 @@
+GOALS adr263_an_ai_tries_values_and_a_person_decides
+
+goal TheAiTriesAndThePersonDecides
+uuid 585d29e4-d05d-42db-9c47-728edc5c668b
+summary "ADR-263 は L_blind を下げる: 何十通りも試すのは AI で、人は数個の案を比べて決める"
+state ToBeDeveloped
+labels schema-adr, adr-263, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-263-an-ai-tries-values-and-a-person-decides.md"
+
+    context EachValueWasMovedByHand
+    uuid b1674e6c-d129-4f42-84cf-ea6d13f88c7e
+    summary "現状: 値を動かすのも、全部の答えを見比べるのも人の手で、AI から同じ関数を呼ぶ口が無い (2027-01-01)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 5458944c-56e9-42ab-8e7f-27efe765aabb
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 7f7d5a18-9aa1-4615-80f6-a5d2e789620e
+        summary "結論まで安く速く着く: 今ある関数を包むだけの入口を先に作り、AI が役に立つかを試す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 7b145ef7-d5e9-4099-8817-6659416cc443
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 8e8d91ce-54c3-4c8b-a1b8-edf7c1fe008f
+                summary "1 段で、AI の入口から、試す・探す・写しに残すまでが通ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 2d91d542-acd0-42b3-a90c-5ad8f10b70d4
+                    summary "工数: 見積 2 commits / 実績 2027-01-01 の 2 commits"
+
+                    solution EvidenceStageOne
+                    uuid 72a121b5-0eef-46ef-9d66-0e0a7dacd337
+                    summary "本物の起動のしかたで 5 つの道具を順に呼び、写しに案が残ることを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal StageTrial
+                uuid 91fd231d-e6d5-43b9-b47b-28f45addedcd
+                summary "当事者が AI に頼んで残った案を、自分のスマホで比べて決められる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 2cb34f7a-8cde-45c7-b5c2-3a4082a196bf
+                    summary "工数: 見積 当事者 15 分"
+
+                    assumption AskAnAiForTwoProposals
+                    uuid bea41b4d-2dd9-45d9-8670-f3ba5072dfa6
+                    summary "当事者の実利用待ち: mcp/README.md の手順で Claude につなぎ、examples の cell_together_context.json に案を 2 つ残すよう頼み、写しをスマホで開いて、どちらがなぜ良いかがメモと答えから分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 09ecacb9-8d2b-4983-a96d-3314455f72a1
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid eeb36410-f43a-4330-9a4a-88b177c0dcd5
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid a7407ab5-43e0-4d5d-8684-6e10b2a185c0
+                summary "AI に渡す道具は読む・試す・探す・残すだけで、決める道具が無い"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 1c9017ce-fdf8-474f-8538-87d65fa5acba
+                    summary "一般形: 提案する側と承認する側の分離"
+
+                    justification D1Rejected
+                    uuid 0323f253-0710-4f99-9c0a-b251301b0f29
+                    summary "却下: 決める道具を渡して使うなと書く — 頼みごとでは止まらない"
+
+                    solution D1Evidence
+                    uuid f8ecf0ee-8888-442d-9f39-2999e1cfb360
+                    summary "渡す道具の一覧と、書く道具が 1 つだけであることを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D2Decision
+                uuid 368aa21b-ddfe-4887-a99b-eb7576ed4db3
+                summary "AI が聞く答えは、画面に出る答えと同じ"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 1ec98de5-4e4f-47ab-9a4d-7f1988094ad2
+                    summary "一般形: 判定は 1 か所に置き、入口は包むだけ"
+
+                    justification D2Rejected
+                    uuid ddec7f10-9586-44b9-b7b3-9e4f474290c0
+                    summary "却下: AI 向けに短い判定を書く — 画面と食い違う"
+
+                    solution D2Evidence
+                    uuid 2c7a724a-332d-4d95-972c-5e8c7ec02a50
+                    summary "答え・部品の数・提案が、画面のバーに渡るものと同じことを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D3Decision
+                uuid 6306fada-c2f3-4936-b488-7f520ba10ddc
+                summary "AI のすることで、今あるファイルは変わらない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid e914b7c4-022b-4888-aec8-5d440899e46c
+                    summary "一般形: 書き足すだけの記録と、渡した範囲の中だけの権限"
+
+                    justification D3Rejected
+                    uuid 54cb2563-2988-49b2-849d-cd348e4f108b
+                    summary "却下: 元のファイルに値の組を足す — 人が開いている間の変更とぶつかる"
+
+                    solution D3Evidence
+                    uuid fa2a6f28-4330-42f6-a16e-e6e57e04fe09
+                    summary "元のファイルが同じままで、外を指す名前とリンクが断られることを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D4Decision
+                uuid d2b2b1d6-6b9d-417f-83dd-527ad5cae530
+                summary "AI が残した案は、画面で AI のものと読める"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid a6086102-ae9d-4375-bac7-efa0a3613264
+                    summary "一般形: 出どころのしるし。崩れ: しるしはメモの文字で、証明ではない"
+
+                    justification D4Rejected
+                    uuid e75683fa-b251-4e2f-a756-3ce47fd26046
+                    summary "却下: AI を文書の人の一覧に足す — 責任者の中に AI が並ぶ"
+
+                    solution D4Evidence
+                    uuid b62a5a8a-f73f-43c7-bda5-384eb6407e94
+                    summary "スマホの画面で、メモが AI: で始まることを問う"
+                    artifacts
+                    - "e2e/ai-proposals-phone.spec.js"
+
+                goal D5Decision
+                uuid 077fcd2d-9297-4274-9e65-e0c66ca44576
+                summary "探す時間が切れたときに、案が無いとは言わない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 5517bf8f-ec6f-457f-8b99-87c91a63a8b5
+                    summary "一般形: 打ち切りのある探索は、無いことを示さない"
+
+                    justification D5Rejected
+                    uuid 6f495675-a206-4c63-acec-e1eca71482a9
+                    summary "却下: 終わるまで待たせる — AI アプリの側が先に切り、何も伝わらない"
+
+                    solution D5Evidence
+                    uuid 6ba8526f-6928-4a17-b02e-487083c7f05d
+                    summary "時間切れの返事と、全部固定したときの返事が違うことを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid d93d5e4e-91d8-4db1-b8e8-b01d594b30ba
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 35e2a217-7b8d-4fd1-9271-05f95e080a53
+            summary "残しと崩れごとに論じる"
+
+                goal TheMarkIsANote
+                uuid df6ab3ce-0273-4ad8-92fc-990076029a36
+                summary "AI のしるしがメモの文字で、消せることを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenTheMarkMisleads
+                    uuid 4cadb7c3-f5bb-42a1-815f-c8002837add3
+                    summary "崩れを開き直す条件: 人の案と AI の案を取り違えて決めたことがあった"
+
+                    solution ItIsWrittenDown
+                    uuid 4f844e98-a70c-4e5b-b05b-d3881dff3274
+                    summary "ADR-263 が、払うものとして、しるしが証明ではないことを書く"
+                    artifacts
+                    - "docs/adr/ADR-263-an-ai-tries-values-and-a-person-decides.md"

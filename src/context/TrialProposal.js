@@ -4,7 +4,8 @@
  *
  * The fewest changed values win; among those, the least moved ones. One value alone is read off
  * its green range, so the proposal never overlooks what the slider shows. For more, every value is tried at
- * `PLACES` + 1 places of its scale, in every combination, one more changed value at a time. The
+ * `PLACES` + 1 places of its scale, and where a question that reads no other value begins and ends to say yes (ADR-262 D5),
+ * in every combination, one more changed value at a time. The
  * first combination with every "yes" is the answer; each changed value is then walked back
  * towards where it was for as long as every "yes" stays. When no combination has it, the number
  * of a requirement that alone stands in the way, and how little it has to give, is said.
@@ -17,7 +18,7 @@
  * Pure. Generators, one step per combination asked, so that a caller can stop between two.
  */
 
-import { placesOn, rangeOf } from './ManyTrial.js'
+import { placesOn, rangeOf, rangeOfOne } from './ManyTrial.js'
 import { valueAt } from './TrialRange.js'
 
 export const PLACES = 8
@@ -40,9 +41,23 @@ function* choose(list, k, from = 0) {
   for (let i = from; i <= list.length - k; i++) for (const rest of choose(list, k - 1, i + 1)) yield [list[i], ...rest]
 }
 
+/**
+ * Per knob, the first and the last yes of every question that reads it alone. The right place can be narrower than
+ * the step between two places, and such an edge stays where it is whatever the others are.
+ * @returns {Generator<void, Map<string, number[]>>}
+ */
+function* edgesOf(asking, knobs, values, leaveOut) {
+  const edges = new Map(knobs.map(k => [k.ref, /** @type {number[]} */ ([])]))
+  for (const { id, reads } of asking.questions) {
+    const knob = reads.length === 1 && !leaveOut.has(id) && knobs.find(k => k.ref === reads[0])
+    if (knob) for (const { from, to } of yield* rangeOfOne(asking, values, knob, id)) edges.get(knob.ref).push(from, to)
+  }
+  return edges
+}
+
 /** The combinations that change exactly `k` values, least moved first. */
-function combinations(knobs, values, k, places) {
-  const movesOf = ({ ref, scale }) => placesOn(scale, places, values[ref]).filter(v => v !== values[ref])
+function combinations(knobs, values, k, places, edges) {
+  const movesOf = ({ ref, scale }) => [...new Set([...placesOn(scale, places, values[ref]), ...edges.get(ref)])].filter(v => v !== values[ref])
     .map(value => ({ ref, value, moved: Math.abs(value - values[ref]) / (scale.to - scale.from) }))
   const all = [...choose(knobs, k)].flatMap(some => some.map(movesOf)
     .reduce((sofar, moves) => sofar.flatMap(c => moves.map(m => ({ moves: [...c.moves, m], moved: c.moved + m.moved }))), [{ moves: [], moved: 0 }]))
@@ -74,8 +89,9 @@ const setTo = (values, moves) => ({ ...values, ...Object.fromEntries(moves.map(m
 function* fewest(asking, knobs, values, leaveOut, { most, places }, goOn, refused = () => {}) {
   const alone = yield* byOneAlone(asking, knobs, values, leaveOut)
   if (alone) return { values: { ...values, [alone.ref]: alone.value }, changed: [alone.ref] }
+  const edges = yield* edgesOf(asking, knobs, values, leaveOut)
   for (let k = 1; k <= Math.min(most, knobs.length); k++) {
-    for (const { moves } of combinations(knobs, values, k, places)) {
+    for (const { moves } of combinations(knobs, values, k, places, edges)) {
       if (!goOn()) return null
       const at = setTo(values, moves), changed = moves.map(m => m.ref)
       const [no] = asking.refusals(at, leaveOut)

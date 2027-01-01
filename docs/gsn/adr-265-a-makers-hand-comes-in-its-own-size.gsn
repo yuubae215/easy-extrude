@@ -1,0 +1,169 @@
+GOALS adr265_a_makers_hand_comes_in_its_own_size
+
+goal TheHandChosenIsTheHandJudged
+uuid 151dec64-c205-4e63-8873-8fd5b80f2616
+summary "ADR-265 は q を上げる: リストから選んだ手の胴と指が、メーカーの図面の大きさで検査される"
+state Approved
+labels schema-adr, adr-265, term-q, change-quantity
+artifacts
+- "docs/adr/ADR-265-a-makers-hand-comes-in-its-own-size.md"
+
+    context OnlyTheOpeningCameIn
+    uuid 8f22ced4-2a62-452e-bc32-cbef393d1191
+    summary "現状: リストの手は開きの幅だけを持ち、選んでも胴と指は前の数のまま検査していた (2027-01-01)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 802c3458-01bb-4efe-9eeb-38c849954b14
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid de729a1f-4f2b-401d-a9fa-82697b9af660
+        summary "結論まで安く速く着く: 図面を先に読み、書いてある数だけで形が作れる製品に絞る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 87f9ba1d-4b1d-4178-bcaf-65206385b55e
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 2b30adda-2d4e-4bac-b31c-c7ba1d7ced7e
+                summary "1 段で、3 つの製品が図面の大きさで見本のセルに入ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 9439eef2-e982-4c3a-93fe-2f2c185e4719
+                    summary "工数: 見積 1 commit / 実績 2027-01-01 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 51800a7d-ce23-4338-bbe7-99e037e3efd7
+                    summary "2F-140 を見本に入れ、検査の読む手が図面の数であることを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 03ba0834-d9a2-49bb-b4d2-a638f9f1b2ae
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 035ce48b-3c27-4748-b924-1b736a01a4ee
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 8472f896-7be6-4ff9-8dc8-1a7006610bfe
+                summary "寸法は、メーカーの図面に書かれた数だけから作る"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 2fc59501-243c-48d5-a1f8-03c777f0b3e7
+                    summary "一般形: 値は出どころを名乗り、動く機械は動く範囲を全部持つ。崩れ: 開いた姿だけを持ち、閉じる動きは言葉で残す"
+
+                    justification D1Rejected
+                    uuid d5fb2bbb-cb07-4de0-8fed-bf90fde4f9bb
+                    summary "却下: 図を測って読む — 出どころの無い数になる"
+
+                    solution D1Evidence
+                    uuid 0565ca62-1e48-4cf0-8ab5-d04398bc0244
+                    summary "図面の高さ・幅・指の外幅と合うことを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+                goal D2Decision
+                uuid ffb485c0-1889-4db9-a8f6-df994cc80fce
+                summary "胴と指の計算式は製品の数に替わり、変数は残る"
+                labels decision-D2
+
+                    context D2Form
+                    uuid bb6fbbe8-ee51-48d1-8ae7-ee8db9b3d9d7
+                    summary "一般形: 部品を替えると部品の寸法は全部替わり、案件の決めたことは残る"
+
+                    justification D2Rejected
+                    uuid 1c298f39-739f-42f4-a674-5cd02349f7b2
+                    summary "却下: 式を残す — 選んだ手と違う指を検査する"
+
+                    solution D2Evidence
+                    uuid 227c134c-9a03-47fe-8efc-2446341a46e3
+                    summary "式が数に替わり、変数が残ることを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+                goal D3Decision
+                uuid 8fbfeb85-bd72-4708-b3fb-c2420e4ce6fb
+                summary "先端が合わない手は、断って長さを言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 2109b094-278f-45d3-a182-fc9c9b3c6e2e
+                    summary "一般形: 合わない 2 つの事実を黙って直さない"
+
+                    justification D3Rejected
+                    uuid 14de5bb2-fd73-4b52-b0f7-e3da0aa79d56
+                    summary "却下: 長さを自動で直す — 決めた値が知らないうちに変わる"
+
+                    solution D3Evidence
+                    uuid e2c7e16a-8a14-4e39-913e-867b5eb66bd9
+                    summary "断りが両方の数を言うことを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+                goal D4Decision
+                uuid b0cf043b-500c-4587-9cfb-c06790e21d29
+                summary "リンクで動く手は、箱の中のリンクとして描く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid aaf6f160-3d7b-47b5-a8f4-175a3d1dfd0b
+                    summary "一般形: 見せる形は当たりの形の中に収まる"
+
+                    justification D4Rejected
+                    uuid da887180-db87-4a33-bb72-2194503da71b
+                    summary "却下: リンクを検査の形にする — 要る案件がまだ無い"
+
+                    solution D4Evidence
+                    uuid 35e978b2-8e74-432f-be70-19c744e3b01c
+                    summary "いろいろな開きで、箱からはみ出さず端まで届くことを問う"
+                    artifacts
+                    - "src/view/handLook.test.js"
+
+                goal D5Decision
+                uuid e0e180fa-f388-42e6-8220-a8dff0ff6a7e
+                summary "資料に足りない手の大きさは入れない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 49306055-460b-41cc-8524-8cc23cde6aa4
+                    summary "一般形: 無い値を埋めない"
+
+                    justification D5Rejected
+                    uuid 44d1817b-1617-4350-80c6-76cfa0f7dd7b
+                    summary "却下: 1 つのカップの手として書く — 違う物になる"
+
+                    solution D5Evidence
+                    uuid 0623b6a4-12c5-40d9-a67c-7adc4ce9f2d5
+                    summary "大きさを持つ行が 3 つだけであることを問う"
+                    artifacts
+                    - "src/context/Equipment.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 8956c751-74ae-41d1-a9a8-86e3a0078611
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid a6af9b84-d894-401b-ab9a-c93644f1a910
+            summary "残しと崩れごとに論じる"
+
+                goal ClosingIsNotJudged
+                uuid f1f03a41-1b95-48cd-968c-fedc7b567baa
+                summary "閉じると先が前へ出る分は、検査に入らない"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenTheFloorIsNear
+                    uuid 22070c2b-769e-48b2-af91-d5816306b456
+                    summary "開き直す条件: 薄い物を台の上で掴む案件が出たか、実物で先が床に当たった"
+
+                    solution ItIsWrittenDown
+                    uuid 40788ddc-daac-45e8-8377-c6da7a692667
+                    summary "ADR-265 が、払うものとして書く"
+                    artifacts
+                    - "docs/adr/ADR-265-a-makers-hand-comes-in-its-own-size.md"

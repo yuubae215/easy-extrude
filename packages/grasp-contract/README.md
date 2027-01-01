@@ -4,18 +4,20 @@ Neutral I/O contract shared by the BFF and the grasp-search and recommendation
 services. Language-agnostic source of truth = JSON Schema; TypeScript and Python
 both derive/validate from it.
 
-## Where this repo sits (three repos, three jobs)
+## Where this package sits (one repo, three jobs)
 
-| Repo | Job | What never leaks out of it |
+The three used to be separate repos (ADR-0006); since ADR-082 they are parts of one.
+
+| Part | Job | What never leaks out of it |
 |---|---|---|
-| **private** | Search API logic (grasp solving) | Internal representations, solver details |
-| **public** | Playful, game-feel UI + BFF that makes data entry painless | Presentation (approach vectors, ghost colors, animation) — derived client-side, never on the wire |
-| **contract** (this repo) | The canonical contract schema, and nothing else | — it has no code to leak; it depends on nothing |
+| `core/` | Search API logic (grasp solving) | Internal representations, solver details |
+| `src/` + `server/` | Playful, game-feel UI + BFF that makes data entry painless | Presentation (approach vectors, ghost colors, animation) — derived client-side, never on the wire |
+| `packages/grasp-contract` | The canonical contract schema, and nothing else | — it has no code to leak; it depends on nothing |
 
 A function that answers a check with its evidence is not kept private: it is asked over
 `packages/proof-contract`, and anybody can add one (ADR-259).
 
-Both other repos depend on this one; this one depends on neither. The schema is
+Both other parts depend on this package; it depends on neither. The schema is
 the source of truth: consumers generate types, they do not redefine the
 contract. Rigor on the Wire, Play in the Client. (ADR-0006)
 

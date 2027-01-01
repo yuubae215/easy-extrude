@@ -1,0 +1,203 @@
+GOALS adr266_fingertips_move_as_the_hand_closes
+
+goal TheHandIsJudgedWhereItHolds
+uuid 00052841-5e46-4f31-96a6-967d31652af9
+summary "ADR-266 は q を上げる: 掴めるという答えの手の位置が、実物の指が閉じたときの位置と同じになる"
+state Approved
+labels schema-adr, adr-266, term-q, change-quantity
+artifacts
+- "docs/adr/ADR-266-fingertips-move-as-the-hand-closes.md"
+
+    context TheTipsWereTakenAsStill
+    uuid 1d724f29-85ae-446e-8dfc-74db64d034d6
+    summary "現状: リンクの手の先は閉じると前へ出るのに、開いた先の位置で掴む計算をしていた (2027-01-01)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 634dc2a1-62a4-4286-b297-5cba9d0e2f06
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid a8089c67-29ce-4913-8388-19904d1b99e5
+        summary "結論まで安く速く着く: 図面の 2 つの高さとリンクの長さだけで動きが決まり、別の記述と合うことを先に確かめる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 8af3a16a-1ac0-413d-bc54-4d495710d502
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid d9651b50-1df2-45a6-b14c-7b90ad4ff4f2
+                summary "1 段で、答えの姿勢の閉じた先が、頼んだ深さに来ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid da754b94-851b-4ee9-b54d-1444653d6e34
+                    summary "工数: 見積 1 commit / 実績 2027-01-01 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 24c1e5c7-d8fb-4075-a67e-16d13a7d43c7
+                    summary "RG2 で掴む姿勢を求め、閉じた先が部品の中 25 mm にあることを問う"
+                    artifacts
+                    - "src/context/ClosingHand.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 51a353fa-280b-4365-bf75-d185a16cc84d
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 14dbbc7f-b7dc-4576-b74c-962dd52fbb2f
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid c5965057-c0be-4d57-baf5-2bf82019cd92
+                summary "先の動きは、リンクの長さと前へ出る量の 2 つの数から計算する"
+                labels decision-D1
+
+                    context D1Form
+                    uuid b647572a-9e3d-4105-91bf-6565c1add293
+                    summary "一般形: 平行リンクの先は円の上を動く"
+
+                    justification D1Rejected
+                    uuid 29f73931-592d-4d97-a9d6-7289583eb6d4
+                    summary "却下: 取付けの長さを閉じた先にする — 開いた指が実際より長くなる"
+
+                    solution D1Evidence
+                    uuid bee1b549-4600-4822-b96d-99ebfa47fdd0
+                    summary "先が円の上にあり、RG2 の作業範囲図の深さに着くことを問う"
+                    artifacts
+                    - "src/context/ClosingHand.test.js"
+
+                goal D2Decision
+                uuid 7cb709b3-0948-4e7c-8d20-78008af1b5e8
+                summary "部品を持つ位置は閉じた先で決め、判定の読み手は全部同じ関数で読む"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid 29e391fa-1068-4cda-b91a-bbf2c8221d25
+                    summary "一般形: 1 つの事実に 1 つの導き方。崩れ: 候補を探す計算だけは別の先で数える"
+
+                    justification D2Rejected
+                    uuid e7411c25-7869-4eb7-8ca8-224db2efe751
+                    summary "却下: 最大の量だけ余裕を見る — 幅の広い物で掴む深さが嘘になる"
+
+                    solution D2Evidence
+                    uuid a2cf1c2d-5be0-4cbc-91de-bd3886827ea8
+                    summary "答えの姿勢と、レールの手の答えが変わらないことを問う"
+                    artifacts
+                    - "src/context/ClosingHand.test.js"
+
+                goal D3Decision
+                uuid 7ff9926b-aca9-474c-948b-2e74a0315dd5
+                summary "閉じる途中の指は、どこでも検査の箱の中にある"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 8fdccf9b-77df-4310-8bdd-044eb1039e14
+                    summary "一般形: 動く物の通る所を、外から囲む箱で調べる。崩れ: 箱は本当の通り道より少し広い"
+
+                    justification D3Rejected
+                    uuid 28f4ffdc-4fae-4edb-929a-d670028056a0
+                    summary "却下: 途中の姿勢を 1 つずつ調べる — 間で当たる所を見落とす"
+
+                    solution D3Evidence
+                    uuid 69cbb427-0684-4920-b56c-f9c75099190e
+                    summary "1 mm ごとの開きで、指が箱の中にあることを問う"
+                    artifacts
+                    - "src/context/ClosingHand.test.js"
+
+                goal D4Decision
+                uuid 7c439a00-1948-45df-8156-f2841bb148ca
+                summary "絵の指とリンクも、同じ計算で動く"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 4bb196ff-a753-4029-89af-ef2ff98a4df9
+                    summary "一般形: 見せる動きは判定した動き"
+
+                    justification D4Rejected
+                    uuid 379400bb-7ec7-445d-9507-19d8100d23da
+                    summary "却下: 絵は横に閉じるだけにする — 掴んだ絵の先がずれる"
+
+                    solution D4Evidence
+                    uuid 2ee0bb5c-a25e-41b7-abc7-5e3f465ddd8f
+                    summary "リンクが指と同じだけ動くことを問う"
+                    artifacts
+                    - "src/view/handLook.test.js"
+
+                goal D5Decision
+                uuid 18f0c72d-df78-4351-b817-8f17d0ebefb4
+                summary "カップが並ぶ手は、数と間隔を宣言し、全部が面に載ることを求める"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 063fb2e9-c6ba-4756-93c0-079310657093
+                    summary "一般形: 部分が全部成り立つときだけ、全体が成り立つ"
+
+                    justification D5Rejected
+                    uuid 0a11c208-1541-4d4a-a7a2-eab348ae626a
+                    summary "却下: 囲む円の 1 個のカップとして書く — 細長い手が細長い物に載らない"
+
+                    solution D5Evidence
+                    uuid 4752d452-b56b-41c5-a310-0ad300c360ac
+                    summary "向きごとに、載る面と載らない面を問う"
+                    artifacts
+                    - "src/context/ClosingHand.test.js"
+
+                goal D6Decision
+                uuid b7e9d401-4f6f-4a6a-bf4a-2467130558e1
+                summary "図面を読めた製品だけを足し、測った寸法はそう書く"
+                labels decision-D6
+
+                    context D6Form
+                    uuid d26a6263-9b9a-4314-9eca-1b5facc7789f
+                    summary "一般形: 値は出どころを名乗る"
+
+                    justification D6Rejected
+                    uuid 7a6e93f2-5ba9-4bbd-a9be-b4372a662340
+                    summary "却下: 読めない製品を覚えている数で埋める — 出どころの無い数になる"
+
+                    solution D6Evidence
+                    uuid bee7304b-6160-4585-a2f6-6dbad825a407
+                    summary "新しい製品の長さが図面と合うことを問う"
+                    artifacts
+                    - "src/context/ClosingHand.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 8c7835b3-8f84-4fb4-ac27-2eab69d8951e
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 9cafd258-0b7a-46e3-9f57-6a124fa72f09
+            summary "残しと崩れごとに論じる"
+
+                goal TheWayIsTakenTooWide
+                uuid 69ab1b6e-3e3c-4624-99cd-7d098259956d
+                summary "通り道の箱は本当より少し広く、狭いことは無い"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhenAGapIsTooTight
+                    uuid 9581d432-cdd1-45ee-8e28-603135225f4e
+                    summary "開き直す条件: 実物では通る隙間が、この箱のせいでいいえになる案件が出た"
+
+                    solution WiderNeverNarrower
+                    uuid 005060cc-b6ed-4832-b576-29295cb198f4
+                    summary "途中の指が必ず箱の中にあることを問う"
+                    artifacts
+                    - "src/context/ClosingHand.test.js"
+
+                goal TheProposalSearchDoesNotKnow
+                uuid 814f2de9-1091-47f4-9acd-eb1f3cecc5a9
+                summary "掴み方の候補を探す計算は、先の動きを知らない"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenProposalsAreUsedWithLinks
+                    uuid fdc6037b-3e9b-4381-8ef7-262da58cb72b
+                    summary "開き直す条件: リンクの手で、候補から選んだ掴み方をロボットへ渡す案件が出た"
+
+                    solution ItIsWrittenDown
+                    uuid b8ced6d3-fc17-4164-a5cd-ae64b68fbaf7
+                    summary "ADR-266 が、払うものとして書く"
+                    artifacts
+                    - "docs/adr/ADR-266-fingertips-move-as-the-hand-closes.md"

@@ -23,7 +23,7 @@ import { judgeCarry } from './CarryPreconditions.js'
 import { cycleTimeOf, judgeStaysHeld, readLoads } from './CycleLoad.js'
 import { liesOn } from '../robotics/partPile.js'
 import { pickAgain } from '../robotics/pickSpread.js'
-import { handTipZ } from '../domain/robotHand.js'
+import { handOn } from './ArmPreconditions.js'
 import { fallenFrom } from './CycleTrial.js'
 import { isNextPart, holderOf, layoutLyingAt, lyingPlaces, NEXT_PART, seedOf, sideOf } from './LyingPlaces.js'
 import { meetsCriterion } from './AdmissiblePromotion.js'
@@ -109,9 +109,9 @@ export function* surveySupply(o) {
 function* pickedAgain(o, { place, layout, carried }, seed) {
   const cycle = carried.detail?.carry?.cycle
   if (place.how !== TAKEN.YES && place.how !== TAKEN.SLOW) return null
-  const loads = /** @type {any} */ (readLoads(o.carry, layout, o.armOf, o.enclosed)), { read: { r, obstacles }, hold, momentsOf } = loads
+  const loads = /** @type {any} */ (readLoads(o.carry, layout, o.armOf, o.enclosed)), { read: { r, obstacles }, hold, momentsOf } = loads, taking = handOn(r, cycle.width)
   return yield* pickAgain({
-    cycle, tool: r.tool, handLength: handTipZ(r.hand), gripDepth: o.carry.gripDepth, fingerWidth: r.hand.fingers.width, hold, spread: r.hand.spread, obstacles, seed,
+    cycle, tool: r.tool, closing: taking.tool, handLength: taking.handLength, gripDepth: o.carry.gripDepth, fingerWidth: r.hand.fingers.width, hold, spread: r.hand.spread, obstacles, seed,
     loadsOf: (held, across, depth) => momentsOf({ ...cycle, held }, { gripDepth: depth, fingerWidth: across }),
   })
 }

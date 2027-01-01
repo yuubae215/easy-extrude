@@ -7,59 +7,57 @@ Detail file for `docs/CODE_CONTRACTS.md` Section 1.
 ## Mode Transition Flow (ADR-008)
 
 - **Principle**: State transitions must flow through a single source of truth to ensure thorough cleanup of the previous state and proper initialization of the next.
-- **Concrete Rule**: `AppController.setMode(mode)` is the single entry point. Before calling `_switchActiveObject()`, always call `setMode('object')` first if `_selectionMode === 'edit'`. This guarantees in-progress operations are canceled and visual states (`setFaceHighlight(null)`, `clearExtrusionDisplay()`, `clearSketchRect()`) are cleared before the active object is swapped.
+- **Concrete Rule**: `AppController.setMode(mode)` is the single entry point. The active object changes only through `SelectionManager.selectOnly()` / `selectMany()` / `clearSelection()`, and they leave Edit Mode by themselves (`_normalizeMode()`, ADR-099). This guarantees in-progress operations are canceled and visual states (`setFaceHighlight(null)`, `clearExtrusionDisplay()`, `clearSketchRect()`) are cleared before the active object is swapped.
 
 ```js
 // Correct pattern when switching active objects from any mode
-if (this._selectionMode === 'edit') this.setMode('object')
-// ... then _switchActiveObject(newId, true)
+this._selMgr.selectOnly(newId)   // calls setMode('object') first when in Edit Mode
 ```
 
 `setMode()` guarantees, in order:
-1. Cancel in-progress operations (grab, rotate, face drag, object drag)
+1. Refuse Edit Mode with a toast for what has none, then cancel the operation in progress (`_opState`: grab, rotate, face extrude, frame placement, look-area draw, measure, mount picking, quick drag, rectangle select)
 2. Clear active object visual state
-3. Reset controller state (`_hoveredFace`, `_faceDragging`, `_dragFace`, `_cleanupEditSubstate()`)
-4. Dispatch to new mode — `instanceof Sketch` -> Edit 2D, otherwise -> Edit 3D
+3. Reset controller state (`_hoveredFace` / `_hoveredVertex` / `_hoveredEdge`, `_cleanupEditSubstate()`)
+4. Dispatch to new mode — `instanceof Profile` -> Edit 2D, `instanceof MeasureLine` -> Edit 1D, otherwise -> Edit 3D
 
 ## State Restoration on Mode Exit
 
 - **Principle**: Temporary state changes made by a specific mode must be explicitly reverted when exiting that mode to prevent UI desync.
-- **Concrete Rule**: `_objSelected` is set to `false` when entering Edit Mode. When returning to Object mode via `setMode('object')`, if `_activeObj` exists, you must manually restore `_objSelected = true` and call `meshView.setObjectSelected(true)`. Without this, the mobile toolbar's Edit and Delete buttons stay disabled.
+- **Concrete Rule**: entering Edit Mode clears the selection (`_selMgr.clearSelection()`), so `_objSelected` — a getter over the selection, never written — reads `false`. `setMode('object')` selects the active object again through `_selMgr.selectOnly()`. Without this, the mobile toolbar's Edit and Delete buttons stay disabled.
 
 ```js
 if (this._activeObj && !this._objSelected) {
-  this._objSelected = true
-  this._activeObj.meshView.setObjectSelected(true)
+  this._selMgr.selectOnly(this._scene.activeId)
 }
 ```
 
 ## Entity Capability Contracts (ADR-012, Phase 5-3)
 
 - **Principle**: Determine available operations by the entity's class type, not a scalar property (like `dimension`). Immutable operations should return new instances and swap them in the model rather than mutating the original.
-- **Concrete Rule**: `instanceof Sketch` = 2D unextruded; `instanceof Cuboid` = 3D. `Sketch.extrude(height)` does **not** mutate the Sketch — it returns a new `Cuboid` reusing the same `id`, `name`, and `meshView`. Call `SceneService.extrudeSketch(id, height)` to perform the swap in `SceneModel`.
+- **Concrete Rule**: `instanceof Profile` = 2D unextruded (a "Sketch" on the screen); `instanceof Solid` = 3D. `Profile.extrude(height)` does **not** mutate the Profile — it returns a new `Solid` reusing the same `id`, `name`, and `meshView`. Call `SceneService.extrudeProfile(id, height)` to perform the swap in `SceneModel`.
 
-  - `extrudeFace` signature: `(face: Face, savedLocalFaceCorners, localNormal, dist)` — callers pass a `Face` object (`_dragFace`), not an index; `savedLocalFaceCorners` are body-frame (local) corner snapshots and `localNormal` is the face normal de-rotated by `orientation.invert()` (ADR-040). `Face.index` is used where an index is still needed (e.g. `MeshView.setFaceHighlight`).
-  - `Cuboid` must always have: `move()`, `extrudeFace(face, ...)`, `faces: Face[6]`, `edges: Edge[12]`.
-  - `Sketch` only needs: `extrude(height)`, `rename(name)`, `sketchRect`.
-  - `MeasureLine` holds two endpoint vertices, one edge and what it measures (`measures`, ADR-213), and must be excluded from `_hitAnyObject` raycasting (guard with `instanceof MeasureLine`). A distance can be grabbed (`corners` returns `[p1, p2]`) and has 1D Edit Mode; the line of a length or a gap has neither (`gateMeasuredLine`). `MeasureLineView.show(reading)` draws it; `update(p1, p2)` is the distance of two points. Pointer drag is not available (no `cuboid` raycasting surface); use G key.
+  - `extrudeFace` signature: `(face: Face, savedLocalFaceCorners, localNormal, dist)` — callers pass a `Face` object, not an index; `savedLocalFaceCorners` are body-frame (local) corner snapshots and `localNormal` is the face normal de-rotated by `orientation.invert()` (ADR-040). `Face.index` is used where an index is still needed (e.g. `MeshView.setFaceHighlight`).
+  - `Solid` must always have: `move()`, `extrudeFace(face, ...)`, `faces: Face[6]`, `edges: Edge[12]`.
+  - `Profile` only needs: `extrude(height)`, `rename(name)`, `sketchRect`.
+  - `MeasureLine` holds two endpoint vertices, one edge and what it measures (`measures`, ADR-213), and must be excluded from `_hitTest.hitAnyObject()` raycasting (guard with `instanceof MeasureLine`). A distance can be grabbed (`corners` returns `[p1, p2]`) and has 1D Edit Mode; the line of a length or a gap has neither (`gateMeasuredLine`). `MeasureLineView.show(reading)` draws it; `update(p1, p2)` is the distance of two points. Pointer drag is not available (no `cuboid` raycasting surface); use G key.
   - `ImportedMesh` has a synthetic 8-corner AABB (`_corners8`, initialised from geometry bounding box by `SceneService` after `updateGeometryBuffers`). **Grab, Stack, Rotate and pointer drag are allowed** — `move(startCorners, delta)` updates `_corners8`; `rotate()` / `restorePose()` have Solid's signatures and rebuild `_corners8` from `localCorners` and `orientation`; ask `isTurnable(obj)` (`src/domain/turnable.js`), not `instanceof Solid`, where a body is turned. `ImportedMeshView.updateGeometry(corners, orientation)` places the mesh; whoever turns the shape passes the `orientation`. The triangles are never rewritten: every reader of a place on the shape goes through `_placer()` (domain) or `_placed()` (view). Edit Mode is blocked. Whoever hands a view its triangles also calls `setMesh(positions, indices)`: what can be measured (`elements`, `elementAt`) is read back from them, and the order of those lists is what saved measurements name (ADR-220).
-  - `CoordinateFrame` is a named reference frame child of any geometry object or another `CoordinateFrame` (ADR-018 Phase A, ADR-019 Phase B). It has no vertex/edge/face graph and no raycasting surface (`cuboid = null`). **Grab (G key) and Rotate (R key) are allowed.** `cf.translation` and `cf.rotation` are **parent-local** (ROS TF / URDF style); world pose is derived each frame by `_updateWorldPoses()` using forward kinematics (`worldPos = parentWorldPos + parentWorldQuat * translation`, `worldQuat = parentWorldQuat * rotation`). `localOffset` returns `[this.translation]` as the grab handle; `move(startHandles, localDelta)` adds a parent-local delta (callers must convert world delta via `worldDelta.applyQuaternion(parentWorldQuat.conjugate())`). `CoordinateFrameView.updateRotation(worldQuat)` applies the world quaternion. The animation loop processes frames in **topological order** (shallow before deep). R-key rotation stores/restores local quaternion; `_applyRotate` uses change-of-basis: `newLocalRot = parentWorldQuat⁻¹ * deltaQ * parentWorldQuat * startLocalRot`. `Solid.orientation` (= `Solid.bodyRotation` alias for backward compat) serves as the parent world quaternion for direct children so they follow Solid R-key rotation automatically via `_updateWorldPoses()`. Edit Mode, pointer drag, Ctrl+drag rotation, pivot selection, and stack mode remain blocked. `CoordinateFrameView` implements the full `MeshView` no-op interface (including `updateBoxHelper`). Deletion of a parent cascades recursively.
-  - Pivot selection (`_startPivotSelect`) is blocked for `ImportedMesh`, `MeasureLine`, and `CoordinateFrame` (no local vertex geometry to pivot); Ctrl+drag rotation is blocked for the last two.
-  - The "no Edit Mode" guard applies to `setMode('edit')` for `ImportedMesh`, `MeasureLine`, and `CoordinateFrame`.
+  - `CoordinateFrame` is a named reference frame child of any geometry object or another `CoordinateFrame` (ADR-018 Phase A, ADR-019 Phase B). It has no vertex/edge/face graph and no raycasting surface (`cuboid = null`). **Grab (G key) and Rotate (R key) are allowed.** `cf.translation` and `cf.rotation` are **parent-local** (ROS TF / URDF style); world pose is derived each frame by `_updateWorldPoses()` using forward kinematics (`worldPos = parentWorldPos + parentWorldQuat * translation`, `worldQuat = parentWorldQuat * rotation`). `localOffset` returns `[this.translation]` as the grab handle; `move(startHandles, localDelta)` adds a parent-local delta (callers must convert world delta via `worldDelta.applyQuaternion(parentWorldQuat.conjugate())`). `CoordinateFrameView.updateRotation(worldQuat)` applies the world quaternion. The animation loop processes frames in **topological order** (shallow before deep). R-key rotation stores/restores local quaternion; `SceneService.applyPreviewRotation` uses change-of-basis: `newLocalRot = parentWorldQuat⁻¹ * deltaQ * parentWorldQuat * startLocalRot`. `Solid.orientation` (= `Solid.bodyRotation` alias for backward compat) serves as the parent world quaternion for direct children so they follow Solid R-key rotation automatically via `_updateWorldPoses()`. Edit Mode, pointer drag, Ctrl+drag rotation, pivot selection, and stack mode remain blocked. `CoordinateFrameView` implements the full `MeshView` no-op interface (including `updateBoxHelper`). Deletion of a parent cascades recursively.
+  - Pivot selection (`GrabOperationHandler.startPivotSelect`) is blocked for `ImportedMesh`, `MeasureLine`, and `CoordinateFrame` (no local vertex geometry to pivot); Ctrl+drag rotation is blocked for the last two.
+  - The "no Edit Mode" guard applies to `setMode('edit')` for `ImportedMesh`, `CoordinateFrame`, `AnnotatedLine/Region/Point`, `SpatialLink`, a line that measures a length or a gap, and a container (its faces are the shell's — DEF-055).
 
 **Consolidated update (2026-07-02, migrated from the CODE_CONTRACTS.md index row — where this overlaps the text above, this is newer):**
 
-Use `instanceof` not `dimension`; `Sketch.extrude()` returns new Cuboid swapped via `SceneService.extrudeSketch()`; ImportedMesh/CoordinateFrame have restricted capabilities; MeasureLine supports 1D Edit Mode (endpoint drag via `_enterEditMode1D`); Solid supports R-key rotation — ADR-040 primary triple (`_position`, `orientation`, `localCorners`); world corners derived by `_rebuildWorldCorners()`; `SolidRotateCommand` stores start/end orientation+position for undo; `Solid.bodyRotation` is an alias for `orientation` (backward compat); child CFs follow automatically via ROS TF forward kinematics — no manual CF pose update needed on Solid rotation
+Use `instanceof` not `dimension`; `Profile.extrude()` returns new Solid swapped via `SceneService.extrudeProfile()`; ImportedMesh/CoordinateFrame have restricted capabilities; MeasureLine supports 1D Edit Mode (endpoint drag via `_enterEditMode1D`); Solid supports R-key rotation — ADR-040 primary triple (`_position`, `orientation`, `localCorners`); world corners derived by `_rebuildWorldCorners()`; `SolidRotateCommand` stores start/end orientation+position for undo; `Solid.bodyRotation` is an alias for `orientation` (backward compat); child CFs follow automatically via ROS TF forward kinematics — no manual CF pose update needed on Solid rotation
 
 ## Rect Selection Must Guard Against Null Cuboid
 
-- **Principle**: `_finalizeRectSelection()` iterates over every object in the scene. Not all entities have a raycasting surface — `CoordinateFrame`, `MeasureLine`, `UrbanPolyline`, `UrbanPolygon`, and `UrbanMarker` all return `null` for `.cuboid`. Accessing `.visible` on `null` throws a `TypeError` that silently aborts rect selection entirely.
-- **Concrete Rule**: Always use optional chaining `obj.meshView.cuboid?.visible` (not `.cuboid.visible`) in `_finalizeRectSelection`. Objects with `cuboid === null` produce `undefined`, which is falsy, so they are correctly skipped by the `continue`. The same pattern is already used in `_hitAnyObject` and `_findStackTarget`.
+- **Principle**: `SelectionManager.finalizeRectSelection()` iterates over every object in the scene. Not all entities have a raycasting surface — `CoordinateFrame`, `MeasureLine`, `AnnotatedLine`, `AnnotatedRegion`, and `AnnotatedPoint` all return `null` for `.cuboid`. Accessing `.visible` on `null` throws a `TypeError` that silently aborts rect selection entirely.
+- **Concrete Rule**: Always use optional chaining `obj.meshView.cuboid?.visible` (not `.cuboid.visible`) in `SelectionManager.finalizeRectSelection`. Objects with `cuboid === null` produce `undefined`, which is falsy, so they are correctly skipped by the `continue`. The same pattern is already used in `_hitTest.hitAnyObject` and `SceneService.highestSurfaceAt`.
 
 ```js
 // Correct
 if (!obj.meshView.cuboid?.visible) continue
-// Wrong — throws when an UrbanPolyline/UrbanPolygon/UrbanMarker is in the scene
+// Wrong — throws when an AnnotatedLine/AnnotatedRegion/AnnotatedPoint is in the scene
 if (!obj.meshView.cuboid.visible) continue
 ```
 
@@ -93,15 +91,15 @@ if (!obj.meshView.cuboid.visible) continue
 - **Concrete Rule — a declared axis ANNOUNCES itself (ADR-132)**: `declareExplicitVisible()` emits `explicitVisibilityChanged`, and the Outliner row follows that event. Passing the value at `addObject` time is **not enough**, because the row is seeded when `objectAdded` fires and some entities are not yet what they will be: `addRobot()` creates the base frame (emitting `objectAdded`) *before* stamping `robotRole`, so at seeding time it classifies as an ordinary CoordinateFrame and takes that kind's `false`. The axis was corrected immediately afterwards and the mesh followed — but the row kept the stale snapshot and read "Show" over a drawn arm. **Do not fix this class of bug by reordering the caller**: a rule that says "write the axis before the entity is announced" is a convention, and a convention held by N call sites is broken by one (原則 #23). The obligation belongs to the write (原則 #18 / #32). Regressed by the ADR-096 e2e (`the row never lies`), which now asks the *add* path as well as boot — the add path had no check at all, which is why this survived from ADR-096 until the boot seed was removed and it became the only path.
 - **Concrete Rule — self-selection highlight**: `setObjectSelected(selected)` ONLY changes the origin sphere color (gold `#ffcc00` + scale 1.6x when selected, white + 1.0x when not). It does NOT change `visible` or `depthTest` — those belong to `applyVisibility()`.
 - **Concrete Rule — the lifecycle exception**: `meshView.setVisible(false)` before `detachObject()` (undo of an add/delete) is NOT an axis write. Once the entity leaves the scene model the composition resolves through `getObject()` and can no longer reach it, so it must be hidden first — see "Frame View Must Be Hidden Before Detach".
-- **Frame tree context entry points** in `SelectionManager` — each computes WHICH frames its context wants and hands the map over; none of them paints:
-  - `showGeometryFrameTree(geoId)` — a geometry object was selected. Collects ALL descendant CoordinateFrames via `collectAllDescendantFrames` and claims them at `'full'`.
-  - `showFrameChain(frameId)` — a CoordinateFrame was selected. Walks up the `parentId` chain to the **tree root**, then claims the whole tree: the selected frame at `'full'`, the rest at `'dimmed'`. **A frame tree is rooted at EITHER a geometry Solid (user frames, ADR-037) OR a world-parented root CoordinateFrame (the robot TF tree `robot_base → tcp` / user frames, ADR-084/085).** The walk must NOT assume a geometry root: bailing out (`if (!geoRoot) return`) when it reaches a parentless root frame left the robot — and any robot-attached frame — invisible on selection and gave no tap feedback (fixed 2026-07-22; when there is no geometry ancestor, root the tree at the last CoordinateFrame in the walk and include it in the claimed set — `collectAllDescendantFrames` excludes the id it is given).
-  - `hideFrameChain()` — releases the claim (empty map). Frames whose `explicit` axis is set STAY VISIBLE; before ADR-096 this hid them while their row still showed an open eye.
+- **Frame tree context** in `SelectionManager` — one private function, `_claimContext()`, computes the whole claim from the selection each time it changes (it replaced the per-kind `showGeometryFrameTree` / `showFrameChain` / `hideFrameChain`, ADR-099). It paints nothing; it hands the map over:
+  - what is selected is claimed at `'full'`, and what merely hangs off it at `'dimmed'`. For a geometry object that is ALL its descendant CoordinateFrames (`collectAllDescendantFrames`).
+  - a CoordinateFrame was selected (`_frameChainClaim(frameId)`). Walks up the `parentId` chain to the **tree root**, then claims the whole tree: the selected frame at `'full'`, the rest at `'dimmed'`. **A frame tree is rooted at EITHER a geometry Solid (user frames, ADR-037) OR a world-parented root CoordinateFrame (the robot TF tree `robot_base → tcp` / user frames, ADR-084/085).** The walk must NOT assume a geometry root: bailing out (`if (!geoRoot) return`) when it reaches a parentless root frame left the robot — and any robot-attached frame — invisible on selection and gave no tap feedback (fixed 2026-07-22; when there is no geometry ancestor, root the tree at the last CoordinateFrame in the walk and include it in the claimed set — `collectAllDescendantFrames` excludes the id it is given).
+  - nothing selected → the claim is empty. Frames whose `explicit` axis is set STAY VISIBLE; before ADR-096 this hid them while their row still showed an open eye.
   - `refreshFrameContext()` — recomputes the claim from the current selection. Used by transient sub-modes (link creation) to hand the axis back instead of re-deriving what should be on screen.
-  - `setChildFramesVisible(parentId, visible)` — thin wrapper: `true` -> `showGeometryFrameTree`, `false` -> `hideFrameChain`.
+  - a shared variable or a grasp relation is selected → the entities it points at are claimed at `'dimmed'` (ADR-107 D5, ADR-164 D2).
 - **Connection lines follow their frame**: the dashed child→parent line is drawn by the same composition — visible when the frame is visible, dimmed with it, and **suppressed for a frame with no parent object** (a world-parented root frame; its line would be a degenerate origin→origin segment `SceneService` never updates) or for a link endpoint (which draws its own relationship).
 - **No selection ring**: the orange wireframe selection sphere was removed. Selection state is conveyed solely by the depth override (arrows pop to the front when selected).
-- **Axis label sprites** (`_labelX/Y/Z`): `THREE.Sprite` with `CanvasTexture` bearing the letter in the axis colour. Positioned at `AXIS_LENGTH + 0.09` along each axis so the letter sits just past the arrowhead. Must be included in the `depthTest`/`renderOrder` loop and their `material.map` must be disposed in `dispose()`.
+- **Name label**: an HTML label (`EntityLabel`, ADR-070), shown while the frame is visible. The axes carry no letters; colour says which is which (X red, Y green, Z blue).
 
 ## CoordinateFrame.localOffset vs Geometry.corners (PHILOSOPHY #21 Phase 3)
 
@@ -144,12 +142,12 @@ const centroid = getCentroid(parent.corners)   // TypeError or wrong result
 ## CoordinateFrame Scale Cap — maxWorldSize Must Always Be Finite
 
 - **Principle**: CFs use constant-screen-size scaling (target: 80 px). Without an upper bound, the world-space axis length grows linearly with camera distance, making independent CFs visually dwarf all scene objects when the user zooms out.
-- **Concrete Rule**: The animation loop in `AppController.start()` must **always** pass a finite `maxWorldSize` to `CoordinateFrameView.updateScale()`. When a CF has a solid geometry parent, `maxWS = parentBoundingRadius × 1.5`. When no solid parent exists, fall back to `sceneRadius × 0.3` (where `sceneRadius` = max `c.length()` across all `corners` in the scene), with a floor of `1.0` for empty scenes.
+- **Concrete Rule**: The animation loop in `AppController.start()` must **always** pass a finite `maxWorldSize` to `CoordinateFrameView.updateScale()`. When a CF has a solid geometry parent, `maxWS = parent's bounding radius × 0.75`. When no solid parent exists, fall back to `sceneRadius × 0.15` (where `sceneRadius` = max `c.length()` across all `corners` in the scene), with a floor of `1.0` for empty scenes.
 
 ```js
 // ✓ Correct — always finite
 if (maxWS === Infinity) {
-  maxWS = sceneRadius > 0 ? sceneRadius * 0.3 : 1.0
+  maxWS = sceneRadius > 0 ? sceneRadius * 0.15 : 1.0
 }
 obj.meshView.updateScale(camera, renderer, maxWS)
 
@@ -163,29 +161,23 @@ obj.meshView.updateScale(camera, renderer, Infinity)
 
 - **Principle**: A marker view sized by a *world-unit constant* bakes in an assumption about scene scale. `AnnotatedPointView`'s `MARKER_RADIUS = 0.25` was designed for meter-scale scenes; in an mm-scale scene (Context DSL demo, entities at 2 800 mm) a 0.25 mm marker is sub-pixel — the marker silently disappears while its HTML label (pixel-sized) keeps rendering, which reads as "icon missing" (PHILOSOPHY #26).
 - **Concrete Rule**: `AnnotatedPointView.updateScale(camera, renderer, maxWorldSize)` is called every animation frame from `AppController` with `maxWorldSize = Math.max(sceneRadius * 0.05, 0.25)` — constant screen size (target 20 px radius), capped at 5 % of the scene radius, floored at the legacy 0.25 world units so meter-scale scenes keep their original look. Same dual-bound pattern as `CoordinateFrameView.updateScale()` (rule above).
-- **Composition contract**: `tick()`'s per-frame animation scales (Hub sonar ping, Anchor crosshair pulse) must multiply by `this._viewScale`, never overwrite it — `setScalar(animScale * this._viewScale)`. `_applyPlaceTypeVisuals()` and `setPlaceType()` reset to `_viewScale`, not `1`.
+- **Composition contract**: `tick()`'s per-frame animation scales (Hub sonar ping, Anchor crosshair pulse) must multiply by `this._viewScale`, never overwrite it — `setScalar(<animation scale> * this._viewScale)`. `_applyPlaceTypeVisuals()` and `setPlaceType()` reset to `_viewScale`, not `1`.
 
 ## Ground Grid Scales With Scene Radius
 
 - **Principle**: the 20-unit `GridHelper` is another world-unit constant (PHILOSOPHY #27): in an mm-scale scene it collapses to an invisible dot, which reads as "the world grid is gone".
 - **Concrete Rule**: `SceneView.fitCameraToSphere()` calls `_updateGridScale(radius)`, which scales `this._grid` by `10^max(0, ceil(log10(radius / 10)))` — power-of-10 cell sizes keep grid lines on round world coordinates; scale stays 1 for radius ≤ 10 so meter-scale scenes look unchanged. `fitCameraToSphere` is the single "frame the scene" entry point (STEP import, `compileLayout` demo): new code must route through it rather than positioning the camera directly, or the grid (and clip planes) silently desynchronise from the scene scale.
 
-## ~~Auto Origin Frame on 3D Object Creation~~ — Superseded by ADR-033
+## Auto Origin Frame on 3D Object Creation (ADR-033, then ADR-037)
 
-> **This contract is superseded by ADR-033 (CoordinateFrame Phase C).**
-> The rule below describes the old behaviour. Do NOT follow it for new code.
-
-~~**Principle**: Every 3D geometry object should have a visible origin coordinate frame so the user can immediately read its reference direction.~~
-~~**Concrete Rule**: `SceneService.createCuboid()`, `SceneService.extrudeSketch()`, and `SceneService.duplicateCuboid()` each call `this.createCoordinateFrame(id, 'Origin')`.~~
-
-**New rule (ADR-033)**: `CoordinateFrame` is an interface contract — it is created only
-when a spatial relationship (SpatialLink) is being established, or when the user
-explicitly adds a named reference point. `createCuboid()`, `extrudeSketch()`, and
-`duplicateCuboid()` must NOT call `createCoordinateFrame()` automatically.
-
-Existing scenes with auto-generated "Origin" frames are read back as-is (backward
-compatibility). The migration step (removing the `createCoordinateFrame` calls) is
-tracked in ADR-033 §Migration.
+- **Concrete Rule (ADR-037, in force)**: `SceneService.createSolid()`, `extrudeProfile()`, and
+  `duplicateSolid()` each call `this.createCoordinateFrame(solid.id, ORIGIN_FRAME_NAME, null)`. The Origin
+  frame is the Solid's body frame: it cannot be moved, renamed, re-parented or deleted by hand, and every
+  frame the user adds to a Solid hangs off it.
+- **Every other frame** is an interface contract (ADR-033): it is created only when a spatial relationship
+  is being established, or when the user explicitly adds a named reference point.
+- **History**: ADR-033 had removed the automatic Origin frame altogether; ADR-037 brought it back, hidden
+  until its Solid is selected and with the protection above.
 
 ## Command Factory Naming Convention
 
@@ -194,12 +186,12 @@ tracked in ADR-033 §Migration.
 
 ```js
 // ✓ Correct
-import { createSetLynchClassCommand } from '../command/SetLynchClassCommand.js'
-const cmd = createSetLynchClassCommand(id, oldClass, newClass, service)
+import { createSetPlaceTypeCommand } from '../command/SetPlaceTypeCommand.js'
+const cmd = createSetPlaceTypeCommand(id, oldClass, newClass, service)
 
 // ✗ Wrong — causes build error "not exported"
-import { SetLynchClassCommand } from '../command/SetLynchClassCommand.js'
-const cmd = new SetLynchClassCommand(id, oldClass, newClass, service)
+import { SetPlaceTypeCommand } from '../command/SetPlaceTypeCommand.js'
+const cmd = new SetPlaceTypeCommand(id, oldClass, newClass, service)
 ```
 
 ## Add Sketch Auto-Enters Edit Mode 2D; Controller Wiring Has No Static Guard
@@ -251,7 +243,7 @@ const cmd = new SetLynchClassCommand(id, oldClass, newClass, service)
 ## CommandStack: push() vs execute() — Post-Hoc Recording
 
 - **Principle**: `CommandStack.execute(cmd)` calls `cmd.execute()` then pushes to the undo stack. Using it for a just-completed operation double-applies the effect.
-- **Concrete Rule**: All `_confirm*()` handlers (Grab, FaceExtrude, Rotate, ExtrudePhase) and mutation helpers (`_deleteObject`, `_addObject`, `_renameObject`) complete the operation first via their own logic, then call `_commandStack.push(cmd)` to record it — **never** `_commandStack.execute(cmd)`. Use `execute()` only when the command is the single driver of the mutation (currently unused; reserved for future composite operations).
+- **Concrete Rule**: All confirm paths (`confirm()` of the operation handlers — Grab, FaceExtrude, Rotate — and `_confirmExtrudePhase()`) and mutation helpers (`_deleteObject`, `_addObject`, `_renameObject`) complete the operation first via their own logic, then call `_commandStack.push(cmd)` to record it — **never** `_commandStack.execute(cmd)`. Use `execute()` only when the command is the single driver of the mutation (currently unused; reserved for future composite operations).
 
 ## N-Panel Typed Pose Lands on the CommandStack
 
@@ -261,18 +253,18 @@ const cmd = new SetLynchClassCommand(id, oldClass, newClass, service)
 
 ## Entity Swap Methods Must Emit Domain Events
 
-- **Principle**: Any SceneService method that swaps one entity for another in `SceneModel` without going through `deleteObject`/`createXxx` bypasses event emission. Subscribers (OutlinerView, AppController) see stale state: the old entity's type icon persists, the new entity is invisible in the Outliner.
+- **Principle**: Any SceneService method that swaps one entity for another in `SceneModel` without going through `deleteObject` or a factory (`createSolid()` …) bypasses event emission. Subscribers (`AppController`, and through it `OutlinerBridge`) see stale state: the old entity's type icon persists, the new entity is invisible in the Outliner.
 - **Concrete Rule**: Every method that calls `this._model.removeObject(id)` or `this._model.addObject(entity)` directly **must** also emit `this.emit('objectRemoved', id)` / `this.emit('objectAdded', entity)`. Currently affected: `extrudeProfile()` (fixed 2026-03-27), `detachObject()`, `reattachObject()`. New swap methods must follow the same pattern.
 
 ## Soft-Delete Pattern for Undo-Capable Deletion
 
 - **Principle**: `SceneService.deleteObject()` calls `meshView.dispose()`, which destroys GPU resources and removes objects from the Three.js scene. Once disposed, a meshView cannot be restored without full reconstruction — making undo of delete impossible.
-- **Concrete Rule**: `AppController._deleteObject()` uses `SceneService.detachObject()` (removes from SceneModel, clears worldPoseCache, emits `objectRemoved`, does NOT dispose) + `meshView.setVisible(false)`. The Three.js objects remain in the scene graph but invisible. `SceneService.deleteObject()` (dispose path) is now only called in two cases: (1) cascade-delete of child frames inside a `deleteObject` call itself; (2) `_clearScene()` which destroys everything. The `CommandStack.MAX=50` limit bounds the number of live-but-invisible meshViews to an acceptable constant.
+- **Concrete Rule**: `AppController._deleteObject()` (its `_execDeleteObject()`) uses `SceneService.detachObject()` (removes from SceneModel, clears worldPoseCache, emits `objectRemoved`, does NOT dispose) + `meshView.setVisible(false)`. The Three.js objects remain in the scene graph but invisible. `SceneService.deleteObject()` (dispose path) is now only called in two cases: (1) cascade-delete of child frames inside a `deleteObject` call itself; (2) `_clearScene()` which destroys everything. The `CommandStack.MAX=50` limit bounds the number of live-but-invisible meshViews to an acceptable constant.
 
 ## N Panel Read-Only Rows Must Render the Passed Value
 
 - **Principle**: A display-layer function that ignores its data arguments and renders a hardcoded constant is a silent data-loss bug: the controller passes correct values but the UI always shows wrong ones.
-- **Concrete Rule**: In `UIView.updateNPanelForFrame`, the `locked` branch of `locRow` and `rotRow` must pass the `val` argument through to `row()`, not substitute `0`. Example: `(ax, col, val) => row(ax, col, val)`, NOT `(ax, col, _v) => row(ax, col, 0)`. The Origin frame shows world position (non-zero) in the locked Location row; always derive displayed values from what the caller passes.
+- **Concrete Rule**: a read-only row of the N panel draws the value it was given, never a constant. The rule was written when `UIView.updateNPanelForFrame` drew the rows itself; the rows are React now (`src/components/NPanel/`), fed by `UIStateManager` through `UIViewBridge.updateNPanelForFrame()`. The Origin frame shows world position (non-zero) in the locked Location row; always derive displayed values from what the caller passes.
 
 ## Euler Angle Convention for CoordinateFrame (ADR-020)
 
@@ -287,19 +279,18 @@ const euler = new THREE.Euler().setFromQuaternion(q, 'XYZ')
 const euler = new THREE.Euler().setFromQuaternion(q, 'ZYX')
 ```
 
-Affected sites: `CoordinateFrame.js` JSDoc, `AppController.js` (two `setFromQuaternion` calls), `UIView.js` N-panel label (show "RPY" not "XYZ").
+Affected sites: `CoordinateFrame.js` JSDoc, `AppController` (`onFrameRotationChange`, `onBodyRotationChange`), `degreesOf()` in `UIStateManager.js`, the N panel's label (show "RPY" not "XYZ").
 
 ## Mouse-Driven Rotation Angle Sign Convention
 
 - **Principle**: The direction mapping from screen-space cursor angle to 3D rotation must match user expectation: moving the cursor clockwise around the frame should rotate the frame in a visually consistent direction.
-- **Concrete Rule**: In `_applyRotate()`, use `angle = this._rotate.startAngle - currentAngle` (NOT `currentAngle - startAngle`). The `atan2`-based `currentAngle` increases when the cursor moves CCW on screen; subtracting from `startAngle` inverts this so the physical rotation tracks the cursor correctly. This affects only the mouse-driven path; numeric input (`this._rotate.hasInput`) uses the parsed degree value directly and is unaffected.
+- **Concrete Rule**: `RotationHandler.apply()` adds up the per-move change of the `atan2`-based `currentAngle` (each step folded into ±180°), so a positive angle is screen-CCW and more than one turn is kept. When an axis is locked and that axis points away from the camera (`camFwd.dot(axisVec) > 0`), the sign is flipped; with no axis the rotation is about the view direction, which already faces the viewer. This affects only the pointer-driven path; numeric input (`hasInput`) uses the parsed degree value directly and is unaffected.
 
 ```js
-// WRONG — rotation appears reversed on screen
-angle = currentAngle - this._rotate.startAngle
-
-// CORRECT
-angle = this._rotate.startAngle - currentAngle
+let delta = currentAngle - s.prevCurrentAngle        // folded into ±π
+s.accumulatedAngle += delta
+angle = s.accumulatedAngle
+if (!s.hasInput && s.axis && camFwd.dot(axisVec) > 0) angle = -angle   // the axis points away from the viewer
 ```
 
 ## Visual State Ownership
@@ -311,15 +302,15 @@ angle = this._rotate.startAngle - currentAngle
 |---------|-------|
 | `hlMesh.visible` | `setFaceHighlight()` |
 | `cuboid.visible` / `wireframe.visible` | `setVisible()` |
-| `boxHelper.visible` | `setObjectSelected()` |
+| `boxHelper.visible` | `_writeOutline(level)` (follows the selection level — ADR-166 M4d2) |
 | `cuboidMat.emissive` | `_syncEmissive(t)` (called only from `tick(t)` — ADR-166 M4a) |
 
 **State cues follow, they do not swap (ADR-166 M4a).** A view's state setters (`setHovered` / `setObjectSelected` / `setConstraintViolated` on `MeshView`; `applyVisibility({dimmed})` / `setObjectSelected` on `CoordinateFrameView`; `setPersonaFilter` on `RegionGhostView`) record the **target** only. The pixels are written by the view's per-frame `tick(t)`, which advances a segment from `src/view/CueFollowMath.js` (`retargetCue` / `cueLevel` — arrival `land`, release `fade`, violation immediate + afterglow, reduced motion = at once). Consequences: (1) a view with a cue MUST be ticked every frame by its owner loop (AppController for Solid / Profile / CoordinateFrame; ContextController's ghost-mode tick for region ghosts) — an unticked view keeps its last pixels; (2) do not write a cue's material value from a setter "for immediacy" — that is a second writer (原則 #4); (3) do not hand-write a follow curve in a view — profiles live in `CueFollowMath` (one source, shared with the map annotations' selection).
 
 ## Frame View Must Be Hidden Before Detach (Undo)
 
-- **Principle**: A view that has been made visible (via `showFull()`) must be explicitly hidden before its entity is detached from the model; hiding cannot be deferred to `_hideFrameChain()` because `_hideFrameChain()` looks up entities via `_scene.getObject()`, which returns null after detach.
-- **Concrete Rule**: In `AddSolidCommand.undo()`, call `meshView.hide()` and `meshView.hideConnection()` on each child `CoordinateFrame` **before** calling `sceneService.detachObject()`. The comment "frames are already invisible" was incorrect — a frame shown via `_showGeometryFrameTree()` (parent selected) remains visible after soft-detach unless explicitly hidden first.
+- **Principle**: A view that has been made visible (via `showFull()`) must be explicitly hidden before its entity is detached from the model; hiding cannot be deferred to the visibility composition (`SceneService.applyEntityVisibility()`) because it looks up entities via `_scene.getObject()`, which returns null after detach.
+- **Concrete Rule**: In `AddSolidCommand.undo()`, call `meshView.hide()` and `meshView.hideConnection()` on each child `CoordinateFrame` **before** calling `sceneService.detachObject()`. The comment "frames are already invisible" was incorrect — a frame shown because its parent is selected remains visible after soft-detach unless explicitly hidden first.
 
 ```js
 // WRONG — frame stays visible in the Three.js scene after undo
@@ -334,64 +325,68 @@ sceneService.detachObject(frame.id)
 ## Post-Hoc Command Push Requires Prior Service Call
 
 - **Principle**: `CommandStack.push()` is post-hoc recording — it records an operation that has ALREADY been applied. The command's `execute()` is only called by `redo()`, never by `push()`.
-- **Concrete Rule**: When UI callbacks (e.g. `onIfcClassChange`, `onLynchClassChange`) create commands and push them, the corresponding service method (`setIfcClass`, `setLynchClass`) must be called **before** `push()`. Calling `push(cmd)` without a prior service call results in a no-op: the domain object's field is never updated, no domain event is emitted, the outliner badge stays blank, and the N-panel reflects stale data.
+- **Concrete Rule**: When UI callbacks (e.g. `onIfcClassChange`, `onPlaceTypeChange`) create commands and push them, the corresponding service method (`setIfcClass`, `setPlaceType`) must be called **before** `push()`. Calling `push(cmd)` without a prior service call results in a no-op: the domain object's field is never updated, no domain event is emitted, the outliner badge stays blank, and the N-panel reflects stale data.
 
 ```js
 // WRONG — class is never applied to domain object
-const cmd = createSetLynchClassCommand(id, old, newClass, service)
+const cmd = createSetPlaceTypeCommand(id, old, newClass, service)
 commandStack.push(cmd)
 
 // CORRECT — apply first, then record for undo
-service.setLynchClass(id, newClass)
-const cmd = createSetLynchClassCommand(id, old, newClass, service)
+service.setPlaceType(id, newClass)
+const cmd = createSetPlaceTypeCommand(id, old, newClass, service)
 commandStack.push(cmd)
 ```
 
 ## CommandStack Must Be Clear After Initialization
 
-- **Principle**: The undo stack represents user-reversible actions. Auto-created initial state (the first solid placed on construction) is not a user action and must not appear in the undo history.
-- **Concrete Rule**: After `_addObject()` and `setMode('object')` in the constructor, call `this._commandStack.clear()`. Without this, the Undo button is enabled immediately on load even though nothing has been done.
+- **Principle**: The undo stack represents user-reversible actions. Auto-created initial state (the starter scene seeded at boot and by an empty project) is not a user action and must not appear in the undo history.
+- **Concrete Rule**: After the starter scene is seeded and `setMode('object')` runs in the constructor, call `this._commandStack.clear()`. Without this, the Undo button is enabled immediately on load even though nothing has been done.
 
 ```js
 // Constructor — end of setup
-this._addObject()
+this._seedStarterScene()
 this.setMode('object')
 this._commandStack.clear()  // ← initial state is not undoable
 ```
 
-## Urban Placement Confirm Must Not Auto-Select the New Entity
+## Place Tool Confirm Must Not Auto-Select the New Entity
 
-- **Principle**: After a placement workflow (urban, measure), the app must return to the pre-placement toolbar state so the user can immediately continue working. Auto-selecting the new entity transitions the toolbar to an entity-specific variant that may lack the Add button, trapping the user.
-- **Concrete Rule**: `_confirmUrbanPlacement()` must NOT call `_switchActiveObject()` after creating the entity. The previous selection is preserved automatically; `_refreshObjectModeStatus()` and `_updateMobileToolbar()` at the end of the method restore the correct toolbar.
+- **Principle**: After a placement workflow (place tool, measure), the app must return to the pre-placement toolbar state so the user can immediately continue working. Auto-selecting the new entity transitions the toolbar to an entity-specific variant that may lack the Add button, trapping the user.
+- **Concrete Rule**: `PlaceToolController._createAnnotation()` must NOT select the entity it created. The previous selection is preserved automatically; `_refreshObjectModeStatus()` and `_updateMobileToolbar()` at the end of the method restore the correct toolbar.
 
 ```js
-// WRONG — selects new entity, changes toolbar to [Grab|Lynch|Delete|spacer]
-const obj = this._service.createUrbanPolyline(points, undefined, renderer)
-this._switchActiveObject(obj.id, true)
+// WRONG — selects new entity, changes the toolbar to the entity's own
+const obj = ctrl._service.createAnnotatedLine(points, name, views)
+ctrl._selMgr.selectOnly(obj.id)
 
 // CORRECT — entity added to scene/outliner; toolbar returns to initial object-mode slots
-const obj = this._service.createUrbanPolyline(points, undefined, renderer)
-// (no _switchActiveObject)
+const obj = ctrl._service.createAnnotatedLine(points, name, views)
+// (no selectOnly)
 ```
 
-## _updateMouse Must Precede All Coordinate-Picking Handlers in _onPointerDown
+## _hitTest.updateMouse Must Precede All Coordinate-Picking Handlers in _onPointerDown
 
 - **Principle**: All pointer-position-dependent operations inside `_onPointerDown` must see the CURRENT event position, not the position from the last `pointermove`. On touch devices (mobile), `pointermove` does NOT fire before the first `pointerdown`, so `this._mouse` is stale at tap time.
-- **Concrete Rule**: Call `this._updateMouse(e)` immediately after the `e.target !== renderer.domElement` guard — before any handler that uses `this._mouse` or calls `_urbanPickPoint()` / `_raycaster`. Failure to do this makes tap-to-place operations (e.g. urban entity placement) record points at the wrong world position, which causes entities to appear at origin or to not be created at all.
+- **Concrete Rule**: Call `this._hitTest.updateMouse(e)` immediately after the `e.target !== renderer.domElement` guard — before any handler that uses `this._mouse` or calls `_pickPoint()` / `_raycaster`. Failure to do this makes tap-to-place operations (e.g. the place tool) record points at the wrong world position, which causes entities to appear at origin or to not be created at all.
 
 ```js
 if (e.target !== renderer.domElement) return
-this._updateMouse(e)   // ← must be here, not further down
-// ... rotate / grab / urban placement handlers follow
+this._hitTest.updateMouse(e)   // ← must be here, not further down
+// ... rotate / grab / place tool handlers follow
 ```
 
 ## TC Gizmo Must Be Force-Updated After Proxy Repositioning
+
+> **Retired — the TransformControls gizmo is gone from the code.** On touch, a grab and a rotate show the axis
+> guide (`AppController._showAxisGuide`) and the toolbar's axis buttons. Nothing below is a rule for current
+> code; it is kept as the record of how a second drag surface fought the first one.
 
 - **Principle**: Three.js `TransformControls.attach()` stores the proxy reference but does NOT immediately reposition the gizmo. The gizmo only moves on the next render cycle when `TransformControlsGizmo.updateMatrixWorld()` runs. After `_attachMobileTransform()` repositions the proxy to a new object's world position, the gizmo remains at the previous object's position for one frame — visually separating TC from the new frame's origin.
 - **Concrete Rule 1**: After `_tc.attach(proxy)` in `_attachMobileTransform()`, immediately call `_tc.getHelper().updateMatrixWorld()` to force the gizmo's internal `_worldPosition` to reflect the proxy's new matrix. Without this, TC rotates/translates relative to the wrong pivot for the first drag.
 - **Concrete Rule 2**: `_syncMobileTransformProxy()` must call `_service._updateWorldPoses()` before reading `worldPoseOf()` when the active object is a `CoordinateFrame`. `MoveCommand.apply()` calls `invalidateWorldPose()` synchronously before `_syncMobileTransformProxy()` runs during undo/redo — leaving the cache empty. `worldPoseOf()` would return `null` and the fallback `new THREE.Vector3()` would snap the proxy to the world origin.
 - **Concrete Rule 3**: `_toggleTcMode()` must call `_syncMobileTransformProxy()` after resetting the proxy quaternion to re-anchor the gizmo at the frame's current world position. Without this, switching Rotate↔Translate leaves TC internally anchored to a stale world position.
-- **Concrete Rule 4**: TC's `pointerdown` listener is registered on `renderer.domElement` (target/bubble phase). AppController's `_onPointerDown` is registered on `window` (bubble phase). DOM event propagation fires the element listener first, then bubbles to `window` — so TC's `dragging-changed` event (and therefore `_tcDragging = true`) is set **before** `_onPointerDown` runs. Place `if (this._tcDragging) return` **before** the entire `if (result) / else` block in the object-mode section. This covers two failure modes: (a) TC arrow outside Solid bounds — `_hitAnyObject()` returns null, entering the `else` branch would deselect the active entity; (b) TC arrow overlapping a Solid — `_hitAnyObject()` returns the Solid, `_switchActiveObject()` would call `_attachMobileTransform(solid)` which replaces `_activeObj` and moves the proxy to the Solid centroid; subsequent `objectChange` then looks up the Solid id in `_tcStartCorners`, finds nothing (snapshot was for CF), and returns early — the CF never moves.
+- **Concrete Rule 4**: TC's `pointerdown` listener is registered on `renderer.domElement` (target/bubble phase). AppController's `_onPointerDown` is registered on `window` (bubble phase). DOM event propagation fires the element listener first, then bubbles to `window` — so TC's `dragging-changed` event (and therefore `_tcDragging = true`) is set **before** `_onPointerDown` runs. Place `if (this._tcDragging) return` **before** the entire `if (result) / else` block in the object-mode section. This covers two failure modes: (a) TC arrow outside Solid bounds — `_hitTest.hitAnyObject()` returns null, entering the `else` branch would deselect the active entity; (b) TC arrow overlapping a Solid — `_hitTest.hitAnyObject()` returns the Solid, `_switchActiveObject()` would call `_attachMobileTransform(solid)` which replaces `_activeObj` and moves the proxy to the Solid centroid; subsequent `objectChange` then looks up the Solid id in `_tcStartCorners`, finds nothing (snapshot was for CF), and returns early — the CF never moves.
 - **Concrete Rule 5**: `_attachMobileTransform()` must keep `_tcMode` in sync with the TC mode for ALL entity types. Previously only the `CoordinateFrame` branch set `_tcMode = 'rotate'`; the `else` branch set `tc.setMode('translate')` without updating `_tcMode`. Always set `_tcMode = 'translate'` alongside `tc.setMode('translate')`.
 
 ```js
@@ -425,13 +420,17 @@ if (result) {
 }
 ```
 
-## _confirmRotate Must Call _syncMobileTransformProxy
+## RotationHandler.confirm Must Call _syncMobileTransformProxy
+
+> **Retired — the TransformControls gizmo is gone from the code.** On touch, a grab and a rotate show the axis
+> guide (`AppController._showAxisGuide`) and the toolbar's axis buttons. Nothing below is a rule for current
+> code; it is kept as the record of how a second drag surface fought the first one.
 
 - **Principle**: R-key rotation moves the Solid's corners (and centroid). The TC proxy position is only set when `_syncMobileTransformProxy()` is called; it is NOT updated by the animation loop automatically. After rotation confirms, the proxy stays at the pre-rotation centroid, so the TC gizmo appears misaligned with the Solid.
-- **Concrete Rule**: `_confirmRotate()` must call `this._syncMobileTransformProxy()` before returning — after `_updateNPanel()`. This matches the undo/redo pattern at the `onUndoClick`/`onRedoClick` handlers (lines 670/677). Omitting this call leaves the TC gizmo anchored to the old centroid until the next `pointermove` fires.
+- **Concrete Rule**: `RotationHandler.confirm()` must call `this._syncMobileTransformProxy()` before returning — after `_updateNPanel()`. This matches the undo/redo pattern at the `onUndoClick`/`onRedoClick` handlers (lines 670/677). Omitting this call leaves the TC gizmo anchored to the old centroid until the next `pointermove` fires.
 
 ```js
-// _confirmRotate() — end of method
+// RotationHandler.confirm() — end of method
 this._updateNPanel()
 this._syncMobileTransformProxy()  // ← re-anchor TC to new centroid
 if (window.matchMedia('(pointer: coarse)').matches) this._updateMobileToolbar()
@@ -439,36 +438,42 @@ if (window.matchMedia('(pointer: coarse)').matches) this._updateMobileToolbar()
 
 ## R-key Rotation Must Be Blocked on Fastened-Source Solid
 
-- **Principle**: `_updateFastenedFrames()` overwrites the SOURCE Solid's `orientation` and calls `_rebuildWorldCorners()` every animation frame to enforce the constraint. R-key rotation calls `obj.rotate(segStartOrientation, segStartPos, pivot, deltaQ)` each frame via `_applyRotate()`. These two writes target the **same Solid** and fight each other: each frame, R-key writes an orientation from snapshot + delta, and then the constraint immediately overwrites it with the constraint-enforced value. The resulting pose is undefined and the undo command records a stale `endOrientation` that differs from what the constraint will impose on the next frame.
-- **Concrete Rule**: In `_startRotate()`, for the Solid branch, call `this._service.hasFastenedChild(obj.id)` before snapshotting orientation. If it returns `true`, set `this._rotate.active = false`, show the same toast as TC drag, and return. This mirrors the guard in the TC `dragging-changed` handler.
+- **Principle**: `_updateFixedJointFrames()` overwrites the SOURCE Solid's `orientation` and calls `_rebuildWorldCorners()` every animation frame to enforce the constraint. R-key rotation calls `obj.rotate(segStartOrientation, segStartPos, pivot, deltaQ)` each frame via `RotationHandler.apply()`. These two writes target the **same Solid** and fight each other: each frame, R-key writes an orientation from snapshot + delta, and then the constraint immediately overwrites it with the constraint-enforced value. The resulting pose is undefined and the undo command records a stale `endOrientation` that differs from what the constraint will impose on the next frame.
+- **Concrete Rule**: In `RotationHandler.start()`, for the Solid branch, call `this._service.hasFastenedChild(obj.id)` before snapshotting orientation. If it returns `true`, show the toast and return before `BEGIN_ROTATE` is sent, so the state never becomes `S_ROTATE_ACTIVE`.
 
 ```js
-// _startRotate() Solid branch — add BEFORE orientation snapshot
-if (this._service.hasFastenedChild(obj.id)) {
-  this._uiView.showToast('This object is held by a fastened constraint. Unfasten it first to move it independently.', { type: 'warn' })
-  this._rotate.active = false
+// RotationHandler.start() Solid branch — add BEFORE orientation snapshot
+if (ctrl._service.hasFastenedChild(obj.id)) {
+  ctrl._uiView.showToast('This object is held by a fastened constraint. Unfasten it first to move it independently.', { type: 'warn' })
   return
 }
-this._rotate.startOrientation = obj.orientation.clone()
-this._rotate.startPos         = obj._position.clone()
+if (!ctrl._opState.send('BEGIN_ROTATE')) return
+s.startOrientation = obj.orientation.clone()
+s.startPos         = obj._position.clone()
 // ...
 ```
 
 **Consolidated update (2026-07-02, migrated from the CODE_CONTRACTS.md index row — where this overlaps the text above, this is newer):**
 
-Same conflict as TC drag: `_updateFastenedFrames()` and `_applyRotate()` fight over the same Solid's `bodyRotation` every frame. **Solid branch**: `_startRotate()` calls `hasFastenedChild(obj.id)` and shows a toast + returns if true — before snapshotting corners. `hasFastenedChild()` is **transitive** (uses `_findAncestorChain()`). **CF branch**: `_startRotate()` and the N-panel `onFrameRotationChange` handler both call `_isFastenedRotationBlocked(frame)` — the centralised helper that calls `isInFixedJointSourceChain(obj.id)` and shows the toast. **Always add new CF-rotation UI entry points through this helper** so the guard is never accidentally omitted. Without the block, `_updateFastenedFrames()` silently overrides the rotation every frame — the user's input appears to do nothing, which violates PHILOSOPHY #11 (silent failures). `isInFixedJointSourceChain()` walks the `parentId` chain of every JOINT_SOURCE to catch all ancestor CFs. Named after `jointType='fixed'` (ADR-038), not `semanticType='fastened'` — the guard applies to any fixed-joint topology regardless of semantic annotation. See STATE_TRANSITIONS.md §CoordinateFrame Role under Fixed-Joint SpatialLink.
+`_updateFixedJointFrames()` and `RotationHandler.apply()` fight over the same Solid's `bodyRotation` every frame. **Solid branch**: `RotationHandler.start()` calls `hasFastenedChild(obj.id)` and shows a toast + returns if true — before snapshotting corners. `hasFastenedChild()` is **transitive** (uses `_findAncestorChain()`). **CF branch**: `RotationHandler.start()` and the N-panel `onFrameRotationChange` handler both call `RotationHandler.isFastenedRotationBlocked(frame)` — the centralised helper that calls `isInFixedJointSourceChain(obj.id)` and shows the toast. **Always add new CF-rotation UI entry points through this helper** so the guard is never accidentally omitted. Without the block, `_updateFixedJointFrames()` silently overrides the rotation every frame — the user's input appears to do nothing, which violates PHILOSOPHY #11 (silent failures). `isInFixedJointSourceChain()` walks the `parentId` chain of every JOINT_SOURCE to catch all ancestor CFs. Named after `jointType='fixed'` (ADR-038), not `semanticType='fastened'` — the guard applies to any fixed-joint topology regardless of semantic annotation. See STATE_TRANSITIONS.md §CoordinateFrame Role under Fixed-Joint SpatialLink.
 
 ## TC Drag Must Be Blocked on Fastened-Source CoordinateFrames and Their Parent Solids
 
-- **Principle**: A CoordinateFrame that is the SOURCE of a `fastened` SpatialLink has its `rotation` overwritten by `_updateFastenedFrames()` every animation frame (and `translation` too when the parent is another CF). Any delta applied by the TC `objectChange` handler is silently discarded one frame later, causing the TC proxy gizmo to drift away from the CF — the gizmo appears to move while the CF stays put.
-- The same problem applies to the **parent Solid** of a fastened-source CF: `_updateFastenedFrames()` moves the Solid's corners back every frame to satisfy the constraint, so the Solid snaps to its original position while the TC proxy stays at the dragged position.
+> **Retired — the TransformControls gizmo is gone from the code.** On touch, a grab and a rotate show the axis
+> guide (`AppController._showAxisGuide`) and the toolbar's axis buttons. Nothing below is a rule for current
+> code; it is kept as the record of how a second drag surface fought the first one.
+> The conflict itself is still real for the drags that exist: `checkMoveGuardrail()` (grab, quick drag) and
+> `RotationHandler.start()` ask it.
+
+- **Principle**: A CoordinateFrame that is the SOURCE of a `fastened` SpatialLink has its `rotation` overwritten by `_updateFixedJointFrames()` every animation frame (and `translation` too when the parent is another CF). Any delta applied by the TC `objectChange` handler is silently discarded one frame later, causing the TC proxy gizmo to drift away from the CF — the gizmo appears to move while the CF stays put.
+- The same problem applies to the **parent Solid** of a fastened-source CF: `_updateFixedJointFrames()` moves the Solid's corners back every frame to satisfy the constraint, so the Solid snaps to its original position while the TC proxy stays at the dragged position.
 - **Concrete Rule**: In the `dragging-changed` start handler:
   - For `CoordinateFrame`: call `this._service.isFastenedSource(obj.id)`.
   - For Solid / other entities: call `this._service.hasFastenedChild(obj.id)`.
   - If either returns `true`, set `this._tcFastenedBlocked = true` and show a toast.
   - In the `objectChange` handler, return immediately when `_tcFastenedBlocked` is set.
   - In the `dragging-changed` end handler, if `_tcFastenedBlocked`: clear the flag, call `_syncMobileTransformProxy()` to snap the proxy back to the constraint-enforced position, and return without pushing any undo command.
-- **Root bug (fixed)**: When the source CF's parent is a **Solid**, `_updateFastenedFrames()` must move the parent Solid (via `corner.add(delta)` + `updateGeometry`) rather than updating `source.translation`. Updating `source.translation` only slides the CF on the Solid's surface — the Solid itself never moves, so the constraint has no observable effect on the parent body. `source.translation` must remain unchanged so the CF stays at its designated mounting point on the Solid.
+- **Root bug (fixed)**: When the source CF's parent is a **Solid**, `_updateFixedJointFrames()` must move the parent Solid (via `corner.add(delta)` + `updateGeometry`) rather than updating `source.translation`. Updating `source.translation` only slides the CF on the Solid's surface — the Solid itself never moves, so the constraint has no observable effect on the parent body. `source.translation` must remain unchanged so the CF stays at its designated mounting point on the Solid.
 
 ```js
 // dragging-changed start
@@ -493,35 +498,35 @@ if (this._tcFastenedBlocked) return
 
 **Consolidated update (2026-07-02, migrated from the CODE_CONTRACTS.md index row — where this overlaps the text above, this is newer):**
 
-`_updateFastenedFrames()` overwrites `source.rotation` (and `source.translation` when the parent is another CF) every frame — any delta from TC `objectChange` is silently discarded, causing the TC proxy gizmo to drift from the CF. Also applies to the **parent Solid** of a fastened-source CF: the Solid snaps back every frame while the TC proxy stays at the dragged position. In `dragging-changed` start, detect via `isFastenedSource()` (for CF) or `hasFastenedChild()` (for Solid), set `_tcFastenedBlocked = true`, show toast. In `objectChange`, return early if `_tcFastenedBlocked`. In `dragging-changed` end, sync proxy via `_syncMobileTransformProxy()` and return without pushing a command. `hasFastenedChild()` is **transitive** — it walks the full CF ancestor chain via `_findAncestorChain()`, so nested-CF topologies (`Solid → IntermediateCF → SourceCF`) are blocked correctly.
+`_updateFixedJointFrames()` overwrites `source.rotation` (and `source.translation` when the parent is another CF) every frame — any delta from TC `objectChange` is silently discarded, causing the TC proxy gizmo to drift from the CF. Also applies to the **parent Solid** of a fastened-source CF: the Solid snaps back every frame while the TC proxy stays at the dragged position. In `dragging-changed` start, detect via `isFastenedSource()` (for CF) or `hasFastenedChild()` (for Solid), set `_tcFastenedBlocked = true`, show toast. In `objectChange`, return early if `_tcFastenedBlocked`. In `dragging-changed` end, sync proxy via `_syncMobileTransformProxy()` and return without pushing a command. `hasFastenedChild()` is **transitive** — it walks the full CF ancestor chain via `_findAncestorChain()`, so nested-CF topologies (`Solid → IntermediateCF → SourceCF`) are blocked correctly.
 
 ## Fastened Constraint — Known Limitations
 
 These are design-level constraints (not bugs) of the current `fastened` implementation.  Violating these silently produces wrong behaviour.
 
-- **Solid R-key rotation propagates through child CFs**: When a Solid is rotated with R-key (or TC rotate on mobile), `obj.rotate()` updates the primary triple (`_position`, `orientation`, `localCorners`) and calls `_rebuildWorldCorners()`. `_updateWorldPoses()` then recomputes world poses for all child CoordinateFrames via forward kinematics. This lets `_updateFastenedFrames()` detect the changed world pose of a target CF and propagate the rotation to the fastened Solid B. `SolidRotateCommand` stores start/end `orientation` + `_position` snapshots so undo/redo restores the primary triple correctly (ADR-040).
+- **Solid R-key rotation propagates through child CFs**: When a Solid is rotated with R-key (or a typed angle), `obj.rotate()` updates the primary triple (`_position`, `orientation`, `localCorners`) and calls `_rebuildWorldCorners()`. `_updateWorldPoses()` then recomputes world poses for all child CoordinateFrames via forward kinematics. This lets `_updateFixedJointFrames()` detect the changed world pose of a target CF and propagate the rotation to the fastened Solid B. `SolidRotateCommand` stores start/end `orientation` + `_position` snapshots so undo/redo restores the primary triple correctly (ADR-040).
 
-- **One fastened CF per Solid**: If two child CFs of the same Solid are each fastened to different target CFs, the second iteration of `_updateFastenedFrames()` moves the Solid again — invalidating the first constraint.  Only the last constraint processed (Map insertion order) is satisfied at the end of each frame.  **Do not create multiple fastened links whose source CFs share the same parent Solid.**
+- **One fastened CF per Solid**: If two child CFs of the same Solid are each fastened to different target CFs, the second iteration of `_updateFixedJointFrames()` moves the Solid again — invalidating the first constraint.  Only the last constraint processed (Map insertion order) is satisfied at the end of each frame.  **Do not create multiple fastened links whose source CFs share the same parent Solid.**
 
-- **Geometric constraints inactive after `loadScene()` / `importFromJson()`**: SpatialLinks are deserialized and added to the model, but `_fastenedTransforms` and `_mountLocalPositions` are not populated during deserialization because `_worldPoseCache` is not yet available.  Both `loadScene()` and `importFromJson()` call `_updateWorldPoses()` + `_reactivateLiveLinks()` at the end to re-establish live constraints.  If either call is removed, constraints become permanently inactive for that session.
+- **Geometric constraints inactive after `loadScene()` / `importFromJson()`**: SpatialLinks are deserialized and added to the model, but `_fixedJointTransforms` and `_mountLocalPositions` are not populated during deserialization because `_worldPoseCache` is not yet available.  Both `loadScene()` and `importFromJson()` call `_updateWorldPoses()` + `_reactivateLiveLinks()` at the end to re-establish live constraints.  If either call is removed, constraints become permanently inactive for that session.
 
-- **CF chain propagation** (ADR-035): When the SOURCE CF's direct parent is another CoordinateFrame (nested CF hierarchy), the old code absorbed the translation delta inside the CF chain and never reached the root Solid.  The fix: `_findAncestorChain(cfId)` walks up `parentId` links while the node is a `CoordinateFrame`, collecting intermediate CFs in root→leaf order, and returns `{ rootSolid, chain }`.  `_updateFastenedFrames()` then (1) moves `rootSolid` via primary triple (`_position`, `orientation`, `_rebuildWorldCorners()`) by the rigid-body delta, (2) re-propagates each intermediate CF's world pose inline — starting `pWorldPos` from `newSolidPos` (exact solver output, never a recomputed centroid), (3) leaves `source.translation` and `source.rotation` **unchanged** (local coordinates are invariant under rigid-body motion — back-converting from world-space would accumulate FP error each frame).  When `chain` is empty (direct Solid parent), this is identical to the old Solid-parent branch.  The `!rootSolid` (orphaned chain) path is the only case that back-converts world pose to local coordinates.  **Invariant**: `solidLocalOffset` seeds from `new Vector3()` (exact zero) — not `avg(localCorners)` which is only approximately zero and closes an error feedback loop (PHILOSOPHY #24c).
+- **CF chain propagation** (ADR-035): When the SOURCE CF's direct parent is another CoordinateFrame (nested CF hierarchy), the old code absorbed the translation delta inside the CF chain and never reached the root Solid.  The fix: `_findAncestorChain(cfId)` walks up `parentId` links while the node is a `CoordinateFrame`, collecting intermediate CFs in root→leaf order, and returns `{ rootSolid, chain }`.  `_updateFixedJointFrames()` then (1) moves `rootSolid` via primary triple (`_position`, `orientation`, `_rebuildWorldCorners()`) by the rigid-body delta, (2) re-propagates each intermediate CF's world pose inline — starting `pWorldPos` from `newSolidPos` (exact solver output, never a recomputed centroid), (3) leaves `source.translation` and `source.rotation` **unchanged** (local coordinates are invariant under rigid-body motion — back-converting from world-space would accumulate FP error each frame).  When `chain` is empty (direct Solid parent), this is identical to the old Solid-parent branch.  The `!rootSolid` (orphaned chain) path is the only case that back-converts world pose to local coordinates.  **Invariant**: `solidLocalOffset` seeds from `new Vector3()` (exact zero) — not `avg(localCorners)` which is only approximately zero and closes an error feedback loop (PHILOSOPHY #24c).
 
 - **Cycle detection** (ADR-035): `_detectFastenedCycles(entries)` builds a Solid-to-Solid directed graph from fastened constraints and runs a DFS to find back-edges.  Entries whose `linkId` is in the returned `Set` are excluded from the solver for that frame.  `_prevCyclicLinkIds` tracks the previous frame's cyclic set; a `constraintCycleDetected` event is emitted (→ AppController toast) only when the set changes, preventing per-frame toast spam.
 
-- **Quaternion hemisphere flip in delta solver**: `_updateFastenedFrames()` computes a per-frame delta quaternion `dq = targetQuat × prevQuat⁻¹`. If `targetQuat` and `prevQuat` are in opposite hemispheres (i.e. `targetQuat.dot(prevQuat) < 0`), `dq` encodes a ~360° rotation instead of the intended small rotation, causing the Solid to be flung out of the scene instantly. This manifests near ±90° and ±180° because that is where Three.js Euler→Quaternion conversion commonly crosses the hemisphere boundary. **Always negate `targetQuat` before multiplying when the dot product is negative**: `if (targetQuat.dot(prevQuat) < 0) targetQuat.negate()`. This enforces the shortest-path convention and keeps `dq` bounded to at most 180°.
+- **Quaternion hemisphere flip in delta solver** (history — since ADR-040 the pose is computed absolutely from the target's world pose and handed to `restorePose()`, so there is no per-frame delta any more; the rule holds for any code that would bring one back): `_updateFixedJointFrames()` computed a per-frame delta quaternion `dq = targetQuat × prevQuat⁻¹`. If `targetQuat` and `prevQuat` are in opposite hemispheres (i.e. `targetQuat.dot(prevQuat) < 0`), `dq` encodes a ~360° rotation instead of the intended small rotation, causing the Solid to be flung out of the scene instantly. This manifests near ±90° and ±180° because that is where Three.js Euler→Quaternion conversion commonly crosses the hemisphere boundary. **Always negate `targetQuat` before multiplying when the dot product is negative**: `if (targetQuat.dot(prevQuat) < 0) targetQuat.negate()`. This enforces the shortest-path convention and keeps `dq` bounded to at most 180°.
 
 ## HTML Overlay Views Must Use the Active Camera for Screen Projection
 
-- **Principle**: `AppController.get _camera()` always returns the perspective camera (`SceneView.camera`). When Map mode activates the orthographic camera (`SceneView.activeCamera`), the renderer uses the ortho camera but views storing the old perspective camera reference will compute wrong screen positions.
-- **Concrete Rule**: Any view that projects 3D positions to screen coordinates for HTML overlay positioning (e.g. `AnnotatedPointView.updateLabelPosition()`) must use the ACTIVE camera, not a stale stored reference. Call sites in the animation loop must pass `this._sceneView.activeCamera` explicitly: `obj.meshView.updateLabelPosition(this._sceneView.activeCamera)`. The same applies to `MeasureLineView` if it is ever used alongside Map mode's orthographic camera.
-- **Root bug**: `AnnotatedPointView` stored `this._camera` (perspective camera) at construction time. In Map mode the ortho camera was used for rendering, but labels were projected with the perspective camera → labels appeared at wrong screen positions relative to the rendered 3D markers.
+- **Principle**: `AppController.get _camera()` always returns the perspective camera (`SceneView.camera`). When the view is orthographic (`SceneView.activeCamera` — the projection axis since ADR-103), the renderer uses the ortho camera but views storing the old perspective camera reference will compute wrong screen positions.
+- **Concrete Rule**: Any view that projects 3D positions to screen coordinates for HTML overlay positioning (e.g. `AnnotatedPointView.updateLabelPosition()`) must use the ACTIVE camera, not a stale stored reference. Call sites in the animation loop must pass `this._sceneView.activeCamera` explicitly: `obj.meshView.updateLabelPosition(this._sceneView.activeCamera)`. The same applies to `MeasureLineView` when the view is orthographic (`updateLabelPosition()` there takes no camera today).
+- **Root bug**: `AnnotatedPointView` stored `this._camera` (perspective camera) at construction time. In the old Map mode the ortho camera was used for rendering, but labels were projected with the perspective camera → labels appeared at wrong screen positions relative to the rendered 3D markers.
 
 ## CoordinateFrame Tap Selection Must Check CF Before Parent Solid
 
-- **Principle**: `_hitAnyObject()` filters candidates by `o.meshView.cuboid?.visible`. `CoordinateFrame.cuboid` returns `null`, so frames are never hit by this method. CFs are visually rendered on top of their parent Solid. If the Solid is checked first, a tap on the CF axes/sphere hits the Solid and the CF is never selected — this causes long-press context menus to be attributed to the Solid, breaking "Link to..." source selection for CF→CF fastened links on mobile.
-- **Concrete Rule**: `_onPointerDown` runs **both** `_hitAnyCoordinateFrame()` and `_hitAnyObject()` in parallel, then applies the parent-child discrimination rule (PHILOSOPHY #22): prefer the CF result **only when the CF is a descendant of the found Solid** (tested via `_isCfDescendantOf(cf, solid.id)`). When the CF belongs to a *different* Solid, prefer the Solid — the 0.4-unit bounding-box fallback in `_hitAnyCoordinateFrame()` otherwise creates a false-positive zone that blocks selection of nearby Solids.
-- **Anti-pattern**: calling `_hitAnyCoordinateFrame()` with a simple "if CF → return CF" gate causes visible CFs of the selected Solid to intercept every click within 0.4 world units, making it impossible to select other nearby Solids or CFs (the "solid-selection-conflict" bug).
+- **Principle**: `_hitTest.hitAnyObject()` filters candidates by `o.meshView.cuboid?.visible`. `CoordinateFrame.cuboid` returns `null`, so frames are never hit by this method. CFs are visually rendered on top of their parent Solid. If the Solid is checked first, a tap on the CF axes/sphere hits the Solid and the CF is never selected — this causes long-press context menus to be attributed to the Solid, breaking "Link to..." source selection for CF→CF fastened links on mobile.
+- **Concrete Rule**: `_onPointerDown` runs **both** `_hitTest.hitAnyCoordinateFrame()` and `_hitTest.hitAnyObject()` in parallel, then applies the parent-child discrimination rule (PHILOSOPHY #22): prefer the CF result **only when the CF is a descendant of the found Solid** (tested via `_hitTest.isCfDescendantOf(cf, solid.id)`). When the CF belongs to a *different* Solid, prefer the Solid — the 0.4-unit bounding-box fallback in `_hitTest.hitAnyCoordinateFrame()` otherwise creates a false-positive zone that blocks selection of nearby Solids.
+- **Anti-pattern**: calling `_hitTest.hitAnyCoordinateFrame()` with a simple "if CF → return CF" gate causes visible CFs of the selected Solid to intercept every click within 0.4 world units, making it impossible to select other nearby Solids or CFs (the "solid-selection-conflict" bug).
 
 ## A Re-projection Restores the Selection by Identity (ADR-164 D1)
 
@@ -547,21 +552,21 @@ These are design-level constraints (not bugs) of the current `fastened` implemen
 
 ## _promptAddFrame Must Select Frame After Creation
 
-- **Principle**: `CoordinateFrameView._group.visible` defaults to `false`. A frame only becomes visible when `_showFrameChain()` or `_setChildFramesVisible()` calls `showFull()` / `showDimmed()`. These are only called from `_switchActiveObject()`.
-- **Concrete Rule**: After `this._commandStack.push(...)` in `_promptAddFrame()`, always call `this._switchActiveObject(frame.id, true)`. Without this, the frame is soft-created in the model and shown in the outliner (via `objectAdded` event), but remains permanently invisible in the 3D viewport and TC is never attached. Match the pattern from `_confirmFramePlacement()` including proper undo/redo callbacks: undo → restore parent selection; redo → `_switchActiveObject(id, true)`.
+- **Principle**: a CoordinateFrame's own axis (`explicit`) defaults to `false`, so a new frame is on screen only while something claims it — and the claim is computed from the selection (`SelectionManager._claimContext()`).
+- **Concrete Rule**: After `_commandStack.push(...)` in `ContextMenuHandler.promptAddFrame()`, always call `_selMgr.selectOnly(frame.id)`. Without this, the frame is created in the model and shown in the outliner (via `objectAdded` event), but nothing of it appears in the 3D viewport. Match the pattern from `FramePlacementHandler.confirm()` including proper undo/redo callbacks: undo → restore parent selection; redo → `selectOnly(id)`.
 
 ```js
-// _promptAddFrame() — correct pattern
-this._commandStack.push(createCreateCoordinateFrameCommand(frame, this._service,
+// promptAddFrame() — correct pattern
+ctrl._commandStack.push(createCreateCoordinateFrameCommand(frame, ctrl._service,
   () => {
-    const parent = this._scene.getObject(parentId)
-    if (parent) this._switchActiveObject(parentId, true)
-    else { this._objSelected = false; this._selectedIds.clear(); ... }
-    this._updateNPanel()
+    const parent = ctrl._scene.getObject(parentId)
+    if (parent) ctrl._selMgr.selectOnly(parentId)
+    else ctrl._selMgr.clearSelection()
+    ctrl._updateNPanel()
   },
-  (id) => { this._switchActiveObject(id, true); this._updateNPanel() },
+  (id) => { ctrl._selMgr.selectOnly(id); ctrl._updateNPanel() },
 ))
-this._switchActiveObject(frame.id, true)  // ← make frame visible + attach TC
+ctrl._selMgr.selectOnly(frame.id)  // ← makes the frame visible
 ```
 
 ## Solid Pose Mutation — Public API and SSOT Rule (ADR-040)
@@ -609,22 +614,21 @@ solid.restorePose(solid._position, q)
 
 ### Stack Snap Must Use Public API
 
-`_applyStackSnap()` computes a Z offset to rest grabbed objects on a surface below them. This offset must be applied via `selObj.move(segStartPos, currentDelta.clone().add(snapZ))` — never by directly mutating `corners`:
+The stack assist (`SceneService._applyStackAssist()`, inside `applyPreviewTranslation()`) rests what is moved on the surface below it. It re-applies the whole move from the segment start (`assisted` = the requested x / y and the seat's z) through the entity's own `move()` — never by directly mutating `corners`:
 
 ```js
 // WRONG — leaves _position stale after corners are mutated
-selObj.corners.forEach(c => { c.z += zOffset })
+selObj.corners.forEach(c => { c.z += offset })
 
 // CORRECT — snapshot-based move, keeps primary triple consistent
-const segStartPos = segStartPositions.get(id)
-if (segStartPos) selObj.move(segStartPos, currentDelta.clone().add(new THREE.Vector3(0, 0, zOffset)))
+solid.move(segStartPos, assisted)
 ```
 
-`_applyStackSnap()` receives `segStartPositions` and `currentDelta` as parameters because the call site differs between G-key grab (uses `this._grab.segmentStartPositions` + `lastDelta`) and mouse-drag (uses `this._objDragAllStartPositions` + `delta`).
+A G-key grab and a mouse drag hand their own segment-start snapshots to the same entry (`GrabOperationHandler._applyDeltaToAll()` and the quick drag in `AppController`), so there is one assist, not one per gesture.
 
 **Consolidated update (2026-07-02, migrated from the CODE_CONTRACTS.md index row — where this overlaps the text above, this is newer):**
 
-`_rebuildWorldCorners()` is private to `Solid.js`. External code must never call it directly. For undo/redo and cancel-path restoration use `obj.restorePose(position, orientation)`; for translation drag use `obj.move()`; for rotation drag use `obj.rotate()`; for full deserialization use `obj.setPose()`; for legacy world-corner restoration use `obj.setWorldCorners()`. Stack snap must apply its Z offset via `selObj.move(segStartPos, currentDelta.clone().add(snapZ))` — never `corners.forEach(c => c.z += zOffset)`. See `docs/code_contracts/architecture.md` §"Solid Pose Mutation".
+`_rebuildWorldCorners()` is private to `Solid.js`. External code must never call it directly. For undo/redo and cancel-path restoration use `obj.restorePose(position, orientation)`; for translation drag use `obj.move()`; for rotation drag use `obj.rotate()`; for full deserialization use `obj.setPose()`; for legacy world-corner restoration use `obj.setWorldCorners()`. The stack assist goes through the same `move()` — never `corners.forEach(…)`. See `docs/code_contracts/architecture.md` §"Solid Pose Mutation".
 
 ## Preview Pipeline — applyPreviewTranslation / applyPreviewRotation / applyPreviewEndpointMove
 
@@ -638,7 +642,7 @@ Entity mutation during live drag previews belongs in `SceneService`, not in `App
 
 `AppController` computes the world-space delta or quaternion from input events (mouse position, touch, axis constraints, grid snap), then calls the service method. It must not replicate the entity-type dispatch. Handler classes (`EndpointDragState`, and any future Edit Mode handlers) compute ray intersections from input events and delegate all entity mutation to these service methods.
 
-After a stack snap (which re-applies domain mutations via `selObj.move()`), the call site must re-update mesh views for the snapped objects — `applyPreviewTranslation` only updates views for the non-snapped pass.
+The stack assist is part of `applyPreviewTranslation` (its `stackAssist` option), which also updates the mesh views after it; the call site does nothing more.
 
 `cancel()` paths that need to restore entity state must also call the appropriate service method (e.g. `applyPreviewEndpointMove` called twice — once per endpoint — in `EndpointDragState.cancel()`). This keeps view state consistent even during cancellation.
 
@@ -667,8 +671,8 @@ Entity mutation during live drag previews belongs in `SceneService`. Three metho
   | Writer — "where should this go?" (`applyPreviewTranslation`, `_policyDelta`, `_applyStackAssist`, `_applyEntityDelta`) | `_segmentStartBottomZ` / `_destinationSamples` / the `appliedDeltas` the entry loop recorded | a function of the **request** alone |
 
 - **Concrete rule**: seat targets are absolute, not corrective —
-  `seatDeltaZ = surfaceZ − segmentStartBottomZ`, never
-  `currentBottomZ + offset`. A corrective form silently double-counts whatever
+  `seatDeltaZ = surface Z − bottom Z at the segment start`, never
+  "the current bottom + an offset". A corrective form silently double-counts whatever
   the policy already clamped this frame.
 - **Where it is asked**: `src/PosePolicyOwnership.test.js` names the pose-computing
   methods and counts live probes inside them (must be 0), and counts the
@@ -703,10 +707,10 @@ return obj._position.clone()
 
 **The stack footprint is 1 mm inside the bottom face** (`insetFootprint` in `src/domain/placement.js`). Two boxes side by side share an edge and overlap nowhere; a ray shot at the shared corner hit the neighbour or not by rounding, and a box laid flat beside another jumped on top of it.
 
-## _hitAnyEntityForLink Must Prioritise CoordinateFrame Over Parent Solid
+## _hitTest.hitAnyEntityForLink Must Prioritise CoordinateFrame Over Parent Solid
 
 - **Principle**: CFs are visually rendered on top of (and often at the origin of) their parent Solid. A cuboid raycast (step 1) reaches the Solid first, making it impossible for the user to select a CF as a link target by tapping.
-- **Concrete Rule**: `_hitAnyEntityForLink()` must call `_hitAnyCoordinateFrame()` as **Step 0** before the cuboid raycast. If a CF is found and it is not the link source, return it immediately. Only fall through to the cuboid and bounding-box steps when no CF is hit. `_startSpatialLinkCreation()` already calls `showFull()` on all CFs, so they are always visible during linking.
+- **Concrete Rule**: `_hitTest.hitAnyEntityForLink()` must call `_hitTest.hitAnyCoordinateFrame()` as **Step 0** before the cuboid raycast. If a CF is found and it is not the link source, return it immediately. Only fall through to the cuboid and bounding-box steps when no CF is hit. `LinkCreationHandler.start()` puts every frame on screen while a target is picked, so they are always visible during linking.
 
 ## importFromJson Solid v1.3 Coverage — Scene-JSON Producers Must Be Tested Through the Import Path
 
@@ -720,8 +724,8 @@ return obj._position.clone()
 
 ## stated→derived Promotion Is on the Compile Path — Un-invertible KPIs Bail, Never Throw
 
-- **Principle**: `AdmissiblePromotion.promoteAdmissible()` runs inside `validateContext()`, which `compileContext()` calls before producing any layout. A throw there is not a local failure — it aborts compilation of the **entire** context. The monotonic-expression evaluator is *lazy* (the compiled closure parses/evaluates on each `kpi(x)` call), so an opaque construct like a function call (`fov_width(x)`) or a non-numeric fact path surfaces its `NotPromotable` signal only when `kpi(x)` is first evaluated **inside `invertCriterion`**, not at compile time. A `try/catch` that wraps only `compileMonotoneExpr` therefore catches nothing, and every Phase-1 context whose KPIs use helper-function exprs throws during validation.
-- **Concrete Rule**: `tryPromote()` must wrap **both** `compileMonotoneExpr` and `invertCriterion` in one `try/catch (NotPromotable)` and `return null` (leave the requirement `stated`, so R9 still governs it). Promotion is best-effort: any expr that is not a closed-form, single-free-variable, strictly-monotonic, numerically-invertible function over the variable's domain must be silently left unchanged — never throw, never produce an invalid (empty or inverted) interval. Real-bug origin: ADR-049 Phase 2; the catch initially wrapped only the (now trivial) compile step and broke all 18 Phase-1 conflict tests with `"…does not resolve to a numeric fact value"`.
+- **Principle**: `AdmissiblePromotion.promoteAdmissible()` runs inside `validateContext()`, which `compileContext()` calls before producing any layout. A throw there is not a local failure — it aborts compilation of the **entire** context. The monotonic-expression evaluator is *lazy* (the compiled closure parses/evaluates on each `kpi(x)` call), so an opaque construct like a function call (`fov_width(x)`) or a non-numeric fact path surfaces its `NotPromotable` signal only when `kpi(x)` is first evaluated **inside `invertCriterion`**, not at compile time. A `try/catch` that wraps only `compileExpr` therefore catches nothing, and every Phase-1 context whose KPIs use helper-function exprs throws during validation.
+- **Concrete Rule**: `tryPromote()` must wrap **both** `compileExpr` and `invertCriterion` in one `try/catch (NotPromotable)` and `return null` (leave the requirement `stated`, so R9 still governs it). Promotion is best-effort: any expr that is not a closed-form, single-free-variable, strictly-monotonic, numerically-invertible function over the variable's domain must be silently left unchanged — never throw, never produce an invalid (empty or inverted) interval. Real-bug origin: ADR-049 Phase 2; the catch initially wrapped only the (now trivial) compile step and broke all 18 Phase-1 conflict tests with `"…does not resolve to a numeric fact value"`.
 
 ## Validator Rule Order — R0' on Input, Promotion, Then R6/R7/R9/R8 on the Promoted Set
 
@@ -744,7 +748,7 @@ In `validateContext()`: R0' validates human-authored requirements first; then `p
 
 ## PredicateEngine — Pure, THREE-Free, Blocked-Before-Evaluate (ADR-049 Phase 3)
 
-- **Principle**: acceptance predicates (`no_overlap`, `reach_covers`, `swept_volume`) are pure geometry. The deferral in ADR-046 §4.2 is now implemented in `src/context/PredicateEngine.js` + `RegionGeometry.js`.
+- **Principle**: acceptance predicates (`no_overlap`, `reach_covers`, `swept_volume`, `robot_reach`, `collision_free`, `camera_sees`, `hand_fits`) are pure geometry. The kinds that need an arm's pose (`can_grip`, `can_place`, `can_carry`, `stays_held`, `joints_keep_up`) are judged from the layout before they get here (`PoseChecks.js`). The deferral in ADR-046 §4.2 is now implemented in `src/context/PredicateEngine.js` + `RegionGeometry.js`.
 - **Concrete Rules**:
   - Engine functions return `{ kind, pass, violations }` value objects and **never throw on `pass:false`** (a failing predicate is a normal result). The only thrown error is `MalformedPredicate` for a structurally invalid predicate — caught in R5 and re-surfaced as a validator `error` (PHILOSOPHY #11, never swallowed).
   - No `THREE` import anywhere in `src/context/` — `RegionGeometry.js` implements its own AABB/vector math so the whole tree loads under bare `node --test`. A `three/addons` import would throw there, which is the built-in purity safety net.
@@ -763,7 +767,7 @@ In `validateContext()`: R0' validates human-authored requirements first; then `p
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-Any Solid pivot / centroid used in a state-mutating computation must come from `obj._position` (or `.clone()`), never from `getCentroid(obj.corners)`. Affected sites: `_startRotate()`, `_applyRotate()`, mobile re-touch in `_onPointerDown`, TC rotate `objectChange` handler, `_syncMobileTransformProxy`, `_startGrab` (and touch re-drag path), `_attachMobileTransform` legacy fallback, `onLocationChange` delta, Ctrl+drag `_objRotateCentroid`. `getCentroid` is permitted only for read-only display (N-panel, CF scale cap). Rationale: `getCentroid` averages 8 world-space vertex positions — far from the origin the FP rounding feeds back into `_position` each frame and compounds into visible drift (PHILOSOPHY #24 manifestation c). `obj._position` is the ADR-040 authoritative primary triple and carries zero rounding error. TC rotate additionally requires `.clone()` to avoid aliasing: `Solid.rotate()` mutates `this._position` (= `obj._position`) before reading `pivot`, so a direct reference produces `pivot.sub(pivot) = 0`.
+Any Solid pivot / centroid used in a state-mutating computation must come from `obj._position` (or `.clone()`), never from `getCentroid(obj.corners)`. Affected sites: `RotationHandler.start()`, `RotationHandler.apply()`, mobile re-touch in `_onPointerDown`, `GrabOperationHandler.start` (and touch re-drag path), `onLocationChange` delta, Ctrl+drag `_objRotateCentroid`. `getCentroid` is permitted only for read-only display (N-panel, CF scale cap). Rationale: `getCentroid` averages 8 world-space vertex positions — far from the origin the FP rounding feeds back into `_position` each frame and compounds into visible drift (PHILOSOPHY #24 manifestation c). `obj._position` is the ADR-040 authoritative primary triple and carries zero rounding error. A pivot additionally requires `.clone()` to avoid aliasing: `Solid.rotate()` mutates `this._position` (= `obj._position`) before reading `pivot`, so a direct reference produces `pivot.sub(pivot) = 0`.
 
 ---
 
@@ -771,7 +775,7 @@ Any Solid pivot / centroid used in a state-mutating computation must come from `
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-Before G-key grab (`_startGrab()`) and before mouse quick-drag (`BEGIN_QUICK_DRAG` in `_onPointerDown`), call `SceneService.checkMoveGuardrail(_selectedIds)`. If it returns `{ blocked: true }`, show the message as a `'warn'` toast and return — do not enter the grab/drag state. The guardrail fires when: (1) any selected entity has a `fastened` or `mounts` SpatialLink to an entity **not** in the current selection; (2) any selected **Solid** has a fastened-child CF (`hasFastenedChild(id)`). The Solid check is required because fastened links live on child CF IDs, not the Solid ID — the direct-link loop alone misses them, and without the block the drag preview and `_updateFixedJointFrames()` fight every frame causing oscillation. If the linked peer is also selected (moving the whole assembly), the guardrail does not fire. All preconditions for movement belong inside `checkMoveGuardrail`; call sites must not add inline guard returns (PHILOSOPHY #25).
+Before G-key grab (`GrabOperationHandler.start()`) and before mouse quick-drag (`BEGIN_QUICK_DRAG` in `_onPointerDown`), call `SceneService.checkMoveGuardrail(_selectedIds)`. If it returns `{ blocked: true }`, show the message as a `'warn'` toast and return — do not enter the grab/drag state. The guardrail fires when: (1) any selected entity has a `fastened` or `mounts` SpatialLink to an entity **not** in the current selection; (2) any selected **Solid** has a fastened-child CF (`hasFastenedChild(id)`). The Solid check is required because fastened links live on child CF IDs, not the Solid ID — the direct-link loop alone misses them, and without the block the drag preview and `_updateFixedJointFrames()` fight every frame causing oscillation. If the linked peer is also selected (moving the whole assembly), the guardrail does not fire. All preconditions for movement belong inside `checkMoveGuardrail`; call sites must not add inline guard returns (PHILOSOPHY #25).
 
 ---
 
@@ -779,7 +783,7 @@ Before G-key grab (`_startGrab()`) and before mouse quick-drag (`BEGIN_QUICK_DRA
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-The offer is read by `_offerAfterMove()` at the end of the grab confirm and of `_confirmQuickDrag()` — BEFORE the move is written (the write re-imports the scene, ADR-129 D1) — and shown by `_showOffer(offer, moveRecord)` after it. It is skipped when `selectedIds.size > 1` or the moved entity is not a `Solid`. The inferrer (`inferSemanticRelationships`) is pure — no DOM or scene mutations. Both `GrabOperationHandler.start()` and `QuickDragState.enter()` close any open offer banner via `OfferBannerController.close()` (`ctx.closeOfferBanner()`) when a new drag begins — without this, the stale banner stays visible during the new drag, and taking from it leaves the new drag's ghost/tooltip alive. Never call `inferSemanticRelationships` from inside the animation loop (it is not a per-frame computation).
+The offer is read by `_offerAfterMove()` at the end of the grab confirm and of `_confirmQuickDrag()` — BEFORE the move is written (the write re-imports the scene, ADR-129 D1) — and shown by `_showOffer(offer, moveRecord)` after it. It is skipped when `selectedIds.size > 1` or the moved entity is not a `Solid`. The inferrer (`inferSuggestions`) is pure — no DOM or scene mutations. Both `GrabOperationHandler.start()` and `QuickDragState.enter()` close any open offer banner via `OfferBannerController.close()` (`ctx.closeOfferBanner()`) when a new drag begins — without this, the stale banner stays visible during the new drag, and taking from it leaves the new drag's ghost/tooltip alive. Never call `inferSuggestions` from inside the animation loop (it is not a per-frame computation).
 
 **One accept entry, one gesture record (Issue #477 S0).** Every way of taking an offer — the banner button, Enter during a mouse drag, Enter during a G-key grab — calls `AppController._acceptSuggestion(suggestion, moveRecord)`; no path calls `createDirect` / `claimArrangement` for an offer itself (a relation offer has no `sourceId`/`targetId`, so the G-key path that did made a broken link). Both gesture confirms (grab and `_confirmQuickDrag`) record the move the same way: `declarablePoseIds` → `MoveCommand` for the undeclared rest → `recordConfirmedPoses` LAST, which returns the move record `{command, beforeDoc, settled}`. A claim accepted on that record folds into it (`CommandStack.supersedeTop`), so one undo takes back the move and the claim (決定 Q6); if another step landed in between, the claim is recorded alone. Asked by `src/DeclaredPoseOwnership.test.js` and `e2e/arrangement-status.spec.js` (Issue #477 S0-1 / S0-2).
 
@@ -817,7 +821,7 @@ The Emscripten C++ lane (`robotics-wasm/`, ADR-053 §11) compiles KDL `v1.5.1` +
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-`PersonaProjection.projectConflictMatrix`/`projectResolutionOrder` are pure (no THREE/DOM, input-immutable, load under bare `node --test`) and read the **validator result** — specifically `conflicts[].resolvedBy` / `negotiationClusters[].resolvedBy`, populated by `validateContext`'s Decision-resolution pass (a `d_*` whose `resolves` matches the conflict ref / covers all cluster variables). Feeding them the raw `RequirementGraph.detectConflicts` output instead leaves `resolvedBy` undefined, so every Decision-settled conflict renders as a live red `conflict` cell instead of `resolved` — a silent wrong-colour, not a crash. Matrix cell state is `conflict` only for an **unresolved** conflict whose `between` includes one of the cell's requirements; coupled (multi-variable, `constrains.length ≥ 2`) requirements never appear in `between` (R6 is single-variable) so they read `satisfied`/`coupled`. Matrix/Cluster render as **tabs inside the existing 280px Context Inspector**, never a new edge panel (PHILOSOPHY #26); the persona filter is pure uiStore state (`demoSetPersonaFilter`), not a controller callback. **n-ary approval gate (Phase 4 完了)**: both projections take an opt-in 3rd arg `{ approvedRefs: Set<string> }`. `resolvedBy` is set by the validator whenever a Decision *references* the conflict/cluster — independent of approval — so a `resolvedBy` whose Decision is **not** in the set reads `proposed` (matrix ◐ amber) instead of `resolved` (green ✓); each step and each in-conflict `variableSummary` row carries `resolution` (read it through `isSettled` — there is no second `approved` field). **The gate is required** (#483 review): pass `{ approvedRefs: Set }`, or `NO_APPROVAL_GATE` when the caller truly has no approval step; omitting it throws. It used to default to `resolved`-on-`resolvedBy`, which is exactly the misreading #483 fixed, re-opened by any new caller that forgot the argument. `ContextDemoController.approveNegotiationDecision(ref)` is the sole approval path: it calls `demoApproveDecision(ref)`, rebuilds `approvedRefs` from `demo.approvedDecisions`, and **re-projects from the cached `_negCtx`/`_negResult` — never re-validating** (the Decision set changed, not the requirement graph). The n-ary `合同確定` button is enabled only when every `dependsOn` step is already approved (DAG order, invariant 8). The negotiation overlay is 3D-independent, so `ContextInspector` lifts its `<768px` `return null` **only when `demo.conflictMatrix` is present** and renders full-width on mobile (transient overlay, PHILOSOPHY #26) — the story/authoring inspector stays desktop-only. **Region ghost overlay (§5.3, the last Phase 4 deferral)**: `projectRegionGhosts(ctx, validatorResult, {approvedRefs})` is the third pure projection (same THREE/DOM-free, input-immutable contract). It only yields a ghost for a **region Variable** (`v.region` present) with single-variable region requirements (`constrains.length === 1`, `admissible.region`) — coupled multi-variable reqs feed R7, not the per-axis footprint, and scalar variables have no footprint to draw. It computes the common intersection via `RegionGeometry.intersectBoxes` (the single half-open per-axis source — never re-implement the `lo < hi` test in the view), so `intersection.empty` / `emptyAxes` / `gap` ARE the R6 region-conflict result; `state` mirrors the matrix (`conflict`/`proposed`/`resolved`/`satisfied`). It returns `regions` sorted by `ctx.actors` index so the view's persona-colour palette assignment is **deterministic** — colour is presentation (lives in `RegionGhostView.PERSONA_PALETTE`/`personaColor`), the pure layer never names a hex. `RegionGhostView` is read-only (the **output** projection — ADR-047 ghost lineage) and is solely owned by `ContextDemoController` (`enterRegionGhost` creates the views, `exit()` disposes them — PHILOSOPHY #4/#9), distinct from the editable **input** projection `RegionAuthoringWidget` (§5.2). The conflict matrix is shown alongside the 3D ghosts (same `demoSetMatrix` path) so the actor-column `personaFilter` drives ghost dimming — the controller mirrors `demo.personaFilter` into `view.setPersonaFilter()` from `tick()`, guarded by a `_ghostFilter` last-value check (no per-frame churn).
+`PersonaProjection.projectConflictMatrix`/`projectResolutionOrder` are pure (no THREE/DOM, input-immutable, load under bare `node --test`) and read the **validator result** — specifically `conflicts[].resolvedBy` / `negotiationClusters[].resolvedBy`, populated by `validateContext`'s Decision-resolution pass (a `d_*` whose `resolves` matches the conflict ref / covers all cluster variables). Feeding them the raw `RequirementGraph.detectConflicts` output instead leaves `resolvedBy` undefined, so every Decision-settled conflict renders as a live red `conflict` cell instead of `resolved` — a silent wrong-colour, not a crash. Matrix cell state is `conflict` only for an **unresolved** conflict whose `between` includes one of the cell's requirements; coupled (multi-variable, `constrains.length ≥ 2`) requirements never appear in `between` (R6 is single-variable) so they read `satisfied`/`coupled`. Matrix/Cluster render as **tabs inside the existing 280px Context Inspector**, never a new edge panel (PHILOSOPHY #26); the persona filter is pure uiStore state (`demoSetPersonaFilter`), not a controller callback. **n-ary approval gate (Phase 4 完了)**: both projections take an opt-in 3rd arg `{ approvedRefs: Set<string> }`. `resolvedBy` is set by the validator whenever a Decision *references* the conflict/cluster — independent of approval — so a `resolvedBy` whose Decision is **not** in the set reads `proposed` (matrix ◐ amber) instead of `resolved` (green ✓); each step and each in-conflict `variableSummary` row carries `resolution` (read it through `isSettled` — there is no second `approved` field). **The gate is required** (#483 review): pass `{ approvedRefs: Set }`, or `NO_APPROVAL_GATE` when the caller truly has no approval step; omitting it throws. It used to default to `resolved`-on-`resolvedBy`, which is exactly the misreading #483 fixed, re-opened by any new caller that forgot the argument. The approval path is `ContextController.approveDecision(ref)` (a doc mutation on the CommandStack — see the sections below); the demo once had its own, removed in ADR-050 Phase 5. The n-ary `合同確定` button is enabled only when every `dependsOn` step is already approved (DAG order, invariant 8). The negotiation overlay is 3D-independent, so `ContextInspector` lifts its `<768px` `return null` **only when `demo.conflictMatrix` is present** and renders full-width on mobile (transient overlay, PHILOSOPHY #26) — the story/authoring inspector stays desktop-only. **Region ghost overlay (§5.3, the last Phase 4 deferral)**: `projectRegionGhosts(ctx, validatorResult, {approvedRefs})` is the third pure projection (same THREE/DOM-free, input-immutable contract). It only yields a ghost for a **region Variable** (`v.region` present) with single-variable region requirements (`constrains.length === 1`, `admissible.region`) — coupled multi-variable reqs feed R7, not the per-axis footprint, and scalar variables have no footprint to draw. It computes the common intersection via `RegionGeometry.intersectBoxes` (the single half-open per-axis source — never re-implement the `lo < hi` test in the view), so `intersection.empty` / `emptyAxes` / `gap` ARE the R6 region-conflict result; `state` mirrors the matrix (`conflict`/`proposed`/`resolved`/`satisfied`). It returns `regions` sorted by `ctx.actors` index so the view's persona-colour palette assignment is **deterministic** — colour is presentation (lives in `RegionGhostView.PERSONA_PALETTE`/`personaColor`), the pure layer never names a hex. `RegionGhostView` is read-only (the **output** projection — ADR-047 ghost lineage) and is solely owned by `ContextController` (`enterRegionGhost` creates the views, `exit()` disposes them — PHILOSOPHY #4/#9), distinct from the editable **input** projection `RegionAuthoringWidget` (§5.2). The conflict matrix is shown alongside the 3D ghosts (same `demoSetMatrix` path) so the actor-column `personaFilter` drives ghost dimming — the controller mirrors the persona filter into `view.setPersonaFilter()` from `tick()`, guarded by a `_ghostFilter` last-value check (no per-frame churn).
 
 ---
 
@@ -847,7 +851,7 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-`ContextService` (extends `EventEmitter`, `src/service/ContextService.js`) is a **side-effect coordinator with no pure logic** (PHILOSOPHY #3): it delegates validation/compilation/projection to `src/context/*` (94 tests, unchanged) and re-rendering to `SceneService.importFromJson`. **`loadContext(doc, vc)` is the single authoritative entry** for adopting a document (PHILOSOPHY #1): validate → `compileContext` → `compileLayout` → `importFromJson({clear:true})` → rebuild `_refToId`/`_traceByFrom`/`_constraintToLinkId`/`_linkIds` → emit `contextLoaded`. It **throws** on validation/compile/import failure (the service shows no UI — the caller toasts, PHILOSOPHY #11). **Every doc change yields a NEW doc** (input-immutable — PHILOSOPHY #6); the input is never mutated. **Approval is a real doc mutation** (`decision.status: proposed → agreed` via `_withDecisionStatus`), not a transient set — so the matrix `resolved` state is doc-derived: `_approvedRefs()` reads `agreed`/`signed` decisions and feeds the pure projections' `{approvedRefs}` gate (the ADR-049 Phase 4 seam). `approveDecision` does **not** regenerate the scene — `$decision` markers resolve to `nominal` verbatim regardless of status, so geometry is invariant under the flip (avoids the §7 recompile cost); `applyAdmissible` **does** regenerate (region edits change geometry). `applyContextDoc` compiles **before** mutating state so a compile failure leaves prior state intact, and emits `conflictsChanged` only when the conflict signature differs (a status flip does not change `validateContext().conflicts`). Accessors (`getDoc`/`getValidatorResult`/`getCompiled`/`getRefToId`/…) own their freshness (PHILOSOPHY #23). `AppController._onContextLoaded(compiled)` does scene-side housekeeping (clear undo history + selection, frame the mm-scale camera — PHILOSOPHY #27). Unit-tested THREE-free by injecting a fake `sceneService` (mock `importFromJson`). NOTE (Phase 1): the working PoC `ContextDemoController` still owns its own inline ref-map bookkeeping; its migration to a `ContextController` consuming `ContextService` is ADR-050 §4.1 / Phase 2.
+`ContextService` (extends `EventEmitter`, `src/service/ContextService.js`) is a **side-effect coordinator with no pure logic** (PHILOSOPHY #3): it delegates validation/compilation/projection to `src/context/*` (94 tests, unchanged) and re-rendering to `SceneService.importFromJson`. **`loadContext(doc, vc)` is the single authoritative entry** for adopting a document (PHILOSOPHY #1): validate → `compileContext` → `compileLayout` → `importFromJson({clear:true})` → rebuild `_refToId`/`_traceByFrom`/`_constraintToLinkId`/`_linkIds` → emit `contextLoaded`. It **throws** on validation/compile/import failure (the service shows no UI — the caller toasts, PHILOSOPHY #11). **Every doc change yields a NEW doc** (input-immutable — PHILOSOPHY #6); the input is never mutated. **Approval is a real doc mutation** (`decision.status: proposed → agreed`), not a transient set — so the matrix `resolved` state is doc-derived: `_approvedRefs()` reads `agreed`/`signed` decisions and feeds the pure projections' `{approvedRefs}` gate (the ADR-049 Phase 4 seam). `approveDecision` does **not** regenerate the scene — `$decision` markers resolve to `nominal` verbatim regardless of status, so geometry is invariant under the flip (avoids the §7 recompile cost); `applyAdmissible` **does** regenerate (region edits change geometry). `applyContextDoc` compiles **before** mutating state so a compile failure leaves prior state intact, and emits `conflictsChanged` only when the conflict signature differs (a status flip does not change `validateContext().conflicts`). Accessors (`getDoc`/`getValidatorResult`/`getCompiled`/`getRefToId`/…) own their freshness (PHILOSOPHY #23). `AppController._onContextLoaded(compiled)` does scene-side housekeeping (clear undo history + selection, frame the mm-scale camera — PHILOSOPHY #27). Unit-tested THREE-free by injecting a fake `sceneService` (mock `importFromJson`). NOTE (Phase 1): the working PoC `ContextDemoController` still owns its own inline ref-map bookkeeping; its migration to a `ContextController` consuming `ContextService` is ADR-050 §4.1 / Phase 2.
 
 ---
 
@@ -855,7 +859,7 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-`ContextController` (`src/controller/ContextController.js`) is the **production** Context-first overlay coordinator — a persistent overlay like `PlaceToolController`, **not** a `setMode()` FSM state (ADR-050 §4.2 / ADR-047 §2.1): orbit/select/grab stay live underneath. It consumes the canonical doc through `ContextService` (never re-implements validation/compile/projection). It is **distinct from `ContextDemoController`** (the tutorial story, untouched in Phase 2); the two read **separate uiStore slices** (`context` vs `demo`) so production and tutorial are decoupled. Approval **must** go through `createApproveDecisionCommand(ctxService, ref, vc)` (`src/command/ApproveDecisionCommand.js`) + `_commandStack.push()` (post-hoc record — never `execute()` on the stack; CODE_CONTRACTS push vs execute) so the doc mutation is undoable on the single history. The controller does **not** re-project inside `approveDecision()`; it subscribes to `ContextService`'s `contextChanged` event and re-projects **from there** (PHILOSOPHY #5) — so approve / undo / redo (all doc mutations through the service) re-paint the matrix through one path, not three. `_reproject()` short-circuits when `!_negotiation`, so the initial `loadContext` (which emits `contextLoaded`, not `contextChanged`) does not double-project. The `ConflictMatrix` / `NegotiationClusterView` React components are **prop-driven** (`{matrix,filter,onSetFilter}` / `{order,clusters,filter,onApprove}`), slice-independent, shared verbatim by the demo (`demo` slice via `ContextInspector`) and production (`context` slice via `ContextLayer`).
+`ContextController` (`src/controller/ContextController.js`) is the **production** Context-first overlay coordinator — a persistent overlay like `PlaceToolController`, **not** a `setMode()` FSM state (ADR-050 §4.2 / ADR-047 §2.1): orbit/select/grab stay live underneath. It consumes the canonical doc through `ContextService` (never re-implements validation/compile/projection). It is **distinct from `ContextDemoController`** (the tutorial story, untouched in Phase 2); the two read **separate uiStore slices** (`context` vs `demo`) so production and tutorial are decoupled. Approval **must** go through `createApproveDecisionCommand(ctxService, ref, vc)` (`src/command/ApproveDecisionCommand.js`) + `_commandStack.push()` (post-hoc record — never `execute()` on the stack; CODE_CONTRACTS push vs execute) so the doc mutation is undoable on the single history. The controller does **not** re-project inside `approveDecision()`; it subscribes to `ContextService`'s `contextChanged` event and re-projects **from there** (PHILOSOPHY #5) — so approve / undo / redo (all doc mutations through the service) re-paint the matrix through one path, not three. `_reproject()` short-circuits when no overlay is open (`_mode`), so the initial `loadContext` (which emits `contextLoaded`, not `contextChanged`) does not double-project. The `ConflictMatrix` / `NegotiationClusterView` React components are **prop-driven** (`{matrix,filter,onSetFilter}` / `{order,clusters,filter,onApprove}`), slice-independent, shared verbatim by the demo (`demo` slice via `ContextInspector`) and production (`context` slice via `ContextLayer`).
 
 ---
 
@@ -863,7 +867,7 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-`ContextController` now carries a single `_mode` (`'negotiate'｜'author'｜'ghost'｜null`) replacing the Phase-2 `_negotiation` boolean; the getters `isNegotiation`/`isAuthoring`/`isRegionGhost`/`isActive` derive from it. **Region authoring** (`enterAuthoring`/`_startAuthoring`): spawn one `RegionAuthoringWidget` per single-variable region requirement (`constrains.length===1 && admissible.region`) of the **loaded doc**; hide derived meshes (the widgets ARE the regions). **No bootstrap (2026-06-18)**: `enterAuthoring`/`enterRegionGhost`/`enterNegotiation` never load a bundled example or replace the scene. If no doc (or no region requirement) is loaded they show a guiding **warn** toast (load a project template / import a `.ctx.json`). The cell examples are still reachable as **New Project** gallery templates, so the views operate on a loaded context without a surprise reset — matching ADR-050's persistent-overlay intent. A live drag (`onAuthor*`, delegated from AppController **alongside** the `_demoCtrl.isAuthoring` branch) **recolours only** — re-validate a **cloned** `_editCtx` (`applyAdmissibleEdit`→`validateContext`), **never the canonical doc** (PHILOSOPHY #6/#7). On pointer-up commit **once** through `createEditAdmissibleCommand(ctxService, reqRef, before, after, vc)` (`src/command/EditAdmissibleCommand.js`) + `_commandStack.push()` — the whole drag is one undoable doc mutation that regenerates the scene (full regen deferred to drag-end — ADR-050 §3.5/§7). A no-op drag (region unchanged) pushes nothing. `execute()`/`undo()` **return the regen promise** (importFromJson is async); `_commitRegionEdit` pushes only after it resolves and on reject **rolls the widget back** + toasts (a region edit that resolves a conflict orphans its Decision → `compileContext` throws invariant 7 — PHILOSOPHY #11). **Region ghost** (`enterRegionGhost`): overlay actor-coloured `RegionGhostView`s from `ContextService.projectGhosts()`, mirror `context.personaFilter` into ghost dimming from `tick()` guarded by `_ghostFilter` last-value. Widgets/ghosts are **solely owned** here — created on enter, disposed in `exit()` (PHILOSOPHY #4/#9). `_reproject()` (driven by `contextChanged`) **dispatches by `_mode`** (negotiate/ghost re-project the matrix; author re-hides derived meshes + resyncs `_editCtx`/widgets + recolours) — superseding the Phase-2 `!_negotiation` short-circuit; it is a no-op when `_mode===null` so the initial `loadContext` (emits `contextLoaded`, not `contextChanged`) never double-projects. `ContextLayer.jsx` renders by `context.mode` (negotiate: Matrix+Cluster tabs / author: live R6 conflict list / ghost: Matrix-only).
+`ContextController` now carries a single `_mode` (`'negotiate'｜'author'｜'ghost'｜null`) replacing the Phase-2 `_negotiation` boolean; the getters `isNegotiation`/`isAuthoring`/`isRegionGhost`/`isActive` derive from it. **Region authoring** (`enterAuthoring`/`_startAuthoring`): spawn one `RegionAuthoringWidget` per single-variable region requirement (`constrains.length===1 && admissible.region`) of the **loaded doc**; hide derived meshes (the widgets ARE the regions). **No bootstrap (2026-06-18)**: `enterAuthoring`/`enterRegionGhost`/`enterNegotiation` never load a bundled example or replace the scene. If no doc (or no region requirement) is loaded they show a guiding **warn** toast (load a project template / import a `.ctx.json`). The cell examples are still reachable as **New Project** gallery templates, so the views operate on a loaded context without a surprise reset — matching ADR-050's persistent-overlay intent. A live drag (`onAuthor*`, delegated from AppController) **recolours only** — re-validate a **cloned** `_editCtx` (`applyAdmissibleEdit`→`validateContext`), **never the canonical doc** (PHILOSOPHY #6/#7). On pointer-up commit **once** through `createEditAdmissibleCommand(ctxService, reqRef, before, after, vc)` (`src/command/EditAdmissibleCommand.js`) + `_commandStack.push()` — the whole drag is one undoable doc mutation that regenerates the scene (full regen deferred to drag-end — ADR-050 §3.5/§7). A no-op drag (region unchanged) pushes nothing. `execute()`/`undo()` **return the regen promise** (importFromJson is async); `_commitRegionEdit` pushes only after it resolves and on reject **rolls the widget back** + toasts (a region edit that resolves a conflict orphans its Decision → `compileContext` throws invariant 7 — PHILOSOPHY #11). **Region ghost** (`enterRegionGhost`): overlay actor-coloured `RegionGhostView`s from `ContextService.projectGhosts()`, mirror `context.personaFilter` into ghost dimming from `tick()` guarded by `_ghostFilter` last-value. Widgets/ghosts are **solely owned** here — created on enter, disposed in `exit()` (PHILOSOPHY #4/#9). `_reproject()` (driven by `contextChanged`) **dispatches by `_mode`** (negotiate/ghost re-project the matrix; author re-hides derived meshes + resyncs `_editCtx`/widgets + recolours) — superseding the Phase-2 `!_negotiation` short-circuit; it is a no-op when `_mode===null` so the initial `loadContext` (emits `contextLoaded`, not `contextChanged`) never double-projects. `ContextLayer.jsx` renders by `context.mode` (negotiate: Matrix+Cluster tabs / author: live R6 conflict list / ghost: Matrix-only).
 
 ---
 
@@ -871,7 +875,7 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-**Blank doc adoption** (`selectTemplate('blank')` — the **New Project** gallery's Empty Project card; the former `newContext()` direct menu item was removed 2026-06-18): calls `ContextService.adoptDoc(blankDoc, vc)` — NOT `loadContext()`. `adoptDoc` validates the doc, clears the scene with an empty `SCENE_JSON_VERSION` JSON (no layout compile step — the blank doc has no `specification.layout`), sets `_compiled = null`, and emits `contextLoaded`. `loadContext()` would throw at `ctx.specification.layout` because blank docs intentionally omit specification. **Direct entry addition** (`addDocEntry(type, data)`): snapshot `beforeDoc = getDoc()`, apply the appropriate pure `DocBuilder` function (`addActor`/`addFact`/`addVariable`/`addRequirement`) → `afterDoc`, create `createAddDocEntryCommand(ctxService, beforeDoc, afterDoc, label, vc)` + `_commandStack.push()` (post-hoc record — PHILOSOPHY #1, CODE_CONTRACTS push vs execute). The command uses `regenerate:true` for uniformity; when `_compiled = null` (blank doc), `applyContextDoc` re-compiles on first entry addition that adds a specification — but blank docs with no specification still pass validate and return a no-op scene. `_reproject()` after `contextChanged` refreshes `context.actors` and `context.variables` so IntakePanel dropdowns reflect the new state (PHILOSOPHY #5). Initial tab defaults to `'intake'` when the doc has no actors yet; tabs include `'intake'` always in negotiate mode. `ContextService.adoptDoc` also resets `_refToId`/`_traceByFrom`/`_constraintToLinkId`/`_linkIds` to empty Maps (same invariant as `loadContext`). Pure builders in `src/context/DocBuilder.js` are THREE-free and input-immutable (21 tests + 4 command tests).
+**Blank doc adoption** (`selectTemplate('blank')` — the **New Project** gallery's Empty Project card; the former `newContext()` direct menu item was removed 2026-06-18): calls `ContextService.adoptDoc(doc, vc)` — NOT `loadContext()`. `adoptDoc` validates the doc, clears the scene with an empty `SCENE_JSON_VERSION` JSON (no layout compile step — the blank doc has no `specification.layout`), sets `_compiled = null`, and emits `contextLoaded`. `loadContext()` would throw at `ctx.specification.layout` because blank docs intentionally omit specification. **Direct entry addition** (`addDocEntry(type, data)`): snapshot `beforeDoc = getDoc()`, apply the appropriate pure `DocBuilder` function (`addActor`/`addFact`/`addVariable`/`addRequirement`) → `afterDoc`, create `createAddDocEntryCommand(ctxService, beforeDoc, afterDoc, label, vc)` + `_commandStack.push()` (post-hoc record — PHILOSOPHY #1, CODE_CONTRACTS push vs execute). The command uses `regenerate:true` for uniformity; when `_compiled = null` (blank doc), `applyContextDoc` re-compiles on first entry addition that adds a specification — but blank docs with no specification still pass validate and return a no-op scene. `_reproject()` after `contextChanged` refreshes `context.actors` and `context.variables` so IntakePanel dropdowns reflect the new state (PHILOSOPHY #5). Initial tab defaults to `'intake'` when the doc has no actors yet; tabs include `'intake'` always in negotiate mode. `ContextService.adoptDoc` also resets `_refToId`/`_traceByFrom`/`_constraintToLinkId`/`_linkIds` to empty Maps (same invariant as `loadContext`). Pure builders in `src/context/DocBuilder.js` are THREE-free and input-immutable (21 tests + 4 command tests).
 
 ---
 
@@ -879,7 +883,7 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-**Starter templates** (`openTemplateGallery`/`selectTemplate(id)`): the catalog is the pure metadata module `src/context/TemplateCatalog.js` (`TEMPLATE_CATALOG` / `getTemplateMeta` / `exampleFiles`) — THREE-free, **no JSON imports**, loads under bare `node --test`. Each entry's `source` is `{kind:'blank'}` or `{kind:'example', file}`; the catalog NEVER holds a doc. Resolving an example `file` → a bundled doc is a **side effect** owned by the controller's `TEMPLATE_DOCS` import map (static `import x from '../../examples/*.json'`). A module-load loop checks every `exampleFiles()` entry is mapped (`console.error` on a gap — PHILOSOPHY #11, no card silently loads nothing). `selectTemplate` exits any active overlay first (disposes widgets/ghosts — PHILOSOPHY #9), then dispatches: `blank` → `adoptDoc(createBlankDoc(name))` (no layout compile); `example` → `_loadThen(doc, _startNegotiation)` (regenerates the derived scene, clears undo — project-open boundary). The gallery header states the scene-replacement consequence; every pick then goes through `confirmReplaceScene` (`src/controller/ReplaceSceneGate.js`), which asks first when an edit or an import is at stake (ADR-134). Importing a requirements file goes through it too. The answer is `CommandStack.hasWorkAtStake`, never `canUndo`: a scene JSON import records no step, so work that enters without one says so with `noteUnrecordedWork()`. **Bug history (2026-12, #499):** the question was written at each entrance, and `forkExample` and the Home layout cards never got it — a box the user had placed vanished with no question, and Undo could not bring it back because a load clears the history. **Asked at:** `src/controller/ReplaceSceneGate.test.js` (every pick both galleries fire reaches the gate), `e2e/replace-scene.spec.js`. `TemplateGallery.jsx` is a transient full-screen modal (z-index 300, above all edge panels — PHILOSOPHY #26); open/close is pure uiStore state (`templateGalleryOpen` / `setTemplateGalleryOpen`), gated by `onSelectTemplate`/`onCloseTemplateGallery` callbacks.
+**Starter templates** (`openTemplateGallery`/`selectTemplate(id)`): the catalog is the pure metadata module `src/context/TemplateCatalog.js` (`TEMPLATE_CATALOG` / `getTemplateMeta` / `exampleFiles`) — THREE-free, **no JSON imports**, loads under bare `node --test`. Each entry's `source` is `{kind:'blank'}` or `{kind:'example', file}`; the catalog NEVER holds a doc. Resolving an example `file` → a bundled doc is a **side effect** owned by the controller's `TEMPLATE_DOCS` import map (static `import x from '../../examples/*.json'`). A module-load loop checks every `exampleFiles()` entry is mapped (`console.error` on a gap — PHILOSOPHY #11, no card silently loads nothing). `selectTemplate` exits any active overlay first (disposes widgets/ghosts — PHILOSOPHY #9), then dispatches: `blank` → `adoptDoc(createBlankDoc(name))` (no layout compile); `example` → `_loadThen(doc, _startNegotiation)` (regenerates the derived scene, clears undo — project-open boundary). The gallery header states the scene-replacement consequence; every pick then goes through `confirmReplaceScene` (`src/controller/ReplaceSceneGate.js`), which asks first when an edit or an import is at stake (ADR-134). Importing a requirements file goes through it too. The answer is `CommandStack.hasWorkAtStake`, never `canUndo`: a scene JSON import records no step, so work that enters without one says so with `noteUnrecordedWork()`. **Bug history (2026-12, #499):** the question was written at each entrance, and `forkExample` and the Home layout cards never got it — a box the user had placed vanished with no question, and Undo could not bring it back because a load clears the history. **Asked at:** `src/controller/ReplaceSceneGate.test.js` (every pick both galleries fire reaches the gate), `e2e/replace-scene.spec.js`. `TemplateGallery.jsx` is a transient full-screen modal (z-index 300, above all edge panels — PHILOSOPHY #26); open/close is pure uiStore state (the `stage` claim `context-template-gallery` — ADR-113), gated by `onSelectTemplate`/`onCloseTemplateGallery` callbacks.
 
 ---
 
@@ -887,7 +891,7 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-**Fork an example** (`forkExample(id)` / `onForkTemplate`): the gallery's example cards carry a "✎ Use as a starting point" action. `forkExample` **deep-clones** the bundled example doc into the working doc (so editing never touches the imported module), loads it through the single authoritative path (`_loadThen` → `loadContext`, scene regenerated, undo cleared — project-open boundary), then **after** `_startNegotiation` sets `context.authorSeed = deepClone(seed)` and opens the `'intake'` tab. The seed must be set after `_startNegotiation` because `contextStart` resets `authorSeed` to null; `contextStart`/`contextEnd` both clear it so a non-fork negotiate never carries a stale seed. The seed is a **read-only mirror** of the example file — it is **NOT a second source of truth**; the working doc stays owned by `ContextService` (§1.1 / PHILOSOPHY #1). Only `kind:'example'` templates are forkable (a blank doc has no filled values to anchor against). The pure index `src/context/SeedAnchor.js` (`buildSeedIndex`/`seedEntry`/`seedIsEmpty`/`describeSeedRequirement`/`describeSeedActor`/`describeSeedVariable` — THREE-free, input-immutable, bare `node --test`, the `describe*` chip-label helpers degrade gracefully on missing fields) keys the seed by entity kind + ref; an entry with no string `ref` is skipped (never fabricate an anchor — PHILOSOPHY #11). `IntakePanel` `useMemo`-indexes `ctx.authorSeed` and renders a seed banner + seed chips on the **actor, variable, and requirement** forms (the shared `SeedChips` component — kind-agnostic `{entries,describe,onPick,hint}` — replaces the Phase-1 inline requirement chips so all three forms read as one family): clicking a chip `fillFromSeed(entry)` floods every field with the example's real values (an **editable** anchor, the superset of a faint placeholder) and suffixes the `ref` with `_copy` — because the forked working doc already contains the seed ref, the add-only form would otherwise create a duplicate ref. **In-place per-field editing of existing entries** (the ADR §3 snapshot-command form, the generic `createDocEditCommand`) is still deferred; the implemented work is fork + seed-anchor + per-kind seed chips only (front-end UX, no contract/schema change — scope boundary).
+**Fork an example** (`forkExample(id)` / `onForkTemplate`): the gallery's example cards carry a "✎ Use as a starting point" action. `forkExample` **deep-clones** the bundled example doc into the working doc (so editing never touches the imported module), loads it through the single authoritative path (`_loadThen` → `loadContext`, scene regenerated, undo cleared — project-open boundary), then **after** `_startNegotiation` sets `context.authorSeed` to a deep copy of the seed and opens the `'intake'` tab. The seed must be set after `_startNegotiation` because `contextStart` resets `authorSeed` to null; `contextStart`/`contextEnd` both clear it so a non-fork negotiate never carries a stale seed. The seed is a **read-only mirror** of the example file — it is **NOT a second source of truth**; the working doc stays owned by `ContextService` (§1.1 / PHILOSOPHY #1). Only `kind:'example'` templates are forkable (a blank doc has no filled values to anchor against). The pure index `src/context/SeedAnchor.js` (`buildSeedIndex`/`seedEntry`/`seedIsEmpty`/`describeSeedRequirement`/`describeSeedActor`/`describeSeedVariable` — THREE-free, input-immutable, bare `node --test`, the `describe*` chip-label helpers degrade gracefully on missing fields) keys the seed by entity kind + ref; an entry with no string `ref` is skipped (never fabricate an anchor — PHILOSOPHY #11). `IntakePanel` `useMemo`-indexes `ctx.authorSeed` and renders a seed banner + seed chips on the **actor, variable, and requirement** forms (the shared `SeedChips` component — kind-agnostic `{entries,describe,onPick,hint}` — replaces the Phase-1 inline requirement chips so all three forms read as one family): clicking a chip `fillFromSeed(entry)` floods every field with the example's real values (an **editable** anchor, the superset of a faint placeholder) and suffixes the `ref` with `_copy` — because the forked working doc already contains the seed ref, the add-only form would otherwise create a duplicate ref. **In-place per-field editing of existing entries** (the ADR §3 snapshot-command form, the generic `createDocEditCommand`) is still deferred; the implemented work is fork + seed-anchor + per-kind seed chips only (front-end UX, no contract/schema change — scope boundary).
 
 ---
 
@@ -895,7 +899,7 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 
 **Same function reference, never a re-implementation (§B-2)**: every field-level live check in the intake surface that mirrors a commit-time rule must call the predicate exported by the validator itself — `isInterval` is exported from `ContextValidator.js` and imported by `src/context/IntakeAssist.js` (re-exported for one import surface); `IntakeAssist.test.js` machine-checks the reference identity (`assert.equal(isInterval, validatorIsInterval)`). Writing a looser UI copy creates the "passes the form, fails the commit" divergence (§1.1 — the rule's source of truth is the validator; the input surface only mirrors it).
 
-**No silent disabled (§B-1 / PHILOSOPHY #11)**: each form's `*Gaps(form)` function (`actorGaps`/`variableGaps`/`requirementGaps`) is THE submit predicate — the button is disabled iff the list is non-empty, `submit()` early-returns on the same list, and `GapNote` prints it as the one-line reason. One predicate, three projections; never an independent `canSubmit` boolean beside a hand-written reason string.
+**No silent disabled (§B-1 / PHILOSOPHY #11)**: each form's `*Gaps(form)` function (`actorGaps`/`variableGaps`/`requirementGaps`) is THE submit predicate — the button is disabled iff the list is non-empty, `submit()` early-returns on the same list, and `GapNote` prints it as the one-line reason. One predicate, three projections; never an independent "can submit" boolean beside a hand-written reason string.
 
 **The playful layer never writes the doc (§B-3)**: seed flood/tint (`matchesSeed` against the `seedFill` snapshot — render-time derivation, no state machine), ref suggestions (`refStatus`/`suggestRef` — informative, never input-blocking), KPI chips (`kpiCatalogChips` — read-only projection of `RoleKpiCatalog`; the catalog carries no units/exprs so none are fabricated), and the `DualRange` admissible slider all end in form-local state; the only doc-mutating exit remains `onAddDocEntry` → DocBuilder → `AddDocEntryCommand`. The slider writes the SAME `admLo`/`admHi` state as the numeric inputs (no second source) so the existing `onPreview` → 3-D band path needs no new wiring. `context.requirements` (uiStore) is supplied by `_startNegotiation` AND `_reproject` (PHILOSOPHY #5) for the ref-uniqueness set and the Why-first trail — the Requirements section badge counts `requirements.length`, not the nonexistent `variableSummary[].requirements` (the pre-existing always-0 bug).
 
@@ -937,7 +941,7 @@ A verb registered with `registerCallback` in `ContextController` must be called 
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-The Why breadcrumb (`src/components/Context/WhyBreadcrumb.jsx`, presentational, bound to `context.provenance`) shows the φ⁻¹ provenance of the **selected** scene entity in negotiate mode. **`AppController._syncContextProvenance()` is the single authoritative reader** of selection state → `ContextController.showProvenance(id|null)` (PHILOSOPHY #5/#23): it is called from `_switchActiveObject` (select path) and from `SelectionManager.setObjectSelected` / `finalizeRectSelection` (deselect + multi-select paths) — the three places where the active selection changes while the N-panel is hidden under the overlay. It shows a breadcrumb only for a **single** selected, context-derived entity; multi-select, deselect, a non-derived entity (`found:false`), or any non-negotiate mode clears it (no stale breadcrumb — PHILOSOPHY #11). `showProvenance` auto-switches the inspector to the `'why'` tab so a click surfaces the Why immediately (ADR-052 §3 "scene operation → provenance presentation"). The R6 **Gap** join is owned by `ContextService.recoverProvenance` (additive `gaps[]` field: `validateContext().conflicts` filtered to the entity's constrained `variables`, with a `resolved` flag from `resolvedBy`) — NOT by the pure `ProvenanceTree.recoverProvenance`, which only returns `variables` (the service is the one place holding both halves). `ContextController._reproject()` re-joins the Gap for the tracked `_provenanceSceneId` so approval / region edit / undo / redo refresh the breadcrumb through the one re-projection path (PHILOSOPHY #5). `context.provenance` is selection-transient: reset by `contextStart` / `contextEnd`.
+The Why breadcrumb (`src/components/Context/WhyBreadcrumb.jsx`, presentational, bound to `context.provenance`) shows the φ⁻¹ provenance of the **selected** scene entity in negotiate mode. **`AppController._syncContextProvenance()` is the single authoritative reader** of selection state → `ContextController.showProvenance(id|null)` (PHILOSOPHY #5/#23): it is called from `SelectionManager._apply()`, the one place where the selection changes (ADR-099). It shows a breadcrumb only for a **single** selected, context-derived entity; multi-select, deselect, a non-derived entity (`found:false`), or any non-negotiate mode clears it (no stale breadcrumb — PHILOSOPHY #11). `showProvenance` auto-switches the inspector to the `'why'` tab so a click surfaces the Why immediately (ADR-052 §3 "scene operation → provenance presentation"). The R6 **Gap** join is owned by `ContextService.recoverProvenance` (additive `gaps[]` field: `validateContext().conflicts` filtered to the entity's constrained `variables`, with a `resolved` flag from `resolvedBy`) — NOT by the pure `ProvenanceTree.recoverProvenance`, which only returns `variables` (the service is the one place holding both halves). `ContextController._reproject()` re-joins the Gap for the tracked `_provenanceSceneId` so approval / region edit / undo / redo refresh the breadcrumb through the one re-projection path (PHILOSOPHY #5). `context.provenance` is selection-transient: reset by `contextStart` / `contextEnd`.
 
 ---
 
@@ -969,7 +973,7 @@ An authoring-stage Context doc can be valid yet derive **no** 3-D scene: a **bla
 
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-The UI→DSL→BFF→grasp-search walkthrough now lives in its own coordinator **`src/controller/GraspController.js`** (split out of `ContextController` for single responsibility — §1.1), a persistent overlay like `PlaceToolController` (NOT a `setMode()` FSM state — ADR-057 §H), constructed as `new GraspController(this, useUIStore)` (the uiStore is **injected**, not statically imported, so its FSM unit-tests run THREE/`node_modules`-free in the `test:context` lane — `GraspController.test.js`, 11 tests). Its **only** legitimate Layout DSL source is the intermediate `ContextService.getCompiled()?.layoutDsl` (the Context-first canonical route — ADR-050/046; never the `decompileLayout` reverse compiler, ADR-055, which stays unwired from the Context flow — the single-canonical invariant). `context.grasp` is a **discriminated union on `status`** (`idle`/`no-layout`/`compiling`/`solving`/`results`/`error`) **replaced wholesale** by `contextSetGrasp(state)` (never merge-patched), so illegal states (`candidates` while `error`, `results` while `solving`) are unrepresentable; `GraspController` is the **sole writer** of every transition (PHILOSOPHY #5) and the panel only reads. `runGraspSearch({weights,topN})` is the linear BPMN flow `compiling` (Step A `bff.compileLayout` round-trip verify) → `solving` (Step B `bff.graspSearch`, BFF stamps `contractVersion` + delegates) → `results` | `error{stage:'compile'|'solve'|'bff'}`; it ensures a JWT'd `BffClient` via `SceneService.connectBff()` on demand, is a **query not a doc mutation** (geometry invariant → **never** on the CommandStack, unlike approve / answer / region-edit), and Run is a no-op mid-flight (no overlapping requests). Any `BffUnavailableError` → `error{stage:'bff'}` regardless of step; 400/502/503 surface their reason. The UI **must not** set `contractVersion` (the BFF stamps it; a present mismatch is 400). **Placement (ADR-057 §B)**: the panel is the **`'grasp'` tab inside the production `ContextLayer`** (negotiate mode), not a central modal — the old top-level `graspPanelOpen` flag + `setGraspPanelOpen` are **removed**; entry authority is `inspectorTab === 'grasp'` (the tab shows once `context.grasp` is seeded). It rides on `ContextLayer`'s existing 280px dock, so **no new screen-edge footprint and no `_updateGizmoOffset` term** (PHILOSOPHY #26 — riding on, not adding). **Scoring (ADR-057 §F)**: built from the contract `score` only — the 3 boolean chips + labelled `objectiveScores` bars (objective→0..1, comparable across requests) + client-side sort (never re-runs the query); the opaque `pose` is **never** interpreted into 3-D (spatial ghosts deferred to ADR-059; `selectCandidate(rank)` sets `selectedRank` as the future ghost hook seat — a pure highlight here). The BFF endpoints + `packages/grasp-contract` neutral schema (in-repo since ADR-082) are reused **unchanged** (scope boundary — the UI declares, it never solves).
+The UI→DSL→BFF→grasp-search walkthrough now lives in its own coordinator **`src/controller/GraspController.js`** (split out of `ContextController` for single responsibility — §1.1), a persistent overlay like `PlaceToolController` (NOT a `setMode()` FSM state — ADR-057 §H), constructed as `new GraspController(this, useUIStore)` (the uiStore is **injected**, not statically imported, so its FSM unit-tests run THREE/`node_modules`-free in the `test:context` lane — `GraspController.test.js`, 11 tests). Its **only** legitimate Layout DSL source is the intermediate `ContextService.getCompiled()?.layoutDsl` (the Context-first canonical route — ADR-050/046; never the `decompileLayout` reverse compiler, ADR-055, which stays unwired from the Context flow — the single-canonical invariant). `context.grasp` is a **discriminated union on `status`** (`idle`/`no-layout`/`compiling`/`solving`/`results`/`error`) **replaced wholesale** by `contextSetGrasp(state)` (never merge-patched), so illegal states (`candidates` while `error`, `results` while `solving`) are unrepresentable; `GraspController` is the **sole writer** of every transition (PHILOSOPHY #5) and the panel only reads. `runGraspSearch({weights,topN})` is the linear BPMN flow `compiling` (Step A `bff.compileLayout` round-trip verify) → `solving` (Step B `bff.graspSearch`, BFF stamps `contractVersion` + delegates) → `results` | `error{stage:'compile'|'solve'|'bff'}`; it ensures a JWT'd `BffClient` via `SceneService.connectBff()` on demand, is a **query not a doc mutation** (geometry invariant → **never** on the CommandStack, unlike approve / answer / region-edit), and Run is a no-op mid-flight (no overlapping requests). Any `BffUnavailableError` → `error{stage:'bff'}` regardless of step; 400/502/503 surface their reason. The UI **must not** set `contractVersion` (the BFF stamps it; a present mismatch is 400). **Placement (ADR-057 §B)**: the panel is the **`'grasp'` tab inside the production `ContextLayer`** (negotiate mode), not a central modal — the old top-level open flag and its setter are **removed**; entry authority is `inspectorTab === 'grasp'` (the tab shows once `context.grasp` is seeded). It rides on `ContextLayer`'s existing 280px dock, so **no new screen-edge footprint and no `_updateGizmoOffset` term** (PHILOSOPHY #26 — riding on, not adding). **Scoring (ADR-057 §F)**: built from the contract `score` only — the 3 boolean chips + labelled `objectiveScores` bars (objective→0..1, comparable across requests) + client-side sort (never re-runs the query); the opaque `pose` is **never** interpreted into 3-D (spatial ghosts deferred to ADR-059; `selectCandidate(rank)` sets `selectedRank` as the future ghost hook seat — a pure highlight here). The BFF endpoints + `packages/grasp-contract` neutral schema (in-repo since ADR-082) are reused **unchanged** (scope boundary — the UI declares, it never solves).
 
 ---
 
@@ -1071,7 +1075,7 @@ Contracts:
 
 - **`GraspDeclarationCatalog` (`src/context/`, pure/THREE-free) is the single source** of the
   camera/gripper presets, the `cameraDeclarationGaps`/`gripperDeclarationGaps` submit
-  predicates, and the `visionFromViewportCamera` capture conversion. The panel and the
+  predicates. The panel and the
   controller both consume it; never re-list a preset or re-implement a gap check inline (§1.1).
 - **Fork & tweak has no stored flag.** A card seeds from the catalog's FIRST preset (ADR-063
   selection-first premise — never a blank numeric form); the active preset chip is DERIVED by
@@ -1087,15 +1091,14 @@ Contracts:
   per the contract wording. The off-state card keeps its slot and states this consequence
   (Fixed Slots #15).
 - **Viewport capture splits pure from side-effect (PHILOSOPHY #3).**
-  `GraspController.captureViewportCamera()` (the `onCaptureViewportCamera` callback — a
-  synchronous VALUE-RETURNING callback, unlike the fire-and-forget rows) only reads the live
+  `GraspController.copyViewToCamera(frameId)` (the camera's own panel, ADR-164 D3 — it writes the
+  pose and the field of view of a camera ENTITY as one undoable act) only reads the live
   `SceneView.activeCamera` (never a captured perspective-only camera — the "HTML Overlay
-  Active Camera" rule) and hands position/matrixWorld-elements/fov to the pure
-  `visionFromViewportCamera`, which derives `viewAxis` from the negated third matrixWorld
-  column (so the controller stays THREE-free — no `getWorldDirection`, no THREE.Vector3).
-  Ortho camera (Map Mode) → `fovHalfAngle: null` and the form keeps its previous value; no
-  camera → `null` and the panel prints "viewport camera unavailable" — never a guessed
-  declaration (#11).
+  Active Camera" rule) and hands position / matrixWorld elements / fov / aspect to the pure
+  `cameraPoseFromViewport` (`src/domain/visionCamera.js`), so the controller stays THREE-free.
+  Orthographic view → no field of view to copy, the declared one is kept and a toast says so; no
+  camera, or a camera hanging from another frame → nothing is copied and a toast says why — never
+  a guessed declaration (#11).
 
 ---
 
@@ -1125,9 +1128,13 @@ Contracts:
 
 ## TC Gizmo Does Not Block Object Selection
 
+> **Retired — the TransformControls gizmo is gone from the code.** On touch, a grab and a rotate show the axis
+> guide (`AppController._showAxisGuide`) and the toolbar's axis buttons. Nothing below is a rule for current
+> code; it is kept as the record of how a second drag surface fought the first one.
+
 > Migrated verbatim from the CODE_CONTRACTS.md index row (2026-07-02); the index now carries a summary.
 
-`if (this._tcDragging) return` must appear BEFORE the entire `if (result)/else` block in the object-mode section of `_onPointerDown`. Two failure modes: (a) TC arrow outside Solid — `_hitAnyObject()` returns null, else-branch would deselect; (b) TC arrow overlapping a Solid — `_hitAnyObject()` returns the Solid, `_switchActiveObject` would replace `_activeObj` + re-attach TC proxy to the Solid, causing `objectChange` to look up the wrong id in `_tcStartCorners` → CF never moves. Empty-space touch tap (no TC, no entity) deselects normally.
+`if (this._tcDragging) return` must appear BEFORE the entire `if (result)/else` block in the object-mode section of `_onPointerDown`. Two failure modes: (a) TC arrow outside Solid — `_hitTest.hitAnyObject()` returns null, else-branch would deselect; (b) TC arrow overlapping a Solid — `_hitTest.hitAnyObject()` returns the Solid, `_switchActiveObject` would replace `_activeObj` + re-attach TC proxy to the Solid, causing `objectChange` to look up the wrong id in `_tcStartCorners` → CF never moves. Empty-space touch tap (no TC, no entity) deselects normally.
 
 ---
 

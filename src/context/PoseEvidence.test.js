@@ -3,13 +3,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import Ajv2020 from 'ajv/dist/2020.js'
-import { answer as askRapier } from '@easy-extrude/proof-rapier'
+import { load } from '@easy-extrude/proof-rapier'
 import { armFromUrdf } from './ArmPreconditions.js'
 import { judgeInLayout } from './PoseChecks.js'
 import { layoutForChecks, predicateForChecks } from './LayoutReferences.js'
 import { questionsOf, withValues } from './ManyTrial.js'
 import { armCheckPose } from './SensingCheckOffers.js'
-import { EVIDENCE, evidenceOf, isAnswer, poseClaimOf, poseQuestion, PROOF_CONTRACT_VERSION } from './PoseEvidence.js'
+import { EVIDENCE, evidenceOf, poseClaimOf, poseQuestion } from './PoseEvidence.js'
+import { isAnswer, PROOF_CONTRACT_VERSION, PROOF_QUESTION } from './ProofContract.js'
 import { robotModelById } from '../domain/robotModel.js'
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
@@ -30,7 +31,7 @@ async function asked(row, layout = row.layout) {
   assert.ok(claim, `${row.kind} claims nothing: ${row.status}`)
   const { question, notHanded } = poseQuestion(row, layout, armOf, [])
   assert.ok(isQuestion(question), JSON.stringify(isQuestion.errors))
-  return { claim, question, said: evidenceOf(claim, await askRapier(question), notHanded) }
+  return { claim, question, said: evidenceOf(claim, (await load())(question), notHanded) }
 }
 
 test('the arm of the template: both tools say the same of every pose it is shown in, and the gap is the one worked out by hand', async () => {
@@ -122,7 +123,7 @@ test('a yes and a no against each other are told, with the gap they differ about
 
 test('what is no answer says neither yes nor no', () => {
   const ok = reply('pass', [gap('finger', 'tray', 30)])
-  for (const bad of [null, undefined, 'pass', {}, { ...ok, contractVersion: 2 }, { ...ok, by: undefined }, { ...ok, status: 'yes' }, { ...ok, numbers: [{ ...ok.numbers[0], value: NaN }] }, { ...ok, numbers: [{ ...ok.numbers[0], unit: 'm' }] },
+  for (const bad of [null, undefined, 'pass', {}, { ...ok, contractVersion: 1 }, { ...ok, by: undefined }, { ...ok, status: 'yes' }, { ...ok, numbers: [{ ...ok.numbers[0], value: NaN }] }, { ...ok, numbers: [{ ...ok.numbers[0], unit: 'm' }] },
     { ...ok, leavesOut: undefined }, reply('fail', ok.numbers), reply('pass', [gap('finger', 'tray', 1)])]) {
     assert.equal(evidenceOf({ touches: false }, bad, []).kind, EVIDENCE.CANNOT_TELL, JSON.stringify(bad))
   }
@@ -133,10 +134,10 @@ test('what is read here as an answer is what the contract calls one', () => {
   assert.equal(PROOF_CONTRACT_VERSION, contract('contract-version.json').contractVersion)
   for (const name of ['pass', 'fail', 'blocked']) {
     const example = contract(`examples/answer-${name}.json`)
-    assert.ok(isAnswer(example), name)
+    assert.ok(isAnswer(example, PROOF_QUESTION.POSE_IS_CLEAR), name)
     for (const key of Object.keys(example)) {
       const { [key]: _, ...rest } = example
-      assert.equal(isAnswer(rest), keepsToSchema(rest), `${name} without ${key}`)
+      assert.equal(isAnswer(rest, PROOF_QUESTION.POSE_IS_CLEAR), keepsToSchema(rest), `${name} without ${key}`)
     }
   }
 })
