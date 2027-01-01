@@ -106,3 +106,13 @@ test('a copy with another camera has the formulas that were asked, and says so a
   assert.match(copy.requirements.find(r => r.ref === 'r_part_off_its_spot').note, /AI: the formula is for Zivid 2\+ M60 now\.$/)
   assert.deepEqual(validateContext(copy).errors, [])
 })
+
+test('a camera with a lens sees what its maker says: the sensor behind the focal length', () => {
+  // The lens maker's own angles on a sensor of 8.8 mm, brought to the 8.45 mm that are read: the two ways agree.
+  const seen = (/** @type {number} */ deg) => Math.atan(Math.tan(deg * Math.PI / 360) * 2448 * 0.00345 / 8.8)
+  for (const [mm, deg] of [[16, 30.8], [25, 20.0], [35, 14.3]]) {
+    const { horizontal } = camera(`Basler a2A2440 + ${mm} mm lens`).values.camera.fovHalfAngles
+    assert.ok(Math.abs(horizontal / seen(deg) - 1) < 0.01, `${mm} mm: ${horizontal} and ${seen(deg)}`)
+  }
+  assert.ok(Math.abs(camera('FLIR BFS-PGE-50S5 + 25 mm lens').values.camera.fovHalfAngles.horizontal - seen(18.9)) < 1e-4)
+})

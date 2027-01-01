@@ -158,6 +158,7 @@ test('the cameras are tried with the hand that was found, each with its own pict
   const stops = Object.fromEntries(all.stopsCloseUp.map(c => [c.camera, c]))
   assert.match(stops['RealSense D435'].because[0].why, /1\.466 px\/mm — needs at least 12/, 'the pixels of this camera, not those of the one before')
   assert.match(stops['Zivid 2+ M60'].because[0].why, /does not say how many pixels/)
+  assert.deepEqual(stops['Basler a2A2440 + 16 mm lens'].wouldDo, { v_picture_distance: ['306 to 388 mm'] })
   assert.match(stops['Ours to 480'].wouldDo.v_picture_distance[0], /to 4\d\d(\.\d)? mm$/, 'nearer, it does')
 
   const both = { ...equipment, camera: 'Ours to 900' }

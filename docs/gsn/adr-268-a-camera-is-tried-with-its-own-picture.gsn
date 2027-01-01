@@ -144,6 +144,25 @@ artifacts
                     artifacts
                     - "src/context/EquipmentTrial.test.js"
 
+                goal D6Decision
+                uuid b4cea7af-6db6-4744-a7ad-a44cf10fcb20
+                summary "2D のカメラは、レンズと組にして 1 行でリストに入れる"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 55763a6f-c6e3-4cac-b059-221b42a99af9
+                    summary "一般形: 1 つの答えを決める物は 1 つの行にまとめる"
+
+                    justification D6Rejected
+                    uuid fc1b6cbc-d35c-47dc-81bd-f336b5e8d033
+                    summary "却下: レンズを別の種類の機器にする — レンズだけ、カメラだけでは何も答えられない"
+
+                    solution D6Evidence
+                    uuid 275364d9-803f-4d6a-8f3a-c1516767c349
+                    summary "焦点距離から出した画角が、レンズの公表値と合うことを問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+
         goal TheTradeoffsAreNamed
         uuid dc5171b3-6a83-4245-9b54-ffe7af3e613a
         summary "折り合いが名指しされている"

@@ -103,7 +103,7 @@ export function equipmentOf(files) {
         ...(beside.length ? { with: base.by } : {}), ...(now.nearer.length ? { nearerNotYes: now.nearer } : {}),
         now: { [kind]: is?.model ?? 'as the cell has it, no model named', ...told(now) },
         reached: reached.sort((a, b) => far(b.far) - far(a.far) || b.far.yes - a.far.yes).map(r => r.is),
-        stopsCloseUp: closeUp,
+        stopsCloseUp: closeUp.sort((a, b) => Number('wouldDo' in b) - Number('wouldDo' in a)),
         ...(cannotStand.length ? { cannotStand } : {}), ...(notTried.length ? { notTriedForTime: notTried } : {}), ...(notRead.length ? { notRead } : {}),
       }
     },
