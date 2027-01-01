@@ -123,20 +123,20 @@ test('フランジの規約 (+Z = approach) が、フロントが実際に描く
   // ADR-127 D6 declares FLANGE_Z_IS_APPROACH. Inside core/ that cannot be
   // checked — a self-consistent wrong gauge passes every round-trip. The only
   // external witness is what the app DRAWS, so read it back out of the URDF:
-  // the flange face marker on wrist_3_link must sit along the declared axis.
+  // the drawn tool flange must be the end of wrist_3_link that faces along the
+  // declared axis, its face on the link's origin (tool0), and the rest behind it.
   const link = URDF.match(/<link name="wrist_3_link">[\s\S]*?<\/link>/)?.[0]
   assert.ok(link, 'wrist_3_link (tool0) が URDF に無い — 規約の照合先が消えている')
 
-  const offsets = [...link.matchAll(/<origin xyz="([^"]+)"/g)]
-    .map(m => m[1].trim().split(/\s+/).map(Number))
-    .filter(v => v.some(c => c !== 0))
-  assert.ok(offsets.length > 0, 'フランジ面を示す visual が無い')
-
-  for (const [x, y, z] of offsets) {
-    assert.equal(x, 0, 'フランジ面が宣言軸の外に在る — 規約か描画のどちらかが動いた')
-    assert.equal(y, 0)
-    assert.ok(z > 0, `フランジ面は +Z 側であるべき (宣言 FLANGE_Z_IS_APPROACH)、実際は z=${z}`)
-  }
+  const parts = [...link.matchAll(/<origin xyz="([^"]+)" rpy="([^"]+)"[\s\S]*?length="([^"]+)"[\s\S]*?<material name="([^"]+)"/g)].map(([, xyz, rpy, length, material]) => {
+    const [x, y, z] = xyz.trim().split(/\s+/).map(Number)
+    assert.deepEqual([x, y, rpy], [0, 0, '0 0 0'], 'フランジ面が宣言軸の外に在る — 規約か描画のどちらかが動いた')
+    return { material, from: z - Number(length) / 2, to: z + Number(length) / 2 }
+  })
+  const flange = parts.find(p => p.material === 'flange_orange'), body = parts.filter(p => p !== flange)
+  assert.ok(flange && body.length, 'ツールフランジと、その後ろの部分が要る')
+  assert.ok(Math.abs(flange.to) < 1e-9, `フランジ面は tool0 に在るべき、実際は z=${flange.to}`)
+  for (const p of body) assert.ok(p.to <= flange.from + 1e-9, `フランジ面は +Z 側であるべき (宣言 FLANGE_Z_IS_APPROACH)、実際は z=${p.to} まで別の部分が在る`)
   assert.deepEqual(FLANGE_APPROACH_AXIS, { x: 0, y: 0, z: 1 })
 })
 
