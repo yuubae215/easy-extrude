@@ -21,9 +21,7 @@
  */
 
 import ur5eUrdfText from '../../public/robot/skeleton_arm.urdf?raw'
-import ur5ePrimitiveVisualUrdfText from '../../public/robot/ur5e_primitive_visual.urdf?raw'
 import ur20UrdfText from '../../public/robot/skeleton_ur20.urdf?raw'
-import ur20PrimitiveVisualUrdfText from '../../public/robot/ur20_primitive_visual.urdf?raw'
 import { ROBOT_REST_POSE } from '../domain/robotConfig.js'
 import { deriveFlangeRestPose, parseUrdfChain } from '../robotics/UrdfChain.js'
 import { armFromUrdf } from '../context/ArmPreconditions.js'
@@ -41,17 +39,6 @@ import { ROBOT_MODELS, ROBOT_MODEL_ID, reachEnvelopeFor } from '../domain/robotM
 const URDF_TEXT_BY_MODEL = Object.freeze({
   [ROBOT_MODEL_ID.UR5E]: ur5eUrdfText,
   [ROBOT_MODEL_ID.UR20]: ur20UrdfText,
-})
-
-/**
- * The bundled URDF each model is drawn from on screen (ADR-179 S4, ADR-261).
- * Small (cylinders only), so it is bundled rather than fetched. Checked against the catalog's `realisticUrdf`
- * paths by `src/RobotModelAgreement.test.js`, and its joints against the
- * skeleton's by `src/RobotVisualStyleAgreement.test.js`.
- */
-const REALISTIC_URDF_TEXT_BY_MODEL = Object.freeze({
-  [ROBOT_MODEL_ID.UR5E]: ur5ePrimitiveVisualUrdfText,
-  [ROBOT_MODEL_ID.UR20]: ur20PrimitiveVisualUrdfText,
 })
 
 /**
@@ -83,8 +70,8 @@ function armOf(id) {
     id,
     label: model.label,
     urdfText,
-    // What the arm is drawn from on screen (`RobotStage._buildRealisticRobot`).
-    realisticUrdfText: realisticUrdfTextOf(id, model.realisticUrdf),
+    // What the arm is drawn from on screen: the cylinders the checks judge, never a second shape (ADR-261 D5).
+    realisticUrdfText: urdfText,
     flangeRestPose: Object.freeze({
       position:   Object.freeze({ x: mToMM(position.x), y: mToMM(position.y), z: mToMM(position.z) }),
       quaternion: Object.freeze({ ...quaternion }),
@@ -94,13 +81,6 @@ function armOf(id) {
     jointNames: Object.freeze(movableJoints(chain).map(j => j.name)),
     reach: reachEnvelopeFor(kinematics, id),
   })
-}
-
-/** A row that names a realistic URDF must have it bundled — throw at boot, never draw nothing. */
-function realisticUrdfTextOf(id, file) {
-  const text = REALISTIC_URDF_TEXT_BY_MODEL[id]
-  if (!text) throw new Error(`robotSkeleton: model "${id}" names a realistic URDF that is not bundled (${file})`)
-  return text
 }
 
 /**

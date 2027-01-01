@@ -3,10 +3,10 @@
 - Status: Accepted (2027-01-01 — 当事者「外形モデルは権利があるので簡易モデルを今後は使おうと思います」「データも消す」)
 - Date: 2027-01-01
 - Deciders: yuubae215 (簡易モデルにそろえること・データも消すこと), Claude (形の作り方・検査・起票・実装)
-- Retires: PATH:public/robot/ur5e_visual/NOTICE.md · PATH:scripts/simplify-robot-meshes.mjs · PATH:src/view/robotMeshLod.js · PATH:src/view/realisticRobotAsset.js · GREP:src/domain/robotModel.js::VENDOR_MESHES · GREP:src/domain/robotVisualStyle.js::createSharedAsset · GREP:src/domain/robotVisualStyle.js::REALISTIC_BASE_YAW_CORRECTION
+- Retires: PATH:public/robot/ur5e_visual/NOTICE.md · PATH:scripts/simplify-robot-meshes.mjs · PATH:src/view/robotMeshLod.js · PATH:src/view/realisticRobotAsset.js · GREP:src/domain/robotModel.js::VENDOR_MESHES · GREP:src/domain/robotVisualStyle.js::createSharedAsset · GREP:src/domain/robotVisualStyle.js::REALISTIC_BASE_YAW_CORRECTION · PATH:public/robot/ur5e_primitive_visual.urdf · PATH:public/robot/ur20_primitive_visual.urdf · GREP:src/domain/robotModel.js::realisticUrdf
 - Supersedes / Superseded by: ADR-150 の D1 (共有アセット) と、ADR-166 の M8 (メッシュの簡略化) を置き換える。ADR-149 のうち、既定の見た目をメーカーのメッシュにする部分を置き換える。ADR-179 の D6 (UR20 はプリミティブで組む) を、すべての機種に広げる
 
-言葉: **骨組み**は `ROBOT_MODELS` の `urdf`。検査が判定し、STEP に出る円柱。**見た目**は `realisticUrdf`。画面に描く形。
+言葉: **腕の形**は `ROBOT_MODELS` の `urdf`。画面に描き、検査が判定し、STEP に出る円柱 (D5)。起票した日は、検査が使う**骨組み**と、画面に描く**見た目**の 2 つのファイルだった。下の Context と Options は、その言葉で書いてある。
 
 ## Context — Goal と力学
 
@@ -29,16 +29,18 @@
 ## Decision
 
 - **D1 — メーカーの 3D データを持たない。** `public/robot/` には、円柱だけの URDF しか置かない。新しい機種も同じ。利用条件がゆるくても例外にしない。
-- **D2 — どの機種の行も、見た目の URDF を 1 つ名指す。** 作り方の語彙 (`realisticLook`) は、値が 1 つになったので消した。UR5e の見た目は `ur5e_primitive_visual.urdf`。色と組み方は UR20 と同じ。関節は骨組みの写し。色は、白い筐体と管、紫の関節と蓋、黄色の帯の 3 色と、ツールフランジの灰色 (当事者が見本 2 案から選んだ。2027-01-01)。黄色は台座の帯だけに使う。画面では、黄色は「ここが当たる」の印の色だから。
-- **D3 — 比べる相手は、出所つきの数字にする。** UR5e の関節の原点、上腕と前腕の管の位置、各リンクの端と直径を、消す前のデータから測って `RobotVisualStyleAgreement.test.js` に書いた。骨組みと見た目の両方を、この数字と比べる。端と直径は、仕様書に印刷された数 (台座・手首 3・ツールフランジ) があればそれを使う。UR20 は 3D データを開いていないので、残りは仕様書の図面から読んだ (当事者「リンク直径も公式仕様に合わせて」「長さも直す」、2027-01-01)。
+- **D2 — どの機種も、同じ作り方と同じ色で組む。** 作り方の語彙 (`realisticLook`) は、値が 1 つになったので消した。色は、白い筐体と管、紫の関節と蓋、黄色の帯の 3 色と、ツールフランジの灰色 (当事者が見本 2 案から選んだ。2027-01-01)。黄色は台座の帯だけに使う。画面では、黄色は「ここが当たる」の印の色だから。
+- **D3 — 比べる相手は、出所つきの数字にする。** UR5e の関節の原点、上腕と前腕の管の位置、各リンクの端と直径を、消す前のデータから測って `RobotVisualStyleAgreement.test.js` に書いた。腕の形を、この数字と比べる。端と直径は、仕様書に印刷された数 (台座・手首 3・ツールフランジ) があればそれを使う。UR20 は 3D データを開いていないので、残りは仕様書の図面から読んだ (当事者「リンク直径も公式仕様に合わせて」「長さも直す」、2027-01-01)。
 - **D4 — 何も取りに行かない。** 見た目は同梱する。共有の読み込みと先読みは消した。
+- **D5 — 絵と検査は同じ形にする。** 機種の行が名指す URDF は 1 つで、画面と検査と STEP が同じ円柱を読む (当事者「絵と検査は同じ形にしましょう！そのほうが間違いがない。」、2027-01-01)。残したのは見た目の形のほう。色と蓋があり、端も実物に近い。骨組みの形は、UR5e の肩と肘の外側の端が最大 20 mm 短く、手首の背中側が最大 17 mm 短く、先端が取付面より 40 mm 長かった。UR5e の台座は、いちばん太い所の高さを、測った 26 mm に直した。C の却下の理由 (蓋も帯も無い) は、見た目の形を判定に使えば当たらない。「検査だけ太くする」案は、画面で離れているのに当たると言うので採らない。
 
 Tier: Contract (原則 #29)。
 
 ## Consequences
 
 - 公開サイトは約 9.5 MB 軽くなり、腕を足したときに待たない。
-- データを消しても、検査の答えと、書き出す STEP は変わらない。骨組みは別の形だから。同じ日に直径と長さを公式の寸法に直したので、そちらでは両方が変わる。腕の細い所は細く、太い所は太く判定し、フランジ面より先には腕が無く、手首の後ろへ出た蓋は在るものとして判定する。
+- データを消すだけなら、検査の答えと、書き出す STEP は変わらない。端と直径 (D3)、形 (D5) を直したので、両方が変わる。腕の細い所は細く、太い所は太く判定し、フランジ面より先には腕が無く、手首の後ろへ出た蓋は在るものとして判定する。見本の値を変えた 2,160 通りのうち、長さを直す前の骨組みから D5 へ替えて答えが変わったのは 4 通り。見本のままの値と、案を採った後の値では変わらない。
+- **払うもの:** 判定する円柱が増え、見本の答えを出す時間は、並べて測って約 1.3 倍になった。
 - **払うもの:** 画面の UR5e は近似になる。ボルトや面取りは無く、先細りの管は、太さの違う円柱を並べて描く。ロボットのパネルが、近似だと言う。
 - **払うもの:** ADR-100 の G1 は、色を状態だけに配る。腕の紫と黄色は状態を言わないので、腕は G1 の例外になる。紫は、ツールの Z 軸の青と色相が近いので、その軸に接する手首 3 は白にした。
 - **払うもの:** 過去の commit には、3D データが残る。履歴は書き換えない。
@@ -54,7 +56,7 @@ Tier: Contract (原則 #29)。
 
 ### 検証 (証拠)
 
-- `src/RobotVisualStyleAgreement.test.js` — 骨組みと見た目を数字と比べること、関節が同じこと、`public/robot/` に円柱の URDF しか無いこと、2 機種の色が同じで、背景から見分けられ、黄色が台座にしか無いこと。
+- `src/RobotVisualStyleAgreement.test.js` — 腕の形を数字と比べること、画面と検査が同じ URDF を読むこと、`public/robot/` に円柱の URDF しか無いこと、2 機種の色が同じで、背景から見分けられ、黄色が台座にしか無いこと。
 - `src/view/RobotStageFirstLook.test.js` — 腕が着地するまで隠れること、描けないときに骨組みへ落ちること。通信を止めて確かめていた e2e の 3 件を、止める通信が無くなったので、ここへ移した。
 - `e2e/robot-appearance.spec.js` — 腕を足しても何も取りに行かないこと、骨組みを 1 フレームも見せないこと。
 - まだ確かめていないこと: 当事者が画面で見て、UR5e だと分かるか。

@@ -157,15 +157,6 @@ test('カタログの行ごとの URDF は、描く側 (robotSkeleton.js) に同
   }
 })
 
-test('どの機種も、画面に描く URDF を名指し、それが描く側に同梱されている (ADR-179 S4・ADR-261)', () => {
-  const src = readFileSync(join(REPO_ROOT, 'src/view/robotSkeleton.js'), 'utf8')
-  for (const model of Object.values(ROBOT_MODELS)) {
-    assert.ok(model.realisticUrdf, `${model.id} が画面に描く URDF を名指していない`)
-    const file = model.realisticUrdf.replace(/^public\/robot\//, '')
-    assert.ok(src.includes(`'../../public/robot/${file}?raw'`), `${model.id} の画面用の URDF (${model.realisticUrdf}) が同梱されていない`)
-  }
-})
-
 test('統一しないものは宣言されている（沈黙ではない）', () => {
   // 除外が 0 件になったらこの行を消す。*在る* ことではなく *宣言されている* ことを問う。
   assert.ok(Object.keys(DECLARED_EXCLUSIONS).length > 0)

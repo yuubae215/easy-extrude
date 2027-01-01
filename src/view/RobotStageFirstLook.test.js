@@ -39,7 +39,7 @@ const { RobotStageSet } = await import('./RobotStageSet.js')
 
 const text = (file) => readFileSync(repoPath(file), 'utf8')
 const armOf = (model, over = {}) => ({
-  id: model.id, label: model.label, urdfText: text(model.urdf), realisticUrdfText: text(model.realisticUrdf),
+  id: model.id, label: model.label, urdfText: text(model.urdf), realisticUrdfText: text(model.urdf),
   jointNames: ['shoulder_pan_joint', 'shoulder_lift_joint', 'elbow_joint', 'wrist_1_joint', 'wrist_2_joint', 'wrist_3_joint'], ...over,
 })
 const landed = () => new Promise(resolve => setImmediate(resolve))

@@ -16,11 +16,12 @@ function random(seed) {
   return (lo, hi) => { s = (s * 1664525 + 1013904223) % 4294967296; return lo + (hi - lo) * s / 4294967296 }
 }
 
-test('every moving link the skeletons draw is a part; the root can is not', () => {
+test('every moving link the skeletons draw is a part; what the root stands on is not', () => {
   for (const name of ['skeleton_arm', 'skeleton_ur20']) {
     const parts = armBodyFromUrdf(urdf(name), ROBOT_REST_POSE).links.flat()
-    const drawn = urdf(name).match(/<cylinder\b/g).length
-    assert.equal(parts.length, drawn - 1, name)
+    const count = (/** @type {string} */ text) => text.match(/<cylinder\b/g).length
+    const root = urdf(name).match(/<link name="base_link">[\s\S]*?<\/link>/)[0]
+    assert.equal(parts.length, count(urdf(name)) - count(root), name)
     assert.ok(!parts.some(p => p.part === 'base_link'))
     assert.ok(parts.every(p => p.half.every(h => h > 0)))
   }

@@ -108,13 +108,11 @@ export function robotModelOf(baseFrame) {
  *   reach: Readonly<{reachMin: number, reachMax: number, wristConeHalfAngle: number}>,
  *   reachProvenance: string,
  *   proxyProvenance: string,
- *   realisticUrdf: string,
  * }>>>}
  *
- * `realisticUrdf` is the bundled URDF the arm is drawn from on screen: a UR-like
- * silhouette built from cylinders, whose joints are asserted equal to `urdf`'s in
- * `RobotVisualStyleAgreement.test.js`. No row names a manufacturer's 3D data
- * (ADR-261), so the look is an approximation and judges nothing.
+ * `urdf` is the ONE shape of the arm: its joints, and the cylinders the screen draws,
+ * the checks judge and the STEP export writes (ADR-261 D5). There is no second file
+ * for the look. No row names a manufacturer's 3D data (ADR-261 D1).
  *
  * `reachProvenance` covers `reachMax` only — the one figure a manufacturer
  * publishes. `reachMin` and `wristConeHalfAngle` are NOT arm figures: they are
@@ -138,7 +136,6 @@ export const ROBOT_MODELS = Object.freeze({
     }),
     reachProvenance: 'Universal Robots UR5e datasheet — 850 mm working radius',
     proxyProvenance: 'reachMin / wristConeHalfAngle are declared cone-proxy parameters, not datasheet figures',
-    realisticUrdf: 'public/robot/ur5e_primitive_visual.urdf',
   }),
   // ADR-179: the second arm. A 20 kg-class cobot, for the measured palletizing
   // throughput rows (Issue G-1). Its DH is read from `skeleton_ur20.urdf` (whose joint origins come
@@ -157,7 +154,6 @@ export const ROBOT_MODELS = Object.freeze({
     }),
     reachProvenance: 'Universal Robots UR20 published working radius — 1750 mm (not re-read in ADR-179 S1: the vendor site was unreachable; inside the DH band)',
     proxyProvenance: 'reachMin / wristConeHalfAngle are declared cone-proxy parameters, not datasheet figures — the same values as the UR5e row (ADR-179 S1 Q2)',
-    realisticUrdf: 'public/robot/ur20_primitive_visual.urdf',
   }),
 })
 

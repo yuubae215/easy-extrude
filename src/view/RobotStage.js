@@ -70,11 +70,10 @@ function sameHand(a, b) {
  * from primitive <geometry> (cylinder) bones — no external mesh assets, so
  * URDFLoader needs no `packages` mapping or mesh loader override.
  *
- * A stage can also draw a UR-like silhouette for this SAME chain
- * (`setRenderStyle('realistic')`) — a second GEOMETRY for its arm, not a second
- * arm (ADR-141's "which arm" axis, `ROBOT_MODELS`, is untouched). It is built
- * from cylinders in a bundled URDF too: no manufacturer's 3D data is shipped
- * and nothing is fetched (ADR-261). The switch stays asynchronous, so every
+ * Both styles read that one file: the picture is the shape the checks judge
+ * (ADR-261 D5). `setRenderStyle('realistic')` is what runs the arrival; it does
+ * not bring a second geometry. No manufacturer's 3D data is shipped and nothing
+ * is fetched (ADR-261). The switch stays asynchronous, so every
  * stage boots holding the bundled skeleton.
  *
  * FIRST LOOK (ADR-150 D2): a stage told at construction that its scene
@@ -230,7 +229,7 @@ export class RobotStage {
   }
 
   /**
-   * Parses the arm's on-screen look: its bundled URDF of cylinders (ADR-261).
+   * Parses the arm's on-screen look: the same bundled cylinders the checks judge (ADR-261 D5).
    * Async so that a look which cannot be built REJECTS like any other failed
    * switch, and its root is the skeleton's own base_link — no yaw to correct.
    */

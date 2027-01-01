@@ -148,9 +148,9 @@ export function ArmDeclarations({ robotId }) {
             : declared === 'skeleton'
               ? 'appearance: lightweight skeleton (set from the console)'
               // ADR-179 S4 (Q6): said here once, not in a toast — the look is
-              // a primitive approximation, and judges nothing (every model, ADR-261).
+              // a primitive approximation, and the same one the checks judge (every model, ADR-261 D5).
               : declaredModel
-                ? `appearance: realistic — ${declaredModel.label} built from primitive shapes (an approximation; the vendor meshes are not shipped)`
+                ? `appearance: realistic — ${declaredModel.label} built from primitive shapes (an approximation; the checks judge these same shapes)`
                 : 'appearance: no arm is drawn'}
       </div>
     </Section>
