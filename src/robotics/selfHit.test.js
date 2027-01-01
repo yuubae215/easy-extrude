@@ -8,7 +8,7 @@ import { poseClaimOf } from '../context/PoseEvidence.js'
 import { touchWords } from '../view/CycleWords.js'
 import { robotModelById } from '../domain/robotModel.js'
 import { toolParts } from '../domain/robotTool.js'
-import { axesOf, isOwnPart, partsMeet, posedParts, selfHit, toolBody } from './armBody.js'
+import { axesOf, isOwnPart, partsMeet, posedParts, selfHit, standingParts, toolBody } from './armBody.js'
 import { convexMeet, solidOf } from './convexMeet.js'
 import { HELD_PART, holdsAt, nearestTouch, surveyGrips } from './gripSurvey.js'
 import { armFormOf } from './urKinematics.js'
@@ -59,10 +59,22 @@ test('with no way round it left it is a no, where the arm alone would have got t
 })
 
 test('neighbours are not asked, nor what lies in each other in every pose', () => {
-  for (const arm of Object.values(ARMS)) {
-    assert.deepEqual([...arm.body.builtIn].map(p => p.replace(/ [\d.,]+/g, '')), ['base_link | upper_arm_link'])
+  // The UR20's can is drawn up into the knuckle of its upper arm. The UR5e's ends below it, as the real one does (Issue #640).
+  const drawnIntoEachOther = { ur5e: [], ur20: ['base_link | upper_arm_link'] }
+  for (const [id, arm] of Object.entries(ARMS)) {
+    assert.deepEqual([...arm.body.builtIn].map(p => p.replace(/ [\d.,]+/g, '')), drawnIntoEachOther[id], id)
     const p = posedParts(arm.body, [], BASE, arm.body.rest)
     assert.equal(selfHit(arm.body, BASE, [...p.fixed, ...p.turning(0).arm]), null)
+  }
+})
+
+test('the can of the UR5e is asked against its upper arm, and no turn of the shoulder brings them together', () => {
+  const { body } = ARMS.ur5e, can = standingParts(body, BASE)
+  for (let pan = 0; pan < 360; pan += 30) for (let lift = 0; lift < 360; lift += 5) {
+    const q = [pan * Math.PI / 180, lift * Math.PI / 180, ...body.rest.slice(2)]
+    const upper = posedParts(body, [], BASE, q).fixed.filter(p => p.part === 'upper_arm_link')
+    assert.equal(upper.length, 2)
+    assert.ok(!upper.some(u => can.some(c => partsMeet(c, u))), `pan ${pan} lift ${lift}`)
   }
 })
 

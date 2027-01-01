@@ -39,11 +39,13 @@
     <color rgba="0.95 0.55 0.15 1"/>
   </material>
 
-  <!-- ── base_link: mounting can, up to the shoulder-pan joint (d1) ── -->
+  <!-- ── base_link: mounting can, as tall as the UR base casting (99.1 mm). The
+       shoulder barrel reaches down into it, so no gap shows below the
+       shoulder-pan joint (d1). ── -->
   <link name="base_link">
     <visual>
-      <origin xyz="0 0 0.0815" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.075" length="0.163"/></geometry>
+      <origin xyz="0 0 0.04955" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.075" length="0.0991"/></geometry>
       <material name="base_gray"/>
     </visual>
   </link>
@@ -104,8 +106,10 @@
 
   <!-- forearm_link: elbow knuckle spanning from the upper arm's plane
        (z=0.138) back to the forearm's (z=0.007), bone spanning a3 along -X at
-       z=0.007 (UR forearm mesh visual origin), then the short rise to the d4
-       wrist plane (z=0.1333) at wrist_1 -->
+       z=0.007 (UR forearm mesh visual origin), then the wrist end: from the far
+       side of the bone, where the UR forearm casting ends (z=-0.0495), up to the
+       d4 wrist plane (z=0.1333) at wrist_1. This end and the can's are asserted
+       against the meshes in src/RobotVisualStyleAgreement.test.js -->
   <link name="forearm_link">
     <visual>
       <origin xyz="0 0 0.0725" rpy="0 0 0"/>
@@ -118,8 +122,8 @@
       <material name="link_blue"/>
     </visual>
     <visual>
-      <origin xyz="-0.3922 0 0.07015" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.038" length="0.1263"/></geometry>
+      <origin xyz="-0.3922 0 0.0419" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.038" length="0.1828"/></geometry>
       <material name="link_blue"/>
     </visual>
   </link>

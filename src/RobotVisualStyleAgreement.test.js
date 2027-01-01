@@ -35,7 +35,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 import { parseUrdfChain, restPoseToQ } from './robotics/UrdfChain.js'
-import { movableJoints, forwardKinematics } from './robotics/Kinematics.js'
+import { movableJoints, forwardKinematics, quatFromRpy, quatRotateVec } from './robotics/Kinematics.js'
 import { REALISTIC_BASE_YAW_CORRECTION } from './domain/robotVisualStyle.js'
 import { ROBOT_REST_POSE } from './domain/robotConfig.js'
 
@@ -190,6 +190,69 @@ for (const link of ['upper_arm_link', 'forearm_link']) {
       `${link}: skeleton bone plane z=${bone.xyz[2]} vs UR mesh z=${meshOrigin.xyz[2]}`)
   })
 }
+
+/**
+ * The plane a bone is drawn on says nothing about where a part ENDS. The base can
+ * ran up to the shoulder joint, 64 mm past the real casting, and the forearm's wrist
+ * cylinder started at the bone's axis, 57 mm short of the far side of the casting —
+ * in a STEP file, where nothing is drawn over it, both showed (Issue #640). So the
+ * ends of those two cylinders are asked against the ends of the official meshes.
+ */
+const MESH_END_TOLERANCE = 1e-4   // the sizes in the URDF are rounded to 0.1 mm
+
+/** Every vertex of the mesh the realistic URDF draws for `linkName`, in that link's frame, metres. */
+function meshPoints(linkName) {
+  const block = REALISTIC_URDF.match(new RegExp(`<link\\s+name="${linkName}"\\s*>([\\s\\S]*?)</link>`))[1]
+  const file = block.match(/<visual>[\s\S]*?filename="package:\/\/ur_description\/([^"]+)"/)[1]
+  const dae = readFileSync(path(`../public/robot/ur5e_visual/${file}`), 'utf8')
+  assert.match(dae, /<unit name="meter" meter="1"\/>\s*<up_axis>Z_UP</, `${file}: read as metres, Z up`)
+  const [origin] = linkVisualOrigins(REALISTIC_URDF, linkName)
+  const turn = quatFromRpy(...origin.rpy)
+  const numbers = text => text.trim().split(/\s+/).map(Number)
+  const positions = new Map([...dae.matchAll(/<float_array id="([^"]+)-positions-array"[^>]*>([^<]*)</g)].map(([, id, text]) => [id, numbers(text)]))
+  const points = [...dae.matchAll(/<node\b[^>]*>([\s\S]*?)<\/node>/g)].flatMap(([, node]) => {
+    const m = numbers(node.match(/<matrix\b[^>]*>([^<]*)</)[1])   // row by row
+    const p = positions.get(node.match(/<instance_geometry url="#([^"]+)"/)[1])
+    return Array.from({ length: p.length / 3 }, (_, i) => {
+      const [x, y, z] = [0, 4, 8].map(r => m[r] * p[3 * i] + m[r + 1] * p[3 * i + 1] + m[r + 2] * p[3 * i + 2] + m[r + 3])
+      const at = quatRotateVec(turn, { x, y, z })
+      return [at.x + origin.xyz[0], at.y + origin.xyz[1], at.z + origin.xyz[2]]
+    })
+  })
+  assert.ok(points.length > 1000 && points.flat().every(Number.isFinite), `${file}: ${points.length} vertices read`)
+  return points
+}
+
+/** The ends of the upright cylinders the skeleton draws for `linkName`, in that link's frame, metres. */
+function uprightCylinders(linkName) {
+  const block = SKELETON_URDF.match(new RegExp(`<link\\s+name="${linkName}"\\s*>([\\s\\S]*?)</link>`))[1]
+  return [...block.matchAll(/<visual>([\s\S]*?)<\/visual>/g)].flatMap(([, v]) => {
+    const origin = v.match(/<origin\b[^>]*>/)[0], length = attrNums(v.match(/<cylinder\b[^>]*>/)[0], 'length')[0]
+    const [x, y, z] = attrNums(origin, 'xyz')
+    return attrNums(origin, 'rpy').every(a => a === 0) ? [{ x, y, from: z - length / 2, to: z + length / 2 }] : []
+  })
+}
+const endsOf = (points) => points.reduce(([lo, hi], p) => [Math.min(lo, p[2]), Math.max(hi, p[2])], [Infinity, -Infinity])
+
+test('the base can ends where the UR base mesh ends, and the shoulder barrel still reaches into it', () => {
+  const [can, ...more] = uprightCylinders('base_link')
+  assert.equal(more.length, 0)
+  const [bottom, top] = endsOf(meshPoints('base_link_inertia'))
+  assertClose([can.from, can.to], [bottom, top], 'base_link ends', MESH_END_TOLERANCE)
+  const pan = SKELETON_JOINTS[0].origin.xyz[2], [barrel] = uprightCylinders('shoulder_link')
+  assert.ok(pan + barrel.from < can.to, `a gap of ${(pan + barrel.from - can.to) * 1000} mm below the shoulder`)
+})
+
+test("the forearm's wrist cylinder wraps the end of the UR forearm mesh and goes on to the wrist_1 joint", () => {
+  const [wx, wy, wz] = SKELETON_JOINTS.find(j => j.name === 'wrist_1_joint').origin.xyz
+  const wrist = uprightCylinders('forearm_link').find(c => Math.hypot(c.x - wx, c.y - wy) < 1e-9)
+  assert.ok(wrist, 'forearm_link has no cylinder on the wrist_1 axis')
+  // The casting past the axis of wrist_1, seen from the elbow: nothing of the long bone is there.
+  const [bottom, top] = endsOf(meshPoints('forearm_link').filter(p => p[0] < wx))
+  assertClose([wrist.from], [bottom], 'the far side of the forearm', MESH_END_TOLERANCE)
+  assertClose([wrist.to], [wz], 'the wrist_1 joint', MESH_END_TOLERANCE)
+  assert.ok(wrist.to > top, 'the mesh ends inside the cylinder on this side too')
+})
 
 // ── ADR-179 S4: the UR20's realistic look is a primitive build on ITS skeleton's joints ──
 //
