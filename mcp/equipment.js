@@ -75,7 +75,7 @@ export function equipmentOf(files) {
         const { refusal, held, ...copy } = copyWith(doc, placeFor(doc, row.kind, on), row, by)
         if (refusal) throw new Error(`${refusal} Nothing was written.`)
         doc = copy.doc
-        const said = Object.entries({ rangeWidened: copy.widened, openAgain: copy.reopened, formulaRewritten: copy.rewritten, givesNoNumber: copy.unclear }).filter(([, refs]) => refs.length)
+        const said = Object.entries({ rangeWidened: copy.widened, openAgain: copy.reopened, formulaRewritten: copy.rewritten, givesNoNumber: copy.unclear, formulaOfTheDeviceBefore: copy.formulaOfBefore }).filter(([, refs]) => refs.length)
         return { [row.kind]: row.model, version: row.rev, sets: held, ...Object.fromEntries(said) }
       })
       return { doc, took }

@@ -1,0 +1,201 @@
+GOALS adr274_choosing_a_hand_swaps_the_hand
+
+goal AHandIsFoundAndChosen
+uuid b286878c-6d85-4164-b25c-e0279e8489b6
+summary "ADR-274 は P(operate) を上げる: ハンドを見つけて選べば、案件のハンドがその製品になる"
+state ToBeDeveloped
+labels schema-adr, adr-274, term-p-operate, change-selection
+artifacts
+- "docs/adr/ADR-274-choosing-a-hand-swaps-the-hand.md"
+
+    context TheHandCouldNotBeChosen
+    uuid 1daaae78-1765-46be-a5af-69f1f0a5a3f0
+    summary "現状: 当事者はスマホで一覧からハンドを選べず、3D にも一覧にもハンドと読める物が無かった (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 2e7313cd-c6f3-426c-b034-d2238f671af8
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 7c7e04d0-1afc-46d1-992a-b4c9d53a342f
+        summary "結論まで安く速く着く: 試作の画面を見せて決めてもらい、ある関数で作る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 750ce45f-a822-47c1-a12f-8e4842ddd627
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 9008c527-20b9-4d89-b098-fd4ffe0fed61
+                summary "1 段で、内蔵のハンドが全部その製品として替わると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 39d4c27c-fb0e-45a4-ac3e-24975da4a7e1
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 7aedd539-cdf2-41ae-9251-1d9c806a81a3
+                    summary "内蔵のハンドを全部替え、数と文書の正しさを問う"
+                    artifacts
+                    - "src/context/EquipmentSwap.test.js"
+
+                goal StageTrial
+                uuid accab670-902d-4282-b90e-b437862df7bd
+                summary "当事者が自分のスマホで、ハンドを見つけ、選び、替わったと分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid bbbd60a8-18ae-429a-a7f9-f497e55841ba
+                    summary "工数: 見積 当事者 3 分"
+
+                    assumption SwapTheHandOnThePhone
+                    uuid 481df84b-92cf-49fb-afa2-af4c7565ccde
+                    summary "当事者の実利用待ち: 見本のセルをスマホで開き、3D のハンドを押し、Properties の Equipment list… から別のハンドに替え、迷った所を答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 2fd0fdb0-7c01-4b9a-8c94-d72544283273
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid cc2108d8-0658-4a96-b878-5c306532b7df
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 4ab5eaee-3f37-470f-95a6-5c4295c76904
+                summary "ハンドを取り込むと、決めた長さと開きもその製品の数になる"
+                labels decision-D1
+
+                    context D1Form
+                    uuid d75bd2f2-5708-466d-9f81-04d8b29903e1
+                    summary "一般形: 部品表の品番を替えると、品番が決める寸法は全部替わる"
+
+                    justification D1Rejected
+                    uuid c37a599b-4414-4a54-82ae-6d163b2542b7
+                    summary "却下: 決めた値を守る — 実在しないハンドになる"
+
+                    solution D1Evidence
+                    uuid 7ed1ae32-a295-4a91-af5b-5b5004d70ab1
+                    summary "替えた後の数が台帳と同じことを問う"
+                    artifacts
+                    - "src/context/EquipmentSwap.test.js"
+
+                goal D2Decision
+                uuid babf7167-b93d-45a4-95d8-54df6b232b94
+                summary "値を決めていた決定は提案に戻り、範囲は広がり、署名は守る"
+                labels decision-D2
+
+                    context D2Form
+                    uuid d45197e9-bb3b-48e5-89d3-b3ac3d3c50b3
+                    summary "一般形: 承認の後に中身が変われば、承認は取り直す"
+
+                    justification D2Rejected
+                    uuid 07ce0162-106f-4318-a011-41668cff95fd
+                    summary "却下: 合意のまま数だけ替える — 賛成していない数に賛成したことになる"
+
+                    solution D2Evidence
+                    uuid 1d5c4432-d413-4117-8383-9352a8b1784e
+                    summary "合意と署名で振る舞いが違うことを問う"
+                    artifacts
+                    - "src/context/EquipmentSwap.test.js"
+
+                goal D3Decision
+                uuid 8b4b9676-65e8-4632-b299-d6c5402e6167
+                summary "替える前に、案件の検査が掴めるかを言う"
+                labels decision-D3
+
+                    context D3Form
+                    uuid c1750c4c-1738-42cc-ad07-e508d52f0698
+                    summary "一般形: 買う前に適合表を見る。合わない物も隠さない"
+
+                    justification D3Rejected
+                    uuid cf4e470a-31fb-4425-9993-2a02bea35bbd
+                    summary "却下: 選ぶための点数を作る — 検査と食い違う 2 つ目の判定になる"
+
+                    solution D3Evidence
+                    uuid afe93a5d-1fd4-461d-9a73-f1d2042ff695
+                    summary "3 つの組への分かれ方を問う"
+                    artifacts
+                    - "src/context/EquipmentSwap.test.js"
+
+                goal D4Decision
+                uuid 345b6788-f186-41bb-a388-82d4c8b00760
+                summary "型番の行を押すのが選ぶことで、前の版は見比べから行く"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid 8a4e1fc5-afce-4b23-919d-0b09d2a1b3e0
+                    summary "一般形: 一覧から詳細へ、詳細で確定する。崩れ: 版ごとの数字は、選ぶ一覧では並べて読めない"
+
+                    justification D4Rejected
+                    uuid 408e6a23-27f4-4f25-bd8e-92ba4de8309c
+                    summary "却下: 版ごとに Compare を並べる — 選ぶ操作だと読まれなかった"
+
+                    solution D4Evidence
+                    uuid 2580800a-7c5b-4c51-a89c-beb525ac6bfe
+                    summary "行を押して確定まで着くことを問う"
+                    artifacts
+                    - "e2e/equipment-phone.spec.js"
+
+                goal D5Decision
+                uuid 9af6cc38-ceda-483b-b604-c8e7fbfc32a6
+                summary "3D のハンドを押せば選ばれ、名前はハンドと型番が先で、TCP はその点として添える"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 36ce365b-3d78-42ec-9c68-5f6a89e8aa0b
+                    summary "一般形: 指した物の中でいちばん狭い物が選ばれる (原則 #22)"
+
+                    justification D5Rejected
+                    uuid 8d9f67fe-7371-49dc-a7e0-6491cb7b1ee9
+                    summary "却下: ハンドの実体を足す — 同じ数を持つ物が 2 つになる"
+
+                    solution D5Evidence
+                    uuid bc8a9c25-11e8-4c56-97dd-e2bd31cf06cf
+                    summary "ハンドと腕で選ばれる物が違うことを問う"
+                    artifacts
+                    - "e2e/equipment-phone.spec.js"
+
+                goal D6Decision
+                uuid 0e7fc6d3-cbbd-49f0-afc5-286fd100907a
+                summary "前のハンドのための式は残し、メモがそう言う"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 9ebdb511-73a5-4689-97ef-25146b0d47a2
+                    summary "一般形: 前提が変わった計算書には、前提が古いと書く"
+
+                    justification D6Rejected
+                    uuid c6685d46-0430-4d03-bb21-3e4c5d2c3ff8
+                    summary "却下: 式を消す — 正しいかもしれない式まで答えを失う"
+
+                    solution D6Evidence
+                    uuid d0e02a4d-4c94-41e8-a761-8b2ff4f07779
+                    summary "メモが 1 回だけ付くことを問う"
+                    artifacts
+                    - "src/context/EquipmentSwap.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid adc60b6f-bf94-4e3e-8c99-1a495bd867a9
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid bae0f1f7-1e2e-4d99-8591-46447c399a41
+            summary "残しと崩れごとに論じる"
+
+                goal VersionsAreComparedInTheWholeList
+                uuid f1c77af4-e1b8-4b27-b280-bb17c93891a2
+                summary "選ぶ一覧で版どうしを並べて読めないことを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenVersionsAreCompared
+                    uuid 21c4064a-bf84-43a8-aa66-8bcfcd13e471
+                    summary "崩れを開き直す条件: 当事者が、選ぶときに版どうしを比べたいと言った"
+
+                    solution ItIsWrittenDown
+                    uuid 3ad6a232-71f9-472e-88d2-495f7c5288c3
+                    summary "選ぶ一覧と全部の一覧の違いを、画面の文書が書く"
+                    artifacts
+                    - "docs/SCREEN_DESIGN.md"

@@ -6,7 +6,8 @@
  * by somebody who has seen the lines.
  */
 import { createDocEditCommand } from '../command/DocEditCommand.js'
-import { differsFrom, equipmentFile, equipmentIn, mergedLists, nextRow, planTake, readEquipmentFile, rowsOf, valuesIn } from '../context/Equipment.js'
+import { EQUIPMENT_KIND, differsFrom, equipmentFile, equipmentIn, mergedLists, modelsOf, nextRow, readEquipmentFile, rowsOf, valuesIn } from '../context/Equipment.js'
+import { holdsWith, planSwap } from '../context/EquipmentSwap.js'
 import { downloadBlob } from '../service/BrowserDownload.js'
 import { fileTimestamp } from '../service/DownloadName.js'
 import { allRows, keepRows, ownRows } from '../service/EquipmentShelf.js'
@@ -62,15 +63,16 @@ export class EquipmentController {
   compare(ref, model, rev) {
     const doc = this._deps.ctxService.getDoc(), item = this._itemOf(ref), row = item && rowsOf(this._rows, item.kind, model).find(r => r.rev === rev)
     if (!row) return
-    const { lines, refusal } = planTake(doc, ref, row)
-    this._show({ face: EQUIPMENT_FACE.TAKE, ref, name: item.name, is: item.is, row, lines, refusal })
+    const { doc: _after, ...plan } = planSwap(doc, ref, row), others = rowsOf(this._rows, item.kind, model).map(r => r.rev).filter(r => r !== rev), { open } = useUIStore.getState().equipment
+    this._show({ face: EQUIPMENT_FACE.TAKE, ref, name: item.name, is: item.is, row, ...plan, holds: holdsWith(doc, ref, row), others, picking: !!(open?.pickFor ?? open?.picking),
+      formulaOfBefore: plan.formulaOfBefore.map(r => doc.requirements.find(q => q.ref === r).kpi.name) })
   }
 
   async take() {
     const { open } = useUIStore.getState().equipment, before = this._deps.ctxService.getDoc()
     if (open?.face !== EQUIPMENT_FACE.TAKE || open.refusal) return
-    const { doc } = planTake(before, open.ref, open.row), { model, rev } = open.row
-    if (await this._deps.run(this._edit(before, doc, `Take ${model}, version ${rev}`), 'Could not take the numbers')) this._list({ told: `${open.name} has the numbers of ${model}, version ${rev}. Undo brings the ones before back.` })
+    const { doc } = planSwap(before, open.ref, open.row), { model, rev } = open.row
+    if (await this._deps.run(this._edit(before, doc, `Take ${model}, version ${rev}`), 'Could not take the numbers')) this._list({ told: open.row.kind === EQUIPMENT_KIND.HAND ? `The hand is ${model}, version ${rev}, now. Undo brings the one before back.` : `${open.name} has the numbers of ${model}, version ${rev}. Undo brings the ones before back.` })
   }
 
   /**
@@ -105,8 +107,8 @@ export class EquipmentController {
     const kept = `${row.model}, version ${row.rev}, is in the list.`
     if (open.ref) {
       // It was made from what the project says, so the project only gets its name, unless a number was changed on the way.
-      const before = this._deps.ctxService.getDoc(), { doc, lines } = planTake(before, open.ref, row)
-      if (differsFrom(lines)) this.compare(open.ref, row.model, row.rev)
+      const before = this._deps.ctxService.getDoc(), { doc, lines, refusal: no } = planSwap(before, open.ref, row)
+      if (no || differsFrom(lines)) this.compare(open.ref, row.model, row.rev)
       else if (await this._deps.run(this._edit(before, doc, `Name it ${row.model}, version ${row.rev}`), 'Could not name it in the project')) this._list({ told: kept })
       return
     }
@@ -149,7 +151,10 @@ export class EquipmentController {
   /** @param {{pickFor?: string|null, told?: string|null}} [more] */
   _list({ pickFor = null, told = null } = {}) {
     this._publish()
-    this._show({ face: EQUIPMENT_FACE.LIST, pickFor: pickFor && this._itemOf(pickFor), told })
+    const item = pickFor && this._itemOf(pickFor), doc = this._deps.ctxService.getDoc()
+    /** Of each model the newest version, and whether it holds the part where the project asks that. */
+    const offers = item ? modelsOf(this._rows).filter(m => m.kind === item.kind).map(({ rows: [row] }) => ({ row, holds: holdsWith(doc, item.ref, row) })) : []
+    this._show({ face: EQUIPMENT_FACE.LIST, pickFor: item, offers, told })
   }
 
   _show(open) {

@@ -914,7 +914,8 @@ if (outsideCi.length > 0) {
 // 2027-01-02: ADR-270・271 — 置いてよい範囲とトレーの実測をスマホで試す待ちを 1 つずつ足した (8 → 10)。
 // 2027-01-02: ADR-272 — 未解決の数をスマホで読む待ちを 1 つ足した (10 → 11)。
 // 2027-01-02: ADR-273 — 通る案をスマホで見比べる待ちを 1 つ足した (11 → 12)。
-const OWNER_TRIAL_BASELINE = 12
+// 2027-01-02: ADR-274 — ハンドをスマホで替える待ちを 1 つ足した (12 → 13)。Unresolved (01-24) と同じ見本で続けて試せる。
+const OWNER_TRIAL_BASELINE = 13
 const trials = []
 for (const tree of trees) {
   for (const n of readGsn(join(GSN_DIR, tree))) {

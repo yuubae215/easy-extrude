@@ -75,6 +75,7 @@ const ALSO_ON_SCREEN = [
   { word: 'Choose from the list…', file: 'src/components/Equipment/EquipmentScreen.jsx' },
   { word: 'New version…', file: 'src/components/Equipment/EquipmentScreen.jsx' },
   { word: 'See what differs', file: 'src/components/Equipment/EquipmentScreen.jsx' },
+  { word: 'Use this hand', file: 'src/components/Equipment/EquipmentScreen.jsx' },
   { word: 'Take these numbers', file: 'src/components/Equipment/EquipmentScreen.jsx' },
   { word: 'Take them along', file: 'src/controller/AppController.js' },
   { word: 'A move takes along what stands on it', file: 'src/components/NPanel/NPanelGeneric.jsx' },

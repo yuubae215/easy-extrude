@@ -258,7 +258,7 @@ export function valuesIn(doc, ref) {
 /**
  * @typedef {object} TakeLine  one number, here and in the row
  * @property {string} path @property {string} label @property {string} [unit] @property {number} [scale]
- * @property {'same'|'change'|'gone'|'decided'|'basis'} what  `gone`: it was the device's before, and this one does not state it; `decided`: the project decides it, so it stays; `basis`: the number is the same, and no longer only assumed
+ * @property {'same'|'change'|'gone'|'decided'|'value'|'basis'} what  `gone`: it was the device's before, and this one does not state it; `decided`: the project decides it, so it stays; `value`: the project decides it, and it goes with the hand (ADR-274); `basis`: the number is the same, and no longer only assumed
  * @property {any} now   undefined = not stated here, or not decided yet
  * @property {any} then
  * @property {boolean} [measured]  the number here was measured in this project
@@ -320,7 +320,11 @@ function handBroken(/** @type {any} */ { hand, position }) {
 const brokenIn = (/** @type {any} */ entity) => (entity.hand ? handBroken(entity) : entity.camera ? [cameraDeclarationOf(entity), cameraSensingOf(entity)].flatMap(r => r.errors) : [])
 
 /** Does the project say something else than the row, where the row has the say? @param {TakeLine[]} lines */
-export const differsFrom = (lines) => lines.some(l => l.what === 'change' || l.what === 'gone')
+export const differsFrom = (lines) => lines.some(l => ['change', 'gone', 'value'].includes(l.what))
+
+/** A length and an opening are what a hand is: where the project decides them, another hand brings its own (ADR-274). @param {EquipmentKind} kind @param {TakeLine[]} lines @returns {TakeLine[]} */
+export const linesOfDevice = (kind, lines) => (kind !== EQUIPMENT_KIND.HAND ? lines
+  : lines.map(l => (l.what === 'decided' && l.then !== undefined ? { ...l, what: l.now === l.then || Math.abs(l.now - l.then) < 1e-6 ? 'same' : 'value' } : l)))
 
 /**
  * @typedef {object} ProjectEquipment  one arm, hand or camera of the project, against the list
@@ -339,7 +343,7 @@ export function equipmentIn(doc, rows) {
     if (!kind) return []
     const is = entity.equipment ?? null, known = is ? rowsOf(rows, kind, is.model) : [], row = known.find(r => r.rev === is.rev) ?? null
     return [{ ref: entity.ref, name: entity.name ?? entity.ref, kind, is, row, newer: is && known[0]?.rev > is.rev ? known[0] : null,
-      differs: row ? planTake(doc, entity.ref, row).lines.filter(l => differsFrom([l])) : [], hasValues: leaves(valuesIn(doc, entity.ref)).length > 0 }]
+      differs: row ? linesOfDevice(kind, planTake(doc, entity.ref, row).lines).filter(l => differsFrom([l])) : [], hasValues: leaves(valuesIn(doc, entity.ref)).length > 0 }]
   })
 }
 

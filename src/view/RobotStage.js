@@ -846,6 +846,12 @@ export class RobotStage {
     return hits.length ? hits[0] : null
   }
 
+  /** Is this part of the tree the tool on the flange, not the arm (ADR-274)? @param {THREE.Object3D|null} object */
+  isTool(object) {
+    for (let at = object; at; at = at.parent) if (at === this._toolGroup) return true
+    return false
+  }
+
   /**
    * Places the robot base at a world pose. A pure view-layer transform: the
    * skeleton follows the `robot_base` CoordinateFrame entity's world pose

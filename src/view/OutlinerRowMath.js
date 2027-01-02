@@ -233,7 +233,7 @@ export function rowMark(type, placeType = null) {
 // (world → base → tcp), so the row says what they are and how to move them.
 const ROBOT_FRAME_HINT = Object.freeze({
   [ROBOT_ROLE.BASE]: 'Robot base — where the arm stands. Select and move with G / R or in Properties to place the robot.',
-  [ROBOT_ROLE.TCP]:  'Robot TCP — how the gripper is aimed (drives the grasp wrist-cone). Select and rotate with R or in Properties.',
+  [ROBOT_ROLE.TCP]:  'The hand, by the point it works with (TCP) — how the gripper is aimed (drives the grasp wrist-cone). Select and rotate with R or in Properties.',
 })
 
 /**
