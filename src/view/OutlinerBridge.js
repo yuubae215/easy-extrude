@@ -186,9 +186,9 @@ export class OutlinerBridge {
   onAddMenu(cb)  { useUIStore.getState().actions.registerCallback('outlinerOnAddMenu',  cb) }
   onVisible(cb)  { if (this._native) this._native.onVisible(cb);  useUIStore.getState().actions.registerCallback('outlinerOnVisible',  cb) }
   onRename(cb)   { if (this._native) this._native.onRename(cb);   useUIStore.getState().actions.registerCallback('outlinerOnRename',   cb) }
-  /** `cb({ id, robot, rowKey, x, y, focus, head, rename })` — a row's menu was asked for. */
+  /** `cb({ id, rowKey, x, y, focus, head, rename })` — a row's menu was asked for. */
   onMenu(cb)     { useUIStore.getState().actions.registerCallback('outlinerOnMenu',     cb) }
-  /** `cb(id, what)` — the row was asked for something it cannot do (`rename` / `rename-robot` / `drag`). */
+  /** `cb(id)` — the row was asked for something it cannot do (a new name, a new parent). */
   onRefused(cb)  { useUIStore.getState().actions.registerCallback('outlinerOnRefused',  cb) }
   // The Graph's operations (ADR-207).
   /** `cb({ sourceId?, targetId, x, y })` — two of its things were joined. */

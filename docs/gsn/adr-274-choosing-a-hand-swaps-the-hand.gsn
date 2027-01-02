@@ -176,6 +176,26 @@ artifacts
                     artifacts
                     - "src/context/EquipmentSwap.test.js"
 
+                goal D7Decision
+                uuid 643badcc-838b-4e4b-99bc-afc330edb108
+                summary "一覧ではロボットが 1 行で、ハンドとハンドカメラがその下に機器として並ぶ"
+                labels decision-D7
+
+                    context D7Form
+                    uuid 7616a1b5-eb87-4fb9-b39c-bc6bd8b33e13
+                    summary "一般形: 同じ物を指す行は 1 つにする (原則 #1)"
+
+                    justification D7Rejected
+                    uuid 1a406039-059d-4464-ab7e-58f85e0bb054
+                    summary "却下: 導いたロボットの行と base の行を並べる — 同じ id の行が 2 つになり、名前まで同じになる"
+
+                    solution D7Evidence
+                    uuid 24088379-75b1-4ca0-92ab-cec8f76f4a9c
+                    summary "行の並び・印・名前の書き先を問う"
+                    artifacts
+                    - "src/view/OutlinerRowMath.test.js"
+                    - "e2e/outliner-rows.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid adc60b6f-bf94-4e3e-8c99-1a495bd867a9
         summary "折り合いが名指しされている"

@@ -111,7 +111,7 @@ export const HELP_TOPICS_JA = Object.freeze({
       ? ['物をタップし、[Edit] を押して、面をドラッグします。', '[Vertex]、[Edge]、[Face] で、角・辺・面のどれを選ぶかを変えます。[Back] で終わります。']
       : ['物を選んで <Tab> を押します。面を選んで <E> を押すと、引き出せます。', '<1> <2> <3> で、角・辺・面のどれを選ぶかを変えます。<Tab> で終わります。']) },
   copy: { want: '同じ物をもう 1 つ作る', steps: f => [`${menu(f)}、[Duplicate] を選びます${f.touch ? '' : ' (<Shift+D> でも同じ)'}。置くまで、新しい物が一緒に動きます。`] },
-  rename: { want: '名前を変える', steps: f => [`${menu(f)}、[Rename] を選びます${f.touch ? '' : ' (<F2> でも同じ)'}。`, 'ロボットの名前は、機種の名前です。'] },
+  rename: { want: '名前を変える', steps: f => [`${menu(f)}、[Rename] を選びます${f.touch ? '' : ' (<F2> でも同じ)'}。`] },
   delete: { want: '物を消す、間違いを取り消す',
     steps: f => (f.touch ? ['物をタップし、[Delete] を押します。', '上の [Undo] で 1 つ前に戻り、[Redo] でやり直します。'] : ['物を選んで <X> を押します。', '<Ctrl+Z> で 1 つ前に戻り、<Ctrl+Y> でやり直します。']) },
   measure: { want: '距離や直径を測る',

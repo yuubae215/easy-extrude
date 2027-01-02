@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { visibilityAffordance, menuAffordance, rowFacts, rowMark, ROW_MARKS, ROBOT_MARK, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows, foldRows, revealRow } from './OutlinerRowMath.js'
+import { visibilityAffordance, menuAffordance, rowFacts, rowMark, ROW_MARKS, ROBOT_MARK, HAND_MARK, CAMERA_MARK, markOf, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows, foldRows, revealRow } from './OutlinerRowMath.js'
 import { PLACE_TYPES } from '../domain/PlaceTypeRegistry.js'
 
 // ── The glyph is the state ───────────────────────────────────────────────────
@@ -101,7 +101,7 @@ test('the menu button is there exactly while it can be seen, and not while picki
 test('every sign a row wears has its words', () => {
   const item = { type: 'frame', visible: false, isCamera: true, robotRole: 'tcp', linked: { asSource: true, asTarget: true } }
   const texts = rowFacts({ item, robot: false, linkedInside: true, hiddenInside: true }).map(f => f.text)
-  assert.equal(texts[0], 'Coordinate frame')
+  assert.equal(texts[0], 'Hand')
   assert.equal(new Set(texts).size, 8)
   assert.deepEqual(rowFacts({ item: { type: 'cuboid', visible: true, linked: {} }, robot: false }).map(f => f.text), ['Box'])
   for (const { name } of PLACE_TYPES) {
@@ -114,7 +114,7 @@ test('every sign a row wears has its words', () => {
 test('every row kind has a title and a mark no other kind has, colour aside', () => {
   const seen = new Map()
   const { Zone: _plate, ...places } = PLACE_MARKS   // Zone is the only region, so it keeps the region's plate
-  for (const [type, m] of Object.entries({ ...ROW_MARKS, ...places, robot: ROBOT_MARK, link: LINK_MARK })) {
+  for (const [type, m] of Object.entries({ ...ROW_MARKS, ...places, robot: ROBOT_MARK, hand: HAND_MARK, camera: CAMERA_MARK, link: LINK_MARK })) {
     assert.ok(m.title, `${type} has no title`)
     assert.ok(m.paths?.length > 0 && !('glyph' in m), `${type} is drawn, never typed`)
     const shape = m.paths.join('|')
@@ -138,18 +138,27 @@ test('every declared place type has its own mark', () => {
   assert.equal(rowMark('annot-point', null), ROW_MARKS['annot-point'])
 })
 
-test('each robot has one row above its frames, with the name the screen calls it; 0 robots add none', () => {
+test('a robot is one row, by the name the screen calls it, and what it carries is under it (ADR-274 D7)', () => {
   const f = (id, parentId = null) => ({ id, name: id, parentId })
   const items = [f('box'), f('b1'), f('b2'), f('t1', 'b1'), f('t2', 'b2')]
-  const robots = [{ id: 'b1', label: 'UR5e' }, { id: 'b2', label: 'Robot' }]
+  const robots = [{ id: 'b1', label: 'UR5e', model: { id: 'ur5e' } }, { id: 'b2', label: 'Robot' }]
   assert.deepEqual(outlinerRows(items, robots).map(r => [r.item.name, r.depth, r.robot]), [
     ['box', 0, false],
-    ['UR5e', 0, true], ['b1', 1, false], ['t1', 2, false],
-    ['Robot', 0, true], ['b2', 1, false], ['t2', 2, false],
+    ['UR5e', 0, true], ['t1', 1, false],
+    ['Robot', 0, true], ['t2', 1, false],
   ])
-  // It acts on the robot, whose identity is the base frame.
-  assert.equal(outlinerRows(items, robots)[1].item.id, 'b1')
+  // It acts on the robot, whose identity is the base frame, and a new name is written there.
+  const { item } = outlinerRows(items, robots)[1]
+  assert.deepEqual([item.id, item.frameName, item.model], ['b1', 'b1', 'UR5e'])
   assert.deepEqual(outlinerRows(items, []).map(r => [r.item.id, r.depth]), [['box', 0], ['b1', 0], ['t1', 1], ['b2', 0], ['t2', 1]])
+})
+
+test('a robot, a hand and a camera are drawn as what they are, not as a frame', () => {
+  const mark = (item, robot = false) => markOf({ item: { type: 'frame', ...item }, robot })
+  assert.equal(mark({ robotRole: 'base' }, true), ROBOT_MARK)
+  assert.equal(mark({ robotRole: 'tcp' }), HAND_MARK)
+  assert.equal(mark({ isCamera: true }), CAMERA_MARK)
+  assert.equal(mark({}), ROW_MARKS.frame)
 })
 
 test('on touch the row and its eye are at least 44px', () => {
@@ -168,7 +177,7 @@ const seen = rows => rows.map(r => r.key)
 test('every row starts closed; a row that holds nothing has no triangle', () => {
   const rows = foldRows(treeOf(), {})
   assert.deepEqual(rows.map(r => [r.key, r.open]), [
-    ['zone', null], ['bench', false], ['box', false], ['robot:base', false],
+    ['zone', null], ['bench', false], ['box', false], ['base', false],
   ])
   // A link inside a closed row is told by that row, and only by it.
   assert.deepEqual(rows.filter(r => r.linkedInside).map(r => r.key), ['bench'])
@@ -179,15 +188,15 @@ test('every row starts closed; a row that holds nothing has no triangle', () => 
 })
 
 test('an opened row shows one level; picking a link target shows every row', () => {
-  assert.deepEqual(seen(foldRows(treeOf(), { 'robot:base': true })), ['zone', 'bench', 'box', 'robot:base', 'base'])
-  assert.equal(foldRows(treeOf(), { 'robot:base': false }, true).length, treeOf().length)
+  assert.deepEqual(seen(foldRows(treeOf(), { base: true })), ['zone', 'bench', 'box', 'base', 'tcp'])
+  assert.equal(foldRows(treeOf(), { base: false }, true).length, treeOf().length)
 })
 
 test('a selection opens the way to its row, and only what is needed', () => {
   assert.deepEqual(revealRow(treeOf(), {}, 'top'), { bench: true, o1: true })
-  const now = { 'robot:base': false }
-  assert.equal(revealRow(treeOf(), now, 'base'), now, "the robot's own row stands for its base")
-  assert.deepEqual(revealRow(treeOf(), now, 'tcp'), { 'robot:base': true, base: true })
+  const now = { base: false }
+  assert.equal(revealRow(treeOf(), now, 'base'), now)
+  assert.deepEqual(revealRow(treeOf(), now, 'tcp'), { base: true })
   assert.equal(revealRow(treeOf(), now, 'gone'), now)
   assert.equal(revealRow(treeOf(), now, null), now)
 })
@@ -202,9 +211,9 @@ test('a thing sits under the frame it is fixed to; in two places or in a loop it
   // The part comes first in the scene, and the bin's own frames stay above it.
   assert.deepEqual(tree([...box('part', ['bin.o']), ...box('bin'), { id: 'floor', name: 'floor', type: 'frame', parentId: 'bin.o' }]),
     ['bin', '-bin.o', '--floor', '--part', '---part.o'])
-  // A robot is fixed through its base, and its own row comes with it.
+  // A robot is fixed through its base.
   const base = { id: 'base', name: 'base', type: 'frame', parentId: null, linked: { asSource: true, asTarget: false, poseFrom: ['bin.o'] } }
-  assert.deepEqual(tree([...box('bin'), base], [{ id: 'base' }]), ['bin', '-bin.o', '--robot:base', '---base'])
+  assert.deepEqual(tree([...box('bin'), base], [{ id: 'base' }]), ['bin', '-bin.o', '--base'])
 
   assert.deepEqual(tree([...box('a'), ...box('b'), ...box('c', ['a.o', 'b.o'])]), ['a', '-a.o', 'b', '-b.o', 'c', '-c.o'])
   assert.deepEqual(tree([...box('a', ['b.o']), ...box('b', ['a.o']), ...box('c', ['a.o'])]), ['a', '-a.o', '--c', '---c.o', 'b', '-b.o'])

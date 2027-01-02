@@ -18,8 +18,6 @@ import { AnnotatedPoint }  from '../../domain/AnnotatedPoint.js'
 import { createMountAnnotationCommand }       from '../../command/MountAnnotationCommand.js'
 import { createCreateCoordinateFrameCommand } from '../../command/CreateCoordinateFrameCommand.js'
 
-const ROBOT_NAME_NOTE = 'A robot is named after its model. The model is chosen in Properties.'
-
 const isAnnotatedPlace = (obj) => obj instanceof AnnotatedLine || obj instanceof AnnotatedRegion || obj instanceof AnnotatedPoint
 
 export class ContextMenuHandler {
@@ -36,10 +34,10 @@ export class ContextMenuHandler {
   /**
    * The same menu, opened on a row of the left panel (#495): it selects the row's
    * object first, as a press in 3D does, and its head says what the row's marks mean.
-   * @param {{id: string, robot: boolean, rowKey: string, x: number, y: number, focus?: boolean,
+   * @param {{id: string, rowKey: string, x: number, y: number, focus?: boolean,
    *   head: {title: string, facts: object[]}, rename: () => void}} req  `rename` edits the name in the row
    */
-  showRowMenu({ id, robot, rowKey, x, y, focus, head, rename }) {
+  showRowMenu({ id, rowKey, x, y, focus, head, rename }) {
     const ctrl = this._ctrl
     const obj = ctrl._scene.getObject(id)
     if (!obj || ctrl._contextMenuSuppressed) return
@@ -47,39 +45,35 @@ export class ContextMenuHandler {
     if (ctrl._scene.selectionMode === 'object' && ctrl._selMgr.has(id)) ctrl._selMgr.activateWithinSelection(id)
     else ctrl._selMgr.selectOnly(id)
     const at = { rowKey, below: true, focus }
-    ctrl._uiView.showContextMenu(x, y, this._itemsFor(obj, { robot, rename, at: { x, y, ...at } }), { ...at, head, note: this._noteFor(obj, robot) })
+    ctrl._uiView.showContextMenu(x, y, this._itemsFor(obj, { rename, at: { x, y, ...at } }), { ...at, head, note: this._noteFor(obj) })
   }
 
   /** Says why a row does not do what was tried on it, and what does it instead. */
-  refuse(id, what) {
+  refuse(id) {
     const ctrl = this._ctrl
     const obj = ctrl._scene.getObject(id)
     if (!obj) return
     const instead = isAnnotatedPlace(obj) ? 'Mount on frame' : obj instanceof Solid ? 'Link to…' : null
     ctrl._uiView.showToast(
-      what === 'rename-robot' ? ROBOT_NAME_NOTE
-        : this._noteFor(obj) ?? 'Only coordinate frames change parent.'
+      this._noteFor(obj) ?? 'Only coordinate frames change parent.'
           + (instead ? ` To move "${obj.name}" together with something, use ${instead} in its menu.` : ''),
       { type: 'warn' },
     )
   }
 
   /** Why something one would look for in this menu is not there, or null. */
-  _noteFor(obj, robot = false) {
+  _noteFor(obj) {
     const ctrl = this._ctrl
-    return [
-      robot && ROBOT_NAME_NOTE,
-      obj instanceof CoordinateFrame && reparentBlockedReason(ctrl._scene, ctrl._service, obj),
-    ].filter(Boolean).join(' ') || null
+    return (obj instanceof CoordinateFrame && reparentBlockedReason(ctrl._scene, ctrl._service, obj)) || null
   }
 
   /**
    * What can be done to `obj` — one list, wherever the menu was opened. Only what
    * works on it is listed; `_noteFor` says why a usual one is missing.
    * @param {object} obj
-   * @param {{robot?: boolean, rename?: () => void, at?: object}} [row]  when opened on a row
+   * @param {{rename?: () => void, at?: object}} [row]  when opened on a row
    */
-  _itemsFor(obj, { robot = false, rename = null, at = null } = {}) {
+  _itemsFor(obj, { rename = null, at = null } = {}) {
     const ctrl = this._ctrl
     const id = obj.id
     const isFrame  = obj instanceof CoordinateFrame
@@ -181,7 +175,7 @@ export class ContextMenuHandler {
 
     return [
       ...(isOrigin || isArmsTcp ? [] : [{ label: 'Grab', shortcut: 'G', onClick: inView(() => ctrl._grabHandler.start()) }]),
-      ...(isOrigin || robot ? [] : [{ label: 'Rename', shortcut: 'F2', onClick: rename ?? (() => this.promptRename(id)) }]),
+      ...(isOrigin ? [] : [{ label: 'Rename', shortcut: 'F2', onClick: rename ?? (() => this.promptRename(id)) }]),
       ...(parents.length ? [{ label: 'Change parent…', onClick: () => this._showParentMenu(obj, parents, at) }] : []),
       ...linkItems,
       ...(obj instanceof Solid ? [{ label: 'Duplicate', shortcut: 'Shift+D', onClick: inView(() => ctrl._duplicateObject()) }] : []),
@@ -261,7 +255,7 @@ export class ContextMenuHandler {
     const ctrl = this._ctrl
     const obj = ctrl._scene.getObject(id)
     if (!obj) return
-    if (isOriginFrame(obj)) { this.refuse(id, 'rename'); return }
+    if (isOriginFrame(obj)) { this.refuse(id); return }
     ctrl._uiView.showRenameDialog(obj.name, (name) => {
       if (name) ctrl._renameObject(id, name)
     })

@@ -46,7 +46,7 @@ test('a row says what its thing rests on and what it is linked to, and follows t
   // Opened, the nesting says what moves together; what holds a thing is another fact (ADR-225).
   await expandAll(page)
   await expect(lines(page, 'Workpiece 1')).toHaveText(['on Supply bin (bulk workpieces)'])
-  await expect(lines(page, 'robot_base')).toHaveText(['on Robot pedestal'])
+  await expect(lines(page, 'UR5e')).toHaveText(['on Robot pedestal'])
 })
 
 test.describe('on a phone', () => {

@@ -979,7 +979,7 @@ export class AppController {
       outlinerView.onStopLink( ()         => { if (this._opState.is(S_LINK_MODE)) this._linkHandler.cancel() })
       outlinerView.onDisconnect(linkId    => { if (this._canStartFromPanel()) this._linkHandler.disconnect(linkId) })
       outlinerView.onChangeParent((id, x, y) => { if (this._canStartFromPanel()) this._contextMenuHandler.showParentMenu(id, x, y) })
-      outlinerView.onRefused( (id, what) => this._contextMenuHandler.refuse(id, what))
+      outlinerView.onRefused(  id         => this._contextMenuHandler.refuse(id))
     }
 
     // N panel parent dropdown (ADR-028)

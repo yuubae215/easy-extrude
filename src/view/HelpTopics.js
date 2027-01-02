@@ -114,7 +114,7 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'copy', group: 'Move and shape', want: 'Make a copy',
     steps: f => [`${menu(f)} and choose [Duplicate]${f.touch ? '' : ', or press <Shift+D>'}. The copy moves with you until you put it down.`] },
   { id: 'rename', group: 'Move and shape', want: 'Change a name',
-    steps: f => [`${menu(f)} and choose [Rename]${f.touch ? '' : ', or press <F2>'}.`, 'A robot is named after its model.'] },
+    steps: f => [`${menu(f)} and choose [Rename]${f.touch ? '' : ', or press <F2>'}.`] },
   { id: 'delete', group: 'Move and shape', want: 'Delete a thing, or take back a mistake',
     steps: f => (f.touch ? ['Tap it and press [Delete].', '[Undo] at the top takes back the last step, and [Redo] does it again.'] : ['Select it and press <X>.', '<Ctrl+Z> takes back the last step, and <Ctrl+Y> does it again.']) },
   { id: 'measure', group: 'Move and shape', want: 'Measure a distance or a diameter',

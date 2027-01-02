@@ -24,7 +24,8 @@
  *     per visual flag).
  */
 import { COLOR } from '../theme/tokens.js'
-import { ROBOT_ROLE } from '../domain/robotFrames.js'
+import { isRobotTcpFrame, ROBOT_ROLE } from '../domain/robotFrames.js'
+import { isRobotModelId, robotModelById } from '../domain/robotModel.js'
 import { IFC_CLASS_MAP } from '../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP } from '../domain/PlaceTypeRegistry.js'
 
@@ -120,11 +121,22 @@ export const HIDDEN_MARK = Object.freeze({
 
 const FRAME_TINT = '#a0c8ff'
 
-/** The robot row (`outlinerRows`): the arm its frames belong to, with an open
- * C for a hand. */
+/** The robot's row (`outlinerRows`): an arm with an open C for a hand. */
 export const ROBOT_MARK = Object.freeze({
   paths: Object.freeze(['M1.5 14h6', 'M4.5 14V9.2L7.6 3.6l3 1.7', 'M14.7 6.8A2.4 2.4 0 1 0 12.1 9.4']),
   color: FRAME_TINT, title: 'Robot',
+})
+
+/** A hand: two fingers on a palm. Its row is the tcp's (ADR-274). */
+export const HAND_MARK = Object.freeze({
+  paths: Object.freeze(['M8 1.5v3.5', 'M3.500 5h9', 'M3.500 5v6l1.700 2.500', 'M12.500 5v6l-1.700 2.500']),
+  color: FRAME_TINT, title: 'Hand',
+})
+
+/** A camera. Its row is that of the frame it looks from. */
+export const CAMERA_MARK = Object.freeze({
+  paths: Object.freeze(['M1.8 4.8h3L6 3h4l1.2 1.8h3v8H1.8z', 'M10.4 8.6a2.4 2.4 0 1 1-4.8 0a2.4 2.4 0 1 1 4.8 0']),
+  color: FRAME_TINT, title: 'Camera',
 })
 
 /**
@@ -228,6 +240,10 @@ export function rowMark(type, placeType = null) {
   return mark
 }
 
+/** The mark of a row: a robot, a hand and a camera are drawn as what they are, not as the frame that carries them. */
+export const markOf = (/** @type {{item: any, robot: boolean}} */ { item, robot }) => (robot ? ROBOT_MARK
+  : isRobotTcpFrame(item) ? HAND_MARK : item.isCamera ? CAMERA_MARK : rowMark(item.type, item.placeType))
+
 // Keyed by the frame's DECLARED role, not its name (ADR-090): names are not unique
 // with N robots. A robot's placement is a pair of ordinary-looking frames
 // (world → base → tcp), so the row says what they are and how to move them.
@@ -247,7 +263,7 @@ const ROBOT_FRAME_HINT = Object.freeze({
 export function rowFacts({ item, robot, linkedInside, hiddenInside, on = null, relations = [] }) {
   const place = item.placeType ? PLACE_TYPE_MAP.get(item.placeType) : null
   const ifc = item.ifcClass ? IFC_CLASS_MAP.get(item.ifcClass) : null
-  const mark = robot ? ROBOT_MARK : rowMark(item.type, item.placeType)
+  const mark = markOf({ item, robot })
   const hint = item.robotRole && ROBOT_FRAME_HINT[item.robotRole]
   return [
     { mark, color: place?.color, text: mark.title },
@@ -258,8 +274,8 @@ export function rowFacts({ item, robot, linkedInside, hiddenInside, on = null, r
     on && { text: `on ${on.name}` },
     ...relations.map(text => ({ text })),
     // A link the nesting tells of has no line of its own.
-    !robot && item.linked?.asSource && !relations.some(t => t.includes(' → ')) && { mark: LINK_MARK, text: 'Links to another object' },
-    !robot && item.linked?.asTarget && !relations.some(t => t.includes(' ← ')) && { mark: LINK_MARK, text: 'Another object links to this' },
+    item.linked?.asSource && !relations.some(t => t.includes(' → ')) && { mark: LINK_MARK, text: 'Links to another object' },
+    item.linked?.asTarget && !relations.some(t => t.includes(' ← ')) && { mark: LINK_MARK, text: 'Another object links to this' },
     item.visible === false && { mark: HIDDEN_MARK, text: 'Hidden in the 3D view' },
     linkedInside && { mark: LINK_MARK, text: 'Something inside is linked' },
     hiddenInside && { mark: HIDDEN_MARK, text: 'Something inside is hidden' },
@@ -297,17 +313,17 @@ function carriedUnder(items) {
   return under
 }
 
+const armName = (/** @type {any} */ robot) => (isRobotModelId(robot.model?.id) ? robotModelById(robot.model.id).name : null)
+
 /**
- * The rows of the geometry side, parents before children, with a row for each
- * robot above its frames: the scene has no robot entity — a robot is its base
- * frame (ADR-090) — so without this the robot was the one thing whose parts had
- * no whole. The robot row is DERIVED here and stored nowhere: it carries the base
- * frame's id, so selecting, hiding or deleting it does that to the robot. Its name
- * is the one the rest of the screen uses (`robotNameOf`).
+ * The rows of the geometry side, parents before children. A robot is ONE row: the scene
+ * has no robot entity, a robot is its base frame (ADR-090), so the row of the base frame is
+ * the robot's (`robot`), and what the robot carries sits under it (ADR-274 D7). Its name is the one the
+ * rest of the screen uses (`robotNameOf`); `frameName` is the base frame's own.
  * A thing that moves with another sits under the frame it is fixed to (`carriedUnder`).
  *
  * @param {ReadonlyArray<{id: string, parentId: string|null, name: string}>} items
- * @param {ReadonlyArray<{id: string, label: string}>} robots  the roster (`context.robots.list`)
+ * @param {ReadonlyArray<{id: string, label: string, model?: object}>} robots  the roster (`context.robots.list`)
  * @returns {Array<{key: string, item: any, depth: number, robot: boolean}>}
  */
 export function outlinerRows(items, robots = []) {
@@ -323,8 +339,7 @@ export function outlinerRows(items, robots = []) {
   const rows = []
   const visit = (item, depth) => {
     const robot = robotById.get(item.id)
-    if (robot) rows.push({ key: `robot:${item.id}`, item: { ...item, name: robot.label }, depth: depth++, robot: true })
-    rows.push({ key: item.id, item, depth, robot: false })
+    rows.push({ key: item.id, item: robot ? { ...item, name: robot.label, frameName: item.name, model: armName(robot) } : item, depth, robot: !!robot })
     for (const child of byParent.get(item.id) ?? []) visit(child, depth + 1)
   }
   for (const root of byParent.get(null) ?? []) visit(root, 0)
@@ -367,7 +382,7 @@ export function foldRows(rows, openByKey, showAll = false) {
 
 /**
  * `openByKey` with every row above `id` open, so that its row can be seen; the same
- * object when it already can (a robot's own row stands for its base frame).
+ * object when it already can.
  * @param {ReturnType<typeof outlinerRows>} rows
  * @param {Record<string, boolean>} openByKey
  * @param {string|null} id
