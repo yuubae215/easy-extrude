@@ -1565,7 +1565,7 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 | 顔 | 上から出る物 |
 |------|------|
-| `Equipment` | 直前にしたことの結果、`In this project` (腕・手・カメラごとに、型番と版、台帳との違い、`See what differs`、`Choose from the list…`、`Put its numbers in the list…`)、`The list` (型番ごと。開くと版ごとの数字・出どころ・わけと、`New version…`・`Remove…`)、`New equipment…`・`Open a list…`・`Save the list`。`Choose from the list…` を押すと、型番の行だけになる (ADR-274): ハンドは `Can hold the part` / `Cannot hold the part` / `Cannot tell` に分かれ (検査の無い案件では分けない)、行を押すと見比べへ行く。出どころと版ごとの数字は全部の一覧で読む。見比べは、掴めないわけ、案件の値で変わる行 (上)、ほかの行、前の版へのボタン、`Use this hand` (アームとカメラは `Take these numbers`)。`Back to the list` は選んでいた一覧へ戻る |
+| `Equipment` | 直前にしたことの結果、`In this project` (腕・手・カメラごとに、型番と版、台帳との違い、`See what differs`、`Choose from the list…`、`Put its numbers in the list…`)、`The list` (型番ごと。開くと版ごとの数字・出どころ・わけと、`New version…`・`Remove…`)、`New equipment…`・`Open a list…`・`Save the list`。`Choose from the list…` を押すと、型番の行だけになる (ADR-274): ハンドは `Can hold the part` / `Cannot hold the part` / `Cannot tell` に分かれ (検査の無い案件では分けない)、行を押すと見比べへ行く。版ごとの数字をまとめて読むのは全部の一覧。見比べは、掴めないわけ、案件の値で変わる行 (上)、ほかの行、出どころと注意書き、前の版へのボタン、`Use this hand` (アームとカメラは `Take these numbers`)。`Back to the list` は選んでいた一覧へ戻る |
 | `Compare with the list` | 違う数字だけを「ここ / 台帳」で並べる。案件が決めている値は「そのまま」、案件で測った値はそう言う。`Take these numbers` を押すまで何も変わらない |
 | `Add to the list` | 型番 (次の版なら型番と版の番号)、数字の欄 (空欄は空欄のまま)、どう知ったか、どこからか、何を変えたか、`Save version N` |
 

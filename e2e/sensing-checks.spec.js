@@ -102,9 +102,8 @@ test('a check is added from the selected part, and a device from the list makes 
   // The box brought a project with it, so the device comes from the equipment list (ADR-258).
   await page.getByRole('button', { name: 'Equipment list…' }).click()
   await page.locator('[data-equipment-in-project]').getByRole('button', { name: 'Choose from the list…' }).click()
-  await page.locator('[data-equipment="RealSense D435"]').getByRole('button').first().click()
-  await expect(page.locator('[data-equipment="RealSense D435"]')).toContainText('ideal range')
-  await page.getByRole('button', { name: 'Compare version 1' }).click()
+  await page.locator('[data-equipment-offer="RealSense D435"]').click()
+  await expect(page.locator('[data-equipment-source]')).toContainText('ideal range')
   await page.getByRole('button', { name: 'Take these numbers' }).click()
   await page.getByRole('button', { name: 'Close Equipment' }).click()
   await expect(page.locator('[data-equipment-of]')).toContainText('RealSense D435, version 1')

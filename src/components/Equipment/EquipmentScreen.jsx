@@ -179,13 +179,20 @@ function Model({ of, open, size, callbacks, onPress }) {
   )
 }
 
+/** Where the numbers of a row are from, and what they leave out. */
+const Source = ({ row: r }) => (
+  <>
+    <div>{BASIS_WORDS[r.basis]}: {r.url ? <a href={r.url} target="_blank" rel="noreferrer" style={{ color: COLOR.infoTone }}>{r.from}</a> : r.from}</div>
+    {r.note && <div>{r.note}</div>}
+  </>
+)
+
 function Version({ row: r }) {
   return (
     <div data-equipment-version={r.rev} style={{ ...quiet, marginBottom: 12 }}>
       <div style={{ color: COLOR.textPrimary }}>Version {r.rev} · {r.on}{r.why ? ` · ${r.why}` : ''}</div>
       {statedWords(r).map(([label, words]) => <div key={label}>{label}: <span style={{ color: COLOR.textPrimary }}>{words}</span></div>)}
-      <div>{BASIS_WORDS[r.basis]}: {r.url ? <a href={r.url} target="_blank" rel="noreferrer" style={{ color: COLOR.infoTone }}>{r.from}</a> : r.from}</div>
-      {r.note && <div>{r.note}</div>}
+      <Source row={r} />
     </div>
   )
 }
@@ -221,6 +228,7 @@ function Take({ open, size, callbacks }) {
         )}
         <div style={{ ...quiet, marginTop: 10 }}>{moves.length === 0 ? 'Every number is the same already.' : same > 0 ? `${same} more ${same === 1 ? 'is' : 'are'} the same.` : ''} What the list does not state stays as it is.</div>
         {formulaOfBefore.length > 0 && <div data-formula-of-before style={{ ...quiet, marginTop: 6, color: COLOR.textPrimary }}>“{formulaOfBefore.join('”, “')}” is worked out with a formula for the hand before, so read its answer with care. Its note says so.</div>}
+        <div data-equipment-source style={{ ...quiet, marginTop: 10, overflowWrap: 'anywhere' }}><Source row={r} /></div>
         {others.length > 0 && <div style={row}>{others.map(rev => <button key={rev} type="button" onClick={() => callbacks.onCompareEquipment?.(ref, r.model, rev)} style={buttonStyle(size)}>Version {rev}</button>)}</div>}
       </div>
       <div style={{ padding: '10px 16px', borderTop: `1px solid ${COLOR.border}`, display: 'flex', alignItems: 'center', gap: 12 }}>

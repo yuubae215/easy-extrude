@@ -126,7 +126,7 @@ artifacts
 
                     context D4Form
                     uuid 8a4e1fc5-afce-4b23-919d-0b09d2a1b3e0
-                    summary "一般形: 一覧から詳細へ、詳細で確定する。崩れ: 版ごとの数字と出どころは、選ぶ一覧からは読めない"
+                    summary "一般形: 一覧から詳細へ、詳細で確定する。崩れ: 版ごとの数字は、選ぶ一覧では並べて読めない"
 
                     justification D4Rejected
                     uuid 408e6a23-27f4-4f25-bd8e-92ba4de8309c
@@ -185,14 +185,14 @@ artifacts
             uuid bae0f1f7-1e2e-4d99-8591-46447c399a41
             summary "残しと崩れごとに論じる"
 
-                goal SourcesAreReadInTheWholeList
+                goal VersionsAreComparedInTheWholeList
                 uuid f1c77af4-e1b8-4b27-b280-bb17c93891a2
-                summary "選ぶ一覧に出どころの無いことを受け入れる"
+                summary "選ぶ一覧で版どうしを並べて読めないことを受け入れる"
                 labels from-D4, accepted-break
 
-                    assumption ReopenWhenSourcesAreMissed
+                    assumption ReopenWhenVersionsAreCompared
                     uuid 21c4064a-bf84-43a8-aa66-8bcfcd13e471
-                    summary "崩れを開き直す条件: 当事者が、選ぶときに出どころを見たいと言った"
+                    summary "崩れを開き直す条件: 当事者が、選ぶときに版どうしを比べたいと言った"
 
                     solution ItIsWrittenDown
                     uuid 3ad6a232-71f9-472e-88d2-495f7c5288c3
