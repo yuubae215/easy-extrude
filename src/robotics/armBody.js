@@ -111,26 +111,33 @@ export function axesOf(q) {
   ]
 }
 
-/** What of a part or a joint no pose changes, worked out once (ADR-273): a pose is asked some hundred thousand times in one search. */
-const inMm = /** @type {WeakMap<object, {at: {x: number, y: number, z: number}, half: V3, turn: Quat|null}>} */ (new WeakMap())
-/** @param {LocalPart} p */
-function partInMm(p) {
-  let known = inMm.get(p)
-  if (!known) inMm.set(p, known = { at: v(p.center.map(mToMM)), half: /** @type {V3} */ (p.half.map(mToMM)), turn: null })
-  return known
-}
+/** What of a joint does not change with the pose: where it sits on the link before, mm, and how it is turned there. */
+const jointsInMM = /** @type {WeakMap<object, {at: {x: number, y: number, z: number}, turn: Quat|null}>} */ (new WeakMap())
 /** @param {{origin?: {xyz?: number[], rpy?: [number, number, number]}}} j  a joint of the chain */
-function jointInMm(j) {
-  let known = inMm.get(j)
-  if (!known) inMm.set(j, known = { at: v((j.origin?.xyz ?? [0, 0, 0]).map(mToMM)), half: [0, 0, 0], turn: j.origin?.rpy ? quatFromRpy(...j.origin.rpy) : null })
+function jointInMM(j) {
+  let known = jointsInMM.get(j)
+  if (!known) jointsInMM.set(j, known = { at: v((j.origin?.xyz ?? [0, 0, 0]).map(mToMM)), turn: j.origin?.rpy ? quatFromRpy(...j.origin.rpy) : null })
   return known
 }
 
-/** A part of a link, in the world, mm. @returns {WorldPart} */
-function placed(/** @type {LocalPart} */ p, /** @type {V3} */ pos, /** @type {Quat} */ quat, body = -1) {
-  const { at, half } = partInMm(p), c = quatRotateVec(quat, at)
-  return { part: p.part, round: p.round, body, half,
-    center: /** @type {V3} */ ([pos[0] + c.x, pos[1] + c.y, pos[2] + c.z]), axes: axesOf(quatMul(quat, p.rotation)) }
+/** What of a part does not change with the pose: its numbers in mm, and its own axes. A search poses the same parts a million times.
+ *  Every pose hands out the same `half`: it is read, never written (frozen, it makes the search twice as slow). */
+const unposed = new WeakMap()
+function inMM(/** @type {LocalPart} */ p) {
+  let known = unposed.get(p)
+  if (!known) unposed.set(p, known = { center: p.center.map(mToMM), half: p.half.map(mToMM), axes: axesOf(p.rotation) })
+  return known
+}
+
+/** A direction or a place turned by a frame: `frame` = where its three axes point. @returns {V3} */
+const turned = (/** @type {[V3, V3, V3]} */ [x, y, z], /** @type {V3} */ a) => [
+  x[0] * a[0] + y[0] * a[1] + z[0] * a[2], x[1] * a[0] + y[1] * a[1] + z[1] * a[2], x[2] * a[0] + y[2] * a[1] + z[2] * a[2]]
+
+/** A part of a link, in the world, mm. `frame` = the link's axes. @returns {WorldPart} */
+function placed(/** @type {LocalPart} */ p, /** @type {V3} */ pos, /** @type {[V3, V3, V3]} */ frame, body = -1) {
+  const { center, half, axes } = inMM(p), c = turned(frame, center)
+  return { part: p.part, round: p.round, body, half, center: [pos[0] + c[0], pos[1] + c[1], pos[2] + c[2]],
+    axes: [turned(frame, axes[0]), turned(frame, axes[1]), turned(frame, axes[2])] }
 }
 
 /** The same for every pose of an arm on this base. @type {WeakMap<object, {arm: object, parts: WorldPart[]}>} */
@@ -140,7 +147,7 @@ const standing = new WeakMap()
 export function standingParts(arm, base) {
   const known = standing.get(base)
   if (known?.arm === arm) return known.parts
-  const parts = arm.stand.map(p => placed(p, arr(base.position), base.rotation))
+  const frame = axesOf(base.rotation), parts = arm.stand.map(p => placed(p, arr(base.position), frame))
   standing.set(base, { arm, parts })
   return parts
 }
@@ -158,12 +165,12 @@ export function standingParts(arm, base) {
 export function posedParts(arm, tool, base, q) {
   let pos = arr(base.position)
   let quat = base.rotation
-  const placeAt = (/** @type {Quat} */ quat) => (/** @type {LocalPart} */ p) => placed(p, pos, quat, k - 1)
+  const placeAt = (/** @type {Quat} */ quat) => { const frame = axesOf(quat); return (/** @type {LocalPart} */ p) => placed(p, pos, frame, k - 1) }
   const fixed = []
   const last = arm.chain.joints.findLastIndex(j => j.type !== 'fixed')
   let k = 0
   const step = (/** @type {number} */ i, /** @type {number} */ more) => {
-    const j = arm.chain.joints[i], { at, turn } = jointInMm(j), o = quatRotateVec(quat, at)
+    const j = arm.chain.joints[i], { at, turn } = jointInMM(j), o = quatRotateVec(quat, at)
     pos = [pos[0] + o.x, pos[1] + o.y, pos[2] + o.z]
     if (turn) quat = quatMul(quat, turn)
     if (j.type !== 'fixed') quat = quatMul(quat, quatFromAxisAngle(j.axis, q[k++] + more))
@@ -382,28 +389,27 @@ function nearestIn({ center, axes }, p, clamp) {
   return [0, 1, 2].map(i => center[i] + axes[0][i] * l[0] + axes[1][i] * l[1] + axes[2][i] * l[2])
 }
 
-/** mm */
-const SURE = 1e-3
-/** The cylinder's axis segment against the box; the distance is convex along it. */
+/**
+ * The cylinder's axis segment against the box; the distance is convex along it. One place near enough is a yes, and
+ * the distance changes no faster than the place moves, so both answers mostly come after a few places.
+ */
 function capsuleTouches(part, box, clearance) {
-  const w = part.axes[2], { half, axes: [a, b, c] } = box, near = part.half[0] + clearance + 1e-6
-  const dx = part.center[0] - box.center[0], dy = part.center[1] - box.center[1], dz = part.center[2] - box.center[2]
+  const w = part.axes[2], d = [part.center[0] - box.center[0], part.center[1] - box.center[1], part.center[2] - box.center[2]]
+  const [x, y, z] = box.axes, [hx, hy, hz] = box.half
+  const px = dot(d, x), py = dot(d, y), pz = dot(d, z), wx = dot(w, x), wy = dot(w, y), wz = dot(w, z)
   const at = (/** @type {number} */ t) => {
-    const x = dx + w[0] * t, y = dy + w[1] * t, z = dz + w[2] * t
-    const u = Math.max(0, Math.abs(x * a[0] + y * a[1] + z * a[2]) - half[0]), v = Math.max(0, Math.abs(x * b[0] + y * b[1] + z * b[2]) - half[1]), s = Math.max(0, Math.abs(x * c[0] + y * c[1] + z * c[2]) - half[2])
-    return Math.sqrt(u * u + v * v + s * s)
+    const ax = Math.max(0, Math.abs(px + wx * t) - hx), ay = Math.max(0, Math.abs(py + wy * t) - hy), az = Math.max(0, Math.abs(pz + wz * t) - hz)
+    return Math.sqrt(ax * ax + ay * ay + az * az)
   }
-  let lo = -part.half[2]
-  let hi = part.half[2]
+  const most = part.half[0] + clearance + 1e-6
+  let lo = -part.half[2], hi = part.half[2]
   for (let i = 0; i < 40; i++) {
-    const m1 = lo + (hi - lo) / 3
-    const m2 = hi - (hi - lo) / 3
-    const d1 = at(m1), d2 = at(m2), least = Math.min(d1, d2)
-    // Nothing between the two ends is nearer than this by more than the way there: told already, and by more than the rounding.
-    if (least <= near - SURE) return true
-    if (least - (hi - lo) > near + SURE) return false
-    if (d1 <= d2) hi = m2
-    else lo = m1
+    const third = (hi - lo) / 3, a = at(lo + third), b = at(hi - third)
+    if (a <= most || b <= most) return true
+    // The nearest place left is at most two thirds of what is left away from both.
+    if (Math.max(a, b) - 2 * third > most) return false
+    if (a <= b) hi -= third
+    else lo += third
   }
-  return at((lo + hi) / 2) <= near
+  return at((lo + hi) / 2) <= most
 }

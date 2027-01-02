@@ -98,3 +98,43 @@ test('touching is a hit, and the clearance is kept around the part', () => {
   assert.equal(touches(cyl, wallAt(9), 10), true)
   assert.equal(touches(cyl, wallAt(11), 10), false)
 })
+
+test('with room asked around the part, or a little of it given away, no touch is missed and none is made up', () => {
+  const r = random(11), yes = { said: 0, kept: 0 }
+  for (let i = 0; i < 4000; i++) {
+    const turn = () => axesOf(quatFromRpy(r(-3, 3), r(-3, 3), r(-3, 3)))
+    const wide = r(5, 90), cyl = { part: 'c', round: true, center: [r(-300, 300), r(-300, 300), r(-300, 300)], axes: turn(), half: [wide, wide, r(3, 300)] }
+    const box = { center: [0, 0, 0], axes: turn(), half: [r(1, 200), r(1, 200), r(1, 200)] }
+    // How far the cylinder's axis stays from the box, place by place: the true distance is at most half a step less.
+    const places = 400, step = 2 * cyl.half[2] / places
+    const away = (/** @type {number} */ k) => Math.hypot(...box.axes.map((ax, j) => Math.max(0, Math.abs([0, 1, 2].reduce((sum, m) => sum + ax[m] * (cyl.center[m] + cyl.axes[2][m] * (k * step - cyl.half[2])), 0)) - box.half[j])))
+    const axis = Math.min(...Array.from({ length: places + 1 }, (_, k) => away(k)))
+    for (const clearance of [-5, 0, 10, 40]) {
+      const said = touches(cyl, box, clearance)
+      if (axis - step / 2 > wide + clearance + 1e-5) { yes.kept++; assert.equal(said, false, `case ${i}, ${clearance} mm: the axis is ${axis} mm away from a cylinder ${wide} wide`) }
+      // The axis itself reaches in: whatever the width, that is a touch.
+      if (clearance >= 0 && axis === 0) { yes.said++; assert.equal(said, true, `case ${i}, ${clearance} mm: the axis is in the box`) }
+    }
+  }
+  assert.ok(yes.said > 1000 && yes.kept > 1000, `both sides are asked: ${JSON.stringify(yes)}`)
+})
+
+test('a place along the axis that only just comes near enough is found, wherever on it that is', () => {
+  // A cylinder passes the edge of a box crosswise: the nearest place is where they cross, and nowhere else is near.
+  const box = { center: [0, 0, 0], axes: axesOf(HOME.rotation), half: [50, 50, 50] }
+  for (let at = -290; at <= 290; at += 7) for (const [gap, met] of /** @type {[number, boolean][]} */ ([[9.9, true], [10.1, false]])) {
+    const side = Math.SQRT1_2, out = (20 + gap) * side
+    const cyl = { part: 'c', round: true, axes: [[side, 0, side], [0, 1, 0], [-side, 0, side]], half: [20, 20, 300],
+      center: [50 + out - side * at, 0, 50 + out + side * at] }
+    assert.equal(touches(cyl, box, 10), met, `${gap} mm away, ${at} mm from the middle`)
+  }
+})
+
+test('a pose leaves the next one as it is: what is kept of a part is not of a pose', () => {
+  const r = random(5), arm = armBodyFromUrdf(urdf('skeleton_arm'), ROBOT_REST_POSE), tool = toolBody(toolParts(null, 0.15))
+  const ask = (/** @type {number[]} */ q, a = arm) => { const posed = posedParts(a, tool, HOME, q), last = posed.turning(0); return [...posed.fixed, ...last.arm, ...last.tool] }
+  const first = Array.from({ length: 6 }, () => r(-3, 3)), before = structuredClone(ask(first))
+  for (let i = 0; i < 20; i++) ask(Array.from({ length: 6 }, () => r(-3, 3)))
+  assert.deepEqual(ask(first), before)
+  assert.deepEqual(ask(first, armBodyFromUrdf(urdf('skeleton_arm'), ROBOT_REST_POSE)), before, 'nor of the arm read before')
+})
