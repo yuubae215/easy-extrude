@@ -1,0 +1,776 @@
+{
+  "version": "1.5",
+  "objects": [
+    {
+      "type": "AnnotatedRegion",
+      "id": "ar_cell_footprint",
+      "name": "Cell footprint",
+      "description": "Floor area occupied by this cell",
+      "placeType": "Zone",
+      "vertices": [
+        {
+          "id": "vtx_ar_cell_footprint_0",
+          "x": -700,
+          "y": -1100,
+          "z": 0
+        },
+        {
+          "id": "vtx_ar_cell_footprint_1",
+          "x": 1500,
+          "y": -1100,
+          "z": 0
+        },
+        {
+          "id": "vtx_ar_cell_footprint_2",
+          "x": 1500,
+          "y": 1400,
+          "z": 0
+        },
+        {
+          "id": "vtx_ar_cell_footprint_3",
+          "x": -700,
+          "y": 1400,
+          "z": 0
+        }
+      ]
+    },
+    {
+      "type": "Solid",
+      "id": "solid_robot_pedestal",
+      "name": "Robot pedestal",
+      "description": "Floor-fixed robot stand.",
+      "ifcClass": "IfcElementComponent",
+      "position": {
+        "x": 0,
+        "y": 0,
+        "z": 350
+      },
+      "orientation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "localCorners": [
+        {
+          "x": -200,
+          "y": -200,
+          "z": -350
+        },
+        {
+          "x": 200,
+          "y": -200,
+          "z": -350
+        },
+        {
+          "x": 200,
+          "y": 200,
+          "z": -350
+        },
+        {
+          "x": -200,
+          "y": 200,
+          "z": -350
+        },
+        {
+          "x": -200,
+          "y": -200,
+          "z": 350
+        },
+        {
+          "x": 200,
+          "y": -200,
+          "z": 350
+        },
+        {
+          "x": 200,
+          "y": 200,
+          "z": 350
+        },
+        {
+          "x": -200,
+          "y": 200,
+          "z": 350
+        }
+      ]
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_origin_robot_pedestal",
+      "name": "Origin",
+      "parentId": "solid_robot_pedestal",
+      "declaredBy": "modeller",
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_robot_pedestal_robot_mount",
+      "name": "Robot mounting surface",
+      "parentId": "cf_origin_robot_pedestal",
+      "declaredBy": "modeller",
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 350
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_robot_base",
+      "name": "robot_base",
+      "parentId": null,
+      "declaredBy": "modeller",
+      "robotRole": "base",
+      "frameRole": null,
+      "mountedOn": null,
+      "hand": null,
+      "robotModel": "ur20",
+      "transfers": [
+        {
+          "from": "solid_infeed_conveyor",
+          "to": "solid_pallet",
+          "steps": []
+        }
+      ],
+      "camera": null,
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 700
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_robot_tcp",
+      "name": "tcp",
+      "parentId": "cf_robot_base",
+      "declaredBy": "modeller",
+      "robotRole": "tcp",
+      "frameRole": null,
+      "mountedOn": "flange",
+      "hand": null,
+      "robotModel": null,
+      "transfers": null,
+      "camera": null,
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 150
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_hand_camera",
+      "name": "hand_camera",
+      "parentId": "cf_robot_tcp",
+      "declaredBy": "modeller",
+      "robotRole": null,
+      "frameRole": null,
+      "mountedOn": null,
+      "hand": null,
+      "robotModel": null,
+      "transfers": null,
+      "camera": {
+        "fovHalfAngles": {
+          "horizontal": 0.6,
+          "vertical": 0.45
+        }
+      },
+      "translation": {
+        "x": 0,
+        "y": 80,
+        "z": -120
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "Solid",
+      "id": "solid_pallet",
+      "name": "Pallet",
+      "description": "Target pallet for stacking. 1100×900mm.",
+      "ifcClass": "IfcElementComponent",
+      "position": {
+        "x": 0,
+        "y": 900,
+        "z": 70
+      },
+      "orientation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "localCorners": [
+        {
+          "x": -550,
+          "y": -450,
+          "z": -70
+        },
+        {
+          "x": 550,
+          "y": -450,
+          "z": -70
+        },
+        {
+          "x": 550,
+          "y": 450,
+          "z": -70
+        },
+        {
+          "x": -550,
+          "y": 450,
+          "z": -70
+        },
+        {
+          "x": -550,
+          "y": -450,
+          "z": 70
+        },
+        {
+          "x": 550,
+          "y": -450,
+          "z": 70
+        },
+        {
+          "x": 550,
+          "y": 450,
+          "z": 70
+        },
+        {
+          "x": -550,
+          "y": 450,
+          "z": 70
+        }
+      ],
+      "flowNode": {
+        "kind": "pallet",
+        "arrangement": "stacked",
+        "moving": false
+      }
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_origin_pallet",
+      "name": "Origin",
+      "parentId": "solid_pallet",
+      "declaredBy": "modeller",
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "Solid",
+      "id": "solid_infeed_conveyor",
+      "name": "Infeed conveyor",
+      "description": "Brings cases in to the robot. A quarter turn (90°) from the pallet as seen from the robot base — the swing the measured rows start at.",
+      "ifcClass": "IfcTransportElement",
+      "position": {
+        "x": 1000,
+        "y": 0,
+        "z": 375
+      },
+      "orientation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "localCorners": [
+        {
+          "x": -400,
+          "y": -250,
+          "z": -375
+        },
+        {
+          "x": 400,
+          "y": -250,
+          "z": -375
+        },
+        {
+          "x": 400,
+          "y": 250,
+          "z": -375
+        },
+        {
+          "x": -400,
+          "y": 250,
+          "z": -375
+        },
+        {
+          "x": -400,
+          "y": -250,
+          "z": 375
+        },
+        {
+          "x": 400,
+          "y": -250,
+          "z": 375
+        },
+        {
+          "x": 400,
+          "y": 250,
+          "z": 375
+        },
+        {
+          "x": -400,
+          "y": 250,
+          "z": 375
+        }
+      ],
+      "flowNode": {
+        "kind": "conveyor",
+        "arrangement": "arranged",
+        "moving": false
+      }
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_origin_infeed_conveyor",
+      "name": "Origin",
+      "parentId": "solid_infeed_conveyor",
+      "declaredBy": "modeller",
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "Solid",
+      "id": "solid_box_1",
+      "name": "Stacked box 1",
+      "description": "A workpiece stacked on the pallet.",
+      "ifcClass": "IfcTransportElement",
+      "position": {
+        "x": -250,
+        "y": 700,
+        "z": 265
+      },
+      "orientation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "localCorners": [
+        {
+          "x": -200,
+          "y": -150,
+          "z": -125
+        },
+        {
+          "x": 200,
+          "y": -150,
+          "z": -125
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "z": -125
+        },
+        {
+          "x": -200,
+          "y": 150,
+          "z": -125
+        },
+        {
+          "x": -200,
+          "y": -150,
+          "z": 125
+        },
+        {
+          "x": 200,
+          "y": -150,
+          "z": 125
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "z": 125
+        },
+        {
+          "x": -200,
+          "y": 150,
+          "z": 125
+        }
+      ]
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_origin_box_1",
+      "name": "Origin",
+      "parentId": "solid_box_1",
+      "declaredBy": "modeller",
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "Solid",
+      "id": "solid_box_2",
+      "name": "Stacked box 2",
+      "description": "A workpiece stacked on the pallet.",
+      "ifcClass": "IfcTransportElement",
+      "position": {
+        "x": 250,
+        "y": 700,
+        "z": 265
+      },
+      "orientation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "localCorners": [
+        {
+          "x": -200,
+          "y": -150,
+          "z": -125
+        },
+        {
+          "x": 200,
+          "y": -150,
+          "z": -125
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "z": -125
+        },
+        {
+          "x": -200,
+          "y": 150,
+          "z": -125
+        },
+        {
+          "x": -200,
+          "y": -150,
+          "z": 125
+        },
+        {
+          "x": 200,
+          "y": -150,
+          "z": 125
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "z": 125
+        },
+        {
+          "x": -200,
+          "y": 150,
+          "z": 125
+        }
+      ]
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_origin_box_2",
+      "name": "Origin",
+      "parentId": "solid_box_2",
+      "declaredBy": "modeller",
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "Solid",
+      "id": "solid_box_3",
+      "name": "Stacked box 3",
+      "description": "A workpiece stacked on the pallet.",
+      "ifcClass": "IfcTransportElement",
+      "position": {
+        "x": -250,
+        "y": 1100,
+        "z": 265
+      },
+      "orientation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "localCorners": [
+        {
+          "x": -200,
+          "y": -150,
+          "z": -125
+        },
+        {
+          "x": 200,
+          "y": -150,
+          "z": -125
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "z": -125
+        },
+        {
+          "x": -200,
+          "y": 150,
+          "z": -125
+        },
+        {
+          "x": -200,
+          "y": -150,
+          "z": 125
+        },
+        {
+          "x": 200,
+          "y": -150,
+          "z": 125
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "z": 125
+        },
+        {
+          "x": -200,
+          "y": 150,
+          "z": 125
+        }
+      ]
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_origin_box_3",
+      "name": "Origin",
+      "parentId": "solid_box_3",
+      "declaredBy": "modeller",
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    },
+    {
+      "type": "Solid",
+      "id": "solid_box_4",
+      "name": "Stacked box 4",
+      "description": "A workpiece stacked on the pallet.",
+      "ifcClass": "IfcTransportElement",
+      "position": {
+        "x": 250,
+        "y": 1100,
+        "z": 265
+      },
+      "orientation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "localCorners": [
+        {
+          "x": -200,
+          "y": -150,
+          "z": -125
+        },
+        {
+          "x": 200,
+          "y": -150,
+          "z": -125
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "z": -125
+        },
+        {
+          "x": -200,
+          "y": 150,
+          "z": -125
+        },
+        {
+          "x": -200,
+          "y": -150,
+          "z": 125
+        },
+        {
+          "x": 200,
+          "y": -150,
+          "z": 125
+        },
+        {
+          "x": 200,
+          "y": 150,
+          "z": 125
+        },
+        {
+          "x": -200,
+          "y": 150,
+          "z": 125
+        }
+      ]
+    },
+    {
+      "type": "CoordinateFrame",
+      "id": "cf_origin_box_4",
+      "name": "Origin",
+      "parentId": "solid_box_4",
+      "declaredBy": "modeller",
+      "translation": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "sl_0_cell_footprint_robot_pedestal",
+      "sourceId": "ar_cell_footprint",
+      "targetId": "solid_robot_pedestal",
+      "jointType": null,
+      "semanticType": "contains",
+      "properties": {}
+    },
+    {
+      "id": "sl_1_cell_footprint_pallet",
+      "sourceId": "ar_cell_footprint",
+      "targetId": "solid_pallet",
+      "jointType": null,
+      "semanticType": "contains",
+      "properties": {}
+    },
+    {
+      "id": "sl_2_cell_footprint_infeed_conveyor",
+      "sourceId": "ar_cell_footprint",
+      "targetId": "solid_infeed_conveyor",
+      "jointType": null,
+      "semanticType": "contains",
+      "properties": {}
+    },
+    {
+      "id": "sl_3_robot_base_robot_mount",
+      "sourceId": "cf_robot_base",
+      "targetId": "cf_robot_pedestal_robot_mount",
+      "jointType": "fixed",
+      "semanticType": "fastened",
+      "properties": {
+        "note": "Robot fastened to the pedestal"
+      }
+    }
+  ],
+  "transformGraph": {
+    "nodes": [],
+    "edges": []
+  },
+  "unclaimedRelations": [
+    {
+      "subject": "solid_box_1",
+      "of": "solid_pallet",
+      "cell": "touching:+z",
+      "was": "above",
+      "properties": {
+        "note": "Stacked onto the pallet"
+      }
+    },
+    {
+      "subject": "solid_box_2",
+      "of": "solid_pallet",
+      "cell": "touching:+z",
+      "was": "above",
+      "properties": {
+        "note": "Stacked onto the pallet"
+      }
+    },
+    {
+      "subject": "solid_box_3",
+      "of": "solid_pallet",
+      "cell": "touching:+z",
+      "was": "above",
+      "properties": {
+        "note": "Stacked onto the pallet"
+      }
+    },
+    {
+      "subject": "solid_box_4",
+      "of": "solid_pallet",
+      "cell": "touching:+z",
+      "was": "above",
+      "properties": {
+        "note": "Stacked onto the pallet"
+      }
+    }
+  ]
+}

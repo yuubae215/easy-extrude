@@ -40,12 +40,12 @@ test('it survives layout → scene → layout, and only a line may say it', () =
   assert.deepEqual(scene.objects[0].traffic, { kind: 'people', width: 800 })
   const { dsl } = decompileLayout(scene)
   assert.deepEqual(dsl.entities[0].traffic, { kind: 'people', width: 800 })
-  const ok = new Ajv2020({ allErrors: true, strict: false }).compile(schemaOf('layout-1.1.schema.json'))
+  const ok = new Ajv2020({ allErrors: true, strict: false }).compile(schemaOf('layout-1.2.schema.json'))
   assert.equal(ok(dsl), true, JSON.stringify(ok.errors))
   assert.equal(validateLayoutDsl(dsl).valid, true)
   assert.equal(validateLayoutDsl(layout(line({ type: 'AnnotatedRegion' }))).valid, false)
   assert.equal(validateLayoutDsl(layout(line({ traffic: { kind: 'cars' } }))).valid, false)
-  for (const f of ['layout-1.1', 'context-0.7', 'scene-1.5']) {
+  for (const f of ['layout-1.2', 'context-0.8', 'scene-1.6']) {
     const found = []
     JSON.stringify(schemaOf(`${f}.schema.json`), (k, v) => { if (k === 'traffic') found.push(v.properties.kind.enum); return v })
     assert.deepEqual(found, [[...TRAFFIC_KINDS]], f)

@@ -433,7 +433,7 @@ test('loadContext reads a retired word into an unclaimed relation, holds the mov
   await svc.loadContext(old, VC)
   const held = svc.getDoc()
   assert.notStrictEqual(held, old, 'the moved document is held, so a save writes the new form')
-  assert.equal(held.specification.layout.version, 'layout/1.1')
+  assert.equal(held.specification.layout.version, 'layout/1.2')
   assert.ok(held.specification.layout.constraints.every(c => c.semanticType !== 'above'))
   assert.deepEqual(held.specification.layout.unclaimedRelations.at(-1),
     { subject: u.subject, of: u.of, cell: '_:above', was: 'above', properties: u.properties })

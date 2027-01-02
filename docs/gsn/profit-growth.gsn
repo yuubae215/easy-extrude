@@ -501,6 +501,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-274-choosing-a-hand-swaps-the-hand.gsn"
 
+                                    solution Adr275Tree
+                                    uuid 515248c8-5ff3-46a3-9288-894df1f256af
+                                    summary "ADR-275 の論証木 (top goal MountingIsReadFromTheTree) を吊る。何がどこに付いているかを座標系の親子だけで読め、ハンドを替えてもカメラは動かない。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-275-the-hand-and-the-camera-hang-from-the-flange.gsn"
+
                                     solution Adr272Tree
                                     uuid aca34e13-6ffe-4de3-8180-519f606c0d1f
                                     summary "ADR-272 の論証木 (top goal WhatIsLeftIsReadAndReached) を吊る。片付いていない物がいくつあるかが読め、押せば片付ける画面に着く。この木の goal ごとの証拠と鮮度は木の側が持つ"

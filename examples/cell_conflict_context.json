@@ -117,7 +117,7 @@
 
   "specification": {
     "layout": {
-      "version": "layout/1.0",
+      "version": "layout/1.2",
       "meta": {
         "name": "Robot cell conflict scenario — minimal layout",
         "description": "The admissible mounting zone from the mechanical engineer's 3D sketch, and the robot and camera placed by the decided values."
@@ -153,12 +153,18 @@
           "position": {"x": {"$decision": "d_cell_joint.v_robot_base_x"}, "y": 0, "z": 400}
         },
         {
+          "ref": "robot_base_flange",
+          "type": "CoordinateFrame",
+          "name": "Flange",
+          "robotRole": "flange",
+          "parentRef": "robot_base"
+        },
+        {
           "ref": "tcp",
           "type": "CoordinateFrame",
           "name": "tcp",
           "robotRole": "tcp",
-          "parentRef": "robot_base",
-          "mountedOn": "flange",
+          "parentRef": "robot_base_flange",
           "position": {"x": 0, "y": 0, "z": 150}
         },
         {
@@ -192,6 +198,7 @@
       { "from": "r_eoat_clearance", "to": "robot_zone", "kind": "constrains" },
       { "from": "d_cell_joint", "to": "robot_pedestal", "kind": "derives" },
       { "from": "d_cell_joint", "to": "robot_base", "kind": "derives" },
+      { "from": "d_cell_joint", "to": "robot_base_flange", "kind": "derives" },
       { "from": "d_cell_joint", "to": "tcp", "kind": "derives" },
       { "from": "r_cam_resolution", "to": "pick_table", "kind": "constrains" },
       { "from": "r_cam_resolution", "to": "workpiece", "kind": "constrains" },

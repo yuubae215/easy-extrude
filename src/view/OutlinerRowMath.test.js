@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { visibilityAffordance, menuAffordance, rowFacts, rowMark, ROW_MARKS, ROBOT_MARK, HAND_MARK, CAMERA_MARK, markOf, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows, foldRows, revealRow } from './OutlinerRowMath.js'
+import { visibilityAffordance, menuAffordance, rowFacts, rowMark, ROW_MARKS, ROBOT_MARK, FLANGE_MARK, HAND_MARK, CAMERA_MARK, markOf, LINK_MARK, PLACE_MARKS, rowMetrics, outlinerRows, foldRows, revealRow } from './OutlinerRowMath.js'
 import { PLACE_TYPES } from '../domain/PlaceTypeRegistry.js'
 
 // ── The glyph is the state ───────────────────────────────────────────────────
@@ -114,7 +114,7 @@ test('every sign a row wears has its words', () => {
 test('every row kind has a title and a mark no other kind has, colour aside', () => {
   const seen = new Map()
   const { Zone: _plate, ...places } = PLACE_MARKS   // Zone is the only region, so it keeps the region's plate
-  for (const [type, m] of Object.entries({ ...ROW_MARKS, ...places, robot: ROBOT_MARK, hand: HAND_MARK, camera: CAMERA_MARK, link: LINK_MARK })) {
+  for (const [type, m] of Object.entries({ ...ROW_MARKS, ...places, robot: ROBOT_MARK, flange: FLANGE_MARK, hand: HAND_MARK, camera: CAMERA_MARK, link: LINK_MARK })) {
     assert.ok(m.title, `${type} has no title`)
     assert.ok(m.paths?.length > 0 && !('glyph' in m), `${type} is drawn, never typed`)
     const shape = m.paths.join('|')
@@ -153,9 +153,10 @@ test('a robot is one row, by the name the screen calls it, and what it carries i
   assert.deepEqual(outlinerRows(items, []).map(r => [r.item.id, r.depth]), [['box', 0], ['b1', 0], ['t1', 1], ['b2', 0], ['t2', 1]])
 })
 
-test('a robot, a hand and a camera are drawn as what they are, not as a frame', () => {
+test('a robot, its flange, a hand and a camera are drawn as what they are, not as a frame', () => {
   const mark = (item, robot = false) => markOf({ item: { type: 'frame', ...item }, robot })
   assert.equal(mark({ robotRole: 'base' }, true), ROBOT_MARK)
+  assert.equal(mark({ robotRole: 'flange' }), FLANGE_MARK)
   assert.equal(mark({ robotRole: 'tcp' }), HAND_MARK)
   assert.equal(mark({ isCamera: true }), CAMERA_MARK)
   assert.equal(mark({}), ROW_MARKS.frame)

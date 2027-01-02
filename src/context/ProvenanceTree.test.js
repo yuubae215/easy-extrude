@@ -164,7 +164,7 @@ describe('entityRefsConstrainedByVariable — φ⁻¹ の逆向き (ADR-107 D5)'
   it('returns the entities a variable constrains (the chain a variable selection dims)', () => {
     // `robot_zone` は trace で `r_eoat_clearance` に繋がり、その要求が
     // `v_robot_base_x` を制約している。選択の連鎖はこの到達関係そのもの。
-    assert.deepEqual(entityRefsConstrainedByVariable(cell, 'v_robot_base_x'), ['imaging_camera', 'robot_base', 'robot_pedestal', 'robot_zone', 'tcp'])
+    assert.deepEqual(entityRefsConstrainedByVariable(cell, 'v_robot_base_x'), ['imaging_camera', 'robot_base', 'robot_base_flange', 'robot_pedestal', 'robot_zone', 'tcp'])
   })
 
   it('is the inverse of the `variables` recoverProvenance surfaces (one relation, two directions)', () => {

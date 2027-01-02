@@ -53,7 +53,7 @@
 
 import { ESTIMATE_KIND, estimateThroughput, cameraConfigurationFor, swingOf, azimuthJ1Error } from './throughputEstimate.js'
 import { mToMM } from './worldUnits.js'
-import { isRobotBaseFrame, isRobotTcpFrame } from './robotFrames.js'
+import { isRobotBaseFrame, isRobotFlangeFrame, isRobotTcpFrame } from './robotFrames.js'
 import { isViewerFrame } from './viewerFrame.js'
 import { taskNameOf, namesStillPossible, movingOf, pairPatternOfName, TASK_NAME_STATE } from './transferTask.js'
 
@@ -202,7 +202,7 @@ function hangsFrom(obj, ancestorId, byId) {
  * Why `endpoint` cannot be an end of a transfer of `robot`, or null when it can.
  * Asked when the end is CHOSEN (the panel's list and the writers), not on read.
  *
- *   - a robot's own frames (base / tcp of any robot) are not places, nor is a person (ADR-248 D3)
+ *   - a robot's own frames (base / flange / tcp of any robot) are not places, nor is a person (ADR-248 D3)
  *   - anything hanging from THIS robot moves with it — its azimuth from the base
  *     never changes, so no swing could be read off it
  *
@@ -213,7 +213,7 @@ function hangsFrom(obj, ancestorId, byId) {
  */
 export function transferEndpointRefusal(endpoint, robot, objects) {
   if (!endpoint) return 'it is not on the scene'
-  if (isRobotBaseFrame(endpoint) || isRobotTcpFrame(endpoint)) return 'a robot\'s own frame is not a place to pick at or put to'
+  if (isRobotBaseFrame(endpoint) || isRobotFlangeFrame(endpoint) || isRobotTcpFrame(endpoint)) return 'a robot\'s own frame is not a place to pick at or put to'
   if (isViewerFrame(/** @type {any} */ (endpoint))) return 'a person is not a place — name what they put it on'
   const byId = new Map([...(objects ?? [])].map(o => [o.id, o]))
   if (hangsFrom(endpoint, robot.baseFrame.id, byId)) return 'it moves with this robot, so the robot never swings toward it'

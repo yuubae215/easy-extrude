@@ -1,5 +1,5 @@
 {
-  "version": "layout/1.1",
+  "version": "layout/1.2",
   "meta": {
     "name": "Palletizing cell",
     "description": "A palletizing cell: a UR20 on a floor pedestal takes cases off an infeed conveyor and stacks them 2×2 on a pallet a quarter turn away. A hand camera on the wrist looks where the hand grasps. The robot declares the transfer (conveyor → pallet, palletize), so its panel shows the throughput estimate from the measured rows (ADR-178)."
@@ -48,22 +48,28 @@
       "position": { "x": 0, "y": 0, "z": 700 }
     },
     {
+      "ref": "robot_base_flange",
+      "type": "CoordinateFrame",
+      "name": "Flange",
+      "robotRole": "flange",
+      "parentRef": "robot_base"
+    },
+    {
       "ref": "robot_tcp",
       "type": "CoordinateFrame",
       "name": "tcp",
-      "description": "TCP of the palletizing robot — the interface shared by the robot and the gripper. position is the tool mounting (tool0 → tcp, flange frame); the default gripper is 150 mm along flange +Z (the same default as a robot added with Shift+A). Its world position is derived from the arm pose (ADR-151).",
+      "description": "TCP of the palletizing robot — the interface shared by the robot and the gripper. position is the tool mounting, from the flange it hangs under (tool0 → tcp); the default gripper is 150 mm along flange +Z (the same default as a robot added with Shift+A). Its world position is derived from the arm pose (ADR-151).",
       "robotRole": "tcp",
-      "parentRef": "robot_base",
-      "mountedOn": "flange",
+      "parentRef": "robot_base_flange",
       "position": { "x": 0, "y": 0, "z": 150 }
     },
     {
       "ref": "hand_camera",
       "type": "CoordinateFrame",
       "name": "hand_camera",
-      "description": "Hand camera on the wrist (ADR-164 D3). A child of the tcp with no rotation, so its line of sight (optical +Z) points the way the hand approaches (tcp +Z): it sees what the hand is about to grasp. Offset 80 mm beside the tool and 120 mm back toward the flange, so the gripper is not in the middle of the image. Riding this robot's tcp makes the camera configuration 'hand' (ADR-178 D5).",
-      "parentRef": "robot_tcp",
-      "position": { "x": 0, "y": 80, "z": -120 },
+      "description": "Hand camera on the wrist (ADR-164 D3). A child of the flange with no rotation (ADR-275), so its line of sight (optical +Z) points the way the hand approaches: it sees what the hand is about to grasp. 80 mm beside the tool and 30 mm out from the flange, so the gripper is not in the middle of the image, and another hand leaves it where it is. Riding this robot's flange makes the camera configuration 'hand' (ADR-178 D5).",
+      "parentRef": "robot_base_flange",
+      "position": { "x": 0, "y": 80, "z": 30 },
       "camera": { "fovHalfAngles": { "horizontal": 0.6, "vertical": 0.45 } }
     },
     {

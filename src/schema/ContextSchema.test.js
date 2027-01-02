@@ -1,7 +1,7 @@
 /**
  * Context DSL schema conformance + drift binding (ADR-064 Phase 2).
  *
- * The schema (schema/context-0.7.schema.json) is the SHAPE contract for the
+ * The schema (schema/context-0.8.schema.json) is the SHAPE contract for the
  * Context DSL — a closed, versioned JSON Schema artifact (PHILOSOPHY #29).
  * This suite proves:
  *
@@ -49,7 +49,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..')
 const readJson = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'))
 
-const schema = readJson('schema/context-0.7.schema.json')
+const schema = readJson('schema/context-0.8.schema.json')
 const ajv = new Ajv2020({ allErrors: true, strict: false })
 const validate = ajv.compile(schema)
 
@@ -64,7 +64,7 @@ const EXAMPLES = [
 // ── 1. Conformance: every bundled context example passes ─────────────────────
 
 for (const f of EXAMPLES) {
-  test(`${f} conforms to context-0.7 schema`, () => {
+  test(`${f} conforms to context-0.8 schema`, () => {
     const valid = validate(readJson(`examples/${f}`))
     assert.equal(valid, true, JSON.stringify(validate.errors, null, 2))
   })

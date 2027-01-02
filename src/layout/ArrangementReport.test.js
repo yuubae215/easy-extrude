@@ -118,9 +118,9 @@ const docWith = (arrangements, layout = template) => {
   return doc
 }
 
-test('a new document is written as context/0.7', () => {
-  assert.equal(CONTEXT_DSL_VERSION, 'context/0.7')
-  assert.equal(docFromLayout(template).version, 'context/0.7')
+test('a new document is written as context/0.8', () => {
+  assert.equal(CONTEXT_DSL_VERSION, 'context/0.8')
+  assert.equal(docFromLayout(template).version, 'context/0.8')
 })
 
 test('R15: a valid arrangement passes; its conflicts are reported beside R6\'s, not as errors', () => {

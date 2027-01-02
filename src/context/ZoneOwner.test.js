@@ -58,7 +58,7 @@ test('R16: a row names a zone of the layout, an actor or "none", once per zone',
 })
 
 test('the schema takes owners[] closed: {of, owner} and nothing else', () => {
-  const schema = JSON.parse(readFileSync(new URL('../../schema/context-0.7.schema.json', import.meta.url), 'utf8'))
+  const schema = JSON.parse(readFileSync(new URL('../../schema/context-0.8.schema.json', import.meta.url), 'utf8'))
   const validate = new Ajv2020({ strict: false }).compile(schema)
   assert.equal(validate({ version: 'context/0.7', owners: [{ of: 'assy', owner: 'ann' }] }), true)
   assert.equal(validate({ version: 'context/0.7', owners: [{ of: 'assy' }] }), false, 'owner is required — absence is the missing row, not an empty one')

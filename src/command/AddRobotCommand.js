@@ -1,9 +1,9 @@
 /**
- * AddRobotCommand — records adding a robot (base frame + tcp child) for undo/redo
+ * AddRobotCommand — records adding a robot (base frame, its flange and the tcp on it) for undo/redo
  * (ADR-090 Decision 2).
  *
- * A robot is a PAIR of entities, so undo has to take both away and redo has to
- * restore them in TF order (base first — the tcp is its child and cannot be
+ * A robot is a CHAIN of entities, so undo has to take both away and redo has to
+ * restore them in TF order (base first — a child cannot be
  * reattached under a parent that is not in the scene yet). One command owns that
  * pairing, rather than two independent frame commands that the undo stack could
  * interleave into a half-robot.
@@ -25,14 +25,14 @@
  */
 export function createAddRobotCommand(robot, service, onAfterUndo, onAfterRedo) {
   const base = robot.baseFrame
-  const tcp  = robot.tcpFrame
+  const held = [robot.flangeFrame, robot.tcpFrame].filter(Boolean)   // parent first
 
   return {
     label: `Add Robot "${robot.label}"`,
 
     execute() {
       service.reattachObject(base)          // parent first (TF order)
-      if (tcp) service.reattachObject(tcp)
+      for (const frame of held) service.reattachObject(frame)
       // No visibility call here: `reattachObject` re-composes on the way back in
       // (ADR-096), and the base's `explicit` axis survived the round trip — which
       // is what makes a redone robot reappear rather than come back invisible.
@@ -41,8 +41,7 @@ export function createAddRobotCommand(robot, service, onAfterUndo, onAfterRedo) 
 
     undo() {
       // Child first, so the tcp is never left pointing at a detached parent.
-      for (const frame of /** @type {import('../domain/CoordinateFrame.js').CoordinateFrame[]} */ ([tcp, base])) {
-        if (!frame) continue
+      for (const frame of /** @type {import('../domain/CoordinateFrame.js').CoordinateFrame[]} */ ([...held].reverse().concat(base))) {
         // The lifecycle primitive, NOT an axis write (ADR-096): after
         // detachObject the composition resolves through getObject() and can no
         // longer reach this frame, so it must be hidden first. Called

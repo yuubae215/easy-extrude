@@ -33,9 +33,9 @@ import { LONG_PRESS }        from '../view/LongPress.js'
 import { isOriginFrame, isOriginFrameName } from '../domain/originFrame.js'
 import { NO_RELATIONS } from '../view/RowRelations.js'
 import { inheritsPose } from '../domain/fixedJointFollowers.js'
-import { isRobotBaseFrame, isFlangeMountedTcp, isRobotTcpFrame, isLegacyBaseRelativeTcp, resolveRobots } from '../domain/robotFrames.js'
+import { isRobotBaseFrame, isFlangeMountedTcp, isRobotTcpFrame, isRobotFlangeFrame, isLegacyBaseRelativeTcp, resolveRobots, robotBaseAbove } from '../domain/robotFrames.js'
 import { carriedFrames, composePose } from '../domain/carriedFrames.js'
-import { DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason, toolMountOf } from '../domain/robotTool.js'
+import { FLANGE_HELD_REASON, DEFAULT_TOOL_MOUNT, toolMountEditBlockedReason, toolMountOf } from '../domain/robotTool.js'
 import { handOf } from '../domain/robotHand.js'
 import { resolveDragPlaneNormal } from './dragPlaneNormal.js'
 import { CLICK_TARGET_KIND } from '../domain/clickTarget.js'
@@ -1450,7 +1450,9 @@ export class AppController {
             tcpId:     r.tcpFrame?.id ?? null,
             // WHICH ARM the robot declares (ADR-179 D1) — null = undeclared.
             model:     r.baseFrame.robotModel ?? null,
-            mountedOn: r.tcpFrame?.mountedOn ?? null,
+            flangeId:  r.flangeFrame?.id ?? null,
+            tcpOn:     r.tcpFrame?.parentId ?? null,
+            sceneFlange: r.flangeFrame ? mm(this._service.worldPoseOf(r.flangeFrame.id)?.position) : null,
             mount:     toolMountOf(r),
             sceneTcp:  r.tcpFrame ? mm(this._service.worldPoseOf(r.tcpFrame.id)?.position) : null,
             marker:    this._sceneView?.robotStages?.tcpMarkerWorldPosition(r.id) ?? null,
@@ -1459,7 +1461,7 @@ export class AppController {
             joints:    this._sceneView?.robotStages?.jointWorldPositions(r.id) ?? null,
           })),
           tcpFrames:  frames.length,
-          legacyTcpFrames: frames.filter(isLegacyBaseRelativeTcp).length,
+          legacyTcpFrames: frames.filter(f => isLegacyBaseRelativeTcp(f, this._scene.getObject(f.parentId))).length,
           selectedCandidateTcp: wire
             ? (([x, y, z]) => ({ x, y, z }))(mPointToMM(wire.position))
             : null,
@@ -1536,8 +1538,8 @@ export class AppController {
         // A flange-mounted tcp's pixels are its arm's marker (ADR-151), not its
         // own frame view — report THOSE, or the probe would call an honest row a liar.
         drawn:      isFlangeMountedTcp(o)
-          ? (this._sceneView?.robotStages?.isVisible(o.parentId) === true &&
-             this._sceneView.robotStages.tcpMarkerWorldPosition(o.parentId) !== null)
+          ? (this._sceneView?.robotStages?.isVisible(this._robotBaseIdOf(o)) === true &&
+             this._sceneView.robotStages.tcpMarkerWorldPosition(this._robotBaseIdOf(o)) !== null)
           : (o.meshView?.group?.visible ?? o.meshView?.cuboid?.visible ?? null),
       })),
       // Read-only selection snapshot (ADR-099) — the E2E guard for the round
@@ -1668,28 +1670,33 @@ export class AppController {
     }
   }
 
+  /** The id of the robot a frame hangs from, or null. */
+  _robotBaseIdOf(frame) { return robotBaseAbove(frame, id => this._scene.getObject(id))?.id ?? null }
+
   /**
-   * What hangs on a hand — a wrist camera with its view — is drawn from the hand the arm SHOWS.
+   * What hangs on a flange — the hand, a hand camera with its view — is drawn from the flange the arm SHOWS.
    * `_updateWorldPoses` puts it at the arm at rest, and there it stays for everything that reads a
-   * pose; only the drawing follows (ADR-214). A hidden arm shows no hand, so nothing follows it; a
+   * pose; only the drawing follows (ADR-214, ADR-275). A hidden arm shows no flange, so nothing follows it; a
    * frame being moved stands where the move is computed.
    * @param {import('../domain/robotFrames.js').Robot} robot
    * @param {{carried: Map<string, import('../domain/carriedFrames.js').Pose>}|null} tried  while values are tried together
    */
   _drawCarried(robot, tried) {
     const stages = this._sceneView.robotStages
-    const hand = robot.tcpFrame && stages.isVisible(robot.id) ? stages.tcpMarkerWorldPose(robot.id) : null
-    if (!hand || this._opState.is(S_GRAB_ACTIVE) || this._opState.is(S_ROTATE_ACTIVE)) return
-    const carried = tried?.carried ?? carriedFrames(robot.tcpFrame.id, [...this._scene.objects.values()]
+    const flange = robot.flangeFrame && stages.isVisible(robot.id) ? stages.flangeWorldPose(robot.id) : null
+    if (!flange || this._opState.is(S_GRAB_ACTIVE) || this._opState.is(S_ROTATE_ACTIVE)) return
+    robot.flangeFrame.meshView.updatePosition(flange.position)
+    robot.flangeFrame.meshView.updateRotation(flange.quaternion)
+    const carried = tried?.carried ?? carriedFrames(robot.flangeFrame.id, [...this._scene.objects.values()]
       .filter(o => o instanceof CoordinateFrame).map(f => ({ id: f.id, parentId: f.parentId, position: f.translation, rotation: f.rotation })))
     for (const [id, pose] of carried) {
       const frame = this._scene.getObject(id)
       if (!frame?.meshView) continue
-      const { position: p, rotation: q } = composePose({ position: hand.position, rotation: hand.quaternion }, pose)
+      const { position: p, rotation: q } = composePose({ position: flange.position, rotation: flange.quaternion }, pose)
       const at = new THREE.Vector3(p.x, p.y, p.z)
       frame.meshView.updatePosition(at)
       frame.meshView.updateRotation(new THREE.Quaternion(q.x, q.y, q.z, q.w))
-      frame.meshView.updateConnectionLine(this._carriedAt.get(frame.parentId) ?? hand.position)
+      frame.meshView.updateConnectionLine(this._carriedAt.get(frame.parentId) ?? flange.position)
       this._carriedAt.set(id, at)
     }
   }
@@ -2273,6 +2280,11 @@ export class AppController {
     // refused ("Scene must contain at least one object"), which left the empty
     // state unreachable and the first-move guidance with nothing to answer.
 
+    if (isRobotFlangeFrame(target)) {
+      this._uiView.showToast(FLANGE_HELD_REASON, { type: 'warn' })
+      return
+    }
+
     if (target instanceof CoordinateFrame && !RoleService.canEdit(target)) {
       this._uiView.showToast(
         `This frame was declared by a ${target.declaredBy}. Switch to that role to edit it.`,
@@ -2292,7 +2304,7 @@ export class AppController {
         const remaining = this._robots().length - 1
         this._uiView.showConfirmDialog(
           `Delete robot "${robot.label}"?\n` +
-          (robot.hasTcp ? `Its tcp frame is deleted with it. ` : '') +
+          (robot.hasTcp ? `What is on its flange is deleted with it. ` : '') +
           (remaining === 0
             ? 'The scene will have no robot, and grasp search stays disabled until you add one.'
             : `${remaining} robot${remaining > 1 ? 's' : ''} will remain.`),

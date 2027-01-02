@@ -17,7 +17,7 @@ import { toNDC }           from '../model/CuboidModel.js'
 import { CLICK_TARGET_KIND, chooseClickTarget } from '../domain/clickTarget.js'
 import { isOriginFrame } from '../domain/originFrame.js'
 import { isContainer } from '../domain/hollowBody.js'
-import { resolveRobots } from '../domain/robotFrames.js'
+import { isRobotFlangeFrame, resolveRobots } from '../domain/robotFrames.js'
 
 export class HitTestService {
   /**
@@ -199,7 +199,9 @@ export class HitTestService {
   resolveClickTarget() {
     // Each entity is raycast exactly once — that is the expensive half of a
     // pointer event. The two frame kinds split the frames between them.
-    const frame      = this.hitAnyCoordinateFrame(f => !isOriginFrame(f))
+    // The flange is where the arm and the hand meet: a press there means one of them, and
+    // its own row in the list selects it (ADR-275). The tap box around it would cover the hand.
+    const frame      = this.hitAnyCoordinateFrame(f => !isOriginFrame(f) && !isRobotFlangeFrame(f))
     const origin     = this.hitAnyCoordinateFrame(isOriginFrame)
     const solid      = this.hitAnyObject()
     const robot      = this.hitRobotStage()

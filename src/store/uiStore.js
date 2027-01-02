@@ -189,7 +189,7 @@ export const useUIStore = create((set, get) => ({
   // Flat array in insertion order; React renders via DFS pre-order traversal.
   // Item shape: { id, name, type, parentId, visible, locked,
   //               ifcClass, placeType, linked:{asSource,asTarget,poseFrom},
-  //               robotRole:'base'|'tcp'|null }
+  //               robotRole:'base'|'flange'|'tcp'|null }
   outlinerItems: [],
   outlinerActiveId: null,
   outlinerDrawerOpen: false,

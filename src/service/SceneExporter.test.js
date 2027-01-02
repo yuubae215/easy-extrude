@@ -26,7 +26,7 @@ import { KNOWN_TYPES, parseImportJson } from './SceneImporter.js'
 import { serializeScene } from './SceneSerializer.js'
 
 const conforms = new Ajv2020({ allErrors: true, strict: false })
-  .compile(JSON.parse(readFileSync(new URL('../../schema/scene-1.5.schema.json', import.meta.url), 'utf8')))
+  .compile(JSON.parse(readFileSync(new URL('../../schema/scene-1.6.schema.json', import.meta.url), 'utf8')))
 
 const at = (x, y, z) => new Vector3(x, y, z)
 const views = /** @type {any} */ (null)
@@ -45,7 +45,7 @@ function everyKind() {
   const ends = [new Vertex('m_v0', at(0, 0, 0)), new Vertex('m_v1', at(3, 4, 0))]
   const base = Object.assign(new CoordinateFrame('base', 'Robot', null, null), {
     robotRole: 'base', robotModel: 'ur5e', transfers: [{ from: 'box', to: 'floor', steps: [{ kind: 'process' }] }] })
-  const tcp = Object.assign(new CoordinateFrame('tcp', 'tcp', 'base', null), { robotRole: 'tcp', mountedOn: 'flange', hand: { kind: 'suction' } })
+  const tcp = Object.assign(new CoordinateFrame('tcp', 'tcp', 'base', null), { robotRole: 'tcp', hand: { kind: 'suction' } })
   const camera = Object.assign(new CoordinateFrame('camera', 'camera', 'box', null), {
     camera: { fovHalfAngles: { horizontal: 0.5, vertical: 0.4 } }, declaredBy: 'integrator', frameRole: 'viewer' })
   camera.translation.set(0.12345678, 0, 5)
@@ -97,7 +97,7 @@ test('what the writer writes is what the schema says, with every word said and w
   plain.addObject(/** @type {any} */ (new CoordinateFrame('f', 'Frame', null, null)))
   plain.addObject(/** @type {any} */ (new Solid('s', 'Box', boxCorners.map((c, i) => new Vertex(`s_v${i}`, at(...c))), views)))
   for (const scene of [everyKind(), plain])
-    assert.equal(conforms({ version: '1.5', ...said(scene) }), true, JSON.stringify(conforms.errors?.filter(e => e.keyword !== 'const'), null, 1))
+    assert.equal(conforms({ version: '1.6', ...said(scene) }), true, JSON.stringify(conforms.errors?.filter(e => e.keyword !== 'const'), null, 1))
 })
 
 test('a kind nobody knows, a thing without an id and a link that says nothing are counted, not just left out', () => {

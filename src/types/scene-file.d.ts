@@ -1,4 +1,4 @@
-/** Made from schema/scene-1.5.schema.json by `pnpm gen:types` (ADR-245). Change the schema, not this file. */
+/** Made from schema/scene-1.6.schema.json by `pnpm gen:types` (ADR-245). Change the schema, not this file. */
 
 export type Object =
   | Solid
@@ -39,13 +39,13 @@ export type FaceRef = ElementRef & {
 export type Base64Buffer = string;
 
 /**
- * Shape contract for the /api/scenes persistence payload (SceneSerializer v1.5, ADR-015/016/038; ADR-064 Phase 3). Designed on the Blender datablock principle: the GRAPH SKELETON (objects with typed refs, SpatialLink edges, transformGraph nodes/edges) is protected with additionalProperties:false; bulk GEOMETRY (ImportedMesh position/normal/index buffers) rides as an opaque base64 blob leaf whose envelope is validated but whose contents are not (semantic sanity is the consumer's THREE.Mesh contract). The BFF stamps `version`. The MEANING contract (ref resolution across objects/links/graph) is deferred to the domain reconstruct path, not expressed here.
+ * Shape contract for the /api/scenes persistence payload (SceneSerializer v1.6, ADR-015/016/038; ADR-064 Phase 3). Designed on the Blender datablock principle: the GRAPH SKELETON (objects with typed refs, SpatialLink edges, transformGraph nodes/edges) is protected with additionalProperties:false; bulk GEOMETRY (ImportedMesh position/normal/index buffers) rides as an opaque base64 blob leaf whose envelope is validated but whose contents are not (semantic sanity is the consumer's THREE.Mesh contract). The BFF stamps `version`. The MEANING contract (ref resolution across objects/links/graph) is deferred to the domain reconstruct path, not expressed here.
  */
 export interface SceneDTO {
   /**
    * Scene JSON version. Bound to SCENE_JSON_VERSION; stamped by the BFF on write.
    */
-  version: "1.5";
+  version: "1.6";
   objects: Object[];
   links?: Link[];
   unclaimedRelations?: UnclaimedRelation[];
@@ -74,7 +74,7 @@ export interface Solid {
     rotation: Quaternion;
   } | null;
   /**
-   * ADR-181 S1: mirrors layout-1.1 `entity.flowNode` (the scene keeps it as stored). null/absent = not declared a node.
+   * ADR-181 S1: mirrors layout-1.2 `entity.flowNode` (the scene keeps it as stored). null/absent = not declared a node.
    */
   flowNode?: {
     /**
@@ -125,7 +125,7 @@ export interface Quaternion {
   w: number;
 }
 /**
- * ADR-155 D2: the inside of a tray, open at the top. Mirrors layout-1.1 `entity.innerDimensions`. Absent = a solid body.
+ * ADR-155 D2: the inside of a tray, open at the top. Mirrors layout-1.2 `entity.innerDimensions`. Absent = a solid body.
  */
 export interface Vec31 {
   x: number;
@@ -165,15 +165,15 @@ export interface CoordinateFrame {
   parentId?: string | null;
   declaredBy?: string | null;
   /**
-   * Declared role inside a robot's TF tree (ADR-090): 'base' | 'tcp' | null. Robot identity is the entity carrying this role, not the frame's name, so a scene can hold N robots.
+   * Declared role inside a robot's TF tree (ADR-090): 'base' | 'flange' | 'tcp' | null. The translation/rotation of a flange are the arm's at rest: written, and worked out again on load, never read (ADR-275). Robot identity is the entity carrying this role, not the frame's name, so a scene can hold N robots.
    */
-  robotRole?: "base" | "tcp" | null;
+  robotRole?: "base" | "flange" | "tcp" | null;
   /**
    * ADR-168 D2: a frame's declared role outside any robot. 'viewer' = a person's standpoint that front/back/left/right are seen from (+X its front, +Y its left). null/absent = an ordinary frame.
    */
   frameRole?: "viewer" | null;
   /**
-   * ADR-151: what a robot tcp's translation/rotation are measured from. 'flange' = they ARE the tool mount (tool0 -> tcp), the interface the robot and its end effector share; the scene composes the tcp's world pose as base ∘ flange-at-rest ∘ mount. null/absent on every other frame, and on a pre-ADR-151 tcp (base-relative rest pose), which the scene-entry upgrade replaces with the default mount and announces.
+   * ADR-151: what a robot tcp's translation/rotation are measured from. 'flange' = they ARE the tool mount (tool0 -> tcp), the interface the robot and its end effector share; the scene composes the tcp's world pose as base ∘ flange-at-rest ∘ mount. null/absent on every other frame, and on a pre-ADR-151 tcp (base-relative rest pose), which the scene-entry upgrade replaces with the default mount and announces. Written by files from before ADR-275, for a tcp under the BASE; now the tcp hangs under the flange itself, and a file that says it is moved there on load.
    */
   mountedOn?: "flange" | null;
   /**
@@ -211,7 +211,7 @@ export interface CoordinateFrame {
     };
   } | null;
   /**
-   * ADR-152 D3: WHAT a robot grasps with — only on a robot tcp (`robotRole: tcp`, `mountedOn: flange`), the interface the robot and its end effector share. The hand's kind, its grasp-gate parameters and, optionally, its SHAPE (a housing + two fingers, or a housing + a cup), in the Layout length unit (mm) in the FLANGE frame (+Z out of the flange face, jaws closing along ±X). The wire `gripper`, the arm's drawn tool and the hand preview are all derived from this one declaration. null/absent = the hand is UNDECLARED (never filled in with a default on read). The shape is optional; when declared it must agree with the tool mount (jaw: body length ≤ mount ≤ body + finger length; cup: mount = body length + cupHeight) or the search stops with the reason. Structural validity per kind (body+fingers / body+cupHeight together) is checked by the front's resolver, which reports a malformed hand rather than dropping it.
+   * ADR-152 D3: WHAT a robot grasps with — only on a robot tcp (`robotRole: tcp`), the interface the robot and its end effector share. The hand's kind, its grasp-gate parameters and, optionally, its SHAPE (a housing + two fingers, or a housing + a cup), in the Layout length unit (mm) in the FLANGE frame (+Z out of the flange face, jaws closing along ±X). The wire `gripper`, the arm's drawn tool and the hand preview are all derived from this one declaration. null/absent = the hand is UNDECLARED (never filled in with a default on read). The shape is optional; when declared it must agree with the tool mount (jaw: body length ≤ mount ≤ body + finger length; cup: mount = body length + cupHeight) or the search stops with the reason. Structural validity per kind (body+fingers / body+cupHeight together) is checked by the front's resolver, which reports a malformed hand rather than dropping it.
    */
   hand?: {
     kind: "parallelJaw" | "suction";

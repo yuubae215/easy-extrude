@@ -1194,15 +1194,17 @@ The onboarding tour (`uiStore.tour`, quest card + anchor pulse) is the one delib
 
 ## A Robot's TCP Stores Only the Tool Mount; Its World Pose Is Derived (ADR-151)
 
-**Rule.** A robot `tcp` frame declared `mountedOn:'flange'` stores exactly one fact: the tool mount `tool0 → tcp` (translation mm + rotation, in the FLANGE frame). It is the interface the robot (IK target) and the gripper (grasp point) share, so it stays a named entity that Context relations can point at. Everything else about it is derived:
+**Rule.** A robot is a chain of ordinary frames, base → flange → what it carries (ADR-275). The `flange` (`robotRole:'flange'`, one per robot, child of the base) stores nothing: the arm says where it is. A `tcp` frame hangs from it and stores exactly one fact: the tool mount `tool0 → tcp` (translation mm + rotation, in the FLANGE frame). It is the interface the robot (IK target) and the gripper (grasp point) share, so it stays a named entity that Context relations can point at. Everything else about it is derived:
 
-- world pose = base ∘ `FLANGE_REST_POSE` (URDF FK at rest, injected) ∘ mount — composed ONLY in `SceneService._throughFlange`;
+- the flange's own pose = `FLANGE_REST_POSE` (URDF FK at rest, injected) — written ONLY by `SceneService._holdFlange`, each pass of `_updateWorldPoses`; the tcp's world pose is then the ordinary composition of its parents;
 - `robot.toolLength` / `robot.tcpOrientation` on the wire — from `toolMountOf(robot)` and that world pose (`GraspController._resolveRobotDeclaration`);
 - the drawn tool and TCP marker — `RobotStage._attachTool`, children of `wrist_3_link`, from the same mount (`RobotStageSet.setToolMount`, synced per frame).
 
 **Do / don't.**
-- Ask `isFlangeMountedTcp` / `isLegacyBaseRelativeTcp` / `isTcpMountedOn` (`domain/robotFrames.js`); never compare `mountedOn` inline — `src/IdentityContainment.test.js` fails the build.
-- A tcp WITHOUT `mountedOn` is the pre-ADR-151 shape (base-relative rest pose). Only `_upgradeLegacyRobotFrames` reads it: it resets the value to `DEFAULT_TOOL_MOUNT`, keeps the entity/id/relations, and emits `robotTcpMountReset(count)` (toasted). Do not convert the old value.
+- "What does this robot carry" and "where is it from the flange" are asked of `domain/armMounting.js` (`tcpOfRobot`, `robotHolding`, `poseOnFlange`) in a document and of `resolveRobots` / `robotBaseAbove` in the scene. Never test `parentRef === robot`: the flange stands between, and a camera may hang from the flange or from the hand.
+- A file from before ADR-275 has no flange. It is added in one place per side: `openedLayout` / `openedDoc` (`layout/OpenedLayout.js`, which every reader of a layout goes through) and `_upgradeLegacyRobotFrames` (a scene). `mountedOn` is read there and never written — `src/IdentityContainment.test.js` fails a comparison anywhere else.
+- An attachment or a bracket is not an entity: its thickness is part of the hand's or the camera's pose on the flange (ADR-275 D3).
+- A tcp under the BASE without `mountedOn` is the pre-ADR-151 shape (base-relative rest pose). Only `_upgradeLegacyRobotFrames` reads it: it resets the value to `DEFAULT_TOOL_MOUNT`, keeps the entity/id/relations, and emits `robotTcpMountReset(count)` (toasted). Do not convert the old value.
 - Stage 1 (DEF-045): every hand-edit entrance (grab, drag, R, N-panel fields, re-parent, mobile toolbar) asks `toolMountEditBlockedReason` and shows its reason; a non-axial mount or a robot with no tcp stops grasp search via `toolMountGap` — never `?? TOOL_LENGTH_M` / `?? 0`.
 - The tcp frame view is never drawn (`applyEntityVisibility`); its `explicit` axis is derived from the robot base, and `setExplicitVisible` announces the derived change so the row follows the arm.
 

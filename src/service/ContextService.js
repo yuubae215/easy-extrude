@@ -54,7 +54,8 @@ import { isLookPlace } from '../domain/lookPlace.js'
 import { isPutPlace } from '../domain/putPlace.js'
 import { resolveHand } from '../domain/robotHand.js'
 import { isRobotModelId } from '../domain/robotModel.js'
-import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn, robotNameOf } from '../domain/robotFrames.js'
+import { isRobotBaseFrame, isRobotFlangeFrame, isRobotTcpFrame, robotNameOf } from '../domain/robotFrames.js'
+import { poseOnFlange, robotHolding, tcpOfRobot } from '../domain/armMounting.js'
 import { cameraDeclarationOf } from '../domain/visionCamera.js'
 import { carriedFrames } from '../domain/carriedFrames.js'
 import { validateContext } from '../context/ContextValidator.js'
@@ -109,8 +110,8 @@ import { keyCardinality, signatureFor } from '../context/Keyring.js'
 import { buildWhyTree, recoverProvenance, entityRefsConstrainedByVariable } from '../context/ProvenanceTree.js'
 import { narrateProvenance, narrateWhyTree } from '../context/ProvenanceNarrative.js'
 import { compileLayout, buildRefMap, linkIdForConstraint } from '../layout/LayoutCompiler.js'
-import { SCENE_JSON_VERSION, LAYOUT_DSL_VERSION } from '../layout/LayoutDslSchema.js'
-import { migrateDocRelations } from '../layout/LegacyRelations.js'
+import { SCENE_JSON_VERSION } from '../layout/LayoutDslSchema.js'
+import { openedDoc } from '../layout/OpenedLayout.js'
 import { reportArrangements } from '../layout/ArrangementReport.js'
 
 
@@ -121,7 +122,7 @@ import { reportArrangements } from '../layout/ArrangementReport.js'
  * @returns {Record<string, string>}
  */
 const screenNamesOf = (entities) => Object.fromEntries(entities.flatMap(e => {
-  const base = isRobotBaseFrame(e) ? e : isRobotTcpFrame(e) ? entities.find(b => b.ref === e.parentRef && isRobotBaseFrame(b)) : null
+  const base = isRobotBaseFrame(e) ? e : isRobotTcpFrame(e) ? entities.find(b => b.ref === robotHolding(entities, e)) : null
   if (base) return [[e.ref, robotNameOf(base)]]
   return e.name && isScreenMadeRef(e.ref) ? [[e.ref, e.name]] : []
 }))
@@ -335,12 +336,13 @@ export class ContextService extends EventEmitter {
    */
   async loadContext(source, viewContext) {
     // A retired relation word (`above` / `adjacent`) in the layout is read into
-    // an unclaimed relation, its trace following it (ADR-168 S2-2). The document
-    // held from here on is the moved one, so a save writes the new form.
+    // an unclaimed relation, its trace following it (ADR-168 S2-2), and a robot with no
+    // flange gets one (ADR-275). The document held from here on is the moved one, so a
+    // save writes the new form.
     const file = splitFile(source)
     if (isWithoutDocument(file)) return this.replaceWithScene(file.onScreen, viewContext, { opened: true })
     const { doc: said, onScreen } = file
-    const { doc } = migrateDocRelations(said, LAYOUT_DSL_VERSION)
+    const doc = openedDoc(said)
     const validatorResult = this._validate(doc)
     if (!validatorResult.valid) {
       throw invalidDocument(validatorResult.errors)
@@ -1112,14 +1114,16 @@ export class ContextService extends EventEmitter {
    * Nothing is judged here and nothing is written.
    * @param {import('../context/ManyTrial.js').Values} values
    * @returns {{things: import('../context/ValueTrial.js').TrialThing[], tools: {ref: string, mount: object, hand: object|null, carried: Map<string, import('../domain/carriedFrames.js').Pose>}[]}}
-   *   `carried` — what hangs on the hand, by ref, measured from it
+   *   `carried` — what hangs on the flange, the hand and a hand camera, by ref, measured from it
    */
   drawnWith(values) {
     const tried = withValues(this._doc, values)
     const entities = layoutForChecks(tried)?.entities ?? []
     const frames = entities.map(e => ({ id: e.ref, parentId: e.parentRef ?? null, position: e.position, rotation: e.rotation }))
-    const tools = entities.filter(e => isRobotTcpFrame({ ...e, parentId: e.parentRef ?? null }) && isTcpMountedOn(e.mountedOn))
-      .map(e => ({ ref: e.ref, mount: { translation: e.position, rotation: e.rotation ?? { x: 0, y: 0, z: 0, w: 1 } }, hand: resolveHand(e.hand).hand ?? null, carried: carriedFrames(e.ref, frames) }))
+    const tools = entities.filter(isRobotFlangeFrame).flatMap(flange => {
+      const tcp = tcpOfRobot(entities, flange.parentRef), on = tcp && poseOnFlange(entities, tcp)
+      return on ? [{ ref: tcp.ref, mount: { translation: on.position, rotation: on.rotation }, hand: resolveHand(tcp.hand).hand ?? null, carried: carriedFrames(flange.ref, frames) }] : []
+    })
     return { things: changedThings(this._doc, tried), tools }
   }
 

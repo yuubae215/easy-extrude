@@ -56,7 +56,7 @@ test('the validator refuses an unknown word and a node that is not a Solid, with
 })
 
 test('the layout schema accepts the declaration and refuses a malformed one', () => {
-  const validate = new Ajv2020({ allErrors: true, strict: false }).compile(readJson('schema/layout-1.1.schema.json'))
+  const validate = new Ajv2020({ allErrors: true, strict: false }).compile(readJson('schema/layout-1.2.schema.json'))
   assert.equal(validate(layoutWithNodes()), true, JSON.stringify(validate.errors, null, 2))
   for (const bad of [{ kind: 'shelf' }, { arrangement: 'random' }, { moving: 'yes' }, { task: 'palletize' }]) {
     const dsl = readJson('examples/factory_layout.json')
@@ -66,7 +66,7 @@ test('the layout schema accepts the declaration and refuses a malformed one', ()
 })
 
 test('the three schemas\' node words are the domain\'s one vocabulary', () => {
-  for (const file of ['schema/layout-1.1.schema.json', 'schema/scene-1.5.schema.json', 'schema/context-0.7.schema.json']) {
+  for (const file of ['schema/layout-1.2.schema.json', 'schema/scene-1.6.schema.json', 'schema/context-0.8.schema.json']) {
     const found = []
     JSON.stringify(readJson(file), (k, v) => {
       if (k === 'flowNode') found.push(v.properties)

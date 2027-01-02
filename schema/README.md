@@ -9,8 +9,8 @@ shape contract with `additionalProperties:false` and a version field
 
 | Schema | Wire form | Source of vocabulary |
 |--------|-----------|----------------------|
-| `layout-1.1.schema.json`  | `layout/1.0`–`layout/1.1` (ADR-045, ADR-055, ADR-168 S2-2, ADR-258) | `src/layout/LayoutDslSchema.js` |
-| `context-0.7.schema.json` | `context/0.1`–`context/0.7` (ADR-046, ADR-049, ADR-053, ADR-104, ADR-165, ADR-168, ADR-195, ADR-226, ADR-243, ADR-244, ADR-256, ADR-258) | `src/context/ContextDslSchema.js` |
+| `layout-1.2.schema.json`  | `layout/1.0`–`layout/1.2` (ADR-045, ADR-055, ADR-168 S2-2, ADR-258, ADR-275) | `src/layout/LayoutDslSchema.js` |
+| `context-0.8.schema.json` | `context/0.1`–`context/0.8` (ADR-046, ADR-049, ADR-053, ADR-104, ADR-165, ADR-168, ADR-195, ADR-226, ADR-243, ADR-244, ADR-256, ADR-258, ADR-275) | `src/context/ContextDslSchema.js` |
 
 ## Shape vs. meaning
 
@@ -43,9 +43,9 @@ no second definition that can silently drift.
 ## Validating an instance
 
 ```bash
-node schema/tools/validate.mjs layout-1.1  examples/factory_layout.json
-node schema/tools/validate.mjs context-0.7 examples/cell_robotics_context.json
-cat my-doc.json | node schema/tools/validate.mjs context-0.7 -
+node schema/tools/validate.mjs layout-1.2  examples/factory_layout.json
+node schema/tools/validate.mjs context-0.8 examples/cell_robotics_context.json
+cat my-doc.json | node schema/tools/validate.mjs context-0.8 -
 ```
 
 `pnpm test` (the CI gate) runs the conformance + drift tests automatically —
@@ -57,7 +57,7 @@ Each `context/0.x` is a strict additive superset of the prior, so **one** file
 covers the whole range and the older file is deleted in the same commit that
 adds the newer one (`context-0.4.schema.json` → `context-0.5.schema.json`,
 ADR-104 → `context-0.6.schema.json`, ADR-165 → `context-0.7.schema.json`,
-ADR-168). Keeping both would leave two artifacts answering the same question
+ADR-168 → `context-0.8.schema.json`, ADR-275). Keeping both would leave two artifacts answering the same question
 for the same document — and the older one would keep passing, quietly, for
 documents it no longer describes fully.
 
@@ -72,6 +72,10 @@ it has to pass through the loader first. The scene JSON took the same step
 1.5 says what a `MeasureLine` measures (ADR-213). An older one without it is
 read as the distance of two points. An `ImportedMesh` may also say `rotation`
 (ADR-217 D9); without it the shape is not turned, so the version stays.
+
+layout/1.2, context/0.8 and scene 1.6 put a robot's hand under its flange, a frame of its own
+(ADR-275). The schemas still accept the older form, a tcp under the base with `mountedOn: "flange"`;
+every loader seats it on a flange (`OpenedLayout`, and for a scene the scene-entry upgrade).
 
 ## Files of older versions
 

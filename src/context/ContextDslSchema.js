@@ -151,18 +151,22 @@
  *                           which row of the equipment list an arm, a hand or a camera is:
  *                           `{model: "OnRobot RG2", rev: 2}`. The numbers stay on the entity,
  *                           so the list never changes a project (context/Equipment.js; R19).
+ *
+ * context/0.8 (ADR-275): a robot's hand and hand camera hang under its flange, an entity of its
+ * own (`robotRole: 'flange'`, no position: the arm says it). An older document's hand is moved
+ * there on load (layout/OpenedLayout.js).
  */
 
 import { PROPOSAL_STATE, PROPOSAL_REF_PREFIX } from './Proposal.js'
 import { AGENDA_STATE, AGENDA_REF_PREFIX } from './Agenda.js'
 
-export const CONTEXT_DSL_VERSION = 'context/0.7'
+export const CONTEXT_DSL_VERSION = 'context/0.8'
 
 /**
  * Accepted input versions — each is an additive superset of the prior, except
  * that 0.6 stops *writing* the legacy role below (it is still read).
  */
-export const SUPPORTED_VERSIONS = ['context/0.1', 'context/0.2', 'context/0.3', 'context/0.4', 'context/0.5', 'context/0.6', 'context/0.7']
+export const SUPPORTED_VERSIONS = ['context/0.1', 'context/0.2', 'context/0.3', 'context/0.4', 'context/0.5', 'context/0.6', 'context/0.7', 'context/0.8']
 
 /**
  * Actor job functions (職能 — "who is this person"). Whether the actor stands

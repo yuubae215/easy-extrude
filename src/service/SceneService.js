@@ -67,7 +67,7 @@ import {
   visibilityKindOf, defaultExplicit, composeVisibility,
 } from '../view/VisibilityAxes.js'
 import {
-  ROBOT_ROLE, TCP_MOUNTED_ON, Robot, isRobotRole, isRobotBaseFrame, isTcpMountedOn,
+  ROBOT_ROLE, Robot, isRobotFlangeFrame, robotBaseAbove, nextRobotFlangeName, isRobotRole, isRobotBaseFrame, isTcpMountedOn,
   isFlangeMountedTcp, isLegacyBaseRelativeTcp, isRobotTcpFrame,
   resolveRobots, robotBaseSeedPose, nextRobotBaseName, nextRobotTcpName,
 } from '../domain/robotFrames.js'
@@ -1146,7 +1146,7 @@ export class SceneService extends EventEmitter {
     if (parent instanceof CoordinateFrame) {
       const cached = this._worldPoseCache.get(parent.id)
       if (!cached) return new Quaternion()
-      return this._throughFlange(frame, parent, cached.position.clone(), cached.quaternion.clone()).quaternion
+      return cached.quaternion.clone()
     }
     // Solid parent
     return parent.orientation.clone()
@@ -1165,7 +1165,7 @@ export class SceneService extends EventEmitter {
     if (parent instanceof CoordinateFrame) {
       const cached = this._worldPoseCache.get(parent.id)
       if (!cached) return new Vector3()
-      return this._throughFlange(frame, parent, cached.position.clone(), cached.quaternion.clone()).position
+      return cached.position.clone()
     }
     // Solid parent: ADR-040 _position is the authoritative exact centroid (PHILOSOPHY #24).
     // Never use avg(corners) — FP rounding accumulates each frame and causes slow divergence.
@@ -1173,35 +1173,17 @@ export class SceneService extends EventEmitter {
   }
 
   /**
-   * The frame a child's stored transform is measured FROM, given its parent's
-   * world pose (ADR-151). For every frame but one that is the parent itself. A
-   * flange-mounted tcp stores the TOOL MOUNT (`tool0 → tcp`), so it is measured
-   * from its robot's flange: base ∘ flange-at-rest. The arm's joint edges are not
-   * in the scene tree, and their rest-pose composition enters it here and only
-   * here — derived from the injected URDF pose on every call, never stored.
-   *
-   * Pure over its arguments (returns new objects; mutates nothing it is handed
-   * beyond the clones the callers pass in).
-   *
-   * @param {CoordinateFrame} frame
-   * @param {object} parent
-   * @param {import('three').Vector3} parentWorldPos
-   * @param {import('three').Quaternion} parentWorldQuat
-   * @returns {{position: import('three').Vector3, quaternion: import('three').Quaternion}}
+   * Put a robot's flange where its arm holds it at rest (ADR-275): the one place its pose is
+   * written. The arm's joints are not in the scene tree, so the URDF pose enters the tree
+   * here; whatever hangs on the flange is then an ordinary child. Without an arm (no model
+   * said, or no table injected) the flange is at the base (ADR-179 D4).
+   * @param {CoordinateFrame} flange
+   * @param {CoordinateFrame} base
    */
-  _throughFlange(frame, parent, parentWorldPos, parentWorldQuat) {
-    if (!isFlangeMountedTcp(frame) || !isRobotBaseFrame(parent)) {
-      return { position: parentWorldPos, quaternion: parentWorldQuat }
-    }
-    // The flange of the arm THIS robot is (ADR-179 D4) — no arm (undeclared
-    // model, or no table injected) composes the tcp at the base.
-    const f = this._flangeAtRest(parent) ?? NO_ARM_FLANGE_POSE
-    const offset = new Vector3(f.position.x, f.position.y, f.position.z).applyQuaternion(parentWorldQuat)
-    const flangeQuat = new Quaternion(f.quaternion.x, f.quaternion.y, f.quaternion.z, f.quaternion.w)
-    return {
-      position:   parentWorldPos.clone().add(offset),
-      quaternion: parentWorldQuat.clone().multiply(flangeQuat),
-    }
+  _holdFlange(flange, base) {
+    const { position: p, quaternion: q } = this._flangeAtRest(base) ?? NO_ARM_FLANGE_POSE
+    flange.translation.set(p.x, p.y, p.z)
+    flange.rotation.set(q.x, q.y, q.z, q.w)
   }
 
   /**
@@ -1265,10 +1247,9 @@ export class SceneService extends EventEmitter {
       if (parent instanceof CoordinateFrame) {
         const cached = this._worldPoseCache.get(parent.id)
         if (!cached) continue               // parent not yet resolved (shouldn't happen after sort)
-        // A flange-mounted tcp is measured from the flange, not the base (ADR-151).
-        const from = this._throughFlange(frame, parent, cached.position.clone(), cached.quaternion.clone())
-        parentWorldPos  = from.position
-        parentWorldQuat = from.quaternion
+        if (isRobotFlangeFrame(frame)) this._holdFlange(frame, parent)
+        parentWorldPos  = cached.position.clone()
+        parentWorldQuat = cached.quaternion.clone()
       } else {
         // Solid parent: ADR-040 _position is the authoritative exact centroid (PHILOSOPHY #24).
         // Clone so that downstream applyQuaternion / add calls never mutate the Solid's own Vector3.
@@ -1373,8 +1354,11 @@ export class SceneService extends EventEmitter {
     if (!pose) return null
     const f = isRobotBaseFrame(obj) ? this._flangeAtRest(obj) : null
     const flange = f && new Vector3(f.position.x, f.position.y, f.position.z).applyQuaternion(pose.quaternion).add(pose.position)
-    return new FrameOrigin(obj, pose.position, this._model.getObject(obj.parentId), flange)
+    return new FrameOrigin(obj, pose.position, isFlangeMountedTcp(obj) ? this._robotBaseOf(obj) : this._model.getObject(obj.parentId), flange)
   }
+
+  /** The base of the robot this frame hangs from, or null. @param {CoordinateFrame} frame */
+  _robotBaseOf(frame) { return robotBaseAbove(frame, id => this._model.getObject(id)) }
 
   /** Where the flange of the arm on `base` is at rest, from the base; null without an arm (ADR-179 D4). */
   _flangeAtRest(base) {
@@ -4567,7 +4551,7 @@ export class SceneService extends EventEmitter {
   setFrameCamera(frameId, camera) {
     const frame = this._model.objects.get(frameId)
     if (!(frame instanceof CoordinateFrame)) return false
-    if (isRobotBaseFrame(frame) || isRobotTcpFrame(frame)) return false
+    if (isRobotBaseFrame(frame) || isRobotFlangeFrame(frame) || isRobotTcpFrame(frame)) return false
     const becameCamera = !isCameraFrame(frame) && camera != null
     frame.camera = camera == null ? null : JSON.parse(JSON.stringify(camera))
     _syncCameraFrustum(frame)
@@ -4647,38 +4631,44 @@ export class SceneService extends EventEmitter {
     for (const robot of this.getRobots()) {
       const base = robot.baseFrame
       const tcp  = robot.tcpFrame
+      const before151 = isLegacyBaseRelativeTcp(tcp, tcp && this._model.getObject(tcp.parentId))
       this._setRobotRole(base, ROBOT_ROLE.BASE)
+      // A file from before ADR-275 has no flange. Its tcp said its place from there already.
+      const flange = robot.flangeFrame ?? this._addFlange(base)
       if (!tcp) continue
       this._setRobotRole(tcp, ROBOT_ROLE.TCP)
-      if (!isLegacyBaseRelativeTcp(tcp)) continue
-      // Legacy scene (tcp saved as a world-parented frame before the TF-tree
-      // revision, ADR-085): re-home it under its base through the one re-parent
-      // entry, so `frameReparented` reaches the Outliner (原則 #1/#18). Its pose
-      // is replaced just below, so the world pose reparentFrame preserves does
-      // not matter — and it must run BEFORE `mountedOn` is set, after which
-      // re-parenting a tcp is refused.
-      if (tcp.parentId === null && tcp.id !== base.id) this.reparentFrame(tcp.id, base.id)
-      tcp.mountedOn = TCP_MOUNTED_ON.FLANGE
+      if (tcp.parentId === null || tcp.parentId === base.id) {
+        tcp.parentId = flange.id
+        this.emit('frameReparented', { id: tcp.id, newParentId: flange.id })
+      }
+      tcp.mountedOn = null   // said by what it hangs from, from now on
+      this._announceTcpAxisOf(tcp)
+      if (!before151) continue
       tcp.translation.set(DEFAULT_TOOL_MOUNT.translation.x, DEFAULT_TOOL_MOUNT.translation.y, DEFAULT_TOOL_MOUNT.translation.z)
       tcp.rotation.set(DEFAULT_TOOL_MOUNT.rotation.x, DEFAULT_TOOL_MOUNT.rotation.y, DEFAULT_TOOL_MOUNT.rotation.z, DEFAULT_TOOL_MOUNT.rotation.w)
-      this._announceTcpAxisOf(tcp)
       reset++
     }
     if (reset > 0) this.emit('robotTcpMountReset', reset)
     return reset
   }
 
+  /** The flange of a robot that has none yet: child of its base, never without it (ADR-275). */
+  _addFlange(base) {
+    const flange = this.createCoordinateFrame(base.id, nextRobotFlangeName(this._model.objects.values()), null)
+    this._setRobotRole(flange, ROBOT_ROLE.FLANGE)
+    this._holdFlange(flange, base)
+    return flange
+  }
+
   /**
-   * Adds one robot to the scene: a world-parented base frame + its tcp child,
-   * both carrying their declared `robotRole` (ADR-090 Decision 1). The single
+   * Adds one robot to the scene: a world-parented base frame, its flange and the tcp
+   * on it, all carrying their declared `robotRole` (ADR-090 Decision 1). The single
    * authoritative way a robot comes into existence (原則 #1) — the boot seed, the
    * Add menu and undo/redo all go through here.
    *
    * The base lands at the ADR-083 default pose, offset per robot already present
    * so a second arm does not spawn inside the first. The tcp is a CHILD of the
-   * base in the scene (that pairs it with its robot) and stores the TOOL MOUNT
-   * (`tool0 → tcp`, ADR-151): `_updateWorldPoses` composes it through the flange
-   * at rest, so the tool point defaults to the tip of the drawn tool, not the
+   * flange and stores the TOOL MOUNT (`tool0 → tcp`, ADR-151), so the tool point defaults to the tip of the drawn tool, not the
    * flange (the pre-ADR-151 seed stood 150 mm short) and not the base.
    *
    * Every robot born here is `userAdded` and therefore VISIBLE (ADR-096
@@ -4716,12 +4706,12 @@ export class SceneService extends EventEmitter {
     // base rather than an ordinary frame, and the kind decides the default.
     this.declareExplicitVisible(base, VISIBILITY_ENTRY.USER_ADDED)
 
-    const tcp = this.createCoordinateFrame(base.id, nextRobotTcpName(objects), null)
+    const flange = this._addFlange(base)
+    const tcp = this.createCoordinateFrame(flange.id, nextRobotTcpName(objects), null)
     if (tcp) {
       this._setRobotRole(tcp, ROBOT_ROLE.TCP)
       // The tcp is the robot/gripper interface: its transform is the TOOL MOUNT
       // (`tool0 → tcp`), measured from the flange (ADR-151).
-      tcp.mountedOn = TCP_MOUNTED_ON.FLANGE
       const m = DEFAULT_TOOL_MOUNT
       tcp.translation.set(m.translation.x, m.translation.y, m.translation.z)
       tcp.rotation.set(m.rotation.x, m.rotation.y, m.rotation.z, m.rotation.w)
@@ -4735,7 +4725,7 @@ export class SceneService extends EventEmitter {
       this._announceTcpAxisOf(tcp)
     }
 
-    return new Robot(base, tcp ?? null)
+    return new Robot(base, tcp ?? null, flange)
   }
 
   /**
@@ -4746,7 +4736,7 @@ export class SceneService extends EventEmitter {
    * unchanged role emits nothing.
    *
    * @param {CoordinateFrame} frame
-   * @param {'base'|'tcp'|null} role
+   * @param {'base'|'flange'|'tcp'|null} role
    */
   _setRobotRole(frame, role) {
     if (!frame || frame.robotRole === role) return
@@ -4798,8 +4788,8 @@ export class SceneService extends EventEmitter {
 
   /**
    * Emit `explicitVisibilityChanged` for every flange-mounted tcp whose derived
-   * axis reads through `frame` — the frame itself if it is one, else its tcp
-   * children. The obligation belongs to the write that changes the answer
+   * axis reads through `frame` — the frame itself if it is one, else the tcp of
+   * the robot it is the base of. The obligation belongs to the write that changes the answer
    * (原則 #32), not to whoever remembers to refresh the row.
    * @param {object|null|undefined} frame
    */
@@ -4807,7 +4797,7 @@ export class SceneService extends EventEmitter {
     if (!frame) return
     const tcps = isFlangeMountedTcp(frame)
       ? [frame]
-      : [...this._model.objects.values()].filter(o => o.parentId === frame.id && isFlangeMountedTcp(o))
+      : [...this._model.objects.values()].filter(o => isFlangeMountedTcp(o) && this._robotBaseOf(o) === frame)
     for (const tcp of tcps) this.emit('explicitVisibilityChanged', tcp.id, this._explicitVisibleOf(tcp))
   }
 
@@ -4948,7 +4938,7 @@ export class SceneService extends EventEmitter {
     // DERIVED from its base's rather than stored: a row that said "hidden" over
     // a drawn marker would be ADR-096 G1 broken again.
     if (isFlangeMountedTcp(obj)) {
-      const base = this._model.getObject(obj.parentId)
+      const base = this._robotBaseOf(obj)
       return base ? this._explicitVisibleOf(base) : false
     }
     if (this._explicitVisible.has(obj)) return this._explicitVisible.get(obj)
@@ -5037,9 +5027,9 @@ function _restoreRobotRole(frame, dto, remapId = id => id) {
   if (isRobotRole(dto.robotRole)) frame.robotRole = dto.robotRole
   // ADR-168 D2: a declared viewer. Unknown / absent stays null (原則 #31).
   if (isFrameRole(dto.frameRole)) frame.frameRole = dto.frameRole
-  // ADR-151: what the tcp's transform is measured from. Absent / unknown stays
-  // null — the pre-ADR-151 shape the scene-entry upgrade replaces, never a
-  // silently assumed mount (原則 #31).
+  // ADR-151, files from before ADR-275: a tcp under the base says it is measured from the
+  // flange. Absent / unknown stays null — the pre-ADR-151 shape. The scene-entry upgrade
+  // reads it, hangs the tcp on the flange and clears it.
   if (isTcpMountedOn(dto.mountedOn)) frame.mountedOn = dto.mountedOn
   // ADR-152 D3: the hand is restored AS STORED — a malformed one stays malformed
   // (the panel says why) rather than being dropped to "undeclared", and an absent

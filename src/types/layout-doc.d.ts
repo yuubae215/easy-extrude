@@ -1,4 +1,4 @@
-/** Made from schema/layout-1.1.schema.json by `pnpm gen:types` (ADR-245). Change the schema, not this file. */
+/** Made from schema/layout-1.2.schema.json by `pnpm gen:types` (ADR-245). Change the schema, not this file. */
 
 /**
  * Public schema for Layout DSL v1.0 (ADR-045, ADR-055). This is the SHAPE contract: it fixes the closed set of fields and the enum vocabularies. Cross-reference resolution, ref uniqueness, and other MEANING checks stay in LayoutValidator.js (ADR-064 Phase 2). additionalProperties:false makes an unknown field a rejection, mirroring the grasp-contract discipline (PHILOSOPHY #29).
@@ -7,7 +7,7 @@ export interface LayoutDSL {
   /**
    * Layout DSL version. Bound to SUPPORTED_LAYOUT_VERSIONS by the drift test; writers write LAYOUT_DSL_VERSION (layout/1.1). A layout/1.0 document conforms once its retired relation words are moved (ADR-168 S2-2).
    */
-  version: "layout/1.0" | "layout/1.1";
+  version: "layout/1.0" | "layout/1.1" | "layout/1.2";
   meta?: Meta;
   /**
    * Placement strategy for unpositioned entities. Bound to VALID_STRATEGIES.
@@ -49,15 +49,15 @@ export interface Entity {
    */
   parentRef?: string;
   /**
-   * Declared role of a CoordinateFrame inside a robot's TF tree (ADR-090): 'base' = world-parented root (where the arm stands), 'tcp' = its tool-point child. This is what makes a robot identifiable as an ENTITY rather than by the magic name `robot_base`, so a scene can carry N robots. Absent = an ordinary frame belonging to no robot.
+   * Declared role of a CoordinateFrame inside a robot's TF tree (ADR-090): 'base' = world-parented root (where the arm stands), 'tcp' = its tool-point child. This is what makes a robot identifiable as an ENTITY rather than by the magic name `robot_base`, so a scene can carry N robots. Absent = an ordinary frame belonging to no robot. 'flange' (ADR-275) = the face of the arm the hand is bolted to: one per robot, child of its base. It says no position: the arm says where it is. The tcp and a hand camera hang under it.
    */
-  robotRole?: "base" | "tcp";
+  robotRole?: "base" | "flange" | "tcp";
   /**
    * ADR-168 D2: a CoordinateFrame's declared role outside any robot. 'viewer' = a person's standpoint that front/back/left/right are seen from: +X is the way it faces, +Y its left (REP-103). Not on a robot base/tcp or a vision camera, and world-parented for now (no parentRef). 0..N per scene; a relative direction always names its viewer, even when there is one. Absent = an ordinary frame.
    */
   frameRole?: "viewer";
   /**
-   * ADR-151: what a robot tcp's `position`/`rotation` are measured from. 'flange' = they ARE the tool mount (tool0 -> tcp) — the end effector's own fact and the interface the robot and its end effector share; the world pose is derived (base ∘ flange-at-rest ∘ mount), never stored. Absent on a pre-ADR-151 tcp, whose base-relative value the importer replaces with the default mount and announces (the entity and every relation to it survive).
+   * ADR-151: what a robot tcp's `position`/`rotation` are measured from. 'flange' = they ARE the tool mount (tool0 -> tcp) — the end effector's own fact and the interface the robot and its end effector share; the world pose is derived (base ∘ flange-at-rest ∘ mount), never stored. Absent on a pre-ADR-151 tcp, whose base-relative value the importer replaces with the default mount and announces (the entity and every relation to it survive). Written by files from before ADR-275, for a tcp under the BASE; now the tcp hangs under the flange itself, and a file that says it is moved there on load.
    */
   mountedOn?: "flange";
   /**
@@ -95,7 +95,7 @@ export interface Entity {
     };
   };
   /**
-   * ADR-152 D3: WHAT a robot grasps with — only on a robot tcp (`robotRole: tcp`, `mountedOn: flange`), the interface the robot and its end effector share. The hand's kind, its grasp-gate parameters and, optionally, its SHAPE (a housing + two fingers, or a housing + a cup), in the Layout length unit (mm) in the FLANGE frame (+Z out of the flange face, jaws closing along ±X). The wire `gripper`, the arm's drawn tool and the hand preview are all derived from this one declaration. Absent = the hand is UNDECLARED (never filled in with a default on read). The shape is optional; when declared it must agree with the tool mount (jaw: body length ≤ mount ≤ body + finger length; cup: mount = body length + cupHeight) or the search stops with the reason. Structural validity per kind (body+fingers / body+cupHeight together) is checked by the front's resolver, which reports a malformed hand rather than dropping it.
+   * ADR-152 D3: WHAT a robot grasps with — only on a robot tcp (`robotRole: tcp`), the interface the robot and its end effector share. The hand's kind, its grasp-gate parameters and, optionally, its SHAPE (a housing + two fingers, or a housing + a cup), in the Layout length unit (mm) in the FLANGE frame (+Z out of the flange face, jaws closing along ±X). The wire `gripper`, the arm's drawn tool and the hand preview are all derived from this one declaration. Absent = the hand is UNDECLARED (never filled in with a default on read). The shape is optional; when declared it must agree with the tool mount (jaw: body length ≤ mount ≤ body + finger length; cup: mount = body length + cupHeight) or the search stops with the reason. Structural validity per kind (body+fingers / body+cupHeight together) is checked by the front's resolver, which reports a malformed hand rather than dropping it.
    */
   hand?: {
     kind: "parallelJaw" | "suction";

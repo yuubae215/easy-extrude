@@ -471,7 +471,7 @@ const SUPPORT_LABELS = new Map([
 // 2026-12-05: 48 → 64。ADR-178 (Proposed — 処理能力は配置が描く旋回角から見積もる) の木の 16 goal
 // (段 3 / 論理の決定 7 / 計算機の決定 2 / 判断待ち 2 / 受け入れた崩れ 2)。起票と同時に吊ったので証拠は未来形。
 // 満期はどれも機械可読 — 12 個は PATH (src/domain/throughputEstimate.test.js・src/view/ThroughputEstimateMath.test.js)、
-// 2 個は GREP schema/layout-1.1.schema.json::ADR-178、判断待ち 2 個と崩れ 1 個は ADR-178 本文の GREP
+// 2 個は GREP schema/layout-1.2.schema.json::ADR-178、判断待ち 2 個と崩れ 1 個は ADR-178 本文の GREP
 // (当事者の回答・3 点目の実測を本文に書いた日に発火) — G3 は動かない。段 S1〜S3 の実装で 50 前後へ戻る。
 // 2026-12-06: 64 → 63。ADR-178 の判断待ち 2 つ (実測の機種とカメラ構成 / 90° 未満の扱い) が当事者の返事で
 // 決着し木から消えて −2、D8 (行の機種条件は機種カタログの id — 満期 GREP src/domain/robotModel.js::UR20) で +1。
@@ -915,7 +915,8 @@ if (outsideCi.length > 0) {
 // 2027-01-02: ADR-272 — 未解決の数をスマホで読む待ちを 1 つ足した (10 → 11)。
 // 2027-01-02: ADR-273 — 通る案をスマホで見比べる待ちを 1 つ足した (11 → 12)。
 // 2027-01-02: ADR-274 — ハンドをスマホで替える待ちを 1 つ足した (12 → 13)。Unresolved (01-24) と同じ見本で続けて試せる。
-const OWNER_TRIAL_BASELINE = 13
+// 2027-01-02: ADR-275 — 一覧のフランジをスマホで読む待ちを 1 つ足した (13 → 14)。ADR-274 の試しの続きに読める。
+const OWNER_TRIAL_BASELINE = 14
 const trials = []
 for (const tree of trees) {
   for (const n of readGsn(join(GSN_DIR, tree))) {

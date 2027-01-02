@@ -2,7 +2,7 @@
 
 どのデータがどこにあり、何が何を指すかを 1 枚にまとめたものです。図の言葉と欄の名前が実際のデータと違えば、`src/DataModelDoc.test.js` が落ちます。
 
-欄の全部と意味は、スキーマが正本です: [要件](../schema/context-0.7.schema.json)、[配置](../schema/layout-1.1.schema.json)、[シーン](../schema/scene-1.5.schema.json)。
+欄の全部と意味は、スキーマが正本です: [要件](../schema/context-0.8.schema.json)、[配置](../schema/layout-1.2.schema.json)、[シーン](../schema/scene-1.6.schema.json)。
 
 ## 1. どこに何があるか
 
@@ -143,7 +143,7 @@ erDiagram
   }
   CoordinateFrame["台・ロボット・カメラ・人"] {
     string ref
-    string robotRole "ロボットの根元か手先か"
+    string robotRole "ロボットの根元・フランジ・手先のどれか"
     string frameRole "人の立ち位置か"
     object camera "カメラなら"
     object hand "手先の道具"

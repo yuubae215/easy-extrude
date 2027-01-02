@@ -96,7 +96,7 @@
   ],
   "specification": {
     "layout": {
-      "version": "layout/1.0",
+      "version": "layout/1.2",
       "meta": {
         "name": "Instrument demo minimal layout",
         "description": "Robot pedestal, pick table, place conveyor and TCP teach points."
@@ -131,12 +131,18 @@
           }
         },
         {
+          "ref": "robot_base_flange",
+          "type": "CoordinateFrame",
+          "name": "Flange",
+          "robotRole": "flange",
+          "parentRef": "robot_base"
+        },
+        {
           "ref": "tcp",
           "type": "CoordinateFrame",
           "name": "tcp",
           "robotRole": "tcp",
-          "parentRef": "robot_base",
-          "mountedOn": "flange",
+          "parentRef": "robot_base_flange",
           "position": {
             "x": 0,
             "y": 0,
@@ -247,6 +253,11 @@
       {
         "from": "f_robot",
         "to": "robot_base",
+        "kind": "derives"
+      },
+      {
+        "from": "f_robot",
+        "to": "robot_base_flange",
         "kind": "derives"
       },
       {

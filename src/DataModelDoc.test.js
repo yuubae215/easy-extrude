@@ -13,7 +13,7 @@ import { VALID_ENTITY_TYPES } from './layout/LayoutDslSchema.js'
 import { HEADER_VERB, menuFor } from './view/HeaderEntrances.js'
 
 const json = (/** @type {string} */ file) => JSON.parse(readFileSync(repoPath(file), 'utf8'))
-const context = json('schema/context-0.7.schema.json'), layout = json('schema/layout-1.1.schema.json'), scene = json('schema/scene-1.5.schema.json')
+const context = json('schema/context-0.8.schema.json'), layout = json('schema/layout-1.2.schema.json'), scene = json('schema/scene-1.6.schema.json')
 const page = readFileSync(repoPath('docs/DATA_MODEL.md'), 'utf8')
 const [, requirements, placed] = [...page.matchAll(/```mermaid\n([\s\S]*?)```/g)].map(m => m[1])
 const section = (/** @type {number} */ n) => page.split(/^## /m)[n]

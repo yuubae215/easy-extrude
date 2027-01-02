@@ -178,7 +178,7 @@ export const openApiSpec = {
         required: ['version', 'entities'],
         description: 'Layout DSL v1.1 — declarative 5W1H scene composition request (ADR-045). layout/1.0 is still read.',
         properties: {
-          version:  { type: 'string', enum: ['layout/1.0', 'layout/1.1'], example: 'layout/1.1' },
+          version:  { type: 'string', enum: ['layout/1.0', 'layout/1.1', 'layout/1.2'], example: 'layout/1.2' },
           meta: {
             type: 'object',
             properties: {
@@ -244,9 +244,9 @@ export const openApiSpec = {
       },
       SceneV13: {
         type: 'object',
-        description: 'SceneSerializer v1.5 JSON — compatible with SceneImporter.parseImportJson()',
+        description: 'SceneSerializer v1.6 JSON — compatible with SceneImporter.parseImportJson()',
         properties: {
-          version:        { type: 'string', example: '1.5' },
+          version:        { type: 'string', example: '1.6' },
           objects:        { type: 'array', items: { type: 'object' }, description: 'Solid / CoordinateFrame / Annotated* DTOs' },
           links:          { type: 'array', items: { type: 'object' }, description: 'SpatialLink DTOs' },
           transformGraph: { $ref: '#/components/schemas/TransformGraph' },
@@ -269,7 +269,7 @@ export const openApiSpec = {
         required: ['layoutVersion', 'graspSearch'],
         properties: {
           contractVersion: { type: 'integer', example: 1, description: 'Optional; if present it must match the canonical contractVersion or the BFF returns 400.' },
-          layoutVersion:   { type: 'string', example: 'layout/1.1', description: 'Layout DSL schema version this declaration targets (references the public schema; not redefined).' },
+          layoutVersion:   { type: 'string', example: 'layout/1.2', description: 'Layout DSL schema version this declaration targets (references the public schema; not redefined).' },
           graspSearch: {
             type: 'object',
             description: 'graspSearch declaration. Detailed shape owned by the Layout DSL schema named by layoutVersion; intentionally open here.',
@@ -468,7 +468,7 @@ export const openApiSpec = {
     '/layout/compile': {
       post: {
         tags: ['Layout'],
-        summary: 'Compile Layout DSL → SceneSerializer v1.5 JSON (stateless)',
+        summary: 'Compile Layout DSL → SceneSerializer v1.6 JSON (stateless)',
         description: [
           'Pure compilation: no DB write. Returns a scene JSON compatible with',
           '`SceneImporter.parseImportJson()` and `SceneService.importFromJson()`.',
@@ -491,7 +491,7 @@ export const openApiSpec = {
               schema: { $ref: '#/components/schemas/LayoutCompileRequest' },
               example: {
                 dsl: {
-                  version: 'layout/1.1',
+                  version: 'layout/1.2',
                   meta: { name: 'Example' },
                   strategy: 'linear',
                   strategyOptions: { axis: '+X', spacing: 3000 },
@@ -509,7 +509,7 @@ export const openApiSpec = {
         },
         responses: {
           200: {
-            description: 'SceneSerializer v1.5 JSON — pass directly to importFromJson()',
+            description: 'SceneSerializer v1.6 JSON — pass directly to importFromJson()',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/SceneV13' },
@@ -582,7 +582,7 @@ export const openApiSpec = {
             'application/json': {
               schema: { $ref: '#/components/schemas/GraspSearchRequest' },
               example: {
-                layoutVersion: 'layout/1.1',
+                layoutVersion: 'layout/1.2',
                 graspSearch: { objectiveWeights: { reach: 0.6, clearance: 0.4 }, topN: 5 },
               },
             },

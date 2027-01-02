@@ -13,8 +13,8 @@ import { expandAll } from './outlinerRows.js'
  * THREE's composed matrices, so intent alone cannot pass.
  *
  * The two positions compared are computed by INDEPENDENT paths:
- *   - `sceneTcp` — SceneService's TF composition: base ∘ flange-at-rest (the
- *     pure URDF FK in `robotics/UrdfChain.js`) ∘ the stored mount;
+ *   - `sceneTcp` — SceneService's TF composition: base ∘ flange (written each
+ *     frame from the arm at rest, the pure URDF FK in `robotics/UrdfChain.js`) ∘ the stored mount;
  *   - `marker`   — the marker RobotStage hung on `wrist_3_link` of the arm
  *     URDFLoader built, at the mount, read back from THREE.
  * They agree only if the one mount is the one source both read.
@@ -87,7 +87,10 @@ test('the TCP marker stands where the scene composes the tcp — in both drawing
   // or a leftover base-relative one would show here even if it resolved to no robot.
   expect(s.tcpFrames, 'tcp ロールの実体の個数').toBe(1)
   expect(s.legacyTcpFrames, 'base 相対の旧形式 tcp が生まれた').toBe(0)
-  expect(s.robots[0].mountedOn).toBe('flange')
+  // The hand hangs from the robot's flange, which stands where the arm ends (ADR-275).
+  expect(s.robots[0].flangeId).not.toBeNull()
+  expect(s.robots[0].tcpOn).toBe(s.robots[0].flangeId)
+  expect(dist(s.robots[0].sceneFlange, s.robots[0].sceneTcp)).toBeCloseTo(150, 1)
   expect(s.robots[0].mount).toEqual({ translation: { x: 0, y: 0, z: 150 }, rotation: { x: 0, y: 0, z: 0, w: 1 } })
   expectMarkersOnTcp(s, 1)
 

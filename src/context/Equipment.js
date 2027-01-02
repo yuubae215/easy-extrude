@@ -19,7 +19,8 @@ import { CAMERA_DEVICE_PRESETS, HAND_DEVICE_PRESETS_BY_KIND } from './DevicePres
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { factPathsIn, markerOf, navigate, valuesForChecks } from './LayoutReferences.js'
 import { DRIVE, HAND_BODY_KIND, HAND_LOOK, HAND_STATE, JAW_DRIVES, handMountGap, resolveHand } from '../domain/robotHand.js'
-import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
+import { isRobotBaseFrame, isRobotTcpFrame } from '../domain/robotFrames.js'
+import { robotHolding } from '../domain/armMounting.js'
 import { ROBOT_MODELS, isRobotModelId } from '../domain/robotModel.js'
 import { CAMERA_STATE, cameraDeclarationOf, cameraSensingOf } from '../domain/visionCamera.js'
 
@@ -241,7 +242,7 @@ export const kindOf = (entity) => (isRobotBaseFrame(entity) ? EQUIPMENT_KIND.ARM
 const entitiesOf = (/** @type {ContextDoc} */ doc) => doc.specification?.layout?.entities ?? []
 const entityOf = (/** @type {ContextDoc} */ doc, /** @type {string} */ ref) => entitiesOf(doc).find(e => e.ref === ref)
 /** The place of a tcp is a number of the hand only while it is said from the flange. */
-const isAsked = (/** @type {EquipmentField} */ { path }, /** @type {Entity} */ entity) => path !== 'position.z' || isTcpMountedOn(entity.mountedOn)
+const isAsked = (/** @type {EquipmentField} */ { path }, /** @type {Entity} */ entity, /** @type {ContextDoc} */ doc) => path !== 'position.z' || robotHolding(entitiesOf(doc), entity) !== null
 
 /**
  * What an entity states of what a row may state; a number nobody has decided yet is left out.
@@ -249,7 +250,7 @@ const isAsked = (/** @type {EquipmentField} */ { path }, /** @type {Entity} */ e
  */
 export function valuesIn(doc, ref) {
   const entity = entityOf(doc, ref), kind = kindOf(entity), read = valuesForChecks(entity, doc)
-  return fieldsFor(kind, read).filter(f => isAsked(f, entity)).reduce((values, { path }) => {
+  return fieldsFor(kind, read).filter(f => isAsked(f, entity, doc)).reduce((values, { path }) => {
     const value = at(read, path)
     return ['number', 'string'].includes(typeof value) ? withAt(values, path, value) : values
   }, {})
@@ -289,7 +290,7 @@ export function planTake(doc, ref, row) {
   const others = new Set(factPathsIn(entitiesOf(doc).filter(e => e !== old)).map(path => path.split('.')[0]))
   for (const field of EQUIPMENT_FIELDS[row.kind]) {
     const { path, label, unit, scale } = field, then = at(row.values, path), raw = at(entity, path), marker = markerOf(raw), now = at(read, path)
-    if (!isAsked(field, old) || (then === undefined && (raw === undefined || !field.clears || !another))) continue
+    if (!isAsked(field, old, doc) || (then === undefined && (raw === undefined || !field.clears || !another))) continue
     const line = (/** @type {TakeLine['what']} */ what, more = {}) => lines.push({ path, label, ...(unit ? { unit } : {}), ...(scale ? { scale } : {}), what, now: typeof now === 'object' ? undefined : now, then, ...more })
     const itself = marker === '$expr' && wholeShape && /^hand\.(body|fingers)\./.test(path)
     if (marker && marker !== '$fact' && !itself) { line('decided'); continue }

@@ -7,8 +7,8 @@
 
 - **なぜそう決めたか**の正本は ADR-168 (ここには理由を書かない — §1.1)。
 - **状態と基数**の正本は `docs/STATE_LEDGER.md` (「2 つの物の関係」「見る人」行)。
-- **機械が読む正本**はスキーマ (`schema/context-0.7.schema.json` の `arrangement` /
-  `arrangementSide`、`schema/layout-1.1.schema.json` の `frameRole`) と domain の語彙
+- **機械が読む正本**はスキーマ (`schema/context-0.8.schema.json` の `arrangement` /
+  `arrangementSide`、`schema/layout-1.2.schema.json` の `frameRole`) と domain の語彙
   (`src/domain/arrangement.js` / `viewerFrame.js`)。この文書はそこから外れていないかを問われる側で、
   問い所は `src/SpatialRelationModelDoc.test.js` (§3 の語の表と domain の語彙を両向きに突き合わせる)。
 

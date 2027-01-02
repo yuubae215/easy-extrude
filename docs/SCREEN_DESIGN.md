@@ -112,10 +112,11 @@ gate module.
 - **The panel's right edge changes its width** (wide layout): 240px at first, 160–480px, never more than half the
   window; double-click resets it, ←/→ move it when focused. What sits beside the panel moves with it
   (`EdgeOccupancy.leftDockWidth`). Kept on the device, not in the scene. The narrow layout's drawer stays 260px.
-- **A robot is one row, and what it carries is under it** (ADR-274 D7): `Robot  ROBOT` → `Hand · Robotiq 2F-140` →
-  `Hand camera  CAMERA`. The scene has no robot entity (ADR-090), so the row of the base frame is the robot's: selecting,
+- **A robot is one row, and what it carries is under it** (ADR-274 D7, ADR-275): `Robot  ROBOT` → `Flange` → `Hand · Robotiq 2F-140`
+  and `Hand camera  CAMERA` side by side. The flange is where the two are mounted: it is selected from its row (a press on it in 3D
+  means the hand or the arm), and is not moved or deleted by itself. The scene has no robot entity (ADR-090), so the row of the base frame is the robot's: selecting,
   hiding or deleting it does that to the robot. Its name is the base frame's when somebody gave one, else the arm's model
-  (`Robot` while undeclared); the model and the frame's own name stand small under it where they differ. A robot, a hand and a
+  (`Robot` while undeclared); the model and the frame's own name stand small under it where they differ. A robot, a flange, a hand and a
   camera have their own marks (`markOf`), not the frame's.
 - Marks are drawn, never emoji or typed characters. (On every screen, emoji are out: a sign beside a word is a
   `<Mark name>` from `components/Chrome/Mark.jsx`, in the text's colour and size — `src/EmojiCensus.test.js`.)

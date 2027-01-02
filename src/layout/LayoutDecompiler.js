@@ -3,7 +3,7 @@
  *
  * Pure computation: no I/O, no Three.js, no DOM. Loads under bare `node --test`.
  *
- * Recovers a Layout DSL (layout/1.1) from a SceneSerializer v1.5 scene JSON — the
+ * Recovers a Layout DSL (layout/1.2) from a SceneSerializer v1.6 scene JSON — the
  * φ⁻¹ of `compileLayout`. Makes Scene ⇄ Layout DSL *Mutual* at the What/How
  * geometry layer: the scene is "just another way to input the same geometry."
  *
@@ -33,6 +33,8 @@
 
 import { LAYOUT_DSL_VERSION, SCENE_JSON_VERSION } from './LayoutDslSchema.js'
 import { migrateSceneRelations } from './LegacyRelations.js'
+import { openedLayout } from './OpenedLayout.js'
+import { isRobotFlangeFrame } from '../domain/robotFrames.js'
 import { isOriginFrame } from '../domain/originFrame.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { sizeOfCorners, middleOfCorners } from '../domain/hollowBody.js'
@@ -215,7 +217,7 @@ export function decompileLayout(source) {
         //   • World-parented root (robot_base): parentId null → no `parentRef`;
         //     `translation` / `rotation` ARE its world pose → schema `position` +
         //     `rotation`.
-        //   • TF child (tcp → robot_base): parentId is another standalone CF →
+        //   • TF child (tcp → flange): parentId is another standalone CF →
         //     emit `parentRef`; `translation` / `rotation` are already LOCAL to
         //     that parent, so they map to `position` + `rotation` unchanged
         //     (the compiler re-reads them as a local offset).
@@ -226,8 +228,9 @@ export function decompileLayout(source) {
           name:     o.name,
           position: plus(vec(o.translation ?? { x: 0, y: 0, z: 0 }), middles.get(solidIdByOrigin.get(o.parentId) ?? o.parentId) ?? NOWHERE, -1),
         }
+        if (isRobotFlangeFrame(o)) delete entity.position   // the arm's to say, not the file's (ADR-275)
         if (parentRef) entity.parentRef = parentRef
-        if (!isIdentityQuat(o.rotation)) entity.rotation = quat(o.rotation)
+        if (!isRobotFlangeFrame(o) && !isIdentityQuat(o.rotation)) entity.rotation = quat(o.rotation)
         // Robot TF role (ADR-090): identity is the entity's declared role, so it
         // must survive Scene → DSL → Scene. Omitted when null, keeping ordinary
         // frames byte-identical to pre-ADR-090 output.
@@ -235,7 +238,7 @@ export function decompileLayout(source) {
         // ADR-168 D2: a declared viewer — dropping it would orphan every
         // front/back/left/right that names it.
         if (o.frameRole) entity.frameRole = o.frameRole
-        // ADR-151: the tcp's position/rotation are the tool mount (tool0 → tcp).
+        // A scene from before ADR-275 says it of a tcp under the base; `openedLayout` seats it below.
         if (o.mountedOn) entity.mountedOn = o.mountedOn
         // ADR-152 D3: what the robot grasps with — the tcp's hand.
         if (o.hand) entity.hand = o.hand
@@ -333,5 +336,5 @@ export function decompileLayout(source) {
     ...(unclaimedRelations.length > 0 ? { unclaimedRelations } : {}),
   }
 
-  return { dsl, warnings, refOf: idToRef }
+  return { dsl: openedLayout(dsl), warnings, refOf: idToRef }
 }

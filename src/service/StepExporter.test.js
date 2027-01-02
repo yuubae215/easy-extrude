@@ -85,7 +85,7 @@ test('an imported shape goes out as the file it came from, where the screen has 
 
 test('a robot goes out as cylinders in the posture it has on the screen, and says that it is approximate', () => {
   const base = Object.assign(new CoordinateFrame('r', 'robot_base', null, views), { robotRole: 'base', robotModel: 'ur5e' })
-  const tcp = Object.assign(new CoordinateFrame('t', 'tcp', 'r', views), { robotRole: 'tcp', mountedOn: 'flange' })
+  const tcp = Object.assign(new CoordinateFrame('t', 'tcp', 'r', views), { robotRole: 'tcp' })
   tcp.translation.set(0, 0, 150)
   const { result, left } = back([base, tcp])
   assert.deepEqual(left, [])
@@ -102,7 +102,7 @@ test('a robot goes out as cylinders in the posture it has on the screen, and say
 
 test('the UR5e in the file has the base and the wrist end of the forearm as long as the real ones (Issue #640)', () => {
   const base = Object.assign(new CoordinateFrame('r', 'robot_base', null, views), { robotRole: 'base', robotModel: 'ur5e' })
-  const tcp = Object.assign(new CoordinateFrame('t', 'tcp', 'r', views), { robotRole: 'tcp', mountedOn: 'flange' })
+  const tcp = Object.assign(new CoordinateFrame('t', 'tcp', 'r', views), { robotRole: 'tcp' })
   tcp.translation.set(0, 0, 150)
   const { meshes } = back([base, tcp]).result
   // The two flat ends are the faces whose corners all lie in one plane: as far apart as the cylinder is long.

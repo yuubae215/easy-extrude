@@ -50,7 +50,7 @@ _clearScene() {
 
 ## A File Is Asked of Its Real Writer, Old Files Are Kept, and What Is Not Read Is Told
 
-- **Principle**: A schema checked against a scene made up in the test agrees with the test, not with the app. `scene-1.5` refused every coordinate frame (`transfers: null`) and every tray (`innerDimensions`) that `serializeScene()` wrote, and no test failed.
+- **Principle**: A schema checked against a scene made up in the test agrees with the test, not with the app. `scene-1.6` refused every coordinate frame (`transfers: null`) and every tray (`innerDimensions`) that `serializeScene()` wrote, and no test failed.
 - **Concrete Rule**: The scene schema is held to the output of `serializeScene()` itself, with every word said and with none.
 - **Concrete Rule**: Every older version in `SUPPORTED_VERSIONS` (scene and context) has a file its own code wrote, in `fixtures/old-files/`. Raising a version writes one with the last commit of the old version. These files are not edited afterwards.
 - **Concrete Rule**: Opening a requirements file tells the names the schema does not have (`UnknownFields`) and the things that could not be shown; it does not refuse them, for the file may come from a newer version. The table of names is made from the schema by `pnpm gen:types`.

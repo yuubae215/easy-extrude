@@ -1,5 +1,5 @@
 {
-  "version": "layout/1.1",
+  "version": "layout/1.2",
   "meta": {
     "name": "Factory cell automation layout",
     "description": "A layout that replaces a cell-type process with an automated one. A robot and base plate sit on a workbench 2.8m from a floor-mounted 100V/3-prong outlet, with two workpiece containers in the bench's spare area."
@@ -69,13 +69,19 @@
       "position": { "x": 2650, "y": 0, "z": 830 }
     },
     {
+      "ref": "robot_base_flange",
+      "type": "CoordinateFrame",
+      "name": "Flange",
+      "robotRole": "flange",
+      "parentRef": "robot_base"
+    },
+    {
       "ref": "robot_tcp",
       "type": "CoordinateFrame",
       "name": "tcp",
-      "description": "TCP of the industrial robot — the interface shared by the robot and the gripper. position is the tool mounting (tool0 → tcp, flange frame); the default gripper is 150 mm along flange +Z (the same default as a robot added with Shift+A). Its world position is derived from the arm pose (ADR-151).",
+      "description": "TCP of the industrial robot — the interface shared by the robot and the gripper. position is the tool mounting, from the flange it hangs under (tool0 → tcp); the default gripper is 150 mm along flange +Z (the same default as a robot added with Shift+A). Its world position is derived from the arm pose (ADR-151).",
       "robotRole": "tcp",
-      "parentRef": "robot_base",
-      "mountedOn": "flange",
+      "parentRef": "robot_base_flange",
       "position": { "x": 0, "y": 0, "z": 150 }
     },
     {

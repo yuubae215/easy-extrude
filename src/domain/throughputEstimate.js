@@ -36,7 +36,7 @@
  */
 
 import { ROBOT_MODEL_ID, isRobotModelId } from './robotModel.js'
-import { isRobotTcpFrame } from './robotFrames.js'
+import { isRobotFlangeFrame, isRobotTcpFrame } from './robotFrames.js'
 import { isCameraFrame } from './visionCamera.js'
 import { TRANSFER_TASK_NAME, pairPatternOfName, pairMatches, patternsOverlap, pairPatternKey, pairPatternIssues } from './transferTask.js'
 
@@ -302,15 +302,15 @@ export function azimuthJ1Error(d4, fromRadius, toRadius) {
 // ── Camera configuration (D5) ───────────────────────────────────────────────
 
 /**
- * The robot tcp a frame rides on, walking `parentId` up — or null when the
+ * The robot's flange or tcp a frame rides on, walking `parentId` up — or null when the
  * chain reaches the world without meeting one. Guarded against a cyclic tree
  * (a malformed scene must not hang the estimate).
  */
-function tcpUpChain(frame, byId) {
+function armUpChain(frame, byId) {
   const seen = new Set()
   let node = frame
   while (node && !seen.has(node.id)) {
-    if (node !== frame && isRobotTcpFrame(node)) return node
+    if (node !== frame && (isRobotTcpFrame(node) || isRobotFlangeFrame(node))) return node
     seen.add(node.id)
     node = node.parentId == null ? null : byId.get(node.parentId) ?? null
   }
@@ -322,12 +322,12 @@ function tcpUpChain(frame, byId) {
  * owner 2026-12-10 — Q3: per robot, independent of which camera the grasp
  * search has picked):
  *
- *   hand  — some camera's parent chain reaches THIS robot's tcp
- *   fixed — none does, and some camera rides no robot's tcp at all
+ *   hand  — some camera's parent chain reaches THIS robot's flange or tcp (ADR-275)
+ *   fixed — none does, and some camera rides no robot's arm at all
  *   none  — otherwise (no camera, or only cameras on other robots' hands —
  *           another arm's wrist camera is not fixed for this one)
  *
- * @param {{tcpFrame: {id: string}|null}} robot  a `resolveRobots` aggregate
+ * @param {{tcpFrame: {id: string}|null, flangeFrame?: {id: string}|null}} robot  a `resolveRobots` aggregate
  * @param {Iterable<{id: string, parentId?: string|null, camera?: unknown}>} objects  the scene
  * @returns {'hand'|'fixed'|'none'}
  */
@@ -336,9 +336,9 @@ export function cameraConfigurationFor(robot, objects) {
   const byId = new Map(all.map(o => [o.id, o]))
   let fixed = false
   for (const camera of all.filter(isCameraFrame)) {
-    const tcp = tcpUpChain(camera, byId)
-    if (tcp && robot.tcpFrame && tcp.id === robot.tcpFrame.id) return CAMERA_CONFIGURATION.HAND
-    if (!tcp) fixed = true
+    const on = armUpChain(camera, byId)
+    if (on && (on.id === robot.tcpFrame?.id || on.id === robot.flangeFrame?.id)) return CAMERA_CONFIGURATION.HAND
+    if (!on) fixed = true
   }
   return fixed ? CAMERA_CONFIGURATION.FIXED : CAMERA_CONFIGURATION.NONE
 }

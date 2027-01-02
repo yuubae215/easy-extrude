@@ -1,5 +1,5 @@
 {
-  "version": "layout/1.1",
+  "version": "layout/1.2",
   "meta": {
     "name": "Single-arm pick & place cell",
     "description": "A minimal picking cell: a single-arm robot on a pedestal on a workbench moves workpieces from a supply bin to an output tray."
@@ -113,13 +113,19 @@
       }
     },
     {
+      "ref": "robot_base_flange",
+      "type": "CoordinateFrame",
+      "name": "Flange",
+      "robotRole": "flange",
+      "parentRef": "robot_base"
+    },
+    {
       "ref": "robot_tcp",
       "type": "CoordinateFrame",
       "name": "tcp",
-      "description": "TCP of the single-arm robot — the interface shared by the robot and the gripper. position is the tool mounting (tool0 → tcp, flange frame); the default gripper is 150 mm along flange +Z (the same default as a robot added with Shift+A). Its world position is derived from the arm pose (ADR-151).",
+      "description": "TCP of the single-arm robot — the interface shared by the robot and the gripper. position is the tool mounting, from the flange it hangs under (tool0 → tcp); the default gripper is 150 mm along flange +Z (the same default as a robot added with Shift+A). Its world position is derived from the arm pose (ADR-151).",
       "robotRole": "tcp",
-      "parentRef": "robot_base",
-      "mountedOn": "flange",
+      "parentRef": "robot_base_flange",
       "position": {
         "x": 0,
         "y": 0,

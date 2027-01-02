@@ -179,21 +179,20 @@ test('a Robot aggregate is frozen — its identity cannot be reassigned', () => 
 
 // ── ADR-151: what a tcp's transform is measured from ─────────────────────────
 
-test('a tcp is EITHER flange-mounted OR the legacy base-relative shape — never both, never neither', () => {
-  // Enumerate the kinds and count, rather than walking whatever resolves (原則 #31):
-  // every tcp must land in exactly one of the two, and a non-tcp in neither.
+test('a tcp is read as base-relative only under the base, and only where it does not say otherwise (ADR-151, ADR-275)', () => {
   const kinds = [
-    { obj: { robotRole: 'tcp', mountedOn: 'flange' }, flange: true,  legacy: false },
-    { obj: { robotRole: 'tcp' },                      flange: false, legacy: true  },
-    { obj: { robotRole: 'tcp', mountedOn: 'wrist' },  flange: false, legacy: true  },   // unknown ≠ a mount
-    { obj: { name: TCP_FRAME_NAME },                  flange: false, legacy: true  },   // pre-ADR-090 name path
-    { obj: { robotRole: 'base', mountedOn: 'flange' }, flange: false, legacy: false },  // not a tcp at all
-    { obj: { name: 'user_frame' },                    flange: false, legacy: false },
-    { obj: null,                                      flange: false, legacy: false },
+    { obj: { robotRole: 'tcp' },                      on: { robotRole: 'flange' }, legacy: false },
+    { obj: { robotRole: 'tcp', mountedOn: 'flange' }, on: { robotRole: 'base' },   legacy: false },   // ADR-151
+    { obj: { robotRole: 'tcp' },                      on: { robotRole: 'base' },   legacy: true  },
+    { obj: { robotRole: 'tcp', mountedOn: 'wrist' },  on: { robotRole: 'base' },   legacy: true  },   // unknown ≠ a mount
+    { obj: { name: TCP_FRAME_NAME },                  on: null,                    legacy: true  },   // pre-ADR-090 name path
+    { obj: { robotRole: 'base', mountedOn: 'flange' }, on: null,                   legacy: false },   // not a tcp at all
+    { obj: { name: 'user_frame' },                    on: null,                    legacy: false },
+    { obj: null,                                      on: null,                    legacy: false },
   ]
   for (const k of kinds) {
-    assert.equal(isFlangeMountedTcp(k.obj), k.flange, JSON.stringify(k.obj))
-    assert.equal(isLegacyBaseRelativeTcp(k.obj), k.legacy, JSON.stringify(k.obj))
+    assert.equal(isFlangeMountedTcp(k.obj), k.obj?.robotRole === 'tcp', JSON.stringify(k.obj))   // the declared role, never the name
+    assert.equal(isLegacyBaseRelativeTcp(k.obj, k.on), k.legacy, JSON.stringify(k))
   }
 })
 

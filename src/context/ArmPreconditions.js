@@ -33,7 +33,8 @@
 import { resolveBodies } from '../domain/graspTargets.js'
 import { routeTrafficOf, floorStrips, ROUTE_USE } from '../domain/traffic.js'
 import { isContainer, hollowBodyGap, shellParts } from '../domain/hollowBody.js'
-import { isRobotBaseFrame, isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
+import { isRobotBaseFrame } from '../domain/robotFrames.js'
+import { asFrame, poseOnFlange, tcpOfRobot } from '../domain/armMounting.js'
 import { isRobotModelId, robotModelById, UNDECLARED_ROBOT_MODEL_REASON } from '../domain/robotModel.js'
 import { ROBOT_REST_POSE } from '../domain/robotConfig.js'
 import { jointSpeedLimitsFromUrdf, kinematicsDeclarationFromUrdf } from '../domain/robotKinematics.js'
@@ -222,9 +223,6 @@ function distanceToBox(p, corners) {
   }))
 }
 
-/** The layout names its frames by `ref`/`parentRef`; the frame predicates read the scene's words. */
-const asFrame = (e) => (e?.type === 'CoordinateFrame' ? { ...e, parentId: e.parentRef ?? null } : null)
-
 const isPlace = (v) => !!v && ['x', 'y', 'z'].every(a => Number.isFinite(v[a]))
 const isTurn = (q) => isPlace(q) && Number.isFinite(q.w)
 const IDENTITY = Object.freeze({ x: 0, y: 0, z: 0, w: 1 })
@@ -240,12 +238,13 @@ export function readRobot(byRef, entities, ref, kind) {
   const rotation = base.rotation ?? IDENTITY
   if (!isTurn(rotation)) blockedBy.push(`robot "${ref}" has a rotation that is not a quaternion`)
 
-  const tcp = entities.find(e => e.parentRef === ref && isRobotTcpFrame(asFrame(e)))
+  const tcp = tcpOfRobot(entities, ref)
   if (!tcp) return { blockedBy: [...blockedBy, `robot "${ref}" has no tcp — the tool's length is read from it; add one to the robot`] }
-  if (!isTcpMountedOn(tcp.mountedOn) || !isPlace(tcp.position)) {
-    return { blockedBy: [...blockedBy, `the tcp "${tcp.ref}" does not say where it sits on the flange (mountedOn: "flange" and its position) — write it in the file`] }
+  const mount = poseOnFlange(entities, tcp)
+  if (!mount) {
+    return { blockedBy: [...blockedBy, `the tcp "${tcp.ref}" does not say where it sits on the flange (under the robot's flange, with its position) — write it in the file`] }
   }
-  const toolLength = axialToolLengthM({ translation: tcp.position, rotation: tcp.rotation ?? IDENTITY })
+  const toolLength = axialToolLengthM({ translation: mount.position, rotation: mount.rotation })
   if (toolLength === null) blockedBy.push(`"${tcp.ref}": ${TOOL_MOUNT_NOT_AXIAL_REASON}`)
   const hand = resolveHand(tcp.hand)
   if (hand.state === HAND_STATE.MALFORMED) blockedBy.push(`the hand on "${tcp.ref}": ${hand.errors.join('; ')}`)

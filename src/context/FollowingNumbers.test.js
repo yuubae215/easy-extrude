@@ -14,8 +14,7 @@ test('every formula of the layout, with the value it reads and the number the ch
   assert.deepEqual(told(doc, values), [
     ['TCP', 'housing width', 'v_opening', 134],
     ['TCP', 'finger length', 'v_hand_length', 85],
-    ['Hand camera', 'z', 'v_hand_length', -135],
-  ], 'and not the bench, which stands at the value itself, nor what is placed from a frame on it')
+  ], 'not the camera, whose place on the flange no hand changes (ADR-275), not the bench, which stands at the value itself, nor what is placed from a frame on it')
   const placed = layoutForChecks(withValues(doc, values)).entities
   assert.equal(placed.find(e => e.ref === 'tcp').hand.fingers.length, 85)
 })

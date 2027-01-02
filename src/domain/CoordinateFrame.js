@@ -121,7 +121,7 @@ export class CoordinateFrame {
      * Only `domain/robotFrames.js` reads this value (it resolves the roster into
      * typed `Robot` aggregates every other layer branches on — 原則 #2).
      * Serialized with the frame (scene JSON + Layout DSL) so it round-trips.
-     * @type {'base' | 'tcp' | null}
+     * @type {'base' | 'flange' | 'tcp' | null}
      */
     this.robotRole = null
 
@@ -135,14 +135,12 @@ export class CoordinateFrame {
     this.frameRole = null
 
     /**
-     * What a robot tcp's stored transform is measured FROM (ADR-151). `'flange'`
-     * declares that `translation` / `rotation` ARE the tool mount (`tool0 → tcp`)
-     * — the gripper's fact, and the interface the robot and the gripper share.
-     * null on every other frame, and on a pre-ADR-151 tcp (whose transform was
-     * the base-relative rest pose; the scene-entry upgrade replaces it).
+     * Read from files only, never written (ADR-275). In an ADR-151 file a tcp hangs under
+     * the base and says here that it is measured from the flange; without it, its transform
+     * was the base-relative rest pose. The scene-entry upgrade reads it, hangs the tcp on
+     * the robot's flange and sets this to null: from then on the parent says it.
      *
-     * Only `domain/robotFrames.js` interprets the value (`isFlangeMountedTcp`).
-     * Serialized with the frame (scene JSON + Layout DSL + context DSL).
+     * Only `domain/robotFrames.js` interprets the value (`isLegacyBaseRelativeTcp`).
      * @type {'flange' | null}
      */
     this.mountedOn = null

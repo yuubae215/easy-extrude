@@ -437,8 +437,7 @@ export class RobotStage {
   }
 
   /**
-   * Where the DRAWN hand is, in whatever pose the arm shows: what hangs on the
-   * hand is drawn from it (a wrist camera — ADR-214). Read-only.
+   * Where the DRAWN tcp is, in whatever pose the arm shows. Read-only.
    * @returns {{position: THREE.Vector3, quaternion: THREE.Quaternion}|null}  null = no arm, or no mount
    */
   tcpMarkerWorldPose() {
@@ -449,10 +448,16 @@ export class RobotStage {
   }
 
   /** Where the DRAWN flange is, in whatever pose the arm shows; null while no arm is drawn. */
-  flangeWorldPosition() {
+  flangeWorldPosition() { return this.flangeWorldPose()?.position ?? null }
+
+  /**
+   * The same with the way it is turned: what hangs on the flange (the hand, a hand camera) is drawn from it (ADR-275).
+   * @returns {{position: THREE.Vector3, quaternion: THREE.Quaternion}|null}
+   */
+  flangeWorldPose() {
     if (!this._toolGroup) return null
     this._group.updateWorldMatrix(true, true)
-    return this._toolGroup.getWorldPosition(new THREE.Vector3())
+    return { position: this._toolGroup.getWorldPosition(new THREE.Vector3()), quaternion: this._toolGroup.getWorldQuaternion(new THREE.Quaternion()) }
   }
 
   /**

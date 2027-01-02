@@ -211,7 +211,8 @@ test('the hand is found in 3D and in the tree, and one that cannot hold the part
   await expect(page.locator('[data-row-name]').filter({ hasText: /^TCP$/ })).toBeVisible()
   // One row for the robot, and what it carries under it, each by its own mark (D7).
   await expect(page.locator('[data-row-name]').filter({ hasText: /^Robot$/ })).toHaveCount(1)
-  await page.locator('[draggable]').filter({ has: page.locator('[data-row-hand]') }).getByRole('button', { name: 'Expand' }).tap()
+  // The hand and the hand camera are side by side on the flange (ADR-275).
+  await expect(page.getByTitle('Flange', { exact: true })).toBeVisible()
   const camera = page.locator('[draggable]').filter({ has: page.locator('[data-row-name]').getByText('Hand camera', { exact: true }) })
   await expect(camera.getByTitle('Camera', { exact: true })).toBeVisible()
   await shot(page, 'tree')

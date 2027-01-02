@@ -48,7 +48,7 @@ Invariants (see `CLAUDE.md` §スコープ境界 for the enforcement rules):
 ```
 easy-extrude/
   src/               # Frontend (MVC + DDD; see per-directory READMEs)
-  schema/            # Public JSON Schemas: layout-1.1, context-0.7, scene-1.5 (ADR-064)
+  schema/            # Public JSON Schemas: layout-1.2, context-0.8, scene-1.6 (ADR-064)
   examples/          # Layout/Context DSL gallery seeds (factory, cell_* scenarios)
   templates/         # Hand-written complete DSL templates = backend acceptance
                      #   fixtures (consumed by core/tests/test_templates.py)
@@ -89,7 +89,7 @@ src/
                 #   states/ (drag states of the operation FSM, ADR-039)
   command/      # Undo/redo command factories — one per operation (ADR-022);
                 #   includes context-doc commands (ApproveDecision, DocEdit, …)
-  service/      # Application services: SceneService, SceneSerializer (v1.5),
+  service/      # Application services: SceneService, SceneSerializer (v1.6),
                 #   Scene{Exporter,Importer}, CommandStack, BffClient,
                 #   ContextService, RoboticsService, GeometryEngine,
                 #   Step{Reader,Exporter}, FlowExporter, worker clients, …
@@ -235,7 +235,7 @@ The type (`instanceof`) determines available operations. There is no
   translation: Vector3,       // local translation relative to parent
   rotation:    Quaternion,    // local rotation relative to parent (ROS RPY convention)
   localOffset: LocalVector3[],// getter: [translation], the handle a move takes (ADR-033)
-  declaredBy, robotRole, frameRole, mountedOn, hand, robotModel, transfers, camera,
+  declaredBy, robotRole, frameRole, hand, robotModel, transfers, camera,
                               // declarations; null when nobody said
   meshView:    CoordinateFrameView,
 }
@@ -355,9 +355,9 @@ All wires are either **contracted** (closed, versioned JSON Schema) or
 
 | Wire | Contract | Where |
 |------|----------|-------|
-| Layout DSL v1.1 | `schema/layout-1.1.schema.json` | authored / LLM-generated; compiled by `src/layout/LayoutCompiler.js` (ADR-045); inverse `LayoutDecompiler.js` round-trips scene → DSL up to normal form (ADR-055). v1.0 is still read: its retired `above` / `adjacent` move into `unclaimedRelations` on load (ADR-168 S2-2) |
-| Context DSL v0.7 | `schema/context-0.7.schema.json` | requirement context: Facts / Decisions / OpenQuestions / KPIs / regions / robotics predicates (ADR-046/049/053) + ownership / proposals / agenda (ADR-104) + end-user stance / QCD+S mix / expectation weights (ADR-165) + declared arrangements (ADR-168); compiles to Layout DSL |
-| Scene JSON v1.5 | `schema/scene-1.5.schema.json` | `SceneSerializer` round-trip; validated at BFF `/api/scenes` (ADR-064 Phase 3). Older versions are read; retired relation words become `unclaimedRelations` (ADR-168 S2-2) |
+| Layout DSL v1.1 | `schema/layout-1.2.schema.json` | authored / LLM-generated; compiled by `src/layout/LayoutCompiler.js` (ADR-045); inverse `LayoutDecompiler.js` round-trips scene → DSL up to normal form (ADR-055). v1.0 is still read: its retired `above` / `adjacent` move into `unclaimedRelations` on load (ADR-168 S2-2) |
+| Context DSL v0.7 | `schema/context-0.8.schema.json` | requirement context: Facts / Decisions / OpenQuestions / KPIs / regions / robotics predicates (ADR-046/049/053) + ownership / proposals / agenda (ADR-104) + end-user stance / QCD+S mix / expectation weights (ADR-165) + declared arrangements (ADR-168); compiles to Layout DSL |
+| Scene JSON v1.6 | `schema/scene-1.6.schema.json` | `SceneSerializer` round-trip; validated at BFF `/api/scenes` (ADR-064 Phase 3). Older versions are read; retired relation words become `unclaimedRelations` (ADR-168 S2-2) |
 | BFF ⇄ core API | `packages/grasp-contract` (in-repo, ADR-082) | grasp search request/response + diagnostics; `contractVersion` guarded (ADR-074/079) |
 | app ⇄ proof functions | `packages/proof-contract` | two questions, `pose_is_clear` (ADR-259) and `gap_between` (ADR-262), and the answer with its evidence; in the browser. The document names the function that answers a check |
 | AI client ⇄ `mcp/` | the input schemas of the tools in `mcp/server.js` | Model Context Protocol over stdio; replies are the app's own answers as JSON text (ADR-263) |
@@ -379,7 +379,7 @@ NL text (optional, --ai)
 Layout DSL v1.1 JSON             ← encodes 5W1H (ADR-044/052)
     │  compileLayout()           (pure, src/layout/LayoutCompiler.js)
     ▼
-Scene v1.5 JSON                  ← SceneImporter-compatible
+Scene v1.6 JSON                  ← SceneImporter-compatible
     │  importFromJson()
     ▼
 SceneService domain state        ← Solid / CoordinateFrame / SpatialLink

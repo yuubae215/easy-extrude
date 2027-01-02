@@ -31,7 +31,8 @@ import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { AnnotatedPoint }  from '../domain/AnnotatedPoint.js'
 import { SpatialLink }     from '../domain/SpatialLink.js'
 import { isOriginFrame }   from '../domain/originFrame.js'
-import { toolMountEditBlockedReason } from '../domain/robotTool.js'
+import { FLANGE_HELD_REASON, toolMountEditBlockedReason } from '../domain/robotTool.js'
+import { isRobotFlangeFrame } from '../domain/robotFrames.js'
 
 const OPEN = Object.freeze({ enabled: true, reason: null })
 const locked = (reason) => ({ enabled: false, reason })
@@ -129,6 +130,7 @@ export function gateFrameTransform(frame) {
 export function gateFrameDelete(frame) {
   if (!frame) return locked('Select a frame first')
   if (isOriginFrame(frame)) return locked('The Origin frame is fixed to its Solid')
+  if (isRobotFlangeFrame(frame)) return locked(FLANGE_HELD_REASON)
   return OPEN
 }
 

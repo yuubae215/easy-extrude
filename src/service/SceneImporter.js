@@ -10,6 +10,7 @@
  *   "1.3" — SpatialLinks with `jointType` + `semanticType` (ADR-038)
  *   "1.4" — `above` / `adjacent` retired; `unclaimedRelations` (ADR-168 S2-2)
  *   "1.5" — a MeasureLine says what it measures: `measures` (ADR-213)
+ *   "1.6" — a robot's hand hangs under its flange, a frame of its own (ADR-275)
  *
  * Backward compatibility: v1.2 files with `linkType` are auto-migrated on import.
  *                         A retired relation word (`above` / `adjacent`) in any
@@ -30,12 +31,12 @@ import { migrateSceneRelations, unclaimedIssues } from '../layout/LegacyRelation
 
 /** @typedef {'Solid'|'Profile'|'MeasureLine'|'CoordinateFrame'|'ImportedMesh'} ObjType */
 
-export const SUPPORTED_VERSIONS = new Set(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'])
+export const SUPPORTED_VERSIONS = new Set(['1.0', '1.1', '1.2', '1.3', '1.4', '1.5', '1.6'])
 
 /**
  * Scene object types that round-trip through serialize/deserialize. Single
  * source for the type set (memory_management contract "SceneImporter KNOWN_TYPES
- * Coverage"); the scene-1.5 JSON Schema binds its object-type enum to this
+ * Coverage"); the scene-1.6 JSON Schema binds its object-type enum to this
  * (ADR-064 Phase 3 drift test).
  */
 export const KNOWN_TYPES = [

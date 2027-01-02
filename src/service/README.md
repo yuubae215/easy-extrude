@@ -6,7 +6,7 @@ BFF communication, workers, and files in and out.
 | Service | Responsibility |
 |---------|---------------|
 | `SceneService` | Entity factories + CRUD, observable domain events (ADR-013), world-pose cache, link views |
-| `SceneSerializer` / `Exporter` / `Importer` | Scene ⇄ JSON v1.5 round-trip (schema `schema/scene-1.5.schema.json`) |
+| `SceneSerializer` / `Exporter` / `Importer` | Scene ⇄ JSON v1.5 round-trip (schema `schema/scene-1.6.schema.json`) |
 | `CommandStack` | Undo/redo stack (ADR-022) + landing listener (ADR-065) |
 | `BffClient` | REST + WebSocket client for the BFF (incl. grasp search — ADR-054) |
 | `ContextService` | Canonical context doc lifecycle; scene as derived projection (ADR-050/052) |
