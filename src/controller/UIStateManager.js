@@ -482,11 +482,13 @@ export class UIStateManager {
       ctrl._uiView.setStatus('')
       return
     }
+    const obj = ctrl._activeObj, isHand = isRobotTcpFrame(obj)
+    const beside = isHand ? obj.name : isRobotBaseFrame(obj) && robotNameOf(obj) !== obj.name ? `base of ${robotNameOf(obj)}` : null
     const parts = [
       // The tcp carries the hand, and the hand is what was pressed (ADR-274); the point's own name stands beside it.
-      ...(isRobotTcpFrame(ctrl._activeObj) ? [{ text: 'Hand', bold: true, color: '#e8e8e8' }, { text: ctrl._activeObj.name, color: '#888' }] : [{ text: ctrl._activeObj.name, bold: true, color: '#e8e8e8' }]),
+      { text: isHand ? 'Hand' : ctrl._activeObj.name, bold: true, color: '#e8e8e8' },
       // The list calls the robot by its arm, the selected thing is its base frame: said together (Issue 614).
-      ...(isRobotBaseFrame(ctrl._activeObj) && robotNameOf(ctrl._activeObj) !== ctrl._activeObj.name ? [{ text: `base of ${robotNameOf(ctrl._activeObj)}`, color: '#888' }] : []),
+      ...(beside ? [{ text: beside, color: '#888' }] : []),
       { text: 'selected', color: '#888' },
     ]
     ctrl._uiView.setStatusRich(parts)
