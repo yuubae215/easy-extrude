@@ -2,28 +2,30 @@
  * Robot identity + roster resolution (ADR-090; supersedes ADR-084 §2's
  * "1-robot scope, resolve by name" premise).
  *
- * A robot's placement geometry is a first-class part of the scene: a PAIR of
+ * A robot's placement geometry is a first-class part of the scene: a CHAIN of
  * CoordinateFrame entities carries the single source of truth (§1.1) that
  * grasp-search declares against. They form the robotics TF tree
- * world → base → (arm joints) → tool0 → tcp:
+ * world → base → (arm joints) → flange (tool0) → tcp, and everything in it is an
+ * ordinary parent and child (ADR-275):
  *
  *   role 'base' — world-parented (root). Where the arm stands (the edge
  *     `world → base`).
- *   role 'tcp'  — the interface the robot and the gripper SHARE (ADR-151). Its
- *     stored translation/rotation are the TOOL MOUNT `tool0 → tcp` (declared
- *     with `mountedOn: 'flange'`) — the gripper's own fact, and the only edge
- *     between base and tcp that is stored. The arm's joint edges are not in the
- *     scene tree (they live in the URDF `RobotStage` draws), so the scene
- *     composes the tcp's world pose as base ∘ flange-at-rest ∘ mount; its world
- *     quaternion becomes `robot.tcpOrientation` on the wire. It is still the base
- *     frame's child in the scene (`parentId`) — that is what pairs it with its
- *     robot. Before ADR-151 the stored transform was the rest-pose forward
- *     kinematics baked into `base → tcp` (a derived value stored as an edge);
- *     `isLegacyBaseRelativeTcp` names that shape for the one upgrade that reads it.
+ *   role 'flange' — the face the hand is bolted to. Exactly one per robot, child of
+ *     its base, made and deleted with it. Its pose is the ARM's to say (the URDF at
+ *     rest), so it is written each time the poses are computed and never read from a file.
+ *   role 'tcp'  — the point the hand works with (ADR-151). It hangs under the
+ *     flange, so its stored transform IS the tool mount `tool0 → tcp`: the
+ *     gripper's own fact. Its world quaternion becomes `robot.tcpOrientation`.
+ *
+ * A hand camera hangs under the flange, or under the tcp, the same way.
+ *
+ * Older files have no flange: their tcp is a child of the base that says
+ * `mountedOn: 'flange'` (ADR-151), or says nothing at all (before it). `seatOnFlanges`
+ * and the scene-entry upgrade put a flange between the two.
  *
  * ## Identity is the entity, not the name (ADR-090 Decision 1)
  *
- * The frames carry a DECLARED `robotRole` ('base' | 'tcp'); a robot's identity is
+ * The frames carry a DECLARED `robotRole` ('base' | 'flange' | 'tcp'); a robot's identity is
  * its base frame's entity **id**. Names are labels — renaming a robot, or adding
  * a second one, no longer changes what anything resolves to. `ROBOT_BASE_FRAME_NAME`
  * / `TCP_FRAME_NAME` survive as (a) the seed names and (b) the BACKWARD-COMPATIBLE
@@ -58,6 +60,9 @@ export const ROBOT_BASE_FRAME_NAME = 'robot_base'
 /** @type {'tcp'} */
 export const TCP_FRAME_NAME = 'tcp'
 
+/** What the flange of a robot is called when nobody named it. */
+export const FLANGE_FRAME_NAME = 'Flange'
+
 /**
  * Declared role of a CoordinateFrame inside a robot's TF tree — the field that
  * moved identity from the name to the entity (ADR-090 Decision 1). Serialized
@@ -66,15 +71,13 @@ export const TCP_FRAME_NAME = 'tcp'
  * which turns it into the typed `Robot` aggregate every caller branches on
  * (原則 #2 — the tag never leaks into caller-side dispatch).
  */
-export const ROBOT_ROLE = Object.freeze({ BASE: 'base', TCP: 'tcp' })
+export const ROBOT_ROLE = Object.freeze({ BASE: 'base', FLANGE: 'flange', TCP: 'tcp' })
 
 /**
- * What a robot TCP frame's stored transform is measured FROM (ADR-151). The
- * vocabulary has one member on purpose: the tool mount (`tool0 → tcp`) is the
- * only edge a TCP frame may store. A tcp WITHOUT this declaration is the
- * pre-ADR-151 shape (its transform was the rest-pose forward kinematics baked
- * in as `robot_base → tcp`), which the scene-entry upgrade replaces — never a
- * second legitimate meaning (原則 #31: absent is "undeclared", not a default).
+ * How a file from before ADR-275 said that a tcp under the BASE is measured from the
+ * flange (ADR-151). Read, never written: now the tcp hangs under the flange itself.
+ * A tcp under the base WITHOUT it is the pre-ADR-151 shape (its transform was the
+ * rest-pose forward kinematics), which the scene-entry upgrade replaces.
  */
 export const TCP_MOUNTED_ON = Object.freeze({ FLANGE: 'flange' })
 
@@ -89,27 +92,31 @@ export function isTcpMountedOn(value) {
 }
 
 /**
- * True when `obj` is a robot TCP frame whose stored transform IS the tool mount
- * (`tool0 → tcp`, ADR-151) — the interface the robot and the gripper share.
- * Its world pose is derived (base ∘ flange-at-rest ∘ mount) and it is drawn by
- * the arm, never by its own frame view.
- * @param {{name?: string, robotRole?: string|null, mountedOn?: string|null}|null|undefined} obj
+ * True when `obj` is the tcp of a robot on the scene: its stored transform IS the tool
+ * mount (`tool0 → tcp`, ADR-151) and it is drawn by the arm, never by its own frame view.
+ * The DECLARED role only: an ordinary frame somebody called `tcp` is moved like any other.
+ * @param {{robotRole?: string|null}|null|undefined} obj
  * @returns {boolean}
  */
 export function isFlangeMountedTcp(obj) {
-  return isRobotTcpFrame(obj) && obj.mountedOn === TCP_MOUNTED_ON.FLANGE
+  return obj?.robotRole === ROBOT_ROLE.TCP
+}
+
+/** True when `obj` is the face of an arm the hand is bolted to (ADR-275). @param {{robotRole?: string|null}|null|undefined} obj */
+export function isRobotFlangeFrame(obj) {
+  return obj?.robotRole === ROBOT_ROLE.FLANGE
 }
 
 /**
- * True when `obj` is a robot TCP frame still in the pre-ADR-151 shape — its
- * transform is the base-relative rest pose rather than the tool mount. The
- * scene-entry upgrade (`SceneService._upgradeLegacyRobotFrames`) is its only
- * reader.
- * @param {{name?: string, robotRole?: string|null, mountedOn?: string|null}|null|undefined} obj
+ * True when `tcp` is still in the pre-ADR-151 shape: it hangs under the base (or nowhere)
+ * and does not say that it is measured from the flange. The scene-entry upgrade
+ * (`SceneService._upgradeLegacyRobotFrames`) is its only reader.
+ * @param {{name?: string, robotRole?: string|null, mountedOn?: string|null}|null|undefined} tcp
+ * @param {object|null|undefined} parent  what it hangs from
  * @returns {boolean}
  */
-export function isLegacyBaseRelativeTcp(obj) {
-  return isRobotTcpFrame(obj) && !isTcpMountedOn(obj.mountedOn)
+export function isLegacyBaseRelativeTcp(tcp, parent) {
+  return isRobotTcpFrame(tcp) && (parent == null || isRobotBaseFrame(parent)) && !isTcpMountedOn(tcp.mountedOn)
 }
 
 /**
@@ -138,7 +145,7 @@ export const ROBOT_CARDINALITY = Object.freeze({ NONE: 'none', SINGLE: 'single',
 export function isRobotBaseFrame(obj) {
   if (!obj) return false
   if (obj.robotRole === ROBOT_ROLE.BASE) return true
-  if (obj.robotRole === ROBOT_ROLE.TCP)  return false
+  if (isRobotRole(obj.robotRole)) return false
   return obj.parentId === null && obj.name === ROBOT_BASE_FRAME_NAME
 }
 
@@ -152,7 +159,7 @@ export function isRobotBaseFrame(obj) {
  * @returns {boolean}
  */
 export function isRobotRole(value) {
-  return value === ROBOT_ROLE.BASE || value === ROBOT_ROLE.TCP
+  return value === ROBOT_ROLE.BASE || value === ROBOT_ROLE.FLANGE || value === ROBOT_ROLE.TCP
 }
 
 /**
@@ -164,7 +171,7 @@ export function isRobotRole(value) {
 export function isRobotTcpFrame(obj) {
   if (!obj) return false
   if (obj.robotRole === ROBOT_ROLE.TCP)  return true
-  if (obj.robotRole === ROBOT_ROLE.BASE) return false
+  if (isRobotRole(obj.robotRole)) return false
   return obj.name === TCP_FRAME_NAME
 }
 
@@ -201,10 +208,12 @@ export class Robot {
   /**
    * @param {{id: string, name?: string}} baseFrame
    * @param {{id: string, name?: string}|null} tcpFrame
+   * @param {{id: string, name?: string}|null} [flangeFrame]  null only until the scene-entry upgrade has run
    */
-  constructor(baseFrame, tcpFrame) {
+  constructor(baseFrame, tcpFrame, flangeFrame = null) {
     this.baseFrame = baseFrame
     this.tcpFrame  = tcpFrame ?? null
+    this.flangeFrame = flangeFrame ?? null
     Object.freeze(this)
   }
 
@@ -222,7 +231,8 @@ export class Robot {
  * THE resolution point (§1.1): scene entities → the robot roster, in insertion
  * order (so the roster's order is the scene's, stable across calls).
  *
- * Each base frame is paired with the TCP frame among its children. The legacy
+ * Each base frame is paired with its flange, and with the first TCP frame that hangs
+ * under it, however many frames lie between (an attachment — ADR-275). The legacy
  * ramp: a single base with no TCP child adopts a stray world-parented `tcp`
  * frame, which is the pre-ADR-085 shape that `ensureRobotFrames` re-homes on
  * scene entry (resolution must work BEFORE that upgrade runs, since the upgrade
@@ -236,13 +246,53 @@ export function resolveRobots(objects) {
   const bases = all.filter(isRobotBaseFrame)
 
   return bases.map((base) => {
-    let tcp = all.find(o => o !== base && o.parentId === base.id && isRobotTcpFrame(o)) ?? null
+    const childrenOf = (id) => all.filter(o => o !== base && o.parentId === id)
+    const flange = childrenOf(base.id).find(isRobotFlangeFrame) ?? null
+    let tcp = tcpBelow(base.id, childrenOf)
     if (!tcp && bases.length === 1) {
       // Legacy pre-TF-tree scene: tcp saved as a world-parented sibling.
       tcp = all.find(o => o !== base && o.parentId == null && isRobotTcpFrame(o)) ?? null
     }
-    return new Robot(base, tcp)
+    return new Robot(base, tcp, flange)
   })
+}
+
+/**
+ * The first tcp under something, nearest first — THE walk from a robot down to its hand
+ * (ADR-275), the same for the scene's frames and for a document's entities.
+ * @template T
+ * @param {string} id
+ * @param {(id: string) => T[]} childrenOf
+ * @returns {T|null}
+ */
+export function tcpBelow(id, childrenOf) {
+  const seen = new Set([id])
+  for (let level = childrenOf(id); level.length > 0;) {
+    const tcp = level.find(isRobotTcpFrame)
+    if (tcp) return tcp
+    const next = level.map(o => /** @type {any} */ (o)).map(o => o.id ?? o.ref).filter(at => !seen.has(at))
+    for (const at of next) seen.add(at)
+    level = next.flatMap(childrenOf)
+  }
+  return null
+}
+
+/**
+ * The base of the robot a frame of the scene hangs from, or null (ADR-275).
+ * @template T
+ * @param {{parentId?: string|null}|null|undefined} frame
+ * @param {(id: string) => T|null|undefined} getObject
+ * @returns {T|null}
+ */
+export function robotBaseAbove(frame, getObject) {
+  const seen = new Set()
+  for (let id = frame?.parentId; id != null && !seen.has(id);) {
+    seen.add(id)
+    const above = /** @type {any} */ (getObject(id))
+    if (isRobotBaseFrame(above)) return above
+    id = above?.parentId
+  }
+  return null
 }
 
 /**
@@ -251,7 +301,7 @@ export function resolveRobots(objects) {
  * identity is an entity id, and re-deriving "is this the base or the tcp of that
  * robot" at the call site is how a second robot silently breaks every caller.
  *
- * Both frames of the TF tree answer with the SAME robot — selecting `tcp` is
+ * Every frame of the TF tree answers with the SAME robot — selecting `tcp` is
  * selecting the robot, exactly as `EntityScopeChecks` already treats either role
  * as a valid grasp subject.
  *
@@ -262,7 +312,7 @@ export function resolveRobots(objects) {
 export function robotForFrameId(robots, frameId) {
   if (!frameId) return null
   return (robots ?? []).find(r =>
-    r.baseFrame?.id === frameId || r.tcpFrame?.id === frameId) ?? null
+    r.baseFrame?.id === frameId || r.flangeFrame?.id === frameId || r.tcpFrame?.id === frameId) ?? null
 }
 
 /**
@@ -313,6 +363,15 @@ export function nextRobotBaseName(objects) {
   if (!taken.has(ROBOT_BASE_FRAME_NAME)) return ROBOT_BASE_FRAME_NAME
   for (let i = 2; ; i++) {
     const candidate = `${ROBOT_BASE_FRAME_NAME}_${i}`
+    if (!taken.has(candidate)) return candidate
+  }
+}
+
+/** Next free name for a flange (`Flange`, `Flange_2`, …). @param {Iterable<{name?: string}>} objects @returns {string} */
+export function nextRobotFlangeName(objects) {
+  const taken = new Set([...(objects ?? [])].map(o => o?.name))
+  for (let i = 1; ; i++) {
+    const candidate = i === 1 ? FLANGE_FRAME_NAME : `${FLANGE_FRAME_NAME}_${i}`
     if (!taken.has(candidate)) return candidate
   }
 }

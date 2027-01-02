@@ -45,7 +45,7 @@ test('normal form: strategy is manual and every entity has an explicit position-
   const scene = compileLayout(factoryLayout)
   const { dsl } = decompileLayout(scene)
   assert.equal(dsl.strategy, 'manual')
-  assert.equal(dsl.version, 'layout/1.1')
+  assert.equal(dsl.version, 'layout/1.2')
   for (const e of dsl.entities) {
     if (e.type === 'Solid' || e.type === 'AnnotatedPoint') {
       assert.ok(e.position, `${e.ref} should carry an explicit position`)
@@ -58,10 +58,10 @@ test('auto-Origin CFs are folded away; user frames reappear under their Solid', 
   const { dsl } = decompileLayout(scene)
 
   // No CoordinateFrame entity is emitted for the auto-generated Origins — the
-  // only ones that survive are the standalone, world-parented robot TF pair
-  // (robot_base / tcp, ADR-084 §2), never a folded Solid-child frame.
+  // only ones that survive are the standalone, world-parented robot TF chain
+  // (robot_base / flange / tcp, ADR-084 §2, ADR-275), never a folded Solid-child frame.
   const cfEntities = dsl.entities.filter(e => e.type === 'CoordinateFrame')
-  assert.deepEqual(cfEntities.map(e => e.ref).sort(), ['robot_base', 'robot_tcp'])
+  assert.deepEqual(cfEntities.map(e => e.ref).sort(), ['robot_base', 'robot_base_flange', 'robot_tcp'])
   assert.equal(cfEntities.find(e => e.ref === 'robot_base').robotRole, 'base')
   assert.equal(cfEntities.find(e => e.ref === 'robot_tcp').robotRole, 'tcp')
 
@@ -295,9 +295,9 @@ test('decompileLayout throws on a non-object scene', () => {
 })
 
 test('the tool mount declaration round-trips — a saved mount is not re-read as a legacy tcp (ADR-151)', () => {
-  // If `mountedOn` were dropped in either direction, the reloaded tcp would look
-  // like the pre-ADR-151 base-relative shape and the scene-entry upgrade would
-  // reset the user's mount to the default — silently losing it on every save.
+  // The mount is the parent: the flange (ADR-275). An ADR-151 file says it with `mountedOn` under
+  // the base; read as the older base-relative shape, the scene-entry upgrade would reset the user's
+  // mount to the default — silently losing it on every save.
   const dsl0 = {
     version: 'layout/1.0',
     strategy: 'manual',
@@ -313,13 +313,16 @@ test('the tool mount declaration round-trips — a saved mount is not re-read as
   }
   const scene1 = compileLayout(dsl0)
   assert.deepEqual(
-    scene1.objects.filter(o => o.type === 'CoordinateFrame' && o.name !== 'Origin').map(o => [o.name, o.mountedOn ?? null]),
-    [['robot_base', null], ['tcp', 'flange'], ['station', null]],
+    scene1.objects.filter(o => o.type === 'CoordinateFrame' && o.name !== 'Origin')
+      .map(o => [o.name, scene1.objects.find(p => p.id === o.parentId)?.name ?? null, o.mountedOn ?? null]),
+    [['robot_base', null, null], ['Flange', 'robot_base', null], ['tcp', 'Flange', null], ['station', null, null]],
   )
   const { dsl } = decompileLayout(scene1)
-  assert.equal(dsl.entities.find(e => e.ref === 'tcp').mountedOn, 'flange')
-  // Declared, never defaulted: frames that are not a mounted tcp carry no key.
-  assert.ok(!('mountedOn' in dsl.entities.find(e => e.ref === 'cf')))
+  const flange = dsl.entities.find(e => e.robotRole === 'flange'), tcp = dsl.entities.find(e => e.ref === 'tcp')
+  assert.deepEqual([tcp.parentRef, tcp.position], [flange.ref, { x: 0, y: 0, z: 180 }])
+  // Where the flange is follows from the arm: the file says no place for it.
+  assert.ok(!('position' in flange))
+  assert.ok(dsl.entities.every(e => !('mountedOn' in e)))
   assert.equal(validateLayoutDsl(dsl).valid, true, validateLayoutDsl(dsl).errors.join('\n'))
   assert.deepEqual(compileLayout(dsl), scene1)
 })

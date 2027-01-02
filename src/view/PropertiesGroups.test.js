@@ -67,6 +67,7 @@ test('閉じた見出しは、選んだフレームの中身を言う。宣言�
   assert.match(says({}).relations, /^parent/)
   assert.equal('declarations' in says({ locked: true }), false)
   assert.equal('declarations' in says({ locked: true, robotRole: 'base' }), true, 'ロボットの宣言は固定でも在る')
+  assert.equal('declarations' in says({ robotRole: 'flange' }), false, 'フランジに言うことは無い (ADR-275)')
   assert.deepEqual(groupRowsFor(null).map(r => r.id), ['checks', 'relations'])
   assert.deepEqual(groupRowsFor({ type: 'generic' }).map(r => r.contents), PROPERTIES_GROUPS.map(g => g.contents))
 })

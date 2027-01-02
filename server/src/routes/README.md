@@ -31,7 +31,7 @@ Route handlers are thin. Business logic belongs in `services/`; geometry in `geo
 
 Scene `data` payload always contains `objects[]` and `transformGraph` (ADR-016).
 Missing fields are initialised to empty defaults on create and update.
-On create and update it is validated against `schema/scene-1.5.schema.json`
+On create and update it is validated against `schema/scene-1.6.schema.json`
 (`src/scenes/sceneContract.js`, ADR-064 Phase 3).
 
 ### layout.js — mounted at `/api/layout` (ADR-045)

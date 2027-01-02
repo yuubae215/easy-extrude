@@ -21,7 +21,7 @@
  */
 import { S_MEASURE_PLACING } from '../../core/editorStates.js'
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
-import { isFlangeMountedTcp } from '../../domain/robotFrames.js'
+import { isFlangeMountedTcp, isRobotFlangeFrame, robotBaseAbove } from '../../domain/robotFrames.js'
 import { COLOR } from '../../theme/tokens.js'
 import { inputWords } from '../../view/InputWords.js'
 import { Magnifier } from '../../view/Magnifier.js'
@@ -352,10 +352,12 @@ export class MeasurePlacementHandler {
     const stages = this._ctrl._sceneView.robotStages
     const [origin, flange] = seen.vertices
     const near = (vertex, drawn) => !!drawn && vertex.position.distanceTo(drawn) < ARM_MOVED_MM
+    const robotId = isFlangeMountedTcp(frame) || isRobotFlangeFrame(frame) ? robotBaseAbove(frame, id => this._ctrl._scene.getObject(id))?.id : null
     if (isFlangeMountedTcp(frame)) {
-      return stages.isVisible(frame.parentId) && near(origin, stages.tcpMarkerWorldPosition(frame.parentId)) ? [[frame.id, seen]] : []
+      return stages.isVisible(robotId) && near(origin, stages.tcpMarkerWorldPosition(robotId)) ? [[frame.id, seen]] : []
     }
-    if (!frame.meshView.group.visible) return []
+    // The flange is a point of its robot's base already (ADR-220 D12); offered twice, one click would have two answers.
+    if (robotId || !frame.meshView.group.visible) return []
     if (!flange || (stages.isVisible(frame.id) && near(flange, stages.flangeWorldPosition(frame.id)))) return [[frame.id, seen]]
     return [[frame.id, seen.withoutFlange()]]
   }

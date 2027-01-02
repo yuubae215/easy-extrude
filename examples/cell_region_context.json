@@ -116,7 +116,7 @@
 
   "specification": {
     "layout": {
-      "version": "layout/1.0",
+      "version": "layout/1.2",
       "meta": {
         "name": "Robot cell region scenario — minimal layout",
         "description": "Minimal spec containing both the mechanical and the vision admissible mounting zones."
@@ -163,12 +163,18 @@
           "position": {"x": {"$decision": "d_footprint.x"}, "y": {"$decision": "d_footprint.y"}, "z": 400}
         },
         {
+          "ref": "robot_base_flange",
+          "type": "CoordinateFrame",
+          "name": "Flange",
+          "robotRole": "flange",
+          "parentRef": "robot_base"
+        },
+        {
           "ref": "tcp",
           "type": "CoordinateFrame",
           "name": "tcp",
           "robotRole": "tcp",
-          "parentRef": "robot_base",
-          "mountedOn": "flange",
+          "parentRef": "robot_base_flange",
           "position": {"x": 0, "y": 0, "z": 150}
         },
         {
@@ -203,6 +209,7 @@
       { "from": "r_mech_footprint",   "to": "mech_zone",   "kind": "constrains" },
       { "from": "d_footprint", "to": "robot_pedestal", "kind": "derives" },
       { "from": "d_footprint", "to": "robot_base", "kind": "derives" },
+      { "from": "d_footprint", "to": "robot_base_flange", "kind": "derives" },
       { "from": "d_footprint", "to": "tcp", "kind": "derives" },
       { "from": "r_cam_resolution", "to": "pick_table", "kind": "constrains" },
       { "from": "r_cam_resolution", "to": "workpiece", "kind": "constrains" },

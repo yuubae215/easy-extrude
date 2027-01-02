@@ -105,7 +105,7 @@ test('the link the tool is drawn on (wrist_3_link) IS the DH flange frame, orien
 // ── ADR-151: the tool mount is the source; the TCP is the shared interface ────
 
 const tcpWith = (mount, extra = {}) => ({
-  robotRole: 'tcp', mountedOn: 'flange',
+  robotRole: 'tcp',
   translation: { ...mount.translation }, rotation: { ...mount.rotation }, ...extra,
 })
 
@@ -131,9 +131,8 @@ test('an offset or rotated mount has NO axial length — it is refused, never pr
 
 test('toolMountGap names each of its gaps — 0 tcp, a non-axial tcp, and none (ADR-151 D7)', () => {
   assert.equal(toolMountGap({ tcpFrame: null }), TOOL_MOUNT_UNDECLARED_REASON)
-  // A pre-ADR-151 tcp (no mount declared) is NOT a mount: its value was a
-  // base-relative rest pose. It must not be read as one (原則 #31).
-  const legacy = { robotRole: 'tcp', translation: { x: -716, y: -133, z: 345 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }
+  // A tcp nobody has given its role is not read as a mount (原則 #31): the scene-entry upgrade does both at once.
+  const legacy = { name: 'tcp', translation: { x: -716, y: -133, z: 345 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }
   assert.equal(toolMountGap({ tcpFrame: legacy }), TOOL_MOUNT_UNDECLARED_REASON)
   const bent = tcpWith({ translation: { x: 0, y: 20, z: 150 }, rotation: DEFAULT_TOOL_MOUNT.rotation })
   assert.equal(toolMountGap({ tcpFrame: bent }), TOOL_MOUNT_NOT_AXIAL_REASON)

@@ -22,7 +22,7 @@ test('a corner that was measured is still followed after the file is opened agai
 
   const scene = await exported(page)
   const line = scene.objects.find(o => o.type === 'MeasureLine')
-  expect(scene.version).toBe('1.5')
+  expect(scene.version).toBe('1.6')
   expect(line.measures).toMatchObject({ kind: 'distance', from: { type: 'vertex' }, to: null })
 
   await opened(page, scene)

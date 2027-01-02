@@ -130,7 +130,7 @@ const ROBOT_POSES = {
  */
 function mountFields(mount = DEFAULT_TOOL_MOUNT) {
   return {
-    mountedOn:   'flange',
+    robotRole:   'tcp',
     translation: { ...mount.translation },
     rotation:    { ...mount.rotation },
   }

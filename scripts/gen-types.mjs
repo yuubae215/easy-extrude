@@ -14,9 +14,9 @@ import { fileURLToPath } from 'node:url'
 const root = new URL('../', import.meta.url)
 /** Schema → the types made of it. */
 export const GENERATED = Object.freeze({
-  'schema/context-0.7.schema.json': 'src/types/context-doc.d.ts',
-  'schema/layout-1.1.schema.json':  'src/types/layout-doc.d.ts',
-  'schema/scene-1.5.schema.json':   'src/types/scene-file.d.ts',
+  'schema/context-0.8.schema.json': 'src/types/context-doc.d.ts',
+  'schema/layout-1.2.schema.json':  'src/types/layout-doc.d.ts',
+  'schema/scene-1.6.schema.json':   'src/types/scene-file.d.ts',
 })
 
 export async function typesOf(schemaPath) {
@@ -29,7 +29,7 @@ export async function typesOf(schemaPath) {
 }
 
 /** The names a requirements file may use, and the file that holds them. */
-export const FIELDS = Object.freeze({ schema: 'schema/context-0.7.schema.json', out: 'src/context/documentFields.json' })
+export const FIELDS = Object.freeze({ schema: 'schema/context-0.8.schema.json', out: 'src/context/documentFields.json' })
 
 const mapValues = (object, f) => Object.fromEntries(Object.entries(object).map(([key, value]) => [key, f(value)]))
 

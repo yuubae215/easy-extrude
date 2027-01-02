@@ -10,6 +10,7 @@
  * this one place.
  */
 
+import { isRobotFlangeFrame } from '../domain/robotFrames.js'
 import { TOOLBAR } from './ToolbarPresence.js'
 import { FLOOR_STANCE } from './FloorSheet.js'
 
@@ -19,7 +20,8 @@ import { FLOOR_STANCE } from './FloorSheet.js'
  * @returns {number}
  */
 export function layoutCountOf(compiled) {
-  return compiled?.layoutDsl?.entities?.length ?? 0
+  // A flange is a point of its arm (ADR-275): the arm is counted, by its base.
+  return compiled?.layoutDsl?.entities?.filter((/** @type {any} */ e) => !isRobotFlangeFrame(e)).length ?? 0
 }
 
 /**

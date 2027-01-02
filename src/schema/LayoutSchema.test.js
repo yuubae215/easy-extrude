@@ -1,7 +1,7 @@
 /**
  * Layout DSL schema conformance + drift binding (ADR-064 Phase 2).
  *
- * The schema (schema/layout-1.1.schema.json) is the SHAPE contract for the
+ * The schema (schema/layout-1.2.schema.json) is the SHAPE contract for the
  * Layout DSL — a closed, versioned JSON Schema artifact given the same
  * treatment grasp-contract received (PHILOSOPHY #29). This suite proves:
  *
@@ -40,13 +40,13 @@ const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..', '..')
 const readJson = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'))
 
-const schema = readJson('schema/layout-1.1.schema.json')
+const schema = readJson('schema/layout-1.2.schema.json')
 const ajv = new Ajv2020({ allErrors: true, strict: false })
 const validate = ajv.compile(schema)
 
 // ── 1. Conformance: bundled examples pass ────────────────────────────────────
 
-test('factory_layout.json conforms to layout-1.1 schema', () => {
+test('factory_layout.json conforms to layout-1.2 schema', () => {
   const valid = validate(readJson('examples/factory_layout.json'))
   assert.equal(valid, true, JSON.stringify(validate.errors, null, 2))
 })
@@ -255,7 +255,7 @@ test('layout と context の両スキーマが同じ語彙を持つ — 片方�
   // ADR-117 already paid for letting the context schema lag behind its layout twin, so
   // the two vocabularies are bound to each other here rather than trusted to be
   // updated together.
-  const ctx = readJson('schema/context-0.7.schema.json')
+  const ctx = readJson('schema/context-0.8.schema.json')
   const ctxFeature = ctx.$defs.hydratedEntity.properties.graspFeature
   assert.deepEqual(ctxFeature.properties.kind.enum, schema.$defs.graspFeature.properties.kind.enum)
   const ctxSpec = ctxFeature.properties.specs.items
@@ -271,7 +271,7 @@ test('layout と context の両スキーマが同じ語彙を持つ — 片方�
 
 test('frameRole (ADR-168 D2): the layout and context schemas and viewerFrame.js carry the same roles', async () => {
   const { FRAME_ROLES } = await import('../domain/viewerFrame.js')
-  const ctx = readJson('schema/context-0.7.schema.json')
+  const ctx = readJson('schema/context-0.8.schema.json')
   assert.deepEqual(schema.$defs.entity.properties.frameRole.enum, [...FRAME_ROLES])
   assert.deepEqual(ctx.$defs.hydratedEntity.properties.frameRole.enum, [...FRAME_ROLES])
   const viewer = { ref: 'op', type: 'CoordinateFrame', name: 'Operator', frameRole: 'viewer', position: { x: 0, y: 0, z: 0 } }

@@ -10,7 +10,7 @@
 import { Solid }           from '../../domain/Solid.js'
 import { CoordinateFrame } from '../../domain/CoordinateFrame.js'
 import { findOriginFrame, isOriginFrame } from '../../domain/originFrame.js'
-import { isFlangeMountedTcp } from '../../domain/robotFrames.js'
+import { isFlangeMountedTcp, isRobotFlangeFrame } from '../../domain/robotFrames.js'
 import { frameParentOptions, reparentBlockedReason } from '../frameParentOptions.js'
 import { AnnotatedLine }   from '../../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../../domain/AnnotatedRegion.js'
@@ -80,6 +80,7 @@ export class ContextMenuHandler {
     const isOrigin = isFrame && isOriginFrame(obj)
     // A robot's tcp is moved and drawn by its arm: no Grab, and no eye of its own (ADR-151).
     const isArmsTcp = isFlangeMountedTcp(obj)
+    const isFlange = isRobotFlangeFrame(obj)   // the arm holds it (ADR-275)
     const isAnnotated = isAnnotatedPlace(obj)
     const isSolidOrCF = obj instanceof Solid || isFrame
     const canAddFrame = obj instanceof Solid || isAnnotated
@@ -174,7 +175,7 @@ export class ContextMenuHandler {
     const parents = isFrame && !reparentBlockedReason(ctrl._scene, ctrl._service, obj) ? frameParentOptions(ctrl._scene, ctrl._service, obj) : []
 
     return [
-      ...(isOrigin || isArmsTcp ? [] : [{ label: 'Grab', shortcut: 'G', onClick: inView(() => ctrl._grabHandler.start()) }]),
+      ...(isOrigin || isArmsTcp || isFlange ? [] : [{ label: 'Grab', shortcut: 'G', onClick: inView(() => ctrl._grabHandler.start()) }]),
       ...(isOrigin ? [] : [{ label: 'Rename', shortcut: 'F2', onClick: rename ?? (() => this.promptRename(id)) }]),
       ...(parents.length ? [{ label: 'Change parent…', onClick: () => this._showParentMenu(obj, parents, at) }] : []),
       ...linkItems,
@@ -185,7 +186,7 @@ export class ContextMenuHandler {
       ...disconnectItems,
       ...assemblyItems,
       ...(canAddFrame ? [{ label: 'Add interface frame', onClick: () => this.promptAddFrame(id) }] : []),
-      ...(isOrigin ? [] : [{ label: 'Delete', shortcut: 'X', danger: true, onClick: () => ctrl._deleteObject(id) }]),
+      ...(isOrigin || isFlange ? [] : [{ label: 'Delete', shortcut: 'X', danger: true, onClick: () => ctrl._deleteObject(id) }]),
     ]
   }
 

@@ -137,15 +137,15 @@ const KINDS = [
   { kind: MEASURE_KIND.EDGE_LENGTH, edge: { objectId: 'box', type: 'edge', index: 4 } },
   { kind: MEASURE_KIND.DISTANCE, from: { objectId: 'box', type: 'vertex', index: 6 }, to: null },
 ]
-const schema = JSON.parse(readFileSync(new URL('../../schema/scene-1.5.schema.json', import.meta.url), 'utf8'))
+const schema = JSON.parse(readFileSync(new URL('../../schema/scene-1.6.schema.json', import.meta.url), 'utf8'))
 const validate = new Ajv2020({ strict: false }).compile(schema)
 
 test('every kind of measurement is written in the shape the server accepts', () => {
   for (const measures of KINDS) {
-    const dto = { version: '1.5', ...serializeScene(scene(stand(), above(), line(measures))) }
+    const dto = { version: '1.6', ...serializeScene(scene(stand(), above(), line(measures))) }
     assert.equal(validate(dto), true, `${measures.kind}: ${JSON.stringify(validate.errors)}`)
   }
-  const wrong = { version: '1.5', ...serializeScene(scene(line({ ...GAP, to: { objectId: 'box', type: 'edge', index: 0 } }))) }
+  const wrong = { version: '1.6', ...serializeScene(scene(line({ ...GAP, to: { objectId: 'box', type: 'edge', index: 0 } }))) }
   assert.equal(validate(wrong), false, 'a gap to an edge is refused')
 })
 

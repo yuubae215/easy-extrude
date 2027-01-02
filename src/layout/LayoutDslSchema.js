@@ -1,5 +1,5 @@
 /**
- * LayoutDslSchema — constants and type definitions for Layout DSL v1.1.
+ * LayoutDslSchema — constants and type definitions for Layout DSL v1.2.
  *
  * Pure data: no I/O, no Three.js, no DOM.
  *
@@ -12,15 +12,17 @@
  */
 import { SEMANTIC_TYPES } from '../domain/SpatialLink.js'
 
-export const LAYOUT_DSL_VERSION = 'layout/1.1'
-export const SCENE_JSON_VERSION  = '1.5'
+export const LAYOUT_DSL_VERSION = 'layout/1.2'
+export const SCENE_JSON_VERSION  = '1.6'
 
 // layout/1.1 (ADR-168 S2-2): the semanticTypes `above` / `adjacent` are retired;
 // what they said lives in `unclaimedRelations` (LegacyRelations.js). A
 // layout/1.0 document is still read — it says nothing 1.1 cannot, once its
 // retired words are moved (`migrateLayoutRelations`, run on load).
+// layout/1.2 (ADR-275): a robot's hand hangs under its flange, a frame of its own; an older
+// document's tcp under the base is moved there on load (`OpenedLayout`).
 /** Layout versions a document may carry. Writers always write LAYOUT_DSL_VERSION. */
-export const SUPPORTED_LAYOUT_VERSIONS = Object.freeze(['layout/1.0', LAYOUT_DSL_VERSION])
+export const SUPPORTED_LAYOUT_VERSIONS = Object.freeze(['layout/1.0', 'layout/1.1', LAYOUT_DSL_VERSION])
 
 // Additive growth within layout/1.0 (no version bump — consistent with how
 // `frames`, `placeType`, and `parentRef` were added):

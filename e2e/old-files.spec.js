@@ -33,6 +33,19 @@ for (const name of ['scene-1.0', 'scene-1.1', 'scene-1.2', 'scene-1.3', 'scene-1
   })
 }
 
+test('scene-1.5: a robot from before the flange gets one, and everything stands where it stood (ADR-275)', async ({ page }) => {
+  await boot(page)
+  const file = old('scene-1.5.json')
+  await opened(page, file)
+  const now = await exported(page), frames = now.objects.filter(o => o.type === 'CoordinateFrame')
+  const [base, flange, tcp] = ['base', 'flange', 'tcp'].map(role => frames.find(o => o.robotRole === role))
+  const camera = frames.find(o => o.camera), was = id => file.objects.find(o => o.id === id)
+  expect([flange.parentId, tcp.parentId, camera.parentId]).toEqual([base.id, flange.id, tcp.id])
+  expect([tcp, camera].map(f => f.translation)).toEqual([tcp, camera].map(f => was(f.id).translation))
+  expect(now.objects).toHaveLength(file.objects.length + 1)
+  await expect(page.getByText(/from an older file/)).toHaveCount(0)
+})
+
 async function openProject(page, name, file) {
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: /^Open/ }).click()
@@ -41,7 +54,7 @@ async function openProject(page, name, file) {
 }
 const names = page => page.evaluate(() => window.__easyExtrude.placementState().map(o => o.name))
 
-for (const version of ['0.5', '0.6']) {
+for (const version of ['0.5', '0.6', '0.7']) {
   test(`context-${version}: the project opens and everything in it is drawn, with nothing to say`, async ({ page }) => {
     await boot(page)
     const file = old(`context-${version}.ctx.json`)

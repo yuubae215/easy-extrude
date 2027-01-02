@@ -13,8 +13,8 @@
  */
 
 import { isPlacedOnFrame, solidsInWorld } from '../domain/placedOnFrame.js'
-import { SCENE_JSON_VERSION, LAYOUT_DSL_VERSION, DEFAULT_STRATEGY_OPTIONS } from './LayoutDslSchema.js'
-import { migrateLayoutRelations } from './LegacyRelations.js'
+import { SCENE_JSON_VERSION, DEFAULT_STRATEGY_OPTIONS } from './LayoutDslSchema.js'
+import { openedLayout } from './OpenedLayout.js'
 import { validateLayoutDsl } from './LayoutValidator.js'
 import { ORIGIN_FRAME_NAME } from '../domain/originFrame.js'
 
@@ -308,13 +308,12 @@ function generateObjects(entities, refMap, positions, constraints) {
         //     + `rotation` ARE its world pose, stored directly as its
         //     translation / rotation (parentId null — the parentless branch of
         //     _updateWorldPoses resolves them AS the world pose).
-        //   • With `parentRef` → a TF child (e.g. tcp → robot_base). `position` +
+        //   • With `parentRef` → a TF child (e.g. tcp → flange). `position` +
         //     `rotation` are the LOCAL offset from the referenced parent;
         //     _updateWorldPoses composes the parent chain to derive the world
         //     pose (identical machinery as a Solid's child frames).
-        //   • A robot tcp with `mountedOn:'flange'` (ADR-151) is the exception:
-        //     its `position` + `rotation` are the TOOL MOUNT (`tool0 → tcp`), and
-        //     the scene composes them through the robot's flange at rest.
+        //   • A robot's flange (ADR-275) says no place: the scene puts it where the
+        //     arm holds it.
         const id       = refMap.get(entity.ref)
         const parentId = entity.parentRef ? (refMap.get(entity.parentRef) ?? null) : null
         const pos = entity.position ?? entity.translation ?? { x: 0, y: 0, z: 0 }
@@ -330,8 +329,7 @@ function generateObjects(entities, refMap, positions, constraints) {
           robotRole:   entity.robotRole ?? null,
           // ADR-168 D2: a declared viewer (the standpoint of front/back/left/right).
           frameRole:   entity.frameRole ?? null,
-          // ADR-151: a tcp's `position` / `rotation` are the tool mount
-          // (`tool0 → tcp`) when this says 'flange'.
+          // ADR-151, a tcp under the base from before it said so: the scene's upgrade reads it.
           mountedOn:   entity.mountedOn ?? null,
           // ADR-152 D3: the tcp's hand (kind + gate params + shape, mm).
           hand:        entity.hand ?? null,
@@ -407,18 +405,19 @@ function generateUnclaimed(unclaimed, refMap) {
 // ── Public API ────────────────────────────────────────────────────────────────
 
 /**
- * Compile a Layout DSL object into a SceneSerializer v1.5 scene JSON.
+ * Compile a Layout DSL object into a SceneSerializer v1.6 scene JSON.
  *
  * A layout/1.0 document that still says a retired relation word is read the way
  * every loader reads it (ADR-168 S2-2): the word moves into an unclaimed
- * relation first. A link that also has a joint is refused with the pair named.
+ * relation first. A link that also has a joint is refused with the pair named. A robot
+ * with no flange gets one (ADR-275).
  *
  * @param {object} source  Parsed Layout DSL (version layout/1.0 or 1.1)
  * @returns {{ version: string, objects: object[], links: object[], transformGraph: object, unclaimedRelations?: object[] }}
  * @throws {Error} with .errors string[] on validation failure
  */
 export function compileLayout(source) {
-  const { dsl } = migrateLayoutRelations(source, LAYOUT_DSL_VERSION)
+  const dsl = openedLayout(source)
   const validation = validateLayoutDsl(dsl)
   if (!validation.valid) {
     const err = /** @type {Error & {errors?: string[]}} */ (new Error(

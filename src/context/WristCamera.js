@@ -1,5 +1,5 @@
 /**
- * WristCamera — `camera_sees` for a camera that hangs from a robot's tcp (ADR-214 D4). Such a
+ * WristCamera — `camera_sees` for a camera on a robot's flange, or on its tcp (ADR-214 D4, ADR-275). Such a
  * camera has no place of its own: it is wherever the arm holds it. The check says from how
  * far the picture is taken (`lookDistance`, mm, lens to surface), and this looks for a pose of
  * the arm that takes it.
@@ -21,13 +21,12 @@
  * @module context/WristCamera
  */
 
-import { resolveSensingOperands, judgeCameraSees, MalformedSensingPredicate } from './SensingPreconditions.js'
+import { resolveSensingOperands, judgeCameraSees, waitsForValue, MalformedSensingPredicate } from './SensingPreconditions.js'
 import { readAround, readRobot, NO_ARM_HANDED_REASON } from './ArmPreconditions.js'
-import { isRobotTcpFrame, isTcpMountedOn } from '../domain/robotFrames.js'
+import { poseOnFlange, robotHolding } from '../domain/armMounting.js'
 import { lookRectangle } from '../domain/lookPlace.js'
 import { rotateVec3, quatMul } from '../domain/rotateVec3.js'
 import { quaternionFromBasis } from '../domain/visionCamera.js'
-import { mToMM } from '../domain/worldUnits.js'
 import { posedParts, selfHit } from '../robotics/armBody.js'
 import { firstHit } from '../robotics/approachSurvey.js'
 import { solutionsForFlange } from '../robotics/gripSurvey.js'
@@ -43,21 +42,20 @@ const plus = (a, b, t = 1) => ({ x: a.x + b.x * t, y: a.y + b.y * t, z: a.z + b.
 const crossOf = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x })
 const arr = (v) => /** @type {[number, number, number]} */ ([v.x, v.y, v.z])
 
-/** The tcp a check's camera hangs from, or null: the camera stands in the world, or on something else. */
-export function tcpUnder(p, layout) {
+/** The robot whose arm carries a check's camera, by the ref of its base, or null: the camera stands in the world, or on something else. */
+export function robotUnder(p, layout) {
   if (p?.kind !== 'camera_sees') return null
   const entities = layout?.entities ?? []
   const camera = entities.find(e => e?.ref === p.camera)
-  const parent = camera?.parentRef == null ? null : entities.find(e => e?.ref === camera.parentRef)
-  return parent && isRobotTcpFrame({ ...parent, parentId: parent.parentRef ?? null }) && isTcpMountedOn(parent.mountedOn) ? parent : null
+  return camera ? robotHolding(entities, camera) : null
 }
 
 /** Does this check ask a camera on a robot's wrist? */
-export const asksWristCamera = (p, layout) => tcpUnder(p, layout) !== null
+export const asksWristCamera = (p, layout) => robotUnder(p, layout) !== null
 
 /** The first check of a document that asks a camera on this robot's wrist: where a cycle of the robot begins and ends. @param {ContextDoc} doc @param {string} robot @returns {object|null} */
 export const pictureCheckOf = (doc, robot) =>
-  (doc.acceptance ?? []).find(c => c.predicate && typeof c.predicate === 'object' && tcpUnder(c.predicate, doc.specification?.layout)?.parentRef === robot) ?? null
+  (doc.acceptance ?? []).find(c => c.predicate && typeof c.predicate === 'object' && robotUnder(c.predicate, doc.specification?.layout) === robot) ?? null
 
 /**
  * @param {object} p  a `camera_sees` predicate for which `asksWristCamera` holds
@@ -97,14 +95,16 @@ export function judgeWristCamera(p, layout, armOf, { enclosed } = { enclosed: []
  */
 export function readWristCamera(p, layout, armOf, enclosed) {
   if (p.lookDistance != null && !(Number.isFinite(p.lookDistance) && p.lookDistance > 0)) throw new MalformedSensingPredicate(`camera_sees: lookDistance must be a number > 0 (mm) — got ${JSON.stringify(p.lookDistance)}`)
-  const tcp = tcpUnder(p, layout)
+  const robot = robotUnder(p, layout)
   const { lookDistance, ...still } = p
   // Its declarations are read as any camera's; where it stands is filled in below, per turn.
   const read = resolveSensingOperands(still, { ...layout, entities: layout.entities.map(e => (e.ref === p.camera ? { ...e, parentRef: null } : e)) })
   const byRef = new Map(layout.entities.map(e => [e.ref, e]))
   const blockedBy = [...(read.blockedBy ?? [])]
-  const r = readRobot(byRef, layout.entities, tcp.parentRef, 'camera_sees')
+  const r = readRobot(byRef, layout.entities, robot, 'camera_sees')
   if (r.blockedBy) blockedBy.push(...r.blockedBy)
+  const camera = byRef.get(p.camera), held = poseOnFlange(layout.entities, camera)
+  if (!held && !r.blockedBy) blockedBy.push(waitsForValue(`camera "${p.camera}"`, camera.position) ?? `camera "${p.camera}" does not say where it sits on the flange — write its position in the file`)
   const around = readAround(layout.entities, null)
   blockedBy.push(...around.blockedBy)
   if (lookDistance == null) blockedBy.push(`from how far "${p.camera}" takes the picture (mm) — it moves with the arm, so the check has to say it`)
@@ -113,16 +113,15 @@ export function readWristCamera(p, layout, armOf, enclosed) {
 
   const { operands } = read
   const arm = armOf(r.modelId)
-  const { obstacles, said } = around.of({ robot: tcp.parentRef }, r, arm, enclosed)
+  const { obstacles, said } = around.of({ robot }, r, arm, enclosed)
   const face = operands.target.normal ? placeFace(operands.target) : topFace(operands.target, operands.margin ?? 0)
   const eye = plus(face.center, face.normal, lookDistance)
-  const mount = { position: { x: 0, y: 0, z: mToMM(r.toolLength) }, camera: byRef.get(p.camera) }
   const looks = Array.from({ length: LOOK_TURNS }, (_, k) => {
     const angle = k * 2 * Math.PI / LOOK_TURNS, z = plus({ x: 0, y: 0, z: 0 }, face.normal, -1)
     const x = plus(plus({ x: 0, y: 0, z: 0 }, face.along, Math.cos(angle)), crossOf(z, face.along), Math.sin(angle))
     return { eye, rotation: quaternionFromBasis(x, crossOf(z, x), z) }
   })
-  return { robot: tcp.parentRef, camera: mount.camera, operands, looks, said, obstacles, takeFrom }
+  return { robot, camera, operands, looks, said, obstacles, takeFrom }
 
   function takeFrom(/** @type {Look} */ { eye, rotation }, of = operands) {
     const sight = sightOf(arr(eye), (of === operands ? face : topFace(of.target, of.margin ?? 0)).reach.map(arr))
@@ -131,9 +130,8 @@ export function readWristCamera(p, layout, armOf, enclosed) {
     if (!seen.pass) return { stage: STAGE.SEEN, seen, look, violations: seen.violations }
 
     // The flange, back from the camera it carries.
-    const local = mount.camera.rotation ?? IDENTITY
-    const turn = quatMul(rotation, conj(local))
-    const origin = plus(eye, rotateVec3(plus(mount.position, mount.camera.position), turn), -1)
+    const turn = quatMul(rotation, conj(held.rotation))
+    const origin = plus(eye, rotateVec3(held.position, turn), -1)
     const flange = { origin, x: rotateVec3({ x: 1, y: 0, z: 0 }, turn), z: rotateVec3({ x: 0, y: 0, z: 1 }, turn) }
     const hides = handAt(r.tool, origin, turn).find(part => convexMeet(solidOf(part), sight))
     if (hides) return { stage: STAGE.HAND, seen, look, violations: [{ kind: 'hand_in_the_picture', camera: p.camera, target: p.target, by: null, part: hides.part }] }

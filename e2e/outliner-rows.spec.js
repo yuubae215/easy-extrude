@@ -175,10 +175,10 @@ test('a robot is one row with its hand under it: naming, hiding and deleting it 
   await expect(mark).toHaveCount(1)
   const row = mark.locator('..')
   await expect(row.locator('[data-row-name]')).toHaveText('UR5e')
-  await expect(page.locator('[data-row-name]').filter({ hasText: /^(robot_base|tcp)$/ })).toHaveCount(0)
+  await expect(page.locator('[data-row-name]').filter({ hasText: /^(robot_base|Flange|tcp)$/ })).toHaveCount(0)
   await expandAll(page)
   const order = await page.locator('[data-row-name]').allTextContents()
-  expect(order.slice(order.indexOf('UR5e'))).toEqual(['UR5e', 'tcp'])
+  expect(order.slice(order.indexOf('UR5e'))).toEqual(['UR5e', 'Flange', 'tcp'])
   await expect(row.locator('[data-row-device]')).toHaveText('robot_base')
 
   const drawn = () => page.evaluate(() => window.__easyExtrude.robotState().map(r => r.skeletonVisible))

@@ -85,14 +85,14 @@ test('extrude / undo / redo gates phrase the unmet condition as the next step', 
 })
 
 test('a flange-mounted tcp cannot be moved or rotated yet, and says why (ADR-151 stage 1)', () => {
-  const tcp = fake(CoordinateFrame, { name: 'tcp', robotRole: 'tcp', mountedOn: 'flange' })
+  const tcp = fake(CoordinateFrame, { name: 'tcp', robotRole: 'tcp' })
   const g = gateFrameTransform(tcp)
   assert.equal(g.enabled, false)
   assert.equal(g.reason, TOOL_MOUNT_EDIT_DEFERRED_REASON)
 })
 
 test('…but it can be deleted: a robot with no tcp is a declared state, not a forbidden one', () => {
-  const tcp = fake(CoordinateFrame, { name: 'tcp', robotRole: 'tcp', mountedOn: 'flange' })
+  const tcp = fake(CoordinateFrame, { name: 'tcp', robotRole: 'tcp' })
   assert.equal(gateFrameDelete(tcp).enabled, true)
   assert.equal(gateFrameDelete(frame('Origin')).enabled, false)
   assert.match(gateFrameDelete(null).reason, /Select a frame/)

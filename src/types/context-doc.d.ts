@@ -1,4 +1,4 @@
-/** Made from schema/context-0.7.schema.json by `pnpm gen:types` (ADR-245). Change the schema, not this file. */
+/** Made from schema/context-0.8.schema.json by `pnpm gen:types` (ADR-245). Change the schema, not this file. */
 
 /**
  * Closed numeric interval [lo, hi] (or a bound pair). Semantic ordering is checked in the validator.
@@ -7,7 +7,7 @@ export type Interval = number[];
 export type NumOrRef = number | Ref;
 
 /**
- * Public schema for Context DSL up to context/0.7 (ADR-046, ADR-049, ADR-053, ADR-104, ADR-165, ADR-168, ADR-170). This is the SHAPE contract: closed field sets + enum vocabularies. The MEANING contract (R1-R13: orphan-spec, conflicts, negotiation clusters, blocked acceptance, stated->derived promotion, role-KPI obligations, undeclared ownership, proposal/agenda integrity, unheard criteria, undeclared job function, arrangement integrity R15, zone owners R16 — ADR-170) stays in ContextValidator.js (ADR-064 Phase 2). Each context/0.x is an additive superset of the prior, so 0.1-0.6 docs all conform here (0.6 stops writing the legacy role value `endUser`, which is still accepted on input and rejected by the validator in a 0.6 doc — ADR-165 D1); `version` is bound to SUPPORTED_VERSIONS by the drift test. Domain-open bags (Fact.attrs, constraint.properties, meta.baseline) are kept open on purpose, mirroring the grasp-contract discipline (PHILOSOPHY #29).
+ * Public schema for Context DSL up to context/0.8 (ADR-046, ADR-049, ADR-053, ADR-104, ADR-165, ADR-168, ADR-170). This is the SHAPE contract: closed field sets + enum vocabularies. The MEANING contract (R1-R13: orphan-spec, conflicts, negotiation clusters, blocked acceptance, stated->derived promotion, role-KPI obligations, undeclared ownership, proposal/agenda integrity, unheard criteria, undeclared job function, arrangement integrity R15, zone owners R16 — ADR-170) stays in ContextValidator.js (ADR-064 Phase 2). Each context/0.x is an additive superset of the prior, so 0.1-0.7 docs all conform here (0.6 stops writing the legacy role value `endUser`, which is still accepted on input and rejected by the validator in a 0.6 doc — ADR-165 D1); `version` is bound to SUPPORTED_VERSIONS by the drift test. Domain-open bags (Fact.attrs, constraint.properties, meta.baseline) are kept open on purpose, mirroring the grasp-contract discipline (PHILOSOPHY #29).
  */
 export interface ContextDSL {
   /**
@@ -20,7 +20,8 @@ export interface ContextDSL {
     | "context/0.4"
     | "context/0.5"
     | "context/0.6"
-    | "context/0.7";
+    | "context/0.7"
+    | "context/0.8";
   meta?: Meta;
   actors?: Actor[];
   sources?: Source[];
@@ -110,7 +111,7 @@ export interface ContextDSL {
   agenda?: AgendaItem[];
   specification?: Specification;
   /**
-   * ADR-243 (additive within context/0.7): what was on the screen and in no document when the file was saved — measurements, STEP shapes, things nobody wrote requirements for — in the scene file's own words (scene-1.5.schema.json, where the shape of each entry is said), except that a STEP shape's numbers may be packed without loss (ADR-244, src/context/PackedShape.js). No part of the document: no rule, check or trace reads it. Absent = the document says it all.
+   * ADR-243 (additive within context/0.7): what was on the screen and in no document when the file was saved — measurements, STEP shapes, things nobody wrote requirements for — in the scene file's own words (scene-1.6.schema.json, where the shape of each entry is said), except that a STEP shape's numbers may be packed without loss (ADR-244, src/context/PackedShape.js). No part of the document: no rule, check or trace reads it. Absent = the document says it all.
    */
   onScreen?: {
     version: string;
@@ -654,7 +655,7 @@ export interface Specification {
   trace?: Trace[];
 }
 /**
- * Layout DSL embedded in a Context doc, with scalar leaves optionally deferred as {$fact}/{$decision}/{$expr} refs (resolved by the compiler). The resolved form conforms to layout-1.1.schema.json.
+ * Layout DSL embedded in a Context doc, with scalar leaves optionally deferred as {$fact}/{$decision}/{$expr} refs (resolved by the compiler). The resolved form conforms to layout-1.2.schema.json.
  */
 export interface HydratedLayout {
   version?: string;
@@ -669,7 +670,7 @@ export interface HydratedLayout {
   entities?: HydratedEntity[];
   constraints?: HydratedConstraint[];
   /**
-   * ADR-168 S2-2: relations nobody has claimed yet — what a retired relation word (above / adjacent) said in an older layout. Same shape as layout-1.1 unclaimedRelation (refs). Claimed by DocBuilder.claimUnclaimed.
+   * ADR-168 S2-2: relations nobody has claimed yet — what a retired relation word (above / adjacent) said in an older layout. Same shape as layout-1.2 unclaimedRelation (refs). Claimed by DocBuilder.claimUnclaimed.
    */
   unclaimedRelations?: {
     subject: string;
@@ -766,23 +767,23 @@ export interface HydratedEntity {
     | Ref;
   rotation?: HydratedQuat | HydratedTurns;
   /**
-   * For a standalone CoordinateFrame, the ref of the entity it is a TF child of (e.g. tcp -> robot_base). Mirrors layout-1.1 `entity.parentRef`; when present, position/rotation are the LOCAL offset from that parent. On a Solid (ADR-231): the CoordinateFrame it is placed from; never a Solid, never a robot's.
+   * For a standalone CoordinateFrame, the ref of the entity it is a TF child of (e.g. tcp -> flange). Mirrors layout-1.2 `entity.parentRef`; when present, position/rotation are the LOCAL offset from that parent. On a Solid (ADR-231): the CoordinateFrame it is placed from; never a Solid, never a robot's.
    */
   parentRef?: string;
   /**
-   * Declared role of a CoordinateFrame inside a robot's TF tree (ADR-090). Mirrors layout-1.1 `entity.robotRole`. Without it a context document cannot express a robot at all, which is why no bundled example declared one (ADR-117).
+   * Declared role of a CoordinateFrame inside a robot's TF tree (ADR-090). Mirrors layout-1.2 `entity.robotRole`. Without it a context document cannot express a robot at all, which is why no bundled example declared one (ADR-117). 'flange' (ADR-275) = the face of the arm the hand is bolted to: one per robot, child of its base. It says no position: the arm says where it is. The tcp and a hand camera hang under it.
    */
-  robotRole?: "base" | "tcp";
+  robotRole?: "base" | "flange" | "tcp";
   /**
-   * ADR-168 D2: a CoordinateFrame's declared role outside any robot. 'viewer' = a person's standpoint that front/back/left/right are seen from (+X its front, +Y its left). Mirrors layout-1.1 `entity.frameRole`. Absent = an ordinary frame.
+   * ADR-168 D2: a CoordinateFrame's declared role outside any robot. 'viewer' = a person's standpoint that front/back/left/right are seen from (+X its front, +Y its left). Mirrors layout-1.2 `entity.frameRole`. Absent = an ordinary frame.
    */
   frameRole?: "viewer";
   /**
-   * ADR-151: what a robot tcp's `position`/`rotation` are measured from. 'flange' = they ARE the tool mount (tool0 -> tcp) — the end effector's own fact and the interface the robot and its end effector share; the world pose is derived (base ∘ flange-at-rest ∘ mount), never stored. Absent on a pre-ADR-151 tcp, whose base-relative value the importer replaces with the default mount and announces (the entity and every relation to it survive). Mirrors layout-1.1 `entity.mountedOn`.
+   * ADR-151: what a robot tcp's `position`/`rotation` are measured from. 'flange' = they ARE the tool mount (tool0 -> tcp) — the end effector's own fact and the interface the robot and its end effector share; the world pose is derived (base ∘ flange-at-rest ∘ mount), never stored. Absent on a pre-ADR-151 tcp, whose base-relative value the importer replaces with the default mount and announces (the entity and every relation to it survive). Mirrors layout-1.2 `entity.mountedOn`. Written by files from before ADR-275, for a tcp under the BASE; now the tcp hangs under the flange itself, and a file that says it is moved there on load.
    */
   mountedOn?: "flange";
   /**
-   * ADR-164 D3: this frame IS a vision camera — the entity the 'can it be seen' gate asks from. Its `position`/`rotation` are the camera's pose in the ROS OPTICAL convention: +Z is the line of sight, +X image-right, +Y image-down. The wire `camera.viewAxis` is DERIVED from that rotation, never stored. The field of view is `fovHalfAngles` (rad, each in (0, π/2)): the half angles across the image's width and height — the rectangle the viewport draws and the solver judges (ADR-171). The wire `camera.imageUp` is DERIVED from the rotation like `viewAxis`. Absent = no field-of-view gate (line of sight only), never filled in on read. A pre-ADR-171 camera declares the single `fovHalfAngle`, read as the square with that half angle both ways; both on one camera is malformed (reported by the front's resolver). Absent `camera` = an ordinary frame. Not on a robot base/tcp (a wrist camera is its own frame). 0..N cameras per scene; with N the search asks about the one picked (the robot picker's shape). Mirrors layout-1.1 `entity.camera`.
+   * ADR-164 D3: this frame IS a vision camera — the entity the 'can it be seen' gate asks from. Its `position`/`rotation` are the camera's pose in the ROS OPTICAL convention: +Z is the line of sight, +X image-right, +Y image-down. The wire `camera.viewAxis` is DERIVED from that rotation, never stored. The field of view is `fovHalfAngles` (rad, each in (0, π/2)): the half angles across the image's width and height — the rectangle the viewport draws and the solver judges (ADR-171). The wire `camera.imageUp` is DERIVED from the rotation like `viewAxis`. Absent = no field-of-view gate (line of sight only), never filled in on read. A pre-ADR-171 camera declares the single `fovHalfAngle`, read as the square with that half angle both ways; both on one camera is malformed (reported by the front's resolver). Absent `camera` = an ordinary frame. Not on a robot base/tcp (a wrist camera is its own frame). 0..N cameras per scene; with N the search asks about the one picked (the robot picker's shape). Mirrors layout-1.2 `entity.camera`.
    */
   camera?: {
     /**
@@ -816,7 +817,7 @@ export interface HydratedEntity {
     };
   };
   /**
-   * ADR-152 D3: WHAT a robot grasps with — only on a robot tcp (`robotRole: tcp`, `mountedOn: flange`), the interface the robot and its end effector share. The hand's kind, its grasp-gate parameters and, optionally, its SHAPE (a housing + two fingers, or a housing + a cup), in the Layout length unit (mm) in the FLANGE frame (+Z out of the flange face, jaws closing along ±X). The wire `gripper`, the arm's drawn tool and the hand preview are all derived from this one declaration. Absent = the hand is UNDECLARED (never filled in with a default on read). The shape is optional; when declared it must agree with the tool mount (jaw: body length ≤ mount ≤ body + finger length; cup: mount = body length + cupHeight) or the search stops with the reason. Structural validity per kind (body+fingers / body+cupHeight together) is checked by the front's resolver, which reports a malformed hand rather than dropping it.
+   * ADR-152 D3: WHAT a robot grasps with — only on a robot tcp (`robotRole: tcp`), the interface the robot and its end effector share. The hand's kind, its grasp-gate parameters and, optionally, its SHAPE (a housing + two fingers, or a housing + a cup), in the Layout length unit (mm) in the FLANGE frame (+Z out of the flange face, jaws closing along ±X). The wire `gripper`, the arm's drawn tool and the hand preview are all derived from this one declaration. Absent = the hand is UNDECLARED (never filled in with a default on read). The shape is optional; when declared it must agree with the tool mount (jaw: body length ≤ mount ≤ body + finger length; cup: mount = body length + cupHeight) or the search stops with the reason. Structural validity per kind (body+fingers / body+cupHeight together) is checked by the front's resolver, which reports a malformed hand rather than dropping it.
    */
   hand?: {
     kind: "parallelJaw" | "suction";
@@ -995,7 +996,7 @@ export interface HydratedEntity {
     turns?: (90 | 180 | 270)[];
   };
   /**
-   * ADR-258 (additive): which arm, hand or camera of the equipment list this is, by model and version. Mirrors layout-1.1 `entity.equipment`. The numbers stay written on the entity (and in the facts it reads), so the file says the same whatever becomes of the list; a newer version changes nothing until somebody takes it. Whether the numbers are still those of that version is read, never stored. Only on a robot base, a robot tcp or a camera. Absent = nobody said which one it is.
+   * ADR-258 (additive): which arm, hand or camera of the equipment list this is, by model and version. Mirrors layout-1.2 `entity.equipment`. The numbers stay written on the entity (and in the facts it reads), so the file says the same whatever becomes of the list; a newer version changes nothing until somebody takes it. Whether the numbers are still those of that version is read, never stored. Only on a robot base, a robot tcp or a camera. Absent = nobody said which one it is.
    */
   equipment?: {
     /**
@@ -1008,7 +1009,7 @@ export interface HydratedEntity {
     rev: number;
   };
   /**
-   * ADR-179 D1: WHICH ARM a robot base is. Mirrors layout-1.1 `entity.robotModel`. Absent = UNDECLARED (ADR-179 D2).
+   * ADR-179 D1: WHICH ARM a robot base is. Mirrors layout-1.2 `entity.robotModel`. Absent = UNDECLARED (ADR-179 D2).
    */
   robotModel?: "ur5e" | "ur20";
   /**
@@ -1041,7 +1042,7 @@ export interface HydratedEntity {
     jointAccelerationLimit?: number | Ref;
   };
   /**
-   * ADR-178 S2: WHAT this robot, or this person (ADR-248 D3), moves, FROM where TO where. Mirrors layout-1.1 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.
+   * ADR-178 S2: WHAT this robot, or this person (ADR-248 D3), moves, FROM where TO where. Mirrors layout-1.2 `entity.transfers` — changed in the SAME change (ADR-117). Absent = no transfer declared.
    */
   transfers?: {
     /**
@@ -1063,7 +1064,7 @@ export interface HydratedEntity {
     }[];
   }[];
   /**
-   * Declares HOW a Solid should be grasped (ADR-119 D2 / ADR-128 / ADR-152 D1). Mirrors layout-1.1 `entity.graspFeature` — changed in the SAME change, because ADR-117 already paid for letting this schema lag behind its layout twin. A closed kind-discriminated union; absence means the front derives the faces from the declared hand (ADR-118) and says so, which is a different state from an explicit `anywhere`. `faces` is the legacy face list, read and migrated to specs, never written. ADR-164 D4: the declaration IS the grasp RELATION (object × hand), and `kind` is only its WHERE — so `kind` is OPTIONAL. A relation that says only which hand (`tcp`) or how it lifts (`lift`) has said nothing about where: it is grasped exactly as with no graspFeature (faces derived from the hand) and the panel says so. At least one field — an empty object says nothing.
+   * Declares HOW a Solid should be grasped (ADR-119 D2 / ADR-128 / ADR-152 D1). Mirrors layout-1.2 `entity.graspFeature` — changed in the SAME change, because ADR-117 already paid for letting this schema lag behind its layout twin. A closed kind-discriminated union; absence means the front derives the faces from the declared hand (ADR-118) and says so, which is a different state from an explicit `anywhere`. `faces` is the legacy face list, read and migrated to specs, never written. ADR-164 D4: the declaration IS the grasp RELATION (object × hand), and `kind` is only its WHERE — so `kind` is OPTIONAL. A relation that says only which hand (`tcp`) or how it lifts (`lift`) has said nothing about where: it is grasped exactly as with no graspFeature (faces derived from the hand) and the panel says so. At least one field — an empty object says nothing.
    */
   graspFeature?: {
     /**
@@ -1234,7 +1235,7 @@ export interface HydratedEntity {
     width?: number;
   };
   /**
-   * ADR-181 S1: mirrors layout-1.1 `entity.flowNode` — this Solid as a node of the material flow. Absent = not declared a node.
+   * ADR-181 S1: mirrors layout-1.2 `entity.flowNode` — this Solid as a node of the material flow. Absent = not declared a node.
    */
   flowNode?: {
     /**
@@ -1301,7 +1302,7 @@ export interface Ref {
   $expr?: string;
 }
 /**
- * The inside of a Solid that is a tray, open at the top. Mirrors layout-1.1 `entity.innerDimensions`.
+ * The inside of a Solid that is a tray, open at the top. Mirrors layout-1.2 `entity.innerDimensions`.
  */
 export interface HydratedVec1 {
   x?: NumOrRef;
@@ -1309,7 +1310,7 @@ export interface HydratedVec1 {
   z?: NumOrRef;
 }
 /**
- * Rotation as x/y/z/w, mirroring layout-1.1 `quaternion` but allowing variable refs like the other hydrated geometry fields.
+ * Rotation as x/y/z/w, mirroring layout-1.2 `quaternion` but allowing variable refs like the other hydrated geometry fields.
  */
 export interface HydratedQuat {
   x?: NumOrRef;
@@ -1318,7 +1319,7 @@ export interface HydratedQuat {
   w?: NumOrRef;
 }
 /**
- * ADR-241: a rotation written as turns, so that an angle can be a value. It starts at `from` and is turned about its own axes, one after the other, `by` degrees each. Compiled to a layout-1.1 `quaternion`.
+ * ADR-241: a rotation written as turns, so that an angle can be a value. It starts at `from` and is turned about its own axes, one after the other, `by` degrees each. Compiled to a layout-1.2 `quaternion`.
  */
 export interface HydratedTurns {
   from: HydratedQuat;
@@ -1345,7 +1346,7 @@ export interface HydratedConstraint {
     [k: string]: unknown;
   };
   /**
-   * ADR-239: where a fixed joint has its source frame, measured from its target frame. Mirrors layout-1.1 `constraint.at`.
+   * ADR-239: where a fixed joint has its source frame, measured from its target frame. Mirrors layout-1.2 `constraint.at`.
    */
   at?: {
     position: HydratedVec;

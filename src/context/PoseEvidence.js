@@ -12,7 +12,6 @@
 import { armCheckPose, heldWidthOf } from './SensingCheckOffers.js'
 import { handOn, readAround, readRobot } from './ArmPreconditions.js'
 import { AT, readHold } from './GripPreconditions.js'
-import { tcpUnder } from './WristCamera.js'
 import { readTarget } from './SensingPreconditions.js'
 import { nearestStuck } from '../robotics/cannotMove.js'
 import { heldInFlange, LEG } from '../robotics/cyclePath.js'

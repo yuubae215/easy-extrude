@@ -172,9 +172,9 @@ function resolveCameraSees(p, byRef) {
     blockedBy.push(`camera "${cameraRef}" declares no resolution (width × height px) — needed to count the pixels on "${p.target}"`)
   }
   if (cam.parentRef != null) {
-    blockedBy.push(`camera "${cameraRef}" rides on "${cam.parentRef}" — a camera is judged where it stands in the world, or on a robot's tcp`)
+    blockedBy.push(`camera "${cameraRef}" rides on "${cam.parentRef}" — a camera is judged where it stands in the world, or on a robot's flange or tcp`)
   }
-  if (p.lookDistance != null) blockedBy.push(`the check asks a distance to look from (${p.lookDistance} mm), but camera "${cameraRef}" stands still — take lookDistance off the check, or put the camera on a robot's tcp`)
+  if (p.lookDistance != null) blockedBy.push(`the check asks a distance to look from (${p.lookDistance} mm), but camera "${cameraRef}" stands still — take lookDistance off the check, or put the camera on a robot's flange`)
   if (!isVec(cam.position)) blockedBy.push(waitsForValue(`camera "${cameraRef}"`, cam.position) ?? `camera "${cameraRef}" has no position written in the layout`)
   const rot = cam.rotation == null ? IDENTITY : cam.rotation
   if (!isQuat(rot)) blockedBy.push(`camera "${cameraRef}" has a rotation that is not a quaternion`)

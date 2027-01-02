@@ -966,25 +966,29 @@ is consumed; target entity fields are never written by `_updateFixedJointFrames(
   `selectRobot(robots, selectedId)` が「どれのことか」を、
   `robotCardinality(robots)` が 0/1/N を返す。呼び出し側で数を数え直さない。
 - **削除**: 0 台への遷移を含むため `Origin` のような無条件禁止ではなく **確認**
-  (`showConfirmDialog` — 「無言で消える」だけを潰す)。undo は base+tcp を対で復元
+  (`showConfirmDialog` — 「無言で消える」だけを潰す)。undo は base・flange・tcp とその先を一緒に復元
   (`AddRobotCommand` / `DeleteCommand`)。
 
 ### 各ロボットの TF ロール (`CoordinateFrame.robotRole`)
 
 ```
-world ──▶ base (robotRole:'base', parentId=null) ──▶ tcp (robotRole:'tcp', parentId=base.id,
-                                                          mountedOn:'flange')
-          保存する辺: world → base (据付け) と tool0 → tcp (取付け = tcp の translation/rotation)
-          導出する合成: tcp_world = base ∘ FLANGE_REST_POSE (URDF FK) ∘ 取付け   (ADR-151)
+world ──▶ base (robotRole:'base') ──▶ flange (robotRole:'flange') ─┬▶ tcp (robotRole:'tcp') = ハンド
+                                                                   └▶ ハンドカメラ (camera を持つ座標系)
+          保存する辺: world → base (据付け)、flange → tcp、flange → カメラ (それぞれの取付け)
+          導出する辺: base → flange = FLANGE_REST_POSE (URDF FK)。腕が言うので保存しない (ADR-151 / ADR-275)
 ```
 
-- 1 台につき base ちょうど 1、tcp は `0..1`。tcp 0 個は正当で、意味は ADR-151 で
+- 1 台につき base ちょうど 1、flange ちょうど 1、tcp は `0..1`。flange は base と一緒に生まれて
+  一緒に消え、単独では動かせず、消せない。flange の無いロボットは前のファイルの中だけに在り、
+  入口で足される。アタッチメントやブラケットの実体は無い (当事者 2027-01-02、ADR-275 D3): 厚みは
+  ハンドやカメラの、フランジからの位置に入る。
+- tcp 0 個は正当で、意味は ADR-151 で
   「ロボットとグリッパの接点 (取付け) が未宣言」に確定した — 把持探索は理由つきで
   止まり (既定のツール長で埋めない)、腕はツールも印も描かない。
-- **tcp の取付けの形** (`mountedOn`): `flange` / 未宣言 (ADR-151 以前の base 相対) の 2 状態で、
-  遷移は未宣言 → flange の一方向のみ、シーン入口の `_upgradeLegacyRobotFrames` だけが
-  起こす (値は既定の取付けへ置換・件数を `robotTcpMountReset` で警告)。2 状態・一方向なので
-  図は起こさない (台帳の行 `tcp の取付けの形` が累積器)。
+- **tcp の取付けの形**: いまの形は 1 つ (flange の子)。前のファイルには、base の子で `mountedOn:'flange'` と
+  言う形 (ADR-151) と、何も言わない形 (それより前、base 相対) が在る。シーン入口の
+  `_upgradeLegacyRobotFrames` だけが、どちらも flange の子へ直す (前者は値のまま、後者は既定の取付けへ置換し
+  件数を `robotTcpMountReset` で警告)。一方向なので図は起こさない (台帳の行 `tcp の取付けの形` が累積器)。
 - 書き手は `SceneService._setRobotRole()` の 1 箇所で、`robotRoleChanged` を発行する
   (Outliner のロボットの行と grasp パネルの roster は購読側 — 原則 #5/#18)。
 - レガシー経路: role 欄を持たない scene / DSL は名前 (`robot_base` + `parentId===null`)

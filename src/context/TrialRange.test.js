@@ -44,9 +44,9 @@ test('every check has to say yes, and an arm\'s check is counted as not asked', 
   // So is a camera's once an arm carries it (ADR-214): it looks for a pose too.
   const { entities } = doc.specification.layout
   const camera = entities.find(e => e.ref === doc.acceptance[0].predicate.camera)
-  const tcp = { ref: 'tcp', type: 'CoordinateFrame', name: 'tcp', robotRole: 'tcp', mountedOn: 'flange', parentRef: 'r', position: { x: 0, y: 0, z: 100 } }
+  const robot = [['r', 'base'], ['f', 'flange', 'r'], ['tcp', 'tcp', 'f']].map(([ref, robotRole, parentRef]) => ({ ref, type: 'CoordinateFrame', name: ref, robotRole, ...(parentRef ? { parentRef } : {}), position: { x: 0, y: 0, z: 100 } }))
   const scale = trialScale(doc, doc.variables[0])
-  doc.specification.layout.entities = [...entities.filter(e => e !== camera), tcp, { ...camera, parentRef: 'tcp' }]
+  doc.specification.layout.entities = [...entities.filter(e => e !== camera), ...robot, { ...camera, parentRef: 'tcp' }]
   assert.deepEqual([yesRanges(doc, CONFLICT, predicatesOf(doc), scale)].map(r => [r.asked, r.notAsked, r.answered]), [[0, 2, false]])
 })
 

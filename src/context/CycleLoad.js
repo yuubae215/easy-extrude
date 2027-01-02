@@ -23,6 +23,7 @@ import { readHold } from './GripPreconditions.js'
 import { GRIPPER_KIND } from './GraspDeclarationCatalog.js'
 import { readMotion } from '../domain/robotMotion.js'
 import { cupsReach } from '../domain/robotHand.js'
+import { tcpOfRobot } from '../domain/armMounting.js'
 import { handOn } from './ArmPreconditions.js'
 import { MASS_DECLARATION_STATE, resolveMassProperties } from '../domain/targetMass.js'
 import { LEG, TURNS, turnOf } from '../robotics/cyclePath.js'
@@ -54,7 +55,7 @@ export const FOR_JOINTS = Object.freeze(['jointSpeed', 'jointAcceleration', 'lin
  */
 export function loadsRead({ robot, target }, layout, needs) {
   const part = entityOf(layout, target)
-  const hand = layout?.entities?.find(e => e?.parentRef === robot && e.hand)?.hand
+  const hand = tcpOfRobot(layout?.entities ?? [], robot)?.hand
   return [...motionRead({ robot }, layout, needs), hand?.hold, ...(needs === FOR_GRIP ? [part?.mass, part?.centerOfMass] : [hand?.drive])]
 }
 

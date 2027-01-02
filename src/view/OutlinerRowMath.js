@@ -24,7 +24,7 @@
  *     per visual flag).
  */
 import { COLOR } from '../theme/tokens.js'
-import { isRobotTcpFrame, ROBOT_ROLE } from '../domain/robotFrames.js'
+import { isRobotFlangeFrame, isRobotTcpFrame, ROBOT_ROLE } from '../domain/robotFrames.js'
 import { isRobotModelId, robotModelById } from '../domain/robotModel.js'
 import { IFC_CLASS_MAP } from '../domain/IFCClassRegistry.js'
 import { PLACE_TYPE_MAP } from '../domain/PlaceTypeRegistry.js'
@@ -125,6 +125,12 @@ const FRAME_TINT = '#a0c8ff'
 export const ROBOT_MARK = Object.freeze({
   paths: Object.freeze(['M1.5 14h6', 'M4.5 14V9.2L7.6 3.6l3 1.7', 'M14.7 6.8A2.4 2.4 0 1 0 12.1 9.4']),
   color: FRAME_TINT, title: 'Robot',
+})
+
+/** A flange: the round plate at the end of the arm, with its bolt holes (ADR-275). */
+export const FLANGE_MARK = Object.freeze({
+  paths: Object.freeze(['M8 1.800a6.200 6.200 0 1 0 0 12.400 6.200 6.200 0 0 0 0-12.400Z', 'M8 6.500a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3Z', 'M8 4v.1', 'M8 12v.1', 'M4 8v.1', 'M12 8v.1']),
+  color: FRAME_TINT, title: 'Flange',
 })
 
 /** A hand: two fingers on a palm. Its row is the tcp's (ADR-274). */
@@ -240,16 +246,17 @@ export function rowMark(type, placeType = null) {
   return mark
 }
 
-/** The mark of a row: a robot, a hand and a camera are drawn as what they are, not as the frame that carries them. */
+/** The mark of a row: a robot, its flange, a hand and a camera are drawn as what they are, not as the frame that carries them. */
 export const markOf = (/** @type {{item: any, robot: boolean}} */ { item, robot }) => (robot ? ROBOT_MARK
-  : isRobotTcpFrame(item) ? HAND_MARK : item.isCamera ? CAMERA_MARK : rowMark(item.type, item.placeType))
+  : isRobotFlangeFrame(item) ? FLANGE_MARK : isRobotTcpFrame(item) ? HAND_MARK : item.isCamera ? CAMERA_MARK : rowMark(item.type, item.placeType))
 
 // Keyed by the frame's DECLARED role, not its name (ADR-090): names are not unique
-// with N robots. A robot's placement is a pair of ordinary-looking frames
-// (world → base → tcp), so the row says what they are and how to move them.
+// with N robots. A robot is a chain of ordinary-looking frames
+// (world → base → flange → tcp), so the row says what they are and how to move them.
 const ROBOT_FRAME_HINT = Object.freeze({
   [ROBOT_ROLE.BASE]: 'Robot base — where the arm stands. Select and move with G / R or in Properties to place the robot.',
-  [ROBOT_ROLE.TCP]:  'The hand, by the point it works with (TCP) — how the gripper is aimed (drives the grasp wrist-cone). Select and rotate with R or in Properties.',
+  [ROBOT_ROLE.FLANGE]: 'The end of the arm — the hand and a hand camera are mounted here. It moves with the arm, so it is not placed by hand.',
+  [ROBOT_ROLE.TCP]:  'The hand, by the point it works with (TCP). Its place is measured from the flange; choose the hand in Properties.',
 })
 
 /**

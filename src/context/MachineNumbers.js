@@ -18,6 +18,7 @@ import { holderOf } from './LyingPlaces.js'
 import { FLOW_NODE_ARRANGEMENT } from '../domain/flowNode.js'
 import { JAW_DRIVES } from '../domain/robotHand.js'
 import { readsByQuestion } from './ManyTrial.js'
+import { tcpOfRobot } from '../domain/armMounting.js'
 
 /** These may be nothing at all; every other number is more than zero. */
 /** A share: no more than all of it. */
@@ -56,7 +57,7 @@ function readsOfSupply(/** @type {ContextDoc} */ doc, reads) {
   if (!holder?.flowNode) return []
   const about = new Set([carry.ref, heldCheckOf(carry.predicate, doc)?.ref, ...(doc.requirements ?? []).filter(isCycleTime).map(r => r.ref)])
   const { gap, count, friction } = doc.specification.layout.entities.find(e => e.ref === holder.ref).flowNode, { arrangement } = holder.flowNode
-  const lies = factPathsIn([arrangement === FLOW_NODE_ARRANGEMENT.ARRANGED ? gap : arrangement === FLOW_NODE_ARRANGEMENT.SCATTERED || arrangement === FLOW_NODE_ARRANGEMENT.BULK ? count : null, arrangement === FLOW_NODE_ARRANGEMENT.BULK ? null : friction, ...doc.specification.layout.entities.filter(e => e.parentRef === carry.predicate.robot).map(e => e.hand?.spread)])
+  const lies = factPathsIn([arrangement === FLOW_NODE_ARRANGEMENT.ARRANGED ? gap : arrangement === FLOW_NODE_ARRANGEMENT.SCATTERED || arrangement === FLOW_NODE_ARRANGEMENT.BULK ? count : null, arrangement === FLOW_NODE_ARRANGEMENT.BULK ? null : friction, tcpOfRobot(doc.specification.layout.entities, carry.predicate.robot)?.hand?.spread])
   const sees = factPathsIn(doc.specification.layout.entities.map(e => e.camera?.minVisible))
   return [{ id: FOR_SUPPLY, paths: [...sees, ...reads.filter(r => about.has(r.id)).flatMap(r => r.paths), ...lies] }]
 }

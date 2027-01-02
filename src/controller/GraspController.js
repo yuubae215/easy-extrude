@@ -1157,7 +1157,7 @@ export class GraspController {
     const ctxService = this._ctrl._ctxService
     const refOf = id => this._ctrl._ctxCtrl?.refForSceneId?.(id) ?? null
     const cameras = [
-      ...this._cameras().map(c => ({ kind: 'camera_sees', id: c.id, ref: refOf(c.id), label: c.label, wrist: this._robots().some(r => r.hasTcp && r.tcpFrame.id === c.frame.parentId) })),
+      ...this._cameras().map(c => ({ kind: 'camera_sees', id: c.id, ref: refOf(c.id), label: c.label, wrist: c.frame.parentId != null && this._robots().some(r => [r.flangeFrame?.id, r.tcpFrame?.id].includes(c.frame.parentId)) })),
       ...(ctxService?.camerasNotDrawn?.() ?? []).map(c => ({ kind: 'camera_sees', id: null, ...c })),
     ]
     const putPlaces = (ctxService?.putPlaces?.() ?? []).map(({ ref, name }) => ({ ref, name }))

@@ -1,5 +1,5 @@
 {
-  "version": "context/0.7",
+  "version": "context/0.8",
   "meta": {
     "name": "Robot Cell — Decide Together, Suction Cup",
     "baseline": null
@@ -354,7 +354,7 @@
   ],
   "specification": {
     "layout": {
-      "version": "layout/1.0",
+      "version": "layout/1.2",
       "meta": {
         "name": "Pick from a tray with a suction cup, put on a conveyor",
         "description": "A suction cup with a camera beside it takes a part out of a deep tray and puts it between the guides of a conveyor. Eight values hang together: change one, and what the others may be changes with it."
@@ -407,12 +407,18 @@
           }
         },
         {
+          "ref": "robot_base_flange",
+          "type": "CoordinateFrame",
+          "name": "Flange",
+          "robotRole": "flange",
+          "parentRef": "robot_base"
+        },
+        {
           "ref": "tcp",
           "type": "CoordinateFrame",
           "name": "TCP",
           "robotRole": "tcp",
-          "mountedOn": "flange",
-          "parentRef": "robot_base",
+          "parentRef": "robot_base_flange",
           "position": {
             "x": 0,
             "y": 0,
@@ -456,15 +462,13 @@
           "ref": "hand_camera",
           "type": "CoordinateFrame",
           "name": "Hand camera",
-          "parentRef": "tcp",
+          "parentRef": "robot_base_flange",
           "position": {
             "x": 0,
             "y": 75,
-            "z": {
-              "$expr": "40 - v_hand_length"
-            }
+            "z": 40
           },
-          "description": "Beside the hand, looking where it points; it stays on the flange however long the hand is.",
+          "description": "Beside the hand, looking where it points; it is on the flange, so another hand leaves it where it is.",
           "camera": {
             "fovHalfAngles": {
               "horizontal": 0.2,
@@ -673,6 +677,11 @@
       {
         "from": "r_cycle_time",
         "to": "robot_base",
+        "kind": "constrains"
+      },
+      {
+        "from": "r_cycle_time",
+        "to": "robot_base_flange",
         "kind": "constrains"
       },
       {

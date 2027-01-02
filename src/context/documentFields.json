@@ -1,5 +1,5 @@
 {
- "$comment": "Made from schema/context-0.7.schema.json by pnpm gen:types. Change the schema, not this file.",
+ "$comment": "Made from schema/context-0.8.schema.json by pnpm gen:types. Change the schema, not this file.",
  "type": "object",
  "properties": {
   "version": {
@@ -10,7 +10,8 @@
     "context/0.4",
     "context/0.5",
     "context/0.6",
-    "context/0.7"
+    "context/0.7",
+    "context/0.8"
    ]
   },
   "meta": {
@@ -1432,6 +1433,7 @@
     "robotRole": {
      "enum": [
       "base",
+      "flange",
       "tcp"
      ]
     },

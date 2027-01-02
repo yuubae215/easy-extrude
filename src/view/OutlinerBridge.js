@@ -78,7 +78,7 @@ export class OutlinerBridge {
    * the moment a second robot existed; the role travels with the entity instead.
    * The native (pre-React) outliner does not show it, hence the optional call.
    * @param {string} id
-   * @param {'base'|'tcp'|null} robotRole
+   * @param {'base'|'flange'|'tcp'|null} robotRole
    */
   setRobotRole(id, robotRole) {
     this._native?.setRobotRole?.(id, robotRole)

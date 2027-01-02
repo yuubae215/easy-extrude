@@ -9,6 +9,7 @@
  * Pure.
  */
 import { isOriginFrame } from '../domain/originFrame.js'
+import { isFlangeMountedTcp, isRobotFlangeFrame } from '../domain/robotFrames.js'
 
 /** @typedef {import('./RowRelations.js').Relations} Relations */
 
@@ -78,5 +79,5 @@ export function looseThings(items, byId, drawn) {
 
 /** May `Change parent…` be offered? The menu says why where a frame looks free and is not. */
 export function parentCanChange(item) {
-  return item.type === 'frame' && !item.locked && !isOriginFrame(item) && item.robotRole !== 'tcp' && item.linked.poseFrom.length === 0
+  return item.type === 'frame' && !item.locked && !isOriginFrame(item) && !isFlangeMountedTcp(item) && !isRobotFlangeFrame(item) && item.linked.poseFrom.length === 0
 }

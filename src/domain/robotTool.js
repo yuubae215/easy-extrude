@@ -36,7 +36,7 @@
 import { mToMM, mmToM } from './worldUnits.js'
 import { GRIPPER_KIND } from '../context/GraspDeclarationCatalog.js'
 import { hasShape, bodyLength, cupMiddles, furthestShift, tipShift, HAND_BODY_KIND } from './robotHand.js'
-import { isFlangeMountedTcp } from './robotFrames.js'
+import { isFlangeMountedTcp, isRobotFlangeFrame } from './robotFrames.js'
 
 /**
  * The DEFAULT flange (tool0) → TCP distance along the flange +Z, in METERS (the
@@ -127,6 +127,10 @@ export function axialToolLengthMm(robot) {
  */
 export const TOOL_MOUNT_EDIT_DEFERRED_REASON =
   'The TCP is set by the tool mount (tool0 → tcp). Editing the mount is not supported yet — the TCP moves with the arm.'
+
+/** Why a robot's flange is not moved, re-parented or deleted by hand: the arm holds it (ADR-275). */
+export const FLANGE_HELD_REASON =
+  'The flange is the end of the arm, so the arm says where it is. To move it, move the robot.'
 
 /** Why a grasp cannot be solved for a mount that is not straight along the flange +Z (stage 1). */
 export const TOOL_MOUNT_NOT_AXIAL_REASON =
@@ -234,7 +238,7 @@ export function closingParts(hand, toolLength, width) {
  * @returns {string|null}
  */
 export function toolMountEditBlockedReason(obj) {
-  return isFlangeMountedTcp(obj) ? TOOL_MOUNT_EDIT_DEFERRED_REASON : null
+  return isRobotFlangeFrame(obj) ? FLANGE_HELD_REASON : isFlangeMountedTcp(obj) ? TOOL_MOUNT_EDIT_DEFERRED_REASON : null
 }
 
 /**
@@ -245,7 +249,7 @@ export function toolMountEditBlockedReason(obj) {
  * the solved tool and the drawn tool cannot come from different places (§1.1).
  * Returns plain numbers (mm / unit quaternion), a snapshot the caller owns.
  *
- * @param {{tcpFrame?: {name?: string, robotRole?: string|null, mountedOn?: string|null,
+ * @param {{tcpFrame?: {name?: string, robotRole?: string|null,
  *   translation:{x:number,y:number,z:number}, rotation:{x:number,y:number,z:number,w:number}}|null}|null|undefined} robot
  * @returns {{translation:{x:number,y:number,z:number}, rotation:{x:number,y:number,z:number,w:number}}|null}
  */

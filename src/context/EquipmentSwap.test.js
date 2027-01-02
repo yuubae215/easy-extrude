@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { BUILT_IN, equipmentIn, modelsOf, rowsOf, valuesIn } from './Equipment.js'
 import { holdsWith, planSwap } from './EquipmentSwap.js'
+import { layoutForChecks } from './LayoutReferences.js'
+import { poseOnFlange } from '../domain/armMounting.js'
 import { validateContext } from './ContextValidator.js'
 
 const cell = () => JSON.parse(readFileSync(new URL('../../examples/cell_together_context.json', import.meta.url), 'utf8'))
@@ -71,4 +73,11 @@ test('which hands hold the part is the answer of the project\'s own check', () =
   assert.ok(says('blocked').includes('OnRobot VGP20'), 'the check asks how deep fingers hold')
   doc.acceptance = doc.acceptance.filter(c => c.predicate.kind !== 'hand_fits')
   assert.equal(holdsWith(doc, 'tcp', hands[0]), null, 'nobody asks it')
+})
+
+test('the camera beside the hand stays where it is on the flange, whichever hand is put on (ADR-275)', () => {
+  const where = doc => { const all = layoutForChecks(doc).entities; return poseOnFlange(all, all.find(e => e.camera)) }
+  const before = where(cell())
+  assert.ok(before)
+  for (const hand of hands) assert.deepEqual(where(planSwap(cell(), 'tcp', hand).doc), before, hand.model)
 })

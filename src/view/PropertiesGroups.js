@@ -133,7 +133,7 @@ const FRAME_DECLARATIONS = Object.freeze({
 
 /**
  * The groups of the selected body, each with what its closed header says. A
- * frame that can carry no declaration (an object's own Origin) has no
+ * frame that can carry no declaration (an object's own Origin, a robot's flange) has no
  * Declarations group: an empty group is a dead end (原則 #11).
  *
  * @param {{type: string, robotRole?: string|null, locked?: boolean}|null|undefined} data  `nPanelData`
@@ -145,10 +145,10 @@ export function groupRowsFor(data) {
   const contents = {
     [PROPERTIES_GROUP.SHAPE]:        'location · rotation',
     [PROPERTIES_GROUP.RELATIONS]:    'parent · links · frames · relations',
-    [PROPERTIES_GROUP.DECLARATIONS]: data.robotRole ? FRAME_DECLARATIONS[data.robotRole] : 'vision camera · place to look at · place to put down',
+    [PROPERTIES_GROUP.DECLARATIONS]: data.robotRole ? FRAME_DECLARATIONS[data.robotRole] ?? '' : 'vision camera · place to look at · place to put down',
   }
   return rows
-    .filter(r => r.id !== PROPERTIES_GROUP.DECLARATIONS || data.robotRole || !data.locked)
+    .filter(r => r.id !== PROPERTIES_GROUP.DECLARATIONS || (data.robotRole ? contents[r.id] : !data.locked))
     .map(r => ({ ...r, contents: contents[r.id] ?? r.contents }))
 }
 

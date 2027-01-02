@@ -589,12 +589,12 @@ function compiledScene(file) {
 const roots = (layout) => [...layout.nodes.values()].filter(n => n.layer === 0).map(n => n.label).sort()
 const drawnArcs = (layout) => [...layout.edges.values()].filter(e => !e.tree)
 
-test('S3: the pick & place template hangs — 2 roots, depth 6, 1 arc', () => {
+test('S3: the pick & place template hangs — 2 roots, depth 7, 1 arc', () => {
   const { infos, links, held } = compiledScene('layout_pick_place_cell.json')
   const layout = computeLayout(infos, links, held)
   assert.deepEqual(roots(layout), ['Cell footprint', 'Power inlet (100V)'])
   assert.equal(layout.nodes.get('solid_worktable').parentKind, 'belongs')
-  assert.equal(layout.depth, 6)   // … robot mounting surface, robot_base, tcp
+  assert.equal(layout.depth, 7)   // … robot mounting surface, robot_base, flange, tcp
   assert.equal(drawnArcs(layout).length, 1, 'only the power connection is left as an arc')
   // A workpiece hangs under the bin's floor frame — the frame it is fixed to.
   for (const id of ['solid_work_1', 'solid_work_2', 'solid_work_3']) {

@@ -1,0 +1,189 @@
+GOALS adr275_the_hand_and_the_camera_hang_from_the_flange
+
+goal MountingIsReadFromTheTree
+uuid 4773d12e-89ae-4348-b8ab-f138f7b41692
+summary "ADR-275 は P(operate) を上げる: 何がどこに付いているかを座標系の親子だけで読め、ハンドを替えてもカメラは動かない"
+state ToBeDeveloped
+labels schema-adr, adr-275, term-p-operate, change-selection
+artifacts
+- "docs/adr/ADR-275-the-hand-and-the-camera-hang-from-the-flange.md"
+
+    context TheCameraHungFromTheHand
+    uuid 8bd5fbb5-7816-4582-b11c-b224d428deec
+    summary "現状: カメラがハンドの子で、見本はハンドの長さを式で打ち消していた。打ち消さない見本ではカメラがずれた (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 145600b4-7b2e-41cd-a375-49a9c5c1ad94
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 4e1e6da0-415e-43b4-be6a-a855e35ca29a
+        summary "結論まで安く速く着く: 直す前の検査の答えを控え、同じ答えになるかで進める"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 90e1c937-6b62-4345-b223-6734b5a7a8da
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 401af4e5-ecb5-4d83-9c7c-7cb86f0ab59e
+                summary "1 段で、前のファイルも見本も同じ場所で開き、ハンドを替えてもカメラが動かないと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 41f4b13f-0d34-400f-9d54-2a8daa12efbc
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid bcd41b90-0e27-4d9d-97a4-dec8059d4533
+                    summary "前の版のファイルと、全部の内蔵ハンドで場所を問う"
+                    artifacts
+                    - "src/domain/armMounting.test.js"
+                    - "src/OldFiles.test.js"
+                    - "src/context/EquipmentSwap.test.js"
+
+                goal StageTrial
+                uuid 401e3632-832c-4b3f-9ce3-396b120564a2
+                summary "当事者がスマホの一覧を見て、実機と同じ付き方だと読める"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid dad385d4-441f-47a4-9092-a5f7f26a1f29
+                    summary "工数: 見積 当事者 2 分"
+
+                    assumption ReadTheListOnThePhone
+                    uuid 786b8826-b2b4-474c-8c3b-cc56b966f916
+                    summary "当事者の実利用待ち: 見本のセルをスマホで開き、3D のハンドを押して Scene の一覧を開き、Flange の下の Hand と Hand camera を見て、実機と違う所を答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 44d240a3-b30e-47af-985a-143438656f28
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 0ca588c0-9a25-4e74-86c0-88151653b77b
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 2156de97-6d25-4e0a-bb74-4105fdb3e69b
+                summary "ロボット 1 台にフランジが 1 つあり、ハンドとハンドカメラはその子"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 7b4649f0-6c89-409b-ae59-72b671eee581
+                    summary "一般形: ROS の TF の tool0。付く物は全部そこから枝になる"
+
+                    justification D1Rejected
+                    uuid 6f2ac152-a372-4e12-826e-6d5fde0bfb1f
+                    summary "却下: カメラにも測る元の欄を足す — 親と測る元が違う物が 2 種類に増える"
+
+                    solution D1Evidence
+                    uuid dbb5f2a1-ffa8-4bac-8d67-891f2f0b8adc
+                    summary "親をたどって腕の持ち物が分かることを問う"
+                    artifacts
+                    - "src/domain/armMounting.test.js"
+                    - "e2e/tcp-mount.spec.js"
+
+                goal D2Decision
+                uuid 9025592a-3e89-4a12-ac1d-67f67c1e9941
+                summary "フランジの場所は保存せず、腕から計算する"
+                labels decision-D2
+
+                    context D2Form
+                    uuid b8bbb958-c6e2-408d-865b-a4dfdd9f03eb
+                    summary "一般形: TF で保存するのは固定の辺だけで、関節の先は導く (ADR-151)"
+
+                    justification D2Rejected
+                    uuid 16def0eb-86f7-4a44-b312-02d6f1ff12ba
+                    summary "却下: 位置を文書に書く — 腕の型番を替えた日に古い数が残る"
+
+                    solution D2Evidence
+                    uuid be19a3de-6962-4ea7-be3d-cc817b6edf39
+                    summary "3D の印と計算した場所が重なることを問う"
+                    artifacts
+                    - "e2e/tcp-mount.spec.js"
+                    - "src/layout/LayoutDecompiler.test.js"
+
+                goal D3Decision
+                uuid ffa64c92-ef04-429f-84af-af708765b1f9
+                summary "間に挟む部品は足さず、厚みは位置に入れる"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 13841f19-4a3a-4cd3-a1ec-11afc3175e74
+                    summary "一般形: 固定でつながった部品は 1 つの変換にまとめられる。崩れ: 部品の形は消える"
+
+                    justification D3Rejected
+                    uuid 46079aa3-b0ad-45aa-9ef9-426bacce1a03
+                    summary "却下: アタッチメントを実体にする — 当事者が要らないと言った。答えが変わる検査が無い"
+
+                    solution D3Evidence
+                    uuid 7a4d4822-528b-4375-b88c-7fcfec1cdb5b
+                    summary "フランジからの位置がそのまま検査に渡ることを問う"
+                    artifacts
+                    - "src/context/WristCamera.test.js"
+
+                goal D4Decision
+                uuid 679f6701-6362-4a26-b10c-6450cebea41a
+                summary "前のファイルは開くときにフランジを足し、場所は変えない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 71c2b7f4-15ee-4d9a-aa19-603a3b6a5792
+                    summary "一般形: 前の形を読む所は入口の 1 つにする (原則 #1)"
+
+                    justification D4Rejected
+                    uuid a0764f22-da69-45ba-aaf5-c10ae22b88fb
+                    summary "却下: カメラも自動でフランジへ移す — 人がどちらに付けたつもりかはファイルに無い"
+
+                    solution D4Evidence
+                    uuid 618ba730-2533-43cd-9760-38b756890126
+                    summary "前の版で書かれたファイルの場所を問う"
+                    artifacts
+                    - "src/OldFiles.test.js"
+                    - "e2e/old-files.spec.js"
+
+                goal D5Decision
+                uuid 890286df-d9d3-4652-8691-163adb412d19
+                summary "一覧はロボット・フランジ・ハンドとカメラの順に並び、3D で押すとハンドか腕が選ばれる"
+                labels decision-D5
+
+                    context D5Form
+                    uuid fac1aa91-d720-49af-bfc9-7ecb8e498fe5
+                    summary "一般形: 組み立ての木は、付く順に並ぶ"
+
+                    justification D5Rejected
+                    uuid 5a3efa71-d61b-49ac-87c3-156d0865aa4f
+                    summary "却下: フランジも 3D で押せるようにする — 押せる範囲がハンドを覆い、ハンドを選べなくなる"
+
+                    solution D5Evidence
+                    uuid ec267a49-fbb9-4366-a0ad-8d0054f6b523
+                    summary "行の並びと、押して選ばれる物を問う"
+                    artifacts
+                    - "src/view/OutlinerRowMath.test.js"
+                    - "e2e/outliner-rows.spec.js"
+                    - "e2e/equipment-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 5ae95a53-90f0-453f-9841-3863db9d74bc
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 36da120c-e328-43d9-adcd-ef99e8c465f2
+            summary "残しと崩れごとに論じる"
+
+                goal TheShapeOfABracketIsNotAsked
+                uuid 92d4bbfc-de52-435b-a705-d693ea74a030
+                summary "アタッチメントやブラケットの形を衝突の検査に入れないことを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhenABracketHits
+                    uuid 668ec9e2-4836-418e-a84f-e20cb03af06a
+                    summary "崩れを開き直す条件: 当事者が、ブラケットがぶつかるかを問いたいと言った"
+
+                    solution ItIsWrittenDown
+                    uuid 978c6066-118b-4183-abf2-0ac26e88d46e
+                    summary "足さないことと理由を、画面とモデルの文書が書く"
+                    artifacts
+                    - "docs/STATE_TRANSITIONS.md"

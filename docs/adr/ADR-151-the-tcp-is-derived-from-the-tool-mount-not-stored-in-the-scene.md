@@ -4,7 +4,7 @@
 - Date: 2026-09-23
 - Deciders: yuubae215 (起票時に推奨案へ合意 → 実装セッションで a/b/c と「tcp は共有点、インタフェース定義として残す」を決定), Claude (起票・実装)
 - Retires: GREP:src/view/robotSkeleton.js::TCP_LOCAL_SEED
-- Supersedes / Superseded by: ADR-084 §2 / ADR-085 / ADR-088 の「`tcp` の変換は base 相対で、seed は休止姿勢のフランジ位置」を置き換える (各 ADR の該当節に `Superseded by ADR-151` を付した)。`tcp` という実体・ロール・基数 (ADR-090) は置き換えない
+- Supersedes / Superseded by: ADR-084 §2 / ADR-085 / ADR-088 の「`tcp` の変換は base 相対で、seed は休止姿勢のフランジ位置」を置き換える (各 ADR の該当節に `Superseded by ADR-151` を付した)。`tcp` という実体・ロール・基数 (ADR-090) は置き換えない。**tcp の親が base で、`mountedOn` が測る元を言う形は ADR-275 が置き換えた** (フランジが木に入り、tcp はその子)
 
 ## Context — Goal と力学(§1.2 Goal)
 

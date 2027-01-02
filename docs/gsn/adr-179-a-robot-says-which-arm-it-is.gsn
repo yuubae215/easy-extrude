@@ -123,7 +123,7 @@ artifacts
                     artifacts
                     - "src/RobotModelAgreement.test.js"
                     - "src/domain/robotModel.test.js"
-                    - "schema/layout-1.1.schema.json"
+                    - "schema/layout-1.2.schema.json"
 
                 goal D2Decision
                 uuid 0ef97e23-dc9b-4058-9a25-ebb55e6ccae6

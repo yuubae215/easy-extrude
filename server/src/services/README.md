@@ -41,7 +41,7 @@ All functions are `async` and must be `await`ed by callers (see `docs/code_contr
 
 ```js
 {
-  objects: SceneObjectDTO[],       // serialised entities (schema/scene-1.5.schema.json)
+  objects: SceneObjectDTO[],       // serialised entities (schema/scene-1.6.schema.json)
   transformGraph: {                // ADR-016
     nodes: TransformNode[],
     edges: TransformEdge[]
