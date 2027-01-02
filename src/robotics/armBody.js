@@ -105,17 +105,31 @@ export function axesOf(q) {
   return [arr(quatRotateVec(q, v([1, 0, 0]))), arr(quatRotateVec(q, v([0, 1, 0]))), arr(quatRotateVec(q, v([0, 0, 1])))]
 }
 
-/** A part of a link, in the world, mm. @returns {WorldPart} */
-function placed(/** @type {LocalPart} */ p, /** @type {V3} */ pos, /** @type {Quat} */ quat, body = -1) {
-  const c = quatRotateVec(quat, v(p.center.map(mToMM)))
-  return { part: p.part, round: p.round, body, half: /** @type {V3} */ (p.half.map(mToMM)),
-    center: /** @type {V3} */ ([pos[0] + c.x, pos[1] + c.y, pos[2] + c.z]), axes: axesOf(quatMul(quat, p.rotation)) }
+/** What of a part does not change with the pose: its numbers in mm, and its own axes. A search poses the same parts a million times.
+ *  Every pose hands out the same `half`: it is read, never written (frozen, it makes the search twice as slow). */
+const unposed = new WeakMap()
+function inMM(/** @type {LocalPart} */ p) {
+  let known = unposed.get(p)
+  if (!known) unposed.set(p, known = { center: p.center.map(mToMM), half: p.half.map(mToMM), axes: axesOf(p.rotation) })
+  return known
+}
+
+/** A direction or a place turned by a frame: `frame` = where its three axes point. @returns {V3} */
+const turned = (/** @type {[V3, V3, V3]} */ [x, y, z], /** @type {V3} */ a) => [
+  x[0] * a[0] + y[0] * a[1] + z[0] * a[2], x[1] * a[0] + y[1] * a[1] + z[1] * a[2], x[2] * a[0] + y[2] * a[1] + z[2] * a[2]]
+
+/** A part of a link, in the world, mm. `frame` = the link's axes. @returns {WorldPart} */
+function placed(/** @type {LocalPart} */ p, /** @type {V3} */ pos, /** @type {[V3, V3, V3]} */ frame, body = -1) {
+  const { center, half, axes } = inMM(p), c = turned(frame, center)
+  return { part: p.part, round: p.round, body, half, center: [pos[0] + c[0], pos[1] + c[1], pos[2] + c[2]],
+    axes: [turned(frame, axes[0]), turned(frame, axes[1]), turned(frame, axes[2])] }
 }
 
 /** What the arm stands on and no joint moves: drawn, never judged.
  *  @param {ReturnType<typeof armBodyFromUrdf>} arm @param {{position: {x:number,y:number,z:number}, rotation: Quat}} base */
 export function standingParts(arm, base) {
-  return arm.stand.map(p => placed(p, arr(base.position), base.rotation))
+  const frame = axesOf(base.rotation)
+  return arm.stand.map(p => placed(p, arr(base.position), frame))
 }
 
 /**
@@ -131,7 +145,7 @@ export function standingParts(arm, base) {
 export function posedParts(arm, tool, base, q) {
   let pos = arr(base.position)
   let quat = base.rotation
-  const placeAt = (/** @type {Quat} */ quat) => (/** @type {LocalPart} */ p) => placed(p, pos, quat, k - 1)
+  const placeAt = (/** @type {Quat} */ quat) => { const frame = axesOf(quat); return (/** @type {LocalPart} */ p) => placed(p, pos, frame, k - 1) }
   const fixed = []
   const last = arm.chain.joints.findLastIndex(j => j.type !== 'fixed')
   let k = 0
@@ -348,20 +362,27 @@ function nearestIn({ center, axes }, p, clamp) {
   return [0, 1, 2].map(i => center[i] + axes[0][i] * l[0] + axes[1][i] * l[1] + axes[2][i] * l[2])
 }
 
-/** The cylinder's axis segment against the box; the distance is convex along it. */
+/**
+ * The cylinder's axis segment against the box; the distance is convex along it. One place near enough is a yes, and
+ * the distance changes no faster than the place moves, so both answers mostly come after a few places.
+ */
 function capsuleTouches(part, box, clearance) {
-  const [, , w] = part.axes
-  const at = (t) => {
-    const p = [0, 1, 2].map(i => part.center[i] + w[i] * t - box.center[i])
-    return Math.hypot(...box.axes.map((ax, i) => Math.max(0, Math.abs(dot(p, ax)) - box.half[i])))
+  const w = part.axes[2], d = [part.center[0] - box.center[0], part.center[1] - box.center[1], part.center[2] - box.center[2]]
+  const [x, y, z] = box.axes, [hx, hy, hz] = box.half
+  const px = dot(d, x), py = dot(d, y), pz = dot(d, z), wx = dot(w, x), wy = dot(w, y), wz = dot(w, z)
+  const at = (/** @type {number} */ t) => {
+    const ax = Math.max(0, Math.abs(px + wx * t) - hx), ay = Math.max(0, Math.abs(py + wy * t) - hy), az = Math.max(0, Math.abs(pz + wz * t) - hz)
+    return Math.sqrt(ax * ax + ay * ay + az * az)
   }
-  let lo = -part.half[2]
-  let hi = part.half[2]
+  const most = part.half[0] + clearance + 1e-6
+  let lo = -part.half[2], hi = part.half[2]
   for (let i = 0; i < 40; i++) {
-    const m1 = lo + (hi - lo) / 3
-    const m2 = hi - (hi - lo) / 3
-    if (at(m1) <= at(m2)) hi = m2
-    else lo = m1
+    const third = (hi - lo) / 3, a = at(lo + third), b = at(hi - third)
+    if (a <= most || b <= most) return true
+    // The nearest place left is at most two thirds of what is left away from both.
+    if (Math.max(a, b) - 2 * third > most) return false
+    if (a <= b) hi -= third
+    else lo += third
   }
-  return at((lo + hi) / 2) <= part.half[0] + clearance + 1e-6
+  return at((lo + hi) / 2) <= most
 }
