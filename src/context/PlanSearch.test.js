@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { questionsOf } from './ManyTrial.js'
-import { plansFrom, withPlan } from './PlanSearch.js'
+import { plansFrom, WAY, withPlan } from './PlanSearch.js'
 import { proposalFrom } from './TrialProposal.js'
 import { manyTrialSession } from './ManyTrialSession.js'
 
@@ -77,4 +77,15 @@ test('the session tells each plan as it is found, then that no more come', async
   const plans = replies.filter(r => r.kind === 'plan').map(r => r.plan)
   assert.deepEqual(plans, all(plansFrom(asking(), START, none, DOC.requirements)))
   assert.deepEqual(replies.at(-1), { kind: 'plans', run: 7, stopped: false })
+})
+
+test('the two ways on, each gone alone from the first plan, tell what one search of both tells', () => {
+  const both = all(plansFrom(asking(), START, none, DOC.requirements)), room = all(plansFrom(asking(), START, none, DOC.requirements, { ways: [WAY.ROOM] }))
+  const fast = all(plansFrom(asking(), START, none, DOC.requirements, { ways: [WAY.FAST], first: room[0] }))
+  assert.deepEqual([...room, ...fast], both)
+})
+
+test('a proposal that is known already is the first plan, and is not looked for once more', () => {
+  const proposed = run(proposalFrom(asking(), START, none, DOC.requirements)).values
+  assert.deepEqual(all(plansFrom(asking(), START, none, DOC.requirements, { proposed })), all(plansFrom(asking(), START, none, DOC.requirements)))
 })

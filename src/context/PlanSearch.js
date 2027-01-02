@@ -71,9 +71,11 @@ function* walk(asking, values, { ref, scale }, leaveOut, way, upTo = 1) {
 }
 
 /** @returns {Generator<void, Plan>} */
-function* measure(asking, from, values, leaveOut) {
+function* measure(asking, from, values, leaveOut, before = null) {
   let share = 1, ends = []
-  for (const knob of asking.knobs) {
+  // What left the least before mostly does again. Asked first, it says how far the others are worth asking.
+  const first = new Set(before?.room.tight.map(e => e.ref)), place = (/** @type {{ref: string}} */ { ref }) => asking.knobs.findIndex(k => k.ref === ref)
+  for (const knob of asking.knobs.toSorted((a, b) => Number(first.has(b.ref)) - Number(first.has(a.ref)))) {
     for (const way of [-1, 1]) {
       const { last, no } = yield* walk(asking, values, knob, leaveOut, way, share)
       if (!no) continue
@@ -85,7 +87,7 @@ function* measure(asking, from, values, leaveOut) {
   const changed = asking.knobs.filter(k => values[k.ref] !== from[k.ref])
   return {
     values, changed: changed.map(k => k.ref), moved: changed.reduce((sum, k) => sum + Math.abs(values[k.ref] - from[k.ref]) / width(k), 0),
-    room: { share, tight: ends.filter(e => e.share < share + SAME).map(({ share: _, ...end }) => end) }, seconds: asking.secondsOf(values),
+    room: { share, tight: ends.filter(e => e.share < share + SAME).sort((a, b) => place(a) - place(b)).map(({ share: _, ...end }) => end) }, seconds: asking.secondsOf(values),
   }
 }
 
@@ -110,14 +112,14 @@ function* withMoreRoom(asking, from, start, free, leaveOut) {
       const knob = free.find(k => k.ref === ref)
       if (knob) values = yield* centred(asking, values, knob, leaveOut)
     }
-    let plan = values === best.values ? best : yield* measure(asking, from, values, leaveOut)
+    let plan = values === best.values ? best : yield* measure(asking, from, values, leaveOut, best)
     if (roomier(plan)) { yield best = plan; continue }
     // They stand in the middle already: the others have to make room for them, each in its turn.
     for (const knob of free) {
       const next = yield* centred(asking, values, knob, leaveOut)
       if (next === values) continue
       values = next
-      plan = yield* measure(asking, from, values, leaveOut)
+      plan = yield* measure(asking, from, values, leaveOut, plan)
       if (roomier(plan)) yield best = plan
     }
     if (best === was) return
@@ -156,31 +158,38 @@ export function withPlan(plans, plan, held = () => false) {
   return plans.some(p => asGood(p, plan)) ? plans : [...plans.filter((p, i) => i === 0 || held(p) || !asGood(plan, p)), plan]
 }
 
+/** The two ways on from the first plan. They ask about other values, so that each can be gone by a worker of its own. */
+export const WAY = Object.freeze({ ROOM: 'room', FAST: 'fast' })
+
 /**
  * The plans for these values, each as it is found; the first is what `TrialProposal` proposes, or the values themselves where all say yes.
  * @param {import('./ManyTrial.js').Questions} asking
  * @param {Values} from
  * @param {Set<string>} leaveOut  questions no value here answers
  * @param {object[]} requirements
- * @param {{fixed?: string[], stay?: string|null, goOn?: () => boolean}} [how]  `fixed` — what no plan may move; `stay` — the value somebody just moved; `goOn` false = the time for the first is up
+ * @param {{fixed?: string[], stay?: string|null, goOn?: () => boolean, ways?: string[], proposed?: Values|null, first?: Plan|null}} [how]  `fixed` — what no plan may move; `stay` — the value somebody just moved; `goOn` false = the time for the first is up;
+ *   `ways` — of `WAY`, which to go; `proposed` — what `TrialProposal` has proposed for these values already; `first` — found already by whoever goes the other way: it is not told again
  * @returns {Generator<Plan|void, void>}  a plan where one is found, else nothing: a step
  */
-export function* plansFrom(asking, from, leaveOut, requirements, { fixed = [], stay = null, goOn = () => true } = {}) {
+export function* plansFrom(asking, from, leaveOut, requirements, { fixed = [], stay = null, goOn = () => true, ways = Object.values(WAY), proposed = null, first: known = null } = {}) {
   const loose = asking.knobs.filter(k => !fixed.includes(k.ref))
-  let values = from, kept = null
-  if (!allYes(asking, from, leaveOut)) {
-    const first = yield* proposalFrom({ ...asking, knobs: loose }, from, leaveOut, requirements, fixed.includes(stay) ? null : stay, goOn)
-    if (first.kind !== 'found') return
-    values = first.values
-    if (!first.changed.includes(first.stay)) kept = first.stay   // where the others do, it stays where it was put
+  let first = known
+  if (!first) {
+    let values = proposed ?? from
+    if (!proposed && !allYes(asking, from, leaveOut)) {
+      const found = yield* proposalFrom({ ...asking, knobs: loose }, from, leaveOut, requirements, fixed.includes(stay) ? null : stay, goOn)
+      if (found.kind !== 'found') return
+      values = found.values
+    }
+    first = yield* measure(asking, from, values, leaveOut)
+    yield first
   }
-  const free = loose.filter(k => k.ref !== kept)
-  const first = yield* measure(asking, from, values, leaveOut)
-  yield first
+  // Where the others do, the value somebody moved stays where it was put.
+  const free = loose.filter(k => k.ref !== stay || first.changed.includes(k.ref))
   // The fastest before the roomier ones: each of the three orders then has its first early.
-  const quick = first.seconds === null ? values : yield* faster(asking, from, values, free, leaveOut)
-  const fastest = quick === values ? null : yield* measure(asking, from, quick, leaveOut)
+  const quick = ways.includes(WAY.FAST) && first.seconds !== null ? yield* faster(asking, from, first.values, free, leaveOut) : first.values
+  const fastest = quick === first.values ? null : yield* measure(asking, from, quick, leaveOut)
   if (fastest) yield fastest
-  yield* withMoreRoom(asking, from, first, free, leaveOut)
+  if (ways.includes(WAY.ROOM)) yield* withMoreRoom(asking, from, first, free, leaveOut)
   if (fastest) yield* withMoreRoom(asking, from, fastest, free, leaveOut)
 }

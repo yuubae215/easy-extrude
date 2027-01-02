@@ -80,15 +80,13 @@ export function dhTransform(theta, d, a, alpha) {
 
 /** 4x4 の積 (row-major)。 */
 export function matMultiply(m, n) {
-  const out = new Array(16).fill(0)
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
-      let s = 0
-      for (let k = 0; k < 4; k++) s += m[r * 4 + k] * n[k * 4 + c]
-      out[r * 4 + c] = s
-    }
-  }
-  return out
+  // Written out: a search of plans asks it some million times.
+  return [
+    m[0] * n[0] + m[1] * n[4] + m[2] * n[8] + m[3] * n[12], m[0] * n[1] + m[1] * n[5] + m[2] * n[9] + m[3] * n[13], m[0] * n[2] + m[1] * n[6] + m[2] * n[10] + m[3] * n[14], m[0] * n[3] + m[1] * n[7] + m[2] * n[11] + m[3] * n[15],
+    m[4] * n[0] + m[5] * n[4] + m[6] * n[8] + m[7] * n[12], m[4] * n[1] + m[5] * n[5] + m[6] * n[9] + m[7] * n[13], m[4] * n[2] + m[5] * n[6] + m[6] * n[10] + m[7] * n[14], m[4] * n[3] + m[5] * n[7] + m[6] * n[11] + m[7] * n[15],
+    m[8] * n[0] + m[9] * n[4] + m[10] * n[8] + m[11] * n[12], m[8] * n[1] + m[9] * n[5] + m[10] * n[9] + m[11] * n[13], m[8] * n[2] + m[9] * n[6] + m[10] * n[10] + m[11] * n[14], m[8] * n[3] + m[9] * n[7] + m[10] * n[11] + m[11] * n[15],
+    m[12] * n[0] + m[13] * n[4] + m[14] * n[8] + m[15] * n[12], m[12] * n[1] + m[13] * n[5] + m[14] * n[9] + m[15] * n[13], m[12] * n[2] + m[13] * n[6] + m[14] * n[10] + m[15] * n[14], m[12] * n[3] + m[13] * n[7] + m[14] * n[11] + m[15] * n[15],
+  ]
 }
 
 /** 剛体変換の逆 (回転は転置、並進は −Rᵀp)。一般の逆行列は使わない (数値的に安定)。 */
