@@ -1834,6 +1834,21 @@ stateDiagram-v2
 
 A reply to a question that is no longer there is dropped. No state changes the answer, the count or the proposal.
 
+## Plans that pass (ADR-273)
+
+`valueBar.plans`, at most one list, in the bar only. No list = nobody has asked. `shown` turns on and off in every state.
+
+```mermaid
+stateDiagram-v2
+  [*] --> looking: Plans
+  looking --> looking: a plan was found / one of them is tried / another order
+  looking --> told: no more come, or the time was up
+  looking --> [*]: a value moved by hand / fixed or let go / the document asks something else / the bar closed
+  told --> [*]: the same
+```
+
+Trying a plan or a kept set, and `Start again`, keep the list. `told` never goes back to `looking`: a new search is a new list.
+
 ## An added proof function (ADR-262)
 
 `ProofFunctions`, one per function that a document names; the page and each worker have their own.

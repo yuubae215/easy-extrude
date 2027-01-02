@@ -76,6 +76,13 @@
     "$ref": "valueSet"
    }
   },
+  "planOrder": {
+   "enum": [
+    "few",
+    "room",
+    "fast"
+   ]
+  },
   "outcomes": {
    "type": "array",
    "items": {

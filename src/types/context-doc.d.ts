@@ -42,6 +42,10 @@ export interface ContextDSL {
    */
   valueSets?: ValueSet[];
   /**
+   * ADR-273 (additive within context/0.7): the order the plans that pass are listed in: fewest changes, most room, shortest cycle. A preference of the project: it hides no plan and changes no answer. Cardinality 0..1; absent = nobody has said one, and the fewest changes come first.
+   */
+  planOrder?: "few" | "room" | "fast";
+  /**
    * ADR-254 (additive within context/0.7): how the project turned out, one row for each time it was recorded. Each is a copy of that day on purpose: it refers to nothing in the document and nothing reads it to decide. Cardinality 0..N. Meaning is R18.
    */
   outcomes?: Outcome[];

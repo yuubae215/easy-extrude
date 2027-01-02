@@ -63,11 +63,14 @@ function withSets(/** @type {ContextDoc} */ doc, sets) {
   return sets.length ? { ...rest, valueSets: sets } : rest
 }
 
+/** What no answer depends on: the kept sets, and the order plans are listed in (ADR-273). */
+const NO_ANSWER = Object.freeze(['valueSets', 'planOrder'])
+
 /**
  * Do these documents ask the same of the same values? Then the answers at hand still hold.
  * By identity: an edit that copied what it did not change is asked again, which is only slower.
  */
-export const asksTheSame = (a, b) => Object.keys({ ...a, ...b }).every(key => key === 'valueSets' || a[key] === b[key])
+export const asksTheSame = (a, b) => Object.keys({ ...a, ...b }).every(key => NO_ANSWER.includes(key) || a[key] === b[key])
 
 /**
  * R17 — the shape of `valueSets[]` against the document.

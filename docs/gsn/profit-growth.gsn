@@ -489,6 +489,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-105-unexamined-is-not-clear.gsn"
 
+                                    solution Adr273Tree
+                                    uuid 0f97089f-c415-40f9-9995-ec107795070b
+                                    summary "ADR-273 の論証木 (top goal APlanThatSuitsTheProjectIsChosen) を吊る。通る案を見比べ、案件が優先するものに合う案を選べる。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-273-plans-that-pass-are-listed-in-the-projects-order.gsn"
+
                                     solution Adr272Tree
                                     uuid aca34e13-6ffe-4de3-8180-519f606c0d1f
                                     summary "ADR-272 の論証木 (top goal WhatIsLeftIsReadAndReached) を吊る。片付いていない物がいくつあるかが読め、押せば片付ける画面に着く。この木の goal ごとの証拠と鮮度は木の側が持つ"

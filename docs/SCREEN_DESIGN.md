@@ -250,6 +250,9 @@ gate module.
   value is and what it moves, in the place for words; the names there show their things in 3D) and where it
   works, a slider with that part green, the number, and a lock: with it on, the value is grey, nothing moves it and no proposal names it (ADR-227 D4). A range still being asked is pale. What the values move is drawn see-through in
   place of the thing itself, the hand in its tried size. The checks card is away while the bar is open.
+- **Plans that pass (ADR-273):** `Plans`, after `Keep`, puts a list where the sliders are; pressed again, they are back. One line per plan: `2 changes`, `room 0 %`, `5.69 s`; three stand on a
+  phone without scrolling. In place of the kept sets stand `Fewest changes`, `Most room` and `Fastest`; the order is kept in the file. A press tries the plan, and the place for words says what it changes
+  and which value has the least room. More plans come in while it looks. After a decision on a plan another order puts first, the place for words asks whether to list them so from now on.
 - **Keeping values to compare (ADR-218):** between the words and the answers of that bar, `Keep`, then the kept sets as `A 8 / 8`, `B 5 / 8`
   on a line that slides sideways. A set pressed turns the sliders, the 3D view and the answers to its values, and the place for words
   shows a note to write, what differs from the decided values, `Remove` and `Back`. The title says `kept as A` while its values stand.

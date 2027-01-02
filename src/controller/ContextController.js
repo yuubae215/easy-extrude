@@ -151,6 +151,7 @@ import { CyclePartView } from '../view/CyclePartView.js'
 import { withArrangement, withSeed } from '../context/LyingPlaces.js'
 import { isSeed } from '../robotics/lots.js'
 import { keepValues, noteValueSet, removeValueSet, sameValues } from '../context/ValueSets.js'
+import { orderOf, withOrder } from '../context/PlanOrder.js'
 import { MOST_LEAN, withLean } from '../context/TrayLean.js'
 import { canStand, withDriveKind, withNumber } from '../context/MachineNumbers.js'
 import { frictionOf, pairById } from '../domain/frictionPairs.js'
@@ -453,6 +454,10 @@ export class ContextController {
     registerCallback('onCycleScrub',             (at)         => this._many.scrubCycle(at))
     registerCallback('onCycleStop',              ()           => this._many.stopCycle())
     registerCallback('onTakeProposal',           ()           => this._many.takeProposal())
+    registerCallback('onPlans',                  ()           => this._many.pressPlans())
+    registerCallback('onTakePlan',               (plan)       => this._many.takePlan(plan))
+    registerCallback('onPlanOrder',              (order)      => this.setPlanOrder(order))
+    registerCallback('onKeepOrder',              (yes)        => this.answerOrder(yes))
     registerCallback('onTakeSet',                (ref)        => this._many.takeSet(ref))
     registerCallback('onKeepValues',             (by)         => this.keepTriedValues(by))
     registerCallback('onNoteSet',                (ref, note)  => this._editValueSets(doc => noteValueSet(doc, ref, note), 'Note on kept values'))
@@ -3353,9 +3358,28 @@ export class ContextController {
     const values = this._many.values, bar = this._valueBar
     if (!values || !bar.told || bar.refusal) return
     const beforeDoc = this._ctxService.getDoc()
+    const order = this._many.orderToAsk()
     const afterDoc = this._ctxService.decidedWith(values, signedNow({ rationale, by, condition, keyring: this._keyring }))
     return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, afterDoc, 'Decide on the values together', this._viewContext()), 'Could not decide')
-      .then(ok => { if (ok) this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together. Save the file to keep them.`, { type: 'info' }) })
+      .then(ok => {
+        if (!ok) return
+        this._ctrl._uiView.showToast(`Decided ${Object.keys(values).length} values together. Save the file to keep them.`, { type: 'info' })
+        this._many.askOrder(order)
+      })
+  }
+
+  /** The one writer of `planOrder` (ADR-273): one undo each, and no answer is asked again. @param {import('../context/PlanOrder.js').PlanOrder} order */
+  setPlanOrder(order) {
+    const beforeDoc = this._ctxService.getDoc()
+    if (orderOf(beforeDoc) === order) return
+    return this._executeAndRecord(createDocEditCommand(this._ctxService, beforeDoc, withOrder(beforeDoc, order), 'Order of the plans', this._viewContext(), { regenerate: false }), 'Could not save the order')
+  }
+
+  /** Asked after a decision: list plans in the order that puts this one first from now on? @param {boolean} yes */
+  answerOrder(yes) {
+    const order = this._valueBar?.asksOrder
+    this._many.askOrder(null)
+    if (yes && order) return this.setPlanOrder(order)
   }
 
   /**

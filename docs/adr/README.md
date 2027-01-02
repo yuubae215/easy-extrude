@@ -291,6 +291,7 @@ This directory records the project's design decisions.
 | [ADR-270](ADR-270-where-a-thing-may-stand-is-drawn-and-pulled-up.md) | **置いてよい範囲は、描いて引き上げる** (当事者の選択 2027-01-02。D1 箱は文書に無く、3 つの値の範囲から読む。D2 ほかの物の上に立つ物だけ、引き上げるのは台の高さ。D3 外にあれば動かす前に聞く。D4 点の色はそこに置いたときの全部の答え。D5 言うのは聞いた点のことだけ。D6 1 回押すと、通る所へ縮む) | Accepted | 2027-01-02 | ADR-210, ADR-215, ADR-238, ADR-240, ADR-263 |
 | [ADR-271](ADR-271-a-tray-is-judged-as-measured-and-held-at-its-stops.md) | **トレーは測った寸法で検査し、当てた辺で位置が決まる** (当事者の選択 2027-01-02。D1 図面・実測・当てる辺を持つ。D2 外はいちばん広い所、内はいちばん狭い所。D3 3-2-1 で、当てた辺と底は動かず真ん中が動く。D4 判定の寸法と位置は一緒に書く。D5 測った寸法は値にしない) | Accepted | 2027-01-02 | ADR-133, ADR-155, ADR-240, ADR-264, ADR-270 |
 | [ADR-272](ADR-272-what-is-unresolved-is-one-word-and-one-number.md) | **未解決の件数は、言葉と数字 1 つで言い、押すと内訳を言葉で出す** (当事者「押しても意味わかってなかった」2027-01-02。D1 `Unresolved 7`。D2 1 つの物は 1 回だけ数える。D3 衝突・決定待ちの変更・答えていない質問。D4 行を押すと片付けるタブが開く) | Accepted | 2027-01-02 | ADR-104, ADR-105, ADR-114 |
+| [ADR-273](ADR-273-plans-that-pass-are-listed-in-the-projects-order.md) | **通る案を 3 つ以上出し、案件の好みの順に並べる** (当事者の選択 2027-01-02。D1 最初は今までの案、そこから速い方と余裕のある方へ。D2 変える数・余裕・秒。D3 順を変えても案も答えも変わらない。D4 順は文書に 1 つ、聞いてから変える。D5 自分のワーカーで探す。D6 スマホで 3 案が一度に見える) | Accepted | 2027-01-02 | ADR-215, ADR-218, ADR-219, ADR-227 |
 
 ## How to Add a New ADR
 

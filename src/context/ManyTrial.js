@@ -274,6 +274,11 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
       }
       return { numbers, seconds, holds }
     },
+    /** How long one cycle lasts with these values, or null: nobody asks for it, or there is none. @param {Values} values @returns {number|null} */
+    secondsOf: (values) => {
+      const time = (doc.requirements ?? []).find(isCycleTime), q = time && questions.find(({ id }) => id === time.ref)
+      return q ? ask(q, values).kpi ?? null : null
+    },
     /** One question's answer. @param {string} id @param {Values} values @returns {Answer} */
     answerOf: (id, values) => ask(questions.find(q => q.id === id), values),
     /** Every answer. @param {Values} values @returns {Map<string, Answer>} */

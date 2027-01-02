@@ -247,6 +247,7 @@ flowchart LR
 | `arrangements` | `Arrangement[]` | 誰が言った、物どうしの位置の関係か |
 | `owners` | `EntityOwner[]` | 区画を直せる人 |
 | `valueSets` | `ValueSet[]` | 比べるために取っておいた値の組 |
+| `planOrder` | 名前の無い型 | 通る案を並べる順 (`few` / `room` / `fast`)。無ければ `few`、変更の少ない順 |
 | `proposals` | `Proposal[]` | 直せる人への提案 |
 | `agenda` | `AgendaItem[]` | 話し合いに出した食い違い |
 | `outcomes` | `Outcome[]` | 案件がどう落ち着いたか。記録した日の写しで、文書のほかの欄を指さない |
