@@ -357,13 +357,13 @@ test('a frame changes parent from its menu, undoably; dragging a box says why it
   await expect.poll(() => parentOf(page, frame)).toBe(before)
 
   // Fixed to the pedestal, it takes its position from there: a new parent is refused, by drag too.
-  await rowNamed(page, 'robot_base').click({ button: 'right' })
+  await rowNamed(page, 'UR5e').click({ button: 'right' })
   await expect(menuItem(page, 'Unfasten from')).toHaveCount(1)
   await expect(menuItem(page, 'Change parent')).toHaveCount(0)
   await expect(page.locator('[data-menu-note]')).toHaveText(/^Fixed to "Robot mounting surface"/)
   await page.keyboard.press('Escape')
   const base = await parentOf(page, 'robot_base')
-  await rowNamed(page, 'robot_base').dragTo(rowNamed(page, 'Workbench'))
+  await rowNamed(page, 'UR5e').dragTo(rowNamed(page, 'Workbench'))
   await expect(page.getByText(/Fixed to "Robot mounting surface"\. Unfasten/)).toBeVisible()
   expect(await parentOf(page, 'robot_base')).toBe(base)
 
