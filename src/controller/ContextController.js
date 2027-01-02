@@ -84,6 +84,7 @@ import { declaredPoseOf, tidyPose, POSE_ENTITY_KIND } from '../domain/declaredPo
 import { layoutForChecks } from '../context/LayoutReferences.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { sizeOfCorners, middleOfCorners } from '../domain/hollowBody.js'
+import { stopsAt, trayOf, whyNotTray, writeTray } from '../context/TrayValue.js'
 import { boxDrawn, boxOf, movesInto, standingOf, whyNotDrawn, writeBox } from '../context/DrawnRange.js'
 import { DrawnBoxController } from './DrawnBoxController.js'
 import { DrawnBoxView } from '../view/DrawnBoxView.js'
@@ -498,6 +499,7 @@ export class ContextController {
     registerCallback('onDecideNumber',           (id, what, axis, link) => this.decideNumber(id, what, axis, link))
     registerCallback('onDrawBox',                (id)         => this.drawBox(this._ctxService.refForSceneId(id)))
     registerCallback('onDrawBoxAgain',           ()           => this.drawBox(useUIStore.getState().context.drawnBox?.ref ?? null))
+    registerCallback('onTrayChange',             (id, record) => this.setTray(this._ctxService.refForSceneId(id), record))
     registerCallback('onShrinkBox',              ()           => this._box.shrink())
     registerCallback('onLetGoNumber',            (id, what, which) => this.letGoNumber(id, what, which))
     registerCallback('onAskCheckNumber',         (ref, key) => this.checkNumberValues(ref, key))
@@ -1692,6 +1694,19 @@ export class ContextController {
       turn: { id, now: { x: 0, y: 0, z: 0 }, read: held ? readTurns(doc, held) : [], values: linkableValues(doc, NUMBER_UNIT.ANGLE), names: named({ x: 'turn_x', y: 'turn_y', z: 'turn_z' }), mounted, along,
         refusal: (axis, link) => whyNotTurn(doc, held, axis, link) },
     }
+  }
+
+  /** What the panel of a tray says of its drawing, its measured sizes and its stops (ADR-271); null for what is no tray of the document. @param {string} id */
+  trayPanelOf(id) {
+    const doc = this._ctxService.getDoc(), ref = doc && this._ctxService.refForSceneId(id), record = ref ? trayOf(doc, ref) : null
+    return record && { id, record, refusal: whyNotTray(doc, ref, record), stopsAt: stopsAt(doc, ref) }
+  }
+
+  /** @param {string|null} ref @param {import('../domain/trayRecord.js').TrayRecord} record */
+  setTray(ref, record) {
+    const doc = this._ctxService.getDoc(), refusal = whyNotTray(doc, ref, record)
+    if (refusal) { this._ctrl._uiView.showToast(refusal, { type: 'warn' }); this._ctrl._updateNPanel(); return }
+    return this._runDocEdit(doc, writeTray(doc, ref, record), 'Measure the tray', 'Could not save the sizes')
   }
 
   /**

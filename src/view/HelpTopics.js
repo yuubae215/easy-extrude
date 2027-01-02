@@ -140,6 +140,8 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'flow-node', group: 'What moves where', want: 'Say that something is a pallet, a conveyor or a machine',
     steps: f => [`${properties(f)}.`, 'Open [Declarations] and find [Flow node].'], go: GO_PROPERTIES },
 
+  { id: 'tray-measured', group: 'Check', want: 'Check with the tray as it was measured',
+    steps: f => [`${properties(f)}.`, 'Press [Enter measured sizes and stops].', 'Type what you measured at both ends and in the middle. Where nobody measured, leave it empty.', 'Choose the sides it is pushed against. They stay, and its middle moves.'], go: GO_PROPERTIES },
   { id: 'draw-range', group: 'Check', want: 'Find where a thing may stand',
     steps: f => [`${properties(f)}.`, 'Press [Draw where it may stand].', 'Drag a rectangle for its middle. Pull an arrow to give what it stands on a range of heights.', 'Green: every answer is yes there. Press a mark to try it. [Shrink to where all say yes] makes the range smaller.'], go: GO_PROPERTIES },
   { id: 'grasp', group: 'Check', want: 'Ask whether the robot can pick a part up',

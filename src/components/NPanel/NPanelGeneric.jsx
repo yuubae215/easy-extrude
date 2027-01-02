@@ -14,6 +14,8 @@ import { hasFinePointer } from '../../view/Viewport.js'
 import { pickerPlacement } from '../../view/PickerPlacement.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { AXES } from '../../context/PositionValue.js'
+import { saysMore } from '../../domain/trayRecord.js'
+import { TraySection } from './TraySection.jsx'
 
 const GENERIC_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations'])
 
@@ -27,7 +29,7 @@ const GENERIC_PARTS = Object.freeze(['head', 'shape', 'relations', 'declarations
  */
 export function NPanelGeneric({ data, part }) {
   const {
-    centroid, dimensions, bodySize, sketchSize, standing, sizeEditable, turnedBy, innerSize, name, description,
+    centroid, dimensions, bodySize, sketchSize, standing, sizeEditable, turnedBy, innerSize, tray, name, description,
     locationEditable,
     showIfcClass, ifcClass,
     showPlaceType, placeType, placeTypeGeometry,
@@ -37,6 +39,8 @@ export function NPanelGeneric({ data, part }) {
   } = data
 
   const callbacks = useUIStore(s => s.callbacks)
+  // From then on its sizes come from what was measured (ADR-271), and are typed there.
+  const isMeasured = Boolean(tray && saysMore(tray.record))
 
   if (!GENERIC_PARTS.includes(part)) throw new Error(`NPanelGeneric: undeclared part "${part}"`)
 
@@ -73,16 +77,17 @@ export function NPanelGeneric({ data, part }) {
       {bodySize ? (
         <>
           <Section title={innerSize ? 'Outer size (W × D × H)' : 'Size (W × D × H)'} unit={WORLD_LENGTH_UNIT}>
-            <SizeRows size={bodySize} values={numberValues?.size ?? null} onChange={sizeEditable ? (axis, v) => callbacks.onNPanelSizeChange?.(axis, v) : null} />
-            {sizeEditable && <div data-size-note style={{ color: '#888', fontSize: '10px', marginTop: '4px', lineHeight: 1.4 }}>
+            <SizeRows size={bodySize} values={numberValues?.size ?? null} onChange={sizeEditable && !isMeasured ? (axis, v) => callbacks.onNPanelSizeChange?.(axis, v) : null} />
+            {sizeEditable && !isMeasured && <div data-size-note style={{ color: '#888', fontSize: '10px', marginTop: '4px', lineHeight: 1.4 }}>
               {innerSize ? TRAY_SIZE_NOTE : sizeChangeNote(hasFinePointer())}
             </div>}
           </Section>
           {innerSize && (
             <Section title="Inner size (W × D × H)" unit={WORLD_LENGTH_UNIT}>
-              <SizeRows size={innerSize} values={null} onChange={(axis, v) => callbacks.onNPanelSizeChange?.(axis, v, { inside: true })} />
+              <SizeRows size={innerSize} values={null} onChange={isMeasured ? null : (axis, v) => callbacks.onNPanelSizeChange?.(axis, v, { inside: true })} />
             </Section>
           )}
+          {tray && <TraySection key={tray.id} {...tray} isMeasured={isMeasured} onChange={record => callbacks.onTrayChange?.(tray.id, record)} />}
         </>
       ) : sketchSize ? (
         <Section title="Size (W × D)" unit={WORLD_LENGTH_UNIT}>
