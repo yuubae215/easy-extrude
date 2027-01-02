@@ -16,6 +16,18 @@ import { bodyRefOf } from '../domain/placedOnFrame.js'
 import { quatMul, rotateVec3 } from '../domain/rotateVec3.js'
 
 /** @typedef {[number, number]} Side  from, to (mm) */
+/**
+ * How far places are ahead of the robot and to its left, mm, where it looks squarely at them: an axis has no name on the screen.
+ * @param {{x: number, y: number}} foot @param {{x: number, y: number}[]} places
+ * @returns {{ahead: [number, number], left: [number, number]}}
+ */
+export function seenFromRobot(foot, places) {
+  const off = places.map(p => ({ x: p.x - foot.x, y: p.y - foot.y })), sum = (/** @type {'x'|'y'} */ a) => off.reduce((n, p) => n + p[a], 0)
+  const [fx, fy] = Math.abs(sum('x')) >= Math.abs(sum('y')) ? [sum('x') < 0 ? -1 : 1, 0] : [0, sum('y') < 0 ? -1 : 1]
+  const ends = (/** @type {number[]} */ all) => /** @type {[number, number]} */ ([Math.min(...all), Math.max(...all)].map(n => Math.round(n) + 0))
+  return { ahead: ends(off.map(p => p.x * fx + p.y * fy)), left: ends(off.map(p => p.y * fx - p.x * fy)) }
+}
+
 /** @typedef {{x: Side, y: Side, height: Side|null}} Box  `x`, `y` — of the thing's middle, as its position is written; `height` — of what it stands on, null = as it is */
 /** @typedef {{x: number, y: number, z: number}} Vec3 */
 /** @typedef {{position: Vec3, rotation: {x: number, y: number, z: number, w: number}}} Pose */

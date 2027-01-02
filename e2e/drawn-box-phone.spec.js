@@ -58,6 +58,8 @@ test('a rectangle drawn on the bench and pulled up is the range of three values,
   expect(box.height[1]).toBeGreaterThan(340)
   await expect(page.locator('[data-knob="v_bench_height"]')).toHaveCount(1)
   await expect.poll(async () => (await shown(page))?.count.asked, { timeout: 60_000 }).toBeGreaterThan(20)
+  await expect(page.locator('[data-box-sides]')).toContainText(/From the robot: \d+ to \d+ mm ahead/)
+  if (process.env.SHOT) await page.locator('[data-box-sides]').screenshot({ path: `${process.env.SHOT}-sides.png` })
   await shot(page, 'pulled')
 
   // With the other values of the proposal, some places say yes.

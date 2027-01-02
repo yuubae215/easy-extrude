@@ -5,7 +5,7 @@
  *
  * Sole owner of that session and of the view, and sole writer of `context.drawnBox` (原則 #1 / #4 / #9).
  */
-import { boxOf, boxedThings, standingOf, whyNotHigher, worldPlace } from '../context/DrawnRange.js'
+import { boxOf, boxedThings, seenFromRobot, standingOf, whyNotHigher, worldPlace } from '../context/DrawnRange.js'
 import { boxCount, smallerBox } from '../context/BoxSurvey.js'
 import { layoutForChecks } from '../context/LayoutReferences.js'
 import { isRobotBaseFrame } from '../domain/robotFrames.js'
@@ -16,8 +16,8 @@ import { openManyTrial } from '../service/ManyTrialClient.js'
 const CATCH = 12
 const LEAST = 10
 /**
- * @typedef {{ref: string, name: string, on: string, box: import('../context/DrawnRange.js').Box, fromArm: {x: [number, number], y: [number, number]}|null, count: ReturnType<typeof boxCount>, done: boolean, mayShrink: 'all'|'around'|null, higher: string|null}} DrawnBox
- *   `on` — what it stands on; `fromArm` — the sides from the foot of the one robot, null with none or several; `mayShrink` — to where all asked places say yes, or closely around the few that do; `higher` — why no height can be pulled, null = it can
+ * @typedef {{ref: string, name: string, on: string, box: import('../context/DrawnRange.js').Box, fromArm: ReturnType<typeof seenFromRobot>|null, count: ReturnType<typeof boxCount>, done: boolean, mayShrink: 'all'|'around'|null, higher: string|null}} DrawnBox
+ *   `on` — what it stands on; `fromArm` — the sides as the one robot sees them, null with none or several; `mayShrink` — to where all asked places say yes, or closely around the few that do; `higher` — why no height can be pulled, null = it can
  */
 
 export class DrawnBoxController {
@@ -116,14 +116,12 @@ export class DrawnBoxController {
     for (const p of places) p.apart = apart
     on.view.show({ corners, low: world(0, 0, low).z, high: world(0, 0, high).z, mayPull: on.higher === null && !this._reading, words: on.pulled ? (low === high ? `Height ${high}` : `Height ${low} to ${high} mm`) : '' }, places)
     const count = boxCount(on.places)
-    this._deps.setShown({ ref: on.ref, name: on.doc.specification.layout.entities.find(e => e.ref === on.ref).name ?? on.ref, on: standing.on.name, box, fromArm: this._fromArm(world, box), count, done: on.done, mayShrink: on.smaller?.kind ?? null, higher: on.higher })
+    this._deps.setShown({ ref: on.ref, name: on.doc.specification.layout.entities.find(e => e.ref === on.ref).name ?? on.ref, on: standing.on.name, box, fromArm: this._fromArm(corners), count, done: on.done, mayShrink: on.smaller?.kind ?? null, higher: on.higher })
   }
 
-  _fromArm(world, box) {
+  _fromArm(corners) {
     const feet = (layoutForChecks(this._on.doc)?.entities ?? []).filter(e => isRobotBaseFrame(e) && typeof e.position?.x === 'number')
-    if (feet.length !== 1) return null
-    const [a, b] = [world(box.x[0], box.y[0], 0), world(box.x[1], box.y[1], 0)], from = k => /** @type {[number, number]} */ ([a[k], b[k]].map(v => Math.round(v - feet[0].position[k])).sort((p, q) => p - q))
-    return { x: from('x'), y: from('y') }
+    return feet.length === 1 ? seenFromRobot(feet[0].position, corners) : null
   }
 
   /** One end of the height pulled by so many mm. Let go, it is asked to be written. */
