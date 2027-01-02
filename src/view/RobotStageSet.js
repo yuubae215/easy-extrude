@@ -423,14 +423,14 @@ export class RobotStageSet {
    * the scene happens to list first (the bug a single shared stage could not even
    * express).
    * @param {import('three').Raycaster} raycaster  already aimed from the pointer
-   * @returns {{ id: string, hit: import('three').Intersection }|null}
+   * @returns {{ id: string, hit: import('three').Intersection, onTool: boolean }|null}  `onTool`: on the hand, not the arm
    */
   raycast(raycaster) {
     let best = null
     for (const [id, stage] of this._stages) {
       const hit = stage.raycast(raycaster)
       if (!hit) continue
-      if (!best || hit.distance < best.hit.distance) best = { id, hit }
+      if (!best || hit.distance < best.hit.distance) best = { id, hit, onTool: stage.isTool(hit.object) }
     }
     return best
   }

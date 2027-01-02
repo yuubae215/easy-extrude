@@ -142,7 +142,7 @@ test('every hand of the list is tried from close up, and the one that does is le
   assert.equal(found.answers.find(a => a.ref === 'r_fingers_stay_stiff').formulaOfTheDeviceBefore, true)
 
   const kept = await call('keep_values', { file: CELL, equipment, sets: [{ values: { v_lift: 136 }, note: 'only the lift changes' }] })
-  assert.deepEqual(kept.took, [{ hand: 'Robotiq 2F-140', version: 3, sets: { v_hand_length: 220.9, v_opening: 140 } }])
+  assert.deepEqual(kept.took, [{ hand: 'Robotiq 2F-140', version: 3, sets: { v_hand_length: 220.9, v_opening: 140 }, formulaOfTheDeviceBefore: ['r_fingers_stay_stiff'] }])
   const copy = JSON.parse(readFileSync(kept.wrote, 'utf8'))
   assert.equal(copy.valueSets[0].note, 'AI: Robotiq 2F-140: only the lift changes')
   assert.deepEqual((await openCell(copy)).answer(copy.valueSets[0].values).answers.map(a => [a.ref, a.answer]), found.answers.map(a => [a.ref, a.answer]), 'the copy answers what the trial did')

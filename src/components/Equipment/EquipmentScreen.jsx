@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
-import { BASIS_WORDS, KIND_WORD, readForm, rowWords, standingWords, statedWords, textsOf, valueWords, wordShown } from '../../view/EquipmentWords.js'
+import { BASIS_WORDS, HOLDS_HEADS, KIND_WORD, alsoWords, holdsWords, readForm, rowWords, shortWords, standingWords, statedWords, textsOf, valueWords, wordShown } from '../../view/EquipmentWords.js'
 import { EQUIPMENT_BASIS, EQUIPMENT_KIND, differsFrom, isBuiltIn, modelsOf, nextRow, wordsOf } from '../../context/Equipment.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
@@ -35,6 +35,7 @@ export function EquipmentScreen() {
   const claimed = useUIStore(s => stageIs(s.stage, SCREEN_CLAIM.EQUIPMENT)), { rows, project, open } = useUIStore(s => s.equipment), callbacks = useUIStore(s => s.callbacks)
   const narrow = useIsNarrowViewport(), reduced = useReducedMotion(), size = hasFinePointer() ? 32 : 44
   const shown = claimed && open !== null, inner = shown && open.face !== 'list'
+  const backTo = open?.picking ? open.ref : null, back = () => callbacks.onChooseEquipment?.(backTo)   // to the hands one was being chosen from
 
   useEffect(() => {
     if (!shown) return
@@ -43,15 +44,15 @@ export function EquipmentScreen() {
       e.stopPropagation()
       if (e.key !== 'Escape') return
       if (e.target.matches?.('input, textarea, select')) e.target.blur()
-      else if (inner) callbacks.onChooseEquipment?.(null)
+      else if (inner) callbacks.onChooseEquipment?.(backTo)
       else callbacks.onCloseEquipment?.()
     }
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
-  }, [shown, inner, callbacks])
+  }, [shown, inner, backTo, callbacks])
 
   if (!shown) return null
-  const title = TITLE[open.face]
+  const title = open.face === 'take' && open.row.kind === EQUIPMENT_KIND.HAND ? 'Change the hand' : TITLE[open.face]
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: tierZIndex(SCREEN_TIER.STAGE), background: rgba(COLOR.backdropEdge, 0.7),
@@ -64,7 +65,7 @@ export function EquipmentScreen() {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 6px 6px 16px', borderBottom: `1px solid ${COLOR.border}` }}>
           <b style={{ flex: 1, fontSize: 16 }}>{title}</b>
-          {inner && <button type="button" onClick={() => callbacks.onChooseEquipment?.(null)} style={{ ...buttonStyle(size), background: 'transparent' }}>Back to the list</button>}
+          {inner && <button type="button" onClick={back} style={{ ...buttonStyle(size), background: 'transparent' }}>Back to the list</button>}
           <button type="button" aria-label={`Close ${title}`} onClick={() => callbacks.onCloseEquipment?.()}
             style={{ width: 44, height: 44, background: 'transparent', border: 'none', color: COLOR.textSecondary, fontSize: 18, cursor: 'pointer' }}>✕</button>
         </div>
@@ -78,13 +79,13 @@ export function EquipmentScreen() {
 
 function List({ rows, project, open, size, callbacks }) {
   const { pickFor, told } = open, [opened, setOpened] = useState(null), [adding, setAdding] = useState(false)
-  const models = modelsOf(rows).filter(m => !pickFor || m.kind === pickFor.kind), own = rows.some(r => !isBuiltIn(r))
+  const models = modelsOf(rows), own = rows.some(r => !isBuiltIn(r))
   return (
     <div style={scrolls}>
       {told && <div role="status" style={{ ...quiet, color: COLOR.textPrimary, border: `1px solid ${COLOR.border}`, borderRadius: 8, padding: '10px 12px', marginBottom: 12 }}>{told}</div>}
       {pickFor
         ? <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span style={{ ...quiet, flex: 1, color: COLOR.textPrimary }}>Which one is “{pickFor.name}”? Nothing changes until you have seen the numbers.</span>
+            <span style={{ ...quiet, flex: 1, color: COLOR.textPrimary }}>{pickFor.kind === EQUIPMENT_KIND.HAND ? 'Press a hand' : `Which one is “${pickFor.name}”? Press one`} to see what changes with it.</span>
             <button type="button" onClick={() => callbacks.onChooseEquipment?.(null)} style={buttonStyle(size)}>Cancel</button>
           </div>
         : <div style={quiet}>The numbers of each arm, hand and camera, kept once for every project. A project keeps its own copy, so a change here never changes one.</div>}
@@ -92,10 +93,11 @@ function List({ rows, project, open, size, callbacks }) {
         <h3 style={heading}>In this project</h3>
         {project.map(item => <InProject key={item.ref} item={item} size={size} callbacks={callbacks} />)}
       </>}
-      <h3 style={heading}>{pickFor ? KIND_WORD[pickFor.kind] : 'The list'}</h3>
-      {models.map(m => {
+      {pickFor && <Offers open={open} onPick={r => callbacks.onCompareEquipment?.(pickFor.ref, r.model, r.rev)} />}
+      {!pickFor && <h3 style={heading}>The list</h3>}
+      {!pickFor && models.map(m => {
         const key = `${m.kind} ${m.model}`
-        return <Model key={key} of={m} open={opened === key} pickFor={pickFor} size={size} callbacks={callbacks} onPress={() => setOpened(k => (k === key ? null : key))} />
+        return <Model key={key} of={m} open={opened === key} size={size} callbacks={callbacks} onPress={() => setOpened(k => (k === key ? null : key))} />
       })}
       {!pickFor && (
         <div style={{ ...row, borderTop: `1px solid ${COLOR.border}`, paddingTop: 12 }}>
@@ -129,7 +131,27 @@ function InProject({ item, size, callbacks }) {
   )
 }
 
-function Model({ of, open, pickFor, size, callbacks, onPress }) {
+/** The newest version of each model, to be pressed. Hands stand by whether they hold the part, where the project asks that. */
+function Offers({ open: { pickFor, offers }, onPick }) {
+  const asked = offers.some(o => o.holds), groups = asked ? Object.keys(HOLDS_HEADS).map(status => [HOLDS_HEADS[status], offers.filter(o => o.holds?.status === status)]) : [[KIND_WORD[pickFor.kind], offers]]
+  return groups.filter(([, of]) => of.length > 0).map(([head, of]) => (
+    <section key={head} aria-label={head}>
+      <h3 style={heading}>{head}</h3>
+      {of.map(({ row: r }) => (
+        <button key={r.model} type="button" data-equipment-offer={r.model} onClick={() => onPick(r)}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', minHeight: 44, padding: '8px 0', textAlign: 'left', background: 'transparent', border: 'none', borderTop: `1px solid ${COLOR.border}`, color: COLOR.textPrimary, fontFamily: 'inherit', cursor: 'pointer' }}>
+          <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+            <b style={{ fontSize: 14 }}>{r.model}</b>
+            <span style={{ ...quiet, display: 'block' }}>{shortWords(r)}</span>
+          </span>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke={COLOR.textSecondary} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+        </button>
+      ))}
+    </section>
+  ))
+}
+
+function Model({ of, open, size, callbacks, onPress }) {
   const { kind, model, rows } = of, [latest] = rows, [asking, setAsking] = useState(false), own = rows.some(r => !isBuiltIn(r))
   return (
     <div data-equipment={model} style={{ borderTop: `1px solid ${COLOR.border}` }}>
@@ -142,8 +164,7 @@ function Model({ of, open, pickFor, size, callbacks, onPress }) {
       </button>
       {open && (
         <div style={{ paddingBottom: 14 }}>
-          {rows.map(r => <Version key={r.rev} row={r} pickFor={pickFor} size={size} callbacks={callbacks} />)}
-          {!pickFor && (
+          {rows.map(r => <Version key={r.rev} row={r} />)}
             <div style={row}>
               <button type="button" onClick={() => callbacks.onDraftEquipment?.({ kind, model })} style={buttonStyle(size)}>New version…</button>
               {own && (asking ? <>
@@ -152,39 +173,38 @@ function Model({ of, open, pickFor, size, callbacks, onPress }) {
                 <button type="button" onClick={() => setAsking(false)} style={buttonStyle(size)}>Keep</button>
               </> : <button type="button" onClick={() => setAsking(true)} style={buttonStyle(size)}><Mark name="trash" /> Remove…</button>)}
             </div>
-          )}
         </div>
       )}
     </div>
   )
 }
 
-function Version({ row: r, pickFor, size, callbacks }) {
+function Version({ row: r }) {
   return (
     <div data-equipment-version={r.rev} style={{ ...quiet, marginBottom: 12 }}>
       <div style={{ color: COLOR.textPrimary }}>Version {r.rev} · {r.on}{r.why ? ` · ${r.why}` : ''}</div>
       {statedWords(r).map(([label, words]) => <div key={label}>{label}: <span style={{ color: COLOR.textPrimary }}>{words}</span></div>)}
       <div>{BASIS_WORDS[r.basis]}: {r.url ? <a href={r.url} target="_blank" rel="noreferrer" style={{ color: COLOR.infoTone }}>{r.from}</a> : r.from}</div>
       {r.note && <div>{r.note}</div>}
-      {pickFor && <button type="button" onClick={() => callbacks.onCompareEquipment?.(pickFor.ref, r.model, r.rev)} style={{ ...buttonStyle(size, true), marginTop: 8 }}>Compare version {r.rev}</button>}
     </div>
   )
 }
 
 const cell = { padding: '6px 0 6px 8px', borderTop: `1px solid ${COLOR.border}`, verticalAlign: 'top' }
-const WHAT = { decided: 'decided in this project, stays', basis: 'the same, now with a source', gone: 'not stated for this one, taken off' }
+const WHAT = { decided: 'decided in this project, stays', value: 'a value of this project, goes with the hand', basis: 'the same, now with a source', gone: 'not stated for this one, taken off' }
 
 /** The numbers here beside those of the row, and the one button that takes them. */
 function Take({ open, size, callbacks }) {
-  const { name, is, row: r, lines, refusal } = open
-  const moves = lines.filter(l => l.what !== 'same' && !(l.what === 'decided' && l.now === l.then)), same = lines.length - moves.length, changes = differsFrom(lines)
+  const { ref, name, is, row: r, lines, refusal, holds, others, formulaOfBefore } = open, hand = r.kind === EQUIPMENT_KIND.HAND, held = holdsWords(holds)
+  const moves = lines.filter(l => l.what !== 'same' && !(l.what === 'decided' && l.now === l.then)).sort((a, b) => Number(b.what === 'value') - Number(a.what === 'value')), same = lines.length - moves.length, changes = differsFrom(lines)
   const isThis = is?.model === r.model && is?.rev === r.rev
   return (
     <>
       <div style={scrolls}>
-        <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}><b>{name}</b></div>
+        <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}><b>{name}</b> <span style={quiet}>{KIND_WORD[r.kind]}</span></div>
         <div style={quiet}>{is ? `Now ${rowWords(is)}` : 'Not named yet'}. In the list: <span style={{ color: COLOR.textPrimary }}>{rowWords(r)}</span>, {r.on}.</div>
         {r.why && <div style={{ ...quiet, color: COLOR.textPrimary }}>{r.why}</div>}
+        {held && <div data-holds={holds.status} style={{ fontSize: 13, lineHeight: '18px', overflowWrap: 'anywhere', color: COLOR.cautionTone, border: `1px solid ${COLOR.cautionTone}`, borderRadius: 8, padding: '8px 10px', marginTop: 10 }}>{held}</div>}
         {moves.length > 0 && (
           <table data-equipment-lines style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, lineHeight: '18px', marginTop: 12 }}>
             <thead><tr style={{ ...quiet, textAlign: 'right' }}><th style={{ textAlign: 'left', fontWeight: 400 }}>Number</th><th style={{ fontWeight: 400 }}>Here</th><th style={{ fontWeight: 400 }}>In the list</th></tr></thead>
@@ -200,11 +220,13 @@ function Take({ open, size, callbacks }) {
           </table>
         )}
         <div style={{ ...quiet, marginTop: 10 }}>{moves.length === 0 ? 'Every number is the same already.' : same > 0 ? `${same} more ${same === 1 ? 'is' : 'are'} the same.` : ''} What the list does not state stays as it is.</div>
+        {formulaOfBefore.length > 0 && <div data-formula-of-before style={{ ...quiet, marginTop: 6, color: COLOR.textPrimary }}>“{formulaOfBefore.join('”, “')}” is worked out with a formula for the hand before, so read its answer with care. Its note says so.</div>}
+        {others.length > 0 && <div style={row}>{others.map(rev => <button key={rev} type="button" onClick={() => callbacks.onCompareEquipment?.(ref, r.model, rev)} style={buttonStyle(size)}>Version {rev}</button>)}</div>}
       </div>
       <div style={{ padding: '10px 16px', borderTop: `1px solid ${COLOR.border}`, display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span role="status" style={{ ...quiet, flex: 1, color: refusal ? COLOR.cautionTone : COLOR.textSecondary }}>{refusal ?? (changes ? 'The checks are asked again with the new numbers. Undo brings the old ones back.' : '')}</span>
+        <span role="status" style={{ ...quiet, flex: 1, color: refusal ? COLOR.cautionTone : COLOR.textSecondary }}>{refusal ?? (changes ? `${alsoWords(open)} The checks are asked again with the new numbers. Undo brings the old ones back.` : '')}</span>
         <button type="button" disabled={refusal !== null} onClick={() => callbacks.onTakeEquipment?.()} style={{ ...buttonStyle(size, refusal === null), flexShrink: 0, ...(refusal ? { color: COLOR.textSecondary, cursor: 'default' } : {}) }}>
-          {changes ? 'Take these numbers' : isThis ? 'Take it again' : 'Name it so'}
+          {changes ? (hand ? 'Use this hand' : 'Take these numbers') : isThis ? 'Take it again' : 'Name it so'}
         </button>
       </div>
     </>

@@ -17,6 +17,7 @@ import { toNDC }           from '../model/CuboidModel.js'
 import { CLICK_TARGET_KIND, chooseClickTarget } from '../domain/clickTarget.js'
 import { isOriginFrame } from '../domain/originFrame.js'
 import { isContainer } from '../domain/hollowBody.js'
+import { resolveRobots } from '../domain/robotFrames.js'
 
 export class HitTestService {
   /**
@@ -159,7 +160,9 @@ export class HitTestService {
    * along the ray, which is why clicking the arm in a cell selected the pedestal
    * under it. `distance` is what makes the comparison possible — `RobotStageSet`
    * always had it and this method used to drop it on the floor.
-   * @returns {{ obj: object, distance: number }|null}
+   * A hit on the hand means the tcp (ADR-274): that entity is the hand, and what the list
+   * of equipment changes is on it. `base` stays the arm, for what is a part of it.
+   * @returns {{ obj: object, base: object, distance: number }|null}
    */
   hitRobotStage() {
     const { _ctrl: ctrl } = this
@@ -172,8 +175,9 @@ export class HitTestService {
     // id — ADR-090), so clicking the second arm selects the second base frame.
     // The old single-stage path scanned for "the" robot_base and would have
     // returned the first robot no matter which arm the pointer was on.
-    const obj = ctrl._scene.getObject(hit.id)
-    return obj ? { obj, distance: hit.hit.distance } : null
+    const base = ctrl._scene.getObject(hit.id)
+    const tcp = hit.onTool ? resolveRobots(ctrl._scene.objects.values()).find(r => r.id === hit.id)?.tcpFrame : null
+    return base ? { obj: tcp ?? base, base, distance: hit.hit.distance } : null
   }
 
   /**
@@ -209,7 +213,7 @@ export class HitTestService {
       annotation && { kind: CLICK_TARGET_KIND.ANNOTATION, obj: annotation.obj, distance: annotation.distance },
     ]
     return chooseClickTarget(candidates, (frameObj, bodyObj) =>
-      this.isCfDescendantOf(frameObj, bodyObj.id))
+      this.isCfDescendantOf(frameObj, bodyObj === robot?.obj ? robot.base.id : bodyObj.id))
   }
 
   /** Hits only the active object's mesh. */

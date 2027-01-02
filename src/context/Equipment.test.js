@@ -71,7 +71,8 @@ test('a newer version changes no project: it is told, and its numbers come only 
   const now = equipmentIn(taken, [...BUILT_IN, row(), second]).find(e => e.ref === 'tcp')
   assert.equal(JSON.stringify(taken), frozen)
   assert.equal(JSON.stringify(layoutForChecks(taken)), judged)
-  assert.deepEqual([now.is.rev, now.newer.rev, now.differs], [1, 2, []])
+  assert.deepEqual([now.is.rev, now.newer.rev, now.differs], [1, 2, now.differs])
+  assert.deepEqual(now.differs.map(l => l.path), ['hand.maxOpening'], 'the project still opens 124 mm wide, and this hand does not (ADR-274)')
   const plan = planTake(taken, 'tcp', second)
   assert.deepEqual(plan.lines.filter(l => l.what === 'change').map(l => [l.path, l.now, l.then]), [['hand.fingers.thickness', 12, 10]])
   assert.equal(entity(plan.doc, 'tcp').equipment.rev, 2)
@@ -82,7 +83,7 @@ test('a number changed in the project is told as different; a row the list does 
   const taken = planTake(example(), 'tcp', row()).doc
   entity(taken, 'tcp').hand.fingers.width = 33
   const [here] = equipmentIn(taken, [row()]).filter(e => e.ref === 'tcp')
-  assert.deepEqual(here.differs.map(l => [l.path, l.now, l.then]), [['hand.fingers.width', 33, 20]])
+  assert.deepEqual(here.differs.map(l => [l.path, l.now, l.then]), [['hand.maxOpening', 124, 60], ['hand.fingers.width', 33, 20]])
   const [away] = equipmentIn(taken, BUILT_IN).filter(e => e.ref === 'tcp')
   assert.deepEqual([away.is, away.row, away.newer, away.differs], [{ model: 'Jaw 60', rev: 1 }, null, null, []])
   assert.deepEqual(rowsOf(BUILT_IN, 'hand', 'Jaw 60'), [])

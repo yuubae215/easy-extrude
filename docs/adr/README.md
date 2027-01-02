@@ -292,6 +292,7 @@ This directory records the project's design decisions.
 | [ADR-271](ADR-271-a-tray-is-judged-as-measured-and-held-at-its-stops.md) | **トレーは測った寸法で検査し、当てた辺で位置が決まる** (当事者の選択 2027-01-02。D1 図面・実測・当てる辺を持つ。D2 外はいちばん広い所、内はいちばん狭い所。D3 3-2-1 で、当てた辺と底は動かず真ん中が動く。D4 判定の寸法と位置は一緒に書く。D5 測った寸法は値にしない) | Accepted | 2027-01-02 | ADR-133, ADR-155, ADR-240, ADR-264, ADR-270 |
 | [ADR-272](ADR-272-what-is-unresolved-is-one-word-and-one-number.md) | **未解決の件数は、言葉と数字 1 つで言い、押すと内訳を言葉で出す** (当事者「押しても意味わかってなかった」2027-01-02。D1 `Unresolved 7`。D2 1 つの物は 1 回だけ数える。D3 衝突・決定待ちの変更・答えていない質問。D4 行を押すと片付けるタブが開く) | Accepted | 2027-01-02 | ADR-104, ADR-105, ADR-114 |
 | [ADR-273](ADR-273-plans-that-pass-are-listed-in-the-projects-order.md) | **通る案を 3 つ以上出し、案件の好みの順に並べる** (当事者の選択 2027-01-02。D1 最初は今までの案、そこから速い方と余裕のある方へ。D2 変える数・余裕・秒。D3 順を変えても案も答えも変わらない。D4 順は文書に 1 つ、聞いてから変える。D5 自分のワーカーで探す。D6 スマホで 3 案が一度に見える) | Accepted | 2027-01-02 | ADR-215, ADR-218, ADR-219, ADR-227 |
+| [ADR-274](ADR-274-choosing-a-hand-swaps-the-hand.md) | **ハンドを選べば、長さと開きごと、そのハンドに替わる** (当事者の選択 2027-01-02。D1 決めた長さと開きも製品の数に。D2 決定は提案に戻り、範囲を広げ、署名は守る。D3 掴めるかを案件の検査が先に言う。D4 型番の行を押すのが選ぶこと。D5 3D のハンドは `TCP` を選び、一覧は Hand と型番を言う。D6 前のハンドの式はメモが言う) | Accepted | 2027-01-02 | ADR-258, ADR-265, ADR-267 |
 
 ## How to Add a New ADR
 

@@ -30,6 +30,13 @@ function heldBy(/** @type {ContextDoc} */ doc, /** @type {string} */ ref, /** @t
   }))
 }
 
+const OF_BEFORE = 'the formula was written for the device before'
+/** What these values are decided to be; one nobody decided is left out. @returns {Values} */
+const valuesOf = (/** @type {ContextDoc} */ doc, /** @type {Values} */ of) => Object.fromEntries(Object.keys(of).flatMap(v => {
+  const d = decisionOnVariable(doc.decisions ?? [], v), value = d && (d.nominals?.[v] ?? d.nominal)
+  return typeof value === 'number' ? [[v, value]] : []
+}))
+
 const entityIn = (/** @type {ContextDoc} */ doc, /** @type {string} */ ref) => doc.specification.layout.entities.find(e => e.ref === ref)
 
 /** What a camera's picture is worth one millimetre away: the width it sees, and its pixels over that width. Null where it does not say. */
@@ -100,12 +107,13 @@ export function standIn(doc, ref, row) {
  * device's number and is open again: whoever agreed to the number before did not agree to this one.
  * @param {ContextDoc} doc @param {string} ref @param {EquipmentRow} row
  * @param {string} by  what marks whose words the reason is
- * @returns {{doc: ContextDoc|null, held: Values, widened: string[], reopened: string[], rewritten: string[], unclear: string[], refusal: string|null}}
+ * @returns {{doc: ContextDoc|null, held: Values, widened: string[], reopened: string[], rewritten: string[], unclear: string[], formulaOfBefore: string[], refusal: string|null}}
  *   `rewritten`: requirements whose formula is for this camera now; `unclear`: those that give no number with it;
- *   `widened`: values whose range left the device's number out; `reopened`: decisions that were approved
+ *   `widened`: values whose range left the device's number out; `reopened`: decisions that were approved;
+ *   `formulaOfBefore`: requirements about the device alone whose formula was written for the one before: they say so in their note (ADR-274)
  */
 export function copyWith(doc, ref, row, by) {
-  const { held, refusal } = standIn(doc, ref, row), no = (/** @type {string} */ why) => ({ doc: null, held, widened: [], reopened: [], rewritten: [], unclear: [], refusal: why })
+  const { held, refusal } = standIn(doc, ref, row), no = (/** @type {string} */ why) => ({ doc: null, held, widened: [], reopened: [], rewritten: [], unclear: [], formulaOfBefore: [], refusal: why })
   if (refusal) return no(refusal)
   const decisions = doc.decisions ?? [], numbers = Object.fromEntries(Object.entries(held).filter(([v]) => decisionOnVariable(decisions, v)))
   const moved = decisions.flatMap((d, i) => {
@@ -124,8 +132,11 @@ export function copyWith(doc, ref, row, by) {
   const variables = doc.variables?.map(v => (isOut(v) ? { ...v, domain: [Math.min(v.domain[0], held[v.ref]), Math.max(v.domain[1], held[v.ref])] } : v))
   const ready = /** @type {ContextDoc} */ ({ ...doc, ...(moved.length ? { decisions: open } : {}), ...(widened.length ? { variables } : {}) })
   const taken = withoutOldLimit(doc, planTake(ready, ref, row).doc, ref, row), { requirements, rewritten, unclear } = formulasFor(doc, taken, ref, row.model)
-  const noted = requirements?.map((/** @type {any} */ r) => (rewritten.includes(r.ref) || r.ref in unclear ? { ...r, note: `${r.note ? `${r.note} ` : ''}${by}${r.ref in unclear ? unclear[r.ref] : `the formula is for ${row.model} now`}.` } : r))
-  return { doc: noted ? { ...taken, requirements: noted } : taken, rewritten, unclear: Object.keys(unclear), held, widened, reopened: moved.filter(m => APPROVED_DECISION_STATUS.has(m.d.status)).map(m => m.d.ref), refusal: null }
+  const before = valuesOf(doc, held), formulaOfBefore = (requirements ?? []).filter(r => r.kpi?.expr && !rewritten.includes(r.ref) && r.constrains?.length && r.constrains.every((/** @type {string} */ v) => v in held)
+    && r.constrains.some((/** @type {string} */ v) => before[v] !== held[v])).map(r => r.ref)
+  const about = (/** @type {any} */ r) => (r.ref in unclear ? unclear[r.ref] : rewritten.includes(r.ref) ? `the formula is for ${row.model} now` : formulaOfBefore.includes(r.ref) && !r.note?.includes(OF_BEFORE) ? OF_BEFORE : null)
+  const noted = requirements?.map((/** @type {any} */ r) => { const why = about(r); return why ? { ...r, note: `${r.note ? `${r.note} ` : ''}${by}${why}.` } : r })
+  return { doc: noted ? { ...taken, requirements: noted } : taken, rewritten, unclear: Object.keys(unclear), formulaOfBefore, held, widened, reopened: moved.filter(m => APPROVED_DECISION_STATUS.has(m.d.status)).map(m => m.d.ref), refusal: null }
 }
 
 /** @typedef {import('../types/context-file').ContextDoc} ContextDoc */

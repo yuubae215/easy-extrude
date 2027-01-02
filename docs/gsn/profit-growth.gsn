@@ -495,6 +495,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-273-plans-that-pass-are-listed-in-the-projects-order.gsn"
 
+                                    solution Adr274Tree
+                                    uuid bcfb6c81-2e5d-4d4c-bca5-d79325e93a6e
+                                    summary "ADR-274 の論証木 (top goal AHandIsFoundAndChosen) を吊る。ハンドを見つけて選べば、案件のハンドがその製品になる。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-274-choosing-a-hand-swaps-the-hand.gsn"
+
                                     solution Adr272Tree
                                     uuid aca34e13-6ffe-4de3-8180-519f606c0d1f
                                     summary "ADR-272 の論証木 (top goal WhatIsLeftIsReadAndReached) を吊る。片付いていない物がいくつあるかが読め、押せば片付ける画面に着く。この木の goal ごとの証拠と鮮度は木の側が持つ"

@@ -11,6 +11,8 @@ import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { RowMark, WordBadge } from './RowGlyphs.jsx'
+import { ROBOT_ROLE } from '../../domain/robotFrames.js'
+import { useEquipmentOf } from '../Equipment/EquipmentLine.jsx'
 import { PartnerName } from './PartnerName.jsx'
 import { SceneGraph } from './SceneGraph.jsx'
 import { FlowView } from './FlowView.jsx'
@@ -108,6 +110,7 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
   // One tooltip for the whole row: the full name, then what each sign on it means
   // (the kind is on the mark itself). The menu's head says the same.
   const facts = rowFacts(row)
+  const isHand = !robot && row.item.robotRole === ROBOT_ROLE.TCP, equipment = useEquipmentOf(id)
   const rowTitle = [name, ...facts.slice(1).map(f => f.text)].join('\n')
 
   // ── Rename handlers ────────────────────────────────────────────────────────
@@ -299,6 +302,12 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
       {ifcEntry && <WordBadge color={ifcEntry.color} dimStyle={dimStyle}>{ifcEntry.label}</WordBadge>}
       {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
       </div>
+      {/* The tcp is the hand (ADR-274): nobody looks for a hand under that name. */}
+      {isHand && (
+        <div data-row-hand style={{ color: COLOR.textSecondary, fontSize: size.relationText, lineHeight: '15px', ...dimStyle, ...(size.oneLine ? { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }) }}>
+          {['Hand', equipment?.is?.model].filter(Boolean).join(' · ')}
+        </div>
+      )}
       {/* What it stands on (ADR-225), then what it is linked to (ADR-205), by name. */}
       {row.on && (
         <div data-row-relation data-row-on style={{
