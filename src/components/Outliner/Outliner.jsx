@@ -258,6 +258,12 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
           where a row is one line (`oneLine`) that line is not shown, and the
           tooltip says what the badge would. */}
       <div style={{ flex: 1, minWidth: 0, padding: canHover ? 0 : '4px 0' }}>
+      {/* The tcp carries the hand (ADR-274), so its row is the hand's: the name of the point, where the fingers end, stands under it. */}
+      {isHand && (
+        <div data-row-hand style={{ color: vis.nameColor, fontStyle: vis.nameStyle, fontSize: 12, lineHeight: ROW_LINE, ...(size.oneLine ? { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }) }}>
+          {['Hand', equipment?.is?.model].filter(Boolean).join(' · ')}
+        </div>
+      )}
       <div style={{ ...(size.oneLine ? { height: ROW_LINE, overflow: 'hidden' } : null), display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, rowGap: 1 }}>
       {/* Name or inline rename input */}
       {editing ? (
@@ -282,7 +288,7 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
         <span
           data-row-name
           style={{
-            minWidth: 0, color: vis.nameColor, fontStyle: vis.nameStyle, fontSize: 12,
+            minWidth: 0, color: isHand ? COLOR.textSecondary : vis.nameColor, fontStyle: vis.nameStyle, fontSize: isHand ? size.relationText : 12,
             overflow: 'hidden',
             ...(size.oneLine
               ? { maxWidth: '100%', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }
@@ -302,12 +308,6 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
       {ifcEntry && <WordBadge color={ifcEntry.color} dimStyle={dimStyle}>{ifcEntry.label}</WordBadge>}
       {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
       </div>
-      {/* The tcp is the hand (ADR-274): nobody looks for a hand under that name. */}
-      {isHand && (
-        <div data-row-hand style={{ color: COLOR.textSecondary, fontSize: size.relationText, lineHeight: '15px', ...dimStyle, ...(size.oneLine ? { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }) }}>
-          {['Hand', equipment?.is?.model].filter(Boolean).join(' · ')}
-        </div>
-      )}
       {/* What it stands on (ADR-225), then what it is linked to (ADR-205), by name. */}
       {row.on && (
         <div data-row-relation data-row-on style={{

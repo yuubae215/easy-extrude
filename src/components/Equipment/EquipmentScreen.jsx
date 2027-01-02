@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useUIStore } from '../../store/uiStore.js'
 import { COLOR, rgba } from '../../theme/tokens.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
-import { BASIS_WORDS, HOLDS_HEADS, KIND_WORD, alsoWords, holdsWords, readForm, rowWords, shortWords, standingWords, statedWords, textsOf, valueWords, wordShown } from '../../view/EquipmentWords.js'
+import { BASIS_WORDS, HOLDS_HEADS, KIND_WORD, alsoWords, holdsWords, readForm, rowWords, shortWords, standingWords, statedWords, textsOf, thingWords, valueWords, wordShown } from '../../view/EquipmentWords.js'
 import { EQUIPMENT_BASIS, EQUIPMENT_KIND, differsFrom, isBuiltIn, modelsOf, nextRow, wordsOf } from '../../context/Equipment.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
@@ -114,11 +114,11 @@ function List({ rows, project, open, size, callbacks }) {
 }
 
 function InProject({ item, size, callbacks }) {
-  const { ref, name, kind, is, row: known, newer, differs, hasValues } = item, { text, caution } = standingWords(item)
+  const { ref, name, kind, is, row: known, newer, differs, hasValues } = item, { text, caution } = standingWords(item), { title, beside } = thingWords(name, kind)
   const compare = r => callbacks.onCompareEquipment?.(ref, r.model, r.rev)
   return (
     <div data-equipment-in-project={ref} style={{ borderTop: `1px solid ${COLOR.border}`, padding: '10px 0 12px' }}>
-      <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}><b>{name}</b> <span style={quiet}>{KIND_WORD[kind]}</span></div>
+      <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}><b>{title}</b> <span style={quiet}>{beside}</span></div>
       {is && <div style={{ fontSize: 13, lineHeight: '20px', overflowWrap: 'anywhere' }}>{rowWords(is)}</div>}
       <div style={{ ...quiet, color: caution ? COLOR.cautionTone : COLOR.textSecondary }}>{text}</div>
       <div style={row}>
@@ -202,13 +202,13 @@ const WHAT = { decided: 'decided in this project, stays', value: 'a value of thi
 
 /** The numbers here beside those of the row, and the one button that takes them. */
 function Take({ open, size, callbacks }) {
-  const { ref, name, is, row: r, lines, refusal, holds, others, formulaOfBefore } = open, hand = r.kind === EQUIPMENT_KIND.HAND, held = holdsWords(holds)
+  const { ref, name, is, row: r, lines, refusal, holds, others, formulaOfBefore } = open, hand = r.kind === EQUIPMENT_KIND.HAND, held = holdsWords(holds), { title, beside } = thingWords(name, r.kind)
   const moves = lines.filter(l => l.what !== 'same' && !(l.what === 'decided' && l.now === l.then)).sort((a, b) => Number(b.what === 'value') - Number(a.what === 'value')), same = lines.length - moves.length, changes = differsFrom(lines)
   const isThis = is?.model === r.model && is?.rev === r.rev
   return (
     <>
       <div style={scrolls}>
-        <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}><b>{name}</b> <span style={quiet}>{KIND_WORD[r.kind]}</span></div>
+        <div style={{ fontSize: 14, overflowWrap: 'anywhere' }}><b>{title}</b> <span style={quiet}>{beside}</span></div>
         <div style={quiet}>{is ? `Now ${rowWords(is)}` : 'Not named yet'}. In the list: <span style={{ color: COLOR.textPrimary }}>{rowWords(r)}</span>, {r.on}.</div>
         {r.why && <div style={{ ...quiet, color: COLOR.textPrimary }}>{r.why}</div>}
         {held && <div data-holds={holds.status} style={{ fontSize: 13, lineHeight: '18px', overflowWrap: 'anywhere', color: COLOR.cautionTone, border: `1px solid ${COLOR.cautionTone}`, borderRadius: 8, padding: '8px 10px', marginTop: 10 }}>{held}</div>}

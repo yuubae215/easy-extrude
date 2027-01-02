@@ -208,5 +208,6 @@ test('the hand is found in 3D and in the tree, and one that cannot hold the part
   await shot(page, 'tapped')
   await page.getByRole('button', { name: 'Toggle outliner' }).tap()
   await expect(page.locator('[data-row-hand]')).toHaveText('Hand · Robotiq 2F-140')
+  await expect(page.locator('[data-row-name]').filter({ hasText: /^TCP$/ })).toBeVisible()
   await shot(page, 'tree')
 })

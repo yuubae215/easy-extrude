@@ -14,7 +14,7 @@ import { ImportedMesh }    from '../domain/ImportedMesh.js'
 import { MeasureLine }     from '../domain/MeasureLine.js'
 import { CoordinateFrame } from '../domain/CoordinateFrame.js'
 import { isOriginFrame } from '../domain/originFrame.js'
-import { isRobotBaseFrame, robotNameOf } from '../domain/robotFrames.js'
+import { isRobotBaseFrame, isRobotTcpFrame, robotNameOf } from '../domain/robotFrames.js'
 import { AnnotatedLine }   from '../domain/AnnotatedLine.js'
 import { AnnotatedRegion } from '../domain/AnnotatedRegion.js'
 import { isZone }          from '../domain/zone.js'
@@ -483,7 +483,8 @@ export class UIStateManager {
       return
     }
     const parts = [
-      { text: ctrl._activeObj.name, bold: true, color: '#e8e8e8' },
+      // The tcp carries the hand, and the hand is what was pressed (ADR-274); the point's own name stands beside it.
+      ...(isRobotTcpFrame(ctrl._activeObj) ? [{ text: 'Hand', bold: true, color: '#e8e8e8' }, { text: ctrl._activeObj.name, color: '#888' }] : [{ text: ctrl._activeObj.name, bold: true, color: '#e8e8e8' }]),
       // The list calls the robot by its arm, the selected thing is its base frame: said together (Issue 614).
       ...(isRobotBaseFrame(ctrl._activeObj) && robotNameOf(ctrl._activeObj) !== ctrl._activeObj.name ? [{ text: `base of ${robotNameOf(ctrl._activeObj)}`, color: '#888' }] : []),
       { text: 'selected', color: '#888' },

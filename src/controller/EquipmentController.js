@@ -72,7 +72,7 @@ export class EquipmentController {
     const { open } = useUIStore.getState().equipment, before = this._deps.ctxService.getDoc()
     if (open?.face !== EQUIPMENT_FACE.TAKE || open.refusal) return
     const { doc } = planSwap(before, open.ref, open.row), { model, rev } = open.row
-    if (await this._deps.run(this._edit(before, doc, `Take ${model}, version ${rev}`), 'Could not take the numbers')) this._list({ told: open.row.kind === EQUIPMENT_KIND.HAND ? `The hand “${open.name}” is ${model}, version ${rev}, now. Undo brings the one before back.` : `${open.name} has the numbers of ${model}, version ${rev}. Undo brings the ones before back.` })
+    if (await this._deps.run(this._edit(before, doc, `Take ${model}, version ${rev}`), 'Could not take the numbers')) this._list({ told: open.row.kind === EQUIPMENT_KIND.HAND ? `The hand is ${model}, version ${rev}, now. Undo brings the one before back.` : `${open.name} has the numbers of ${model}, version ${rev}. Undo brings the ones before back.` })
   }
 
   /**

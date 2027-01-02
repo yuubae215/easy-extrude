@@ -83,6 +83,9 @@ export function alsoWords({ lines, widened, reopened }) {
     reopened.length > 0 && 'What was agreed about them is open again.'].filter(Boolean).join(' ')
 }
 
+/** What a thing of the project is called, and what stands small beside it: a hand is a hand first, and the name is that of its point (ADR-274). @param {string} name @param {EquipmentKind} kind */
+export const thingWords = (name, kind) => (kind === EQUIPMENT_KIND.HAND ? { title: KIND_WORD[kind], beside: name } : { title: name, beside: KIND_WORD[kind] })
+
 /** `OnRobot RG2, version 2` */
 export const rowWords = (/** @type {{model: string, rev: number}} */ { model, rev }) => `${model}, version ${rev}`
 

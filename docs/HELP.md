@@ -715,7 +715,7 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 1. <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b>, then <b>Equipment</b> at the top. Or select the arm, the hand or the camera: <b>Declarations</b> in <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> has <b>Equipment list…</b>.
 2. Under <b>In this project</b>, <b>Put its numbers in the list…</b> keeps what this project has, and <b>Choose from the list…</b> takes what the list has.
-3. To change the hand: press it in the 3D view, or press TCP in the list of things. In <b>Choose from the list…</b> press a model to see what changes, then <b>Use this hand</b>. Its length and opening become those of the product.
+3. To change the hand: press it in the 3D view, or Hand under the robot in the list of things. In <b>Choose from the list…</b> press a model to see what changes, then <b>Use this hand</b>. Its length and opening become those of the product.
 4. A number was wrong: open the model, press <b>New version…</b> and put it right. No project changes by itself.
 5. A project with an older version says so. <b>See what differs</b> shows what differs, and <b>Take these numbers</b> takes it.
 
@@ -723,6 +723,6 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 1. <img src="help/icon-more.svg" width="18" alt=""> <b>More</b> → <img src="help/icon-start.svg" width="18" alt=""> <b>Start</b> → <img src="help/icon-from-a-layout-template.svg" width="18" alt=""> <b>From a layout template</b>, then <b>Equipment</b> at the top. Or select the arm, the hand or the camera: <b>Declarations</b> in <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> has <b>Equipment list…</b>.
 2. Under <b>In this project</b>, <b>Put its numbers in the list…</b> keeps what this project has, and <b>Choose from the list…</b> takes what the list has.
-3. To change the hand: press it in the 3D view, or press TCP in the list of things. In <b>Choose from the list…</b> press a model to see what changes, then <b>Use this hand</b>. Its length and opening become those of the product.
+3. To change the hand: press it in the 3D view, or Hand under the robot in the list of things. In <b>Choose from the list…</b> press a model to see what changes, then <b>Use this hand</b>. Its length and opening become those of the product.
 4. A number was wrong: open the model, press <b>New version…</b> and put it right. No project changes by itself.
 5. A project with an older version says so. <b>See what differs</b> shows what differs, and <b>Take these numbers</b> takes it.

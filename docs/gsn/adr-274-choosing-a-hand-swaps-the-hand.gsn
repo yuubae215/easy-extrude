@@ -140,7 +140,7 @@ artifacts
 
                 goal D5Decision
                 uuid 9af6cc38-ceda-483b-b604-c8e7fbfc32a6
-                summary "3D のハンドは tcp を選び、一覧の tcp はハンドと型番を言う"
+                summary "3D のハンドを押せば選ばれ、名前はハンドと型番が先で、TCP はその点として添える"
                 labels decision-D5
 
                     context D5Form
