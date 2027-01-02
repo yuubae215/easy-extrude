@@ -140,7 +140,7 @@ artifacts
 
                 goal D5Decision
                 uuid 92c73ce1-2a42-48c6-8925-a20b48e8cf7b
-                summary "案は自分のワーカーで探し、試しても一覧が残る"
+                summary "案は自分のワーカー 2 つで探し、試しても一覧が残る"
                 labels decision-D5
 
                     context D5Form

@@ -35,7 +35,7 @@ const SLICE = 25
  *   |{kind: 'now', values: import('./ManyTrial.js').Values}
  *   |{kind: 'fix', fixed: string[]}
  *   |{kind: 'box', run: number, values: import('./ManyTrial.js').Values, sides: string[]}
- *   |{kind: 'plans', run: number, values: import('./ManyTrial.js').Values, moved: string|null, fixed: string[]}
+ *   |{kind: 'plans', run: number, values: import('./ManyTrial.js').Values, moved: string|null, fixed: string[], ways?: string[], proposed?: import('./ManyTrial.js').Values|null, first?: import('./PlanSearch.js').Plan|null}
  *   |{kind: 'try', run: number, values: import('./ManyTrial.js').Values, moved: string|null}} Request
  * @typedef {{kind: 'answers', run: number, answers: [string, import('./ManyTrial.js').Answer][], open: string[]}
  *   |{kind: 'range', run: number, ref: string, ranges: {from: number, to: number}[]}
@@ -199,13 +199,13 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
   }
 
   /** The plans from these values on, each told as it is found. As for a box, the page asks in a session of its own: the plans found stay while one of them is tried. */
-  async function plans({ run, values, moved, fixed: still }) {
+  async function plans({ run, values, moved, fixed: still, ways = undefined, proposed = null, first = null }) {
     await loaded   // a check whose tool is not there yet would be left out of "every answer"
     if (!subject) return
     const { asking, requirements } = subject, open = new Set([...asking.answers(values)].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id))
-    let spent = 0, from = performance.now(), found = false
+    let spent = 0, from = performance.now(), found = first !== null
     const now = () => spent + performance.now() - from
-    for (const plan of plansFrom(asking, values, open, requirements, { fixed: still, stay: moved, goOn: () => now() < searchFor })) {
+    for (const plan of plansFrom(asking, values, open, requirements, { fixed: still, stay: moved, ways, proposed, first, goOn: () => now() < searchFor })) {
       if (plan) { found = true; post({ kind: 'plan', run, plan }) }
       if (performance.now() - from < SLICE) continue
       spent = now()

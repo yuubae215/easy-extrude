@@ -185,7 +185,13 @@ export function holdsAt(o) {
     const x = rotateVec3(grip.closing, rotation)
     const tip = mix(center, 1, rotateVec3(grip.tip, rotation), 1)
     const flange = (/** @type {number} */ back) => ({ origin: mix(tip, 1, z, -handLength - back), x, z })
-    const solutions = (/** @type {number} */ back) => solutionsForFlange(o.arm, o.base, flange(back)), starts = solutions(0)
+    // Each arm pose is followed past the same places: what the arm can do there is worked out once.
+    const known = new Map()
+    const solutions = (/** @type {number} */ back) => {
+      if (!known.has(back)) known.set(back, solutionsForFlange(o.arm, o.base, flange(back)))
+      return known.get(back)
+    }
+    const starts = solutions(0)
     const targetAt = (/** @type {number} */ back) => flangeInBase(o.base, flange(back)), away = times(z, -1)
     if (starts.length === 0) yield { phase: NO_POSE, by: null, part: null, stoppedAt: null, stuck: { ...whyNoPose(o.arm, targetAt(0)), along: null, of: o.straight, tip, away } }
     const stopsAfter = (/** @type {number[]} */ q, /** @type {number} */ gets, /** @type {number} */ fails) => {
