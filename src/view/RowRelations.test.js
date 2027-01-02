@@ -61,7 +61,7 @@ test('a disputed support is told at both ends, and an end that is gone says noth
   }), {})
 })
 
-test("a robot's relation is on its base frame, not twice", () => {
+test("a robot's relation is on its row, and others call it by the robot's name", () => {
   const base = { id: 'base', name: 'robot_base', type: 'frame', parentId: null }
   assert.deepEqual(said([base, ...thing('bench')], { supports: [{ subject: 'base', of: 'bench' }] }, [{ id: 'base' }]),
     { base: ['on BENCH'] })

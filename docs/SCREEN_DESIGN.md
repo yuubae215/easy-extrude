@@ -112,9 +112,11 @@ gate module.
 - **The panel's right edge changes its width** (wide layout): 240px at first, 160–480px, never more than half the
   window; double-click resets it, ←/→ move it when focused. What sits beside the panel moves with it
   (`EdgeOccupancy.leftDockWidth`). Kept on the device, not in the scene. The narrow layout's drawer stays 260px.
-- **A robot has a row of its own** above its frames: `UR5e  ROBOT` → `robot_base` → `tcp`. The row is derived
-  (`outlinerRows`) and carries the base frame's id, because the scene has no robot entity (ADR-090): selecting,
-  hiding or deleting it does that to the robot. Its name is the arm's model, `Robot` while undeclared.
+- **A robot is one row, and what it carries is under it** (ADR-274 D7): `Robot  ROBOT` → `Hand · Robotiq 2F-140` →
+  `Hand camera  CAMERA`. The scene has no robot entity (ADR-090), so the row of the base frame is the robot's: selecting,
+  hiding or deleting it does that to the robot. Its name is the base frame's when somebody gave one, else the arm's model
+  (`Robot` while undeclared); the model and the frame's own name stand small under it where they differ. A robot, a hand and a
+  camera have their own marks (`markOf`), not the frame's.
 - Marks are drawn, never emoji or typed characters. (On every screen, emoji are out: a sign beside a word is a
   `<Mark name>` from `components/Chrome/Mark.jsx`, in the text's colour and size — `src/EmojiCensus.test.js`.)
 - **`List` / `Graph`** (ADR-205) — two buttons under the side tabs, on the geometry side only. `Graph` draws what hangs from
@@ -157,13 +159,12 @@ gate module.
   menu (one list, `ContextMenuHandler._itemsFor`), opened under the row, and it selects the row's object first.
   - Its head says what the row's marks mean (`rowFacts`, the same words as the tooltip): a finger has no tooltip.
   - It lists only what works on the thing. A line in the head says why a usual entry is missing: `Origin` goes with
-    its object; a robot is named after its model; a frame fixed to another cannot change parent until unfastened.
+    its object; a frame fixed to another cannot change parent until unfastened.
   - `Rename` edits the name in the row (in the 3D view: a dialog; `F2` too). `Change parent…` (frames) lists the
     possible parents; `Origin` is named with its object. What goes on in the 3D view (`Grab`, `Link to…`,
     `Duplicate`, `Mount on frame`) closes the phone's drawer. Delete is here, not on the row.
   - None while a link target is picked, or during any other operation (a toast says to finish it).
-- **What a row refuses, it answers**: dragging anything but a frame, dragging or double-clicking `Origin`,
-  double-clicking a robot's row — a toast with why, and what does it instead.
+- **What a row refuses, it answers**: dragging anything but a frame, dragging or double-clicking `Origin` — a toast with why, and what does it instead.
 - **A deletion says so and offers the way back**, from every entrance (a row's menu / X / toolbar / long-press):
   toast `Deleted "<name>"  [Undo]`, 7 s. The Undo is the history's own step, so the toast leaves as soon
   as the deletion is no longer the newest entry.

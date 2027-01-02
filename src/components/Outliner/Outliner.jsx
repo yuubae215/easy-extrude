@@ -5,13 +5,13 @@ import { PLACE_TYPE_MAP } from '../../domain/PlaceTypeRegistry.js'
 import { tourAnchor, tourVisible } from '../../view/TourMath.js'
 import { SCREEN_CLAIM, stageIs } from '../../view/ScreenClaim.js'
 import { activeGlow, drawerMotion } from '../../view/ChromeMath.js'
-import { visibilityAffordance, menuAffordance, rowFacts, rowMark, rowMetrics, outlinerRows, foldRows, TOGGLE_PATH, LINK_MARK, ROBOT_MARK, VARIABLE_MARK, GRASP_MARK, BROKEN_MARK, MENU_MARK, HIDDEN_MARK } from '../../view/OutlinerRowMath.js'
+import { visibilityAffordance, menuAffordance, rowFacts, markOf, rowMetrics, outlinerRows, foldRows, TOGGLE_PATH, LINK_MARK, VARIABLE_MARK, GRASP_MARK, BROKEN_MARK, MENU_MARK, HIDDEN_MARK } from '../../view/OutlinerRowMath.js'
 import { NO_RELATIONS, relationLines, withRelations } from '../../view/RowRelations.js'
 import { hasFinePointer } from '../../view/Viewport.js'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { COLOR, DURATION, EASING, rgba } from '../../theme/tokens.js'
 import { RowMark, WordBadge } from './RowGlyphs.jsx'
-import { ROBOT_ROLE } from '../../domain/robotFrames.js'
+import { isRobotTcpFrame } from '../../domain/robotFrames.js'
 import { useEquipmentOf } from '../Equipment/EquipmentLine.jsx'
 import { PartnerName } from './PartnerName.jsx'
 import { SceneGraph } from './SceneGraph.jsx'
@@ -54,8 +54,7 @@ function EyeIcon({ open, size }) {
 const ROW_LINE = '17px'
 
 // ── Individual row ────────────────────────────────────────────────────────────
-// `robot`: the derived row above a robot's frames (`outlinerRows`). It acts on the
-// robot through the base frame's id; its name is the arm's model, so it is not renamed.
+// `robot`: the row is a robot's. `item.name` is then what the screen calls it, `item.frameName` its base frame's name.
 // `open`: null when the row holds nothing; the triangle calls `onToggle` (absent while
 // a link target is picked — everything is shown then).
 // `menuOpen`: this row's menu is open. The same menu opens by right-click, by the
@@ -94,7 +93,7 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
 
   // ── Place type badge + icon color override ────────────────────────────────
   const ptEntry = placeType ? PLACE_TYPE_MAP.get(placeType) : null
-  const iconDef = robot ? ROBOT_MARK : rowMark(type, placeType)
+  const iconDef = markOf(row)
   const iconColor = ptEntry ? ptEntry.color : iconDef.color
 
   // ── Visibility affordance (eye glyph + grey-out) ──────────────────────────
@@ -110,25 +109,27 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
   // One tooltip for the whole row: the full name, then what each sign on it means
   // (the kind is on the mark itself). The menu's head says the same.
   const facts = rowFacts(row)
-  const isHand = !robot && row.item.robotRole === ROBOT_ROLE.TCP, equipment = useEquipmentOf(id)
-  const rowTitle = [name, ...facts.slice(1).map(f => f.text)].join('\n')
+  const isHand = isRobotTcpFrame(item), model = useEquipmentOf(id)?.is?.model ?? item.model ?? null
+  const ownName = item.frameName ?? name   // what Rename writes
+  const rowTitle = [name, ownName !== name && `Its frame: ${ownName}`, ...facts.slice(1).map(f => f.text)].filter(Boolean).join('\n')
+
+  const smallWords = isHand ? '' : [!name.includes(model) && model, ownName !== name && ownName].filter(Boolean).join(' · ')
 
   // ── Rename handlers ────────────────────────────────────────────────────────
   const startEdit = () => {
-    setEditValue(name)
+    setEditValue(ownName)
     setEditing(true)
   }
   const commitEdit = () => {
-    const newName = editValue.trim() || name
+    const newName = editValue.trim() || ownName
     setEditing(false)
     callbacks.outlinerOnRename?.(id, newName)
   }
   const cancelEdit = () => setEditing(false)
 
   // ── The row's menu ────────────────────────────────────────────────────────
-  // Robot frames share an id with the robot's own row, so the menu names its row.
   const openMenu = (x, y, focus = false) => callbacks.outlinerOnMenu?.({
-    id, robot, rowKey: row.key, x, y, focus, head: { title: name, facts }, rename: startEdit,
+    id, rowKey: row.key, x, y, focus, head: { title: name, facts }, rename: startEdit,
   })
   const press = useRef(null)   // { x, y, timer } of the finger on the row
   const held = useRef(false)   // the press opened the menu, so its click selects nothing
@@ -163,7 +164,7 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
   const handleDragStart = (e) => {
     // Only a frame has a parent to change. A press that starts a drag of anything
     // else is answered with why, and with what does it instead (#495).
-    if (locked || type !== 'frame') { e.preventDefault(); callbacks.outlinerOnRefused?.(id, 'drag'); return }
+    if (locked || type !== 'frame') { e.preventDefault(); callbacks.outlinerOnRefused?.(id); return }
     setDraggingId(id)
     e.dataTransfer.effectAllowed = 'move'
     e.dataTransfer.setData('text/plain', id)
@@ -261,7 +262,7 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
       {/* The tcp carries the hand (ADR-274), so its row is the hand's: the name of the point, where the fingers end, stands under it. */}
       {isHand && (
         <div data-row-hand style={{ color: vis.nameColor, fontStyle: vis.nameStyle, fontSize: 12, lineHeight: ROW_LINE, ...(size.oneLine ? { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }) }}>
-          {['Hand', equipment?.is?.model].filter(Boolean).join(' · ')}
+          {['Hand', model].filter(Boolean).join(' · ')}
         </div>
       )}
       <div style={{ ...(size.oneLine ? { height: ROW_LINE, overflow: 'hidden' } : null), display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, rowGap: 1 }}>
@@ -295,19 +296,21 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
               : { overflowWrap: 'anywhere', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 4 }),
             transition: rowTransition,
           }}
-          onDoubleClick={e => { e.stopPropagation(); if (robot || locked) callbacks.outlinerOnRefused?.(id, robot ? 'rename-robot' : 'rename'); else startEdit() }}
+          onDoubleClick={e => { e.stopPropagation(); if (locked) callbacks.outlinerOnRefused?.(id); else startEdit() }}
         >
           {name}
         </span>
       )}
 
       {/* What a badge means is in the row's tooltip (`rowTitle`). ROBOT is on the
-          robot's own row — its frames sit under it; vision camera (ADR-164 D3). */}
+          robot's row — what it carries sits under it; vision camera (ADR-164 D3). */}
       {robot && <WordBadge color="#5a9bf5" dimStyle={dimStyle}>ROBOT</WordBadge>}
       {isCamera && <WordBadge color={COLOR.revealTone} dimStyle={dimStyle}>CAMERA</WordBadge>}
       {ifcEntry && <WordBadge color={ifcEntry.color} dimStyle={dimStyle}>{ifcEntry.label}</WordBadge>}
       {ptEntry && <WordBadge color={ptEntry.color} dimStyle={dimStyle}>{ptEntry.name}</WordBadge>}
       </div>
+      {/* What the robot or the camera is, where its name does not say it, and the robot's base frame by its own name. */}
+      {smallWords && <div data-row-device style={{ color: COLOR.textSecondary, fontSize: size.relationText, lineHeight: '15px', ...dimStyle, ...(size.oneLine ? { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } : { overflowWrap: 'anywhere' }) }}>{smallWords}</div>}
       {/* What it stands on (ADR-225), then what it is linked to (ADR-205), by name. */}
       {row.on && (
         <div data-row-relation data-row-on style={{
@@ -335,7 +338,7 @@ function OutlinerRow({ row, onToggle, active, picking, menuOpen, callbacks, drag
       )}
 
       {/* Linked — one chain whichever way the links run (`LINK_MARK`). */}
-      {(linkedInside || (!robot && (linked.asSource || linked.asTarget))) && (
+      {(linkedInside || linked.asSource || linked.asTarget) && (
         <span data-row-linked style={{ color: LINK_MARK.color, flexShrink: 0, height: ROW_LINE, display: 'flex', alignItems: 'center', ...dimStyle }}>
           <RowMark mark={LINK_MARK} />
         </span>

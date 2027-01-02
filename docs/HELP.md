@@ -412,12 +412,10 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 **With a mouse**
 
 1. Right-click it and choose <b>Rename</b>, or press <kbd>F2</kbd>.
-2. A robot is named after its model.
 
 **On a phone**
 
 1. Tap it, then hold a finger on it and choose <b>Rename</b>.
-2. A robot is named after its model.
 
 ### Delete a thing, or take back a mistake
 

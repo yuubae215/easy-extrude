@@ -167,7 +167,7 @@ test('a linked frame wears one chain, and Properties says which way each link ru
   await expect(relations.getByText('Links to', { exact: true })).toHaveCount(0)
 })
 
-test('a robot is one row above its frames: hiding and deleting it act on the whole robot', async ({ page }) => {
+test('a robot is one row with its hand under it: naming, hiding and deleting it act on the whole robot', async ({ page }) => {
   await boot(page)
   await page.keyboard.press('Shift+A')
   await page.locator('[data-robot-model="ur5e"]').click()
@@ -178,7 +178,8 @@ test('a robot is one row above its frames: hiding and deleting it act on the who
   await expect(page.locator('[data-row-name]').filter({ hasText: /^(robot_base|tcp)$/ })).toHaveCount(0)
   await expandAll(page)
   const order = await page.locator('[data-row-name]').allTextContents()
-  expect(order.slice(order.indexOf('UR5e'))).toEqual(['UR5e', 'robot_base', 'tcp'])
+  expect(order.slice(order.indexOf('UR5e'))).toEqual(['UR5e', 'tcp'])
+  await expect(row.locator('[data-row-device]')).toHaveText('robot_base')
 
   const drawn = () => page.evaluate(() => window.__easyExtrude.robotState().map(r => r.skeletonVisible))
   await row.hover()
@@ -190,9 +191,14 @@ test('a robot is one row above its frames: hiding and deleting it act on the who
   await row.click()
   await expect(page.locator('[data-properties-heading]').or(page.locator('[data-properties-tab]')).first()).toBeVisible()
   await row.locator('[data-row-menu]').click()
-  // Its name is its model's, so it has no Rename, and the menu says so.
-  await expect(menuItem(page, 'Rename')).toHaveCount(0)
-  await expect(page.locator('[data-menu-note]')).toHaveText(/named after its model/)
+  // A name given to it is its base frame's; the model is then said beside it.
+  await menuItem(page, 'Rename').click()
+  await row.locator('input').fill('Arm A')
+  await row.locator('input').press('Enter')
+  await expect(row.locator('[data-row-name]')).toHaveText('Arm A')
+  await expect(row.locator('[data-row-device]')).toHaveText('UR5e')
+  await row.hover()
+  await row.locator('[data-row-menu]').click()
   await menuItem(page, 'Delete').click()
   await page.getByRole('button', { name: 'Delete', exact: true }).filter({ hasText: 'Delete' }).click()
   await expect(mark).toHaveCount(0)
@@ -351,13 +357,13 @@ test('a frame changes parent from its menu, undoably; dragging a box says why it
   await expect.poll(() => parentOf(page, frame)).toBe(before)
 
   // Fixed to the pedestal, it takes its position from there: a new parent is refused, by drag too.
-  await rowNamed(page, 'robot_base').click({ button: 'right' })
+  await rowNamed(page, 'UR5e').click({ button: 'right' })
   await expect(menuItem(page, 'Unfasten from')).toHaveCount(1)
   await expect(menuItem(page, 'Change parent')).toHaveCount(0)
   await expect(page.locator('[data-menu-note]')).toHaveText(/^Fixed to "Robot mounting surface"/)
   await page.keyboard.press('Escape')
   const base = await parentOf(page, 'robot_base')
-  await rowNamed(page, 'robot_base').dragTo(rowNamed(page, 'Workbench'))
+  await rowNamed(page, 'UR5e').dragTo(rowNamed(page, 'Workbench'))
   await expect(page.getByText(/Fixed to "Robot mounting surface"\. Unfasten/)).toBeVisible()
   expect(await parentOf(page, 'robot_base')).toBe(base)
 

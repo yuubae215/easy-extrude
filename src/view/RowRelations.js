@@ -44,10 +44,11 @@ export function withRelations(rows, { links, supports, unmet, contested }) {
   const said = new Map()      // entity id → lines
   const on = new Map()        // entity id → what it stands on
   const path = []
-  for (const { item, depth, robot } of rows) {
+  for (const { item, depth } of rows) {
     path.length = depth
     path[depth] = item.id
-    if (!robot) { byId.set(item.id, { item, above: new Set(path.slice(0, depth)) }); said.set(item.id, []) }
+    byId.set(item.id, { item, above: new Set(path.slice(0, depth)) })
+    said.set(item.id, [])
   }
   const thing = (id) => {
     const { item } = byId.get(id)
@@ -83,9 +84,7 @@ export function withRelations(rows, { links, supports, unmet, contested }) {
     say(at[0], `${semanticType} → ${name(at[1])}`)
     say(at[1], `${semanticType} ← ${name(at[0])}`)
   }
-  return rows.map(row => ({
-    ...row, on: (!row.robot && on.get(row.item.id)) || null, relations: row.robot ? [] : said.get(row.item.id),
-  }))
+  return rows.map(row => ({ ...row, on: on.get(row.item.id) ?? null, relations: said.get(row.item.id) }))
 }
 
 /**
