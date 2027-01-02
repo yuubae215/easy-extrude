@@ -67,7 +67,7 @@ import { hasFinePointer } from '../../view/Viewport.js'
  * @param {() => void} opts.onToggle    trigger pressed
  * @param {() => void} opts.onOutsideClick  a click landed outside trigger+surface
  */
-function useDropdown({ open, onToggle, onOutsideClick }) {
+export function useDropdown({ open, onToggle, onOutsideClick }) {
   const btnRef     = useRef(null)
   const surfaceRef = useRef(null)
   const [pos, setPos] = useState({ top: 40, right: 8 })
@@ -102,7 +102,7 @@ function useDropdown({ open, onToggle, onOutsideClick }) {
   return { btnRef, surfaceRef, pos, toggle }
 }
 
-function MenuSurface({ pos, minWidth = '230px', surfaceRef, children }) {
+export function MenuSurface({ pos, minWidth = '230px', surfaceRef, children }) {
   const reduced = useReducedMotion()
   return (
     <div ref={surfaceRef} style={{
@@ -129,7 +129,7 @@ function MenuSurface({ pos, minWidth = '230px', surfaceRef, children }) {
  * return value (`availabilityOf`) — the row cannot show a lock without also
  * being able to say why (原則 #11 / #25).
  */
-function MenuRow({ index, icon, label, hint, shortcut: key, enabled, reason, trailing, onSelect }) {
+export function MenuRow({ index, icon, label, hint, shortcut: key, enabled, reason, trailing, onSelect }) {
   const shortcut = hasFinePointer() ? key : null   // a finger has no such key (#622)
   const pushToast = useUIStore(s => s.actions.pushToast)
   const reduced = useReducedMotion()
@@ -159,7 +159,7 @@ function MenuRow({ index, icon, label, hint, shortcut: key, enabled, reason, tra
       onMouseEnter={e => { e.currentTarget.style.background = '#3a3a3a' }}
       onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
     >
-      <span dangerouslySetInnerHTML={iconMarkup(iconFor(icon))} style={{ display: 'flex', opacity: enabled ? 1 : 0.5 }} />
+      {icon && <span dangerouslySetInnerHTML={iconMarkup(iconFor(icon))} style={{ display: 'flex', opacity: enabled ? 1 : 0.5 }} />}
       {/* The one-line meaning sits under the label, not only in a tooltip:
           touch has no hover (PHILOSOPHY #13), and a menu item whose words mean
           nothing is not pressed (#481). */}

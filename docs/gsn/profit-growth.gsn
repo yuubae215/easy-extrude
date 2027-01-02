@@ -489,6 +489,18 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-105-unexamined-is-not-clear.gsn"
 
+                                    solution Adr273Tree
+                                    uuid 0f97089f-c415-40f9-9995-ec107795070b
+                                    summary "ADR-273 の論証木 (top goal APlanThatSuitsTheProjectIsChosen) を吊る。通る案を見比べ、案件が優先するものに合う案を選べる。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-273-plans-that-pass-are-listed-in-the-projects-order.gsn"
+
+                                    solution Adr272Tree
+                                    uuid aca34e13-6ffe-4de3-8180-519f606c0d1f
+                                    summary "ADR-272 の論証木 (top goal WhatIsLeftIsReadAndReached) を吊る。片付いていない物がいくつあるかが読め、押せば片付ける画面に着く。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-272-what-is-unresolved-is-one-word-and-one-number.gsn"
+
                                     solution Adr219Tree
                                     uuid b7d44848-1054-4f6e-b0d4-1fe996acf3d9
                                     summary "ADR-219 の論証木 (top goal FoundValuesAreDecidedWhereTheyAreSeen) を吊る。まとめて見つけた値を、見ているその場で、理由と一緒に 1 回で決められる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"
@@ -1014,11 +1026,41 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-254-a-project-keeps-how-it-turned-out.gsn"
 
+                                    solution Adr269Tree
+                                    uuid 7e872350-b61c-4d39-9ccc-2e2efcf9e426
+                                    summary "ADR-269 の論証木 (top goal TheArmOrThePlacesAreTried) を吊る。届かない時に、機種を替えるか、許された物を動かすかを試して答える。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-269-the-arm-or-what-stands-around-it.gsn"
+
+                                    solution Adr268Tree
+                                    uuid 07cef427-84d2-40b5-ad20-3796d0402fc8
+                                    summary "ADR-268 の論証木 (top goal ACameraIsAnsweredByItsOwnPicture) を吊る。カメラを入れ替えた答えが、そのカメラの画角と画素で出る。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-268-a-camera-is-tried-with-its-own-picture.gsn"
+
+                                    solution Adr267Tree
+                                    uuid 3e182f33-7cfb-4485-a5a6-a5a30c23a4a0
+                                    summary "ADR-267 の論証木 (top goal TheListIsTriedFromCloseUp) を吊る。合うハンドをリストの全部で確かめてから答え、合うものは写しで開ける。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-267-a-device-of-the-list-is-tried-from-close-up.gsn"
+
                                     solution Adr263Tree
                                     uuid 44d98418-43e4-4116-a01f-4816788376e4
                                     summary "ADR-263 の論証木 (top goal TheAiTriesAndThePersonDecides) を吊る。何十通りも試すのは AI で、人は理由の付いた数個の案を並べて比べる。この木の goal ごとの証拠と鮮度は木の側が持つ"
                                     artifacts
                                     - "docs/gsn/adr-263-an-ai-tries-values-and-a-person-decides.gsn"
+
+                                    solution Adr270Tree
+                                    uuid f2fa2743-a5bd-4021-bc4e-8374c2640e23
+                                    summary "ADR-270 の論証木 (top goal ADrawnRangeIsWhatIsSearched) を吊る。描いた範囲の中だけが探され、そのどこが通るかが、値を 1 つずつ動かさずに見える。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-270-where-a-thing-may-stand-is-drawn-and-pulled-up.gsn"
+
+                                    solution Adr271Tree
+                                    uuid 739d9097-1a22-460c-963f-aac6a1875073
+                                    summary "ADR-271 の論証木 (top goal TheTrayJudgedIsTheTrayThere) を吊る。トレーについての答えが、図面ではなく実物についてのものになる。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-271-a-tray-is-judged-as-measured-and-held-at-its-stops.gsn"
 
                                     solution Adr218Tree
                                     uuid e108ab5e-4a17-4834-ada9-5e9e9bb2099d

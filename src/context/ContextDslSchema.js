@@ -121,6 +121,10 @@
  *                           axis: "y"}}`. Meaning (ref resolves to a sized
  *                           thing, the attribute exists) in context/ValueAgainst.js.
  *
+ * ADR-273 additive field (optional, still context/0.7 — same precedent):
+ *   planOrder               'few' | 'room' | 'fast': the order plans that pass are
+ *                           listed in (context/PlanOrder.js). Absent = 'few'.
+ *
  * ADR-218 additive field (optional, still context/0.7 — same precedent):
  *   valueSets[]             sets of values kept to be compared: `{ref: "set_1",
  *                           values: {<variable>: number}, by?, note?}`. They decide

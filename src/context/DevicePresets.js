@@ -11,7 +11,7 @@
  * `note` says it. Only the values are written to the file: the device's name is
  * not, so which row is active is derived by comparing values.
  *
- * All sources read 2026-12-22. The first-party page of Intel for the D435 refuses
+ * All sources read 2026-12-22 unless a row says another day. The first-party page of Intel for the D435 refuses
  * automated reading, and no current RG6 datasheet was found — neither is used.
  */
 
@@ -24,7 +24,24 @@ const half = (deg) => Math.round((deg * Math.PI) / 360 * 1e4) / 1e4
 /** A field of view given as a width at a distance → half angle (rad, 1e-4). */
 const halfAt = (width, distance) => Math.round(Math.atan(width / 2 / distance) * 1e4) / 1e4
 
-const row = (r) => Object.freeze({ ...r, facts: Object.freeze(r.facts), source: Object.freeze({ ...r.source, read: READ }) })
+const row = (r) => Object.freeze({ ...r, facts: Object.freeze(r.facts), source: Object.freeze({ read: READ, ...r.source }) })
+
+/** Half the angle a sensor sees behind a lens, both in mm: the maker's own way to work it out (rad, 1e-4). */
+const halfBehind = (/** @type {number} */ sensor, /** @type {number} */ focal) => Math.round(Math.atan(sensor / 2 / focal) * 1e4) / 1e4
+/** 2448 × 2048 pixels of 3.45 µm: how wide and how high the picture is on a 2/3-inch sensor, mm. */
+const WIDE = 2448 * 0.00345, HIGH = 2048 * 0.00345
+/** Half of a stated full angle (degrees), on a sensor `share` as wide as the one it is stated for (rad, 1e-4). */
+const halfOf = (/** @type {number} */ deg, /** @type {number} */ share) => Math.round(Math.atan(Math.tan(deg * Math.PI / 360) * share) * 1e4) / 1e4
+const FLAT = 'One colour or grey picture: it measures no depth.'
+const UNSAID = 'How far the lens reaches down from its mount is not in the numbers: leave room for it.'
+/** A camera with one sensor and a lens of one focal length. Two devices, and one row: a lens alone sees nothing. */
+const behind = (/** @type {{lens: string, mm: number, focal: number}} */ { lens, mm, focal }) => row({
+  id: `basler-a2a2440-${mm}`, label: `Basler a2A2440 + ${mm} mm lens`,
+  facts: { fovHalfAngles: { horizontal: halfBehind(WIDE, focal), vertical: halfBehind(HIGH, focal) }, resolution: { width: 2448, height: 2048 } },
+  note: `Camera a2A2440-98g5mBAS with lens ${lens}. ${FLAT} Worked out from 2448 × 2048 pixels of 3.45 µm (docs.baslerweb.com/a2a2440-98g5mbas.html) and the focal length, ${focal} mm ± 5 %. The lens focuses from 200 mm on, and no check asks it. ${UNSAID}`,
+  missing: null,
+  source: { title: `Basler Product Documentation, lens ${lens} and camera a2A2440-98g5mBAS`, url: `https://docs.baslerweb.com/${lens.toLowerCase()}`, read: '2027-01-02' },
+})
 
 /** `facts` are the keys of a frame's `camera` declaration. */
 export const CAMERA_DEVICE_PRESETS = Object.freeze([
@@ -59,6 +76,20 @@ export const CAMERA_DEVICE_PRESETS = Object.freeze([
     note: 'Field of view worked out from 570 × 460 mm at 600 mm. Another Zivid page says 580 × 470 mm; the narrower one is used.',
     missing: 'Resolution is left empty: the page gives “5 MPx”, not width × height.',
     source: { title: 'Zivid, camera comparison page', url: 'https://www.zivid.com/en/compare-and-select-3d' },
+  }),
+  behind({ lens: 'C23-1620-5M-P', mm: 16, focal: 16.09 }),
+  behind({ lens: 'C23-2518-5M-P', mm: 25, focal: 24.9 }),
+  behind({ lens: 'C23-3520-5M-P', mm: 35, focal: 35.09 }),
+  row({
+    id: 'flir-bfs-50s5-tamron-25', label: 'FLIR BFS-PGE-50S5 + 25 mm lens',
+    facts: {
+      // The maker's angles are for a sensor of 8.8 × 6.6 mm; this one is not quite as wide, and a little higher.
+      fovHalfAngles: { horizontal: halfOf(18.9, WIDE / 8.8), vertical: halfOf(14.3, HIGH / 6.6) },
+      resolution:    { width: 2448, height: 2048 },
+    },
+    note: `Camera Blackfly S BFS-PGE-50S5 with lens Tamron MA23F25V. ${FLAT} Worked out from the lens maker's 18.9° × 14.3° on a 2/3-inch sensor and the 2448 × 2048 pixels of 3.45 µm of the camera (softwareservices.flir.com/BFS-PGE-50S5/latest/Model/spec.html). From the focal length alone it would see 5 % more: the narrower one is used. The lens focuses from 100 mm on, and no check asks it. ${UNSAID}`,
+    missing: null,
+    source: { title: 'Tamron, MA23F25V product page, and FLIR, BFS-PGE-50S5 specifications', url: 'https://www.tamron.com/jp/biz/products/fa/ma23f25v.html', read: '2027-01-02' },
   }),
 ])
 

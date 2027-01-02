@@ -24,19 +24,16 @@ test('文書を採っていなければ未検証 — 0 ではない', () => {
 })
 
 test('文書を採って全部 0 の集約は、未検証と別の値である', () => {
-  const examined = discoverySummary({ loaded: true, counters: { conflicts: 0, agenda: 0, unowned: 0 } })
+  const examined = discoverySummary({ loaded: true, counters: { conflicts: 0, raised: 0, agenda: 0, questions: 0, unowned: 0 } })
   assert.equal(examined.kind, DISCOVERY_KIND.EXAMINED)
   assert.notDeepEqual(examined, discoverySummary({ loaded: false }))
   // 数えた 0 は隠さず出す (原則 #15 / ADR-104 D4)。
-  assert.deepEqual(examined, { kind: 'examined', conflicts: 0, agenda: 0, unowned: 0 })
+  assert.deepEqual(examined, { kind: 'examined', conflicts: 0, raised: 0, agenda: 0, questions: 0, unowned: 0 })
 })
 
-test('3 数は合算されない — 独立した 3 欄として運ばれる', () => {
-  const s = discoverySummary({ loaded: true, counters: { conflicts: 3, agenda: 1, unowned: 2 } })
-  assert.equal(s.conflicts, 3)
-  assert.equal(s.agenda, 1)
-  assert.equal(s.unowned, 2)
-  assert.equal(s.total, undefined, '合計欄が生えたら D4 の「合算しない」が破れている')
+test('集約は種類ごとの数を運び、合計を持たない — 合計は見せる側が出す (ADR-272)', () => {
+  const counters = { conflicts: 3, raised: 1, agenda: 1, questions: 4, unowned: 2 }
+  assert.deepEqual(discoverySummary({ loaded: true, counters }), { kind: 'examined', ...counters })
 })
 
 test('loaded なのに counters が無ければ throw — 0 で埋めない', () => {

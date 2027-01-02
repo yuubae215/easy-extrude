@@ -347,6 +347,7 @@ export const useUIStore = create((set, get) => ({
     trial: null,             // the value tried on the Floor tab or in the try bar, and what it does in 3D: {conflict, variable, nominal, words, drawn, later, checks} | null (ADR-206)
     kpiShown: null,          // the KPI whose picture is in the 3D view: `KpiShown` of KpiPictureController | null (ADR-226)
     lookDrawing: false,      // a place to look at is being drawn on a part (ADR-210) — written by LookAreaDrawHandler only
+    drawnBox: null,          // the box a thing may stand in, while values are tried: `DrawnBox` of DrawnBoxController | null (ADR-270)
     cycle: null,             // a cycle played on the arm for the values in the `many` bar (ADR-221), or null; never saved
     valueBar: null,          // the bar under the 3D view: {kind: 'try', …ContextService.trialOf()} (ADR-209) | {kind: 'approve', …approvalOf()} (ADR-211) | {kind: 'many', …} = `ManyBar` of ManyTrialController (ADR-215) | null; never together with `active`
     valuesToTry: 0,   // how many values of the document the bar would move (ADR-215); 0 = the bar is not offered
@@ -807,6 +808,9 @@ export const useUIStore = create((set, get) => ({
     })),
     contextSetTrial: (trial) => set(state => ({
       context: { ...state.context, trial },
+    })),
+    contextSetDrawnBox: (drawnBox) => set(state => ({
+      context: { ...state.context, drawnBox },
     })),
     contextSetKpiShown: (kpiShown) => set(state => ({
       context: { ...state.context, kpiShown },

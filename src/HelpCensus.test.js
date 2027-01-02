@@ -57,6 +57,9 @@ const ALSO_ON_SCREEN = [
   { word: '+ a new person', file: 'src/components/Outliner/FlowView.jsx' },
   { word: 'Add this move', file: 'src/components/Outliner/FlowView.jsx' },
   { word: 'Remove', file: 'src/components/Outliner/FlowView.jsx' },
+  { word: 'Enter measured sizes and stops', file: 'src/components/NPanel/TraySection.jsx' },
+  { word: 'Draw where it may stand', file: 'src/components/NPanel/ValueRows.jsx' },
+  { word: 'Shrink to where all say yes', file: 'src/components/Context/ManyBar.jsx' },
   { word: 'Flow node', file: 'src/components/NPanel/declarations/WorkDeclarations.jsx' },
   { word: 'How much room is there to another box?', file: 'src/components/NPanel/SensingChecks.jsx' },
   { word: 'Grasp candidates…', file: 'src/components/NPanel/EntityChecks.jsx' },
@@ -76,6 +79,7 @@ const ALSO_ON_SCREEN = [
   { word: 'Take them along', file: 'src/controller/AppController.js' },
   { word: 'A move takes along what stands on it', file: 'src/components/NPanel/NPanelGeneric.jsx' },
   { word: 'Floor', file: 'src/view/FloorTabs.js' },
+  { word: 'Unresolved', file: 'src/view/OpenItems.js' },
   { word: 'Approvals on record', file: 'src/components/Context/ApprovalRecord.jsx' },
   { word: 'Add an approval', file: 'src/components/Context/ApprovalRecord.jsx' },
 ]

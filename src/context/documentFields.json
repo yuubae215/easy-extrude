@@ -76,6 +76,13 @@
     "$ref": "valueSet"
    }
   },
+  "planOrder": {
+   "enum": [
+    "few",
+    "room",
+    "fast"
+   ]
+  },
   "outcomes": {
    "type": "array",
    "items": {
@@ -1191,6 +1198,174 @@
     },
     "look": {
      "type": "string"
+    },
+    "tray": {
+     "type": "object",
+     "properties": {
+      "drawing": {
+       "type": "object",
+       "properties": {
+        "outer": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "number"
+          },
+          "y": {
+           "type": "number"
+          },
+          "z": {
+           "type": "number"
+          }
+         },
+         "closed": true
+        },
+        "inner": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "number"
+          },
+          "y": {
+           "type": "number"
+          },
+          "z": {
+           "type": "number"
+          }
+         },
+         "closed": true
+        }
+       },
+       "closed": true
+      },
+      "measured": {
+       "type": "object",
+       "properties": {
+        "outer": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "object",
+           "properties": {
+            "low": {
+             "type": "number"
+            },
+            "middle": {
+             "type": "number"
+            },
+            "high": {
+             "type": "number"
+            }
+           },
+           "closed": true
+          },
+          "y": {
+           "type": "object",
+           "properties": {
+            "low": {
+             "type": "number"
+            },
+            "middle": {
+             "type": "number"
+            },
+            "high": {
+             "type": "number"
+            }
+           },
+           "closed": true
+          },
+          "z": {
+           "type": "object",
+           "properties": {
+            "low": {
+             "type": "number"
+            },
+            "middle": {
+             "type": "number"
+            },
+            "high": {
+             "type": "number"
+            }
+           },
+           "closed": true
+          }
+         },
+         "closed": true
+        },
+        "inner": {
+         "type": "object",
+         "properties": {
+          "x": {
+           "type": "object",
+           "properties": {
+            "low": {
+             "type": "number"
+            },
+            "middle": {
+             "type": "number"
+            },
+            "high": {
+             "type": "number"
+            }
+           },
+           "closed": true
+          },
+          "y": {
+           "type": "object",
+           "properties": {
+            "low": {
+             "type": "number"
+            },
+            "middle": {
+             "type": "number"
+            },
+            "high": {
+             "type": "number"
+            }
+           },
+           "closed": true
+          },
+          "z": {
+           "type": "object",
+           "properties": {
+            "low": {
+             "type": "number"
+            },
+            "middle": {
+             "type": "number"
+            },
+            "high": {
+             "type": "number"
+            }
+           },
+           "closed": true
+          }
+         },
+         "closed": true
+        }
+       },
+       "closed": true
+      },
+      "stops": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "enum": [
+          "low",
+          "high"
+         ]
+        },
+        "y": {
+         "enum": [
+          "low",
+          "high"
+         ]
+        }
+       },
+       "closed": true
+      }
+     },
+     "closed": true
     },
     "innerDimensions": {
      "$ref": "hydratedVec"

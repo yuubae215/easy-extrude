@@ -1,0 +1,201 @@
+GOALS adr273_plans_that_pass_are_listed_in_the_projects_order
+
+goal APlanThatSuitsTheProjectIsChosen
+uuid eaaa7778-0e50-423e-ab6e-13e358199695
+summary "ADR-273 は P(operate) を上げる: 通る案を見比べ、案件が優先するものに合う案を選べる"
+state ToBeDeveloped
+labels schema-adr, adr-273, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-273-plans-that-pass-are-listed-in-the-projects-order.md"
+
+    context OnlyOnePlanWasShown
+    uuid ce226e12-2495-4ba0-b896-e7205dacbd10
+    summary "現状: 案は 1 つで、どの値も no の隣に立つ。見本のセルでは余裕 0 (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid b96ce6dc-6525-4328-80b6-9bdbe5107457
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid e6e7bfd3-ec18-49cb-b1c4-b4b266f50357
+        summary "結論まで安く速く着く: 画面の見本で選んでもらってから、今ある検査と探し方の上に作る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 44a5db4d-631a-4dd1-90d6-c724a44b0309
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid fb675ecf-011d-4ead-8c72-a1625ef5c520
+                summary "1 段で、2 つの見本のセルに 3 案以上があり、どれも通ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 955a297b-9903-49b5-8498-f20d1cbff3bf
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 1d084807-0591-4764-b01f-d437144c8cac
+                    summary "見つけた案を別に問い直し、全部 yes であることを問う"
+                    artifacts
+                    - "src/context/PlanSearchCells.test.js"
+
+                goal StageTrial
+                uuid 51bffc04-de7f-4e2a-8996-fac890ad2b51
+                summary "当事者が自分のスマホで案を見比べ、並び順を変え、自分の優先に合う案を選べる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid cb7d0713-f347-450b-ab50-9b600c9fd1ea
+                    summary "工数: 見積 当事者 5 分"
+
+                    assumption CompareThePlansOnThePhone
+                    uuid 0a77c607-6e6d-49b0-8616-d96b4077d0df
+                    summary "当事者の実利用待ち: 見本のセル Robot Cell — Decide Together をスマホで開き、Plans を押し、3 つの順で見比べて 1 つに決める。待つ時間が長すぎないか、room の意味が分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 9c71334a-83eb-4654-855f-05c71d8f530e
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 2a1bd939-7a79-45bf-9005-821c381ca93d
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 277be38e-6bda-42e0-b669-7e9f70422f61
+                summary "最初の案は今までと同じで、そこから速い方向と余裕のある方向へ探す"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 2c045b74-6e5a-46e6-a604-8ee0e581a939
+                    summary "一般形: 多目的最適化の局所探索。どの目的でも劣る解を除く。崩れ: 値を 1 つずつ動かすので、いちばんよい解とは限らない"
+
+                    justification D1Rejected
+                    uuid a2b98000-df9f-4311-8301-bd216fea56e2
+                    summary "却下: 全部の組を試す — 8 つの値では 100 万を超える"
+
+                    solution D1Evidence
+                    uuid fb823e2f-8ec6-46d6-a66e-cb6dff7b086b
+                    summary "最初の案が今までの案と同じで、劣る案が残らないことを問う"
+                    artifacts
+                    - "src/context/PlanSearch.test.js"
+
+                goal D2Decision
+                uuid efb0a7d3-4ce5-43d8-ae9f-d0bbeaba056b
+                summary "案ごとに、変える数・余裕・1 個あたりの秒を出す"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 7902f56f-f5c8-4870-a27f-dd6634b73608
+                    summary "一般形: ロバスト設計の余裕。制約までの最短の距離を、単位をそろえて比べる"
+
+                    justification D2Rejected
+                    uuid da508ae9-bcb8-4498-a7b1-04cc353f5156
+                    summary "却下: 余裕を mm のまま比べる — 速さや圧力と比べられない"
+
+                    solution D2Evidence
+                    uuid db859ae2-593e-4c34-adf3-6439866ea9fc
+                    summary "余裕を 1 目盛りずつ問い直した数と比べる"
+                    artifacts
+                    - "src/context/PlanSearch.test.js"
+
+                goal D3Decision
+                uuid aafa3127-3051-4578-89e6-41ade9dbd459
+                summary "並び順を変えても、案も答えも変わらない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid f185c7cd-9202-42a1-800f-2d1bb2ad62de
+                    summary "一般形: 並べ替えは集合を変えない"
+
+                    justification D3Rejected
+                    uuid 649ca9c5-a9e6-4585-9331-ce6d917b45f9
+                    summary "却下: 合わない案を隠す — 無いことと見分けられない"
+
+                    solution D3Evidence
+                    uuid 7bf5aaa2-a7a2-4976-90e6-2e7f0ad5c7ef
+                    summary "どの順でも同じ案がそろうことを問う"
+                    artifacts
+                    - "src/context/PlanOrder.test.js"
+
+                goal D4Decision
+                uuid ae6237f2-e7e0-4abd-a498-c976be8ffdb7
+                summary "並び順は文書に 1 つで、本人が答えるまで変えない"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 4a175478-ad13-4a64-bf12-42232be4e7cf
+                    summary "一般形: 設定は宣言で、行動からの推定は提案に留める"
+
+                    justification D4Rejected
+                    uuid 5c785e1d-a390-4712-9f71-f4e7378598ec
+                    summary "却下: 選んだ案から自動で変える — 知らないうちに見え方が変わる"
+
+                    solution D4Evidence
+                    uuid be3b2b67-607d-44c0-a2de-22a128aff0e4
+                    summary "決めた後に聞かれ、はいと答えるとファイルに残り、1 回で戻ることを問う"
+                    artifacts
+                    - "e2e/plans-phone.spec.js"
+
+                goal D5Decision
+                uuid 92c73ce1-2a42-48c6-8925-a20b48e8cf7b
+                summary "案は自分のワーカー 2 つで探し、試しても一覧が残る"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 6d8da698-6c94-444b-b03c-d726e41e07c1
+                    summary "一般形: 長い計算を、対話の計算から切り離す"
+
+                    justification D5Rejected
+                    uuid b1b84fd7-e7b9-4bf7-95f8-066957dfc259
+                    summary "却下: 今のワーカーで探す — 案を試すたびに探すのが止まる"
+
+                    solution D5Evidence
+                    uuid 5d5e912b-f9e2-47f3-b3d2-d921445eb45e
+                    summary "案を 1 つずつ告げ、終わりを告げることを問う"
+                    artifacts
+                    - "src/context/PlanSearch.test.js"
+
+                goal D6Decision
+                uuid 4e48df68-e418-4c6e-9835-520a98a3e699
+                summary "一覧はスライダーの所に出て、スマホで 3 案が一度に見える"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 68feebfc-0a6e-4f95-bd37-0f42e6020df7
+                    summary "一般形: 一覧と詳細を分け、詳細は決まった場所に出す"
+
+                    justification D6Rejected
+                    uuid a53cd81e-61a2-4bb1-b321-e3d9bf0440a0
+                    summary "却下: 案のカードの中に変更点を出す — スマホで 1 案しか見えない"
+
+                    solution D6Evidence
+                    uuid ee02cb61-f1ad-4a0c-9118-711702718bdf
+                    summary "3 案がスクロールせずに見え、ほかの物が動かないことを問う"
+                    artifacts
+                    - "e2e/plans-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 05b01224-b8b6-439c-8793-b7760016e934
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 45d3d9b1-a51c-49b0-992e-a76eb59d400b
+            summary "残しと崩れごとに論じる"
+
+                goal FoundIsNotBest
+                uuid 65ae6097-56c5-43c0-8802-e96694326424
+                summary "見つけた案がいちばんよいとは限らないことを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenABetterOneIsFoundByHand
+                    uuid 865d0faf-33fa-45aa-a888-d07f3ef6a762
+                    summary "崩れを開き直す条件: 手で動かして、一覧のどの案よりもよい案が見つかり、それで困った"
+
+                    solution ItIsWrittenDown
+                    uuid 17f8d119-e310-4ecc-90fe-d9acecc9ca1e
+                    summary "ADR-273 が、払うものとして書き、画面はいくつ見つけたかだけを言う"
+                    artifacts
+                    - "docs/adr/ADR-273-plans-that-pass-are-listed-in-the-projects-order.md"

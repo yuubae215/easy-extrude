@@ -8,7 +8,7 @@
  * It is drawn on the page over the canvas, from points of the world: a line of the 3D view is one pixel
  * wide, which is lost on a phone, and a measure has to be read through what stands in front of it.
  *
- * Tier: Fact (原則 #30) — it stands still. Sole owner: `KpiPictureController` (原則 #4 / #9).
+ * Tier: Fact (原則 #30) — it stands still. Each has one owner: `KpiPictureController`, and `TrayStopsController` for the lines a tray is measured along (原則 #4 / #9).
  */
 import * as THREE from 'three'
 import { COLOR, rgba, Z } from '../theme/tokens.js'
@@ -89,6 +89,17 @@ export class KpiPictureView {
     else if (picture.kind === 'joint_load') this._joints(picture)
     else if (picture.kind === 'ways_to_hold') this._holds(picture)
     else if (picture.kind !== 'none') this._camera(picture)
+  }
+
+  /**
+   * Draw the lines a size of a tray is measured along (ADR-271), numbered as the fields of the panel are.
+   * @param {{from: object, to: object, isAsked: boolean}[]} lines  in the world, mm
+   */
+  showMeasured(lines) {
+    this._clear()
+    this._svg.dataset.trayLines = String(lines.length)
+    for (const { from, to, isAsked } of lines) this._line([vec(from), vec(to)], { width: isAsked ? 5 : 2.5 })
+    lines.forEach(({ from, to }, i) => this._follow(this._number(i + 1), [vec(from), vec(to)], (node, [a, b]) => put(node, { transform: `translate(${(a.x + b.x) / 2},${(a.y + b.y) / 2})` })))
   }
 
   /** What has to be on screen for the picture to be read. */

@@ -851,14 +851,13 @@ export class ContextService extends EventEmitter {
   }
 
   /**
-   * The three header counters (D4). Deliberately three numbers, not a sum:
-   * an ignored conflict stays unresolved, an ignored proposal simply leaves the
-   * current value standing, and reading opposite urgencies as one number would
-   * mislead whichever way the reader guessed.
+   * What is left to resolve, by kind (ADR-104 D4). The header sums it in the view
+   * (`view/OpenItems.js`, ADR-272); here the kinds stay apart.
    */
   agendaCounters() {
     return agendaCounters(this._doc ?? {}, this._validatorResult ?? {}, {
-      openConflicts: this._doc ? this.projectOrder().filter(s => s.kind === 'conflict' && !isSettled(s)).length : 0,
+      openConflicts: this._doc ? this.projectOrder().filter(s => s.kind === 'conflict' && !isSettled(s)).map(s => s.ref) : [],
+      questions: this._doc ? this.projectForm().length : 0,
       undeclaredOwners: undeclaredOwners(this._doc ?? {}).length,
     })
   }

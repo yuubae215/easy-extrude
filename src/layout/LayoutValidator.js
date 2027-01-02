@@ -16,6 +16,7 @@ import {
   VALID_JOINT_TYPES,
   VALID_SEMANTIC_TYPES,
 } from './LayoutDslSchema.js'
+import { trayRecordIssues } from '../domain/trayRecord.js'
 import { hollowBodyGap, trayNormalFormGap } from '../domain/hollowBody.js'
 import { viewerFrameGap } from '../domain/viewerFrame.js'
 import { flowNodeIssues } from '../domain/flowNode.js'
@@ -135,6 +136,8 @@ export function validateLayoutDsl(dsl) {
         const form = outer ? trayNormalFormGap(outer) : null
         if (form) errors.push(`entities[${i}] (Solid "${entity.ref}") dimensions: ${form}`)
       }
+      // ADR-271: what the drawing says and what was measured; the body's sizes are written from them.
+      if (entity.tray !== undefined) for (const issue of trayRecordIssues(entity.tray, entity.dimensions, entity.innerDimensions)) errors.push(`entities[${i}] (Solid "${entity.ref}") ${issue}`)
 
       if (entity.look !== undefined && (typeof entity.look !== 'string' || entity.look === '')) errors.push(`entities[${i}].look must be the name of a look`)
 

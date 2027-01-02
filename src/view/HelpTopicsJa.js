@@ -130,9 +130,13 @@ export const HELP_TOPICS_JA = Object.freeze({
   'flow-steps': { want: '運ぶ途中の作業を言う、運ぶのをやめる', steps: f => [flow(f), '2 つの置き場の間にある箱を押します。', '検査や加工を足します。やめるなら [Remove] を押します。'] },
   'flow-node': { want: '物がパレット、コンベヤ、機械だと言う', steps: f => [properties(f), '[Declarations] を開いて、[Flow node] を探します。'] },
 
+  'tray-measured': { want: 'トレーを、測った寸法で確かめる',
+    steps: f => [properties(f), '[Enter measured sizes and stops] を押します。', '寸法を選びます。1・2・3 をどこで測るかが、図と 3D のトレーに出ます。測っていない所は空けておきます。', '下の図で、当てる辺を押します。当てた辺は動かず、トレーの真ん中が動きます。'] },
+  'draw-range': { want: '物を置いてよい範囲を探す',
+    steps: f => [properties(f), '[Draw where it may stand] を押します。', '物の真ん中が来てよい所を、四角でなぞります。矢印を引くと、下の台の高さにも範囲が付きます。', '緑の点は、そこに置くと全部の答えが yes になる所です。点を押すと、そこで試せます。[Shrink to where all say yes] で、範囲が狭まります。'] },
   grasp: { want: 'ロボットが部品をつかめるかを聞く', steps: () => ['ロボットを選びます。', '[Properties] の [Checks] の下で、[Grasp candidates…] を押します。'] },
   gap: { want: '2 つの物の間が足りているかを聞く', steps: () => ['片方を選びます。', '[Properties] の [Checks] の下で、[How much room is there to another box?] から相手を選びます。', '何 mm 要るかを入れます。'] },
-  checks: { want: '合っていない所を見る', steps: () => ['[Properties] の [Checks] に、選んだ物についての答えが出ます。', '右上の数字は、食い違い、決めること、持ち主のいない値の数です。押すと開きます。'] },
+  checks: { want: '合っていない所を見る', steps: () => ['[Properties] の [Checks] に、選んだ物についての答えが出ます。', '右上の [Unresolved] は、食い違い、決める変更、答える質問を合わせた数です。押すと内訳が出て、行を押すとそこへ行きます。'] },
 
   require: { want: 'セルが満たすべきことを書く', steps: f => [`${more(f, '[Start]')} → [Guided intake (wizard)] が、1 つずつ聞いてくれます。`, '[Collect the criteria (end users)] は、どうなれば満足かを一人ずつに聞きます。'] },
   conflict: { want: '食い違う要件の間で決める', steps: f => [`${more(f, '[Context]')} → [Resolve conflicts]。`, '誰が何を望んでいるかを見て、値を選び、[Decide] を押します。'] },

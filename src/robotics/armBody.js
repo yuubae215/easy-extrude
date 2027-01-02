@@ -102,7 +102,22 @@ const arr = (a) => /** @type {V3} */ ([a.x, a.y, a.z])
 
 /** @param {Quat} q @returns {[V3, V3, V3]} */
 export function axesOf(q) {
-  return [arr(quatRotateVec(q, v([1, 0, 0]))), arr(quatRotateVec(q, v([0, 1, 0]))), arr(quatRotateVec(q, v([0, 0, 1])))]
+  // `quatRotateVec` of each axis with the zeros left out: it is asked for every part of every pose.
+  const { x, y, z, w } = q, x2 = 2 * x, y2 = 2 * y, z2 = 2 * z
+  return [
+    [1 - y * y2 - z * z2, w * z2 + x * y2, x * z2 - w * y2],
+    [y * x2 - w * z2, 1 - z * z2 - x * x2, w * x2 + y * z2],
+    [w * y2 + z * x2, z * y2 - w * x2, 1 - x * x2 - y * y2],
+  ]
+}
+
+/** What of a joint does not change with the pose: where it sits on the link before, mm, and how it is turned there. */
+const jointsInMM = /** @type {WeakMap<object, {at: {x: number, y: number, z: number}, turn: Quat|null}>} */ (new WeakMap())
+/** @param {{origin?: {xyz?: number[], rpy?: [number, number, number]}}} j  a joint of the chain */
+function jointInMM(j) {
+  let known = jointsInMM.get(j)
+  if (!known) jointsInMM.set(j, known = { at: v((j.origin?.xyz ?? [0, 0, 0]).map(mToMM)), turn: j.origin?.rpy ? quatFromRpy(...j.origin.rpy) : null })
+  return known
 }
 
 /** What of a part does not change with the pose: its numbers in mm, and its own axes. A search poses the same parts a million times.
@@ -125,11 +140,16 @@ function placed(/** @type {LocalPart} */ p, /** @type {V3} */ pos, /** @type {[V
     axes: [turned(frame, axes[0]), turned(frame, axes[1]), turned(frame, axes[2])] }
 }
 
+/** The same for every pose of an arm on this base. @type {WeakMap<object, {arm: object, parts: WorldPart[]}>} */
+const standing = new WeakMap()
 /** What the arm stands on and no joint moves: drawn, never judged.
  *  @param {ReturnType<typeof armBodyFromUrdf>} arm @param {{position: {x:number,y:number,z:number}, rotation: Quat}} base */
 export function standingParts(arm, base) {
-  const frame = axesOf(base.rotation)
-  return arm.stand.map(p => placed(p, arr(base.position), frame))
+  const known = standing.get(base)
+  if (known?.arm === arm) return known.parts
+  const frame = axesOf(base.rotation), parts = arm.stand.map(p => placed(p, arr(base.position), frame))
+  standing.set(base, { arm, parts })
+  return parts
 }
 
 /**
@@ -150,10 +170,9 @@ export function posedParts(arm, tool, base, q) {
   const last = arm.chain.joints.findLastIndex(j => j.type !== 'fixed')
   let k = 0
   const step = (/** @type {number} */ i, /** @type {number} */ more) => {
-    const j = arm.chain.joints[i]
-    const o = quatRotateVec(quat, v((j.origin?.xyz ?? [0, 0, 0]).map(mToMM)))
+    const j = arm.chain.joints[i], { at, turn } = jointInMM(j), o = quatRotateVec(quat, at)
     pos = [pos[0] + o.x, pos[1] + o.y, pos[2] + o.z]
-    if (j.origin?.rpy) quat = quatMul(quat, quatFromRpy(...j.origin.rpy))
+    if (turn) quat = quatMul(quat, turn)
     if (j.type !== 'fixed') quat = quatMul(quat, quatFromAxisAngle(j.axis, q[k++] + more))
     return arm.links[i].map(placeAt(quat))
   }
@@ -195,9 +214,15 @@ export function selfHit(arm, base, parts, others = null) {
 
 /** The two parts `selfHit` names, the one nearer to the base first. @returns {[WorldPart, WorldPart]|null} */
 export function selfPair(arm, base, parts, others = null) {
-  const near = others ?? [...standingParts(arm, base), ...parts]
-  for (const b of parts) for (const a of near) {
-    if (b.body - a.body >= 2 && partsMeet(a, b) && !arm.builtIn.has(pairOf(a, b))) return [a, b]
+  const near = others ?? [...standingParts(arm, base), ...parts], balls = near.map(ballOf)
+  for (const b of parts) {
+    const [x, y, z] = b.center, ball = ballOf(b)
+    for (let i = 0; i < near.length; i++) {
+      const a = near[i]
+      if (!(b.body - a.body >= 2)) continue
+      const dx = x - a.center[0], dy = y - a.center[1], dz = z - a.center[2], r = balls[i] + ball
+      if (dx * dx + dy * dy + dz * dz <= r * r && partsMeet(a, b) && !arm.builtIn.has(pairOf(a, b))) return [a, b]
+    }
   }
   return null
 }
@@ -271,10 +296,12 @@ export function touches(part, box, clearance = 0) {
   return spheresMeet(part, box, clearance) && boxesTouch(part, box, clearance) && (!part.round || capsuleTouches(part, box, clearance))
 }
 
+/** How far a part or a box reaches from its middle, mm. */
+export const ballOf = (/** @type {{half: number[]}} */ { half }) => Math.sqrt(dot(half, half))
 /** The cheapest proof first: the balls around the two lie apart. */
 function spheresMeet(a, b, clearance) {
   const x = b.center[0] - a.center[0], y = b.center[1] - a.center[1], z = b.center[2] - a.center[2]
-  const r = Math.sqrt(dot(a.half, a.half)) + Math.sqrt(dot(b.half, b.half)) + clearance
+  const r = ballOf(a) + ballOf(b) + clearance
   return x * x + y * y + z * z <= r * r
 }
 

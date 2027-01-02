@@ -114,6 +114,7 @@ import { arrangementWorldOf } from '../layout/ArrangementReport.js'
 import { layoutForChecks, navigate, predicateForChecks } from './LayoutReferences.js'
 import { againstErrors } from './ValueAgainst.js'
 import { valueSetIssues } from './ValueSets.js'
+import { planOrderIssues } from './PlanOrder.js'
 import { outcomeIssues } from './Outcomes.js'
 import { equipmentIssues } from './Equipment.js'
 import { approvalIssues } from './Approvals.js'
@@ -670,7 +671,7 @@ export function validateContext(ctx, { armOf = null } = {}) {
   errors.push(...zoneOwnerIssues(ctx))
 
   // ── R17: kept sets of values (ADR-218) ───────────────────────────────────────
-  errors.push(...valueSetIssues(ctx))
+  errors.push(...valueSetIssues(ctx), ...planOrderIssues(ctx))
 
   // ── R18: how the project turned out (ADR-254) ────────────────────────────────
   errors.push(...outcomeIssues(ctx))

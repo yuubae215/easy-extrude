@@ -1,0 +1,188 @@
+GOALS adr268_a_camera_is_tried_with_its_own_picture
+
+goal ACameraIsAnsweredByItsOwnPicture
+uuid 3c6197fd-5c04-47c2-92f4-7f82b730c9d6
+summary "ADR-268 は L_blind を下げる: どのカメラで部品が見えるかを、そのカメラの画角と画素で答える"
+state Approved
+labels schema-adr, adr-268, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-268-a-camera-is-tried-with-its-own-picture.md"
+
+    context TheFormulaWasOfTheCameraBefore
+    uuid 19203fa5-00a3-4e60-aa6d-d2a53d32c428
+    summary "現状: カメラだけ入れ替えると、要件の式が前のカメラの数のままで、合わないカメラが全部はいになる (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 40cfc1bb-2860-49c8-8957-8567834da61a
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 8daf2518-cae7-4001-81d4-fce2231da548
+        summary "結論まで安く速く着く: 入口を開けただけの答えを見本で確かめ、嘘のはいを先に見つける"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid e68ab224-7595-4085-bdc1-bdc269646618
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid c5ea7839-5fd1-4c34-81ff-a249c1819efd
+                summary "1 段で、ハンドを入れたまま全部のカメラを試し、写しの答えが試した時と同じになる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid b195b021-b1ae-4ebc-90c6-4f1aaef6af62
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid ebc89da7-791b-428c-ad9f-1cbbc1948cce
+                    summary "本物の起動のしかたで全部のカメラを試し、写しの答えを比べる"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid b0dd68de-77dd-4b02-8d2b-f8faabc05ace
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid 381928ca-8124-40e8-9171-540a58057d61
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid d6ee625b-e6c8-4a84-8b40-91749c125322
+                summary "見え方の式は、新しいカメラの数に直してから答える"
+                labels decision-D1, not-homomorphic
+
+                    context D1Form
+                    uuid 2e812d3d-7a9e-4f63-bfac-64908d42fcbf
+                    summary "一般形: 比例する量は、比を掛けて移せる。崩れ: 前の式のずれも一緒に移る"
+
+                    justification D1Rejected
+                    uuid eef5ed7e-c281-4c01-be42-56d3c8c98cb4
+                    summary "却下: 印だけ付ける — 全部はいと数えたまま伝わる"
+
+                    solution D1Evidence
+                    uuid e1b674c6-b67a-4285-927e-f8a447b7fca7
+                    summary "直した数が、画角から直に出した数と合うことを問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+
+                goal D2Decision
+                uuid 0b361f26-5ade-49bf-bf00-f752760c275d
+                summary "直せない式は、分からないと答える"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 5d682aa0-05a2-49e9-b455-ef7d6ed9a8a0
+                    summary "一般形: 前提の無い数は答えない"
+
+                    justification D2Rejected
+                    uuid e7d64af4-28cd-4233-9d06-38d672f6e04b
+                    summary "却下: 前のカメラの数で答える — 嘘のはいになる"
+
+                    solution D2Evidence
+                    uuid e5898d2c-5261-4e9e-8daf-5d20ef63c8de
+                    summary "画素数を公表しないカメラと、何を数えるか言わない式を問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+
+                goal D3Decision
+                uuid ea144706-da5c-486b-a781-37b97d8b3389
+                summary "カメラは、カメラの段から外へ見る"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 80d85817-929e-4a76-ac75-93ca2d06aace
+                    summary "一般形: 変えた物が届く所だけを、変えた物の責任にする"
+
+                    justification D3Rejected
+                    uuid 89f74057-5080-4125-97a2-4d38f3340b2a
+                    summary "却下: ハンドと同じく最初の段から見る — ハンドの「いいえ」で全部のカメラが外れる"
+
+                    solution D3Evidence
+                    uuid 4486fc55-05f9-4990-8d9f-26ea872d4ffc
+                    summary "最初の段と、距離を変えれば済むカメラを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D4Decision
+                uuid aa54c8dc-8c79-4030-b261-24ee7cadd57f
+                summary "見つけたハンドを入れたまま、カメラを試せる"
+                labels decision-D4
+
+                    context D4Form
+                    uuid f656a1a5-ed89-412c-a189-8d91ec9ee47a
+                    summary "一般形: 選んだ物を固定して次を選ぶ"
+
+                    justification D4Rejected
+                    uuid ecd89794-753f-4972-a126-30c83fda5c72
+                    summary "却下: 全部の組を総当たりする — 組の数だけ時間がかかる"
+
+                    solution D4Evidence
+                    uuid ebf4ebe0-3aa5-462a-be22-901078cab81c
+                    summary "ハンドを入れた答えと、2 つを入れた写しを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D5Decision
+                uuid 0d0a62e7-ad9f-4451-b111-eb00e9955646
+                summary "写しの式も直し、その要件のメモに書く"
+                labels decision-D5
+
+                    context D5Form
+                    uuid ba6b5116-8ebe-4815-aba1-fa58b176f2d5
+                    summary "一般形: 書き換えは、書き換えた所に記録を残す"
+
+                    justification D5Rejected
+                    uuid a6c901b8-b799-411c-a825-0fbc0865fac2
+                    summary "却下: 写しの式は前のまま — 画面の答えが AI の答えと食い違う"
+
+                    solution D5Evidence
+                    uuid 8e1c5690-0d9a-4b55-b5a9-4ca3ba189720
+                    summary "写しの式とメモと検査の通過を問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+
+                goal D6Decision
+                uuid b4cea7af-6db6-4744-a7ad-a44cf10fcb20
+                summary "2D のカメラは、レンズと組にして 1 行でリストに入れる"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 55763a6f-c6e3-4cac-b059-221b42a99af9
+                    summary "一般形: 1 つの答えを決める物は 1 つの行にまとめる"
+
+                    justification D6Rejected
+                    uuid fc1b6cbc-d35c-47dc-81bd-f336b5e8d033
+                    summary "却下: レンズを別の種類の機器にする — レンズだけ、カメラだけでは何も答えられない"
+
+                    solution D6Evidence
+                    uuid 275364d9-803f-4d6a-8f3a-c1516767c349
+                    summary "焦点距離から出した画角が、レンズの公表値と合うことを問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid dc5171b3-6a83-4245-9b54-ffe7af3e613a
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 030c3004-cca9-49bd-8213-973abf85d3e8
+            summary "残しと崩れごとに論じる"
+
+                goal AnOldErrorIsCarriedOver
+                uuid a7ff2e73-3a7f-4a19-9417-f0b5725f68ba
+                summary "前の式が前のカメラとずれていれば、同じ割合だけずれることを受け入れる"
+                labels from-D1, accepted-break
+
+                    assumption ReopenWhenAFormulaWasOff
+                    uuid 9b8769de-f58c-4c19-aaef-7cce69f3b60f
+                    summary "開き直す条件: 前の式のずれのせいで、合わないカメラを選んだ案件が出た"
+
+                    solution ItIsWrittenDown
+                    uuid 359de1be-12fd-4ce2-980c-4675439e5862
+                    summary "ADR-268 が、払うものとして書く"
+                    artifacts
+                    - "docs/adr/ADR-268-a-camera-is-tried-with-its-own-picture.md"

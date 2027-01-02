@@ -312,9 +312,6 @@ test('NOT_SCREEN_KEYS の鍵は UI が読まない (宣言が嘘になってい�
  * 持たなくてよいファイルと理由。title だけの説明はタッチ端末で読めない。
  */
 const TITLE_ONLY_EXPLANATIONS = [
-  { key: 'src/components/Chrome/DiscoveryCounters.jsx',
-    why: '発見カウンタの凡例 (≈ ⚑ ◇) の title はマウス用。ボタンを押すと要求パネルが開くので ⓘ を中に置けない — '
-       + 'タッチではそのパネルに印刷された凡例 (CounterLegend、ⓘ 付き) を読む。下のテストが問う' },
   { key: 'src/components/Header/HeaderMenus.jsx',
     why: 'メニューの hint はラベルの下の 2 行目に常に描いている。title は同じ文の重ね (マウス用)' },
 ]
@@ -342,20 +339,12 @@ test('対訳表の説明を title だけで出さない — 同じファイル�
   })
 })
 
-test('発見カウンタの凡例はタップで開くパネルに印刷されている — ボタンと同じ表から (#481)', () => {
-  // The counters' button cannot hold an ⓘ (tapping it opens the requirements
-  // panel), so the exception above stands only while that panel prints the
-  // legend. Both legends read one table (view/DiscoveryLegend.js) — §1.1.
-  const counters = readFileSync(repoPath('src/components/Chrome/DiscoveryCounters.jsx'), 'utf8')
-  const legend   = readFileSync(repoPath('src/components/Context/CounterLegend.jsx'), 'utf8')
-  const floor    = readFileSync(repoPath('src/components/Context/ContextLayer.jsx'), 'utf8')
-  assert.match(counters, /DISCOVERY_LEGEND/, 'DiscoveryCounters は凡例を DiscoveryLegend.js から読む')
-  assert.match(counters, /onContextNegotiate/, 'カウンタを押すと要求パネルが開く (凡例の読み手はそこ)')
-  assert.match(legend, /DISCOVERY_LEGEND\.map/, 'CounterLegend は同じ表を描く')
-  assert.match(legend, /<TermHint term=\{row\.term\}/, '各記号の説明はタップで開く')
-  assert.match(floor, /<CounterLegend \/>/, '要求パネル (ContextLayer) が凡例を載せる')
-  assert.doesNotMatch(legend, /context\.discovery|context\.checksSummary|discoverySummary\(|checksSummary\(/,
-    '凡例は数を読まない (ADR-105 — パネルは数えない)')
+test('ヘッダーの数は言葉で言い、記号に戻らない (#481 / ADR-272)', () => {
+  const button = userFacingSource(readFileSync(repoPath('src/components/Chrome/DiscoveryCounters.jsx'), 'utf8'))
+  const words  = userFacingSource(readFileSync(repoPath('src/view/OpenItems.js'), 'utf8'))
+  assert.match(button, /OPEN_ITEMS_LABEL/)
+  assert.match(button, /hint=\{r\.hint\}/, '内訳の説明は行の下に印刷する (タッチには hover が無い)')
+  assert.doesNotMatch(button + words, /[≈⚑◇]/)
 })
 
 // ─── トースト: 例外の文をそのまま画面に出さない ─────────────────────────────

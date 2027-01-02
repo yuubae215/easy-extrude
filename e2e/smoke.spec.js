@@ -464,9 +464,6 @@ test('desktop onboarding tour derives its quest from scene facts', async ({ page
 test('template load opens the negotiate tab (production Context overlay)', async ({ page }) => {
   await boot(page)
   await loadTemplateIntoNegotiate(page)
-  // A mouse reads the counters' legend in their tooltip, so the panel does not
-  // spend a row printing it (the touch lane asserts the opposite — PR #509).
-  await expect(page.locator('[data-counter-legend]')).toHaveCount(0)
 })
 
 test('launch Home screen loads a process-layout template (ADR-089)', async ({ page }) => {
@@ -1246,9 +1243,9 @@ test('文書を採ると集約は数へ変わり、場を閉じても消えな�
   const errors = await boot(page)
   await loadTemplateIntoNegotiate(page)
 
-  // 採ったので「未検証」は消え、3 数が出る。
+  // 採ったので「未検証」は消え、数が出る。
   await expect(page.getByRole('button', { name: /^Not checked yet/ })).toHaveCount(0)
-  const counted = page.getByRole('button', { name: 'Requirement counts — open the requirements panel' })
+  const counted = page.getByRole('button', { name: /^Unresolved/ })
   await expect(counted).toBeVisible()
   const whileOpen = (await counted.textContent()).trim()
 

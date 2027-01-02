@@ -16,7 +16,7 @@ import { CONFLICT_REF_PREFIX } from './ContextDslSchema.js'
 import { carryUnder, decisionOnVariable, heldCheckOf, layoutForChecks, ON_THE_WAY, pictureUnder, predicateForChecks, variablesDecidedBy, variablesReadIn, withoutLoads } from './LayoutReferences.js'
 import { kpiWith, meetsCriterion } from './AdmissiblePromotion.js'
 import { answerCheck, judgeInLayout, needsAnArm } from './PoseChecks.js'
-import { withNearest } from './GripPreconditions.js'
+import { handTakes, isPartOfCarry, withNearest } from './GripPreconditions.js'
 import { MalformedPredicate } from './PredicateEngine.js'
 import { MalformedSensingPredicate } from './SensingPreconditions.js'
 import { withUnseenBodies } from './ArmPreconditions.js'
@@ -194,6 +194,22 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
     return known.get(key)
   }
 
+  /** Each check a yes to the carrying answers as well, with the question about that carrying. */
+  const partOf = new Map(unseen.length ? [] : checks.flatMap(({ id }) => {
+    const predicateOf = (/** @type {string} */ ref) => doc.acceptance.find(c => c.ref === ref).predicate
+    const carry = checks.find(c => kindOf.get(c.id) === 'can_carry' && kept.has(c.id) && isPartOfCarry(predicateOf(id), predicateOf(c.id)))
+    return carry ? [[id, { carry, predicate: predicateOf(id) }]] : []
+  }))
+  /** Is it a yes? Where the carrying is known to be one, its two ends are not asked once more: that is most of what a search would ask. */
+  const isYes = (/** @type {Question} */ q, /** @type {Values} */ values) => {
+    const part = knownOf(q, values) ? null : partOf.get(q.id)
+    if (part && knownOf(part.carry, values)?.status === 'pass') {
+      const { doc: tried, layout } = at(values)
+      if (handTakes(predicateForChecks(part.predicate, tried), layout, armOf)) return true
+    }
+    return ask(q, values).status === 'pass'
+  }
+
   /** An answer by the check's ref, kept or not; a check that waits for a fact has none. */
   function answerNow(ref, values) {
     const q = checks.find(c => c.id === ref)
@@ -274,6 +290,11 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
       }
       return { numbers, seconds, holds }
     },
+    /** How long one cycle lasts with these values, or null: nobody asks for it, or there is none. @param {Values} values @returns {number|null} */
+    secondsOf: (values) => {
+      const time = (doc.requirements ?? []).find(isCycleTime), q = time && questions.find(({ id }) => id === time.ref)
+      return q ? ask(q, values).kpi ?? null : null
+    },
     /** One question's answer. @param {string} id @param {Values} values @returns {Answer} */
     answerOf: (id, values) => ask(questions.find(q => q.id === id), values),
     /** Every answer. @param {Values} values @returns {Map<string, Answer>} */
@@ -290,7 +311,7 @@ export function questionsOf(doc, { armOf, waiting = [], unseen = [] }) {
         if (known) return [known.id]
       }
       for (const q of questions) {
-        if (leaveOut.has(q.id) || ask(q, values).status === 'pass') continue
+        if (leaveOut.has(q.id) || isYes(q, values)) continue
         no.push(q.id)
         if (no.length === upTo) break
       }

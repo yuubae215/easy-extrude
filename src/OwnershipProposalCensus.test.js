@@ -231,7 +231,7 @@ test('衝突を載せられるのは「衝突中・未解決・決定待ち無�
   }
 })
 
-test('決定待ちの個数は終端の議題を数えない — Floor のバッジとヘッダーの ⚑ が同じ数を言う (#483)', () => {
+test('決定待ちの個数は終端の議題を数えない — Floor のバッジとヘッダーが同じ数を言う (#483)', () => {
   const open = tableConflict(seedDoc(), 'ag_1', 'conflict_v_wd', 'mech')
   assert.equal(openAgendaCount(projectAgenda(open)), 1)
   assert.equal(openAgendaCount(projectAgenda(closeAgendaItemUndecided(open, 'ag_1', { by: 'mech' }))), 0)

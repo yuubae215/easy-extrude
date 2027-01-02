@@ -250,9 +250,14 @@ gate module.
   value is and what it moves, in the place for words; the names there show their things in 3D) and where it
   works, a slider with that part green, the number, and a lock: with it on, the value is grey, nothing moves it and no proposal names it (ADR-227 D4). A range still being asked is pale. What the values move is drawn see-through in
   place of the thing itself, the hand in its tried size. The checks card is away while the bar is open.
+- **Plans that pass (ADR-273):** `Plans`, after `Keep`, puts a list where the sliders are; pressed again, they are back. One line per plan: `2 changes`, `room 0 %`, `5.69 s`; three stand on a
+  phone without scrolling. In place of the kept sets stand `Fewest changes`, `Most room` and `Fastest`; the order is kept in the file. A press tries the plan, and the place for words says what it changes
+  and which value has the least room. More plans come in while it looks. After a decision on a plan another order puts first, the place for words asks whether to list them so from now on.
 - **Keeping values to compare (ADR-218):** between the words and the answers of that bar, `Keep`, then the kept sets as `A 8 / 8`, `B 5 / 8`
   on a line that slides sideways. A set pressed turns the sliders, the 3D view and the answers to its values, and the place for words
   shows a note to write, what differs from the decided values, `Remove` and `Back`. The title says `kept as A` while its values stand.
+- **Where a thing may stand (ADR-270):** `Properties` of a thing that stands on another has `Draw where it may stand on Bench`, or why that cannot be. The view goes above, a rectangle is drawn, and the bar opens with the box in the 3D view, seen from well above. Two arrows pull its height: one on its top, one under its nearest corner; they are away while an answer is read about. Large green marks: all answers yes; small amber ones: one says no. A mark pressed tries the thing there and says why not. First under the answers of the bar: how many of the places asked say yes, `Shrink to where all say yes` (`Shrink around the yeses` where those are too thin for a box), `Draw it again`, how much room its middle has, and where that is as the robot sees it (`590 to 710 mm ahead, 80 mm to its right to 60 mm to its left`); no axis is named.
+- **A real tray (ADR-271):** under the sizes of a tray in `Properties`, `Enter measured sizes and stops`. Opened, `Outside` / `Inside` and W, D, H choose one size; a picture of the tray shows the three places it is measured at as lines ①②③, and the fields under it have the same numbers, how far each is from the drawing, and which one is `used`. A place pressed on the picture goes to its field. The picture bends as the numbers say, larger than it is. Under `Pushed against` a second picture: a side is pressed to put the stops at it, and pressed again to take them off. No axis is named: the robot is drawn where it stands, and a side is called by it (`the side next to the robot`). On the tray in the 3D view stand the lines with the same numbers while a size is looked at, and small balls where it is held: three under it, two at the long side, one at the short. From the first number on, the sizes above only show what the checks use.
 - **Which pose the arm is in (ADR-215):** one line on the 3D view right above the bar, `The arm shows a pose that takes the picture`. It takes no room in the bar. The answers are raised buttons, and the ones with a pose carry a small arm, bright on the one the arm is in.
 - **Playing one cycle (ADR-221):** left of that line, `Cycle` where the document says where a part is put down. Pressed, the arm goes through
   picture, pick and place with the values in the bar, the part in its hand, over and over; the line becomes the words for the moment, a line
@@ -1034,7 +1039,7 @@ description from the file (the Floor row shows it too). How to read the table co
 button is in view on a phone. Once raised, the
 control becomes `awaiting decision — open Floor ▸`; after the item is closed it reads `Raise again for a
 decision`. The empty Floor tab leads there (`Raise a conflict from the Matrix tab ▸`) and lands on the
-button. The Floor badge counts only items awaiting decision, the same number as the header's ⚑. 
+button. The Floor badge counts only items awaiting decision, the same items the header counts. 
 **Deciding a raised conflict** (ADR-199): the Floor row shows the proposed value and its reason, then the
 range picture, then — when no decision is proposed yet — a value field (one per axis for a region) and a reason
 field, then `Decide`. The **range picture** (`RangePicture`, #483) draws every party's range on one scale, one
@@ -1393,9 +1398,10 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 | 状態 (`context.discovery.kind`) | 表示 | クリックの行き先 |
 |---|---|---|
 | `unexamined` | `◌ Not checked yet` (mobile: `◌` のみ — 語は aria-label / title に在る) | Template Gallery (要求の文書を選ぶ) |
-| `examined` | `≈ n conflicts · ⚑ n awaiting decision · ◇ n no owner` (mobile: glyph + 数。3 記号の凡例はボタンの title に 1 行ずつ (マウス用)。タッチではボタンが開く要求パネルの中身の最後に印刷した凡例 `CounterLegend` (各記号に ⓘ) を読む。この行は精密ポインタの無い端末だけに出す (マウスは tooltip で読めるので、パネルの縦を払わせない — PR #509) — #481) | 場を開く (negotiate)。aria-label `Requirement counts — open the requirements panel` |
+| `examined` | `Unresolved n` — 言葉 1 つと数字 1 つ (`99+` で止まる)。パソコンもスマホも同じ (ADR-272) | 押すと内訳の行が出る: `n conflicts` → Matrix、`n changes awaiting decision` → Floor、`n questions to answer` → Questions。説明は行の下に印刷する。0 の行も残り、押せない。aria-label `Unresolved n — show what they are` |
 
-3 数は**合算しない** (ADR-104 D4)。**0 は印字する** — 0 で消えるカウンタは、
+行を足すとヘッダーの数になる。決定に上げた衝突は衝突の行だけで数える (`src/view/OpenItems.js`)。
+**0 は印字する** — 0 で消えるカウンタは、
 誰も配線していないカウンタと区別がつかない (原則 #31)。文書が無いときに `0 0 0` と
 出さないのが `unexamined` を第一級の枝にした理由で、これが却下案 A との差である。
 
@@ -1573,11 +1579,9 @@ see `docs/STATE_TRANSITIONS.md` § `home`.
 
 - **ラベルは `label`、tooltip は `explain`** を使う。`Context ▾` の各項目は説明を**ラベルの下の 2 行目**に
   出す — タッチには hover が無い (原則 #13)。
-- **記号だけの表示には凡例を付ける。** 発見カウンタ `≈ ⚑ ◇` は狭い画面で記号だけになるので、ボタンの
-  title に 1 記号 1 行の凡例を載せ (マウス用)、精密ポインタの無い端末では、タップで開く要求パネルの
-  中身の最後にも同じ凡例を印刷する (`CounterLegend` — 記号 + 名前 + ⓘ。表は `src/view/DiscoveryLegend.js`
-  の 1 つ)。凡例は数を読まない (ADR-105)。未検査の `◌` はテンプレート一覧の 1 行が意味を述べ、その文は
-  ボタン自身と同じ UNEXAMINED の宣言 (`DiscoverySummary.js`) から読む (S-20)。
+- **記号だけで言わない。** ヘッダーの件数は `Unresolved n` と言葉で言い、押すと内訳の行が説明つきで出る
+  (ADR-272)。前は `≈ ⚑ ◇` に凡例を付けていたが、読まれなかった。未検査の `◌` は隣に言葉があり、
+  テンプレート一覧の 1 行も同じ UNEXAMINED の宣言 (`DiscoverySummary.js`) から意味を述べる (S-20)。
 - **内部の識別子を行に出さない。** Questions の行は規則 id (`R12:no-end-user`) と質問 ref (`oq_…`) ではなく、
   答えの種の言い方 (`end user` / `criteria` / `owner` …) を出す。
 - **実装の言葉を出さない。** ADR 番号・`BFF`・ポート番号・`pnpm` は画面に出さない。サーバが要る機能は

@@ -6,6 +6,7 @@ import { floorShowsContents } from '../../view/FloorSheet.js'
 import { answerGroups, checkNameInGroup } from '../../view/AnswerGroups.js'
 import { checkNumber, checkShort, countWords, decideWords, followingWords, formulaWords, knobRangeWords, proposalWords, provisionalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
 import { questionParts } from '../../view/TrialBarWords.js'
+import { drawnBoxWords } from '../../view/DrawnBoxWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { sameValues } from '../../context/ValueSets.js'
 import { canStand, FOR_SUPPLY } from '../../context/MachineNumbers.js'
@@ -20,6 +21,8 @@ import { useActingActor } from './ActorPicker.jsx'
 import { Slider, SLIDER_CSS, ValueField } from './TrialBar.jsx'
 import { BAR_WIDTH, inColumns, MARK, press, ValueBarShell } from './ValueBarShell.jsx'
 import { KpiShownWords } from './KpiShown.jsx'
+import { PlanOrders, Plans, PlanSays } from './Plans.jsx'
+import { askOrderWords, plansWords } from '../../view/PlanWords.js'
 import { Mark } from '../Chrome/Mark.jsx'
 import { useReducedMotion } from '../Feedback/FeedbackPrimitives.jsx'
 import { legWords, noCycleWords, paceWords, slipWords, touchWords } from '../../view/CycleWords.js'
@@ -76,6 +79,8 @@ function Bar({ bar }) {
       <Sets bar={bar} kept={kept} decided={bar.decided && !moved} narrow={narrow} callbacks={callbacks} />
       <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} onGroup={name => callbacks.onChooseGroup?.(name)} onSupply={() => callbacks.onChooseSupply?.()} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+        {bar.plans?.shown ? <Plans bar={bar} narrow={narrow} onTake={plan => callbacks.onTakePlan?.(plan)} /> : <>
+        <DrawnBox narrow={narrow} nameOf={ref => { const row = rows.find(r => r.ref === ref); return !row ? ref : row.requirement ? requirementShort(row).name : checkShort(row) }} callbacks={callbacks} />
         <div data-many-knobs style={inColumns(420)}>
           {bar.knobs.map(knob => (
             <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} following={followingWords(bar.following, knob.ref)} range={bar.ranges[knob.ref]} narrow={narrow} fixed={bar.fixed.includes(knob.ref)} onFix={() => callbacks.onFixValue?.(knob.ref)}
@@ -86,6 +91,7 @@ function Bar({ bar }) {
           {bar.holder && <Lying key={`${bar.holder.ref} ${bar.holder.arrangement}`} bar={bar} narrow={narrow} onLying={kind => callbacks.onLyingKind?.(kind)} onLean={lean => callbacks.onTrayLean?.(lean)} onSeed={seed => callbacks.onLyingSeed?.(seed)} onPlace={index => callbacks.onPlayPlace?.(index)} onEmpty={() => callbacks.onEmptyTray?.()} onTry={(ref, value) => callbacks.onMoveTried?.(ref, value)} />}
           {bar.numbers.length + bar.drives.length > 0 && <MachineNumbers numbers={bar.numbers} drives={bar.drives} narrow={narrow} onNumber={(path, value) => callbacks.onMachineNumber?.(path, value)} onPair={(path, id) => callbacks.onFrictionPair?.(path, id)} onConfirm={path => callbacks.onConfirmNumber?.(path)} onDrive={(ref, kind) => callbacks.onDriveKind?.(ref, kind)} />}
         </div>
+        </>}
       </div>
     </ValueBarShell>
   )
@@ -141,7 +147,7 @@ const onView = { boxSizing: 'border-box', padding: '2px 8px', borderRadius: '4px
 
 /**
  * The kept sets side by side, each with how many answers say yes (ADR-218); pressed, everything
- * turns to its values. `Keep` stands first and `Decide` last, where a new set does not move them.
+ * turns to its values. `Keep` and `Plans` stand first and `Decide` last, where a new set does not move them.
  */
 function Sets({ bar, kept, decided, narrow, callbacks }) {
   const actors  = useUIStore(s => s.context.actors) ?? []
@@ -152,7 +158,9 @@ function Sets({ bar, kept, decided, narrow, callbacks }) {
     <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
       <button type="button" data-keep-values disabled={!!kept} title={kept ? `These values are kept as ${kept.label}` : 'Keep these values to compare with others'}
         onClick={() => callbacks.onKeepValues?.(by || null)} style={{ ...button, ...(kept ? { color: COLOR.textSecondary, cursor: 'default' } : {}), width: '54px', fontWeight: 600 }}>{kept ? 'Kept' : 'Keep'}</button>
-      <div data-value-sets style={{ flex: 1, minWidth: 0, display: 'flex', gap: '5px', overflowX: 'auto', scrollbarWidth: 'none' }}>
+      <button type="button" data-plans-open aria-pressed={!!bar.plans?.shown} title={bar.plans?.shown ? 'Back to the values' : 'Find several plans that make every answer yes, and compare them'}
+        onClick={() => callbacks.onPlans?.()} style={{ ...button, width: '56px', fontWeight: 600, ...(bar.plans?.shown ? { borderColor: COLOR.textPrimary, background: COLOR.surfaceSunken } : {}) }}>Plans</button>
+      {bar.plans?.shown ? <PlanOrders bar={bar} narrow={narrow} onOrder={order => callbacks.onPlanOrder?.(order)} /> : <div data-value-sets style={{ flex: 1, minWidth: 0, display: 'flex', gap: '5px', overflowX: 'auto', scrollbarWidth: 'none' }}>
         {bar.sets.length === 0 && <span style={{ ...small, alignSelf: 'center' }}>Keep values here to compare them.</span>}
         {bar.sets.map(s => (
           <button key={s.ref} type="button" data-value-set={s.label} aria-pressed={s === kept} title={s.note || `Try the values kept as ${s.label}`} onClick={() => callbacks.onTakeSet?.(s.ref)}
@@ -160,9 +168,9 @@ function Sets({ bar, kept, decided, narrow, callbacks }) {
             <b>{s.label}</b> <span style={{ display: 'inline-block', minWidth: '5ch', fontVariantNumeric: 'tabular-nums' }}>{s.count ? `${s.count.yes} / ${s.count.asked}` : '…'}</span>
           </button>
         ))}
-      </div>
+      </div>}
       <button type="button" data-decide-open disabled={decided} aria-pressed={isChosen(bar, 'decide', 'decide')} title={decided ? 'These values are decided' : 'Decide on the values in the bar'}
-        onClick={() => callbacks.onChooseDecide?.()} style={{ ...button, width: '64px', fontWeight: 600, ...(decided ? { color: COLOR.textSecondary, cursor: 'default' } : { borderColor: COLOR.factTone }) }}>{decided ? 'Decided' : 'Decide'}</button>
+        onClick={() => callbacks.onChooseDecide?.()} style={{ ...button, width: '64px', marginLeft: 'auto', fontWeight: 600, ...(decided ? { color: COLOR.textSecondary, cursor: 'default' } : { borderColor: COLOR.factTone }) }}>{decided ? 'Decided' : 'Decide'}</button>
     </div>
   )
 }
@@ -336,6 +344,30 @@ function Meaning({ knob, places, formulas, onShow }) {
       {places.length === 0 ? 'Nothing in the 3D view stands by this value.' : <>Moves {places.map(p => <Name key={p.ref} thing={p} onShow={onShow} />)}</>}
       {formulas.map(f => <div key={f} data-formula>{f}</div>)}
     </div>
+  )
+}
+
+/**
+ * The box a thing may stand in, which the 3D view shows (ADR-270): how many of its places say yes, what
+ * says no most often, and its sides. The sides are the ranges of the sliders under it.
+ */
+function DrawnBox({ narrow, nameOf, callbacks }) {
+  const shown = useUIStore(s => s.context.drawnBox)
+  if (!shown) return null
+  const words = drawnBoxWords(shown, nameOf), button = { ...press(true), flex: 1, minHeight: narrow ? '44px' : '28px', padding: '2px 8px', fontSize: '12px', fontWeight: 600 }
+  return (
+    <section data-drawn-box={shown.ref} aria-label={`Where ${shown.name} may stand`} style={{ borderBottom: `1px solid ${COLOR.border}`, marginBottom: '4px', padding: '4px 0 8px', maxWidth: '640px' }}>
+      <div style={{ fontSize: '12px' }}><b>Where {shown.name} may stand on {shown.on}</b></div>
+      <div data-box-count style={{ fontSize: '12px', minHeight: '36px' }}>{words.count}</div>
+      <div style={{ ...small, display: 'flex', alignItems: 'center', gap: '5px' }}>
+        <i style={{ width: '10px', height: '10px', background: COLOR.factTone }} />all say yes<i style={{ width: '6px', height: '6px', marginLeft: '8px', background: COLOR.cautionTone }} />one says no. Press a mark to try it there.
+      </div>
+      <div style={{ display: 'flex', gap: '6px', margin: '6px 0' }}>
+        <button type="button" data-shrink-box disabled={!shown.mayShrink} onClick={() => callbacks.onShrinkBox?.()} style={{ ...button, ...(shown.mayShrink ? { borderColor: COLOR.factTone } : { color: COLOR.textSecondary, cursor: 'default' }) }}>{shown.mayShrink === 'around' ? 'Shrink around the yeses' : 'Shrink to where all say yes'}</button>
+        <button type="button" data-draw-box-again onClick={() => callbacks.onDrawBoxAgain?.()} style={button}>Draw it again</button>
+      </div>
+      <div data-box-sides style={{ ...small, fontVariantNumeric: 'tabular-nums' }}>{words.sides.map(s => <div key={s}>{s}</div>)}</div>
+    </section>
   )
 }
 
@@ -612,7 +644,8 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow, onChoose }) {
     : isChosen(bar, 'supply', 'supply') ? <div data-supply-says>{bar.supply?.places ? supplyWords(bar.supply) : bar.supply?.blockedBy ? `Not said yet: ${bar.supply.blockedBy.join(', ')}.` : 'Asking for every part…'}{doubtOfSupply && <div style={{ color: COLOR.cautionTone }}>{doubtOfSupply}</div>}</div>
     : knob ? <Meaning knob={knob} places={bar.places[knob.ref]} formulas={formulaWords(bar.following, knob.ref)} onShow={onShow} /> : null
   const deciding = isChosen(bar, 'decide', 'decide'), stopped = !deciding && why === null && bar.why
-  const proposal = proposalWords(bar)
+  const asks = !deciding && why === null && !stopped && bar.asksOrder, plans = plansWords(bar), triedPlan = !deciding && why === null && !stopped && bar.plans?.shown && bar.plans.list.find(p => sameValues(p.values, bar.values))
+  const proposal = plans === null ? proposalWords(bar) : { says: plans, changes: [], press: null }
   const button = (mark, words, onClick, color) => (
     <button type="button" {...mark} onClick={onClick} style={{ ...press(true), flexShrink: 0, borderColor: color, fontWeight: 600 }}>{words}</button>
   )
@@ -620,6 +653,8 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow, onChoose }) {
     <div data-many-words style={{ flexShrink: 0, height: WORDS_HEIGHT, boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: '10px', padding: '2px 4px 2px 8px', marginBottom: '2px', background: COLOR.surfaceSunken, borderRadius: '6px' }}>
       {deciding ? <DecideOnThese bar={bar} narrow={narrow} onDecide={(by, reason, condition) => callbacks.onDecideTogether?.(by, reason, condition)} /> : why !== null
         ? <div data-many-why style={{ ...small, flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto' }}>{why}</div>
+        : asks ? <div data-asks-order={asks} style={{ flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto', fontSize: '12px' }}>{askOrderWords(asks)}</div>
+        : triedPlan ? <PlanSays plan={triedPlan} bar={bar} />
         : stopped ? <div data-why-short style={{ flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto', fontSize: '12px', opacity: stopped.current ? 1 : 0.6 }}><b>Part {stopped.place + 1}:</b> {whyShort(stopped.why)}</div>
         : (
           <div data-many-proposal={bar.proposal.kind} style={{ flex: 1, minWidth: 0, maxHeight: '100%', overflowY: 'auto', fontSize: '12px' }}>
@@ -630,6 +665,7 @@ function Words({ bar, narrow, callbacks, onTake, onBack, onShow, onChoose }) {
       {set && button({ 'data-remove-set': set.label }, 'Remove', () => callbacks.onRemoveSet?.(set.ref), COLOR.border)}
       {check && poseClaimOf(check) !== null && button({ 'data-check-pose': '', disabled: !bar.told || bar.evidence?.kind === EVIDENCE.ASKING, title: 'Have another tool look at the pose the arm is shown in' }, 'Check pose', () => callbacks.onCheckPose?.(), COLOR.border)}
       {deciding || why !== null ? button({ 'data-why-close': '' }, 'Back', onBack, COLOR.border)
+        : asks ? <>{button({ 'data-keep-order': 'yes' }, 'Yes', () => callbacks.onKeepOrder?.(true), COLOR.factTone)}{button({ 'data-keep-order': 'no' }, 'No', () => callbacks.onKeepOrder?.(false), COLOR.border)}</>
         : stopped ? button({ 'data-why-all': '' }, 'All of it', e => e.currentTarget.closest('[data-many-bar]').querySelector('[data-why]')?.scrollIntoView({ block: 'start' }), COLOR.border)
         : proposal.saves ? button({ 'data-save-decided': '' }, proposal.press, () => callbacks.onExportCtxJson?.(), COLOR.factTone)
           : proposal.press && button({ 'data-take-proposal': '' }, proposal.press, onTake, COLOR.factTone)}

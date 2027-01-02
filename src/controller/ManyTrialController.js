@@ -13,6 +13,8 @@
  */
 import { TrialView } from '../view/TrialView.js'
 import { asksTheSame, sameValues, setLabel } from '../context/ValueSets.js'
+import { orderOf, orderToAsk } from '../context/PlanOrder.js'
+import { WAY, withPlan } from '../context/PlanSearch.js'
 import { startOf } from '../context/ManyTrial.js'
 import { armCheckPose } from '../context/SensingCheckOffers.js'
 import { openManyTrial } from '../service/ManyTrialClient.js'
@@ -33,8 +35,10 @@ import { CyclePlayer } from './CyclePlayer.js'
  *   hasCycle: boolean, answered: boolean, fixed: string[], requirements: object[], checks: object[], open: string[],
  *   ranges: Record<string, {ranges: {from: number, to: number}[], current: boolean}>,
  *   proposal: {kind: 'not_asked'}|{kind: 'searching'}|import('../context/TrialProposal.js').Found|import('../context/TrialProposal.js').None,
+ *   plans: {shown: boolean, from: import('../context/ManyTrial.js').Values, list: import('../context/PlanSearch.js').Plan[], looking: boolean, stopped: boolean}|null, order: import('../context/PlanOrder.js').PlanOrder, asksOrder: import('../context/PlanOrder.js').PlanOrder|null,
  *   sets: KeptSet[], holder: {ref: string, name: string, arrangement: string|null, seed: number, lean: import('../context/TrayLean.js').Lean|null}|null, supply: ((import('../context/SupplySurvey.js').Supply|{blockedBy: string[]}) & {current: boolean})|null, place: number|null, why: {place: number, current: boolean, why: import('../context/WhyNot.js').Why, changes: import('../context/WhyNot.js').Change[]|null}|null, emptying: {gone: number[], seconds: number|null, left: object[]|null}|null, told: boolean, decided: boolean, refusal: string|null, along: string[], chosen: {kind: 'answer'|'value'|'set'|'decide'|'supply'|'group', ref: string}|null, evidence: import('../context/PoseEvidence.js').Evidence|null, shown: string|null}} ManyBar
  *   `following` — the numbers the values decide by a formula; `numbers` — what only the real machine can tell; `drives` — what closes each jaw; `holder` — the tray the carried part lies in, `supply` — the part at every place it may lie at, `place` — the one of them the arm goes for, `why` — what stops that one, null while it is a yes or not told yet; `emptying` — the tray while one after another is taken: those `gone`, in how long, and `left` once no more can be; `moved` — the value somebody moved last, null when all were set at once; `hasCycle` — the document says where a part is put down, so a cycle can be played; `answered` — false until the first answers are in; `fixed` — the values somebody locked: nothing proposed moves them, nor a slider; `current` — false while a range is still the one of the values before;
+ *   `plans` — the plans that pass (ADR-273), found from the values `from`, in the order they were found; null = nobody asked, or the values were moved since; `shown` — they stand where the sliders do; `order` — the order of the document they are listed in; `asksOrder` — the order that would have put the plan just decided on first: asked whether to keep to it;
  *   `evidence` — what another tool says about the pose of the answer that is read about; null = nobody has asked (ADR-259)
  *   `told` — the answers are about these values, not the ones before; `decided` — the values it was opened with are decided and approved; `refusal` — what stands in the way of deciding on these values (ADR-219); `along` — what is decided along with them; `sets` — the kept sets of the document; `chosen` — the answer, the value, the set or the group of answers somebody pressed to read about; `shown` — the check whose pose the arm stands in
  */
@@ -63,7 +67,7 @@ export class ManyTrialController {
   constructor(deps) {
     this._deps = deps
     /** @type {{bar: ManyBar, client: ReturnType<typeof openManyTrial>, view: TrialView, run: number, tools: Map<string|null, object>, away: string[], doc: object, things: object[], frame: object|null, part: import('../view/CyclePartView.js').CyclePartView|null, lying: {places: object[]|null, goes: number|null, emptying: object|null, target: string|null, parts: import('../view/CyclePartView.js').CyclePartView[]}}|null} 0..1; `away` — the things drawn where they are tried instead; `doc` — the document the answers are about;
-     *  `things` — what the values move; `frame` — the moment of a cycle the arm is in; `part` — the part of that cycle, `0..1`; `next` — the part to take after the one in the hand, `asked` — for which it was asked; `lying` — the others in the tray, and the part that is not drawn while they are */
+     *  `things` — what the values move; `frame` — the moment of a cycle the arm is in; `part` — the part of that cycle, `0..1`; `finders` — the workers that look for plans, `0..2`, one for each way on from the first plan; `own` — the values somebody set themselves, and which of them last: what is proposed changes these, and `proposed` is what was; `next` — the part to take after the one in the hand, `asked` — for which it was asked; `lying` — the others in the tray, and the part that is not drawn while they are */
     this._on = null
     this._player = new CyclePlayer({
       ask: () => this._askCycle(),
@@ -87,12 +91,14 @@ export class ManyTrialController {
     const many = this._deps.ctxService.manyTrialOf()
     if (!many) return null
     const start = startOf(many.knobs)
-    const kept = Object.fromEntries(Object.entries(values ?? {}).filter(([ref]) => ref in start))
+    // A range drawn anew may leave a tried value outside (ADR-270): that one begins as decided.
+    const scales = new Map(many.knobs.map(k => [k.ref, k.scale])), kept = Object.fromEntries(Object.entries(values ?? {}).filter(([ref, v]) => ref in start && v >= scales.get(ref).from && v <= scales.get(ref).to))
     const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e.message), () => this._deps.inPlace())
     this._on = {
-      client, proof: openProof(), view: this._deps.createView(), run: 0, tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(), things: [], frame: null, part: null, next: null, asked: '', lying: { places: null, goes: null, emptying: null, target: null, parts: [] },
-      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, following: this._deps.ctxService.followingOf({ ...start, ...kept }), numbers: this._deps.ctxService.machineNumbersOf(), drives: this._deps.ctxService.jawDrivesOf(), moved: moved !== null && moved in start ? moved : null, hasCycle: cycleAsked(this._deps.ctxService.getDoc()) !== null, answered: false, fixed: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, holder: this._deps.ctxService.holderOfCarried(), supply: null, place: null, why: null, emptying: null, sets: [], told: false, ...this._deps.ctxService.standingOf(start, { ...start, ...kept }), chosen: null, evidence: null, shown: null },
+      client, proof: openProof(), view: this._deps.createView(), run: 0, finders: [], tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(), things: [], frame: null, part: null, next: null, asked: '', lying: { places: null, goes: null, emptying: null, target: null, parts: [] },
+      bar: { kind: 'many', knobs: many.knobs, places: many.places, start, values: { ...start, ...kept }, following: this._deps.ctxService.followingOf({ ...start, ...kept }), numbers: this._deps.ctxService.machineNumbersOf(), drives: this._deps.ctxService.jawDrivesOf(), moved: moved !== null && moved in start ? moved : null, hasCycle: cycleAsked(this._deps.ctxService.getDoc()) !== null, answered: false, fixed: [], requirements: [], checks: [], open: [], ranges: {}, proposal: NOT_ASKED, holder: this._deps.ctxService.holderOfCarried(), supply: null, place: null, why: null, emptying: null, sets: [], plans: null, order: orderOf(this._deps.ctxService.getDoc()), asksOrder: null, told: false, ...this._deps.ctxService.standingOf(start, { ...start, ...kept }), chosen: null, evidence: null, shown: null },
     }
+    this._on.own = { values: this._on.bar.values, moved: this._on.bar.moved, proposed: null }
     client.send(many.request)
     this._ask(this._on.bar.moved)
     this._on.bar.sets = this._keptSets()
@@ -123,7 +129,7 @@ export class ManyTrialController {
     on.doc = doc
     const sets = this._keptSets(), { chosen } = on.bar
     on.client.send({ kind: 'sets', sets })
-    on.bar = { ...on.bar, sets, chosen: chosen?.kind === 'set' && !sets.some(s => s.ref === chosen.ref) ? null : chosen }
+    on.bar = { ...on.bar, sets, order: orderOf(doc), chosen: chosen?.kind === 'set' && !sets.some(s => s.ref === chosen.ref) ? null : chosen }
     return on.bar
   }
 
@@ -147,7 +153,7 @@ export class ManyTrialController {
     const set = this._on?.bar.sets.find(s => s.ref === ref)
     if (!set) return
     if (sameValues(set.values, this._on.bar.values)) this.choose('set', ref)
-    else this._go(set.values, null, { kind: 'set', ref })
+    else this._go(set.values, null, { kind: 'set', ref }, { leavesPlans: false })
   }
 
   /** One value moved. @param {string} ref @param {number} value */
@@ -171,17 +177,90 @@ export class ManyTrialController {
   _fix(fixed) {
     this._on.bar = { ...this._on.bar, fixed }
     this._on.client.send({ kind: 'fix', fixed })
+    this._dropPlans()
   }
 
   /** The proposed values, tried like any other. */
   takeProposal() {
     const proposal = this._on?.bar.proposal
     const values = proposal?.kind === 'found' ? proposal.values : proposal?.kind === 'none' ? proposal.concession?.values : null
-    if (values) this._go(values, null)
+    if (values) this._go(values, null, undefined, { proposed: proposal.kind === 'found' })
   }
 
+  /**
+   * The plans that pass, where the sliders stand; pressed again, the sliders are back (ADR-273). They are looked for once, in
+   * two workers of their own, from the values somebody set themselves: a proposal taken before is the first of them.
+   */
+  pressPlans() {
+    const on = this._on
+    if (!on) return
+    const chosen = on.bar.chosen?.kind === 'set' ? on.bar.chosen : null
+    if (on.bar.plans) { this._show({ plans: { ...on.bar.plans, shown: !on.bar.plans.shown }, chosen }); return }
+    const { fixed, values } = on.bar, from = { ...on.own.values, ...Object.fromEntries(fixed.map(ref => [ref, values[ref]])) }
+    const asked = { kind: /** @type {const} */ ('plans'), run: 1, values: from, moved: on.own.moved, fixed, proposed: fixed.every(ref => on.own.proposed?.[ref] === from[ref]) ? on.own.proposed : null }
+    const open = (/** @type {(reply: import('../context/ManyTrialSession.js').Reply) => void} */ told) => {
+      const finder = openManyTrial(reply => { if (this._on?.finders.includes(finder)) told(reply) }, e => this._deps.failed(e.message), () => this._deps.inPlace())
+      on.finders.push(finder)
+      finder.send(this._deps.ctxService.askingRequest())
+      return finder
+    }
+    const done = (/** @type {ReturnType<typeof openManyTrial>} */ finder, /** @type {boolean} */ stopped) => {
+      finder.close()
+      on.finders = on.finders.filter(f => f !== finder)
+      const { plans } = on.bar
+      this._show({ plans: { ...plans, looking: on.finders.length > 0, stopped: plans.stopped || stopped } })
+    }
+    let first = /** @type {import('../context/PlanSearch.js').Plan|null} */ (null)
+    const roomier = open(reply => {
+      if (reply.kind === 'plan') {
+        this._addPlan(reply.plan)
+        if (first) return
+        first = reply.plan
+        faster.send({ ...asked, ways: [WAY.FAST], first })
+      } else if (reply.kind === 'plans') {
+        if (!first) done(faster, false)   // no way on from nothing
+        done(roomier, reply.stopped)
+      }
+    })
+    const faster = open(reply => {
+      if (reply.kind === 'plan') this._addPlan(reply.plan)
+      else if (reply.kind === 'plans') done(faster, reply.stopped)
+    })
+    roomier.send({ ...asked, ways: [WAY.ROOM] })
+    this._show({ plans: { shown: true, from, list: [], looking: true, stopped: false }, asksOrder: null, chosen })
+  }
+
+  /** A plan is tried like any other values. @param {import('../context/PlanSearch.js').Plan} plan */
+  takePlan(plan) { if (this._on && !sameValues(plan.values, this._on.bar.values)) this._go(plan.values, null, null, { proposed: true, leavesPlans: false }) }
+
+  /** @param {import('../context/PlanSearch.js').Plan} plan */
+  _addPlan(plan) {
+    const { plans, values } = this._on.bar
+    this._show({ plans: { ...plans, list: withPlan(plans.list, plan, p => sameValues(p.values, values)) } })
+  }
+
+  /** They were about other values, or about others being fixed. */
+  _dropPlans() {
+    for (const finder of this._on.finders ?? []) finder.close()
+    if (this._on.own) this._on.own.proposed = null
+    this._on.finders = []
+    this._on.bar = { ...this._on.bar, plans: null }
+  }
+
+  /** The order that puts the plan in the bar first, where the one in use does not; null = nothing to ask. */
+  orderToAsk() {
+    const { plans, values, order } = this._on?.bar ?? {}
+    return plans ? orderToAsk(plans.list, plans.list.find(p => sameValues(p.values, values)), order) : null
+  }
+
+  /** Ask whether to keep to this order from now on; null = it was answered. @param {import('../context/PlanOrder.js').PlanOrder|null} order */
+  askOrder(order) { if (this._on && this._on.bar.asksOrder !== order) this._show({ asksOrder: order, chosen: null }) }
+
+  /** All of these at once, and what is read about then. @param {import('../context/ManyTrial.js').Values} values @param {string|null} answer  an answer's ref */
+  tryThese(values, answer) { if (this._on) this._go(values, null, answer === null ? null : { kind: 'answer', ref: answer }) }
+
   /** Back to the values it was opened with. */
-  startAgain() { if (this._on) this._go(this._on.bar.start, null) }
+  startAgain() { if (this._on) this._go(this._on.bar.start, null, undefined, { leavesPlans: false }) }
 
   /**
    * An answer was pressed: its reasons are said, and the arm takes its pose if it has one. Or a value:
@@ -365,6 +444,7 @@ export class ManyTrialController {
     if (!this._on) return
     this._player.stop()
     this._on.client.close()
+    for (const finder of this._on.finders) finder.close()
     this._on.proof.close()
     for (const part of this._on.lying.parts) part.dispose()
     this._on.view.dispose()
@@ -372,12 +452,17 @@ export class ManyTrialController {
     this._on = null
   }
 
-  /** @param {ManyBar['chosen']} [chosen]  what is read about from here on; a set is let go when its values are left */
-  _go(values, moved, chosen = this._on.bar.chosen?.kind === 'set' ? null : this._on.bar.chosen) {
+  /**
+   * @param {ManyBar['chosen']} [chosen]  what is read about from here on; a set is let go when its values are left
+   * @param {{proposed?: boolean, leavesPlans?: boolean}} [how]  `proposed` — the values are an answer to those somebody set, which stay what plans are found from
+   */
+  _go(values, moved, chosen = this._on.bar.chosen?.kind === 'set' ? null : this._on.bar.chosen, { proposed = false, leavesPlans = !proposed } = {}) {
+    if (!proposed) this._on.own = { values, moved, proposed: null }
+    if (leavesPlans) this._dropPlans()
     const { bar } = this._on
     // A knob's range depends on the others only: moving one leaves its own as it is.
     const ranges = Object.fromEntries(Object.entries(bar.ranges).map(([ref, r]) => [ref, { ...r, current: r.current && ref === moved }]))
-    this._on.bar = { ...bar, values, evidence: null, following: this._deps.ctxService.followingOf(values), moved, ranges, proposal: NOT_ASKED, supply: bar.supply && { ...bar.supply, current: false }, why: bar.why && { ...bar.why, current: false }, emptying: bar.emptying && NOTHING_GONE, chosen, told: false, ...this._deps.ctxService.standingOf(bar.start, values) }
+    this._on.bar = { ...bar, values, evidence: null, following: this._deps.ctxService.followingOf(values), moved, ranges, proposal: NOT_ASKED, asksOrder: null, supply: bar.supply && { ...bar.supply, current: false }, why: bar.why && { ...bar.why, current: false }, emptying: bar.emptying && NOTHING_GONE, chosen, told: false, ...this._deps.ctxService.standingOf(bar.start, values) }
     this._ask(moved)
     this._deps.setBar(this._on.bar)
   }
@@ -417,6 +502,7 @@ export class ManyTrialController {
     } else if (reply.kind === 'range') {
       this._show({ ranges: { ...on.bar.ranges, [reply.ref]: { ranges: reply.ranges, current: true } } })
     } else {
+      if (reply.proposal?.kind === 'found' && on.own.values === on.bar.values) on.own.proposed = reply.proposal.values
       this._show({ proposal: reply.proposal ?? NOT_ASKED })
     }
   }

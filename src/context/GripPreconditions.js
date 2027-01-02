@@ -97,7 +97,7 @@ export function judgeHolds(p, layout, armOf, { enclosed, holds } = { enclosed: [
   /** What both answers say; `ok` / `okAt` / `example` / `stopped` are of the place the answer is about. */
   const detailOf = (/** @type {object} */ survey, more = {}) => ({ ways: grips.length, asked, isCup, ...survey, ...said, ...more })
 
-  const fits = judgeHandFits({ hand: { ref: r.tcpRef, ...r.hand }, target, gripDepth: isCup ? null : p.gripDepth })
+  const fits = handFitsFor(p, { r, target, isCup })
   if (!fits.pass) return { pass: false, violations: fits.violations, detail: { ...detailOf(NOTHING_ASKED), at: AT.PICK } }
 
   const pick = ask(grips, target)
@@ -124,6 +124,22 @@ export function judgeHolds(p, layout, armOf, { enclosed, holds } = { enclosed: [
   return { pass: false, detail, violations: other > 0
     ? [{ kind: 'no_shared_grip', robot: p.robot, target: p.target, place: p.place, atPick: pick.ok, atPlace: other }, ...failed.violations] : failed.violations }
 }
+
+/** What two checks about holding have to ask alike for the answer to one to say something about the other. */
+const ASKED_ALIKE = Object.freeze(['robot', 'target', 'gripDepth', 'preGraspDistance', 'clearance', 'peopleClearance'])
+/**
+ * Does a yes to this carrying say yes to this check as well? The carrying is found with a way to hold that works at both ends, each
+ * asked as `can_grip` and `can_place` ask it. Left to ask is `handTakes`, which the carrying does not. @param {object} p @param {object} carry
+ */
+export const isPartOfCarry = (p, carry) => (p.kind === 'can_grip' || (p.kind === 'can_place' && p.place === carry.place)) && carry.kind === 'can_carry' &&
+  ASKED_ALIKE.every(key => JSON.stringify(p[key]) === JSON.stringify(carry[key]))
+
+/** The first thing `judgeHolds` asks: does the hand open wide enough, with fingers long enough? @param {object} p @param {object} layout @param {(modelId: string) => import('./ArmPreconditions.js').Arm} armOf */
+export function handTakes(p, layout, armOf) {
+  const read = readHold(p, layout, armOf, { enclosed: [] })
+  return !read.blockedBy && handFitsFor(p, /** @type {any} */ (read)).pass
+}
+const handFitsFor = (p, { r, target, isCup }) => judgeHandFits({ hand: { ref: r.tcpRef, ...r.hand }, target, gripDepth: isCup ? null : p.gripDepth })
 
 /** One of the two places, as the survey is asked about it. */
 const placeAsked = (p, { target, r, arm, obstacles }, grips, { center, rotation }) => ({

@@ -241,7 +241,11 @@
       "kpi": {
         "name": "resolution",
         "expr": "6038 / v_picture_distance",
-        "unit": "px/mm"
+        "unit": "px/mm",
+        "shows": {
+          "picture": "pixels_per_mm",
+          "check": "a_camera_sees"
+        }
       },
       "criterion": {
         "op": ">=",
@@ -267,7 +271,11 @@
       "kpi": {
         "name": "view width",
         "expr": "0.405 * v_picture_distance",
-        "unit": "mm"
+        "unit": "mm",
+        "shows": {
+          "picture": "view_width",
+          "check": "a_camera_sees"
+        }
       },
       "criterion": {
         "op": ">=",

@@ -84,7 +84,7 @@ pnpm dev:stack                                          # core API + BFF + Vite
 - **Lay out a work cell** — start from process-layout templates; place zones, routes and frames; declare how things relate to each other
 - **Ask a robot** — declare a part, a gripper and a camera, and the grasp-search backend answers where and how the robot can pick it — and *why not* when it can't, with a 3D replay
 - **Decide values by trying them** — move one value or several, see at once which checks say yes, then approve; who approved, when and on what condition stays in the file
-- **Let an AI look for values** — connect Claude to the [MCP server](mcp/README.md); it tries values against every check and leaves proposals in a copy of your file, and you compare and decide in the app
+- **Let an AI look for values** — connect Claude to the [MCP server](mcp/README.md); it tries values, the hands, cameras and arms of the equipment list, and other places for the things you allow to move, against every check and leaves proposals in a copy of your file, and you compare and decide in the app
 - **Save and hand on** — keep the project as a file, or export the shapes as STEP and the flow of parts as a diagram
 - **Generate scenes from a file** — a declarative Layout DSL with a CLI, a REST API and an optional natural-language front end ([ADR-045](docs/adr/ADR-045-external-layout-api.md))
 

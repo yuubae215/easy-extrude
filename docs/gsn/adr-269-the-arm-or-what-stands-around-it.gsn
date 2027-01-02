@@ -1,0 +1,169 @@
+GOALS adr269_the_arm_or_what_stands_around_it
+
+goal TheArmOrThePlacesAreTried
+uuid d954e667-3949-497e-ab28-2de4d4ed483b
+summary "ADR-269 は L_blind を下げる: アームの機種か、人が許した置き場所のどちらを変えれば済むかを、試して答える"
+state Approved
+labels schema-adr, adr-269, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-269-the-arm-or-what-stands-around-it.md"
+
+    context PlacesCouldNotBeTried
+    uuid 7ecf6db9-2691-440f-afc9-09008a2cdcdf
+    summary "現状: AI は人が先に値にした位置しか動かせず、アームが届かない時に次の手が無い (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 61eb1e55-0f96-4ed5-a6e9-d6d071015909
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid a7c1ae35-475a-430c-b339-697c1e73d184
+        summary "結論まで安く速く着く: 置き場所を値にするだけで、今ある探し方と検査がそのまま使えるかを先に試す"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid f6e3d54e-6ab8-48d5-9470-a5fabf72eae9
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 2c4f8df5-5195-4654-98c7-b9e0b2b984f7
+                summary "1 段で、届かないセルが、許した物を動かすだけで全部はいになる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 10c08deb-2970-4449-9b4d-cb256239e7d8
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 50a41fab-088a-4656-b4a5-d6da8cfdb44b
+                    summary "コンベヤを遠ざけたセルで、許した物だけが動いて全部はいになることを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid c2dab446-aa99-4d98-a72f-4487e3e705d1
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid f25f77e7-6b1d-4b76-8191-827ea62a511f
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid b590a9a8-7773-4376-abf4-0381cb94f27c
+                summary "アームの入れ替えでは、リストに無い加速の上限を引き継がない"
+                labels decision-D1
+
+                    context D1Form
+                    uuid b26d814a-28d7-4c05-abfe-e67dd2b3e78f
+                    summary "一般形: 前提の無い数は答えない"
+
+                    justification D1Rejected
+                    uuid 3c525982-57f8-4939-b63c-62b6b9711557
+                    summary "却下: 前の数のまま答えて印を付ける — はいの数に入って伝わる"
+
+                    solution D1Evidence
+                    uuid 3cd834ff-6d89-46f0-b33a-0bcb1e10367c
+                    summary "UR20 に替えると上限が消え、UR5e のままなら残ることを問う"
+                    artifacts
+                    - "src/context/EquipmentTrial.test.js"
+
+                goal D2Decision
+                uuid 02e323c9-f898-4bfc-b84c-46fc8cd92e40
+                summary "動かす物と範囲は、毎回の問いに人の言葉で入れる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid bb8d1feb-b3ee-4cc2-86c7-39f34c3e4c9e
+                    summary "一般形: 渡された権限の中だけで動く"
+
+                    justification D2Rejected
+                    uuid dc800928-c454-4ce9-81e1-b75ff636bf68
+                    summary "却下: 動かせる物を AI が推し量る — 動かせない物の案が出る"
+
+                    solution D2Evidence
+                    uuid e6fe3e9b-9417-49b7-94d3-ecc080abaa5a
+                    summary "許した物だけが変わり、範囲の外が断られることを問う"
+                    artifacts
+                    - "src/McpServer.test.js"
+
+                goal D3Decision
+                uuid 3c560ec8-2269-44e4-992e-e15905ebeebe
+                summary "許された動きは、値として文書に入れる"
+                labels decision-D3, not-homomorphic
+
+                    context D3Form
+                    uuid 27475e5e-60d1-4553-90b2-0fd064299f90
+                    summary "一般形: 新しい自由度を、今ある変数の形にそろえる。崩れ: 動きは平行だけで、向きは値にしない"
+
+                    justification D3Rejected
+                    uuid 891d414b-64e8-4cef-8a1d-bb6552e77383
+                    summary "却下: 配置だけの探し方を別に作る — 画面で同じ物を動かせない"
+
+                    solution D3Evidence
+                    uuid 9202145d-5b35-4239-8c09-a51be3ef2e74
+                    summary "0 で何も動かず、載る物が一緒に動くことを問う"
+                    artifacts
+                    - "src/context/PlaceTrial.test.js"
+
+                goal D4Decision
+                uuid 78cbc5c0-6728-4725-ab86-250bd7c4ab49
+                summary "近づきうる物との間に 10 mm のすき間を求める"
+                labels decision-D4
+
+                    context D4Form
+                    uuid 179fe043-3045-418d-a8f4-0df1c7bf0161
+                    summary "一般形: 動ける範囲を広げる時は、守る条件も足す"
+
+                    justification D4Rejected
+                    uuid 10749f02-0830-4b7b-95b6-1d107cdead62
+                    summary "却下: 見つけた後に人が目で見る — めり込んだ案が全部はいで届く"
+
+                    solution D4Evidence
+                    uuid 318a2b1c-734a-4947-833b-45987b843279
+                    summary "近づく時だけ検査が足され、今近い所は今の近さになることを問う"
+                    artifacts
+                    - "src/context/PlaceTrial.test.js"
+
+                goal D5Decision
+                uuid 8dfe697b-8ac4-44a1-b932-33e83de7762a
+                summary "載っている物は台から出ず、置き去りにもしない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 83003b73-d64f-4fb8-9b82-56da00cbb0cc
+                    summary "一般形: 支える物と支えられる物の関係を保つ"
+
+                    justification D5Rejected
+                    uuid bd39a7e2-fe2d-4500-8264-d6cb99bfd188
+                    summary "却下: 何も言わずに範囲を切る — 頼んだ範囲を全部見たと読まれる"
+
+                    solution D5Evidence
+                    uuid dc74cdd4-894f-4b62-b4e2-3fdc3fdea49c
+                    summary "切った範囲が返ること、置き去りの頼み方が断られることを問う"
+                    artifacts
+                    - "src/context/PlaceTrial.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 8dc0af89-7f89-4c01-9023-27786884dc54
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid ff8afe44-de12-4bfa-a626-91d0a13abd56
+            summary "残しと崩れごとに論じる"
+
+                goal NothingIsTurned
+                uuid a6e1a623-3742-4719-84ca-36de418a957d
+                summary "向きを変えた置き方は探さないことを受け入れる"
+                labels from-D3, accepted-break
+
+                    assumption ReopenWhenATurnIsNeeded
+                    uuid e4d72dae-a060-4066-8bcc-63eb921de532
+                    summary "開き直す条件: 物の向きを変えないと解けない案件が出た"
+
+                    solution ItIsWrittenDown
+                    uuid dc1d1103-9b1b-4d74-80ef-4bf3ff2ccc9e
+                    summary "ADR-269 が、払うものとして書く"
+                    artifacts
+                    - "docs/adr/ADR-269-the-arm-or-what-stands-around-it.md"

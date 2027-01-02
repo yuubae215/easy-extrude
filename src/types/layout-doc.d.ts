@@ -410,6 +410,63 @@ export interface Entity {
    * ADR-264: the name of a finer shape drawn over this box (`src/domain/bodyLooks.js`). A picture only: the checks and the STEP export read the box. It is drawn where the box has the size the look was made for; otherwise, and for a name the program does not know, the box is drawn. Absent = the box.
    */
   look?: string;
+  /**
+   * ADR-271: a tray as its drawing has it, as it was measured (mm), and the sides it is pushed against. `dimensions`, `innerDimensions` and `position` are written from it: outside the widest measured place, inside the narrowest, the stops and the bottom staying. Each is measured at the end towards minus, in the middle and at the end towards plus (W along y, D and H along x); a place nobody measured is left out. Only on a Solid with `innerDimensions`.
+   */
+  tray?: {
+    drawing: {
+      outer: {
+        x: number;
+        y: number;
+        z: number;
+      };
+      inner: {
+        x: number;
+        y: number;
+        z: number;
+      };
+    };
+    measured?: {
+      outer?: {
+        x?: {
+          low?: number;
+          middle?: number;
+          high?: number;
+        };
+        y?: {
+          low?: number;
+          middle?: number;
+          high?: number;
+        };
+        z?: {
+          low?: number;
+          middle?: number;
+          high?: number;
+        };
+      };
+      inner?: {
+        x?: {
+          low?: number;
+          middle?: number;
+          high?: number;
+        };
+        y?: {
+          low?: number;
+          middle?: number;
+          high?: number;
+        };
+        z?: {
+          low?: number;
+          middle?: number;
+          high?: number;
+        };
+      };
+    };
+    stops?: {
+      x?: "low" | "high";
+      y?: "low" | "high";
+    };
+  };
   innerDimensions?: Vec31;
 }
 export interface Vec3 {

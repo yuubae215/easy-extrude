@@ -29,7 +29,7 @@
 import { inverseKinematics, isWristSingular, withinJointLimits, wrapAngle } from './urKinematics.js'
 import { continueFrom, NO_MOVE, stopBetween, whyNoPose } from './cannotMove.js'
 import { flangeTarget } from './graspPoseGauge.js'
-import { posedParts, selfHit, touches, looksTheSameTurned } from './armBody.js'
+import { posedParts, selfHit, ballOf, touches, looksTheSameTurned } from './armBody.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { mmToM, mToMM } from '../domain/worldUnits.js'
 
@@ -305,9 +305,13 @@ function solutionsAt(o, point, from, back, roll) {
  * part either; `mayTouchPart` (the tool, once it is there) may.
  */
 export function firstHit(o, avoidsPart, mayTouchPart) {
+  // `touches` once more with its first proof, the two balls, worked out once for each: nearly everything ends there.
+  const parts = [...avoidsPart, ...mayTouchPart], balls = parts.map(ballOf)
   for (const obs of o.obstacles) {
-    for (const list of [avoidsPart, mayTouchPart]) for (const p of list) {
-      if (touches(p, obs.box, obs.clearance ?? o.clearance)) return { by: obs.ref, part: p.part }
+    const { box } = obs, [x, y, z] = box.center, clearance = obs.clearance ?? o.clearance, ball = ballOf(box)
+    for (let i = 0; i < parts.length; i++) {
+      const c = parts[i].center, dx = x - c[0], dy = y - c[1], dz = z - c[2], r = balls[i] + ball + clearance
+      if (dx * dx + dy * dy + dz * dz <= r * r && touches(parts[i], box, clearance)) return { by: obs.ref, part: parts[i].part }
     }
   }
   for (const p of avoidsPart) if (touches(p, o.target.box)) return { by: o.target.ref, part: p.part }

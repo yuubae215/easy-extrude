@@ -1,0 +1,163 @@
+GOALS adr272_what_is_unresolved_is_one_word_and_one_number
+
+goal WhatIsLeftIsReadAndReached
+uuid 5b7a6e1d-1164-47cd-9ca5-783fa257b1ce
+summary "ADR-272 は P(operate) を上げる: 片付いていない物がいくつあるかが読め、押せば片付ける画面に着く"
+state ToBeDeveloped
+labels schema-adr, adr-272, term-p-operate, change-presentation
+artifacts
+- "docs/adr/ADR-272-what-is-unresolved-is-one-word-and-one-number.md"
+
+    context TheSignsWereNotRead
+    uuid b163391b-999f-489e-a95b-d0258a07b9fc
+    summary "現状: 記号 3 つと数で出していて、当事者は押しても意味が分からず、使っていなかった (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 7243393c-8d69-4443-900f-ca9c581aa1f7
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid 8bc64516-98ba-427e-8851-58419c728f45
+        summary "結論まで安く速く着く: 言葉の形を当事者に聞いてから、ある部品だけで作る"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid d6051278-3a45-443d-be57-a93887d7521f
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid dd49aac3-c79d-432e-a16f-2ea6c209e8b2
+                summary "1 段で、読む・押す・片付けるタブに着くが、スマホの幅で通ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 6de9345b-2777-4fa0-bdbf-5c33c3ae9774
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 5c8f564b-0d46-49e4-a3e2-da331ae89b86
+                    summary "行の和がヘッダーの数になり、どの行にも行き先があることを問う"
+                    artifacts
+                    - "src/view/OpenItems.test.js"
+
+                goal StageTrial
+                uuid d4fd7365-6377-4bf6-b693-76e7db445414
+                summary "当事者が自分のスマホで見て、何の数かが押す前に分かり、押した先で何をするかも分かる"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 1c8bd01f-2aab-4087-af98-da86baefe10d
+                    summary "工数: 見積 当事者 2 分"
+
+                    assumption ReadTheNumberOnThePhone
+                    uuid 9eff03ae-2401-41f8-a022-edf92c5fa1c7
+                    summary "当事者の実利用待ち: 見本のセルをスマホで開き、Unresolved の数を押して、3 つの行の意味が分かるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-24"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid ea9201b4-fe65-4d89-9c88-310e668c1970
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid a8474ab2-bdaa-40a6-bddf-946b6b7b2659
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid d9c55997-2e09-4e4c-bea5-16c757eac275
+                summary "ヘッダーは言葉 1 つと数字 1 つで言う"
+                labels decision-D1
+
+                    context D1Form
+                    uuid c6947d25-675d-4881-9cd9-52fc10ba4cb4
+                    summary "一般形: 受信箱の未読の数。押すまでは量だけを言う"
+
+                    justification D1Rejected
+                    uuid ac316bc8-aeb3-48b9-ba30-435f15fe2c5c
+                    summary "却下: 言葉を 3 つ並べる — スマホのヘッダーに入らない"
+
+                    solution D1Evidence
+                    uuid 5b3a0461-000c-47de-a182-9e8455f871b3
+                    summary "記号に戻らないことを問う"
+                    artifacts
+                    - "src/GlossaryCensus.test.js"
+
+                goal D2Decision
+                uuid 435439f5-cf48-4ebb-9aed-6b8bc4473ffc
+                summary "1 つの物は 1 回だけ数え、行の和がヘッダーの数になる"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 375d2d32-9921-495c-9511-6f8d234a4e06
+                    summary "一般形: 集合の和の大きさは、重なりを引いて数える"
+
+                    justification D2Rejected
+                    uuid f3d530fd-da8f-4a11-84ef-526cb0fcf4d3
+                    summary "却下: 3 つの数をそのまま足す — 上げた衝突が 2 つになる"
+
+                    solution D2Evidence
+                    uuid 32966bba-51dd-41d5-961c-26192e2c8499
+                    summary "上げる前と後で合計が同じことを問う"
+                    artifacts
+                    - "src/command/ProposalCommands.test.js"
+
+                goal D3Decision
+                uuid da632986-68b5-4a60-8d57-9b9aa6d12a8e
+                summary "数えるのは衝突、決定待ちの変更、答えていない質問"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 7b6d481e-a512-449a-895f-a749b7afb07e
+                    summary "一般形: 「残り 0」は、残りの全部を数えた時だけ言える"
+
+                    justification D3Rejected
+                    uuid 86f51c6c-fb3e-474c-8663-7029d1c65620
+                    summary "却下: 持ち主の無い要求だけを数える — 質問が残っていても 0 と言う"
+
+                    solution D3Evidence
+                    uuid 227f2fa9-bfa2-4c03-b90b-48db32072315
+                    summary "質問だけの文書で 0 と言わないことを問う"
+                    artifacts
+                    - "src/view/OpenItems.test.js"
+
+                goal D4Decision
+                uuid 97b0cb7e-4bae-471b-972d-a513709f9d55
+                summary "押すと行が出て、行は片付けるタブを開く"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid 3877e3b2-2d16-4fd5-9458-8f7332192623
+                    summary "一般形: 要約から明細へ、明細から作業の場所へ。崩れ: 前は数から 1 回でパネルが開いたが、行を選ぶ 1 回が増える"
+
+                    justification D4Rejected
+                    uuid 5eba8640-b914-4084-9ec4-023fa95df079
+                    summary "却下: 説明を吹き出しに置く — スマホで読めない"
+
+                    solution D4Evidence
+                    uuid 6cf9bbb2-1b50-4db9-97c2-5f22f409fd7d
+                    summary "行を押すとそのタブに着くことを問う"
+                    artifacts
+                    - "e2e/open-items-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid d87d2e66-0ff5-4a6b-83a5-92ee40d53bf3
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 9cc8eb05-a567-4e82-b0aa-4a01bec68130
+            summary "残しと崩れごとに論じる"
+
+                goal OneMorePressToThePanel
+                uuid 7ab01a08-95e9-4050-b15d-5f59c93e0a44
+                summary "ヘッダーの数から要件パネルへは 1 回多く押すことを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenThePressIsInTheWay
+                    uuid edbaeeb3-2d3b-42df-92d6-fabd9cb55a98
+                    summary "崩れを開き直す条件: 当事者が、行を選ぶのが手間だと言った"
+
+                    solution ItIsWrittenDown
+                    uuid a62cc187-e86f-4558-aeb9-8a07af63ee3d
+                    summary "ADR-272 が、払うものとして書く"
+                    artifacts
+                    - "docs/adr/ADR-272-what-is-unresolved-is-one-word-and-one-number.md"

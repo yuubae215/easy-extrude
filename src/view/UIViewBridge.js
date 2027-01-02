@@ -351,6 +351,7 @@ export class UIViewBridge {
       bodySize:             options.bodySize            ?? null,
       sketchSize:           options.sketchSize          ?? null,
       innerSize:            options.innerSize           ?? null,
+      tray:                 options.tray                ?? null,
       sizeEditable:         options.sizeEditable        ?? false,
       turnedBy:             options.turnedBy            ?? null,
       name, description,

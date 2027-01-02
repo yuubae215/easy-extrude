@@ -140,12 +140,16 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'flow-node', group: 'What moves where', want: 'Say that something is a pallet, a conveyor or a machine',
     steps: f => [`${properties(f)}.`, 'Open [Declarations] and find [Flow node].'], go: GO_PROPERTIES },
 
+  { id: 'tray-measured', group: 'Check', want: 'Check with the tray as it was measured',
+    steps: f => [`${properties(f)}.`, 'Press [Enter measured sizes and stops].', 'Choose a size. The picture shows where 1, 2 and 3 are measured, and so does the tray in the 3D view. Leave empty what nobody measured.', 'On the second picture, press the sides it is pushed against. They stay, and its middle moves.'], go: GO_PROPERTIES },
+  { id: 'draw-range', group: 'Check', want: 'Find where a thing may stand',
+    steps: f => [`${properties(f)}.`, 'Press [Draw where it may stand].', 'Drag a rectangle for its middle. Pull an arrow to give what it stands on a range of heights.', 'Green: every answer is yes there. Press a mark to try it. [Shrink to where all say yes] makes the range smaller.'], go: GO_PROPERTIES },
   { id: 'grasp', group: 'Check', want: 'Ask whether the robot can pick a part up',
     steps: () => ['Select the robot.', 'Press [Grasp candidates…] under [Checks] in [Properties].'], go: GO_PROPERTIES },
   { id: 'gap', group: 'Check', want: 'Ask whether two things stand far enough apart',
     steps: () => ['Select one of them.', 'Under [Checks] in [Properties], choose the other one below [How much room is there to another box?].', 'Type how many mm there have to be.'], go: GO_PROPERTIES },
   { id: 'checks', group: 'Check', want: 'See what does not pass',
-    steps: () => ['[Checks] in [Properties] has the answers for what is selected.', 'The numbers at the top right count conflicts, items to decide and values with no owner. Press them to open it.'], go: GO_PROPERTIES },
+    steps: () => ['[Checks] in [Properties] has the answers for what is selected.', '[Unresolved] at the top right counts conflicts, changes to decide and questions to answer. Press it to see them, and press a line to go there.'], go: GO_PROPERTIES },
 
   { id: 'require', group: 'Requirements', want: 'Write down what the cell has to do',
     steps: f => [`${more(f, '[Start]')} → [Guided intake (wizard)] asks one question at a time.`, `[Collect the criteria (end users)] asks each person when they would be content.`] },

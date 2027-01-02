@@ -127,7 +127,7 @@ export function raiseGuards(ctx, conflictRef, { inConflict, settled }) {
   return { ok: reasons.length === 0, reasons, openItem, supersedes: closed.at(-1)?.ref ?? null, settled }
 }
 
-/** How many rows of the projected agenda still await a decision — the header's ⚑ and the Floor tab's badge. */
+/** How many rows of the projected agenda still await a decision — the header's count and the Floor tab's badge. */
 export function openAgendaCount(rows) {
   return (rows ?? []).filter(r => r.state === AGENDA_STATE.OPEN).length
 }
@@ -416,26 +416,32 @@ export function projectAgenda(ctx, validatorResult = {}) {
 }
 
 /**
- * The three counters the header carries (D4). They are **not summed**: an
- * unresolved conflict does not go away if everyone ignores it, while an ignored
- * proposal simply leaves the current value standing. Opposite urgencies read as
- * one number would be a lie in whichever direction the reader guessed.
+ * What is left to resolve, counted by kind (D4). The header prints their sum as one number and
+ * the kinds in words behind it (ADR-272, `view/OpenItems.js`); `raised` is what the sum needs to
+ * count a conflict once, since a raised one is both an open conflict and an open item.
  *
  * Zero is displayed, not hidden (PHILOSOPHY #15 / #31).
  *
  * @param {ContextDoc} ctx
  * @param {{conflicts?: object[]}|null|undefined} validatorResult
- * @param {{openConflicts: number, undeclaredOwners?: number}} counts — `openConflicts`
- *   is read by the caller through `isSettled` (#483): R6 keeps deriving a conflict
+ * @param {{openConflicts: string[], undeclaredOwners: number, questions: number}} counts —
+ *   `openConflicts` (refs) is read by the caller through `isSettled` (#483): R6 keeps deriving a conflict
  *   after its decision is approved, so the raw list is not what is left to resolve
- * @returns {{conflicts: number, agenda: number, unowned: number}}
+ * @returns {{conflicts: number, raised: number, agenda: number, questions: number, unowned: number}}
+ *   `unowned` is the part of `questions` that asks for an owner
  */
 export function agendaCounters(ctx, validatorResult, counts) {
-  if (!Number.isInteger(counts?.openConflicts)) throw new Error('[Agenda] agendaCounters needs openConflicts — a missing count is not 0 (PHILOSOPHY #31)')
+  if (!Array.isArray(counts?.openConflicts) || !Number.isInteger(counts.questions) || !Number.isInteger(counts.undeclaredOwners)) {
+    throw new Error('[Agenda] agendaCounters needs openConflicts, questions and undeclaredOwners — a missing count is not 0 (PHILOSOPHY #31)')
+  }
+  const rows = projectAgenda(ctx, validatorResult)
+  const open = new Set(counts.openConflicts)
   return {
-    conflicts: counts.openConflicts,
-    agenda:    openAgendaCount(projectAgenda(ctx, validatorResult)),
-    unowned:   counts.undeclaredOwners ?? 0,
+    conflicts: open.size,
+    raised:    openAgendaCount(rows.filter(r => r.source === AGENDA_SOURCE.CONFLICT && open.has(r.subject))),
+    agenda:    openAgendaCount(rows),
+    questions: counts.questions,
+    unowned:   counts.undeclaredOwners,
   }
 }
 

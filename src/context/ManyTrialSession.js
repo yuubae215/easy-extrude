@@ -12,11 +12,16 @@
 
 import { questionsOf, rangeOf } from './ManyTrial.js'
 import { proposalFrom } from './TrialProposal.js'
+import { plansFrom } from './PlanSearch.js'
 import { whatWouldDo, whyNot } from './WhyNot.js'
+import { surveyBox } from './BoxSurvey.js'
 import { loadProofsOf } from './ProofFunctions.js'
 
 /** How long to work on what to change (ms), the pauses not counted: in place, the page draws in them, and the same search would find less. There may be nothing to find, and all the combinations of eight values are a million and more. What is found took 12 s and more on a fast machine, so a phone needs the minute. */
 export const SEARCH_FOR = 60_000
+
+/** How long to look for plans in all (ms), the pauses not counted: about a minute on a fast machine, and what comes last is the least different. */
+export const PLANS_FOR = 180_000
 
 /** How long to work before looking for newer values (ms): under one long task. */
 const SLICE = 25
@@ -29,6 +34,8 @@ const SLICE = 25
  *   |{kind: 'empty', run: number, values: import('./ManyTrial.js').Values, gone: number[]}
  *   |{kind: 'now', values: import('./ManyTrial.js').Values}
  *   |{kind: 'fix', fixed: string[]}
+ *   |{kind: 'box', run: number, values: import('./ManyTrial.js').Values, sides: string[]}
+ *   |{kind: 'plans', run: number, values: import('./ManyTrial.js').Values, moved: string|null, fixed: string[], ways?: string[], proposed?: import('./ManyTrial.js').Values|null, first?: import('./PlanSearch.js').Plan|null}
  *   |{kind: 'try', run: number, values: import('./ManyTrial.js').Values, moved: string|null}} Request
  * @typedef {{kind: 'answers', run: number, answers: [string, import('./ManyTrial.js').Answer][], open: string[]}
  *   |{kind: 'range', run: number, ref: string, ranges: {from: number, to: number}[]}
@@ -38,7 +45,12 @@ const SLICE = 25
  *   |{kind: 'supply', run: number, supply: import('./SupplySurvey.js').Supply|{blockedBy: string[]}}
  *   |{kind: 'why', run: number, place: number, why: import('./WhyNot.js').Why, changes: import('./WhyNot.js').Change[]|null}
  *   |{kind: 'now', told: {numbers: Record<string, number>, seconds: number[], holds: number[]}}
+ *   |{kind: 'box', run: number, places: import('./BoxSurvey.js').Place[], done: boolean}
+ *   |{kind: 'plan', run: number, plan: import('./PlanSearch.js').Plan}
+ *   |{kind: 'plans', run: number, stopped: boolean}
  *   |{kind: 'count', ref: string, yes: number, asked: number}} Reply
+ *   `plan` — one that every answer says yes to (ADR-273), told as it is found; `plans` — no more come, `stopped` because the time was up;
+ *   `box` — the places of a drawn box (ADR-270) as they are answered, a few at a time; asked with no `sides`, the asking ends;
  *   `now` — what can be worked out with the decided values alone, for an outcome (ADR-254);
  *   `supply` — the part at every place it may lie at (ADR-229), told only where somebody has said how the parts lie; `place` — the one of them a cycle is asked for, null = the one that is drawn;
  *   `next` — the part to take after those `gone`, from the top (ADR-229);
@@ -59,6 +71,8 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
   let latest = 0
   /** What was answered last, to be answered again once a tool has come. @type {{run: number, values: import('./ManyTrial.js').Values, moved: string|null}|null} */
   let tried = null
+  /** The tools the document's checks need; null = none is waited for. @type {Promise<unknown>|null} */
+  let loaded = null
   /** The values nothing proposed may move. @type {string[]} */
   let fixed = []
   /** The values whose proposal is wanted, once the answers and the ranges are told. @type {{run: number, values: import('./ManyTrial.js').Values, moved: string|null, of: NonNullable<typeof subject>}|null} */
@@ -161,7 +175,50 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     if (changes) post({ kind: 'why', run, place, why: told, changes })
   }
 
+  /** The run of the last box asked about. */
+  let boxRun = null
+  /** The places of a drawn box, told as they come. It does not wait for the tried values, nor they for it: the page asks in a session of its own. */
+  async function box({ run, values, sides }) {
+    boxRun = run
+    await pause()
+    if (boxRun !== run || !subject || sides.length === 0) return
+    const { asking } = subject, knobs = sides.map(ref => asking.knobs.find(k => k.ref === ref))
+    if (knobs.some(k => !k)) return
+    const open = new Set([...asking.answers(values)].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id)), steps = surveyBox(asking, values, knobs, open)
+    for (let done = false; !done;) {
+      const places = [], from = performance.now()
+      do {
+        const step = steps.next()
+        if (step.done) done = true
+        else places.push(/** @type {import('./BoxSurvey.js').Place} */ (step.value))
+      } while (!done && performance.now() - from < SLICE)
+      post({ kind: 'box', run, places, done })
+      await pause()
+      if (boxRun !== run) return
+    }
+  }
+
+  /** The plans from these values on, each told as it is found. As for a box, the page asks in a session of its own: the plans found stay while one of them is tried. */
+  async function plans({ run, values, moved, fixed: still, ways = undefined, proposed = null, first = null }) {
+    await loaded   // a check whose tool is not there yet would be left out of "every answer"
+    if (!subject) return
+    const { asking, requirements } = subject, open = new Set([...asking.answers(values)].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id))
+    let spent = 0, from = performance.now(), found = first !== null
+    const now = () => spent + performance.now() - from
+    for (const plan of plansFrom(asking, values, open, requirements, { fixed: still, stay: moved, ways, proposed, first, goOn: () => now() < searchFor })) {
+      if (plan) { found = true; post({ kind: 'plan', run, plan }) }
+      if (performance.now() - from < SLICE) continue
+      spent = now()
+      if (spent > PLANS_FOR) return post({ kind: 'plans', run, stopped: true })
+      await pause()
+      from = performance.now()
+    }
+    post({ kind: 'plans', run, stopped: !found && now() >= searchFor })
+  }
+
   return async (request) => {
+    if (request.kind === 'box') return box(request)
+    if (request.kind === 'plans') return plans(request)
     if (request.kind === 'why') return why(request)
     if (request.kind === 'fix') {
       fixed = request.fixed
@@ -181,7 +238,7 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
       ({ asking: questionsOf(doc, { armOf: id => arms[id], waiting, unseen }), requirements: doc.requirements ?? [], open: null, sets, uncounted: [...sets] })
     const before = subject = about([])
     tried = null
-    const loading = loadProofsOf(doc)
+    const loading = loaded = loadProofsOf(doc)
     if (!loading) return
     await loading
     if (subject !== before) return

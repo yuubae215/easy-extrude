@@ -59,7 +59,8 @@ test('the requirements panel is lit up and explained once, and not again after "
 
   // Close and reopen the panel: no second explanation.
   await page.getByTitle('Close', { exact: true }).first().click()
-  await page.getByRole('button', { name: 'Requirement counts — open the requirements panel' }).click()
+  await page.getByRole('button', { name: /^Unresolved/ }).click()
+  await page.locator('[data-open-items]').getByRole('button', { name: /conflict/ }).click()
   await expect(page.getByText('Resolve conflicts', { exact: true })).toBeVisible()
   await expect(page.locator('[data-term-coach]')).toHaveCount(0)
 

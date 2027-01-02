@@ -44,7 +44,7 @@ export function staysAtJoint(doc, ref) {
 }
 
 /** Everything said to be somewhere on this body: its own frames, what is placed from it or its origin, and what is fastened there. @param {object} layout @param {object} body @returns {{place: object, name: string}[]} */
-const onBody = (layout, body) => [
+export const onBody = (layout, body) => [
   ...(body.frames ?? []).filter(f => f.translation).map(f => ({ place: f.translation, name: f.name ?? f.ref })),
   ...layout.entities.filter(e => (e.parentRef === body.ref || e.parentRef === `${body.ref}_origin`) && (e.position ?? e.translation)).map(e => ({ place: e.position ?? e.translation, name: e.name ?? e.ref })),
   ...(layout.constraints ?? []).filter(c => carriesSource(c) && isOwnOrigin(c.target, body.ref)).map(c => ({ place: c.at.position, name: layout.entities.find(e => e.ref === bodyRefOf(layout, c.source))?.name ?? c.source })),
@@ -90,6 +90,7 @@ export function whyNotSize(doc, ref, axis, now, link) {
     return name ? `${name} is placed by ${says}. Let go of that first.` : `${key.toUpperCase()} of its position is decided by ${says}. Let its middle stay, or let go of that first.`
   }
   if (!body.innerDimensions) return null
+  if (body.tray) return 'Its sizes are measured, or its stops are said. Clear those first: what is measured is not decided.'
   const sizes = valuesForChecks(body.dimensions, doc), inner = valuesForChecks(body.innerDimensions, doc)
   const { domain } = link.isNew ? link : linkableValues(doc, KIND.unit).find(v => v.ref === link.variable)
   for (const end of domain.map(v => v + link.zeroAt)) {

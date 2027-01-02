@@ -53,7 +53,7 @@ easy-extrude/
   templates/         # Hand-written complete DSL templates = backend acceptance
                      #   fixtures (consumed by core/tests/test_templates.py)
   cli/               # `pnpm layout` CLI: compile / import / interpret (ADR-045), check (ADR-197 D8)
-  mcp/               # MCP server: an AI tries values and leaves sets in a copy (ADR-263)
+  mcp/               # MCP server: an AI tries values, devices of the list and allowed places, and leaves sets in a copy (ADR-263, ADR-267 to ADR-269)
   server/            # BFF (Node/Express): scenes DB, WS geometry,
                      #   grasp proxy → core API (ADR-015/017/074)
   core/              # Python judgement engine + FastAPI HTTP boundary

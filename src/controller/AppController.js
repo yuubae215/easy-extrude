@@ -137,6 +137,9 @@ import { GraspSampleView }            from '../view/GraspSampleView.js'
 import { GraspDeclarationView }       from '../view/GraspDeclarationView.js'
 import { LookPlaceView }              from '../view/LookPlaceView.js'
 import { LookPlaceController }        from './LookPlaceController.js'
+import { TrayStopsController }        from './TrayStopsController.js'
+import { TrayStopsView }              from '../view/TrayStopsView.js'
+import { KpiPictureView }             from '../view/KpiPictureView.js'
 import { SwingArcView }               from '../view/SwingArcView.js'
 import { ArrangementStatusView }      from '../view/ArrangementStatusView.js'
 import { ArrangementController }      from './ArrangementController.js'
@@ -694,6 +697,16 @@ export class AppController {
       isTrying:    () => this._ctxCtrl?.isTrying ?? false,
       createView:  () => new LookPlaceView(this._sceneView.scene),
     })
+
+    // Where the selected tray is held (ADR-271).
+    this._trayStopsCtrl = new TrayStopsController({
+      selected:   () => this._activeObj,
+      trayOf:     id => this._ctxCtrl?.trayRecordOf(id) ?? null,
+      isTrying:   () => this._ctxCtrl?.isTrying ?? false,
+      createView: () => new TrayStopsView(this._sceneView.scene),
+      createLines: () => new KpiPictureView(document.body),
+    })
+    useUIStore.getState().actions.registerCallback('onTrayLook', (id, at) => this._trayStopsCtrl.look(id, at))
 
     // ── STEP import (ADR-217) ─────────────────────────────────────────────
     this._stepImportCtrl = new StepImportController({
@@ -3370,6 +3383,19 @@ export class AppController {
     this.flyToView({ ...end, ...clipPlanesFor(end.radius, end.dist, this._sceneView.camera.far) })
   }
 
+  /** Show these points whole from the side the view is on, but from well above: what stands on a thing and how high is read from there (ADR-270). */
+  lookDownOn(points, around) {
+    if (points.length === 0) return
+    const { pose, view, rect } = this._freeView(), { radius, center } = new THREE.Box3().setFromPoints(points).getBoundingSphere(new THREE.Sphere())
+    const away = pose.position.clone().sub(pose.target).setZ(0), up = new THREE.Vector3(0, 0, 1)
+    if (away.lengthSq() < 1) away.set(1, 0, 0)
+    // Square to the sides, what lies behind another is hidden: a little past the corner.
+    if (Math.min(Math.abs(away.x), Math.abs(away.y)) < 0.25 * away.length()) away.applyAxisAngle(up, -0.5)
+    away.normalize().setZ(0.9)
+    const end = sphereIntoRect(center, Math.max(radius, around), { position: pose.target.clone().add(away), target: pose.target, up }, view, rect)
+    this.flyToView({ ...end, up, ...clipPlanesFor(end.radius, end.dist, this._sceneView.camera.far) })
+  }
+
   /** The view as it is, to come back to with `flyToView`. */
   currentView() {
     const { camera, controls } = this._sceneView
@@ -4384,6 +4410,8 @@ export class AppController {
     }
 
     if (this._opState.is(S_LOOK_AREA_DRAW)) { this._lookAreaDrawHandler.onPointerDown(e); return }
+    // A place in a drawn box (ADR-270) is over the things: the press is the place's, and a drag still turns the view.
+    if (this._opState.is(S_OBJECT_IDLE) && this._ctxCtrl.onBoxPointerDown(e)) return
 
     if (this._opState.is(S_ROTATE_ACTIVE)) {
       if (e.pointerType === 'touch') {
@@ -4775,6 +4803,7 @@ export class AppController {
     if (this._ctxCtrl.isAuthoring && this._ctxCtrl.onAuthorPointerUp(e)) return
 
     if (this._opState.is(S_LOOK_AREA_DRAW)) { this._lookAreaDrawHandler.onPointerUp(e); return }
+    if (this._ctxCtrl.onBoxPointerUp(e)) return
 
     // ── Place tool: drag gesture completion ──────────────────────────────
     if (this._placeToolCtrl.onPointerUp(e)) return
@@ -5839,6 +5868,7 @@ export class AppController {
       // Grasp candidate spatial ghost fade/approach animation (ADR-059).
       this._graspCtrl.tick(t)
       this._lookPlaceCtrl.tick()
+      this._trayStopsCtrl.tick(this._sceneView.activeCamera, this._sceneView.renderer)
       // Place-tool drawing-preview idle motion: cursor breathe + snap-ring
       // settle (ADR-072 refinement, Tier A — pure MapPreviewMath curves).
       this._placeToolCtrl.tick(t)

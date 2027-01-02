@@ -10,10 +10,11 @@
 import { readFileSync } from 'node:fs'
 import { armFromUrdf } from '../src/context/ArmPreconditions.js'
 import { machineNumbers } from '../src/context/MachineNumbers.js'
-import { knobsOf, questionsOf, startOf } from '../src/context/ManyTrial.js'
+import { knobsOf, questionsOf, rangeOf, startOf } from '../src/context/ManyTrial.js'
 import { splitFile } from '../src/context/OnScreenPart.js'
 import { armCheckLines, cameraCheckLines, checkQuestion, gapCheckLines, gripCheckLines } from '../src/context/SensingCheckOffers.js'
 import { proposalFrom } from '../src/context/TrialProposal.js'
+import { movableThings } from '../src/context/PlaceTrial.js'
 import { loadProofsOf } from '../src/context/ProofFunctions.js'
 import { notReadWhole, unknownFields } from '../src/context/UnknownFields.js'
 import { setLabel } from '../src/context/ValueSets.js'
@@ -22,6 +23,7 @@ import { ContextService } from '../src/service/ContextService.js'
 import { checkShort, countWords, requirementShort, requirementWhy } from '../src/view/ManyTrialWords.js'
 import { supplyWords } from '../src/view/SupplyWords.js'
 import { unseenBodies } from '../cli/unseenBodies.js'
+import { RINGS, RING_OF_KIND, ringsOf } from './rings.js'
 
 /** Enough to act on. The rest is on the screen, where somebody can look at it. */
 const MOST_REASONS = 4
@@ -42,10 +44,11 @@ function armOf(modelId) {
 }
 
 /**
- * @param {object} source  a requirements file as it was read
+ * @param {object} source  a requirements file as it was read, or one a device of the list stands in (`standIn`)
+ * @param {{held?: Record<string, number>, by?: string, unclear?: Record<string, string>}} [with_]  `held`: values that are the device's own numbers and cannot be moved; `by`: its name; `unclear`: why a requirement gives no number with it
  * @throws {Error} in the app's words, when it is not one or cannot be opened
  */
-export async function openCell(source) {
+export async function openCell(source, { held = {}, by = '', unclear = {} } = {}) {
   const service = new ContextService(NO_SCREEN, { armOf })
   await service.loadContext(source, {})
   const doc = service.getDoc(), knobs = doc ? knobsOf(doc) : []
@@ -55,7 +58,7 @@ export async function openCell(source) {
   const { onScreen } = splitFile(source)
   const { waiting } = service.askingRequest()
   const asking = questionsOf(doc, { armOf, waiting, unseen: unseenBodies(onScreen) })
-  const start = startOf(knobs)
+  const start = { ...startOf(knobs), ...held }
   // What cannot be told with the first values lacks something else than a value, unless it waits for another answer to be yes: as in `ManyTrialSession`.
   const open = new Set([...asking.answers(start)].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id))
   const notMeasured = machineNumbers(doc).filter(n => n.provisional)
@@ -66,13 +69,20 @@ export async function openCell(source) {
     for (const [ref, value] of Object.entries(given)) {
       const knob = knobs.find(k => k.ref === ref)
       if (!knob) throw new Error(`"${ref}" is not a value of this cell. Its values are ${knobs.map(k => k.ref).join(', ')}.`)
+      if (ref in held) {
+        if (value === held[ref]) continue
+        throw new Error(`${ref} is ${held[ref]}${knob.unit ? ` ${knob.unit}` : ''} with ${by}: it is the device's own number. Leave it out, or try another device.`)
+      }
       const { from, to } = knob.scale
       if (value < from || value > to) throw new Error(`${ref} can be ${from} to ${to}${knob.unit ? ` ${knob.unit}` : ''}, and ${value} is outside.`)
     }
     return { ...start, ...given }
   }
 
-  const requirementAnswer = (row) => ({ ref: row.ref, asks: requirementShort(row).name, answer: SAYS[row.status], why: [requirementWhy(row)] })
+  /** A number about the device alone that the project wrote for the one it had: its formula knows nothing of this one. */
+  const forTheOneBefore = ({ requirement: r }) => Object.keys(held).length > 0 && !!r.constrains?.length && r.constrains.every(v => v in held)
+
+  const requirementAnswer = (row) => ({ ref: row.ref, asks: requirementShort(row).name, answer: SAYS[row.status], why: [unclear[row.ref] ?? requirementWhy(row)], ...(forTheOneBefore(row) ? { formulaOfTheDeviceBefore: true } : {}) })
 
   function checkAnswer(row) {
     const lines = [...armCheckLines(row), ...cameraCheckLines(row), ...gripCheckLines(row), ...gapCheckLines(row), ...row.needs.map(n => `needs: ${n}`)]
@@ -89,10 +99,34 @@ export async function openCell(source) {
     return supply && ('blockedBy' in supply ? `cannot tell, for this is missing: ${supply.blockedBy.join(', ')}` : supplyWords(supply))
   }
 
+  const rowsFor = (values) => service.rowsOfMany(values, asking.toShow(values, asking.answers(values)))
+
+  /**
+   * How far out everything is a yes, beginning at one ring, and what stops it there. What becomes of the other parts in the tray is not asked.
+   * `oneMove`: where it stops at that first ring, the values that would do it by themselves, each with where.
+   */
+  function reach(given, first = RINGS[0]) {
+    const values = whole(given), { requirements, checks } = rowsFor(values), ring = ringsOf({ requirements, checks, open: [...open] })
+    for (const ref in unclear) ring.set(ref, RING_OF_KIND.camera)   // no picture says where it belongs, or the camera does not
+    const outward = RINGS.slice(RINGS.indexOf(first))
+    const not = [...requirements.map(requirementAnswer), ...checks.map(checkAnswer)].filter(a => a.answer !== 'yes')
+    const stopsAt = outward.find(r => not.some(a => ring.get(a.ref) === r)) ?? null
+    const says = countWords([...requirements, ...checks], [...open]), nearer = not.filter(a => !outward.includes(ring.get(a.ref))).map(a => a.ref)
+    const mine = asking.questions.filter(q => ring.get(q.id) === first), others = new Set(asking.questions.filter(q => !mine.includes(q)).map(q => q.id))
+    const oneMove = stopsAt !== first || first === RING_OF_KIND.arm ?   // for an arm that is a search of its own: `find`
+      {} : Object.fromEntries(knobs.filter(k => !(k.ref in held) && mine.some(q => q.reads.includes(k.ref))).flatMap(k => {
+      const steps = rangeOf(asking, values, k, others)
+      let step = steps.next()
+      while (!step.done) step = steps.next()
+      return step.value.length ? [[k.ref, step.value.map(r => `${r.from} to ${r.to}${k.unit ? ` ${k.unit}` : ''}`)]] : []
+    }))
+    return { says, oneMove, nearer, yes: requirements.length + checks.length - not.length, stopsAt, because: not.filter(a => ring.get(a.ref) === stopsAt), fartherOut: not.filter(a => ring.get(a.ref) !== stopsAt && outward.includes(ring.get(a.ref))).map(a => a.ref) }
+  }
+
   /** Every answer to these values. */
   function answer(given) {
     const values = whole(given)
-    const { requirements, checks } = service.rowsOfMany(values, asking.toShow(values, asking.answers(values)))
+    const { requirements, checks } = rowsFor(values)
     const rows = [...requirements, ...checks], partsInTray = partsIn(values)
     return {
       says: countWords(rows, [...open]),
@@ -109,13 +143,17 @@ export async function openCell(source) {
       values: knobs.map(({ ref, unit, description, scale, decided }) => ({
         ref, ...(description ? { means: description } : {}), ...(unit ? { unit } : {}), from: scale.from, to: scale.to, step: scale.step, decided, startsAt: start[ref],
       })),
+      // For whoever asks a person which of it may move (ADR-269).
+      things: movableThings(doc),
       now: answer({}),
       // Once here, not beside every answer that stands on them: the list is the longest thing there is to say.
       ...(notMeasured.length ? { notMeasured: notMeasured.map(({ name, value, unit }) => `${name}: ${value}${unit ? ` ${unit}` : ''}`) } : {}),
       ...(waiting.length ? { waitForAFact: waiting } : {}),
       kept: (doc.valueSets ?? []).map(s => ({ name: setLabel(s.ref), values: s.values, ...(s.by ? { by: s.by } : {}), ...(s.note ? { note: s.note } : {}) })),
     }),
+    values: knobs.map(k => k.ref).filter(ref => !(ref in held)),
     answer,
+    reach,
     whole,
 
     /**
@@ -128,7 +166,7 @@ export async function openCell(source) {
       const values = whole(given)
       for (const ref of fixed) whole({ [ref]: values[ref] })   // says so when it is no value of this cell
       if (asking.refusals(values, open).length === 0) return { found: 'nothing has to change', ...answer(given) }
-      const loose = { ...asking, knobs: knobs.filter(k => !fixed.includes(k.ref)) }
+      const loose = { ...asking, knobs: knobs.filter(k => !fixed.includes(k.ref) && !(k.ref in held)) }
       const steps = proposalFrom(loose, values, open, doc.requirements ?? [], null, goOn)
       let proposal = null, since = performance.now()
       while (proposal === null) {

@@ -1296,7 +1296,7 @@ stateDiagram-v2
 - **済んだ = `resolved` だけ。** 述語は `isSettled` (`src/context/PersonaProjection.js`) ただ 1 つで、
   場のヘッダー・Cluster のバッジ・祝いの演出・author の衝突行はすべてこれを数えた `settlementCensus` を読む。
   `resolvedBy` の有無を「済んだ」に読む 2 つ目の読みが #483 の欠陥だった (提案しただけで ✓ と祝いが出た)。
-- **ヘッダーの `≈` も同じ述語で数える** (#483): 承認済みの衝突は R6 が導出し続けるが、`≈` は未解決の衝突だけを数える
+- **ヘッダーの数も同じ述語で数える** (#483): 承認済みの衝突は R6 が導出し続けるが、ヘッダーは未解決の衝突だけを数える
   (`agendaCounters` の `openConflicts` は必須 — 欠けたら throw)。全段が承認されたら、場のヘッダーは次の一手を 1 つ出す
   (`nextStepAfterApproval`: 質問 → 通っていない検査 → 保存)。
 - **禁止**: `proposed` を済んだと数えること (ヘッダーの ✓ / `conflicts-cleared` の祝い)。
@@ -1794,6 +1794,25 @@ stateDiagram-v2
   Approve --> Closed: requirements panel, Document intake, another file
 ```
 
+## The box a thing may stand in (ADR-270)
+
+`DrawnBoxController._on`, at most one, only while values are tried together.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Asking: the bar opens, or a box is drawn
+  Asking --> Asking: another value moved (from the start)
+  Asking --> Asked: every place has an answer
+  Asked --> Asking: another value moved
+  Asking --> Pulled: an arrow taken
+  Asked --> Pulled: an arrow taken
+  Pulled --> Asking: let go, written / let go, not written and not asked to the end
+  Pulled --> Asked: let go, not written
+  Asked --> Asking: Shrink
+  Asking --> [*]: bar closed / no thing has a box
+  Asked --> [*]: bar closed / no thing has a box
+```
+
 ## What another tool says about the pose of an answer (ADR-259)
 
 `valueBar.evidence`, at most one, only while an answer is read about. No evidence = nobody has asked, and nothing is said.
@@ -1814,6 +1833,21 @@ stateDiagram-v2
 ```
 
 A reply to a question that is no longer there is dropped. No state changes the answer, the count or the proposal.
+
+## Plans that pass (ADR-273)
+
+`valueBar.plans`, at most one list, in the bar only. No list = nobody has asked. `shown` turns on and off in every state.
+
+```mermaid
+stateDiagram-v2
+  [*] --> looking: Plans
+  looking --> looking: a plan was found / one of them is tried / another order
+  looking --> told: no more come, or the time was up
+  looking --> [*]: a value moved by hand / fixed or let go / the document asks something else / the bar closed
+  told --> [*]: the same
+```
+
+Trying a plan or a kept set, and `Start again`, keep the list. `told` never goes back to `looking`: a new search is a new list.
 
 ## An added proof function (ADR-262)
 
@@ -1878,7 +1912,7 @@ shift once, when `Checking` begins, and `Import` uses the shift that was drawn (
 
 ## Drawing a place to look at (ADR-210)
 
-`LookAreaDrawHandler`, inside `S_LOOK_AREA_DRAW`.
+`LookAreaDrawHandler`, inside `S_LOOK_AREA_DRAW`. Where a thing may stand is drawn in the same state (ADR-270); who asked writes what was drawn.
 
 ```mermaid
 stateDiagram-v2

@@ -1,0 +1,204 @@
+GOALS adr271_a_tray_is_judged_as_measured_and_held_at_its_stops
+
+goal TheTrayJudgedIsTheTrayThere
+uuid e8d4c0e0-ab0e-45c6-ba28-3bec22846257
+summary "ADR-271 は L_blind を下げる: トレーについての答えが、図面ではなく、そこにある実物についてのものになる"
+state ToBeDeveloped
+labels schema-adr, adr-271, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-271-a-tray-is-judged-as-measured-and-held-at-its-stops.md"
+
+    context OnlyTheDrawingWasHeld
+    uuid fe692e95-c25b-419a-9189-89d28aa9604b
+    summary "現状: トレーの寸法は外と内に 1 つずつで、反りも、実測かどうかも、当てる辺も書けない (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid 77f5da0c-b9d2-4c1d-a5d3-95877cf47c11
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid ab467d8b-cd40-400b-8b0b-066e07319d67
+        summary "結論まで安く速く着く: 今ある 5 つの直方体と検査をそのまま使う"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 0405aac1-550a-43dc-abb3-c088af74fc9a
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 070de21f-38d2-4255-ae86-7695538d7743
+                summary "1 段で、測った数を入れると 3D と検査と範囲の全部に届くと分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid 9664239c-68dc-4201-b434-926706acefa1
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 2d81c525-d30c-4009-b379-13c63fbe151b
+                    summary "見本のトレーに寸法と辺を入れ、真ん中が動き、戻ることを問う"
+                    artifacts
+                    - "e2e/tray-measured-phone.spec.js"
+
+                goal StageTrial
+                uuid 7bca4049-1668-4b5c-a4eb-5dda91c3fc85
+                summary "当事者が実物のトレーを測って入れ、答えが現場と合う"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid 9ee5a407-5476-4081-b9ec-40810a80e1a5
+                    summary "工数: 見積 当事者 20 分"
+
+                    assumption MeasureOneRealTray
+                    uuid dfe31eac-62a9-46d9-baa0-24ed01a027b5
+                    summary "当事者の実利用待ち: 実物のトレー 1 つを両端と真ん中で測り、Properties の Enter measured sizes and stops に入れ、当てる辺を選ぶ。測る所が足りたか、変わった答えに納得できるかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-31"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 4e8ba033-3994-4ce9-a448-bb8cc116a564
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid e1599b51-4771-4e7f-a307-9c3f855024bc
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 056b43ce-18c1-4aeb-b956-fb8d383f9c7a
+                summary "測った所と測っていない所が、見分けられる"
+                labels decision-D1
+
+                    context D1Form
+                    uuid 9d783ec9-57dd-44f6-801c-3d308d741f81
+                    summary "一般形: 無いことと、分からないことを分ける"
+
+                    justification D1Rejected
+                    uuid 1e47833d-48d2-4b75-8401-d4ebd11e9fd0
+                    summary "却下: 空いた所を図面の値で埋めて見せる — 測ったように見える"
+
+                    solution D1Evidence
+                    uuid 2998fc9b-6dd1-4cef-8482-c44d6fb20b27
+                    summary "測っていない所が名前で並ぶことを問う"
+                    artifacts
+                    - "src/domain/trayRecord.test.js"
+
+                goal D2Decision
+                uuid 1a9fdfbd-370d-4cf8-92eb-c5d8c18faf4b
+                summary "検査が、測ったトレーより甘くならない"
+                labels decision-D2, not-homomorphic
+
+                    context D2Form
+                    uuid e1717eb7-b924-4934-bae0-cf7c8135b314
+                    summary "一般形: 安全側の包み。崩れ: 壁の曲がりは読まず、通る所を no と言いうる"
+
+                    justification D2Rejected
+                    uuid 6c22a9a3-2fc6-4379-9067-a5de3abbd89e
+                    summary "却下: 測った値の平均を使う — 反った真ん中で当たる"
+
+                    solution D2Evidence
+                    uuid 6378061f-f448-49c3-ac1b-ea6735330413
+                    summary "外が最大、内が最小であること、内寸が狭いと答えが変わることを問う"
+                    artifacts
+                    - "src/domain/trayRecord.test.js"
+                    - "src/context/TrayValue.test.js"
+
+                goal D3Decision
+                uuid ecf87fd4-9a1e-43cc-ab54-6d2634687f7b
+                summary "当てた辺と底は、寸法が変わっても動かない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 5e96b91d-4894-4ac6-89cd-b839084fa036
+                    summary "一般形: 3-2-1 の位置決め"
+
+                    justification D3Rejected
+                    uuid 14e1a105-6b1d-4cec-846e-5d552e18b8d2
+                    summary "却下: 真ん中を動かさない — 実物とずれる"
+
+                    solution D3Evidence
+                    uuid e1c28f4a-6891-49fe-ad30-cea82a0e8e73
+                    summary "寸法を変える前後で、辺・底・当てる所が同じことを問う"
+                    artifacts
+                    - "src/context/TrayValue.test.js"
+
+                goal D4Decision
+                uuid dc5e9fc0-ac5b-43c0-8d2f-37e8795c16c9
+                summary "寸法と位置を読む所は、どこも同じトレーを読む"
+                labels decision-D4
+
+                    context D4Form
+                    uuid bed8efeb-c9b3-427d-b8d2-e7246fbb1bff
+                    summary "一般形: 書き手は 1 つ、食い違いは入口で断る"
+
+                    justification D4Rejected
+                    uuid a66d1537-c84d-4f4d-aef0-b1b78a9e66a6
+                    summary "却下: 読む所ごとに実測を当てはめる — 当て忘れた検査が図面で答える"
+
+                    solution D4Evidence
+                    uuid 0150b2ce-4315-4d3c-a0c4-a0daf05e45d1
+                    summary "食い違うファイルが断られ、文書の検査が通ることを問う"
+                    artifacts
+                    - "src/domain/trayRecord.test.js"
+                    - "src/context/TrayValue.test.js"
+
+                goal D5Decision
+                uuid a55fe106-d97f-4dd7-ae90-3dfc493aaf01
+                summary "測った寸法と決める値が、同じ数を取り合わない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid cb7da29f-37ca-4663-a26e-f54821d6d225
+                    summary "一般形: 1 つの数に書き手は 1 つ"
+
+                    justification D5Rejected
+                    uuid 87898745-9a13-4ba1-81ad-ff8ec9b9c605
+                    summary "却下: 後から来たほうで上書きする — 測った数が黙って消える"
+
+                    solution D5Evidence
+                    uuid 8e21ed0b-9e8f-40f9-b683-72e46bab30b4
+                    summary "両方の向きで断られることを問う"
+                    artifacts
+                    - "src/context/TrayValue.test.js"
+
+                goal D6Decision
+                uuid fd1f0de3-bc2d-4e89-8d07-046a9db6a633
+                summary "測る所と当てる辺が、軸の名前を知らなくても分かる"
+                labels decision-D6
+
+                    context D6Form
+                    uuid b8ff2d3e-da7a-4129-a650-626365c615da
+                    summary "一般形: 辺は、その場に見えている物から呼ぶ"
+
+                    justification D6Rejected
+                    uuid 09b279b4-2523-40b2-96e9-9131d9b10000
+                    summary "却下: 軸の名前で選ばせる — どちらの辺か分からないと当事者が言った"
+
+                    solution D6Evidence
+                    uuid 4096431d-cd90-47ea-966c-eed81940cb5d
+                    summary "辺の呼び方と、図と 3D の番号が合うことを問う"
+                    artifacts
+                    - "src/view/TrayPicture.test.js"
+                    - "e2e/tray-measured-phone.spec.js"
+
+        goal TheTradeoffsAreNamed
+        uuid 09ce9be7-c7f7-4db2-8f5f-6423f99a7d7c
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid 18b3438a-5bfd-4a0c-a372-8004c1da6c0c
+            summary "残しと崩れごとに論じる"
+
+                goal TheBowIsABoxOnly
+                uuid 0191ccef-e96e-4dcc-957a-d43a79ba2e42
+                summary "反りを直方体の厳しい側だけで表すことを受け入れる"
+                labels from-D2, accepted-break
+
+                    assumption ReopenWhenANoIsWrong
+                    uuid 8ed4942e-68c7-4159-9782-72865b6630f7
+                    summary "崩れを開き直す条件: 実物では通るのに、反りのために no と出たことがあった"
+
+                    solution ItIsWrittenDown
+                    uuid 02c0aa9a-ec85-42db-96b9-1584c2104ed4
+                    summary "ADR-271 が、払うものとして、通る所を no と言いうることを書く"
+                    artifacts
+                    - "docs/adr/ADR-271-a-tray-is-judged-as-measured-and-held-at-its-stops.md"

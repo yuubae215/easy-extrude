@@ -211,6 +211,7 @@ export class UIStateManager {
       numberValues: obj instanceof Solid ? (ctrl._ctxCtrl?.numberValuesOf(obj.id) ?? null) : null,
       // What stands on it, and whether a move takes it along (ADR-170 S6).
       standing: obj instanceof Solid ? ctrl.standingPanel(obj.id) : null,
+      tray: obj instanceof Solid && obj.innerDimensions ? (ctrl._ctxCtrl?.trayPanelOf(obj.id) ?? null) : null,
       placedOn: obj instanceof Solid ? (ctrl._ctxCtrl?.placedOnPanel(obj.id) ?? null) : null,
       showIfcClass,
       ifcClass: showIfcClass ? (obj.ifcClass ?? null) : undefined,
