@@ -56,8 +56,10 @@ test('the template opens on its values; a proposal turns every answer to yes, an
   const meaning = page.locator('[data-many-meaning="v_hand_length"]')
   await expect(meaning).toContainText('From the flange to the fingertips')
   await expect(meaning).toContainText('finger length = v_hand_length - 90 = 60')
-  await meaning.getByRole('button', { name: 'Hand camera' }).tap()
-  await expect(page.getByText('Hand camera').last()).toBeVisible()
+  // The camera is beside the hand on the flange, so the hand's length does not move it (ADR-275).
+  await expect(meaning.getByRole('button', { name: 'Hand camera' })).toHaveCount(0)
+  await meaning.getByRole('button', { name: 'TCP' }).tap()
+  await expect(page.getByText('TCP', { exact: true }).last()).toBeVisible()
   await expect(bar).toBeVisible()
   expect(await places()).toEqual(stood)
   await shot(page, 'meaning')
