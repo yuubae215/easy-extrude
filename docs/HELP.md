@@ -637,7 +637,7 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 ### See what does not pass
 
 1. <b>Checks</b> in <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> has the answers for what is selected.
-2. The numbers at the top right count conflicts, items to decide and values with no owner. Press them to open it.
+2. <b>Unresolved</b> at the top right counts conflicts, changes to decide and questions to answer. Press it to see them, and press a line to go there.
 
 ---
 

@@ -211,8 +211,7 @@ export const TOP_EDGE_OCCUPANTS = Object.freeze({
   'IconBtn:Redo':                     { minWidth: 28, why: '下の語 "Redo" 9px + border 1px×2 (実測 27.5)' },
   'ModeDropdown':                     { minWidth: 46, why: '狭レイアウトは短縮ラベル "Obj ▾" (実測 44)' },
   'div':                              { minWidth: 0,  why: 'flex:1 の不可視スペーサ — 0 まで縮む' },
-  'DiscoveryCounters':                { minWidth: 84, why: '3 カウンタ × 最大 2 文字 ("9+") の最悪形 (実測 83)。'
-                                                         + '合算はしない (ADR-104 D4) ので、狭さが削るのは桁であって個数ではない' },
+  'DiscoveryCounters':                { minWidth: 88, why: '言葉 1 つと最大 3 文字 ("Unresolved 99+") の最悪形 (実測 87.7)' },
   'MoreMenu':                         { minWidth: 30, why: '⋯ グリフと下の語 "More" (実測 24.5)' },
   'IconBtn:Toggle properties panel':  { minWidth: 45, why: '下の語 "Properties" 9px (実測 45)' },
 })

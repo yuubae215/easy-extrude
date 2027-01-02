@@ -1296,7 +1296,7 @@ stateDiagram-v2
 - **済んだ = `resolved` だけ。** 述語は `isSettled` (`src/context/PersonaProjection.js`) ただ 1 つで、
   場のヘッダー・Cluster のバッジ・祝いの演出・author の衝突行はすべてこれを数えた `settlementCensus` を読む。
   `resolvedBy` の有無を「済んだ」に読む 2 つ目の読みが #483 の欠陥だった (提案しただけで ✓ と祝いが出た)。
-- **ヘッダーの `≈` も同じ述語で数える** (#483): 承認済みの衝突は R6 が導出し続けるが、`≈` は未解決の衝突だけを数える
+- **ヘッダーの数も同じ述語で数える** (#483): 承認済みの衝突は R6 が導出し続けるが、ヘッダーは未解決の衝突だけを数える
   (`agendaCounters` の `openConflicts` は必須 — 欠けたら throw)。全段が承認されたら、場のヘッダーは次の一手を 1 つ出す
   (`nextStepAfterApproval`: 質問 → 通っていない検査 → 保存)。
 - **禁止**: `proposed` を済んだと数えること (ヘッダーの ✓ / `conflicts-cleared` の祝い)。

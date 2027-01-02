@@ -17,7 +17,6 @@ import { settlementLine, nextStepAfterApproval } from '../../view/SettlementLine
 import { COLOR } from '../../theme/tokens.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { glossary, TERM } from '../../view/Glossary.js'
-import { CounterLegend } from './CounterLegend.jsx'
 import { useSheetDrag } from './useSheetDrag.js'
 import { FloorSheetHandle } from './FloorSheetHandle.jsx'
 import { TermHint } from '../Chrome/TermHint.jsx'
@@ -214,10 +213,6 @@ export function ContextLayer() {
           </button>
         </div>
       )}
-      {/* The header counters' legend, printed: touch cannot hover the counters, and
-          tapping them opens this panel (#481). Static — the floor still does not
-          count (ADR-105). */}
-      {!isMobile && <CounterLegend />}
 
       {!folded && tabs.length > 1 && (
         // The row scrolls sideways when the tabs are wider than the screen — a
@@ -269,9 +264,8 @@ export function ContextLayer() {
           scroll position survive looking at the 3D view (ADR-200 D1). */}
       <div data-floor-contents data-touch-targets={isMobile || undefined}
         style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 8px', visibility: folded ? 'hidden' : 'visible' }}>
-        {/* On a phone the one-line status and the legend scroll with the contents:
-            fixed, they took the lines the 44px rows above need (ADR-200 D4). The
-            status comes first, the legend last (below). */}
+        {/* On a phone the one-line status scrolls with the contents: fixed, it
+            took the lines the 44px rows above need (ADR-200 D4). */}
         {isMobile && !nextStep?.stays && settlement}
         {/* Authoring is where a drag on someone else's claim becomes a proposal,
             so the floor is rendered here too — otherwise the proposal a gesture
@@ -309,17 +303,13 @@ export function ContextLayer() {
           <WhyTreeView />
         )}
         {recordLast && recordResult}
-        {/* The legend explains, so it comes after what there is to do: above it, at
-            13px it pushed "Raise for a decision" out of the half-height panel (#483, #492). */}
-        {isMobile && (
-          <CounterLegend>
-            {coachTermFor(ctx) && (
-              <>
-                <span style={{ fontSize: '10px', color: COLOR.textSecondary }}>About “{TITLE[ctx.mode]}”</span>
-                <TermHint term={coachTermFor(ctx)} />
-              </>
-            )}
-          </CounterLegend>
+        {/* It explains, so it comes after what there is to do: above it, it pushed
+            "Raise for a decision" out of the half-height panel (#483, #492). */}
+        {isMobile && coachTermFor(ctx) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 10px', padding: '10px 10px 6px', fontSize: '10px', color: COLOR.textSecondary }}>
+            <span>About “{TITLE[ctx.mode]}”</span>
+            <TermHint term={coachTermFor(ctx)} />
+          </div>
         )}
       </div>
     </div>

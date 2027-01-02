@@ -4,7 +4,7 @@ import { TEMPLATE_CATALOG } from '../../context/TemplateCatalog.js'
 import { SCREEN_CLAIM, SCREEN_TIER, stageIs, tierZIndex } from '../../view/ScreenClaim.js'
 import { COLOR } from '../../theme/tokens.js'
 import { layoutWords } from '../../view/LayoutPresence.js'
-import { UNEXAMINED_LEGEND } from '../../view/DiscoveryLegend.js'
+import { UNEXAMINED_LEGEND } from '../../view/OpenItems.js'
 import { DISCOVERY_KIND } from '../../context/DiscoverySummary.js'
 import { Mark } from '../Chrome/Mark.jsx'
 

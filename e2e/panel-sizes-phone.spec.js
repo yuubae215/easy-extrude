@@ -100,7 +100,8 @@ test('a press that leads to the panel lands on its contents, not on a title row'
   await openPanel(page)
   const half = await panelTop(page)
   await smaller(page).tap()
-  await page.getByRole('button', { name: /Requirement counts/ }).tap()
+  await page.getByRole('button', { name: /^Unresolved/ }).tap()
+  await page.locator('[data-open-items]').getByRole('button', { name: /question/ }).tap()
   expect(await panelTop(page)).toBe(half)
 
   await smaller(page).tap()

@@ -94,11 +94,11 @@ function MobileHeaderContents() {
       <ModeDropdown compact />
       {/* Invisible flex:1 spacer — keeps ⋯ and N right-aligned (matching UIView's visibility:hidden pattern) */}
       <div style={{ flex: '1', visibility: 'hidden' }} />
-      {/* Compact on mobile: glyphs + numbers, no words. Present on BOTH layouts —
+      {/* One word and one number (ADR-272). Present on BOTH layouts —
           "the small screen can skip it" would make the circular dependency
           ADR-105 closed come back for exactly the users with the least room to
           go looking (ADR-105 D1). */}
-      <DiscoveryCounters compact />
+      <DiscoveryCounters />
       <MoreMenu />
       <IconBtn icon="npanel" label="Toggle properties panel" word={glossary(TERM.PROPERTIES_PANEL).label} onClick={() => callbacks.onNPanelToggle?.()} narrow waiting={propertiesWaiting} />
     </>
@@ -157,7 +157,7 @@ function DesktopHeaderContents() {
           readable without opening the floor, because its whole job is to tell you
           whether the floor needs opening. It sits next to Context ▾ (the floor's
           entrance) so the reading and the door are one glance apart. */}
-      <DiscoveryCounters compact />
+      <DiscoveryCounters />
       <VerbMenu verb={HEADER_VERB.OPEN_FLOOR} />
       <HelpButton />
     </>

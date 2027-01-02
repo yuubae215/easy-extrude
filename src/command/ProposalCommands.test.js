@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 import { validateContext } from '../context/ContextValidator.js'
+import { openItems } from '../view/OpenItems.js'
 import { ContextService } from '../service/ContextService.js'
 import { createProposeChangeCommand } from './ProposeChangeCommand.js'
 import { createApproveProposalCommand } from './ApproveProposalCommand.js'
@@ -234,7 +235,7 @@ test('衝突は議題化されるまで記録されない — 見ているだけ
   assert.equal(svc.agendaCounters().agenda, 0, '0 は正当 — 隠さず出す')
 })
 
-test('承認し終えた衝突はヘッダーの ≈ に数えない — R6 が導出し続けても (#483)', async () => {
+test('承認し終えた衝突はヘッダーの数に入れない — R6 が導出し続けても (#483)', async () => {
   const svc = await loaded()
   const conflict = svc.getValidatorResult().conflicts.find(c => c.resolvedBy)
   const before = svc.agendaCounters().conflicts
@@ -248,10 +249,14 @@ test('承認し終えた衝突はヘッダーの ≈ に数えない — R6 が�
 test('議題化 → 決着は関与者全員の鍵を要る (D5 / n-ary)', async () => {
   const svc = await loaded()
   const conflictRef = svc.getValidatorResult().conflicts[0].ref
+  const totalBefore = openItems(svc.agendaCounters()).total
   await createTableConflictCommand(svc, 'ag_1', conflictRef, 'vision_engineer', {}, VC).execute()
 
   assert.equal(svc.projectAgenda().length, 1)
   assert.equal(svc.agendaCounters().agenda, 1)
+  // 議題に上げても、同じ衝突を 2 回は数えない (ADR-272)。
+  assert.equal(svc.agendaCounters().raised, 1)
+  assert.equal(openItems(svc.agendaCounters()).total, totalBefore)
 
   // 片方の鍵だけでは足りない
   const half = keyringOf(['vision_engineer'])

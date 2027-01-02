@@ -489,6 +489,12 @@ labels meta-goal, term-profit
                                     artifacts
                                     - "docs/gsn/adr-105-unexamined-is-not-clear.gsn"
 
+                                    solution Adr272Tree
+                                    uuid aca34e13-6ffe-4de3-8180-519f606c0d1f
+                                    summary "ADR-272 の論証木 (top goal WhatIsLeftIsReadAndReached) を吊る。片付いていない物がいくつあるかが読め、押せば片付ける画面に着く。この木の goal ごとの証拠と鮮度は木の側が持つ"
+                                    artifacts
+                                    - "docs/gsn/adr-272-what-is-unresolved-is-one-word-and-one-number.gsn"
+
                                     solution Adr219Tree
                                     uuid b7d44848-1054-4f6e-b0d4-1fe996acf3d9
                                     summary "ADR-219 の論証木 (top goal FoundValuesAreDecidedWhereTheyAreSeen) を吊る。まとめて見つけた値を、見ているその場で、理由と一緒に 1 回で決められる。この木の goal ごとの証拠と鮮度の正本は木の側 — ここは寄与する項だけを持つ (ADR-153 D2)"

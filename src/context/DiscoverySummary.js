@@ -37,7 +37,7 @@
 export const DISCOVERY_KIND = Object.freeze({
   /** 文書をまだ採っていない = 数えていない。**失敗ではない**(起動直後の通常状態)。 */
   UNEXAMINED: 'unexamined',
-  /** 文書を採って数えた。3 数は合算しない (ADR-104 D4)。 */
+  /** 文書を採って数えた。種類ごとの数を運ぶ。合計は見せる側が出す (ADR-272)。 */
   EXAMINED:   'examined',
 })
 
@@ -62,9 +62,9 @@ export const CHECKS_KIND = Object.freeze({
  *
  * @param {object} input
  * @param {boolean} [input.loaded]  文書を採ったか (`ContextService.loaded`)
- * @param {{conflicts:number, agenda:number, unowned:number}} [input.counters]
+ * @param {{conflicts:number, raised:number, agenda:number, questions:number, unowned:number}} [input.counters]
  *        `agendaCounters()` の返り値。`loaded` のとき**必須**。
- * @returns {{kind:'unexamined'} | {kind:'examined', conflicts:number, agenda:number, unowned:number}}
+ * @returns {{kind:'unexamined'} | {kind:'examined', conflicts:number, raised:number, agenda:number, questions:number, unowned:number}}
  */
 export function discoverySummary({ loaded = false, counters = null } = {}) {
   if (!loaded) return { kind: DISCOVERY_KIND.UNEXAMINED }
@@ -78,9 +78,11 @@ export function discoverySummary({ loaded = false, counters = null } = {}) {
   }
   return {
     kind:      DISCOVERY_KIND.EXAMINED,
-    conflicts: counters.conflicts ?? 0,
-    agenda:    counters.agenda    ?? 0,
-    unowned:   counters.unowned   ?? 0,
+    conflicts: counters.conflicts,
+    raised:    counters.raised,
+    agenda:    counters.agenda,
+    questions: counters.questions,
+    unowned:   counters.unowned,
   }
 }
 
@@ -148,9 +150,8 @@ const DISCOVERY_DECLARATION = Object.freeze({
   [DISCOVERY_KIND.EXAMINED]: Object.freeze({
     headline: 'Counted',
     tone:     'live',
-    // Three numbers, never summed (ADR-104 D4) — each has its own next move.
-    detail:   'Conflicts, items awaiting decision, and values with no owner — counted separately.',
-    exit:     'Open the requirements panel to decide what is open.',
+    detail:   'Conflicts, changes awaiting decision, and questions the requirements file leaves open.',
+    exit:     'Press to see what they are, and go to each.',
   }),
 })
 

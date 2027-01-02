@@ -46,7 +46,7 @@ export const HELP_SEARCH_WORDS = Object.freeze({
   'draw-range': ['range', 'area', 'box', 'layout', '範囲', '置ける', '置き場所', '当たり', '引き上げ'],
   grasp: ['pick', 'grip', '把持', '掴め', 'つかめ', '取れ', '持てる'],
   gap: ['gap', 'room', 'distance', 'apart', 'space', 'すき間', '隙間', '間隔', '離', '空け'],
-  checks: ['check', 'fail', 'error', '判定', '確認', 'チェック', '不合格', '干渉', '届'],
+  checks: ['check', 'unresolved', '未解決', '残り', 'fail', 'error', '判定', '確認', 'チェック', '不合格', '干渉', '届'],
   require: ['requirement', '要件', '要求', '基準', '聞き取'],
   conflict: ['decide', 'conflict', '衝突', '対立', '食い違', '決め', '合意', '矛盾'],
   results: ['result', 'outcome', 'compare', 'record', '結果', '実績', '記録', '比べ', '比較', '過去'],

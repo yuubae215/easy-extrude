@@ -149,7 +149,7 @@ export const HELP_TOPICS = Object.freeze([
   { id: 'gap', group: 'Check', want: 'Ask whether two things stand far enough apart',
     steps: () => ['Select one of them.', 'Under [Checks] in [Properties], choose the other one below [How much room is there to another box?].', 'Type how many mm there have to be.'], go: GO_PROPERTIES },
   { id: 'checks', group: 'Check', want: 'See what does not pass',
-    steps: () => ['[Checks] in [Properties] has the answers for what is selected.', 'The numbers at the top right count conflicts, items to decide and values with no owner. Press them to open it.'], go: GO_PROPERTIES },
+    steps: () => ['[Checks] in [Properties] has the answers for what is selected.', '[Unresolved] at the top right counts conflicts, changes to decide and questions to answer. Press it to see them, and press a line to go there.'], go: GO_PROPERTIES },
 
   { id: 'require', group: 'Requirements', want: 'Write down what the cell has to do',
     steps: f => [`${more(f, '[Start]')} → [Guided intake (wizard)] asks one question at a time.`, `[Collect the criteria (end users)] asks each person when they would be content.`] },

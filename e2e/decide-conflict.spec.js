@@ -58,7 +58,7 @@ test('a proposed decision: Decide approves it, and one undo takes both back', as
   await expect(page.getByText('Decided: v_camera_standoff = 400 mm')).toBeVisible()
   await expect(page.locator(`[data-decided-value="${CONFLICT}"]`)).toContainText('v_camera_standoff = 400 mm')
   expect(await resolutionOf(page, CONFLICT)).toBe('resolved')
-  await expect(page.getByRole('button', { name: /^Requirement counts/ })).toContainText('≈1')
+  await expect(page.getByRole('button', { name: /^Unresolved/ })).toContainText('Unresolved 2')   // the other conflict, and who the end user is
 
   await page.keyboard.press('Control+z')
   await expect(decide).toBeVisible()

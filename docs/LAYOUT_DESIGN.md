@@ -46,7 +46,7 @@ block-beta
 | Projection toggle | w:128px, h:20px | fixed top = `rightCornerTop('projection')` (182px), right = gizmo offset (ADR-103 — ギズモ直下。右端の占有計算は `_updateGizmoOffset()` ただ 1 箇所が持つ, 原則 #26) | 10 (`Z.gizmo`) |
 | Properties tab (ADR-190 — desktop, panel closed) | w:auto (max 180px), h:40px | fixed top = `rightCornerTop('properties-tab')` (210px) right:0 — **右上の角の積み順 (ギズモ → PERSP → タブ) は `view/EdgeOccupancy.js` の `RIGHT_CORNER_STACK` ただ 1 箇所が持つ** (原則 #26)。パネル自身の閉じた姿なので右端の常設は 1 つのまま (ADR-106 D2) | 90 (`Z.edgePanel`) |
 | Scene checks HUD (ADR-105 D1/D3) | w:auto (max-w:244px), h:auto | fixed top:46px left: panel width + 8px (**左端の占有計算は `view/EdgeOccupancy.js` の `leftEdgeOffset()` ただ 1 箇所が持つ**, 原則 #26 / ADR-105 D6。上端は `belowHeaderOffset()`)。場の開閉と独立に常設 — `ctx.active` を読まない | 10 (`Z.gizmo`) |
-| Discovery counters (ADR-105 D1) | w:auto, h:22px | ヘッダ内 (`Context ▾` の左隣)。desktop は `≈ conflicts / ⚑ on the floor / ◇ unowned`、mobile は glyph + 数のみ (`compact`)。**新しい端は食わない** — ヘッダの既存 flex 行に載る | 100 (Header) |
+| Discovery counters (ADR-105 D1) | w:auto, h:22px | ヘッダ内 (`Context ▾` の左隣)。どちらの幅でも `Unresolved n` (ADR-272)。押すと内訳の行がヘッダの下に出る。**新しい端は食わない** — ヘッダの既存 flex 行に載る | 100 (Header) |
 | Toast | w:auto, wraps inside a 16px gutter on each side | fixed, centered; `bottom` = `EdgeOccupancy` TOAST (96px with nothing open: info bar 26 + gap 8 + 62) | 200 |
 | Onboarding tour card (ADR-065 Phase 6) | w:248px, h:auto | fixed bottom:38px left: panel width + 8px (offset past Outliner + InfoBar 26px — #26; toasts are bottom-center and never collide). Narrow layout: `left/right` 8px, above the operation toolbar (Issue #490) | 90 (`Z.edgePanel` — under the header, whose menus drop over it on a phone) |
 | Context menu | w:auto | fixed (cursor position) | 400 |
