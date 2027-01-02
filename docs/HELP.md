@@ -597,15 +597,15 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 1. Select it, then open <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> or press <kbd>N</kbd>.
 2. Press <b>Enter measured sizes and stops</b>.
-3. Type what you measured at both ends and in the middle. Where nobody measured, leave it empty.
-4. Choose the sides it is pushed against. They stay, and its middle moves.
+3. Choose a size. The picture shows where 1, 2 and 3 are measured, and so does the tray in the 3D view. Leave empty what nobody measured.
+4. On the second picture, press the sides it is pushed against. They stay, and its middle moves.
 
 **On a phone**
 
 1. Select it, then open <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b>.
 2. Press <b>Enter measured sizes and stops</b>.
-3. Type what you measured at both ends and in the middle. Where nobody measured, leave it empty.
-4. Choose the sides it is pushed against. They stay, and its middle moves.
+3. Choose a size. The picture shows where 1, 2 and 3 are measured, and so does the tray in the 3D view. Leave empty what nobody measured.
+4. On the second picture, press the sides it is pushed against. They stay, and its middle moves.
 
 ### Find where a thing may stand
 

@@ -131,7 +131,7 @@ export const HELP_TOPICS_JA = Object.freeze({
   'flow-node': { want: '物がパレット、コンベヤ、機械だと言う', steps: f => [properties(f), '[Declarations] を開いて、[Flow node] を探します。'] },
 
   'tray-measured': { want: 'トレーを、測った寸法で確かめる',
-    steps: f => [properties(f), '[Enter measured sizes and stops] を押します。', '両端と真ん中で測った寸法を入れます。測っていない所は空けておきます。', '当てる辺を選びます。当てた辺は動かず、トレーの真ん中が動きます。'] },
+    steps: f => [properties(f), '[Enter measured sizes and stops] を押します。', '寸法を選びます。1・2・3 をどこで測るかが、図と 3D のトレーに出ます。測っていない所は空けておきます。', '下の図で、当てる辺を押します。当てた辺は動かず、トレーの真ん中が動きます。'] },
   'draw-range': { want: '物を置いてよい範囲を探す',
     steps: f => [properties(f), '[Draw where it may stand] を押します。', '物の真ん中が来てよい所を、四角でなぞります。矢印を引くと、下の台の高さにも範囲が付きます。', '緑の点は、そこに置くと全部の答えが yes になる所です。点を押すと、そこで試せます。[Shrink to where all say yes] で、範囲が狭まります。'] },
   grasp: { want: 'ロボットが部品をつかめるかを聞く', steps: () => ['ロボットを選びます。', '[Properties] の [Checks] の下で、[Grasp candidates…] を押します。'] },

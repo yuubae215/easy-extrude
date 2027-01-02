@@ -74,6 +74,26 @@ export function stopPoints(record) {
   }
 }
 
+/** Where along the tray a size is measured, as a share of its whole length. */
+const AT = Object.freeze({ low: -0.4, middle: 0, high: 0.4 })
+
+/**
+ * The three lines one size is measured along, from the tray's middle, along its own axes: W and D across
+ * its rim, the outer H up its long side, the inner H from the rim down to its bottom.
+ * @param {TrayRecord} record @param {'outer'|'inner'} shell @param {'x'|'y'|'z'} axis
+ * @returns {{place: 'low'|'middle'|'high', from: Vec3, to: Vec3}[]}
+ */
+export function measureLines(record, shell, axis) {
+  const sizes = judgedSizes(record), { outer } = sizes, size = sizes[shell], rim = outer.z / 2
+  return PLACES.map(place => {
+    const long = record.measured?.[shell]?.[axis]?.[place] ?? size[axis]
+    const [from, to] = axis === 'x' ? [-1, 1].map(s => ({ x: s * long / 2, y: AT[place] * size.y, z: rim }))
+      : axis === 'y' ? [-1, 1].map(s => ({ x: AT[place] * size.x, y: s * long / 2, z: rim }))
+        : [0, 1].map(s => ({ x: AT[place] * size.x, y: shell === 'outer' ? -outer.y / 2 : 0, z: shell === 'outer' ? s * long - rim : rim - s * long }))
+    return { place, from, to }
+  })
+}
+
 /** The places nobody has measured, in the words of the screen: "inner W in the middle". @param {TrayRecord} record @returns {string[]} */
 export const notMeasured = (record) => SHELLS.flatMap(shell => DIMENSION_WORDS.flatMap(({ word, axis }) => {
   const at = /** @type {any} */ (record.measured?.[shell]?.[axis])

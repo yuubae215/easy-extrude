@@ -84,7 +84,7 @@ import { declaredPoseOf, tidyPose, POSE_ENTITY_KIND } from '../domain/declaredPo
 import { layoutForChecks } from '../context/LayoutReferences.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { sizeOfCorners, middleOfCorners } from '../domain/hollowBody.js'
-import { stopsAt, trayOf, whyNotTray, writeTray } from '../context/TrayValue.js'
+import { robotFrom, trayOf, whyNotTray, writeTray } from '../context/TrayValue.js'
 import { boxDrawn, boxOf, movesInto, standingOf, whyNotDrawn, writeBox } from '../context/DrawnRange.js'
 import { DrawnBoxController } from './DrawnBoxController.js'
 import { DrawnBoxView } from '../view/DrawnBoxView.js'
@@ -1698,8 +1698,14 @@ export class ContextController {
 
   /** What the panel of a tray says of its drawing, its measured sizes and its stops (ADR-271); null for what is no tray of the document. @param {string} id */
   trayPanelOf(id) {
-    const doc = this._ctxService.getDoc(), ref = doc && this._ctxService.refForSceneId(id), record = ref ? trayOf(doc, ref) : null
-    return record && { id, record, refusal: whyNotTray(doc, ref, record), stopsAt: stopsAt(doc, ref) }
+    const doc = this._ctxService.getDoc(), ref = doc && this._ctxService.refForSceneId(id), record = this.trayRecordOf(id)
+    return record && { id, record, refusal: whyNotTray(doc, ref, record), robot: robotFrom(doc, ref) }
+  }
+
+  /** What the document says of a tray; cheap enough for every frame. @param {string} id */
+  trayRecordOf(id) {
+    const doc = this._ctxService.getDoc(), ref = doc && this._ctxService.refForSceneId(id)
+    return ref ? trayOf(doc, ref) : null
   }
 
   /** @param {string|null} ref @param {import('../domain/trayRecord.js').TrayRecord} record */

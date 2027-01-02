@@ -159,6 +159,26 @@ artifacts
                     artifacts
                     - "src/context/TrayValue.test.js"
 
+                goal D6Decision
+                uuid fd1f0de3-bc2d-4e89-8d07-046a9db6a633
+                summary "測る所と当てる辺が、軸の名前を知らなくても分かる"
+                labels decision-D6
+
+                    context D6Form
+                    uuid b8ff2d3e-da7a-4129-a650-626365c615da
+                    summary "一般形: 辺は、その場に見えている物から呼ぶ"
+
+                    justification D6Rejected
+                    uuid 09b279b4-2523-40b2-96e9-9131d9b10000
+                    summary "却下: 軸の名前で選ばせる — どちらの辺か分からないと当事者が言った"
+
+                    solution D6Evidence
+                    uuid 4096431d-cd90-47ea-966c-eed81940cb5d
+                    summary "辺の呼び方と、図と 3D の番号が合うことを問う"
+                    artifacts
+                    - "src/view/TrayPicture.test.js"
+                    - "e2e/tray-measured-phone.spec.js"
+
         goal TheTradeoffsAreNamed
         uuid 09ce9be7-c7f7-4db2-8f5f-6423f99a7d7c
         summary "折り合いが名指しされている"

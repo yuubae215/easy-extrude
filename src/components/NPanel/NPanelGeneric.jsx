@@ -87,7 +87,7 @@ export function NPanelGeneric({ data, part }) {
               <SizeRows size={innerSize} values={null} onChange={isMeasured ? null : (axis, v) => callbacks.onNPanelSizeChange?.(axis, v, { inside: true })} />
             </Section>
           )}
-          {tray && <TraySection key={tray.id} {...tray} isMeasured={isMeasured} onChange={record => callbacks.onTrayChange?.(tray.id, record)} />}
+          {tray && <TraySection key={tray.id} {...tray} isMeasured={isMeasured} onChange={record => callbacks.onTrayChange?.(tray.id, record)} onLook={at => callbacks.onTrayLook?.(tray.id, at)} />}
         </>
       ) : sketchSize ? (
         <Section title="Size (W × D)" unit={WORLD_LENGTH_UNIT}>

@@ -139,6 +139,7 @@ import { LookPlaceView }              from '../view/LookPlaceView.js'
 import { LookPlaceController }        from './LookPlaceController.js'
 import { TrayStopsController }        from './TrayStopsController.js'
 import { TrayStopsView }              from '../view/TrayStopsView.js'
+import { KpiPictureView }             from '../view/KpiPictureView.js'
 import { SwingArcView }               from '../view/SwingArcView.js'
 import { ArrangementStatusView }      from '../view/ArrangementStatusView.js'
 import { ArrangementController }      from './ArrangementController.js'
@@ -700,10 +701,12 @@ export class AppController {
     // Where the selected tray is held (ADR-271).
     this._trayStopsCtrl = new TrayStopsController({
       selected:   () => this._activeObj,
-      trayOf:     id => this._ctxCtrl?.trayPanelOf(id)?.record ?? null,
+      trayOf:     id => this._ctxCtrl?.trayRecordOf(id) ?? null,
       isTrying:   () => this._ctxCtrl?.isTrying ?? false,
       createView: () => new TrayStopsView(this._sceneView.scene),
+      createLines: () => new KpiPictureView(document.body),
     })
+    useUIStore.getState().actions.registerCallback('onTrayLook', (id, at) => this._trayStopsCtrl.look(id, at))
 
     // ── STEP import (ADR-217) ─────────────────────────────────────────────
     this._stepImportCtrl = new StepImportController({
@@ -5865,7 +5868,7 @@ export class AppController {
       // Grasp candidate spatial ghost fade/approach animation (ADR-059).
       this._graspCtrl.tick(t)
       this._lookPlaceCtrl.tick()
-      this._trayStopsCtrl.tick()
+      this._trayStopsCtrl.tick(this._sceneView.activeCamera, this._sceneView.renderer)
       // Place-tool drawing-preview idle motion: cursor breathe + snap-ring
       // settle (ADR-072 refinement, Tier A — pure MapPreviewMath curves).
       this._placeToolCtrl.tick(t)

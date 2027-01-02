@@ -5,12 +5,13 @@
  *
  * Pure: a writer returns a new document.
  */
-import { markerOf, valuesForChecks } from './LayoutReferences.js'
+import { layoutForChecks, markerOf, valuesForChecks } from './LayoutReferences.js'
 import { moved, numberOf, readsValue, tidy } from './NumberValue.js'
 import { AXES, entityOf } from './PositionValue.js'
 import { onBody } from './SizeValue.js'
 import { whyNotMoved } from './FastenedWith.js'
 import { DIMENSION_WORDS } from '../domain/hollowBody.js'
+import { isRobotBaseFrame } from '../domain/robotFrames.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { judgedSizes, offDrawing, saysMore, trayRecordGap } from '../domain/trayRecord.js'
 
@@ -68,12 +69,12 @@ export function writeTray(doc, ref, record) {
   return clone
 }
 
-/** Where the sides at the stops are, measured as the tray's position is; a side it is not pushed against is left out. Null while it is turned. @param {ContextDoc|null} doc @param {string} ref @returns {{x?: number, y?: number}|null} */
-export function stopsAt(doc, ref) {
-  const body = entityOf(doc, ref), record = trayOf(doc, ref)
-  if (!body?.position || !record?.stops) return null
-  const { position, rotation = IDENTITY } = valuesForChecks({ position: body.position, rotation: body.rotation ?? IDENTITY }, doc)
-  if (Math.abs(Math.abs(rotation.w ?? 1) - 1) > 1e-6) return null
-  const off = offDrawing(record), at = (/** @type {'x'|'y'} */ a) => tidy(position[a] - off[a] + (record.stops[a] === 'low' ? -1 : 1) * record.drawing.outer[a] / 2)
-  return Object.fromEntries(/** @type {const} */ (['x', 'y']).filter(a => record.stops[a] && typeof position[a] === 'number').map(a => [a, at(a)]))
+/** Which way the one robot stands from the tray, along the tray's own axes: what a picture of the tray is read by. Null with none, with several, or where it stands over the tray. @param {ContextDoc|null} doc @param {string} ref @returns {{x: number, y: number}|null} */
+export function robotFrom(doc, ref) {
+  const all = /** @type {any[]} */ (/** @type {any} */ (layoutForChecks(doc))?.entities ?? []), tray = all.find(e => e.ref === ref)
+  const feet = all.filter(e => isRobotBaseFrame(e) && typeof e.position?.x === 'number')
+  if (feet.length !== 1 || typeof tray?.position?.x !== 'number') return null
+  const q = tray.rotation ?? IDENTITY, [{ position: foot }] = feet
+  const { x, y } = rotateVec3({ x: foot.x - tray.position.x, y: foot.y - tray.position.y, z: 0 }, { x: -q.x, y: -q.y, z: -q.z, w: q.w }), far = Math.hypot(x, y)
+  return far < 1 ? null : { x: x / far, y: y / far }
 }

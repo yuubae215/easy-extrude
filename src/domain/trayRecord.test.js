@@ -1,7 +1,7 @@
 /** ADR-271 — a tray is judged as it was measured, and held where it is pushed against. */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { judgedSizes, notMeasured, offDrawing, stopPoints, trayRecordGap, trayRecordIssues, widthAtStops } from './trayRecord.js'
+import { judgedSizes, measureLines, notMeasured, offDrawing, stopPoints, trayRecordGap, trayRecordIssues, widthAtStops } from './trayRecord.js'
 
 const drawing = { outer: { x: 420, y: 320, z: 140 }, inner: { x: 400, y: 300, z: 130 } }
 
@@ -37,4 +37,17 @@ test('sizes that are no tray are told in words, and a file whose sizes are not t
   assert.match(trayRecordIssues(record, drawing.outer, drawing.inner)[0], /inner W 400 × D 294 × H 130/)
   assert.match(trayRecordIssues({ drawing, measured: { inner: { y: { edge: 3 } } } }, drawing.outer, drawing.inner)[0], /low, middle, high/)
   assert.match(trayRecordIssues({ drawing, stops: { x: 'left' } }, drawing.outer, drawing.inner)[0], /"low" or "high"/)
+})
+
+test('a size is measured along three lines, each as long as it was measured there', () => {
+  const record = { drawing, measured: { outer: { x: { middle: drawing.outer.x - 4 } }, inner: { z: { low: drawing.inner.z - 1 } } } }
+  const long = ({ from, to }) => Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z)
+  const wide = measureLines(record, 'outer', 'x')
+  assert.deepEqual(wide.map(l => l.place), ['low', 'middle', 'high'])
+  assert.equal(long(wide[1]), drawing.outer.x - 4)
+  assert.ok(wide[0].from.y < 0 && wide[2].from.y > 0)
+  // The inner height hangs from the rim.
+  const deep = measureLines(record, 'inner', 'z')[0]
+  assert.equal(deep.from.z, drawing.outer.z / 2)
+  assert.equal(long(deep), drawing.inner.z - 1)
 })

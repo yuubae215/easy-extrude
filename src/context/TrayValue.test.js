@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { stopsAt, trayOf, whyNotTray, writeTray } from './TrayValue.js'
+import { robotFrom, trayOf, whyNotTray, writeTray } from './TrayValue.js'
 import { boxOf, writeBox } from './DrawnRange.js'
 import { layoutForChecks } from './LayoutReferences.js'
 import { linkSize, whyNotSize } from './SizeValue.js'
@@ -28,8 +28,6 @@ test('the sides at the stops and the bottom stay, and the part goes with the tra
   assert.equal(body(after, 'part').position.x - body(doc, 'part').position.x, -2)
   // Its floor bulges up in the middle, 3 mm higher than in the drawing: the part lies on it.
   assert.equal(body(after, 'part').position.z - body(doc, 'part').position.z, 3)
-  assert.deepEqual(stopsAt(after, 'tray'), stopsAt(held, 'tray'))
-  assert.deepEqual(stopsAt(after, 'tray'), { x: -210, y: -160 })
   assert.deepEqual(validateContext(after).errors, validateContext(doc).errors)
 })
 
@@ -49,7 +47,7 @@ test('a drawn range goes along: its values stay, and the place they stand for mo
   const box = { x: [-60, 60], y: [-70, 70], height: null }, doc = withTray(writeBox(cell(), 'tray', box), { stops: { x: 'low' }, measured: { outer: { x: { middle: 416 } } } })
   assert.deepEqual(boxOf(doc, 'tray').x, [-62, 58])
   assert.deepEqual(doc.variables.find(v => v.ref === 'v_tray_x').domain, [-60, 60])
-  assert.deepEqual(stopsAt(doc, 'tray'), { x: -210 })
+  assert.equal(edges(doc).back, edges(cell()).back)
 })
 
 test('walls bowed in far enough take the hand its way: an answer of the sample cell turns to no', () => {
@@ -58,6 +56,14 @@ test('walls bowed in far enough take the hand its way: an answer of the sample c
   const bowed = withTray(doc, { measured: { inner: { x: { low: 400, middle: 320, high: 400 } } } })
   assert.notDeepEqual(refusals(bowed), [])
   assert.deepEqual(body(bowed, 'tray').innerDimensions, { x: 320, y: 300, z: 130 })
+})
+
+test('the robot is where the tray sees it, also when the tray is turned', () => {
+  const doc = cell(), near = robotFrom(doc, 'tray')
+  assert.ok(near.x < -0.9, 'behind its short side')
+  written(doc, 'tray').rotation = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 }
+  const turned = robotFrom(doc, 'tray')
+  assert.ok(Math.abs(turned.x - near.y) < 1e-6 && Math.abs(turned.y + near.x) < 1e-6)
 })
 
 test('a size is measured or decided, not both', () => {
