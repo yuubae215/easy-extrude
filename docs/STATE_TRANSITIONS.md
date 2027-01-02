@@ -1794,6 +1794,25 @@ stateDiagram-v2
   Approve --> Closed: requirements panel, Document intake, another file
 ```
 
+## The box a thing may stand in (ADR-270)
+
+`DrawnBoxController._on`, at most one, only while values are tried together.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Asking: the bar opens, or a box is drawn
+  Asking --> Asking: another value moved (from the start)
+  Asking --> Asked: every place has an answer
+  Asked --> Asking: another value moved
+  Asking --> Pulled: an arrow taken
+  Asked --> Pulled: an arrow taken
+  Pulled --> Asking: let go, written / let go, not written and not asked to the end
+  Pulled --> Asked: let go, not written
+  Asked --> Asking: Shrink
+  Asking --> [*]: bar closed / no thing has a box
+  Asked --> [*]: bar closed / no thing has a box
+```
+
 ## What another tool says about the pose of an answer (ADR-259)
 
 `valueBar.evidence`, at most one, only while an answer is read about. No evidence = nobody has asked, and nothing is said.
@@ -1878,7 +1897,7 @@ shift once, when `Checking` begins, and `Import` uses the shift that was drawn (
 
 ## Drawing a place to look at (ADR-210)
 
-`LookAreaDrawHandler`, inside `S_LOOK_AREA_DRAW`.
+`LookAreaDrawHandler`, inside `S_LOOK_AREA_DRAW`. Where a thing may stand is drawn in the same state (ADR-270); who asked writes what was drawn.
 
 ```mermaid
 stateDiagram-v2

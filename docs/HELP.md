@@ -66,6 +66,7 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 
 **Check**
 
+- [Find where a thing may stand](#find-where-a-thing-may-stand)
 - [Ask whether the robot can pick a part up](#ask-whether-the-robot-can-pick-a-part-up)
 - [Ask whether two things stand far enough apart](#ask-whether-two-things-stand-far-enough-apart)
 - [See what does not pass](#see-what-does-not-pass)
@@ -588,6 +589,22 @@ The same help is in the [app](https://yuubae215.github.io/easy-extrude/): press 
 ---
 
 ## Check
+
+### Find where a thing may stand
+
+**With a mouse**
+
+1. Select it, then open <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b> or press <kbd>N</kbd>.
+2. Press <b>Draw where it may stand</b>.
+3. Drag a rectangle for its middle. Pull an arrow to give what it stands on a range of heights.
+4. Green: every answer is yes there. Press a mark to try it. <b>Shrink to where all say yes</b> makes the range smaller.
+
+**On a phone**
+
+1. Select it, then open <img src="help/icon-properties.svg" width="18" alt=""> <b>Properties</b>.
+2. Press <b>Draw where it may stand</b>.
+3. Drag a rectangle for its middle. Pull an arrow to give what it stands on a range of heights.
+4. Green: every answer is yes there. Press a mark to try it. <b>Shrink to where all say yes</b> makes the range smaller.
 
 ### Ask whether the robot can pick a part up
 

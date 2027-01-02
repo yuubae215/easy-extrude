@@ -6,6 +6,7 @@ import { floorShowsContents } from '../../view/FloorSheet.js'
 import { answerGroups, checkNameInGroup } from '../../view/AnswerGroups.js'
 import { checkNumber, checkShort, countWords, decideWords, followingWords, formulaWords, knobRangeWords, proposalWords, provisionalWords, requirementShort, requirementWhy, setWords, standingWords } from '../../view/ManyTrialWords.js'
 import { questionParts } from '../../view/TrialBarWords.js'
+import { drawnBoxWords } from '../../view/DrawnBoxWords.js'
 import { useBottomEdge, useIsNarrowViewport } from '../Chrome/ChromePrimitives.jsx'
 import { sameValues } from '../../context/ValueSets.js'
 import { canStand, FOR_SUPPLY } from '../../context/MachineNumbers.js'
@@ -76,6 +77,7 @@ function Bar({ bar }) {
       <Sets bar={bar} kept={kept} decided={bar.decided && !moved} narrow={narrow} callbacks={callbacks} />
       <Together bar={bar} narrow={narrow} onChoose={ref => callbacks.onChooseAnswer?.(ref)} onGroup={name => callbacks.onChooseGroup?.(name)} onSupply={() => callbacks.onChooseSupply?.()} />
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain' }}>
+        <DrawnBox narrow={narrow} nameOf={ref => { const row = rows.find(r => r.ref === ref); return !row ? ref : row.requirement ? requirementShort(row).name : checkShort(row) }} callbacks={callbacks} />
         <div data-many-knobs style={inColumns(420)}>
           {bar.knobs.map(knob => (
             <Knob key={knob.ref} knob={knob} value={bar.values[knob.ref]} following={followingWords(bar.following, knob.ref)} range={bar.ranges[knob.ref]} narrow={narrow} fixed={bar.fixed.includes(knob.ref)} onFix={() => callbacks.onFixValue?.(knob.ref)}
@@ -336,6 +338,30 @@ function Meaning({ knob, places, formulas, onShow }) {
       {places.length === 0 ? 'Nothing in the 3D view stands by this value.' : <>Moves {places.map(p => <Name key={p.ref} thing={p} onShow={onShow} />)}</>}
       {formulas.map(f => <div key={f} data-formula>{f}</div>)}
     </div>
+  )
+}
+
+/**
+ * The box a thing may stand in, which the 3D view shows (ADR-270): how many of its places say yes, what
+ * says no most often, and its sides. The sides are the ranges of the sliders under it.
+ */
+function DrawnBox({ narrow, nameOf, callbacks }) {
+  const shown = useUIStore(s => s.context.drawnBox)
+  if (!shown) return null
+  const words = drawnBoxWords(shown, nameOf), button = { ...press(true), flex: 1, minHeight: narrow ? '44px' : '28px', padding: '2px 8px', fontSize: '12px', fontWeight: 600 }
+  return (
+    <section data-drawn-box={shown.ref} aria-label={`Where ${shown.name} may stand`} style={{ borderBottom: `1px solid ${COLOR.border}`, marginBottom: '4px', padding: '4px 0 8px', maxWidth: '640px' }}>
+      <div style={{ fontSize: '12px' }}><b>Where {shown.name} may stand on {shown.on}</b></div>
+      <div data-box-count style={{ fontSize: '12px', minHeight: '36px' }}>{words.count}</div>
+      <div style={{ ...small, display: 'flex', alignItems: 'center', gap: '5px' }}>
+        <i style={{ width: '10px', height: '10px', background: COLOR.factTone }} />all say yes<i style={{ width: '6px', height: '6px', marginLeft: '8px', background: COLOR.cautionTone }} />one says no. Press a mark to try it there.
+      </div>
+      <div style={{ display: 'flex', gap: '6px', margin: '6px 0' }}>
+        <button type="button" data-shrink-box disabled={!shown.mayShrink} onClick={() => callbacks.onShrinkBox?.()} style={{ ...button, ...(shown.mayShrink ? { borderColor: COLOR.factTone } : { color: COLOR.textSecondary, cursor: 'default' }) }}>{shown.mayShrink === 'around' ? 'Shrink around the yeses' : 'Shrink to where all say yes'}</button>
+        <button type="button" data-draw-box-again onClick={() => callbacks.onDrawBoxAgain?.()} style={button}>Draw it again</button>
+      </div>
+      <div data-box-sides style={{ ...small, fontVariantNumeric: 'tabular-nums' }}>{words.sides.map(s => <div key={s}>{s}</div>)}</div>
+    </section>
   )
 }
 

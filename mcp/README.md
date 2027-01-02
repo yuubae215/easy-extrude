@@ -69,6 +69,7 @@ The list states no greatest grip force and no payload, and nothing checks them. 
 | `keep_values` | Leaves sets of values, each with a note | a new copy |
 
 `try_values`, `find_values` and `keep_values` take `equipment`, such as `{"hand": "Robotiq 2F-140"}`, to ask the same with that hand, with `camera` and `arm` beside it for more than one. They also take `move`, the things that may go to another place.
+A range drawn in the app (`Draw where it may stand`, ADR-270) is the range of those values, so nothing outside it is tried or proposed.
 
 There is no tool that decides or approves.
 

@@ -41,6 +41,7 @@ export const INPUT_WORDS = Object.freeze({
   PLACE_FRAME:      row('Click to place frame — Esc to cancel', 'Tap a surface to place the frame'),
   PLACE_TO_LOOK_AT: row('Drag across the place to look at on the part, or click its middle — Esc to cancel', 'Drag across the place to look at, or tap its middle'),
   DRAW_LOOK_AREA:   row('Drag across the place to look at on the part — Esc to cancel', 'Drag across the place to look at. Two fingers turn the view'),
+  DRAW_BOX:         row('Drag a rectangle: where the middle of it may be — Esc to cancel', 'Drag a rectangle: where the middle of it may be'),
   PICK_LINK_TARGET: row('Click target entity  [Esc: cancel]', 'Tap what to link it to'),
   PICK_MOUNT_FRAME: row('Click target frame (or empty space to cancel)', 'Tap the frame to mount it on'),
   MEASURE_FIRST:        row('Click a corner, an edge or a face · 1 2 3 keep to one of them', 'Tap a corner, edge or face · hold to see it larger'),

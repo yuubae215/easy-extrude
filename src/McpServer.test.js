@@ -11,6 +11,7 @@ import { openCell } from '../mcp/cell.js'
 import { armFromUrdf } from './context/ArmPreconditions.js'
 import { manyTrialSession } from './context/ManyTrialSession.js'
 import { validateContext } from './context/ContextValidator.js'
+import { writeBox } from './context/DrawnRange.js'
 import { sensingCheckFor } from './context/SensingCheckOffers.js'
 import { equipmentFile } from './context/Equipment.js'
 import { supplyWords } from './view/SupplyWords.js'
@@ -80,6 +81,18 @@ test('an AI reads a cell, finds what does, and leaves it in a copy where nothing
   const again = await call('keep_values', { file: 'cell_together_context.ai-1.json', sets: [{ values: { v_opening: 126 }, note: 'between' }] })
   assert.match(again.wrote, /cell_together_context\.ai-2\.json$/)
   assert.equal(again.kept[0].name, 'C')
+})
+
+test('of a cell with a drawn box, only what lies in the box is proposed (ADR-270)', async (t) => {
+  const dir = folder(), box = { x: [-60, 60], y: [-70, 70], height: [300, 330] }
+  writeFileSync(join(dir, CELL), JSON.stringify(writeBox(source(), 'tray', box)))
+  const { call } = await connected(t, dir)
+  const sides = (await call('read_cell', { file: CELL })).values.filter(v => /^v_(tray|bench)_/.test(v.ref)).map(v => [v.ref, v.from, v.to])
+  assert.deepEqual(sides.sort(), [['v_bench_height', 300, 330], ['v_tray_x', -60, 60], ['v_tray_y', -70, 70]])
+  const found = await call('find_values', { file: CELL })
+  assert.equal(found.says, 'All 11 say yes')
+  for (const { ref, to } of found.changes) { const side = sides.find(s => s[0] === ref); if (side) assert.ok(to >= side[1] && to <= side[2], `${ref} ${to}`) }
+  assert.match((await call('try_values', { file: CELL, values: { v_bench_height: 380 } })).error ?? '', /300.*330/)
 })
 
 test('what cannot be done is said, and writes nothing', async (t) => {

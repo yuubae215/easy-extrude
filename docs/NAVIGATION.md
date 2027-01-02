@@ -93,6 +93,7 @@ ADR の正準インデックスは `docs/adr/README.md` (`/adr <topic>` で検�
 | AI に配置を動かさせる / 動かしてよい物 / `move` / `v_move_…` / 届かないとき | **ADR-269**, `src/context/PlaceTrial.js` (`withPlaces`, `movableThings`) |
 | AI にハンドやカメラ、アームを選び替えさせる / 近くから順に / `try_equipment` / 合うハンド / 合うカメラ | **ADR-267**, **ADR-268** (見え方の式を直す `formulasFor`), `mcp/equipment.js` (順に試す・写し), `mcp/rings.js` (段の順), `src/context/EquipmentTrial.js` (`standIn`, `copyWith`) |
 | AI に値を試させる / MCP / Claude Desktop / 案を写しに残す / `AI: ` / `keep_values` | **ADR-263**, `mcp/README.md`, `mcp/server.js` (道具), `mcp/cell.js` (答え), `mcp/files.js` (届く範囲), `src/McpServer.test.js` |
+| 置いてよい範囲を描く / 引き上げる / 箱の中の緑と黄の点 / 通る所に縮める / `drawnBox` / `Draw where it may stand` | **ADR-270**, `src/context/DrawnRange.js` (箱 ⇄ 値の範囲), `src/context/BoxSurvey.js` (点ごとの答え), `src/controller/DrawnBoxController.js`, `src/view/DrawnBoxView.js` |
 | 値の組を残す / 候補を並べる / 見比べる / `Keep` / `valueSets` | **ADR-218**, `src/context/ValueSets.js`, `src/controller/ContextController.js` (`_editValueSets`), `src/components/Context/ManyBar.jsx` (`Sets`) |
 | 結果の記録 / 実績 / 案件を見比べる / QCDS の期待と実際 / `Record result` / `Results` / `outcomes` | **ADR-254**, `src/context/Outcomes.js`, `src/controller/OutcomeController.js`, `src/service/ResultsShelf.js`, `src/components/Outcomes/OutcomeScreen.jsx` |
 | 似た案件 / 比重の近さ / 比重の言葉 / `Closest to` / `Leans to` | **ADR-257**, `src/context/AlikeOutcomes.js`, `src/components/Outcomes/OutcomeScreen.jsx` |

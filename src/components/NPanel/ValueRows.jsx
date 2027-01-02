@@ -40,9 +40,17 @@ export function PositionRows({ position, values, onChange }) {
         <DecideOneOf key={values.id} what="position" values={values} open="Make one of these a value to decide" question="Which number is to be decided?" word={upper} unit={NUMBER_UNIT.LENGTH}
           zero={{ label: axis => `The value is 0 where ${upper(axis)} is (mm)`, start: zeroFor, zeroAt: typed => typed }} />
       )}
+      {values?.box && <BoxAsk box={values.box} id={values.id} />}
       {values?.read.length > 0 && <TryTogetherButton />}
     </>
   )
+}
+
+/** Draw where the thing may stand (ADR-270), or why that cannot be. @param {{box: {on: string, drawn: boolean, refusal: string|null}, id: string}} props */
+function BoxAsk({ box, id }) {
+  const callbacks = useUIStore(s => s.callbacks)
+  return box.refusal ? <div data-box-refusal style={note}>No range can be drawn: {box.refusal}</div>
+    : <div><LinkButton data-draw-box onClick={() => callbacks.onDrawBox?.(id)}>{box.drawn ? `Draw again where it may stand on ${box.on}` : `Draw where it may stand on ${box.on}`}</LinkButton></div>
 }
 
 /** The size of a body, by the words for it (ADR-155 D4), and which of the three a value decides (ADR-240). A sketch has two. Others are typed where `onChange` is there. @param {{size: object, values: object|null, onChange: ((axis: string, v: number) => void)|null}} props */

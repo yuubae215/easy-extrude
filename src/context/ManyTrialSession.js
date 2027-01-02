@@ -13,6 +13,7 @@
 import { questionsOf, rangeOf } from './ManyTrial.js'
 import { proposalFrom } from './TrialProposal.js'
 import { whatWouldDo, whyNot } from './WhyNot.js'
+import { surveyBox } from './BoxSurvey.js'
 import { loadProofsOf } from './ProofFunctions.js'
 
 /** How long to work on what to change (ms), the pauses not counted: in place, the page draws in them, and the same search would find less. There may be nothing to find, and all the combinations of eight values are a million and more. What is found took 12 s and more on a fast machine, so a phone needs the minute. */
@@ -29,6 +30,7 @@ const SLICE = 25
  *   |{kind: 'empty', run: number, values: import('./ManyTrial.js').Values, gone: number[]}
  *   |{kind: 'now', values: import('./ManyTrial.js').Values}
  *   |{kind: 'fix', fixed: string[]}
+ *   |{kind: 'box', run: number, values: import('./ManyTrial.js').Values, sides: string[]}
  *   |{kind: 'try', run: number, values: import('./ManyTrial.js').Values, moved: string|null}} Request
  * @typedef {{kind: 'answers', run: number, answers: [string, import('./ManyTrial.js').Answer][], open: string[]}
  *   |{kind: 'range', run: number, ref: string, ranges: {from: number, to: number}[]}
@@ -38,7 +40,9 @@ const SLICE = 25
  *   |{kind: 'supply', run: number, supply: import('./SupplySurvey.js').Supply|{blockedBy: string[]}}
  *   |{kind: 'why', run: number, place: number, why: import('./WhyNot.js').Why, changes: import('./WhyNot.js').Change[]|null}
  *   |{kind: 'now', told: {numbers: Record<string, number>, seconds: number[], holds: number[]}}
+ *   |{kind: 'box', run: number, places: import('./BoxSurvey.js').Place[], done: boolean}
  *   |{kind: 'count', ref: string, yes: number, asked: number}} Reply
+ *   `box` — the places of a drawn box (ADR-270) as they are answered, a few at a time; asked with no `sides`, the asking ends;
  *   `now` — what can be worked out with the decided values alone, for an outcome (ADR-254);
  *   `supply` — the part at every place it may lie at (ADR-229), told only where somebody has said how the parts lie; `place` — the one of them a cycle is asked for, null = the one that is drawn;
  *   `next` — the part to take after those `gone`, from the top (ADR-229);
@@ -161,7 +165,31 @@ export function manyTrialSession(post, pause = () => new Promise(done => setTime
     if (changes) post({ kind: 'why', run, place, why: told, changes })
   }
 
+  /** The run of the last box asked about. */
+  let boxRun = null
+  /** The places of a drawn box, told as they come. It does not wait for the tried values, nor they for it: the page asks in a session of its own. */
+  async function box({ run, values, sides }) {
+    boxRun = run
+    await pause()
+    if (boxRun !== run || !subject || sides.length === 0) return
+    const { asking } = subject, knobs = sides.map(ref => asking.knobs.find(k => k.ref === ref))
+    if (knobs.some(k => !k)) return
+    const open = new Set([...asking.answers(values)].filter(([, a]) => a.status === 'blocked' && !a.waitsForYes).map(([id]) => id)), steps = surveyBox(asking, values, knobs, open)
+    for (let done = false; !done;) {
+      const places = [], from = performance.now()
+      do {
+        const step = steps.next()
+        if (step.done) done = true
+        else places.push(/** @type {import('./BoxSurvey.js').Place} */ (step.value))
+      } while (!done && performance.now() - from < SLICE)
+      post({ kind: 'box', run, places, done })
+      await pause()
+      if (boxRun !== run) return
+    }
+  }
+
   return async (request) => {
+    if (request.kind === 'box') return box(request)
     if (request.kind === 'why') return why(request)
     if (request.kind === 'fix') {
       fixed = request.fixed

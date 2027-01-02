@@ -1,0 +1,203 @@
+GOALS adr270_where_a_thing_may_stand_is_drawn_and_pulled_up
+
+goal ADrawnRangeIsWhatIsSearched
+uuid d0dc997b-aa7f-4b56-9ac0-c6a1e8d92c2e
+summary "ADR-270 は L_blind を下げる: 描いた範囲の中だけが探され、そのどこが通るかが、値を動かさずに見える"
+state ToBeDeveloped
+labels schema-adr, adr-270, term-l-blind, change-diagnosis
+artifacts
+- "docs/adr/ADR-270-where-a-thing-may-stand-is-drawn-and-pulled-up.md"
+
+    context RangesWereTyped
+    uuid dd88faf5-82f5-4fd5-9cc6-60a794dee4b5
+    summary "現状: 範囲は値を 1 つずつ作って数字で打ち、どこが通るかはつまみを動かして 1 点ずつ見る (2027-01-02)"
+
+    strategy ByProbeGeneralityTradeoff
+    uuid b0750360-0836-4733-97b3-0baf7d32f1cb
+    summary "確かめ方・一般性・折り合いで論じる"
+
+        goal ReachedTheAnswerCheaply
+        uuid c0c1bc73-537b-430e-91d7-63c0654bcd1f
+        summary "結論まで安く速く着く: アプリの外の画面案で使い方を決めてから、本体に入れる"
+        labels pillar-probe
+
+            strategy ByStage
+            uuid 404bf15e-60eb-4d67-8e60-4fb67a74ba3e
+            summary "段ごとに論じる"
+
+                goal StageOne
+                uuid 08fea7c0-5883-493e-898b-ad8fadc4e814
+                summary "1 段で、描く・引き上げる・色を見る・縮める・戻すが、スマホの幅で通ると分かる"
+                labels stage-1
+
+                    context CostStageOne
+                    uuid fc85782f-910c-401c-9835-d41ab0705aa7
+                    summary "工数: 見積 1 commit / 実績 2027-01-02 の 1 commit"
+
+                    solution EvidenceStageOne
+                    uuid 9fc46775-5adf-4cc5-a823-6a7db5411c34
+                    summary "見本のセルで、描いてから 1 つずつ戻すまでを続けて問う"
+                    artifacts
+                    - "e2e/drawn-box-phone.spec.js"
+
+                goal StageTrial
+                uuid a5c4122e-5d4d-4226-aa93-ff429c427968
+                summary "当事者が、自分のスマホの指で範囲を描き、どこが通るかを読める"
+                labels stage-trial, owner-trial
+
+                    context CostStageTrial
+                    uuid f9084234-21f3-40dc-9d0a-cb3f2214e1fa
+                    summary "工数: 見積 当事者 10 分"
+
+                    assumption DrawARangeForTheTray
+                    uuid ec2bba9b-ee58-489e-acb7-d7b8eee9af0d
+                    summary "当事者の実利用待ち: Robot Cell — Decide Together でトレーを選び、Properties の Draw where it may stand で範囲を描いて引き上げ、縮める。矢印をつかめたか、点の色の意味が分かったかを答える。結果を solution に書いて owner-trial を外す。満期=DATE:2027-01-25"
+
+        goal TheDesignMirrorsGeneralForms
+        uuid 77e858d6-8aff-4778-913a-b935c826bbb1
+        summary "設計は一般的な形と準同型"
+        labels pillar-general
+
+            strategy ByDecision
+            uuid e9235436-06f5-471b-9eb1-d5c5483a6b29
+            summary "決定ごとに論じる"
+
+                goal D1Decision
+                uuid 0d6c5ebf-effc-4651-8399-04d0904daa5b
+                summary "箱と 3 つの値の範囲は、いつも同じ"
+                labels decision-D1
+
+                    context D1Form
+                    uuid e1d1db5e-7553-4805-95fe-8f8a17686529
+                    summary "一般形: 事実は 1 か所に置き、ほかは導く"
+
+                    justification D1Rejected
+                    uuid e8650573-226a-40ef-9816-412fa43d96bd
+                    summary "却下: 箱を文書に足す — 同じ範囲が 2 か所に残る"
+
+                    solution D1Evidence
+                    uuid 3f61da1d-e430-4cea-9ee1-c364a32c8fc8
+                    summary "書いた箱を読み戻すと同じで、AI に渡る範囲も案も箱の中にあることを問う"
+                    artifacts
+                    - "src/context/DrawnRange.test.js"
+                    - "src/McpServer.test.js"
+
+                goal D2Decision
+                uuid b755c142-3ccc-4fd2-9a63-fd4b3dda875f
+                summary "描けない物には、描けない理由が出る"
+                labels decision-D2
+
+                    context D2Form
+                    uuid 376be922-2ad5-4e66-8ae2-4af598997e81
+                    summary "一般形: 書き手が先にいる値は、別の入口から書かない"
+
+                    justification D2Rejected
+                    uuid c6680404-b682-4131-88c0-689fd57f061e
+                    summary "却下: 先の値を外して書く — 人の決めた式が黙って消える"
+
+                    solution D2Evidence
+                    uuid bdb017aa-cec6-4dc8-8d6c-ab6307873abc
+                    summary "台の底が床に付いたままで、ほかの値が決める辺が断られることを問う"
+                    artifacts
+                    - "src/context/DrawnRange.test.js"
+
+                goal D3Decision
+                uuid 5ba1e2fb-11c6-4977-a993-775558c0211a
+                summary "決めてある場所は、聞かずには動かない"
+                labels decision-D3
+
+                    context D3Form
+                    uuid 59560151-5c6e-4bd1-8cc8-761939e01aff
+                    summary "一般形: 失うものを言ってから確かめる"
+
+                    justification D3Rejected
+                    uuid 29e8d450-8a9d-4399-ac64-cf5cf982562f
+                    summary "却下: 黙って近い所へ移す — 動いたことに気付けない"
+
+                    solution D3Evidence
+                    uuid 9ea4bd16-cb96-4679-be87-93f3d127c9c9
+                    summary "外にあるときだけ、動く辺と数が並ぶことを問う"
+                    artifacts
+                    - "src/context/DrawnRange.test.js"
+
+                goal D4Decision
+                uuid ce68d3c9-5162-4f41-905d-f4a4b9364242
+                summary "点の色は、そこに物を置いたときの答えと同じ"
+                labels decision-D4, not-homomorphic
+
+                    context D4Form
+                    uuid 909d4943-ebc8-44ac-bda7-c41f5e3cb419
+                    summary "一般形: 判定は 1 か所に置き、絵は読むだけ。崩れ: 検査の無いこと (台からのはみ出し) は色に出ない"
+
+                    justification D4Rejected
+                    uuid 38d63c65-0a26-49e9-ba42-2f5c4242333a
+                    summary "却下: 届くかどうかだけで塗る — 通らない所が緑になる"
+
+                    solution D4Evidence
+                    uuid 55d903ef-f51b-463e-8fbc-4d55e231cd02
+                    summary "点ごとの答えを、その値で聞いた答えと比べる"
+                    artifacts
+                    - "src/context/BoxSurvey.test.js"
+
+                goal D5Decision
+                uuid fb89bdfa-da31-4711-92ea-f0a083bf27bc
+                summary "聞いていない所のことは言わない"
+                labels decision-D5
+
+                    context D5Form
+                    uuid 84e5652b-ff1d-4a0d-a7bd-53fa502bb56d
+                    summary "一般形: 標本について言えることと、全体について言えることを分ける"
+
+                    justification D5Rejected
+                    uuid 91aad431-7070-4cf9-b03c-e905f080ee67
+                    summary "却下: どこに置いても通ると言う — 点の間は確かめていない"
+
+                    solution D5Evidence
+                    uuid a7d421bb-0b3c-4fa5-b20e-6d8bb67180a4
+                    summary "各点を 1 度だけ聞くことと、割合を全部や 0 に丸めず、点の数と一緒に言うことを問う"
+                    artifacts
+                    - "src/context/BoxSurvey.test.js"
+                    - "src/view/DrawnBoxWords.test.js"
+
+                goal D6Decision
+                uuid 14eff9f9-7cbe-4b8e-b615-11eacc313fba
+                summary "縮めた箱に、no と分かった点が入らないか、入るならそう言う"
+                labels decision-D6
+
+                    context D6Form
+                    uuid 37d5047f-64b6-473b-86ad-4cbb1b028442
+                    summary "一般形: 粗く見てから、絞って細かく見る"
+
+                    justification D6Rejected
+                    uuid 8907676b-5414-4cd7-b787-3bea1e3229ca
+                    summary "却下: yes が薄いときに断る — 次に何をすればよいか分からない"
+
+                    solution D6Evidence
+                    uuid 2b09973d-59e6-4e98-a768-e843bd70b4d2
+                    summary "縮めた箱に no が入らないこと、薄いときは yes のまわりになることを問う"
+                    artifacts
+                    - "src/context/BoxSurvey.test.js"
+
+        goal TheTradeoffsAreNamed
+        uuid d74de001-0b12-4c60-93a7-0e3f118f76c3
+        summary "折り合いが名指しされている"
+        labels pillar-tradeoff
+
+            strategy ByDeferralAndBreak
+            uuid aa7ab2aa-7641-4f84-888f-6b7fbc6b9051
+            summary "残しと崩れごとに論じる"
+
+                goal OverhangIsNotColoured
+                uuid 34fb39fa-16fe-4454-bf93-bd0318a5541f
+                summary "物が台からはみ出す所も緑になりうることを受け入れる"
+                labels from-D4, accepted-break
+
+                    assumption ReopenWhenOverhangMisleads
+                    uuid 496dbdce-bd9a-4c99-9e82-5953175b1144
+                    summary "崩れを開き直す条件: 当事者がはみ出しも見たいと言うか、はみ出した緑の点で決めたことがあった"
+
+                    solution ItIsWrittenDown
+                    uuid d7198eb4-3bd2-4fcf-a243-99444be2fbae
+                    summary "ADR-270 が、払うものとして、はみ出しをどの検査も見ていないことを書く"
+                    artifacts
+                    - "docs/adr/ADR-270-where-a-thing-may-stand-is-drawn-and-pulled-up.md"

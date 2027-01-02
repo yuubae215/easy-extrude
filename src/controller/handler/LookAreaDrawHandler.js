@@ -9,6 +9,9 @@
  * `_lookAreaDrawHandler`; started by `ContextController`. It writes no document: the drawn
  * place goes to `onDrawn`. The rectangle under the finger is this handler's own
  * `LookPlaceView` (Tier: Fact — it is what will be written, 原則 #30).
+ *
+ * Where a thing may stand is drawn the same way, on top of what it stands on (ADR-270); who asks
+ * brings the words for it.
  */
 import * as THREE from 'three'
 import { S_LOOK_AREA_DRAW } from '../../core/editorStates.js'
@@ -28,7 +31,7 @@ export class LookAreaDrawHandler {
   /** @param {import('../AppController.js').AppController} ctrl */
   constructor(ctrl) {
     this._ctrl = ctrl
-    /** @type {{partId: string, needsSize: boolean, onDrawn: (drawn: DrawnPlace) => void}|null} */
+    /** @type {{partId: string, needsSize: boolean, words: string, called: string, onDrawn: (drawn: DrawnPlace) => void}|null} */
     this._ask = null
     /** The finger that is down: where it started on the part, and what it has drawn so far. */
     this._stroke = null
@@ -39,14 +42,14 @@ export class LookAreaDrawHandler {
 
   /**
    * @param {string} partId  scene id of a box
-   * @param {{needsSize: boolean, seenFrom?: {x: number, y: number, z: number}|null, onDrawn: (drawn: DrawnPlace) => void}} ask
+   * @param {{needsSize: boolean, seenFrom?: {x: number, y: number, z: number}|null, words?: string, called?: string, onDrawn: (drawn: DrawnPlace) => void}} ask
    *   `seenFrom` — where the camera that has to see the place stands; the view turns to the face
    *   it sees. Nobody says which face: the view only comes near, in the direction it had
    */
-  start(partId, { needsSize, seenFrom = null, onDrawn }) {
+  start(partId, { needsSize, seenFrom = null, words = needsSize ? 'DRAW_LOOK_AREA' : 'PLACE_TO_LOOK_AT', called = 'Place to look at', onDrawn }) {
     const { _ctrl: ctrl } = this
     if (!ctrl._opState.send('BEGIN_LOOK_AREA_DRAW')) return
-    this._ask = { partId, needsSize, onDrawn }
+    this._ask = { partId, needsSize, words, called, onDrawn }
     this._sayWhat()
     ctrl._sceneView.setFaceDrawActive(true)
     ctrl._uiView.setCursor('crosshair')
@@ -86,7 +89,7 @@ export class LookAreaDrawHandler {
     return true
   }
 
-  _sayWhat() { this._ctrl._uiView.setStatus(inputWords(this._ask.needsSize ? 'DRAW_LOOK_AREA' : 'PLACE_TO_LOOK_AT')) }
+  _sayWhat() { this._ctrl._uiView.setStatus(inputWords(this._ask.words)) }
 
   _dropStroke() {
     this._stroke = null
@@ -118,7 +121,7 @@ export class LookAreaDrawHandler {
     const { pose, size } = stroke.drawn
     this._view ??= new LookPlaceView(this._ctrl._sceneView.scene)
     this._view.show([{ frame: lookRectangle(size, stroke.part.toWorld(pose)).corners, margin: null }])
-    this._ctrl._uiView.setStatus(`Place to look at: ${size.join(' × ')} mm`)
+    this._ctrl._uiView.setStatus(`${this._ask.called}: ${size.join(' × ')} mm`)
   }
 
   onPointerUp(e) {

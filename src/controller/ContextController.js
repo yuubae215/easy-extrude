@@ -84,6 +84,9 @@ import { declaredPoseOf, tidyPose, POSE_ENTITY_KIND } from '../domain/declaredPo
 import { layoutForChecks } from '../context/LayoutReferences.js'
 import { rotateVec3 } from '../domain/rotateVec3.js'
 import { sizeOfCorners, middleOfCorners } from '../domain/hollowBody.js'
+import { boxDrawn, boxOf, movesInto, standingOf, whyNotDrawn, writeBox } from '../context/DrawnRange.js'
+import { DrawnBoxController } from './DrawnBoxController.js'
+import { DrawnBoxView } from '../view/DrawnBoxView.js'
 import { linkPosition, unlinkPosition, whyNotPosition, readAxes, heldBack, AXES } from '../context/PositionValue.js'
 import { NUMBER_UNIT, linkableValues, freeValueName } from '../context/NumberValue.js'
 import { setPulledSize, linkSize, unlinkSize, whyNotSize, readSizes, staysAtJoint, isCarried } from '../context/SizeValue.js'
@@ -289,6 +292,17 @@ export class ContextController {
         }
       },
     })
+    /** The box a thing may stand in, while values are tried together (ADR-270). */
+    this._box = new DrawnBoxController({
+      ctxService: this._ctxService,
+      createView: hands => new DrawnBoxView(this._ctrl._sceneView.scene, document.body, hands),
+      setShown: shown => useUIStore.getState().actions.contextSetDrawnBox(shown),
+      write: (ref, box, label) => { this._writeBox(ref, box, label) },
+      stand: (values, no) => this._many.tryThese(values, no),
+      bringIntoView: points => this._ctrl.lookDownOn(points, 300),
+    })
+    /** A finger that went down on one of its places. @type {{id: number, x: number, y: number}|null} */
+    this._boxPress = null
     /** How the project turned out, and the results of the others (ADR-254). */
     this._outcomes = new OutcomeController({
       ctxService: this._ctxService,
@@ -482,6 +496,9 @@ export class ContextController {
     registerCallback('onSetLookArea',            (frameId, area) => this.setLookArea(frameId, area))
     registerCallback('onSetPutPlace',            (frameId, place) => this.setPutPlace(frameId, place))
     registerCallback('onDecideNumber',           (id, what, axis, link) => this.decideNumber(id, what, axis, link))
+    registerCallback('onDrawBox',                (id)         => this.drawBox(this._ctxService.refForSceneId(id)))
+    registerCallback('onDrawBoxAgain',           ()           => this.drawBox(useUIStore.getState().context.drawnBox?.ref ?? null))
+    registerCallback('onShrinkBox',              ()           => this._box.shrink())
     registerCallback('onLetGoNumber',            (id, what, which) => this.letGoNumber(id, what, which))
     registerCallback('onAskCheckNumber',         (ref, key) => this.checkNumberValues(ref, key))
     registerCallback('onDecideCheckNumber',      (ref, key, link) => this.decideCheckNumber(ref, key, link))
@@ -1666,14 +1683,67 @@ export class ContextController {
     const named = (of) => Object.fromEntries(AXES.map(a => [a, freeValueName(doc, stem, of[a])]))
     const along = [...this._ctrl._service.fixedJointFollowersOf([id])].map(f => this._ctrl._scene.getObject(f)?.name ?? f)
     const size = isBody ? sizeOfCorners(obj.localCorners) : null
+    const stands = isBody && held ? standingOf(doc, held) : null, box = stands && { on: stands.on.name, drawn: boxOf(doc, held) !== null, refusal: whyNotDrawn(doc, held) }
     return {
-      position: { id, now: position, read: held ? readAxes(doc, held) : [], values: lengths, names: named({ x: 'x', y: 'y', z: 'z' }), mounted, along,
+      position: { id, box, now: position, read: held ? readAxes(doc, held) : [], values: lengths, names: named({ x: 'x', y: 'y', z: 'z' }), mounted, along,
         refusal: (axis, link) => whyNotPosition(doc, held, position[axis], link) },
       size: size && { id, now: size, read: held ? readSizes(doc, held) : [], values: lengths, names: named({ x: 'width', y: 'depth', z: 'height' }), mounted: false, along,
         atJoint: staysAtJoint(doc, held), refusal: (axis, link) => whyNotSize(doc, held, axis, size[axis], link) },
       turn: { id, now: { x: 0, y: 0, z: 0 }, read: held ? readTurns(doc, held) : [], values: linkableValues(doc, NUMBER_UNIT.ANGLE), names: named({ x: 'turn_x', y: 'turn_y', z: 'turn_z' }), mounted, along,
         refusal: (axis, link) => whyNotTurn(doc, held, axis, link) },
     }
+  }
+
+  /**
+   * Have it drawn where a thing may stand (ADR-270): a rectangle for its middle, from above, on what
+   * it stands on. Then the values are tried with the box in the 3D view, where its height is pulled.
+   * @param {string|null} ref
+   */
+  drawBox(ref) {
+    const doc = this._ctxService.getDoc(), refusal = whyNotDrawn(doc, ref), ui = this._ctrl._uiView
+    if (refusal) { ui.showToast(refusal, { type: 'info' }); return }
+    const { on } = standingOf(doc, ref), { position } = on.pose
+    this._drawOnPart(this._ctxService.sceneIdForRef(on.ref), {
+      needsSize: true, words: 'DRAW_BOX', called: 'It may stand in', seenFrom: { ...position, z: position.z + on.size.z + 1000 },
+      onDrawn: ({ pose, size }) => {
+        if (pose.position.z < on.size.z / 2 - 1e-6) { ui.showToast(`Draw it on the top of ${on.name}.`, { type: 'info' }); return }
+        this._writeBox(ref, boxDrawn(this._ctxService.getDoc(), ref, { center: pose.position, size }), 'Draw where it may stand', true)
+      },
+    })
+  }
+
+  /** Write a box as the ranges of its values. A thing that stands outside is moved only when somebody says so. */
+  _writeBox(ref, box, label, bring = false) {
+    const ui = this._ctrl._uiView, doc = this._ctxService.getDoc()
+    const write = () => {
+      let after
+      try { after = writeBox(doc, ref, box) } catch (e) { ui.showToast(toastReason(e), { type: 'warn' }); return }
+      this._box.prefer(ref, bring)
+      return this._runDocEdit(doc, after, label, 'Could not write the range').then(ok => {
+        if (!ok) return
+        // The names of its frames would lie over the places.
+        this._ctrl._selMgr.clearSelection()
+        if (this._valueBar?.kind !== 'many') this.openManyBar()
+      })
+    }
+    const moves = movesInto(doc, ref, box)
+    if (moves.length === 0) return write()
+    const name = doc.specification.layout.entities.find(e => e.ref === ref).name ?? ref, { on } = standingOf(doc, ref)
+    const told = moves.map(({ side, from, to }) => `${side === 'height' ? `height of ${on.name}` : side.toUpperCase()} ${from} to ${to}`).join(', ')
+    ui.showConfirmDialog(`${name} is placed outside this range. Move it to the nearest place inside? It changes: ${told} mm.`, yes => { if (yes && this._ctxService.getDoc() === doc) write() }, { title: 'Outside the range', confirmLabel: 'Move it inside' })
+  }
+
+  /** A finger on a place of the box: lifted where it went down, the thing is tried there. @returns {boolean} */
+  onBoxPointerDown(e) {
+    this._boxPress = e.button === 0 && e.isPrimary && this._box.isOnPlace(e.clientX, e.clientY) ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null
+    return this._boxPress !== null
+  }
+  onBoxPointerUp(e) {
+    const press = this._boxPress
+    if (press?.id !== e.pointerId) return false
+    this._boxPress = null
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) this._box.standAt(press.x, press.y)
+    return true
   }
 
   /**
@@ -3352,6 +3422,7 @@ export class ContextController {
   _setValueBar(bar) {
     this._valueBar = bar
     useUIStore.getState().actions.contextSetValueBar(bar)
+    this._box.sync(bar)
     this._kpi.sync()
   }
 
@@ -3903,6 +3974,7 @@ export class ContextController {
     this._trial?.view.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, useUIStore.getState().context.lookDrawing)
     if (this._kpi.isShown) this._kpi.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, this._ctrl._freeView().rect)
     this._many.tick(t, this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer)
+    this._box.tick(this._ctrl._sceneView.activeCamera, this._ctrl._sceneView.renderer, useUIStore.getState().context.lookDrawing)
     // Parametric asset ghost pulse (ADR-063 Phase 4) — live, uncommitted preview.
     this._assetPreview?.tick(t)
     if (this._mode === 'author') {

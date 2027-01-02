@@ -87,7 +87,8 @@ export class ManyTrialController {
     const many = this._deps.ctxService.manyTrialOf()
     if (!many) return null
     const start = startOf(many.knobs)
-    const kept = Object.fromEntries(Object.entries(values ?? {}).filter(([ref]) => ref in start))
+    // A range drawn anew may leave a tried value outside (ADR-270): that one begins as decided.
+    const scales = new Map(many.knobs.map(k => [k.ref, k.scale])), kept = Object.fromEntries(Object.entries(values ?? {}).filter(([ref, v]) => ref in start && v >= scales.get(ref).from && v <= scales.get(ref).to))
     const client = openManyTrial(reply => this._onReply(reply), e => this._deps.failed(e.message), () => this._deps.inPlace())
     this._on = {
       client, proof: openProof(), view: this._deps.createView(), run: 0, tools: new Map(), away: [], doc: this._deps.ctxService.getDoc(), things: [], frame: null, part: null, next: null, asked: '', lying: { places: null, goes: null, emptying: null, target: null, parts: [] },
@@ -179,6 +180,9 @@ export class ManyTrialController {
     const values = proposal?.kind === 'found' ? proposal.values : proposal?.kind === 'none' ? proposal.concession?.values : null
     if (values) this._go(values, null)
   }
+
+  /** All of these at once, and what is read about then. @param {import('../context/ManyTrial.js').Values} values @param {string|null} answer  an answer's ref */
+  tryThese(values, answer) { if (this._on) this._go(values, null, answer === null ? null : { kind: 'answer', ref: answer }) }
 
   /** Back to the values it was opened with. */
   startAgain() { if (this._on) this._go(this._on.bar.start, null) }
